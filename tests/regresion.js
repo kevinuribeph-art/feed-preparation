@@ -9807,30 +9807,63 @@
   });
 
   // ---------- modo oscuro (mesa 4.03, D-132) ----------
-  prueba('O1', 'El botón de la cabecera cambia entre claro y oscuro, se recuerda en este navegador, sigue tras redibujar y no toca los datos (D-132)', async () => {
-    const b = q('.appbar .ibtn.tema'), h = D.documentElement, raiz = q('#mesa');
-    ok(b, 'falta el botón del modo oscuro en la cabecera');
-    const antes = W.localStorage.getItem('mesa-tema');
-    const fondo = () => W.getComputedStyle(raiz).backgroundColor;
+  prueba('O1', 'El tema en el menú del clic derecho del logo (D-381; antes un botón de la cabecera, D-132 y D-134): Claro · Oscuro · Sistema; sin elegir, claro; se recuerda en este navegador, sigue tras redibujar y no toca los datos; «Sistema» sigue al Mac cuando cambia, sin recargar; elegir no cierra el menú', async () => {
+    const h = D.documentElement, raiz = q('#mesa'), antes = W.localStorage.getItem('mesa-tema');
+    const fondo = () => W.getComputedStyle(raiz).backgroundColor, CLARO = 'rgb(244, 239, 232)', OSC = 'rgb(21, 17, 14)';
+    const elige = v => { const m = q('.cp-copias') || mcAbrir(); ok(m, 'sin el menú del logo'); const b = m.querySelector(`.cp-tema [data-tema="${v}"]`); ok(b, 'el menú no tiene ' + v); b.click(); return m; };
     try {
-      if (h.dataset.theme === 'dark') b.click();
-      igual([b.getAttribute('aria-checked'), fondo()], ['false', 'rgb(244, 239, 232)'], 'no empieza en claro');   // interruptor desde la 4.04 (D-134): aria-checked y el título dice el modo en uso
+      await tablero([pub(1)]); paginaCerrada(); await espera(20);
+      ok(!q('.appbar .tema') && !q('.appbar [data-act="tema"]'), 'sigue el interruptor en la cabecera');
+      W.localStorage.removeItem('mesa-tema'); M._in.tema.poner();
+      igual([M._in.tema.elegido(), h.dataset.theme || '', fondo()], ['claro', '', CLARO], 'sin elegir no es claro');
       let datos0 = json(M.board());
-      b.click();
+      const m = elige('oscuro');
       igual(json(M.board()), datos0, 'pasar a oscuro tocó el tablero');
-      igual([h.dataset.theme, b.getAttribute('aria-checked'), b.title, fondo(), W.getComputedStyle(raiz).colorScheme], ['dark', 'true', 'Modo oscuro', 'rgb(21, 17, 14)', 'dark'], 'no pasa a oscuro');
-      igual(W.localStorage.getItem('mesa-tema'), 'oscuro', 'no se recuerda el oscuro');
+      igual([h.dataset.theme, fondo(), W.getComputedStyle(raiz).colorScheme, W.localStorage.getItem('mesa-tema')], ['dark', OSC, 'dark', 'oscuro'], 'no pasa a oscuro o no se recuerda');
+      ok(q('.cp-copias') === m && m.querySelector('[data-tema="oscuro"]').getAttribute('aria-checked') === 'true' && m.querySelector('[data-tema="claro"]').getAttribute('aria-checked') === 'false', 'elegir cierra el menú o no marca el elegido');
+      mcCerrar(); await espera(20);
       await M.open(M.board().key); await espera(200);
-      const b2 = q('.appbar .ibtn.tema');
-      igual([h.dataset.theme, b2.getAttribute('aria-checked')], ['dark', 'true'], 'se pierde al redibujar');
+      igual(h.dataset.theme, 'dark', 'se pierde al redibujar');
       datos0 = json(M.board());
-      b2.click();
-      igual(json(M.board()), datos0, 'volver a claro tocó el tablero');
-      igual([h.dataset.theme || '', b2.getAttribute('aria-checked'), b2.title, fondo()], ['', 'false', 'Modo claro', 'rgb(244, 239, 232)'], 'no vuelve a claro');
-      igual(W.localStorage.getItem('mesa-tema'), 'claro', 'no se recuerda el claro');
+      elige('claro'); igual(json(M.board()), datos0, 'volver a claro tocó el tablero');
+      igual([h.dataset.theme || '', fondo(), W.localStorage.getItem('mesa-tema')], ['', CLARO, 'claro'], 'no vuelve a claro');
+      // «Sistema»: el del Mac, también cuando cambia (sin recargar)
+      M._test.temaSistema(true); igual(h.dataset.theme || '', '', 'con «Claro» elegido, el Mac lo cambió');
+      elige('sistema'); igual([h.dataset.theme, W.localStorage.getItem('mesa-tema')], ['dark', 'sistema'], '«Sistema» con el Mac en oscuro');
+      M._test.temaSistema(false); igual(h.dataset.theme || '', '', '«Sistema» no sigue al Mac a claro');
+      M._test.temaSistema(true); igual(h.dataset.theme, 'dark', '«Sistema» no sigue al Mac a oscuro');
+      ok(q('.cp-tema [data-tema="sistema"]').getAttribute('aria-checked') === 'true', 'el menú no marca «Sistema»');
+      mcCerrar(); await espera(20);
+      // otra pestaña con la 4.61 o anterior lee «sistema» como claro (solo conoce «oscuro»): no se rompe; esta sigue a la otra
+      W.dispatchEvent(new W.StorageEvent('storage', { key: 'mesa-tema', newValue: 'claro' })); W.localStorage.setItem('mesa-tema', 'claro');
+      W.dispatchEvent(new W.StorageEvent('storage', { key: 'mesa-tema', newValue: 'claro' })); igual(h.dataset.theme || '', '', 'no sigue a otra pestaña');
     } finally {
-      if (h.dataset.theme === 'dark') q('.appbar .ibtn.tema').click();
+      M._test.temaSistema(null);
       if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
+      M._in.tema.poner(); mcCerrar();
+    }
+  });
+
+  prueba('TE1', 'Arreglos de la revisión del tema (D-381): si el navegador no deja guardar, el tema cambia igual en esta pestaña; el estilo oscuro que pone tema.js antes de pintar se apaga al pasar a claro (también por «Sistema», solo)', async () => {
+    await tablero([pub(1)]); paginaCerrada();
+    const h = D.documentElement, antes = W.localStorage.getItem('mesa-tema'), proto = W.Storage.prototype, s0 = proto.setItem;
+    const creado = !D.getElementById('mesa-tema-pre'), pre = D.getElementById('mesa-tema-pre') || (() => { const st = D.createElement('style'); st.id = 'mesa-tema-pre'; st.textContent = 'body{background:#15110E !important}'; D.head.appendChild(st); return st; })();
+    try {
+      W.localStorage.removeItem('mesa-tema'); M._in.tema.poner();
+      ok(pre.disabled, 'en claro sigue el estilo oscuro de tema.js');
+      M._in.tema.elegir('oscuro'); ok(h.dataset.theme === 'dark' && !pre.disabled, 'en oscuro se apaga el estilo de tema.js');
+      M._in.tema.elegir('sistema'); M._test.temaSistema(false); ok(!h.dataset.theme && pre.disabled, '«Sistema» con el Mac en claro deja el estilo oscuro');
+      M._test.temaSistema(null); M._in.tema.elegir('claro');
+      proto.setItem = function (k, v) { if (k === 'mesa-tema') throw new W.DOMException('lleno', 'QuotaExceededError'); return s0.call(this, k, v); };
+      M._in.tema.elegir('oscuro'); igual([h.dataset.theme, M._in.tema.elegido()], ['dark', 'oscuro'], 'sin poder guardar, el tema no cambia');
+      M._in.tema.elegir('claro'); igual([h.dataset.theme || '', M._in.tema.elegido()], ['', 'claro'], 'sin poder guardar, no vuelve a claro');
+      proto.setItem = s0; W.localStorage.setItem('mesa-tema', 'oscuro'); W.dispatchEvent(new W.StorageEvent('storage', { key: 'mesa-tema', newValue: 'oscuro' }));
+      igual(h.dataset.theme, 'dark', 'tras no poder guardar, ya no sigue a otra pestaña que sí guardó');
+    } finally {
+      proto.setItem = s0; M._test.temaSistema(null);
+      if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
+      M._in.tema.elegir('claro'); if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes); M._in.tema.poner();   // temaMem, empty again
+      if (creado) pre.remove();
     }
   });
 
@@ -9863,24 +9896,35 @@
     ok(!q('.lb-trh b') && !/Bandeja/.test(c.textContent), 'en la raíz, con la fija sola, la cabecera lleva la ruta en texto (D-151: la dice la pestaña en uso)');
   });
 
-  prueba('I3', 'El modo claro / oscuro es un interruptor que marca el modo en uso: sol a la derecha en claro, luna con cráteres a la izquierda en oscuro (sin estrellas, D-143), movido con transform (D-134)', async () => {
-    const b = q('.appbar .ibtn.tema'), h = D.documentElement, antes = W.localStorage.getItem('mesa-tema');
-    ok(b && b.getAttribute('role') === 'switch' && b.getAttribute('aria-label') === 'Modo oscuro', 'no es un interruptor «Modo oscuro»');
-    await paginaAbierta();   // el interruptor solo sale con la página personal abierta (D-180)
-    const k = b.querySelector('.tg-k'), crater = () => W.getComputedStyle(k, '::before').opacity;
-    ok(k && !b.querySelector('.tg-s'), 'falta el sol / la luna o quedan las estrellas');
-    const lado = () => { const r = b.getBoundingClientRect(), c = k.getBoundingClientRect(); return c.left + c.width / 2 > r.left + r.width / 2 ? 'derecha' : 'izquierda'; };
+  prueba('I3', '«Tema» al pie del menú del logo (D-381; antes el interruptor de D-134): tras una línea, tres botones juntos, Claro · Oscuro · Sistema, cada uno con su icono y el elegido marcado también sin color (levantado, en 600); encima del aviso del almacenamiento; con el teclado, ↑ ↓ lo cruzan como una sola parada (en el elegido) y ← → lo recorren; Intro elige', async () => {
+    await tablero([pub(1)]); paginaCerrada(); await espera(20);
+    const antes = W.localStorage.getItem('mesa-tema');
     try {
-      if (h.dataset.theme === 'dark') { b.click(); await espera(500); }
-      igual([lado(), crater(), b.title], ['derecha', '0', 'Modo claro'], 'en claro');
-      ok(/transform/.test(W.getComputedStyle(k).transitionProperty), 'el sol no se mueve con transform');
-      b.click(); await espera(600);
-      igual([lado(), crater(), b.title, b.getAttribute('aria-checked')], ['izquierda', '1', 'Modo oscuro', 'true'], 'en oscuro');
-      ok(W.getComputedStyle(k).backgroundColor !== 'rgba(0, 0, 0, 0)', 'la luna no se ve');
+      W.localStorage.setItem('mesa-tema', 'oscuro'); M._in.tema.poner();
+      const m = mcAbrir(); ok(m, 'sin el menú del logo');
+      const g = m.querySelector('.cp-tema'), bs = g ? [...g.querySelectorAll('button')] : [];
+      ok(g && g.getAttribute('role') === 'group' && g.previousElementSibling && g.previousElementSibling.tagName === 'HR', '«Tema» no va tras una línea, como un grupo');
+      igual(bs.map(b => [b.textContent.trim(), b.getAttribute('role'), !!b.querySelector('svg')]), [['Claro', 'menuitemradio', true], ['Oscuro', 'menuitemradio', true], ['Sistema', 'menuitemradio', true]], 'los tres botones con su icono');
+      ok(/Tema/.test(g.querySelector('.cp-tema-t').textContent) && g.getAttribute('aria-labelledby') === g.querySelector('.cp-tema-t').id, 'sin su título «Tema»');
+      const cs = b => W.getComputedStyle(b), on = bs[1], off = bs[0];
+      igual(bs.map(b => b.getAttribute('aria-checked')), ['false', 'true', 'false'], 'no marca el elegido');
+      ok(cs(on).boxShadow !== 'none' && cs(off).boxShadow === 'none' && cs(on).backgroundColor !== cs(off).backgroundColor && cs(on).fontWeight === '600' && cs(off).fontWeight === '400', 'el elegido no se marca también sin color: ' + json([cs(on).boxShadow, cs(on).fontWeight, cs(off).fontWeight]));
+      const r = bs.map(b => b.getBoundingClientRect()); ok(Math.abs(r[0].top - r[2].top) < 1 && r[1].left > r[0].right - 1 && r[2].left > r[1].right - 1, 'no van juntos en una fila');
+      ok(m.getBoundingClientRect().right <= W.innerWidth, 'el menú se sale de la ventana');
+      // con el teclado
+      const foco = () => D.activeElement && (D.activeElement.dataset.tema || D.activeElement.firstChild.textContent.trim());
+      [...m.querySelectorAll('[role="menuitem"]')].pop().focus();
+      tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'oscuro', '↓ desde «Importar…» no va al elegido');
+      tecla('ArrowRight', { en: D.activeElement }); igual(foco(), 'sistema', '→ no recorre el grupo');
+      tecla('ArrowLeft', { en: D.activeElement }); tecla('ArrowLeft', { en: D.activeElement }); igual(foco(), 'claro', '← no recorre el grupo');
+      tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Nuevo cliente', '↓ desde el grupo no vuelve arriba');
+      tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'oscuro', '↑ desde arriba no va al elegido');
+      tecla('ArrowLeft', { en: D.activeElement }); D.activeElement.click(); await espera(20);
+      igual([W.localStorage.getItem('mesa-tema'), D.documentElement.dataset.theme || '', foco()], ['claro', '', 'claro'], 'elegir con el teclado: el tema o el foco');
+      mcCerrar(); await espera(20);
     } finally {
-      if (h.dataset.theme === 'dark') b.click();
       if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
-      paginaCerrada();
+      M._in.tema.poner(); mcCerrar();
     }
   });
 
@@ -10254,16 +10298,13 @@
     M._in.closeDetail();
   });
 
-  prueba('J6', 'El interruptor claro / oscuro, centrado en la línea de la cabecera y sin estrellas (D-143)', async () => {
-    await paginaAbierta();   // el interruptor solo sale con la página personal abierta (D-180)
+  prueba('J6', 'Sin interruptor claro / oscuro en la cabecera, ni con la página personal ni sin ella (D-381; antes centrado en su línea, D-143, y solo con la página, D-180): el tema va en el menú del logo', async () => {
+    await paginaAbierta();
     try { await j6(); } finally { paginaCerrada(); }
+    await espera(20); await j6();
   });
   async function j6() {
-    const b = q('.appbar .ibtn.tema'), bar = q('.appbar').getBoundingClientRect(), r = b.getBoundingClientRect();
-    ok(!b.querySelector('.tg-s'), 'quedan las estrellas');
-    ok(b.querySelector('.tg-k'), 'falta el sol / la luna');
-    const s = q('.appbar .brand svg').getBoundingClientRect(), c = (r.top + r.bottom) / 2, cb = (bar.top + bar.bottom) / 2, ca = (s.top + s.bottom) / 2;   // sin ⇅ (D-263): con el símbolo
-    ok(Math.abs(c - cb) < 1.5 && Math.abs(c - ca) < 1.5, `no va centrado: ${c} frente a ${cb} y ${ca}`);
+    ok(!q('.appbar .tema') && !q('.appbar [data-act="tema"]') && !q('.appbar [role="switch"]') && !q('.appbar .tg-k'), 'sigue el interruptor en la cabecera');
   }
 
   prueba('J7', 'Un solo indicador, el de la web (D-355, D-357; antes D-144): ni «N cambiadas» ni «con fecha nueva» en la barra del mes', async () => {
@@ -12665,12 +12706,12 @@
       ok(M._in.root().classList.contains('pp-on') && q('.pp:not([hidden])'), 'la página no está a la vista');
       igual(W.getComputedStyle(q('.main')).display, 'none', 'el tablero se ve detrás');
       const logo = q('.appbar .brand');
-      igual([logo.tagName, logo.title, logo.getAttribute('aria-label'), logo.getAttribute('aria-current')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'Página personal', 'page'], 'el logo');   // la ayuda del clic derecho (D-263)
-      ok(W.getComputedStyle(q('.appbar .tema')).display !== 'none', 'claro / oscuro no sale con la página');
+      igual([logo.tagName, logo.title, logo.getAttribute('aria-label'), logo.getAttribute('aria-current')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'Página personal', 'page'], 'el logo');   // la ayuda del clic derecho (D-381) (D-263)
+      ok(!q('.appbar .tema'), 'sigue claro / oscuro en la cabecera (D-381: va en el menú del logo)');
       // una pestaña de cliente la cierra (la del cliente abierto también)
       q(`.tabs [data-act="client"][data-id="${CLIENTE}"]`).click(); await espera(60);
       ok(!M.personal.abierta() && !M._in.root().classList.contains('pp-on'), 'la pestaña del cliente no cerró la página');
-      igual(W.getComputedStyle(q('.appbar .tema')).display, 'none', 'claro / oscuro sale fuera de la página');
+      ok(!q('.appbar .tema'), 'claro / oscuro sale fuera de la página');
       igual(W.sessionStorage.getItem('mesa-pp-cliente'), '1', 'no se recuerda que se salió a un cliente');
       // recargar dentro de un cliente: se queda en el cliente
       await new Promise(r => { $('mesa').onload = r; $('mesa').src = '../mesa/index.html?regresion=' + Date.now(); });
@@ -13217,17 +13258,17 @@
       ok(ppCard() && !ppCard().classList.contains('ed'), 'no vuelve a leer');
       let k = await rec();
       igual([k.detalles, k.subtareas.map(x => x.txt), qa('.pp-card .pp-csub').length], ['Carpeta del SSD.\nDoce fotos.', ['Uno', 'Dos'], 2], 'al salir: los detalles o la subtarea vacía');
-      // la casilla de una subtarea marca leyendo; todas hechas no marcan la tarea
+      // la casilla de una subtarea marca leyendo; todas hechas marcan la tarea desde D-380 (antes no, D-183: puesta al día a propósito)
       qa('.pp-card .pp-csub .pp-ck')[0].click(); await espera(30);
       ok(ppCard() && !ppCard().classList.contains('ed') && /1\/2/.test(ppCard().querySelector('.pp-csh').textContent), 'la casilla de la subtarea no marca leyendo o cierra la tarjeta: ' + json([!!ppCard(), ppCard() && ppCard().className, ppCard() && (ppCard().querySelector('.pp-csh') || {}).textContent, (await rec()).subtareas]));
       qa('.pp-card .pp-csub .pp-ck')[1].click(); await espera(80);
-      k = await rec(); ok(k.subtareas.every(x => x.hecha) && !k.hecha, 'todas hechas marcan la tarea o no se marcan');
+      k = await rec(); ok(k.subtareas.every(x => x.hecha) && k.hecha, 'todas hechas no marcan la tarea (D-380) o no se marcan');
       ppTecla('Escape'); await espera(200);
       // en pequeño
       const l = q(`.pp-tk[data-tid="${t.id}"]`);
       ok(l.querySelector('.pp-tdet') && l.querySelector('.pp-pg.todo') && /2\/2/.test(l.querySelector('.pp-pg').textContent), 'en pequeño no salen el icono ni la barra');
       ppTecla('z', { metaKey: true }); await espera(80);
-      k = await rec(); ok(!k.subtareas[1].hecha && /1\/2/.test(q(`.pp-tk[data-tid="${t.id}"] .pp-pg`).textContent), '⌘Z no deshace la subtarea');
+      k = await rec(); ok(!k.subtareas[1].hecha && !k.hecha && /1\/2/.test(q(`.pp-tk[data-tid="${t.id}"] .pp-pg`).textContent), '⌘Z no deshace la subtarea y la tarea de un paso (D-380)');
       await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render();
       ok(q(`.pp-fi[data-tid="${t.id}"] .pp-pg`), 'en Semana no sale la barra');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render();
@@ -13252,6 +13293,118 @@
   // «Usa Notion» (D-184)
   // =====================================================================================================
   const notionCliente = async on => { await M.updateClient(CLIENTE, { name: NOMBRE, cycleDay: 1, notion: on }); await espera(40); };
+  prueba('ST1', 'Una tarea se cierra con sus subtareas (D-380): la última pendiente marcada la marca hecha, de un solo ⌘Z, por los tres caminos (su casilla leyendo, la tarjeta escribiendo y la operación del iPhone); desmarcar una o añadir una pendiente la devuelve a pendiente; quitar la última pendiente la marca; marcar la tarea deja sus subtareas como estaban; una que ya tenía todas hechas no cambia sola; la cuenta va al pie, junto a «+ Subtarea», y no encima de la primera (punto 9)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const P = M.personal, sid = () => P.nuevoId('sub'), rec = async id => (await P.tareas()).find(k => k.id === id);
+      // 1 la casilla, leyendo: la última marca la tarea; ⌘Z devuelve las dos cosas de un paso
+      const t = await P.tarea({ txt: 'Preparar el rodaje', fecha: '2026-10-03' }), a = sid(), b = sid();
+      ok((await P.editar(t.id, 'subtarea', { sid: a, accion: 'nueva', txt: 'Baterías' })).ok && (await P.editar(t.id, 'subtarea', { sid: b, accion: 'nueva', txt: 'Tarjetas', hecha: true })).ok, 'no se crean las subtareas');
+      ok(!(await rec(t.id)).hecha, 'con una pendiente se marcó sola');
+      await P.render(); ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(40);
+      const cs = ppCard().querySelector('.pp-cs'), pie = cs && cs.querySelector('.pp-cspie');
+      ok(pie && pie.querySelector('[data-pp="cmas"]') && pie.querySelector('.pp-csh') && !cs.querySelector('.pp-csl ~ .pp-csh, .pp-csh ~ .pp-csl') && /1\/2/.test(pie.querySelector('.pp-csh').textContent), 'la cuenta no va al pie, junto a «+ Subtarea» (punto 9): ' + (cs ? cs.innerHTML.slice(0, 300) : 'sin tarjeta'));
+      ok(cs.firstElementChild.matches('.pp-csl'), 'algo va encima de la primera subtarea: ' + cs.firstElementChild.className);
+      const h0 = P._test.H().u;
+      ppCard().querySelector(`.pp-csub[data-sid="${a}"] .pp-ck`).click(); await espera(80);
+      let k = await rec(t.id); ok(k.hecha && k.subtareas.every(x => x.hecha), 'la última subtarea no marca la tarea: ' + json(k));
+      ok(ppCard().classList.contains('hecha') && ppCard().querySelector('.pp-ch [data-pp="ck"]').checked && ppCard().querySelector('.pp-csh.todo'), 'la tarjeta no enseña la tarea hecha');
+      igual(P._test.H().u - h0, 1, 'marcar la última no es un solo paso de ⌘Z');
+      ppTecla('Escape'); await espera(200);
+      ppTecla('z', { metaKey: true }); await espera(80);
+      k = await rec(t.id); ok(!k.hecha && !k.subtareas.find(x => x.id === a).hecha && k.subtareas.find(x => x.id === b).hecha, '⌘Z no devuelve la subtarea y la tarea juntas: ' + json(k));
+      // 2 desmarcar una de una tarea hecha la devuelve a pendiente (la operación del iPhone, D-272)
+      ok((await P.editar(t.id, 'subtarea', { sid: a, accion: 'hecha', hecha: true })).ok && (await rec(t.id)).hecha, 'la operación del iPhone no marca la tarea con la última');
+      ok((await P.editar(t.id, 'subtarea', { sid: b, accion: 'hecha', hecha: false })).ok && !(await rec(t.id)).hecha, 'desmarcar una subtarea deja la tarea hecha');
+      // 3 marcar la tarea con subtareas pendientes: se marca y sus subtareas se quedan como estaban
+      await P.hecha(t.id, true); k = await rec(t.id); ok(k.hecha && !k.subtareas.find(x => x.id === b).hecha, 'marcar la tarea cambia sus subtareas: ' + json(k));
+      ok((await P.editar(t.id, 'subtarea', { sid: b, accion: 'texto', txt: 'Tarjetas de 128' })).ok && (await rec(t.id)).hecha, 'retocar el texto de una pendiente devuelve la tarea');
+      // 4 una subtarea nueva, pendiente, en una tarea hecha la devuelve a pendiente; una nueva ya hecha, no
+      const c = sid(); ok((await P.editar(t.id, 'subtarea', { sid: c, accion: 'nueva', txt: 'Trípode', hecha: true })).ok && (await rec(t.id)).hecha, 'una subtarea nueva ya hecha devuelve la tarea');
+      const d = sid(); ok((await P.editar(t.id, 'subtarea', { sid: d, accion: 'nueva', txt: 'Reflector' })).ok && !(await rec(t.id)).hecha, 'una subtarea nueva pendiente deja la tarea hecha');
+      // 5 quitar la última pendiente (quedan todas hechas) la marca; quitarlas todas, no
+      await P.editar(t.id, 'subtarea', { sid: b, accion: 'hecha', hecha: true });
+      ok(!(await rec(t.id)).hecha, 'con una pendiente («Reflector») se marcó');
+      ok((await P.editar(t.id, 'subtarea', { sid: d, accion: 'quitar' })).ok && (await rec(t.id)).hecha, 'quitar la última pendiente no marca la tarea');
+      // 6 la tarjeta, escribiendo: marcar la última en edición marca la tarea y su casilla de arriba
+      const t2 = await P.tarea({ txt: 'Revisar el guion', fecha: '2026-10-03' }), e = sid();
+      await P.editar(t2.id, 'subtarea', { sid: e, accion: 'nueva', txt: 'Leerlo' }); await P.render();
+      ppRaton(q(`.pp-tk[data-tid="${t2.id}"] .pp-tt`), 'click', 1); await espera(40);
+      ppRaton(ppCard().querySelector('[data-pp="cmas"]'), 'click', 1); await espera(40);
+      ok(ppCard().classList.contains('ed'), 'la tarjeta no pasó a edición');
+      ppCard().querySelector(`.pp-csub[data-sid="${e}"] .pp-ck`).click(); await espera(150);
+      ok((await rec(t2.id)).hecha && ppCard().querySelector('.pp-ch [data-pp="ck"]').checked && ppCard().classList.contains('hecha'), 'en edición, la última no marca la tarea o su casilla de arriba');
+      ok(ppCard().querySelector('.pp-cspie .pp-csh.todo'), 'escribiendo, la cuenta no sigue al pie');
+      ppTecla('Escape'); await espera(200);
+      // 7 una que ya tenía todas hechas (de antes) no se convierte sola al leerla ni al abrirla
+      const t3 = { id: 'tkst1viejaab', tipo: 'tarea', txt: 'De antes', creada: '2026-09-01T10:00:00.000Z', at: '2026-09-01T10:00:00.000Z', subtareas: [{ id: 'stst1a', txt: 'Una', hecha: true }] };
+      await M._in.idbPut('tareas', t3.id, t3); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas')); await P.set({}); await P.render();
+      k = await rec(t3.id); ok(k && !k.hecha, 'una tarea de antes con todas hechas se marcó sola');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('ST2', 'Arreglos de la revisión del lote 1 (D-380): el ⌘Z justo después de «[x] » en «Detalles» quita la subtarea y devuelve la tarea a pendiente, y el de «[] » en una tarea hecha la vuelve a dejar hecha; una tarea nueva de «/» › «Tarea» con todas sus subtareas marcadas nace hecha', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await ppClic('.pp-tabs [data-p="tareas"]');
+      const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
+      // la marca escrita al principio de una línea con texto: esa línea pasa a ser la subtarea (y se guarda al momento)
+      const antesDe = (el, palabra) => { const w = D.createTreeWalker(el, 4); let n; while ((n = w.nextNode())) { const k = n.data.indexOf(palabra); if (k >= 0) { const r = D.createRange(); r.setStart(n, k); r.collapse(true); const sel = W.getSelection(); sel.removeAllRanges(); sel.addRange(r); return true; } } return false; };
+      const marca = async (t, m) => { const cd = await naDetalles(t); await naEscribe(cd, 'Luz\nBaterías'); await espera(300); ok(antesDe(cd, 'Baterías'), 'sin la línea'); for (const ch of m) if (!naTecla(cd, ch)) D.execCommand('insertText', false, ch); await espera(350); return cd; };
+      // a «[x] » en una tarea sin subtareas la cierra; su ⌘Z la deja pendiente otra vez
+      const t = await M.personal.tarea({ txt: 'Preparar', fecha: '2026-10-03' }); await M.personal.render();
+      await marca(t, '[x] ');
+      let k = await rec(t.id); ok(k.hecha && (k.subtareas || []).length === 1, '«[x] » sobre «Baterías» no cierra la tarea: ' + json(k));
+      naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
+      k = await rec(t.id); ok(!k.hecha && !(k.subtareas || []).length, '⌘Z tras «[x] » deja la tarea hecha o la subtarea: ' + json([k.hecha, k.subtareas]));
+      ok(!ppCard().classList.contains('hecha') && !ppCard().querySelector('.pp-ch [data-pp="ck"]').checked, 'la tarjeta sigue enseñando la tarea hecha');
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // b «[] » en una tarea hecha a mano la abre; su ⌘Z la deja hecha otra vez, con su misma hora
+      const t5 = await M.personal.tarea({ txt: 'Archivar', fecha: '2026-10-03' }); await M.personal.hecha(t5.id, true);
+      const h5 = (await rec(t5.id)).hecha; ok(h5, 'la tarea de partida no está hecha'); await M.personal.render();
+      await marca(t5, '[] ');
+      ok(!(await rec(t5.id)).hecha, '«[] » sobre «Baterías» no abre la tarea hecha');
+      naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
+      k = await rec(t5.id); ok(k.hecha === h5 && !(k.subtareas || []).length, '⌘Z tras «[] » no deja la tarea hecha como estaba: ' + json([h5, k.hecha, k.subtareas]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // b2 marcada a mano después de la casilla: su ⌘Z quita la subtarea y no esa marca (ronda 2)
+      const t6 = await M.personal.tarea({ txt: 'Revisar luces', fecha: '2026-10-03' }); await M.personal.render();
+      await marca(t6, '[] ');
+      ppCard().querySelector('.pp-ch [data-pp="ck"]').click(); await espera(250);
+      ok((await rec(t6.id)).hecha, 'la casilla de la tarea no la marca');
+      const st6 = [...ppCard().querySelectorAll('.pp-csub .pp-cst')].pop(); st6.focus();
+      naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
+      k = await rec(t6.id); ok(k.hecha && !(k.subtareas || []).length, 'el ⌘Z de la casilla quitó la marca puesta a mano después: ' + json([k.hecha, k.subtareas]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // c «/» › «Tarea» con una subtarea marcada antes del título: nace hecha
+      const nota = await M.personal.tarea({ tipo: 'nota', txt: 'Ideas' }); await M.personal.render();
+      ppRaton(q(`.pp-pt[data-nid="${nota.id}"]`), 'click', 1); await espera(40);
+      let cn = ppCard().querySelector('[data-pp="cn"]'); ppRaton(cn, 'click', 2); ppRaton(cn, 'dblclick', 2); await espera(40);
+      cn = ppCard().querySelector('[data-pp="cn"]'); cn.focus(); naFin(cn); await naEscribe(cn, '\n/tarea'); naTecla(cn, 'Enter'); await espera(260);
+      ok(ppCard() && ppCard().getAttribute('aria-label') === 'Tarea' && ppCard().classList.contains('ed'), 'no se abre la tarea nueva');
+      const n0 = (await M.personal.tareas()).length;
+      ppRaton(ppCard().querySelector('[data-pp="cmas"]'), 'click', 1); await espera(40);
+      const i = D.activeElement; ok(i && i.matches('.pp-cst'), 'sin la subtarea nueva'); i.value = 'Única'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      i.closest('.pp-csub').querySelector('.pp-ck').click(); await espera(60);
+      const tt = ppCard().querySelector('[data-pp="ct"]'); tt.focus(); tt.textContent = 'Con su subtarea'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(600);
+      const nueva = (await M.personal.tareas()).find(x => x.txt === 'Con su subtarea');
+      ok((await M.personal.tareas()).length === n0 + 1 && nueva && nueva.hecha && nueva.subtareas && nueva.subtareas.every(x => x.hecha), 'la tarea nueva con todas sus subtareas marcadas no nace hecha: ' + json(nueva));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // c2 marcada a mano con una subtarea pendiente: nace hecha y la subtarea sigue pendiente (ronda 2)
+      ppRaton(q(`.pp-pt[data-nid="${nota.id}"]`), 'click', 1); await espera(40);
+      cn = ppCard().querySelector('[data-pp="cn"]'); ppRaton(cn, 'click', 2); ppRaton(cn, 'dblclick', 2); await espera(40);
+      cn = ppCard().querySelector('[data-pp="cn"]'); cn.focus(); naFin(cn); await naEscribe(cn, '\n/tarea'); naTecla(cn, 'Enter'); await espera(260);
+      ppRaton(ppCard().querySelector('[data-pp="cmas"]'), 'click', 1); await espera(40);
+      const i2 = D.activeElement; i2.value = 'Pilas'; i2.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      ppCard().querySelector('.pp-ch [data-pp="ck"]').click(); await espera(60);
+      const tt2 = ppCard().querySelector('[data-pp="ct"]'); tt2.focus(); tt2.textContent = 'Marcada a mano'; tt2.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(600);
+      const n2 = (await M.personal.tareas()).find(x => x.txt === 'Marcada a mano');
+      ok(n2 && n2.hecha && n2.subtareas && n2.subtareas.length === 1 && !n2.subtareas[0].hecha, 'la tarea nueva marcada a mano con una pendiente no nace hecha: ' + json(n2));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
   prueba('UN1', 'Nadie usa Notion (D-357; antes «Usa Notion», D-184): con lo subido a Notion cambiado, ni marca de Notion, ni «N cambiadas», ni la línea del calendario; la ventana no nombra Notion; «Usa Notion» ya no está en «Editar cliente»; window.MESA sigue viendo lo de Notion (la skill instalada, hasta el lote 4)', async () => {
     await tablero([pub(1), pub(2)]);
     for (const id of ['r1', 'r2']) await poner(id, [await foto(`un1-${id}.jpg`)]);
@@ -16998,7 +17151,7 @@
     } finally { await vistaCliente(false); relojVuelve(); await sinMes(`${CLIENTE}-2027-01`); }
   });
 
-  prueba('IF8', 'Arreglos de la segunda ronda de revisiones del punto 9 (D-238 a D-240): lo cargado con MESA.informe (cada parte sola) va y vuelve dos veces sin quedar «dañado»; una parte con contenido y sin fecha propia va por la del registro; otro cliente también por una palabra de su nombre; etiquetas solo de signos fuera y sin puntos suspensivos; la cifra de la mejor cabe aunque sea larga y en mayúsculas; con 60 publicaciones las columnas no desaparecen; sin huecos muertos para el ratón; la mejor no se apaga al pasar en oscuro; a 720 px, 12 px entre todos los apartados', async () => {
+  prueba('IF8', 'Arreglos de la segunda ronda de revisiones del punto 9 (D-238 a D-240): lo cargado con MESA.informe (cada parte sola) va y vuelve dos veces sin quedar «dañado»; una parte con contenido y sin fecha propia va por la del registro; otro cliente también por una palabra de su nombre (desde D-379, solo por su nombre entero); etiquetas solo de signos fuera y sin puntos suspensivos; la cifra de la mejor cabe aunque sea larga y en mayúsculas; con 60 publicaciones las columnas no desaparecen; sin huecos muertos para el ratón; la mejor no se apaga al pasar en oscuro; a 720 px, 12 px entre todos los apartados', async () => {
     await ifListo();
     relojEn('2026-11-17T10:00:00+01:00');
     const fr = $('mesa'), w0 = fr.style.width, tema0 = D.documentElement.dataset.theme;
@@ -17016,11 +17169,13 @@
       await M.importData(arch([{ cliente: CLIENTE, mes: '2026-09', porque: IF_PQ, resumen: null, porqueAt: '2026-11-10T10:00:00.000Z', at: '2026-11-10T10:00:00.000Z' }]), { confirm: false });
       const vieja = IF_RES('2026-09', 2); await M.importData(arch([{ cliente: CLIENTE, mes: '2026-09', porque: null, resumen: vieja, resumenAt: '2026-11-01T10:00:00.000Z', at: '2026-11-01T10:00:00.000Z' }]), { confirm: false });
       const r9 = await M._in.idbGet('meses', k); ok(r9.porque && r9.resumen && r9.resumen.cifras.alcance.valor === IF_RES('2026-09').cifras.alcance.valor, 'un resumen más viejo pisó uno sin fecha propia: ' + json(r9).slice(0, 200));
-      // 2 a word of another client's name
+      // 2 a word of another client's name enters since D-379 (only its literal name, id and handle count); its whole name, no
       if (!(await M.clients()).some(c => c.id === CLIENTE2)) await M.addClient({ id: CLIENTE2, name: NOMBRE2 });
       const otraPal = NOMBRE2.split(' ')[0];
       let r = await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: 'Días', x: `Los martes, alternados con ${otraPal}.` }] } });
-      ok(r.error && r.problemas.some(p => /nombra a otro cliente/.test(p)), 'una palabra del nombre de otro cliente entra: ' + json(r).slice(0, 200));
+      ok(r.ok, 'una palabra suelta del nombre de otro cliente no entra (D-379: solo su nombre literal): ' + json(r).slice(0, 200));
+      r = await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: 'Días', x: `Los martes, alternados con ${NOMBRE2}.` }] } });
+      ok(r.error && r.problemas.some(p => /nombra a otro cliente/.test(p)), 'el nombre entero de otro cliente entra: ' + json(r).slice(0, 200));
       // 5 labels: only signs out; trailing dots off
       r = await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: '¿?', x: 'Algo.' }] } }); ok(r.error && /no solo signos/.test(r.problemas.join()), 'una etiqueta solo de signos entra');
       ok((await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: 'Horario...', x: 'A las 13:00.' }] } })).ok && (await M.informe.ver(CLIENTE, MES)).porque.partes[0].t === 'Horario', 'la etiqueta guarda sus puntos suspensivos');
@@ -17353,7 +17508,7 @@
     ok(!q('.appbar .xfer') && !q('.appbar [data-act="xfer"]') && !qa('.appbar button').some(b => b.textContent.trim() === '⇅'), 'sigue «⇅» en la cabecera');
     ok(!q('.appbar .persist'), 'sigue «Haz una copia» en la cabecera');
     const b = mcLogo();
-    igual([b.tagName, b.title, b.getAttribute('aria-label')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'Página personal'], 'el símbolo');   // D-284
+    igual([b.tagName, b.title, b.getAttribute('aria-label')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'Página personal'], 'el símbolo');   // D-284, D-381
     paginaCerrada(); await espera(20);
     const m = mcAbrir(); ok(m, 'el clic derecho no abre el menú de copias');
     igual(mcItems(m), ['Nuevo cliente', 'Exportar…', 'Importar…'], 'lo que ofrece el menú');   // D-284
@@ -17406,8 +17561,9 @@
     igual(foco(), 'Nuevo cliente', 'el foco al abrir');   // D-284
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Exportar…', '↓');
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Importar…', '↓ otra vez');
+    tecla('ArrowDown', { en: D.activeElement }); igual(D.activeElement && D.activeElement.getAttribute('aria-checked'), 'true', '↓ no va al tema elegido (D-381: «Tema», una sola parada)');
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Nuevo cliente', '↓ no vuelve arriba');
-    tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'Importar…', '↑ no va al último');
+    tecla('ArrowUp', { en: D.activeElement }); tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'Importar…', '↑ no va al último');
     let llego = false; const oy = () => { llego = true; }; D.addEventListener('keydown', oy);
     try { tecla('Escape', { en: D.activeElement }); await espera(20); } finally { D.removeEventListener('keydown', oy); }
     ok(!q('.cp-copias'), 'Esc no lo cierra'); ok(D.activeElement === mcLogo(), 'el foco no vuelve al símbolo'); ok(!llego, 'el Esc llegó al tablero');
@@ -17986,6 +18142,33 @@
     }
   }
   const wbSesion = () => M.web._sb()._sesion({ access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: 'u-kevin', email: 'kevin@prueba.test' } });
+
+  prueba('NL1', 'Solo el nombre literal de otro cliente (D-379): su nombre entero, su id y su @, sin mayúsculas ni acentos y como palabras completas; nunca una palabra suelta de su nombre ni una parte de otra palabra; con nombres uno dentro de otro, en los dos sentidos: el propio dentro de uno ajeno más largo no lo tapa, y uno ajeno dentro del propio no cuenta', async () => {
+    for (const [id, name] of [[CLIENTE, NOMBRE], [CLIENTE2, NOMBRE2]]) if (!(await M.clients()).some(c => c.id === id)) await M.addClient({ id, name });
+    const mira = (cli, t, esp = [], yo0 = null) => { const mal = []; M._in.mesOtros(cli, [['t', t]], m => mal.push(m), esp, [], yo0); return mal; };
+    // NOMBRE («Cliente de prueba») va dentro de NOMBRE2 («Otro cliente de prueba») y CLIENTE dentro de CLIENTE2
+    for (const [t, sale] of [[`Una colaboración con ${NOMBRE2}.`, true], [`Con @${CLIENTE2} los jueves.`, true], [`Con ${NOMBRE2.toUpperCase().replace('E', 'É')} hoy.`, true],
+      [`${NOMBRE} y su equipo.`, false], [`Con @${CLIENTE}.`, false], [`Otro día, más ${NOMBRE2.split(' ')[1]}s.`, false], [`${NOMBRE2.split(' ').slice(0, 2).join(' ')} suelto`, false]]) {
+      const mal = mira(CLIENTE, t); ok(!!mal.length === sale, `«${t}» desde ${CLIENTE}: ${sale ? 'no salta' : 'salta'} · ` + json(mal));
+      if (sale) ok(/nombra a otro cliente \(«Otro cliente de prueba»/.test(mal[0]), 'no dice qué cliente: ' + mal[0]);
+    }
+    for (const [t, sale] of [[`Una colaboración con ${NOMBRE2}.`, false], [`Con @${CLIENTE2}.`, false], [`Con ${NOMBRE}, en su sitio.`, true], [`Con @${CLIENTE}.`, true]]) {
+      const mal = mira(CLIENTE2, t); ok(!!mal.length === sale, `«${t}» desde ${CLIENTE2}: ${sale ? 'no salta' : 'salta'} · ` + json(mal));
+    }
+    // un esporádico: su nombre entero, como palabra completa (nunca dentro de otra palabra ni de un @ más largo)
+    for (const [t, sale] of [['Con Lucas Ríos.', true], ['con lucas rios, el sábado', true], ['Con Lucas.', false], ['Lucas Ríosverde', false], ['@lucas.rios.bar', false], ['lucas-rios-studio', false], ['(Lucas  Ríos)', true]]) {
+      ok(!!mira(CLIENTE, t, ['Lucas Ríos']).length === sale, `«${t}» con el esporádico «Lucas Ríos»: ${sale ? 'no salta' : 'salta'}`);
+    }
+    // su web, su correo o un compuesto con guion lo nombran (el punto y el guion separan palabras, como en la 4.61); un _ no
+    for (const [t, sale] of [[`Visita ${CLIENTE2}.com`, true], [`Escribe a hola@${CLIENTE2}.es`, true], [`La colab Bar-${NOMBRE2} del sábado`, true], [`Con @${CLIENTE2}_ibz`, false], [`${CLIENTE2}bar`, false]]) {
+      ok(!!mira(CLIENTE, t).length === sale, `«${t}» desde ${CLIENTE}: ${sale ? 'no salta' : 'salta'}`);
+    }
+    // un esporádico que se mira a sí mismo (no está en la lista de clientes, A55-54) y un @ propio con punto
+    ok(!mira('esp-nl1', 'Lucas Ríos y @lucas.rios', [], { id: 'esp-nl1', name: 'Lucas Ríos', handle: '@lucas.rios' }).length, 'su propio nombre o su @ cuentan como otro cliente');
+    ok(mira('esp-nl1', `Lucas Ríos con ${NOMBRE}`, [], { id: 'esp-nl1', name: 'Lucas Ríos' }).length === 1, 'un esporádico no ve el nombre entero de un mensual');
+    // su nombre dos veces seguidas, también si empieza por un signo, se tapa entero (ronda 2)
+    ok(!mira('esp-nl1b', '(azul)(azul) y (Azul)', ['Azul'], { id: 'esp-nl1b', name: '(Azul)' }).length && mira('esp-nl1b', '(azul) y azul', ['Azul'], { id: 'esp-nl1b', name: '(Azul)' }).length === 1, 'su nombre pegado dos veces deja ver el otro que lleva dentro');
+  });
 
   prueba('WB1', 'Web del cliente (D-241): sin proyecto, nada en la barra; con proyecto y sin sesión, «Web del cliente», que abre su diálogo de entrar; en «Vista cliente», nada', async () => {
     await tablero([pub(1), pub(2)]);
@@ -21347,6 +21530,29 @@
     await sinTareas();
   });
 
+  prueba('RM1', 'En la lista de Tareas del iPhone una reunión lleva el icono de reunión, no la claqueta (D-382; ya lo hacían Hoy y su hoja, D-291): lo dice el núcleo (`MESA.personal.lista()`, «reunion»), movil.js solo lo dibuja', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), c0 = M._in.CL[0].id, ss = 'ssrm1sesionestudio', rr = 'ssrm1reunionprevia';
+    const ses = (id, txt, clase) => ({ id, tipo: 'sesion', txt, fecha: '2026-10-08', hora: '10:00', cliente: c0, clientes: [c0], creada: ahora, at: ahora, sesion: { clase, visible: false, apartados: [] } });
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put(ses(ss, 'Sesión en el estudio', 'fotovideo'), ss); st.put(ses(rr, 'Reunión de arranque', 'reunion'), rr); });
+    W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+    try {
+      const l = await M.personal.lista(), a = l.find(x => x.id === ss), b = l.find(x => x.id === rr);
+      ok(a && b && a.reunion === false && b.reunion === true, 'el núcleo no dice cuál es una reunión: ' + json([a && a.reunion, b && b.reunion]));
+      ok(l.filter(x => x.tipo !== 'sesion').every(x => x.reunion === false), 'una tarea o una nota sale como reunión');
+      const GENTE = 'M16 21v-2a4 4 0 0 0-4-4H6', CLAQ = 'M20.2 6 3 11l-.9-2.4';
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await irMovil('#tareas', `#movil .tx[data-id="${rr}"]`);
+          const dib = id => { const f = W.document.querySelector(`#movil .tx[data-id="${id}"]`).closest('.tarea'); return [...f.querySelectorAll('svg path')].map(p => p.getAttribute('d')).join(' '); };
+          ok(dib(rr).includes(GENTE) && !dib(rr).includes(CLAQ), 'la reunión lleva la claqueta en Tareas');
+          ok(dib(ss).includes(CLAQ) && !dib(ss).includes(GENTE), 'la sesión no lleva la claqueta en Tareas');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
   prueba('MV62', 'Cerrar a mano una hoja donde se escribe con cambios sin guardar pregunta antes (D-271, decisión de Kevin): tocar fuera, arrastrarla, Esc o «Cancelar» la dejan abierta con «¿Descartar los cambios?»; «Seguir editando» vuelve con lo escrito; «Descartar» la cierra sin guardar nada; sin cambios se cierra como siempre. Vale para la tarea o nota y para el nombre o el texto de una sesión', async () => {
     const key = await tableroMovil(); await sinTareas();
     const id = 'tkmv62descartarloescrito', ss = 'ssmv62descartarloescrito', ahora = new W.Date().toISOString();
@@ -21689,9 +21895,9 @@
   prueba('SB1', 'El menú del símbolo (D-284): «Nuevo cliente» (segunda línea «Mensual») · «Exportar…» · «Importar…» y, al pie, «Haz «Exportar…» de vez en cuando»; sin «+ Cliente» en la cabecera; el título del símbolo «Clic: tu página · Clic derecho: nuevo cliente y copias»; «Nuevo cliente» abre su ventana', async () => {
     await tablero([pub(1)]);
     ok(!q('.appbar .tab.add'), 'sigue «+ Cliente» en la cabecera');
-    igual(M._in.AYUDA_LOGO, 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'el título del símbolo (mesa.js)');
+    igual(M._in.AYUDA_LOGO, 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'el título del símbolo (mesa.js; con el tema desde D-381)');
     await paginaAbierta(); paginaCerrada(); await espera(40);
-    igual(mcLogo().title, 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'el título del botón del símbolo (personal.js)');
+    igual(mcLogo().title, 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'el título del botón del símbolo (personal.js)');
     const m = mcAbrir(); ok(m, 'sin el menú del símbolo');
     igual(mcItems(m), ['Nuevo cliente', 'Exportar…', 'Importar…'], 'lo que ofrece');
     igual(m.querySelector('[role="menuitem"] .sub').textContent, 'Mensual o esporádico', 'la segunda línea de «Nuevo cliente»');
@@ -25037,8 +25243,8 @@
   }
   async function fgOscuro(fn) {
     const h = D.documentElement, antes = W.localStorage.getItem('mesa-tema');
-    try { if (h.dataset.theme !== 'dark') q('.appbar .ibtn.tema').click(); await espera(60); return await fn(); }
-    finally { if (h.dataset.theme === 'dark') q('.appbar .ibtn.tema').click(); if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes); }
+    try { if (h.dataset.theme !== 'dark') M._in.tema.elegir('oscuro'); await espera(60); return await fn(); }   // without the header's switch (D-381)
+    finally { if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes); M._in.tema.poner(); }
   }
 
   prueba('FG1', 'Qué enseña la cabecera de meses (feed continuo, pieza 4; D-323): los tres meses en orden de calendario con el activo en la píldora, sin cifras, nombre corto con el año solo si no es el de hoy, «sin crear» apagado y sin pulsar (los huecos sin tablero también) que nunca sale en «Vista cliente»; flechas apagadas en los extremos; con un solo mes; con día de ciclo distinto de 1; el título dice «N de M con foto» solo a Kevin (D-157)', async () => {

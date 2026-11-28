@@ -21487,7 +21487,7 @@
       // la hoja de la fecha con sus ruedas: desde las ruedas no se cierra; redibujada, desde su título sí
       clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
       if (!hoja().querySelector('.ruedas')) { clicCara('#movil .hoja [data-a2="ponhora"]'); await hojaCara('.ruedas', 'las ruedas'); }
-      ok(!(await arrastrarMv(hoja().querySelector('.rueda'), 160, 3)), 'arrastrar la rueda tiró de la hoja');
+      await arrastrarMv(hoja().querySelector('.rueda'), 160, 3); ok(hoja() && !hoja().style.transition, 'arrastrar la rueda tiró de la hoja');   // al día a propósito: frenar el gesto ya no dice que se arrastró la hoja (D-389, la página no se mueve); lo dice la hoja
       await espera(400); ok(hoja(), 'arrastrar la rueda cerró la hoja');
       clicCara(`#movil .hoja [data-dia]:not([disabled])`); await espera(80);   // la hoja se redibuja
       await arrastrarMv(hoja().querySelector('h2'), 200, 3);
@@ -22010,6 +22010,46 @@
         await hasta(async () => { const r = await M._in.idbGet('tareas', 'tkmv65tarea0001'); return r && r.txt === R[0].txt && r.detalles === 'con sus detalles' && r.fecha === hoyD; }, 15000, '«Deshacer» no la devolvió entera');
         await hasta(() => w('tkmv65tarea0001'), 6000, 'la tarea devuelta no sale');
         ok(!W.localStorage.getItem('mesa-movil-ops') || !JSON.parse(W.localStorage.getItem('mesa-movil-ops')).some(o => /^(notaHecha|tareaEliminar|tareaDevolver)$/.test(o.campo)), 'una operación nueva fue a la cola que lee una versión anterior');
+      } finally { await C.fin(); }
+    });
+    await sinTareas();
+  });
+  prueba('MV66', 'Con una hoja abierta, la página de detrás no se mueve (D-389; punto 7 de su tarea): un dedo sobre una hoja corta o su velo no desplaza nada; dentro de la hoja, solo lo que puede desplazarse hacia donde va el dedo (una rueda, la hoja larga) y nunca pasado su final; un amago de menos de 3 px no decide; arrastrar la hoja para cerrarla sigue igual', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    M._test.setSlot('r1', { date: '2026-11-03T19:35:00.000+01:00' }); await M.flush();
+    const ahora = new W.Date().toISOString(), nt = 'ntmv66notalarga1';
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put({ id: nt, tipo: 'nota', txt: Array.from({ length: 60 }, (_, k) => 'Línea ' + (k + 1) + ' de una nota muy larga').join('\n'), creada: ahora, at: ahora }, nt); for (let k = 0; k < 20; k++) { const id = 'tkmv66relleno' + k; st.put({ id, tipo: 'tarea', txt: 'Relleno ' + k, creada: ahora, at: ahora }, id); } });
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        const mueve = (el, ddx, ddy, pasos = 3) => { const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 40); toqueMv(el, 'touchstart', x, y); let pre = []; for (let k = 1; k <= pasos; k++) pre.push(toqueMv(el, 'touchmove', x + ddx * k / pasos, y + ddy * k / pasos).defaultPrevented); toqueMv(el, 'touchend', x + ddx, y + ddy); return pre; };
+        // una hoja corta: la de la fecha de una publicación, con sus ruedas
+        await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
+        clicCara('#movil [data-a="fecha"]'); const h = await hojaCara('[data-rueda="m"]', 'las ruedas'); await espera(250);
+        ok(h.scrollHeight <= h.clientHeight + 1, 'la hoja de la fecha no es corta en este tamaño');
+        const p = h.querySelector('h2');
+        igual(mueve(p, 0, -60), [true, true, true], 'en una hoja corta, un dedo hacia arriba deja moverse la página');
+        igual(mueve(W.document.querySelector('#movil .velo.on'), 0, -60), [true, true, true], 'sobre el velo, la página se mueve');
+        igual(mueve(p, 0, -2, 1), [false], 'un amago de 2 px ya decidió');
+        // una rueda en medio desplaza (la suya); en su final, nada pasa a la página
+        const rm = h.querySelector('[data-rueda="m"] .rueda-in'); ok(rm.scrollHeight > rm.clientHeight, 'la rueda no se desplaza');
+        ok(rm.scrollTop > 0 && rm.scrollTop + rm.clientHeight < rm.scrollHeight - 1, 'la rueda no está en medio: ' + rm.scrollTop);
+        igual(mueve(rm.firstElementChild || rm, 0, -40), [false, false, false], 'la rueda en medio no se desplaza');
+        rm.scrollTop = 0; await espera(30); igual(mueve(rm.firstElementChild || rm, 0, 40), [true, true, true], 'la rueda arriba del todo deja pasar el gesto a la página');
+        W.document.getElementById('movil').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(450);
+        // una hoja larga: la de una nota de 60 líneas, sin teclado; se desplaza ella hasta su final, y luego nada
+        await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`); clicCara(`#movil [data-a="tver"][data-id="${nt}"]`);
+        const hl = await hojaCara('[data-ed="txt"]', 'la hoja de la nota larga'); await espera(400);
+        const desl = [hl, ...hl.querySelectorAll('*')].find(n => { const cs = W.getComputedStyle(n); return /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1; });
+        ok(desl, 'en la hoja de la nota larga no hay nada que se desplace');
+        const dentro = desl.querySelector('p, div') || desl; desl.scrollTop = 0; await espera(30);
+        igual(mueve(dentro, 0, -40), [false, false, false], 'la hoja larga arriba no se desplaza hacia abajo');
+        desl.scrollTop = desl.scrollHeight; await espera(30);
+        igual(mueve(dentro, 0, -40), [true, true, true], 'pasado su final, el gesto llega a la página');
+        // arrastrar la hoja por su asa la cierra, como siempre
+        const yp = W.scrollY; await arrastrarMv(hl.querySelector('.asa'), 600, 3); await espera(500);
+        ok(!W.document.querySelector('#movil .hoja.on'), 'arrastrar el asa no cerró la hoja');
+        igual(W.scrollY, yp, 'la página se movió');
       } finally { await C.fin(); }
     });
     await sinTareas();
@@ -22562,7 +22602,7 @@
           igual(cn.textContent, N0.txt + '\n⸻\n[] ', 'el separador y la casilla en la nota');
           await T.cerrar(); T.fin(); hoja().scrollTop = 0; await espera(60);
           const ca = capa.querySelector('.pp-ecm.ca'); ok(ca, 'la casilla no está dibujada');
-          ok(!(await arrastrarMv(ca, 220)), 'arrastrar desde una casilla dibujada arrastra la hoja'); await espera(400); ok(hoja() && !hoja().style.transform, 'arrastrar desde una casilla movió o cerró la hoja');
+          await arrastrarMv(ca, 220); ok(hoja() && !hoja().style.transition, 'arrastrar desde una casilla dibujada arrastra la hoja'); await espera(400); ok(hoja() && !hoja().style.transform, 'arrastrar desde una casilla movió o cerró la hoja');   // al día a propósito (D-389), como MV47
           ok(!hoja().querySelector('.mv-sub'), 'en una nota «Casilla» creó una subtarea');
           clicCara('#movil .hoja [data-ed-a="guardar"]'); await guardado('guardar la nota');
           igual((await M._in.idbGet('tareas', nt)).txt, N0.txt + '\n⸻\n[]', 'el texto de la nota guardado');

@@ -795,6 +795,31 @@
   const raiz = D.createElement('div'); raiz.id = 'movil'; raiz.hidden = true; raiz.setAttribute('aria-live', 'off');
   const capas = D.createElement('div'); capas.className = 'capas';
   capas.addEventListener('touchstart', () => {}, { passive: true });   // sin un oyente de toque, iOS no pinta :active (el menú «/» va aquí)
+  // con una hoja abierta, la página de detrás no se mueve (D-389): Safari deja pasar a la página el gesto que la hoja no puede
+  // usar (una hoja corta, o la que llegó a su final). Un dedo sobre la hoja o su velo solo desplaza lo que, dentro de la hoja, puede
+  // desplazarse en ese sentido (la hoja larga, una rueda, una tira de fotos, un texto largo); lo demás no va a ningún sitio. Arrastrar
+  // la hoja para cerrarla (arrastrable) ya lo frena ella
+  let TC = null;
+  capas.addEventListener('touchstart', e => { const t = e.touches[0]; TC = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  capas.addEventListener('touchmove', e => {
+    if (!TC || e.touches.length !== 1 || !e.cancelable || e.defaultPrevented) return;
+    const el = e.target && e.target.closest ? e.target : null, h = el && el.closest('.hoja'); if (!h && !(el && el.closest('.velo'))) return;   // un aviso, nada
+    const t = e.touches[0], dx = t.clientX - TC.x, dy = t.clientY - TC.y;
+    if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;   // aún sin sentido: se decide con el primer movimiento de verdad (el navegador no desplaza antes)
+    if (h && desplazaEn(el, h, dx, dy)) return;
+    e.preventDefault();
+  }, { passive: false });
+  // ¿algo entre el dedo y la hoja (ella incluida) se puede desplazar hacia donde va el dedo?
+  function desplazaEn(el, h, dx, dy) {
+    const vert = Math.abs(dy) >= Math.abs(dx);
+    for (let n = el; n; n = n.parentElement) {
+      const cs = W.getComputedStyle(n);
+      if (vert && /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1 && (dy < 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : dy > 0 && n.scrollTop > 0)) return true;
+      if (!vert && /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1 && (dx < 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 1 : dx > 0 && n.scrollLeft > 0)) return true;
+      if (n === h) return false;
+    }
+    return false;
+  }
   D.body.appendChild(raiz);
 
   // ---------- el estado de la nube, siempre a la vista (D-255, D-268) ----------

@@ -7606,18 +7606,27 @@ ${TK_FUENTES}
   function mesNoLocked() { if (locked) throw new Error('la mesa está abierta en otra pestaña o hay una versión nueva'); }
   // the client sees it: no other client by its name, id or handle, in no text (lesson 70)
   const mesSinAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  // the words of a name that tell a client apart (3 letters or more, not a common word): «One LAB» → lab
-  const MES_COMUNES = new Set('one the and los las del con por para que una uno cafe bar club casa shop tienda studio estudio hotel villa travel experiences ibiza surf coffee food'.split(' '));
-  const mesPalabras = t => mesSinAcento(t).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !MES_COMUNES.has(w));
+  // Only the literal names (D-379): a client's whole name, its id and its handle, as whole words, never a word of a name
+  // («Casa Azul» doesn't block «azul») nor a part of a longer word or handle («@casaazul.bar» isn't «casaazul»).
+  const mesNombre = x => mesSinAcento(String(x || '').replace(/^@/, '')).trim().replace(/\s+/g, ' ');
+  const mesNombres = c => [c.name, c.id, c.handle].map(mesNombre).filter(x => x.length >= 3);
+  const mesBusca = x => new RegExp('(?<![a-z0-9_]|[a-z0-9_][.-])@?' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '(?![a-z0-9_]|[.-][a-z0-9_])', 'g');
   function mesOtros(cli, textos, mal, esporadicos = [], noCuentan = [], yo0 = null) {   // noCuentan: ids que no son «otro cliente» (la agencia, D-244); yo0: un esporádico, que no está en CL (D-378)
-    const yo = yo0 || CL.find(c => c.id === cli) || {}, mios = [yo.name, yo.id, String(yo.handle || '').replace(/^@/, '')].filter(x => x && String(x).trim().length >= 3);
-    const mias = new Set(mios.flatMap(mesPalabras)), quitarMio = v => mios.reduce((t, x) => t.replace(new RegExp('(^|[^a-z0-9_-])@?' + mesSinAcento(x).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^a-z0-9_-])', 'g'), '$1 '), v);   // its own name doesn't count (alone, never inside a longer id)
-    const otros = [...CL.filter(c => c.id !== cli && !noCuentan.includes(c.id)).map(c => ({ c: c.name || c.id, xs: [c.name, c.id, String(c.handle || '').replace(/^@/, '')] })), ...esporadicos.map(e => ({ c: e, xs: [e] }))]
-      .flatMap(({ c, xs }) => [...xs.filter(x => x && String(x).trim().length >= 3).map(x => mesSinAcento(x).trim()), ...xs.flatMap(mesPalabras)].filter(x => !mias.has(x)).map(x => ({ c, x })));
+    const yo = yo0 || CL.find(c => c.id === cli) || {}, mios = new Set(mesNombres(yo));
+    const otros = [...CL.filter(c => c.id !== cli && !noCuentan.includes(c.id)).map(c => ({ c: c.name || c.id, xs: mesNombres(c) })), ...esporadicos.map(e => ({ c: e, xs: mesNombres({ name: e }) }))]
+      .flatMap(({ c, xs }) => xs.filter(x => !mios.has(x)).map(x => ({ c, x })));
+    // the longest first (its own wins a tie): its own name blanks its mentions, so another's shorter name inside it doesn't
+    // count, and its own name inside another's longer one doesn't hide it
+    const todos = [...[...mios].map(x => ({ x, mio: true })), ...otros].map(n => ({ ...n, re: mesBusca(n.x) }))
+      .sort((a, b) => b.x.length - a.x.length || (b.mio ? 1 : 0) - (a.mio ? 1 : 0));
     for (const [donde, t] of textos) {
-      const v = quitarMio(mesSinAcento(t));
-      const o = otros.find(({ x }) => new RegExp('(^|[^a-z0-9])@?' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(v));
-      if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesSinAcento(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`);
+      let v = mesSinAcento(t), o = null;
+      for (const n of todos) {
+        n.re.lastIndex = 0;
+        if (n.mio) v = v.replace(n.re, m => ' '.repeat(m.length));
+        else if (n.re.test(v)) { o = n; break; }
+      }
+      if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesNombre(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`);
     }
   }
   const infDe = cli => MES ? [...MES.values()].filter(r => r.cliente === cli).sort((a, b) => a.mes < b.mes ? -1 : 1) : [];

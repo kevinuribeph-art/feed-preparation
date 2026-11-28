@@ -16998,7 +16998,7 @@
     } finally { await vistaCliente(false); relojVuelve(); await sinMes(`${CLIENTE}-2027-01`); }
   });
 
-  prueba('IF8', 'Arreglos de la segunda ronda de revisiones del punto 9 (D-238 a D-240): lo cargado con MESA.informe (cada parte sola) va y vuelve dos veces sin quedar «dañado»; una parte con contenido y sin fecha propia va por la del registro; otro cliente también por una palabra de su nombre; etiquetas solo de signos fuera y sin puntos suspensivos; la cifra de la mejor cabe aunque sea larga y en mayúsculas; con 60 publicaciones las columnas no desaparecen; sin huecos muertos para el ratón; la mejor no se apaga al pasar en oscuro; a 720 px, 12 px entre todos los apartados', async () => {
+  prueba('IF8', 'Arreglos de la segunda ronda de revisiones del punto 9 (D-238 a D-240): lo cargado con MESA.informe (cada parte sola) va y vuelve dos veces sin quedar «dañado»; una parte con contenido y sin fecha propia va por la del registro; otro cliente también por una palabra de su nombre (desde D-379, solo por su nombre entero); etiquetas solo de signos fuera y sin puntos suspensivos; la cifra de la mejor cabe aunque sea larga y en mayúsculas; con 60 publicaciones las columnas no desaparecen; sin huecos muertos para el ratón; la mejor no se apaga al pasar en oscuro; a 720 px, 12 px entre todos los apartados', async () => {
     await ifListo();
     relojEn('2026-11-17T10:00:00+01:00');
     const fr = $('mesa'), w0 = fr.style.width, tema0 = D.documentElement.dataset.theme;
@@ -17016,11 +17016,13 @@
       await M.importData(arch([{ cliente: CLIENTE, mes: '2026-09', porque: IF_PQ, resumen: null, porqueAt: '2026-11-10T10:00:00.000Z', at: '2026-11-10T10:00:00.000Z' }]), { confirm: false });
       const vieja = IF_RES('2026-09', 2); await M.importData(arch([{ cliente: CLIENTE, mes: '2026-09', porque: null, resumen: vieja, resumenAt: '2026-11-01T10:00:00.000Z', at: '2026-11-01T10:00:00.000Z' }]), { confirm: false });
       const r9 = await M._in.idbGet('meses', k); ok(r9.porque && r9.resumen && r9.resumen.cifras.alcance.valor === IF_RES('2026-09').cifras.alcance.valor, 'un resumen más viejo pisó uno sin fecha propia: ' + json(r9).slice(0, 200));
-      // 2 a word of another client's name
+      // 2 a word of another client's name enters since D-379 (only its literal name, id and handle count); its whole name, no
       if (!(await M.clients()).some(c => c.id === CLIENTE2)) await M.addClient({ id: CLIENTE2, name: NOMBRE2 });
       const otraPal = NOMBRE2.split(' ')[0];
       let r = await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: 'Días', x: `Los martes, alternados con ${otraPal}.` }] } });
-      ok(r.error && r.problemas.some(p => /nombra a otro cliente/.test(p)), 'una palabra del nombre de otro cliente entra: ' + json(r).slice(0, 200));
+      ok(r.ok, 'una palabra suelta del nombre de otro cliente no entra (D-379: solo su nombre literal): ' + json(r).slice(0, 200));
+      r = await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: 'Días', x: `Los martes, alternados con ${NOMBRE2}.` }] } });
+      ok(r.error && r.problemas.some(p => /nombra a otro cliente/.test(p)), 'el nombre entero de otro cliente entra: ' + json(r).slice(0, 200));
       // 5 labels: only signs out; trailing dots off
       r = await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: '¿?', x: 'Algo.' }] } }); ok(r.error && /no solo signos/.test(r.problemas.join()), 'una etiqueta solo de signos entra');
       ok((await M.informe.cargar(CLIENTE, MES, { porque: { partes: [{ t: 'Horario...', x: 'A las 13:00.' }] } })).ok && (await M.informe.ver(CLIENTE, MES)).porque.partes[0].t === 'Horario', 'la etiqueta guarda sus puntos suspensivos');
@@ -17986,6 +17988,27 @@
     }
   }
   const wbSesion = () => M.web._sb()._sesion({ access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: 'u-kevin', email: 'kevin@prueba.test' } });
+
+  prueba('NL1', 'Solo el nombre literal de otro cliente (D-379): su nombre entero, su id y su @, sin mayúsculas ni acentos y como palabras completas; nunca una palabra suelta de su nombre ni una parte de otra palabra; con nombres uno dentro de otro, en los dos sentidos: el propio dentro de uno ajeno más largo no lo tapa, y uno ajeno dentro del propio no cuenta', async () => {
+    for (const [id, name] of [[CLIENTE, NOMBRE], [CLIENTE2, NOMBRE2]]) if (!(await M.clients()).some(c => c.id === id)) await M.addClient({ id, name });
+    const mira = (cli, t, esp = [], yo0 = null) => { const mal = []; M._in.mesOtros(cli, [['t', t]], m => mal.push(m), esp, [], yo0); return mal; };
+    // NOMBRE («Cliente de prueba») va dentro de NOMBRE2 («Otro cliente de prueba») y CLIENTE dentro de CLIENTE2
+    for (const [t, sale] of [[`Una colaboración con ${NOMBRE2}.`, true], [`Con @${CLIENTE2} los jueves.`, true], [`Con ${NOMBRE2.toUpperCase().replace('E', 'É')} hoy.`, true],
+      [`${NOMBRE} y su equipo.`, false], [`Con @${CLIENTE}.`, false], [`Otro día, más ${NOMBRE2.split(' ')[1]}s.`, false], [`${NOMBRE2.split(' ').slice(0, 2).join(' ')} suelto`, false]]) {
+      const mal = mira(CLIENTE, t); ok(!!mal.length === sale, `«${t}» desde ${CLIENTE}: ${sale ? 'no salta' : 'salta'} · ` + json(mal));
+      if (sale) ok(/nombra a otro cliente \(«Otro cliente de prueba»/.test(mal[0]), 'no dice qué cliente: ' + mal[0]);
+    }
+    for (const [t, sale] of [[`Una colaboración con ${NOMBRE2}.`, false], [`Con @${CLIENTE2}.`, false], [`Con ${NOMBRE}, en su sitio.`, true], [`Con @${CLIENTE}.`, true]]) {
+      const mal = mira(CLIENTE2, t); ok(!!mal.length === sale, `«${t}» desde ${CLIENTE2}: ${sale ? 'no salta' : 'salta'} · ` + json(mal));
+    }
+    // un esporádico: su nombre entero, como palabra completa (nunca dentro de otra palabra ni de un @ más largo)
+    for (const [t, sale] of [['Con Lucas Ríos.', true], ['con lucas rios, el sábado', true], ['Con Lucas.', false], ['Lucas Ríosverde', false], ['@lucas.rios.bar', false], ['lucas-rios-studio', false], ['(Lucas  Ríos)', true]]) {
+      ok(!!mira(CLIENTE, t, ['Lucas Ríos']).length === sale, `«${t}» con el esporádico «Lucas Ríos»: ${sale ? 'no salta' : 'salta'}`);
+    }
+    // un esporádico que se mira a sí mismo (no está en la lista de clientes, A55-54) y un @ propio con punto
+    ok(!mira('esp-nl1', 'Lucas Ríos y @lucas.rios', [], { id: 'esp-nl1', name: 'Lucas Ríos', handle: '@lucas.rios' }).length, 'su propio nombre o su @ cuentan como otro cliente');
+    ok(mira('esp-nl1', `Lucas Ríos con ${NOMBRE}`, [], { id: 'esp-nl1', name: 'Lucas Ríos' }).length === 1, 'un esporádico no ve el nombre entero de un mensual');
+  });
 
   prueba('WB1', 'Web del cliente (D-241): sin proyecto, nada en la barra; con proyecto y sin sesión, «Web del cliente», que abre su diálogo de entrar; en «Vista cliente», nada', async () => {
     await tablero([pub(1), pub(2)]);

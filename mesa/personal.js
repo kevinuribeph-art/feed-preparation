@@ -631,8 +631,10 @@
   const finNuevo = x => x.hora ? correr(x.fecha, x.hora, 60) : { fecha: addD(x.fecha, 1) };   // with a time, an hour after; without, the next day
   // a sporadic client's block: its initial in a neutral circle, its name, its sessions (the last one), its tasks and notes and its
   // next session in a band; a click opens its file (sesiones.js)
+  // «Esporádico desde …»: the month (Madrid's day) it became one, for its page here and in the iPhone (D-386)
+  const espDesde = e => { const d = e && e.creada ? I().localDay(e.creada) : ''; return /^\d{4}-\d{2}/.test(d) ? `${MESL[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : ''; };
   // a sporadic client's next appointment: its block here and its row in the iPhone (D-386), one rule
-  const espProxima = (id, hoy) => sesiones().filter(k => conCli(k, id) && k.fecha && k.fecha >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
+  const espProxima = (id, hoy) => sesiones().filter(k => conCli(k, id) && k.fecha && ultDia(k) >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
   function espHTML(cols) {
     const hoy = I().hoy(), E = esps(), hueco = conCob(E.map(e => e.id));
     const bl = E.map(e => {
@@ -829,7 +831,7 @@
   function espMovil(id) {
     const d = espDatos(id); if (!d) return null;
     const C = I().cob, h = d.hoy, ses = k => ({ id: k.id, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.hora || '', reunion: esReunion(k), tramo: k.fecha ? tramo(k) : '' });
-    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, desdeTxt: d.e.creada ? `${MESL[+d.e.creada.slice(5, 7) - 1]} ${d.e.creada.slice(0, 4)}` : '', hoy: h,
+    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, desdeTxt: espDesde(d.e), hoy: h,
       agenda: { proximas: d.agenda.proximas.map(ses), sinFecha: d.agenda.sinFecha.map(ses), pasadas: d.agenda.pasadas.map(ses) },
       tareas: d.tareas.map(k => itemMovil(k, h)).sort(ordenMovil), notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),
       cobros: { n: d.cobros.n, mal: d.cobros.mal, cobrado: C ? C.eur(d.cobros.cobrado) : '', pendiente: C ? C.eur(d.cobros.pendiente) : '', hayPendiente: d.cobros.pendiente > 0,
@@ -1794,7 +1796,7 @@
   }
   const _p = {
     ojoTN, verTN, espCli,   // D-378
-    espDatos,   // a sporadic client's page, from one place (D-386)
+    espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
     EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, vivos, opcionesCli, diaHora, tramo, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,

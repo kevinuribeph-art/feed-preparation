@@ -943,7 +943,6 @@
     PG.ed = false; if (PG.fuera) { document.removeEventListener('pointerdown', PG.fuera, true); PG.fuera = null; }
     return false;
   }
-  const MESL0 = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const ATRAS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';   // Lucide chevron-left
   const icoSes = k => { const c = k.sesion && k.sesion.clase; return svgI(c === 'foto' ? 'camara' : c === 'video' ? 'video' : c === 'libre' ? 'libre' : c === 'reunion' ? 'reunion' : 'sesion'); };
   const ivaEsp = e => e && e.sinIva === true ? 0 : 21;   // what its new payments take (D-377; a monthly one's, D-374)
@@ -981,7 +980,7 @@
     const fila = k => { const d = k.fecha ? P.difD(hoy, k.fecha) : null, reu = k.sesion && k.sesion.clase === 'reunion';
       return `<button type="button" class="pp-es-s" data-tid="${esc(k.id)}" data-pp="tver" data-id="${esc(k.id)}" title="${esc((reu ? 'Reunión' : 'Sesión') + ' · ' + k.txt)}"><span class="pp-es-d${d != null && d >= 0 ? ' prox' : ''}">${k.fecha ? esc(P.tramo(k)) : ''}</span>${icoSes(k)}<b>${esc(k.txt)}</b>${d === 0 ? '<i>hoy</i>' : d === 1 ? '<i>mañana</i>' : ''}</button>`; };
     const grupo = (tt, l) => l.length ? `<section class="pp-ep-gr"><h3 class="pp-gt pp-ep-sub">${tt} <span>${l.length}</span></h3><div class="pp-es-l">${l.map(fila).join('')}</div></section>` : '';   // as the groups of Tareas (D-371)
-    const desde = e.creada ? `${MESL0[+e.creada.slice(5, 7) - 1]} ${e.creada.slice(0, 4)}` : '';
+    const desde = P.espDesde ? P.espDesde(e) : '';   // the core's (D-386)
     const mas = svgI('mas'), nT = tk.filter(k => !k.hecha).length;
     const nota = (n, h) => `<div class="pp-pt${h ? ' hecha' : ''}" data-nid="${esc(n.id)}" data-pp="tver" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${h ? 'Nota hecha' : 'Nota'}: ${esc(n.txt)}"><div class="pp-ptx">${P.leerTxt(n.txt, { casillas: 'no' })}</div>${h ? '' : P.ojoTN(n)}</div>`;
     const nh = dd ? dd.hechas : [], pn = `<div class="pp-pn">${ns.map(n => nota(n, false)).join('')}${P.hechasHTML(nh, n => nota(n, true))}</div>`;   // its eye (D-378); «Hechas · N» (D-385)

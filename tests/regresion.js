@@ -21988,7 +21988,11 @@
         const otro = W.document.querySelector('#movil [data-a="tver"][data-id="ntmv65nota00001"]');
         otro.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); otro.click(); await espera(400);
         ok(dx('ntmv65nota00002') === 0 && !W.document.querySelector('#movil .hoja.on'), 'tocar fuera no la cerró o abrió la nota');
-        // un toque en la fila abierta la cierra y no abre nada; arrastrarla a la derecha la cierra (revisión del lote 3)
+        // una fila abierta se arrastra desde donde está: su pointerdown no la cierra (revisión del lote 3)
+        desliza('ntmv65nota00001', -150); await espera(60); w('ntmv65nota00001').querySelector('.tarea').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+        igual(dx('ntmv65nota00001'), -176, 'el pointerdown sobre la fila abierta la cerró');
+        await despacio('ntmv65nota00001', 100); await espera(60); igual(dx('ntmv65nota00001'), 0, 'arrastrarla a la derecha no la cerró');
+        // un toque en la fila abierta la cierra y no abre nada (revisión del lote 3)
         desliza('ntmv65nota00001', -150); await espera(60); const tx = w('ntmv65nota00001').querySelector('[data-a="tver"]');
         tx.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); tx.click(); await espera(400);
         ok(dx('ntmv65nota00001') === 0 && !W.document.querySelector('#movil .hoja.on'), 'un toque en la fila abierta no la cerró o abrió la nota');
@@ -22005,7 +22009,7 @@
         await irMovil('#tareas', '#movil .mv-dzw[data-dz="tkmv65tarea0001"]');
         igual(botones('tkmv65tarea0001'), ['Eliminar'], 'los botones de una tarea');
         desliza('tkmv65tarea0001', -150); await espera(60); igual(dx('tkmv65tarea0001'), -88, 'la tarea no quedó abierta');
-        sinAviso(); w('tkmv65tarea0001').querySelector('[data-a="dzelim"]').click();
+        sinAviso(); { const be = w('tkmv65tarea0001').querySelector('[data-a="dzelim"]'); be.click(); be.click(); }   // un doble toque: una sola vez (segunda revisión)
         ok(!W.document.querySelector('#movil .hoja.on'), 'eliminar preguntó');
         await hasta(async () => !(await M._in.idbGet('tareas', 'tkmv65tarea0001')) && /Tarea eliminada/.test(avisoCara()), 15000, 'eliminar');
         ok(!w('tkmv65tarea0001'), 'la tarea sigue en la lista');

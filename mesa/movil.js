@@ -777,7 +777,7 @@
 #movil .mv-dzw{position:relative;overflow:hidden;touch-action:pan-y}
 #movil .mv-dzw>.tarea{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
 #movil .mv-dzw>.mv-dza{position:absolute;top:0;right:0;bottom:0;display:flex;width:max(0px,calc(-1 * var(--dx,0px)));overflow:hidden;transition:width var(--d-m) var(--ease-m)}
-#movil .mv-dzw.dz-sale{transition:height var(--d-m) var(--ease-m),opacity var(--d-m) var(--ease)}
+#movil .mv-dzw.dz-sale{transition:height var(--d-m) var(--ease-m),opacity var(--d-m) var(--ease);pointer-events:none}
 #movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
 #movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
 #movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active{filter:brightness(.9)}
@@ -807,7 +807,7 @@
     const el = e.target && e.target.closest ? e.target : null, h = el && el.closest('.hoja'); if (!h && !(el && el.closest('.velo'))) return;   // un aviso, nada
     const t = e.touches[0], dx = t.clientX - TC.x, dy = t.clientY - TC.y;
     if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;   // aún sin sentido: se decide con el primer movimiento de verdad (el navegador no desplaza antes)
-    if (el.closest('input, textarea, [contenteditable]')) return;   // the caret and the selection in a field are iOS's (its long press and drag)
+    const cam = el.closest('input, textarea, [contenteditable]:not([contenteditable="false"])'); if (cam && (cam === D.activeElement || cam.contains(D.activeElement))) return;   // the caret and the selection in the field in use are iOS's (its long press and drag)
     if (h && desplazaEn(el, h, dx, dy)) return;
     e.preventDefault();
   }, { passive: false });
@@ -1462,10 +1462,10 @@
   function dzFila(x, nota, titulo, fila) {
     const b = (a, cls, i, t) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" data-id="${esc(x.id)}" aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
     const bs = nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'roja', 'basura', 'Eliminar') : b('dzelim', 'roja', 'basura', 'Eliminar');
-    return `<div class="mv-dzw" data-dz="${esc(x.id)}">${fila}<div class="mv-dza">${bs}</div></div>`;
+    return `<div class="mv-dzw" data-dz="${esc(x.id)}">${fila}<div class="mv-dza" aria-hidden="true">${bs}</div></div>`;
   }
   const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
-  const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); };
+  const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); const a = w.querySelector(':scope > .mv-dza'); if (a) a.setAttribute('aria-hidden', x === 0 ? 'true' : 'false'); };
   function dzCerrar(ya) {
     const w = DZ.abierta; DZ.abierta = null; if (!w) return;
     if (w.isConnected) { dzPoner(w, 0, ya || POCO.matches); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; }); }
@@ -1748,7 +1748,7 @@
     t.innerHTML = `${ic(o.error ? 'alerta' : o.ok ? 'nubeok' : 'chispa', 2)}<span>${esc(msg)}</span>${o.accion ? `<button type="button" class="mv-tacc">${esc(o.accion)}</button>` : ''}`;
     if (o.accion) { const b = t.querySelector('.mv-tacc'); b.addEventListener('click', e => { e.stopPropagation(); if (!b.isConnected || b.dataset.hecho || !t.classList.contains('on')) return; b.dataset.hecho = '1'; t.classList.remove('on'); clearTimeout(toastT); if (o.alAccion) o.alAccion(); }); }   // «Deshacer» (D-388)
     requestAnimationFrame(() => t.classList.add('on'));
-    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); const b = t.querySelector('.mv-tacc'); if (b) b.remove(); }, o.ms || 4200);   // its «Deshacer» goes with it: nothing invisible to tap (review of lot 3)
+    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); const b = t.querySelector('.mv-tacc'); if (b) setTimeout(() => { if (!t.classList.contains('on')) b.remove(); }, 320); }, o.ms || 4200);   // its «Deshacer» goes with it: nothing invisible to tap (review of lot 3)
   }
   MV().alAviso = (m, o) => aviso(m, o || {});
   MV().alVersion = () => { ST.fase = 'vieja'; pintarChip(); hojaVersion(); };
@@ -2525,10 +2525,11 @@
       w.style.height = w.offsetHeight + 'px'; w.classList.add('dz-sale'); if (!POCO.matches) dzPoner(w, -w.offsetWidth, false);
       requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(res, POCO.matches ? 200 : 330); });
   }
-  const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
+  const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
   C.dzelim = async b => {
-    const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }
+    const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }
+    if (w) w.classList.add('dz-sale');   // already leaving: a second tap does nothing (second review)
     const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { dzCerrar(true); return pintar(); }   // ya no estaba
     await dzSalir(w);
     const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';

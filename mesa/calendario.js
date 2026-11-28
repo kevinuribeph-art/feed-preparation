@@ -741,7 +741,7 @@
 #mesa .dv-f>*{pointer-events:none}
 #mesa .dv-f:hover{background:var(--cx-hov)}#mesa .dv.tecl .dv-f.on{box-shadow:0 0 0 2px var(--ink)}
 #mesa .dv-f:focus-visible{box-shadow:0 0 0 2px var(--focus)}
-#mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap;align-items:flex-start}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}#mesa .dv-f .chip .cn{white-space:normal;overflow:visible}#mesa .dv-f .chip.past{color:var(--mute)}#mesa .dv-f .pp-ck{display:none}
+#mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap;align-items:flex-start}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}#mesa .dv-f .chip .cn{white-space:normal;overflow:visible;overflow-wrap:anywhere}#mesa .dv-f .chip.past{color:var(--mute)}#mesa .dv-f .pp-ck{display:none}
 #mesa .dv-f .pp-fi,#mesa .dv-f .pp-mt{box-shadow:none;white-space:normal}
 @media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
 #mesa .ctot{grid-column:1/-1;padding:4px 6px 0;text-align:right;font-size:11px;color:var(--mute)}#mesa .ctot b{margin-left:4px;font-weight:600;color:var(--ink)}   /* the month's total, its own row (D-229) */
@@ -897,7 +897,7 @@
   const parar = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   function dvFuera(e) {
     if (!DV.el) return;
-    if (e.button === 2) { if (!DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click: its menu, without the window over it
+    if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { if (!DV.tras && !DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click (also ctrl + click): its menu, without the window over it; behind what it opened, it stays
     if (e.button > 0 || DV.el.contains(e.target)) return;
     if (!DV.tras && Date.now() - DV.t < 450 && DV.o && DV.o.ancla && DV.o.ancla.contains(e.target)) { parar(e); dvTrag = Date.now(); return; }   // the second click of a double click on its day
     if (DV.tras) { const ov = e.target.closest && e.target.closest('.pp-ov, #mesa > .detail'); DV.fueraT = ov && ov !== e.target ? 0 : Date.now(); return; }   // on its veil or beside it: outside

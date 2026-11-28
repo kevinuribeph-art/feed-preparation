@@ -1771,7 +1771,6 @@
 #mesa.client .brand.pp-logo{cursor:default;pointer-events:none;border-bottom-color:transparent}
 #mesa.pp-on .tabs .tab.on{color:var(--mute);font-weight:400;border-bottom-color:transparent}
 #mesa.pp-on .tabs .tedit{display:none}
-#mesa:not(.pp-on) .appbar .tema{display:none}
 #mesa.pp-on > :is(.bar,.main){display:none}
 #mesa .pp{flex:1;min-height:0;overflow:auto;background:var(--bg);padding:6px 20px 32px;scrollbar-gutter:stable;
   --pp-f:color-mix(in oklab,var(--ty-foto-ink) 58%,var(--ty-foto));--pp-c:color-mix(in oklab,var(--ty-carr-ink) 58%,var(--ty-carr));--pp-r:color-mix(in oklab,var(--ty-reel-ink) 58%,var(--ty-reel));--pp-st:var(--ink);--pp-tx:var(--ink)}

@@ -9807,30 +9807,40 @@
   });
 
   // ---------- modo oscuro (mesa 4.03, D-132) ----------
-  prueba('O1', 'El botón de la cabecera cambia entre claro y oscuro, se recuerda en este navegador, sigue tras redibujar y no toca los datos (D-132)', async () => {
-    const b = q('.appbar .ibtn.tema'), h = D.documentElement, raiz = q('#mesa');
-    ok(b, 'falta el botón del modo oscuro en la cabecera');
-    const antes = W.localStorage.getItem('mesa-tema');
-    const fondo = () => W.getComputedStyle(raiz).backgroundColor;
+  prueba('O1', 'El tema en el menú del clic derecho del logo (D-381; antes un botón de la cabecera, D-132 y D-134): Claro · Oscuro · Sistema; sin elegir, claro; se recuerda en este navegador, sigue tras redibujar y no toca los datos; «Sistema» sigue al Mac cuando cambia, sin recargar; elegir no cierra el menú', async () => {
+    const h = D.documentElement, raiz = q('#mesa'), antes = W.localStorage.getItem('mesa-tema');
+    const fondo = () => W.getComputedStyle(raiz).backgroundColor, CLARO = 'rgb(244, 239, 232)', OSC = 'rgb(21, 17, 14)';
+    const elige = v => { const m = q('.cp-copias') || mcAbrir(); ok(m, 'sin el menú del logo'); const b = m.querySelector(`.cp-tema [data-tema="${v}"]`); ok(b, 'el menú no tiene ' + v); b.click(); return m; };
     try {
-      if (h.dataset.theme === 'dark') b.click();
-      igual([b.getAttribute('aria-checked'), fondo()], ['false', 'rgb(244, 239, 232)'], 'no empieza en claro');   // interruptor desde la 4.04 (D-134): aria-checked y el título dice el modo en uso
+      await tablero([pub(1)]); paginaCerrada(); await espera(20);
+      ok(!q('.appbar .tema') && !q('.appbar [data-act="tema"]'), 'sigue el interruptor en la cabecera');
+      W.localStorage.removeItem('mesa-tema'); M._in.tema.poner();
+      igual([M._in.tema.elegido(), h.dataset.theme || '', fondo()], ['claro', '', CLARO], 'sin elegir no es claro');
       let datos0 = json(M.board());
-      b.click();
+      const m = elige('oscuro');
       igual(json(M.board()), datos0, 'pasar a oscuro tocó el tablero');
-      igual([h.dataset.theme, b.getAttribute('aria-checked'), b.title, fondo(), W.getComputedStyle(raiz).colorScheme], ['dark', 'true', 'Modo oscuro', 'rgb(21, 17, 14)', 'dark'], 'no pasa a oscuro');
-      igual(W.localStorage.getItem('mesa-tema'), 'oscuro', 'no se recuerda el oscuro');
+      igual([h.dataset.theme, fondo(), W.getComputedStyle(raiz).colorScheme, W.localStorage.getItem('mesa-tema')], ['dark', OSC, 'dark', 'oscuro'], 'no pasa a oscuro o no se recuerda');
+      ok(q('.cp-copias') === m && m.querySelector('[data-tema="oscuro"]').getAttribute('aria-checked') === 'true' && m.querySelector('[data-tema="claro"]').getAttribute('aria-checked') === 'false', 'elegir cierra el menú o no marca el elegido');
+      mcCerrar(); await espera(20);
       await M.open(M.board().key); await espera(200);
-      const b2 = q('.appbar .ibtn.tema');
-      igual([h.dataset.theme, b2.getAttribute('aria-checked')], ['dark', 'true'], 'se pierde al redibujar');
+      igual(h.dataset.theme, 'dark', 'se pierde al redibujar');
       datos0 = json(M.board());
-      b2.click();
-      igual(json(M.board()), datos0, 'volver a claro tocó el tablero');
-      igual([h.dataset.theme || '', b2.getAttribute('aria-checked'), b2.title, fondo()], ['', 'false', 'Modo claro', 'rgb(244, 239, 232)'], 'no vuelve a claro');
-      igual(W.localStorage.getItem('mesa-tema'), 'claro', 'no se recuerda el claro');
+      elige('claro'); igual(json(M.board()), datos0, 'volver a claro tocó el tablero');
+      igual([h.dataset.theme || '', fondo(), W.localStorage.getItem('mesa-tema')], ['', CLARO, 'claro'], 'no vuelve a claro');
+      // «Sistema»: el del Mac, también cuando cambia (sin recargar)
+      M._test.temaSistema(true); igual(h.dataset.theme || '', '', 'con «Claro» elegido, el Mac lo cambió');
+      elige('sistema'); igual([h.dataset.theme, W.localStorage.getItem('mesa-tema')], ['dark', 'sistema'], '«Sistema» con el Mac en oscuro');
+      M._test.temaSistema(false); igual(h.dataset.theme || '', '', '«Sistema» no sigue al Mac a claro');
+      M._test.temaSistema(true); igual(h.dataset.theme, 'dark', '«Sistema» no sigue al Mac a oscuro');
+      ok(q('.cp-tema [data-tema="sistema"]').getAttribute('aria-checked') === 'true', 'el menú no marca «Sistema»');
+      mcCerrar(); await espera(20);
+      // otra pestaña con la 4.61 o anterior lee «sistema» como claro (solo conoce «oscuro»): no se rompe; esta sigue a la otra
+      W.dispatchEvent(new W.StorageEvent('storage', { key: 'mesa-tema', newValue: 'claro' })); W.localStorage.setItem('mesa-tema', 'claro');
+      W.dispatchEvent(new W.StorageEvent('storage', { key: 'mesa-tema', newValue: 'claro' })); igual(h.dataset.theme || '', '', 'no sigue a otra pestaña');
     } finally {
-      if (h.dataset.theme === 'dark') q('.appbar .ibtn.tema').click();
+      M._test.temaSistema(null);
       if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
+      M._in.tema.poner(); mcCerrar();
     }
   });
 
@@ -9863,24 +9873,35 @@
     ok(!q('.lb-trh b') && !/Bandeja/.test(c.textContent), 'en la raíz, con la fija sola, la cabecera lleva la ruta en texto (D-151: la dice la pestaña en uso)');
   });
 
-  prueba('I3', 'El modo claro / oscuro es un interruptor que marca el modo en uso: sol a la derecha en claro, luna con cráteres a la izquierda en oscuro (sin estrellas, D-143), movido con transform (D-134)', async () => {
-    const b = q('.appbar .ibtn.tema'), h = D.documentElement, antes = W.localStorage.getItem('mesa-tema');
-    ok(b && b.getAttribute('role') === 'switch' && b.getAttribute('aria-label') === 'Modo oscuro', 'no es un interruptor «Modo oscuro»');
-    await paginaAbierta();   // el interruptor solo sale con la página personal abierta (D-180)
-    const k = b.querySelector('.tg-k'), crater = () => W.getComputedStyle(k, '::before').opacity;
-    ok(k && !b.querySelector('.tg-s'), 'falta el sol / la luna o quedan las estrellas');
-    const lado = () => { const r = b.getBoundingClientRect(), c = k.getBoundingClientRect(); return c.left + c.width / 2 > r.left + r.width / 2 ? 'derecha' : 'izquierda'; };
+  prueba('I3', '«Tema» al pie del menú del logo (D-381; antes el interruptor de D-134): tras una línea, tres botones juntos, Claro · Oscuro · Sistema, cada uno con su icono y el elegido marcado también sin color (levantado, en 600); encima del aviso del almacenamiento; con el teclado, ↑ ↓ lo cruzan como una sola parada (en el elegido) y ← → lo recorren; Intro elige', async () => {
+    await tablero([pub(1)]); paginaCerrada(); await espera(20);
+    const antes = W.localStorage.getItem('mesa-tema');
     try {
-      if (h.dataset.theme === 'dark') { b.click(); await espera(500); }
-      igual([lado(), crater(), b.title], ['derecha', '0', 'Modo claro'], 'en claro');
-      ok(/transform/.test(W.getComputedStyle(k).transitionProperty), 'el sol no se mueve con transform');
-      b.click(); await espera(600);
-      igual([lado(), crater(), b.title, b.getAttribute('aria-checked')], ['izquierda', '1', 'Modo oscuro', 'true'], 'en oscuro');
-      ok(W.getComputedStyle(k).backgroundColor !== 'rgba(0, 0, 0, 0)', 'la luna no se ve');
+      W.localStorage.setItem('mesa-tema', 'oscuro'); M._in.tema.poner();
+      const m = mcAbrir(); ok(m, 'sin el menú del logo');
+      const g = m.querySelector('.cp-tema'), bs = g ? [...g.querySelectorAll('button')] : [];
+      ok(g && g.getAttribute('role') === 'group' && g.previousElementSibling && g.previousElementSibling.tagName === 'HR', '«Tema» no va tras una línea, como un grupo');
+      igual(bs.map(b => [b.textContent.trim(), b.getAttribute('role'), !!b.querySelector('svg')]), [['Claro', 'menuitemradio', true], ['Oscuro', 'menuitemradio', true], ['Sistema', 'menuitemradio', true]], 'los tres botones con su icono');
+      ok(/Tema/.test(g.querySelector('.cp-tema-t').textContent) && g.getAttribute('aria-labelledby') === g.querySelector('.cp-tema-t').id, 'sin su título «Tema»');
+      const cs = b => W.getComputedStyle(b), on = bs[1], off = bs[0];
+      igual(bs.map(b => b.getAttribute('aria-checked')), ['false', 'true', 'false'], 'no marca el elegido');
+      ok(cs(on).boxShadow !== 'none' && cs(off).boxShadow === 'none' && cs(on).backgroundColor !== cs(off).backgroundColor && cs(on).fontWeight === '600' && cs(off).fontWeight === '400', 'el elegido no se marca también sin color: ' + json([cs(on).boxShadow, cs(on).fontWeight, cs(off).fontWeight]));
+      const r = bs.map(b => b.getBoundingClientRect()); ok(Math.abs(r[0].top - r[2].top) < 1 && r[1].left > r[0].right - 1 && r[2].left > r[1].right - 1, 'no van juntos en una fila');
+      ok(m.getBoundingClientRect().right <= W.innerWidth, 'el menú se sale de la ventana');
+      // con el teclado
+      const foco = () => D.activeElement && (D.activeElement.dataset.tema || D.activeElement.firstChild.textContent.trim());
+      [...m.querySelectorAll('[role="menuitem"]')].pop().focus();
+      tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'oscuro', '↓ desde «Importar…» no va al elegido');
+      tecla('ArrowRight', { en: D.activeElement }); igual(foco(), 'sistema', '→ no recorre el grupo');
+      tecla('ArrowLeft', { en: D.activeElement }); tecla('ArrowLeft', { en: D.activeElement }); igual(foco(), 'claro', '← no recorre el grupo');
+      tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Nuevo cliente', '↓ desde el grupo no vuelve arriba');
+      tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'oscuro', '↑ desde arriba no va al elegido');
+      tecla('ArrowLeft', { en: D.activeElement }); D.activeElement.click(); await espera(20);
+      igual([W.localStorage.getItem('mesa-tema'), D.documentElement.dataset.theme || '', foco()], ['claro', '', 'claro'], 'elegir con el teclado: el tema o el foco');
+      mcCerrar(); await espera(20);
     } finally {
-      if (h.dataset.theme === 'dark') b.click();
       if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
-      paginaCerrada();
+      M._in.tema.poner(); mcCerrar();
     }
   });
 
@@ -10254,16 +10275,13 @@
     M._in.closeDetail();
   });
 
-  prueba('J6', 'El interruptor claro / oscuro, centrado en la línea de la cabecera y sin estrellas (D-143)', async () => {
-    await paginaAbierta();   // el interruptor solo sale con la página personal abierta (D-180)
+  prueba('J6', 'Sin interruptor claro / oscuro en la cabecera, ni con la página personal ni sin ella (D-381; antes centrado en su línea, D-143, y solo con la página, D-180): el tema va en el menú del logo', async () => {
+    await paginaAbierta();
     try { await j6(); } finally { paginaCerrada(); }
+    await espera(20); await j6();
   });
   async function j6() {
-    const b = q('.appbar .ibtn.tema'), bar = q('.appbar').getBoundingClientRect(), r = b.getBoundingClientRect();
-    ok(!b.querySelector('.tg-s'), 'quedan las estrellas');
-    ok(b.querySelector('.tg-k'), 'falta el sol / la luna');
-    const s = q('.appbar .brand svg').getBoundingClientRect(), c = (r.top + r.bottom) / 2, cb = (bar.top + bar.bottom) / 2, ca = (s.top + s.bottom) / 2;   // sin ⇅ (D-263): con el símbolo
-    ok(Math.abs(c - cb) < 1.5 && Math.abs(c - ca) < 1.5, `no va centrado: ${c} frente a ${cb} y ${ca}`);
+    ok(!q('.appbar .tema') && !q('.appbar [data-act="tema"]') && !q('.appbar [role="switch"]') && !q('.appbar .tg-k'), 'sigue el interruptor en la cabecera');
   }
 
   prueba('J7', 'Un solo indicador, el de la web (D-355, D-357; antes D-144): ni «N cambiadas» ni «con fecha nueva» en la barra del mes', async () => {
@@ -12665,12 +12683,12 @@
       ok(M._in.root().classList.contains('pp-on') && q('.pp:not([hidden])'), 'la página no está a la vista');
       igual(W.getComputedStyle(q('.main')).display, 'none', 'el tablero se ve detrás');
       const logo = q('.appbar .brand');
-      igual([logo.tagName, logo.title, logo.getAttribute('aria-label'), logo.getAttribute('aria-current')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'Página personal', 'page'], 'el logo');   // la ayuda del clic derecho (D-263)
-      ok(W.getComputedStyle(q('.appbar .tema')).display !== 'none', 'claro / oscuro no sale con la página');
+      igual([logo.tagName, logo.title, logo.getAttribute('aria-label'), logo.getAttribute('aria-current')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'Página personal', 'page'], 'el logo');   // la ayuda del clic derecho (D-381) (D-263)
+      ok(!q('.appbar .tema'), 'sigue claro / oscuro en la cabecera (D-381: va en el menú del logo)');
       // una pestaña de cliente la cierra (la del cliente abierto también)
       q(`.tabs [data-act="client"][data-id="${CLIENTE}"]`).click(); await espera(60);
       ok(!M.personal.abierta() && !M._in.root().classList.contains('pp-on'), 'la pestaña del cliente no cerró la página');
-      igual(W.getComputedStyle(q('.appbar .tema')).display, 'none', 'claro / oscuro sale fuera de la página');
+      ok(!q('.appbar .tema'), 'claro / oscuro sale fuera de la página');
       igual(W.sessionStorage.getItem('mesa-pp-cliente'), '1', 'no se recuerda que se salió a un cliente');
       // recargar dentro de un cliente: se queda en el cliente
       await new Promise(r => { $('mesa').onload = r; $('mesa').src = '../mesa/index.html?regresion=' + Date.now(); });
@@ -17406,7 +17424,7 @@
     ok(!q('.appbar .xfer') && !q('.appbar [data-act="xfer"]') && !qa('.appbar button').some(b => b.textContent.trim() === '⇅'), 'sigue «⇅» en la cabecera');
     ok(!q('.appbar .persist'), 'sigue «Haz una copia» en la cabecera');
     const b = mcLogo();
-    igual([b.tagName, b.title, b.getAttribute('aria-label')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'Página personal'], 'el símbolo');   // D-284
+    igual([b.tagName, b.title, b.getAttribute('aria-label')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'Página personal'], 'el símbolo');   // D-284, D-381
     paginaCerrada(); await espera(20);
     const m = mcAbrir(); ok(m, 'el clic derecho no abre el menú de copias');
     igual(mcItems(m), ['Nuevo cliente', 'Exportar…', 'Importar…'], 'lo que ofrece el menú');   // D-284
@@ -17459,8 +17477,9 @@
     igual(foco(), 'Nuevo cliente', 'el foco al abrir');   // D-284
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Exportar…', '↓');
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Importar…', '↓ otra vez');
+    tecla('ArrowDown', { en: D.activeElement }); igual(D.activeElement && D.activeElement.getAttribute('aria-checked'), 'true', '↓ no va al tema elegido (D-381: «Tema», una sola parada)');
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Nuevo cliente', '↓ no vuelve arriba');
-    tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'Importar…', '↑ no va al último');
+    tecla('ArrowUp', { en: D.activeElement }); tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'Importar…', '↑ no va al último');
     let llego = false; const oy = () => { llego = true; }; D.addEventListener('keydown', oy);
     try { tecla('Escape', { en: D.activeElement }); await espera(20); } finally { D.removeEventListener('keydown', oy); }
     ok(!q('.cp-copias'), 'Esc no lo cierra'); ok(D.activeElement === mcLogo(), 'el foco no vuelve al símbolo'); ok(!llego, 'el Esc llegó al tablero');
@@ -21763,9 +21782,9 @@
   prueba('SB1', 'El menú del símbolo (D-284): «Nuevo cliente» (segunda línea «Mensual») · «Exportar…» · «Importar…» y, al pie, «Haz «Exportar…» de vez en cuando»; sin «+ Cliente» en la cabecera; el título del símbolo «Clic: tu página · Clic derecho: nuevo cliente y copias»; «Nuevo cliente» abre su ventana', async () => {
     await tablero([pub(1)]);
     ok(!q('.appbar .tab.add'), 'sigue «+ Cliente» en la cabecera');
-    igual(M._in.AYUDA_LOGO, 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'el título del símbolo (mesa.js)');
+    igual(M._in.AYUDA_LOGO, 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'el título del símbolo (mesa.js; con el tema desde D-381)');
     await paginaAbierta(); paginaCerrada(); await espera(40);
-    igual(mcLogo().title, 'Clic: tu página · Clic derecho: nuevo cliente y copias', 'el título del botón del símbolo (personal.js)');
+    igual(mcLogo().title, 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'el título del botón del símbolo (personal.js)');
     const m = mcAbrir(); ok(m, 'sin el menú del símbolo');
     igual(mcItems(m), ['Nuevo cliente', 'Exportar…', 'Importar…'], 'lo que ofrece');
     igual(m.querySelector('[role="menuitem"] .sub').textContent, 'Mensual o esporádico', 'la segunda línea de «Nuevo cliente»');
@@ -25111,8 +25130,8 @@
   }
   async function fgOscuro(fn) {
     const h = D.documentElement, antes = W.localStorage.getItem('mesa-tema');
-    try { if (h.dataset.theme !== 'dark') q('.appbar .ibtn.tema').click(); await espera(60); return await fn(); }
-    finally { if (h.dataset.theme === 'dark') q('.appbar .ibtn.tema').click(); if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes); }
+    try { if (h.dataset.theme !== 'dark') M._in.tema.elegir('oscuro'); await espera(60); return await fn(); }   // without the header's switch (D-381)
+    finally { if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes); M._in.tema.poner(); }
   }
 
   prueba('FG1', 'Qué enseña la cabecera de meses (feed continuo, pieza 4; D-323): los tres meses en orden de calendario con el activo en la píldora, sin cifras, nombre corto con el año solo si no es el de hoy, «sin crear» apagado y sin pulsar (los huecos sin tablero también) que nunca sale en «Vista cliente»; flechas apagadas en los extremos; con un solo mes; con día de ciclo distinto de 1; el título dice «N de M con foto» solo a Kevin (D-157)', async () => {

@@ -821,7 +821,7 @@
   };
 
   // the interface's icons: one line set (Lucide, ISC licence), drawn with currentColor; ICON above, the old drawing of the type's mark (only its photo is used)
-  const AYUDA_LOGO = 'Clic: tu página · Clic derecho: nuevo cliente y copias';   // the header's symbol (D-263, D-284); personal.js gives it to its button
+  const AYUDA_LOGO = 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema';   // the header's symbol (D-263, D-284); personal.js gives it to its button
   const IC = {
     grid: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
     reel: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.296 3.464l3.02 3.956M20.2 6L3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm3.18-5.724l3.1 3.899"/></svg>',
@@ -2942,11 +2942,12 @@ ${TK_FUENTES}
 #mesa button:disabled{cursor:default}
 #mesa :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .x::before,#mesa .hx::before,#mesa .cpx::before,#mesa .ibtn[data-act="editclient"]::before,#mesa .cpvolver::before{content:'';position:absolute;inset:0;margin:auto;width:18px;height:18px;background:currentColor;-webkit-mask:var(--i-x) center/contain no-repeat;mask:var(--i-x) center/contain no-repeat}
-#mesa .ibtn.tema{position:relative;align-self:center;width:52px;height:28px;border-radius:var(--r-pill);background:var(--tg-track);box-shadow:inset 0 0 0 1px var(--tg-line);font-size:0 !important;line-height:0;overflow:hidden;transition:background-color var(--d-m) var(--ease-m),box-shadow var(--d1) ease-out}#mesa .ibtn.tema:hover{background:var(--tg-track);box-shadow:inset 0 0 0 1px var(--tg-line-h)}#mesa .ibtn.tema:active .tg-k{width:25px}#mesa .ibtn.tema:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--tg-line-h),0 0 0 3px var(--ring)}
-#mesa .tg-k{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:var(--r-pill);background:var(--tg-sun);box-shadow:0 0 0 3px var(--tg-sun-ring),var(--shadow-xs);transform:translateX(24px);transition:transform var(--d-m) var(--ease-m),width var(--d-m) var(--ease-m),background-color var(--d-m) var(--ease-m),box-shadow var(--d-m) var(--ease-m)}#mesa .ibtn.tema:not([aria-checked="true"]):active .tg-k{transform:translateX(21px)}
-#mesa .tg-k::before,#mesa .tg-k::after{content:'';position:absolute;border-radius:50%;background:var(--tg-crater);opacity:0;transform:scale(.3);transition:opacity var(--d2) ease-out,transform var(--d-m) var(--ease-m)}#mesa .tg-k::before{width:7px;height:7px;left:4px;top:10px}#mesa .tg-k::after{width:4px;height:4px;left:11px;top:5px}
-#mesa .ibtn.tema[aria-checked="true"] .tg-k{transform:translateX(0);background:var(--tg-moon);box-shadow:var(--shadow-xs)}#mesa .ibtn.tema[aria-checked="true"] .tg-k::before,#mesa .ibtn.tema[aria-checked="true"] .tg-k::after{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){#mesa .ibtn.tema .tg-k,#mesa .ibtn.tema .tg-k::before,#mesa .ibtn.tema .tg-k::after{transition:background-color .15s linear,opacity .15s linear !important;transition-delay:0s !important}}
+#mesa .cp-tema{margin:0 4px 2px}#mesa .cp-tema-t{margin:2px 6px 6px;font-size:12px;color:var(--mute)}   /* «Tema» in the logo's menu (D-381) */
+#mesa .cp-tema .cp-tema-b{display:flex}   /* the Mesa's .seg (Lista · Semana · Mes), at the menu's width */
+#mesa .cpmenu.cp-copias .cp-tema button{flex:1 1 0;flex-direction:row;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:4px 8px;border-radius:var(--r-pill);font-size:12.5px;color:var(--mute)}
+#mesa .cpmenu.cp-copias .cp-tema button svg{flex:none;width:14px;height:14px}#mesa .cpmenu.cp-copias .cp-tema button:hover:not(:disabled){background:none;color:var(--ink)}
+#mesa .cpmenu.cp-copias .cp-tema button[aria-checked="true"],#mesa .cpmenu.cp-copias .cp-tema button[aria-checked="true"]:hover:not(:disabled){background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
+#mesa .cpmenu.cp-copias .cp-tema button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .ibtn[data-act="editclient"]::before{-webkit-mask-image:var(--i-more);mask-image:var(--i-more)}
 #mesa .cpvolver::before{width:16px;height:16px;-webkit-mask-image:var(--i-back);mask-image:var(--i-back)}
 #mesa .x,#mesa .hx,#mesa .cpx,#mesa .ibtn[data-act="editclient"],#mesa .cpvolver{position:relative;font-size:0 !important;color:var(--ink-2)}
@@ -3504,11 +3505,11 @@ ${TK_FUENTES}
     const st = document.createElement('style'); st.textContent = CSS; document.body.append(st);
     root = document.createElement('div');
     root.id = 'mesa';
-    root.innerHTML = `<header class="appbar"><div class="brand" title="${AYUDA_LOGO}">${IC.grid}<img class="mono" src="portal/marca/monograma.svg" alt="Uribe Visuals" width="24" height="24"></div><nav class="tabs" aria-label="Clientes"></nav><button type="button" class="ibtn tema" data-act="tema" role="switch" aria-checked="false" aria-label="Modo oscuro" title="Modo claro"><span class="tg-k" aria-hidden="true"></span></button><button type="button" class="nubest" data-nube="panel" hidden></button><span class="save" aria-live="polite"></span></header>`
+    root.innerHTML = `<header class="appbar"><div class="brand" title="${AYUDA_LOGO}">${IC.grid}<img class="mono" src="portal/marca/monograma.svg" alt="Uribe Visuals" width="24" height="24"></div><nav class="tabs" aria-label="Clientes"></nav><button type="button" class="nubest" data-nube="panel" hidden></button><span class="save" aria-live="polite"></span></header>`
       + '<section class="bar"></section><div class="busy" hidden></div><div class="main"></div><div class="detail" hidden></div><div class="toasts" aria-live="polite"></div>'
       + '<input type="file" class="picker" accept="image/jpeg,image/png,image/webp" multiple hidden>';
     document.body.append(root);
-    ponerTema(temaOscuro());
+    ponerTema();
     mainMode = null;
     wire();
     pintarPausaNube();                   // the cloud's pause, from the first frame (D-254)
@@ -3517,17 +3518,33 @@ ${TK_FUENTES}
     if (q.length) setTimeout(() => q.forEach(t => toast(t.msg, t.opt)), 0);
   }
   const shellReady = () => root && document.body.contains(root);
-  // dark mode (D-132): a choice of this browser (localStorage), never in a board nor in «⇅ Exportar»; it starts light;
-  // the theme lives on <html> so the loading screen of index.html already has it; other tabs follow
+  // the theme (D-132, D-381): a choice of this browser (localStorage), never in a board nor in a copy: «claro», «oscuro» or
+  // «sistema» (the Mac's, followed when the Mac changes, without reloading); never chosen, light. It lives on <html>, so the
+  // loading screen of index.html already has it (tema.js); other tabs follow. A tab of 4.61 or older reads «sistema» as light.
+  // Chosen in the logo's right click (D-381; the header's switch of D-134 is gone). The iPhone keeps its own (movil.js)
   const LS_TEMA = 'mesa-tema';
-  const temaOscuro = () => lsGet(LS_TEMA) === 'oscuro';
-  function ponerTema(osc) {
-    const h = document.documentElement; if (osc) h.dataset.theme = 'dark'; else delete h.dataset.theme;
-    const b = root && root.querySelector('.ibtn.tema'); if (!b) return;
-    b.setAttribute('aria-checked', String(osc)); b.title = osc ? 'Modo oscuro' : 'Modo claro';   // a switch: it says the mode in use (D-134)
+  let temaMQ = !MOVIL && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null, temaMQ0 = temaMQ;
+  const temaElegido = () => { const v = lsGet(LS_TEMA); return v === 'oscuro' || v === 'sistema' ? v : 'claro'; };
+  const temaOscuro = () => { const v = temaElegido(); return v === 'oscuro' || (v === 'sistema' && !!(temaMQ && temaMQ.matches)); };
+  function ponerTema() {
+    if (MOVIL) return;
+    const h = document.documentElement; if (temaOscuro()) h.dataset.theme = 'dark'; else delete h.dataset.theme;
+    const v = temaElegido();
+    if (root) root.querySelectorAll('.cp-tema [data-tema]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.tema === v)));
   }
-  function cambiarTema() { const osc = document.documentElement.dataset.theme !== 'dark'; ponerTema(osc); lsSet(LS_TEMA, osc ? 'oscuro' : 'claro'); }
-  window.addEventListener('storage', e => { if (e.key === LS_TEMA) ponerTema(e.newValue === 'oscuro'); });
+  function elegirTema(v) { if (!['claro', 'oscuro', 'sistema'].includes(v)) return; lsSet(LS_TEMA, v); ponerTema(); }
+  const alSistema = () => { if (temaElegido() === 'sistema') ponerTema(); };
+  if (temaMQ && temaMQ.addEventListener) temaMQ.addEventListener('change', alSistema);
+  if (!MOVIL) window.addEventListener('storage', e => { if (e.key === LS_TEMA) ponerTema(); });
+  // «Tema» at the foot of the logo's menu (D-381): three buttons together, each with its icon, the chosen one marked (raised, not
+  // only by colour); a group that ↑ ↓ cross as one stop (on the chosen one) and ← → walk; choosing doesn't close the menu
+  const IC_TEMA = {
+    claro: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+    oscuro: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    sistema: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>'
+  };
+  const temaHTML = () => { const v = temaElegido(); return '<hr><div class="cp-tema" role="group" aria-labelledby="cp-tema-t"><p class="cp-tema-t" id="cp-tema-t">Tema</p><div class="cp-tema-b seg">'
+    + [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(([k, t]) => `<button type="button" role="menuitemradio" data-tema="${k}" aria-checked="${k === v}"${k === 'sistema' ? ' title="Como el Mac"' : ''}>${IC_TEMA[k]}<span>${t}</span></button>`).join('') + '</div></div>'; };
 
   let pendingRender = false;
   function render() {
@@ -6464,7 +6481,6 @@ ${TK_FUENTES}
     else if (act === 'avpick') { const i = root.querySelector('.detail .avin'); if (i) i.click(); }
     else if (act === 'avdel') { const cid = edCid || curClient; await avDiscard(); avStage = { cid, id: '' }; const c = CL.find(x => x.id === cid); const pv = root.querySelector('.detail .avprev'); if (pv) pv.outerHTML = avatarHTML({ ...c, foto: null }, 'avprev'); a.hidden = true; }
     else if (act === 'delfiller') delFiller(+a.dataset.k);
-    else if (act === 'tema') cambiarTema();
     else if (act === 'revisar') { if (M.revisar && M.revisar.ver) M.revisar.ver(); else toast((window.MESA_CARGA || {}).revisar === 'fallo' ? 'No se pudo cargar la revisión (revisar.js): recarga la página.' : 'Cargando la revisión… Vuelve a pulsar «Revisar» en un momento.'); }
     else if (act === 'rv-ir') {          // a point of the review: its slide in the editor, or the post's view
       const id = a.dataset.slot, k = +a.dataset.k || 0; closeDetail();
@@ -9874,7 +9890,9 @@ ${TK_FUENTES}
     const c = ctxM = { el, foco: o.foco || null, cerrar: () => menuCerrar(false), fuera: e => { if (!el.contains(e.target)) menuCerrar(false); }, tecla: e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuCerrar(true); return; }
       if (e.key === 'Tab') { menuCerrar(true); return; }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); const bs = [...el.querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement); const n = bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); const bs = [...el.querySelectorAll('button:not(:disabled)')].filter(b => { const g = b.closest('[role="group"]'); return !g || (g.contains(document.activeElement) ? b === document.activeElement : b.getAttribute('aria-checked') === 'true'); }), i = bs.indexOf(document.activeElement); const n = bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }   // a group (the theme's, D-381): one stop, on its chosen one
+      const g = (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.activeElement && el.contains(document.activeElement) && document.activeElement.closest('[role="group"]');
+      if (g) { e.preventDefault(); e.stopPropagation(); const bs = [...g.querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement), n = bs[Math.max(0, Math.min(bs.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; if (n) n.focus(); }
     } };
     document.addEventListener('pointerdown', c.fuera, true); document.addEventListener('keydown', c.tecla, true);
     window.addEventListener('blur', c.cerrar); window.addEventListener('resize', c.cerrar); document.addEventListener('scroll', c.cerrar, true);
@@ -9916,13 +9934,16 @@ ${TK_FUENTES}
   function cerrarCopias(volver) { if (ctxM && ctxM.el.classList.contains('cp-copias')) menuCerrar(volver); }
   function abrirCopias(x, y, foco) {
     if (!shellReady() || root.classList.contains('client')) return false;
-    const pie = persistida === false ? '<hr><p class="nota" id="cp-copias-nota">Este navegador no garantiza conservar los datos: si el disco se llena, puede borrarlos. Haz «Exportar…» de vez en cuando.</p>' : '';
-    return !!menuMesa(x, y, [
+    const nota = persistida === false ? '<hr><p class="nota" id="cp-copias-nota">Este navegador no garantiza conservar los datos: si el disco se llena, puede borrarlos. Haz «Exportar…» de vez en cuando.</p>' : '';
+    const pie = temaHTML() + nota;   // «Tema» over the notice (D-381)
+    const el = menuMesa(x, y, [
       { t: 'Nuevo cliente', sub: 'Mensual o esporádico', hacer: () => dlgNewClient() },   // D-289
       '-',
       { t: 'Exportar…', sub: 'Una copia de toda la Mesa', hacer: dlgExportar },
       { t: 'Importar…', sub: 'Un .json o los .tar de una copia', hacer: elegirImportar }
-    ], { foco, cls: 'cp-copias', label: 'Nuevo cliente y copias', pie, desc: pie ? 'cp-copias-nota' : '' });
+    ], { foco, cls: 'cp-copias', label: 'Nuevo cliente, copias y tema', pie, desc: nota ? 'cp-copias-nota' : '' });
+    if (el) el.addEventListener('click', e => { const b = e.target.closest('[data-tema]'); if (b) { e.stopPropagation(); elegirTema(b.dataset.tema); } });
+    return !!el;
   }
   // «Exportar…» (D-364, replaces the choice of D-284): the one copy there is, the whole one (D-249: a .tar per client and a general
   // one, at their original size, with the folders); copia.js shows it and prepares it at once. The light .json (D-017) stays in
@@ -10369,6 +10390,7 @@ ${TK_FUENTES}
   M._in = {
     movil: MOVIL_IN,   // the iPhone's core (D-267)
     AYUDA_LOGO, copias: { abrir: abrirCopias, cerrar: () => cerrarCopias(false) },
+    tema: { elegir: elegirTema, elegido: temaElegido, poner: ponerTema },   // the theme of the logo's menu (D-381)
     menu: menuMesa, menuCerrar,   // the mesa's right-click menus (D-282): calendario.js's too (D-285)   // the symbol's help and the copies' menu (D-263)
     vc: VC,
     // the cloud (lot 3, D-253 to D-257): its switch and state, its store, its pause; what hasn't arrived (D-256)
@@ -10479,6 +10501,7 @@ ${TK_FUENTES}
   };
   M._test.removeFile = removeFile;
   M._test.limiteArchivo = n => { LIMITE_ARCHIVO = n > 0 ? n : LIMITE_DE_SIEMPRE; return LIMITE_ARCHIVO; };   // D-279
+  M._test.temaSistema = osc => { temaMQ = osc == null ? temaMQ0 : { matches: !!osc }; alSistema(); };   // the Mac going dark or light, for the tests (D-381); null: the real one again
   M._test.persistencia = pedir => revisarPersistencia(!!pedir);   // the notice of storage that isn't kept (D-249, D-263)
   M._test.djSin = t => SIN_DIARIO.has(t);   // the battery's guard: a transaction without journal on purpose (D-250)
   M._test.vaciarTodo = async () => {

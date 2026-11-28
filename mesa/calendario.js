@@ -767,7 +767,7 @@
   // ---------- the right click (D-285): in a day, what can be made there; on a chip, what it is ----------
   // A day: «Nueva sesión» (that day and the client), «Nueva tarea» (with them; made only with a title, D-204) and, if the day
   // is the board's, «Nueva historia» (one to design that day; the stories' view opens on it). A post: «Abrir». A session:
-  // «Abrir», «Duplicar sesión», «Borrar sesión». Never in the vista cliente nor in a paused tab; elsewhere, the browser's.
+  // «Abrir», «Duplicar sesión», «Eliminar sesión». Never in the vista cliente nor in a paused tab; elsewhere, the browser's.
   function onCtx(e) {
     const X = I(), sec = X && e.target.closest ? e.target.closest('#mesa .side > .cal') : null, esp = espSec(sec), cc = X && !X.S && X.contCli ? X.contCli() : null; if (!X || (!X.S && !cc && !esp) || !X.menu || !e.target.closest) return;   // also the page of a client of «Solo contenido» (D-312) and of a sporadic one (D-377)
     if (!sec || X.root().classList.contains('client') || X.locked || sec.hasAttribute('data-vc')) return;   // its «Vista cliente»: no menu (D-378)
@@ -775,7 +775,7 @@
     let l = null;
     if (ch && ch.dataset.ses) {
       const id = ch.dataset.ses, de = `.side > .cal .chip[data-ses="${cssq(id)}"]`;
-      l = [{ t: 'Abrir', hacer: () => P && P.abrirSesion && P.abrirSesion(id, { de, vc: false, cli }) }, { t: 'Duplicar sesión', off: !(P && P.duplicarSesion), hacer: () => P.duplicarSesion(id) }, { t: 'Borrar sesión', off: !(P && P.borrarSesion), hacer: () => P.borrarSesion(id) }];
+      l = [{ t: 'Abrir', hacer: () => P && P.abrirSesion && P.abrirSesion(id, { de, vc: false, cli }) }, { t: 'Duplicar sesión', off: !(P && P.duplicarSesion), hacer: () => P.duplicarSesion(id) }, { t: 'Eliminar sesión', off: !(P && P.borrarSesion), hacer: () => P.borrarSesion(id) }];   // «Eliminar», with «Deshacer» (D-385)
     } else if (ch && ch.dataset.slot) { const id = ch.dataset.slot; l = [{ t: 'Abrir', hacer: () => X.openDetail(id, 0) }]; }
     else if (ch && ch.dataset.ent) { const id = ch.dataset.ent; l = [{ t: 'Abrir', off: !(M.entregasUI && M.entregasUI.abrir), hacer: () => M.entregasUI.abrir(id) }]; }   // D-290
     else if (ch && ch.dataset.prev) { const id = ch.dataset.prev; l = [{ t: 'Abrir', hacer: () => X.withPrev(() => X.openPast(id), 'open') }]; }

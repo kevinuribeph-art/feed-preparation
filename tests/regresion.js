@@ -13757,6 +13757,82 @@
     } finally { if (q('[data-pp="avtareas"]') && q('[data-pp="avtareas"]').checked) q('[data-pp="avtareas"]').click(); relojVuelve(); paginaCerrada(); await sinTareas(); }
   });
 
+  // ---------- Notas «Hechas» y eliminar con «Deshacer» (D-385) ----------
+  const nhMenu = () => qa('.pp-menu button').map(b => b.textContent);
+  const nhCtx = el => el.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 20, clientY: 20 }));
+  const nhElige = t => { const b = qa('.pp-menu button').find(x => x.textContent === t); ok(b, 'el menú no tiene «' + t + '»: ' + json(nhMenu())); b.click(); };
+  const nhAviso = () => qa('.toast').find(t => t.dataset.msg === 'pp-eliminada');
+  prueba('NH1', 'Una nota «Hecha» (D-385): con el clic derecho, «Hecha» y «Eliminar»; hecha no se borra: baja plegada a «Hechas · N» al final de las notas, fuera de su cuenta; desplegada se ve atenuada y su clic derecho la devuelve con «Volver a notas»; ⌘Z deshace', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      const n1 = await M.personal.tarea({ tipo: 'nota', txt: 'Ideas para la carta' }), n2 = await M.personal.tarea({ tipo: 'nota', txt: 'Proveedores' }); await M.personal.render();
+      nhCtx(q(`.pp-pt[data-nid="${n1.id}"]`)); igual(nhMenu(), ['Hecha', 'Eliminar'], 'el menú de una nota'); nhElige('Hecha'); await espera(200); await M.personal.render();
+      const k = (await M.personal.tareas()).find(x => x.id === n1.id); ok(k && k.hecha, 'la nota hecha se borró o no se marcó: ' + json(k));
+      ok(!q(`.pp-pt[data-nid="${n1.id}"]`) && q(`.pp-pt[data-nid="${n2.id}"]`), 'la nota hecha sigue entre las notas');
+      const b = q('[data-pp="nhechas"]'); ok(b && /Hechas\s*1/.test(b.textContent) && b.getAttribute('aria-expanded') === 'false', '«Hechas · 1» plegada: ' + (b && b.textContent));
+      ok(b.closest('.pp-pn') && b.closest('.pp-pn').lastElementChild === b, '«Hechas» no va al final de las notas');
+      b.click(); await espera(120);
+      const h = q(`.pp-pt.hecha[data-nid="${n1.id}"]`); ok(h && q('[data-pp="nhechas"]').getAttribute('aria-expanded') === 'true', 'desplegada no enseña la nota hecha');
+      ok(W.getComputedStyle(h).color !== W.getComputedStyle(q(`.pp-pt[data-nid="${n2.id}"]`)).color, 'la nota hecha no se ve atenuada');
+      nhCtx(h); igual(nhMenu(), ['Volver a notas', 'Eliminar'], 'el menú de una nota hecha'); nhElige('Volver a notas'); await espera(200); await M.personal.render();
+      ok(!(await M.personal.tareas()).find(x => x.id === n1.id).hecha && q(`.pp-pt:not(.hecha)[data-nid="${n1.id}"]`) && !q('[data-pp="nhechas"]'), '«Volver a notas»');
+      ppTecla('z', { metaKey: true }); await espera(200); await M.personal.render();
+      ok((await M.personal.tareas()).find(x => x.id === n1.id).hecha, '⌘Z no la deja hecha otra vez');
+      igual((await M.personal.lista()).filter(x => x.tipo === 'nota').map(x => x.id), [n2.id], 'el iPhone ve la nota hecha');
+    } finally { st0(); paginaCerrada(); await sinTareas(); }
+  });
+  const st0 = () => { try { if (M.personal.estado().nHechas) q('[data-pp="nhechas"]').click(); } catch (e) { /* */ } };
+  prueba('NH2', 'Eliminar una nota, una tarea o una sesión (D-385): no pregunta; sale «Nota eliminada.», «Tarea eliminada.», «Sesión eliminada.» o «Reunión eliminada.» con «Deshacer» unos segundos, que la devuelve entera (y es su paso de ⌘Z); ⌘Z la devuelve también; una nota vacía se sigue borrando sola (D-182)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const hay = async id => !!(await M.personal.tareas()).find(x => x.id === id);
+    try {
+      await paginaAbierta(); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      const n = await M.personal.tarea({ tipo: 'nota', txt: 'Una nota' }), t = await M.personal.tarea({ txt: 'Una tarea', fecha: '2026-10-03', hora: '10:00' });
+      await M.personal._p.cambiar(t.id, x => { x.subtareas = [{ id: 'stnh2a', txt: 'Paso', hecha: true }]; x.detalles = 'Con detalles'; return x; }); await M.personal.render();
+      nhCtx(q(`.pp-pt[data-nid="${n.id}"]`)); nhElige('Eliminar'); await espera(150);
+      ok(!(await hay(n.id)) && !dialogo(), 'eliminar una nota pregunta o no la elimina');
+      let a = await hasta(nhAviso, 2000, 'el aviso de la nota'); ok(/^Nota eliminada\./.test(a.textContent) && /Deshacer/.test(a.textContent), 'el aviso: ' + a.textContent);
+      a.querySelector('button').click(); await espera(200); ok(await hay(n.id), '«Deshacer» no devuelve la nota');
+      ppTecla('z', { metaKey: true, shiftKey: true }); await espera(200); ok(!(await hay(n.id)), '«Deshacer» no era el paso de ⌘Z (⇧⌘Z no la elimina otra vez)');
+      ppTecla('z', { metaKey: true }); await espera(200); ok(await hay(n.id), '⌘Z no la devuelve');
+      // una tarea: el menú, el aviso y ⌘Z, que la devuelve entera
+      await M.personal.render(); nhCtx(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`)); ok(nhMenu().includes('Eliminar tarea') && !nhMenu().some(x => /Borrar/.test(x)), 'el menú de una tarea: ' + json(nhMenu()));
+      nhElige('Eliminar tarea'); await espera(150); ok(!(await hay(t.id)), 'no se elimina la tarea');
+      a = await hasta(nhAviso, 2000, 'el aviso de la tarea'); ok(/^Tarea eliminada\./.test(a.textContent), 'el aviso: ' + a.textContent);
+      ppTecla('z', { metaKey: true }); await espera(200);
+      const k = (await M.personal.tareas()).find(x => x.id === t.id); igual([k && k.txt, k && k.hora, k && k.detalles, k && k.subtareas.length], ['Una tarea', '10:00', 'Con detalles', 1], '⌘Z no la devuelve entera');
+      // «Deshacer» cuando ya no es el último paso: la devuelve igual
+      await M.personal.eliminar(t.id); a = await hasta(nhAviso, 2000, 'el aviso otra vez');
+      await M.personal.tarea({ txt: 'Otra cosa' }); a.querySelector('button').click(); await espera(200);
+      ok(await hay(t.id), '«Deshacer» tras otro cambio no la devuelve');
+      // una sesión y una reunión
+      const s1 = await M.sesiones._test.crear({ txt: 'Rodaje', clase: 'foto', fecha: '2026-10-04', cliente: CLIENTE }), s2 = await M.sesiones._test.crear({ txt: 'Reunión NH2', clase: 'reunion', fecha: '2026-10-04', cliente: CLIENTE });
+      await M.personal.render(); nhCtx(q(`.pp-tk[data-tid="${s1.id}"] .pp-tt`)); nhElige('Eliminar sesión'); await espera(150);
+      a = await hasta(nhAviso, 2000, 'el aviso de la sesión'); ok(/^Sesión eliminada\./.test(a.textContent) && !(await hay(s1.id)), 'el aviso: ' + a.textContent);
+      ok(await M.personal.eliminar(s2.id), 'eliminar la reunión'); a = await hasta(() => { const x = nhAviso(); return x && /Reunión/.test(x.textContent) && x; }, 2000, 'el aviso de la reunión'); ok(/^Reunión eliminada\./.test(a.textContent), 'el aviso: ' + a.textContent);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+  prueba('NH3', 'Una nota hecha de un esporádico (D-385): no va a su web aunque tenga el ojo abierto (y cambia lo que viaja: cambio sin enviar), no cuenta en sus notas, y su página la enseña plegada en «Hechas · N»', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e, n } = await epCliente('nh3esp', 'Esporádico NH3');
+      await M.personal._p.cambiar(n.id, x => { x.visible = true; return x; });
+      await epAbre(e.id);
+      await conWeb(async () => {
+        wbSesion(); await espera(60);
+        let P = await M.web.paquete(); ok((P.tareasNotas || []).some(x => x.id === n.id), 'la nota visible no viaja');
+        await M.personal.notaHecha(n.id, true); await M.personal.render();
+        P = await M.web.paquete(); ok(!(P.tareasNotas || []).some(x => x.id === n.id), 'la nota hecha viaja');
+      });
+      const pg = q(`.pp-ep[data-esp="${e.id}"]`); ok(pg && !pg.querySelector(`.pp-pt:not(.hecha)[data-nid="${n.id}"]`), 'la nota hecha sigue entre sus notas');
+      const b = pg.querySelector('[data-pp="nhechas"]'); ok(b && /Hechas\s*1/.test(b.textContent), 'su página sin «Hechas · 1»');
+      b.click(); await espera(120); ok(q(`.pp-ep .pp-pt.hecha[data-nid="${n.id}"]`), 'su página no enseña la nota hecha desplegada');
+      ok(!q(`.pp-ep .pp-pt.hecha[data-nid="${n.id}"] .pp-tn-ojo`), 'una nota hecha lleva su ojo');
+    } finally { st0(); await epFin(); }
+  });
+
   prueba('PA4', 'No aprobado y Cancelado van en la barra solo si el mes que enseña tiene alguna: ninguno, uno o los dos; el ciclo anterior, ninguno (D-189)', async () => {
     const LS = 'mesa-cal-plegado', antes = W.localStorage.getItem(LS);
     try {
@@ -14479,7 +14555,7 @@
       M.personal._p.cerrarCard(true); await espera(60); await ppClic('.pp-tabs [data-p="tareas"]').catch(() => {}); await M.personal.render();
       const lin = q(`.pp-tk[data-tid="${r.id}"]`); ok(lin && lin.querySelector('.pp-tses'), 'la sesión no sale en la lista con su icono');
       lin.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 })); await espera(40);
-      igual(qa('.pp-menu button').map(b => b.textContent), ['Quitar las fotos', 'Duplicar sesión', 'Borrar sesión'], 'el menú de una sesión');   // «Duplicar sesión» desde D-221
+      igual(qa('.pp-menu button').map(b => b.textContent), ['Quitar las fotos', 'Duplicar sesión', 'Eliminar sesión'], 'el menú de una sesión');   // «Eliminar» desde D-385   // «Duplicar sesión» desde D-221
       q('.pp-menu [data-a="sinfotos"]').click(); await espera(120);
       k = await seRec(r.id); ok(!(k.fotos || []).length && !seAp(k, 'mood').grupos[0].fotos.length, '«Quitar las fotos» no las quita de todo');
     } finally { paginaCerrada(); await sinTareas(); }
@@ -14503,7 +14579,7 @@
       ppTecla('z', { metaKey: true }); await espera(120); k = await seRec(r.id); igual(seAp(k, 'material').material.hechos.length, 0, '⌘Z no desmarca');
       // «Editar la lista»: el «⋯» de la hoja
       seQ('[data-hj="mas"]').click(); await espera(40);
-      igual(qa('.pp-menu button').map(b => b.textContent), ['Editar plantillas', 'Duplicar sesión', 'Borrar sesión'], 'el «⋯» de la hoja (sin fotos)');   // «Editar plantillas» desde D-220; «Duplicar sesión» desde D-221
+      igual(qa('.pp-menu button').map(b => b.textContent), ['Editar plantillas', 'Duplicar sesión', 'Eliminar sesión'], 'el «⋯» de la hoja (sin fotos)');   // «Eliminar» desde D-385   // «Editar plantillas» desde D-220; «Duplicar sesión» desde D-221
       q('.pp-menu [data-a="material"]').click(); await espera(80);
       ok(q('.detail:not([hidden]) form.pp-ml') && qa('.pp-ml-f').length === 7, '«Editar la lista» no abre la lista');
       q('[data-ml="mas"]').click(); await espera(30); const fs = qa('.pp-ml-f'), u = fs[fs.length - 1]; u.querySelector('.pp-ml-n').value = 'Rebotador'; u.querySelector('.pp-ml-fa').value = 'Luz';
@@ -15279,7 +15355,7 @@
         const ma = seAp(x, 'material').material; ma.hechos = [ma.lista[0].id]; seAp(x, 'orden').texto = 'Uno\nDos'; return x; });
       await seAbrir(r.id);
       seQ('[data-hj="mas"]').click(); await espera(40);
-      igual(qa('.pp-menu button').map(b => b.textContent), ['Quitar las fotos', 'Editar plantillas', 'Duplicar sesión', 'Borrar sesión'], 'el «⋯» de la hoja');
+      igual(qa('.pp-menu button').map(b => b.textContent), ['Quitar las fotos', 'Editar plantillas', 'Duplicar sesión', 'Eliminar sesión'], 'el «⋯» de la hoja');   // «Eliminar» desde D-385
       P.cerrarMenu();
       seQ('.pp-hj-cab').dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 120 })); await espera(40);
       ok(q('.pp-menu [data-a="duplicar"]'), 'el clic derecho de la hoja sin «Duplicar sesión»');
@@ -22033,8 +22109,8 @@
       ppTecla('Escape'); await espera(250); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
       const chip = await hasta(() => q('.side > .cal .chip[data-ses]'), 4000, 'el chip de la sesión');
       // sobre la sesión
-      a43Ctx(chip); igual(a43Items(), ['Abrir', 'Duplicar sesión', 'Borrar sesión'], 'lo que ofrece una sesión');
-      a43Elige('Borrar sesión'); await espera(120);
+      a43Ctx(chip); igual(a43Items(), ['Abrir', 'Duplicar sesión', 'Eliminar sesión'], 'lo que ofrece una sesión');   // «Eliminar» desde D-385
+      a43Elige('Eliminar sesión'); await espera(120);
       ok(!((await M._in.idbAll('tareas')) || []).some(t => t.tipo === 'sesion'), '«Borrar sesión» no la borra');
       const tb = await hasta(() => qa('.toast').find(t => /Deshacer/.test(t.textContent)), 2000, 'el aviso con «Deshacer»');
       tb.querySelector('button').click(); await espera(150);

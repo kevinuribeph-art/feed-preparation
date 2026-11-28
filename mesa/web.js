@@ -164,7 +164,7 @@
       metricas: c.metricas && X.metricasOk && X.metricasOk(c.metricas) && /^https:\/\//.test(c.metricas) ? c.metricas : null, _foto: c.foto || null };   // «Ver más en Zernio» (D-294)
     if (E) Object.assign(cliente, { handle: null, servicio: 'sesiones', metricas: null, _foto: null });   // a sporadic client: its sessions (D-378)
     // its tasks and notes with the eye open (D-378): their text, a task's day and if it's done; nothing else of them
-    const tareasNotas = !E ? null : tareas.filter(t => t && (t.tipo === 'tarea' || t.tipo === 'nota') && t.cliente === cli && t.visible === true && String(t.txt || '').trim())
+    const tareasNotas = !E ? null : tareas.filter(t => t && (t.tipo === 'tarea' || (t.tipo === 'nota' && !t.hecha)) && t.cliente === cli && t.visible === true && String(t.txt || '').trim())   // a note «Hecha» doesn't go (D-385)
       .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'tarea' ? -1 : 1) || String(a.fecha || '9999').localeCompare(String(b.fecha || '9999')) || String(a.creada || '').localeCompare(String(b.creada || '')) || String(a.id).localeCompare(String(b.id)))
       .map((t, i) => ({ cliente_id: cli, id: String(t.id).slice(0, 60), tipo: t.tipo, texto: String(t.txt).slice(0, 4000), fecha: t.tipo === 'tarea' && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : null, hecha: !!t.hecha, orden: i }));
     // Las entregas de un cliente de solo contenido (D-297), todas las suyas (son pocas): qué, cuánto, su fecha y, solo entregada,

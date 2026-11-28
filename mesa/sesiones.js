@@ -974,7 +974,8 @@
     const grupo = (tt, l) => l.length ? `<section class="pp-ep-gr"><h3 class="pp-gt pp-ep-sub">${tt} <span>${l.length}</span></h3><div class="pp-es-l">${l.map(fila).join('')}</div></section>` : '';   // as the groups of Tareas (D-371)
     const desde = e.creada ? `${MESL0[+e.creada.slice(5, 7) - 1]} ${e.creada.slice(0, 4)}` : '';
     const mas = svgI('mas'), nT = tk.filter(k => !k.hecha).length;
-    const pn = `<div class="pp-pn">${ns.map(n => `<div class="pp-pt" data-nid="${esc(n.id)}" data-pp="tver" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="Nota: ${esc(n.txt)}"><div class="pp-ptx">${P.leerTxt(n.txt, { casillas: 'no' })}</div>${P.ojoTN(n)}</div>`).join('')}</div>`;   // its eye (D-378)
+    const nota = (n, h) => `<div class="pp-pt${h ? ' hecha' : ''}" data-nid="${esc(n.id)}" data-pp="tver" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${h ? 'Nota hecha' : 'Nota'}: ${esc(n.txt)}"><div class="pp-ptx">${P.leerTxt(n.txt, { casillas: 'no' })}</div>${h ? '' : P.ojoTN(n)}</div>`;
+    const nh = P.notasHechas().filter(k => k.cliente === id), pn = `<div class="pp-pn">${ns.map(n => nota(n, false)).join('')}${P.hechasHTML(nh, n => nota(n, true))}</div>`;   // its eye (D-378); «Hechas · N» (D-385)
     return `<div class="pp-ep" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol" data-pp="ep-volver">${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom" data-pp="ep-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(e.txt)}</h1>${desde ? `<p>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
@@ -985,7 +986,7 @@
       + (ss.length ? grupo('Próximas', prox) + grupo('Sin fecha', sinf) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Sin sesiones ni reuniones</p>')
       + `</section><div class="side pp-ep-side"><section class="cal" data-propio data-cli="${esc(id)}" aria-label="Calendario"></section></div></div>`
       + `<section class="pp-ep-p pp-ep-tn" aria-label="Tareas y notas"><h2 class="pp-ep-h">Tareas <span>${nT}</span></h2>${tk.length ? P.tareasHTML(R, { cli: id }) : '<p class="pp-ep-vacio">Sin tareas</p>'}`
-      + `<h2 class="pp-ep-h pp-ep-h2">Notas <span>${ns.length}</span></h2>${ns.length ? pn : '<p class="pp-ep-vacio">Sin notas</p>'}</section>`
+      + `<h2 class="pp-ep-h pp-ep-h2">Notas <span>${ns.length}</span></h2>${ns.length ? pn : nh.length ? '<p class="pp-ep-vacio">Sin notas</p>' + pn : '<p class="pp-ep-vacio">Sin notas</p>'}</section>`
       + cobrosHTML(e) + `</div></div>`;
   }
   // its payments: Cobrado and Pendiente, its IVA and the table of always (one per session and client, D-234, or one free, D-377)
@@ -1059,7 +1060,7 @@
   // older file imported doesn't bring it back
   function pasar(e0) {
     const X = I(), C = X.cob, id = e0.id, ns = n => n;
-    const nS = P.sesiones().filter(k => P.conCli(k, id)).length, nT = P.tareas().filter(k => k.cliente === id).length, nN = P.notas().filter(k => k.cliente === id).length, nC = C ? C.vivos(id).length : 0;
+    const nS = P.sesiones().filter(k => P.conCli(k, id)).length, nT = P.tareas().filter(k => k.cliente === id).length, nN = [...P.notas(), ...P.notasHechas()].filter(k => k.cliente === id).length, nC = C ? C.vivos(id).length : 0;
     const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`, cosas = [nS && pl(nS, 'sesión', 'sesiones'), nT && pl(nT, 'tarea', 'tareas'), nN && pl(nN, 'nota', 'notas'), nC && pl(nC, 'cobro', 'cobros')].filter(Boolean);
     const lleva = (cosas.length ? `Se lleva ${cosas.length > 1 ? cosas.slice(0, -1).join(', ') + ' y ' + cosas[cosas.length - 1] : cosas[0]}` : 'Pasa sin sesiones, tareas, notas ni cobros') + (e0.sinIva ? ', y su «Sin IVA»' : '') + '.';
     const TIP = [['redes', 'Gestión de redes', 'Tendrá su pestaña arriba; sus meses los crea Claude.'], ['contenido', 'Solo contenido', 'Tendrá su pestaña arriba, con su página de entregas.']];

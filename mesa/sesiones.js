@@ -976,16 +976,15 @@
   function paginaHTML(e0, R) {
     const e = P.TK.get(e0.id) || e0, X = I(), hoy = X.hoy(), id = e.id, esc = P.esc;   // its record (espDe gives its name as a client's)
     if (P.st && P.st.espVc === id) return paginaVcHTML(e, R);   // its «Vista cliente» (D-378)
-    const ss = P.sesiones().filter(k => P.conCli(k, id)), tk = P.tareas().filter(k => k.cliente === id), ns = P.notas().filter(k => k.cliente === id);
-    const t = k => (k.fecha || '') + ' ' + (k.hora || '');
-    const prox = ss.filter(k => k.fecha && P.ultDia(k) >= hoy).sort((a, b) => t(a).localeCompare(t(b))), sinf = ss.filter(k => !k.fecha), pas = ss.filter(k => k.fecha && P.ultDia(k) < hoy).sort((a, b) => t(b).localeCompare(t(a)));
+    const dd = P.espDatos(id), ag = dd ? dd.agenda : { proximas: [], sinFecha: [], pasadas: [] };   // what its page holds, from one place: the iPhone's too (D-386)
+    const prox = ag.proximas, sinf = ag.sinFecha, pas = ag.pasadas, ss = [...prox, ...sinf, ...pas], tk = dd ? dd.tareas : [], ns = dd ? dd.notas : [];
     const fila = k => { const d = k.fecha ? P.difD(hoy, k.fecha) : null, reu = k.sesion && k.sesion.clase === 'reunion';
       return `<button type="button" class="pp-es-s" data-tid="${esc(k.id)}" data-pp="tver" data-id="${esc(k.id)}" title="${esc((reu ? 'Reunión' : 'Sesión') + ' · ' + k.txt)}"><span class="pp-es-d${d != null && d >= 0 ? ' prox' : ''}">${k.fecha ? esc(P.tramo(k)) : ''}</span>${icoSes(k)}<b>${esc(k.txt)}</b>${d === 0 ? '<i>hoy</i>' : d === 1 ? '<i>mañana</i>' : ''}</button>`; };
     const grupo = (tt, l) => l.length ? `<section class="pp-ep-gr"><h3 class="pp-gt pp-ep-sub">${tt} <span>${l.length}</span></h3><div class="pp-es-l">${l.map(fila).join('')}</div></section>` : '';   // as the groups of Tareas (D-371)
     const desde = e.creada ? `${MESL0[+e.creada.slice(5, 7) - 1]} ${e.creada.slice(0, 4)}` : '';
     const mas = svgI('mas'), nT = tk.filter(k => !k.hecha).length;
     const nota = (n, h) => `<div class="pp-pt${h ? ' hecha' : ''}" data-nid="${esc(n.id)}" data-pp="tver" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${h ? 'Nota hecha' : 'Nota'}: ${esc(n.txt)}"><div class="pp-ptx">${P.leerTxt(n.txt, { casillas: 'no' })}</div>${h ? '' : P.ojoTN(n)}</div>`;
-    const nh = P.notasHechas().filter(k => k.cliente === id), pn = `<div class="pp-pn">${ns.map(n => nota(n, false)).join('')}${P.hechasHTML(nh, n => nota(n, true))}</div>`;   // its eye (D-378); «Hechas · N» (D-385)
+    const nh = dd ? dd.hechas : [], pn = `<div class="pp-pn">${ns.map(n => nota(n, false)).join('')}${P.hechasHTML(nh, n => nota(n, true))}</div>`;   // its eye (D-378); «Hechas · N» (D-385)
     return `<div class="pp-ep" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol" data-pp="ep-volver">${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom" data-pp="ep-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(e.txt)}</h1>${desde ? `<p>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
@@ -997,15 +996,15 @@
       + `</section><div class="side pp-ep-side"><section class="cal" data-propio data-cli="${esc(id)}" aria-label="Calendario"></section></div></div>`
       + `<section class="pp-ep-p pp-ep-tn" aria-label="Tareas y notas"><h2 class="pp-ep-h">Tareas <span>${nT}</span></h2>${tk.length ? P.tareasHTML(R, { cli: id }) : '<p class="pp-ep-vacio">Sin tareas</p>'}`
       + `<h2 class="pp-ep-h pp-ep-h2">Notas <span>${ns.length}</span></h2>${ns.length ? pn : nh.length ? '<p class="pp-ep-vacio">Sin notas</p>' + pn : '<p class="pp-ep-vacio">Sin notas</p>'}</section>`
-      + cobrosHTML(e) + `</div></div>`;
+      + cobrosHTML(e, dd && dd.cobros) + `</div></div>`;
   }
   // its payments: Cobrado and Pendiente, its IVA and the table of always (one per session and client, D-234, or one free, D-377)
-  function cobrosHTML(e) {
-    const CO = M.cobrosUI, C = I().cob; if (!CO || !C) return `<section class="pp-ep-p pp-ep-cob" aria-label="Cobros"><h2 class="pp-ep-h">Cobros</h2><p class="pp-ep-vacio">${(window.MESA_CARGA || {}).cobros === 'fallo' ? 'No se pudieron cargar los cobros (cobros.js): recarga la página.' : 'Cargando los cobros…'}</p></section>`;
-    const vv = C.vivos(e.id), suma = l => Math.round(l.reduce((n, r) => n + (+r.importe || 0), 0) * 100) / 100, cob = suma(vv.filter(r => r.cobrada)), pend = suma(vv.filter(r => !r.cobrada));
+  function cobrosHTML(e, cb) {
+    const CO = M.cobrosUI, C = I().cob; if (!CO || !C || !cb) return `<section class="pp-ep-p pp-ep-cob" aria-label="Cobros"><h2 class="pp-ep-h">Cobros</h2><p class="pp-ep-vacio">${(window.MESA_CARGA || {}).cobros === 'fallo' ? 'No se pudieron cargar los cobros (cobros.js): recarga la página.' : 'Cargando los cobros…'}</p></section>`;
+    const cob = cb.cobrado, pend = cb.pendiente;   // its sums, the core's (D-386)
     const si = ivaEsp(e) === 0, iva = `<span class="co-ivw pp-ep-iv"><span class="co-ivl" aria-hidden="true">IVA</span><select class="co-q co-ivs" data-pp="ep-iva" aria-label="IVA del esporádico" title="Sin IVA: el de sus cobros nuevos; los que ya tiene no cambian"><option value="21"${si ? '' : ' selected'}>21 %</option><option value="0"${si ? ' selected' : ''}>Sin IVA</option></select></span>`;
     const tot = C.mal && C.mal() ? '' : `<div class="pp-ep-tot"><div><span>Cobrado</span><b>${P.esc(C.eur(cob))}</b></div><div${pend ? ' class="pend"' : ''}><span>Pendiente</span><b>${P.esc(C.eur(pend))}</b></div></div>`;
-    return `<section class="pp-ep-p pp-ep-cob" aria-label="Cobros"><h2 class="pp-ep-h">Cobros${vv.length ? ` <span>${vv.length}</span>` : ''}${iva}</h2>${tot}${CO.html(e.id, { esp: true })}</section>`;
+    return `<section class="pp-ep-p pp-ep-cob" aria-label="Cobros"><h2 class="pp-ep-h">Cobros${cb.n ? ` <span>${cb.n}</span>` : ''}${iva}</h2>${tot}${CO.html(e.id, { esp: true })}</section>`;
   }
   const espDePg = () => { const st = P.st, r = st && st.esp ? P.TK.get(st.esp) : null; return r && r.tipo === 'esporadico' && !r.pasado ? r : null; };   // its record
   // its name, written in its place (a click puts the caret there); Enter or leaving keeps it, Esc goes back

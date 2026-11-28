@@ -21905,6 +21905,70 @@
   const a43Contraste = (a, b) => { const x = a43Lum(a), y = a43Lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const a43Fondo = el => { for (let x = el; x; x = x.parentElement) { const c = W.getComputedStyle(x).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return 'rgb(255, 255, 255)'; };
 
+  prueba('MV63', 'Esporádicos en el iPhone (D-386): en «Clientes», «Mensuales · N» y «Esporádicos · N» sin apilar historial, cada uno con su próxima cita; su página en #esp/<id>, en una columna y de lo mismo que la del Mac (el núcleo): Agenda (Próximas · Sin fecha · Pasadas), Tareas y Notas sin su propio nombre, «Hechas · N» plegado, Cobros para leer; mirar no escribe; «+ Nuevo» crea una tarea suya por la cola y una cita abre su hoja', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00'); const key = M.status().key;
+    try {
+      await epListo();
+      const { e, s1, s2, s3, t, n } = await epCliente('mv63esp', 'Taller MV63');
+      const nh = await M.personal.tarea({ tipo: 'nota', txt: 'Nota hecha MV63', cliente: e.id }); await M.personal.notaHecha(nh.id);
+      // el núcleo: la misma página para el Mac y el iPhone
+      const v = await M.personal.esporadico(e.id);
+      igual([v.agenda.proximas.map(x => x.id), v.agenda.sinFecha.map(x => x.id), v.agenda.pasadas.map(x => x.id)], [[s2.id], [s3.id], [s1.id]], 'su agenda en el núcleo');
+      igual([v.tareas.map(x => x.id), v.notas.map(x => x.id), v.hechas.map(x => x.id)], [[t.id], [n.id], [nh.id]], 'sus tareas, notas y hechas en el núcleo');
+      igual([v.cobros.n, v.cobros.facturas.map(f => [f.factura, f.estadoTxt])], [1, [['EP-1', 'Cobrada']]], 'sus cobros en el núcleo');
+      ok(v.agenda.proximas[0].reunion === true && !!v.agenda.proximas[0].tramo, 'la reunión sin su clase o su tramo');
+      const pg = await epAbre(e.id);
+      igual(qa('.pp-ep-citas .pp-es-s').map(b => b.dataset.tid), [s2.id, s3.id, s1.id], 'la agenda del Mac no es la del núcleo');
+      ok(/726/.test(pg.querySelector('.pp-ep-tot').textContent), 'lo cobrado en el Mac: ' + pg.querySelector('.pp-ep-tot').textContent);
+      paginaCerrada();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+        relojEn('2026-11-19T10:00:00+01:00'); await M.movil.releer();
+        W.sessionStorage.removeItem('mesa-movil-cvista');
+        await irMovil('#clientes', '#movil [data-a="cvista"]');
+        const seg = () => [...W.document.querySelectorAll('#movil [data-a="cvista"]')];
+        igual(seg().map(b => b.textContent.replace(/\s+/g, ' ').trim()), [`Mensuales ${(M._in.CL || []).length}`, `Esporádicos ${(await M.personal.esporadicos()).length}`], 'el selector');
+        ok(seg()[0].getAttribute('aria-selected') === 'true', 'no empieza en «Mensuales»');
+        const h0 = W.history.length, esc = contarEscrituras();
+        clicCara('#movil [data-a="cvista"][data-v="esporadicos"]');
+        const fila = await hasta(() => W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`), 3000, 'su fila');
+        ok(/Taller MV63/.test(fila.textContent) && /Reunión · /.test(fila.textContent), 'su fila sin su próxima cita: ' + fila.textContent);
+        igual([W.history.length, W.location.hash], [h0, '#clientes'], 'el selector apiló historial o cambió de ruta');
+        igual(W.sessionStorage.getItem('mesa-movil-cvista'), 'esporadicos', 'la pestaña no lo recuerda');
+        fila.click();
+        await hasta(() => W.location.hash === '#esp/' + e.id && W.document.querySelector('#movil .titulo h1') && /Taller MV63/.test(W.document.querySelector('#movil .titulo h1').textContent), 4000, 'su página');
+        await hasta(() => W.document.querySelector('#movil .mv-tot'), 3000, 'sus cobros');
+        const sub = [...W.document.querySelectorAll('#movil .mv-esg')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+        igual(sub, ['Próximas 1', 'Sin fecha 1', 'Pasadas 1'], 'los grupos de su agenda');
+        igual([...W.document.querySelectorAll('#movil [data-ir^="ses/"]')].map(b => b.dataset.ir), [s2.id, s3.id, s1.id].map(x => 'ses/' + x), 'su agenda en el iPhone');
+        const filas = [...W.document.querySelectorAll('#movil .tarea [data-a="tver"]')];
+        igual(filas.map(x => x.dataset.id), [t.id, n.id], 'sus tareas y notas (las hechas, plegadas)');
+        ok(filas.every(x => !/Taller MV63/.test(x.textContent)), 'una fila repite su propio nombre');
+        ok(/24 nov/.test(filas[0].textContent), 'la tarea sin su fecha: ' + filas[0].textContent);
+        const tot = W.document.querySelector('#movil .mv-tot').textContent.replace(/\s+/g, ' ');
+        ok(/Cobrado\s*726/.test(tot) && /Pendiente\s*0/.test(tot), 'sus totales: ' + tot);
+        ok(/EP-1/.test(W.document.querySelector('#movil .mv-fac').textContent) && /Cobrada/.test(W.document.querySelector('#movil .mv-fac').textContent), 'su factura');
+        ok(!W.document.querySelector('#movil .mv-fac button, #movil .mv-tot button'), 'los cobros se pueden pulsar');
+        clicCara('#movil [data-a="esphechas"]'); await hasta(() => W.document.querySelector(`#movil [data-a="tver"][data-id="${nh.id}"]`), 2000, '«Hechas» no se abre');
+        igual(esc.total, 0, 'mirar escribió: ' + esc.de.join(', '));
+        // «+ Nuevo» › Tarea: por la cola, con su cliente
+        clicCara('#movil [data-a="espnuevo"]'); const h1 = await hojaCara('[data-en="tarea"]', 'la hoja de «Nuevo»');
+        h1.querySelector('[data-en="tarea"]').click(); const h2 = await hojaCara('input[data-sc]', 'la hoja de la tarea');
+        const inp = h2.querySelector('input[data-sc]'); inp.value = 'Llamar al taller MV63'; inp.dispatchEvent(new W.Event('input', { bubbles: true }));
+        h2.querySelector('[data-sc-a="si"]').click();
+        await hasta(async () => (await tareaDe('Llamar al taller MV63')).length && /Guardado/.test(avisoCara()), 15000, 'la tarea nueva');
+        const nueva = (await tareaDe('Llamar al taller MV63'))[0];
+        igual([nueva.tipo, nueva.cliente], ['tarea', e.id], 'la tarea nueva sin su cliente');
+        await hasta(() => [...W.document.querySelectorAll('#movil .tarea [data-a="tver"]')].some(x => x.dataset.id === nueva.id), 6000, 'la tarea nueva no sale en su página');
+        // una cita abre su hoja de siempre (D-275)
+        W.document.querySelector(`#movil [data-ir="ses/${s1.id}"]`).click();
+        await hasta(() => W.location.hash === '#ses/' + s1.id, 3000, 'la cita no abre su sesión');
+        } finally { W.sessionStorage.removeItem('mesa-movil-cvista'); await C.fin(); }
+      });
+    } finally { await epFin(); }
+  });
+
   prueba('BD1', 'Bajar fotos de la bandeja (D-281): con fotos elegidas con ⌘+clic, «Descargar N» en su cabecera y «Descargar N fotos» arriba de su clic derecho (N cuenta también las fotos de las carpetas elegidas y sus subcarpetas); una foto sale tal cual (su nombre y sus bytes), dos o más en un ZIP «cliente-bandeja-AAAA-MM-DD.zip» con las carpetas elegidas dentro como carpetas; sin nada elegido, nada; en la bandeja del editor, no', async () => {
     await tablero([pub(1)]);
     const fs = [await foto('bd-a.jpg', 900, 1100, '#7a4a3c'), await foto('bd-b.jpg', 1000, 800, '#3c6a7a'), await foto('bd-c.jpg', 800, 800, '#5a7a3c'), await foto('bd-d.jpg', 700, 900, '#6a3c7a'), await foto('bd-e.jpg', 600, 600, '#2c4a3c')];

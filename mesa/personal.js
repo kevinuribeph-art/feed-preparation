@@ -782,17 +782,53 @@
   // ---------- the iPhone's list of tasks (D-267) ----------
   // What is left to do (also what went past) and what was done today, then what has no date and the notes: each with its group
   // by the same rules as the page's Lista (a session counts to its last day, D-218); the phone only draws it
+  // one row as the iPhone draws it (the core's rule, the Mac's too, D-371): a task, a session or a note
+  function itemMovil(k, hoy) {
+    const venc = !k.hecha && !!k.fecha && ultDia(k) < hoy, g = grupoT(k, hoy), n = (k.subtareas || []).length;
+    return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
+      clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc, grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
+      fotos: (k.fotos || []).length, creada: k.creada || null };
+  }
+  const ORD_MV = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
+  const ordenMovil = (a, b) => ORD_MV[a.grupo] - ORD_MV[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || ''));
   function listaMovil() {
     const X = I(), hoy = X.hoy(), venc = k => !k.hecha && !!k.fecha && ultDia(k) < hoy;
     const l = [...enLista().filter(k => venc(k) || !k.hecha || hechaHoy(k, hoy)), ...notas()];
-    const ORD = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
-    return l.map(k => {
-      const g = grupoT(k, hoy);   // the core's rule, the Mac's too (D-371)
-      const n = (k.subtareas || []).length;
-      return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
-        clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc: venc(k), grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
-        fotos: (k.fotos || []).length, creada: k.creada || null };
-    }).sort((a, b) => ORD[a.grupo] - ORD[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || '')));
+    return l.map(k => itemMovil(k, hoy)).sort(ordenMovil);
+  }
+  // «Notas · N» of the iPhone's Tareas (D-386): the notes with their client, and «Hechas · N» apart, the newest first (D-385)
+  const notasMovil = () => { const hoy = I().hoy(); return { notas: notas().map(k => itemMovil(k, hoy)), hechas: notasHechas().map(k => itemMovil(k, hoy)) }; };
+  // a sporadic client's page, from one place (D-386): the Mac's (sesiones.js) and the iPhone's draw what this gives. Its agenda
+  // (Próximas, by time · Sin fecha · Pasadas, the latest first), its tasks, its notes and the done ones, and its payments: what
+  // was paid and what is left, and its invoices newest first. Records as kept: the Mac draws them, the iPhone copies them
+  function espDatos(id) {
+    const e = TK.get(id); if (!e || e.tipo !== 'esporadico' || e.pasado || e._b) return null;
+    const hoy = I().hoy(), t = k => (k.fecha || '') + ' ' + (k.hora || ''), ss = sesiones().filter(k => conCli(k, id));
+    const C = I().cob, vv = C && C.vivos ? C.vivos(id) : [], suma = l => Math.round(l.reduce((n, r) => n + (+r.importe || 0), 0) * 100) / 100;
+    return { e, hoy,
+      agenda: { proximas: ss.filter(k => k.fecha && ultDia(k) >= hoy).sort((a, b) => t(a).localeCompare(t(b))), sinFecha: ss.filter(k => !k.fecha), pasadas: ss.filter(k => k.fecha && ultDia(k) < hoy).sort((a, b) => t(b).localeCompare(t(a))) },
+      tareas: tareas().filter(k => k.cliente === id), notas: notas().filter(k => k.cliente === id), hechas: notasHechas().filter(k => k.cliente === id),
+      cobros: { n: vv.length, cobrado: suma(vv.filter(r => r.cobrada)), pendiente: suma(vv.filter(r => !r.cobrada)), mal: !C || !!(C.mal && C.mal()), facturas: C && C.orden ? vv.slice().sort(C.orden) : vv } };
+  }
+  // the sporadic clients for the iPhone's «Clientes» (D-386), as the Mac's blocks (espHTML): each with its next appointment
+  function espsMovil() {
+    const hoy = I().hoy();
+    return esps().map(e => {
+      const sig = sesiones().filter(k => conCli(k, e.id) && k.fecha && ultDia(k) >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
+      return { id: e.id, nombre: String(e.txt || ''), proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
+    });
+  }
+  // the same page for the iPhone: plain copies, each appointment with its span written (tramo) and each invoice with its name,
+  // amount and state as the Mac's table says them (the core's cob)
+  function espMovil(id) {
+    const d = espDatos(id); if (!d) return null;
+    const C = I().cob, h = d.hoy, ses = k => ({ id: k.id, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.hora || '', reunion: esReunion(k), tramo: k.fecha ? tramo(k) : '' });
+    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, hoy: h,
+      agenda: { proximas: d.agenda.proximas.map(ses), sinFecha: d.agenda.sinFecha.map(ses), pasadas: d.agenda.pasadas.map(ses) },
+      tareas: d.tareas.map(k => itemMovil(k, h)).sort(ordenMovil), notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),
+      cobros: { n: d.cobros.n, mal: d.cobros.mal, cobrado: C ? C.eur(d.cobros.cobrado) : '', pendiente: C ? C.eur(d.cobros.pendiente) : '', hayPendiente: d.cobros.pendiente > 0,
+        // each invoice with the words of its table (cobros.js)
+        facturas: C ? d.cobros.facturas.map(r => { const s = C.estado(r, h); return { id: r.id, nombre: C.nombre(r, h), factura: r.factura || '', importe: C.impTxt(r), estado: s.k, dias: s.dias || 0, estadoTxt: s.k === 'cobrada' ? 'Cobrada' : s.k === 'retrasada' ? `Retrasada ${s.dias} día${s.dias === 1 ? '' : 's'}` : s.k === 'pendiente' ? 'Pendiente' : 'Sin emitir' }; }) : [] } };
   }
 
   // ---------- tasks: saved at once, a step of their own ⌘Z (D-180) ----------
@@ -1745,6 +1781,7 @@
   }
   const _p = {
     ojoTN, verTN, espCli,   // D-378
+    espDatos,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
     EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, vivos, opcionesCli, diaHora, tramo, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
@@ -1778,6 +1815,9 @@
     // o (the iPhone, D-267): the period and the «Tareas» switch to sum with, without changing this page's own
     datos: async o => { const d = await leer(); if (!o) return calcular(d); const g = Object.fromEntries(Object.keys(o).map(k => [k, st[k]])); Object.assign(st, o); try { return calcular(d); } finally { Object.assign(st, g); } },
     lista: async () => { await cargarTK(); return listaMovil(); },
+    notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
+    esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
+    esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)
     valor: async id => { await cargarTK(); const r = TK.get(id); return r && !r._b ? copia(r) : null; },
     nuevoId: tipo => nuevoId(tipo === 'nota' ? 'nt' : tipo === 'sub' ? 'st' : 'tk'),   // a task's id before it is made (the iPhone's operation, D-267); a subtask's (D-272)
     campo: (id, campo, sid) => campoTarea(id, campo, sid), editar: (id, campo, v) => editarTarea(id, campo, v),   // the iPhone edits field by field (D-272)

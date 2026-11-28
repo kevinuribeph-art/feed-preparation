@@ -221,7 +221,7 @@
   function crearPop(cls, role) {
     const p = document.createElement('div');
     p.className = 'mx-pop ' + cls; p.setAttribute('role', role); p.id = 'mx-p' + (++uid);
-    p.addEventListener('pointerdown', e => e.preventDefault());   // the focus stays on the control
+    p.addEventListener('pointerdown', e => { if (!e.target.closest('.mx-hin')) e.preventDefault(); });   // the focus stays on the control (a task's hour is written in its field, D-384)
     raiz().append(p);                          // made when it opens: the editor's inert covers only what was there before
     return p;
   }
@@ -260,6 +260,7 @@
   function alCambiar() { if (abierto) cerrar(false); }
   function cerrar(foco) {
     const a = abierto; if (!a) return;
+    if (a.tipo === 'fecha' && a.hTxt != null && a.g._nat && leer(a.g._nat)) { const v = horaLeida(a); if (v != null) ponerHora(a.g._nat, v, true); }   // a task's hour written and left (a click outside): kept, as a field's text (D-384)
     abierto = null; vigilar(false);
     const g = a.g, pop = a.pop, c = a.ctl || (a.tipo === 'sel' ? g : g.firstChild);   // ctl: a pop of a dropdown's option (rejilla, mes) goes back to its dropdown
     c.setAttribute('aria-expanded', 'false'); c.removeAttribute('aria-activedescendant'); c.removeAttribute('aria-controls');
@@ -420,6 +421,7 @@
       Object.assign(abierto, { vista: { y: +v.slice(0, 4), m: +v.slice(5, 7) - 1 }, foco: v, marca: v });
       pop.addEventListener('click', calClic);
       pop.addEventListener('focusin', () => entra(g)); pop.addEventListener('focusout', () => sale(g));
+      pop.addEventListener('input', e => { if (e.target.classList.contains('mx-hin') && abierto && abierto.pop === pop) { abierto.hTxt = e.target.value; const sh = pop.querySelector('.mx-sinh'); if (sh) sh.disabled = !e.target.value && !n.dataset.hora; } });
       calPintar(0); colocar(pop, g);
     }
     mostrar(pop); vigilar(true);
@@ -466,7 +468,38 @@
     a.pop.innerHTML = `<div class="mx-ch"><button type="button" class="mx-nav ant" data-d="-1" aria-label="Mes anterior"${min && ant < min ? ' disabled' : ''}></button><b aria-live="polite">${titulo}</b><button type="button" class="mx-nav sig" data-d="1" aria-label="Mes siguiente"${max && sig > max ? ' disabled' : ''}></button></div>`
       + `<div class="mx-wk" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>`
       + `<div class="mx-days${dir ? (dir > 0 ? ' mx-de' : ' mx-iz') : ''}" role="grid" aria-label="${titulo}">${filas}</div>`
+      + horaFila(a, n)
       + `<div class="mx-cf${sinF ? ' mx-cf2' : ''}">${sinF ? `<button type="button" class="mx-hoy mx-sinf"${sel ? '' : ' disabled'}>Sin fecha</button>` : ''}<button type="button" class="mx-hoy"${hoyNo ? ' disabled' : ''}>Hoy</button></div>`;
+  }
+  // a task's hour (D-384), in its date's calendar: a row at its foot with the hour and «Sin hora», only where the native says it
+  // (data-con-hora) and keeps it (data-hora). Choosing a day still chooses it and closes, as always; an hour written before takes
+  // its day with it, and one written after, Enter. The hour goes to the native and «mx-hora» tells the page (its date's change,
+  // when a day is chosen, carries it)
+  function horaFila(a, n) {
+    if (!n.hasAttribute('data-con-hora')) return '';
+    const v = a.hTxt != null ? a.hTxt : (n.dataset.hora || '');
+    return `<div class="mx-hr"><span class="mx-hic" aria-hidden="true"></span><input type="text" class="mx-hin" value="${esc(v)}" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="5" placeholder="--:--" aria-label="Hora" title="Escribe la hora o usa ↑ ↓ (15 min; ⇧, una hora)"><span class="mx-hsp"></span><button type="button" class="mx-hoy mx-sinh"${n.dataset.hora || v ? '' : ' disabled'}>Sin hora</button></div>`;
+  }
+  // what the hour field holds now: '' empty, the hour read, or null if it can't be read (back to the one it had)
+  function horaLeida(a) { const i = a.pop.querySelector('.mx-hin'); if (!i) return undefined; const t = i.value.trim(); return !t ? '' : leerHora(t); }
+  function ponerHora(n, v, avisar) {
+    const ya = n.dataset.hora || ''; if (ya === (v || '')) return;
+    if (v) n.dataset.hora = v; else delete n.dataset.hora;
+    if (avisar) n.dispatchEvent(new Event('mx-hora', { bubbles: true }));
+  }
+  function horaTecla(e, a) {
+    const k = e.key, i = e.target, para = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (k === 'ArrowUp' || k === 'ArrowDown') {
+      para(); const cur = leerHora(i.value) || '12:00', dir = k === 'ArrowUp' ? 1 : -1;
+      let v; if (e.shiftKey) v = deMin((aMin(cur) + dir * 60 + 1440) % 1440); else { const L = horas(cur), j = L.indexOf(cur); v = L[(j + dir + L.length) % L.length]; }
+      i.value = v; a.hTxt = v; return;
+    }
+    if (k === 'Enter') {                       // the hour, with the day chosen (or the one marked, if it had none)
+      para(); const v = horaLeida(a); if (v == null) { i.value = a.g._nat.dataset.hora || ''; a.hTxt = null; return; }
+      const n = a.g._nat; if (leer(n)) { ponerHora(n, v, true); cerrar(true); } else { ponerHora(n, v, false); tomar(a, a.foco); }
+      return;
+    }
+    if (k === 'Escape') { para(); i.value = a.g._nat.dataset.hora || ''; a.hTxt = null; cerrar(true); }
   }
   // the twelve months of a year, three by row, with the look of the dates' calendar (D-304): a month field's, or the «Otra…»
   // of a dropdown (a.alElegir)
@@ -539,6 +572,8 @@
   }
   function tomar(a, v) {                       // a day, a month or a day of the month, chosen
     if (a.alElegir) { const f = a.alElegir; cerrar(true); f(v); return; }
+    const n = a.g._nat, h = a.tipo === 'fecha' && n && n.hasAttribute('data-con-hora') ? horaLeida(a) : undefined;   // a task's hour (D-384)
+    if (h !== undefined) { const v2 = !v ? '' : h == null ? n.dataset.hora || '' : h; if (leer(n) === v) ponerHora(n, v2, true); else ponerHora(n, v2, false); }
     ponerCampo(a.g, v); cerrar(true);
   }
   function focoGrid() { const a = abierto; const b = a && a.pop.querySelector('.mx-d[tabindex="0"]:not(:disabled)') || (a && a.pop.querySelector('.mx-d:not(:disabled)')); if (b) b.focus({ preventScroll: true }); }
@@ -561,14 +596,16 @@
       return;
     }
     const sf = e.target.closest('.mx-sinf'); if (sf) { if (!sf.disabled) tomar(a, ''); return; }   // D-188
+    const sh = e.target.closest('.mx-sinh'); if (sh) { if (!sh.disabled) { ponerHora(a.g._nat, '', true); cerrar(true); } return; }   // D-384
     const h = e.target.closest('.mx-hoy'); if (h && !h.disabled) tomar(a, meses ? hoyISO().slice(0, 7) : hoyISO());
   }
   function calTecla(e) {
     const a = abierto; if (!a) return;
     const k = e.key, t = e.target, para = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (t.classList && t.classList.contains('mx-hin') && k !== 'Tab') { horaTecla(e, a); return; }   // a task's hour (D-384)
     if (k === 'Escape') { para(); cerrar(true); return; }
     if (k === 'Tab') {                         // the keys go round inside it until Esc or a day
-      const fs = [...a.pop.querySelectorAll('button:not(:disabled)')].filter(b => !b.classList.contains('mx-d') || b.tabIndex === 0);
+      const fs = [...a.pop.querySelectorAll('button:not(:disabled), .mx-hin')].filter(b => !b.classList.contains('mx-d') || b.tabIndex === 0);
       const i = fs.indexOf(t); para(); const x = fs[(i + (e.shiftKey ? -1 : 1) + fs.length) % fs.length]; if (x) x.focus({ preventScroll: true });
       return;
     }
@@ -697,6 +734,12 @@
 #mesa .mx-d:disabled{color:var(--line-strong);cursor:default}#mesa .mx-d.otro:disabled{color:var(--line)}
 #mesa .mx-d:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 #mesa .mx-cf{display:flex;justify-content:flex-end;margin:8px -4px 0;padding:6px 0 0;border-top:1px solid var(--line2)}
+#mesa .mx-hr{display:flex;align-items:center;gap:8px;margin:8px -4px 0;padding:6px 0 0 4px;border-top:1px solid var(--line2)}
+#mesa .mx-hr + .mx-cf{margin-top:2px;padding-top:0;border-top:0}
+#mesa .mx-hic{flex:none;width:15px;height:15px;background:var(--mute);-webkit-mask:var(--i-clock) center/contain no-repeat;mask:var(--i-clock) center/contain no-repeat}
+#mesa .mx-hin:not(#mx){box-sizing:border-box;width:76px;height:30px;min-height:0;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);box-shadow:none;outline:0;font:400 12.5px var(--font);color:var(--ink)}
+#mesa .mx-hin::placeholder{color:var(--mute)}#mesa .mx-hin:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#mesa .mx-hsp{flex:1}#mesa .mx-hoy.mx-sinh:not(:disabled){color:var(--ink-2)}
 #mesa .mx-cf.mx-cf2{justify-content:space-between}#mesa .mx-hoy.mx-sinf:not(:disabled){color:var(--ink-2)}
 #mesa .mx-hoy{margin:0;padding:6px 10px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;transition:background-color var(--d1) ease-out}#mesa .mx-hoy:hover:not(:disabled){background:var(--bg-2)}#mesa .mx-hoy:disabled{color:var(--faint);cursor:default}
 #mesa .mx-nav:focus-visible,#mesa .mx-hoy:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

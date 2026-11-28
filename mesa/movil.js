@@ -1324,6 +1324,7 @@
     else if (x.grupo === 'pasado' && x.fecha) meta.push(`<span class="roja">${esc(corto(x.fecha))}</span>`);
     else if (x.grupo === 'despues' && x.fecha) meta.push(esc(cap1(DS[dow(x.fecha)]) + ' ' + corto(x.fecha)));
     if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
+    else if (!nota && x.hora && !x.hecha && x.fecha) meta.push(`<span class="num">${esc(x.hora)}</span>`);   // a task's hour, from the core (D-384)
     if (!x.hecha || nota) x.clientes.slice(0, 2).forEach(c => meta.push(`<span class="cn">${av(c)}<span>${esc(nombreCli(c))}</span></span>`));
     if (x.subtareas) meta.push(`${x.subtareas.hechas}/${x.subtareas.n}`);
     const titulo = nota ? String(x.txt).split('\n')[0] : x.txt;

@@ -9299,6 +9299,7 @@ ${TK_FUENTES}
       || (t.clientes != null && (!Array.isArray(t.clientes) || t.clientes.some(c => typeof c !== 'string' || !c)))
       || (t.fin != null && (typeof t.fin !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha) || (t.fin.hora != null && !/^\d{2}:\d{2}$/.test(t.fin.hora))))
       || (t.visible != null && typeof t.visible !== 'boolean')   // v26: a sporadic client's task or note it sees (D-378)
+      || (t.hora != null && t.hora !== '' && (typeof t.hora !== 'string' || !/^\d{2}:\d{2}$/.test(t.hora)))   // a session's and, since v27, a task's hour (D-384)
       || (t.detalles != null && typeof t.detalles !== 'string') || (t.subtareas != null && (!Array.isArray(t.subtareas) || t.subtareas.some(x => !x || typeof x.id !== 'string' || typeof x.txt !== 'string')))))) return bad;   // v13 (D-180); v14: details and subtasks (D-183)
     if (d.bandejas != null && (!Array.isArray(d.bandejas) || d.bandejas.some(r => !r || typeof r.client !== 'string' || !r.client || !Array.isArray(r.tray)))) return bad;
     // v18: the invoices (a tombstone, its id, client and date) and their PDFs (D-232)

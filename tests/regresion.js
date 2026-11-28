@@ -13671,6 +13671,92 @@
     } finally { await cerrarCal(); paginaCerrada(); await sinTareas(); }
   });
 
+  // ---------- La hora de una tarea (D-384) ----------
+  const hrCal = async nat => { const g = M.controles.gemelo(nat); ok(g, 'el campo de fecha no es el de la Mesa'); const i = g.querySelector('input'); i.focus(); i.click(); return hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de la fecha'); };
+  const hrIn = pop => { const i = pop.querySelector('.mx-hin'); ok(i, 'el calendario no lleva la hora'); return i; };
+  const hrEscribe = (pop, v) => { const i = hrIn(pop); i.focus(); i.value = v; i.dispatchEvent(new W.Event('input', { bubbles: true })); return i; };
+  const hrTecla = (el, key, o = {}) => el.dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+  prueba('HR1', 'La hora de una tarea (D-384): una fila al pie del calendario de su fecha, en «Nueva tarea» y en su tarjeta: escrita antes de elegir el día va con él y después, con Enter; ↑ ↓ de 15 min; «Sin hora» la quita; sin fecha, sin hora; Esc la deja como estaba; elegir un día sigue cerrando el calendario; «Reprogramar» y la fecha de una publicación no la llevan', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      // «Nueva tarea»: la hora antes del día
+      q('[data-pp="nfecha"]').click(); let pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de «Nueva tarea»');
+      ok(pop.querySelector('.mx-sinh').disabled, '«Sin hora» se pulsa sin hora');
+      hrEscribe(pop, '1030'); ok(!pop.querySelector('.mx-sinh').disabled, '«Sin hora» no se enciende al escribir');
+      pop.querySelector('.mx-d[data-v="2026-10-05"]').click(); await espera(250);
+      ok(!q('.mx-calpop.on'), 'elegir el día no cierra el calendario');
+      igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora], ['2026-10-05', '10:30'], 'la hora escrita antes del día');
+      igual(q('.pp-ncampo[data-k="fecha"] .pp-hsuf').textContent, '· 10:30', 'la hora junto a la fecha');
+      const nin = q('[data-pp="nueva"]'); nin.value = 'Llamar al proveedor'; hrTecla(nin, 'Enter'); await espera(250);
+      const t = (await M.personal.tareas()).find(k => k.txt === 'Llamar al proveedor');
+      igual([t.fecha, t.hora], ['2026-10-05', '10:30'], 'la tarea nueva con su hora');
+      igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora], ['', ''], 'la fila de «Nueva tarea» se queda con la hora');
+      // sin día: Enter en la hora toma el día marcado; «Sin fecha» quita las dos
+      q('[data-pp="nfecha"]').click(); pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario otra vez');
+      hrTecla(hrEscribe(pop, '9'), 'Enter'); await espera(250);
+      igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora], ['2026-10-01', '09:00'], 'Enter en la hora sin día');
+      q('[data-pp="nfecha"]').click(); pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario otra vez');
+      igual(hrIn(pop).value, '09:00', 'el calendario no enseña la hora puesta');
+      pop.querySelector('.mx-sinf').click(); await espera(250);
+      igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora, q('.pp-ncampo[data-k="fecha"] .pp-hsuf').textContent], ['', '', ''], '«Sin fecha» deja la hora');
+      // la tarjeta: después del día, con Enter; ↑; Esc; «Sin hora»
+      ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(400);
+      ok(/10:30/.test(ppCard().querySelector('[data-pp="lfecha"]').textContent), 'la tarjeta no dice la hora: ' + ppCard().querySelector('[data-pp="lfecha"]').textContent);
+      const tt = ppCard().querySelector('[data-pp="ct"]'); ppRaton(tt, 'click', 1); ppRaton(tt, 'click', 2); ppRaton(tt, 'dblclick', 2); await espera(350);
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); igual(hrIn(pop).value, '10:30', 'el calendario de la tarjeta sin su hora');
+      let i = hrEscribe(pop, '11:00'); hrTecla(i, 'ArrowUp'); igual(i.value, '11:15', '↑ no suma 15 min');
+      hrTecla(i, 'Escape'); await espera(250);
+      igual((await rec(t.id)).hora, '10:30', 'Esc guardó la hora');
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); hrTecla(hrEscribe(pop, '18:45'), 'Enter'); await hasta(async () => (await rec(t.id)).hora === '18:45', 3000, 'la hora con Enter en la tarjeta');
+      igual(ppCard().querySelector('.pp-hsuf').textContent, '· 18:45', 'la tarjeta no enseña la hora nueva');
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); pop.querySelector('.mx-d[data-v="2026-10-07"]').click();
+      await hasta(async () => (await rec(t.id)).fecha === '2026-10-07', 3000, 'otro día');
+      igual((await rec(t.id)).hora, '18:45', 'otro día pierde la hora');
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); pop.querySelector('.mx-sinh').click();
+      await hasta(async () => !('hora' in (await rec(t.id))), 3000, '«Sin hora»'); igual((await rec(t.id)).fecha, '2026-10-07', '«Sin hora» quitó la fecha');
+      // una sin fecha: la hora escrita antes del día va con él
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); pop.querySelector('.mx-sinf').click(); await hasta(async () => !('fecha' in (await rec(t.id))), 3000, 'sin fecha');
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); hrEscribe(pop, '8.15'); pop.querySelector('.mx-d[data-v="2026-10-09"]').click();
+      await hasta(async () => { const k = await rec(t.id); return k.fecha === '2026-10-09' && k.hora === '08:15'; }, 3000, 'la hora escrita antes del día en la tarjeta');
+      ppTecla('Escape'); await espera(40); ppTecla('Escape'); await espera(80);
+      // «Reprogramar» (pedirFecha) y una publicación: sin hora
+      M.personal._p.pedirFecha({ left: 200, top: 200, height: 18 }, { valor: '2026-10-09' }, () => {}); const pr = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de «Reprogramar»');
+      ok(!pr.querySelector('.mx-hr'), '«Reprogramar» lleva la hora'); ppTecla('Escape'); await espera(250);
+      paginaCerrada(); M._in.openDetail('r1', 0); await espera(200);
+      pop = await hrCal(q('.detail input[type="date"]')); ok(!pop.querySelector('.mx-hr'), 'la fecha de una publicación lleva la hora');
+      ppTecla('Escape'); await espera(250); M._in.closeDetail();
+    } finally { if (q('.mx-calpop')) { ppTecla('Escape'); await espera(250); } paginaCerrada(); await sinTareas(); }
+  });
+  prueba('HR2', 'La hora de una tarea se ve y ordena (D-384): en la Lista, Semana, Avisos (con «Tareas») y el iPhone, ordenada dentro de su día; arrastrarla a otro día la conserva; su marca de hoy no cambia con la hora (D-300); el cliente no la ve; un archivo con una hora que no es una hora no se importa', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-10-05T12:00:00+02:00');
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const t1 = await M.personal.tarea({ txt: 'Tarde', fecha: '2026-10-05', hora: '18:00' }), t2 = await M.personal.tarea({ txt: 'Mañana pronto', fecha: '2026-10-05', hora: '09:00' }), t3 = await M.personal.tarea({ txt: 'Sin hora', fecha: '2026-10-05' });
+      ok(!('hora' in (await M.personal.tarea({ txt: 'Hora sin día', hora: '10:00' }))), 'una tarea sin fecha guarda la hora');
+      await M.personal.render();
+      const orden = sel => qa(sel).map(e => e.dataset.tid).filter(x => [t1.id, t2.id, t3.id].includes(x));
+      igual(orden('.pp-tk[data-tid]'), [t3.id, t2.id, t1.id], 'el orden del día en la Lista');
+      ok(/09:00/.test(q(`.pp-tk[data-tid="${t2.id}"]`).textContent), 'la Lista no enseña la hora');
+      igual(q(`.pp-tk[data-tid="${t2.id}"]`).className.includes('mk-hoy'), q(`.pp-tk[data-tid="${t3.id}"]`).className.includes('mk-hoy'), 'la hora pasada cambia la marca de hoy');
+      await ppClic('[data-pp="tvista"][data-v="semana"]');
+      ok(q(`.pp-fi[data-tid="${t2.id}"] em`) && q(`.pp-fi[data-tid="${t2.id}"] em`).textContent === '09:00', 'Semana no enseña la hora');
+      await ppClic('[data-pp="tvista"][data-v="lista"]');
+      const sw = q('[data-pp="avtareas"]'); if (!sw.checked) { sw.click(); await espera(40); await M.personal.render(); }
+      ok(/09:00/.test(q(`.pp-av[data-tid="${t2.id}"] .pp-cu`).textContent), 'Avisos no enseña la hora');
+      igual(qa('.pp-av[data-tid]').map(e => e.dataset.tid).filter(x => [t1.id, t2.id].includes(x)), [t2.id, t1.id], 'Avisos no ordena por la hora');
+      const L = await M.personal.lista();
+      igual([t2.id, t1.id, t3.id].map(id => L.find(x => x.id === id).hora), ['09:00', '18:00', ''], 'el iPhone no recibe la hora');
+      ok(L.findIndex(x => x.id === t2.id) < L.findIndex(x => x.id === t1.id), 'el iPhone no ordena por la hora');
+      await M.personal.mover(t2.id, '2026-10-08', '2026-10-05');
+      const k = (await M.personal.tareas()).find(x => x.id === t2.id); igual([k.fecha, k.hora], ['2026-10-08', '09:00'], 'arrastrar pierde la hora');
+      // importar: una hora que no es una hora
+      const bad = { format: 'mesa-feed', v: V_ARCHIVO, app: M.version, clients: [], boards: [], files: {}, tareas: [{ id: 'tkhr2x', tipo: 'tarea', txt: 'x', fecha: '2026-10-05', hora: 'mañana' }] };
+      const im = await M.importData(bad, { confirm: false }); ok(im && im.error && /dañado/.test(im.error), 'una hora que no es una hora se importa: ' + json(im));
+    } finally { if (q('[data-pp="avtareas"]') && q('[data-pp="avtareas"]').checked) q('[data-pp="avtareas"]').click(); relojVuelve(); paginaCerrada(); await sinTareas(); }
+  });
+
   prueba('PA4', 'No aprobado y Cancelado van en la barra solo si el mes que enseña tiene alguna: ninguno, uno o los dos; el ciclo anterior, ninguno (D-189)', async () => {
     const LS = 'mesa-cal-plegado', antes = W.localStorage.getItem(LS);
     try {

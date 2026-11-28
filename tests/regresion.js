@@ -14277,7 +14277,7 @@
       q('form.pp-ns').dispatchEvent(new W.Event('submit', { bubbles: true, cancelable: true })); await espera(300);
       ok(seHoja(), 'después no se abre la hoja');
       const ses = (await M.personal.tareas()).find(k => k.tipo === 'sesion');
-      igual([ses.txt, ses.fecha, ses.hora, (ses.clientes || []).join(), ses.sesion.clase, ses.sesion.visible, ses.sesion.plantilla], ['Sesión de vídeo', '2026-10-03', '10:30', esp.id, 'video', false, 1], 'la sesión creada: ' + json(ses));
+      igual([ses.txt, ses.fecha, ses.hora, (ses.clientes || []).join(), ses.sesion.clase, ses.sesion.visible, ses.sesion.plantilla], ['Sesión de vídeo', '2026-10-03', '10:30', esp.id, 'video', false, 2], 'la sesión creada: ' + json(ses));   // al día a propósito: la plantilla v2 desde D-383
       igual(ses.sesion.apartados.map(a => a.id + (a.visible ? '' : '·')), ['orden', 'planos', 'fotos', 'mood', 'material·'], 'los apartados de Vídeo');
       igual(seAp(ses, 'planos').pestanas.map(p => p.nombre), ['Planos', 'Vídeos'], 'las pestañas de serie');
       const nota = (await M.personal.tareas()).find(k => k.tipo === 'nota');
@@ -22578,7 +22578,7 @@
     tipo('reunion').click(); igual(ojo().getAttribute('aria-pressed'), 'false', 'volver a «Reunión» no tacha el ojo');
     d.querySelector('form.pp-ns').requestSubmit();
     const r = await hasta(async () => ((await M._in.idbAll('tareas')) || []).find(t => t.tipo === 'sesion' && t.sesion && t.sesion.clase === 'reunion'), 4000, 'la reunión guardada');
-    igual([r.txt, r.fecha, r.sesion.visible, r.sesion.apartados.map(a => [a.id, a.nombre])], ['Reunión', '2026-11-25', false, [['ordendia', 'Orden del día'], ['notas', 'Notas'], ['acuerdos', 'Acuerdos']]], 'la reunión');
+    igual([r.txt, r.fecha, r.sesion.visible, r.sesion.apartados.map(a => [a.id, a.nombre])], ['Reunión', '2026-11-25', false, [['preguntas', 'Preguntas'], ['acuerdos', 'Acuerdos'], ['notas', 'Notas']]], 'la reunión');   // al día a propósito: desde D-383 una reunión nueva trae Preguntas · Acuerdos · Notas
     ppTecla('Escape'); await espera(250); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
     const chip = await hasta(() => q('.side > .cal .chip[data-ses]'), 4000, 'su chip'); ok(/^Reunión · /.test(chip.title), 'el chip no dice «Reunión»: ' + chip.title);
     // la vista cliente: solo con el ojo abierto
@@ -22592,6 +22592,169 @@
     await M._in.idbPut('tareas', r.id, { ...r, clientes: ['es-rn1'], at: now });
     const c = await M.cobros.cargar([{ cliente: 'es-rn1', periodo: r.id, importe: 100 }]); ok(c.error && /reunión/.test(json(c.problemas)), 'una reunión acepta un cobro: ' + json(c));
     await sinTareas();
+  });
+
+  // ---------- Preguntas con respuesta (D-383) ----------
+  const pqAp = r => r.sesion.apartados.find(a => a.id === 'preguntas');
+  const pqDe = (r, p) => pqAp(r).grupos.flatMap(g => g.items).find(i => i.p === p);
+  const pqPon = async (id, grupos, o = {}) => { await M.personal._p.cambiar(id, x => { const a = pqAp(x) || (x.sesion.apartados.push({ id: 'preguntas', nombre: 'Preguntas', visible: false }), pqAp(x)); a.grupos = grupos; Object.assign(a, o); return x; }); M.personal._p.pintar(); await espera(40); };
+  prueba('PG1', 'Preguntas (D-383): una reunión nueva trae Preguntas · Acuerdos · Notas, con «Preguntas» oculta para el cliente como «Notas»; una reunión de antes no cambia; un «Preguntas» de texto libre de antes se sigue viendo entero encima de la lista y se puede escribir', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión PG1', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      igual((await seRec(r.id)).sesion.apartados.map(a => [a.id, a.nombre, a.visible, Array.isArray(a.grupos) ? 'grupos' : typeof a.texto]),
+        [['preguntas', 'Preguntas', false, 'grupos'], ['acuerdos', 'Acuerdos', true, 'string'], ['notas', 'Notas', false, 'string']], 'la plantilla de una reunión nueva');
+      let hj = await seAbrir(r.id);
+      igual([...hj.querySelectorAll('[data-col="izq"] [data-ap]')].map(s => s.dataset.ap), ['preguntas', 'acuerdos'], 'Preguntas antes que Acuerdos');
+      ok(seQ('[data-ap="preguntas"] [data-hj="ojo-ap"]').getAttribute('aria-pressed') === 'false', 'Preguntas nace a la vista del cliente');
+      ppTecla('Escape'); await espera(250);
+      // una reunión de antes, con su plantilla y un «Preguntas» de texto libre
+      const now = new Date().toISOString(), id0 = 'sspg1antes';
+      const R0 = { id: id0, tipo: 'sesion', txt: 'Reunión de antes', fecha: '2026-10-04', clientes: [CLIENTE], creada: now, at: now, sesion: { clase: 'reunion', visible: true, plantilla: 1, apartados: [
+        { id: 'ordendia', nombre: 'Orden del día', visible: true, texto: 'Repaso' }, { id: 'notas', nombre: 'Notas', visible: false, texto: '' }, { id: 'acuerdos', nombre: 'Acuerdos', visible: true, texto: '' },
+        { id: 'preguntas', nombre: 'Preguntas', visible: true, texto: '¿Aparcamiento?\n- Delante del local' }] } };
+      await M.personal._p.hacer([{ id: id0, despues: R0 }]); await M.personal.render();
+      hj = await seAbrir(id0);
+      igual([...hj.querySelectorAll('[data-ap]')].map(s => s.dataset.ap).sort(), ['acuerdos', 'notas', 'ordendia', 'preguntas'], 'la reunión de antes cambió de apartados');
+      const vj = seQ('[data-ap="preguntas"] .pp-pq > [data-campo="ap:preguntas"]');
+      ok(/¿Aparcamiento\?/.test(vj.textContent) && /Delante del local/.test(vj.textContent), 'el texto libre de antes no se ve entero: ' + vj.textContent);
+      ok(seQ('[data-ap="preguntas"] [data-hj="pq-grupo"]'), 'sin «+ Grupo» debajo del texto de antes');
+      ppRaton(vj, 'click', 1); vj.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); await espera(80);
+      const tx = seQ('[data-campo="ap:preguntas"]'); ok(tx.isContentEditable, 'el texto de antes no se puede escribir');
+      await naEscribe(tx, ' y en la calle'); ppLeer(); await espera(80);
+      await hasta(async () => /y en la calle/.test(pqAp(await seRec(id0)).texto), 3000, 'que se guarde el texto de antes');
+      ok(!('grupos' in pqAp(await seRec(id0))) || !pqAp(await seRec(id0)).grupos.length, 'el texto de antes se troceó en preguntas');
+      const pc = M.sesiones.paraCliente(await seRec(id0)).contenido.find(a => a.id === 'preguntas');
+      ok(pc && pc.tipo === 'preguntas' && /Aparcamiento/.test(pc.texto) && !(pc.grupos || []).length, 'lo que ve el cliente del texto de antes: ' + json(pc));
+    } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } await sinTareas(); }
+  });
+  prueba('PG2', 'Preguntas (D-383): se escriben en su sitio como Planos (un clic escribe y el foco no se pierde al guardar); Enter en la pregunta pasa a su respuesta; la casilla se marca sola al escribir la respuesta y se desmarca si se vacía, salvo que se marcara a mano; cada grupo se pliega con su cuenta y el apartado enseña el total; ⌘Z deshace', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión PG2', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await seAbrir(r.id);
+      seQ('[data-ap="preguntas"] [data-hj="pq-grupo"]').click(); await espera(120);
+      let gn = seQ('[data-ap="preguntas"] .pp-pq-gn'); ok(gn.isContentEditable && D.activeElement === gn, 'el nombre del grupo nuevo no se escribe');
+      gn.textContent = ''; await naEscribe(gn, 'Carta'); naTecla(gn, 'Enter'); await espera(120);
+      await hasta(async () => (pqAp(await seRec(r.id)).grupos[0] || {}).nombre === 'Carta', 3000, 'el nombre del grupo');
+      seQ('[data-ap="preguntas"] [data-hj="pq-nueva"]').click(); await espera(120);
+      let p = seQ('[data-ap="preguntas"] .pp-pq-p'); ok(p.isContentEditable && D.activeElement === p, 'la pregunta nueva no se escribe');
+      await naEscribe(p, '¿Cuántos platos nuevos?\n'); await espera(120);
+      let rr = seQ('[data-ap="preguntas"] .pp-pq-r [data-campo$=":r"]'); ok(rr.isContentEditable && D.activeElement === rr, 'Enter en la pregunta no pasa a su respuesta');
+      await naEscribe(rr, 'Cuatro de temporada'); await espera(700);
+      let k = await seRec(r.id), it = pqDe(k, '¿Cuántos platos nuevos?');
+      igual([it.r, it.hecha, it.auto], ['Cuatro de temporada', true, true], 'la respuesta no marca la casilla');
+      ok(D.activeElement === seQ('[data-ap="preguntas"] .pp-pq-r [data-campo$=":r"]') && D.activeElement.isContentEditable, 'guardar quitó el foco de la respuesta');
+      ok(seQ('[data-ap="preguntas"] [data-hj="pq-hecha"]').checked, 'la casilla no sale marcada');
+      igual([seQ('[data-ap="preguntas"] .pp-hj-aph .pp-hj-n').textContent, seQ('[data-ap="preguntas"] .pp-pq-gh .pp-hj-n').textContent], ['1 de 1 respondidas', '1 de 1'], 'las cuentas');
+      // vaciar la respuesta: se desmarca (se había marcado sola)
+      rr = D.activeElement; rr.textContent = ''; rr.dispatchEvent(new W.InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); await espera(700);
+      it = pqDe(await seRec(r.id), '¿Cuántos platos nuevos?'); ok(!it.hecha && !it.auto && !it.r, 'vaciar la respuesta no la desmarca: ' + json(it));
+      ppLeer(); await espera(120);
+      // a mano: se queda marcada aunque se escriba y se vacíe la respuesta
+      seQ('[data-ap="preguntas"] [data-hj="pq-hecha"]').click(); await espera(150);
+      it = pqDe(await seRec(r.id), '¿Cuántos platos nuevos?'); ok(it.hecha && !it.auto, 'la casilla a mano: ' + json(it));
+      await pqPon(r.id, [{ ...pqAp(await seRec(r.id)).grupos[0], items: [{ ...it, r: 'Tal vez' }] }]);
+      rr = seQ('[data-ap="preguntas"] .pp-pq-r [data-campo$=":r"]'); ppRaton(rr, 'click', 1); await espera(80); rr = seQ('[data-ap="preguntas"] .pp-pq-r [data-campo$=":r"]');
+      rr.textContent = ''; rr.dispatchEvent(new W.InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); await espera(700); ppLeer(); await espera(120);
+      ok(pqDe(await seRec(r.id), '¿Cuántos platos nuevos?').hecha, 'vaciar la respuesta desmarcó una marcada a mano');
+      // plegar el grupo
+      seQ('[data-ap="preguntas"] [data-hj="pq-plg"]').click(); await espera(120);
+      ok(seQ('[data-ap="preguntas"] .pp-pq-g').classList.contains('plg') && !seHoja().querySelector('[data-ap="preguntas"] .pp-pq-it') && seQ('[data-hj="pq-plg"]').getAttribute('aria-expanded') === 'false' && D.activeElement === seQ('[data-hj="pq-plg"]'), 'el grupo no se pliega o pierde el foco');
+      seQ('[data-ap="preguntas"] [data-hj="pq-plg"]').click(); await espera(120); ok(seHoja().querySelector('[data-ap="preguntas"] .pp-pq-it'), 'el grupo no se despliega');
+      // ⌘Z: la marca a mano se deshace
+      const n0 = pqDe(await seRec(r.id), '¿Cuántos platos nuevos?');
+      seQ('[data-ap="preguntas"] [data-hj="pq-hecha"]').click(); await espera(150); ok(!pqDe(await seRec(r.id), '¿Cuántos platos nuevos?').hecha, 'desmarcar a mano');
+      ppTecla('z', { metaKey: true }); await espera(200); igual(pqDe(await seRec(r.id), '¿Cuántos platos nuevos?').hecha, n0.hecha, '⌘Z no devuelve la marca');
+      // clic derecho: borrar la pregunta
+      a43Ctx(seQ('[data-ap="preguntas"] .pp-pq-it')); a43Elige('Borrar pregunta'); await espera(150);
+      igual(pqAp(await seRec(r.id)).grupos[0].items.length, 0, '«Borrar pregunta»');
+    } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } await sinTareas(); }
+  });
+  prueba('PG3', 'La lista de preguntas (D-383): MESA.preguntas carga y enseña una sola lista por grupos (sin repetir); «Cargar preguntas de descubrimiento» la copia al final sin repetir las que ya están, cada una en su grupo del mismo nombre, en un paso de ⌘Z; «Editar la lista de preguntas» la cambia sin tocar las sesiones', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      ok((await M.preguntas.cargar([])).error, 'una lista vacía se carga');
+      const c = await M.preguntas.cargar([{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?', '¿Hay terraza?'] }, { grupo: 'Equipo', preguntas: ['¿Quién cocina?'] }, { grupo: 'carta', pregunta: '¿Cuántos  platos nuevos?' }]);
+      igual([c.ok, c.grupos, c.n], [true, 2, 3], 'cargar la lista');
+      igual(await M.preguntas.ver(), [{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?', '¿Hay terraza?'] }, { grupo: 'Equipo', preguntas: ['¿Quién cocina?'] }], 'ver la lista');
+      const r = await M.sesiones._test.crear({ txt: 'Reunión PG3', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await seAbrir(r.id);
+      ok(seQ('[data-ap="preguntas"] [data-hj="pq-cargar"]'), 'una reunión sin preguntas no ofrece cargarlas');
+      await pqPon(r.id, [{ id: 'pgpg3a', nombre: 'Carta', items: [{ id: 'pqpg3a', p: '¿Cuántos platos nuevos?', r: 'Seis', hecha: true, auto: true }] }]); await espera(120);
+      ok(!seHoja().querySelector('[data-ap="preguntas"] [data-hj="pq-cargar"]'), 'con preguntas sigue el botón de cargarlas');
+      seQ('[data-ap="preguntas"] [data-hj="ap-mas"]').click(); await espera(80); a43Elige('Cargar preguntas de descubrimiento'); await espera(250);
+      let k = await seRec(r.id);
+      igual(pqAp(k).grupos.map(g => [g.nombre, g.items.map(i => i.p)]), [['Carta', ['¿Cuántos platos nuevos?', '¿Hay terraza?']], ['Equipo', ['¿Quién cocina?']]], 'cargar en la reunión');
+      igual(pqDe(k, '¿Cuántos platos nuevos?').r, 'Seis', 'cargar pisó una respuesta');
+      ok(/2 preguntas añadidas/.test((q('.toasts .toast') || {}).textContent || ''), 'el aviso de cuántas: ' + (q('.toasts .toast') || {}).textContent);
+      ppTecla('z', { metaKey: true }); await espera(200);
+      igual(pqAp(await seRec(r.id)).grupos.map(g => g.items.length), [1], '⌘Z no deshace la carga de una vez');
+      // editar la lista: quitar una, cambiar el grupo de otra, añadir una
+      seQ('[data-ap="preguntas"] [data-hj="ap-mas"]').click(); await espera(80); a43Elige('Editar la lista de preguntas');
+      const d = await hasta(() => dialogo() && dialogo().dataset.dlg === 'pp-preguntas' && dialogo(), 3000, 'el diálogo de la lista');
+      const filas = () => [...d.querySelectorAll('.pp-pql-f')];
+      igual(filas().map(f => [f.querySelector('.pp-pql-p').value, f.querySelector('.pp-pql-g').value]), [['¿Cuántos platos nuevos?', 'Carta'], ['¿Hay terraza?', 'Carta'], ['¿Quién cocina?', 'Equipo']], 'las filas del diálogo');
+      filas()[1].querySelector('[data-pql="x"]').click();
+      filas()[1].querySelector('.pp-pql-g').value = 'Carta';
+      d.querySelector('[data-pql="mas"]').click(); const u = filas()[2]; u.querySelector('.pp-pql-p').value = '¿Hay menú del día?'; u.querySelector('.pp-pql-g').value = 'Horario';
+      d.querySelector('form').requestSubmit(); await espera(200);
+      igual(await M.preguntas.ver(), [{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?', '¿Quién cocina?'] }, { grupo: 'Horario', preguntas: ['¿Hay menú del día?'] }], 'la lista editada');
+      igual(pqAp(await seRec(r.id)).grupos.map(g => g.items.length), [1], 'editar la lista tocó la reunión');
+      ppTecla('z', { metaKey: true }); await espera(200);
+      igual((await M.preguntas.ver()).map(g => g.grupo), ['Carta', 'Equipo'], '⌘Z no devuelve la lista de antes');
+    } finally { try { M._in.closeDetail(); } catch (e) { /* */ } try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } await sinTareas(); }
+  });
+  prueba('PG4', 'Lo que ve el cliente de las preguntas (D-383): con el ojo tachado (de serie) no viajan; con él abierto, sus grupos con preguntas y sus respuestas; vacías, nada; «Ver como el cliente» las enseña sin casillas ni botones; una respuesta que nombra a otro cliente no se envía; demasiado texto lo dice', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e, s2 } = await epCliente('pg4esp', 'Esporádico PG4');
+      const pc = async () => (M.sesiones.paraCliente(await seRec(s2.id)) || { contenido: [] }).contenido.find(a => a.id === 'preguntas');
+      ok(!(await pc()), 'una reunión nueva enseña sus preguntas vacías u ocultas');
+      await pqPon(s2.id, [{ id: 'pgpg4a', nombre: 'Carta', items: [{ id: 'pqpg4a', p: '¿Cuántos platos nuevos?', r: 'Cuatro de temporada', hecha: true, auto: true }, { id: 'pqpg4b', p: '¿Abre los lunes?' }] }, { id: 'pgpg4b', nombre: 'Vacío', items: [] }]);
+      ok(!(await pc()), 'con el ojo tachado viajan');
+      await pqPon(s2.id, pqAp(await seRec(s2.id)).grupos, { visible: true });
+      igual(await pc(), { id: 'preguntas', nombre: 'Preguntas', tipo: 'preguntas', grupos: [{ nombre: 'Carta', items: [{ p: '¿Cuántos platos nuevos?', r: 'Cuatro de temporada', hecha: true }, { p: '¿Abre los lunes?', r: '', hecha: false }] }] }, 'lo que ve el cliente');
+      await seAbrir(s2.id); seQ('[data-hj="vista"]').click(); await espera(120);
+      ok(!seHoja().querySelector('[data-ap="preguntas"] .pp-ck, [data-ap="preguntas"] .pp-cmas, [data-ap="preguntas"] [data-hj="pq-plg"]'), '«Ver como el cliente» enseña casillas o botones');
+      igual([...seHoja().querySelectorAll('[data-ap="preguntas"] .pp-pq-it')].map(x => x.textContent.trim()), ['¿Cuántos platos nuevos?Cuatro de temporada', '¿Abre los lunes?'], 'las preguntas como las ve el cliente');
+      ok(!/Respuesta…/.test(seHoja().querySelector('[data-ap="preguntas"]').textContent), 'el cliente ve «Respuesta…»');
+      M.personal._p.cerrarCard(true); await espera(200);
+      await epAbre(e.id);
+      await conWeb(async () => {
+        wbSesion(); await espera(60);
+        let P = await M.web.paquete(); igual(P.problemas, [], 'las preguntas paran el envío');
+        ok(P.sesiones.find(x => x.id === s2.id).contenido.some(a => a.tipo === 'preguntas'), 'las preguntas no viajan');
+        await pqPon(s2.id, [{ id: 'pgpg4a', nombre: 'Carta', items: [{ id: 'pqpg4a', p: '¿Cuántos platos nuevos?', r: 'Como la de ' + NOMBRE, hecha: true }] }], { visible: true });
+        P = await M.web.paquete(); ok(P.problemas.length && P.problemas.some(m => /Preguntas/.test(m)), 'una respuesta con otro cliente no se para: ' + json(P.problemas));
+        await pqPon(s2.id, [{ id: 'pgpg4a', nombre: 'Carta', items: Array.from({ length: 60 }, (_, i) => ({ id: 'pqpg4x' + i, p: 'Pregunta ' + i, r: 'x'.repeat(3990) })) }], { visible: true });
+        P = await M.web.paquete(); ok(P.demasiadas.some(m => /demasiado texto/.test(m)), 'demasiado texto no lo dice: ' + json(P.demasiadas));
+      });
+    } finally { await epFin(); }
+  });
+  prueba('PG5', 'Las preguntas en el iPhone (D-383): el núcleo da sus grupos con su cuenta y cada pregunta con su respuesta; contestar la marca sola como en el Mac y la casilla se cambia; cada cosa, una operación de su pregunta', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión PG5', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await pqPon(r.id, [{ id: 'pgpg5a', nombre: 'Carta', items: [{ id: 'pqpg5a', p: '¿Cuántos platos nuevos?' }, { id: 'pqpg5b', p: '¿Abre los lunes?', r: 'Sí', hecha: true, auto: true }] }], { texto: 'De antes' });
+      const v = await M.sesiones.movil.vista(r.id), a = v.apartados.find(x => x.id === 'preguntas');
+      igual([a.tipo, a.texto, a.cuenta, a.grupos.map(g => [g.nombre, g.hechas, g.items.map(i => [i.id, i.p, i.r, i.hecha])])],
+        ['preguntas', 'De antes', { hechas: 1, n: 2 }, [['Carta', 1, [['pqpg5a', '¿Cuántos platos nuevos?', '', false], ['pqpg5b', '¿Abre los lunes?', 'Sí', true]]]]], 'lo que da el núcleo al iPhone');
+      const sub = q0 => ({ ap: 'preguntas', g: 'pgpg5a', q: q0 });
+      igual(await M.sesiones.movil.campo(r.id, 'pregunta', sub('pqpg5a')), { v: { r: '', hecha: false } }, 'lo visto de una pregunta');
+      ok((await M.sesiones.movil.campo(r.id, 'pregunta', sub('nada'))).error, 'una pregunta que no existe');
+      ok((await M.sesiones.movil.editar(r.id, 'pregunta', sub('pqpg5a'))).error, 'una operación sin respuesta ni casilla');
+      igual(await M.sesiones.movil.editar(r.id, 'pregunta', { ...sub('pqpg5a'), r: 'Cuatro de temporada' }), { ok: true }, 'contestar');
+      let it = pqDe(await seRec(r.id), '¿Cuántos platos nuevos?'); igual([it.r, it.hecha, it.auto], ['Cuatro de temporada', true, true], 'contestar en el iPhone no la marca');
+      igual(await M.sesiones.movil.editar(r.id, 'pregunta', { ...sub('pqpg5b'), hecha: false }), { ok: true }, 'desmarcar');
+      it = pqDe(await seRec(r.id), '¿Abre los lunes?'); ok(!it.hecha && !it.auto && it.r === 'Sí', 'desmarcar en el iPhone: ' + json(it));
+      ok((await M.sesiones.movil.editar(r.id, 'pregunta', { ap: 'acuerdos', g: 'pgpg5a', q: 'pqpg5a', r: 'x' })).error, 'una pregunta en otro apartado');
+    } finally { await sinTareas(); }
   });
 
   prueba('ZM1', 'El enlace de métricas de Zernio (D-292): en «Editar cliente · Datos», opcional y solo https; «Guardar» lo guarda con su fecha; uno http no entra; vaciado se quita', async () => {

@@ -320,6 +320,8 @@
 #movil .tarea.hecha .casilla{background:var(--ink);box-shadow:none;color:var(--on-ink)}
 #movil .tarea.hecha .casilla svg{opacity:1}
 #movil .tarea.hecha .tt{text-decoration:line-through;color:var(--faint)}
+#movil .mv-pq .casilla.on{background:var(--ink);box-shadow:none;color:var(--on-ink)}#movil .mv-pq .casilla.on svg{opacity:1}
+#movil .mv-pqb{flex:1;min-width:0;display:block;text-align:left}#movil .mv-pqb .tm{display:block;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}#movil .mv-pqb .tm.vac{color:var(--mute)}
 #movil .tarea .tx{flex:1;min-width:0}
 #movil .tarea .tt{font-size:16px;line-height:1.35}
 #movil .tarea .tm{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:14px;color:var(--mute)}
@@ -1706,12 +1708,20 @@
     const fotoMap = new Map(v.fotos.map(f => [f.id, f]));
     const q = id => { const f = fotoMap.get(id); return f && f.w && f.h ? f.w / f.h : 1; };
     const apHTML = a => {
-      const ab = SES.abiertos.has(a.id), n = a.cuenta ? (a.cuenta.hechas == null ? a.cuenta.n : `${a.cuenta.hechas}/${a.cuenta.n}`) : '';
+      const ab = SES.abiertos.has(a.id), n = a.cuenta ? (a.cuenta.hechas == null ? a.cuenta.n : a.tipo === 'preguntas' ? `${a.cuenta.hechas} de ${a.cuenta.n}` : `${a.cuenta.hechas}/${a.cuenta.n}`) : '';
       const tx = a.tipo === 'texto', top = sesCurso('sesTexto', o => o.ap === a.id);
       let cuerpo = '';
       if (ab && tx) { const t = top ? top.valor.texto : a.texto; cuerpo = t.trim() ? `<div class="txt mv-stx">${E_HTML(t)}</div>` : `<p class="solo-mac" style="margin:0 var(--pad)">Vacío.</p>`; }
       if (ab && a.tipo === 'planos') cuerpo = a.pestanas.map(p => `<div class="mv-spl"><h3>${esc(p.nombre)} <span class="num">${p.items.length}</span></h3>${p.items.length ? `<div class="lista">${p.items.map(i => `<div class="tarea${i.hecho ? ' hecha' : ''}"><span class="mv-mk${i.hecho ? ' on' : ''}" role="img" aria-label="${i.hecho ? 'Hecho' : 'Sin hacer'}">${i.hecho ? ic('check', 3) : ''}</span><span class="tx"><span class="tt">${esc(i.titulo)}</span>${i.texto ? `<span class="tm">${esc(i.texto)}</span>` : ''}${i.fotos.length ? `<span class="mv-sref">${i.fotos.map(fid => fotoSes(fid, 56 * q(fid), q(fid))).join('')}</span>` : ''}</span></div>`).join('')}</div>` : '<p class="solo-mac" style="margin:0">Sin planos.</p>'}</div>`).join('');
       if (ab && a.tipo === 'mood') cuerpo = a.grupos.map(g => `<div class="mv-spl"><h3>${esc(g.nombre || 'Sin nombre')} <span class="num">${g.fotos.length}</span></h3><div class="mv-mood">${g.fotos.map(fid => fotoSes(fid, 180, q(fid))).join('')}</div></div>`).join('') || '<p class="solo-mac" style="margin:0 var(--pad)">Sin fotos.</p>';
+      if (ab && a.tipo === 'preguntas') {   // D-383: each question with its answer below; its circle marks it, the answer is written in a sheet
+        const viejo = a.texto && a.texto.trim() ? `<div class="txt mv-stx">${E_HTML(a.texto)}</div>` : '';
+        const preg = (g, i) => { const po = sesCurso('sesPregunta', o => o.ap === a.id && o.q === i.id && o.hecha != null), pr = sesCurso('sesPregunta', o => o.ap === a.id && o.q === i.id && o.r != null), on = po ? po.valor.hecha : pr && !i.r && pr.valor.r.trim() ? true : i.hecha, r = pr ? pr.valor.r : i.r;
+          return `<div class="tarea mv-pq"><button type="button" class="casilla${on ? ' on' : ''}" data-a="sespqk" data-ap="${esc(a.id)}" data-g="${esc(g.id)}" data-q="${esc(i.id)}" aria-pressed="${on}" aria-label="Respondida"${dis || (po ? ' disabled aria-busy="true"' : '')}>${ic('check', 3)}</button>`
+            + `<button type="button" class="tx mv-pqb" data-a="sespq" data-ap="${esc(a.id)}" data-g="${esc(g.id)}" data-q="${esc(i.id)}"${dis || (pr ? ' disabled aria-busy="true"' : '')}><span class="tt">${esc(i.p || 'Pregunta')}</span><span class="tm${String(r || '').trim() ? '' : ' vac'}">${String(r || '').trim() ? esc(r) : 'Respuesta…'}</span></button></div>`; };
+        cuerpo = viejo + a.grupos.filter(g => g.items.length).map(g => `<div class="mv-spl"><h3>${esc(g.nombre)} <span class="num">${g.hechas} de ${g.items.length}</span></h3><div class="lista">${g.items.map(i => preg(g, i)).join('')}</div></div>`).join('');
+        if (!cuerpo) cuerpo = `<p class="solo-mac" style="margin:0 var(--pad)">Sin preguntas.</p>`;
+      }
       if (ab && a.tipo === 'material') { const m = a.material; cuerpo = `<div class="mv-mat"><div class="mv-matb"><div class="mv-barra" aria-hidden="true"><i style="width:${m.n ? (m.hechas / m.n * 100).toFixed(1) : 0}%"></i></div></div>${m.familias.map(f => `<h3>${esc(f.nombre)} <span class="num">${f.hechas}/${f.cosas.length}</span></h3><div class="mv-fichas">${f.cosas.map(c => { const pend = sesCurso('sesMaterial', o => o.ap === a.id && o.m === c.id), on = pend ? pend.valor.hecho : c.hecha; return `<button type="button" class="mv-ficha${on ? ' on' : ''}${c.de ? ' hijo' : ''}" data-a="sesmat" data-ap="${esc(a.id)}" data-m="${esc(c.id)}" aria-pressed="${on}"${dis}${pend ? ' aria-busy="true"' : ''}>${c.de ? `<span class="hj">${ic('hijo')}</span>` : ''}${on ? ic('check', 2.25) : ''}${esc(c.nombre)}</button>`; }).join('')}</div>`).join('')}</div>`; }
       const ed = ab && tx ? `<div class="mv-sap-ed"><button type="button" class="lnk" data-a="sested" data-ap="${esc(a.id)}"${dis || (top ? ' disabled' : '')}>Editar</button></div>` : '';
       return `<section class="mv-sap${ab ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="${esc(a.id)}" aria-expanded="${ab}"><h2>${esc(a.nombre)}</h2>${n ? `<span class="n num">${n}</span>` : ''}${a.visible ? '' : `<span class="oj" role="img" aria-label="No lo ve el cliente">${ic('ojoNo')}</span>`}${top ? GIRA : ''}<span class="chev">${ic('abajo')}</span></button></div>${ed}${cuerpo}</section>`;
@@ -1727,6 +1737,10 @@
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}
     </main>`;
   };
+  // a question (D-383): its circle marks or unmarks it; a tap on it writes its answer, in a sheet as a text section's
+  const pqDe = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap), g = a && (a.grupos || []).find(x => x.id === b.dataset.g), i = g && g.items.find(x => x.id === b.dataset.q); return i ? { v, a, g, i } : null; };
+  C.sespqk = b => { const o = pqDe(b); if (!o) return; const on = b.getAttribute('aria-pressed') === 'true'; guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, hecha: !on }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); };
+  C.sespq = b => { const o = pqDe(b); if (!o) return; hojaCampo(o.i.p || 'Pregunta', o.i.r, true, t => { cerrarHojas(true); if (t !== o.i.r) guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, r: t }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); return ''; }); };
   C.sesap = b => { const k = b.dataset.ap; if (SES.abiertos.has(k)) SES.abiertos.delete(k); else SES.abiertos.add(k); pintar(); };
   C.sesmat = b => { const v = L.ses; if (!v) return; const a = v.apartados.find(x => x.id === b.dataset.ap), c = a && a.material.familias.flatMap(f => f.cosas).find(x => x.id === b.dataset.m); if (!c) return; const pend = sesCurso('sesMaterial', o => o.ap === a.id && o.m === c.id), ahora = pend ? pend.valor.hecho : c.hecha; guardar({ slot: v.id, campo: 'sesMaterial', valor: { ap: a.id, m: c.id, hecho: !ahora }, visto: { hecho: c.hecha }, nombre: v.nombre, etq: c.nombre }); };
   // una hoja con un campo y «Guardar» (el nombre o el texto de un apartado)
@@ -1929,7 +1943,7 @@
   const corto2 = id => (M.nube && M.nube.nombreDe ? M.nube.nombreDe(id) : 'otro aparato').replace(/ \([0-9a-f]{4}\)$/, '');
   // la misma operación (un doble toque) y otra del mismo campo (la nueva sustituye a la que aún no se aplicó)
   const firma = op => { const v = op.valor || {}; return op.campo === 'tareaNueva' ? ['tn', v.tipo, v.txt, v.fecha || '', v.cliente || ''].join('|') : [op.key, op.slot, op.campo, JSON.stringify(op.valor)].join('|'); };
-  const mismoCampo = (a, b) => a.campo !== 'tareaNueva' && a.campo === b.campo && a.key === b.key && a.slot === b.slot && (a.campo !== 'capTexto' || (a.valor || {}).k === (b.valor || {}).k) && (a.campo !== 'subtarea' || ((a.valor || {}).sid === (b.valor || {}).sid && (a.valor || {}).accion === (b.valor || {}).accion)) && (a.campo !== 'sesMaterial' || ((a.valor || {}).ap === (b.valor || {}).ap && (a.valor || {}).m === (b.valor || {}).m)) && (a.campo !== 'sesTexto' || (a.valor || {}).ap === (b.valor || {}).ap);   // cada subtarea, su campo (D-272); cada cosa del material y cada texto de una sesión, el suyo (D-275)
+  const mismoCampo = (a, b) => a.campo !== 'tareaNueva' && a.campo === b.campo && a.key === b.key && a.slot === b.slot && (a.campo !== 'capTexto' || (a.valor || {}).k === (b.valor || {}).k) && (a.campo !== 'subtarea' || ((a.valor || {}).sid === (b.valor || {}).sid && (a.valor || {}).accion === (b.valor || {}).accion)) && (a.campo !== 'sesMaterial' || ((a.valor || {}).ap === (b.valor || {}).ap && (a.valor || {}).m === (b.valor || {}).m)) && (a.campo !== 'sesTexto' || (a.valor || {}).ap === (b.valor || {}).ap) && (a.campo !== 'sesPregunta' || ((a.valor || {}).ap === (b.valor || {}).ap && (a.valor || {}).q === (b.valor || {}).q && ((a.valor || {}).r == null) === ((b.valor || {}).r == null)));   // cada subtarea, su campo (D-272); cada cosa del material y cada texto de una sesión, el suyo (D-275)
   let RUN = null, OTRA = false, ENVUELO = null;
   const ESCRITOS = new Map();   // lo que escribió este iPhone en cada campo, como quedó guardado: un choque contra eso no es un choque
   // un fallo pasajero deja la operación en «sin subir»; uno definitivo (publicada, fuera del mes, ya no está…) la quita y lo dice
@@ -1950,10 +1964,11 @@
     if (op.campo === 'sesClientes') return (v || []).length ? v.map(nombreCli).join(' · ') : 'Sin cliente';
     if (op.campo === 'sesMaterial') return v && v.hecho ? 'Marcado' : 'Sin marcar';
     if (op.campo === 'sesTexto') { const t = v && typeof v === 'object' ? v.texto : v; return String(t || '').slice(0, 140) || 'Vacío'; }
+    if (op.campo === 'sesPregunta') { const o = v || {}; return o.r != null && (v !== op.valor || (op.valor || {}).r != null) ? String(o.r).slice(0, 140) || 'Sin respuesta' : o.hecha ? 'Respondida' : 'Sin responder'; }
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto' })[op.campo] || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta' })[op.campo] || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha

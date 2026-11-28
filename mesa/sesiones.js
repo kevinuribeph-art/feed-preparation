@@ -30,20 +30,21 @@
   const APS = {
     orden: { n: 'Orden', t: 'texto' }, fotos: { n: 'Fotos', t: 'texto' }, planos: { n: 'Planos', t: 'planos' }, mood: { n: 'Mood board', t: 'mood' },
     material: { n: 'Material', t: 'material', oculto: true }, referencias: { n: 'Referencias', t: 'texto' }, notas: { n: 'Notas', t: 'texto', oculto: true },
-    guion: { n: 'Guion', t: 'texto' }, preguntas: { n: 'Preguntas', t: 'texto' }, objetivo: { n: 'Objetivo', t: 'texto' },
+    guion: { n: 'Guion', t: 'texto' }, preguntas: { n: 'Preguntas', t: 'preguntas', oculto: true }, objetivo: { n: 'Objetivo', t: 'texto' },
     incompletos: { n: 'Incompletos', t: 'texto', oculto: true }, transiciones: { n: 'Transiciones', t: 'texto', oculto: true }, recurso: { n: 'Planos recurso', t: 'texto', oculto: true },
     ordendia: { n: 'Orden del día', t: 'texto' }, acuerdos: { n: 'Acuerdos', t: 'texto' }   // a meeting's (D-291)
   };
-  const ORDEN = ['ordendia', 'orden', 'planos', 'fotos', 'mood', 'material', 'referencias', 'notas', 'acuerdos', 'guion', 'preguntas', 'objetivo', 'incompletos', 'transiciones', 'recurso'];
+  const ORDEN = ['ordendia', 'orden', 'planos', 'fotos', 'mood', 'material', 'referencias', 'notas', 'preguntas', 'acuerdos', 'guion', 'objetivo', 'incompletos', 'transiciones', 'recurso'];
   // what each kind brings (Kevin's Notion template of that kind, the sections filled in 4 or more of 30 pages); a session keeps
   // its own copy and the version: changing this never touches the sessions made
-  const PLANTILLA = { v: 1, foto: ['orden', 'fotos', 'mood', 'material'], video: ['orden', 'planos', 'fotos', 'mood', 'material'], fotovideo: ['orden', 'planos', 'fotos', 'mood', 'material'], libre: ['notas'], reunion: ['ordendia', 'notas', 'acuerdos'] };
+  // v2 (D-383): a new meeting brings Preguntas · Acuerdos · Notas («Orden del día» with «+ Apartado»); the ones made don't change
+  const PLANTILLA = { v: 2, foto: ['orden', 'fotos', 'mood', 'material'], video: ['orden', 'planos', 'fotos', 'mood', 'material'], fotovideo: ['orden', 'planos', 'fotos', 'mood', 'material'], libre: ['notas'], reunion: ['preguntas', 'acuerdos', 'notas'] };
   const DEF_DER = ['mood', 'material', 'notas', 'incompletos', 'referencias'];   // the right column, until moved
   function apartado(id) {
     const a = APS[id], o = { id, nombre: a.n, visible: !a.oculto };
     if (a.t === 'texto') o.texto = '';
     if (a.t === 'planos') o.pestanas = [{ id: P.nuevoId('pt'), nombre: 'Planos', items: [] }, { id: P.nuevoId('pt'), nombre: 'Vídeos', items: [] }];
-    if (a.t === 'mood') o.grupos = [];
+    if (a.t === 'mood' || a.t === 'preguntas') o.grupos = [];
     if (a.t === 'material') o.material = { lista: matPlantilla(), hechos: [], ...(matRec() ? { plantilla: MAT_ID } : {}) };
     return o;
   }
@@ -94,6 +95,60 @@
     // Claude loads Kevin's list: [{nombre, familia, tipo: 'foto' | 'video' | 'ambas', colgadoDe}]; only new, never a name of the API changed
     cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); const n = await matGuardar(lista, false); P.pintar(); return { ok: true, n: n.lista.length }; },
     ver: async () => { await listo(); const m = await I().idbGet('tareas', MAT_ID).catch(() => null); return m && Array.isArray(m.lista) ? P.hondo(m.lista) : []; }
+  };
+
+  // ---------- questions (D-383): groups of questions, each with its answer below; the checkbox marks itself when an answer is
+  // written and unmarks if that answer is emptied (only then: one marked by hand stays); a list of Kevin's, reused like the
+  // material's: one record `tipo: 'preguntas'` in 'tareas' (its groups), copied into a session with «Cargar preguntas…» ----------
+  const PQ_ID = 'preguntas', PQ_SERIE = 'Preguntas de descubrimiento', PQ_OTRAS = 'Otras';
+  const pqItems = a => (a && a.grupos || []).flatMap(g => g.items || []);
+  const pqRec = () => P && P.TK.get(PQ_ID);
+  const pqLista = () => { const m = pqRec(); return m && m.tipo === 'preguntas' && !m._b && Array.isArray(m.grupos) ? P.hondo(m.grupos) : []; };
+  const pqClave = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const pqUna = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+  // [{grupo|nombre, preguntas: [texto | {p|pregunta}]}] or [{grupo, pregunta}] or texts → [{id, nombre, items: [{id, p}]}], each
+  // question once (by its words), each group once (by its name)
+  function pqNormal(l) {
+    const out = [], ya = new Set();
+    const de = (n, id) => { const k = pqClave(n); let g = out.find(x => pqClave(x.nombre) === k); if (!g) out.push(g = { id: (typeof id === 'string' && id) || ((pqRec() && pqRec().grupos || []).find(x => pqClave(x.nombre) === k) || {}).id || P.nuevoId('pg'), nombre: n, items: [] }); return g; };
+    const una = (g, q) => { const p = pqUna(typeof q === 'string' ? q : q && (q.p ?? q.pregunta)), k = pqClave(p); if (!k || ya.has(k)) return; ya.add(k); g.items.push({ id: (q && typeof q.id === 'string' && q.id) || P.nuevoId('pq'), p: p.slice(0, 500) }); };
+    for (const x of Array.isArray(l) ? l : []) {
+      if (typeof x === 'string') { una(de(PQ_OTRAS), x); continue; }
+      if (!x || typeof x !== 'object') continue;
+      const n = pqUna(x.grupo ?? x.nombre).slice(0, 60) || PQ_OTRAS;
+      if (Array.isArray(x.preguntas) || Array.isArray(x.items)) { const g = de(n, x.id); for (const q of x.preguntas || x.items) una(g, q); }
+      else una(de(n), x);
+    }
+    return out.filter(g => g.items.length);
+  }
+  async function pqGuardar(lista, paso) {
+    const now = P.ahoraISO(), m = pqRec(), n = { ...(m ? P.copia(m) : { id: PQ_ID, tipo: 'preguntas', txt: PQ_SERIE, creada: now }), grupos: pqNormal(lista), at: now };
+    if (paso) await P.hacer([{ id: PQ_ID, despues: n }]); else await P.escribir([{ id: PQ_ID, despues: n }]);
+    return n;
+  }
+  // an answer written: marked by itself the first time it has words; emptied, unmarked only if it marked itself
+  function pqResponder(it, r) {
+    const antes = !!String(it.r || '').trim(), ahora = !!String(r).trim();
+    if (r) it.r = r; else delete it.r;
+    if (!antes && ahora && !it.hecha) { it.hecha = true; it.auto = true; } else if (antes && !ahora && it.auto) { delete it.hecha; delete it.auto; }
+  }
+  function pqMarcar(it, v) { if (v) it.hecha = true; else delete it.hecha; delete it.auto; }   // by hand: it stays as left
+  // «Cargar preguntas de descubrimiento»: the whole list at the end, a question already in the session never twice, each into its
+  // group of the same name (made at the end if the session has none); the number put
+  function pqCargar(y) {
+    const L = pqLista(); y.grupos = y.grupos || [];
+    const ya = new Set(pqItems(y).map(i => pqClave(i.p)).filter(Boolean)); let n = 0;
+    for (const g of L) {
+      const nuevas = (g.items || []).filter(i => { const k = pqClave(i.p); if (!k || ya.has(k)) return false; ya.add(k); return true; }); if (!nuevas.length) continue;
+      let d = y.grupos.find(q => pqClave(q.nombre) === pqClave(g.nombre)); if (!d) y.grupos.push(d = { id: P.nuevoId('pg'), nombre: g.nombre, items: [] });
+      d.items = d.items || []; for (const i of nuevas) { d.items.push({ id: P.nuevoId('pq'), p: i.p }); n++; }
+    }
+    return n;
+  }
+  M.preguntas = {
+    // Claude loads Kevin's list: [{grupo, preguntas: [texto]}] (or [{grupo, pregunta}]); the repo is public: never in the code
+    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); const n = await pqGuardar(lista, false); if (!n.grupos.length) return { error: 'la lista no tiene preguntas' }; P.pintar(); return { ok: true, grupos: n.grupos.length, n: pqItems(n).length }; },
+    ver: async () => { await listo(); const m = await I().idbGet('tareas', PQ_ID).catch(() => null); return m && m.tipo === 'preguntas' && Array.isArray(m.grupos) ? m.grupos.map(g => ({ grupo: g.nombre, preguntas: (g.items || []).map(i => i.p) })) : []; }
   };
 
   // ---------- a session's photos: their own store, drawn at the size they take (as D-116) ----------
@@ -147,7 +202,7 @@
   }
 
   // ---------- the session being seen ----------
-  const S = { vista: false, tira: false, plg: new Set(), tab: {}, campo: null, firma: '', enl: null, cosa: null };   // what the sheet shows (this visit)
+  const S = { vista: false, tira: false, plg: new Set(), plgQ: new Set(), tab: {}, campo: null, firma: '', enl: null, cosa: null };   // what the sheet shows (this visit)
   const rec = () => { const C = P && P.CARD; return C && C.ext === HOJA ? P.TK.get(C.id) : null; };
   const ap = (r, id) => (r.sesion.apartados || []).find(a => a.id === id);
   const svgI = k => P.ICO[k] || '';
@@ -179,9 +234,10 @@
     if (t === 'texto') { const L = (P.ES() ? P.ES().lineas(a.texto || '') : []).filter(l => l.m && l.m.tipo === 'ca'); return L.length ? [L.filter(l => l.m.hecha).length, L.length] : null; }
     if (t === 'material') { const L = matDe(a, r).L; return L.length ? [L.filter(x => (a.material.hechos || []).includes(x.id)).length, L.length] : null; }
     if (t === 'mood') { const n = (a.grupos || []).reduce((s, g) => s + (g.fotos || []).length, 0); return n ? [null, n] : null; }
+    if (t === 'preguntas') { const L = pqItems(a); return L.length ? [L.filter(i => i.hecha).length, L.length] : null; }
     return null;
   };
-  function cuenta(a, r) { const h = hechos(a, r); return h ? `<span class="pp-hj-n">${h[0] == null ? h[1] : h[0] + '/' + h[1]}</span>` : ''; }
+  function cuenta(a, r) { const h = hechos(a, r); if (h && tipoDe(a) === 'preguntas') return S.vista ? '' : `<span class="pp-hj-n">${h[0]} de ${h[1]} respondidas</span>`; return h ? `<span class="pp-hj-n">${h[0] == null ? h[1] : h[0] + '/' + h[1]}</span>` : ''; }
   function texto(campo, txt, vacio) {          // a text with marks: read (its checkboxes are used, D-204); written on a double click
     const vc = S.vista, h = (P.ES() ? P.ES().html(txt || '', { enlaces: true, casillas: vc ? 'vineta' : 'si' }) : P.esc(txt || ''));
     return `<div class="pp-hj-tx${h ? '' : ' vacio'}" data-campo="${P.esc(campo)}">${h}</div>`;
@@ -228,6 +284,24 @@
     }).join('');
     return `<div class="pp-mo">${gs}</div>${vc ? '' : `<button type="button" class="pp-cmas" data-hj="g-nuevo">${svgI('mas')}Grupo</button>`}`;
   }
+  // the questions (D-383): its groups, each folded with its count in this visit; a question with its checkbox, its words in one
+  // line and its answer below (as the shots of Planos, D-214); a «Preguntas» of free text from before, whole above the list. As the
+  // client sees it, neither checkboxes nor counts nor folding: questions and answers to read
+  function preguntasHTML(a, r) {
+    const vc = S.vista, at = s => P.esc(s), viejo = typeof a.texto === 'string' && a.texto.replace(/\s+/g, '') ? texto('ap:' + a.id, a.texto, '') : '';
+    const gs = (a.grupos || []).filter(g => !vc || (g.items || []).length);
+    const preg = (g, i) => `<div class="pp-pq-it${i.hecha ? ' hecha' : ''}" data-q="${at(i.id)}">${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="pq-hecha" data-m="${at(i.id)}"${i.hecha ? ' checked' : ''} aria-label="Respondida">`}`
+      + `<div class="pp-pq-c"><div class="pp-pq-p${i.p ? '' : ' vacio'}" data-campo="pq:${at(a.id)}:${at(g.id)}:${at(i.id)}:p">${P.esc(i.p || (vc ? '' : 'Pregunta'))}</div>`
+      + (vc && !String(i.r || '').trim() ? '' : `<div class="pp-pq-r">${texto(`pq:${a.id}:${g.id}:${i.id}:r`, i.r || '', '')}</div>`) + `</div></div>`;
+    const grupo = g => {
+      const L = g.items || [], h = L.filter(i => i.hecha).length, plg = !vc && S.plgQ.has(a.id + ':' + g.id);
+      const cab = `<div class="pp-pq-gh">${vc ? '' : `<button type="button" class="pp-hj-pl pp-pq-pl" data-hj="pq-plg" data-m="${at(g.id)}" aria-expanded="${!plg}" title="${plg ? 'Desplegar' : 'Plegar'} ${at(g.nombre || 'el grupo')}" aria-label="${plg ? 'Desplegar' : 'Plegar'} ${at(g.nombre || 'el grupo')}">${svgI('chev')}</button>`}`
+        + `<b class="pp-pq-gn" data-campo="pg:${at(a.id)}:${at(g.id)}"${vc ? '' : ' title="Doble clic: cambiar el nombre"'}>${P.esc(g.nombre || 'Grupo')}</b>${vc || !L.length ? '' : `<span class="pp-hj-n">${h} de ${L.length}</span>`}</div>`;
+      return `<div class="pp-pq-g${plg ? ' plg' : ''}" data-pg="${at(g.id)}">${cab}${plg ? '' : `<div class="pp-pq-l">${L.map(i => preg(g, i)).join('')}</div>${vc ? '' : `<button type="button" class="pp-cmas" data-hj="pq-nueva">${svgI('mas')}Pregunta</button>`}`}</div>`;
+    };
+    const nada = !pqItems(a).length, cargar = !vc && nada && pqLista().length ? `<button type="button" class="pp-cmas" data-hj="pq-cargar">${svgI('mas')}Cargar preguntas de descubrimiento</button>` : '';
+    return `<div class="pp-pq">${viejo}${gs.map(grupo).join('')}</div>${vc ? '' : `<div class="pp-pq-mas"><button type="button" class="pp-cmas" data-hj="pq-grupo">${svgI('mas')}Grupo</button>${cargar}</div>`}`;
+  }
   // the material of a session: its own copy (or, while it has none, the list now), only what goes with its kind
   function matDe(a, r) {
     const m = a.material || { lista: [], hechos: [] }, L0 = m.lista && m.lista.length ? m.lista : matPlantilla(m.plantilla || MAT_ID), c = r.sesion.clase;
@@ -265,7 +339,7 @@
   function apHTML(a, r) {
     const t = tipoDe(a), plg = S.plg.has(a.id);
     if (t === 'planos') { const p = planosHTML(a, r); return `<section class="pp-hj-ap${plg ? ' plg' : ''}" data-ap="${P.esc(a.id)}">${aph(a, r, p.cab)}${plg ? '' : `<div class="pp-hj-apc">${p.cuerpo}</div>`}</section>`; }
-    const cuerpo = plg ? '' : t === 'mood' ? moodHTML(a, r) : t === 'material' ? matHTML(a, r) : texto('ap:' + a.id, typeof a.texto === 'string' ? a.texto : '', 'Vacío');
+    const cuerpo = plg ? '' : t === 'mood' ? moodHTML(a, r) : t === 'material' ? matHTML(a, r) : t === 'preguntas' ? preguntasHTML(a, r) : texto('ap:' + a.id, typeof a.texto === 'string' ? a.texto : '', 'Vacío');
     return `<section class="pp-hj-ap${plg ? ' plg' : ''}" data-ap="${P.esc(a.id)}">${aph(a, r)}${plg ? '' : `<div class="pp-hj-apc">${cuerpo}</div>`}</section>`;
   }
   // empty, for what the client sees (D-228): a text with nothing once spaces and line breaks are taken out; Planos without a
@@ -275,6 +349,7 @@
     if (t === 'planos') return !(a.pestanas || []).some(p => (p.items || []).length);
     if (t === 'mood') return !(a.grupos || []).some(g => (g.fotos || []).length);
     if (t === 'material') return !matDe(a, r).L.length;
+    if (t === 'preguntas') return !pqItems(a).length && !String(typeof a.texto === 'string' ? a.texto : '').replace(/\s+/g, '');   // no question and no text from before (D-383)
     return !String(typeof a.texto === 'string' ? a.texto : '').replace(/\s+/g, '');
   }
   // What its client sees of a session in its web (D-378), the same as «Ver como el cliente»: the sections with the eye open and
@@ -289,6 +364,10 @@
       if (t === 'planos') o.pestanas = (a.pestanas || []).filter(p => (p.items || []).length).map(p => ({ nombre: corta(p.nombre, 40),
         items: p.items.map(it => ({ titulo: corta(it.titulo, 200), texto: corta(it.texto, 2000), fotos: fo(it.fotos), enlaces: (it.enlaces || []).map(u => typeof u === 'string' ? u : u && u.url).filter(u => typeof u === 'string' && /^https?:\/\/\S+$/.test(u) && u.length <= 1000).slice(0, 10) })) }));
       else if (t === 'mood') o.grupos = (a.grupos || []).filter(g => (g.fotos || []).length).map(g => ({ nombre: corta(g.nombre || 'Grupo', 60), modo: g.modo === 'columnas' ? 'columnas' : 'linea', fotos: fo(g.fotos) }));
+      else if (t === 'preguntas') {   // D-383: its groups with a question, each question with its answer and whether it is answered; a text from before, above
+        const tx = corta(typeof a.texto === 'string' ? a.texto : '', 8000); if (tx.replace(/\s+/g, '')) o.texto = tx;
+        o.grupos = (a.grupos || []).filter(g => (g.items || []).length).map(g => ({ nombre: corta(g.nombre || 'Grupo', 60), items: g.items.map(i => ({ p: corta(i.p, 500), r: corta(i.r, 4000), hecha: !!i.hecha })) }));
+      }
       else if (t === 'material') { const fams = []; for (const x of matDe(a, r).L) { let f = fams.find(y => y.nombre === x.familia); if (!f) fams.push(f = { nombre: corta(x.familia, 60), cosas: [] }); f.cosas.push(corta(x.nombre, 80)); } o.familias = fams; }
       else o.texto = corta(typeof a.texto === 'string' ? a.texto : '', 8000);
       return o;
@@ -330,7 +409,7 @@
 
   // ---------- drawing the sheet ----------
   // what the sheet shows besides the record (each write leaves a new record object: compared as it is, never by its time)
-  function firma(r) { return [S.vista, S.tira, [...S.plg].join(), JSON.stringify(S.tab), S.enl, S.cosa, JSON.stringify(plantillas().map(t => [t.id, t.txt, (t.lista || []).length])), P.CARD.ed, S.campo, P.lsGet(LS), innerWidth > 720, P.clis(r).map(c => (P.cliDe(c) || {}).name).join(',')].join('|'); }
+  function firma(r) { return [S.vista, S.tira, [...S.plg].join(), [...S.plgQ].join(), JSON.stringify(pqLista().length), JSON.stringify(S.tab), S.enl, S.cosa, JSON.stringify(plantillas().map(t => [t.id, t.txt, (t.lista || []).length])), P.CARD.ed, S.campo, P.lsGet(LS), innerWidth > 720, P.clis(r).map(c => (P.cliDe(c) || {}).name).join(',')].join('|'); }
   let ctlCampo = null;
   function pintar(r, o = {}) {
     const ov = P.ov; if (!ov || !r) return;
@@ -380,7 +459,7 @@
   function alRedimensionar() { clearTimeout(rzT); rzT = setTimeout(() => { if (rec()) { S.firma = ''; pintarYa(); } }, 120); }
 
   // ---------- writing in the sheet: a double click on a text writes it (D-182); Esc or a click elsewhere, back to reading ----------
-  const UNA = /^(nom|tab:|g:|it:.*:titulo$)/;  // one line: Enter ends it
+  const UNA = /^(nom|tab:|g:|pg:|it:.*:titulo$|pq:.*:p$)/;  // one line: Enter ends it
   function escribirEn(campo, pt) {
     const ov = P.ov, el = ov && ov.querySelector(`[data-campo="${CSS.escape(campo)}"]`); if (!el) return;
     const r = rec(), v = valorDe(r, campo);
@@ -408,7 +487,7 @@
     S.firma = '';
     pintar(rec(), { forzar: true, pt });
   }
-  const UNCLIC = /^(nom|ap:|it:)/;               // a click writes these; a tab's or a group's name is renamed with a double click (D-209)
+  const UNCLIC = /^(nom|ap:|it:|pq:)/;               // a click writes these; a tab's or a group's name is renamed with a double click (D-209)
   function valorDe(r, campo) {
     const p = campo.split(':');
     if (campo === 'nom') return r.txt;
@@ -417,6 +496,8 @@
     if (p[0] === 'tab') return ((a.pestanas || []).find(x => x.id === p[2]) || {}).nombre || '';
     if (p[0] === 'g') return ((a.grupos || []).find(x => x.id === p[2]) || {}).nombre || '';
     if (p[0] === 'it') { const it = (((a.pestanas || []).find(x => x.id === p[2]) || {}).items || []).find(x => x.id === p[3]); return it ? it[p[4]] || '' : ''; }
+    if (p[0] === 'pg') return ((a.grupos || []).find(x => x.id === p[2]) || {}).nombre || '';
+    if (p[0] === 'pq') { const it = (((a.grupos || []).find(x => x.id === p[2]) || {}).items || []).find(x => x.id === p[3]); return it ? it[p[4]] || '' : ''; }
     return '';
   }
   function poner(x, campo, v) {                // into a copy of the record; false if it doesn't change
@@ -427,6 +508,10 @@
     if (p[0] === 'tab') { const t = (a.pestanas || []).find(y => y.id === p[2]), n = v.replace(/\s+/g, ' ').trim(); if (!t || !n || t.nombre === n) return false; t.nombre = n; return true; }
     if (p[0] === 'g') { const g = (a.grupos || []).find(y => y.id === p[2]), n = v.replace(/\s+/g, ' ').trim(); if (!g || !n || g.nombre === n) return false; g.nombre = n; return true; }
     if (p[0] === 'it') { const it = (((a.pestanas || []).find(y => y.id === p[2]) || {}).items || []).find(y => y.id === p[3]); if (!it) return false; const n = p[4] === 'titulo' ? v.replace(/\s*\n\s*/g, ' ').trim() : v; if ((it[p[4]] || '') === n) return false; it[p[4]] = n; return true; }
+    if (p[0] === 'pg') { const g = (a.grupos || []).find(y => y.id === p[2]), n = pqUna(v).slice(0, 60); if (!g || !n || g.nombre === n) return false; g.nombre = n; return true; }
+    if (p[0] === 'pq') { const it = (((a.grupos || []).find(y => y.id === p[2]) || {}).items || []).find(y => y.id === p[3]); if (!it) return false;
+      if (p[4] === 'p') { const n = pqUna(v).slice(0, 500); if ((it.p || '') === n) return false; it.p = n; return true; }
+      if (p[4] === 'r') { const n = String(v).slice(0, 4000); if ((it.r || '') === n) return false; pqResponder(it, n); return true; } }
     return false;
   }
   function guardar(fin) {                      // what is written goes in after a pause (D-182), a step of ⌘Z each 2 s (D-183)
@@ -434,7 +519,8 @@
     const r = rec(), ov = P.ov; if (!r || !ov || !S.campo) return;
     const el = ov.querySelector(`[data-campo="${CSS.escape(S.campo)}"]`); if (!el || !el.isContentEditable) return;
     const v = fin ? el.textContent.replace(/^\s*\n|\s+$/g, '') : el.textContent, campo = S.campo;
-    P.cambiar(r.id, x => (poner(x, campo, v) ? x : null), 'hoja:' + r.id + ':' + campo).then(() => P.pintar());
+    // an answer marks or unmarks its question while it is written (D-383): the sheet drawn again around it (the text, as it is)
+    P.cambiar(r.id, x => (poner(x, campo, v) ? x : null), 'hoja:' + r.id + ':' + campo).then(ch => { P.pintar(); if (ch && !fin && /^pq:.*:r$/.test(campo) && S.campo === campo && P.CARD.ed) pintarYa(); });
     if (fin) S.campo = null;
   }
   async function volverTexto(v) {              // ⌘Z right after «Tarea» from a session's text: back to it, with «/…» (D-204)
@@ -470,6 +556,11 @@
     if (k === 'tab-mas') { const id = P.nuevoId('pt'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.pestanas = y.pestanas || []).push({ id, nombre: 'Pestaña', items: [] }); }).then(() => { S.tab[apId] = id; empezar(`tab:${apId}:${id}`); }); return true; }
     if (k === 'it-nuevo') { const pt = S.tab[apId], id = P.nuevoId('pi'); cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; (p.items = p.items || []).push({ id, titulo: '', texto: '', fotos: [], enlaces: [] }); }).then(() => empezar(`it:${apId}:${pt}:${id}:titulo`)); return true; }
     if (k === 'g-nuevo') { const id = P.nuevoId('gr'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).push({ id, nombre: 'Grupo', modo: 'linea', fotos: [] }); }).then(() => empezar(`g:${apId}:${id}`)); return true; }
+    // the questions (D-383): one more in its group (written at once), a group (its name written), the list loaded, a group folded
+    if (k === 'pq-nueva' && !S.vista) { const g = t.closest('[data-pg]').dataset.pg, id = P.nuevoId('pq'); cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(q => q.id === g); if (!gg) return false; (gg.items = gg.items || []).push({ id, p: '' }); }).then(() => empezar(`pq:${apId}:${g}:${id}:p`)); return true; }
+    if (k === 'pq-grupo' && !S.vista) { const id = P.nuevoId('pg'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).push({ id, nombre: 'Grupo', items: [] }); }).then(() => empezar(`pg:${apId}:${id}`)); return true; }
+    if (k === 'pq-cargar' && !S.vista) { cargarPreguntas(apId); return true; }
+    if (k === 'pq-plg') { const c = apId + ':' + a.dataset.m; if (S.plgQ.has(c)) S.plgQ.delete(c); else S.plgQ.add(c); pintarYa(); const b = P.ov.querySelector(`[data-ap="${CSS.escape(apId)}"] [data-hj="pq-plg"][data-m="${CSS.escape(a.dataset.m)}"]`); if (b) b.focus({ preventScroll: true }); return true; }
     if (k === 'modo') { const g = t.closest('[data-g]').dataset.g, m = a.dataset.m; cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(q => q.id === g); if (!gg || (gg.modo || 'linea') === m) return false; gg.modo = m; }); return true; }
     if (k === 'mat' && !S.vista) { const id = a.dataset.m; cambiar(x => { const y = ap(x, apId); if (!y) return false; const m = matDeY(y); const h = new Set(m.hechos || []); if (h.has(id)) h.delete(id); else h.add(id); m.hechos = [...h]; }); return true; }
     if (k === 'mat-x' && !S.vista) { const id = a.dataset.m; cambiar(x => { const y = ap(x, apId); if (!y) return false; const m = matDeY(y); if (!m.lista.some(z => z.id === id)) return false; m.lista = m.lista.filter(z => z.id !== id).map(z => z.padre === id ? (({ padre, ...w }) => w)(z) : z); m.hechos = (m.hechos || []).filter(h => h !== id); m.retocada = true; }); return true; }
@@ -503,6 +594,7 @@
       if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); verFoto(t.dataset.f); return true; }
       if (k === 'ContextMenu' || (k === 'F10' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom })); return true; }
     }
+    if (P.CARD.ed && S.campo && /^pq:.*:p$/.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); empezar(S.campo.replace(/:p$/, ':r')); return true; }   // a question's Enter: on to its answer (D-383)
     if (P.CARD.ed && S.campo && UNA.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); P.editar(false); return true; }
     if (k === 'Enter' && t === P.ov.firstChild) { e.preventDefault(); return true; }   // the sheet has no «write all»: a double click on a text writes it
     if (t.matches && t.matches('[data-hj="mat-in"]')) {
@@ -536,6 +628,7 @@
       cambiar(x => { if (JSON.stringify(x.fin) === JSON.stringify(f)) return false; x.fin = f; }); return true; }
     if (k === 'mat-plsel') { const v = t.value, apId = t.closest('[data-ap]').dataset.ap; if (v && matRec(v)) elegirPl(apId, v); return true; }
     if (k === 'cli-mas') { const v = t.value; t.value = ''; if (v === '__nuevo') { pedirEsp(e2 => anadirCli(e2.id)); return true; } if (v && P.cliDe(v)) anadirCli(v); return true; }   // one more client (D-217): a step of ⌘Z
+    if (k === 'pq-hecha') { const q = t.closest('[data-q]').dataset.q, g = t.closest('[data-pg]').dataset.pg, apId = t.closest('[data-ap]').dataset.ap, v = t.checked; cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === g), i = gg && (gg.items || []).find(z => z.id === q); if (!i || !!i.hecha === v) return false; pqMarcar(i, v); }); return true; }
     if (k === 'it-hecho') { const it = t.dataset.it, apId = t.closest('[data-ap]').dataset.ap, pt = S.tab[apId]; cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; i.hecho = t.checked; if (!i.hecho) delete i.hecho; }); return true; }
     return false;
   }
@@ -595,7 +688,8 @@
   }
   function menuAp(apId) {                      // a section's «⋯» and right click: move it (also from the keyboard) or take it away
     const r = rec(), C = columnas(r), col = C.izq.includes(apId) ? 'izq' : 'der', L = C[col], i = L.indexOf(apId), dos = innerWidth > 720;
-    return [['otra', 'Mover a la otra columna', () => mover(apId, col === 'izq' ? 'der' : 'izq'), !dos],
+    const a = ap(r, apId), pq = a && tipoDe(a) === 'preguntas' ? [['pq-cargar', 'Cargar preguntas de descubrimiento', () => cargarPreguntas(apId), !pqLista().length], ['pq-lista', 'Editar la lista de preguntas', () => editarPreguntas()], '-'] : [];   // D-383
+    return [...pq, ['otra', 'Mover a la otra columna', () => mover(apId, col === 'izq' ? 'der' : 'izq'), !dos],
       ['subir', 'Subir', () => mover(apId, col, L[i - 1]), i <= 0], ['bajar', 'Bajar', () => mover(apId, col, L[i + 2]), i >= L.length - 1], '-',
       ['quitar', 'Quitar apartado', () => cambiar(x => { x.sesion.apartados = x.sesion.apartados.filter(y => y.id !== apId); })]];
   }
@@ -608,6 +702,9 @@
     const en = t.closest('a.pp-pl-en'); if (en) { const it = en.closest('[data-it]').dataset.it, pt = S.tab[apId], k = +en.dataset.k; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar el enlace', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; i.enlaces.splice(k, 1); })]]); return true; }
     const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId); e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]]); return true; }
     const it = t.closest('[data-it]'); if (it && apEl) { const pt = S.tab[apId], n = ((ap(r, apId).pestanas || []).find(q => q.id === pt) || {}).nombre || ''; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== it.dataset.it); })]]); return true; }
+    const q = t.closest('[data-q]'), pg = t.closest('[data-pg]');
+    if (q && pg && apEl) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pregunta', () => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === pg.dataset.pg); if (!gg) return false; gg.items = (gg.items || []).filter(z => z.id !== q.dataset.q); })]]); return true; }
+    if (pg && apEl && t.closest('.pp-pq-gh')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar grupo', () => cambiar(x => { const y = ap(x, apId); if (!y) return false; y.grupos = (y.grupos || []).filter(z => z.id !== pg.dataset.pg); })]]); return true; }
     const g = t.closest('[data-g]'); if (g && apEl) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar grupo', () => cambiar(x => { const y = ap(x, apId); y.grupos = y.grupos.filter(q => q.id !== g.dataset.g); })]]); return true; }
     if (apEl && t.closest('.pp-hj-aph')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, menuAp(apId)); return true; }
     if (t.closest('.pp-hj-cab')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, P.menuSesion(r.id, [['material', 'Editar plantillas', () => editarLista()]])); return true; }
@@ -1024,6 +1121,42 @@
   }
 
   // ---------- «Editar plantillas» (D-208, D-220): each template, its name, its place and its things; «Guardar» is one step ----------
+  // «Cargar preguntas de descubrimiento» (D-383): a step of ⌘Z; it says how many came. With no list, its editor
+  function cargarPreguntas(apId) {
+    if (!pqLista().length) { editarPreguntas(); return; }
+    let n = 0;
+    cambiar(x => { const y = ap(x, apId); if (!y || tipoDe(y) !== 'preguntas') return false; n = pqCargar(y); return n ? undefined : false; })
+      .then(() => I().toast(n ? `${n} ${n === 1 ? 'pregunta añadida' : 'preguntas añadidas'} de la lista.` : 'Ya estaban todas las preguntas de la lista.', { key: 'pq-cargar' }));
+  }
+  // «Editar la lista de preguntas» (D-383): one list, a question per row with its group (as «Editar plantillas» of the material);
+  // what is saved is a step of ⌘Z; the sessions keep their copy
+  function editarPreguntas() {
+    const X = I(), L = pqLista();
+    const fila = (q, g) => `<div class="pp-pql-f" data-id="${P.esc(q.id || '')}"><input type="text" class="pp-pql-p" value="${P.esc(q.p || '')}" aria-label="Pregunta" maxlength="500"><input type="text" class="pp-pql-g" value="${P.esc(g || '')}" aria-label="Grupo" list="pp-pql-gs" maxlength="60">`
+      + `<button type="button" class="pp-csx" data-pql="x" title="Quitar" aria-label="Quitar ${P.esc(q.p || 'la fila')}">${svgI('x')}</button></div>`;
+    const filas = L.flatMap(g => (g.items || []).map(q => fila(q, g.nombre))).join('');
+    X.showDialog('pp-preguntas', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Lista de preguntas</h3>`
+      + `<form class="form pp-pql" autocomplete="off"><p class="pp-pql-ay">Se copia entera en una reunión con «Cargar preguntas de descubrimiento».</p><p class="ferr" hidden></p>`
+      + `<div class="pp-pql-cab" aria-hidden="true"><span>Pregunta</span><span>Grupo</span><span></span></div><div class="pp-pql-l">${filas}</div>`
+      + `<datalist id="pp-pql-gs">${[...new Set(L.map(g => g.nombre))].map(n => `<option value="${P.esc(n)}">`).join('')}</datalist>`
+      + `<button type="button" class="pp-cmas" data-pql="mas">${svgI('mas')}Pregunta</button><div class="row"><button type="submit" class="btn">Guardar lista</button></div></form>`);
+    const det = X.root().querySelector('.detail'), f = det.querySelector('form'), l = f.querySelector('.pp-pql-l');
+    f.addEventListener('click', e => {
+      const b = e.target.closest('[data-pql]'); if (!b) return;
+      if (b.dataset.pql === 'x') { b.closest('.pp-pql-f').remove(); return; }
+      if (b.dataset.pql === 'mas') { const d = document.createElement('div'), u = l.lastElementChild; d.innerHTML = fila({ id: P.nuevoId('pq'), p: '' }, u ? u.querySelector('.pp-pql-g').value : ''); l.append(d.firstChild); l.lastElementChild.querySelector('.pp-pql-p').focus(); }
+    });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const lista = [...l.querySelectorAll('.pp-pql-f')].map(r => ({ id: r.dataset.id || undefined, grupo: r.querySelector('.pp-pql-g').value, pregunta: r.querySelector('.pp-pql-p').value })).filter(x => pqUna(x.pregunta));
+      const nueva = pqNormal(lista), m = pqRec();
+      if (JSON.stringify(nueva.map(g => [g.nombre, g.items.map(i => i.p)])) !== JSON.stringify(L.map(g => [g.nombre, (g.items || []).map(i => i.p)]))) {
+        if (nueva.length) await pqGuardar(nueva, true); else if (m) await P.hacer([{ id: PQ_ID, despues: null }]);
+      }
+      X.closeDetail(); P.pintar();
+    });
+    (l.querySelector('.pp-pql-p') || f.querySelector('[data-pql="mas"]')).focus();
+  }
   function editarLista() {
     const X = I(), ED = plantillas().map(t => ({ id: t.id, txt: String(t.txt || ''), lista: matPlantilla(t.id), orden: +t.orden || 0 }));
     if (!ED.length) ED.push({ id: MAT_ID, txt: MAT_SERIE, lista: [], orden: 0, nueva: true });
@@ -1072,7 +1205,7 @@
   // ---------- the two kinds of card this file draws (personal.js keeps the card itself) ----------
   const HOJA = {
     cls: 'pp-hoja', pintar: (r, o = {}) => {
-      if (S._id !== r.id) { S._id = r.id; S.vista = false; S.tira = false; S.plg.clear(); S.tab = {}; S.enl = null; S.campo = null; S.cosa = null; }
+      if (S._id !== r.id) { S._id = r.id; S.vista = false; S.tira = false; S.plg.clear(); S.plgQ.clear(); S.tab = {}; S.enl = null; S.campo = null; S.cosa = null; }
       if (P.CARD.vc) { S.vista = true; S.tira = false; }   // opened from the board in the vista cliente: fixed in «Ver como el cliente» (D-219)
       if (o.forzar && !P.CARD.ed) S.campo = null;
       const a = !o.forzar && M.controles && M.controles.abierto && M.controles.abierto(); if (a && P.ov && P.ov.contains(a.de)) return;   // a dropdown of the sheet open: it is finishing its gesture
@@ -1125,6 +1258,10 @@
       if (t === 'texto') o.texto = typeof a.texto === 'string' ? a.texto : '';
       if (t === 'planos') o.pestanas = (a.pestanas || []).map(p => ({ id: p.id, nombre: p.nombre, items: (p.items || []).map(i => ({ id: i.id, titulo: i.titulo || '', texto: i.texto || '', hecho: !!i.hecho, fotos: (i.fotos || []).slice() })) }));
       if (t === 'mood') o.grupos = (a.grupos || []).map(g => ({ id: g.id, nombre: g.nombre || '', fotos: (g.fotos || []).slice() }));
+      if (t === 'preguntas') {   // D-383: its groups with their count and each question with its answer; a text from before, above
+        o.texto = typeof a.texto === 'string' ? a.texto : '';
+        o.grupos = (a.grupos || []).map(g => { const L = (g.items || []).map(i => ({ id: i.id, p: i.p || '', r: i.r || '', hecha: !!i.hecha })); return { id: g.id, nombre: g.nombre || 'Grupo', items: L, hechas: L.filter(i => i.hecha).length }; });
+      }
       if (t === 'planos') { const it = o.pestanas.flatMap(p => p.items); if (it.length) o.cuenta = { hechas: it.filter(i => i.hecho).length, n: it.length }; }
       if (t === 'material') {   // as matHTML on the Mac: each thing in its own family, «Antes de salir» first, a hung thing right after its own
         const L = matDe(a, r).L, hs = new Set((a.material && a.material.hechos) || []), fams = [], fa = x => x.familia || 'Otros';
@@ -1148,6 +1285,7 @@
     const a = sub && ap(r, sub.ap); if (!a) return { error: 'no existe' };
     if (campo === 'material') return { v: { hecho: !!((a.material && a.material.hechos) || []).includes(sub.m) } };
     if (campo === 'texto') return { v: typeof a.texto === 'string' ? a.texto : '' };
+    if (campo === 'pregunta') { const g = (a.grupos || []).find(x => x.id === sub.g), i = g && (g.items || []).find(x => x.id === sub.q); return i ? { v: { r: i.r || '', hecha: !!i.hecha } } : { error: 'no existe' }; }
     return { error: 'campo no válido' };
   }
   async function editarMovil(id, campo, v) {
@@ -1162,8 +1300,13 @@
     else if (campo === 'material') {
       const o = v || {}; f = x => { const y = ap(x, o.ap); if (!y || tipoDe(y) !== 'material') return null; const m = matDeY(y); if (!m.lista.some(z => z.id === o.m)) return null; const h = new Set(m.hechos || []); if (o.hecho) h.add(o.m); else h.delete(o.m); m.hechos = [...h]; return x; };
     } else if (campo === 'texto') { const o = v || {}; f = x => { const y = ap(x, o.ap); if (!y || tipoDe(y) !== 'texto') return null; y.texto = String(o.texto ?? ''); return x; }; }
+    else if (campo === 'pregunta') {   // D-383: its answer (it marks itself as on the Mac) or its checkbox, one of the two
+      const o = v || {}; if (o.r == null && o.hecha == null) return { error: 'pregunta no válida' };
+      f = x => { const y = ap(x, o.ap), g = y && tipoDe(y) === 'preguntas' && (y.grupos || []).find(z => z.id === o.g), i = g && (g.items || []).find(z => z.id === o.q); if (!i) return null;
+        if (o.r != null) { const n = String(o.r).slice(0, 4000); if ((i.r || '') !== n) pqResponder(i, n); } else pqMarcar(i, !!o.hecha); return x; };
+    }
     else return { error: 'campo no válido' };
-    return (await P.cambiar(id, f)) ? { ok: true } : { error: I().locked ? 'sin turno' : campo === 'material' || campo === 'texto' ? 'no existe' : 'no se pudo guardar' };
+    return (await P.cambiar(id, f)) ? { ok: true } : { error: I().locked ? 'sin turno' : campo === 'material' || campo === 'texto' || campo === 'pregunta' ? 'no existe' : 'no se pudo guardar' };
   }
   M.sesiones = {
     version: VERSION, plantilla: () => P.hondo(PLANTILLA),
@@ -1315,6 +1458,32 @@
 #mesa .pp-hj .pp-cmas{margin-top:8px}
 /* mood board */
 #mesa .pp-mo{display:flex;flex-direction:column;gap:18px}
+#mesa .pp-pq{display:flex;flex-direction:column;gap:14px}
+#mesa .pp-pq-gh{display:flex;align-items:center;gap:4px;min-height:28px}
+#mesa .pp-hj-pl.pp-pq-pl{padding:3px 2px}
+#mesa .pp-pq-g.plg .pp-pq-pl svg{transform:rotate(-90deg)}
+#mesa .pp-pq-gn{font-size:13.5px;font-weight:600;padding:1px 6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
+#mesa .pp-hj.vc .pp-pq-gn{margin-left:-6px}
+#mesa .pp-pq-gh .pp-hj-n{margin-left:2px}
+#mesa .pp-pq-l{display:flex;flex-direction:column}
+#mesa .pp-pq-it{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)}
+#mesa .pp-pq-it:last-child{border-bottom:0}
+#mesa .pp-pq-it > .pp-ck{margin:3px 0 0 4px}
+#mesa .pp-hj.vc .pp-pq-it{grid-template-columns:minmax(0,1fr)}
+#mesa .pp-pq-c{min-width:0}
+#mesa .pp-pq-p{margin-left:-6px;padding:1px 6px;border-radius:var(--r-xs);font-size:14px;font-weight:600;outline:none;overflow-wrap:anywhere}
+#mesa .pp-pq-p.vacio{color:var(--mute);font-weight:400}
+#mesa .pp-pq-p.escribiendo{min-height:22px}
+#mesa .pp-pq-r .pp-hj-tx{font-size:13px;color:var(--ink-2);margin-top:2px}
+#mesa .pp-pq-r .pp-hj-tx.vacio{min-height:0;box-shadow:none}
+#mesa .pp-pq-r .pp-hj-tx.vacio::before{content:'Respuesta…';color:var(--mute)}
+#mesa .pp-pq-mas{display:flex;flex-wrap:wrap;gap:0 12px}
+#mesa .detail[data-dlg="pp-preguntas"] .card.dlg{max-width:640px;width:100%}
+#mesa .pp-pql-ay{margin:0 0 12px;font-size:13px;color:var(--mute)}
+#mesa .pp-pql-cab,#mesa .pp-pql-f{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 26px;gap:6px;align-items:center}
+#mesa .pp-pql-cab{font-size:11.5px;color:var(--mute);margin:0 0 4px}
+#mesa .pp-pql-l{display:flex;flex-direction:column;gap:6px;max-height:min(52vh,460px);overflow:auto;padding:2px}
+#mesa .pp-pql-f input{min-width:0}
 #mesa .pp-mo-gh{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 #mesa .pp-mo-gn{font-size:13.5px;font-weight:600;padding:1px 6px;margin-left:-6px;border-radius:var(--r-xs);outline:none}
 #mesa .pp-mo-modo button{min-width:30px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}#mesa .pp-mo-modo svg{width:14px;height:14px}

@@ -182,13 +182,15 @@
       // a sporadic client's: what it sees of each session and its tasks and notes (D-378)
       ...ses.flatMap(x => (x.contenido || []).flatMap(a => [[`sesión «${x.nombre}», ${a.nombre}`, a.nombre], [`sesión «${x.nombre}», ${a.nombre}`, a.texto || ''],
         ...(a.pestanas || []).flatMap(p => [[`sesión «${x.nombre}», ${a.nombre}`, p.nombre], ...p.items.flatMap(it => [[`sesión «${x.nombre}», ${a.nombre}`, it.titulo], [`sesión «${x.nombre}», ${a.nombre}`, it.texto]])]),
-        ...(a.grupos || []).map(g => [`sesión «${x.nombre}», ${a.nombre}`, g.nombre]), ...(a.familias || []).flatMap(f => [[`sesión «${x.nombre}», ${a.nombre}`, f.nombre], ...f.cosas.map(k => [`sesión «${x.nombre}», ${a.nombre}`, k])])])),
+        ...(a.grupos || []).flatMap(g => [[`sesión «${x.nombre}», ${a.nombre}`, g.nombre], ...(g.items || []).flatMap(i => [[`sesión «${x.nombre}», ${a.nombre}`, i.p], [`sesión «${x.nombre}», ${a.nombre}`, i.r]])]), ...(a.familias || []).flatMap(f => [[`sesión «${x.nombre}», ${a.nombre}`, f.nombre], ...f.cosas.map(k => [`sesión «${x.nombre}», ${a.nombre}`, k])])])),
       ...(tareasNotas || []).map(t => [`${t.tipo === 'nota' ? 'nota' : 'tarea'} «${t.texto.slice(0, 30)}»`, t.texto])];
     mesesInfo.forEach(r => { (r.porque && r.porque.partes || []).forEach((q, i) => textos.push([`por qué de ${r.mes}`, q.t], [`por qué de ${r.mes}`, q.x]));
       if (r.resumen) { (r.resumen.posts || []).forEach(q => textos.push([`resumen de ${r.mes}`, q.nombre])); textos.push([`resumen de ${r.mes}`, r.resumen.frase || '']); } });
     // La propia agencia no pasa esta comprobación: sus captions enseñan trabajos para clientes y su web solo la ve Kevin (D-245).
     if (!AGENCIA.includes(cli)) X.mesOtros(cli, textos, m => problemas.push(m), esporadicos, AGENCIA.filter(a => a !== cli), E ? { id: cli, name: E.txt } : null);   // a sporadic's own name and words are its (it isn't in CL)
     const demasiadas = ses.filter(x => (x._fotos || []).length > 100).map(x => `la sesión «${x.nombre}» lleva ${x._fotos.length} fotos a la vista y su web admite 100: tacha el ojo de un apartado o quita fotos`);   // sesiones.fotos: 200 rutas (D-378)
+    // its content has its top in the server (sesiones.contenido, 200 KB): said here, never a silent refusal (D-383)
+    ses.filter(x => x.contenido && new TextEncoder().encode(JSON.stringify(x.contenido)).length > 190000).forEach(x => demasiadas.push(`la sesión «${x.nombre}» lleva demasiado texto a la vista para su web: tacha el ojo de un apartado o acorta lo escrito`));
     const mesesQuitar = [previo, ...meses].filter(m => m && !mesesInfo.some(r => r.mes === m));
     return { cliente, publicaciones: pubs, sesiones: ses, meses: mesesInfo, mesesTablero: meses, mesesQuitar, pagos, entregas, contenido, problemas, demasiadas, esporadico: !!E, tareasNotas };
   }

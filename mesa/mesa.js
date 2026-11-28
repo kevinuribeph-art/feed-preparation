@@ -8560,7 +8560,7 @@ ${TK_FUENTES}
   }
   // a task's or a note's fields on the phone (D-272): the operation's field → personal.js's; a subtask is its own field, per action
   const T_CAMPO = { tareaTexto: 'txt', tareaFecha: 'fecha', tareaCliente: 'cliente', tareaDetalles: 'detalles', subtarea: 'subtarea' };
-  const S_CAMPO = { sesNombre: 'nombre', sesInicio: 'inicio', sesClientes: 'clientes', sesMaterial: 'material', sesTexto: 'texto' };   // a session's (D-275)
+  const S_CAMPO = { sesNombre: 'nombre', sesInicio: 'inicio', sesClientes: 'clientes', sesMaterial: 'material', sesTexto: 'texto', sesPregunta: 'pregunta' };   // a session's (D-275); a question's answer or checkbox (D-383)
   const subVisto = (a, c) => (c == null ? null : a === 'texto' ? { txt: c.txt } : a === 'hecha' ? { hecha: c.hecha } : a === 'quitar' ? { existe: true } : c);
   async function valorAsync(op) {
     if (op && op.campo === 'tarea') { const r = M.personal ? await M.personal.valor(op.slot) : null; return r ? { v: { hecha: !!r.hecha } } : { error: 'no existe' }; }
@@ -9276,7 +9276,7 @@ ${TK_FUENTES}
     return { error: m, name: (e && e.name) || null, left: gone };
   }
 
-  const TIPOS_TAREAS = ['tarea', 'nota', 'sesion', 'esporadico', 'material'];   // v16: sessions, sporadic clients and the list of material (D-206, D-207)
+  const TIPOS_TAREAS = ['tarea', 'nota', 'sesion', 'esporadico', 'material', 'preguntas'];   // v16: sessions, sporadic clients and the list of material (D-206, D-207); v27: the list of questions (D-383)
   // a record of 'tareas' from before the 4.24 (IndexedDB 18, file v16), as this version keeps it: a session's one client goes in
   // its list of clients (D-217). The same record if nothing changes
   function tareaAl17(t) {
@@ -9295,6 +9295,7 @@ ${TK_FUENTES}
     if (d.clients.some(c => c.personas != null && (!Array.isArray(c.personas) || c.personas.some(x => !x || typeof x.usuario !== 'string' || !x.usuario)))) return bad;   // v11 (D-130)
     if (d.tareas != null && (!Array.isArray(d.tareas) || d.tareas.some(t => !t || typeof t.id !== 'string' || !t.id || !TIPOS_TAREAS.includes(t.tipo) || typeof t.txt !== 'string' || (t.sesion != null && typeof t.sesion !== 'object') || (t.lista != null && !Array.isArray(t.lista)) || (t.fotos != null && (!Array.isArray(t.fotos) || t.fotos.some(f => !f || typeof f.id !== 'string' || typeof f.data !== 'string' || !f.data)))
       || (t.tipo === 'material' && d.v >= 17 && !String(t.txt).trim())   // v17: a template's name (D-220)
+      || (t.tipo === 'preguntas' && (!Array.isArray(t.grupos) || t.grupos.some(g => !g || typeof g.nombre !== 'string' || !Array.isArray(g.items) || g.items.some(i => !i || typeof i.p !== 'string'))))   // v27: the list of questions (D-383)
       || (t.clientes != null && (!Array.isArray(t.clientes) || t.clientes.some(c => typeof c !== 'string' || !c)))
       || (t.fin != null && (typeof t.fin !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha) || (t.fin.hora != null && !/^\d{2}:\d{2}$/.test(t.fin.hora))))
       || (t.visible != null && typeof t.visible !== 'boolean')   // v26: a sporadic client's task or note it sees (D-378)

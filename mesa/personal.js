@@ -784,7 +784,7 @@
     return l.map(k => {
       const g = grupoT(k, hoy);   // the core's rule, the Mac's too (D-371)
       const n = (k.subtareas || []).length;
-      return { id: k.id, tipo: k.tipo, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.tipo === 'sesion' ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,
+      return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.tipo === 'sesion' ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
         clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc: venc(k), grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
         fotos: (k.fotos || []).length, creada: k.creada || null };
     }).sort((a, b) => ORD[a.grupo] - ORD[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || '')));

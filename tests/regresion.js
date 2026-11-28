@@ -21440,6 +21440,29 @@
     await sinTareas();
   });
 
+  prueba('RM1', 'En la lista de Tareas del iPhone una reunión lleva el icono de reunión, no la claqueta (D-382; ya lo hacían Hoy y su hoja, D-291): lo dice el núcleo (`MESA.personal.lista()`, «reunion»), movil.js solo lo dibuja', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), c0 = M._in.CL[0].id, ss = 'ssrm1sesionestudio', rr = 'ssrm1reunionprevia';
+    const ses = (id, txt, clase) => ({ id, tipo: 'sesion', txt, fecha: '2026-10-08', hora: '10:00', cliente: c0, clientes: [c0], creada: ahora, at: ahora, sesion: { clase, visible: false, apartados: [] } });
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put(ses(ss, 'Sesión en el estudio', 'fotovideo'), ss); st.put(ses(rr, 'Reunión de arranque', 'reunion'), rr); });
+    W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+    try {
+      const l = await M.personal.lista(), a = l.find(x => x.id === ss), b = l.find(x => x.id === rr);
+      ok(a && b && a.reunion === false && b.reunion === true, 'el núcleo no dice cuál es una reunión: ' + json([a && a.reunion, b && b.reunion]));
+      ok(l.filter(x => x.tipo !== 'sesion').every(x => x.reunion === false), 'una tarea o una nota sale como reunión');
+      const GENTE = 'M16 21v-2a4 4 0 0 0-4-4H6', CLAQ = 'M20.2 6 3 11l-.9-2.4';
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await irMovil('#tareas', `#movil .tx[data-id="${rr}"]`);
+          const dib = id => { const f = W.document.querySelector(`#movil .tx[data-id="${id}"]`).closest('.tarea'); return [...f.querySelectorAll('svg path')].map(p => p.getAttribute('d')).join(' '); };
+          ok(dib(rr).includes(GENTE) && !dib(rr).includes(CLAQ), 'la reunión lleva la claqueta en Tareas');
+          ok(dib(ss).includes(CLAQ) && !dib(ss).includes(GENTE), 'la sesión no lleva la claqueta en Tareas');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
   prueba('MV62', 'Cerrar a mano una hoja donde se escribe con cambios sin guardar pregunta antes (D-271, decisión de Kevin): tocar fuera, arrastrarla, Esc o «Cancelar» la dejan abierta con «¿Descartar los cambios?»; «Seguir editando» vuelve con lo escrito; «Descartar» la cierra sin guardar nada; sin cambios se cierra como siempre. Vale para la tarea o nota y para el nombre o el texto de una sesión', async () => {
     const key = await tableroMovil(); await sinTareas();
     const id = 'tkmv62descartarloescrito', ss = 'ssmv62descartarloescrito', ahora = new W.Date().toISOString();

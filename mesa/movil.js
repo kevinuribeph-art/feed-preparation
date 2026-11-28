@@ -27,6 +27,8 @@
 
   // ---------- iconos (Lucide, ISC; un trazo) ----------
   const P = {
+    basura: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',   // Lucide trash-2 (D-388)
+    volver: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',   // Lucide undo-2 (D-388)
     casa: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     gente: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     tareas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/>',
@@ -771,6 +773,20 @@
 #movil .mv-tot .pend b{color:var(--acc-ink)}
 #movil .fila.mv-fac{min-height:56px;padding:10px 14px}#movil .lista .fila.mv-fac+.fila.mv-fac::before{left:14px}
 #movil .fila.mv-fac .t2 .roja{color:var(--red);font-weight:600}#movil .fila.mv-fac .t2 .acc{color:var(--acc-ink);font-weight:600}
+/* a row that slides to the left (D-388): it follows the finger; its buttons, only in the width it uncovers */
+#movil .mv-dzw{position:relative;overflow:hidden}
+#movil .mv-dzw>.tarea{transform:translateX(var(--dx,0px));transition:transform .32s var(--ease-m)}
+#movil .mv-dzw>.mv-dza{position:absolute;top:0;right:0;bottom:0;display:flex;width:max(0px,calc(-1 * var(--dx,0px)));overflow:hidden;transition:width .32s var(--ease-m)}
+#movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
+#movil .mv-dzw:not(.dz-on)>.mv-dza{visibility:hidden}
+#movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;touch-action:manipulation}
+#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#movil .mv-dzb.roja{background:var(--red-fijo);color:var(--on-acc)}
+#movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}
+#movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw>.tarea::before,#movil .mv-dzw+.mv-dzw>.tarea::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep)}
+@media (prefers-reduced-motion:reduce){#movil .mv-dzw>.tarea,#movil .mv-dzw>.mv-dza{transition:none}}
+/* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
+#movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800;pointer-events:auto}
 `;
   const estilo = (id, css) => { let s = D.getElementById(id); if (!s) { s = D.createElement('style'); s.id = id; D.head.appendChild(s); } s.textContent = css; };
   estilo('movil-css', MV().tokens('#movil') + '\n' + CSS_V3 + CSS_MAS);
@@ -1142,11 +1158,11 @@
     const desde = v.desde ? `Esporádico desde ${MES()[+v.desde.slice(5, 7) - 1]} ${v.desde.slice(0, 4)}` : 'Esporádico';
     let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>`;
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', 'Se crean en el escritorio.'));
-    const nT = v.tareas.filter(x => !x.hecha).length;
+    const [vn, vh] = notasConOps(v.notas, v.hechas), vt = v.tareas.filter(dzFuera), nT = vt.filter(x => !x.hecha).length;   // lo que se está guardando, ya donde va (D-388)
     const fila2 = x => tareaHTML(x, { sin: v.id, fecha: true });
-    html += sec('Tareas', nT, v.tareas.length ? `<div class="lista">${v.tareas.map(fila2).join('')}</div>` : vacio('Sin tareas', ''));
-    const hechas = v.hechas.length ? `<button type="button" class="mv-hechas" data-a="esphechas" aria-expanded="${ESP_H}">${ic(ESP_H ? 'abajo' : 'der')}Hechas <span class="num">${v.hechas.length}</span></button>${ESP_H ? `<div class="lista">${v.hechas.map(fila2).join('')}</div>` : ''}` : '';
-    html += sec('Notas', v.notas.length, (v.notas.length ? `<div class="lista">${v.notas.map(fila2).join('')}</div>` : vacio('Sin notas', '')) + hechas);
+    html += sec('Tareas', nT, vt.length ? `<div class="lista">${vt.map(fila2).join('')}</div>` : vacio('Sin tareas', ''));
+    const hechas = vh.length ? `<button type="button" class="mv-hechas" data-a="esphechas" aria-expanded="${ESP_H}">${ic(ESP_H ? 'abajo' : 'der')}Hechas <span class="num">${vh.length}</span></button>${ESP_H ? `<div class="lista">${vh.map(fila2).join('')}</div>` : ''}` : '';
+    html += sec('Notas', vn.length, (vn.length ? `<div class="lista">${vn.map(fila2).join('')}</div>` : vacio('Sin notas', '')) + hechas);
     const cb = v.cobros, fac = f => `<div class="fila mv-fac"><span class="tx"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'cobrada' ? '' : 'acc'}">${esc(f.estadoTxt)}</span></span></span></div>`;
     const tot = `<div class="mv-tot"><div><span>Cobrado</span><b class="num">${esc(cb.cobrado)}</b></div><div${cb.hayPendiente ? ' class="pend"' : ''}><span>Pendiente</span><b class="num">${esc(cb.pendiente)}</b></div></div>`;
     html += sec('Cobros', cb.n, cb.mal ? mal('No se pudieron leer los cobros.') : cb.n ? tot + `<div class="lista">${cb.facturas.map(fac).join('')}</div>` : vacio('Sin cobros', 'Se apuntan en el escritorio.'));
@@ -1357,7 +1373,7 @@
     const l0 = L.tareas, nv = RUTA.a === 'notas';
     if (!l0) return html + `<div class="titulo"><h1>Tareas</h1></div>` + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
     const NM = L.notasM || { notas: l0.filter(x => x.tipo === 'nota'), hechas: [] }, tk = l0.filter(x => x.tipo !== 'nota');
-    const conF = x => !FILTRO_T || x.clientes.includes(FILTRO_T), l = tk.filter(conF), nHoy = l.filter(x => x.grupo === 'hoy' && !x.hecha).length, nPas = l.filter(x => x.grupo === 'pasado').length;
+    const conF = x => (!FILTRO_T || x.clientes.includes(FILTRO_T)) && dzFuera(x), l = tk.filter(conF), nHoy = l.filter(x => x.grupo === 'hoy' && !x.hecha).length, nPas = l.filter(x => x.grupo === 'pasado').length;
     html += `<div class="titulo"><h1>Tareas</h1><p>${esc(plural(nHoy, 'para hoy', 'para hoy'))}${nPas ? ` · <span class="roja">${esc(plural(nPas, 'se ha pasado', 'se han pasado'))}</span>` : ''}</p></div>`;
     const nT = tk.filter(x => conF(x) && !x.hecha).length, nN = NM.notas.filter(conF).length;
     html += `<div class="seg" role="tablist" aria-label="Tareas y notas">${[['', 'Tareas', nT], ['notas', 'Notas', nN]].map(([k, t, n]) => `<button type="button" role="tab" class="${(k === 'notas') === nv ? 'on' : ''}" aria-selected="${(k === 'notas') === nv}" data-a="tvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
@@ -1367,7 +1383,7 @@
     const clis = [...new Set([...l0, ...NM.hechas].flatMap(x => x.clientes))];
     if (clis.length) html += `<div class="filtro" role="group" aria-label="Ver las tareas de"><button type="button" class="chip solo${FILTRO_T ? '' : ' on'}" data-a="tcli" data-c="" aria-pressed="${!FILTRO_T}">Todos</button>${clis.map(c => `<button type="button" class="chip${FILTRO_T === c ? ' on' : ''}" data-a="tcli" data-c="${esc(c)}" aria-pressed="${FILTRO_T === c}">${av(c)}${esc(String(nombreCli(c)).split(' ')[0])}</button>`).join('')}</div>`;
     if (nv) {
-      const ns = NM.notas.filter(conF), nh = NM.hechas.filter(conF);
+      const [ns, nh] = notasConOps(NM.notas.filter(conF), NM.hechas.filter(conF));
       html += ns.length ? `<section class="sec" style="margin-top:18px"><div class="lista">${ns.map(tareaHTML).join('')}</div></section>` : vacio('Sin notas', FILTRO_T ? 'Este cliente no tiene notas.' : 'Escribe una arriba.');
       if (nh.length) html += `<button type="button" class="mv-hechas" data-a="nothechas" aria-expanded="${NOT_H}">${ic(NOT_H ? 'abajo' : 'der')}Hechas <span class="num">${nh.length}</span></button>${NOT_H ? `<div class="lista">${nh.map(tareaHTML).join('')}</div>` : ''}`;
       return html + '</main>' + tabs('tareas');
@@ -1397,7 +1413,8 @@
     if (x.subtareas) meta.push(`${x.subtareas.hechas}/${x.subtareas.n}`);
     const titulo = nota ? String(x.txt).split('\n')[0] : x.txt;
     const casilla = nota ? `<span class="nota-ic">${ic('nota')}</span>` : `<button type="button" class="casilla" data-a="hecha" data-id="${esc(x.id)}" role="checkbox" aria-checked="${!!x.hecha}" aria-label="${esc(x.hecha ? 'Hecha: ' + titulo : 'Marcar como hecha: ' + titulo)}"${sinRed() || hop ? ' disabled' : ''}${hop ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button>`;
-    return `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span><span class="tm">${meta.join('')}</span></span></div>`;
+    const fila = `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span><span class="tm">${meta.join('')}</span></span></div>`;
+    return ses ? fila : dzFila(x, nota, titulo, fila);   // una tarea o una nota se desliza (D-388); una sesión, no
   }
   const NUEVA = { txt: '', fecha: '', cliente: '' };
   function nuevaHTML(nv) {   // nv: en Notas, una nota nueva (sin fecha ni el botón de nota)
@@ -1406,6 +1423,84 @@
       + (NUEVA.cliente ? `<div class="nueva-meta"><button type="button" class="chip" data-a="ncliente">${av(NUEVA.cliente)}${esc(nombreCli(NUEVA.cliente))}</button></div>` : '');
     return `<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : 'Nueva tarea'}" aria-label="Nueva tarea" enterkeyhint="done" autocomplete="off" value="${esc(NUEVA.txt)}"${off ? ' disabled' : ''}><button type="button" class="ib${NUEVA.fecha ? ' puesta' : ''}" data-a="nfecha" aria-label="Fecha de la tarea"${off ? ' disabled' : ''}>${ic('cal')}</button><button type="button" class="ib${NUEVA.cliente ? ' puesta' : ''}" data-a="ncliente" aria-label="Cliente de la tarea"${off ? ' disabled' : ''}>${ic('cliente')}</button><button type="button" class="ib" data-a="nnota" aria-label="Guardar como nota"${off ? ' disabled' : ''}>${ic('nota')}</button></div>`
       + (NUEVA.fecha || NUEVA.cliente ? `<div class="nueva-meta">${NUEVA.fecha ? `<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(NUEVA.fecha)]) + ' ' + corto(NUEVA.fecha))}</button>` : ''}${NUEVA.cliente ? `<button type="button" class="chip" data-a="ncliente">${av(NUEVA.cliente)}${esc(nombreCli(NUEVA.cliente))}</button>` : ''}</div>` : '');
+  }
+
+  // ---------- deslizar una fila (D-388; apple-design): una tarea o una nota, hacia la izquierda ----------
+  // En una nota, «Hecha» y «Eliminar»; en una nota hecha, «Volver a notas» y «Eliminar»; en una tarea, «Eliminar» (para darla por
+  // hecha ya tiene su casilla). La fila sigue al dedo; el gesto se decide en su primer movimiento (de lado, la fila; hacia arriba o
+  // abajo, la página, que no se toca); al soltar, se queda abierta si pasó de la mitad o se lanzó, y si no, vuelve; llegar al final
+  // no elimina: siempre hay que pulsar. Se cierra al tocar fuera (ese toque no hace nada más), al abrir otra o al desplazar la página.
+  // Con una fila abierta o un gesto en curso, lo que llega de la nube espera (como con una hoja) y un repintado la deja abierta
+  const DZ = { abierta: null, gesto: false, tragar: 0 }, DZ_B = 88;   // el ancho de cada botón
+  function dzFila(x, nota, titulo, fila) {
+    const b = (a, cls, i, t) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" data-id="${esc(x.id)}" aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
+    const bs = nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'roja', 'basura', 'Eliminar') : b('dzelim', 'roja', 'basura', 'Eliminar');
+    return `<div class="mv-dzw" data-dz="${esc(x.id)}">${fila}<div class="mv-dza">${bs}</div></div>`;
+  }
+  const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
+  const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); };
+  function dzCerrar(ya) {
+    const w = DZ.abierta; DZ.abierta = null; if (!w) return;
+    if (w.isConnected) { dzPoner(w, 0, ya || POCO.matches); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; }); }
+    if (PEND_PINTAR) setTimeout(pintarSiQuieto, ya ? 0 : 340);
+  }
+  function dzAbrir(w, ya) {
+    if (DZ.abierta && DZ.abierta !== w) dzCerrar(true);
+    DZ.abierta = w; dzPoner(w, -dzAncho(w), ya || POCO.matches); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = 0; });
+  }
+  // cada fila escucha sus toques (un oyente no pasivo solo donde hace falta, lecciones 113 y 224)
+  function armarDz(el) {
+    el.querySelectorAll('.mv-dzw:not([data-armado])').forEach(w => {
+      w.dataset.armado = ''; w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; });
+      let g = null;
+      w.addEventListener('touchstart', e => {
+        g = null; if (e.touches.length !== 1 || e.target.closest('.mv-dza')) return;
+        const t = e.touches[0]; if (t.clientX > W.innerWidth - 16 || t.clientX < 16) return;   // los bordes son del sistema (volver, adelante)
+        g = { x0: t.clientX, y0: t.clientY, d: null, base: DZ.abierta === w ? -dzAncho(w) : 0, m: [[e.timeStamp, t.clientX]] };
+      }, { passive: true });
+      w.addEventListener('touchmove', e => {
+        if (!g || e.touches.length !== 1) return;
+        const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+        if (g.d === null) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          g.d = Math.abs(dx) > Math.abs(dy) * 1.2 && (dx < 0 || g.base < 0) && !sinRed();
+          if (!g.d) { g = null; return; }
+          if (DZ.abierta && DZ.abierta !== w) dzCerrar(true);
+          DZ.gesto = true;
+        }
+        if (e.cancelable) e.preventDefault();
+        const A = dzAncho(w); let x = g.base + dx;
+        if (x > 0) x = x / 5; else if (x < -A) x = -A + (x + A) / 3;   // pasado el borde, con resistencia
+        dzPoner(w, Math.round(x), true); g.m.push([e.timeStamp, t.clientX]); while (g.m.length > 2 && e.timeStamp - g.m[0][0] > 100) g.m.shift();
+      }, { passive: false });
+      const fin = (e, cancela) => {
+        const g0 = g; g = null; if (!g0 || !g0.d) return;
+        DZ.gesto = false; DZ.tragar = performance.now();   // el clic de este gesto no abre la fila
+        const a = g0.m[0], b = g0.m[g0.m.length - 1], v = cancela || (e && e.timeStamp - b[0] > 150) ? 0 : (b[1] - a[1]) / Math.max(1, b[0] - a[0]);
+        const x = parseFloat(w.style.getPropertyValue('--dx')) || 0, A = dzAncho(w);
+        // lanzada (y no un amago) o pasada la mitad: abierta; si no, vuelve
+        if (!cancela && ((v < -0.4 && x < -24) || (v <= 0.4 && x < -A / 2))) dzAbrir(w); else { DZ.abierta = w; dzCerrar(); }
+      };
+      w.addEventListener('touchend', e => fin(e, false));
+      w.addEventListener('touchcancel', () => fin(null, true));
+    });
+  }
+  // tocar fuera de la fila abierta la cierra y ese toque no hace nada más; sus botones, sí
+  D.addEventListener('pointerdown', e => { if (!DZ.abierta || DZ.gesto) return; const w = DZ.abierta; if (w.isConnected && e.target.closest && e.target.closest('.mv-dzb') && w.contains(e.target)) return; dzCerrar(); DZ.tragar = performance.now(); }, true);
+  D.addEventListener('click', e => { if (DZ.tragar && performance.now() - DZ.tragar < 600 && !(e.target.closest && e.target.closest('.mv-dzb'))) { e.preventDefault(); e.stopPropagation(); } DZ.tragar = 0; }, true);
+  W.addEventListener('scroll', () => { if (DZ.abierta && !DZ.gesto) dzCerrar(); }, { passive: true });
+  // tras repintar, la fila abierta sigue abierta (si sigue ahí); un gesto a medias se suelta
+  function dzTrasDibujar() {
+    armarDz(raiz);
+    const w0 = DZ.abierta; DZ.gesto = false; if (!w0 || w0.isConnected) return;
+    const w = raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(w0.dataset.dz)}"]`); DZ.abierta = null;
+    if (w) dzAbrir(w, true);
+  }
+  // lo que se está guardando ya se ve donde va: eliminada, fuera; hecha o devuelta, en su lista (D-388)
+  const dzFuera = x => !enCurso(null, x.id, 'tareaEliminar');
+  function notasConOps(ns, nh) {
+    const pasa = (x, v) => { const o = enCurso(null, x.id, 'notaHecha'); return !!o && !!(o.valor && o.valor.hecha) === v; };
+    return [[...ns.filter(x => !pasa(x, true)), ...nh.filter(x => pasa(x, false))].filter(dzFuera), [...nh.filter(x => !pasa(x, false)), ...ns.filter(x => pasa(x, true))].filter(dzFuera)];
   }
 
   // ---------- las historias a pantalla completa (se pasan con el dedo o tocando a los lados) ----------
@@ -1427,7 +1522,7 @@
   const PANT = { hoy: pantHoy, clientes: pantClientes, tareas: pantTareas, cli: pantCli, esp: pantEsp, mes: pantMes, pub: pantPub, cap: pantCaptions, his: pantHistoria, ses: r => C.pantSes(r) };
   let pintando = 0, PEND_PINTAR = false;
   const esCampo = a => !!a && (/^(TEXTAREA|INPUT)$/.test(a.tagName) || a.isContentEditable);   // también el campo del ordenador (D-286)
-  const enUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && esCampo(a)) || !!raiz.querySelector('.hoja'); };
+  const enUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && esCampo(a)) || !!raiz.querySelector('.hoja') || !!DZ.abierta || DZ.gesto; };   // también una fila abierta o deslizándose (D-388)
   function pintarSiQuieto() { if (enUso()) { PEND_PINTAR = true; return; } pintar(); }   // un campo en uso no se rehace desde fuera (D-112)
   let ULT_P = '', ULT_A = '', ULT_B = '';
   async function pintar() {
@@ -1461,7 +1556,7 @@
     if (html === ULT && location.hash === ULT_H && raiz.firstChild) return;
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
     raiz.innerHTML = html; raiz.appendChild(capas); ULT = html; ULT_H = location.hash;
-    vigilarFotos(raiz); carrusel(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
+    vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
   }
   // el carrusel: deslizar con el dedo (desplazamiento nativo con imán, la inercia del iPhone), el contador y los puntos al día
@@ -1616,7 +1711,8 @@
   function aviso(msg, o = {}) {
     let t = capas.querySelector('.toast'); if (!t) { t = D.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); capas.appendChild(t); }
     t.className = 'toast' + (o.error ? ' error' : '') + (raiz.querySelector('.tabs') ? '' : ' sin-tabs');
-    t.innerHTML = `${ic(o.error ? 'alerta' : o.ok ? 'nubeok' : 'chispa', 2)}<span>${esc(msg)}</span>`;
+    t.innerHTML = `${ic(o.error ? 'alerta' : o.ok ? 'nubeok' : 'chispa', 2)}<span>${esc(msg)}</span>${o.accion ? `<button type="button" class="mv-tacc">${esc(o.accion)}</button>` : ''}`;
+    if (o.accion) { const b = t.querySelector('.mv-tacc'); b.addEventListener('click', e => { e.stopPropagation(); if (!b.isConnected || b.dataset.hecho) return; b.dataset.hecho = '1'; t.classList.remove('on'); clearTimeout(toastT); if (o.alAccion) o.alAccion(); }); }   // «Deshacer» (D-388)
     requestAnimationFrame(() => t.classList.add('on'));
     clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); }, o.ms || 4200);
   }
@@ -2022,7 +2118,7 @@
   const K_OPS = 'mesa-movil-ops';
   // los campos nuevos de la 4.38 (D-272, D-275) van en otra clave: una 4.37 que leyera la cola los quitaría como «campo no válido»
   // (fallo definitivo); así no los ve y esperan a una 4.38 (lección 228). La cola es la unión de las dos, en su orden
-  const K_OPS2 = 'mesa-movil-ops2', NUEVOS = /^(tarea(Texto|Fecha|Cliente|Detalles)|subtarea|ses[A-Z]\w*)$/;
+  const K_OPS2 = 'mesa-movil-ops2', NUEVOS = /^(tarea(Texto|Fecha|Cliente|Detalles|Eliminar|Devolver)|notaHecha|subtarea|ses[A-Z]\w*)$/;   // D-388: nota hecha, eliminar y devolver
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2)].sort((a, b) => (a.at || 0) - (b.at || 0));
   const opsGuardar = l => { const v = l.filter(x => !NUEVOS.test(x.campo)), n = l.filter(x => NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); ST.opsN = l.filter(x => x.estado !== 'nueva').length; pintarChip(); };
@@ -2059,7 +2155,7 @@
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta' })[op.campo] || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta' })[op.campo] || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha
@@ -2386,6 +2482,15 @@
   };
 
   // ---------- tareas y notas ----------
+  // lo que dan los botones de una fila deslizada (D-388): operaciones, como todo cambio; eliminar no pregunta y deja «Deshacer»
+  const dzNota = (b, v) => { const x = itemDe(b.dataset.id); dzCerrar(true); if (!x || x.tipo !== 'nota' || !!x.hecha === v) return; guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
+  C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
+  C.dzelim = async b => {
+    const x = itemDe(b.dataset.id); dzCerrar(true); if (!x || !/^(tarea|nota)$/.test(x.tipo)) return;
+    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) return pintar();   // ya no estaba
+    const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';
+    if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
+  };
   C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar({ slot: x.id, campo: 'tarea', valor: { hecha: !x.hecha }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   async function crearTarea(tipo) {
     const txt = NUEVA.txt.trim(); if (!txt) { const i = raiz.querySelector('[data-nueva]'); if (i) i.focus(); return; }

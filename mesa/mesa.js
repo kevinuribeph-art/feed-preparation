@@ -8565,7 +8565,14 @@ ${TK_FUENTES}
   const T_CAMPO = { tareaTexto: 'txt', tareaFecha: 'fecha', tareaCliente: 'cliente', tareaDetalles: 'detalles', subtarea: 'subtarea' };
   const S_CAMPO = { sesNombre: 'nombre', sesInicio: 'inicio', sesClientes: 'clientes', sesMaterial: 'material', sesTexto: 'texto', sesPregunta: 'pregunta' };   // a session's (D-275); a question's answer or checkbox (D-383)
   const subVisto = (a, c) => (c == null ? null : a === 'texto' ? { txt: c.txt } : a === 'hecha' ? { hecha: c.hecha } : a === 'quitar' ? { existe: true } : c);
+  // a note «Hecha», a task or a note deleted and given back (D-388): their own fields, read from personal.js (never a board)
+  const T_ESTADO = { notaHecha: 1, tareaEliminar: 1, tareaDevolver: 1 };
   async function valorAsync(op) {
+    if (op && T_ESTADO[op.campo]) {
+      const r = M.personal ? await M.personal.valor(op.slot) : null;
+      if (op.campo === 'notaHecha') return r && r.tipo === 'nota' ? { v: { hecha: !!r.hecha } } : { error: 'no existe' };
+      return { v: r ? { existe: true } : (op.campo === 'tareaDevolver' ? { existe: false } : null) };
+    }
     if (op && op.campo === 'tarea') { const r = M.personal ? await M.personal.valor(op.slot) : null; return r ? { v: { hecha: !!r.hecha } } : { error: 'no existe' }; }
     if (op && S_CAMPO[op.campo]) { if (!M.sesiones || !M.sesiones.movil) return { error: 'sin sesiones' }; return M.sesiones.movil.campo(op.slot, S_CAMPO[op.campo], op.valor); }
     if (op && T_CAMPO[op.campo]) {
@@ -8621,6 +8628,14 @@ ${TK_FUENTES}
       if (!M.personal || !M.personal.editar) return { error: 'sin tareas' };
       const r = await M.personal.editar(op.slot, T_CAMPO[op.campo], op.valor);
       return r && r.ok ? { ok: true, avisos: [] } : { error: locked ? 'sin turno' : (r && r.error) || 'no se pudo guardar' };
+    }
+    if (op && T_ESTADO[op.campo]) {   // D-388: with personal.js's rules, written at once
+      if (!M.personal) return { error: 'sin tareas' };
+      const no = e => ({ error: locked ? 'sin turno' : e });
+      if (op.campo === 'notaHecha') return (await M.personal.notaHecha(op.slot, !!(op.valor && op.valor.hecha))) ? { ok: true, avisos: [] } : no('no se pudo guardar');
+      if (op.campo === 'tareaEliminar') { const r = await M.personal.valor(op.slot); if (!r) return { ok: true, avisos: [] }; if (!/^(tarea|nota)$/.test(r.tipo)) return { error: 'solo una tarea o una nota' }; return (await M.personal.borrar(op.slot)) ? { ok: true, avisos: [] } : no('no se pudo eliminar'); }
+      const rec = op.valor && op.valor.rec; if (!rec || rec.id !== op.slot) return { error: 'nada que devolver' };
+      return (await M.personal.devolver(rec)) ? { ok: true, avisos: [] } : no('no se pudo devolver');
     }
     if (op && (op.campo === 'tarea' || op.campo === 'tareaNueva')) {   // a task or a note (personal.js, D-180): its own store, written at once
       if (!M.personal) return { error: 'sin tareas' };
@@ -8681,7 +8696,9 @@ ${TK_FUENTES}
   // value Kevin wants: done (nothing to write). Without what he saw, nothing (only forzar writes blind).
   const mismo = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (typeof a === 'string' && typeof b === 'string' && sameDate(a, b));
   function finalDe(op, a) {   // what the field would hold once applied, to tell «the Mac did the same»
-    if (op.campo === 'tarea') return { hecha: !!(op.valor && op.valor.hecha) };
+    if (op.campo === 'tarea' || op.campo === 'notaHecha') return { hecha: !!(op.valor && op.valor.hecha) };
+    if (op.campo === 'tareaEliminar') return null;   // gone already: done (D-388)
+    if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';
     if (op.campo === 'sesNombre') return String(op.valor ?? '').replace(/\s*\n\s*/g, ' ').trim();
     if (op.campo === 'sesInicio') { const o = op.valor || {}; return o.fecha ? { fecha: o.fecha, hora: o.hora || '' } : a && a.v ? { fecha: '', hora: a.v.hora || '' } : undefined; }   // without a date the hour stays

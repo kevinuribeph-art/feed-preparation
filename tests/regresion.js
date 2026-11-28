@@ -21948,6 +21948,72 @@
     });
     await sinTareas();
   });
+  prueba('MV65', 'Deslizar una fila del iPhone (D-388): en una nota, «Hecha» y «Eliminar»; en una nota hecha, «Volver a notas» y «Eliminar»; en una tarea, «Eliminar»; se decide en el primer movimiento (de arriba abajo no la mueve ni frena la página; desde el borde, nada); suelta corta vuelve; tocar fuera la cierra sin hacer nada más; un repintado de la nube espera; eliminar no pregunta y deja «Deshacer», que la devuelve; todo por operaciones', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), hoyD = M._in.hoy();
+    const R = [
+      { id: 'tkmv65tarea0001', tipo: 'tarea', txt: 'Tarea que se elimina MV65', fecha: hoyD, detalles: 'con sus detalles', creada: ahora, at: ahora },
+      { id: 'ntmv65nota00001', tipo: 'nota', txt: 'Nota que se da por hecha MV65', creada: '2026-09-01T09:00:00.000Z', at: ahora },
+      { id: 'ntmv65nota00002', tipo: 'nota', txt: 'Otra nota MV65', creada: '2026-09-02T09:00:00.000Z', at: ahora }
+    ];
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        await M.movil.releer(); await irMovil('#tareas/notas', '#movil .mv-dzw[data-dz="ntmv65nota00001"]');
+        const w = id => W.document.querySelector(`#movil .mv-dzw[data-dz="${id}"]`), dx = id => parseFloat(w(id).style.getPropertyValue('--dx')) || 0;
+        const botones = id => [...w(id).querySelectorAll('.mv-dzb')].map(b => b.textContent.trim());
+        const desliza = (id, ddx, ddy = 0, x0) => { const f = w(id).querySelector('.tarea'), r = f.getBoundingClientRect(), x = x0 != null ? x0 : r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); let pre = null; for (let k = 1; k <= 4; k++) { const e = toqueMv(f, 'touchmove', x + ddx * k / 4, y + ddy * k / 4); if (pre === null) pre = e.defaultPrevented; } toqueMv(f, 'touchend', x + ddx, y + ddy); return pre; };
+        const despacio = async (id, ddx) => { const f = w(id).querySelector('.tarea'), r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) { await espera(40); toqueMv(f, 'touchmove', x + ddx * k / 4, y); } await espera(220); toqueMv(f, 'touchend', x + ddx, y); };   // soltada parada: sin lanzamiento
+        igual(botones('ntmv65nota00001'), ['Hecha', 'Eliminar'], 'los botones de una nota');
+        ok(W.getComputedStyle(w('ntmv65nota00001').querySelector('.mv-dza')).visibility === 'hidden', 'los botones se ven sin deslizar');
+        // de arriba abajo: la fila no se mueve y la página sí puede
+        const pv = desliza('ntmv65nota00001', -6, 80); ok(!pv && dx('ntmv65nota00001') === 0, 'un gesto vertical movió la fila o frenó la página');
+        // desde el borde: nada (es del sistema)
+        desliza('ntmv65nota00001', -150, 0, 6); igual(dx('ntmv65nota00001'), 0, 'desde el borde se abrió');
+        // corta: vuelve; larga: se queda abierta, con sus dos botones a la vista
+        await despacio('ntmv65nota00001', -40); await espera(60); igual(dx('ntmv65nota00001'), 0, 'corta y despacio no volvió');
+        await despacio('ntmv65nota00001', -120); await espera(60); igual(dx('ntmv65nota00001'), -176, 'pasada la mitad, despacio, no quedó abierta');
+        await despacio('ntmv65nota00001', 60); await espera(60); igual(dx('ntmv65nota00001'), -176, 'abierta, un poco a la derecha la cerró');
+        await despacio('ntmv65nota00001', 100); await espera(60); igual(dx('ntmv65nota00001'), 0, 'abierta, pasada la mitad a la derecha, no se cerró');
+        ok(desliza('ntmv65nota00001', -150) === true, 'deslizar de lado no frenó la página'); await espera(60);
+        igual(dx('ntmv65nota00001'), -176, 'no quedó abierta del ancho de sus botones');
+        ok(W.getComputedStyle(w('ntmv65nota00001').querySelector('.mv-dza')).visibility === 'visible', 'sus botones no se ven');
+        // un repintado (la nube) espera con una fila abierta
+        const nodo = w('ntmv65nota00001'); await M.movil.releer(); await espera(60);
+        ok(w('ntmv65nota00001') === nodo && dx('ntmv65nota00001') === -176, 'el repintado cerró la fila');
+        // abrir otra cierra la primera
+        desliza('ntmv65nota00002', -150); await espera(60); ok(dx('ntmv65nota00001') === 0 && dx('ntmv65nota00002') === -176, 'abrir otra no cerró la primera');
+        // tocar fuera la cierra y no abre nada
+        const otro = W.document.querySelector('#movil [data-a="tver"][data-id="ntmv65nota00001"]');
+        otro.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); otro.click(); await espera(400);
+        ok(dx('ntmv65nota00002') === 0 && !W.document.querySelector('#movil .hoja.on'), 'tocar fuera no la cerró o abrió la nota');
+        // «Hecha»: una operación; baja a «Hechas»
+        desliza('ntmv65nota00001', -150); await espera(60); sinAviso();
+        w('ntmv65nota00001').querySelector('[data-a="dzhecha"]').click();
+        await hasta(async () => !!(await M._in.idbGet('tareas', 'ntmv65nota00001')).hecha && /Guardado/.test(avisoCara()), 15000, '«Hecha»');
+        await hasta(() => W.document.querySelector('#movil [data-a="nothechas"]'), 4000, '«Hechas»'); clicCara('#movil [data-a="nothechas"]');
+        await hasta(() => w('ntmv65nota00001'), 3000, 'la nota en «Hechas»');
+        igual(botones('ntmv65nota00001'), ['Volver a notas', 'Eliminar'], 'los botones de una nota hecha');
+        desliza('ntmv65nota00001', -150); await espera(60); sinAviso(); w('ntmv65nota00001').querySelector('[data-a="dzvolver"]').click();
+        await hasta(async () => !(await M._in.idbGet('tareas', 'ntmv65nota00001')).hecha && /Guardado/.test(avisoCara()), 15000, '«Volver a notas»');
+        // una tarea: solo «Eliminar»; no pregunta, deja «Deshacer» y la devuelve entera
+        await irMovil('#tareas', '#movil .mv-dzw[data-dz="tkmv65tarea0001"]');
+        igual(botones('tkmv65tarea0001'), ['Eliminar'], 'los botones de una tarea');
+        desliza('tkmv65tarea0001', -150); await espera(60); igual(dx('tkmv65tarea0001'), -88, 'la tarea no quedó abierta');
+        sinAviso(); w('tkmv65tarea0001').querySelector('[data-a="dzelim"]').click();
+        ok(!W.document.querySelector('#movil .hoja.on'), 'eliminar preguntó');
+        await hasta(async () => !(await M._in.idbGet('tareas', 'tkmv65tarea0001')) && /Tarea eliminada/.test(avisoCara()), 15000, 'eliminar');
+        ok(!w('tkmv65tarea0001'), 'la tarea sigue en la lista');
+        const des = W.document.querySelector('#movil .toast.on .mv-tacc'); ok(des && des.textContent === 'Deshacer', 'sin «Deshacer»');
+        des.click();
+        await hasta(async () => { const r = await M._in.idbGet('tareas', 'tkmv65tarea0001'); return r && r.txt === R[0].txt && r.detalles === 'con sus detalles' && r.fecha === hoyD; }, 15000, '«Deshacer» no la devolvió entera');
+        await hasta(() => w('tkmv65tarea0001'), 6000, 'la tarea devuelta no sale');
+        ok(!W.localStorage.getItem('mesa-movil-ops') || !JSON.parse(W.localStorage.getItem('mesa-movil-ops')).some(o => /^(notaHecha|tareaEliminar|tareaDevolver)$/.test(o.campo)), 'una operación nueva fue a la cola que lee una versión anterior');
+      } finally { await C.fin(); }
+    });
+    await sinTareas();
+  });
   prueba('MV63', 'Esporádicos en el iPhone (D-386): en «Clientes», «Mensuales · N» y «Esporádicos · N» sin apilar historial, cada uno con su próxima cita; su página en #esp/<id>, en una columna y de lo mismo que la del Mac (el núcleo): Agenda (Próximas · Sin fecha · Pasadas), Tareas y Notas sin su propio nombre, «Hechas · N» plegado, Cobros para leer; mirar no escribe; «+ Nuevo» crea una tarea suya por la cola y una cita abre su hoja', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00'); const key = M.status().key;
     try {

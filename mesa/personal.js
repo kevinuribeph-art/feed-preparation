@@ -1822,6 +1822,8 @@
     nuevoId: tipo => nuevoId(tipo === 'nota' ? 'nt' : tipo === 'sub' ? 'st' : 'tk'),   // a task's id before it is made (the iPhone's operation, D-267); a subtask's (D-272)
     campo: (id, campo, sid) => campoTarea(id, campo, sid), editar: (id, campo, v) => editarTarea(id, campo, v),   // the iPhone edits field by field (D-272)
     tareas: async () => { await leer(); return vivos().map(copia); },
+    // «Deshacer» de lo eliminado en el iPhone (D-388): la tarea o la nota tal como era, si no está ya
+    devolver: async rec => { await cargarTK(); if (!rec || typeof rec.id !== 'string' || !/^(tk|nt)[a-z0-9]{6,40}$/.test(rec.id) || !/^(tarea|nota)$/.test(rec.tipo) || TK.has(rec.id)) return false; return !!(await hacer([{ id: rec.id, despues: { ...rec, at: ahoraISO() } }])); },
     tarea: o => nuevaTarea(o), hecha: (id, v = true) => marcar(id, v), borrar, deshacer: () => deshacer(false), rehacer: () => deshacer(true),
     // the newest step, for the board's ⌘Z (D-373): only a move made in the calendar of that client (cli)
     mover, moverEnt, ultimo: (re, cli) => { const p = re ? H.r[H.r.length - 1] : H.u[H.u.length - 1]; return p && cli && p.cli === cli ? (re ? p.ut : p.n) || 0 : 0; },

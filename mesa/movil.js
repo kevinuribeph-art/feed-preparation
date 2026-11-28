@@ -990,7 +990,7 @@
     } catch (e) { L.error.clientes = 'No se pudo leer los clientes.'; }
   }
   async function leerTareas() {
-    try { L.tareas = await M.personal.lista(); TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
+    try { L.tareas = await M.personal.lista(); L.notasM = M.personal.notasMovil ? await M.personal.notasMovil() : null; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
     catch (e) { L.error.tareas = 'No se pudo leer las tareas.'; }
   }
   async function leerMes(key) {
@@ -1349,17 +1349,29 @@
 
   // ---------- Tareas ----------
   let FILTRO_T = '';
+  // «Tareas N · Notas N» (D-387): dos vistas de la misma pestaña, como «Mensuales · Esporádicos»; se entra en Tareas (#tareas) y
+  // Notas es #tareas/notas, sin apilar. Las notas, con su cliente, y al final «Hechas · N» plegado (D-385). Lo cuenta el núcleo
+  let NOT_H = false;   // «Hechas · N» de Notas: plegado al entrar
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
-    const l0 = L.tareas;
+    const l0 = L.tareas, nv = RUTA.a === 'notas';
     if (!l0) return html + `<div class="titulo"><h1>Tareas</h1></div>` + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
-    const l = l0.filter(x => !FILTRO_T || x.clientes.includes(FILTRO_T)), nHoy = l.filter(x => x.grupo === 'hoy' && !x.hecha).length, nPas = l.filter(x => x.grupo === 'pasado').length;
+    const NM = L.notasM || { notas: l0.filter(x => x.tipo === 'nota'), hechas: [] }, tk = l0.filter(x => x.tipo !== 'nota');
+    const conF = x => !FILTRO_T || x.clientes.includes(FILTRO_T), l = tk.filter(conF), nHoy = l.filter(x => x.grupo === 'hoy' && !x.hecha).length, nPas = l.filter(x => x.grupo === 'pasado').length;
     html += `<div class="titulo"><h1>Tareas</h1><p>${esc(plural(nHoy, 'para hoy', 'para hoy'))}${nPas ? ` · <span class="roja">${esc(plural(nPas, 'se ha pasado', 'se han pasado'))}</span>` : ''}</p></div>`;
-    html += nuevaHTML();
-    const nuevas = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'tareaNueva');   // las que se están creando, ya a la vista
+    const nT = tk.filter(x => conF(x) && !x.hecha).length, nN = NM.notas.filter(conF).length;
+    html += `<div class="seg" role="tablist" aria-label="Tareas y notas">${[['', 'Tareas', nT], ['notas', 'Notas', nN]].map(([k, t, n]) => `<button type="button" role="tab" class="${(k === 'notas') === nv ? 'on' : ''}" aria-selected="${(k === 'notas') === nv}" data-a="tvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
+    html += nuevaHTML(nv);
+    const nuevas = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'tareaNueva' && (o.valor.tipo === 'nota') === nv);   // las que se están creando, ya a la vista
     if (nuevas.length) html += `<div class="lista" style="margin-top:14px">${nuevas.map(o => `<div class="tarea mv-nueva">${GIRA}<span class="tx"><span class="tt">${esc(String(o.valor.txt).split('\n')[0])}</span><span class="tm">${o.valor.tipo === 'nota' ? 'Nota' : 'Tarea'} · guardando</span></span></div>`).join('')}</div>`;
-    const clis = [...new Set(l0.flatMap(x => x.clientes))];
+    const clis = [...new Set([...l0, ...NM.hechas].flatMap(x => x.clientes))];
     if (clis.length) html += `<div class="filtro" role="group" aria-label="Ver las tareas de"><button type="button" class="chip solo${FILTRO_T ? '' : ' on'}" data-a="tcli" data-c="" aria-pressed="${!FILTRO_T}">Todos</button>${clis.map(c => `<button type="button" class="chip${FILTRO_T === c ? ' on' : ''}" data-a="tcli" data-c="${esc(c)}" aria-pressed="${FILTRO_T === c}">${av(c)}${esc(String(nombreCli(c)).split(' ')[0])}</button>`).join('')}</div>`;
+    if (nv) {
+      const ns = NM.notas.filter(conF), nh = NM.hechas.filter(conF);
+      html += ns.length ? `<section class="sec" style="margin-top:18px"><div class="lista">${ns.map(tareaHTML).join('')}</div></section>` : vacio('Sin notas', FILTRO_T ? 'Este cliente no tiene notas.' : 'Escribe una arriba.');
+      if (nh.length) html += `<button type="button" class="mv-hechas" data-a="nothechas" aria-expanded="${NOT_H}">${ic(NOT_H ? 'abajo' : 'der')}Hechas <span class="num">${nh.length}</span></button>${NOT_H ? `<div class="lista">${nh.map(tareaHTML).join('')}</div>` : ''}`;
+      return html + '</main>' + tabs('tareas');
+    }
     const G = [['pasado', 'Se ha pasado'], ['hoy', 'Hoy'], ['man', 'Mañana'], ['despues', 'Más adelante'], ['sinfecha', 'Sin fecha']];
     let alguno = false;
     G.forEach(([k, t], i) => { const g = l.filter(x => x.grupo === k); if (!g.length) return; alguno = true; html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t}</h2></div><div class="lista">${g.map(tareaHTML).join('')}</div></section>`; });
@@ -1388,8 +1400,10 @@
     return `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span><span class="tm">${meta.join('')}</span></span></div>`;
   }
   const NUEVA = { txt: '', fecha: '', cliente: '' };
-  function nuevaHTML() {
+  function nuevaHTML(nv) {   // nv: en Notas, una nota nueva (sin fecha ni el botón de nota)
     const off = sinRed();
+    if (nv) return `<div class="nueva"><input type="text" data-nueva data-nota placeholder="${off ? 'Sin conexión: no se puede crear' : 'Nueva nota'}" aria-label="Nueva nota" enterkeyhint="done" autocomplete="off" value="${esc(NUEVA.txt)}"${off ? ' disabled' : ''}><button type="button" class="ib${NUEVA.cliente ? ' puesta' : ''}" data-a="ncliente" aria-label="Cliente de la nota"${off ? ' disabled' : ''}>${ic('cliente')}</button></div>`
+      + (NUEVA.cliente ? `<div class="nueva-meta"><button type="button" class="chip" data-a="ncliente">${av(NUEVA.cliente)}${esc(nombreCli(NUEVA.cliente))}</button></div>` : '');
     return `<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : 'Nueva tarea'}" aria-label="Nueva tarea" enterkeyhint="done" autocomplete="off" value="${esc(NUEVA.txt)}"${off ? ' disabled' : ''}><button type="button" class="ib${NUEVA.fecha ? ' puesta' : ''}" data-a="nfecha" aria-label="Fecha de la tarea"${off ? ' disabled' : ''}>${ic('cal')}</button><button type="button" class="ib${NUEVA.cliente ? ' puesta' : ''}" data-a="ncliente" aria-label="Cliente de la tarea"${off ? ' disabled' : ''}>${ic('cliente')}</button><button type="button" class="ib" data-a="nnota" aria-label="Guardar como nota"${off ? ' disabled' : ''}>${ic('nota')}</button></div>`
       + (NUEVA.fecha || NUEVA.cliente ? `<div class="nueva-meta">${NUEVA.fecha ? `<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(NUEVA.fecha)]) + ' ' + corto(NUEVA.fecha))}</button>` : ''}${NUEVA.cliente ? `<button type="button" class="chip" data-a="ncliente">${av(NUEVA.cliente)}${esc(nombreCli(NUEVA.cliente))}</button>` : ''}</div>` : '');
   }
@@ -1421,6 +1435,7 @@
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba
     const entra = r.p === 'ses' && (ULT_P !== 'ses' || ULT_A !== r.a);   // una sesión, al entrar en ella: plegada y leída otra vez (D-275)
     const entraCli = r.p === 'cli' && (ULT_P !== 'cli' || ULT_A !== r.a);
+    if (r.p === 'tareas' && ULT_P !== 'tareas') NOT_H = false;   // «Hechas» de Notas, plegado al entrar en la pestaña (D-387)
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
     // al abrir una publicación, o al volver al mes, lo que dijo el cliente se lee otra vez (D-365); al cambiar de tablero, lo lee leerMes
@@ -1872,6 +1887,8 @@
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
       case 'tcli': FILTRO_T = b.dataset.c || ''; return pintar();
       case 'cvista': { const v = b.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
+      case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)
+      case 'nothechas': NOT_H = !NOT_H; pintar(); { const t = raiz.querySelector('[data-a="nothechas"]'); if (t) t.focus({ preventScroll: true }); } return;
       case 'esphechas': ESP_H = !ESP_H; pintar(); { const t = raiz.querySelector('[data-a="esphechas"]'); if (t) t.focus({ preventScroll: true }); } return;
       case 'tver': {   // una sesión abre su pantalla (D-275); una tarea o una nota, su hoja
         const id = b.dataset.id, x = itemDe(id), hi = L.hoy && (L.hoy.items || []).find(i => i.k && i.k.id === id);
@@ -2378,7 +2395,7 @@
     await g;
   }
   C.nnota = () => crearTarea('nota');
-  raiz.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-nueva]')) { e.preventDefault(); crearTarea('tarea'); } });
+  raiz.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-nueva]')) { e.preventDefault(); crearTarea(e.target.matches('[data-nota]') ? 'nota' : 'tarea'); } });
   C.nfecha = () => {
     let mes = (NUEVA.fecha || hoy()).slice(0, 7), sel = NUEVA.fecha || '';
     const pinta = () => `<h2>Fecha de la tarea</h2>${calendarioHTML(sel, mes, null, { pie: `<button type="button" class="lnk" data-a2="sin"${sel ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-a2="hoy">Hoy</button>` })}<div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`;

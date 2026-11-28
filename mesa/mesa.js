@@ -3537,7 +3537,7 @@ ${TK_FUENTES}
   function elegirTema(v) { if (!['claro', 'oscuro', 'sistema'].includes(v)) return; try { localStorage.setItem(LS_TEMA, v); temaMem = null; } catch (e) { temaMem = v; } ponerTema(); }
   const alSistema = () => { if (temaElegido() === 'sistema') ponerTema(); };
   if (temaMQ && temaMQ.addEventListener) temaMQ.addEventListener('change', alSistema);
-  if (!MOVIL) window.addEventListener('storage', e => { if (e.key === LS_TEMA) ponerTema(); });
+  if (!MOVIL) window.addEventListener('storage', e => { if (e.key === LS_TEMA) { temaMem = null; ponerTema(); } });
   // «Tema» at the foot of the logo's menu (D-381): three buttons together, each with its icon, the chosen one marked (raised, not
   // only by colour); a group that ↑ ↓ cross as one stop (on the chosen one) and ← → walk; choosing doesn't close the menu
   const IC_TEMA = {
@@ -7642,7 +7642,7 @@ ${TK_FUENTES}
       let v = mesSinAcento(t), o = null;
       for (const n of todos) {
         n.re.lastIndex = 0;
-        if (n.mio) v = v.replace(n.re, (m, a) => a + ' '.repeat(m.length - a.length));
+        if (n.mio) { let m; while ((m = n.re.exec(v))) { const i = m.index + m[1].length, f = m.index + m[0].length; v = v.slice(0, i) + ' '.repeat(f - i) + v.slice(f); n.re.lastIndex = Math.max(f - 1, m.index + 1); } }   // the next one may start right after it
         else if (n.re.test(v)) { o = n; break; }
       }
       if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesNombre(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`);

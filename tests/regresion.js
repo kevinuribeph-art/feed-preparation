@@ -9857,6 +9857,8 @@
       proto.setItem = function (k, v) { if (k === 'mesa-tema') throw new W.DOMException('lleno', 'QuotaExceededError'); return s0.call(this, k, v); };
       M._in.tema.elegir('oscuro'); igual([h.dataset.theme, M._in.tema.elegido()], ['dark', 'oscuro'], 'sin poder guardar, el tema no cambia');
       M._in.tema.elegir('claro'); igual([h.dataset.theme || '', M._in.tema.elegido()], ['', 'claro'], 'sin poder guardar, no vuelve a claro');
+      proto.setItem = s0; W.localStorage.setItem('mesa-tema', 'oscuro'); W.dispatchEvent(new W.StorageEvent('storage', { key: 'mesa-tema', newValue: 'oscuro' }));
+      igual(h.dataset.theme, 'dark', 'tras no poder guardar, ya no sigue a otra pestaña que sí guardó');
     } finally {
       proto.setItem = s0; M._test.temaSistema(null);
       if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
@@ -13358,14 +13360,22 @@
       k = await rec(t.id); ok(!k.hecha && !(k.subtareas || []).length, '⌘Z tras «[x] » deja la tarea hecha o la subtarea: ' + json([k.hecha, k.subtareas]));
       ok(!ppCard().classList.contains('hecha') && !ppCard().querySelector('.pp-ch [data-pp="ck"]').checked, 'la tarjeta sigue enseñando la tarea hecha');
       ppTecla('Escape'); ppTecla('Escape'); await espera(250);
-      // b «[] » en una tarea hecha (con una subtarea hecha) la abre; su ⌘Z la deja hecha otra vez
-      const t5 = await M.personal.tarea({ txt: 'Archivar', fecha: '2026-10-03' });
-      await M.personal.editar(t5.id, 'subtarea', { sid: M.personal.nuevoId('sub'), accion: 'nueva', txt: 'Hecha ya', hecha: true });
-      ok((await rec(t5.id)).hecha, 'la tarea de partida no está hecha'); await M.personal.render();
+      // b «[] » en una tarea hecha a mano la abre; su ⌘Z la deja hecha otra vez, con su misma hora
+      const t5 = await M.personal.tarea({ txt: 'Archivar', fecha: '2026-10-03' }); await M.personal.hecha(t5.id, true);
+      const h5 = (await rec(t5.id)).hecha; ok(h5, 'la tarea de partida no está hecha'); await M.personal.render();
       await marca(t5, '[] ');
       ok(!(await rec(t5.id)).hecha, '«[] » sobre «Baterías» no abre la tarea hecha');
       naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
-      k = await rec(t5.id); ok(k.hecha && k.subtareas.length === 1, '⌘Z tras «[] » no deja la tarea hecha como estaba: ' + json([k.hecha, k.subtareas]));
+      k = await rec(t5.id); ok(k.hecha === h5 && !(k.subtareas || []).length, '⌘Z tras «[] » no deja la tarea hecha como estaba: ' + json([h5, k.hecha, k.subtareas]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // b2 marcada a mano después de la casilla: su ⌘Z quita la subtarea y no esa marca (ronda 2)
+      const t6 = await M.personal.tarea({ txt: 'Revisar luces', fecha: '2026-10-03' }); await M.personal.render();
+      await marca(t6, '[] ');
+      ppCard().querySelector('.pp-ch [data-pp="ck"]').click(); await espera(250);
+      ok((await rec(t6.id)).hecha, 'la casilla de la tarea no la marca');
+      const st6 = [...ppCard().querySelectorAll('.pp-csub .pp-cst')].pop(); st6.focus();
+      naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
+      k = await rec(t6.id); ok(k.hecha && !(k.subtareas || []).length, 'el ⌘Z de la casilla quitó la marca puesta a mano después: ' + json([k.hecha, k.subtareas]));
       ppTecla('Escape'); ppTecla('Escape'); await espera(250);
       // c «/» › «Tarea» con una subtarea marcada antes del título: nace hecha
       const nota = await M.personal.tarea({ tipo: 'nota', txt: 'Ideas' }); await M.personal.render();
@@ -13380,6 +13390,17 @@
       const tt = ppCard().querySelector('[data-pp="ct"]'); tt.focus(); tt.textContent = 'Con su subtarea'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(600);
       const nueva = (await M.personal.tareas()).find(x => x.txt === 'Con su subtarea');
       ok((await M.personal.tareas()).length === n0 + 1 && nueva && nueva.hecha && nueva.subtareas && nueva.subtareas.every(x => x.hecha), 'la tarea nueva con todas sus subtareas marcadas no nace hecha: ' + json(nueva));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // c2 marcada a mano con una subtarea pendiente: nace hecha y la subtarea sigue pendiente (ronda 2)
+      ppRaton(q(`.pp-pt[data-nid="${nota.id}"]`), 'click', 1); await espera(40);
+      cn = ppCard().querySelector('[data-pp="cn"]'); ppRaton(cn, 'click', 2); ppRaton(cn, 'dblclick', 2); await espera(40);
+      cn = ppCard().querySelector('[data-pp="cn"]'); cn.focus(); naFin(cn); await naEscribe(cn, '\n/tarea'); naTecla(cn, 'Enter'); await espera(260);
+      ppRaton(ppCard().querySelector('[data-pp="cmas"]'), 'click', 1); await espera(40);
+      const i2 = D.activeElement; i2.value = 'Pilas'; i2.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      ppCard().querySelector('.pp-ch [data-pp="ck"]').click(); await espera(60);
+      const tt2 = ppCard().querySelector('[data-pp="ct"]'); tt2.focus(); tt2.textContent = 'Marcada a mano'; tt2.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(600);
+      const n2 = (await M.personal.tareas()).find(x => x.txt === 'Marcada a mano');
+      ok(n2 && n2.hecha && n2.subtareas && n2.subtareas.length === 1 && !n2.subtareas[0].hecha, 'la tarea nueva marcada a mano con una pendiente no nace hecha: ' + json(n2));
       ppTecla('Escape'); ppTecla('Escape'); await espera(250);
     } finally { paginaCerrada(); await sinTareas(); }
   });
@@ -18145,6 +18166,8 @@
     // un esporádico que se mira a sí mismo (no está en la lista de clientes, A55-54) y un @ propio con punto
     ok(!mira('esp-nl1', 'Lucas Ríos y @lucas.rios', [], { id: 'esp-nl1', name: 'Lucas Ríos', handle: '@lucas.rios' }).length, 'su propio nombre o su @ cuentan como otro cliente');
     ok(mira('esp-nl1', `Lucas Ríos con ${NOMBRE}`, [], { id: 'esp-nl1', name: 'Lucas Ríos' }).length === 1, 'un esporádico no ve el nombre entero de un mensual');
+    // su nombre dos veces seguidas, también si empieza por un signo, se tapa entero (ronda 2)
+    ok(!mira('esp-nl1b', '(azul)(azul) y (Azul)', ['Azul'], { id: 'esp-nl1b', name: '(Azul)' }).length && mira('esp-nl1b', '(azul) y azul', ['Azul'], { id: 'esp-nl1b', name: '(Azul)' }).length === 1, 'su nombre pegado dos veces deja ver el otro que lleva dentro');
   });
 
   prueba('WB1', 'Web del cliente (D-241): sin proyecto, nada en la barra; con proyecto y sin sesión, «Web del cliente», que abre su diálogo de entrar; en «Vista cliente», nada', async () => {

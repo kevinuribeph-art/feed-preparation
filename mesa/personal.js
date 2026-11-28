@@ -1004,6 +1004,7 @@
     const f = nuevaSub(null, { txt: o.txt, hecha: o.hecha }); if (!f) return;
     const r = TK.get(CARD.id); CARD.subPend = { f, v: f.querySelector('.pp-cst').value, deshacer: o.deshacer, hecha: (r && r.hecha) || null };   // hecha: as it was, for its ⌘Z (D-380)
     barraEd(); if (o.txt.trim()) guardarCard(false);
+    const r2 = TK.get(CARD.id); CARD.subPend.tras = (r2 && r2.hecha) || null;   // as that subtask left it: its ⌘Z gives it back only if nothing changed it since
   }
   function pegarSubs(l) {                      // «[] » lines pasted in «Detalles»: subtasks, after the others
     for (const x of l) if (x.txt.trim()) nuevaSub(null, { txt: x.txt, hecha: x.hecha, foco: false });
@@ -1013,9 +1014,10 @@
     const p = CARD && CARD.subPend; if (!p) return false;
     CARD.subPend = null;
     if (!p.f.isConnected) return false;
+    const r0 = TK.get(CARD.id), igual = ((r0 && r0.hecha) || null) === p.tras;   // marked or unmarked by hand since: that stays
     p.f.remove(); barraEd();
     p.deshacer(); guardarCard(false);
-    const id = CARD.id;   // the task closed or opened by that subtask goes back as it was, in the same step of ⌘Z (D-380)
+    const id = CARD.id; if (!igual) return true;   // the task closed or opened by that subtask goes back as it was, in the same step of ⌘Z (D-380)
     cambiar(id, x => { if ((x.hecha || null) === p.hecha) return null; if (p.hecha) x.hecha = p.hecha; else delete x.hecha; return x; }, 'card:' + id).then(r => { if (r) { pintar(); cabCard(); } });
     return true;
   }
@@ -1273,7 +1275,7 @@
       if (!txt) return;
       const cd = ov.querySelector('[data-pp="cd"]'), subs = [...ov.querySelectorAll('.pp-csub')].map(f => { const i = f.querySelector('.pp-cst'), c = f.querySelector('.pp-ck'); return i && i.value.trim() ? { id: nuevoId('st'), txt: i.value.trim(), ...(c.checked ? { hecha: true } : {}) } : null; }).filter(Boolean);
       const n = copia(r); n.txt = txt; n.at = ahoraISO(); const det = cd ? cd.textContent.replace(/^\s*\n|\s+$/g, '') : ''; if (det) n.detalles = det; if (subs.length) n.subtareas = subs;
-      cierreSubs({ subtareas: [] }, n);   // all its subtasks marked: made done (D-380)
+      if (!n.hecha) cierreSubs({ subtareas: [] }, n);   // all its subtasks marked: made done (D-380); marked by hand, it stays so
       TK.delete(id); CARD.cmdVolver = null;
       ov.querySelectorAll('.pp-csub[data-nueva]').forEach((f, i) => { const s = subs[i]; if (s) { delete f.dataset.nueva; f.dataset.sid = s.id; f.querySelectorAll('[data-sid]').forEach(x => { x.dataset.sid = s.id; }); } });
       hacer([{ id, despues: n }]).then(() => pintar());

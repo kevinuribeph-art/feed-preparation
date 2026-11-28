@@ -11,7 +11,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.26';   // 1.26: a task's hour, kept, shown and sorted (D-384); a note «Hecha», «Eliminar» with «Deshacer» (D-385). 1.25: a task closes with its subtasks, the count at the card's foot (D-380); a meeting in the phone's list (D-382); no theme switch in the header (D-381). 1.24: a sporadic client's task or note with its eye; its «Vista cliente»; what its web sends (espWeb); the propio nodes keep what they are (D-378). 1.23: a sporadic client's page in the place of the page, «Mensuales · Esporádicos» and the page remembered by this tab, the tasks' list of one client, a note's draft (D-377).   // 1.22: an invoice's amount with its IVA (D-374). 1.21: Tareas as Avisos, in groups and with its columns, one tone, the core's rule of groups also for the iPhone (D-371); tasks and sessions are dragged in Semana and Mes, a delivery's move is a step of its ⌘Z (D-373). 1.20: a sporadic client's next date shows the meeting icon if it is a meeting (D-368). 1.19: the last month's «Cómo fue» in «Hoy» from the 3rd, with the clients that published and have no summary yet (D-362). 1.18: a delivery gone past and a «Solo contenido» client's block open its page (D-312); each day of Semana, Mes and the clients' strips under the mouse (D-313). 1.17: an invoice not issued whose day passed says «con retraso» (D-304). 1.16: a notice's and a task's mark from the core, marcaDe and marcaT; a task not done tinted as a post not scheduled, in Avisos and Tareas; at hover the row keeps its tint (D-300). 1.15: «Acuerdos» in Avisos, 14 days before renegotiating and, gone past, in «Se ha pasado» (D-288); a sporadic client from «Nuevo cliente» (D-289); a «Solo contenido» client's block counts its deliveries and one gone past goes to «Se ha pasado» (D-290). 1.14: from the board's calendar, a session or a task with that day and the client, a session duplicated or deleted with «Deshacer» (D-285); «/-» a separator (D-283). 1.13: campo/editar de una tarea o nota desde el iPhone (D-272), _p.clis y esps para la sesión (D-275). 1.12: in the iPhone (data-movil) nothing mounts; datos(o), lista(), valor(id), nuevoId(tipo) and a task with its id for the phone (D-267). 1.11: the symbol's button says «Clic: tu página · Clic derecho: copias» (D-263). 1.10: a photo of a task or note that hasn't come down from the server yet (lot 4 of the traspaso) shows nothing and says so, instead of breaking the page (D-259). 1.9: the cloud's activity notices, first in Avisos (D-257). 1.8: «aprobó / pidió cambios / ha comentado en su web» en «Esperando al cliente» (D-244). 1.7: each client's most urgent payment under its block, which opens its «Cobros», and the sums paid this month and pending in the header of Clientes (D-235); a late invoice in «Se ha pasado» (D-236); «Borrar esporádico» off with payments (D-234). 1.6: today's posts not scheduled, tinted amber in Avisos (D-222); the page and a card change in place only what changed (D-223); widen and reduce in the ×'s box (D-224); Tareas as this tab left it (D-225); a session in 600 with its clapperboard in --ty-ses-ink (D-226); square corners where a session goes on, --mute for what is read, «Fecha» / «Cliente» with the pointer over them, widening with a transform (D-231). 1.5: a session's several clients shown once, «A · B» and the first one's avatar with «+N» (D-217); its end in Avisos, Lista, Semana and Mes, «Reprogramar» keeps its length (D-218); its sheet opens over the board from the posts' calendar (D-219); «Duplicar sesión» in its menu (D-221). 1.4: a click writes, Esc and the × close (D-209); a session's sheet widens (D-210); «Hoy» and «Mañana» apart (D-212); one thin line on what is written (D-213). 1.3: the note and the details write with marks and the «/» menu (escritura.js, D-202–D-204); the card widens (D-205). 1.2: a task's date offers «Sin fecha» (D-188); what is not scheduled stands out in «Hoy y mañana» and «Se ha pasado» (D-190); each month's step is its most delayed post's (D-192)
+  const VERSION = '1.27';   // 1.27: a sporadic client's page from one place, the Mac's and the iPhone's (D-386); the notes for the iPhone's «Notas» (D-387); «Deshacer» of what the iPhone deleted (D-388); the day's window in Semana and Mes (D-390). 1.26: a task's hour, kept, shown and sorted (D-384); a note «Hecha», «Eliminar» with «Deshacer» (D-385). 1.25: a task closes with its subtasks, the count at the card's foot (D-380); a meeting in the phone's list (D-382); no theme switch in the header (D-381). 1.24: a sporadic client's task or note with its eye; its «Vista cliente»; what its web sends (espWeb); the propio nodes keep what they are (D-378). 1.23: a sporadic client's page in the place of the page, «Mensuales · Esporádicos» and the page remembered by this tab, the tasks' list of one client, a note's draft (D-377).   // 1.22: an invoice's amount with its IVA (D-374). 1.21: Tareas as Avisos, in groups and with its columns, one tone, the core's rule of groups also for the iPhone (D-371); tasks and sessions are dragged in Semana and Mes, a delivery's move is a step of its ⌘Z (D-373). 1.20: a sporadic client's next date shows the meeting icon if it is a meeting (D-368). 1.19: the last month's «Cómo fue» in «Hoy» from the 3rd, with the clients that published and have no summary yet (D-362). 1.18: a delivery gone past and a «Solo contenido» client's block open its page (D-312); each day of Semana, Mes and the clients' strips under the mouse (D-313). 1.17: an invoice not issued whose day passed says «con retraso» (D-304). 1.16: a notice's and a task's mark from the core, marcaDe and marcaT; a task not done tinted as a post not scheduled, in Avisos and Tareas; at hover the row keeps its tint (D-300). 1.15: «Acuerdos» in Avisos, 14 days before renegotiating and, gone past, in «Se ha pasado» (D-288); a sporadic client from «Nuevo cliente» (D-289); a «Solo contenido» client's block counts its deliveries and one gone past goes to «Se ha pasado» (D-290). 1.14: from the board's calendar, a session or a task with that day and the client, a session duplicated or deleted with «Deshacer» (D-285); «/-» a separator (D-283). 1.13: campo/editar de una tarea o nota desde el iPhone (D-272), _p.clis y esps para la sesión (D-275). 1.12: in the iPhone (data-movil) nothing mounts; datos(o), lista(), valor(id), nuevoId(tipo) and a task with its id for the phone (D-267). 1.11: the symbol's button says «Clic: tu página · Clic derecho: copias» (D-263). 1.10: a photo of a task or note that hasn't come down from the server yet (lot 4 of the traspaso) shows nothing and says so, instead of breaking the page (D-259). 1.9: the cloud's activity notices, first in Avisos (D-257). 1.8: «aprobó / pidió cambios / ha comentado en su web» en «Esperando al cliente» (D-244). 1.7: each client's most urgent payment under its block, which opens its «Cobros», and the sums paid this month and pending in the header of Clientes (D-235); a late invoice in «Se ha pasado» (D-236); «Borrar esporádico» off with payments (D-234). 1.6: today's posts not scheduled, tinted amber in Avisos (D-222); the page and a card change in place only what changed (D-223); widen and reduce in the ×'s box (D-224); Tareas as this tab left it (D-225); a session in 600 with its clapperboard in --ty-ses-ink (D-226); square corners where a session goes on, --mute for what is read, «Fecha» / «Cliente» with the pointer over them, widening with a transform (D-231). 1.5: a session's several clients shown once, «A · B» and the first one's avatar with «+N» (D-217); its end in Avisos, Lista, Semana and Mes, «Reprogramar» keeps its length (D-218); its sheet opens over the board from the posts' calendar (D-219); «Duplicar sesión» in its menu (D-221). 1.4: a click writes, Esc and the × close (D-209); a session's sheet widens (D-210); «Hoy» and «Mañana» apart (D-212); one thin line on what is written (D-213). 1.3: the note and the details write with marks and the «/» menu (escritura.js, D-202–D-204); the card widens (D-205). 1.2: a task's date offers «Sin fecha» (D-188); what is not scheduled stands out in «Hoy y mañana» and «Se ha pasado» (D-190); each month's step is its most delayed post's (D-192)
   if (M.personal && M.personal._off) { try { M.personal._off(); } catch (e) { /* */ } }
 
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -508,6 +508,7 @@
   const fotosURL = f => { if (!f || !(f.mini instanceof Blob)) return ''; let u = MINI.get(f.id); if (!u) { u = URL.createObjectURL(f.mini); MINI.set(f.id, u); } return u; };
   // pg: {cli}, the list of a sporadic client's page (D-377): only its tasks (its sessions go in its agenda), all those ahead, without
   // the field, the filter nor the bar
+  const DIA_V = new Map();   // each day of Semana and Mes as drawn, whole (Mes shows two and «N más»): its window's things (D-390)
   function tareasHTML(R, pg) {
     const X = I(), hoy = R.hoy, todas = enLista().filter(k => !pg || k.tipo === 'tarea'), fin = addD(hoy, 6);
     const tcli = pg ? pg.cli : st.tcli, vista = pg ? 'lista' : st.vista, ttodas = pg ? false : st.ttodas;
@@ -541,6 +542,8 @@
     // a session of several days goes on: square corners where it continues, by its real days (D-231)
     const sigue = (k, d) => k.tipo === 'sesion' && d && enTramo(k, d) && ultDia(k) > k.fecha ? `${k.fecha < d ? ' sigue-i' : ''}${d < ultDia(k) ? ' sigue-d' : ''}` : '';
     const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && k.fecha !== celda ? ` <i>${esc(corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
+    // a day's things for its window (D-390): each drawn as in Semana, with its time on its own day
+    const diaV = (d, ks) => { const c0 = celda; celda = d; const l = ks.map(k => ({ id: k.id, html: ficha(k), hora: k.fecha === d ? horaK(k) : '', titulo: (k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión · ' : 'Sesión · ') : k.tipo === 'nota' ? 'Nota · ' : 'Tarea · ') + String(k.txt || '') })); celda = c0; DIA_V.set(d, l); return l; };
     const cli = st.tcli ? cliDe(st.tcli) : null, N = st.nueva;
     const pend = N.fotos.length ? `<span class="pp-tfo pp-npend"><img src="${fotosURL(N.fotos[0])}" alt="">${N.fotos.length > 1 ? `<b>${N.fotos.length}</b>` : ''}</span>` : '';
     const nfecha = `<span class="pp-ncampo${N.fecha ? '' : ' vacio'}" data-k="fecha"><input type="date" class="pp-nfecha" data-sin-fecha data-con-hora${N.hora ? ` data-hora="${esc(N.hora)}"` : ''} value="${esc(N.fecha)}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${N.fecha && N.hora ? '· ' + esc(N.hora) : ''}</span></span>`;   // its hour beside it (D-384)
@@ -570,6 +573,7 @@
       const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || hechaHoy(k, hoy))));
       if (sinV.length) der = `<div class="pp-sinf"><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
     } else {
+      DIA_V.clear();   // only the days of this drawing
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
       // today's cell also holds the overdue ones from before what is seen (those seen are on their own day)
       const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : ''))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
@@ -578,13 +582,13 @@
         const lun = addD(lunes(hoy), 7 * st.tsem), dias = Array.from({ length: 7 }, (_, i) => addD(lun, i));
         const t = (lun.slice(5, 7) === dias[6].slice(5, 7) ? `${+lun.slice(8, 10)}` : corto(lun)) + ' – ' + corto(dias[6]);
         barra = `<span class="pp-tsw">${nav(t, 'Semana anterior', 'Semana siguiente', 'esta semana')}${sw}</span>`;
-        izq = `<div class="pp-sem">${dias.map(d => `<div class="pp-sd${d === hoy ? ' hoy' : ''}${d < hoy ? ' pas' : ''}" data-day="${d}"><p class="pp-sh">${INI[dow(d)]} <b>${+d.slice(8, 10)}</b></p>${(celda = d, enDia(d, d === hoy ? lun : null)).map(ficha).join('')}</div>`).join('')}</div>`;
+        izq = `<div class="pp-sem">${dias.map(d => `<div class="pp-sd${d === hoy ? ' hoy' : ''}${d < hoy ? ' pas' : ''}" data-day="${d}"><p class="pp-sh">${INI[dow(d)]} <b>${+d.slice(8, 10)}</b></p>${diaV(d, (celda = d, enDia(d, d === hoy ? lun : null))).map(x => x.html).join('')}</div>`).join('')}</div>`;
       } else {
         const m = X.addMonths(hoy.slice(0, 7), st.tmes), d0 = m + '-01', ini = lunes(d0), fm = finMes(m), n = Math.ceil((difD(ini, fm) + 1) / 7) * 7;
         const t = MESL[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
         barra = `<span class="pp-tsw">${nav(t, 'Mes anterior', 'Mes siguiente', 'este mes')}${sw}</span>`;
         izq = `<div class="pp-mesg"><div class="pp-mcab" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="pp-mgrid">${Array.from({ length: n }, (_, i) => addD(ini, i)).map(d => {
-          const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null);
+          const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null); diaV(d, ks);
           return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${ks.slice(0, 2).map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, d)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${k.tipo === 'sesion' && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${ks.length > 2 ? `<span class="pp-mm">${ks.length - 2} más</span>` : ''}</div>`; }).join('')}</div></div>`;
       }
     }
@@ -627,11 +631,15 @@
   const finNuevo = x => x.hora ? correr(x.fecha, x.hora, 60) : { fecha: addD(x.fecha, 1) };   // with a time, an hour after; without, the next day
   // a sporadic client's block: its initial in a neutral circle, its name, its sessions (the last one), its tasks and notes and its
   // next session in a band; a click opens its file (sesiones.js)
+  // «Esporádico desde …»: the month (Madrid's day) it became one, for its page here and in the iPhone (D-386)
+  const espDesde = e => { const d = e && e.creada ? I().localDay(e.creada) : ''; return /^\d{4}-\d{2}/.test(d) ? `${MESL[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : ''; };
+  // a sporadic client's next appointment: its block here and its row in the iPhone (D-386), one rule
+  const espProxima = (id, hoy) => sesiones().filter(k => conCli(k, id) && k.fecha && ultDia(k) >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
   function espHTML(cols) {
     const hoy = I().hoy(), E = esps(), hueco = conCob(E.map(e => e.id));
     const bl = E.map(e => {
       const ss = sesiones().filter(k => conCli(k, e.id)), ts = tareas().filter(k => k.cliente === e.id && !k.hecha), ns = notas().filter(k => k.cliente === e.id);
-      const pas = ss.filter(k => k.fecha && k.fecha <= hoy).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0], sig = ss.filter(k => k.fecha && k.fecha >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
+      const pas = ss.filter(k => k.fecha && k.fecha <= hoy).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0], sig = espProxima(e.id, hoy);
       const c1 = ss.length ? `${ss.length} ${ss.length === 1 ? 'sesión' : 'sesiones'}${pas ? ` · la última, ${diaHora(pas.fecha).replace(/ \d{4}$/, '')}` : ''}` : '';
       const c2 = [ts.length ? `${ts.length} ${ts.length === 1 ? 'tarea' : 'tareas'}` : '', ns.length ? `${ns.length} ${ns.length === 1 ? 'nota' : 'notas'}` : ''].filter(Boolean).join(' · ');
       const b = `<button type="button" class="pp-blq pp-esb" data-pp="esp" data-id="${esc(e.id)}" title="${esc(e.txt)}"><span class="pp-l1"><span class="pp-quien">${avatar(e.id)}<span class="pp-cn">${esc(e.txt)}</span></span><span class="pp-cuentas">${c1 ? `<span>${esc(c1)}</span>` : ''}${c2 ? `<span>${esc(c2)}</span>` : ''}</span></span>`
@@ -782,17 +790,53 @@
   // ---------- the iPhone's list of tasks (D-267) ----------
   // What is left to do (also what went past) and what was done today, then what has no date and the notes: each with its group
   // by the same rules as the page's Lista (a session counts to its last day, D-218); the phone only draws it
+  // one row as the iPhone draws it (the core's rule, the Mac's too, D-371): a task, a session or a note
+  function itemMovil(k, hoy) {
+    const venc = !k.hecha && !!k.fecha && ultDia(k) < hoy, g = grupoT(k, hoy), n = (k.subtareas || []).length;
+    return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
+      clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc, grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
+      fotos: (k.fotos || []).length, creada: k.creada || null };
+  }
+  const ORD_MV = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
+  const ordenMovil = (a, b) => ORD_MV[a.grupo] - ORD_MV[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || ''));
   function listaMovil() {
     const X = I(), hoy = X.hoy(), venc = k => !k.hecha && !!k.fecha && ultDia(k) < hoy;
     const l = [...enLista().filter(k => venc(k) || !k.hecha || hechaHoy(k, hoy)), ...notas()];
-    const ORD = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
-    return l.map(k => {
-      const g = grupoT(k, hoy);   // the core's rule, the Mac's too (D-371)
-      const n = (k.subtareas || []).length;
-      return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
-        clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc: venc(k), grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
-        fotos: (k.fotos || []).length, creada: k.creada || null };
-    }).sort((a, b) => ORD[a.grupo] - ORD[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || '')));
+    return l.map(k => itemMovil(k, hoy)).sort(ordenMovil);
+  }
+  // «Notas · N» of the iPhone's Tareas (D-386): the notes with their client, and «Hechas · N» apart, the newest first (D-385)
+  const notasMovil = () => { const hoy = I().hoy(); return { notas: notas().map(k => itemMovil(k, hoy)), hechas: notasHechas().map(k => itemMovil(k, hoy)) }; };
+  // a sporadic client's page, from one place (D-386): the Mac's (sesiones.js) and the iPhone's draw what this gives. Its agenda
+  // (Próximas, by time · Sin fecha · Pasadas, the latest first), its tasks, its notes and the done ones, and its payments: what
+  // was paid and what is left, and its invoices newest first. Records as kept: the Mac draws them, the iPhone copies them
+  function espDatos(id) {
+    const e = TK.get(id); if (!e || e.tipo !== 'esporadico' || e.pasado || e._b) return null;
+    const hoy = I().hoy(), t = k => (k.fecha || '') + ' ' + (k.hora || ''), ss = sesiones().filter(k => conCli(k, id));
+    const C = I().cob, vv = C && C.vivos ? C.vivos(id) : [], suma = l => Math.round(l.reduce((n, r) => n + (+r.importe || 0), 0) * 100) / 100;
+    return { e, hoy,
+      agenda: { proximas: ss.filter(k => k.fecha && ultDia(k) >= hoy).sort((a, b) => t(a).localeCompare(t(b))), sinFecha: ss.filter(k => !k.fecha), pasadas: ss.filter(k => k.fecha && ultDia(k) < hoy).sort((a, b) => t(b).localeCompare(t(a))) },
+      tareas: tareas().filter(k => k.cliente === id && (!k.hecha || hechaHoy(k, hoy))), notas: notas().filter(k => k.cliente === id), hechas: notasHechas().filter(k => k.cliente === id),   // its tasks as the Mac's list shows them: to do, and done today (review of lot 3)
+      cobros: { n: vv.length, cobrado: suma(vv.filter(r => r.cobrada)), pendiente: suma(vv.filter(r => !r.cobrada)), mal: !C || !!(C.mal && C.mal()), facturas: C && C.orden ? vv.slice().sort(C.orden) : vv } };
+  }
+  // the sporadic clients for the iPhone's «Clientes» (D-386), as the Mac's blocks (espHTML): each with its next appointment
+  function espsMovil() {
+    const hoy = I().hoy();
+    return esps().map(e => {
+      const sig = espProxima(e.id, hoy);
+      return { id: e.id, nombre: String(e.txt || ''), proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
+    });
+  }
+  // the same page for the iPhone: plain copies, each appointment with its span written (tramo) and each invoice with its name,
+  // amount and state as the Mac's table says them (the core's cob)
+  function espMovil(id) {
+    const d = espDatos(id); if (!d) return null;
+    const C = I().cob, h = d.hoy, ses = k => ({ id: k.id, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.hora || '', reunion: esReunion(k), tramo: k.fecha ? tramo(k) : '' });
+    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, desdeTxt: espDesde(d.e), hoy: h,
+      agenda: { proximas: d.agenda.proximas.map(ses), sinFecha: d.agenda.sinFecha.map(ses), pasadas: d.agenda.pasadas.map(ses) },
+      tareas: d.tareas.map(k => itemMovil(k, h)).sort(ordenMovil), notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),
+      cobros: { n: d.cobros.n, mal: d.cobros.mal, cobrado: C ? C.eur(d.cobros.cobrado) : '', pendiente: C ? C.eur(d.cobros.pendiente) : '', hayPendiente: d.cobros.pendiente > 0,
+        // each invoice with the words of its table (cobros.js)
+        facturas: C ? d.cobros.facturas.map(r => { const s = C.estado(r, h); return { id: r.id, nombre: C.nombre(r, h), factura: r.factura || '', importe: C.impTxt(r), estado: s.k, dias: s.dias || 0, estadoTxt: s.k === 'cobrada' ? 'Cobrada' : s.k === 'retrasada' ? `Retrasada ${s.dias} día${s.dias === 1 ? '' : 's'}` : s.k === 'pendiente' ? 'Pendiente' : 'Sin emitir' }; }) : [] } };
   }
 
   // ---------- tasks: saved at once, a step of their own ⌘Z (D-180) ----------
@@ -1448,6 +1492,13 @@
     // a task or a note in small: a click opens it big (D-182); its checkbox and its photo, as before
     const it = st.on && page && page.contains(e.target) && !e.target.closest('.pp-ck, [data-pp="foto"], [data-pp="reprog"], [data-pp="tn-ojo"]') && e.target.closest('[data-tid]:not([data-tid="nueva"]), [data-nid]');
     if (it && TK.has(it.dataset.tid || it.dataset.nid)) { abrirCard(it.dataset.tid || it.dataset.nid); return; }
+    // the empty part of a day in Semana or Mes, or its «N más»: all of that day in its window (D-390)
+    const dia = st.on && page && page.contains(e.target) && e.target.closest('.pp-sd[data-day], .pp-md[data-day]');
+    if (dia && !e.target.closest('[data-pp], input, button, a')) {
+      const d = dia.dataset.day, l = DIA_V.get(d);
+      if (l && l.length && M.diaVentana) M.diaVentana.abrir({ dia: d, ancla: dia, items: () => (DIA_V.get(d) || []).map(x => ({ ...x, abrir: () => abrirCard(x.id, { de: `.pp-tareas [data-day="${CSS.escape(d)}"] [data-tid="${CSS.escape(x.id)}"]` }) })) });
+      return;
+    }
     const a = e.target.closest('[data-pp]'); if (!a) return;
     const k = a.dataset.pp;
     if (k === 'tn-ojo' && st.on && page.contains(a)) { verTN(a.dataset.id); return; }   // a sporadic client's task or note (D-378)
@@ -1745,6 +1796,7 @@
   }
   const _p = {
     ojoTN, verTN, espCli,   // D-378
+    espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
     EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, vivos, opcionesCli, diaHora, tramo, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
@@ -1778,10 +1830,15 @@
     // o (the iPhone, D-267): the period and the «Tareas» switch to sum with, without changing this page's own
     datos: async o => { const d = await leer(); if (!o) return calcular(d); const g = Object.fromEntries(Object.keys(o).map(k => [k, st[k]])); Object.assign(st, o); try { return calcular(d); } finally { Object.assign(st, g); } },
     lista: async () => { await cargarTK(); return listaMovil(); },
+    notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
+    esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
+    esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)
     valor: async id => { await cargarTK(); const r = TK.get(id); return r && !r._b ? copia(r) : null; },
     nuevoId: tipo => nuevoId(tipo === 'nota' ? 'nt' : tipo === 'sub' ? 'st' : 'tk'),   // a task's id before it is made (the iPhone's operation, D-267); a subtask's (D-272)
     campo: (id, campo, sid) => campoTarea(id, campo, sid), editar: (id, campo, v) => editarTarea(id, campo, v),   // the iPhone edits field by field (D-272)
     tareas: async () => { await leer(); return vivos().map(copia); },
+    // «Deshacer» de lo eliminado en el iPhone (D-388): la tarea o la nota tal como era, si no está ya
+    devolver: async rec => { await cargarTK(); if (!rec || typeof rec.id !== 'string' || !/^(tk|nt)[a-z0-9]{6,40}$/.test(rec.id) || !/^(tarea|nota)$/.test(rec.tipo) || TK.has(rec.id)) return false; return !!(await hacer([{ id: rec.id, despues: { ...rec, at: ahoraISO() } }])); },
     tarea: o => nuevaTarea(o), hecha: (id, v = true) => marcar(id, v), borrar, deshacer: () => deshacer(false), rehacer: () => deshacer(true),
     // the newest step, for the board's ⌘Z (D-373): only a move made in the calendar of that client (cli)
     mover, moverEnt, ultimo: (re, cli) => { const p = re ? H.r[H.r.length - 1] : H.u[H.u.length - 1]; return p && cli && p.cli === cli ? (re ? p.ut : p.n) || 0 : 0; },

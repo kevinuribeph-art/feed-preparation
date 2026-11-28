@@ -543,8 +543,11 @@
     // runs first) draws the checkbox back as saved, so the click is «the other way round» from what is saved; the change that
     // follows finds it already done
     if (k === 'pq-hecha' && P.CARD.ed && S.campo && !S.vista) {
-      const q = t.closest('[data-q]').dataset.q, g = t.closest('[data-pg]').dataset.pg, y = ap(rec(), apId), gg = y && (y.grupos || []).find(z => z.id === g), i0 = gg && (gg.items || []).find(z => z.id === q), v = !(i0 && i0.hecha);
-      P.editar(false); marcarPq(apId, g, q, v); a.checked = v; return true;
+      const r0 = rec(); if (!r0) return true;
+      const q = t.closest('[data-q]').dataset.q, g = t.closest('[data-pg]').dataset.pg, y = ap(r0, apId), gg = y && (y.grupos || []).find(z => z.id === g), i0 = gg && (gg.items || []).find(z => z.id === q), v = !(i0 && i0.hecha);
+      P.editar(false); a.checked = v;
+      marcarPq(apId, g, q, v).then(() => { const b = P.ov && P.ov.querySelector(`[data-ap="${CSS.escape(apId)}"] [data-q="${CSS.escape(q)}"] [data-hj="pq-hecha"]`); if (b) b.focus({ preventScroll: true }); });
+      return true;
     }
     if (P.CARD.ed && S.campo && !t.closest('[contenteditable], .pp-ecapa')) {   // writing: another text is written; elsewhere, back to reading
       if (escribe) { empezar(escribe, pt); return true; }
@@ -1130,7 +1133,7 @@
   }
 
   // ---------- «Editar plantillas» (D-208, D-220): each template, its name, its place and its things; «Guardar» is one step ----------
-  const marcarPq = (apId, g, q, v) => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === g), i = gg && (gg.items || []).find(z => z.id === q); if (!i || !!i.hecha === v) return false; pqMarcar(i, v); });
+  const marcarPq = (apId, g, q, v) => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === g), i = gg && (gg.items || []).find(z => z.id === q); if (!i || (!!i.hecha === v && !i.auto)) return false; pqMarcar(i, v); });   // by hand: no longer «auto» (the writing that ended may have just marked it)
   // «Cargar preguntas de descubrimiento» (D-383): a step of ⌘Z; it says how many came. With no list, its editor
   function cargarPreguntas(apId) {
     if (!pqLista().length) { editarPreguntas(); return; }
@@ -1472,7 +1475,8 @@
 #mesa .pp-pq-gh{display:flex;align-items:center;gap:6px;min-height:28px}
 #mesa .pp-hj-pl.pp-pq-pl{padding:4px 5px 5px 4px}
 #mesa .pp-pq-g.plg .pp-pq-pl svg{transform:rotate(-90deg)}
-#mesa .pp-pq-gn{font-size:13.5px;font-weight:600;color:var(--mute);padding:1px 6px;margin-left:-6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
+#mesa .pp-pq-gn{font-size:13.5px;font-weight:600;color:var(--mute);padding:1px 6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
+#mesa .pp-hj.vc .pp-pq-gn{margin-left:-6px}
 #mesa .pp-pq-gh .pp-hj-n{margin-left:2px}
 #mesa .pp-pq-l{display:flex;flex-direction:column;animation:pp-dentro var(--d-m) var(--ease-m)}
 #mesa .pp-pq-it{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)}
@@ -1484,7 +1488,8 @@
 #mesa .pp-pq-p.vacio{color:var(--mute);font-weight:400}
 #mesa .pp-pq-p.escribiendo{min-height:22px}
 #mesa .pp-pq-r .pp-hj-tx{font-size:13px;color:var(--ink-2);margin-top:2px}
-#mesa .pp-pq-r .pp-hj-tx.vacio,#mesa .pp-pq-r .pp-hj-tx.escribiendo{min-height:0;box-shadow:none}
+#mesa .pp-pq-r .pp-hj-tx.vacio{min-height:0;box-shadow:none}
+#mesa .pp-pq-r .pp-hj-tx.escribiendo{min-height:0}
 #mesa .pp-pq-r .pp-hj-tx.vacio::before{content:'Respuesta…';color:var(--mute)}
 #mesa .pp-pq-mas{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:6px}
 #mesa .detail[data-dlg="pp-preguntas"] .card.dlg{max-width:640px;width:100%}

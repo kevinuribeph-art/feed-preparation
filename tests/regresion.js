@@ -13936,6 +13936,31 @@
     } finally { relojVuelve(); paginaCerrada(); await sinTareas(); }
   });
 
+  prueba('RV4', 'Arreglos de la segunda ronda del lote 2 (D-383, D-385): una respuesta que se escribe conserva su línea fina (D-213); la casilla de la misma pregunta que se escribe queda marcada a mano (no «sola») y el foco vuelve a ella; «Hechas» vuelve plegada al salir de la página de un esporádico', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión RV4', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await pqPon(r.id, [{ id: 'pgrv4a', nombre: 'Carta', items: [{ id: 'pqrv4a', p: '¿Una?' }] }]);
+      await seAbrir(r.id);
+      let rr = seQ('[data-q="pqrv4a"] [data-campo$=":r"]'); ppRaton(rr, 'click', 1); await espera(80);
+      rr = seQ('[data-q="pqrv4a"] [data-campo$=":r"]'); ok(rr.isContentEditable && W.getComputedStyle(rr).boxShadow !== 'none', 'la respuesta que se escribe pierde su línea: ' + W.getComputedStyle(rr).boxShadow);
+      D.execCommand('insertText', false, 'Seis');
+      seQ('[data-q="pqrv4a"] [data-hj="pq-hecha"]').click(); await espera(400);
+      const it = pqAp(await seRec(r.id)).grupos[0].items[0];
+      ok(it.r === 'Seis' && it.hecha && !it.auto, 'la casilla de la misma pregunta queda como marcada sola: ' + json(it));
+      ok(D.activeElement && D.activeElement.matches('[data-q="pqrv4a"] [data-hj="pq-hecha"]'), 'el foco no vuelve a la casilla');
+      ppTecla('Escape'); await espera(250); M.personal._p.cerrarCard(true);
+      // «Hechas» al volver de la página de un esporádico
+      const e0 = { id: 'esrv4', tipo: 'esporadico', txt: 'Esporádico RV4', creada: '2026-10-01T09:00:00.000Z', at: new Date().toISOString() };
+      await M.personal._p.hacer([{ id: e0.id, despues: e0 }]);
+      const n = await M.personal.tarea({ tipo: 'nota', txt: 'Hecha RV4', cliente: e0.id }); await M.personal.notaHecha(n.id, true);
+      M.personal._p.abrirEsp(e0.id); await hasta(() => q('.pp-ep[data-esp="esrv4"] [data-pp="nhechas"]'), 3000, 'su «Hechas»');
+      q('.pp-ep [data-pp="nhechas"]').click(); await espera(80); ok(M.personal.estado().nHechas, '«Hechas» no se despliega');
+      M.personal._p.salirEsp(false); await espera(80); ok(!M.personal.estado().nHechas, '«Hechas» sigue desplegada al volver');
+    } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); await sinTareas(); }
+  });
+
   prueba('PA4', 'No aprobado y Cancelado van en la barra solo si el mes que enseña tiene alguna: ninguno, uno o los dos; el ciclo anterior, ninguno (D-189)', async () => {
     const LS = 'mesa-cal-plegado', antes = W.localStorage.getItem(LS);
     try {

@@ -1068,7 +1068,7 @@
   // new one's attributes and children, matched by its tag and its data key. What stays keeps everything: its entrance never
   // runs again (pp-dentro), a photo keeps what it drew, the focus, the caret, a composition and an open dropdown stay. A
   // control's twin (controles.js) goes with its native, which is kept only while it would be drawn the same.
-  const CLAVES = ['f', 'ap', 'it', 'tid', 'sid', 'g', 'panel', 'slot', 'id', 'cat', 'tab', 'pp', 'hj', 'p', 'v', 'k', 'm', 'c', 'campo', 'key', 'esp'];   // esp: another sporadic client's page is another page (its calendar too, D-377)
+  const CLAVES = ['f', 'ap', 'it', 'pg', 'q', 'tid', 'sid', 'g', 'panel', 'slot', 'id', 'cat', 'tab', 'pp', 'hj', 'p', 'v', 'k', 'm', 'c', 'campo', 'key', 'esp'];   // esp: another sporadic client's page is another page (its calendar too, D-377)
   function claveDe(n) {
     if (n.nodeType !== 1) return '#' + n.nodeType;
     let k = n.tagName; const d = n.dataset;
@@ -1168,7 +1168,7 @@
   }
   const cvistaPoner = v => { st.cvista = v === 'esporadicos' ? 'esporadicos' : 'mensuales'; ssSet(SS_CV, st.cvista); };   // passed to a monthly one: «Mensuales» (D-377)
   function salirEsp(foco = true) {
-    st.espVc = null;   // its «Vista cliente» goes with it (D-378)
+    st.espVc = null; st.nHechas = false;   // its «Vista cliente» goes with it (D-378); «Hechas», folded (D-385)
     const id = st.esp; if (!id) return;
     st.esp = null; ssSet(SS_ESP, null); page.scrollTop = 0; pintar();
     const b = foco && page.querySelector(`[data-pp="esp"][data-id="${CSS.escape(id)}"]`); if (b) b.focus({ preventScroll: false });   // back on its block
@@ -1613,7 +1613,7 @@
     if (st.on) pintar();
     const que = r.tipo === 'nota' ? 'Nota eliminada.' : r.tipo === 'tarea' ? 'Tarea eliminada.' : esReunion(r) ? 'Reunión eliminada.' : 'Sesión eliminada.';
     if (M.web && M.web.tocado) M.web.tocado();
-    I().toast(que, { action: 'Deshacer', ms: 6000, key: 'pp-eliminada', onAction: async () => { if (TK.has(id)) return; if (H.u[H.u.length - 1] === paso) await deshacer(false); else await hacer([{ id, despues: antes }]); if (st.on) pintar(); } });
+    I().toast(que, { action: 'Deshacer', ms: 6000, key: 'pp-eliminada', onAction: async () => { if (TK.has(id)) return; if (H.u[H.u.length - 1] === paso) await deshacer(false); else await hacer([{ id, despues: antes }]); if (st.on) pintar(); if (M.web && M.web.tocado) M.web.tocado(); } });
     return true;
   }
   const notaHecha = (id, v) => cambiar(id, x => { if (x.tipo !== 'nota') return null; if (v) x.hecha = ahoraISO(); else delete x.hecha; return x; }).then(r => { pintar(); if (M.web && M.web.tocado) M.web.tocado(); return r; });   // D-385
@@ -2033,8 +2033,9 @@
 #mesa .pp-nhb{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease)}
 #mesa .pp-nhb:hover{background:var(--bg-2);color:var(--ink-2)}#mesa .pp-nhb span{font-weight:400}
 #mesa .pp-nhb svg{width:14px;height:14px;transform:rotate(-90deg);transition:transform var(--d-m) var(--ease-m)}#mesa .pp-nhb[aria-expanded="true"] svg{transform:none}
+#mesa .pp-pt.hecha .pp-el.hecha .pp-et{color:var(--mute)}
 #mesa .pp-pt.hecha{--pp-tinta:var(--mute);--pp-marca:var(--mute);--pp-raya:var(--line);background:var(--panel-2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
-#mesa .pp-hsuf:not(:empty){margin-left:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;align-self:center}#mesa .pp-pt.hecha:hover{box-shadow:inset 0 0 0 1px var(--line)}
+#mesa .pp-ncampo .pp-hsuf:not(:empty){margin-left:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;align-self:center}#mesa .pp-pt.hecha:hover{box-shadow:inset 0 0 0 1px var(--line)}
 #mesa .pp [data-pp="tver"]{cursor:pointer;outline:none}#mesa .pp :is(.pp-tk,.pp-fi,.pp-av.tarea){cursor:pointer}
 #mesa .pp [data-pp="tver"]:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-xs)}
 /* sessions (D-206): as a task, with the clapperboard and their time; «Reprogramar» when one went past */

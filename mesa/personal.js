@@ -631,11 +631,13 @@
   const finNuevo = x => x.hora ? correr(x.fecha, x.hora, 60) : { fecha: addD(x.fecha, 1) };   // with a time, an hour after; without, the next day
   // a sporadic client's block: its initial in a neutral circle, its name, its sessions (the last one), its tasks and notes and its
   // next session in a band; a click opens its file (sesiones.js)
+  // a sporadic client's next appointment: its block here and its row in the iPhone (D-386), one rule
+  const espProxima = (id, hoy) => sesiones().filter(k => conCli(k, id) && k.fecha && k.fecha >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
   function espHTML(cols) {
     const hoy = I().hoy(), E = esps(), hueco = conCob(E.map(e => e.id));
     const bl = E.map(e => {
       const ss = sesiones().filter(k => conCli(k, e.id)), ts = tareas().filter(k => k.cliente === e.id && !k.hecha), ns = notas().filter(k => k.cliente === e.id);
-      const pas = ss.filter(k => k.fecha && k.fecha <= hoy).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0], sig = ss.filter(k => k.fecha && k.fecha >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
+      const pas = ss.filter(k => k.fecha && k.fecha <= hoy).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0], sig = espProxima(e.id, hoy);
       const c1 = ss.length ? `${ss.length} ${ss.length === 1 ? 'sesión' : 'sesiones'}${pas ? ` · la última, ${diaHora(pas.fecha).replace(/ \d{4}$/, '')}` : ''}` : '';
       const c2 = [ts.length ? `${ts.length} ${ts.length === 1 ? 'tarea' : 'tareas'}` : '', ns.length ? `${ns.length} ${ns.length === 1 ? 'nota' : 'notas'}` : ''].filter(Boolean).join(' · ');
       const b = `<button type="button" class="pp-blq pp-esb" data-pp="esp" data-id="${esc(e.id)}" title="${esc(e.txt)}"><span class="pp-l1"><span class="pp-quien">${avatar(e.id)}<span class="pp-cn">${esc(e.txt)}</span></span><span class="pp-cuentas">${c1 ? `<span>${esc(c1)}</span>` : ''}${c2 ? `<span>${esc(c2)}</span>` : ''}</span></span>`
@@ -811,14 +813,14 @@
     const C = I().cob, vv = C && C.vivos ? C.vivos(id) : [], suma = l => Math.round(l.reduce((n, r) => n + (+r.importe || 0), 0) * 100) / 100;
     return { e, hoy,
       agenda: { proximas: ss.filter(k => k.fecha && ultDia(k) >= hoy).sort((a, b) => t(a).localeCompare(t(b))), sinFecha: ss.filter(k => !k.fecha), pasadas: ss.filter(k => k.fecha && ultDia(k) < hoy).sort((a, b) => t(b).localeCompare(t(a))) },
-      tareas: tareas().filter(k => k.cliente === id), notas: notas().filter(k => k.cliente === id), hechas: notasHechas().filter(k => k.cliente === id),
+      tareas: tareas().filter(k => k.cliente === id && (!k.hecha || hechaHoy(k, hoy))), notas: notas().filter(k => k.cliente === id), hechas: notasHechas().filter(k => k.cliente === id),   // its tasks as the Mac's list shows them: to do, and done today (review of lot 3)
       cobros: { n: vv.length, cobrado: suma(vv.filter(r => r.cobrada)), pendiente: suma(vv.filter(r => !r.cobrada)), mal: !C || !!(C.mal && C.mal()), facturas: C && C.orden ? vv.slice().sort(C.orden) : vv } };
   }
   // the sporadic clients for the iPhone's «Clientes» (D-386), as the Mac's blocks (espHTML): each with its next appointment
   function espsMovil() {
     const hoy = I().hoy();
     return esps().map(e => {
-      const sig = sesiones().filter(k => conCli(k, e.id) && k.fecha && ultDia(k) >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
+      const sig = espProxima(e.id, hoy);
       return { id: e.id, nombre: String(e.txt || ''), proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
     });
   }
@@ -827,7 +829,7 @@
   function espMovil(id) {
     const d = espDatos(id); if (!d) return null;
     const C = I().cob, h = d.hoy, ses = k => ({ id: k.id, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.hora || '', reunion: esReunion(k), tramo: k.fecha ? tramo(k) : '' });
-    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, hoy: h,
+    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, desdeTxt: d.e.creada ? `${MESL[+d.e.creada.slice(5, 7) - 1]} ${d.e.creada.slice(0, 4)}` : '', hoy: h,
       agenda: { proximas: d.agenda.proximas.map(ses), sinFecha: d.agenda.sinFecha.map(ses), pasadas: d.agenda.pasadas.map(ses) },
       tareas: d.tareas.map(k => itemMovil(k, h)).sort(ordenMovil), notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),
       cobros: { n: d.cobros.n, mal: d.cobros.mal, cobrado: C ? C.eur(d.cobros.cobrado) : '', pendiente: C ? C.eur(d.cobros.pendiente) : '', hayPendiente: d.cobros.pendiente > 0,

@@ -759,7 +759,7 @@
 #movil .pp-smp{display:none}
 @media (prefers-reduced-motion:reduce){#movil .pp-sm{animation:none}}
 /* a sporadic client's page (D-386): its title with «+ Nuevo», the groups of its agenda, «Hechas · N», its totals and invoices */
-#movil .titulo.mv-et{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+#movil .titulo.mv-et{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}#movil .titulo.mv-et .mv-nuevo{margin-top:-4px}
 #movil .titulo.mv-et>div{min-width:0}#movil .titulo.mv-et h1{overflow-wrap:anywhere}
 #movil .mv-nuevo{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 2px;color:var(--acc-ink);font-size:16px;font-weight:600}
 #movil .mv-nuevo svg{width:18px;height:18px}#movil .mv-nuevo:disabled{color:var(--mute)}
@@ -774,19 +774,19 @@
 #movil .fila.mv-fac{min-height:56px;padding:10px 14px}#movil .lista .fila.mv-fac+.fila.mv-fac::before{left:14px}
 #movil .fila.mv-fac .t2 .roja{color:var(--red);font-weight:600}#movil .fila.mv-fac .t2 .acc{color:var(--acc-ink);font-weight:600}
 /* a row that slides to the left (D-388): it follows the finger; its buttons, only in the width it uncovers */
-#movil .mv-dzw{position:relative;overflow:hidden}
-#movil .mv-dzw>.tarea{transform:translateX(var(--dx,0px));transition:transform .32s var(--ease-m)}
-#movil .mv-dzw>.mv-dza{position:absolute;top:0;right:0;bottom:0;display:flex;width:max(0px,calc(-1 * var(--dx,0px)));overflow:hidden;transition:width .32s var(--ease-m)}
+#movil .mv-dzw{position:relative;overflow:hidden;touch-action:pan-y}
+#movil .mv-dzw>.tarea{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
+#movil .mv-dzw>.mv-dza{position:absolute;top:0;right:0;bottom:0;display:flex;width:max(0px,calc(-1 * var(--dx,0px)));overflow:hidden;transition:width var(--d-m) var(--ease-m)}
+#movil .mv-dzw.dz-sale{transition:height var(--d-m) var(--ease-m),opacity var(--d-m) var(--ease)}
 #movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
-#movil .mv-dzw:not(.dz-on)>.mv-dza{visibility:hidden}
-#movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;touch-action:manipulation}
-#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
+#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active{filter:brightness(.9)}
 #movil .mv-dzb.roja{background:var(--red-fijo);color:var(--on-acc)}
-#movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}
-#movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw>.tarea::before,#movil .mv-dzw+.mv-dzw>.tarea::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep)}
-@media (prefers-reduced-motion:reduce){#movil .mv-dzw>.tarea,#movil .mv-dzw>.mv-dza{transition:none}}
+#movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}:root[data-theme="dark"] #movil .mv-dzb.gris,#movil[data-theme="dark"] .mv-dzb.gris{background:var(--bg-3);color:var(--ink)}
+#movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw::before,#movil .mv-dzw+.mv-dzw::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#movil .mv-dzw>.tarea,#movil .mv-dzw>.mv-dza{transition:none}#movil .mv-dzw.dz-sale{transition:opacity var(--d2) var(--ease)}}
 /* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
-#movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800;pointer-events:auto}
+#movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
 `;
   const estilo = (id, css) => { let s = D.getElementById(id); if (!s) { s = D.createElement('style'); s.id = id; D.head.appendChild(s); } s.textContent = css; };
   estilo('movil-css', MV().tokens('#movil') + '\n' + CSS_V3 + CSS_MAS);
@@ -802,10 +802,12 @@
   let TC = null;
   capas.addEventListener('touchstart', e => { const t = e.touches[0]; TC = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
   capas.addEventListener('touchmove', e => {
+    if (e.touches.length === 1 && !TC) { const t0 = e.touches[0]; TC = { x: t0.clientX, y: t0.clientY }; return; }   // two fingers and one let go: from here
     if (!TC || e.touches.length !== 1 || !e.cancelable || e.defaultPrevented) return;
     const el = e.target && e.target.closest ? e.target : null, h = el && el.closest('.hoja'); if (!h && !(el && el.closest('.velo'))) return;   // un aviso, nada
     const t = e.touches[0], dx = t.clientX - TC.x, dy = t.clientY - TC.y;
     if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;   // aún sin sentido: se decide con el primer movimiento de verdad (el navegador no desplaza antes)
+    if (el.closest('input, textarea, [contenteditable]')) return;   // the caret and the selection in a field are iOS's (its long press and drag)
     if (h && desplazaEn(el, h, dx, dy)) return;
     e.preventDefault();
   }, { passive: false });
@@ -1180,7 +1182,7 @@
     const cita = k => fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: k.tramo ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + k.tramo) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha' });
     const grupo = (t, l) => l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : '';
     const ag = v.agenda, nCitas = ag.proximas.length + ag.sinFecha.length + ag.pasadas.length;
-    const desde = v.desde ? `Esporádico desde ${MES()[+v.desde.slice(5, 7) - 1]} ${v.desde.slice(0, 4)}` : 'Esporádico';
+    const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
     let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>`;
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', 'Se crean en el escritorio.'));
     const [vn, vh] = notasConOps(v.notas, v.hechas), vt = v.tareas.filter(dzFuera), nT = vt.filter(x => !x.hecha).length;   // lo que se está guardando, ya donde va (D-388)
@@ -1188,7 +1190,7 @@
     html += sec('Tareas', nT, vt.length ? `<div class="lista">${vt.map(fila2).join('')}</div>` : vacio('Sin tareas', ''));
     const hechas = vh.length ? `<button type="button" class="mv-hechas" data-a="esphechas" aria-expanded="${ESP_H}">${ic(ESP_H ? 'abajo' : 'der')}Hechas <span class="num">${vh.length}</span></button>${ESP_H ? `<div class="lista">${vh.map(fila2).join('')}</div>` : ''}` : '';
     html += sec('Notas', vn.length, (vn.length ? `<div class="lista">${vn.map(fila2).join('')}</div>` : vacio('Sin notas', '')) + hechas);
-    const cb = v.cobros, fac = f => `<div class="fila mv-fac"><span class="tx"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'cobrada' ? '' : 'acc'}">${esc(f.estadoTxt)}</span></span></span></div>`;
+    const cb = v.cobros, fac = f => `<div class="fila inf mv-fac"><span class="tx"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'cobrada' ? '' : 'acc'}">${esc(f.estadoTxt)}</span></span></span></div>`;
     const tot = `<div class="mv-tot"><div><span>Cobrado</span><b class="num">${esc(cb.cobrado)}</b></div><div${cb.hayPendiente ? ' class="pend"' : ''}><span>Pendiente</span><b class="num">${esc(cb.pendiente)}</b></div></div>`;
     html += sec('Cobros', cb.n, cb.mal ? mal('No se pudieron leer los cobros.') : cb.n ? tot + `<div class="lista">${cb.facturas.map(fac).join('')}</div>` : vacio('Sin cobros', 'Se apuntan en el escritorio.'));
     return html + '</main>' + tabs('clientes');
@@ -1470,6 +1472,7 @@
     if (PEND_PINTAR) setTimeout(pintarSiQuieto, ya ? 0 : 340);
   }
   function dzAbrir(w, ya) {
+    if (!w || !w.isConnected) return;
     if (DZ.abierta && DZ.abierta !== w) dzCerrar(true);
     DZ.abierta = w; dzPoner(w, -dzAncho(w), ya || POCO.matches); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = 0; });
   }
@@ -1485,6 +1488,7 @@
       }, { passive: true });
       w.addEventListener('touchmove', e => {
         if (!g || e.touches.length !== 1) return;
+        if (!w.isConnected) { g = null; DZ.gesto = false; return; }   // drawn again under the finger: this row is gone
         const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
         if (g.d === null) {
           if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
@@ -1501,6 +1505,7 @@
       const fin = (e, cancela) => {
         const g0 = g; g = null; if (!g0 || !g0.d) return;
         DZ.gesto = false; DZ.tragar = performance.now();   // el clic de este gesto no abre la fila
+        if (!w.isConnected) { if (DZ.abierta === w) DZ.abierta = null; if (PEND_PINTAR) pintarSiQuieto(); return; }
         const a = g0.m[0], b = g0.m[g0.m.length - 1], v = cancela || (e && e.timeStamp - b[0] > 150) ? 0 : (b[1] - a[1]) / Math.max(1, b[0] - a[0]);
         const x = parseFloat(w.style.getPropertyValue('--dx')) || 0, A = dzAncho(w);
         // lanzada (y no un amago) o pasada la mitad: abierta; si no, vuelve
@@ -1511,8 +1516,12 @@
     });
   }
   // tocar fuera de la fila abierta la cierra y ese toque no hace nada más; sus botones, sí
-  D.addEventListener('pointerdown', e => { if (!DZ.abierta || DZ.gesto) return; const w = DZ.abierta; if (w.isConnected && e.target.closest && e.target.closest('.mv-dzb') && w.contains(e.target)) return; dzCerrar(); DZ.tragar = performance.now(); }, true);
-  D.addEventListener('click', e => { if (DZ.tragar && performance.now() - DZ.tragar < 600 && !(e.target.closest && e.target.closest('.mv-dzb'))) { e.preventDefault(); e.stopPropagation(); } DZ.tragar = 0; }, true);
+  D.addEventListener('pointerdown', e => { if (!DZ.abierta || DZ.gesto) return; const w = DZ.abierta; if (w.isConnected && w.contains(e.target)) return; dzCerrar(); DZ.tragar = performance.now(); }, true);   // on the open row itself: its gesture or its tap decides
+  D.addEventListener('click', e => {
+    const enBoton = !!(e.target.closest && e.target.closest('.mv-dzb'));
+    if (DZ.abierta && DZ.abierta.isConnected && DZ.abierta.contains(e.target) && !enBoton) { e.preventDefault(); e.stopPropagation(); dzCerrar(); DZ.tragar = 0; return; }   // a tap on the open row closes it, nothing else
+    if (DZ.tragar && performance.now() - DZ.tragar < 600 && !enBoton) { e.preventDefault(); e.stopPropagation(); } DZ.tragar = 0;
+  }, true);
   W.addEventListener('scroll', () => { if (DZ.abierta && !DZ.gesto) dzCerrar(); }, { passive: true });
   // tras repintar, la fila abierta sigue abierta (si sigue ahí); un gesto a medias se suelta
   function dzTrasDibujar() {
@@ -1737,9 +1746,9 @@
     let t = capas.querySelector('.toast'); if (!t) { t = D.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); capas.appendChild(t); }
     t.className = 'toast' + (o.error ? ' error' : '') + (raiz.querySelector('.tabs') ? '' : ' sin-tabs');
     t.innerHTML = `${ic(o.error ? 'alerta' : o.ok ? 'nubeok' : 'chispa', 2)}<span>${esc(msg)}</span>${o.accion ? `<button type="button" class="mv-tacc">${esc(o.accion)}</button>` : ''}`;
-    if (o.accion) { const b = t.querySelector('.mv-tacc'); b.addEventListener('click', e => { e.stopPropagation(); if (!b.isConnected || b.dataset.hecho) return; b.dataset.hecho = '1'; t.classList.remove('on'); clearTimeout(toastT); if (o.alAccion) o.alAccion(); }); }   // «Deshacer» (D-388)
+    if (o.accion) { const b = t.querySelector('.mv-tacc'); b.addEventListener('click', e => { e.stopPropagation(); if (!b.isConnected || b.dataset.hecho || !t.classList.contains('on')) return; b.dataset.hecho = '1'; t.classList.remove('on'); clearTimeout(toastT); if (o.alAccion) o.alAccion(); }); }   // «Deshacer» (D-388)
     requestAnimationFrame(() => t.classList.add('on'));
-    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); }, o.ms || 4200);
+    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); const b = t.querySelector('.mv-tacc'); if (b) b.remove(); }, o.ms || 4200);   // its «Deshacer» goes with it: nothing invisible to tap (review of lot 3)
   }
   MV().alAviso = (m, o) => aviso(m, o || {});
   MV().alVersion = () => { ST.fase = 'vieja'; pintarChip(); hojaVersion(); };
@@ -1891,7 +1900,7 @@
   // a la vez, como pidió Kevin); se cambian la fecha y la hora de inicio, los clientes, el material, el nombre y el texto de cada apartado
   const SES = { abiertos: new Set() };
   const E_HTML = t => (M.escritura && M.escritura.html ? M.escritura.html(t, { leer: true }) : esc(t));
-  const volverSes = () => { const pv = prevDe(); return pv === 'hoy' ? { atras: 'Hoy', destino: 'hoy' } : pv && /^cli\//.test(pv) ? { atras: nombreCli(pv.slice(4)), destino: pv } : { atras: 'Tareas', destino: 'tareas' }; };   // de la página de un cliente, a ella (D-312)
+  const volverSes = () => { const pv = prevDe(); return pv === 'hoy' ? { atras: 'Hoy', destino: 'hoy' } : pv && /^(cli|esp)\//.test(pv) ? { atras: nombreCli(pv.slice(4)), destino: pv } : { atras: 'Tareas', destino: 'tareas' }; };   // de la página de un esporádico, a ella (D-386)   // de la página de un cliente, a ella (D-312)
   const sesCurso = (campo, f) => opsLeer().filter(o => o.estado === 'nueva' && o.slot === (L.ses || {}).id && o.campo === campo && (!f || f(o.valor || {}))).pop();
   const conocido = c => !!((X().CL || []).find(x => x.id === c) || (M.personal && M.personal._p && M.personal._p.cliDe(c)));
   const fotoSes = (fid, px, q) => `<span class="mv-sf" style="--r:${(q || 1).toFixed(4)}">${fotoArch('tfotos', fid, 'el valor.blob', px)}</span>`;
@@ -2167,6 +2176,9 @@
     if (op.campo === 'capElegir') return v == null ? 'Sin elegir' : typeof v === 'object' ? (v.pick == null ? 'Sin elegir' : `Caption ${v.pick + 1}`) : `Caption ${v + 1}`;
     if (op.campo === 'capTexto') { const t = v && typeof v === 'object' ? v.texto : v; return String(t || '').slice(0, 140) + (String(t || '').length > 140 ? '…' : ''); }
     if (op.campo === 'tarea') return v && v.hecha ? 'Hecha' : 'Sin hacer';
+    if (op.campo === 'notaHecha') return v && v.hecha ? 'Hecha' : 'Volver a notas';   // D-388
+    if (op.campo === 'tareaEliminar') return 'Eliminar';
+    if (op.campo === 'tareaDevolver') return 'Devolverla';
     if (op.campo === 'tareaNueva') return (v && v.tipo === 'nota' ? 'Nota: ' : 'Tarea: ') + ((v && v.txt) || '');
     if (op.campo === 'tareaTexto' || op.campo === 'tareaDetalles') return String(v || '').slice(0, 140) || 'Vacío';
     if (op.campo === 'tareaFecha') return v ? cap1(DS[dow(v)]) + ' ' + corto(v) : 'Sin fecha';
@@ -2508,11 +2520,17 @@
 
   // ---------- tareas y notas ----------
   // lo que dan los botones de una fila deslizada (D-388): operaciones, como todo cambio; eliminar no pregunta y deja «Deshacer»
-  const dzNota = (b, v) => { const x = itemDe(b.dataset.id); dzCerrar(true); if (!x || x.tipo !== 'nota' || !!x.hecha === v) return; guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
+  function dzSalir(w) {   // the row goes: out to the left and its height folds (D-388; apple-design); with less motion, it fades
+    return new Promise(res => { if (DZ.abierta === w) DZ.abierta = null; if (!w || !w.isConnected) return res(); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; });
+      w.style.height = w.offsetHeight + 'px'; w.classList.add('dz-sale'); if (!POCO.matches) dzPoner(w, -w.offsetWidth, false);
+      requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(res, POCO.matches ? 200 : 330); });
+  }
+  const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
   C.dzelim = async b => {
-    const x = itemDe(b.dataset.id); dzCerrar(true); if (!x || !/^(tarea|nota)$/.test(x.tipo)) return;
-    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) return pintar();   // ya no estaba
+    const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }
+    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { dzCerrar(true); return pintar(); }   // ya no estaba
+    await dzSalir(w);
     const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';
     if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
   };

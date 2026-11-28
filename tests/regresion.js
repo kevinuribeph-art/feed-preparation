@@ -21966,7 +21966,7 @@
         const desliza = (id, ddx, ddy = 0, x0) => { const f = w(id).querySelector('.tarea'), r = f.getBoundingClientRect(), x = x0 != null ? x0 : r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); let pre = null; for (let k = 1; k <= 4; k++) { const e = toqueMv(f, 'touchmove', x + ddx * k / 4, y + ddy * k / 4); if (pre === null) pre = e.defaultPrevented; } toqueMv(f, 'touchend', x + ddx, y + ddy); return pre; };
         const despacio = async (id, ddx) => { const f = w(id).querySelector('.tarea'), r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) { await espera(40); toqueMv(f, 'touchmove', x + ddx * k / 4, y); } await espera(220); toqueMv(f, 'touchend', x + ddx, y); };   // soltada parada: sin lanzamiento
         igual(botones('ntmv65nota00001'), ['Hecha', 'Eliminar'], 'los botones de una nota');
-        ok(W.getComputedStyle(w('ntmv65nota00001').querySelector('.mv-dza')).visibility === 'hidden', 'los botones se ven sin deslizar');
+        ok(w('ntmv65nota00001').querySelector('.mv-dza').getBoundingClientRect().width === 0, 'los botones se ven sin deslizar');   // por su ancho (no por visibility: al cerrar se ven hasta el final, revisión del lote 3)
         // de arriba abajo: la fila no se mueve y la página sí puede
         const pv = desliza('ntmv65nota00001', -6, 80); ok(!pv && dx('ntmv65nota00001') === 0, 'un gesto vertical movió la fila o frenó la página');
         // desde el borde: nada (es del sistema)
@@ -21978,7 +21978,7 @@
         await despacio('ntmv65nota00001', 100); await espera(60); igual(dx('ntmv65nota00001'), 0, 'abierta, pasada la mitad a la derecha, no se cerró');
         ok(desliza('ntmv65nota00001', -150) === true, 'deslizar de lado no frenó la página'); await espera(60);
         igual(dx('ntmv65nota00001'), -176, 'no quedó abierta del ancho de sus botones');
-        ok(W.getComputedStyle(w('ntmv65nota00001').querySelector('.mv-dza')).visibility === 'visible', 'sus botones no se ven');
+        await espera(400); ok(Math.round(w('ntmv65nota00001').querySelector('.mv-dza').getBoundingClientRect().width) === 176, 'sus botones no se ven del todo');
         // un repintado (la nube) espera con una fila abierta
         const nodo = w('ntmv65nota00001'); await M.movil.releer(); await espera(60);
         ok(w('ntmv65nota00001') === nodo && dx('ntmv65nota00001') === -176, 'el repintado cerró la fila');
@@ -21988,6 +21988,10 @@
         const otro = W.document.querySelector('#movil [data-a="tver"][data-id="ntmv65nota00001"]');
         otro.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); otro.click(); await espera(400);
         ok(dx('ntmv65nota00002') === 0 && !W.document.querySelector('#movil .hoja.on'), 'tocar fuera no la cerró o abrió la nota');
+        // un toque en la fila abierta la cierra y no abre nada; arrastrarla a la derecha la cierra (revisión del lote 3)
+        desliza('ntmv65nota00001', -150); await espera(60); const tx = w('ntmv65nota00001').querySelector('[data-a="tver"]');
+        tx.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); tx.click(); await espera(400);
+        ok(dx('ntmv65nota00001') === 0 && !W.document.querySelector('#movil .hoja.on'), 'un toque en la fila abierta no la cerró o abrió la nota');
         // «Hecha»: una operación; baja a «Hechas»
         desliza('ntmv65nota00001', -150); await espera(60); sinAviso();
         w('ntmv65nota00001').querySelector('[data-a="dzhecha"]').click();
@@ -22009,6 +22013,11 @@
         des.click();
         await hasta(async () => { const r = await M._in.idbGet('tareas', 'tkmv65tarea0001'); return r && r.txt === R[0].txt && r.detalles === 'con sus detalles' && r.fecha === hoyD; }, 15000, '«Deshacer» no la devolvió entera');
         await hasta(() => w('tkmv65tarea0001'), 6000, 'la tarea devuelta no sale');
+        // el «Deshacer» se va con su aviso: nada invisible que pulsar (revisión del lote 3)
+        sinAviso(); desliza('tkmv65tarea0001', -150); await espera(60); w('tkmv65tarea0001').querySelector('[data-a="dzelim"]').click();
+        await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 15000, 'el segundo «Deshacer»');
+        await espera(6400); ok(!W.document.querySelector('#movil .toast .mv-tacc'), 'el «Deshacer» sigue en el aviso apagado');
+        ok(!(await M._in.idbGet('tareas', 'tkmv65tarea0001')), 'la tarea volvió sola');
         ok(!W.localStorage.getItem('mesa-movil-ops') || !JSON.parse(W.localStorage.getItem('mesa-movil-ops')).some(o => /^(notaHecha|tareaEliminar|tareaDevolver)$/.test(o.campo)), 'una operación nueva fue a la cola que lee una versión anterior');
       } finally { await C.fin(); }
     });
@@ -22060,10 +22069,11 @@
       await epListo();
       const { e, s1, s2, s3, t, n } = await epCliente('mv63esp', 'Taller MV63');
       const nh = await M.personal.tarea({ tipo: 'nota', txt: 'Nota hecha MV63', cliente: e.id }); await M.personal.notaHecha(nh.id);
+      const vieja = await M.personal.tarea({ txt: 'Tarea hecha hace un mes MV63', fecha: '2026-10-15', cliente: e.id }); await M.personal._p.cambiar(vieja.id, x => { x.hecha = '2026-10-16T10:00:00.000Z'; return x; });
       // el núcleo: la misma página para el Mac y el iPhone
       const v = await M.personal.esporadico(e.id);
       igual([v.agenda.proximas.map(x => x.id), v.agenda.sinFecha.map(x => x.id), v.agenda.pasadas.map(x => x.id)], [[s2.id], [s3.id], [s1.id]], 'su agenda en el núcleo');
-      igual([v.tareas.map(x => x.id), v.notas.map(x => x.id), v.hechas.map(x => x.id)], [[t.id], [n.id], [nh.id]], 'sus tareas, notas y hechas en el núcleo');
+      igual([v.tareas.map(x => x.id), v.notas.map(x => x.id), v.hechas.map(x => x.id)], [[t.id], [n.id], [nh.id]], 'sus tareas (sin la hecha hace un mes), notas y hechas en el núcleo');
       igual([v.cobros.n, v.cobros.facturas.map(f => [f.factura, f.estadoTxt])], [1, [['EP-1', 'Cobrada']]], 'sus cobros en el núcleo');
       ok(v.agenda.proximas[0].reunion === true && !!v.agenda.proximas[0].tramo, 'la reunión sin su clase o su tramo');
       const pg = await epAbre(e.id);
@@ -22113,6 +22123,9 @@
         // una cita abre su hoja de siempre (D-275)
         W.document.querySelector(`#movil [data-ir="ses/${s1.id}"]`).click();
         await hasta(() => W.location.hash === '#ses/' + s1.id, 3000, 'la cita no abre su sesión');
+        const vol = await hasta(() => W.document.querySelector('#movil .top [data-a="atras"]'), 4000, 'el «‹» de la sesión');
+        ok(/Taller MV63/.test(vol.textContent), 'la sesión no vuelve a su página: ' + vol.textContent); vol.click();
+        await hasta(() => W.location.hash === '#esp/' + e.id, 3000, 'volver de la cita no lleva a su página');
         } finally { W.sessionStorage.removeItem('mesa-movil-cvista'); await C.fin(); }
       });
     } finally { await epFin(); }
@@ -22469,6 +22482,8 @@
       clic(dia('2026-11-12').querySelector('.chip[data-slot="r3"]')); await espera(200);
       ok(!q('.dv') && !dialogo(), 'el clic fuera abrió la publicación de debajo o no cerró la ventana');
       // el clic derecho de un día, como antes (D-285)
+      clic(dia('2026-11-10')); await hasta(() => dvVentana(), 2000, 'la ventana para el clic derecho');
+      dia('2026-11-03').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 2, pointerType: 'mouse' })); await espera(60); ok(!q('.dv'), 'el clic derecho no cerró la ventana');
       ok(a43Ctx(dia('2026-11-10')), 'el clic derecho de un día es el del navegador'); ok(!q('.dv'), 'el clic derecho abrió la ventana'); a43Ctx(dia('2026-11-10')); await espera(40); ppTecla('Escape'); await espera(80);
       // en la «Vista cliente», nada
       M._in.root().classList.add('client'); try { clic(dia('2026-11-10')); await espera(100); ok(!q('.dv'), 'en la «Vista cliente» se abrió la ventana'); } finally { M._in.root().classList.remove('client'); }
@@ -22492,6 +22507,16 @@
       await M.personal.set({ vista: 'semana', tsem: 0 }); await espera(120);
       const sd = await hasta(() => q('.pp-sd[data-day="2026-11-20"]'), 2000, 'el día 20 en Semana');
       sd.click(); await hasta(() => dvVentana(), 2000, 'Semana no abrió la ventana'); igual(qa('.dv .dv-f').length, 3, 'Semana sin todo el día');
+      // un clic fuera la cierra y no hace nada más: ni abre otra tarea ni otro día (revisión del lote 3)
+      const otra = await M.personal.tarea({ txt: 'Otra tarea DV2', fecha: '2026-11-21' }); await M.personal.render(); await espera(80);
+      const fo = q(`.pp-sd[data-day="2026-11-21"] .pp-fi[data-tid="${otra.id}"]`); ok(fo, 'la otra tarea en Semana');
+      const pd = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); el.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); el.click(); };
+      if (!q('.dv')) { q('.pp-sd[data-day="2026-11-20"]').click(); await hasta(() => dvVentana(), 2000, 'la ventana otra vez'); }
+      await espera(500); pd(fo); await espera(250); ok(!q('.dv') && !q('.pp-ov'), 'el clic fuera abrió la otra tarea o no cerró la ventana');
+      q('.pp-sd[data-day="2026-11-20"]').click(); await hasta(() => dvVentana(), 2000, 'la ventana otra vez'); await espera(500);
+      pd(q('.pp-sd[data-day="2026-11-21"]')); await espera(250); ok(!q('.dv'), 'el clic en otro día abrió su ventana en vez de cerrar');
+      // un doble clic en el día: se abre una vez y se queda
+      const sd2 = q('.pp-sd[data-day="2026-11-20"]'); pd(sd2); await espera(60); pd(sd2); await espera(250); ok(dvVentana(), 'un doble clic la abrió y la cerró');
       M.diaVentana.cerrar();
       // el clic que acaba un arrastre no la abre (D-373, A55-27)
       const fi = sd.querySelector('.pp-fi[data-tid]'), r = fi.getBoundingClientRect(), r2 = q('.pp-sd[data-day="2026-11-21"]').getBoundingClientRect();

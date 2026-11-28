@@ -730,18 +730,18 @@
 #mesa .side>.cal .cday[data-day]:not(.cover):not(.cno):hover{background:var(--cx-hov);transition:background-color var(--d1) var(--ease)}   /* it appears in --d1, goes at once: where something is dropped, as before; also in the vista cliente and on the page of a client of «Solo contenido» (D-313) */
 @media (prefers-reduced-motion:reduce){#mesa .side>.cal .cday[data-day]:not(.cover):not(.cno):hover{transition:none}}
 /* the day's window (D-390): beside its day, all its things in a column by time; the day in ink and how many under, never an eyebrow */
-#mesa .dv{position:fixed;z-index:6;width:272px;max-height:min(440px,calc(100vh - 16px));display:flex;flex-direction:column;border-radius:var(--r-md);background:var(--panel);box-shadow:var(--shadow-lg),0 0 0 1px var(--line);opacity:0;transform:scale(.97);transform-origin:top left;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}
+#mesa .dv{position:fixed;z-index:6;width:272px;max-height:min(440px,calc(100vh - 16px));display:flex;flex-direction:column;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);opacity:0;transform:scale(.97);transform-origin:top left;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}
 #mesa .dv.on{opacity:1;transform:none}
 #mesa .dv.tras{visibility:hidden}
 #mesa .dv-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px 8px}
 #mesa .dv-cab h3{margin:0;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}
 #mesa .dv-cab span{flex:none;font-size:12px;color:var(--mute)}
-#mesa .dv-l{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:0 6px 8px}
+#mesa .dv-l{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:2px 6px 8px}
 #mesa .dv-f{flex:none;padding:3px;border-radius:var(--r-sm);outline:none;cursor:pointer}
 #mesa .dv-f>*{pointer-events:none}
-#mesa .dv-f.on,#mesa .dv-f:hover{background:var(--cx-hov)}
+#mesa .dv-f:hover{background:var(--cx-hov)}#mesa .dv.tecl .dv-f.on{box-shadow:0 0 0 2px var(--ink)}
 #mesa .dv-f:focus-visible{box-shadow:0 0 0 2px var(--focus)}
-#mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}
+#mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap;align-items:flex-start}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}#mesa .dv-f .chip .cn{white-space:normal;overflow:visible}#mesa .dv-f .chip.past{color:var(--mute)}#mesa .dv-f .pp-ck{display:none}
 #mesa .dv-f .pp-fi,#mesa .dv-f .pp-mt{box-shadow:none;white-space:normal}
 @media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
 #mesa .ctot{grid-column:1/-1;padding:4px 6px 0;text-align:right;font-size:11px;color:var(--mute)}#mesa .ctot b{margin-left:4px;font-weight:600;color:var(--ink)}   /* the month's total, its own row (D-229) */
@@ -834,6 +834,7 @@
     const d = o.dia, MS = X.MONTHS, t = `${DIAS_L[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} de ${MS[+d.slice(5, 7) - 1]}`;
     DV.el.innerHTML = `<div class="dv-cab"><h3 id="dv-t">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3><span>${l.length === 1 ? '1 cosa' : l.length + ' cosas'}</span></div>`
       + `<div class="dv-l" role="listbox" aria-labelledby="dv-t">${l.map((x, i) => `<div class="dv-f" role="option" tabindex="-1" data-dv="${i}" aria-label="${esc(x.titulo || '')}">${x.html}</div>`).join('')}</div>`;
+    DV.el.querySelectorAll('.dv-f .sigue-i, .dv-f .sigue-d').forEach(n => n.classList.remove('sigue-i', 'sigue-d'));   // alone in its list, a session of several days is whole
     DV.el.querySelectorAll('.dv-f *').forEach(n => { n.removeAttribute('id'); n.removeAttribute('tabindex'); for (const a of [...n.attributes]) if (/^data-/.test(a.name)) n.removeAttribute(a.name); if (/^(BUTTON|INPUT|A)$/.test(n.tagName)) n.tabIndex = -1; });   // a drawing, not a second copy that acts
     dvColocar();
   }
@@ -842,6 +843,7 @@
     const r = a && a.isConnected ? a.getBoundingClientRect() : DV.r || { left: innerWidth / 2, right: innerWidth / 2, top: 120, bottom: 120 }; DV.r = r;
     const W0 = w.offsetWidth, H0 = w.offsetHeight, m = 8;
     let x = r.right + m; if (x + W0 > innerWidth - m) x = r.left - m - W0; if (x < m) x = Math.max(m, Math.min(innerWidth - m - W0, r.left));   // beside the day, inside the screen
+    w.style.transformOrigin = x < r.left ? 'top right' : 'top left';   // it grows from the side of its day
     let y = r.top; if (y + H0 > innerHeight - m) y = innerHeight - m - H0; if (y < m) y = m;
     w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(y) + 'px';
   }
@@ -850,7 +852,7 @@
     if (DV.el) dvCerrar(true);
     const X = I(), root = X && X.root && X.root(); if (!root || root.classList.contains('client')) return false;
     if (!dvItems(o).length) return false;   // an empty day opens nothing
-    DV.o = o; DV.tras = false; DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    DV.o = o; DV.tras = false; DV.t = Date.now(); DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     const w = DV.el = document.createElement('div'); w.className = 'dv'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-labelledby', 'dv-t');
     root.append(w); dvPintar(); if (!DV.el) return false;
     requestAnimationFrame(() => { if (DV.el === w) w.classList.add('on'); });
@@ -861,7 +863,7 @@
   function dvCerrar(ya) {
     clearInterval(DV.vigia); DV.vigia = 0;
     const w = DV.el, antes = DV.antes; DV.el = null; DV.o = null; DV.tras = false; DV.antes = null; if (!w) return;
-    if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) w.remove(); else { w.classList.remove('on'); setTimeout(() => w.remove(), 160); }
+    if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) w.remove(); else { w.classList.remove('on'); setTimeout(() => w.remove(), 200); }
     if (antes && antes.isConnected) { try { antes.focus({ preventScroll: true }); } catch (e) { /* */ } }
   }
   function dvVolver() { clearInterval(DV.vigia); DV.vigia = 0; if (!DV.el) return; DV.tras = false; DV.el.classList.remove('tras'); dvPintar(); if (DV.el) dvFoco(DV.ult || 0); }   // back from what it opened: the list as it is now
@@ -878,30 +880,33 @@
   function dvVigia() {
     if (!DV.el || !DV.tras) { clearInterval(DV.vigia); DV.vigia = 0; return; }
     if (dvAbierto()) { DV.visto = true; return; }
-    if (DV.visto) { if (Date.now() - DV.fueraT < 700) dvCerrar(true); else dvVolver(); return; }
-    if (Date.now() - DV.t0 > 800) dvCerrar(true);
+    if (DV.visto) { if (Date.now() - DV.fueraT < 2000) dvCerrar(true); else dvVolver(); return; }
+    if (Date.now() - DV.t0 > 3000) dvCerrar(true);   // nothing came on top (a delivery opens in its column): the window goes
   }
   function dvTecla(e) {
     if (!DV.el) return;
     if (DV.tras) return;   // its own keys: Esc closes what it opened, and then the list comes back (dvVigia)
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dvCerrar(); return; }
     const f = [...DV.el.querySelectorAll('.dv-f')], i = f.findIndex(x => x.classList.contains('on'));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
     if (e.key === 'Enter' && f[i]) { e.preventDefault(); e.stopPropagation(); dvElegir(i); }
-    if (e.key === 'Tab') { e.preventDefault(); dvFoco((i + (e.shiftKey ? -1 : 1) + f.length) % f.length); }   // the focus stays in the window while it is up
+    if (e.key === 'Tab') { e.preventDefault(); DV.el.classList.add('tecl'); dvFoco((i + (e.shiftKey ? -1 : 1) + f.length) % f.length); }   // the focus stays in the window while it is up
   }
   // a click outside: with the list up, it closes it and does nothing else; behind what it opened, if that closed, everything goes
   let dvTrag = 0;
+  const parar = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   function dvFuera(e) {
-    if (!DV.el || e.button > 0) return;
-    if (DV.el.contains(e.target)) return;
+    if (!DV.el) return;
+    if (e.button === 2) { if (!DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click: its menu, without the window over it
+    if (e.button > 0 || DV.el.contains(e.target)) return;
+    if (!DV.tras && Date.now() - DV.t < 450 && DV.o && DV.o.ancla && DV.o.ancla.contains(e.target)) { parar(e); dvTrag = Date.now(); return; }   // the second click of a double click on its day
     if (DV.tras) { const ov = e.target.closest && e.target.closest('.pp-ov, #mesa > .detail'); DV.fueraT = ov && ov !== e.target ? 0 : Date.now(); return; }   // on its veil or beside it: outside
-    dvCerrar(); dvTrag = Date.now(); e.preventDefault(); e.stopPropagation();
+    dvCerrar(); dvTrag = Date.now(); parar(e);
   }
   function dvClic(e) {
-    if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; e.preventDefault(); e.stopPropagation(); return; }   // the click of that press
+    if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; parar(e); return; }   // the click of that press
     if (!DV.el || DV.tras || !DV.el.contains(e.target)) return;
-    const f = e.target.closest('.dv-f'); e.preventDefault(); e.stopPropagation(); if (f) dvElegir(+f.dataset.dv);
+    const f = e.target.closest('.dv-f'); parar(e); if (f) dvElegir(+f.dataset.dv);
   }
   const dvMover = () => { if (DV.el && !DV.tras) dvColocar(); };
   // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
@@ -912,15 +917,17 @@
   }
 
   const ON = [['pointerover', onOver], ['click', onClick, false], ['dblclick', onDbl, false], ['contextmenu', onCtx, false], ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', end], ['pointercancel', onCancel], ['keydown', onKey]];
-  ON.push(['keydown', dvTecla], ['pointerdown', dvFuera], ['click', dvClic]);   // the day's window (D-390), before anything else
+  ON.push(['keydown', dvTecla]);   // the day's window (D-390)
   ON.forEach(([t, f, c]) => document.addEventListener(t, f, c !== false));
+  // its pointer and click on the window, in capture: before every listener of the page (personal.js, web.js: a click outside does nothing else)
+  window.addEventListener('pointerdown', dvFuera, true); window.addEventListener('click', dvClic, true);
   window.addEventListener('resize', dvMover); window.addEventListener('scroll', dvMover, true);
   document.addEventListener('mesa-tareas', alTareas);
   const alEntregas = () => { const X = I(); if (X && X.contCli && X.contCli()) render(); };   // a delivery changed (D-290), on its page (D-312)
   document.addEventListener('mesa-entregas', alEntregas);
   M.calendario = {
     version: VERSION, render, vencidas: abrirVencidas, pastilla, pastillaPintar, avisos: () => avisos(I()), movido: () => Date.now() - noClick < 400,
-    _off: () => { dvCerrar(true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); if (mv) onCancel(); }
+    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); if (mv) onCancel(); }
   };
   // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
   M.diaVentana = { abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el };

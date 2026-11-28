@@ -9844,6 +9844,27 @@
     }
   });
 
+  prueba('TE1', 'Arreglos de la revisión del tema (D-381): si el navegador no deja guardar, el tema cambia igual en esta pestaña; el estilo oscuro que pone tema.js antes de pintar se apaga al pasar a claro (también por «Sistema», solo)', async () => {
+    await tablero([pub(1)]); paginaCerrada();
+    const h = D.documentElement, antes = W.localStorage.getItem('mesa-tema'), proto = W.Storage.prototype, s0 = proto.setItem;
+    const creado = !D.getElementById('mesa-tema-pre'), pre = D.getElementById('mesa-tema-pre') || (() => { const st = D.createElement('style'); st.id = 'mesa-tema-pre'; st.textContent = 'body{background:#15110E !important}'; D.head.appendChild(st); return st; })();
+    try {
+      W.localStorage.removeItem('mesa-tema'); M._in.tema.poner();
+      ok(pre.disabled, 'en claro sigue el estilo oscuro de tema.js');
+      M._in.tema.elegir('oscuro'); ok(h.dataset.theme === 'dark' && !pre.disabled, 'en oscuro se apaga el estilo de tema.js');
+      M._in.tema.elegir('sistema'); M._test.temaSistema(false); ok(!h.dataset.theme && pre.disabled, '«Sistema» con el Mac en claro deja el estilo oscuro');
+      M._test.temaSistema(null); M._in.tema.elegir('claro');
+      proto.setItem = function (k, v) { if (k === 'mesa-tema') throw new W.DOMException('lleno', 'QuotaExceededError'); return s0.call(this, k, v); };
+      M._in.tema.elegir('oscuro'); igual([h.dataset.theme, M._in.tema.elegido()], ['dark', 'oscuro'], 'sin poder guardar, el tema no cambia');
+      M._in.tema.elegir('claro'); igual([h.dataset.theme || '', M._in.tema.elegido()], ['', 'claro'], 'sin poder guardar, no vuelve a claro');
+    } finally {
+      proto.setItem = s0; M._test.temaSistema(null);
+      if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes);
+      M._in.tema.elegir('claro'); if (antes == null) W.localStorage.removeItem('mesa-tema'); else W.localStorage.setItem('mesa-tema', antes); M._in.tema.poner();   // temaMem, empty again
+      if (creado) pre.remove();
+    }
+  });
+
   // ---------- cambios de interfaz (mesa 4.04, D-133 a D-138) ----------
   prueba('I1', 'Sin el texto «Arrastra cada foto a su casilla…» bajo la bandeja del tablero (D-133)', async () => {
     await tablero([pub(1)]);
@@ -13318,6 +13339,48 @@
       const t3 = { id: 'tkst1viejaab', tipo: 'tarea', txt: 'De antes', creada: '2026-09-01T10:00:00.000Z', at: '2026-09-01T10:00:00.000Z', subtareas: [{ id: 'stst1a', txt: 'Una', hecha: true }] };
       await M._in.idbPut('tareas', t3.id, t3); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas')); await P.set({}); await P.render();
       k = await rec(t3.id); ok(k && !k.hecha, 'una tarea de antes con todas hechas se marcó sola');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('ST2', 'Arreglos de la revisión del lote 1 (D-380): el ⌘Z justo después de «[x] » en «Detalles» quita la subtarea y devuelve la tarea a pendiente, y el de «[] » en una tarea hecha la vuelve a dejar hecha; una tarea nueva de «/» › «Tarea» con todas sus subtareas marcadas nace hecha', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await ppClic('.pp-tabs [data-p="tareas"]');
+      const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
+      // la marca escrita al principio de una línea con texto: esa línea pasa a ser la subtarea (y se guarda al momento)
+      const antesDe = (el, palabra) => { const w = D.createTreeWalker(el, 4); let n; while ((n = w.nextNode())) { const k = n.data.indexOf(palabra); if (k >= 0) { const r = D.createRange(); r.setStart(n, k); r.collapse(true); const sel = W.getSelection(); sel.removeAllRanges(); sel.addRange(r); return true; } } return false; };
+      const marca = async (t, m) => { const cd = await naDetalles(t); await naEscribe(cd, 'Luz\nBaterías'); await espera(300); ok(antesDe(cd, 'Baterías'), 'sin la línea'); for (const ch of m) if (!naTecla(cd, ch)) D.execCommand('insertText', false, ch); await espera(350); return cd; };
+      // a «[x] » en una tarea sin subtareas la cierra; su ⌘Z la deja pendiente otra vez
+      const t = await M.personal.tarea({ txt: 'Preparar', fecha: '2026-10-03' }); await M.personal.render();
+      await marca(t, '[x] ');
+      let k = await rec(t.id); ok(k.hecha && (k.subtareas || []).length === 1, '«[x] » sobre «Baterías» no cierra la tarea: ' + json(k));
+      naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
+      k = await rec(t.id); ok(!k.hecha && !(k.subtareas || []).length, '⌘Z tras «[x] » deja la tarea hecha o la subtarea: ' + json([k.hecha, k.subtareas]));
+      ok(!ppCard().classList.contains('hecha') && !ppCard().querySelector('.pp-ch [data-pp="ck"]').checked, 'la tarjeta sigue enseñando la tarea hecha');
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // b «[] » en una tarea hecha (con una subtarea hecha) la abre; su ⌘Z la deja hecha otra vez
+      const t5 = await M.personal.tarea({ txt: 'Archivar', fecha: '2026-10-03' });
+      await M.personal.editar(t5.id, 'subtarea', { sid: M.personal.nuevoId('sub'), accion: 'nueva', txt: 'Hecha ya', hecha: true });
+      ok((await rec(t5.id)).hecha, 'la tarea de partida no está hecha'); await M.personal.render();
+      await marca(t5, '[] ');
+      ok(!(await rec(t5.id)).hecha, '«[] » sobre «Baterías» no abre la tarea hecha');
+      naTecla(D.activeElement, 'z', { metaKey: true }); await espera(400);
+      k = await rec(t5.id); ok(k.hecha && k.subtareas.length === 1, '⌘Z tras «[] » no deja la tarea hecha como estaba: ' + json([k.hecha, k.subtareas]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
+      // c «/» › «Tarea» con una subtarea marcada antes del título: nace hecha
+      const nota = await M.personal.tarea({ tipo: 'nota', txt: 'Ideas' }); await M.personal.render();
+      ppRaton(q(`.pp-pt[data-nid="${nota.id}"]`), 'click', 1); await espera(40);
+      let cn = ppCard().querySelector('[data-pp="cn"]'); ppRaton(cn, 'click', 2); ppRaton(cn, 'dblclick', 2); await espera(40);
+      cn = ppCard().querySelector('[data-pp="cn"]'); cn.focus(); naFin(cn); await naEscribe(cn, '\n/tarea'); naTecla(cn, 'Enter'); await espera(260);
+      ok(ppCard() && ppCard().getAttribute('aria-label') === 'Tarea' && ppCard().classList.contains('ed'), 'no se abre la tarea nueva');
+      const n0 = (await M.personal.tareas()).length;
+      ppRaton(ppCard().querySelector('[data-pp="cmas"]'), 'click', 1); await espera(40);
+      const i = D.activeElement; ok(i && i.matches('.pp-cst'), 'sin la subtarea nueva'); i.value = 'Única'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      i.closest('.pp-csub').querySelector('.pp-ck').click(); await espera(60);
+      const tt = ppCard().querySelector('[data-pp="ct"]'); tt.focus(); tt.textContent = 'Con su subtarea'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(600);
+      const nueva = (await M.personal.tareas()).find(x => x.txt === 'Con su subtarea');
+      ok((await M.personal.tareas()).length === n0 + 1 && nueva && nueva.hecha && nueva.subtareas && nueva.subtareas.every(x => x.hecha), 'la tarea nueva con todas sus subtareas marcadas no nace hecha: ' + json(nueva));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(250);
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -18074,6 +18137,10 @@
     // un esporádico: su nombre entero, como palabra completa (nunca dentro de otra palabra ni de un @ más largo)
     for (const [t, sale] of [['Con Lucas Ríos.', true], ['con lucas rios, el sábado', true], ['Con Lucas.', false], ['Lucas Ríosverde', false], ['@lucas.rios.bar', false], ['lucas-rios-studio', false], ['(Lucas  Ríos)', true]]) {
       ok(!!mira(CLIENTE, t, ['Lucas Ríos']).length === sale, `«${t}» con el esporádico «Lucas Ríos»: ${sale ? 'no salta' : 'salta'}`);
+    }
+    // su web, su correo o un compuesto con guion lo nombran (el punto y el guion separan palabras, como en la 4.61); un _ no
+    for (const [t, sale] of [[`Visita ${CLIENTE2}.com`, true], [`Escribe a hola@${CLIENTE2}.es`, true], [`La colab Bar-${NOMBRE2} del sábado`, true], [`Con @${CLIENTE2}_ibz`, false], [`${CLIENTE2}bar`, false]]) {
+      ok(!!mira(CLIENTE, t).length === sale, `«${t}» desde ${CLIENTE}: ${sale ? 'no salta' : 'salta'}`);
     }
     // un esporádico que se mira a sí mismo (no está en la lista de clientes, A55-54) y un @ propio con punto
     ok(!mira('esp-nl1', 'Lucas Ríos y @lucas.rios', [], { id: 'esp-nl1', name: 'Lucas Ríos', handle: '@lucas.rios' }).length, 'su propio nombre o su @ cuentan como otro cliente');

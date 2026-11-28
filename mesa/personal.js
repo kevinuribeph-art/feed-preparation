@@ -1002,7 +1002,7 @@
   // it) takes it away and puts «[] » back in the text
   function casillaASub(o) {
     const f = nuevaSub(null, { txt: o.txt, hecha: o.hecha }); if (!f) return;
-    CARD.subPend = { f, v: f.querySelector('.pp-cst').value, deshacer: o.deshacer };
+    const r = TK.get(CARD.id); CARD.subPend = { f, v: f.querySelector('.pp-cst').value, deshacer: o.deshacer, hecha: (r && r.hecha) || null };   // hecha: as it was, for its ⌘Z (D-380)
     barraEd(); if (o.txt.trim()) guardarCard(false);
   }
   function pegarSubs(l) {                      // «[] » lines pasted in «Detalles»: subtasks, after the others
@@ -1015,6 +1015,8 @@
     if (!p.f.isConnected) return false;
     p.f.remove(); barraEd();
     p.deshacer(); guardarCard(false);
+    const id = CARD.id;   // the task closed or opened by that subtask goes back as it was, in the same step of ⌘Z (D-380)
+    cambiar(id, x => { if ((x.hecha || null) === p.hecha) return null; if (p.hecha) x.hecha = p.hecha; else delete x.hecha; return x; }, 'card:' + id).then(r => { if (r) { pintar(); cabCard(); } });
     return true;
   }
   // writing in the card: the note and «Detalles» take the marks and the «/» menu (escritura.js, D-202–D-204)
@@ -1271,6 +1273,7 @@
       if (!txt) return;
       const cd = ov.querySelector('[data-pp="cd"]'), subs = [...ov.querySelectorAll('.pp-csub')].map(f => { const i = f.querySelector('.pp-cst'), c = f.querySelector('.pp-ck'); return i && i.value.trim() ? { id: nuevoId('st'), txt: i.value.trim(), ...(c.checked ? { hecha: true } : {}) } : null; }).filter(Boolean);
       const n = copia(r); n.txt = txt; n.at = ahoraISO(); const det = cd ? cd.textContent.replace(/^\s*\n|\s+$/g, '') : ''; if (det) n.detalles = det; if (subs.length) n.subtareas = subs;
+      cierreSubs({ subtareas: [] }, n);   // all its subtasks marked: made done (D-380)
       TK.delete(id); CARD.cmdVolver = null;
       ov.querySelectorAll('.pp-csub[data-nueva]').forEach((f, i) => { const s = subs[i]; if (s) { delete f.dataset.nueva; f.dataset.sid = s.id; f.querySelectorAll('[data-sid]').forEach(x => { x.dataset.sid = s.id; }); } });
       hacer([{ id, despues: n }]).then(() => pintar());
@@ -2064,7 +2067,7 @@
 #mesa .pp-card.ed .pp-cd:empty::before{content:attr(data-ph);color:var(--mute)}
 #mesa .pp-cs{margin:14px 0 0 29px}
 #mesa .pp-cspie{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}#mesa .pp-cspie > .pp-cmas{margin-top:0}
-#mesa .pp-csh{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}#mesa .pp-csh.todo .pp-pb i{background:var(--ok)}   /* the count at the foot (D-380) */
+#mesa .pp-csh{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}#mesa .pp-csh.todo .pp-pb i{background:var(--ok)}   /* the count at the foot (D-380) */
 #mesa .pp-csub{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 6px;margin-left:-6px;border-radius:var(--r-sm);font-size:13.5px}
 #mesa .pp-csub > span{flex:1;min-width:0;overflow-wrap:anywhere}#mesa .pp-csub.hecha > span,#mesa .pp-csub.hecha .pp-cst{text-decoration:line-through;color:var(--mute)}
 #mesa .pp-cst{flex:1;min-width:0;height:28px;border:0;border-radius:var(--r-xs);padding:0 8px;margin-left:-8px;font:inherit;font-size:13.5px;color:var(--ink);background:none;outline:none}

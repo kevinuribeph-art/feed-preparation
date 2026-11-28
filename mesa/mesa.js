@@ -2942,10 +2942,10 @@ ${TK_FUENTES}
 #mesa button:disabled{cursor:default}
 #mesa :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .x::before,#mesa .hx::before,#mesa .cpx::before,#mesa .ibtn[data-act="editclient"]::before,#mesa .cpvolver::before{content:'';position:absolute;inset:0;margin:auto;width:18px;height:18px;background:currentColor;-webkit-mask:var(--i-x) center/contain no-repeat;mask:var(--i-x) center/contain no-repeat}
-#mesa .cp-tema{margin:0 4px 2px}#mesa .cp-tema-t{margin:2px 6px 6px;font-size:12px;color:var(--mute)}   /* «Tema» in the logo's menu (D-381) */
+#mesa .cp-tema{margin:0 0 2px}#mesa .cp-tema-t{margin:2px 10px 6px;font-size:12px;color:var(--mute)}   /* «Tema» in the logo's menu (D-381) */
 #mesa .cp-tema .cp-tema-b{display:flex}   /* the Mesa's .seg (Lista · Semana · Mes), at the menu's width */
-#mesa .cpmenu.cp-copias .cp-tema button{flex:1 1 0;flex-direction:row;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:4px 8px;border-radius:var(--r-pill);font-size:12.5px;color:var(--mute)}
-#mesa .cpmenu.cp-copias .cp-tema button svg{flex:none;width:14px;height:14px}#mesa .cpmenu.cp-copias .cp-tema button:hover:not(:disabled){background:none;color:var(--ink)}
+#mesa .cpmenu.cp-copias .cp-tema button{flex:1 1 0;flex-direction:row;align-items:center;justify-content:center;gap:4px;min-height:28px;padding:4px 6px;border-radius:var(--r-pill);font-size:12.5px;color:var(--mute)}
+#mesa .cpmenu.cp-copias .cp-tema button svg{flex:none;width:14px;height:14px}#mesa .cp-tema svg :is(path,circle,rect){vector-effect:non-scaling-stroke;stroke-width:var(--i-trazo)}   /* the one visible stroke (D-168) */#mesa .cpmenu.cp-copias .cp-tema button:hover:not(:disabled){background:none;color:var(--ink)}
 #mesa .cpmenu.cp-copias .cp-tema button[aria-checked="true"],#mesa .cpmenu.cp-copias .cp-tema button[aria-checked="true"]:hover:not(:disabled){background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
 #mesa .cpmenu.cp-copias .cp-tema button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .ibtn[data-act="editclient"]::before{-webkit-mask-image:var(--i-more);mask-image:var(--i-more)}
@@ -3524,15 +3524,17 @@ ${TK_FUENTES}
   // Chosen in the logo's right click (D-381; the header's switch of D-134 is gone). The iPhone keeps its own (movil.js)
   const LS_TEMA = 'mesa-tema';
   let temaMQ = !MOVIL && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null, temaMQ0 = temaMQ;
-  const temaElegido = () => { const v = lsGet(LS_TEMA); return v === 'oscuro' || v === 'sistema' ? v : 'claro'; };
+  let temaMem = null;   // the choice when this browser doesn't let it be saved: it still changes, in this tab
+  const temaElegido = () => { const v = temaMem || lsGet(LS_TEMA); return v === 'oscuro' || v === 'sistema' ? v : 'claro'; };
   const temaOscuro = () => { const v = temaElegido(); return v === 'oscuro' || (v === 'sistema' && !!(temaMQ && temaMQ.matches)); };
   function ponerTema() {
     if (MOVIL) return;
-    const h = document.documentElement; if (temaOscuro()) h.dataset.theme = 'dark'; else delete h.dataset.theme;
+    const h = document.documentElement, osc = temaOscuro(); if (osc) h.dataset.theme = 'dark'; else delete h.dataset.theme;
+    const pre = document.getElementById('mesa-tema-pre'); if (pre) pre.disabled = !osc;   // tema.js's, before painting
     const v = temaElegido();
     if (root) root.querySelectorAll('.cp-tema [data-tema]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.tema === v)));
   }
-  function elegirTema(v) { if (!['claro', 'oscuro', 'sistema'].includes(v)) return; lsSet(LS_TEMA, v); ponerTema(); }
+  function elegirTema(v) { if (!['claro', 'oscuro', 'sistema'].includes(v)) return; try { localStorage.setItem(LS_TEMA, v); temaMem = null; } catch (e) { temaMem = v; } ponerTema(); }
   const alSistema = () => { if (temaElegido() === 'sistema') ponerTema(); };
   if (temaMQ && temaMQ.addEventListener) temaMQ.addEventListener('change', alSistema);
   if (!MOVIL) window.addEventListener('storage', e => { if (e.key === LS_TEMA) ponerTema(); });
@@ -7623,10 +7625,11 @@ ${TK_FUENTES}
   // the client sees it: no other client by its name, id or handle, in no text (lesson 70)
   const mesSinAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   // Only the literal names (D-379): a client's whole name, its id and its handle, as whole words, never a word of a name
-  // («Casa Azul» doesn't block «azul») nor a part of a longer word or handle («@casaazul.bar» isn't «casaazul»).
+  // («Casa Azul» doesn't block «azul») nor a part of a longer word («casaazulbar», «casaazul_ibz»). A dot and a hyphen part
+  // words, as in 4.61: its web («casaazul.com»), its e-mail («hola@casaazul.es») or a compound («Bar-Casa Azul») name it.
   const mesNombre = x => mesSinAcento(String(x || '').replace(/^@/, '')).trim().replace(/\s+/g, ' ');
   const mesNombres = c => [c.name, c.id, c.handle].map(mesNombre).filter(x => x.length >= 3);
-  const mesBusca = x => new RegExp('(?<![a-z0-9_]|[a-z0-9_][.-])@?' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '(?![a-z0-9_]|[.-][a-z0-9_])', 'g');
+  const mesBusca = x => new RegExp('(^|[^a-z0-9_])@?' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '(?=$|[^a-z0-9_])', 'g');   // no lookbehind (Safari before 16.4)
   function mesOtros(cli, textos, mal, esporadicos = [], noCuentan = [], yo0 = null) {   // noCuentan: ids que no son «otro cliente» (la agencia, D-244); yo0: un esporádico, que no está en CL (D-378)
     const yo = yo0 || CL.find(c => c.id === cli) || {}, mios = new Set(mesNombres(yo));
     const otros = [...CL.filter(c => c.id !== cli && !noCuentan.includes(c.id)).map(c => ({ c: c.name || c.id, xs: mesNombres(c) })), ...esporadicos.map(e => ({ c: e, xs: mesNombres({ name: e }) }))]
@@ -7639,7 +7642,7 @@ ${TK_FUENTES}
       let v = mesSinAcento(t), o = null;
       for (const n of todos) {
         n.re.lastIndex = 0;
-        if (n.mio) v = v.replace(n.re, m => ' '.repeat(m.length));
+        if (n.mio) v = v.replace(n.re, (m, a) => a + ' '.repeat(m.length - a.length));
         else if (n.re.test(v)) { o = n; break; }
       }
       if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesNombre(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`);

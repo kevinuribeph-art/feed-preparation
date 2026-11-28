@@ -16,5 +16,5 @@ if (document.documentElement.hasAttribute('data-movil')) {
   } catch (e) { /* el del iPhone */ }
 } else {
   if (window.MESA_MOVIL_UA(navigator.userAgent)) { window.MESA_A_MOVIL = true; try { location.replace('movil.html' + location.hash); } catch (e) { /* */ } }
-  try { var mt = localStorage.getItem('mesa-tema'); if (mt === 'oscuro' || (mt === 'sistema' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.dataset.theme = 'dark'; var st = document.createElement('style'); st.textContent = 'body{background:#15110E !important;color:#F1EBE3 !important;color-scheme:dark}'; document.head.appendChild(st); } } catch (e) { /* light */ }
+  try { var mt = localStorage.getItem('mesa-tema'); if (mt === 'oscuro' || (mt === 'sistema' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.dataset.theme = 'dark'; var st = document.createElement('style'); st.id = 'mesa-tema-pre'; st.textContent = 'body{background:#15110E !important;color:#F1EBE3 !important;color-scheme:dark}'; document.head.appendChild(st); } } catch (e) { /* light */ }
 }

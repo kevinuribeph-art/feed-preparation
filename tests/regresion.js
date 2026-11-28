@@ -13217,17 +13217,17 @@
       ok(ppCard() && !ppCard().classList.contains('ed'), 'no vuelve a leer');
       let k = await rec();
       igual([k.detalles, k.subtareas.map(x => x.txt), qa('.pp-card .pp-csub').length], ['Carpeta del SSD.\nDoce fotos.', ['Uno', 'Dos'], 2], 'al salir: los detalles o la subtarea vacía');
-      // la casilla de una subtarea marca leyendo; todas hechas no marcan la tarea
+      // la casilla de una subtarea marca leyendo; todas hechas marcan la tarea desde D-380 (antes no, D-183: puesta al día a propósito)
       qa('.pp-card .pp-csub .pp-ck')[0].click(); await espera(30);
       ok(ppCard() && !ppCard().classList.contains('ed') && /1\/2/.test(ppCard().querySelector('.pp-csh').textContent), 'la casilla de la subtarea no marca leyendo o cierra la tarjeta: ' + json([!!ppCard(), ppCard() && ppCard().className, ppCard() && (ppCard().querySelector('.pp-csh') || {}).textContent, (await rec()).subtareas]));
       qa('.pp-card .pp-csub .pp-ck')[1].click(); await espera(80);
-      k = await rec(); ok(k.subtareas.every(x => x.hecha) && !k.hecha, 'todas hechas marcan la tarea o no se marcan');
+      k = await rec(); ok(k.subtareas.every(x => x.hecha) && k.hecha, 'todas hechas no marcan la tarea (D-380) o no se marcan');
       ppTecla('Escape'); await espera(200);
       // en pequeño
       const l = q(`.pp-tk[data-tid="${t.id}"]`);
       ok(l.querySelector('.pp-tdet') && l.querySelector('.pp-pg.todo') && /2\/2/.test(l.querySelector('.pp-pg').textContent), 'en pequeño no salen el icono ni la barra');
       ppTecla('z', { metaKey: true }); await espera(80);
-      k = await rec(); ok(!k.subtareas[1].hecha && /1\/2/.test(q(`.pp-tk[data-tid="${t.id}"] .pp-pg`).textContent), '⌘Z no deshace la subtarea');
+      k = await rec(); ok(!k.subtareas[1].hecha && !k.hecha && /1\/2/.test(q(`.pp-tk[data-tid="${t.id}"] .pp-pg`).textContent), '⌘Z no deshace la subtarea y la tarea de un paso (D-380)');
       await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render();
       ok(q(`.pp-fi[data-tid="${t.id}"] .pp-pg`), 'en Semana no sale la barra');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render();
@@ -13252,6 +13252,57 @@
   // «Usa Notion» (D-184)
   // =====================================================================================================
   const notionCliente = async on => { await M.updateClient(CLIENTE, { name: NOMBRE, cycleDay: 1, notion: on }); await espera(40); };
+  prueba('ST1', 'Una tarea se cierra con sus subtareas (D-380): la última pendiente marcada la marca hecha, de un solo ⌘Z, por los tres caminos (su casilla leyendo, la tarjeta escribiendo y la operación del iPhone); desmarcar una o añadir una pendiente la devuelve a pendiente; quitar la última pendiente la marca; marcar la tarea deja sus subtareas como estaban; una que ya tenía todas hechas no cambia sola; la cuenta va al pie, junto a «+ Subtarea», y no encima de la primera (punto 9)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const P = M.personal, sid = () => P.nuevoId('sub'), rec = async id => (await P.tareas()).find(k => k.id === id);
+      // 1 la casilla, leyendo: la última marca la tarea; ⌘Z devuelve las dos cosas de un paso
+      const t = await P.tarea({ txt: 'Preparar el rodaje', fecha: '2026-10-03' }), a = sid(), b = sid();
+      ok((await P.editar(t.id, 'subtarea', { sid: a, accion: 'nueva', txt: 'Baterías' })).ok && (await P.editar(t.id, 'subtarea', { sid: b, accion: 'nueva', txt: 'Tarjetas', hecha: true })).ok, 'no se crean las subtareas');
+      ok(!(await rec(t.id)).hecha, 'con una pendiente se marcó sola');
+      await P.render(); ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(40);
+      const cs = ppCard().querySelector('.pp-cs'), pie = cs && cs.querySelector('.pp-cspie');
+      ok(pie && pie.querySelector('[data-pp="cmas"]') && pie.querySelector('.pp-csh') && !cs.querySelector('.pp-csl ~ .pp-csh, .pp-csh ~ .pp-csl') && /1\/2/.test(pie.querySelector('.pp-csh').textContent), 'la cuenta no va al pie, junto a «+ Subtarea» (punto 9): ' + (cs ? cs.innerHTML.slice(0, 300) : 'sin tarjeta'));
+      ok(cs.firstElementChild.matches('.pp-csl'), 'algo va encima de la primera subtarea: ' + cs.firstElementChild.className);
+      const h0 = P._test.H().u;
+      ppCard().querySelector(`.pp-csub[data-sid="${a}"] .pp-ck`).click(); await espera(80);
+      let k = await rec(t.id); ok(k.hecha && k.subtareas.every(x => x.hecha), 'la última subtarea no marca la tarea: ' + json(k));
+      ok(ppCard().classList.contains('hecha') && ppCard().querySelector('.pp-ch [data-pp="ck"]').checked && ppCard().querySelector('.pp-csh.todo'), 'la tarjeta no enseña la tarea hecha');
+      igual(P._test.H().u - h0, 1, 'marcar la última no es un solo paso de ⌘Z');
+      ppTecla('Escape'); await espera(200);
+      ppTecla('z', { metaKey: true }); await espera(80);
+      k = await rec(t.id); ok(!k.hecha && !k.subtareas.find(x => x.id === a).hecha && k.subtareas.find(x => x.id === b).hecha, '⌘Z no devuelve la subtarea y la tarea juntas: ' + json(k));
+      // 2 desmarcar una de una tarea hecha la devuelve a pendiente (la operación del iPhone, D-272)
+      ok((await P.editar(t.id, 'subtarea', { sid: a, accion: 'hecha', hecha: true })).ok && (await rec(t.id)).hecha, 'la operación del iPhone no marca la tarea con la última');
+      ok((await P.editar(t.id, 'subtarea', { sid: b, accion: 'hecha', hecha: false })).ok && !(await rec(t.id)).hecha, 'desmarcar una subtarea deja la tarea hecha');
+      // 3 marcar la tarea con subtareas pendientes: se marca y sus subtareas se quedan como estaban
+      await P.hecha(t.id, true); k = await rec(t.id); ok(k.hecha && !k.subtareas.find(x => x.id === b).hecha, 'marcar la tarea cambia sus subtareas: ' + json(k));
+      ok((await P.editar(t.id, 'subtarea', { sid: b, accion: 'texto', txt: 'Tarjetas de 128' })).ok && (await rec(t.id)).hecha, 'retocar el texto de una pendiente devuelve la tarea');
+      // 4 una subtarea nueva, pendiente, en una tarea hecha la devuelve a pendiente; una nueva ya hecha, no
+      const c = sid(); ok((await P.editar(t.id, 'subtarea', { sid: c, accion: 'nueva', txt: 'Trípode', hecha: true })).ok && (await rec(t.id)).hecha, 'una subtarea nueva ya hecha devuelve la tarea');
+      const d = sid(); ok((await P.editar(t.id, 'subtarea', { sid: d, accion: 'nueva', txt: 'Reflector' })).ok && !(await rec(t.id)).hecha, 'una subtarea nueva pendiente deja la tarea hecha');
+      // 5 quitar la última pendiente (quedan todas hechas) la marca; quitarlas todas, no
+      await P.editar(t.id, 'subtarea', { sid: b, accion: 'hecha', hecha: true });
+      ok(!(await rec(t.id)).hecha, 'con una pendiente («Reflector») se marcó');
+      ok((await P.editar(t.id, 'subtarea', { sid: d, accion: 'quitar' })).ok && (await rec(t.id)).hecha, 'quitar la última pendiente no marca la tarea');
+      // 6 la tarjeta, escribiendo: marcar la última en edición marca la tarea y su casilla de arriba
+      const t2 = await P.tarea({ txt: 'Revisar el guion', fecha: '2026-10-03' }), e = sid();
+      await P.editar(t2.id, 'subtarea', { sid: e, accion: 'nueva', txt: 'Leerlo' }); await P.render();
+      ppRaton(q(`.pp-tk[data-tid="${t2.id}"] .pp-tt`), 'click', 1); await espera(40);
+      ppRaton(ppCard().querySelector('[data-pp="cmas"]'), 'click', 1); await espera(40);
+      ok(ppCard().classList.contains('ed'), 'la tarjeta no pasó a edición');
+      ppCard().querySelector(`.pp-csub[data-sid="${e}"] .pp-ck`).click(); await espera(150);
+      ok((await rec(t2.id)).hecha && ppCard().querySelector('.pp-ch [data-pp="ck"]').checked && ppCard().classList.contains('hecha'), 'en edición, la última no marca la tarea o su casilla de arriba');
+      ok(ppCard().querySelector('.pp-cspie .pp-csh.todo'), 'escribiendo, la cuenta no sigue al pie');
+      ppTecla('Escape'); await espera(200);
+      // 7 una que ya tenía todas hechas (de antes) no se convierte sola al leerla ni al abrirla
+      const t3 = { id: 'tkst1viejaab', tipo: 'tarea', txt: 'De antes', creada: '2026-09-01T10:00:00.000Z', at: '2026-09-01T10:00:00.000Z', subtareas: [{ id: 'stst1a', txt: 'Una', hecha: true }] };
+      await M._in.idbPut('tareas', t3.id, t3); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas')); await P.set({}); await P.render();
+      k = await rec(t3.id); ok(k && !k.hecha, 'una tarea de antes con todas hechas se marcó sola');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
   prueba('UN1', 'Nadie usa Notion (D-357; antes «Usa Notion», D-184): con lo subido a Notion cambiado, ni marca de Notion, ni «N cambiadas», ni la línea del calendario; la ventana no nombra Notion; «Usa Notion» ya no está en «Editar cliente»; window.MESA sigue viendo lo de Notion (la skill instalada, hasta el lote 4)', async () => {
     await tablero([pub(1), pub(2)]);
     for (const id of ['r1', 'r2']) await poner(id, [await foto(`un1-${id}.jpg`)]);

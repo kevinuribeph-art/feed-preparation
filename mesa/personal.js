@@ -863,7 +863,17 @@
     if (Array.isArray(o.fotos) && o.fotos.length && tipo === 'tarea') r.fotos = o.fotos.slice();
     return (await hacer([{ id: r.id, despues: r }])) ? r : null;
   }
-  const cambiar = (id, f, junta) => { const r = TK.get(id); if (!r) return Promise.resolve(false); const n = f(copia(r)); if (!n) return Promise.resolve(false); n.at = ahoraISO();
+  // A task closes with its subtasks (D-380), in the one place every change of a task goes through (its checkbox, the card, the
+  // iPhone's operation, MESA.personal): when a change of its subtasks leaves them all done, the task is done; a pending one again
+  // (unmarked or new) takes a done task back. Marking the task leaves its subtasks as they are, and nothing changes by itself.
+  const todasHechas = l => !!(l && l.length) && l.every(y => y.hecha);
+  function cierreSubs(r, n) {
+    if (n.tipo !== 'tarea' || JSON.stringify(r.subtareas || []) === JSON.stringify(n.subtareas || [])) return n;
+    if (!n.hecha && todasHechas(n.subtareas) && !todasHechas(r.subtareas)) n.hecha = ahoraISO();
+    else if (n.hecha) { const antes = new Set((r.subtareas || []).filter(y => !y.hecha).map(y => y.id)); if ((n.subtareas || []).some(y => !y.hecha && !antes.has(y.id))) delete n.hecha; }
+    return n;
+  }
+  const cambiar = (id, f, junta) => { const r = TK.get(id); if (!r) return Promise.resolve(false); const n0 = f(copia(r)); if (!n0) return Promise.resolve(false); const n = cierreSubs(r, n0); n.at = ahoraISO();
     if (r._b) { Object.defineProperty(n, '_b', { value: true, enumerable: false, configurable: true }); TK.set(id, n); return Promise.resolve(true); }   // a new task not made yet (D-203): in memory only
     return hacer([{ id, despues: n }], junta); };
   const marcar = (id, v) => cambiar(id, r => { if (v) r.hecha = ahoraISO(); else delete r.hecha; return r; });
@@ -959,22 +969,24 @@
   }
   // its details and its subtasks (D-183): the details, one field that takes no room in small when empty; the subtasks, each with
   // its checkbox (also while reading), a thin bar with how many are done, «+ Subtarea» to add one
+  // how many are done, at the foot beside «+ Subtarea» (D-380, point 9: over the first one it looked like something above it)
+  const csh = (h, n) => `<span class="pp-csh${h === n ? ' todo' : ''}" title="${h} de ${n} hechas">${barraPg(h, n)}<span>${h}/${n}</span></span>`;
   const filaSub = (rid, x, ed) => `<div class="pp-csub${x.hecha ? ' hecha' : ''}" data-sid="${esc(x.id)}"><input type="checkbox" class="pp-ck" data-pp="csck" data-id="${esc(rid)}" data-sid="${esc(x.id)}"${x.hecha ? ' checked' : ''} aria-label="Hecha">`
     + (ed ? `<input type="text" class="pp-cst" data-pp="cst" data-id="${esc(rid)}" data-sid="${esc(x.id)}" value="${esc(x.txt)}" aria-label="Subtarea" autocomplete="off" spellcheck="true"><button type="button" class="pp-csx" data-pp="csx" title="Quitar" aria-label="Quitar la subtarea">${ICO.x}</button>` : `<span>${esc(x.txt)}</span>`) + `</div>`;
   function detSub(r, ed) {
     const dt = String(r.detalles || ''), subs = r.subtareas || [], n = subs.length, h = subs.filter(x => x.hecha).length;
     const det = ed ? `<div class="pp-cd" data-pp="cd" data-id="${esc(r.id)}" contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Detalles" data-ph="Detalles">${esc(dt)}</div>`
       : `<div class="pp-cd${dt.trim() ? '' : ' vacio'}">${dt.trim() ? leerTxt(dt, { enlaces: true }) : 'Detalles'}</div>`;
-    return det + `<div class="pp-cs">${n ? `<div class="pp-csh">${barraPg(h, n)}<span>${h}/${n}</span></div>` : ''}<div class="pp-csl">${subs.map(x => filaSub(r.id, x, ed)).join('')}</div>`
-      + `<button type="button" class="pp-cmas" data-pp="cmas">${ICO.mas}Subtarea</button></div>`;
+    return det + `<div class="pp-cs"><div class="pp-csl">${subs.map(x => filaSub(r.id, x, ed)).join('')}</div>`
+      + `<div class="pp-cspie"><button type="button" class="pp-cmas" data-pp="cmas">${ICO.mas}Subtarea</button>${n ? csh(h, n) : ''}</div></div>`;
   }
   function barraEd() {                         // writing: the bar as the rows are (an empty new one doesn't count yet)
     const cs = ov && ov.querySelector('.pp-cs'); if (!cs) return;
     const fs = [...cs.querySelectorAll('.pp-csub')].filter(f => !f.dataset.nueva || f.querySelector('.pp-cst').value.trim());
-    const n = fs.length, h = fs.filter(f => f.querySelector('.pp-ck').checked).length; let hd = cs.querySelector('.pp-csh');
+    const n = fs.length, h = fs.filter(f => f.querySelector('.pp-ck').checked).length, hd = cs.querySelector('.pp-csh'), pie = cs.querySelector('.pp-cspie');
     if (!n) { if (hd) hd.remove(); return; }
-    if (!hd) { hd = document.createElement('div'); hd.className = 'pp-csh'; cs.prepend(hd); }
-    hd.innerHTML = `${barraPg(h, n)}<span>${h}/${n}</span>`;
+    const t = document.createElement('template'); t.innerHTML = csh(h, n);
+    if (hd) hd.replaceWith(t.content.firstChild); else if (pie) pie.append(t.content.firstChild);
   }
   function nuevaSub(tras, o = {}) {            // a new subtask, being written: it goes in once something is written in it
     if (!CARD) return null;
@@ -1023,6 +1035,10 @@
     const p = f.previousElementSibling, n = f.nextElementSibling; f.remove(); guardarCard(false); barraEd();
     const g = foco === 'antes' ? p : (n || p), i = g && g.querySelector('.pp-cst');
     if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } else { const d = ov.querySelector(foco === 'antes' ? '[data-pp="cd"]' : '[data-pp="cmas"]'); if (d) d.focus(); }
+  }
+  function cabCard() {                         // while writing, only the card's own checkbox follows its record (a task closes with its subtasks, D-380)
+    const r = CARD && TK.get(CARD.id), c = r && ov && ov.querySelector('.pp-card'); if (!c || CARD.ext) return;
+    c.classList.toggle('hecha', !!r.hecha); const k = c.querySelector('.pp-ch [data-pp="ck"]'); if (k) k.checked = !!r.hecha;
   }
   function pintarCard(forzar) {                // the card as the record is now; while writing, only when forced
     if (!CARD || !ov) return;
@@ -1270,7 +1286,7 @@
       }).filter(Boolean) : (r.subtareas || []).map(x => ({ ...x }));
       if (fin) subs = subs.filter(x => x.txt);
       const n = { txt: txt || r.txt, detalles: det, subtareas: subs }, a = { txt: r.txt, detalles: String(r.detalles || ''), subtareas: r.subtareas || [] };
-      if (JSON.stringify(n) !== JSON.stringify(a)) cambiar(id, x => { x.txt = n.txt; if (det) x.detalles = det; else delete x.detalles; if (subs.length) x.subtareas = subs; else delete x.subtareas; return x; }, 'card:' + id).then(() => pintar());
+      if (JSON.stringify(n) !== JSON.stringify(a)) cambiar(id, x => { x.txt = n.txt; if (det) x.detalles = det; else delete x.detalles; if (subs.length) x.subtareas = subs; else delete x.subtareas; return x; }, 'card:' + id).then(() => { pintar(); cabCard(); });
       return;
     }
     if (!txt.trim()) {
@@ -1516,7 +1532,7 @@
     if (t.matches('.pp-nfecha')) { st.nueva.fecha = t.value || ''; camposNueva(); return; }
     if (t.matches('.pp-ncli')) { st.nueva.cliente = t.value || ''; camposNueva(); return; }
     if (t.matches('[data-pp="ck"]')) { marcar(t.dataset.id, t.checked).then(() => pintar()); return; }
-    if (t.matches('[data-pp="csck"]')) {       // a subtask (D-183): marking them all doesn't mark the task
+    if (t.matches('[data-pp="csck"]')) {       // a subtask (D-183): the last one marks the task, as one step of ⌘Z (D-380)
       const f = t.closest('.pp-csub'); if (f) f.classList.toggle('hecha', t.checked);
       if (CARD && CARD.ed) { barraEd(); guardarCard(false); return; }
       const sid = t.dataset.sid; cambiar(t.dataset.id, x => { const y = (x.subtareas || []).find(z => z.id === sid); if (!y) return null; if (t.checked) y.hecha = true; else delete y.hecha; return x; });
@@ -2048,7 +2064,8 @@
 #mesa .pp-cd.vacio{color:var(--mute)}
 #mesa .pp-card.ed .pp-cd:empty::before{content:attr(data-ph);color:var(--mute)}
 #mesa .pp-cs{margin:14px 0 0 29px}
-#mesa .pp-csh{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:12px;color:var(--mute)}#mesa .pp-csh .pp-pb{flex:1;width:auto;height:4px}
+#mesa .pp-cspie{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}#mesa .pp-cspie > .pp-cmas{margin-top:0}
+#mesa .pp-csh{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}#mesa .pp-csh.todo .pp-pb i{background:var(--ok)}   /* the count at the foot (D-380) */
 #mesa .pp-csub{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 6px;margin-left:-6px;border-radius:var(--r-sm);font-size:13.5px}
 #mesa .pp-csub > span{flex:1;min-width:0;overflow-wrap:anywhere}#mesa .pp-csub.hecha > span,#mesa .pp-csub.hecha .pp-cst{text-decoration:line-through;color:var(--mute)}
 #mesa .pp-cst{flex:1;min-width:0;height:28px;border:0;border-radius:var(--r-xs);padding:0 8px;margin-left:-8px;font:inherit;font-size:13.5px;color:var(--ink);background:none;outline:none}

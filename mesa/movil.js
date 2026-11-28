@@ -321,7 +321,7 @@
 #movil .tarea.hecha .casilla svg{opacity:1}
 #movil .tarea.hecha .tt{text-decoration:line-through;color:var(--faint)}
 #movil .mv-pq .casilla.on{background:var(--ink);box-shadow:none;color:var(--on-ink)}#movil .mv-pq .casilla.on svg{opacity:1}
-#movil .mv-pqb{flex:1;min-width:0;display:block;text-align:left}#movil .mv-pqb .tm{display:block;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}#movil .mv-pqb .tm.vac{color:var(--mute)}
+#movil .mv-pqb{flex:1;min-width:0;display:block;text-align:left}#movil .tarea .mv-pqb .tt{font-weight:600}#movil .tarea .mv-pqb .tm{display:block;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}#movil .tarea .mv-pqb .tm.vac{color:var(--mute)}
 #movil .tarea .tx{flex:1;min-width:0}
 #movil .tarea .tt{font-size:16px;line-height:1.35}
 #movil .tarea .tm{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:14px;color:var(--mute)}
@@ -1717,14 +1717,14 @@
       if (ab && a.tipo === 'mood') cuerpo = a.grupos.map(g => `<div class="mv-spl"><h3>${esc(g.nombre || 'Sin nombre')} <span class="num">${g.fotos.length}</span></h3><div class="mv-mood">${g.fotos.map(fid => fotoSes(fid, 180, q(fid))).join('')}</div></div>`).join('') || '<p class="solo-mac" style="margin:0 var(--pad)">Sin fotos.</p>';
       if (ab && a.tipo === 'preguntas') {   // D-383: each question with its answer below; its circle marks it, the answer is written in a sheet
         const viejo = a.texto && a.texto.trim() ? `<div class="txt mv-stx">${E_HTML(a.texto)}</div>` : '';
-        const preg = (g, i) => { const po = sesCurso('sesPregunta', o => o.ap === a.id && o.q === i.id && o.hecha != null), pr = sesCurso('sesPregunta', o => o.ap === a.id && o.q === i.id && o.r != null), on = po ? po.valor.hecha : pr && !i.r && pr.valor.r.trim() ? true : i.hecha, r = pr ? pr.valor.r : i.r;
+        const preg = (g, i) => { const po = sesCurso('sesPregunta', o => o.ap === a.id && o.q === i.id && o.hecha != null), pr = sesCurso('sesPregunta', o => o.ap === a.id && o.q === i.id && o.r != null), on = po ? po.valor.hecha : i.hecha, r = pr ? pr.valor.r : i.r;   // what the core gives; marked by itself once applied
           return `<div class="tarea mv-pq"><button type="button" class="casilla${on ? ' on' : ''}" data-a="sespqk" data-ap="${esc(a.id)}" data-g="${esc(g.id)}" data-q="${esc(i.id)}" aria-pressed="${on}" aria-label="Respondida"${dis || (po ? ' disabled aria-busy="true"' : '')}>${ic('check', 3)}</button>`
             + `<button type="button" class="tx mv-pqb" data-a="sespq" data-ap="${esc(a.id)}" data-g="${esc(g.id)}" data-q="${esc(i.id)}"${dis || (pr ? ' disabled aria-busy="true"' : '')}><span class="tt">${esc(i.p || 'Pregunta')}</span><span class="tm${String(r || '').trim() ? '' : ' vac'}">${String(r || '').trim() ? esc(r) : 'Respuesta…'}</span></button></div>`; };
         cuerpo = viejo + a.grupos.filter(g => g.items.length).map(g => `<div class="mv-spl"><h3>${esc(g.nombre)} <span class="num">${g.hechas} de ${g.items.length}</span></h3><div class="lista">${g.items.map(i => preg(g, i)).join('')}</div></div>`).join('');
         if (!cuerpo) cuerpo = `<p class="solo-mac" style="margin:0 var(--pad)">Sin preguntas.</p>`;
       }
       if (ab && a.tipo === 'material') { const m = a.material; cuerpo = `<div class="mv-mat"><div class="mv-matb"><div class="mv-barra" aria-hidden="true"><i style="width:${m.n ? (m.hechas / m.n * 100).toFixed(1) : 0}%"></i></div></div>${m.familias.map(f => `<h3>${esc(f.nombre)} <span class="num">${f.hechas}/${f.cosas.length}</span></h3><div class="mv-fichas">${f.cosas.map(c => { const pend = sesCurso('sesMaterial', o => o.ap === a.id && o.m === c.id), on = pend ? pend.valor.hecho : c.hecha; return `<button type="button" class="mv-ficha${on ? ' on' : ''}${c.de ? ' hijo' : ''}" data-a="sesmat" data-ap="${esc(a.id)}" data-m="${esc(c.id)}" aria-pressed="${on}"${dis}${pend ? ' aria-busy="true"' : ''}>${c.de ? `<span class="hj">${ic('hijo')}</span>` : ''}${on ? ic('check', 2.25) : ''}${esc(c.nombre)}</button>`; }).join('')}</div>`).join('')}</div>`; }
-      const ed = ab && tx ? `<div class="mv-sap-ed"><button type="button" class="lnk" data-a="sested" data-ap="${esc(a.id)}"${dis || (top ? ' disabled' : '')}>Editar</button></div>` : '';
+      const ed = ab && (tx || (a.tipo === 'preguntas' && a.texto && a.texto.trim())) ? `<div class="mv-sap-ed"><button type="button" class="lnk" data-a="sested" data-ap="${esc(a.id)}"${dis || (top ? ' disabled' : '')}>Editar</button></div>` : '';
       return `<section class="mv-sap${ab ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="${esc(a.id)}" aria-expanded="${ab}"><h2>${esc(a.nombre)}</h2>${n ? `<span class="n num">${n}</span>` : ''}${a.visible ? '' : `<span class="oj" role="img" aria-label="No lo ve el cliente">${ic('ojoNo')}</span>`}${top ? GIRA : ''}<span class="chev">${ic('abajo')}</span></button></div>${ed}${cuerpo}</section>`;
     };
     return top(volverSes()) + `<main class="main sin-tabs mv-ses" id="contenido">
@@ -2061,7 +2061,7 @@
     const prog = { paso: n => alPaso(n), h: null, que: prim ? esc(`«${opQue(prim).toLowerCase()}»${prim.nombre ? ' de ' + prim.nombre : ''}`) : '' };
     const toca = x => (o.solo ? o.solo.includes(x.id) : x.estado === 'nueva');
     const res = { ok: 0, dejados: 0, quedan: 0, por: {}, fallos: [], avisos: [] }, hechos = new Set();
-    const campoDe = op => [op.key, op.slot, op.campo, op.campo === 'capTexto' ? (op.valor || {}).k : op.campo === 'subtarea' ? (op.valor || {}).sid + ':' + (op.valor || {}).accion : op.campo === 'sesMaterial' ? (op.valor || {}).ap + ':' + (op.valor || {}).m : op.campo === 'sesTexto' ? (op.valor || {}).ap : ''].join('|');
+    const campoDe = op => [op.key, op.slot, op.campo, op.campo === 'capTexto' ? (op.valor || {}).k : op.campo === 'subtarea' ? (op.valor || {}).sid + ':' + (op.valor || {}).accion : op.campo === 'sesMaterial' ? (op.valor || {}).ap + ':' + (op.valor || {}).m : op.campo === 'sesTexto' ? (op.valor || {}).ap : op.campo === 'sesPregunta' ? (op.valor || {}).ap + ':' + (op.valor || {}).q + ':' + ((op.valor || {}).r != null ? 'r' : 'h') : ''].join('|');
     const queda = (ids, motivo) => { if (!ids.length) return; opsMarcar(ids, 'quedo'); res.quedan += ids.length; res.por[motivo] = (res.por[motivo] || 0) + ids.length; };
     const motivoDe = e => (e === 'sin turno' ? 'turno' : e === 'sin decidir' ? 'decidir' : 'fallo');
     let s = null;

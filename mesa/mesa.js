@@ -8687,6 +8687,7 @@ ${TK_FUENTES}
     if (op.campo === 'sesInicio') { const o = op.valor || {}; return o.fecha ? { fecha: o.fecha, hora: o.hora || '' } : a && a.v ? { fecha: '', hora: a.v.hora || '' } : undefined; }   // without a date the hour stays
     if (op.campo === 'sesClientes') return [...(op.valor || [])].sort();
     if (op.campo === 'sesMaterial') return { hecho: !!(op.valor || {}).hecho };
+    if (op.campo === 'sesPregunta') { const o = op.valor || {}; return o.hecha != null && o.r == null && a && a.v ? { r: a.v.r, hecha: !!o.hecha } : undefined; }   // its checkbox (D-383); an answer marks itself: a choice
     if (op.campo === 'sesTexto') return String((op.valor || {}).texto ?? '');
     if (op.campo === 'tareaTexto') return String(op.valor ?? '');
     if (op.campo === 'tareaDetalles') return String(op.valor ?? '').replace(/^\s*\n|\s+$/g, '');   // as personal.js keeps it (review of lot B)

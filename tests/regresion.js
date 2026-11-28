@@ -13862,6 +13862,80 @@
     } finally { st0(); await epFin(); }
   });
 
+  prueba('RV1', 'Arreglos de la revisión del lote 2 en las preguntas (D-383): una lista mal escrita no borra la guardada; la casilla de otra pregunta, mientras se escribe una respuesta, se marca al primer clic; «Duplicar sesión» copia las preguntas sin sus respuestas; en el iPhone, el texto libre de antes se puede escribir', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      await M.preguntas.cargar([{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?'] }]);
+      const mal = await M.preguntas.cargar([{ grupo: 'Carta', preguntas: [{ texto: '¿Clave equivocada?' }] }, '   ']);
+      ok(mal.error, 'una lista sin preguntas se carga: ' + json(mal));
+      igual(await M.preguntas.ver(), [{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?'] }], 'una lista mal escrita borró la guardada');
+      const r = await M.sesiones._test.crear({ txt: 'Reunión RV1', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await pqPon(r.id, [{ id: 'pgrv1a', nombre: 'Carta', items: [{ id: 'pqrv1a', p: '¿Primera?' }, { id: 'pqrv1b', p: '¿Segunda?' }] }], { texto: 'De antes' });
+      await seAbrir(r.id);
+      let rr = seQ('[data-q="pqrv1a"] [data-campo$=":r"]'); ppRaton(rr, 'click', 1); await espera(80);
+      rr = seQ('[data-q="pqrv1a"] [data-campo$=":r"]'); ok(rr.isContentEditable, 'la respuesta no se escribe');
+      await naEscribe(rr, 'Sí'); await espera(80);
+      seQ('[data-q="pqrv1b"] [data-hj="pq-hecha"]').click(); await espera(400);
+      const k = await seRec(r.id), it = id => pqAp(k).grupos[0].items.find(x => x.id === id);
+      igual([it('pqrv1a').r, it('pqrv1a').hecha, !!it('pqrv1b').hecha], ['Sí', true, true], 'la casilla mientras se escribe no se marca al primer clic');
+      ok(!seHoja().querySelector('[contenteditable]'), 'la escritura no terminó');
+      ppTecla('Escape'); await espera(250);
+      // duplicar: las preguntas, sin sus respuestas ni sus marcas
+      await M.personal.duplicarSesion(r.id);
+      const cp = await hasta(async () => (await M.personal.tareas()).find(x => x.tipo === 'sesion' && /^Copia de /.test(x.txt)), 3000, 'la copia');
+      igual(pqAp(cp).grupos[0].items, [{ id: 'pqrv1a', p: '¿Primera?' }, { id: 'pqrv1b', p: '¿Segunda?' }], 'la copia lleva las respuestas o las marcas');
+      ok(!('fotos' in pqAp(cp).grupos[0]), 'la copia añade fotos a un grupo de preguntas');
+      // el iPhone: el texto libre de antes
+      igual(await M.sesiones.movil.editar(r.id, 'texto', { ap: 'preguntas', texto: 'De antes, retocado' }), { ok: true }, 'el iPhone no escribe el texto de antes');
+      igual(pqAp(await seRec(r.id)).texto, 'De antes, retocado', 'el texto de antes desde el iPhone');
+    } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } await sinTareas(); }
+  });
+  prueba('RV2', 'Arreglos de la revisión del lote 2 en la hora (D-384): «Sin hora» con una hora ya escrita la quita; borrar la fecha a teclado no deja la hora de antes para el día siguiente; Semana ordena por la hora dentro del día', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      const t = await M.personal.tarea({ txt: 'Con fecha', fecha: '2026-10-05' }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(400);
+      const tt = ppCard().querySelector('[data-pp="ct"]'); ppRaton(tt, 'click', 1); ppRaton(tt, 'click', 2); ppRaton(tt, 'dblclick', 2); await espera(350);
+      let pop = await hrCal(ppCard().querySelector('.pp-cfecha')); hrEscribe(pop, '10:30'); pop.querySelector('.mx-sinh').click(); await espera(300);
+      ok(!('hora' in (await rec(t.id))), '«Sin hora» con una hora escrita la pone: ' + json(await rec(t.id)));
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); hrTecla(hrEscribe(pop, '09:00'), 'Enter'); await hasta(async () => (await rec(t.id)).hora === '09:00', 3000, 'la hora');
+      // borrar la fecha a teclado: la hora se va con ella y no vuelve con otro día
+      const inp = M.controles.gemelo(ppCard().querySelector('.pp-cfecha')).querySelector('input'); inp.focus(); inp.value = '';
+      inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(250);
+      ok(!('fecha' in (await rec(t.id))) && !('hora' in (await rec(t.id))), 'borrar la fecha deja la hora');
+      pop = await hrCal(ppCard().querySelector('.pp-cfecha')); igual(hrIn(pop).value, '', 'el calendario enseña la hora de antes');
+      pop.querySelector('.mx-d[data-v="2026-10-08"]').click(); await hasta(async () => (await rec(t.id)).fecha === '2026-10-08', 3000, 'otro día');
+      ok(!('hora' in (await rec(t.id))), 'la hora de antes vuelve con otro día');
+      ppTecla('Escape'); await espera(40); ppTecla('Escape'); await espera(80);
+      // Semana: por la hora dentro del día
+      const a = await M.personal.tarea({ txt: 'Tarde', fecha: '2026-10-01', hora: '18:00' }), b = await M.personal.tarea({ txt: 'Pronto', fecha: '2026-10-01', hora: '08:00' });
+      await ppClic('[data-pp="tvista"][data-v="semana"]');
+      igual(qa('.pp-fi[data-tid]').map(e => e.dataset.tid).filter(x => x === a.id || x === b.id), [b.id, a.id], 'Semana no ordena por la hora');
+      await ppClic('[data-pp="tvista"][data-v="lista"]');
+    } finally { if (q('.mx-calpop')) { ppTecla('Escape'); await espera(250); } paginaCerrada(); await sinTareas(); }
+  });
+  prueba('RV3', 'Arreglos de la revisión del lote 2 en las notas (D-385): la nota hecha de un cliente mensual sigue a la vista al día siguiente (su filtro no desaparece); «Hechas» vuelve plegada al abrir la página; la tarjeta de una nota hecha no lleva el ojo', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      const n = await M.personal.tarea({ tipo: 'nota', txt: 'Del cliente', cliente: CLIENTE }); await M.personal.notaHecha(n.id, true);
+      relojEn('2026-10-03T10:00:00+02:00'); await M.personal.render();
+      const f = q(`[data-pp="tcli"][data-c="${CLIENTE}"]`); ok(f, 'su filtro desaparece al día siguiente'); f.click(); await espera(60); await M.personal.render();
+      const b = q('[data-pp="nhechas"]'); ok(b && /Hechas\s*1/.test(b.textContent), 'su nota hecha no se ve'); b.click(); await espera(80);
+      ok(M.personal.estado().nHechas, '«Hechas» no se despliega');
+      paginaCerrada(); await paginaAbierta(); ok(!M.personal.estado().nHechas, '«Hechas» no vuelve plegada al abrir la página');
+      const e0 = { id: 'esrv3', tipo: 'esporadico', txt: 'Esporádico RV3', creada: '2026-10-01T09:00:00.000Z', at: new Date().toISOString() };
+      await M.personal._p.hacer([{ id: e0.id, despues: e0 }]);
+      const n2 = await M.personal.tarea({ tipo: 'nota', txt: 'Suya', cliente: e0.id }); await M.personal._p.cambiar(n2.id, x => { x.visible = true; return x; }); await M.personal.notaHecha(n2.id, true);
+      M.personal._p.abrirCard(n2.id); await espera(200);
+      ok(ppCard() && !ppCard().querySelector('.pp-tn-ojo'), 'la tarjeta de una nota hecha lleva el ojo');
+      ppTecla('Escape'); await espera(200);
+    } finally { relojVuelve(); paginaCerrada(); await sinTareas(); }
+  });
+
   prueba('PA4', 'No aprobado y Cancelado van en la barra solo si el mes que enseña tiene alguna: ninguno, uno o los dos; el ciclo anterior, ninguno (D-189)', async () => {
     const LS = 'mesa-cal-plegado', antes = W.localStorage.getItem(LS);
     try {

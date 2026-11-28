@@ -590,7 +590,7 @@
       a.tipo === 'mood' ? (a.grupos || []).map(g => h('div', { class: 'es-g' }, h('p', { class: 'es-pt', text: g.nombre }), h('div', { class: 'es-fos' + (g.modo === 'columnas' ? ' col' : '') }, (g.fotos || []).map(foto))))
       : a.tipo === 'material' ? (a.familias || []).map(f => h('div', { class: 'es-g' }, h('p', { class: 'es-pt', text: f.nombre }), h('ul', { class: 'es-ma' }, f.cosas.map(k => h('li', { text: k })))))
       // the questions (D-383), as the «Vista cliente» draws them: a text from before above, then each group with its questions and their answers
-      : a.tipo === 'preguntas' ? [a.texto ? texto(a.texto) : null, ...(a.grupos || []).map(g => h('div', { class: 'es-g' }, h('p', { class: 'es-pt', text: g.nombre }), (g.items || []).map(i => h('div', { class: 'es-it es-pq' }, h('b', { text: i.p }), String(i.r || '').trim() ? texto(i.r) : null))))]
+      : a.tipo === 'preguntas' ? [a.texto ? texto(a.texto) : null, ...(a.grupos || []).map(g => h('div', { class: 'es-g' }, h('p', { class: 'es-pt es-pqg', text: g.nombre }), (g.items || []).map(i => h('div', { class: 'es-it es-pq' }, h('b', { text: i.p }), String(i.r || '').trim() ? texto(i.r) : null))))]
       : texto(a.texto));
     const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id); return l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
     const caja = h('div', { class: 'es-hilo' }, hilo());

@@ -596,7 +596,7 @@
       return;
     }
     const sf = e.target.closest('.mx-sinf'); if (sf) { if (!sf.disabled) tomar(a, ''); return; }   // D-188
-    const sh = e.target.closest('.mx-sinh'); if (sh) { if (!sh.disabled) { ponerHora(a.g._nat, '', true); cerrar(true); } return; }   // D-384
+    const sh = e.target.closest('.mx-sinh'); if (sh) { if (!sh.disabled) { const i = a.pop.querySelector('.mx-hin'); if (i) i.value = ''; a.hTxt = null; ponerHora(a.g._nat, '', true); cerrar(true); } return; }   // D-384: what was written there goes too
     const h = e.target.closest('.mx-hoy'); if (h && !h.disabled) tomar(a, meses ? hoyISO().slice(0, 7) : hoyISO());
   }
   function calTecla(e) {
@@ -737,8 +737,9 @@
 #mesa .mx-hr{display:flex;align-items:center;gap:8px;margin:8px -4px 0;padding:6px 0 0 4px;border-top:1px solid var(--line2)}
 #mesa .mx-hr + .mx-cf{margin-top:2px;padding-top:0;border-top:0}
 #mesa .mx-hic{flex:none;width:15px;height:15px;background:var(--mute);-webkit-mask:var(--i-clock) center/contain no-repeat;mask:var(--i-clock) center/contain no-repeat}
-#mesa .mx-hin:not(#mx){box-sizing:border-box;width:76px;height:30px;min-height:0;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);box-shadow:none;outline:0;font:400 12.5px var(--font);color:var(--ink)}
-#mesa .mx-hin::placeholder{color:var(--mute)}#mesa .mx-hin:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#mesa .mx-hin:not(#mx){box-sizing:border-box;width:76px;height:30px;min-height:0;margin:0;padding:0 10px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--bg-2);box-shadow:none;outline:0;font:400 12.5px var(--font);color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
+#mesa .mx-hin:not(#mx):hover{border-color:var(--line-strong)}
+#mesa .mx-hin::placeholder{color:var(--mute)}#mesa .mx-hin:not(#mx):focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
 #mesa .mx-hsp{flex:1}#mesa .mx-hoy.mx-sinh:not(:disabled){color:var(--ink-2)}
 #mesa .mx-cf.mx-cf2{justify-content:space-between}#mesa .mx-hoy.mx-sinf:not(:disabled){color:var(--ink-2)}
 #mesa .mx-hoy{margin:0;padding:6px 10px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;transition:background-color var(--d1) ease-out}#mesa .mx-hoy:hover:not(:disabled){background:var(--bg-2)}#mesa .mx-hoy:disabled{color:var(--faint);cursor:default}

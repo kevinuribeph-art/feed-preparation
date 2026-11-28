@@ -511,7 +511,7 @@
   function tareasHTML(R, pg) {
     const X = I(), hoy = R.hoy, todas = enLista().filter(k => !pg || k.tipo === 'tarea'), fin = addD(hoy, 6);
     const tcli = pg ? pg.cli : st.tcli, vista = pg ? 'lista' : st.vista, ttodas = pg ? false : st.ttodas;
-    const conT = [...R.filas.map(f => f.c), ...esps().map(e => ({ id: e.id, name: e.txt }))].filter(c => vivos().some(k => conCli(k, c.id) && k.tipo !== 'esporadico' && !(k.hecha && X.localDay(k.hecha) < hoy)));   // the clients with tasks, sessions or notes (a sporadic one too, D-207)
+    const conT = [...R.filas.map(f => f.c), ...esps().map(e => ({ id: e.id, name: e.txt }))].filter(c => vivos().some(k => conCli(k, c.id) && k.tipo !== 'esporadico' && !(k.hecha && k.tipo !== 'nota' && X.localDay(k.hecha) < hoy)));   // a note «Hecha» keeps its filter (D-385)   // the clients with tasks, sessions or notes (a sporadic one too, D-207)
     if (!pg && st.tcli && !conT.some(c => c.id === st.tcli)) st.tcli = null;
     const l = todas.filter(k => !tcli || conCli(k, tcli));
     const venc = k => !k.hecha && k.fecha && ultDia(k) < hoy;   // a session, once its last day passed (D-218)
@@ -572,7 +572,7 @@
     } else {
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
       // today's cell also holds the overdue ones from before what is seen (those seen are on their own day)
-      const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
+      const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : ''))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
       const nav = (t, ant, sig, dbl) => `<span class="pp-nav"><button type="button" class="ibtn pp-ant" data-pp="tnav" data-d="-1" aria-label="${ant}" title="${ant}">‹</button><span class="pp-rango" data-pp="trango" title="${esc(t)} · doble clic: ${dbl}">${esc(t)}</span><button type="button" class="ibtn pp-sig" data-pp="tnav" data-d="1" aria-label="${sig}" title="${sig}">›</button></span>`;
       if (st.vista === 'semana') {
         const lun = addD(lunes(hoy), 7 * st.tsem), dias = Array.from({ length: 7 }, (_, i) => addD(lun, i));
@@ -735,6 +735,7 @@
     const X = I(), root = X && X.root && X.root(); if (!root || !X.shellReady() || root.classList.contains('client')) return false;
     if (M.libre && M.libre.abierto && M.libre.abierto()) return false;   // the editor covers the mesa: it is closed with its own buttons
     if (M.diseno && M.diseno.abierto && M.diseno.abierto()) return false;
+    if (!st.on) st.nHechas = false;   // «Hechas», folded at each visit (D-385)
     const det = root.querySelector('.detail'); if (det && !det.hidden && X.closeDetail) X.closeDetail();
     if (CARD && CARD.tablero) cerrarCard();    // a session's sheet over the board (D-219)
     // each visit starts the same (D-180): Clientes and Avisos open, the tasks out of Avisos, no figure chosen; Tareas as this tab
@@ -884,7 +885,7 @@
   // the eye of a sporadic client's task or note (D-378): crossed out by default (`visible` absent), open = its client sees it in
   // its web; the ones from before stay hidden (nothing changes by itself)
   const espCli = id => { const e = id && TK.get(id); return !!(e && e.tipo === 'esporadico' && !e.pasado); };
-  const ojoTN = (r, cls) => r && !r._b && (r.tipo === 'tarea' || r.tipo === 'nota') && espCli(r.cliente) ? `<button type="button" class="ibtn pp-tn-ojo${cls ? ' ' + cls : ''}" data-pp="tn-ojo" data-id="${esc(r.id)}" aria-pressed="${!!r.visible}" title="${r.visible ? 'Lo verá el cliente' : 'Solo para ti'}" aria-label="${r.visible ? 'Lo verá el cliente' : 'Solo para ti'}">${r.visible ? ICO.ojo : ICO.ojoNo}</button>` : '';
+  const ojoTN = (r, cls) => r && !r._b && (r.tipo === 'tarea' || (r.tipo === 'nota' && !r.hecha)) && espCli(r.cliente) ? `<button type="button" class="ibtn pp-tn-ojo${cls ? ' ' + cls : ''}" data-pp="tn-ojo" data-id="${esc(r.id)}" aria-pressed="${!!r.visible}" title="${r.visible ? 'Lo verá el cliente' : 'Solo para ti'}" aria-label="${r.visible ? 'Lo verá el cliente' : 'Solo para ti'}">${r.visible ? ICO.ojo : ICO.ojoNo}</button>` : '';
   const verTN = id => cambiar(id, x => { if (x.tipo !== 'tarea' && x.tipo !== 'nota') return null; if (x.visible) delete x.visible; else x.visible = true; return x; })
     .then(r => { pintar(); if (CARD && CARD.id === id) pintarCard(true); if (M.web && M.web.tocado) M.web.tocado(); return r; });
   // the iPhone edits a task or a note field by field (D-272), with the rules of the Mac's card (D-182, D-183): the title (a task's in one
@@ -1154,7 +1155,7 @@
   // ---------- a sporadic client's page (lote 5 de la 4.55, D-377): in the place of the page, «‹ Esporádicos» back; a card opened
   // from it (a session, a task, a note) is over it and, closed, the page is there; this tab remembers it ----------
   function abrirEsp(id, o = {}) {
-    st.espVc = null;   // another sporadic client's page: Kevin's view (D-378)
+    st.espVc = null; st.nHechas = false;   // «Hechas», folded at each visit (D-385)   // another sporadic client's page: Kevin's view (D-378)
     if (!espDe(id) || !EXT.ficha || !EXT.ficha.pagina) return false;
     if (!st.on && !abrir()) return false;
     cerrarMenu(); if (CARD) { if (CARD.ed) guardarCard(); quitarCard(); }
@@ -1536,7 +1537,7 @@
     if (st.esp && !enCard(t) && EXT.ficha && EXT.ficha.pagCambio && EXT.ficha.pagCambio(t)) return;   // its page (D-377)
     if (CARD && CARD.ext && enCard(t) && CARD.ext.cambio && CARD.ext.cambio(e)) return;   // a session's sheet, a sporadic client's file (sesiones.js)
     // the card's date and client (D-182): saved at once, the card stays as it is (its control is finishing its gesture)
-    if (t.matches('.pp-cfecha')) { const v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : '', h = v && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; horaSuf(t, h); cambiar(t.dataset.id, x => { if (v) { x.fecha = v; if (h) x.hora = h; else delete x.hora; } else { delete x.fecha; delete x.hora; } return x; }).then(() => pintar()); return; }   // its hour with it (D-384)
+    if (t.matches('.pp-cfecha')) { const v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : '', h = v && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; if (!v) delete t.dataset.hora; horaSuf(t, h); cambiar(t.dataset.id, x => { if (v) { x.fecha = v; if (h) x.hora = h; else delete x.hora; } else { delete x.fecha; delete x.hora; } return x; }).then(() => pintar()); return; }   // its hour with it (D-384)
     if (t.matches('.pp-ccli')) { const v = t.value && cliDe(t.value) ? t.value : ''; cambiar(t.dataset.id, x => { if ((x.cliente || '') !== v) delete x.visible; if (v) x.cliente = v; else delete x.cliente; return x; }).then(() => pintar()); return; }   // another client: its eye closes (D-378)
     if (t.matches('[data-pp="ttodas"]')) { st.ttodas = t.checked; pintar(); return; }
     if (t.matches('[data-pp="avtareas"]')) { st.avTareas = t.checked; pintar(); return; }
@@ -1581,7 +1582,7 @@
       const det = I().root().querySelector('.detail');
       if ((t && (t.isContentEditable || (t.tagName === 'INPUT' && /^(text|search|)$/.test(t.type || '')) || t.tagName === 'TEXTAREA')) || (det && !det.hidden)) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (CARD && CARD.tablero) { const L = e.shiftKey ? H.r : H.u, p = L[L.length - 1]; if (CARD.vc || !p || !p.some(x => x.id === CARD.id || ((x.antes || x.despues || {}).tipo === 'material'))) return; }   // over the board: never a step of the hidden page
+      if (CARD && CARD.tablero) { const L = e.shiftKey ? H.r : H.u, p = L[L.length - 1]; if (CARD.vc || !p || !p.some(x => x.id === CARD.id || /^(material|preguntas)$/.test((x.antes || x.despues || {}).tipo || ''))) return; }   // over the board: never a step of the hidden page
       deshacer(e.shiftKey); return;
     }
     if (!page || !page.contains(t)) return;
@@ -1611,10 +1612,11 @@
     const paso = H.u[H.u.length - 1];
     if (st.on) pintar();
     const que = r.tipo === 'nota' ? 'Nota eliminada.' : r.tipo === 'tarea' ? 'Tarea eliminada.' : esReunion(r) ? 'Reunión eliminada.' : 'Sesión eliminada.';
+    if (M.web && M.web.tocado) M.web.tocado();
     I().toast(que, { action: 'Deshacer', ms: 6000, key: 'pp-eliminada', onAction: async () => { if (TK.has(id)) return; if (H.u[H.u.length - 1] === paso) await deshacer(false); else await hacer([{ id, despues: antes }]); if (st.on) pintar(); } });
     return true;
   }
-  const notaHecha = (id, v) => cambiar(id, x => { if (x.tipo !== 'nota') return null; if (v) x.hecha = ahoraISO(); else delete x.hecha; return x; }).then(() => pintar());   // D-385
+  const notaHecha = (id, v) => cambiar(id, x => { if (x.tipo !== 'nota') return null; if (v) x.hecha = ahoraISO(); else delete x.hecha; return x; }).then(r => { pintar(); if (M.web && M.web.tocado) M.web.tocado(); return r; });   // D-385
   // a task's hour chosen in its date's calendar (D-384): «Nueva tarea» keeps it; the card saves it if the task has a date (one
   // without a date takes it with its date, in its change)
   const horaSuf = (t, h) => { const s = t.parentNode && t.parentNode.querySelector('.pp-hsuf'); if (s) s.textContent = h ? '· ' + h : ''; };
@@ -2031,7 +2033,8 @@
 #mesa .pp-nhb{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease)}
 #mesa .pp-nhb:hover{background:var(--bg-2);color:var(--ink-2)}#mesa .pp-nhb span{font-weight:400}
 #mesa .pp-nhb svg{width:14px;height:14px;transform:rotate(-90deg);transition:transform var(--d-m) var(--ease-m)}#mesa .pp-nhb[aria-expanded="true"] svg{transform:none}
-#mesa .pp-pt.hecha{background:var(--panel-2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}#mesa .pp-pt.hecha:hover{box-shadow:inset 0 0 0 1px var(--line)}
+#mesa .pp-pt.hecha{--pp-tinta:var(--mute);--pp-marca:var(--mute);--pp-raya:var(--line);background:var(--panel-2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
+#mesa .pp-hsuf:not(:empty){margin-left:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;align-self:center}#mesa .pp-pt.hecha:hover{box-shadow:inset 0 0 0 1px var(--line)}
 #mesa .pp [data-pp="tver"]{cursor:pointer;outline:none}#mesa .pp :is(.pp-tk,.pp-fi,.pp-av.tarea){cursor:pointer}
 #mesa .pp [data-pp="tver"]:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-xs)}
 /* sessions (D-206): as a task, with the clapperboard and their time; «Reprogramar» when one went past */

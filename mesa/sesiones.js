@@ -147,7 +147,7 @@
   }
   M.preguntas = {
     // Claude loads Kevin's list: [{grupo, preguntas: [texto]}] (or [{grupo, pregunta}]); the repo is public: never in the code
-    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); const n = await pqGuardar(lista, false); if (!n.grupos.length) return { error: 'la lista no tiene preguntas' }; P.pintar(); return { ok: true, grupos: n.grupos.length, n: pqItems(n).length }; },
+    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); if (!pqNormal(lista).length) return { error: 'la lista no tiene preguntas' }; const n = await pqGuardar(lista, false); P.pintar(); return { ok: true, grupos: n.grupos.length, n: pqItems(n).length }; },   // checked before writing: the one saved stays
     ver: async () => { await listo(); const m = await I().idbGet('tareas', PQ_ID).catch(() => null); return m && m.tipo === 'preguntas' && Array.isArray(m.grupos) ? m.grupos.map(g => ({ grupo: g.nombre, preguntas: (g.items || []).map(i => i.p) })) : []; }
   };
 
@@ -299,7 +299,7 @@
         + `<b class="pp-pq-gn" data-campo="pg:${at(a.id)}:${at(g.id)}"${vc ? '' : ' title="Doble clic: cambiar el nombre"'}>${P.esc(g.nombre || 'Grupo')}</b>${vc || !L.length ? '' : `<span class="pp-hj-n">${h} de ${L.length}</span>`}</div>`;
       return `<div class="pp-pq-g${plg ? ' plg' : ''}" data-pg="${at(g.id)}">${cab}${plg ? '' : `<div class="pp-pq-l">${L.map(i => preg(g, i)).join('')}</div>${vc ? '' : `<button type="button" class="pp-cmas" data-hj="pq-nueva">${svgI('mas')}Pregunta</button>`}`}</div>`;
     };
-    const nada = !pqItems(a).length, cargar = !vc && nada && pqLista().length ? `<button type="button" class="pp-cmas" data-hj="pq-cargar">${svgI('mas')}Cargar preguntas de descubrimiento</button>` : '';
+    const nada = !pqItems(a).length, cargar = !vc && nada && pqLista().length ? `<button type="button" class="pp-cmas" data-hj="pq-cargar">Cargar preguntas de descubrimiento</button>` : '';
     return `<div class="pp-pq">${viejo}${gs.map(grupo).join('')}</div>${vc ? '' : `<div class="pp-pq-mas"><button type="button" class="pp-cmas" data-hj="pq-grupo">${svgI('mas')}Grupo</button>${cargar}</div>`}`;
   }
   // the material of a session: its own copy (or, while it has none, the list now), only what goes with its kind
@@ -539,6 +539,13 @@
     const a = t.closest('[data-hj]'), k = a && a.dataset.hj, apEl = t.closest('[data-ap]'), apId = apEl && apEl.dataset.ap;
     const pt = { x: e.clientX, y: e.clientY }, txt = !k && e.detail < 2 && !S.vista && t.closest('[data-campo]');
     const escribe = txt && UNCLIC.test(txt.dataset.campo) && !t.closest('a, .pp-em.ca[data-ln]') ? txt.dataset.campo : null;
+    // a question's checkbox while writing (D-383): the writing ends and the mark goes in, in one click. The card's own click (it
+    // runs first) draws the checkbox back as saved, so the click is «the other way round» from what is saved; the change that
+    // follows finds it already done
+    if (k === 'pq-hecha' && P.CARD.ed && S.campo && !S.vista) {
+      const q = t.closest('[data-q]').dataset.q, g = t.closest('[data-pg]').dataset.pg, y = ap(rec(), apId), gg = y && (y.grupos || []).find(z => z.id === g), i0 = gg && (gg.items || []).find(z => z.id === q), v = !(i0 && i0.hecha);
+      P.editar(false); marcarPq(apId, g, q, v); a.checked = v; return true;
+    }
     if (P.CARD.ed && S.campo && !t.closest('[contenteditable], .pp-ecapa')) {   // writing: another text is written; elsewhere, back to reading
       if (escribe) { empezar(escribe, pt); return true; }
       P.editar(false); if (!k) return true;
@@ -628,7 +635,7 @@
       cambiar(x => { if (JSON.stringify(x.fin) === JSON.stringify(f)) return false; x.fin = f; }); return true; }
     if (k === 'mat-plsel') { const v = t.value, apId = t.closest('[data-ap]').dataset.ap; if (v && matRec(v)) elegirPl(apId, v); return true; }
     if (k === 'cli-mas') { const v = t.value; t.value = ''; if (v === '__nuevo') { pedirEsp(e2 => anadirCli(e2.id)); return true; } if (v && P.cliDe(v)) anadirCli(v); return true; }   // one more client (D-217): a step of ⌘Z
-    if (k === 'pq-hecha') { const q = t.closest('[data-q]').dataset.q, g = t.closest('[data-pg]').dataset.pg, apId = t.closest('[data-ap]').dataset.ap, v = t.checked; cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === g), i = gg && (gg.items || []).find(z => z.id === q); if (!i || !!i.hecha === v) return false; pqMarcar(i, v); }); return true; }
+    if (k === 'pq-hecha') { marcarPq(t.closest('[data-ap]').dataset.ap, t.closest('[data-pg]').dataset.pg, t.closest('[data-q]').dataset.q, t.checked); return true; }
     if (k === 'it-hecho') { const it = t.dataset.it, apId = t.closest('[data-ap]').dataset.ap, pt = S.tab[apId]; cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; i.hecho = t.checked; if (!i.hecho) delete i.hecho; }); return true; }
     return false;
   }
@@ -1113,8 +1120,9 @@
     if (fotos.length) x.fotos = fotos;
     for (const a of x.sesion.apartados || []) {
       (a.pestanas || []).forEach(pt => (pt.items || []).forEach(i => { i.fotos = re(i.fotos); }));
-      (a.grupos || []).forEach(g => { g.fotos = re(g.fotos); });
+      if (tipoDe(a) === 'mood') (a.grupos || []).forEach(g => { g.fotos = re(g.fotos); });
       if (a.material) a.material.hechos = [];
+      if (tipoDe(a) === 'preguntas') (a.grupos || []).forEach(g => { g.items = (g.items || []).map(i => ({ id: i.id, p: i.p })); });   // its questions, without their answers (D-383)
     }
     if (P.CARD && P.CARD.id === id) { if (P.CARD.ed) guardar(true); }
     await P.hacer([{ id: nid, despues: x }]);
@@ -1122,6 +1130,7 @@
   }
 
   // ---------- «Editar plantillas» (D-208, D-220): each template, its name, its place and its things; «Guardar» is one step ----------
+  const marcarPq = (apId, g, q, v) => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === g), i = gg && (gg.items || []).find(z => z.id === q); if (!i || !!i.hecha === v) return false; pqMarcar(i, v); });
   // «Cargar preguntas de descubrimiento» (D-383): a step of ⌘Z; it says how many came. With no list, its editor
   function cargarPreguntas(apId) {
     if (!pqLista().length) { editarPreguntas(); return; }
@@ -1300,7 +1309,7 @@
     } else if (campo === 'clientes') { if (!Array.isArray(v)) return { error: 'clientes no válidos' }; f = x => { const ya = new Set(P.clis(x)); ponerClis(x, v.filter(c => typeof c === 'string' && (P.cliDe(c) || ya.has(c)))); return x; }; }   // one it no longer knows, kept if it was there
     else if (campo === 'material') {
       const o = v || {}; f = x => { const y = ap(x, o.ap); if (!y || tipoDe(y) !== 'material') return null; const m = matDeY(y); if (!m.lista.some(z => z.id === o.m)) return null; const h = new Set(m.hechos || []); if (o.hecho) h.add(o.m); else h.delete(o.m); m.hechos = [...h]; return x; };
-    } else if (campo === 'texto') { const o = v || {}; f = x => { const y = ap(x, o.ap); if (!y || tipoDe(y) !== 'texto') return null; y.texto = String(o.texto ?? ''); return x; }; }
+    } else if (campo === 'texto') { const o = v || {}; f = x => { const y = ap(x, o.ap); if (!y || !(tipoDe(y) === 'texto' || (tipoDe(y) === 'preguntas' && typeof y.texto === 'string'))) return null; y.texto = String(o.texto ?? ''); return x; }; }   // and a «Preguntas» of free text from before (D-383)
     else if (campo === 'pregunta') {   // D-383: its answer (it marks itself as on the Mac) or its checkbox, one of the two
       const o = v || {}; if (o.r == null && o.hecha == null) return { error: 'pregunta no válida' };
       f = x => { const y = ap(x, o.ap), g = y && tipoDe(y) === 'preguntas' && (y.grupos || []).find(z => z.id === o.g), i = g && (g.items || []).find(z => z.id === o.q); if (!i) return null;
@@ -1337,8 +1346,8 @@
 #mesa .pp-ov .pp-card.pp-hj.amplia{width:100%;max-width:none;height:100%;border-radius:0;box-shadow:none;padding:0;display:flex}
 #mesa .pp-ov.amplia .pp-hj-cab{padding:22px 40px 6px}
 #mesa .pp-ov.amplia .pp-hj-cols{padding:6px 32px 28px 40px}
-#mesa .pp-hj svg,#mesa .pp-ep svg,#mesa .pp-ns-cab svg,#mesa .pp-ns svg,#mesa .pp-ml svg{stroke-width:var(--i-trazo)}
-#mesa .pp-hj svg path,#mesa .pp-hj svg rect,#mesa .pp-hj svg circle,#mesa .pp-ep svg path,#mesa .pp-ep svg rect,#mesa .pp-ep svg circle,#mesa .pp-ns-cab svg path,#mesa .pp-ns-cab svg circle,#mesa .pp-ns svg path,#mesa .pp-ns svg rect,#mesa .pp-ns svg circle,#mesa .pp-ml svg path{vector-effect:non-scaling-stroke}
+#mesa .pp-hj svg,#mesa .pp-ep svg,#mesa .pp-ns-cab svg,#mesa .pp-ns svg,#mesa .pp-ml svg,#mesa .pp-pql svg{stroke-width:var(--i-trazo)}
+#mesa .pp-hj svg path,#mesa .pp-hj svg rect,#mesa .pp-hj svg circle,#mesa .pp-ep svg path,#mesa .pp-ep svg rect,#mesa .pp-ep svg circle,#mesa .pp-ns-cab svg path,#mesa .pp-ns-cab svg circle,#mesa .pp-ns svg path,#mesa .pp-ns svg rect,#mesa .pp-ns svg circle,#mesa .pp-ml svg path,#mesa .pp-pql svg path{vector-effect:non-scaling-stroke}
 #mesa .pp-hj-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0 29px}
 #mesa .pp-hj-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 4px 0 10px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;color:var(--ink-2)}
 #mesa .pp-hj-chip.ro{padding:0 12px 0 10px}
@@ -1460,13 +1469,12 @@
 /* mood board */
 #mesa .pp-mo{display:flex;flex-direction:column;gap:18px}
 #mesa .pp-pq{display:flex;flex-direction:column;gap:14px}
-#mesa .pp-pq-gh{display:flex;align-items:center;gap:4px;min-height:28px}
-#mesa .pp-hj-pl.pp-pq-pl{padding:3px 2px}
+#mesa .pp-pq-gh{display:flex;align-items:center;gap:6px;min-height:28px}
+#mesa .pp-hj-pl.pp-pq-pl{padding:4px 5px 5px 4px}
 #mesa .pp-pq-g.plg .pp-pq-pl svg{transform:rotate(-90deg)}
-#mesa .pp-pq-gn{font-size:13.5px;font-weight:600;padding:1px 6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
-#mesa .pp-hj.vc .pp-pq-gn{margin-left:-6px}
+#mesa .pp-pq-gn{font-size:13.5px;font-weight:600;color:var(--mute);padding:1px 6px;margin-left:-6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
 #mesa .pp-pq-gh .pp-hj-n{margin-left:2px}
-#mesa .pp-pq-l{display:flex;flex-direction:column}
+#mesa .pp-pq-l{display:flex;flex-direction:column;animation:pp-dentro var(--d-m) var(--ease-m)}
 #mesa .pp-pq-it{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)}
 #mesa .pp-pq-it:last-child{border-bottom:0}
 #mesa .pp-pq-it > .pp-ck{margin:3px 0 0 4px}
@@ -1476,9 +1484,9 @@
 #mesa .pp-pq-p.vacio{color:var(--mute);font-weight:400}
 #mesa .pp-pq-p.escribiendo{min-height:22px}
 #mesa .pp-pq-r .pp-hj-tx{font-size:13px;color:var(--ink-2);margin-top:2px}
-#mesa .pp-pq-r .pp-hj-tx.vacio{min-height:0;box-shadow:none}
+#mesa .pp-pq-r .pp-hj-tx.vacio,#mesa .pp-pq-r .pp-hj-tx.escribiendo{min-height:0;box-shadow:none}
 #mesa .pp-pq-r .pp-hj-tx.vacio::before{content:'Respuesta…';color:var(--mute)}
-#mesa .pp-pq-mas{display:flex;flex-wrap:wrap;gap:0 12px}
+#mesa .pp-pq-mas{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:6px}
 #mesa .detail[data-dlg="pp-preguntas"] .card.dlg{max-width:640px;width:100%}
 #mesa .pp-pql-ay{margin:0 0 12px;font-size:13px;color:var(--mute)}
 #mesa .pp-pql-cab,#mesa .pp-pql-f{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 26px;gap:6px;align-items:center}
@@ -1600,6 +1608,7 @@
   #mesa .pp-ns-tipos{grid-template-columns:repeat(2,minmax(0,1fr))}#mesa .pp-ns-2{grid-template-columns:minmax(0,1fr)}
   #mesa .pp-es-sec{margin-left:0}#mesa .pp-es-s{grid-template-columns:116px 18px minmax(0,1fr) auto}
   #mesa .pp-ml-cab{display:none}#mesa .pp-ml-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line2)}
+  #mesa .pp-pql-cab{display:none}#mesa .pp-pql-f{grid-template-columns:minmax(0,1fr) 26px;padding:8px 0;border-bottom:1px solid var(--line2)}#mesa .pp-pql-f .pp-pql-g{grid-column:1;grid-row:2}
 }
 @media (prefers-reduced-motion:reduce){#mesa .pp-hj-cols,#mesa .pp-hj-pl svg,#mesa .pp-hj-fin,#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){transition:none}#mesa .pp-hj-apc{animation:none}#mesa .pp-ma-c:active,#mesa button.pp-hj-chip:active,#mesa .pp-hj-vc:active,#mesa .pp-ns-t:active,#mesa .pp-hj-clx:active,#mesa .pp-hj-fin:active,#mesa .pp-ma-mas:active,#mesa .pp-ma-ge:active,#mesa .pp-ma-x:active{transform:none}}
 `;

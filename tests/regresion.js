@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 26, V_IDB = 31;   // IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 27, V_IDB = 32;   // IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -13671,6 +13671,35 @@
     } finally { await cerrarCal(); paginaCerrada(); await sinTareas(); }
   });
 
+  prueba('PD1', 'Los datos del lote 2 (D-383 a D-385; IndexedDB 32, archivo v27): exportar lleva la lista de preguntas, las preguntas de una sesión con sus respuestas, la hora de una tarea y una nota hecha, e importar las trae iguales; un archivo v26 se sigue importando; uno con una lista de preguntas rota no', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      await M.preguntas.cargar([{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?'] }]);
+      const r = await M.sesiones._test.crear({ txt: 'Reunión PD1', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await pqPon(r.id, [{ id: 'pgpd1a', nombre: 'Carta', items: [{ id: 'pqpd1a', p: '¿Cuántos platos nuevos?', r: 'Cuatro', hecha: true, auto: true }] }]);
+      const t = await M.personal.tarea({ txt: 'Con hora', fecha: '2026-10-05', hora: '10:30' }), n = await M.personal.tarea({ tipo: 'nota', txt: 'Hecha' }); await M.personal.notaHecha(n.id, true);
+      await M.flush();
+      const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
+      igual(d.v, V_ARCHIVO, 'la versión del archivo');
+      const de = id => d.tareas.find(x => x.id === id);
+      ok(de('preguntas') && de('preguntas').tipo === 'preguntas' && de('preguntas').grupos[0].items[0].p === '¿Cuántos platos nuevos?', 'la lista de preguntas no viaja');
+      igual(pqAp(de(r.id)).grupos[0].items[0], { id: 'pqpd1a', p: '¿Cuántos platos nuevos?', r: 'Cuatro', hecha: true, auto: true }, 'las preguntas de la sesión no viajan');
+      igual([de(t.id).hora, !!de(n.id).hecha], ['10:30', true], 'la hora o la nota hecha no viajan');
+      await sinTareas(); await M.preguntas.ver();
+      const im = await M.importData(d, { confirm: false }); ok(im && !im.error, 'no se importa: ' + json(im));
+      const L = await M._in.idbAll('tareas'), k = id => L.find(x => x.id === id);
+      igual([k(t.id) && k(t.id).hora, k(n.id) && !!k(n.id).hecha, k(r.id) && pqAp(k(r.id)).grupos[0].items[0].r], ['10:30', true, 'Cuatro'], 'lo importado');
+      igual(await M.preguntas.ver(), [{ grupo: 'Carta', preguntas: ['¿Cuántos platos nuevos?'] }], 'la lista importada');
+      // un archivo de la 4.62 (v26) se sigue importando; una lista rota no
+      await sinTareas();
+      const v26 = { ...d, v: 26, tareas: d.tareas.filter(x => x.tipo !== 'preguntas') };
+      const i26 = await M.importData(v26, { confirm: false }); ok(i26 && !i26.error, 'un archivo v26 no se importa: ' + json(i26));
+      const roto = { ...d, tareas: [{ id: 'preguntas', tipo: 'preguntas', txt: 'x', grupos: [{ nombre: 'Carta', items: [{}] }] }] };
+      const ir = await M.importData(roto, { confirm: false }); ok(ir && ir.error && /dañado/.test(ir.error), 'una lista rota se importa: ' + json(ir));
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
   // ---------- La hora de una tarea (D-384) ----------
   const hrCal = async nat => { const g = M.controles.gemelo(nat); ok(g, 'el campo de fecha no es el de la Mesa'); const i = g.querySelector('input'); i.focus(); i.click(); return hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de la fecha'); };
   const hrIn = pop => { const i = pop.querySelector('.mx-hin'); ok(i, 'el calendario no lleva la hora'); return i; };
@@ -15650,7 +15679,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [31, 31, 26], 'las versiones');   // 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [32, 32, 27], 'las versiones');   // 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');

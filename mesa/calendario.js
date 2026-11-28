@@ -328,7 +328,12 @@
       render(); return;
     }
     if (sec.classList.contains('fold') && !client && e.target.closest('.calhead') && sec.parentNode.querySelector(':scope > .tray.fold')) { plegar(X, sec); return; }   // its tab (D-148)
-    const ch = e.target.closest('.chip'); if (!ch || Date.now() - noClick < 400) return;   // the click that ends a move opens nothing
+    const ch = e.target.closest('.chip');
+    if (!ch) {   // the empty part of a day with something: its window (D-390); never the click that ends a move, nor in a «Vista cliente»
+      const cd = e.target.closest('.cday[data-day]'); if (!cd || Date.now() - noClick < 400 || client || sec.hasAttribute('data-vc') || !cd.querySelector(':scope > .chip')) return;
+      dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd) }); return;
+    }
+    if (Date.now() - noClick < 400) return;   // the click that ends a move opens nothing
     if (ch.dataset.ent) { if (client) { if (M.entregasUI && M.entregasUI.irA) M.entregasUI.irA(ch.dataset.ent); } else if (M.entregasUI && M.entregasUI.abrir) M.entregasUI.abrir(ch.dataset.ent); return; }   // a delivery: open in its column (D-290); in the vista cliente, its row (D-297)
     if (ch.dataset.ses) { if (M.personal && M.personal.abrirSesion) M.personal.abrirSesion(ch.dataset.ses, { de: `.side > .cal .chip[data-ses="${cssq(ch.dataset.ses)}"]`, vc: client || !!ch.closest('.cal[data-vc]'), cli: X.S ? X.S.client : X.contCli && X.contCli() }); return; }   // in a sporadic client's «Vista cliente», as its client sees it (D-378)   // its sheet over the board (D-219)
     if (ch.dataset.slot) { if (client) X.openIG(ch.dataset.slot, 0); else X.openDetail(ch.dataset.slot, 0); }
@@ -724,6 +729,21 @@
    background, appearing in --d1; nothing in «Vista cliente» (the pause's veil covers it) nor while something is dropped */
 #mesa .side>.cal .cday[data-day]:not(.cover):not(.cno):hover{background:var(--cx-hov);transition:background-color var(--d1) var(--ease)}   /* it appears in --d1, goes at once: where something is dropped, as before; also in the vista cliente and on the page of a client of «Solo contenido» (D-313) */
 @media (prefers-reduced-motion:reduce){#mesa .side>.cal .cday[data-day]:not(.cover):not(.cno):hover{transition:none}}
+/* the day's window (D-390): beside its day, all its things in a column by time; the day in ink and how many under, never an eyebrow */
+#mesa .dv{position:fixed;z-index:6;width:272px;max-height:min(440px,calc(100vh - 16px));display:flex;flex-direction:column;border-radius:var(--r-md);background:var(--panel);box-shadow:var(--shadow-lg),0 0 0 1px var(--line);opacity:0;transform:scale(.97);transform-origin:top left;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}
+#mesa .dv.on{opacity:1;transform:none}
+#mesa .dv.tras{visibility:hidden}
+#mesa .dv-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px 8px}
+#mesa .dv-cab h3{margin:0;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}
+#mesa .dv-cab span{flex:none;font-size:12px;color:var(--mute)}
+#mesa .dv-l{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:0 6px 8px}
+#mesa .dv-f{flex:none;padding:3px;border-radius:var(--r-sm);outline:none;cursor:pointer}
+#mesa .dv-f>*{pointer-events:none}
+#mesa .dv-f.on,#mesa .dv-f:hover{background:var(--cx-hov)}
+#mesa .dv-f:focus-visible{box-shadow:0 0 0 2px var(--focus)}
+#mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}
+#mesa .dv-f .pp-fi,#mesa .dv-f .pp-mt{box-shadow:none;white-space:normal}
+@media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
 #mesa .ctot{grid-column:1/-1;padding:4px 6px 0;text-align:right;font-size:11px;color:var(--mute)}#mesa .ctot b{margin-left:4px;font-weight:600;color:var(--ink)}   /* the month's total, its own row (D-229) */
 /* the vista cliente's structure (D-230): «Calendario» and the other tabs; the right column, 360 px */
 #mesa .cal.vctabs .calhead{flex-wrap:wrap;padding:12px 14px 4px;gap:6px}
@@ -795,15 +815,115 @@
     M.hs.ver(true);
     requestAnimationFrame(() => { const X = I(), r = X && X.root().querySelector(`.hv .hv-rail[data-day="${d}"]`); if (r) r.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   }
+  // ---------- the day's window (D-390): all of a day, from a click on its empty part ----------
+  // A loose piece (the campaign's calendar uses it too, lot 4): it gets the day, the place to open by (the day's cell) and its
+  // things, each with what it draws (a copy of how its calendar draws it), its time and what opens it. The list goes by time, what
+  // has no time at the end; its title, the day and how many. A click on one opens it as always and the window steps aside; Esc
+  // there brings the list back; Esc on the list closes it; a click outside closes everything. ↑ ↓ move, Enter opens, the focus
+  // goes back where it was. It never opens on an empty day, nor in a «Vista cliente»
+  const DV = { el: null, o: null, tras: false, antes: null };
+  const DIAS_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const dvAbierto = () => { const X = I(), r = X && X.root && X.root(); return !!(r && (r.querySelector(':scope > .detail:not([hidden])') || r.querySelector('.pp-ov'))); };   // what it opened: a post's window, a card or a session's sheet
+  function dvItems(o) {
+    const l = (typeof o.items === 'function' ? o.items() : o.items) || [], k = x => (/^\d{2}:\d{2}$/.test(x.hora || '') ? x.hora : '99:99');
+    return l.map((x, i) => ({ ...x, i })).sort((a, b) => k(a).localeCompare(k(b)) || a.i - b.i);   // by time; without one, at the end, as drawn
+  }
+  function dvPintar() {
+    const o = DV.o, X = I(), l = dvItems(o); DV.l = l;
+    if (!l.length) { dvCerrar(); return; }
+    const d = o.dia, MS = X.MONTHS, t = `${DIAS_L[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} de ${MS[+d.slice(5, 7) - 1]}`;
+    DV.el.innerHTML = `<div class="dv-cab"><h3 id="dv-t">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3><span>${l.length === 1 ? '1 cosa' : l.length + ' cosas'}</span></div>`
+      + `<div class="dv-l" role="listbox" aria-labelledby="dv-t">${l.map((x, i) => `<div class="dv-f" role="option" tabindex="-1" data-dv="${i}" aria-label="${esc(x.titulo || '')}">${x.html}</div>`).join('')}</div>`;
+    DV.el.querySelectorAll('.dv-f *').forEach(n => { n.removeAttribute('id'); n.removeAttribute('tabindex'); for (const a of [...n.attributes]) if (/^data-/.test(a.name)) n.removeAttribute(a.name); if (/^(BUTTON|INPUT|A)$/.test(n.tagName)) n.tabIndex = -1; });   // a drawing, not a second copy that acts
+    dvColocar();
+  }
+  function dvColocar() {
+    const a = DV.o.ancla, w = DV.el; if (!w) return;
+    const r = a && a.isConnected ? a.getBoundingClientRect() : DV.r || { left: innerWidth / 2, right: innerWidth / 2, top: 120, bottom: 120 }; DV.r = r;
+    const W0 = w.offsetWidth, H0 = w.offsetHeight, m = 8;
+    let x = r.right + m; if (x + W0 > innerWidth - m) x = r.left - m - W0; if (x < m) x = Math.max(m, Math.min(innerWidth - m - W0, r.left));   // beside the day, inside the screen
+    let y = r.top; if (y + H0 > innerHeight - m) y = innerHeight - m - H0; if (y < m) y = m;
+    w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(y) + 'px';
+  }
+  function dvAbrir(o) {
+    if (!o || !o.dia) return false;
+    if (DV.el) dvCerrar(true);
+    const X = I(), root = X && X.root && X.root(); if (!root || root.classList.contains('client')) return false;
+    if (!dvItems(o).length) return false;   // an empty day opens nothing
+    DV.o = o; DV.tras = false; DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    const w = DV.el = document.createElement('div'); w.className = 'dv'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-labelledby', 'dv-t');
+    root.append(w); dvPintar(); if (!DV.el) return false;
+    requestAnimationFrame(() => { if (DV.el === w) w.classList.add('on'); });
+    dvFoco(0);
+    return true;
+  }
+  function dvFoco(i) { if (!DV.el) return; const f = DV.el.querySelectorAll('.dv-f'); if (!f.length) return; const k = Math.max(0, Math.min(f.length - 1, i)); f.forEach((x, j) => x.classList.toggle('on', j === k)); f[k].focus({ preventScroll: false }); }
+  function dvCerrar(ya) {
+    clearInterval(DV.vigia); DV.vigia = 0;
+    const w = DV.el, antes = DV.antes; DV.el = null; DV.o = null; DV.tras = false; DV.antes = null; if (!w) return;
+    if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) w.remove(); else { w.classList.remove('on'); setTimeout(() => w.remove(), 160); }
+    if (antes && antes.isConnected) { try { antes.focus({ preventScroll: true }); } catch (e) { /* */ } }
+  }
+  function dvVolver() { clearInterval(DV.vigia); DV.vigia = 0; if (!DV.el) return; DV.tras = false; DV.el.classList.remove('tras'); dvPintar(); if (DV.el) dvFoco(DV.ult || 0); }   // back from what it opened: the list as it is now
+  // what it opened is watched (its own Esc may stop the key before it gets here): once it closes, a click outside it closes
+  // everything and anything else (Esc, its «Cerrar») brings the list back; something that opens in its place (a delivery in its
+  // column) leaves nothing on top: the window goes
+  function dvElegir(i) {
+    const x = DV.l && DV.l[i]; if (!x || typeof x.abrir !== 'function') return;
+    DV.ult = i; DV.tras = true; DV.el.classList.add('tras'); DV.visto = false; DV.t0 = Date.now(); DV.fueraT = 0;
+    clearInterval(DV.vigia); DV.vigia = setInterval(dvVigia, 100);
+    try { x.abrir(); } catch (e) { dvVolver(); return; }
+    if (dvAbierto()) DV.visto = true;
+  }
+  function dvVigia() {
+    if (!DV.el || !DV.tras) { clearInterval(DV.vigia); DV.vigia = 0; return; }
+    if (dvAbierto()) { DV.visto = true; return; }
+    if (DV.visto) { if (Date.now() - DV.fueraT < 700) dvCerrar(true); else dvVolver(); return; }
+    if (Date.now() - DV.t0 > 800) dvCerrar(true);
+  }
+  function dvTecla(e) {
+    if (!DV.el) return;
+    if (DV.tras) return;   // its own keys: Esc closes what it opened, and then the list comes back (dvVigia)
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dvCerrar(); return; }
+    const f = [...DV.el.querySelectorAll('.dv-f')], i = f.findIndex(x => x.classList.contains('on'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+    if (e.key === 'Enter' && f[i]) { e.preventDefault(); e.stopPropagation(); dvElegir(i); }
+    if (e.key === 'Tab') { e.preventDefault(); dvFoco((i + (e.shiftKey ? -1 : 1) + f.length) % f.length); }   // the focus stays in the window while it is up
+  }
+  // a click outside: with the list up, it closes it and does nothing else; behind what it opened, if that closed, everything goes
+  let dvTrag = 0;
+  function dvFuera(e) {
+    if (!DV.el || e.button > 0) return;
+    if (DV.el.contains(e.target)) return;
+    if (DV.tras) { const ov = e.target.closest && e.target.closest('.pp-ov, #mesa > .detail'); DV.fueraT = ov && ov !== e.target ? 0 : Date.now(); return; }   // on its veil or beside it: outside
+    dvCerrar(); dvTrag = Date.now(); e.preventDefault(); e.stopPropagation();
+  }
+  function dvClic(e) {
+    if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; e.preventDefault(); e.stopPropagation(); return; }   // the click of that press
+    if (!DV.el || DV.tras || !DV.el.contains(e.target)) return;
+    const f = e.target.closest('.dv-f'); e.preventDefault(); e.stopPropagation(); if (f) dvElegir(+f.dataset.dv);
+  }
+  const dvMover = () => { if (DV.el && !DV.tras) dvColocar(); };
+  // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
+  function dvDeCday(cd) {
+    const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : null;
+    const d = cd.dataset.day, q = `#mesa .side > .cal .cday[data-day="${cssq(d)}"]`;
+    return () => { const c0 = document.querySelector(q) || cd; return [...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; }); };
+  }
+
   const ON = [['pointerover', onOver], ['click', onClick, false], ['dblclick', onDbl, false], ['contextmenu', onCtx, false], ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', end], ['pointercancel', onCancel], ['keydown', onKey]];
+  ON.push(['keydown', dvTecla], ['pointerdown', dvFuera], ['click', dvClic]);   // the day's window (D-390), before anything else
   ON.forEach(([t, f, c]) => document.addEventListener(t, f, c !== false));
+  window.addEventListener('resize', dvMover); window.addEventListener('scroll', dvMover, true);
   document.addEventListener('mesa-tareas', alTareas);
   const alEntregas = () => { const X = I(); if (X && X.contCli && X.contCli()) render(); };   // a delivery changed (D-290), on its page (D-312)
   document.addEventListener('mesa-entregas', alEntregas);
   M.calendario = {
     version: VERSION, render, vencidas: abrirVencidas, pastilla, pastillaPintar, avisos: () => avisos(I()), movido: () => Date.now() - noClick < 400,
-    _off: () => { ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); if (mv) onCancel(); }
+    _off: () => { dvCerrar(true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); if (mv) onCancel(); }
   };
+  // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
+  M.diaVentana = { abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el };
   render();                                     // the mesa may have drawn its board before this file arrived
   (window.MESA_CARGA = window.MESA_CARGA || {}).calendario = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

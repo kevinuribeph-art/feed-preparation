@@ -22428,6 +22428,79 @@
   });
 
 
+  // la ventana del día (D-390): una tecla donde la pulsaría el teclado (en lo enfocado, nunca en la ventana)
+  const dvTecla = (key, o = {}) => (W.document.activeElement || W.document.body).dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+  const dvVentana = () => q('.dv:not(.tras)'), dvFilas = () => qa('.dv .dv-f').map(f => f.textContent.replace(/\s+/g, ' ').trim());
+  prueba('DV1', 'La ventana del día en el calendario del tablero (D-390): un clic en lo vacío de un día con algo la abre junto al día con todo lo suyo por hora (sin hora, al final), su día y cuántas; un clic en una abre lo de siempre y Esc vuelve a la lista; otro Esc la cierra y devuelve el foco; un clic fuera la cierra sin hacer nada más; un día vacío, un chip, el clic derecho y la «Vista cliente», como antes', async () => {
+    await tablero([pub(1, 'Foto', 10), pub(2, 'Carrusel', 10), pub(3, 'Foto', 12)]); await sinTareas();
+    const dia = d => q(`.side > .cal .cday[data-day="${d}"]`), clic = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); el.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); el.click(); };
+    try {
+      await hasta(() => M.sesiones && M.sesiones._test && M.calendario && M.diaVentana, 8000, 'sesiones.js y la ventana del día');
+      await M.sesiones._test.crear({ txt: 'Sesión de la mañana DV1', clase: 'foto', fecha: '2026-11-10', hora: '09:00', clientes: [CLIENTE] });
+      await M.sesiones._test.crear({ txt: 'Reunión sin hora DV1', clase: 'reunion', fecha: '2026-11-10', clientes: [CLIENTE] });
+      W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => dia('2026-11-10') && dia('2026-11-10').querySelectorAll(':scope > .chip').length === 4, 4000, 'el día 10 con sus cuatro cosas');
+      // un día vacío no abre nada; un chip abre lo suyo, sin ventana
+      clic(dia('2026-11-14')); await espera(80); ok(!q('.dv'), 'un día vacío abrió la ventana');
+      clic(dia('2026-11-12').querySelector('.chip[data-slot="r3"]')); await espera(120); ok(dialogo() && !q('.dv'), 'un chip no abrió lo suyo o abrió la ventana'); M._in.closeDetail(); await espera(60);
+      // lo vacío del día 10: la ventana, junto al día y dentro de la pantalla
+      clic(dia('2026-11-10')); const w = await hasta(() => dvVentana(), 2000, 'la ventana del día');
+      igual(w.querySelector('.dv-cab h3').textContent, 'Martes 10 de noviembre', 'su título');
+      igual(w.querySelector('.dv-cab span').textContent, '4 cosas', 'cuántas');
+      const f = dvFilas(); ok(/Sesión de la mañana/.test(f[0]) && /Reunión sin hora/.test(f[3]) && f.slice(1, 3).every(x => /12:00/.test(x)), 'el orden (por hora, sin hora al final): ' + f.join(' | '));
+      const rw = w.getBoundingClientRect(), rd = dia('2026-11-10').getBoundingClientRect();
+      ok(rw.left >= 0 && rw.right <= W.innerWidth && rw.top >= 0 && rw.bottom <= W.innerHeight, 'la ventana se sale de la pantalla');
+      ok(rw.left >= rd.right - 1 || rw.right <= rd.left + 1, 'la ventana tapa su día');
+      ok(W.document.activeElement && W.document.activeElement.classList.contains('dv-f'), 'el foco no está en la ventana');
+      ok(!w.querySelector('.dv-f [data-slot], .dv-f [data-ses]') , 'las filas llevan los datos de los chips (actuarían dos veces)');
+      // ↑ ↓ y Enter: abre la publicación como siempre; Esc vuelve a la lista
+      dvTecla('ArrowDown'); igual(qa('.dv .dv-f').findIndex(x => x.classList.contains('on')), 1, '↓ no bajó');
+      dvTecla('Enter'); await hasta(() => dialogo() && q('.dv.tras'), 2000, 'Enter no abrió la publicación');
+      dvTecla('Escape'); await hasta(() => !dialogo() && dvVentana(), 2000, 'Esc no volvió a la lista');
+      igual(qa('.dv .dv-f').findIndex(x => x.classList.contains('on')), 1, 'la lista no volvió en la que se abrió');
+      dvTecla('Escape'); await espera(250); ok(!q('.dv'), 'otro Esc no la cerró');
+      // un clic en una sesión abre su hoja; un clic fuera de ella lo cierra todo
+      clic(dia('2026-11-10')); await hasta(() => dvVentana(), 2000, 'la ventana otra vez');
+      qa('.dv .dv-f')[0].click(); await hasta(() => q('.pp-ov') && q('.dv.tras'), 3000, 'la sesión no se abrió');
+      const ov = q('.pp-ov'); ov.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); ov.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); ov.click();
+      await hasta(() => !q('.pp-ov') && !q('.dv'), 3000, 'un clic fuera de la sesión no lo cerró todo');
+      // con la lista a la vista, un clic fuera la cierra y no abre lo de debajo
+      clic(dia('2026-11-10')); await hasta(() => dvVentana(), 2000, 'la ventana otra vez');
+      clic(dia('2026-11-12').querySelector('.chip[data-slot="r3"]')); await espera(200);
+      ok(!q('.dv') && !dialogo(), 'el clic fuera abrió la publicación de debajo o no cerró la ventana');
+      // el clic derecho de un día, como antes (D-285)
+      ok(a43Ctx(dia('2026-11-10')), 'el clic derecho de un día es el del navegador'); ok(!q('.dv'), 'el clic derecho abrió la ventana'); a43Ctx(dia('2026-11-10')); await espera(40); ppTecla('Escape'); await espera(80);
+      // en la «Vista cliente», nada
+      M._in.root().classList.add('client'); try { clic(dia('2026-11-10')); await espera(100); ok(!q('.dv'), 'en la «Vista cliente» se abrió la ventana'); } finally { M._in.root().classList.remove('client'); }
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } await sinTareas(); }
+  });
+  prueba('DV2', 'La ventana del día en Semana y Mes de la página personal (D-390): lo vacío de un día o su «N más» la abren con todo ese día (en Mes, también lo que no cabía); una tarea se abre en grande y Esc vuelve a la lista; el clic que acaba un arrastre no la abre', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await paginaAbierta(); await hasta(() => M.diaVentana, 8000, 'la ventana del día');
+      for (const [t, h] of [['Tarea de las diez DV2', '10:00'], ['Tarea sin hora DV2', ''], ['Tarea de las ocho DV2', '08:00']]) await M.personal.tarea({ txt: t, fecha: '2026-11-20', ...(h ? { hora: h } : {}) });
+      await M.personal.set({ vista: 'mes', tmes: 0, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
+      const md = () => q('.pp-md[data-day="2026-11-20"]');
+      await hasta(() => md() && md().querySelector('.pp-mm'), 3000, '«N más» en el día 20');
+      md().querySelector('.pp-mm').click(); const w = await hasta(() => dvVentana(), 2000, '«N más» no abrió la ventana');
+      igual(w.querySelector('.dv-cab span').textContent, '3 cosas', 'en Mes, lo que no cabía');
+      const f = dvFilas(); ok(/las ocho/.test(f[0]) && /las diez/.test(f[1]) && /sin hora/.test(f[2]), 'el orden: ' + f.join(' | '));
+      qa('.dv .dv-f')[1].click(); await hasta(() => q('.pp-ov') && q('.dv.tras'), 2000, 'la tarea no se abrió en grande');
+      dvTecla('Escape'); await hasta(() => !q('.pp-ov') && dvVentana(), 2000, 'Esc no volvió a la lista');
+      dvTecla('Escape'); await espera(250); ok(!q('.dv'), 'otro Esc no la cerró');
+      // Semana: lo vacío del día
+      await M.personal.set({ vista: 'semana', tsem: 0 }); await espera(120);
+      const sd = await hasta(() => q('.pp-sd[data-day="2026-11-20"]'), 2000, 'el día 20 en Semana');
+      sd.click(); await hasta(() => dvVentana(), 2000, 'Semana no abrió la ventana'); igual(qa('.dv .dv-f').length, 3, 'Semana sin todo el día');
+      M.diaVentana.cerrar();
+      // el clic que acaba un arrastre no la abre (D-373, A55-27)
+      const fi = sd.querySelector('.pp-fi[data-tid]'), r = fi.getBoundingClientRect(), r2 = q('.pp-sd[data-day="2026-11-21"]').getBoundingClientRect();
+      const pe = (t, el, x, y, b = 1) => el.dispatchEvent(new W.PointerEvent(t, { bubbles: true, button: 0, buttons: b, pointerType: 'mouse', clientX: x, clientY: y }));
+      pe('pointerdown', fi, r.x + 5, r.y + 5); pe('pointermove', W.document, r.x + 40, r.y + 5); pe('pointermove', W.document, r2.x + 20, r2.y + 40); pe('pointerup', W.document, r2.x + 20, r2.y + 40, 0);
+      q('.pp-sd[data-day="2026-11-21"]').click(); await espera(150); ok(!q('.dv'), 'el clic que acaba un arrastre abrió la ventana');
+      if (M.personal.deshacer) await M.personal.deshacer();
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
   prueba('CR1', 'Clic derecho en el calendario del tablero (D-285): en un día, «Nueva sesión», «Nueva tarea» y, si el día es del tablero, «Nueva historia», con su fecha; sobre una publicación, «Abrir»; sobre una sesión, «Abrir», «Duplicar sesión» y «Borrar sesión» (con «Deshacer»); nada en «Vista cliente»', async () => {
     await tablero([pub(1)]); await sinTareas();
     const cal = () => q('.side > .cal'), dia = d => q(`.side > .cal .cday[data-day="${d}"]`);

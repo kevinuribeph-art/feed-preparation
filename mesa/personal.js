@@ -508,6 +508,7 @@
   const fotosURL = f => { if (!f || !(f.mini instanceof Blob)) return ''; let u = MINI.get(f.id); if (!u) { u = URL.createObjectURL(f.mini); MINI.set(f.id, u); } return u; };
   // pg: {cli}, the list of a sporadic client's page (D-377): only its tasks (its sessions go in its agenda), all those ahead, without
   // the field, the filter nor the bar
+  const DIA_V = new Map();   // each day of Semana and Mes as drawn, whole (Mes shows two and «N más»): its window's things (D-390)
   function tareasHTML(R, pg) {
     const X = I(), hoy = R.hoy, todas = enLista().filter(k => !pg || k.tipo === 'tarea'), fin = addD(hoy, 6);
     const tcli = pg ? pg.cli : st.tcli, vista = pg ? 'lista' : st.vista, ttodas = pg ? false : st.ttodas;
@@ -541,6 +542,8 @@
     // a session of several days goes on: square corners where it continues, by its real days (D-231)
     const sigue = (k, d) => k.tipo === 'sesion' && d && enTramo(k, d) && ultDia(k) > k.fecha ? `${k.fecha < d ? ' sigue-i' : ''}${d < ultDia(k) ? ' sigue-d' : ''}` : '';
     const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && k.fecha !== celda ? ` <i>${esc(corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
+    // a day's things for its window (D-390): each drawn as in Semana, with its time on its own day
+    const diaV = (d, ks) => { const c0 = celda; celda = d; const l = ks.map(k => ({ id: k.id, html: ficha(k), hora: k.fecha === d ? horaK(k) : '', titulo: (k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión · ' : 'Sesión · ') : k.tipo === 'nota' ? 'Nota · ' : 'Tarea · ') + String(k.txt || '') })); celda = c0; DIA_V.set(d, l); return l; };
     const cli = st.tcli ? cliDe(st.tcli) : null, N = st.nueva;
     const pend = N.fotos.length ? `<span class="pp-tfo pp-npend"><img src="${fotosURL(N.fotos[0])}" alt="">${N.fotos.length > 1 ? `<b>${N.fotos.length}</b>` : ''}</span>` : '';
     const nfecha = `<span class="pp-ncampo${N.fecha ? '' : ' vacio'}" data-k="fecha"><input type="date" class="pp-nfecha" data-sin-fecha data-con-hora${N.hora ? ` data-hora="${esc(N.hora)}"` : ''} value="${esc(N.fecha)}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${N.fecha && N.hora ? '· ' + esc(N.hora) : ''}</span></span>`;   // its hour beside it (D-384)
@@ -570,6 +573,7 @@
       const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || hechaHoy(k, hoy))));
       if (sinV.length) der = `<div class="pp-sinf"><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
     } else {
+      DIA_V.clear();   // only the days of this drawing
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
       // today's cell also holds the overdue ones from before what is seen (those seen are on their own day)
       const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : ''))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
@@ -578,13 +582,13 @@
         const lun = addD(lunes(hoy), 7 * st.tsem), dias = Array.from({ length: 7 }, (_, i) => addD(lun, i));
         const t = (lun.slice(5, 7) === dias[6].slice(5, 7) ? `${+lun.slice(8, 10)}` : corto(lun)) + ' – ' + corto(dias[6]);
         barra = `<span class="pp-tsw">${nav(t, 'Semana anterior', 'Semana siguiente', 'esta semana')}${sw}</span>`;
-        izq = `<div class="pp-sem">${dias.map(d => `<div class="pp-sd${d === hoy ? ' hoy' : ''}${d < hoy ? ' pas' : ''}" data-day="${d}"><p class="pp-sh">${INI[dow(d)]} <b>${+d.slice(8, 10)}</b></p>${(celda = d, enDia(d, d === hoy ? lun : null)).map(ficha).join('')}</div>`).join('')}</div>`;
+        izq = `<div class="pp-sem">${dias.map(d => `<div class="pp-sd${d === hoy ? ' hoy' : ''}${d < hoy ? ' pas' : ''}" data-day="${d}"><p class="pp-sh">${INI[dow(d)]} <b>${+d.slice(8, 10)}</b></p>${diaV(d, (celda = d, enDia(d, d === hoy ? lun : null))).map(x => x.html).join('')}</div>`).join('')}</div>`;
       } else {
         const m = X.addMonths(hoy.slice(0, 7), st.tmes), d0 = m + '-01', ini = lunes(d0), fm = finMes(m), n = Math.ceil((difD(ini, fm) + 1) / 7) * 7;
         const t = MESL[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
         barra = `<span class="pp-tsw">${nav(t, 'Mes anterior', 'Mes siguiente', 'este mes')}${sw}</span>`;
         izq = `<div class="pp-mesg"><div class="pp-mcab" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="pp-mgrid">${Array.from({ length: n }, (_, i) => addD(ini, i)).map(d => {
-          const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null);
+          const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null); diaV(d, ks);
           return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${ks.slice(0, 2).map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, d)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${k.tipo === 'sesion' && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${ks.length > 2 ? `<span class="pp-mm">${ks.length - 2} más</span>` : ''}</div>`; }).join('')}</div></div>`;
       }
     }
@@ -1484,6 +1488,13 @@
     // a task or a note in small: a click opens it big (D-182); its checkbox and its photo, as before
     const it = st.on && page && page.contains(e.target) && !e.target.closest('.pp-ck, [data-pp="foto"], [data-pp="reprog"], [data-pp="tn-ojo"]') && e.target.closest('[data-tid]:not([data-tid="nueva"]), [data-nid]');
     if (it && TK.has(it.dataset.tid || it.dataset.nid)) { abrirCard(it.dataset.tid || it.dataset.nid); return; }
+    // the empty part of a day in Semana or Mes, or its «N más»: all of that day in its window (D-390)
+    const dia = st.on && page && page.contains(e.target) && e.target.closest('.pp-sd[data-day], .pp-md[data-day]');
+    if (dia && !e.target.closest('[data-pp], input, button, a')) {
+      const d = dia.dataset.day, l = DIA_V.get(d);
+      if (l && l.length && M.diaVentana) M.diaVentana.abrir({ dia: d, ancla: dia, items: () => (DIA_V.get(d) || []).map(x => ({ ...x, abrir: () => abrirCard(x.id, { de: `.pp-tareas [data-day="${CSS.escape(d)}"] [data-tid="${CSS.escape(x.id)}"]` }) })) });
+      return;
+    }
     const a = e.target.closest('[data-pp]'); if (!a) return;
     const k = a.dataset.pp;
     if (k === 'tn-ojo' && st.on && page.contains(a)) { verTN(a.dataset.id); return; }   // a sporadic client's task or note (D-378)

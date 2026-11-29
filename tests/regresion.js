@@ -28767,6 +28767,34 @@
     } finally { await epFin(); if (nuevo) await M.removeClient(nuevo).catch(() => {}); }
   });
 
+  // ---------- Cambios Mesa 5.0, lote 1: arreglos rápidos (D-395 a D-403) ----------
+  prueba('XA1', '«Exportar» lleva sus avisos dentro de su ventana, arriba y fijos mientras está abierta (a los 15 s siguen): el editor con cambios sin aplicar y, con la nube encendida, las fotos sin original; su «Listo» lo dice; sin nada que avisar, ninguno (D-395)', async () => {
+    await cpSembrar(); await hasta(() => M.libre, 8000, 'libre.js');
+    const N = M._in.NUBE, act = N.activa, L = M.libre, ab = L.abierto, pe = L.pendiente;
+    const sb = await foto('xa1.jpg', 700, 700);
+    await M._in.idbPut('files', 'f-xa1', { name: 'xa1.jpg', size: sb.size, type: 'image/jpeg', w: 700, h: 700, lastModified: 0, blob: sb, thumb: sb, de: CLIENTE, copia: true });
+    try {
+      L.abierto = () => true; L.pendiente = () => true; N.activa = true;
+      const t0 = Date.now(), p = M.copia.exportar();
+      const d = await hasta(() => fxDlg(), 4000, 'la ventana de Exportar');
+      N.activa = act; L.abierto = ab; L.pendiente = pe;
+      const avs = () => [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent);
+      let a = avs();
+      igual(a.length, 2, 'los avisos dentro de la ventana: ' + json(a) + ' · avisos sueltos: ' + fxToasts());
+      ok(/cambios sin aplicar: no van en la copia/.test(a[0]) && /una foto solo tiene su copia de 2560 px/.test(a[1]) && /no lleva su original/.test(a[1]), 'lo que dicen: ' + json(a));
+      const c = d.querySelector('.cp-avl'); ok(c && c.previousElementSibling && c.previousElementSibling.matches('h3'), 'los avisos no van arriba, bajo el título');
+      const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r));
+      ok(/^Listo, sin 1 original: descarga cada archivo\./.test(fxEstado()), 'el «Listo» no dice que va sin originales: ' + fxEstado());
+      const falta = 15000 - (Date.now() - t0); if (falta > 0) await espera(falta);
+      ok(fxDlg() === d && avs().length === 2 && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 20, 'a los 15 s ya no se leen: ' + json(avs()));
+      M._in.closeDetail(); await espera(60);
+      // nada que avisar: ningún aviso y el «Listo» de siempre
+      const r2 = await M.copia.exportar(); ok(r2 && r2.ok, 'no se preparó la segunda: ' + json(r2));
+      ok(fxDlg() && !fxDlg().querySelector('.cp-avl'), 'sin nada que avisar salen avisos');
+      ok(/^Listo: descarga cada archivo\./.test(fxEstado()), 'el «Listo» de siempre: ' + fxEstado());
+    } finally { N.activa = act; L.abierto = ab; L.pendiente = pe; await M._in.idbDel('files', 'f-xa1').catch(() => {}); await cpFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

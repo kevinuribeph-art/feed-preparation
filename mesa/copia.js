@@ -184,10 +184,12 @@
     // already open: it says so, instead of doing nothing (D-364)
     if (EXP) { const m = '«Exportar» ya está abierto.'; I().toast(m, { ms: 5000 }); const x = vivo(EXP) && EXP.dlg.querySelector('.card > .x'); if (x) x.focus(); return { error: m }; }
     const e = X().empezar('export'); if (e) { I().toast(e, { ms: 7000 }); return { error: e }; }
-    if (X().edPendiente && X().edPendiente()) I().toast('El editor tiene cambios sin aplicar: no van en la copia. Aplícalos y vuelve a exportar si los quieres.', { ms: 9000 });
+    // what has to be read goes inside the dialog, fixed at its top while it is open: a toast was cleared by its own showDialog (D-395)
+    const avisos = []; let sinOrig = 0;
+    if (X().edPendiente && X().edPendiente()) avisos.push('El editor tiene cambios sin aplicar: no van en la copia. Aplícalos y vuelve a exportar si los quieres.');
     // lot 4 (D-259): in a computer that only has working copies (or not even them), this copy can't carry those originals: it says so
-    if (I().NUBE && I().NUBE.activa) { try { const l = await I().idbAll('files'), n = l.filter(v => v && (v.copia || (I().esRefNube && I().esRefNube(v.blob)))).length; if (n) I().toast(`En este ordenador ${n === 1 ? 'una foto solo tiene' : n.toLocaleString('es-ES') + ' fotos solo tienen'} su copia de 2560 px o aún no ha${n === 1 ? '' : 'n'} llegado: esta copia no lleva ${n === 1 ? 'su original' : 'sus originales'}. La copia completa se hace en el Mac que los tiene.`, { ms: 12000 }); } catch (e) { /* */ } }
-    const st = EXP = { parar: false, urls: [], copia: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)), at: new Date(), suelto: false, cache: new WeakMap(), actual: null };
+    if (I().NUBE && I().NUBE.activa) { try { const l = await I().idbAll('files'), n = l.filter(v => v && (v.copia || (I().esRefNube && I().esRefNube(v.blob)))).length; if (n) { sinOrig = n; avisos.push(`En este ordenador ${n === 1 ? 'una foto solo tiene' : n.toLocaleString('es-ES') + ' fotos solo tienen'} su copia de 2560 px o aún no ha${n === 1 ? '' : 'n'} llegado: esta copia no lleva ${n === 1 ? 'su original' : 'sus originales'}. La copia completa se hace en el Mac que los tiene.`); } } catch (e) { /* */ } }
+    const st = EXP = { parar: false, urls: [], copia: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)), at: new Date(), suelto: false, cache: new WeakMap(), actual: null, avisos, sinOrig };
     const soltar = () => { if (!st.suelto) { st.suelto = true; X().acabar(); } };
     try {
       dibujar(st);
@@ -335,7 +337,8 @@
       if (falta && a) { t = `Preparando ${a.nombre}`; cuantos = ` · ${A.indexOf(a) + 1} de ${A.length}`; }
       else if (!falta) {
         const mal = A.filter(x => x.estado === 'fallo').length;
-        t = mal === A.length ? 'No se ha podido preparar ningún archivo: pulsa «Reintentar».' : mal ? `Listo, menos ${n_(mal)} que no se ${mal === 1 ? 'ha podido' : 'han podido'} preparar.` : 'Listo: descarga cada archivo.';
+        const sin = st.sinOrig ? `, sin ${n_(st.sinOrig)} ${st.sinOrig === 1 ? 'original' : 'originales'}` : '';   // a copy without originals says so to the end (D-395)
+        t = mal === A.length ? 'No se ha podido preparar ningún archivo: pulsa «Reintentar».' : mal ? `Listo${sin}, menos ${n_(mal)} que no se ${mal === 1 ? 'ha podido' : 'han podido'} preparar.` : `Listo${sin}: descarga cada archivo.`;
         if (st.rev && mal < A.length) t += ' Revisa lo de abajo.';   // what is under the rows may be out of sight, and this line is read out
         pct = 100;
       } else return;
@@ -352,6 +355,7 @@
   const vivo = st => !st.cerrado && st.dlg && st.dlg.isConnected && st.dlg.dataset.dlg === 'copia' && !!st.dlg.querySelector('.cp-l');
   function dibujar(st) {
     I().showDialog('copia', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3 id="cp-exp-t">Exportar</h3>`
+      + ((st.avisos || []).length ? `<div class="cp-avl">${st.avisos.map(x => `<p class="cp-avs">${esc(x)}</p>`).join('')}</div>` : '')   // fixed while it is open (D-395)
       + '<p>Todo a su tamaño original: un .tar por cliente y uno general. Guárdalos juntos en el SSD: «Importar…» los lee a la vez.</p>'
       + '<div class="cp-av"><div class="cp-top"><p class="cp-estado" aria-live="polite"><span class="cp-que">Leyendo la Mesa…</span></p><button type="button" class="btn2" data-cp="cancelar">Cancelar</button></div><div class="cp-barra" role="progressbar" aria-label="Preparando la copia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>'
       + '<ul class="cp-l"></ul><p class="cp-pie" aria-live="polite"></p>'
@@ -642,6 +646,8 @@
 #mesa .cp-f .btn2.cp-freno,#mesa .cp-f .btn2.cp-freno:hover:not(:disabled):not(.on){border-color:var(--line);background:var(--panel-2);color:var(--mute);cursor:default;transform:none}
 #mesa .cp-f .btn2.cp-freno::before{content:'';flex:none;width:13px;height:13px;background:var(--ok);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
 #mesa .cp-av{margin:2px 0 8px}
+#mesa .cp-avl{display:flex;flex-direction:column;gap:6px;margin:2px 0 12px}   /* what has to be read, on top of the dialog (D-395) */
+#mesa .card .cp-avl>p.cp-avs{margin:0;padding:9px 12px;border-radius:var(--r-md);background:var(--bg-2);font-size:13px;line-height:1.45;color:var(--ink)}
 #mesa .cp-top{display:flex;align-items:center;gap:12px;min-height:36px;margin-bottom:4px}#mesa .cp-top>.btn2{flex:none}#mesa .cp-top>[hidden]{display:none}
 #mesa .card .cp-top>p.cp-estado{flex:1;min-width:0;display:flex;margin:0;font-size:13px;font-weight:600;color:var(--ink);white-space:pre}
 #mesa .cp-que{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .cp-cuantos{flex:none}

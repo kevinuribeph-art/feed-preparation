@@ -15,7 +15,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-275): nothing mounted, only its view and its setters
-  const VERSION = '1.14';   // 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
+  const VERSION = '1.15';   // 1.15: a sporadic client's «Vista cliente» keeps the page's header, what the client doesn't see invisible, so its switch never moves (D-400); a «+» on top in Preguntas (D-403). 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
   if (M.sesiones && M.sesiones._off) { try { M.sesiones._off(); } catch (e) { /* */ } }
   let P = null;                                // personal.js's own (M.personal._p)
   const OFF = [];
@@ -248,7 +248,9 @@
     return `<div class="pp-hj-aph">${vc ? '' : `<span class="pp-hj-asa" data-hj="asa" title="Arrastra para mover">${svgI('asa')}</span>`}`
       + `<button type="button" class="pp-hj-pl" data-hj="plegar" aria-expanded="${!plg}" title="${plg ? 'Desplegar' : 'Plegar'} ${nom.toLowerCase()}">${svgI('chev')}${extra ? `<span class="pp-hj-sr">${nom}</span>` : `<b>${nom}</b>`}</button>`
       + (extra || cuenta(a, r)) + `<span class="pp-hj-sp"></span>`
-      + (vc ? '' : ojoBtn(a.visible !== false, 'sm', `data-hj="ojo-ap"`) + `<button type="button" class="ibtn pp-hj-apm" data-hj="ap-mas" aria-label="Más de ${nom}" title="Más">${svgI('mas3')}</button>`) + `</div>`;
+      // a group at the top, also folded (D-403): before its eye, so the eye and «⋯» stay in the column of the other sections'; its groups' «+» in its column
+      + (vc ? '' : (tipoDe(a) === 'preguntas' ? `<button type="button" class="pp-pq-ma" data-hj="pq-grupo-arr" aria-label="Grupo nuevo arriba" title="Grupo nuevo arriba">${svgI('mas')}</button>` : '')
+        + ojoBtn(a.visible !== false, 'sm', `data-hj="ojo-ap"`) + `<button type="button" class="ibtn pp-hj-apm" data-hj="ap-mas" aria-label="Más de ${nom}" title="Más">${svgI('mas3')}</button>`) + `</div>`;
   }
   function planosHTML(a, r) {
     const vc = S.vista, P0 = a.pestanas && a.pestanas.length ? a.pestanas : [{ id: 'p0', nombre: 'Planos', items: [] }];
@@ -297,7 +299,8 @@
     const grupo = g => {
       const L = g.items || [], h = L.filter(i => i.hecha).length, plg = !vc && S.plgQ.has(a.id + ':' + g.id);
       const cab = `<div class="pp-pq-gh">${vc ? '' : `<button type="button" class="pp-hj-pl pp-pq-pl" data-hj="pq-plg" data-m="${at(g.id)}" aria-expanded="${!plg}" title="${plg ? 'Desplegar' : 'Plegar'} ${at(g.nombre || 'el grupo')}" aria-label="${plg ? 'Desplegar' : 'Plegar'} ${at(g.nombre || 'el grupo')}">${svgI('chev')}</button>`}`
-        + `<b class="pp-pq-gn" data-campo="pg:${at(a.id)}:${at(g.id)}"${vc ? '' : ' title="Doble clic: cambiar el nombre"'}>${P.esc(g.nombre || 'Grupo')}</b>${vc || !L.length ? '' : `<span class="pp-hj-n">${h} de ${L.length}</span>`}</div>`;
+        + `<b class="pp-pq-gn" data-campo="pg:${at(a.id)}:${at(g.id)}"${vc ? '' : ' title="Doble clic: cambiar el nombre"'}>${P.esc(g.nombre || 'Grupo')}</b>${vc || !L.length ? '' : `<span class="pp-hj-n">${h} de ${L.length}</span>`}`
+        + (vc ? '' : `<button type="button" class="pp-pq-ma" data-hj="pq-nueva-arr" data-m="${at(g.id)}" aria-label="Pregunta nueva arriba en ${at(g.nombre || 'el grupo')}" title="Pregunta nueva arriba">${svgI('mas')}</button>`) + `</div>`;   // at the top of its group, also folded (D-403)
       return `<div class="pp-pq-g${plg ? ' plg' : ''}" data-pg="${at(g.id)}">${cab}${plg ? '' : `<div class="pp-pq-l">${L.map(i => preg(g, i)).join('')}</div>${vc ? '' : `<button type="button" class="pp-cmas" data-hj="pq-nueva">${svgI('mas')}Pregunta</button>`}`}</div>`;
     };
     const nada = !pqItems(a).length, cargar = !vc && nada && pqLista().length ? `<button type="button" class="pp-cmas" data-hj="pq-cargar">Cargar preguntas de descubrimiento</button>` : '';
@@ -569,6 +572,9 @@
     if (k === 'g-nuevo') { const id = P.nuevoId('gr'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).push({ id, nombre: 'Grupo', modo: 'linea', fotos: [] }); }).then(() => empezar(`g:${apId}:${id}`)); return true; }
     // the questions (D-383): one more in its group (written at once), a group (its name written), the list loaded, a group folded
     if (k === 'pq-nueva' && !S.vista) { const g = t.closest('[data-pg]').dataset.pg, id = P.nuevoId('pq'); cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(q => q.id === g); if (!gg) return false; (gg.items = gg.items || []).push({ id, p: '' }); }).then(() => empezar(`pq:${apId}:${g}:${id}:p`)); return true; }
+    // the «+» of the headers (D-403): what they add goes at the top, ready to write; a folded group or section opens
+    if (k === 'pq-nueva-arr' && !S.vista) { const g = a.dataset.m, id = P.nuevoId('pq'); S.plgQ.delete(apId + ':' + g); S.plg.delete(apId); cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(q => q.id === g); if (!gg) return false; (gg.items = gg.items || []).unshift({ id, p: '' }); }).then(() => empezar(`pq:${apId}:${g}:${id}:p`)); return true; }
+    if (k === 'pq-grupo-arr' && !S.vista) { const id = P.nuevoId('pg'); S.plg.delete(apId); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).unshift({ id, nombre: 'Grupo', items: [] }); }).then(() => empezar(`pg:${apId}:${id}`)); return true; }
     if (k === 'pq-grupo' && !S.vista) { const id = P.nuevoId('pg'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).push({ id, nombre: 'Grupo', items: [] }); }).then(() => empezar(`pg:${apId}:${id}`)); return true; }
     if (k === 'pq-cargar' && !S.vista) { cargarPreguntas(apId); return true; }
     if (k === 'pq-plg') { const c = apId + ':' + a.dataset.m; if (S.plgQ.has(c)) S.plgQ.delete(c); else S.plgQ.add(c); pintarYa(); const b = P.ov.querySelector(`[data-ap="${CSS.escape(apId)}"] [data-hj="pq-plg"][data-m="${CSS.escape(a.dataset.m)}"]`); if (b) b.focus({ preventScroll: true }); return true; }
@@ -963,9 +969,15 @@
     const MS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], dia = f => f ? `${+f.slice(8)} ${MS[+f.slice(5, 7) - 1]}` : '';
     const pp = I().vc && I().vc.lado ? I().vc.lado.find(x => x.id === 'pagos') : null;
     let pagos = ''; try { pagos = pp ? pp.html({ cliente: id, mes: hoy.slice(0, 7), S: null }) || '' : ''; } catch (err) { pagos = ''; }
+    // its header is the page's, with what the client doesn't see kept in its place but invisible: the switch never moves, at any
+    // width (the page's wraps under 980 px; before, this one didn't) (D-400)
+    const desde = P.espDesde ? P.espDesde(e) : '', F = 'aria-hidden="true" tabindex="-1" inert';
     return `<div class="pp-ep vc" data-esp="${esc(id)}">`
-      + `<div class="pp-ep-cab"><div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1></div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label></div></div>`
+      + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol pp-ep-fant" ${F}>${ATRAS}Esporádicos</button>`
+      + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1>${desde ? `<p class="pp-ep-fant" ${F}>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
+      + `<div class="pp-ep-acc"><button type="button" class="btn pp-ep-fant" ${F}>${svgI('mas')}Nuevo</button>`
+      + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label>`
+      + `<button type="button" class="ibtn pp-ep-mas pp-ep-fant" ${F}>${svgI('mas3')}</button></div></div>`
       + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, opened as it sees them (D-393)
       + `<div class="pp-ep-cols${pagos ? '' : ' sin-lado'}"><div class="pp-ep-ag"><section class="pp-ep-p pp-ep-citas" aria-label="Tus sesiones"><h2 class="pp-ep-h">Tus sesiones</h2>`
       + (ss.length ? grupo('Próximas', prox) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Aún no hay sesiones.</p>')
@@ -1487,6 +1499,9 @@
 #mesa .pp-pq-gn{font-size:13.5px;font-weight:600;color:var(--mute);padding:1px 6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
 #mesa .pp-hj.vc .pp-pq-gn{margin-left:-6px}
 #mesa .pp-pq-gh .pp-hj-n{margin-left:2px}
+#mesa .pp-pq-ma{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}   /* the «+» of a header (D-403), as «+ Pregunta» */
+#mesa .pp-pq-ma svg{width:14px;height:14px}#mesa .pp-pq-ma:hover{background:var(--acc-soft)}#mesa .pp-pq-ma:active{transform:scale(.97)}
+#mesa .pp-pq-gh .pp-pq-ma{margin-left:auto;margin-right:calc(26px + 32px + 2 * 6px)}   /* in the column of the section's «+»: left of its eye (26 px) and «⋯» (32 px), 6 px apart */
 #mesa .pp-pq-l{display:flex;flex-direction:column;animation:pp-dentro var(--d-m) var(--ease-m)}
 #mesa .pp-pq-it{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)}
 #mesa .pp-pq-it:last-child{border-bottom:0}
@@ -1582,7 +1597,7 @@
 #mesa .pp-ep-sp{flex:1}
 #mesa .pp-ep-acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #mesa .pp-ep-acc .pp-ep-vcs{margin:0 2px 0 6px}   /* «Vista cliente» (D-378) */
-#mesa .pp-ep.vc .pp-ep-cab{min-height:56px}#mesa .pp-ep.vc .pp-ep-acc .pp-ep-vcs{margin-right:42px}   /* the switch doesn't move: «⋯» isn't there */
+#mesa .pp-ep-cab .pp-ep-fant{visibility:hidden}   /* in its «Vista cliente», what the client doesn't see keeps its place: the switch doesn't move (D-400) */
 #mesa .pp-ep-nc{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:1px}
 #mesa .pp-ep-vtl{display:flex;flex-direction:column}
 #mesa .pp-ep-vt{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:10px;align-items:baseline;padding:9px 2px;border-bottom:1px solid var(--line2);font-size:14px}

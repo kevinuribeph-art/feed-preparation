@@ -13,7 +13,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.4';   // 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
+  const VERSION = '1.5';   // 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
   if (M.escritura && M.escritura._off) { try { M.escritura._off(); } catch (e) { /* */ } }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,8 +45,11 @@
     const k = m[2], tipo = k === '-' ? 'vi' : k.charAt(0) === '[' ? 'ca' : 'nu';
     return { ind: m[1].length, k, tipo, fin: m[0].length, hecha: tipo === 'ca' && /x/i.test(k), n: tipo === 'nu' ? parseInt(k, 10) : 0 };
   }
-  // a separator (D-283): a line with only «⸻» (U+2E3B, a dash nobody types by hand), made from «/-»; read and written, a thin line
+  // a separator (D-283): a line with only «⸻» (U+2E3B, a dash nobody types by hand), made from «/-» or from «---» typed alone on
+  // its line (D-402); read and written, a thin line. Written, one rule (D-401): being on it. The caret on its line is on it (always at its
+  // right, where it is drawn), its line in terracotta; ⌫ or Supr next to it only take the caret there, ⌫ or Supr on it take it away
   const SEP = '\u2E3B', esSep = t => t.trim() === SEP;
+  const RAYAS = /^(?:---|[\u2014\u2013]-)$/;   // «---» alone on its line, also «—-» or «–-» when the system made «--» a dash (D-402)
   function lineas(txt) { const L = []; let o = 0; for (const t of String(txt == null ? '' : txt).split('\n')) { L.push({ o, t, m: marca(t), se: esSep(t) }); o += t.length + 1; } return L; }
   const lineaEn = (L, x) => { let l = L[0]; for (const y of L) { if (y.o <= x) l = y; else break; } return l; };
   // the links: http(s) up to a space, without the punctuation that closes a sentence
@@ -175,6 +178,13 @@
     return { a: offDe(el, r.startContainer, r.startOffset), b: offDe(el, r.endContainer, r.endOffset) };
   }
   function poner(el, a, b = a) { const s = getSelection(), r = rango(el, a, b); s.removeAllRanges(); s.addRange(r); }
+  // the caret on a separator (D-401): in the field being written in, nothing chosen, on a line with only «⸻»; null if not
+  function enBarra(ctl, L, c) {
+    const el = ctl.el; if (document.activeElement !== el) return null;
+    c = c || caret(el); if (!c || c.a !== c.b) return null;
+    L = L || lineas(texto(el)); const l = lineaEn(L, c.a);
+    return l && l.se ? { l, i: L.indexOf(l), L, c, fin: l.o + l.t.length } : null;
+  }
   // text through the browser's editing: a line break is «insertLineBreak» (a «\n» in the text, as Enter puts it); «insertText»
   // with a «\n» would make a <div>, which the text read (textContent) loses
   function meter(s) {
@@ -214,7 +224,7 @@
     const t = texto(el), L = lineas(t), res = { 'pp-em': [], 'pp-en': [], 'pp-eh': [], 'pp-ea': [], 'pp-es': [] }, marcas = [], L1 = conRes(), N = nodos(el);
     for (let i = 0; i < L.length; i++) {
       const l = L[i], p = l.m;
-      if (l.se && L1) { const r = rango(el, l.o, l.o + l.t.length, N); res['pp-es'].push(r); marcas.push({ se: true, r }); continue; }
+      if (l.se && L1) { const r = rango(el, l.o, l.o + l.t.length, N); res['pp-es'].push(r); marcas.push({ se: true, r, ln: i }); continue; }
       if (p) {
         const a = l.o + p.ind, b = a + p.k.length, r = rango(el, a, b, N);
         if (p.tipo === 'nu') res['pp-en'].push(r); else res['pp-em'].push(r);
@@ -224,13 +234,23 @@
       if (l.t.length > 8 && l.t.includes('http')) for (const [x, u] of urls(l.t)) res['pp-ea'].push(rango(el, l.o + x, l.o + x + u.length, N));
     }
     ctl.res = res; ctl.L = L;
+    const B = L1 ? enBarra(ctl, L) : null; ctl.barra = B ? B.i : -1;   // the separator the caret is on (D-401)
+    if (el.hasAttribute('data-es-barra') !== !!B) el.toggleAttribute('data-es-barra', !!B);   // its own caret hidden: the drawn one, at the bar's right
     juntar();
     // the layer: the bullet and the checkbox over their own text (L1); without highlights, the marks under a veil (L2)
     // measured in the field's own pixels: while its card opens it is scaled (from .97), and the drawings must not move
     const c = ctl.capa, b0 = c.getBoundingClientRect(), k = (el.getBoundingClientRect().width / el.offsetWidth) || 1; let h = '';
     const cs = getComputedStyle(el), izq = (el.getBoundingClientRect().left - b0.left) / k + el.clientLeft + parseFloat(cs.paddingLeft), ancho = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     for (const m of marcas) {
-      if (m.se) { const q = caja(m.r) || m.r.getBoundingClientRect(); if (q) h += `<span class="pp-ecm se" style="left:${izq.toFixed(1)}px;top:${((q.top - b0.top) / k).toFixed(1)}px;width:${Math.max(0, ancho).toFixed(1)}px;height:${(q.height / k).toFixed(1)}px"></span>`; continue; }
+      if (m.se) {
+        const q = caja(m.r) || m.r.getBoundingClientRect(); if (!q) continue;
+        const top = `top:${((q.top - b0.top) / k).toFixed(1)}px;height:${(q.height / k).toFixed(1)}px`, on = m.ln === ctl.barra;
+        // on it (D-401): the line in terracotta, short of the field's end by what the caret needs, and the caret at its right (the field's
+        // own would be over the line: «⸻» measures some three letters, and the line is drawn to the end)
+        h += `<span class="pp-ecm se${on ? ' on' : ''}" style="left:${izq.toFixed(1)}px;${top};width:${Math.max(0, ancho - (on ? 6 : 0)).toFixed(1)}px"></span>`;
+        if (on) h += `<span class="pp-ecm pp-ecur" style="left:${(izq + Math.max(0, ancho - 2)).toFixed(1)}px;${top}"></span>`;
+        continue;
+      }
       if (L1 && m.p.tipo === 'nu') continue;
       const q = caja(m.r); if (!q) continue;
       const pos = `left:${((q.left - b0.left) / k).toFixed(1)}px;top:${((q.top - b0.top) / k).toFixed(1)}px;width:${(q.width / k).toFixed(1)}px;height:${(q.height / k).toFixed(1)}px`;
@@ -249,15 +269,16 @@
   //      alComando(k, ctx), alCasilla({txt, hecha, deshacer}), alPegarCasillas([{txt, hecha}]) }
   function activar(el, o = {}) {
     if (el._esc && el._esc.el === el && ACT.has(el._esc)) return el._esc;
-    const ctl = { el, o, propio: 0, conv: null, cmd: null, menu: null, res: null, rq: 0, L: [] };
+    const ctl = { el, o, propio: 0, conv: null, cmd: null, menu: null, res: null, rq: 0, L: [], barra: -1, borrada: null, comp: false, compBarra: -1 };
     const c = ctl.capa = document.createElement('div'); c.className = 'pp-ecapa'; c.setAttribute('aria-hidden', 'true');
     el.after(c);
     const cs = getComputedStyle(el); c.style.fontSize = cs.fontSize; c.style.color = cs.color;   // its drawings measure and colour as its text
     if (!conRes()) { const f = fondo(el); if (f) c.style.setProperty('--pp-efondo', f); }
     ctl.on = [
       [el, 'input', e => alInput(ctl, e)], [el, 'keydown', e => alTecla(ctl, e)], [el, 'beforeinput', e => antesInput(ctl, e)],
-      [el, 'paste', e => alPegar(ctl, e)], [el, 'compositionend', () => { programar(ctl); if (ctl.menu) menuAlDia(ctl); }],
-      [el, 'blur', () => { if (ctl.menu && !ctl.menu.quieto) cerrarMenu(ctl); }],
+      [el, 'paste', e => alPegar(ctl, e)], [el, 'compositionstart', () => { ctl.comp = true; const B = enBarra(ctl); ctl.compBarra = B ? B.fin : -1; }],
+      [el, 'compositionend', () => { ctl.comp = false; const o = ctl.compBarra; ctl.compBarra = -1; if (o >= 0) setTimeout(() => { if (ACT.has(ctl)) despegar(ctl, o); }, 0); programar(ctl); if (ctl.menu) menuAlDia(ctl); }],
+      [el, 'blur', () => { if (ctl.menu && !ctl.menu.quieto) cerrarMenu(ctl); if (ctl.barra >= 0) programar(ctl); }],   // the bar no longer marked (D-401)
       [c, 'pointerdown', e => { const x = e.target.closest('.pp-ecm.ca'); if (x) { e.preventDefault(); e.stopPropagation(); } }],
       [c, 'click', e => { const x = e.target.closest('.pp-ecm.ca'); if (!x) return; e.preventDefault(); e.stopPropagation(); marcarLinea(ctl, +x.dataset.ln); }]
     ];
@@ -278,6 +299,7 @@
     ctl.on.forEach(([t, ty, f]) => t.removeEventListener(ty, f));
     if (ctl.rq) cancelAnimationFrame(ctl.rq);
     ctl.capa.remove(); ACT.delete(ctl); ctl.res = null; juntar();
+    ctl.el.removeAttribute('data-es-barra');
     if (ctl.el._esc === ctl) delete ctl.el._esc;
   }
   // a checkbox drawn while writing, clicked: «[] » ↔ «[x] » in the text (a step of the browser's ⌘Z, as typing)
@@ -311,6 +333,8 @@
   function alInput(ctl, e) {
     if (ctl.propio) return;
     ctl.tras = null;
+    { const b = ctl.borrada; ctl.borrada = null;   // ⌘Z right after taking a separator away: it is back, and the caret on it (D-401), never it chosen
+      if (b && e.inputType === 'historyUndo' && texto(ctl.el) === b.t) { poner(ctl.el, b.fin); dibujar(ctl); return; } }
     if (!e.isComposing && ctl.el.querySelector('div, p')) normalizar(ctl);
     programar(ctl);
     if (e.isComposing) return;
@@ -322,6 +346,11 @@
         ctl.conv = { off: c.a - 1 };
         if (p.tipo === 'ca' && ctl.o.subtareas && ctl.o.alCasilla) { ctl.conv = null; queueMicrotask(() => { if (ACT.has(ctl)) aSubtarea(ctl, l, p); }); return; }   // after the edit that typed it (never one edit inside another)
       }
+    }
+    // «---» alone at the start of a line: the separator at the third dash, as «/-» (D-402); not in a list nor with more on the line
+    if (e.inputType === 'insertText' && e.data === '-' && c && c.a === c.b) {
+      const t = texto(el), L = lineas(t), l = lineaEn(L, c.a);
+      if (RAYAS.test(l.t) && c.a === l.o + l.t.length) { queueMicrotask(() => { if (ACT.has(ctl) && texto(el) === t) aBarra(ctl, l.o, l.t); }); return; }   // after the edit that typed it (never one edit inside another)
     }
     if (e.inputType === 'insertText' && e.data === '/' && c && c.a === c.b && !ctl.menu && ctl.o.comandos) {
       const t = texto(el), L = lineas(t), l = lineaEn(L, c.a - 1);
@@ -345,11 +374,34 @@
     el.dispatchEvent(new Event('input', { bubbles: true }));   // the host saves the text without the line
     ctl.o.alCasilla({ txt: resto, hecha: p.hecha, deshacer: volver || deshacer });
   }
+  // «---» typed (D-402): the separator on its line and the caret on a line under it, as «/-»; ⌘Z right after puts back the dashes as they were
+  // typed, a second one takes them away (as «/-»)
+  function aBarra(ctl, o, s) {
+    const el = ctl.el;
+    reemplazar(ctl, o, o + s.length, SEP + '\n');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    ctl.cmd = () => {
+      if (texto(el).slice(o, o + SEP.length + 1) !== SEP + '\n') return;
+      reemplazar(ctl, o, o + SEP.length + 1, s); poner(el, o + s.length);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    ctl.cmdQ = { a: o, b: o + s.length, s };
+  }
   function antesInput(ctl, e) {
     if (e.inputType === 'historyUndo' && (ctl.conv || ctl.cmd || ctl.tras)) { e.preventDefault(); deshacerPropio(ctl); return; }
-    if (e.inputType === 'insertText' && e.data && !ctl.propio && !e.isComposing) {   // typed on a separator's line: on a line of its own under it (D-283)
-      const c = caret(ctl.el), t = texto(ctl.el), l = c && lineaEn(lineas(t), c.a);
-      if (l && l.se && c.a === c.b) { e.preventDefault(); const fin = l.o + l.t.length; reemplazar(ctl, fin, fin, '\n' + e.data); ctl.el.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    if (!ctl.propio && !e.isComposing) {        // on a separator (D-401): never glued to text, never taken away by a keyboard without keys
+      const it = e.inputType;
+      if (it === 'insertText' || it === 'insertFromPaste') {   // typed or pasted on it: on a line of its own under it (D-283)
+        const s = e.data != null ? e.data : (e.dataTransfer ? e.dataTransfer.getData('text/plain') : ''), B = s && enBarra(ctl);
+        if (B) {
+          e.preventDefault(); reemplazar(ctl, B.fin, B.fin, '\n' + s.replace(/\r\n?/g, '\n')); ctl.el.dispatchEvent(new Event('input', { bubbles: true }));
+          if (s === '/' && ctl.o.comandos && !ctl.menu) abrirMenu(ctl, B.fin + 1);   // the «/» menu, as on any line
+          return;
+        }
+      }
+      if ((it === 'insertParagraph' || it === 'insertLineBreak') && barraTecla(ctl, 'Enter')) { e.preventDefault(); return; }
+      const bo = /^delete(?:Content|Word|SoftLine|HardLine)(Backward|Forward)$/.exec(it || '');   // as ⌫ and Supr
+      if (bo && barraTecla(ctl, bo[1] === 'Backward' ? 'Backspace' : 'Delete')) { e.preventDefault(); return; }
     }
     // a line typed as a paragraph (not the Enter key: dictation, other ways of typing): a «\n», and in a list it goes on
     if (e.inputType === 'insertParagraph' && !ctl.propio && !e.isComposing) {
@@ -394,6 +446,56 @@
     }
     return false;
   }
+  // the separator's keys (D-401, instead of D-283's ⌫ that took it away at once): ⌫ at the start of the line under it or Supr at the end of
+  // the one above only take the caret onto it; on it, ⌫ or Supr take it away (one step of the browser's ⌘Z, which brings it back with the
+  // caret on it), ← goes to the end of the line above (its line has two places for the caret, and the one at its left isn't used), Intro
+  // opens a line under it. With ⌥ or ⌘ too (⌥⌫, ⌘⌫ would glue it to the text); the arrows, the browser's. true if it did something
+  function barraTecla(ctl, k, e = {}) {
+    if (k !== 'Backspace' && k !== 'Delete' && k !== 'ArrowLeft' && k !== 'Enter') return false;
+    const el = ctl.el, B = enBarra(ctl);
+    if (B) {
+      const { L, i, l, fin } = B, an = L[i - 1];
+      if (k === 'ArrowLeft') { if (e.shiftKey || e.metaKey) return false; if (an) poner(el, an.o + an.t.length); dibujar(ctl); return true; }
+      if (k === 'Enter') { if (e.metaKey) return false; reemplazar(ctl, fin, fin, '\n'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; }
+      borrarBarra(ctl, B, k === 'Backspace');
+      return true;
+    }
+    if (k !== 'Backspace' && k !== 'Delete') return false;
+    const c = caret(el); if (!c || c.a !== c.b || document.activeElement !== el) return false;
+    const L = lineas(texto(el)), l = lineaEn(L, c.a), i = L.indexOf(l), x = k === 'Backspace' ? (c.a === l.o && L[i - 1]) : (c.a === l.o + l.t.length && L[i + 1]);
+    if (!x || !x.se) return false;
+    poner(el, x.o + x.t.length); dibujar(ctl);
+    return true;
+  }
+  // ⌫ on it: with it, the line break above, the caret at the end of the line above; Supr: the line break under it, the caret at the start of
+  // the line under it (the side each key goes to); with nothing on that side, the other one
+  function borrarBarra(ctl, B, atras) {
+    const el = ctl.el, t = texto(el), { L, i, l, fin } = B, an = L[i - 1], de = L[i + 1];
+    const [a, b] = (atras ? an : !de) && an ? [l.o - 1, fin] : de ? [l.o, fin + 1] : [l.o, fin];
+    reemplazar(ctl, a, b, ''); poner(el, a); dibujar(ctl);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    ctl.borrada = { t, fin };                   // after the host's input: a ⌘Z right after puts the caret back on it
+  }
+  // written on a separator by composition (a dead key: á, é, ü… on the Mac's keyboard; the browser doesn't let it be stopped before):
+  // once it ends, what it wrote goes to a line of its own under it, as typed (D-401: never glued to text); the caret at that line's end
+  function despegar(ctl, fin) {
+    const el = ctl.el, t = texto(el), L = lineas(t), l = lineaEn(L, Math.max(0, fin - 1));
+    if (!l || l.t.trim().charAt(0) !== SEP || l.se || fin > l.o + l.t.length || fin < l.o + 1) return;   // still a separator, or not where it was
+    reemplazar(ctl, fin, fin, '\n');
+    const fl = l.o + l.t.length + 1; poner(el, fl); dibujar(ctl);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // the caret on a separator's line is always at its right, where it is drawn; and it is drawn marked while the caret is on it (D-401)
+  function alSelBarra() {
+    for (const ctl of ACT) {
+      const el = ctl.el; let i = -1;
+      if (document.activeElement === el && !ctl.propio && !ctl.comp && conRes()) {
+        const B = enBarra(ctl);
+        if (B) { i = B.i; if (B.c.a !== B.fin) poner(el, B.fin); }
+      }
+      if (i !== ctl.barra) dibujar(ctl);
+    }
+  }
   const MODS = ['Shift', 'Meta', 'Control', 'Alt', 'CapsLock'];
   function alTecla(ctl, e) {
     if (e.isComposing || e.keyCode === 229) return;
@@ -403,15 +505,14 @@
       return;
     }
     if (ctl.menu && menuTecla(ctl, e)) { e.preventDefault(); e.stopPropagation(); return; }
-    if (!MODS.includes(k)) { ctl.conv = null; ctl.cmd = null; ctl.tras = null; ctl.cmdQ = null; }
+    if (!MODS.includes(k)) { ctl.conv = null; ctl.cmd = null; ctl.tras = null; ctl.cmdQ = null; ctl.borrada = null; }
+    if (!e.ctrlKey && barraTecla(ctl, k, e)) { e.preventDefault(); e.stopPropagation(); return; }   // the separator (D-401)
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const c = caret(el); if (!c) return;
     const t = texto(el), L = lineas(t), l = lineaEn(L, c.a), p = l.m;
     if (k === 'Enter' && !e.shiftKey && p && c.a >= l.o + p.fin) {   // ⇧Intro, or not in a list: the browser's line break, as before
       e.preventDefault(); e.stopPropagation(); seguirLista(ctl); return;
     }
-    { const i = L.indexOf(l), an = L[i - 1];   // ⌫ at the start of the line under a separator: the separator goes, never glued to the text (D-283)
-      if (k === 'Backspace' && !e.shiftKey && c.a === c.b && c.a === l.o && an && an.se) { e.preventDefault(); e.stopPropagation(); reemplazar(ctl, an.o, l.o, ''); poner(el, an.o); return; } }
     if (k === 'Backspace' && !e.shiftKey && p && c.a === c.b && c.a === l.o + p.fin) {   // right behind a mark: it goes whole
       e.preventDefault(); e.stopPropagation(); reemplazar(ctl, l.o + p.ind, l.o + p.fin, ''); return;
     }
@@ -439,8 +540,8 @@
     for (const x of s0.replace(/\r\n?/g, '\n').split('\n')) { const p = marca(x); if (p && p.tipo === 'ca') cas.push({ txt: x.slice(p.fin), hecha: p.hecha }); else resto.push(x); }
     if (!cas.length) return;
     e.preventDefault();
-    const c = caret(ctl.el), s = resto.join('\n');
-    if (c && s) { reemplazar(ctl, c.a, c.b, s); ctl.el.dispatchEvent(new Event('input', { bubbles: true })); }
+    const c = caret(ctl.el), s = resto.join('\n'), B = enBarra(ctl);   // on a separator: on a line of its own under it (D-401)
+    if (c && s) { if (B) reemplazar(ctl, B.fin, B.fin, '\n' + s); else reemplazar(ctl, c.a, c.b, s); ctl.el.dispatchEvent(new Event('input', { bubbles: true })); }
     ctl.o.alPegarCasillas(cas);
   }
 
@@ -452,7 +553,7 @@
     lista: { t: 'Lista', m: '-', d: 'Empieza una lista', a: ['lista', 'vinetas', '.'] },   // «/.» (D-283; «-» is now the separator's)
     numerada: { t: 'Lista numerada', m: '1.', d: 'Empieza una lista numerada', a: ['lista numerada', 'numerada', 'numeros', '1.'] },
     casilla: { t: 'Casilla', m: '[]', d: 'Una casilla para tachar', a: ['casilla', '[]'] },
-    separador: { t: 'Separador', sep: true, d: 'Una línea para separar partes', a: ['separador', 'linea', '-'] }   // «/-», only from here (D-283)
+    separador: { t: 'Separador', sep: true, d: 'Una línea para separar partes', a: ['separador', 'linea', '-'] }   // «/-» (D-283), and «---» typed alone on its line (D-402)
   };
   const GRUPO = ['sesion', 'tarea', 'fecha'];
   let MENU = null;                              // the field whose menu is open
@@ -600,6 +701,7 @@
   function alFuera(e) { const c = MENU; if (c && c.menu && !c.menu.el.contains(e.target) && e.target !== c.el && !c.el.contains(e.target)) cerrarMenu(c); }
   function alMover() { const c = MENU; if (c && c.menu && !c.menu.el.hidden) colocarMenu(c); for (const x of ACT) programar(x); }
   document.addEventListener('selectionchange', alSel);
+  document.addEventListener('selectionchange', alSelBarra);
   document.addEventListener('pointerdown', alFuera, true);
   window.addEventListener('resize', alMover);
   document.addEventListener('scroll', alMover, true);
@@ -622,6 +724,10 @@
 #mesa .pp-ecm.vi::before,#mesa .pp-em.vi .pp-emk::before{content:'';position:absolute;left:50%;top:50%;width:.3em;height:.3em;margin:-.15em 0 0 -.15em;border-radius:50%;background:var(--pp-marca,var(--acc-ink))}
 #mesa .pp-ecm.se::before,#mesa .pp-el.se::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:var(--pp-raya,var(--line-strong))}
 #mesa .pp-el.se{position:relative;height:1.1em;margin:.25em 0}
+#mesa .pp-ecm.se.on::before{height:2px;margin-top:-.5px;background:var(--pp-marca,var(--acc-ink))}
+#mesa .pp-ecm.pp-ecur{width:2px;border-radius:1px;background:var(--pp-marca,var(--acc-ink));animation:pp-ecur 1.06s steps(1) infinite}
+@keyframes pp-ecur{50%{opacity:0}}
+#mesa [contenteditable][data-es-barra]{caret-color:transparent}
 #mesa .pp-ecm.ca{pointer-events:auto;cursor:pointer}
 #mesa .pp-ecm.ca::before,#mesa .pp-em.ca .pp-emk::before{content:'';position:absolute;right:-.02em;top:50%;width:.8em;height:.8em;margin:-.4em 0 0;box-sizing:border-box;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;opacity:.75;transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
 #mesa .pp-ecm.ca:hover::before,#mesa .pp-em.ca[data-ln]:hover .pp-emk::before{opacity:1}
@@ -663,7 +769,7 @@
 #mesa .pp-smp{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0 0;padding:6px 8px 2px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--mute)}
 #mesa .pp-smp kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-xs);background:var(--bg);font:600 11px/1 var(--font);color:var(--ink-2)}
 #mesa .pp-smp kbd + kbd{margin-left:-1px}#mesa .pp-smp kbd:not(:first-child){margin-left:6px}#mesa .pp-smp kbd + kbd{margin-left:2px}
-@media (prefers-reduced-motion:reduce){#mesa .pp-sm,#mesa .pp-sm.arriba{animation:none}#mesa .pp-ecm.ca::before{transition:none}}
+@media (prefers-reduced-motion:reduce){#mesa .pp-sm,#mesa .pp-sm.arriba,#mesa .pp-ecm.pp-ecur{animation:none}#mesa .pp-ecm.ca::before{transition:none}}
 `;
   function estilo() {
     const X = I();
@@ -681,7 +787,7 @@
     deshacer: el => !!(el && el._esc && deshacerPropio(el._esc)),
     _off: () => {
       cerrarMenu(); [...ACT].forEach(apagar);
-      document.removeEventListener('selectionchange', alSel); document.removeEventListener('pointerdown', alFuera, true);
+      document.removeEventListener('selectionchange', alSel); document.removeEventListener('selectionchange', alSelBarra); document.removeEventListener('pointerdown', alFuera, true);
       window.removeEventListener('resize', alMover); document.removeEventListener('scroll', alMover, true);
       if (VV) { VV.removeEventListener('resize', alMover); VV.removeEventListener('scroll', alMover); }
     }

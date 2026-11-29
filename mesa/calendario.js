@@ -49,7 +49,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.39';   // 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
+  const VERSION = '1.40';   // 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
   if (M.calendario && M.calendario._off) { try { M.calendario._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const LS_FOLD = 'mesa-cal-plegado';   // the weekly count Σ is gone, and its «mesa-cal-recuento» no longer read (D-229)
   const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -71,7 +71,22 @@
     for (let m = plo.slice(0, 7); m <= hi.slice(0, 7); m = addMonths(m, 1)) list.push(m);
     return { lo, hi, plo, list, first: lo.slice(0, 7) };
   }
+  // where ‹ › go from the month shown m (D-398): within the board's own months, only the calendar's month, as before; past them, the
+  // nearest month of another board of the client (the header's months, skipping «sin crear»), changing board as its arrows do; ‹
+  // before the first board (or before a gap), the previous cycle, read only, as before (in the vista cliente only when it had arrows
+  // before, D-228). {m}: a month of this board; {tablero: m}: another board's; null: nowhere
+  function destino(X, sp, m, d, ploOk) {
+    const i = sp.list.indexOf(m) + d, propio = x => x >= sp.lo.slice(0, 7), ms = X.boardMonths();
+    if (i >= 0 && i < sp.list.length && propio(sp.list[i])) return { m: sp.list[i] };
+    const L = X.cabecera && X.cabecera.meses ? X.cabecera.meses() : [], lim = d < 0 ? ms[0] : ms[ms.length - 1];
+    const o = d < 0 ? L.filter(x => x < lim).pop() : L.find(x => x > lim);
+    if (d < 0 && ploOk && i >= 0 && i < sp.list.length && (!o || o < sp.list[i])) return { m: sp.list[i] };
+    return o ? { tablero: o } : null;
+  }
   let view = { key: null, m: null };           // the month shown, per open board (opening another board shows today's, D-121)
+  // the month an arrow left from to another board (D-398): it opens there if that board has it as its own, so ‹ undoes › also with a
+  // cycle across two months (the 22nd: November's board and December's both have a December); only for that change, a moment
+  let viene = null;
   // the month a board opens on: today's, if the board holds it; else its month nearest to today (D-121)
   const mesInicial = (X, sp) => { const t = X.hoy(); return t < sp.lo ? sp.lo.slice(0, 7) : t > sp.hi ? sp.hi.slice(0, 7) : t.slice(0, 7); };
 
@@ -178,11 +193,17 @@
     const client = root.classList.contains('client'), sp = span(X);
     // the active month (feed continuo, pieza 3a): its month, not today's, when it changes; ‹ › still move only the calendar
     const act = X.mesActivo && X.mesActivo.lee ? X.mesActivo.lee() : null;
-    if (view.key !== S.key || view.act !== act || !sp.list.includes(view.m)) { if (view.cli !== S.client) vcTab = 'cal'; view = { key: S.key, cli: S.client, act, m: act && sp.list.includes(act) ? act : mesInicial(X, sp) }; }   // the vista cliente's tab stays while the active month changes, also to another board (pieza 6, D-327); another client, «Calendario»
+    if (view.key !== S.key || view.act !== act || !sp.list.includes(view.m)) {
+      if (view.cli !== S.client) vcTab = 'cal';
+      const v = viene && viene.para === act && Date.now() - viene.t < 5000 && viene.key !== S.key && sp.list.includes(viene.m) && viene.m >= sp.lo.slice(0, 7) ? viene.m : null; viene = null;
+      view = { key: S.key, cli: S.client, act, m: v || (act && sp.list.includes(act) ? act : mesInicial(X, sp)) };
+    }   // the vista cliente's tab stays while the active month changes, also to another board (pieza 6, D-327); another client, «Calendario»
     // ‹ › only with another month of the board's own days to go to, in the vista cliente (D-228); without, its month (also when
     // the view comes on while my calendar shows the previous month)
-    const propios = sp.list.filter(x => x >= sp.lo.slice(0, 7)), flechas = !client || propios.length > 1;
-    if (!flechas && view.m !== propios[0]) view.m = propios[0];
+    // and in it, also with another board to go to, as its header (D-398)
+    const propios = sp.list.filter(x => x >= sp.lo.slice(0, 7)), ploOk = !client || propios.length > 1;
+    const flechas = ploOk || !!(X.cabecera && X.cabecera.meses && X.cabecera.meses().some(x => !X.boardMonths().includes(x)));
+    if (!ploOk && !propios.includes(view.m)) view.m = propios[0];   // its own month, also when ‹ › go to another board (D-398)
     if (!SES && !sesLee) leerSes();            // the first board the tab opens (also one it started in); then each change says so (D-219)
     const m = view.m, [y, mo] = m.split('-').map(Number), today = X.hoy();
     // posts by day (sorted by time; a cancelled one is drawn crossed out, never in the vista cliente)
@@ -220,7 +241,7 @@
     }
     // no weekly count (Σ) anywhere; the month's total, always in my view, under the grid (D-229), and never in the vista cliente (D-228)
     if (!client && !cont) body += `<div class="ctot" title="${total} publicaci${total === 1 ? 'ón' : 'ones'} en ${X.MONTHS[mo - 1]}">Total de ${X.MONTHS[mo - 1]} <b>${total}</b></div>`;
-    const i = sp.list.indexOf(m), fo = folded();
+    const fo = folded(), aPrev = flechas && destino(X, sp, m, -1, ploOk), aNext = flechas && destino(X, sp, m, 1, ploOk);
     // a double click on the month's name goes back to the month the board opens with (D-121), as ‹ › without a step of ⌘Z (D-159)
     const ini = mesInicial(X, sp), mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`;
     const mesTit = `${mesNom} · doble clic: ${ini === today.slice(0, 7) ? 'el mes de hoy' : 'el más cercano a hoy'}`;
@@ -234,7 +255,7 @@
     // a provisional month (D-358): its dates may still move; a double click fixes it (D-159), one step of ⌘Z. Only Kevin's
     const mp = !client && !cont && X.S && X.S.provisional ? mesBarra(X, m) : null, prov = !!(mp && X.S.provisional[mp] === true);
     const pv = prov ? `<span class="cprov" data-mes="${esc(mp)}" title="Sus fechas aún pueden moverse: los captions no nombran días · doble clic: fijar el mes">provisional</span>` : '';
-    const nav = `<span class="cnav">${flechas ? `<button type="button" data-cal="prev" aria-label="Mes anterior" ${i > 0 ? '' : 'disabled'}>‹</button>` : ''}<span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span>${pv}${flechas ? `<button type="button" data-cal="next" aria-label="Mes siguiente" ${i < sp.list.length - 1 ? '' : 'disabled'}>›</button>` : ''}</span>`;
+    const nav = `<span class="cnav">${flechas ? `<button type="button" data-cal="prev" aria-label="Mes anterior" ${aPrev ? '' : 'disabled'}>‹</button>` : ''}<span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span>${pv}${flechas ? `<button type="button" data-cal="next" aria-label="Mes siguiente" ${aNext ? '' : 'disabled'}>›</button>` : ''}</span>`;
     const cab = conTabs
       ? `<div class="calhead vcp"><div class="vcp-tabs" role="tablist" aria-label="Este mes">${tabs.map(t => t.abrir ? `<button type="button" class="vcp-tab vcp-ir" data-cal="vcir" data-t="${esc(t.id)}" title="Abrir «${esc(t.titulo)}»">${esc(t.titulo)}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>`
         : `<button type="button" class="vcp-tab${t.id === vcTab ? ' on' : ''}" role="tab" id="vcp-t-${esc(t.id)}" data-cal="vctab" data-t="${esc(t.id)}" aria-selected="${t.id === vcTab}" aria-controls="vcp-p" tabindex="${t.id === vcTab ? 0 : -1}">${esc(t.titulo)}</button>`).join('')}</div>${panel ? '' : nav}</div>`
@@ -340,7 +361,11 @@
       if (a === 'vctab') { if (vcTab === b.dataset.t) return; vcTab = b.dataset.t; render(); const t = sec.querySelector(`.vcp-tab[data-t="${cssq(vcTab)}"]`); if (t) t.focus({ preventScroll: true }); return; }
       if ((a === 'prev' || a === 'next') && espSec(sec)) { if (VE.m) VE.m = addMonths(VE.m, a === 'prev' ? -1 : 1); }
       else if ((a === 'prev' || a === 'next') && !X.S) { if (X.contCli && X.contCli()) view.m = addMonths(view.m, a === 'prev' ? -1 : 1); }   // the page (D-312): any month
-      else if (a === 'prev' || a === 'next') { const sp = span(X), i = sp.list.indexOf(view.m) + (a === 'prev' ? -1 : 1); if (sp.list[i]) view.m = sp.list[i]; }
+      else if (a === 'prev' || a === 'next') {
+        const sp = span(X), pro = sp.list.filter(x => x >= sp.lo.slice(0, 7)), to = destino(X, sp, view.m, a === 'prev' ? -1 : 1, !client || pro.length > 1);
+        if (to && to.tablero) { viene = { m: view.m, para: to.tablero, key: X.S.key, t: Date.now() }; X.cabecera.ir(to.tablero); return; }   // another board: as the header's arrows (its brakes, its toast); the calendar follows the active month (D-398)
+        if (to) view.m = to.m;
+      }
       render(); return;
     }
     if (sec.classList.contains('fold') && !client && e.target.closest('.calhead') && sec.parentNode.querySelector(':scope > .tray.fold')) { plegar(X, sec); return; }   // its tab (D-148)

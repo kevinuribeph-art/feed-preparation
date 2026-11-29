@@ -7,7 +7,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.7';   // 1.7: «Descargar N fotos» at the top of the mesa's tray menu, on what is chosen (D-281). 1.6: a photo over the mesa's limit (200 MB) is skipped and counted, nothing of it written (D-279). 1.5: «Pegar» on only when it would paste something (D-201). 1.4: «Nueva carpeta…» and «Subir carpeta…» in the mesa tray's right-click menu; no «Cancelar» (D-155, D-158)
+  const VERSION = '1.8';   // 1.8: right click anywhere in the mesa's tray; a tab gives its folder's menu without «Abrir» (D-399). 1.7: «Descargar N fotos» at the top of the mesa's tray menu, on what is chosen (D-281). 1.6: a photo over the mesa's limit (200 MB) is skipped and counted, nothing of it written (D-279). 1.5: «Pegar» on only when it would paste something (D-201). 1.4: «Nueva carpeta…» and «Subir carpeta…» in the mesa tray's right-click menu; no «Cancelar» (D-155, D-158)
   const AVISO_DESDE = 20;                      // loose photos: fewer than this go in as always, without a warning
   const SISTEMA = /^(\.|__MACOSX$|Thumbs\.db$|desktop\.ini$)/i;   // .DS_Store, ._foto.jpg (the disk is exFAT), the system's folders
   const POR_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -188,8 +188,8 @@
     document.body.append(i);
     i.click();
   }
-  function pedirNombre() {
-    const padre = I().trayCarpeta, esc = I().esc, dentro = padre && (I().S.carpetas.find(x => x.id === padre) || {}).name;
+  function pedirNombre(padre = I().trayCarpeta) {
+    const esc = I().esc, dentro = padre && (I().S.carpetas.find(x => x.id === padre) || {}).name;
     I().showDialog('nuevacarpeta', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Nueva carpeta</h3>${dentro ? `<p>Dentro de «${esc(dentro)}».</p>` : ''}`   // D-156 and D-155
       + '<form class="form" data-form="cp-nueva" autocomplete="off"><label for="cp-nombre">Nombre</label><input id="cp-nombre" name="nombre" type="text" maxlength="80" required><div class="row"><button type="submit" class="btn">Crear</button></div></form>');
     const form = I().root().querySelector('.detail form[data-form="cp-nueva"]');
@@ -229,14 +229,16 @@
     const root = I().root(), c = id && I().S && I().S.carpetas.find(q => q.id === id); if (id && !c) return;
     const it = (a, t, on = true, kb = '', tip = '') => `<button type="button" role="menuitem" data-a="${a}"${on ? '' : ' disabled'}${tip ? ` title="${I().esc(tip)}"` : ''}>${t}${kb ? `<span class="kb">${kb}</span>` : ''}</button>`;
     const el = document.createElement('div'); el.className = 'cpmenu'; el.setAttribute('role', 'menu');
-    const copiable = !!(t.id || t.file), pegable = pegaAlgo(id || I().trayCarpeta);   // «Pegar» on only when it would paste something (D-201)
+    const aqui = t.donde !== undefined ? t.donde : I().trayCarpeta;   // where the hole's menu acts: the fixed tab's own place (D-399), else what the tray shows
+    const copiable = !!(t.id || t.file), pegable = pegaAlgo(id || aqui);   // «Pegar» on only when it would paste something (D-201)
     // in the mesa's tray (not the editor's, D-075) the menu ends with what «+ Carpeta» and «Subir carpeta» did: they create or
     // upload in what the tray has open (D-158)
     const crear = t.mesa ? '<hr>' + it('nueva', 'Nueva carpeta…') + it('subir', 'Subir carpeta…') : '';
     // in the mesa's tray, on what is chosen (or on an empty spot) with something chosen: «Descargar N fotos» first (D-281)
     const sel = I().trayLote(), enSel = t.id ? sel.carpetas.includes(t.id) : t.file ? sel.files.includes(t.file) : true;
     const nDl = t.mesa && enSel && (sel.files.length || sel.carpetas.length) && M.descargar && M.descargar.bandejaN ? M.descargar.bandejaN() : 0;
-    el.innerHTML = (nDl ? it('descargar', `Descargar ${nDl} ${nDl === 1 ? 'foto' : 'fotos'}`) + '<hr>' : '') + (c ? it('abrir', 'Abrir') + it('pestana', 'Abrir en una pestaña nueva') + '<hr>'
+    // on a tab, its folder's menu without «Abrir»: a click on the tab already opens it (D-201, D-399)
+    el.innerHTML = (nDl ? it('descargar', `Descargar ${nDl} ${nDl === 1 ? 'foto' : 'fotos'}`) + '<hr>' : '') + (c ? (t.pest ? '' : it('abrir', 'Abrir') + it('pestana', 'Abrir en una pestaña nueva') + '<hr>')
       + it('copiar', 'Copiar', true, '⌘C') + it('pegar', 'Pegar', pegable, '⌘V') + '<hr>'
       + it('borrar', 'Borrar carpeta…', !c.fija, '', c.fija ? `«${c.name}» no se puede borrar: sus fotos se quitan una a una` : '')
       : (copiable ? it('copiar', 'Copiar', true, '⌘C') : '') + it('pegar', 'Pegar', pegable, '⌘V')) + crear;
@@ -248,9 +250,9 @@
       else if (b.dataset.a === 'borrar') M.pedirBorrarCarpeta(id);
       else if (b.dataset.a === 'copiar') I().trayCopiar(loteDe(t));
       else if (b.dataset.a === 'descargar') { if (M.descargar && M.descargar.bandeja) M.descargar.bandeja(); }
-      else if (b.dataset.a === 'pegar') { I().trayPegar(id || I().trayCarpeta); if (M.libre && M.libre.bandeja) M.libre.bandeja(); }
-      else if (b.dataset.a === 'nueva') pedirNombre();
-      else if (b.dataset.a === 'subir') elegirCarpeta(I().trayCarpeta);
+      else if (b.dataset.a === 'pegar') { I().trayPegar(id || aqui); if (M.libre && M.libre.bandeja) M.libre.bandeja(); }
+      else if (b.dataset.a === 'nueva') pedirNombre(aqui);
+      else if (b.dataset.a === 'subir') elegirCarpeta(aqui);
     });
     root.append(el);
     const r = el.getBoundingClientRect();
@@ -263,11 +265,17 @@
   }
   document.addEventListener('contextmenu', e => {
     if (!I() || !I().root || !e.target.closest) return;
-    const t = e.target.closest('.tcarpeta[data-id], .lb-tcarp[data-id]'), ph = !t && e.target.closest('.tray .titem[data-file], .lb-tray .lb-tph[data-f]'), hueco = !t && !ph && e.target.closest('.tray .tbody, .lb-tray');
     const mesa = !e.target.closest('.lb-tray') && !!e.target.closest('.side > .tray');   // the mesa's tray: its menu also creates and uploads (D-158)
+    // in the mesa's tray, never the browser's (D-399): its header, the size bar, the path and an empty spot give the hole's menu;
+    // a tab, its folder's; the fixed one, always the hole's of the place it shows (never the folder open in another tab, nor its own folder's)
+    const pe = mesa && e.target.closest('.cptab[data-pest]'), pp = pe && I().pestLista ? I().pestLista().find(p => p.id === pe.dataset.pest) : null;
+    const fija = !!(pe && (pe.classList.contains('fija') || (pp && pp.fija))), pc = pe && !fija && pp ? pp.carpeta || null : null;
+    const t = !pe && e.target.closest('.tcarpeta[data-id], .lb-tcarp[data-id]'), ph = !pe && !t && e.target.closest('.tray .titem[data-file], .lb-tray .lb-tph[data-f]'), hueco = !t && !ph && (mesa || e.target.closest('.lb-tray'));
     if (!t && !ph && !(hueco && (mesa || pegaAlgo(I().trayCarpeta)))) return;   // elsewhere, and in the editor with nothing to paste on an empty spot: the browser's own
     e.preventDefault(); e.stopImmediatePropagation();
-    if (t) abrirMenu(e.clientX, e.clientY, t.dataset.id, { id: t.dataset.id, mesa });
+    if (pc && I().S && I().S.carpetas.some(q => q.id === pc)) abrirMenu(e.clientX, e.clientY, pc, { id: pc, mesa, pest: true });
+    else if (t) abrirMenu(e.clientX, e.clientY, t.dataset.id, { id: t.dataset.id, mesa });
+    else if (fija) abrirMenu(e.clientX, e.clientY, null, { mesa, donde: pp ? pp.carpeta || null : null });
     else abrirMenu(e.clientX, e.clientY, null, ph ? { file: ph.dataset.file || ph.dataset.f, mesa } : { mesa });
   }, true);
 

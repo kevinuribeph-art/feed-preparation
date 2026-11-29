@@ -17080,7 +17080,9 @@
       const lg = q('.appbar .brand'); ok(lg && W.getComputedStyle(lg.querySelector('svg')).display === 'none' && lg.getBoundingClientRect().width > 10, 'el símbolo se ve o pierde su sitio');   // el monograma, en MO1 (D-264)
       // no total, no ‹ › with one month
       ok(!q('.side > .cal .ctot'), 'sale «Total de …»');
-      ok(!q('.side > .cal .cnav button'), 'salen ‹ › sin otro mes en el tablero');
+      // ‹ › only where there are months to go to: here, diciembre in another board (D-398, since the 4.66; before, none: D-228)
+      const fPv = q('.side > .cal .cnav [data-cal="prev"]'), fNx = q('.side > .cal .cnav [data-cal="next"]');
+      ok(fPv && fPv.disabled && fNx && !fNx.disabled, 'en «Vista cliente» las flechas no van solo a diciembre, el otro tablero');
       // the preview has no «Editar»
       q('.cell[data-slot="r1"]').click(); await hasta(() => q('.detail:not([hidden]) .igwrap'), 3000, 'la previsualización');
       ok(!q('.detail .igedit'), 'la previsualización tiene «Editar»'); M._in.closeDetail(); await espera(40);
@@ -17090,9 +17092,10 @@
       ok(!q('.bar .hvsw') && !q('#mesa').classList.contains('hv-on') && !q('.main > section.hv:not([hidden])'), 'en un mes sin historias sigue «Historias» o su conmutador: ' + json([M.board().key, !!q('.bar .hvsw'), q('#mesa').classList.contains('hv-on'), !!q('.main > section.hv:not([hidden])'), q('#mesa').classList.contains('client'), M.hs.lista().length]));
       await vistaCliente(false); ok(q('.bar .hvsw'), 'al salir de «Vista cliente» no vuelve «Feed / Historias»');
       // my calendar on the previous month, then the vista cliente: back to its month (without ‹ › it couldn't)
-      await M.open(`${CLIENTE}-2026-12`); await espera(120); M._in.render(); const pv = await hasta(() => q('.side > .cal [data-cal="prev"]:not([disabled])'), 3000, '‹'); pv.click(); await espera(60);
-      ok(!/diciembre/i.test(q('.side > .cal .cmes').textContent), 'no va al mes anterior');
-      await vistaCliente(true); ok(/diciembre/i.test(q('.side > .cal .cmes').textContent) && !q('.side > .cal .cnav button'), 'en «Vista cliente» el calendario se queda en otro mes sin ‹ ›: ' + q('.side > .cal .cmes').textContent);
+      // (since the 4.66, ‹ from diciembre goes to noviembre's board, D-398: the previous month read only is octubre's, before the first board)
+      await M.open(`${CLIENTE}-${MES}`); await espera(120); M._in.render(); const pv = await hasta(() => q('.side > .cal [data-cal="prev"]:not([disabled])'), 3000, '‹'); pv.click(); await espera(60);
+      ok(/octubre/i.test(q('.side > .cal .cmes').textContent) && M._in.S.key === `${CLIENTE}-${MES}`, 'no va al mes anterior de solo lectura: ' + q('.side > .cal .cmes').textContent);
+      await vistaCliente(true); ok(/noviembre/i.test(q('.side > .cal .cmes').textContent) && q('.side > .cal [data-cal="prev"]').disabled, 'en «Vista cliente» el calendario se queda en otro mes: ' + q('.side > .cal .cmes').textContent);
       await vistaCliente(false);
       await M.open(`${CLIENTE}-${MES}`); await espera(150);
       ok(q('.side > .cal .ctot') && q('.side > .cal .cnav button') && W.getComputedStyle(q('.appbar .brand')).visibility === 'visible', 'en mi vista falta el total, ‹ › o el logo');
@@ -23249,7 +23252,7 @@
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
-  prueba('LI2', '«/.» crea una lista y «/-» un separador (D-283): el menú «/» con «.» ofrece «Lista» y con «-», solo «Separador»; el separador se guarda como «⸻» y se dibuja como una línea fina al escribir y al leer; «- » al principio sigue creando lista; «---» escrito a mano y «.» fuera del menú no convierten nada', async () => {
+  prueba('LI2', '«/.» crea una lista y «/-» un separador (D-283): el menú «/» con «.» ofrece «Lista» y con «-», solo «Separador»; el separador se guarda como «⸻» y se dibuja como una línea fina al escribir y al leer; «- » al principio sigue creando lista; «.» fuera del menú no convierte nada y un «---» que ya estaba en el texto se queda (al día a propósito: tecleado sí crea la barra, D-402)', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
@@ -23263,9 +23266,12 @@
       await espera(60);
       igual(ppCard().querySelectorAll('.pp-ecm.se').length, 1, 'escribiendo, el separador no se dibuja como una línea');
       igual(W.CSS.highlights.get('pp-es') ? W.CSS.highlights.get('pp-es').size : 0, 1, 'escribiendo, la raya «⸻» no se esconde');
-      // ⌫ al principio de la línea de debajo quita el separador entero (nunca lo pega al texto); escribir en su línea va a una nueva
+      // ⌫ al principio de la línea de debajo lleva al separador y un segundo ⌫ lo quita entero, nunca pegado al texto (al día a propósito:
+      // D-401 gana sobre el ⌫ de D-283, que lo quitaba al momento); escribir en su línea va a una nueva
       await naEscribe(cn, 'x'); a43Caret(cn, 3); cn._esc.poner(a43Linea(cn, 3) - 1); ok(naTecla(cn, 'Backspace'), '⌫ bajo el separador es el del navegador'); await espera(30);
-      igual(cn.textContent.replace(/\n+$/, ''), 'Plan\n- uno\nx', '⌫ bajo el separador no lo quita entero');
+      igual(cn.textContent.replace(/\n+$/, ''), 'Plan\n- uno\n⸻\nx', 'el primer ⌫ bajo el separador borra algo (D-401)');
+      ok(naTecla(cn, 'Backspace'), '⌫ en el separador es el del navegador'); await espera(30);
+      igual(cn.textContent.replace(/\n+$/, ''), 'Plan\n- uno\nx', 'el segundo ⌫ no quita el separador entero');
       cn._esc.poner(a43Linea(cn, 1)); D.execCommand('insertLineBreak'); await naEscribe(cn, '/-'); naTecla(cn, 'Enter'); await espera(30);
       a43Caret(cn, 2); { const ev = new W.InputEvent('beforeinput', { inputType: 'insertText', data: 'z', bubbles: true, cancelable: true }); cn.dispatchEvent(ev); if (!ev.defaultPrevented) D.execCommand('insertText', false, 'z'); } await espera(30);   // execCommand no lanza beforeinput: como el teclado
       igual(cn.textContent.split('\n').slice(0, 4), ['Plan', '- uno', '⸻', 'z'], 'escribir en la línea del separador lo rompe');
@@ -23340,6 +23346,267 @@
         } finally { await C.fin(); }
       });
     } finally { await sinTareas(); }
+  });
+
+  // la barra separadora: una sola regla, estar en ella (D-401)
+  const xsT = el => el.textContent.replace(/\n+$/, '');   // al final, el navegador deja a veces un salto de más para el cursor
+  async function xsPon(el, t, x) { el.textContent = t; el.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(40); el.focus(); if (x != null) el._esc.poner(x); await espera(40); }
+  const xsCaret = el => { const c = el._esc.caret(); return c ? (c.a === c.b ? c.a : [c.a, c.b]) : null; };
+  const xsCapa = el => el.parentNode.querySelector('.pp-ecapa');
+  const xsMarcada = el => { const c = xsCapa(el); return [c ? c.querySelectorAll('.pp-ecm.se.on').length : 0, c ? c.querySelectorAll('.pp-ecm.pp-ecur').length : 0, el.hasAttribute('data-es-barra')]; };   // en la barra: [1, 1, true]
+  async function xsFlecha(el, k) {   // una flecha como el teclado: si la Mesa no la frena, la mueve el navegador
+    if (!naTecla(el, k)) W.getSelection().modify('move', k === 'ArrowLeft' || k === 'ArrowUp' ? 'backward' : 'forward', k === 'ArrowUp' || k === 'ArrowDown' ? 'line' : 'character');
+    await espera(40);
+  }
+  const xsAntes = (el, inputType, data = null, dataTransfer = null) => { const ev = new W.InputEvent('beforeinput', { inputType, data, dataTransfer, bubbles: true, cancelable: true }); el.dispatchEvent(ev); return ev.defaultPrevented; };   // execCommand no lanza beforeinput: como un teclado sin teclas
+  const xsColor = (en, v) => { const pr = W.document.createElement('span'); pr.style.color = v; en.append(pr); const c = W.getComputedStyle(pr).color; pr.remove(); return c; };
+  // cómo se ve en la barra: la raya en terracota de 2 px, el cursor del campo oculto y el dibujado a la derecha de la raya, en su línea y dentro del campo
+  function xsSeVe(el, raya0, que) {
+    const capa = xsCapa(el), raya = capa.querySelector('.pp-ecm.se.on'), cur = capa.querySelector('.pp-ecm.pp-ecur'); ok(raya && cur, que + ': sin la raya marcada o el cursor');
+    const bf = W.getComputedStyle(raya, '::before');
+    igual([bf.backgroundColor, bf.height], [raya0, '2px'], que + ': la raya de la barra no va en terracota con 2 px');
+    igual(W.getComputedStyle(el).caretColor, 'rgba(0, 0, 0, 0)', que + ': el cursor del campo se ve encima de la raya');
+    igual(W.getComputedStyle(cur).backgroundColor, raya0, que + ': el cursor dibujado no va del color de la raya');   // al día a propósito: el terracota de la raya, no --acc (revisión estética en frío: en oscuro, dos terracotas y poco contraste)
+    const rr = raya.getBoundingClientRect(), rc = cur.getBoundingClientRect(), cs = W.getComputedStyle(el), fin = el.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    // el cursor del campo: justo tras «⸻», que mide unas tres letras (un rango vacío al principio de un trozo «\n» no tiene caja: la del «⸻»)
+    const xc = el._esc.caret().a, w = W.document.createTreeWalker(el, W.NodeFilter.SHOW_TEXT); let n, o = 0, real = null;
+    while ((n = w.nextNode())) { if (xc - 1 < o + n.data.length) { const r = W.document.createRange(); r.setStart(n, xc - 1 - o); r.setEnd(n, xc - o); const q = [...r.getClientRects()].find(x => x.width > 0.5); if (q) real = { left: q.right, top: q.top, bottom: q.bottom }; break; } o += n.data.length; }
+    ok(real && real.left < rr.right - 20, que + ': la prueba: el cursor del campo ya estaba a la derecha de la raya: ' + json(real));
+    ok(rc.left >= rr.right + 2, `${que}: el cursor no queda a la derecha de la raya (empieza en ${rc.left.toFixed(1)}, la raya acaba en ${rr.right.toFixed(1)})`);
+    ok(rc.right <= fin + 0.5 && rc.width >= 1.5, `${que}: el cursor dibujado se sale del campo (${rc.right.toFixed(1)} frente a ${fin.toFixed(1)}) o no se ve`);
+    const mid = (rr.top + rr.bottom) / 2; ok(rc.top < mid && rc.bottom > mid && rc.height >= 10, que + ': el cursor dibujado no está en la línea de la barra');
+    ok(real.top < rc.bottom && real.bottom > rc.top, que + ': el cursor dibujado no está en la línea del cursor del campo');
+    return { raya: rr, cursor: rc, real };
+  }
+
+  prueba('XA20', 'La barra separadora (D-401, gana sobre el ⌫ de D-283): ⌫ al principio de la línea de debajo no borra nada y lleva el cursor a la barra, marcada en terracota (2 px) y con el cursor a su derecha (medido: el dibujado a la derecha de la raya, el del campo oculto); un segundo ⌫ la borra con su salto, el cursor al final de la línea de arriba; ⌘Z la devuelve en un paso, con el cursor en ella', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota('Ideas para la apertura');
+      await naEscribe(cn, '\n/-'); ok(naTecla(cn, 'Enter'), 'Intro no usa «Separador»'); await espera(30);
+      await naEscribe(cn, 'Llamar al local');
+      const T1 = 'Ideas para la apertura\n⸻\nLlamar al local';   // la barra en 23, su derecha en 24; la línea de debajo empieza en 25
+      igual(xsT(cn), T1, 'el texto con la barra');
+      cn._esc.poner(25); await espera(40);
+      igual(xsMarcada(cn), [0, 0, false], 'la barra marcada sin el cursor en ella');
+      ok(naTecla(cn, 'Backspace'), '⌫ bajo la barra es el del navegador'); await espera(40);
+      igual(xsT(cn), T1, 'el primer ⌫ borra algo');
+      igual(xsCaret(cn), 24, 'el primer ⌫ no lleva el cursor a la derecha de la barra');
+      igual(xsMarcada(cn), [1, 1, true], 'la barra no se marca con el cursor en ella');
+      const m = xsSeVe(cn, xsColor(xsCapa(cn), 'var(--pp-marca,var(--acc-ink))'), 'en una nota');
+      igual(W.getComputedStyle(xsCapa(cn).querySelector('.pp-ecm.pp-ecur')).animationName, 'pp-ecur', 'el cursor dibujado no parpadea');
+      // el segundo ⌫: ahora sí
+      ok(naTecla(cn, 'Backspace'), 'el segundo ⌫ es el del navegador'); await espera(40);
+      igual(xsT(cn), 'Ideas para la apertura\nLlamar al local', 'el segundo ⌫ no borra la barra con su salto');
+      igual(xsCaret(cn), 22, 'borrada, el cursor no queda al final de la línea de arriba');
+      igual(xsMarcada(cn), [0, 0, false], 'borrada, sigue marcada');
+      naCmdZ(cn); await espera(60);
+      igual(xsT(cn), T1, '⌘Z no devuelve la barra en un paso');
+      igual(xsCaret(cn), 24, 'tras ⌘Z, el cursor no queda en la barra (o la deja elegida: lo que se escribiera la borraría)');
+      igual(xsMarcada(cn), [1, 1, true], 'tras ⌘Z, la barra no está marcada');
+      ppTecla('Escape'); await espera(200);
+      const k = (await M.personal.tareas()).find(x => x.tipo === 'nota');
+      igual(k && k.txt.replace(/\n+$/, ''), T1, 'lo guardado');
+      ok(m.cursor.left - m.raya.right < 8, 'la raya se acortó más de lo justo: ' + (m.cursor.left - m.raya.right).toFixed(1));
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA21', 'Llegar a la barra y salir (D-401): ← desde el principio de la línea de debajo y → desde el final de la de arriba la marcan, con el cursor siempre a su derecha, ↑ y ↓ también; en ella, ← va al final de la línea de arriba y → al principio de la de debajo; ⇧⌫, ⌥⌫ y ⌘⌫ al principio de la de debajo tampoco borran; Supr al final de la línea de encima lleva a la barra y otro Supr la borra, el cursor al principio de la de debajo, y ⌘Z la devuelve; un teclado sin teclas (deleteContentBackward) hace lo mismo; arriba del todo, ⌫ en ella la borra con el salto de debajo', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota();
+      const T = 'Arriba del todo\n⸻\nabajo';   // arriba acaba en 15; la barra en 16, su derecha en 17; «abajo» de 18 a 23
+      await xsPon(cn, T, 18);
+      const en = async (k, x, mk, que) => { await xsFlecha(cn, k); const c = xsCaret(cn); ok(typeof x === 'function' ? x(c) : c === x, `${que}: el cursor en ${json(c)}`); igual(xsMarcada(cn)[0], mk, que + ': la barra marcada o no'); };
+      await en('ArrowLeft', 17, 1, '← desde el principio de la línea de debajo');
+      await en('ArrowLeft', 15, 0, '← en la barra');
+      await en('ArrowRight', 17, 1, '→ desde el final de la línea de arriba');
+      await en('ArrowRight', 18, 0, '→ en la barra');
+      cn._esc.poner(T.length); await espera(30);
+      await en('ArrowUp', 17, 1, '↑ desde la línea de debajo');
+      await en('ArrowUp', c => c <= 15, 0, '↑ en la barra');
+      await en('ArrowDown', 17, 1, '↓ desde la línea de arriba');
+      await en('ArrowDown', c => c >= 18, 0, '↓ en la barra');
+      igual(cn.textContent, T, 'las flechas cambian el texto');
+      for (const o of [{ shiftKey: true }, { altKey: true }, { metaKey: true }]) {
+        cn._esc.poner(18); await espera(30);
+        ok(naTecla(cn, 'Backspace', o), json(o) + ' ⌫ al principio de la línea de debajo es el del navegador'); await espera(30);
+        igual([cn.textContent, xsCaret(cn)], [T, 17], json(o) + ' ⌫ al principio de la línea de debajo');
+      }
+      // Supr: lo simétrico
+      cn._esc.poner(15); await espera(30);
+      ok(naTecla(cn, 'Delete'), 'Supr al final de la línea de encima es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn), xsMarcada(cn)], [T, 17, [1, 1, true]], 'Supr al final de la línea de encima no lleva a la barra');
+      ok(naTecla(cn, 'Delete'), 'Supr en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['Arriba del todo\nabajo', 16], 'Supr en la barra no la borra con el salto de debajo o el cursor no queda al principio de la línea de debajo');
+      naCmdZ(cn); await espera(60);
+      igual([cn.textContent, xsCaret(cn)], [T, 17], '⌘Z tras Supr no la devuelve con el cursor en ella');
+      // un teclado sin teclas (lo que el iPhone a veces manda): igual
+      cn._esc.poner(18); await espera(30);
+      ok(xsAntes(cn, 'deleteContentBackward'), 'un borrado sin tecla bajo la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], [T, 17], 'un borrado sin tecla bajo la barra');
+      ok(xsAntes(cn, 'deleteContentBackward'), 'un borrado sin tecla en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['Arriba del todo\nabajo', 15], 'un borrado sin tecla en la barra');
+      // arriba del todo: sin línea encima, ⌫ en ella la borra con el salto de debajo
+      await xsPon(cn, '⸻\nabajo', 2);
+      ok(naTecla(cn, 'Backspace'), '⌫ bajo la barra de arriba del todo'); await espera(30);
+      igual([cn.textContent, xsCaret(cn)], ['⸻\nabajo', 1], '⌫ bajo la barra de arriba del todo');
+      await en('ArrowLeft', 1, 1, '← en la barra de arriba del todo');
+      ok(naTecla(cn, 'Backspace'), '⌫ en la barra de arriba del todo'); await espera(30);
+      igual([cn.textContent, xsCaret(cn)], ['abajo', 0], '⌫ en la barra de arriba del todo');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA22', 'En la barra (D-401): escribir manda el texto a una línea suya debajo, nunca pegado a la barra (también pegar); «/» abre el menú en esa línea; Intro abre una línea debajo, también un salto sin tecla; al salir del campo deja de estar marcada', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota();
+      const T = 'arriba\n⸻\nabajo';   // la barra en 7, su derecha en 8; «abajo» en 9
+      await xsPon(cn, T, 8);
+      igual(xsMarcada(cn), [1, 1, true], 'la barra no se marca');
+      ok(xsAntes(cn, 'insertText', 'z'), 'escribir en la barra es lo del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['arriba\n⸻\nz\nabajo', 10], 'escribir en la barra no va a una línea suya debajo');
+      await xsPon(cn, T, 8);
+      ok(naTecla(cn, 'Enter'), 'Intro en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn), xsMarcada(cn)[0]], ['arriba\n⸻\n\nabajo', 9, 0], 'Intro en la barra no abre una línea debajo');
+      await xsPon(cn, T, 7);   // a la izquierda de «⸻»: también en la barra, y el cursor pasa a su derecha
+      igual([xsCaret(cn), xsMarcada(cn)[0]], [8, 1], 'el cursor a la izquierda de «⸻» no pasa a la derecha de la barra');
+      ok(xsAntes(cn, 'insertParagraph'), 'un salto sin tecla en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['arriba\n⸻\n\nabajo', 9], 'un salto sin tecla en la barra');
+      await xsPon(cn, T, 8);
+      const dt = new W.DataTransfer(); dt.setData('text/plain', 'pegado\r\nen dos');
+      ok(xsAntes(cn, 'insertFromPaste', null, dt), 'pegar en la barra es lo del navegador'); await espera(40);
+      igual(cn.textContent, 'arriba\n⸻\npegado\nen dos\nabajo', 'pegar en la barra no va debajo');
+      await xsPon(cn, T, 8);
+      ok(xsAntes(cn, 'insertText', '/'), '«/» en la barra es lo del navegador'); await espera(60);
+      igual(cn.textContent, 'arriba\n⸻\n/\nabajo', '«/» en la barra');
+      ok(naMenu(), '«/» en la barra no abre el menú en la línea de debajo');
+      naTecla(cn, 'Escape'); await espera(30); ok(!naMenu(), 'Esc no cierra el menú');
+      // fuera del campo, sin marcar
+      await xsPon(cn, T, 8); igual(xsMarcada(cn)[0], 1, 'la barra no se marca');
+      cn.blur(); cn.dispatchEvent(new W.FocusEvent('blur')); await espera(80);
+      ok(!q('.pp-ecm.se.on') && !q('.pp-ecm.pp-ecur') && !cn.hasAttribute('data-es-barra'), 'fuera del campo, la barra sigue marcada');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA23', 'La barra en «Detalles» de una tarea y en el texto de una sesión (D-401): ⌫ al principio de la línea de debajo lleva a la barra, marcada; otro ⌫ la borra y ⌘Z la devuelve', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const t = await M.personal.tarea({ txt: 'XA23 tarea', fecha: '2026-10-03' }); await M.personal.render();
+      const dos = async (el, que) => {
+        const T = 'Material\n⸻\nluces';   // la barra en 9, su derecha en 10; «luces» en 11
+        await xsPon(el, T, 11);
+        ok(naTecla(el, 'Backspace'), que + ': ⌫ bajo la barra es el del navegador'); await espera(40);
+        igual([xsT(el), xsCaret(el), xsMarcada(el)], [T, 10, [1, 1, true]], que + ': el primer ⌫');
+        xsSeVe(el, xsColor(xsCapa(el), 'var(--pp-marca,var(--acc-ink))'), que);
+        ok(naTecla(el, 'Backspace'), que + ': ⌫ en la barra es el del navegador'); await espera(40);
+        igual([xsT(el), xsCaret(el)], ['Material\nluces', 8], que + ': el segundo ⌫');
+        naCmdZ(el); await espera(60);
+        igual([xsT(el), xsCaret(el)], [T, 10], que + ': ⌘Z');
+      };
+      await dos(await naDetalles(t), '«Detalles»');
+      ppTecla('Escape'); await espera(200);
+      igual(((await M.personal.tareas()).find(x => x.id === t.id) || {}).detalles, 'Material\n⸻\nluces', 'lo guardado en «Detalles»');
+      const r = await M.sesiones._test.crear({ txt: 'XA23 sesión', clase: 'foto', fecha: '2026-11-20' });
+      await seAbrir(r.id); seDbl(seQ('[data-campo="ap:orden"]')); await espera(60);
+      const tx = seQ('[data-campo="ap:orden"]'); ok(tx.isContentEditable && tx._esc, 'el texto de la sesión no se escribe');
+      await dos(tx, 'el texto de una sesión');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA24', 'La barra en el iPhone (D-401): en una nota, ⌫ al principio de la línea de debajo lleva a la barra, marcada en terracota (2 px) con el cursor dibujado a su derecha y el del campo oculto, como en el Mac (sus estilos, en #movil); otro ⌫ la borra', async () => {
+    await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), nt = 'ntxa24barraeneliphone', TX = 'Ideas para la apertura\n⸻\nLlamar al local';
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put({ id: nt, tipo: 'nota', txt: TX, creada: ahora, at: ahora }, nt); });
+    try {
+      await enMovilPagina(async () => {
+        await M.movil.releer(); await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`);
+        clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); await espera(400);
+        const md = W.document.getElementById('movil'), cn = W.document.querySelector('#movil .hoja.on [data-ed="txt"]');
+        ok(cn && cn._esc, 'escritura.js no está encendido en la nota');
+        cn.focus(); cn._esc.poner(25); await espera(40);
+        ok(naTecla(cn, 'Backspace'), '⌫ bajo la barra es el del navegador'); await espera(40);
+        igual([xsT(cn), xsCaret(cn), xsMarcada(cn)], [TX, 24, [1, 1, true]], 'el primer ⌫');
+        xsSeVe(cn, xsColor(md, W.getComputedStyle(md).getPropertyValue('--acc-ink').trim()), 'en el iPhone');
+        ok(naTecla(cn, 'Backspace'), '⌫ en la barra es el del navegador'); await espera(40);
+        igual([xsT(cn), xsCaret(cn), xsMarcada(cn)], ['Ideas para la apertura\nLlamar al local', 22, [0, 0, false]], 'el segundo ⌫');
+        clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(450);
+        if (W.document.querySelector('#movil .hoja [data-desc="si"]')) { clicCara('#movil .hoja [data-desc="si"]'); await espera(450); }
+      });
+    } finally { await sinTareas(); }
+  });
+
+  // «---» crea la barra (D-402)
+  const xsEsBarra = (el, antes) => el.textContent.startsWith(antes + '⸻\n');
+  prueba('XA25', '«---» crea la barra (D-402, gana sobre «“---” fuera del menú no convierte» de D-283): solo, al principio de una línea, se convierte al tercer guion, con el cursor en una línea debajo, como «/-»; ⌘Z justo después devuelve los tres guiones y un segundo ⌘Z los quita; «- » sigue siendo la lista', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota('Plan');
+      await naEscribe(cn, '\n--'); igual(xsT(cn), 'Plan\n--', 'dos guiones ya convierten');
+      await naEscribe(cn, '-'); await espera(30);
+      ok(xsEsBarra(cn, 'Plan\n'), '«---» no crea la barra al tercer guion: ' + json(cn.textContent));
+      igual(xsCaret(cn), 7, 'el cursor no queda en la línea de debajo de la barra');
+      igual(ppCard().querySelectorAll('.pp-ecm.se').length, 1, 'la barra no se dibuja');
+      naCmdZ(cn); await espera(40);
+      igual([xsT(cn), xsCaret(cn)], ['Plan\n---', 8], '⌘Z justo después no devuelve los tres guiones');
+      igual(ppCard().querySelectorAll('.pp-ecm.se').length, 0, 'tras ⌘Z, sigue la barra');
+      naCmdZ(cn); await espera(40);
+      igual(xsT(cn), 'Plan', 'un segundo ⌘Z no quita los tres guiones');
+      // otra vez, y se escribe debajo; «- » sigue siendo la lista
+      await naEscribe(cn, '---'); await espera(20); await naEscribe(cn, '- uno');
+      ok(xsEsBarra(cn, 'Plan\n') && xsT(cn) === 'Plan\n⸻\n- uno', 'tras la barra, lo escrito: ' + json(cn.textContent));
+      igual(ppCard().querySelectorAll('.pp-ecm.vi').length, 1, '«- » ya no crea la lista');
+      ppTecla('Escape'); await espera(200);
+      const k = (await M.personal.tareas()).find(x => x.tipo === 'nota');
+      igual(k && k.txt.replace(/\n+$/, ''), 'Plan\n⸻\n- uno', 'lo guardado');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA26', '«---» solo convierte una línea con solo eso (D-402): también una raya y un guion («—-», «–-»: el sistema cambia a veces «--» por una raya); no dentro de una lista («- ---»), ni con más texto en la línea («a---», «--- x»), ni sangrado; un «---» que ya estaba en el texto se queda', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota();
+      for (const s of ['—-', '–-']) {
+        await xsPon(cn, 'Plan\n\nfin', 5); await naEscribe(cn, s); await espera(20);
+        ok(xsEsBarra(cn, 'Plan\n'), `«${s}» no crea la barra: ` + json(cn.textContent));
+        naCmdZ(cn); await espera(40); igual(xsT(cn), `Plan\n${s}\nfin`, `⌘Z tras «${s}» no lo devuelve`);
+      }
+      for (const [t0, x, s, t1] of [['Plan\n\nfin', 5, 'a---', 'Plan\na---\nfin'], ['Plan\n x\nfin', 5, '---', 'Plan\n--- x\nfin'], ['Plan\n- \nfin', 7, '---', 'Plan\n- ---\nfin'], ['Plan\n    \nfin', 9, '---', 'Plan\n    ---\nfin']]) {
+        await xsPon(cn, t0, x); await naEscribe(cn, s); await espera(20);
+        igual(xsT(cn), t1, `${json(t0)} con «${s}»`);
+      }
+      await xsPon(cn, 'Plan\n\nfin', 5); await naEscribe(cn, '---'); await espera(20); await naEscribe(cn, '-');   // un cuarto guion, ya en la línea de debajo
+      igual(xsT(cn), 'Plan\n⸻\n-\nfin', 'un cuarto guion');
+      await xsPon(cn, 'Plan\n---\nfin', 8); await espera(40);
+      igual(xsT(cn), 'Plan\n---\nfin', 'un «---» que ya estaba se convierte');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA27', '«---» en «Detalles» de una tarea y en el texto de una sesión (D-402): crea la barra al tercer guion y ⌘Z devuelve los guiones', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const dos = async (el, que) => {
+        await xsPon(el, 'Material\n\nluces', 9); await naEscribe(el, '---'); await espera(30);
+        ok(xsEsBarra(el, 'Material\n'), que + ': «---» no crea la barra: ' + json(el.textContent));
+        igual(xsCaret(el), 11, que + ': el cursor no queda debajo de la barra');
+        naCmdZ(el); await espera(40);
+        igual([xsT(el), xsCaret(el)], ['Material\n---\nluces', 12], que + ': ⌘Z');
+      };
+      const t = await M.personal.tarea({ txt: 'XA27 tarea', fecha: '2026-10-03' }); await M.personal.render();
+      await dos(await naDetalles(t), '«Detalles»');
+      ppTecla('Escape'); await espera(200);
+      const r = await M.sesiones._test.crear({ txt: 'XA27 sesión', clase: 'foto', fecha: '2026-11-20' });
+      await seAbrir(r.id); seDbl(seQ('[data-campo="ap:orden"]')); await espera(60);
+      const tx = seQ('[data-campo="ap:orden"]'); ok(tx.isContentEditable && tx._esc, 'el texto de la sesión no se escribe');
+      await dos(tx, 'el texto de una sesión');
+    } finally { paginaCerrada(); await sinTareas(); }
   });
 
 
@@ -28766,6 +29033,356 @@
       const re = await M.personal.editar(t2.id, 'cliente', CLIENTE); ok(re && !re.error, 'cambiar su cliente: ' + json(re));
       ok(!(await M._in.idbGet('tareas', t2.id)).visible, 'otro cliente ve una tarea cuyo ojo nunca abrió');
     } finally { await epFin(); if (nuevo) await M.removeClient(nuevo).catch(() => {}); }
+  });
+
+  // ---------- Cambios Mesa 5.0, lote 1: arreglos rápidos (D-395 a D-403) ----------
+  prueba('XA1', '«Exportar» lleva sus avisos dentro de su ventana, arriba y fijos mientras está abierta (a los 15 s siguen): el editor con cambios sin aplicar y, con la nube encendida, las fotos sin original; su «Listo» lo dice; sin nada que avisar, ninguno (D-395)', async () => {
+    await cpSembrar(); await hasta(() => M.libre, 8000, 'libre.js');
+    const N = M._in.NUBE, act = N.activa, L = M.libre, ab = L.abierto, pe = L.pendiente;
+    const sb = await foto('xa1.jpg', 700, 700);
+    await M._in.idbPut('files', 'f-xa1', { name: 'xa1.jpg', size: sb.size, type: 'image/jpeg', w: 700, h: 700, lastModified: 0, blob: sb, thumb: sb, de: CLIENTE, copia: true });
+    // las que no tienen su original en este almacén: la suya y las que hayan dejado otras pruebas (cuenta como copia.js)
+    const nSin = (await M._in.idbAll('files')).filter(v => v && (v.copia || (M._in.esRefNube && M._in.esRefNube(v.blob)))).length;
+    try {
+      L.abierto = () => true; L.pendiente = () => true; N.activa = true;
+      const t0 = Date.now(), p = M.copia.exportar();
+      const d = await hasta(() => fxDlg(), 4000, 'la ventana de Exportar');
+      N.activa = act; L.abierto = ab; L.pendiente = pe;
+      const avs = () => [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent);
+      let a = avs();
+      igual(a.length, 2, 'los avisos dentro de la ventana: ' + json(a) + ' · avisos sueltos: ' + fxToasts());
+      ok(/cambios sin aplicar: no van en la copia/.test(a[0]) && (nSin === 1 ? /una foto solo tiene su copia de 2560 px/.test(a[1]) && /no lleva su original/.test(a[1]) : new RegExp(`${nSin} fotos solo tienen su copia de 2560 px`).test(a[1])), 'lo que dicen: ' + json(a) + ' (sin original: ' + nSin + ')');
+      const c = d.querySelector('.cp-avl'); ok(c && c.previousElementSibling && c.previousElementSibling.matches('h3'), 'los avisos no van arriba, bajo el título');
+      const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r));
+      ok(new RegExp(`^Listo, sin ${nSin === 1 ? 'un original' : nSin + ' originales'}: descarga cada archivo\\.`).test(fxEstado()), 'el «Listo» no dice que va sin originales: ' + fxEstado());
+      // con fotos sin original no dice «Todo a su tamaño original», y el lector lee los avisos al abrir (revisión estética en frío)
+      ok(!/Todo a su tamaño original/.test(d.textContent) && /a su mayor tamaño en este ordenador/.test(d.textContent), 'dice «Todo a su tamaño original» sin los originales');
+      igual(d.querySelector('.card').getAttribute('aria-describedby'), 'cp-exp-av', 'la ventana no se describe con sus avisos');
+      const falta = 15000 - (Date.now() - t0); if (falta > 0) await espera(falta);
+      ok(fxDlg() === d && avs().length === 2 && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 20, 'a los 15 s ya no se leen: ' + json(avs()));
+      M._in.closeDetail(); await espera(60);
+      // nada que avisar: ningún aviso y el «Listo» de siempre
+      const r2 = await M.copia.exportar(); ok(r2 && r2.ok, 'no se preparó la segunda: ' + json(r2));
+      ok(fxDlg() && !fxDlg().querySelector('.cp-avl'), 'sin nada que avisar salen avisos');
+      ok(/^Listo: descarga cada archivo\./.test(fxEstado()), 'el «Listo» de siempre: ' + fxEstado());
+    } finally { N.activa = act; L.abierto = ab; L.pendiente = pe; await M._in.idbDel('files', 'f-xa1').catch(() => {}); await cpFin(); }
+  });
+
+  prueba('XA2', 'El pie del menú del símbolo («Este navegador no garantiza conservar los datos…») solo sale con la nube apagada; con ella encendida, ni el pie ni su descripción (D-396)', async () => {
+    await tablero([pub(1)]);
+    const st = W.navigator.storage, N = M._in.NUBE, act = N.activa;
+    try {
+      st.persisted = async () => false; st.persist = async () => false;
+      await M._test.persistencia(true);
+      let m = mcAbrir(); ok(m && m.querySelector('.nota') && m.getAttribute('aria-describedby'), 'con la nube apagada falta el pie'); mcCerrar(); await espera(20);
+      N.activa = true;
+      m = mcAbrir(); ok(m, 'sin el menú');
+      ok(!m.querySelector('.nota') && !/no garantiza conservar/.test(m.textContent) && !m.getAttribute('aria-describedby'), 'con la nube encendida sigue el pie: ' + m.textContent);
+      ok([...m.querySelectorAll('[role="menuitem"]')].some(b => /Exportar/.test(b.textContent)), 'el menú perdió «Exportar…»');
+      mcCerrar(); await espera(20);
+    } finally { N.activa = act; delete st.persisted; delete st.persist; await M._test.persistencia(false); }
+  });
+
+  prueba('XA3', '⌘Z tras elegir una fecha o una hora en la ventana de una publicación, con el cursor aún en su campo, la deshace al momento en un solo paso y ⇧⌘Z la rehace; con texto tecleado sin confirmar, ⌘Z es del campo (D-397)', async () => {
+    await tablero([pub(1), pub(2)]);
+    await poner('r1', [await foto('xa3.jpg')]);
+    await hasta(() => M.controles, 4000, 'controles.js');
+    const dia = () => M._in.localDay(slot('r1').date), hora = () => M._in.localTime(slot('r1').date);
+    const zEn = (el, sh) => { const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: !!sh, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+    try {
+      M._in.openDetail('r1', 0);
+      let nat = await hasta(() => q('.detail .dtin') && gem(q('.detail .dtin')) && q('.detail .dtin'), 3000, 'la fecha con su campo');
+      let inp = gem(nat).querySelector('input.mx-in'); const d0 = dia(), h0 = hora();
+      enfocar(inp); inp.click();
+      const pop = await hasta(() => capa(), 1000, 'el calendario');
+      pop.querySelector('.mx-d[data-v="2026-11-24"]').click();
+      await hasta(() => dia() === '2026-11-24', 1000, 'el día pulsado');
+      await espera(40); ok(D.activeElement === inp || (D.activeElement && D.activeElement.classList.contains('mx-in')), 'el cursor no vuelve al campo tras elegir');
+      ok(zEn(D.activeElement), '⌘Z con el cursor en el campo no lo atiende la Mesa');
+      await hasta(() => dia() === d0, 1500, '⌘Z no deshace la fecha al momento (' + dia() + ')');
+      igual(hora(), h0, 'la hora cambió con el ⌘Z');
+      await espera(40); zEn(gem(q('.detail .dtin')).querySelector('input.mx-in'), true);   // en el campo mismo, aunque la ventana se haya redibujado (revisión en frío)
+      await hasta(() => dia() === '2026-11-24', 1500, '⇧⌘Z con el cursor en el campo no la rehace');
+      // la hora, elegida en su lista
+      nat = await hasta(() => q('.detail .tmin') && gem(q('.detail .tmin')) && q('.detail .tmin'), 3000, 'la hora con su campo');
+      inp = gem(nat).querySelector('input.mx-in'); enfocar(inp); inp.click();
+      const lst = await hasta(() => capa(), 1000, 'la lista de horas');
+      const o = [...lst.querySelectorAll('.mx-o')].find(x => x.textContent.trim() === '18:30'); ok(o, 'sin las 18:30'); o.click();
+      await hasta(() => hora() === '18:30', 1000, 'la hora elegida');
+      await espera(40); ok(zEn(D.activeElement), '⌘Z tras la hora no lo atiende la Mesa');
+      await hasta(() => hora() === h0, 1500, '⌘Z no deshace la hora (' + hora() + ')');
+      igual(dia(), '2026-11-24', 'el ⌘Z de la hora tocó el día');
+      // texto tecleado sin confirmar: el ⌘Z es del campo
+      nat = q('.detail .dtin'); inp = gem(nat).querySelector('input.mx-in'); enfocar(inp);
+      inp.value = '9/11'; inp.dispatchEvent(new W.Event('input', { bubbles: true }));
+      ok(!zEn(inp), 'con texto sin confirmar, la Mesa se quedó el ⌘Z');
+      igual([dia(), hora()], ['2026-11-24', h0], 'con texto sin confirmar, ⌘Z deshizo en la Mesa');
+    } finally { M._in.closeDetail(); }
+  });
+
+  prueba('XA4', '⌘Z tras elegir la fecha de una tarea en su tarjeta, con el cursor aún en el campo, la deshace al momento (el ⌘Z de la página personal, D-397)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta();
+      const t = await M.personal.tarea({ txt: 'Tarea xa4', fecha: '2026-10-08' }); await M.personal.render();
+      const fe = async () => ((await M.personal.tareas()).find(k => k.id === t.id) || {}).fecha;
+      M.personal._p.abrirCard(t.id); await espera(300);
+      ppRaton(await hasta(() => ppCard() && ppCard().querySelector('[data-pp="lfecha"]'), 3000, 'la tarjeta'), 'click', 1); await espera(350);   // su fecha, en edición (D-182)
+      const nat = await hasta(() => ppCard() && ppCard().querySelector('.pp-cfecha'), 3000, 'la tarjeta con su fecha');
+      const inp = gem(nat).querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop'), 3000, 'el calendario de la fecha');
+      pop.querySelector('.mx-d[data-v="2026-10-14"]').click();
+      await hasta(async () => (await fe()) === '2026-10-14', 3000, 'el día pulsado');
+      await espera(60);
+      const a = D.activeElement; ok(a && a.classList.contains('mx-in'), 'el cursor no se queda en el campo: ' + (a && a.className));
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(e.defaultPrevented, '⌘Z con el cursor en el campo no lo atiende la página');
+      await hasta(async () => (await fe()) === '2026-10-08', 3000, '⌘Z no deshace la fecha de la tarea');
+      // la de «Nueva tarea» no es un paso: su ⌘Z sigue siendo del campo y no deshace nada de la página
+      if (q('.mx-calpop.on')) { ppTecla('Escape'); await espera(120); }
+      if (ppCard()) { ppTecla('Escape'); await hasta(() => !ppCard(), 3000, 'cerrar la tarjeta'); }
+      if (!M.personal.abierta()) await paginaAbierta();
+      await ppClic('.pp-tabs [data-p="tareas"]');
+      (await hasta(() => q('[data-pp="nfecha"]'), 3000, 'la fecha de «Nueva tarea»')).click(); const pn = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de «Nueva tarea»');
+      pn.querySelector('.mx-d:not(.otro):not(:disabled)').click(); await espera(120);
+      const an = D.activeElement, en = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true });
+      (an && an.classList.contains('mx-in') ? an : M.controles.gemelo(q('.pp-nfecha')).querySelector('input')).dispatchEvent(en);
+      ok(!en.defaultPrevented, '⌘Z en la fecha de «Nueva tarea» lo atiende la página'); await espera(150);
+      igual(await fe(), '2026-10-08', '⌘Z en «Nueva tarea» deshizo algo de la página');
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA5', 'Las flechas ‹ › del calendario llegan a los meses de todos los tableros del cliente, como su cabecera: un tablero por mes (sep–dic), desde noviembre › llega a diciembre cambiando de tablero; ‹ vuelve; antes del primero, el mes anterior de solo lectura; con una ventana abierta no cambia de tablero y lo dice; en «Vista cliente», igual (D-398)', async () => {
+    const meses = ['2026-09', '2026-10', MES, '2026-12'], key = m => `${CLIENTE}-${m}`;
+    const flecha = d => q(`.side > .cal .cnav [data-cal="${d}"]`);
+    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); b.click(); await espera(60); await hasta(() => !M._in.switching(), 4000, 'el cambio'); await espera(120); };
+    const cli = on => { const t = q('.clientToggle'); if (t.checked === on) return; t.checked = on; t.dispatchEvent(new W.Event('change', { bubbles: true })); };
+    try {
+      await limpiar();
+      for (const m of meses) { await M.init({ client: CLIENTE, clientName: NOMBRE, month: m, cycleDay: 1, slots: [fcSlot('xa5-' + m.slice(5), m.slice(5) + '.1', 10, m)], past: [], force: true }); await M.flush(); }
+      await M.open(key(MES)); await M.flush(); await espera(150);
+      igual([M._in.S.key, calMes() && calMes().toLowerCase()], [key(MES), 'noviembre 2026'], 'el calendario en noviembre');
+      await pulsa('next');
+      igual([M._in.S.key, M._in.mesActivo.lee(), calMes().toLowerCase()], [key('2026-12'), '2026-12', 'diciembre 2026'], '› desde noviembre no llega a diciembre');
+      ok(flecha('next') && flecha('next').disabled, '› sigue encendida en el último mes');
+      await pulsa('prev'); igual([M._in.S.key, calMes().toLowerCase()], [key(MES), 'noviembre 2026'], '‹ no vuelve a noviembre');
+      await pulsa('prev'); await pulsa('prev');
+      igual([M._in.S.key, calMes().toLowerCase()], [key('2026-09'), 'septiembre 2026'], '‹ no llega a septiembre');
+      await pulsa('prev'); igual([M._in.S.key, M._in.mesActivo.lee(), calMes().toLowerCase()], [key('2026-09'), '2026-09', 'agosto 2026'], 'antes del primer tablero, el mes anterior de solo lectura');
+      ok(flecha('prev').disabled, '‹ encendida sin más meses');
+      await pulsa('next'); igual([M._in.S.key, calMes().toLowerCase()], [key('2026-09'), 'septiembre 2026'], '› de vuelta en septiembre');
+      // los frenos de la cabecera: con una ventana abierta no cambia de tablero y lo dice
+      M._in.openDetail('xa5-09', 0); await hasta(() => !q('.detail').hidden, 2000, 'la ventana');
+      flecha('next').click(); await espera(300);
+      igual(M._in.S.key, key('2026-09'), 'con una ventana abierta cambió de tablero');
+      ok(/No se cambia de mes ahora/.test(qa('.toasts > *').map(x => x.textContent).join(' ')), 'no dice por qué no cambia');
+      M._in.closeDetail(); await espera(60);
+      // «Vista cliente»: un mes por tablero, sus flechas también cambian de tablero
+      cli(true); await espera(200);
+      ok(flecha('next') && !flecha('next').disabled, 'en «Vista cliente» no hay › a otro tablero');
+      await pulsa('next'); igual([M._in.S.key, calMes().toLowerCase()], [key('2026-10'), 'octubre 2026'], 'en «Vista cliente» › no llega a octubre');
+      cli(false); await espera(100);
+    } finally { cli(false); M._in.closeDetail(); await limpiar(); }
+  });
+
+  prueba('XA6', 'Clic derecho en toda la bandeja de la mesa, nunca el del navegador: su cabecera, la barra de tamaño, la ruta y un hueco dan el menú del hueco; una pestaña, el de su carpeta (sin «Abrir»: ya la abre un clic); la fija, el del hueco; la bandeja del editor sigue igual (D-399)', async () => {
+    W.localStorage.setItem('mesa-bandeja-plegada', '0');
+    await tablero([pub(1)]);
+    const [f] = await M.addFiles([await foto('xa6a.jpg')]);
+    const c = M.crearCarpeta('XA6 C').id; await espera(60);
+    const menu = el => { if (q('.cpmenu')) tecla('Escape', { en: D.activeElement || D.body }); const ev = new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 60, clientY: 200, view: W }); el.dispatchEvent(ev); const m = q('.cpmenu'); return { prevenido: ev.defaultPrevented, items: m ? [...m.querySelectorAll('button[data-a]')].map(b => b.dataset.a + (b.disabled ? '-' : '')) : null }; };
+    const hueco = ['pegar-', 'nueva', 'subir'];
+    try {
+      for (const [sel, que] of [['.side > .tray .trayhead', 'la cabecera'], ['.side > .tray .trayhead b', 'el título'], ['.side > .tray .ttam input', 'la barra de tamaño'], ['.side > .tray .tbody', 'un hueco']]) {
+        const el = await hasta(() => q(sel), 2000, que), r = menu(el);
+        ok(r.prevenido, `${que}: sale el menú del navegador`); igual(r.items, hueco, `${que}: no es el menú del hueco`);
+      }
+      // dentro de la carpeta: la ruta (← Volver) también
+      M._in.trayAbrir(c); await espera(80);
+      let r = menu(await hasta(() => q('.side > .tray .cpvolver'), 2000, 'la ruta'));
+      ok(r.prevenido, 'la ruta: sale el menú del navegador'); igual(r.items, hueco, 'la ruta: no es el menú del hueco');
+      // una pestaña de una carpeta: el de su carpeta, sin «Abrir»; la fija, el del hueco
+      M._in.trayAbrir(null); await espera(60); M._in.pestNueva(c); await espera(80);
+      const tab = await hasta(() => q('.side > .tray .cptab:not(.fija)'), 2000, 'la pestaña de la carpeta');
+      r = menu(tab); ok(r.prevenido, 'una pestaña: sale el menú del navegador');
+      igual(r.items, ['copiar', 'pegar-', 'borrar', 'nueva', 'subir'], 'una pestaña: no es el menú de su carpeta sin «Abrir»');
+      r = menu(q('.side > .tray .cptab.fija')); igual(r.items, hueco, 'la pestaña fija: no es el menú del hueco');
+      // con la de la carpeta en uso, el menú de la fija actúa donde está ella (la raíz), no en la carpeta abierta (revisión en frío)
+      igual(M._in.trayCarpeta, c, 'la pestaña de la carpeta no está en uso');
+      q('.cpmenu button[data-a="nueva"]').click(); await hasta(() => q('.detail form[data-form="cp-nueva"]'), 2000, '«Nueva carpeta…»');
+      ok(!/Dentro de/.test(q('.detail').textContent), '«Nueva carpeta…» de la fija la crea dentro de la carpeta abierta: ' + q('.detail').textContent.slice(0, 80));
+      M._in.closeDetail(); await espera(60);
+      // una foto y una carpeta, como antes
+      M._in.trayAbrir(null); await espera(60); M._in.pestIr('fija'); await espera(60);
+      r = menu(await hasta(() => q(`.side > .tray .tcarpeta[data-id="${c}"]`), 2000, 'la carpeta'));
+      igual(r.items, ['abrir', 'pestana', 'copiar', 'pegar-', 'borrar', 'nueva', 'subir'], 'una carpeta: su menú cambió');
+      tecla('Escape', { en: D.activeElement || D.body }); await espera(30);
+    } finally { if (q('.cpmenu')) tecla('Escape', { en: D.activeElement || D.body }); await espera(30); }
+  });
+
+  prueba('XA7', 'El interruptor «Vista cliente» de la página de un esporádico no cambia de sitio al encenderlo ni al apagarlo, a 1400, 980, 900 y 720 px: su cabecera es la misma, con lo que el cliente no ve invisible y sin foco (D-400)', async () => {
+    const marco = W.frameElement, a0 = marco.style.width;
+    try {
+      await epListo();
+      const { e } = await epCliente('xa7esp', 'Esporádico XA7 con un nombre largo de prueba');
+      await epAbre(e.id);
+      const caja = () => { const s = q('.pp-ep-cab [data-pp="ep-vc"]').closest('label').getBoundingClientRect(); return [Math.round(s.left * 2) / 2, Math.round(s.top * 2) / 2]; };
+      for (const w of ['', '980px', '900px', '720px']) {
+        marco.style.width = w || a0; W.dispatchEvent(new W.Event('resize')); await espera(150);
+        if (q('.pp-ep.vc')) { q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc)'), 3000, 'su página'); }
+        const c0 = caja();
+        q('.pp-ep-cab [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»'); await espera(60);
+        igual(caja(), c0, `a ${w || 'todo el ancho'} el interruptor se mueve al encenderla`);
+        const fant = qa('.pp-ep.vc .pp-ep-cab .pp-ep-fant');
+        ok(fant.length >= 3 && fant.every(x => getComputedStyle(x).visibility === 'hidden' && x.getAttribute('aria-hidden') === 'true' && (x.tabIndex === -1 || x.inert)), 'lo que el cliente no ve se ve o coge el foco');
+        ok(!q('.pp-ep.vc [data-pp="ep-nuevo"], .pp-ep.vc [data-pp="ep-mas"], .pp-ep.vc [data-pp="ep-volver"]'), 'en su «Vista cliente» se puede editar');
+        q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc)'), 3000, 'de vuelta'); await espera(60);
+        igual(caja(), c0, `a ${w || 'todo el ancho'} el interruptor se mueve al apagarla`);
+      }
+    } finally { marco.style.width = a0; W.dispatchEvent(new W.Event('resize')); await epFin(); }
+  });
+
+  prueba('XA8', 'Preguntas: un «+» en la cabecera de cada grupo crea una pregunta al principio de ese grupo, lista para escribir, y abre el grupo plegado; un «+» en la cabecera del apartado crea un grupo arriba, listo para nombrarlo; los de abajo siguen creando abajo; como el cliente, ninguno (D-403)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión XA8', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await pqPon(r.id, [{ id: 'g1', nombre: 'Fechas', items: [{ id: 'i1', p: '¿Cuándo abrís?' }] }, { id: 'g2', nombre: 'Precios', items: [{ id: 'i2', p: '¿Cuánto cuesta?' }] }]);
+      await seAbrir(r.id); await espera(80);
+      const cab = g => seQ(`[data-ap="preguntas"] [data-pg="${g}"] .pp-pq-gh`);
+      const mas = cab('g1').querySelector('[data-hj="pq-nueva-arr"]');
+      ok(mas && mas.querySelector('svg') && !/\+/.test(mas.textContent), 'el «+» del grupo no está o es un carácter');
+      ok(cab('g1').lastElementChild === mas && mas.getBoundingClientRect().right > cab('g1').querySelector('.pp-pq-gn').getBoundingClientRect().right + 20, 'el «+» no va a la derecha de su cabecera');
+      mas.click(); await espera(150);
+      let p = D.activeElement; ok(p && p.isContentEditable && /^pq:preguntas:g1:/.test(p.dataset.campo || ''), 'la pregunta nueva no se escribe: ' + (p && p.dataset.campo));
+      await naEscribe(p, '¿Hay terraza?'); await espera(700); ppLeer(); await espera(150);
+      igual(pqAp(await seRec(r.id)).grupos[0].items.map(i => i.p), ['¿Hay terraza?', '¿Cuándo abrís?'], 'no va al principio de su grupo');
+      // plegado: se abre y la nueva va arriba
+      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-plg"]').click(); await espera(120);
+      ok(seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 'el grupo no se pliega');
+      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-nueva-arr"]').click(); await espera(180);
+      ok(!seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 'el grupo plegado no se abre');
+      p = D.activeElement; ok(p && p.isContentEditable && /^pq:preguntas:g2:/.test(p.dataset.campo || ''), 'en el grupo plegado la pregunta nueva no se escribe');
+      ppLeer(); await espera(150);
+      igual(pqAp(await seRec(r.id)).grupos[1].items.length, 2, 'en el grupo plegado no se crea');
+      // el del apartado: un grupo arriba
+      const ma = seQ('[data-ap="preguntas"] .pp-hj-aph [data-hj="pq-grupo-arr"]'); ok(ma && ma.querySelector('svg'), 'sin el «+» del apartado');
+      // en columna: el «+» del apartado con los de sus grupos, y su ojo con el de los otros apartados (revisión estética en frío)
+      const cx = el => { const b = el.getBoundingClientRect(); return Math.round(b.left + b.width / 2); };
+      const ojo = ap => seQ(`[data-ap="${ap}"] .pp-hj-aph [data-hj="ojo-ap"]`);
+      igual(cx(seQ('[data-ap="preguntas"] [data-pg="g1"] [data-hj="pq-nueva-arr"]')), cx(ma), 'el «+» de un grupo no va en la columna del del apartado');
+      igual(cx(ojo('preguntas')), cx(ojo('acuerdos')), 'el ojo de Preguntas no va en la columna del de Acuerdos');
+      ma.click(); await espera(150);
+      const gn = D.activeElement; ok(gn && gn.isContentEditable && gn.classList.contains('pp-pq-gn'), 'el grupo nuevo no se nombra');
+      gn.textContent = ''; await naEscribe(gn, 'Arriba'); naTecla(gn, 'Enter'); await espera(200);
+      await hasta(async () => pqAp(await seRec(r.id)).grupos[0].nombre === 'Arriba', 3000, 'el grupo nuevo, arriba');
+      // los de abajo siguen creando abajo
+      seQ('[data-ap="preguntas"] .pp-pq-mas [data-hj="pq-grupo"]').click(); await espera(150); ppLeer(); await espera(150);
+      const gs = pqAp(await seRec(r.id)).grupos; igual([gs.length, gs[0].nombre, gs[1].nombre, gs[2].nombre], [4, 'Arriba', 'Fechas', 'Precios'], '«+ Grupo» de abajo no crea abajo');
+      // como el cliente: ningún «+»
+      seQ('[data-hj="vista"]').click(); await espera(120);
+      ok(!seHoja().querySelector('[data-hj="pq-nueva-arr"], [data-hj="pq-grupo-arr"]'), 'como el cliente salen los «+»');
+      seQ('[data-hj="vista"]').click(); await espera(80);
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA9', 'D-397 solo donde elegir ya es un paso: la «Fecha límite» de una entrega de «Solo contenido», en su página y no en una ventana, se elige y su ⌘Z sigue siendo del campo, sin deshacer nada de la Mesa (revisión en frío del lote 1)', async () => {
+    await tableroContenido();
+    try {
+      q('.cont-izq [data-en="nueva"]').click();
+      await hasta(() => M._in.ent.vivas(CLIENTE).length === 1 && scCampo('fecha'), 3000, 'la entrega nueva abierta');
+      const e1 = M._in.ent.vivas(CLIENTE)[0], f0 = e1.fecha;
+      const inp = gem(scCampo('fecha')).querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de la fecha límite');
+      const d = [...pop.querySelectorAll('.mx-d:not(.otro):not(:disabled)')].find(x => x.dataset.v !== f0); d.click();
+      await hasta(() => M._in.ent.get(e1.id).fecha === d.dataset.v, 3000, 'el día elegido');
+      await espera(60);
+      const a = D.activeElement && D.activeElement.classList.contains('mx-in') ? D.activeElement : gem(scCampo('fecha')).querySelector('input');
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(!e.defaultPrevented, '⌘Z en la fecha límite lo atiende la Mesa'); await espera(150);
+      igual(M._in.ent.get(e1.id).fecha, d.dataset.v, '⌘Z deshizo algo de la entrega');
+    } finally { if (q('.mx-calpop.on')) { tecla('Escape', { en: D.activeElement || D.body }); await espera(80); } relojVuelve(); }
+  });
+
+  prueba('XA10', 'Las ‹ › del calendario con un ciclo que cruza dos meses (el día 22): ‹ justo después de un › que cambió de tablero vuelve al mismo tablero y al mismo mes, y › después de ese ‹, igual (D-398, revisión en frío del lote 1)', async () => {
+    const meses = ['2026-10', MES, '2026-12'], key = m => `${CLIENTE}-${m}`;
+    const flecha = d => q(`.side > .cal .cnav [data-cal="${d}"]`);
+    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); b.click(); await espera(60); await hasta(() => !M._in.switching(), 4000, 'el cambio'); await espera(150); };
+    const donde = () => [M._in.S.key, (calMes() || '').toLowerCase()];
+    try {
+      await limpiar();
+      for (const m of meses) { await M.init({ client: CLIENTE, clientName: NOMBRE, month: m, cycleDay: 22, slots: [fcSlot('xa10-' + m.slice(5), m.slice(5) + '.1', 25, m)], past: [], force: true }); await M.flush(); }
+      await M.open(key(MES)); await M.flush(); await espera(150);
+      let antes = donde(), n = 0;
+      while (M._in.S.key === key(MES) && n++ < 4) { antes = donde(); await pulsa('next'); }
+      igual(M._in.S.key, key('2026-12'), '› no llega al tablero de diciembre');
+      const fuera = donde();
+      await pulsa('prev'); igual(donde(), antes, '‹ no vuelve adonde estaba antes del ›');
+      await pulsa('next'); igual(donde(), fuera, '› después de ese ‹ no vuelve al mismo sitio');
+    } finally { await limpiar(); }
+  });
+
+  prueba('XA11', '«Reprogramar» de las vencidas sigue igual (D-397): elegir su día aún no cambia nada, y su ⌘Z con el cursor en el campo es del campo: no deshace nada de la Mesa (revisión en frío del lote 1)', async () => {
+    try {
+      reloj('2026-11-01', '09:00');
+      await tablero([pub(1, 'Foto', 2), pub(2, 'Foto', 20)]);
+      await hasta(() => M.calendario && M.controles, 4000, 'calendario.js y controles.js');
+      await porAprobar(['r1'], 'xa11'); M.setEstado('r1', 'aprobado'); await M.flush();
+      reloj('2026-11-05', '10:00'); await revisarV();
+      (await hasta(() => q('.side > .cal .cvenc'), 3000, '«N vencidas»')).click();
+      await hasta(() => ventanaV(), 3000, 'la ventana de las vencidas');
+      enFilaV('r1', 'v-rep');
+      const di = await hasta(() => filaV('r1').querySelector('input[data-v="dia"]'), 2000, 'el día de Reprogramar');
+      const g = gem(di); ok(g, 'el día de Reprogramar sin el campo de la Mesa');
+      const inp = g.querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'su calendario');
+      const d = pop.querySelector('.mx-d[data-v="2026-11-12"]'); ok(d, 'sin el 12'); d.click(); await espera(80);
+      const u = M._test.hist().undo, f0 = M._in.localDay(slot('r1').date);
+      const a = D.activeElement && D.activeElement.classList.contains('mx-in') ? D.activeElement : inp;
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(!e.defaultPrevented, '⌘Z en el día de Reprogramar lo atiende la Mesa'); await espera(120);
+      igual([M._test.hist().undo, M._in.localDay(slot('r1').date), est(['r1'])[0]], [u, f0, 'aprobado'], '⌘Z en Reprogramar deshizo algo de la Mesa');
+    } finally { M._in.closeDetail(); volverReloj(); }
+  });
+
+  prueba('XA12', '⌘Z tras elegir la fecha de una sesión en su hoja, con el cursor aún en el campo, la deshace al momento (D-397: también las hojas de sesión; revisión en frío del lote 1)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Sesión XA12', clase: 'sesion', fecha: '2026-10-03', cliente: CLIENTE });
+      await seAbrir(r.id); await espera(80);
+      const nat = await hasta(() => seQ('input[data-hj="fecha"]'), 3000, 'la fecha de la hoja');
+      const g = gem(nat); ok(g, 'la fecha de la hoja sin el campo de la Mesa');
+      const inp = g.querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'su calendario');
+      pop.querySelector('.mx-d[data-v="2026-10-07"]').click();
+      await hasta(async () => (await seRec(r.id)).fecha === '2026-10-07', 3000, 'el día elegido');
+      await espera(60);
+      const a = D.activeElement && D.activeElement.classList.contains('mx-in') ? D.activeElement : gem(seQ('input[data-hj="fecha"]')).querySelector('input');
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(e.defaultPrevented, '⌘Z con el cursor en la fecha de la hoja no lo atiende la página');
+      await hasta(async () => (await seRec(r.id)).fecha === '2026-10-03', 3000, '⌘Z no deshace la fecha de la sesión');
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA28', 'La barra separadora nunca queda pegada a un texto escrito por composición (una tecla muerta: á, é, ü… en el teclado del Mac): al acabar, lo escrito pasa a una línea suya debajo, con el cursor al final; sin escribir nada, la barra sigue igual (D-401, revisión en frío del lote 1)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota('x');
+      await xsPon(cn, 'a\n⸻\nb', 3);   // en la barra (su derecha)
+      igual(xsMarcada(cn), [1, 1, true], 'no está en la barra');
+      cn.dispatchEvent(new W.CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+      D.execCommand('insertText', false, 'É');
+      cn.dispatchEvent(new W.CompositionEvent('compositionend', { bubbles: true, data: 'É' }));
+      await hasta(() => xsT(cn) === 'a\n⸻\nÉ\nb', 2000, 'lo escrito no pasa a su línea: ' + JSON.stringify(xsT(cn)));
+      igual(xsCaret(cn), 5, 'el cursor no queda al final de lo escrito');
+      // una composición que no escribe nada: la barra sigue como estaba
+      cn._esc.poner(3); await espera(40);
+      cn.dispatchEvent(new W.CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+      cn.dispatchEvent(new W.CompositionEvent('compositionend', { bubbles: true, data: '' }));
+      await espera(80); igual(xsT(cn), 'a\n⸻\nÉ\nb', 'una composición vacía cambia el texto');
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
   });
 
   // =====================================================================================================

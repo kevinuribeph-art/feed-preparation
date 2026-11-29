@@ -738,6 +738,11 @@
 #movil .pp-ecm.gris{background:var(--pp-efondo,var(--panel-2));opacity:.45}
 #movil .pp-ecm.vi::before{content:'';position:absolute;left:50%;top:50%;width:.3em;height:.3em;margin:-.15em 0 0 -.15em;border-radius:50%;background:var(--acc-ink)}
 #movil .pp-ecm.se::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line-strong)}
+#movil .pp-ecm.se.on::before{height:2px;margin-top:-.5px;background:var(--acc-ink)}
+#movil .pp-ecm.pp-ecur{width:2px;border-radius:1px;background:var(--acc);animation:mv-ecur 1.06s steps(1) infinite}
+@keyframes mv-ecur{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#movil .pp-ecm.pp-ecur{animation:none}}
+#movil [contenteditable][data-es-barra]{caret-color:transparent}
 #movil .pp-ecm.ca{pointer-events:auto;cursor:pointer}
 #movil .pp-ecm.ca::before{content:'';position:absolute;right:-.02em;top:50%;width:.8em;height:.8em;margin:-.4em 0 0;box-sizing:border-box;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;opacity:.75}
 #movil .pp-ecm.ca.on::before{background:var(--acc);box-shadow:none;opacity:1}

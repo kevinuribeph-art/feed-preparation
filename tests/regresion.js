@@ -23265,9 +23265,12 @@
       await espera(60);
       igual(ppCard().querySelectorAll('.pp-ecm.se').length, 1, 'escribiendo, el separador no se dibuja como una línea');
       igual(W.CSS.highlights.get('pp-es') ? W.CSS.highlights.get('pp-es').size : 0, 1, 'escribiendo, la raya «⸻» no se esconde');
-      // ⌫ al principio de la línea de debajo quita el separador entero (nunca lo pega al texto); escribir en su línea va a una nueva
+      // ⌫ al principio de la línea de debajo lleva al separador y un segundo ⌫ lo quita entero, nunca pegado al texto (al día a propósito:
+      // D-401 gana sobre el ⌫ de D-283, que lo quitaba al momento); escribir en su línea va a una nueva
       await naEscribe(cn, 'x'); a43Caret(cn, 3); cn._esc.poner(a43Linea(cn, 3) - 1); ok(naTecla(cn, 'Backspace'), '⌫ bajo el separador es el del navegador'); await espera(30);
-      igual(cn.textContent.replace(/\n+$/, ''), 'Plan\n- uno\nx', '⌫ bajo el separador no lo quita entero');
+      igual(cn.textContent.replace(/\n+$/, ''), 'Plan\n- uno\n⸻\nx', 'el primer ⌫ bajo el separador borra algo (D-401)');
+      ok(naTecla(cn, 'Backspace'), '⌫ en el separador es el del navegador'); await espera(30);
+      igual(cn.textContent.replace(/\n+$/, ''), 'Plan\n- uno\nx', 'el segundo ⌫ no quita el separador entero');
       cn._esc.poner(a43Linea(cn, 1)); D.execCommand('insertLineBreak'); await naEscribe(cn, '/-'); naTecla(cn, 'Enter'); await espera(30);
       a43Caret(cn, 2); { const ev = new W.InputEvent('beforeinput', { inputType: 'insertText', data: 'z', bubbles: true, cancelable: true }); cn.dispatchEvent(ev); if (!ev.defaultPrevented) D.execCommand('insertText', false, 'z'); } await espera(30);   // execCommand no lanza beforeinput: como el teclado
       igual(cn.textContent.split('\n').slice(0, 4), ['Plan', '- uno', '⸻', 'z'], 'escribir en la línea del separador lo rompe');
@@ -23340,6 +23343,198 @@
           igual([W.getComputedStyle(vi, '::before').backgroundColor, W.getComputedStyle(vi, '::before').opacity], [acc, '1'], 'la viñeta en el iPhone');
           const h = se.getBoundingClientRect().height; ok(h > 0 && h < 24 && !se.textContent.trim(), 'el separador en el iPhone no es una línea fina: ' + h);
         } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
+  // la barra separadora: una sola regla, estar en ella (D-401)
+  const xsT = el => el.textContent.replace(/\n+$/, '');   // al final, el navegador deja a veces un salto de más para el cursor
+  async function xsPon(el, t, x) { el.textContent = t; el.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(40); el.focus(); if (x != null) el._esc.poner(x); await espera(40); }
+  const xsCaret = el => { const c = el._esc.caret(); return c ? (c.a === c.b ? c.a : [c.a, c.b]) : null; };
+  const xsCapa = el => el.parentNode.querySelector('.pp-ecapa');
+  const xsMarcada = el => { const c = xsCapa(el); return [c ? c.querySelectorAll('.pp-ecm.se.on').length : 0, c ? c.querySelectorAll('.pp-ecm.pp-ecur').length : 0, el.hasAttribute('data-es-barra')]; };   // en la barra: [1, 1, true]
+  async function xsFlecha(el, k) {   // una flecha como el teclado: si la Mesa no la frena, la mueve el navegador
+    if (!naTecla(el, k)) W.getSelection().modify('move', k === 'ArrowLeft' || k === 'ArrowUp' ? 'backward' : 'forward', k === 'ArrowUp' || k === 'ArrowDown' ? 'line' : 'character');
+    await espera(40);
+  }
+  const xsAntes = (el, inputType, data = null, dataTransfer = null) => { const ev = new W.InputEvent('beforeinput', { inputType, data, dataTransfer, bubbles: true, cancelable: true }); el.dispatchEvent(ev); return ev.defaultPrevented; };   // execCommand no lanza beforeinput: como un teclado sin teclas
+  const xsColor = (en, v) => { const pr = W.document.createElement('span'); pr.style.color = v; en.append(pr); const c = W.getComputedStyle(pr).color; pr.remove(); return c; };
+  // cómo se ve en la barra: la raya en terracota de 2 px, el cursor del campo oculto y el dibujado a la derecha de la raya, en su línea y dentro del campo
+  function xsSeVe(el, raya0, que) {
+    const capa = xsCapa(el), raya = capa.querySelector('.pp-ecm.se.on'), cur = capa.querySelector('.pp-ecm.pp-ecur'); ok(raya && cur, que + ': sin la raya marcada o el cursor');
+    const bf = W.getComputedStyle(raya, '::before');
+    igual([bf.backgroundColor, bf.height], [raya0, '2px'], que + ': la raya de la barra no va en terracota con 2 px');
+    igual(W.getComputedStyle(el).caretColor, 'rgba(0, 0, 0, 0)', que + ': el cursor del campo se ve encima de la raya');
+    igual(W.getComputedStyle(cur).backgroundColor, xsColor(capa, 'var(--acc)'), que + ': el cursor dibujado no es del color del cursor');
+    const rr = raya.getBoundingClientRect(), rc = cur.getBoundingClientRect(), cs = W.getComputedStyle(el), fin = el.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    // el cursor del campo: justo tras «⸻», que mide unas tres letras (un rango vacío al principio de un trozo «\n» no tiene caja: la del «⸻»)
+    const xc = el._esc.caret().a, w = W.document.createTreeWalker(el, W.NodeFilter.SHOW_TEXT); let n, o = 0, real = null;
+    while ((n = w.nextNode())) { if (xc - 1 < o + n.data.length) { const r = W.document.createRange(); r.setStart(n, xc - 1 - o); r.setEnd(n, xc - o); const q = [...r.getClientRects()].find(x => x.width > 0.5); if (q) real = { left: q.right, top: q.top, bottom: q.bottom }; break; } o += n.data.length; }
+    ok(real && real.left < rr.right - 20, que + ': la prueba: el cursor del campo ya estaba a la derecha de la raya: ' + json(real));
+    ok(rc.left >= rr.right + 2, `${que}: el cursor no queda a la derecha de la raya (empieza en ${rc.left.toFixed(1)}, la raya acaba en ${rr.right.toFixed(1)})`);
+    ok(rc.right <= fin + 0.5 && rc.width >= 1.5, `${que}: el cursor dibujado se sale del campo (${rc.right.toFixed(1)} frente a ${fin.toFixed(1)}) o no se ve`);
+    const mid = (rr.top + rr.bottom) / 2; ok(rc.top < mid && rc.bottom > mid && rc.height >= 10, que + ': el cursor dibujado no está en la línea de la barra');
+    ok(real.top < rc.bottom && real.bottom > rc.top, que + ': el cursor dibujado no está en la línea del cursor del campo');
+    return { raya: rr, cursor: rc, real };
+  }
+
+  prueba('XA20', 'La barra separadora (D-401, gana sobre el ⌫ de D-283): ⌫ al principio de la línea de debajo no borra nada y lleva el cursor a la barra, marcada en terracota (2 px) y con el cursor a su derecha (medido: el dibujado a la derecha de la raya, el del campo oculto); un segundo ⌫ la borra con su salto, el cursor al final de la línea de arriba; ⌘Z la devuelve en un paso, con el cursor en ella', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota('Ideas para la apertura');
+      await naEscribe(cn, '\n/-'); ok(naTecla(cn, 'Enter'), 'Intro no usa «Separador»'); await espera(30);
+      await naEscribe(cn, 'Llamar al local');
+      const T1 = 'Ideas para la apertura\n⸻\nLlamar al local';   // la barra en 23, su derecha en 24; la línea de debajo empieza en 25
+      igual(xsT(cn), T1, 'el texto con la barra');
+      cn._esc.poner(25); await espera(40);
+      igual(xsMarcada(cn), [0, 0, false], 'la barra marcada sin el cursor en ella');
+      ok(naTecla(cn, 'Backspace'), '⌫ bajo la barra es el del navegador'); await espera(40);
+      igual(xsT(cn), T1, 'el primer ⌫ borra algo');
+      igual(xsCaret(cn), 24, 'el primer ⌫ no lleva el cursor a la derecha de la barra');
+      igual(xsMarcada(cn), [1, 1, true], 'la barra no se marca con el cursor en ella');
+      const m = xsSeVe(cn, xsColor(xsCapa(cn), 'var(--pp-marca,var(--acc-ink))'), 'en una nota');
+      igual(W.getComputedStyle(xsCapa(cn).querySelector('.pp-ecm.pp-ecur')).animationName, 'pp-ecur', 'el cursor dibujado no parpadea');
+      // el segundo ⌫: ahora sí
+      ok(naTecla(cn, 'Backspace'), 'el segundo ⌫ es el del navegador'); await espera(40);
+      igual(xsT(cn), 'Ideas para la apertura\nLlamar al local', 'el segundo ⌫ no borra la barra con su salto');
+      igual(xsCaret(cn), 22, 'borrada, el cursor no queda al final de la línea de arriba');
+      igual(xsMarcada(cn), [0, 0, false], 'borrada, sigue marcada');
+      naCmdZ(cn); await espera(60);
+      igual(xsT(cn), T1, '⌘Z no devuelve la barra en un paso');
+      igual(xsCaret(cn), 24, 'tras ⌘Z, el cursor no queda en la barra (o la deja elegida: lo que se escribiera la borraría)');
+      igual(xsMarcada(cn), [1, 1, true], 'tras ⌘Z, la barra no está marcada');
+      ppTecla('Escape'); await espera(200);
+      const k = (await M.personal.tareas()).find(x => x.tipo === 'nota');
+      igual(k && k.txt.replace(/\n+$/, ''), T1, 'lo guardado');
+      ok(m.cursor.left - m.raya.right < 8, 'la raya se acortó más de lo justo: ' + (m.cursor.left - m.raya.right).toFixed(1));
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA21', 'Llegar a la barra y salir (D-401): ← desde el principio de la línea de debajo y → desde el final de la de arriba la marcan, con el cursor siempre a su derecha, ↑ y ↓ también; en ella, ← va al final de la línea de arriba y → al principio de la de debajo; ⇧⌫, ⌥⌫ y ⌘⌫ al principio de la de debajo tampoco borran; Supr al final de la línea de encima lleva a la barra y otro Supr la borra, el cursor al principio de la de debajo, y ⌘Z la devuelve; un teclado sin teclas (deleteContentBackward) hace lo mismo; arriba del todo, ⌫ en ella la borra con el salto de debajo', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota();
+      const T = 'Arriba del todo\n⸻\nabajo';   // arriba acaba en 15; la barra en 16, su derecha en 17; «abajo» de 18 a 23
+      await xsPon(cn, T, 18);
+      const en = async (k, x, mk, que) => { await xsFlecha(cn, k); const c = xsCaret(cn); ok(typeof x === 'function' ? x(c) : c === x, `${que}: el cursor en ${json(c)}`); igual(xsMarcada(cn)[0], mk, que + ': la barra marcada o no'); };
+      await en('ArrowLeft', 17, 1, '← desde el principio de la línea de debajo');
+      await en('ArrowLeft', 15, 0, '← en la barra');
+      await en('ArrowRight', 17, 1, '→ desde el final de la línea de arriba');
+      await en('ArrowRight', 18, 0, '→ en la barra');
+      cn._esc.poner(T.length); await espera(30);
+      await en('ArrowUp', 17, 1, '↑ desde la línea de debajo');
+      await en('ArrowUp', c => c <= 15, 0, '↑ en la barra');
+      await en('ArrowDown', 17, 1, '↓ desde la línea de arriba');
+      await en('ArrowDown', c => c >= 18, 0, '↓ en la barra');
+      igual(cn.textContent, T, 'las flechas cambian el texto');
+      for (const o of [{ shiftKey: true }, { altKey: true }, { metaKey: true }]) {
+        cn._esc.poner(18); await espera(30);
+        ok(naTecla(cn, 'Backspace', o), json(o) + ' ⌫ al principio de la línea de debajo es el del navegador'); await espera(30);
+        igual([cn.textContent, xsCaret(cn)], [T, 17], json(o) + ' ⌫ al principio de la línea de debajo');
+      }
+      // Supr: lo simétrico
+      cn._esc.poner(15); await espera(30);
+      ok(naTecla(cn, 'Delete'), 'Supr al final de la línea de encima es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn), xsMarcada(cn)], [T, 17, [1, 1, true]], 'Supr al final de la línea de encima no lleva a la barra');
+      ok(naTecla(cn, 'Delete'), 'Supr en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['Arriba del todo\nabajo', 16], 'Supr en la barra no la borra con el salto de debajo o el cursor no queda al principio de la línea de debajo');
+      naCmdZ(cn); await espera(60);
+      igual([cn.textContent, xsCaret(cn)], [T, 17], '⌘Z tras Supr no la devuelve con el cursor en ella');
+      // un teclado sin teclas (lo que el iPhone a veces manda): igual
+      cn._esc.poner(18); await espera(30);
+      ok(xsAntes(cn, 'deleteContentBackward'), 'un borrado sin tecla bajo la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], [T, 17], 'un borrado sin tecla bajo la barra');
+      ok(xsAntes(cn, 'deleteContentBackward'), 'un borrado sin tecla en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['Arriba del todo\nabajo', 15], 'un borrado sin tecla en la barra');
+      // arriba del todo: sin línea encima, ⌫ en ella la borra con el salto de debajo
+      await xsPon(cn, '⸻\nabajo', 2);
+      ok(naTecla(cn, 'Backspace'), '⌫ bajo la barra de arriba del todo'); await espera(30);
+      igual([cn.textContent, xsCaret(cn)], ['⸻\nabajo', 1], '⌫ bajo la barra de arriba del todo');
+      await en('ArrowLeft', 1, 1, '← en la barra de arriba del todo');
+      ok(naTecla(cn, 'Backspace'), '⌫ en la barra de arriba del todo'); await espera(30);
+      igual([cn.textContent, xsCaret(cn)], ['abajo', 0], '⌫ en la barra de arriba del todo');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA22', 'En la barra (D-401): escribir manda el texto a una línea suya debajo, nunca pegado a la barra (también pegar); «/» abre el menú en esa línea; Intro abre una línea debajo, también un salto sin tecla; al salir del campo deja de estar marcada', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota();
+      const T = 'arriba\n⸻\nabajo';   // la barra en 7, su derecha en 8; «abajo» en 9
+      await xsPon(cn, T, 8);
+      igual(xsMarcada(cn), [1, 1, true], 'la barra no se marca');
+      ok(xsAntes(cn, 'insertText', 'z'), 'escribir en la barra es lo del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['arriba\n⸻\nz\nabajo', 10], 'escribir en la barra no va a una línea suya debajo');
+      await xsPon(cn, T, 8);
+      ok(naTecla(cn, 'Enter'), 'Intro en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn), xsMarcada(cn)[0]], ['arriba\n⸻\n\nabajo', 9, 0], 'Intro en la barra no abre una línea debajo');
+      await xsPon(cn, T, 7);   // a la izquierda de «⸻»: también en la barra, y el cursor pasa a su derecha
+      igual([xsCaret(cn), xsMarcada(cn)[0]], [8, 1], 'el cursor a la izquierda de «⸻» no pasa a la derecha de la barra');
+      ok(xsAntes(cn, 'insertParagraph'), 'un salto sin tecla en la barra es el del navegador'); await espera(40);
+      igual([cn.textContent, xsCaret(cn)], ['arriba\n⸻\n\nabajo', 9], 'un salto sin tecla en la barra');
+      await xsPon(cn, T, 8);
+      const dt = new W.DataTransfer(); dt.setData('text/plain', 'pegado\r\nen dos');
+      ok(xsAntes(cn, 'insertFromPaste', null, dt), 'pegar en la barra es lo del navegador'); await espera(40);
+      igual(cn.textContent, 'arriba\n⸻\npegado\nen dos\nabajo', 'pegar en la barra no va debajo');
+      await xsPon(cn, T, 8);
+      ok(xsAntes(cn, 'insertText', '/'), '«/» en la barra es lo del navegador'); await espera(60);
+      igual(cn.textContent, 'arriba\n⸻\n/\nabajo', '«/» en la barra');
+      ok(naMenu(), '«/» en la barra no abre el menú en la línea de debajo');
+      naTecla(cn, 'Escape'); await espera(30); ok(!naMenu(), 'Esc no cierra el menú');
+      // fuera del campo, sin marcar
+      await xsPon(cn, T, 8); igual(xsMarcada(cn)[0], 1, 'la barra no se marca');
+      cn.blur(); cn.dispatchEvent(new W.FocusEvent('blur')); await espera(80);
+      ok(!q('.pp-ecm.se.on') && !q('.pp-ecm.pp-ecur') && !cn.hasAttribute('data-es-barra'), 'fuera del campo, la barra sigue marcada');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA23', 'La barra en «Detalles» de una tarea y en el texto de una sesión (D-401): ⌫ al principio de la línea de debajo lleva a la barra, marcada; otro ⌫ la borra y ⌘Z la devuelve', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const t = await M.personal.tarea({ txt: 'XA23 tarea', fecha: '2026-10-03' }); await M.personal.render();
+      const dos = async (el, que) => {
+        const T = 'Material\n⸻\nluces';   // la barra en 9, su derecha en 10; «luces» en 11
+        await xsPon(el, T, 11);
+        ok(naTecla(el, 'Backspace'), que + ': ⌫ bajo la barra es el del navegador'); await espera(40);
+        igual([xsT(el), xsCaret(el), xsMarcada(el)], [T, 10, [1, 1, true]], que + ': el primer ⌫');
+        xsSeVe(el, xsColor(xsCapa(el), 'var(--pp-marca,var(--acc-ink))'), que);
+        ok(naTecla(el, 'Backspace'), que + ': ⌫ en la barra es el del navegador'); await espera(40);
+        igual([xsT(el), xsCaret(el)], ['Material\nluces', 8], que + ': el segundo ⌫');
+        naCmdZ(el); await espera(60);
+        igual([xsT(el), xsCaret(el)], [T, 10], que + ': ⌘Z');
+      };
+      await dos(await naDetalles(t), '«Detalles»');
+      ppTecla('Escape'); await espera(200);
+      igual(((await M.personal.tareas()).find(x => x.id === t.id) || {}).detalles, 'Material\n⸻\nluces', 'lo guardado en «Detalles»');
+      const r = await M.sesiones._test.crear({ txt: 'XA23 sesión', clase: 'foto', fecha: '2026-11-20' });
+      await seAbrir(r.id); seDbl(seQ('[data-campo="ap:orden"]')); await espera(60);
+      const tx = seQ('[data-campo="ap:orden"]'); ok(tx.isContentEditable && tx._esc, 'el texto de la sesión no se escribe');
+      await dos(tx, 'el texto de una sesión');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA24', 'La barra en el iPhone (D-401): en una nota, ⌫ al principio de la línea de debajo lleva a la barra, marcada en terracota (2 px) con el cursor dibujado a su derecha y el del campo oculto, como en el Mac (sus estilos, en #movil); otro ⌫ la borra', async () => {
+    await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), nt = 'ntxa24barraeneliphone', TX = 'Ideas para la apertura\n⸻\nLlamar al local';
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put({ id: nt, tipo: 'nota', txt: TX, creada: ahora, at: ahora }, nt); });
+    try {
+      await enMovilPagina(async () => {
+        await M.movil.releer(); await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`);
+        clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); await espera(400);
+        const md = W.document.getElementById('movil'), cn = W.document.querySelector('#movil .hoja.on [data-ed="txt"]');
+        ok(cn && cn._esc, 'escritura.js no está encendido en la nota');
+        cn.focus(); cn._esc.poner(25); await espera(40);
+        ok(naTecla(cn, 'Backspace'), '⌫ bajo la barra es el del navegador'); await espera(40);
+        igual([xsT(cn), xsCaret(cn), xsMarcada(cn)], [TX, 24, [1, 1, true]], 'el primer ⌫');
+        xsSeVe(cn, xsColor(md, W.getComputedStyle(md).getPropertyValue('--acc-ink').trim()), 'en el iPhone');
+        ok(naTecla(cn, 'Backspace'), '⌫ en la barra es el del navegador'); await espera(40);
+        igual([xsT(cn), xsCaret(cn), xsMarcada(cn)], ['Ideas para la apertura\nLlamar al local', 22, [0, 0, false]], 'el segundo ⌫');
+        clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(450);
+        if (W.document.querySelector('#movil .hoja [data-desc="si"]')) { clicCara('#movil .hoja [data-desc="si"]'); await espera(450); }
       });
     } finally { await sinTareas(); }
   });

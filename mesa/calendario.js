@@ -84,6 +84,9 @@
     return o ? { tablero: o } : null;
   }
   let view = { key: null, m: null };           // the month shown, per open board (opening another board shows today's, D-121)
+  // the month an arrow left from to another board (D-398): it opens there if that board has it as its own, so ‹ undoes › also with a
+  // cycle across two months (the 22nd: November's board and December's both have a December); only for that change, a moment
+  let viene = null;
   // the month a board opens on: today's, if the board holds it; else its month nearest to today (D-121)
   const mesInicial = (X, sp) => { const t = X.hoy(); return t < sp.lo ? sp.lo.slice(0, 7) : t > sp.hi ? sp.hi.slice(0, 7) : t.slice(0, 7); };
 
@@ -190,7 +193,11 @@
     const client = root.classList.contains('client'), sp = span(X);
     // the active month (feed continuo, pieza 3a): its month, not today's, when it changes; ‹ › still move only the calendar
     const act = X.mesActivo && X.mesActivo.lee ? X.mesActivo.lee() : null;
-    if (view.key !== S.key || view.act !== act || !sp.list.includes(view.m)) { if (view.cli !== S.client) vcTab = 'cal'; view = { key: S.key, cli: S.client, act, m: act && sp.list.includes(act) ? act : mesInicial(X, sp) }; }   // the vista cliente's tab stays while the active month changes, also to another board (pieza 6, D-327); another client, «Calendario»
+    if (view.key !== S.key || view.act !== act || !sp.list.includes(view.m)) {
+      if (view.cli !== S.client) vcTab = 'cal';
+      const v = viene && viene.para === act && Date.now() - viene.t < 5000 && viene.key !== S.key && sp.list.includes(viene.m) && viene.m >= sp.lo.slice(0, 7) ? viene.m : null; viene = null;
+      view = { key: S.key, cli: S.client, act, m: v || (act && sp.list.includes(act) ? act : mesInicial(X, sp)) };
+    }   // the vista cliente's tab stays while the active month changes, also to another board (pieza 6, D-327); another client, «Calendario»
     // ‹ › only with another month of the board's own days to go to, in the vista cliente (D-228); without, its month (also when
     // the view comes on while my calendar shows the previous month)
     // and in it, also with another board to go to, as its header (D-398)
@@ -356,7 +363,7 @@
       else if ((a === 'prev' || a === 'next') && !X.S) { if (X.contCli && X.contCli()) view.m = addMonths(view.m, a === 'prev' ? -1 : 1); }   // the page (D-312): any month
       else if (a === 'prev' || a === 'next') {
         const sp = span(X), pro = sp.list.filter(x => x >= sp.lo.slice(0, 7)), to = destino(X, sp, view.m, a === 'prev' ? -1 : 1, !client || pro.length > 1);
-        if (to && to.tablero) { X.cabecera.ir(to.tablero); return; }   // another board: as the header's arrows (its brakes, its toast); the calendar follows the active month (D-398)
+        if (to && to.tablero) { viene = { m: view.m, para: to.tablero, key: X.S.key, t: Date.now() }; X.cabecera.ir(to.tablero); return; }   // another board: as the header's arrows (its brakes, its toast); the calendar follows the active month (D-398)
         if (to) view.m = to.m;
       }
       render(); return;

@@ -269,15 +269,15 @@
   //      alComando(k, ctx), alCasilla({txt, hecha, deshacer}), alPegarCasillas([{txt, hecha}]) }
   function activar(el, o = {}) {
     if (el._esc && el._esc.el === el && ACT.has(el._esc)) return el._esc;
-    const ctl = { el, o, propio: 0, conv: null, cmd: null, menu: null, res: null, rq: 0, L: [], barra: -1, borrada: null, comp: false };
+    const ctl = { el, o, propio: 0, conv: null, cmd: null, menu: null, res: null, rq: 0, L: [], barra: -1, borrada: null, comp: false, compBarra: -1 };
     const c = ctl.capa = document.createElement('div'); c.className = 'pp-ecapa'; c.setAttribute('aria-hidden', 'true');
     el.after(c);
     const cs = getComputedStyle(el); c.style.fontSize = cs.fontSize; c.style.color = cs.color;   // its drawings measure and colour as its text
     if (!conRes()) { const f = fondo(el); if (f) c.style.setProperty('--pp-efondo', f); }
     ctl.on = [
       [el, 'input', e => alInput(ctl, e)], [el, 'keydown', e => alTecla(ctl, e)], [el, 'beforeinput', e => antesInput(ctl, e)],
-      [el, 'paste', e => alPegar(ctl, e)], [el, 'compositionstart', () => { ctl.comp = true; }],
-      [el, 'compositionend', () => { ctl.comp = false; programar(ctl); if (ctl.menu) menuAlDia(ctl); }],
+      [el, 'paste', e => alPegar(ctl, e)], [el, 'compositionstart', () => { ctl.comp = true; const B = enBarra(ctl); ctl.compBarra = B ? B.fin : -1; }],
+      [el, 'compositionend', () => { ctl.comp = false; const o = ctl.compBarra; ctl.compBarra = -1; if (o >= 0) setTimeout(() => { if (ACT.has(ctl)) despegar(ctl, o); }, 0); programar(ctl); if (ctl.menu) menuAlDia(ctl); }],
       [el, 'blur', () => { if (ctl.menu && !ctl.menu.quieto) cerrarMenu(ctl); if (ctl.barra >= 0) programar(ctl); }],   // the bar no longer marked (D-401)
       [c, 'pointerdown', e => { const x = e.target.closest('.pp-ecm.ca'); if (x) { e.preventDefault(); e.stopPropagation(); } }],
       [c, 'click', e => { const x = e.target.closest('.pp-ecm.ca'); if (!x) return; e.preventDefault(); e.stopPropagation(); marcarLinea(ctl, +x.dataset.ln); }]
@@ -475,6 +475,15 @@
     reemplazar(ctl, a, b, ''); poner(el, a); dibujar(ctl);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     ctl.borrada = { t, fin };                   // after the host's input: a ⌘Z right after puts the caret back on it
+  }
+  // written on a separator by composition (a dead key: á, é, ü… on the Mac's keyboard; the browser doesn't let it be stopped before):
+  // once it ends, what it wrote goes to a line of its own under it, as typed (D-401: never glued to text); the caret at that line's end
+  function despegar(ctl, fin) {
+    const el = ctl.el, t = texto(el), L = lineas(t), l = lineaEn(L, Math.max(0, fin - 1));
+    if (!l || l.t.trim().charAt(0) !== SEP || l.se || fin > l.o + l.t.length || fin < l.o + 1) return;   // still a separator, or not where it was
+    reemplazar(ctl, fin, fin, '\n');
+    const fl = l.o + l.t.length + 1; poner(el, fl); dibujar(ctl);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
   // the caret on a separator's line is always at its right, where it is drawn; and it is drawn marked while the caret is on it (D-401)
   function alSelBarra() {

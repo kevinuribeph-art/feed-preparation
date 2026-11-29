@@ -6432,9 +6432,10 @@ ${TK_FUENTES}
       // undoes its own typing) nor with a dialog open; the date/time fields and the zoom do use it
       if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === 'z') {
         const dlg = open && root.querySelector('.detail').dataset.dlg;
-        // a post's date or time just chosen (a step): undone at once (D-397); in a dialog (Reprogramar) choosing isn't a step yet
+        // a post's date or time just chosen, in its own window (a step): undone at once (D-397); in a dialog (Reprogramar) or on a page
+        // (a delivery's «Fecha límite» of «Solo contenido») choosing isn't a step of this ⌘Z, and it stays the field's
         const writing = e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|search|email|url|tel|password|)$/.test(e.target.type || '')))
-          && !(!dlg && M.controles && M.controles.sinTeclear && M.controles.sinTeclear(e.target));
+          && !(open && !dlg && root.querySelector('.detail').contains(e.target) && M.controles && M.controles.sinTeclear && M.controles.sinTeclear(e.target));
         if (writing || e.target.isContentEditable || (dlg && dlg !== 'venc') || drag || root.classList.contains('client')) return;   // not in «Vista cliente» (D-095); in the vencidas' window it does: its actions are steps (D-120)
         e.preventDefault();
         if (dibujoZ && dibujoZ.b && dibujoZ.b !== S) dibujoZ = null;   // pressed on another board: it acts here now (D-176)

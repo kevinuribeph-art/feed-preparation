@@ -29040,6 +29040,8 @@
     const N = M._in.NUBE, act = N.activa, L = M.libre, ab = L.abierto, pe = L.pendiente;
     const sb = await foto('xa1.jpg', 700, 700);
     await M._in.idbPut('files', 'f-xa1', { name: 'xa1.jpg', size: sb.size, type: 'image/jpeg', w: 700, h: 700, lastModified: 0, blob: sb, thumb: sb, de: CLIENTE, copia: true });
+    // las que no tienen su original en este almacén: la suya y las que hayan dejado otras pruebas (cuenta como copia.js)
+    const nSin = (await M._in.idbAll('files')).filter(v => v && (v.copia || (M._in.esRefNube && M._in.esRefNube(v.blob)))).length;
     try {
       L.abierto = () => true; L.pendiente = () => true; N.activa = true;
       const t0 = Date.now(), p = M.copia.exportar();
@@ -29048,10 +29050,10 @@
       const avs = () => [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent);
       let a = avs();
       igual(a.length, 2, 'los avisos dentro de la ventana: ' + json(a) + ' · avisos sueltos: ' + fxToasts());
-      ok(/cambios sin aplicar: no van en la copia/.test(a[0]) && /una foto solo tiene su copia de 2560 px/.test(a[1]) && /no lleva su original/.test(a[1]), 'lo que dicen: ' + json(a));
+      ok(/cambios sin aplicar: no van en la copia/.test(a[0]) && (nSin === 1 ? /una foto solo tiene su copia de 2560 px/.test(a[1]) && /no lleva su original/.test(a[1]) : new RegExp(`${nSin} fotos solo tienen su copia de 2560 px`).test(a[1])), 'lo que dicen: ' + json(a) + ' (sin original: ' + nSin + ')');
       const c = d.querySelector('.cp-avl'); ok(c && c.previousElementSibling && c.previousElementSibling.matches('h3'), 'los avisos no van arriba, bajo el título');
       const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r));
-      ok(/^Listo, sin 1 original: descarga cada archivo\./.test(fxEstado()), 'el «Listo» no dice que va sin originales: ' + fxEstado());
+      ok(new RegExp(`^Listo, sin ${nSin} ${nSin === 1 ? 'original' : 'originales'}: descarga cada archivo\\.`).test(fxEstado()), 'el «Listo» no dice que va sin originales: ' + fxEstado());
       const falta = 15000 - (Date.now() - t0); if (falta > 0) await espera(falta);
       ok(fxDlg() === d && avs().length === 2 && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 20, 'a los 15 s ya no se leen: ' + json(avs()));
       M._in.closeDetail(); await espera(60);
@@ -29095,8 +29097,8 @@
       ok(zEn(D.activeElement), '⌘Z con el cursor en el campo no lo atiende la Mesa');
       await hasta(() => dia() === d0, 1500, '⌘Z no deshace la fecha al momento (' + dia() + ')');
       igual(hora(), h0, 'la hora cambió con el ⌘Z');
-      await espera(40); zEn(D.activeElement || D.body, true);
-      await hasta(() => dia() === '2026-11-24', 1500, '⇧⌘Z no la rehace');
+      await espera(40); zEn(gem(q('.detail .dtin')).querySelector('input.mx-in'), true);   // en el campo mismo, aunque la ventana se haya redibujado (revisión en frío)
+      await hasta(() => dia() === '2026-11-24', 1500, '⇧⌘Z con el cursor en el campo no la rehace');
       // la hora, elegida en su lista
       nat = await hasta(() => q('.detail .tmin') && gem(q('.detail .tmin')) && q('.detail .tmin'), 3000, 'la hora con su campo');
       inp = gem(nat).querySelector('input.mx-in'); enfocar(inp); inp.click();
@@ -29201,6 +29203,11 @@
       r = menu(tab); ok(r.prevenido, 'una pestaña: sale el menú del navegador');
       igual(r.items, ['copiar', 'pegar-', 'borrar', 'nueva', 'subir'], 'una pestaña: no es el menú de su carpeta sin «Abrir»');
       r = menu(q('.side > .tray .cptab.fija')); igual(r.items, hueco, 'la pestaña fija: no es el menú del hueco');
+      // con la de la carpeta en uso, el menú de la fija actúa donde está ella (la raíz), no en la carpeta abierta (revisión en frío)
+      igual(M._in.trayCarpeta, c, 'la pestaña de la carpeta no está en uso');
+      q('.cpmenu button[data-a="nueva"]').click(); await hasta(() => q('.detail form[data-form="cp-nueva"]'), 2000, '«Nueva carpeta…»');
+      ok(!/Dentro de/.test(q('.detail').textContent), '«Nueva carpeta…» de la fija la crea dentro de la carpeta abierta: ' + q('.detail').textContent.slice(0, 80));
+      M._in.closeDetail(); await espera(60);
       // una foto y una carpeta, como antes
       M._in.trayAbrir(null); await espera(60); M._in.pestIr('fija'); await espera(60);
       r = menu(await hasta(() => q(`.side > .tray .tcarpeta[data-id="${c}"]`), 2000, 'la carpeta'));
@@ -29267,6 +29274,105 @@
       seQ('[data-hj="vista"]').click(); await espera(120);
       ok(!seHoja().querySelector('[data-hj="pq-nueva-arr"], [data-hj="pq-grupo-arr"]'), 'como el cliente salen los «+»');
       seQ('[data-hj="vista"]').click(); await espera(80);
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA9', 'D-397 solo donde elegir ya es un paso: la «Fecha límite» de una entrega de «Solo contenido», en su página y no en una ventana, se elige y su ⌘Z sigue siendo del campo, sin deshacer nada de la Mesa (revisión en frío del lote 1)', async () => {
+    await tableroContenido();
+    try {
+      q('.cont-izq [data-en="nueva"]').click();
+      await hasta(() => M._in.ent.vivas(CLIENTE).length === 1 && scCampo('fecha'), 3000, 'la entrega nueva abierta');
+      const e1 = M._in.ent.vivas(CLIENTE)[0], f0 = e1.fecha;
+      const inp = gem(scCampo('fecha')).querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de la fecha límite');
+      const d = [...pop.querySelectorAll('.mx-d:not(.otro):not(:disabled)')].find(x => x.dataset.v !== f0); d.click();
+      await hasta(() => M._in.ent.get(e1.id).fecha === d.dataset.v, 3000, 'el día elegido');
+      await espera(60);
+      const a = D.activeElement && D.activeElement.classList.contains('mx-in') ? D.activeElement : gem(scCampo('fecha')).querySelector('input');
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(!e.defaultPrevented, '⌘Z en la fecha límite lo atiende la Mesa'); await espera(150);
+      igual(M._in.ent.get(e1.id).fecha, d.dataset.v, '⌘Z deshizo algo de la entrega');
+    } finally { if (q('.mx-calpop.on')) { tecla('Escape', { en: D.activeElement || D.body }); await espera(80); } relojVuelve(); }
+  });
+
+  prueba('XA10', 'Las ‹ › del calendario con un ciclo que cruza dos meses (el día 22): ‹ justo después de un › que cambió de tablero vuelve al mismo tablero y al mismo mes, y › después de ese ‹, igual (D-398, revisión en frío del lote 1)', async () => {
+    const meses = ['2026-10', MES, '2026-12'], key = m => `${CLIENTE}-${m}`;
+    const flecha = d => q(`.side > .cal .cnav [data-cal="${d}"]`);
+    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); b.click(); await espera(60); await hasta(() => !M._in.switching(), 4000, 'el cambio'); await espera(150); };
+    const donde = () => [M._in.S.key, (calMes() || '').toLowerCase()];
+    try {
+      await limpiar();
+      for (const m of meses) { await M.init({ client: CLIENTE, clientName: NOMBRE, month: m, cycleDay: 22, slots: [fcSlot('xa10-' + m.slice(5), m.slice(5) + '.1', 25, m)], past: [], force: true }); await M.flush(); }
+      await M.open(key(MES)); await M.flush(); await espera(150);
+      let antes = donde(), n = 0;
+      while (M._in.S.key === key(MES) && n++ < 4) { antes = donde(); await pulsa('next'); }
+      igual(M._in.S.key, key('2026-12'), '› no llega al tablero de diciembre');
+      const fuera = donde();
+      await pulsa('prev'); igual(donde(), antes, '‹ no vuelve adonde estaba antes del ›');
+      await pulsa('next'); igual(donde(), fuera, '› después de ese ‹ no vuelve al mismo sitio');
+    } finally { await limpiar(); }
+  });
+
+  prueba('XA11', '«Reprogramar» de las vencidas sigue igual (D-397): elegir su día aún no cambia nada, y su ⌘Z con el cursor en el campo es del campo: no deshace nada de la Mesa (revisión en frío del lote 1)', async () => {
+    try {
+      reloj('2026-11-01', '09:00');
+      await tablero([pub(1, 'Foto', 2), pub(2, 'Foto', 20)]);
+      await hasta(() => M.calendario && M.controles, 4000, 'calendario.js y controles.js');
+      await porAprobar(['r1'], 'xa11'); M.setEstado('r1', 'aprobado'); await M.flush();
+      reloj('2026-11-05', '10:00'); await revisarV();
+      (await hasta(() => q('.side > .cal .cvenc'), 3000, '«N vencidas»')).click();
+      await hasta(() => ventanaV(), 3000, 'la ventana de las vencidas');
+      enFilaV('r1', 'v-rep');
+      const di = await hasta(() => filaV('r1').querySelector('input[data-v="dia"]'), 2000, 'el día de Reprogramar');
+      const g = gem(di); ok(g, 'el día de Reprogramar sin el campo de la Mesa');
+      const inp = g.querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'su calendario');
+      const d = pop.querySelector('.mx-d[data-v="2026-11-12"]'); ok(d, 'sin el 12'); d.click(); await espera(80);
+      const u = M._test.hist().undo, f0 = M._in.localDay(slot('r1').date);
+      const a = D.activeElement && D.activeElement.classList.contains('mx-in') ? D.activeElement : inp;
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(!e.defaultPrevented, '⌘Z en el día de Reprogramar lo atiende la Mesa'); await espera(120);
+      igual([M._test.hist().undo, M._in.localDay(slot('r1').date), est(['r1'])[0]], [u, f0, 'aprobado'], '⌘Z en Reprogramar deshizo algo de la Mesa');
+    } finally { M._in.closeDetail(); volverReloj(); }
+  });
+
+  prueba('XA12', '⌘Z tras elegir la fecha de una sesión en su hoja, con el cursor aún en el campo, la deshace al momento (D-397: también las hojas de sesión; revisión en frío del lote 1)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Sesión XA12', clase: 'sesion', fecha: '2026-10-03', cliente: CLIENTE });
+      await seAbrir(r.id); await espera(80);
+      const nat = await hasta(() => seQ('input[data-hj="fecha"]'), 3000, 'la fecha de la hoja');
+      const g = gem(nat); ok(g, 'la fecha de la hoja sin el campo de la Mesa');
+      const inp = g.querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'su calendario');
+      pop.querySelector('.mx-d[data-v="2026-10-07"]').click();
+      await hasta(async () => (await seRec(r.id)).fecha === '2026-10-07', 3000, 'el día elegido');
+      await espera(60);
+      const a = D.activeElement && D.activeElement.classList.contains('mx-in') ? D.activeElement : gem(seQ('input[data-hj="fecha"]')).querySelector('input');
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(e.defaultPrevented, '⌘Z con el cursor en la fecha de la hoja no lo atiende la página');
+      await hasta(async () => (await seRec(r.id)).fecha === '2026-10-03', 3000, '⌘Z no deshace la fecha de la sesión');
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA28', 'La barra separadora nunca queda pegada a un texto escrito por composición (una tecla muerta: á, é, ü… en el teclado del Mac): al acabar, lo escrito pasa a una línea suya debajo, con el cursor al final; sin escribir nada, la barra sigue igual (D-401, revisión en frío del lote 1)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota('x');
+      await xsPon(cn, 'a\n⸻\nb', 3);   // en la barra (su derecha)
+      igual(xsMarcada(cn), [1, 1, true], 'no está en la barra');
+      cn.dispatchEvent(new W.CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+      D.execCommand('insertText', false, 'É');
+      cn.dispatchEvent(new W.CompositionEvent('compositionend', { bubbles: true, data: 'É' }));
+      await hasta(() => xsT(cn) === 'a\n⸻\nÉ\nb', 2000, 'lo escrito no pasa a su línea: ' + JSON.stringify(xsT(cn)));
+      igual(xsCaret(cn), 5, 'el cursor no queda al final de lo escrito');
+      // una composición que no escribe nada: la barra sigue como estaba
+      cn._esc.poner(3); await espera(40);
+      cn.dispatchEvent(new W.CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+      cn.dispatchEvent(new W.CompositionEvent('compositionend', { bubbles: true, data: '' }));
+      await espera(80); igual(xsT(cn), 'a\n⸻\nÉ\nb', 'una composición vacía cambia el texto');
     } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
   });
 

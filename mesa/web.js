@@ -111,7 +111,7 @@
   // La cuenta de la agencia no es «otro cliente»: sus créditos (@uribe.visuals) pueden salir en un caption (lección 84).
   const AGENCIA = ['uribe'];
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
-  const sinMesRes = res => { const X = I(), q = X.sinMes ? p => (p && typeof p.nombre === 'string' ? X.sinMes(p.nombre) : p && p.nombre) : null;
+  const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
     return q && Array.isArray(res.posts) && res.posts.some(p => q(p) !== (p && p.nombre)) ? { ...res, posts: res.posts.map(p => (q(p) !== p.nombre ? { ...p, nombre: q(p) } : p)) } : res; };
   async function paquete(B0) {
     const X = I(), B = B0 || tablero();
@@ -139,7 +139,7 @@
     const mesesInfo = [];
     for (const m of [previo, ...meses].filter(Boolean)) {
       const r = M.informe && M.informe.ver ? await M.informe.ver(cli, m) : null;
-      if (r && !r.error && (r.porque || r.resumen)) mesesInfo.push({ cliente_id: cli, mes: m, porque: r.porque || null, resumen: r.resumen ? sinMesRes(r.resumen) : null });
+      if (r && !r.error && (r.porque || r.resumen)) mesesInfo.push({ cliente_id: cli, mes: m, porque: r.porque || null, resumen: r.resumen ? sinMesRes(r.resumen, m) : null });
     }
     if (X.cob && X.cob.leer) await X.cob.leer();
     if (X.cob && X.cob.mal && X.cob.mal()) return { error: 'no se pudieron leer las facturas o los acuerdos: recarga la página' };   // nunca «sin acuerdo» por una lectura fallida (lección 94)

@@ -69,7 +69,7 @@
   // each post's reach as columns in date order: one series in the neutral --barra, the best in the accent with its name and
   // figure written (emphasis); a title per column, the chart's aria-label and a table for screen readers (dataviz)
   function grafica(res, mes) {
-    const sm = I().sinMes || (x => x), P = res.posts.map(p => (typeof p.nombre === 'string' && sm(p.nombre) !== p.nombre ? { ...p, nombre: sm(p.nombre) } : p)), n = P.length; if (!n) return '';   // never a post's month (D-415)
+    const sm = (mes >= '2027-01' ? I().sinMesMano : I().sinMes) || (x => x), P = res.posts.map(p => (typeof p.nombre === 'string' && sm(p.nombre) !== p.nombre ? { ...p, nombre: sm(p.nombre) } : p)), n = P.length; if (!n) return '';   // never a post's month (D-415)
     const max = Math.max(1, ...P.map(p => p.alcance)), best = P.reduce((a, p, i) => p.alcance > P[a].alcance ? i : a, 0);
     const alto = v => v ? Math.max(2, v / max * 100) : 0;   // % of the plot; a post with reach shows at least 2 px
     // the best's label: centred over its column if it fits in the chart (320 px at least), else from the column's edge with

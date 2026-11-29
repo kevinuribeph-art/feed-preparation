@@ -537,7 +537,7 @@
 #movil .fila:active{background:var(--bg-2)}#movil .fila.inf{cursor:default}#movil .fila.inf:active{background:none}#movil .fila.mk-hoy:active{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}#movil .fila.mk-pasado:active{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}#movil .fila.mk-man:active{box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}   /* D-300: a touch keeps the tint, as the Mac's mouse */
 #movil .fila .hr.roja{color:var(--red)}
 #movil .t1 .ty{vertical-align:1px}
-#movil .mv-pt{display:flex;align-items:center;min-width:0}#movil .mv-pnom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* a post's row: its name is cut, never its type (D-415: the month makes it longer) */
+#movil .mv-pt{display:flex;align-items:center;min-width:0}#movil .mv-pn{display:flex;flex-wrap:wrap;min-width:0;height:20px;overflow:hidden}#movil .mv-pnom{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-pmes{flex:none;white-space:pre}#movil .mv-pt>.ty{margin-left:8px}   /* a post's row (D-415): its month goes first, whole (to a hidden second line; the screen says the month), then its name is cut; never its type */
 #movil .vacio{margin:18px var(--pad) 0;padding:22px 18px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);color:var(--mute);font-size:15px;text-align:center}
 #movil .vacio b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 #movil .mal{margin:18px var(--pad) 0;padding:16px;border-radius:16px;background:var(--red-soft);color:var(--red);font-size:15px;display:flex;align-items:center;gap:12px}
@@ -1398,7 +1398,7 @@
     const e = p.tocaria ? { k: 'publicado', txt: 'Publicado' } : p.estado;
     const extra = n ? ` · <span class="acc">${esc(plural(n, 'comentario', 'comentarios'))}</span>` : '';
     const tp = X().tipoPost({ type: p.tipo.k, photos: p.fotos }), ico = p.tipo.txt === 'Foto' ? '' : tp.ico;
-    return fila({ a: `data-ir="pub/${esc(v.key)}/${esc(p.id)}"`, izq: `<span class="ft">${foto(p.portada, 60, p.recortes[0])}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`, t1: `<span class="mv-pt"><span class="mv-pnom">${esc(p.nombre)}</span> ${ty(p.tipo)}</span>`, t2: `${p.vencida && !n ? '<span class="roja">vencida</span> · ' : ''}${est(e)}${mkWeb(p)}${extra}`, hr: p.fecha.hora || (p.fecha.sinHora ? 'Sin hora' : ''), hrRoja: p.vencida });
+    return fila({ a: `data-ir="pub/${esc(v.key)}/${esc(p.id)}"`, izq: `<span class="ft">${foto(p.portada, 60, p.recortes[0])}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`, t1: `<span class="mv-pt"><span class="mv-pn"><span class="mv-pnom">${esc(p.nombreMes ? p.nombreBase : p.nombre)}</span>${p.nombreMes ? `<span class="mv-pmes"> ${esc(p.nombreMes)}</span>` : ''}</span> ${ty(p.tipo)}</span>`, t2: `${p.vencida && !n ? '<span class="roja">vencida</span> · ' : ''}${est(e)}${mkWeb(p)}${extra}`, hr: p.fecha.hora || (p.fecha.sinHora ? 'Sin hora' : ''), hrRoja: p.vencida });
   }
   function diaFila(v, d, n) {
     const r = relativo(d), hs = v.historias.filter(h => !h.cancelada && h.fecha.dia === d).length;

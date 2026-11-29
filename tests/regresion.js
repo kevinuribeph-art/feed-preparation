@@ -29748,7 +29748,7 @@
     try {
       relojEn('2027-02-10T10:00:00+01:00');
       await xdTablero([xdPub('w1', 'XD 2.1', '2027-01-05'), xdPub('w2', 'XD Reel 2.2', '2027-01-06', 'Reel')]);
-      const res = IF_RES('2027-01'); res.posts[0].nombre = 'XD 2.1 ENE'; res.posts[1].nombre = 'XD Reel 2.2 ENE';
+      const res = IF_RES('2027-01'); res.posts[0].nombre = 'XD 2.1 ENE'; res.posts[1].nombre = 'XD Reel 2.2 ene';   // también uno a mano
       const ri = await M.informe.cargar(CLIENTE, '2027-01', { resumen: res }); ok(ri && ri.ok, 'informe: ' + json(ri));
       const ver = P => JSON.stringify(P.publicaciones.map(p => [p.fila.nombre, p.version, p.firmaFotos, p.firma]));
       const P1 = await M.web.paquete(M.board()); ok(P1 && !P1.error, json(P1 && P1.error));
@@ -29789,19 +29789,26 @@
     } finally { M._test.reloj(RELOJ_PRUEBAS); await limpiar(); }
   });
 
-  prueba('XD10', 'En el iPhone a 375 px (D-415, revisión estética): una fila de publicación con su mes corta el nombre, nunca la pastilla de su tipo', async () => {
+  prueba('XD10', 'En el iPhone a 375 px (D-415, revisión estética): una fila de publicación recoge primero su mes, después corta el nombre y nunca la pastilla de su tipo', async () => {
     try {
-      const key = await xdTablero([xdPub('p1', 'XD NOMBRE MUY LARGUISIMO 2.1', '2027-01-05'), xdPub('p2', 'XD NOMBRE MUY LARGUISIMO Reel 2.2', '2027-01-06', 'Reel')]);
+      const key = await xdTablero([xdPub('p1', 'XD NOMBRE MUY LARGUISIMO 2.1', '2027-01-05'), xdPub('p2', 'XD NOMBRE MUY LARGUISIMO Reel 2.2', '2027-01-06', 'Reel'), xdPub('p3', 'XD 2.3', '2027-01-07', 'Carrusel')]);
       await M.flush();
       await enMovilPagina(async () => {
         await irMovil(`#mes/${key}/lista`, '#movil .mv-pt');
         const filas = [...W.document.querySelectorAll('#movil .mv-pt')];
-        igual(filas.length, 2, 'las dos filas');
+        igual(filas.length, 3, 'las tres filas');
         for (const f of filas) {
-          const t1 = f.closest('.t1').getBoundingClientRect(), ty = f.querySelector('.ty').getBoundingClientRect(), nm = f.querySelector('.mv-pnom');
+          const t1 = f.closest('.t1').getBoundingClientRect(), ty = f.querySelector('.ty').getBoundingClientRect(), nm = f.querySelector('.mv-pnom'), mes = f.querySelector('.mv-pmes');
           ok(ty.width > 20 && ty.right <= t1.right + 0.5, 'la pastilla del tipo se corta: ' + json([ty.left, ty.right, t1.right]));
-          ok(nm.scrollWidth > nm.clientWidth && W.getComputedStyle(nm).textOverflow === 'ellipsis', 'el nombre no se corta con «…»');
+          ok(mes && /ENE/.test(mes.textContent), 'sin su mes aparte: ' + f.innerHTML.slice(0, 200));
+          const pn = f.querySelector('.mv-pn').getBoundingClientRect(), mr = mes.getBoundingClientRect(), fuera = mr.top >= pn.bottom - 0.5, dentro = mr.right <= pn.right + 0.5 && mr.bottom <= pn.bottom + 0.5;
+          ok(fuera || dentro, 'el mes, a medias: ' + json([mr.left, mr.right, mr.top, pn.right, pn.bottom]));
+          if (nm.scrollWidth > nm.clientWidth + 1) ok(fuera, 'se cortó el nombre antes de recoger el mes');
         }
+        const largo = filas[0].querySelector('.mv-pnom');
+        ok(largo.scrollWidth > largo.clientWidth + 1 && W.getComputedStyle(largo).textOverflow === 'ellipsis', 'el nombre largo no se corta con «…»');
+        const corto = filas.find(f => /XD 2\.3/.test(f.textContent)), nc = corto.querySelector('.mv-pnom');
+        ok(nc.scrollWidth <= nc.clientWidth + 1, 'un nombre corto se corta: «' + nc.textContent + '»');
         ok(/XD NOMBRE MUY LARGUISIMO 2\.1 ENE/.test(filas.map(f => f.textContent).join(' ')), 'sin el nombre entero en el texto: ' + filas.map(f => f.textContent).join(' | '));
       }, { w: 375, h: 812 });
     } finally { await limpiar(); }
@@ -29833,6 +29840,19 @@
       const V = cnTxt(q('[data-ap="entregables"]'));
       ok(/Foto 1\.2/.test(V) && /Reel 1\.1/.test(V) && !/\d\.\d (ENE|FEB)/.test(V), 'su cliente ve el mes: ' + V);
     } finally { await cnFin(); }
+  });
+
+  prueba('XD13', 'Un nombre con su mes a mano entra en su semana (D-415, segunda revisión del lote 4): en una semana con una publicación movida, crearMes con «XD 2.1 ene» a las 09:00 renumera las dos (2.1 y 2.2), sin repetir número', async () => {
+    try {
+      await xdTablero([xdPub('k1', 'XD 2.1', '2027-01-05')]);
+      ok(M._test.setDate('k1', '2027-01-04T13:00:00.000+01:00') === true, 'no se movió');
+      igual(slot('k1').name, 'XD 2.1 ENE', 'movida dentro de su semana');
+      await M.flush();
+      const r = await M.crearMes(CLIENTE, '2027-01', [{ nombre: 'XD 2.1 ene', tipo: 'Foto', fecha: '2027-01-04T09:00' }]); ok(r && r.ok, 'crearMes: ' + json(r));
+      const nueva = r.publicaciones[0].id;
+      igual([slot(nueva).name, slot('k1').name], ['XD 2.1 ENE', 'XD 2.2 ENE'], 'las dos de la semana');
+      igual(r.publicaciones[0].nombre, 'XD 2.1 ENE', 'lo que devuelve');
+    } finally { await limpiar(); }
   });
 
   window.pasarBateria = pasar;

@@ -8362,7 +8362,7 @@ ${TK_FUENTES}
     };
     const B = {
       key, client, month, span, cycleDay: cd,
-      slots: cfg.slots.map(merge),
+      slots: cfg.slots.map(n => merge(conMesSlot(n, cd))),   // a name given with its month by hand («… 2.1 ene», crearMes): right before its week is counted (D-415)
       tray: [...bandeja, ...(old.tray || []), ...orphans],   // old.tray: the copy a reload left in localStorage, or a board from before 3.44
       carpetas: carpetasBien(carp0),
       past: pastIn.filter(p => p.date && cycleOf(p.date, cd) === pm).map(p => ({ id: p.id, name: p.name, type: p.type, date: p.date })),
@@ -8754,7 +8754,7 @@ ${TK_FUENTES}
     const posts = S.slots.map(s => {
       const e = estadoDe(s), tp = tipoPost(s), c = caps.get(s.id) || null;
       return {
-        id: s.id, nombre: s.name, corto: shortLabel(s.name, s.type), tipo: { k: s.type, txt: isReel(s.type) ? s.type : tp.txt, ico: tp.ico, reel: isReel(s.type) },
+        id: s.id, nombre: s.name, nombreBase: sinMes(s.name), nombreMes: s.name != null && String(s.name) !== sinMes(s.name) ? String(s.name).slice(sinMes(s.name).length + 1) : '', corto: shortLabel(s.name, s.type), tipo: { k: s.type, txt: isReel(s.type) ? s.type : tp.txt, ico: tp.ico, reel: isReel(s.type) },
         fecha: fecha(s.date), mes: mesDe(s, S), estado: { k: e, txt: estTxt(e), ico: estIco(e, ' aria-hidden="true"') },
         tocaria: publicaSola(s, t) ? 'publicado' : null, vencida: vencida(s, t), motivo: motivoDe(s), retrasada: retrasada(s),
         publicada: e === 'publicado', programada: e === 'programado', fotos: publishList(s).slice(), portada: publishList(s)[0] || null,
@@ -10748,7 +10748,7 @@ ${TK_FUENTES}
   };
   M._in = {
     movil: MOVIL_IN,   // the iPhone's core (D-267)
-    conMes, sinMes, conMesTablero,   // the month in a post's name (D-415)
+    conMes, sinMes, sinMesMano, conMesTablero,   // the month in a post's name (D-415)
     AYUDA_LOGO, copias: { abrir: abrirCopias, cerrar: () => cerrarCopias(false) },
     tema: { elegir: elegirTema, elegido: temaElegido, poner: ponerTema },   // the theme of the logo's menu (D-381)
     menu: menuMesa, menuCerrar,   // the mesa's right-click menus (D-282): calendario.js's too (D-285)   // the symbol's help and the copies' menu (D-263)

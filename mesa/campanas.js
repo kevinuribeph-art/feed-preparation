@@ -158,7 +158,9 @@
   // ---------- the timeline: its hitos over, its sessions and meetings under, today marked ----------
   function lineaTiempo(v) {
     const c = v.c, h = v.h, [ini, fin] = v.tr;
-    let a = ini, b = fin; const span = dias(a, b);
+    let a = ini, b = fin;
+    for (const k of v.citas) if (k.fecha) { const g = (k.fin && k.fin.fecha) || k.fecha; if (k.fecha < a) a = k.fecha; if (g > b) b = g; }   // a session before its first milestone (or after its last) stays on the line, not on its edge
+    const span = dias(a, b);
     if (span < 28) { const m = mas(a, Math.floor(span / 2)); a = mas(m, -14); b = mas(m, 14); }
     const pad = Math.max(2, Math.round(dias(a, b) * 0.04)), t0 = mas(a, -pad), t1 = mas(b, pad), tot = Math.max(1, dias(t0, t1));
     const pos = f => Math.max(0, Math.min(100, dias(t0, f) / tot * 100));
@@ -450,7 +452,7 @@
   // Enter keeps it, Esc leaves it as it was; a press elsewhere or the focus going to another element keeps it (never the
   // window losing the focus, A55-46); o: {valor, numero, max, guardar(v) → promise, vacio}
   function escribirEn(el, o) {
-    if (!el || V.ed) return;
+    if (!el || V.ed || !el.isConnected) return;
     V.ed = { el, o, vis: el.textContent, v0: o.valor == null ? el.textContent : o.valor };   // vis: what it showed, back if nothing is kept
     el.textContent = V.ed.v0;
     el.setAttribute('contenteditable', 'plaintext-only'); el.setAttribute('role', 'textbox'); el.classList.add('cmp-escr'); el.removeAttribute('title');
@@ -472,6 +474,7 @@
       await E.o.guardar(E.o.numero ? (v === '' ? null : +v.replace(/\./g, '')) : v);
     } else if (E.o.alSalir) E.o.alSalir();
     P().pintar();
+    if (E.hoja && E.el.isConnected) { const X = I(); if (X.closeDetail) X.closeDetail(); }   // written in «y N más»: back on its page, which has it
   }
 
   // ---------- its clicks, its changes and its keys (routed by personal.js while its page is open) ----------
@@ -485,7 +488,8 @@
       if (k === 'cmp-vistazo') { if (VZ.el) vzCerrar(true); else vzAbrir(a); return; }
       if (!/^cmp-(volver|plg|mes|tab|vermas|dchip)$/.test(k)) return;
     }
-    if (V.ed && !V.ed.el.contains(a)) finEscribir(true);
+    if (V.ed && V.ed.el !== a && a.contains(V.ed.el)) { if (e && e.target && V.ed.el.contains(e.target)) return; }   // inside the name being written (a tab's, in its button): its caret, not its button
+    if (V.ed && !V.ed.el.contains(a) && !a.contains(V.ed.el)) finEscribir(true);
     if (k === 'cmp-volver') { P().salirCamp(); return; }
     if (k === 'cmp-nom') { if (!P().seleccionando()) escribirEn(a, { valor: c.nombre, max: 80, guardar: v => v ? cambiar(c.id, r => { r.nombre = v; return r; }) : null }); return; }
     if (k === 'cmp-obj') { escribirEn(a, { valor: c.objetivo || '', max: 200, guardar: v => cambiar(c.id, r => { r.objetivo = v; return r; }) }); return; }
@@ -516,7 +520,7 @@
     if (k === 'cmp-anuncio') { dlgAnuncio(c.id); return; }
     if (k === 'cmp-cobro') { dlgCobro(c.id, a.dataset.id); return; }
     if (k === 'cmp-vermas') { verMas(c, a.dataset.k); return; }
-    if (k === 'cmp-dchip') { const l = delDia(vista(c, P().D, esVc(c.id))).get(a.dataset.day); if (l && l[0]) l[0].abrir(); return; }   // a thing of a day: opened directly (D-390)
+    if (k === 'cmp-dchip') { const l = delDia(vista(c, P().D, esVc(c.id))).get(a.dataset.day); if (l && l[0] && l[0].abrir) l[0].abrir(); return; }   // a thing of a day: opened directly (D-390); in its «Vista cliente» a story or one to approve opens nothing
     if (k === 'cmp-ap') return;   // a section's title: its name with a double click (dbl)
   }
   // a double click on a section's title: its name in its place (D-206); a click on it does nothing else (A55-13)
@@ -547,7 +551,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finEscribir(false); return true; }
     return false;
   }
-  const ocupada = () => !!V.ed;
+  const ocupada = () => { const E = V.ed; if (E && !E.el.isConnected) { V.ed = null; document.removeEventListener('pointerdown', E.fuera, true); } return !!V.ed; };   // a node gone (its sheet closed): nothing being written
   const vivo = n => !!(V.ed && n.nodeType === 1 && n === V.ed.el);
   function cerrar() { if (V.ed) finEscribir(true); vzCerrar(); V.id = null; if (V.ro) { V.ro.disconnect(); V.obs = null; } }
   // its right click: a section's title (its name, back to the one of serie), an action, a group
@@ -617,7 +621,7 @@
       if (!n) return;
       p.hacerCamp(c.id, antes, n); p.pintar();
       const cruzan = citasDe(n).filter(k => k.fecha && (k.fecha < viejo) !== (k.fecha < f)).length;
-      toast(`${esc(n.hitos.find(x => x.ancla) ? n.hitos.find(x => x.ancla).nombre : 'Su día clave')}: ${dia(f)}. Lo que va con «D±n» se ha movido con ella.${cruzan ? ` ${cruzan === 1 ? 'Una sesión queda' : cruzan + ' sesiones quedan'} al otro lado: muévelas si hace falta.` : ''}`, { ms: 8000 });
+      toast(`${n.hitos.find(x => x.ancla) ? n.hitos.find(x => x.ancla).nombre : 'Su día clave'}: ${dia(f)}. Lo que va con «D±n» se ha movido con ella.${cruzan ? ` ${cruzan === 1 ? 'Una sesión queda' : cruzan + ' sesiones quedan'} al otro lado: muévelas si hace falta.` : ''}`, { ms: 8000 });
     });
   }
   // «Eliminar campaña» (D-391): without asking, its notice with «Deshacer»; its sessions, meetings, payments and posts stay
@@ -774,7 +778,7 @@
         else { await C.guardar({ id: C.nuevoId(), cliente: c.cliente, periodo: '', concepto: con, ...imps, factura: '', emitida: '', vence: v, cobrada: ok ? hoy() : '', pdf: '', creada: hoy(), campana: cid }); if (inc) await cambiar(cid, r => { r.numeros = { ...(r.numeros || {}), incluida: false }; return r; }); }
       } catch (e) { return 'No se pudo guardar: ' + ((e && e.message) || e); }
       P().pintar(); return null;
-    }, x ? async () => { const a = { ...x }; try { await C.borrar(x.id); } catch (e) { toast('No se pudo eliminar el cobro.'); return; } P().pintar(); toast('Cobro eliminado.', { action: 'Deshacer', ms: 6000, onAction: async () => { await C.devolver(a); P().pintar(); } }); } : null);
+    }, x ? async () => { let a = null; try { a = await C.borrar(x.id); } catch (e) { toast('No se pudo eliminar el cobro.'); return; } P().pintar(); if (a) toast('Cobro eliminado.', { action: 'Deshacer', ms: 6000, onAction: async () => { try { await C.devolver(a); } catch (e) { toast('No se pudo devolver el cobro.'); } P().pintar(); } }); } : null);   // «Deshacer» puts back what cobBorrar gave: its record and its PDF
     if (f) { const ic = f.querySelector('#co-inc'), cp = f.querySelector('[data-co-campos]'); if (ic) ic.addEventListener('change', () => { cp.hidden = ic.checked; }); }
   }
   // «y N más»: the whole block in a sheet (the mesa's dialog), each row with its click
@@ -785,19 +789,24 @@
     X.showDialog('cmp-mas', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${esc(nom)}</h3><div class="cmp-hoja">${cont.innerHTML}</div>`);
     const det = X.root().querySelector('.detail'); if (!det) return;
     det.querySelector('.card.dlg').classList.add('cmp-dlgc', 'cmp-dlgl');
-    det.querySelector('.cmp-hoja').addEventListener('click', ev => { const a = ev.target.closest('[data-pp]'); if (!a) return; ev.preventDefault(); ev.stopPropagation(); X.closeDetail(); clic(a.dataset.pp, a, ev); });
+    det.querySelector('.cmp-hoja').addEventListener('click', ev => {
+      const a = ev.target.closest('[data-pp]'); if (!a) return; ev.preventDefault(); ev.stopPropagation();
+      if (V.ed && V.ed.el === a) return;                     // writing in it: its caret
+      if (/^cmp-(atxt|acu)$/.test(a.dataset.pp)) { if (V.ed) finEscribir(true); clic(a.dataset.pp, a, ev); if (V.ed && V.ed.el === a) V.ed.hoja = true; return; }   // an action's text: written here, in the sheet (B2 of lot 4's review)
+      X.closeDetail(); clic(a.dataset.pp, a, ev);
+    });
   }
 
   // ---------- its boards: «Abrir su tablero» and a post's window (P3: «‹ <campaign>» on the board to come back, D-392) ----------
   async function tableroDe(c, f, D0) {   // D0: what was read (the iPhone's, D-394); on the Mac, the page's
     const X = I(), bs = ((D0 ? D0.boards : await X.idbAll('boards').catch(() => [])) || []).filter(b => b && b.client === c.cliente && b.month).sort((a, b) => a.month.localeCompare(b.month));
     if (!bs.length) return null;
-    const enMes = m => bs.find(b => { const ms = Array.from({ length: b.span || 1 }, (_, i) => X.addMonths(b.month, i)); return ms.includes(m); });
+    const enDia = d => bs.find(b => X.inBoard ? X.inBoard(d, b) : Array.from({ length: b.span || 1 }, (_, i) => X.addMonths(b.month, i)).includes(d.slice(0, 7)));   // by its cycle (a board from the 22nd, F-100)
     const h = f || hoy(), [a, b2] = K().tramo(c);
-    if (f) return enMes(f.slice(0, 7)) || null;
-    if (h >= a && h <= b2 && enMes(h.slice(0, 7))) return enMes(h.slice(0, 7));   // the month of today, if it is of the campaign
+    if (f) return enDia(f) || null;
+    if (h >= a && h <= b2 && enDia(h)) return enDia(h);   // the month of today, if it is of the campaign
     const p = P(), D = D0 || (p && p.D), prim = D ? feedDe(c, D).posts.find(x => !x.hecho) : null;   // else the one of its first post pending
-    return (prim && bs.find(b => b.key === prim.key)) || enMes(a.slice(0, 7)) || bs[bs.length - 1];
+    return (prim && bs.find(b => b.key === prim.key)) || enDia(a) || bs[bs.length - 1];
   }
   async function abrirTablero(c, f) {
     const b = await tableroDe(c, f); if (!b) { toast('Su cliente aún no tiene tablero.'); return; }
@@ -917,16 +926,19 @@
     }).join('')}</div>`;
   }
   // under a monthly client's block in the personal page: its campaign in progress, one line (D-392)
-  function bloqueHTML(cli) {
-    const X = K(); if (!X || !X.listo() || !cli) return '';
-    const l = X.vivas(cli).filter(c => !X.terminada(c)); if (!l.length) return '';
-    const p = P(), D = p && p.D;
-    return l.slice(0, 2).map(c => { const f = falta(c); return `<button type="button" class="cmp-bl" data-pp="campana" data-cmp="${esc(c.id)}" title="Abrir la campaña">${IC.campana}<b>${esc(c.nombre)}</b>${f.txt ? `<span class="cmp-dato">${esc(f.txt)}</span>` : ''}<span class="cmp-bc">${esc(cuenta(c, D))}</span><span class="cmp-chv">${IC.chev}</span></button>`; }).join('');
+  // n: the most lines of a block of the same grid; the others keep its height with an empty one, as its payment (D-235)
+  const enMarcha = cli => { const X = K(); return X && X.listo() && cli ? X.vivas(cli).filter(c => !X.terminada(c)) : []; };
+  const enBloque = cli => Math.min(2, enMarcha(cli).length);
+  function bloqueHTML(cli, n = 0) {
+    const l = enMarcha(cli).slice(0, 2), p = P(), D = p && p.D;
+    return l.map(c => { const f = falta(c); return `<button type="button" class="cmp-bl" data-pp="campana" data-cmp="${esc(c.id)}" title="Abrir la campaña">${IC.campana}<b>${esc(c.nombre)}</b>${f.txt ? `<span class="cmp-dato">${esc(f.txt)}</span>` : ''}<span class="cmp-bc">${esc(cuenta(c, D))}</span><span class="cmp-chv">${IC.chev}</span></button>`; }).join('')
+      + '<span class="cmp-bl vacia" aria-hidden="true"></span>'.repeat(Math.max(0, Math.min(2, n) - l.length));
   }
 
   // ---------- «Nueva campaña» ----------
   // asks for the least (D-391): its name, its key day and its date (≈ when it isn't fixed yet); the rest, on its page. cli: its
   // client; for a monthly one from the logo's menu, a choice of the monthly clients (the one open, chosen)
+  const donde = () => { const p = P(), X = I(); return p && p.st.on ? (p.st.esp || null) : X.S ? X.S.client : X.contCli ? X.contCli() || null : null; };   // the client of where it is
   function nueva(cli, o = {}) {
     const X = I(); if (!X || !X.showDialog || !K()) return;
     const elegir = !cli || o.elegir, CLs = (X.CL || []).filter(c => !c.archivado);
@@ -935,7 +947,7 @@
     X.showDialog('cmp-nueva', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Nueva campaña</h3><form class="form cmp-nf" autocomplete="off">${sel}`
       + `<label for="cmp-nf-nom">Nombre</label><input id="cmp-nf-nom" type="text" maxlength="80" placeholder="Ej.: Campaña de apertura" required>`
       + `<div class="cmp-nf-2"><div><label for="cmp-nf-dia">Su día clave</label><input id="cmp-nf-dia" type="text" maxlength="60" value="Apertura" required></div>`
-      + `<div><label for="cmp-nf-fecha">Fecha</label><input id="cmp-nf-fecha" type="date" required></div></div>`
+      + `<div><label for="cmp-nf-fecha">Fecha</label><input id="cmp-nf-fecha" type="date"></div></div>`
       + `<label class="cmp-nf-aprox"><input id="cmp-nf-aprox" type="checkbox"> La fecha es aproximada (≈)</label>`
       + `<p class="ferr" hidden></p><div class="row"><button type="submit" class="btn">Crear campaña</button></div></form>`);
     const det = X.root().querySelector('.detail'), f = det && det.querySelector('form.cmp-nf'); if (!f) return;
@@ -953,7 +965,11 @@
       const b = f.querySelector('[type="submit"]'); b.disabled = true;
       let r = null; try { r = await K().nueva({ cliente: quien, nombre, diaClave: diaClave || 'Apertura', fecha, aprox }); } catch (e) { di(String((e && e.message) || e)); b.disabled = false; return; }
       X.closeDetail();
-      if (r) { const p = P(); if (p) p.hacerCamp(r.id, null, r); abrir(r.id, o.de); }
+      if (!r) return;
+      const p = P(); if (p) p.hacerCamp(r.id, null, r);
+      // chosen in the logo's menu, another client than where it was: «‹ <client>» goes to that client's board (B6 of lot 4's review)
+      let de = o.de; if (!de && elegir && quien !== donde()) { const b = await tableroDe(r).catch(() => null); de = b ? { t: 'tablero', key: b.key, cli: quien } : { t: 'pp' }; }
+      abrir(r.id, de);
     });
   }
   // its page, in the place of the page (personal.js): from its line, its client's board or the personal page
@@ -1021,7 +1037,7 @@
       : { k: 'e', id: x.id, nombre: String(x.nombre), tipo: x.tipo, diaTxt: [x.d != null ? dn(x.d) : '', dia(x.dia)].filter(Boolean).join(' · '), dia: x.dia || '', estado: x.e, estadoTxt: ESTADO_ENT_M[x.e] || '', aprobar: x.e === 'aprobar', hecho: !!x.hecho };
     const grupos = v.grupos.filter(g => g.l.length).map(g => ({ id: g.id, nombre: String(g.nombre || ''), n: g.l.length, k: g.l.filter(x => x.hecho).length, l: g.l.map(fila) }));
     const fp = v.feed.posts, tb = v.cli.tipo === 'mensual' ? await tableroDe(c, null, d) : null;
-    let mes = ''; if (tb) { const ms = Array.from({ length: tb.span || 1 }, (_, i) => X.addMonths(tb.month, i)), prim = fp.find(x => !x.hecho && x.key === tb.key); mes = ms.includes(h.slice(0, 7)) && h >= v.tr[0] && h <= v.tr[1] ? h.slice(0, 7) : prim ? prim.dia.slice(0, 7) : ms.find(m => m >= v.tr[0].slice(0, 7)) || ms[0]; }
+    let mes = ''; if (tb) { const ms = Array.from({ length: tb.span || 1 }, (_, i) => X.addMonths(tb.month, i)), prim = fp.find(x => !x.hecho && x.key === tb.key), hm = X.cycleOfDay ? X.cycleOfDay(h, tb.cycleDay) : h.slice(0, 7); mes = ms.includes(hm) && h >= v.tr[0] && h <= v.tr[1] ? hm : prim ? prim.dia.slice(0, 7) : ms.find(m => m >= v.tr[0].slice(0, 7)) || ms[0]; }
     // its brief: the open questions of its meeting, each with what the iPhone's sheet needs to answer it (sesPregunta, D-383)
     const r = v.reu, ap = preguntasDe(r), L = ap ? (ap.grupos || []).flatMap(g => (g.items || []).map(i => ({ ap: ap.id, g: g.id, gn: String(g.nombre || ''), q: i.id, p: String(i.p || ''), r: String(i.r || ''), hecha: !!i.hecha }))) : [];
     const gHechos = ap ? (ap.grupos || []).filter(g => (g.items || []).length && g.items.every(i => i.hecha)) : [];
@@ -1061,10 +1077,11 @@
     return NODO;
   }
   function barra() { const X = I(); if (X && X.renderBar && X.S && !(M.personal && M.personal.abierta && M.personal.abierta())) X.renderBar(); }
+  const barraMin = () => { if ((pastillaHTML() || '') !== ((NODO && NODO._h) || '')) barra(); };   // each minute, only when its pill says something else (its focus stays, CE-31)
   M.campanasUI = {
-    version: VERSION, lineasHTML, bloqueHTML, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
+    version: VERSION, lineasHTML, bloqueHTML, enBloque, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
     movil: { lineas: lineasM, vista: vistaM },   // its face in the iPhone (D-394)
-    _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar },
+    _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar, tableroDe, barraMin },
     _off: () => { OFF.splice(0).forEach(f => f()); const p = P(); if (p && p.EXT) delete p.EXT.camp; if (V.ro) V.ro.disconnect(); }
   };
   if (MOVIL) { (window.MESA_CARGA = window.MESA_CARGA || {}).campanas = 'ok'; return; }   // the iPhone (D-394): nothing mounted, only its reading
@@ -1103,7 +1120,7 @@
       const vc = esVc(c.id), l = delDia(vista(c, pp.D, vc)).get(d.dataset.day); if (!l || !l.length) return;
       M.diaVentana.abrir({ dia: d.dataset.day, ancla: d, items: () => (delDia(vista(camp() || c, pp.D, vc)).get(d.dataset.day) || []).map(x => ({ html: x.html, hora: x.hora, titulo: x.titulo, abrir: x.abrir })) });
     });
-    const t = setInterval(barra, 60000); OFF.push(() => clearInterval(t));
+    const t = setInterval(barraMin, 60000); OFF.push(() => clearInterval(t));
     I().estilo('mesa-cmp-css', ESTILO);
     repintar();
     (window.MESA_CARGA = window.MESA_CARGA || {}).campanas = 'ok';
@@ -1338,6 +1355,7 @@
 #mesa .cmp-pill:focus-visible,#mesa .cmp-vuelta:focus-visible,#mesa .cmp-bl:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp-bw .cmp-bl{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:6px 0 0;padding:6px 12px;border:0;border-radius:var(--r-md);background:var(--bg-2);font:inherit;font-size:13px;color:var(--mute);text-align:left;cursor:pointer;min-width:0;transition:background var(--d1) ease-out}
 #mesa .pp-bw .cmp-bl:hover{background:var(--bg-3)}
+#mesa .pp-bw .cmp-bl.vacia{visibility:hidden;pointer-events:none}
 #mesa .pp-bw .cmp-bl>svg:first-child{color:var(--acc-ink)}
 #mesa .pp-bw .cmp-bl b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 0 auto;max-width:55%}
 #mesa .pp-bw .cmp-bl .cmp-dato{color:var(--acc-ink);font-weight:600;white-space:nowrap;flex:none}

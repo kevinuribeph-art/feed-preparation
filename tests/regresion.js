@@ -14123,6 +14123,161 @@
     } finally { fr.style.height = h0; await cnFin(); }
   });
 
+  prueba('CN10', 'La línea de tiempo de una campaña (D-392) con sesiones antes de su primer hito: caben en la línea, cada una en su día, sin pisarse en su borde; y su línea bajo el bloque de la página personal deja su hueco en los otros bloques, como la de un cobro (D-235)', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      for (const [txt, f] of [['Antes A', '2026-11-10'], ['Antes B', '2026-11-20']]) { const s = await M.sesiones._test.crear({ txt, clase: 'foto', fecha: f, cliente: CLIENTE }); await M.personal._p.cambiar(s.id, x => { x.campana = id; return x; }); }
+      const ep = await cnAbre(id), tl = ep.querySelector('.cmp-tl'), eje = tl.querySelector('.cmp-eje').getBoundingClientRect();
+      const ic = [...tl.querySelectorAll('.cmp-ic')].map(x => x.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      igual(ic.length, 2, 'sus dos sesiones');
+      ok(ic[1].left - ic[0].left > 8, 'se pisan en el borde: ' + json(ic.map(r => Math.round(r.left))));
+      ok(ic[0].left + ic[0].width / 2 >= eje.left - 1, 'la primera, fuera de la línea');
+      ok(tl.querySelector('.cmp-pt').getBoundingClientRect().left > ic[1].right, 'su primer hito no va después de ellas');
+      paginaCerrada();
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2027-01', slots: [pub(1, 'Foto', 5, '2027-01')], past: [], force: true }); await M.flush();
+      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
+      const b1 = await hasta(() => q(`.pp-bw[data-c="${CLIENTE}"]`), 3000, 'su bloque'), b2 = await hasta(() => q(`.pp-bw[data-c="${CLIENTE2}"]`), 3000, 'el bloque del otro cliente');
+      const l = b1.querySelector('.cmp-bl[data-cmp]'), v = b2.querySelector('.cmp-bl.vacia');
+      ok(l && !b1.querySelector('.cmp-bl.vacia'), 'su línea');
+      ok(v && !b2.querySelector('.cmp-bl[data-cmp]'), 'el otro bloque, sin su hueco');
+      igual(W.getComputedStyle(v).visibility, 'hidden', 'el hueco se ve');
+      igual(Math.round(v.getBoundingClientRect().height), Math.round(l.getBoundingClientRect().height), 'el hueco, de otra altura');
+      if (Math.round(b1.getBoundingClientRect().top) === Math.round(b2.getBoundingClientRect().top)) igual(Math.round(b2.getBoundingClientRect().height), Math.round(b1.getBoundingClientRect().height), 'en la misma fila, de otra altura');
+    } finally { await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); }
+  });
+
+  prueba('CN11', '⌘Z de un paso de una campaña (D-392) deshace solo lo que cambió ese paso: lo que llegó después (importar, otra pestaña, el iPhone) se queda, también dentro del mismo entregable, y ⇧⌘Z lo rehace igual; borrada mientras, ⌘Z no la devuelve; una lista movida vuelve a su orden', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); await cnAbre(id);
+      await M.campanasUI._test.cambiar(id, r => { r.nombre = 'Nombre nuevo'; r.entregables.find(x => x.id === 'e000000000000004').nombre = 'Cartel nuevo'; return r; });
+      await M._in.camp.cambiar(id, r => { r.objetivo = 'Llegó después'; r.entregables.find(x => x.id === 'e000000000000004').estado = 'hecho'; r.entregables.push({ id: 'e00000000000000a', nombre: 'Importado', tipo: 'Otro', fecha: '2027-01-20' }); return r; });   // not a step: as an import, another tab or the iPhone
+      await cnZ();
+      let c = await cnGet(id), e4 = c.entregables.find(x => x.id === 'e000000000000004');
+      igual([c.nombre, e4.nombre, e4.estado, c.objetivo, c.entregables.some(x => x.id === 'e00000000000000a')], ['Campaña de prueba', 'Cartel', 'hecho', 'Llegó después', true], '⌘Z pisa lo que llegó después');
+      await cnZ(true);
+      c = await cnGet(id); e4 = c.entregables.find(x => x.id === 'e000000000000004');
+      igual([c.nombre, e4.nombre, e4.estado, c.objetivo, c.entregables.some(x => x.id === 'e00000000000000a')], ['Nombre nuevo', 'Cartel nuevo', 'hecho', 'Llegó después', true], '⇧⌘Z pisa lo que llegó después');
+      await M.campanasUI._test.cambiar(id, r => { r.objetivo = 'Otro paso'; return r; });
+      await M._in.camp.borrar(id); await M.personal.render();
+      await cnZ(); await espera(100);
+      ok(!(await cnGet(id)), '⌘Z de un cambio devuelve la campaña borrada');
+      const S = M._in.camp.sobre, L = (...ids) => ids.map(x => ({ id: x }));
+      igual(S(L('a', 'b', 'c'), L('a', 'b'), L('b', 'a')).map(x => x.id), ['b', 'a', 'c'], 'una lista movida');
+      igual(S({ n: 1, l: L('a') }, { n: 1, l: L('a', 'b') }, { n: 1, l: L('a') }), { n: 1, l: L('a') }, 'lo que el paso quitó sigue');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN12', 'Arreglos de la revisión de una campaña (D-391, D-392): «Deshacer» de «Cobro eliminado» lo devuelve; un esporádico con campañas no se borra; el aviso del día clave dice su nombre tal cual; «Crear campaña» sin fecha dice la suya; «Nueva campaña…» del logo, de otro cliente, vuelve con «‹» a su tablero', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    const P0 = M.personal._p, pf = P0.pedirFecha;
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(), C = M._in.cob, co = C.nuevoId();
+      await C.guardar({ id: co, cliente: CLIENTE, periodo: '', concepto: 'Al firmar', base: 1000, importe: 1210, iva: 21, factura: '', emitida: '', vence: '2027-01-20', cobrada: '', pdf: '', creada: '2027-01-01', campana: id });
+      await cnAbre(id);
+      (await hasta(() => q(`[data-pp="cmp-cobro"][data-id="${co}"]`), 3000, 'su cobro')).click();
+      (await hasta(() => q('.detail [data-cmp-del]'), 2000, '«Eliminar» del cobro')).click();
+      await hasta(() => !C.vivos(CLIENTE).some(r => r.id === co), 3000, 'no se elimina');
+      (await hasta(() => qa('.toast').find(x => /Cobro eliminado/.test(x.textContent)), 2000, 'su aviso')).querySelector('button').click();
+      await hasta(() => C.vivos(CLIENTE).some(r => r.id === co && r.concepto === 'Al firmar'), 3000, '«Deshacer» no lo devuelve');
+      // the key day's notice, its name as it is
+      await M.campanasUI._test.cambiar(id, r => { r.hitos.find(x => x.ancla).nombre = 'Apertura & fiesta'; return r; });
+      P0.pedirFecha = (r0, o, cb) => cb('2027-02-08');
+      (await hasta(() => q('[data-pp="cmp-hito"][data-id="h-ap"]'), 2000, 'su día clave')).click();
+      const t = await hasta(() => qa('.toast').find(x => /Apertura/.test(x.textContent) && /D±n/.test(x.textContent)), 3000, 'el aviso del día clave');
+      ok(/^Apertura & fiesta: /.test(t.textContent) && !/&amp;/.test(t.textContent), 'su aviso: ' + t.textContent);
+      P0.pedirFecha = pf;
+      // a sporadic client with only a campaign
+      const e = { id: 'es-cn12', tipo: 'esporadico', txt: 'Esporádico CN12', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() };
+      await P0.hacer([{ id: e.id, despues: e }]);
+      await M.campanas.cargar([{ cliente: e.id, nombre: 'Sola', ancla: { fecha: '2027-01-20' } }]);
+      P0.salirCamp(false); P0.cvistaPoner('esporadicos'); await M.personal.render();
+      (await hasta(() => q(`[data-pp="esp"][data-id="${e.id}"]`), 3000, 'su bloque')).dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 })); await espera(40);
+      ok(q('.pp-menu [data-a="borrar"]').disabled, '«Borrar esporádico» encendido con una campaña'); P0.cerrarMenu();
+      // «Crear campaña» without its date
+      M.campanasUI.nueva(CLIENTE);
+      const f = await hasta(() => q('.detail[data-dlg="cmp-nueva"] form.cmp-nf'), 3000, 'el diálogo');
+      f.querySelector('#cmp-nf-nom').value = 'Sin fecha'; f.requestSubmit(); await espera(60);
+      ok(!f.querySelector('.ferr').hidden && /Elige la fecha de su día clave/.test(f.querySelector('.ferr').textContent), 'sin fecha no dice la suya');
+      M._in.closeDetail();
+      // from the logo, another client than the board's: back to that client's board
+      paginaCerrada();
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2027-01', slots: [pub(1, 'Foto', 5, '2027-01')], past: [], force: true }); await M.flush();
+      await M.open(`${CLIENTE2}-2027-01`); await espera(60);
+      M.campanasUI.nueva(null, { elegir: true });
+      const g = await hasta(() => q('.detail[data-dlg="cmp-nueva"] form.cmp-nf'), 3000, 'el diálogo del logo');
+      const sel = g.querySelector('#cmp-nf-cli'); sel.value = CLIENTE; sel.dispatchEvent(new W.Event('change', { bubbles: true }));
+      g.querySelector('#cmp-nf-nom').value = 'Del logo';
+      const fe = g.querySelector('#cmp-nf-fecha'); fe.value = '2027-01-25'; fe.dispatchEvent(new W.Event('change', { bubbles: true }));
+      g.requestSubmit();
+      const ep = await hasta(() => q('.pp-ep.cmp'), 4000, 'crear no abre su página');
+      igual(cnTxt(ep.querySelector('[data-pp="cmp-volver"]')), NOMBRE, 'su vuelta');
+      ep.querySelector('[data-pp="cmp-volver"]').click();
+      await hasta(() => !M.personal.abierta() && M._in.S && M._in.S.client === CLIENTE, 4000, '«‹» no vuelve al tablero de su cliente: ' + (M._in.S && M._in.S.key));
+    } finally { P0.pedirFecha = pf; await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); await sinTareas(); }
+  });
+
+  prueba('CN13', 'Más arreglos de la revisión de una campaña (D-392, D-393): en su «Vista cliente», el día de un entregable por aprobar no da un error; un clic dentro del nombre que se escribe de una pestaña no lo cierra; borrada en otra pestaña, vuelve a su tablero; su barra no se redibuja cada minuto si su pastilla dice lo mismo; el tablero de un día va por su ciclo; en «y N más» el texto de una acción se escribe allí', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    const fr = $('mesa'), h0 = fr.style.height;
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      await M._in.camp.cambiar(id, r => { for (let i = 0; i < 10; i++) r.acciones.push({ id: 'a-x' + i, txt: 'Acción ' + i, estado: 'si' }); return r; });
+      await cnAbre(id);
+      // a tab's name being written: a click inside it keeps it
+      const tab = q('[data-pp="cmp-tab"][data-k="acciones"]');
+      tab.click(); await espera(30); tab.click(); await espera(40);   // its double click: two clicks on the tab in use (D-206)
+      const tn = await hasta(() => q('[data-pp="cmp-tab"][data-k="acciones"] [contenteditable]'), 2000, 'el doble clic no escribe su nombre');
+      tn.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true })); await espera(60);
+      ok(tn.isConnected && tn.isContentEditable, 'un clic dentro de su nombre lo cierra');
+      tn.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(60);
+      // «y N más» of Acciones: its text written in the sheet
+      fr.style.height = '640px'; await espera(120); await M.personal.render(); await espera(120);
+      const mas = await hasta(() => q('[data-fit="acciones"] .cmp-mas'), 3000, '«y N más» en Acciones');
+      mas.click(); const h = await hasta(() => q('.detail[data-dlg="cmp-mas"] .cmp-hoja'), 2000, 'la hoja');
+      const at = h.querySelector('[data-pp="cmp-atxt"][data-id="a-x9"]'); ok(at, 'la acción de abajo en la hoja');
+      at.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true })); await espera(60);
+      ok(at.isConnected && at.isContentEditable, 'su texto no se escribe en la hoja');
+      at.textContent = 'Acción cambiada';
+      at.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true, relatedTarget: D.body }));
+      await hasta(async () => (await cnGet(id)).acciones.find(x => x.id === 'a-x9').txt === 'Acción cambiada', 3000, 'no se guarda');
+      await hasta(() => !q('.detail[data-dlg="cmp-mas"]') || q('.detail').hidden, 2000, 'la hoja sigue abierta');
+      ok(!M.campanasUI._v.ed, 'se queda escribiendo');
+      fr.style.height = h0; await espera(120);
+      // its «Vista cliente»: the day of one to approve opens nothing, without an error
+      const sw = q(`.pp-ep.cmp[data-cmp="${id}"] [data-pp="cmp-vc"]`); if (!sw.checked) sw.click();
+      await hasta(() => q(`.pp-ep.cmp.cmp-vc[data-cmp="${id}"]`), 3000, 'su «Vista cliente»');
+      const ch = await hasta(() => q('[data-pp="cmp-dchip"][data-day="2027-01-12"]'), 3000, 'el día del entregable por aprobar');
+      const errs = [], fe = ev => errs.push(String(ev.message || ev.error)); W.addEventListener('error', fe);
+      try { ch.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true })); await espera(80); } finally { W.removeEventListener('error', fe); }
+      igual(errs, [], 'un error');
+      q(`.pp-ep.cmp[data-cmp="${id}"] [data-pp="cmp-vc"]`).click(); await espera(60);
+      // its board's day by its cycle (a board from the 22nd)
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2026-11', cycleDay: 22, slots: [pub(1, 'Foto', 25, '2026-11')], past: [], force: true });
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2026-12', cycleDay: 22, slots: [pub(1, 'Foto', 23, '2026-12')], past: [], force: true }); await M.flush();
+      const tb = await M.campanasUI._test.tableroDe({ cliente: CLIENTE2, hitos: [] }, '2026-12-05');
+      igual(tb && tb.key, `${CLIENTE2}-2026-11`, 'el tablero del 5 dic, con su ciclo del 22');
+      // gone in another tab, opened from its board: back to its board
+      paginaCerrada(); await M.open(`${CLIENTE}-2027-01`); await espera(80); M._in.renderBar();
+      (await hasta(() => q('.bar .cmp-pill'), 3000, 'su pastilla')).click();
+      await hasta(() => q(`.pp-ep.cmp[data-cmp="${id}"]`), 3000, 'la pastilla no la abre');
+      await M._in.camp.borrar(id); await M.personal.render();
+      await hasta(() => !M.personal.abierta() && M._in.S && M._in.S.key === `${CLIENTE}-2027-01`, 3000, 'borrada en otra pestaña no vuelve a su tablero');
+      // its bar each minute: only if its pill says something else
+      const id2 = await cnCamp(); M._in.renderBar();
+      const t = await hasta(() => q('.bar .clientToggle'), 2000, 'el interruptor');
+      M.campanasUI._test.barraMin(); const n0 = q('.bar .clientToggle');
+      M.campanasUI._test.barraMin();
+      ok(q('.bar .clientToggle') === n0, 'la barra se redibuja sin cambiar su pastilla');
+      ok(id2 && t, 'la segunda campaña');
+    } finally { fr.style.height = h0; await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); }
+  });
+
   // ---------- la «Vista cliente» de una campaña (D-393): lo que ve su cliente, el vistazo de su feed y por dónde llega ----------
   const cvEsc = () => (D.activeElement || D.body).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   const cvCols = () => qa('.cmp-cols > .cmp-col').map(c => [...c.querySelectorAll(':scope > .cmp-k')].map(k => k.dataset.ap).join('+'));
@@ -22760,6 +22915,25 @@
           await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'marcar una pregunta');
           igual((await pq('qmv3')).hecha, true, 'el círculo no la marcó');
         } finally { W.localStorage.removeItem('mesa-movil-ops3'); await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('MV69', 'La línea de su campaña arriba del mes en el iPhone (D-394) se pone al día al volver de la campaña: lo que cambió mientras se ve', async () => {
+    try {
+      const { id } = await mvCmp();
+      paginaCerrada();
+      const k01 = ((await M._in.idbAll('boards')) || []).find(b => b.client === CLIENTE && b.month === '2027-01').key;
+      await enMovilPagina(async () => {
+        relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+        await irMovil(`#mes/${k01}/lista`, `#movil .mv-cl [data-ir="cmp/${id}"]`);
+        const t0 = mvTxt(W.document.querySelector(`#movil .mv-cl [data-ir="cmp/${id}"]`));
+        await irMovil('#cmp/' + id, '#movil .mv-cf');
+        const r = await M._in.idbGet('campanas', id);
+        await M._in.idbPut('campanas', id, { ...r, entregables: r.entregables.map(x => ({ ...x, estado: 'hecho' })), at: new Date().toISOString() });   // as from the Mac, while it was there
+        await M._in.camp.leer(true);
+        await irMovil(`#mes/${k01}/lista`, `#movil .mv-cl [data-ir="cmp/${id}"]`);
+        await hasta(() => mvTxt(W.document.querySelector(`#movil .mv-cl [data-ir="cmp/${id}"]`)) !== t0, 3000, 'su línea sigue como estaba: ' + t0).catch(async e => { throw new Error(e.message + ' · ' + json([(M._in.camp.get(id).entregables || []).map(x => x.estado), (await M.campanasUI.movil.lineas(CLIENTE, { enMarcha: true })).map(l => l.corta), W.location.hash])); });
       });
     } finally { await cnFin(); }
   });

@@ -1568,6 +1568,7 @@
     else if (x.a === 'meses') t = String(x.k).replace('|', ' · ');
     else if (x.a === 'entregas') t = v.que || x.k;   // D-290
     else if (x.a === 'ubicaciones') t = v.nombre || x.k;
+    else if (x.a === 'campanas') t = v.nombre || x.k;   // D-391: its name, not its id
     else t = x.k;
     return `${ALM[x.a] || x.a} «${t}»`;
   }

@@ -474,10 +474,10 @@
     if (f.tareas) a.push(`${f.tareas} ${f.tareas === 1 ? 'tarea' : 'tareas'}`);
     return `<span class="pp-cuentas">${a.map(x => `<span>${x}</span>`).join('')}</span>`;
   }
-  function bloque(f, R, hueco) {
+  function bloque(f, R, hueco, nc) {
     const m = f.meses[0];
     return `<div class="pp-bw" data-c="${esc(f.c.id)}"><button type="button" class="pp-blq" data-pp="cliente" data-c="${esc(f.c.id)}"${m.B && !f.cont ? ` data-key="${esc(m.B.key)}"` : ''}><span class="pp-l1"><span class="pp-quien">${avatar(f.c.id)}<span class="pp-cn">${esc(f.c.name)}</span></span>${cuentas(f)}</span>`
-      + `<span class="pp-l2">${f.meses.map(x => f.cont ? pasoEnt(x) : paso(x.B, x.m, x.paso)).join('')}</span>${tira(f, R)}</button>${cobLinea(f.c.id, f.c.name, hueco)}${M.campanasUI && M.campanasUI.bloqueHTML ? M.campanasUI.bloqueHTML(f.c.id) : ''}</div>`;   // its campaign in progress, under it (D-392)
+      + `<span class="pp-l2">${f.meses.map(x => f.cont ? pasoEnt(x) : paso(x.B, x.m, x.paso)).join('')}</span>${tira(f, R)}</button>${cobLinea(f.c.id, f.c.name, hueco)}${M.campanasUI && M.campanasUI.bloqueHTML ? M.campanasUI.bloqueHTML(f.c.id, nc) : ''}</div>`;   // its campaign in progress, under it (D-392); nc: the most of the grid
   }
   // a client's payment that matters most, under its block (D-235): retrasada before pendiente, pendiente before sin emitir;
   // all paid, the last one; a click opens its «Cobros». hueco: another block of the row has one, the same height stays
@@ -682,7 +682,7 @@
       { k: 'tareas', t: 'Tareas', n: nTar, cls: 'pp-tareas', extra: segVista, html: () => tareasHTML(R) },
       { k: 'clientes', t: 'Clientes', n: R.filas.length, sinN: true, cls: 'pp-clientes', extra: segFila, tras: () => segCli(R.filas.length, nE), medio: ingresos,
         html: () => st.cvista === 'esporadicos' ? espHTML(Math.max(1, Math.min(st.fila, nE || 1, caben())))
-          : R.filas.length ? `<div class="pp-pc"><div class="pp-bcab" style="--cols:${cols}" aria-hidden="true">${Array.from({ length: cols }, () => cabDias(R)).join('')}</div><div class="pp-bgrid${cols > 2 || (anchoClientes() - (cols - 1) * 8) / cols < 380 ? ' estrecha' : ''}" style="--cols:${cols}">${(h => R.filas.map(f => bloque(f, R, h)).join(''))(conCob(R.filas.map(f => f.c.id)))}</div></div>` : '<div class="pp-pc"><p class="pp-orden">Sin clientes</p></div>' },
+          : R.filas.length ? `<div class="pp-pc"><div class="pp-bcab" style="--cols:${cols}" aria-hidden="true">${Array.from({ length: cols }, () => cabDias(R)).join('')}</div><div class="pp-bgrid${cols > 2 || (anchoClientes() - (cols - 1) * 8) / cols < 380 ? ' estrecha' : ''}" style="--cols:${cols}">${((h, nc) => R.filas.map(f => bloque(f, R, h, nc)).join(''))(conCob(R.filas.map(f => f.c.id)), M.campanasUI && M.campanasUI.enBloque ? Math.max(0, ...R.filas.map(f => M.campanasUI.enBloque(f.c.id))) : 0)}</div></div>` : '<div class="pp-pc"><p class="pp-orden">Sin clientes</p></div>' },
       { k: 'avisos', t: 'Avisos', n: nAv }
     ];
     const arriba = P.filter(x => pl[x.k]), izq = P.filter(x => !pl[x.k] && x.k !== 'avisos'), rail = !pl.avisos;
@@ -699,7 +699,10 @@
     if (!st.on || !page || !D) { if (CARD && CARD.tablero) pintarCard(); return; }   // a session's sheet over the board (D-219)
     R = R0 || calcular(D);
     if (st.esp && !espDe(st.esp)) { st.esp = null; ssSet(SS_ESP, null); }   // gone (deleted, passed, another tab): its list
-    if (st.camp && EXT.camp && EXT.camp.listo() && !EXT.camp.existe(st.camp)) campVuelta();   // a campaign gone (eliminated, another tab): where it was opened from
+    if (st.camp && EXT.camp && EXT.camp.listo() && !EXT.camp.existe(st.camp)) {   // a campaign gone (eliminated, another tab): where it was opened from, its board too
+      const de = st.campDe; if (de && (de.t === 'tablero' || de.t === 'cont')) { salirCamp(false); return; }
+      if (EXT.camp.cerrar) EXT.camp.cerrar(); campVuelta();
+    }
     const cp = st.camp && EXT.camp && EXT.camp.existe(st.camp) ? st.camp : null;   // a campaign's page, in the page's place (D-392)
     const ep = !cp && st.esp && EXT.ficha && EXT.ficha.pagina ? espDe(st.esp) : null;
     page.classList.toggle('pp-ep-on', !!(ep || cp)); page.classList.toggle('pp-cmp-on', !!cp);
@@ -869,7 +872,7 @@
   async function escribir(cambios) {           // [{id, despues|null}]; a delivery's move (alm 'entregas', D-373): {fecha}; a campaign (alm 'campanas', D-392): the whole record
     const X = I(), ents = cambios.filter(c => c.alm === 'entregas'), cps = cambios.filter(c => c.alm === 'campanas'); cambios = cambios.filter(c => c.alm !== 'entregas' && c.alm !== 'campanas');
     for (const c of ents) { try { await X.ent.cambiar(c.id, { fecha: c.despues.fecha }); } catch (e) { X.toast('No se pudo mover la entrega: ' + ((e && e.message) || e)); } }
-    for (const c of cps) { try { if (c.despues) await X.camp.devolver(c.despues); else await X.camp.borrar(c.id); } catch (e) { X.toast('No se pudo guardar la campaña: ' + ((e && e.message) || e)); } }
+    for (const c of cps) { try { if (c.despues) await X.camp.devolver(c.despues, c.desde); else await X.camp.borrar(c.id); } catch (e) { X.toast('No se pudo guardar la campaña: ' + ((e && e.message) || e)); } }
     if (!cambios.length) return true;
     gen++;
     for (const c of cambios) { TOCADA.set(c.id, gen); PEND.set(c.id, c.despues || null); if (c.despues) TK.set(c.id, c.despues); else { soltarFotos(TK.get(c.id)); TK.delete(c.id); } }
@@ -897,7 +900,7 @@
     const de = re ? H.r : H.u, a = re ? H.u : H.r, paso = de.pop(); if (!paso) return false;
     if (re) paso.n = zN(); else paso.ut = zN();   // its place in the order shared with the board's steps (D-373)
     a.push(paso);
-    await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes) })));
+    await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes), ...(p.alm === 'campanas' ? { desde: p[re ? 'antes' : 'despues'] } : {}) })));   // a campaign: only what the step changed (M3 of lot 4's review)
     pintar(); if (!sinCard) pintarCard(true);
     if (M.web && M.web.tocado) M.web.tocado();   // a session or a delivery back where it was: what its web shows is read again (D-373)
     return true;
@@ -1783,10 +1786,10 @@
   }
   // a sporadic client's: «Borrar esporádico», off while it has sessions, tasks or notes (D-201, D-207)
   function menuEsp(id) {
-    const tiene = vivos().some(k => conCli(k, id) && k.tipo !== 'esporadico') || !!(I().cob && I().cob.vivos(id).length);   // a session shared with others too (D-217); its payments (D-234)
+    const tiene = vivos().some(k => conCli(k, id) && k.tipo !== 'esporadico') || !!(I().cob && I().cob.vivos(id).length) || !!(I().camp && I().camp.vivas(id).length);   // a session shared with others too (D-217); its payments (D-234); its campaigns (D-391)
     // with its web sent from here (its print in 'enviados'), its web stays: said, the server is cleaned with tools/web.mjs (D-378)
     const web = M.web && M.web._sb ? M.web._sb() : null, X = I(), conWeb = !!(web && X.envHuella && X.envHuella({ key: 'cliente:' + id, client: id }, web._url));
-    return [['borrar', 'Borrar esporádico', async () => { if (CARD && CARD.id === id) cerrarCard(true); await borrar(id); pintar(); if (conWeb) X.toast('Borrado. Su web sigue con lo último que enviaste: pídele a Claude que la borre.', { ms: 9000 }); }, tiene, tiene ? 'Tiene sesiones, tareas, notas o cobros' : '']];
+    return [['borrar', 'Borrar esporádico', async () => { if (CARD && CARD.id === id) cerrarCard(true); await borrar(id); pintar(); if (conWeb) X.toast('Borrado. Su web sigue con lo último que enviaste: pídele a Claude que la borre.', { ms: 9000 }); }, tiene, tiene ? 'Tiene sesiones, tareas, notas, cobros o campañas' : '']];
   }
   // «Reprogramar» of a session gone past: the mesa's calendar under the button; the new day, a step of ⌘Z (D-206)
   function reprogramar(id, b) {

@@ -794,6 +794,7 @@
 #movil .mv-ctb{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--mute);margin-top:-2px}#movil .mv-ctb svg{width:18px;height:18px}
 #movil .mv-cp{flex:none;align-self:center;padding:3px 8px;border-radius:7px;background:var(--chg-soft);color:var(--chg);font-size:12px;font-weight:600;white-space:nowrap}#movil .mv-cp.no{background:var(--red-soft);color:var(--red)}
 #movil .mv-cfeed{margin-top:10px}
+#movil .hoja[data-cmp-mas] .lista,#movil .hoja[data-cmp-mas] .mv-esg{margin-left:0;margin-right:0}   /* in its sheet, the list goes to the sheet's edge */
 #movil .mv-pq.mv-cq .mv-pqb .tm{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .mv-ck{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--ok);margin-top:-2px}#movil .mv-ck svg{width:18px;height:18px}#movil .mv-ca.hecha .mv-ck{color:var(--mute)}#movil .mv-ca.hecha .tt{color:var(--mute);text-decoration:line-through}
 #movil .mv-ck2{padding-left:14px}#movil .tarea.mv-ck2+.tarea.mv-ck2::before{left:14px}#movil .mv-ck2 .tt{font-weight:600}
@@ -1722,7 +1723,7 @@
     ULT_P = r.p; ULT_A = r.a; ULT_B = r.b;
     if (r.p === 'mes' || r.p === 'pub' || r.p === 'cap' || r.p === 'ret' || r.p === 'his') {
       if (!L.vista || L.vista.key !== r.a) { dibujar((PANT[r.p] || pantMes)()); await leerMes(r.a); if (n !== pintando) return; }
-      else if (entraConv) relerConv();
+      else if (entraConv) { relerConv(); if (r.p === 'mes' && L.vista.client) { await leerLineas(L.vista.client, true); if (n !== pintando) { pintarSiQuieto(); return; } } }   // another drawing came meanwhile with the line as it was: drawn again   // back on its month (from its campaign): its line, as it is now
     } else if (r.p === 'hoy' && !L.hoy && !L.error.hoy) { dibujar(pantHoy()); await leerHoy(); if (n !== pintando) return; }
     else if (r.p === 'clientes' && !L.clientes && !L.error.clientes) { dibujar(pantClientes()); await leerClientes(); if (n !== pintando) return; }
     else if (r.p === 'tareas' && !L.tareas && !L.error.tareas) { dibujar(pantTareas()); await leerTareas(); if (n !== pintando) return; }
@@ -2547,7 +2548,7 @@
   const errorTexto = e => (e ? ERR[e] || cap1(String(e)) + '.' : 'No se pudo.');
   async function releerTodo() {
     L.hoy = null; L.clientes = null; L.error = {};
-    if (L.vista) { const v = await MV().mirar(L.vista.key).catch(() => null); L.vista = v && !v.error ? v : null; }
+    if (L.vista) { const v = await MV().mirar(L.vista.key).catch(() => null); L.vista = v && !v.error ? v : null; if (L.vista) await leerLineas(L.vista.client, true); }
     await leerTareas();
     if (RUTA.p === 'ses' && L.ses && L.ses.id) await leerSes(L.ses.id);   // tras guardar, la sesión con lo guardado (revisión del lote B)
     if (RUTA.p === 'cli' && RUTA.a) await leerCli(RUTA.a);   // D-312
@@ -2739,7 +2740,7 @@
   C.sinsubir = async () => {
     if (RUN) return aviso('Espera: se está guardando.');
     const ops = opsLeer().filter(x => x.estado !== 'nueva'), nube = M.nube && M.nube.sinSubir ? await M.nube.sinSubir().catch(() => []) : [];
-    const ALM = { boards: 'Tablero', tareas: 'Tarea o nota', clients: 'Cliente', files: 'Foto' };
+    const ALM = { boards: 'Tablero', tareas: 'Tarea o nota', clients: 'Cliente', files: 'Foto', campanas: 'Campaña' };
     const fila2 = (t, s, d) => `<div class="campo" style="cursor:default;align-items:flex-start;padding-top:12px;padding-bottom:12px"><span class="v" style="display:block;white-space:normal"><b>${esc(t)}</b><span class="por">${esc(s)}</span></span></div><div class="botones" style="margin:0 0 12px;padding:0 12px">${d}</div>`;
     const h = hoja(`<h2>Sin subir</h2><p class="ex">${esc(plural(ops.length + nube.length, 'cambio no llegó', 'cambios no llegaron'))} a la Mesa.</p>`
       + (ops.length ? `<div class="grupo">${ops.map(op => fila2(opQue(op) + (op.nombre ? ' · ' + op.nombre : ''), opTexto(op, op.valor), `<button type="button" class="btn sua" data-des="${esc(op.id)}">Descartar</button><button type="button" class="btn pri" data-sub="${esc(op.id)}">Subir encima</button>`)).join('')}</div>` : '')

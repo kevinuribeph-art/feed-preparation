@@ -7634,7 +7634,41 @@ ${TK_FUENTES}
   // a change: an object merged over it, or a function that gets a copy and gives it back changed
   const campCambiar = (id, cambio) => campPoner(id, r => r && !r.borrado ? campLimpia(typeof cambio === 'function' ? cambio(JSON.parse(JSON.stringify(r))) || r : { ...r, ...cambio }) : null);
   async function campBorrar(id) { let prev = null; const n = await campPoner(id, r => { if (!r || r.borrado) return null; prev = r; return { id, cliente: r.cliente, borrado: true }; }); return n && prev ? { rec: prev } : null; }
-  const campDevolver = rec => campPoner(rec.id, () => campLimpia(rec));
+  // ⌘Z of a campaign's step (D-392): desde, the record the step left (or that the redo starts from); what changed from it to rec goes
+  // onto the record as it is now, and the rest stays as it is (an import, another tab, the iPhone came after). Without desde (undoing its
+  // creation or its deletion), rec whole; gone in the meantime, a change doesn't bring it back
+  const campIgual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const campConId = l => Array.isArray(l) && l.every(x => x && typeof x === 'object' && !Array.isArray(x) && typeof x.id === 'string');
+  function campSobre(cur, desde, hacia) {
+    if (campIgual(desde, hacia)) return cur;
+    if (campConId(cur) && campConId(desde) && campConId(hacia)) {   // its lists (hitos, grupos, entregables, acciones, creadores): by id
+      const out = cur.slice(), ids = new Set([...desde.map(x => x.id), ...hacia.map(x => x.id)]);
+      for (const id of ids) {
+        const a = desde.find(x => x.id === id), b = hacia.find(x => x.id === id), i = out.findIndex(x => x.id === id);
+        if (campIgual(a, b)) continue;
+        if (!b) { if (i >= 0) out.splice(i, 1); }                                   // the change took it out
+        else if (i < 0) out.splice(Math.min(hacia.indexOf(b), out.length), 0, b);   // it put it (or it's back)
+        else out[i] = a ? campSobre(out[i], a, b) : b;
+      }
+      const en = l => l.map(x => x.id).filter(id => desde.some(x => x.id === id) && hacia.some(x => x.id === id));
+      if (!campIgual(en(desde), en(hacia))) {   // moved: those of both, in its order
+        const pos = new Map(hacia.map((x, i) => [x.id, i])), l = out.filter(x => pos.has(x.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id));
+        let j = 0; for (let i = 0; i < out.length; i++) if (pos.has(out[i].id)) out[i] = l[j++];
+      }
+      return out;
+    }
+    const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    if (obj(cur) && obj(desde) && obj(hacia)) {
+      const out = { ...cur };
+      for (const k of new Set([...Object.keys(desde), ...Object.keys(hacia)])) {
+        if (k === 'at' || campIgual(desde[k], hacia[k])) continue;
+        if (!(k in hacia)) delete out[k]; else out[k] = campSobre(cur[k], desde[k], hacia[k]);
+      }
+      return out;
+    }
+    return hacia;
+  }
+  const campDevolver = (rec, desde) => campPoner(rec.id, cur => !desde ? campLimpia(rec) : !cur || cur.borrado ? null : campLimpia(campSobre(cur, desde, rec)));
   // its anchor to another day (D-391): what goes by D±n moves with it, in one step; what is done or gone past stays on its day
   function campAncla(id, fecha) {
     const f = cobDia(fecha); if (!f) return Promise.resolve(null);
@@ -10706,7 +10740,7 @@ ${TK_FUENTES}
     servicio: servicioDe, esContenido, metricasOk, diaSel, acuRecValido, paqRecValido,
     contCli, sesListas,   // its page without months (D-312)
     // the campaigns (D-391): their records, their dates (D±n from the anchor) and their changes, one at a time
-    camp: { leer: campLeer, esperar: () => campPend, listo: () => !!CAMP, mal: () => campMal, vivas: campVivas, get: id => CAMP && CAMP.get(id), nueva: campNueva, cambiar: campCambiar, borrar: campBorrar, devolver: campDevolver,
+    camp: { leer: campLeer, esperar: () => campPend, listo: () => !!CAMP, mal: () => campMal, vivas: campVivas, get: id => CAMP && CAMP.get(id), nueva: campNueva, cambiar: campCambiar, borrar: campBorrar, devolver: campDevolver, sobre: campSobre,
       ancla: campAncla, fecha: campFecha, tramo: campTramo, terminada: campTerminada, diaMas: campDiaMas, valida: campValida, limpia: campLimpia, avisar: campAvisar, idC: campIdC, hex16: campHex16,
       TIPOS: CA_TIPOS, EST: CA_EST, EST_CR: CA_EST_CR, EST_AC: CA_EST_AC, APS: CA_APS, OCULTOS0: CA_OCULTOS0 },
     ent: { leer: entLeer, esperar: () => entPend, listo: () => !!ENT, vivas: entVivas, get: id => ENT && ENT.get(id), estado: entEstado, propuesta: entPropuesta, nueva: entNueva, cambiar: entCambiar, borrar: entBorrar, devolver: entDevolver, avisar: entAvisar, url: entUrl, listas: entListas, caduca: entCaduca },

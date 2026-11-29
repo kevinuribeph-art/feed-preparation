@@ -80,7 +80,7 @@
   const PLG0 = { tareas: true, clientes: false, avisos: false };
   const st = {
     on: false, filtro: null, modo: 'semana', desp: 0, abiertos: new Set(), plg: { ...PLG0 }, avTareas: false,
-    tcli: null, tsem: 0, tmes: 0, ttodas: false, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
+    tcli: null, tsem: 0, tmes: 0, ttodas: false, hh: null, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
     fila: [1, 2, 5].includes(+lsGet(LS_FILA)) ? +lsGet(LS_FILA) : 2,
     alcance: ['sem', '1m', '2m', '3m'].includes(lsGet(LS_ALC)) ? lsGet(LS_ALC) : '1m',
     vista: ['lista', 'semana', 'mes'].includes(lsGet(LS_VISTA)) ? lsGet(LS_VISTA) : 'lista'
@@ -226,7 +226,7 @@
     }
     if (st.avTareas) for (const k of vivos()) {   // the tasks and the sessions, only with the switch of Avisos (D-180, D-206)
       if ((k.tipo !== 'tarea' && k.tipo !== 'sesion') || !k.fecha) continue;
-      const hechaAntes = k.hecha && X.localDay(k.hecha) < hoy; if (hechaAntes) continue;
+      if (k.hecha && (X.localDay(k.hecha) < hoy || !SALE.has(k.id))) continue;   // done before today, or today (to «Hechas hoy», D-411; just checked, a moment)
       const ses = k.tipo === 'sesion', conH = /^\d{2}:\d{2}$/.test(k.hora || '');   // a task's hour too (D-384)
       const it = { tipo: ses ? 'sesion' : 'tarea', k, clientes: clis(k).filter(cliOk), dia: k.fecha, hora: conH ? k.hora : '', ts: conH ? X.ts(X.madridISO(k.fecha, k.hora)) : utc(k.fecha), hecha: !!k.hecha };   // its time is Madrid's, as the posts'
       // a session the day before and each day it lasts, with its time on its first day; from the day after its end, if not
@@ -514,6 +514,12 @@
   const opcionesCli = (sel, CL) => { const E = esps(), o = c => `<option value="${esc(c.id)}"${sel === c.id ? ' selected' : ''}>${esc(c.name || c.txt)}</option>`;
     return `<option value="">Sin cliente</option>` + (E.length ? `<optgroup label="Mensuales">${CL.map(o).join('')}</optgroup><optgroup label="Esporádicos">${E.map(o).join('')}</optgroup>` : CL.map(o).join('')); };
   const hechaHoy = (k, hoy) => !!k.hecha && I().localDay(k.hecha) >= hoy;
+  // What was done today (D-411): a task or a session marked today leaves the Lista and Avisos (with «Todas», it stays struck out
+  // in its place) for «Hechas hoy · N», a count in the head of Tareas that opens them. Checked in its row, it stays struck out a
+  // moment and goes (SALE: those going, by id). The iPhone's list and a sporadic client's page, the same (the core's)
+  const SALE = new Map(), SALE_MS = 1000;
+  const sigueHoy = (k, hoy) => !hechaHoy(k, hoy) || SALE.has(k.id);   // still in its row: not done today, or just checked
+  const hechasHoy = (hoy, cli) => enLista().filter(k => hechaHoy(k, hoy) && (!cli || conCli(k, cli))).sort((a, b) => String(b.hecha).localeCompare(String(a.hecha)));
   const RANGO = { sem: ['1 semana', '1S'], '1m': ['1 mes', '1M'], '2m': ['2 meses', '2M'], '3m': ['3 meses', '3M'] };
   function alcance(hoy) {                      // back and ahead from today
     if (st.alcance === 'sem') return [addD(hoy, -7), addD(hoy, 7)];
@@ -574,9 +580,9 @@
     let izq = '', barra = '', der = '';
     if (vista === 'lista') {
       const [r0, r1] = pg ? ['0000-01-01', '9999-12-31'] : alcance(hoy), en = d => d >= r0 && d <= r1;
-      // apagado: what is left to do up to the scope and what was done today (struck out until tomorrow); encendido: also what
-      // was done, within the scope. The overdue ones, always (D-180)
-      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? en(k.fecha) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
+      // apagado: what is left to do up to the scope (what was done today goes to «Hechas hoy · N», D-411; just checked, struck out
+      // a moment); encendido: also what was done, within the scope. The overdue ones, always (D-180)
+      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? en(k.fecha) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
       barra = `<span class="pp-tsw"><div class="seg pp-rg" role="group" aria-label="Hasta dónde">${Object.keys(RANGO).map(k => `<button type="button" class="${st.alcance === k ? 'on' : ''}" data-pp="alcance" data-r="${k}" aria-pressed="${st.alcance === k}" title="${RANGO[k][0]} atrás y adelante">${RANGO[k][1]}</button>`).join('')}</div>${sw}</span>`;
       // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante» up to the
       // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
@@ -587,7 +593,7 @@
         + (G.hoy.length || G.man.length ? grupo('hoy', 'Hoy', G.hoy.length ? sinH(G.hoy) : null, (G.hoy.length ? filas(G.hoy, 'hoy') : '<p class="pp-nada">Nada para hoy</p>') + (G.man.length ? `<p class="pp-sub pp-tsub">Mañana <span>${sinH(G.man)}</span></p>${filas(G.man, 'man')}` : '')) : '')
         + (G.despues.length ? grupo('despues', 'Más adelante', sinH(G.despues), filas(G.despues, 'despues')) : '')
         || `<p class="pp-orden">${l.some(k => k.fecha) ? 'Nada con fecha aquí' : 'Ninguna con fecha'}</p>`;
-      const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || hechaHoy(k, hoy))));
+      const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || (hechaHoy(k, hoy) && SALE.has(k.id)))));
       if (sinV.length) der = `<div class="pp-sinf"><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
     } else {
       DIA_V.clear();   // only the days of this drawing
@@ -679,7 +685,7 @@
     const pl = st.plg, cols = Math.max(1, Math.min(st.fila, R.filas.length || 1, caben()));
     const nTar = enLista().filter(k => !k.hecha).length, nAv = R.cifras.pasado + R.cifras.hoy + R.cifras.man + R.cifras.espera + R.cifras.falta + (M.nube && M.nube.avisosN ? M.nube.avisosN() : 0), nE = esps().length;
     const P = [
-      { k: 'tareas', t: 'Tareas', n: nTar, cls: 'pp-tareas', extra: segVista, html: () => tareasHTML(R) },
+      { k: 'tareas', t: 'Tareas', n: nTar, cls: 'pp-tareas', extra: () => `<span class="pp-phd">${st.vista === 'lista' ? hhHTML(R.hoy, st.tcli, 'pp') : ''}${segVista()}</span>`, html: () => tareasHTML(R) },   // «Hechas hoy · N» (D-411)
       { k: 'clientes', t: 'Clientes', n: R.filas.length, sinN: true, cls: 'pp-clientes', extra: segFila, tras: () => segCli(R.filas.length, nE), medio: ingresos,
         html: () => st.cvista === 'esporadicos' ? espHTML(Math.max(1, Math.min(st.fila, nE || 1, caben())))
           : R.filas.length ? `<div class="pp-pc"><div class="pp-bcab" style="--cols:${cols}" aria-hidden="true">${Array.from({ length: cols }, () => cabDias(R)).join('')}</div><div class="pp-bgrid${cols > 2 || (anchoClientes() - (cols - 1) * 8) / cols < 380 ? ' estrecha' : ''}" style="--cols:${cols}">${((h, nc) => R.filas.map(f => bloque(f, R, h, nc)).join(''))(conCob(R.filas.map(f => f.c.id)), M.campanasUI && M.campanasUI.enBloque ? Math.max(0, ...R.filas.map(f => M.campanasUI.enBloque(f.c.id))) : 0)}</div></div>` : '<div class="pp-pc"><p class="pp-orden">Sin clientes</p></div>' },
@@ -698,6 +704,7 @@
   function pintar(R0) {
     if (!st.on || !page || !D) { if (CARD && CARD.tablero) pintarCard(); return; }   // a session's sheet over the board (D-219)
     R = R0 || calcular(D);
+    if (SALEN.size) hhCorta();   // a row folding as it goes (D-411): whole again before the page is drawn in place
     if (st.esp && !espDe(st.esp)) { st.esp = null; ssSet(SS_ESP, null); }   // gone (deleted, passed, another tab): its list
     if (st.camp && EXT.camp && EXT.camp.listo() && !EXT.camp.existe(st.camp)) {   // a campaign gone (eliminated, another tab): where it was opened from, its board too
       const de = st.campDe; if (de && (de.t === 'tablero' || de.t === 'cont')) { salirCamp(false); return; }
@@ -766,7 +773,7 @@
     const X = I(), root = X && X.root && X.root(); if (!root || !X.shellReady() || root.classList.contains('client')) return false;
     if (M.libre && M.libre.abierto && M.libre.abierto()) return false;   // the editor covers the mesa: it is closed with its own buttons
     if (M.diseno && M.diseno.abierto && M.diseno.abierto()) return false;
-    if (!st.on) st.nHechas = false;   // «Hechas», folded at each visit (D-385)
+    if (!st.on) { st.nHechas = false; st.hh = null; }   // «Hechas», folded at each visit (D-385); «Hechas hoy», closed (D-411)
     const det = root.querySelector('.detail'); if (det && !det.hidden && X.closeDetail) X.closeDetail();
     if (CARD && CARD.tablero) cerrarCard();    // a session's sheet over the board (D-219)
     // each visit starts the same (D-180): Clientes and Avisos open, the tasks out of Avisos, no figure chosen; Tareas as this tab
@@ -827,9 +834,11 @@
   const ordenMovil = (a, b) => ORD_MV[a.grupo] - ORD_MV[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || ''));
   function listaMovil() {
     const X = I(), hoy = X.hoy(), venc = k => !k.hecha && !!k.fecha && ultDia(k) < hoy;
-    const l = [...enLista().filter(k => venc(k) || !k.hecha || hechaHoy(k, hoy)), ...notas()];
+    const l = [...enLista().filter(k => venc(k) || !k.hecha), ...notas()];   // what was done today, apart (hechasHoy, D-411)
     return l.map(k => itemMovil(k, hoy)).sort(ordenMovil);
   }
+  // «Hechas hoy · N» of the iPhone's Tareas (D-411): the tasks and sessions done today, the latest first
+  const hechasHoyMovil = () => { const hoy = I().hoy(); return hechasHoy(hoy).map(k => itemMovil(k, hoy)); };
   // «Notas · N» of the iPhone's Tareas (D-386): the notes with their client, and «Hechas · N» apart, the newest first (D-385)
   const notasMovil = () => { const hoy = I().hoy(); return { notas: notas().map(k => itemMovil(k, hoy)), hechas: notasHechas().map(k => itemMovil(k, hoy)) }; };
   // a sporadic client's page, from one place (D-386): the Mac's (sesiones.js) and the iPhone's draw what this gives. Its agenda
@@ -859,7 +868,8 @@
     const C = I().cob, h = d.hoy, ses = k => ({ id: k.id, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.hora || '', reunion: esReunion(k), tramo: k.fecha ? tramo(k) : '' });
     return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, desdeTxt: espDesde(d.e), hoy: h,
       agenda: { proximas: d.agenda.proximas.map(ses), sinFecha: d.agenda.sinFecha.map(ses), pasadas: d.agenda.pasadas.map(ses) },
-      tareas: d.tareas.map(k => itemMovil(k, h)).sort(ordenMovil), notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),
+      tareas: d.tareas.filter(k => !hechaHoy(k, h)).map(k => itemMovil(k, h)).sort(ordenMovil), hechasHoy: d.tareas.filter(k => hechaHoy(k, h)).sort((a, b) => String(b.hecha).localeCompare(String(a.hecha))).map(k => itemMovil(k, h)),   // what it did today, apart (D-411)
+      notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),
       cobros: { n: d.cobros.n, mal: d.cobros.mal, cobrado: C ? C.eur(d.cobros.cobrado) : '', pendiente: C ? C.eur(d.cobros.pendiente) : '', hayPendiente: d.cobros.pendiente > 0,
         // each invoice with the words of its table (cobros.js)
         facturas: C ? d.cobros.facturas.map(r => { const s = C.estado(r, h); return { id: r.id, nombre: C.nombre(r, h), factura: r.factura || '', importe: C.impTxt(r), estado: s.k, dias: s.dias || 0, estadoTxt: s.k === 'cobrada' ? 'Cobrada' : s.k === 'retrasada' ? `Retrasada ${s.dias} día${s.dias === 1 ? '' : 's'}` : s.k === 'pendiente' ? 'Pendiente' : 'Sin emitir' }; }) : [] } };
@@ -1236,7 +1246,7 @@
   // ---------- a sporadic client's page (lote 5 de la 4.55, D-377): in the place of the page, «‹ Esporádicos» back; a card opened
   // from it (a session, a task, a note) is over it and, closed, the page is there; this tab remembers it ----------
   function abrirEsp(id, o = {}) {
-    st.espVc = null; st.nHechas = false;   // «Hechas», folded at each visit (D-385)   // another sporadic client's page: Kevin's view (D-378)
+    st.espVc = null; st.nHechas = false; st.hh = null;   // «Hechas», folded at each visit (D-385); «Hechas hoy», closed (D-411)   // another sporadic client's page: Kevin's view (D-378)
     if (!espDe(id) || !EXT.ficha || !EXT.ficha.pagina) return false;
     if (!st.on && !abrir()) return false;
     cerrarMenu(); if (CARD) { if (CARD.ed) guardarCard(); quitarCard(); }
@@ -1291,7 +1301,7 @@
   }
   function campVuelta() { const de = st.campDe; st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); if (de && de.t === 'esp' && de.id && espDe(de.id)) { st.esp = de.id; ssSet(SS_ESP, de.id); } }
   function salirEsp(foco = true) {
-    st.espVc = null; st.nHechas = false;   // its «Vista cliente» goes with it (D-378); «Hechas», folded (D-385)
+    st.espVc = null; st.nHechas = false; st.hh = null;   // its «Vista cliente» goes with it (D-378); «Hechas», folded (D-385); «Hechas hoy», closed (D-411)
     const id = st.esp; if (!id) return;
     st.esp = null; ssSet(SS_ESP, null); page.scrollTop = 0; pintar();
     const b = foco && page.querySelector(`[data-pp="esp"][data-id="${CSS.escape(id)}"]`); if (b) b.focus({ preventScroll: false });   // back on its block
@@ -1569,9 +1579,10 @@
     if (e.detail >= 2 && !CARD && Date.now() - cerradaT < DBL + 200) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of the double click that closed a card: never on what was under it (D-209)
     if (st.on && e.target.closest('.tabs [data-act="client"]')) { if (e.target.closest('[data-act="client"]') && e.target.closest('[data-act="client"]').dataset.id === X.curClient) cerrar(); return; }   // another client: its tab opens it (and M.openClient closes the page)
     if (CARD && enCard(e.target)) { clicCard(e); return; }
+    if (st.hh && st.on && !e.target.closest('.pp-hhw')) { st.hh = null; pintar(); }   // a click outside «Hechas hoy» closes it, and does what it does (D-411)
     // a task or a note in small: a click opens it big (D-182); its checkbox and its photo, as before
     const it = st.on && page && page.contains(e.target) && !e.target.closest('.pp-ck, [data-pp="foto"], [data-pp="reprog"], [data-pp="tn-ojo"]') && e.target.closest('[data-tid]:not([data-tid="nueva"]), [data-nid]');
-    if (it && TK.has(it.dataset.tid || it.dataset.nid)) { abrirCard(it.dataset.tid || it.dataset.nid); return; }
+    if (it && TK.has(it.dataset.tid || it.dataset.nid)) { const hh = !!it.closest('.pp-hh'); abrirCard(it.dataset.tid || it.dataset.nid); if (hh) { st.hh = null; pintar(); } return; }
     // the empty part of a day in Semana or Mes, or its «N más»: all of that day in its window (D-390)
     const dia = st.on && page && page.contains(e.target) && e.target.closest('.pp-sd[data-day], .pp-md[data-day]');
     if (dia && !e.target.closest('[data-pp], input, button, a')) {
@@ -1595,6 +1606,7 @@
     if (k === 'plegar') { st.plg[a.dataset.p] = !st.plg[a.dataset.p]; if (a.dataset.p === 'tareas') ssSet(SS_TAREAS, st.plg.tareas ? '1' : '0'); pintar(); const b = page.querySelector(`[data-pp="plegar"][data-p="${a.dataset.p}"]`); if (b) b.focus({ preventScroll: true }); return; }
     if (k === 'fila') { st.fila = +a.dataset.n; lsSet(LS_FILA, String(st.fila)); pintar(); return; }
     if (k === 'tvista') { st.vista = a.dataset.v; lsSet(LS_VISTA, st.vista); pintar(); return; }
+    if (k === 'hhoy') { const de = a.dataset.c; st.hh = st.hh === de ? null : de; pintar(); const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`); if (b) b.focus({ preventScroll: true }); return; }   // D-411
     if (k === 'nhechas') { st.nHechas = !st.nHechas; pintar(); const b = page.querySelector('[data-pp="nhechas"]'); if (b) b.focus({ preventScroll: true }); return; }   // D-385
     if (k === 'alcance') { st.alcance = a.dataset.r; lsSet(LS_ALC, st.alcance); pintar(); return; }
     if (k === 'tnav') { if (st.vista === 'semana') st.tsem += +a.dataset.d; else st.tmes += +a.dataset.d; pintar(); return; }
@@ -1678,7 +1690,11 @@
     // «Fecha» and «Cliente» of «Nueva tarea»: only the field changes (the mesa's control is still finishing its gesture)
     if (t.matches('.pp-nfecha')) { st.nueva.fecha = t.value || ''; st.nueva.hora = t.value && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; if (!st.nueva.hora) delete t.dataset.hora; camposNueva(); return; }
     if (t.matches('.pp-ncli')) { st.nueva.cliente = t.value || ''; camposNueva(); return; }
-    if (t.matches('[data-pp="ck"]')) { marcar(t.dataset.id, t.checked).then(() => pintar()); return; }
+    if (t.matches('[data-pp="ck"]')) {
+      const id = t.dataset.id;   // checked in its row: struck out a moment, then to «Hechas hoy» (with «Todas» it stays where it is) (D-411)
+      if (!t.checked) hhQueda(id); else if (t.closest('.pp-tg, .pp-av') && !(st.ttodas && !t.closest('.pp-ep'))) hhSale(id);
+      marcar(id, t.checked).then(() => pintar()); return;
+    }
     if (t.matches('[data-pp="csck"]')) {       // a subtask (D-183): the last one marks the task, as one step of ⌘Z (D-380)
       const f = t.closest('.pp-csub'); if (f) f.classList.toggle('hecha', t.checked);
       if (CARD && CARD.ed) { barraEd(); guardarCard(false); return; }
@@ -1688,6 +1704,10 @@
   }
   function alTeclear(e) {
     if (!(st.on && page) && !(CARD && CARD.tablero)) return;
+    if (e.key === 'Escape' && st.hh && st.on && !CARD && !menu) {   // «Hechas hoy» closes, the focus back on its count (D-411)
+      e.preventDefault(); e.stopPropagation(); const de = st.hh; st.hh = null; pintar();
+      const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`); if (b) b.focus({ preventScroll: true }); return;
+    }
     if (st.camp && !CARD && EXT.camp && EXT.camp.tecla && EXT.camp.tecla(e)) return;   // a campaign's page: what is being written in it (D-392)
     if (st.esp && !CARD && EXT.ficha && EXT.ficha.pagTecla && EXT.ficha.pagTecla(e)) return;   // its name being written (D-377)
     if (e.key === 'Escape' && M.cobrosUI && M.cobrosUI.escCampo && M.cobrosUI.escCampo(e)) return;   // a payment's field changed: back to what is saved (D-234)
@@ -1734,6 +1754,32 @@
     clearTimeout(cardT); cardT = setTimeout(() => guardarCard(false), 400);
   }
   // «Hechas · N» at the end of a row of notes (D-385): folded in this visit; open, the notes done after it, dimmed
+  // «Hechas hoy · N» (D-411): the visto and how many, in the head of Tareas (its Lista) and of a sporadic client's page (de: 'pp' or
+  // its id); a click opens them in a small window under it, each with its checkbox (unchecked, back to its group) and its text (its
+  // card). Nothing done today, nothing
+  function hhHTML(hoy, cli, de) {
+    const l = hechasHoy(hoy, cli); if (!l.length) { if (st.hh === de) st.hh = null; return ''; }
+    const ab = st.hh === de, n = l.length, X = I();
+    const fila = k => `<div class="pp-hhf${k.tipo === 'sesion' ? ' ses' : ''}" data-tid="${esc(k.id)}"><input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}" checked aria-label="Hecha"><span class="pp-hht" data-pp="tver" data-id="${esc(k.id)}" tabindex="0" role="button">${esc(k.txt)}</span>${cli ? '' : `<span class="pp-hha">${avatarN(clis(k).filter(cliOk))}</span>`}<span class="pp-hhh">${esc(X.localTime(k.hecha))}</span></div>`;
+    return `<span class="pp-hhw"><button type="button" class="pp-hhb" data-pp="hhoy" data-c="${esc(de)}" aria-expanded="${ab}" aria-haspopup="dialog" title="${ab ? 'Plegar' : 'Ver'} lo hecho hoy" aria-label="Hechas hoy: ${n}">${ICO.hecho}<span>${n}</span></button>`
+      + (ab ? `<div class="pp-hh" role="dialog" aria-label="Hechas hoy"><p class="pp-hhc">Hechas hoy <span>${n}</span></p><div class="pp-hhl">${l.map(fila).join('')}</div></div>` : '') + `</span>`;
+  }
+  // checked in its row (the Lista, Avisos, a sporadic client's page): struck out a moment, then it goes, folding (at once with
+  // «reducir movimiento»); unchecked or undone meanwhile, it stays (D-411)
+  function hhSale(id) { clearTimeout(SALE.get(id)); SALE.set(id, setTimeout(() => hhIrse(id), SALE_MS)); }
+  function hhQueda(id) { clearTimeout(SALE.get(id)); SALE.delete(id); }
+  const SALEN = new Set();   // the rows folding as they go: a drawing meanwhile never reuses one half folded (morfar keeps nodes)
+  function hhCorta() { for (const el of SALEN) { for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } SALEN.clear(); }
+  function hhIrse(id) {
+    let hecho = false;
+    const els = [], fin = () => { if (hecho) return; hecho = true; SALE.delete(id); for (const el of els) { SALEN.delete(el); for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } pintar(); };
+    const r = TK.get(id), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto) els.push(...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"], .pp-av[data-tid="${CSS.escape(id)}"]`));
+    if (!els.length) { fin(); return; }
+    const cs = getComputedStyle(page), dm = cs.getPropertyValue('--d-m').trim(), ms = (/ms$/.test(dm) ? parseFloat(dm) : parseFloat(dm) * 1000) || 320, ease = cs.getPropertyValue('--ease-m').trim() || 'ease-out';
+    for (const el of els) { SALEN.add(el); el.style.overflow = 'hidden'; el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: ms, easing: ease, fill: 'forwards' }); }
+    setTimeout(fin, ms + 20);
+  }
   function hechasHTML(l, nota) {
     if (!l.length) return '';
     return `<button type="button" class="pp-nhb" data-pp="nhechas" aria-expanded="${!!st.nHechas}" title="${st.nHechas ? 'Plegar las notas hechas' : 'Ver las notas hechas'}">${ICO.chev}Hechas <span>${l.length}</span></button>${st.nHechas ? l.map(nota).join('') : ''}`;
@@ -1884,7 +1930,7 @@
     ojoTN, verTN, espCli,   // D-378
     espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
-    EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, vivos, opcionesCli, diaHora, tramo, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
+    EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, opcionesCli, diaHora, tramo, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
     leer,   // the boards and the tasks, read (the iPhone's campaign, D-394): {CL, boards}
@@ -1919,6 +1965,7 @@
     datos: async o => { const d = await leer(); if (!o) return calcular(d); const g = Object.fromEntries(Object.keys(o).map(k => [k, st[k]])); Object.assign(st, o); try { return calcular(d); } finally { Object.assign(st, g); } },
     lista: async () => { await cargarTK(); return listaMovil(); },
     notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
+    hechasHoy: async () => { await cargarTK(); return hechasHoyMovil(); },   // D-411
     esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
     esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)
     valor: async id => { await cargarTK(); const r = TK.get(id); return r && !r._b ? copia(r) : null; },
@@ -2178,6 +2225,24 @@
 #mesa .pp-nhb{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease)}
 #mesa .pp-nhb:hover{background:var(--bg-2);color:var(--ink-2)}#mesa .pp-nhb span{font-weight:400}
 #mesa .pp-nhb svg{width:14px;height:14px;transform:rotate(-90deg);transition:transform var(--d-m) var(--ease-m)}#mesa .pp-nhb[aria-expanded="true"] svg{transform:none}
+/* «Hechas hoy · N» (D-411): its count beside «Lista · Semana · Mes», and what was done today in a small window under it */
+#mesa .pp-phd{display:inline-flex;align-items:center;gap:8px;min-width:0}
+#mesa .pp-hhw{position:relative;display:inline-flex}
+#mesa .pp-hhb{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
+#mesa .pp-hhb:hover{background:var(--bg-3);color:var(--ink-2)}#mesa .pp-hhb[aria-expanded="true"]{background:var(--bg-3);color:var(--ink)}
+#mesa .pp-hhb svg{width:14px;height:14px}
+#mesa .pp-hhb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#mesa .pp-hh{position:absolute;top:calc(100% + 6px);right:0;z-index:6;width:300px;max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
+@keyframes pp-hh-in{from{opacity:0;transform:scale(.97)}}
+@media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}}
+#mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute)}
+#mesa .pp-hhl{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px}
+#mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}
+#mesa .pp-hhf:hover{background:var(--cx-hov)}
+#mesa .pp-hht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:line-through;color:var(--mute);cursor:pointer;outline:none}
+#mesa .pp-hht:focus-visible{border-radius:var(--r-xs);box-shadow:0 0 0 2px var(--focus)}
+#mesa .pp-hha{display:inline-flex}#mesa .pp-hha:empty{display:none}
+#mesa .pp-hhh{font-size:11.5px;color:var(--mute);white-space:nowrap}
 #mesa .pp-pt.hecha .pp-el.hecha .pp-et{color:var(--mute)}
 #mesa .pp-pt.hecha{--pp-tinta:var(--mute);--pp-marca:var(--mute);--pp-raya:var(--line);background:var(--panel-2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
 #mesa .pp-ncampo .pp-hsuf:not(:empty){margin-left:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;align-self:center}#mesa .pp-pt.hecha:hover{box-shadow:inset 0 0 0 1px var(--line)}

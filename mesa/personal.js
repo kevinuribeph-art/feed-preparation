@@ -1715,7 +1715,8 @@
       if (!e.shiftKey && CARD && CARD.cmdVolver && t && t.matches && t.matches('[data-pp="ct"]') && !t.textContent.trim()) { e.preventDefault(); e.stopImmediatePropagation(); volverDeTarea(); return; }
       if (!e.shiftKey && CARD && CARD.subPend && t && t.matches && t.matches('.pp-cst') && CARD.subPend.f.contains(t) && t.value === CARD.subPend.v) { e.preventDefault(); e.stopImmediatePropagation(); deshacerSub(); return; }
       const det = I().root().querySelector('.detail');
-      const sinTxt = M.controles && M.controles.sinTeclear && M.controles.sinTeclear(t);   // a date or time just chosen: undone at once (D-397)
+      // a date or time just chosen in a card or a sheet (a step): undone at once (D-397); «Nueva tarea»'s isn't a step
+      const sinTxt = enCard(t) && M.controles && M.controles.sinTeclear && M.controles.sinTeclear(t);
       if ((t && (t.isContentEditable || (t.tagName === 'INPUT' && /^(text|search|)$/.test(t.type || '') && !sinTxt) || t.tagName === 'TEXTAREA')) || (det && !det.hidden)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (CARD && CARD.tablero) { const L = e.shiftKey ? H.r : H.u, p = L[L.length - 1]; if (CARD.vc || !p || !p.some(x => x.id === CARD.id || /^(material|preguntas)$/.test((x.antes || x.despues || {}).tipo || ''))) return; }   // over the board: never a step of the hidden page

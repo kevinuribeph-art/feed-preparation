@@ -6431,9 +6431,10 @@ ${TK_FUENTES}
       // ⌘Z / ⇧⌘Z (Ctrl on other systems): undo/redo in the mesa — not while writing in Contexto/Nota (the text field
       // undoes its own typing) nor with a dialog open; the date/time fields and the zoom do use it
       if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === 'z') {
-        const writing = e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|search|email|url|tel|password|)$/.test(e.target.type || '')))
-          && !(M.controles && M.controles.sinTeclear && M.controles.sinTeclear(e.target));   // a date or time just chosen: undone at once (D-397)
         const dlg = open && root.querySelector('.detail').dataset.dlg;
+        // a post's date or time just chosen (a step): undone at once (D-397); in a dialog (Reprogramar) choosing isn't a step yet
+        const writing = e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|search|email|url|tel|password|)$/.test(e.target.type || '')))
+          && !(!dlg && M.controles && M.controles.sinTeclear && M.controles.sinTeclear(e.target));
         if (writing || e.target.isContentEditable || (dlg && dlg !== 'venc') || drag || root.classList.contains('client')) return;   // not in «Vista cliente» (D-095); in the vencidas' window it does: its actions are steps (D-120)
         e.preventDefault();
         if (dibujoZ && dibujoZ.b && dibujoZ.b !== S) dibujoZ = null;   // pressed on another board: it acts here now (D-176)

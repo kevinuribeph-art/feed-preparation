@@ -29628,16 +29628,16 @@
     const ch = await hasta(() => q(sel), 3000, sel); ch.scrollIntoView({ block: 'center' }); await espera(30);
     const r = ch.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
     puntero('pointerdown', ch, x0, y0); puntero('pointermove', D, x0 + 9, y0 + 9); await espera(80);
-    const zonas = qa('.pp-tareas [data-dz]').map(e => e.dataset.dz), vacios = qa('.pp-tareas .pp-dzv').length, fantasma0 = !!q('.cghost');
+    const zonas = qa('.pp-tareas [data-dz]').map(e => e.dataset.dz), vacios = qa('.pp-tareas .pp-dzv').length, fantasma0 = !!q('.cghost'), hh = !!q('.pp-tareas .pp-hh');
     const z = q(`.pp-tareas [data-dz="${dz}"]`);
-    if (!z) { puntero('pointerup', D, x0 + 9, y0 + 9); await espera(60); return { marca: null, zonas, vacios, fantasma: fantasma0 }; }
+    if (!z) { puntero('pointerup', D, x0 + 9, y0 + 9); await espera(60); return { marca: null, zonas, vacios, fantasma: fantasma0, hh }; }
     z.scrollIntoView({ block: 'nearest' }); await espera(20);
     const rz = z.getBoundingClientRect(), x = rz.left + Math.min(60, rz.width / 2), y = rz.top + Math.min(10, rz.height / 2);
     puntero('pointermove', D, x, y); await espera(20);
     const marca = z.className, fantasma = !!q('.cghost');
     if (o.esc) { tecla('Escape'); await espera(40); puntero('pointerup', D, x, y); }
     else puntero('pointerup', D, x, y);
-    await espera(180); return { marca, zonas, vacios, fantasma };
+    await espera(180); return { marca, zonas, vacios, fantasma, hh };
   }
 
   prueba('XC1', 'Tareas · hechas hoy (D-411): marcada en la Lista, la fila se queda tachada un momento y se va; un contador con el visto de Lucide en la cabecera de Tareas (solo en Lista) abre las hechas de hoy, y desmarcar una ahí la devuelve a su grupo; ⌘Z la devuelve; las de ayer no cuentan; «Sin fecha» igual; con el filtro de cliente cuenta las suyas; con «Todas», tachadas en su sitio; Semana y Mes, atenuadas en su día', async () => {
@@ -29886,7 +29886,7 @@
       await M.personal.render(); xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana otra vez');
       const f0 = (await caRec(c.id)).fecha;
       const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${c.id}"]`, 'man', { esc: true });
-      ok(m.zonas.includes('man') && !q('.pp-tareas .pp-hh'), 'el arrastre no cierra la ventana');
+      ok(m.zonas.includes('man') && !m.hh, 'el arrastre no cierra la ventana');
       igual((await caRec(c.id)).fecha, f0, 'Esc con la ventana abierta no cancela el arrastre');
       // la vencida, su momento en «Se ha pasado»
       await M.personal.render(); taFila(v.id).querySelector('.pp-ck').click(); await espera(300);
@@ -29919,7 +29919,46 @@
     } finally { await sinTareas(); }
   });
 
-  prueba('XC9', 'Arreglos de la revisión del lote 3 (D-411 a D-413): en la página de un esporádico «Hechas hoy» cuenta sus tareas, no sus sesiones; la ventana va fija bajo su contador y cabe en pantalla; ida y vuelta nota ↔ tarea con casillas en los detalles, igual; la copia de una nota va fija; al pasar sobre «Hoy» no se marca «Mañana»; las filas no responden al ratón mientras dura', async () => {
+  prueba('XC11', 'Arreglos de la segunda ronda del lote 3 (D-411, D-413): Enter en una de «Hechas hoy» abre su tarjeta y cierra la ventana; con un cliente en el filtro las horas de la ventana van alineadas; con «Todas», marcada en Avisos, su fila de la Lista no se pliega; una nota-lista con casillas en varios bloques pasa a tarea con todas sus subtareas; el aviso de una nota con cliente dice su nombre tal cual; el iPhone no enseña las fotos de una nota; si el cliente filtrado se queda sin tareas, el contador sale igual', async () => {
+    relojEn('2026-11-10T10:00:00+01:00');
+    try {
+      await tablero([pub(1, 'Foto', 20)]); await sinTareas();
+      for (const [id, txt] of [['xc11esp', 'Alba & Roca XC11'], ['xc11b', 'Segundo XC11']]) await M.personal._p.hacer([{ id, despues: { id, tipo: 'esporadico', txt, creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]);
+      const a = await M.personal.tarea({ txt: 'Hecha XC11', fecha: '2026-11-10', cliente: CLIENTE }); await M.personal.hecha(a.id);
+      const b = await M.personal.tarea({ txt: 'Otra hecha XC11', fecha: '2026-11-10', cliente: CLIENTE }); await M.personal.hecha(b.id);
+      await taAbrir({ tcli: CLIENTE });
+      xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana');
+      const hs = qa('.pp-tareas .pp-hh .pp-hhh').map(e => Math.round(e.getBoundingClientRect().right));
+      ok(hs.length === 2 && hs[0] === hs[1] && qa('.pp-tareas .pp-hh .pp-hhf').every(f => f.children.length === 4), 'con el filtro, las horas no alinean: ' + json(hs));
+      const tv = q(`.pp-tareas .pp-hh [data-tid="${a.id}"] [data-pp="tver"]`); tv.focus(); tv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
+      ok(q('.pp-card') && !q('.pp-tareas .pp-hh'), 'Enter no abre su tarjeta o no cierra la ventana');
+      M.personal._p.cerrarCard(true); await espera(100);
+      // con «Todas», marcada en Avisos, su fila de la Lista no se pliega
+      const c = await M.personal.tarea({ txt: 'Por marcar XC11', fecha: '2026-11-10' });
+      await M.personal.set({ tcli: null, avTareas: true, ttodas: true }); await M.personal.render();
+      q(`.pp-avisos .pp-av[data-tid="${c.id}"] .pp-ck`).click(); await espera(1150);
+      const f = taFila(c.id); ok(f && !f.getAnimations().length && f.getBoundingClientRect().height > 20, 'con «Todas», su fila de la Lista se pliega');
+      await espera(500); await M.personal.set({ avTareas: false, ttodas: false }); await M.personal.render();
+      // una nota-lista en varios bloques
+      const n = await M.personal.tarea({ tipo: 'nota', txt: 'Viaje XC11\n[] pasaporte\n[] cargador\n\n[] taxi' });
+      await M.personal.render(); await xcArrastra(`.pp-tareas .pp-pn [data-nid="${n.id}"]`, 'man');
+      igual(((await caRec(n.id)).subtareas || []).map(x => x.txt), ['pasaporte', 'cargador', 'taxi'], 'sus casillas, todas subtareas');
+      // el aviso con el nombre tal cual
+      const e = await M.personal.tarea({ txt: 'Del esporádico XC11', fecha: '2026-11-12', cliente: 'xc11esp' });
+      M._in.clearToasts(); await M.personal.render(); await xcArrastra(`.pp-tareas .pp-tk[data-tid="${e.id}"]`, 'notas');
+      ok(toastCon(/es ahora una nota de Alba & Roca XC11\./) && !toastCon(/&amp;/), 'el aviso con el nombre escapado: ' + qa('.toasts .toast').map(t => t.textContent).join(' | '));
+      // el iPhone no enseña las fotos de una nota
+      const r0 = await caRec(e.id); await M._in.idbPut('tareas', e.id, { ...r0, fotos: [{ id: 'tfxc11', w: 10, h: 10 }] }); M.personal._test.olvidar();
+      const it = (await M.personal.lista()).find(x => x.id === e.id); ok(it && it.fotos === 0, 'el iPhone enseña las fotos de una nota: ' + json(it && it.fotos));
+      // el cliente filtrado se queda sin tareas: el contador sale igual
+      const solo = await M.personal.tarea({ txt: 'Sola XC11', fecha: '2026-11-12', cliente: 'xc11b' }), libre = await M.personal.tarea({ txt: 'Libre XC11', fecha: '2026-11-10' }); await M.personal.hecha(libre.id);
+      await M.personal.set({ tcli: 'xc11b' }); await M.personal.render(); igual(M.personal._p.st.tcli, 'xc11b', 'el filtro del segundo');
+      await M.personal.borrar(solo.id); await M.personal.render();
+      ok(xcCont() && xcNum() >= 1, 'sin tareas del cliente filtrado, no sale el contador');
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false, avTareas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('XC9', 'Arreglos de la revisión del lote 3 (D-411 a D-413): en la página de un esporádico «Hechas hoy» cuenta sus tareas, no sus sesiones; la ventana va fija bajo su contador y cabe en pantalla; ida y vuelta nota ↔ tarea con casillas en los detalles (vuelven como subtareas); la copia de una nota va fija; al pasar sobre «Hoy» no se marca «Mañana»; las filas no responden al ratón mientras dura', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
     try {
       await epListo();
@@ -29941,14 +29980,14 @@
       const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${t.id}"]`, 'hoy');
       ok(!q('.pp-tareas .pp-tman.pp-dropd') && /pp-dropd/.test(m.marca || ''), 'sobre «Hoy» se marca también «Mañana» o no se marca «Hoy»');
       await xcArrastra(`.pp-tareas .pp-tk[data-tid="${t.id}"]`, 'notas');
-      let r = await caRec(t.id); igual(r.txt, 'Ida y vuelta XC9\nLuz\n[] Comprar pilas\n\n[] Cargar', 'la nota');
+      let r = await caRec(t.id); igual(r.txt, 'Ida y vuelta XC9\nLuz\n[] Comprar pilas\n[] Cargar', 'la nota');
       // la copia de una nota, fija; las filas, sin ratón
       const pt = await hasta(() => q(`.pp-tareas .pp-pn [data-nid="${t.id}"]`), 2000, 'la nota');
       const rp = pt.getBoundingClientRect(); puntero('pointerdown', pt, rp.left + 20, rp.top + 20); puntero('pointermove', D, rp.left + 30, rp.top + 32); await espera(80);
-      const g = q('.cghost'), fila = q('.pp-tareas .pp-tk');
-      ok(g && W.getComputedStyle(g).position === 'fixed' && (!fila || W.getComputedStyle(fila).pointerEvents === 'none'), 'la copia de la nota no va fija o las filas responden: ' + json([g && W.getComputedStyle(g).position, fila && W.getComputedStyle(fila).pointerEvents]));
-      const z = q('.pp-tareas [data-dz="hoy"]'), rz = z.getBoundingClientRect(); puntero('pointermove', D, rz.left + 40, rz.top + 8); puntero('pointerup', D, rz.left + 40, rz.top + 8); await espera(200);
-      r = await caRec(t.id); ok(r.tipo === 'tarea' && r.detalles === 'Luz\n[] Comprar pilas' && (r.subtareas || []).map(x => x.txt).join() === 'Cargar', 'de vuelta no queda igual: ' + json(r));
+      const g = q('.cghost'), fila = q('.pp-tareas .pp-tk'), mid = [g && W.getComputedStyle(g).position, fila && W.getComputedStyle(fila).pointerEvents];
+      const z = q('.pp-tareas [data-dz="hoy"]'), rz = z ? z.getBoundingClientRect() : { left: 0, top: 0 }; puntero('pointermove', D, rz.left + 40, rz.top + 8); puntero('pointerup', D, rz.left + 40, rz.top + 8); await espera(200);   // let go before checking: a failure leaves no drag half done
+      ok(mid[0] === 'fixed' && (!fila || mid[1] === 'none'), 'la copia de la nota no va fija o las filas responden: ' + json(mid));
+      r = await caRec(t.id); ok(r.tipo === 'tarea' && r.detalles === 'Luz' && (r.subtareas || []).map(x => x.txt).join() === 'Comprar pilas,Cargar', 'de vuelta, sus casillas no son subtareas: ' + json(r));   // las casillas escritas en sus detalles vuelven como subtareas (D-413)
     } finally { await epFin(); }
   });
 

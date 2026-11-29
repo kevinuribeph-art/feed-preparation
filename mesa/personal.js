@@ -971,7 +971,6 @@
     const l = [String(x.txt || '').trim()], d = String(x.detalles || '').replace(/^\s*\n|\s+$/g, '');
     const subs = (x.subtareas || []).filter(y => String(y.txt || '').trim());
     if (d) l.push(d);
-    if (d && subs.length && /^\[[xX ]?\]\s/.test(d.split('\n').pop())) l.push('');   // details ending in checkboxes: a blank line before the subtasks, so they come back as they were
     for (const y of subs) l.push((y.hecha ? '[x] ' : '[] ') + String(y.txt).trim());
     x.tipo = 'nota'; x.txt = l.join('\n');
     for (const c of ['fecha', 'hora', 'fin', 'detalles', 'subtareas', 'hecha']) delete x[c];
@@ -980,9 +979,9 @@
   function aTarea(x) {
     const L = String(x.txt || '').split('\n'), i = L.findIndex(t => t.trim()), resto = i < 0 ? [] : L.slice(i + 1), CAS = /^\[([xX ]?)\]\s+(.*\S)\s*$/;
     while (resto.length && !resto[resto.length - 1].trim()) resto.pop();
-    let j = resto.length; while (j > 0 && CAS.test(resto[j - 1])) j--;   // the last block of checkboxes (without indent): its subtasks; the rest, its details
-    const subs = resto.slice(j).map(t => { const m = CAS.exec(t); return { id: nuevoId('st'), txt: m[2], ...(m[1].trim() ? { hecha: true } : {}) }; });
-    const d = resto.slice(0, j).join('\n').replace(/^\s*\n|\s+$/g, '');
+    // its checkboxes without indent are its subtasks, in any block (a list written in groups); the rest, its details
+    const subs = resto.filter(t => CAS.test(t)).map(t => { const m = CAS.exec(t); return { id: nuevoId('st'), txt: m[2], ...(m[1].trim() ? { hecha: true } : {}) }; });
+    const d = resto.filter(t => !CAS.test(t)).join('\n').replace(/^\s*\n|\s+$/g, '');
     x.tipo = 'tarea'; x.txt = (i < 0 ? '' : L[i].trim().replace(MARCA_L, '').trim()) || 'Nota'; delete x.hecha;
     if (d) x.detalles = d; else delete x.detalles;
     if (subs.length) x.subtareas = subs; else delete x.subtareas;
@@ -998,7 +997,7 @@
     if (st.on) pintar();
     if (M.web && M.web.tocado) M.web.tocado();   // one its sporadic client sees counts as a change not sent to its web
     // a note with a client only shows with that client's filter: said, so it doesn't seem lost
-    if (dz === 'notas' && x.cliente && st.tcli !== x.cliente) I().toast(`«${String(r.txt || '').slice(0, 40)}» es ahora una nota de ${(cliDe(x.cliente) || { name: '' }).name}. ⌘Z la devuelve.`, { ms: 6000 });
+    if (dz === 'notas' && x.cliente && st.tcli !== x.cliente) I().toast(`«${String(r.txt || '').slice(0, 40)}» es ahora una nota de ${(cliDe(x.cliente) || { name: x.cliente }).name}. ⌘Z la devuelve.`, { ms: 6000 });
     return copia(x);
   }
   async function soltarZona(id, dz, pt) {
@@ -1841,8 +1840,12 @@
   function hhColocar() {
     const w = page && page.querySelector('.pp-hh'); if (!w) return;
     const b = w.parentNode.querySelector('.pp-hhb'); if (!b) return;
-    const r = b.getBoundingClientRect(), W = w.offsetWidth, m = 8;
-    w.style.left = Math.round(Math.max(m, Math.min(innerWidth - m - W, r.right - W))) + 'px'; w.style.top = Math.round(r.bottom + 6) + 'px';
+    const r = b.getBoundingClientRect(), c = (b.closest('.pp-ep-p') || page).getBoundingClientRect(), m = 8;
+    if (r.bottom < c.top || r.top > c.bottom) { st.hh = null; pintar(); return; }   // its count went out of sight: it closes (review of lot 3, round 2)
+    w.style.maxHeight = ''; const W = w.offsetWidth, H = w.offsetHeight, abajo = innerHeight - m - (r.bottom + 6), arriba = r.top - 6 - m;
+    const sube = H > abajo && arriba > abajo, alto = Math.max(120, Math.min(H, sube ? arriba : abajo));
+    w.style.maxHeight = alto + 'px'; w.style.left = Math.round(Math.max(m, Math.min(innerWidth - m - W, r.right - W))) + 'px';
+    w.style.top = Math.round(sube ? r.top - 6 - alto : r.bottom + 6) + 'px'; w.style.transformOrigin = sube ? 'bottom right' : 'top right';
   }
   // checked in its row (the Lista, Avisos, a sporadic client's page): struck out a moment, then it goes, folding (at once with
   // «reducir movimiento»); unchecked or undone meanwhile, it stays (D-411)
@@ -1854,7 +1857,7 @@
     let hecho = false;
     const els = [], fin = () => { if (hecho) return; hecho = true; SALE.delete(id); for (const el of els) { SALEN.delete(el); for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } if (ocupada()) pendiente = true; else pintar(); };   // a drag under way keeps its marks (review of lot 3)
     const r = TK.get(id), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto && !st.arr) els.push(...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"], .pp-av[data-tid="${CSS.escape(id)}"]`));
+    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto && !st.arr) els.push(...[...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"], .pp-av[data-tid="${CSS.escape(id)}"]`)].filter(el => !(st.ttodas && el.matches('.pp-tg') && !el.closest('.pp-ep'))));   // with «Todas» its row of the Lista stays (round 2)
     if (!els.length) { fin(); return; }
     const cs = getComputedStyle(page), dm = cs.getPropertyValue('--d-m').trim(), ms = (/ms$/.test(dm) ? parseFloat(dm) : parseFloat(dm) * 1000) || 320, ease = cs.getPropertyValue('--ease-m').trim() || 'ease-out';
     for (const el of els) { SALEN.add(el); el.style.overflow = 'hidden'; el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: ms, easing: ease, fill: 'forwards' }); }
@@ -2290,7 +2293,7 @@
 #mesa .pp-tman{display:flex;flex-direction:column;gap:1px;margin-top:1px}
 #mesa .pp-dzs + .pp-dzs,#mesa .pp-tgr + .pp-dzs{margin-top:14px}
 #mesa .pp-dzv{height:36px;margin:2px 0 4px;border:1.5px dashed var(--line-strong);border-radius:var(--r-sm)}
-#mesa .pp-tareas [data-dz]{border-radius:var(--r-md)}
+#mesa .pp-tareas [data-dz]:not(.pp-sinf),#mesa .pp-tareas .pp-sinf.pp-dropd{border-radius:var(--r-md)}
 #mesa .pp-tareas [data-dz].pp-dropd{background:var(--acc-soft);outline:2px solid var(--acc);outline-offset:-2px;box-shadow:none;transition:none}
 #mesa .pp-tareas [data-dz].pp-dropd .pp-dzv{border-color:transparent}#mesa .pp-tareas .pp-sinf.pp-dropd{border-color:transparent}
 #mesa.calmv .pp-tareas :is(.pp-tk,.pp-pt){pointer-events:none}
@@ -2321,13 +2324,13 @@
 /* «Hechas hoy · N» (D-411): its count beside «Lista · Semana · Mes», and what was done today in a small window under it */
 #mesa .pp-phd{display:inline-flex;align-items:center;gap:8px;min-width:0}
 #mesa .pp-hhw{position:relative;display:inline-flex}
-#mesa .pp-hhb{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 9px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
+#mesa .pp-hhb{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 9px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-hhb:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hhb:active{transform:scale(.97)}#mesa .pp-hhb[aria-expanded="true"]{background:var(--bg-3);color:var(--ink)}
 #mesa .pp-hhb svg{width:14px;height:14px}
 #mesa .pp-hhb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp-hh{position:fixed;top:0;left:0;z-index:6;width:min(300px,calc(100vw - 16px));max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
 @keyframes pp-hh-in{from{opacity:0;transform:scale(.97)}}
-@media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}}
+@media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}#mesa .pp-hhb{transition:none}#mesa .pp-hhb:active{transform:none}}
 #mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute)}
 #mesa .pp-hhl{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px}
 #mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(22px,max-content) 38px;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}

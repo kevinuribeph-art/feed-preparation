@@ -626,7 +626,7 @@
     mv.dx = mv.x - r.left; mv.dy = mv.y - r.top; mv.on = true;
     g.classList.remove('calhi'); g.classList.add('cghost'); g.removeAttribute('data-tid'); g.removeAttribute('data-nid'); g.style.width = r.width + 'px';
     if (mv.lista) {                            // a row of «Sin fecha» keeps its columns out of its column, and what it hides there
-      const cs = getComputedStyle(mv.el); if (cs.display === 'grid') g.style.gridTemplateColumns = cs.gridTemplateColumns;
+      const cs = getComputedStyle(mv.el); if (cs.display === 'grid') { const t = cs.gridTemplateColumns.split(' '); t[t.length - 1] = 'minmax(0,1fr)'; g.style.gridTemplateColumns = t.join(' '); }   // its text's track fits the copy (480 px at most, round 2)
       [...mv.el.children].forEach((c, i) => { if (g.children[i] && getComputedStyle(c).display === 'none') g.children[i].style.display = 'none'; });
     }
     root.append(g); mv.ghost = g;
@@ -675,8 +675,9 @@
     noClick = Date.now();
     if (m.lista) {                             // the empty groups go; then what it does, where it was let go (D-412)
       const dz = day && day.dataset.dz, pt = e ? { x: e.clientX, y: e.clientY } : null;
+      const y1 = m.pg ? m.pg.scrollTop : 0;    // taken before the empty groups go (the browser clamps it when they do, round 2)
       M.personal.arrastre.zonas(null); const el = I().root().querySelector(m.sel); if (el) el.classList.remove('cmoving');
-      if (m.dS && m.pg) m.pg.scrollTop -= m.dS;   // back to where it was, without the empty groups
+      if (m.dS && m.pg) m.pg.scrollTop = y1 - m.dS;   // back to where it was, without the empty groups
       if (dz) M.personal.arrastre.soltar(m.id, dz, pt);
     } else if (day) soltar(m, day.dataset.day, day);
     if (later) { later = false; render(); }

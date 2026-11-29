@@ -23365,7 +23365,7 @@
     const bf = W.getComputedStyle(raya, '::before');
     igual([bf.backgroundColor, bf.height], [raya0, '2px'], que + ': la raya de la barra no va en terracota con 2 px');
     igual(W.getComputedStyle(el).caretColor, 'rgba(0, 0, 0, 0)', que + ': el cursor del campo se ve encima de la raya');
-    igual(W.getComputedStyle(cur).backgroundColor, xsColor(capa, 'var(--acc)'), que + ': el cursor dibujado no es del color del cursor');
+    igual(W.getComputedStyle(cur).backgroundColor, raya0, que + ': el cursor dibujado no va del color de la raya');   // al día a propósito: el terracota de la raya, no --acc (revisión estética en frío: en oscuro, dos terracotas y poco contraste)
     const rr = raya.getBoundingClientRect(), rc = cur.getBoundingClientRect(), cs = W.getComputedStyle(el), fin = el.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
     // el cursor del campo: justo tras «⸻», que mide unas tres letras (un rango vacío al principio de un trozo «\n» no tiene caja: la del «⸻»)
     const xc = el._esc.caret().a, w = W.document.createTreeWalker(el, W.NodeFilter.SHOW_TEXT); let n, o = 0, real = null;
@@ -29053,7 +29053,10 @@
       ok(/cambios sin aplicar: no van en la copia/.test(a[0]) && (nSin === 1 ? /una foto solo tiene su copia de 2560 px/.test(a[1]) && /no lleva su original/.test(a[1]) : new RegExp(`${nSin} fotos solo tienen su copia de 2560 px`).test(a[1])), 'lo que dicen: ' + json(a) + ' (sin original: ' + nSin + ')');
       const c = d.querySelector('.cp-avl'); ok(c && c.previousElementSibling && c.previousElementSibling.matches('h3'), 'los avisos no van arriba, bajo el título');
       const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r));
-      ok(new RegExp(`^Listo, sin ${nSin} ${nSin === 1 ? 'original' : 'originales'}: descarga cada archivo\\.`).test(fxEstado()), 'el «Listo» no dice que va sin originales: ' + fxEstado());
+      ok(new RegExp(`^Listo, sin ${nSin === 1 ? 'un original' : nSin + ' originales'}: descarga cada archivo\\.`).test(fxEstado()), 'el «Listo» no dice que va sin originales: ' + fxEstado());
+      // con fotos sin original no dice «Todo a su tamaño original», y el lector lee los avisos al abrir (revisión estética en frío)
+      ok(!/Todo a su tamaño original/.test(d.textContent) && /a su mayor tamaño en este ordenador/.test(d.textContent), 'dice «Todo a su tamaño original» sin los originales');
+      igual(d.querySelector('.card').getAttribute('aria-describedby'), 'cp-exp-av', 'la ventana no se describe con sus avisos');
       const falta = 15000 - (Date.now() - t0); if (falta > 0) await espera(falta);
       ok(fxDlg() === d && avs().length === 2 && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 20, 'a los 15 s ya no se leen: ' + json(avs()));
       M._in.closeDetail(); await espera(60);
@@ -29263,6 +29266,11 @@
       igual(pqAp(await seRec(r.id)).grupos[1].items.length, 2, 'en el grupo plegado no se crea');
       // el del apartado: un grupo arriba
       const ma = seQ('[data-ap="preguntas"] .pp-hj-aph [data-hj="pq-grupo-arr"]'); ok(ma && ma.querySelector('svg'), 'sin el «+» del apartado');
+      // en columna: el «+» del apartado con los de sus grupos, y su ojo con el de los otros apartados (revisión estética en frío)
+      const cx = el => { const b = el.getBoundingClientRect(); return Math.round(b.left + b.width / 2); };
+      const ojo = ap => seQ(`[data-ap="${ap}"] .pp-hj-aph [data-hj="ojo-ap"]`);
+      igual(cx(seQ('[data-ap="preguntas"] [data-pg="g1"] [data-hj="pq-nueva-arr"]')), cx(ma), 'el «+» de un grupo no va en la columna del del apartado');
+      igual(cx(ojo('preguntas')), cx(ojo('acuerdos')), 'el ojo de Preguntas no va en la columna del de Acuerdos');
       ma.click(); await espera(150);
       const gn = D.activeElement; ok(gn && gn.isContentEditable && gn.classList.contains('pp-pq-gn'), 'el grupo nuevo no se nombra');
       gn.textContent = ''; await naEscribe(gn, 'Arriba'); naTecla(gn, 'Enter'); await espera(200);

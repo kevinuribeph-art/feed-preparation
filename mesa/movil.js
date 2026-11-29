@@ -739,7 +739,7 @@
 #movil .pp-ecm.vi::before{content:'';position:absolute;left:50%;top:50%;width:.3em;height:.3em;margin:-.15em 0 0 -.15em;border-radius:50%;background:var(--acc-ink)}
 #movil .pp-ecm.se::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line-strong)}
 #movil .pp-ecm.se.on::before{height:2px;margin-top:-.5px;background:var(--acc-ink)}
-#movil .pp-ecm.pp-ecur{width:2px;border-radius:1px;background:var(--acc);animation:mv-ecur 1.06s steps(1) infinite}
+#movil .pp-ecm.pp-ecur{width:2px;border-radius:1px;background:var(--acc-ink);animation:mv-ecur 1.06s steps(1) infinite}
 @keyframes mv-ecur{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#movil .pp-ecm.pp-ecur{animation:none}}
 #movil [contenteditable][data-es-barra]{caret-color:transparent}

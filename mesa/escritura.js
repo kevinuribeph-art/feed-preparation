@@ -725,7 +725,7 @@
 #mesa .pp-ecm.se::before,#mesa .pp-el.se::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:var(--pp-raya,var(--line-strong))}
 #mesa .pp-el.se{position:relative;height:1.1em;margin:.25em 0}
 #mesa .pp-ecm.se.on::before{height:2px;margin-top:-.5px;background:var(--pp-marca,var(--acc-ink))}
-#mesa .pp-ecm.pp-ecur{width:2px;border-radius:1px;background:var(--acc);animation:pp-ecur 1.06s steps(1) infinite}
+#mesa .pp-ecm.pp-ecur{width:2px;border-radius:1px;background:var(--pp-marca,var(--acc-ink));animation:pp-ecur 1.06s steps(1) infinite}
 @keyframes pp-ecur{50%{opacity:0}}
 #mesa [contenteditable][data-es-barra]{caret-color:transparent}
 #mesa .pp-ecm.ca{pointer-events:auto;cursor:pointer}

@@ -337,7 +337,7 @@
       if (falta && a) { t = `Preparando ${a.nombre}`; cuantos = ` · ${A.indexOf(a) + 1} de ${A.length}`; }
       else if (!falta) {
         const mal = A.filter(x => x.estado === 'fallo').length;
-        const sin = st.sinOrig ? `, sin ${n_(st.sinOrig)} ${st.sinOrig === 1 ? 'original' : 'originales'}` : '';   // a copy without originals says so to the end (D-395)
+        const sin = st.sinOrig ? `, sin ${st.sinOrig === 1 ? 'un original' : n_(st.sinOrig) + ' originales'}` : '';   // a copy without originals says so to the end (D-395)
         t = mal === A.length ? 'No se ha podido preparar ningún archivo: pulsa «Reintentar».' : mal ? `Listo${sin}, menos ${n_(mal)} que no se ${mal === 1 ? 'ha podido' : 'han podido'} preparar.` : `Listo${sin}: descarga cada archivo.`;
         if (st.rev && mal < A.length) t += ' Revisa lo de abajo.';   // what is under the rows may be out of sight, and this line is read out
         pct = 100;
@@ -355,13 +355,14 @@
   const vivo = st => !st.cerrado && st.dlg && st.dlg.isConnected && st.dlg.dataset.dlg === 'copia' && !!st.dlg.querySelector('.cp-l');
   function dibujar(st) {
     I().showDialog('copia', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3 id="cp-exp-t">Exportar</h3>`
-      + ((st.avisos || []).length ? `<div class="cp-avl">${st.avisos.map(x => `<p class="cp-avs">${esc(x)}</p>`).join('')}</div>` : '')   // fixed while it is open (D-395)
-      + '<p>Todo a su tamaño original: un .tar por cliente y uno general. Guárdalos juntos en el SSD: «Importar…» los lee a la vez.</p>'
+      + ((st.avisos || []).length ? `<div class="cp-avl" id="cp-exp-av">${st.avisos.map(x => `<p class="cp-avs">${esc(x)}</p>`).join('')}</div>` : '')   // fixed while it is open (D-395)
+      + `<p>${st.sinOrig ? 'Cada foto a su mayor tamaño en este ordenador' : 'Todo a su tamaño original'}: un .tar por cliente y uno general. Guárdalos juntos en el SSD: «Importar…» los lee a la vez.</p>`
       + '<div class="cp-av"><div class="cp-top"><p class="cp-estado" aria-live="polite"><span class="cp-que">Leyendo la Mesa…</span></p><button type="button" class="btn2" data-cp="cancelar">Cancelar</button></div><div class="cp-barra" role="progressbar" aria-label="Preparando la copia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>'
       + '<ul class="cp-l"></ul><p class="cp-pie" aria-live="polite"></p>'
       + '<section class="cp-rev" aria-label="Antes de subir o programar" hidden></section>');
     const d = I().root().querySelector('.detail'); st.dlg = d;
     d.querySelector('.card').setAttribute('aria-labelledby', 'cp-exp-t');
+    if ((st.avisos || []).length) d.querySelector('.card').setAttribute('aria-describedby', 'cp-exp-av'); else d.querySelector('.card').removeAttribute('aria-describedby');   // read out as it opens
     // on this dialog's card: the .detail stays for the next dialogs
     d.querySelector('.card').addEventListener('click', ev => {
       if (ev.target.closest('[data-cp="cancelar"]')) { cancelar(st); return; }
@@ -647,7 +648,7 @@
 #mesa .cp-f .btn2.cp-freno::before{content:'';flex:none;width:13px;height:13px;background:var(--ok);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
 #mesa .cp-av{margin:2px 0 8px}
 #mesa .cp-avl{display:flex;flex-direction:column;gap:6px;margin:2px 0 12px}   /* what has to be read, on top of the dialog (D-395) */
-#mesa .card .cp-avl>p.cp-avs{margin:0;padding:9px 12px;border-radius:var(--r-md);background:var(--bg-2);font-size:13px;line-height:1.45;color:var(--ink)}
+#mesa .card .cp-avl>p.cp-avs{margin:0;padding:9px 12px;border-radius:var(--r-md);background:var(--chg-soft);font-size:13px;line-height:1.45;color:var(--ink)}
 #mesa .cp-top{display:flex;align-items:center;gap:12px;min-height:36px;margin-bottom:4px}#mesa .cp-top>.btn2{flex:none}#mesa .cp-top>[hidden]{display:none}
 #mesa .card .cp-top>p.cp-estado{flex:1;min-width:0;display:flex;margin:0;font-size:13px;font-weight:600;color:var(--ink);white-space:pre}
 #mesa .cp-que{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .cp-cuantos{flex:none}

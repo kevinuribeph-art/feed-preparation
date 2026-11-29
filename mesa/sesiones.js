@@ -248,9 +248,9 @@
     return `<div class="pp-hj-aph">${vc ? '' : `<span class="pp-hj-asa" data-hj="asa" title="Arrastra para mover">${svgI('asa')}</span>`}`
       + `<button type="button" class="pp-hj-pl" data-hj="plegar" aria-expanded="${!plg}" title="${plg ? 'Desplegar' : 'Plegar'} ${nom.toLowerCase()}">${svgI('chev')}${extra ? `<span class="pp-hj-sr">${nom}</span>` : `<b>${nom}</b>`}</button>`
       + (extra || cuenta(a, r)) + `<span class="pp-hj-sp"></span>`
-      + (vc ? '' : ojoBtn(a.visible !== false, 'sm', `data-hj="ojo-ap"`) + `<button type="button" class="ibtn pp-hj-apm" data-hj="ap-mas" aria-label="Más de ${nom}" title="Más">${svgI('mas3')}</button>`
-        // a group at the top, also folded (D-403): last, in the column of its groups' «+»
-        + (tipoDe(a) === 'preguntas' ? `<button type="button" class="pp-pq-ma" data-hj="pq-grupo-arr" aria-label="Grupo nuevo arriba" title="Grupo nuevo arriba">${svgI('mas')}</button>` : '')) + `</div>`;
+      // a group at the top, also folded (D-403): before its eye, so the eye and «⋯» stay in the column of the other sections'; its groups' «+» in its column
+      + (vc ? '' : (tipoDe(a) === 'preguntas' ? `<button type="button" class="pp-pq-ma" data-hj="pq-grupo-arr" aria-label="Grupo nuevo arriba" title="Grupo nuevo arriba">${svgI('mas')}</button>` : '')
+        + ojoBtn(a.visible !== false, 'sm', `data-hj="ojo-ap"`) + `<button type="button" class="ibtn pp-hj-apm" data-hj="ap-mas" aria-label="Más de ${nom}" title="Más">${svgI('mas3')}</button>`) + `</div>`;
   }
   function planosHTML(a, r) {
     const vc = S.vista, P0 = a.pestanas && a.pestanas.length ? a.pestanas : [{ id: 'p0', nombre: 'Planos', items: [] }];
@@ -1501,7 +1501,7 @@
 #mesa .pp-pq-gh .pp-hj-n{margin-left:2px}
 #mesa .pp-pq-ma{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}   /* the «+» of a header (D-403), as «+ Pregunta» */
 #mesa .pp-pq-ma svg{width:14px;height:14px}#mesa .pp-pq-ma:hover{background:var(--acc-soft)}#mesa .pp-pq-ma:active{transform:scale(.97)}
-#mesa .pp-pq-gh .pp-pq-ma{margin-left:auto}
+#mesa .pp-pq-gh .pp-pq-ma{margin-left:auto;margin-right:calc(26px + 32px + 2 * 6px)}   /* in the column of the section's «+»: left of its eye (26 px) and «⋯» (32 px), 6 px apart */
 #mesa .pp-pq-l{display:flex;flex-direction:column;animation:pp-dentro var(--d-m) var(--ease-m)}
 #mesa .pp-pq-it{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)}
 #mesa .pp-pq-it:last-child{border-bottom:0}

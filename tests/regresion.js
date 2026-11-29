@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 27, V_IDB = 32;   // IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 28, V_IDB = 33;   // IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -84,6 +84,7 @@
     if (M._test.mesBorrarTodo) await M._test.mesBorrarTodo();   // el porqué y cómo fue de cada mes (D-238)
     if (M._test.estBorrarTodo) await M._test.estBorrarTodo();   // los estilos y lo enviado a la web (D-355, D-356)
     if (M._test.entBorrarTodo) await M._test.entBorrarTodo();   // las entregas (D-290)
+    if (M._test.campBorrarTodo) await M._test.campBorrarTodo();   // las campañas (D-391)
     if (M._test.camposBorrar) await M._test.camposBorrar([CLIENTE, CLIENTE2]);   // servicio, día de entregas y métricas (D-289, D-290, D-292)
   }
   // borrar el mes y su bandeja: como una mesa que no tiene ese tablero
@@ -13700,6 +13701,129 @@
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
+  // ---------- Las campañas (D-391): sus datos (IndexedDB 33, archivo v28) ----------
+  const cmEsp = async (id, txt) => { const P = M.personal._p; await P.hacer([{ id, despues: { id, tipo: 'esporadico', txt, creada: '2026-09-01T09:00:00.000Z', at: new Date().toISOString() } }]); };
+  prueba('CM1', 'Las campañas (D-391): MESA.campanas.cargar lo comprueba todo antes de escribir (una mala, un cliente desconocido o una fecha mal no dejan nada); ver da sus fechas del primer al último hito, lo oculto de serie y un id de 16 hex por entregable; vale también para un esporádico', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M._test.campBorrarTodo();
+    try {
+      const mal = await M.campanas.cargar([{ cliente: CLIENTE, nombre: 'Buena', ancla: { fecha: '2026-12-10' } }, { cliente: CLIENTE, nombre: 'Mala', ancla: { fecha: '2026-12-10' }, entregables: [{ nombre: 'x', estado: 'raro' }] }]);
+      ok(mal && mal.error, 'una lista con una mala se carga: ' + json(mal));
+      igual((await M.campanas.ver()).length, 0, 'de una lista mala se escribió algo');
+      const sin = await M.campanas.cargar([{ cliente: 'cliente-que-no-existe', nombre: 'X', ancla: { fecha: '2026-12-10' } }]);
+      ok(sin && sin.error && /desconocido/.test(sin.error), 'un cliente desconocido: ' + json(sin));
+      const sinF = await M.campanas.cargar([{ cliente: CLIENTE, nombre: 'X', ancla: { fecha: '10/12/2026' } }]); ok(sinF && sinF.error, 'una fecha mal: ' + json(sinF));
+      const r = await M.campanas.cargar([{ cliente: CLIENTE, nombre: 'Apertura de prueba', ancla: { fecha: '2026-12-10', aprox: true }, hitos: [{ nombre: 'Preventa', d: -30 }, { nombre: 'Apertura', d: 0, ancla: true }, { nombre: 'Torneo', d: 5, dias: 2 }], entregables: [{ nombre: 'Anuncio', tipo: 'Anuncio', d: -20, estado: 'aprobar' }] }]);
+      ok(r && r.ok, 'no se carga: ' + json(r));
+      const v = await M.campanas.ver(CLIENTE);
+      igual([v.length, v[0].nombre, v[0].fechas, v[0].ocultos, /^[0-9a-f]{16}$/.test(v[0].entregables[0].id), v[0].hitos.length, v[0].ancla], [1, 'Apertura de prueba', ['2026-11-10', '2026-12-16'], { brief: true, creadores: true, anuncio: true }, true, 3, { fecha: '2026-12-10', aprox: true }], 'lo cargado');
+      igual(M._in.camp.fecha(v[0], v[0].entregables[0]), '2026-11-20', 'la fecha D−20 de un entregable');
+      await cmEsp('espcm1', 'Esporádico de campaña');
+      const re = await M.campanas.cargar([{ cliente: 'espcm1', nombre: 'Del esporádico', diaClave: 'Inauguración', ancla: { fecha: '2027-01-15' } }]);
+      ok(re && re.ok, 'un esporádico no puede tener campaña: ' + json(re));
+      const ve = await M.campanas.ver('espcm1');
+      igual([ve.length, ve[0].hitos[0].nombre, ve[0].hitos[0].d, ve[0].hitos[0].ancla, ve[0].fechas], [1, 'Inauguración', 0, true, ['2027-01-15', '2027-01-15']], 'la campaña del esporádico, con su día clave');
+    } finally { await M._test.campBorrarTodo(); await sinTareas(); }
+  });
+  prueba('CM2', 'Las campañas viajan (D-391; archivo v28): exportar lleva cada campaña, su lápida, las fotos de sus entregables y el campo `campana` de una sesión y de un cobro, e importar lo trae; lo de aquí más nuevo gana; un archivo v27 se sigue importando y uno con una campaña rota no', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M._test.campBorrarTodo();
+    try {
+      const r = await M.campanas.cargar([{ id: 'ca-cm2a', cliente: CLIENTE, nombre: 'Con foto', ancla: { fecha: '2026-12-10' }, entregables: [{ id: '00112233aabbccdd', nombre: 'Fotos del día', tipo: 'Fotos', d: 1, fotos: [{ id: 'tfcm2a', w: 40, h: 50 }] }] }, { id: 'ca-cm2b', cliente: CLIENTE, nombre: 'Borrada', ancla: { fecha: '2026-12-10' } }]);
+      ok(r && r.ok, json(r));
+      const fb = await foto('cm2', 40, 50);
+      await M._in.idbPut('tfotos', 'tfcm2a', { id: 'tfcm2a', w: 40, h: 50, blob: fb, campana: 'ca-cm2a', t: Date.now() });
+      ok(await M._in.camp.borrar('ca-cm2b'), 'no se borra');
+      const s = await M.sesiones._test.crear({ txt: 'Sesión de la campaña', clase: 'foto', fecha: '2026-12-05', cliente: CLIENTE });
+      const s0 = await M._in.idbGet('tareas', s.id); await M._in.idbPut('tareas', s.id, { ...s0, campana: 'ca-cm2a' });
+      await M._in.idbPut('cobros', 'cocm2', { id: 'cocm2', cliente: CLIENTE, periodo: '', concepto: 'Campaña de prueba', creada: '2026-11-01', importe: 1200, emitida: '', vence: '', cobrada: '', campana: 'ca-cm2a', at: new Date().toISOString() });
+      await M.flush();
+      const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
+      igual(d.v, V_ARCHIVO, 'la versión del archivo');
+      const ca = (d.campanas || []).find(x => x.id === 'ca-cm2a'), cb = (d.campanas || []).find(x => x.id === 'ca-cm2b');
+      ok(ca && cb && cb.borrado === true, 'no viajan la campaña o su lápida: ' + json(d.campanas));
+      ok(ca.entregables[0].fotos[0] && typeof ca.entregables[0].fotos[0].data === 'string' && ca.entregables[0].fotos[0].data.length > 50, 'la foto del entregable no viaja');
+      igual([(d.tareas.find(x => x.id === s.id) || {}).campana, (d.cobros.find(x => x.id === 'cocm2') || {}).campana], ['ca-cm2a', 'ca-cm2a'], 'la campaña de la sesión o del cobro');
+      await M._test.campBorrarTodo(); await sinTareas(); await M._test.cobBorrarTodo();
+      const im = await M.importData(d, { confirm: false }); ok(im && !im.error, 'no se importa: ' + json(im));
+      const v = await M.campanas.ver(CLIENTE), f = await M._in.idbGet('tfotos', 'tfcm2a');
+      igual([v.length, v[0] && v[0].id, v[0] && v[0].entregables[0].fotos[0]], [1, 'ca-cm2a', { id: 'tfcm2a', w: 40, h: 50 }], 'lo importado');
+      ok(f && f.campana === 'ca-cm2a' && f.blob && f.blob.size > 50, 'la foto del entregable no llega a tfotos: ' + json(f && { c: f.campana, t: f.blob && f.blob.size }));
+      igual((await M._in.idbGet('campanas', 'ca-cm2b') || {}).borrado, true, 'la lápida no llega');
+      igual([((await M._in.idbGet('tareas', s.id)) || {}).campana, ((await M._in.idbGet('cobros', 'cocm2')) || {}).campana], ['ca-cm2a', 'ca-cm2a'], 'la campaña de la sesión o del cobro importados');
+      // lo de aquí, más nuevo, gana
+      await M._in.camp.cambiar('ca-cm2a', { nombre: 'Cambiada aquí' });
+      const im2 = await M.importData(d, { confirm: false }); ok(im2 && !im2.error, json(im2));
+      igual((await M.campanas.ver(CLIENTE))[0].nombre, 'Cambiada aquí', 'el archivo viejo pisó lo de aquí');
+      // un archivo v27 se importa; una campaña rota, no
+      const v27 = { ...d, v: 27 }; delete v27.campanas;
+      const i27 = await M.importData(v27, { confirm: false }); ok(i27 && !i27.error, 'un archivo v27 no se importa: ' + json(i27));
+      const roto = { ...d, campanas: [{ id: 'ca-rota', cliente: CLIENTE, nombre: 'Rota', at: 'nunca' }] };
+      const ir = await M.importData(roto, { confirm: false }); ok(ir && ir.error && /dañado/.test(ir.error), 'una campaña rota se importa: ' + json(ir));
+    } finally { await M._test.campBorrarTodo(); await sinTareas(); await M._test.cobBorrarTodo(); }
+  });
+  prueba('CM3', 'La limpieza de las fotos de las sesiones cuenta las de los entregables (D-391): suelta desde hace días, la de un entregable sigue y se recupera tras dos arranques; una de nadie se va', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M._test.campBorrarTodo();
+    try {
+      await M.campanas.cargar([{ id: 'ca-cm3', cliente: CLIENTE, nombre: 'Limpieza', ancla: { fecha: '2026-12-10' }, entregables: [{ id: 'aabbccddeeff0011', nombre: 'Con foto', fotos: [{ id: 'tfcm3a', w: 4, h: 5 }] }] }]);
+      const viejo = Date.now() - 3 * 864e5, b = await foto('cm3', 4, 5);
+      await M._in.idbPut('tfotos', 'tfcm3a', { id: 'tfcm3a', w: 4, h: 5, blob: b, campana: 'ca-cm3', t: viejo, suelta: viejo });
+      await M._in.idbPut('tfotos', 'tfcm3b', { id: 'tfcm3b', w: 4, h: 5, blob: b, t: viejo, suelta: viejo });
+      await M.sesiones._test.limpiar(); await M.sesiones._test.limpiar();
+      const a = await M._in.idbGet('tfotos', 'tfcm3a'), z = await M._in.idbGet('tfotos', 'tfcm3b');
+      ok(a && !a.suelta, 'la foto del entregable se borró o sigue suelta'); ok(!z, 'la de nadie no se borró');
+    } finally { await M._test.campBorrarTodo(); await sinTareas(); }
+  });
+  prueba('CM4', 'Un cliente con campañas no se elimina (D-391): lo dice; sin ellas, sí', async () => {
+    await tablero([pub(1)]); await M._test.campBorrarTodo();
+    const nuevo = 'prueba-cm4';
+    try {
+      await M.addClient({ id: nuevo, name: 'Cliente CM4' });
+      await M.campanas.cargar([{ id: 'ca-cm4', cliente: nuevo, nombre: 'La suya', ancla: { fecha: '2026-12-10' } }]);
+      const r = await M.removeClient(nuevo); ok(typeof r === 'string' && /campaña/.test(r), 'se elimina con su campaña: ' + json(r));
+      ok((await M.clients()).some(c => c.id === nuevo), 'el cliente ya no está');
+      await M._in.camp.borrar('ca-cm4');
+      const r2 = await M.removeClient(nuevo); ok(r2 === true || !(typeof r2 === 'string' && /No se puede/.test(r2)), 'sin campaña no se elimina: ' + json(r2));
+    } finally { await M._test.campBorrarTodo(); if ((await M.clients()).some(c => c.id === nuevo)) await M.removeClient(nuevo); }
+  });
+  prueba('CM5', 'Mover el día clave de una campaña (D-391): lo que va por D±n se mueve con él; un entregable hecho y un hito ya pasado se quedan en su día, ahora fijo; lo que tiene fecha fija no se mueve', async () => {
+    await tablero([pub(1)]); await M._test.campBorrarTodo();
+    try {
+      relojEn('2026-11-20T10:00:00+01:00');
+      await M.campanas.cargar([{ id: 'ca-cm5', cliente: CLIENTE, nombre: 'Ancla', ancla: { fecha: '2026-12-10' }, hitos: [{ id: 'h-pasado', nombre: 'Primer contenido', d: -30 }, { id: 'h-pre', nombre: 'Preventa', d: -10 }, { id: 'h-ap', nombre: 'Apertura', d: 0, ancla: true }],
+        entregables: [{ id: '1111111111111111', nombre: 'Hecho', d: -15, estado: 'hecho' }, { id: '2222222222222222', nombre: 'Por hacer', d: 2 }, { id: '3333333333333333', nombre: 'Fijo', fecha: '2026-12-01' }] }]);
+      await M._in.camp.ancla('ca-cm5', '2026-12-20');
+      const c = (await M.campanas.ver(CLIENTE))[0], F = x => M._in.camp.fecha(c, x), h = id => c.hitos.find(x => x.id === id), e = id => c.entregables.find(x => x.id === id);
+      igual([F(h('h-pasado')), F(h('h-pre')), F(h('h-ap')), F(e('1111111111111111')), F(e('2222222222222222')), F(e('3333333333333333'))], ['2026-11-10', '2026-12-10', '2026-12-20', '2026-11-25', '2026-12-22', '2026-12-01'], 'las fechas tras mover el día clave');
+      igual([h('h-pasado').fecha, e('1111111111111111').fecha], ['2026-11-10', '2026-11-25'], 'lo hecho o pasado no se quedó fijo');
+    } finally { relojVuelve(); await M._test.campBorrarTodo(); }
+  });
+
+  prueba('CM6', 'La página de un esporádico con campañas (D-391): un solo «+ Nuevo» (Campaña · Sesión · Reunión · Tarea · Nota); «Campaña» pide nombre, día clave y fecha, y crea la campaña; arriba, una línea por campaña con su nombre, sus fechas y lo que falta; la de otro cliente no sale', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e } = await epCliente('cm6esp', 'Esporádico CM6');
+      await M.campanas.cargar([{ cliente: CLIENTE, nombre: 'La de otro', ancla: { fecha: '2026-12-10' } }]);
+      await epAbre(e.id);
+      ok(!q('.pp-ep .cmp-linea'), 'sin campañas sale una línea');
+      q('[data-pp="ep-nuevo"]').click();
+      const menu = await hasta(() => q('.pp-menu'), 3000, 'el menú de «+ Nuevo»');
+      igual([...menu.querySelectorAll('button')].map(b => b.dataset.a), ['ep-campana', 'ep-sesion', 'ep-reunion', 'ep-tarea', 'ep-nota'], 'lo que ofrece «+ Nuevo»');
+      igual(menu.querySelectorAll('hr').length, 2, 'sus separaciones');
+      menu.querySelector('[data-a="ep-campana"]').click();
+      const f = await hasta(() => q('.detail[data-dlg="cmp-nueva"] form.cmp-nf'), 3000, 'el diálogo «Nueva campaña»');
+      f.querySelector('#cmp-nf-nom').value = 'Apertura del local';
+      const fe = f.querySelector('#cmp-nf-fecha'); fe.value = '2027-01-20'; fe.dispatchEvent(new W.Event('change', { bubbles: true }));
+      f.querySelector('#cmp-nf-aprox').checked = true;
+      f.requestSubmit();
+      const l = await hasta(() => q(`.pp-ep[data-esp="${e.id}"] .cmp-linea`), 4000, 'la línea de la campaña');
+      const v = await M.campanas.ver(e.id);
+      igual([v.length, v[0].nombre, v[0].ancla, v[0].hitos[0].nombre, v[0].hitos[0].ancla], [1, 'Apertura del local', { fecha: '2027-01-20', aprox: true }, 'Apertura', true], 'la campaña creada');
+      ok(/Apertura del local/.test(l.textContent) && /20 ene/.test(l.textContent) && /faltan 62 días/.test(l.textContent), 'su línea: ' + l.textContent);
+      igual(qa(`.pp-ep[data-esp="${e.id}"] .cmp-linea`).length, 1, 'sale también la de otro cliente');
+      ok(l.querySelector('.cmp-dato') && W.getComputedStyle(l.querySelector('.cmp-dato')).fontWeight === '600', 'lo que falta no va acentuado');
+    } finally { relojVuelve(); await M._test.campBorrarTodo(); await epFin(); }
+  });
+
   // ---------- La hora de una tarea (D-384) ----------
   const hrCal = async nat => { const g = M.controles.gemelo(nat); ok(g, 'el campo de fecha no es el de la Mesa'); const i = g.querySelector('input'); i.focus(); i.click(); return hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de la fecha'); };
   const hrIn = pop => { const i = pop.querySelector('.mx-hin'); ok(i, 'el calendario no lleva la hora'); return i; };
@@ -15778,7 +15902,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [32, 32, 27], 'las versiones');   // 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [33, 33, 28], 'las versiones');   // 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -27426,7 +27550,7 @@
       const pg = await hasta(() => q(`.pp .pp-ep[data-esp="${e.id}"]`), 3000, 'su página');
       ok(!q('.pp-ov'), 'se abre una ventana encima de la página');
       ok(/Esporádico EP1/.test(q('.pp-ep-nom').textContent) && /Esporádico desde octubre 2026/.test(pg.textContent), 'su cabecera: ' + q('.pp-ep-cab').textContent);
-      igual(['ep-volver', 'ep-sesion', 'ep-reunion', 'ep-tarea', 'ep-nota', 'ep-mas'].map(k => !!pg.querySelector(`[data-pp="${k}"]`)), [true, true, true, true, true, true], 'sus botones');
+      igual(['ep-volver', 'ep-nuevo', 'ep-mas'].map(k => !!pg.querySelector(`[data-pp="${k}"]`)), [true, true, true], 'sus botones');
       igual(qa('.pp-ep-citas .pp-ep-sub').map(h => h.textContent), ['Próximas 1', 'Sin fecha 1', 'Pasadas 1'], 'los grupos de su agenda');
       igual(qa('.pp-ep-citas .pp-es-s').map(b => b.dataset.tid), [s2.id, s3.id, s1.id], 'su agenda');
       await hasta(() => qa('.pp-ep .side > .cal .chip[data-ses]').length >= 2, 3000, 'su calendario con sus citas');
@@ -27453,8 +27577,8 @@
       M.personal._p.cerrarCard(true); await espera(120); ok(q(`.pp-ep[data-esp="${e.id}"]`) && !q('.pp-ov:not(.sale)'), 'al cerrar la cita no vuelve a la página');
       q(`.pp-ep-tn [data-tid="${t.id}"] .pp-tt`).click(); await hasta(() => q('.pp-ov .pp-card'), 3000, 'su tarea');
       M.personal._p.cerrarCard(true); await espera(120); ok(q(`.pp-ep[data-esp="${e.id}"]`), 'al cerrar la tarea no vuelve a la página');
-      for (const [k, tipo] of [['ep-tarea', 'tarea'], ['ep-nota', 'nota']]) {
-        q(`[data-pp="${k}"]`).click(); await hasta(() => q('.pp-ov .pp-card'), 3000, k);
+      for (const [k, tipo] of [['ep-tarea', 'tarea'], ['ep-nota', 'nota']]) {   // from «+ Nuevo» since the 4.65 (D-391), a propósito
+        q('[data-pp="ep-nuevo"]').click(); (await hasta(() => q(`.pp-menu [data-a="${k}"]`), 3000, 'el menú de «+ Nuevo»')).click(); await hasta(() => q('.pp-ov .pp-card'), 3000, k);
         const C = M.personal._p.CARD, r = C && M.personal._p.TK.get(C.id); ok(r && r.tipo === tipo && r.cliente === e.id, `«${k}» no crea su ${tipo}: ` + json(r));
         M.personal._p.cerrarCard(true); await espera(120); ok(q(`.pp-ep[data-esp="${e.id}"]`), `al cerrar «${k}» no vuelve a la página`);
       }
@@ -27746,7 +27870,7 @@
       const x0 = sw.closest('label').getBoundingClientRect().right;
       sw.click(); const pg = await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»');
       ok(Math.abs(q('.pp-ep.vc [data-pp="ep-vc"]').closest('label').getBoundingClientRect().right - x0) < 2, 'el interruptor se mueve al pulsarlo');
-      ok(!pg.querySelector('[data-pp="ep-sesion"], [data-pp="ep-mas"], [data-pp="tn-ojo"], [data-pp="ep-volver"]'), 'en su «Vista cliente» se puede editar');
+      ok(!pg.querySelector('[data-pp="ep-nuevo"], [data-pp="ep-mas"], [data-pp="tn-ojo"], [data-pp="ep-volver"]'), 'en su «Vista cliente» se puede editar');
       igual(qa('.pp-ep.vc .pp-ep-citas .pp-ep-vs').map(b => b.dataset.id), [s1.id], 'sus sesiones: con fecha y el ojo abierto');
       ok(/Tus sesiones/.test(pg.textContent) && /Tus pagos|Tu plan/.test(q('.pp-ep.vc .pp-ep-vpg').textContent), 'sus títulos: ' + pg.textContent.slice(0, 120));
       igual(W.getComputedStyle(q('.pp-ep.vc .pp-ep-vpg h2')).marginBottom, '12px', '«Tus pagos» pegado a su primera fila');
@@ -27761,7 +27885,7 @@
       M.personal._p.cerrarCard(true); await espera(60);
       const ch = q(`.pp-ep.vc .side > .cal .chip[data-ses="${s1.id}"]`); ch.click();
       await hasta(() => q('.pp-ov .pp-hj.vc'), 3000, 'desde el calendario, también fija'); M.personal._p.cerrarCard(true); await espera(60);
-      q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc) [data-pp="ep-sesion"]'), 3000, 'apagarla vuelve a su página');
+      q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc) [data-pp="ep-nuevo"]'), 3000, 'apagarla vuelve a su página');
       q('.pp-ep-cab [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'otra vez');
       M.personal._p.salirEsp(); await espera(60); await epAbre(e.id); ok(!q('.pp-ep.vc'), 'volver a su página sigue en «Vista cliente»');
     } finally { await epFin(); }
@@ -27799,7 +27923,7 @@
       igual(cols.split(' ').length, 4, 'las columnas de una fila con ojo: ' + cols);
       ok(fila.querySelector('.pp-tn-ojo').getBoundingClientRect().bottom < fila.getBoundingClientRect().top + 40, 'el ojo baja a otra línea');
       // a task not made yet: no eye
-      q('.pp-ep [data-pp="ep-tarea"]').click(); await hasta(() => q('.pp-ov .pp-card'), 3000, 'la tarea nueva');
+      q('.pp-ep [data-pp="ep-nuevo"]').click(); (await hasta(() => q('.pp-menu [data-a="ep-tarea"]'), 3000, 'el menú')).click(); await hasta(() => q('.pp-ov .pp-card'), 3000, 'la tarea nueva');
       ok(!q('.pp-ov .pp-card .pp-tn-ojo'), 'una tarea sin hacer lleva ojo'); T.cerrarCard(true); await espera(60);
       await conWeb(async sv => {
         wbSesion(); await espera(60);

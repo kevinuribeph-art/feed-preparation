@@ -190,6 +190,7 @@
       const X = I(), usadas = new Set();
       if (X.limpiezasOk && !X.limpiezasOk()) return;   // with the cloud, only once all of the server's data came down (D-256)
       for (const t of (await X.idbAll('tareas')) || []) if (t && t.tipo === 'sesion') for (const f of t.fotos || []) if (f && f.id) usadas.add(f.id);
+      for (const c of (await X.idbAll('campanas')) || []) if (c && !c.borrado) for (const e of c.entregables || []) for (const f of e.fotos || []) if (f && f.id) usadas.add(f.id);   // a deliverable's too (D-391); if they can't be read, nothing goes
       const t0 = Date.now() - 36e5, dia = Date.now() - 864e5;   // never one put a moment ago; never one loose since less than a day
       for (const f of (await X.idbAll('tfotos')) || []) {
         if (!f || !f.id) continue;
@@ -987,9 +988,10 @@
     return `<div class="pp-ep" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol" data-pp="ep-volver">${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom" data-pp="ep-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(e.txt)}</h1>${desde ? `<p>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><button type="button" class="btn" data-pp="ep-sesion">${mas}Sesión</button><button type="button" class="btn2" data-pp="ep-reunion">${mas}Reunión</button><button type="button" class="btn2" data-pp="ep-tarea">${mas}Tarea</button><button type="button" class="btn2" data-pp="ep-nota">${mas}Nota</button>`
+      + `<div class="pp-ep-acc"><button type="button" class="btn" data-pp="ep-nuevo" aria-haspopup="menu">${mas}Nuevo</button>`   // one «+ Nuevo» instead of four buttons (D-391)
       + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc"> Vista cliente</label>`   // what its client sees in its web (D-378)
       + `<button type="button" class="ibtn pp-ep-mas" data-pp="ep-mas" aria-label="Más del esporádico" title="Más">${svgI('mas3')}</button></div></div>`
+      + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, one line each (D-391)
       + `<div class="pp-ep-cols"><div class="pp-ep-ag"><section class="pp-ep-p pp-ep-citas" aria-label="Agenda"><h2 class="pp-ep-h">Agenda</h2>`
       + (ss.length ? grupo('Próximas', prox) + grupo('Sin fecha', sinf) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Sin sesiones ni reuniones</p>')
       + `</section><div class="side pp-ep-side"><section class="cal" data-propio data-cli="${esc(id)}" aria-label="Calendario"></section></div></div>`
@@ -1034,8 +1036,14 @@
     if (k === 'ep-nom') { if (!PG.ed && !P.seleccionando()) nomEscribir({ x: e.clientX, y: e.clientY }); return; }
     if (PG.ed) nomFin(true);
     if (k === 'ep-volver') { P.salirEsp(); return; }
-    if (k === 'ep-sesion' || k === 'ep-reunion') { nueva({ ctx: null, campo: 'ficha', desde: e0, clase: k === 'ep-reunion' ? 'reunion' : undefined }); return; }
-    if (k === 'ep-tarea' || k === 'ep-nota') { P.borrador({ cliente: e0.id, tipo: k === 'ep-nota' ? 'nota' : 'tarea', de: `[data-pp="${k}"]` }); return; }
+    if (k === 'ep-nuevo') {   // what its four buttons did, and a campaign (D-391)
+      const q = a.getBoundingClientRect(), mi = (ic, t) => `<span class="pp-mi">${svgI(ic)}${t}</span>`, de = '[data-pp="ep-nuevo"]';
+      const camp = M.campanasUI && M.campanasUI.nueva ? [['ep-campana', mi('campana', 'Campaña'), () => M.campanasUI.nueva(e0.id)], '-'] : [];
+      P.abrirMenu(q.left, q.bottom + 4, [...camp, ['ep-sesion', mi('sesion', 'Sesión'), () => nueva({ ctx: null, campo: 'ficha', desde: e0 })], ['ep-reunion', mi('reunion', 'Reunión'), () => nueva({ ctx: null, campo: 'ficha', desde: e0, clase: 'reunion' })], '-',
+        ['ep-tarea', mi('hecho', 'Tarea'), () => P.borrador({ cliente: e0.id, tipo: 'tarea', de })], ['ep-nota', mi('nota', 'Nota'), () => P.borrador({ cliente: e0.id, tipo: 'nota', de })]], a);
+      return;
+    }
+    if (k === 'ep-campana') { if (M.campanasUI && M.campanasUI.abrir) M.campanasUI.abrir(a.dataset.cmp); return; }   // its page (D-391)
     if (k === 'ep-mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.right - 220, q.bottom + 4, [['pasar', 'Pasar a mensual…', () => pasar(e0)], ...P.menuEsp(e0.id)], a); }
   }
   // its IVA (D-377): «Sin IVA» goes to its new payments; a step of ⌘Z, with «Deshacer»
@@ -1347,8 +1355,9 @@
 #mesa .pp-ov .pp-card.pp-hj.amplia{width:100%;max-width:none;height:100%;border-radius:0;box-shadow:none;padding:0;display:flex}
 #mesa .pp-ov.amplia .pp-hj-cab{padding:22px 40px 6px}
 #mesa .pp-ov.amplia .pp-hj-cols{padding:6px 32px 28px 40px}
-#mesa .pp-hj svg,#mesa .pp-ep svg,#mesa .pp-ns-cab svg,#mesa .pp-ns svg,#mesa .pp-ml svg,#mesa .pp-pql svg{stroke-width:var(--i-trazo)}
-#mesa .pp-hj svg path,#mesa .pp-hj svg rect,#mesa .pp-hj svg circle,#mesa .pp-ep svg path,#mesa .pp-ep svg rect,#mesa .pp-ep svg circle,#mesa .pp-ns-cab svg path,#mesa .pp-ns-cab svg circle,#mesa .pp-ns svg path,#mesa .pp-ns svg rect,#mesa .pp-ns svg circle,#mesa .pp-ml svg path,#mesa .pp-pql svg path{vector-effect:non-scaling-stroke}
+#mesa .pp-menu .pp-mi{display:inline-flex;align-items:center;gap:9px}#mesa .pp-menu .pp-mi svg{width:16px;height:16px;flex:none;color:var(--mute)}
+#mesa .pp-menu .pp-mi svg,#mesa .pp-hj svg,#mesa .pp-ep svg,#mesa .pp-ns-cab svg,#mesa .pp-ns svg,#mesa .pp-ml svg,#mesa .pp-pql svg{stroke-width:var(--i-trazo)}
+#mesa .pp-menu .pp-mi svg :is(path,rect,circle),#mesa .pp-hj svg path,#mesa .pp-hj svg rect,#mesa .pp-hj svg circle,#mesa .pp-ep svg path,#mesa .pp-ep svg rect,#mesa .pp-ep svg circle,#mesa .pp-ns-cab svg path,#mesa .pp-ns-cab svg circle,#mesa .pp-ns svg path,#mesa .pp-ns svg rect,#mesa .pp-ns svg circle,#mesa .pp-ml svg path,#mesa .pp-pql svg path{vector-effect:non-scaling-stroke}
 #mesa .pp-hj-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0 29px}
 #mesa .pp-hj-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 4px 0 10px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;color:var(--ink-2)}
 #mesa .pp-hj-chip.ro{padding:0 12px 0 10px}

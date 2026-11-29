@@ -209,7 +209,7 @@
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
   // this browser's (D-250)
-  const IDB_V = 32, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados'], DIARIO = 'diario', NUBE_ST = 'nube';
+  const IDB_V = 33, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -273,6 +273,8 @@
       // 32 (mesa 4.63): in 'tareas', the list of questions (`tipo: 'preguntas'`) and a session's questions with their answers (D-383),
       // a task's hour (D-384) and a note «Hecha» (D-385): the 4.62 rejects a whole file with them and would write a session back
       // with its questions as an empty text.
+      // 33 (mesa 4.65): + 'campanas', a client's campaigns (D-391), and in 'tfotos' a deliverable's photos (`campana`); a session and
+      // a free payment may carry `campana`. The 4.64 would drop all of it from a copy or the cloud.
       const r = indexedDB.open('mesa-feed', IDB_V);   /* idb-crudo: the only opening */
       r.onupgradeneeded = e => {
         const d = r.result; for (const n of [...ALMACENES, DIARIO, NUBE_ST]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n);
@@ -6512,7 +6514,7 @@ ${TK_FUENTES}
     else if (act === 'prevtotray') toast(PREV_FOTO, { key: 'mover-publicada' });   // off: all published (D-370)
     else if (act === 'prevrestore') { prevRestore(a.dataset.id); openPast(a.dataset.id); }
     else if (act === 'recargar') location.reload();
-    else if (act === 'takeover') { const k = S && S.key; S = null; PB = null; memSoltar(); histOlvidar(); await claim(); cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); estLeer().then(() => estAvisar(false)); if (k && (await idbGet('boards', k))) await M.open(k); else await M.boot(); }
+    else if (act === 'takeover') { const k = S && S.key; S = null; PB = null; memSoltar(); histOlvidar(); await claim(); cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); estLeer().then(() => estAvisar(false)); if (k && (await idbGet('boards', k))) await M.open(k); else await M.boot(); }
     else if (act === 'delclient') {
       if (a.dataset.mira === '1') return;   // still finding out what goes with it: a second click waits (cold review)
       if (a.dataset.confirm !== '1') {   // its tray goes with it (D-072): the button says how much
@@ -7501,6 +7503,186 @@ ${TK_FUENTES}
   async function entBorrar(id) { let prev = null; const n = await entPoner(id, r => { if (!r || r.borrado) return null; prev = r; return { id, cliente: r.cliente, borrado: true }; }); return n && prev ? { rec: prev } : null; }
   const entDevolver = rec => entPoner(rec.id, () => entLimpia(rec));
 
+  // ---------- the campaigns (D-391) ----------
+  // 'campanas', one record per campaign of a client, monthly or sporadic, several per client (it keeps its client's id when this one
+  // passes to monthly, D-378): {id, cliente, nombre, objetivo, ancla: {fecha, aprox}, hitos: [{id, nombre, d (days from the anchor)
+  // or fecha (fixed), dias, ancla?}], grupos: [{id, nombre, hasta (the hito it ends at, or '')}], entregables: [{id (16 hex, as a
+  // post's pid, for lot 5), grupo, nombre, tipo, d or fecha, estado, fotos: [{id, w, h}] (in 'tfotos', with `campana`), texto,
+  // enlace}], acciones: [{id, txt, estado, cuando}], creadores: [{id, quien, entrega, recibe, estado, derechos}], numeros: {leads:
+  // {meta, real}, anuncio: {nombre, eur, desde, hasta} | null, incluida}, ocultos: {<part or line>: true}, nombres: {<part>: its
+  // name}, reunion (the session of its brief, or ''), creada, at}. A deleted one stays as a tombstone {id, cliente, borrado: true,
+  // at}, as a delivery. Its own store, not a `tipo` in 'tareas': an older Mesa stops (its tab and its cloud) instead of rejecting a
+  // whole file or writing back what it doesn't know. Its sessions carry `campana`; its payments are free ones with `campana`.
+  const CA_TIPOS = ['Foto', 'Carrusel', 'Reel', 'Historias', 'Fotos', 'Vídeo', 'Anuncio', 'Otro'];
+  const CA_EST = ['pendiente', 'aprobar', 'aprobado', 'no', 'hecho'];   // a post's; to the server one to one (lot 5)
+  const CA_EST_CR = ['propuesto', 'confirmado', 'entregado', 'descartado'], CA_EST_AC = ['idea', 'si', 'hecha', 'descartada'];
+  const CA_APS = ['entregables', 'brief', 'calendario', 'acciones', 'creadores', 'numeros'];
+  const CA_OCULTOS = [...CA_APS, 'leads', 'anuncio', 'cobro'], CA_OCULTOS0 = { brief: true, creadores: true, anuncio: true };
+  let CAMP = null, campGen = 0, campLee = null, campOtra = false, campMal = false, campPend = Promise.resolve();
+  const campBC = (() => { try { const b = new BroadcastChannel('mesa-campanas'); b.onmessage = () => { campLeer(true).then(() => campAvisar(false)); }; return b; } catch (e) { return null; } })();
+  function campLeer(otra) {
+    if (otra) campOtra = true;
+    if (campLee) return campLee;
+    if (CAMP && !campOtra && !campMal) return Promise.resolve(CAMP);
+    const p = campLee = (async () => {
+      try {
+        for (;;) {
+          await campPend;
+          campOtra = false; const g = campGen; let l;
+          try { l = (await idbAll('campanas')) || []; } catch (e) { if (!CAMP) CAMP = new Map(); campMal = true; return CAMP; }
+          if (g !== campGen || campOtra) continue;      // a change while reading: read again (lesson 75)
+          CAMP = new Map(l.filter(r => r && r.id).map(r => [r.id, r])); campMal = false;
+          return CAMP;
+        }
+      } finally { campLee = null; }
+    })();
+    return p;
+  }
+  Promise.resolve().then(() => campLeer()).then(() => campAvisar(false));   // once per tab, at the start
+  function campAvisar(aOtras) {
+    if (aOtras && campBC) try { campBC.postMessage({ t: 'campanas' }); } catch (e) { /* */ }
+    try { document.dispatchEvent(new CustomEvent('mesa-campanas')); } catch (e) { /* */ }
+  }
+  const campDiaMas = (f, n) => { const t = new Date(f + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  // the date of a hito or a deliverable: its fixed one, or so many days from the anchor
+  const campFecha = (c, x) => x && cobDia(x.fecha) ? x.fecha : c && c.ancla && cobDia(c.ancla.fecha) && x && Number.isInteger(x.d) ? campDiaMas(c.ancla.fecha, x.d) : '';
+  // its dates: from its first hito to the end of its last (D-391); with no hito, its anchor's month
+  function campTramo(c) {
+    const fs = ((c && c.hitos) || []).flatMap(h => { const f = campFecha(c, h); return f ? [f, campDiaMas(f, Math.max(1, h.dias || 1) - 1)] : []; }).sort();
+    if (fs.length) return [fs[0], fs[fs.length - 1]];
+    const m = (c && c.ancla && cobDia(c.ancla.fecha) ? c.ancla.fecha : madParts(ahora()).day).slice(0, 7);
+    return [m + '-01', campDiaMas(addMonths(m, 1) + '-01', -1)];
+  }
+  // the living ones of a client (or all), by their first date; a finished one (its last date gone) at the end
+  function campVivas(cli) {
+    if (!CAMP) return [];
+    const hoy = madParts(ahora()).day, l = [...CAMP.values()].filter(r => !r.borrado && (cli == null || r.cliente === cli));
+    const k = c => { const t = campTramo(c); return (t[1] < hoy ? '1' : '0') + t[0]; };
+    return l.sort((a, b) => k(a).localeCompare(k(b)) || String(a.id).localeCompare(String(b.id)));
+  }
+  const campTerminada = (c, hoy) => campTramo(c)[1] < (hoy || madParts(ahora()).day);
+  const caId = v => typeof v === 'string' && /^[\w.-]{1,60}$/.test(v);
+  const caTxt = (v, n) => v == null || (typeof v === 'string' && v.length <= n);
+  const caDia = v => v == null || v === '' || !!cobDia(v);
+  const caD = v => v == null || (Number.isInteger(v) && Math.abs(v) <= 999);
+  // a record as a file or MESA.campanas.cargar may bring it: the checks of «Importar» (a field it doesn't know never fails it)
+  function campValida(r) {
+    if (!r || typeof r !== 'object' || !caId(r.id) || typeof r.cliente !== 'string' || !r.cliente || typeof r.at !== 'string' || isNaN(Date.parse(r.at))) return false;
+    if (r.borrado) return r.borrado === true;
+    const lista = (l, n, ok) => l == null || (Array.isArray(l) && l.length <= n && l.every(x => x && typeof x === 'object' && caId(x.id) && ok(x)));
+    const cuando = x => caDia(x.fecha) && caD(x.d);
+    const fotos = l => l == null || (Array.isArray(l) && l.length <= 20 && l.every(f => f && caId(f.id) && (f.data == null || typeof f.data === 'string')));
+    const obj = v => v == null || (typeof v === 'object' && !Array.isArray(v));
+    return typeof r.nombre === 'string' && r.nombre.length <= 80 && caTxt(r.objetivo, 200)
+      && (r.ancla == null || (obj(r.ancla) && caDia(r.ancla.fecha)))
+      && lista(r.hitos, 60, h => caTxt(h.nombre, 60) && cuando(h) && (h.dias == null || (Number.isInteger(h.dias) && h.dias >= 1 && h.dias <= 60)))
+      && lista(r.grupos, 30, g => caTxt(g.nombre, 60) && caTxt(g.hasta, 60))
+      && lista(r.entregables, 300, e => caTxt(e.nombre, 120) && caTxt(e.tipo, 30) && caTxt(e.grupo, 60) && cuando(e) && (e.estado == null || CA_EST.includes(e.estado)) && fotos(e.fotos) && caTxt(e.texto, 2200) && (e.enlace == null || e.enlace === '' || urlHttps(e.enlace, 1000)))
+      && lista(r.acciones, 200, a => caTxt(a.txt, 200) && (a.estado == null || CA_EST_AC.includes(a.estado)) && caTxt(a.cuando, 40))
+      && lista(r.creadores, 100, k => caTxt(k.quien, 60) && caTxt(k.entrega, 120) && caTxt(k.recibe, 120) && (k.estado == null || CA_EST_CR.includes(k.estado)) && (k.derechos == null || typeof k.derechos === 'boolean'))
+      && obj(r.numeros) && obj(r.ocultos) && obj(r.nombres) && caTxt(r.reunion, 60) && (r.creada == null || (typeof r.creada === 'string' && !isNaN(Date.parse(r.creada))));
+  }
+  const caS = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const caInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b ? v : null;
+  const caCuando = x => cobDia(x && x.fecha) ? { fecha: x.fecha } : x && Number.isInteger(x.d) && Math.abs(x.d) <= 999 ? { d: x.d } : {};
+  const caObj = (o, ks, f) => { const out = {}; if (o && typeof o === 'object') for (const k of ks) { const v = f(o[k]); if (v !== undefined) out[k] = v; } return out; };
+  // the record as it is kept: only what it knows, each field in its form (the fotos, their ids and sizes: the bytes in 'tfotos')
+  function campLimpia(r) {
+    const n = r.numeros && typeof r.numeros === 'object' ? r.numeros : {}, an = n.anuncio && typeof n.anuncio === 'object' ? n.anuncio : null, le = n.leads && typeof n.leads === 'object' ? n.leads : {};
+    const ok = (l, n2) => (Array.isArray(l) ? l : []).filter(x => x && caId(x.id)).slice(0, n2);
+    return {
+      id: r.id, cliente: r.cliente, nombre: caS(r.nombre, 80), objetivo: caS(r.objetivo, 200),
+      ancla: { fecha: cobDia(r.ancla && r.ancla.fecha), aprox: !!(r.ancla && r.ancla.aprox) },
+      hitos: ok(r.hitos, 60).map(h => ({ id: h.id, nombre: caS(h.nombre, 60), ...caCuando(h), dias: caInt(h.dias, 1, 60) || 1, ...(h.ancla === true ? { ancla: true } : {}) })),
+      grupos: ok(r.grupos, 30).map(g => ({ id: g.id, nombre: caS(g.nombre, 60), hasta: caId(g.hasta) ? g.hasta : '' })),
+      entregables: ok(r.entregables, 300).map(e => ({ id: e.id, grupo: caId(e.grupo) ? e.grupo : '', nombre: caS(e.nombre, 120), tipo: CA_TIPOS.includes(e.tipo) ? e.tipo : 'Otro', ...caCuando(e),
+        estado: CA_EST.includes(e.estado) ? e.estado : 'pendiente', fotos: ok(e.fotos, 20).map(f => ({ id: f.id, w: +f.w || 0, h: +f.h || 0 })), texto: caS(e.texto, 2200), enlace: urlHttps(e.enlace, 1000) ? e.enlace : '' })),
+      acciones: ok(r.acciones, 200).map(a => ({ id: a.id, txt: caS(a.txt, 200), estado: CA_EST_AC.includes(a.estado) ? a.estado : 'idea', cuando: caS(a.cuando, 40) })),
+      creadores: ok(r.creadores, 100).map(k => ({ id: k.id, quien: caS(k.quien, 60), entrega: caS(k.entrega, 120), recibe: caS(k.recibe, 120), estado: CA_EST_CR.includes(k.estado) ? k.estado : 'propuesto', derechos: k.derechos === true })),
+      numeros: { leads: { meta: caInt(le.meta, 0, 1e7), real: caInt(le.real, 0, 1e7) }, anuncio: an ? { nombre: caS(an.nombre, 80), eur: typeof an.eur === 'number' && isFinite(an.eur) && an.eur >= 0 && an.eur <= 1e7 ? Math.round(an.eur * 100) / 100 : null, desde: cobDia(an.desde), hasta: cobDia(an.hasta) } : null, incluida: n.incluida === true },
+      ocultos: caObj(r.ocultos == null ? CA_OCULTOS0 : r.ocultos, CA_OCULTOS, v => v === true ? true : undefined),
+      nombres: caObj(r.nombres, CA_APS, v => typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : undefined),
+      reunion: caId(r.reunion) ? r.reunion : '', creada: typeof r.creada === 'string' && !isNaN(Date.parse(r.creada)) ? r.creada : '', at: r.at
+    };
+  }
+  const campRnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); };
+  const campId = () => 'ca-' + campRnd(6), campIdC = p => p + '-' + campRnd(4), campHex16 = () => campRnd(8);
+  // written over the record as it is now (a change from another tab while this one was being edited stays), one at a time
+  async function campPoner(id, fn) {
+    if (locked) throw new Error('la mesa está abierta en otra pestaña: pulsa «Usar aquí»');
+    if (MOVIL) throw new Error('las campañas se cambian en el ordenador');   // the iPhone's few changes go as its operations (lot 4e)
+    campGen++; let out = null;
+    const pw = tx('campanas', 'readwrite', st => { const g = st.get(id); g.onsuccess = () => { const n = fn(g.result || null); if (n) { n.at = cobAt(g.result && g.result.at); st.put(n, id); out = n; } }; });
+    campPend = campPend.then(() => pw).catch(() => {}); await pw;
+    if (out) { if (!CAMP) CAMP = new Map(); CAMP.set(id, out); }
+    campAvisar(true); return out;
+  }
+  // a new one asks for the least (D-391): its name, its key day (a hito at D) and its date
+  function campNueva(o) {
+    const id = caId(o.id) ? o.id : campId(), f = cobDia(o.fecha) || madParts(ahora()).day;
+    const h = { id: campIdC('h'), nombre: caS(o.diaClave || 'Apertura', 60).trim() || 'Apertura', d: 0, dias: 1, ancla: true };
+    return campPoner(id, prev => prev && !prev.borrado ? null : campLimpia({ id, cliente: o.cliente, nombre: caS(o.nombre, 80).trim() || 'Campaña', objetivo: o.objetivo || '', ancla: { fecha: f, aprox: !!o.aprox },
+      hitos: [h], grupos: [], entregables: [], acciones: [], creadores: [], numeros: {}, ocultos: CA_OCULTOS0, nombres: {}, reunion: '', creada: new Date().toISOString(), at: '' }));
+  }
+  // a change: an object merged over it, or a function that gets a copy and gives it back changed
+  const campCambiar = (id, cambio) => campPoner(id, r => r && !r.borrado ? campLimpia(typeof cambio === 'function' ? cambio(JSON.parse(JSON.stringify(r))) || r : { ...r, ...cambio }) : null);
+  async function campBorrar(id) { let prev = null; const n = await campPoner(id, r => { if (!r || r.borrado) return null; prev = r; return { id, cliente: r.cliente, borrado: true }; }); return n && prev ? { rec: prev } : null; }
+  const campDevolver = rec => campPoner(rec.id, () => campLimpia(rec));
+  // its anchor to another day (D-391): what goes by D±n moves with it, in one step; what is done or gone past stays on its day
+  function campAncla(id, fecha) {
+    const f = cobDia(fecha); if (!f) return Promise.resolve(null);
+    const hoy = madParts(ahora()).day;
+    return campCambiar(id, c => {
+      const viejo = c.ancla && c.ancla.fecha, fija = x => { const d0 = campFecha(c, x); const { d, ...y } = x; return { ...y, fecha: d0 }; };
+      if (viejo) {
+        c.entregables = c.entregables.map(e => Number.isInteger(e.d) && e.estado === 'hecho' ? fija(e) : e);
+        c.hitos = c.hitos.map(h => Number.isInteger(h.d) && !h.ancla && campFecha(c, h) < hoy ? fija(h) : h);
+      }
+      c.ancla = { ...c.ancla, fecha: f }; return c;
+    });
+  }
+  // its client: a monthly one of the list, or a sporadic one (its record in 'tareas', not yet passed to monthly, A55-54)
+  async function campClienteOk(cli) {
+    if (typeof cli !== 'string' || !cli) return false;
+    await loadClients(); if (CL.some(c => c.id === cli)) return true;
+    const t = await idbGet('tareas', cli).catch(() => null); return !!(t && t.tipo === 'esporadico' && !t.pasado);
+  }
+  M.campanas = {
+    // ver(cliente?): the campaigns (copies) of a client, or all of them, by their first date (a finished one, at the end)
+    async ver(cliente) {
+      await campLeer(true); if (campMal) return { error: 'no se pudieron leer las campañas' };
+      return campVivas(cliente == null ? null : cliente).map(c => ({ ...JSON.parse(JSON.stringify(c)), fechas: campTramo(c), terminada: campTerminada(c) }));
+    },
+    // cargar([{cliente, nombre, ancla: {fecha, aprox?}, diaClave?, objetivo?, hitos?, grupos?, entregables?, acciones?, creadores?,
+    // numeros?, ocultos?, nombres?, reunion?, id?}]): puts these campaigns (one with the same id is replaced; with Kevin's OK), all
+    // or nothing; every one checked and in its form before anything is written (CE-14). Without hitos, one at D with diaClave
+    async cargar(lista) {
+      if (locked) return { error: 'locked: la mesa está abierta en otra pestaña; pulsa «Usar aquí» o vuelve a abrirla' };
+      if (MOVIL) return { error: 'las campañas se cargan en el ordenador' };
+      if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista: [{cliente, nombre, ancla: {fecha: AAAA-MM-DD, aprox?}, diaClave?, objetivo?, hitos?, grupos?, entregables?, acciones?, creadores?, numeros?, ocultos?, nombres?, reunion?}]' };
+      await campLeer(true); if (campMal) return { error: 'no se pudieron leer las campañas: no se carga nada' };
+      const at = new Date().toISOString(), listos = [];
+      for (const [i, o] of lista.entries()) {
+        const q = `la campaña ${i + 1}`;
+        if (!o || typeof o !== 'object') return { error: `${q} no es un objeto` };
+        if (!(await campClienteOk(o.cliente))) return { error: `${q}: cliente desconocido «${o.cliente}» (los ids, en MESA.clients() o MESA.personal.esporadicos())` };
+        if (!o.ancla || !cobDia(o.ancla.fecha)) return { error: `${q}: falta ancla.fecha (AAAA-MM-DD)` };
+        const pon = (l, p) => (Array.isArray(l) ? l : []).map(x => x && typeof x === 'object' ? { ...x, id: caId(x.id) ? x.id : p() } : x);
+        const hitos = Array.isArray(o.hitos) && o.hitos.length ? pon(o.hitos, () => campIdC('h')) : [{ id: campIdC('h'), nombre: o.diaClave || 'Apertura', d: 0, dias: 1, ancla: true }];
+        const r = { ...o, id: caId(o.id) ? o.id : campId(), hitos, grupos: pon(o.grupos, () => campIdC('g')), entregables: pon(o.entregables, campHex16), acciones: pon(o.acciones, () => campIdC('a')), creadores: pon(o.creadores, () => campIdC('k')), creada: o.creada || at, at };
+        if (!campValida(r)) return { error: `${q} no es válida: mira los nombres (hasta 80), las fechas (AAAA-MM-DD o d: días desde el ancla), los estados (${CA_EST.join(', ')}; acciones: ${CA_EST_AC.join(', ')}; creadores: ${CA_EST_CR.join(', ')}) y los enlaces (https)` };
+        if (listos.some(x => x.id === r.id)) return { error: `${q}: id repetido «${r.id}»` };
+        listos.push(campLimpia(r));
+      }
+      campGen++;
+      const pw = tx('campanas', 'readwrite', st => listos.forEach(r => { const g = st.get(r.id); g.onsuccess = () => { r.at = cobAt(g.result && g.result.at); st.put(r, r.id); }; }));
+      campPend = campPend.then(() => pw).catch(() => {});
+      try { await pw; } catch (e) { return { error: String((e && e.message) || e) }; }
+      if (!CAMP) CAMP = new Map(); listos.forEach(r => CAMP.set(r.id, r)); campAvisar(true);
+      return { ok: true, campanas: listos.map(r => ({ id: r.id, cliente: r.cliente, nombre: r.nombre, fechas: campTramo(r) })) };
+    }
+  };
+
   // ---------- the month's why and how the month before went (D-238) ----------
   // 'meses', one record per client and month, key 'cliente|AAAA-MM': {cliente, mes, porque, resumen, at}. porque = {partes:
   // [{t, x}]}, 1 to 6 paragraphs with their label, plain text; resumen = {cifras: {alcance, interacciones, guardados,
@@ -7950,6 +8132,9 @@ ${TK_FUENTES}
     await entLeer(true); if (entMal) return 'No se puede eliminar: no se pudieron leer sus entregas.';
     const ne = entVivas(id).length;
     if (ne) return `No se puede eliminar: tiene ${ne} entrega${ne === 1 ? '' : 's'}.`;   // as its invoices (D-290)
+    await campLeer(true); if (campMal) return 'No se puede eliminar: no se pudieron leer sus campañas.';
+    const nc = campVivas(id).length;
+    if (nc) return `No se puede eliminar: tiene ${nc} campaña${nc === 1 ? '' : 's'}.`;   // its campaigns stay with it (D-391)
     if (subida && subida.client === id) return 'Espera a que termine la subida de la carpeta.';
     const c0 = await idbGet('clients', id), tr = await idbGet('bandejas', id);
     for (const b of viejos) { const r = await M.purge(b.key); if (!/^borrada /.test(String(r))) return 'No se puede eliminar: no se pudo borrar su tablero viejo ' + b.key + '.'; }   // its old boards, empty (D-312)
@@ -8535,6 +8720,7 @@ ${TK_FUENTES}
     await loadClients();
     try { await cobLeer(true); } catch (e) { /* the invoices say it in Hoy */ }
     try { await entLeer(true); } catch (e) { /* D-290 */ }
+    try { await campLeer(true); } catch (e) { /* D-391 */ }
     try { await mesLeer(true); } catch (e) { /* */ }
     try { await estLeer(); } catch (e) { /* D-355 */ }
     try { if (M.personal && M.personal._p) await M.personal._p.cargarTK(); } catch (e) { /* */ }
@@ -8740,6 +8926,7 @@ ${TK_FUENTES}
     await loadClients();
     try { await cobLeer(true); } catch (e) { /* Hoy says it */ }
     try { await entLeer(true); } catch (e) { /* D-290 */ }
+    try { await campLeer(true); } catch (e) { /* D-391 */ }
     try { await mesLeer(true); } catch (e) { /* */ }
     try { await estLeer(); } catch (e) { /* D-355 */ }
     return { modo: NUBE.activa ? NUBE.modo || 'local' : 'sin_nube' };
@@ -8777,7 +8964,7 @@ ${TK_FUENTES}
     try { const r = await M.nube._abrir(); NUBE.modo = (r && r.modo) || 'local'; NUBE.alDia = NUBE.modo === 'turno'; if (NUBE.modo === 'pausada' || NUBE.modo === 'vieja' || NUBE.modo === 'mirando') { NUBE.pausa = true; locked = true; } }
     catch (e) { NUBE.modo = 'local'; console.warn('nube:', e); }
     finally { NUBE.bajando = null; fin(); }
-    try { await cobLeer(true); await mesLeer(true); await entLeer(true); entAvisar(false); await estLeer(); estAvisar(false); document.dispatchEvent(new CustomEvent('mesa-tareas')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ }
+    try { await cobLeer(true); await mesLeer(true); await entLeer(true); entAvisar(false); await campLeer(true); campAvisar(false); await estLeer(); estAvisar(false); document.dispatchEvent(new CustomEvent('mesa-tareas')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ }
   }
   // The cloud pauses this Mesa (D-254): another computer has it, or it is handing it over. Like a tab's pause (lockHere): the
   // designer's edit in flight and the open board go to IndexedDB first (and to the journal), then nothing writes; html, its notice.
@@ -9228,9 +9415,23 @@ ${TK_FUENTES}
       const meses = ((await idbAll('meses')) || []).filter(r => r && typeof r.cliente === 'string' && COB_MES.test(r.mes || ''));   // each month's why and summary (D-238)
       const entregas = ((await idbAll('entregas')) || []).filter(r => r && r.id);   // a «Solo contenido» client's deliveries, their tombstones too (D-290)
       const acuerdos = ((await idbAll('acuerdos')) || []).filter(r => r && r.id), paquetes = ((await idbAll('paquetes')) || []).filter(r => r && r.id);
-      const estilos = ((await idbAll('estilos')) || []).filter(estRecValido), enviados = ((await idbAll('enviados')) || []).filter(envRecValido);   // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":27,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
-        + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
+      const estilos = ((await idbAll('estilos')) || []).filter(estRecValido), enviados = ((await idbAll('enviados')) || []).filter(envRecValido);
+      const campanas = [];                 // the campaigns, their tombstones too, each deliverable with its photos from 'tfotos' (D-391)
+      for (const c of ((await idbAll('campanas')) || []).filter(r => r && r.id)) {
+        if (c.borrado) { campanas.push(c); continue; }
+        const es = [];
+        for (const e of c.entregables || []) {
+          const fs = [];
+          for (const f0 of e.fotos || []) {
+            const f = f0 && f0.id ? await idbGet('tfotos', f0.id).catch(() => null) : null; if (!f || !f.blob) continue;
+            try { fs.push({ id: f0.id, w: f.w, h: f.h, data: await b64of(f.blob), ...(f.mini ? { mini: await b64of(f.mini) } : {}) }); } catch (e2) { /* a photo that can't be read stays here */ }
+          }
+          es.push({ ...e, fotos: fs });
+        }
+        campanas.push({ ...c, entregables: es });
+      }   // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
+      const parts = ['{"format":"mesa-feed","v":28,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+        + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
         setBusy('imp', `Exportando ${++n}/${ids.length} fotos…`);
@@ -9308,7 +9509,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27].includes(d.v)) return +d.v > 27 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28].includes(d.v)) return +d.v > 28 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -9320,6 +9521,7 @@ ${TK_FUENTES}
       || (t.clientes != null && (!Array.isArray(t.clientes) || t.clientes.some(c => typeof c !== 'string' || !c)))
       || (t.fin != null && (typeof t.fin !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha) || (t.fin.hora != null && !/^\d{2}:\d{2}$/.test(t.fin.hora))))
       || (t.visible != null && typeof t.visible !== 'boolean')   // v26: a sporadic client's task or note it sees (D-378)
+      || (t.campana != null && typeof t.campana !== 'string')   // v28: a session of a campaign (D-391)
       || (t.hora != null && t.hora !== '' && (typeof t.hora !== 'string' || !/^\d{2}:\d{2}$/.test(t.hora)))   // a session's and, since v27, a task's hour (D-384)
       || (t.detalles != null && typeof t.detalles !== 'string') || (t.subtareas != null && (!Array.isArray(t.subtareas) || t.subtareas.some(x => !x || typeof x.id !== 'string' || typeof x.txt !== 'string')))))) return bad;   // v13 (D-180); v14: details and subtasks (D-183)
     if (d.bandejas != null && (!Array.isArray(d.bandejas) || d.bandejas.some(r => !r || typeof r.client !== 'string' || !r.client || !Array.isArray(r.tray)))) return bad;
@@ -9338,6 +9540,9 @@ ${TK_FUENTES}
       || (c.metricas != null && !metricasOk(c.metricas)) || (c.sinIva != null && c.sinIva !== true) || ['acuerdoAt', 'servicioAt', 'entregasDiaAt', 'metricasAt', 'cuotaAt', 'sinIvaAt'].some(k => !atOk(c[k])))) return bad;   // v24: «Sin IVA» (D-374)
     if (d.cobros != null && d.cobros.some(r => r && r.hasta != null && r.hasta !== '' && (!COB_MES.test(r.hasta) || !COB_MES.test(r.periodo || '') || r.hasta < r.periodo))) return bad;
     if (d.entregas != null && (!Array.isArray(d.entregas) || d.entregas.some(r => !entValida(r)))) return bad;
+    // v28: the campaigns (a tombstone, its id, client and date) and a payment's campaign (D-391)
+    if (d.campanas != null && (!Array.isArray(d.campanas) || d.campanas.some(r => !campValida(r)))) return bad;
+    if (d.cobros != null && d.cobros.some(r => r && r.campana != null && typeof r.campana !== 'string')) return bad;
     // v21: the agreements and the packages (a tombstone, its id and date), D-305 to D-307
     if (d.acuerdos != null && (!Array.isArray(d.acuerdos) || d.acuerdos.some(r => !acuRecValido(r)))) return bad;
     if (d.paquetes != null && (!Array.isArray(d.paquetes) || d.paquetes.some(r => !paqRecValido(r)))) return bad;
@@ -9394,6 +9599,8 @@ ${TK_FUENTES}
     // the deliveries (D-290): one new here, or changed later on the other Mac (a tombstone too)
     const entAqui = Object.fromEntries(((await idbAll('entregas').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));
     P.entPut = (d.entregas || []).map(r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() })).filter(r => !entAqui[r.id] || String(r.at) > String(entAqui[r.id].at || ''));
+    const campAqui = Object.fromEntries(((await idbAll('campanas').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));   // D-391: the newest wins, its tombstone too
+    P.campPut = (d.campanas || []).map(r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() })).filter(r => !campAqui[r.id] || String(r.at) > String(campAqui[r.id].at || ''));
     // the agreements and the packages (D-305, D-307): one new here, or changed later on the other Mac (a tombstone too)
     const acuAqui = Object.fromEntries(((await idbAll('acuerdos').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));
     const paqAqui = Object.fromEntries(((await idbAll('paquetes').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));
@@ -9480,7 +9687,7 @@ ${TK_FUENTES}
       }
       C.hay = !!(C.fotos || C.miniaturas || C.sesion || C.pdf || C.mejoran || C.carpetas);
     }
-    P.nothing = !P.put.length && !P.newClients.length && !P.newFiles.length && !P.newPast.length && !P.kitUpd.length && !P.libUpd.length && !P.fotoUpd.length && !P.capKeep.length && !P.trayAdd && !P.ubPut.length && !P.ubLista.length && !P.perLista.length && !P.tarPut.length && !P.cuotaUpd.length && !P.cliCampos.length && !P.entPut.length && !P.acuPut.length && !P.paqPut.length && !P.cobPut.length && !P.pdfPut.length && !P.mesPut.length && !P.estPut.length && !P.envPut.length && !(P.copia && P.copia.hay);
+    P.nothing = !P.put.length && !P.newClients.length && !P.newFiles.length && !P.newPast.length && !P.kitUpd.length && !P.libUpd.length && !P.fotoUpd.length && !P.capKeep.length && !P.trayAdd && !P.ubPut.length && !P.ubLista.length && !P.perLista.length && !P.tarPut.length && !P.cuotaUpd.length && !P.cliCampos.length && !P.entPut.length && !P.acuPut.length && !P.paqPut.length && !P.cobPut.length && !P.pdfPut.length && !P.mesPut.length && !P.estPut.length && !P.envPut.length && !P.campPut.length && !(P.copia && P.copia.hay);
     return P;
   }
   // «Exportar todo»'s copy (D-249): the photos here that an import reduced to 1080 px and whose full one the copy brings
@@ -9589,6 +9796,7 @@ ${TK_FUENTES}
       P.cuotaUpd && P.cuotaUpd.length && nOf(P.cuotaUpd.length, 'cliente con su acuerdo al día', 'clientes con su acuerdo al día'),
       P.cliCampos && P.cliCampos.length && nOf(new Set(P.cliCampos.map(x => x.id)).size, 'cliente con sus datos al día', 'clientes con sus datos al día'),
       P.entPut && P.entPut.length && nOf(P.entPut.length, 'entrega nueva o al día', 'entregas nuevas o al día'),
+      P.campPut && P.campPut.length && nOf(P.campPut.length, 'campaña nueva o al día', 'campañas nuevas o al día'),
       P.acuPut && P.acuPut.length && nOf(P.acuPut.length, 'acuerdo nuevo o al día', 'acuerdos nuevos o al día'),
       P.paqPut && P.paqPut.length && nOf(P.paqPut.length, 'paquete nuevo o al día', 'paquetes nuevos o al día'),
       P.estPut && P.estPut.length && nOf(P.estPut.length, 'cliente con su estilo al día', 'clientes con su estilo al día'),
@@ -9725,6 +9933,13 @@ ${TK_FUENTES}
         try { gotTar[t.id] = d.copia ? await copiaPropio(tareaAl17(t)) : { ...tareaAl17(t), ...(t.fotos ? { fotos: t.fotos.map(f => ({ id: f.id, w: +f.w || 0, h: +f.h || 0, blob: blobOf(f.data, 'image/jpeg'), ...(typeof f.mini === 'string' && f.mini ? { mini: blobOf(f.mini, 'image/jpeg') } : {}) })) } : {}) }; }   // a copy's task as it was, its photos' blobs inside
         catch (e) { return fail('El archivo está dañado: no se puede leer la foto de una tarea. No se ha importado nada.'); }
       }
+      const gotCamp = {};                  // the campaigns' deliverables' photos (D-391), read before anything is written; a copy's come raw
+      for (const c of P.campPut || []) {
+        if (cancelado()) return dejar();
+        if (c.borrado || d.copia) continue;
+        try { for (const e of c.entregables || []) for (const f of e.fotos || []) if (f && typeof f.data === 'string' && f.data) gotCamp[f.id] = { id: f.id, w: +f.w || 0, h: +f.h || 0, blob: blobOf(f.data, 'image/jpeg'), ...(typeof f.mini === 'string' && f.mini ? { mini: blobOf(f.mini, 'image/jpeg') } : {}), campana: c.id, t: Date.now() }; }
+        catch (e) { return fail('El archivo está dañado: no se puede leer la foto de un entregable. No se ha importado nada.'); }
+      }
       const gotPdf = {};                   // the invoices' PDFs (D-232), read before anything is written, with their bytes
       for (const f of P.pdfPut || []) {
         if (cancelado()) return dejar();
@@ -9835,6 +10050,8 @@ ${TK_FUENTES}
         else { n.cuotaAt = c.cuotaAt; if (c.cuota && typeof c.cuota === 'object') n.cuota = c.cuota; }
         return n; });
       for (const x of P.cliCampos || []) await editarCliente(x.id, o => { const n = { ...o, [x.kAt]: x.at }; if (x.v == null || x.v === '') delete n[x.k]; else n[x.k] = x.v; return n; });   // D-289, D-290, D-292
+      if (Object.keys(gotCamp).length) await tx('tfotos', 'readwrite', st => Object.values(gotCamp).forEach(f => st.put(f, f.id)));   // D-391: first the photos, then their campaigns
+      if ((P.campPut || []).length) { await tx('campanas', 'readwrite', st => P.campPut.forEach(r => st.put(r.borrado ? { id: r.id, cliente: r.cliente, borrado: true, at: r.at } : { ...campLimpia(r), at: r.at }, r.id))); res.campanas = P.campPut.length; }
       if ((P.entPut || []).length) { await tx('entregas', 'readwrite', st => P.entPut.forEach(r => st.put(r.borrado ? { id: r.id, cliente: r.cliente, borrado: true, at: r.at } : entLimpia(r), r.id))); res.entregas = P.entPut.length; }   // D-290
       for (const c of P.perLista || []) await editarCliente(c.id, o => ({ ...o, personas: c.personas.map(x => ({ usuario: perNorm(x.usuario), colaborador: !!x.colaborador })).filter(x => PER_RE.test(x.usuario)), personasAt: c.personasAt }));   // D-130
       for (const c of P.fotoUpd || []) {
@@ -9864,6 +10081,7 @@ ${TK_FUENTES}
       setBusy('imp', null);
       await reopen();
       if (d.copia || (P.cobPut || []).length || (P.cuotaUpd || []).length || (P.pdfPut || []).length || (P.acuPut || []).length || (P.paqPut || []).length) { await cobLeer(true); await cobPdfBarrer(); cobAvisar(true); }
+      if (d.copia || (P.campPut || []).length) { await campLeer(true); campAvisar(true); }   // D-391: here and the other tabs
       if (d.copia || (P.entPut || []).length) { await entLeer(true); entAvisar(true); }   // D-290: here and the other tabs
       if ((P.cliCampos || []).length) { await loadClients(); render(); }   // D-232: here and the other tabs (a copy wrote them as they were, D-249)
       if (d.copia || (P.mesPut || []).length) { await mesLeer(true); mesAvisar(true); }   // D-238: here and the other tabs
@@ -10436,7 +10654,7 @@ ${TK_FUENTES}
     },
     // «Exportar todo» and its import (copia.js, D-249): the stores, one read of all of them, and the lock of export / import
     xfer: {
-      IDB: IDB_V, ALMACENES, NO_VIAJAN: [DIARIO, NUBE_ST], estRecValido, envRecValido, tx, boardClient, refsTodo, kitRef, enCarpetas, carpetasBien, acuRecValido, paqRecValido,
+      IDB: IDB_V, ALMACENES, NO_VIAJAN: [DIARIO, NUBE_ST], estRecValido, envRecValido, tx, boardClient, refsTodo, kitRef, enCarpetas, carpetasBien, acuRecValido, paqRecValido, campValida,
       // a board as it is (a newer copy a reload left in localStorage, without the tray and folders, which live in 'bandejas')
       newest: (k, b) => { const n = newest(k, b); if (n === b) return b; const { tray, carpetas, ...c } = n; return JSON.parse(JSON.stringify(c)); },
       empezar: tipo => locked ? 'La mesa está abierta en otra pestaña: pulsa «Usar aquí» antes.' : xferRun ? 'Espera: ya se está exportando o importando la mesa.'
@@ -10457,6 +10675,10 @@ ${TK_FUENTES}
     // a «Solo contenido» client (D-289) and its deliveries (D-290): for entregas.js, personal.js, calendario.js and movil.js
     servicio: servicioDe, esContenido, metricasOk, diaSel, acuRecValido, paqRecValido,
     contCli, sesListas,   // its page without months (D-312)
+    // the campaigns (D-391): their records, their dates (D±n from the anchor) and their changes, one at a time
+    camp: { leer: campLeer, esperar: () => campPend, listo: () => !!CAMP, mal: () => campMal, vivas: campVivas, get: id => CAMP && CAMP.get(id), nueva: campNueva, cambiar: campCambiar, borrar: campBorrar, devolver: campDevolver,
+      ancla: campAncla, fecha: campFecha, tramo: campTramo, terminada: campTerminada, diaMas: campDiaMas, valida: campValida, limpia: campLimpia, avisar: campAvisar, idC: campIdC, hex16: campHex16,
+      TIPOS: CA_TIPOS, EST: CA_EST, EST_CR: CA_EST_CR, EST_AC: CA_EST_AC, APS: CA_APS, OCULTOS0: CA_OCULTOS0 },
     ent: { leer: entLeer, esperar: () => entPend, listo: () => !!ENT, vivas: entVivas, get: id => ENT && ENT.get(id), estado: entEstado, propuesta: entPropuesta, nueva: entNueva, cambiar: entCambiar, borrar: entBorrar, devolver: entDevolver, avisar: entAvisar, url: entUrl, listas: entListas, caduca: entCaduca },
     get S() { return S; }, get CL() { return CL; }, get curClient() { return curClient; }, get locked() { return locked; },
     root: () => root, colPliegue, trayFold, shellReady, slot, changed, save, flushNow, render, renderFeed, renderBar, renderTray, refreshDetail, openDetail, closeDetail,
@@ -10500,6 +10722,7 @@ ${TK_FUENTES}
     // forget every thumbnail made (its blob: URL) and read: as a page just loaded (the feed's photos when seen, pieza 3a)
     olvidarMinis: () => { for (const id of Object.keys(M.files)) { const f = M.files[id], u = URLS_MINI.get(f); if (u && u !== HUECO_U && /^blob:/.test(u)) URL.revokeObjectURL(u); delete M.files[id]; delete M.thumbBlobs[id]; } memSoltar(); },
     entBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); entGen++; await tx('entregas', 'readwrite', st => st.clear()); ENT = new Map(); entAvisar(false); },   // D-290
+    campBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); campGen++; await tx('campanas', 'readwrite', st => st.clear()); CAMP = new Map(); campAvisar(false); },   // D-391
     estBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); estGen++; await tx(['estilos', 'enviados'], 'readwrite', o => { o.estilos.clear(); o.enviados.clear(); }); EST = new Map(); ENV = new Map(); estAvisar(false); },   // the battery's: the styles and what went to the web (D-355, D-356)
     mesBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); mesGen++; await tx('meses', 'readwrite', st => st.clear()); MES = new Map(); mesAvisar(false); },   // the battery's months (D-238)
     acuOlvidar: () => { ACU = null; PAQ = null; },   // the battery: as if the agreements had never been read (AR3)
@@ -10536,7 +10759,7 @@ ${TK_FUENTES}
     await tx(ALMACENES, 'readwrite', o => ALMACENES.forEach(n => o[n].clear()));
     try { localStorage.removeItem('mesa-pending'); localStorage.removeItem('mesa-del'); } catch (e) { /* */ }
     for (const id of Object.keys(M.files)) soltarArchivo(id);
-    cobGen++; COB = new Map(); mesGen++; MES = new Map(); entGen++; ENT = new Map(); acuGen++; ACU = new Map(); PAQ = new Map();
+    cobGen++; COB = new Map(); mesGen++; MES = new Map(); entGen++; ENT = new Map(); campGen++; CAMP = new Map(); acuGen++; ACU = new Map(); PAQ = new Map();
     await loadClients();
   };
   M._test.vaciarClip = () => { trayClip = null; };

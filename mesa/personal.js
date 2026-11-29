@@ -80,7 +80,7 @@
   const PLG0 = { tareas: true, clientes: false, avisos: false };
   const st = {
     on: false, filtro: null, modo: 'semana', desp: 0, abiertos: new Set(), plg: { ...PLG0 }, avTareas: false,
-    tcli: null, tsem: 0, tmes: 0, ttodas: false, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null,
+    tcli: null, tsem: 0, tmes: 0, ttodas: false, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
     fila: [1, 2, 5].includes(+lsGet(LS_FILA)) ? +lsGet(LS_FILA) : 2,
     alcance: ['sem', '1m', '2m', '3m'].includes(lsGet(LS_ALC)) ? lsGet(LS_ALC) : '1m',
     vista: ['lista', 'semana', 'mes'].includes(lsGet(LS_VISTA)) ? lsGet(LS_VISTA) : 'lista'
@@ -772,7 +772,7 @@
     st.plg = { ...PLG0, tareas: tg === '0' ? false : tg === '1' ? true : PLG0.tareas }; st.avTareas = false; st.filtro = null; st.abiertos.clear();
     st.cvista = ssGet(SS_CV) === 'esporadicos' ? 'esporadicos' : 'mensuales';   // as this tab left it, like Tareas (D-377)
     st.esp = o.recarga ? ssGet(SS_ESP) || null : null; if (!st.esp) ssSet(SS_ESP, null);   // reloaded with a sporadic client's page open: back to it
-    st.camp = null; st.campDe = null;           // a campaign open when it was reloaded (D-392): back to it, with where it came from
+    st.camp = null; st.campDe = null; st.campVc = null;   // a campaign open when it was reloaded (D-392): back to it, with where it came from, in Kevin's view (D-393)
     if (o.recarga) { try { const c = JSON.parse(ssGet(SS_CAMP) || 'null'); if (c && typeof c.id === 'string') { st.camp = c.id; st.campDe = c.de && typeof c.de === 'object' ? c.de : null; } } catch (e) { /* */ } }
     if (!st.camp) ssSet(SS_CAMP, null);
     st.on = true; ssSet(SS_CLI, null);
@@ -784,7 +784,7 @@
   function cerrar() {
     const X = I(), root = X && X.root && X.root();
     if (!st.on) return;
-    st.on = false; ssSet(SS_CLI, '1'); st.esp = null; st.espVc = null; ssSet(SS_ESP, null); st.camp = null; st.campDe = null; ssSet(SS_CAMP, null); if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); cerrarMenu(); if (CARD) { if (CARD.ed) guardarCard(); quitarCard(); }
+    st.on = false; ssSet(SS_CLI, '1'); st.esp = null; st.espVc = null; ssSet(SS_ESP, null); st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); cerrarMenu(); if (CARD) { if (CARD.ed) guardarCard(); quitarCard(); }
     if (root) root.classList.remove('pp-on');
     if (page) { page.hidden = true; page.innerHTML = ''; page.classList.remove('pp-ep-on', 'pp-cmp-on'); }   // its sporadic page's class never outlives it (D-377: its display beat [hidden])
     colocar();
@@ -1237,7 +1237,7 @@
     if (!espDe(id) || !EXT.ficha || !EXT.ficha.pagina) return false;
     if (!st.on && !abrir()) return false;
     cerrarMenu(); if (CARD) { if (CARD.ed) guardarCard(); quitarCard(); }
-    if (st.camp) { if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); st.camp = null; st.campDe = null; ssSet(SS_CAMP, null); }   // its page instead of a campaign's (D-392)
+    if (st.camp) { if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); }   // its page instead of a campaign's (D-392)
     const antes = st.esp; st.esp = id; ssSet(SS_ESP, id); st.cvista = 'esporadicos'; ssSet(SS_CV, 'esporadicos');
     if (antes !== id) page.scrollTop = 0;
     pintar();
@@ -1249,12 +1249,14 @@
   // ---------- a campaign's page (D-392): in the page's place, as a sporadic client's; «‹ <client>» goes back to where it was opened
   // from (de: {t: 'esp', id} its sporadic client's page, {t: 'tablero', key} a board, {t: 'cont', cli} a «Solo contenido» page,
   // {t: 'pp'} the personal page); this tab remembers it ----------
-  function abrirCamp(id, de) {
+  // o.vc: opened as its client sees it (D-393), from a «Vista cliente» (de.vc: back to that «Vista cliente»)
+  function abrirCamp(id, de, o = {}) {
     if (!EXT.camp || !EXT.camp.existe(id)) return false;
     if (!st.on && !abrir()) return false;
     cerrarMenu(); if (CARD) { if (CARD.ed) guardarCard(); quitarCard(); }
     const antes = st.camp;
     if (antes !== id && EXT.camp.cerrar) EXT.camp.cerrar();
+    st.campVc = o.vc ? id : antes === id ? st.campVc : null;
     st.camp = id; st.campDe = de && typeof de === 'object' ? de : st.esp ? { t: 'esp', id: st.esp } : { t: 'pp' };
     ssSet(SS_CAMP, JSON.stringify({ id, de: st.campDe }));
     if (antes !== id) page.scrollTop = 0;
@@ -1266,19 +1268,25 @@
   function salirCamp(foco = true) {
     const id = st.camp, de = st.campDe || { t: 'pp' }; if (!id) return;
     if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar();
-    st.camp = null; st.campDe = null; ssSet(SS_CAMP, null);
+    st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null);
     const X = I();
     if (de.t === 'tablero' || de.t === 'cont') {   // its board or its «Solo contenido» page: the page closes and that opens
       cerrar();
-      if (de.t === 'tablero' && de.key) { if (!(X.S && X.S.key === de.key)) X.idbGet('boards', de.key).then(b => b ? M.open(de.key) : de.cli && M.openClient ? M.openClient(de.cli) : null).catch(() => {}); }   // the one open: as it is (cerrar draws it)
-      else if (de.cli && M.openClient) M.openClient(de.cli);   // its last month, or its page without months (D-312)
+      const vc = () => { if (de.vc) vcPoner(true); };   // opened from its «Vista cliente» (D-393): back to it
+      if (de.t === 'tablero' && de.key) { if (!(X.S && X.S.key === de.key)) X.idbGet('boards', de.key).then(b => b ? M.open(de.key) : de.cli && M.openClient ? M.openClient(de.cli) : null).then(vc).catch(() => {}); else vc(); }   // the one open: as it is (cerrar draws it)
+      else if (de.cli && M.openClient) Promise.resolve(M.openClient(de.cli)).then(vc).catch(() => {});   // its last month, or its page without months (D-312)
       return;
     }
-    if (de.t === 'esp' && de.id && espDe(de.id)) { st.esp = de.id; ssSet(SS_ESP, de.id); } else if (de.t !== 'esp') { st.esp = null; ssSet(SS_ESP, null); }
+    if (de.t === 'esp' && de.id && espDe(de.id)) { st.esp = de.id; ssSet(SS_ESP, de.id); if (de.vc) st.espVc = de.id; } else if (de.t !== 'esp') { st.esp = null; ssSet(SS_ESP, null); }
     page.scrollTop = 0; pintar();
     const b = foco && page.querySelector(`[data-cmp="${CSS.escape(id)}"]`); if (b) b.focus({ preventScroll: false });
   }
-  function campVuelta() { const de = st.campDe; st.camp = null; st.campDe = null; ssSet(SS_CAMP, null); if (de && de.t === 'esp' && de.id && espDe(de.id)) { st.esp = de.id; ssSet(SS_ESP, de.id); } }
+  // the board's «Vista cliente» on or off, as its switch does it (mesa.js): the switch of the bar, changed and told
+  function vcPoner(si) {
+    const X = I(), root = X && X.root && X.root(), t = root && root.querySelector('.bar .clientToggle'); if (!t || t.checked === !!si) return !!t;
+    t.checked = !!si; t.dispatchEvent(new Event('change', { bubbles: true })); return true;
+  }
+  function campVuelta() { const de = st.campDe; st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); if (de && de.t === 'esp' && de.id && espDe(de.id)) { st.esp = de.id; ssSet(SS_ESP, de.id); } }
   function salirEsp(foco = true) {
     st.espVc = null; st.nHechas = false;   // its «Vista cliente» goes with it (D-378); «Hechas», folded (D-385)
     const id = st.esp; if (!id) return;
@@ -1296,8 +1304,9 @@
     ov = document.createElement('div'); ov.className = 'pp-ov entra' + (ext ? ' ' + ext.cls : ''); ov.dataset.pp = 'ov';
     ov.addEventListener('animationend', e => { if (e.target.classList.contains('pp-card')) e.currentTarget.classList.remove('entra'); });
     X.root().append(ov);
-    const espVc = !tab && !!o.vc && !!st.esp && st.espVc === st.esp;   // a sporadic client's «Vista cliente» (D-378): its session, fixed, naming only it
-    CARD = { id, ed: !!o.ed, peq: !o.ed, t0: Date.now(), cierre: 0, de: o.de || `[data-pp="tver"][data-id="${CSS.escape(id)}"]`, amplia: false, ext, tablero: tab, vc: (tab && vc) || espVc, cli: tab ? cli : espVc ? st.esp : null };
+    const campV = !tab && !!o.vc && !!st.camp && st.campVc === st.camp;   // a campaign's «Vista cliente» (D-393): its session, as its client sees it
+    const espVc = campV || (!tab && !!o.vc && !!st.esp && st.espVc === st.esp);   // a sporadic client's «Vista cliente» (D-378): its session, fixed, naming only it
+    CARD = { id, ed: !!o.ed, peq: !o.ed, t0: Date.now(), cierre: 0, de: o.de || `[data-pp="tver"][data-id="${CSS.escape(id)}"]`, amplia: false, ext, tablero: tab, vc: (tab && vc) || espVc, cli: tab ? cli : campV ? (EXT.camp.cliDe ? EXT.camp.cliDe(st.camp) : null) : espVc ? st.esp : null };
     root.classList.toggle('pp-card-on', tab);   // the board under it takes no keys, nor the focus (inert)
     root.querySelectorAll(':scope > .appbar, :scope > .bar, :scope > .main').forEach(el => { el.inert = tab; });
     setTimeout(() => { if (CARD && CARD.id === id) CARD.peq = false; }, 600);   // the second click of the double click that opened it
@@ -1570,7 +1579,7 @@
     const a = e.target.closest('[data-pp]'); if (!a) return;
     const k = a.dataset.pp;
     if (k === 'tn-ojo' && st.on && page.contains(a)) { verTN(a.dataset.id); return; }   // a sporadic client's task or note (D-378)
-    if (k === 'logo') { if (!root.classList.contains('client')) { if (st.on) { if (st.camp) { if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); st.camp = null; st.campDe = null; ssSet(SS_CAMP, null); } if (st.esp) salirEsp(false); else if (!st.esp) pintar(); page.scrollTop = 0; } else abrir(); } return; }
+    if (k === 'logo') { if (!root.classList.contains('client')) { if (st.on) { if (st.camp) { if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); } if (st.esp) salirEsp(false); else if (!st.esp) pintar(); page.scrollTop = 0; } else abrir(); } return; }
     if (k.startsWith('cmp-') && st.on && page.contains(a) && st.camp && EXT.camp && EXT.camp.clic) { EXT.camp.clic(k, a, e); return; }   // a campaign's page (campanas.js, D-392)
     if (k.startsWith('ep-') && st.on && page.contains(a) && st.esp && EXT.ficha && EXT.ficha.pagClic) { EXT.ficha.pagClic(k, a, e); return; }   // its page (sesiones.js)
     if (!st.on || (!page.contains(a) && k !== 'fnav')) return;
@@ -1872,7 +1881,7 @@
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
     EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, vivos, opcionesCli, diaHora, tramo, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
-    hacerCamp, abrirCamp, salirCamp, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
+    hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
     pintar, refrescar, cargarTK, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },

@@ -5559,9 +5559,11 @@ ${TK_FUENTES}
   };
   let ig = null;                                      // {id, idx, prev}: the post open as in Instagram
   // what a post shows in the feed, as it goes up: [{f, B, s} | {t} | null]
-  function igFotos(id) {
-    const s = S && S.slots.find(x => x.id === id);
-    if (s) return { name: s.name, type: s.type, date: s.date, prev: false, list: publishList(s).filter(f => M.files[f]).map(f => ({ f, B: S, s })) };
+  // B: a board of that client other than the one open (a campaign's feed, D-393): read as it is kept, never opened
+  function igFotos(id, B) {
+    const s = (B || S) && (B || S).slots.find(x => x.id === id);
+    if (s) return { name: s.name, type: s.type, date: s.date, prev: false, list: publishList(s).filter(f => M.files[f]).map(f => ({ f, B: B || S, s })) };
+    if (B) return null;
     const it = prevItem(id); if (!it) return null;
     const im = prevImg(it);
     return { name: it.name, type: it.type, date: it.date, prev: true, list: im && im.f && M.files[im.f] ? [{ f: im.f, B: im.B, s: it }] : im && im.t && M.pastThumbs[im.t] ? [{ t: im.t }] : [] };
@@ -5575,9 +5577,9 @@ ${TK_FUENTES}
   }
   // its caption as the client's web has it (D-359; before, as it went up to Notion, M6): only a sent one, and the text sent even
   // if edited here since — the vista cliente is the portal (D-295)
-  function igCaption(id) {
-    const s = S && S.slots.find(x => x.id === id), it = !s && prevItem(id);
-    const B = s ? S : it && it.src === 'mesa' && PB ? PB : null, src = s || (B ? B.slots.find(x => x.id === id) : null), r = src && B && envDe(src, B);
+  function igCaption(id, B0) {
+    const s = (B0 || S) && (B0 || S).slots.find(x => x.id === id), it = !s && !B0 && prevItem(id);
+    const B = s ? B0 || S : it && it.src === 'mesa' && PB ? PB : null, src = s || (B ? B.slots.find(x => x.id === id) : null), r = src && B && envDe(src, B);
     if (r) return r.caption || null;
     const x = src && src.caption && src.caption.sent; return x && x.text ? x.text : null;   // sent before the 4.54 and not read from the server yet: what was uploaded then
   }
@@ -5599,10 +5601,10 @@ ${TK_FUENTES}
   const IGX = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   const IGOK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
   const IGPEN = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
-  function igEstado(id, prev) {
+  function igEstado(id, prev, B) {
     if (prev) return EST_CLI.publicado;
-    const s = S && S.slots.find(x => x.id === id); if (!s) return null;
-    const k = estadoDe(s); return k === 'programado' && s.date && ts(s.date) && ts(s.date) <= ahora() ? EST_CLI.publicado : EST_CLI[k] || null;
+    const s = (B || S) && (B || S).slots.find(x => x.id === id); if (!s) return null;
+    const k = estadoDe(s, B || S); return k === 'programado' && s.date && ts(s.date) && ts(s.date) <= ahora() ? EST_CLI.publicado : EST_CLI[k] || null;
   }
   const igParte = (d, o) => Object.fromEntries(new Intl.DateTimeFormat('es-ES', { timeZone: TZ, ...o }).formatToParts(d).map(x => [x.type, x.value]));
   function igFechaPub(iso) {                    // «Martes 24 nov · 13:00», as the portal
@@ -5627,11 +5629,15 @@ ${TK_FUENTES}
     const w = Math.min(bw, h * R), hh = w / R;
     return { bw: Math.round(bw), bh: Math.round(h), w: Math.round(w), h: Math.round(hh) };
   }
-  async function openIG(id, idx, soloVer) {   // soloVer: from the stories' view, without «Editar» (D-079)
-    const P = igFotos(id); if (!P || !shellReady()) return;
+  async function openIG(id, idx, soloVer, B0) {   // soloVer: from the stories' view, without «Editar» (D-079)
+    // B0: the post of another board of the client, from a campaign's «Vista cliente» (D-393): only to look, the board open as it is
+    if (B0 === undefined && ig && ig.id === id) B0 = ig.B || null;
+    const B = B0 && !(S && B0.key === S.key) ? B0 : null;
+    if (B) { soloVer = true; const s0 = B.slots.find(x => x.id === id); if (s0) await loadThumbs(publishList(s0)); }   // its photos may not be read yet
+    const P = igFotos(id, B); if (!P || !shellReady()) return;
     const n = P.list.length; idx = Math.max(0, Math.min(n - 1, idx || 0));
     soloVer = soloVer || (ig && ig.id === id && ig.soloVer) || root.classList.contains('client');   // the vista cliente only looks: no «Editar» (D-228)
-    ig = { id, idx, prev: P.prev, soloVer };
+    ig = { id, idx, prev: P.prev, soloVer, B };
     await loadClientPhotos();
     const it = P.list[idx];
     let R = 4 / 5, media = `<div class="igph">Sin foto todavía</div>`;
@@ -5644,13 +5650,13 @@ ${TK_FUENTES}
       media = `<img class="igfit" alt="" src="${url}">`;
     }
     if (!ig || ig.id !== id) return;
-    const T = igTamV(R), c0 = CL.find(c => c.id === S.client) || {}, handle = String(c0.handle || '').replace(/^@/, '') || c0.name || '';
-    const capText = igCaption(id), cap = capText ? `<p class="igcap"><b>${esc(handle)}</b> ${igCapHTML(capText)}</p>` : '';
+    const T = igTamV(R), c0 = CL.find(c => c.id === (B || S).client) || {}, handle = String(c0.handle || '').replace(/^@/, '') || c0.name || '';
+    const capText = igCaption(id, B), cap = capText ? `<p class="igcap"><b>${esc(handle)}</b> ${igCapHTML(capText)}</p>` : '';
     const nav = n > 1 ? `<button class="nav prev" data-act="ignav" data-d="-1" aria-label="Foto anterior" ${idx === 0 ? 'hidden' : ''}>${CHEV.l}</button><button class="nav next" data-act="ignav" data-d="1" aria-label="Foto siguiente" ${idx === n - 1 ? 'hidden' : ''}>${CHEV.r}</button><div class="dots">${P.list.map((_, k) => `<i class="${k === idx ? 'on' : ''}"></i>`).join('')}</div>` : '';
-    const est = igEstado(id, P.prev), titulo = shortLabel(P.name, P.type) || P.type || '';
+    const est = igEstado(id, P.prev, B), titulo = shortLabel(P.name, P.type) || P.type || '';
     const pill = est ? `<span class="igest ${est[1]}">${est[1] === 'ap' ? '<i class="igdot" aria-hidden="true"></i>' : est[1] === 'cb' ? IGPEN : est[1] === 'ok' ? IGOK : ''}${esc(est[0])}</span>` : '';
     // what the client said, from what was already read (D-295): never asked for here
-    const coms = !P.prev && M.web && M.web.hilo ? M.web.hilo(S, id) : null;
+    const coms = !P.prev && M.web && M.web.hilo ? M.web.hilo(B || S, id) : null;
     const lista = coms === null ? '' : coms.length ? `<ol>${coms.map(c => `<li${c.kv ? ' class="kv"' : ''}><span class="igq"><b>${esc(c.autor)}</b>${esc(igCuando(c.t))}${c.cambios ? ' · pidió cambios' : ''}${c.vieja ? ' · de una versión anterior' : ''}</span>${c.diapositiva ? `<span class="igsl">Diapositiva ${+c.diapositiva}</span>` : ''}<p>${esc(c.texto)}</p></li>`).join('')}</ol>`
       : '<p class="igvacio">Aún no hay comentarios.</p>';
     const d = root.querySelector('.detail');

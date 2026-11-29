@@ -144,7 +144,8 @@
     const V = X.vc, ctx = { cliente: cli || X.S.client, mes: m, S: X.S || null };
     const html = p => { try { return String(p.html(ctx) || ''); } catch (e) { return ''; } };
     const titulo = p => { try { return String((typeof p.titulo === 'function' ? p.titulo(ctx) : p.titulo) || ''); } catch (e) { return ''; } };   // one that fails doesn't show
-    return { tabs: V ? V.pestanas.map(p => ({ id: p.id, titulo: titulo(p), html: html(p) })).filter(p => p.html && p.titulo) : [],
+    // a part with abrir (a campaign of that month, D-393): a tab that opens its page instead of a panel
+    return { tabs: V ? V.pestanas.map(p => ({ id: p.id, titulo: titulo(p), html: html(p), abrir: typeof p.abrir === 'function' ? () => p.abrir(ctx) : null })).filter(p => (p.html || p.abrir) && p.titulo) : [],
       lado: V ? V.lado.map(p => ({ id: p.id, html: html(p) })).filter(p => p.html) : [] };
   }
   function vcLado(X, root, partes) {             // the right column: each part in its panel; only what changed is drawn again
@@ -198,7 +199,7 @@
     // a client of «Solo contenido» (D-290): its deliveries, a chip each on its deadline (✓ once delivered), no posts, steps nor Notion
     const cont = !!(X.esContenido && X.esContenido(S.client));
     if (cont && X.ent) for (const r of X.ent.vivas(S.client)) { if (r.fecha >= sp.plo && r.fecha <= sp.hi || r.fecha.slice(0, 7) === m) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 }); }
-    if (!client) hitosEn(X, S.client, sp.plo, sp.hi, sd);   // its campaigns' hitos (D-392)
+    hitosEn(X, S.client, sp.plo, sp.hi, sd);   // its campaigns' hitos (D-392), also in its «Vista cliente» (D-393)
     const live = it => it.p || X.estadoDe(it.s) !== 'cancelado';       // what counts (and what the vista cliente shows)
     const first = `${m}-01`, start = addDays(first, -dow(first)), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const rows = Math.ceil((dow(first) + dim) / 7);
@@ -228,14 +229,15 @@
     const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0;
     // the vista cliente's parts (D-230): with a tab of its own, «Calendario» is a tab (no title nor fold, also at 720 px)
     const vc = client ? vcPartes(X, m) : { tabs: [], lado: [] }, tabs = vc.tabs.length ? [{ id: 'cal', titulo: 'Calendario' }, ...vc.tabs] : [];
-    if (!tabs.some(t => t.id === vcTab)) vcTab = 'cal';
+    if (!tabs.some(t => t.id === vcTab && !t.abrir)) vcTab = 'cal';
     const conTabs = tabs.length > 0, fo2 = fo && !conTabs, panel = conTabs && vcTab !== 'cal' ? tabs.find(t => t.id === vcTab) : null;
     // a provisional month (D-358): its dates may still move; a double click fixes it (D-159), one step of ⌘Z. Only Kevin's
     const mp = !client && !cont && X.S && X.S.provisional ? mesBarra(X, m) : null, prov = !!(mp && X.S.provisional[mp] === true);
     const pv = prov ? `<span class="cprov" data-mes="${esc(mp)}" title="Sus fechas aún pueden moverse: los captions no nombran días · doble clic: fijar el mes">provisional</span>` : '';
     const nav = `<span class="cnav">${flechas ? `<button type="button" data-cal="prev" aria-label="Mes anterior" ${i > 0 ? '' : 'disabled'}>‹</button>` : ''}<span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span>${pv}${flechas ? `<button type="button" data-cal="next" aria-label="Mes siguiente" ${i < sp.list.length - 1 ? '' : 'disabled'}>›</button>` : ''}</span>`;
     const cab = conTabs
-      ? `<div class="calhead vcp"><div class="vcp-tabs" role="tablist" aria-label="Este mes">${tabs.map(t => `<button type="button" class="vcp-tab${t.id === vcTab ? ' on' : ''}" role="tab" id="vcp-t-${esc(t.id)}" data-cal="vctab" data-t="${esc(t.id)}" aria-selected="${t.id === vcTab}" aria-controls="vcp-p" tabindex="${t.id === vcTab ? 0 : -1}">${esc(t.titulo)}</button>`).join('')}</div>${panel ? '' : nav}</div>`
+      ? `<div class="calhead vcp"><div class="vcp-tabs" role="tablist" aria-label="Este mes">${tabs.map(t => t.abrir ? `<button type="button" class="vcp-tab vcp-ir" data-cal="vcir" data-t="${esc(t.id)}" title="Abrir «${esc(t.titulo)}»">${esc(t.titulo)}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>`
+        : `<button type="button" class="vcp-tab${t.id === vcTab ? ' on' : ''}" role="tab" id="vcp-t-${esc(t.id)}" data-cal="vctab" data-t="${esc(t.id)}" aria-selected="${t.id === vcTab}" aria-controls="vcp-p" tabindex="${t.id === vcTab ? 0 : -1}">${esc(t.titulo)}</button>`).join('')}</div>${panel ? '' : nav}</div>`
       : cont ? `<div class="calhead"><b class="ctit">Calendario</b>${nav}</div>`   // its own column, never folded (D-290)
       : `<div class="calhead"><button type="button" class="cfold" data-cal="fold" aria-expanded="${!fo}" title="${fo ? 'Abrir el calendario' : 'Plegar el calendario'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><b>Calendario</b></button>${vh}${nav}</div>`;
     const panelEl = sec.querySelector(':scope > .vcp-panel'), mismo = panel && panelEl && panelEl.dataset.t === panel.id && panelEl._h === panel.html, pTop = mismo ? panelEl.scrollTop : 0;
@@ -268,7 +270,7 @@
       for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
     }
     if (X.ent && !esp) for (const r of X.ent.vivas(cli)) if (r.fecha >= start && r.fecha <= fin) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 });
-    if (!vc) hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392)
+    hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392), also in its «Vista cliente» (D-393)
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
     for (let i = 0; i < rows * 7; i++) {
       const d = addDays(start, i), inM = d.slice(0, 7) === m;
@@ -334,6 +336,7 @@
       if (a === 'paso') { if (!client) abrirPaso(b.dataset.paso, b.dataset.mes); return; }
       if (a === 'venc') { if (!client) abrirVencidas(); return; }
       if (a === 'fold') { plegar(X, sec); return; }
+      if (a === 'vcir') { const t = vcPartes(X, view.m).tabs.find(x => x.id === b.dataset.t); if (t && t.abrir) t.abrir(); return; }   // its campaign's page (D-393)
       if (a === 'vctab') { if (vcTab === b.dataset.t) return; vcTab = b.dataset.t; render(); const t = sec.querySelector(`.vcp-tab[data-t="${cssq(vcTab)}"]`); if (t) t.focus({ preventScroll: true }); return; }
       if ((a === 'prev' || a === 'next') && espSec(sec)) { if (VE.m) VE.m = addMonths(VE.m, a === 'prev' ? -1 : 1); }
       else if ((a === 'prev' || a === 'next') && !X.S) { if (X.contCli && X.contCli()) view.m = addMonths(view.m, a === 'prev' ? -1 : 1); }   // the page (D-312): any month
@@ -347,7 +350,7 @@
       dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd) }); return;
     }
     if (Date.now() - noClick < 400) return;   // the click that ends a move opens nothing
-    if (ch.dataset.hito) { if (M.campanasUI && M.campanasUI.abrir) M.campanasUI.abrir(ch.dataset.hito); return; }   // its campaign (D-392)
+    if (ch.dataset.hito) { const U = M.campanasUI; if (U && (client || sec.hasAttribute('data-vc')) && U.abrirVc) U.abrirVc(ch.dataset.hito); else if (U && U.abrir) U.abrir(ch.dataset.hito); return; }   // its campaign (D-392); from a «Vista cliente», as its client sees it (D-393)
     if (ch.dataset.ent) { if (client) { if (M.entregasUI && M.entregasUI.irA) M.entregasUI.irA(ch.dataset.ent); } else if (M.entregasUI && M.entregasUI.abrir) M.entregasUI.abrir(ch.dataset.ent); return; }   // a delivery: open in its column (D-290); in the vista cliente, its row (D-297)
     if (ch.dataset.ses) { if (M.personal && M.personal.abrirSesion) M.personal.abrirSesion(ch.dataset.ses, { de: `.side > .cal .chip[data-ses="${cssq(ch.dataset.ses)}"]`, vc: client || !!ch.closest('.cal[data-vc]'), cli: X.S ? X.S.client : X.contCli && X.contCli() }); return; }   // in a sporadic client's «Vista cliente», as its client sees it (D-378)   // its sheet over the board (D-219)
     if (ch.dataset.slot) { if (client) X.openIG(ch.dataset.slot, 0); else X.openDetail(ch.dataset.slot, 0); }
@@ -766,6 +769,7 @@
 #mesa .vcp-tab:hover:not(.on){background:var(--cx-hov);color:var(--ink)}#mesa .vcp-tab.on{background:var(--ink);color:var(--on-ink);font-weight:600;cursor:default}
 #mesa .vcp-tab:focus-visible,#mesa .vcp-panel:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .vcp-tab:active:not(.on){transform:scale(.97)}
+#mesa .vcp-tab.vcp-ir{display:inline-flex;align-items:center;gap:4px;padding-right:8px}#mesa .vcp-ir svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}#mesa .vcp-ir svg path{vector-effect:non-scaling-stroke}   /* its campaign: a tab that opens its page (D-393) */
 #mesa .cal.vctabs .calhead .cnav{flex-basis:100%;justify-content:flex-end}
 #mesa .vcp-panel{flex:1;min-height:0;overflow:auto;padding:10px 20px 20px;color:var(--ink);font-size:14px;line-height:1.5}
 /* the right column fills the screen as the portal's (D-293): «Tus pagos» on top, 1/3, and «Cómo fue» 2/3, each one scrolls inside; one alone fills it */

@@ -2,7 +2,8 @@
 // A client's campaigns: the line of each one at the top of its page, «Nueva campaña» and its page (tablero A1): the timeline, its
 // deliverables (the ones written here and the posts of its client's boards between its dates), its brief (the questions of its
 // meeting), its calendar, its actions and creators and its numbers. The data lives in mesa.js (M._in.camp, the store 'campanas'):
-// here nothing is kept but what this tab shows. Its «Vista cliente» and its face in the iPhone come with the rest of lot 4. If
+// here nothing is kept but what this tab shows. Its «Vista cliente» (D-393): the same page as its client sees it, «Ver el feed»
+// and the ways its client comes to it; its face in the iPhone comes with the rest of lot 4. If
 // this file doesn't load, the rest of the Mesa is as always.
 (function campanasBoot() {
   'use strict';
@@ -43,6 +44,7 @@
     entregable: svg('<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/>'),
     euro: svg('<path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/>'),
     foto: svg('<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'),
+    descarga: svg('<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>'),
     enlace: svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>')
   };
 
@@ -82,6 +84,10 @@
   const ESTADO_PUB = { empezar: 'Por empezar', captions: 'Captions', aprobar: 'En revisión', noaprobado: 'No aprobado', aprobado: 'Por programar', programado: 'Programado', publicado: 'Publicado' };
   const ESTADO_ENT = { pendiente: 'Pendiente', aprobar: 'Por aprobar', aprobado: 'Aprobado', no: 'No aprobado', hecho: 'Hecho' };
   const ESTADO_CR = { propuesto: 'Propuesto', confirmado: 'Confirmado', entregado: 'Entregado', descartado: 'Descartado' };
+  // in its «Vista cliente» (D-393), as its client calls them (the board's window, mesa.js EST_CLI; lesson 85)
+  const PUB_CLI = { empezar: 'En preparación', captions: 'En preparación', aprobar: 'Por aprobar', noaprobado: 'Pediste cambios', aprobado: 'Aprobada', programado: 'Programada', publicado: 'Publicada' };
+  const ENT_CLI = { aprobar: 'Por aprobar', no: 'Pediste cambios', aprobado: 'Aprobado' };
+  const visibleSes = k => !(k && k.sesion && k.sesion.visible === false);   // a session its client sees (its eye, D-378)
   // its sessions and meetings: of its client, marked with it
   function citasDe(c) {
     const p = P(); if (!p) return [];
@@ -105,14 +111,14 @@
     }
     return gs;
   }
-  function vista(c, D) {
-    const h = hoy(), cli = cliente(c.cliente), tr = K().tramo(c), feed = feedDe(c, D), citas = citasDe(c);
+  function vista(c, D, vc) {
+    const h = hoy(), cli = cliente(c.cliente), tr = K().tramo(c), feed = feedDe(c, D), citas = citasDe(c).filter(k => !vc || visibleSes(k));   // its «Vista cliente»: only the ones its client sees
     const hitos = (c.hitos || []).map(x => { const f = fechaDe(c, x); return { ...x, dia: f, finDia: f ? mas(f, Math.max(1, x.dias || 1) - 1) : '' }; }).filter(x => x.dia).sort((a, b) => a.dia.localeCompare(b.dia));
     const ents = (c.entregables || []).map(e => ({ k: 'e', id: e.id, e0: e, nombre: e.nombre || 'Entregable', tipo: e.tipo || 'Otro', grupo: e.grupo || '', dia: fechaDe(c, e), d: Number.isInteger(e.d) ? e.d : null, e: e.estado || 'pendiente', hecho: e.estado === 'hecho' }));
     const cosas = [...ents, ...feed.posts].sort((a, b) => String(a.dia || '9999').localeCompare(String(b.dia || '9999')));
     const reu = reunionDe(c, citas), X = I();
     const cobros = X.cob ? X.cob.vivos().filter(r => r && r.campana === c.id && !r.borrado) : [];
-    return { h, c, cli, tr, feed, citas, hitos, ents, cosas, grupos: enGrupos(c, cosas), reu, cobros, oc: c.ocultos || {}, nom: k => (c.nombres && c.nombres[k]) || SERIE[k] };
+    return { vc: !!vc, h, c, cli, tr, feed, citas, hitos, ents, cosas, grupos: enGrupos(c, cosas), reu, cobros, oc: c.ocultos || {}, nom: k => (c.nombres && c.nombres[k]) || SERIE[k] };
   }
   const SERIE = { entregables: 'Entregables', brief: 'Brief', calendario: 'Calendario', acciones: 'Acciones', creadores: 'Creadores', numeros: 'Números' };
 
@@ -121,18 +127,31 @@
   function pagina(id, R, D) {
     const c = K().get(id); if (!c || c.borrado) return '';
     if (V.id !== id) { V.id = id; V.abiertos.clear(); V.tab = 'acciones'; V.mes = null; }
-    const v = vista(c, D);
+    const vc = esVc(id); if (V.vc !== vc) { V.vc = vc; vzCerrar(); }
+    const v = vista(c, D, vc);
+    if (vc) return paginaVc(v);
     return `<div class="pp-ep cmp" data-cmp="${esc(id)}">${cabecera(v)}${lineaTiempo(v)}<div class="cmp-cols"><div class="cmp-col">${entregables(v)}</div><div class="cmp-col">${brief(v)}${calendario(v)}</div><div class="cmp-col">${acciones(v)}${numeros(v)}</div></div></div>`;
   }
-  const ojo = (v, k, que) => v.oc[k] ? `<button type="button" class="cmp-oc on" data-pp="cmp-ojo" data-k="${k}" aria-pressed="false" title="${esc(que)}: el cliente no lo ve · clic: que lo vea">${IC.ojoNo}</button>`
+  // its «Vista cliente» (D-393): the same page without what is hidden, nothing to write in it; a column with nothing goes
+  function paginaVc(v) {
+    const o = v.oc, cols = [o.entregables ? '' : entregables(v), (briefVisto(v) ? brief(v) : '') + (o.calendario ? '' : calendario(v)), acciones(v) + (o.numeros ? '' : numeros(v))].filter(Boolean);
+    return `<div class="pp-ep cmp cmp-vc" data-cmp="${esc(v.c.id)}">${cabecera(v)}${lineaTiempo(v)}<div class="cmp-cols${cols.length < 3 ? ' cmp-c' + cols.length : ''}">${cols.map(x => `<div class="cmp-col">${x}</div>`).join('')}</div></div>`;
+  }
+  const esVc = id => { const p = P(); return !!(p && id && p.st.campVc === id); };
+  const apT = (v, k) => v.vc ? '' : ` data-pp="cmp-ap" data-k="${k}" title="Doble clic: cambiar el nombre"`;   // a section's title: its name with a double click, only Kevin's
+  const ojo = (v, k, que) => v.vc ? '' : v.oc[k] ? `<button type="button" class="cmp-oc on" data-pp="cmp-ojo" data-k="${k}" aria-pressed="false" title="${esc(que)}: el cliente no lo ve · clic: que lo vea">${IC.ojoNo}</button>`
     : `<button type="button" class="cmp-oc" data-pp="cmp-ojo" data-k="${k}" aria-pressed="true" title="${esc(que)}: el cliente lo ve · clic: ocultarlo">${IC.ojo}</button>`;
   function cabecera(v) {
     const c = v.c, f = falta(c), vacia = (c.hitos || []).length <= 1 && !(c.entregables || []).length;
     const fechas = vacia ? `${esc(v.hitos[0] ? v.hitos[0].nombre : 'Día clave')} ${c.ancla && c.ancla.aprox ? '≈ ' : ''}${esc(dia(c.ancla && c.ancla.fecha))}` : esc(tramoTxt(c));
+    const vcs = `<label class="sw cmp-vcs"><input type="checkbox" data-pp="cmp-vc"${v.vc ? ' checked' : ''}> Vista cliente</label>`;   // what its client sees (D-393)
+    if (v.vc) return `<div class="cmp-cab"><button type="button" class="pp-ep-vol" data-pp="cmp-volver">${IC.atras}${esc(v.cli.nombre)}</button><span class="cmp-av">${IC.campana}</span>`
+      + `<div class="cmp-t"><h1 class="cmp-nom" tabindex="-1">${esc(c.nombre)}</h1><p>${fechas}${f.txt ? ` · <b${f.acc ? ' class="cmp-dato"' : ''}>${esc(f.txt)}</b>` : ''}${c.objetivo ? ` · <span class="cmp-obj">${esc(c.objetivo)}</span>` : ''}</p></div><span class="cmp-sp"></span>`
+      + `<div class="cmp-acc">${vcs}</div></div>`;
     const obj = c.objetivo ? `<span class="cmp-obj" data-pp="cmp-obj" title="Clic: cambiar el objetivo">${esc(c.objetivo)}</span>` : `<span class="cmp-obj cmp-vac" data-pp="cmp-obj" title="Clic: escribir su objetivo">Su objetivo</span>`;
     return `<div class="cmp-cab"><button type="button" class="pp-ep-vol" data-pp="cmp-volver">${IC.atras}${esc(v.cli.nombre)}</button><span class="cmp-av">${IC.campana}</span>`
       + `<div class="cmp-t"><h1 class="cmp-nom" data-pp="cmp-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(c.nombre)}</h1><p>${fechas}${f.txt ? ` · <b${f.acc ? ' class="cmp-dato"' : ''}>${esc(f.txt)}</b>` : ''} · ${obj}</p></div><span class="cmp-sp"></span>`
-      + `<div class="cmp-acc"><button type="button" class="btn" data-pp="cmp-nuevo" aria-haspopup="menu">${IC.mas}Nuevo</button><button type="button" class="ibtn" data-pp="cmp-mas" aria-haspopup="menu" aria-label="Más de la campaña" title="Más">${IC.mas3}</button></div></div>`;
+      + `<div class="cmp-acc"><button type="button" class="btn" data-pp="cmp-nuevo" aria-haspopup="menu">${IC.mas}Nuevo</button>${vcs}<button type="button" class="ibtn" data-pp="cmp-mas" aria-haspopup="menu" aria-label="Más de la campaña" title="Más">${IC.mas3}</button></div></div>`;
   }
 
   // ---------- the timeline: its hitos over, its sessions and meetings under, today marked ----------
@@ -151,14 +170,16 @@
       const txt = dur ? (x.dia.slice(5, 7) === x.finDia.slice(5, 7) ? `${+x.dia.slice(8)}–${dia(x.finDia)}` : `${dia(x.dia)} – ${dia(x.finDia)}`) : dia(x.dia);
       const rel = anc && Number.isInteger(x.d) ? ` · ${dn(x.d)}` : anc ? ` · ${dn(dias(anc, x.dia))}` : '';
       s += `<span class="cmp-pt${x.ancla ? ' cmp-ancla' : hecho ? ' cmp-ok' : ''}${dur ? ' cmp-dur' : ''}" style="${lado(p)}" aria-hidden="true"></span>`;
-      s += `<button type="button" class="cmp-h${al(p)}${x.ancla ? ' cmp-ancl' : ''}" style="${lado(p)}" data-pp="cmp-hito" data-id="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(txt)}${x.ancla ? ' · clic: cambiar su fecha' : ' · clic: cambiarlo'}"><b>${esc(x.nombre)}</b><span class="cmp-sub">${x.ancla && c.ancla.aprox ? '≈ ' : ''}${esc(txt)}${esc(rel)}</span></button>`;
+      const dentro = `<b>${esc(x.nombre)}</b><span class="cmp-sub">${x.ancla && c.ancla.aprox ? '≈ ' : ''}${esc(txt)}${esc(rel)}</span>`;
+      s += v.vc ? `<span class="cmp-h${al(p)}${x.ancla ? ' cmp-ancl' : ''}" style="${lado(p)}" title="${esc(x.nombre)} · ${esc(txt)}">${dentro}</span>`
+        : `<button type="button" class="cmp-h${al(p)}${x.ancla ? ' cmp-ancl' : ''}" style="${lado(p)}" data-pp="cmp-hito" data-id="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(txt)}${x.ancla ? ' · clic: cambiar su fecha' : ' · clic: cambiarlo'}">${dentro}</button>`;
     }
     s += `<span class="cmp-h cmp-hoyl${al(hp)}" style="${lado(hp)}"><b>Hoy</b><span class="cmp-sub">${esc(dia(h))}${anc ? ' · ' + esc(dn(dias(anc, h))) : ''}</span></span>`;
     for (const k of v.citas) {
       if (!k.fecha) continue;
       const p = pos(k.fecha), hecha = (k.fin && k.fin.fecha ? k.fin.fecha : k.fecha) < h, reu = esReu(k);
       s += `<span class="cmp-ic${hecha ? ' cmp-hecha' : ''}" style="${lado(p)}" aria-hidden="true">${reu ? IC.reunion : IC.sesion}</span>`;
-      s += `<button type="button" class="cmp-s${al(p)}${hecha ? ' cmp-hecha' : ''}" style="${lado(p)}" data-pp="cmp-cita" data-id="${esc(k.id)}" title="${reu ? 'Reunión' : 'Sesión'} · ${esc(k.txt)}"><b>${esc(k.txt)}</b><span class="cmp-sub">${esc(dia(k.fecha))}${k.hora ? ' · ' + esc(k.hora) : ''}</span></button>`;
+      s += `<button type="button" class="cmp-s${al(p)}${hecha ? ' cmp-hecha' : ''}" style="${lado(p)}" data-pp="${v.vc ? 'cmp-vcita' : 'cmp-cita'}" data-id="${esc(k.id)}" title="${reu ? 'Reunión' : 'Sesión'} · ${esc(k.txt)}"><b>${esc(k.txt)}</b><span class="cmp-sub">${esc(dia(k.fecha))}${k.hora ? ' · ' + esc(k.hora) : ''}</span></button>`;
     }
     return `<section class="cmp-tl" aria-label="Fechas">${s}</section>`;
   }
@@ -169,22 +190,24 @@
     const h = v.h, prox = !x.hecho && x.dia && x.dia >= h && dias(h, x.dia) <= 3;
     const f = x.k === 'e' && x.d != null ? dn(x.d) : dia(x.dia);
     if (x.k === 'p') {
-      const est = x.e === 'publicado' ? '' : `<span class="cmp-es${x.e === 'aprobar' ? ' cmp-aprobar' : x.e === 'noaprobado' ? ' cmp-no' : ' cmp-mute'}">${esc(ESTADO_PUB[x.e] || '')}</span>`;
-      return `<button type="button" class="cmp-r${x.hecho ? ' cmp-hecha' : ''}" data-pp="cmp-pub" data-key="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · de su tablero · clic: abrirla"><span class="cmp-tb">${IC.tablero}</span><span class="cmp-kx">${esc(x.nombre)}</span><span class="cmp-ty${tipoCls(x.tipo)}">${esc(x.tipo)}</span>${est}<span class="cmp-f${prox ? ' cmp-prox' : ''}">${esc(f)}</span></button>`;
+      const est = x.e === 'publicado' ? '' : `<span class="cmp-es${x.e === 'aprobar' ? ' cmp-aprobar' : x.e === 'noaprobado' ? ' cmp-no' : ' cmp-mute'}">${esc((v.vc ? PUB_CLI : ESTADO_PUB)[x.e] || '')}</span>`;
+      return `<button type="button" class="cmp-r${x.hecho ? ' cmp-hecha' : ''}" data-pp="${v.vc ? 'cmp-vpub' : 'cmp-pub'}" data-key="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${v.vc ? 'clic: verla' : 'de su tablero · clic: abrirla'}"><span class="cmp-tb">${IC.tablero}</span><span class="cmp-kx">${esc(x.nombre)}</span><span class="cmp-ty${tipoCls(x.tipo)}">${esc(x.tipo)}</span>${est}<span class="cmp-f${prox ? ' cmp-prox' : ''}">${esc(f)}</span></button>`;
     }
-    const est = x.e === 'aprobar' ? '<span class="cmp-es cmp-aprobar">Por aprobar</span>' : x.e === 'no' ? '<span class="cmp-es cmp-no">No aprobado</span>' : x.e === 'aprobado' ? '<span class="cmp-es cmp-ok">Aprobado</span>' : '';
+    const est = x.e === 'aprobar' ? '<span class="cmp-es cmp-aprobar">Por aprobar</span>' : x.e === 'no' ? `<span class="cmp-es cmp-no">${v.vc ? ENT_CLI.no : 'No aprobado'}</span>` : x.e === 'aprobado' ? '<span class="cmp-es cmp-ok">Aprobado</span>' : '';
+    if (v.vc) return `<div class="cmp-r${x.hecho ? ' cmp-hecha' : ''}" data-ent="${esc(x.id)}"><span class="cmp-ck${x.hecho ? ' cmp-ok' : ''}" aria-hidden="true">${x.hecho ? IC.hechoC : IC.circulo}</span>`   // only to look: its date, never «D−7» (that's Kevin's)
+      + `<span class="cmp-rx" title="${esc(x.nombre)}${x.dia ? ' · ' + esc(dia(x.dia)) : ''}"><span class="cmp-kx">${esc(x.nombre)}</span><span class="cmp-ty${tipoCls(x.tipo)}">${esc(x.tipo)}</span>${est}<span class="cmp-f${prox ? ' cmp-prox' : ''}">${esc(dia(x.dia))}</span></span></div>`;
     return `<div class="cmp-r${x.hecho ? ' cmp-hecha' : ''}" data-ent="${esc(x.id)}"><button type="button" class="cmp-ck${x.hecho ? ' cmp-ok' : ''}" data-pp="cmp-ehecho" data-id="${esc(x.id)}" aria-pressed="${x.hecho}" aria-label="${x.hecho ? 'Hecho · clic: pendiente' : 'Marcar como hecho'}" title="${x.hecho ? 'Hecho · clic: pendiente' : 'Marcar como hecho'}">${x.hecho ? IC.hechoC : IC.circulo}</button>`
       + `<button type="button" class="cmp-rx" data-pp="cmp-ent" data-id="${esc(x.id)}" title="${esc(x.nombre)}${x.dia ? ' · ' + esc(dia(x.dia)) : ''} · clic: cambiarlo"><span class="cmp-kx">${esc(x.nombre)}</span><span class="cmp-ty${tipoCls(x.tipo)}">${esc(x.tipo)}</span>${est}<span class="cmp-f${prox ? ' cmp-prox' : ''}">${esc(f)}</span></button></div>`;
   }
   function entregables(v) {
     const todos = v.cosas, nH = todos.filter(x => x.hecho).length, nom = v.nom('entregables');
     let h = '';
-    if (!todos.length) h = `<p class="cmp-vacio">Aún no hay entregables. ${v.cli.tipo === 'mensual' ? 'Las publicaciones de su tablero entre sus fechas saldrán aquí solas.' : 'Añádelos con <b>+ Nuevo › Entregable</b>.'}</p>`;
+    if (!todos.length) h = v.vc ? '<p class="cmp-vacio">Aún no hay entregables.</p>' : `<p class="cmp-vacio">Aún no hay entregables. ${v.cli.tipo === 'mensual' ? 'Las publicaciones de su tablero entre sus fechas saldrán aquí solas.' : 'Añádelos con <b>+ Nuevo › Entregable</b>.'}</p>`;
     else for (const g of v.grupos) {
       if (!g.l.length) continue;
       const n = g.l.length, k = g.l.filter(x => x.hecho).length, gid = g.id || '_';
       if (g.id && k === n && !V.abiertos.has('g:' + gid)) { h += `<button type="button" class="cmp-pl" data-pp="cmp-plg" data-k="g:${esc(gid)}" aria-expanded="false"><span class="cmp-ok">${IC.hechoC}</span><b>${esc(g.nombre)}</b>${k} de ${n}<span class="cmp-chv">${IC.abajo}</span></button>`; continue; }
-      if (g.id) h += `<div class="cmp-g" data-g="${esc(gid)}"><b data-pp="cmp-grupo" data-id="${esc(g.id)}" title="${esc(g.nombre)} · clic derecho: cambiarlo">${esc(g.nombre)}</b>${k} de ${n}${k === n ? `<button type="button" class="cmp-glk" data-pp="cmp-plg" data-k="g:${esc(gid)}" aria-expanded="true" title="Plegar">${IC.abajo}</button>` : ''}</div>`;
+      if (g.id) h += `<div class="cmp-g" data-g="${esc(gid)}"><b${v.vc ? '' : ` data-pp="cmp-grupo" data-id="${esc(g.id)}" title="${esc(g.nombre)} · clic derecho: cambiarlo"`}>${esc(g.nombre)}</b>${k} de ${n}${k === n ? `<button type="button" class="cmp-glk" data-pp="cmp-plg" data-k="g:${esc(gid)}" aria-expanded="true" title="Plegar">${IC.abajo}</button>` : ''}</div>`;
       const pend = g.l.filter(x => !x.hecho), hech = g.l.filter(x => x.hecho);
       h += pend.map(x => filaCosa(x, v)).join('');
       if (hech.length && k !== n) {
@@ -194,19 +217,23 @@
       } else if (k === n) h += hech.map(x => filaCosa(x, v)).join('');
     }
     const fp = v.feed.posts, nP = fp.filter(x => x.hecho).length;
-    const feed = v.cli.tipo !== 'mensual' ? '' : `<div class="cmp-feed"><div class="cmp-fh">${IC.tablero}<b>En el feed</b><span>${fp.length}${fp.length ? ` · ${nP} ${nP === 1 ? 'publicada' : 'publicadas'}` : ''}</span><button type="button" class="cmp-lk" data-pp="cmp-tablero">Abrir su tablero${IC.chev}</button></div>`
-      + (fp.length ? `<div class="cmp-tira">${fp.slice(0, 12).map(x => miniatura(x)).join('')}</div>` : '') + `</div>`;
-    return `<section class="cmp-k cmp-llena" aria-label="${esc(nom)}" data-ap="entregables"><div class="cmp-kh"><h2 data-pp="cmp-ap" data-k="entregables" title="Doble clic: cambiar el nombre">${esc(nom)}</h2>${ojo(v, 'entregables', nom)}<span class="cmp-n">${todos.length ? `${nH} de ${todos.length}` : ''}</span></div><div class="cmp-l" data-fit="entregables">${h}</div>${feed}</section>`;
+    // its «Vista cliente»: «Ver el feed» opens its glimpse (P1, D-393); nothing in its feed yet, nothing said
+    const lk = v.vc ? `<button type="button" class="cmp-lk" data-pp="cmp-vistazo" aria-haspopup="dialog" aria-expanded="${!!(VZ.el && VZ.id === v.c.id)}">Ver el feed${IC.chev}</button>` : `<button type="button" class="cmp-lk" data-pp="cmp-tablero">Abrir su tablero${IC.chev}</button>`;
+    const feed = v.cli.tipo !== 'mensual' || (v.vc && !fp.length) ? '' : `<div class="cmp-feed"><div class="cmp-fh">${IC.tablero}<b>En el feed</b><span>${fp.length}${fp.length ? ` · ${nP} ${nP === 1 ? 'publicada' : 'publicadas'}` : ''}</span>${lk}</div>`
+      + (fp.length ? `<div class="cmp-tira">${fp.slice(0, 12).map(x => miniatura(x, v.vc)).join('')}</div>` : '') + `</div>`;
+    return `<section class="cmp-k cmp-llena" aria-label="${esc(nom)}" data-ap="entregables"><div class="cmp-kh"><h2${apT(v, 'entregables')}>${esc(nom)}</h2>${ojo(v, 'entregables', nom)}<span class="cmp-n">${todos.length ? `${nH} de ${todos.length}` : ''}</span></div><div class="cmp-l" data-fit="entregables">${h}</div>${feed}</section>`;
   }
   // a post's thumbnail, the one of now (never revoked here: A55-17); without one, its frame
-  function miniatura(x) {
+  function miniatura(x, vc) {
     const id = x.s.photos && x.s.photos[0], f = id && M.files && M.files[id];
-    const pend = !x.hecho ? ' cmp-pend' : '';
-    return f && f.thumbUrl ? `<button type="button" class="cmp-mi${pend}" data-pp="cmp-pub" data-key="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(dia(x.dia))}"><img src="${esc(f.thumbUrl)}" alt="" loading="lazy" decoding="async"></button>`
-      : `<button type="button" class="cmp-mi cmp-sin${pend}" data-pp="cmp-pub" data-key="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(dia(x.dia))}"></button>`;
+    const pend = !x.hecho ? ' cmp-pend' : '', pp = vc ? 'cmp-vpub' : 'cmp-pub';
+    return f && f.thumbUrl ? `<button type="button" class="cmp-mi${pend}" data-pp="${pp}" data-key="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(dia(x.dia))}"><img src="${esc(f.thumbUrl)}" alt="" loading="lazy" decoding="async"></button>`
+      : `<button type="button" class="cmp-mi cmp-sin${pend}" data-pp="${pp}" data-key="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(dia(x.dia))}"></button>`;
   }
 
   // ---------- Brief: the questions of its meeting, not a copy ----------
+  // in its «Vista cliente», only with the eye of «Preguntas» of its meeting open and something in it (D-392)
+  const briefVisto = v => { const a = preguntasDe(v.reu); return !!(a && a.visible !== false && (a.grupos || []).some(g => (g.items || []).length)); };
   function brief(v) {
     const nom = v.nom('brief'), r = v.reu, a = preguntasDe(r), L = a ? (a.grupos || []).flatMap(g => (g.items || []).map(i => ({ ...i, g: g.nombre }))) : [];
     const n = L.length, k = L.filter(i => i.hecha).length;
@@ -218,11 +245,12 @@
     else {
       const abiertas = L.filter(i => !i.hecha), gs = (a.grupos || []).filter(g => (g.items || []).length && (g.items || []).every(i => i.hecha));
       const hechas = gs.reduce((s, g) => s + g.items.length, 0);
-      body = abiertas.map(i => `<button type="button" class="cmp-q" data-pp="cmp-reu" data-id="${esc(r.id)}" title="${esc(i.p)} · clic: abrir la reunión"><span class="cmp-pq" aria-hidden="true"></span><span class="cmp-kx">${esc(i.p)}</span><span class="cmp-kg">${esc(i.g)}</span></button>`).join('')
+      body = abiertas.map(i => v.vc ? `<div class="cmp-q" title="${esc(i.p)}"><span class="cmp-pq" aria-hidden="true"></span><span class="cmp-kx">${esc(i.p)}</span><span class="cmp-kg">${esc(i.g)}</span></div>`
+        : `<button type="button" class="cmp-q" data-pp="cmp-reu" data-id="${esc(r.id)}" title="${esc(i.p)} · clic: abrir la reunión"><span class="cmp-pq" aria-hidden="true"></span><span class="cmp-kx">${esc(i.p)}</span><span class="cmp-kg">${esc(i.g)}</span></button>`).join('')
         + (gs.length ? `<div class="cmp-q cmp-hecho"><span class="cmp-ok">${IC.hecho}</span><span class="cmp-kx">${esc(gs.map(g => g.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1'))} · ${hechas} de ${hechas}</span></div>` : '');
     }
-    const lk = r ? `<button type="button" class="cmp-lk" data-pp="cmp-reu" data-id="${esc(r.id)}">${esc(r.fecha ? 'Reunión del ' + dia(r.fecha) : r.txt)}${IC.chev}</button>` : '';
-    return `<section class="cmp-k cmp-brief" aria-label="${esc(nom)}" data-ap="brief"><div class="cmp-kh"><h2 data-pp="cmp-ap" data-k="brief" title="Doble clic: cambiar el nombre">${esc(nom)}</h2>${ojoB}<span class="cmp-n">${n ? `${k} de ${n}` : ''}</span>${lk}</div><div class="cmp-l" data-fit="brief">${body}</div></section>`;
+    const lk = r && (!v.vc || visibleSes(r)) ? `<button type="button" class="cmp-lk" data-pp="${v.vc ? 'cmp-vcita' : 'cmp-reu'}" data-id="${esc(r.id)}">${esc(r.fecha ? 'Reunión del ' + dia(r.fecha) : r.txt)}${IC.chev}</button>` : '';
+    return `<section class="cmp-k cmp-brief" aria-label="${esc(nom)}" data-ap="brief"><div class="cmp-kh"><h2${apT(v, 'brief')}>${esc(nom)}</h2>${v.vc ? '' : ojoB}<span class="cmp-n">${n ? `${k} de ${n}` : ''}</span>${lk}</div><div class="cmp-l" data-fit="brief">${body}</div></section>`;
   }
 
   // ---------- Calendario: only its months; what has a date, one thing a day with «+N»; a click on a day, its window ----------
@@ -233,11 +261,11 @@
   }
   function delDia(v) {
     const ev = new Map(), pon = (f, x) => { if (!f) return; if (!ev.has(f)) ev.set(f, []); ev.get(f).push(x); };
-    for (const x of v.feed.posts) pon(x.dia, { o: 0, t: x.hora || '99', html: `<span class="cmp-ce${tipoCls(x.tipo)}">${miniCe(x)}<span>${esc(x.nombre)}</span></span>`, titulo: `${x.nombre} · ${x.tipo}`, hora: x.hora, abrir: () => abrirPub(x.key, x.id) });
+    for (const x of v.feed.posts) pon(x.dia, { o: 0, t: x.hora || '99', html: `<span class="cmp-ce${tipoCls(x.tipo)}">${miniCe(x)}<span>${esc(x.nombre)}</span></span>`, titulo: `${x.nombre} · ${x.tipo}`, hora: x.hora, abrir: v.vc ? () => verPub(x.key, x.id) : () => abrirPub(x.key, x.id) });
     const hsN = new Map(); for (const s of v.feed.hs) hsN.set(s.dia, (hsN.get(s.dia) || 0) + 1);
-    for (const [f, n] of hsN) pon(f, { o: 2, t: '99', html: `<span class="cmp-ce"><span>${n === 1 ? 'Historia' : n + ' historias'}</span></span>`, titulo: n === 1 ? 'Una historia' : `${n} historias`, hora: '', abrir: () => abrirTablero(v.c, f) });
-    for (const k of v.citas) { if (!k.fecha) continue; const reu = esReu(k); pon(k.fecha, { o: 1, t: k.hora || '99', html: `<span class="cmp-ce cmp-ses">${reu ? IC.reunion : IC.sesion}<span>${esc(k.hora || k.txt)}</span></span>`, titulo: `${reu ? 'Reunión' : 'Sesión'} · ${k.txt}`, hora: k.hora || '', abrir: () => P().abrirCard(k.id) }); }
-    for (const x of v.ents) if (x.e === 'aprobar' && x.dia) pon(x.dia, { o: 1, t: '98', html: `<span class="cmp-ce cmp-apr"><span>Aprobar</span></span>`, titulo: `${x.nombre} · por aprobar`, hora: '', abrir: () => dlgEntregable(v.c.id, x.id) });
+    for (const [f, n] of hsN) pon(f, { o: 2, t: '99', html: `<span class="cmp-ce"><span>${n === 1 ? 'Historia' : n + ' historias'}</span></span>`, titulo: n === 1 ? 'Una historia' : `${n} historias`, hora: '', abrir: v.vc ? null : () => abrirTablero(v.c, f) });
+    for (const k of v.citas) { if (!k.fecha) continue; const reu = esReu(k); pon(k.fecha, { o: 1, t: k.hora || '99', html: `<span class="cmp-ce cmp-ses">${reu ? IC.reunion : IC.sesion}<span>${esc(k.hora || k.txt)}</span></span>`, titulo: `${reu ? 'Reunión' : 'Sesión'} · ${k.txt}`, hora: k.hora || '', abrir: v.vc ? () => verCita(k.id) : () => P().abrirCard(k.id) }); }
+    for (const x of v.ents) if (x.e === 'aprobar' && x.dia) pon(x.dia, { o: 1, t: '98', html: `<span class="cmp-ce cmp-apr"><span>${v.vc ? 'Por aprobar' : 'Aprobar'}</span></span>`, titulo: `${x.nombre} · por aprobar`, hora: '', abrir: v.vc ? null : () => dlgEntregable(v.c.id, x.id) });   // its client approves it in its web (lot 5)
     for (const l of ev.values()) l.sort((a, b) => a.t.localeCompare(b.t) || a.o - b.o);
     return ev;
   }
@@ -247,7 +275,7 @@
     if (!V.mes || !ms.includes(V.mes)) V.mes = ms.includes(h.slice(0, 7)) ? h.slice(0, 7) : ms[0];
     const mes = V.mes, i = ms.indexOf(mes), [y, m] = mes.split('-').map(Number), w0 = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, ini = mas(mes + '-01', -w0);
     const nd = new Date(Date.UTC(y, m, 0)).getUTCDate(), filas = Math.ceil((w0 + nd) / 7);
-    const ev = delDia(v), an = v.c.numeros && v.c.numeros.anuncio, hd = new Set(v.hitos.flatMap(x => { const o = []; for (let d = x.dia; d <= x.finDia && o.length < 60; d = mas(d, 1)) o.push(d); return o; }));
+    const ev = delDia(v), an0 = v.c.numeros && v.c.numeros.anuncio, an = v.vc && v.oc.anuncio ? null : an0, hd = new Set(v.hitos.flatMap(x => { const o = []; for (let d = x.dia; d <= x.finDia && o.length < 60; d = mas(d, 1)) o.push(d); return o; }));
     let g = DS.map(d => `<span class="cmp-wd">${d}</span>`).join('');
     for (let k = 0; k < filas * 7; k++) {
       const f = mas(ini, k), fuera = f.slice(0, 7) !== mes, l = ev.get(f) || [], ad = an && an.desde && an.hasta && f >= an.desde && f <= an.hasta;
@@ -256,11 +284,30 @@
     }
     const ley = `<span class="cmp-ley"><span><i class="cmp-dl"></i>hito</span>${an && an.desde ? '<span><i class="cmp-al"></i>anuncio</span>' : ''}</span>`;
     const fl = ms.length > 1 ? `<span class="cmp-fl"><button type="button" class="ibtn" data-pp="cmp-mes" data-d="-1" aria-label="Mes anterior"${i <= 0 ? ' disabled' : ''}>${IC.atras}</button><button type="button" class="ibtn" data-pp="cmp-mes" data-d="1" aria-label="Mes siguiente"${i >= ms.length - 1 ? ' disabled' : ''}>${IC.chev}</button></span>` : '';
-    return `<section class="cmp-k cmp-cal cmp-llena" aria-label="${esc(nom)}" data-ap="calendario"><div class="cmp-ch"><h2 data-pp="cmp-ap" data-k="calendario" title="Doble clic: cambiar el nombre">${esc(nom)}</h2>${ojo(v, 'calendario', nom)}<span class="cmp-mes">${MSL[m - 1]}</span>${fl}${ley}</div><div class="cmp-gr" style="--filas:${filas}">${g}</div></section>`;
+    return `<section class="cmp-k cmp-cal cmp-llena" aria-label="${esc(nom)}" data-ap="calendario"><div class="cmp-ch"><h2${apT(v, 'calendario')}>${esc(nom)}</h2>${ojo(v, 'calendario', nom)}<span class="cmp-mes">${MSL[m - 1]}</span>${fl}${ley}</div><div class="cmp-gr" style="--filas:${filas}">${g}</div></section>`;
   }
 
   // ---------- Acciones and Creadores, one block with two tabs; Números under ----------
+  // its «Vista cliente» (D-393): what its client sees of its actions and creators, only to look; nothing for it, no block
+  function accionesVc(v) {
+    const c = v.c, o = v.oc, ac = o.acciones ? [] : c.acciones || [], cr = o.creadores ? [] : (c.creadores || []).filter(k => k.estado !== 'descartado');
+    const si = ac.filter(a => a.estado === 'si'), hechas = ac.filter(a => a.estado === 'hecha'), ideas = ac.filter(a => a.estado === 'idea'), conA = !!(si.length || hechas.length || ideas.length);
+    if (!conA && !cr.length) return '';
+    const tab = cr.length && (V.tab === 'creadores' || !conA) ? 'creadores' : 'acciones', nA = v.nom('acciones'), nC = v.nom('creadores');
+    const crOk = cr.filter(k => k.estado === 'confirmado' || k.estado === 'entregado').length;
+    const t = (k, nom, n, sel) => `<button type="button" role="tab" class="cmp-tab${sel ? ' cmp-on' : ''}" data-pp="cmp-tab" data-k="${k}" aria-selected="${sel}"><span class="cmp-tn" data-k="${k}">${esc(nom)}</span><span class="cmp-n">${n}</span></button>`;
+    const tabs = `<div class="cmp-tabs" role="tablist">${conA ? t('acciones', nA, si.length ? `${si.length} sí` : '', tab === 'acciones') : ''}${cr.length ? t('creadores', nC, `${crOk} de ${cr.length}`, tab === 'creadores') : ''}</div>`;
+    const ico = a => a.estado === 'hecha' ? [' cmp-ok', IC.hechoC] : a.estado === 'si' ? [' cmp-si', IC.hecho] : ['', IC.circulo];
+    const fila = a => `<div class="cmp-r cmp-ra${a.estado === 'hecha' ? ' cmp-hecha' : ''}"><span class="cmp-ck${ico(a)[0]}" aria-hidden="true">${ico(a)[1]}</span><span class="cmp-kx">${esc(a.txt)}</span><span class="cmp-f">${esc(a.cuando || '')}</span></div>`;
+    const body = tab === 'creadores'
+      ? cr.map(k => `<div class="cmp-r"><span class="cmp-tb">${IC.arroba}</span><span class="cmp-kx">${esc(k.quien)}${k.entrega ? ` <span class="cmp-sub2">· ${esc(k.entrega)}</span>` : ''}</span><span class="cmp-es${k.estado === 'entregado' ? ' cmp-ok' : k.estado === 'confirmado' ? ' cmp-conf' : ' cmp-mute'}">${esc(ESTADO_CR[k.estado] || '')}</span></div>`).join('')
+      : si.map(fila).join('')
+        + (hechas.length ? (V.abiertos.has('a:hechas') ? hechas.map(fila).join('') : `<button type="button" class="cmp-pl" data-pp="cmp-plg" data-k="a:hechas" aria-expanded="false"><span class="cmp-ok">${IC.hecho}</span>${hechas.length === 1 ? '1 hecha' : hechas.length + ' hechas'}<span class="cmp-chv">${IC.abajo}</span></button>`) : '')
+        + (ideas.length ? (V.abiertos.has('a:ideas') ? `<button type="button" class="cmp-pl" data-pp="cmp-plg" data-k="a:ideas" aria-expanded="true"><b>Ideas · ${ideas.length}</b><span class="cmp-chv cmp-arr">${IC.abajo}</span></button>` + ideas.map(fila).join('') : `<button type="button" class="cmp-pl" data-pp="cmp-plg" data-k="a:ideas" aria-expanded="false"><b>Ideas · ${ideas.length}</b><span class="cmp-ideas">${esc(ideas.map(a => a.txt).join(' · '))}</span></button>`) : '');
+    return `<section class="cmp-k cmp-acc2" aria-label="${esc(conA ? nA : nC)}${conA && cr.length ? ' y ' + esc(nC) : ''}" data-ap="${tab}">${tabs}<div class="cmp-l" data-fit="${tab}">${body}</div></section>`;
+  }
   function acciones(v) {
+    if (v.vc) return accionesVc(v);
     const c = v.c, cr = c.creadores || [], tab = cr.length && V.tab === 'creadores' ? 'creadores' : 'acciones';
     const ac = c.acciones || [], si = ac.filter(a => a.estado === 'si'), hechas = ac.filter(a => a.estado === 'hecha'), ideas = ac.filter(a => a.estado === 'idea');
     const nA = v.nom('acciones'), nC = v.nom('creadores'), crOk = cr.filter(k => k.estado === 'confirmado' || k.estado === 'entregado').length;
@@ -279,7 +326,32 @@
     }
     return `<section class="cmp-k cmp-acc2" aria-label="${esc(nA)}${cr.length ? ' y ' + esc(nC) : ''}" data-ap="${tab}">${tabs}<div class="cmp-l" data-fit="${tab}">${body}</div></section>`;
   }
+  // its «Vista cliente» (D-393): the leads; the ad only with its eye open; the payment as «Tus pagos» (cobros.js), its PDF to download
+  function numerosVc(v) {
+    const c = v.c, o = v.oc, nom = v.nom('numeros'), n = c.numeros || {}, le = n.leads || {}, an = o.anuncio ? null : n.anuncio, X = I(), h = v.h, C = X.cob;
+    const real = le.real, meta = le.meta;
+    const leads = !o.leads && (real != null || meta != null) ? `<div class="cmp-met" data-ln="leads"><div class="cmp-v cmp-acc"><span class="cmp-num">${esc(String(real != null ? real : 0))}</span><small>de ${meta != null ? esc(String(meta)) : '—'} leads</small></div>`
+      + (meta ? `<div class="cmp-barra"><i style="width:${Math.min(100, (real || 0) / meta * 100).toFixed(1)}%"></i></div>` : '') + `</div>` : '';
+    const cpl = an && an.eur != null && real ? ` · ${eur(Math.round(an.eur / real * 100) / 100)} por lead` : '';
+    const anuncio = an ? `<div class="cmp-an"><div class="cmp-s">${IC.anuncio}<span>${esc(an.nombre || 'Anuncio')}${an.eur != null ? ` · ${esc(eur(an.eur))}` : ''}${an.desde && an.hasta ? ` · ${esc(dia(an.desde))}–${esc(dia(an.hasta))}` : ''}${esc(cpl)}</span></div></div>` : '';
+    let pagos = '';
+    const cobs = o.cobro || !C ? [] : v.cobros.slice().sort((a, b) => String(a.vence || a.emitida || a.creada || '').localeCompare(String(b.vence || b.emitida || b.creada || '')));
+    if (!o.cobro && n.incluida && !cobs.length) pagos = `<div class="cmp-met" data-ln="cobro"><p class="cmp-vacio">Incluida en tu plan.</p></div>`;
+    else if (cobs.length) {
+      const tot = cobs.reduce((s, r) => s + (+r.importe || 0), 0), pag = cobs.filter(r => r.cobrada).reduce((s, r) => s + (+r.importe || 0), 0);
+      const filas = cobs.map(r => {
+        const k = C.estado(r, h).k, [cls, txt] = k === 'cobrada' ? ['cmp-ok', 'Pagada'] : k === 'retrasada' ? ['cmp-no', 'Pendiente'] : ['cmp-aprobar', 'Pendiente'];   // as «Tus pagos»: paid or still to pay
+        const cu = k === 'cobrada' ? `pagada el ${dia(r.cobrada)}` : k === 'retrasada' ? `venció el ${dia(r.vence)}` : r.vence ? `vence el ${dia(r.vence)}` : '';
+        const dl = r.pdf ? `<button type="button" class="ibtn cmp-dl" data-co="dl" data-id="${esc(r.id)}" title="Descargar la factura (PDF)" aria-label="Descargar la factura de ${esc(r.concepto || 'este pago')} (PDF)">${IC.descarga}</button>` : '';
+        return `<div class="cmp-r"><span class="cmp-kx">${esc(r.concepto || 'Pago')} · ${esc(eur(r.importe))}</span><span class="cmp-f">${esc(cu)}</span><span class="cmp-es ${cls}">${txt}</span>${dl}</div>`;
+      }).join('');
+      pagos = `<div class="cmp-met" data-ln="cobro"><div class="cmp-v">${esc(eur(pag))}<small>de ${esc(eur(tot))} pagados</small></div><div class="cmp-barra cmp-ink"><i style="width:${tot ? Math.min(100, pag / tot * 100).toFixed(1) : 0}%"></i></div></div><div class="cmp-l" data-fit="cobros">${filas}</div>`;
+    }
+    if (!leads && !anuncio && !pagos) return '';
+    return `<section class="cmp-k cmp-llena cmp-numeros" aria-label="${esc(nom)}" data-ap="numeros"><div class="cmp-kh"><h2>${esc(nom)}</h2></div>${leads}${anuncio}${pagos ? `${leads || anuncio ? '<div class="cmp-sep"></div>' : ''}${pagos}` : ''}</section>`;
+  }
   function numeros(v) {
+    if (v.vc) return numerosVc(v);
     const c = v.c, nom = v.nom('numeros'), n = c.numeros || {}, le = n.leads || {}, an = n.anuncio, X = I(), h = v.h;
     const real = le.real, meta = le.meta;
     const leads = `<div class="cmp-met" data-ln="leads"><div class="cmp-v cmp-acc"><span class="cmp-num" data-pp="cmp-leads" data-k="real" title="Clic: los leads de ahora">${real != null ? esc(String(real)) : '0'}</span><small>de <span class="cmp-num" data-pp="cmp-leads" data-k="meta" title="Clic: la meta">${meta != null ? esc(String(meta)) : '—'}</span> leads</small>${ojo(v, 'leads', 'Los leads')}</div>`
@@ -342,6 +414,7 @@
     encajar(ep);
     if (!V.ro && window.ResizeObserver) { V.ro = new ResizeObserver(() => { cancelAnimationFrame(V.raf); V.raf = requestAnimationFrame(() => { const e2 = P() && P().page && P().page.querySelector('.pp-ep.cmp'); if (e2) { despejar(e2.querySelector('.cmp-tl')); encajar(e2); } }); }); }
     if (V.ro && V.obs !== ep) { V.ro.disconnect(); V.ro.observe(ep); V.obs = ep; }
+    vzSeguir(ep);
     // the thumbnails in sight that aren't read yet: read, then drawn again (in place)
     const c = K().get(V.id), p = P(); if (!c || !p || !p.D) return;
     const falta = vista(c, p.D).feed.posts.map(x => x.s.photos && x.s.photos[0]).filter(id => id && !(M.files[id] && M.files[id].thumbUrl) && !V.pedidas.has(id));
@@ -405,6 +478,12 @@
   let dblT = 0, dblK = '';
   function clic(k, a, e) {
     const c = camp(); if (!c) return;
+    if (esVc(c.id)) {   // its «Vista cliente» (D-393): only to look
+      if (k === 'cmp-vcita') { verCita(a.dataset.id); return; }
+      if (k === 'cmp-vpub') { verPub(a.dataset.key, a.dataset.slot); return; }
+      if (k === 'cmp-vistazo') { if (VZ.el) vzCerrar(true); else vzAbrir(a); return; }
+      if (!/^cmp-(volver|plg|mes|tab|vermas|dchip)$/.test(k)) return;
+    }
     if (V.ed && !V.ed.el.contains(a)) finEscribir(true);
     if (k === 'cmp-volver') { P().salirCamp(); return; }
     if (k === 'cmp-nom') { if (!P().seleccionando()) escribirEn(a, { valor: c.nombre, max: 80, guardar: v => v ? cambiar(c.id, r => { r.nombre = v; return r; }) : null }); return; }
@@ -436,24 +515,31 @@
     if (k === 'cmp-anuncio') { dlgAnuncio(c.id); return; }
     if (k === 'cmp-cobro') { dlgCobro(c.id, a.dataset.id); return; }
     if (k === 'cmp-vermas') { verMas(c, a.dataset.k); return; }
-    if (k === 'cmp-dchip') { const l = delDia(vista(c, P().D)).get(a.dataset.day); if (l && l[0]) l[0].abrir(); return; }   // a thing of a day: opened directly (D-390)
+    if (k === 'cmp-dchip') { const l = delDia(vista(c, P().D, esVc(c.id))).get(a.dataset.day); if (l && l[0]) l[0].abrir(); return; }   // a thing of a day: opened directly (D-390)
     if (k === 'cmp-ap') return;   // a section's title: its name with a double click (dbl)
   }
   // a double click on a section's title: its name in its place (D-206); a click on it does nothing else (A55-13)
   function dbl(e) {
-    const c = camp(); if (!c || V.ed) return false;
+    const c = camp(); if (!c || V.ed || esVc(c.id)) return false;
     const h = e.target.closest && e.target.closest('[data-pp="cmp-ap"]'); if (!h) return false;
     e.preventDefault(); renombrar(c, h.dataset.k, h); return true;
   }
   function renombrar(c, q, el) {
-    if (!el || !SERIE[q]) return;
+    if (!el || !SERIE[q] || esVc(c.id)) return;
     escribirEn(el, { valor: (c.nombres && c.nombres[q]) || SERIE[q], max: 40, todo: true, guardar: v => cambiar(c.id, r => { r.nombres = { ...(r.nombres || {}) }; if (!v || v === SERIE[q]) delete r.nombres[q]; else r.nombres[q] = v; return r; }) });
   }
   function ojoBrief(c) {
     const p = P(), r = reunionDe(c, citasDe(c)); if (!r) return;
     p.cambiar(r.id, x => { const a = preguntasDe(x); if (!a) return null; a.visible = a.visible === false; return x; }).then(() => p.pintar());
   }
-  function cambio() { return false; }
+  // its switch «Vista cliente» (D-393), as a sporadic client's (D-378): its page as its client sees it; off, Kevin's
+  function cambio(t) {
+    if (!(t && t.matches && t.matches('[data-pp="cmp-vc"]'))) return false;
+    const p = P(), c = camp(); if (!c || !p) return true;
+    if (V.ed) finEscribir(true);
+    p.st.campVc = t.checked ? c.id : null; vzCerrar(); p.pintar();
+    return true;
+  }
   function tecla(e) {
     if (!V.ed) return false;
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finEscribir(true); return true; }
@@ -462,10 +548,11 @@
   }
   const ocupada = () => !!V.ed;
   const vivo = n => !!(V.ed && n.nodeType === 1 && n === V.ed.el);
-  function cerrar() { if (V.ed) finEscribir(true); V.id = null; if (V.ro) { V.ro.disconnect(); V.obs = null; } }
+  function cerrar() { if (V.ed) finEscribir(true); vzCerrar(); V.id = null; if (V.ro) { V.ro.disconnect(); V.obs = null; } }
   // its right click: a section's title (its name, back to the one of serie), an action, a group
   function menu(e) {
     const c = camp(); if (!c || !P().page || !P().page.contains(e.target)) return false;
+    if (esVc(c.id)) { e.preventDefault(); return true; }   // its «Vista cliente»: no menu (D-228)
     const t = e.target.closest('[data-pp="cmp-ap"], .cmp-tn, [data-acc], [data-pp="cmp-grupo"], [data-pp="cmp-cita"]'); if (!t) return false;
     e.preventDefault(); const p = P();
     if (t.matches('[data-pp="cmp-ap"], .cmp-tn')) {
@@ -725,6 +812,74 @@
     if (!(X.S && X.S.key === key)) await M.open(key);
     if (slot && X.S && X.S.slots.some(s => s.id === slot) && X.openDetail) X.openDetail(slot, 0);
   }
+  // a post of any of its client's boards in its window of always as its client sees it (D-295): only to look, the board open stays
+  // as it is (D-393); a session or a meeting, fixed in «Ver como el cliente» (D-219)
+  function boardDe(key) { const X = I(), p = P(); if (X.S && X.S.key === key) return X.S; return (p && p.D && (p.D.boards || []).find(b => b.key === key)) || null; }
+  function verPub(key, slot) { const B = boardDe(key), X = I(); if (B && X.openIG) X.openIG(slot, 0, true, B); }
+  const verCita = id => { const p = P(); if (p) p.abrirCard(id, { vc: true, de: `.pp-ep.cmp [data-id="${CSS.escape(id)}"]` }); };
+
+  // ---------- «Ver el feed» (P1, D-393): a small glimpse of its feed beside its link, in its «Vista cliente» ----------
+  // It doesn't cover the page and goes with Esc, a press outside it or the pointer leaving it (never the window losing the focus,
+  // A55-46; never with its post's window over it: Esc closes only that one). A post opens its window as its client sees it.
+  const VZ = { el: null, id: null, lk: null, t: 0 };
+  const vzPosts = v => v.feed.posts.slice().sort((a, b) => String(b.dia || '').localeCompare(String(a.dia || '')) || String(b.hora || '').localeCompare(String(a.hora || '')));   // as its feed: the newest first
+  function vzHTML(v) {
+    const fp = vzPosts(v), nP = fp.filter(x => x.hecho).length;
+    const mi = x => {
+      const id = x.s.photos && x.s.photos[0], f = id && M.files && M.files[id], img = f && f.thumbUrl ? `<img src="${esc(f.thumbUrl)}" alt="" decoding="async">` : '';
+      return `<button type="button" class="cmp-vzm${img ? '' : ' cmp-sin'}" data-vz="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(dia(x.dia))}${x.e === 'publicado' ? '' : ' · ' + esc(PUB_CLI[x.e] || '')}">${img}${x.e === 'aprobar' ? '<span class="cmp-vzb">Por aprobar</span>' : ''}</button>`;
+    };
+    return `<div class="cmp-vzh"><b>El feed de la campaña</b><span>${fp.length} · ${nP} ${nP === 1 ? 'publicada' : 'publicadas'}</span></div><div class="cmp-vzg">${fp.map(mi).join('')}</div><p class="cmp-vzp">Pulsa una publicación para verla · Esc cierra</p>`;
+  }
+  const detAbierta = () => { const d = I().root().querySelector('.detail'); return !!(d && !d.hidden); };
+  function vzAbrir(lk) {
+    const c = camp(), p = P(); if (!c || !p || !p.D || !lk) return;
+    vzCerrar();
+    const el = document.createElement('div'); el.className = 'cmp-vz'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'El feed de la campaña');
+    el.innerHTML = el._h = vzHTML(vista(c, p.D, true));
+    I().root().appendChild(el); Object.assign(VZ, { el, id: c.id, lk });
+    lk.setAttribute('aria-expanded', 'true');
+    vzColocar();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) el.classList.add('on'); else requestAnimationFrame(() => { if (VZ.el === el) el.classList.add('on'); });
+    el.addEventListener('click', ev => { const b = ev.target.closest('[data-vz]'); if (b) verPub(b.dataset.vz, b.dataset.slot); });
+    el.addEventListener('pointerenter', () => clearTimeout(VZ.t));
+    el.addEventListener('pointerleave', ev => {   // the pointer leaving it: it goes a moment later, unless it came back or went to its link
+      if (ev.pointerType === 'touch') return;
+      clearTimeout(VZ.t); VZ.t = setTimeout(() => { if (VZ.el === el && !detAbierta() && !el.matches(':hover') && !(VZ.lk && VZ.lk.matches(':hover'))) vzCerrar(false); }, 350);
+    });
+    el.addEventListener('focusout', ev => { const r = ev.relatedTarget; if (!r || el.contains(r) || (VZ.lk && VZ.lk.contains(r)) || (r.closest && r.closest('.detail'))) return; vzCerrar(false); });   // Tab out of it (not the window losing the focus)
+    const b = el.querySelector('.cmp-vzm'); if (b) b.focus({ preventScroll: true });
+  }
+  // next to its link, never over it: above if it fits, else under, else on the side with more room with its grid shorter (it
+  // scrolls inside); inside the window (measured from where it lands, whatever contains it)
+  function vzColocar() {
+    const el = VZ.el, lk = VZ.lk, g = el && el.querySelector('.cmp-vzg'); if (!el || !lk || !lk.isConnected) return;
+    el.style.left = '0px'; el.style.top = '0px'; if (g) g.style.maxHeight = '';
+    const o = el.getBoundingClientRect(), r = lk.getBoundingClientRect(), w = el.offsetWidth, m = 8;
+    if (r.bottom < 0 || r.top > innerHeight) { vzCerrar(false); return; }   // its link went out of sight with the page
+    const arriba = r.top - 10 - m, abajo = innerHeight - r.bottom - 10 - m;
+    let h = el.offsetHeight, encima = h <= arriba || (h > abajo && arriba >= abajo);
+    if (g && h > (encima ? arriba : abajo)) { g.style.maxHeight = Math.max(120, g.offsetHeight - (h - (encima ? arriba : abajo))) + 'px'; h = el.offsetHeight; }
+    const y = encima ? r.top - 10 - h : r.bottom + 10, x = Math.max(m, Math.min(innerWidth - w - m, r.left));
+    el.style.left = Math.round(x - o.left) + 'px'; el.style.top = Math.round(Math.max(m, y) - o.top) + 'px';
+  }
+  function vzCerrar(foco) {
+    const el = VZ.el, lk = VZ.lk; clearTimeout(VZ.t); VZ.el = null; VZ.id = null; VZ.lk = null; if (!el) return;
+    if (lk && lk.isConnected) lk.setAttribute('aria-expanded', 'false');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) el.remove(); else { el.classList.remove('on'); setTimeout(() => el.remove(), 160); }
+    if (foco) { const l = lk && lk.isConnected ? lk : P() && P().page && P().page.querySelector('[data-pp="cmp-vistazo"]'); if (l) l.focus({ preventScroll: true }); }
+  }
+  // the page drawn again (a thumbnail that arrived, a change from elsewhere): its glimpse follows its link, or goes with it
+  function vzSeguir(ep) {
+    if (!VZ.el) return;
+    const lk = ep.querySelector('[data-pp="cmp-vistazo"]'), c = camp(), p = P();
+    if (!lk || !c || VZ.id !== c.id || !esVc(c.id)) { vzCerrar(false); return; }
+    VZ.lk = lk; lk.setAttribute('aria-expanded', 'true');
+    const h = vzHTML(vista(c, p.D, true));
+    if (VZ.el._h !== h) { const a = document.activeElement, s0 = a && VZ.el.contains(a) && a.dataset.slot; VZ.el.innerHTML = VZ.el._h = h; const b = s0 && VZ.el.querySelector(`[data-slot="${CSS.escape(s0)}"]`); if (b) b.focus({ preventScroll: true }); }
+    vzColocar();
+  }
+
   // the way back from the board to the campaign: while its client's board is open; another client takes it away (D-392)
   function vuelta(id) { const c = K().get(id); if (c) V.vuelta = { id, cli: c.cliente }; }
   function vueltaHTML() {
@@ -749,13 +904,14 @@
     return n ? `${k} de ${n} ${n === 1 ? 'entregable' : 'entregables'}${apr ? ` · ${apr} por aprobar` : ''}` : 'sin entregables';
   };
   // one line per campaign at the top of its client's page (D-391): its name, its dates, what is left and its deliverables
-  function lineasHTML(cli) {
+  // o.ir: on a «Solo contenido» page (entregas.js), where no page routes its click: the click of the bar's pill
+  function lineasHTML(cli, o = {}) {
     const X = K(); if (!X || !X.listo() || !cli) return '';
     const l = X.vivas(cli); if (!l.length) return '';
     const p = P(), D = p && p.D, sep = '<span class="cmp-sep" aria-hidden="true">·</span>';
     return `<div class="cmp-lineas">${l.map(c => {
       const f = falta(c);
-      return `<button type="button" class="cmp-linea${f.txt === 'terminada' ? ' terminada' : ''}" data-pp="ep-campana" data-cmp="${esc(c.id)}" title="Abrir la campaña"><span class="cmp-av">${IC.campana}</span><b>${esc(c.nombre)}</b><span>${esc(tramoTxt(c))}</span>`
+      return `<button type="button" class="cmp-linea${f.txt === 'terminada' ? ' terminada' : ''}" ${o.ir ? `data-cmp-abrir="${esc(c.id)}"` : 'data-pp="ep-campana"'} data-cmp="${esc(c.id)}" title="Abrir la campaña"><span class="cmp-av">${IC.campana}</span><b>${esc(c.nombre)}</b><span>${esc(tramoTxt(c))}</span>`
         + (f.txt ? `${sep}<span${f.acc ? ' class="cmp-dato"' : ''}>${esc(f.txt)}</span>` : '') + `${sep}<span class="cmp-cu">${esc(cuenta(c, D))}</span><span class="cmp-chv">${IC.chev}</span></button>`;
     }).join('')}</div>`;
   }
@@ -807,11 +963,27 @@
     return p.abrirCamp(id, de);
   }
 
+  // from a «Vista cliente» (its board's tab, a hito's chip, its line on a sporadic or «Solo contenido» client's page): its page as
+  // its client sees it, and «‹ <client>» back to that «Vista cliente» (D-393). The board's goes while it is open (the page can't
+  // open over it) and comes back with «‹»
+  function abrirVc(id) {
+    const p = P(), X = I(), c = K() && K().get(id); if (!p || !c || c.borrado) return false;
+    let de = null;
+    if (p.st.on && p.st.esp && p.st.espVc === p.st.esp) de = { t: 'esp', id: p.st.esp, vc: true };
+    else if (X.root().classList.contains('client')) {
+      de = X.S ? { t: 'tablero', key: X.S.key, cli: X.S.client, vc: true } : X.contCli && X.contCli() ? { t: 'cont', cli: X.contCli(), vc: true } : null;
+      p.vcPoner(false);
+    }
+    return p.abrirCamp(id, de || undefined, { vc: true });
+  }
+  // its board's «Vista cliente»: a tab with its name beside «Calendario» and «Por qué», for the month it is in; it opens its page
+  const delMes = ctx => { const k = K(); if (!k || !k.listo() || !ctx || !ctx.cliente) return null; return k.vivas(ctx.cliente).filter(c => { const [a, b] = k.tramo(c); return a.slice(0, 7) <= ctx.mes && b.slice(0, 7) >= ctx.mes; })[0] || null; };
+
   // ---------- mounting ----------
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().camp && I().estilo && I().showDialog && P() && P().EXT) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('sin núcleo')); } }, 50); }));
   // its line and its page follow its campaigns: drawn again, in place (D-223)
-  const repintar = () => { const p = P(); if (p && M.personal.abierta && M.personal.abierta()) p.pintar(); else barra(); };
+  const repintar = () => { const p = P(); if (p && M.personal.abierta && M.personal.abierta()) p.pintar(); else { barra(); if (M.entregasUI && M.entregasUI.pintar && I().contCli && I().contCli()) M.entregasUI.pintar(); } };
   // the board's bar: its pill or its way back (a span of its own at the start of the bar, never written over by the bar's drawing)
   let NODO = null;
   function barraNodo() {
@@ -822,13 +994,13 @@
   }
   function barra() { const X = I(); if (X && X.renderBar && X.S && !(M.personal && M.personal.abierta && M.personal.abierta())) X.renderBar(); }
   M.campanasUI = {
-    version: VERSION, lineasHTML, bloqueHTML, nueva, abrir, falta, barra, barraNodo, pastillaHTML,
-    _v: V, _test: { vista, eliminar, cambiar, encajar },
+    version: VERSION, lineasHTML, bloqueHTML, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
+    _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar },
     _off: () => { OFF.splice(0).forEach(f => f()); const p = P(); if (p && p.EXT) delete p.EXT.camp; if (V.ro) V.ro.disconnect(); }
   };
   listo().then(() => {
     const p = P();
-    p.EXT.camp = { pagina, tras, clic, cambio, tecla, ocupada, vivo, cerrar, menu, dbl, existe: id => { const c = K().get(id); return !!(c && !c.borrado); }, listo: () => K().listo(),
+    p.EXT.camp = { pagina, tras, clic, cambio, tecla, ocupada, vivo, cerrar, menu, dbl, existe: id => { const c = K().get(id); return !!(c && !c.borrado); }, listo: () => K().listo(), cliDe: id => { const c = K().get(id); return c ? c.cliente : null; },
       enfocar: page => requestAnimationFrame(() => { const h = page && page.querySelector('.cmp-nom'); if (h) h.focus({ preventScroll: true }); }) };
     on(document, 'mesa-campanas', repintar);
     on(document, 'dblclick', e => { const pp = P(); if (pp && pp.st.on && pp.st.camp && pp.page && pp.page.contains(e.target)) dbl(e); }, true);
@@ -837,15 +1009,29 @@
     on(document, 'click', e => {
       const a = e.target.closest && e.target.closest('[data-cmp-abrir], [data-cmp-vuelta]'); if (!a) return;
       e.preventDefault(); const X = I(), id = a.dataset.cmpAbrir || a.dataset.cmpVuelta; V.vuelta = null;
+      if (X.root().classList.contains('client')) { abrirVc(id); return; }   // a line in a «Vista cliente» (a «Solo contenido» page, D-393)
       abrir(id, X.S ? { t: 'tablero', key: X.S.key, cli: X.S.client } : null);
     });
+    // the board's «Vista cliente» on: its pill goes (it's Kevin's); off, it comes back before the months (D-393)
+    on(document, 'change', e => {
+      if (!(e.target && e.target.matches && e.target.matches('.clientToggle'))) return;
+      const X = I(), bar = X.root().querySelector('.bar');
+      if (X.root().classList.contains('client')) { if (NODO && NODO.isConnected) NODO.remove(); }
+      else if (bar && X.S) { const n = barraNodo(); if (n && !n.isConnected) bar.prepend(n); }
+    });
+    // its glimpse: Esc (with its post's window over it, that one first, mesa.js), a press outside it, the page moving
+    on(window, 'keydown', e => { if (!VZ.el || e.key !== 'Escape' || detAbierta()) return; e.preventDefault(); e.stopImmediatePropagation(); vzCerrar(true); }, true);
+    on(window, 'pointerdown', e => { if (!VZ.el) return; const t = e.target; if (VZ.el.contains(t) || (VZ.lk && VZ.lk.contains(t)) || (t.closest && t.closest('.detail'))) return; vzCerrar(false); }, true);
+    on(document, 'scroll', () => { if (VZ.el) vzColocar(); }, true);
+    on(window, 'resize', () => { if (VZ.el) vzColocar(); });
+    if (I().vc && I().vc.poner) I().vc.poner('pestana', { id: 'campana', orden: 30, titulo: ctx => { const c = delMes(ctx); return c ? c.nombre : ''; }, html: () => '', abrir: ctx => { const c = delMes(ctx); if (c) abrirVc(c.id); } });
     // a click on the empty part of a day of its calendar: all of that day in its window (D-390)
     on(document, 'click', e => {
       const pp = P(); if (!pp || !pp.st.on || !pp.st.camp || !pp.page || !pp.page.contains(e.target)) return;
       const d = e.target.closest('.cmp-dd[data-day]'); if (!d || e.target.closest('[data-pp], button, a, input')) return;
       const c = camp(); if (!c || !M.diaVentana) return;
-      const l = delDia(vista(c, pp.D)).get(d.dataset.day); if (!l || !l.length) return;
-      M.diaVentana.abrir({ dia: d.dataset.day, ancla: d, items: () => (delDia(vista(camp() || c, pp.D)).get(d.dataset.day) || []).map(x => ({ html: x.html, hora: x.hora, titulo: x.titulo, abrir: x.abrir })) });
+      const vc = esVc(c.id), l = delDia(vista(c, pp.D, vc)).get(d.dataset.day); if (!l || !l.length) return;
+      M.diaVentana.abrir({ dia: d.dataset.day, ancla: d, items: () => (delDia(vista(camp() || c, pp.D, vc)).get(d.dataset.day) || []).map(x => ({ html: x.html, hora: x.hora, titulo: x.titulo, abrir: x.abrir })) });
     });
     const t = setInterval(barra, 60000); OFF.push(() => clearInterval(t));
     I().estilo('mesa-cmp-css', ESTILO);
@@ -898,6 +1084,24 @@
 #mesa .cmp-escr{background:none;box-shadow:inset 0 0 0 1px var(--pp-escr, var(--acc));outline:none;border-radius:var(--r-xs);font-style:normal;color:var(--ink);white-space:pre-wrap;cursor:text}
 #mesa .cmp-sp{flex:1}
 #mesa .cmp-acc{display:flex;align-items:center;gap:8px;flex:none}
+#mesa .cmp-acc .cmp-vcs{margin:0 2px 0 6px}#mesa .pp-ep.cmp-vc .cmp-acc .cmp-vcs{margin-right:46px}   /* «Vista cliente» (D-393): the switch doesn't move, «⋯» isn't there */
+#mesa .cmp-dl{width:28px;height:28px;margin:-4px -6px -4px 0;flex:none}   /* its invoice's PDF, in its «Vista cliente» */
+#mesa .cmp-dl svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}
+#mesa .cmp-dl svg path{vector-effect:non-scaling-stroke}
+#mesa .cmp-vz{position:fixed;z-index:4;width:244px;background:var(--panel-2);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);border:1px solid var(--line2);padding:12px 12px 10px;opacity:0;transform:translateY(4px) scale(.98);transform-origin:left bottom;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}   /* «Ver el feed» (P1, D-393) */
+#mesa .cmp-vz.on{opacity:1;transform:none}
+#mesa .cmp-vzh{display:flex;align-items:baseline;gap:8px;margin:0 2px 9px}
+#mesa .cmp-vzh b{font-size:15px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+#mesa .cmp-vzh span{font-size:12.5px;color:var(--mute)}
+#mesa .cmp-vzg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-height:min(420px,60vh);overflow:auto;overscroll-behavior:contain}
+#mesa .cmp-vzm{position:relative;display:block;aspect-ratio:4/5;border:0;padding:0;border-radius:3px;overflow:hidden;background:var(--bg-2);cursor:pointer;font:inherit}
+#mesa .cmp-vzm img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity var(--d1) ease-out}
+#mesa .cmp-vzm:hover img{opacity:.86}
+#mesa .cmp-vzm.cmp-sin{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+#mesa .cmp-vzm:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#mesa .cmp-vzb{position:absolute;left:5px;bottom:5px;font-size:10px;font-weight:600;line-height:16px;border-radius:var(--r-pill);padding:0 6px;background:var(--chg-soft);color:var(--chg)}
+#mesa .cmp-vzp{font-size:12px;color:var(--mute);margin:8px 2px 0}
+@media (prefers-reduced-motion:reduce){#mesa .cmp-vz{transition:none;transform:none}}
 #mesa .cmp-tl{flex:none;position:relative;height:110px;background:var(--panel);border-radius:var(--r-lg);margin:0 0 12px;overflow:hidden}
 #mesa .cmp-tl .cmp-eje{position:absolute;left:34px;right:34px;top:46px;height:2px;background:var(--line)}
 #mesa .cmp-tl .cmp-eje i{position:absolute;left:0;top:0;height:2px;background:var(--ink)}
@@ -918,6 +1122,7 @@
 #mesa .cmp-tl .cmp-hoy{position:absolute;top:38px;height:20px;border-left:1.5px dashed var(--acc)}
 #mesa .cmp-tl .cmp-hoyl b{color:var(--acc-ink)!important}
 #mesa .cmp-cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#mesa .cmp-cols.cmp-c2{grid-template-columns:repeat(2,minmax(0,1fr))}#mesa .cmp-cols.cmp-c1{grid-template-columns:minmax(0,1fr)}   /* its «Vista cliente» without a column (D-393) */
 #mesa .cmp-col{min-height:0;min-width:0;display:flex;flex-direction:column;gap:12px}
 #mesa .cmp-k{position:relative;min-height:0;min-width:0;background:var(--panel);border-radius:var(--r-lg);padding:13px 16px 12px;display:flex;flex-direction:column;overflow:hidden}
 #mesa .cmp-k.cmp-llena{flex:1}

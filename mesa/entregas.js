@@ -151,11 +151,12 @@
       return;
     }
     UI.sucio = false;
+    const cl = M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(cli, { ir: true }) : '';   // its campaigns, one line each at the top, as a sporadic client's (D-392, D-393)
     if (X.root().classList.contains('client')) {   // the vista cliente (D-297, D-312): the list; the right column is the client's (calendario.js)
-      const hv = vcIzqHTML(cli); if (iz._h !== hv) { const y = iz.scrollTop; iz.innerHTML = hv; iz._h = hv; iz.scrollTop = y; }
+      const hv = cl + vcIzqHTML(cli); if (iz._h !== hv) { const y = iz.scrollTop; iz.innerHTML = hv; iz._h = hv; iz.scrollTop = y; }
       return;
     }
-    const hi = izqHTML(cli), hd = derHTML(cli), hs = se ? sesHTML(cli) : '';
+    const hi = cl + izqHTML(cli), hd = derHTML(cli), hs = se ? sesHTML(cli) : '';
     if (iz._h !== hi) { const y = iz.scrollTop; iz.innerHTML = hi; iz._h = hi; iz.scrollTop = y; }
     if (se && se._h !== hs) { const y = se.scrollTop; se.innerHTML = hs; se._h = hs; se.scrollTop = y; }
     if (de._h !== hd) { de.innerHTML = hd; de._h = hd; }

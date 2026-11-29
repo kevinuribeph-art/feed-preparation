@@ -28934,6 +28934,28 @@
     } finally { if (q('.cpmenu')) tecla('Escape', { en: D.activeElement || D.body }); await espera(30); }
   });
 
+  prueba('XA7', 'El interruptor «Vista cliente» de la página de un esporádico no cambia de sitio al encenderlo ni al apagarlo, a 1400, 980, 900 y 720 px: su cabecera es la misma, con lo que el cliente no ve invisible y sin foco (D-400)', async () => {
+    const marco = W.frameElement, a0 = marco.style.width;
+    try {
+      await epListo();
+      const { e } = await epCliente('xa7esp', 'Esporádico XA7 con un nombre largo de prueba');
+      await epAbre(e.id);
+      const caja = () => { const s = q('.pp-ep-cab [data-pp="ep-vc"]').closest('label').getBoundingClientRect(); return [Math.round(s.left * 2) / 2, Math.round(s.top * 2) / 2]; };
+      for (const w of ['', '980px', '900px', '720px']) {
+        marco.style.width = w || a0; W.dispatchEvent(new W.Event('resize')); await espera(150);
+        if (q('.pp-ep.vc')) { q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc)'), 3000, 'su página'); }
+        const c0 = caja();
+        q('.pp-ep-cab [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»'); await espera(60);
+        igual(caja(), c0, `a ${w || 'todo el ancho'} el interruptor se mueve al encenderla`);
+        const fant = qa('.pp-ep.vc .pp-ep-cab .pp-ep-fant');
+        ok(fant.length >= 3 && fant.every(x => getComputedStyle(x).visibility === 'hidden' && x.getAttribute('aria-hidden') === 'true' && (x.tabIndex === -1 || x.inert)), 'lo que el cliente no ve se ve o coge el foco');
+        ok(!q('.pp-ep.vc [data-pp="ep-nuevo"], .pp-ep.vc [data-pp="ep-mas"], .pp-ep.vc [data-pp="ep-volver"]'), 'en su «Vista cliente» se puede editar');
+        q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc)'), 3000, 'de vuelta'); await espera(60);
+        igual(caja(), c0, `a ${w || 'todo el ancho'} el interruptor se mueve al apagarla`);
+      }
+    } finally { marco.style.width = a0; W.dispatchEvent(new W.Event('resize')); await epFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

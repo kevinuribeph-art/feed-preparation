@@ -963,9 +963,15 @@
     const MS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], dia = f => f ? `${+f.slice(8)} ${MS[+f.slice(5, 7) - 1]}` : '';
     const pp = I().vc && I().vc.lado ? I().vc.lado.find(x => x.id === 'pagos') : null;
     let pagos = ''; try { pagos = pp ? pp.html({ cliente: id, mes: hoy.slice(0, 7), S: null }) || '' : ''; } catch (err) { pagos = ''; }
+    // its header is the page's, with what the client doesn't see kept in its place but invisible: the switch never moves, at any
+    // width (the page's wraps under 980 px; before, this one didn't) (D-400)
+    const desde = P.espDesde ? P.espDesde(e) : '', F = 'aria-hidden="true" tabindex="-1" inert';
     return `<div class="pp-ep vc" data-esp="${esc(id)}">`
-      + `<div class="pp-ep-cab"><div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1></div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label></div></div>`
+      + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol pp-ep-fant" ${F}>${ATRAS}Esporádicos</button>`
+      + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1>${desde ? `<p class="pp-ep-fant" ${F}>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
+      + `<div class="pp-ep-acc"><button type="button" class="btn pp-ep-fant" ${F}>${svgI('mas')}Nuevo</button>`
+      + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label>`
+      + `<button type="button" class="ibtn pp-ep-mas pp-ep-fant" ${F}>${svgI('mas3')}</button></div></div>`
       + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, opened as it sees them (D-393)
       + `<div class="pp-ep-cols${pagos ? '' : ' sin-lado'}"><div class="pp-ep-ag"><section class="pp-ep-p pp-ep-citas" aria-label="Tus sesiones"><h2 class="pp-ep-h">Tus sesiones</h2>`
       + (ss.length ? grupo('Próximas', prox) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Aún no hay sesiones.</p>')
@@ -1582,7 +1588,7 @@
 #mesa .pp-ep-sp{flex:1}
 #mesa .pp-ep-acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #mesa .pp-ep-acc .pp-ep-vcs{margin:0 2px 0 6px}   /* «Vista cliente» (D-378) */
-#mesa .pp-ep.vc .pp-ep-cab{min-height:56px}#mesa .pp-ep.vc .pp-ep-acc .pp-ep-vcs{margin-right:42px}   /* the switch doesn't move: «⋯» isn't there */
+#mesa .pp-ep-cab .pp-ep-fant{visibility:hidden}   /* in its «Vista cliente», what the client doesn't see keeps its place: the switch doesn't move (D-400) */
 #mesa .pp-ep-nc{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:1px}
 #mesa .pp-ep-vtl{display:flex;flex-direction:column}
 #mesa .pp-ep-vt{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:10px;align-items:baseline;padding:9px 2px;border-bottom:1px solid var(--line2);font-size:14px}

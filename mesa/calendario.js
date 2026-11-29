@@ -593,17 +593,24 @@
   // ---------- moving to another day (its time stays) ----------
   // A post (its time stays; never to the past nor outside its board, D-103), and since D-373 a session, a meeting or a delivery in
   // the board's calendar and the «Solo contenido» page's, and a task or a session in Semana and Mes of the personal page (its days
-  // carry data-day): any day in sight, the past too; a session of several days, whole. Pointer events (the mesa keeps HTML drag and
-  // drop for photos from the computer); a press that doesn't move is a click; Esc cancels; let go elsewhere, nothing.
+  // carry data-day): any day in sight, the past too; a session of several days, whole. Since D-412 also a row or a note of the
+  // page's Lista, to one of its groups (their data-dz; the page draws the empty ones while it lasts and says what it does). Pointer
+  // events (the mesa keeps HTML drag and drop for photos from the computer); a press that doesn't move is a click; Esc cancels;
+  // let go elsewhere, nothing.
   let mv = null, later = false, noClick = 0, scr = 0;
   const CAL_D = '#mesa .side > .cal .cday[data-day]', PP_D = '#mesa .pp-sd[data-day], #mesa .pp-md[data-day]';
-  const dayUnder = (x, y, m) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(m && m.pp ? PP_D : CAL_D) : null; };
+  const PP_Z = '#mesa .pp-tareas [data-dz]';
+  const dayUnder = (x, y, m) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(m && m.lista ? PP_Z : m && m.pp ? PP_D : CAL_D) : null; };
   function onDown(e) {
     if (e.button !== 0 || e.pointerType === 'touch' || mv) return;
     const X = I(), t = e.target && e.target.closest ? e.target : null; if (!t || !X || X.locked || X.root().classList.contains('client') || t.closest('.cal[data-vc]')) return;   // nothing moves in its «Vista cliente» (D-378)
-    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid]');
+    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid], #mesa .pp-tareas .pp-tv .pp-tk.pp-tg[data-tid], #mesa .pp-tareas .pp-pn > .pp-pt[data-nid]:not(.hecha)');
     if (!ch || ch.classList.contains('cx') || (t !== ch && t.closest('input, button, a') !== ch.closest('input, button, a'))) return;   // its checkbox or its photo: their own click
     const dia = ch.closest('[data-day]'), b = { el: ch, x: e.clientX, y: e.clientY, on: false, over: null, desde: dia && dia.dataset.day, esp: espSec(ch.closest('.cal')) };   // esp: in a sporadic client's page (D-377)
+    if (ch.matches('.pp-tk, .pp-pt')) {        // a row or a note of the Lista (D-412)
+      const id = ch.dataset.tid || ch.dataset.nid; if (!M.personal || !M.personal.arrastre || !id) return;
+      mv = { ...b, k: 'lista', pp: true, lista: true, id, sel: ch.dataset.tid ? `.pp-tareas .pp-tv .pp-tk[data-tid="${cssq(id)}"]` : `.pp-tareas .pp-pn > .pp-pt[data-nid="${cssq(id)}"]` }; return;
+    }
     if (!b.desde) return;
     if (ch.dataset.slot) { const s = X.S && X.S.slots.find(x => x.id === ch.dataset.slot); mv = { ...b, k: 'slot', id: ch.dataset.slot, sel: `.side > .cal .chip[data-slot="${cssq(ch.dataset.slot)}"]`, pub: !!s && X.estadoDe(s) === 'publicado' }; }   // a published one never lands (D-103)
     else if (!M.personal || !M.personal.mover) return;
@@ -617,8 +624,16 @@
     if (!mv.el) { mv = null; return false; }
     const r = mv.el.getBoundingClientRect(), g = mv.el.cloneNode(true);
     mv.dx = mv.x - r.left; mv.dy = mv.y - r.top; mv.on = true;
-    g.classList.remove('calhi'); g.classList.add('cghost'); g.removeAttribute('data-tid'); g.style.width = r.width + 'px';
-    root.append(g); mv.ghost = g; mv.el.classList.add('cmoving'); root.classList.add('calmv');
+    g.classList.remove('calhi'); g.classList.add('cghost'); g.removeAttribute('data-tid'); g.removeAttribute('data-nid'); g.style.width = r.width + 'px';
+    if (mv.lista) {                            // a row of «Sin fecha» keeps its columns out of its column, and what it hides there
+      const cs = getComputedStyle(mv.el); if (cs.display === 'grid') g.style.gridTemplateColumns = cs.gridTemplateColumns;
+      [...mv.el.children].forEach((c, i) => { if (g.children[i] && getComputedStyle(c).display === 'none') g.children[i].style.display = 'none'; });
+    }
+    root.append(g); mv.ghost = g;
+    if (mv.lista) { M.personal.arrastre.zonas(mv.id); mv.el = root.querySelector(mv.sel) || mv.el; }   // the empty groups drawn: the row, as drawn again
+    mv.el.classList.add('cmoving'); root.classList.add('calmv');
+    const sel = getSelection(), ae = document.activeElement;   // the text the press itself began to select goes (D-412)
+    if (sel && sel.rangeCount && !sel.isCollapsed && root.contains(sel.anchorNode) && !(ae && ae.matches && ae.matches('input, textarea, [contenteditable]'))) sel.removeAllRanges();
     return true;
   }
   const SOLTAR = m => m.pp ? 'pp-dropd' : 'cover';
@@ -627,6 +642,7 @@
     if (mv.over) mv.over.classList.remove('cover', 'cno', 'pp-dropd');
     mv.over = day; if (!day) return;
     // a post, only where it lands: never the past, nor a day outside its board or of its previous cycle (it would be refused)
+    if (mv.lista) { if (M.personal.arrastre.vale(mv.id, day.dataset.dz)) day.classList.add('pp-dropd'); return; }   // its own group, «Se ha pasado» or a session to «Sin fecha»: not marked (D-412)
     const no = mv.k === 'slot' && (mv.pub || day.dataset.day < I().hoy() || day.classList.contains('off') || day.classList.contains('prevc'));
     day.classList.add(no ? 'cno' : SOLTAR(mv));
   }
@@ -652,7 +668,11 @@
     if (m.over) m.over.classList.remove('cover', 'cno', 'pp-dropd');
     m.ghost.remove(); m.el.classList.remove('cmoving'); I().root().classList.remove('calmv');
     noClick = Date.now();
-    if (day) soltar(m, day.dataset.day, day);
+    if (m.lista) {                             // the empty groups go; then what it does, where it was let go (D-412)
+      const dz = day && day.dataset.dz, pt = e ? { x: e.clientX, y: e.clientY } : null;
+      M.personal.arrastre.zonas(null); const el = I().root().querySelector(m.sel); if (el) el.classList.remove('cmoving');
+      if (dz) M.personal.arrastre.soltar(m.id, dz, pt);
+    } else if (day) soltar(m, day.dataset.day, day);
     if (later) { later = false; render(); }
   }
   async function soltar(m, day, el) {
@@ -763,7 +783,7 @@
 #mesa .side>.cal{user-select:none;-webkit-user-select:none}
 #mesa .chip.cmoving,#mesa .pp-fi.cmoving,#mesa .pp-mt.cmoving{opacity:.35}
 #mesa .cghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:var(--shadow-drag);opacity:.95}#mesa.calmv .cghost{box-shadow:var(--shadow-drag)}   /* over a card's own shadow too (D-373) */
-#mesa.calmv,#mesa.calmv *{cursor:grabbing !important}
+#mesa.calmv,#mesa.calmv *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}   /* nothing is selected while it moves (D-412) */
 #mesa .cday.cover{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc)}
 #mesa .cday.cno{background:var(--red-soft)}#mesa.calmv .cday.cno,#mesa.calmv .cday.cno *{cursor:not-allowed !important}
 #mesa .chip.calhi{box-shadow:0 0 0 2px var(--ink)}

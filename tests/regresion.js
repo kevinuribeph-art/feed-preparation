@@ -29628,16 +29628,16 @@
     const ch = await hasta(() => q(sel), 3000, sel); ch.scrollIntoView({ block: 'center' }); await espera(30);
     const r = ch.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
     puntero('pointerdown', ch, x0, y0); puntero('pointermove', D, x0 + 9, y0 + 9); await espera(80);
-    const zonas = qa('.pp-tareas [data-dz]').map(e => e.dataset.dz);
+    const zonas = qa('.pp-tareas [data-dz]').map(e => e.dataset.dz), vacios = qa('.pp-tareas .pp-dzv').length, fantasma0 = !!q('.cghost');
     const z = q(`.pp-tareas [data-dz="${dz}"]`);
-    if (!z) { puntero('pointerup', D, x0 + 9, y0 + 9); await espera(60); return { marca: null, zonas }; }
+    if (!z) { puntero('pointerup', D, x0 + 9, y0 + 9); await espera(60); return { marca: null, zonas, vacios, fantasma: fantasma0 }; }
     z.scrollIntoView({ block: 'nearest' }); await espera(20);
     const rz = z.getBoundingClientRect(), x = rz.left + Math.min(60, rz.width / 2), y = rz.top + Math.min(10, rz.height / 2);
     puntero('pointermove', D, x, y); await espera(20);
     const marca = z.className, fantasma = !!q('.cghost');
     if (o.esc) { tecla('Escape'); await espera(40); puntero('pointerup', D, x, y); }
     else puntero('pointerup', D, x, y);
-    await espera(180); return { marca, zonas, fantasma };
+    await espera(180); return { marca, zonas, vacios, fantasma };
   }
 
   prueba('XC1', 'Tareas · hechas hoy (D-411): marcada en la Lista, la fila se queda tachada un momento y se va; un contador con el visto de Lucide en la cabecera de Tareas (solo en Lista) abre las hechas de hoy, y desmarcar una ahí la devuelve a su grupo; ⌘Z la devuelve; las de ayer no cuentan; «Sin fecha» igual; con el filtro de cliente cuenta las suyas; con «Todas», tachadas en su sitio; Semana y Mes, atenuadas en su día', async () => {
@@ -29693,7 +29693,7 @@
       // al día siguiente, nada
       await M.personal.set({ vista: 'lista' }); relojEn('2026-11-11T10:00:00+01:00'); await M.personal.render();
       ok(!xcCont() && !taFila(a.id), 'al día siguiente');
-    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
   prueba('XC2', 'Tareas · hechas hoy en «Avisos» (D-411): con «Tareas», lo marcado hoy deja de verse (marcado ahí, tras un momento tachado); una sesión hecha hoy, igual; lo que queda, como siempre; las cifras no cambian', async () => {
@@ -29812,11 +29812,14 @@
       M.personal._test.olvidar(); await taAbrir();
       const antes = json(await caRec(t.id));
       // la tarea a «Notas»
+      M._in.clearToasts();
       let m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${t.id}"]`, 'notas'); ok(/pp-dropd/.test(m.marca || ''), '«Notas» no se marca');
       let r = await caRec(t.id);
       ok(r.tipo === 'nota' && !r.fecha && !r.hora && !r.subtareas && !r.detalles && r.cliente === CLIENTE && r.id === t.id, 'la tarea no pasó a nota: ' + json(r));
       igual(r.txt, 'Tarea XC6\nLlevar el trípode\n[x] Cargar baterías\n[] Limpiar el objetivo', 'el texto de la nota');
-      await hasta(() => q(`.pp-tareas .pp-pn [data-nid="${t.id}"]`), 2000, 'no sale entre las notas');
+      ok(toastCon(/es ahora una nota de/), 'una nota con cliente (sale solo con su filtro) no lo dice');
+      await M.personal.set({ tcli: CLIENTE }); await M.personal.render();
+      await hasta(() => q(`.pp-tareas .pp-pn [data-nid="${t.id}"]`), 2000, 'no sale entre las notas de su cliente');
       // de vuelta, a «Hoy», con todo
       await xcArrastra(`.pp-tareas .pp-pn [data-nid="${t.id}"]`, 'hoy');
       r = await caRec(t.id);
@@ -29826,7 +29829,7 @@
       ppTecla('z', { metaKey: true }); await espera(200); igual((await caRec(t.id)).tipo, 'nota', '⌘Z 1');
       ppTecla('z', { metaKey: true }); await espera(200); igual(json(await caRec(t.id)), antes, '⌘Z no la devuelve tal cual');
       // una nota a «Mañana»
-      await M.personal.render(); await espera(30);
+      await M.personal.set({ tcli: null }); await M.personal.render(); await espera(30);
       await xcArrastra(`.pp-tareas .pp-pn [data-nid="${n.id}"]`, 'man');
       r = await caRec(n.id); ok(r.tipo === 'tarea' && r.fecha === '2026-11-11' && r.txt === 'Idea XC6' && r.detalles === 'Preguntar por la terraza' && (r.subtareas || []).length === 1, 'la nota a «Mañana»: ' + json(r));
       // una sesión no va a «Sin fecha» ni a «Notas»
@@ -29834,7 +29837,7 @@
       m = await xcArrastra('.pp-tareas .pp-tk[data-tid="ss-xc6"]', 'sinfecha'); ok(!/pp-dropd/.test(m.marca || ''), '«Sin fecha» se marca para una sesión');
       await xcArrastra('.pp-tareas .pp-tk[data-tid="ss-xc6"]', 'notas');
       igual(json(await caRec('ss-xc6')), s0, 'la sesión cambió');
-    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
   prueba('XC7', 'Arrastrar a «Más adelante» (D-412): se abre el calendario de la fecha; elegir un día lo pone, conservando la hora; cancelar no cambia nada; con la Mesa en pausa no se arrastra; en Semana sigue como siempre', async () => {
@@ -29859,7 +29862,7 @@
       const bc = new W.BroadcastChannel('mesa-feed');
       try {
         bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' }); await hasta(() => M._in.locked, 3000, 'la mesa pausada');
-        const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${a.id}"]`, 'man'); ok(!m.zonas.length && !m.marca, 'en pausa se arrastra');
+        const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${a.id}"]`, 'man'); ok(!m.fantasma && !m.vacios && !/pp-dropd/.test(m.marca || ''), 'en pausa se arrastra: ' + json(m));
       } finally { bc.close(); qa('.lock').forEach(x => x.remove()); await M._test.claim(); await hasta(() => !M._in.locked, 3000, 'la mesa activa otra vez'); }
       igual((await caRec(a.id)).fecha, '2026-11-10', 'en pausa cambió');
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }

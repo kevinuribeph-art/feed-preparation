@@ -80,7 +80,7 @@
   const PLG0 = { tareas: true, clientes: false, avisos: false };
   const st = {
     on: false, filtro: null, modo: 'semana', desp: 0, abiertos: new Set(), plg: { ...PLG0 }, avTareas: false,
-    tcli: null, tsem: 0, tmes: 0, ttodas: false, hh: null, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
+    tcli: null, tsem: 0, tmes: 0, ttodas: false, hh: null, arr: null, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
     fila: [1, 2, 5].includes(+lsGet(LS_FILA)) ? +lsGet(LS_FILA) : 2,
     alcance: ['sem', '1m', '2m', '3m'].includes(lsGet(LS_ALC)) ? lsGet(LS_ALC) : '1m',
     vista: ['lista', 'semana', 'mes'].includes(lsGet(LS_VISTA)) ? lsGet(LS_VISTA) : 'lista'
@@ -588,13 +588,19 @@
       // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
       const G = { pasado: [], hoy: [], man: [], despues: [] }; lf.forEach(k => (G[grupoT(k, hoy)] || G.despues).push(k));
       const sinH = a => a.filter(k => !k.hecha).length, filas = (a, g) => a.map(k => linea(k, g)).join('');
-      const grupo = (c, t, n, cuerpo) => `<section class="pp-tgr" data-tg="${c}"><h3 class="pp-gt pp-tgt">${t}${n == null ? '' : ` <span>${n}</span>`}</h3><div class="pp-lista">${cuerpo}</div></section>`;
+      // dragging a row or a note of the page's Lista (D-412): each group is where it goes, and while dragging the empty ones are
+      // drawn too (Hoy, Mañana, Más adelante, Sin fecha and Notas), each with an empty dashed place
+      const arr = !pg && !!st.arr, dz = c => pg ? '' : ` data-dz="${c}"`, vacio = '<div class="pp-dzv" aria-hidden="true"></div>';
+      const grupo = (c, t, n, cuerpo, z) => `<section class="pp-tgr" data-tg="${c}"${z ? dz(c) : ''}><h3 class="pp-gt pp-tgt">${t}${n == null ? '' : ` <span>${n}</span>`}</h3><div class="pp-lista">${cuerpo}</div></section>`;
+      const manC = G.man.length ? `<p class="pp-sub pp-tsub">Mañana <span>${sinH(G.man)}</span></p>${filas(G.man, 'man')}` : arr ? `<p class="pp-sub pp-tsub">Mañana</p>${vacio}` : '';
       izq = (G.pasado.length ? grupo('pasado', 'Se ha pasado', sinH(G.pasado), filas(G.pasado, 'pasado')) : '')
-        + (G.hoy.length || G.man.length ? grupo('hoy', 'Hoy', G.hoy.length ? sinH(G.hoy) : null, (G.hoy.length ? filas(G.hoy, 'hoy') : '<p class="pp-nada">Nada para hoy</p>') + (G.man.length ? `<p class="pp-sub pp-tsub">Mañana <span>${sinH(G.man)}</span></p>${filas(G.man, 'man')}` : '')) : '')
-        + (G.despues.length ? grupo('despues', 'Más adelante', sinH(G.despues), filas(G.despues, 'despues')) : '')
+        + (G.hoy.length || G.man.length || arr ? grupo('hoy', 'Hoy', G.hoy.length ? sinH(G.hoy) : null, (G.hoy.length ? filas(G.hoy, 'hoy') : arr ? vacio : '<p class="pp-nada">Nada para hoy</p>') + (manC ? `<div class="pp-tman"${dz('man')}>${manC}</div>` : ''), true) : '')
+        + (G.despues.length || arr ? grupo('despues', 'Más adelante', G.despues.length ? sinH(G.despues) : null, G.despues.length ? filas(G.despues, 'despues') : vacio, true) : '')
         || `<p class="pp-orden">${l.some(k => k.fecha) ? 'Nada con fecha aquí' : 'Ninguna con fecha'}</p>`;
       const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || (hechaHoy(k, hoy) && SALE.has(k.id)))));
-      if (sinV.length) der = `<div class="pp-sinf"><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
+      if (sinV.length) der = `<div class="pp-sinf"${dz('sinfecha')}><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
+      else if (arr) izq += grupo('sinfecha', 'Sin fecha', null, vacio, true);   // no column of its own: last, so nothing above moves
+      if (arr && !vivos().some(n => n.tipo === 'nota' && (st.tcli ? n.cliente === st.tcli : !n.cliente))) izq += grupo('notas', 'Notas', null, vacio, true);   // no notes in sight: last too
     } else {
       DIA_V.clear();   // only the days of this drawing
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
@@ -619,7 +625,7 @@
     const ns = st.vista === 'lista' ? notas().filter(n => st.tcli ? n.cliente === st.tcli : !n.cliente) : [];
     // the small post-it draws the marks without using them: a click opens the note (D-202)
     const nh = st.vista === 'lista' ? notasHechas().filter(n => st.tcli ? n.cliente === st.tcli : !n.cliente) : [];
-    const pn = ns.length || nh.length ? `<div class="pp-pn">${ns.map(n => `<div class="pp-pt" data-nid="${esc(n.id)}" ${ver(n)} aria-label="Nota: ${esc(n.txt)}"><div class="pp-ptx">${leerTxt(n.txt, { casillas: 'no' })}</div></div>`).join('')}${hechasHTML(nh, n => `<div class="pp-pt hecha" data-nid="${esc(n.id)}" ${ver(n)} aria-label="Nota hecha: ${esc(n.txt)}"><div class="pp-ptx">${leerTxt(n.txt, { casillas: 'no' })}</div></div>`)}</div>` : '';
+    const pn = ns.length || nh.length ? `<div class="pp-pn" data-dz="notas">${ns.map(n => `<div class="pp-pt" data-nid="${esc(n.id)}" ${ver(n)} aria-label="Nota: ${esc(n.txt)}"><div class="pp-ptx">${leerTxt(n.txt, { casillas: 'no' })}</div></div>`).join('')}${hechasHTML(nh, n => `<div class="pp-pt hecha" data-nid="${esc(n.id)}" ${ver(n)} aria-label="Nota hecha: ${esc(n.txt)}"><div class="pp-ptx">${leerTxt(n.txt, { casillas: 'no' })}</div></div>`)}</div>` : '';
     return `<div class="pp-pc">${nueva}<div class="pp-tfila">${filtro}${barra}</div>${pn}<div class="pp-tv${der ? ' dos' : ''}"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
   }
   const segVista = () => `<div class="seg pp-tvs" role="group" aria-label="Vista de las tareas">${[['lista', 'Lista'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button type="button" class="${st.vista === k ? 'on' : ''}" data-pp="tvista" data-v="${k}" aria-pressed="${st.vista === k}">${l}</button>`).join('')}</div>`;
@@ -755,7 +761,7 @@
   }
   let pendiente = false, componiendo = false;  // a drawing put off while something is being written or chosen
   const notaEnCurso = () => !!(CARD && CARD.ed && enCard(document.activeElement));   // writing in the card (D-182)
-  const ocupada = () => notaEnCurso() || componiendo || !!(st.esp && EXT.ficha && EXT.ficha.ocupada && EXT.ficha.ocupada()) || !!(st.camp && EXT.camp && EXT.camp.ocupada && EXT.camp.ocupada()) || !!menu || !!(ES() && ES().menuAbierto()) || !!(M.controles && M.controles.abierto && M.controles.abierto() && page && page.contains(M.controles.abierto().de));
+  const ocupada = () => notaEnCurso() || componiendo || !!st.arr || !!(st.esp && EXT.ficha && EXT.ficha.ocupada && EXT.ficha.ocupada()) || !!(st.camp && EXT.camp && EXT.camp.ocupada && EXT.camp.ocupada()) || !!menu || !!(ES() && ES().menuAbierto()) || !!(M.controles && M.controles.abierto && M.controles.abierto() && page && page.contains(M.controles.abierto().de));
   // a drawing put off is done as soon as what held it closes (a control, the menu, a composition, a note left)
   const retomar = () => { if (pendiente && st.on) setTimeout(() => { if (pendiente && st.on && !ocupada()) { pendiente = false; pintar(); } }, 0); };
 
@@ -946,6 +952,60 @@
     H.u.push(paso); if (H.u.length > 60) H.u.shift(); H.r = [];
     return r2;
   }
+  // Dragged in the Lista (D-412): the groups are where it goes. «Hoy» or «Mañana», that day, its hour kept; «Más adelante», the day
+  // chosen in the date's calendar (cancelled, nothing); «Sin fecha», no date nor hour. A note to a group with a date, or to «Sin
+  // fecha», is a task of that day; a task to «Notas», a note. The same record changes its kind and keeps its id, client, eye and
+  // photos, and nothing written is lost (D-413): a task's details and subtasks go into the note's text («[] », «[x] »), and a
+  // note's first line is the task's title, its other lines its details and its checkboxes its subtasks. A step of ⌘Z each.
+  // «Se ha pasado» isn't a place to drop; a session never goes to «Sin fecha» nor to «Notas»; its own group, nothing
+  const ZONAS = ['hoy', 'man', 'despues', 'sinfecha', 'notas'];
+  const zonaDe = (r, hoy) => r.tipo === 'nota' ? 'notas' : !r.fecha ? 'sinfecha' : grupoT(r, hoy);
+  function zonaVale(id, dz) {
+    const r = TK.get(id); if (!puede() || !r || r._b || !ZONAS.includes(dz) || !/^(tarea|nota|sesion)$/.test(r.tipo) || (r.tipo === 'nota' && r.hecha)) return false;
+    if (r.tipo === 'sesion' && (dz === 'sinfecha' || dz === 'notas')) return false;
+    return zonaDe(r, I().hoy()) !== dz;
+  }
+  const MARCA_L = /^(?:[-•]\s+|\d{1,3}[.)]\s+|\[[xX ]?\]\s+)/;   // a line's mark of the notes' writing (escritura.js)
+  function aNota(x) {
+    const l = [String(x.txt || '').trim()], d = String(x.detalles || '').replace(/^\s*\n|\s+$/g, '');
+    if (d) l.push(d);
+    for (const y of x.subtareas || []) l.push((y.hecha ? '[x] ' : '[] ') + String(y.txt || '').trim());
+    x.tipo = 'nota'; x.txt = l.join('\n');
+    for (const c of ['fecha', 'hora', 'fin', 'detalles', 'subtareas', 'hecha']) delete x[c];
+    return x;
+  }
+  function aTarea(x) {
+    const L = String(x.txt || '').split('\n'), i = L.findIndex(t => t.trim()), det = [], subs = [];
+    for (const t of L.slice(i + 1)) { const m = /^\[([xX ]?)\]\s+(.*\S)\s*$/.exec(t); if (m) subs.push({ id: nuevoId('st'), txt: m[2], ...(m[1].trim() ? { hecha: true } : {}) }); else det.push(t); }
+    const d = det.join('\n').replace(/^\s*\n|\s+$/g, '');
+    x.tipo = 'tarea'; x.txt = (i < 0 ? '' : L[i].trim().replace(MARCA_L, '').trim()) || 'Nota'; delete x.hecha;
+    if (d) x.detalles = d; else delete x.detalles;
+    if (subs.length) x.subtareas = subs; else delete x.subtareas;
+    return x;
+  }
+  async function aplicarZona(id, dz, f) {
+    const r = TK.get(id); if (!r || r._b || !puede()) return null;
+    let x = copia(r);
+    if (dz === 'notas') aNota(x);
+    else { if (x.tipo === 'nota') aTarea(x); if (f) moverInicio(x, f); else moverInicio(x, '', ''); }
+    x.at = ahoraISO();
+    const ok = await hacer([{ id, despues: x }]); if (!ok) return null;
+    if (st.on) pintar();
+    if (M.web && M.web.tocado) M.web.tocado();   // one its sporadic client sees counts as a change not sent to its web
+    // a note with a client only shows with that client's filter: said, so it doesn't seem lost
+    if (dz === 'notas' && x.cliente && st.tcli !== x.cliente) I().toast(`«${String(r.txt || '').slice(0, 40)}» es ahora una nota de ${nombreC(x.cliente)}. ⌘Z la devuelve.`, { ms: 6000 });
+    return copia(x);
+  }
+  async function soltarZona(id, dz, pt) {
+    if (!zonaVale(id, dz)) return null;
+    const r = TK.get(id), hoy = I().hoy();
+    if (dz !== 'despues') return aplicarZona(id, dz, dz === 'hoy' ? hoy : dz === 'man' ? addD(hoy, 1) : '');
+    const z = page && page.querySelector('.pp-tareas [data-dz="despues"]'), r0 = pt ? { left: pt.x, top: pt.y, height: 18 } : z ? z.getBoundingClientRect() : { left: innerWidth / 2, top: 120, height: 18 };
+    pedirFecha(r0, { valor: r.fecha && r.fecha > addD(hoy, 1) ? r.fecha : '' }, v => { if (v) aplicarZona(id, dz, v); });
+    return true;
+  }
+  // the drag starts and ends (calendario.js draws it): the empty groups are drawn while it lasts
+  function zonas(id) { const v = id ? { id } : null; if (!!st.arr === !!v) return; st.arr = v; if (st.on) pintar(); if (!v) retomar(); }
   const ahoraISO = () => new Date(I().ahora()).toISOString();
   async function nuevaTarea(o = {}) {
     const txt = String(o.txt || '').trim(), tipo = o.tipo === 'nota' ? 'nota' : 'tarea';
@@ -1575,7 +1635,7 @@
   function alClic(e) {
     const X = I(); if (!X || !X.root) return;
     const root = X.root(); if (!root || !root.contains(e.target)) return;
-    if (M.calendario && M.calendario.movido && M.calendario.movido() && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373)
+    if (M.calendario && M.calendario.movido && M.calendario.movido() && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md, .pp-tareas .pp-tk, .pp-tareas .pp-pt, .pp-tareas [data-dz], .pp-tareas .pp-tv')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373), also in the Lista (D-412)
     if (e.detail >= 2 && !CARD && Date.now() - cerradaT < DBL + 200) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of the double click that closed a card: never on what was under it (D-209)
     if (st.on && e.target.closest('.tabs [data-act="client"]')) { if (e.target.closest('[data-act="client"]') && e.target.closest('[data-act="client"]').dataset.id === X.curClient) cerrar(); return; }   // another client: its tab opens it (and M.openClient closes the page)
     if (CARD && enCard(e.target)) { clicCard(e); return; }
@@ -1966,6 +2026,7 @@
     lista: async () => { await cargarTK(); return listaMovil(); },
     notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
     hechasHoy: async () => { await cargarTK(); return hechasHoyMovil(); },   // D-411
+    arrastre: { zonas, vale: zonaVale, soltar: soltarZona },   // dragging in the Lista (calendario.js, D-412)
     esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
     esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)
     valor: async id => { await cargarTK(); const r = TK.get(id); return r && !r._b ? copia(r) : null; },
@@ -2203,6 +2264,13 @@
 #mesa .pp-fi .pp-tt i{font-style:normal;color:var(--red);font-weight:600}
 #mesa .pp-fi .pp-ck{margin-top:1px;width:13px;height:13px}#mesa .pp-fi .pp-ava.xs{width:16px;height:16px;font-size:9.5px;margin-left:auto}#mesa .pp-fi .pp-avn{margin-left:auto}#mesa .pp-fi .pp-avn .pp-ava.xs{margin-left:0}
 #mesa .pp-fi:hover,#mesa .pp-mt:hover{box-shadow:0 0 0 2px var(--ink)}#mesa .pp-tareas .pp-sd.pp-dropd,#mesa .pp-tareas .pp-md.pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}   /* a publication's ring; where it lands (D-373) */
+/* dragging in the Lista (D-412): each group where it goes, as a day of Semana; the empty ones drawn while it lasts, a dashed place */
+#mesa .pp-tman{display:flex;flex-direction:column;gap:1px}
+#mesa .pp-dzv{height:30px;margin:2px 10px 4px;border:1.5px dashed var(--line-strong);border-radius:var(--r-sm)}
+#mesa .pp-tareas .pp-tgr[data-dz],#mesa .pp-tareas .pp-tman[data-dz],#mesa .pp-tareas .pp-pn[data-dz]{border-radius:var(--r-md)}
+#mesa .pp-tareas [data-dz].pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}
+#mesa .pp-tareas [data-dz].pp-dropd .pp-dzv{border-color:var(--acc)}
+#mesa .pp-tareas .pp-tk.cmoving,#mesa .pp-tareas .pp-pt.cmoving{opacity:.35}#mesa .pp-tk.cghost{background:var(--panel-2);border-radius:var(--r-sm)}#mesa .pp-tk.cghost,#mesa .pp-pt.cghost{cursor:grabbing}
 #mesa .pp-fi.venc .pp-tt{color:var(--red)}#mesa .pp-fi.pp-mk-hoy{background:var(--chg-soft)}#mesa .pp-fi.pp-mk-pasado{background:var(--red-soft)}   /* D-300: in Semana and Mes, only the tint (the cell already says today) */
 #mesa .pp-mcab,#mesa .pp-mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap)}
 #mesa .pp-mcab span{font-size:10.5px;color:var(--cx-wk-c);padding:0 4px 4px}

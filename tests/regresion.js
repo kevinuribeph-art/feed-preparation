@@ -28835,6 +28835,8 @@
         const el = await hasta(() => compDe(ed().i).els.find(e => e.src === fa), 4000, 'la foto añadida').catch(() => null);
         if (!el) { P.push('«+ Foto» no la añadió: capas ' + json(compDe(ed().i).els.map(e => e.t))); }
         else {
+          const els = compDe(ed().i).els, jd = els.findIndex(e => e.t === 'diseno');
+          if (jd >= 0 && els.indexOf(el) < jd) P.push('la foto añadida quedó bajo la capa «Diseño»');
           const ve = await hasta(async () => { if (ed().dzk) M.libre._dzVer(ed().i, true); await dibujado(); const sz = ed().sz; return xbAmarillo(pixel((el.x + el.w * 0.35) * sz.W, (el.y + el.h * 0.35) * sz.H)); }, 6000, 'verla').catch(() => false);
           if (!ve) { const sz = ed().sz; P.push(`la foto añadida no se ve en el lienzo (píxel ${pixel((el.x + el.w * 0.35) * sz.W, (el.y + el.h * 0.35) * sz.H).slice(0, 3)}; capas ${json(compDe(ed().i).els.map(e => e.t + (e.dz ? '·dz' : '')))})`); }
         }
@@ -28897,7 +28899,7 @@
     ok(!mal.length, `${mal.length} de ${filas.length} estados fallan:\n  ` + mal.join('\n  '));
   });
 
-  prueba('XB6', 'En una diapositiva del kit, una foto nueva («+ Foto», varias soltadas) entra encima del diseño, elegida y entera; una sola soltada sigue cambiando su «Foto»; «Atrás» la deja bajo el diseño; ⌘Z la quita; una soltada del kit y una publicación sin diseño, como siempre (D-407)', async () => {
+  prueba('XB6', 'En una diapositiva del kit, una foto nueva («+ Foto», varias soltadas) entra encima del diseño, elegida y entera, y bajo un texto libre de encima; una sola soltada sigue cambiando su «Foto»; «Atrás» la deja bajo el diseño; ⌘Z la quita; una soltada del kit y una publicación sin diseño, como siempre (D-407)', async () => {
     await tablero([pub(1, 'Carrusel'), pub(2, 'Carrusel')]);
     await conKitPrueba(async () => {
       await dosDC('xb6');
@@ -28931,6 +28933,12 @@
       await hasta(() => dzFoto(0).src === fc, 4000, 'la foto del diseño cambiada');
       igual(tipos(), ['foto·dz', 'diseno'], 'una sola soltada se añadió como capa');
       tecla('z', { meta: true }); await espera(30);
+      // dos desde el ordenador: las dos encima del diseño; un ⌘Z las quita
+      await soltarOrdenador([await foto('xb6g.jpg', 1200, 1500, '#ffe600'), await foto('xb6h.jpg', 1200, 1500, '#ffe600')], 0.5, 0.5);
+      await hasta(() => tipos().filter(x => x === 'foto').length === 2, 6000, 'las dos del ordenador');
+      igual(tipos(), ['foto·dz', 'diseno', 'foto', 'foto'], 'las del ordenador no van encima del diseño');
+      tecla('z', { meta: true }); await espera(30);
+      igual(tipos(), ['foto·dz', 'diseno'], '⌘Z no quitó las del ordenador');
       // al aplicar va a libres.arriba y al reabrir sigue encima
       accion('add'); await espera(20); accion('pickf', { f: fa });
       await hasta(() => compDe(0).els.find(x => x.src === fa), 4000, 'la foto otra vez');
@@ -28938,6 +28946,11 @@
       igual((slot('r1').design.slides[0].libres.arriba || []).map(x => x.src), [fa], 'no se guardó encima del diseño');
       await abrirEditor('r1', 0); await dzListo(0);
       igual(tipos(), ['foto·dz', 'diseno', 'foto'], 'al reabrir no sigue encima');
+      // con un texto libre encima del diseño, la foto nueva queda bajo él: las fotos, bajo textos y logos, como siempre
+      accion('add-txt'); await espera(30);
+      accion('add'); await espera(20); accion('pickf', { f: fb });
+      await hasta(() => compDe(0).els.some(x => x.src === fb), 4000, 'la foto con un texto encima');
+      igual(tipos(), ['foto·dz', 'diseno', 'foto', 'foto', 'texto'], 'la foto nueva tapó el texto libre de encima del diseño');
       // una diapositiva soltada del kit: la regla de siempre (sobre las fotos, bajo el texto)
       accion('sl', { i: '1' }); await espera(30); await dzListo(1);
       await elegirDz(1); await menuDz('dz-soltar'); await hasta(() => compDe(1).dzs, 4000, 'soltarla');
@@ -28956,6 +28969,34 @@
     await hasta(() => compDe(0).els.some(x => x.src === ff), 4000, 'la foto en la publicación sin diseño');
     igual(compDe(0).els.map(x => x.t), ['foto', 'foto', 'texto'], 'sin diseño, la foto nueva no queda bajo el texto');
     await cerrarEd();
+  });
+
+  prueba('XB7', 'Una diapositiva del kit sin su foto: «+ Foto» llena su «Foto» (no tapa el titular); de varias soltadas, la primera la llena y las demás van encima del diseño; un ⌘Z lo deshace todo (D-407, D-193)', async () => {
+    await tablero([pub(1, 'Carrusel')]);
+    await conKitPrueba(async () => {
+      await dosDC('xb7');
+      const c = await M.diseno.cargar('r1', { slides: textos('XB7', 'Portada', 'Ficha', 'Nueva') }); ok(c && !c.error, 'cargar() falló: ' + json(c));
+      const [fa, fb] = await M.addFiles([await foto('xb7a.jpg', 1080, 1350, '#ffe600'), await foto('xb7b.jpg', 1080, 1350, '#e0603a')]);
+      await abrirEditor('r1', 2); await dzListo(2);
+      ok(!dzFoto(2).src, 'la tercera diapositiva ya tiene foto');
+      if (!ed().trOpen) accion('bandeja');
+      const tipos = () => compDe(2).els.map(e => e.t + (e.dz ? '·dz' : ''));
+      // «+ Foto»: a su «Foto»
+      accion('add'); await espera(20); accion('pickf', { f: fa });
+      await hasta(() => dzFoto(2).src === fa, 4000, 'la foto en su «Foto»');
+      igual(tipos(), ['foto·dz', 'diseno'], '«+ Foto» añadió una capa en vez de llenar su «Foto»');
+      tecla('z', { meta: true }); await espera(30);
+      ok(!dzFoto(2).src, '⌘Z no la vació');
+      // dos soltadas: la primera, su «Foto»; la otra, encima del diseño; un ⌘Z
+      await hasta(() => miniatura(fa) && miniatura(fb), 4000, 'sus miniaturas');
+      conMeta(fa); conMeta(fb); arrastrarDeBandeja(fa, 0.5, 0.5);
+      await hasta(() => dzFoto(2).src && compDe(2).els.length === 3, 4000, 'las dos fotos');
+      igual(tipos(), ['foto·dz', 'diseno', 'foto'], 'de dos soltadas, la segunda no fue encima del diseño');
+      igual([dzFoto(2).src, compDe(2).els[2].src].sort(), [fa, fb].sort(), 'no son las dos fotos soltadas');
+      tecla('z', { meta: true }); await espera(30);
+      igual([tipos(), dzFoto(2).src || null], [['foto·dz', 'diseno'], null], 'un ⌘Z no deshizo las dos');
+      await cerrarEd();
+    });
   });
 
   window.pasarBateria = pasar;

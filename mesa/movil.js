@@ -780,7 +780,7 @@
 #movil .mv-cf-hoy{display:flex;align-items:center;gap:8px;padding:12px 14px 6px;font-size:13px;color:var(--acc-ink)}#movil .mv-cf-hoy b{font-weight:600}#movil .mv-cf-hoy i{flex:1;border-top:1px dashed currentColor;opacity:.55}
 #movil .mv-cf-r{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 12px 4px 14px;text-align:left;font-size:16px}
 #movil .mv-cf-r+.mv-cf-r::before{content:'';position:absolute;left:14px;right:0;top:0;height:1px;background:var(--sep)}
-#movil .mv-cf-d{flex:none;width:84px;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movil .mv-cf-d{flex:none;width:84px;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media (max-width:389px){#movil .mv-cf-d{width:76px}#movil .mv-cf-r{gap:8px}}#movil .mv-cn .mv-barra{background:var(--line)}
 #movil .mv-cf-i{flex:none;width:18px;height:18px;color:var(--mute)}#movil .mv-cf-r.h .mv-cf-i{color:var(--acc-ink)}#movil .mv-cf-i svg{width:18px;height:18px;display:block}
 #movil .mv-cf-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px}#movil .mv-cf-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#movil .mv-cf-t b{font-weight:600}#movil .mv-cf-s{flex:none;color:var(--mute);font-size:14px;white-space:nowrap}
 #movil .mv-cf-r .chev{flex:none;width:18px;height:18px;color:var(--faint)}
@@ -803,7 +803,7 @@
 #movil .mv-cnv .oj,#movil .mv-cna .oj{display:inline-grid;align-self:center;color:var(--mute)}#movil .mv-cnv .oj svg,#movil .mv-cna .oj svg{width:16px;height:16px}
 #movil .mv-barra.ink i{background:var(--ink)}
 #movil .mv-cna{position:relative;display:flex;align-items:center;gap:6px;margin:0;padding:12px 14px;font-size:14px;color:var(--mute)}
-#movil .mv-cnp{margin:2px 0 0;font-size:14px;color:var(--mute)}#movil .mv-cnp .acc{color:var(--acc-ink);font-weight:600}#movil .mv-cnp .roja{color:var(--red);font-weight:600}
+#movil .mv-cnp{margin:2px 0 0;font-size:14px;color:var(--mute)}#movil .mv-cnp .acc{color:var(--acc-ink);font-weight:600}#movil .mv-cnp .pend{color:var(--chg);font-weight:600}#movil .mv-cnp .roja{color:var(--red);font-weight:600}
 #movil .fila.mv-fac .t2 .roja{color:var(--red);font-weight:600}#movil .fila.mv-fac .t2 .acc{color:var(--acc-ink);font-weight:600}
 /* a row that slides to the left (D-388): it follows the finger; its buttons, only in the width it uncovers */
 #movil .mv-dzw{position:relative;overflow:hidden;touch-action:pan-y}
@@ -1354,10 +1354,10 @@
     // Números, para leer
     const Nn = v.numeros, le = Nn.leads, an = Nn.anuncio, co = Nn.cobro;
     let num = '';
-    if (le) num += `<div class="mv-cn"><p class="mv-cnv"><b class="num acc">${esc(miles(le.real))}</b>${le.meta != null ? ` de <span class="num">${esc(miles(le.meta))}</span>` : ''} leads${ojoCmp(le.oculto)}</p>${le.meta ? `<div class="mv-barra" aria-hidden="true"><i style="width:${le.pct.toFixed(1)}%"></i></div>` : ''}</div>`;
+    if (le) num += `<div class="mv-cn"><p class="mv-cnv"><b class="num acc">${esc(miles(le.real))}</b><span>${le.meta != null ? `de <span class="num">${esc(miles(le.meta))}</span> ` : ''}leads</span>${ojoCmp(le.oculto)}</p>${le.meta ? `<div class="mv-barra" aria-hidden="true"><i style="width:${le.pct.toFixed(1)}%"></i></div>` : ''}</div>`;
     if (an) num += `<p class="mv-cna">${esc(an.txt)}${ojoCmp(an.oculto)}</p>`;
     if (co && co.incluida) num += `<p class="mv-cna">Incluida en su plan.${ojoCmp(co.oculto)}</p>`;
-    else if (co) num += `<div class="mv-cn"><p class="mv-cnv"><b class="num">${esc(co.cobrado)}</b> de <span class="num">${esc(co.total)}</span> cobrados${ojoCmp(co.oculto)}</p><div class="mv-barra ink" aria-hidden="true"><i style="width:${co.pct.toFixed(1)}%"></i></div><p class="mv-cnp">${co.pagos.map(x => `${esc(x.concepto)} · <span class="${x.estado === 'retrasada' ? 'roja' : x.estado === 'cobrada' ? '' : 'acc'}">${esc(x.estadoTxt)}</span>`).join(' · ')}</p></div>`;
+    else if (co) num += `<div class="mv-cn"><p class="mv-cnv"><b class="num">${esc(co.cobrado)}</b><span>de <span class="num">${esc(co.total)}</span> cobrados</span>${ojoCmp(co.oculto)}</p><div class="mv-barra ink" aria-hidden="true"><i style="width:${co.pct.toFixed(1)}%"></i></div><p class="mv-cnp">${co.pagos.map(x => `${esc(x.concepto)}\u00a0· <span class="${x.estado === 'retrasada' ? 'roja' : x.estado === 'cobrada' ? '' : 'pend'}">${esc(x.estadoTxt)}</span>`).join('\u00a0· ')}</p></div>`;
     html += secCmp(Nn.nombre, '', Nn.oculto, num ? `<div class="lista">${num}</div>` : vacio('Sin números', 'Los leads, el anuncio y el cobro se apuntan en el escritorio.'));
     return html + '</main>' + tabs('clientes');
   }

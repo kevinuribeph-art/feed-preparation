@@ -224,7 +224,7 @@
     const lk = v.vc ? `<button type="button" class="cmp-lk" data-pp="cmp-vistazo" aria-haspopup="dialog" aria-expanded="${!!(VZ.el && VZ.id === v.c.id)}">Ver el feed${IC.chev}</button>` : `<button type="button" class="cmp-lk" data-pp="cmp-tablero">Abrir su tablero${IC.chev}</button>`;
     const feed = v.cli.tipo !== 'mensual' || (v.vc && !fp.length) ? '' : `<div class="cmp-feed"><div class="cmp-fh">${IC.tablero}<b>En el feed</b><span>${fp.length}${fp.length ? ` · ${nP} ${nP === 1 ? 'publicada' : 'publicadas'}` : ''}</span>${lk}</div>`
       + (fp.length ? `<div class="cmp-tira">${fp.slice(0, 12).map(x => miniatura(x, v.vc)).join('')}</div>` : '') + `</div>`;
-    return `<section class="cmp-k cmp-llena" aria-label="${esc(nom)}" data-ap="entregables"><div class="cmp-kh"><h2${apT(v, 'entregables')}>${esc(nom)}</h2>${ojo(v, 'entregables', nom)}<span class="cmp-n">${todos.length ? `${nH} de ${todos.length}` : ''}</span></div><div class="cmp-l" data-fit="entregables">${h}</div>${feed}</section>`;
+    return `<section class="cmp-k cmp-llena" aria-label="${esc(nom)}" data-ap="entregables"><div class="cmp-kh"><h2${apT(v, 'entregables')}>${esc(nom)}</h2><span class="cmp-n">${todos.length ? `${nH} de ${todos.length}` : ''}</span>${ojo(v, 'entregables', nom)}</div><div class="cmp-l" data-fit="entregables">${h}</div>${feed}</section>`;
   }
   // a post's thumbnail, the one of now (never revoked here: A55-17); without one, its frame
   function miniatura(x, vc) {
@@ -253,7 +253,7 @@
         + (gs.length ? `<div class="cmp-q cmp-hecho"><span class="cmp-ok">${IC.hecho}</span><span class="cmp-kx">${esc(gs.map(g => g.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1'))} · ${hechas} de ${hechas}</span></div>` : '');
     }
     const lk = r && (!v.vc || visibleSes(r)) ? `<button type="button" class="cmp-lk" data-pp="${v.vc ? 'cmp-vcita' : 'cmp-reu'}" data-id="${esc(r.id)}">${esc(r.fecha ? 'Reunión del ' + dia(r.fecha) : r.txt)}${IC.chev}</button>` : '';
-    return `<section class="cmp-k cmp-brief" aria-label="${esc(nom)}" data-ap="brief"><div class="cmp-kh"><h2${apT(v, 'brief')}>${esc(nom)}</h2>${v.vc ? '' : ojoB}<span class="cmp-n">${n ? `${k} de ${n}` : ''}</span>${lk}</div><div class="cmp-l" data-fit="brief">${body}</div></section>`;
+    return `<section class="cmp-k cmp-brief" aria-label="${esc(nom)}" data-ap="brief"><div class="cmp-kh"><h2${apT(v, 'brief')}>${esc(nom)}</h2><span class="cmp-n">${n ? `${k} de ${n}` : ''}</span>${v.vc ? '' : ojoB}${lk}</div><div class="cmp-l" data-fit="brief">${body}</div></section>`;
   }
 
   // ---------- Calendario: only its months; what has a date, one thing a day with «+N»; a click on a day, its window ----------
@@ -287,7 +287,7 @@
     }
     const ley = `<span class="cmp-ley"><span><i class="cmp-dl"></i>hito</span>${an && an.desde ? '<span><i class="cmp-al"></i>anuncio</span>' : ''}</span>`;
     const fl = ms.length > 1 ? `<span class="cmp-fl"><button type="button" class="ibtn" data-pp="cmp-mes" data-d="-1" aria-label="Mes anterior"${i <= 0 ? ' disabled' : ''}>${IC.atras}</button><button type="button" class="ibtn" data-pp="cmp-mes" data-d="1" aria-label="Mes siguiente"${i >= ms.length - 1 ? ' disabled' : ''}>${IC.chev}</button></span>` : '';
-    return `<section class="cmp-k cmp-cal cmp-llena" aria-label="${esc(nom)}" data-ap="calendario"><div class="cmp-ch"><h2${apT(v, 'calendario')}>${esc(nom)}</h2>${ojo(v, 'calendario', nom)}<span class="cmp-mes">${MSL[m - 1]}</span>${fl}${ley}</div><div class="cmp-gr" style="--filas:${filas}">${g}</div></section>`;
+    return `<section class="cmp-k cmp-cal cmp-llena" aria-label="${esc(nom)}" data-ap="calendario"><div class="cmp-ch"><h2${apT(v, 'calendario')}>${esc(nom)}</h2><span class="cmp-mes">${MSL[m - 1]}</span>${fl}${ojo(v, 'calendario', nom)}${ley}</div><div class="cmp-gr" style="--filas:${filas}">${g}</div></section>`;
   }
 
   // ---------- Acciones and Creadores, one block with two tabs; Números under ----------
@@ -839,7 +839,7 @@
       const id = x.s.photos && x.s.photos[0], f = id && M.files && M.files[id], img = f && f.thumbUrl ? `<img src="${esc(f.thumbUrl)}" alt="" decoding="async">` : '';
       return `<button type="button" class="cmp-vzm${img ? '' : ' cmp-sin'}" data-vz="${esc(x.key)}" data-slot="${esc(x.id)}" title="${esc(x.nombre)} · ${esc(dia(x.dia))}${x.e === 'publicado' ? '' : ' · ' + esc(PUB_CLI[x.e] || '')}">${img}${x.e === 'aprobar' ? '<span class="cmp-vzb">Por aprobar</span>' : ''}</button>`;
     };
-    return `<div class="cmp-vzh"><b>El feed de la campaña</b><span>${fp.length} · ${nP} ${nP === 1 ? 'publicada' : 'publicadas'}</span></div><div class="cmp-vzg">${fp.map(mi).join('')}</div><p class="cmp-vzp">Pulsa una publicación para verla · Esc cierra</p>`;
+    return `<div class="cmp-vzh"><b>El feed de la campaña</b><span>${fp.length} · ${nP} ${nP === 1 ? 'publicada' : 'publicadas'}</span></div><div class="cmp-vzg">${fp.map(mi).join('')}</div><p class="cmp-vzp">Pulsa una publicación para verla · Esc&nbsp;cierra</p>`;
   }
   const detAbierta = () => { const d = I().root().querySelector('.detail'); return !!(d && !d.hidden); };
   function vzAbrir(lk) {
@@ -904,7 +904,7 @@
     if (V.vuelta) { const v = vueltaHTML(); if (v) return v; }
     const l = K().vivas(X.S.client).filter(c => !K().terminada(c)); if (!l.length) return '';
     const c = l[0], f = falta(c);
-    return `<button type="button" class="cmp-pill" data-cmp-abrir="${esc(c.id)}" title="Abrir la campaña${l.length > 1 ? ` · tiene ${l.length}` : ''}">${IC.campana}<span class="cmp-pn">${esc(c.nombre)}</span>${f.txt ? `<span class="cmp-sep" aria-hidden="true">·</span><span class="cmp-dato">${esc(f.txt)}</span>` : ''}</button>`;
+    return `<button type="button" class="cmp-pill" data-cmp-abrir="${esc(c.id)}" title="Abrir la campaña${l.length > 1 ? ` · tiene ${l.length}` : ''}">${IC.campana}<span class="cmp-pn">${esc(c.nombre)}</span>${f.txt ? `<span class="cmp-sp" aria-hidden="true">·</span><span class="cmp-dato">${esc(f.txt)}</span>` : ''}</button>`;
   }
 
   // ---------- its line on its client's page ----------
@@ -918,7 +918,7 @@
   function lineasHTML(cli, o = {}) {
     const X = K(); if (!X || !X.listo() || !cli) return '';
     const l = X.vivas(cli); if (!l.length) return '';
-    const p = P(), D = p && p.D, sep = '<span class="cmp-sep" aria-hidden="true">·</span>';
+    const p = P(), D = p && p.D, sep = '<span class="cmp-sp" aria-hidden="true">·</span>';
     return `<div class="cmp-lineas">${l.map(c => {
       const f = falta(c);
       return `<button type="button" class="cmp-linea${f.txt === 'terminada' ? ' terminada' : ''}" ${o.ir ? `data-cmp-abrir="${esc(c.id)}"` : 'data-pp="ep-campana"'} data-cmp="${esc(c.id)}" title="Abrir la campaña"><span class="cmp-av">${IC.campana}</span><b>${esc(c.nombre)}</b><span>${esc(tramoTxt(c))}</span>`
@@ -1058,7 +1058,7 @@
       creadores: cr.length ? { nombre: v.nom('creadores'), oculto: !!oc.creadores, n: cr.length, ok: cr.filter(x => x.estado === 'confirmado' || x.estado === 'entregado').length, l: crV.map(x => ({ id: x.id, quien: String(x.quien || ''), entrega: String(x.entrega || ''), estado: x.estado, estadoTxt: (ESTADO_CR[x.estado] || '').toLowerCase() })) } : null,
       numeros: { nombre: v.nom('numeros'), oculto: !!oc.numeros,
         leads: le.real != null || le.meta != null ? { real: le.real != null ? le.real : 0, meta: le.meta != null ? le.meta : null, pct: le.meta ? Math.min(100, (le.real || 0) / le.meta * 100) : 0, oculto: !!oc.leads } : null,
-        anuncio: an ? { txt: [an.nombre || 'Anuncio', an.eur != null ? `${eur(an.eur)} del cliente` : '', an.desde && an.hasta ? `${dia(an.desde)}–${dia(an.hasta)}` : '', an.eur != null && le.real ? `${eur(Math.round(an.eur / le.real * 100) / 100)} por lead` : ''].filter(Boolean).join(' · '), oculto: !!oc.anuncio } : null,
+        anuncio: an ? { txt: [an.nombre || 'Anuncio', an.eur != null ? `${eur(an.eur)} del cliente` : '', an.desde && an.hasta ? `${dia(an.desde)}–${dia(an.hasta)}` : '', an.eur != null && le.real ? `${eur(Math.round(an.eur / le.real * 100) / 100)} por lead` : ''].filter(Boolean).join('\u00a0· '), oculto: !!oc.anuncio } : null,
         cobro: cobs.length ? { cobrado: eur(cob), total: eur(tot), pct: tot ? Math.min(100, cob / tot * 100) : 0, oculto: !!oc.cobro, mal: !!(C.mal && C.mal()), pagos: cobs.map(pagoM) } : n.incluida ? { incluida: true, oculto: !!oc.cobro } : null }
     };
   }
@@ -1177,7 +1177,7 @@
 #mesa .cmp-dl svg path{vector-effect:non-scaling-stroke}
 #mesa .cmp-vz{position:fixed;z-index:4;width:244px;background:var(--panel-2);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);border:1px solid var(--line2);padding:12px 12px 10px;opacity:0;transform:translateY(4px) scale(.98);transform-origin:left bottom;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}   /* «Ver el feed» (P1, D-393) */
 #mesa .cmp-vz.on{opacity:1;transform:none}
-#mesa .cmp-vzh{display:flex;align-items:baseline;gap:8px;margin:0 2px 9px}
+#mesa .cmp-vzh{display:flex;flex-direction:column;gap:1px;margin:0 2px 9px}
 #mesa .cmp-vzh b{font-size:15px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
 #mesa .cmp-vzh span{font-size:12.5px;color:var(--mute)}
 #mesa .cmp-vzg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-height:min(420px,60vh);overflow:auto;overscroll-behavior:contain}
@@ -1187,15 +1187,15 @@
 #mesa .cmp-vzm.cmp-sin{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 #mesa .cmp-vzm:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .cmp-vzb{position:absolute;left:5px;bottom:5px;font-size:10px;font-weight:600;line-height:16px;border-radius:var(--r-pill);padding:0 6px;background:var(--chg-soft);color:var(--chg)}
-#mesa .cmp-vzp{font-size:12px;color:var(--mute);margin:8px 2px 0}
+#mesa .cmp-vzp{font-size:12px;color:var(--mute);margin:8px 2px 0;text-wrap:balance}
 @media (prefers-reduced-motion:reduce){#mesa .cmp-vz{transition:none;transform:none}}
-#mesa .cmp-tl{flex:none;position:relative;height:110px;background:var(--panel);border-radius:var(--r-lg);margin:0 0 12px;overflow:hidden}
+#mesa .cmp-tl{flex:none;position:relative;height:114px;background:var(--panel);border-radius:var(--r-lg);margin:0 0 12px;overflow:hidden}
 #mesa .cmp-tl .cmp-eje{position:absolute;left:34px;right:34px;top:46px;height:2px;background:var(--line)}
 #mesa .cmp-tl .cmp-eje i{position:absolute;left:0;top:0;height:2px;background:var(--ink)}
-#mesa .cmp-tl .cmp-h,#mesa .cmp-tl .cmp-s{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:12px;color:var(--mute);line-height:1.3;border-radius:var(--r-sm);padding:1px 4px}
+#mesa .pp-ep.cmp .cmp-tl .cmp-h,#mesa .pp-ep.cmp .cmp-tl .cmp-s{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:12px;color:var(--mute);line-height:1.3;border-radius:var(--r-sm);padding:1px 4px}
 #mesa .cmp-tl button.cmp-h,#mesa .cmp-tl button.cmp-s{text-align:center}
 #mesa .cmp-tl button.cmp-h:hover,#mesa .cmp-tl button.cmp-s:hover{background:var(--bg-2)}
-#mesa .cmp-tl .cmp-h{top:8px}#mesa .cmp-tl .cmp-s{top:76px}
+#mesa .cmp-tl .cmp-h{top:4px}#mesa .cmp-tl .cmp-s{top:78px}
 #mesa .cmp-tl .cmp-h b,#mesa .cmp-tl .cmp-s b{display:block;color:var(--ink);font-weight:600;font-size:12.5px}
 #mesa .cmp-tl .cmp-sub{display:block}
 #mesa .cmp-tl .cmp-corta .cmp-sub{display:none}#mesa .cmp-tl .cmp-sin{visibility:hidden}
@@ -1203,8 +1203,8 @@
 #mesa .cmp-tl .cmp-s.cmp-hecha b{color:var(--mute);font-weight:400}
 #mesa .cmp-tl .cmp-pt{position:absolute;top:40px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--panel-2);border:2px solid var(--line-strong);box-sizing:border-box}
 #mesa .cmp-tl .cmp-pt.cmp-ok{background:var(--ink);border-color:var(--ink)}
-#mesa .cmp-tl .cmp-pt.cmp-ancla{width:18px;height:18px;margin-left:-9px;top:38px;background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
-#mesa .cmp-tl .cmp-ic{position:absolute;top:56px;margin-left:-8px;color:var(--ty-ses-ink);display:flex}
+#mesa .cmp-tl .cmp-pt.cmp-ancla{width:16px;height:16px;margin-left:-8px;top:39px;background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+#mesa .cmp-tl .cmp-ic{position:absolute;top:59px;margin-left:-8px;color:var(--ty-ses-ink);display:flex}
 #mesa .cmp-tl .cmp-ic.cmp-hecha{color:var(--mute)}
 #mesa .cmp-tl .cmp-hoy{position:absolute;top:38px;height:20px;border-left:1.5px dashed var(--acc)}
 #mesa .cmp-tl .cmp-hoyl b{color:var(--acc-ink)!important}
@@ -1248,7 +1248,7 @@
 #mesa .pp-ep.cmp .cmp-ck svg{width:17px;height:17px}
 #mesa .pp-ep.cmp .cmp-ck:hover{color:var(--mute)}
 #mesa .pp-ep.cmp .cmp-ck.cmp-ok,#mesa .pp-ep.cmp .cmp-ck.cmp-si{color:var(--ok)}
-#mesa .cmp-r .cmp-tb{color:var(--mute);display:flex;flex:none}
+#mesa .cmp-r .cmp-tb{color:var(--mute);display:flex;flex:none;width:17px;justify-content:center}
 #mesa .pp-ep.cmp .cmp-r .cmp-tb svg{width:14px;height:14px}
 #mesa .cmp-r.cmp-hecha .cmp-kx{color:var(--mute)}
 #mesa .cmp-ra .cmp-kx,#mesa .cmp-ra .cmp-f{cursor:text;border-radius:var(--r-xs);padding:1px 2px;margin:0 -2px}
@@ -1316,7 +1316,7 @@
 #mesa .cmp-gr .cmp-cm{margin-left:auto;font-size:10.5px;color:var(--mute)}
 #mesa .cmp-gr .cmp-dia{width:7px;height:7px;transform:rotate(45deg);background:var(--acc);flex:none;margin-left:1px}
 #mesa .pp-ep.cmp .cmp-cb{display:flex;min-width:0;flex:none;border-radius:4px}
-#mesa .cmp-ce{flex:none;display:flex;align-items:center;gap:3px;height:16px;border-radius:4px;padding:0 4px;font-size:10.5px;white-space:nowrap;min-width:0;overflow:hidden;background:var(--bg-3);color:var(--ink-2)}
+#mesa .cmp-ce{flex:0 1 auto;display:flex;align-items:center;gap:3px;height:16px;border-radius:4px;padding:0 4px;font-size:10.5px;white-space:nowrap;min-width:0;overflow:hidden;background:var(--bg-3);color:var(--ink-2)}
 #mesa .cmp-ce span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #mesa .pp-ep.cmp .cmp-ce svg{width:10px;height:10px}
 #mesa .cmp-ce .cmp-th{width:10px;height:12px;border-radius:2px;flex:none;object-fit:cover;background:var(--line)}
@@ -1348,7 +1348,7 @@
 #mesa .cmp-vuelta{border-color:transparent;background:var(--acc-soft);color:var(--acc-ink);padding:0 12px 0 6px;gap:2px}
 #mesa .cmp-vuelta:hover{background:color-mix(in srgb,var(--acc-soft) 70%,var(--acc) 12%)}
 #mesa .cmp-pill .cmp-pn,#mesa .cmp-vuelta span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-#mesa .cmp-pill .cmp-sep{background:none;height:auto;margin:0;color:var(--mute);font-weight:400}
+#mesa .cmp-sp{color:var(--mute);font-weight:400}
 #mesa .cmp-pill .cmp-dato{color:var(--acc-ink)}
 #mesa .cmp-pill svg,#mesa .cmp-vuelta svg,#mesa .cmp-bl svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round;flex:none}
 #mesa .cmp-pill svg *,#mesa .cmp-vuelta svg *,#mesa .cmp-bl svg *{vector-effect:non-scaling-stroke}
@@ -1400,7 +1400,7 @@
   #mesa .cmp-brief,#mesa .cmp-acc2{max-height:none}
   #mesa .cmp-l{overflow:visible}
   #mesa .cmp-cal{height:420px}
-  #mesa .cmp-tl{height:116px}
+  #mesa .cmp-tl{height:120px}
 }
 @media (max-width:720px){#mesa .cmp-cab{flex-wrap:wrap}#mesa .cmp-t p{white-space:normal}}
 @media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .pp-bw .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}}

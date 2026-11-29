@@ -14278,6 +14278,36 @@
     } finally { fr.style.height = h0; await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); }
   });
 
+  prueba('CN14', 'El dibujo de la página de una campaña (D-392, revisión estética del lote 4): las etiquetas de su línea de tiempo con su letra, también las que son botón; el punto del día clave no pisa su fecha ni el icono de debajo; su cifra junto a su título; los nombres de sus entregables empiezan en la misma vertical; en su calendario un nombre largo se corta con «…»; el «·» de su línea es un punto; el vistazo de su feed con su cuenta bajo su título', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      const s = await M.sesiones._test.crear({ txt: 'Inauguración', clase: 'foto', fecha: '2027-02-01', hora: '18:00', cliente: CLIENTE }); await M.personal._p.cambiar(s.id, x => { x.campana = id; return x; });
+      const ep = await cnAbre(id), tl = ep.querySelector('.cmp-tl');
+      for (const h of [tl.querySelector('button.cmp-h[data-id="h-pv"]'), tl.querySelector('button.cmp-s')]) {
+        const cs = W.getComputedStyle(h.querySelector('.cmp-sub'));
+        ok(parseFloat(cs.fontSize) === 12 && cs.color !== W.getComputedStyle(h.querySelector('b')).color, 'su fecha, con la letra del botón: ' + cs.fontSize + ' ' + cs.color);
+      }
+      const dot = tl.querySelector('.cmp-pt.cmp-ancla').getBoundingClientRect(), lab = tl.querySelector('.cmp-h.cmp-ancl').getBoundingClientRect(), ic = [...tl.querySelectorAll('.cmp-ic')].map(x => x.getBoundingClientRect()).find(r => Math.abs(r.left + r.width / 2 - (dot.left + dot.width / 2)) < 12);
+      ok(lab.bottom <= dot.top - 3 + 2.5, 'el punto del día clave pisa su fecha: ' + json([lab.bottom, dot.top]));
+      ok(ic && ic.top >= dot.bottom + 3 - 0.5, 'el punto del día clave pisa el icono de debajo: ' + json([ic && ic.top, dot.bottom]));
+      const kh = ep.querySelector('.cmp-k[data-ap="entregables"] .cmp-kh');
+      ok(kh.querySelector('.cmp-n').getBoundingClientRect().left - kh.querySelector('h2').getBoundingClientRect().right <= 10, 'un hueco entre su título y su cifra');
+      const kx = sel => ep.querySelector(sel).getBoundingClientRect().left;
+      ok(Math.abs(kx('.cmp-r[data-ent] .cmp-kx') - kx('.cmp-r[data-pp="cmp-pub"] .cmp-kx')) <= 1.5, 'sus nombres no empiezan en la misma vertical: ' + json([kx('.cmp-r[data-ent] .cmp-kx'), kx('.cmp-r[data-pp="cmp-pub"] .cmp-kx')]));
+      igual(W.getComputedStyle(ep.querySelector('.cmp-ce')).flexShrink, '1', 'un nombre del calendario no se corta con «…»');
+      const t = D.createElement('div'); t.innerHTML = M.campanasUI.lineasHTML(CLIENTE);
+      ok(t.querySelector('.cmp-linea .cmp-sp') && !t.querySelector('.cmp-linea .cmp-sep'), 'el «·» de su línea es la raya entre bloques');
+      const sw = ep.querySelector('[data-pp="cmp-vc"]'); if (!sw.checked) sw.click();
+      (await hasta(() => q(`.pp-ep.cmp.cmp-vc[data-cmp="${id}"] [data-pp="cmp-vistazo"]`), 3000, '«Ver el feed»')).click();
+      const vz = await hasta(() => q('.cmp-vz .cmp-vzh'), 3000, 'el vistazo');
+      igual(W.getComputedStyle(vz).flexDirection, 'column', 'su cuenta junto a su título');
+      ok(vz.querySelector('b').getBoundingClientRect().height < 24, 'su título en dos líneas');
+      cvEsc(); await espera(80);
+    } finally { await cnFin(); }
+  });
+
   // ---------- la «Vista cliente» de una campaña (D-393): lo que ve su cliente, el vistazo de su feed y por dónde llega ----------
   const cvEsc = () => (D.activeElement || D.body).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   const cvCols = () => qa('.cmp-cols > .cmp-col').map(c => [...c.querySelectorAll(':scope > .cmp-k')].map(k => k.dataset.ap).join('+'));
@@ -22938,6 +22968,25 @@
     } finally { await cnFin(); }
   });
 
+  prueba('MV70', 'Los números de una campaña en el iPhone (D-394, revisión estética del lote 4): «de 300 leads» de una pieza, sin huecos de más; un cobro pendiente en ámbar, como en el Mac; el «·» nunca al final de una línea; la parte vacía de sus barras se ve', async () => {
+    try {
+      const { id } = await mvCmp();
+      const C = M._in.cob; await C.guardar({ id: C.nuevoId(), cliente: CLIENTE, periodo: '', concepto: 'En la apertura', base: 1000, importe: 1210, iva: 21, factura: '', emitida: '', vence: '2027-02-01', cobrada: '', pdf: '', creada: '2027-01-01', campana: id });
+      paginaCerrada();
+      await enMovilPagina(async () => {
+        relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+        await irMovil('#cmp/' + id, '#movil .mv-cn');
+        const v = W.document.querySelector('#movil .mv-cnv');
+        ok(v && [...v.children].some(x => x.tagName === 'SPAN' && /^de 300 leads$/.test(mvTxt(x))), 'sus leads, en trozos: ' + (v && v.innerHTML));
+        const tok = (el, k) => { const h = W.getComputedStyle(el).getPropertyValue(k).trim(); const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? `rgb(${parseInt(m[1].slice(0, 2), 16)}, ${parseInt(m[1].slice(2, 4), 16)}, ${parseInt(m[1].slice(4), 16)})` : h; };
+        const p = W.document.querySelector('#movil .mv-cnp .pend');
+        ok(p, 'el pendiente, sin su clase'); igual(W.getComputedStyle(p).color, tok(p, '--chg'), 'el pendiente no va en ámbar');
+        ok(!/ · /.test(W.document.querySelector('#movil .mv-cnp').textContent), 'un «·» puede quedar al final de una línea');
+        const ba = W.document.querySelector('#movil .mv-cn .mv-barra'); igual(W.getComputedStyle(ba).backgroundColor, tok(ba, '--line'), 'la parte vacía de la barra');
+      });
+    } finally { await cnFin(); }
+  });
+
   prueba('MV63', 'Esporádicos en el iPhone (D-386): en «Clientes», «Mensuales · N» y «Esporádicos · N» sin apilar historial, cada uno con su próxima cita; su página en #esp/<id>, en una columna y de lo mismo que la del Mac (el núcleo): Agenda (Próximas · Sin fecha · Pasadas), Tareas y Notas sin su propio nombre, «Hechas · N» plegado, Cobros para leer; mirar no escribe; «+ Nuevo» crea una tarea suya por la cola y una cita abre su hoja', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00'); const key = M.status().key;
     try {
@@ -23860,8 +23909,8 @@
       { const gdi = M.controles.gemelo(campo('desde')).querySelector('.mx-in'); gdi.focus(); gdi.value = 'pronto'; tecla('Enter', { en: gdi }); await espera(80);
         igual(CB().acuerdo(cli()).desde, '2026-05', 'un mes no válido se guarda'); igual(gdi.value, 'may 2026', 'el campo no vuelve a lo guardado'); }
       coCambiar(campo('meses'), ''); await hasta(() => CB().acuerdo(cli()).meses === null, 3000, 'sin duración');
-      ok(campo('renueva').disabled, '«Al acabar» sin duración se puede pulsar'); ok(/Cubre desde may 2026/.test(q('.detail .co-acu-n').textContent), 'la línea no cambia: ' + q('.detail .co-acu-n').textContent);
-      coCambiar(campo('meses'), '12'); await hasta(() => CB().acuerdo(cli()).meses === 12, 3000, 'la duración'); ok(!campo('renueva').disabled, '«Al acabar» sigue apagado');
+      await hasta(() => campo('renueva').disabled, 3000, '«Al acabar» sin duración se puede pulsar'); ok(/Cubre desde may 2026/.test(q('.detail .co-acu-n').textContent), 'la línea no cambia: ' + q('.detail .co-acu-n').textContent);
+      coCambiar(campo('meses'), '12'); await hasta(() => CB().acuerdo(cli()).meses === 12, 3000, 'la duración'); await hasta(() => !campo('renueva').disabled, 3000, '«Al acabar» sigue apagado');   // guardado antes que redibujado: espera al campo (carrera vista en la batería larga)
       coCambiar(campo('renueva'), 'no'); await hasta(() => CB().acuerdo(cli()).renueva === false, 3000, '«Se acaba»'); ok(/acaba en abr 2027/.test(q('.detail .co-acu-n').textContent), 'la línea de un acuerdo que acaba');
       coCambiar(campo('renueva'), 'si'); await hasta(() => CB().acuerdo(cli()).renueva === true, 3000, '«Se renueva»');
       // la factura de su tramo

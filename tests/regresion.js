@@ -28810,6 +28810,64 @@
     } finally { N.activa = act; delete st.persisted; delete st.persist; await M._test.persistencia(false); }
   });
 
+  prueba('XA3', '⌘Z tras elegir una fecha o una hora en la ventana de una publicación, con el cursor aún en su campo, la deshace al momento en un solo paso y ⇧⌘Z la rehace; con texto tecleado sin confirmar, ⌘Z es del campo (D-397)', async () => {
+    await tablero([pub(1), pub(2)]);
+    await poner('r1', [await foto('xa3.jpg')]);
+    await hasta(() => M.controles, 4000, 'controles.js');
+    const dia = () => M._in.localDay(slot('r1').date), hora = () => M._in.localTime(slot('r1').date);
+    const zEn = (el, sh) => { const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: !!sh, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+    try {
+      M._in.openDetail('r1', 0);
+      let nat = await hasta(() => q('.detail .dtin') && gem(q('.detail .dtin')) && q('.detail .dtin'), 3000, 'la fecha con su campo');
+      let inp = gem(nat).querySelector('input.mx-in'); const d0 = dia(), h0 = hora();
+      enfocar(inp); inp.click();
+      const pop = await hasta(() => capa(), 1000, 'el calendario');
+      pop.querySelector('.mx-d[data-v="2026-11-24"]').click();
+      await hasta(() => dia() === '2026-11-24', 1000, 'el día pulsado');
+      await espera(40); ok(D.activeElement === inp || (D.activeElement && D.activeElement.classList.contains('mx-in')), 'el cursor no vuelve al campo tras elegir');
+      ok(zEn(D.activeElement), '⌘Z con el cursor en el campo no lo atiende la Mesa');
+      await hasta(() => dia() === d0, 1500, '⌘Z no deshace la fecha al momento (' + dia() + ')');
+      igual(hora(), h0, 'la hora cambió con el ⌘Z');
+      await espera(40); zEn(D.activeElement || D.body, true);
+      await hasta(() => dia() === '2026-11-24', 1500, '⇧⌘Z no la rehace');
+      // la hora, elegida en su lista
+      nat = await hasta(() => q('.detail .tmin') && gem(q('.detail .tmin')) && q('.detail .tmin'), 3000, 'la hora con su campo');
+      inp = gem(nat).querySelector('input.mx-in'); enfocar(inp); inp.click();
+      const lst = await hasta(() => capa(), 1000, 'la lista de horas');
+      const o = [...lst.querySelectorAll('.mx-o')].find(x => x.textContent.trim() === '18:30'); ok(o, 'sin las 18:30'); o.click();
+      await hasta(() => hora() === '18:30', 1000, 'la hora elegida');
+      await espera(40); ok(zEn(D.activeElement), '⌘Z tras la hora no lo atiende la Mesa');
+      await hasta(() => hora() === h0, 1500, '⌘Z no deshace la hora (' + hora() + ')');
+      igual(dia(), '2026-11-24', 'el ⌘Z de la hora tocó el día');
+      // texto tecleado sin confirmar: el ⌘Z es del campo
+      nat = q('.detail .dtin'); inp = gem(nat).querySelector('input.mx-in'); enfocar(inp);
+      inp.value = '9/11'; inp.dispatchEvent(new W.Event('input', { bubbles: true }));
+      ok(!zEn(inp), 'con texto sin confirmar, la Mesa se quedó el ⌘Z');
+      igual([dia(), hora()], ['2026-11-24', h0], 'con texto sin confirmar, ⌘Z deshizo en la Mesa');
+    } finally { M._in.closeDetail(); }
+  });
+
+  prueba('XA4', '⌘Z tras elegir la fecha de una tarea en su tarjeta, con el cursor aún en el campo, la deshace al momento (el ⌘Z de la página personal, D-397)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta();
+      const t = await M.personal.tarea({ txt: 'Tarea xa4', fecha: '2026-10-08' }); await M.personal.render();
+      const fe = async () => ((await M.personal.tareas()).find(k => k.id === t.id) || {}).fecha;
+      M.personal._p.abrirCard(t.id); await espera(300);
+      ppRaton(await hasta(() => ppCard() && ppCard().querySelector('[data-pp="lfecha"]'), 3000, 'la tarjeta'), 'click', 1); await espera(350);   // su fecha, en edición (D-182)
+      const nat = await hasta(() => ppCard() && ppCard().querySelector('.pp-cfecha'), 3000, 'la tarjeta con su fecha');
+      const inp = gem(nat).querySelector('input'); enfocar(inp); inp.click();
+      const pop = await hasta(() => q('.mx-calpop'), 3000, 'el calendario de la fecha');
+      pop.querySelector('.mx-d[data-v="2026-10-14"]').click();
+      await hasta(async () => (await fe()) === '2026-10-14', 3000, 'el día pulsado');
+      await espera(60);
+      const a = D.activeElement; ok(a && a.classList.contains('mx-in'), 'el cursor no se queda en el campo: ' + (a && a.className));
+      const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); a.dispatchEvent(e);
+      ok(e.defaultPrevented, '⌘Z con el cursor en el campo no lo atiende la página');
+      await hasta(async () => (await fe()) === '2026-10-08', 3000, '⌘Z no deshace la fecha de la tarea');
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

@@ -756,6 +756,9 @@
   M.controles = {
     version: VERSION,
     gemelo: n => (n && n._mx) || null,         // the control drawn for a native one (tests)
+    // a date or time field with nothing typed in it (what it shows is its native's): its ⌘Z / ⇧⌘Z are the Mesa's or the page's,
+    // at once, with the cursor still in it; with text typed and not confirmed, the field's own (D-397)
+    sinTeclear: t => !!(t && t.classList && t.classList.contains('mx-in') && t.parentNode && t.parentNode._nat && t.value === t._sync),
     mejorar: el => { if (el && el.querySelectorAll) el.querySelectorAll(QS).forEach(mejorar); },   // at once, before a window is laid out (mesa.js)
     abierto: () => (abierto ? { tipo: abierto.tipo, pop: abierto.pop, de: abierto.g._nat } : null),
     cerrar: () => cerrar(false),

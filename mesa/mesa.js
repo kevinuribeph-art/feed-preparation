@@ -7615,9 +7615,9 @@ ${TK_FUENTES}
   const campRnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); };
   const campId = () => 'ca-' + campRnd(6), campIdC = p => p + '-' + campRnd(4), campHex16 = () => campRnd(8);
   // written over the record as it is now (a change from another tab while this one was being edited stays), one at a time
-  async function campPoner(id, fn) {
+  async function campPoner(id, fn, movil) {
     if (locked) throw new Error('la mesa está abierta en otra pestaña: pulsa «Usar aquí»');
-    if (MOVIL) throw new Error('las campañas se cambian en el ordenador');   // the iPhone's few changes go as its operations (lot 4e)
+    if (MOVIL && !movil) throw new Error('las campañas se cambian en el ordenador');   // the iPhone's one change, a deliverable marked done, goes as its operation (campEnt, D-394)
     campGen++; let out = null;
     const pw = tx('campanas', 'readwrite', st => { const g = st.get(id); g.onsuccess = () => { const n = fn(g.result || null); if (n) { n.at = cobAt(g.result && g.result.at); st.put(n, id); out = n; } }; });
     campPend = campPend.then(() => pw).catch(() => {}); await pw;
@@ -8760,7 +8760,27 @@ ${TK_FUENTES}
   const subVisto = (a, c) => (c == null ? null : a === 'texto' ? { txt: c.txt } : a === 'hecha' ? { hecha: c.hecha } : a === 'quitar' ? { existe: true } : c);
   // a note «Hecha», a task or a note deleted and given back (D-388): their own fields, read from personal.js (never a board)
   const T_ESTADO = { notaHecha: 1, tareaEliminar: 1, tareaDevolver: 1 };
+  // a campaign's deliverable marked done or back to pending from the iPhone (D-394): its campaign read again from what is stored,
+  // only that deliverable's state written over it (as the Mac's circle: done, or pending again); a post of its board is not one
+  const campEntDe = (c, ent) => (c && !c.borrado && (c.entregables || []).find(x => x.id === ent)) || null;
+  async function campEntVisto(op) {
+    await campLeer(true); if (campMal) return { error: 'no se pudo leer' };
+    const e = campEntDe(CAMP.get(op.slot), op.valor && op.valor.ent);
+    return e ? { v: { hecho: e.estado === 'hecho' } } : { error: 'no existe' };
+  }
+  async function campEntOperar(op) {
+    const o = op.valor || {}; let hubo = false;
+    try {
+      await campPoner(op.slot, r => {
+        const e = campEntDe(r, o.ent); if (!e) return null; hubo = true;
+        const v = o.hecho ? 'hecho' : e.estado === 'hecho' ? 'pendiente' : e.estado; if (v === e.estado) return null;
+        e.estado = v; return campLimpia(r);
+      }, true);
+    } catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
+    return hubo ? { ok: true, avisos: [] } : { error: 'no existe' };
+  }
   async function valorAsync(op) {
+    if (op && op.campo === 'campEnt') return campEntVisto(op);   // a campaign's deliverable done or not (D-394)
     if (op && T_ESTADO[op.campo]) {
       const r = M.personal ? await M.personal.valor(op.slot) : null;
       if (op.campo === 'notaHecha') return r && r.tipo === 'nota' ? { v: { hecha: !!r.hecha } } : { error: 'no existe' };
@@ -8812,6 +8832,7 @@ ${TK_FUENTES}
   async function operarMovil(op) {
     if (!MOVIL) return { error: 'solo en el móvil' };
     if (locked) return { error: 'sin turno' };
+    if (op && op.campo === 'campEnt') return campEntOperar(op);   // D-394
     if (op && S_CAMPO[op.campo]) {   // a session's field (D-275): with sesiones.js's rules, written at once
       if (!M.sesiones || !M.sesiones.movil) return { error: 'sin sesiones' };
       const r = await M.sesiones.movil.editar(op.slot, S_CAMPO[op.campo], op.valor);
@@ -8890,6 +8911,7 @@ ${TK_FUENTES}
   const mismo = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (typeof a === 'string' && typeof b === 'string' && sameDate(a, b));
   function finalDe(op, a) {   // what the field would hold once applied, to tell «the Mac did the same»
     if (op.campo === 'tarea' || op.campo === 'notaHecha') return { hecha: !!(op.valor && op.valor.hecha) };
+    if (op.campo === 'campEnt') return { hecho: !!(op.valor && op.valor.hecho) };   // D-394
     if (op.campo === 'tareaEliminar') return null;   // gone already: done (D-388)
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';

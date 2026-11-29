@@ -3,12 +3,13 @@
 // deliverables (the ones written here and the posts of its client's boards between its dates), its brief (the questions of its
 // meeting), its calendar, its actions and creators and its numbers. The data lives in mesa.js (M._in.camp, the store 'campanas'):
 // here nothing is kept but what this tab shows. Its «Vista cliente» (D-393): the same page as its client sees it, «Ver el feed»
-// and the ways its client comes to it; its face in the iPhone comes with the rest of lot 4. If
-// this file doesn't load, the rest of the Mesa is as always.
+// and the ways its client comes to it; its face in the iPhone (D-394): movil.js draws what M.campanasUI.movil reads. If this file
+// doesn't load, the rest of the Mesa is as always.
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
   const VERSION = '1.0';
+  const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   if (M.campanasUI && M.campanasUI._off) { try { M.campanasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -788,14 +789,14 @@
   }
 
   // ---------- its boards: «Abrir su tablero» and a post's window (P3: «‹ <campaign>» on the board to come back, D-392) ----------
-  async function tableroDe(c, f) {
-    const X = I(), bs = ((await X.idbAll('boards').catch(() => [])) || []).filter(b => b && b.client === c.cliente && b.month).sort((a, b) => a.month.localeCompare(b.month));
+  async function tableroDe(c, f, D0) {   // D0: what was read (the iPhone's, D-394); on the Mac, the page's
+    const X = I(), bs = ((D0 ? D0.boards : await X.idbAll('boards').catch(() => [])) || []).filter(b => b && b.client === c.cliente && b.month).sort((a, b) => a.month.localeCompare(b.month));
     if (!bs.length) return null;
     const enMes = m => bs.find(b => { const ms = Array.from({ length: b.span || 1 }, (_, i) => X.addMonths(b.month, i)); return ms.includes(m); });
     const h = f || hoy(), [a, b2] = K().tramo(c);
     if (f) return enMes(f.slice(0, 7)) || null;
     if (h >= a && h <= b2 && enMes(h.slice(0, 7))) return enMes(h.slice(0, 7));   // the month of today, if it is of the campaign
-    const p = P(), D = p && p.D, prim = D ? feedDe(c, D).posts.find(x => !x.hecho) : null;   // else the one of its first post pending
+    const p = P(), D = D0 || (p && p.D), prim = D ? feedDe(c, D).posts.find(x => !x.hecho) : null;   // else the one of its first post pending
     return (prim && bs.find(b => b.key === prim.key)) || enMes(a.slice(0, 7)) || bs[bs.length - 1];
   }
   async function abrirTablero(c, f) {
@@ -979,6 +980,73 @@
   // its board's «Vista cliente»: a tab with its name beside «Calendario» and «Por qué», for the month it is in; it opens its page
   const delMes = ctx => { const k = K(); if (!k || !k.listo() || !ctx || !ctx.cliente) return null; return k.vivas(ctx.cliente).filter(c => { const [a, b] = k.tramo(c); return a.slice(0, 7) <= ctx.mes && b.slice(0, 7) >= ctx.mes; })[0] || null; };
 
+
+  // ---------- its face in the iPhone (D-394): what movil.js draws, from the same reading as the Mac's page (vista), as plain copies ----------
+  // Nothing is mounted there (no listener, no style, no cleaning: lesson R1); only reading. Its dates as a list, the next ones first
+  // and the past apart; its deliverables by groups, the pending ones first; its brief's open questions; its actions and creators; its
+  // numbers to read. What its client doesn't see goes marked (oculto), as on the Mac's page, never left out: this is Kevin's
+  const ESTADO_ENT_M = { aprobar: 'Por aprobar', no: 'No aprobado', aprobado: 'Aprobado' };
+  const diaSem = f => `${DS[(new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7]} ${dia(f)}`;   // «jue 14 ene»
+  async function leerM() {   // its campaigns, its tasks and sessions, its payments and the boards: read, nothing opened (lesson F-171)
+    const k = K(), p = P(); if (!k || !p || !p.leer) throw new Error('sin núcleo');
+    await k.leer(true); if (k.mal()) throw new Error('no se pudieron leer las campañas');
+    const d = await p.leer();
+    try { if (I().cob && I().cob.leer) await I().cob.leer(); } catch (e) { /* its payments say they failed */ }
+    return d;
+  }
+  // its line for the iPhone (D-394): its name, what is left and how many of its deliverables are done («6 de 12», the approved drawing)
+  const cortaM = (c, d) => { const l = c.entregables || [], fp = d ? feedDe(c, d).posts : [], n = l.length + fp.length; return n ? `${l.filter(e => e.estado === 'hecho').length + fp.filter(x => x.hecho).length} de ${n}` : 'sin entregables'; };
+  const lineaM = (c, d) => { const f = falta(c); return { id: c.id, nombre: String(c.nombre || ''), tramo: tramoTxt(c), faltaTxt: f.txt, acc: !!f.acc, terminada: f.txt === 'terminada', cuenta: cuenta(c, d), corta: cortaM(c, d) }; };
+  async function lineasM(cli, o = {}) {   // o.enMarcha: only the ones not finished (a monthly client's month, as its board's pill)
+    const k = K(); if (!cli || !k) return [];
+    await k.leer(true); if (k.mal()) throw new Error('no se pudieron leer las campañas');
+    if (!k.vivas(cli).some(c => !o.enMarcha || !k.terminada(c))) return [];   // without one, nothing else is read
+    const d = await leerM();
+    return k.vivas(cli).filter(c => !o.enMarcha || !k.terminada(c)).map(c => lineaM(c, d));
+  }
+  async function vistaM(id) {
+    const d = await leerM(), k = K(), c = k.get(id);
+    if (!c || c.borrado) return { id, fuera: true };
+    const v = vista(c, d, false), h = v.h, X = I(), C = X.cob, anc = c.ancla && c.ancla.fecha;
+    const rel = x => anc && Number.isInteger(x.d) ? dn(x.d) : anc && x.dia ? dn(dias(anc, x.dia)) : '';
+    // its dates: its hitos and its sessions and meetings with a day, as the timeline; the past ones apart, the latest first
+    const fs = [...v.hitos.map(x => { const dur = (x.dias || 1) > 1, txt = dur ? (x.dia.slice(5, 7) === x.finDia.slice(5, 7) ? `${+x.dia.slice(8)}–${dia(x.finDia)}` : `${dia(x.dia)} – ${dia(x.finDia)}`) : dia(x.dia);
+      const aprox = !!(x.ancla && c.ancla.aprox);
+      return { k: 'hito', id: x.id, nombre: String(x.nombre || ''), dia: x.dia, fin: x.finDia, hora: '', diaTxt: aprox ? '≈ ' + txt : dur ? txt : diaSem(x.dia), rel: rel(x), ancla: !!x.ancla }; }),
+      ...v.citas.filter(s => s.fecha).map(s => ({ k: esReu(s) ? 'reunion' : 'sesion', id: s.id, nombre: String(s.txt || ''), dia: s.fecha, fin: (s.fin && s.fin.fecha) || s.fecha, hora: s.hora || '', diaTxt: diaSem(s.fecha), rel: '', ancla: false }))]
+      .sort((a, b) => a.dia.localeCompare(b.dia) || (a.k === 'hito' ? -1 : 0) - (b.k === 'hito' ? -1 : 0) || String(a.hora).localeCompare(String(b.hora)));
+    // its deliverables: each row as the Mac's (its type and date, «D−7 · 25 ene» when it goes by its key day), by groups
+    const fila = x => x.k === 'p'
+      ? { k: 'p', id: x.id, key: x.key, nombre: String(x.nombre), tipo: x.tipo, diaTxt: dia(x.dia), dia: x.dia || '', estado: x.e, estadoTxt: x.e === 'publicado' ? '' : ESTADO_PUB[x.e] || '', aprobar: x.e === 'aprobar', hecho: !!x.hecho }
+      : { k: 'e', id: x.id, nombre: String(x.nombre), tipo: x.tipo, diaTxt: [x.d != null ? dn(x.d) : '', dia(x.dia)].filter(Boolean).join(' · '), dia: x.dia || '', estado: x.e, estadoTxt: ESTADO_ENT_M[x.e] || '', aprobar: x.e === 'aprobar', hecho: !!x.hecho };
+    const grupos = v.grupos.filter(g => g.l.length).map(g => ({ id: g.id, nombre: String(g.nombre || ''), n: g.l.length, k: g.l.filter(x => x.hecho).length, l: g.l.map(fila) }));
+    const fp = v.feed.posts, tb = v.cli.tipo === 'mensual' ? await tableroDe(c, null, d) : null;
+    let mes = ''; if (tb) { const ms = Array.from({ length: tb.span || 1 }, (_, i) => X.addMonths(tb.month, i)), prim = fp.find(x => !x.hecho && x.key === tb.key); mes = ms.includes(h.slice(0, 7)) && h >= v.tr[0] && h <= v.tr[1] ? h.slice(0, 7) : prim ? prim.dia.slice(0, 7) : ms.find(m => m >= v.tr[0].slice(0, 7)) || ms[0]; }
+    // its brief: the open questions of its meeting, each with what the iPhone's sheet needs to answer it (sesPregunta, D-383)
+    const r = v.reu, ap = preguntasDe(r), L = ap ? (ap.grupos || []).flatMap(g => (g.items || []).map(i => ({ ap: ap.id, g: g.id, gn: String(g.nombre || ''), q: i.id, p: String(i.p || ''), r: String(i.r || ''), hecha: !!i.hecha }))) : [];
+    const gHechos = ap ? (ap.grupos || []).filter(g => (g.items || []).length && g.items.every(i => i.hecha)) : [];
+    const ac = c.acciones || [], cr = c.creadores || [], crV = cr.filter(x => x.estado !== 'descartado');
+    const n = c.numeros || {}, le = n.leads || {}, an = n.anuncio, cobs = v.cobros.slice().sort((a, b) => String(a.vence || a.emitida || a.creada || '').localeCompare(String(b.vence || b.emitida || b.creada || '')));
+    const tot = cobs.reduce((s, x) => s + (+x.importe || 0), 0), cob = cobs.filter(x => x.cobrada).reduce((s, x) => s + (+x.importe || 0), 0);
+    const pagoM = x => { const e = C.estado(x, h); return { id: x.id, concepto: String(x.concepto || 'Cobro'), importe: C.impTxt ? C.impTxt(x) : eur(x.importe), estado: e.k, estadoTxt: e.k === 'cobrada' ? 'cobrada' : e.k === 'retrasada' ? `retrasada ${e.dias} ${e.dias === 1 ? 'día' : 'días'}` : e.k === 'pendiente' ? 'pendiente' : 'sin emitir' }; };
+    const oc = v.oc;
+    return {
+      id: c.id, nombre: String(c.nombre || ''), objetivo: String(c.objetivo || ''), hoy: h,
+      cliente: { id: v.cli.id, nombre: v.cli.nombre, tipo: v.cli.tipo }, tramo: tramoTxt(c), faltaTxt: falta(c).txt, acc: !!falta(c).acc, hoyRel: anc ? dn(dias(anc, h)) : '',
+      fechas: { proximas: fs.filter(x => x.fin >= h), pasadas: fs.filter(x => x.fin < h).reverse() },
+      entregables: { nombre: v.nom('entregables'), oculto: !!oc.entregables, n: v.cosas.length, hechos: v.cosas.filter(x => x.hecho).length, grupos },
+      feed: v.cli.tipo === 'mensual' ? { n: fp.length, publicadas: fp.filter(x => x.hecho).length, key: tb ? tb.key : '', mes } : null,
+      brief: { nombre: v.nom('brief'), oculto: !ap || ap.visible === false, reunion: r ? { id: r.id, txt: String(r.txt || ''), diaTxt: r.fecha ? dia(r.fecha) : '' } : null, n: L.length, k: L.filter(i => i.hecha).length, abiertas: L.filter(i => !i.hecha),
+        hechosTxt: gHechos.length ? `${gHechos.map(g => g.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1')} · ${gHechos.reduce((s, g) => s + g.items.length, 0)} de ${gHechos.reduce((s, g) => s + g.items.length, 0)}` : '' },
+      acciones: { nombre: v.nom('acciones'), oculto: !!oc.acciones, si: ac.filter(a => a.estado === 'si').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), hechas: ac.filter(a => a.estado === 'hecha').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), ideas: ac.filter(a => a.estado === 'idea').map(a => String(a.txt || '')) },
+      creadores: cr.length ? { nombre: v.nom('creadores'), oculto: !!oc.creadores, n: cr.length, ok: cr.filter(x => x.estado === 'confirmado' || x.estado === 'entregado').length, l: crV.map(x => ({ id: x.id, quien: String(x.quien || ''), entrega: String(x.entrega || ''), estado: x.estado, estadoTxt: (ESTADO_CR[x.estado] || '').toLowerCase() })) } : null,
+      numeros: { nombre: v.nom('numeros'), oculto: !!oc.numeros,
+        leads: le.real != null || le.meta != null ? { real: le.real != null ? le.real : 0, meta: le.meta != null ? le.meta : null, pct: le.meta ? Math.min(100, (le.real || 0) / le.meta * 100) : 0, oculto: !!oc.leads } : null,
+        anuncio: an ? { txt: [an.nombre || 'Anuncio', an.eur != null ? `${eur(an.eur)} del cliente` : '', an.desde && an.hasta ? `${dia(an.desde)}–${dia(an.hasta)}` : '', an.eur != null && le.real ? `${eur(Math.round(an.eur / le.real * 100) / 100)} por lead` : ''].filter(Boolean).join(' · '), oculto: !!oc.anuncio } : null,
+        cobro: cobs.length ? { cobrado: eur(cob), total: eur(tot), pct: tot ? Math.min(100, cob / tot * 100) : 0, oculto: !!oc.cobro, mal: !!(C.mal && C.mal()), pagos: cobs.map(pagoM) } : n.incluida ? { incluida: true, oculto: !!oc.cobro } : null }
+    };
+  }
+
   // ---------- mounting ----------
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().camp && I().estilo && I().showDialog && P() && P().EXT) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('sin núcleo')); } }, 50); }));
@@ -995,9 +1063,11 @@
   function barra() { const X = I(); if (X && X.renderBar && X.S && !(M.personal && M.personal.abierta && M.personal.abierta())) X.renderBar(); }
   M.campanasUI = {
     version: VERSION, lineasHTML, bloqueHTML, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
+    movil: { lineas: lineasM, vista: vistaM },   // its face in the iPhone (D-394)
     _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar },
     _off: () => { OFF.splice(0).forEach(f => f()); const p = P(); if (p && p.EXT) delete p.EXT.camp; if (V.ro) V.ro.disconnect(); }
   };
+  if (MOVIL) { (window.MESA_CARGA = window.MESA_CARGA || {}).campanas = 'ok'; return; }   // the iPhone (D-394): nothing mounted, only its reading
   listo().then(() => {
     const p = P();
     p.EXT.camp = { pagina, tras, clic, cambio, tecla, ocupada, vivo, cerrar, menu, dbl, existe: id => { const c = K().get(id); return !!(c && !c.borrado); }, listo: () => K().listo(), cliDe: id => { const c = K().get(id); return c ? c.cliente : null; },

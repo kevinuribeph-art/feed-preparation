@@ -17079,7 +17079,9 @@
       const lg = q('.appbar .brand'); ok(lg && W.getComputedStyle(lg.querySelector('svg')).display === 'none' && lg.getBoundingClientRect().width > 10, 'el símbolo se ve o pierde su sitio');   // el monograma, en MO1 (D-264)
       // no total, no ‹ › with one month
       ok(!q('.side > .cal .ctot'), 'sale «Total de …»');
-      ok(!q('.side > .cal .cnav button'), 'salen ‹ › sin otro mes en el tablero');
+      // ‹ › only where there are months to go to: here, diciembre in another board (D-398, since the 4.66; before, none: D-228)
+      const fPv = q('.side > .cal .cnav [data-cal="prev"]'), fNx = q('.side > .cal .cnav [data-cal="next"]');
+      ok(fPv && fPv.disabled && fNx && !fNx.disabled, 'en «Vista cliente» las flechas no van solo a diciembre, el otro tablero');
       // the preview has no «Editar»
       q('.cell[data-slot="r1"]').click(); await hasta(() => q('.detail:not([hidden]) .igwrap'), 3000, 'la previsualización');
       ok(!q('.detail .igedit'), 'la previsualización tiene «Editar»'); M._in.closeDetail(); await espera(40);
@@ -17089,9 +17091,10 @@
       ok(!q('.bar .hvsw') && !q('#mesa').classList.contains('hv-on') && !q('.main > section.hv:not([hidden])'), 'en un mes sin historias sigue «Historias» o su conmutador: ' + json([M.board().key, !!q('.bar .hvsw'), q('#mesa').classList.contains('hv-on'), !!q('.main > section.hv:not([hidden])'), q('#mesa').classList.contains('client'), M.hs.lista().length]));
       await vistaCliente(false); ok(q('.bar .hvsw'), 'al salir de «Vista cliente» no vuelve «Feed / Historias»');
       // my calendar on the previous month, then the vista cliente: back to its month (without ‹ › it couldn't)
-      await M.open(`${CLIENTE}-2026-12`); await espera(120); M._in.render(); const pv = await hasta(() => q('.side > .cal [data-cal="prev"]:not([disabled])'), 3000, '‹'); pv.click(); await espera(60);
-      ok(!/diciembre/i.test(q('.side > .cal .cmes').textContent), 'no va al mes anterior');
-      await vistaCliente(true); ok(/diciembre/i.test(q('.side > .cal .cmes').textContent) && !q('.side > .cal .cnav button'), 'en «Vista cliente» el calendario se queda en otro mes sin ‹ ›: ' + q('.side > .cal .cmes').textContent);
+      // (since the 4.66, ‹ from diciembre goes to noviembre's board, D-398: the previous month read only is octubre's, before the first board)
+      await M.open(`${CLIENTE}-${MES}`); await espera(120); M._in.render(); const pv = await hasta(() => q('.side > .cal [data-cal="prev"]:not([disabled])'), 3000, '‹'); pv.click(); await espera(60);
+      ok(/octubre/i.test(q('.side > .cal .cmes').textContent) && M._in.S.key === `${CLIENTE}-${MES}`, 'no va al mes anterior de solo lectura: ' + q('.side > .cal .cmes').textContent);
+      await vistaCliente(true); ok(/noviembre/i.test(q('.side > .cal .cmes').textContent) && q('.side > .cal [data-cal="prev"]').disabled, 'en «Vista cliente» el calendario se queda en otro mes: ' + q('.side > .cal .cmes').textContent);
       await vistaCliente(false);
       await M.open(`${CLIENTE}-${MES}`); await espera(150);
       ok(q('.side > .cal .ctot') && q('.side > .cal .cnav button') && W.getComputedStyle(q('.appbar .brand')).visibility === 'visible', 'en mi vista falta el total, ‹ › o el logo');
@@ -28866,6 +28869,39 @@
       ok(e.defaultPrevented, '⌘Z con el cursor en el campo no lo atiende la página');
       await hasta(async () => (await fe()) === '2026-10-08', 3000, '⌘Z no deshace la fecha de la tarea');
     } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA5', 'Las flechas ‹ › del calendario llegan a los meses de todos los tableros del cliente, como su cabecera: un tablero por mes (sep–dic), desde noviembre › llega a diciembre cambiando de tablero; ‹ vuelve; antes del primero, el mes anterior de solo lectura; con una ventana abierta no cambia de tablero y lo dice; en «Vista cliente», igual (D-398)', async () => {
+    const meses = ['2026-09', '2026-10', MES, '2026-12'], key = m => `${CLIENTE}-${m}`;
+    const flecha = d => q(`.side > .cal .cnav [data-cal="${d}"]`);
+    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); b.click(); await espera(60); await hasta(() => !M._in.switching(), 4000, 'el cambio'); await espera(120); };
+    const cli = on => { const t = q('.clientToggle'); if (t.checked === on) return; t.checked = on; t.dispatchEvent(new W.Event('change', { bubbles: true })); };
+    try {
+      await limpiar();
+      for (const m of meses) { await M.init({ client: CLIENTE, clientName: NOMBRE, month: m, cycleDay: 1, slots: [fcSlot('xa5-' + m.slice(5), m.slice(5) + '.1', 10, m)], past: [], force: true }); await M.flush(); }
+      await M.open(key(MES)); await M.flush(); await espera(150);
+      igual([M._in.S.key, calMes() && calMes().toLowerCase()], [key(MES), 'noviembre 2026'], 'el calendario en noviembre');
+      await pulsa('next');
+      igual([M._in.S.key, M._in.mesActivo.lee(), calMes().toLowerCase()], [key('2026-12'), '2026-12', 'diciembre 2026'], '› desde noviembre no llega a diciembre');
+      ok(flecha('next') && flecha('next').disabled, '› sigue encendida en el último mes');
+      await pulsa('prev'); igual([M._in.S.key, calMes().toLowerCase()], [key(MES), 'noviembre 2026'], '‹ no vuelve a noviembre');
+      await pulsa('prev'); await pulsa('prev');
+      igual([M._in.S.key, calMes().toLowerCase()], [key('2026-09'), 'septiembre 2026'], '‹ no llega a septiembre');
+      await pulsa('prev'); igual([M._in.S.key, M._in.mesActivo.lee(), calMes().toLowerCase()], [key('2026-09'), '2026-09', 'agosto 2026'], 'antes del primer tablero, el mes anterior de solo lectura');
+      ok(flecha('prev').disabled, '‹ encendida sin más meses');
+      await pulsa('next'); igual([M._in.S.key, calMes().toLowerCase()], [key('2026-09'), 'septiembre 2026'], '› de vuelta en septiembre');
+      // los frenos de la cabecera: con una ventana abierta no cambia de tablero y lo dice
+      M._in.openDetail('xa5-09', 0); await hasta(() => !q('.detail').hidden, 2000, 'la ventana');
+      flecha('next').click(); await espera(300);
+      igual(M._in.S.key, key('2026-09'), 'con una ventana abierta cambió de tablero');
+      ok(/No se cambia de mes ahora/.test(qa('.toasts > *').map(x => x.textContent).join(' ')), 'no dice por qué no cambia');
+      M._in.closeDetail(); await espera(60);
+      // «Vista cliente»: un mes por tablero, sus flechas también cambian de tablero
+      cli(true); await espera(200);
+      ok(flecha('next') && !flecha('next').disabled, 'en «Vista cliente» no hay › a otro tablero');
+      await pulsa('next'); igual([M._in.S.key, calMes().toLowerCase()], [key('2026-10'), 'octubre 2026'], 'en «Vista cliente» › no llega a octubre');
+      cli(false); await espera(100);
+    } finally { cli(false); M._in.closeDetail(); await limpiar(); }
   });
 
   window.pasarBateria = pasar;

@@ -71,6 +71,18 @@
     for (let m = plo.slice(0, 7); m <= hi.slice(0, 7); m = addMonths(m, 1)) list.push(m);
     return { lo, hi, plo, list, first: lo.slice(0, 7) };
   }
+  // where ‹ › go from the month shown m (D-398): within the board's own months, only the calendar's month, as before; past them, the
+  // nearest month of another board of the client (the header's months, skipping «sin crear»), changing board as its arrows do; ‹
+  // before the first board (or before a gap), the previous cycle, read only, as before (in the vista cliente only when it had arrows
+  // before, D-228). {m}: a month of this board; {tablero: m}: another board's; null: nowhere
+  function destino(X, sp, m, d, ploOk) {
+    const i = sp.list.indexOf(m) + d, propio = x => x >= sp.lo.slice(0, 7), ms = X.boardMonths();
+    if (i >= 0 && i < sp.list.length && propio(sp.list[i])) return { m: sp.list[i] };
+    const L = X.cabecera && X.cabecera.meses ? X.cabecera.meses() : [], lim = d < 0 ? ms[0] : ms[ms.length - 1];
+    const o = d < 0 ? L.filter(x => x < lim).pop() : L.find(x => x > lim);
+    if (d < 0 && ploOk && i >= 0 && i < sp.list.length && (!o || o < sp.list[i])) return { m: sp.list[i] };
+    return o ? { tablero: o } : null;
+  }
   let view = { key: null, m: null };           // the month shown, per open board (opening another board shows today's, D-121)
   // the month a board opens on: today's, if the board holds it; else its month nearest to today (D-121)
   const mesInicial = (X, sp) => { const t = X.hoy(); return t < sp.lo ? sp.lo.slice(0, 7) : t > sp.hi ? sp.hi.slice(0, 7) : t.slice(0, 7); };
@@ -181,8 +193,10 @@
     if (view.key !== S.key || view.act !== act || !sp.list.includes(view.m)) { if (view.cli !== S.client) vcTab = 'cal'; view = { key: S.key, cli: S.client, act, m: act && sp.list.includes(act) ? act : mesInicial(X, sp) }; }   // the vista cliente's tab stays while the active month changes, also to another board (pieza 6, D-327); another client, «Calendario»
     // ‹ › only with another month of the board's own days to go to, in the vista cliente (D-228); without, its month (also when
     // the view comes on while my calendar shows the previous month)
-    const propios = sp.list.filter(x => x >= sp.lo.slice(0, 7)), flechas = !client || propios.length > 1;
-    if (!flechas && view.m !== propios[0]) view.m = propios[0];
+    // and in it, also with another board to go to, as its header (D-398)
+    const propios = sp.list.filter(x => x >= sp.lo.slice(0, 7)), ploOk = !client || propios.length > 1;
+    const flechas = ploOk || !!(X.cabecera && X.cabecera.meses && X.cabecera.meses().some(x => !X.boardMonths().includes(x)));
+    if (!ploOk && !propios.includes(view.m)) view.m = propios[0];   // its own month, also when ‹ › go to another board (D-398)
     if (!SES && !sesLee) leerSes();            // the first board the tab opens (also one it started in); then each change says so (D-219)
     const m = view.m, [y, mo] = m.split('-').map(Number), today = X.hoy();
     // posts by day (sorted by time; a cancelled one is drawn crossed out, never in the vista cliente)
@@ -220,7 +234,7 @@
     }
     // no weekly count (Σ) anywhere; the month's total, always in my view, under the grid (D-229), and never in the vista cliente (D-228)
     if (!client && !cont) body += `<div class="ctot" title="${total} publicaci${total === 1 ? 'ón' : 'ones'} en ${X.MONTHS[mo - 1]}">Total de ${X.MONTHS[mo - 1]} <b>${total}</b></div>`;
-    const i = sp.list.indexOf(m), fo = folded();
+    const fo = folded(), aPrev = flechas && destino(X, sp, m, -1, ploOk), aNext = flechas && destino(X, sp, m, 1, ploOk);
     // a double click on the month's name goes back to the month the board opens with (D-121), as ‹ › without a step of ⌘Z (D-159)
     const ini = mesInicial(X, sp), mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`;
     const mesTit = `${mesNom} · doble clic: ${ini === today.slice(0, 7) ? 'el mes de hoy' : 'el más cercano a hoy'}`;
@@ -234,7 +248,7 @@
     // a provisional month (D-358): its dates may still move; a double click fixes it (D-159), one step of ⌘Z. Only Kevin's
     const mp = !client && !cont && X.S && X.S.provisional ? mesBarra(X, m) : null, prov = !!(mp && X.S.provisional[mp] === true);
     const pv = prov ? `<span class="cprov" data-mes="${esc(mp)}" title="Sus fechas aún pueden moverse: los captions no nombran días · doble clic: fijar el mes">provisional</span>` : '';
-    const nav = `<span class="cnav">${flechas ? `<button type="button" data-cal="prev" aria-label="Mes anterior" ${i > 0 ? '' : 'disabled'}>‹</button>` : ''}<span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span>${pv}${flechas ? `<button type="button" data-cal="next" aria-label="Mes siguiente" ${i < sp.list.length - 1 ? '' : 'disabled'}>›</button>` : ''}</span>`;
+    const nav = `<span class="cnav">${flechas ? `<button type="button" data-cal="prev" aria-label="Mes anterior" ${aPrev ? '' : 'disabled'}>‹</button>` : ''}<span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span>${pv}${flechas ? `<button type="button" data-cal="next" aria-label="Mes siguiente" ${aNext ? '' : 'disabled'}>›</button>` : ''}</span>`;
     const cab = conTabs
       ? `<div class="calhead vcp"><div class="vcp-tabs" role="tablist" aria-label="Este mes">${tabs.map(t => t.abrir ? `<button type="button" class="vcp-tab vcp-ir" data-cal="vcir" data-t="${esc(t.id)}" title="Abrir «${esc(t.titulo)}»">${esc(t.titulo)}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>`
         : `<button type="button" class="vcp-tab${t.id === vcTab ? ' on' : ''}" role="tab" id="vcp-t-${esc(t.id)}" data-cal="vctab" data-t="${esc(t.id)}" aria-selected="${t.id === vcTab}" aria-controls="vcp-p" tabindex="${t.id === vcTab ? 0 : -1}">${esc(t.titulo)}</button>`).join('')}</div>${panel ? '' : nav}</div>`
@@ -340,7 +354,11 @@
       if (a === 'vctab') { if (vcTab === b.dataset.t) return; vcTab = b.dataset.t; render(); const t = sec.querySelector(`.vcp-tab[data-t="${cssq(vcTab)}"]`); if (t) t.focus({ preventScroll: true }); return; }
       if ((a === 'prev' || a === 'next') && espSec(sec)) { if (VE.m) VE.m = addMonths(VE.m, a === 'prev' ? -1 : 1); }
       else if ((a === 'prev' || a === 'next') && !X.S) { if (X.contCli && X.contCli()) view.m = addMonths(view.m, a === 'prev' ? -1 : 1); }   // the page (D-312): any month
-      else if (a === 'prev' || a === 'next') { const sp = span(X), i = sp.list.indexOf(view.m) + (a === 'prev' ? -1 : 1); if (sp.list[i]) view.m = sp.list[i]; }
+      else if (a === 'prev' || a === 'next') {
+        const sp = span(X), pro = sp.list.filter(x => x >= sp.lo.slice(0, 7)), to = destino(X, sp, view.m, a === 'prev' ? -1 : 1, !client || pro.length > 1);
+        if (to && to.tablero) { X.cabecera.ir(to.tablero); return; }   // another board: as the header's arrows (its brakes, its toast); the calendar follows the active month (D-398)
+        if (to) view.m = to.m;
+      }
       render(); return;
     }
     if (sec.classList.contains('fold') && !client && e.target.closest('.calhead') && sec.parentNode.querySelector(':scope > .tray.fold')) { plegar(X, sec); return; }   // its tab (D-148)

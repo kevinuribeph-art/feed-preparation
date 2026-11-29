@@ -10774,7 +10774,7 @@ ${TK_FUENTES}
     // the client's boards in memory (feed continuo, pieza 1; nothing uses them yet): leer(key) and leerCliente(client) read the copies
     // (without writing), ver(key) gives one already read or null, soltar() lets them all go
     mesActivo: { lee: () => mesActivo, quien: () => mesQuien, pon: (m, quien) => mesPoner(m, quien) },
-    cabecera: { nodo: () => CAB, ir: m => cabIr(m), mover: x => cabMover(x), ancho: () => CABW, colocar: () => cabColocar() },
+    cabecera: { nodo: () => CAB, ir: m => cabIr(m), mover: x => cabMover(x), ancho: () => CABW, colocar: () => cabColocar(), meses: () => cabMeses().filter(e => !e.sin).map(e => e.m) },   // meses: those with a board, as its arrows go (the calendar's ‹ ›, D-398)
     fijadasFeed,
     estadoPoner: (...a) => (estadoRaw || M.setEstado)(...a), notionCambios: () => (cambiosRaw || M.notionChanges)(),   // setEstado and notionChanges as the Mesa calls them: never a skill's concession (pieza 8, D-329)
     skill: { ver: () => (SKILL ? { ...SKILL, viva: skillViva() } : null), cerrar: () => { SKILL = null; } },

@@ -562,13 +562,18 @@
   // three letters or the whole month) is corrected; before 2027 it goes. A collab (it carries its month) and a name without a
   // number never change. The short name (cells, the client's web, «Cómo fue») never carries it.
   const MES3 = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'], MES_DESDE = '2027-01';
-  const RX_MES = /^([\s\S]*\d+\.\d+)\s+(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\.?$/i;
+  // the Mesa's own suffix (« ENE» … « DIC», in capitals): the only one taken off to read a number or the short name, so that a
+  // name of 2026 written by hand («… 4.1 dic») stays as it was (revisión del lote 4)
+  const RX_MES = /^([\s\S]*\d+\.\d+) (ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)$/;
+  // a month written by hand (any case, three letters or whole, with or without a dot): only corrected from 2027-01 on
+  const RX_MES_MANO = /^([\s\S]*\d+\.\d+)\s+(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\.?$/i;
   const sinMes = nm => { const s = String(nm ?? ''), m = s.match(RX_MES); return m ? m[1] : s; };
+  const sinMesMano = nm => { const s = String(nm ?? ''), m = s.match(RX_MES_MANO); return m ? m[1] : s; };
   function conMes(nm, ciclo, tipo) {   // ciclo: 'AAAA-MM' of the post's cycle
     if (nm == null) return nm;
-    const s = String(nm), b = sinMes(s);
+    const s = String(nm), desde = /^\d{4}-(0[1-9]|1[0-2])$/.test(ciclo || '') && ciclo >= MES_DESDE, b = desde ? sinMesMano(s) : sinMes(s);
     if (tipo === 'Collab Reel' || /^collab\b/i.test(b) || !/\d+\.\d+$/.test(b)) return s;
-    return /^\d{4}-(0[1-9]|1[0-2])$/.test(ciclo || '') && ciclo >= MES_DESDE ? `${b} ${MES3[+ciclo.slice(5, 7) - 1]}` : b;
+    return desde ? `${b} ${MES3[+ciclo.slice(5, 7) - 1]}` : b;
   }
   const cicloDe = (iso, cd) => { const d = localDay(iso); return d ? cycleOfDay(d, cd) : null; };
   // a post with the month of its date's cycle in its name and in its Notion name (by its Notion date); the same object if nothing changes
@@ -657,7 +662,7 @@
   }
   const sameDate = (a, b) => a === b || (!!a && !!b && dOnly(a) === dOnly(b) && (dOnly(a) ? localDay(a) === localDay(b) : ts(a) === ts(b) && !!ts(a)));
   const dateChg = s => !sameDate(s.date, s.notionDate);
-  const nameChg = s => s.notionName != null && s.name !== s.notionName;
+  const nameChg = s => s.notionName != null && sinMes(s.name) !== sinMes(s.notionName);   // its month alone is no rename (D-415)
   // a client without Notion (D-184: «Usa Notion» off in «Editar cliente»): what compares with Notion or invites to upload it
   // goes from the mesa (window.MESA, plan() and notionChanges() don't change); its programmed posts say what changed since
   const typeChg = s => s.notionType != null && s.type !== s.notionType;   // the type was changed here (3.26): pending for Notion
@@ -4184,7 +4189,7 @@ ${TK_FUENTES}
   // client's one history, done on its copy in memory and written as its own save writes it (its revisions, its collabs). The
   // copy shows it at once (vencidas); ⌘Z of it makes that month the open one.
   async function otrosTableros(B) {    // the client's other boards, earlier and later (pieza 3b), the newest month first
-    const all = ((await idbAll('boards')) || []).map(b => conMesTablero(newest(b.key, b)));   // their names with their month (D-415)
+    const all = ((await idbAll('boards')) || []).map(b => newest(b.key, b));
     return all.filter(b => b && b.key !== B.key && boardClient(b) === B.client && b.month)
       .sort((a, b) => String(b.month).localeCompare(String(a.month)));
   }
@@ -8350,8 +8355,9 @@ ${TK_FUENTES}
       const od = o.notionDate === undefined ? o.date : o.notionDate, on = o.notionName === undefined ? o.name : o.notionName;
       let w = tw;
       if (!sameDate(o.date, od)) { if (sameDate(n.date, od)) r.date = o.date; else if (!sameDate(n.date, o.date)) w = true; }
-      if (o.name !== on) { if (n.name === on) r.name = o.name; else if (n.name !== o.name) w = true; }
-      if (w) { won.push(n.name); wonIds.add(n.id); } else if (o.hold && r.name !== r.notionName) r.hold = true;
+      const sm = sinMes;   // names compared without their month (D-415): a cfg without it is the same name
+      if (sm(o.name) !== sm(on)) { if (sm(n.name) === sm(on)) r.name = o.name; else if (sm(n.name) !== sm(o.name)) w = true; }
+      if (w) { won.push(n.name); wonIds.add(n.id); } else if (o.hold && sm(r.name) !== sm(r.notionName)) r.hold = true;
       return r;
     };
     const B = {
@@ -9378,7 +9384,7 @@ ${TK_FUENTES}
     const cd = cdOf(saved ? saved.cycleDay : c.cycleDay), dentro = monthsOf(saved ? saved.month : mes, opts.meses != null ? +opts.meses : saved ? saved.span || 1 : 1);
     const prev = saved ? (saved.slots || []).map(s => ({ id: s.id, name: s.notionName ?? s.name, type: s.notionType ?? s.type, date: s.notionDate ?? s.date })) : [];
     const ya = new Set(prev.map(s => s.id)), problemas = [], nuevos = [];
-    const hay = (nom, d) => ((saved && saved.slots) || []).some(s => (sinMes(s.name) === sinMes(nom) || (s.notionName != null && sinMes(s.notionName) === sinMes(nom))) && (s.date === d || s.notionDate === d));   // with or without its month (D-415)   // a second call with the same posts: refused, not doubled
+    const hay = (nom, d) => ((saved && saved.slots) || []).some(s => (sinMesMano(s.name) === sinMesMano(nom) || (s.notionName != null && sinMesMano(s.notionName) === sinMesMano(nom))) && (s.date === d || s.notionDate === d));   // with or without its month (D-415)   // a second call with the same posts: refused, not doubled
     if (!Array.isArray(publicaciones) || !publicaciones.length) problemas.push('publicaciones: una lista de {nombre, tipo, fecha}');
     else publicaciones.forEach((p, i) => {
       const nom = p && typeof p.nombre === 'string' ? p.nombre.trim() : '', f = p && typeof p.fecha === 'string' ? p.fecha.trim() : '', m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?$/.exec(f);

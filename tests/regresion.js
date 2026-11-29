@@ -16538,7 +16538,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [33, 33, 28], 'las versiones');   // 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [34, 34, 29], 'las versiones');   // 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -29621,7 +29621,7 @@
   const xdPub = (id, name, dia, type = 'Foto') => ({ id, name, type, date: `${dia}T12:00:00.000+01:00` });
   async function xdTablero(slots, { mes = '2027-01', meses = 1, cd, cliente = CLIENTE, nombre = NOMBRE } = {}) {
     await limpiar();
-    const r = await M.init({ client: cliente, clientName: nombre, month: mes, months: meses, ...(cd ? { cycleDay: cd } : {}), slots, past: [], force: true });
+    const r = await M.init({ client: cliente, clientName: nombre, month: mes, months: meses, cycleDay: cd || 1, slots, past: [], force: true });   // its cycle always given: another test may leave the client's
     ok(r && r.key === `${cliente}-${mes}`, 'no se abrió el tablero de prueba: ' + json(r));
     return r.key;
   }
@@ -29642,13 +29642,15 @@
     igual([X.conMes('XD 1.1 ENE', '2026-12'), X.conMes('XD 1.1', '2026-11'), X.conMes('XD 1.1', null)], ['XD 1.1', 'XD 1.1', 'XD 1.1'], 'antes de 2027 (o sin fecha) lleva sufijo');
     igual([X.conMes('COLLAB Otra Enero 1', '2027-01', 'Collab Reel'), X.conMes('Collab Otra Enero 2', '2027-01'), X.conMes('Historia especial', '2027-01'), X.conMes('XD ENE', '2027-01')],
       ['COLLAB Otra Enero 1', 'Collab Otra Enero 2', 'Historia especial', 'XD ENE'], 'una collab o un nombre sin número cambió');
-    igual([X.sinMes('XD 1.1 ENE'), X.sinMes('XD Reel 2.3 mar'), X.sinMes('XD 1.1'), X.sinMes('Plan ENE')], ['XD 1.1', 'XD Reel 2.3', 'XD 1.1', 'Plan ENE'], 'sinMes');
-    igual([X.shortLabel('XD 1.1 ENE', 'Foto'), X.shortLabel('XD Reel 2.3 MAR', 'Reel'), X.shortLabel('XD 3.4 dic', 'Carrusel'), X.shortLabel('XD 1.1', 'Foto')], ['Foto 1.1', 'Reel 2.3', 'Carrusel 3.4', 'Foto 1.1'], 'el corto con el sufijo');
+    igual([X.sinMes('XD 1.1 ENE'), X.sinMes('XD Reel 2.3 MAR'), X.sinMes('XD 1.1'), X.sinMes('Plan ENE'), X.sinMes('XD 2.3 mar')], ['XD 1.1', 'XD Reel 2.3', 'XD 1.1', 'Plan ENE', 'XD 2.3 mar'], 'sinMes (solo el de la Mesa)');
+    igual([X.shortLabel('XD 1.1 ENE', 'Foto'), X.shortLabel('XD Reel 2.3 MAR', 'Reel'), X.shortLabel('XD 3.4 DIC', 'Carrusel'), X.shortLabel('XD 1.1', 'Foto')], ['Foto 1.1', 'Reel 2.3', 'Carrusel 3.4', 'Foto 1.1'], 'el corto con el sufijo');
+    // un nombre de 2026 escrito a mano que acaba en un mes: como en la 4.67 (revisión del lote 4)
+    igual([X.conMes('Navidad 4.1 dic', '2026-12'), X.shortLabel('Navidad 4.1 dic', 'Foto'), X.conMes('Navidad 4.1 dic', '2027-01')], ['Navidad 4.1 dic', 'Navidad 4.1 dic', 'Navidad 4.1 ENE'], 'un nombre de 2026 a mano');
   });
 
   prueba('XD2', 'MESA.crearMes (D-415): acepta el nombre con o sin sufijo y lo deja bien (falta, otro mes, minúsculas; en 2026, sin él); no es un renombrado pendiente (name = notionName); repetirlo con o sin sufijo no duplica', async () => {
     try {
-      await tablero([pub(1)]);
+      await xdTablero([pub(1)], { mes: MES });
       const lista = [{ nombre: 'XD 2.1', tipo: 'Foto', fecha: '2027-01-04T13:00' }, { nombre: 'XD 2.2 feb', tipo: 'Carrusel', fecha: '2027-01-05' }, { nombre: 'XD Reel 2.3 ENE', tipo: 'Reel', fecha: '2027-01-06' }, { nombre: 'COLLAB Otra Enero 1', tipo: 'Collab Reel', fecha: '2027-01-07' }];
       const r = await M.crearMes(CLIENTE, '2027-01', lista); ok(r && r.ok, 'crearMes: ' + json(r));
       igual(r.publicaciones.map(p => p.nombre), ['XD 2.1 ENE', 'XD 2.2 ENE', 'XD Reel 2.3 ENE', 'COLLAB Otra Enero 1'], 'lo que devuelve');
@@ -29729,10 +29731,14 @@
         const p = v.posts.find(x => x.id === 'm1');
         igual([p.nombre, p.corto], ['XD 2.1 ENE', 'Foto 2.1'], 'el móvil');
       });
-      // un cambio de verdad lo guarda con su sufijo
+      // un cambio de verdad lo guarda con su sufijo (otra vez sin él: volver del móvil reabre y, sin la nube, guarda)
       M._in.NUBE.activa = true;
       await M.open(key); await espera(300);
+      await xdSinSufijo(key); await M._in.diario.vaciar();
+      await M.open(key); await espera(300);
+      ok(!(await M._in.diario.leer()).length, 'abrirlo otra vez escribió');
       M._test.setMemo('m1', 'un cambio de verdad'); await M.flush();
+      ok((await M._in.diario.leer()).some(e => e.a === 'boards' && e.k === key), 'el cambio de verdad no se apuntó');
       const rec = await M._in.idbGet('boards', key);
       igual(rec.slots.map(s => [s.name, s.notionName]).sort(), [['XD 2.1 ENE', 'XD 2.1 ENE'], ['XD 2.2 ENE', 'XD 2.2 ENE']], 'el cambio de verdad no guardó el sufijo');
     } finally { await nbLimpiar(); await limpiar(); }
@@ -29781,6 +29787,52 @@
       const h = M.informeUI.comoFue({ cliente: CLIENTE, mes: '2027-02' });
       ok(h.includes('XD Reel 2.2') && !/XD Reel 2\.2 ENE/.test(h), '«Cómo fue» con el sufijo: ' + h.slice(0, 300));
     } finally { M._test.reloj(RELOJ_PRUEBAS); await limpiar(); }
+  });
+
+  prueba('XD10', 'En el iPhone a 375 px (D-415, revisión estética): una fila de publicación con su mes corta el nombre, nunca la pastilla de su tipo', async () => {
+    try {
+      const key = await xdTablero([xdPub('p1', 'XD NOMBRE MUY LARGUISIMO 2.1', '2027-01-05'), xdPub('p2', 'XD NOMBRE MUY LARGUISIMO Reel 2.2', '2027-01-06', 'Reel')]);
+      await M.flush();
+      await enMovilPagina(async () => {
+        await irMovil(`#mes/${key}/lista`, '#movil .mv-pt');
+        const filas = [...W.document.querySelectorAll('#movil .mv-pt')];
+        igual(filas.length, 2, 'las dos filas');
+        for (const f of filas) {
+          const t1 = f.closest('.t1').getBoundingClientRect(), ty = f.querySelector('.ty').getBoundingClientRect(), nm = f.querySelector('.mv-pnom');
+          ok(ty.width > 20 && ty.right <= t1.right + 0.5, 'la pastilla del tipo se corta: ' + json([ty.left, ty.right, t1.right]));
+          ok(nm.scrollWidth > nm.clientWidth && W.getComputedStyle(nm).textOverflow === 'ellipsis', 'el nombre no se corta con «…»');
+        }
+        ok(/XD NOMBRE MUY LARGUISIMO 2\.1 ENE/.test(filas.map(f => f.textContent).join(' ')), 'sin el nombre entero en el texto: ' + filas.map(f => f.textContent).join(' | '));
+      }, { w: 375, h: 812 });
+    } finally { await limpiar(); }
+  });
+
+  prueba('XD11', 'El mes solo no es un renombrado (D-415, revisión del lote 4): «XD 1.1» del 1 ene 2027 al 1 feb 2027 es «XD 1.1 FEB» sin renombrados pendientes; volver a cargar el mes con el nombre sin su mes no dice que se descartó el cambio hecho aquí', async () => {
+    try {
+      await xdTablero([xdPub('q1', 'XD 1.1', '2027-01-01')], { meses: 2 });
+      ok(M._test.setDate('q1', '2027-02-01T12:00:00.000+01:00') === true, 'no se movió');
+      igual([slot('q1').name, M.status().pendingRenames], ['XD 1.1 FEB', 0], 'a febrero');
+      await M.flush();
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2027-01', months: 2, slots: [xdPub('q1', 'XD 1.1', '2027-01-01')], past: [], force: true });
+      await espera(60);
+      ok(!/se descarta el cambio hecho aquí/.test(toasts()), 'un aviso falso: ' + toasts());
+      igual([slot('q1').name, M._in.localDay(slot('q1').date)], ['XD 1.1 FEB', '2027-02-01'], 'se perdió el cambio hecho aquí');
+    } finally { await limpiar(); }
+  });
+
+  prueba('XD12', 'Una campaña (D-415, revisión del lote 4): sus publicaciones del feed llevan su mes para Kevin, también de un tablero guardado sin él; en su «Vista cliente», sin él', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await xdSinSufijo(`${CLIENTE}-2027-01`);   // guardado por una Mesa de antes de la 4.68
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      await cnAbre(id);
+      const E = cnTxt(q('[data-ap="entregables"]'));
+      ok(/Foto 1\.2 ENE/.test(E) && /Reel 1\.1 FEB/.test(E), 'sin su mes para Kevin: ' + E);   // la 1.1 de enero, publicada, va plegada en «En el feed»
+      await cvVc(id);
+      const V = cnTxt(q('[data-ap="entregables"]'));
+      ok(/Foto 1\.2/.test(V) && /Reel 1\.1/.test(V) && !/\d\.\d (ENE|FEB)/.test(V), 'su cliente ve el mes: ' + V);
+    } finally { await cnFin(); }
   });
 
   window.pasarBateria = pasar;

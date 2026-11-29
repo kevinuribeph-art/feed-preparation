@@ -822,6 +822,9 @@
   const fijoDz = e => esDz(e) || esFotoDz(e);
   const dzDe = c => ((c && c.els) || []).find(esDz) || null;
   const fotoDzDe = c => ((c && c.els) || []).find(esFotoDz) || null;
+  // where a new photo goes (D-407): on a slide of the kit, on top, over the design (as a new text or shape, or a pasted photo);
+  // elsewhere, over the photos and under texts and logos, as always
+  const sitioFoto = c => dzDe(c) ? c.els.length : c.els.reduce((a, q, i) => q.t === 'foto' ? i + 1 : a, 0);
   const datosDz = e => ({ tipo: e.tipo, titulo: str(e.titulo), texto: str(e.texto), entradilla: str(e.entradilla), contacto: e.contacto == null ? null : String(e.contacto), ov: clone(e.ov || {}) });
   const TIPO_DZ = { portada: 'Portada', ficha: 'Ficha', final: 'Final', reel: 'Portada de reel' };
   const dzPag = i => E.reel ? null : i + 1;
@@ -3374,7 +3377,7 @@
           if (h && (h.t === 'hueco' || (h.t === 'foto' && (!h.src || (h.hueco && !h.pan))))) { repartir([{ f, h }], 0); return; }   // a hole, free or filled (D-050)
           mut(null, () => {
             const c = ensure();
-            if (pk.modo === 'add') { const e = fotoEl(f); const top = c.els.reduce((a, q, i) => q.t === 'foto' ? i + 1 : a, 0); c.els.splice(top, 0, e); E.sel = e.id; E.mas = []; encajar(e, 0.08); delete e.fit; }   // a new photo goes above the photos, under texts and logos
+            if (pk.modo === 'add') { const e = fotoEl(f); c.els.splice(sitioFoto(c), 0, e); E.sel = e.id; E.mas = []; encajar(e, 0.08); delete e.fit; }   // a new photo goes above the photos, under texts and logos; on a slide of the kit, over the design (D-407)
             else { const e = c.els.find(q => q.id === pk.id); if (e) { if (e.src && e.src !== f && M.files[e.src] && !M.files[e.src].design) E.vuelven.add(e.src); e.src = f; e.cx = 0.5; e.cy = 0.5; e.z = 1; if (pk.modo === 'fill') { const { W, H } = sizeAt(E.i); colocar(e, W, H); } else if (e.fit != null) encajar(e, e.fit); E.sel = e.id; E.mas = []; } }
           });
         });
@@ -4042,8 +4045,8 @@
       E.pick = null; E.crop = null;
       const c = ensure(), { W, H } = sizeAt(E.i), ids = [];
       fs.forEach((f, k) => {
-        const e = fotoEl(f), top = c.els.reduce((a, q, j) => q.t === 'foto' ? j + 1 : a, 0);
-        c.els.splice(top, 0, e); encajar(e, 0.08); delete e.fit;
+        const e = fotoEl(f);
+        c.els.splice(sitioFoto(c), 0, e); encajar(e, 0.08); delete e.fit;
         const d = k * 0.03, cx = p ? p.x / W : e.x + e.w / 2 + d, cy = p ? p.y / H : e.y + e.h / 2 + d;
         e.x = r4(clamp(cx - e.w / 2 + (p ? d : 0), 0, 1 - e.w)); e.y = r4(clamp(cy - e.h / 2 + (p ? d : 0), 0, 1 - e.h));
         ids.push(e.id);

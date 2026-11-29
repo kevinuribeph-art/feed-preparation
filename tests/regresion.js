@@ -8469,6 +8469,7 @@
       ok(slot('r1').photos.includes(extra), 'la foto extra no está en la publicación');
       await abrirEditor('r1', 0); await dzListo(0);
       ed().pick = { modo: 'add' }; accion('pickf', { f: extra }); await hasta(() => compDe(0).els.some(e => e.src === extra && !e.dz), 3000, 'la foto como capa libre');
+      accion('cap', { id: compDe(0).els.find(e => e.src === extra).id }); accion('bwd');   // al día a propósito (D-407): una foto nueva entra encima del diseño; «Atrás» la deja entre la foto y el diseño, como antes
       // una forma, soltar y volver: la forma sigue
       accion('add-forma', { v: 'rect' });
       await elegirDz(0); await menuDz('dz-soltar'); await hasta(() => compDe(0).dzs, 4000, 'soltarla');
@@ -28765,6 +28766,196 @@
       const re = await M.personal.editar(t2.id, 'cliente', CLIENTE); ok(re && !re.error, 'cambiar su cliente: ' + json(re));
       ok(!(await M._in.idbGet('tareas', t2.id)).visible, 'otro cliente ve una tarea cuyo ojo nunca abrió');
     } finally { await epFin(); if (nuevo) await M.removeClient(nuevo).catch(() => {}); }
+  });
+
+  // =====================================================================================================
+  // Cambiar el tipo de una publicación y seguir trabajando (lote 2 de «Cambios Mesa 5.0», D-407)
+  // =====================================================================================================
+  // La tabla: cada cambio que ofrece la ventana (Foto, Carrusel y el reel de esa publicación) en cada situación (sin nada,
+  // con diseño aplicado, con diseño sin aplicar, con la sesión del editor). Tras cada cambio: una foto puesta en la ventana,
+  // el editor abierto con su botón, una foto añadida con «+ Foto» que se VE en el lienzo (sus píxeles, no solo «Capas»),
+  // «Aplicar» con esa foto en la imagen, ⌘Z hasta el principio y la recarga. Cada fila dice qué falló; la prueba, todas.
+  const XB_TIPO = { F: 'Foto', C: 'Carrusel', R: 'Reel', CR: 'Collab Reel', TR: 'Trial Reel' };
+  const xbReel = k => /R$/.test(k);
+  const xbAmarillo = v => !!v && v[0] > 200 && v[1] > 170 && v[2] < 120;
+  const xbLibre = () => !M.busyText && !M.libre.aplicando() && !(M.diseno.aplicando && M.diseno.aplicando());
+  async function xbRGB(fid) {                       // la imagen de un archivo, para leer su color en (fx, fy) de 0 a 1
+    const bm = await W.createImageBitmap(await M._in.getBlob(fid)), c = D.createElement('canvas'); c.width = bm.width; c.height = bm.height;
+    const x = c.getContext('2d'); x.drawImage(bm, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
+    return (fx, fy) => { const k = (Math.min(c.height - 1, Math.round(fy * c.height)) * c.width + Math.min(c.width - 1, Math.round(fx * c.width))) * 4; return [d[k], d[k + 1], d[k + 2]]; };
+  }
+  function xbSnap() {
+    const s = slot('r1'), d = s.design;
+    return json({ type: s.type, photos: s.photos, dz: d ? d.slides.map(x => x.tipo + ':' + (x.src || '-')) : null, out: d ? (d.out || []) : null, libre: s.libre ? Object.keys(s.libre.slides).sort() : null });
+  }
+  async function xbArchivos(que) {                 // cada foto de la publicación existe y se lee
+    const s = slot('r1'), mal = [];
+    for (const f of s.photos) { let b = null; try { b = M.files[f] && await M._in.getBlob(f); } catch (e) { b = null; } if (!b || !b.size) mal.push(f); }
+    return mal.length ? [`${que}: ${mal.length} foto(s) que no están o no se leen`] : [];
+  }
+  // un caso: la publicación r1 de tipo «de» en la situación «sit» pasa a «a». Devuelve lo que falló (vacío: bien)
+  async function xbCaso(sit, de, a, prep, bloqueada) {
+    const P = [], nombre = `${XB_TIPO[de]} 1.1`;
+    await tablero([{ id: 'r1', name: nombre, type: XB_TIPO[de], date: `${MES}-10T12:00:00.000+01:00` }]);
+    const errs = []; const ce = W.console.error, ur = ev => errs.push(String(ev.reason && ev.reason.message || ev.reason)), oe = ev => errs.push(ev.message);
+    W.console.error = (...x) => { errs.push(x.map(String).join(' ')); ce.apply(W.console, x); };
+    W.addEventListener('unhandledrejection', ur); W.addEventListener('error', oe);
+    try {
+      await conKitPrueba(async () => {
+        const tag = `xb-${sit}-${de}-${a}`, base = xbReel(de) ? [await foto(tag + '-1.jpg', 1080, 1920, '#2f5d7c')]
+          : de === 'C' ? [await foto(tag + '-1.jpg', 1080, 1350, '#2f5d7c'), await foto(tag + '-2.jpg', 1080, 1350, '#3a4f6b')] : [await foto(tag + '-1.jpg', 1080, 1350, '#2f5d7c')];
+        if (sit === 'aplicado' || sit === 'sinaplicar') await disenada('r1', base, xbReel(de) ? [{ tipo: 'reel', titulo: 'Portada XB' }] : textos('XB', 'Portada', 'Ficha'), sit === 'aplicado');
+        else if (sit !== 'vacio') await poner('r1', base);
+        if (sit === 'editor') { await abrirEditor('r1'); accion('add-txt'); await espera(30); await aplicarEditor(); }
+        if (prep) { const e = await prep(); if (e && M._in.estadoDe(slot('r1')) !== e) { P.push(`no se pudo poner en ${e} (está en ${M._in.estadoDe(slot('r1'))})`); return; } }
+        await hasta(xbLibre, 15000, 'la mesa libre antes de cambiar');
+        M._in.clearToasts();
+        const h0 = M._test.hist().undo, s0 = xbSnap(), key = M.board().key;
+        // 1. el cambio, como el desplegable de la ventana
+        M._test.setType('r1', XB_TIPO[a]);
+        await hasta(xbLibre, 20000, 'el dibujo del cambio de tipo'); await espera(60);
+        if (bloqueada) { if (slot('r1').type !== XB_TIPO[de] || xbSnap() !== s0 || M._test.hist().undo !== h0) P.push('una Publicada cambió de tipo (D-339, D-370)'); return; }
+        if (slot('r1').type !== XB_TIPO[a]) { P.push(`no cambió el tipo (sigue ${slot('r1').type}): ${aviso()}`); return; }
+        P.push(...await xbArchivos('tras el cambio'));
+        // 2. una foto en la ventana (como soltarla en ella)
+        const [fv] = await poner('r1', [await foto(tag + '-v.jpg', 1080, 1350, '#c9b38a')]);
+        await hasta(xbLibre, 20000, 'tras poner la foto');
+        if (!slot('r1').photos.includes(fv) && !(slot('r1').design && slot('r1').design.slides.some(x => x.src === fv))) P.push('la foto puesta en la ventana no está en la publicación');
+        // 3. el editor, con el botón de la ventana
+        M._in.openDetail('r1', 0);
+        const b = await hasta(() => q('.detail [data-act="editar"]'), 3000, 'EDITAR').catch(() => null);
+        if (!b) { P.push('la ventana no tiene EDITAR'); M._in.closeDetail(); return; }
+        b.click();
+        const abre = await hasta(() => ed() && ed().el && ed().el.isConnected, 20000, 'el editor').catch(() => null);
+        if (!abre) { P.push('el editor no abre: ' + aviso()); M._in.closeDetail(); return; }
+        // 4. «+ Foto» y la foto elegida en su bandeja: tiene que verse en el lienzo
+        if (!ed().trOpen) accion('bandeja');
+        const [fa] = await M.addFiles([await foto(tag + '-am.jpg', 1200, 1500, '#ffe600')]);
+        accion('add'); await espera(20); accion('pickf', { f: fa });
+        const el = await hasta(() => compDe(ed().i).els.find(e => e.src === fa), 4000, 'la foto añadida').catch(() => null);
+        if (!el) { P.push('«+ Foto» no la añadió: capas ' + json(compDe(ed().i).els.map(e => e.t))); }
+        else {
+          const ve = await hasta(async () => { if (ed().dzk) M.libre._dzVer(ed().i, true); await dibujado(); const sz = ed().sz; return xbAmarillo(pixel((el.x + el.w * 0.35) * sz.W, (el.y + el.h * 0.35) * sz.H)); }, 6000, 'verla').catch(() => false);
+          if (!ve) { const sz = ed().sz; P.push(`la foto añadida no se ve en el lienzo (píxel ${pixel((el.x + el.w * 0.35) * sz.W, (el.y + el.h * 0.35) * sz.H).slice(0, 3)}; capas ${json(compDe(ed().i).els.map(e => e.t + (e.dz ? '·dz' : '')))})`); }
+        }
+        // 5. «Aplicar»: la foto, en la imagen de la casilla
+        const box = el && { x: el.x + el.w * 0.35, y: el.y + el.h * 0.35 };
+        accion('aplicar');
+        const apl = await hasta(() => !M.libre.abierto() && xbLibre(), 30000, 'aplicar').catch(() => null);
+        if (!apl) { P.push('«Aplicar» no terminó: ' + aviso()); M.libre.cerrar(); await espera(100); }
+        else if (box) {
+          const s = slot('r1'), img = s.photos[0];
+          if (!img || !M.files[img]) P.push('tras «Aplicar», la casilla no tiene imagen');
+          else { const px = await xbRGB(img), v = px(box.x, box.y); if (!xbAmarillo(v)) P.push(`la imagen aplicada no lleva la foto añadida (${v})`); }
+          P.push(...await xbArchivos('tras «Aplicar»'));
+        }
+        M._in.closeDetail();
+        // 6. ⌘Z hasta el principio
+        for (let n = 0; M._test.hist().undo > h0 && n < 8; n++) { tecla('z', { meta: true, code: 'KeyZ' }); await espera(30); await hasta(xbLibre, 20000, 'el ⌘Z'); }
+        await espera(60);
+        if (M._test.hist().undo !== h0) P.push(`⌘Z no llegó al principio (${M._test.hist().undo} pasos, antes ${h0})`);
+        if (xbSnap() !== s0) P.push(`⌘Z no la deja como estaba:\n    antes ${s0}\n    ahora ${xbSnap()}`);
+        P.push(...await xbArchivos('tras ⌘Z'));
+        // 7. la recarga
+        await M.flush(); await M.open(key); await espera(60);
+        if (!slot('r1')) P.push('tras recargar, la publicación no está');
+        else { if (xbSnap() !== s0) P.push(`tras recargar no está como al principio: ${xbSnap()}`); P.push(...await xbArchivos('tras recargar')); }
+      });
+    } catch (e) { P.push('se paró: ' + e.message); }
+    finally { W.console.error = ce; W.removeEventListener('unhandledrejection', ur); W.removeEventListener('error', oe); if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); }
+    if (errs.length) P.push('errores en la consola: ' + errs.slice(0, 3).join(' | '));
+    return P;
+  }
+  async function xbTabla(sit, casos) {
+    const mal = [], t0 = Date.now();
+    for (const [de, a] of casos) { const p = await xbCaso(sit, de, a); if (p.length) mal.push(`${XB_TIPO[de]} → ${XB_TIPO[a]}: ${p.join(' · ')}`); }
+    window.XB_TIEMPO = (window.XB_TIEMPO || 0) + (Date.now() - t0);
+    ok(!mal.length, `${mal.length} de ${casos.length} cambios fallan (${sit}):\n  ` + mal.join('\n  '));
+  }
+  const XB_TODOS = [['F', 'C'], ['C', 'F'], ['F', 'R'], ['R', 'F'], ['C', 'R'], ['R', 'C'], ['CR', 'C'], ['TR', 'C']];
+  const XB_DZ = [['C', 'F'], ['C', 'R'], ['R', 'C'], ['R', 'F'], ['CR', 'C'], ['TR', 'C']];   // solo un carrusel o un reel llevan diseño
+
+  prueba('XB1', 'Cambiar el tipo de una publicación sin diseño ni editor: Foto, Carrusel y cada reel; foto en la ventana, el editor, una foto añadida que se ve, «Aplicar», ⌘Z hasta el principio y la recarga (D-407)', () => xbTabla('nada', XB_TODOS));
+  prueba('XB2', 'Lo mismo con el diseño aplicado (D-407, D-193)', () => xbTabla('aplicado', XB_DZ));
+  prueba('XB3', 'Lo mismo con el diseño sin aplicar (D-407, D-193)', () => xbTabla('sinaplicar', XB_DZ));
+  prueba('XB4', 'Lo mismo con la sesión del editor (la imagen editada se redibuja en el formato nuevo) (D-407, D-176)', () => xbTabla('editor', XB_TODOS));
+
+  // una fila por estado: un reel diseñado pasa a Carrusel (la Publicada no cambia: D-339, D-370)
+  const xbCaption = () => { M._test.setNote('r1', 'Contexto XB'); M.loadCaptions([{ slotId: 'r1', options: [{ tone: 'a', text: '1' }, { tone: 'b', text: '2' }, { tone: 'c', text: '3' }] }]); M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 0 } }); };
+  prueba('XB5', 'Un reel diseñado pasa a Carrusel en cada estado y se sigue trabajando igual; una Publicada no cambia de tipo (D-407, D-339, D-370)', async () => {
+    const filas = [
+      ['vacio', 'empezar', null], ['aplicado', 'captions', null], ['aplicado', 'aprobar', xbCaption],
+      ['aplicado', 'noaprobado', () => { xbCaption(); M.setEstado('r1', 'noaprobado'); }], ['aplicado', 'aprobado', () => { xbCaption(); M.setEstado('r1', 'aprobado'); }],
+      ['aplicado', 'programado', () => { xbCaption(); M.setEstado('r1', 'programado'); }], ['aplicado', 'cancelado', () => { M.setEstado('r1', 'cancelado'); }],
+      ['aplicado', 'publicado', () => { xbCaption(); M.setEstado('r1', 'publicado'); }]];
+    const mal = [], t0 = Date.now();
+    for (const [sit, est, fn] of filas) {
+      const p = await xbCaso(sit, 'R', 'C', async () => { if (fn) fn(); await espera(30); return est; }, est === 'publicado');
+      if (p.length) mal.push(`${est}: ${p.join(' · ')}`);
+    }
+    window.XB_TIEMPO = (window.XB_TIEMPO || 0) + (Date.now() - t0);
+    ok(!mal.length, `${mal.length} de ${filas.length} estados fallan:\n  ` + mal.join('\n  '));
+  });
+
+  prueba('XB6', 'En una diapositiva del kit, una foto nueva («+ Foto», varias soltadas) entra encima del diseño, elegida y entera; una sola soltada sigue cambiando su «Foto»; «Atrás» la deja bajo el diseño; ⌘Z la quita; una soltada del kit y una publicación sin diseño, como siempre (D-407)', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2, 'Carrusel')]);
+    await conKitPrueba(async () => {
+      await dosDC('xb6');
+      const tipos = (i = ed().i) => compDe(i).els.map(e => e.t + (e.dz ? '·dz' : ''));
+      const [fa, fb, fc, fd] = await M.addFiles([await foto('xb6a.jpg', 1200, 1500, '#ffe600'), await foto('xb6b.jpg', 1200, 1500, '#ffe600'), await foto('xb6c.jpg', 1200, 1500, '#ffe600'), await foto('xb6d.jpg', 1080, 1350, '#ffe600')]);
+      await abrirEditor('r1', 0); await dzListo(0);
+      if (!ed().trOpen) accion('bandeja');
+      // «+ Foto»: arriba del todo, elegida y entera (también donde está el titular)
+      const p0 = pasosEd();
+      accion('add'); await espera(20); accion('pickf', { f: fa });
+      const e = await hasta(() => compDe(0).els.find(x => x.src === fa), 4000, 'la foto añadida');
+      igual(tipos(), ['foto·dz', 'diseno', 'foto'], '«+ Foto» no la puso encima del diseño');
+      igual(ed().sel, e.id, 'la foto nueva no quedó elegida');
+      const ve = await hasta(async () => { M.libre._dzVer(0, true); await dibujado(); const sz = ed().sz; return [0.35, 0.8].every(fy => xbAmarillo(pixel((e.x + e.w * 0.35) * sz.W, (e.y + e.h * fy) * sz.H))); }, 5000, 'verla entera').catch(() => false);
+      ok(ve, 'la foto nueva no se ve entera en el lienzo');
+      // «Atrás»: bajo el diseño, como antes (D-193)
+      accion('cap', { id: e.id }); accion('bwd');
+      igual(tipos(), ['foto·dz', 'foto', 'diseno'], '«Atrás» no la dejó bajo el diseño');
+      // ⌘Z: fuera (dos pasos: «Atrás» y la foto)
+      tecla('z', { meta: true }); await espera(30); tecla('z', { meta: true }); await espera(30);
+      igual([tipos(), pasosEd()], [['foto·dz', 'diseno'], p0], '⌘Z no la quitó');
+      // dos a la vez desde la bandeja: las dos encima, en su orden
+      await hasta(() => miniatura(fa) && miniatura(fb), 4000, 'sus miniaturas');
+      conMeta(fa); conMeta(fb); arrastrarDeBandeja(fa, 0.5, 0.5);
+      await hasta(() => compDe(0).els.filter(x => x.src === fa || x.src === fb).length === 2, 4000, 'las dos fotos');
+      igual(tipos(), ['foto·dz', 'diseno', 'foto', 'foto'], 'varias soltadas no van encima del diseño');
+      igual(compDe(0).els.slice(2).map(x => x.src), [fa, fb], 'su orden');
+      // una sola soltada en la diapositiva: su «Foto» (D-193, sin cambios)
+      tecla('z', { meta: true }); await espera(30);
+      arrastrarDeBandeja(fc, 0.5, 0.5);
+      await hasta(() => dzFoto(0).src === fc, 4000, 'la foto del diseño cambiada');
+      igual(tipos(), ['foto·dz', 'diseno'], 'una sola soltada se añadió como capa');
+      tecla('z', { meta: true }); await espera(30);
+      // al aplicar va a libres.arriba y al reabrir sigue encima
+      accion('add'); await espera(20); accion('pickf', { f: fa });
+      await hasta(() => compDe(0).els.find(x => x.src === fa), 4000, 'la foto otra vez');
+      await aplicarEd();
+      igual((slot('r1').design.slides[0].libres.arriba || []).map(x => x.src), [fa], 'no se guardó encima del diseño');
+      await abrirEditor('r1', 0); await dzListo(0);
+      igual(tipos(), ['foto·dz', 'diseno', 'foto'], 'al reabrir no sigue encima');
+      // una diapositiva soltada del kit: la regla de siempre (sobre las fotos, bajo el texto)
+      accion('sl', { i: '1' }); await espera(30); await dzListo(1);
+      await elegirDz(1); await menuDz('dz-soltar'); await hasta(() => compDe(1).dzs, 4000, 'soltarla');
+      const n1 = compDe(1).els.length, ult = compDe(1).els.reduce((a, x, i) => x.t === 'foto' ? i : a, -1);
+      accion('add'); await espera(20); accion('pickf', { f: fd });
+      await hasta(() => compDe(1).els.some(x => x.src === fd), 4000, 'la foto en la soltada');
+      igual([compDe(1).els.length, compDe(1).els.findIndex(x => x.src === fd)], [n1 + 1, ult + 1], 'en una soltada no va sobre las fotos y bajo los textos');
+      await cerrarEd();
+    });
+    // una publicación sin diseño: sobre las fotos, bajo los textos
+    await poner('r2', [await foto('xb6e.jpg', 1080, 1350, '#2f5d7c')]);
+    await abrirEditor('r2');
+    accion('add-txt'); await espera(30);
+    const [ff] = await M.addFiles([await foto('xb6f.jpg', 1200, 1500, '#ffe600')]);
+    accion('add'); await espera(20); accion('pickf', { f: ff });
+    await hasta(() => compDe(0).els.some(x => x.src === ff), 4000, 'la foto en la publicación sin diseño');
+    igual(compDe(0).els.map(x => x.t), ['foto', 'foto', 'texto'], 'sin diseño, la foto nueva no queda bajo el texto');
+    await cerrarEd();
   });
 
   window.pasarBateria = pasar;

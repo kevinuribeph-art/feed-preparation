@@ -10241,7 +10241,8 @@ ${TK_FUENTES}
   function cerrarCopias(volver) { if (ctxM && ctxM.el.classList.contains('cp-copias')) menuCerrar(volver); }
   function abrirCopias(x, y, foco) {
     if (!shellReady() || root.classList.contains('client')) return false;
-    const nota = persistida === false ? '<hr><p class="nota" id="cp-copias-nota">Este navegador no garantiza conservar los datos: si el disco se llena, puede borrarlos. Haz «Exportar…» de vez en cuando.</p>' : '';
+    // the notice, only with the cloud off: with it on, the Mesa is on the server too (D-396)
+    const nota = persistida === false && !NUBE.activa ? '<hr><p class="nota" id="cp-copias-nota">Este navegador no garantiza conservar los datos: si el disco se llena, puede borrarlos. Haz «Exportar…» de vez en cuando.</p>' : '';
     const pie = temaHTML() + nota;   // «Tema» over the notice (D-381)
     const el = menuMesa(x, y, [
       { t: 'Nuevo cliente', sub: 'Mensual o esporádico', hacer: () => dlgNewClient() },   // D-289

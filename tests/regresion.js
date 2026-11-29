@@ -28795,6 +28795,21 @@
     } finally { N.activa = act; L.abierto = ab; L.pendiente = pe; await M._in.idbDel('files', 'f-xa1').catch(() => {}); await cpFin(); }
   });
 
+  prueba('XA2', 'El pie del menú del símbolo («Este navegador no garantiza conservar los datos…») solo sale con la nube apagada; con ella encendida, ni el pie ni su descripción (D-396)', async () => {
+    await tablero([pub(1)]);
+    const st = W.navigator.storage, N = M._in.NUBE, act = N.activa;
+    try {
+      st.persisted = async () => false; st.persist = async () => false;
+      await M._test.persistencia(true);
+      let m = mcAbrir(); ok(m && m.querySelector('.nota') && m.getAttribute('aria-describedby'), 'con la nube apagada falta el pie'); mcCerrar(); await espera(20);
+      N.activa = true;
+      m = mcAbrir(); ok(m, 'sin el menú');
+      ok(!m.querySelector('.nota') && !/no garantiza conservar/.test(m.textContent) && !m.getAttribute('aria-describedby'), 'con la nube encendida sigue el pie: ' + m.textContent);
+      ok([...m.querySelectorAll('[role="menuitem"]')].some(b => /Exportar/.test(b.textContent)), 'el menú perdió «Exportar…»');
+      mcCerrar(); await espera(20);
+    } finally { N.activa = act; delete st.persisted; delete st.persist; await M._test.persistencia(false); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

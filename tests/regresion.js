@@ -30339,6 +30339,9 @@
         igual(M.web.estado().cambios, 0, 'a su hora cuenta como cambio');
         ok(!sv.pedidos.slice(n0).some(x => x.met === 'PATCH'), 'a su hora se envió');
         igual((await de('r1')).estado, 'programada', 'su web cambió');
+        M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 1 } }); await M.flush(); M.web._test.olvidar(); await M.web.repasar(); M._in.render(); await espera(60); await inAbrir();   // its row, for the caption: «estado» only if the client sees another one (revisión del lote 5)
+        const f1 = inFilas('web').find(li => /Foto 1\.1/.test(li.textContent)); ok(f1 && /caption/.test(f1.textContent) && !/estado/.test(f1.textContent), 'la fila dice el estado que ya enseña su web: ' + (f1 && f1.textContent)); M._in.closeDetail();
+        ok((await M.web.enviar()).ok, 'no se envió el caption'); M.web._test.olvidar(); await M.web.repasar();
         // r2 by hand before its time, r3 marked Programado: only their state, without asking
         M.setEstado('r2', 'publicado'); M.setEstado('r3', 'programado'); await M.flush();
         n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
@@ -30472,6 +30475,30 @@
         const n0 = sv.pedidos.length; await M.web._test.ojoYa(); await espera(60);
         ok(!sv.pedidos.slice(n0).some(x => x.met !== 'GET'), 'volvió a enviar: ' + json(sv.pedidos.slice(n0).filter(x => x.met !== 'GET').map(x => x.ruta)));
         ok(!qa('.toasts .toast').some(t => /No se envió solo/.test(t.textContent)), 'dice que no se envió');
+      });
+    } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XE10', 'Lo que no se puede leer (D-418, D-420, segunda revisión del lote 5): un tablero que no se lee deja «No se pudo leer su web», nunca «al día»; el ojo que no se puede contar no deja nada esperando, lo dice, y el ojo siguiente solo se deshace a sí mismo', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    await taSes('ss-xe10', { txt: 'Sesión XE10', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], visible: false });
+    try {
+      await seListo(); await M.personal._p.cargarTK();
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió');
+        const wt = M._in.webTableros;
+        try {
+          M._in.webTableros = () => Promise.reject(new Error('no se pudo leer el tablero de prueba'));
+          M.web._test.olvidar(); await M.web.repasar();
+          ok(/no se pudo leer/.test(M.web.estado().error) && M.web.estado().cambios == null, '«al día» sin poder leer: ' + json(M.web.estado()));
+          await paginaAbierta(); await seAbrir('ss-xe10'); seQ('[data-hj="ojo"]').click();
+          await hasta(() => qa('.toasts .toast').some(x => /No se pudo contar su web/.test(x.textContent)), 3000, 'el aviso del fallo');
+          ok(!xeAviso(), 'el aviso del ojo se quedó');
+        } finally { M._in.webTableros = wt; }
+        await M.web._test.ojoYa(); igual(sv.db.sesiones.length, 0, 'se envió el ojo que no se pudo contar');
+        // the next eye (closing it): its «Deshacer» puts back only itself (open), not the one before
+        seQ('[data-hj="ojo"]').click(); const a = await hasta(xeAviso, 3000, 'el aviso del ojo siguiente');
+        a.querySelector('button').click(); await hasta(async () => (await seRec('ss-xe10')).sesion.visible !== false, 3000, 'que el ojo vuelva a estar abierto');
       });
     } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
   });

@@ -450,7 +450,7 @@
     autoVa = true;
     try {
       const dec = new Set((await sinLeerDec(c, B.client)).map(a => a.pid + '|' + a.version)); if (tablero() !== B || X.locked || st.enviando) return;
-      if (cand.some(x => x.e.B === B && dec.has(x.p.pid + '|' + x.p.version)) && autoLeido !== k0) { autoLeido = k0; await leerConversacion(); return; }   // what it decided first, once; the next count sends what is left
+      if (cand.some(x => x.e.B === B && dec.has(x.p.pid + '|' + x.p.version)) && autoLeido !== k0) { if (await leerConversacion()) autoLeido = k0; return; }   // what it decided first, once; the next count sends what is left
       const tareas = await X.idbAll('tareas'), esps = (tareas || []).filter(t => t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== B.client).map(t => String(t.txt));
       autoEsp = cand.some(x => dec.has(x.p.pid + '|' + x.p.version)) ? k0 : ''; autoT = Date.now();
       for (const { e, p, r } of cand) {
@@ -502,7 +502,7 @@
     const out = [];
     for (let i = 0; i < L.length; i++) {
       const url = (sb() || {})._url, h = await huellas(L[i].P, cubierto(L[i], L, url)), h0 = await huellas(L0[i].P, cubierto(L0[i], L0, url));
-      if (h.mes !== h0.mes) out.push({ T: L[i].B, P: L[i].P, P0: L0[i].P, h, h0 });
+      if (h.mes !== h0.mes) out.push({ T: L[i].B, P: L[i].P, P0: L0[i].P, h, h0, todos: Ts });
     }
     return out;
   }
@@ -521,7 +521,11 @@
         const ef = await efectoOjo(cli, OJO.A); if (!ef.length || !yaEnviado(cli, ef.map(x => x.T), url)) continue;
         (ef.every(x => mesAlDia(x.T, x.h0, url)) ? van : no).push(cli);
       }
-    } catch (e) { OJO.A.delete(id); if (!OJO.A.size) quitarAvisoOjo(); return; }   // its web can't be counted now: nothing goes by itself, it stays to send
+    } catch (e) {   // its web can't be counted now: nothing goes by itself, these eyes stay to send (second review)
+      if (g !== OJO.g) return;
+      clearTimeout(OJO.t); OJO.t = 0; OJO.A.clear(); quitarAvisoOjo();
+      toast('No se pudo contar su web: lo del ojo queda por enviar', { error: true }); return;
+    }
     if (g !== OJO.g) return;   // another eye changed meanwhile: that one says it
     if (M.web && M.web.tocado) M.web.tocado();
     if (!van.length && !no.length) { OJO.A.clear(); quitarAvisoOjo(); return; }   // it changes nothing its web shows (or both eyes back as they were)
@@ -530,9 +534,9 @@
       : `Queda por enviar: ${nom(no)} ${no.length > 1 ? 'tienen' : 'tiene'} más cambios en su web`;
     // 10 s, held while the pointer is on the notice (its «Deshacer» never goes from under it); it goes with what it sends
     toast(txt, { key: 'web-ojo', queda: true, ms: 600000, action: 'Deshacer', onAction: () => { deshacerOjo().catch(() => null); } });
-    const va = ms => { clearTimeout(OJO.t); OJO.t = setTimeout(() => { OJO.t = 0; quitarAvisoOjo(); ojoVa().catch(() => null); }, ms); };
+    const va = ms => { clearTimeout(OJO.t); OJO.t = setTimeout(() => { OJO.t = 0; quitarAvisoOjo(); ojoVa().catch(() => null); }, ms); }, limite = Date.now() + 10000;
     const t = X.root().querySelector('.toasts .toast[data-msg="web-ojo"]');
-    if (t) { t.addEventListener('pointerenter', () => { if (OJO.A.size) va(20000); }); t.addEventListener('pointerleave', () => { if (OJO.A.size) va(3000); }); }   // gone from under the pointer: 20 s at most
+    if (t) { t.addEventListener('pointerenter', () => { if (OJO.A.size) va(20000); }); t.addEventListener('pointerleave', () => { if (OJO.A.size) va(Math.max(3000, limite - Date.now())); }); }   // gone from under the pointer: 20 s at most
     va(10000);
   }
   // «Deshacer»: those eyes back as they were (one more change, as an eye is); nothing goes
@@ -580,8 +584,11 @@
       if (t.quita.length) await c.borrar(`tareas_notas?cliente_id=eq.${ce}&id=in.(${t.quita.map(q).join(',')})`);
     }
     // checked with the print of before (a 4.69 send): its web had all of it, and now has all of the new one, the client's part too
-    const rM = X.envHu ? X.envHu(cli, '@mes:' + x.T.key, url) : null, rC = recComb(x.T, url), entera = !(rM && (!rC || rM.at >= rC.at));
-    if (X.envHuPoner) await X.envHuPoner(cli, url, [['@mes:' + x.T.key, x.h.mes], ...(entera ? [[x.T.key, x.h.comb], ['@cli', x.h.cli]] : [])]).catch(() => 0);   // what was sent stays sent if this browser can't write it
+    // (only if nothing of the client's part was sent after it: its card and payments are one, another month may have sent others)
+    const rM = X.envHu ? X.envHu(cli, '@mes:' + x.T.key, url) : null, rC = recComb(x.T, url), rK = X.envHu ? X.envHu(cli, '@cli', url) : null;
+    const otros = (Ts => Ts.filter(T => T.key !== x.T.key).map(T => recComb(T, url)).filter(Boolean))(x.todos || []);
+    const entera = !(rM && (!rC || rM.at >= rC.at)) && !!rC && !(rK && rK.at > rC.at) && !otros.some(r => r.at > rC.at), at = new Date().toISOString();
+    if (X.envHuPoner) await X.envHuPoner(cli, url, [['@mes:' + x.T.key, x.h.mes], ...(entera ? [[x.T.key, x.h.comb], ['@cli', x.h.cli]] : [])], at).catch(() => 0);   // what was sent stays sent if this browser can't write it
   }
 
   // ---------- Enviar ----------
@@ -615,8 +622,11 @@
       if (!(await esDueno(c))) throw new Error('esta cuenta no es la de Kevin en el servidor');
       await leerConversacion().catch(() => null); sigue();   // antes de enviar, lo que ha decidido el cliente (y su marca de leído)
       if (M.flush) await M.flush(); sigue();
-      const Ts = B.contenido || !X.webTableros ? [B] : await X.webTableros(); sigue();
+      let Ts, incompleto = false;
+      try { Ts = B.contenido || !X.webTableros ? [B] : await X.webTableros(); } catch (err) { if (!uno) throw err; Ts = [B]; incompleto = true; }   // as before 4.70 (second review)
+      sigue();
       if (!Ts || Ts[0] !== B) throw new Error('cambiaste de tablero mientras se enviaba: vuelve a enviar este');
+      const ajenos = incompleto ? new Set(await pidsOtros(B)) : null;   // the posts of the boards not read: never hidden
       const ctx = { tareas: await X.idbAll('tareas') }; sigue();
       const Ls = []; for (const T of Ts) { const P = await paquete(T, ctx); sigue(); Ls.push({ B: T, P, pubs: P.publicaciones || [] }); }
       if (Ls[0].P.error) throw new Error(Ls[0].P.error);
@@ -646,7 +656,7 @@
       let cliHecho = false;
       for (const e of L) {
         try {
-          const r = await enviarUno(e, Ls, serv, c, sube, { conCli: !cliHecho, sigue });
+          const r = await enviarUno(e, Ls, serv, c, sube, { conCli: !cliHecho, sigue, ajenos });
           cliHecho = true; hechos.push(e); if (e === Ls[0] || uno) res0 = r;
           const at = new Date().toISOString(), l = [[e.B.key, e.h.comb], ['@mes:' + e.B.key, e.h.mes], ['@cli', e.h.cli]];
           if (X.envHuPoner) await X.envHuPoner(cli, c._url, l, at).catch(() => 0);   // in 'enviados' (D-372, D-418); what was sent stays sent if this browser can't write it
@@ -659,7 +669,7 @@
       // still is, only its count changes (B5, second review): its own print, the new one
       if (hechos.length && X.envHuPoner) {
         const l = [];
-        for (const e of Ls) { if (!e.h || hechos.includes(e) || !antesOk.get(e)) continue; const h2 = await huellas(e.P, cubierto(e, Ls, c._url)); if (h2.mes !== e.h.mes) l.push(['@mes:' + e.B.key, h2.mes]); }
+        for (const e of Ls) { if (!e.h || !(hechos.includes(e) || antesOk.get(e))) continue; const h2 = await huellas(e.P, cubierto(e, Ls, c._url)); if (h2.mes !== e.h.mes) l.push(['@mes:' + e.B.key, h2.mes]); }
         if (l.length) await X.envHuPoner(cli, c._url, l).catch(() => 0);
       }
       olvidar(); st.error = ''; st.clave = B.key; st.cliente = cli;   // what was read is this client's (a count that follows doesn't read it again)
@@ -751,7 +761,7 @@
     if (filasPub.length) await c.insertar('publicaciones', filasPub, { upsert: true, conflicto: 'cliente_id,pid' });
     // Lo que ya no está en ningún tablero del cliente deja de verse (no se borra: guarda sus aprobaciones y comentarios).
     const quedan = new Set(Ls.flatMap(x => (x.pubs || []).map(p => p.pid))), propias = new Set(P.publicaciones.map(p => p.pid)), meses = new Set(mesesT(B));
-    const sobran = [...serv.values()].filter(r => r.visible && !quedan.has(r.pid) && !propias.has(r.pid) && (B.contenido || meses.has(r.mes) || !Ls.some(x => x !== e && mesesT(x.B).includes(r.mes)))).map(r => r.pid);
+    const sobran = [...serv.values()].filter(r => r.visible && !quedan.has(r.pid) && !propias.has(r.pid) && !(o.ajenos && o.ajenos.has(r.pid)) && (B.contenido || meses.has(r.mes) || (!o.ajenos && !Ls.some(x => x !== e && mesesT(x.B).includes(r.mes))))).map(r => r.pid);
     if (sobran.length) await c.actualizar(`publicaciones?cliente_id=eq.${ce}&pid=in.(${sobran.join(',')})`, { visible: false });
     // Sesiones: primero las de ahora y después se quitan las que ya no están (si algo falla a medias, no se queda sin ninguna).
     const enMeses = m => m.length ? `&mes=in.(${m.map(x => `"${x}"`).join(',')})` : '';

@@ -8071,11 +8071,17 @@ ${TK_FUENTES}
   const envHu = (cli, k, url) => { const r = ENV && cli && ENV.get(cli + '|' + ENV_HU + k); return r && r.url === (url || '') ? r : null; };
   const envHuPoner = (cli, url, l, at) => envPoner(l.map(([k, h]) => ({ cliente: cli, slot: ENV_HU + k, huella: h, url: url || '', at: at || new Date().toISOString() })));
   // every board of the open client for its web (D-418): the open one first, the others as their copies (read once, never
-  // written: memLeer); null if another board was opened meanwhile
+  // written: memLeer); null if another board was opened meanwhile. One that is there and can't be read is an error, never «al día»
+  // (lesson 94); one gone meanwhile is left out
   async function webTableros() {
     if (!S || MOVIL) return [];
     const B0 = S, out = [B0];
-    for (const b of MB) { if (b.key === B0.key) continue; const T = await memLeer(b.key).catch(() => null); if (S !== B0) return null; if (T) out.push(T); }
+    for (const b of MB) {
+      if (b.key === B0.key) continue;
+      const T = await memLeer(b.key); if (S !== B0) return null;
+      if (T) { out.push(T); continue; }
+      if (await idbGet('boards', b.key)) throw new Error('no se pudo leer el tablero de ' + rangeLabel(b.month, b.span, false, b.cycleDay));
+    }
     return out;
   }
   function estPlano(r) { return { cliente: r.cliente, tonos: r.tonos.map(t => ({ nombre: t.nombre, como: t.como })), secciones: { ...r.secciones }, aprendizajes: r.aprendizajes.map(a => ({ fecha: a.fecha || null, de: a.de, texto: a.texto })), at: r.at, por: r.por || null }; }

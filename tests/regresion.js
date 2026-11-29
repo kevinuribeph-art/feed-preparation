@@ -30398,6 +30398,84 @@
     } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
   });
 
+  prueba('XE6', 'Lo aprobado de otro mes (D-418, revisión del lote 5): una publicación Aprobada con su encuadre, en un mes que no está abierto, no cuenta como «por aprobar» y «Enviar todo» no la cambia en su web', async () => {
+    await tablero([pub(1)]);
+    await abrirMes([pub(7, 'Foto', 9, '2026-12')], '2026-12');
+    const f = (await poner('r7-2026-12', [await foto('xe6.jpg', 2400, 1600)]))[0];
+    M._test.setCrop(f, 'r7-2026-12', { cx: 0.4, z: 1.3 });
+    M.loadCaptions([{ slotId: 'r7-2026-12', options: [{ tone: 'a', text: '1' }, { tone: 'b', text: '2' }, { tone: 'c', text: '3' }] }]);
+    M._test.setSlot('r7-2026-12', { caption: { ...slot('r7-2026-12').caption, pick: 0 } });
+    M.setEstado('r7-2026-12', 'aprobado'); igual(M._in.estadoDe(slot('r7-2026-12')), 'aprobado', 'no se aprobó'); await M.flush();
+    await conWeb(async sv => {
+      wbSesion(); ok((await M.web.enviar()).ok, 'no se envió diciembre');
+      await M.open(XE_NOV); ok((await M.web.enviar()).ok, 'no se envió noviembre');
+      M.web._test.olvidar(); await M.web.repasar();
+      igual(M.web.estado().cambios, 0, 'lo aprobado de diciembre cuenta desde noviembre: ' + json(M.web.avisos().web.map(h => h.replace(/<[^>]+>/g, ''))));
+      ok(M._test.setDate('r1', `${MES}-20T12:00:00.000+01:00`) === true, 'no se movió r1'); await M.flush(); await M.web.repasar();
+      ok((await M.web.enviarTodo()).ok, 'enviar todo');
+      const k = await xePid('r7-2026-12'); igual((sv.db.publicaciones.find(x => x.pid === k) || {}).estado, 'aprobada', 'su web la vuelve a ver por aprobar');
+    });
+  });
+
+  prueba('XE7', 'El ojo tras la 4.69 (D-420, revisión del lote 5): enviado solo cuando su web solo tenía la huella de antes, deja también la del cliente; un cobro después cuenta', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    await taSes('ss-xe7', { txt: 'Sesión XE7', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], visible: false });
+    try {
+      await seListo(); await M.personal._p.cargarTK();
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió');
+        for (const r of ((await M._in.idbAll('enviados')) || []).filter(r => r.cliente === CLIENTE && /^~huella:@/.test(r.slot))) await M._in.idbDel('enviados', r.cliente + '|' + r.slot);   // como si se hubiera enviado con la 4.69
+        await M._in.envLeer(); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'con solo la huella de antes');
+        await paginaAbierta(); await seAbrir('ss-xe7'); seQ('[data-hj="ojo"]').click();
+        await hasta(() => { const x = xeAviso(); return x && /^Lo verá/.test(x.textContent); }, 3000, 'el aviso');
+        await M.web._test.ojoYa(); igual(sv.db.sesiones.map(x => x.id).join(), 'ss-xe7', 'no fue sola');
+        const r0 = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-09', importe: 100, factura: 'XE-7', emitida: '2026-09-15', vence: '2026-09-25' }]); ok(r0 && !r0.error, 'el cobro: ' + json(r0));
+        M.web._test.olvidar(); await M.web.repasar();
+        ok(M.web.estado().grupos.some(g => g.key === '@cli'), 'el cobro no cuenta tras el ojo: ' + json(M.web.estado().grupos));
+      });
+    } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XE8', 'Dos decisiones del cliente sin leer de la misma publicación (D-419, revisión del lote 5): se leen una vez y su estado va solo, sin releer la conversación en cada repaso', async () => {
+    await tablero([pub(1), pub(2)]);
+    await porAprobar(['r1', 'r2'], 'xe8'); M.setEstado('r1', 'aprobado');
+    await abrirMes([pub(7, 'Foto', 9, '2026-12')], '2026-12');
+    await M.open(XE_NOV);
+    await conWeb(async sv => {
+      wbSesion(); ok((await M.web.enviar()).ok, 'no se envió noviembre');
+      await M.open(XE_DIC); ok((await M.web.enviar()).ok, 'no se envió diciembre'); await M.open(XE_NOV);
+      const k1 = await xePid('r1'), k7 = await xePid('r7-2026-12'), p1 = sv.db.publicaciones.find(x => x.pid === k1), p7 = sv.db.publicaciones.find(x => x.pid === k7);
+      const h = s => new Date(Date.now() + s * 1000).toISOString();
+      // a comment not read in December keeps «leído» before the two decisions of r1
+      sv.db.comentarios.push({ id: 'xe8c', cliente_id: CLIENTE, pid: p7.pid, version: p7.version, diapositiva: null, texto: 'Una duda', autor_nombre: 'Ana', de_kevin: false, hora: h(1), resuelto: null });
+      sv.db.aprobaciones.push({ id: 'xe8a', cliente_id: CLIENTE, pid: p1.pid, version: p1.version, decision: 'aprobada', motivo: null, diapositiva: null, autor_nombre: 'Ana', hora: h(2) },
+        { id: 'xe8b', cliente_id: CLIENTE, pid: p1.pid, version: p1.version, decision: 'retirada', motivo: null, diapositiva: null, autor_nombre: 'Ana', hora: h(3) });
+      M.setEstado('r1', 'programado'); await M.flush();
+      const n0 = sv.pedidos.length;
+      for (let i = 0; i < 4; i++) { M.web._test.olvidar(); await M.web.repasar(); }
+      igual(sv.db.publicaciones.find(x => x.pid === k1).estado, 'programada', 'su estado no fue solo');
+      const conv = sv.pedidos.slice(n0).filter(x => x.met === 'GET' && /^\/rest\/v1\/comentarios\?/.test(x.ruta)).length;
+      ok(conv <= 2, 'releyó la conversación en cada repaso: ' + conv);
+    });
+  });
+
+  prueba('XE9', 'El ojo ya enviado (D-420, revisión del lote 5): si «Enviar todo» lo manda en esos 10 s, a los 10 s no dice nada ni vuelve a enviar', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    await taSes('ss-xe9', { txt: 'Sesión XE9', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], visible: false });
+    try {
+      await seListo(); await M.personal._p.cargarTK();
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió');
+        await paginaAbierta(); await seAbrir('ss-xe9'); seQ('[data-hj="ojo"]').click();
+        await hasta(() => { const x = xeAviso(); return x && /^Lo verá/.test(x.textContent); }, 3000, 'el aviso');
+        M.web._test.olvidar(); await M.web.repasar(); ok((await M.web.enviarTodo()).ok, 'enviar todo');
+        const n0 = sv.pedidos.length; await M.web._test.ojoYa(); await espera(60);
+        ok(!sv.pedidos.slice(n0).some(x => x.met !== 'GET'), 'volvió a enviar: ' + json(sv.pedidos.slice(n0).filter(x => x.met !== 'GET').map(x => x.ruta)));
+        ok(!qa('.toasts .toast').some(t => /No se envió solo/.test(t.textContent)), 'dice que no se envió');
+      });
+    } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

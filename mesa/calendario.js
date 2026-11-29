@@ -519,9 +519,11 @@
     const sec = ([k, t, r]) => {
       if (!A.filas[k].length) return '';
       // its web (D-418): every month of the client, a title for each (a page without months, or a single row, without one)
-      const web = k === 'web' && A.webGrupos ? A.webGrupos.map(g => g.titulo ? `<div class="avmes"><h5 class="avmh">${esc(g.titulo)}<span>${g.n}</span></h5><ul class="avl">${g.html}</ul></div>` : `<ul class="avl">${g.html}</ul>`).join('') : null;
-      const cuerpo = k === 'venc' ? `<p class="cpnota">Cada cambio se deshace con ⌘Z; no toca Zernio.</p><ul class="vlist">${l.map(fila).join('')}</ul>` : web || `<ul class="avl">${A.filas[k].join('')}</ul>`;   // D-156
-      return `<section class="avsec" data-sec="${k}"><h4><span class="avtag ${r ? 'rojo' : 'ambar'}">${esc(t)}</span></h4>${cuerpo}${k === 'web' && A.webCab ? `<div class="avpie">${A.webCab}</div>` : ''}</section>`;
+      // a month its web has nothing of goes under «Enviar todo», which never sends it (D-418)
+      const grupo = g => g.titulo ? `<div class="avmes"><h5 class="avmh">${esc(g.titulo)}<span>· ${g.n}</span></h5><ul class="avl">${g.html}</ul></div>` : `<ul class="avl">${g.html}</ul>`;
+      const web = k === 'web' && A.webGrupos ? A.webGrupos.filter(g => !g.nunca).map(grupo).join('') : null, aparte = k === 'web' && A.webGrupos ? A.webGrupos.filter(g => g.nunca).map(grupo).join('') : '';
+      const cuerpo = k === 'venc' ? `<p class="cpnota">Cada cambio se deshace con ⌘Z; no toca Zernio.</p><ul class="vlist">${l.map(fila).join('')}</ul>` : web != null ? web : `<ul class="avl">${A.filas[k].join('')}</ul>`;   // D-156
+      return `<section class="avsec" data-sec="${k}"><h4><span class="avtag ${r ? 'rojo' : 'ambar'}">${esc(t)}</span></h4>${cuerpo}${k === 'web' && A.webCab ? `<div class="avpie">${A.webCab}</div>` : ''}${aparte}</section>`;
     };
     return cab + `<div class="avlist">${SEC.map(sec).join('')}</div>`;
   }
@@ -748,7 +750,7 @@
 #mesa .avtag{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600}#mesa .avtag::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}#mesa .avtag.rojo{color:var(--red)}#mesa .avtag.ambar{color:var(--chg)}   /* a dot of colour and the text, as the indicator's: never mistaken for a button (Kevin, 26/11/2026) */
 #mesa .avsec .vlist{max-height:none;overflow:visible;margin-top:2px}#mesa .avsec .cpnota{margin:6px 0 0}
 #mesa .avl li:has(> .avtx){display:flex;align-items:center;justify-content:space-between;gap:10px}#mesa .avl li > .btn2{flex:none;font-size:12px;min-height:28px;padding:0 12px}
-#mesa .avmes + .avmes,#mesa .avl + .avmes,#mesa .avmes + .avl{margin-top:10px}#mesa .avmh{display:flex;align-items:baseline;gap:6px;margin:0;padding:6px 0 2px;font-size:12px;font-weight:600;color:var(--ink)}#mesa .avmh span{font-weight:400;color:var(--mute)}   /* its web by month (D-418) */
+#mesa .avmes + .avmes,#mesa .avl + .avmes,#mesa .avmes + .avl{margin-top:2px}#mesa .avpie + .avl,#mesa .avpie + .avmes{margin-top:14px}#mesa .avmh{display:flex;align-items:baseline;gap:5px;margin:0;padding:6px 0 2px;font-size:12px;font-weight:600;color:var(--ink)}#mesa .avmh span{font-weight:400;color:var(--mute)}   /* its web by month (D-418) */
 #mesa .avpie{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--mute)}   /* «Enviar» and its progress, under its rows (D-372) */
 #mesa .chip.venc{box-shadow:inset 0 0 0 1.5px var(--red)}#mesa .chip.venc .ct{color:var(--red);font-weight:600}
 #mesa .vlist{list-style:none;margin:8px 0 0;padding:0;max-height:min(60vh,520px);overflow:auto}

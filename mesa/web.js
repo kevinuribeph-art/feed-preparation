@@ -50,7 +50,7 @@
       s, pid: await pidDe(B.client, s.id), version: await sha(JSON.stringify(contenido)), firmaFotos: await sha(JSON.stringify(fotos)),
       firma: X.webFirma ? X.webFirma(s, B) : null,   // lo enviado, campo a campo, para la marca de cambios (D-355)
       fila: { cliente_id: B.client, mes: mesNatural(s.date) || B.month, orden: vivo ? orden : 999, tipo: TIPO[s.type] || 'foto', nombre: nombre.slice(0, 80),
-        fecha, sin_hora: sinHora, caption: caption.slice(0, 2200), estado: vivo ? (ESTADO[X.estadoDe(s)] || 'preparando') : 'preparando', visible: vivo },
+        fecha, sin_hora: sinHora, caption: caption.slice(0, 2200), estado: vivo ? (ESTADO[X.estadoDe(s, B)] || 'preparando') : 'preparando', visible: vivo },
     };
   }
   // El orden del feed: las fijadas primero, después las vivas por fecha (como la cuadrícula, D-152). Las fijadas solo valen en el
@@ -242,9 +242,9 @@
   const claveHuella = B => { const c = sb(); return 'mesa-web-huella:' + (c ? c._url : '') + ':' + B.key; };
   // It goes to the store only if it is what there is now (an older one, of a send another Mac made later, would show a change there
   // that isn't), and with an old date: a real send wins over it in a copy or the cloud (revisión del lote 3)
-  async function huellaVista(B, ahora) {
+  async function huellaVista(B, ahora, leido) {
     const X = I(), c = sb(), url = c ? c._url : '';
-    if (X.envLeer) await X.envLeer().catch(() => null);
+    if (X.envLeer && !leido) await X.envLeer().catch(() => null);
     let h = X.envHuella ? X.envHuella(B, url) : null;
     if (h == null) { const v = lsG(claveHuella(B)); if (v && /^[0-9a-f]{64}$/.test(v)) { h = v; if (v === ahora && !X.locked && !MOVIL && X.envHuellaPoner) await X.envHuellaPoner(B, url, v, '2000-01-01T00:00:00.000Z').catch(() => 0); } }
     return h;
@@ -260,7 +260,8 @@
     const pr = sinPrevio && P.previo, mm = pr ? P.meses.filter(r => r.mes !== pr) : P.meses, mq = pr ? P.mesesQuitar.filter(m => m !== pr) : P.mesesQuitar;
     return { comb: await huellaExtra(P), cli: await sha(JSON.stringify([P.cliente, P.pagos, P.entregas || []])), mes: await sha(JSON.stringify([P.sesiones, mm, mq, ...(P.tareasNotas ? [P.tareasNotas] : [])])) };
   }
-  const cubierto = (e, Ls) => !!(e.P && e.P.previo) && Ls.some(o => o !== e && mesesT(o.B).includes(e.P.previo));
+  const enviadoT = (T, url) => !!(I().envHu && I().envHu(T.client, '@mes:' + T.key, url)) || !!recComb(T, url);
+  const cubierto = (e, Ls, url) => !!(e.P && e.P.previo) && Ls.some(o => o !== e && enviadoT(o.B, url) && mesesT(o.B).includes(e.P.previo));
   // what was sent of a part: its own print if it is the newest, else the whole one of before (a 4.69 tab that sent after, or what
   // was sent before the 4.70); none, never sent
   function recComb(B, url) { const X = I(), r = X.envHu ? X.envHu(B.client, B.key, url) : null; if (r) return r; const v = lsG(claveHuella(B)); return /^[0-9a-f]{64}$/.test(v) ? { huella: v, at: '2000-01-01T00:00:00.000Z' } : null; }
@@ -302,7 +303,8 @@
         st.extraT = Date.now();
         const ctx = { tareas: await X.idbAll('tareas'), sinPubs: true }; if (tablero() !== B) return;
         for (const e of Ls) { const P = await paquete(e.B, ctx); if (tablero() !== B) return; if (P.error) throw new Error(P.error); e.P = P; e.hB = e.B; }   // sin poder leer, nunca «al día» (revisión del lote B)
-        for (const e of Ls) { e.h = await huellas(e.P, cubierto(e, Ls)); await huellaVista(e.B, e.h.comb); }   // the one of before (localStorage), taken once
+        if (X.envLeer) await X.envLeer().catch(() => null);   // read once for every board (B6)
+        for (const e of Ls) { e.h = await huellas(e.P, cubierto(e, Ls, c._url)); await huellaVista(e.B, e.h.comb, true); }   // the one of before (localStorage), taken once
         if (tablero() !== B) return;
         st.extraOk = true; st.firma = '';
       }
@@ -319,7 +321,7 @@
   // and the others newest first; a month its web has nothing of, one row with its own «Enviar» (never in «Enviar todo»), only
   // if it is the open one or it isn't over yet (one of the past was left out on purpose)
   function gruposDe(B, Ls, serv, url) {
-    const X = I(), G = [], hoy = X.hoy(), sobran = sobranDe(Ls, serv);
+    const X = I(), G = [], aparte = [], hoy = X.hoy(), sobran = sobranDe(Ls, serv);
     const duenoDe = r => (Ls.find(e => mesesT(e.B).includes(r.mes)) || Ls[0]).B.key;
     // until a send of this version (its own print of the client's part), each board one row as before: what changed can't be told apart
     const enviados = Ls.filter(e => !nunca(e, serv, url)), todos = Ls.every(e => e.h), partes = !!(I().envHu && I().envHu(B.client, '@cli', url));
@@ -328,7 +330,7 @@
       const T = e.B, titulo = T.contenido ? '' : X.rangeLabel(T.month, T.span || 1, false, T.cycleDay);
       if (nunca(e, serv, url)) {
         const vivo = T === B || (X.boardMonths(T) || []).some(m => m >= X.cycleOf(hoy, T.cycleDay));
-        if (vivo) G.push({ key: T.key, titulo: '', nunca: true, filas: [{ k: 'nunca', html: `<li data-k="web|nunca|${esc(T.key)}"><span class="vque avtx"><b>${esc(titulo)}</b> · aún no está en su web</span> <button type="button" class="btn2" data-web="enviar-mes" data-key="${esc(T.key)}">Enviar</button></li>` }] });
+        if (vivo) aparte.push({ key: T.key, titulo: '', nunca: true, filas: [{ k: 'nunca', html: `<li data-k="web|nunca|${esc(T.key)}"><span class="vque avtx"><b>${esc(titulo)}</b> · aún no está en su web</span> <button type="button" class="btn2" data-web="enviar-mes" data-key="${esc(T.key)}">Enviar</button></li>` }] });
         continue;
       }
       const F = listaDe(T, e.pubs, serv, sobran.filter(r => duenoDe(r) === T.key).map(r => r.pid), T !== B);
@@ -337,7 +339,7 @@
       if (ext) F.push({ k: 'extra', html: `<li data-k="web|extra|${esc(T.key)}"><b>${T.esporadico ? 'Sus sesiones, tareas, notas o pagos' : T.contenido || !partes ? 'Sesiones, pagos o el porqué del mes' : 'Sesiones o el porqué del mes'}</b> <span class="vque">· cambiaron desde el envío</span></li>` });
       if (F.length) G.push({ key: T.key, titulo, filas: F });
     }
-    return G;
+    return [...G, ...aparte];   // the months never sent, at the end, apart
   }
   // Lo enviado antes de la 4.54 no está apuntado aquí: se toma del servidor, que es lo que ve el cliente (sus fotos, solo si la
   // publicación sigue igual: si no, no se sabe y la marca no dice «foto o encuadre») (D-355)
@@ -390,7 +392,9 @@
     if (st.enviando) out.cab = `<span class="avprog" aria-live="polite" aria-busy="true">Enviando…${st.enviando.total ? ` ${st.enviando.hechos}/${st.enviando.total}` : ''}</span>`;
     if (st.clave !== B.key || st.cliente !== B.client || !st.grupos) return out;   // reading: nothing yet
     // D-418: its rows by month (a page without months, or a single row, without a title); one «Enviar todo» for what has been sent before
-    out.grupos = st.grupos.map(g => ({ titulo: g.titulo, n: g.filas.length, html: g.filas.map(x => x.html).join('') }));
+    // a single month with something to send that is the open one needs no title (it is the month in view, as before)
+    const meses = st.grupos.filter(g => !g.nunca && g.key !== '@cli'), solo = meses.length === 1 && meses[0].key === B.key;
+    out.grupos = st.grupos.map(g => ({ titulo: solo && g === meses[0] ? '' : g.titulo, n: g.filas.length, nunca: !!g.nunca, html: g.filas.map(x => x.html).join('') }));
     st.grupos.forEach(g => g.filas.forEach(x => out.web.push(x.html)));
     const va = st.grupos.filter(g => !g.nunca);
     if (va.length && !st.enviando) out.cab = `<button type="button" class="btn avenv" data-web="enviar">${va.filter(g => g.key !== '@cli').length > 1 ? 'Enviar todo' : 'Enviar'}</button>`;
@@ -433,20 +437,25 @@
   async function sinLeerDec(c, cli) {
     const ce = encodeURIComponent(cli), lec = await c.leer(`lecturas?select=visto_hasta&cliente_id=eq.${ce}`), v = (lec && lec[0] && lec[0].visto_hasta) || '';
     const l = await c.leer(`aprobaciones?select=id,pid,version,decision,hora&cliente_id=eq.${ce}` + (v ? `&hora=gt.${encodeURIComponent(v)}` : '') + '&order=hora.desc&limit=1000');
-    return (l || []).filter(a => (!v || a.hora > v) && !HECHAS.has(a.id));
+    const ult = new Map(); for (const a of l || []) if (!v || a.hora > v) { const o = ult.get(a.pid); if (!o || a.hora > o.hora) ult.set(a.pid, a); }   // the last of each post: the one leerConversacion treats
+    return [...ult.values()].filter(a => !HECHAS.has(a.id));
   }
-  let autoVa = false;
+  let autoVa = false, autoEsp = '', autoT = 0, autoLeido = '';   // what waited for a decision of the client the last time, and when; what the open board read for
   async function autoEstados(B, Ls, serv, c) {
     const X = I(); if (autoVa || MOVIL || X.locked || st.enviando || st.dueno !== true || X.root().classList.contains('client')) return;
     const cand = []; for (const e of Ls) for (const p of e.pubs) { const r = serv.get(p.pid); if (soloEstado(p, r) && !AUTO_MAL.has(p.pid + '|' + p.fila.estado)) cand.push({ e, p, r }); }
     if (!cand.length) return;
+    const k0 = cand.map(x => x.p.pid + x.p.fila.estado + x.p.version).join('|');
+    if (k0 === autoEsp && Date.now() - autoT < 30000) return;   // the same ones still waiting: asked again every 30 s at most
     autoVa = true;
     try {
       const dec = new Set((await sinLeerDec(c, B.client)).map(a => a.pid + '|' + a.version)); if (tablero() !== B || X.locked || st.enviando) return;
-      if (cand.some(x => x.e.B === B && dec.has(x.p.pid + '|' + x.p.version))) { await leerConversacion(); return; }   // what it decided first; the next count sends what is left
+      if (cand.some(x => x.e.B === B && dec.has(x.p.pid + '|' + x.p.version)) && autoLeido !== k0) { autoLeido = k0; await leerConversacion(); return; }   // what it decided first, once; the next count sends what is left
       const tareas = await X.idbAll('tareas'), esps = (tareas || []).filter(t => t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== B.client).map(t => String(t.txt));
+      autoEsp = cand.some(x => dec.has(x.p.pid + '|' + x.p.version)) ? k0 : ''; autoT = Date.now();
       for (const { e, p, r } of cand) {
-        if (dec.has(p.pid + '|' + p.version) || tablero() !== B || X.locked || st.enviando) continue;
+        if ((e.B !== B && dec.has(p.pid + '|' + p.version)) || tablero() !== B || X.locked || st.enviando) continue;   // the open board's was read just before
+        if ((ESTADO[X.estadoDe(p.s, e.B)] || 'preparando') !== p.fila.estado || !X.vivo(p.s)) continue;   // changed meanwhile (a ⌘Z): the next count says it (B1)
         const k = p.pid + '|' + p.fila.estado, mal = [];
         if (!AGENCIA.includes(B.client)) X.mesOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]], m => mal.push(m), esps, AGENCIA.filter(a => a !== B.client), null);
         if (mal.length) { AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }
@@ -468,7 +477,7 @@
   // what was sent of that part is what there was before them: else it stays to send and the notice says so. On the Mac with the
   // turn, never in «Vista cliente»; a tab closed or that lost the turn before the 10 s leaves it to send; never tried again by itself.
   // A client never sent yet: nothing (its first send is by hand).
-  const OJO = { A: new Map(), t: 0 };   // id → its record before the first eye changed in these 10 s; the timer
+  const OJO = { A: new Map(), t: 0, g: 0 };   // id → its record before the first eye changed in these 10 s; the timer; the last change (it decides)
   const clisDe = r => !r ? [] : r.tipo === 'sesion' ? (Array.isArray(r.clientes) ? r.clientes : r.cliente ? [r.cliente] : []) : r.cliente ? [r.cliente] : [];
   const ojosAbiertos = r => !r ? 0 : r.tipo === 'sesion' ? (r.sesion && r.sesion.visible !== false ? 1 : 0) + ((r.sesion && r.sesion.apartados) || []).filter(a => a.visible !== false).length : r.visible ? 1 : 0;
   const nombreCli = cli => { const X = I(), c = X.CL.find(x => x.id === cli), TK = M.personal && M.personal._p && M.personal._p.TK, E = TK && TK.get(cli); return (c && c.name) || (E && E.txt) || cli; };
@@ -492,7 +501,7 @@
     }
     const out = [];
     for (let i = 0; i < L.length; i++) {
-      const h = await huellas(L[i].P, cubierto(L[i], L)), h0 = await huellas(L0[i].P, cubierto(L0[i], L0));
+      const url = (sb() || {})._url, h = await huellas(L[i].P, cubierto(L[i], L, url)), h0 = await huellas(L0[i].P, cubierto(L0[i], L0, url));
       if (h.mes !== h0.mes) out.push({ T: L[i].B, P: L[i].P, P0: L0[i].P, h, h0 });
     }
     return out;
@@ -505,21 +514,26 @@
     if (!(await esDueno(c).catch(() => false))) return;
     if (!OJO.A.has(id)) OJO.A.set(id, antes);
     clearTimeout(OJO.t); OJO.t = 0;
-    const TK = M.personal._p.TK, url = c._url, van = [], no = [];
+    const g = ++OJO.g, TK = M.personal._p.TK, url = c._url, van = [], no = [];
     const clis = [...new Set([...OJO.A.values()].flatMap(a => [...clisDe(a), ...clisDe(TK.get(a.id))]))];
     try {
       for (const cli of clis) {
         const ef = await efectoOjo(cli, OJO.A); if (!ef.length || !yaEnviado(cli, ef.map(x => x.T), url)) continue;
         (ef.every(x => mesAlDia(x.T, x.h0, url)) ? van : no).push(cli);
       }
-    } catch (e) { return; }   // its web can't be counted now: nothing goes by itself, it stays to send
+    } catch (e) { OJO.A.delete(id); if (!OJO.A.size) quitarAvisoOjo(); return; }   // its web can't be counted now: nothing goes by itself, it stays to send
+    if (g !== OJO.g) return;   // another eye changed meanwhile: that one says it
     if (M.web && M.web.tocado) M.web.tocado();
     if (!van.length && !no.length) { OJO.A.clear(); quitarAvisoOjo(); return; }   // it changes nothing its web shows (or both eyes back as they were)
     const nom = l => (X.listaY ? X.listaY(l.map(nombreCli)) : l.map(nombreCli).join(', ')), abre = ojosAbiertos(TK.get(id)) > ojosAbiertos(antes), v = van.length > 1;
     const txt = van.length ? (abre ? `${v ? 'Lo verán' : 'Lo verá'} ${nom(van)} en su web` : `${v ? 'Dejarán' : 'Dejará'} de verlo ${nom(van)} en su web`)
       : `Queda por enviar: ${nom(no)} ${no.length > 1 ? 'tienen' : 'tiene'} más cambios en su web`;
-    toast(txt, { key: 'web-ojo', queda: true, ms: 10000, action: 'Deshacer', onAction: () => { deshacerOjo().catch(() => null); } });
-    OJO.t = setTimeout(() => { OJO.t = 0; ojoVa().catch(() => null); }, 10000);
+    // 10 s, held while the pointer is on the notice (its «Deshacer» never goes from under it); it goes with what it sends
+    toast(txt, { key: 'web-ojo', queda: true, ms: 600000, action: 'Deshacer', onAction: () => { deshacerOjo().catch(() => null); } });
+    const va = ms => { clearTimeout(OJO.t); OJO.t = setTimeout(() => { OJO.t = 0; quitarAvisoOjo(); ojoVa().catch(() => null); }, ms); };
+    const t = X.root().querySelector('.toasts .toast[data-msg="web-ojo"]');
+    if (t) { t.addEventListener('pointerenter', () => { if (OJO.A.size) va(20000); }); t.addEventListener('pointerleave', () => { if (OJO.A.size) va(3000); }); }   // gone from under the pointer: 20 s at most
+    va(10000);
   }
   // «Deshacer»: those eyes back as they were (one more change, as an eye is); nothing goes
   function copiarOjos(x, a) {
@@ -531,8 +545,9 @@
     return x;
   }
   async function deshacerOjo() {
-    clearTimeout(OJO.t); OJO.t = 0;
+    clearTimeout(OJO.t); OJO.t = 0; OJO.g++;
     const A = new Map(OJO.A), P = M.personal && M.personal._p; OJO.A.clear(); if (!P) return;
+    if (I().locked) { toast('Esta pestaña está en pausa: el ojo se queda como está y no se envía', { error: true }); return; }
     for (const [id, a] of A) await P.cambiar(id, x => copiarOjos(x, a));
     if (P.pintar) P.pintar(); if (P.pintarCard) P.pintarCard(true);
     if (M.web && M.web.tocado) M.web.tocado();
@@ -544,6 +559,7 @@
     for (const cli of [...new Set([...A.values()].flatMap(a => [...clisDe(a), ...clisDe(TK.get(a.id))]))]) {
       try {
         const ef = await efectoOjo(cli, A); if (!ef.length || !yaEnviado(cli, ef.map(x => x.T), url)) continue;
+        if (ef.every(x => mesAlDia(x.T, x.h, url))) continue;   // already in its web (sent with the rest meanwhile)
         if (!ef.every(x => mesAlDia(x.T, x.h0, url))) { mal.push(`${nombreCli(cli)} tiene más cambios en su web`); continue; }
         for (const x of ef) await enviarOjo(x, c, url);
       } catch (e) { mal.push(`${nombreCli(cli)}: ${(e && e.message) || e}`); }
@@ -563,7 +579,9 @@
       if (t.sube.length) await c.insertar('tareas_notas', t.sube, { upsert: true, conflicto: 'cliente_id,id' });
       if (t.quita.length) await c.borrar(`tareas_notas?cliente_id=eq.${ce}&id=in.(${t.quita.map(q).join(',')})`);
     }
-    if (X.envHuPoner) await X.envHuPoner(cli, url, [['@mes:' + x.T.key, x.h.mes]]).catch(() => 0);   // what was sent stays sent if this browser can't write it
+    // checked with the print of before (a 4.69 send): its web had all of it, and now has all of the new one, the client's part too
+    const rM = X.envHu ? X.envHu(cli, '@mes:' + x.T.key, url) : null, rC = recComb(x.T, url), entera = !(rM && (!rC || rM.at >= rC.at));
+    if (X.envHuPoner) await X.envHuPoner(cli, url, [['@mes:' + x.T.key, x.h.mes], ...(entera ? [[x.T.key, x.h.comb], ['@cli', x.h.cli]] : [])]).catch(() => 0);   // what was sent stays sent if this browser can't write it
   }
 
   // ---------- Enviar ----------
@@ -587,7 +605,9 @@
     if (X.locked) { toast('Esta pestaña está en pausa: recárgala para enviar a la web', { error: true }); return { error: 'esta pestaña está en pausa' }; }
     const cli = B.client, uno = que === null;
     // Todo va al tablero con el que se pulsó «Enviar»: si se abre otro a mitad, se para (lo ya enviado queda bien enviado).
-    const sigue = () => { if (tablero() !== B) throw new Error('cambiaste de tablero mientras se enviaba: vuelve a enviar este'); };
+    // Sending every month (D-418), what was read goes on although another month of the same client is opened meanwhile (B2)
+    const sigue = uno ? () => { if (tablero() !== B) throw new Error('cambiaste de tablero mientras se enviaba: vuelve a enviar este'); }
+      : () => { const T = tablero(); if (!T || T.client !== cli) throw new Error('cambiaste de cliente mientras se enviaba: vuelve a enviar'); };
     st.enviando = { hechos: 0, total: 0 }; X.renderBar();   // un envío a la vez desde el primer clic
     const hechos = [], fallan = [], problemas = [];
     let res0 = null;
@@ -600,7 +620,7 @@
       const ctx = { tareas: await X.idbAll('tareas') }; sigue();
       const Ls = []; for (const T of Ts) { const P = await paquete(T, ctx); sigue(); Ls.push({ B: T, P, pubs: P.publicaciones || [] }); }
       if (Ls[0].P.error) throw new Error(Ls[0].P.error);
-      for (const e of Ls) if (!e.P.error) { e.h = await huellas(e.P, cubierto(e, Ls)); }
+      for (const e of Ls) if (!e.P.error) { e.h = await huellas(e.P, cubierto(e, Ls, c._url)); }
       const serv = await leerServidor(cli, B, B.contenido ? null : mesesCli(Ts)); sigue();
       // which boards: the open one (alone, as before); every one with something to send, as the indicator counts it (a month never
       // sent, never); or that one. Only what isn't of a month: with the first board sent before
@@ -622,7 +642,7 @@
       salen.filter(pisa).forEach(e => fallan.push([titulo(e.B), 'el cliente decidió en su web algo que aún no has visto: ábrelo y vuelve a enviar']));
       const L = salen.filter(e => !pisa(e));
       st.enviando = { hechos: 0, total: L.reduce((t, e) => t + e.pubs.filter(p => p.fila.visible && (!serv.get(p.pid) || serv.get(p.pid).version !== p.version)).length, 0) }; X.renderBar();
-      const sube = subidor(c, cli);
+      const sube = subidor(c, cli), antesOk = new Map(Ls.filter(e => e.h).map(e => [e, mesAlDia(e.B, e.h, c._url)]));
       let cliHecho = false;
       for (const e of L) {
         try {
@@ -631,9 +651,16 @@
           const at = new Date().toISOString(), l = [[e.B.key, e.h.comb], ['@mes:' + e.B.key, e.h.mes], ['@cli', e.h.cli]];
           if (X.envHuPoner) await X.envHuPoner(cli, c._url, l, at).catch(() => 0);   // in 'enviados' (D-372, D-418); what was sent stays sent if this browser can't write it
         } catch (err) {
-          if (uno || String(err.message || err).startsWith('cambiaste de tablero')) throw err;
+          if (uno || /^cambiaste de (tablero|cliente)/.test(String(err.message || err))) throw err;
           fallan.push([titulo(e.B), String(err.message || err)]);
         }
+      }
+      // a month sent for the first time takes the month before of the next one (it covers it): that one was at its web before and
+      // still is, only its count changes (B5, second review): its own print, the new one
+      if (hechos.length && X.envHuPoner) {
+        const l = [];
+        for (const e of Ls) { if (!e.h || hechos.includes(e) || !antesOk.get(e)) continue; const h2 = await huellas(e.P, cubierto(e, Ls, c._url)); if (h2.mes !== e.h.mes) l.push(['@mes:' + e.B.key, h2.mes]); }
+        if (l.length) await X.envHuPoner(cli, c._url, l).catch(() => 0);
       }
       olvidar(); st.error = ''; st.clave = B.key; st.cliente = cli;   // what was read is this client's (a count that follows doesn't read it again)
       st.servidor = await leerServidor(cli, B, B.contenido ? null : mesesCli(Ts)).catch(() => null); st.servMeses = st.servidor ? (B.contenido ? '*' : mesesCli(Ts).join(',')) : '';   // what the client sees now: the post's line can say it (D-355)
@@ -839,7 +866,7 @@
     if (r.nombre !== f.nombre || r.tipo !== f.tipo) l.push('nombre o tipo');
     if (X.webFecha(r.fecha) !== X.webFecha(f.fecha) || !!r.sin_hora !== !!f.sin_hora) l.push('fecha u hora');
     if (foto === true || (foto === null && r.version !== p.version && !l.some(x => x !== 'vuelve a verse'))) l.splice(l[0] === 'vuelve a verse' ? 2 : 1, 0, 'foto o encuadre');
-    if (r.estado !== f.estado) l.push('estado: ' + (ESTADO_TXT[f.estado] || f.estado));
+    if (veWeb(r.estado, r.fecha) !== veWeb(f.estado, f.fecha)) l.push('estado: ' + (ESTADO_TXT[f.estado] || f.estado));   // at its time, no change (D-419)
     if (r.orden !== f.orden && r.visible) l.push('orden en el feed');
     return l.length ? 'Cambió: ' + X.listaY(l) : 'Cambió';
   }
@@ -1169,12 +1196,12 @@
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
     _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); } },
     ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
-    _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); },
+    _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); clearTimeout(OJO.t); },
   };
   if (!document.documentElement.hasAttribute('data-movil')) listo().then(() => {   // the iPhone (D-267): no start of its own; it only reads and replies
     on(document, 'click', alClic, true);
     on(document, 'submit', alEnviarForm, true);
-    on(document, 'visibilitychange', () => { if (!document.hidden) { olvidar(); pedirRepaso(); leerConversacion().catch(() => null); leerRespuestas().catch(() => null); } });
+    on(document, 'visibilitychange', () => { if (!document.hidden) { st.servidor = null; st.servMeses = ''; st.extraOk = false; st.firma = ''; TAB.clear(); pedirRepaso(); leerConversacion().catch(() => null); leerRespuestas().catch(() => null); } });
     I().estilo('mesa-web-css', ESTILO);
     // Cada 3 s con la pestaña a la vista: si el tablero cambió, se vuelve a contar (solo huellas, sin imágenes).
     tic = setInterval(() => { if (!document.hidden && sb() && tablero()) repaso().catch(() => { /* st.error */ }); }, 3000);

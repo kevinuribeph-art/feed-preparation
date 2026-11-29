@@ -23251,7 +23251,7 @@
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
-  prueba('LI2', '«/.» crea una lista y «/-» un separador (D-283): el menú «/» con «.» ofrece «Lista» y con «-», solo «Separador»; el separador se guarda como «⸻» y se dibuja como una línea fina al escribir y al leer; «- » al principio sigue creando lista; «---» escrito a mano y «.» fuera del menú no convierten nada', async () => {
+  prueba('LI2', '«/.» crea una lista y «/-» un separador (D-283): el menú «/» con «.» ofrece «Lista» y con «-», solo «Separador»; el separador se guarda como «⸻» y se dibuja como una línea fina al escribir y al leer; «- » al principio sigue creando lista; «.» fuera del menú no convierte nada y un «---» que ya estaba en el texto se queda (al día a propósito: tecleado sí crea la barra, D-402)', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
@@ -23537,6 +23537,75 @@
         if (W.document.querySelector('#movil .hoja [data-desc="si"]')) { clicCara('#movil .hoja [data-desc="si"]'); await espera(450); }
       });
     } finally { await sinTareas(); }
+  });
+
+  // «---» crea la barra (D-402)
+  const xsEsBarra = (el, antes) => el.textContent.startsWith(antes + '⸻\n');
+  prueba('XA25', '«---» crea la barra (D-402, gana sobre «“---” fuera del menú no convierte» de D-283): solo, al principio de una línea, se convierte al tercer guion, con el cursor en una línea debajo, como «/-»; ⌘Z justo después devuelve los tres guiones y un segundo ⌘Z los quita; «- » sigue siendo la lista', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota('Plan');
+      await naEscribe(cn, '\n--'); igual(xsT(cn), 'Plan\n--', 'dos guiones ya convierten');
+      await naEscribe(cn, '-'); await espera(30);
+      ok(xsEsBarra(cn, 'Plan\n'), '«---» no crea la barra al tercer guion: ' + json(cn.textContent));
+      igual(xsCaret(cn), 7, 'el cursor no queda en la línea de debajo de la barra');
+      igual(ppCard().querySelectorAll('.pp-ecm.se').length, 1, 'la barra no se dibuja');
+      naCmdZ(cn); await espera(40);
+      igual([xsT(cn), xsCaret(cn)], ['Plan\n---', 8], '⌘Z justo después no devuelve los tres guiones');
+      igual(ppCard().querySelectorAll('.pp-ecm.se').length, 0, 'tras ⌘Z, sigue la barra');
+      naCmdZ(cn); await espera(40);
+      igual(xsT(cn), 'Plan', 'un segundo ⌘Z no quita los tres guiones');
+      // otra vez, y se escribe debajo; «- » sigue siendo la lista
+      await naEscribe(cn, '---'); await espera(20); await naEscribe(cn, '- uno');
+      ok(xsEsBarra(cn, 'Plan\n') && xsT(cn) === 'Plan\n⸻\n- uno', 'tras la barra, lo escrito: ' + json(cn.textContent));
+      igual(ppCard().querySelectorAll('.pp-ecm.vi').length, 1, '«- » ya no crea la lista');
+      ppTecla('Escape'); await espera(200);
+      const k = (await M.personal.tareas()).find(x => x.tipo === 'nota');
+      igual(k && k.txt.replace(/\n+$/, ''), 'Plan\n⸻\n- uno', 'lo guardado');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA26', '«---» solo convierte una línea con solo eso (D-402): también una raya y un guion («—-», «–-»: el sistema cambia a veces «--» por una raya); no dentro de una lista («- ---»), ni con más texto en la línea («a---», «--- x»), ni sangrado; un «---» que ya estaba en el texto se queda', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js');
+      const cn = await naNota();
+      for (const s of ['—-', '–-']) {
+        await xsPon(cn, 'Plan\n\nfin', 5); await naEscribe(cn, s); await espera(20);
+        ok(xsEsBarra(cn, 'Plan\n'), `«${s}» no crea la barra: ` + json(cn.textContent));
+        naCmdZ(cn); await espera(40); igual(xsT(cn), `Plan\n${s}\nfin`, `⌘Z tras «${s}» no lo devuelve`);
+      }
+      for (const [t0, x, s, t1] of [['Plan\n\nfin', 5, 'a---', 'Plan\na---\nfin'], ['Plan\n x\nfin', 5, '---', 'Plan\n--- x\nfin'], ['Plan\n- \nfin', 7, '---', 'Plan\n- ---\nfin'], ['Plan\n    \nfin', 9, '---', 'Plan\n    ---\nfin']]) {
+        await xsPon(cn, t0, x); await naEscribe(cn, s); await espera(20);
+        igual(xsT(cn), t1, `${json(t0)} con «${s}»`);
+      }
+      await xsPon(cn, 'Plan\n\nfin', 5); await naEscribe(cn, '---'); await espera(20); await naEscribe(cn, '-');   // un cuarto guion, ya en la línea de debajo
+      igual(xsT(cn), 'Plan\n⸻\n-\nfin', 'un cuarto guion');
+      await xsPon(cn, 'Plan\n---\nfin', 8); await espera(40);
+      igual(xsT(cn), 'Plan\n---\nfin', 'un «---» que ya estaba se convierte');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('XA27', '«---» en «Detalles» de una tarea y en el texto de una sesión (D-402): crea la barra al tercer guion y ⌘Z devuelve los guiones', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const dos = async (el, que) => {
+        await xsPon(el, 'Material\n\nluces', 9); await naEscribe(el, '---'); await espera(30);
+        ok(xsEsBarra(el, 'Material\n'), que + ': «---» no crea la barra: ' + json(el.textContent));
+        igual(xsCaret(el), 11, que + ': el cursor no queda debajo de la barra');
+        naCmdZ(el); await espera(40);
+        igual([xsT(el), xsCaret(el)], ['Material\n---\nluces', 12], que + ': ⌘Z');
+      };
+      const t = await M.personal.tarea({ txt: 'XA27 tarea', fecha: '2026-10-03' }); await M.personal.render();
+      await dos(await naDetalles(t), '«Detalles»');
+      ppTecla('Escape'); await espera(200);
+      const r = await M.sesiones._test.crear({ txt: 'XA27 sesión', clase: 'foto', fecha: '2026-11-20' });
+      await seAbrir(r.id); seDbl(seQ('[data-campo="ap:orden"]')); await espera(60);
+      const tx = seQ('[data-campo="ap:orden"]'); ok(tx.isContentEditable && tx._esc, 'el texto de la sesión no se escribe');
+      await dos(tx, 'el texto de una sesión');
+    } finally { paginaCerrada(); await sinTareas(); }
   });
 
 

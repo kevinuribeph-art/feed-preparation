@@ -45,10 +45,11 @@
     const k = m[2], tipo = k === '-' ? 'vi' : k.charAt(0) === '[' ? 'ca' : 'nu';
     return { ind: m[1].length, k, tipo, fin: m[0].length, hecha: tipo === 'ca' && /x/i.test(k), n: tipo === 'nu' ? parseInt(k, 10) : 0 };
   }
-  // a separator (D-283): a line with only «⸻» (U+2E3B, a dash nobody types by hand), made from «/-»; read and written, a thin
-  // line. Written, one rule (D-401): being on it. The caret on its line is on it (always at its
+  // a separator (D-283): a line with only «⸻» (U+2E3B, a dash nobody types by hand), made from «/-» or from «---» typed alone on
+  // its line (D-402); read and written, a thin line. Written, one rule (D-401): being on it. The caret on its line is on it (always at its
   // right, where it is drawn), its line in terracotta; ⌫ or Supr next to it only take the caret there, ⌫ or Supr on it take it away
   const SEP = '\u2E3B', esSep = t => t.trim() === SEP;
+  const RAYAS = /^(?:---|[\u2014\u2013]-)$/;   // «---» alone on its line, also «—-» or «–-» when the system made «--» a dash (D-402)
   function lineas(txt) { const L = []; let o = 0; for (const t of String(txt == null ? '' : txt).split('\n')) { L.push({ o, t, m: marca(t), se: esSep(t) }); o += t.length + 1; } return L; }
   const lineaEn = (L, x) => { let l = L[0]; for (const y of L) { if (y.o <= x) l = y; else break; } return l; };
   // the links: http(s) up to a space, without the punctuation that closes a sentence
@@ -346,6 +347,11 @@
         if (p.tipo === 'ca' && ctl.o.subtareas && ctl.o.alCasilla) { ctl.conv = null; queueMicrotask(() => { if (ACT.has(ctl)) aSubtarea(ctl, l, p); }); return; }   // after the edit that typed it (never one edit inside another)
       }
     }
+    // «---» alone at the start of a line: the separator at the third dash, as «/-» (D-402); not in a list nor with more on the line
+    if (e.inputType === 'insertText' && e.data === '-' && c && c.a === c.b) {
+      const t = texto(el), L = lineas(t), l = lineaEn(L, c.a);
+      if (RAYAS.test(l.t) && c.a === l.o + l.t.length) { queueMicrotask(() => { if (ACT.has(ctl) && texto(el) === t) aBarra(ctl, l.o, l.t); }); return; }   // after the edit that typed it (never one edit inside another)
+    }
     if (e.inputType === 'insertText' && e.data === '/' && c && c.a === c.b && !ctl.menu && ctl.o.comandos) {
       const t = texto(el), L = lineas(t), l = lineaEn(L, c.a - 1);
       if (/^ *$/.test(t.slice(l.o, c.a - 1))) abrirMenu(ctl, c.a - 1);
@@ -367,6 +373,19 @@
     };
     el.dispatchEvent(new Event('input', { bubbles: true }));   // the host saves the text without the line
     ctl.o.alCasilla({ txt: resto, hecha: p.hecha, deshacer: volver || deshacer });
+  }
+  // «---» typed (D-402): the separator on its line and the caret on a line under it, as «/-»; ⌘Z right after puts back the dashes as they were
+  // typed, a second one takes them away (as «/-»)
+  function aBarra(ctl, o, s) {
+    const el = ctl.el;
+    reemplazar(ctl, o, o + s.length, SEP + '\n');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    ctl.cmd = () => {
+      if (texto(el).slice(o, o + SEP.length + 1) !== SEP + '\n') return;
+      reemplazar(ctl, o, o + SEP.length + 1, s); poner(el, o + s.length);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    ctl.cmdQ = { a: o, b: o + s.length, s };
   }
   function antesInput(ctl, e) {
     if (e.inputType === 'historyUndo' && (ctl.conv || ctl.cmd || ctl.tras)) { e.preventDefault(); deshacerPropio(ctl); return; }
@@ -525,7 +544,7 @@
     lista: { t: 'Lista', m: '-', d: 'Empieza una lista', a: ['lista', 'vinetas', '.'] },   // «/.» (D-283; «-» is now the separator's)
     numerada: { t: 'Lista numerada', m: '1.', d: 'Empieza una lista numerada', a: ['lista numerada', 'numerada', 'numeros', '1.'] },
     casilla: { t: 'Casilla', m: '[]', d: 'Una casilla para tachar', a: ['casilla', '[]'] },
-    separador: { t: 'Separador', sep: true, d: 'Una línea para separar partes', a: ['separador', 'linea', '-'] }   // «/-», only from here (D-283)
+    separador: { t: 'Separador', sep: true, d: 'Una línea para separar partes', a: ['separador', 'linea', '-'] }   // «/-» (D-283), and «---» typed alone on its line (D-402)
   };
   const GRUPO = ['sesion', 'tarea', 'fecha'];
   let MENU = null;                              // the field whose menu is open

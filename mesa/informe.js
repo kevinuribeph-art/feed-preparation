@@ -7,7 +7,7 @@
 (function informeBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.1';   // 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
+  const VERSION = '1.2';   // 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
   const I = () => M._in, D = () => M._in.mes;
   if (M.informeUI && M.informeUI._off) { try { M.informeUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -69,7 +69,7 @@
   // each post's reach as columns in date order: one series in the neutral --barra, the best in the accent with its name and
   // figure written (emphasis); a title per column, the chart's aria-label and a table for screen readers (dataviz)
   function grafica(res, mes) {
-    const P = res.posts, n = P.length; if (!n) return '';
+    const sm = I().sinMes || (x => x), P = res.posts.map(p => (typeof p.nombre === 'string' && sm(p.nombre) !== p.nombre ? { ...p, nombre: sm(p.nombre) } : p)), n = P.length; if (!n) return '';   // never a post's month (D-415)
     const max = Math.max(1, ...P.map(p => p.alcance)), best = P.reduce((a, p, i) => p.alcance > P[a].alcance ? i : a, 0);
     const alto = v => v ? Math.max(2, v / max * 100) : 0;   // % of the plot; a post with reach shows at least 2 px
     // the best's label: centred over its column if it fits in the chart (320 px at least), else from the column's edge with

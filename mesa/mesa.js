@@ -209,7 +209,9 @@
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
   // this browser's (D-250)
-  const IDB_V = 33, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas'], DIARIO = 'diario', NUBE_ST = 'nube';
+  // IndexedDB 34 (4.68, D-415): no new store; a post's name may end in its month («… 1.1 ENE»), which a Mesa before can't renumber:
+  // a tab of the 4.67 or before stops here (D-060)
+  const IDB_V = 34, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -553,8 +555,39 @@
     const [y, mo] = m.split('-').map(Number); const n = MONTHS[mo - 1] || '';
     return short ? cap(n.slice(0, 3)) + ' ' + y : cap(n) + ' ' + y;
   }
+  // ---------- the month in a post's name (D-415) ----------
+  // From the cycle of 2027-01 on, a numbered name («… W.N») ends in the three letters of its cycle's month («X 1.1 ENE»). The
+  // Mesa puts it, never by hand: from the post's date, at every renaming and when a board is read to open it (conMesTablero), so
+  // that the month alone never is a change (no revision, nothing to write, no pending rename). A suffix given by hand (any case,
+  // three letters or the whole month) is corrected; before 2027 it goes. A collab (it carries its month) and a name without a
+  // number never change. The short name (cells, the client's web, «Cómo fue») never carries it.
+  const MES3 = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'], MES_DESDE = '2027-01';
+  const RX_MES = /^([\s\S]*\d+\.\d+)\s+(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\.?$/i;
+  const sinMes = nm => { const s = String(nm ?? ''), m = s.match(RX_MES); return m ? m[1] : s; };
+  function conMes(nm, ciclo, tipo) {   // ciclo: 'AAAA-MM' of the post's cycle
+    if (nm == null) return nm;
+    const s = String(nm), b = sinMes(s);
+    if (tipo === 'Collab Reel' || /^collab\b/i.test(b) || !/\d+\.\d+$/.test(b)) return s;
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(ciclo || '') && ciclo >= MES_DESDE ? `${b} ${MES3[+ciclo.slice(5, 7) - 1]}` : b;
+  }
+  const cicloDe = (iso, cd) => { const d = localDay(iso); return d ? cycleOfDay(d, cd) : null; };
+  // a post with the month of its date's cycle in its name and in its Notion name (by its Notion date); the same object if nothing changes
+  function conMesSlot(s, cd) {
+    if (!s) return s;
+    const n = s.date ? conMes(s.name, cicloDe(s.date, cd), s.type) : s.name, nd = s.notionDate ?? s.date;
+    const nn = s.notionName != null && nd ? conMes(s.notionName, cicloDe(nd, cd), s.notionType ?? s.type) : s.notionName;
+    return n === s.name && nn === s.notionName ? s : { ...s, name: n, ...(s.notionName != null ? { notionName: nn } : {}) };
+  }
+  // a saved board as it is read to open it (M.init, M.open, comoAbierto, crearMes) or to list it: its names with their month;
+  // the same object if nothing changes
+  function conMesTablero(b) {
+    if (!b || !Array.isArray(b.slots)) return b;
+    const cd = cdOf(b.cycleDay); let cambia = false;
+    const slots = b.slots.map(s => { const x = conMesSlot(s, cd); if (x !== s) cambia = true; return x; });
+    return cambia ? { ...b, slots } : b;
+  }
   function shortLabel(name, type) {
-    const n = String(name || '').trim();
+    const n = sinMes(String(name || '').trim());   // never its month (D-415)
     if (/collab/i.test(n)) { const m = n.match(/(\d+)\s*$/); return m ? 'Collab ' + m[1] : 'Collab'; }
     const m = n.match(/(\d+\.\d+)\s*$/);
     if (m) return (type === 'Reel' || type === 'Trial Reel' ? 'Reel ' : type === 'Carrusel' ? 'Carrusel ' : 'Foto ') + m[1];   // a Foto keeps its name, one page or several
@@ -753,7 +786,7 @@
   }
   const RX_N = /^([\s\S]*?)(\d+)\.(\d+)$/, RX_C = /^(COLLAB\b[\s\S]*?\s)(\p{L}+)(\s+)(\d+)$/iu;
   function nameKind(s) {   // how a post is numbered, from its Notion name (null = never renamed)
-    const nm = String(s.notionName ?? s.name ?? '');
+    const nm = sinMes(s.notionName ?? s.name ?? '');   // its number before its month (D-415)
     if (s.type === 'Collab Reel' || /^collab\b/i.test(nm)) { const m = nm.match(RX_C); return m && MONTHS.includes(m[2].toLowerCase()) ? { c: true, p: m[1], sep: m[3], n: +m[4] } : null; }
     const m = nm.match(RX_N); return m ? { c: false, p: m[1], n: +m[3] } : null;
   }
@@ -781,16 +814,24 @@
       out[s.id] = k.c ? `${k.p}${cap(MONTHS[+g.slice(5, 7) - 1])}${k.sep}${i + 1}` : `${k.p}${g.split('#')[1]}.${i + 1}`;
     });
     B.slots.forEach(s => { if (typeChg(s)) out[s.id] = reelName(out[s.id], isReel(s.type)); });
+    B.slots.forEach(s => { if (s.date) out[s.id] = conMes(out[s.id], cicloDe(s.date, cd), s.type); });   // the month of its cycle, last (D-415)
     return out;
   }
   // a type changed here: «X Reel 2.3» ↔ «X 2.3» (the Notion rule «CLIENTE [Reel] Semana.Nº»; a collab keeps its name)
   function reelName(nm, reel) {
-    const m = String(nm).match(RX_N); if (!m || /^collab\b/i.test(nm)) return nm;
+    const m = sinMes(nm).match(RX_N); if (!m || /^collab\b/i.test(nm)) return nm;   // without its month: computeNames puts it back (D-415)
     const has = /(^|\s)reel\s*$/i.test(m[1]); if (reel === has) return nm;
     const p = reel ? (m[1].trim() ? m[1].replace(/\s*$/, ' ') : '') + 'Reel ' : m[1].replace(/\s*reel\s*$/i, ' ').replace(/^\s+$/, '');
     return `${p}${m[2]}.${m[3]}`;
   }
-  function renumber(B = S, idx = IDX) { const nm = computeNames(B, idx); B.slots.forEach(s => { s.name = nm[s.id]; if (s.hold && !nameChg(s)) delete s.hold; }); }
+  function renumber(B = S, idx = IDX) {
+    const nm = computeNames(B, idx), cd = curCd(B);
+    B.slots.forEach(s => {
+      s.name = nm[s.id];
+      const nd = s.notionDate ?? s.date; if (s.notionName != null && nd) s.notionName = conMes(s.notionName, cicloDe(nd, cd), s.notionType ?? s.type);   // its month is no rename (D-415)
+      if (s.hold && !nameChg(s)) delete s.hold;
+    });
+  }
   // a pending rename that no pending date explains any more (its cause is already in Notion) must not get lost
   // (skip: ids of the posts whose change Notion overrode in init — their own renames go)
   function holdOrphans(skip, B = S) { const K = kinds(B), aff = affected(K, false, B), cd = curCd(B); B.slots.forEach(s => { if (!(skip && skip.has(s.id)) && nameChg(s) && K[s.id] && !aff.has(grpOf(K[s.id], s.date, cd))) s.hold = true; }); }
@@ -4143,7 +4184,7 @@ ${TK_FUENTES}
   // client's one history, done on its copy in memory and written as its own save writes it (its revisions, its collabs). The
   // copy shows it at once (vencidas); ⌘Z of it makes that month the open one.
   async function otrosTableros(B) {    // the client's other boards, earlier and later (pieza 3b), the newest month first
-    const all = ((await idbAll('boards')) || []).map(b => newest(b.key, b));
+    const all = ((await idbAll('boards')) || []).map(b => conMesTablero(newest(b.key, b)));   // their names with their month (D-415)
     return all.filter(b => b && b.key !== B.key && boardClient(b) === B.client && b.month)
       .sort((a, b) => String(b.month).localeCompare(String(a.month)));
   }
@@ -8369,7 +8410,7 @@ ${TK_FUENTES}
   // «como abierto» of a saved board: what MESA.open(key) would leave open, read without writing anything (IndexedDB, localStorage,
   // what this tab remembers of its writes) and without touching S; the client's tray only read. {S, PB, IDX, …} or {error}
   async function comoAbierto(key) {
-    const rec = newest(key, await idbGet('boards', key));
+    const rec = conMesTablero(newest(key, await idbGet('boards', key)));   // its names with their month (D-415)
     if (!rec) return { error: 'no existe' };
     const km = String(rec.key || key).match(/^(.+)-(\d{4}-\d{2})$/);
     const client = rec.client || (km ? km[1] : key), month = rec.month || (km ? km[2] : null), span = rec.span || 1, cd = cdOf(rec.cycleDay);
@@ -8583,7 +8624,7 @@ ${TK_FUENTES}
     const key = cfg.key && client === askedClient ? cfg.key : `${client}-${month}`;
     if (S && !MIRA) { try { await flushNow(); } catch (e) { /* ignore */ } }
     const bandeja = MIRA ? (((await idbGet('bandejas', client)) || {}).tray || []).slice() : await juntarBandeja(client);   // the client's tray, shared by all its months (D-041); to look, as it is saved
-    const saved = newest(key, await idbGet('boards', key)), old = saved || { slots: [], tray: [] };
+    const saved = conMesTablero(newest(key, await idbGet('boards', key))), old = saved || { slots: [], tray: [] };   // its names with their month: the month alone is no change (D-415)
     const recCarp = await idbGet('bandejas', client);   // its folders; those of the copy a reload left in localStorage, if newer (D-069)
     BASE_IDB.set(key, (saved && saved.savedAt) || null);   // the copy it starts from (with the cloud, always IndexedDB's)
     const cd = hasCd ? cdOf(cfg.cycleDay) : saved ? cdOf(saved.cycleDay) : cdOf(cl0.cycleDay);
@@ -8655,7 +8696,7 @@ ${TK_FUENTES}
     }
     if (S && !MIRA) { try { await flushNow(); } catch (e) { /* */ } }   // its linked slots reach the board being opened first
     if (!MIRA) await migrateLegacy();
-    const b = newest(key, await idbGet('boards', key));        // cfg (Notion values included) from the copy init uses
+    const b = conMesTablero(newest(key, await idbGet('boards', key)));        // cfg (Notion values included) from the copy init uses (its names with their month, D-415)
     if (!b) return 'no existe';
     const km = String(b.key || key).match(/^(.+)-(\d{4}-\d{2})$/);
     const client = b.client || (km ? km[1] : key), month = b.month || (km ? km[2] : null);
@@ -9333,11 +9374,11 @@ ${TK_FUENTES}
     // the board that already holds that month (one of 2 or 3 months too, D-318), else a new one from it
     const suyos = ((await idbAll('boards')) || []).filter(b => b && boardClient(b) === c.id && monthsOf(b.month, b.span || 1).includes(mes));
     const b0 = suyos.find(b => b.key === `${c.id}-${mes}`) || suyos.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0] || null;
-    const key = b0 ? b0.key : `${c.id}-${mes}`, saved = newest(key, b0 || await idbGet('boards', key));
+    const key = b0 ? b0.key : `${c.id}-${mes}`, saved = conMesTablero(newest(key, b0 || await idbGet('boards', key)));   // its names with their month (D-415)
     const cd = cdOf(saved ? saved.cycleDay : c.cycleDay), dentro = monthsOf(saved ? saved.month : mes, opts.meses != null ? +opts.meses : saved ? saved.span || 1 : 1);
     const prev = saved ? (saved.slots || []).map(s => ({ id: s.id, name: s.notionName ?? s.name, type: s.notionType ?? s.type, date: s.notionDate ?? s.date })) : [];
     const ya = new Set(prev.map(s => s.id)), problemas = [], nuevos = [];
-    const hay = (nom, d) => ((saved && saved.slots) || []).some(s => (s.name === nom || s.notionName === nom) && (s.date === d || s.notionDate === d));   // a second call with the same posts: refused, not doubled
+    const hay = (nom, d) => ((saved && saved.slots) || []).some(s => (sinMes(s.name) === sinMes(nom) || (s.notionName != null && sinMes(s.notionName) === sinMes(nom))) && (s.date === d || s.notionDate === d));   // with or without its month (D-415)   // a second call with the same posts: refused, not doubled
     if (!Array.isArray(publicaciones) || !publicaciones.length) problemas.push('publicaciones: una lista de {nombre, tipo, fecha}');
     else publicaciones.forEach((p, i) => {
       const nom = p && typeof p.nombre === 'string' ? p.nombre.trim() : '', f = p && typeof p.fecha === 'string' ? p.fecha.trim() : '', m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?$/.exec(f);
@@ -9496,7 +9537,7 @@ ${TK_FUENTES}
         }
         campanas.push({ ...c, entregables: es });
       }   // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":28,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+      const parts = ['{"format":"mesa-feed","v":29,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
         + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
@@ -9575,7 +9616,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28].includes(d.v)) return +d.v > 28 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29].includes(d.v)) return +d.v > 29 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -10701,6 +10742,7 @@ ${TK_FUENTES}
   };
   M._in = {
     movil: MOVIL_IN,   // the iPhone's core (D-267)
+    conMes, sinMes, conMesTablero,   // the month in a post's name (D-415)
     AYUDA_LOGO, copias: { abrir: abrirCopias, cerrar: () => cerrarCopias(false) },
     tema: { elegir: elegirTema, elegido: temaElegido, poner: ponerTema },   // the theme of the logo's menu (D-381)
     menu: menuMesa, menuCerrar,   // the mesa's right-click menus (D-282): calendario.js's too (D-285)   // the symbol's help and the copies' menu (D-263)

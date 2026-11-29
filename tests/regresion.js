@@ -28836,7 +28836,7 @@
         if (!el) { P.push('«+ Foto» no la añadió: capas ' + json(compDe(ed().i).els.map(e => e.t))); }
         else {
           const els = compDe(ed().i).els, jd = els.findIndex(e => e.t === 'diseno');
-          if (jd >= 0 && els.indexOf(el) < jd) P.push('la foto añadida quedó bajo la capa «Diseño»');
+          if (jd >= 0 && !el.dz && els.indexOf(el) < jd) P.push('la foto añadida quedó bajo la capa «Diseño»');   // la «Foto» del diseño, llena con «+ Foto», va abajo a propósito
           const ve = await hasta(async () => { if (ed().dzk) M.libre._dzVer(ed().i, true); await dibujado(); const sz = ed().sz; return xbAmarillo(pixel((el.x + el.w * 0.35) * sz.W, (el.y + el.h * 0.35) * sz.H)); }, 6000, 'verla').catch(() => false);
           if (!ve) { const sz = ed().sz; P.push(`la foto añadida no se ve en el lienzo (píxel ${pixel((el.x + el.w * 0.35) * sz.W, (el.y + el.h * 0.35) * sz.H).slice(0, 3)}; capas ${json(compDe(ed().i).els.map(e => e.t + (e.dz ? '·dz' : '')))})`); }
         }

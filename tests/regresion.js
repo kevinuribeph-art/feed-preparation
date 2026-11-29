@@ -28904,6 +28904,36 @@
     } finally { cli(false); M._in.closeDetail(); await limpiar(); }
   });
 
+  prueba('XA6', 'Clic derecho en toda la bandeja de la mesa, nunca el del navegador: su cabecera, la barra de tamaño, la ruta y un hueco dan el menú del hueco; una pestaña, el de su carpeta (sin «Abrir»: ya la abre un clic); la fija, el del hueco; la bandeja del editor sigue igual (D-399)', async () => {
+    W.localStorage.setItem('mesa-bandeja-plegada', '0');
+    await tablero([pub(1)]);
+    const [f] = await M.addFiles([await foto('xa6a.jpg')]);
+    const c = M.crearCarpeta('XA6 C').id; await espera(60);
+    const menu = el => { if (q('.cpmenu')) tecla('Escape', { en: D.activeElement || D.body }); const ev = new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 60, clientY: 200, view: W }); el.dispatchEvent(ev); const m = q('.cpmenu'); return { prevenido: ev.defaultPrevented, items: m ? [...m.querySelectorAll('button[data-a]')].map(b => b.dataset.a + (b.disabled ? '-' : '')) : null }; };
+    const hueco = ['pegar-', 'nueva', 'subir'];
+    try {
+      for (const [sel, que] of [['.side > .tray .trayhead', 'la cabecera'], ['.side > .tray .trayhead b', 'el título'], ['.side > .tray .ttam input', 'la barra de tamaño'], ['.side > .tray .tbody', 'un hueco']]) {
+        const el = await hasta(() => q(sel), 2000, que), r = menu(el);
+        ok(r.prevenido, `${que}: sale el menú del navegador`); igual(r.items, hueco, `${que}: no es el menú del hueco`);
+      }
+      // dentro de la carpeta: la ruta (← Volver) también
+      M._in.trayAbrir(c); await espera(80);
+      let r = menu(await hasta(() => q('.side > .tray .cpvolver'), 2000, 'la ruta'));
+      ok(r.prevenido, 'la ruta: sale el menú del navegador'); igual(r.items, hueco, 'la ruta: no es el menú del hueco');
+      // una pestaña de una carpeta: el de su carpeta, sin «Abrir»; la fija, el del hueco
+      M._in.trayAbrir(null); await espera(60); M._in.pestNueva(c); await espera(80);
+      const tab = await hasta(() => q('.side > .tray .cptab:not(.fija)'), 2000, 'la pestaña de la carpeta');
+      r = menu(tab); ok(r.prevenido, 'una pestaña: sale el menú del navegador');
+      igual(r.items, ['copiar', 'pegar-', 'borrar', 'nueva', 'subir'], 'una pestaña: no es el menú de su carpeta sin «Abrir»');
+      r = menu(q('.side > .tray .cptab.fija')); igual(r.items, hueco, 'la pestaña fija: no es el menú del hueco');
+      // una foto y una carpeta, como antes
+      M._in.trayAbrir(null); await espera(60); M._in.pestIr('fija'); await espera(60);
+      r = menu(await hasta(() => q(`.side > .tray .tcarpeta[data-id="${c}"]`), 2000, 'la carpeta'));
+      igual(r.items, ['abrir', 'pestana', 'copiar', 'pegar-', 'borrar', 'nueva', 'subir'], 'una carpeta: su menú cambió');
+      tecla('Escape', { en: D.activeElement || D.body }); await espera(30);
+    } finally { if (q('.cpmenu')) tecla('Escape', { en: D.activeElement || D.body }); await espera(30); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

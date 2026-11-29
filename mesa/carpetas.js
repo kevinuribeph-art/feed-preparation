@@ -236,7 +236,8 @@
     // in the mesa's tray, on what is chosen (or on an empty spot) with something chosen: «Descargar N fotos» first (D-281)
     const sel = I().trayLote(), enSel = t.id ? sel.carpetas.includes(t.id) : t.file ? sel.files.includes(t.file) : true;
     const nDl = t.mesa && enSel && (sel.files.length || sel.carpetas.length) && M.descargar && M.descargar.bandejaN ? M.descargar.bandejaN() : 0;
-    el.innerHTML = (nDl ? it('descargar', `Descargar ${nDl} ${nDl === 1 ? 'foto' : 'fotos'}`) + '<hr>' : '') + (c ? it('abrir', 'Abrir') + it('pestana', 'Abrir en una pestaña nueva') + '<hr>'
+    // on a tab, its folder's menu without «Abrir»: a click on the tab already opens it (D-201, D-399)
+    el.innerHTML = (nDl ? it('descargar', `Descargar ${nDl} ${nDl === 1 ? 'foto' : 'fotos'}`) + '<hr>' : '') + (c ? (t.pest ? '' : it('abrir', 'Abrir') + it('pestana', 'Abrir en una pestaña nueva') + '<hr>')
       + it('copiar', 'Copiar', true, '⌘C') + it('pegar', 'Pegar', pegable, '⌘V') + '<hr>'
       + it('borrar', 'Borrar carpeta…', !c.fija, '', c.fija ? `«${c.name}» no se puede borrar: sus fotos se quitan una a una` : '')
       : (copiable ? it('copiar', 'Copiar', true, '⌘C') : '') + it('pegar', 'Pegar', pegable, '⌘V')) + crear;
@@ -263,11 +264,15 @@
   }
   document.addEventListener('contextmenu', e => {
     if (!I() || !I().root || !e.target.closest) return;
-    const t = e.target.closest('.tcarpeta[data-id], .lb-tcarp[data-id]'), ph = !t && e.target.closest('.tray .titem[data-file], .lb-tray .lb-tph[data-f]'), hueco = !t && !ph && e.target.closest('.tray .tbody, .lb-tray');
     const mesa = !e.target.closest('.lb-tray') && !!e.target.closest('.side > .tray');   // the mesa's tray: its menu also creates and uploads (D-158)
+    // in the mesa's tray, never the browser's (D-399): its header, the size bar, the path and an empty spot give the hole's menu;
+    // a tab, its folder's (the fixed one at the root, the hole's)
+    const pe = mesa && e.target.closest('.cptab[data-pest]'), pc = pe && I().pestLista ? ((I().pestLista().find(p => p.id === pe.dataset.pest) || {}).carpeta || null) : null;
+    const t = !pe && e.target.closest('.tcarpeta[data-id], .lb-tcarp[data-id]'), ph = !pe && !t && e.target.closest('.tray .titem[data-file], .lb-tray .lb-tph[data-f]'), hueco = !t && !ph && (mesa || e.target.closest('.lb-tray'));
     if (!t && !ph && !(hueco && (mesa || pegaAlgo(I().trayCarpeta)))) return;   // elsewhere, and in the editor with nothing to paste on an empty spot: the browser's own
     e.preventDefault(); e.stopImmediatePropagation();
-    if (t) abrirMenu(e.clientX, e.clientY, t.dataset.id, { id: t.dataset.id, mesa });
+    if (pc && I().S && I().S.carpetas.some(q => q.id === pc)) abrirMenu(e.clientX, e.clientY, pc, { id: pc, mesa, pest: true });
+    else if (t) abrirMenu(e.clientX, e.clientY, t.dataset.id, { id: t.dataset.id, mesa });
     else abrirMenu(e.clientX, e.clientY, null, ph ? { file: ph.dataset.file || ph.dataset.f, mesa } : { mesa });
   }, true);
 

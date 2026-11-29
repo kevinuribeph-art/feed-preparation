@@ -331,7 +331,7 @@
       const tapa = el => { el.hidden = true; el.setAttribute('data-cmp-oc', ''); if (el.matches('.cmp-r, .cmp-q, .cmp-pl')) ocultas++; };
       for (let i = hijos.length - 1; i >= 0 && hijos[i].getBoundingClientRect().bottom > lim; i--) tapa(hijos[i]);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'cmp-mas'; b.dataset.pp = 'cmp-vermas'; b.dataset.k = l.dataset.fit;
-      l.appendChild(b);
+      b.textContent = `y ${Math.max(1, ocultas)} más`; l.appendChild(b);   // measured with its text
       for (let i = hijos.length - 1; i >= 0 && b.getBoundingClientRect().bottom > lim; i--) if (!hijos[i].hidden) tapa(hijos[i]);
       b.textContent = `y ${Math.max(1, ocultas)} más`;
     });
@@ -585,7 +585,7 @@
       + `<div class="cmp-fila" data-ng hidden><div><label for="ce-gn">Nombre del grupo</label><input id="ce-gn" type="text" maxlength="60" placeholder="Ej.: Preventa"></div><div><label for="ce-gh">Llega hasta</label><select id="ce-gh">${hitosOpt}</select></div></div>`
       + fechaHTML(c, x, 'ce') + (x ? `<label for="ce-e">Estado</label><select id="ce-e">${est}</select>` : '')
       + `<label for="ce-x">Lo que verá el cliente <span>(para aprobarlo)</span></label><textarea id="ce-x" maxlength="2200" rows="2" placeholder="Texto (opcional)">${esc(x ? x.texto : '')}</textarea>`
-      + `<input id="ce-l" type="url" maxlength="1000" placeholder="Enlace al vídeo (opcional, https://…)" value="${esc(x ? x.enlace : '')}">`;
+      + `<input id="ce-l" type="text" inputmode="url" maxlength="1000" placeholder="Enlace al vídeo (opcional, https://…)" value="${esc(x ? x.enlace : '')}">`;
     const f = dialogo('cmp-ent', x ? 'Entregable' : 'Nuevo entregable', cuerpo, x ? 'Guardar' : 'Añadir', async f => {
       const nombre = val(f, '#ce-n'); if (!nombre) return 'Ponle un nombre.';
       const cu = leerF(); if (!cu) return 'Mira su fecha: D, D−20, D+5 o una fecha fija.';
@@ -983,6 +983,7 @@
 #mesa .cmp-es.cmp-ok{background:var(--ok-soft);color:var(--ok)}
 #mesa .cmp-es.cmp-conf{background:var(--ty-ses);color:var(--ty-ses-ink)}
 #mesa .cmp-es.cmp-mute{background:var(--bg-2);color:var(--mute);font-weight:400}
+#mesa .pp-ep.cmp [data-cmp-oc]{display:none!important}   /* what doesn't fit: out, over its own display (A55-35) */
 #mesa .pp-ep.cmp .cmp-mas{flex:none;font-size:12.5px;font-weight:600;color:var(--acc-ink);padding:6px 2px 0;align-self:flex-start;border-radius:var(--r-xs)}
 #mesa .pp-ep.cmp .cmp-mas:hover{text-decoration:underline}
 #mesa .cmp-feed{flex:none;border-top:1px solid var(--line2);margin-top:auto;padding-top:9px}
@@ -1082,7 +1083,10 @@
 #mesa .cmp-dlg .cmp-seg2 input:focus-visible+span{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .cmp-dlg .cmp-ayuda{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 #mesa .cmp-dlg .cmp-chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin-top:12px;color:var(--ink-2);cursor:pointer}
-#mesa .cmp-dlg textarea{resize:vertical;min-height:56px}
+#mesa .cmp-dlg textarea{display:block;width:100%;box-sizing:border-box;min-height:56px;resize:vertical;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);padding:7px 12px;font:13px/1.45 var(--font);color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
+#mesa .cmp-dlg textarea:hover{border-color:var(--line-strong)}
+#mesa .cmp-dlg textarea:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
+#mesa .cmp-dlg textarea::placeholder{color:var(--mute)}
 #mesa .cmp-dlg #ce-l{margin-top:8px}
 #mesa .cmp-dlg .row .cmp-del{margin-right:auto}
 #mesa .cmp-hoja{display:flex;flex-direction:column;max-height:min(70vh,640px);overflow-y:auto;margin:4px -4px 0;padding:0 4px}
@@ -1090,7 +1094,9 @@
 #mesa .cmp-hoja .cmp-kx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa .cmp-hoja .cmp-f,#mesa .cmp-hoja .cmp-kg{font-size:12.5px;color:var(--mute)}
 #mesa .cmp-hoja svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round;flex:none}
-#mesa .cmp-hoja .cmp-rx{display:flex;align-items:center;gap:9px;flex:1;min-width:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+#mesa .cmp-hoja .cmp-rx{display:flex;align-items:center;gap:9px;flex:1;min-width:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left;padding:0;align-self:stretch}
+#mesa .cmp-hoja button{text-align:left}
+#mesa .cmp-hoja .cmp-ty{font-size:11.5px;line-height:18px}
 #mesa .cmp-hoja .cmp-ck{border:0;background:none;color:var(--line-strong);display:flex;padding:0}
 @media (max-width:1180px){
   #mesa .pp.pp-cmp-on:not([hidden]){display:block}

@@ -14103,6 +14103,26 @@
     } finally { await cnFin(); }
   });
 
+  prueba('CN9', '«y N más» en tres columnas (D-392): lo que no cabe en una lista se va de verdad (aunque su fila tenga su propio display) y «y N más», con su texto, cabe en ella y cuenta lo que se fue; lo abre entero en una hoja', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    const fr = $('mesa'), h0 = fr.style.height;
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); fr.style.height = '640px'; await espera(120);
+      await cnAbre(id); await M.personal.render(); await espera(120);
+      ok(W.innerWidth > 1180, 'la ventana de la batería no da tres columnas: ' + W.innerWidth);
+      const l = q('[data-fit="entregables"]'), b = l.querySelector('.cmp-mas');
+      ok(b, 'a 640 de alto no sale «y N más» en Entregables');
+      const fuera = [...l.querySelectorAll(':scope > [data-cmp-oc]')];
+      ok(fuera.length && fuera.every(x => W.getComputedStyle(x).display === 'none'), 'lo que no cabe sigue a la vista');
+      ok(b.getBoundingClientRect().bottom <= l.getBoundingClientRect().bottom + 0.5, '«y N más» no cabe en su lista');
+      const n = fuera.filter(x => x.matches('.cmp-r, .cmp-q, .cmp-pl')).length;
+      igual(b.textContent, `y ${n} más`, 'su cuenta');
+      b.click(); const h = await hasta(() => q('.detail[data-dlg="cmp-mas"] .cmp-hoja'), 2000, 'la hoja');
+      igual(h.querySelectorAll('.cmp-r, .cmp-pl').length, l.querySelectorAll(':scope > .cmp-r, :scope > .cmp-pl').length, 'la hoja no lo lleva entero');
+    } finally { fr.style.height = h0; await cnFin(); }
+  });
+
   // ---------- La hora de una tarea (D-384) ----------
   const hrCal = async nat => { const g = M.controles.gemelo(nat); ok(g, 'el campo de fecha no es el de la Mesa'); const i = g.querySelector('input'); i.focus(); i.click(); return hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de la fecha'); };
   const hrIn = pop => { const i = pop.querySelector('.mx-hin'); ok(i, 'el calendario no lleva la hora'); return i; };

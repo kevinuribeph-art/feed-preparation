@@ -2305,11 +2305,11 @@
 @media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}}
 #mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute)}
 #mesa .pp-hhl{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px}
-#mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}
+#mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) 22px auto;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}
 #mesa .pp-hhf:hover{background:var(--cx-hov)}
 #mesa .pp-hht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:line-through;color:var(--mute);cursor:pointer;outline:none}
 #mesa .pp-hht:focus-visible{border-radius:var(--r-xs);box-shadow:0 0 0 2px var(--focus)}
-#mesa .pp-hha{display:inline-flex}#mesa .pp-hha:empty{display:none}
+#mesa .pp-hha{display:inline-flex;justify-content:center}   /* its place kept without a client: the times line up */
 #mesa .pp-hhh{font-size:11.5px;color:var(--mute);white-space:nowrap}
 #mesa .pp-pt.hecha .pp-el.hecha .pp-et{color:var(--mute)}
 #mesa .pp-pt.hecha{--pp-tinta:var(--mute);--pp-marca:var(--mute);--pp-raya:var(--line);background:var(--panel-2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}

@@ -630,7 +630,12 @@
       [...mv.el.children].forEach((c, i) => { if (g.children[i] && getComputedStyle(c).display === 'none') g.children[i].style.display = 'none'; });
     }
     root.append(g); mv.ghost = g;
-    if (mv.lista) { M.personal.arrastre.zonas(mv.id); mv.el = root.querySelector(mv.sel) || mv.el; }   // the empty groups drawn: the row, as drawn again
+    if (mv.lista) {                            // the empty groups drawn: the row, as drawn again, stays under the pointer (the page scrolls by what they pushed it)
+      mv.dx = Math.min(mv.dx, 440);            // its copy is 480 px at most (personal.js): never far from the pointer
+      const y0 = mv.el.getBoundingClientRect().top, pg = mv.el.closest('.pp');
+      M.personal.arrastre.zonas(mv.id); mv.el = root.querySelector(mv.sel) || mv.el;
+      if (pg && mv.el.isConnected) { const s0 = pg.scrollTop; pg.scrollTop += mv.el.getBoundingClientRect().top - y0; mv.dS = pg.scrollTop - s0; mv.pg = pg; }
+    }
     mv.el.classList.add('cmoving'); root.classList.add('calmv');
     const sel = getSelection(), ae = document.activeElement;   // the text the press itself began to select goes (D-412)
     if (sel && sel.rangeCount && !sel.isCollapsed && root.contains(sel.anchorNode) && !(ae && ae.matches && ae.matches('input, textarea, [contenteditable]'))) sel.removeAllRanges();
@@ -671,6 +676,7 @@
     if (m.lista) {                             // the empty groups go; then what it does, where it was let go (D-412)
       const dz = day && day.dataset.dz, pt = e ? { x: e.clientX, y: e.clientY } : null;
       M.personal.arrastre.zonas(null); const el = I().root().querySelector(m.sel); if (el) el.classList.remove('cmoving');
+      if (m.dS && m.pg) m.pg.scrollTop -= m.dS;   // back to where it was, without the empty groups
       if (dz) M.personal.arrastre.soltar(m.id, dz, pt);
     } else if (day) soltar(m, day.dataset.day, day);
     if (later) { later = false; render(); }

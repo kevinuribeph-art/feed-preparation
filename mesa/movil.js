@@ -1246,7 +1246,7 @@
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', 'Se crean en el escritorio.'));
     const [vn, vh] = notasConOps(v.notas, v.hechas), vt = v.tareas.filter(dzFuera), nT = vt.filter(x => !x.hecha).length;   // lo que se está guardando, ya donde va (D-388)
     const fila2 = x => tareaHTML(x, { sin: v.id, fecha: true });
-    html += sec('Tareas', nT, (vt.length ? `<div class="lista">${vt.map(fila2).join('')}</div>` : vacio('Sin tareas', '')) + hhoyHTML(v.hechasHoy || [], ESP_HH, 'esphhoy', fila2));
+    html += sec('Tareas', nT, (vt.length ? `<div class="lista">${vt.map(fila2).join('')}</div>` : vacio('Sin tareas', '')) + hhoyHTML((v.hechasHoy || []).filter(dzFuera), ESP_HH, 'esphhoy', fila2));
     const hechas = vh.length ? `<button type="button" class="mv-hechas" data-a="esphechas" aria-expanded="${ESP_H}">${ic(ESP_H ? 'abajo' : 'der')}Hechas <span class="num">${vh.length}</span></button>${ESP_H ? `<div class="lista">${vh.map(fila2).join('')}</div>` : ''}` : '';
     html += sec('Notas', vn.length, (vn.length ? `<div class="lista">${vn.map(fila2).join('')}</div>` : vacio('Sin notas', '')) + hechas);
     const cb = v.cobros, fac = f => `<div class="fila inf mv-fac"><span class="tx"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'cobrada' ? '' : 'acc'}">${esc(f.estadoTxt)}</span></span></span></div>`;

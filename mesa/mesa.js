@@ -8823,7 +8823,7 @@ ${TK_FUENTES}
       if (op.campo === 'notaHecha') return r && r.tipo === 'nota' ? { v: { hecha: !!r.hecha } } : { error: 'no existe' };
       return { v: r ? { existe: true } : (op.campo === 'tareaDevolver' ? { existe: false } : null) };
     }
-    if (op && op.campo === 'tarea') { const r = M.personal ? await M.personal.valor(op.slot) : null; return r ? { v: { hecha: !!r.hecha } } : { error: 'no existe' }; }
+    if (op && op.campo === 'tarea') { const r = M.personal ? await M.personal.valor(op.slot) : null; return r && r.tipo !== 'nota' ? { v: { hecha: !!r.hecha } } : { error: 'no existe' }; }   // a task passed to a note meanwhile (D-413): no longer the one the phone saw
     if (op && S_CAMPO[op.campo]) { if (!M.sesiones || !M.sesiones.movil) return { error: 'sin sesiones' }; return M.sesiones.movil.campo(op.slot, S_CAMPO[op.campo], op.valor); }
     if (op && T_CAMPO[op.campo]) {
       if (!M.personal || !M.personal.campo) return { error: 'sin tareas' };
@@ -8890,7 +8890,7 @@ ${TK_FUENTES}
     }
     if (op && (op.campo === 'tarea' || op.campo === 'tareaNueva')) {   // a task or a note (personal.js, D-180): its own store, written at once
       if (!M.personal) return { error: 'sin tareas' };
-      if (op.campo === 'tarea') { if (!(await M.personal.valor(op.slot))) return { error: 'no existe' }; return (await M.personal.hecha(op.slot, !!(op.valor && op.valor.hecha))) ? { ok: true, avisos: [] } : { error: locked ? 'sin turno' : 'no se pudo marcar' }; }   // read again first: never over what the Mac changed in it; the Mesa gone meanwhile is «sin turno» (review of lot 4, point 6)
+      if (op.campo === 'tarea') { const r0 = await M.personal.valor(op.slot); if (!r0 || r0.tipo === 'nota') return { error: 'no existe' }; return (await M.personal.hecha(op.slot, !!(op.valor && op.valor.hecha))) ? { ok: true, avisos: [] } : { error: locked ? 'sin turno' : 'no se pudo marcar' }; }   // read again first: never over what the Mac changed in it; the Mesa gone meanwhile is «sin turno» (review of lot 4, point 6)
       const o = op.valor || {};
       if (o.id != null && !(typeof o.id === 'string' && /^(tk|nt)[a-z0-9]{6,24}$/.test(o.id))) return { error: 'id de tarea no válido' };
       const r = await M.personal.tarea({ txt: o.txt, tipo: o.tipo === 'nota' ? 'nota' : 'tarea', ...(o.id ? { id: o.id } : {}), ...(o.fecha ? { fecha: o.fecha } : {}), ...(o.cliente ? { cliente: o.cliente } : {}) });   // its id comes with the operation: done twice, it is made once

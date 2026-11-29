@@ -29868,6 +29868,90 @@
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
+  prueba('XC8', 'Arreglos de la revisión funcional del lote 3 (D-411, D-412): con «Hechas hoy» abierta, la casilla de otra fila marca a la primera y la ventana se cierra; un arrastre la cierra y su Esc lo cancela; una vencida marcada se queda su momento en «Se ha pasado»; con «Todas», marcada en Avisos también espera; en la página de un esporádico el contador no cuenta sus sesiones; al desmarcar en la ventana el foco sigue en ella', async () => {
+    relojEn('2026-11-10T10:00:00+01:00');
+    try {
+      await tablero([pub(1, 'Foto', 20)]); await sinTareas();
+      const a = await M.personal.tarea({ txt: 'Hecha XC8', fecha: '2026-11-10' }); await M.personal.hecha(a.id);
+      const b = await M.personal.tarea({ txt: 'Otra hecha XC8', fecha: '2026-11-10' }); await M.personal.hecha(b.id);
+      const c = await M.personal.tarea({ txt: 'Por marcar XC8', fecha: '2026-11-10' });
+      const v = await M.personal.tarea({ txt: 'Vencida XC8', fecha: '2026-11-04' });
+      await taAbrir();
+      // la casilla de otra fila con la ventana abierta
+      xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana');
+      taFila(c.id).querySelector('.pp-ck').click(); await espera(150);
+      ok((await caRec(c.id)).hecha && !q('.pp-tareas .pp-hh'), 'con la ventana abierta, la casilla no marca o la ventana sigue');
+      ppTecla('z', { metaKey: true }); await hasta(async () => !(await caRec(c.id)).hecha, 3000, '⌘Z tras esa casilla');
+      // un arrastre la cierra; su Esc lo cancela
+      await M.personal.render(); xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana otra vez');
+      const f0 = (await caRec(c.id)).fecha;
+      const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${c.id}"]`, 'man', { esc: true });
+      ok(m.zonas.includes('man') && !q('.pp-tareas .pp-hh'), 'el arrastre no cierra la ventana');
+      igual((await caRec(c.id)).fecha, f0, 'Esc con la ventana abierta no cancela el arrastre');
+      // la vencida, su momento en «Se ha pasado»
+      await M.personal.render(); taFila(v.id).querySelector('.pp-ck').click(); await espera(300);
+      igual(taDonde(v.id), 'pasado', 'marcada, la vencida salta de grupo en su momento');
+      await hasta(() => !taFila(v.id), 2600, 'la vencida no se va');
+      // al desmarcar en la ventana, el foco sigue en ella
+      xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana');
+      q(`.pp-tareas .pp-hh [data-tid="${a.id}"] .pp-ck`).click(); await espera(150);
+      ok(D.activeElement && D.activeElement.closest && D.activeElement.closest('.pp-hhw'), 'al desmarcar, el foco se pierde: ' + (D.activeElement && D.activeElement.className));
+      tecla('Escape'); await espera(60);
+      // con «Todas», marcada en Avisos espera su momento
+      await M.personal.set({ avTareas: true, ttodas: true }); await M.personal.render();
+      q(`.pp-avisos .pp-av[data-tid="${a.id}"] .pp-ck`).click(); await espera(350);
+      ok(q(`.pp-avisos .pp-av[data-tid="${a.id}"]`), 'con «Todas», en Avisos no espera su momento');
+      await espera(1600); await M.personal.set({ avTareas: false, ttodas: false }); await M.personal.render();
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false, avTareas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('XC10', 'Arreglo de la revisión del lote 3 (D-413): la «Hecha» del iPhone sobre una tarea que el Mac pasó a nota mientras tanto no la marca: «no existe»', async () => {
+    await tableroMovil(); await sinTareas();
+    try {
+      const t = await M.personal.tarea({ txt: 'Pasará a nota XC10', fecha: '2026-11-05' });
+      ok(await M.personal.arrastre.soltar(t.id, 'notas'), 'no pasó a nota'); igual((await M._in.idbGet('tareas', t.id)).tipo, 'nota', 'su tipo');
+      await enMovil(async () => {
+        M._in.movil.turno(true);
+        igual(await M._in.movil.valor({ campo: 'tarea', slot: t.id }), { error: 'no existe' }, 'el iPhone la ve como tarea');
+        igual(await M._in.movil.operar({ campo: 'tarea', slot: t.id, valor: { hecha: true } }), { error: 'no existe' }, 'la «Hecha» del iPhone marcó una nota');
+        ok(!(await M._in.idbGet('tareas', t.id)).hecha, 'la nota quedó hecha');
+      });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('XC9', 'Arreglos de la revisión del lote 3 (D-411 a D-413): en la página de un esporádico «Hechas hoy» cuenta sus tareas, no sus sesiones; la ventana va fija bajo su contador y cabe en pantalla; ida y vuelta nota ↔ tarea con casillas en los detalles, igual; la copia de una nota va fija; al pasar sobre «Hoy» no se marca «Mañana»; las filas no responden al ratón mientras dura', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e } = await epCliente('xc9esp', 'Esporádico XC9', { sinCobro: true });
+      const h = await M.personal.tarea({ txt: 'Hecha hoy XC9', fecha: '2026-11-19', cliente: e.id }); await M.personal.hecha(h.id);
+      const s = await M.sesiones._test.crear({ txt: 'Sesión XC9', clase: 'foto', fecha: '2026-11-19', hora: '09:00', cliente: e.id }); await M.personal.hecha(s.id);
+      q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
+      q(`[data-pp="esp"][data-id="${e.id}"]`).click(); await hasta(() => q(`.pp .pp-ep[data-esp="${e.id}"]`), 3000, 'su página');
+      igual(xcNum('.pp-ep-tn'), 1, 'su contador cuenta su sesión');
+      xcCont('.pp-ep-tn').click(); const w = await hasta(() => q('.pp-ep-tn .pp-hh'), 2000, 'su ventana');
+      const cs = W.getComputedStyle(w), rw = w.getBoundingClientRect(), rb = xcCont('.pp-ep-tn').getBoundingClientRect();
+      ok(cs.position === 'fixed' && rw.left >= 0 && rw.right <= W.innerWidth && rw.top >= rb.bottom, 'la ventana no va fija bajo su contador o se sale: ' + json([cs.position, rw.left, rw.right, W.innerWidth]));
+      tecla('Escape'); await espera(40);
+      M.personal._p.salirEsp(false); await M.personal.render(); await espera(40);
+      // ida y vuelta, con casillas en los detalles
+      const t = await M.personal.tarea({ txt: 'Ida y vuelta XC9', fecha: '2026-11-20' });
+      const r0 = await caRec(t.id); await M._in.idbPut('tareas', t.id, { ...r0, detalles: 'Luz\n[] Comprar pilas', subtareas: [{ id: 'stxc9a', txt: 'Cargar' }] }); M.personal._test.olvidar();
+      await taAbrir();
+      const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${t.id}"]`, 'hoy');
+      ok(!q('.pp-tareas .pp-tman.pp-dropd') && /pp-dropd/.test(m.marca || ''), 'sobre «Hoy» se marca también «Mañana» o no se marca «Hoy»');
+      await xcArrastra(`.pp-tareas .pp-tk[data-tid="${t.id}"]`, 'notas');
+      let r = await caRec(t.id); igual(r.txt, 'Ida y vuelta XC9\nLuz\n[] Comprar pilas\n\n[] Cargar', 'la nota');
+      // la copia de una nota, fija; las filas, sin ratón
+      const pt = await hasta(() => q(`.pp-tareas .pp-pn [data-nid="${t.id}"]`), 2000, 'la nota');
+      const rp = pt.getBoundingClientRect(); puntero('pointerdown', pt, rp.left + 20, rp.top + 20); puntero('pointermove', D, rp.left + 30, rp.top + 32); await espera(80);
+      const g = q('.cghost'), fila = q('.pp-tareas .pp-tk');
+      ok(g && W.getComputedStyle(g).position === 'fixed' && (!fila || W.getComputedStyle(fila).pointerEvents === 'none'), 'la copia de la nota no va fija o las filas responden: ' + json([g && W.getComputedStyle(g).position, fila && W.getComputedStyle(fila).pointerEvents]));
+      const z = q('.pp-tareas [data-dz="hoy"]'), rz = z.getBoundingClientRect(); puntero('pointermove', D, rz.left + 40, rz.top + 8); puntero('pointerup', D, rz.left + 40, rz.top + 8); await espera(200);
+      r = await caRec(t.id); ok(r.tipo === 'tarea' && r.detalles === 'Luz\n[] Comprar pilas' && (r.subtareas || []).map(x => x.txt).join() === 'Cargar', 'de vuelta no queda igual: ' + json(r));
+    } finally { await epFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

@@ -1610,7 +1610,7 @@
 #mesa .pp-ep-side{min-height:0;background:none}#mesa .pp-ep .pp-ep-side,#mesa.hv-on .pp-ep .pp-ep-side{flex:none}   /* never the board's stories' column (historias.js) */#mesa .pp-ep .pp-ep-side>.cal:not(.fold){flex:1 1 auto;height:100%;min-height:0;border-top:0;border-radius:var(--r-lg)}   /* over the calendar's own narrow rule (42vh) */
 #mesa .pp-ep-side>.cal .calhead{padding:12px 12px 4px 18px}
 #mesa .pp-ep h2.pp-ep-h{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:17px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}
-#mesa .pp-ep-hr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}#mesa .pp-ep .pp-ep-hr h2.pp-ep-h{margin:0}   /* its Tareas with «Hechas hoy · N» on the right (D-411) */
+#mesa .pp-ep-hr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}#mesa .pp-ep .pp-ep-hr h2.pp-ep-h{margin:0}#mesa .pp-ep-hr .pp-hhb{margin:-4px 0}   /* the count doesn't make its head taller */   /* its Tareas with «Hechas hoy · N» on the right (D-411) */
 #mesa .pp-ep-h>span:not(.co-ivw){font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
 #mesa .pp-ep h2.pp-ep-h2{margin-top:22px}#mesa .pp-ep-vpg h2.co-vh{margin:0 0 12px}   /* «Tus pagos» of its «Vista cliente» keeps its margin over .pp's (D-378) */
 #mesa .pp-ep h3.pp-ep-sub{margin:0;padding:4px 0}#mesa .pp-ep-gr + .pp-ep-gr{margin-top:14px}

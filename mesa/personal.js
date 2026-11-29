@@ -517,7 +517,7 @@
   // What was done today (D-411): a task or a session marked today leaves the Lista and Avisos (with «Todas», it stays struck out
   // in its place) for «Hechas hoy · N», a count in the head of Tareas that opens them. Checked in its row, it stays struck out a
   // moment and goes (SALE: those going, by id). The iPhone's list and a sporadic client's page, the same (the core's)
-  const SALE = new Map(), SALE_MS = 1000;
+  const SALE = new Map(), SALE_MS = 1000;   // id → {t: its timer, g: the group it was checked in, where it stays meanwhile}
   const sigueHoy = (k, hoy) => !hechaHoy(k, hoy) || SALE.has(k.id);   // still in its row: not done today, or just checked
   const hechasHoy = (hoy, cli) => enLista().filter(k => hechaHoy(k, hoy) && (!cli || conCli(k, cli))).sort((a, b) => String(b.hecha).localeCompare(String(a.hecha)));
   const RANGO = { sem: ['1 semana', '1S'], '1m': ['1 mes', '1M'], '2m': ['2 meses', '2M'], '3m': ['3 meses', '3M'] };
@@ -586,7 +586,7 @@
       barra = `<span class="pp-tsw"><div class="seg pp-rg" role="group" aria-label="Hasta dónde">${Object.keys(RANGO).map(k => `<button type="button" class="${st.alcance === k ? 'on' : ''}" data-pp="alcance" data-r="${k}" aria-pressed="${st.alcance === k}" title="${RANGO[k][0]} atrás y adelante">${RANGO[k][1]}</button>`).join('')}</div>${sw}</span>`;
       // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante» up to the
       // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
-      const G = { pasado: [], hoy: [], man: [], despues: [] }; lf.forEach(k => (G[grupoT(k, hoy)] || G.despues).push(k));
+      const G = { pasado: [], hoy: [], man: [], despues: [] }; lf.forEach(k => (G[(SALE.get(k.id) || {}).g || grupoT(k, hoy)] || G.despues).push(k));   // just checked: in its group of before, a moment (D-411)
       const sinH = a => a.filter(k => !k.hecha).length, filas = (a, g) => a.map(k => linea(k, g)).join('');
       // dragging a row or a note of the page's Lista (D-412): each group is where it goes, and while dragging the empty ones are
       // drawn too (Hoy, Mañana, Más adelante, Sin fecha and Notas), each with an empty dashed place
@@ -594,13 +594,13 @@
       const grupo = (c, t, n, cuerpo, z) => `<section class="pp-tgr" data-tg="${c}"${z ? dz(c) : ''}><h3 class="pp-gt pp-tgt">${t}${n == null ? '' : ` <span>${n}</span>`}</h3><div class="pp-lista">${cuerpo}</div></section>`;
       const manC = G.man.length ? `<p class="pp-sub pp-tsub">Mañana <span>${sinH(G.man)}</span></p>${filas(G.man, 'man')}` : arr ? `<p class="pp-sub pp-tsub">Mañana</p>${vacio}` : '';
       izq = (G.pasado.length ? grupo('pasado', 'Se ha pasado', sinH(G.pasado), filas(G.pasado, 'pasado')) : '')
-        + (G.hoy.length || G.man.length || arr ? grupo('hoy', 'Hoy', G.hoy.length ? sinH(G.hoy) : null, (G.hoy.length ? filas(G.hoy, 'hoy') : arr ? vacio : '<p class="pp-nada">Nada para hoy</p>') + (manC ? `<div class="pp-tman"${dz('man')}>${manC}</div>` : ''), true) : '')
+        + (G.hoy.length || G.man.length || arr ? `<section class="pp-tgr" data-tg="hoy"><div class="pp-thoy"${dz('hoy')}><h3 class="pp-gt pp-tgt">Hoy${G.hoy.length ? ` <span>${sinH(G.hoy)}</span>` : ''}</h3><div class="pp-lista">${G.hoy.length ? filas(G.hoy, 'hoy') : arr ? vacio : '<p class="pp-nada">Nada para hoy</p>'}</div></div>${manC ? `<div class="pp-tman"${dz('man')}>${manC}</div>` : ''}</section>` : '')   // «Hoy» and «Mañana», each its own place to drop (review of lot 3)
         + (G.despues.length || arr ? grupo('despues', 'Más adelante', G.despues.length ? sinH(G.despues) : null, G.despues.length ? filas(G.despues, 'despues') : vacio, true) : '')
         || `<p class="pp-orden">${l.some(k => k.fecha) ? 'Nada con fecha aquí' : 'Ninguna con fecha'}</p>`;
       const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || (hechaHoy(k, hoy) && SALE.has(k.id)))));
       if (sinV.length) der = `<div class="pp-sinf"${dz('sinfecha')}><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
-      else if (arr) izq += grupo('sinfecha', 'Sin fecha', null, vacio, true);   // no column of its own: last, so nothing above moves
-      if (arr && !vivos().some(n => n.tipo === 'nota' && (st.tcli ? n.cliente === st.tcli : !n.cliente))) izq += grupo('notas', 'Notas', null, vacio, true);   // no notes in sight: last too
+      else if (arr) izq += `<div class="pp-dzs"${dz('sinfecha')}><p class="pp-sub">Sin fecha</p>${vacio}</div>`;   // no column of its own: last, so nothing above moves; its label as in its column
+      if (arr && !vivos().some(n => n.tipo === 'nota' && (st.tcli ? n.cliente === st.tcli : !n.cliente))) izq += `<div class="pp-dzs"${dz('notas')}><p class="pp-sub">Notas</p>${vacio}</div>`;   // no notes in sight: last too
     } else {
       DIA_V.clear();   // only the days of this drawing
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
@@ -701,7 +701,7 @@
     const cls = !rail ? ' sin-rail' : !izq.length ? ' solo-rail' : '';
     return `<div class="pp-in${cls}"><div class="pp-top">${cifras(R)}${periodo(R)}</div>`
       + `<div class="pp-izq">${arriba.length ? `<div class="pp-tabs">${arriba.map(x => `<section class="pp-plg fold" data-panel="${x.k}">${cabPlg(x.k, x.t, x.n, true)}</section>`).join('')}</div>` : ''}`
-      + izq.map(x => `<section class="${x.cls} pp-plg" data-panel="${x.k}"><div class="pp-phr"><span class="pp-phl"><h2 class="pp-ph">${cabPlg(x.k, x.t, x.sinN ? 0 : x.n, false)}</h2>${x.tras ? x.tras() : ''}</span>${x.medio ? x.medio() : ''}${x.extra()}</div>${x.html()}</section>`).join('') + `</div>`
+      + izq.map(x => { const h = x.html(); return `<section class="${x.cls} pp-plg" data-panel="${x.k}"><div class="pp-phr"><span class="pp-phl"><h2 class="pp-ph">${cabPlg(x.k, x.t, x.sinN ? 0 : x.n, false)}</h2>${x.tras ? x.tras() : ''}</span>${x.medio ? x.medio() : ''}${x.extra()}</div>${h}</section>`; }).join('') + `</div>`   // its body first: Tareas' may let go of a filter its head counts by (review of lot 3)
       + (rail ? `<aside class="pp-rail"><div class="pp-avisos pp-plg" data-panel="avisos"><div class="pp-phr"><h2 class="pp-ph">${cabPlg('avisos', 'Avisos', nAv, false)}</h2><label class="sw pp-sw"><input type="checkbox" data-pp="avtareas"${st.avTareas ? ' checked' : ''}> Tareas</label></div><div class="pp-grupos">${avisos(R)}</div></div></aside>` : '') + `</div>`;
   }
 
@@ -735,6 +735,7 @@
     if (n && ES() && ES().enCampo) ES().enCampo(n, { comandos: () => (EXT.sesion && EXT.sesion.nueva ? ['sesion'] : []), alComando: (k, ctx) => comando(k, ctx, 'nueva') });
     if (clave) { const b = page.querySelector(clave); if (b) { b.focus({ preventScroll: true }); if (sel && b === n) b.setSelectionRange(sel[0], sel[1]); } }
     page.scrollTop = y;
+    hhColocar();   // «Hechas hoy», under its count (D-411)
     pintarCard();
   }
   async function refrescar() {
@@ -834,7 +835,7 @@
     const venc = !k.hecha && !!k.fecha && ultDia(k) < hoy, g = grupoT(k, hoy), n = (k.subtareas || []).length;
     return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
       clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc, grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
-      fotos: (k.fotos || []).length, creada: k.creada || null };
+      fotos: k.tipo === 'nota' ? 0 : (k.fotos || []).length, creada: k.creada || null };   // a note keeps a task's photos without showing them (D-413)
   }
   const ORD_MV = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
   const ordenMovil = (a, b) => ORD_MV[a.grupo] - ORD_MV[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || ''));
@@ -968,16 +969,20 @@
   const MARCA_L = /^(?:[-•]\s+|\d{1,3}[.)]\s+|\[[xX ]?\]\s+)/;   // a line's mark of the notes' writing (escritura.js)
   function aNota(x) {
     const l = [String(x.txt || '').trim()], d = String(x.detalles || '').replace(/^\s*\n|\s+$/g, '');
+    const subs = (x.subtareas || []).filter(y => String(y.txt || '').trim());
     if (d) l.push(d);
-    for (const y of x.subtareas || []) l.push((y.hecha ? '[x] ' : '[] ') + String(y.txt || '').trim());
+    if (d && subs.length && /^\[[xX ]?\]\s/.test(d.split('\n').pop())) l.push('');   // details ending in checkboxes: a blank line before the subtasks, so they come back as they were
+    for (const y of subs) l.push((y.hecha ? '[x] ' : '[] ') + String(y.txt).trim());
     x.tipo = 'nota'; x.txt = l.join('\n');
     for (const c of ['fecha', 'hora', 'fin', 'detalles', 'subtareas', 'hecha']) delete x[c];
     return x;
   }
   function aTarea(x) {
-    const L = String(x.txt || '').split('\n'), i = L.findIndex(t => t.trim()), det = [], subs = [];
-    for (const t of L.slice(i + 1)) { const m = /^\[([xX ]?)\]\s+(.*\S)\s*$/.exec(t); if (m) subs.push({ id: nuevoId('st'), txt: m[2], ...(m[1].trim() ? { hecha: true } : {}) }); else det.push(t); }
-    const d = det.join('\n').replace(/^\s*\n|\s+$/g, '');
+    const L = String(x.txt || '').split('\n'), i = L.findIndex(t => t.trim()), resto = i < 0 ? [] : L.slice(i + 1), CAS = /^\[([xX ]?)\]\s+(.*\S)\s*$/;
+    while (resto.length && !resto[resto.length - 1].trim()) resto.pop();
+    let j = resto.length; while (j > 0 && CAS.test(resto[j - 1])) j--;   // the last block of checkboxes (without indent): its subtasks; the rest, its details
+    const subs = resto.slice(j).map(t => { const m = CAS.exec(t); return { id: nuevoId('st'), txt: m[2], ...(m[1].trim() ? { hecha: true } : {}) }; });
+    const d = resto.slice(0, j).join('\n').replace(/^\s*\n|\s+$/g, '');
     x.tipo = 'tarea'; x.txt = (i < 0 ? '' : L[i].trim().replace(MARCA_L, '').trim()) || 'Nota'; delete x.hecha;
     if (d) x.detalles = d; else delete x.detalles;
     if (subs.length) x.subtareas = subs; else delete x.subtareas;
@@ -993,7 +998,7 @@
     if (st.on) pintar();
     if (M.web && M.web.tocado) M.web.tocado();   // one its sporadic client sees counts as a change not sent to its web
     // a note with a client only shows with that client's filter: said, so it doesn't seem lost
-    if (dz === 'notas' && x.cliente && st.tcli !== x.cliente) I().toast(`«${String(r.txt || '').slice(0, 40)}» es ahora una nota de ${nombreC(x.cliente)}. ⌘Z la devuelve.`, { ms: 6000 });
+    if (dz === 'notas' && x.cliente && st.tcli !== x.cliente) I().toast(`«${String(r.txt || '').slice(0, 40)}» es ahora una nota de ${(cliDe(x.cliente) || { name: '' }).name}. ⌘Z la devuelve.`, { ms: 6000 });
     return copia(x);
   }
   async function soltarZona(id, dz, pt) {
@@ -1005,7 +1010,7 @@
     return true;
   }
   // the drag starts and ends (calendario.js draws it): the empty groups are drawn while it lasts
-  function zonas(id) { const v = id ? { id } : null; if (!!st.arr === !!v) return; st.arr = v; if (st.on) pintar(); if (!v) retomar(); }
+  function zonas(id) { const v = id ? { id } : null; if (!!st.arr === !!v) return; st.arr = v; if (v) st.hh = null; if (st.on) pintar(); if (!v) retomar(); }   // a drag closes «Hechas hoy» (its Esc is the drag's)
   const ahoraISO = () => new Date(I().ahora()).toISOString();
   async function nuevaTarea(o = {}) {
     const txt = String(o.txt || '').trim(), tipo = o.tipo === 'nota' ? 'nota' : 'tarea';
@@ -1635,11 +1640,11 @@
   function alClic(e) {
     const X = I(); if (!X || !X.root) return;
     const root = X.root(); if (!root || !root.contains(e.target)) return;
-    if (M.calendario && M.calendario.movido && M.calendario.movido() && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md, .pp-tareas .pp-tk, .pp-tareas .pp-pt, .pp-tareas [data-dz], .pp-tareas .pp-tv')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373), also in the Lista (D-412)
+    if (M.calendario && M.calendario.movido && M.calendario.movido() && !e.target.closest('.pp-ck') && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md, .pp-tareas .pp-tk, .pp-tareas .pp-pt, .pp-tareas [data-dz], .pp-tareas .pp-tv')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373), also in the Lista (D-412); a checkbox's is never it (a move never starts on one)
     if (e.detail >= 2 && !CARD && Date.now() - cerradaT < DBL + 200) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of the double click that closed a card: never on what was under it (D-209)
     if (st.on && e.target.closest('.tabs [data-act="client"]')) { if (e.target.closest('[data-act="client"]') && e.target.closest('[data-act="client"]').dataset.id === X.curClient) cerrar(); return; }   // another client: its tab opens it (and M.openClient closes the page)
     if (CARD && enCard(e.target)) { clicCard(e); return; }
-    if (st.hh && st.on && !e.target.closest('.pp-hhw')) { st.hh = null; pintar(); }   // a click outside «Hechas hoy» closes it, and does what it does (D-411)
+    if (st.hh && st.on && !e.target.closest('.pp-hhw')) { st.hh = null; setTimeout(() => { if (st.on && !st.hh) pintar(); }, 0); }   // a click outside «Hechas hoy» closes it, and does what it does: drawn after this click (a checkbox keeps what it was given, review of lot 3)
     // a task or a note in small: a click opens it big (D-182); its checkbox and its photo, as before
     const it = st.on && page && page.contains(e.target) && !e.target.closest('.pp-ck, [data-pp="foto"], [data-pp="reprog"], [data-pp="tn-ojo"]') && e.target.closest('[data-tid]:not([data-tid="nueva"]), [data-nid]');
     if (it && TK.has(it.dataset.tid || it.dataset.nid)) { const hh = !!it.closest('.pp-hh'); abrirCard(it.dataset.tid || it.dataset.nid); if (hh) { st.hh = null; pintar(); } return; }
@@ -1752,8 +1757,9 @@
     if (t.matches('.pp-ncli')) { st.nueva.cliente = t.value || ''; camposNueva(); return; }
     if (t.matches('[data-pp="ck"]')) {
       const id = t.dataset.id;   // checked in its row: struck out a moment, then to «Hechas hoy» (with «Todas» it stays where it is) (D-411)
-      if (!t.checked) hhQueda(id); else if (t.closest('.pp-tg, .pp-av') && !(st.ttodas && !t.closest('.pp-ep'))) hhSale(id);
-      marcar(id, t.checked).then(() => pintar()); return;
+      if (!t.checked) hhQueda(id); else if (t.closest('.pp-av') || (t.closest('.pp-tg') && !(st.ttodas && !t.closest('.pp-ep')))) hhSale(id);
+      const enHH = t.closest('.pp-hhw'), de = enHH && st.hh;
+      marcar(id, t.checked).then(() => { pintar(); if (de) hhFoco(de); }); return;
     }
     if (t.matches('[data-pp="csck"]')) {       // a subtask (D-183): the last one marks the task, as one step of ⌘Z (D-380)
       const f = t.closest('.pp-csub'); if (f) f.classList.toggle('hecha', t.checked);
@@ -1764,7 +1770,7 @@
   }
   function alTeclear(e) {
     if (!(st.on && page) && !(CARD && CARD.tablero)) return;
-    if (e.key === 'Escape' && st.hh && st.on && !CARD && !menu) {   // «Hechas hoy» closes, the focus back on its count (D-411)
+    if (e.key === 'Escape' && st.hh && st.on && !CARD && !menu && !st.arr) {   // «Hechas hoy» closes, the focus back on its count (D-411); during a drag, Esc is the drag's
       e.preventDefault(); e.stopPropagation(); const de = st.hh; st.hh = null; pintar();
       const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`); if (b) b.focus({ preventScroll: true }); return;
     }
@@ -1804,7 +1810,7 @@
     }
     if (!page || !page.contains(t)) return;
     if (t.matches('[data-pp="nueva"]') && e.key === 'Enter' && !e.isComposing && !(ES() && ES().menuDe(t))) { e.preventDefault(); crearDesdeCampo(false); return; }
-    if ((e.key === 'Enter' || e.key === ' ') && t.matches('[data-pp="tver"]')) { e.preventDefault(); abrirCard(t.dataset.id); return; }
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches('[data-pp="tver"]')) { e.preventDefault(); const hh = !!t.closest('.pp-hh'); abrirCard(t.dataset.id); if (hh) { st.hh = null; pintar(); } return; }   // from «Hechas hoy», it closes (D-411)
   }
   function alEscribir(e) {                     // what is written in the card goes in after a pause (D-182, D-183)
     if (CARD && CARD.ext && enCard(e.target)) { if (CARD.ext.escribir) CARD.ext.escribir(e); return; }
@@ -1813,33 +1819,48 @@
     if (p.dataset.pp === 'ct' && CARD.cmdVolver && p.textContent.trim()) CARD.cmdVolver = null;
     clearTimeout(cardT); cardT = setTimeout(() => guardarCard(false), 400);
   }
-  // «Hechas · N» at the end of a row of notes (D-385): folded in this visit; open, the notes done after it, dimmed
   // «Hechas hoy · N» (D-411): the visto and how many, in the head of Tareas (its Lista) and of a sporadic client's page (de: 'pp' or
   // its id); a click opens them in a small window under it, each with its checkbox (unchecked, back to its group) and its text (its
   // card). Nothing done today, nothing
   function hhHTML(hoy, cli, de) {
-    const l = hechasHoy(hoy, cli); if (!l.length) { if (st.hh === de) st.hh = null; return ''; }
+    const l = hechasHoy(hoy, cli).filter(k => de === 'pp' || k.tipo === 'tarea'); if (!l.length) { if (st.hh === de) st.hh = null; return ''; }   // its page: its tasks, as the iPhone's (its sessions are in its agenda)
     const ab = st.hh === de, n = l.length, X = I();
-    const fila = k => `<div class="pp-hhf${k.tipo === 'sesion' ? ' ses' : ''}" data-tid="${esc(k.id)}"><input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}" checked aria-label="Hecha"><span class="pp-hht" data-pp="tver" data-id="${esc(k.id)}" tabindex="0" role="button">${esc(k.txt)}</span>${cli ? '' : `<span class="pp-hha">${avatarN(clis(k).filter(cliOk))}</span>`}<span class="pp-hhh">${esc(X.localTime(k.hecha))}</span></div>`;
-    return `<span class="pp-hhw"><button type="button" class="pp-hhb" data-pp="hhoy" data-c="${esc(de)}" aria-expanded="${ab}" aria-haspopup="dialog" title="${ab ? 'Plegar' : 'Ver'} lo hecho hoy" aria-label="Hechas hoy: ${n}">${ICO.hecho}<span>${n}</span></button>`
+    const ico = k => k.tipo === 'sesion' ? `<span class="pp-tses" title="${esReunion(k) ? 'Reunión' : 'Sesión'}">${esReunion(k) ? ICO.reunion : ICO.sesion}</span>` : '';
+    const fila = k => `<div class="pp-hhf" data-tid="${esc(k.id)}"><input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}" checked aria-label="Hecha"><span class="pp-hht" data-pp="tver" data-id="${esc(k.id)}" tabindex="0" role="button">${ico(k)}${esc(k.txt)}</span><span class="pp-hha">${cli ? '' : avatarN(clis(k).filter(cliOk))}</span><span class="pp-hhh">${esc(X.localTime(k.hecha))}</span></div>`;
+    return `<span class="pp-hhw"><button type="button" class="pp-hhb" data-pp="hhoy" data-c="${esc(de)}" aria-expanded="${ab}" aria-haspopup="dialog" title="${ab ? 'Cerrar' : 'Ver lo hecho hoy'}" aria-label="Hechas hoy: ${n}">${ICO.hecho}<span>${n}</span></button>`
       + (ab ? `<div class="pp-hh" role="dialog" aria-label="Hechas hoy"><p class="pp-hhc">Hechas hoy <span>${n}</span></p><div class="pp-hhl">${l.map(fila).join('')}</div></div>` : '') + `</span>`;
+  }
+  // unchecked in it: the focus on the next one, or on its count; with none left, on the head of Tareas (review of lot 3)
+  function hhFoco(de) {
+    if (!page) return;
+    const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`), w = b && b.closest('.pp-hhw');
+    const f = (w && w.querySelector('.pp-hh .pp-ck')) || b || (de === 'pp' ? page.querySelector('[data-pp="plegar"][data-p="tareas"]') : null);
+    if (f) f.focus({ preventScroll: true });
+  }
+  // its window is fixed under its count: a column that scrolls (a sporadic client's page) never cuts it; it follows the count
+  function hhColocar() {
+    const w = page && page.querySelector('.pp-hh'); if (!w) return;
+    const b = w.parentNode.querySelector('.pp-hhb'); if (!b) return;
+    const r = b.getBoundingClientRect(), W = w.offsetWidth, m = 8;
+    w.style.left = Math.round(Math.max(m, Math.min(innerWidth - m - W, r.right - W))) + 'px'; w.style.top = Math.round(r.bottom + 6) + 'px';
   }
   // checked in its row (the Lista, Avisos, a sporadic client's page): struck out a moment, then it goes, folding (at once with
   // «reducir movimiento»); unchecked or undone meanwhile, it stays (D-411)
-  function hhSale(id) { clearTimeout(SALE.get(id)); SALE.set(id, setTimeout(() => hhIrse(id), SALE_MS)); }
-  function hhQueda(id) { clearTimeout(SALE.get(id)); SALE.delete(id); }
+  function hhSale(id) { const r = TK.get(id); clearTimeout((SALE.get(id) || {}).t); SALE.set(id, { t: setTimeout(() => hhIrse(id), SALE_MS), g: r && !r.hecha ? grupoT(r, I().hoy()) : null }); }
+  function hhQueda(id) { clearTimeout((SALE.get(id) || {}).t); SALE.delete(id); }
   const SALEN = new Set();   // the rows folding as they go: a drawing meanwhile never reuses one half folded (morfar keeps nodes)
   function hhCorta() { for (const el of SALEN) { for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } SALEN.clear(); }
   function hhIrse(id) {
     let hecho = false;
-    const els = [], fin = () => { if (hecho) return; hecho = true; SALE.delete(id); for (const el of els) { SALEN.delete(el); for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } pintar(); };
+    const els = [], fin = () => { if (hecho) return; hecho = true; SALE.delete(id); for (const el of els) { SALEN.delete(el); for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } if (ocupada()) pendiente = true; else pintar(); };   // a drag under way keeps its marks (review of lot 3)
     const r = TK.get(id), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto) els.push(...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"], .pp-av[data-tid="${CSS.escape(id)}"]`));
+    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto && !st.arr) els.push(...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"], .pp-av[data-tid="${CSS.escape(id)}"]`));
     if (!els.length) { fin(); return; }
     const cs = getComputedStyle(page), dm = cs.getPropertyValue('--d-m').trim(), ms = (/ms$/.test(dm) ? parseFloat(dm) : parseFloat(dm) * 1000) || 320, ease = cs.getPropertyValue('--ease-m').trim() || 'ease-out';
     for (const el of els) { SALEN.add(el); el.style.overflow = 'hidden'; el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: ms, easing: ease, fill: 'forwards' }); }
     setTimeout(fin, ms + 20);
   }
+  // «Hechas · N» at the end of a row of notes (D-385): folded in this visit; open, the notes done after it, dimmed
   function hechasHTML(l, nota) {
     if (!l.length) return '';
     return `<button type="button" class="pp-nhb" data-pp="nhechas" aria-expanded="${!!st.nHechas}" title="${st.nHechas ? 'Plegar las notas hechas' : 'Ver las notas hechas'}">${ICO.chev}Hechas <span>${l.length}</span></button>${st.nHechas ? l.map(nota).join('') : ''}`;
@@ -1945,6 +1966,7 @@
     on(document, 'compositionend', () => { componiendo = false; retomar(); });
     for (const ty of ['pointerup', 'keyup', 'focusout']) on(document, ty, retomar, true);
     on(document, 'contextmenu', alMenu, true);
+    on(document, 'scroll', () => { if (st.hh) hhColocar(); }, { capture: true, passive: true }); on(window, 'resize', () => { if (st.hh) hhColocar(); });   // «Hechas hoy» follows its count (D-411)
     // the click that closes a dropdown, the mesa's calendar, the «/» menu or a right-click menu doesn't count for the card (D-209)
     on(window, 'pointerdown', e => { if (CARD) CARD.pd = enCard(e.target) && !!((M.controles && M.controles.abierto && M.controles.abierto()) || menu || (ES() && ES().menuAbierto())); }, true);
     on(window, 'pointerup', () => { if (CARD && CARD.pd) setTimeout(() => { if (CARD) CARD.pd = false; }, 0); }, true);   // its click, if any, came already
@@ -2265,11 +2287,14 @@
 #mesa .pp-fi .pp-ck{margin-top:1px;width:13px;height:13px}#mesa .pp-fi .pp-ava.xs{width:16px;height:16px;font-size:9.5px;margin-left:auto}#mesa .pp-fi .pp-avn{margin-left:auto}#mesa .pp-fi .pp-avn .pp-ava.xs{margin-left:0}
 #mesa .pp-fi:hover,#mesa .pp-mt:hover{box-shadow:0 0 0 2px var(--ink)}#mesa .pp-tareas .pp-sd.pp-dropd,#mesa .pp-tareas .pp-md.pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}   /* a publication's ring; where it lands (D-373) */
 /* dragging in the Lista (D-412): each group where it goes, as a day of Semana; the empty ones drawn while it lasts, a dashed place */
-#mesa .pp-tman{display:flex;flex-direction:column;gap:1px}
-#mesa .pp-dzv{height:30px;margin:2px 10px 4px;border:1.5px dashed var(--line-strong);border-radius:var(--r-sm)}
-#mesa .pp-tareas .pp-tgr[data-dz],#mesa .pp-tareas .pp-tman[data-dz],#mesa .pp-tareas .pp-pn[data-dz]{border-radius:var(--r-md)}
-#mesa .pp-tareas [data-dz].pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}
-#mesa .pp-tareas [data-dz].pp-dropd .pp-dzv{border-color:var(--acc)}
+#mesa .pp-tman{display:flex;flex-direction:column;gap:1px;margin-top:1px}
+#mesa .pp-dzs + .pp-dzs,#mesa .pp-tgr + .pp-dzs{margin-top:14px}
+#mesa .pp-dzv{height:36px;margin:2px 0 4px;border:1.5px dashed var(--line-strong);border-radius:var(--r-sm)}
+#mesa .pp-tareas [data-dz]{border-radius:var(--r-md)}
+#mesa .pp-tareas [data-dz].pp-dropd{background:var(--acc-soft);outline:2px solid var(--acc);outline-offset:-2px;box-shadow:none;transition:none}
+#mesa .pp-tareas [data-dz].pp-dropd .pp-dzv{border-color:transparent}#mesa .pp-tareas .pp-sinf.pp-dropd{border-color:transparent}
+#mesa.calmv .pp-tareas :is(.pp-tk,.pp-pt){pointer-events:none}
+#mesa .pp-tk.cghost,#mesa .pp-pt.cghost{position:fixed;left:0;top:0;margin:0;flex:none;max-width:480px}#mesa.calmv .pp-tk.cghost,#mesa.calmv .pp-pt.cghost{box-shadow:var(--shadow-drag)}
 #mesa .pp-tareas .pp-tk.cmoving,#mesa .pp-tareas .pp-pt.cmoving{opacity:.35}#mesa .pp-tk.cghost{background:var(--panel-2);border-radius:var(--r-sm)}#mesa .pp-tk.cghost,#mesa .pp-pt.cghost{cursor:grabbing}
 #mesa .pp-fi.venc .pp-tt{color:var(--red)}#mesa .pp-fi.pp-mk-hoy{background:var(--chg-soft)}#mesa .pp-fi.pp-mk-pasado{background:var(--red-soft)}   /* D-300: in Semana and Mes, only the tint (the cell already says today) */
 #mesa .pp-mcab,#mesa .pp-mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap)}
@@ -2296,21 +2321,22 @@
 /* «Hechas hoy · N» (D-411): its count beside «Lista · Semana · Mes», and what was done today in a small window under it */
 #mesa .pp-phd{display:inline-flex;align-items:center;gap:8px;min-width:0}
 #mesa .pp-hhw{position:relative;display:inline-flex}
-#mesa .pp-hhb{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
-#mesa .pp-hhb:hover{background:var(--bg-3);color:var(--ink-2)}#mesa .pp-hhb[aria-expanded="true"]{background:var(--bg-3);color:var(--ink)}
+#mesa .pp-hhb{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 9px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
+#mesa .pp-hhb:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hhb:active{transform:scale(.97)}#mesa .pp-hhb[aria-expanded="true"]{background:var(--bg-3);color:var(--ink)}
 #mesa .pp-hhb svg{width:14px;height:14px}
 #mesa .pp-hhb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#mesa .pp-hh{position:absolute;top:calc(100% + 6px);right:0;z-index:6;width:300px;max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
+#mesa .pp-hh{position:fixed;top:0;left:0;z-index:6;width:min(300px,calc(100vw - 16px));max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
 @keyframes pp-hh-in{from{opacity:0;transform:scale(.97)}}
 @media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}}
 #mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute)}
 #mesa .pp-hhl{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px}
-#mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) 22px auto;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}
+#mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(22px,max-content) 38px;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}
 #mesa .pp-hhf:hover{background:var(--cx-hov)}
 #mesa .pp-hht{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:line-through;color:var(--mute);cursor:pointer;outline:none}
 #mesa .pp-hht:focus-visible{border-radius:var(--r-xs);box-shadow:0 0 0 2px var(--focus)}
 #mesa .pp-hha{display:inline-flex;justify-content:center}   /* its place kept without a client: the times line up */
-#mesa .pp-hhh{font-size:11.5px;color:var(--mute);white-space:nowrap}
+#mesa .pp-hhh{justify-self:end;font-size:11.5px;color:var(--mute);white-space:nowrap}
+#mesa .pp-hht .pp-tses{display:inline-flex;vertical-align:-2px;margin-right:5px}#mesa .pp-hht .pp-tses svg{width:13px;height:13px}
 #mesa .pp-pt.hecha .pp-el.hecha .pp-et{color:var(--mute)}
 #mesa .pp-pt.hecha{--pp-tinta:var(--mute);--pp-marca:var(--mute);--pp-raya:var(--line);background:var(--panel-2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
 #mesa .pp-ncampo .pp-hsuf:not(:empty){margin-left:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;align-self:center}#mesa .pp-pt.hecha:hover{box-shadow:inset 0 0 0 1px var(--line)}

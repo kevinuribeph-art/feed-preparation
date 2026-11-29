@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.18';   // 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.19';   // 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -1073,7 +1073,7 @@
     } catch (e) { L.error.clientes = 'No se pudo leer los clientes.'; }
   }
   async function leerTareas() {
-    try { L.tareas = await M.personal.lista(); L.notasM = M.personal.notasMovil ? await M.personal.notasMovil() : null; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
+    try { L.tareas = await M.personal.lista(); L.notasM = M.personal.notasMovil ? await M.personal.notasMovil() : null; L.hechasHoy = M.personal.hechasHoy ? await M.personal.hechasHoy() : []; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
     catch (e) { L.error.tareas = 'No se pudo leer las tareas.'; }
   }
   async function leerMes(key) {
@@ -1231,7 +1231,9 @@
   // ---------- un esporádico (D-386): su página en una columna, como la del Mac (D-377) y de lo mismo (el núcleo) ----------
   // Agenda (Próximas · Sin fecha · Pasadas) · Tareas · Notas, con «Hechas» plegado · Cobros, solo para leer. «+ Nuevo» crea una
   // tarea o una nota suya; cada cita se abre en su hoja de siempre (D-275). Arriba, el sitio de la línea de su campaña (lote 4)
-  let ESP_H = false;   // «Hechas · N» de sus notas: plegado al entrar
+  // «Hechas hoy · N» (D-411): what was done today, from the core, folded at the end of a list; open, its rows (unchecked, back)
+  const hhoyHTML = (l, ab, a, fila) => l.length ? `<button type="button" class="mv-hechas" data-a="${a}" aria-expanded="${ab}">${ic(ab ? 'abajo' : 'der')}Hechas hoy <span class="num">${l.length}</span></button>${ab ? `<div class="lista">${l.map(fila).join('')}</div>` : ''}` : '';
+  let ESP_H = false, ESP_HH = false;   // «Hechas · N» de sus notas y «Hechas hoy · N» de sus tareas (D-411): plegados al entrar
   function pantEsp() {
     const v = L.esp, vol = { atras: 'Clientes', destino: 'clientes' };
     if (!v || v.id !== RUTA.a) return top(vol) + `<main class="main" id="contenido">${L.error.esp ? mal(L.error.esp) : '<div class="lugar">Abriendo el cliente…</div>'}</main>` + tabs('clientes');
@@ -1245,7 +1247,7 @@
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', 'Se crean en el escritorio.'));
     const [vn, vh] = notasConOps(v.notas, v.hechas), vt = v.tareas.filter(dzFuera), nT = vt.filter(x => !x.hecha).length;   // lo que se está guardando, ya donde va (D-388)
     const fila2 = x => tareaHTML(x, { sin: v.id, fecha: true });
-    html += sec('Tareas', nT, vt.length ? `<div class="lista">${vt.map(fila2).join('')}</div>` : vacio('Sin tareas', ''));
+    html += sec('Tareas', nT, (vt.length ? `<div class="lista">${vt.map(fila2).join('')}</div>` : vacio('Sin tareas', '')) + hhoyHTML((v.hechasHoy || []).filter(dzFuera), ESP_HH, 'esphhoy', fila2));
     const hechas = vh.length ? `<button type="button" class="mv-hechas" data-a="esphechas" aria-expanded="${ESP_H}">${ic(ESP_H ? 'abajo' : 'der')}Hechas <span class="num">${vh.length}</span></button>${ESP_H ? `<div class="lista">${vh.map(fila2).join('')}</div>` : ''}` : '';
     html += sec('Notas', vn.length, (vn.length ? `<div class="lista">${vn.map(fila2).join('')}</div>` : vacio('Sin notas', '')) + hechas);
     const cb = v.cobros, fac = f => `<div class="fila inf mv-fac"><span class="tx"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'cobrada' ? '' : 'acc'}">${esc(f.estadoTxt)}</span></span></span></div>`;
@@ -1550,7 +1552,7 @@
   let FILTRO_T = '';
   // «Tareas N · Notas N» (D-387): dos vistas de la misma pestaña, como «Mensuales · Esporádicos»; se entra en Tareas (#tareas) y
   // Notas es #tareas/notas, sin apilar. Las notas, con su cliente, y al final «Hechas · N» plegado (D-385). Lo cuenta el núcleo
-  let NOT_H = false;   // «Hechas · N» de Notas: plegado al entrar
+  let NOT_H = false, HH_T = false;   // «Hechas · N» de Notas y «Hechas hoy · N» de Tareas (D-411): plegados al entrar
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
     const l0 = L.tareas, nv = RUTA.a === 'notas';
@@ -1563,7 +1565,7 @@
     html += nuevaHTML(nv);
     const nuevas = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'tareaNueva' && (o.valor.tipo === 'nota') === nv);   // las que se están creando, ya a la vista
     if (nuevas.length) html += `<div class="lista" style="margin-top:14px">${nuevas.map(o => `<div class="tarea mv-nueva">${GIRA}<span class="tx"><span class="tt">${esc(String(o.valor.txt).split('\n')[0])}</span><span class="tm">${o.valor.tipo === 'nota' ? 'Nota' : 'Tarea'} · guardando</span></span></div>`).join('')}</div>`;
-    const clis = [...new Set([...l0, ...NM.hechas].flatMap(x => x.clientes))];
+    const HH = L.hechasHoy || [], clis = [...new Set([...l0, ...NM.hechas, ...HH].flatMap(x => x.clientes))];
     if (clis.length) html += `<div class="filtro" role="group" aria-label="Ver las tareas de"><button type="button" class="chip solo${FILTRO_T ? '' : ' on'}" data-a="tcli" data-c="" aria-pressed="${!FILTRO_T}">Todos</button>${clis.map(c => `<button type="button" class="chip${FILTRO_T === c ? ' on' : ''}" data-a="tcli" data-c="${esc(c)}" aria-pressed="${FILTRO_T === c}">${av(c)}${esc(String(nombreCli(c)).split(' ')[0])}</button>`).join('')}</div>`;
     if (nv) {
       const [ns, nh] = notasConOps(NM.notas.filter(conF), NM.hechas.filter(conF));
@@ -1575,6 +1577,7 @@
     let alguno = false;
     G.forEach(([k, t], i) => { const g = l.filter(x => x.grupo === k); if (!g.length) return; alguno = true; html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t}</h2></div><div class="lista">${g.map(tareaHTML).join('')}</div></section>`; });
     if (!alguno) html += vacio('Nada en tareas', FILTRO_T ? 'Este cliente no tiene tareas.' : 'Escribe una arriba.');
+    html += hhoyHTML(HH.filter(conF), HH_T, 'hhoy', tareaHTML);
     return html + '</main>' + tabs('tareas');
   }
   // o: en la página de un esporádico (D-386), sin su propio nombre (sin) y con la fecha de cada tarea (no hay grupos que la digan)
@@ -1720,7 +1723,7 @@
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba
     const entra = r.p === 'ses' && (ULT_P !== 'ses' || ULT_A !== r.a);   // una sesión, al entrar en ella: plegada y leída otra vez (D-275)
     const entraCli = r.p === 'cli' && (ULT_P !== 'cli' || ULT_A !== r.a);
-    if (r.p === 'tareas' && ULT_P !== 'tareas') NOT_H = false;   // «Hechas» de Notas, plegado al entrar en la pestaña (D-387)
+    if (r.p === 'tareas' && ULT_P !== 'tareas') { NOT_H = false; HH_T = false; }   // «Hechas» de Notas, plegado al entrar en la pestaña (D-387)
     const entraCmp = r.p === 'cmp' && (ULT_P !== 'cmp' || ULT_A !== r.a);   // a campaign, read again on entering (D-394): back from its meeting, with what was answered
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
@@ -1736,7 +1739,7 @@
     else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a); if (n !== pintando) return; }
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
     else if (r.p === 'cmp' && (entraCmp || !L.cmp || L.cmp.id !== r.a)) { dibujar(pantCmp()); await leerCmp(r.a); if (n !== pintando) return; }
-    else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) ESP_H = false; dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
+    else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
     if (r.p === 'ret') { if (C.pantRetocar) return dibujar(C.pantRetocar()); }
     dibujar((PANT[r.p] || pantHoy)());
   }
@@ -1914,7 +1917,7 @@
   MV().alPestana = () => hoja(`<h2>La Mesa está abierta en otra pestaña</h2><p class="ex">Esta se ha parado para no pisar cambios.</p><div class="botones"><button type="button" class="btn pri ancho" data-a="recargar">Usar aquí</button></div>`, { fija: true, permanente: true, etiqueta: 'La Mesa está abierta en otra pestaña' });
   const hojaVersion = () => hoja(`<h2>Hay una versión nueva de la Mesa</h2><p class="ex">Esta se ha pausado para no pisar los datos. Lo guardado no se pierde.</p><div class="botones"><button type="button" class="btn pri ancho" data-a="recargar" data-foco>Recargar</button></div>`, { fija: true, permanente: true, etiqueta: 'Hay una versión nueva de la Mesa' });
   // una tarea o una nota de lo que se ve: la lista de Tareas, sus notas hechas o la página de un esporádico (D-386)
-  const itemDe = id => [L.tareas, L.notasM && L.notasM.hechas, L.esp && L.esp.tareas, L.esp && L.esp.notas, L.esp && L.esp.hechas].reduce((x, l) => x || (l || []).find(t => t.id === id), null);
+  const itemDe = id => [L.tareas, L.notasM && L.notasM.hechas, L.hechasHoy, L.esp && L.esp.tareas, L.esp && L.esp.notas, L.esp && L.esp.hechas, L.esp && L.esp.hechasHoy].reduce((x, l) => x || (l || []).find(t => t.id === id), null);
   async function verTarea(id) {
     const x = itemDe(id); if (!x) return;
     const r0 = RUTA, rec = x.fotos ? await M.personal.valor(id).catch(() => null) : null, fotos = (rec && rec.fotos) || [];   // sus fotos se ven (D-271, punto 1)
@@ -2193,6 +2196,8 @@
       case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)
       case 'nothechas': NOT_H = !NOT_H; pintar(); { const t = raiz.querySelector('[data-a="nothechas"]'); if (t) t.focus({ preventScroll: true }); } return;
       case 'esphechas': ESP_H = !ESP_H; pintar(); { const t = raiz.querySelector('[data-a="esphechas"]'); if (t) t.focus({ preventScroll: true }); } return;
+      case 'hhoy': HH_T = !HH_T; pintar(); { const t = raiz.querySelector('[data-a="hhoy"]'); if (t) t.focus({ preventScroll: true }); } return;   // D-411
+      case 'esphhoy': ESP_HH = !ESP_HH; pintar(); { const t = raiz.querySelector('[data-a="esphhoy"]'); if (t) t.focus({ preventScroll: true }); } return;
       case 'tver': {   // una sesión abre su pantalla (D-275); una tarea o una nota, su hoja
         const id = b.dataset.id, x = itemDe(id), hi = L.hoy && (L.hoy.items || []).find(i => i.k && i.k.id === id);
         if ((x && x.tipo === 'sesion') || (hi && (hi.tipo === 'sesion' || hi.k.tipo === 'sesion'))) return avanzar('ses/' + id);

@@ -49,7 +49,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.40';   // 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
+  const VERSION = '1.41';   // 1.41: a row or a note of the Lista dragged to its groups (data-dz); nothing selected while something moves (D-412). 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
   if (M.calendario && M.calendario._off) { try { M.calendario._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const LS_FOLD = 'mesa-cal-plegado';   // the weekly count Σ is gone, and its «mesa-cal-recuento» no longer read (D-229)
   const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -593,17 +593,24 @@
   // ---------- moving to another day (its time stays) ----------
   // A post (its time stays; never to the past nor outside its board, D-103), and since D-373 a session, a meeting or a delivery in
   // the board's calendar and the «Solo contenido» page's, and a task or a session in Semana and Mes of the personal page (its days
-  // carry data-day): any day in sight, the past too; a session of several days, whole. Pointer events (the mesa keeps HTML drag and
-  // drop for photos from the computer); a press that doesn't move is a click; Esc cancels; let go elsewhere, nothing.
+  // carry data-day): any day in sight, the past too; a session of several days, whole. Since D-412 also a row or a note of the
+  // page's Lista, to one of its groups (their data-dz; the page draws the empty ones while it lasts and says what it does). Pointer
+  // events (the mesa keeps HTML drag and drop for photos from the computer); a press that doesn't move is a click; Esc cancels;
+  // let go elsewhere, nothing.
   let mv = null, later = false, noClick = 0, scr = 0;
   const CAL_D = '#mesa .side > .cal .cday[data-day]', PP_D = '#mesa .pp-sd[data-day], #mesa .pp-md[data-day]';
-  const dayUnder = (x, y, m) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(m && m.pp ? PP_D : CAL_D) : null; };
+  const PP_Z = '#mesa .pp-tareas [data-dz]';
+  const dayUnder = (x, y, m) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(m && m.lista ? PP_Z : m && m.pp ? PP_D : CAL_D) : null; };
   function onDown(e) {
     if (e.button !== 0 || e.pointerType === 'touch' || mv) return;
     const X = I(), t = e.target && e.target.closest ? e.target : null; if (!t || !X || X.locked || X.root().classList.contains('client') || t.closest('.cal[data-vc]')) return;   // nothing moves in its «Vista cliente» (D-378)
-    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid]');
+    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid], #mesa .pp-tareas .pp-tv .pp-tk.pp-tg[data-tid], #mesa .pp-tareas .pp-pn > .pp-pt[data-nid]:not(.hecha)');
     if (!ch || ch.classList.contains('cx') || (t !== ch && t.closest('input, button, a') !== ch.closest('input, button, a'))) return;   // its checkbox or its photo: their own click
     const dia = ch.closest('[data-day]'), b = { el: ch, x: e.clientX, y: e.clientY, on: false, over: null, desde: dia && dia.dataset.day, esp: espSec(ch.closest('.cal')) };   // esp: in a sporadic client's page (D-377)
+    if (ch.matches('.pp-tk, .pp-pt')) {        // a row or a note of the Lista (D-412)
+      const id = ch.dataset.tid || ch.dataset.nid; if (!M.personal || !M.personal.arrastre || !id) return;
+      mv = { ...b, k: 'lista', pp: true, lista: true, id, sel: ch.dataset.tid ? `.pp-tareas .pp-tv .pp-tk[data-tid="${cssq(id)}"]` : `.pp-tareas .pp-pn > .pp-pt[data-nid="${cssq(id)}"]` }; return;
+    }
     if (!b.desde) return;
     if (ch.dataset.slot) { const s = X.S && X.S.slots.find(x => x.id === ch.dataset.slot); mv = { ...b, k: 'slot', id: ch.dataset.slot, sel: `.side > .cal .chip[data-slot="${cssq(ch.dataset.slot)}"]`, pub: !!s && X.estadoDe(s) === 'publicado' }; }   // a published one never lands (D-103)
     else if (!M.personal || !M.personal.mover) return;
@@ -617,8 +624,21 @@
     if (!mv.el) { mv = null; return false; }
     const r = mv.el.getBoundingClientRect(), g = mv.el.cloneNode(true);
     mv.dx = mv.x - r.left; mv.dy = mv.y - r.top; mv.on = true;
-    g.classList.remove('calhi'); g.classList.add('cghost'); g.removeAttribute('data-tid'); g.style.width = r.width + 'px';
-    root.append(g); mv.ghost = g; mv.el.classList.add('cmoving'); root.classList.add('calmv');
+    g.classList.remove('calhi'); g.classList.add('cghost'); g.removeAttribute('data-tid'); g.removeAttribute('data-nid'); g.style.width = r.width + 'px';
+    if (mv.lista) {                            // a row of «Sin fecha» keeps its columns out of its column, and what it hides there
+      const cs = getComputedStyle(mv.el); if (cs.display === 'grid') { const t = cs.gridTemplateColumns.split(' '); t[t.length - 1] = 'minmax(0,1fr)'; g.style.gridTemplateColumns = t.join(' '); }   // its text's track fits the copy (480 px at most, round 2)
+      [...mv.el.children].forEach((c, i) => { if (g.children[i] && getComputedStyle(c).display === 'none') g.children[i].style.display = 'none'; });
+    }
+    root.append(g); mv.ghost = g;
+    if (mv.lista) {                            // the empty groups drawn: the row, as drawn again, stays under the pointer (the page scrolls by what they pushed it)
+      mv.dx = Math.min(mv.dx, 440);            // its copy is 480 px at most (personal.js): never far from the pointer
+      const y0 = mv.el.getBoundingClientRect().top, pg = mv.el.closest('.pp');
+      M.personal.arrastre.zonas(mv.id); mv.el = root.querySelector(mv.sel) || mv.el;
+      if (pg && mv.el.isConnected) { const s0 = pg.scrollTop; pg.scrollTop += mv.el.getBoundingClientRect().top - y0; mv.dS = pg.scrollTop - s0; mv.pg = pg; }
+    }
+    mv.el.classList.add('cmoving'); root.classList.add('calmv');
+    const sel = getSelection(), ae = document.activeElement;   // the text the press itself began to select goes (D-412)
+    if (sel && sel.rangeCount && !sel.isCollapsed && root.contains(sel.anchorNode) && !(ae && ae.matches && ae.matches('input, textarea, [contenteditable]'))) sel.removeAllRanges();
     return true;
   }
   const SOLTAR = m => m.pp ? 'pp-dropd' : 'cover';
@@ -627,6 +647,7 @@
     if (mv.over) mv.over.classList.remove('cover', 'cno', 'pp-dropd');
     mv.over = day; if (!day) return;
     // a post, only where it lands: never the past, nor a day outside its board or of its previous cycle (it would be refused)
+    if (mv.lista) { if (M.personal.arrastre.vale(mv.id, day.dataset.dz)) day.classList.add('pp-dropd'); return; }   // its own group, «Se ha pasado» or a session to «Sin fecha»: not marked (D-412)
     const no = mv.k === 'slot' && (mv.pub || day.dataset.day < I().hoy() || day.classList.contains('off') || day.classList.contains('prevc'));
     day.classList.add(no ? 'cno' : SOLTAR(mv));
   }
@@ -652,7 +673,13 @@
     if (m.over) m.over.classList.remove('cover', 'cno', 'pp-dropd');
     m.ghost.remove(); m.el.classList.remove('cmoving'); I().root().classList.remove('calmv');
     noClick = Date.now();
-    if (day) soltar(m, day.dataset.day, day);
+    if (m.lista) {                             // the empty groups go; then what it does, where it was let go (D-412)
+      const dz = day && day.dataset.dz, pt = e ? { x: e.clientX, y: e.clientY } : null;
+      const y1 = m.pg ? m.pg.scrollTop : 0;    // taken before the empty groups go (the browser clamps it when they do, round 2)
+      M.personal.arrastre.zonas(null); const el = I().root().querySelector(m.sel); if (el) el.classList.remove('cmoving');
+      if (m.dS && m.pg) m.pg.scrollTop = y1 - m.dS;   // back to where it was, without the empty groups
+      if (dz) M.personal.arrastre.soltar(m.id, dz, pt);
+    } else if (day) soltar(m, day.dataset.day, day);
     if (later) { later = false; render(); }
   }
   async function soltar(m, day, el) {
@@ -763,7 +790,7 @@
 #mesa .side>.cal{user-select:none;-webkit-user-select:none}
 #mesa .chip.cmoving,#mesa .pp-fi.cmoving,#mesa .pp-mt.cmoving{opacity:.35}
 #mesa .cghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:var(--shadow-drag);opacity:.95}#mesa.calmv .cghost{box-shadow:var(--shadow-drag)}   /* over a card's own shadow too (D-373) */
-#mesa.calmv,#mesa.calmv *{cursor:grabbing !important}
+#mesa.calmv,#mesa.calmv *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}   /* nothing is selected while it moves (D-412) */
 #mesa .cday.cover{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc)}
 #mesa .cday.cno{background:var(--red-soft)}#mesa.calmv .cday.cno,#mesa.calmv .cday.cno *{cursor:not-allowed !important}
 #mesa .chip.calhi{box-shadow:0 0 0 2px var(--ink)}

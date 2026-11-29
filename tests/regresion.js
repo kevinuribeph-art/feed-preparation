@@ -16462,9 +16462,10 @@
       igual(W.getComputedStyle(inFilas('web')[0]).display, 'flex', 'la fila de «Entrar», sin maquetar'); M._in.closeDetail();
       wbSesion(); M._in.render(); ok(!inPill() || !inFilas('web').length, 'leyendo, su web cuenta algo');
       await M.web.repasar(); M._in.render(); await espera(60);
-      const n0 = M.web.estado().cambios; ok(n0 >= 3, 'al empezar, sin cambios: ' + n0);
+      // al día a propósito (D-418): un mes del que su web no tiene nada es una fila con su propio «Enviar», fuera de «Enviar todo»
+      const n0 = M.web.estado().cambios; igual(n0, 1, 'al empezar, el mes nunca enviado no es una fila');
       ok(inPill() && +inPill().textContent.trim() === n0, 'la pastilla no cuenta lo de su web');
-      await inAbrir(); ok(inFilas('web').length === n0 && q('.detail[data-dlg="venc"] .avsec[data-sec="web"] .avpie [data-web="enviar"]'), 'su web: una fila por cambio y «Enviar» debajo'); M._in.closeDetail();
+      await inAbrir(); ok(inFilas('web').length === 1 && inFilas('web')[0].querySelector('[data-web="enviar-mes"]') && /aún no está en su web/.test(inFilas('web')[0].textContent) && !q('.detail[data-dlg="venc"] .avsec[data-sec="web"] .avpie [data-web="enviar"]'), 'el mes nunca enviado: una fila con su «Enviar» y sin «Enviar todo»'); M._in.closeDetail();
       ok((await M.web.enviar()).ok, 'no se envió'); await M.web.repasar(); M._in.render(); await espera(60);
       igual(M.web.estado().cambios, 0, 'tras enviar'); ok(!inPill(), 'al día, sale la pastilla');
       ok(!/Web al día/.test(q('.bar').textContent), '«Web al día» sigue en la barra');
@@ -16477,6 +16478,7 @@
       igual(M.web.estado().cambios, 2, 'el contenido de r2 y el orden de las demás');
       await inAbrir(); filas = inFilas('web').map(li => li.textContent);
       ok(filas.some(t => /Foto 1\.2/.test(t) && /caption/.test(t)) && filas.filter(t => /El orden del feed/.test(t)).length === 1, 'r2 y una sola línea del orden: ' + json(filas));
+      ok(q('.detail[data-dlg="venc"] .avsec[data-sec="web"] .avpie [data-web="enviar"]'), 'su web: sin «Enviar» debajo de sus filas');
       M._in.closeDetail();
     });
   });
@@ -16488,18 +16490,20 @@
       wbSesion(); await M.web.repasar();
       ok((await M.web.enviar()).ok, 'no se envió'); await M.web.repasar();
       igual(M.web.estado().cambios, 0, 'tras enviar');
-      const hu = ((await M._in.idbAll('enviados')) || []).filter(r => r.cliente === CLIENTE && /^~huella:/.test(r.slot));
-      ok(hu.length === 1 && /^[0-9a-f]{64}$/.test(hu[0].huella), 'la huella no está en «enviados»: ' + json(hu));
+      const hu = ((await M._in.idbAll('enviados')) || []).filter(r => r.cliente === CLIENTE && /^~huella:/.test(r.slot)).sort((a, b) => a.slot.localeCompare(b.slot));   // al día a propósito (D-418): la de siempre y sus dos partes
+      igual(hu.map(r => r.slot).join(' '), `~huella:${M._in.S.key} ~huella:@cli ~huella:@mes:${M._in.S.key}`.split(' ').sort().join(' '), 'las huellas de «enviados»');
+      ok(hu.every(r => /^[0-9a-f]{64}$/.test(r.huella)), 'una huella no está en «enviados»: ' + json(hu));
       ok(!Object.keys(W.localStorage).some(k => /^mesa-web-huella:/.test(k)), 'la huella se escribe aún en este navegador');
       // another Mac: nothing in its localStorage, the store as it came down
       Object.keys(W.localStorage).filter(k => /^mesa-web-(huella|leido):/.test(k)).forEach(k => W.localStorage.removeItem(k));
       M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'otro Mac enseña un cambio de más');
       // a print of before (in this browser) is taken as it is
-      await M._in.idbDel('enviados', hu[0].cliente + '|' + hu[0].slot); await M._in.envLeer();
-      W.localStorage.setItem('mesa-web-huella:' + WB_URL + ':' + M._in.S.key, hu[0].huella);
+      const comb = hu.find(r => r.slot === '~huella:' + M._in.S.key);
+      for (const r of hu) await M._in.idbDel('enviados', r.cliente + '|' + r.slot); await M._in.envLeer();
+      W.localStorage.setItem('mesa-web-huella:' + WB_URL + ':' + M._in.S.key, comb.huella);
       M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'la huella de antes cuenta un cambio');
       const hu2 = ((await M._in.idbAll('enviados')) || []).filter(r => r.cliente === CLIENTE && /^~huella:/.test(r.slot));
-      igual(hu2.length && hu2[0].huella, hu[0].huella, 'la huella de antes no pasa al almacén');
+      igual(hu2.length && hu2[0].huella, comb.huella, 'la huella de antes no pasa al almacén');
     });
   });
 
@@ -16829,7 +16833,7 @@
     await conWeb(async sv => {
       wbSesion(); await M.web.repasar(); ok((await M.web.enviar()).ok, 'no se envió'); await M.web.repasar();
       const k = M._in.S.key, hu = () => M._in.idbAll('enviados').then(l => (l || []).filter(r => r.cliente === CLIENTE && /^~huella:/.test(r.slot)));
-      const h0 = (await hu())[0]; await M._in.idbDel('enviados', CLIENTE + '|~huella:' + k); await M._in.envLeer();
+      const h0 = (await hu()).find(r => r.slot === '~huella:' + k); for (const r of await hu()) await M._in.idbDel('enviados', r.cliente + '|' + r.slot); await M._in.envLeer();   // al día a propósito (D-418): también sus dos partes
       W.localStorage.setItem('mesa-web-huella:' + WB_URL + ':' + k, 'b'.repeat(64));   // stale: another send since
       M.web._test.olvidar(); await M.web.repasar();
       igual(M.web.estado().cambios, 1, 'la huella vieja no cuenta su cambio aquí');
@@ -16837,9 +16841,9 @@
       W.localStorage.setItem('mesa-web-huella:' + WB_URL + ':' + k, h0.huella);
       M.web._test.olvidar(); await M.web.repasar();
       const h1 = (await hu())[0]; ok(h1 && h1.huella === h0.huella && h1.at < '2001', 'la de ahora no pasa, o pasa con la fecha de hoy: ' + json(h1));
-      const p0 = M._in.envHuellaPoner; M._in.envHuellaPoner = () => Promise.reject(new Error('sin espacio (prueba)'));
+      const p0 = M._in.envHuellaPoner, p1 = M._in.envHuPoner; M._in.envHuellaPoner = M._in.envHuPoner = () => Promise.reject(new Error('sin espacio (prueba)'));   // D-418: también sus partes
       try { M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 1 } }); const r = await M.web.enviar(); ok(r && r.ok, 'un envío bueno dice que falló: ' + json(r)); }
-      finally { M._in.envHuellaPoner = p0; }
+      finally { M._in.envHuellaPoner = p0; M._in.envHuPoner = p1; }
     });
   });
 
@@ -19291,8 +19295,8 @@
     M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 0 } });
     await conWeb(async sv => {
       wbSesion(); await M.web.repasar();
-      igual(M.web.estado().cambios, 3, 'al empezar (las 2 publicaciones y el cliente)');
-      M._in.render(); await espera(40); igual(+((q('.side > .cal .cvenc') || {}).textContent || '0'), 3, 'la pastilla');   // al día a propósito: lo de su web va en el indicador (D-372)
+      igual(M.web.estado().cambios, 1, 'al empezar (su mes, que su web aún no tiene)');   // al día a propósito (D-418): un mes nunca enviado es una fila
+      M._in.render(); await espera(40); igual(+((q('.side > .cal .cvenc') || {}).textContent || '0'), 1, 'la pastilla');   // al día a propósito: lo de su web va en el indicador (D-372)
       ok((await M.web.enviar()).ok, 'no se envió'); await M.web.repasar();
       igual(M.web.estado().cambios, 0, 'tras enviar');
       M._in.render(); await espera(40); ok(!q('.side > .cal .cvenc'), 'al día, sigue la pastilla');   // al día a propósito (D-372)
@@ -19370,7 +19374,8 @@
       const otra = await pid('r7');
       sv.db.publicaciones.push({ ...base, pid: otra }, { ...base, pid: 'ffffffffffffffff' });
       await M.web.repasar();
-      igual(M.web.estado().cambios, 1, 'contó la del otro tablero o no contó la que sobra');
+      const g8 = M.web.estado().grupos, gAbierto = g8.find(x => x.key === M._in.S.key);   // al día a propósito (D-418): el otro tablero cuenta lo suyo aparte
+      ok(gAbierto && gAbierto.n === 1 && g8.some(x => x.key === `${CLIENTE}-2026-12`), 'contó la del otro tablero o no contó la que sobra: ' + json(g8));
       const r = await M.web.enviar(); ok(r.ok && r.ocultas === 1, 'enviar: ' + json(r));
       ok(sv.db.publicaciones.find(x => x.pid === 'ffffffffffffffff').visible === false, 'la que ya no está en ningún tablero sigue a la vista');
       ok(sv.db.publicaciones.find(x => x.pid === otra).visible === true, 'escondió la del otro tablero');
@@ -30228,6 +30233,137 @@
       igual([slot(nueva).name, slot('k1').name], ['XD 2.1 ENE', 'XD 2.2 ENE'], 'las dos de la semana');
       igual(r.publicaciones[0].nombre, 'XD 2.1 ENE', 'lo que devuelve');
     } finally { await limpiar(); }
+  });
+
+  // ---------- lote 5 de «Cambios Mesa 5.0»: la web del cliente al día (D-418, D-419) ----------
+  const xePid = async id => [...new Uint8Array(await W.crypto.subtle.digest('SHA-256', new TextEncoder().encode(CLIENTE + '|' + id)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  const XE_NOV = `${CLIENTE}-${MES}`, XE_DIC = `${CLIENTE}-2026-12`;
+  async function xeDos() {   // noviembre y diciembre del cliente, los dos enviados; noviembre abierto
+    await tablero([pub(1), pub(2)]);
+    await abrirMes([pub(7, 'Foto', 9, '2026-12')], '2026-12');
+    await M.open(XE_NOV);
+    wbSesion();
+    ok((await M.web.enviar()).ok, 'no se envió noviembre');
+    await M.open(XE_DIC); ok((await M.web.enviar()).ok, 'no se envió diciembre'); await M.open(XE_NOV);
+    M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar los dos meses: ' + json(M.web.estado().grupos));
+  }
+  const xeEnDic = async fn => { await M.open(XE_DIC); await fn(); await M.flush(); await M.open(XE_NOV); M.web._test.olvidar(); await M.web.repasar(); };
+
+  prueba('XE1', 'Un indicador por cliente (D-418): desde noviembre cuenta lo de diciembre; la lista va por mes, el abierto primero, con el título de cada mes; una publicación de otro mes se abre en su tablero; «Enviar todo» los envía todos', async () => {
+    await conWeb(async sv => {
+      await xeDos(); const xe7 = await xePid('r7-2026-12'), xe1 = await xePid('r1');
+      await xeEnDic(() => ok(M._test.setDate('r7-2026-12', '2026-12-10T13:00:00.000+01:00') === true, 'no se movió'));
+      let g = M.web.estado().grupos;
+      ok(g.length === 1 && g[0].key === XE_DIC && g[0].n === 1 && /Diciembre/.test(g[0].titulo), 'diciembre no cuenta desde noviembre: ' + json(g));
+      M._in.render(); await espera(60); igual(+(inPill() || {}).textContent, 1, 'la pastilla');
+      await inAbrir();
+      const t = q('.detail[data-dlg="venc"] .avsec[data-sec="web"] .avmh'); ok(t && /Diciembre/.test(t.textContent) && /1$/.test(t.textContent.trim()), 'sin el título del mes: ' + (t && t.textContent));
+      const b = q('.detail[data-dlg="venc"] .avsec[data-sec="web"] li [data-cal="av-abrir"]'); ok(b && b.dataset.key === XE_DIC, 'la fila no lleva su tablero');
+      igual((q('.detail[data-dlg="venc"] .avpie [data-web="enviar"]') || {}).textContent, 'Enviar', 'con un mes, «Enviar»');
+      b.click(); await hasta(() => M._in.S && M._in.S.key === XE_DIC && q('.detail[data-slot="r7-2026-12"]:not([hidden])'), 4000, 'que se abra en su tablero');
+      M._in.closeDetail(); await M.open(XE_NOV);
+      // a change here too: two months, the open one first, «Enviar todo»
+      ok(M._test.setDate('r1', `${MES}-20T12:00:00.000+01:00`) === true, 'no se movió r1'); await M.flush(); await M.web.repasar();
+      g = M.web.estado().grupos; igual(g.map(x => x.key).join(' '), `${XE_NOV} ${XE_DIC}`, 'el abierto primero');
+      M._in.render(); await espera(60); await inAbrir();
+      igual(qa('.detail[data-dlg="venc"] .avsec[data-sec="web"] .avmh').length, 2, 'un título por mes');
+      igual((q('.detail[data-dlg="venc"] .avpie [data-web="enviar"]') || {}).textContent, 'Enviar todo', '«Enviar todo»'); M._in.closeDetail();
+      const r = await M.web.enviarTodo(); ok(r.ok && r.meses.length === 2, 'enviar todo: ' + json(r));
+      await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar todo');
+      const p7 = sv.db.publicaciones.find(x => x.pid === xe7), p1 = sv.db.publicaciones.find(x => x.pid === xe1);
+      ok(p7 && /^2026-12-10T12:00/.test(p7.fecha) && p1 && new RegExp('^' + MES + '-20T11:00').test(p1.fecha), 'no llegaron los dos meses: ' + json([p7, p1]));
+    });
+  });
+
+  prueba('XE2', 'Un mes que su web aún no tiene (D-418): una fila «… · aún no está en su web» con su propio «Enviar», que no suma sus publicaciones ni entra en «Enviar todo»; uno ya pasado solo sale con él abierto', async () => {
+    await tablero([pub(1), pub(2)]);
+    await abrirMes([pub(7, 'Foto', 9, '2026-12')], '2026-12');
+    await abrirMes([pub(5, 'Foto', 9, '2026-09')], '2026-09');   // septiembre: ya pasado (la batería va el 1 oct 2026)
+    await M.open(XE_NOV);
+    await conWeb(async sv => {
+      wbSesion(); ok((await M.web.enviar()).ok, 'no se envió noviembre');
+      M.web._test.olvidar(); await M.web.repasar();
+      let g = M.web.estado().grupos;
+      ok(g.length === 1 && g[0].key === XE_DIC && g[0].nunca && g[0].n === 1, 'diciembre no es una fila aparte (o salió septiembre): ' + json(g));
+      M._in.render(); await espera(60); await inAbrir();
+      const f = inFilas('web'); ok(f.length === 1 && /Diciembre 2026 · aún no está en su web/.test(f[0].textContent) && f[0].querySelector('[data-web="enviar-mes"]'), 'la fila: ' + (f[0] && f[0].textContent));
+      ok(!q('.detail[data-dlg="venc"] .avpie [data-web="enviar"]'), 'con solo un mes nunca enviado, «Enviar»'); M._in.closeDetail();
+      // «Enviar todo» doesn't take it
+      ok(M._test.setDate('r1', `${MES}-20T12:00:00.000+01:00`) === true, 'no se movió r1'); await M.flush(); await M.web.repasar();
+      const r = await M.web.enviarTodo(); ok(r.ok && r.meses.join() === XE_NOV, 'enviar todo: ' + json(r));
+      const p7 = await xePid('r7-2026-12');
+      ok(!sv.db.publicaciones.some(x => x.pid === p7), '«Enviar todo» envió diciembre');
+      // its own «Enviar»
+      M.web._test.olvidar(); await M.web.repasar(); M._in.render(); await espera(60); await inAbrir();
+      q('.detail[data-dlg="venc"] [data-web="enviar-mes"]').click();
+      await hasta(() => sv.db.publicaciones.some(x => x.pid === p7) && !M.web.estado().enviando, 4000, 'que llegue diciembre');
+      M._in.closeDetail(); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar diciembre');
+      // September, open: its own row
+      await M.open(`${CLIENTE}-2026-09`); M.web._test.olvidar(); await M.web.repasar();
+      g = M.web.estado().grupos; ok(g.length === 1 && g[0].key === `${CLIENTE}-2026-09` && g[0].nunca, 'abierto, septiembre no sale: ' + json(g));
+      await M.open(XE_NOV);
+    });
+  });
+
+  prueba('XE3', 'Lo que no es de un mes cuenta una vez (D-418): un cobro nuevo es una sola fila «Su ficha, su plan o sus pagos», no una por mes; «Enviar todo» lo manda una vez', async () => {
+    await conWeb(async sv => {
+      await xeDos();
+      const r0 = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-09', importe: 100, factura: 'XE-1', emitida: '2026-09-15', vence: '2026-09-25' }]); ok(r0 && !r0.error, 'el cobro: ' + json(r0));
+      M.web._test.olvidar(); await M.web.repasar();
+      const g = M.web.estado().grupos;
+      ok(g.length === 1 && g[0].key === '@cli' && g[0].n === 1, 'el cobro no es una sola fila: ' + json(g));
+      M._in.render(); await espera(60); await inAbrir();
+      const f = inFilas('web'); ok(f.length === 1 && /Su ficha, su plan o sus pagos/.test(f[0].textContent), 'la fila: ' + (f[0] && f[0].textContent)); M._in.closeDetail();
+      const n0 = sv.pedidos.length, r = await M.web.enviarTodo(); ok(r.ok, 'enviar todo: ' + json(r));
+      igual(sv.pedidos.slice(n0).filter(x => x.met === 'POST' && /^\/rest\/v1\/pagos/.test(x.ruta)).length, 1, 'los pagos, una vez');
+      ok(sv.db.pagos.some(x => x.factura === 'XE-1'), 'el cobro no llegó');
+      await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar');
+    });
+  });
+
+  prueba('XE4', 'Programada y Publicada (D-419): a su hora no cuenta; a mano, solo su estado y sin preguntar, después de leer lo que decidió el cliente; si no se puede, queda con su porqué y no se reintenta', async () => {
+    relojEn('2026-11-10T10:00:00+01:00');
+    try {
+      await tablero([pub(1, 'Foto', 9), pub(2, 'Foto', 20), pub(3, 'Foto', 21), pub(4, 'Foto', 22)]);
+      await porAprobar(['r1', 'r2', 'r3', 'r4'], 'xe4');
+      for (const id of ['r1', 'r2', 'r3', 'r4']) M.setEstado(id, 'aprobado');
+      relojEn('2026-11-08T10:00:00+01:00'); M.setEstado('r1', 'programado'); M.setEstado('r2', 'programado');   // programadas antes de su hora
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió'); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar');
+        relojEn('2026-11-10T10:00:00+01:00');
+        const de = async id => { const k = await xePid(id); return sv.db.publicaciones.find(x => x.pid === k); };
+        // r1 passed at its time: Publicado in the Mesa, Programada in its web with its time gone (it shows it as published)
+        M.setEstado('r1', 'publicado'); await M.flush();
+        let n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+        igual(M.web.estado().cambios, 0, 'a su hora cuenta como cambio');
+        ok(!sv.pedidos.slice(n0).some(x => x.met === 'PATCH'), 'a su hora se envió');
+        igual((await de('r1')).estado, 'programada', 'su web cambió');
+        // r2 by hand before its time, r3 marked Programado: only their state, without asking
+        M.setEstado('r2', 'publicado'); M.setEstado('r3', 'programado'); await M.flush();
+        n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+        const pa = sv.pedidos.slice(n0).filter(x => x.met === 'PATCH');
+        igual(pa.length, 2, 'no fueron solos: ' + json(sv.pedidos.slice(n0)));
+        ok(pa.every(x => Object.keys(x.cuerpo).join() === 'estado'), 'llevó algo más que el estado: ' + json(pa));
+        igual([(await de('r2')).estado, (await de('r3')).estado], ['publicada', 'programada'], 'su web');
+        await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras ir solos');
+        const e3 = (await M._in.idbAll('enviados')).find(r => r.cliente === CLIENTE && r.slot === 'r3'); igual(e3 && e3.estado, 'programada', 'lo enviado no se apuntó');
+        // a decision of the client not read yet, on the open board: read first («ya la habías movido»), then its state goes
+        const p4 = await de('r4');
+        sv.db.aprobaciones.push({ id: 'xe4a', cliente_id: CLIENTE, pid: p4.pid, version: p4.version, decision: 'cambios', motivo: 'otra foto', diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() + 1000).toISOString() });
+        M.setEstado('r4', 'programado'); await M.flush();
+        M.web._test.olvidar(); await M.web.repasar();
+        igual((await de('r4')).estado, 'aprobada', 'fue antes de leer lo que decidió el cliente');
+        await M.web.repasar(); igual((await de('r4')).estado, 'programada', 'leído, no fue');
+        // the network fails: it stays with why, and isn't tried again by itself
+        const c = M.web._sb(), a0 = c.actualizar; c.actualizar = () => Promise.reject(new Error('sin red (prueba)'));
+        try { M.setEstado('r3', 'publicado'); await M.flush(); M.web._test.olvidar(); await M.web.repasar(); } finally { c.actualizar = a0; }
+        n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+        ok(!sv.pedidos.slice(n0).some(x => x.met === 'PATCH'), 'se reintentó solo');
+        M._in.render(); await espera(60); await inAbrir();
+        ok(inFilas('web').some(li => /no se envió sola/.test(li.textContent)), 'no dice por qué: ' + json(inFilas('web').map(li => li.textContent))); M._in.closeDetail();
+        M.web._test.AUTO_MAL.clear();
+      });
+    } finally { relojVuelve(); }
   });
 
   window.pasarBateria = pasar;

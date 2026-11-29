@@ -8066,6 +8066,18 @@ ${TK_FUENTES}
   const ENV_HU = '~huella:';
   const envHuella = (B, url) => { const r = ENV && B && ENV.get(B.client + '|' + ENV_HU + B.key); return r && r.url === (url || '') ? r.huella : null; };
   const envHuellaPoner = (B, url, h, at) => envPoner([{ cliente: B.client, slot: ENV_HU + B.key, huella: h, url: url || '', at: at || new Date().toISOString() }]);
+  // its web as one (D-418): a print by part, with when it was sent: '@cli' (the client: its card, payments, plan, once) and
+  // '@mes:<board>' (a board's sessions and why); the whole one of before ('~huella:<board>') stays, a 4.69 tab still reads it
+  const envHu = (cli, k, url) => { const r = ENV && cli && ENV.get(cli + '|' + ENV_HU + k); return r && r.url === (url || '') ? r : null; };
+  const envHuPoner = (cli, url, l, at) => envPoner(l.map(([k, h]) => ({ cliente: cli, slot: ENV_HU + k, huella: h, url: url || '', at: at || new Date().toISOString() })));
+  // every board of the open client for its web (D-418): the open one first, the others as their copies (read once, never
+  // written: memLeer); null if another board was opened meanwhile
+  async function webTableros() {
+    if (!S || MOVIL) return [];
+    const B0 = S, out = [B0];
+    for (const b of MB) { if (b.key === B0.key) continue; const T = await memLeer(b.key).catch(() => null); if (S !== B0) return null; if (T) out.push(T); }
+    return out;
+  }
   function estPlano(r) { return { cliente: r.cliente, tonos: r.tonos.map(t => ({ nombre: t.nombre, como: t.como })), secciones: { ...r.secciones }, aprendizajes: r.aprendizajes.map(a => ({ fecha: a.fecha || null, de: a.de, texto: a.texto })), at: r.at, por: r.por || null }; }
   const estVacio = c => ({ cliente: c, tonos: [], secciones: {}, aprendizajes: [], at: null, por: null });
   const estDe = c => (EST && EST.get(c) ? estPlano(EST.get(c)) : estVacio(c));   // «Editar cliente» → «Estilo» draws with it (read at the start)
@@ -10810,7 +10822,7 @@ ${TK_FUENTES}
     dateChg, nameChg, typeChg, listaY, sharedWith, envDe, cambiosWeb, webFirma, webFecha, TIPO_WEB, envPoner, estLeer, estDe, igCaption, estRecValido, envRecValido, pnotHTML, MONTHS, hoy: () => madParts(ahora()).day, openIG, openPast, withPrev, setDate, madridISO, estIco, cambiosIco, motivoDe,   // the marks (D-081, mesa ≥ 3.66)
     PASOS, pasoDe, noteOf,   // the month's step bar (D-084, mesa ≥ 3.68)
     mesDe, pasosDe, rangeLabel,   // one step per month (D-119, mesa ≥ 3.91)
-    zN, ahora, yaPaso, vencida, vencidas, avisosCal, cambiosProg, huecosVacios, envHuella, envHuellaPoner, envLeer: () => estLeer(), vencRefrescar, vencRevisar, fueraEstado, programadaAlDia, cycleOf,   // what is due (D-120, mesa ≥ 3.92)
+    zN, ahora, yaPaso, vencida, vencidas, avisosCal, cambiosProg, huecosVacios, envHuella, envHuellaPoner, envHu, envHuPoner, webTableros, envLeer: () => estLeer(), vencRefrescar, vencRevisar, fueraEstado, programadaAlDia, cycleOf,   // what is due (D-120, mesa ≥ 3.92)
     PASO_DE, estadoAuto, retrasada, retenida, capVacio,   // the bar carries the posts (D-085, mesa ≥ 3.69); an empty chosen caption (D-192, mesa ≥ 4.18)
     usoFoto, AVISOS,  // a photo used again (D-022, libre ≥ 1.12)
     rellenoLigero, avisoRelleno,   // only as filling: in without asking, a light notice (D-127, libre ≥ 1.50)

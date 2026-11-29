@@ -28956,6 +28956,45 @@
     } finally { marco.style.width = a0; W.dispatchEvent(new W.Event('resize')); await epFin(); }
   });
 
+  prueba('XA8', 'Preguntas: un «+» en la cabecera de cada grupo crea una pregunta al principio de ese grupo, lista para escribir, y abre el grupo plegado; un «+» en la cabecera del apartado crea un grupo arriba, listo para nombrarlo; los de abajo siguen creando abajo; como el cliente, ninguno (D-403)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión XA8', clase: 'reunion', fecha: '2026-10-03', cliente: CLIENTE });
+      await pqPon(r.id, [{ id: 'g1', nombre: 'Fechas', items: [{ id: 'i1', p: '¿Cuándo abrís?' }] }, { id: 'g2', nombre: 'Precios', items: [{ id: 'i2', p: '¿Cuánto cuesta?' }] }]);
+      await seAbrir(r.id); await espera(80);
+      const cab = g => seQ(`[data-ap="preguntas"] [data-pg="${g}"] .pp-pq-gh`);
+      const mas = cab('g1').querySelector('[data-hj="pq-nueva-arr"]');
+      ok(mas && mas.querySelector('svg') && !/\+/.test(mas.textContent), 'el «+» del grupo no está o es un carácter');
+      ok(cab('g1').lastElementChild === mas && mas.getBoundingClientRect().right > cab('g1').querySelector('.pp-pq-gn').getBoundingClientRect().right + 20, 'el «+» no va a la derecha de su cabecera');
+      mas.click(); await espera(150);
+      let p = D.activeElement; ok(p && p.isContentEditable && /^pq:preguntas:g1:/.test(p.dataset.campo || ''), 'la pregunta nueva no se escribe: ' + (p && p.dataset.campo));
+      await naEscribe(p, '¿Hay terraza?'); await espera(700); ppLeer(); await espera(150);
+      igual(pqAp(await seRec(r.id)).grupos[0].items.map(i => i.p), ['¿Hay terraza?', '¿Cuándo abrís?'], 'no va al principio de su grupo');
+      // plegado: se abre y la nueva va arriba
+      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-plg"]').click(); await espera(120);
+      ok(seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 'el grupo no se pliega');
+      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-nueva-arr"]').click(); await espera(180);
+      ok(!seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 'el grupo plegado no se abre');
+      p = D.activeElement; ok(p && p.isContentEditable && /^pq:preguntas:g2:/.test(p.dataset.campo || ''), 'en el grupo plegado la pregunta nueva no se escribe');
+      ppLeer(); await espera(150);
+      igual(pqAp(await seRec(r.id)).grupos[1].items.length, 2, 'en el grupo plegado no se crea');
+      // el del apartado: un grupo arriba
+      const ma = seQ('[data-ap="preguntas"] .pp-hj-aph [data-hj="pq-grupo-arr"]'); ok(ma && ma.querySelector('svg'), 'sin el «+» del apartado');
+      ma.click(); await espera(150);
+      const gn = D.activeElement; ok(gn && gn.isContentEditable && gn.classList.contains('pp-pq-gn'), 'el grupo nuevo no se nombra');
+      gn.textContent = ''; await naEscribe(gn, 'Arriba'); naTecla(gn, 'Enter'); await espera(200);
+      await hasta(async () => pqAp(await seRec(r.id)).grupos[0].nombre === 'Arriba', 3000, 'el grupo nuevo, arriba');
+      // los de abajo siguen creando abajo
+      seQ('[data-ap="preguntas"] .pp-pq-mas [data-hj="pq-grupo"]').click(); await espera(150); ppLeer(); await espera(150);
+      const gs = pqAp(await seRec(r.id)).grupos; igual([gs.length, gs[0].nombre, gs[1].nombre, gs[2].nombre], [4, 'Arriba', 'Fechas', 'Precios'], '«+ Grupo» de abajo no crea abajo');
+      // como el cliente: ningún «+»
+      seQ('[data-hj="vista"]').click(); await espera(120);
+      ok(!seHoja().querySelector('[data-hj="pq-nueva-arr"], [data-hj="pq-grupo-arr"]'), 'como el cliente salen los «+»');
+      seQ('[data-hj="vista"]').click(); await espera(80);
+    } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

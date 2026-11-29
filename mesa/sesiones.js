@@ -248,7 +248,9 @@
     return `<div class="pp-hj-aph">${vc ? '' : `<span class="pp-hj-asa" data-hj="asa" title="Arrastra para mover">${svgI('asa')}</span>`}`
       + `<button type="button" class="pp-hj-pl" data-hj="plegar" aria-expanded="${!plg}" title="${plg ? 'Desplegar' : 'Plegar'} ${nom.toLowerCase()}">${svgI('chev')}${extra ? `<span class="pp-hj-sr">${nom}</span>` : `<b>${nom}</b>`}</button>`
       + (extra || cuenta(a, r)) + `<span class="pp-hj-sp"></span>`
-      + (vc ? '' : ojoBtn(a.visible !== false, 'sm', `data-hj="ojo-ap"`) + `<button type="button" class="ibtn pp-hj-apm" data-hj="ap-mas" aria-label="Más de ${nom}" title="Más">${svgI('mas3')}</button>`) + `</div>`;
+      + (vc ? '' : ojoBtn(a.visible !== false, 'sm', `data-hj="ojo-ap"`) + `<button type="button" class="ibtn pp-hj-apm" data-hj="ap-mas" aria-label="Más de ${nom}" title="Más">${svgI('mas3')}</button>`
+        // a group at the top, also folded (D-403): last, in the column of its groups' «+»
+        + (tipoDe(a) === 'preguntas' ? `<button type="button" class="pp-pq-ma" data-hj="pq-grupo-arr" aria-label="Grupo nuevo arriba" title="Grupo nuevo arriba">${svgI('mas')}</button>` : '')) + `</div>`;
   }
   function planosHTML(a, r) {
     const vc = S.vista, P0 = a.pestanas && a.pestanas.length ? a.pestanas : [{ id: 'p0', nombre: 'Planos', items: [] }];
@@ -297,7 +299,8 @@
     const grupo = g => {
       const L = g.items || [], h = L.filter(i => i.hecha).length, plg = !vc && S.plgQ.has(a.id + ':' + g.id);
       const cab = `<div class="pp-pq-gh">${vc ? '' : `<button type="button" class="pp-hj-pl pp-pq-pl" data-hj="pq-plg" data-m="${at(g.id)}" aria-expanded="${!plg}" title="${plg ? 'Desplegar' : 'Plegar'} ${at(g.nombre || 'el grupo')}" aria-label="${plg ? 'Desplegar' : 'Plegar'} ${at(g.nombre || 'el grupo')}">${svgI('chev')}</button>`}`
-        + `<b class="pp-pq-gn" data-campo="pg:${at(a.id)}:${at(g.id)}"${vc ? '' : ' title="Doble clic: cambiar el nombre"'}>${P.esc(g.nombre || 'Grupo')}</b>${vc || !L.length ? '' : `<span class="pp-hj-n">${h} de ${L.length}</span>`}</div>`;
+        + `<b class="pp-pq-gn" data-campo="pg:${at(a.id)}:${at(g.id)}"${vc ? '' : ' title="Doble clic: cambiar el nombre"'}>${P.esc(g.nombre || 'Grupo')}</b>${vc || !L.length ? '' : `<span class="pp-hj-n">${h} de ${L.length}</span>`}`
+        + (vc ? '' : `<button type="button" class="pp-pq-ma" data-hj="pq-nueva-arr" data-m="${at(g.id)}" aria-label="Pregunta nueva arriba en ${at(g.nombre || 'el grupo')}" title="Pregunta nueva arriba">${svgI('mas')}</button>`) + `</div>`;   // at the top of its group, also folded (D-403)
       return `<div class="pp-pq-g${plg ? ' plg' : ''}" data-pg="${at(g.id)}">${cab}${plg ? '' : `<div class="pp-pq-l">${L.map(i => preg(g, i)).join('')}</div>${vc ? '' : `<button type="button" class="pp-cmas" data-hj="pq-nueva">${svgI('mas')}Pregunta</button>`}`}</div>`;
     };
     const nada = !pqItems(a).length, cargar = !vc && nada && pqLista().length ? `<button type="button" class="pp-cmas" data-hj="pq-cargar">Cargar preguntas de descubrimiento</button>` : '';
@@ -569,6 +572,9 @@
     if (k === 'g-nuevo') { const id = P.nuevoId('gr'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).push({ id, nombre: 'Grupo', modo: 'linea', fotos: [] }); }).then(() => empezar(`g:${apId}:${id}`)); return true; }
     // the questions (D-383): one more in its group (written at once), a group (its name written), the list loaded, a group folded
     if (k === 'pq-nueva' && !S.vista) { const g = t.closest('[data-pg]').dataset.pg, id = P.nuevoId('pq'); cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(q => q.id === g); if (!gg) return false; (gg.items = gg.items || []).push({ id, p: '' }); }).then(() => empezar(`pq:${apId}:${g}:${id}:p`)); return true; }
+    // the «+» of the headers (D-403): what they add goes at the top, ready to write; a folded group or section opens
+    if (k === 'pq-nueva-arr' && !S.vista) { const g = a.dataset.m, id = P.nuevoId('pq'); S.plgQ.delete(apId + ':' + g); S.plg.delete(apId); cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(q => q.id === g); if (!gg) return false; (gg.items = gg.items || []).unshift({ id, p: '' }); }).then(() => empezar(`pq:${apId}:${g}:${id}:p`)); return true; }
+    if (k === 'pq-grupo-arr' && !S.vista) { const id = P.nuevoId('pg'); S.plg.delete(apId); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).unshift({ id, nombre: 'Grupo', items: [] }); }).then(() => empezar(`pg:${apId}:${id}`)); return true; }
     if (k === 'pq-grupo' && !S.vista) { const id = P.nuevoId('pg'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.grupos = y.grupos || []).push({ id, nombre: 'Grupo', items: [] }); }).then(() => empezar(`pg:${apId}:${id}`)); return true; }
     if (k === 'pq-cargar' && !S.vista) { cargarPreguntas(apId); return true; }
     if (k === 'pq-plg') { const c = apId + ':' + a.dataset.m; if (S.plgQ.has(c)) S.plgQ.delete(c); else S.plgQ.add(c); pintarYa(); const b = P.ov.querySelector(`[data-ap="${CSS.escape(apId)}"] [data-hj="pq-plg"][data-m="${CSS.escape(a.dataset.m)}"]`); if (b) b.focus({ preventScroll: true }); return true; }
@@ -1493,6 +1499,9 @@
 #mesa .pp-pq-gn{font-size:13.5px;font-weight:600;color:var(--mute);padding:1px 6px;border-radius:var(--r-xs);outline:none;overflow-wrap:anywhere}
 #mesa .pp-hj.vc .pp-pq-gn{margin-left:-6px}
 #mesa .pp-pq-gh .pp-hj-n{margin-left:2px}
+#mesa .pp-pq-ma{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}   /* the «+» of a header (D-403), as «+ Pregunta» */
+#mesa .pp-pq-ma svg{width:14px;height:14px}#mesa .pp-pq-ma:hover{background:var(--acc-soft)}#mesa .pp-pq-ma:active{transform:scale(.97)}
+#mesa .pp-pq-gh .pp-pq-ma{margin-left:auto}
 #mesa .pp-pq-l{display:flex;flex-direction:column;animation:pp-dentro var(--d-m) var(--ease-m)}
 #mesa .pp-pq-it{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)}
 #mesa .pp-pq-it:last-child{border-bottom:0}

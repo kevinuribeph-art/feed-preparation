@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.0';
+  const VERSION = '1.1';   // 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   if (M.campanasUI && M.campanasUI._off) { try { M.campanasUI._off(); } catch (e) { /* */ } }
@@ -77,7 +77,8 @@
     const Q = p.prep(D), [a, b] = K().tramo(c), t = X.ahora(), h = hoy();
     const posts = (Q.porCli.get(c.cliente) || []).filter(o => o.dia && o.dia >= a && o.dia <= b && o.e0 !== 'cancelado').map(o => {
       const e = o.e0 === 'programado' && p.paso_(o, t, h) && X.programadaAlDia(o.s) && !(o.s.estado && o.s.estado.tarde) ? 'publicado' : o.e0;   // one that passed on its own is published (D-120)
-      return { k: 'p', id: o.s.id, key: o.B.key, s: o.s, nombre: o.s.name || 'Publicación', tipo: p.tipoTxt(o.s), dia: o.dia, hora: o.hora, e, hecho: e === 'publicado' };
+      const nom = o.s.name && X.conMes && o.dia ? X.conMes(o.s.name, X.cycleOfDay(o.dia, X.curCd(o.B)), o.s.type) : o.s.name;   // with its month, also from a board saved without it (D-415)
+      return { k: 'p', id: o.s.id, key: o.B.key, s: o.s, nombre: nom || 'Publicación', tipo: p.tipoTxt(o.s), dia: o.dia, hora: o.hora, e, hecho: e === 'publicado' };
     }).sort((x, y) => x.dia.localeCompare(y.dia) || String(x.hora).localeCompare(String(y.hora)));
     const hs = (Q.hsCli.get(c.cliente) || []).filter(x => x.dia >= a && x.dia <= b);
     return { posts, hs };
@@ -113,7 +114,8 @@
     return gs;
   }
   function vista(c, D, vc) {
-    const h = hoy(), cli = cliente(c.cliente), tr = K().tramo(c), feed = feedDe(c, D), citas = citasDe(c).filter(k => !vc || visibleSes(k));   // its «Vista cliente»: only the ones its client sees
+    const h = hoy(), cli = cliente(c.cliente), tr = K().tramo(c), feed0 = feedDe(c, D), sm = I().sinMes;
+    const feed = vc && sm ? { ...feed0, posts: feed0.posts.map(x => ({ ...x, nombre: sm(x.nombre) })) } : feed0, citas = citasDe(c).filter(k => !vc || visibleSes(k));   // its «Vista cliente»: only the ones its client sees
     const hitos = (c.hitos || []).map(x => { const f = fechaDe(c, x); return { ...x, dia: f, finDia: f ? mas(f, Math.max(1, x.dias || 1) - 1) : '' }; }).filter(x => x.dia).sort((a, b) => a.dia.localeCompare(b.dia));
     const ents = (c.entregables || []).map(e => ({ k: 'e', id: e.id, e0: e, nombre: e.nombre || 'Entregable', tipo: e.tipo || 'Otro', grupo: e.grupo || '', dia: fechaDe(c, e), d: Number.isInteger(e.d) ? e.d : null, e: e.estado || 'pendiente', hecho: e.estado === 'hecho' }));
     const cosas = [...ents, ...feed.posts].sort((a, b) => String(a.dia || '9999').localeCompare(String(b.dia || '9999')));

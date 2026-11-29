@@ -14168,6 +14168,8 @@
       const S = M._in.camp.sobre, L = (...ids) => ids.map(x => ({ id: x }));
       igual(S(L('a', 'b', 'c'), L('a', 'b'), L('b', 'a')).map(x => x.id), ['b', 'a', 'c'], 'una lista movida');
       igual(S({ n: 1, l: L('a') }, { n: 1, l: L('a', 'b') }, { n: 1, l: L('a') }), { n: 1, l: L('a') }, 'lo que el paso quitó sigue');
+      igual(S({ l: [] }, { l: [{ id: 'b', n: 2 }] }, { l: [{ id: 'b', n: 1 }] }), { l: [] }, 'uno que el paso cambió, borrado después, vuelve');
+      igual(S({ l: [] }, { l: [] }, { l: [{ id: 'b', n: 1 }] }), { l: [{ id: 'b', n: 1 }] }, 'uno que el paso quitó no vuelve con ⌘Z');
     } finally { await cnFin(); }
   });
 
@@ -14246,8 +14248,8 @@
       at.textContent = 'Acción cambiada';
       at.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true, relatedTarget: D.body }));
       await hasta(async () => (await cnGet(id)).acciones.find(x => x.id === 'a-x9').txt === 'Acción cambiada', 3000, 'no se guarda');
-      await hasta(() => !q('.detail[data-dlg="cmp-mas"]') || q('.detail').hidden, 2000, 'la hoja sigue abierta');
-      ok(!M.campanasUI._v.ed, 'se queda escribiendo');
+      await espera(80); ok(at.isConnected && !at.isContentEditable && at.textContent === 'Acción cambiada' && !M.campanasUI._v.ed, 'la hoja no se queda con lo escrito: ' + at.textContent);
+      M._in.closeDetail();
       fr.style.height = h0; await espera(120);
       // its «Vista cliente»: the day of one to approve opens nothing, without an error
       const sw = q(`.pp-ep.cmp[data-cmp="${id}"] [data-pp="cmp-vc"]`); if (!sw.checked) sw.click();
@@ -14274,6 +14276,9 @@
       M.campanasUI._test.barraMin(); const n0 = q('.bar .clientToggle');
       M.campanasUI._test.barraMin();
       ok(q('.bar .clientToggle') === n0, 'la barra se redibuja sin cambiar su pastilla');
+      await M._in.camp.borrar(id2); M._in.renderBar(); await espera(40);
+      ok(!q('.bar .cmp-pill'), 'sigue su pastilla'); const n1 = q('.bar .clientToggle'); M.campanasUI._test.barraMin();
+      ok(q('.bar .clientToggle') === n1, 'sin su pastilla, la barra se redibuja cada minuto');
       ok(id2 && t, 'la segunda campaña');
     } finally { fr.style.height = h0; await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); }
   });
@@ -14297,8 +14302,13 @@
       const kx = sel => ep.querySelector(sel).getBoundingClientRect().left;
       ok(Math.abs(kx('.cmp-r[data-ent] .cmp-kx') - kx('.cmp-r[data-pp="cmp-pub"] .cmp-kx')) <= 1.5, 'sus nombres no empiezan en la misma vertical: ' + json([kx('.cmp-r[data-ent] .cmp-kx'), kx('.cmp-r[data-pp="cmp-pub"] .cmp-kx')]));
       igual(W.getComputedStyle(ep.querySelector('.cmp-ce')).flexShrink, '1', 'un nombre del calendario no se corta con «…»');
-      const t = D.createElement('div'); t.innerHTML = M.campanasUI.lineasHTML(CLIENTE);
-      ok(t.querySelector('.cmp-linea .cmp-sp') && !t.querySelector('.cmp-linea .cmp-sep'), 'el «·» de su línea es la raya entre bloques');
+      const t = D.createElement('div'); t.innerHTML = M.campanasUI.lineasHTML(CLIENTE); ep.appendChild(t);
+      const pto = t.querySelector('.cmp-linea .cmp-pto');
+      ok(pto && !t.querySelector('.cmp-linea .cmp-sep, .cmp-linea .cmp-sp'), 'el «·» de su línea es la raya entre bloques o el espaciador');
+      igual([W.getComputedStyle(pto).flexGrow, W.getComputedStyle(pto).height !== '1px'], ['0', true], 'el «·» de su línea se estira'); t.remove();
+      const iz = tl.querySelector('.cmp-h.cmp-izq'), de = tl.querySelector('.cmp-der');
+      ok(iz && W.getComputedStyle(iz).transform === 'none', 'la etiqueta del borde izquierdo, centrada en su punto');
+      ok(!de || /matrix\(1, 0, 0, 1, -\d/.test(W.getComputedStyle(de).transform) && de.getBoundingClientRect().right <= tl.getBoundingClientRect().right + 0.5, 'la etiqueta del borde derecho, fuera de la línea');
       const sw = ep.querySelector('[data-pp="cmp-vc"]'); if (!sw.checked) sw.click();
       (await hasta(() => q(`.pp-ep.cmp.cmp-vc[data-cmp="${id}"] [data-pp="cmp-vistazo"]`), 3000, '«Ver el feed»')).click();
       const vz = await hasta(() => q('.cmp-vz .cmp-vzh'), 3000, 'el vistazo');

@@ -472,9 +472,9 @@
       const m = E.o.numero ? '' : otroCliente(K().get(V.id), v);
       if (m) { toast(m, { ms: 9000 }); P().pintar(); return; }
       await E.o.guardar(E.o.numero ? (v === '' ? null : +v.replace(/\./g, '')) : v);
+      if (E.hoja && E.el.isConnected) E.el.textContent = v;   // written in «y N más»: the sheet stays, with it (its page is drawn again)
     } else if (E.o.alSalir) E.o.alSalir();
     P().pintar();
-    if (E.hoja && E.el.isConnected) { const X = I(); if (X.closeDetail) X.closeDetail(); }   // written in «y N más»: back on its page, which has it
   }
 
   // ---------- its clicks, its changes and its keys (routed by personal.js while its page is open) ----------
@@ -904,7 +904,7 @@
     if (V.vuelta) { const v = vueltaHTML(); if (v) return v; }
     const l = K().vivas(X.S.client).filter(c => !K().terminada(c)); if (!l.length) return '';
     const c = l[0], f = falta(c);
-    return `<button type="button" class="cmp-pill" data-cmp-abrir="${esc(c.id)}" title="Abrir la campaña${l.length > 1 ? ` · tiene ${l.length}` : ''}">${IC.campana}<span class="cmp-pn">${esc(c.nombre)}</span>${f.txt ? `<span class="cmp-sp" aria-hidden="true">·</span><span class="cmp-dato">${esc(f.txt)}</span>` : ''}</button>`;
+    return `<button type="button" class="cmp-pill" data-cmp-abrir="${esc(c.id)}" title="Abrir la campaña${l.length > 1 ? ` · tiene ${l.length}` : ''}">${IC.campana}<span class="cmp-pn">${esc(c.nombre)}</span>${f.txt ? `<span class="cmp-pto" aria-hidden="true">·</span><span class="cmp-dato">${esc(f.txt)}</span>` : ''}</button>`;
   }
 
   // ---------- its line on its client's page ----------
@@ -918,7 +918,7 @@
   function lineasHTML(cli, o = {}) {
     const X = K(); if (!X || !X.listo() || !cli) return '';
     const l = X.vivas(cli); if (!l.length) return '';
-    const p = P(), D = p && p.D, sep = '<span class="cmp-sp" aria-hidden="true">·</span>';
+    const p = P(), D = p && p.D, sep = '<span class="cmp-pto" aria-hidden="true">·</span>';
     return `<div class="cmp-lineas">${l.map(c => {
       const f = falta(c);
       return `<button type="button" class="cmp-linea${f.txt === 'terminada' ? ' terminada' : ''}" ${o.ir ? `data-cmp-abrir="${esc(c.id)}"` : 'data-pp="ep-campana"'} data-cmp="${esc(c.id)}" title="Abrir la campaña"><span class="cmp-av">${IC.campana}</span><b>${esc(c.nombre)}</b><span>${esc(tramoTxt(c))}</span>`
@@ -1037,7 +1037,7 @@
       : { k: 'e', id: x.id, nombre: String(x.nombre), tipo: x.tipo, diaTxt: [x.d != null ? dn(x.d) : '', dia(x.dia)].filter(Boolean).join(' · '), dia: x.dia || '', estado: x.e, estadoTxt: ESTADO_ENT_M[x.e] || '', aprobar: x.e === 'aprobar', hecho: !!x.hecho };
     const grupos = v.grupos.filter(g => g.l.length).map(g => ({ id: g.id, nombre: String(g.nombre || ''), n: g.l.length, k: g.l.filter(x => x.hecho).length, l: g.l.map(fila) }));
     const fp = v.feed.posts, tb = v.cli.tipo === 'mensual' ? await tableroDe(c, null, d) : null;
-    let mes = ''; if (tb) { const ms = Array.from({ length: tb.span || 1 }, (_, i) => X.addMonths(tb.month, i)), prim = fp.find(x => !x.hecho && x.key === tb.key), hm = X.cycleOfDay ? X.cycleOfDay(h, tb.cycleDay) : h.slice(0, 7); mes = ms.includes(hm) && h >= v.tr[0] && h <= v.tr[1] ? hm : prim ? prim.dia.slice(0, 7) : ms.find(m => m >= v.tr[0].slice(0, 7)) || ms[0]; }
+    let mes = ''; if (tb) { const ms = Array.from({ length: tb.span || 1 }, (_, i) => X.addMonths(tb.month, i)), prim = fp.find(x => !x.hecho && x.key === tb.key), hm = X.cycleOfDay ? X.cycleOfDay(h, tb.cycleDay) : h.slice(0, 7), cy = d => X.cycleOfDay ? X.cycleOfDay(d, tb.cycleDay) : d.slice(0, 7); mes = ms.includes(hm) && h >= v.tr[0] && h <= v.tr[1] ? hm : prim ? cy(prim.dia) : ms.find(m => m >= cy(v.tr[0])) || ms[0]; }
     // its brief: the open questions of its meeting, each with what the iPhone's sheet needs to answer it (sesPregunta, D-383)
     const r = v.reu, ap = preguntasDe(r), L = ap ? (ap.grupos || []).flatMap(g => (g.items || []).map(i => ({ ap: ap.id, g: g.id, gn: String(g.nombre || ''), q: i.id, p: String(i.p || ''), r: String(i.r || ''), hecha: !!i.hecha }))) : [];
     const gHechos = ap ? (ap.grupos || []).filter(g => (g.items || []).length && g.items.every(i => i.hecha)) : [];
@@ -1071,7 +1071,7 @@
   // the board's bar: its pill or its way back (a span of its own at the start of the bar, never written over by the bar's drawing)
   let NODO = null;
   function barraNodo() {
-    const html = pastillaHTML(); if (!html) return null;
+    const html = pastillaHTML(); if (!html) { if (NODO) NODO._h = ''; return null; }
     if (!NODO) { NODO = document.createElement('span'); NODO.className = 'cmp-campa'; }
     if (NODO._h !== html) { NODO.innerHTML = html; NODO._h = html; }
     return NODO;
@@ -1199,7 +1199,7 @@
 #mesa .cmp-tl .cmp-h b,#mesa .cmp-tl .cmp-s b{display:block;color:var(--ink);font-weight:600;font-size:12.5px}
 #mesa .cmp-tl .cmp-sub{display:block}
 #mesa .cmp-tl .cmp-corta .cmp-sub{display:none}#mesa .cmp-tl .cmp-sin{visibility:hidden}
-#mesa .cmp-tl .cmp-izq{transform:none;text-align:left!important}#mesa .cmp-tl .cmp-der{transform:translateX(-100%);text-align:right!important}
+#mesa .pp-ep.cmp .cmp-tl .cmp-izq{transform:none;text-align:left!important}#mesa .pp-ep.cmp .cmp-tl .cmp-der{transform:translateX(-100%);text-align:right!important}
 #mesa .cmp-tl .cmp-s.cmp-hecha b{color:var(--mute);font-weight:400}
 #mesa .cmp-tl .cmp-pt{position:absolute;top:40px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--panel-2);border:2px solid var(--line-strong);box-sizing:border-box}
 #mesa .cmp-tl .cmp-pt.cmp-ok{background:var(--ink);border-color:var(--ink)}
@@ -1348,7 +1348,7 @@
 #mesa .cmp-vuelta{border-color:transparent;background:var(--acc-soft);color:var(--acc-ink);padding:0 12px 0 6px;gap:2px}
 #mesa .cmp-vuelta:hover{background:color-mix(in srgb,var(--acc-soft) 70%,var(--acc) 12%)}
 #mesa .cmp-pill .cmp-pn,#mesa .cmp-vuelta span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-#mesa .cmp-sp{color:var(--mute);font-weight:400}
+#mesa .cmp-pto{color:var(--mute);font-weight:400}
 #mesa .cmp-pill .cmp-dato{color:var(--acc-ink)}
 #mesa .cmp-pill svg,#mesa .cmp-vuelta svg,#mesa .cmp-bl svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round;flex:none}
 #mesa .cmp-pill svg *,#mesa .cmp-vuelta svg *,#mesa .cmp-bl svg *{vector-effect:non-scaling-stroke}

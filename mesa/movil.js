@@ -1723,7 +1723,7 @@
     ULT_P = r.p; ULT_A = r.a; ULT_B = r.b;
     if (r.p === 'mes' || r.p === 'pub' || r.p === 'cap' || r.p === 'ret' || r.p === 'his') {
       if (!L.vista || L.vista.key !== r.a) { dibujar((PANT[r.p] || pantMes)()); await leerMes(r.a); if (n !== pintando) return; }
-      else if (entraConv) { relerConv(); if (r.p === 'mes' && L.vista.client) { await leerLineas(L.vista.client, true); if (n !== pintando) { pintarSiQuieto(); return; } } }   // another drawing came meanwhile with the line as it was: drawn again   // back on its month (from its campaign): its line, as it is now
+      else if (entraConv) { relerConv(); if (r.p === 'mes' && L.vista.client) { const k = r.a; leerLineas(L.vista.client, true).then(() => { if (RUTA.p === 'mes' && RUTA.a === k) pintarSiQuieto(); }); } }   // back on its month (from its campaign): drawn at once, its line read and drawn again   // back on its month (from its campaign): its line, as it is now
     } else if (r.p === 'hoy' && !L.hoy && !L.error.hoy) { dibujar(pantHoy()); await leerHoy(); if (n !== pintando) return; }
     else if (r.p === 'clientes' && !L.clientes && !L.error.clientes) { dibujar(pantClientes()); await leerClientes(); if (n !== pintando) return; }
     else if (r.p === 'tareas' && !L.tareas && !L.error.tareas) { dibujar(pantTareas()); await leerTareas(); if (n !== pintando) return; }

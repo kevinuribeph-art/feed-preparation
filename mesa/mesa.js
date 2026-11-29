@@ -7647,7 +7647,7 @@ ${TK_FUENTES}
         const a = desde.find(x => x.id === id), b = hacia.find(x => x.id === id), i = out.findIndex(x => x.id === id);
         if (campIgual(a, b)) continue;
         if (!b) { if (i >= 0) out.splice(i, 1); }                                   // the change took it out
-        else if (i < 0) out.splice(Math.min(hacia.indexOf(b), out.length), 0, b);   // it put it (or it's back)
+        else if (i < 0) { if (!a) out.splice(Math.min(hacia.indexOf(b), out.length), 0, b); }   // it put it (or it's back); one it only changed, gone since, stays gone
         else out[i] = a ? campSobre(out[i], a, b) : b;
       }
       const en = l => l.map(x => x.id).filter(id => desde.some(x => x.id === id) && hacia.some(x => x.id === id));

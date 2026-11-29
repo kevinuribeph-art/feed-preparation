@@ -563,8 +563,10 @@
     if (escribe && !P.CARD.ed && !P.seleccionando()) { empezar(escribe, pt); return true; }   // reading: a click writes where it is pressed (D-209)
     if (!k) return true;
     const r = rec(); if (!r) return true;
-    if (k === 'ojo') { cambiar(x => { x.sesion.visible = x.sesion.visible === false; }); return true; }
-    if (k === 'ojo-ap') { cambiar(x => { const y = ap(x, apId); if (!y) return false; y.visible = y.visible === false; }); return true; }
+    // an eye that changes what its client's web shows says so, with «Deshacer» (D-420, web.js)
+    const ojoWeb = a0 => () => { if (M.web && M.web.ojo) M.web.ojo(r.id, a0); };
+    if (k === 'ojo') { cambiar(x => { x.sesion.visible = x.sesion.visible === false; }).then(ojoWeb(P.copia(r))); return true; }
+    if (k === 'ojo-ap') { cambiar(x => { const y = ap(x, apId); if (!y) return false; y.visible = y.visible === false; }).then(ojoWeb(P.copia(r))); return true; }
     if (k === 'plegar') { if (S.plg.has(apId)) S.plg.delete(apId); else S.plg.add(apId); pintarYa(); const b = P.ov.querySelector(`[data-ap="${CSS.escape(apId)}"] [data-hj="plegar"]`); if (b) b.focus({ preventScroll: true }); return true; }
     if (k === 'tab') { if (e.detail >= 2 || S.tab[apId] === a.dataset.tab) return true; S.tab[apId] = a.dataset.tab; pintarYa(); return true; }   // the tab in use: nothing to draw again
     if (k === 'tab-mas') { const id = P.nuevoId('pt'); cambiar(x => { const y = ap(x, apId); if (!y) return false; (y.pestanas = y.pestanas || []).push({ id, nombre: 'Pestaña', items: [] }); }).then(() => { S.tab[apId] = id; empezar(`tab:${apId}:${id}`); }); return true; }

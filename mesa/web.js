@@ -116,7 +116,7 @@
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
     return q && Array.isArray(res.posts) && res.posts.some(p => q(p) !== (p && p.nombre)) ? { ...res, posts: res.posts.map(p => (q(p) !== p.nombre ? { ...p, nombre: q(p) } : p)) } : res; };
-  // ctx (D-418): { tareas } read once for several boards, { sinPubs } without the
+  // ctx (D-418, D-420): { tareas } read once for several boards (or as they were before an eye changed), { sinPubs } without the
   // posts' rows when only what isn't a post is counted
   async function paquete(B0, ctx = {}) {
     const X = I(), B = B0 || tablero();
@@ -459,6 +459,111 @@
       }
     } catch (err) { /* its decisions couldn't be read: nothing goes by itself, it stays as a change to send */ }
     finally { autoVa = false; }
+  }
+
+  // ---------- El ojo (D-420) ----------
+  // Opening or closing an eye that changes what travels to a client's web (a monthly or «solo contenido» client's: a session's; a
+  // sporadic one's: also a part's, a task's or a note's) says «Lo verá <cliente> en su web · Deshacer» for 10 s, a notice no window
+  // takes away (queda, D-127). Not undone, only what those eyes change goes (those sessions, or its tasks and notes), and only if
+  // what was sent of that part is what there was before them: else it stays to send and the notice says so. On the Mac with the
+  // turn, never in «Vista cliente»; a tab closed or that lost the turn before the 10 s leaves it to send; never tried again by itself.
+  // A client never sent yet: nothing (its first send is by hand).
+  const OJO = { A: new Map(), t: 0 };   // id → its record before the first eye changed in these 10 s; the timer
+  const clisDe = r => !r ? [] : r.tipo === 'sesion' ? (Array.isArray(r.clientes) ? r.clientes : r.cliente ? [r.cliente] : []) : r.cliente ? [r.cliente] : [];
+  const ojosAbiertos = r => !r ? 0 : r.tipo === 'sesion' ? (r.sesion && r.sesion.visible !== false ? 1 : 0) + ((r.sesion && r.sesion.apartados) || []).filter(a => a.visible !== false).length : r.visible ? 1 : 0;
+  const nombreCli = cli => { const X = I(), c = X.CL.find(x => x.id === cli), TK = M.personal && M.personal._p && M.personal._p.TK, E = TK && TK.get(cli); return (c && c.name) || (E && E.txt) || cli; };
+  async function tablerosDe(cli) {   // a client's boards as its web counts them (another client than the open one too)
+    const X = I(), TK = M.personal && M.personal._p && M.personal._p.TK, E = TK && TK.get(cli);
+    if (E && E.tipo === 'esporadico' && !E.pasado) return [pagina(cli, true)];
+    const c0 = X.CL.find(x => x.id === cli); if (!c0) return [];
+    if (X.servicio && X.servicio(c0) === 'contenido') return [pagina(cli, false)];
+    if (X.S && X.S.client === cli && X.webTableros) { const l = await X.webTableros(); if (l) return l; }
+    return ((await X.idbAll('boards')) || []).filter(b => b && b.month && (b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1]) === cli);
+  }
+  // the boards whose part changes with these eyes: [{T, P, P0, h, h0}] (P0, h0: as it was before them)
+  async function efectoOjo(cli, A) {
+    const X = I(), Ts = await tablerosDe(cli); if (!Ts.length) return [];
+    const tareas = (await X.idbAll('tareas')) || [], antes = tareas.map(t => (t && A.has(t.id) ? A.get(t.id) : t));
+    const L = [], L0 = [];
+    for (const T of Ts) {
+      const P = await paquete(T, { tareas, sinPubs: true }), P0 = await paquete(T, { tareas: antes, sinPubs: true });
+      if (P.error || P0.error) throw new Error(P.error || P0.error);
+      L.push({ B: T, P }); L0.push({ B: T, P: P0 });
+    }
+    const out = [];
+    for (let i = 0; i < L.length; i++) {
+      const h = await huellas(L[i].P, cubierto(L[i], L)), h0 = await huellas(L0[i].P, cubierto(L0[i], L0));
+      if (h.mes !== h0.mes) out.push({ T: L[i].B, P: L[i].P, P0: L0[i].P, h, h0 });
+    }
+    return out;
+  }
+  const yaEnviado = (cli, Ts, url) => !!(I().envHu && I().envHu(cli, '@cli', url)) || Ts.some(T => recComb(T, url));
+  function quitarAvisoOjo() { const X = I(), t = X && X.root && X.root().querySelector('.toasts .toast[data-msg="web-ojo"]'); if (t) t.remove(); }
+  async function ojo(id, antes) {
+    const X = I(), c = sb();
+    if (MOVIL || !X || !c || !c.usuario() || X.locked || X.root().classList.contains('client') || !antes || !M.personal || !M.personal._p) return;
+    if (!(await esDueno(c).catch(() => false))) return;
+    if (!OJO.A.has(id)) OJO.A.set(id, antes);
+    clearTimeout(OJO.t); OJO.t = 0;
+    const TK = M.personal._p.TK, url = c._url, van = [], no = [];
+    const clis = [...new Set([...OJO.A.values()].flatMap(a => [...clisDe(a), ...clisDe(TK.get(a.id))]))];
+    try {
+      for (const cli of clis) {
+        const ef = await efectoOjo(cli, OJO.A); if (!ef.length || !yaEnviado(cli, ef.map(x => x.T), url)) continue;
+        (ef.every(x => mesAlDia(x.T, x.h0, url)) ? van : no).push(cli);
+      }
+    } catch (e) { return; }   // its web can't be counted now: nothing goes by itself, it stays to send
+    if (M.web && M.web.tocado) M.web.tocado();
+    if (!van.length && !no.length) { OJO.A.clear(); quitarAvisoOjo(); return; }   // it changes nothing its web shows (or both eyes back as they were)
+    const nom = l => (X.listaY ? X.listaY(l.map(nombreCli)) : l.map(nombreCli).join(', ')), abre = ojosAbiertos(TK.get(id)) > ojosAbiertos(antes), v = van.length > 1;
+    const txt = van.length ? (abre ? `${v ? 'Lo verán' : 'Lo verá'} ${nom(van)} en su web` : `${v ? 'Dejarán' : 'Dejará'} de verlo ${nom(van)} en su web`)
+      : `Queda por enviar: ${nom(no)} ${no.length > 1 ? 'tienen' : 'tiene'} más cambios en su web`;
+    toast(txt, { key: 'web-ojo', queda: true, ms: 10000, action: 'Deshacer', onAction: () => { deshacerOjo().catch(() => null); } });
+    OJO.t = setTimeout(() => { OJO.t = 0; ojoVa().catch(() => null); }, 10000);
+  }
+  // «Deshacer»: those eyes back as they were (one more change, as an eye is); nothing goes
+  function copiarOjos(x, a) {
+    if (x.sesion && a.sesion) {
+      if (a.sesion.visible === undefined) delete x.sesion.visible; else x.sesion.visible = a.sesion.visible;
+      for (const y of x.sesion.apartados || []) { const z = (a.sesion.apartados || []).find(q => q.id === y.id); if (z) { if (z.visible === undefined) delete y.visible; else y.visible = z.visible; } }
+    }
+    if (x.tipo === 'tarea' || x.tipo === 'nota') { if (a.visible) x.visible = true; else delete x.visible; }
+    return x;
+  }
+  async function deshacerOjo() {
+    clearTimeout(OJO.t); OJO.t = 0;
+    const A = new Map(OJO.A), P = M.personal && M.personal._p; OJO.A.clear(); if (!P) return;
+    for (const [id, a] of A) await P.cambiar(id, x => copiarOjos(x, a));
+    if (P.pintar) P.pintar(); if (P.pintarCard) P.pintarCard(true);
+    if (M.web && M.web.tocado) M.web.tocado();
+  }
+  async function ojoVa() {
+    const A = new Map(OJO.A); OJO.A.clear();
+    const X = I(), c = sb(); if (!A.size || MOVIL || !X || !c || !c.usuario() || X.locked || st.enviando || X.root().classList.contains('client') || !M.personal || !M.personal._p) return;   // it stays to send
+    const TK = M.personal._p.TK, url = c._url, mal = [];
+    for (const cli of [...new Set([...A.values()].flatMap(a => [...clisDe(a), ...clisDe(TK.get(a.id))]))]) {
+      try {
+        const ef = await efectoOjo(cli, A); if (!ef.length || !yaEnviado(cli, ef.map(x => x.T), url)) continue;
+        if (!ef.every(x => mesAlDia(x.T, x.h0, url))) { mal.push(`${nombreCli(cli)} tiene más cambios en su web`); continue; }
+        for (const x of ef) await enviarOjo(x, c, url);
+      } catch (e) { mal.push(`${nombreCli(cli)}: ${(e && e.message) || e}`); }
+    }
+    if (mal.length) toast('No se envió solo: ' + mal.join('. '), { error: true, queda: true, ms: 8000 });
+    pedirRepaso();
+  }
+  // only what those eyes change: their sessions (upserted or taken away) and, of a sporadic client, its tasks and notes; then its print
+  async function enviarOjo(x, c, url) {
+    const X = I(), cli = x.T.client, ce = encodeURIComponent(cli), q = s => `"${String(s).replace(/"/g, '')}"`;
+    const diff = (a, b) => { const m0 = new Map((b || []).map(r => [r.id, JSON.stringify(r)])), m1 = new Map((a || []).map(r => [r.id, JSON.stringify(r)])); return { sube: (a || []).filter(r => m1.get(r.id) !== m0.get(r.id)), quita: [...m0.keys()].filter(k => !m1.has(k)) }; };
+    const s = diff(x.P.sesiones, x.P0.sesiones);
+    if (s.sube.length) await c.insertar('sesiones', x.P.esporadico ? await sesionesWeb(s.sube, cli, subidor(c, cli)) : s.sube, { upsert: true, conflicto: 'cliente_id,id' });
+    if (s.quita.length) await c.borrar(`sesiones?cliente_id=eq.${ce}&id=in.(${s.quita.map(q).join(',')})`);
+    if (x.P.tareasNotas) {
+      const t = diff(x.P.tareasNotas, x.P0.tareasNotas || []);
+      if (t.sube.length) await c.insertar('tareas_notas', t.sube, { upsert: true, conflicto: 'cliente_id,id' });
+      if (t.quita.length) await c.borrar(`tareas_notas?cliente_id=eq.${ce}&id=in.(${t.quita.map(q).join(',')})`);
+    }
+    if (X.envHuPoner) await X.envHuPoner(cli, url, [['@mes:' + x.T.key, x.h.mes]]).catch(() => 0);   // what was sent stays sent if this browser can't write it
   }
 
   // ---------- Enviar ----------
@@ -1062,7 +1167,8 @@
     repasar: () => { olvidar(); return repaso(true); },
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
-    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL },
+    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); } },
+    ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
     _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); },
   };
   if (!document.documentElement.hasAttribute('data-movil')) listo().then(() => {   // the iPhone (D-267): no start of its own; it only reads and replies

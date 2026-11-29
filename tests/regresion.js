@@ -30235,7 +30235,7 @@
     } finally { await limpiar(); }
   });
 
-  // ---------- lote 5 de «Cambios Mesa 5.0»: la web del cliente al día (D-418, D-419) ----------
+  // ---------- lote 5 de «Cambios Mesa 5.0»: la web del cliente al día (D-418 a D-420) ----------
   const xePid = async id => [...new Uint8Array(await W.crypto.subtle.digest('SHA-256', new TextEncoder().encode(CLIENTE + '|' + id)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
   const XE_NOV = `${CLIENTE}-${MES}`, XE_DIC = `${CLIENTE}-2026-12`;
   async function xeDos() {   // noviembre y diciembre del cliente, los dos enviados; noviembre abierto
@@ -30248,6 +30248,7 @@
     M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar los dos meses: ' + json(M.web.estado().grupos));
   }
   const xeEnDic = async fn => { await M.open(XE_DIC); await fn(); await M.flush(); await M.open(XE_NOV); M.web._test.olvidar(); await M.web.repasar(); };
+  const xeAviso = () => q('.toasts .toast[data-msg="web-ojo"]');
 
   prueba('XE1', 'Un indicador por cliente (D-418): desde noviembre cuenta lo de diciembre; la lista va por mes, el abierto primero, con el título de cada mes; una publicación de otro mes se abre en su tablero; «Enviar todo» los envía todos', async () => {
     await conWeb(async sv => {
@@ -30364,6 +30365,37 @@
         M.web._test.AUTO_MAL.clear();
       });
     } finally { relojVuelve(); }
+  });
+
+  prueba('XE5', 'El ojo de una sesión (D-420): «Lo verá … en su web · Deshacer» 10 s; sin deshacer, solo esa sesión; con «Deshacer», nada; con otros cambios de su web, «Queda por enviar» y nada', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    await taSes('ss-xe5', { txt: 'Sesión XE5', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], visible: false });
+    try {
+      await seListo(); await M.personal._p.cargarTK();
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió'); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar');
+        igual(sv.db.sesiones.length, 0, 'una sesión con el ojo tachado llegó');
+        await paginaAbierta(); await seListo(); await seAbrir('ss-xe5');
+        const n0 = sv.pedidos.length;
+        seQ('[data-hj="ojo"]').click();
+        let t = await hasta(xeAviso, 3000, 'el aviso');
+        ok(/^Lo verá Cliente de prueba en su web/.test(t.textContent) && t.querySelector('button') && t.querySelector('button').textContent === 'Deshacer' && t.dataset.queda, 'el aviso: ' + t.textContent);
+        igual(sv.db.sesiones.length, 0, 'se envió antes de los 10 s');
+        await M.web._test.ojoYa();
+        igual(sv.db.sesiones.map(x => x.id).join(), 'ss-xe5', 'no fue sola');
+        ok(!sv.pedidos.slice(n0).some(x => /^\/rest\/v1\/(publicaciones|pagos|clientes|meses)/.test(x.ruta) && x.met !== 'GET'), 'fue algo más que la sesión: ' + json(sv.pedidos.slice(n0).filter(x => x.met !== 'GET').map(x => x.met + ' ' + x.ruta)));
+        M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras ir sola');
+        // «Deshacer»: the eye back, nothing goes
+        seQ('[data-hj="ojo"]').click(); t = await hasta(() => { const x = xeAviso(); return x && /Dejará de verlo/.test(x.textContent) && x; }, 3000, 'el aviso al cerrarlo');
+        t.querySelector('button').click(); await hasta(async () => (await seRec('ss-xe5')).sesion.visible !== false, 3000, 'que vuelva el ojo');
+        await M.web._test.ojoYa(); igual(sv.db.sesiones.length, 1, '«Deshacer» envió');
+        // other changes of its web: it says so and nothing goes
+        await taSes('ss-xe5b', { txt: 'Otra XE5', fecha: `${MES}-14`, hora: '10:00', clientes: [CLIENTE], visible: true });
+        await M.personal._p.cargarTK(); M.web._test.olvidar(); await M.web.repasar();
+        seQ('[data-hj="ojo"]').click(); t = await hasta(() => { const x = xeAviso(); return x && /Queda por enviar/.test(x.textContent) && x; }, 3000, 'el aviso de «Queda por enviar»');
+        await M.web._test.ojoYa(); ok(sv.db.sesiones.some(x => x.id === 'ss-xe5') && !sv.db.sesiones.some(x => x.id === 'ss-xe5b'), 'fue sola con otros cambios: ' + json(sv.db.sesiones.map(x => x.id)));
+      });
+    } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
   });
 
   window.pasarBateria = pasar;

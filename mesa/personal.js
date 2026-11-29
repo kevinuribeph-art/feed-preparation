@@ -1041,8 +1041,9 @@
   // its web; the ones from before stay hidden (nothing changes by itself)
   const espCli = id => { const e = id && TK.get(id); return !!(e && e.tipo === 'esporadico' && !e.pasado); };
   const ojoTN = (r, cls) => r && !r._b && (r.tipo === 'tarea' || (r.tipo === 'nota' && !r.hecha)) && espCli(r.cliente) ? `<button type="button" class="ibtn pp-tn-ojo${cls ? ' ' + cls : ''}" data-pp="tn-ojo" data-id="${esc(r.id)}" aria-pressed="${!!r.visible}" title="${r.visible ? 'Lo verá el cliente' : 'Solo para ti'}" aria-label="${r.visible ? 'Lo verá el cliente' : 'Solo para ti'}">${r.visible ? ICO.ojo : ICO.ojoNo}</button>` : '';
-  const verTN = id => cambiar(id, x => { if (x.tipo !== 'tarea' && x.tipo !== 'nota') return null; if (x.visible) delete x.visible; else x.visible = true; return x; })
-    .then(r => { pintar(); if (CARD && CARD.id === id) pintarCard(true); if (M.web && M.web.tocado) M.web.tocado(); return r; });
+  const verTN = id => { const a0 = copia(TK.get(id));   // what it was: its web's notice can put it back (D-420)
+    return cambiar(id, x => { if (x.tipo !== 'tarea' && x.tipo !== 'nota') return null; if (x.visible) delete x.visible; else x.visible = true; return x; })
+      .then(r => { pintar(); if (CARD && CARD.id === id) pintarCard(true); if (M.web && M.web.tocado) M.web.tocado(); if (r && a0 && M.web && M.web.ojo) M.web.ojo(id, a0); return r; }); };
   // the iPhone edits a task or a note field by field (D-272), with the rules of the Mac's card (D-182, D-183): the title (a task's in one
   // line; empty, refused), the date and the client (valid or none), the details (trimmed; empty, none) and each subtask on its own (its id
   // comes with the operation). A note: only its text. Each change, a step of the tasks' ⌘Z. campo(id, campo, sid) is what is there now.

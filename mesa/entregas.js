@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.4';   // 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.5';   // 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -151,11 +151,12 @@
       return;
     }
     UI.sucio = false;
+    const cl = M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(cli, { ir: true }) : '';   // its campaigns, one line each at the top, as a sporadic client's (D-392, D-393)
     if (X.root().classList.contains('client')) {   // the vista cliente (D-297, D-312): the list; the right column is the client's (calendario.js)
-      const hv = vcIzqHTML(cli); if (iz._h !== hv) { const y = iz.scrollTop; iz.innerHTML = hv; iz._h = hv; iz.scrollTop = y; }
+      const hv = cl + vcIzqHTML(cli); if (iz._h !== hv) { const y = iz.scrollTop; iz.innerHTML = hv; iz._h = hv; iz.scrollTop = y; }
       return;
     }
-    const hi = izqHTML(cli), hd = derHTML(cli), hs = se ? sesHTML(cli) : '';
+    const hi = cl + izqHTML(cli), hd = derHTML(cli), hs = se ? sesHTML(cli) : '';
     if (iz._h !== hi) { const y = iz.scrollTop; iz.innerHTML = hi; iz._h = hi; iz.scrollTop = y; }
     if (se && se._h !== hs) { const y = se.scrollTop; se.innerHTML = hs; se._h = hs; se.scrollTop = y; }
     if (de._h !== hd) { de.innerHTML = hd; de._h = hd; }

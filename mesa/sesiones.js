@@ -15,7 +15,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-275): nothing mounted, only its view and its setters
-  const VERSION = '1.13';   // 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
+  const VERSION = '1.14';   // 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
   if (M.sesiones && M.sesiones._off) { try { M.sesiones._off(); } catch (e) { /* */ } }
   let P = null;                                // personal.js's own (M.personal._p)
   const OFF = [];
@@ -190,6 +190,7 @@
       const X = I(), usadas = new Set();
       if (X.limpiezasOk && !X.limpiezasOk()) return;   // with the cloud, only once all of the server's data came down (D-256)
       for (const t of (await X.idbAll('tareas')) || []) if (t && t.tipo === 'sesion') for (const f of t.fotos || []) if (f && f.id) usadas.add(f.id);
+      for (const c of (await X.idbAll('campanas')) || []) if (c && !c.borrado) for (const e of c.entregables || []) for (const f of e.fotos || []) if (f && f.id) usadas.add(f.id);   // a deliverable's too (D-391); if they can't be read, nothing goes
       const t0 = Date.now() - 36e5, dia = Date.now() - 864e5;   // never one put a moment ago; never one loose since less than a day
       for (const f of (await X.idbAll('tfotos')) || []) {
         if (!f || !f.id) continue;
@@ -829,10 +830,10 @@
 
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
   let DLG = null;                              // {estado, ctx, campo, desde, cambiando}
-  function nueva({ ctx, campo, desde, fecha, clase }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291)
+  function nueva({ ctx, campo, desde, fecha, clase, campana }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291); campana: made from a campaign's page, it is of it (D-392)
     const cli = campo === 'nueva' ? (P.st.tcli || P.st.nueva.cliente || '') : (desde && desde.tipo === 'esporadico' ? desde.id : desde && desde.cliente) || '';
     const k = CLASES.some(c => c[0] === clase) ? clase : 'fotovideo';
-    DLG = { origen: document.activeElement, estado: { nombre: nombreDe(k), tocado: false, clase: k, ojoTocado: false, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hora: '', fin: null, clientes: P.cliDe(cli) ? [cli] : [], visible: k !== 'reunion' }, ctx, campo, desde };   // a meeting, the eye crossed out (D-291)
+    DLG = { origen: document.activeElement, estado: { nombre: nombreDe(k), tocado: false, clase: k, ojoTocado: false, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hora: '', fin: null, clientes: P.cliDe(cli) ? [cli] : [], visible: k !== 'reunion' }, ctx, campo, desde, campana: typeof campana === 'string' ? campana : null };   // a meeting, the eye crossed out (D-291)
     dialogo();
   }
   function dialogo() {
@@ -900,6 +901,7 @@
     d.hecho = true;
     const now = P.ahoraISO(), r = { id: P.nuevoId('ss'), tipo: 'sesion', txt: nombre, creada: now, at: now, sesion: { clase: E.clase, visible: !!E.visible, plantilla: PLANTILLA.v, apartados: (PLANTILLA[E.clase] || PLANTILLA.fotovideo).map(apartado) } };
     if (E.fecha) r.fecha = E.fecha; if (E.hora) r.hora = E.hora; r.clientes = E.clientes.filter(c => P.cliDe(c)); if (E.fin && E.fecha && P.finOk(r, E.fin)) r.fin = { ...E.fin };
+    if (d.campana) r.campana = d.campana;   // of the campaign whose page made it (D-392)
     const cambios = [{ id: r.id, despues: r }];
     if ((d.campo === 'nota' || d.campo === 'det') && d.desde && P.CARD && P.CARD.id === d.desde.id) {
       P.guardarCard(false); P.cardT.quitar();   // what was written in the card goes in first
@@ -964,6 +966,7 @@
     return `<div class="pp-ep vc" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1></div></div><span class="pp-ep-sp"></span>`
       + `<div class="pp-ep-acc"><label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label></div></div>`
+      + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, opened as it sees them (D-393)
       + `<div class="pp-ep-cols${pagos ? '' : ' sin-lado'}"><div class="pp-ep-ag"><section class="pp-ep-p pp-ep-citas" aria-label="Tus sesiones"><h2 class="pp-ep-h">Tus sesiones</h2>`
       + (ss.length ? grupo('Próximas', prox) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Aún no hay sesiones.</p>')
       + `</section><div class="side pp-ep-side"><section class="cal" data-propio data-vc data-cli="${esc(id)}" aria-label="Calendario"></section></div></div>`
@@ -987,9 +990,10 @@
     return `<div class="pp-ep" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol" data-pp="ep-volver">${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom" data-pp="ep-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(e.txt)}</h1>${desde ? `<p>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><button type="button" class="btn" data-pp="ep-sesion">${mas}Sesión</button><button type="button" class="btn2" data-pp="ep-reunion">${mas}Reunión</button><button type="button" class="btn2" data-pp="ep-tarea">${mas}Tarea</button><button type="button" class="btn2" data-pp="ep-nota">${mas}Nota</button>`
+      + `<div class="pp-ep-acc"><button type="button" class="btn" data-pp="ep-nuevo" aria-haspopup="menu">${mas}Nuevo</button>`   // one «+ Nuevo» instead of four buttons (D-391)
       + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc"> Vista cliente</label>`   // what its client sees in its web (D-378)
       + `<button type="button" class="ibtn pp-ep-mas" data-pp="ep-mas" aria-label="Más del esporádico" title="Más">${svgI('mas3')}</button></div></div>`
+      + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, one line each (D-391)
       + `<div class="pp-ep-cols"><div class="pp-ep-ag"><section class="pp-ep-p pp-ep-citas" aria-label="Agenda"><h2 class="pp-ep-h">Agenda</h2>`
       + (ss.length ? grupo('Próximas', prox) + grupo('Sin fecha', sinf) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Sin sesiones ni reuniones</p>')
       + `</section><div class="side pp-ep-side"><section class="cal" data-propio data-cli="${esc(id)}" aria-label="Calendario"></section></div></div>`
@@ -1030,12 +1034,18 @@
   }
   function pagClic(k, a, e) {
     const e0 = espDePg(); if (!e0) return; nomVigente();
-    if (P.st.espVc === e0.id) { if (k === 'ep-vses') P.abrirCard(a.dataset.id, { vc: true, de: `[data-pp="ep-vses"][data-id="${CSS.escape(a.dataset.id)}"]` }); return; }   // its «Vista cliente»: a session as its client sees it (D-378)
+    if (P.st.espVc === e0.id) { if (k === 'ep-vses') P.abrirCard(a.dataset.id, { vc: true, de: `[data-pp="ep-vses"][data-id="${CSS.escape(a.dataset.id)}"]` }); else if (k === 'ep-campana' && M.campanasUI && M.campanasUI.abrirVc) M.campanasUI.abrirVc(a.dataset.cmp); return; }   // its campaign, as it sees it (D-393)   // its «Vista cliente»: a session as its client sees it (D-378)
     if (k === 'ep-nom') { if (!PG.ed && !P.seleccionando()) nomEscribir({ x: e.clientX, y: e.clientY }); return; }
     if (PG.ed) nomFin(true);
     if (k === 'ep-volver') { P.salirEsp(); return; }
-    if (k === 'ep-sesion' || k === 'ep-reunion') { nueva({ ctx: null, campo: 'ficha', desde: e0, clase: k === 'ep-reunion' ? 'reunion' : undefined }); return; }
-    if (k === 'ep-tarea' || k === 'ep-nota') { P.borrador({ cliente: e0.id, tipo: k === 'ep-nota' ? 'nota' : 'tarea', de: `[data-pp="${k}"]` }); return; }
+    if (k === 'ep-nuevo') {   // what its four buttons did, and a campaign (D-391)
+      const q = a.getBoundingClientRect(), mi = (ic, t) => `<span class="pp-mi">${svgI(ic)}${t}</span>`, de = '[data-pp="ep-nuevo"]';
+      const camp = M.campanasUI && M.campanasUI.nueva ? [['ep-campana', mi('campana', 'Campaña'), () => M.campanasUI.nueva(e0.id)], '-'] : [];
+      P.abrirMenu(q.left, q.bottom + 4, [...camp, ['ep-sesion', mi('sesion', 'Sesión'), () => nueva({ ctx: null, campo: 'ficha', desde: e0 })], ['ep-reunion', mi('reunion', 'Reunión'), () => nueva({ ctx: null, campo: 'ficha', desde: e0, clase: 'reunion' })], '-',
+        ['ep-tarea', mi('hecho', 'Tarea'), () => P.borrador({ cliente: e0.id, tipo: 'tarea', de })], ['ep-nota', mi('nota', 'Nota'), () => P.borrador({ cliente: e0.id, tipo: 'nota', de })]], a);
+      return;
+    }
+    if (k === 'ep-campana') { if (M.campanasUI && M.campanasUI.abrir) M.campanasUI.abrir(a.dataset.cmp); return; }   // its page (D-391)
     if (k === 'ep-mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.right - 220, q.bottom + 4, [['pasar', 'Pasar a mensual…', () => pasar(e0)], ...P.menuEsp(e0.id)], a); }
   }
   // its IVA (D-377): «Sin IVA» goes to its new payments; a step of ⌘Z, with «Deshacer»
@@ -1347,8 +1357,9 @@
 #mesa .pp-ov .pp-card.pp-hj.amplia{width:100%;max-width:none;height:100%;border-radius:0;box-shadow:none;padding:0;display:flex}
 #mesa .pp-ov.amplia .pp-hj-cab{padding:22px 40px 6px}
 #mesa .pp-ov.amplia .pp-hj-cols{padding:6px 32px 28px 40px}
-#mesa .pp-hj svg,#mesa .pp-ep svg,#mesa .pp-ns-cab svg,#mesa .pp-ns svg,#mesa .pp-ml svg,#mesa .pp-pql svg{stroke-width:var(--i-trazo)}
-#mesa .pp-hj svg path,#mesa .pp-hj svg rect,#mesa .pp-hj svg circle,#mesa .pp-ep svg path,#mesa .pp-ep svg rect,#mesa .pp-ep svg circle,#mesa .pp-ns-cab svg path,#mesa .pp-ns-cab svg circle,#mesa .pp-ns svg path,#mesa .pp-ns svg rect,#mesa .pp-ns svg circle,#mesa .pp-ml svg path,#mesa .pp-pql svg path{vector-effect:non-scaling-stroke}
+#mesa .pp-menu .pp-mi{display:inline-flex;align-items:center;gap:9px}#mesa .pp-menu .pp-mi svg{width:16px;height:16px;flex:none;color:var(--mute)}
+#mesa .pp-menu .pp-mi svg,#mesa .pp-hj svg,#mesa .pp-ep svg,#mesa .pp-ns-cab svg,#mesa .pp-ns svg,#mesa .pp-ml svg,#mesa .pp-pql svg{stroke-width:var(--i-trazo)}
+#mesa .pp-menu .pp-mi svg :is(path,rect,circle),#mesa .pp-hj svg path,#mesa .pp-hj svg rect,#mesa .pp-hj svg circle,#mesa .pp-ep svg path,#mesa .pp-ep svg rect,#mesa .pp-ep svg circle,#mesa .pp-ns-cab svg path,#mesa .pp-ns-cab svg circle,#mesa .pp-ns svg path,#mesa .pp-ns svg rect,#mesa .pp-ns svg circle,#mesa .pp-ml svg path,#mesa .pp-pql svg path{vector-effect:non-scaling-stroke}
 #mesa .pp-hj-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0 29px}
 #mesa .pp-hj-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 4px 0 10px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;color:var(--ink-2)}
 #mesa .pp-hj-chip.ro{padding:0 12px 0 10px}

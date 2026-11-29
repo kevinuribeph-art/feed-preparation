@@ -826,7 +826,7 @@
   };
 
   // the interface's icons: one line set (Lucide, ISC licence), drawn with currentColor; ICON above, the old drawing of the type's mark (only its photo is used)
-  const AYUDA_LOGO = 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema';   // the header's symbol (D-263, D-284); personal.js gives it to its button
+  const AYUDA_LOGO = 'Clic: tu página · Clic derecho: nuevo cliente o campaña, copias y tema';   // the header's symbol (D-263, D-284); personal.js gives it to its button
   const IC = {
     grid: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
     reel: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.296 3.464l3.02 3.956M20.2 6L3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm3.18-5.724l3.1 3.899"/></svg>',
@@ -3591,8 +3591,9 @@ ${TK_FUENTES}
     // the months' header (D-323, replaces the chips) is its own node: kept in its place, never written again here (a click or an
     // arrow's focus would be lost); the rest of the bar is made again after it
     const cab = cabNodo();
-    if (bar.firstChild !== cab) bar.prepend(cab);
-    for (const ch of [...bar.childNodes]) if (ch !== cab) ch.remove();
+    const cmp = M.campanasUI && M.campanasUI.barraNodo ? M.campanasUI.barraNodo() : null;   // its campaign's pill (or the way back to it) before the months (D-392): kept, as the header
+    if (cmp) { if (bar.firstChild !== cmp) bar.prepend(cmp); if (cmp.nextSibling !== cab) cmp.after(cab); } else if (bar.firstChild !== cab) bar.prepend(cab);
+    for (const ch of [...bar.childNodes]) if (ch !== cab && ch !== cmp) ch.remove();
     // no «Web: …» nor «N con contexto» (D-372): its web goes in the one indicator beside «Calendario», which follows from here
     bar.insertAdjacentHTML('beforeend', `<div class="spacer"></div>`
       + (S && M.hs && M.hs.barra ? M.hs.barra() : '')
@@ -10182,10 +10183,11 @@ ${TK_FUENTES}
     const pie = temaHTML() + nota;   // «Tema» over the notice (D-381)
     const el = menuMesa(x, y, [
       { t: 'Nuevo cliente', sub: 'Mensual o esporádico', hacer: () => dlgNewClient() },   // D-289
+      ...(M.campanasUI && M.campanasUI.nueva && CL.length ? [{ t: 'Nueva campaña…', sub: 'De un cliente mensual', hacer: () => M.campanasUI.nueva(null, { elegir: true }) }] : []),   // D-392
       '-',
       { t: 'Exportar…', sub: 'Una copia de toda la Mesa', hacer: dlgExportar },
       { t: 'Importar…', sub: 'Un .json o los .tar de una copia', hacer: elegirImportar }
-    ], { foco, cls: 'cp-copias', label: 'Nuevo cliente, copias y tema', pie, desc: nota ? 'cp-copias-nota' : '' });
+    ], { foco, cls: 'cp-copias', label: 'Nuevo cliente o campaña, copias y tema', pie, desc: nota ? 'cp-copias-nota' : '' });
     if (el) el.addEventListener('click', e => { const b = e.target.closest('[data-tema]'); if (b) { e.stopPropagation(); elegirTema(b.dataset.tema); } });
     return !!el;
   }

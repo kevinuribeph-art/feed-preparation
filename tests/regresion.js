@@ -12676,7 +12676,7 @@
   // =====================================================================================================
   async function paginaAbierta() {
     await hasta(() => M.personal, 8000, 'personal.js');
-    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp']) W.sessionStorage.removeItem(k); } catch (e) { /* */ }   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
+    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp']) W.sessionStorage.removeItem(k); } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
     ok(M.personal.abrir() !== false || M.personal.abierta(), 'no se abrió la página personal');
     await M.personal.render(); await espera(30);
   }
@@ -12707,7 +12707,7 @@
       ok(M._in.root().classList.contains('pp-on') && q('.pp:not([hidden])'), 'la página no está a la vista');
       igual(W.getComputedStyle(q('.main')).display, 'none', 'el tablero se ve detrás');
       const logo = q('.appbar .brand');
-      igual([logo.tagName, logo.title, logo.getAttribute('aria-label'), logo.getAttribute('aria-current')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'Página personal', 'page'], 'el logo');   // la ayuda del clic derecho (D-381) (D-263)
+      igual([logo.tagName, logo.title, logo.getAttribute('aria-label'), logo.getAttribute('aria-current')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente o campaña, copias y tema', 'Página personal', 'page'], 'el logo');   // la ayuda del clic derecho (D-381) (D-263)
       ok(!q('.appbar .tema'), 'sigue claro / oscuro en la cabecera (D-381: va en el menú del logo)');
       // una pestaña de cliente la cierra (la del cliente abierto también)
       q(`.tabs [data-act="client"][data-id="${CLIENTE}"]`).click(); await espera(60);
@@ -13815,6 +13815,9 @@
       const fe = f.querySelector('#cmp-nf-fecha'); fe.value = '2027-01-20'; fe.dispatchEvent(new W.Event('change', { bubbles: true }));
       f.querySelector('#cmp-nf-aprox').checked = true;
       f.requestSubmit();
+      await hasta(() => q('.pp-ep.cmp'), 4000, 'crear no abre la página de la campaña');   // its page, empty (D-392); «‹» back to its client's
+      igual(q('.pp-ep.cmp [data-pp="cmp-volver"]').textContent.trim(), 'Esporádico CM6', 'su vuelta');
+      q('.pp-ep.cmp [data-pp="cmp-volver"]').click();
       const l = await hasta(() => q(`.pp-ep[data-esp="${e.id}"] .cmp-linea`), 4000, 'la línea de la campaña');
       const v = await M.campanas.ver(e.id);
       igual([v.length, v[0].nombre, v[0].ancla, v[0].hitos[0].nombre, v[0].hitos[0].ancla], [1, 'Apertura del local', { fecha: '2027-01-20', aprox: true }, 'Apertura', true], 'la campaña creada');
@@ -13822,6 +13825,282 @@
       igual(qa(`.pp-ep[data-esp="${e.id}"] .cmp-linea`).length, 1, 'sale también la de otro cliente');
       ok(l.querySelector('.cmp-dato') && W.getComputedStyle(l.querySelector('.cmp-dato')).fontWeight === '600', 'lo que falta no va acentuado');
     } finally { relojVuelve(); await M._test.campBorrarTodo(); await epFin(); }
+  });
+
+  // ---------- la página de una campaña (D-392): el tablero A1, en el sitio de la página personal ----------
+  // un cliente mensual con tres meses (dic publicado, ene a medias, feb por hacer) y su campaña con todo lo del dibujo
+  async function cnTableros() {
+    await tablero([pub(1, 'Foto', 3, '2026-12'), pub(2, 'Carrusel', 8, '2026-12')], { mes: '2026-12' });
+    for (const id of ['r1-2026-12', 'r2-2026-12']) M.setEstado(id, 'publicado');
+    await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2027-01', slots: [pub(1, 'Foto', 2, '2027-01'), pub(2, 'Foto', 19, '2027-01')], past: [], force: true });
+    M.setEstado('r1-2027-01', 'publicado'); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2027-02', slots: [pub(1, 'Reel', 4, '2027-02')], past: [], force: true });
+    await M.flush();
+  }
+  async function cnCamp(o = {}) {
+    const r = await M.campanas.cargar([{ cliente: o.cliente || CLIENTE, nombre: 'Campaña de prueba', objetivo: 'Socios nuevos', ancla: { fecha: '2027-02-01', aprox: true },
+      hitos: [{ id: 'h-pc', nombre: 'Primer contenido', d: -60 }, { id: 'h-pv', nombre: 'Preventa', d: -30 }, { id: 'h-ap', nombre: 'Apertura', d: 0, ancla: true }, { id: 'h-to', nombre: 'Torneo', d: 5, dias: 2 }, { id: 'h-ci', nombre: 'Cierre', d: 14 }],
+      grupos: [{ id: 'g-1', nombre: 'Antes de abrir', hasta: 'h-pv' }, { id: 'g-2', nombre: 'Preventa', hasta: 'h-ap' }, { id: 'g-3', nombre: 'Después', hasta: '' }],
+      entregables: [{ id: 'e000000000000001', nombre: 'Fotos de obra', tipo: 'Fotos', fecha: '2026-12-10', estado: 'hecho' }, { id: 'e000000000000002', nombre: 'Anuncio de preventa', tipo: 'Anuncio', fecha: '2027-01-12', estado: 'aprobar' },
+        { id: 'e000000000000003', nombre: 'Cuenta atrás', tipo: 'Historias', d: -7 }, { id: 'e000000000000004', nombre: 'Cartel', tipo: 'Otro', fecha: '2027-01-05' }],
+      acciones: [{ id: 'a-1', txt: 'Torneo inaugural', estado: 'si', cuando: '6–7 feb' }, { id: 'a-2', txt: 'Concurso', estado: 'idea' }],
+      creadores: o.sinCreadores ? [] : [{ id: 'k-1', quien: '@cn.ejemplo', entrega: '2 reels', recibe: 'Un mes', estado: 'confirmado', derechos: true }],
+      numeros: { leads: { meta: 300, real: 84 }, anuncio: { nombre: 'Anuncio', eur: 600, desde: '2027-01-02', hasta: '2027-01-31' } } }]);
+    ok(r && r.ok, 'no se cargó la campaña: ' + json(r));
+    return r.campanas[0].id;
+  }
+  async function cnAbre(id, de) { ok(M.campanasUI.abrir(id, de || { t: 'pp' }), 'no se abre su página'); await M.personal.render(); return hasta(() => q(`.pp .pp-ep.cmp[data-cmp="${id}"]`), 3000, 'la página de la campaña'); }
+  const cnGet = async id => (await M.campanas.ver()).find(c => c.id === id);
+  const cnFin = async () => { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } M._in.closeDetail(); paginaCerrada(); relojVuelve(); await M._test.campBorrarTodo(); await sinTareas(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); };
+  const cnZ = async sh => { D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: !!sh, bubbles: true, cancelable: true })); await espera(150); await M.personal.render(); };
+  const cnTxt = el => (el ? el.innerText : '').replace(/\s+/g, ' ').trim();
+
+  prueba('CN1', 'La página de una campaña (D-392): en el sitio de la página personal; «‹ <cliente>», su nombre, sus fechas, cuánto falta y su objetivo; la línea de tiempo con sus hitos (el día clave con ≈ y D), «Hoy» y sus sesiones; tres columnas (Entregables · Brief y Calendario · Acciones y Números); «‹» vuelve a donde se abrió (la página del esporádico o la personal) y la pestaña lo recuerda', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      const s = await M.sesiones._test.crear({ txt: 'Gimnasio', clase: 'fotovideo', fecha: '2027-01-14', hora: '10:00', cliente: CLIENTE });
+      await M.personal._p.cambiar(s.id, x => { x.campana = id; return x; });
+      const ep = await cnAbre(id);
+      ok(M.personal.abierta() && q('.pp').classList.contains('pp-cmp-on') && !dialogo(), 'no está en el sitio de la página');
+      igual(cnTxt(ep.querySelector('[data-pp="cmp-volver"]')), NOMBRE, 'la vuelta');
+      igual(cnTxt(ep.querySelector('.cmp-nom')), 'Campaña de prueba', 'su nombre');
+      const p = cnTxt(ep.querySelector('.cmp-t p'));
+      ok(/3 dic – 15 feb/.test(p) && /faltan 22 días/.test(p) && /Socios nuevos/.test(p), 'la línea bajo el nombre: ' + p);
+      const hs = qa('.cmp-tl [data-pp="cmp-hito"]').map(h => h.querySelector('b').textContent + ' ' + h.querySelector('.cmp-sub').textContent);   // its date even when the label is short (D-392)
+      igual(hs.length, 5, 'sus hitos: ' + json(hs));
+      ok(hs.some(t => /^Apertura ≈ 1 feb · D$/.test(t)) && hs.some(t => /^Torneo 6–7 feb · D\+5$/.test(t)) && hs.some(t => /^Preventa 2 ene · D−30$/.test(t)), 'los hitos y su D: ' + json(hs));
+      ok(/Hoy 10 ene · D−22/.test(cnTxt(q('.cmp-tl .cmp-hoyl'))), '«Hoy»: ' + cnTxt(q('.cmp-tl .cmp-hoyl')));
+      ok(/Gimnasio 14 ene · 10:00/.test(cnTxt(q(`.cmp-tl [data-pp="cmp-cita"][data-id="${s.id}"]`))), 'su sesión en la línea');
+      igual(qa('.cmp-cols > .cmp-col').map(c => [...c.querySelectorAll(':scope > .cmp-k')].map(k => k.dataset.ap).join('+')), ['entregables', 'brief+calendario', 'acciones+numeros'], 'sus columnas');
+      igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-camp')).id, id, 'la pestaña no la recuerda');
+      q('[data-pp="cmp-volver"]').click(); await espera(60);
+      ok(M.personal.abierta() && !q('.pp-ep.cmp') && !q('.pp').classList.contains('pp-cmp-on'), '«‹» no vuelve a la página personal');
+      ok(!W.sessionStorage.getItem('mesa-pp-camp'), 'la pestaña sigue recordándola');
+      // from a sporadic client's line: back to its page
+      const { e } = await epCliente('cn1esp', 'Esporádico CN1', { sinCobro: true });
+      const id2 = (await M.campanas.cargar([{ cliente: e.id, nombre: 'La del esporádico', ancla: { fecha: '2027-01-20' } }])).campanas[0].id;
+      await epAbre(e.id); const l = await hasta(() => q(`.pp-ep[data-esp="${e.id}"] .cmp-linea[data-cmp="${id2}"]`), 3000, 'su línea');
+      l.click(); await hasta(() => q(`.pp-ep.cmp[data-cmp="${id2}"]`), 3000, 'la campaña del esporádico');
+      igual(cnTxt(q('[data-pp="cmp-volver"]')), 'Esporádico CN1', 'su vuelta');
+      q('[data-pp="cmp-volver"]').click(); await hasta(() => q(`.pp-ep[data-esp="${e.id}"]`), 3000, 'la vuelta a su página');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN2', 'Entregables de una campaña (D-392): por grupos que acaban en un hito; las publicaciones de su tablero entre sus fechas salen solas con su icono y cuentan («N de M»); un grupo hecho, plegado; «En el feed» con su cuenta; marcar uno hecho es un paso de ⌘Z, que no alcanza el tablero', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); const ep = await cnAbre(id);
+      const E = ep.querySelector('[data-ap="entregables"]');
+      igual(cnTxt(E.querySelector('.cmp-kh .cmp-n')), '4 de 9', 'su cuenta (4 escritos y 5 del tablero; 1 hecho y 3 publicados)');
+      const pl = E.querySelector('[data-pp="cmp-plg"][data-k="g:g-1"]');
+      ok(pl && /Antes de abrir/.test(cnTxt(pl)) && /3 de 3/.test(cnTxt(pl)), 'el grupo hecho no está plegado: ' + cnTxt(pl));
+      ok(E.querySelector('.cmp-g[data-g="g-2"]') && /Preventa/.test(cnTxt(E.querySelector('.cmp-g[data-g="g-2"]'))), 'el grupo de la preventa');
+      const pubs = qa('[data-ap="entregables"] [data-pp="cmp-pub"].cmp-r').map(b => b.dataset.slot);
+      ok(pubs.includes('r2-2027-01') && pubs.includes('r1-2027-02') && !pubs.includes('r1-2026-12'), 'las publicaciones que no están hechas, de su tablero: ' + json(pubs));
+      ok(E.querySelector('[data-pp="cmp-pub"][data-slot="r2-2027-01"] .cmp-tb svg'), 'sin el icono del tablero');
+      ok(/En el feed 5 · 3 publicadas/.test(cnTxt(E.querySelector('.cmp-feed .cmp-fh'))), '«En el feed»: ' + cnTxt(E.querySelector('.cmp-feed .cmp-fh')));
+      igual(qa('.cmp-feed .cmp-tira [data-pp="cmp-pub"]').length, 5, 'su tira');
+      pl.click(); await hasta(() => q('[data-ap="entregables"] .cmp-g[data-g="g-1"]'), 2000, 'el grupo desplegado');
+      // marcar uno hecho: un paso de ⌘Z
+      q('[data-pp="cmp-ehecho"][data-id="e000000000000004"]').click();
+      await hasta(async () => (await cnGet(id)).entregables.find(x => x.id === 'e000000000000004').estado === 'hecho', 3000, 'marcado');
+      await hasta(() => /5 de 9/.test(cnTxt(q('[data-ap="entregables"] .cmp-kh .cmp-n'))), 2000, 'la cuenta al día');
+      await cnZ(); await hasta(async () => (await cnGet(id)).entregables.find(x => x.id === 'e000000000000004').estado === 'pendiente', 3000, '⌘Z no lo deshace');
+      await cnZ(true); await hasta(async () => (await cnGet(id)).entregables.find(x => x.id === 'e000000000000004').estado === 'hecho', 3000, '⇧⌘Z no lo rehace');
+      igual(M.personal.ultimo(false, CLIENTE), 0, 'el ⌘Z del tablero alcanza el paso de la campaña');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN3', '«+ Nuevo» de una campaña (D-392): Entregable · Hito · Acción · Creador · Sesión · Reunión · Anuncio · Cobro; un entregable «Desde la apertura» guarda D−n y uno nuevo de un grupo nuevo; un hito dura días; un creador sin correo ni teléfono; nada que nombre a otro cliente', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2027-01', slots: [pub(9, 'Foto', 9, '2027-01')], past: [], force: true }); await M.flush();
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2027-01', slots: [pub(1, 'Foto', 2, '2027-01'), pub(2, 'Foto', 19, '2027-01')], past: [], force: true }); await M.flush();
+      const id = await cnCamp(); await cnAbre(id);
+      const menu = async () => { q('[data-pp="cmp-nuevo"]').click(); return hasta(() => q('.pp-menu'), 3000, 'su menú'); };
+      let m = await menu();
+      igual([...m.querySelectorAll('button')].map(b => b.dataset.a), ['ent', 'hito', 'acc', 'cre', 'ses', 'reu', 'anu', 'cob'], 'lo que ofrece');
+      m.querySelector('[data-a="ent"]').click();
+      let f = await hasta(() => q('.detail[data-dlg="cmp-ent"] form.cmp-dlg'), 3000, 'el diálogo del entregable');
+      f.querySelector('#ce-n').value = 'Vídeo de ' + NOMBRE2; f.querySelector('#ce-d').value = 'D-20'; f.requestSubmit(); await espera(80);
+      ok(/nombra a otro cliente/.test(cnTxt(f.querySelector('.ferr'))), 'deja nombrar a otro cliente: ' + cnTxt(f.querySelector('.ferr')));
+      f.querySelector('#ce-n').value = 'Vídeo resumen';
+      const g = f.querySelector('#ce-g'); g.value = '_nuevo'; g.dispatchEvent(new W.Event('change', { bubbles: true }));
+      f.querySelector('#ce-gn').value = 'Lanzamiento'; f.requestSubmit();
+      await hasta(() => !dialogo(), 3000, 'el diálogo sigue abierto');
+      let c = await cnGet(id), x = c.entregables.find(y => y.nombre === 'Vídeo resumen'), gr = c.grupos.find(y => y.nombre === 'Lanzamiento');
+      ok(x && x.d === -20 && x.fecha === undefined && gr && x.grupo === gr.id && /^[0-9a-f]{16}$/.test(x.id), 'el entregable: ' + json(x));
+      m = await menu(); m.querySelector('[data-a="hito"]').click();
+      f = await hasta(() => q('.detail[data-dlg="cmp-hito"] form.cmp-dlg'), 3000, 'el diálogo del hito');
+      f.querySelector('#ch-n').value = 'Fiesta'; f.querySelector('#ch-d').value = 'D+3'; f.querySelector('#ch-u').value = '2'; f.requestSubmit();
+      await hasta(() => !dialogo(), 3000, 'el diálogo del hito sigue abierto');
+      c = await cnGet(id); x = c.hitos.find(y => y.nombre === 'Fiesta');
+      ok(x && x.d === 3 && x.dias === 2, 'el hito: ' + json(x));
+      m = await menu(); m.querySelector('[data-a="cre"]').click();
+      f = await hasta(() => q('.detail[data-dlg="cmp-cre"] form.cmp-dlg'), 3000, 'el diálogo del creador');
+      f.querySelector('#cc-q').value = 'ana@correo.com'; f.requestSubmit(); await espera(60);
+      ok(/ni correo ni teléfono/.test(cnTxt(f.querySelector('.ferr'))), 'deja guardar un correo');
+      f.querySelector('#cc-q').value = '@ana.ejemplo'; f.querySelector('#cc-e').value = 'Un reel'; f.requestSubmit();
+      await hasta(() => !dialogo(), 3000, 'el diálogo del creador sigue abierto');
+      c = await cnGet(id); ok(c.creadores.some(k => k.quien === '@ana.ejemplo' && k.estado === 'propuesto'), 'el creador');
+      ok(q('.cmp-tab.cmp-on[data-k="creadores"]'), 'tras crear un creador no se ve su pestaña');
+      // ⌘Z: the creator goes, then the hito
+      await cnZ(); c = await cnGet(id); ok(!c.creadores.some(k => k.quien === '@ana.ejemplo'), '⌘Z no quita el creador');
+      await cnZ(); c = await cnGet(id); ok(!c.hitos.some(h => h.nombre === 'Fiesta'), '⌘Z no quita el hito');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN4', 'Brief y Calendario de una campaña (D-392): el brief son las preguntas de su reunión (su cuenta, las que faltan con su grupo y en una línea los grupos respondidos) y su ojo es el de «Preguntas»; el calendario recorre solo sus meses, con sus hitos, su anuncio y sus cosas, y un clic en un día abre su ventana', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      const r = await M.sesiones._test.crear({ txt: 'Reunión CN4', clase: 'reunion', fecha: '2026-11-27', hora: '17:30', cliente: CLIENTE });
+      await M.personal._p.cambiar(r.id, x => { x.campana = id; const a = x.sesion.apartados.find(y => y.id === 'preguntas'); a.grupos = [{ id: 'g1', nombre: 'Fechas', items: [{ id: 'i1', p: '¿Cuándo?', r: 'Febrero', hecha: true }] }, { id: 'g2', nombre: 'Decisiones', items: [{ id: 'i2', p: '¿Precio?', r: '', hecha: false }, { id: 'i3', p: '¿Logo?', r: 'No', hecha: true }] }]; return x; });
+      const ep = await cnAbre(id), B = ep.querySelector('[data-ap="brief"]');
+      igual(cnTxt(B.querySelector('.cmp-kh .cmp-n')), '2 de 3', 'su cuenta');
+      igual(qa('[data-ap="brief"] button.cmp-q').map(cnTxt), ['¿Precio? Decisiones'], 'las que faltan');
+      ok(/Fechas · 1 de 1/.test(cnTxt(B.querySelector('.cmp-q.cmp-hecho'))), 'los grupos respondidos');
+      ok(/Reunión del 27 nov/.test(cnTxt(B.querySelector('.cmp-lk'))), 'el enlace a su reunión');
+      const ojo = B.querySelector('[data-pp="cmp-ojob"]'); ok(ojo && ojo.classList.contains('on'), 'el brief no sale oculto (su reunión lo oculta de serie)');
+      ojo.click(); await hasta(() => { const k = M.personal._p.TK.get(r.id); return k && k.sesion.apartados.find(a => a.id === 'preguntas').visible === true; }, 3000, 'el ojo no es el de «Preguntas»');
+      // the calendar: January (today), its arrows within its months
+      const C = ep.querySelector('[data-ap="calendario"]');
+      igual(cnTxt(C.querySelector('.cmp-mes')), 'enero', 'el mes de hoy');
+      ok(C.querySelector('.cmp-dd[data-day="2027-01-02"] .cmp-dia'), 'sin el rombo del hito');
+      ok(C.querySelector('.cmp-dd[data-day="2027-01-15"]').classList.contains('cmp-ad'), 'sin el anuncio');
+      ok(C.querySelector('.cmp-dd[data-day="2027-01-12"] .cmp-ce.cmp-apr'), 'sin lo que espera aprobación');
+      ok(C.querySelector('.cmp-dd[data-day="2027-01-10"]').classList.contains('cmp-hoy'), 'sin hoy');
+      q('[data-pp="cmp-mes"][data-d="1"]').click(); await espera(60);
+      igual(cnTxt(q('[data-ap="calendario"] .cmp-mes')), 'febrero', 'la flecha');
+      ok(q('[data-pp="cmp-mes"][data-d="1"]').disabled, 'pasa de su último mes');
+      q('[data-pp="cmp-mes"][data-d="-1"]').click(); await espera(60); q('[data-pp="cmp-mes"][data-d="-1"]').click(); await espera(60);
+      igual(cnTxt(q('[data-ap="calendario"] .cmp-mes')), 'diciembre', 'su primer mes');
+      ok(q('[data-pp="cmp-mes"][data-d="-1"]').disabled, 'va antes de su primer mes');
+      q('[data-pp="cmp-mes"][data-d="1"]').click(); await espera(60);
+      const d = q('[data-ap="calendario"] .cmp-dd[data-day="2027-01-12"]');
+      d.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await hasta(() => M.diaVentana && M.diaVentana.abierta(), 2000, 'su ventana del día');
+      M.diaVentana.cerrar();
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN5', 'Acciones, Creadores y Números de una campaña (D-392): dos pestañas, sin creadores sin la suya; una acción y los leads se escriben en su sitio (Enter guarda, Esc lo deja); el anuncio con su coste por lead; un cobro libre de su cliente, marcado con ella, y su total', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp({ sinCreadores: true }); let ep = await cnAbre(id);
+      igual(qa('.cmp-tabs .cmp-tab').map(t => t.dataset.k), ['acciones'], 'sin creadores, su pestaña');
+      ok(/Ideas · 1/.test(cnTxt(q('[data-ap="acciones"] [data-k="a:ideas"]'))), 'sus ideas en una línea');
+      // its leads in their place
+      const lr = q('[data-pp="cmp-leads"][data-k="real"]'); lr.click(); await espera(30);
+      ok(lr.isContentEditable, 'los leads no se escriben en su sitio');
+      lr.textContent = '90'; lr.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(async () => (await cnGet(id)).numeros.leads.real === 90, 3000, 'Enter no guarda los leads');
+      const lm = q('[data-pp="cmp-leads"][data-k="meta"]'); lm.click(); await espera(30);
+      lm.textContent = '999'; lm.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(80);
+      igual((await cnGet(id)).numeros.leads.meta, 300, 'Esc guarda');
+      ok(/6,67 € por lead/.test(cnTxt(q('[data-ap="numeros"] [data-pp="cmp-anuncio"]'))), 'el coste por lead: ' + cnTxt(q('[data-ap="numeros"] [data-pp="cmp-anuncio"]')));
+      // an action written in its place
+      const at = q('[data-pp="cmp-atxt"][data-id="a-1"]'); at.click(); await espera(30); at.textContent = 'Torneo de apertura';
+      at.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(async () => (await cnGet(id)).acciones.find(a => a.id === 'a-1').txt === 'Torneo de apertura', 3000, 'la acción no se guarda');
+      // a payment
+      q('[data-pp="cmp-nuevo"]').click(); (await hasta(() => q('.pp-menu [data-a="cob"]'), 3000, 'Cobro')).click();
+      const f = await hasta(() => q('.detail[data-dlg="cmp-cob"] form.cmp-dlg'), 3000, 'el diálogo del cobro');
+      f.querySelector('#co-c').value = 'Al firmar'; f.querySelector('#co-i').value = '1000'; f.querySelector('#co-ok').checked = true; f.requestSubmit();
+      await hasta(() => !dialogo(), 3000, 'el diálogo del cobro sigue abierto');
+      const cb = M._in.cob.vivos().find(x => x.campana === id);
+      ok(cb && cb.cliente === CLIENTE && cb.periodo === '' && cb.base === 1000 && cb.importe === 1210 && cb.cobrada, 'el cobro: ' + json(cb));
+      await M.personal.render();
+      ok(/1210 € de 1210 € cobrados|1\.210 € de 1\.210 € cobrados/.test(cnTxt(q('[data-ap="numeros"] [data-ln="cobro"] .cmp-v'))), 'su total: ' + cnTxt(q('[data-ap="numeros"] [data-ln="cobro"] .cmp-v')));
+      ok(q('[data-ap="numeros"] [data-pp="cmp-cobro"] .cmp-es.cmp-ok'), 'su estado');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN6', 'El nombre de un apartado de una campaña (D-392, como las pestañas de una sesión, D-206): doble clic en su título, Enter guarda y Esc lo deja; vacío vuelve al de serie; el clic derecho «Cambiar el nombre» y «Volver a «…»»; nunca el nombre de otro cliente', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); await cnAbre(id);
+      const h = () => q('[data-pp="cmp-ap"][data-k="entregables"]');
+      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      ok(h().isContentEditable, 'el doble clic no lo escribe');
+      h().textContent = 'Piezas'; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(async () => (await cnGet(id)).nombres.entregables === 'Piezas', 3000, 'Enter no guarda');
+      await hasta(() => cnTxt(h()) === 'Piezas', 2000, 'el título nuevo');
+      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      h().textContent = 'Otra cosa'; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(80);
+      igual((await cnGet(id)).nombres.entregables, 'Piezas', 'Esc guarda');
+      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      h().textContent = NOMBRE2; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(120);
+      igual((await cnGet(id)).nombres.entregables, 'Piezas', 'guarda el nombre de otro cliente');
+      const r = h().getBoundingClientRect();
+      h().dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.x + 4, clientY: r.y + 4 }));
+      const m = await hasta(() => q('.pp-menu'), 2000, 'su clic derecho');
+      igual([...m.querySelectorAll('button')].map(cnTxt), ['Cambiar el nombre', 'Volver a «Entregables»'], 'lo que ofrece');
+      m.querySelector('[data-a="serie"]').click();
+      await hasta(async () => !(await cnGet(id)).nombres.entregables, 3000, '«Volver a…» no vuelve');
+      await hasta(() => cnTxt(h()) === 'Entregables', 2000, 'el de serie');
+      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      h().textContent = '  '; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(120);
+      ok(!(await cnGet(id)).nombres.entregables && cnTxt(h()) === 'Entregables', 'vacío no vuelve al de serie');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN7', '«⋯» de una campaña (D-392): «Cambiar la fecha de la apertura…» y «Eliminar campaña», que no pregunta: vuelve a donde se abrió y su aviso con «Deshacer» la devuelve entera; sus sesiones y cobros se quedan', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(), antes = await cnGet(id);
+      const s = await M.sesiones._test.crear({ txt: 'Sesión CN7', clase: 'foto', fecha: '2027-01-14', cliente: CLIENTE });
+      await M.personal._p.cambiar(s.id, x => { x.campana = id; return x; });
+      await cnAbre(id);
+      q('[data-pp="cmp-mas"]').click(); const m = await hasta(() => q('.pp-menu'), 2000, 'su menú');
+      igual([...m.querySelectorAll('button')].map(cnTxt), ['Cambiar la fecha de la apertura…', 'Eliminar campaña'], 'lo que ofrece');
+      m.querySelector('[data-a="del"]').click();
+      await hasta(async () => !(await cnGet(id)), 3000, 'no se elimina');
+      await hasta(() => !q('.pp-ep.cmp'), 2000, 'sigue su página');
+      ok(M.personal._p.TK.get(s.id) && M.personal._p.TK.get(s.id).campana === id, 'su sesión se fue o perdió la campaña');
+      const t = await hasta(() => qa('.toast').find(x => /Campaña eliminada/.test(x.textContent)), 2000, 'el aviso');
+      const b = [...t.querySelectorAll('button')].find(x => /Deshacer/.test(x.textContent)); ok(b, 'sin «Deshacer»'); b.click();
+      await hasta(async () => !!(await cnGet(id)), 3000, '«Deshacer» no la devuelve');
+      const c = await cnGet(id);
+      igual([c.nombre, c.hitos.length, c.entregables.length, c.acciones.length, c.creadores.length, c.numeros.leads.real], [antes.nombre, antes.hitos.length, antes.entregables.length, antes.acciones.length, antes.creadores.length, 84], 'no vuelve entera');
+    } finally { await cnFin(); }
+  });
+
+  prueba('CN8', 'Una campaña de un cliente mensual (D-392): su pastilla a la izquierda de la barra de su tablero; sus hitos en su calendario, que abren la campaña y no se arrastran; «‹ <cliente>» vuelve a su tablero; su línea bajo su bloque de la página personal; en Avisos, un entregable pasado en «Se ha pasado» y uno por aprobar en «Esperando al cliente»', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-15T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp();
+      paginaCerrada(); await M.open(`${CLIENTE}-2027-01`); await espera(80); M._in.renderBar();
+      const p = await hasta(() => q('.bar > .cmp-campa:first-child .cmp-pill'), 3000, 'su pastilla');
+      ok(/Campaña de prueba/.test(cnTxt(p)) && /faltan 17 días/.test(cnTxt(p)), 'la pastilla: ' + cnTxt(p));
+      ok(q('.bar > .cmp-campa').nextElementSibling === q('.bar .cab, .bar > :nth-child(2)'), 'no va antes de los meses');
+      if (q('.side > .cal').classList.contains('fold')) { q('.side > .cal [data-cal="fold"]').click(); await espera(300); }
+      M.calendario.render();
+      const ch = await hasta(() => q('.side > .cal .cday[data-day="2027-01-02"] .chip[data-hito]'), 3000, 'el hito en su calendario');
+      ok(/Preventa/.test(cnTxt(ch)) && ch.classList.contains('ty-ses') && ch.querySelector('svg'), 'el chip del hito');
+      ok(!ch.closest('.chip[data-slot], .chip[data-ses], .chip[data-ent]'), 'el hito se arrastra como otra cosa');
+      ch.click(); await hasta(() => q(`.pp-ep.cmp[data-cmp="${id}"]`), 3000, 'el hito no abre la campaña');
+      igual(M.personal._p.st.campDe && M.personal._p.st.campDe.t, 'tablero', 'de dónde se abrió');
+      q('[data-pp="cmp-volver"]').click();
+      await hasta(() => !M.personal.abierta() && M._in.S && M._in.S.key === `${CLIENTE}-2027-01`, 3000, '«‹» no vuelve a su tablero');
+      // its line under its block, and Avisos
+      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
+      const l = await hasta(() => q(`.pp-bw[data-c="${CLIENTE}"] .cmp-bl[data-cmp="${id}"]`), 3000, 'su línea bajo el bloque').catch(e => { throw new Error(e.message + ' · ' + json([qa('.pp-bw').map(b => b.dataset.c), M.personal._p.st.cvista, M.campanasUI.bloqueHTML(CLIENTE).length, !!q('.pp-ep'), qa('.pp-plg').map(x => x.dataset.panel + (x.classList.contains('fold') ? ':fold' : ''))])); });
+      ok(/Campaña de prueba/.test(cnTxt(l)) && /faltan 17 días/.test(cnTxt(l)), 'su línea: ' + cnTxt(l));
+      ok(ppLineas('pasado').includes('campana'), 'un entregable pasado no está en «Se ha pasado»: ' + json(ppLineas('pasado')));
+      ok(ppLineas('espera').includes('campana'), 'el que espera aprobación no está en «Esperando al cliente»: ' + json(ppLineas('espera')));
+      l.click(); await hasta(() => q(`.pp-ep.cmp[data-cmp="${id}"]`), 3000, 'la línea no la abre');
+    } finally { await cnFin(); }
   });
 
   // ---------- La hora de una tarea (D-384) ----------
@@ -17922,11 +18201,11 @@
     ok(!q('.appbar .xfer') && !q('.appbar [data-act="xfer"]') && !qa('.appbar button').some(b => b.textContent.trim() === '⇅'), 'sigue «⇅» en la cabecera');
     ok(!q('.appbar .persist'), 'sigue «Haz una copia» en la cabecera');
     const b = mcLogo();
-    igual([b.tagName, b.title, b.getAttribute('aria-label')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'Página personal'], 'el símbolo');   // D-284, D-381
+    igual([b.tagName, b.title, b.getAttribute('aria-label')], ['BUTTON', 'Clic: tu página · Clic derecho: nuevo cliente o campaña, copias y tema', 'Página personal'], 'el símbolo');   // D-284, D-381
     paginaCerrada(); await espera(20);
     const m = mcAbrir(); ok(m, 'el clic derecho no abre el menú de copias');
-    igual(mcItems(m), ['Nuevo cliente', 'Exportar…', 'Importar…'], 'lo que ofrece el menú');   // D-284
-    igual(qa('.cp-copias [role="menuitem"] .sub').map(x => x.textContent), ['Mensual o esporádico', 'Una copia de toda la Mesa', 'Un .json o los .tar de una copia'], 'su segunda línea');
+    igual(mcItems(m), ['Nuevo cliente', 'Nueva campaña…', 'Exportar…', 'Importar…'], 'lo que ofrece el menú');   // D-284, D-392
+    igual(qa('.cp-copias [role="menuitem"] .sub').map(x => x.textContent), ['Mensual o esporádico', 'De un cliente mensual', 'Una copia de toda la Mesa', 'Un .json o los .tar de una copia'], 'su segunda línea');
     ok(!M.personal.abierta(), 'el clic derecho abrió la página personal');
     ok(!q('.detail:not([hidden])'), 'el clic derecho abrió una ventana');
     igual(D.activeElement && D.activeElement.closest('.cp-copias') && D.activeElement.firstChild.textContent.trim(), 'Nuevo cliente', 'el foco no va a la primera');
@@ -17973,8 +18252,9 @@
     ok(r.top >= rb.bottom - 2 && Math.abs(r.left - rb.left) < 12, 'desde el teclado no sale bajo el símbolo: ' + json([r.left, r.top, rb.left, rb.bottom]));
     const foco = () => D.activeElement && D.activeElement.firstChild && D.activeElement.firstChild.textContent.trim();
     igual(foco(), 'Nuevo cliente', 'el foco al abrir');   // D-284
-    tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Exportar…', '↓');
-    tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Importar…', '↓ otra vez');
+    tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Nueva campaña…', '↓');   // D-392
+    tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Exportar…', '↓ otra vez');
+    tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Importar…', '↓ y otra');
     tecla('ArrowDown', { en: D.activeElement }); igual(D.activeElement && D.activeElement.getAttribute('aria-checked'), 'true', '↓ no va al tema elegido (D-381: «Tema», una sola parada)');
     tecla('ArrowDown', { en: D.activeElement }); igual(foco(), 'Nuevo cliente', '↓ no vuelve arriba');
     tecla('ArrowUp', { en: D.activeElement }); tecla('ArrowUp', { en: D.activeElement }); igual(foco(), 'Importar…', '↑ no va al último');
@@ -22539,11 +22819,11 @@
   prueba('SB1', 'El menú del símbolo (D-284): «Nuevo cliente» (segunda línea «Mensual») · «Exportar…» · «Importar…» y, al pie, «Haz «Exportar…» de vez en cuando»; sin «+ Cliente» en la cabecera; el título del símbolo «Clic: tu página · Clic derecho: nuevo cliente y copias»; «Nuevo cliente» abre su ventana', async () => {
     await tablero([pub(1)]);
     ok(!q('.appbar .tab.add'), 'sigue «+ Cliente» en la cabecera');
-    igual(M._in.AYUDA_LOGO, 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'el título del símbolo (mesa.js; con el tema desde D-381)');
+    igual(M._in.AYUDA_LOGO, 'Clic: tu página · Clic derecho: nuevo cliente o campaña, copias y tema', 'el título del símbolo (mesa.js; con el tema desde D-381)');
     await paginaAbierta(); paginaCerrada(); await espera(40);
-    igual(mcLogo().title, 'Clic: tu página · Clic derecho: nuevo cliente, copias y tema', 'el título del botón del símbolo (personal.js)');
+    igual(mcLogo().title, 'Clic: tu página · Clic derecho: nuevo cliente o campaña, copias y tema', 'el título del botón del símbolo (personal.js)');
     const m = mcAbrir(); ok(m, 'sin el menú del símbolo');
-    igual(mcItems(m), ['Nuevo cliente', 'Exportar…', 'Importar…'], 'lo que ofrece');
+    igual(mcItems(m), ['Nuevo cliente', 'Nueva campaña…', 'Exportar…', 'Importar…'], 'lo que ofrece');   // «Nueva campaña…» (D-392)
     igual(m.querySelector('[role="menuitem"] .sub').textContent, 'Mensual o esporádico', 'la segunda línea de «Nuevo cliente»');
     mcCerrar(); await espera(20);
     mcElegir('Nuevo cliente'); await espera(40);

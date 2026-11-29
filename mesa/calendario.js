@@ -117,6 +117,17 @@
     return `<button type="button" class="chip ty-ses${sg}" data-ses="${esc(x.id)}" title="${esc(`${reu ? 'Reunión' : 'Sesión'} · ${x.txt} · ${cu}`)}"><span class="cl">${reu ? REU : CLAQ}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
   }
 
+  // a campaign's hito (D-392): in the sessions' blue with a flag, each day it lasts; a click opens its campaign; never dragged
+  const BANDERA = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg>';
+  const hitoHTML = x => `<button type="button" class="chip ty-ses ty-hito" data-hito="${esc(x.c.id)}" data-hid="${esc(x.h.id)}" title="${esc(`Hito · ${x.h.nombre} · ${x.c.nombre}`)}"><span class="cl">${BANDERA}<span class="cn">${esc(x.h.nombre)}</span></span></button>`;
+  // the hitos of a client's campaigns between two days: {day: [{h: {x, t}}]} into sd (only for Kevin: the client sees its campaign with lot 4d)
+  function hitosEn(X, cli, de, a, sd) {
+    const K = X.camp; if (!K || !K.listo() || !cli) return;
+    for (const c of K.vivas(cli)) for (const h of c.hitos || []) {
+      const f = K.fecha(c, h); if (!f) continue;
+      for (let d = f, i = 0; i < Math.max(1, h.dias || 1) && i < 60; d = addDays(d, 1), i++) if (d >= de && d <= a) (sd[d] = sd[d] || []).push({ h: { c, h }, t: -3 });
+    }
+  }
   // a delivery (D-290): its «qué» on its deadline; delivered, with a ✓ and in green; gone past without delivering, red
   const ENT_OK = '<svg class="cent" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M20 6 9 17l-5-5"/></svg>';
   function entHTML(X, r, hoy, client) {
@@ -187,6 +198,7 @@
     // a client of «Solo contenido» (D-290): its deliveries, a chip each on its deadline (✓ once delivered), no posts, steps nor Notion
     const cont = !!(X.esContenido && X.esContenido(S.client));
     if (cont && X.ent) for (const r of X.ent.vivas(S.client)) { if (r.fecha >= sp.plo && r.fecha <= sp.hi || r.fecha.slice(0, 7) === m) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 }); }
+    if (!client) hitosEn(X, S.client, sp.plo, sp.hi, sd);   // its campaigns' hitos (D-392)
     const live = it => it.p || X.estadoDe(it.s) !== 'cancelado';       // what counts (and what the vista cliente shows)
     const first = `${m}-01`, start = addDays(first, -dow(first)), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const rows = Math.ceil((dow(first) + dim) / 7);
@@ -201,7 +213,7 @@
         const cls = `cday${inM ? '' : ' out'}${d < sp.plo || d > sp.hi ? ' off' : d < sp.lo ? ' prevc' : inM ? '' : ' otromes'}${d === today ? ' today' : ''}`;
         const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
         body += `<div class="${cls}" data-day="${d}"><div class="dh"><span class="dn">${num}</span>${k > 1 && !client ? `<span class="dmany" title="${k} publicaciones este día">${k}</span>` : ''}</div>`
-          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
+          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
       }
       total += n;
     }
@@ -256,12 +268,13 @@
       for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
     }
     if (X.ent && !esp) for (const r of X.ent.vivas(cli)) if (r.fecha >= start && r.fecha <= fin) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 });
+    if (!vc) hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392)
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
     for (let i = 0; i < rows * 7; i++) {
       const d = addDays(start, i), inM = d.slice(0, 7) === m;
       const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
       body += `<div class="cday${inM ? '' : ' out otromes'}${d === today ? ' today' : ''}" data-day="${d}"><div class="dh"><span class="dn">${num}</span></div>`
-        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.e ? entHTML(X, it.e, today, false) : sesHTML(X, it.x, d)).join('') + '</div>';
+        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : sesHTML(X, it.x, d)).join('') + '</div>';
     }
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;
@@ -334,6 +347,7 @@
       dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd) }); return;
     }
     if (Date.now() - noClick < 400) return;   // the click that ends a move opens nothing
+    if (ch.dataset.hito) { if (M.campanasUI && M.campanasUI.abrir) M.campanasUI.abrir(ch.dataset.hito); return; }   // its campaign (D-392)
     if (ch.dataset.ent) { if (client) { if (M.entregasUI && M.entregasUI.irA) M.entregasUI.irA(ch.dataset.ent); } else if (M.entregasUI && M.entregasUI.abrir) M.entregasUI.abrir(ch.dataset.ent); return; }   // a delivery: open in its column (D-290); in the vista cliente, its row (D-297)
     if (ch.dataset.ses) { if (M.personal && M.personal.abrirSesion) M.personal.abrirSesion(ch.dataset.ses, { de: `.side > .cal .chip[data-ses="${cssq(ch.dataset.ses)}"]`, vc: client || !!ch.closest('.cal[data-vc]'), cli: X.S ? X.S.client : X.contCli && X.contCli() }); return; }   // in a sporadic client's «Vista cliente», as its client sees it (D-378)   // its sheet over the board (D-219)
     if (ch.dataset.slot) { if (client) X.openIG(ch.dataset.slot, 0); else X.openDetail(ch.dataset.slot, 0); }
@@ -798,6 +812,7 @@
       l = [{ t: 'Abrir', hacer: () => P && P.abrirSesion && P.abrirSesion(id, { de, vc: false, cli }) }, { t: 'Duplicar sesión', off: !(P && P.duplicarSesion), hacer: () => P.duplicarSesion(id) }, { t: 'Eliminar sesión', off: !(P && P.borrarSesion), hacer: () => P.borrarSesion(id) }];   // «Eliminar», with «Deshacer» (D-385)
     } else if (ch && ch.dataset.slot) { const id = ch.dataset.slot; l = [{ t: 'Abrir', hacer: () => X.openDetail(id, 0) }]; }
     else if (ch && ch.dataset.ent) { const id = ch.dataset.ent; l = [{ t: 'Abrir', off: !(M.entregasUI && M.entregasUI.abrir), hacer: () => M.entregasUI.abrir(id) }]; }   // D-290
+    else if (ch && ch.dataset.hito) { const id = ch.dataset.hito; l = [{ t: 'Abrir la campaña', off: !(M.campanasUI && M.campanasUI.abrir), hacer: () => M.campanasUI.abrir(id) }]; }   // D-392
     else if (ch && ch.dataset.prev) { const id = ch.dataset.prev; l = [{ t: 'Abrir', hacer: () => X.withPrev(() => X.openPast(id), 'open') }]; }
     else if (dia) {
       const d = dia.dataset.day, sp = X.S ? span(X) : null, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, de = `.side > .cal .cday[data-day="${d}"]`;
@@ -911,7 +926,7 @@
   const dvMover = () => { if (DV.el && !DV.tras) dvColocar(); };
   // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
   function dvDeCday(cd) {
-    const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : null;
+    const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : c.dataset.hid ? `[data-hid="${cssq(c.dataset.hid)}"]` : null;   // a hito too (D-392)
     const d = cd.dataset.day, q = `#mesa .side > .cal .cday[data-day="${cssq(d)}"]`;
     return () => { const c0 = document.querySelector(q) || cd; return [...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; }); };
   }
@@ -925,9 +940,11 @@
   document.addEventListener('mesa-tareas', alTareas);
   const alEntregas = () => { const X = I(); if (X && X.contCli && X.contCli()) render(); };   // a delivery changed (D-290), on its page (D-312)
   document.addEventListener('mesa-entregas', alEntregas);
+  const alCampanas = () => { const X = I(); if (X && X.shellReady && X.shellReady()) render(); };   // a campaign changed (D-392): its hitos in the calendar
+  document.addEventListener('mesa-campanas', alCampanas);
   M.calendario = {
     version: VERSION, render, vencidas: abrirVencidas, pastilla, pastillaPintar, avisos: () => avisos(I()), movido: () => Date.now() - noClick < 400,
-    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); if (mv) onCancel(); }
+    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
   };
   // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
   M.diaVentana = { abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el };

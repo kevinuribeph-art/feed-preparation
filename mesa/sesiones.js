@@ -830,10 +830,10 @@
 
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
   let DLG = null;                              // {estado, ctx, campo, desde, cambiando}
-  function nueva({ ctx, campo, desde, fecha, clase }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291)
+  function nueva({ ctx, campo, desde, fecha, clase, campana }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291); campana: made from a campaign's page, it is of it (D-392)
     const cli = campo === 'nueva' ? (P.st.tcli || P.st.nueva.cliente || '') : (desde && desde.tipo === 'esporadico' ? desde.id : desde && desde.cliente) || '';
     const k = CLASES.some(c => c[0] === clase) ? clase : 'fotovideo';
-    DLG = { origen: document.activeElement, estado: { nombre: nombreDe(k), tocado: false, clase: k, ojoTocado: false, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hora: '', fin: null, clientes: P.cliDe(cli) ? [cli] : [], visible: k !== 'reunion' }, ctx, campo, desde };   // a meeting, the eye crossed out (D-291)
+    DLG = { origen: document.activeElement, estado: { nombre: nombreDe(k), tocado: false, clase: k, ojoTocado: false, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hora: '', fin: null, clientes: P.cliDe(cli) ? [cli] : [], visible: k !== 'reunion' }, ctx, campo, desde, campana: typeof campana === 'string' ? campana : null };   // a meeting, the eye crossed out (D-291)
     dialogo();
   }
   function dialogo() {
@@ -901,6 +901,7 @@
     d.hecho = true;
     const now = P.ahoraISO(), r = { id: P.nuevoId('ss'), tipo: 'sesion', txt: nombre, creada: now, at: now, sesion: { clase: E.clase, visible: !!E.visible, plantilla: PLANTILLA.v, apartados: (PLANTILLA[E.clase] || PLANTILLA.fotovideo).map(apartado) } };
     if (E.fecha) r.fecha = E.fecha; if (E.hora) r.hora = E.hora; r.clientes = E.clientes.filter(c => P.cliDe(c)); if (E.fin && E.fecha && P.finOk(r, E.fin)) r.fin = { ...E.fin };
+    if (d.campana) r.campana = d.campana;   // of the campaign whose page made it (D-392)
     const cambios = [{ id: r.id, despues: r }];
     if ((d.campo === 'nota' || d.campo === 'det') && d.desde && P.CARD && P.CARD.id === d.desde.id) {
       P.guardarCard(false); P.cardT.quitar();   // what was written in the card goes in first

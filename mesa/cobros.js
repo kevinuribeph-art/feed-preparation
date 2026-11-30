@@ -184,7 +184,7 @@
       + `<td class="co-fc"><button type="button" class="co-fe" data-co="fechas" aria-expanded="${abierta}" aria-controls="co-d-${id}" title="Fechas de emisión, vencimiento y cobro">${esc(nbF(s.f))}</button></td>`
       + `<td class="co-p">${pdf}</td><td class="co-a">${acc}</td></tr>`;
     const fecha = (k, t) => `<label class="co-fl"><span>${t}</span><input type="date" data-co="fecha" data-k="${k}" data-sin-fecha value="${esc(r[k] || '')}" aria-label="${t} · ${quien}"></label>`;
-    const det = abierta ? `<tr class="co-det" data-id="${id}" data-p="det" id="co-d-${id}"><td colspan="7"><div class="co-fs">${fecha('emitida', 'Emitida')}${fecha('vence', 'Vence')}${fecha('cobrada', 'Cobrada')}</div></td></tr>` : '';
+    const det = abierta ? `<tr class="co-det" data-id="${id}" data-p="det" id="co-d-${id}"><td colspan="7"><div class="co-fs">${fecha('emitida', 'Emitida')}${fecha('vence', 'Vence')}${fecha('cobrada', 'Cobrada')}${M.avisosUI && r.vence && !r.cobrada ? M.avisosUI.fila('cob|' + r.id, 'cob', r.vence, { chip: true }) : ''}</div></td></tr>` : '';   // D-475: its aviso, after its dates
     return fila + det;
   }
   // after its last month (a stretch's, D-288); of an agreement, after the last of its own invoices (one of the next agreement

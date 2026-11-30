@@ -458,6 +458,7 @@
       + `<label class="hv-lin">Publicación que apoya<select data-hv-c="post"><option value="">Ninguna</option>${posts.map(s => `<option value="${esc(s.id)}"${s.id === h.slotId ? ' selected' : ''}>${esc(s.name)} · ${esc(X.hFecha(s.date))}</option>`).join('')}</select></label>`
       + rotuloHTML(h) + visHTML(h)
       + `<label class="hv-lin">Día y hora (Madrid)<span class="hv-fh"><input type="date" data-hv-c="dia" value="${X.localDay(h.date)}"${off}><input type="time" data-hv-c="hora" value="${esc(X.localTime(h.date))}"${off}></span></label>`
+      + (M.avisosUI && !h.cancelada && h.date && X.S ? M.avisosUI.fila(`his|${X.S.key}|${h.id}`, 'his', h.date, { cls: 'hv-av' }) : '')   // D-475: its aviso, under its day and hour
       + `<div class="hv-acc">${h.cancelada ? '<button type="button" data-hv="reactivar">Reactivar</button>' : '<button type="button" data-hv="cancelar">Cancelar</button>'}${h.zernio ? '' : `<button type="button" class="hv-tr" data-hv="borrar" aria-label="Borrar" title="Borrar">${PAPELERA}</button>`}</div></div>`;
   }
   function abrirDlg(id, dia = null) { const h = porId(id), X = I(); if (!h || !X) return; abierta = id; enUso = null; cruzo = dia; X.showDialog('historia', dlgHTML(h)); cargaGrande(); }

@@ -61,6 +61,7 @@
     const cad = r.enlace && E().caduca && E().caduca(r.enlace) ? ' · <span class="en-cad" title="Los enlaces de WeTransfer caducan (el gratuito, a los pocos días): puede que el cliente no lo abra más adelante. Por la dirección no se sabe si es de pago">caduca</span>' : '';
     const ed = abierta && !sinCampos ? `<div class="en-ed" data-id="${esc(r.id)}">`
       + `<div><label for="en-fecha">Fecha límite</label><input id="en-fecha" type="date" class="co-q" data-en="campo" data-k="fecha" value="${esc(r.fecha)}" aria-label="Fecha límite"></div>`
+      + (M.avisosUI && r.fecha && !r.entregada ? `<div class="en-w">${M.avisosUI.fila('ent|' + r.id, 'ent', r.fecha)}</div>` : '')   // D-475: its aviso
       + `<div class="en-w"><label for="en-que">Qué</label><input id="en-que" type="text" class="co-q" data-en="campo" data-k="que" maxlength="200" autocomplete="off" value="${esc(r.que)}" placeholder="Fotos de la sesión"></div>`
       + `<div><label for="en-cuanto">Cuánto</label><input id="en-cuanto" type="text" class="co-q" data-en="campo" data-k="cuanto" maxlength="120" autocomplete="off" value="${esc(r.cuanto)}" placeholder="40 fotos"></div>`
       + `<div class="en-w"><label for="en-enlace">Enlace</label><input id="en-enlace" type="url" class="co-q" data-en="campo" data-k="enlace" maxlength="1000" autocomplete="off" value="${esc(r.enlace)}" placeholder="https://"></div>`

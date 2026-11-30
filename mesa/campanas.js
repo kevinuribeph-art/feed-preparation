@@ -638,7 +638,8 @@
     const rel = x ? Number.isInteger(x.d) : true, a = (c.hitos || []).find(h => h.ancla), an = a ? a.nombre.toLowerCase() : 'su día clave';
     return `<label>Fecha</label><div class="cmp-seg2" role="radiogroup" aria-label="Cómo va su fecha"><label><input type="radio" name="${pre}-modo" value="d"${rel ? ' checked' : ''}><span>Desde la ${esc(an)}</span></label><label><input type="radio" name="${pre}-modo" value="f"${rel ? '' : ' checked'}><span>Fija</span></label></div>`
       + `<div class="cmp-dn" data-modo="d"${rel ? '' : ' hidden'}><input id="${pre}-d" type="text" maxlength="6" value="${esc(x && Number.isInteger(x.d) ? dn(x.d) : 'D')}" aria-label="Días desde la ${esc(an)}" class="cmp-dd2"><span class="cmp-ayuda" data-pp-ayuda></span></div>`
-      + `<div class="cmp-dn" data-modo="f"${rel ? ' hidden' : ''}><input id="${pre}-f" type="date" value="${esc(x && x.fecha ? x.fecha : (x && fechaDe(c, x)) || (c.ancla && c.ancla.fecha) || '')}" aria-label="Fecha fija"></div>`;
+      + `<div class="cmp-dn" data-modo="f"${rel ? ' hidden' : ''}><input id="${pre}-f" type="date" value="${esc(x && x.fecha ? x.fecha : (x && fechaDe(c, x)) || (c.ancla && c.ancla.fecha) || '')}" aria-label="Fecha fija"></div>`
+      + (M.avisosUI && x && x.id && c && c.id && x.estado !== 'hecho' && x.estado !== 'no' ? M.avisosUI.fila(`cmp|${c.id}|${x.id}`, 'cmp', fechaDe(c, x) || '') : '');   // D-475: its aviso
   }
   const leerD = s => { const m = String(s || '').trim().replace(/[−–]/g, '-').match(/^D?\s*([+-]?\s*\d{1,3})?$/i); if (!m) return null; const n = m[1] ? parseInt(m[1].replace(/\s+/g, ''), 10) : 0; return Number.isInteger(n) && Math.abs(n) <= 999 ? n : null; };
   function fechaVivo(f, c) {

@@ -20224,6 +20224,117 @@
     await wkArrastre(celda('r4'), celda('r3'), 4); nada('a la de al lado');
   });
 
+  // ---------- Safari: fotos en gris (Mesa 6.0, lote 2, D-457) ----------
+  // una foto que «llega» otra vez: su registro reescrito (como lo hace la nube al bajarla) y fotoLlego con lo releído
+  const ybLlega = async id => { const r = await M._in.idbGet('files', id); await M._in.idbPut('files', id, { ...r }); M._in.fotoLlego(id, await M._in.idbGet('files', id)); };
+  const ybCarga = async src => !!src && (await frCarga(src)) > 4;
+
+  prueba('YB4', 'Una foto que llega con su ventana abierta (D-457): la foto grande de la ventana cambia en su sitio a la nueva, sin quedarse con una dirección soltada', async () => {
+    await tablero([pub(1)]);
+    M.fotosRotas(true);
+    try {
+      await poner('r1', [await foto('yb4.jpg')]); await M.flush();
+      const id = slot('r1').photos[0];
+      M._in.openDetail('r1', 0);
+      const big = await hasta(() => { const i = q('.detail .stage img.big'); return i && M.bigUrls[id] && i.getAttribute('src') === M.bigUrls[id] && i.complete && i.naturalWidth > 4 && i; }, 5000, 'la foto grande de la ventana');
+      const u0 = big.getAttribute('src');
+      await ybLlega(id);
+      await espera(2600);   // las de antes se sueltan a los 2 s
+      const u1 = q('.detail .stage img.big') && q('.detail .stage img.big').getAttribute('src');
+      ok(u1 && u1 !== u0, 'la ventana sigue con la dirección de antes: ' + json({ u0, u1 }));
+      ok(await ybCarga(u1), 'la foto grande de la ventana no carga');
+      const r = M.fotosRotas(); igual([r.rotas, r.grises], [0, 0], 'una dirección soltada llegó a una imagen (la rehízo la red): ' + json(r));
+    } finally { if (M._in.closeDetail) M._in.closeDetail(); M.fotosRotas(true); }
+  });
+
+  prueba('YB5', 'Dos llegadas de la misma foto seguidas (D-457): cada imagen acaba con la dirección de la última, nunca con la intermedia, que también se suelta', async () => {
+    await tablero([pub(1)]);
+    M.fotosRotas(true);
+    try {
+      await poner('r1', [await foto('yb5.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      const id = slot('r1').photos[0], im = celda('r1').querySelector('img');
+      await hasta(() => im.complete && im.naturalWidth > 4, 3000, 'la casilla con su foto');
+      const r1 = await M._in.idbGet('files', id); await M._in.idbPut('files', id, { ...r1 }); const a = await M._in.idbGet('files', id);
+      await M._in.idbPut('files', id, { ...a }); const b = await M._in.idbGet('files', id);
+      M._in.fotoLlego(id, a); M._in.fotoLlego(id, b);   // en el mismo fotograma (la miniatura y la foto, o el envío y la ventana)
+      await espera(2600);
+      const s = celda('r1').querySelector('img').getAttribute('src');
+      igual(s, M.files[id].thumbUrl, 'la casilla no enseña la dirección de ahora');
+      ok(await ybCarga(s), 'la casilla no carga');
+      const r = M.fotosRotas(); igual([r.rotas, r.grises], [0, 0], 'una dirección soltada llegó a una imagen: ' + json(r));
+    } finally { M.fotosRotas(true); }
+  });
+
+  prueba('YB6', 'El gris solo cuando de verdad no hay foto (D-457): una foto que la red dejó en gris porque su miniatura no se pudo leer vuelve sola en cuanto se puede leer (al abrir el tablero o al llegar), sin bucle', async () => {
+    await tablero([pub(1)]);
+    M.fotosRotas(true);
+    try {
+      await poner('r1', [await foto('yb6.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      const id = slot('r1').photos[0], im = celda('r1').querySelector('img');
+      const r = await M._in.idbGet('files', id);
+      await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no es una imagen'], { type: 'image/jpeg' }) });
+      await frMuerta(id, im);
+      await hasta(() => /^data:/.test(im.getAttribute('src') || ''), 5000, 'el marcador gris');
+      await M._in.idbPut('files', id, r);   // ya se puede leer
+      await M.open(M.board().key); M._in.render(); await espera(300);
+      ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || ''), 'se volvió a leer antes de 30 s');
+      M._test.reloj(RELOJ_PRUEBAS + 31000);   // 31 s después
+      await M.open(M.board().key); M._in.render(); await espera(500);
+      const s = celda('r1').querySelector('img').getAttribute('src');
+      ok(!/^data:/.test(s || '') && await ybCarga(s), 'sigue en gris aunque su miniatura ya se lee: ' + String(s).slice(0, 40));
+      // y si sigue sin poder leerse, el gris, sin bucle
+      await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no'], { type: 'image/jpeg' }) });
+      const im2 = celda('r1').querySelector('img'); await frMuerta(id, im2);
+      await hasta(() => /^data:/.test(im2.getAttribute('src') || ''), 5000, 'el marcador gris otra vez');
+      M._test.reloj(RELOJ_PRUEBAS + 62000);
+      const g0 = M.fotosRotas().grises; for (let k = 0; k < 3; k++) { await M.open(M.board().key); M._in.render(); await espera(400); }
+      ok(M.fotosRotas().grises - g0 <= 1, 'un bucle de grises: ' + json(M.fotosRotas()));
+      ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || ''), 'sin foto que leer, no sale el gris');
+      await M._in.idbPut('files', id, r);
+    } finally { M._test.reloj(RELOJ_PRUEBAS); M.fotosRotas(true); }
+  });
+
+  prueba('YB7', 'MESA.fotosRotas() dice qué casilla está en gris y qué gris es (D-457): el de la red de seguridad, con su porqué, o el de una foto que aún no ha llegado de la nube', async () => {
+    await tablero([pub(1), pub(2)]);
+    M.fotosRotas(true);
+    const F = ftMundo(), pid = 'fyb7';
+    try {
+      await poner('r1', [await foto('yb7.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      const id = slot('r1').photos[0], im = celda('r1').querySelector('img'), r = await M._in.idbGet('files', id);
+      await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no es una imagen'], { type: 'image/jpeg' }) });
+      await frMuerta(id, im);
+      await hasta(() => /^data:/.test(im.getAttribute('src') || ''), 5000, 'el gris de la red');
+      const u = M.fotosRotas().ultimas.slice(-1)[0];
+      igual([u.que, u.foto, u.donde, u.por], ['grises', id, 'casilla Foto 1.1 · ' + MES, 'la rehecha tampoco cargó'], 'lo apuntado del gris');
+      igual(M.fotosRotas().ahora, [{ donde: 'casilla Foto 1.1 · ' + MES, foto: id, gris: 'red' }], 'lo que está en gris ahora');
+      await M._in.idbPut('files', id, r);
+      // una foto que aún no ha llegado (D-256): el otro gris
+      await ftBajada(F, pid);
+      M._test.setSlot('r2', { photos: [pid] }); await M.flush(); M._in.soltarArchivo(pid);
+      await M.open(M.board().key); M._in.render(); await espera(300);
+      ok(M.fotosRotas().ahora.some(x => x.foto === pid && x.gris === 'sin llegar' && x.donde === 'casilla Foto 1.2 · ' + MES), 'la que no ha llegado: ' + json(M.fotosRotas().ahora));
+    } finally { M._test.setSlot('r2', { photos: [] }); await M.flush(); await ftFin([pid]); M.fotosRotas(true); }
+  });
+
+  prueba('YB8', 'Una foto que aún no ha llegado y se enseña en el mes abierto se pide otra vez (D-457): si su miniatura no bajó la primera vez, ponerla en una casilla, cambiarla por otra y volver a ella la trae, sin recargar', async () => {
+    await tablero([pub(1), pub(2)]);
+    M.fotosRotas(true);
+    const F = ftMundo(), pid = 'fyb8';
+    try {
+      await ftEncender(F);
+      const { refM } = await ftBajada(F, pid);
+      const mini = F.arch.get(refM.ruta); F.arch.delete(refM.ruta);   // la primera vez no está arriba (otro ordenador aún la sube)
+      M._test.setSlot('r1', { photos: [pid] }); await M.flush(); M._in.soltarArchivo(pid); await M._in.diario.vaciar();
+      await M.open(M.board().key); M._in.render(); await espera(600);
+      ok(M.files[pid] && M.files[pid].pendiente, 'no es el marcador: ' + json(M.files[pid]));
+      F.arch.set(refM.ruta, mini);   // ya está arriba
+      await poner('r2', [await foto('yb8.jpg')]); const otra = slot('r2').photos[0];
+      M._test.place('r1', otra); await M.flush(); M._in.render(); await espera(300);   // la cambia por otra…
+      M._test.place('r1', pid); await M.flush(); M._in.render();                       // …y vuelve a ella
+      await hasta(() => { const im = celda('r1') && celda('r1').querySelector('img'); return im && im.complete && im.naturalWidth > 4; }, 6000, 'que la casilla enseñe su miniatura sin recargar');
+    } finally { M._test.setSlot('r1', { photos: [] }); await M.flush(); await ftFin([pid]); M.fotosRotas(true); }
+  });
+
   prueba('CS1', 'La CSP de la Mesa (D-252): un <meta> lo primero del <head>, script-src \'self\' sin \'unsafe-inline\' ni \'unsafe-eval\'; ni un <script> en línea ni un manejador on…= en index.html; tema, arranque y vigilante en archivos, sin async y en su orden; un módulo que no llega sigue siendo «fallo»', async () => {
     const html = await (await W.fetch('index.html?cs=' + Date.now(), { cache: 'no-store' })).text(), sin = html.replace(/<!--[\s\S]*?-->/g, '');
     const head = sin.slice(sin.indexOf('<head>') + 6, sin.indexOf('</head>')).trim();

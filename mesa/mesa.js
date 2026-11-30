@@ -1325,14 +1325,17 @@
     return o;
   }
   let sinPedirMini = 0;                 // the feed's other boards read in the background: their thumbnails asked when seen (pieza 3a)
+  // a photo still waiting for its thumbnail, drawn again in a cell of the open month (put there, changed and back): asked again —
+  // its first ask may have found it not up yet, or failed — not only when its board opens (D-457); one already asked waits for it
+  const pedirVisto = id => { if (NUBE.pedirMini && !sinPedirMini && id && URL_HUECO.has(id)) NUBE.pedirMini(id); };
   async function loadThumbs(ids) {
     if (NUBE.pedirMini && !sinPedirMini) for (const id of new Set(ids)) if (URL_HUECO.has(id)) NUBE.pedirMini(id);   // still a placeholder: asked again (lot 4)
-    const faltan = [...new Set(ids)].filter(id => !M.files[id]), missing = [];
+    const faltan = [...new Set(ids)].filter(id => !M.files[id] || enGris(id)), missing = [];   // one the safety net left grey is read again (D-457)
     for (let i = 0; i < faltan.length; i += 200) {
       const trozo = faltan.slice(i, i + 200), recs = {};
       await tx('files', 'readonly', st => trozo.forEach(id => { const g = st.get(id); g.onsuccess = () => { recs[id] = g.result; }; }));
       for (const id of trozo) {
-        if (M.files[id]) continue;
+        if (M.files[id] && !enGris(id)) continue;
         const rec = recs[id];
         if (rec && rec.thumb && !esRefNube(rec.thumb)) { M.files[id] = metaArchivo(rec, rec.thumb, id); M.thumbBlobs[id] = rec.thumb; }   // its thumbnail is here (its photo may still be up: lot 4)
         else if (rec && pendienteRec(rec)) { M.files[id] = metaHueco(rec, id); M.thumbBlobs[id] = hueco(); if (NUBE.pedirMini && !sinPedirMini) NUBE.pedirMini(id); }   // came down without its photo yet (D-256); its thumbnail comes now (lot 4)
@@ -1346,6 +1349,9 @@
   // every <img> showing its placeholder takes the thumbnail in place (once per frame, all that arrived together): nothing is
   // drawn again, so nothing that is being dragged or written is lost.
   const LLEGAN = new Map(); let llegaRaf = 0;
+  // the old URL → the one it is now; a second arrival in the same frame (its thumbnail and its photo, a send and its window)
+  // carries the first one on: no <img> is left with the URL in between, which is let go too (D-457)
+  const llega = (v, n) => { if (!v || v === n) return; for (const [a, b] of LLEGAN) if (b === v) LLEGAN.set(a, n); LLEGAN.set(v, n); };
   function pastLlego(id, rec) {         // a thumbnail of the previous month (past:) that came down (lot 4)
     if (!rec || !(rec.thumb instanceof Blob) || M.pastThumbs[id]) return;
     M.pastBlobs[id] = rec.thumb; M.pastThumbs[id] = apuntarUrl(URL.createObjectURL(rec.thumb), id, 'past');
@@ -1358,12 +1364,15 @@
     else if (!esRefNube(rec.blob) && rec.thumb instanceof Blob && rec.thumb !== M.thumbBlobs[id]) {   // its photo arrived: its record was written again,
       const o0 = M.files[id], d0 = Object.getOwnPropertyDescriptor(o0, 'thumbUrl'), u0 = d0 ? (d0.get ? URLS_MINI.get(o0) : d0.value) : null;   // so what the Mesa keeps of it is read again from it (D-369); each <img> showing it changes in place
       M.files[id] = metaArchivo(rec, rec.thumb, id); M.thumbBlobs[id] = rec.thumb;
-      if (u0 && /^blob:/.test(u0)) LLEGAN.set(u0, M.files[id].thumbUrl);
+      if (u0 && /^blob:/.test(u0)) llega(u0, M.files[id].thumbUrl);
     }
     else if (!esRefNube(rec.blob)) { const o = M.files[id]; delete o.pendiente; if (rec.copia && rec.copia.w) o.copia = { w: rec.copia.w, h: rec.copia.h }; else delete o.copia; }   // its photo arrived (the same thumbnail Blob): the same URL
-    if (rec.blob && !esRefNube(rec.blob)) { M.blobs[id] = rec.blob; if (M.bigUrls && M.bigUrls[id]) { URL.revokeObjectURL(M.bigUrls[id]); delete M.bigUrls[id]; } }
+    if (rec.blob && !esRefNube(rec.blob)) {   // its photo: the big one an open window shows changes in place to the one that came, like its thumbnail (D-457)
+      const v = M.bigUrls && M.bigUrls[id], nuevo = M.blobs[id] !== rec.blob; M.blobs[id] = rec.blob;
+      if (v && nuevo) { const n = apuntarUrl(URL.createObjectURL(rec.blob), id, 'grande'); M.bigUrls[id] = n; llega(v, n); }
+    }
     if (M.libre && M.libre.miniLlego) { try { M.libre.miniLlego(id); } catch (e) { /* */ } }
-    if (antes && M.files[id].thumbUrl !== antes) { LLEGAN.set(antes, M.files[id].thumbUrl); URL_HUECO.delete(id); }
+    if (antes && M.files[id].thumbUrl !== antes) { llega(antes, M.files[id].thumbUrl); URL_HUECO.delete(id); }
     if (MOVIL) { try { document.dispatchEvent(new CustomEvent('mesa-foto-llego', { detail: { id } })); } catch (e) { /* */ } }   // the phone draws its own minis (D-269)
     if (!llegaRaf && LLEGAN.size) llegaRaf = requestAnimationFrame(() => {
       llegaRaf = 0; const l = new Map(LLEGAN); LLEGAN.clear();
@@ -1380,14 +1389,21 @@
   const ROTAS_K = 'mesa-fotos-rotas', REHECHAS = new Map(), PUESTAS = new WeakMap();
   // the grey it leaves: the placeholder's pixels as data:, which nothing revokes (a module letting go of an <img>'s src can't kill it)
   const GRIS = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAFCAYAAABirU3bAAAAEklEQVR42mPoaShKQMYMVBAAADl/JVnImamVAAAAAElFTkSuQmCC';
-  function rotaApunta(que, de) {   // que: 'rotas' | 'rehechas' | 'grises'
+  // the grey only while there is really no photo (D-457): a photo left grey (its thumbnail couldn't be read, or what was stored
+  // didn't load) is read again the next time its board, the editor or a send asks for it — at most once every 30 s, never a loop
+  const GRIS_T = new Map();
+  const enGris = id => { const f = M.files[id], d = f && Object.getOwnPropertyDescriptor(f, 'thumbUrl'); return !!d && (d.get ? URLS_MINI.get(f) : d.value) === GRIS && ahora() - (GRIS_T.get(String(id)) || 0) >= 30000; };
+  // where an <img> is, to say which cell went grey (D-457): «casilla Reel 2.2», «bandeja», «ventana»
+  const dondeImg = im => { const c = im && im.closest && im.closest('[data-slot]'), w = c && c.closest('.fmes'); return c ? 'casilla ' + (c.getAttribute('title') || c.dataset.slot) + (w && w.dataset.mes ? ' · ' + w.dataset.mes : '') : im && im.closest && im.closest('.tray, .lb-tray') ? 'bandeja' : im && im.closest && im.closest('.detail') ? 'ventana' : 'otra'; };
+  function rotaApunta(que, de, x) {   // que: 'rotas' | 'rehechas' | 'grises'; x: {donde, por} (D-457)
     let t = null; try { t = JSON.parse(localStorage.getItem(ROTAS_K)); } catch (e) { /* */ }
     if (!t || typeof t !== 'object') t = { rotas: 0, rehechas: 0, grises: 0, desde: new Date().toISOString().slice(0, 10), ultimas: [] };
     t[que] = (+t[que] || 0) + 1;
-    if (que !== 'rotas') t.ultimas = [...(Array.isArray(t.ultimas) ? t.ultimas : []), { t: new Date().toISOString().slice(0, 16), que, de: de ? de.k : 'otra' }].slice(-10);
+    if (que !== 'rotas') t.ultimas = [...(Array.isArray(t.ultimas) ? t.ultimas : []), { t: new Date().toISOString().slice(0, 16), que, de: de ? de.k : 'otra', ...(de ? { foto: de.id } : {}), ...(x || {}) }].slice(-10);
     try { localStorage.setItem(ROTAS_K, JSON.stringify(t)); } catch (e) { /* */ }
   }
   const urlViva = u => !!u && !REHECHAS.has(u);
+  const POR = new Map();   // a dead URL the safety net couldn't make again → why (D-457)
   async function urlDeNuevo(muerta) {
     const de = URL_DE.get(muerta); if (!de) return null;
     const { id, k } = de;
@@ -1405,10 +1421,11 @@
     if (URL_HUECO.get(id) === muerta) URL_HUECO.delete(id);
     const f = M.files[id], d = f && Object.getOwnPropertyDescriptor(f, 'thumbUrl'), cur = d ? (d.get ? URLS_MINI.get(f) : d.value) : null;
     if (f && cur !== muerta && (!cur || urlViva(cur))) return f.thumbUrl;   // what it shows now (made now if it wasn't yet)
-    const r = await idbGet('files', id).catch(() => null);
+    let fallo = false; const r = await idbGet('files', id).catch(() => { fallo = true; return null; });
     if (M.files[id] !== f) return M.files[id] ? M.files[id].thumbUrl : null;   // it changed meanwhile: what it is now
     if (r && r.thumb instanceof Blob) { const n = metaArchivo(r, r.thumb, id); if (f) { M.files[id] = n; M.thumbBlobs[id] = r.thumb; } return n.thumbUrl; }
     if (r && pendienteRec(r)) { if (f) { M.files[id] = metaHueco(r, id); M.thumbBlobs[id] = hueco(); return M.files[id].thumbUrl; } return urlHueco(id); }
+    POR.set(muerta, fallo ? 'no se pudo leer' : !r ? 'no está guardada' : 'sin miniatura');   // why the grey (D-457)
     return null;
   }
   function fotoRota(e) {
@@ -1419,11 +1436,13 @@
     const gris = () => {   // that URL is dead for good: nothing puts it back (a redraw, its photo's entry), and the grey stays
       if (!REHECHAS.has(s)) REHECHAS.set(s, Promise.resolve(null));
       const f = de && (de.k === 'mini' || de.k === 'hueco') && M.files[de.id], d = f && Object.getOwnPropertyDescriptor(f, 'thumbUrl');
-      if (d && (d.get ? URLS_MINI.get(f) : d.value) === s) f.thumbUrl = GRIS;
+      if (d && (d.get ? URLS_MINI.get(f) : d.value) === s) { f.thumbUrl = GRIS; GRIS_T.set(String(de.id), ahora()); }
       if (de && de.k === 'past' && M.pastThumbs[de.id] === s) M.pastThumbs[de.id] = GRIS;
       if (de && de.k === 'grande' && M.bigUrls && M.bigUrls[de.id] === s) delete M.bigUrls[de.id];
+      const por = PUESTAS.get(im) === s ? 'la rehecha tampoco cargó' : !de ? 'no es de la Mesa' : POR.get(s) || 'sin foto';
+      const donde = dondeImg(im);
       if (im.getAttribute('src') === s) im.setAttribute('src', GRIS);
-      rotaApunta('grises', de);
+      rotaApunta('grises', de, { donde, por });
     };
     if (PUESTAS.get(im) === s) return gris();   // the one made again failed too
     if (!de) { let suya = false; try { suya = !document.dispatchEvent(new CustomEvent('mesa-foto-rota', { cancelable: true, detail: { img: im, src: s } })); } catch (x) { /* */ } if (!suya) gris(); return; }
@@ -1437,10 +1456,23 @@
   }
   if (M._fotoRota) document.removeEventListener('error', M._fotoRota, true);   // a mesa.js loaded again: one net only
   M._fotoRota = fotoRota; document.addEventListener('error', fotoRota, true);   // an <img>'s error doesn't bubble: it is caught on its way down
+  // what shows grey in the page right now, and which grey (D-457): the safety net's («red») or a photo that hasn't come down
+  // from the cloud yet («sin llegar», D-256); the same pixels, two causes
+  function enGrisAhora() {
+    const hu = new Set([HUECO_U, ...URL_HUECO.values()]), out = [];
+    for (const im of document.querySelectorAll('img')) {
+      const s = im.getAttribute('src') || '', g = s === GRIS ? 'red' : hu.has(s) ? 'sin llegar' : ''; if (!g) continue;
+      const de = URL_DE.get(s), fi = im.closest && im.closest('[data-file]');
+      out.push({ donde: dondeImg(im), foto: im.dataset.mini || (fi && fi.dataset.file) || (de && de.id) || null, gris: g });
+      if (out.length >= 20) break;
+    }
+    return out;
+  }
   M.fotosRotas = vaciar => {
     if (vaciar === true) { try { localStorage.removeItem(ROTAS_K); } catch (e) { /* */ } }
     let t = null; try { t = JSON.parse(localStorage.getItem(ROTAS_K)); } catch (e) { /* */ }
-    return t && typeof t === 'object' ? t : { rotas: 0, rehechas: 0, grises: 0, ultimas: [] };
+    let ahora = []; try { ahora = enGrisAhora(); } catch (e) { /* */ }
+    return { ...(t && typeof t === 'object' ? t : { rotas: 0, rehechas: 0, grises: 0, ultimas: [] }), ahora };
   };
 
   // ---------- the carousel's name against its cover (D-129) ----------
@@ -4518,7 +4550,7 @@ ${TK_FUENTES}
     const feed = w.closest('.feed');
     w.querySelectorAll('img[data-mini], img[data-pmini]').forEach(im => {
       const pid = im.dataset.pmini, f = !pid && M.files[im.dataset.mini];
-      if (!pid && f && ya) { im.src = f.thumbUrl || ''; return; }
+      if (!pid && f && ya) { pedirVisto(im.dataset.mini); im.src = f.thumbUrl || ''; return; }
       if (!feed) return;
       if (!feed._io) feed._io = new IntersectionObserver(es => es.forEach(x => {
         if (!x.isIntersecting) return;

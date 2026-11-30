@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.11';   // 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.12';   // 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -1147,6 +1147,13 @@
         sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } })   // D-298
     });
     X().NUBE.alApuntar = () => N.cambio();
+    // the avisos (D-471, D-472, D-474): the list up (with the turn), what Zernio said and this iPhone's subscription, by RPC
+    const avR = async (fn, args) => { try { const r = await c.rpc(fn, { dispositivo: DISP0(), app: M.version, ...args }); return r && typeof r === 'object' ? r : { ok: false, error: { codigo: 'respuesta' } }; } catch (e) { return { ok: false, error: { codigo: 'red', mensaje: String((e && e.message) || e) } }; } };
+    X().NUBE.avisosPoner = L => { const t = N.estado().turno; return t == null ? Promise.resolve({ ok: false, error: { codigo: 'turno' } }) : avR('mesa_avisos_poner', { turno: t, lista: L, huella: L.huella }); };
+    X().NUBE.zernioEventos = desde => avR('mesa_zernio_eventos', { desde: +desde || 0 });
+    X().NUBE.avisosAparato = o => avR('mesa_avisos_aparato', { endpoint: o.endpoint, p256dh: o.p256dh || null, auth: o.auth || null, quitar: !!o.quitar });
+    X().NUBE.avisosClave = () => avR('mesa_avisos_clave', {});
+    X().NUBE.avisosProbar = endpoint => avR('mesa_avisos_probar', { endpoint });
     return N;
   }
   function arrancarPulso() {

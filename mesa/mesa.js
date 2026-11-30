@@ -8055,7 +8055,7 @@ ${TK_FUENTES}
   }
   // What Zernio said of a post (D-472): read from the server (the cloud), one per post of the Mesa, the newest. Applies to the post
   // only while it is still at the hour that failed and it wasn't marked Programada again after the failure.
-  let ZF = new Map(), zfDesde = null, zfLeido = 0, zfLeyendo = null;
+  let ZF = new Map(), zfDesde = 0, zfLeido = 0, zfLeyendo = null;
   const AV_ZCAT = { auth_expired: 'la cuenta pidió volver a conectarse', user_content: 'Instagram no aceptó el contenido', platform_rate_limit: 'Instagram pidió esperar', quota_exhausted: 'se acabó el cupo de Zernio', platform_rejected: 'Instagram la rechazó', account_issue: 'problema con la cuenta' };
   const zfTexto = e => e ? `Zernio: ${e.evento === 'post.partial' ? 'salió a medias' : 'no se publicó'} · ${AV_ZCAT[e.categoria] || 'Zernio no dijo por qué'}` : '';
   function zfLeer() {
@@ -8063,13 +8063,16 @@ ${TK_FUENTES}
     if (zfLeyendo) return zfLeyendo;
     return (zfLeyendo = (async () => {
       try {
-        const r = await NUBE.zernioEventos(zfDesde);
-        if (!r || !r.ok || !Array.isArray(r.eventos)) return false;   // not read: nothing changes (lesson 94)
         let hay = false;
-        for (const e of r.eventos) {
-          if (!e || typeof e.mesa !== 'string' || !/^post\.(failed|partial)$/.test(e.evento || '')) continue;
-          const v = ZF.get(e.mesa); if (!v || String(e.hora) > String(v.hora)) { ZF.set(e.mesa, e); hay = true; }
-          if (!zfDesde || String(e.hora) > zfDesde) zfDesde = String(e.hora);
+        for (let vuelta = 0; vuelta < 5; vuelta++) {   // by its number (`n`), 200 at a time
+          const r = await NUBE.zernioEventos(zfDesde);
+          if (!r || !r.ok || !Array.isArray(r.eventos)) return hay;   // not read: nothing more changes (lesson 94)
+          for (const e of r.eventos) {
+            if (!e || typeof e.mesa !== 'string' || !/^post\.(failed|partial)$/.test(e.evento || '')) continue;
+            const v = ZF.get(e.mesa); if (!v || String(e.hora) > String(v.hora)) { ZF.set(e.mesa, e); hay = true; }
+          }
+          if (Number.isFinite(+r.hasta)) zfDesde = Math.max(zfDesde, +r.hasta);
+          if (!r.mas) break;
         }
         zfLeido = Date.now();
         if (hay) avAvisar(false);

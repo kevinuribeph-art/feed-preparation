@@ -30552,6 +30552,159 @@
     await sinTareas();
   });
 
+  // the core's operations of lot 6, applied as the iPhone's queue does (with the Mesa held a moment)
+  const xfAplica = async op => { M._in.movil.turno(true); try { return await M._in.movil.aplicar(op); } finally { M._in.movil.turno(false); } };
+  const xfCamp = async id => M._in.idbGet('campanas', id);
+
+  prueba('XF2', 'La campaña desde el iPhone, en el núcleo (D-423): cmpItem crea (con su id puesto en el iPhone: dos veces, una), cambia (con lo visto: lo cambiado en otro aparato es un choque; lo mismo, hecho), borra (ya borrado: hecho) y devuelve en su sitio entregables, acciones, creadores y fechas, con las reglas del Mac (nombre, fecha, https, ni correo ni teléfono, el nombre de otro cliente, el día clave)', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      await epCliente('xf2esp', 'Taller XF2', { sinCobro: true });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const I = M._in.movil, ent = I.cmpId('ent'), acc = I.cmpId('acc'), cre = I.cmpId('cre'), hito = I.cmpId('hito');
+          ok(/^[0-9a-f]{16}$/.test(ent) && /^a-[0-9a-f]{8}$/.test(acc) && /^k-[0-9a-f]{8}$/.test(cre) && /^h-[0-9a-f]{8}$/.test(hito), 'los ids nuevos: ' + json([ent, acc, cre, hito]));
+          const item = (k, o) => ({ slot: id, campo: 'cmpItem', valor: { k, ...o } });
+          // nuevos
+          ok((await xfAplica(item('ent', { id: ent, accion: 'nueva', v: { nombre: 'Reel del torneo', tipo: 'Reel', cuando: { d: 6 }, enlace: 'https://ejemplo.test/v' } }))).ok, 'el entregable nuevo');
+          const r2 = await xfAplica(item('ent', { id: ent, accion: 'nueva', v: { nombre: 'Reel del torneo', tipo: 'Reel', cuando: { d: 6 } } })); ok(r2.ok && r2.ya, 'dos veces no es una: ' + json(r2));
+          ok((await xfAplica(item('acc', { id: acc, accion: 'nueva', v: { txt: 'Bono de 10 por 8', cuando: 'en la preventa' } }))).ok, 'la acción nueva');
+          ok((await xfAplica(item('cre', { id: cre, accion: 'nueva', v: { quien: '@nuevo.ejemplo', entrega: '6 historias', recibe: 'Un mes', derechos: true } }))).ok, 'el creador nuevo');
+          ok((await xfAplica(item('hito', { id: hito, accion: 'nueva', v: { nombre: 'Fiesta', cuando: { fecha: '2027-02-20' }, dias: 2 } }))).ok, 'la fecha nueva');
+          let c = await xfCamp(id);
+          const e1 = c.entregables.find(x => x.id === ent);
+          igual([e1.nombre, e1.tipo, e1.d, e1.fecha, e1.grupo, e1.estado, e1.enlace], ['Reel del torneo', 'Reel', 6, undefined, '', 'pendiente', 'https://ejemplo.test/v'], 'el entregable guardado');
+          igual(c.entregables.filter(x => x.id === ent).length, 1, 'el entregable dos veces');
+          igual([c.acciones[0].id, c.acciones[0].estado, c.acciones[0].cuando], [acc, 'idea', 'en la preventa'], 'la acción nueva no va arriba, como en el Mac');
+          igual(c.creadores.find(x => x.id === cre).derechos, true, 'los derechos del creador');
+          igual([c.hitos.find(x => x.id === hito).fecha, c.hitos.find(x => x.id === hito).dias], ['2027-02-20', 2], 'la fecha nueva guardada');
+          // cambiar: con lo visto
+          const op1 = { ...item('ent', { id: ent, accion: 'cambiar', v: { nombre: 'Reel del torneo final', estado: 'aprobar' } }), visto: { nombre: 'Reel del torneo', estado: 'pendiente' } };
+          igual(await I.valor(op1), { v: { nombre: 'Reel del torneo', estado: 'pendiente' } }, 'lo visto de un entregable');
+          ok((await xfAplica(op1)).ok, 'cambiar un entregable');
+          c = await xfCamp(id); igual([c.entregables.find(x => x.id === ent).nombre, c.entregables.find(x => x.id === ent).estado], ['Reel del torneo final', 'aprobar'], 'el cambio no se guardó');
+          const r3 = await xfAplica(op1); ok(r3.ok && r3.ya, 'lo mismo otra vez no es «hecho»: ' + json(r3));
+          const ch = await xfAplica({ ...item('ent', { id: ent, accion: 'cambiar', v: { nombre: 'Otro nombre' } }), visto: { nombre: 'Reel del torneo' } });
+          ok(ch.choque && ch.choque.ahora.nombre === 'Reel del torneo final', 'lo cambiado en otro aparato no es un choque: ' + json(ch));
+          igual((await xfCamp(id)).entregables.find(x => x.id === ent).nombre, 'Reel del torneo final', 'el choque escribió');
+          ok((await xfAplica({ ...item('acc', { id: 'a-2', accion: 'cambiar', v: { estado: 'si', cuando: 'marzo' } }), visto: { estado: 'idea', cuando: '' } })).ok, 'cambiar una acción');
+          ok((await xfAplica({ ...item('cre', { id: 'k-1', accion: 'cambiar', v: { derechos: false } }), visto: { derechos: true } })).ok, 'cambiar un creador');
+          ok((await xfAplica({ ...item('hito', { id: 'h-to', accion: 'cambiar', v: { cuando: { d: 6 }, dias: 3 } }), visto: { cuando: { d: 5 }, dias: 2 } })).ok, 'cambiar una fecha');
+          c = await xfCamp(id); igual([c.acciones.find(x => x.id === 'a-2').cuando, c.creadores.find(x => x.id === 'k-1').derechos, c.hitos.find(x => x.id === 'h-to').d, c.hitos.find(x => x.id === 'h-to').dias], ['marzo', false, 6, 3], 'los cambios');
+          // las reglas del Mac
+          const mal = async (k, o, v, vis) => (await xfAplica({ ...item(k, { ...o, v }), ...(vis !== undefined ? { visto: vis } : {}) })).error;
+          igual(await mal('ent', { id: I.cmpId('ent'), accion: 'nueva' }, { nombre: '  ', cuando: { d: 1 } }), 'Ponle un nombre.', 'un entregable sin nombre');
+          igual(await mal('ent', { id: I.cmpId('ent'), accion: 'nueva' }, { nombre: 'Sin fecha' }), 'Ponle una fecha.', 'un entregable sin fecha');
+          igual(await mal('ent', { id: ent, accion: 'cambiar' }, { enlace: 'http://ejemplo.test' }, { enlace: 'https://ejemplo.test/v' }), 'El enlace tiene que empezar por https://', 'un enlace sin https');
+          igual(await mal('acc', { id: I.cmpId('acc'), accion: 'nueva' }, { txt: '' }), 'Una acción necesita un texto.', 'una acción vacía');
+          igual(await mal('cre', { id: I.cmpId('cre'), accion: 'nueva' }, { quien: 'alguien@correo.test' }), 'Solo su @ o su nombre público: ni correo ni teléfono.', 'un creador con correo');
+          igual(await mal('hito', { id: 'h-ap', accion: 'cambiar' }, { cuando: { fecha: '2027-03-01' } }, { cuando: { d: 0 } }), 'El día clave se mueve en el escritorio.', 'mover el día clave');
+          igual(await mal('hito', { id: 'h-ap', accion: 'borrar' }, undefined, { existe: true }), 'El día clave no se borra.', 'borrar el día clave');
+          ok(/Taller XF2/.test(await mal('ent', { id: I.cmpId('ent'), accion: 'nueva' }, { nombre: 'Fotos para Taller XF2', cuando: { d: 2 } }) || ''), 'el nombre de otro cliente pasa');
+          ok(!(await xfCamp(id)).entregables.some(x => /Fotos para Taller|Sin fecha/.test(x.nombre)), 'lo rechazado se guardó');
+          igual(await mal('ent', { id: 'no-es-un-id', accion: 'nueva' }, { nombre: 'X', cuando: { d: 1 } }), 'id no válido', 'un id que no es suyo');
+          // borrar y devolver
+          const antes = (await xfCamp(id)).entregables.map(x => x.id), pos = antes.indexOf('e000000000000002'), e2 = (await xfCamp(id)).entregables[pos];
+          ok((await xfAplica({ ...item('ent', { id: 'e000000000000002', accion: 'borrar' }), visto: { existe: true } })).ok, 'borrar un entregable');
+          ok(!(await xfCamp(id)).entregables.some(x => x.id === 'e000000000000002'), 'no se borró');
+          const r4 = await xfAplica({ ...item('ent', { id: 'e000000000000002', accion: 'borrar' }), visto: { existe: true } }); ok(r4.ok, 'borrar lo ya borrado: ' + json(r4));
+          ok((await xfAplica({ ...item('ent', { id: 'e000000000000002', accion: 'devolver', v: e2, pos }), visto: null })).ok, 'devolverlo');
+          igual((await xfCamp(id)).entregables.map(x => x.id), antes, 'no vuelve a su sitio');
+          ok((await xfAplica({ ...item('hito', { id: 'h-pv', accion: 'borrar' }), visto: { existe: true } })).ok, 'borrar una fecha');
+          igual((await xfCamp(id)).grupos.find(g => g.id === 'g-1').hasta, '', 'el grupo sigue acabando en la fecha borrada (como el Mac)');
+          // the Mac's page reads the core's rule for another client's name
+          ok(/Taller XF2/.test(M._in.camp.otro((await xfCamp(id)), 'Para Taller XF2')), 'la regla del núcleo');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('XF4', 'Nombre, objetivo, leads y el ojo de un apartado desde el iPhone, en el núcleo (D-423): cmpDato con lo visto; la meta de leads, no; el nombre de otro cliente, no; un número que no es entero, no', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const dato = (o, visto) => xfAplica({ slot: id, campo: 'cmpDato', valor: o, visto });
+          igual(await M._in.movil.valor({ slot: id, campo: 'cmpDato', valor: { k: 'leads' } }), { v: 84 }, 'lo visto de los leads');
+          ok((await dato({ k: 'leads', v: 91 }, 84)).ok, 'los leads');
+          ok((await dato({ k: 'nombre', v: '  Apertura del club  ' }, 'Campaña de prueba')).ok, 'el nombre');
+          ok((await dato({ k: 'objetivo', v: 'Socios y leads' }, 'Socios nuevos')).ok, 'el objetivo');
+          ok((await dato({ k: 'oculto', ap: 'acciones', v: true }, false)).ok, 'el ojo de Acciones');
+          ok((await dato({ k: 'oculto', ap: 'creadores', v: false }, true)).ok, 'el ojo de Creadores');
+          const c = await xfCamp(id);
+          igual([c.numeros.leads.real, c.numeros.leads.meta, c.nombre, c.objetivo, !!c.ocultos.acciones, !!c.ocultos.creadores], [91, 300, 'Apertura del club', 'Socios y leads', true, false], 'lo guardado');
+          ok((await dato({ k: 'leads', v: 95 }, 84)).choque, 'lo cambiado en otro aparato no es un choque');
+          igual((await dato({ k: 'leads', v: 2.5 }, 91)).error, 'Un número entero, de 0 en adelante.', 'un número que no es entero');
+          igual((await dato({ k: 'nombre', v: '  ' }, 'Apertura del club')).error, 'Una campaña necesita un nombre.', 'un nombre vacío');
+          igual((await dato({ k: 'meta', v: 1 }, 300)).error, 'campo no válido', 'la meta desde el iPhone');
+          igual((await dato({ k: 'oculto', ap: 'nada', v: true }, false)).error, 'campo no válido', 'el ojo de algo que no es un apartado');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('XF5', 'Una factura cobrada, una entrega entregada y una sesión nueva desde el iPhone, en el núcleo (D-424, D-425, D-426): con lo visto; una factura que no es un registro no se marca; la sesión, con su id (dos veces, una), oculta al cliente y de su cliente', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar([{ id: 'xf5c1', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'XF-1', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos XF5' });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          // cobrada
+          igual(await M._in.movil.valor({ slot: 'xf5c1', campo: 'cobCobrada' }), { v: { cobrada: '' } }, 'lo visto de la factura');
+          ok((await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '2027-01-10' }, visto: { cobrada: '' } })).ok, 'marcarla cobrada');
+          igual((await M._in.idbGet('cobros', 'xf5c1')).cobrada, '2027-01-10', 'no quedó cobrada');
+          const y = await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '2027-01-10' }, visto: { cobrada: '' } }); ok(y.ok && y.ya, 'lo mismo otra vez: ' + json(y));
+          ok((await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '' }, visto: { cobrada: '2027-01-10' } })).ok, 'deshacerla');
+          igual((await M._in.idbGet('cobros', 'xf5c1')).cobrada, '', 'no volvió a sin cobrar');
+          igual((await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: 'ayer' }, visto: { cobrada: '' } })).error, 'fecha no válida', 'una fecha que no es');
+          igual((await xfAplica({ slot: 'no-existe', campo: 'cobCobrada', valor: { cobrada: '2027-01-10' }, visto: { cobrada: '' } })).error, 'no existe', 'una que no es un registro');
+          // entregada
+          ok((await xfAplica({ slot: en.id, campo: 'entHecha', valor: { entregada: '2027-01-10' }, visto: { entregada: '' } })).ok, 'la entrega entregada');
+          igual((await M._in.idbGet('entregas', en.id)).entregada, '2027-01-10', 'no quedó entregada');
+          ok((await xfAplica({ slot: en.id, campo: 'entHecha', valor: { entregada: '' }, visto: { entregada: '2027-01-10' } })).ok, 'devolverla');
+          igual((await M._in.idbGet('entregas', en.id)).entregada, '', 'no volvió');
+          let err = null; try { await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-06', que: 'Desde el iPhone' }); } catch (e) { err = e; } ok(err, 'el iPhone crea entregas por otro camino');
+          // la sesión nueva
+          const sid = M.sesiones.movil.nuevoId(); ok(/^ss[a-z0-9]{6,24}$/.test(sid), 'el id de la sesión: ' + sid);
+          const cita = v => xfAplica({ campo: 'citaNueva', valor: v });
+          ok((await cita({ id: sid, txt: 'Reunión con el club', clase: 'reunion', fecha: '2027-01-20', hora: '18:00', cliente: CLIENTE })).ok, 'la reunión nueva');
+          const s = await M._in.idbGet('tareas', sid);
+          igual([s.tipo, s.txt, s.sesion.clase, s.sesion.visible, s.fecha, s.hora, s.clientes], ['sesion', 'Reunión con el club', 'reunion', false, '2027-01-20', '18:00', [CLIENTE]], 'la reunión guardada');
+          const r2 = await cita({ id: sid, txt: 'Otra', clase: 'reunion', cliente: CLIENTE }); ok(r2.ok && r2.ya, 'dos veces no es una: ' + json(r2));
+          const s2 = M.sesiones.movil.nuevoId(); ok((await cita({ id: s2, clase: 'video', cliente: CLIENTE })).ok, 'una sesión sin nombre');
+          igual((await M._in.idbGet('tareas', s2)).txt, 'Sesión de vídeo', 'su nombre de siempre');
+          igual((await cita({ id: M.sesiones.movil.nuevoId(), clase: 'nada', cliente: CLIENTE })).error, 'tipo no válido', 'un tipo que no es');
+          igual((await cita({ id: M.sesiones.movil.nuevoId(), clase: 'foto', cliente: 'nadie' })).error, 'cliente no válido', 'un cliente que no es');
+          igual((await cita({ id: M.sesiones.movil.nuevoId(), clase: 'foto', hora: '10:00', cliente: CLIENTE })).error, 'fecha no válida', 'una hora sin día');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); }
+  });
+
+  prueba('XF8', 'La línea de cobro de un cliente sale del núcleo (D-424): la del Mac, la misma que antes (retrasada, pendiente, cobrada; con su IVA, primero cuándo), y la misma que leerá el iPhone', async () => {
+    await tablero([pub(1)]); await epListo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await M.cobros.cargar([{ id: 'xf8c1', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'XF-8', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
+      let L = M._in.cob.linea(CLIENTE);
+      igual([L.k, L.id], ['tarde', 'xf8c1'], 'la línea de una retrasada');
+      ok(/^Retrasada 5 días · /.test(L.txt), 'su texto: ' + L.txt);
+      await M.personal.render(); const b = await hasta(() => q(`.pp-cob[data-c="${CLIENTE}"]`), 3000, 'la línea en el Mac');
+      igual(b.querySelector('span').textContent, L.txt, 'la del Mac no es la del núcleo');
+      ok(b.classList.contains('tarde'), 'la del Mac sin su clase');
+      await M._in.cob.parche('xf8c1', { vence: '2027-01-20' }); L = M._in.cob.linea(CLIENTE);
+      ok(L.k === 'pend' && /vence el 20 ene/.test(L.txt), 'la pendiente: ' + json(L));
+      await M._in.cob.parche('xf8c1', { cobrada: '2027-01-09' }); L = M._in.cob.linea(CLIENTE);
+      ok(L.k === 'ok' && /^Cobrada · /.test(L.txt) && /9 ene/.test(L.txt), 'la cobrada: ' + json(L));
+    } finally { paginaCerrada(); relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

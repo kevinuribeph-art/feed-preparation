@@ -441,14 +441,8 @@
     return n;
   }
   // what the client will see may not name another client (CE-3): checked in the field, before it is kept
-  function otroCliente(c, texto) {
-    const X = I(), p = P(); if (!X.mesOtros || !texto || !c) return '';
-    const cli = c.cliente; if (cli === 'uribe') return '';   // the agency's own (D-245)
-    const E = p.TK.get(cli), yo0 = E && E.tipo === 'esporadico' && !E.pasado ? { id: cli, name: E.txt } : null;
-    const esps = [...p.TK.values()].filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
-    let m = ''; try { X.mesOtros(cli, [['Este texto', texto]], x => { m = m || x; }, esps, ['uribe'].filter(x => x !== cli), yo0); } catch (e) { /* */ }
-    return m;
-  }
+  // the agency's own is never another (D-245); the rule is the core's, the same the iPhone's operations check (D-423)
+  const otroCliente = (c, texto) => { const X = I(); return X.camp && X.camp.otro ? X.camp.otro(c, texto) : ''; };
 
   // ---------- writing in its place: a name, its objective, an action, a section's title, the leads (D-392) ----------
   // Enter keeps it, Esc leaves it as it was; a press elsewhere or the focus going to another element keeps it (never the

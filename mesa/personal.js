@@ -482,16 +482,10 @@
   // a client's payment that matters most, under its block (D-235): retrasada before pendiente, pendiente before sin emitir;
   // all paid, the last one; a click opens its «Cobros». hueco: another block of the row has one, the same height stays
   function cobLinea(cid, nombre, hueco) {
-    const C = I().cob, u = C && C.urgente(cid); if (!u) return hueco ? '<span class="pp-cob vacia" aria-hidden="true"></span>' : '';
-    const { r, e } = u, imp = C.impTxt(r),   // with its IVA (D-374)
-      d = x => C.corto(x) + (x && x.slice(0, 4) !== I().hoy().slice(0, 4) ? ' ' + x.slice(0, 4) : '');
-    // with its IVA (D-374) the line is longer: what matters (when it's due, late) before the amount, and all of it in its title
-    const sep = !!(C.ivaSep && C.ivaSep(r)), y = (a, b) => (sep ? [b, a] : [a, b]).filter(Boolean).join(' · ');
-    const [cls, ico, txt] = e.k === 'retrasada' ? ['tarde', ICO.alerta, `Retrasada ${e.dias} ${e.dias === 1 ? 'día' : 'días'} · ${imp}`]
-      : e.k === 'pendiente' ? ['pend', ICO.reloj, `Pendiente · ${y(imp, r.vence ? 'vence el ' + d(r.vence) : '')}`]
-      : e.k === 'sinemitir' ? ['sin', ICO.libre, `Factura sin emitir · ${y(imp, r.tarde ? 'con retraso' : '')}`]   // its day passed (D-304)
-      : ['ok', ICO.hecho, `Cobrada · ${y(imp, d(r.cobrada))}`];
-    return `<button type="button" class="pp-cob ${cls}" data-pp="cobro" data-c="${esc(cid)}" title="Cobros de ${esc(nombre)}${sep ? ' · ' + esc(txt) : ''}">${ico}<span>${esc(txt)}</span></button>`;
+    const C = I().cob, L = C && C.linea && C.linea(cid); if (!L) return hueco ? '<span class="pp-cob vacia" aria-hidden="true"></span>' : '';
+    // its text, the core's (the same line in the iPhone's «Clientes», D-424): what matters before the amount, with its IVA (D-374)
+    const [cls, ico] = L.k === 'tarde' ? ['tarde', ICO.alerta] : L.k === 'pend' ? ['pend', ICO.reloj] : L.k === 'sin' ? ['sin', ICO.libre] : ['ok', ICO.hecho];
+    return `<button type="button" class="pp-cob ${cls}" data-pp="cobro" data-c="${esc(cid)}" title="Cobros de ${esc(nombre)}${L.sep ? ' · ' + esc(L.txt) : ''}">${ico}<span>${esc(L.txt)}</span></button>`;
   }
   const conCob = l => { const C = I().cob; return !!(C && l.some(id => C.urgente(id))); };
   // Kevin's sums in the header of Clientes, monthly and sporadic whatever the selector says: paid this month, pending of any

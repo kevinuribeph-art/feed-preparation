@@ -6992,6 +6992,20 @@ ${TK_FUENTES}
   }
   // the one that matters most of a client: retrasada (the oldest) before pendiente, pendiente before sin emitir (the month in
   // course of a client with a fee and no invoice of it counts as one); all paid, the last one paid
+  // the line of a client's most urgent invoice (D-235): the same for the Mac's page and the iPhone's «Clientes» (D-424). k: tarde,
+  // pend, sin or ok; id: its record, when it is one (a stretch of an agreement with no invoice yet is not: it is issued on the Mac)
+  function cobLineaDe(cli, hoy) {
+    hoy = hoy || madParts(ahora()).day;
+    const u = cobUrgente(cli, hoy); if (!u) return null;
+    const { r, e } = u, imp = cobImpTxt(r), d = x => cobCorto(x) + (x && x.slice(0, 4) !== hoy.slice(0, 4) ? ' ' + x.slice(0, 4) : '');
+    // with its IVA (D-374) the line is longer: what matters (when it's due, late) before the amount
+    const sep = !!ivaSep(r), y = (a, b) => (sep ? [b, a] : [a, b]).filter(Boolean).join(' · ');
+    const [k, txt] = e.k === 'retrasada' ? ['tarde', `Retrasada ${e.dias} ${e.dias === 1 ? 'día' : 'días'} · ${imp}`]
+      : e.k === 'pendiente' ? ['pend', `Pendiente · ${y(imp, r.vence ? 'vence el ' + d(r.vence) : '')}`]
+      : e.k === 'sinemitir' ? ['sin', `Factura sin emitir · ${y(imp, r.tarde ? 'con retraso' : '')}`]   // its day passed (D-304)
+      : ['ok', `Cobrada · ${y(imp, d(r.cobrada))}`];
+    return { k, txt, sep, id: !r.virtual && r.id ? r.id : '' };
+  }
   function cobUrgente(cli, hoy) {
     hoy = hoy || madParts(ahora()).day;
     const l = cobVivos(cli).map(r => ({ r, e: cobEstado(r, hoy) })), por = k => l.filter(x => x.e.k === k);
@@ -7542,9 +7556,9 @@ ${TK_FUENTES}
   }
   const entId = () => 'en-' +(crypto.randomUUID ? crypto.randomUUID().slice(0, 13) : Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   // written over the record as it is now (a change from another tab while this one was being edited stays), one at a time
-  async function entPoner(id, fn) {
+  async function entPoner(id, fn, movil) {
     if (locked) throw new Error('la mesa está abierta en otra pestaña: pulsa «Usar aquí»');
-    if (MOVIL) throw new Error('las entregas se cambian en el ordenador');   // the iPhone only looks at them (lot C)
+    if (MOVIL && !movil) throw new Error('las entregas se cambian en el ordenador');   // the iPhone's one change, a delivery marked delivered, goes as its operation (entHecha, D-426)
     entGen++; let out = null;
     const pw = tx('entregas', 'readwrite', st => { const g = st.get(id); g.onsuccess = () => { const n = fn(g.result || null); if (n) { n.at = cobAt(g.result && g.result.at); st.put(n, id); out = n; } }; });
     entPend = entPend.then(() => pw).catch(() => {}); await pw;
@@ -8881,7 +8895,155 @@ ${TK_FUENTES}
     } catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
     return hubo ? { ok: true, avisos: [] } : { error: 'no existe' };
   }
+  // ---------- lot 6 of «Cambios Mesa 5.0»: what else the iPhone changes (D-423 to D-426), each an operation of its own queue ----------
+  // (mesa-movil-ops4, never seen by an older Mesa). The rules are here, never in movil.js: a campaign's deliverables, actions, creators
+  // and dates (cmpItem: new, changed, deleted, given back), its name, objective, leads and eyes (cmpDato), an invoice paid (cobCobrada),
+  // a delivery delivered (entHecha) and a session or a meeting made there (citaNueva)
+  const CA_K = { ent: 'entregables', acc: 'acciones', cre: 'creadores', hito: 'hitos' };
+  const CA_CAMPOS = { ent: ['nombre', 'tipo', 'cuando', 'estado', 'texto', 'enlace'], acc: ['txt', 'estado', 'cuando'], cre: ['quien', 'entrega', 'recibe', 'estado', 'derechos'], hito: ['nombre', 'cuando', 'dias'] };
+  const CA_PRE = { acc: 'a', cre: 'k', hito: 'h' };
+  const cmpIdMovil = k => k === 'ent' ? campHex16() : CA_PRE[k] ? campIdC(CA_PRE[k]) : '';   // the id of a new one, given on the iPhone
+  const cmpIdNuevo = (k, id) => typeof id === 'string' && (k === 'ent' ? /^[0-9a-f]{16}$/.test(id) : !!CA_PRE[k] && new RegExp(`^${CA_PRE[k]}-[0-9a-f]{8}$`).test(id));
+  // a field as the iPhone sees it: an action's «cuando» is its text; a deliverable's or a date's, its day or its D (caCuando)
+  const cmpCampo = (k, x, f) => f === 'cuando' && k !== 'acc' ? caCuando(x) : f === 'derechos' ? x.derechos === true : x[f] ?? '';
+  const cmpPick = (k, x, fs) => Object.fromEntries(fs.filter(f => CA_CAMPOS[k].includes(f)).map(f => [f, cmpCampo(k, x, f)]));
+  // the item with the change, as campLimpia keeps it (the same normalisation as the Mac's)
+  function cmpCon(k, x, v) {
+    const y = { ...x };
+    for (const f of Object.keys(v || {})) {
+      if (!CA_CAMPOS[k].includes(f)) continue;
+      if (f === 'cuando' && k !== 'acc') { delete y.fecha; delete y.d; Object.assign(y, caCuando(v.cuando)); } else y[f] = v[f];
+    }
+    return campLimpia({ id: 'x', cliente: 'x', at: '', [CA_K[k]]: [y] })[CA_K[k]][0];
+  }
+  // a name of another client in a text (D-379): the same check as the Mac's campaign page (campanas.js asks this one)
+  function campOtro(c, texto) {
+    if (!texto || !c || c.cliente === 'uribe' || !M.personal || !M.personal._p) return '';
+    const p = M.personal._p, cli = c.cliente, E = p.TK.get(cli), yo0 = E && E.tipo === 'esporadico' && !E.pasado ? { id: cli, name: E.txt } : null;
+    const esps = [...p.TK.values()].filter(x => x && x.tipo === 'esporadico' && !x.pasado && x.txt && x.id !== cli).map(x => String(x.txt));
+    let m = ''; try { mesOtros(cli, [['Este texto', texto]], x => { m = m || x; }, esps, ['uribe'].filter(x => x !== cli), yo0); } catch (e) { /* */ }
+    return m;
+  }
+  // what a new or changed item can't be (the Mac's dialogs' rules): '' when it can
+  function cmpMal(c, k, x, antes) {
+    if (k === 'ent') {
+      if (!String(x.nombre || '').trim()) return 'Ponle un nombre.';
+      if (!cobDia(x.fecha) && !Number.isInteger(x.d)) return 'Ponle una fecha.';
+      if (x.enlace0 && !urlHttps(x.enlace0, 1000)) return 'El enlace tiene que empezar por https://';
+      return campOtro(c, x.nombre) || campOtro(c, x.texto);
+    }
+    if (k === 'acc') return String(x.txt || '').trim() ? campOtro(c, x.txt) : 'Una acción necesita un texto.';
+    if (k === 'cre') {
+      const q = String(x.quien || '').trim(); if (!q) return 'Pon su @ o su nombre público.';
+      if (/[^\s@]+@[^\s@]+\.[a-z]{2,}|\+?\d[\d\s]{7,}/i.test(q)) return 'Solo su @ o su nombre público: ni correo ni teléfono.';
+      return campOtro(c, q) || campOtro(c, x.entrega) || campOtro(c, x.recibe);
+    }
+    if (k === 'hito') {
+      if (!String(x.nombre || '').trim()) return 'Ponle un nombre.';
+      if (antes && antes.ancla && JSON.stringify(caCuando(antes)) !== JSON.stringify(caCuando(x))) return 'El día clave se mueve en el escritorio.';
+      if (!x.ancla && !cobDia(x.fecha) && !Number.isInteger(x.d)) return 'Ponle una fecha.';
+      return campOtro(c, x.nombre);
+    }
+    return 'campo no válido';
+  }
+  // the sporadic clients' names too, before checking a text (campOtro reads them from personal.js)
+  async function cmpLeer(id) { try { if (M.personal && M.personal._p && M.personal._p.cargarTK) await M.personal._p.cargarTK(); } catch (e) { /* */ } await campLeer(true); if (campMal) return { error: 'no se pudo leer' }; const c = CAMP.get(id); return c && !c.borrado ? { c } : { error: 'no existe' }; }
+  async function cmpItemVisto(op) {
+    const o = op.valor || {}, lk = CA_K[o.k]; if (!lk) return { error: 'campo no válido' };
+    const { c, error } = await cmpLeer(op.slot); if (error) return { error };
+    const x = (c[lk] || []).find(y => y.id === o.id);
+    if (o.accion === 'cambiar') return x ? { v: cmpPick(o.k, x, Object.keys(o.v || {})) } : { error: 'no existe' };
+    return { v: x ? { existe: true } : null };   // borrar: seen there; devolver: seen gone
+  }
+  async function cmpItemOperar(op) {
+    const o = op.valor || {}, k = o.k, lk = CA_K[k]; if (!lk || !['nueva', 'cambiar', 'borrar', 'devolver'].includes(o.accion)) return { error: 'campo no válido' };
+    const { c, error } = await cmpLeer(op.slot); if (error) return { error };
+    const L0 = c[lk] || [], x0 = L0.find(y => y.id === o.id);
+    let nuevo = null;
+    if (o.accion === 'nueva' || o.accion === 'cambiar' || o.accion === 'devolver') {
+      if (o.accion === 'nueva' && !cmpIdNuevo(k, o.id)) return { error: 'id no válido' };
+      if (o.accion === 'nueva' && x0) return { ok: true, ya: true, avisos: [] };
+      if (o.accion === 'cambiar' && !x0) return { error: 'no existe' };
+      const base = o.accion === 'devolver' ? { ...(o.v || {}), id: o.id } : o.accion === 'nueva' ? { id: o.id, ...(k === 'ent' ? { grupo: '', tipo: 'Otro', estado: 'pendiente' } : k === 'acc' ? { estado: 'idea' } : k === 'cre' ? { estado: 'propuesto' } : { dias: 1 }) } : x0;
+      nuevo = o.accion === 'devolver' ? campLimpia({ id: 'x', cliente: 'x', at: '', [lk]: [base] })[lk][0] : cmpCon(k, base, o.v);
+      if (!nuevo || nuevo.id !== o.id) return { error: 'no válido' };
+      const v = o.v || {}, mal = cmpMal(c, k, { ...nuevo, enlace0: k === 'ent' && 'enlace' in v ? String(v.enlace || '') : '' }, o.accion === 'cambiar' ? x0 : null);
+      if (mal) return { error: mal };
+    } else if (x0 && k === 'hito' && x0.ancla) return { error: 'El día clave no se borra.' };
+    let hubo = false;
+    try {
+      await campPoner(op.slot, r => {
+        if (!r || r.borrado) return null;
+        const L = r[lk] = Array.isArray(r[lk]) ? r[lk] : [], i = L.findIndex(y => y.id === o.id);
+        if (o.accion === 'borrar') { if (i < 0) return null; L.splice(i, 1); if (k === 'hito') r.grupos = (r.grupos || []).map(g => g.hasta === o.id ? { ...g, hasta: '' } : g); }   // as the Mac's (dlgHito)
+        else if (o.accion === 'cambiar') { if (i < 0) return null; L[i] = cmpCon(k, L[i], o.v); }
+        else { if (i >= 0) return null; if (o.accion === 'devolver') L.splice(Math.max(0, Math.min(Number.isInteger(o.pos) ? o.pos : L.length, L.length)), 0, nuevo); else if (k === 'acc') L.unshift(nuevo); else L.push(nuevo); }   // a new action on top, as the Mac's
+        hubo = true; return campLimpia(r);
+      }, true);
+    } catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
+    return hubo || o.accion === 'borrar' ? { ok: true, avisos: [] } : { ok: true, ya: true, avisos: [] };
+  }
+  // its name, objective, leads got and the eye of a part (CA_OCULTOS): the goal of the leads, its key day and its money, on the Mac
+  const CMP_DATO = ['nombre', 'objetivo', 'leads', 'oculto'];
+  const cmpDatoDe = (c, o) => o.k === 'nombre' ? c.nombre : o.k === 'objetivo' ? c.objetivo || '' : o.k === 'leads' ? (c.numeros && c.numeros.leads && Number.isInteger(c.numeros.leads.real) ? c.numeros.leads.real : null) : !!(c.ocultos && c.ocultos[o.ap]);
+  async function cmpDatoVisto(op) {
+    const o = op.valor || {}; if (!CMP_DATO.includes(o.k) || (o.k === 'oculto' && !CA_OCULTOS.includes(o.ap))) return { error: 'campo no válido' };
+    const { c, error } = await cmpLeer(op.slot); if (error) return { error };
+    return { v: cmpDatoDe(c, o) };
+  }
+  const cmpDatoFinal = o => o.k === 'nombre' ? String(o.v ?? '').replace(/\s*\n\s*/g, ' ').trim().slice(0, 80) : o.k === 'objetivo' ? String(o.v ?? '').trim().slice(0, 200) : o.k === 'leads' ? (o.v == null || o.v === '' ? null : +o.v) : !!o.v;
+  async function cmpDatoOperar(op) {
+    const o = op.valor || {}; if (!CMP_DATO.includes(o.k) || (o.k === 'oculto' && !CA_OCULTOS.includes(o.ap))) return { error: 'campo no válido' };
+    const { c, error } = await cmpLeer(op.slot); if (error) return { error };
+    const v = cmpDatoFinal(o);
+    if (o.k === 'nombre' && !v) return { error: 'Una campaña necesita un nombre.' };
+    if (o.k === 'leads' && v !== null && !(Number.isInteger(v) && v >= 0 && v <= 1e7)) return { error: 'Un número entero, de 0 en adelante.' };
+    if (o.k === 'nombre' || o.k === 'objetivo') { const m = campOtro(c, v); if (m) return { error: m }; }
+    try {
+      await campPoner(op.slot, r => {
+        if (!r || r.borrado) return null;
+        if (o.k === 'nombre') r.nombre = v; else if (o.k === 'objetivo') r.objetivo = v;
+        else if (o.k === 'leads') { r.numeros = r.numeros || {}; r.numeros.leads = { ...(r.numeros.leads || {}), real: v }; }
+        else { r.ocultos = { ...(r.ocultos || {}) }; if (v) r.ocultos[o.ap] = true; else delete r.ocultos[o.ap]; }
+        return campLimpia(r);
+      }, true);
+    } catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
+    return { ok: true, avisos: [] };
+  }
+  // an invoice paid, or back to unpaid (D-424): the one thing of money on the iPhone; only a real record (a stretch with no invoice
+  // is issued on the Mac)
+  async function cobCobradaVisto(op) {
+    try { await cobLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }
+    if (cobMal) return { error: 'no se pudo leer' };
+    const r = COB && COB.get(op.slot); return r && !r.borrado ? { v: { cobrada: cobDia(r.cobrada) || '' } } : { error: 'no existe' };
+  }
+  async function cobCobradaOperar(op) {
+    const v = op.valor && op.valor.cobrada; if (!(v === '' || cobDia(v))) return { error: 'fecha no válida' };
+    try { const n = await cobParche(op.slot, { cobrada: v }); return n ? { ok: true, avisos: [] } : { error: 'no existe' }; }
+    catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
+  }
+  // a delivery of a client of «Solo contenido» delivered, or back (D-426)
+  async function entHechaVisto(op) {
+    try { await entLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }
+    if (entMal) return { error: 'no se pudo leer' };
+    const r = ENT && ENT.get(op.slot); return r && !r.borrado ? { v: { entregada: cobDia(r.entregada) || '' } } : { error: 'no existe' };
+  }
+  async function entHechaOperar(op) {
+    const v = op.valor && op.valor.entregada; if (!(v === '' || cobDia(v))) return { error: 'fecha no válida' };
+    let hubo = false;
+    try { await entPoner(op.slot, r => { if (!r || r.borrado) return null; hubo = true; return (cobDia(r.entregada) || '') === v ? null : entLimpia({ ...r, entregada: v }); }, true); }
+    catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
+    return hubo ? { ok: true, avisos: [] } : { error: 'no existe' };
+  }
+  // a session or a meeting made on the iPhone (D-425): sesiones.js's, with its id from the operation
+  async function citaNuevaOperar(op) {
+    if (!M.sesiones || !M.sesiones.movil || !M.sesiones.movil.crear) return { error: 'sin sesiones' };
+    const r = await M.sesiones.movil.crear(op.valor || {});
+    return r && r.ok ? { ok: true, id: r.id, ...(r.ya ? { ya: true } : {}), avisos: [] } : { error: locked ? 'sin turno' : (r && r.error) || 'no se pudo crear' };
+  }
+  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar] };
   async function valorAsync(op) {
+    if (op && NUEVAS6[op.campo]) return NUEVAS6[op.campo][0](op);   // lot 6 (D-423 to D-426)
     if (op && op.campo === 'campEnt') return campEntVisto(op);   // a campaign's deliverable done or not (D-394)
     if (op && T_ESTADO[op.campo]) {
       const r = M.personal ? await M.personal.valor(op.slot) : null;
@@ -8935,6 +9097,8 @@ ${TK_FUENTES}
     if (!MOVIL) return { error: 'solo en el móvil' };
     if (locked) return { error: 'sin turno' };
     if (op && op.campo === 'campEnt') return campEntOperar(op);   // D-394
+    if (op && NUEVAS6[op.campo]) return NUEVAS6[op.campo][1](op);   // lot 6 (D-423 to D-426)
+    if (op && op.campo === 'citaNueva') return citaNuevaOperar(op);   // D-425
     if (op && S_CAMPO[op.campo]) {   // a session's field (D-275): with sesiones.js's rules, written at once
       if (!M.sesiones || !M.sesiones.movil) return { error: 'sin sesiones' };
       const r = await M.sesiones.movil.editar(op.slot, S_CAMPO[op.campo], op.valor);
@@ -9014,6 +9178,10 @@ ${TK_FUENTES}
   function finalDe(op, a) {   // what the field would hold once applied, to tell «the Mac did the same»
     if (op.campo === 'tarea' || op.campo === 'notaHecha') return { hecha: !!(op.valor && op.valor.hecha) };
     if (op.campo === 'campEnt') return { hecho: !!(op.valor && op.valor.hecho) };   // D-394
+    if (op.campo === 'cmpItem') { const o = op.valor || {}; return o.accion === 'borrar' ? null : o.accion === 'devolver' ? { existe: true } : o.accion === 'cambiar' && a && a.v ? cmpPick(o.k, cmpCon(o.k, { id: 'x' }, o.v), Object.keys(o.v || {})) : undefined; }   // D-423
+    if (op.campo === 'cmpDato') return cmpDatoFinal(op.valor || {});
+    if (op.campo === 'cobCobrada') return { cobrada: (op.valor && op.valor.cobrada) || '' };   // D-424
+    if (op.campo === 'entHecha') return { entregada: (op.valor && op.valor.entregada) || '' };   // D-426
     if (op.campo === 'tareaEliminar') return null;   // gone already: done (D-388)
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';
@@ -9037,6 +9205,7 @@ ${TK_FUENTES}
     if (locked) return { error: 'sin turno' };
     if (!op || !op.campo) return { error: 'campo no válido' };
     if (op.campo === 'tareaNueva') { if (op.valor && op.valor.id && M.personal && (await M.personal.valor(op.valor.id))) return { ok: true, ya: true, id: op.valor.id, avisos: [] }; return operarMovil(op); }
+    if (op.campo === 'citaNueva' || (op.campo === 'cmpItem' && op.valor && op.valor.accion === 'nueva')) return operarMovil(op);   // its id comes with it: made twice, made once (D-423, D-425)
     if (!op.forzar && !('visto' in op)) return { error: 'sin lo visto' };
     const a = await valorAsync(op); if (a.error) return a;
     if (!op.forzar && !mismo(a.v, op.visto)) {
@@ -9064,7 +9233,7 @@ ${TK_FUENTES}
   }
   const turnoMovil = v => { if (v && (movilParada || !MOVIL)) return false; movilTurno = !!v; if (MOVIL) locked = !v; return movilTurno; };   // the cloud's glue (lot 2): it holds the Mesa, or not
   const MOVIL_IN = { activo: MOVIL, alAviso: null, alVersion: null, mirar: k => enFila(() => mirarMovil(k)), vista: vistaMovil, cliente: cli => enFila(() => clienteMovil(cli)), releer: () => (MOVIL ? enFila(releerMovil) : Promise.resolve({ error: 'solo en el móvil' })),
-    valor: op => (MOVIL ? enFila(() => valorAsync(op)) : Promise.resolve({ error: 'solo en el móvil' })), operar: op => enFila(() => operarMovil(op)), aplicar: op => enFila(() => aplicarMovil(op)), estadosPosibles: estadosMovil, dias: diasMovil, turno: turnoMovil, tokens: tokensMovil, TOKENS: { claro: TK_CLARO, oscuro: TK_OSCURO, fuentes: TK_FUENTES },
+    valor: op => (MOVIL ? enFila(() => valorAsync(op)) : Promise.resolve({ error: 'solo en el móvil' })), operar: op => enFila(() => operarMovil(op)), aplicar: op => enFila(() => aplicarMovil(op)), estadosPosibles: estadosMovil, dias: diasMovil, cmpId: cmpIdMovil, turno: turnoMovil, tokens: tokensMovil, TOKENS: { claro: TK_CLARO, oscuro: TK_OSCURO, fuentes: TK_FUENTES },
     get conTurno() { return movilTurno; }, abrir: abrirMovil, esperar: () => colaMovil, reclamar: () => claim(), alPestana: null };
   // on the iPhone (D-267) the desk never opens: only a board to look at (M.open(key, {mirar: true}), lot 1), through the phone's core
   if (MOVIL) for (const k of ['boot', 'init', 'open', 'openClient']) {
@@ -10799,7 +10968,7 @@ ${TK_FUENTES}
     },
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
-    cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, totales: cobTotales, pdfCopia: cobPdfCopia,
+    cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, totales: cobTotales, pdfCopia: cobPdfCopia,
       orden: cobOrden, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
       dlgCliente: async (cid, tab) => { await loadClientPhotos(); return dlgEditClient(cid, tab); },   // «Editar cliente» of any client, in its tab (D-233)
       guardar: cobGuardar, parche: cobParche, pdfVolver: cobPdfVolver, borrar: cobBorrar, devolver: cobDevolver, pdfPoner: cobPdfPoner, pdfValido: cobPdfValido, pdfLibre: cobPdfLibre, nuevoId: cobId, cuotaGuardar, cuotaTxt, avisar: cobAvisar, MES: COB_MES,
@@ -10810,7 +10979,7 @@ ${TK_FUENTES}
     servicio: servicioDe, esContenido, metricasOk, diaSel, acuRecValido, paqRecValido,
     contCli, sesListas,   // its page without months (D-312)
     // the campaigns (D-391): their records, their dates (D±n from the anchor) and their changes, one at a time
-    camp: { leer: campLeer, esperar: () => campPend, listo: () => !!CAMP, mal: () => campMal, vivas: campVivas, get: id => CAMP && CAMP.get(id), nueva: campNueva, cambiar: campCambiar, borrar: campBorrar, devolver: campDevolver, sobre: campSobre,
+    camp: { otro: campOtro, leer: campLeer, esperar: () => campPend, listo: () => !!CAMP, mal: () => campMal, vivas: campVivas, get: id => CAMP && CAMP.get(id), nueva: campNueva, cambiar: campCambiar, borrar: campBorrar, devolver: campDevolver, sobre: campSobre,
       ancla: campAncla, fecha: campFecha, tramo: campTramo, terminada: campTerminada, diaMas: campDiaMas, valida: campValida, limpia: campLimpia, avisar: campAvisar, idC: campIdC, hex16: campHex16,
       TIPOS: CA_TIPOS, EST: CA_EST, EST_CR: CA_EST_CR, EST_AC: CA_EST_AC, APS: CA_APS, OCULTOS0: CA_OCULTOS0 },
     ent: { leer: entLeer, esperar: () => entPend, listo: () => !!ENT, vivas: entVivas, get: id => ENT && ENT.get(id), estado: entEstado, propuesta: entPropuesta, nueva: entNueva, cambiar: entCambiar, borrar: entBorrar, devolver: entDevolver, avisar: entAvisar, url: entUrl, listas: entListas, caduca: entCaduca },

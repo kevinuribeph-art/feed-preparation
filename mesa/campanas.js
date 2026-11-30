@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.1';   // 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.2';   // 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   if (M.campanasUI && M.campanasUI._off) { try { M.campanasUI._off(); } catch (e) { /* */ } }
@@ -441,14 +441,8 @@
     return n;
   }
   // what the client will see may not name another client (CE-3): checked in the field, before it is kept
-  function otroCliente(c, texto) {
-    const X = I(), p = P(); if (!X.mesOtros || !texto || !c) return '';
-    const cli = c.cliente; if (cli === 'uribe') return '';   // the agency's own (D-245)
-    const E = p.TK.get(cli), yo0 = E && E.tipo === 'esporadico' && !E.pasado ? { id: cli, name: E.txt } : null;
-    const esps = [...p.TK.values()].filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
-    let m = ''; try { X.mesOtros(cli, [['Este texto', texto]], x => { m = m || x; }, esps, ['uribe'].filter(x => x !== cli), yo0); } catch (e) { /* */ }
-    return m;
-  }
+  // the agency's own is never another (D-245); the rule is the core's, the same the iPhone's operations check (D-423)
+  const otroCliente = (c, texto) => { const X = I(); return X.camp && X.camp.otro ? X.camp.otro(c, texto) : ''; };
 
   // ---------- writing in its place: a name, its objective, an action, a section's title, the leads (D-392) ----------
   // Enter keeps it, Esc leaves it as it was; a press elsewhere or the focus going to another element keeps it (never the
@@ -1056,14 +1050,34 @@
       feed: v.cli.tipo === 'mensual' ? { n: fp.length, publicadas: fp.filter(x => x.hecho).length, key: tb ? tb.key : '', mes } : null,
       brief: { nombre: v.nom('brief'), oculto: !ap || ap.visible === false, reunion: r ? { id: r.id, txt: String(r.txt || ''), diaTxt: r.fecha ? dia(r.fecha) : '' } : null, n: L.length, k: L.filter(i => i.hecha).length, abiertas: L.filter(i => !i.hecha),
         hechosTxt: gHechos.length ? `${gHechos.map(g => g.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1')} · ${gHechos.reduce((s, g) => s + g.items.length, 0)} de ${gHechos.reduce((s, g) => s + g.items.length, 0)}` : '' },
-      acciones: { nombre: v.nom('acciones'), oculto: !!oc.acciones, si: ac.filter(a => a.estado === 'si').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), hechas: ac.filter(a => a.estado === 'hecha').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), ideas: ac.filter(a => a.estado === 'idea').map(a => String(a.txt || '')) },
-      creadores: cr.length ? { nombre: v.nom('creadores'), oculto: !!oc.creadores, n: cr.length, ok: cr.filter(x => x.estado === 'confirmado' || x.estado === 'entregado').length, l: crV.map(x => ({ id: x.id, quien: String(x.quien || ''), entrega: String(x.entrega || ''), estado: x.estado, estadoTxt: (ESTADO_CR[x.estado] || '').toLowerCase() })) } : null,
+      acciones: { nombre: v.nom('acciones'), oculto: !!oc.acciones, si: ac.filter(a => a.estado === 'si').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), hechas: ac.filter(a => a.estado === 'hecha').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), ideas: ac.filter(a => a.estado === 'idea').map(a => String(a.txt || '')), ideasL: ac.filter(a => a.estado === 'idea').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })) },   // ideasL: each one, to open it in its sheet (D-423)
+      creadores: { nombre: v.nom('creadores'), oculto: !!oc.creadores, n: cr.length, ok: cr.filter(x => x.estado === 'confirmado' || x.estado === 'entregado').length, l: crV.map(x => ({ id: x.id, quien: String(x.quien || ''), entrega: String(x.entrega || ''), estado: x.estado, estadoTxt: (ESTADO_CR[x.estado] || '').toLowerCase() })) },   // without any, too: the iPhone adds the first one there (D-423)
       numeros: { nombre: v.nom('numeros'), oculto: !!oc.numeros,
         leads: le.real != null || le.meta != null ? { real: le.real != null ? le.real : 0, meta: le.meta != null ? le.meta : null, pct: le.meta ? Math.min(100, (le.real || 0) / le.meta * 100) : 0, oculto: !!oc.leads } : null,
         anuncio: an ? { txt: [an.nombre || 'Anuncio', an.eur != null ? `${eur(an.eur)} del cliente` : '', an.desde && an.hasta ? `${dia(an.desde)}–${dia(an.hasta)}` : '', an.eur != null && le.real ? `${eur(Math.round(an.eur / le.real * 100) / 100)} por lead` : ''].filter(Boolean).join('\u00a0· '), oculto: !!oc.anuncio } : null,
         cobro: cobs.length ? { cobrado: eur(cob), total: eur(tot), pct: tot ? Math.min(100, cob / tot * 100) : 0, oculto: !!oc.cobro, mal: !!(C.mal && C.mal()), pagos: cobs.map(pagoM) } : n.incluida ? { incluida: true, oculto: !!oc.cobro } : null }
     };
   }
+
+  // what the iPhone's sheets edit (D-423): each item as it is kept, with its date in words; the labels are these, never movil.js's
+  const ESTADO_AC = { idea: 'Idea', si: 'Sí', hecha: 'Hecha', descartada: 'Descartada' };
+  // «D−7 · lun 25 ene» (by its key day) or «lun 25 ene» (fixed); '' without a date
+  function cuandoM(c, x) { const f = x && (x.fecha || (Number.isInteger(x.d) && c && c.ancla && c.ancla.fecha ? mas(c.ancla.fecha, x.d) : '')); return f ? [x && Number.isInteger(x.d) && !x.fecha ? dn(x.d) : '', diaSem(f)].filter(Boolean).join(' · ') : ''; }
+  async function editarM(id) {
+    await leerM(); const c = K().get(id); if (!c || c.borrado) return null;
+    const ancla = (c.hitos || []).find(h => h.ancla), cu = x => (x.fecha ? { fecha: x.fecha } : Number.isInteger(x.d) ? { d: x.d } : {});
+    return {
+      id: c.id, nombre: String(c.nombre || ''), objetivo: String(c.objetivo || ''), anclaFecha: (c.ancla && c.ancla.fecha) || '', anclaNombre: ancla ? String(ancla.nombre || '') : 'su día clave',
+      tipos: (K().TIPOS || []).slice(), grupos: (c.grupos || []).map(g => ({ id: g.id, hasta: g.hasta || '' })), estados: { ent: { ...ESTADO_ENT }, acc: { ...ESTADO_AC }, cre: { ...ESTADO_CR } },
+      ent: (c.entregables || []).map((x, i) => ({ id: x.id, pos: i, nombre: String(x.nombre || ''), tipo: x.tipo, estado: x.estado, cuando: cu(x), cuandoTxt: cuandoM(c, x), texto: String(x.texto || ''), enlace: String(x.enlace || ''), raw: { ...x } })),
+      acc: (c.acciones || []).map((x, i) => ({ id: x.id, pos: i, txt: String(x.txt || ''), estado: x.estado, cuando: String(x.cuando || ''), raw: { ...x } })),
+      cre: (c.creadores || []).map((x, i) => ({ id: x.id, pos: i, quien: String(x.quien || ''), entrega: String(x.entrega || ''), recibe: String(x.recibe || ''), estado: x.estado, derechos: !!x.derechos, raw: { ...x } })),
+      hito: (c.hitos || []).map((x, i) => ({ id: x.id, pos: i, nombre: String(x.nombre || ''), cuando: cu(x), cuandoTxt: cuandoM(c, x), dias: x.dias || 1, ancla: !!x.ancla, raw: { ...x } })),
+      leads: { real: (c.numeros && c.numeros.leads && c.numeros.leads.real) ?? null, meta: (c.numeros && c.numeros.leads && c.numeros.leads.meta) ?? null },
+      ocultos: { ...(c.ocultos || {}) }
+    };
+  }
+  const cuandoTxtM = (id, cuando) => cuandoM(K().get(id), cuando || {});
 
   // ---------- mounting ----------
   let listoP = null;
@@ -1082,7 +1096,7 @@
   const barraMin = () => { if ((pastillaHTML() || '') !== ((NODO && NODO._h) || '')) barra(); };   // each minute, only when its pill says something else (its focus stays, CE-31)
   M.campanasUI = {
     version: VERSION, lineasHTML, bloqueHTML, enBloque, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
-    movil: { lineas: lineasM, vista: vistaM },   // its face in the iPhone (D-394)
+    movil: { lineas: lineasM, vista: vistaM, editar: editarM, cuandoTxt: cuandoTxtM },   // its face in the iPhone (D-394); what its sheets edit (D-423)
     _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar, tableroDe, barraMin },
     _off: () => { OFF.splice(0).forEach(f => f()); const p = P(); if (p && p.EXT) delete p.EXT.camp; if (V.ro) V.ro.disconnect(); }
   };

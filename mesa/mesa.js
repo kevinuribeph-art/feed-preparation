@@ -7991,7 +7991,7 @@ ${TK_FUENTES}
     }).filter(Number.isFinite);
   }
   const avSha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const avFirma = async s => { const c = capFinal(s); return c ? (await avSha(String(c).replace(/\r\n/g, '\n').normalize('NFC').trim())).slice(0, 12) : ''; };
+  const avFirma = async s => { const c = capFinal(s), t = c ? String(c).replace(/\r\n/g, '\n').normalize('NFC').trim() : ''; return t ? (await avSha(t)).slice(0, 12) : null; };   // null: nothing to match by
   const AV_DSEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const avDia = d => `${AV_DSEM[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`;
   // «Hoy 10:00», «Mañana», «Jue 3 dic · 10:00»: the thing's day seen from the moment the aviso arrives

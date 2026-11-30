@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.10';   // 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.11';   // 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -1342,14 +1342,15 @@
   const BAJAN = { pend: 0, hechas: 0 };
   const avisarBajan = () => { try { D.dispatchEvent(new CustomEvent('mesa-bajan-fotos', { detail: { pend: BAJAN.pend, hechas: BAJAN.hechas } })); } catch (e) { /* */ } if (!BAJAN.pend) BAJAN.hechas = 0; };
   const contarBajada = async p => { if (!MOVIL_G) return p; BAJAN.pend++; avisarBajan(); try { return await p; } finally { BAJAN.pend--; BAJAN.hechas++; avisarBajan(); } };
-  function pedirMini(id) {
-    if (!X().NUBE.activa || MINIS.has(id)) return;
+  function pedirMini(id) {   // true: a new ask began (D-457: the open month pauses its own asks)
+    if (!X().NUBE.activa || MINIS.has(id)) return false;
     MINIS.set(id, (async () => {
       const rec = await X().idbGet('files', id); const ref = rec && rec.thumb;
       if (!X().esRefNube(ref) || !ref.ruta) return;
       const b = await contarBajada(bajarArchivo(ref)), n = await X().nubeAlmacen.ponerArchivo('files', id, 'el valor.thumb', ref.sha256, b, null);
       if (n) X().fotoLlego(id, (await X().idbGet('files', id)) || n);   // releído: un Blob en disco, no el de la red en memoria
     })().catch(() => { /* se vuelve a pedir la próxima vez que se vea */ }).finally(() => MINIS.delete(id)));
+    return true;
   }
   // the photo of a task or a session on the phone (D-271, point 1): it comes down when it is seen, one at a time (never all at once,
   // never traerResto, D-268): the 1.600 px photo (`blob`; the 160 px `mini` is not enough at 3×, and sesiones.js wants the `blob`).

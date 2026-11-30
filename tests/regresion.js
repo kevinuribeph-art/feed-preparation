@@ -20238,7 +20238,9 @@
       M._in.openDetail('r1', 0);
       const big = await hasta(() => { const i = q('.detail .stage img.big'); return i && M.bigUrls[id] && i.getAttribute('src') === M.bigUrls[id] && i.complete && i.naturalWidth > 4 && i; }, 5000, 'la foto grande de la ventana');
       const u0 = big.getAttribute('src');
-      await ybLlega(id);
+      await ybLlega(id); await espera(300);   // los mismos bytes, releídos: otra vez la misma foto, nada que rehacer
+      igual(q('.detail .stage img.big').getAttribute('src'), u0, 'con los mismos bytes se rehízo la foto grande');
+      { const r = await M._in.idbGet('files', id); await M._in.idbPut('files', id, { ...r, blob: await foto('yb4-original.jpg', 1600, 2000) }); M._in.fotoLlego(id, await M._in.idbGet('files', id)); }   // llega su original
       await espera(2600);   // las de antes se sueltan a los 2 s
       const u1 = q('.detail .stage img.big') && q('.detail .stage img.big').getAttribute('src');
       ok(u1 && u1 !== u0, 'la ventana sigue con la dirección de antes: ' + json({ u0, u1 }));
@@ -20282,6 +20284,12 @@
       await M.open(M.board().key); M._in.render(); await espera(500);
       const s = celda('r1').querySelector('img').getAttribute('src');
       ok(!/^data:/.test(s || '') && await ybCarga(s), 'sigue en gris aunque su miniatura ya se lee: ' + String(s).slice(0, 40));
+      // en gris y llega su foto (la nube reescribe su registro): la imagen cambia en su sitio, sin redibujar
+      { const im1 = celda('r1').querySelector('img'); await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no'], { type: 'image/jpeg' }) }); await frMuerta(id, im1);
+        await hasta(() => /^data:/.test(im1.getAttribute('src') || ''), 5000, 'el gris');
+        await M._in.idbPut('files', id, r); M._in.fotoLlego(id, await M._in.idbGet('files', id));
+        await hasta(() => !/^data:/.test(im1.getAttribute('src') || ''), 2000, 'que la imagen en gris cambie al llegar su foto');
+        ok(celda('r1').querySelector('img') === im1 && await ybCarga(im1.getAttribute('src')), 'no cambió en su sitio o no carga'); }
       // y si sigue sin poder leerse, el gris, sin bucle
       await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no'], { type: 'image/jpeg' }) });
       const im2 = celda('r1').querySelector('img'); await frMuerta(id, im2);
@@ -20290,7 +20298,11 @@
       const g0 = M.fotosRotas().grises; for (let k = 0; k < 3; k++) { await M.open(M.board().key); M._in.render(); await espera(400); }
       ok(M.fotosRotas().grises - g0 <= 1, 'un bucle de grises: ' + json(M.fotosRotas()));
       ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || ''), 'sin foto que leer, no sale el gris');
-      await M._in.idbPut('files', id, r);
+      // en gris y sin registro: sigue en gris y en su publicación (no «falta»), y no se vuelve a leer antes de 30 s
+      await M._in.idbDel('files', id); M._test.reloj(RELOJ_PRUEBAS + 93000);
+      const n0 = M.fotosRotas().rotas; for (let k = 0; k < 3; k++) { await M.open(M.board().key); M._in.render(); await espera(300); }
+      igual(slot('r1').photos, [id], 'la foto en gris sin registro salió de su publicación');
+      ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || '') && M.fotosRotas().rotas === n0, 'el gris sin registro cambió o se leyó otra vez: ' + json(M.fotosRotas()));
     } finally { M._test.reloj(RELOJ_PRUEBAS); M.fotosRotas(true); }
   });
 
@@ -20300,6 +20312,7 @@
     const F = ftMundo(), pid = 'fyb7';
     try {
       await poner('r1', [await foto('yb7.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      { const sin = D.createElement('img'); celda('r1').append(sin); igual(M.fotosRotas().ahora, [], 'nada en gris y «ahora» no está vacío'); sin.remove(); }
       const id = slot('r1').photos[0], im = celda('r1').querySelector('img'), r = await M._in.idbGet('files', id);
       await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no es una imagen'], { type: 'image/jpeg' }) });
       await frMuerta(id, im);
@@ -20327,12 +20340,16 @@
       M._test.setSlot('r1', { photos: [pid] }); await M.flush(); M._in.soltarArchivo(pid); await M._in.diario.vaciar();
       await M.open(M.board().key); M._in.render(); await espera(600);
       ok(M.files[pid] && M.files[pid].pendiente, 'no es el marcador: ' + json(M.files[pid]));
+      let pide = 0; const arch0 = F.al.archivo; F.al.archivo = async (b, ruta) => { if (ruta === refM.ruta) pide++; return arch0(b, ruta); };
+      for (let k = 0; k < 3; k++) { M._test.setSlot('r1', { photos: [] }); M._in.render(); M._test.setSlot('r1', { photos: [pid] }); M._in.render(); await espera(150); }
+      ok(pide <= 1, 'redibujar pide la miniatura cada vez: ' + pide);
       F.arch.set(refM.ruta, mini);   // ya está arriba
+      M._test.reloj(RELOJ_PRUEBAS + 16000);   // 16 s después
       await poner('r2', [await foto('yb8.jpg')]); const otra = slot('r2').photos[0];
       M._test.place('r1', otra); await M.flush(); M._in.render(); await espera(300);   // la cambia por otra…
       M._test.place('r1', pid); await M.flush(); M._in.render();                       // …y vuelve a ella
       await hasta(() => { const im = celda('r1') && celda('r1').querySelector('img'); return im && im.complete && im.naturalWidth > 4; }, 6000, 'que la casilla enseñe su miniatura sin recargar');
-    } finally { M._test.setSlot('r1', { photos: [] }); await M.flush(); await ftFin([pid]); M.fotosRotas(true); }
+    } finally { M._test.reloj(RELOJ_PRUEBAS); M._test.setSlot('r1', { photos: [] }); await M.flush(); await ftFin([pid]); M.fotosRotas(true); }
   });
 
   prueba('CS1', 'La CSP de la Mesa (D-252): un <meta> lo primero del <head>, script-src \'self\' sin \'unsafe-inline\' ni \'unsafe-eval\'; ni un <script> en línea ni un manejador on…= en index.html; tema, arranque y vigilante en archivos, sin async y en su orden; un módulo que no llega sigue siendo «fallo»', async () => {

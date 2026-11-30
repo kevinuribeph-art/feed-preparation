@@ -19,7 +19,7 @@ import { mkdirSync, writeFileSync, readFileSync, rmSync, mkdtempSync, readdirSyn
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync, brotliDecompressSync } from 'node:zlib';
+import * as zlib from 'node:zlib';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const NOMBRES = { portal: 'clientes.uribevisuals.studio', mesa: 'mesa.uribevisuals.studio' };
@@ -53,6 +53,18 @@ export function archivos(sitio, ref = 'HEAD') {
 }
 const ruta = f => '/' + f.split('/').map(encodeURIComponent).join('/');
 export const huella = b => createHash('sha256').update(b).digest('hex').slice(0, 16);
+// gzip y br, de Node; zstd (el proxy de Fly comprime en br o zstd si se le pide, D-468), de Node 22.15 o más o, si no lo
+// tiene, del programa `zstd` (está en los servidores de GitHub). Lanza si no sabe: la fila sale distinta, nunca en verde.
+export function descomprimir(ce, b) {
+  if (ce === 'gzip') return zlib.gunzipSync(b);
+  if (ce === 'br') return zlib.brotliDecompressSync(b);
+  if (ce === 'zstd') {
+    if (zlib.zstdDecompressSync) return zlib.zstdDecompressSync(b);
+    const r = spawnSync('zstd', ['-dcq'], { input: b, maxBuffer: 64 << 20 });
+    if (r.status === 0) return r.stdout;
+  }
+  throw new Error('no sé descomprimir ' + ce);
+}
 
 export function rutas(sitio, ref = 'HEAD') {
   const fs = archivos(sitio, ref);
@@ -99,7 +111,7 @@ function hacer(o, ruta, args = [], tmp) {
   try {
     const b = readFileSync(tmp); bytes = b.length; sha = huella(b);
     const ce = cab['content-encoding'];   // lo comprimido, también descomprimido: tiene que ser el mismo archivo
-    if (ce === 'gzip') shaDec = huella(gunzipSync(b)); else if (ce === 'br') shaDec = huella(brotliDecompressSync(b));
+    if (ce) shaDec = huella(descomprimir(ce, b));
   } catch {}
   return { ruta, args, code: +code, ip, ver, cab, bytes, sha, shaDec, err: r.stderr?.trim() || undefined };
 }
@@ -138,6 +150,7 @@ export function tabla(sitio, o) {
       const host = new URL(o.base).host;
       const r = spawnSync('curl', ['-sS', '--max-time', '20', '-o', '/dev/null', '-D', '-', ...o.extra.filter(x => x === '-4' || x === '-6'),
         ...(o.extra.includes('--resolve') ? ['--resolve', o.extra[o.extra.indexOf('--resolve') + 1].replace(':443:', ':80:')] : []),
+        ...(o.host ? ['-H', 'Host: ' + o.host] : []),   // por <app>.fly.dev, como el resto de la tabla: si no, Fly redirige a su nombre
         `http://${host}/privacidad?x=1`], { encoding: 'latin1' });
       const l = (r.stdout || '').split(/\r?\n/), cab = {};
       for (const x of l.slice(1)) { const k = x.indexOf(':'); if (k > 0) cab[x.slice(0, k).trim().toLowerCase()] = x.slice(k + 1).trim(); }
@@ -167,9 +180,9 @@ const encabezados = f => Object.fromEntries(Object.entries(f.cab).filter(([n]) =
 
 // Las diferencias que se esperan entre Pages y Caddy (y las de un Caddy local sin Fly delante). Cada una dice por qué.
 // Cada una mira solo sus campos: en esas filas, cualquier otra diferencia (el código, el tipo, una cabecera) cuenta.
-const COMPRESIONES = ['', 'gzip', 'br'], claro = x => x.cab['content-encoding'] ? x.shaDec : x.sha;
+const COMPRESIONES = ['', 'gzip', 'br', 'zstd'], claro = x => x.cab['content-encoding'] ? x.shaDec : x.sha;
 export const ESPERADAS = [
-  { clave: 'compresion', por: 'el mismo archivo con otra compresión (Caddy da gzip y no br; otro compresor, otros bytes)',
+  { clave: 'compresion', por: 'el mismo archivo con otra compresión (Caddy da gzip; delante, el proxy de Fly comprime en br o zstd si se le pide; otro compresor, otros bytes)',
     es: (a, b, campo) => ['codificación', 'cuerpo'].includes(campo) && a.code === b.code && claro(a) != null && claro(a) === claro(b)
       && [a, b].every(x => COMPRESIONES.includes(x.cab['content-encoding'] || '')) },
   { clave: 'rara', por: 'una ruta rara («..» o %2f): Pages a veces da 400; Caddy la limpia y nunca sale de la carpeta (tests/fly.mjs lo exige)',

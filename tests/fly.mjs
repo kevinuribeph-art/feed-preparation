@@ -15,6 +15,7 @@
 //     línea en los .html (la CSP los apagaría solo en producción)
 // FL8 cada fallo se ve: una cabecera de menos, otro valor, sin juntar /fuentes/*, FROM sin huella, un COPY de más, una
 //     excepción de más en .dockerignore, una acción por etiqueta, el token en la prueba de los PR, depuración, otra región
+// FL9 la comparación descomprime gzip, br y zstd (el proxy de Fly comprime por su cuenta), también sin el zstd de Node
 // Con red: --sirve URL [--host NOMBRE] [--sitio portal|mesa]: cada respuesta del sitio es la que daría Cloudflare Pages con
 // estos archivos (código, Location, tipo, bytes también descomprimidos, cabeceras). Se valida contra el propio Pages.
 import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -22,7 +23,8 @@ import { join, dirname, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { tabla, huella, VARIABLES, NOMBRES } from '../tools/comparar-sitio.mjs';
+import * as zlib from 'node:zlib';
+import { tabla, huella, VARIABLES, NOMBRES, descomprimir } from '../tools/comparar-sitio.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const leer = f => readFileSync(join(RAIZ, f), 'utf8');
@@ -218,6 +220,15 @@ function sinRed() {
     ['FL7', 'un estilo en línea en una página', (() => { const x = { ...base, archivo: r => r === 'portal/privacidad.html' ? leer(r).replace('<body', '<body style="color:red"') : leer(r) }; return revisar(x); })()],
   ];
   for (const [k, t, m] of casos) ok(m[k].length > 0, 'FL8 ' + t + ', ' + k + ' lo dice', JSON.stringify(m));
+
+  // FL9: el proxy de Fly comprime por su cuenta en br o zstd (visto en el primer despliegue, 30/11): la comparación tiene que
+  // descomprimir las tres, también sin el zstd de Node (la Action), y nunca dar por buena una compresión que no conoce.
+  const cuerpo = readFileSync(join(RAIZ, 'portal', 'index.html'));
+  const zst = zlib.zstdCompressSync ? zlib.zstdCompressSync(cuerpo) : spawnSync('zstd', ['-cq'], { input: cuerpo }).stdout;
+  const igual = (ce, b) => { try { return descomprimir(ce, b).equals(cuerpo); } catch { return false; } };
+  ok(igual('gzip', zlib.gzipSync(cuerpo)) && igual('br', zlib.brotliCompressSync(cuerpo)), 'FL9 descomprime gzip y br');
+  ok(zst?.length > 0 && igual('zstd', zst), 'FL9 descomprime zstd' + (zlib.zstdDecompressSync ? ' (Node)' : ' (programa zstd)'));
+  ok(!igual('compress', zlib.gzipSync(cuerpo)), 'FL9 una compresión que no conoce no pasa');
 }
 
 // --sirve: lo que daría Pages con los archivos de esta carpeta, fila a fila.

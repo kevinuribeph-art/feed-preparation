@@ -32753,7 +32753,7 @@
         try {
           M._test.avSesion(() => ses); N.activa = true;
           N.avisosAparato = async () => { log.push('alta ' + ses); return { ok: true }; }; N.avisosProbar = async () => { log.push('probar'); return { ok: true }; };
-          W.pushManager = { subscribe: () => null, getSubscription: async () => sub };
+          Object.defineProperty(W, 'pushManager', { value: { subscribe: () => null, getSubscription: async () => sub }, configurable: true, writable: true });   // over WebKit's own, read-only
           W.localStorage.removeItem('mesa-avisos-alta');
           await M._test.avAlDia(); await M._test.avAlDia();
           igual(log, ['alta ses-a'], 'la misma sesión, antes de 12 h');
@@ -32761,7 +32761,7 @@
           W.localStorage.setItem('mesa-avisos-alta', String(Date.now()));   // the mark of before (without its session)
           ses = 'ses-c'; log.length = 0; igual((await M.avisos.aparato.probar()).ok, true, 'probar');
           igual(log, ['alta ses-c', 'probar'], '«Probar aviso» no la pone al día antes');
-        } finally { M._test.avSesion(null); N.activa = a0; N.avisosAparato = ap0; N.avisosProbar = pr0; try { delete W.pushManager; } catch (e) { W.pushManager = undefined; } W.localStorage.removeItem('mesa-avisos-alta'); }
+        } finally { M._test.avSesion(null); N.activa = a0; N.avisosAparato = ap0; N.avisosProbar = pr0; try { delete W.pushManager; } catch (e) { /* */ } W.localStorage.removeItem('mesa-avisos-alta'); }
       });
     } finally { await yeFin(); }
   });

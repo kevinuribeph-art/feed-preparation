@@ -29,7 +29,7 @@
 // de Zernio inventada) y, salvo --sin-tarea, `avisos-tarea`.
 import { createHash, createHmac, createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,7 +88,7 @@ const STUB = `
 
 function pruebaSinRed() {
   console.log('Las órdenes de tools/web.mjs, sin red');
-  const dir = mkdtempSync(join(tmpdir(), 'avisos-sin-red-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'avisos-sin-red-')));   // its real path: in the Mac /var is /private/var, and web.mjs only runs if argv[1] is its own path
   try {
     cpSync(join(RAIZ, 'tools'), join(dir, 'tools'), { recursive: true });
     cpSync(join(RAIZ, 'servidor'), join(dir, 'servidor'), { recursive: true });

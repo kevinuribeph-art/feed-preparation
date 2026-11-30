@@ -20,26 +20,49 @@
     const p = A().propio(ref); if (p) return A().texto(p);
     const t = A().ajustes().tipos[tipo]; return `Como ${TIPO[tipo] || 'su tipo'} · ${t && t.on ? A().texto(t.cuando) : 'apagado'}`;
   }
+  // the chip's, short (revisión estética, M3): «El día antes, 18:00 +1», «Sin aviso»; the whole of it, in its title
+  function corto(ref, tipo) {
+    const p = A().propio(ref); if (p) return p.length ? A().corto(p) : 'Sin aviso';
+    const t = A().ajustes().tipos[tipo]; return t && t.on && t.cuando.length ? A().corto(t.cuando) : 'Sin aviso';
+  }
+  const texto = b => b.classList.contains('av-chip') ? corto(b.dataset.avRef, b.dataset.avTipo) : valor(b.dataset.avRef, b.dataset.avTipo);
   // the row, for a host to put under its date (its text stays up to date by itself)
   function fila(ref, tipo, fecha, o = {}) {
-    if (!ref || !TIPO[tipo]) return '';
-    if (o.chip) return `<button type="button" class="av-fila av-chip${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog" title="Aviso">${CAMPANA}<span class="av-v">${esc(valor(ref, tipo))}</span></button>`;
-    return `<button type="button" class="av-fila${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog">`
-      + `<span class="av-k">Aviso</span><span class="av-v">${esc(valor(ref, tipo))}</span></button>`;
+    if (!ref || !TIPO[tipo] || (fecha && A().paso(fecha))) return '';   // what already passed: its aviso can't arrive (revisión estética, M5)
+    const v = valor(ref, tipo), tit = ` title="${esc('Aviso: ' + v)}"`;
+    if (o.chip) return `<button type="button" class="av-fila av-chip${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog" aria-label="${esc('Aviso: ' + v)}"${tit}>${CAMPANA}<span class="av-v">${esc(corto(ref, tipo))}</span></button>`;
+    return `<button type="button" class="av-fila${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog"${tit}>`
+      + `<span class="av-k">Aviso</span><span class="av-v">${esc(v)}</span></button>`;
   }
-  function alDia() { if (G && !(G.de && G.de.isConnected)) cerrar(false);   // what it hung from was drawn again (B6)
-    document.querySelectorAll('#mesa .av-fila[data-av-ref]').forEach(b => { const v = b.querySelector('.av-v'), t = valor(b.dataset.avRef, b.dataset.avTipo); if (v && v.textContent !== t) v.textContent = t; }); }
+  function alDia() { if (G && !(G.de && G.de.isConnected)) salir();   // what it hung from was drawn again (B6): closes keeping what changed (segunda ronda, B6)
+    document.querySelectorAll('#mesa .av-fila[data-av-ref]').forEach(b => {
+      const v = b.querySelector('.av-v'), t = texto(b), w = 'Aviso: ' + valor(b.dataset.avRef, b.dataset.avTipo);
+      if (v && v.textContent !== t) v.textContent = t; if (b.title !== w) b.title = w; if (b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== w) b.setAttribute('aria-label', w);
+    }); }
   document.addEventListener('mesa-avisos', alDia);
 
   // ---------- the popover ----------
   let G = null;   // {pop, de, ref, tipo, fecha, propio, l (its list), pz (the custom one)}
   function cerrar(volver) {
     if (!G) return; const g = G; G = null;
-    g.pop.remove(); document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
+    g.pop.remove(); document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true); document.removeEventListener('focusin', foco, true);
     if (volver && g.de && g.de.isConnected) g.de.focus();
   }
-  const fuera = e => { if (G && !G.pop.contains(e.target) && e.target !== G.de && !(G.de && G.de.contains(e.target)) && !(e.target.closest && e.target.closest('.mx-pop'))) cerrar(false); };   // a list of its own selects hangs outside it (controles.js: revisión funcional, A3)
-  const tecla = e => { if (G && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(true); } };
+  // outside it (a click, or the focus going elsewhere with Tab) it closes keeping what changed, like a popover of macOS; Esc throws it
+  // away (revisión estética, M6, B3). A list of its own selects hangs outside it (controles.js: revisión funcional, A3)
+  const suyo = t => !!(G && t && (G.pop.contains(t) || t === G.de || (G.de && G.de.contains(t)) || (t.closest && t.closest('.mx-pop'))));
+  const salir = () => { const g = G; if (!g) return; cerrar(false); guardar(g, false); };
+  const fuera = e => { if (G && !suyo(e.target)) salir(); };
+  const foco = e => { if (G && e.target !== document.body && !suyo(e.target)) salir(); };
+  const tecla = e => {
+    if (!G) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(true); return; }
+    const r = e.target && e.target.closest && e.target.closest('.av-pop [role="radio"]');   // the arrows between its two (B3)
+    if (r && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault(); e.stopPropagation(); G.propio = !G.propio; dibujar();
+      const n = G.pop.querySelector(`[data-av-modo="${G.propio ? 'propio' : 'tipo'}"]`); if (n) n.focus();
+    }
+  };
   const pzDe = l => (l || []).find(c => typeof c === 'object') || null;
   function dibujar() {
     const g = G; if (!g) return;
@@ -62,17 +85,19 @@
   function colocar() {
     const g = G; if (!g) return; const a = g.de.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
     const w = g.pop.offsetWidth, h = g.pop.offsetHeight, abajo = vh - a.bottom - m;
+    if (g.arriba == null) g.arriba = !(h <= abajo || a.top < h);   // its side, chosen when it opens and kept: what was pressed stays under the pointer (revisión estética, B2)
     g.pop.style.left = Math.round(Math.min(Math.max(m, a.left), vw - m - w)) + 'px';
-    g.pop.style.top = Math.round(h <= abajo || a.top < h ? Math.min(a.bottom + 6, vh - m - h) : a.top - 6 - h) + 'px';
+    g.pop.style.top = Math.round(g.arriba ? Math.max(m, a.top - 6 - h) : Math.max(m, Math.min(a.bottom + 6, vh - m - h))) + 'px';
   }
   function abrir(b) {
     cerrar(false);
     const ref = b.dataset.avRef, tipo = b.dataset.avTipo, p = A().propio(ref);
     const pop = document.createElement('div'); pop.className = 'av-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Aviso');
     raiz().append(pop);
-    G = { pop, de: b, ref, tipo, fecha: b.dataset.avFecha || '', propio: !!p, l: (p || []).filter(c => typeof c === 'string'), pz: pzDe(p) };
+    G = { pop, de: b, ref, tipo, fecha: b.dataset.avFecha || '', propio: !!p, l: (p || []).filter(c => typeof c === 'string'), pz: pzDe(p), arriba: null };
+    G.l0 = JSON.stringify(lista(G));   // what it had: unchanged, nothing is written
     dibujar(); requestAnimationFrame(() => pop.classList.add('on'));
-    document.addEventListener('pointerdown', fuera, true); document.addEventListener('keydown', tecla, true);
+    document.addEventListener('pointerdown', fuera, true); document.addEventListener('keydown', tecla, true); document.addEventListener('focusin', foco, true);
     const f = pop.querySelector('[aria-checked="true"]'); if (f) f.focus();
     pop.addEventListener('click', clic); pop.addEventListener('change', cambio);
   }
@@ -86,7 +111,7 @@
       else g.l = g.l.includes(k) ? g.l.filter(x => x !== k) : [...g.l, k];
       dibujar(); const n = g.pop.querySelector(`[data-av-op="${k}"]`); if (n) n.focus(); return;
     }
-    if (ok) guardar();
+    if (ok) guardar(g, true);
   }
   function cambio(e) {
     const g = G, k = e.target.dataset && e.target.dataset.avPz; if (!g || !k || !g.pz) return;
@@ -94,23 +119,28 @@
     else if (k === 'u') { g.pz = { ...g.pz, u: e.target.value }; if (g.pz.u === 'm' || g.pz.u === 'h') delete g.pz.h; else if (!g.pz.h) g.pz.h = '18:00'; dibujar(); }
     else if (k === 'h') { if (/^\d\d:\d\d$/.test(e.target.value)) g.pz = { ...g.pz, h: e.target.value }; else { const pz = { ...g.pz }; delete pz.h; g.pz = pz; } }
   }
-  async function guardar() {
-    const g = G; if (!g) return;
-    const l = g.propio ? [...OPC.map(([k]) => k).filter(k => g.l.includes(k)), ...(g.pz ? [g.pz] : [])] : null;
+  const lista = g => g.propio ? [...OPC.map(([k]) => k).filter(k => g.l.includes(k)), ...(g.pz ? [g.pz] : [])] : null;
+  // «Listo» (volver: the focus back to its row) or outside it (already closed); unchanged, nothing is written
+  async function guardar(g = G, volver = true) {
+    if (!g) return;
+    const l = lista(g);
+    if (JSON.stringify(l) === g.l0) { if (G === g) cerrar(volver); return; }
     const r = await A().cosa(g.ref, l);
     if (!r || !r.ok) { if (M._in && M._in.toast) M._in.toast(r && r.error === 'sin turno' ? 'La Mesa está abierta en otro sitio: el aviso no se guardó.' : 'No se pudo guardar el aviso.', { error: true }); return; }
-    cerrar(true); alDia();
+    if (G === g) cerrar(volver); alDia();
   }
   // caught first and kept: the host under it (a task's card writes with a click, D-209) never sees it
   const deFila = e => e.target && e.target.closest && e.target.closest('#mesa .av-fila[data-av-ref]');
   ['pointerdown', 'mousedown'].forEach(t => document.addEventListener(t, e => { if (deFila(e)) e.stopPropagation(); }, true));
-  document.addEventListener('click', e => { const b = deFila(e); if (!b) return; e.preventDefault(); e.stopPropagation(); if (G && G.de === b) cerrar(false); else abrir(b); }, true);
+  document.addEventListener('click', e => { const b = deFila(e); if (!b) return; e.preventDefault(); e.stopPropagation(); if (G && G.de === b) salir(); else abrir(b); }, true);   // its own row again: closes keeping what changed (M6)
 
-  const CSS = `#mesa .av-fila{display:flex;align-items:baseline;gap:10px;width:100%;min-height:32px;margin:4px 0 0;padding:4px 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink-2);font:inherit;font-size:13px;text-align:left;cursor:pointer}
-#mesa .av-fila:hover{background:var(--bg-2)}#mesa .av-fila:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+  // its defaults in :where(): a host's own class (the chip of a session, .pp-hj-chip) always wins, loaded before or after (revisión estética, M4)
+  const CSS = `#mesa :where(.av-fila){display:flex;align-items:baseline;gap:10px;box-sizing:border-box;width:calc(100% + 16px);min-height:32px;margin:4px -8px 0;padding:4px 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink-2);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+#mesa :where(.av-fila):hover{background:var(--bg-2)}#mesa .av-fila:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .av-fila .av-k{flex:none;color:var(--mute)}#mesa .av-fila .av-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mesa .av-fila.av-chip{width:auto;max-width:260px;margin:0;align-items:center;gap:6px}#mesa .av-fila.av-chip .av-ic{flex:none;width:14px;height:14px;color:var(--mute)}
-#mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}
+#mesa :where(.av-fila.av-chip){width:auto;max-width:260px;margin:0;align-items:center;gap:6px}#mesa .av-fila.av-chip .av-ic{flex:none;width:14px;height:14px;color:var(--mute)}
+#mesa .pp-cm :where(.av-chip){min-height:28px;margin-left:-8px;font-size:inherit}#mesa .pp-cm+.pp-cm:has(>.av-fila){margin-top:4px}`   /* the text in line with its column (revisión estética, B1) */ + `
+#mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}
 #mesa .av-pop.on{opacity:1}
 #mesa .av-pop .av-h{margin:0 0 8px;font-size:15px;font-weight:800;letter-spacing:-.01em}
 #mesa .av-pop .av-g{border:1px solid var(--line2);border-radius:var(--r-sm);overflow:hidden;margin-bottom:8px}

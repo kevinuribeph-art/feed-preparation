@@ -888,13 +888,13 @@
 /* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
 #movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
 /* the avisos (D-474, D-475): the bell of Hoy, its screen, the row «Aviso» of each thing and its sheet; the boxes as a task's */
-#movil .mv-av-cmp svg{width:22px;height:22px}
+#movil .mv-av-cmp svg{width:23px;height:23px}
 #movil .sec.mv-av-s{margin-top:22px}#movil .mv-av-s .sec-h{padding-bottom:8px}
 #movil .campo.mv-av-f{min-height:56px}#movil .mv-av-f .casilla{position:relative;margin-top:0}
 #movil .mv-av-f[aria-checked="true"] .casilla,#movil .mv-av-f .casilla[aria-checked="true"]{background:var(--ink);box-shadow:none;color:var(--on-ink)}
 #movil .mv-av-f[aria-checked="true"] .casilla svg,#movil .mv-av-f .casilla[aria-checked="true"] svg{opacity:1}
 #movil .mv-av-tp>.casilla{touch-action:manipulation}#movil .mv-av-tp>.casilla::after{content:'';position:absolute;inset:-9px}
-#movil .campo.mv-av-tp{padding-top:0;padding-bottom:0}
+#movil .campo.mv-av-tp,#movil .campo.mv-av-tp:has(.v.dos){padding-top:0;padding-bottom:0}   /* .campo:has(.v.dos) would add 8 + 8 px (revisión estética, M1) */
 #movil .mv-av-tb{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;text-align:left}
 #movil .mv-av-tb:disabled .v{color:var(--mute)}#movil .mv-av-tb:disabled .chev{opacity:0}#movil .mv-av-tb[aria-busy="true"]:disabled .v{color:var(--ink)}
 #movil .mv-av-tp>.casilla:disabled:not([aria-busy="true"]),#movil .mv-av-f:disabled:not([aria-busy="true"]) .casilla{opacity:.55}
@@ -1282,7 +1282,7 @@
     const campana = hayAv() ? `<button type="button" class="ib mv-av-cmp" data-ir="avisos" aria-label="Avisos">${ic('campana')}</button>` : '';   // los avisos (D-474), a la izquierda de «Apariencia»
     let html = top({ extra: campana + pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
-    html += `<div class="cifras c5" role="group" aria-label="Avisos">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
+    html += `<div class="cifras c5" role="group" aria-label="Resumen">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
     const por = c => R.items.filter(x => x.cat === c && !(x.k && citaFuera(x.k.id)));
     let alguno = false;
     for (const [k, t] of GRUPOS) {
@@ -1861,9 +1861,9 @@
   // su pie: de qué publicación es y su aviso (D-475), que se abre encima
   function hisPie(v, h) {
     const de = h.post ? `De la publicación ${esc((v.posts.find(p => p.id === h.post) || {}).nombre || '')}` : '';
-    const ref = `his|${v.key}|${h.id}`, ok = hayAv() && h.id && !String(h.id).includes('|') && h.fecha && h.fecha.dia;
+    const ref = `his|${v.key}|${h.id}`, ok = hayAv() && h.id && !String(h.id).includes('|') && h.fecha && h.fecha.dia && !M.avisos.paso(h.fecha.iso);
     if (ok) AV_CTX.set(ref, { ref, tipo: 'his', nombre: h.nombre ? 'Historia: ' + h.nombre : 'Historia', fecha: h.fecha.iso, fechaTxt: minus1(campoFecha(h.fecha)) });
-    const b = ok ? `<button type="button" class="mv-av-hb" data-a="avcosa" data-ref="${esc(ref)}"${sinRed() || avPropioVer(ref).pend ? ' disabled' : ''}>${ic('campana', 2)}<span>Aviso · ${esc(avValor(ref, 'his'))}</span></button>` : '';
+    const b = ok ? `<button type="button" class="mv-av-hb" data-a="avcosa" data-ref="${esc(ref)}"${sinRed() || avPropioVer(ref).pend ? ' disabled' : ''}>${ic('campana')}<span>Aviso · ${esc(avCorto(ref, 'his'))}</span></button>` : '';
     return de || b ? `<div class="vpie">${de}${b}</div>` : '';
   }
   function pantHistoria() {
@@ -2161,7 +2161,7 @@
       const cli = c => `<button type="button" class="estado-op${ed.cliente === c.id ? ' on' : ''}" data-ed-cli="${esc(c.id)}"${ed.cliente === c.id ? ' aria-current="true"' : ''}>${c.id ? av(c.id) : ''}<span style="flex:1">${esc(c.name)}</span>${ed.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`;
       return `<h2>${nota ? 'Nota' : 'Tarea'}</h2>
         ${nota ? campoEd('txt', ed.txt, 'Texto de la nota', '', off) : `<textarea class="mv-ttxt" data-ed="txt" rows="2" aria-label="Texto de la tarea"${off ? ' disabled' : ''}>${esc(ed.txt)}</textarea>`}
-        ${nota ? '' : `<div class="grupo" style="margin-top:12px">${fila('fecha', 'Fecha', esc(ed.fecha ? cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha) : 'Sin fecha'))}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ed-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ed-dia="${hoy()}">Hoy</button>` })}</div>` : ''}${avT ? `<button type="button" class="campo" data-ed-abre="aviso" aria-expanded="${abre === 'aviso'}"${off ? ' disabled' : ''}><span class="k">Aviso</span><span class="v dos">${esc(avT.txt())}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avT.html(avFecha(), off) : ''}` : ''}${fila('cliente', 'Cliente', cliTxt)}${abre === 'cliente' ? `<div class="mv-desp estados">${cli({ id: '', name: 'Sin cliente' })}${(X().CL || []).map(cli).join('')}${esp.length ? `<span class="lbl">Esporádicos</span>${esp.map(e => cli({ id: e.id, name: e.txt })).join('')}` : ''}</div>` : ''}</div>
+        ${nota ? '' : `<div class="grupo" style="margin-top:12px">${fila('fecha', 'Fecha', esc(ed.fecha ? cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha) : 'Sin fecha'))}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ed-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ed-dia="${hoy()}">Hoy</button>` })}</div>` : ''}${avT ? `<button type="button" class="campo" data-ed-abre="aviso" aria-expanded="${abre === 'aviso'}"${off ? ' disabled' : ''}><span class="k">Aviso</span><span class="v dos">${avT.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avT.html(avFecha(), off) : ''}` : ''}${fila('cliente', 'Cliente', cliTxt)}${abre === 'cliente' ? `<div class="mv-desp estados">${cli({ id: '', name: 'Sin cliente' })}${(X().CL || []).map(cli).join('')}${esp.length ? `<span class="lbl">Esporádicos</span>${esp.map(e => cli({ id: e.id, name: e.txt })).join('')}` : ''}</div>` : ''}</div>
         <span class="lbl">Detalles</span>${campoEd('detalles', ed.detalles, 'Detalles', 'Detalles', off)}
         <span class="lbl mv-subh"><span>Subtareas</span>${vivas.length ? `<span class="num">${h}/${vivas.length}</span>` : ''}</span>${vivas.length ? `<div class="mv-barra" aria-hidden="true"><i style="width:${(h / vivas.length * 100).toFixed(1)}%"></i></div>` : ''}
         <div class="mv-subs">${vivas.map(y => `<div class="mv-sub${y.hecha ? ' hecha' : ''}"><button type="button" class="casilla" data-ed-ck="${esc(y.sid)}" role="checkbox" aria-checked="${y.hecha}" aria-label="${esc((y.hecha ? 'Hecha: ' : 'Marcar como hecha: ') + y.txt)}"${off ? ' disabled' : ''}>${ic('check', 2.5)}</button><textarea rows="1" data-ed-st="${esc(y.sid)}" aria-label="Subtarea" enterkeyhint="next"${off ? ' disabled' : ''}>${esc(y.txt)}</textarea><button type="button" class="ib mv-subx" data-ed-x="${esc(y.sid)}" aria-label="${esc('Quitar: ' + y.txt)}"${off ? ' disabled' : ''}>${ic('x')}</button></div>`).join('')}</div>
@@ -2377,7 +2377,7 @@
     // su aviso (D-475), bajo su fecha y en la misma hoja: solo de una fecha o un entregable que ya existe; se guarda con «Guardar»
     const avC = it && (k === 'hito' || k === 'ent') && hayAv() ? avDentro({ ref: `cmp|${v.id}|${id}`, tipo: 'cmp' }) : null;
     const avFecha = () => { const c = ed.cuando || {}; return c.fecha || (anc && Number.isInteger(c.d) ? C0.masDias(anc, c.d) : ''); };
-    const avFila = () => (avC ? `<button type="button" class="campo" data-cx-av aria-expanded="${abre === 'aviso'}"${off ? ' disabled' : ''}><span class="k">Aviso</span><span class="v dos">${esc(avC.txt())}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avC.html(avFecha(), off) : ''}` : '');
+    const avFila = () => (avC ? `<button type="button" class="campo" data-cx-av aria-expanded="${abre === 'aviso'}"${off ? ' disabled' : ''}><span class="k">Aviso</span><span class="v dos">${avC.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avC.html(avFecha(), off) : ''}` : '');
     const dis = off ? ' disabled' : '';
     const chips = (f, l) => `<div class="mv-cxch" role="group" aria-label="${f === 'tipo' ? 'Tipo' : 'Estado'}">${l.map(([x, t]) => `<button type="button" class="chip solo${ed[f] === x ? ' on' : ''}" data-cx-chip="${f}" data-v="${esc(x)}" aria-pressed="${ed[f] === x}"${dis}>${esc(t)}</button>`).join('')}</div>`;
     const est = () => { const l = Object.entries((d.estados || {})[k] || {}); return k === 'acc' ? l.filter(([x]) => x !== 'descartada' || ed.estado === 'descartada') : l; };   // an action, as the Mac's: idea, sí, hecha
@@ -2545,7 +2545,7 @@
     const C0 = X().cob, l = C0 && C0.porCobrar ? C0.porCobrar(cid) : [], off = sinRed(), uno = l.length === 1, nombre = nombreCli(cid);
     const pe = f => !!enCurso(null, f.id, 'cobCobrada');
     // su aviso (D-475): de una factura que vence; se abre su hoja y, al cerrarla, vuelven sus cobros
-    const avCb = f => { if (!hayAv() || !f.vence || f.estado === 'sinemitir') return ''; const ref = 'cob|' + f.id, ape = avPropioVer(ref).pend; AV_CTX.set(ref, { ref, tipo: 'cob', nombre: f.nombre + (f.factura ? ' · ' + f.factura : ''), fecha: f.vence, fechaTxt: 'vence el ' + corto(f.vence) }); return `<button type="button" class="mv-av-cb" data-cb-av="${esc(ref)}"${off || ape ? ' disabled' : ''}${ape ? ' aria-busy="true"' : ''}>${ic('campana', 2)}<span><span class="k">Aviso · </span>${esc(avValor(ref, 'cob'))}</span>${ape ? GIRA : ''}</button>`; };
+    const avCb = f => { if (!hayAv() || !f.vence || f.estado === 'sinemitir' || M.avisos.paso(f.vence)) return ''; const ref = 'cob|' + f.id, ape = avPropioVer(ref).pend; AV_CTX.set(ref, { ref, tipo: 'cob', nombre: f.nombre + (f.factura ? ' · ' + f.factura : ''), fecha: f.vence, fechaTxt: 'vence el ' + corto(f.vence) }); return `<button type="button" class="mv-av-cb" data-cb-av="${esc(ref)}"${off || ape ? ' disabled' : ''}${ape ? ' aria-busy="true"' : ''}>${ic('campana')}<span><span class="k">Aviso · </span>${esc(avCorto(ref, 'cob'))}</span>${ape ? GIRA : ''}</button>`; };
     const fac = f => `<div class="mv-cbf"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}${pe(f) ? ' ' + GIRA : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'pendiente' ? 'acc' : ''}">${esc(f.estadoTxt)}</span>${f.vence && f.estado !== 'sinemitir' ? ` · ${f.estado === 'retrasada' ? 'vencía' : 'vence'} el ${esc(corto(f.vence))}` : ''}</span>${avCb(f)}${uno ? '' : `<button type="button" class="lnk mv-cbm" data-cb="${esc(f.id)}"${off || pe(f) ? ' disabled' : ''}>Marcar cobrada</button>`}</div>`;
     const h = hoja(`<h2>${esc(nombre)}</h2><p class="ex">Cobros</p>${l.length ? l.map(fac).join('') : '<p class="ex">Nada por cobrar.</p>'}<p class="ex" style="margin:12px 0 0">Lo demás de los cobros (emitir, IVA, acuerdos), en el escritorio.</p>`
       + `<div class="pie"><div class="botones"${uno ? '' : ' style="grid-template-columns:1fr"'}><button type="button" class="btn sua" data-cb-a="no">Cerrar</button>${uno ? `<button type="button" class="btn pri" data-cb="${esc(l[0].id)}"${off || pe(l[0]) ? ' disabled' : ''}>Marcar cobrada</button>` : ''}</div></div>`, { etiqueta: 'Cobros de ' + nombre });
@@ -3222,13 +3222,19 @@
   // «Como las sesiones · apagado», «Como las sesiones · El día antes, a las 18:00 · 30 min antes», su propio aviso o «Ninguno»
   const avComoTxt = (tipo, como) => { const t = avTipoVer(tipo); return `${como || AV_COMO[tipo]}\u00a0· ${t.on ? M.avisos.texto(t.cuando) : 'apagado'}`; };   // «·» con lo de antes: partida, la línea siguiente no empieza por él
   function avValor(ref, tipo, como) { const p = avPropioVer(ref).v; return p != null ? M.avisos.texto(p) : avComoTxt(tipo, como); }
+  // la fila en dos niveles, como la fecha con su nota (D-452; revisión estética, M2): arriba lo que llega, corto («El día antes, 18:00 +1»,
+  // «Apagado»), y debajo, en gris, de dónde sale; el texto entero, en su aria-label y en su hoja
+  const avTipoCorto = tipo => { const t = avTipoVer(tipo); return t.on ? M.avisos.corto(t.cuando) : 'Apagado'; };
+  const avDosHTML = (cuando, origen) => `${esc(cuando)}<span class="por">${esc(origen)}</span>`;
+  function avDos(ref, tipo, como) { const p = avPropioVer(ref).v; return p != null ? avDosHTML(M.avisos.corto(p), 'Su propio aviso') : avDosHTML(avTipoCorto(tipo), como || AV_COMO[tipo]); }
+  function avCorto(ref, tipo) { const p = avPropioVer(ref).v; return p != null ? M.avisos.corto(p) : avTipoCorto(tipo); }
   // la fila «Aviso» de una cosa, bajo su fecha (D-475); lo que su hoja necesita saber, en AV_CTX
   const AV_CTX = new Map();
   function filaAviso(c) {
-    if (!hayAv()) return '';
+    if (!hayAv() || (c.fecha && M.avisos.paso(c.fecha))) return '';   // lo que ya pasó: su aviso ya no puede llegar (revisión estética, M5)
     AV_CTX.set(c.ref, c);
     const pe = avPropioVer(c.ref).pend;
-    return `<button type="button" class="campo" data-a="avcosa" data-ref="${esc(c.ref)}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}><span class="k">Aviso</span><span class="v dos">${esc(avValor(c.ref, c.tipo, c.como))}</span>${pe ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>`;
+    return `<button type="button" class="campo" data-a="avcosa" data-ref="${esc(c.ref)}" aria-label="${esc('Aviso: ' + avValor(c.ref, c.tipo, c.como))}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}><span class="k">Aviso</span><span class="v dos">${avDos(c.ref, c.tipo, c.como)}</span>${pe ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>`;
   }
   // ----- el «cuándo»: las cinco de siempre, cada personalizado que ya tiene y uno nuevo («Personalizado»); como mucho 6 -----
   function avEd(l) { const fijas = new Set(), otros = []; for (const c of l || []) { if (typeof c === 'string') fijas.add(c); else if (c && typeof c === 'object') otros.push({ c, on: true }); } return { fijas, otros, pz: { on: false, n: '2', u: 'd', h: '18:00' }, abre: '', err: '' }; }
@@ -3320,6 +3326,7 @@
     return {
       st, cambia: () => firma() !== f0,
       txt: () => (X0.modo === 'tipo' ? avComoTxt(c.tipo, c.como) : M.avisos.texto(avEdLista(st))),
+      dos: () => (X0.modo === 'tipo' ? avDosHTML(avTipoCorto(c.tipo), c.como || AV_COMO[c.tipo]) : avDosHTML(M.avisos.corto(avEdLista(st)), 'Su propio aviso')),
       html: (fecha, off) => `<div class="mv-desp mv-av-in">${avRadios(X0.modo, c.tipo, c.como, off)}${X0.modo === 'propio' ? avEdHTML(st, fecha, off) : ''}</div>`,
       clic: (t, root) => { avEdRuedas(st, root); const m = t.closest('[data-av-m]'); if (m && !m.disabled && root.contains(m)) { X0.modo = m.dataset.avM; st.err = ''; return true; } return X0.modo === 'propio' && avEdClic(t, st, root); },
       mal: () => (X0.modo === 'propio' ? avEdMal(st) : ''),
@@ -3347,13 +3354,15 @@
     const listo = e.suscrito || AP.clave === true;
     return `<button type="button" class="campo mv-av-sw" role="switch" aria-checked="${!!e.suscrito}" data-a="avap"${off || AP.ocupado || !listo ? ' disabled' : ''}${AP.ocupado ? ' aria-busy="true"' : ''}><span class="v">Recibir avisos aquí</span>${AP.ocupado ? GIRA : `<span class="mv-sw" aria-hidden="true" aria-checked="${!!e.suscrito}"><i></i></span>`}</button>${AP.clave === false && !e.suscrito ? `<div class="campo mv-av-no"><span class="v dos">${esc(AP_ERR['sin clave'])}</span></div>` : ''}`;
   }
+  const algoEncendido = () => M.avisos.TIPOS.some(k => avTipoVer(k).on) || AV_AUTOS.some(([, l]) => l.some(([k]) => avAutoVer(k).on));
   C.pantAvisos = () => {
-    let html = top({ atras: 'Hoy', destino: 'hoy', extra: pildora() }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1><p>Todo empieza apagado: marca lo que quieras recibir.</p></div>`;
+    let html = top({ atras: 'Hoy', destino: 'hoy', extra: pildora() }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
     if (!hayAv()) return html + mal('No se pudo leer los avisos: recarga la Mesa.', 'recargar') + '</main>';
     if (!L.av) return html + (L.error.av ? mal(L.error.av) : '<div class="lugar">Leyendo…</div>') + '</main>';
     const off = sinRed(), dis = off ? ' disabled' : '', e = AP.estado;
     const sec = (t, cuerpo) => `<section class="sec mv-av-s"><div class="sec-h"><h2>${esc(t)}</h2></div><div class="lista">${cuerpo}</div></section>`;
-    html += sec('Este iPhone', apHTML(off) + `<button type="button" class="campo mv-av-pr" data-a="avprobar"${off || AP.ocupado || !(e && e.suscrito && e.puede && deInicio()) ? ' disabled' : ''}>Probar aviso</button>`);
+    const nunca = e && (!e.puede || !deInicio() || e.permiso === 'denied');   // aquí no podrá funcionar nunca: sin el botón (revisión estética, B4)
+    html += sec('Este iPhone', apHTML(off) + (nunca ? '' : `<button type="button" class="campo mv-av-pr" data-a="avprobar"${off || AP.ocupado || !(e && e.suscrito && e.puede && deInicio()) ? ' disabled' : ''}>Probar aviso</button>`));
     for (const [t, l] of AV_AUTOS) html += sec(t, l.map(([k, n, s]) => { const v = avAutoVer(k); return `<button type="button" class="campo mv-av-f" role="checkbox" aria-checked="${v.on}" data-a="avauto" data-k="${k}"${off || v.pend ? ' disabled' : ''}${v.pend ? ' aria-busy="true"' : ''}><span class="casilla" aria-hidden="true">${ic('check', 2.5)}</span><span class="v dos">${esc(n)}${s ? `<span class="por">${esc(s)}</span>` : ''}</span>${v.pend ? GIRA : ''}</button>`; }).join(''));
     html += sec('Antes de cada cosa', M.avisos.TIPOS.map(k => {
       const v = avTipoVer(k), sub = avTxtTipo(k, v.cuando);

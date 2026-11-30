@@ -4332,8 +4332,10 @@ ${TK_FUENTES}
   }
   // D-472: one that passed on its own (D-120) and Zernio then said failed goes back to vencida, its reason in sight; the Mac with
   // the Mesa, here and in the client's other boards, one step of ⌘Z (as publicarSolas). Marked by hand as Publicada: never touched.
-  const zfDevueltas = () => { try { return new Set(JSON.parse(localStorage.getItem('mesa-zernio-devueltas') || '[]')); } catch (e) { return new Set(); } };
-  const zfDevueltasGuardar = h => { try { localStorage.setItem('mesa-zernio-devueltas', JSON.stringify([...h].slice(-500))); } catch (e) { /* this tab remembers it */ } };
+  let ZFD = null;   // read once and kept: zFalloSola asks it for every post of every view (segunda ronda, M2)
+  const zfDevueltas = () => { if (ZFD) return ZFD; try { ZFD = new Set(JSON.parse(localStorage.getItem('mesa-zernio-devueltas') || '[]')); } catch (e) { ZFD = new Set(); } return ZFD; };
+  const zfDevueltasGuardar = h => { ZFD = h; try { localStorage.setItem('mesa-zernio-devueltas', JSON.stringify([...h].slice(-500))); } catch (e) { /* this tab remembers it */ } };
+  try { window.addEventListener('storage', e => { if (!e.key || e.key === 'mesa-zernio-devueltas') ZFD = null; }); } catch (e) { /* */ }
   async function devolverFallidas() {
     if (quieta() || pubBusy || !ZF.size) return 0;
     pubBusy = true;
@@ -5444,7 +5446,8 @@ ${TK_FUENTES}
   // date + time of the post (Madrid), editable within the board's months; date-only posts stay date-only
   const wday = iso => { const d = localDay(iso); return d ? new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'short' }).format(new Date(d + 'T12:00:00Z')).replace('.', '') : ''; };
   // its aviso (D-475), under its date: never in «Vista cliente», nor once published or cancelled (avisos.js, when it has loaded)
-  const avFilaPub = s => { const z = zfTexto(zFallo(s)), e = estadoDe(s); return (z && !(root && root.classList.contains('client')) ? `<p class="pe-zer">${esc(z)}</p>` : '') + (M.avisosUI && S && !(root && root.classList.contains('client')) && e !== 'publicado' && e !== 'cancelado' ? M.avisosUI.fila(`pub|${S.key}|${s.id}`, 'pub', s.date, { cls: 'pe-av' }) : ''); };   // what Zernio said, under its date too (revisión funcional, M8)
+  // the red line, only while it counts: programmed, or passed on its own; marked by hand or cancelled, none (segunda ronda, B4)
+  const avFilaPub = s => { const e = estadoDe(s), z = e === 'programado' || zFalloSola(s) ? zfTexto(zFallo(s)) : ''; return (z && !(root && root.classList.contains('client')) ? `<p class="pe-zer">${esc(z)}</p>` : '') + (M.avisosUI && S && !(root && root.classList.contains('client')) && e !== 'publicado' && e !== 'cancelado' ? M.avisosUI.fila(`pub|${S.key}|${s.id}`, 'pub', s.date, { cls: 'pe-av' }) : ''); };   // what Zernio said, under its date too (revisión funcional, M8)
   function whenHTML(s) {
     const ms = boardMonths(), max = cycleEnd(ms[ms.length - 1], curCd());
     const at = `data-slot="${esc(s.id)}" required${estadoDe(s) === 'publicado' ? ' disabled' : ''}`;   // a published post doesn't move (D-103)
@@ -7980,9 +7983,14 @@ ${TK_FUENTES}
   const AV_U = { m: ['minuto', 'min'], h: ['h', 'h'], d: ['día', 'días'], s: ['semana', 'semanas'] };
   const avTexto1 = c => typeof c === 'string' ? AV_TXT[c] || '' : c.n === 1 && c.u === 'd' && c.h ? `El día antes, a las ${c.h}` : `${c.n} ${AV_U[c.u][c.n === 1 ? 0 : 1]} antes${c.h ? `, a las ${c.h}` : ''}`;
   const avTexto = l => !l || !l.length ? 'Ninguno' : l.map(avTexto1).join(' · ');
+  // short, for a row or a chip (revisión estética, M2, M3): the first one, without «a las», and how many more («El día antes, 18:00 +1»)
+  const avCorto = l => !l || !l.length ? 'Ninguno' : avTexto1(l[0]).replace(', a las ', ', ') + (l.length > 1 ? ` +${l.length - 1}` : '');
   // the moments of a thing at `fecha` (an ISO with its hour, or AAAA-MM-DD: then at 09:00), one per «cuándo», in ms; Madrid's
   // wall clock for days, weeks and the month (right across a change of hour)
   const AV_SIN_HORA = '09:00';
+  const avCorte = (t, n) => Array.from(String(t || '')).slice(0, n).join('');   // by characters, as the server counts: never half an emoji (segunda ronda, B7)
+  // its moment already passed (what has only a day, at 09:00): its aviso can no longer arrive, so its row isn't drawn (revisión estética, M5)
+  const avPaso = (fecha, t = ahora()) => { const day = fecha && localDay(fecha); if (!day) return false; const base = Date.parse(madridISO(day, dOnly(fecha) ? AV_SIN_HORA : localTime(fecha))); return Number.isFinite(base) && base <= t; };
   function avMomentos(fecha, cuando) {
     const day = localDay(fecha); if (!day) return [];
     const time = dOnly(fecha) ? AV_SIN_HORA : localTime(fecha), base = Date.parse(madridISO(day, time));
@@ -8010,9 +8018,9 @@ ${TK_FUENTES}
     const A = avAjustes(), out = [], pubs = [], hoy = madParts(t0).day, max = t0 + 400 * 864e5;
     const TAREAS = (await idbAll('tareas')) || [], ESP = new Map(TAREAS.filter(t => t && t.tipo === 'esporadico' && t.txt).map(t => [t.id, String(t.txt)]));
     const nomCli = id => ((CL.find(c => c.id === id) || {}).name) || ESP.get(id) || id || '';   // a sporadic one too (revisión funcional, M7)
-    const yaPub = new Set();   // a collab is in both clients' boards: one aviso (revisión funcional, M6)
+    const yaPub = new Map();   // a collab is in both clients' boards: one aviso (revisión funcional, M6), the copy with its own if one has (segunda ronda, M3)
     const poner = (ref, tipo, fecha, titulo, cuerpo, abrir) => {
-      for (const t of avMomentos(fecha, avEfectivo(ref, tipo))) if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); out.push({ k: ref + '|' + iso, t: iso, tipo, titulo: titulo(t).slice(0, 120), cuerpo: String(cuerpo || '').slice(0, 160), abrir }); }
+      for (const t of avMomentos(fecha, avEfectivo(ref, tipo))) if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); out.push({ k: ref + '|' + iso, t: iso, tipo, titulo: avCorte(titulo(t), 120), cuerpo: avCorte(cuerpo, 160), abrir }); }
     };
     const boards = ((await idbAll('boards')) || []).map(b => (S && b && b.key === S.key ? S : b))   // the open one as it is now, saved or not
       .filter(b => b && b.key && b.client && !esContenido(b.client) && String(b.month || '') >= addMonths(hoy.slice(0, 7), -2));
@@ -8022,13 +8030,16 @@ ${TK_FUENTES}
         if (!s || !s.id || !s.date || !localDay(s.date)) continue;
         const e = estadoDe(s, B), nom = String(s.name || 'Publicación'), d = localDay(s.date);
         if (e === 'cancelado') continue;
-        if (d >= diaMas(hoy, -2) && d <= diaMas(hoy, 40) && pubs.length < 1000) pubs.push({ tablero: B.key, id: s.id, pid: (await avSha(B.client + '|' + s.id)).slice(0, 16), t: new Date(dOnly(s.date) ? Date.parse(madridISO(d, AV_SIN_HORA)) : ts(s.date)).toISOString(), cliente: cli.slice(0, 80), nombre: nom.slice(0, 120), tipo: s.type || '', estado: e, firma: await avFirma(s) });   // the server's sizes (A2)
+        if (d >= diaMas(hoy, -2) && d <= diaMas(hoy, 40) && pubs.length < 1000) pubs.push({ tablero: B.key, id: s.id, pid: (await avSha(B.client + '|' + s.id)).slice(0, 16), t: new Date(dOnly(s.date) ? Date.parse(madridISO(d, AV_SIN_HORA)) : ts(s.date)).toISOString(), cliente: avCorte(cli, 80), nombre: avCorte(nom, 120), tipo: s.type || '', estado: e, firma: await avFirma(s) });   // the server's sizes (A2)
         if (e === 'publicado') continue;
-        const uno = s.id + '|' + s.date; if (yaPub.has(uno)) continue; yaPub.add(uno);
-        poner(`pub|${B.key}|${s.id}`, 'pub', s.date, t => `${avCuando(t, s.date)} · ${nom}`, cli, `pub/${B.key}/${s.id}`);
-        if (A.auto.reel && isReel(s.type) && !dOnly(s.date)) { const t = ts(s.date); if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); out.push({ k: `reel|${B.key}|${s.id}|${iso}`, t: iso, tipo: 'reel', titulo: `Reel para publicar: ${nom}`.slice(0, 120), cuerpo: `${cli} · ahora`, abrir: `pub/${B.key}/${s.id}` }); } }
+        const uno = s.id + '|' + s.date, ya = yaPub.get(uno), ref = `pub|${B.key}|${s.id}`;
+        if (!ya || (avPropio(ref) && !avPropio(ya.ref))) yaPub.set(uno, { ref, B, s, nom, cli });
       }
       for (const h of hsDe(B) || []) if (h && h.id && h.date && !h.cancelada) poner(`his|${B.key}|${h.id}`, 'his', h.date, t => `${avCuando(t, h.date)} · Historia${h.name ? ': ' + h.name : ''}`, cli, `his/${B.key}/${h.id}`);
+    }
+    for (const { ref, B, s, nom, cli } of yaPub.values()) {
+      poner(ref, 'pub', s.date, t => `${avCuando(t, s.date)} · ${nom}`, cli, `pub/${B.key}/${s.id}`);
+      if (A.auto.reel && isReel(s.type) && !dOnly(s.date)) { const t = ts(s.date); if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); out.push({ k: `reel|${B.key}|${s.id}|${iso}`, t: iso, tipo: 'reel', titulo: avCorte(`Reel para publicar: ${nom}`, 120), cuerpo: `${cli} · ahora`, abrir: `pub/${B.key}/${s.id}` }); } }
     }
     for (const r of TAREAS) {
       if (!r || !r.id || !cobDia(r.fecha) || (r.tipo !== 'sesion' && r.tipo !== 'tarea') || r.hecha) continue;   // a session «Hecha» doesn't either (B3)
@@ -8088,9 +8099,11 @@ ${TK_FUENTES}
       } catch (e) { return false; } finally { zfLeyendo = null; }
     })());
   }
-  const zFalloSola = (s, B = S) => !!(s && s.estado && s.estado.v === 'publicado' && s.estado.sola && zFallo(s, B));   // passed on its own, then failed (M2)
+  // passed on its own, then failed (M2); one already returned to vencida once and put back with its ⌘Z counts as published in every
+  // view, not only on its board (segunda ronda, M2)
+  const zFalloSola = (s, B = S) => { if (!(s && B && s.estado && s.estado.v === 'publicado' && s.estado.sola)) return false; const e = zFallo(s, B); return !!e && !zfDevueltas().has(`${B.key}|${s.id}|${e.hora}`); };
   const zFallo = (s, B = S) => {
-    const e = s && B && ZF.get(B.key + '|' + s.id); if (!e) return null;
+    const e = s && B && (ZF.get(B.key + '|' + s.id) || (IDX[s.id] || []).map(x => ZF.get(x.key + '|' + s.id)).find(Boolean)); if (!e) return null;   // a collab: what Zernio said of its other copy too (segunda ronda, M3)
     if (e.programada && s.date && !dOnly(s.date) && Math.abs(Date.parse(e.programada) - ts(s.date)) > 60e3) return null;   // moved since: not this one
     const p = s.estado && s.estado.prog; if (p && Date.parse(e.hora) < Date.parse(p)) return null;   // programmed again after it
     return e;
@@ -8175,23 +8188,29 @@ ${TK_FUENTES}
   }
   // the iPhone gives its subscription again at most every 12 h (D-476): it follows the session it was given with, so a new sign-in
   // keeps it receiving and a closed session (another sign-in, «No lo reconozco», the rescue) stops it on the server
+  const AV_SES0 = () => { try { const c = supa(), n = c && c.nivel && c.nivel(); return (n && n.sesion) || ''; } catch (e) { return ''; } };
+  let avSesion = AV_SES0;   // the battery puts its own (M._test.avSesion)
   async function avAparatoAlDia() {
     if (!MOVIL || !NUBE.activa || !NUBE.avisosAparato) return false;
-    let t = 0; try { t = +localStorage.getItem('mesa-avisos-alta') || 0; } catch (e) { /* */ }
-    if (Date.now() - t < 12 * 36e5) return false;
+    // with the session it was given: another one (signed in again after «No lo reconozco», the rescue, another password) gives it
+    // again at once, never 12 h later (segunda ronda, M1)
+    let m = {}; try { const v = localStorage.getItem('mesa-avisos-alta') || ''; m = v[0] === '{' ? JSON.parse(v) : { t: +v || 0 }; } catch (e) { m = {}; }
+    const ses = avSesion();
+    if (Date.now() - (+m.t || 0) < 12 * 36e5 && (!ses || m.s === ses)) return false;
     const pm = avPM(); let sub = null; try { sub = pm && await pm.getSubscription(); } catch (e) { /* */ }
     const j = sub && sub.toJSON ? sub.toJSON() : null; if (!j || !j.endpoint || !j.keys) return false;
     const r = await NUBE.avisosAparato({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, quitar: false });
-    if (r && r.ok) { try { localStorage.setItem('mesa-avisos-alta', String(Date.now())); } catch (e) { /* */ } }
+    if (r && r.ok) { try { localStorage.setItem('mesa-avisos-alta', JSON.stringify({ t: Date.now(), s: ses })); } catch (e) { /* */ } }
     return !!(r && r.ok);
   }
   async function avAparatoProbar() {
     const e = await avAparatoEstado(); if (!e.suscrito) return { error: 'sin aparato' };
+    await avAparatoAlDia().catch(() => null);   // with this session first: a test after signing in again arrives (segunda ronda, M1)
     const r = NUBE.avisosProbar ? await NUBE.avisosProbar(e.endpoint) : null;
     return r && r.ok ? { ok: true } : { error: 'no se pudo' };
   }
   M.avisos = {
-    ajustes: avAjustes, propio: avPropio, efectivo: avEfectivo, texto: avTexto, texto1: avTexto1, momentos: avMomentos, cuando: avCuando,
+    ajustes: avAjustes, propio: avPropio, efectivo: avEfectivo, texto: avTexto, texto1: avTexto1, corto: avCorto, paso: avPaso, momentos: avMomentos, cuando: avCuando,
     leer: () => avLeer(true), tipo: avTipo, auto: avAuto, cosa: avCosa, lista: avLista, subir: avSubir,
     fallo: (key, id) => { const B = key === (S && S.key) ? S : { key }; const s = key === (S && S.key) ? S.slots.find(x => x.id === id) : null; return s ? zFallo(s, B) : ZF.get(key + '|' + id) || null; },
     falloTexto: zfTexto, leerFallos: () => { avAparatoAlDia().catch(() => null); return zfLeer(); },
@@ -9728,7 +9747,7 @@ ${TK_FUENTES}
     try { const r = await M.nube._abrir(); NUBE.modo = (r && r.modo) || 'local'; NUBE.alDia = NUBE.modo === 'turno'; if (NUBE.modo === 'pausada' || NUBE.modo === 'vieja' || NUBE.modo === 'mirando') { NUBE.pausa = true; locked = true; } }
     catch (e) { NUBE.modo = 'local'; console.warn('nube:', e); }
     finally { NUBE.bajando = null; fin(); }
-    try { await cobLeer(true); await mesLeer(true); await entLeer(true); entAvisar(false); await campLeer(true); campAvisar(false); await estLeer(); estAvisar(false); document.dispatchEvent(new CustomEvent('mesa-tareas')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ }
+    try { await cobLeer(true); await mesLeer(true); await entLeer(true); entAvisar(false); await campLeer(true); campAvisar(false); await avLeer(true); avAvisar(false); await estLeer(); estAvisar(false); document.dispatchEvent(new CustomEvent('mesa-tareas')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ }
   }
   // The cloud pauses this Mesa (D-254): another computer has it, or it is handing it over. Like a tab's pause (lockHere): the
   // designer's edit in flight and the open board go to IndexedDB first (and to the journal), then nothing writes; html, its notice.
@@ -11499,7 +11518,7 @@ ${TK_FUENTES}
     entBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); entGen++; await tx('entregas', 'readwrite', st => st.clear()); ENT = new Map(); entAvisar(false); },   // D-290
     avBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); avGen++; await tx('avisos', 'readwrite', st => st.clear()); AVS = new Map(); avAvisar(false); },   // D-471
     zfPoner: l => { ZF = new Map((l || []).map(e => [e.mesa, e])); },
-    avPoner: f => { AV_PONER = f || null; avSubida = ''; }, avSubir: o => avSubir(o), avUlt: () => avUlt, zfDevueltasBorrar: () => { try { localStorage.removeItem('mesa-zernio-devueltas'); } catch (e) { /* */ } },   // D-471, D-472   // the battery: what Zernio said, without the server (D-472)
+    avPoner: f => { AV_PONER = f || null; avSubida = ''; }, avSubir: o => avSubir(o), avUlt: () => avUlt, avAlDia: () => avAparatoAlDia(), avSesion: f => { avSesion = f || AV_SES0; }, zfDevueltasBorrar: () => { ZFD = null; try { localStorage.removeItem('mesa-zernio-devueltas'); } catch (e) { /* */ } },   // D-471, D-472   // the battery: what Zernio said, without the server (D-472)
     campBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); campGen++; await tx('campanas', 'readwrite', st => st.clear()); CAMP = new Map(); campAvisar(false); },   // D-391
     estBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); estGen++; await tx(['estilos', 'enviados'], 'readwrite', o => { o.estilos.clear(); o.enviados.clear(); }); EST = new Map(); ENV = new Map(); estAvisar(false); },   // the battery's: the styles and what went to the web (D-355, D-356)
     mesBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); mesGen++; await tx('meses', 'readwrite', st => st.clear()); MES = new Map(); mesAvisar(false); },   // the battery's months (D-238)

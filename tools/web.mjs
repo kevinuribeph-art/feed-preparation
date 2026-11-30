@@ -626,7 +626,7 @@ const ORDENES = {
       if (P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
       if (!op.includes('--si')) {
         return { proyecto: P.ref, haria: [`en Zernio (${ZERNIO_REAL}), quitar los avisos automáticos llamados «${AVISOS_WEBHOOK}»`,
-          ...(que === 'si' ? [`dar de alta «${AVISOS_WEBHOOK}»: ${url}, ${EVENTOS.join(' y ')}, firmado con ${pre}ZERNIO_SECRETO`] : [])],
+          ...(que === 'si' ? [`dar de alta «${AVISOS_WEBHOOK}»: ${url}, ${EVENTOS.join(' y ')}, firmado con ${pre}ZERNIO_SECRETO`, 'pedir a Zernio su aviso de prueba (POST /webhooks/test)'] : [])],
           siguiente: 'repite con --si (con el OK de Kevin)' };
       }
       k = clave('ZERNIO_API_KEY');
@@ -656,7 +656,7 @@ const ORDENES = {
       const a = await z('POST', '/webhooks/settings', { name: AVISOS_WEBHOOK, url, events: EVENTOS, secret: secreto });
       if (!a.ok) throw new Fallo(sin(`Zernio no lo dio de alta (${a.status}): ${a.text}`));
       // in the real one, Zernio's own test event: it reaches the function only if the signature is right (2xx), else «falló»
-      if (cual === 'real') { const wid = a.json && a.json.webhook && a.json.webhook._id; const t = wid ? await z('POST', '/webhooks/test', { webhookId: String(wid) }) : null; prueba = !t ? 'sin id del aviso: no se probó' : t.ok ? 'llegó y la firma vale' : `falló (${t.status}): mira la firma y la función`; }
+      if (cual === 'real') { const wid = a.json && a.json.webhook && a.json.webhook._id; const t = wid ? await z('POST', '/webhooks/test', { webhookId: String(wid) }) : null; prueba = !t ? 'sin id del aviso: no se probó' : t.ok ? 'Zernio aceptó mandar su prueba: si llegó con la firma buena se ve en su registro de entregas (la función solo guarda post.failed y post.partial)' : `falló (${t.status}): mira la firma y la función`; }   // t.ok is Zernio taking the request, not the function's 2xx (segunda ronda, B1)
     }
     return { proyecto: P.ref, zernio: cual === 'real' ? ZERNIO_REAL : 'el simulado (zernio-falso)', quitados: mios.length, ...(prueba ? { prueba } : {}),
       alta: que === 'si' ? { nombre: AVISOS_WEBHOOK, url, eventos: EVENTOS, firma: `${pre}ZERNIO_SECRETO (no se enseña)` } : 'ninguna' };

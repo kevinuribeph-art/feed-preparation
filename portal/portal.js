@@ -93,13 +93,15 @@
   }
   // una lectura con columnas nuevas (D-297): un servidor que aún no las tiene contesta 400 y se lee sin ellas
   const leerCon = (t, cols, extra, resto) => S.leer(`${t}?select=${cols},${extra}${resto}`).catch(e => { if (e.status !== 400) throw e; return S.leer(`${t}?select=${cols}${resto}`); });
+  // the session's kind (D-429) is one column newer than the rest: a server without it is read as before (D-297), not without all
+  const leerSes = (extra, resto) => S.leer(`sesiones?select=id,mes,nombre,inicio,fin,sin_hora,${extra},tipo${resto}`).catch(e => { if (e.status !== 400) throw e; return leerCon('sesiones', 'id,mes,nombre,inicio,fin,sin_hora', extra, resto); });
   async function cargarDatos(cli, antes) {
     const c = encodeURIComponent(cli), prev = antes || {}, esp = (st.clientes.find(x => x.id === cli) || {}).servicio === 'sesiones';   // un esporádico (D-378)
     const pide = [
       S.leer(`publicaciones?select=${C_PUB}&cliente_id=eq.${c}&order=mes.desc,orden.asc`),
       S.leer(`aprobaciones?select=${C_APR}&cliente_id=eq.${c}&order=hora.asc`),
       S.leer(`comentarios?select=${C_COM}&cliente_id=eq.${c}&order=hora.asc`),
-      leerCon('sesiones', 'id,mes,nombre,inicio,fin,sin_hora', esp ? 'clase,contenido,fotos' : 'clase', `&cliente_id=eq.${c}`),
+      leerSes(esp ? 'clase,contenido,fotos' : 'clase', `&cliente_id=eq.${c}`),
       S.leer(`meses?select=mes,porque,resumen&cliente_id=eq.${c}`),
       leerCon('pagos', 'id,periodo,concepto,importe_cent,factura,emitida,vence,cobrada,pdf', 'hasta', `&cliente_id=eq.${c}`),
       S.leer(`entregas?select=id,fecha,que,cuanto,enlace,entregada&cliente_id=eq.${c}&order=fecha.asc`),
@@ -502,7 +504,7 @@
   // Todas, sin meses (D-312): lo que viene por fecha («En camino»); aparte, las entregadas de la más nueva a la más vieja por el mes
   // de su fecha; debajo, las sesiones y reuniones que vienen. La misma lista que la «Vista cliente» de la Mesa (entregas.js)
   const filaSes = x => h('li', { class: 'ent-f ent-ses' }, h('span', { class: 'd' }, ico(reu(x) ? 'users' : 'clap'), diaCorto(diaDe(x.inicio))),
-    h('span', { class: 't' }, h('b', { text: x.nombre }), h('span', { text: [reu(x) ? 'Reunión' : 'Sesión', x.sin_hora ? '' : horaDe(x.inicio)].filter(Boolean).join(' · ') })));
+    h('span', { class: 't' }, h('b', { text: x.nombre }), h('span', { text: [nomSes(x), horasSes(x)].filter(Boolean).join(' · ') })));
   function pintarEntregas() {
     const E = (st.d.ents || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id)), H = hoy();
     const pend = E.filter(e => !e.entregada), hechas = E.filter(e => e.entregada).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.entregada).localeCompare(String(a.entregada)) || a.id.localeCompare(b.id));
@@ -522,13 +524,14 @@
   const C_CS = 'id,cliente_id,sesion,texto,autor_nombre,de_kevin,hora,resuelto';
   const ultDiaSes = x => diaDe(x.fin || x.inicio);
   const icoSes = x => reu(x) ? 'users' : 'clap';   // a session or a meeting: what the Mesa sends (clase), as its «Vista cliente»
-  const tramoSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : d, ho = x.sin_hora ? '' : ' · ' + horaDe(x.inicio);
-    return f !== d ? `${dsem(d).slice(0, 3)} ${diaCorto(d)}${ho} – ${dsem(f).slice(0, 3)} ${diaCorto(f)}` : `${dsem(d).slice(0, 3)} ${diaCorto(d)}${ho}`; };
+  // «sáb 21 nov · 10:30 – 12:30», «… – dom 22 nov · 18:00», «sáb 21 nov – dom 22 nov»: la hora de fin también (D-429), como su «Vista cliente»
+  const tramoSes = x => { const d = diaDe(x.inicio), e = finSes(x), a = `${dsem(d).slice(0, 3)} ${diaCorto(d)}${x.sin_hora ? '' : ' · ' + horaDe(x.inicio)}`;
+    return e.otro ? `${a} – ${dsem(e.f).slice(0, 3)} ${diaCorto(e.f)}${e.h ? ' · ' + e.h : ''}` : e.h ? `${a} – ${e.h}` : a; };
   function pintarSesEsp() {
     const H = hoy(), l = (st.d.ses || []).filter(x => x.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.id.localeCompare(b.id));
     const prox = l.filter(x => ultDiaSes(x) >= H), pas = l.filter(x => ultDiaSes(x) < H).reverse();
     const fila = x => { const n = (st.d.cses || []).filter(c => c.sesion === x.id).length, nt = n === 1 ? '1 comentario' : n + ' comentarios';
-      return h('li', {}, h('button', { type: 'button', class: 'ent-f es-r', 'data-ses': x.id, onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${reu(x) ? 'Reunión' : 'Sesión'}: ${x.nombre} · ${tramoSes(x)}${n ? ' · ' + nt : ''}` },
+      return h('li', {}, h('button', { type: 'button', class: 'ent-f es-r', 'data-ses': x.id, onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${nomSes(x)}: ${x.nombre} · ${tramoSes(x)}${n ? ' · ' + nt : ''}` },
         h('span', { class: 'd', text: tramoSes(x) }), ico(icoSes(x), 'es-i'),
         h('span', { class: 't' }, h('b', { text: x.nombre }), n ? h('span', { class: 'es-n', text: nt }) : null))); };
     const grupo = (t, g) => g.length ? [h('p', { class: 'h3' }, t + ' ', h('span', { text: String(g.length) })), h('ol', { class: 'ents es-l' }, g.map(fila))] : null;
@@ -612,7 +615,7 @@
     const cont = x.contenido || [];
     const dlg = h('section', { class: 'dlg es-hoja', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'h-hs' },
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
-      h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [reu(x) ? 'Reunión' : 'Sesión', tramoSes(x)].join(' · ') })),
+      h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x), tramoSes(x)].join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
       h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
@@ -641,8 +644,16 @@
       h('span', { class: 'cl' }, h('span', { class: 'cn', text: p.nombre })), p.sin_hora || !p.fecha ? null : h('span', { class: 'ct', text: horaDe(p.fecha) }));
   }
   const reu = x => x.clase === 'reunion';   // una reunión (D-297): su dibujo (Lucide «users») y su nombre, como una sesión
+  // lo que lee el cliente de una sesión (D-429), lo mismo que su «Vista cliente» (mesa.js: sesNomCli, sesHorasCli): su tipo
+  // («Sesión de vídeo», «Reunión»; sin él, «Sesión», como hasta la 4.72) y, en una fila con su día aparte, sus horas: «10:00 –
+  // 14:00», «10:00 – 22 nov · 18:00», «hasta 22 nov». Un fin a las 23:59 es un día sin hora (así lo mandaba la Mesa)
+  const SES_TIPO = { foto: 'Sesión de foto', video: 'Sesión de vídeo', fotovideo: 'Sesión de foto y vídeo', libre: 'Sesión libre' };
+  const nomSes = x => reu(x) ? 'Reunión' : SES_TIPO[x.tipo] || 'Sesión';
+  const finSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : ''; return f && f >= d ? { f, h: horaDe(x.fin) === '23:59' ? '' : horaDe(x.fin), otro: f > d } : { f: d, h: '', otro: false }; };
+  const horasSes = x => { const e = finSes(x), fin = e.otro ? diaCorto(e.f) + (e.h ? ' · ' + e.h : '') : e.h, ini = x.sin_hora ? '' : horaDe(x.inicio);
+    return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta ' + fin : ''; };
   const chipSes = x => h('span', { class: 'chip ses' + (reu(x) ? ' reu' : '') },
-    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), h('span', { class: 'sr', text: (reu(x) ? 'Reunión' : 'Sesión') + ': ' }), h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
+    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), h('span', { class: 'sr', text: nomSes(x) + ': ' }), h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
   // una entrega en su día (D-297): entregada, con su ✓; si no, en camino
   const chipEnt = e => h('span', { class: 'chip entg' + (e.entregada ? ' hecha' : '') },
     h('span', { class: 'cl' }, e.entregada ? ico('check', 'cses') : null, h('span', { class: 'sr', text: 'Entrega: ' }), h('span', { class: 'cn', text: e.que }), h('span', { class: 'sr', text: e.entregada ? ', entregada' : ', en camino' })));

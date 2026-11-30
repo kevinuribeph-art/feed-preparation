@@ -7564,6 +7564,16 @@ ${TK_FUENTES}
     return { proximas: mias.filter(t => !t.fecha || fin(t) >= h).sort((a, b) => k(a).localeCompare(k(b)) || String(a.id).localeCompare(String(b.id))),
       pasadas: mias.filter(t => t.fecha && fin(t) < h).sort((a, b) => k(b).localeCompare(k(a)) || String(a.id).localeCompare(String(b.id))) };
   }
+  // what a client reads of a session (D-429), the same in its «Vista cliente» and in its web (portal.js: nomSes, horasSes): its
+  // kind («Sesión de vídeo», «Reunión»; without a known one, «Sesión», as until the 4.72) and, in a row whose day is apart, its
+  // times: «10:00 – 14:00», «10:00 – 22 nov · 18:00», «hasta 22 nov». An end at 23:59 is a day without a time, as its web reads it
+  const SES_CLI = { foto: 'Sesión de foto', video: 'Sesión de vídeo', fotovideo: 'Sesión de foto y vídeo', libre: 'Sesión libre' };
+  const sesNomCli = t => { const c = t && t.sesion && t.sesion.clase; return c === 'reunion' ? 'Reunión' : SES_CLI[c] || 'Sesión'; };
+  function sesHorasCli(t, dia) {
+    const hh = v => /^\d\d:\d\d$/.test(v || '') ? v : '', fe = t.fin && /^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha || '') && t.fin.fecha >= (t.fecha || '') ? t.fin.fecha : '';
+    const eh = fe && t.fin.hora !== '23:59' ? hh(t.fin.hora) : '', fin = fe > (t.fecha || '') ? dia(fe) + (eh ? ' · ' + eh : '') : eh, ini = hh(t.hora);
+    return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta ' + fin : '';
+  }
   const entId = () => 'en-' +(crypto.randomUUID ? crypto.randomUUID().slice(0, 13) : Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   // written over the record as it is now (a change from another tab while this one was being edited stays), one at a time
   async function entPoner(id, fn, movil) {
@@ -11002,7 +11012,7 @@ ${TK_FUENTES}
       acuerdo: acuerdoDe, tramo: acuTramo, libre: acuLibre, falta: acuFalta, importeDe: acuImporte, resumen: acuResumen, titulo: acuTitulo, rango: acuRango, mal: () => cobMal || acuMal, acuGuardar, acuerdos: acuerdosDe, delMes: (cli, m) => acuDelMes(acuerdosDe(cli), m), resumenA: acuResumenA, tituloA: acuTituloA, completo: acuCompleto, acuLeer, acuNuevo, acuBorrar, acuDevolver, acuCambiar, idLegado: acuIdLegado, paquetes: () => paqVivos(), paqGet: id => PAQ && PAQ.get(id), paqNuevo, paqCambiar, paqBorrar, paqDevolver, paqIncluye, acuLimpio, PAGOS: ACU_PAGOS, paso: acuPaso, fin: acuFin, finCiclo: acuFinCiclo, mesCorto: acuMes, hasta: cobHasta, cubre: cobCubre },
     // a «Solo contenido» client (D-289) and its deliveries (D-290): for entregas.js, personal.js, calendario.js and movil.js
     servicio: servicioDe, esContenido, metricasOk, diaSel, acuRecValido, paqRecValido,
-    contCli, sesListas,   // its page without months (D-312)
+    contCli, sesListas, sesNomCli, sesHorasCli,   // its page without months (D-312)
     // the campaigns (D-391): their records, their dates (D±n from the anchor) and their changes, one at a time
     camp: { otro: campOtro, leer: campLeer, esperar: () => campPend, listo: () => !!CAMP, mal: () => campMal, vivas: campVivas, get: id => CAMP && CAMP.get(id), nueva: campNueva, cambiar: campCambiar, borrar: campBorrar, devolver: campDevolver, sobre: campSobre,
       ancla: campAncla, fecha: campFecha, tramo: campTramo, terminada: campTerminada, diaMas: campDiaMas, valida: campValida, limpia: campLimpia, avisar: campAvisar, idC: campIdC, hex16: campHex16,

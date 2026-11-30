@@ -9,6 +9,7 @@
   const I = () => M._in;
   if (M.web && M.web._off) { try { M.web._off(); } catch (e) { /* una versión anterior ya no está */ } }
   const OFF = [];
+  const SES_TIPOS = ['foto', 'video', 'fotovideo', 'libre', 'reunion'];   // a session's kinds its web knows (sesiones.tipo, D-429)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-267): it reads and replies, nothing else
   const on = (t, ty, f, o) => { t.addEventListener(ty, f, o); OFF.push(() => t.removeEventListener(ty, f, o)); };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -135,9 +136,15 @@
       && (Array.isArray(t.clientes) ? t.clientes : t.cliente ? [t.cliente] : []).includes(cli) && (B.contenido || meses.includes(t.fecha.slice(0, 7))))   // de solo contenido, todas las suyas (D-312)
       .map(t => {
         const fin = t.fin && /^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha || '') && t.fin.fecha >= t.fecha ? t.fin.fecha : null;
-        return { cliente_id: cli, id: String(t.id).slice(0, 60), mes: t.fecha.slice(0, 7), nombre: String(t.txt || (t.sesion && t.sesion.clase === 'reunion' ? 'Reunión' : 'Sesión')).slice(0, 80),
-          inicio: X.madridISO(t.fecha, /^\d\d:\d\d$/.test(t.hora || '') ? t.hora : '00:00'), fin: fin ? X.madridISO(fin, '23:59') : null, sin_hora: !/^\d\d:\d\d$/.test(t.hora || ''),
-          clase: t.sesion && t.sesion.clase === 'reunion' ? 'reunion' : 'sesion',
+        const inicio = X.madridISO(t.fecha, /^\d\d:\d\d$/.test(t.hora || '') ? t.hora : '00:00');
+        // its end with its time (D-429): what its «Vista cliente» says («10:00 – 14:00»); without a time, 23:59 of that day, as
+        // until the 4.72 (the portal reads 23:59 as a day without a time); an end before its start never goes (the server refuses it)
+        let finIso = fin ? X.madridISO(fin, /^\d\d:\d\d$/.test(t.fin.hora || '') ? t.fin.hora : '23:59') : null;
+        if (finIso && Date.parse(finIso) < Date.parse(inicio)) finIso = X.madridISO(fin, '23:59');
+        const clase = t.sesion && t.sesion.clase;
+        return { cliente_id: cli, id: String(t.id).slice(0, 60), mes: t.fecha.slice(0, 7), nombre: String(t.txt || (clase === 'reunion' ? 'Reunión' : 'Sesión')).slice(0, 80),
+          inicio, fin: finIso, sin_hora: !/^\d\d:\d\d$/.test(t.hora || ''),
+          clase: clase === 'reunion' ? 'reunion' : 'sesion', tipo: SES_TIPOS.includes(clase) ? clase : null,   // its kind, for its web to say it (D-429)
           // a sporadic client sees what each session has with the eye open (D-378); the photos, by their id until it's sent
           ...(E ? (v => ({ contenido: v ? v.contenido : [], _fotos: v ? v.fotos : [] }))(M.sesiones.paraCliente(t)) : {}) };
       });

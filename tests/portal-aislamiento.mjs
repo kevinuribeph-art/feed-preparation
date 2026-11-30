@@ -130,6 +130,8 @@ async function main() {
     ['el de Sur (trimestral, sin tramo) y el suyo', `clientes?id=eq.${B.id}`, { method: 'PATCH', body: B_ACUERDO }],
     ['una factura de varios meses en cada uno', 'pagos', { method: 'POST', body: [{ cliente_id: A.id, id: 'co-a2', periodo: '2026-05', hasta: '2026-10', importe_cent: 270000 }, { cliente_id: B.id, id: 'co-b2', periodo: '2026-09', hasta: '2026-11', importe_cent: 99900 }] }],
     ['una reunión en cada uno', 'sesiones', { method: 'POST', body: [{ cliente_id: A.id, id: 'reu-a1', mes: '2026-12', nombre: 'Reunión Norte', inicio: '2026-12-03T10:00:00Z', clase: 'reunion' }, { cliente_id: B.id, id: 'reu-b1', mes: '2026-12', nombre: 'Reunión Sur', inicio: '2026-12-04T10:00:00Z', clase: 'reunion' }] }],
+    ['el tipo de la reunión de Norte (D-429)', `sesiones?cliente_id=eq.${A.id}&id=eq.reu-a1`, { method: 'PATCH', body: { tipo: 'reunion' } }],
+    ['el tipo y la hora de fin del rodaje de Sur (D-429)', `sesiones?cliente_id=eq.${B.id}&id=eq.ses-b1`, { method: 'PATCH', body: { tipo: 'video', fin: '2026-12-12T13:00:00Z' } }],
     ['las entregas (de Norte una pendiente y una entregada; de Sur una entregada)', 'entregas', { method: 'POST', body: [ent(A.id, 'ent-a1', { que: '20 fotos de producto', cuanto: '20 fotos' }),
       ent(A.id, 'ent-a2', { fecha: '2026-11-30', que: 'Vídeo de la carta', cuanto: '1 vídeo', enlace: 'https://entregas.ejemplo.test/norte', entregada: '2026-11-28' }),
       ent(B.id, 'ent-b1', { fecha: '2026-11-20', que: 'Entrega Sur', enlace: 'https://entregas.ejemplo.test/sur-b', entregada: '2026-11-19' })] }],
@@ -175,6 +177,10 @@ async function main() {
   ok(r.ok && r.json.map(x => x.id).join() === 'co-a1,co-a2' && r.json[0].hasta === null && r.json[1].hasta === '2026-10', 'pagos: solo los suyos, la factura de varios meses con su «hasta»', r.text);
   r = await a('sesiones?select=id,clase');
   ok(r.ok && r.json.length === 1 && igual(r.json[0], { id: 'reu-a1', clase: 'reunion' }), 'sesiones: solo las suyas, con su reunión', r.text);
+  r = await a('sesiones?select=id,tipo,fin');
+  ok(r.ok && r.json.length === 1 && igual(r.json[0], { id: 'reu-a1', tipo: 'reunion', fin: null }), 'su tipo (D-429), y nada del rodaje de Sur', r.text);
+  r = await b('sesiones?select=id,tipo,fin&id=eq.ses-b1');
+  ok(r.ok && r.json.length === 1 && r.json[0].tipo === 'video' && Date.parse(r.json[0].fin) === Date.parse('2026-12-12T13:00:00Z'), 'Sur lee el tipo y la hora de fin de su rodaje', r.text);
   r = await rest(P, `entregas?select=${C_ENT}`); ok(es(r, 401, 403) || (r.ok && r.json.length === 0), 'sin entrar: ninguna entrega', r.text);
   const intrusa = { cliente_id: A.id, id: 'ent-intrusa', fecha: '2026-12-20', que: 'Intrusa' };
   r = await a('entregas', { method: 'POST', body: intrusa }); ok(es(r, 401, 403), 'Ana no añade entregas a su cliente', r.text);
@@ -219,6 +225,7 @@ async function main() {
     ['una factura que acaba antes de su periodo', PA, 'PATCH', { hasta: '2026-04' }],
     ['una factura con «hasta» y sin periodo', PA, 'PATCH', { periodo: null }],
     ['una sesión de clase «otra»', `sesiones?cliente_id=eq.${A.id}&id=eq.reu-a1`, 'PATCH', { clase: 'otra' }],
+    ['una sesión de tipo «otra» (D-429)', `sesiones?cliente_id=eq.${A.id}&id=eq.reu-a1`, 'PATCH', { tipo: 'otra' }],
     ['una entrega con enlace y sin entregar', 'entregas', 'POST', mala({ enlace: 'https://entregas.ejemplo.test/mala' })],
     ['una entrega con enlace por http', 'entregas', 'POST', mala({ enlace: 'http://entregas.ejemplo.test/mala', entregada: '2026-12-19' })],
     ['una entrega sin «qué» (solo espacios)', 'entregas', 'POST', mala({ que: '   ' })],

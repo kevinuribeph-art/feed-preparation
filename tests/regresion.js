@@ -31009,9 +31009,8 @@
           igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops4') || '[]').map(o => Object.keys(o.valor.v)), [['estado'], ['cuando']], 'cada campo cambiado, su operación (revisión en frío: lo escrito por este iPhone chocaba consigo)');
           C.corte.demora = 0; await xfGuardado('cambiar la acción');
           const a1 = (await xfCamp(id)).acciones.find(x => x.id === 'a-1'); igual([a1.estado, a1.cuando], ['hecha', '6 y 7 feb'], 'la acción');
-          // an idea (only in its «N más» sheet): its own sheet deletes it, with «Deshacer»
-          sinAviso(); await espera(200); clicCara('#movil [data-a="cmpmas"][data-k="acciones"]'); h = await hojaCara('[data-a="cmped"][data-id="a-2"]', 'la hoja de las acciones');
-          h.querySelector('[data-a="cmped"][data-id="a-2"]').click(); h = await hojaCara('[data-cx-a="del"]', '«Eliminar» en la hoja de la idea');
+          // an idea (on the page since D-463, its row as the others): its own sheet deletes it, with «Deshacer»
+          sinAviso(); await espera(200); clicCara('#movil [data-a="cmped"][data-k="acc"][data-id="a-2"]'); h = await hojaCara('[data-cx-a="del"]', '«Eliminar» en la hoja de la idea');
           W.document.querySelector('#movil .hoja [data-cx-a="del"]').click(); await xfGuardado('eliminar la idea');
           ok(!(await xfCamp(id)).acciones.some(x => x.id === 'a-2'), 'la idea sigue');
           // its name
@@ -31913,6 +31912,41 @@
           await hasta(() => W.location.hash === '#ses/' + reu.id, 3000, 'la reunión'); await espera(400);
           ok(!W.document.querySelector('#movil .hoja.on'), 'el brief se quedó encima de la reunión');
         } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('YC7', 'Las acciones de una campaña en el iPhone (D-463): «Sí», «Ideas» y «Hechas» por separado, como en el Mac; una fila por acción, dos líneas como mucho; las primeras a la vista y «N más» abre todas; la casilla de una idea la pasa a «Sí» (su operación de siempre); «Hechas», plegadas con su cuenta; las descartadas no salen; nada de un párrafo con todas', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      const largo = 'Invitar a jugar en las pistas a gente con seguidores y nivel de pádel, con fotos y vídeos con ellos durante toda la tarde';
+      const c00 = await xfCamp(id), rc = await M.campanas.cargar([{ ...c00, acciones: [{ id: 'a-1', txt: 'Torneo inaugural', estado: 'si', cuando: '6–7 feb' }, { id: 'a-2', txt: largo, estado: 'idea' }, { id: 'a-3', txt: 'Bono de diez', estado: 'idea' }, { id: 'a-4', txt: 'Concurso', estado: 'idea' }, { id: 'a-5', txt: 'Liga de empresas', estado: 'idea' }, { id: 'a-6', txt: 'Carta a los vecinos', estado: 'hecha' }, { id: 'a-7', txt: 'Patrocinio', estado: 'descartada' }] }]);
+      const c0 = await xfCamp(id); ok(c0.acciones.some(a => a.id === 'a-5'), 'no se cargaron sus acciones: ' + json(rc));
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpasi"]');
+          const sec = W.document.querySelector('#movil .mv-cacc');
+          igual([...sec.querySelectorAll('.mv-ca')].map(x => [x.classList.contains('idea') ? 'idea' : 'si', (x.querySelector('[data-a="cmped"]') || {}).dataset.id]), [['si', 'a-1'], ['idea', 'a-2'], ['idea', 'a-3'], ['idea', 'a-4']], 'las filas a la vista');
+          ok(/^Ideas · 4$/.test(mvTxt(sec.querySelector('.mv-cg'))), 'el grupo de las ideas: ' + mvTxt(sec.querySelector('.mv-cg')));
+          igual(mvTxt(sec.querySelector('[data-a="cmpmas"][data-k="acciones"]')), '1 idea más', '«N más»');
+          ok(!/·.*·.*·/.test(mvTxt(sec.querySelector('.mv-cg'))) && !sec.querySelector('.mv-cib'), 'las ideas, juntas en un párrafo');
+          const t2 = sec.querySelector('[data-id="a-2"] .tt'), lh = parseFloat(W.getComputedStyle(t2).lineHeight) || 22; ok(t2.getBoundingClientRect().height <= lh * 2 + 2, 'más de dos líneas: ' + t2.getBoundingClientRect().height);
+          const he = sec.querySelector('[data-a="cmphechas"]'); ok(he && mvTxt(he) === '1 hecha' && he.getAttribute('aria-expanded') === 'false' && !sec.querySelector('[data-id="a-6"]'), '«Hechas», plegadas: ' + mvTxt(he));
+          ok(!W.document.querySelector('#movil [data-id="a-7"]'), 'una descartada sale');
+          he.click(); await hasta(() => W.document.querySelector('#movil .mv-cacc [data-a="cmped"][data-id="a-6"]'), 3000, 'desplegar las hechas');
+          // its sheet: all of them, the ideas with their circle
+          clicCara('#movil [data-a="cmpmas"][data-k="acciones"]'); const h = await hojaCara('[data-a="cmpasi"]', 'la hoja de las acciones');
+          ok(h.querySelector('[data-a="cmpasi"][data-id="a-5"]') && h.querySelector('[data-id="a-6"]') && !h.querySelector('[data-id="a-7"]'), 'la hoja no tiene todas');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); if (vl) vl.click(); await espera(400); }
+          // its circle passes it to «Sí» (then all of them are in sight: no «N más»)
+          sinAviso(); C.corte.demora = 300; clicCara('#movil .mv-cacc [data-a="cmpasi"][data-id="a-3"]'); await espera(40);
+          igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops4') || '[]').map(o => [o.campo, o.valor.id, o.valor.accion, json(o.valor.v), json(o.visto)]), [['cmpItem', 'a-3', 'cambiar', '{"estado":"si"}', '{"estado":"idea"}']], 'su operación');
+          C.corte.demora = 0; await xfGuardado('pasarla a «Sí»');
+          igual((await xfCamp(id)).acciones.find(x => x.id === 'a-3').estado, 'si', 'no pasó a «Sí»');
+          await hasta(() => { const r = W.document.querySelector('#movil .mv-cacc [data-id="a-3"]'); return r && !r.closest('.idea'); }, 4000, 'que salga en «Sí»');
+        } finally { await C.fin(); }
       });
     } finally { await cnFin(); }
   });

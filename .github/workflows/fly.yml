@@ -1,0 +1,78 @@
+# El portal de clientes en Fly.io (D-468).
+# - En cada PR (sin secretos): las pruebas sin red, construir la imagen y comprobar que sirve como Pages (tests/fly.mjs
+#   --sirve) y cada archivo con sus bytes. Va en todos los PR, toquen o no portal/, para poder ser obligatoria en main.
+# - Al entrar en main algo del portal o de su servidor (o a mano): lo mismo y, en el entorno «produccion» (solo main, con el
+#   token dentro), desplegar y comprobar que Fly sirve exactamente este commit. Si falla, GitHub avisa por correo.
+name: Portal en Fly
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'portal/**'
+      - 'fly/**'
+      - '.dockerignore'
+      - '.github/workflows/fly.yml'
+      - 'tests/fly.mjs'
+      - 'tools/comparar-sitio.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fly-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: false
+
+env:
+  FLYCTL_VERSION: 0.5.14
+  FLYCTL_SHA256: 0ff9abeae51ef2efe5eec13e260c2090a533f8250b1bed7094acdbc7b8e5a9a5
+  FLY_APP: uribevisuals
+  HOST_PORTAL: clientes.uribevisuals.studio
+
+jobs:
+  probar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pruebas sin red
+        run: node tests/fly.mjs
+      - name: Construir la imagen y probarla aquí
+        run: |
+          docker build --pull -f fly/Dockerfile -t portal-prueba .
+          docker run -d --rm --name portal-prueba -p 127.0.0.1:8080:8080 portal-prueba
+          for i in $(seq 1 30); do curl -fsS -o /dev/null -H "Host: $HOST_PORTAL" http://127.0.0.1:8080/ && break; sleep 1; done
+          node tests/fly.mjs --sirve http://127.0.0.1:8080 --host "$HOST_PORTAL"
+          node tools/comparar-sitio.mjs huellas portal --base http://127.0.0.1:8080 --host "$HOST_PORTAL"
+          docker exec portal-prueba find /srv -type f ! -name '*.etag' | sort > servidos.txt
+          git ls-files portal | grep -v '^portal/_headers$' | sed 's#^#/srv/#' | sort > esperados.txt
+          diff esperados.txt servidos.txt
+          docker stop portal-prueba
+
+  desplegar:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: probar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: produccion
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: flyctl, con su huella
+        run: |
+          curl -fsSLo flyctl.tar.gz "https://github.com/superfly/flyctl/releases/download/v${FLYCTL_VERSION}/flyctl_${FLYCTL_VERSION}_Linux_x86_64.tar.gz"
+          echo "${FLYCTL_SHA256}  flyctl.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/fly" && tar -xzf flyctl.tar.gz -C "$RUNNER_TEMP/fly" flyctl && rm flyctl.tar.gz
+      - name: Desplegar
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: '"$RUNNER_TEMP/fly/flyctl" deploy . --config fly/fly.toml --dockerfile fly/Dockerfile --remote-only --wait-timeout 300'
+      - name: Fly sirve este commit
+        run: |
+          node tools/comparar-sitio.mjs huellas portal --base "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL" --intentos 6
+          node tests/fly.mjs --sirve "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL"

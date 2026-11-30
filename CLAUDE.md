@@ -63,6 +63,12 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   simulado, solo en el proyecto de pruebas.
 - `mesa.js` pesa unos 300 KB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.
+- El portal también en Fly.io (D-468), con su propia dirección (los fines de semana de partido bloquean las de Cloudflare): la app
+  `uribevisuals` en París, Caddy (`fly/Dockerfile`, fijado por su huella) con `fly/Caddyfile`, que lo sirve igual que Pages, y
+  `fly/fly.toml` (una máquina encendida y otra de reserva parada). `.dockerignore` deja entrar solo `portal/` y el `Caddyfile`. La
+  Action `.github/workflows/fly.yml` lo prueba en cada PR y lo despliega al entrar en `main`; `.github/dependabot.yml`, Caddy y la
+  acción al día una vez al mes. `tools/comparar-sitio.mjs`: la tabla de cómo sirve un sitio, comparar dos y las huellas de lo
+  servido. Hasta el cambio de DNS (con Kevin), `clientes.` sigue apuntando a Pages; Pages sigue publicando el portal siempre.
 
 ## Publicar
 - Cloudflare Pages publica desde `main` la carpeta `mesa/` en `mesa.uribevisuals.studio` y `portal/` en `clientes.uribevisuals.studio`.
@@ -88,6 +94,12 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   entre ordenadores, D-257).
 - Tras publicar, comprueba con `curl` que `mesa.uribevisuals.studio` sirve los archivos nuevos, sus cabeceras (`curl -sI`) y que no
   sirve `tools/`, `tests/`, `servidor/` ni los `.md`.
+- **El portal en Fly.io (D-468):** cada cambio de `portal/` que entra en `main` lo despliega también la Action en Fly y comprueba que
+  sirve ese commit archivo a archivo. Tras fusionar algo del portal, mira que salió en verde (`gh run list --workflow fly.yml -L 3`)
+  antes de tocar el servidor real o de darlo por publicado; si falló, GitHub manda un correo y Fly sigue con la versión anterior.
+  Si cambias `portal/_headers`, cambia igual sus cabeceras en `fly/Caddyfile` (FL1 lo exige); una página nueva del portal, en la
+  raíz y en minúsculas, y una extensión nueva, con su tipo en el `Caddyfile` (FL7). Comprobar lo que sirve Fly:
+  `node tools/comparar-sitio.mjs huellas portal --base https://uribevisuals.fly.dev --host clientes.uribevisuals.studio`.
 
 ## Probar
 - Nunca abras la URL publicada (`mesa.uribevisuals.studio`) en el navegador integrado de Claude para probar:
@@ -110,6 +122,12 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `alta`, en `tests/portal-aislamiento.mjs` contra pruebas. Antes de cada PR que toque `tools/correo.mjs` o `alta`, las dos en verde.
 - La carpeta que publica el dominio (`mesa/`: lo que lleva, lo que no, sus cabeceras y las del portal, y las copias del portal), sin red:
   `node tests/mesa-carpeta.mjs`. Antes de cada PR que toque `mesa/`, la CSP, `portal/supa.js` o `portal/marca/`.
+- El portal en Fly.io (D-468), sin red: `node tests/fly.mjs` (el `Caddyfile` frente a `portal/_headers`, la imagen, `.dockerignore`, la
+  Action y `fly.toml`). Con red, `node tests/fly.mjs --sirve <url> [--host clientes.uribevisuals.studio]`: cada respuesta es la que daría
+  Pages con estos archivos (contra `https://clientes.uribevisuals.studio` tiene que pasar también: así se sabe que el modelo es el de
+  Pages). Para probar el `Caddyfile` en el Mac, Caddy 2.11.9 (con su huella) sirviendo una copia de `portal/` sin `_headers` y con
+  sus `.etag`, con `RAIZ` y `PUERTO`. Antes de cada PR que toque `portal/`, `fly/`, `.dockerignore` o la Action; la Action lo pasa
+  también, con la imagen construida, en todos los PR.
 - El aislamiento del portal tiene su prueba contra el proyecto de pruebas de Supabase, nunca el real:
   `node tests/portal-aislamiento.mjs`. Antes de cada PR que toque el servidor, el portal o lo que la Mesa envía, entera en verde.
 - El servidor de la Mesa (esquema `mesa`, D-251), igual, contra el proyecto de pruebas y nunca el real: `node tests/mesa-servidor.mjs`

@@ -31813,6 +31813,66 @@
     } finally { await sinTareas(); }
   });
 
+  prueba('YC4', 'Cancelar una publicación (D-461): en el iPhone, el paso del motivo es su pregunta («¿Cancelar «X»?», su fecha, «Motivo (opcional)», «Sí, cancelar» en terracota y «No, dejarla», sin un toque más); de una Programada, la línea de dónde sigue programada (Zernio; de un reel, Edits), del núcleo; «No, dejarla» no escribe; y el aviso del Mac dice lo mismo al cancelar una Programada', async () => {
+    const key = await tableroMovil();
+    ok(!M.setEstado('r4', 'programado')[0].error, 'no se programó el reel'); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          const pide = async id => { await irMovil(`#pub/${key}/${id}`, '#movil [data-a="estado"]'); clicCara('#movil [data-a="estado"]'); await hojaCara('.estado-op', 'la hoja del estado'); clicCara('#movil .hoja .estado-op[data-v="cancelado"]'); return hojaCara('.mv-conf', 'su pregunta'); };
+          let h = await pide('r3');
+          ok(/^¿Cancelar «.+»\?$/.test(h.querySelector('h2').textContent), 'su título: ' + h.querySelector('h2').textContent);
+          ok(/^[A-ZÁÉÍÓÚ][a-záéíóú]{2} \d{1,2} [a-z]{3}/.test(h.querySelector('.mv-conf-x').textContent), 'su fecha: ' + h.querySelector('.mv-conf-x').textContent);
+          igual(h.querySelector('[data-mot]').placeholder, 'Motivo (opcional)', 'el motivo');
+          igual((h.querySelector('.mv-conf-z') || {}).textContent, 'Está programada en Zernio: cancelarla aquí no la quita de allí.', 'la línea de Zernio');
+          igual([...h.querySelectorAll('.botones button')].map(x => [x.textContent, x.className]), [['Sí, cancelar', 'btn pri'], ['No, dejarla', 'btn sua']], 'sus botones');
+          ok(!h.querySelector('.estado-op'), 'siguen los estados en su pregunta');
+          ok(W.document.activeElement !== h.querySelector('[data-mot]'), 'abre el teclado sin tocar el motivo');
+          h.querySelector('[data-a2="cancelar"]').click(); await espera(450);
+          ok(!W.document.querySelector('#movil .hoja.on'), '«No, dejarla» no la cerró');
+          igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]').length, 0, '«No, dejarla» apuntó algo');
+          h = await pide('r4'); igual((h.querySelector('.mv-conf-z') || {}).textContent, 'Está programada en Edits: cancelarla aquí no la quita de allí.', 'la de un reel');
+          h.querySelector('[data-a2="cancelar"]').click(); await espera(450);
+          h = await pide('r2'); ok(!h.querySelector('.mv-conf-z'), 'la línea en una que no está programada');
+          h.querySelector('[data-mot]').value = 'Otra campaña';
+          clicCara('#movil .hoja [data-a2="cancelarpub"]');
+          await hasta(() => /Guardado/.test(avisoCara()), 15000, '«Guardado»');
+          const e = (await M._in.idbGet('boards', key)).slots.find(s => s.id === 'r2').estado;
+          igual([e && e.v, e && e.motivo], ['cancelado', 'Otra campaña'], 'el estado guardado');
+        } finally { await C.fin(); }
+      });
+      // the Mac: cancelling a Programada says it too
+      await hasta(() => M.status().key === key, 6000, 'su tablero');
+      M._in.openDetail('r3', 0);
+      const sel = await hasta(() => q('.detail .essel'), 3000, 'el selector');
+      sel.value = 'cancelado'; sel.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const t = await hasta(() => [...W.document.querySelectorAll('#mesa .toasts .toast')].find(x => /cancelada/.test(x.textContent)), 3000, 'el aviso');
+      ok(/: sale del feed\. Está programada en Zernio: cancelarla aquí no la quita de allí\. «Reactivar» la devuelve\.$/.test(t.textContent), 'el aviso del Mac: ' + t.textContent);
+    } finally { M._in.closeDetail(); }
+  });
+
+  prueba('YC5', 'Reprogramar desde el iPhone ya existía y sigue (punto 5 de «Mesa 6.0»): «Fecha y hora ›» abre su calendario y guarda en una sesión de cada tipo y en una reunión', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const T = ['foto', 'video', 'fotovideo', 'libre', 'reunion'];
+    for (const c of T) await taSes('ss-yc5' + c, { txt: 'YC5 ' + c, fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], clase: c });
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          for (const c of T) {
+            await irMovil('#ses/ss-yc5' + c, '#movil [data-a="sesfecha"]');
+            const b = W.document.querySelector('#movil [data-a="sesfecha"]'); ok(!b.disabled && /Fecha y hora/.test(b.textContent), 'sin «Fecha y hora» en ' + c);
+            b.click(); const h = await hojaCara('.selcal', 'su calendario en ' + c); ok(h, 'sin calendario en ' + c);
+            const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); ok(vl, 'sin velo'); vl.click(); await espera(400);
+            ok((await xfAplica({ slot: 'ss-yc5' + c, campo: 'sesInicio', valor: { fecha: `${MES}-20`, hora: '11:30' }, visto: { fecha: `${MES}-12`, hora: '10:00' } })).ok, 'no se movió ' + c);
+            const r = await M._in.idbGet('tareas', 'ss-yc5' + c); igual([r.fecha, r.hora], [`${MES}-20`, '11:30'], 'lo guardado de ' + c);
+          }
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

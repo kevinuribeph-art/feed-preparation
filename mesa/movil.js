@@ -460,6 +460,8 @@
 #movil .hoja .mv-conf-t{text-align:center;margin-top:8px}
 #movil .hoja .ex.mv-conf-x{text-align:center;margin:6px 8px 18px}
 #movil .botones.mv-conf{grid-template-columns:minmax(0,1fr)}
+#movil .hoja textarea.mv-conf-mt::placeholder{color:var(--mute)}
+#movil .hoja .mv-conf-z{margin:12px 2px 0;color:var(--acc-ink);font-size:15px;line-height:1.35}
 #movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500;flex:none}
 #movil .mv-ses-sub{display:flex;align-items:center;gap:8px;padding:8px var(--pad) 0;color:var(--mute);font-size:15px}
 #movil .mv-ses-sub .ty svg{width:14px;height:14px;margin-right:4px}
@@ -2968,10 +2970,12 @@
       if (!b || b.disabled) return;
       const nv = b.dataset.v || null, x = l.find(y => (y.v || null) === nv);
       if (x && x.actual && nv !== 'cancelado') return cerrarHojas();
-      if (nv === 'cancelado') {   // D-082: el motivo, opcional
-        h.querySelectorAll('.estado-op').forEach(x => { const on = x === b; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); const ck = x.querySelector('.ck'); if (ck && !on) ck.remove(); if (on && !ck) x.insertAdjacentHTML('beforeend', `<span class="ck">${ic('check', 2.25)}</span>`); });
-        h.querySelector('[data-motivo]').hidden = false; h.querySelector('.pie .botones').innerHTML = `<button type="button" class="btn sua" data-a2="cancelar">Volver</button><button type="button" class="btn pri" data-a2="cancelarpub">Cancelarla</button>`;
-        const t = h.querySelector('[data-mot]'); t.focus(); return;
+      if (nv === 'cancelado') {   // D-082, D-461: the step of its reason (optional) is its question, without one more tap; the line of
+        // where it is programmed, from the core (only for a Programada). The keyboard, only if Kevin touches the reason
+        const av = (x && x.aviso) || '';
+        rehacerHoja(h, `<div class="asa" aria-hidden="true"></div><h2 class="mv-conf-t">¿Cancelar «${esc(p.nombre)}»?</h2><p class="ex mv-conf-x">${esc(p.fecha && p.fecha.dia ? campoFecha(p.fecha) : 'Sin fecha')}</p><div data-motivo><textarea class="mv-conf-mt" rows="2" maxlength="500" placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" data-mot>${esc(p.motivo || '')}</textarea></div>${av ? `<p class="mv-conf-z">${esc(av)}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="cancelarpub">Sí, cancelar</button><button type="button" class="btn sua" data-a2="cancelar">No, dejarla</button></div></div>`);
+        h.setAttribute('aria-label', 'Cancelar publicación'); const t = h.querySelector('h2'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+        return;
       }
       cerrarHojas(true); guardar({ key: v.key, slot: p.id, campo: 'estado', valor: { v: nv }, visto, nombre: p.nombre });
     });

@@ -4418,13 +4418,16 @@ ${TK_FUENTES}
     const c = cambiosIco(s, 'mk', B);
     return m || c ? `<span class="mks">${m}${c}</span>` : '';
   }
+  // cancelling a Programada doesn't take it from where it was programmed (D-461): Zernio, or Edits for a reel (by hand). The line, once,
+  // for the Mac's notice and the iPhone's question
+  const sigueProgTxt = (s, B = S) => s && estadoDe(s, B) === 'programado' ? `Está programada en ${isReel(s.type) ? 'Edits' : 'Zernio'}: cancelarla aquí no la quita de allí.` : '';
   function pickEstado(id, v) {               // from the post view
     if (locked) return;
-    const s = slot(id), why = setEstado(id, v);
+    const s = slot(id), prog = v === 'cancelado' ? sigueProgTxt(s) : '', why = setEstado(id, v);
     if (why) toast(cap(why) + '.');
     else {
       changed();
-      if (v === 'cancelado') toast(`${s.name} cancelada: sale del feed y no se sube ni se programa. «Reactivar» la devuelve.`, { ms: 6000 });
+      if (v === 'cancelado') toast(prog ? `${s.name} cancelada: sale del feed. ${prog} «Reactivar» la devuelve.` : `${s.name} cancelada: sale del feed y no se sube ni se programa. «Reactivar» la devuelve.`, { ms: prog ? 8000 : 6000 });
     }
     refreshDetail();
     const mi = !why && v === 'cancelado' && root.querySelector('.detail .esmot'); if (mi) mi.focus();   // its reason, if there is one (D-082)
@@ -9290,7 +9293,7 @@ ${TK_FUENTES}
     const a = estadoAuto(s), e = estadoDe(s), auto = !(s.estado && MANUAL.includes(s.estado.v)) || e !== s.estado.v;
     return [null, 'aprobado', 'noaprobado', 'programado', 'publicado', 'cancelado'].map(v => {
       const k = v || a, porque = porqueNoEstado(s, v);
-      return { v, k, txt: estTxt(k), ico: estIco(k, ' aria-hidden="true"'), ok: !porque, porque, actual: v == null ? auto : !auto && s.estado.v === v };
+      return { v, k, txt: estTxt(k), ico: estIco(k, ' aria-hidden="true"'), ok: !porque, porque, actual: v == null ? auto : !auto && s.estado.v === v, ...(v === 'cancelado' ? { aviso: sigueProgTxt(s) } : {}) };   // D-461
     });
   }
   function diasMovil(key) {   // the days a post of this board can move to (inBoard), as its cycles

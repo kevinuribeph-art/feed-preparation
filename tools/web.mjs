@@ -54,8 +54,27 @@
 //                                                     En pruebas NUNCA la clave real: una inventada (ZERNIO_PRUEBAS_CLAVE, que empieza
 //                                                     por «falsa-», o una nueva) y el Zernio simulado servidor/funciones/zernio-falso.ts,
 //                                                     que solo se despliega ahí
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+//   node tools/web.mjs avisos <pruebas|real> [--base=<url>] [--si]   los avisos del iPhone (lote 5 de «Mesa 6.0»): despliega
+//                                                     servidor/funciones/avisos.ts (sin JWT: la llaman la tarea con su llave y Zernio
+//                                                     con su firma), pone sus secretos (AVISOS_VAPID_PUBLICA, AVISOS_VAPID_PRIVADA,
+//                                                     AVISOS_ZERNIO_SECRETO, AVISOS_TIC, AVISOS_BASE, AVISOS_PRUEBAS) y la clave pública
+//                                                     en mesa.avisos_config. Las claves VAPID y los secretos se crean una sola vez y se
+//                                                     guardan en .env (AVISOS_PRUEBAS_… o AVISOS_REAL_…, permisos 600): las suscripciones
+//                                                     van atadas a la pública. En pruebas además servidor/avisos-pruebas.sql y el
+//                                                     servicio push simulado (push-falso.ts); --base, la dirección de la Mesa del iPhone
+//                                                     a la que llevan (por omisión, una copia en 127.0.0.1). En el real, sin --si solo
+//                                                     dice lo que haría. Antes, `mesa` con el esquema 7
+//   node tools/web.mjs avisos-tarea <pruebas|real> si|no [--si]   la pasada de cada minuto (servidor/avisos-tarea.sql): pg_cron y
+//                                                     pg_net, la dirección y la llave AVISOS_TIC en Vault (nunca la clave secreta del
+//                                                     proyecto) y la tarea `mesa-avisos`; «no» la quita. En el real, sin --si solo dice
+//                                                     lo que haría. Antes, `avisos`
+//   node tools/web.mjs avisos-zernio <pruebas|real> si|no [--si]   el aviso automático de Zernio a la función (post.failed y
+//                                                     post.partial, firmado con AVISOS_ZERNIO_SECRETO): lo da de alta o de baja por su
+//                                                     nombre, `mesa-avisos`. En pruebas, contra el Zernio simulado y la clave inventada
+//                                                     ZERNIO_PRUEBAS_CLAVE (la de `zernio pruebas`), nunca Zernio de verdad. En el real,
+//                                                     sin --si solo dice lo que haría. Antes, `avisos`
+import { readFileSync, existsSync, mkdirSync, writeFileSync, appendFileSync, chmodSync } from 'node:fs';
+import { randomBytes, generateKeyPairSync, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -65,7 +84,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 
 export class Fallo extends Error {}
 
-let ENV = null;
+let ENV = null, ENV_RUTA = null;
 function leerEnv() {
   if (ENV) return ENV;
   ENV = {};
@@ -73,6 +92,7 @@ function leerEnv() {
   for (let i = 0; i < 5; i++) {
     const f = join(d, '.env');
     if (existsSync(f)) {
+      ENV_RUTA = f;
       for (const l of readFileSync(f, 'utf8').split('\n')) {
         const m = l.match(/^\s*([A-Z0-9_]+)\s*=\s*["']?([^"'\s]+)["']?\s*$/);
         if (m) ENV[m[1]] = m[2];
@@ -84,8 +104,11 @@ function leerEnv() {
   return ENV;
 }
 export const clave = n => (process.env[n] || leerEnv()[n] || '').trim();
+// Leer .env otra vez (lo que otra orden acaba de guardar en él, p. ej. las claves de `avisos`): para las pruebas. No devuelve nada.
+export function releerEnv() { ENV = null; ENV_RUTA = null; leerEnv(); }
 
-const SECRETOS = () => ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_REAL_TOKEN', 'SUPABASE_PRUEBAS_SECRETA', 'SUPABASE_SECRETA', 'SMTP_CLAVE', 'ZERNIO_API_KEY', 'ZERNIO_PRUEBAS_CLAVE'].map(clave).filter(Boolean);
+const SECRETOS = () => ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_REAL_TOKEN', 'SUPABASE_PRUEBAS_SECRETA', 'SUPABASE_SECRETA', 'SMTP_CLAVE', 'ZERNIO_API_KEY', 'ZERNIO_PRUEBAS_CLAVE',
+  ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`))].map(clave).filter(Boolean);
 // El token de gestión de cada proyecto: el real puede tener el suyo (cada token, limitado a un proyecto).
 const tokenDe = ref => (ref && ref === clave('SUPABASE_REF') && clave('SUPABASE_REAL_TOKEN')) || clave('SUPABASE_ACCESS_TOKEN');
 // Toda salida pasa por aquí antes de recortarse (lección 121).
@@ -180,6 +203,61 @@ async function sqlDe(P, query) {
   const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query } });
   if (!r.ok || !Array.isArray(r.json)) throw new Fallo(`la consulta no entró (${r.status}): ${r.text}`);
   return r.json;
+}
+
+// Los avisos del iPhone (lote 5 de «Mesa 6.0»).
+const AVISOS_BASE_REAL = 'https://mesa.uribevisuals.studio/movil.html';    // adónde lleva un aviso (+ # + la ruta del iPhone)
+const AVISOS_BASE_PRUEBAS = 'http://127.0.0.1:8080/mesa/movil.html';       // una copia en este Mac (--base para otra)
+const AVISOS_WEBHOOK = 'mesa-avisos';                                       // el nombre del aviso automático en Zernio
+const preAvisos = cual => `AVISOS_${cual === 'real' ? 'REAL' : 'PRUEBAS'}_`;
+const LLAVE = /^[A-Za-z0-9_-]{32,128}$/;
+
+// Añade líneas a .env (nunca cambia ni quita una que ya está), con permisos 600, y las deja ya leídas. Nunca imprime un valor.
+function guardarEnv(pares) {
+  leerEnv();
+  if (!ENV_RUTA) throw new Fallo('no encuentro el .env del repo: créalo (permisos 600) antes de crear las claves de los avisos');
+  const ya = readFileSync(ENV_RUTA, 'utf8');
+  const lineas = Object.entries(pares).map(([k, v]) => {
+    if (!/^[A-Z0-9_]+$/.test(k) || !/^[A-Za-z0-9_-]+$/.test(v)) throw new Fallo('un valor raro para .env: paro');
+    if (new RegExp(`^\\s*${k}\\s*=`, 'm').test(ya)) throw new Fallo(`${k} ya está en .env: no se cambia`);
+    return `${k}=${v}`;
+  });
+  appendFileSync(ENV_RUTA, (ya.length && !ya.endsWith('\n') ? '\n' : '') + lineas.join('\n') + '\n', { mode: 0o600 });
+  chmodSync(ENV_RUTA, 0o600);
+  Object.assign(ENV, pares);
+}
+
+// Las claves de los avisos de un proyecto, de .env (o del entorno). Las que falten se crean una sola vez y se guardan en .env
+// (`crear`); sin `crear`, solo dice cuáles faltan. La pareja VAPID se comprueba firmando con una y verificando con la otra.
+function clavesAvisos(cual, crear) {
+  const pre = preAvisos(cual);
+  const k = { publica: clave(pre + 'VAPID_PUBLICA'), privada: clave(pre + 'VAPID_PRIVADA'), zernio: clave(pre + 'ZERNIO_SECRETO'), tic: clave(pre + 'TIC') };
+  if (!!k.publica !== !!k.privada)
+    throw new Fallo(`en .env está ${k.publica ? 'VAPID_PUBLICA' : 'VAPID_PRIVADA'} (${pre}…) sin su pareja: no se crean otras (las suscripciones van atadas a la pública); arréglalo a mano`);
+  const faltan = [...(k.publica ? [] : ['VAPID_PUBLICA', 'VAPID_PRIVADA']), ...(k.zernio ? [] : ['ZERNIO_SECRETO']), ...(k.tic ? [] : ['TIC'])].map(x => pre + x);
+  if (!crear) return { ...k, faltan, nuevas: [] };
+  const nuevas = {};
+  if (!k.publica) {
+    const j = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' });
+    k.publica = Buffer.concat([Buffer.from([4]), Buffer.from(j.x, 'base64url'), Buffer.from(j.y, 'base64url')]).toString('base64url');
+    k.privada = j.d;
+    nuevas[pre + 'VAPID_PUBLICA'] = k.publica; nuevas[pre + 'VAPID_PRIVADA'] = k.privada;
+  }
+  if (!k.zernio) nuevas[pre + 'ZERNIO_SECRETO'] = k.zernio = randomBytes(32).toString('hex');
+  if (!k.tic) nuevas[pre + 'TIC'] = k.tic = randomBytes(32).toString('base64url');
+  const pub = Buffer.from(k.publica.replace(/=+$/, ''), 'base64url');
+  if (!/^B[A-Za-z0-9_-]{86}$/.test(k.publica.replace(/=+$/, '')) || pub.length !== 65 || !/^[A-Za-z0-9_-]{43}$/.test(k.privada.replace(/=+$/, '')))
+    throw new Fallo(`${pre}VAPID_PUBLICA y ${pre}VAPID_PRIVADA no tienen forma (65 y 32 bytes en base64url)`);
+  const jwk = { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') };
+  let pareja = false;
+  try {
+    const m = randomBytes(32);
+    pareja = verify('sha256', m, createPublicKey({ key: jwk, format: 'jwk' }), sign('sha256', m, createPrivateKey({ key: { ...jwk, d: k.privada.replace(/=+$/, '') }, format: 'jwk' })));
+  } catch { pareja = false; }
+  if (!pareja) throw new Fallo(`${pre}VAPID_PUBLICA y ${pre}VAPID_PRIVADA no son pareja`);
+  if (!LLAVE.test(k.zernio) || !LLAVE.test(k.tic)) throw new Fallo(`${pre}ZERNIO_SECRETO y ${pre}TIC: de 32 a 128 letras, cifras, - o _`);
+  if (Object.keys(nuevas).length) guardarEnv(nuevas);
+  return { ...k, publica: k.publica.replace(/=+$/, ''), privada: k.privada.replace(/=+$/, ''), faltan: [], nuevas: Object.keys(nuevas) };
 }
 
 // El correo de Kevin (el único dueño) para el «Responder a» de la bienvenida; con ninguno o varios, sin «Responder a».
@@ -448,6 +526,137 @@ const ORDENES = {
     return { proyecto: P.ref, funcion: 'zernio desplegada', ...(cual === 'pruebas' ? { simulado: 'zernio-falso desplegada' } : {}),
       secretos: { ZERNIO_API_KEY: cual === 'real' ? 'la de .env (no se enseña)' : 'inventada (no se enseña)', ZERNIO_BASE: base },
       sin_sesion: rechazada ? 'rechazada' : `contestó ${r && r.status}: mírala` };
+  },
+  // Los avisos del iPhone (lote 5): la función `avisos`, sus secretos y la clave pública en el servidor. Los secretos van antes que la
+  // función, para que la desplegada ya los lea. Ninguno se imprime (tapar() los conoce).
+  async avisos(cual, ...op) {
+    const P = proyecto(cual);
+    const valor = k => { const x = op.find(o => o.startsWith(k + '=')); return x === undefined ? null : x.slice(k.length + 1).trim(); };
+    if (op.some(x => x !== '--si' && !x.startsWith('--base='))) throw new Fallo('di «--base=<url>», «--si» o nada');
+    if (cual === 'real') {
+      if (P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+      if (valor('--base') !== null) throw new Fallo('en el real, los avisos llevan a la Mesa de siempre: sin --base');
+    } else if (P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no se despliega ahí el servicio simulado');
+    const base = cual === 'real' ? AVISOS_BASE_REAL : (valor('--base') || AVISOS_BASE_PRUEBAS);
+    if (!/^(https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[^\s#?"'<>]*|http:\/\/(127\.0\.0\.1|localhost):\d+\/[^\s#?"'<>]*)$/.test(base))
+      throw new Fallo('--base: la dirección de movil.html, https (o http en 127.0.0.1 / localhost), sin # ni ?');
+    const k0 = clavesAvisos(cual, false);   // una pareja VAPID a medias en .env se ve aquí, antes de pedir nada
+    if (cual === 'real' && !op.includes('--si')) {
+      const k = k0;
+      return { proyecto: P.ref, haria: [
+        'comprobar que el real tiene mesa.sql con el esquema 7 y no tiene mesa.avisos_pruebas',
+        k.faltan.length ? `crear y guardar en .env ${k.faltan.join(', ')} (una sola vez)` : 'usar las claves de .env (ya están todas)',
+        `poner los secretos AVISOS_VAPID_PUBLICA, AVISOS_VAPID_PRIVADA, AVISOS_ZERNIO_SECRETO, AVISOS_TIC, AVISOS_BASE (${base}) y AVISOS_PRUEBAS=0`,
+        'poner la clave pública en mesa.avisos_config', 'desplegar servidor/funciones/avisos.ts sin JWT (el servicio simulado, nunca)',
+        'comprobar que …/avisos/tic sin la llave contesta 401'], siguiente: 'repite con --si (con el OK de Kevin)' };
+    }
+    const [e] = await sqlDe(P, `select to_regclass('mesa.avisos_config') is not null as hay, to_regclass('mesa.avisos_pruebas') is not null as pruebas`);
+    if (!e || !e.hay) throw new Fallo(`antes, node tools/web.mjs mesa ${cual}${cual === 'real' ? ' --si' : ''}: hace falta mesa.sql con el esquema 7`);
+    if (cual === 'real' && e.pruebas) throw new Fallo('el real tiene mesa.avisos_pruebas (es solo de pruebas: abre endpoints que no son de Apple): no sigo');
+    const k = clavesAvisos(cual, true);
+    const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: [
+      { name: 'AVISOS_VAPID_PUBLICA', value: k.publica }, { name: 'AVISOS_VAPID_PRIVADA', value: k.privada },
+      { name: 'AVISOS_ZERNIO_SECRETO', value: k.zernio }, { name: 'AVISOS_TIC', value: k.tic }, { name: 'AVISOS_BASE', value: base },
+      { name: 'AVISOS_PRUEBAS', value: cual === 'pruebas' ? '1' : '0' }] });
+    if (!s.ok) throw new Fallo(`los secretos no entraron (${s.status}): ${s.text}`);
+    if (cual === 'pruebas') {
+      const q = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: readFileSync(join(AQUI, '..', 'servidor', 'avisos-pruebas.sql'), 'utf8') } });
+      if (!q.ok) throw new Fallo(`avisos-pruebas.sql no entró (${q.status}): ${q.text}`);
+      const prefijo = `${P.url}/functions/v1/push-falso/`;
+      if (!/^https:\/\/[a-z0-9]{10,40}\.supabase\.co\/functions\/v1\/push-falso\/$/.test(prefijo)) throw new Fallo('la dirección del proyecto es rara: paro');
+      await sqlDe(P, `insert into mesa.avisos_pruebas (id, prefijo) values (true, '${prefijo}') on conflict (id) do update set prefijo = excluded.prefijo returning id`);
+    }
+    const [c] = await sqlDe(P, `with a as (select vapid_publica from mesa.avisos_config where id)
+      update mesa.avisos_config set vapid_publica = '${k.publica}', puesta = now() where id returning (select vapid_publica from a) as antes`);
+    if (cual === 'pruebas') await desplegar(P, 'push-falso', false);   // el simulado, solo aquí
+    await desplegar(P, 'avisos', false);
+    // Sin la llave, la función contesta 401 (`llave`). Recién desplegada puede tardar unos segundos.
+    let r = null;
+    for (let i = 0; i < 15; i++) {
+      if (i) await new Promise(f => setTimeout(f, 2000));
+      r = await pedir(`${P.url}/functions/v1/avisos/tic`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: {} });
+      if (r.status === 401 && r.json && r.json.error && r.json.error.codigo === 'llave') break;
+    }
+    return { proyecto: P.ref, funcion: 'avisos desplegada (sin JWT)', ...(cual === 'pruebas' ? { simulado: 'push-falso desplegada', pruebas: 'avisos-pruebas.sql aplicado' } : {}),
+      secretos: { AVISOS_VAPID_PUBLICA: 'sí', AVISOS_VAPID_PRIVADA: 'sí (no se enseña)', AVISOS_ZERNIO_SECRETO: 'sí (no se enseña)', AVISOS_TIC: 'sí (no se enseña)',
+        AVISOS_BASE: base, AVISOS_PRUEBAS: cual === 'pruebas' ? '1' : '0' },
+      env: k.nuevas.length ? `nuevas en .env: ${k.nuevas.join(', ')}` : 'las de .env, sin cambios',
+      clave_publica: c && c.antes && c.antes !== k.publica ? 'CAMBIÓ: cada aparato tiene que poner los avisos otra vez' : 'puesta',
+      sin_llave: r && r.status === 401 ? 'rechazada (401)' : `contestó ${r && r.status}: mírala` };
+  },
+  // La pasada de cada minuto (servidor/avisos-tarea.sql). La llave (AVISOS_TIC de .env) solo va en el SQL que se manda, a Vault.
+  async 'avisos-tarea'(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'si' || x === 'no');
+    if (!que || op.some(x => x !== que && x !== '--si')) throw new Fallo('di «si» o «no»');
+    if (cual === 'real' && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (cual === 'pruebas' && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const url = `${P.url}/functions/v1/avisos/tic`, llave = clave(preAvisos(cual) + 'TIC');
+    if (que === 'si' && !LLAVE.test(llave)) throw new Fallo(`falta ${preAvisos(cual)}TIC en .env: antes, node tools/web.mjs avisos ${cual}`);
+    if (cual === 'real' && !op.includes('--si')) {
+      return { proyecto: P.ref, haria: que === 'si'
+        ? ['encender pg_cron y pg_net si no lo están', `guardar en Vault mesa_avisos_url (${url}) y mesa_avisos_tic (${preAvisos(cual)}TIC)`, 'programar la tarea mesa-avisos cada minuto']
+        : ['quitar la tarea mesa-avisos y sus dos secretos de Vault', 'apagar pg_cron y pg_net solo si los encendió «si» y nada más los usa'],
+        siguiente: 'repite con --si (con el OK de Kevin)' };
+    }
+    let sql = readFileSync(join(AQUI, '..', 'servidor', 'avisos-tarea.sql'), 'utf8');
+    for (const [marca, v] of [['__AVISOS_ACCION__', que], ['__AVISOS_URL__', que === 'si' ? url : ''], ['__AVISOS_LLAVE__', que === 'si' ? llave : '']]) {
+      if (sql.split(`'${marca}'`).length !== 2) throw new Fallo(`servidor/avisos-tarea.sql: la marca ${marca}, una vez`);
+      if (!/^[A-Za-z0-9_:/.-]*$/.test(v)) throw new Fallo('un valor raro para la tarea: paro');
+      sql = sql.split(`'${marca}'`).join(`'${v}'`);
+    }
+    const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: sql } });
+    if (!r.ok) throw new Fallo(`la tarea no entró (${r.status}): ${r.text}`);
+    // Cómo quedó: solo nombres (nunca un valor de Vault).
+    const [x] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
+      (select count(*) from vault.secrets where name in ('mesa_avisos_url', 'mesa_avisos_tic'))::int as en_vault`);   // un nombre con «secret» saldría tapado
+    const t = x.cron ? (await sqlDe(P, `select jobname, schedule, active from cron.job where jobname = 'mesa-avisos'`))[0] : null;
+    return { proyecto: P.ref, tarea: t ? `${t.jobname} («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
+      extensiones: { pg_cron: x.cron ? 'encendida' : 'apagada', pg_net: x.net ? 'encendida' : 'apagada' }, vault: `${x.en_vault} de 2 secretos de la tarea` };
+  },
+  // El aviso automático de Zernio a la función (§4). Se quitan los de antes con el mismo nombre y, con «si», se da de alta uno nuevo
+  // (Zernio no enseña el secreto de uno ya puesto: así siempre lleva el de .env).
+  async 'avisos-zernio'(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'si' || x === 'no');
+    if (!que || op.some(x => x !== que && x !== '--si')) throw new Fallo('di «si» o «no»');
+    const pre = preAvisos(cual), secreto = clave(pre + 'ZERNIO_SECRETO'), url = `${P.url}/functions/v1/avisos/zernio`;
+    const EVENTOS = ['post.failed', 'post.partial'];
+    if (que === 'si' && !LLAVE.test(secreto)) throw new Fallo(`falta ${pre}ZERNIO_SECRETO en .env: antes, node tools/web.mjs avisos ${cual}`);
+    let k, base;
+    if (cual === 'real') {
+      if (P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+      if (!op.includes('--si')) {
+        return { proyecto: P.ref, haria: [`en Zernio (${ZERNIO_REAL}), quitar los avisos automáticos llamados «${AVISOS_WEBHOOK}»`,
+          ...(que === 'si' ? [`dar de alta «${AVISOS_WEBHOOK}»: ${url}, ${EVENTOS.join(' y ')}, firmado con ${pre}ZERNIO_SECRETO`] : [])],
+          siguiente: 'repite con --si (con el OK de Kevin)' };
+      }
+      k = clave('ZERNIO_API_KEY');
+      if (!k) throw new Fallo('falta ZERNIO_API_KEY en .env');
+      if (CLAVE_FALSA.test(k)) throw new Fallo('ZERNIO_API_KEY es una clave inventada de pruebas: no va al real');
+      base = ZERNIO_REAL;
+    } else {
+      if (P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+      k = clave('ZERNIO_PRUEBAS_CLAVE');
+      if (!CLAVE_FALSA.test(k)) throw new Fallo('en pruebas, la clave inventada ZERNIO_PRUEBAS_CLAVE («falsa-…», con la que se desplegó `zernio pruebas`): nunca Zernio de verdad');
+      base = `${P.url}/functions/v1/zernio-falso`;
+    }
+    const sin = t => tapar(t).split(k).join('[clave]');
+    const z = (method, ruta, body) => pedir(base + ruta, { method, headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body });
+    const l = await z('GET', '/webhooks/settings');
+    if (!l.ok) throw new Fallo(sin(`Zernio no dio sus avisos automáticos (${l.status}): ${l.text}`));
+    const lista = Array.isArray(l.json) ? l.json : (l.json && (l.json.webhooks || l.json.data)) || [];
+    const mios = lista.filter(w => w && w.name === AVISOS_WEBHOOK);
+    for (const w of mios) {
+      const id = String(w._id || w.id || '');
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Fallo('un aviso automático con un id raro: paro');
+      const d = await z('DELETE', `/webhooks/settings?id=${encodeURIComponent(id)}`);
+      if (!d.ok) throw new Fallo(sin(`no se pudo quitar el de antes (${d.status}): ${d.text}`));
+    }
+    if (que === 'si') {
+      const a = await z('POST', '/webhooks/settings', { name: AVISOS_WEBHOOK, url, events: EVENTOS, secret: secreto });
+      if (!a.ok) throw new Fallo(sin(`Zernio no lo dio de alta (${a.status}): ${a.text}`));
+    }
+    return { proyecto: P.ref, zernio: cual === 'real' ? ZERNIO_REAL : 'el simulado (zernio-falso)', quitados: mios.length,
+      alta: que === 'si' ? { nombre: AVISOS_WEBHOOK, url, eventos: EVENTOS, firma: `${pre}ZERNIO_SECRETO (no se enseña)` } : 'ninguna' };
   },
   // Las claves heredadas de Supabase (S10, D-280): las claves anon y service_role (JWT) y el secreto JWT viejo (HS256) que las
   // firma. Sin op, enseña cómo están (nunca un valor). `apagar` apaga anon y service_role (se puede deshacer con `encender`);

@@ -4,7 +4,7 @@
 // hace: aprobar, pedir cambios con motivo y comentar.
 (function portal() {
   'use strict';
-  const V = '1.17';   // 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
+  const V = '1.18';   // 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
   const app = document.getElementById('app');
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* */ }   // el feed se coloca solo en su mes: al recargar, el navegador no lo mueve a donde estaba
   const CFG = window.PORTAL_CONFIG || {};
@@ -75,6 +75,8 @@
   let S = null;
   try { S = window.Supa.crear({ url: CFG.url, publica: CFG.publica, clave: 'portal-sesion' }); } catch (e) { S = null; }
   const POR = 'Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.';   // D-266
+  const SOLO = 'Solo puedes mirar.';   // donde no hay botones apagados con su línea (D-450)
+  const casilla = () => h('span', { class: 'tog-c', 'aria-hidden': 'true' }, ico('check'));   // «Sobre la diapositiva N»: vacía apagado, con su visto encendido (D-450)
   const st = { observa: new Set(), todoMira: false, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
 
   async function cargarClientes() {
@@ -575,7 +577,7 @@
     out.push(t.slice(i)); return out.filter(x => x !== '');
   }
   function texto(t) {
-    const L = String(t || '').split('\n'); while (L.length && !L[L.length - 1].trim()) L.pop();
+    const L = String(t || '').split('\n'); while (L.length && /^\s*(?:-|\d{1,3}\.|\[[ xX]?\])?\s*$/.test(L[L.length - 1])) L.pop();   // al final, una línea de lista sin nada («2.»): no se pinta (D-451)
     return h('div', { class: 'es-tx' }, L.map(l => {
       if (l.trim() === '\u2E3B') return h('hr', { class: 'es-sep' });
       const m = MARCA.exec(l); if (!m) return h('p', { class: l ? null : 'vacia' }, conEnlaces(l));
@@ -602,10 +604,10 @@
       : texto(a.texto));
     const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id); return l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
     const caja = h('div', { class: 'es-hilo' }, hilo());
-    const mira = soloMira(), k = 'portal-borrador-s-' + id;
-    const ta = h('textarea', { rows: '1', placeholder: mira ? 'Solo mirar: aquí no se comenta' : 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000', disabled: mira, title: mira ? POR : null });
+    const mira = soloMira(), k = 'portal-borrador-s-' + id;   // la cuenta que solo mira: ni la caja ni su botón, una línea (D-450)
+    const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
     if (!mira) ta.value = lsGet(k) || '';
-    const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: mira || !ta.value.trim(), title: mira ? POR : null }, ico('send'));
+    const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
     const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
     ta.addEventListener('input', () => { if (mira) return; lsSet(k, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
     env.addEventListener('click', async () => {
@@ -622,7 +624,7 @@
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
       h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x) !== String(x.nombre || '').trim() ? nomSes(x) : '', tramoSes(x)].filter(Boolean).join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
-      h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
+      h('div', { class: 'es-pie' }, mira ? h('p', { class: 'mira', text: SOLO }) : [h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err]));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
     document.body.append(velo, dlg);
     const xb = dlg.querySelector('.plan-x'); (xb.offsetParent ? xb : dlg.querySelector('#h-hs')).focus({ preventScroll: true });
@@ -874,12 +876,12 @@
       ...aprs.filter(a => a.decision === 'cambios').map(a => ({ t: a.hora, el: h('li', { class: 'cm dec' }, h('span', { class: 'q' }, h('b', { text: a.autor_nombre }), cuando(a.hora) + ' · pidió cambios' + (a.version !== p.version ? ' · de una versión anterior' : '')),
         a.diapositiva ? h('span', { class: 'sl', text: 'Diapositiva ' + a.diapositiva }) : null, h('p', { text: a.motivo })) })),
     ].sort((x, y) => x.t.localeCompare(y.t)).map(x => x.el));
+    if (!escr && soloMira()) escr = h('div', { class: 'escr' }, h('p', { class: 'mira', text: SOLO }));   // ni la caja, ni su botón, ni «Sobre la diapositiva»: una línea (D-450)
     if (!escr) {
-      const mira = soloMira();   // la cuenta que solo mira: el campo y el botón, apagados en su sitio (D-266)
-      const ta = h('textarea', { rows: '1', placeholder: mira ? 'Solo mirar: aquí no se comenta' : 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000', disabled: mira, title: mira ? POR : null });
-      if (!mira) ta.value = borrador(p.pid);
-      const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: mira || !ta.value.trim(), title: mira ? POR : null }, ico('send'));
-      const tog = h('button', { type: 'button', class: 'tog', 'aria-pressed': 'false', hidden: true }, ico('check'), h('span'));
+      const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
+      ta.value = borrador(p.pid);
+      const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
+      const tog = h('button', { type: 'button', class: 'tog', 'aria-pressed': 'false', hidden: true }, casilla(), h('span'));
       const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
       ta.addEventListener('input', () => { if (soloMira()) return; lsSet('portal-borrador-' + p.pid, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
       tog.addEventListener('click', () => { const v = tog.getAttribute('aria-pressed') !== 'true'; tog.setAttribute('aria-pressed', String(v)); if (st.abierta) st.abierta.tog = v; });
@@ -896,14 +898,14 @@
       escr = h('div', { class: 'escr' }, tog, h('div', { class: 'fila' }, ta, env), err);
     }
     const tog = escr.querySelector('.tog'), nImg = p.imagenes.length;
-    tog.hidden = nImg < 2; tog.lastChild.textContent = 'Sobre la diapositiva ' + A.slide;
-    if (nueva || otraVersion) tog.setAttribute('aria-pressed', 'false');
+    if (tog) { tog.hidden = nImg < 2; tog.lastChild.textContent = 'Sobre la diapositiva ' + A.slide; if (nueva || otraVersion) tog.setAttribute('aria-pressed', 'false'); }
     const cambiado = ultimaMia && ultimaMia.version !== p.version;
     const cab = h('div', { class: 'dl-h' }, h('h2', { id: 'h-pub', text: p.nombre }), h('p', { text: fechaPub(p) }), pildora(p, ultimaMia));
     const aviso = otraVersion ? h('p', { class: 'cambio', role: 'status' }, ico('hist'), 'Kevin acaba de cambiarla: esto es lo nuevo.')
       : cambiado ? h('p', { class: 'cambio' }, ico('hist'), 'Ha cambiado después de tu última decisión: míralo otra vez.') : null;
     const lista = coms.length || aprs.some(a => a.decision === 'cambios') ? hilo : h('p', { class: 'vacio', text: soloMira() ? 'Aún no hay comentarios.' : 'Aún no hay comentarios. Si algo no te encaja, dilo aquí.' });
     const acc = acciones(p, ultimaMia), dl0 = hoja.querySelector('.dl');
+    escr.hidden = !!acc.querySelector('.por');   // una sola frase de «solo mirar»: la de los botones apagados (D-266), si la hay (D-450)
     A.version = p.version;
     // la proporción de la foto (la de la primera, entre 9:16 y 1,91:1, como Instagram): la ventana la sigue (portal.css)
     const im0 = p.imagenes[0], prop = im0 && im0.an > 0 && im0.al > 0 ? Math.min(1.91, Math.max(0.5625, im0.an / im0.al)) : 0.8;
@@ -971,7 +973,7 @@
     const clave = 'portal-motivo-' + p.pid, origen = document.activeElement;
     const ta = h('textarea', { 'aria-label': 'Qué cambiarías', maxlength: '2000' }), enviar = h('button', { type: 'button', class: 'btn p', text: 'Enviar' });
     ta.value = lsGet(clave) || ''; enviar.disabled = !ta.value.trim();
-    const tog = p.imagenes.length > 1 ? h('button', { type: 'button', class: 'tog', 'aria-pressed': String(st.abierta.slide > 1) }, ico('check'), 'Sobre la diapositiva ' + st.abierta.slide) : null;
+    const tog = p.imagenes.length > 1 ? h('button', { type: 'button', class: 'tog', 'aria-pressed': String(st.abierta.slide > 1) }, casilla(), 'Sobre la diapositiva ' + st.abierta.slide) : null;
     if (tog) tog.addEventListener('click', () => tog.setAttribute('aria-pressed', String(tog.getAttribute('aria-pressed') !== 'true')));
     ta.addEventListener('input', () => { enviar.disabled = !ta.value.trim(); lsSet(clave, ta.value); });
     const velo = h('div', { class: 'velo alto' });

@@ -1,4 +1,4 @@
-// Escritura — Mesa de trabajo · v1.4 (D-202, D-203, D-283, D-286)
+// Escritura — Mesa de trabajo · v1.6 (D-202, D-203, D-283, D-286, D-401, D-402, D-451, D-453)
 // Quick writing in the personal page's free texts: a note, a task's «Detalles» and a session's texts (never a task's title,
 // a caption, a context, the editor's texts nor any other field). Marks at the start of a line (after its indent of 0, 2,
 // 4… spaces) and followed by a space: «- » a bullet, «1. » a numbered line (1 to 3 digits), «[] » or «[ ] » a checkbox and
@@ -6,14 +6,14 @@
 // MESA.personal.tareas() read the same as before. The marks are drawn as they are written (L1: the browser's highlighted
 // ranges hide or grey them and a layer draws the bullet and the checkbox over them; without that API, the marks only in grey,
 // L2) and when read (html()). The «/» menu (M2) at the start of a line offers what is worth it in that field (D-201).
-//   M.escritura: version · activar(el, o) → ctl · html(txt, o) · alternar(txt, ln) · lineas(txt) · marca(linea) ·
+//   M.escritura: version · activar(el, o) → ctl · rehacer(el) · vacio(txt) · visibles(txt) · html(txt, o) · alternar(txt, ln) · lineas(txt) · marca(linea) ·
 //   fechaTxt(iso) · menuAbierto() · cerrarMenu()
 // If this file doesn't load, the fields work as before: plain text, the browser's keys.
 (function escrituraBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.5';   // 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
+  const VERSION = '1.6';   // 1.6: at the end, an empty list line («2.») isn't drawn when read (D-451); rehacer(el), the box WebKit paints the marks in (D-453). 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
   if (M.escritura && M.escritura._off) { try { M.escritura._off(); } catch (e) { /* */ } }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,12 +64,22 @@
     for (const [a, u] of urls(s)) { h += esc(s.slice(i, a)) + (vivos ? `<a class="pp-ea" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>` : `<span class="pp-ea">${esc(u)}</span>`); i = a + u.length; }
     return h + esc(s.slice(i));
   }
+  // a line at the end that says nothing: blank, or only a list's mark («2.», «-», «[]»; saved, its space is gone) (D-451)
+  const FINVACIA = /^\s*(?:-|\d{1,3}\.|\[[ xX]?\])?\s*$/;
+  const visibles = txt => { const L = lineas(txt); let n = L.length; while (n && FINVACIA.test(L[n - 1].t)) n--; L.length = n; return L; };   // its lines as read
+  const vacio = txt => !visibles(txt).length;   // nothing to read: blank, or only empty list lines («2.»)
   // to read: one line each; the marks drawn over their own text (the same width as when written), the line's text hangs after
   // its mark. o.casillas: 'si' (a click marks them, data-ln), 'no' (drawn only: the small post-it), 'vineta' (as bullets: what
   // the client would see); o.enlaces: links that open (in another tab)
   function html(txt, o = {}) {
     const cas = o.casillas || 'si', L = lineas(txt);
-    if (L.length === 1 && !L[0].t) return '';
+    let n = L.length; while (n && FINVACIA.test(L[n - 1].t)) n--;   // at the end, a list line with nothing in it («2.»): not drawn (D-451)
+    // o.cola 'hueco': what is read and then written in the same place (a card, a session's sheet) keeps that end's room, not drawn,
+    // so nothing moves going from reading to writing (D-213, D-451)
+    // (a text that ends in «\n»: written, that last empty line takes no room)
+    const nc = L.length - n - (String(txt == null ? '' : txt).endsWith('\n') ? 1 : 0), cola = o.cola === 'hueco' && nc > 0 ? '<div class="pp-el pp-ecola" aria-hidden="true"><br></div>'.repeat(nc) : '';
+    L.length = n;
+    if (!L.length || (L.length === 1 && !L[0].t)) return '';   // nothing to read: empty, as it was (its «Vacío», its grey «Detalles»)
     return L.map((l, i) => {
       const p = l.m;
       if (l.se) return '<div class="pp-el se" role="separator"></div>';
@@ -81,7 +91,7 @@
       else mk = `<span class="pp-em ca${p.hecha ? ' on' : ''}"${cas === 'si' ? ` role="checkbox" aria-checked="${p.hecha}" tabindex="0" data-ln="${i}" aria-label="${p.hecha ? 'Hecha' : 'Sin hacer'}"` : ' aria-hidden="true"'}><span class="pp-emk">${esc(p.k)}</span> </span>`;
       const hecha = p.tipo === 'ca' && p.hecha && cas !== 'vineta';
       return `<div class="pp-el ${p.tipo}${hecha ? ' hecha' : ''}">${ind}${mk}<span class="pp-et">${rest ? conEnlaces(rest, o.enlaces) : '<br>'}</span></div>`;
-    }).join('');
+    }).join('') + cola;
   }
   // a checkbox marked or unmarked: «[] » ↔ «[x] » on line ln; null if that line has none
   function alternar(txt, ln) {
@@ -264,6 +274,18 @@
   // the field's own background, for the veil of L2
   function fondo(el) { for (let x = el; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c; } return ''; }
 
+  // WebKit: a field that was read with a block per line and now holds its text (the same node, D-223) keeps an anonymous box in
+  // which it never paints the highlights: the marks show, the numbers lose their terracotta (D-453). Its box made again once,
+  // before it is written in: another display of the same size and back (never «none»: what scrolls around it would go to the
+  // top), with every scroll around it as it was; never while it has the focus
+  function rehacer(el) {
+    if (!el || !el.isConnected || document.activeElement === el || el.firstElementChild) return;
+    const sc = []; for (let x = el; x && x.nodeType === 1; x = x.parentElement) if (x.scrollTop || x.scrollLeft) sc.push([x, x.scrollTop, x.scrollLeft]);
+    const d = el.style.display; el.style.display = getComputedStyle(el).display === 'flow-root' ? 'block' : 'flow-root'; void el.offsetHeight;
+    el.style.display = d; void el.offsetHeight;
+    for (const [x, t, l] of sc) { if (x.scrollTop !== t) x.scrollTop = t; if (x.scrollLeft !== l) x.scrollLeft = l; }
+  }
+
   // ---------- turning a field on ----------
   // o: { subtareas: true (a task's «Detalles»: «[] » becomes a subtask), comandos: () => ['sesion', …], desc: {k: text},
   //      alComando(k, ctx), alCasilla({txt, hecha, deshacer}), alPegarCasillas([{txt, hecha}]) }
@@ -272,6 +294,7 @@
     const ctl = { el, o, propio: 0, conv: null, cmd: null, menu: null, res: null, rq: 0, L: [], barra: -1, borrada: null, comp: false, compBarra: -1 };
     const c = ctl.capa = document.createElement('div'); c.className = 'pp-ecapa'; c.setAttribute('aria-hidden', 'true');
     el.after(c);
+    rehacer(el);
     const cs = getComputedStyle(el); c.style.fontSize = cs.fontSize; c.style.color = cs.color;   // its drawings measure and colour as its text
     if (!conRes()) { const f = fondo(el); if (f) c.style.setProperty('--pp-efondo', f); }
     ctl.on = [
@@ -779,7 +802,7 @@
   estilo();
 
   M.escritura = {
-    version: VERSION, activar, html, alternar, lineas, marca, fechaTxt, urls, enCampo,
+    version: VERSION, activar, rehacer, vacio, visibles, html, alternar, lineas, marca, fechaTxt, urls, enCampo,
     menuAbierto: () => !!(MENU && MENU.menu && !MENU.menu.el.hidden),
     menuDe: el => !!(MENU && MENU.el === el && MENU.menu && !MENU.menu.el.hidden),
     cerrarMenu: () => cerrarMenu(),

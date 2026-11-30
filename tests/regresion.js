@@ -31356,7 +31356,7 @@
     const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
     await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
     const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
-    igual(d.v, 30, 'la versión del archivo');
+    igual(d.v, 31, 'la versión del archivo');   // al día a propósito: v31 desde la 4.77 (D-471)
     igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
     await M._test.mesBorrarTodo();
     let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));
@@ -31366,8 +31366,8 @@
     const v29 = JSON.parse(JSON.stringify(d)); v29.v = 29; v29.meses.forEach(m => { if (m.resumen) delete m.resumen.cifras.seguidores; });
     x = await M.importData(v29, { confirm: false }); ok(x && x.ok && x.meses === 1, 'un v29 no se importa: ' + json(x));
     ok(!('seguidores' in (await M._in.idbGet('meses', CLIENTE + '|2026-10')).resumen.cifras), 'un v29 trae seguidores');
-    const v31 = JSON.parse(JSON.stringify(d)); v31.v = 31;
-    x = await M.importData(v31, { confirm: false }); ok(x && x.error && /más nueva/.test(x.error), 'un v31 se importa: ' + json(x));
+    const vMas = JSON.parse(JSON.stringify(d)); vMas.v = V_ARCHIVO + 1;   // al día a propósito: el siguiente al de hoy (v31 desde la 4.77, D-471)
+    x = await M.importData(vMas, { confirm: false }); ok(x && x.error && /más nueva/.test(x.error), 'un archivo más nuevo se importa: ' + json(x));
     igual((await infAbrir(34)).error, 'VersionError', 'una pestaña con IndexedDB 34 (la 4.72) abre la base de datos');
     await M._test.mesBorrarTodo();
   });

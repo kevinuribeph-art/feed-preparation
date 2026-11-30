@@ -1039,8 +1039,10 @@ create table if not exists mesa.avisos_aparatos (
   ultimo_ok   timestamptz,                                                  -- el último aviso que el servicio aceptó
   fallos      integer not null default 0 check (fallos >= 0),               -- errores seguidos del servicio (no 404/410)
   activo      boolean not null default true,                                -- un 404/410 lo apaga; darlo de alta otra vez, lo enciende
-  probar      timestamptz                                                   -- un «Probar aviso» en cola (mesa_avisos_probar)
+  probar      timestamptz,                                                  -- un «Probar aviso» en cola (mesa_avisos_probar)
+  sesion      uuid                                                          -- la sesión con que se dio de alta: cerrada, no recibe
 );
+alter table mesa.avisos_aparatos add column if not exists sesion uuid;   -- (revisión de seguridad del lote 5, M1)
 create table if not exists mesa.avisos_lista (
   id          boolean primary key default true check (id),
   valor       jsonb not null,
@@ -1222,7 +1224,9 @@ create or replace function mesa.avisos_destinos() returns jsonb
   select coalesce(jsonb_agg(jsonb_build_object('endpoint', a.endpoint, 'p256dh', a.p256dh, 'auth', a.auth,
            'probar', a.probar is not null and a.probar > now() - interval '15 minutes') order by a.creado), '[]'::jsonb)
     from mesa.avisos_aparatos a left join mesa.dispositivos d on d.dispositivo = a.dispositivo
-   where a.activo and d.rechazado is null;
+   where a.activo and d.rechazado is null
+     -- y con la sesión con que se dio de alta aún abierta (D-298): «No lo reconozco», el rescate o una contraseña nueva lo apagan solos
+     and exists (select 1 from auth.sessions s where s.id = a.sesion and (s.not_after is null or s.not_after > now()));
 $$;
 
 revoke all on function mesa.hora_ok(text), mesa.zona_ok(text), mesa.dia_de(text, text), mesa.avisos_endpoint_ok(text),
@@ -1265,10 +1269,10 @@ begin
     return mesa.rechazar(v_fn, v_yo, mesa.rechazo('tope', 413, 'como mucho 20 aparatos con avisos: quita alguno', jsonb_build_object('tope', 'aparatos', 'maximo', 20)));
   end if;
   v_nuevo := not exists (select 1 from mesa.avisos_aparatos x where x.endpoint = v_e);
-  insert into mesa.avisos_aparatos (endpoint, dispositivo, p256dh, auth)
-  values (v_e, v_yo, v_k, v_a)
+  insert into mesa.avisos_aparatos (endpoint, dispositivo, p256dh, auth, sesion)
+  values (v_e, v_yo, v_k, v_a, ((select auth.jwt()) ->> 'session_id')::uuid)
   on conflict on constraint avisos_aparatos_pkey do update
-    set dispositivo = excluded.dispositivo, p256dh = excluded.p256dh, auth = excluded.auth, puesto = now(), activo = true, fallos = 0;
+    set dispositivo = excluded.dispositivo, p256dh = excluded.p256dh, auth = excluded.auth, sesion = excluded.sesion, puesto = now(), activo = true, fallos = 0;
   if v_nuevo then perform mesa.apuntar('avisos_aparato', v_yo, jsonb_build_object('app', mesa.app_ok(v_app))); end if;
   return jsonb_build_object('ok', true, 'activo', true, 'nuevo', v_nuevo,
     'aparatos', (select count(*) from mesa.avisos_aparatos x where x.activo), 'hora', now());

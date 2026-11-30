@@ -645,17 +645,20 @@ const ORDENES = {
     if (!l.ok) throw new Fallo(sin(`Zernio no dio sus avisos automáticos (${l.status}): ${l.text}`));
     const lista = Array.isArray(l.json) ? l.json : (l.json && (l.json.webhooks || l.json.data)) || [];
     const mios = lista.filter(w => w && w.name === AVISOS_WEBHOOK);
+    let prueba = '';
     for (const w of mios) {
       const id = String(w._id || w.id || '');
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Fallo('un aviso automático con un id raro: paro');
-      const d = await z('DELETE', `/webhooks/settings?id=${encodeURIComponent(id)}`);
+      const d = await z('DELETE', `/webhooks/settings?webhookId=${encodeURIComponent(id)}`);   // its documentation (30/11/2026): `webhookId` in the query
       if (!d.ok) throw new Fallo(sin(`no se pudo quitar el de antes (${d.status}): ${d.text}`));
     }
     if (que === 'si') {
       const a = await z('POST', '/webhooks/settings', { name: AVISOS_WEBHOOK, url, events: EVENTOS, secret: secreto });
       if (!a.ok) throw new Fallo(sin(`Zernio no lo dio de alta (${a.status}): ${a.text}`));
+      // in the real one, Zernio's own test event: it reaches the function only if the signature is right (2xx), else «falló»
+      if (cual === 'real') { const wid = a.json && a.json.webhook && a.json.webhook._id; const t = wid ? await z('POST', '/webhooks/test', { webhookId: String(wid) }) : null; prueba = !t ? 'sin id del aviso: no se probó' : t.ok ? 'llegó y la firma vale' : `falló (${t.status}): mira la firma y la función`; }
     }
-    return { proyecto: P.ref, zernio: cual === 'real' ? ZERNIO_REAL : 'el simulado (zernio-falso)', quitados: mios.length,
+    return { proyecto: P.ref, zernio: cual === 'real' ? ZERNIO_REAL : 'el simulado (zernio-falso)', quitados: mios.length, ...(prueba ? { prueba } : {}),
       alta: que === 'si' ? { nombre: AVISOS_WEBHOOK, url, eventos: EVENTOS, firma: `${pre}ZERNIO_SECRETO (no se enseña)` } : 'ninguna' };
   },
   // Las claves heredadas de Supabase (S10, D-280): las claves anon y service_role (JWT) y el secreto JWT viejo (HS256) que las

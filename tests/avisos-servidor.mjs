@@ -190,7 +190,7 @@ function pruebaSinRed() {
     const zr = (o.reg || []).filter(x => /webhooks\/settings/.test(x.url));
     const alta = zr.find(x => x.metodo === 'POST');
     ok(o.codigo === 0 && zr.every(x => x.url.startsWith(`https://${FREF.pruebas}.supabase.co/functions/v1/zernio-falso/`) && x.auth === 'Bearer ' + FALSA)
-      && zr.map(x => x.metodo).join() === 'GET,DELETE,POST' && /id=a{24}$/.test(zr[1].url), 'avisos-zernio pruebas si: contra el simulado, quita el suyo de antes (no el otro) y da de alta uno', o.out);
+      && zr.map(x => x.metodo).join() === 'GET,DELETE,POST' && /[?&]webhookId=a{24}$/.test(zr[1].url), 'avisos-zernio pruebas si: contra el simulado, quita el suyo de antes (no el otro) y da de alta uno', o.out);
     ok(alta && alta.cuerpo.name === 'mesa-avisos' && alta.cuerpo.url === `https://${FREF.pruebas}.supabase.co/functions/v1/avisos/zernio` && alta.cuerpo.events.join() === 'post.failed,post.partial'
       && alta.cuerpo.secret === e.AVISOS_PRUEBAS_ZERNIO_SECRETO, 'con la dirección de la función, post.failed y post.partial y el secreto de .env', JSON.stringify(alta && { ...alta.cuerpo, secret: '…' }));
     ok(!fuga(o, e), 'y no enseña ni la clave ni el secreto');
@@ -611,6 +611,16 @@ async function main() {
   await poner(lista({ auto: { cliente: true } }));
   await marcar(); await tic(M(104));
   ok(!al(await llegados(), 'ok').length, 'y al encenderlo no llega lo de mientras estaba apagado');
+
+  console.log('La sesión de cada aparato (revisión de seguridad del lote 5, M1)');
+  const ses0 = (await sql(`select count(*) filter (where sesion is not null)::int as con, count(*)::int as todos from mesa.avisos_aparatos where endpoint like '%${RUN}%'`))[0];
+  ok(ses0 && ses0.todos > 0 && ses0.con === ses0.todos, 'cada aparato guarda la sesión con que se dio de alta', JSON.stringify(ses0));
+  const sOk = (await sql(`select sesion::text as s from mesa.avisos_aparatos where endpoint = '${EP.ok}'`))[0];
+  await sql(`update mesa.avisos_aparatos set sesion = gen_random_uuid() where endpoint = '${EP.ok}' returning endpoint`);
+  const dest = (await sql(`select mesa.avisos_destinos()::text as d`))[0].d;
+  ok(sOk && sOk.s && !dest.includes(EP.ok), 'un aparato cuya sesión ya no está abierta no recibe', dest.length + ' bytes');
+  await sql(`update mesa.avisos_aparatos set sesion = '${sOk.s}'::uuid where endpoint = '${EP.ok}' returning endpoint`);
+  ok((await sql(`select mesa.avisos_destinos()::text as d`))[0].d.includes(EP.ok), 'y con su sesión, otra vez sí');
 
   console.log('Probar aviso');
   await marcar();

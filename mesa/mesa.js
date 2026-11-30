@@ -8034,7 +8034,7 @@ ${TK_FUENTES}
       if (!c || c.borrado) continue;
       for (const x of [...(c.hitos || []), ...(c.entregables || []).filter(e => e.estado !== 'hecho' && e.estado !== 'no')]) { const f = campFecha(c, x); if (f && x.id) poner(`cmp|${c.id}|${x.id}`, 'cmp', f, t => `${avCuando(t, f)} · ${c.nombre || 'Campaña'}: ${x.nombre || ''}`, nomCli(c.cliente), `cmp/${c.id}`); }
     }
-    for (const r of (COB ? COB.values() : [])) if (r && !r.borrado && cobDia(r.vence) && !cobDia(r.cobrada)) poner('cob|' + r.id, 'cob', r.vence, t => `Vence ${avCuando(t, r.vence).toLowerCase()} · ${r.factura ? 'Factura ' + r.factura : r.concepto || 'Factura'}`, `${nomCli(r.cliente)}${Number.isFinite(+r.importe) && +r.importe ? ` · ${(+r.importe).toLocaleString('es-ES')} €` : ''}`, 'clientes');
+    for (const r of (COB ? COB.values() : [])) if (r && !r.borrado && cobDia(r.vence) && !cobDia(r.cobrada)) poner('cob|' + r.id, 'cob', r.vence, t => `Vence ${avCuando(t, r.vence).toLowerCase()} · ${r.factura ? 'Factura ' + r.factura : r.concepto || 'Factura'}`, nomCli(r.cliente), 'clientes');   // no amount: the lock screen shows it (revisión de seguridad del lote 5, M2)
     out.sort((a, b) => a.t.localeCompare(b.t) || a.k.localeCompare(b.k));
     const avisos = out.slice(0, 2000), huella = await avSha(JSON.stringify([A.auto, avisos, pubs]));
     return { v: 1, huella, hecha: new Date(t0).toISOString(), tz: TZ, auto: A.auto, avisos, pubs };
@@ -8164,6 +8164,18 @@ ${TK_FUENTES}
     try { if (sub) await sub.unsubscribe(); } catch (e) { /* the server no longer sends to it */ }
     return { ok: true };
   }
+  // the iPhone gives its subscription again at most every 12 h (D-476): it follows the session it was given with, so a new sign-in
+  // keeps it receiving and a closed session (another sign-in, «No lo reconozco», the rescue) stops it on the server
+  async function avAparatoAlDia() {
+    if (!MOVIL || !NUBE.activa || !NUBE.avisosAparato) return false;
+    let t = 0; try { t = +localStorage.getItem('mesa-avisos-alta') || 0; } catch (e) { /* */ }
+    if (Date.now() - t < 12 * 36e5) return false;
+    const pm = avPM(); let sub = null; try { sub = pm && await pm.getSubscription(); } catch (e) { /* */ }
+    const j = sub && sub.toJSON ? sub.toJSON() : null; if (!j || !j.endpoint || !j.keys) return false;
+    const r = await NUBE.avisosAparato({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, quitar: false });
+    if (r && r.ok) { try { localStorage.setItem('mesa-avisos-alta', String(Date.now())); } catch (e) { /* */ } }
+    return !!(r && r.ok);
+  }
   async function avAparatoProbar() {
     const e = await avAparatoEstado(); if (!e.suscrito) return { error: 'sin aparato' };
     const r = NUBE.avisosProbar ? await NUBE.avisosProbar(e.endpoint) : null;
@@ -8173,7 +8185,7 @@ ${TK_FUENTES}
     ajustes: avAjustes, propio: avPropio, efectivo: avEfectivo, texto: avTexto, texto1: avTexto1, momentos: avMomentos, cuando: avCuando,
     leer: () => avLeer(true), tipo: avTipo, auto: avAuto, cosa: avCosa, lista: avLista, subir: avSubir,
     fallo: (key, id) => { const B = key === (S && S.key) ? S : { key }; const s = key === (S && S.key) ? S.slots.find(x => x.id === id) : null; return s ? zFallo(s, B) : ZF.get(key + '|' + id) || null; },
-    falloTexto: zfTexto, leerFallos: zfLeer,
+    falloTexto: zfTexto, leerFallos: () => { avAparatoAlDia().catch(() => null); return zfLeer(); },
     aparato: { estado: avAparatoEstado, clave: avAparatoClave, encender: avAparatoEncender, apagar: avAparatoApagar, probar: avAparatoProbar },
     TIPOS: AV_TIPOS, AUTO: AV_AUTO, FIJAS: AV_FIJAS, SERIE: AV_SERIE, SIN_HORA: AV_SIN_HORA,
   };

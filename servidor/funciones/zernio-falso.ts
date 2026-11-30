@@ -14,7 +14,7 @@
 // para mañana), y `GET /posts` con la cuenta «muchas», 999 páginas.
 // Una clave equivocada recibe 401, como en Zernio.
 // Los avisos automáticos (lote 5 de «Mesa 6.0», `tools/web.mjs avisos-zernio pruebas`): `GET /webhooks/settings` los lista,
-// `POST /webhooks/settings` da uno de alta ({name, url, events, secret}) y `DELETE /webhooks/settings?id=…` lo quita. Se
+// `POST /webhooks/settings` da uno de alta ({name, url, events, secret}) y `DELETE /webhooks/settings?webhookId=…` lo quita (como Zernio; también el `id` anticuado). Se
 // guardan en `mesa.zernio_falso_webhooks` (servidor/avisos-pruebas.sql, solo en pruebas) por `zernio_falso_webhooks`, con la
 // clave secreta nueva del proyecto; sin ese archivo aplicado, 500.
 
@@ -63,10 +63,11 @@ Deno.serve(async (req) => {
     if (!op) return json({ error: 'Method not allowed' }, 405);
     if (op === 'alta' && !(cuerpo && typeof cuerpo.name === 'string' && typeof cuerpo.url === 'string' && Array.isArray(cuerpo.events) && typeof cuerpo.secret === 'string'))
       return json({ error: 'name, url, events and secret are required' }, 400);
-    if (op === 'baja' && !u.searchParams.get('id')) return json({ error: 'id is required' }, 400);
+    const wid = u.searchParams.get('webhookId') || u.searchParams.get('id');
+    if (op === 'baja' && !wid) return json({ error: 'webhookId is required' }, 400);
     if (!url || !sec.startsWith('sb_secret_')) return json({ error: 'config' }, 500);
     const r = await fetch(`${url}/rest/v1/rpc/zernio_falso_webhooks`, { method: 'POST', headers: { apikey: sec, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ op, dato: op === 'baja' ? { id: u.searchParams.get('id') } : op === 'alta' ? cuerpo : {} }) }).catch(() => null);
+      body: JSON.stringify({ op, dato: op === 'baja' ? { id: wid } : op === 'alta' ? cuerpo : {} }) }).catch(() => null);
     if (!r || !r.ok) return json({ error: 'falta servidor/avisos-pruebas.sql' }, 500);
     const d = await r.json();
     if (op === 'listar') return json({ webhooks: d });

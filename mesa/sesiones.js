@@ -1324,7 +1324,8 @@
     return { error: 'campo no válido' };
   }
   // a session or a meeting made on the iPhone (D-425): its id comes with the operation (made twice, made once), as the Mac's new one
-  // (its template, hidden from the client), of the client it was made from; a name, a day and an hour are optional
+  // (its template; a session seen by its client, a meeting hidden, as the Mac's dialog), of the client it was made from; a name, a day
+  // and an hour are optional
   async function crearMovil(o) {
     o = o || {}; await listo(); await P.cargarTK();
     if (typeof o.id !== 'string' || !/^ss[a-z0-9]{6,24}$/.test(o.id)) return { error: 'id de sesión no válido' };
@@ -1333,9 +1334,9 @@
     if (!CLASES.some(c => c[0] === o.clase)) return { error: 'tipo no válido' };
     if ((o.fecha && !/^\d{4}-\d{2}-\d{2}$/.test(o.fecha)) || (o.hora && !/^\d{2}:\d{2}$/.test(o.hora)) || (o.hora && !o.fecha)) return { error: 'fecha no válida' };
     if (!o.cliente || !P.cliDe(o.cliente)) return { error: 'cliente no válido' };
-    const now = P.ahoraISO(), r = { id: o.id, tipo: 'sesion', txt: String(o.txt || '').replace(/\s*\n\s*/g, ' ').trim().slice(0, 120) || nombreDe(o.clase), creada: now, at: now, sesion: { clase: o.clase, visible: false, plantilla: PLANTILLA.v, apartados: PLANTILLA[o.clase].map(apartado) } };
+    const now = P.ahoraISO(), r = { id: o.id, tipo: 'sesion', txt: String(o.txt || '').replace(/\s*\n\s*/g, ' ').trim().slice(0, 120) || nombreDe(o.clase), creada: now, at: now, sesion: { clase: o.clase, visible: o.clase !== 'reunion', plantilla: PLANTILLA.v, apartados: PLANTILLA[o.clase].map(apartado) } };
     if (o.fecha) r.fecha = o.fecha; if (o.fecha && o.hora) r.hora = o.hora; ponerClis(r, [o.cliente]);
-    try { await P.hacer([{ id: r.id, despues: r }]); } catch (e) { return { error: 'no se pudo crear' }; }
+    try { if (!(await P.hacer([{ id: r.id, despues: r }]))) return { error: I().locked ? 'sin turno' : 'no se pudo crear' }; } catch (e) { return { error: 'no se pudo crear' }; }   // false: IndexedDB failed (it would live only in memory)
     return P.TK.get(r.id) ? { ok: true, id: r.id } : { error: I().locked ? 'sin turno' : 'no se pudo crear' };
   }
   async function editarMovil(id, campo, v) {

@@ -30614,6 +30614,10 @@
           igual((await xfCamp(id)).entregables.map(x => x.id), antes, 'no vuelve a su sitio');
           ok((await xfAplica({ ...item('hito', { id: 'h-pv', accion: 'borrar' }), visto: { existe: true } })).ok, 'borrar una fecha');
           igual((await xfCamp(id)).grupos.find(g => g.id === 'g-1').hasta, '', 'el grupo sigue acabando en la fecha borrada (como el Mac)');
+          // «Deshacer» of a date closes its groups again (revisión en frío), and gives back what today's rules would not take
+          ok((await xfAplica({ ...item('hito', { id: 'h-pv', accion: 'devolver', v: { id: 'h-pv', nombre: 'Preventa', d: -30 }, pos: 1, grupos: ['g-1'] }), visto: null })).ok, 'devolver la fecha');
+          igual((await xfCamp(id)).grupos.find(g => g.id === 'g-1').hasta, 'h-pv', 'el grupo no vuelve a acabar en la fecha devuelta');
+          ok((await xfAplica({ ...item('ent', { id: 'e000000000000009', accion: 'devolver', v: { id: 'e000000000000009', nombre: 'Sin fecha de antes', tipo: 'Otro', estado: 'pendiente' }, pos: 0 }), visto: null })).ok, 'devolver uno sin fecha (de antes de las reglas) se pierde');
           // what the iPhone's sheets edit, from campanas.js (D-423): each item as kept, its date in words and the labels
           const ed = await M.campanasUI.movil.editar(id);
           igual([ed.anclaNombre, ed.ent.find(x => x.id === ent).cuandoTxt, ed.hito.find(x => x.id === 'h-ap').ancla, ed.estados.acc.si, ed.estados.cre.confirmado, ed.tipos.length], ['Apertura', 'D+6 · dom 7 feb', true, 'Sí', 'Confirmado', 8], 'lo que editan sus hojas');
@@ -30652,7 +30656,7 @@
     } finally { await cnFin(); }
   });
 
-  prueba('XF5', 'Una factura cobrada, una entrega entregada y una sesión nueva desde el iPhone, en el núcleo (D-424, D-425, D-426): con lo visto; una factura que no es un registro no se marca; la sesión, con su id (dos veces, una), oculta al cliente y de su cliente', async () => {
+  prueba('XF5', 'Una factura cobrada, una entrega entregada y una sesión nueva desde el iPhone, en el núcleo (D-424, D-425, D-426): con lo visto; una factura que no es un registro no se marca; la sesión, con su id (dos veces, una) y de su cliente: una reunión nace oculta y una sesión la ve su cliente, como la nueva del Mac; marcar lo que el Mac ya marcó otro día es «ya», no un choque', async () => {
     try {
       const { key } = await mvCmp();
       await M.cobros.cargar([{ id: 'xf5c1', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'XF-1', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
@@ -30666,6 +30670,8 @@
           ok((await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '2027-01-10' }, visto: { cobrada: '' } })).ok, 'marcarla cobrada');
           igual((await M._in.idbGet('cobros', 'xf5c1')).cobrada, '2027-01-10', 'no quedó cobrada');
           const y = await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '2027-01-10' }, visto: { cobrada: '' } }); ok(y.ok && y.ya, 'lo mismo otra vez: ' + json(y));
+          const z = await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '2027-01-11' }, visto: { cobrada: '' } }); ok(z.ok && z.ya && !z.choque, 'cobrada en el Mac otro día: un choque falso: ' + json(z));   // revisión en frío (O4)
+          igual((await M._in.idbGet('cobros', 'xf5c1')).cobrada, '2027-01-10', 'pisó el día del Mac');
           ok((await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: '' }, visto: { cobrada: '2027-01-10' } })).ok, 'deshacerla');
           igual((await M._in.idbGet('cobros', 'xf5c1')).cobrada, '', 'no volvió a sin cobrar');
           igual((await xfAplica({ slot: 'xf5c1', campo: 'cobCobrada', valor: { cobrada: 'ayer' }, visto: { cobrada: '' } })).error, 'fecha no válida', 'una fecha que no es');
@@ -30685,6 +30691,7 @@
           const r2 = await cita({ id: sid, txt: 'Otra', clase: 'reunion', cliente: CLIENTE }); ok(r2.ok && r2.ya, 'dos veces no es una: ' + json(r2));
           const s2 = M.sesiones.movil.nuevoId(); ok((await cita({ id: s2, clase: 'video', cliente: CLIENTE })).ok, 'una sesión sin nombre');
           igual((await M._in.idbGet('tareas', s2)).txt, 'Sesión de vídeo', 'su nombre de siempre');
+          igual((await M._in.idbGet('tareas', s2)).sesion.visible, true, 'una sesión nueva, oculta al cliente (la del Mac la ve; solo la reunión nace oculta)');
           igual((await cita({ id: M.sesiones.movil.nuevoId(), clase: 'nada', cliente: CLIENTE })).error, 'tipo no válido', 'un tipo que no es');
           igual((await cita({ id: M.sesiones.movil.nuevoId(), clase: 'foto', cliente: 'nadie' })).error, 'cliente no válido', 'un cliente que no es');
           igual((await cita({ id: M.sesiones.movil.nuevoId(), clase: 'foto', hora: '10:00', cliente: CLIENTE })).error, 'fecha no válida', 'una hora sin día');
@@ -30728,8 +30735,9 @@
           igual(q4.map(o => [o.campo, o.slot, o.valor, o.visto]), [['cmpDato', id, { k: 'oculto', ap: 'acciones', v: true }, false]], 'la operación en su cola');
           ok(!/cmpDato/.test(['mesa-movil-ops', 'mesa-movil-ops2', 'mesa-movil-ops3'].map(k => W.localStorage.getItem(k) || '').join('')), 'la operación en una cola que lee una 4.71');
           const b = W.document.querySelector('#movil [data-a="cmpojo"][data-ap="acciones"]'); ok(b.classList.contains('on') && b.disabled && b.getAttribute('aria-busy') === 'true', 'no se ve al momento con su aro');
-          C.corte.demora = 0; await xfGuardado('«Guardado»');
+          C.corte.demora = 0; await hasta(() => !M.movil._ST.guardando && /ya no lo verá/.test(avisoCara()), 15000, '«… ya no lo verá» con «Deshacer»');
           igual(!!((await xfCamp(id)).ocultos || {}).acciones, true, 'el ojo no se cerró');
+          ok(W.document.querySelector('#movil .toast.on .mv-tacc'), 'el ojo sin «Deshacer»');
           ok(!W.localStorage.getItem('mesa-movil-ops4'), 'la cola no se vació');
         } finally { await C.fin(); }
       });
@@ -30751,6 +30759,8 @@
           // a new deliverable: without a name, the core says it and nothing is queued
           clicCara('#movil [data-a="cmpnuevo"][data-k="ent"]'); let h = await hojaCara('[data-cx="nombre"]', 'la hoja de un entregable nuevo');
           ok(/D−22 · dom 10 ene/.test(h.innerText), 'su fecha, hoy por su día clave: ' + h.innerText.slice(0, 200));
+          igual(W.getComputedStyle(h.querySelector('.grupo.mv-cxg')).marginTop, '14px', 'su fecha, pegada al campo (la regla vieja de .hoja .grupo ganaba)');
+          ok([...h.querySelectorAll('input')].every(i => i.getAttribute('autocomplete') === 'off'), 'un campo de la hoja con el autorrelleno de Safari');
           h.querySelector('[data-cx-a="si"]').click(); await espera(60);
           igual(mvTxt(W.document.querySelector('#movil .hoja .resp-err')), 'Ponle un nombre.', 'sin nombre');
           ok(!W.localStorage.getItem('mesa-movil-ops4'), 'sin nombre se apuntó');
@@ -30762,8 +30772,16 @@
           // an action: its sheet, its state
           sinAviso(); await espera(200); clicCara('#movil [data-a="cmped"][data-k="acc"][data-id="a-1"]'); h = await hojaCara('[data-cx-chip="estado"]', 'la hoja de la acción');
           h.querySelector('[data-cx-chip="estado"][data-v="hecha"]').click(); await espera(30);
-          W.document.querySelector('#movil .hoja [data-cx-a="si"]').click(); await xfGuardado('cambiar la acción');
-          igual((await xfCamp(id)).acciones.find(x => x.id === 'a-1').estado, 'hecha', 'la acción');
+          xfEscribe(W.document.querySelector('#movil .hoja [data-cx="cuando"]'), '6 y 7 feb');
+          C.corte.demora = 300; W.document.querySelector('#movil .hoja [data-cx-a="si"]').click(); await espera(40);
+          igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops4') || '[]').map(o => Object.keys(o.valor.v)), [['estado'], ['cuando']], 'cada campo cambiado, su operación (revisión en frío: lo escrito por este iPhone chocaba consigo)');
+          C.corte.demora = 0; await xfGuardado('cambiar la acción');
+          const a1 = (await xfCamp(id)).acciones.find(x => x.id === 'a-1'); igual([a1.estado, a1.cuando], ['hecha', '6 y 7 feb'], 'la acción');
+          // an idea (only in its «N más» sheet): its own sheet deletes it, with «Deshacer»
+          sinAviso(); await espera(200); clicCara('#movil [data-a="cmpmas"][data-k="acciones"]'); h = await hojaCara('[data-a="cmped"][data-id="a-2"]', 'la hoja de las acciones');
+          h.querySelector('[data-a="cmped"][data-id="a-2"]').click(); h = await hojaCara('[data-cx-a="del"]', '«Eliminar» en la hoja de la idea');
+          W.document.querySelector('#movil .hoja [data-cx-a="del"]').click(); await xfGuardado('eliminar la idea');
+          ok(!(await xfCamp(id)).acciones.some(x => x.id === 'a-2'), 'la idea sigue');
           // its name
           sinAviso(); await espera(200); clicCara('#movil [data-a="cmpnom"]'); h = await hojaCara('[data-cn="nombre"]', 'la hoja del nombre');
           xfEscribe(h.querySelector('[data-cn="nombre"]'), 'Campaña XF11'); h.querySelector('[data-cn-a="si"]').click(); await xfGuardado('cambiar el nombre');
@@ -30795,6 +30813,7 @@
       await M.cobros.cargar([{ id: 'xf12c1', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'XF-12', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
       await epListo(); const { e } = await epCliente('xf12esp', 'Taller XF12', { sinCobro: true }); paginaCerrada();
       const L = M._in.cob.linea(CLIENTE);
+      await M._in.camp.cambiar(id, { nombre: 'Campaña de prueba con un nombre largo que no cabe en una sola línea del iPhone' });   // a long name is cut, never out of its block
       await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
@@ -30804,15 +30823,17 @@
           const w = W.document.querySelector(`#movil .mv-clw [data-ir="cmp/${id}"]`).closest('.mv-clw');
           ok(w.querySelector(`.cli[data-ir^="mes/"]`) && !w.querySelector('.cli [data-ir],.cli [data-a]'), 'su bloque no abre su mes o lleva un botón dentro de otro');
           ok(/Campaña de prueba/.test(mvTxt(w.querySelector('.mv-clc'))) && /faltan 22 días/.test(mvTxt(w.querySelector('.mv-clc'))), 'su campaña: ' + mvTxt(w.querySelector('.mv-clc')));
+          ok(w.querySelector('.mv-clc').getBoundingClientRect().right <= w.getBoundingClientRect().right - 10, 'un nombre largo se sale de su bloque');
           igual(mvTxt(w.querySelector('.mv-clo')), L.txt, 'su cobro no es el del núcleo'); ok(w.querySelector('.mv-clo').classList.contains('tarde'), 'su cobro sin su clase');
           clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await hasta(() => W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`), 4000, 'el esporádico');
           ok(/3 sesiones · 1 tarea · 1 nota/.test(mvTxt(W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"] .mv-clq`))), 'sus cuentas: ' + mvTxt(W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`)));
           igual(esc.total, 0, 'mirar escribió: ' + esc.de.join(', '));
           clicCara('#movil [data-a="cvista"][data-v="mensuales"]'); await hasta(() => W.document.querySelector('#movil .mv-clo.tarde'), 4000, 'la línea de cobro');
           clicCara('#movil .mv-clo.tarde'); const h = await hojaCara('[data-cb]', 'la hoja de sus cobros');
-          ok(/XF-12/.test(h.innerText) && /Retrasada 5 días/.test(h.innerText) && /en el escritorio/.test(h.innerText), 'la hoja de sus cobros: ' + h.innerText);
+          ok(/XF-12/.test(h.innerText) && /retrasada 5 días/.test(h.innerText) && /en el escritorio/.test(h.innerText), 'la hoja de sus cobros: ' + h.innerText);
           h.querySelector('[data-cb]').click(); await xfGuardado('«cobrada»');
           igual((await M._in.idbGet('cobros', 'xf12c1')).cobrada, '2027-01-10', 'no quedó cobrada');
+          const lo = await hasta(() => W.document.querySelector('#movil .mv-clo.ok'), 6000, 'la línea de cobrada'); ok(lo.tagName === 'DIV' && !lo.dataset.a, 'al día, la línea se toca y abre una hoja vacía');
           const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
           await hasta(async () => (await M._in.idbGet('cobros', 'xf12c1')).cobrada === '', 15000, '«Deshacer» no la devolvió');
         } finally { await C.fin(); }
@@ -30835,7 +30856,7 @@
           xfEscribe(h.querySelector('[data-ct="txt"]'), 'Sesión XF13'); h.querySelector('[data-ct-clase="foto"]').click(); await espera(30);
           W.document.querySelector('#movil .hoja [data-ct-a="si"]').click(); await xfGuardado('crear la sesión');
           const s = (await M._in.idbAll('tareas')).find(t => t.txt === 'Sesión XF13');
-          ok(s && s.tipo === 'sesion' && s.sesion.clase === 'foto' && s.sesion.visible === false && (s.clientes || [s.cliente]).includes(e.id), 'la sesión nueva: ' + json(s && { clase: s.sesion.clase, visible: s.sesion.visible, clientes: s.clientes, cliente: s.cliente }));
+          ok(s && s.tipo === 'sesion' && s.sesion.clase === 'foto' && s.sesion.visible === true && (s.clientes || [s.cliente]).includes(e.id), 'la sesión nueva: ' + json(s && { clase: s.sesion.clase, visible: s.sesion.visible, clientes: s.clientes, cliente: s.cliente }));
           // Tareas: a meeting, choosing its client
           sinAviso(); await irMovil('#tareas', '#movil [data-a="tnuevo"]');
           clicCara('#movil [data-a="tnuevo"]'); h = await hojaCara('[data-tn="reunion"]', '«Nuevo» de Tareas'); h.querySelector('[data-tn="reunion"]').click();
@@ -30845,7 +30866,7 @@
           W.document.querySelector(`#movil .hoja [data-ct-cli="${CLIENTE}"]`).click(); await espera(30);
           W.document.querySelector('#movil .hoja [data-ct-a="si"]').click(); await xfGuardado('crear la reunión');
           const r = (await M._in.idbAll('tareas')).find(t => t.txt === 'Reunión XF13');
-          ok(r && r.sesion.clase === 'reunion' && (r.clientes || [r.cliente]).includes(CLIENTE), 'la reunión nueva: ' + json(r && r.sesion && r.sesion.clase));
+          ok(r && r.sesion.clase === 'reunion' && r.sesion.visible === false && (r.clientes || [r.cliente]).includes(CLIENTE), 'la reunión nueva: ' + json(r && r.sesion && r.sesion.clase));
         } finally { await C.fin(); }
       });
       // a delivery of «Solo contenido»
@@ -30858,11 +30879,30 @@
           await irMovil('#cli/' + CLIENTE, `#movil [data-a="enthecha"][data-id="${en.id}"]`);
           const b = W.document.querySelector(`#movil [data-a="enthecha"][data-id="${en.id}"]`); const r = b.getBoundingClientRect();
           ok(b.getAttribute('aria-checked') === 'false' && W.document.querySelector(`#movil .mv-enr [data-a="enlace"][data-u="https://ejemplo.test/xf13"]`), 'su casilla o su enlace');
+          const ib = W.document.querySelector('#movil .mv-enr button.mv-enf[data-a="enlace"]'); ok(ib && ib.getBoundingClientRect().width >= 44, 'el icono de abrir fuera no es su botón de 44 px');
           b.click(); await xfGuardado('entregarla');
           igual((await M._in.idbGet('entregas', en.id)).entregada, '2027-01-10', 'no quedó entregada');
+          await hasta(() => W.document.querySelector('#movil .mv-enr.hecha .tt'), 6000, 'la entregada');
+          const col = v0 => { const x = W.document.createElement('i'); x.style.color = `var(${v0})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+          igual(W.getComputedStyle(W.document.querySelector('#movil .mv-enr.hecha .tt')).color, col('--mute'), 'una entregada no va en --mute (nunca --faint)');
           const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
           await hasta(async () => !(await M._in.idbGet('entregas', en.id)).entregada, 15000, '«Deshacer» no la devolvió');
           ok(r.width >= 20, 'la casilla de ' + Math.round(r.width) + ' px');
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+        } finally { await C.fin(); }
+      });
+      // one delivered on its day, unmarked by mistake: «Deshacer» gives its real day back (revisión en frío; D-426); made on the Mac
+      const e3 = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-04', que: 'Vídeo XF13' }); await M._in.ent.cambiar(e3.id, { entregada: '2027-01-03' });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cli/' + CLIENTE, `#movil [data-a="enthecha"][data-id="${e3.id}"]`);
+          W.document.querySelector(`#movil [data-a="enthecha"][data-id="${e3.id}"]`).click();
+          await hasta(() => !M.movil._ST.guardando && /Sin entregar/.test(avisoCara()), 15000, '«Sin entregar» con «Deshacer»');
+          igual((await M._in.idbGet('entregas', e3.id)).entregada, '', 'no se desmarcó');
+          const t2 = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer» al desmarcar'); t2.click();
+          await hasta(async () => (await M._in.idbGet('entregas', e3.id)).entregada === '2027-01-03', 15000, '«Deshacer» no devolvió su día de verdad');
         } finally { await C.fin(); }
       });
     } finally { await epFin().catch(() => null); await cnFin(); }

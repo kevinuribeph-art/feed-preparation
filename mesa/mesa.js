@@ -7014,7 +7014,7 @@ ${TK_FUENTES}
     return cobVivos(cli).filter(r => !r.virtual && r.id && !cobDia(r.cobrada)).map(r => ({ r, s: cobEstado(r, hoy) })).filter(x => x.s.k in R)
       .sort((a, b) => R[a.s.k] - R[b.s.k] || String(a.r.vence || '9').localeCompare(String(b.r.vence || '9')) || cobOrden(b.r, a.r))
       .map(({ r, s }) => ({ id: r.id, nombre: cobNombre(r, hoy), factura: r.factura || '', importe: cobImpTxt(r), estado: s.k, dias: s.dias || 0, vence: cobDia(r.vence),
-        estadoTxt: s.k === 'retrasada' ? `Retrasada ${s.dias} ${s.dias === 1 ? 'día' : 'días'}` : s.k === 'pendiente' ? 'Pendiente' : 'Sin emitir' }));
+        estadoTxt: s.k === 'retrasada' ? `retrasada ${s.dias} ${s.dias === 1 ? 'día' : 'días'}` : s.k === 'pendiente' ? 'pendiente' : 'sin emitir' }));   // after its amount, in lower case (as Hoy says it)
   }
   function cobUrgente(cli, hoy) {
     hoy = hoy || madParts(ahora()).day;
@@ -8977,6 +8977,7 @@ ${TK_FUENTES}
     const base = o.accion === 'devolver' ? { ...(o.v || {}), id: o.id } : o.accion === 'nueva' ? { id: o.id, ...(k === 'ent' ? { grupo: '', tipo: 'Otro', estado: 'pendiente' } : k === 'acc' ? { estado: 'idea' } : k === 'cre' ? { estado: 'propuesto' } : { dias: 1 }) } : x0;
     const nuevo = o.accion === 'devolver' ? campLimpia({ id: 'x', cliente: 'x', at: '', [lk]: [base] })[lk][0] : cmpCon(k, base, o.v);
     if (!nuevo || nuevo.id !== o.id) return { error: 'no válido' };
+    if (o.accion === 'devolver') return { nuevo };   // what was there comes back as it was: today's rules would lose it for good
     const v = o.v || {}, mal = cmpMal(c, k, { ...nuevo, enlace0: k === 'ent' && 'enlace' in v ? String(v.enlace || '') : '' }, o.accion === 'cambiar' ? x0 : null);
     return mal ? { error: mal } : { nuevo };
   }
@@ -8993,7 +8994,7 @@ ${TK_FUENTES}
         const L = r[lk] = Array.isArray(r[lk]) ? r[lk] : [], i = L.findIndex(y => y.id === o.id);
         if (o.accion === 'borrar') { if (i < 0) return null; L.splice(i, 1); if (k === 'hito') r.grupos = (r.grupos || []).map(g => g.hasta === o.id ? { ...g, hasta: '' } : g); }   // as the Mac's (dlgHito)
         else if (o.accion === 'cambiar') { if (i < 0) return null; L[i] = cmpCon(k, L[i], o.v); }
-        else { if (i >= 0) return null; if (o.accion === 'devolver') L.splice(Math.max(0, Math.min(Number.isInteger(o.pos) ? o.pos : L.length, L.length)), 0, nuevo); else if (k === 'acc') L.unshift(nuevo); else L.push(nuevo); }   // a new action on top, as the Mac's
+        else { if (i >= 0) return null; if (o.accion === 'devolver') { L.splice(Math.max(0, Math.min(Number.isInteger(o.pos) ? o.pos : L.length, L.length)), 0, nuevo); if (k === 'hito' && Array.isArray(o.grupos)) r.grupos = (r.grupos || []).map(g => o.grupos.includes(g.id) && !g.hasta ? { ...g, hasta: o.id } : g); } else if (k === 'acc') L.unshift(nuevo); else L.push(nuevo); }   // a date given back closes again the groups that ended in it   // a new action on top, as the Mac's
         hubo = true; return campLimpia(r);
       }, true);
     } catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
@@ -9202,8 +9203,8 @@ ${TK_FUENTES}
     if (op.campo === 'campEnt') return { hecho: !!(op.valor && op.valor.hecho) };   // D-394
     if (op.campo === 'cmpItem') { const o = op.valor || {}; return o.accion === 'borrar' ? null : o.accion === 'devolver' ? { existe: true } : o.accion === 'cambiar' && a && a.v ? cmpPick(o.k, cmpCon(o.k, { id: 'x' }, o.v), Object.keys(o.v || {})) : undefined; }   // D-423
     if (op.campo === 'cmpDato') return cmpDatoFinal(op.valor || {});
-    if (op.campo === 'cobCobrada') return { cobrada: (op.valor && op.valor.cobrada) || '' };   // D-424
-    if (op.campo === 'entHecha') return { entregada: (op.valor && op.valor.entregada) || '' };   // D-426
+    if (op.campo === 'cobCobrada') return (op.valor && op.valor.cobrada) && a && a.v && a.v.cobrada ? a.v : { cobrada: (op.valor && op.valor.cobrada) || '' };   // D-424: paid on the Mac another day, already done
+    if (op.campo === 'entHecha') return (op.valor && op.valor.entregada) && a && a.v && a.v.entregada ? a.v : { entregada: (op.valor && op.valor.entregada) || '' };   // D-426
     if (op.campo === 'tareaEliminar') return null;   // gone already: done (D-388)
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';

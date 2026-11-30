@@ -1061,7 +1061,6 @@
 
   // what the iPhone's sheets edit (D-423): each item as it is kept, with its date in words; the labels are these, never movil.js's
   const ESTADO_AC = { idea: 'Idea', si: 'Sí', hecha: 'Hecha', descartada: 'Descartada' };
-  const TIPOS_E = ['Foto', 'Carrusel', 'Reel', 'Historias', 'Fotos', 'Vídeo', 'Anuncio', 'Otro'];
   // «D−7 · lun 25 ene» (by its key day) or «lun 25 ene» (fixed); '' without a date
   function cuandoM(c, x) { const f = x && (x.fecha || (Number.isInteger(x.d) && c && c.ancla && c.ancla.fecha ? mas(c.ancla.fecha, x.d) : '')); return f ? [x && Number.isInteger(x.d) && !x.fecha ? dn(x.d) : '', diaSem(f)].filter(Boolean).join(' · ') : ''; }
   async function editarM(id) {
@@ -1069,7 +1068,7 @@
     const ancla = (c.hitos || []).find(h => h.ancla), cu = x => (x.fecha ? { fecha: x.fecha } : Number.isInteger(x.d) ? { d: x.d } : {});
     return {
       id: c.id, nombre: String(c.nombre || ''), objetivo: String(c.objetivo || ''), anclaFecha: (c.ancla && c.ancla.fecha) || '', anclaNombre: ancla ? String(ancla.nombre || '') : 'su día clave',
-      tipos: TIPOS_E.slice(), estados: { ent: { ...ESTADO_ENT }, acc: { ...ESTADO_AC }, cre: { ...ESTADO_CR } },
+      tipos: (K().TIPOS || []).slice(), grupos: (c.grupos || []).map(g => ({ id: g.id, hasta: g.hasta || '' })), estados: { ent: { ...ESTADO_ENT }, acc: { ...ESTADO_AC }, cre: { ...ESTADO_CR } },
       ent: (c.entregables || []).map((x, i) => ({ id: x.id, pos: i, nombre: String(x.nombre || ''), tipo: x.tipo, estado: x.estado, cuando: cu(x), cuandoTxt: cuandoM(c, x), texto: String(x.texto || ''), enlace: String(x.enlace || ''), raw: { ...x } })),
       acc: (c.acciones || []).map((x, i) => ({ id: x.id, pos: i, txt: String(x.txt || ''), estado: x.estado, cuando: String(x.cuando || ''), raw: { ...x } })),
       cre: (c.creadores || []).map((x, i) => ({ id: x.id, pos: i, quien: String(x.quien || ''), entrega: String(x.entrega || ''), recibe: String(x.recibe || ''), estado: x.estado, derechos: !!x.derechos, raw: { ...x } })),

@@ -15908,10 +15908,10 @@
       ok(cs(cd).boxShadow === 'none' && cs(st).boxShadow === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs(cd).backgroundColor), 'los campos sin el foco no se ven como leyendo');
       ok(Math.abs(ppCard().getBoundingClientRect().height - alto0) < 2, 'la tarjeta cambia de alto al pasar a escribir: ' + json([alto0, ppCard().getBoundingClientRect().height]));
       ppTecla('Escape'); await espera(200);
-      // a note: its line (when written) clears the buttons
+      // a note: no line since D-453 (al día a propósito); its text clears the buttons
       const nt = await M.personal.tarea({ tipo: 'nota', txt: 'Una idea larga para ver dónde acaba la línea' }); await M.personal.render();
       ppRaton(q(`.pp-pt[data-nid="${nt.id}"]`), 'click', 1); await espera(260);
-      ok(ppCard().querySelector('[data-pp="cn"]').getBoundingClientRect().right <= ppCard().querySelector('.pp-cbs').getBoundingClientRect().left - 2, 'la línea de la nota pasa por encima de sus botones');
+      { const c = ppCard().querySelector('[data-pp="cn"]'); ok(c.getBoundingClientRect().right - parseFloat(cs(c).paddingRight) <= ppCard().querySelector('.pp-cbs').getBoundingClientRect().left - 2, 'el texto de la nota pasa por debajo de sus botones'); }
       ppTecla('Escape'); await espera(200);
       // the sheet and the file
       const r = await M.sesiones._test.crear({ txt: 'Hoja', clase: 'foto' }); await seAbrir(r.id);
@@ -20146,9 +20146,7 @@
   // casilla a casilla dejaba seleccionadas las de en medio (velo sobre la foto y un rectángulo del tamaño de su etiqueta).
   prueba('YB1', 'Cada «user-select» de la Mesa lleva su «-webkit-user-select» en la misma regla (D-456): Safari solo lee el prefijado', async () => {
     const html = await (await W.fetch('index.html?yb1=' + Date.now(), { cache: 'no-store' })).text();
-    // personal.js es del lote 1 de «Mesa 6.0», que va a la vez: su regla (.pp-rango) se pone al día cuando esté fusionado
-    const FUERA = ['personal.js'];
-    const srcs = [...new Set([...html.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]))].filter(s => /\.js$/.test(s) && !FUERA.includes(s));
+    const srcs = [...new Set([...html.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]))].filter(s => /\.js$/.test(s));
     ok(srcs.includes('mesa.js') && srcs.length > 10, 'no se leyeron los módulos de index.html: ' + srcs.join(', '));
     const sin = [];
     for (const s of srcs) {
@@ -31371,6 +31369,307 @@
     x = await M.importData(v31, { confirm: false }); ok(x && x.error && /más nueva/.test(x.error), 'un v31 se importa: ' + json(x));
     igual((await infAbrir(34)).error, 'VersionError', 'una pestaña con IndexedDB 34 (la 4.72) abre la base de datos');
     await M._test.mesBorrarTodo();
+  });
+
+  // ---------- Mesa 6.0 · lote 1: arreglos rápidos (YA) ----------
+  const yaRGB = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); return m ? m[1].split(',').slice(0, 3).map(x => Math.round(+x)).join(',') : c; };
+  prueba('YA1', '«Sobre la diapositiva N» en el portal (D-450): su casilla redonda a la izquierda, vacía apagado y llena con su visto encendido; sin hueco escondido; 36 px a la vista con letra de 14 px y 44 de toque; también en «¿Qué cambiarías?»', async () => {
+    await portalFalso({ w: 1200, h: 900, tablas: fxPortal() }, async (V, d) => {
+      d.querySelector('.feed button').click();
+      await hasta(() => d.querySelector('.hoja .escr .tog'), 4000, 'la ficha'); await espera(250);
+      const tog = d.querySelector('.hoja .escr .tog'), c = tog.querySelector('.tog-c'), r = tog.getBoundingClientRect();
+      ok(!tog.hidden && c && c.querySelector('svg'), 'sin su casilla: ' + tog.innerHTML.slice(0, 160));
+      ok(tog.firstElementChild === c, 'la casilla no va a la izquierda');
+      igual([Math.round(r.height), V.getComputedStyle(tog).fontSize], [36, '14px'], 'su alto y su letra');
+      ok(![...tog.querySelectorAll('svg')].some(x => V.getComputedStyle(x).visibility === 'hidden'), 'un visto escondido que guarda su sitio');
+      const cr = c.getBoundingClientRect(), tr = d.createRange(); tr.selectNodeContents(tog.lastChild); const tx = tr.getBoundingClientRect();
+      ok(cr.width === 18 && cr.left - r.left <= 10.5 && tx.left - cr.right <= 8.5, 'la casilla y el texto, separados de más: ' + json([cr.left - r.left, cr.width, tx.left - cr.right]));
+      ok(Math.abs((tx.top + tx.height / 2) - (r.top + r.height / 2)) < 1.5 && Math.abs((cr.top + cr.height / 2) - (r.top + r.height / 2)) < 1, 'el texto o la casilla, descentrados');
+      igual(tog.lastChild.textContent, 'Sobre la diapositiva 1', 'su texto');
+      const svg = c.querySelector('svg');
+      igual([V.getComputedStyle(svg).opacity, V.getComputedStyle(c).backgroundColor], ['0', 'rgba(0, 0, 0, 0)'], 'apagado, la casilla vacía');
+      // 44 px de toque: 4 px por encima y por debajo, el botón
+      for (const y of [r.top - 4, r.bottom + 3.5]) { const e = d.elementFromPoint(r.left + r.width / 2, y); ok(e === tog || tog.contains(e), 'el toque no llega a 44 px: ' + (e && e.className)); }
+      tog.click(); await espera(200);
+      const acc = yaRGB(V.getComputedStyle(d.documentElement).getPropertyValue('--acc').trim() ? V.getComputedStyle(d.querySelector('.tog-c')).backgroundColor : '');
+      igual([tog.getAttribute('aria-pressed'), V.getComputedStyle(svg).opacity], ['true', '1'], 'encendido, sin su visto');
+      ok(acc && acc !== '0,0,0', 'encendido, la casilla sin llenar: ' + acc);
+      // la segunda diapositiva: su número, la casilla en su sitio
+      const sig = d.querySelector('.hoja .car-b.sig'); if (sig) { sig.click(); await espera(500); }
+      igual(d.querySelector('.hoja .escr .tog').lastChild.textContent, 'Sobre la diapositiva 2', 'su número no sigue a la diapositiva');
+      ok(d.querySelector('.hoja .escr .tog').firstElementChild.classList.contains('tog-c'), 'la casilla se pierde al cambiar de diapositiva');
+      // «¿Qué cambiarías?»: la misma casilla
+      [...d.querySelectorAll('.hoja .acc .btn')].find(b => /Pedir cambios/.test(b.textContent)).click();
+      const t2 = await hasta(() => d.querySelector('.dlg .tog'), 3000, 'el diálogo de pedir cambios');
+      ok(t2.firstElementChild && t2.firstElementChild.classList.contains('tog-c') && Math.round(t2.getBoundingClientRect().height) === 36, 'en «¿Qué cambiarías?», sin la misma casilla');
+    });
+    // una publicación de una sola foto: sin el botón
+    const t1 = fxPortal(); t1.publicaciones[0].imagenes = t1.publicaciones[0].imagenes.slice(0, 1); t1.publicaciones[0].tipo = 'foto';
+    await portalFalso({ w: 1200, h: 900, tablas: t1 }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .escr'), 4000, 'la ficha'); await espera(200);
+      const tog = d.querySelector('.hoja .escr .tog'); ok(tog && V.getComputedStyle(tog).display === 'none', 'una foto sola lleva «Sobre la diapositiva»');
+    });
+  });
+
+  prueba('YA2', 'Una cuenta que solo mira, en el portal (D-450, sustituye en parte D-266): ni la caja de comentar, ni su botón, ni «Sobre la diapositiva»; una sola frase de «solo mirar» en cada hoja (la de los botones apagados si la hay; si no, «Solo puedes mirar.»); los comentarios que ya hay se leen; igual en la hoja de una sesión de un esporádico', async () => {
+    const solo = (V, d, raiz) => [...raiz.querySelectorAll('p, span, b')].filter(e => e.offsetParent && /^Solo (mirar|puedes mirar)/.test(e.textContent.trim()) && ![...e.children].some(x => /^Solo/.test(x.textContent))).map(e => e.textContent.trim());
+    // por aprobar: los botones apagados y su línea (D-266); nada más
+    const t = fxPortal({ observa: true }); t.comentarios = [{ cliente_id: 'c1', pid: 'p1', version: 'v1', diapositiva: null, texto: 'Un comentario de antes', autor_nombre: 'Kevin', de_kevin: true, hora: new Date(Date.now() - 864e5).toISOString() }];
+    await portalFalso({ w: 1200, h: 900, tablas: t }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
+      const hj = d.querySelector('.hoja');
+      ok(!hj.querySelector('textarea, .env, .tog'), 'la caja, el botón o «Sobre la diapositiva» siguen: ' + [...hj.querySelectorAll('textarea, .env, .tog')].map(e => e.className || e.tagName).join());
+      igual(solo(V, d, hj), ['Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.'], 'por aprobar, más de una frase o ninguna');
+      ok([...hj.querySelectorAll('.acc .btn')].every(b => b.disabled), 'los botones de decidir no están apagados');
+      ok(/Un comentario de antes/.test(hj.querySelector('.hilo').textContent), 'los comentarios que ya hay no se leen');
+      const pie = hj.querySelector('.dl-pie'); ok(V.getComputedStyle(hj.querySelector('.acc')).borderTopWidth === '0px' || V.getComputedStyle(pie).display === 'contents', 'dos rayas seguidas al pie');
+    });
+    // publicada: sin botones; su línea
+    const t2 = fxPortal({ observa: true }); t2.publicaciones[0].estado = 'publicada';
+    await portalFalso({ w: 1200, h: 900, tablas: t2 }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
+      const hj = d.querySelector('.hoja');
+      ok(!hj.querySelector('textarea, .env, .tog'), 'publicada, la caja o su botón siguen');
+      igual(solo(V, d, hj), ['Solo puedes mirar.'], 'publicada, sin su frase o con dos');
+      const m = hj.querySelector('.escr .mira'); igual(yaRGB(V.getComputedStyle(m).color), yaRGB(V.getComputedStyle(d.documentElement).getPropertyValue('--mute').trim() && V.getComputedStyle(hj.querySelector('.vacio') || m).color), 'su color no es el de los textos apagados');
+    });
+    // y quien decide: como siempre
+    await portalFalso({ w: 1200, h: 900, tablas: fxPortal() }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
+      const hj = d.querySelector('.hoja'); ok(hj.querySelector('textarea:not([disabled])') && hj.querySelector('.env') && !hj.querySelector('.mira'), 'quien decide pierde la caja de comentar');
+      igual(solo(V, d, hj), [], 'quien decide ve una frase de solo mirar');
+    });
+    // la hoja de una sesión de un esporádico
+    const ts = fxPortal({ observa: true }); ts.clientes[0].servicio = 'sesiones'; ts.publicaciones = [];
+    ts.sesiones = [{ id: 'ss-ya2', mes: fxDia(0).slice(0, 7), nombre: 'Sesión de la prueba', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Uno' }], fotos: [] }];
+    ts.comentarios_sesion = [{ cliente_id: 'c1', sesion: 'ss-ya2', texto: 'Uno de antes', autor_nombre: 'Kevin', de_kevin: true, hora: new Date(Date.now() - 864e5).toISOString() }];
+    await portalFalso({ w: 1200, h: 900, tablas: ts }, async (V, d) => {
+      const b = await hasta(() => d.querySelector('[data-ses="ss-ya2"], .es-c'), 4000, 'la sesión en su web'); b.click();
+      const dlg = await hasta(() => d.querySelector('.dlg.es-hoja'), 3000, 'la hoja de la sesión'); await espera(150);
+      ok(!dlg.querySelector('textarea, .env'), 'en la sesión, la caja o su botón siguen');
+      igual(solo(V, d, dlg), ['Solo puedes mirar.'], 'en la sesión, sin su frase o con dos');
+      ok(/Uno de antes/.test(dlg.querySelector('.es-hilo').textContent), 'en la sesión, los comentarios que ya hay no se leen');
+    });
+  });
+
+  prueba('YA3', '«Editar» de un apartado de una sesión en el iPhone (D-451): abierto, en la fila del título y a la izquierda de la flecha, sin fila propia; el texto empieza justo debajo; plegado, no sale; tocar el título sigue plegándolo y «Editar» abre su hoja; la línea de lista vacía del final («2.») no se dibuja', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const id = 'ssya3sesiondelaprueba', ahora = new W.Date().toISOString(), c0 = M._in.CL[0].id;
+    const S0 = { id, tipo: 'sesion', txt: 'Sesión de la prueba con un nombre largo para ver la fila', fecha: '2026-11-24', hora: '09:30', cliente: c0, clientes: [c0], creada: ahora, at: ahora, fotos: [],
+      sesion: { clase: 'fotovideo', visible: true, plantilla: 1, apartados: [{ id: 'orden', nombre: 'Orden', visible: true, texto: '1. Pruebas:\n    1. Probar con la luz de la mañana\n    2. Probar con la luz de la tarde\n2.' }, { id: 'notas', nombre: 'Notas', visible: true, texto: 'Una nota' }] } };
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(S0, id));
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        C.sv.escribirMac('tareas', id, S0);
+        await M.movil.releer(); await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id}"]`);
+        clicCara(`#movil [data-a="tver"][data-id="${id}"]`);
+        await hasta(() => W.document.querySelector('#movil .mv-ses-h h1'), 6000, 'la pantalla de la sesión');
+        ok(!W.document.querySelector('#movil [data-a="sested"]'), '«Editar» con el apartado plegado');
+        clicCara('#movil [data-a="sesap"][data-ap="orden"]'); await espera(100);
+        const sec = W.document.querySelector('#movil [data-a="sesap"][data-ap="orden"]').closest('.mv-sap'), cab = sec.querySelector('.mv-sap-h'), ed = cab.querySelector('[data-a="sested"][data-ap="orden"]');
+        ok(ed, '«Editar» no va en la fila del título');
+        ok(!W.document.querySelector('#movil .mv-sap-ed'), 'sigue la fila aparte de «Editar»');
+        const R = e => e.getBoundingClientRect(), rc = R(cab), re = R(ed), rh = R(cab.querySelector('h2')), rv = R(cab.querySelector('.chev'));
+        ok(Math.abs((re.top + re.height / 2) - (rh.top + rh.height / 2)) < 2, '«Editar» y el título, a distinta altura: ' + json([re.top, re.height, rh.top, rh.height]));
+        ok(re.right <= rv.left + 0.5 && rv.left - re.right < 24, '«Editar» no queda a la izquierda de la flecha: ' + json([re.right, rv.left]));
+        ok(rc.right - rv.right < 10 && Math.abs((rv.top + rv.height / 2) - (rh.top + rh.height / 2)) < 2, 'la flecha se movió de su sitio: ' + json([rc.right, rv.right]));
+        ok(rh.right <= re.left + 0.5, 'el título se mete bajo «Editar»');
+        ok(rv.width >= 44 && rv.height >= 44, 'la flecha, con menos de 44 px de toque: ' + json([rv.width, rv.height]));
+        { const a = R(cab.querySelector('.chev svg')), b = R(W.document.querySelector('#movil [data-a="sesap"][data-ap="notas"] .chev svg')); ok(Math.abs(a.left - b.left) < 0.5 && Math.abs(a.width - b.width) < 0.5, 'la flecha con «Editar» no queda donde la de los demás apartados: ' + json([a.left, b.left])); }
+        const tx = sec.querySelector('.mv-stx'); ok(tx && R(tx).top >= rc.bottom - 0.5 && R(tx).top - rc.bottom < 14, 'el texto no empieza justo debajo: ' + json([rc.bottom, tx && R(tx).top]));
+        igual([...tx.querySelectorAll('.pp-el')].map(l => l.textContent.replace(/\s+/g, ' ').trim()), ['1. Pruebas:', '1. Probar con la luz de la mañana', '2. Probar con la luz de la tarde'], 'la línea «2.» vacía del final se dibuja');
+        const en = W.document.elementFromPoint(re.left + re.width / 2, re.top + re.height / 2); ok(en === ed || ed.contains(en), '«Editar» tapado por ' + (en && en.className));
+        ok(re.height >= 44, '«Editar» con menos de 44 px de toque');
+        // la flecha y el título siguen plegándolo
+        clicCara('#movil [data-a="sesap"][data-ap="orden"] h2'); await espera(100);
+        ok(!W.document.querySelector('#movil .mv-sap.abierto') && !W.document.querySelector('#movil [data-a="sested"]'), 'tocar el título no lo pliega');
+        clicCara('#movil [data-a="sesap"][data-ap="orden"]'); await espera(100);
+        { const v = W.document.querySelector('#movil [data-a="sesap"][data-ap="orden"] .chev').getBoundingClientRect(), en = W.document.elementFromPoint(v.left + v.width / 2, v.top + v.height / 2);
+          ok(en && en.closest('[data-a="sesap"][data-ap="orden"]'), 'la flecha no pliega: la tapa ' + (en && en.className)); }
+        clicCara('#movil [data-a="sested"][data-ap="orden"]'); const h = await hojaCara('.mv-ced[data-sc]', 'la hoja del texto');
+        ok(/\n2\.$/.test(h.querySelector('.mv-ced[data-sc]').textContent), 'al escribir, la línea «2.» no sigue ahí');
+      } finally { await C.fin(); }
+    });
+    await sinTareas();
+  });
+
+  prueba('YA4', 'Una línea de lista vacía al final («2.», «- » o «[]», también varias) no se dibuja al leer, en la Mesa (página personal, su «Vista cliente» y el iPhone: la misma función) y en el portal; en medio sí; el texto guardado no cambia (D-451)', async () => {
+    await hasta(() => M.escritura, 6000, 'escritura.js');
+    const lin = t => { const d = D.createElement('div'); d.innerHTML = M.escritura.html(t); return [...d.querySelectorAll('.pp-el')].map(l => l.classList.contains('se') ? '⸻' : l.textContent.replace(/\s+/g, ' ').trim()); };
+    igual(lin('1. Uno\n2.'), ['1. Uno'], '«2.» al final');
+    igual(lin('- a\n- \n- \n-'), ['- a'], 'varias viñetas vacías al final');
+    igual(lin('[] a\n[]'), ['[] a'], 'una casilla vacía al final');
+    igual(lin('1. Uno\n    2.\n\n'), ['1. Uno'], 'con sangría y líneas en blanco detrás');
+    igual(lin('1. Uno\n2.\n3. Tres'), ['1. Uno', '2.', '3. Tres'], 'en medio también se quita');
+    igual(lin('Texto\n⸻'), ['Texto', '⸻'], 'el separador del final se quita');
+    igual(lin('2. Algo'), ['2. Algo'], 'una línea con texto se quita');
+    igual([M.escritura.html('-'), M.escritura.html('2.'), M.escritura.html('')], ['', '', ''], 'un texto sin nada más');
+    // lo que se lee y se escribe en el mismo sitio (una tarjeta, la hoja de una sesión): ese final guarda su sitio, sin dibujarse (D-213)
+    { const d = D.createElement('div'); d.innerHTML = M.escritura.html('1. Uno\n2.\n- ', { cola: 'hueco' }); igual([d.querySelectorAll('.pp-el').length, d.querySelectorAll('.pp-ecola').length, d.textContent.replace(/\s+/g, ' ').trim()], [3, 2, '1. Uno'], 'en una tarjeta, el final vacío no guarda su sitio o se dibuja'); }
+    { const n = t => { const d = D.createElement('div'); d.innerHTML = M.escritura.html(t, { cola: 'hueco' }); return d.querySelectorAll('.pp-ecola').length; };
+      igual([n('Uno\n- a\n'), n('Uno\n- a\n- \n'), n('Uno\n- a\n- ')], [0, 1, 1], 'un texto que acaba en «\\n»: escrito, su última línea vacía no ocupa'); }
+    igual([M.escritura.vacio('2.'), M.escritura.vacio('- \n- '), M.escritura.vacio('\u2E3B'), M.escritura.vacio('a\n2.')], [true, true, false, false], 'qué se lee vacío');
+    // el portal: la hoja de una sesión de un esporádico
+    const ts = fxPortal(); ts.clientes[0].servicio = 'sesiones'; ts.publicaciones = [];
+    ts.sesiones = [{ id: 'ss-ya4', mes: fxDia(0).slice(0, 7), nombre: 'Sesión de la prueba', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Pruebas:\n    1. Uno\n    2. Dos\n2.' }], fotos: [] }];
+    await portalFalso({ w: 1200, h: 900, tablas: ts }, async (V, d) => {
+      const b = await hasta(() => d.querySelector('[data-ses="ss-ya4"]'), 4000, 'la sesión en su web'); b.click();
+      const dlg = await hasta(() => d.querySelector('.dlg.es-hoja .es-tx'), 3000, 'la hoja de la sesión'); await espera(100);
+      igual([...dlg.querySelectorAll('.es-tx > *')].map(e => e.textContent.trim()), ['1.Pruebas:', '1.Uno', '2.Dos'], 'en su web, la línea «2.» vacía del final se pinta');
+    });
+  });
+
+  prueba('YA5', 'Las filas de dos piezas del iPhone (D-452): «Clientes» de una sesión en una sola línea (hasta tres avatares, uno sobre otro, y los nombres con « · », cortados con «…»), empezando donde el valor de las demás filas y con la flecha centrada; la fecha de una publicación ya publicada, con «Ya está publicada…» debajo y a la izquierda, como «Termina el…» de una sesión', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const id = 'ssya5sesionconvarios', ahora = new W.Date().toISOString(), c0 = M._in.CL[0].id, esp = ['esya5bahiadelosalmendros', 'esya5estudiodelfaro', 'esya5vinoslacosta'];
+    const S0 = { id, tipo: 'sesion', txt: 'Reunión con varios', fecha: '2026-11-24', hora: '09:30', fin: { fecha: '2026-11-25', hora: '13:00' }, cliente: c0, clientes: [c0, ...esp], creada: ahora, at: ahora, fotos: [], sesion: { clase: 'reunion', visible: true, plantilla: 1, apartados: [] } };
+    const E = esp.map((e, i) => ({ id: e, tipo: 'esporadico', txt: ['Bahía de los Almendros', 'Estudio del Faro', 'Vinos La Costa'][i], creada: ahora, at: ahora }));
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put(S0, id); E.forEach(e => st.put(e, e.id)); });
+    ok(!M.setEstado('r1', 'publicado')[0].error, 'no se publicó r1'); await M.flush();
+    for (const w of [375, 440]) await enMovilPagina(async () => {
+      const C = await nubeCara(M.status().key);
+      try {
+        C.sv.escribirMac('tareas', id, S0); E.forEach(e => C.sv.escribirMac('tareas', e.id, e));
+        await M.movil.releer(); await irMovil('#ses/' + id, '#movil [data-a="sesclis"]'); await espera(200);
+        const R = e => e.getBoundingClientRect(), fc = W.document.querySelector('#movil [data-a="sesfecha"]'), cl = W.document.querySelector('#movil [data-a="sesclis"]'), v = cl.querySelector('.v'), nm = v.querySelector('.nm');
+        igual(v.querySelectorAll('.mv-avs .av').length, 3, w + ': hasta tres avatares');
+        ok(nm && nm.textContent === [M._in.CL[0].name, ...E.map(e => e.txt)].join(' · '), w + ': los nombres, con « · »: ' + (nm && nm.textContent));
+        const rv = R(v), rf = R(fc.querySelector('.v')), rc = R(cl), rch = R(cl.querySelector('.chev')), ra = R(v.querySelector('.mv-avs')), rn = R(nm);
+        ok(Math.abs(rv.left - rf.left) < 0.5 && Math.abs(ra.left - rv.left) < 0.5, w + ': «Clientes» no empieza donde la fecha: ' + json([rv.left, rf.left, ra.left]));
+        ok(Math.abs((ra.top + ra.height / 2) - (rn.top + rn.height / 2)) < 2 && rn.height < 26, w + ': no va en una línea: ' + json([ra.top, ra.height, rn.top, rn.height]));
+        ok(Math.abs((rch.top + rch.height / 2) - (rc.top + rc.height / 2)) < 1.5, w + ': la flecha no va centrada');
+        ok(rc.height <= 56, w + ': la fila crece: ' + rc.height);
+        ok(nm.scrollWidth > nm.clientWidth && W.getComputedStyle(nm).textOverflow === 'ellipsis', w + ': los nombres largos no se cortan con «…»');
+        const avs = [...v.querySelectorAll('.mv-avs .av')].map(R); ok(avs[1].left < avs[0].right && avs[2].left < avs[1].right, w + ': los avatares no van uno sobre otro');
+        // la fecha con su nota debajo: la sesión y una publicación publicada
+        const fv = fc.querySelector('.v'), fp = fv.querySelector('.por'); ok(fp && R(fp).top >= R(fv).top + 14 && Math.abs(R(fp).left - R(fv).left) < 0.5, w + ': «Termina el…» no va debajo a la izquierda');
+        await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]'); await espera(150);
+        const pv = W.document.querySelector('#movil [data-a="fecha"] .v'), pp = pv.querySelector('.por');
+        ok(pp && /Ya está publicada/.test(pp.textContent) && R(pp).top >= R(pv).top + 14 && Math.abs(R(pp).left - R(pv).left) < 0.5 && pp.scrollWidth <= pp.clientWidth + 1, w + ': «Ya está publicada…» no va debajo, entera y a la izquierda: ' + json(pp && [R(pp).top, R(pv).top, R(pp).left, R(pv).left]));
+      } finally { await C.fin(); }
+    }, { w, h: w === 440 ? 956 : 667 });
+    await sinTareas();
+  });
+
+  prueba('YA6', 'Una nota en grande, escribiendo, se ve como leyendo (D-453): lo que se desliza es su texto (también leyendo: una nota larga se lee entera), con sus botones siempre a la vista; sin la caja de la línea fina (D-213 sigue en «Detalles»); el mismo sitio y el mismo ancho; pulsar para escribir no la mueve; sus marcas nunca salen de la tarjeta; el nombre de un cliente («.pp-cn» también) no cambia; «rehacer» no quita el foco ni el desplazamiento', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await ppClic('.pp-tabs [data-p="tareas"]');
+      const L = ['PLAN DE MARCA']; for (let i = 1; i <= 30; i++) L.push(`${i}. Pregunta número ${i} con algo de texto para que ocupe`, '- Una respuesta corta');
+      const n = await M.personal.tarea({ tipo: 'nota', txt: L.join('\n') + '\n- ' }); await M.personal.render();
+      ppRaton(q(`.pp-pt[data-nid="${n.id}"]`), 'click', 1); await espera(320);
+      const card = ppCard(), cn = card.querySelector('[data-pp="cn"]'), R = e => e.getBoundingClientRect(), cbs = card.querySelector('.pp-cbs');
+      ok(cn.scrollHeight > cn.clientHeight + 100 && /auto|scroll/.test(W.getComputedStyle(cn).overflowY), 'leyendo, la nota larga no se desliza: ' + json([cn.scrollHeight, cn.clientHeight, W.getComputedStyle(cn).overflowY]));
+      igual(W.getComputedStyle(cn).whiteSpace, 'pre-wrap', 'el texto de la nota');
+      const b0 = R(cbs), lee = { l: R(cn).left, w: cn.clientWidth, pad: W.getComputedStyle(cn).paddingLeft, t: R(cn.querySelector('.pp-el')).top };
+      cn.scrollTop = 400; await espera(60);
+      ok(cn.scrollTop > 300 && Math.abs(R(cbs).top - b0.top) < 0.5 && card.scrollTop === 0, 'leyendo, deslizar la nota se lleva sus botones: ' + json([cn.scrollTop, R(cbs).top, b0.top, card.scrollTop]));
+      // un clic escribe donde se pulsa, sin moverla
+      const lin = [...cn.querySelectorAll('.pp-el')].find(e => R(e).top > R(cn).top + 120 && R(e).top < R(cn).bottom - 60), y0 = cn.scrollTop, txt0 = lin.textContent.trim();
+      ppRaton(lin, 'click', 1); await espera(120);
+      ok(card.classList.contains('ed') && cn.isContentEditable, 'un clic no la pone a escribir');
+      const cn2 = card.querySelector('[data-pp="cn"]'); ok(cn2 === cn, 'la nota se rehace al escribir');
+      ok(Math.abs(cn2.scrollTop - y0) < 2, 'pulsar para escribir la mueve: ' + json([y0, cn2.scrollTop]));
+      const s = W.getSelection(), rr = D.createRange(); rr.setStart(cn2, 0); rr.setEnd(s.anchorNode, s.anchorOffset); const i = rr.toString().length, t = cn2.textContent, linea = t.slice(t.lastIndexOf('\n', i - 1) + 1, t.indexOf('\n', i) < 0 ? undefined : t.indexOf('\n', i));
+      ok(txt0.replace(/\s+/g, ' ').endsWith(linea.replace(/^\s*(?:-|\d+\.)\s/, '').trim()), 'el cursor no cae en la línea pulsada: ' + json([txt0, linea]));
+      // como leyendo: sin caja, el mismo sitio y ancho, los botones en su sitio
+      // la línea fina: en el marco de la batería «:focus» no se aplica (AS5): la regla misma
+      const reglas = [...D.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } }), sels = r => (r.selectorText || '').split(',').map(x => x.trim()), regla = sel => reglas.find(r => sels(r).includes(sel));
+      const sinCaja = regla('#mesa .pp-card.nota.ed .pp-cn:focus'), fina = regla('#mesa .pp-card.ed .pp-cn:focus');
+      ok(sinCaja && sinCaja.style.boxShadow === 'none' && fina && reglas.indexOf(sinCaja) > -1, 'escribiendo una nota, sin la regla que quita la caja: ' + (sinCaja && sinCaja.cssText));
+      igual([R(cn2).left, cn2.clientWidth, W.getComputedStyle(cn2).paddingLeft], [lee.l, lee.w, lee.pad], 'escribiendo, otro sitio u otro ancho');
+      cn2.scrollTop = cn2.scrollHeight; await espera(80);
+      ok(Math.abs(R(cbs).top - b0.top) < 0.5 && card.scrollTop === 0, 'escribiendo, deslizar se lleva sus botones');
+      const rc = R(card); for (const m of card.querySelectorAll('.pp-ecm')) { const x = R(m); if (x.height && (x.bottom > rc.bottom + 0.5 || x.top < rc.top - 0.5)) { ok(W.getComputedStyle(card).overflow.includes('clip') || W.getComputedStyle(card).overflow.includes('hidden'), 'una marca sale de la tarjeta: ' + json([x.top, x.bottom, rc.top, rc.bottom])); } }
+      card.scrollTop = 200; ok(card.scrollTop === 0, 'la tarjeta se desliza (y con ella los botones)');
+      ok(/(clip|hidden)/.test(W.getComputedStyle(card).overflow), 'lo que se sale de la tarjeta se ve');
+      // dos notas largas, una que acaba en viñetas vacías y otra en «\n»: su texto mide lo mismo leyendo y escribiendo (su final guarda su
+      // sitio al leer), así que, deslizada hasta abajo, pulsar para escribir no la mueve
+      for (const fin of ['\n- \n- ', '\n']) {
+        ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+        const LL = ['Larga']; for (let k = 1; k <= 40; k++) LL.push('- punto ' + k);
+        const nc = await M.personal.tarea({ tipo: 'nota', txt: 'Larga' }); await M.personal._p.cambiar(nc.id, x => { x.txt = LL.join('\n') + fin; return x; }); await M.personal.render();   // as writing saves it: not trimmed
+        igual((await M._in.idbGet('tareas', nc.id)).txt.slice(-fin.length), fin, 'la nota no se guarda con su final');
+        ppRaton(q(`.pp-pt[data-nid="${nc.id}"]`), 'click', 1); await espera(320);
+        const cc = ppCard().querySelector('[data-pp="cn"]'); ok(cc.scrollHeight > cc.clientHeight + 50, 'la nota larga no se desliza');
+        cc.scrollTop = cc.scrollHeight; await espera(40); const alto0 = cc.scrollHeight, y0 = cc.scrollTop;
+        const ult = [...cc.querySelectorAll('.pp-el:not(.pp-ecola)')].pop(); ppRaton(ult, 'click', 1); await espera(150);
+        const c2 = ppCard().querySelector('[data-pp="cn"]');
+        ok(ppCard().classList.contains('ed') && Math.abs(c2.scrollHeight - alto0) < 2 && Math.abs(c2.scrollTop - y0) < 2, `una nota que acaba en ${json(fin)}: leyendo y escribiendo no mide lo mismo o se mueve: ` + json([alto0, c2.scrollHeight, y0, c2.scrollTop]));
+      }
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      ppRaton(q(`.pp-pt[data-nid="${n.id}"]`), 'click', 1); await espera(320); ppRaton(ppCard().querySelector('[data-pp="cn"] .pp-el'), 'click', 1); await espera(150);
+      const cn3 = ppCard().querySelector('[data-pp="cn"]'); cn3.focus();
+      // rehacer, con el campo enfocado: no hace nada (ni le quita el foco ni lo mueve); sin el foco, en YA7
+      cn3.scrollTop = 300; await espera(20); const y1 = cn3.scrollTop;
+      M.escritura.rehacer(cn3); ok(D.activeElement === cn3 && cn3.scrollTop === y1, 'rehacer quita el foco o el desplazamiento');
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // «Detalles» de una tarea sigue con su línea fina al escribir (D-213)
+      const tk = await M.personal.tarea({ txt: 'Con detalles', fecha: '2026-10-03' }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk.id}"] .pp-tt`), 'click', 1); await espera(80);
+      const cd0 = ppCard().querySelector('.pp-cd'); ppRaton(cd0, 'click', 1); await espera(120);
+      const cd = ppCard().querySelector('.pp-cd[contenteditable]'); ok(cd, '«Detalles» no se pone a escribir');
+      ok(!cd.matches('.pp-card.nota .pp-cn') && /inset/.test((regla('#mesa .pp-card.ed .pp-cd:focus') || { style: {} }).style.boxShadow), '«Detalles» pierde su línea fina al escribir');
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // el nombre de un cliente, «.pp-cn» también: en una línea y cortado
+      const cl = q('.pp-quien .pp-cn'); if (cl) ok(!cl.matches('.pp-card.nota > .pp-cn') && W.getComputedStyle(cl).overflow === 'hidden' && W.getComputedStyle(cl).textOverflow === 'ellipsis', 'el nombre de un cliente cambia con la nota');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('YA7', 'Arreglos de la revisión del lote 1 (D-451, D-453): «rehacer» rehace la caja sin mover lo que se desliza alrededor ni el propio campo; pulsar para escribir en los «Detalles» largos de una tarea o en el texto largo de una sesión, con su tarjeta u hoja deslizada, no la lleva arriba y el cursor cae donde se pulsa; «Detalles» que acaba en viñetas vacías no crece al escribir; un texto que solo es «2.» se lee vacío; la cuenta de casillas de una sesión no cuenta el «[]» vacío del final', async () => {
+    await hasta(() => M.escritura && M.escritura.rehacer, 6000, 'escritura.js');
+    // rehacer: sin foco, dentro de algo que se desliza
+    { const caja = D.createElement('div'); caja.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:120px;overflow:auto;z-index:99999;background:#fff';
+      caja.innerHTML = '<div style="height:400px"></div><div class="x" style="height:60px;overflow:auto;white-space:pre-wrap"></div><div style="height:400px"></div>';
+      (q('#mesa') || D.body).append(caja); const el = caja.querySelector('.x'); el.textContent = Array.from({ length: 20 }, (_, i) => 'línea ' + i).join('\n');
+      caja.scrollTop = caja.scrollHeight; el.scrollTop = 80; await espera(20);   // hasta abajo: sin su campo, la caja se recortaría
+      const y0 = [caja.scrollTop, el.scrollTop]; let cambios = 0; const mo = new W.MutationObserver(l => { cambios += l.length; }); mo.observe(el, { attributes: true, attributeFilter: ['style'] });
+      D.activeElement && D.activeElement.blur && D.activeElement.blur(); M.escritura.rehacer(el); await espera(20); mo.disconnect();
+      const y1 = [caja.scrollTop, el.scrollTop]; caja.remove();
+      igual(y1, y0, 'rehacer mueve lo que se desliza o el campo'); ok(cambios >= 2 && !el.style.display, 'rehacer no rehace la caja o la deja cambiada: ' + json([cambios, el.style.display])); }
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const R = e => e.getBoundingClientRect(), lineaDel = el => { const s = W.getSelection(), rr = D.createRange(); rr.setStart(el, 0); rr.setEnd(s.anchorNode, s.anchorOffset); const i = rr.toString().length, t = el.textContent; return t.slice(t.lastIndexOf('\n', i - 1) + 1, t.indexOf('\n', i) < 0 ? undefined : t.indexOf('\n', i)); };
+      const sc = el => { for (let x = el.parentElement; x; x = x.parentElement) if (x.scrollHeight > x.clientHeight + 20 && /auto|scroll/.test(W.getComputedStyle(x).overflowY)) return x; return null; };
+      // «Detalles» largos, la tarjeta deslizada
+      const DT = Array.from({ length: 80 }, (_, i) => `- Detalle número ${i}`).join('\n');
+      const tk = await M.personal.tarea({ txt: 'Con muchos detalles', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk.id, x => { x.detalles = DT; return x; }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk.id}"] .pp-tt`), 'click', 1); await espera(320);
+      const cd0 = ppCard().querySelector('.pp-cd'), s0 = sc(cd0); ok(s0, 'la tarjeta de los detalles largos no se desliza');
+      s0.scrollTop = s0.scrollHeight; await espera(40); const t0 = s0.scrollTop;
+      const l0 = [...cd0.querySelectorAll('.pp-el')].filter(e => R(e).top > R(s0).top + 40 && R(e).bottom < R(s0).bottom - 40).pop(), txt0 = l0.textContent.trim();
+      ppRaton(l0, 'click', 1); await espera(150);
+      const cd1 = ppCard().querySelector('.pp-cd[contenteditable]'); ok(cd1 && D.activeElement === cd1, '«Detalles» no se pone a escribir');
+      ok(Math.abs(sc(cd1).scrollTop - t0) < 3, 'pulsar para escribir lleva la tarjeta arriba: ' + json([t0, sc(cd1).scrollTop]));
+      ok(txt0.endsWith(lineaDel(cd1).replace(/^\s*-\s/, '').trim()), 'el cursor no cae en la línea pulsada: ' + json([txt0, lineaDel(cd1)]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // «Detalles» que acaba en viñetas vacías: no crece al escribir; solo «2.»: se lee vacío
+      const tk2 = await M.personal.tarea({ txt: 'Corta', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk2.id, x => { x.detalles = 'Uno\n- dos\n- \n- '; return x; }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk2.id}"] .pp-tt`), 'click', 1); await espera(320);
+      const k0 = R(ppCard()); ppRaton(ppCard().querySelector('.pp-cd .pp-el'), 'click', 1); await espera(150);
+      ok(ppCard().querySelector('.pp-cd[contenteditable]') && Math.abs(R(ppCard()).height - k0.height) < 1 && Math.abs(R(ppCard()).top - k0.top) < 1, '«Detalles» que acaba en viñetas vacías crece al escribir: ' + json([k0.height, R(ppCard()).height]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      const tk3 = await M.personal.tarea({ txt: 'Solo una marca', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk3.id, x => { x.detalles = '2.'; return x; }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk3.id}"] .pp-tt`), 'click', 1); await espera(320);
+      const cd3 = ppCard().querySelector('.pp-cd'); ok(cd3.classList.contains('vacio') && cd3.textContent.trim() === 'Detalles', '«Detalles» que solo dice «2.» no se lee vacío: ' + json([cd3.className, cd3.textContent]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // el texto largo de una sesión, la hoja deslizada; y su cuenta de casillas
+      const r = await M.sesiones._test.crear({ txt: 'Sesión larga', clase: 'fotovideo' });
+      await M.personal._p.cambiar(r.id, x => { const a = x.sesion.apartados.find(y => y.id === 'orden'); a.texto = Array.from({ length: 120 }, (_, i) => `${i + 1}. Paso de la sesión ${i}`).join('\n') + '\n[] Tarjetas\n[]'; return x; });
+      await seAbrir(r.id); await espera(150);
+      const tx0 = seQ('[data-campo="ap:orden"]'), s1 = sc(tx0); ok(s1, 'la hoja de la sesión larga no se desliza');
+      ok(/0\/1/.test((tx0.closest('section, .pp-hj-ap') || seHoja()).textContent), 'la cuenta de casillas cuenta el «[]» vacío del final: ' + ((tx0.closest('section, .pp-hj-ap') || {}).textContent || '').slice(0, 60));
+      s1.scrollTop = 1500; await espera(40); const t1 = s1.scrollTop;
+      const l1 = [...tx0.querySelectorAll('.pp-el')].filter(e => R(e).top > R(s1).top + 60 && R(e).bottom < R(s1).bottom - 60)[0], txt1 = l1.textContent.trim();
+      const rl = R(l1); for (const [ty, d] of [['click', 1], ['click', 2], ['dblclick', 2]]) l1.dispatchEvent(new W.MouseEvent(ty, { bubbles: true, cancelable: true, detail: d, clientX: rl.left + 60, clientY: rl.top + rl.height / 2 }));
+      await espera(150);
+      const tx1 = seQ('[data-campo="ap:orden"]'); ok(tx1.isContentEditable, 'el doble clic no escribe el texto de la sesión');
+      ok(Math.abs(sc(tx1).scrollTop - t1) < 3, 'pulsar para escribir lleva la hoja de la sesión arriba: ' + json([t1, sc(tx1).scrollTop]));
+      ok(txt1.endsWith(lineaDel(tx1).replace(/^\s*\d+\.\s/, '').trim()), 'en la sesión, el cursor no cae en la línea pulsada: ' + json([txt1, lineaDel(tx1)]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+    } finally { paginaCerrada(); await sinTareas(); }
   });
 
   window.pasarBateria = pasar;

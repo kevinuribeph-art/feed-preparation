@@ -75,7 +75,6 @@ svg.i *{vector-effect:non-scaling-stroke}
 .pv-obs-c.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 @media (pointer:coarse){.pv-obs-c{min-height:44px}}
 .acc .por{flex-basis:100%;margin:0;font-size:12.5px;color:var(--mute);text-align:center}
-.escr textarea[disabled]{opacity:.6;cursor:not-allowed}
 .pv-cli{border:0;background:none;font-size:13px;font-weight:600;padding:8px 13px 10px;border-bottom:2px solid transparent;color:var(--mute);min-height:44px}
 .pv-cli.on{border-bottom-color:var(--acc);color:var(--ink)}
 .pv-salir{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink-2);font-size:13px;min-height:44px;padding:0 10px;border-radius:var(--r-sm)}
@@ -292,9 +291,20 @@ svg.i *{vector-effect:non-scaling-stroke}
 .env{width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;flex:none}
 .env svg{width:18px;height:18px}
 .env[disabled]{opacity:.5}
-.tog{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--line-strong);background:var(--panel-2);font-size:13px}
-.tog svg{width:14px;height:14px;stroke-width:2;visibility:hidden}
-.tog[aria-pressed="true"] svg{visibility:visible}
+/* «Sobre la diapositiva N» (D-450): su casilla a la izquierda, vacía apagado y con su visto encendido; 36 px a la vista y 44 de toque */
+.tog{position:relative;display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:36px;padding:0 14px 0 9px;border-radius:var(--r-pill);border:1px solid var(--line-strong);background:var(--panel-2);font-size:14px;color:var(--ink);white-space:nowrap;transition:border-color var(--d1) var(--ease)}
+.tog::after{content:'';position:absolute;inset:-5px 0}
+.tog-c{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mute);transition:background-color var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
+.tog-c svg{width:12px;height:12px;stroke-width:2;color:var(--on-acc);opacity:0;transition:opacity var(--d1) var(--ease)}
+@media (forced-colors:active){.tog-c{border:1.5px solid CanvasText;box-shadow:none}}
+.tog[aria-pressed="true"]{border-color:var(--acc-ink)}
+.tog[aria-pressed="true"] .tog-c{background:var(--acc);box-shadow:none}
+.tog[aria-pressed="true"] .tog-c svg{opacity:1}
+/* la cuenta que solo mira (D-450): en vez de la caja de comentar, una línea */
+.escr .mira,.es-pie .mira{margin:0;font-size:14px;color:var(--mute)}
+.dl-pie>.escr[hidden]+.acc,.dl-pie>.escr:not([hidden]):has(>.mira)+.acc.quieta{margin-top:0;border-top:0}
+.dl-pie>.escr:not([hidden]):has(>.mira)+.acc.quieta{box-shadow:none}   /* el móvil dibuja esa raya con una sombra */
+.dl-pie:has(>.escr[hidden]){padding-top:0}
 .err-p{color:var(--red);font-size:13px;margin:0}
 .acc{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--sep);background:var(--panel);margin-top:10px;align-items:center;flex-wrap:wrap}
 .acc .btn{flex:1}

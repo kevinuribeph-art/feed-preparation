@@ -32158,6 +32158,424 @@
     } finally { relojVuelve(); M._test.zfPoner([]); }
   });
 
+  // ---------- Mesa 6.0 · lote 5: los avisos en la cara del iPhone (YE10–YE22; D-474, D-475) ----------
+  const YE_COLAS = ['mesa-movil-ops', 'mesa-movil-ops2', 'mesa-movil-ops3', 'mesa-movil-ops4', 'mesa-movil-ops5', 'mesa-movil-ops6'];
+  const yeColas = () => Object.fromEntries(YE_COLAS.map(k => [k, JSON.parse(W.localStorage.getItem(k) || '[]').map(o => o.campo)]));
+  const yeVacias = extra => Object.fromEntries(YE_COLAS.map(k => [k, (extra || {})[k] || []]));
+  const yeOps6 = () => JSON.parse(W.localStorage.getItem('mesa-movil-ops6') || '[]');
+  const yeFin = async () => { try { W.localStorage.removeItem('mesa-movil-ops6'); } catch (e) { /* */ } if (M._in.NUBE && M._in.NUBE.activa) M._in.NUBE.activa = false; await M._test.avBorrarTodo(); M._test.zfPoner([]); };
+  const yeMarcadas = h => [...h.querySelectorAll('.mv-av-g1 [role="checkbox"][aria-checked="true"]')].map(mvTxt);
+  const yeGuardado = async que => { await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, que); };
+
+  prueba('YE10', 'La campana de Hoy lleva a «Avisos» (D-474): a la izquierda de «Apariencia», de 44 px, y «‹ Hoy» vuelve; todo empieza apagado, cada casilla un button con role="checkbox", y cada tipo con su «cuándo» del núcleo; sin window.pushManager, la línea de «no se puede» en lugar del interruptor y «Probar aviso» apagado; abrirla no escribe nada', async () => {
+    await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        ok(!W.pushManager, 'este navegador tiene window.pushManager: la prueba no vale');
+        await irMovil('#hoy', '#movil .cifras');
+        const b = await hasta(() => W.document.querySelector('#movil header .top-r [data-ir="avisos"]'), 4000, 'la campana');
+        igual(b.getAttribute('aria-label'), 'Avisos', 'su nombre');
+        const pil = W.document.querySelector('#movil header .top-r .mv-tema');
+        ok(pil && (b.compareDocumentPosition(pil) & W.Node.DOCUMENT_POSITION_FOLLOWING) && b.getBoundingClientRect().right <= pil.getBoundingClientRect().left + 1, 'no va a la izquierda de «Apariencia»');
+        const r = b.getBoundingClientRect(); ok(r.width >= 44 && r.height >= 44, 'la campana de ' + Math.round(r.width) + '×' + Math.round(r.height));
+        const esc0 = contarEscrituras();
+        b.click();
+        await hasta(() => W.location.hash === '#avisos' && W.document.querySelector('#movil .mv-av-s'), 6000, 'la pantalla «Avisos»'); await espera(250);
+        const main = W.document.querySelector('#movil main');
+        igual(mvTxt(main.querySelector('.titulo')), 'Avisos Todo empieza apagado: marca lo que quieras recibir.', 'su cabecera');
+        igual(mvTxt(W.document.querySelector('#movil header .top-r').parentNode.querySelector('[data-a="atras"]')), 'Hoy', '«‹ Hoy»');
+        igual([...main.querySelectorAll('.sec-h h2')].map(mvTxt), ['Este iPhone', 'Al momento', 'A su hora', 'Antes de cada cosa'], 'sus apartados');
+        const autos = [...main.querySelectorAll('[data-a="avauto"]')], tipos = [...main.querySelectorAll('[data-a="avtipo"]')];
+        igual(autos.map(x => [x.dataset.k, mvTxt(x)]), [['fallo', 'No se publicó o salió a medias Lo dice Zernio'], ['cliente', 'El cliente aprueba, pide cambios o comenta'], ['laliga', 'Bloqueo de LaLiga'], ['caduca', 'Algo caduca 14 y 3 días antes'], ['reel', 'Reel para publicar a mano'], ['resumen', 'Resumen de lo publicado hoy A las 21:00']], 'lo automático');
+        igual(tipos.map(x => x.dataset.k), ['pub', 'his', 'ses', 'tar', 'ent', 'cmp', 'cob'], 'los tipos');
+        ok([...autos, ...tipos].every(x => x.tagName === 'BUTTON' && x.getAttribute('role') === 'checkbox' && x.getAttribute('aria-checked') === 'false'), 'una casilla encendida de serie o que no es un button con role="checkbox"');
+        igual([...main.querySelectorAll('[data-a="avcuando"]')].map(mvTxt), ['Publicaciones 1 h antes', 'Historias 1 h antes', 'Sesiones y reuniones El día antes, a las 18:00 · 30 min antes', 'Tareas 1 h antes · sin hora, a las 09:00', 'Entregas 1 día antes', 'Fechas de una campaña 1 día antes', 'Cobros 1 día antes de que venza'], 'cada tipo con su «cuándo»');
+        igual(mvTxt(main.querySelector('.mv-av-no')), 'Solo desde el icono de la pantalla de inicio, con iOS 18.4 o posterior.', 'la línea de «no se puede»');
+        ok(!main.querySelector('[data-a="avap"]'), 'el interruptor sin poder');
+        ok(main.querySelector('[data-a="avprobar"]').disabled, '«Probar aviso» sin aparato');
+        igual(mvTxt(main.querySelector('.mv-av-s:last-of-type ~ .solo-mac')), 'Cada cosa puede llevar su propio aviso en su fila «Aviso».', 'la línea de abajo');
+        await espera(300);
+        igual(esc0.total, 0, 'abrir «Avisos» escribió: ' + esc0.de.join(', '));
+        igual(json(yeColas()), json(yeVacias()), 'abrir «Avisos» apuntó algo');
+        W.document.querySelector('#movil header [data-a="atras"]').click();
+        await hasta(() => W.location.hash === '#hoy' && W.document.querySelector('#movil .cifras'), 6000, 'de vuelta a Hoy');
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE11', 'Una casilla de «Avisos» es una operación en su propia cola (D-474): mesa-movil-ops6, que una 4.76 no lee (lee de -ops a -ops5); nada más se escribe; sin nube espera en «sin subir» con su texto, como la de un tipo y la de una cosa', async () => {
+    await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        await irMovil('#avisos', '#movil [data-a="avauto"]');
+        const esc0 = contarEscrituras();
+        W.document.querySelector('#movil [data-a="avauto"][data-k="fallo"]').click(); await espera(150);
+        igual(json(yeColas()), json(yeVacias({ 'mesa-movil-ops6': ['avisoAuto'] })), 'la cola');
+        const op = yeOps6()[0];
+        igual([op.slot, op.valor, op.visto, op.estado], ['fallo', { on: true }, { on: false }, 'quedo'], 'la operación');
+        igual(esc0.total, 0, 'una casilla escribió en la Mesa sin cogerla: ' + esc0.de.join(', '));
+        igual(M.avisos.ajustes().auto.fallo, false, 'se encendió sin la Mesa');
+        // «sin subir» la dice, con la de un tipo y la de una cosa
+        W.localStorage.setItem('mesa-movil-ops6', JSON.stringify([...yeOps6(), { id: 'opye11b', at: Date.now() + 1, estado: 'quedo', slot: 'ses', campo: 'avisoTipo', valor: { cuando: ['3h'] }, visto: M.avisos.ajustes().tipos.ses, nombre: 'Sesiones y reuniones' }, { id: 'opye11c', at: Date.now() + 2, estado: 'quedo', slot: 'tar|ss-ye11', campo: 'avisoCosa', valor: { cuando: ['1d'] }, visto: { cuando: null }, nombre: 'Sesión YE11' }, { id: 'opye11d', at: Date.now() + 3, estado: 'quedo', slot: 'tar|ss-ye11b', campo: 'avisoCosa', valor: { cuando: null }, visto: { cuando: [] }, nombre: 'Sesión YE11b' }]));
+        await M.movil._C.sinsubir(); const h = await hojaCara('.campo', '«sin subir»');
+        igual([...h.querySelectorAll('.grupo .campo .v')].map(mvTxt), ['Avisos · No se publicó o salió a medias Encendido', 'Avisos · Sesiones y reuniones 3 h antes', 'Aviso · Sesión YE11 1 día antes', 'Aviso · Sesión YE11b Como su tipo'], 'lo que dice «sin subir»');
+        h.querySelector('[data-a2="cancelar"]').click(); await espera(400);
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE12', 'Con la nube, una casilla se aplica (D-474): se ve al momento, marcada y con su aro; el núcleo la escribe con la Mesa cogida y la cola se vacía; un tipo encendido conserva su «cuándo»; otra vez, se apaga', async () => {
+    const key = await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await irMovil('#avisos', '#movil [data-a="avtipo"][data-k="ses"]'); sinAviso();
+          C.corte.demora = 300;
+          W.document.querySelector('#movil [data-a="avtipo"][data-k="ses"]').click(); await espera(60);
+          igual(yeOps6().map(o => [o.campo, o.slot, o.valor, o.visto]), [['avisoTipo', 'ses', { on: true }, { on: false, cuando: [{ n: 1, u: 'd', h: '18:00' }, { n: 30, u: 'm' }] }]], 'la operación en su cola');
+          const b = W.document.querySelector('#movil [data-a="avtipo"][data-k="ses"]');
+          ok(b.getAttribute('aria-checked') === 'true' && b.disabled && b.getAttribute('aria-busy') === 'true', 'no se ve al momento con su aro');
+          C.corte.demora = 0; await yeGuardado('«Guardado»');
+          igual(M.avisos.ajustes().tipos.ses, { on: true, cuando: [{ n: 1, u: 'd', h: '18:00' }, { n: 30, u: 'm' }] }, 'lo guardado');
+          igual((await M._in.idbGet('avisos', 'ajustes')).tipos.ses.on, true, 'en IndexedDB');
+          ok(!W.localStorage.getItem('mesa-movil-ops6'), 'la cola no se vació');
+          await hasta(() => W.document.querySelector('#movil [data-a="avtipo"][data-k="ses"]').getAttribute('aria-checked') === 'true' && !W.document.querySelector('#movil [data-a="avtipo"][data-k="ses"]').disabled, 4000, 'la casilla tras guardar');
+          sinAviso(); await espera(200);
+          W.document.querySelector('#movil [data-a="avauto"][data-k="reel"]').click(); await yeGuardado('el reel');
+          igual(M.avisos.ajustes().auto.reel, true, 'el reel');
+          sinAviso(); await espera(200);
+          W.document.querySelector('#movil [data-a="avtipo"][data-k="ses"]').click(); await yeGuardado('apagar las sesiones');
+          igual(M.avisos.ajustes().tipos.ses.on, false, 'no se apagaron');
+          igual(W.document.querySelector('#movil [data-a="avtipo"][data-k="ses"]').getAttribute('aria-checked'), 'false', 'la casilla apagada');
+        } finally { await C.fin(); }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE13', 'El «cuándo» de un tipo (D-474): su flecha abre las seis, varias a la vez, con las de ahora marcadas; sin ninguna, o con «Personalizado» sin número, lo dice y no apunta nada; «Personalizado» con su número y su unidad (con días, su hora); «Listo» es su operación y la fila dice lo nuevo, sin encenderlo', async () => {
+    const key = await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await irMovil('#avisos', '#movil [data-a="avcuando"][data-k="pub"]'); sinAviso();
+          W.document.querySelector('#movil [data-a="avcuando"][data-k="pub"]').click();
+          let h = await hojaCara('.mv-av-g1', 'la hoja del «cuándo»');
+          igual(mvTxt(h.querySelector('h2')), 'Publicaciones', 'su título');
+          igual([...h.querySelectorAll('.mv-av-g1 [role="checkbox"]')].map(x => [mvTxt(x), x.getAttribute('aria-checked')]), [['1 h antes', 'true'], ['3 h antes', 'false'], ['1 día antes', 'false'], ['1 semana antes', 'false'], ['1 mes antes', 'false'], ['Personalizado', 'false']], 'las seis');
+          h.querySelector('[data-av-f="1h"]').click(); await espera(40);
+          h.querySelector('[data-av-a="listo"]').click(); await espera(60);
+          igual(mvTxt(W.document.querySelector('#movil .hoja .mv-av-err')), 'Marca al menos uno: para no recibir ninguno, quita su casilla en «Avisos».', 'sin ninguna');
+          h = W.document.querySelector('#movil .hoja');
+          h.querySelector('[data-av-f="3h"]').click(); await espera(40);
+          h.querySelector('[data-av-pz]').click(); await espera(60);
+          const n = h.querySelector('[data-av-n]'); ok(n && n.value === '2' && n.getAttribute('inputmode') === 'numeric' && parseFloat(W.getComputedStyle(n).fontSize) >= 16, 'su número');
+          igual(mvTxt(h.querySelector('.mv-av-pz')), 'días antes, a las 18:00', 'de serie: 2 días antes, a las 18:00');
+          xfEscribe(n, ''); h.querySelector('[data-av-a="listo"]').click(); await espera(60);
+          igual(mvTxt(W.document.querySelector('#movil .hoja .mv-av-err')), 'Pon un número del 1 al 999 en «Personalizado».', 'sin número');
+          ok(!W.localStorage.getItem('mesa-movil-ops6'), 'se apuntó algo con un error');
+          h = W.document.querySelector('#movil .hoja');
+          xfEscribe(h.querySelector('[data-av-n]'), '2x'); igual(h.querySelector('[data-av-n]').value, '2', 'el número admite letras');
+          h.querySelector('[data-av-ab="u"]').click(); await espera(40);
+          igual([...h.querySelectorAll('[data-av-u]')].map(mvTxt), ['Minutos', 'Horas', 'Días', 'Semanas'], 'las unidades');
+          h.querySelector('[data-av-u="h"]').click(); await espera(40);
+          ok(!h.querySelector('[data-av-ab="h"]'), 'en horas, una hora');
+          igual(mvTxt(h.querySelector('.mv-av-pz')), 'horas antes', 'en horas');
+          C.corte.demora = 300;
+          h.querySelector('[data-av-a="listo"]').click(); await espera(60);
+          igual(yeOps6().map(o => [o.campo, o.slot, o.valor, o.visto]), [['avisoTipo', 'pub', { cuando: ['3h', { n: 2, u: 'h' }] }, { on: false, cuando: ['1h'] }]], 'la operación');
+          const f = W.document.querySelector('#movil [data-a="avcuando"][data-k="pub"]'); ok(f.disabled && f.getAttribute('aria-busy') === 'true' && /3 h antes · 2 h antes/.test(mvTxt(f)), 'no se ve al momento: ' + mvTxt(f));
+          C.corte.demora = 0; await yeGuardado('«Guardado»');
+          igual(M.avisos.ajustes().tipos.pub, { on: false, cuando: ['3h', { n: 2, u: 'h' }] }, 'lo guardado');
+          await hasta(() => mvTxt(W.document.querySelector('#movil [data-a="avcuando"][data-k="pub"]')) === 'Publicaciones 3 h antes · 2 h antes', 4000, 'la fila con lo nuevo');
+          igual(W.document.querySelector('#movil [data-a="avtipo"][data-k="pub"]').getAttribute('aria-checked'), 'false', 'se encendió');
+        } finally { await C.fin(); }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE14', 'La fila «Aviso» de una sesión (D-475): bajo «Fecha y hora»; «Como las sesiones · apagado»; su hoja: «Como las sesiones» o «Su propio aviso» (con lo de las sesiones para empezar), cada marcada dice cuándo llega en la hora de Madrid; «Listo» es su operación (avisoCosa) y la fila lo dice; sin nada marcado, «Ninguno»; de vuelta a «Como las sesiones», sin el suyo', async () => {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo();
+    await taSes('ss-ye14', { txt: 'Sesión YE14', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
+          await irMovil('#tareas', '#movil .titulo');
+          await irMovil('#ses/ss-ye14', '#movil [data-a="avcosa"]'); await espera(150);
+          igual([...W.document.querySelectorAll('#movil main .grupo .campo .k')].map(mvTxt).slice(0, 3), ['Fecha y hora', 'Aviso', 'Cliente'], 'su sitio');
+          const fila = () => W.document.querySelector('#movil [data-a="avcosa"]');
+          igual(mvTxt(fila().querySelector('.v')), 'Como las sesiones · apagado', 'apagado');
+          const abre = async () => { sinAviso(); await espera(150); fila().click(); return hojaCara('[data-av-m]', 'su hoja'); };
+          let h = await abre();
+          igual(mvTxt(h.querySelector('.ex')), 'Sesión YE14 · jue 12 nov · 10:00', 'lo que es');
+          igual([...h.querySelectorAll('[data-av-m]')].map(x => [x.dataset.avM, x.getAttribute('role'), x.getAttribute('aria-checked'), mvTxt(x)]), [['tipo', 'radio', 'true', 'Como las sesiones Ahora, apagado'], ['propio', 'radio', 'false', 'Su propio aviso']], 'sus dos');
+          ok(!h.querySelector('.mv-av-g1'), 'el «cuándo» sin su propio aviso');
+          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          igual(yeMarcadas(h), ['El día antes, a las 18:00 Mié 11 nov · 18:00', '30 min antes Jue 12 nov · 09:30'], 'lo de las sesiones, con cuándo llega');
+          h.querySelector('[data-av-f="1d"]').click(); await espera(40);
+          igual(yeMarcadas(h)[0], '1 día antes Mié 11 nov · 10:00', '1 día antes, con cuándo llega');
+          // nothing marked: «Ninguno»
+          for (const s of ['[data-av-f="1d"]', '[data-av-o="0"]', '[data-av-o="1"]']) { h.querySelector(s).click(); await espera(30); }
+          igual(yeMarcadas(h), [], 'quedó algo marcado');
+          C.corte.demora = 300;
+          h.querySelector('[data-av-a="listo"]').click(); await espera(60);
+          igual(json(yeColas()), json(yeVacias({ 'mesa-movil-ops6': ['avisoCosa'] })), 'la cola');
+          igual(yeOps6().map(o => [o.slot, o.valor, o.visto]), [['tar|ss-ye14', { cuando: [] }, { cuando: null }]], 'la operación');
+          ok(fila().disabled && fila().getAttribute('aria-busy') === 'true' && mvTxt(fila().querySelector('.v')) === 'Ninguno', 'no se ve al momento: ' + mvTxt(fila()));
+          C.corte.demora = 0; await yeGuardado('«Ninguno»');
+          igual(M.avisos.propio('tar|ss-ye14'), [], 'lo guardado');
+          await hasta(() => !fila().disabled && mvTxt(fila().querySelector('.v')) === 'Ninguno', 4000, '«Ninguno» en la fila');
+          // its own: 1 day before
+          h = await abre(); igual(h.querySelector('[data-av-m="propio"]').getAttribute('aria-checked'), 'true', 'con «Ninguno», no es su propio aviso');
+          h.querySelector('[data-av-f="1d"]').click(); await espera(40);
+          h.querySelector('[data-av-a="listo"]').click(); await yeGuardado('«1 día antes»');
+          igual(M.avisos.propio('tar|ss-ye14'), ['1d'], 'lo suyo');
+          await hasta(() => mvTxt(fila().querySelector('.v')) === '1 día antes', 4000, 'la fila con lo suyo');
+          // back to «Como las sesiones»
+          h = await abre(); h.querySelector('[data-av-m="tipo"]').click(); await espera(40);
+          ok(!h.querySelector('.mv-av-g1'), 'el «cuándo» se queda');
+          h.querySelector('[data-av-a="listo"]').click(); await yeGuardado('«Como las sesiones»');
+          igual(M.avisos.propio('tar|ss-ye14'), null, 'sigue con el suyo');
+          await hasta(() => mvTxt(fila().querySelector('.v')) === 'Como las sesiones · apagado', 4000, 'la fila de vuelta');
+          // «Listo» without a change: nothing queued
+          h = await abre(); h.querySelector('[data-av-a="listo"]').click(); await espera(200);
+          ok(!W.localStorage.getItem('mesa-movil-ops6') && !W.document.querySelector('#movil .hoja.on'), '«Listo» sin cambios apuntó algo o no cerró');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); await yeFin(); }
+  });
+
+  prueba('YE15', 'La fila «Aviso» de una publicación (D-475): bajo «Fecha y hora»; con las publicaciones encendidas dice su «cuándo» y su hoja empieza con él, cada uno con cuándo llega desde su fecha; una Publicada y una cancelada no la llevan', async () => {
+    const key = await tableroMovil(); await M._test.avBorrarTodo();
+    ok((await M.avisos.tipo('pub', { on: true, cuando: ['1h', '1d'] })).ok, 'no se encendieron las publicaciones');
+    M.setEstado('r2', 'publicado'); M.setEstado('r4', 'cancelado'); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        relojEn('2026-11-01T10:00:00+01:00'); await M.movil.releer();
+        await irMovil(`#pub/${key}/r1`, '#movil [data-a="avcosa"]'); await espera(150);
+        igual([...W.document.querySelectorAll('#movil main .grupo .campo .k')].map(mvTxt).slice(0, 3), ['Fecha y hora', 'Aviso', 'Estado'], 'su sitio');
+        igual(mvTxt(W.document.querySelector('#movil [data-a="avcosa"] .v')), 'Como las publicaciones · 1 h antes · 1 día antes', 'con su tipo encendido');
+        W.document.querySelector('#movil [data-a="avcosa"]').click(); const h = await hojaCara('[data-av-m]', 'su hoja');
+        igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las publicaciones Ahora: 1 h antes · 1 día antes', 'lo de su tipo');
+        h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+        igual(yeMarcadas(h), ['1 h antes Mar 3 nov · 11:00', '1 día antes Mañana 12:00'], 'empieza con lo de su tipo, con cuándo llega');
+        W.document.querySelectorAll('#movil .hoja,#movil .velo').forEach(x => x.remove());
+        for (const id of ['r2', 'r4']) { await irMovil(`#pub/${key}/${id}`, '#movil [data-a="estado"]'); await espera(100); ok(!W.document.querySelector('#movil [data-a="avcosa"]'), `${id} lleva «Aviso»`); }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE16', 'Lo que dijo Zernio, en el iPhone (D-472): en Hoy, una Programada que falló dice «no se publicó» (o «salió a medias») donde diría «vencida», en «Se ha pasado»; en su página, el porqué bajo «Su hora ya pasó sin publicarse.»; Hoy se lee otra vez cuando el núcleo avisa (mesa-avisos), y al leer Hoy y al entrar en una publicación se le pide al núcleo', async () => {
+    const key = await tableroMovil();
+    M._test.setSlot('r3', { estado: { ...slot('r3').estado, tarde: true } }); await M.flush();   // vencida también para Hoy (personal.js no mira aún lo que dijo Zernio: informe del lote 5)
+    try {
+      await enMovilPagina(async () => {
+        let n = 0; const lf = M.avisos.leerFallos; M.avisos.leerFallos = () => { n++; return lf(); };
+        try {
+          relojEn('2026-11-06T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#clientes', '#movil .titulo'); const n0 = n;
+          await irMovil('#hoy', '#movil .cifras'); await espera(200);
+          ok(n > n0, 'Hoy no le pidió al núcleo lo que dijo Zernio');
+          const fila = () => W.document.querySelector(`#movil .fila[data-ir="pub/${key}/r3"]`);
+          ok(fila() && /· vencida$/.test(mvTxt(fila())), 'sin fallo, no dice «vencida»: ' + mvTxt(fila()));
+          const fallo = evento => ({ mesa: key + '|r3', evento, categoria: 'auth_expired', programada: '2026-11-05T11:00:00.000Z', hora: '2026-11-05T11:00:40.000Z' });
+          M._test.zfPoner([fallo('post.failed')]); W.document.dispatchEvent(new W.CustomEvent('mesa-avisos'));
+          await hasta(() => fila() && /no se publicó/.test(mvTxt(fila())), 4000, '«no se publicó» en Hoy');
+          ok(!/vencida/.test(mvTxt(fila())) && fila().closest('.sec').querySelector('.sec-h.roja'), 'no está en «Se ha pasado» o sigue «vencida»: ' + mvTxt(fila()));
+          igual(W.getComputedStyle(fila().querySelector('.t2 .roja')).color, W.getComputedStyle(fila().closest('.sec').querySelector('.sec-h h2')).color, 'no va en rojo');
+          M._test.zfPoner([fallo('post.partial')]); W.document.dispatchEvent(new W.CustomEvent('mesa-avisos'));
+          await hasta(() => fila() && /salió a medias/.test(mvTxt(fila())), 4000, '«salió a medias» en Hoy');
+          const n1 = n;
+          await irMovil(`#pub/${key}/r3`, '#movil .pub-h'); await espera(200);
+          ok(n > n1, 'entrar en la publicación no le pidió al núcleo lo que dijo Zernio');
+          const z = W.document.querySelector('#movil .aviso.rojo .mv-av-zr');
+          igual(mvTxt(z), 'Zernio: salió a medias · la cuenta pidió volver a conectarse', 'el porqué');
+          igual(mvTxt(z.closest('.aviso')), 'Su hora ya pasó sin publicarse. Zernio: salió a medias · la cuenta pidió volver a conectarse', 'bajo «Su hora ya pasó…»');
+          M._test.zfPoner([]); W.document.dispatchEvent(new W.CustomEvent('mesa-avisos')); await espera(300);
+          ok(!W.document.querySelector('#movil .mv-av-zr'), 'sin fallo, sigue el porqué');
+        } finally { M.avisos.leerFallos = lf; M._test.zfPoner([]); }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE17', 'Este iPhone (D-474): la clave se pide al entrar, nunca en el toque, y sin ella el interruptor está apagado; al tocarlo, encender (o apagar) es lo primero que espera el toque; «Probar aviso», solo suscrito, dice lo que pasó; con el permiso denegado, su línea; si la clave falla, lo dice', async () => {
+    await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        const A0 = M.avisos.aparato, log = [];
+        let est = { puede: true, permiso: 'default', suscrito: false }, claveR = null, claveMal = false;
+        Object.defineProperty(W.navigator, 'standalone', { value: true, configurable: true });
+        M.avisos.aparato = {
+          estado: async () => { log.push('estado'); return { ...est }; },
+          clave: () => { log.push('clave'); return claveMal ? Promise.resolve({ error: 'sin clave' }) : new Promise(r => { claveR = r; }); },
+          encender: () => { log.push('encender'); return new Promise(r => setTimeout(() => { est = { ...est, suscrito: true }; r({ ok: true }); }, 80)); },
+          apagar: async () => { log.push('apagar'); est = { ...est, suscrito: false }; return { ok: true }; },
+          probar: async () => { log.push('probar'); return { ok: true }; } };
+        try {
+          await irMovil('#avisos', '#movil .mv-av-s'); await espera(150);
+          ok(log.includes('clave'), 'la clave no se pidió al entrar: ' + log.join(','));
+          const sw = () => W.document.querySelector('#movil [data-a="avap"]');
+          ok(sw() && sw().getAttribute('role') === 'switch' && sw().getAttribute('aria-checked') === 'false' && sw().disabled, 'sin la clave, el interruptor no está apagado');
+          igual(mvTxt(sw()), 'Recibir avisos aquí', 'su texto');
+          ok(W.document.querySelector('#movil [data-a="avprobar"]').disabled, '«Probar aviso» sin aparato');
+          claveR({ ok: true }); await hasta(() => sw() && !sw().disabled, 3000, 'el interruptor con la clave');
+          log.length = 0; sinAviso();
+          sw().click();
+          igual(log, ['encender'], 'encender no es lo primero que espera el toque');
+          await hasta(() => /recibirá los avisos/.test(avisoCara()), 4000, '«… recibirá los avisos»');
+          await hasta(() => sw() && sw().getAttribute('aria-checked') === 'true' && !sw().disabled, 3000, 'encendido');
+          const pr = W.document.querySelector('#movil [data-a="avprobar"]'); ok(!pr.disabled, '«Probar aviso» apagado, suscrito');
+          sinAviso(); pr.click(); await hasta(() => /Aviso de prueba enviado/.test(avisoCara()), 3000, 'lo que pasó al probar');
+          ok(log.includes('probar'), 'no se probó');
+          sinAviso(); await espera(200); log.length = 0; sw().click(); igual(log, ['apagar'], 'apagar');
+          await hasta(() => /ya no recibe avisos/.test(avisoCara()), 3000, '«… ya no recibe avisos»');
+          // the permission denied: its line instead of the switch
+          est = { puede: true, permiso: 'denied', suscrito: false };
+          await irMovil('#hoy', '#movil .cifras'); await irMovil('#avisos', '#movil .mv-av-s'); await espera(150);
+          ok(!sw(), 'el interruptor con el permiso denegado');
+          igual(mvTxt(W.document.querySelector('#movil .mv-av-no')), 'Sin permiso: actívalo en Ajustes › Notificaciones › Mesa.', 'su línea');
+          // the key failed: says it
+          est = { puede: true, permiso: 'default', suscrito: false }; claveMal = true;
+          await irMovil('#hoy', '#movil .cifras'); await irMovil('#avisos', '#movil .mv-av-s'); await espera(200);
+          ok(sw() && sw().disabled, 'sin clave, el interruptor se puede tocar');
+          igual(mvTxt(W.document.querySelector('#movil .mv-av-no')), 'No se pudo preparar este iPhone: vuelve a abrir «Avisos».', 'la clave que falló');
+          // outside the home screen icon: the line, even with pushManager
+          delete W.navigator.standalone; claveMal = false;
+          await irMovil('#hoy', '#movil .cifras'); await irMovil('#avisos', '#movil .mv-av-s'); await espera(150);
+          ok(!sw() && /Solo desde el icono de la pantalla de inicio/.test(mvTxt(W.document.querySelector('#movil .mv-av-no'))), 'fuera del icono se puede encender');
+        } finally { M.avisos.aparato = A0; delete W.navigator.standalone; }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE18', 'El aviso de una tarea, dentro de su hoja (D-475): «Aviso» bajo «Fecha», se despliega en la misma hoja (nunca otra encima); «Su propio aviso» con sus momentos (sin hora, a las 09:00); «Guardar» apunta su operación (avisoCosa) en su cola y se aplica', async () => {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo();
+    const t0 = '2026-11-01T09:00:00.000Z'; await M._in.idbPut('tareas', 'tkye18', { id: 'tkye18', tipo: 'tarea', txt: 'Tarea YE18', fecha: '2026-11-12', creada: t0, at: t0 });
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
+          await irMovil('#tareas', '#movil [data-a="tver"][data-id="tkye18"]');
+          W.document.querySelector('#movil [data-a="tver"][data-id="tkye18"]').click();
+          let h = await hojaCara('[data-ed-abre="aviso"]', 'la hoja de la tarea');
+          igual([...h.querySelectorAll('.grupo [data-ed-abre]')].map(x => x.dataset.edAbre), ['fecha', 'aviso', 'cliente'], 'su sitio');
+          igual(mvTxt(h.querySelector('[data-ed-abre="aviso"] .v')), 'Como las tareas · apagado', 'su valor');
+          h.querySelector('[data-ed-abre="aviso"]').click(); await espera(60);
+          igual(W.document.querySelectorAll('#movil .hoja').length, 1, 'otra hoja encima');
+          h = W.document.querySelector('#movil .hoja'); ok(h.querySelector('.mv-av-in [data-av-m="tipo"][aria-checked="true"]'), 'desplegado, sin «Como las tareas»');
+          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          igual(yeMarcadas(h), ['1 h antes Jue 12 nov · 08:00'], 'lo de las tareas, sin hora a las 09:00');
+          h.querySelector('[data-av-f="1d"]').click(); await espera(40);
+          igual(mvTxt(h.querySelector('[data-ed-abre="aviso"] .v')), '1 h antes · 1 día antes', 'la fila con lo nuevo');
+          C.corte.demora = 300; sinAviso();
+          h.querySelector('[data-ed-a="guardar"]').click(); await espera(60);
+          igual(yeOps6().map(o => [o.campo, o.slot, o.valor, o.visto]), [['avisoCosa', 'tar|tkye18', { cuando: ['1h', '1d'] }, { cuando: null }]], 'la operación');
+          igual(json(yeColas()), json(yeVacias({ 'mesa-movil-ops6': ['avisoCosa'] })), 'otra cola');
+          C.corte.demora = 0; await yeGuardado('«Guardado»');
+          igual(M.avisos.propio('tar|tkye18'), ['1h', '1d'], 'lo guardado');
+          igual((await M._in.idbGet('tareas', 'tkye18')).txt, 'Tarea YE18', 'la tarea cambió');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); await yeFin(); }
+  });
+
+  prueba('YE19', 'El aviso de una fecha y de un entregable de una campaña, en su hoja (D-475): «Aviso» bajo «Fecha», solo de lo que ya existe (ni uno nuevo ni una acción); «Guardar» con solo su aviso cambiado es su operación y se aplica', async () => {
+    try {
+      const { id, key } = await mvCmp(); await M._test.avBorrarTodo();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmped"][data-k="hito"][data-id="h-to"]');
+          W.document.querySelector('#movil [data-a="cmped"][data-k="hito"][data-id="h-to"]').click();
+          let h = await hojaCara('[data-cx-av]', 'la hoja de la fecha');
+          const g = h.querySelector('.grupo.mv-cxg'); igual([...g.children].filter(x => x.classList.contains('campo')).map(x => mvTxt(x.querySelector('.k'))), ['Fecha', 'Dura', 'Aviso'], 'su sitio');
+          igual(mvTxt(h.querySelector('[data-cx-av] .v')), 'Como las fechas de campaña · apagado', 'su valor');
+          h.querySelector('[data-cx-av]').click(); await espera(60); h = W.document.querySelector('#movil .hoja');
+          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          igual(yeMarcadas(h), ['1 día antes Vie 5 feb · 09:00'], 'lo de las campañas, con cuándo llega');
+          sinAviso(); h.querySelector('[data-cx-a="si"]').click(); await yeGuardado('«Guardado»');
+          igual(M.avisos.propio(`cmp|${id}|h-to`), ['1d'], 'lo guardado');
+          // a deliverable too; a new one and an action, without it
+          W.document.querySelector('#movil [data-a="cmped"][data-k="ent"][data-id="e000000000000004"]').click();
+          h = await hojaCara('[data-cx-av]', 'la hoja del entregable'); h.querySelector('[data-cx-a="no"]').click(); await espera(400);
+          W.document.querySelector('#movil [data-a="cmpnuevo"][data-k="ent"]').click(); h = await hojaCara('[data-cx="nombre"]', 'uno nuevo');
+          ok(!h.querySelector('[data-cx-av]'), 'uno nuevo lleva «Aviso»'); h.querySelector('[data-cx-a="no"]').click(); await espera(400);
+          W.document.querySelector('#movil [data-a="cmped"][data-k="acc"][data-id="a-1"]').click(); h = await hojaCara('[data-cx-chip="estado"]', 'una acción');
+          ok(!h.querySelector('[data-cx-av]'), 'una acción lleva «Aviso»'); h.querySelector('[data-cx-a="no"]').click(); await espera(400);
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); await yeFin(); }
+  });
+
+  prueba('YE20', 'El aviso de una factura que vence, en sus cobros (D-475): una línea «Aviso» en cada una; su hoja; «Listo» sin cambios vuelve a sus cobros; con cambios, su operación (avisoCosa) y se aplica', async () => {
+    try {
+      const { key } = await mvCmp(); await M._test.avBorrarTodo();
+      await M.cobros.cargar([{ id: 'ye20c1', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'YE-20', emitida: '2026-12-20', vence: '2027-01-20', cobrada: '' }]);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#clientes', '#movil .titulo');
+          M.movil._C.cobros({ dataset: { c: CLIENTE } }); let h = await hojaCara('[data-cb-av]', 'sus cobros');
+          const l = h.querySelector('[data-cb-av="cob|ye20c1"]'); ok(l, 'la factura sin su «Aviso»');
+          igual(mvTxt(l), 'Aviso · Como los cobros · apagado', 'su línea');
+          l.click(); h = await hojaCara('[data-av-m]', 'su hoja');
+          ok(/YE-20 · vence el 20 ene$/.test(mvTxt(h.querySelector('.ex'))), 'lo que es: ' + mvTxt(h.querySelector('.ex')));
+          h.querySelector('[data-av-a="listo"]').click();
+          h = await hojaCara('[data-cb-av]', 'de vuelta a sus cobros');
+          h.querySelector('[data-cb-av="cob|ye20c1"]').click(); h = await hojaCara('[data-av-m]', 'su hoja otra vez');
+          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          igual(yeMarcadas(h), ['1 día antes Mar 19 ene · 09:00'], 'lo de los cobros, con cuándo llega');
+          sinAviso(); h.querySelector('[data-av-a="listo"]').click(); await yeGuardado('«Guardado»');
+          igual(M.avisos.propio('cob|ye20c1'), ['1d'], 'lo guardado');
+          ok(!W.document.querySelector('#movil .hoja.on'), 'tras guardar vuelve a sus cobros a medias');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); await yeFin(); }
+  });
+
+  prueba('YE21', 'El aviso de una historia (D-475): en su pie, «Aviso · Como las historias · apagado»; su hoja se abre encima de la historia', async () => {
+    const key = await tableroMovil(); await M._test.avBorrarTodo();
+    await hasta(() => M.libre && M.hs && M.cargarHistorias, 6000, 'historias.js');
+    const r = await M.cargarHistorias([{ date: '2026-11-03T13:00:00+01:00', order: 1, slotId: 'r1', note: 'De la 1.1' }]); igual(r.map(x => x.result), ['creada'], 'la historia'); await M.flush();
+    const hid = (M._in.S.historias || []).find(x => x.note === 'De la 1.1').id;
+    try {
+      await enMovilPagina(async () => {
+        relojEn('2026-11-01T10:00:00+01:00'); await M.movil.releer();
+        await irMovil(`#his/${key}/${hid}`, '#movil .ver .vtop');
+        const b = await hasta(() => W.document.querySelector('#movil .ver [data-a="avcosa"]'), 4000, 'su «Aviso»');
+        igual(mvTxt(b), 'Aviso · Como las historias · apagado', 'su texto');
+        const r0 = b.getBoundingClientRect(); ok(r0.height >= 44, 'su diana');
+        b.click(); const h = await hojaCara('[data-av-m]', 'su hoja');
+        ok(+W.getComputedStyle(h).zIndex > +W.getComputedStyle(W.document.querySelector('#movil .ver')).zIndex, 'su hoja va debajo de la historia');
+        igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las historias Ahora, apagado', 'su hoja');
+        h.querySelector('[data-av-a="listo"]').click(); await espera(400);
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('YE22', 'Sin red, los avisos no se cambian (D-474, D-475): las casillas, las flechas y la fila «Aviso» se apagan y lo dicen', async () => {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo();
+    await taSes('ss-ye22', { txt: 'Sesión YE22', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
+    try {
+      await enMovilPagina(async () => {
+        try {
+          await irMovil('#avisos', '#movil [data-a="avauto"]');
+          W.dispatchEvent(new W.Event('offline')); await espera(200);
+          ok([...W.document.querySelectorAll('#movil [data-a="avauto"],#movil [data-a="avtipo"],#movil [data-a="avcuando"]')].every(x => x.disabled), 'sin red se puede cambiar');
+          ok(/Sin conexión: no se puede cambiar/.test(mvTxt(W.document.querySelector('#movil main'))), 'no lo dice');
+          await irMovil('#ses/ss-ye22', '#movil [data-a="avcosa"]'); await espera(150);
+          ok(W.document.querySelector('#movil [data-a="avcosa"]').disabled, 'la fila «Aviso» sin red');
+        } finally { W.dispatchEvent(new W.Event('online')); }
+      });
+    } finally { await sinTareas(); await yeFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

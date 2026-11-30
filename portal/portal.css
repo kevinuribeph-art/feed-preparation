@@ -303,6 +303,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 /* la cuenta que solo mira (D-450): en vez de la caja de comentar, una línea */
 .escr .mira,.es-pie .mira{margin:0;font-size:14px;color:var(--mute)}
 .dl-pie>.escr[hidden]+.acc,.dl-pie>.escr:not([hidden]):has(>.mira)+.acc.quieta{margin-top:0;border-top:0}
+.dl-pie>.escr:not([hidden]):has(>.mira)+.acc.quieta{box-shadow:none}   /* el móvil dibuja esa raya con una sombra */
 .dl-pie:has(>.escr[hidden]){padding-top:0}
 .err-p{color:var(--red);font-size:13px;margin:0}
 .acc{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--sep);background:var(--panel);margin-top:10px;align-items:center;flex-wrap:wrap}

@@ -31279,6 +31279,9 @@
     igual([M.escritura.html('-'), M.escritura.html('2.'), M.escritura.html('')], ['', '', ''], 'un texto sin nada más');
     // lo que se lee y se escribe en el mismo sitio (una tarjeta, la hoja de una sesión): ese final guarda su sitio, sin dibujarse (D-213)
     { const d = D.createElement('div'); d.innerHTML = M.escritura.html('1. Uno\n2.\n- ', { cola: 'hueco' }); igual([d.querySelectorAll('.pp-el').length, d.querySelectorAll('.pp-ecola').length, d.textContent.replace(/\s+/g, ' ').trim()], [3, 2, '1. Uno'], 'en una tarjeta, el final vacío no guarda su sitio o se dibuja'); }
+    { const n = t => { const d = D.createElement('div'); d.innerHTML = M.escritura.html(t, { cola: 'hueco' }); return d.querySelectorAll('.pp-ecola').length; };
+      igual([n('Uno\n- a\n'), n('Uno\n- a\n- \n'), n('Uno\n- a\n- ')], [0, 1, 1], 'un texto que acaba en «\\n»: escrito, su última línea vacía no ocupa'); }
+    igual([M.escritura.vacio('2.'), M.escritura.vacio('- \n- '), M.escritura.vacio('\u2E3B'), M.escritura.vacio('a\n2.')], [true, true, false, false], 'qué se lee vacío');
     // el portal: la hoja de una sesión de un esporádico
     const ts = fxPortal(); ts.clientes[0].servicio = 'sesiones'; ts.publicaciones = [];
     ts.sesiones = [{ id: 'ss-ya4', mes: fxDia(0).slice(0, 7), nombre: 'Sesión de la prueba', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Pruebas:\n    1. Uno\n    2. Dos\n2.' }], fotos: [] }];
@@ -31353,17 +31356,24 @@
       const rc = R(card); for (const m of card.querySelectorAll('.pp-ecm')) { const x = R(m); if (x.height && (x.bottom > rc.bottom + 0.5 || x.top < rc.top - 0.5)) { ok(W.getComputedStyle(card).overflow.includes('clip') || W.getComputedStyle(card).overflow.includes('hidden'), 'una marca sale de la tarjeta: ' + json([x.top, x.bottom, rc.top, rc.bottom])); } }
       card.scrollTop = 200; ok(card.scrollTop === 0, 'la tarjeta se desliza (y con ella los botones)');
       ok(/(clip|hidden)/.test(W.getComputedStyle(card).overflow), 'lo que se sale de la tarjeta se ve');
-      // una nota corta que acaba en viñetas vacías: al pasar a escribir no crece ni se mueve (su final guarda su sitio al leer)
-      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
-      const nc = await M.personal.tarea({ tipo: 'nota', txt: 'Corta\n- una\n- \n- ' }); await M.personal.render();
-      ppRaton(q(`.pp-pt[data-nid="${nc.id}"]`), 'click', 1); await espera(320);
-      const k0 = R(ppCard()), cc = ppCard().querySelector('[data-pp="cn"]'), alto0 = cc.scrollHeight;
-      ppRaton(cc.querySelector('.pp-el'), 'click', 1); await espera(150);
-      const k1 = R(ppCard()); ok(ppCard().classList.contains('ed') && Math.abs(k1.top - k0.top) < 1 && Math.abs(k1.height - k0.height) < 1 && Math.abs(ppCard().querySelector('[data-pp="cn"]').scrollHeight - alto0) < 2, 'una nota que acaba en viñetas vacías se mueve al pasar a escribir: ' + json([k0.top, k1.top, k0.height, k1.height]));
+      // dos notas largas, una que acaba en viñetas vacías y otra en «\n»: su texto mide lo mismo leyendo y escribiendo (su final guarda su
+      // sitio al leer), así que, deslizada hasta abajo, pulsar para escribir no la mueve
+      for (const fin of ['\n- \n- ', '\n']) {
+        ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+        const LL = ['Larga']; for (let k = 1; k <= 40; k++) LL.push('- punto ' + k);
+        const nc = await M.personal.tarea({ tipo: 'nota', txt: 'Larga' }); await M.personal._p.cambiar(nc.id, x => { x.txt = LL.join('\n') + fin; return x; }); await M.personal.render();   // as writing saves it: not trimmed
+        igual((await M._in.idbGet('tareas', nc.id)).txt.slice(-fin.length), fin, 'la nota no se guarda con su final');
+        ppRaton(q(`.pp-pt[data-nid="${nc.id}"]`), 'click', 1); await espera(320);
+        const cc = ppCard().querySelector('[data-pp="cn"]'); ok(cc.scrollHeight > cc.clientHeight + 50, 'la nota larga no se desliza');
+        cc.scrollTop = cc.scrollHeight; await espera(40); const alto0 = cc.scrollHeight, y0 = cc.scrollTop;
+        const ult = [...cc.querySelectorAll('.pp-el:not(.pp-ecola)')].pop(); ppRaton(ult, 'click', 1); await espera(150);
+        const c2 = ppCard().querySelector('[data-pp="cn"]');
+        ok(ppCard().classList.contains('ed') && Math.abs(c2.scrollHeight - alto0) < 2 && Math.abs(c2.scrollTop - y0) < 2, `una nota que acaba en ${json(fin)}: leyendo y escribiendo no mide lo mismo o se mueve: ` + json([alto0, c2.scrollHeight, y0, c2.scrollTop]));
+      }
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       ppRaton(q(`.pp-pt[data-nid="${n.id}"]`), 'click', 1); await espera(320); ppRaton(ppCard().querySelector('[data-pp="cn"] .pp-el'), 'click', 1); await espera(150);
       const cn3 = ppCard().querySelector('[data-pp="cn"]'); cn3.focus();
-      // rehacer: sin quitar el foco ni el desplazamiento
+      // rehacer, con el campo enfocado: no hace nada (ni le quita el foco ni lo mueve); sin el foco, en YA7
       cn3.scrollTop = 300; await espera(20); const y1 = cn3.scrollTop;
       M.escritura.rehacer(cn3); ok(D.activeElement === cn3 && cn3.scrollTop === y1, 'rehacer quita el foco o el desplazamiento');
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
@@ -31385,7 +31395,7 @@
     { const caja = D.createElement('div'); caja.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:120px;overflow:auto;z-index:99999;background:#fff';
       caja.innerHTML = '<div style="height:400px"></div><div class="x" style="height:60px;overflow:auto;white-space:pre-wrap"></div><div style="height:400px"></div>';
       (q('#mesa') || D.body).append(caja); const el = caja.querySelector('.x'); el.textContent = Array.from({ length: 20 }, (_, i) => 'línea ' + i).join('\n');
-      caja.scrollTop = 350; el.scrollTop = 80; await espera(20);
+      caja.scrollTop = caja.scrollHeight; el.scrollTop = 80; await espera(20);   // hasta abajo: sin su campo, la caja se recortaría
       const y0 = [caja.scrollTop, el.scrollTop]; let cambios = 0; const mo = new W.MutationObserver(l => { cambios += l.length; }); mo.observe(el, { attributes: true, attributeFilter: ['style'] });
       D.activeElement && D.activeElement.blur && D.activeElement.blur(); M.escritura.rehacer(el); await espera(20); mo.disconnect();
       const y1 = [caja.scrollTop, el.scrollTop]; caja.remove();

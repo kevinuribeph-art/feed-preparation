@@ -76,7 +76,8 @@
     let n = L.length; while (n && FINVACIA.test(L[n - 1].t)) n--;   // at the end, a list line with nothing in it («2.»): not drawn (D-451)
     // o.cola 'hueco': what is read and then written in the same place (a card, a session's sheet) keeps that end's room, not drawn,
     // so nothing moves going from reading to writing (D-213, D-451)
-    const cola = o.cola === 'hueco' && n < L.length ? '<div class="pp-el pp-ecola" aria-hidden="true"><br></div>'.repeat(L.length - n) : '';
+    // (a text that ends in «\n»: written, that last empty line takes no room)
+    const nc = L.length - n - (String(txt == null ? '' : txt).endsWith('\n') ? 1 : 0), cola = o.cola === 'hueco' && nc > 0 ? '<div class="pp-el pp-ecola" aria-hidden="true"><br></div>'.repeat(nc) : '';
     L.length = n;
     if (!L.length || (L.length === 1 && !L[0].t)) return '';   // nothing to read: empty, as it was (its «Vacío», its grey «Detalles»)
     return L.map((l, i) => {

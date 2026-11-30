@@ -253,7 +253,7 @@ const RUTA_SUS = Object.fromEntries(Object.entries(EP).map(([k, e]) => [e.slice(
 
 async function sql(q) {
   const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: q } });
-  if (!r.ok) throw new Fallo(`SQL de la prueba (${r.status}): ${r.text}`);
+  if (!r.ok) throw new Fallo(`SQL de la prueba (${r.status}) en «${String(q).replace(/\s+/g, ' ').slice(0, 90)}…»: ${r.text}`);
   return r.json || [];
 }
 function web(args, env = {}) {   // una orden de tools/web.mjs contra pruebas; su salida no se imprime sin tapar

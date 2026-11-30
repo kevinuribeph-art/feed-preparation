@@ -1134,7 +1134,7 @@ declare
   v_pre text;
 begin
   if e is null or char_length(e) > 2048 then return false; end if;
-  if e ~ '^https://([a-z0-9-]+\.)+push\.apple\.com/[A-Za-z0-9._~%+=/-]{1,1900}$' then return true; end if;
+  if e ~ '^https://([a-z0-9-]+\.)+push\.apple\.com/[A-Za-z0-9._~%+=/-]+$' then return true; end if;   -- its length, above (Postgres: a {m,n} up to 255)
   if to_regclass('mesa.avisos_pruebas') is null then return false; end if;
   execute 'select p.prefijo from mesa.avisos_pruebas p where p.id' into v_pre;
   return v_pre is not null and v_pre ~ '^https://[a-z0-9]{10,40}\.supabase\.co/functions/v1/push-falso/$'
@@ -1167,7 +1167,7 @@ begin
        or jsonb_typeof(a -> 'titulo') is distinct from 'string' or coalesce(char_length(btrim(a ->> 'titulo')), 0) not between 1 and 200
        or coalesce(jsonb_typeof(a -> 'cuerpo'), 'null') not in ('string', 'null') or char_length(coalesce(a ->> 'cuerpo', '')) > 500
        or coalesce(jsonb_typeof(a -> 'abrir'), 'null') not in ('string', 'null')
-       or coalesce(a ->> 'abrir', 'hoy') !~ '^[A-Za-z0-9][A-Za-z0-9/_.~:|%-]{0,299}$' then
+       or coalesce(a ->> 'abrir', 'hoy') !~ '^[A-Za-z0-9][A-Za-z0-9/_.~:|%-]*$' or char_length(coalesce(a ->> 'abrir', '')) > 300 then
       return format('lista.avisos[%s] mal formado: {k (1–300), t (ISO), tipo, titulo (1–200), cuerpo (hasta 500), abrir (la ruta del iPhone)}', i);
     end if;
   end loop;

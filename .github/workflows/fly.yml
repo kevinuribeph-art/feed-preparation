@@ -3,6 +3,8 @@
 #   --sirve) y cada archivo con sus bytes. Va en todos los PR, toquen o no portal/, para poder ser obligatoria en main.
 # - Al entrar en main algo del portal o de su servidor (o a mano): lo mismo y, en el entorno «produccion» (solo main, con el
 #   token dentro), desplegar y comprobar que Fly sirve exactamente este commit. Si falla, GitHub avisa por correo.
+# - Cada día (sin secretos): que clientes.uribevisuals.studio sirve main como Pages, lo sirva quien lo sirva (una toma del
+#   nombre, un cambio ajeno o un despliegue que se quedó atrás saltan aquí). No relanzar nunca un trabajo «with debug logging».
 name: Portal en Fly
 
 on:
@@ -17,12 +19,14 @@ on:
       - 'tests/fly.mjs'
       - 'tools/comparar-sitio.mjs'
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: fly-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  group: fly-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: false
 
 env:
@@ -33,6 +37,7 @@ env:
 
 jobs:
   probar:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -54,15 +59,19 @@ jobs:
           docker stop portal-prueba
 
   desplegar:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: probar
     runs-on: ubuntu-24.04
+    concurrency:
+      group: fly-desplegar
+      cancel-in-progress: false
     timeout-minutes: 20
     environment: produccion
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: flyctl, con su huella
         run: |
           curl -fsSLo flyctl.tar.gz "https://github.com/superfly/flyctl/releases/download/v${FLYCTL_VERSION}/flyctl_${FLYCTL_VERSION}_Linux_x86_64.tar.gz"
@@ -71,8 +80,21 @@ jobs:
       - name: Desplegar
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: '"$RUNNER_TEMP/fly/flyctl" deploy . --config fly/fly.toml --dockerfile fly/Dockerfile --remote-only --wait-timeout 300'
+        run: '"$RUNNER_TEMP/fly/flyctl" deploy . --config fly/fly.toml --dockerfile fly/Dockerfile --remote-only --depot=false --wait-timeout 5m'
       - name: Fly sirve este commit
         run: |
-          node tools/comparar-sitio.mjs huellas portal --base "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL" --intentos 6
+          node tools/comparar-sitio.mjs huellas portal --base "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL" --intentos 6 --antes HEAD^
           node tests/fly.mjs --sirve "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL"
+
+  vigilar:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: clientes. sirve main como Pages
+        run: |
+          node tools/comparar-sitio.mjs huellas portal --base "https://${HOST_PORTAL}" --intentos 3
+          node tests/fly.mjs --sirve "https://${HOST_PORTAL}"

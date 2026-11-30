@@ -9,10 +9,10 @@
 //   comparar <a.json> <b.json>
 //       compara dos tablas ruta a ruta (código, Location, tipo, cuerpo y cabeceras) y separa las diferencias esperadas de
 //       las que no; sale con 1 si hay alguna que no se esperaba.
-//   huellas <portal|mesa> --base URL [--host NOMBRE] [--resolve h:443:IP] [--intentos N]
-//       que cada archivo de la carpeta en el disco (salvo _headers) se sirve con los mismos bytes, y cada .html también sin
-//       su .html; sale con 1 si alguno no (lo usa la Action tras desplegar). Repite hasta N veces (por defecto 1) los que
-//       fallan, con 20 s entre medias.
+//   huellas <portal|mesa> --base URL [--host NOMBRE] [--resolve h:443:IP] [--intentos N] [--antes REF]
+//       que cada archivo de la carpeta en el disco (salvo _headers) se sirve con los mismos bytes (una página, sin su .html);
+//       con --antes, que lo que había en REF y ya no está se sirve como lo desconocido (index.html); sale con 1 si alguno no
+//       (lo usa la Action tras desplegar). Repite hasta N veces (por defecto 1) los que fallan, con 20 s entre medias.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, rmSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
@@ -25,11 +25,11 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const NOMBRES = { portal: 'clientes.uribevisuals.studio', mesa: 'mesa.uribevisuals.studio' };
 // Las cabeceras que cambian solas o que pone cada proveedor; no se comparan.
 export const VARIABLES = ['date', 'cf-ray', 'report-to', 'nel', 'server-timing', 'alt-svc', 'fly-request-id', 'via', 'age',
-  'server', 'cf-cache-status', 'speculation-rules', 'content-length', 'etag', 'last-modified', 'accept-ranges', 'connection',
+  'server', 'cf-cache-status', 'speculation-rules', 'content-length', 'etag', 'last-modified', 'connection',
   'transfer-encoding', 'keep-alive'];
 
 function opciones(resto) {
-  const o = { extra: [], base: null, host: null, ref: 'HEAD', nombre: null, intentos: 1 };
+  const o = { extra: [], base: null, host: null, ref: 'HEAD', nombre: null, intentos: 1, antes: null };
   for (let i = 0; i < resto.length; i++) {
     const a = resto[i];
     if (a === '--resolve') o.extra.push('--resolve', resto[++i]);
@@ -39,6 +39,7 @@ function opciones(resto) {
     else if (a === '--ref') o.ref = resto[++i];
     else if (a === '--nombre') o.nombre = resto[++i];
     else if (a === '--intentos') o.intentos = Math.max(1, +resto[++i] || 1);
+    else if (a === '--antes') o.antes = resto[++i];
     else throw new Error('opción desconocida: ' + a);
   }
   return o;
@@ -72,6 +73,8 @@ export function rutas(sitio, ref = 'HEAD') {
   for (const d of dirs) { out.add(ruta(d)); out.add(ruta(d) + '/'); out.add(ruta(d) + '/no-existe.txt'); }
   const js = sitio === 'portal' ? '/portal.js' : '/mesa.js';
   out.add(js + '?v=1.5'); out.add(js + '.etag');
+  out.add('/?x=%2e%2e'); out.add('/%2e./x'); out.add('/.%2e/x'); out.add('/?');
+  if (sitio === 'portal') out.add('/FUENTES/SchibstedGrotesk-Regular.woff2');
   return [...out];
 }
 
@@ -119,6 +122,13 @@ export function tabla(sitio, o) {
       c(p, ['-H', 'If-Modified-Since: Sat, 01 Jan 2000 00:00:00 GMT']);
     }
     c(js, ['-H', 'Range: bytes=0-9']);
+    // lo que la tabla del 22/11 no pedía (revisión del 30/11): que lo decida Pages
+    c('/', ['-H', 'If-Modified-Since: Fri, 01 Jan 2100 00:00:00 GMT']);
+    c('/', ['-H', 'If-Match: "otro"']);
+    c('/', ['-H', 'If-Unmodified-Since: Sat, 01 Jan 2000 00:00:00 GMT']);
+    const pag = archivos(sitio, o.ref).find(f => /^[a-z0-9-]+\.html$/.test(f) && f !== 'index.html');
+    if (pag) { const x = '/' + pag; c(x, ['-X', 'POST']); c(x.replace(/\.html$/, '/'), ['-X', 'POST']); c(x + '?'); c(x.replace(/\.html$/, '?')); c('/' + pag[0].toUpperCase() + pag.slice(1)); c(x.replace(/\.html$/, '').toUpperCase()); }
+    c('/index.html', ['-X', 'OPTIONS']);
     const fuente = sitio === 'portal' ? '/fuentes/SchibstedGrotesk-Regular.woff2' : '/kits/uribe.json';
     c(fuente, ['-H', 'Origin: null']);
     c(fuente, ['-H', 'Origin: https://ejemplo.com']);
@@ -156,12 +166,16 @@ const clave = f => f.ruta + ' ' + f.args.filter(a => !/^If-None-Match: (?!"otro"
 const encabezados = f => Object.fromEntries(Object.entries(f.cab).filter(([n]) => !VARIABLES.includes(n) && !['location', 'content-type', 'content-encoding', 'content-range', 'vary'].includes(n)));
 
 // Las diferencias que se esperan entre Pages y Caddy (y las de un Caddy local sin Fly delante). Cada una dice por qué.
+// Cada una mira solo sus campos: en esas filas, cualquier otra diferencia (el código, el tipo, una cabecera) cuenta.
+const COMPRESIONES = ['', 'gzip', 'br'], claro = x => x.cab['content-encoding'] ? x.shaDec : x.sha;
 export const ESPERADAS = [
-  { por: 'Caddy no comprime en br: pide br y recibe gzip o nada (mismo contenido)', es: (a, b) => a.args.some(x => /Accept-Encoding: .*br/.test(x)) || (a.cab['content-encoding'] === 'br') !== (b.cab['content-encoding'] === 'br') },
-  { por: 'Caddy comprime en gzip lo que Pages da en br por defecto', es: (a, b, campo) => campo === 'codificación' && a.cab['content-encoding'] !== b.cab['content-encoding'] && [a, b].every(x => !x.cab['content-encoding'] || ['br', 'gzip'].includes(x.cab['content-encoding'])) },
-  { por: 'Caddy atiende Range (206); Pages lo ignora (200 entero)', es: a => a.args.some(x => /^Range:/.test(x)) },
-  { por: 'una ruta con %2e%2e: los dos dan 400, Pages con su página y sin cabeceras, Caddy vacío y con las de seguridad', es: a => /%2e%2e/i.test(a.ruta) },
-  { por: 'http:// solo se pide por https (un Caddy local no tiene la redirección de Fly)', es: a => a.ruta.startsWith('http://') },
+  { clave: 'compresion', por: 'el mismo archivo con otra compresión (Caddy da gzip y no br; otro compresor, otros bytes)',
+    es: (a, b, campo) => ['codificación', 'cuerpo'].includes(campo) && a.code === b.code && claro(a) != null && claro(a) === claro(b)
+      && [a, b].every(x => COMPRESIONES.includes(x.cab['content-encoding'] || '')) },
+  { clave: 'punto', por: 'un trozo «..» escrito con %2e: los dos dan 400, Pages con su página y sin cabeceras, Caddy vacío y con las de seguridad',
+    es: (a, b, campo) => a.ruta.split('?')[0].split('/').some(s => /%2e/i.test(s) && decodeURIComponent(s) === '..') && a.code === 400 && b.code === 400
+      && (campo === 'cuerpo' || (campo.startsWith('cabecera ') && a.cab[campo.slice(9)] == null)) },
+  { clave: 'http', por: 'http:// solo se pide por https (un Caddy local no tiene la redirección de Fly)', es: (a, b, campo) => campo === 'fila' },
 ];
 
 export function comparar(A, B) {
@@ -180,16 +194,13 @@ export function comparar(A, B) {
     for (const n of new Set([...Object.keys(ca), ...Object.keys(cb)])) if (ca[n] !== cb[n]) dif.push(['cabecera ' + n, ca[n], cb[n]]);
     for (const d of dif) {
       const e = ESPERADAS.find(x => x.es(a, b, d[0]));
-      // el cuerpo comprimido distinto es esperado solo si la codificación también lo es
-      // (o si los dos van comprimidos: otro compresor da otros bytes; tests/fly.mjs --sirve mira el contenido descomprimido)
-      const cuerpoPorCodif = d[0] === 'cuerpo' && ((a.cab['content-encoding'] || '') !== (b.cab['content-encoding'] || '') || (a.cab['content-encoding'] && b.cab['content-encoding']));
-      if (e || cuerpoPorCodif) esperadas.push({ ruta: clave(a), campo: d[0], a: d[1], b: d[2], por: e ? e.por : 'distinta compresión' });
+      if (e) esperadas.push({ ruta: clave(a), campo: d[0], a: d[1], b: d[2], por: e.por });
       else malas.push({ ruta: clave(a), campo: d[0], a: d[1], b: d[2] });
     }
   }
   for (const b of B.filas) if (!A.filas.some(a => clave(a) === clave(b))) faltan.push('(solo en B) ' + clave(b));
   // la fila de http:// solo existe si se pidió por https: que falte en un Caddy local es lo esperado
-  for (let k = faltan.length - 1; k >= 0; k--) if (/^http:\/\//.test(faltan[k]) && !/^https:/.test(B.base)) { esperadas.push({ ruta: faltan[k], campo: 'fila', por: ESPERADAS[3].por }); faltan.splice(k, 1); }
+  for (let k = faltan.length - 1; k >= 0; k--) if (/^http:\/\//.test(faltan[k]) && !/^https:/.test(B.base)) { esperadas.push({ ruta: faltan[k], campo: 'fila', por: ESPERADAS.find(x => x.clave === 'http').por }); faltan.splice(k, 1); }
   return { malas, esperadas, faltan };
 }
 
@@ -205,6 +216,11 @@ export function huellas(sitio, o) {
     // una página se pide sin su .html (con él, Pages y Caddy contestan 308); index.html, como /
     const p = !/\.html$/.test(f) ? ruta(f) : /(^|\/)index\.html$/.test(f) ? ruta(f).replace(/index\.html$/, '') : ruta(f).replace(/\.html$/, '');
     pend.push({ f, p, sha });
+  }
+  // lo que se borró desde --antes: se sirve como cualquier ruta desconocida, con index.html
+  if (o.antes) {
+    const ind = huella(readFileSync(join(dir, 'index.html')));
+    for (const f of archivos(sitio, o.antes)) if (!lista.includes(f)) pend.push({ f: f + ' (borrado)', p: /\.html$/.test(f) ? ruta(f).replace(/\.html$/, '') : ruta(f), sha: ind });
   }
   const total = pend.length;
   try {

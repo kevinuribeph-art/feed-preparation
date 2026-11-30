@@ -2,12 +2,14 @@
 // node tests/fly.mjs — el portal en Fly.io (D-468). Sin red:
 // FL1 las cabeceras de fly/Caddyfile son las de portal/_headers (cada regla, con las que se juntan, como Pages) más
 //     access-control-allow-origin: *, y tapa lo que Caddy añade (Last-Modified, Allow, Accept-Ranges, Server)
-// FL2 fly/Dockerfile: Caddy fijado por su huella y solo copia fly/Caddyfile y portal/ (sin _headers); la carpeta que sirve
-//     el Caddyfile es la que copia
+// FL2 fly/Dockerfile: Caddy fijado por su huella y solo copia fly/Caddyfile y portal/ (sin _headers), no se construye con un
+//     archivo con punto dentro; la carpeta que sirve el Caddyfile es la que copia
 // FL3 .dockerignore, sobre git ls-files (y un .env, CLAUDE.local.md y .claude/ inventados): solo entra portal/ y fly/Caddyfile
-// FL4 la Action: acciones por su commit, flyctl con su huella, permisos de solo leer, sin depuración, sin pull_request_target,
-//     el token solo en el paso de desplegar, en el entorno «produccion» y solo en main, y la prueba de los PR en todos los PR
-// FL5 fly/fly.toml: región, una máquina siempre y otra de reserva, https, bluegreen con check de salud con su Host, el puerto
+// FL4 la Action: acciones por su commit, flyctl con su huella y sin constructor de terceros, permisos de solo leer, sin
+//     depuración, sin pull_request_target, el token solo en el paso de desplegar, en el entorno «produccion», solo desde main por
+//     push o a mano (nunca por la vigilancia diaria), la prueba de los PR en todos los PR y la vigilancia diaria sin secretos
+// FL5 fly/fly.toml: región, una máquina siempre y otra de reserva, https, bluegreen con check de salud con su Host, el puerto, y
+//     nada que sirva sin pasar por Caddy ni guarde nada ([[statics]], [[services]], [mounts], [env], [processes])
 // FL6 el Caddyfile: sin admin, sin HTTPS propio, sin registros de acceso, ETag por contenido, otros nombres → clientes.
 // FL7 el portal: cada .html en la raíz (las 308 lo suponen), cada extensión con su tipo, nada de estilos ni manejadores en
 //     línea en los .html (la CSP los apagaría solo en producción)
@@ -27,7 +29,7 @@ const leer = f => readFileSync(join(RAIZ, f), 'utf8');
 let fallos = 0, n = 0;
 const ok = (c, t, x) => { n++; console.log((c ? '  ok    ' : '  FALLO ') + t + (c || x == null ? '' : ' · ' + x)); if (!c) fallos++; };
 
-// Los tipos que da Pages hoy (30/11/2026, servidor-propio y mesa-60/scripts/lote-4/hoy): el Caddyfile los fija uno a uno.
+// Los tipos que da Pages hoy (medidos el 30/11/2026): el Caddyfile los fija uno a uno.
 export const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
@@ -61,7 +63,9 @@ function caddyCabeceras(cf) {
   const general = [], porRuta = {};
   const h = /header \{\n([\s\S]*?)\n\t\}/.exec(bloque);
   for (const l of (h ? h[1] : '').split('\n')) { const m = /^\s*([A-Za-z-]+) (.+)$/.exec(l); if (m) general.push([m[1].toLowerCase(), quita(m[2])]); }
-  for (const m of bloque.matchAll(/@(\S+) path (\S+)\n\s*header @\1 ([A-Za-z-]+) (.+)/g)) (porRuta[m[2]] ||= []).push([m[3].toLowerCase(), quita(m[4])]);
+  // una regla de _headers «/x/*» va como «@n path_regexp ^/x/» (distingue mayúsculas, como Pages)
+  for (const m of bloque.matchAll(/@(\S+) path_regexp \^(\/\S*\/)\n\s*header @\1 ([A-Za-z-]+) (.+)/g)) (porRuta[m[2] + '*'] ||= []).push([m[3].toLowerCase(), quita(m[4])]);
+  if (/@\S+ path \//.test(bloque)) porRuta['(path sin mayúsculas)'] = [['x', 'x']];
   return { general, porRuta };
 }
 
@@ -93,8 +97,9 @@ export function revisar(f) {
       const c = cabecerasPages(rs, r.patron.replace('*', 'x'), 0), dice = new Map(cc.porRuta[r.patron] || []);
       for (const [k] of r.cab) if (dice.get(k) !== c[k]) mal.FL1.push(`${r.patron} ${k}: «${dice.get(k)}» en vez de «${c[k]}»`);
     }
+    for (const [p, cs] of Object.entries(cc.porRuta)) { const r = rs.find(x => x.patron === p); for (const [k] of cs) if (!r || !r.cab.some(([n]) => n === k)) mal.FL1.push(`de más en ${p}: ${k}`); }
     for (const k of ['Last-Modified', 'Allow', 'Accept-Ranges', 'Server']) if (!new RegExp('^\\s*-' + k + '$', 'm').test(f.caddy)) mal.FL1.push('no tapa ' + k);
-    if (!/request_header -Range/.test(f.caddy)) mal.FL1.push('atiende Range (Pages no)');
+    for (const k of ['Range', 'If-Range', 'If-Modified-Since', 'If-Unmodified-Since', 'If-Match']) if (!new RegExp('request_header -' + k + '\\n').test(f.caddy)) mal.FL1.push('atiende ' + k + ' (Pages no)');
   }
   // FL2
   const from = /^FROM (\S+)/m.exec(f.docker);
@@ -104,6 +109,7 @@ export function revisar(f) {
   if (copias.length !== 2 || !bien.every(b => copias.includes(b))) mal.FL2.push('copia: ' + copias.join(' · '));
   if (!/rm -f \/srv\/portal\/_headers/.test(f.docker)) mal.FL2.push('no quita _headers');
   if (!/caddy validate/.test(f.docker)) mal.FL2.push('no valida el Caddyfile');
+  if (!/&& ! find \/srv -name '\.\*' \| grep \./.test(f.docker)) mal.FL2.push('se construye con archivos con punto');
   if (!/\{\$RAIZ:\/srv\}\/\{args\[0\]\}/.test(f.caddy) || !/import como-pages portal/.test(f.caddy)) mal.FL2.push('el Caddyfile no sirve /srv/portal');
   // FL3
   const lineas = f.dockerignore.split('\n');
@@ -120,18 +126,24 @@ export function revisar(f) {
   const secretos = [...w.matchAll(/secrets\.(\w+)/g)];
   const probar = w.slice(w.indexOf('  probar:'), w.indexOf('  desplegar:')), desplegar = w.slice(w.indexOf('  desplegar:'));
   if (secretos.length !== 1 || secretos[0][1] !== 'FLY_API_TOKEN' || /secrets\./.test(probar)) mal.FL4.push('secretos: ' + secretos.map(s => s[1]).join(', '));
-  if (!/environment: produccion/.test(desplegar) || !/if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'/.test(desplegar)) mal.FL4.push('desplegar fuera de main o sin el entorno');
+  if (!/environment: produccion/.test(desplegar) || !/if: github\.ref == 'refs\/heads\/main' && \(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\)\n/.test(desplegar)) mal.FL4.push('desplegar fuera de main, por otro evento o sin el entorno');
+  if (!/  probar:\n    if: github\.event_name != 'schedule'\n/.test(w) || !/  vigilar:\n    if: github\.event_name == 'schedule'\n/.test(w)) mal.FL4.push('la vigilancia diaria o la prueba de los PR, en otro evento');
+  if (!/--depot=false/.test(desplegar)) mal.FL4.push('construye con Depot (un tercero)');
   const paso = /- name: Desplegar\n\s+env:\n\s+FLY_API_TOKEN: \$\{\{ secrets\.FLY_API_TOKEN \}\}\n/.test(desplegar);
   if (!paso || /^env:[\s\S]*?FLY_API_TOKEN: \$/m.test(w.slice(0, w.indexOf('jobs:')))) mal.FL4.push('el token no está solo en el paso de desplegar');
   if (!/FLYCTL_SHA256: [0-9a-f]{64}/.test(w) || !/sha256sum -c/.test(w)) mal.FL4.push('flyctl sin su huella');
-  if (/pull_request:\n\s+paths/.test(w)) mal.FL4.push('la prueba de los PR solo corre en algunos (no puede ser obligatoria)');
+  const pr = w.slice(w.indexOf('  pull_request:'), w.indexOf('  push:'));
+  if (/paths|branches/.test(pr)) mal.FL4.push('la prueba de los PR solo corre en algunos (no puede ser obligatoria)');
+  if (!/    needs: probar\n/.test(desplegar)) mal.FL4.push('desplegar sin esperar a la prueba');
+  if ((w.match(/permissions:/g) || []).length !== 1) mal.FL4.push('permisos por trabajo');
   // FL5
   const t = f.toml, v = k => (new RegExp('^\\s*' + k + ' = (.+)$', 'm').exec(t) || [])[1];
   const quiere = { app: '"uribevisuals"', primary_region: '"cdg"', internal_port: '8080', force_https: 'true', auto_stop_machines: '"stop"',
     auto_start_machines: 'true', min_machines_running: '1', strategy: '"bluegreen"', path: '"/"', Host: '"' + NOMBRES.portal + '"' };
   for (const [k, x] of Object.entries(quiere)) if (v(k) !== x) mal.FL5.push(`${k} = ${v(k)} (debe ${x})`);
   if (!/\[\[http_service\.checks\]\]/.test(t)) mal.FL5.push('sin check de salud (bluegreen lo pide)');
-  if (!/^:\{\$PUERTO:8080\}/m.test(f.caddy)) mal.FL5.push('el Caddyfile no escucha en 8080');
+  if (!/^:\{\$PUERTO:8080\} \{/m.test(f.caddy) || !/^\tdefault_bind \{\$BIND\}$/m.test(f.caddy)) mal.FL5.push('el Caddyfile no escucha en 8080 en todas las interfaces de la imagen');
+  for (const x of ['[[statics]]', '[[services]]', '[mounts]', '[[mounts]]', '[env]', '[processes]']) if (t.includes(x)) mal.FL5.push('lleva ' + x);
   // FL6
   for (const [re, x] of [[/^\tadmin off$/m, 'admin'], [/^\tauto_https off$/m, 'auto_https'], [/etag_file_extensions \.etag/, 'ETag por contenido'],
     [/@otro not host clientes\.uribevisuals\.studio\n\s*redir @otro https:\/\/clientes\.uribevisuals\.studio\{uri\} 308/, 'otros nombres a clientes.'],
@@ -149,7 +161,9 @@ export function revisar(f) {
 }
 
 function sinRed() {
-  const ls = spawnSync('git', ['-C', RAIZ, 'ls-files'], { encoding: 'utf8' }).stdout.trim().split('\n');
+  const g = spawnSync('git', ['-C', RAIZ, 'ls-files'], { encoding: 'utf8' });
+  if (g.status || !g.stdout.trim()) throw new Error('git ls-files no funciona: tests/fly.mjs va dentro del repo');
+  const ls = g.stdout.trim().split('\n');
   const base = { headers: leer('portal/_headers'), caddy: leer('fly/Caddyfile'), docker: leer('fly/Dockerfile'), dockerignore: leer('.dockerignore'),
     workflow: leer('.github/workflows/fly.yml'), toml: leer('fly/fly.toml'), ls, archivo: leer };
   const m = revisar(base);
@@ -167,6 +181,9 @@ function sinRed() {
     ['FL1', 'otro valor de la CSP', con('caddy', "frame-ancestors 'none'\"", "frame-ancestors *\"")],
     ['FL1', '/fuentes/* sin juntar con /*', con('caddy', '"no-cache, public, max-age=31536000, immutable"', '"public, max-age=31536000, immutable"')],
     ['FL1', 'sin tapar Last-Modified', con('caddy', /\t\t-Last-Modified\n/, '')],
+    ['FL1', 'atender If-Match', con('caddy', /\trequest_header -If-Match\n/, '')],
+    ['FL1', '/fuentes/* sin distinguir mayúsculas', con('caddy', '@fuentes path_regexp ^/fuentes/', '@fuentes path /fuentes/*')],
+    ['FL1', 'una cabecera por ruta de más', con('caddy', '\theader @fuentes Cache-Control', '\theader @fuentes X-Otra uno\n\theader @fuentes Cache-Control')],
     ['FL1', 'una cabecera nueva en _headers que el Caddyfile no lleva', con('headers', '  Cache-Control: no-cache\n', '  Cache-Control: no-cache\n  Cross-Origin-Opener-Policy: same-origin\n')],
     ['FL2', 'FROM sin huella', con('docker', /@sha256:[0-9a-f]{64}/, '')],
     ['FL2', 'un COPY de todo', con('docker', 'COPY portal /srv/portal', 'COPY portal /srv/portal\nCOPY . /srv/todo')],
@@ -174,9 +191,15 @@ function sinRed() {
     ['FL3', '.dockerignore sin el *', con('dockerignore', /^\*$/m, '')],
     ['FL4', 'una acción por su etiqueta', con('workflow', /actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v7')],
     ['FL4', 'el token en la prueba de los PR', con('workflow', '      - name: Pruebas sin red\n', '      - name: Pruebas sin red\n        env:\n          T: ${{ secrets.FLY_API_TOKEN }}\n')],
+    ['FL4', 'desplegar sin esperar a la prueba', con('workflow', '    needs: probar\n', '')],
+    ['FL4', 'la prueba de los PR solo en main', con('workflow', 'on:\n  pull_request:\n', 'on:\n  pull_request:\n    branches: [main]\n')],
     ['FL4', 'depuración', con('workflow', 'env:\n  FLYCTL_VERSION', 'env:\n  ACTIONS_STEP_DEBUG: true\n  FLYCTL_VERSION')],
     ['FL4', 'la prueba solo en los PR que tocan el portal', con('workflow', 'on:\n  pull_request:\n', "on:\n  pull_request:\n    paths: ['portal/**']\n")],
     ['FL5', 'otra región', con('toml', 'primary_region = "cdg"', 'primary_region = "iad"')],
+    ['FL5', 'archivos servidos por Fly sin pasar por Caddy', con('toml', '[[vm]]', '[[statics]]\n  guest_path = "/srv/portal"\n  url_prefix = "/"\n\n[[vm]]')],
+    ['FL2', 'una imagen que se construye con archivos con punto', con('docker', / && ! find \/srv -name '\.\*' \| grep \. \\\n/, '')],
+    ['FL4', 'construir con Depot', con('workflow', ' --depot=false', '')],
+    ['FL4', 'desplegar también en la vigilancia diaria', con('workflow', "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')", "github.event_name != 'pull_request'")],
     ['FL5', 'sin máquina siempre encendida', con('toml', 'min_machines_running = 1', 'min_machines_running = 0')],
     ['FL6', 'registros de acceso', con('caddy', '\tauto_https off\n', '\tauto_https off\n\tlog\n')],
     ['FL6', 'sin ETag por contenido', con('caddy', /\t\tetag_file_extensions \.etag\n/, '')],
@@ -196,8 +219,9 @@ export function modelo(sitio) {
 const limpiar = p => { const out = []; const partes = p.split('/'); for (let i = 1; i < partes.length; i++) { const s = partes[i]; if (s === '..') out.pop(); else if (s !== '.' && !(s === '' && i < partes.length - 1)) out.push(s); } return '/' + out.join('/'); };
 export function esperado(m, fila) {
   if (fila.ruta.startsWith('http://')) return { code: 301 };
-  const [crudo, q] = fila.ruta.split('?'), qs = q != null ? '?' + q : '';
-  if (/%2e%2e/i.test(crudo)) return { code: 400 };
+  const [crudo, q] = fila.ruta.split('?'), qs = q ? '?' + q : '';   // «?» vacío: Pages lo quita al redirigir
+  // un trozo «..» escrito con algún %2e: 400 (en la consulta da igual)
+  if (crudo.split('/').some(s => /%2e/i.test(s) && decodeURIComponent(s) === '..')) return { code: 400 };
   const p = decodeURIComponent(limpiar(crudo)), a = fila.args, metodo = a.includes('-X') ? a[a.indexOf('-X') + 1] : 'GET';
   const conCab = code => ({ code, cab: cabecerasPages(m.rs, p, code) });
   if (!['GET', 'HEAD'].includes(metodo)) return conCab(405);

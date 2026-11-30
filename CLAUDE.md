@@ -98,7 +98,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   sirve ese commit archivo a archivo. Tras fusionar algo del portal, mira que salió en verde (`gh run list --workflow fly.yml -L 3`)
   antes de tocar el servidor real o de darlo por publicado; si falló, GitHub manda un correo y Fly sigue con la versión anterior.
   Si cambias `portal/_headers`, cambia igual sus cabeceras en `fly/Caddyfile` (FL1 lo exige); una página nueva del portal, en la
-  raíz y en minúsculas, y una extensión nueva, con su tipo en el `Caddyfile` (FL7). Comprobar lo que sirve Fly:
+  raíz y en minúsculas, y una extensión nueva, con su tipo en el `Caddyfile` (FL7). A mano, `fly deploy` solo desde una copia de
+  `git archive` (nunca desde el repo: subiría lo que no está en git) y con `--depot=false`; nunca relances la Action con depuración.
+  Cada día la Action mira, sin secretos, que `clientes.` sirve `main` como Pages. Comprobar lo que sirve Fly:
   `node tools/comparar-sitio.mjs huellas portal --base https://uribevisuals.fly.dev --host clientes.uribevisuals.studio`.
 
 ## Probar

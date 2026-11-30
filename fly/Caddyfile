@@ -2,8 +2,10 @@
 # La fuente de las cabeceras sigue siendo portal/_headers: tests/fly.mjs falla si las de aquí no son esas más lo que añade
 # Pages (access-control-allow-origin: * en todo; en /fuentes/* junta sus dos reglas). Las rutas, como Pages: /x.html → 308 /x,
 # /x/ → 308 /x si existe x.html, /index.html y /index → 308 /, y lo desconocido → index.html con 200 (nunca un 404).
-# RAIZ y PUERTO solo cambian en las pruebas locales (por defecto, /srv y 8080, los de la imagen).
+# RAIZ, PUERTO y BIND solo cambian en las pruebas locales (en la imagen: /srv, 8080 y todas las interfaces; en el Mac, solo
+# 127.0.0.1).
 {
+	default_bind {$BIND}
 	admin off
 	auto_https off
 	persist_config off
@@ -12,12 +14,19 @@
 # Lo que hace Pages con las rutas de una carpeta (args[0]: la carpeta dentro de RAIZ).
 (como-pages) {
 	root * {$RAIZ:/srv}/{args[0]}
-	# Pages no atiende Range (da el archivo entero) ni da Last-Modified, Allow, Accept-Ranges ni Server.
+	# Pages no atiende Range (da el archivo entero) ni las condiciones por fecha o por If-Match (no da Last-Modified): da el
+	# archivo. Solo If-None-Match, con su ETag, da 304.
 	request_header -Range
 	request_header -If-Range
-	# Pages contesta 400 a una ruta con %2e%2e (un .. escrito con su código); un .. normal lo limpia.
-	@punto vars_regexp {http.request.orig_uri} (?i)%2e%2e
+	request_header -If-Modified-Since
+	request_header -If-Unmodified-Since
+	request_header -If-Match
+	# Pages contesta 400 a una ruta con un trozo «..» escrito con algún %2e (en la consulta da igual); un .. normal lo limpia.
+	@punto vars_regexp {http.request.orig_uri} "(?i)^/(?:[^?]*/)?(?:%2e%2e|%2e\.|\.%2e)(?:/|\?|$)"
 	respond @punto 400
+	# Un método que no es GET ni HEAD: 405, antes que cualquier 308 (como Pages).
+	@metodo not method GET HEAD
+	error @metodo 405
 	# path_regexp y no path: path no distingue mayúsculas y Pages sí (/Index.html → index.html con 200). Las páginas, en la
 	# raíz y en minúsculas (tests/fly.mjs, FL7): así es igual en el Mac, que no distingue, y en la imagen, que sí.
 	@index path_regexp ^/index(\.html|/)?$
@@ -91,7 +100,8 @@
 		Cache-Control no-cache
 		Access-Control-Allow-Origin *
 	}
-	@fuentes path /fuentes/*
+	# path_regexp y no path: Pages distingue mayúsculas en _headers (/FUENTES/… no lleva su caché).
+	@fuentes path_regexp ^/fuentes/
 	header @fuentes Cache-Control "no-cache, public, max-age=31536000, immutable"
 }
 

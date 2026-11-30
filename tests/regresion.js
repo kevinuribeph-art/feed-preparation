@@ -31143,6 +31143,87 @@
     await M._test.mesBorrarTodo();
   });
 
+  // ---------- Mesa 6.0 · lote 1: arreglos rápidos (YA) ----------
+  const yaRGB = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); return m ? m[1].split(',').slice(0, 3).map(x => Math.round(+x)).join(',') : c; };
+  prueba('YA1', '«Sobre la diapositiva N» en el portal (D-450): su casilla redonda a la izquierda, vacía apagado y llena con su visto encendido; sin hueco escondido; 36 px a la vista con letra de 14 px y 44 de toque; también en «¿Qué cambiarías?»', async () => {
+    await portalFalso({ w: 1200, h: 900, tablas: fxPortal() }, async (V, d) => {
+      d.querySelector('.feed button').click();
+      await hasta(() => d.querySelector('.hoja .escr .tog'), 4000, 'la ficha'); await espera(250);
+      const tog = d.querySelector('.hoja .escr .tog'), c = tog.querySelector('.tog-c'), r = tog.getBoundingClientRect();
+      ok(!tog.hidden && c && c.querySelector('svg'), 'sin su casilla: ' + tog.innerHTML.slice(0, 160));
+      ok(tog.firstElementChild === c, 'la casilla no va a la izquierda');
+      igual([Math.round(r.height), V.getComputedStyle(tog).fontSize], [36, '14px'], 'su alto y su letra');
+      ok(![...tog.querySelectorAll('svg')].some(x => V.getComputedStyle(x).visibility === 'hidden'), 'un visto escondido que guarda su sitio');
+      const cr = c.getBoundingClientRect(), tr = d.createRange(); tr.selectNodeContents(tog.lastChild); const tx = tr.getBoundingClientRect();
+      ok(cr.width === 18 && cr.left - r.left <= 10.5 && tx.left - cr.right <= 8.5, 'la casilla y el texto, separados de más: ' + json([cr.left - r.left, cr.width, tx.left - cr.right]));
+      ok(Math.abs((tx.top + tx.height / 2) - (r.top + r.height / 2)) < 1.5 && Math.abs((cr.top + cr.height / 2) - (r.top + r.height / 2)) < 1, 'el texto o la casilla, descentrados');
+      igual(tog.lastChild.textContent, 'Sobre la diapositiva 1', 'su texto');
+      const svg = c.querySelector('svg');
+      igual([V.getComputedStyle(svg).opacity, V.getComputedStyle(c).backgroundColor], ['0', 'rgba(0, 0, 0, 0)'], 'apagado, la casilla vacía');
+      // 44 px de toque: 4 px por encima y por debajo, el botón
+      for (const y of [r.top - 4, r.bottom + 3.5]) { const e = d.elementFromPoint(r.left + r.width / 2, y); ok(e === tog || tog.contains(e), 'el toque no llega a 44 px: ' + (e && e.className)); }
+      tog.click(); await espera(200);
+      const acc = yaRGB(V.getComputedStyle(d.documentElement).getPropertyValue('--acc').trim() ? V.getComputedStyle(d.querySelector('.tog-c')).backgroundColor : '');
+      igual([tog.getAttribute('aria-pressed'), V.getComputedStyle(svg).opacity], ['true', '1'], 'encendido, sin su visto');
+      ok(acc && acc !== '0,0,0', 'encendido, la casilla sin llenar: ' + acc);
+      // la segunda diapositiva: su número, la casilla en su sitio
+      const sig = d.querySelector('.hoja .car-b.sig'); if (sig) { sig.click(); await espera(500); }
+      igual(d.querySelector('.hoja .escr .tog').lastChild.textContent, 'Sobre la diapositiva 2', 'su número no sigue a la diapositiva');
+      ok(d.querySelector('.hoja .escr .tog').firstElementChild.classList.contains('tog-c'), 'la casilla se pierde al cambiar de diapositiva');
+      // «¿Qué cambiarías?»: la misma casilla
+      [...d.querySelectorAll('.hoja .acc .btn')].find(b => /Pedir cambios/.test(b.textContent)).click();
+      const t2 = await hasta(() => d.querySelector('.dlg .tog'), 3000, 'el diálogo de pedir cambios');
+      ok(t2.firstElementChild && t2.firstElementChild.classList.contains('tog-c') && Math.round(t2.getBoundingClientRect().height) === 36, 'en «¿Qué cambiarías?», sin la misma casilla');
+    });
+    // una publicación de una sola foto: sin el botón
+    const t1 = fxPortal(); t1.publicaciones[0].imagenes = t1.publicaciones[0].imagenes.slice(0, 1); t1.publicaciones[0].tipo = 'foto';
+    await portalFalso({ w: 1200, h: 900, tablas: t1 }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .escr'), 4000, 'la ficha'); await espera(200);
+      const tog = d.querySelector('.hoja .escr .tog'); ok(tog && V.getComputedStyle(tog).display === 'none', 'una foto sola lleva «Sobre la diapositiva»');
+    });
+  });
+
+  prueba('YA2', 'Una cuenta que solo mira, en el portal (D-450, sustituye en parte D-266): ni la caja de comentar, ni su botón, ni «Sobre la diapositiva»; una sola frase de «solo mirar» en cada hoja (la de los botones apagados si la hay; si no, «Solo puedes mirar.»); los comentarios que ya hay se leen; igual en la hoja de una sesión de un esporádico', async () => {
+    const solo = (V, d, raiz) => [...raiz.querySelectorAll('p, span, b')].filter(e => e.offsetParent && /^Solo (mirar|puedes mirar)/.test(e.textContent.trim()) && ![...e.children].some(x => /^Solo/.test(x.textContent))).map(e => e.textContent.trim());
+    // por aprobar: los botones apagados y su línea (D-266); nada más
+    const t = fxPortal({ observa: true }); t.comentarios = [{ cliente_id: 'c1', pid: 'p1', version: 'v1', diapositiva: null, texto: 'Un comentario de antes', autor_nombre: 'Kevin', de_kevin: true, hora: new Date(Date.now() - 864e5).toISOString() }];
+    await portalFalso({ w: 1200, h: 900, tablas: t }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
+      const hj = d.querySelector('.hoja');
+      ok(!hj.querySelector('textarea, .env, .tog'), 'la caja, el botón o «Sobre la diapositiva» siguen: ' + [...hj.querySelectorAll('textarea, .env, .tog')].map(e => e.className || e.tagName).join());
+      igual(solo(V, d, hj), ['Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.'], 'por aprobar, más de una frase o ninguna');
+      ok([...hj.querySelectorAll('.acc .btn')].every(b => b.disabled), 'los botones de decidir no están apagados');
+      ok(/Un comentario de antes/.test(hj.querySelector('.hilo').textContent), 'los comentarios que ya hay no se leen');
+      const pie = hj.querySelector('.dl-pie'); ok(V.getComputedStyle(hj.querySelector('.acc')).borderTopWidth === '0px' || V.getComputedStyle(pie).display === 'contents', 'dos rayas seguidas al pie');
+    });
+    // publicada: sin botones; su línea
+    const t2 = fxPortal({ observa: true }); t2.publicaciones[0].estado = 'publicada';
+    await portalFalso({ w: 1200, h: 900, tablas: t2 }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
+      const hj = d.querySelector('.hoja');
+      ok(!hj.querySelector('textarea, .env, .tog'), 'publicada, la caja o su botón siguen');
+      igual(solo(V, d, hj), ['Solo puedes mirar.'], 'publicada, sin su frase o con dos');
+      const m = hj.querySelector('.escr .mira'); igual(yaRGB(V.getComputedStyle(m).color), yaRGB(V.getComputedStyle(d.documentElement).getPropertyValue('--mute').trim() && V.getComputedStyle(hj.querySelector('.vacio') || m).color), 'su color no es el de los textos apagados');
+    });
+    // y quien decide: como siempre
+    await portalFalso({ w: 1200, h: 900, tablas: fxPortal() }, async (V, d) => {
+      d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
+      const hj = d.querySelector('.hoja'); ok(hj.querySelector('textarea:not([disabled])') && hj.querySelector('.env') && !hj.querySelector('.mira'), 'quien decide pierde la caja de comentar');
+      igual(solo(V, d, hj), [], 'quien decide ve una frase de solo mirar');
+    });
+    // la hoja de una sesión de un esporádico
+    const ts = fxPortal({ observa: true }); ts.clientes[0].servicio = 'sesiones'; ts.publicaciones = [];
+    ts.sesiones = [{ id: 'ss-ya2', mes: fxDia(0).slice(0, 7), nombre: 'Sesión de la prueba', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Uno' }], fotos: [] }];
+    ts.comentarios_sesion = [{ cliente_id: 'c1', sesion: 'ss-ya2', texto: 'Uno de antes', autor_nombre: 'Kevin', de_kevin: true, hora: new Date(Date.now() - 864e5).toISOString() }];
+    await portalFalso({ w: 1200, h: 900, tablas: ts }, async (V, d) => {
+      const b = await hasta(() => d.querySelector('[data-ses="ss-ya2"], .es-c'), 4000, 'la sesión en su web'); b.click();
+      const dlg = await hasta(() => d.querySelector('.dlg.es-hoja'), 3000, 'la hoja de la sesión'); await espera(150);
+      ok(!dlg.querySelector('textarea, .env'), 'en la sesión, la caja o su botón siguen');
+      igual(solo(V, d, dlg), ['Solo puedes mirar.'], 'en la sesión, sin su frase o con dos');
+      ok(/Uno de antes/.test(dlg.querySelector('.es-hilo').textContent), 'en la sesión, los comentarios que ya hay no se leen');
+    });
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

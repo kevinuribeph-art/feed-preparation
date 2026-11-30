@@ -75,6 +75,8 @@
   let S = null;
   try { S = window.Supa.crear({ url: CFG.url, publica: CFG.publica, clave: 'portal-sesion' }); } catch (e) { S = null; }
   const POR = 'Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.';   // D-266
+  const SOLO = 'Solo puedes mirar.';   // donde no hay botones apagados con su línea (D-450)
+  const casilla = () => h('span', { class: 'tog-c', 'aria-hidden': 'true' }, ico('check'));   // «Sobre la diapositiva N»: vacía apagado, con su visto encendido (D-450)
   const st = { observa: new Set(), todoMira: false, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
 
   async function cargarClientes() {
@@ -602,10 +604,10 @@
       : texto(a.texto));
     const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id); return l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
     const caja = h('div', { class: 'es-hilo' }, hilo());
-    const mira = soloMira(), k = 'portal-borrador-s-' + id;
-    const ta = h('textarea', { rows: '1', placeholder: mira ? 'Solo mirar: aquí no se comenta' : 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000', disabled: mira, title: mira ? POR : null });
+    const mira = soloMira(), k = 'portal-borrador-s-' + id;   // la cuenta que solo mira: ni la caja ni su botón, una línea (D-450)
+    const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
     if (!mira) ta.value = lsGet(k) || '';
-    const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: mira || !ta.value.trim(), title: mira ? POR : null }, ico('send'));
+    const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
     const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
     ta.addEventListener('input', () => { if (mira) return; lsSet(k, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
     env.addEventListener('click', async () => {
@@ -622,7 +624,7 @@
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
       h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x) !== String(x.nombre || '').trim() ? nomSes(x) : '', tramoSes(x)].filter(Boolean).join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
-      h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
+      h('div', { class: 'es-pie' }, mira ? h('p', { class: 'mira', text: SOLO }) : [h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err]));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
     document.body.append(velo, dlg);
     const xb = dlg.querySelector('.plan-x'); (xb.offsetParent ? xb : dlg.querySelector('#h-hs')).focus({ preventScroll: true });
@@ -874,12 +876,12 @@
       ...aprs.filter(a => a.decision === 'cambios').map(a => ({ t: a.hora, el: h('li', { class: 'cm dec' }, h('span', { class: 'q' }, h('b', { text: a.autor_nombre }), cuando(a.hora) + ' · pidió cambios' + (a.version !== p.version ? ' · de una versión anterior' : '')),
         a.diapositiva ? h('span', { class: 'sl', text: 'Diapositiva ' + a.diapositiva }) : null, h('p', { text: a.motivo })) })),
     ].sort((x, y) => x.t.localeCompare(y.t)).map(x => x.el));
+    if (!escr && soloMira()) escr = h('div', { class: 'escr' }, h('p', { class: 'mira', text: SOLO }));   // ni la caja, ni su botón, ni «Sobre la diapositiva»: una línea (D-450)
     if (!escr) {
-      const mira = soloMira();   // la cuenta que solo mira: el campo y el botón, apagados en su sitio (D-266)
-      const ta = h('textarea', { rows: '1', placeholder: mira ? 'Solo mirar: aquí no se comenta' : 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000', disabled: mira, title: mira ? POR : null });
-      if (!mira) ta.value = borrador(p.pid);
-      const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: mira || !ta.value.trim(), title: mira ? POR : null }, ico('send'));
-      const tog = h('button', { type: 'button', class: 'tog', 'aria-pressed': 'false', hidden: true }, ico('check'), h('span'));
+      const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
+      ta.value = borrador(p.pid);
+      const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
+      const tog = h('button', { type: 'button', class: 'tog', 'aria-pressed': 'false', hidden: true }, casilla(), h('span'));
       const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
       ta.addEventListener('input', () => { if (soloMira()) return; lsSet('portal-borrador-' + p.pid, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
       tog.addEventListener('click', () => { const v = tog.getAttribute('aria-pressed') !== 'true'; tog.setAttribute('aria-pressed', String(v)); if (st.abierta) st.abierta.tog = v; });
@@ -896,14 +898,14 @@
       escr = h('div', { class: 'escr' }, tog, h('div', { class: 'fila' }, ta, env), err);
     }
     const tog = escr.querySelector('.tog'), nImg = p.imagenes.length;
-    tog.hidden = nImg < 2; tog.lastChild.textContent = 'Sobre la diapositiva ' + A.slide;
-    if (nueva || otraVersion) tog.setAttribute('aria-pressed', 'false');
+    if (tog) { tog.hidden = nImg < 2; tog.lastChild.textContent = 'Sobre la diapositiva ' + A.slide; if (nueva || otraVersion) tog.setAttribute('aria-pressed', 'false'); }
     const cambiado = ultimaMia && ultimaMia.version !== p.version;
     const cab = h('div', { class: 'dl-h' }, h('h2', { id: 'h-pub', text: p.nombre }), h('p', { text: fechaPub(p) }), pildora(p, ultimaMia));
     const aviso = otraVersion ? h('p', { class: 'cambio', role: 'status' }, ico('hist'), 'Kevin acaba de cambiarla: esto es lo nuevo.')
       : cambiado ? h('p', { class: 'cambio' }, ico('hist'), 'Ha cambiado después de tu última decisión: míralo otra vez.') : null;
     const lista = coms.length || aprs.some(a => a.decision === 'cambios') ? hilo : h('p', { class: 'vacio', text: soloMira() ? 'Aún no hay comentarios.' : 'Aún no hay comentarios. Si algo no te encaja, dilo aquí.' });
     const acc = acciones(p, ultimaMia), dl0 = hoja.querySelector('.dl');
+    escr.hidden = !!acc.querySelector('.por');   // una sola frase de «solo mirar»: la de los botones apagados (D-266), si la hay (D-450)
     A.version = p.version;
     // la proporción de la foto (la de la primera, entre 9:16 y 1,91:1, como Instagram): la ventana la sigue (portal.css)
     const im0 = p.imagenes[0], prop = im0 && im0.an > 0 && im0.al > 0 ? Math.min(1.91, Math.max(0.5625, im0.an / im0.al)) : 0.8;
@@ -971,7 +973,7 @@
     const clave = 'portal-motivo-' + p.pid, origen = document.activeElement;
     const ta = h('textarea', { 'aria-label': 'Qué cambiarías', maxlength: '2000' }), enviar = h('button', { type: 'button', class: 'btn p', text: 'Enviar' });
     ta.value = lsGet(clave) || ''; enviar.disabled = !ta.value.trim();
-    const tog = p.imagenes.length > 1 ? h('button', { type: 'button', class: 'tog', 'aria-pressed': String(st.abierta.slide > 1) }, ico('check'), 'Sobre la diapositiva ' + st.abierta.slide) : null;
+    const tog = p.imagenes.length > 1 ? h('button', { type: 'button', class: 'tog', 'aria-pressed': String(st.abierta.slide > 1) }, casilla(), 'Sobre la diapositiva ' + st.abierta.slide) : null;
     if (tog) tog.addEventListener('click', () => tog.setAttribute('aria-pressed', String(tog.getAttribute('aria-pressed') !== 'true')));
     ta.addEventListener('input', () => { enviar.disabled = !ta.value.trim(); lsSet(clave, ta.value); });
     const velo = h('div', { class: 'velo alto' });

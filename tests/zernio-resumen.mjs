@@ -1,7 +1,8 @@
 // node tests/zernio-resumen.mjs — prueba de «tools/zernio.mjs resumen» (D-239) sin red ni clave de verdad: un `fetch` falso
 // con publicaciones inventadas y una clave falsa en el entorno (el .env nunca se lee: la del entorno va primero).
 // IF-Z1 forma y sumas · IF-Z2 días de Madrid · IF-Z3 historias, repetidas y páginas · IF-Z4 solo /v1/analytics ·
-// IF-Z5 la clave nunca sale (tampoco cortada) · IF-Z6 errores de uso · IF-Z7 solo lo de esa cuenta, con su enlace.
+// IF-Z5 la clave nunca sale (tampoco cortada) · IF-Z6 errores de uso · IF-Z7 solo lo de esa cuenta, con su enlace ·
+// XG1 los seguidores (D-430): el último día con cifra del periodo y del mes de antes, sin él null, y un fallo que no tapa lo demás.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +34,15 @@ globalThis.fetch = async (url, o) => {
   const u = new URL(url), q = Object.fromEntries(u.searchParams);
   fs.appendFileSync(process.env.LOG_FALSO, JSON.stringify({ path: u.pathname, q, auth: (o.headers || {}).authorization }) + '\\n');
   const json = (st, b) => ({ ok: st < 400, status: st, text: async () => JSON.stringify(b) });
+  if (u.pathname === '/api/v1/accounts/follower-stats') {
+    if (process.env.SEG_FALLA) return json(504, { error: 'tiempo agotado ' + (o.headers || {}).authorization });
+    // a daily series from 10 Sep (the day it was connected), with a gap on 31 Oct; another account's too
+    const dias = [], d0 = Date.parse(process.env.SEG_DESDE || '2026-09-10');
+    for (let t = d0; t <= Date.parse('2026-11-05'); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (d !== '2026-10-31') dias.push({ date: d, followers: 1000 + Math.round((t - d0) / 864e5) }); }
+    const ids = String(q.accountIds || '').split(',');
+    const l = dias.filter(x => (!q.fromDate || x.date >= q.fromDate) && (!q.toDate || x.date <= q.toDate));
+    return json(200, { accounts: ids.map(id => ({ _id: id, platform: 'instagram', username: 'cuenta_de_prueba', currentFollowers: 1056 })), stats: Object.fromEntries(ids.map(id => [id, id === '${CUENTA}' ? l : [{ date: '2026-10-15', followers: 5 }]])), granularity: q.granularity || 'daily' });
+  }
   if (u.pathname !== '/api/v1/analytics') return json(404, { error: 'no' });
   if (process.env.ERROR_FALSO) return json(401, { error: 'clave no válida: ' + (o.headers || {}).authorization });
   if (process.env.ERROR_LARGO) return { ok: false, status: 500, text: async () => 'x'.repeat(285) + ' ' + (o.headers || {}).authorization };   // not JSON: the key right where the message is cut
@@ -75,11 +85,26 @@ try {
   ok(p2.fotos === 1 && p2.interacciones === 31, 'IF-Z1: una foto suelta (un comentario null cuenta 0): ' + JSON.stringify(p2));
   const c = j.cifras || {};
   ok(JSON.stringify(c) === JSON.stringify({ alcance: { valor: 4410, anterior: 800 }, interacciones: { valor: 241, anterior: 46 }, guardados: { valor: 18, anterior: 3 }, publicaciones: { valor: 6, anterior: 1 } }), 'IF-Z1: las cifras (el fallido de septiembre y la de otra cuenta no cuentan): ' + JSON.stringify(c));
-  ok(Object.keys(j).join() === 'cuenta,periodo,anterior,cifras,posts,nota', 'IF-Z1: las claves de la salida: ' + Object.keys(j).join());
+  ok(Object.keys(j).join() === 'cuenta,periodo,anterior,cifras,seguidores,posts,nota', 'IF-Z1: las claves de la salida (XG1: más «seguidores», tras las cifras): ' + Object.keys(j).join());
   // IF-Z4: only /v1/analytics, per-post, a day more on each side, Madrid days filtered here
-  ok(r.pet.length >= 3 && r.pet.every(x => x.path === '/api/v1/analytics' && x.q.source === 'all' && x.q.accountId === CUENTA), 'IF-Z4: pide algo que no es /v1/analytics?source=all: ' + JSON.stringify(r.pet.map(x => x.path)));
+  const pa = r.pet.filter(x => x.path === '/api/v1/analytics'), ps = r.pet.filter(x => x.path === '/api/v1/accounts/follower-stats');
+  ok(pa.length >= 3 && pa.every(x => x.q.source === 'all' && x.q.accountId === CUENTA) && pa.length + ps.length === r.pet.length, 'IF-Z4: pide algo que no es /v1/analytics?source=all ni los seguidores: ' + JSON.stringify(r.pet.map(x => x.path)));
+  ok(ps.length === 1 && ps[0].q.accountIds === CUENTA && ps[0].q.granularity === 'daily' && ps[0].q.fromDate === '2026-09-01' && ps[0].q.toDate === '2026-10-31', 'XG1: los seguidores, una sola petición de esa cuenta, por días, del mes de antes al final del periodo: ' + JSON.stringify(ps.map(x => x.q)));
   ok(r.pet.some(x => x.q.fromDate === '2026-09-30' && x.q.toDate === '2026-11-01') && r.pet.some(x => x.q.fromDate === '2026-08-31' && x.q.toDate === '2026-10-01'), 'IF-Z4: no pide un día más a cada lado: ' + JSON.stringify(r.pet.map(x => x.q.fromDate + '..' + x.q.toDate)));
   ok(r.pet.some(x => x.q.page === '2'), 'IF-Z3: no pasa a la página 2');
+  // XG1: followers (D-430) — the period's last day with a figure (30 Oct: 31 Oct has a gap) and the month before's last one
+  ok(JSON.stringify(j.seguidores) === JSON.stringify({ valor: 1050, anterior: 1020, dia: '2026-10-30', diaAnterior: '2026-09-30' }), 'XG1: los seguidores (el último día con cifra de octubre, el 30, y el de septiembre): ' + JSON.stringify(j.seguidores));
+  ok(JSON.stringify(j.cifras) === JSON.stringify({ alcance: { valor: 4410, anterior: 800 }, interacciones: { valor: 241, anterior: 46 }, guardados: { valor: 18, anterior: 3 }, publicaciones: { valor: 6, anterior: 1 } }), 'XG1: las cifras de siempre no cambian: ' + JSON.stringify(j.cifras));
+  // connected in the middle of the period: no figure of the month before → anterior null (never the first day of the period)
+  const r2 = correr(['resumen', CUENTA, '--from', '2026-10-01', '--to', '2026-10-31'], { SEG_DESDE: '2026-10-12' });
+  ok(r2.code === 0 && r2.js && JSON.stringify(r2.js.seguidores) === JSON.stringify({ valor: 1018, anterior: null, dia: '2026-10-30', diaAnterior: null }), 'XG1: conectada a mitad de mes, sin el de antes (null, no el primer día): ' + JSON.stringify(r2.js && r2.js.seguidores));
+  // connected after the period: nothing → both null
+  const r3 = correr(['resumen', CUENTA, '--from', '2026-09-01', '--to', '2026-09-30'], { SEG_DESDE: '2026-10-12' });
+  ok(r3.code === 0 && r3.js && JSON.stringify(r3.js.seguidores) === JSON.stringify({ valor: null, anterior: null, dia: null, diaAnterior: null }), 'XG1: sin cifras en el periodo, los dos null: ' + JSON.stringify(r3.js && r3.js.seguidores));
+  // a failed reading is not «no followers»: it says so, and the rest of the summary is still there; the key never goes out
+  const r4 = correr(['resumen', CUENTA, '--from', '2026-10-01', '--to', '2026-10-31'], { SEG_FALLA: '1' });
+  ok(r4.code === 0 && r4.js && r4.js.seguidores && r4.js.seguidores.valor === null && /no se pudieron leer los seguidores/.test(r4.js.seguidores.error || '') && /Zernio 504/.test(r4.js.seguidores.error || '') && (r4.js.posts || []).length === 6, 'XG1: un fallo de los seguidores: lo dice y no tapa el resto: ' + JSON.stringify(r4.js && r4.js.seguidores));
+  ok(!r4.out.includes(CLAVE) && !r2.out.includes(CLAVE), 'XG1: la clave sale en la salida');
   // IF-Z5: the key never goes out, not even when Zernio repeats it in an error
   ok(!r.out.includes(CLAVE), 'IF-Z5: la clave sale en la salida');
   const e = correr(['resumen', CUENTA, '--from', '2026-10-01', '--to', '2026-10-31'], { ERROR_FALSO: '1' });

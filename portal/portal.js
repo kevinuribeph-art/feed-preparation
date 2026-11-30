@@ -59,6 +59,11 @@
     const p = Math.round((v - a) / a * 100);
     return p ? { t: (p > 0 ? '+' : '−') + num(Math.abs(p)) + ' %', k: p > 0 ? 'sube' : 'baja' } : { t: 'igual', k: '' };
   }
+  // los seguidores (D-430): la subida en personas («+38»), no en %, como su «Vista cliente» (informe.js)
+  function cambioSeg(v, a, mAnt) {
+    if (a == null) return { t: 'sin datos de ' + MESES[+mAnt.slice(5, 7) - 1], k: '' };
+    const n = v - a; return n ? { t: (n > 0 ? '+' : '−') + num(Math.abs(n)), k: n > 0 ? 'sube' : 'baja' } : { t: 'igual', k: '' };
+  }
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   let toastT = 0;
@@ -797,9 +802,10 @@
       return null;
     }
     const res = r.resumen, c = res.cifras, ant = mesAntes(p), n = c.publicaciones.valor;
-    const fichas = [['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], ['publicaciones', 'Publicaciones']].map(([k, t]) => {
-      const v = c[k].valor, d = cambio(v, c[k].anterior, ant);
-      return h('div', {}, h('span', { text: t }), h('b', { text: cifra(v) }), h('em', { class: d.k, text: d.t }));
+    // la cuarta, sus seguidores si el mes los trae (D-430); un mes cargado antes, «Publicaciones», como su «Vista cliente»
+    const fichas = [['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], c.seguidores ? ['seguidores', 'Seguidores'] : ['publicaciones', 'Publicaciones']].map(([k, t]) => {
+      const v = c[k].valor, seg = k === 'seguidores', d = (seg ? cambioSeg : cambio)(v, c[k].anterior, ant);
+      return h('div', {}, h('span', { text: t }), h('b', { text: seg ? num(v) : cifra(v) }), h('em', { class: d.k, text: d.t }));
     });
     const P = res.posts || [], max = Math.max(1, ...P.map(x => x.alcance)), best = P.reduce((a, x, i) => x.alcance > P[a].alcance ? i : a, 0);
     const dato = h('p', { class: 'dato ayuda', 'aria-live': 'polite', text: 'Toca una barra para ver su dato.' });

@@ -7,7 +7,7 @@
 (function informeBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.2';   // 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
+  const VERSION = '1.3';   // 1.3: the fourth figure, the followers with their rise in people, when the month has them (D-430). 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
   const I = () => M._in, D = () => M._in.mes;
   if (M.informeUI && M.informeUI._off) { try { M.informeUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -32,6 +32,13 @@
     const p = Math.round((v - a) / a * 100);
     if (!p) return { t: 'igual', k: 'igual', l: `Igual que en ${nomMes(mAnt)} (${exacta(a)})` };
     return { t: (p > 0 ? '+' : '−') + num(Math.abs(p)) + ' %', k: p > 0 ? 'sube' : 'baja', l: `${p > 0 ? '+' : '−'}${num(Math.abs(p))} % frente a ${nomMes(mAnt)} (${exacta(a)})` };
+  }
+  // the followers' change (D-430): in people («+38»), not in %, which with a small account says little
+  function cambioSeg(v, a, mAnt) {
+    if (a == null) return { t: 'sin datos de ' + nomMes(mAnt), k: 'sin', l: `Sin datos de ${nomMes(mAnt)} para comparar` };
+    const n = v - a, uno = Math.abs(n) === 1 ? 'seguidor' : 'seguidores';
+    if (!n) return { t: 'igual', k: 'igual', l: `Igual que en ${nomMes(mAnt)} (${exacta(a)})` };
+    return { t: (n > 0 ? '+' : '−') + exacta(Math.abs(n)), k: n > 0 ? 'sube' : 'baja', l: `${n > 0 ? '+' : '−'}${exacta(Math.abs(n))} ${uno} frente a ${nomMes(mAnt)} (${exacta(a)})` };
   }
 
   // ---------- icons (Lucide, the mesa's stroke, D-168) ----------
@@ -99,7 +106,7 @@
     const max = Math.max(1, ...T.map(t => t.alcance));
     return `<h3 class="if-sub">Alcance medio por tipo</h3><div class="if-tp">${T.map(t => `<span>${esc(t.tipo)}</span><i style="--w:${Math.max(t.alcance ? 1 : 0, t.alcance / max * 100).toFixed(1)}%" title="${esc(`${t.tipo}: ${exacta(t.alcance)} de alcance medio`)}"></i><em>${esc(cifra(t.alcance))}</em>`).join('')}</div>`;
   }
-  const NOMBRES = { alcance: 'Alcance', interacciones: 'Interacciones', guardados: 'Guardados', publicaciones: 'Publicaciones' };
+  const NOMBRES = { alcance: 'Alcance', interacciones: 'Interacciones', guardados: 'Guardados', publicaciones: 'Publicaciones', seguidores: 'Seguidores' };
   function comoFueHTML(ctx) {
     const cli = ctx && ctx.cliente, m = ctx && ctx.mes; if (!cli || !m || !listo()) return '';
     const { rs } = datos(cli); if (!rs) return '';             // a client without any summary sees nothing new
@@ -111,9 +118,10 @@
       return '';
     }
     const res = r.resumen, c = res.cifras, ant = antes(p), npub = c.publicaciones.valor;
-    const fichas = ['alcance', 'interacciones', 'guardados', 'publicaciones'].map(k => {
-      const v = c[k].valor, d = cambio(v, c[k].anterior, ant);
-      return `<div class="if-f"><span>${NOMBRES[k]}</span><b title="${esc(exacta(v))}">${esc(cifra(v))}</b><i class="${d.k}" title="${esc(d.l)}">${esc(d.t)}</i></div>`;
+    // the fourth, its followers when the month has them (D-430; a month loaded before, «Publicaciones»: never an empty figure)
+    const fichas = ['alcance', 'interacciones', 'guardados', c.seguidores ? 'seguidores' : 'publicaciones'].map(k => {
+      const v = c[k].valor, seg = k === 'seguidores', d = (seg ? cambioSeg : cambio)(v, c[k].anterior, ant);
+      return `<div class="if-f"><span>${NOMBRES[k]}</span><b title="${esc(exacta(v))}">${esc(seg ? exacta(v) : cifra(v))}</b><i class="${d.k}" title="${esc(d.l)}">${esc(d.t)}</i></div>`;
     }).join('');
     const frente = MESES_OK(c) ? `<p class="if-fr0">Frente a ${esc(nomMes(ant))}</p>` : '';
     return `<div class="if-cf">${cab(npub === 1 ? '1 publicación' : `${esc(num(npub))} publicaciones`)}<div class="if-fs">${fichas}</div>${frente}${grafica(res, p)}${tiposHTML(res)}<p class="if-frase">${esc(res.frase)}</p></div>`;

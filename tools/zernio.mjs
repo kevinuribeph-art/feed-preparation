@@ -14,7 +14,8 @@
 //   node tools/zernio.mjs resumen <accountId> --from YYYY-MM-DD --to YYYY-MM-DD
 //                                                  read only: each feed post of those days (Madrid) with its reach,
 //                                                  interactions and saves, and the sums of the period and of the month
-//                                                  before it (D-239)
+//                                                  before it (D-239); and the account's followers on the period's last day
+//                                                  with a figure and on the month before's (D-430)
 
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -87,8 +88,8 @@ const slim = p => p && ({
   ...(p.metadata && Object.keys(p.metadata).length ? { metadata: p.metadata } : {})
 });
 
-// ---- resumen (D-239): the per-post metrics of /v1/analytics, nothing else (no followers, demographics, best time or
-// account insights). Days are Madrid's; Zernio filters by UTC days, so it asks one day more on each side and keeps
+// ---- resumen (D-239): the per-post metrics of /v1/analytics and, since D-430, the account's followers from
+// /v1/accounts/follower-stats; nothing else (no demographics, best time or account insights). Days are Madrid's; Zernio filters by UTC days, so it asks one day more on each side and keeps
 // the Madrid days asked. Stories are left out. Reach = the sum of each feed post's reach (not unique reach);
 // interactions = likes + comments + shares + saves, as Zernio gives them.
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -137,6 +138,22 @@ async function feedDe(accountId, desde, hasta) {
   }
   all.sort((x, y) => (x.fecha + x.hora).localeCompare(y.fecha + y.hora));
   return { posts: all, cuenta };
+}
+// Followers (D-430): Zernio keeps one figure a day since the account was connected (it can't rebuild the days before).
+// valor = the last day with a figure inside the period, anterior = the last one of the month before; without a figure,
+// null (an account connected in the middle of the period has no «anterior»: never its first day, which would give a
+// rise that isn't one). A failed reading says so and doesn't hide the rest of the summary (lesson 94: it isn't «none»).
+async function seguidoresDe(accountId, desde, hasta, antDesde, antHasta) {
+  try {
+    const r = await call('GET', '/accounts/follower-stats', { query: { accountIds: accountId, fromDate: antDesde, toDate: hasta, granularity: 'daily' } });
+    const l = ((r.stats || {})[accountId] || []).map(x => ({ dia: String(x && x.date || '').slice(0, 10), n: x && x.followers }))
+      .filter(x => DIA.test(x.dia) && Number.isInteger(x.n) && x.n >= 0).sort((a, b) => a.dia.localeCompare(b.dia));
+    const ultimo = (d, h) => l.filter(x => x.dia >= d && x.dia <= h).pop() || null;
+    const v = ultimo(desde, hasta), a = ultimo(antDesde, antHasta);
+    return { valor: v ? v.n : null, anterior: a ? a.n : null, dia: v ? v.dia : null, diaAnterior: a ? a.dia : null };
+  } catch (e) {
+    return { valor: null, anterior: null, dia: null, diaAnterior: null, error: 'no se pudieron leer los seguidores: ' + e.message + '; vuelve a pedir el resumen más tarde (Zernio guarda un año)' };
+  }
 }
 const suma = ps => ({ alcance: ps.reduce((s, p) => s + p.alcance, 0), interacciones: ps.reduce((s, p) => s + p.interacciones, 0), guardados: ps.reduce((s, p) => s + p.guardados, 0), publicaciones: ps.length });
 
@@ -202,7 +219,7 @@ const commands = {
     if (Date.parse(hasta) - Date.parse(desde) > 92 * 864e5) throw new Fail('resumen: como mucho 93 días');
     // the month before: the whole calendar month before the one --from falls in
     const ini = desde.slice(0, 8) + '01', antDesde = masDias(ini, -1).slice(0, 8) + '01', antHasta = masDias(ini, -1);
-    const [esta, antes] = await Promise.all([feedDe(accountId, desde, hasta), feedDe(accountId, antDesde, antHasta)]);
+    const [esta, antes, seguidores] = await Promise.all([feedDe(accountId, desde, hasta), feedDe(accountId, antDesde, antHasta), seguidoresDe(accountId, desde, hasta, antDesde, antHasta)]);
     const cuenta = esta.cuenta || antes.cuenta;
     if (!cuenta) throw new Fail(`resumen: la cuenta ${accountId} no está conectada a Zernio (mira «accounts»)`);
     const s = suma(esta.posts), a = suma(antes.posts);
@@ -211,8 +228,9 @@ const commands = {
       periodo: { desde, hasta, zona: 'Europe/Madrid' },
       anterior: { desde: antDesde, hasta: antHasta },
       cifras: Object.fromEntries(Object.keys(s).map(k => [k, { valor: s[k], anterior: a[k] }])),
+      seguidores,
       posts: esta.posts,
-      nota: 'Solo publicaciones de feed (fotos, carruseles y reels), sin historias. Alcance: la suma del de cada publicación, no el alcance único de la cuenta. Interacciones: me gusta + comentarios + compartidos + guardados. Zernio da toda foto como «carousel» y no marca los trial reels: el nombre y el tipo de la Mesa salen de emparejar fecha y hora con el tablero.'
+      nota: 'Solo publicaciones de feed (fotos, carruseles y reels), sin historias. Alcance: la suma del de cada publicación, no el alcance único de la cuenta. Interacciones: me gusta + comentarios + compartidos + guardados. Zernio da toda foto como «carousel» y no marca los trial reels: el nombre y el tipo de la Mesa salen de emparejar fecha y hora con el tablero. Seguidores: los del último día con cifra del periodo y del mes anterior (Zernio guarda una al día desde que se conectó la cuenta; null si no la hay, y entonces no se compara).'
     };
   }
 };

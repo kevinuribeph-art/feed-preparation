@@ -15908,10 +15908,10 @@
       ok(cs(cd).boxShadow === 'none' && cs(st).boxShadow === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs(cd).backgroundColor), 'los campos sin el foco no se ven como leyendo');
       ok(Math.abs(ppCard().getBoundingClientRect().height - alto0) < 2, 'la tarjeta cambia de alto al pasar a escribir: ' + json([alto0, ppCard().getBoundingClientRect().height]));
       ppTecla('Escape'); await espera(200);
-      // a note: its line (when written) clears the buttons
+      // a note: no line since D-453 (al día a propósito); its text clears the buttons
       const nt = await M.personal.tarea({ tipo: 'nota', txt: 'Una idea larga para ver dónde acaba la línea' }); await M.personal.render();
       ppRaton(q(`.pp-pt[data-nid="${nt.id}"]`), 'click', 1); await espera(260);
-      ok(ppCard().querySelector('[data-pp="cn"]').getBoundingClientRect().right <= ppCard().querySelector('.pp-cbs').getBoundingClientRect().left - 2, 'la línea de la nota pasa por encima de sus botones');
+      { const c = ppCard().querySelector('[data-pp="cn"]'); ok(c.getBoundingClientRect().right - parseFloat(cs(c).paddingRight) <= ppCard().querySelector('.pp-cbs').getBoundingClientRect().left - 2, 'el texto de la nota pasa por debajo de sus botones'); }
       ppTecla('Escape'); await espera(200);
       // the sheet and the file
       const r = await M.sesiones._test.crear({ txt: 'Hoja', clase: 'foto' }); await seAbrir(r.id);
@@ -31315,6 +31315,54 @@
       } finally { await C.fin(); }
     }, { w, h: w === 440 ? 956 : 667 });
     await sinTareas();
+  });
+
+  prueba('YA6', 'Una nota en grande, escribiendo, se ve como leyendo (D-453): lo que se desliza es su texto (también leyendo: una nota larga se lee entera), con sus botones siempre a la vista; sin la caja de la línea fina (D-213 sigue en «Detalles»); el mismo sitio y el mismo ancho; pulsar para escribir no la mueve; sus marcas nunca salen de la tarjeta; el nombre de un cliente («.pp-cn» también) no cambia; «rehacer» no quita el foco ni el desplazamiento', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await ppClic('.pp-tabs [data-p="tareas"]');
+      const L = ['PLAN DE MARCA']; for (let i = 1; i <= 30; i++) L.push(`${i}. Pregunta número ${i} con algo de texto para que ocupe`, '- Una respuesta corta');
+      const n = await M.personal.tarea({ tipo: 'nota', txt: L.join('\n') + '\n- ' }); await M.personal.render();
+      ppRaton(q(`.pp-pt[data-nid="${n.id}"]`), 'click', 1); await espera(320);
+      const card = ppCard(), cn = card.querySelector('[data-pp="cn"]'), R = e => e.getBoundingClientRect(), cbs = card.querySelector('.pp-cbs');
+      ok(cn.scrollHeight > cn.clientHeight + 100 && /auto|scroll/.test(W.getComputedStyle(cn).overflowY), 'leyendo, la nota larga no se desliza: ' + json([cn.scrollHeight, cn.clientHeight, W.getComputedStyle(cn).overflowY]));
+      igual(W.getComputedStyle(cn).whiteSpace, 'pre-wrap', 'el texto de la nota');
+      const b0 = R(cbs), lee = { l: R(cn).left, w: cn.clientWidth, pad: W.getComputedStyle(cn).paddingLeft, t: R(cn.querySelector('.pp-el')).top };
+      cn.scrollTop = 400; await espera(60);
+      ok(cn.scrollTop > 300 && Math.abs(R(cbs).top - b0.top) < 0.5 && card.scrollTop === 0, 'leyendo, deslizar la nota se lleva sus botones: ' + json([cn.scrollTop, R(cbs).top, b0.top, card.scrollTop]));
+      // un clic escribe donde se pulsa, sin moverla
+      const lin = [...cn.querySelectorAll('.pp-el')].find(e => R(e).top > R(cn).top + 120 && R(e).top < R(cn).bottom - 60), y0 = cn.scrollTop, txt0 = lin.textContent.trim();
+      ppRaton(lin, 'click', 1); await espera(120);
+      ok(card.classList.contains('ed') && cn.isContentEditable, 'un clic no la pone a escribir');
+      const cn2 = card.querySelector('[data-pp="cn"]'); ok(cn2 === cn, 'la nota se rehace al escribir');
+      ok(Math.abs(cn2.scrollTop - y0) < 2, 'pulsar para escribir la mueve: ' + json([y0, cn2.scrollTop]));
+      const s = W.getSelection(), rr = D.createRange(); rr.setStart(cn2, 0); rr.setEnd(s.anchorNode, s.anchorOffset); const i = rr.toString().length, t = cn2.textContent, linea = t.slice(t.lastIndexOf('\n', i - 1) + 1, t.indexOf('\n', i) < 0 ? undefined : t.indexOf('\n', i));
+      ok(txt0.replace(/\s+/g, ' ').endsWith(linea.replace(/^\s*(?:-|\d+\.)\s/, '').trim()), 'el cursor no cae en la línea pulsada: ' + json([txt0, linea]));
+      // como leyendo: sin caja, el mismo sitio y ancho, los botones en su sitio
+      // la línea fina: en el marco de la batería «:focus» no se aplica (AS5): la regla misma
+      const reglas = [...D.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } }), sels = r => (r.selectorText || '').split(',').map(x => x.trim()), regla = sel => reglas.find(r => sels(r).includes(sel));
+      const sinCaja = regla('#mesa .pp-card.nota.ed .pp-cn:focus'), fina = regla('#mesa .pp-card.ed .pp-cn:focus');
+      ok(sinCaja && sinCaja.style.boxShadow === 'none' && fina && reglas.indexOf(sinCaja) > -1, 'escribiendo una nota, sin la regla que quita la caja: ' + (sinCaja && sinCaja.cssText));
+      igual([R(cn2).left, cn2.clientWidth, W.getComputedStyle(cn2).paddingLeft], [lee.l, lee.w, lee.pad], 'escribiendo, otro sitio u otro ancho');
+      cn2.scrollTop = cn2.scrollHeight; await espera(80);
+      ok(Math.abs(R(cbs).top - b0.top) < 0.5 && card.scrollTop === 0, 'escribiendo, deslizar se lleva sus botones');
+      const rc = R(card); for (const m of card.querySelectorAll('.pp-ecm')) { const x = R(m); if (x.height && (x.bottom > rc.bottom + 0.5 || x.top < rc.top - 0.5)) { ok(W.getComputedStyle(card).overflow.includes('clip') || W.getComputedStyle(card).overflow.includes('hidden'), 'una marca sale de la tarjeta: ' + json([x.top, x.bottom, rc.top, rc.bottom])); } }
+      card.scrollTop = 200; ok(card.scrollTop === 0, 'la tarjeta se desliza (y con ella los botones)');
+      ok(/(clip|hidden)/.test(W.getComputedStyle(card).overflow), 'lo que se sale de la tarjeta se ve');
+      // rehacer: sin quitar el foco ni el desplazamiento
+      cn2.scrollTop = 300; await espera(20); const y1 = cn2.scrollTop;
+      M.escritura.rehacer(cn2); ok(D.activeElement === cn2 && cn2.scrollTop === y1, 'rehacer quita el foco o el desplazamiento');
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // «Detalles» de una tarea sigue con su línea fina al escribir (D-213)
+      const tk = await M.personal.tarea({ txt: 'Con detalles', fecha: '2026-10-03' }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk.id}"] .pp-tt`), 'click', 1); await espera(80);
+      const cd0 = ppCard().querySelector('.pp-cd'); ppRaton(cd0, 'click', 1); await espera(120);
+      const cd = ppCard().querySelector('.pp-cd[contenteditable]'); ok(cd, '«Detalles» no se pone a escribir');
+      ok(!cd.matches('.pp-card.nota .pp-cn') && /inset/.test((regla('#mesa .pp-card.ed .pp-cd:focus') || { style: {} }).style.boxShadow), '«Detalles» pierde su línea fina al escribir');
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // el nombre de un cliente, «.pp-cn» también: en una línea y cortado
+      const cl = q('.pp-quien .pp-cn'); if (cl) ok(!cl.matches('.pp-card.nota > .pp-cn') && W.getComputedStyle(cl).overflow === 'hidden' && W.getComputedStyle(cl).textOverflow === 'ellipsis', 'el nombre de un cliente cambia con la nota');
+    } finally { paginaCerrada(); await sinTareas(); }
   });
 
   window.pasarBateria = pasar;

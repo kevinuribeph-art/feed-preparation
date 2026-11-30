@@ -2424,9 +2424,13 @@
 #mesa .pp-cmas{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0 -4px;padding:5px 8px;border:0;background:none;border-radius:var(--r-pill);font:inherit;font-size:12.5px;font-weight:600;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-cmas svg{width:14px;height:14px}#mesa .pp-cmas:hover{background:var(--acc-soft)}#mesa .pp-cmas:active{transform:scale(.97)}
 #mesa :is(.pp-cmas,.pp-csx):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#mesa .pp-card.nota{width:min(440px,100%);min-height:280px;display:flex;background:var(--postit-2);color:var(--postit-ink);border-radius:var(--r-sm);padding:22px 24px}
+#mesa .pp-card.nota{width:min(440px,100%);min-height:280px;display:flex;background:var(--postit-2);color:var(--postit-ink);border-radius:var(--r-sm);padding:0;overflow:hidden;overflow:clip}
 #mesa .pp-cn{flex:1;min-width:0;margin:-6px -8px;padding:6px 8px;border-radius:var(--r-sm);font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+/* a note's text is what scrolls, leyendo y escribiendo, with the card's padding: its buttons stay where they are and its marks never
+   leave it (D-453; .pp-cn is also a client's name in the page, nowrap and overflow hidden) */
+#mesa .pp-card.nota > .pp-cn{margin:0;padding:22px 92px 22px 24px;border-radius:0;overflow:auto;overscroll-behavior:contain;text-overflow:clip;min-height:0}
 #mesa .pp-card.nota.ed .pp-cn{cursor:text}
+#mesa .pp-card.nota.ed .pp-cn:focus{box-shadow:none}   /* writing a note: no box, the caret is enough (D-453; D-213 elsewhere) */
 /* widen (D-205): the icon on the top right; widened, the whole page under the mesa's header */
 /* top right: the eye, widen and the × (D-209), 32 px buttons with 18 px icons, side by side, drawn as the mesa's × */
 #mesa .pp-cbs{display:inline-flex;align-items:center;flex:none}
@@ -2436,20 +2440,20 @@
 #mesa .pp-cb svg{width:18px;height:18px}
 #mesa .pp-cb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp-ch{padding-right:60px}
-#mesa .pp-card.nota{padding-right:92px}
 #mesa .pp-card.nota .pp-cb{color:color-mix(in oklab,var(--postit-ink) 62%,var(--postit-2))}
 #mesa .pp-card.nota .pp-cb:hover{background:var(--postit-3);color:var(--postit-ink)}
 #mesa .pp-cb.pp-tn-ojo{width:32px;height:32px}#mesa .pp-cb.pp-tn-ojo svg{width:18px;height:18px}#mesa .pp-cb.pp-tn-ojo[aria-pressed="false"]{color:var(--mute)}   /* its eye in the card, as its buttons (D-378) */
 #mesa .pp-card.nota .pp-cb.pp-tn-ojo[aria-pressed="false"]{color:color-mix(in oklab,var(--postit-ink) 62%,var(--postit-2))}#mesa .pp-card.nota .pp-cb.pp-tn-ojo[aria-pressed="true"]{color:var(--postit-ink)}
 #mesa .pp-cb.pp-tn-ojo:hover{color:var(--ink)}#mesa .pp-card.nota .pp-cb.pp-tn-ojo:hover{color:var(--postit-ink)}
-#mesa .pp-ch:has(.pp-tn-ojo){padding-right:100px}#mesa .pp-card.nota:has(.pp-tn-ojo){padding-right:128px}   /* three buttons, not two */
+#mesa .pp-ch:has(.pp-tn-ojo){padding-right:100px}#mesa .pp-card.nota:has(.pp-tn-ojo) > .pp-cn{padding-right:128px}   /* three buttons, not two */
 /* read, a click writes where it is pressed (D-209): the text cursor says so; the date and the client open their control */
 #mesa .pp-card .pp-ct,#mesa .pp-card .pp-cn,#mesa .pp-card .pp-cd,#mesa .pp-csub > span{cursor:text}
 #mesa .pp-cml{cursor:pointer;border-radius:var(--r-xs)}#mesa .pp-cml:hover{color:var(--ink)}#mesa .pp-cml.vacio{color:var(--mute);opacity:0;transition:opacity var(--d1) var(--ease)}#mesa .pp-cml.vacio svg{color:inherit}#mesa .pp-cml.vacio:hover{color:var(--ink)}
 #mesa .pp-cm:hover .pp-cml.vacio,#mesa .pp-card:focus-visible .pp-cml.vacio,#mesa .pp-cm:focus-within .pp-cml.vacio{opacity:1}   /* «Fecha» and «Cliente» of a task without them, only with the pointer over them or the focus, their place kept (D-231) */
 #mesa .pp-ov.amplia{padding:0;background:var(--bg);align-items:stretch;justify-content:stretch}
 #mesa .pp-ov.amplia .pp-card{width:100%;max-width:none;max-height:none;height:100%;min-height:0;border-radius:0;box-shadow:none;padding:44px 56px 48px}#mesa .pp-ov.amplia .pp-card:focus-visible{outline-offset:-2px}
-#mesa .pp-ov.amplia .pp-card.nota{padding:52px 64px 48px;background:var(--postit-2)}
+#mesa .pp-ov.amplia .pp-card.nota{padding:0;background:var(--postit-2)}#mesa .pp-ov.amplia .pp-card.nota > .pp-cn{padding:52px 64px 48px}
+#mesa .pp-card.nota.amplia > .pp-cbs{background:var(--postit-2);border-radius:var(--r-sm)}   /* widened, the text runs under its buttons as it scrolls */
 #mesa .pp-card.amplia > .pp-cbs{top:16px;right:16px}#mesa .pp-card.amplia .pp-ch > .pp-cbs{top:46px;right:48px}
 #mesa .pp-card.amplia:not(.nota){display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,470px);column-gap:56px;align-content:start}
 #mesa .pp-card.amplia > .pp-ch,#mesa .pp-card.amplia > .pp-cm,#mesa .pp-card.amplia > .pp-cfo{grid-column:1 / -1}
@@ -2470,7 +2474,7 @@
   #mesa .pp-sem{grid-template-columns:repeat(4,minmax(0,1fr))}#mesa .pp-sd{min-height:84px}
   #mesa .pp-tv.dos{grid-template-columns:minmax(0,1fr)}#mesa .pp-sinf{border-left:0;border-top:1px solid var(--line);padding:6px 0 0}#mesa .pp-tk.pp-tg{column-gap:8px}#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:28px 42px 32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:block}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:28px 42px 32px minmax(0,1fr) 28px}#mesa .pp-md{min-height:52px}#mesa .pp-mt{font-size:10.5px}
   #mesa .pp-av{column-gap:8px}
-  #mesa .pp-ov.amplia .pp-card{padding:28px 16px 32px}#mesa .pp-ov.amplia .pp-card.nota{padding:56px 20px 32px}#mesa .pp-card.amplia .pp-ch{padding-right:68px}#mesa .pp-card.amplia .pp-ch:has(.pp-tn-ojo){padding-right:104px}#mesa .pp-card.amplia .pp-ch > .pp-cbs{top:30px;right:8px}
+  #mesa .pp-ov.amplia .pp-card{padding:28px 16px 32px}#mesa .pp-ov.amplia .pp-card.nota > .pp-cn{padding:56px 20px 32px}#mesa .pp-card.amplia .pp-ch{padding-right:68px}#mesa .pp-card.amplia .pp-ch:has(.pp-tn-ojo){padding-right:104px}#mesa .pp-card.amplia .pp-ch > .pp-cbs{top:30px;right:8px}
   #mesa .pp-card.amplia:not(.nota){grid-template-columns:minmax(0,1fr)}#mesa .pp-card.amplia > .pp-cs{grid-column:1;margin:14px 0 0 29px}
 }
 `;

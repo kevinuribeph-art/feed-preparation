@@ -470,6 +470,7 @@
     el.setAttribute('contenteditable', 'plaintext-only'); el.setAttribute('role', 'textbox'); el.spellcheck = true; el.classList.add('escribiendo'); el.classList.remove('vacio');
     if (!UNA.test(campo)) el.setAttribute('aria-multiline', 'true');
     el.textContent = v;
+    if (P.ES() && P.ES().rehacer) P.ES().rehacer(el);   // WebKit paints its marks only in a box made again (D-453)
     el.focus({ preventScroll: true });
     let rg = null;
     if (pt && document.caretRangeFromPoint) { rg = document.caretRangeFromPoint(pt.x, pt.y); if (rg && !el.contains(rg.startContainer)) rg = null; }

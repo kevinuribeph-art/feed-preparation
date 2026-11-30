@@ -6,7 +6,7 @@
 // MESA.personal.tareas() read the same as before. The marks are drawn as they are written (L1: the browser's highlighted
 // ranges hide or grey them and a layer draws the bullet and the checkbox over them; without that API, the marks only in grey,
 // L2) and when read (html()). The «/» menu (M2) at the start of a line offers what is worth it in that field (D-201).
-//   M.escritura: version · activar(el, o) → ctl · html(txt, o) · alternar(txt, ln) · lineas(txt) · marca(linea) ·
+//   M.escritura: version · activar(el, o) → ctl · rehacer(el) · html(txt, o) · alternar(txt, ln) · lineas(txt) · marca(linea) ·
 //   fechaTxt(iso) · menuAbierto() · cerrarMenu()
 // If this file doesn't load, the fields work as before: plain text, the browser's keys.
 (function escrituraBoot() {
@@ -267,6 +267,14 @@
   // the field's own background, for the veil of L2
   function fondo(el) { for (let x = el; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c; } return ''; }
 
+  // WebKit: a field that was read with a block per line and now holds its text (the same node, D-223) keeps an anonymous box in
+  // which it never paints the highlights: the marks show, the numbers lose their terracotta (D-453). Its box made again once,
+  // before it is written in, with its scroll as it was; never while it has the focus (that would take it away)
+  function rehacer(el) {
+    if (!el || document.activeElement === el || el.firstElementChild) return;
+    const y = el.scrollTop, d = el.style.display; el.style.display = 'none'; void el.offsetHeight; el.style.display = d; if (y) el.scrollTop = y;
+  }
+
   // ---------- turning a field on ----------
   // o: { subtareas: true (a task's «Detalles»: «[] » becomes a subtask), comandos: () => ['sesion', …], desc: {k: text},
   //      alComando(k, ctx), alCasilla({txt, hecha, deshacer}), alPegarCasillas([{txt, hecha}]) }
@@ -275,6 +283,7 @@
     const ctl = { el, o, propio: 0, conv: null, cmd: null, menu: null, res: null, rq: 0, L: [], barra: -1, borrada: null, comp: false, compBarra: -1 };
     const c = ctl.capa = document.createElement('div'); c.className = 'pp-ecapa'; c.setAttribute('aria-hidden', 'true');
     el.after(c);
+    rehacer(el);
     const cs = getComputedStyle(el); c.style.fontSize = cs.fontSize; c.style.color = cs.color;   // its drawings measure and colour as its text
     if (!conRes()) { const f = fondo(el); if (f) c.style.setProperty('--pp-efondo', f); }
     ctl.on = [
@@ -782,7 +791,7 @@
   estilo();
 
   M.escritura = {
-    version: VERSION, activar, html, alternar, lineas, marca, fechaTxt, urls, enCampo,
+    version: VERSION, activar, rehacer, html, alternar, lineas, marca, fechaTxt, urls, enCampo,
     menuAbierto: () => !!(MENU && MENU.menu && !MENU.menu.el.hidden),
     menuDe: el => !!(MENU && MENU.el === el && MENU.menu && !MENU.menu.el.hidden),
     cerrarMenu: () => cerrarMenu(),

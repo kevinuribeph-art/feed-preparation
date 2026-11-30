@@ -64,12 +64,15 @@
     for (const [a, u] of urls(s)) { h += esc(s.slice(i, a)) + (vivos ? `<a class="pp-ea" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>` : `<span class="pp-ea">${esc(u)}</span>`); i = a + u.length; }
     return h + esc(s.slice(i));
   }
+  // a line at the end that says nothing: blank, or only a list's mark («2.», «-», «[]»; saved, its space is gone) (D-451)
+  const FINVACIA = /^\s*(?:-|\d{1,3}\.|\[[ xX]?\])?\s*$/;
   // to read: one line each; the marks drawn over their own text (the same width as when written), the line's text hangs after
   // its mark. o.casillas: 'si' (a click marks them, data-ln), 'no' (drawn only: the small post-it), 'vineta' (as bullets: what
   // the client would see); o.enlaces: links that open (in another tab)
   function html(txt, o = {}) {
     const cas = o.casillas || 'si', L = lineas(txt);
-    if (L.length === 1 && !L[0].t) return '';
+    while (L.length && FINVACIA.test(L[L.length - 1].t)) L.pop();   // at the end, a list line with nothing in it («2.»): not drawn (D-451)
+    if (!L.length || (L.length === 1 && !L[0].t)) return '';
     return L.map((l, i) => {
       const p = l.m;
       if (l.se) return '<div class="pp-el se" role="separator"></div>';

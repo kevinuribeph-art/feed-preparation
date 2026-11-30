@@ -682,8 +682,8 @@
 #movil .hoja textarea[data-ed="detalles"]{max-height:40vh;overflow-y:auto}
 #movil .ty.ses{background:var(--ty-ses);color:var(--ty-ses-ink)}
 #movil .mv-sap-b .oj{color:var(--mute)}
-#movil .mv-sap-ed{display:flex;justify-content:flex-end;padding:0 6px 0 var(--pad);margin:-8px 0 0}
-#movil .mv-sap-ed .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500}
+#movil .mv-sap-h.con-ed{position:relative;padding-right:28px}   /* «Editar» a la izquierda de la flecha, en la fila del título (D-451) */
+#movil .mv-sap-h.con-ed .mv-sap-b .chev{position:absolute;right:6px;top:50%;margin:-10px 0 0}
 #movil .mv-mk{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;margin:3px 2px 0 4px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--on-acc)}
 #movil .mv-mk.on{background:var(--acc);box-shadow:none}#movil .mv-mk svg{width:11px;height:11px}
 #movil .mv-scl>span{max-width:100%}#movil .mv-scl .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2177,8 +2177,9 @@
         if (!cuerpo) cuerpo = `<p class="solo-mac" style="margin:0 var(--pad)">Sin preguntas.</p>`;
       }
       if (ab && a.tipo === 'material') { const m = a.material; cuerpo = `<div class="mv-mat"><div class="mv-matb"><div class="mv-barra" aria-hidden="true"><i style="width:${m.n ? (m.hechas / m.n * 100).toFixed(1) : 0}%"></i></div></div>${m.familias.map(f => `<h3>${esc(f.nombre)} <span class="num">${f.hechas}/${f.cosas.length}</span></h3><div class="mv-fichas">${f.cosas.map(c => { const pend = sesCurso('sesMaterial', o => o.ap === a.id && o.m === c.id), on = pend ? pend.valor.hecho : c.hecha; return `<button type="button" class="mv-ficha${on ? ' on' : ''}${c.de ? ' hijo' : ''}" data-a="sesmat" data-ap="${esc(a.id)}" data-m="${esc(c.id)}" aria-pressed="${on}"${dis}${pend ? ' aria-busy="true"' : ''}>${c.de ? `<span class="hj">${ic('hijo')}</span>` : ''}${on ? ic('check', 2.25) : ''}${esc(c.nombre)}</button>`; }).join('')}</div>`).join('')}</div>`; }
-      const ed = ab && (tx || (a.tipo === 'preguntas' && a.texto && a.texto.trim())) ? `<div class="mv-sap-ed"><button type="button" class="lnk" data-a="sested" data-ap="${esc(a.id)}"${dis || (top ? ' disabled' : '')}>Editar</button></div>` : '';
-      return `<section class="mv-sap${ab ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="${esc(a.id)}" aria-expanded="${ab}"><h2>${esc(a.nombre)}</h2>${n ? `<span class="n num">${n}</span>` : ''}${a.visible ? '' : `<span class="oj" role="img" aria-label="No lo ve el cliente">${ic('ojoNo')}</span>`}${top ? GIRA : ''}<span class="chev">${ic('abajo')}</span></button></div>${ed}${cuerpo}</section>`;
+      // «Editar», abierto, en la fila del título y a la izquierda de la flecha (D-451)
+      const ed = ab && (tx || (a.tipo === 'preguntas' && a.texto && a.texto.trim())) ? `<button type="button" class="lnk mv-sap-e" data-a="sested" data-ap="${esc(a.id)}"${dis || (top ? ' disabled' : '')}>Editar</button>` : '';
+      return `<section class="mv-sap${ab ? ' abierto' : ''}"><div class="mv-sap-h${ed ? ' con-ed' : ''}"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="${esc(a.id)}" aria-expanded="${ab}"><h2>${esc(a.nombre)}</h2>${n ? `<span class="n num">${n}</span>` : ''}${a.visible ? '' : `<span class="oj" role="img" aria-label="No lo ve el cliente">${ic('ojoNo')}</span>`}${top ? GIRA : ''}<span class="chev">${ic('abajo')}</span></button>${ed}</div>${cuerpo}</section>`;
     };
     return top(volverSes()) + `<main class="main sin-tabs mv-ses" id="contenido">
       <div class="mv-ses-h"><h1>${esc(nombre)}${nop ? ' ' + GIRA : ''}</h1><button type="button" class="lnk" data-a="sesnom"${dis || (nop ? ' disabled' : '')}>Editar</button></div>

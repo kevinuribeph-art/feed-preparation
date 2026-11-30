@@ -577,7 +577,7 @@
     out.push(t.slice(i)); return out.filter(x => x !== '');
   }
   function texto(t) {
-    const L = String(t || '').split('\n'); while (L.length && !L[L.length - 1].trim()) L.pop();
+    const L = String(t || '').split('\n'); while (L.length && /^\s*(?:-|\d{1,3}\.|\[[ xX]?\])?\s*$/.test(L[L.length - 1])) L.pop();   // al final, una línea de lista sin nada («2.»): no se pinta (D-451)
     return h('div', { class: 'es-tx' }, L.map(l => {
       if (l.trim() === '\u2E3B') return h('hr', { class: 'es-sep' });
       const m = MARCA.exec(l); if (!m) return h('p', { class: l ? null : 'vacia' }, conEnlaces(l));

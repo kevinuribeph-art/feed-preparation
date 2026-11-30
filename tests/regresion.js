@@ -31224,6 +31224,67 @@
     });
   });
 
+  prueba('YA3', '«Editar» de un apartado de una sesión en el iPhone (D-451): abierto, en la fila del título y a la izquierda de la flecha, sin fila propia; el texto empieza justo debajo; plegado, no sale; tocar el título sigue plegándolo y «Editar» abre su hoja; la línea de lista vacía del final («2.») no se dibuja', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const id = 'ssya3sesiondelaprueba', ahora = new W.Date().toISOString(), c0 = M._in.CL[0].id;
+    const S0 = { id, tipo: 'sesion', txt: 'Sesión de la prueba con un nombre largo para ver la fila', fecha: '2026-11-24', hora: '09:30', cliente: c0, clientes: [c0], creada: ahora, at: ahora, fotos: [],
+      sesion: { clase: 'fotovideo', visible: true, plantilla: 1, apartados: [{ id: 'orden', nombre: 'Orden', visible: true, texto: '1. Pruebas:\n    1. Probar con la luz de la mañana\n    2. Probar con la luz de la tarde\n2.' }, { id: 'notas', nombre: 'Notas', visible: true, texto: 'Una nota' }] } };
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(S0, id));
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        C.sv.escribirMac('tareas', id, S0);
+        await M.movil.releer(); await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id}"]`);
+        clicCara(`#movil [data-a="tver"][data-id="${id}"]`);
+        await hasta(() => W.document.querySelector('#movil .mv-ses-h h1'), 6000, 'la pantalla de la sesión');
+        ok(!W.document.querySelector('#movil [data-a="sested"]'), '«Editar» con el apartado plegado');
+        clicCara('#movil [data-a="sesap"][data-ap="orden"]'); await espera(100);
+        const sec = W.document.querySelector('#movil [data-a="sesap"][data-ap="orden"]').closest('.mv-sap'), cab = sec.querySelector('.mv-sap-h'), ed = cab.querySelector('[data-a="sested"][data-ap="orden"]');
+        ok(ed, '«Editar» no va en la fila del título');
+        ok(!W.document.querySelector('#movil .mv-sap-ed'), 'sigue la fila aparte de «Editar»');
+        const R = e => e.getBoundingClientRect(), rc = R(cab), re = R(ed), rh = R(cab.querySelector('h2')), rv = R(cab.querySelector('.chev'));
+        ok(Math.abs((re.top + re.height / 2) - (rh.top + rh.height / 2)) < 2, '«Editar» y el título, a distinta altura: ' + json([re.top, re.height, rh.top, rh.height]));
+        ok(re.right <= rv.left + 0.5 && rv.left - re.right < 24, '«Editar» no queda a la izquierda de la flecha: ' + json([re.right, rv.left]));
+        ok(rc.right - rv.right < 10 && Math.abs((rv.top + rv.height / 2) - (rh.top + rh.height / 2)) < 2, 'la flecha se movió de su sitio: ' + json([rc.right, rv.right]));
+        ok(rh.right <= re.left + 0.5, 'el título se mete bajo «Editar»');
+        const tx = sec.querySelector('.mv-stx'); ok(tx && R(tx).top >= rc.bottom - 0.5 && R(tx).top - rc.bottom < 14, 'el texto no empieza justo debajo: ' + json([rc.bottom, tx && R(tx).top]));
+        igual([...tx.querySelectorAll('.pp-el')].map(l => l.textContent.replace(/\s+/g, ' ').trim()), ['1. Pruebas:', '1. Probar con la luz de la mañana', '2. Probar con la luz de la tarde'], 'la línea «2.» vacía del final se dibuja');
+        const en = W.document.elementFromPoint(re.left + re.width / 2, re.top + re.height / 2); ok(en === ed || ed.contains(en), '«Editar» tapado por ' + (en && en.className));
+        ok(re.height >= 44, '«Editar» con menos de 44 px de toque');
+        // la flecha y el título siguen plegándolo
+        clicCara('#movil [data-a="sesap"][data-ap="orden"] h2'); await espera(100);
+        ok(!W.document.querySelector('#movil .mv-sap.abierto') && !W.document.querySelector('#movil [data-a="sested"]'), 'tocar el título no lo pliega');
+        clicCara('#movil [data-a="sesap"][data-ap="orden"]'); await espera(100);
+        { const v = W.document.querySelector('#movil [data-a="sesap"][data-ap="orden"] .chev').getBoundingClientRect(), en = W.document.elementFromPoint(v.left + v.width / 2, v.top + v.height / 2);
+          ok(en && en.closest('[data-a="sesap"][data-ap="orden"]'), 'la flecha no pliega: la tapa ' + (en && en.className)); }
+        clicCara('#movil [data-a="sested"][data-ap="orden"]'); const h = await hojaCara('.mv-ced[data-sc]', 'la hoja del texto');
+        ok(/\n2\.$/.test(h.querySelector('.mv-ced[data-sc]').textContent), 'al escribir, la línea «2.» no sigue ahí');
+      } finally { await C.fin(); }
+    });
+    await sinTareas();
+  });
+
+  prueba('YA4', 'Una línea de lista vacía al final («2.», «- » o «[]», también varias) no se dibuja al leer, en la Mesa (página personal, su «Vista cliente» y el iPhone: la misma función) y en el portal; en medio sí; el texto guardado no cambia (D-451)', async () => {
+    await hasta(() => M.escritura, 6000, 'escritura.js');
+    const lin = t => { const d = D.createElement('div'); d.innerHTML = M.escritura.html(t); return [...d.querySelectorAll('.pp-el')].map(l => l.classList.contains('se') ? '⸻' : l.textContent.replace(/\s+/g, ' ').trim()); };
+    igual(lin('1. Uno\n2.'), ['1. Uno'], '«2.» al final');
+    igual(lin('- a\n- \n- \n-'), ['- a'], 'varias viñetas vacías al final');
+    igual(lin('[] a\n[]'), ['[] a'], 'una casilla vacía al final');
+    igual(lin('1. Uno\n    2.\n\n'), ['1. Uno'], 'con sangría y líneas en blanco detrás');
+    igual(lin('1. Uno\n2.\n3. Tres'), ['1. Uno', '2.', '3. Tres'], 'en medio también se quita');
+    igual(lin('Texto\n⸻'), ['Texto', '⸻'], 'el separador del final se quita');
+    igual(lin('2. Algo'), ['2. Algo'], 'una línea con texto se quita');
+    igual([M.escritura.html('-'), M.escritura.html('2.'), M.escritura.html('')], ['', '', ''], 'un texto sin nada más');
+    // el portal: la hoja de una sesión de un esporádico
+    const ts = fxPortal(); ts.clientes[0].servicio = 'sesiones'; ts.publicaciones = [];
+    ts.sesiones = [{ id: 'ss-ya4', mes: fxDia(0).slice(0, 7), nombre: 'Sesión de la prueba', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Pruebas:\n    1. Uno\n    2. Dos\n2.' }], fotos: [] }];
+    await portalFalso({ w: 1200, h: 900, tablas: ts }, async (V, d) => {
+      const b = await hasta(() => d.querySelector('[data-ses="ss-ya4"]'), 4000, 'la sesión en su web'); b.click();
+      const dlg = await hasta(() => d.querySelector('.dlg.es-hoja .es-tx'), 3000, 'la hoja de la sesión'); await espera(100);
+      igual([...dlg.querySelectorAll('.es-tx > *')].map(e => e.textContent.trim()), ['1.Pruebas:', '1.Uno', '2.Dos'], 'en su web, la línea «2.» vacía del final se pinta');
+    });
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

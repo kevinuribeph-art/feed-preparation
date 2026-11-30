@@ -343,7 +343,7 @@
       const F = listaDe(T, e.pubs, serv, sobran.filter(r => duenoDe(r) === T.key).map(r => r.pid), T !== B);
       // a page without months, one row as before; a board, its months'
       const ext = e.h && (T.contenido ? !(mesAlDia(T, e.h, url) && cliAlDia([e], url)) : !mesAlDia(T, e.h, url));
-      const qm = ext ? [...QUITA.values()].find(q => q.clis.includes(T.client) && (T.contenido || T.esporadico || (X.boardMonths(T) || []).includes(q.mes))) : null;   // D-460
+      const qm = ext ? [...QUITA.values()].find(q => q.clis.includes(T.client) && (T.contenido || T.esporadico || mesesT(T).includes(q.mes))) : null;   // D-460
       if (ext) F.push({ k: 'extra', html: `<li data-k="web|extra|${esc(T.key)}"><b>${T.esporadico ? 'Sus sesiones, tareas, notas o pagos' : T.contenido || !partes ? 'Sesiones, pagos o el porqué del mes' : 'Sesiones o el porqué del mes'}</b> <span class="vque">· ${qm ? esc(`no se pudo quitar «${qm.nombre}»: ${qm.porque}`) : 'cambiaron desde el envío'}</span></li>` });
       if (F.length) G.push({ key: T.key, titulo, filas: F });
     }
@@ -494,14 +494,14 @@
     if (E && E.tipo === 'esporadico' && !E.pasado) return [pagina(cli, true)];
     const c0 = X.CL.find(x => x.id === cli); if (!c0) return [];
     if (X.servicio && X.servicio(c0) === 'contenido') return [pagina(cli, false)];
-    if (X.S && X.S.client === cli && X.webTableros) { const l = await X.webTableros(); if (l) return l; }
+    if (X.S && X.S.client === cli && X.webTableros) { const l = await X.webTableros(); if (l && l.length) return l; }   // none on the iPhone (D-460): read below
     return ((await X.idbAll('boards')) || []).filter(b => b && b.month && (b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1]) === cli);
   }
   // the boards whose part changes with these eyes: [{T, P, P0, h, h0}] (P0, h0: as it was before them)
-  async function efectoOjo(cli, A) {
+  async function efectoOjo(cli, A, conFuera) {
     const X = I(), Ts = await tablerosDe(cli); if (!Ts.length) return [];
     const tareas = (await X.idbAll('tareas')) || [], antes = tareas.map(t => (t && A.has(t.id) ? A.get(t.id) : t));
-    let fuera = false; for (const [id, a] of A) if (a && !tareas.some(t => t && t.id === id)) { antes.push(a); fuera = true; }   // eliminated since (D-460): as it was before
+    let fuera = false; if (conFuera) for (const [id, a] of A) if (a && !tareas.some(t => t && t.id === id)) { antes.push(a); fuera = true; }   // eliminated (quitarSesion, D-460): as it was before; never for the eye
     if (fuera) antes.sort((a, b) => (String(a && a.id) < String(b && b.id) ? -1 : 1));   // in its place, as the store gives them (its print counts the order)
     const L = [], L0 = [];
     for (const T of Ts) {
@@ -639,7 +639,7 @@
     // its prints, where its month was up to date before it (what was sent of it is now what there is)
     const A = new Map([[sid, antes]]);
     for (const cli of [...new Set([...tiene, ...clis])]) {
-      try { const ef = await efectoOjo(cli, A); for (const x of ef) if (mesAlDia(x.T, x.h0, url)) await huellaTras(x, url); } catch (e) { /* not counted: its month stays to send */ }
+      try { const ef = await efectoOjo(cli, A, true); for (const x of ef) if (mesAlDia(x.T, x.h0, url)) await huellaTras(x, url); } catch (e) { /* not counted: its month stays to send */ }
     }
     if (!MOVIL) pedirRepaso();
     return tiene.length ? { ok: true, clis: tiene, txt: `Se quitó de la web de ${nom(tiene)}.` } : { ok: true, clis: [], txt: '' };
@@ -862,6 +862,7 @@
     }
     const ahoraIso = new Date().toISOString();   // lo enviado de cada publicación, campo a campo: la marca y la lista cuentan desde aquí (D-355)
     if (X.envPoner) await X.envPoner(P.publicaciones.filter(p => p.firma).map(p => ({ cliente: cli, slot: p.s.id, ...p.firma, estado: p.fila.estado, orden: p.fila.orden, visible: p.fila.visible, at: ahoraIso }))).catch(() => 0);
+    for (const [k, q] of QUITA) if (q.clis.includes(cli) && (B.contenido || B.esporadico || mesesT(B).includes(q.mes))) QUITA.delete(k);   // it went with this send (D-460)
     return { ok: true, publicaciones: filasPub.filter(f => f.visible).length, ocultas: sobran.length, imagenes: [...imgs.values()].reduce((n, l) => n + l.length, 0), subidas: sube.n, sesiones: sesFilas.length };
   }
 
@@ -1264,8 +1265,8 @@
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
     _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA },
-    ojo: (id, antes) => ojo(id, antes),
-    quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)   // an eye opened or closed (sesiones.js, personal.js; D-420)
+    ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
+    quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)
     _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); clearTimeout(OJO.t); },
   };
   if (!document.documentElement.hasAttribute('data-movil')) listo().then(() => {   // the iPhone (D-267): no start of its own; it only reads and replies

@@ -457,16 +457,19 @@
 #movil .grupo.mv-selim-g{margin-top:28px;margin-bottom:8px}
 #movil .grupo.mv-selim-g .campo.mv-selim{justify-content:center;padding:0 14px;color:var(--acc-ink);font-size:17px;font-weight:600}
 #movil .grupo.mv-selim-g .campo.mv-selim:disabled{color:var(--mute)}
-#movil .hoja .mv-conf-t{text-align:center;margin-top:8px}
-#movil .hoja .ex.mv-conf-x{text-align:center;margin:6px 8px 18px}
+#movil .hoja .mv-conf-t{text-align:center;margin-top:8px;text-wrap:balance;overflow-wrap:anywhere}
+#movil .hoja .ex.mv-conf-x{text-align:center;margin:6px 8px 18px;text-wrap:balance}
+#movil .hoja .pie:has(>.botones.mv-conf){border-top-color:transparent}
 #movil .botones.mv-conf{grid-template-columns:minmax(0,1fr)}
 #movil .hoja textarea.mv-conf-mt::placeholder{color:var(--mute)}
 #movil main .mv-cacc .mv-ca .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #movil .mv-cacc .mv-cg{padding-top:14px}
-#movil .mv-cmas.mv-che{gap:6px;color:var(--mute);font-weight:600}#movil .mv-cmas.mv-che .chev{display:inline-flex;color:var(--mute)}#movil .mv-cmas.mv-che .chev svg{width:14px;height:14px}
-#movil .hoja .mv-bfg{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--tap);margin-top:6px;padding:0 2px;text-align:left;font-size:15px;color:var(--mute)}
+#movil .mv-cmas.mv-che{gap:17px;padding-left:19px;color:var(--mute);font-weight:600}#movil .mv-cmas.mv-che .chev{display:inline-flex;color:var(--mute)}#movil .mv-cmas.mv-che .chev svg{width:16px;height:16px}
+#movil .campo.mv-selim:active:not(:disabled),#movil .hoja .mv-bfg:active,#movil .mv-cmas.mv-che:active{background:var(--bg-2)}
+#movil .hoja .mv-bfg{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--tap);margin-top:6px;padding:0 2px 0 19px;text-align:left;font-size:15px;color:var(--mute)}#movil .hoja .mv-bfg .chev{margin-right:9px}
 #movil .hoja .mv-bfg b{color:var(--ink);font-weight:600;min-width:0;overflow-wrap:anywhere}
-#movil .hoja .mv-bfg .chev{display:inline-flex;flex:none;color:var(--mute)}#movil .hoja .mv-bfg .chev svg{width:14px;height:14px}
+#movil .hoja .mv-bfg .chev{display:inline-flex;flex:none;color:var(--mute)}#movil .hoja .mv-bfg .chev svg{width:16px;height:16px}
+#movil .hoja .mv-pq.mv-bq .mv-pqb .tm:not(.vac){color:var(--ink-2)}
 #movil .hoja .lista.mv-bfp{margin-top:14px}
 #movil .hoja .mv-conf-z{margin:12px 2px 0;color:var(--acc-ink);font-size:15px;line-height:1.35}
 #movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500;flex:none}
@@ -1314,7 +1317,7 @@
     const sec = (t, n, cuerpo, extra) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2>${extra || ''}</div>${cuerpo}</section>`;
     const cita = k => fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: k.tramo ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + k.tramo) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha' });
     const grupo = (t, l0) => { const l = l0.filter(k => !citaFuera(k.id)); return l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : ''; };
-    const ag = v.agenda, nCitas = ag.proximas.length + ag.sinFecha.length + ag.pasadas.length;
+    const ag = v.agenda, nCitas = [...ag.proximas, ...ag.sinFecha, ...ag.pasadas].filter(k => !citaFuera(k.id)).length;   // one being eliminated, already gone (D-460)
     const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
     let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>${lineasHTML(lineasDe(v.id))}`;
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', ''));
@@ -1406,7 +1409,7 @@
   const BRF = new Map();   // a group of its sheet opened or folded by hand (else: open if something is left to answer)
   function pqBrief(v, i) {
     const r = v.brief.reunion, po = cmpCurso(r.id, 'sesPregunta', o => o.q === i.q && o.hecha != null), pr = cmpCurso(r.id, 'sesPregunta', o => o.q === i.q && o.r != null), on = po ? !!po.valor.hecha : i.hecha, rr = String(pr ? pr.valor.r : i.r || ''), dis = sinRed() ? ' disabled' : '';
-    return `<div class="tarea mv-pq mv-cq"><button type="button" class="casilla mv-cc${on ? ' on' : ''}" data-a="cmppqk" data-q="${esc(i.q)}" aria-pressed="${on}" aria-label="Respondida"${dis || (po ? ' disabled aria-busy="true"' : '')}>${ic('check', 3)}</button>`
+    return `<div class="tarea mv-pq mv-bq"><button type="button" class="casilla mv-cc${on ? ' on' : ''}" data-a="cmppqk" data-q="${esc(i.q)}" aria-pressed="${on}" aria-label="Respondida"${dis || (po ? ' disabled aria-busy="true"' : '')}>${ic('check', 3)}</button>`
       + `<button type="button" class="tx mv-pqb" data-a="cmppq" data-q="${esc(i.q)}"${dis || (pr ? ' disabled aria-busy="true"' : '')}><span class="tt">${esc(i.p || 'Pregunta')}${pr ? ' ' + GIRA : ''}</span><span class="tm${rr.trim() ? '' : ' vac'}">${rr.trim() ? esc(rr) : 'Toca para responder'}</span></button></div>`;
   }
   // an open question of its brief: its circle marks it; a tap writes its answer (the meeting's operation, sesPregunta, D-383)
@@ -1435,11 +1438,11 @@
   const cmpMasB = (k, nombre) => `<button type="button" class="ib mv-cadd" data-a="cmpnuevo" data-k="${k}" aria-label="${esc('Añadir a ' + nombre)}"${sinRed() ? ' disabled' : ''}>${ic('mas')}</button>`;   // the eye's stroke
   // its row slides to «Eliminar» (D-388, D-427), as a task; the key day and its sessions don't, nor in a sheet
   const dzCmp = (k, id, titulo, fila, k14) => sinRed() ? fila : `<div class="mv-dzw${k14 ? ' k14' : ''}" data-dz="${k}:${esc(id)}">${fila}<div class="mv-dza" aria-hidden="true"><button type="button" class="mv-dzb elim" data-a="cmpelim" data-k="${k}" data-id="${esc(id)}" aria-label="${esc('Eliminar: ' + titulo)}">${ic('basura', 2)}<span>Eliminar</span></button></div></div>`;
-  const filaA = (a, h, hoja, idea) => { const f = `<div class="tarea mv-ca${h ? ' hecha' : ''}${idea ? ' idea' : ''}"><span class="mv-ck">${ic(idea ? 'chispa' : 'check', 2.25)}</span><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}${cmpGira(a.id) ? ' ' + GIRA : ''}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span></div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
+  const filaA = (a, h, hoja, idea) => { const f = `<div class="tarea mv-ca${h ? ' hecha' : ''}${idea ? ' idea' : ''}"><span class="mv-ck">${ic(idea ? 'chispa' : 'check', 2.25)}</span><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span>${cmpGira(a.id) ? GIRA : ''}</div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
   // an idea (D-463): its circle passes it to «Sí» (cmpItem, its state), its text opens its sheet; at most two lines on the page
   const ACC_HE = new Set();   // the campaigns whose «Hechas» are unfolded on their page
   const aSi = id => cmpOps(o => o.k === 'acc' && o.id === id && o.accion === 'cambiar' && o.v && o.v.estado === 'si').length > 0;
-  const filaI = (a, hoja) => { const pe = aSi(a.id), f = `<div class="tarea mv-ca idea"><button type="button" class="casilla mv-cc${pe ? ' on' : ''}" data-a="cmpasi" data-id="${esc(a.id)}" aria-pressed="${pe}" aria-label="${esc(a.txt + ': pasarla a «Sí»')}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 3)}</button><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}${cmpGira(a.id) ? ' ' + GIRA : ''}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span></div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
+  const filaI = (a, hoja) => { const pe = aSi(a.id), f = `<div class="tarea mv-ca idea"><button type="button" class="casilla mv-cc${pe ? ' on' : ''}" data-a="cmpasi" data-id="${esc(a.id)}" aria-pressed="${pe}" aria-label="${esc(a.txt + ': pasarla a «Sí»')}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 3)}</button><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span>${cmpGira(a.id) ? GIRA : ''}</div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
   const filaK = (k, hoja) => { const f = `<div class="tarea mv-ck2"><span class="tx" data-a="cmped" data-k="cre" data-id="${esc(k.id)}" role="button" tabindex="0"><span class="tt">${esc(k.quien)}${cmpGira(k.id) ? ' ' + GIRA : ''}</span><span class="tm"><span>${esc([k.entrega, k.estadoTxt].filter(Boolean).join(' · '))}</span></span></span></div>`; return hoja ? f : dzCmp('cre', k.id, k.quien, f, true); };
   function pantCmp() {
     const v = L.cmp, vol0 = { atras: 'Clientes', destino: prevDe() || 'clientes' };
@@ -1488,7 +1491,7 @@
   // «N más»: all of it in a sheet (what is pending and what is done; a session, a meeting or a post open from it, the sheet closed)
   function hojaCmpHTML(k) {
     const v = L.cmp; if (!v || v.fuera) return '<h2>Esta campaña ya no está</h2>';
-    const fueraF = x => !(x.k === 'hito' && cmpFuera('hito', x.id)), fueraE = x => !(x.k === 'e' && cmpFuera('ent', x.id));   // what is being deleted, gone here too
+    const fueraF = x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id)), fueraE = x => !(x.k === 'e' && cmpFuera('ent', x.id));   // what is being deleted, gone here too
     if (k === 'fechas') { const P = v.fechas.proximas.filter(fueraF), Q = v.fechas.pasadas.filter(fueraF); return `<h2>Fechas</h2><p class="ex">${esc(v.nombre)}</p>${P.length ? `<p class="mv-esg">Próximas <span class="num">${P.length}</span></p><div class="lista mv-cf">${P.map(x => fechaCmp(x, true)).join('')}</div>` : ''}${Q.length ? `<p class="mv-esg">Pasadas <span class="num">${Q.length}</span></p><div class="lista mv-cf">${Q.map(x => fechaCmp(x, true)).join('')}</div>` : ''}`; }
     if (k === 'entregables') { const E = v.entregables; return `<h2>${esc(E.nombre)}</h2><p class="ex">${esc(v.nombre)} · <span class="num">${E.hechos} de ${E.n}</span></p><div class="lista">${E.grupos.map(g => gCmp(g) + [...g.l.filter(x => !x.hecho), ...g.l.filter(x => x.hecho)].filter(fueraE).map(x => entCmp(v, x, true)).join('')).join('')}</div>`; }
     if (k === 'acciones') { const A = v.acciones, l = x => x.filter(a => !cmpFuera('acc', a.id)), si = l(A.si), he = l(A.hechas), id = l(A.ideasL || []); return `<h2>${esc(A.nombre)}</h2><p class="ex">${esc(v.nombre)}</p>${si.length ? `<div class="lista">${si.map(a => filaA(a, false, true)).join('')}</div>` : ''}${id.length ? `<p class="mv-esg">Ideas <span class="num">${id.length}</span></p><div class="lista">${id.map(a => filaI(a, true)).join('')}</div>` : ''}${he.length ? `<p class="mv-esg">Hechas <span class="num">${he.length}</span></p><div class="lista">${he.map(a => filaA(a, true, true)).join('')}</div>` : ''}`; }
@@ -1918,6 +1921,7 @@
     }
     if (o.permanente) capas.querySelectorAll('[data-permanente]').forEach(x => x.remove());   // un aviso permanente a la vez: el último
     const y0 = Y_HOJA != null ? Y_HOJA : W.scrollY;   // dónde estaba la página al abrir la primera hoja (otra hoja encima no lo cambia)
+    const veloYa = !!capas.querySelector('.velo.on:not([data-permanente])');   // one sheet over another: its veil stays (it doesn't blink, D-462)
     cerrarHojas(true);
     if (!o.permanente) Y_HOJA = y0;
     const velo = D.createElement('div'); velo.className = 'velo'; velo.dataset.a = o.fija || o.pregunta ? '' : 'cerrarhoja';   // una pregunta no la contesta un toque perdido
@@ -1935,6 +1939,8 @@
     const a0 = D.activeElement; h._antes = a0 && a0 !== D.body && raiz.contains(a0) && !capas.contains(a0) ? a0 : null;   // el foco vuelve aquí al cerrarla
     h._velo = velo;   // una pregunta abierta se contesta también si la hoja se cierra de otro modo (atrás, Esc)
     capas.append(velo, h);
+    const quieto = (el, si) => { if (!si) return; el.style.transition = 'none'; el.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = ''; })); };
+    quieto(velo, veloYa || o.quieta); quieto(h, o.quieta);   // o.quieta: a sheet that comes back, already in its place
     requestAnimationFrame(() => { velo.classList.add('on'); h.classList.add('on'); const f = h.querySelector('[data-foco]') || h.querySelector('h2'); if (f) { f.setAttribute('tabindex', f.tabIndex >= 0 ? f.tabIndex : '-1'); f.focus({ preventScroll: true }); } });
     if (!o.fija) arrastrable(h);   // las de pregunta también: cerrarla arrastrando es «Ahora no» (D-271, punto 7)
     return h;
@@ -2289,7 +2295,7 @@
   function volverBrief(y) {
     if (RUTA.p !== 'cmp' || !L.cmp || L.cmp.fuera || capas.querySelector('.hoja.on:not([data-permanente])')) return;   // gone elsewhere, or another sheet
     const html = hojaCmpHTML('brief'); if (!html) return;
-    const h = hoja(html, { etiqueta: L.cmp.brief.nombre }); h.dataset.cmpMas = 'brief'; h.scrollTop = y; requestAnimationFrame(() => { h.scrollTop = y; });
+    const h = hoja(html, { etiqueta: L.cmp.brief.nombre, quieta: true }); h.dataset.cmpMas = 'brief'; h.scrollTop = y; requestAnimationFrame(() => { h.scrollTop = y; });
   }
   C.cmpasi = b => { const v = L.cmp, a = v && !v.fuera && (v.acciones.ideasL || []).find(x => x.id === b.dataset.id); if (!a || aSi(a.id)) return; guardar({ slot: v.id, campo: 'cmpItem', valor: { k: 'acc', id: a.id, accion: 'cambiar', v: { estado: 'si' } }, visto: { estado: 'idea' }, nombre: v.nombre, etq: String(a.txt).slice(0, 60) }); cmpHojaAlDia(); };   // D-463
   C.cmphechas = () => { const v = L.cmp; if (!v) return; if (ACC_HE.has(v.id)) ACC_HE.delete(v.id); else ACC_HE.add(v.id); pintar(); };

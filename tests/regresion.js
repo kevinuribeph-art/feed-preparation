@@ -23121,7 +23121,7 @@
         const feed = W.document.querySelector('#movil .mv-cfeed [data-ir]'); ok(feed && feed.dataset.ir === `mes/${k01}/lista/2027-01` && /publicadas · abre su mes/.test(feed.textContent), '«En el feed»: ' + (feed && feed.dataset.ir) + ' ' + mvTxt(feed));
         // its brief: the open questions with their group; its meeting
         igual([...W.document.querySelectorAll('#movil [data-a="cmppq"]')].map(mvTxt), ['¿Quién corta la cinta? Inauguración', '¿Hay premios? Inauguración'], 'su brief');
-        ok(W.document.querySelector(`#movil .sec [data-ir="ses/${reu.id}"]`), 'su reunión no se abre');
+        ok(W.document.querySelector('#movil .sec [data-a="cmpmas"][data-k="brief"]'), 'su brief no se abre');   // its meeting, from its sheet «Brief» (D-462, YC6)
         const num = mvTxt(W.document.querySelector('#movil .sec:last-of-type'));
         ok(/84 de 300 leads/.test(num) && /600 € del cliente/.test(num), 'sus números: ' + num);
         ok(W.document.querySelector('#movil .mv-cna .oj'), 'el anuncio (oculto de serie) sin su ojo');
@@ -31871,6 +31871,50 @@
         } finally { await C.fin(); }
       });
     } finally { await sinTareas(); }
+  });
+
+  prueba('YC6', 'El brief de una campaña en el iPhone (D-462): «N más · N respondidas» abre su hoja «Brief» con todas sus preguntas por grupos (los que tienen algo sin responder, primero y abiertos; los completos, plegados con su cuenta), cada una con su respuesta debajo o «Toca para responder»; responder abre su hoja y, al cerrarla, vuelve al brief donde estaba; es la lista de su reunión; al pie, «Abrir la reunión»', async () => {
+    try {
+      const { id, reu, key } = await mvCmp();
+      await M.personal._p.cambiar(reu.id, x => { x.sesion.apartados.find(y => y.id === 'preguntas').grupos.push({ id: 'gyc6', nombre: 'Pistas', items: Array.from({ length: 9 }, (_, n) => ({ id: 'qyc6' + n, p: `¿Pregunta larga número ${n + 1} sobre las pistas y sus horarios de invierno?`, r: '', hecha: false })) }); return x; });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpmas"][data-k="brief"]');
+          const b = W.document.querySelector('#movil [data-a="cmpmas"][data-k="brief"]'); igual(mvTxt(b), '8 más · 1 respondida', 'el botón del brief');
+          ok(!W.document.querySelector('#movil main [data-ir="ses/' + reu.id + '"]') || W.document.querySelector('#movil .mv-cf [data-ir="ses/' + reu.id + '"]'), 'el brief abre la reunión');
+          b.click(); let h = await hojaCara('.mv-bfg', 'la hoja «Brief»');
+          ok(h.dataset.cmpMas === 'brief' && /^Brief/.test(h.querySelector('h2').textContent), 'su título: ' + mvTxt(h.querySelector('h2')));
+          igual([...h.querySelectorAll('.mv-bfg')].map(x => [mvTxt(x), x.getAttribute('aria-expanded')]), [['Inauguración 0 de 2', 'true'], ['Pistas 0 de 9', 'true'], ['Fechas 1 de 1', 'false']], 'sus grupos');
+          igual([...h.querySelectorAll('[data-a="cmppq"]')].slice(0, 2).map(mvTxt), ['¿Quién corta la cinta? Toca para responder', '¿Hay premios? Toca para responder'], 'lo abierto');
+          clicCara('#movil .hoja .mv-bfg[data-g="gmv1"]'); await espera(80); h = W.document.querySelector('#movil .hoja.on');
+          igual(mvTxt(h.querySelector('[data-a="cmppq"][data-q="qmv1"]')), '¿Cuándo abrís? En febrero', 'una respondida, con su respuesta');
+          ok(h.querySelector('[data-a="cmppqk"][data-q="qmv1"]').classList.contains('on'), 'su casilla');
+          ok(h.querySelector('.mv-bfp [data-a="cmpir"][data-r="ses/' + reu.id + '"]') && mvTxt(h.querySelector('.mv-bfp')) === 'Abrir la reunión', 'al pie, «Abrir la reunión»');
+          // answer one from it: its sheet goes over it, and the brief comes back where it was
+          h.scrollTop = 120; const y0 = h.scrollTop; ok(y0 > 50, 'el brief no se desliza: ' + y0);
+          sinAviso(); clicCara('#movil .hoja [data-a="cmppq"][data-q="qmv2"]'); const hq = await hojaCara('[data-sc]', 'la hoja de la respuesta');
+          const i = hq.querySelector('[data-sc]'); if (i.isContentEditable) i.textContent = 'La alcaldesa'; else i.value = 'La alcaldesa'; i.dispatchEvent(new W.Event('input', { bubbles: true }));
+          hq.querySelector('[data-sc-a="si"]').click();
+          h = await hasta(() => { const x = W.document.querySelector('#movil .hoja.on[data-cmp-mas="brief"]'); return x && x !== hq && x; }, 3000, 'que vuelva el brief');
+          await espera(200); ok(Math.abs(h.scrollTop - y0) < 3, 'el brief no vuelve donde estaba: ' + json([y0, h.scrollTop]));
+          await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'guardar la respuesta');
+          const pq = q0 => (async () => { const r = await M._in.idbGet('tareas', reu.id); return r.sesion.apartados.find(a => a.id === 'preguntas').grupos.flatMap(g => g.items).find(x => x.id === q0); })();
+          const a2 = await pq('qmv2'); igual([a2.r, a2.hecha], ['La alcaldesa', true], 'la respuesta en su reunión');
+          h = await hasta(() => { const x = W.document.querySelector('#movil .hoja.on[data-cmp-mas="brief"]'); return x && /La alcaldesa/.test(mvTxt(x)) && x; }, 4000, 'la respuesta en el brief');
+          ok(Math.abs(h.scrollTop - y0) < 3, 'guardar la respuesta subió el brief: ' + json([y0, h.scrollTop]));   // the page drawn again under it (dibujar) never moves an open sheet
+          // cancelling the answer's sheet brings the brief back too
+          clicCara('#movil .hoja [data-a="cmppq"][data-q="qmv3"]'); const hq2 = await hojaCara('[data-sc]', 'la otra respuesta');
+          hq2.querySelector('[data-sc-a="no"]').click();
+          await hasta(() => { const x = W.document.querySelector('#movil .hoja.on[data-cmp-mas="brief"]'); return x && x !== hq2; }, 3000, 'que vuelva el brief sin guardar');
+          // «Abrir la reunión»: the meeting, without the brief over it
+          clicCara('#movil .hoja .mv-bfp [data-a="cmpir"]');
+          await hasta(() => W.location.hash === '#ses/' + reu.id, 3000, 'la reunión'); await espera(400);
+          ok(!W.document.querySelector('#movil .hoja.on'), 'el brief se quedó encima de la reunión');
+        } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
+      });
+    } finally { await cnFin(); }
   });
 
   window.pasarBateria = pasar;

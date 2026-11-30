@@ -7579,10 +7579,10 @@ ${TK_FUENTES}
     const fin = fe > (t.fecha || '') ? sesDuro(dia(fe) + (eh ? ' · ' + eh : '')) : eh;
     return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta\u00a0' + fin : '';
   }
-  // the row under its name: its kind (if it isn't its name) and its times; and what is read of it (its kind, then its name)
   // its name as its web gets it (web.js: without one, «Reunión» or «Sesión»)
-  const sesNombreCli = t => String((t && t.txt) || (t && t.sesion && t.sesion.clase === 'reunion' ? 'Reunión' : 'Sesión')).slice(0, 80).trim();
-  const sesSubCli = (t, dia) => { const n = sesNomCli(t); return [n !== sesNombreCli(t) ? n : '', sesHorasCli(t, dia)].filter(Boolean).join(' · ') || n; };
+  const sesNombreCli = t => (String((t && t.txt) || '').trim() || (t && t.sesion && t.sesion.clase === 'reunion' ? 'Reunión' : 'Sesión')).slice(0, 80).trim();
+  // the row under its name: its kind (if it isn't its name) and its times; and what is read of it (its kind, then its name)
+  const sesSubCli = (t, dia) => { const n = sesNomCli(t); return [n !== sesNombreCli(t) ? n : '', sesHorasCli(t, dia)].filter(Boolean).join(' · '); };
   const sesQueCli = (t, sep = ' · ') => { const n = sesNomCli(t), x = sesNombreCli(t); return x === n ? n : n + sep + x; };
   const entId = () => 'en-' +(crypto.randomUUID ? crypto.randomUUID().slice(0, 13) : Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   // written over the record as it is now (a change from another tab while this one was being edited stays), one at a time
@@ -7905,13 +7905,14 @@ ${TK_FUENTES}
       // the account's followers (D-430), optional: the last day with a figure of the month and of the one before (Zernio keeps one
       // a day since it was connected); without them (null or not given), the month keeps «Publicaciones», never an empty figure
       const sg = c.seguidores, d = 'resumen.cifras.seguidores';
-      if (sg != null && !(typeof sg === 'object' && !Array.isArray(sg) && sg.valor === null)) {   // {valor: null}: Zernio had none, none
+      if (sg != null) {
         if (typeof sg !== 'object' || Array.isArray(sg)) mal(`${d}: tiene que ser {valor, anterior} (o null, sin seguidores)`);
         else {
-          mesSoloClaves(sg, ['valor', 'anterior'], d, mal);
-          if (!mesEntero(sg.valor)) mal(`${d}.valor: un número entero, 0 o más`);
+          mesSoloClaves(sg, ['valor', 'anterior'], d, mal);   // only these two: never `dia`, `diaAnterior` or `error` of resumen
           if (sg.anterior != null && !mesEntero(sg.anterior)) mal(`${d}.anterior: un número entero, 0 o más (null si no hay del mes anterior)`);
-          cifras.seguidores = { valor: sg.valor, anterior: sg.anterior == null ? null : sg.anterior };
+          if (sg.valor === null) { /* {valor: null}: Zernio had no figure that month, none */ }
+          else if (!mesEntero(sg.valor)) mal(`${d}.valor: un número entero, 0 o más`);
+          else cifras.seguidores = { valor: sg.valor, anterior: sg.anterior == null ? null : sg.anterior };
         }
       }
     }

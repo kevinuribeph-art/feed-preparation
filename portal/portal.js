@@ -656,13 +656,13 @@
   const nomSes = x => reu(x) ? 'Reunión' : SES_TIPO[x.tipo] || 'Sesión';
   const finSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : '', h = f && horaDe(x.fin) !== '23:59' ? horaDe(x.fin) : '';
     return f && f >= d ? { f, h: f === d && !x.sin_hora && h <= horaDe(x.inicio) ? '' : h, otro: f > d } : { f: d, h: '', otro: false }; };
-  const duro = t => String(t).replace(/ /g, '\u00a0');
-  const diaSes = d => diaCorto(d) + (d.slice(0, 4) !== hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : '');   // el año si no es este, como la Mesa   // cada parte sin partir: nunca «·» al final de una línea y «18:00» sola
+  const duro = t => String(t).replace(/ /g, '\u00a0');   // cada parte sin partir: nunca «·» al final de una línea y «18:00» sola
+  const diaSes = d => diaCorto(d) + (d.slice(0, 4) !== hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : '');   // el año si no es este, como la Mesa
   const horasSes = x => { const e = finSes(x), fin = e.otro ? duro(diaSes(e.f) + (e.h ? ' · ' + e.h : '')) : e.h, ini = x.sin_hora ? '' : horaDe(x.inicio);
     return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta\u00a0' + fin : ''; };
   // la fila bajo su nombre: su tipo (si no es su nombre: una sesión lleva su tipo como nombre hasta que le pone otro) y sus horas;
   // y lo que se lee de ella (su tipo y su nombre), como su «Vista cliente» (mesa.js: sesSubCli, sesQueCli)
-  const subSes = x => { const n = nomSes(x); return [n !== String(x.nombre || '').trim() ? n : '', horasSes(x)].filter(Boolean).join(' · ') || n; };
+  const subSes = x => { const n = nomSes(x); return [n !== String(x.nombre || '').trim() ? n : '', horasSes(x)].filter(Boolean).join(' · '); };
   const queSes = (x, sep = ': ') => { const n = nomSes(x), t = String(x.nombre || '').trim(); return !t || t === n ? n : n + sep + t; };
   const chipSes = x => h('span', { class: 'chip ses' + (reu(x) ? ' reu' : '') },
     h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), nomSes(x) !== String(x.nombre || '').trim() ? h('span', { class: 'sr', text: nomSes(x) + ': ' }) : null, h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));

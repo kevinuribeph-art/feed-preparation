@@ -20127,6 +20127,234 @@
     } finally { D.removeEventListener('error', cuenta, true); M.fotosRotas(true); }
   });
 
+  // ---------- WebKit: ratón de verdad y capturas (arnés wk2 de mesa-60, lote 2) ----------
+  // En el WKWebView del arnés, window.webkit.messageHandlers.raton/foto mandan NSEvent de ratón y capturan la vista; en Chrome no existen.
+  const WK = {}; let wkN = 0;
+  const wkHay = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.raton);
+  const wkPide = (nombre, o) => new Promise(r => { const n = ++wkN; WK[n] = r; window.__wk = (k, v) => { const f = WK[k]; delete WK[k]; if (f) f(v); }; window.webkit.messageHandlers[nombre].postMessage({ ...o, n }); });
+  const wkPunto = el => { const fr = $('mesa').getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: fr.left + 1 + r.left + r.width / 2, y: fr.top + 1 + r.top + r.height / 2 }; };
+  async function wkArrastre(de, a, pasos = 12) {   // del centro de un elemento de la Mesa al de otro, con el botón pulsado, como una mano
+    const p0 = wkPunto(de), p1 = wkPunto(a);
+    await wkPide('raton', { t: 'move', ...p0 }); await espera(40);
+    await wkPide('raton', { t: 'down', ...p0 }); await espera(60);
+    for (let i = 1; i <= pasos; i++) { await wkPide('raton', { t: 'drag', x: p0.x + (p1.x - p0.x) * i / pasos, y: p0.y + (p1.y - p0.y) * i / pasos }); await espera(30); }
+    await wkPide('raton', { t: 'up', ...p1 }); await espera(300);
+  }
+
+  // ---------- Safari: lo que se queda seleccionado al arrastrar (Mesa 6.0, lote 2, D-456) ----------
+  // Safari solo entiende -webkit-user-select: una casilla con «user-select:none» sin prefijo se puede seleccionar, y un arrastre de
+  // casilla a casilla dejaba seleccionadas las de en medio (velo sobre la foto y un rectángulo del tamaño de su etiqueta).
+  prueba('YB1', 'Cada «user-select» de la Mesa lleva su «-webkit-user-select» en la misma regla (D-456): Safari solo lee el prefijado', async () => {
+    const html = await (await W.fetch('index.html?yb1=' + Date.now(), { cache: 'no-store' })).text();
+    const srcs = [...new Set([...html.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]))].filter(s => /\.js$/.test(s));
+    ok(srcs.includes('mesa.js') && srcs.length > 10, 'no se leyeron los módulos de index.html: ' + srcs.join(', '));
+    const sin = [];
+    for (const s of srcs) {
+      const t = await (await W.fetch(s + '?yb1=' + Date.now(), { cache: 'no-store' })).text(), re = /user-select\s*:\s*([a-z]+)/g; let m;
+      while ((m = re.exec(t))) {
+        if (t[m.index - 1] === '-') continue;
+        const a = t.lastIndexOf('{', m.index), b = t.indexOf('}', m.index), blk = t.slice(a, b);
+        if (!new RegExp('-webkit-user-select\\s*:\\s*' + m[1]).test(blk)) sin.push(s + ': ' + t.slice(t.lastIndexOf('}', a) + 1, a).trim().slice(-60) + ' {user-select:' + m[1] + '}');
+      }
+    }
+    igual(sin, [], 'reglas que Safari no lee');
+  });
+
+  prueba('YB2', 'Arrastrar una casilla sobre otra no deja nada seleccionado (D-456): lo que el navegador seleccionó mientras se arrastraba se quita al soltar y al cancelar', async () => {
+    await tablero([pub(1), pub(2), pub(3), pub(4), pub(5)]);
+    for (let n = 1; n <= 4; n++) await poner('r' + n, [await foto('yb2-' + n + '.jpg', 1200, 1500, ['#4a7a9c', '#7a4a3c', '#3c7a4a', '#7a7a3c'][n - 1])]);
+    await M.flush(); M._in.render(); await espera(300);
+    const f1 = slot('r1').photos[0], f4 = slot('r4').photos[0];
+    const pe = (t, el, x, y, bt) => el.dispatchEvent(new W.PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: bt, pointerType: 'mouse', pointerId: 1, isPrimary: true, bubbles: true, cancelable: true }));
+    const centro = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const selecciona = () => { const a = celda('r3').querySelector('.lab b'), b = celda('r2').querySelector('.lab b'); D.getSelection().setBaseAndExtent(a.firstChild, 0, b.firstChild, 3); ok(!D.getSelection().isCollapsed, 'no se pudo seleccionar a mano'); };
+    const nada = que => { const s = D.getSelection(); ok(!s || !s.rangeCount || s.isCollapsed, que + ': queda seleccionado «' + String(s).slice(0, 80) + '»'); };
+    // de r1 a r4, como hace Safari: lo de en medio se selecciona mientras se arrastra
+    let [x, y] = centro(celda('r1')); const [x4, y4] = centro(celda('r4'));
+    pe('pointerdown', celda('r1'), x, y, 1); pe('pointermove', celda('r1'), x + 20, y + 20, 1);
+    ok(q('.pdghost'), 'no empezó el arrastre');
+    selecciona(); pe('pointermove', celda('r4'), x4, y4, 1); pe('pointerup', celda('r4'), x4, y4, 0); await espera(60);
+    igual([slot('r1').photos[0], slot('r4').photos[0]], [f4, f1], 'no se intercambiaron');
+    nada('al soltar');
+    // y si se cancela a medias (su soltar se perdió)
+    [x, y] = centro(celda('r2'));
+    pe('pointerdown', celda('r2'), x, y, 1); pe('pointermove', celda('r2'), x + 20, y + 20, 1);
+    selecciona(); pe('pointermove', celda('r3'), x + 40, y + 40, 0); await espera(60);
+    ok(!q('.pdghost'), 'el arrastre no se canceló'); nada('al cancelar');
+    // de la bandeja a una casilla: lo que se seleccionó de la bandeja mientras se llevaba la foto
+    const [f] = await M.addFiles([await foto('yb2-b.jpg', 1200, 1500, '#9c4a7a')]); await espera(200);
+    const ti = q(`.tray .titem[data-file="${f}"]`); ok(ti, 'la foto no está en la bandeja');
+    [x, y] = centro(ti); const [x5, y5] = centro(celda('r5'));
+    pe('pointerdown', ti, x, y, 1); pe('pointermove', ti, x - 20, y + 10, 1); ok(q('.pdghost'), 'no empezó el arrastre desde la bandeja');
+    { const h = q('.tray .trayhead'); D.getSelection().selectAllChildren(h); ok(!D.getSelection().isCollapsed, 'no se pudo seleccionar la cabecera'); }
+    pe('pointermove', celda('r5'), x5, y5, 1); pe('pointerup', celda('r5'), x5, y5, 0); await espera(60);
+    igual(slot('r5').photos, [f], 'la foto no llegó a la casilla vacía');
+    nada('de la bandeja a una casilla');
+    // soltada sobre el calendario y sobre la barra, fuera de toda casilla
+    for (const [que, dest] of [['sobre el calendario', q('.side > .cal')], ['fuera, sobre la barra', q('.bar')]]) {
+      ok(dest, 'no está ' + que);
+      [x, y] = centro(celda('r1')); const [xd, yd] = centro(dest);
+      pe('pointerdown', celda('r1'), x, y, 1); pe('pointermove', celda('r1'), x + 20, y + 20, 1); ok(q('.pdghost'), 'no empezó el arrastre ' + que);
+      selecciona(); pe('pointermove', dest, xd, yd, 1); pe('pointerup', dest, xd, yd, 0); await espera(60);
+      ok(!q('.pdghost'), 'el arrastre siguió ' + que); nada('soltada ' + que);
+    }
+    // y con Esc a medias
+    [x, y] = centro(celda('r2'));
+    pe('pointerdown', celda('r2'), x, y, 1); pe('pointermove', celda('r2'), x + 20, y + 20, 1); selecciona();
+    D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(40);
+    ok(!q('.pdghost'), 'Esc no canceló el arrastre'); nada('con Esc');
+    pe('pointerup', D.body, x + 20, y + 20, 0); await espera(40);
+  });
+
+  prueba('YB3', 'En WebKit, con el ratón de verdad (arnés wk2): pulsar en una casilla y arrastrar sobre las demás no selecciona nada (D-456); en Chrome no hace nada. Ojo: ahí WebKit no ve el botón pulsado y el arrastre de la Mesa no empieza: lo de soltar en la bandeja, el calendario o fuera, y desde la bandeja, va en YB2', async () => {
+    if (!wkHay()) return;
+    await tablero([pub(1), pub(2), pub(3), pub(4), pub(5), pub(6)]);
+    for (let n = 1; n <= 6; n++) await poner('r' + n, [await foto('yb3-' + n + '.jpg', 1200, 1500, ['#4a7a9c', '#7a4a3c', '#3c7a4a', '#7a7a3c', '#5a3c7a', '#3c6a7a'][n - 1])]);
+    await M.addFiles([await foto('yb3-b.jpg', 1200, 1500, '#9c4a7a')]);
+    await M.flush(); M._in.render(); await espera(500);
+    document.scrollingElement.scrollTop = 0; $('mesa').scrollIntoView({ block: 'start' }); await espera(200);
+    const cap = new URLSearchParams(location.search).get('cap');
+    const nada = que => { const s = D.getSelection(); ok(!s || !s.rangeCount || s.isCollapsed, que + ': queda seleccionado «' + String(s).replace(/\s+/g, ' ').slice(0, 80) + '»'); };
+    await wkArrastre(celda('r1'), celda('r5'));
+    if (cap) await wkPide('foto', { archivo: cap + '/yb3-casillas.png' });
+    nada('de casilla a casilla');
+    await wkArrastre(celda('r6'), celda('r2')); nada('de casilla a casilla, al revés');
+    await wkArrastre(celda('r4'), celda('r3'), 4); nada('a la de al lado');
+  });
+
+  // ---------- Safari: fotos en gris (Mesa 6.0, lote 2, D-457) ----------
+  // una foto que «llega» otra vez: su registro reescrito (como lo hace la nube al bajarla) y fotoLlego con lo releído
+  const ybLlega = async id => { const r = await M._in.idbGet('files', id); await M._in.idbPut('files', id, { ...r }); M._in.fotoLlego(id, await M._in.idbGet('files', id)); };
+  const ybCarga = async src => !!src && (await frCarga(src)) > 4;
+
+  prueba('YB4', 'Una foto que llega con su ventana abierta (D-457): la foto grande de la ventana cambia en su sitio a la nueva, sin quedarse con una dirección soltada', async () => {
+    await tablero([pub(1)]);
+    M.fotosRotas(true);
+    try {
+      await poner('r1', [await foto('yb4.jpg')]); await M.flush();
+      const id = slot('r1').photos[0];
+      M._in.openDetail('r1', 0);
+      const big = await hasta(() => { const i = q('.detail .stage img.big'); return i && M.bigUrls[id] && i.getAttribute('src') === M.bigUrls[id] && i.complete && i.naturalWidth > 4 && i; }, 5000, 'la foto grande de la ventana');
+      const u0 = big.getAttribute('src');
+      await ybLlega(id); await espera(300);   // los mismos bytes, releídos: otra vez la misma foto, nada que rehacer
+      igual(q('.detail .stage img.big').getAttribute('src'), u0, 'con los mismos bytes se rehízo la foto grande');
+      { const r = await M._in.idbGet('files', id); await M._in.idbPut('files', id, { ...r, blob: await foto('yb4-original.jpg', 1600, 2000) }); M._in.fotoLlego(id, await M._in.idbGet('files', id)); }   // llega su original
+      await espera(2600);   // las de antes se sueltan a los 2 s
+      const u1 = q('.detail .stage img.big') && q('.detail .stage img.big').getAttribute('src');
+      ok(u1 && u1 !== u0, 'la ventana sigue con la dirección de antes: ' + json({ u0, u1 }));
+      ok(await ybCarga(u1), 'la foto grande de la ventana no carga');
+      const r = M.fotosRotas(); igual([r.rotas, r.grises], [0, 0], 'una dirección soltada llegó a una imagen (la rehízo la red): ' + json(r));
+    } finally { if (M._in.closeDetail) M._in.closeDetail(); M.fotosRotas(true); }
+  });
+
+  prueba('YB5', 'Dos llegadas de la misma foto seguidas (D-457): cada imagen acaba con la dirección de la última, nunca con la intermedia, que también se suelta', async () => {
+    await tablero([pub(1)]);
+    M.fotosRotas(true);
+    try {
+      await poner('r1', [await foto('yb5.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      const id = slot('r1').photos[0], im = celda('r1').querySelector('img');
+      await hasta(() => im.complete && im.naturalWidth > 4, 3000, 'la casilla con su foto');
+      const r1 = await M._in.idbGet('files', id); await M._in.idbPut('files', id, { ...r1 }); const a = await M._in.idbGet('files', id);
+      await M._in.idbPut('files', id, { ...a }); const b = await M._in.idbGet('files', id);
+      M._in.fotoLlego(id, a); M._in.fotoLlego(id, b);   // en el mismo fotograma (la miniatura y la foto, o el envío y la ventana)
+      await espera(2600);
+      const s = celda('r1').querySelector('img').getAttribute('src');
+      igual(s, M.files[id].thumbUrl, 'la casilla no enseña la dirección de ahora');
+      ok(await ybCarga(s), 'la casilla no carga');
+      const r = M.fotosRotas(); igual([r.rotas, r.grises], [0, 0], 'una dirección soltada llegó a una imagen: ' + json(r));
+    } finally { M.fotosRotas(true); }
+  });
+
+  prueba('YB6', 'El gris solo cuando de verdad no hay foto (D-457): una foto que la red dejó en gris porque su miniatura no se pudo leer vuelve sola en cuanto se puede leer (al abrir el tablero o al llegar), sin bucle', async () => {
+    await tablero([pub(1)]);
+    M.fotosRotas(true);
+    try {
+      await poner('r1', [await foto('yb6.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      const id = slot('r1').photos[0], im = celda('r1').querySelector('img');
+      const r = await M._in.idbGet('files', id);
+      await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no es una imagen'], { type: 'image/jpeg' }) });
+      await frMuerta(id, im);
+      await hasta(() => /^data:/.test(im.getAttribute('src') || ''), 5000, 'el marcador gris');
+      await M._in.idbPut('files', id, r);   // ya se puede leer
+      await M.open(M.board().key); M._in.render(); await espera(300);
+      ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || ''), 'se volvió a leer antes de 30 s');
+      M._test.reloj(RELOJ_PRUEBAS + 31000);   // 31 s después
+      await M.open(M.board().key); M._in.render(); await espera(500);
+      const s = celda('r1').querySelector('img').getAttribute('src');
+      ok(!/^data:/.test(s || '') && await ybCarga(s), 'sigue en gris aunque su miniatura ya se lee: ' + String(s).slice(0, 40));
+      // en gris y llega su foto (la nube reescribe su registro): la imagen cambia en su sitio, sin redibujar
+      { const im1 = celda('r1').querySelector('img'); await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no'], { type: 'image/jpeg' }) }); await frMuerta(id, im1);
+        await hasta(() => /^data:/.test(im1.getAttribute('src') || ''), 5000, 'el gris');
+        await M._in.idbPut('files', id, r); M._in.fotoLlego(id, await M._in.idbGet('files', id));
+        await hasta(() => !/^data:/.test(im1.getAttribute('src') || ''), 2000, 'que la imagen en gris cambie al llegar su foto');
+        ok(celda('r1').querySelector('img') === im1 && await ybCarga(im1.getAttribute('src')), 'no cambió en su sitio o no carga'); }
+      // y si sigue sin poder leerse, el gris, sin bucle
+      await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no'], { type: 'image/jpeg' }) });
+      const im2 = celda('r1').querySelector('img'); await frMuerta(id, im2);
+      await hasta(() => /^data:/.test(im2.getAttribute('src') || ''), 5000, 'el marcador gris otra vez');
+      M._test.reloj(RELOJ_PRUEBAS + 62000);
+      const g0 = M.fotosRotas().grises; for (let k = 0; k < 3; k++) { await M.open(M.board().key); M._in.render(); await espera(400); }
+      ok(M.fotosRotas().grises - g0 <= 1, 'un bucle de grises: ' + json(M.fotosRotas()));
+      ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || ''), 'sin foto que leer, no sale el gris');
+      // en gris y sin registro: sigue en gris y en su publicación (no «falta»), y no se vuelve a leer antes de 30 s
+      await M._in.idbDel('files', id); M._test.reloj(RELOJ_PRUEBAS + 93000);
+      const n0 = M.fotosRotas().rotas; for (let k = 0; k < 3; k++) { await M.open(M.board().key); M._in.render(); await espera(300); }
+      igual(slot('r1').photos, [id], 'la foto en gris sin registro salió de su publicación');
+      ok(/^data:/.test(celda('r1').querySelector('img').getAttribute('src') || '') && M.fotosRotas().rotas === n0, 'el gris sin registro cambió o se leyó otra vez: ' + json(M.fotosRotas()));
+    } finally { M._test.reloj(RELOJ_PRUEBAS); M.fotosRotas(true); }
+  });
+
+  prueba('YB7', 'MESA.fotosRotas() dice qué casilla está en gris y qué gris es (D-457): el de la red de seguridad, con su porqué, o el de una foto que aún no ha llegado de la nube', async () => {
+    await tablero([pub(1), pub(2)]);
+    M.fotosRotas(true);
+    const F = ftMundo(), pid = 'fyb7';
+    try {
+      await poner('r1', [await foto('yb7.jpg')]); await M.flush(); M._in.render(); await espera(200);
+      { const sin = D.createElement('img'); celda('r1').append(sin); igual(M.fotosRotas().ahora, [], 'nada en gris y «ahora» no está vacío'); sin.remove(); }
+      const id = slot('r1').photos[0], im = celda('r1').querySelector('img'), r = await M._in.idbGet('files', id);
+      await M._in.idbPut('files', id, { ...r, thumb: new W.Blob(['no es una imagen'], { type: 'image/jpeg' }) });
+      await frMuerta(id, im);
+      await hasta(() => /^data:/.test(im.getAttribute('src') || ''), 5000, 'el gris de la red');
+      const u = M.fotosRotas().ultimas.slice(-1)[0];
+      igual([u.que, u.foto, u.donde, u.por], ['grises', id, 'casilla Foto 1.1 · ' + MES, 'la rehecha tampoco cargó'], 'lo apuntado del gris');
+      igual(M.fotosRotas().ahora, [{ donde: 'casilla Foto 1.1 · ' + MES, foto: id, gris: 'red' }], 'lo que está en gris ahora');
+      // con la nube encendida, una foto en gris sin registro es «aún no ha llegado» (D-256), no el gris de la red
+      { const a0 = M._in.NUBE.activa; M._in.NUBE.activa = true; await M._in.idbDel('files', id); M._test.reloj(RELOJ_PRUEBAS + 31000);
+        try { await M.open(M.board().key); M._in.render(); await espera(300);
+          ok(M.fotosRotas().ahora.some(x => x.foto === id && x.gris === 'sin llegar'), 'con la nube, sin registro: ' + json(M.fotosRotas().ahora)); }
+        finally { M._in.NUBE.activa = a0; M._test.reloj(RELOJ_PRUEBAS); } }
+      await M._in.idbPut('files', id, r); M._in.soltarArchivo(id); await M.open(M.board().key);
+      // una foto que aún no ha llegado (D-256): el otro gris
+      await ftBajada(F, pid);
+      M._test.setSlot('r2', { photos: [pid] }); await M.flush(); M._in.soltarArchivo(pid);
+      await M.open(M.board().key); M._in.render(); await espera(300);
+      ok(M.fotosRotas().ahora.some(x => x.foto === pid && x.gris === 'sin llegar' && x.donde === 'casilla Foto 1.2 · ' + MES), 'la que no ha llegado: ' + json(M.fotosRotas().ahora));
+    } finally { M._test.setSlot('r2', { photos: [] }); await M.flush(); await ftFin([pid]); M.fotosRotas(true); }
+  });
+
+  prueba('YB8', 'Una foto que aún no ha llegado y se enseña en el mes abierto se pide otra vez (D-457): si su miniatura no bajó la primera vez, ponerla en una casilla, cambiarla por otra y volver a ella la trae, sin recargar', async () => {
+    await tablero([pub(1), pub(2)]);
+    M.fotosRotas(true);
+    const F = ftMundo(), pid = 'fyb8';
+    try {
+      await ftEncender(F);
+      const { refM } = await ftBajada(F, pid);
+      const mini = F.arch.get(refM.ruta); F.arch.delete(refM.ruta);   // la primera vez no está arriba (otro ordenador aún la sube)
+      M._test.setSlot('r1', { photos: [pid] }); await M.flush(); M._in.soltarArchivo(pid); await M._in.diario.vaciar();
+      await M.open(M.board().key); M._in.render(); await espera(600);
+      ok(M.files[pid] && M.files[pid].pendiente, 'no es el marcador: ' + json(M.files[pid]));
+      let pide = 0; const arch0 = F.al.archivo; F.al.archivo = async (b, ruta) => { if (ruta === refM.ruta) pide++; return arch0(b, ruta); };
+      for (let k = 0; k < 3; k++) { M._test.setSlot('r1', { photos: [] }); M._in.render(); M._test.setSlot('r1', { photos: [pid] }); M._in.render(); await espera(150); }
+      ok(pide <= 1, 'redibujar pide la miniatura cada vez: ' + pide);
+      F.arch.set(refM.ruta, mini);   // ya está arriba
+      M._test.reloj(RELOJ_PRUEBAS - 60000);   // un reloj que se fue hacia atrás no alarga la espera
+      await poner('r2', [await foto('yb8.jpg')]); const otra = slot('r2').photos[0];
+      M._test.place('r1', otra); await M.flush(); M._in.render(); await espera(300);   // la cambia por otra…
+      M._test.place('r1', pid); await M.flush(); M._in.render();                       // …y vuelve a ella
+      await hasta(() => { const im = celda('r1') && celda('r1').querySelector('img'); return im && im.complete && im.naturalWidth > 4; }, 6000, 'que la casilla enseñe su miniatura sin recargar');
+    } finally { M._test.reloj(RELOJ_PRUEBAS); M._test.setSlot('r1', { photos: [] }); await M.flush(); await ftFin([pid]); M.fotosRotas(true); }
+  });
+
   prueba('CS1', 'La CSP de la Mesa (D-252): un <meta> lo primero del <head>, script-src \'self\' sin \'unsafe-inline\' ni \'unsafe-eval\'; ni un <script> en línea ni un manejador on…= en index.html; tema, arranque y vigilante en archivos, sin async y en su orden; un módulo que no llega sigue siendo «fallo»', async () => {
     const html = await (await W.fetch('index.html?cs=' + Date.now(), { cache: 'no-store' })).text(), sin = html.replace(/<!--[\s\S]*?-->/g, '');
     const head = sin.slice(sin.indexOf('<head>') + 6, sin.indexOf('</head>')).trim();
@@ -20162,7 +20390,7 @@
 
   prueba('EN1', 'La entrada (D-262) sin proyecto no hace nada: en una copia de este Mac (127.0.0.1) sin `mesa-web-proyecto` la Mesa abre como siempre, sin capa ni almacén de sesión, y abrir() contesta enseguida', async () => {
     const E = M.entrada;
-    ok(E && E.version === '1.5', 'falta MESA.entrada');   // 1.5: la sesión cerrada en el servidor y «No lo reconozco» (D-298). 1.4: «pide otro dentro de 3 minutos» (D-280). 1.3: un cliente no sigue en la Mesa (D-274)
+    ok(E && E.version === '1.6', 'falta MESA.entrada');   // al día a propósito, 1.6: el código del alta en Safari (D-456). 1.5: la sesión cerrada en el servidor y «No lo reconozco» (D-298). 1.4: «pide otro dentro de 3 minutos» (D-280). 1.3: un cliente no sigue en la Mesa (D-274)
     igual(E.modo, 'sin_proyecto', 'modo');
     ok(!D.getElementById('mesa-entrada'), 'hay capa de entrada en una Mesa sin proyecto');
     ok(!M._in.almacenSesion, 'almacén de sesión sin proyecto');

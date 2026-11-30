@@ -191,11 +191,11 @@ export function avisosPortal(p: { aprobaciones?: Fila[]; comentarios?: Fila[]; c
 }
 
 // El resumen de las 21:00 (hora de la lista): «Hoy: 3 publicadas · 1 no se publicó», con los nombres en el cuerpo. Con las
-// publicaciones del día que no están canceladas y ya pasaron, y los fallos de Zernio del día. Sin nada que contar, no avisa.
+// publicaciones del día programadas o publicadas que ya pasaron (no las que ni se programaron: revisión funcional, M3), y los fallos de Zernio del día. Sin nada que contar, no avisa.
 export function avisoResumen(pubs: Fila[], fallos: Fila[], ahoraMs: number): Aviso | null {
   const no = fallos.filter((z) => z.evento === 'post.failed'), medias = fallos.filter((z) => z.evento === 'post.partial');
   const conFallo = new Set(fallos.map((z) => str(z.mesa)).filter(Boolean));
-  const hechas = pubs.filter((p) => p.estado !== 'cancelado' && !conFallo.has(`${str(p.tablero)}|${str(p.id)}`)
+  const hechas = pubs.filter((p) => (p.estado === 'programado' || p.estado === 'publicado') && !conFallo.has(`${str(p.tablero)}|${str(p.id)}`)
     && (!ISO.test(str(p.t)) || Date.parse(str(p.t)) <= ahoraMs));
   if (!hechas.length && !fallos.length) return null;
   const n = (k: number, uno: string, varios: string) => `${k} ${k === 1 ? uno : varios}`;

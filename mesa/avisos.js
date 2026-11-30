@@ -27,7 +27,8 @@
     return `<button type="button" class="av-fila${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog">`
       + `<span class="av-k">Aviso</span><span class="av-v">${esc(valor(ref, tipo))}</span></button>`;
   }
-  function alDia() { document.querySelectorAll('#mesa .av-fila[data-av-ref]').forEach(b => { const v = b.querySelector('.av-v'), t = valor(b.dataset.avRef, b.dataset.avTipo); if (v && v.textContent !== t) v.textContent = t; }); }
+  function alDia() { if (G && !(G.de && G.de.isConnected)) cerrar(false);   // what it hung from was drawn again (B6)
+    document.querySelectorAll('#mesa .av-fila[data-av-ref]').forEach(b => { const v = b.querySelector('.av-v'), t = valor(b.dataset.avRef, b.dataset.avTipo); if (v && v.textContent !== t) v.textContent = t; }); }
   document.addEventListener('mesa-avisos', alDia);
 
   // ---------- the popover ----------
@@ -37,7 +38,7 @@
     g.pop.remove(); document.removeEventListener('pointerdown', fuera, true); document.removeEventListener('keydown', tecla, true);
     if (volver && g.de && g.de.isConnected) g.de.focus();
   }
-  const fuera = e => { if (G && !G.pop.contains(e.target) && e.target !== G.de && !(G.de && G.de.contains(e.target))) cerrar(false); };
+  const fuera = e => { if (G && !G.pop.contains(e.target) && e.target !== G.de && !(G.de && G.de.contains(e.target)) && !(e.target.closest && e.target.closest('.mx-pop'))) cerrar(false); };   // a list of its own selects hangs outside it (controles.js: revisión funcional, A3)
   const tecla = e => { if (G && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(true); } };
   const pzDe = l => (l || []).find(c => typeof c === 'object') || null;
   function dibujar() {
@@ -128,4 +129,5 @@
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   M.avisosUI = { version: VERSION, fila, valor, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G };
   alDia();
+  (window.MESA_CARGA = window.MESA_CARGA || {}).avisos = 'ok';   // D-115 (B2)
 })();

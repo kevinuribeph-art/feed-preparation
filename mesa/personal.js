@@ -202,7 +202,7 @@
     const items = [], Q = prep(D), P = Q.P;
     for (const o of P) {
       const { s, B, e0, dia, hora, reel } = o; if (e0 === 'cancelado' || !s.date) continue;
-      const ya = paso_(o, t, hoy), e = e0 === 'programado' && ya && X.programadaAlDia(s) && !(s.estado && s.estado.tarde) && !(X.zFallo && X.zFallo(s, B)) ? 'publicado' : e0;   // D-120: one that passes on its own counts as published; not if Zernio said it failed (D-472)
+      const ya = paso_(o, t, hoy), e = e0 === 'publicado' && X.zFalloSola && X.zFalloSola(s, B) ? 'programado' : e0 === 'programado' && ya && X.programadaAlDia(s) && !(s.estado && s.estado.tarde) && !(X.zFallo && X.zFallo(s, B)) ? 'publicado' : e0;   // also one that passed on its own and then failed, any client (revisión funcional, M2)   // D-120: one that passes on its own counts as published; not if Zernio said it failed (D-472)
       if (e === 'publicado') continue;
       const base = { tipo: 'post', s, B, clientes: o.clientes, e, dia, hora, reel, ts: o.ts };
       if (ya) { items.push({ ...base, cat: 'pasado', mano: reel && e === 'aprobado' }); continue; }
@@ -408,6 +408,7 @@
     let est = `${I().estIco(x.e, ' aria-hidden="true"')}${esc(estLbl(x.e))}`;
     if (x.mano) est = `<span class="pp-mano">publicar a mano</span>`;
     if (x.aMano) est += ` <span class="pp-por">· se programa a mano</span>`;   // D-181: its state stays, as the reasons of a wait
+    if (x.tipo === 'post' && x.cat === 'pasado' && I().zFallo && I().zFallo(x.s, x.B)) est += ` <span class="pp-zer">· ${esc(I().zfTexto ? I().zfTexto(I().zFallo(x.s, x.B)).replace(/^Zernio: /, '') : 'no se publicó')}</span>`;   // what Zernio said (D-472; revisión funcional, M8)
     if (x.cat === 'espera') { const r = [], w = M.web && M.web.contestado ? M.web.contestado(x.B.client, x.s.id) : ''; if (w) r.push(`<b class="pp-web">${esc(w)} en su web</b>`); if (x.pronto) { const n = difD(R.hoy, x.dia); r.push(n === 1 ? 'sale mañana' : `sale en ${n} días`); } if (x.lleva) r.push(`lleva ${x.lleva} días`); est += ` <span class="pp-por">· ${r.join(' · ')}</span>`; }
     // not scheduled yet in «Hoy y mañana» or «Se ha pasado»: a mark that stands out, louder once it passed (D-190); reels too;
     // today's, louder than tomorrow's: the row tinted amber, its band, time and state in --chg (D-222); by row, as «Hoy» and
@@ -2191,7 +2192,7 @@
 #mesa .pp-est{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);white-space:nowrap;min-width:0;overflow:hidden}
 #mesa .pp-est .pp-por{color:var(--ink-2)}
 #mesa .pp-est .pp-web{color:var(--acc-ink);font-weight:600}
-#mesa .pp-mano{color:var(--ink-2);font-weight:600}
+#mesa .pp-mano{color:var(--ink-2);font-weight:600}#mesa .pp-zer{color:var(--red)}
 #mesa .pp-av.hecha .pp-nm b,#mesa .pp-tk.hecha .pp-tt,#mesa .pp-fi.hecha .pp-tt{text-decoration:line-through;color:var(--mute);font-weight:400}
 #mesa .pp-mas{align-self:flex-start;border:0;background:none;border-radius:var(--r-pill);font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:4px 10px;margin:2px 0 0 112px;cursor:pointer}
 #mesa .pp-mas:hover{background:var(--bg-2);color:var(--ink)}

@@ -50,7 +50,7 @@
     return {
       s, pid: await pidDe(B.client, s.id), version: await sha(JSON.stringify(contenido)), firmaFotos: await sha(JSON.stringify(fotos)),
       firma: X.webFirma ? X.webFirma(s, B) : null,   // lo enviado, campo a campo, para la marca de cambios (D-355)
-      fallo: vivo && (ESTADO[X.estadoDe(s, B)] === 'programada') && !!(X.zFallo && X.zFallo(s, B)),   // D-473: what Zernio said failed
+      fallo: vivo && estWeb(X, s, B) === 'aprobada' && ESTADO[X.estadoDe(s, B)] !== 'aprobada',   // D-473: what Zernio said failed
       fila: { cliente_id: B.client, mes: mesNatural(s.date) || B.month, orden: vivo ? orden : 999, tipo: TIPO[s.type] || 'foto', nombre: nombre.slice(0, 80),
         fecha, sin_hora: sinHora, caption: caption.slice(0, 2200), estado: vivo ? estWeb(X, s, B) : 'preparando', visible: vivo },
     };
@@ -237,7 +237,7 @@
   // The state the client sees (D-419): a Programada whose time came shows as Publicada in its web by itself (`visto` in portal.js),
   // with the clock of the Mesa (the battery's): Programada → Publicada at its time is not a change to send
   // the state its web shows (D-473): one Zernio said failed goes back to «Aprobada» until it is programmed again or cancelled
-  const estWeb = (X, s, B) => { const e = ESTADO[X.estadoDe(s, B)] || 'preparando'; return e === 'programada' && X.zFallo && X.zFallo(s, B) ? 'aprobada' : e; };
+  const estWeb = (X, s, B) => { const e = ESTADO[X.estadoDe(s, B)] || 'preparando'; return (e === 'programada' && X.zFallo && X.zFallo(s, B)) || (e === 'publicada' && X.zFalloSola && X.zFalloSola(s, B)) ? 'aprobada' : e; };   // also one that passed on its own (M2)
   const veWeb = (e, f) => (e === 'programada' && f && Date.parse(f) <= (I().ahora ? I().ahora() : Date.now()) ? 'publicada' : e);
   const igual = (p, r) => r && r.version === p.version && veWeb(r.estado, r.fecha) === veWeb(p.fila.estado, p.fila.fecha) && r.orden === p.fila.orden && r.visible === p.fila.visible && r.mes === p.fila.mes;
   // Las del servidor que se ven y ya no están en ningún tablero del cliente (D-418: los tiene todos): se ocultan en su web.

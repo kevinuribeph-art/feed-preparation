@@ -76,7 +76,7 @@
     const p = P(), X = I(); if (!p || !D || !p.prep) return { posts: [], hs: [] };
     const Q = p.prep(D), [a, b] = K().tramo(c), t = X.ahora(), h = hoy();
     const posts = (Q.porCli.get(c.cliente) || []).filter(o => o.dia && o.dia >= a && o.dia <= b && o.e0 !== 'cancelado').map(o => {
-      const e = o.e0 === 'programado' && p.paso_(o, t, h) && X.programadaAlDia(o.s) && !(o.s.estado && o.s.estado.tarde) && !(X.zFallo && X.zFallo(o.s, o.B)) ? 'publicado' : o.e0;   // one that passed on its own is published (D-120); not if Zernio said it failed (D-472)
+      const e = o.e0 === 'publicado' && X.zFalloSola && X.zFalloSola(o.s, o.B) ? 'programado' : o.e0 === 'programado' && p.paso_(o, t, h) && X.programadaAlDia(o.s) && !(o.s.estado && o.s.estado.tarde) && !(X.zFallo && X.zFallo(o.s, o.B)) ? 'publicado' : o.e0;   // one that passed on its own is published (D-120); not if Zernio said it failed (D-472)
       const nom = o.s.name && X.conMes && o.dia ? X.conMes(o.s.name, X.cycleOfDay(o.dia, X.curCd(o.B)), o.s.type) : o.s.name;   // with its month, also from a board saved without it (D-415)
       return { k: 'p', id: o.s.id, key: o.B.key, s: o.s, nombre: nom || 'Publicación', tipo: p.tipoTxt(o.s), dia: o.dia, hora: o.hora, e, hecho: e === 'publicado' };
     }).sort((x, y) => x.dia.localeCompare(y.dia) || String(x.hora).localeCompare(String(y.hora)));

@@ -32615,6 +32615,46 @@
     } finally { await sinTareas(); await yeFin(); }
   });
 
+  prueba('YE6', 'La lista sube al servidor (D-471; revisión funcional A1, A2, M6, M9): con lo guardado ahora aunque la pestaña lo tuviera viejo, sin claves repetidas por dos «cuándo» iguales, una colab una sola vez y lo que el servidor admite', async () => {
+    await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await M._test.avBorrarTodo();
+    const subidas = []; M._test.avPoner(async L => { subidas.push(JSON.parse(JSON.stringify(L))); return { ok: true }; });
+    relojEn('2026-11-05T09:00:00+01:00');
+    try {
+      await taSes('ss-ye6', { txt: 'Sesión YE6', fecha: '2026-11-25', hora: '10:00', clientes: [CLIENTE] });
+      ok((await M.avisos.tipo('ses', { on: true, cuando: ['1h', { n: 60, u: 'm' }, '1s', { n: 7, u: 'd' }] })).ok, 'no se encendió');
+      let r = await M._test.avSubir({ forzar: true }); ok(r && r.ok, 'no subió: ' + json(r));
+      let L = subidas[subidas.length - 1], ks = L.avisos.map(a => a.k);
+      igual(ks.length, new Set(ks).size, 'claves repetidas en la lista');
+      igual(L.avisos.filter(a => a.k.startsWith('tar|ss-ye6|')).length, 2, 'los dos momentos distintos de la sesión');
+      // what came down from the cloud straight to IndexedDB, without telling the tab: the list goes with it
+      const at = new Date().toISOString();
+      await M._in.idbPut('avisos', 'c|tar|ss-ye6', { id: 'c|tar|ss-ye6', ref: 'tar|ss-ye6', cuando: [], at });
+      r = await M._test.avSubir({ forzar: true }); L = subidas[subidas.length - 1];
+      ok(r && r.ok && !L.avisos.some(a => a.k.startsWith('tar|ss-ye6|')), 'la lista llevó lo viejo de la pestaña');
+      // the same again: nothing goes up
+      const n0 = subidas.length; r = await M._test.avSubir(); igual(subidas.length, n0, 'subió otra vez lo mismo');
+      ok(L.pubs.every(p => String(p.nombre).length <= 120 && String(p.cliente).length <= 80), 'un nombre o un cliente más largo de lo que admite el servidor');
+      ok(M._test.avUlt() && M._test.avUlt().ok, 'lo que dijo la última subida');
+    } finally { relojVuelve(); M._test.avPoner(null); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+  prueba('YE7', '«Vuelve a vencida» una sola vez por fallo: su ⌘Z la deja Publicada y la pasada siguiente no la vuelve a tocar (D-472; revisión funcional, M1); y una que pasó sola y luego falló cuenta en «Se ha pasado» con su porqué (M2, M8)', async () => {
+    await tablero([pub(2)]);
+    try {
+      M._test.zfDevueltasBorrar();
+      relojEn('2026-11-04T09:00:00+01:00'); M.setEstado('r2', 'programado');
+      relojEn('2026-11-04T13:00:00+01:00'); await M._test.vencRevisar(false);
+      const r2 = () => M.board().slots.find(s => s.id === 'r2');
+      igual([r2().estado.v, r2().estado.sola], ['publicado', true], 'no pasó sola');
+      M._test.zfPoner([{ mesa: ye('r2'), evento: 'post.failed', categoria: 'auth_expired', programada: '2026-11-04T11:00:00.000Z', hora: '2026-11-04T11:01:00.000Z' }]);
+      igual(M._in.zFalloSola(r2(), M.board()), true, 'pasó sola y falló');
+      await M._test.vencRevisar(false); igual(r2().estado.v, 'programado', 'no volvió a vencida');
+      M._test.undo(); await espera(80); igual(r2().estado.v, 'publicado', 'su ⌘Z');
+      await M._test.vencRevisar(false); igual(r2().estado.v, 'publicado', 'la pasada siguiente deshizo su ⌘Z');
+      const D0 = await M.personal.datos({ modo: 'semana' }), it = (D0.items || []).find(x => x.s && x.s.id === 'r2');
+      ok(it && it.cat === 'pasado', 'no cuenta en «Se ha pasado»: ' + json(it && { cat: it.cat, e: it.e }));
+    } finally { relojVuelve(); M._test.zfPoner([]); M._test.zfDevueltasBorrar(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.6';   // 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.7';   // 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];

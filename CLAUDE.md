@@ -35,7 +35,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   apartado, sus hojas, deslizar para quitar y el ojo de cada apartado, D-394, D-423; cambiar fecha y hora, estado, captions,
   tareas y sesiones, crear una sesión o una reunión (D-425), eliminarla con su pregunta, que la quita al momento de su web (D-460), «Marcar cobrada» desde la línea de cobro de «Clientes» (D-424), deslizar una tarea o una
   nota («Hecha», «Eliminar» en terracota con «Deshacer», D-427) y contestar al cliente; D-386 a D-389). Lo nuevo del lote 6 va en su propia cola,
-  `mesa-movil-ops4`, y la sesión eliminada (D-460), en `mesa-movil-ops5`: cada una, una cola que una Mesa anterior no lee. El
+  `mesa-movil-ops4`, la sesión eliminada (D-460), en `mesa-movil-ops5`, y los avisos (D-474: la campana de Hoy, «Avisos» `#avisos` con «Recibir avisos aquí» y
+  «Probar aviso», y la fila «Aviso» de cada cosa), en `mesa-movil-ops6`: cada una, una cola que una Mesa anterior no lee. El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la
   dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo.
@@ -150,6 +151,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `servidor/funciones/zernio*.ts` o la orden `zernio` de `tools/web.mjs`, entera en verde, con `mesa-servidor` y `portal-aislamiento`.
 - Los avisos (D-471, D-472), contra el proyecto de pruebas, un Zernio simulado y `push-falso` (nunca a Apple ni al real):
   `node tests/avisos-servidor.mjs` (necesita `web.mjs mesa pruebas`, `avisos pruebas`, `avisos-tarea pruebas si` y `avisos-zernio pruebas si`).
+  Sin red: `node tests/avisos-servidor.mjs --sin-red` (las órdenes, con un `.env` inventado) y `node tests/webpush.mjs` (el cifrado).
   Antes de cada PR que toque `servidor/mesa.sql`, `servidor/funciones/avisos.ts` o esas órdenes, entera en verde. La entrega de verdad, solo en
   el iPhone de Kevin con la Mesa publicada («Avisos» → «Probar aviso»).
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
@@ -163,6 +165,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   la real.
 - La clave nunca va a `mesa.js`, a Notion, a un commit ni al chat. No muestres ni copies `.env`.
 - La mesa nunca ve la clave: pide URLs firmadas a `tools/zernio.mjs` y sube las fotos con `MESA.startZernio`.
+- Las de los avisos (`AVISOS_PRUEBAS_…` y `AVISOS_REAL_…`: la pareja VAPID, la llave de la tarea y el secreto del aviso de Zernio) las crea
+  una sola vez `tools/web.mjs avisos` y las añade al final de `.env` (nunca cambia ni quita una línea; decisión de Kevin del 30/11/2026).
 - Las de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_REAL_TOKEN`, `SUPABASE_PRUEBAS_*`, `SUPABASE_*`) y las del buzón de los códigos (`SMTP_*`) viven igual, solo en `.env`; las lee
   `tools/web.mjs`. Solo la clave «publishable» puede ir en una página (está hecha para eso, con los permisos por fila). Solo claves
   nuevas (`sb_publishable_…`, `sb_secret_…`): las heredadas (anon, service_role) están apagadas y revocadas (D-280); `tools/web.mjs` no

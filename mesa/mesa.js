@@ -8979,6 +8979,8 @@ ${TK_FUENTES}
     if (!nuevo || nuevo.id !== o.id) return { error: 'no válido' };
     if (o.accion === 'devolver') return { nuevo };   // what was there comes back as it was: today's rules would lose it for good
     const v = o.v || {}, mal = cmpMal(c, k, { ...nuevo, enlace0: k === 'ent' && 'enlace' in v ? String(v.enlace || '') : '' }, o.accion === 'cambiar' ? x0 : null);
+    // a rule the item already broke before this change doesn't stop it (each field is its own operation: one would go, the other not)
+    if (mal && o.accion === 'cambiar' && mal === cmpMal(c, k, { ...x0, enlace0: '' }, x0)) return { nuevo };
     return mal ? { error: mal } : { nuevo };
   }
   const cmpRevisar = (id, o) => { const c = CAMP && CAMP.get(id); if (!c || c.borrado) return 'no existe'; return cmpPrepara(c, o || {}).error || ''; };

@@ -30618,6 +30618,10 @@
           ok((await xfAplica({ ...item('hito', { id: 'h-pv', accion: 'devolver', v: { id: 'h-pv', nombre: 'Preventa', d: -30 }, pos: 1, grupos: ['g-1'] }), visto: null })).ok, 'devolver la fecha');
           igual((await xfCamp(id)).grupos.find(g => g.id === 'g-1').hasta, 'h-pv', 'el grupo no vuelve a acabar en la fecha devuelta');
           ok((await xfAplica({ ...item('ent', { id: 'e000000000000009', accion: 'devolver', v: { id: 'e000000000000009', nombre: 'Sin fecha de antes', tipo: 'Otro', estado: 'pendiente' }, pos: 0 }), visto: null })).ok, 'devolver uno sin fecha (de antes de las reglas) se pierde');
+          ok((await xfCamp(id)).entregables.some(x => x.id === 'e000000000000009'), 'devuelto, no está');
+          // a rule it already broke doesn't stop changing another field (segunda ronda: guardado a medias)
+          ok((await xfAplica({ ...item('ent', { id: 'e000000000000009', accion: 'cambiar', v: { nombre: 'Sin fecha, renombrado' } }), visto: { nombre: 'Sin fecha de antes' } })).ok, 'cambiar el nombre de uno sin fecha');
+          igual((await xfCamp(id)).entregables.find(x => x.id === 'e000000000000009').nombre, 'Sin fecha, renombrado', 'su nombre');
           // what the iPhone's sheets edit, from campanas.js (D-423): each item as kept, its date in words and the labels
           const ed = await M.campanasUI.movil.editar(id);
           igual([ed.anclaNombre, ed.ent.find(x => x.id === ent).cuandoTxt, ed.hito.find(x => x.id === 'h-ap').ancla, ed.estados.acc.si, ed.estados.cre.confirmado, ed.tipos.length], ['Apertura', 'D+6 · dom 7 feb', true, 'Sí', 'Confirmado', 8], 'lo que editan sus hojas');
@@ -30836,12 +30840,20 @@
           const lo = await hasta(() => W.document.querySelector('#movil .mv-clo.ok'), 6000, 'la línea de cobrada'); ok(lo.tagName === 'DIV' && !lo.dataset.a, 'al día, la línea se toca y abre una hoja vacía');
           const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
           await hasta(async () => (await M._in.idbGet('cobros', 'xf12c1')).cobrada === '', 15000, '«Deshacer» no la devolvió');
+          // paid on the Mac another day while its sheet was open: «ya», and no «Deshacer» (it would undo the Mac's; segunda ronda)
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso(); await espera(300);
+          clicCara('#movil .mv-clo.tarde'); const h2 = await hojaCara('[data-cb]', 'la hoja otra vez');
+          const rc = await M._in.idbGet('cobros', 'xf12c1'); C.sv.escribirMac('cobros', 'xf12c1', { ...rc, cobrada: '2027-01-08', at: new W.Date().toISOString() });
+          h2.querySelector('[data-cb]').click();
+          await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, '«Guardado» sin choque');
+          await espera(300); ok(!W.document.querySelector('#movil .toast.on .mv-tacc') && !W.document.querySelector('#movil .hoja [data-r="mio"]'), 'lo ya cobrado en el Mac deja «Deshacer» o un choque');
+          igual((await M._in.idbGet('cobros', 'xf12c1')).cobrada, '2027-01-08', 'pisó el día del Mac');
         } finally { await C.fin(); }
       });
     } finally { await epFin().catch(() => null); await cnFin(); }
   });
 
-  prueba('XF13', 'Crear una sesión o una reunión y marcar una entrega desde el iPhone (D-425, D-426): «Nuevo» de un esporádico con Sesión y Reunión, y «Nuevo» de Tareas eligiendo su cliente (sin cliente, lo dice); la crea el núcleo, de su cliente y oculta al cliente; la casilla de una entrega de «Solo contenido» la entrega, con «Deshacer»', async () => {
+  prueba('XF13', 'Crear una sesión o una reunión y marcar una entrega desde el iPhone (D-425, D-426): «Nuevo» de un esporádico con Sesión y Reunión, y «Nuevo» de Tareas eligiendo su cliente (sin cliente, lo dice); la crea el núcleo, de su cliente (una sesión la ve su cliente; una reunión nace oculta, como en el Mac); la casilla de una entrega de «Solo contenido» la entrega, con «Deshacer»', async () => {
     try {
       const { key } = await mvCmp();
       await epListo(); const { e } = await epCliente('xf13esp', 'Taller XF13', { sinCobro: true }); paginaCerrada();

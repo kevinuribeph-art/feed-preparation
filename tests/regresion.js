@@ -30515,6 +30515,43 @@
     } finally { if (antes === undefined) delete raiz.dataset.theme; else raiz.dataset.theme = antes; }
   });
 
+  // ---------- lote 6 de «Cambios Mesa 5.0»: el iPhone (D-423 a D-428) ----------
+  prueba('XF9', 'Los iconos de «Nuevo» de un esporádico en el iPhone, a su tamaño (D-428; fallo de D-386: el SVG sin su caja llenaba la fila y la hoja no cabía)', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00'); const key = M.status().key;
+    try {
+      await epListo(); const { e } = await epCliente('xf9esp', 'Taller XF9'); paginaCerrada();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-19T10:00:00+01:00'); await M.movil.releer(); await irMovil('#esp/' + e.id, '#movil [data-a="espnuevo"]');
+          clicCara('#movil [data-a="espnuevo"]'); const h = await hojaCara('[data-en="tarea"]', 'la hoja de «Nuevo»');
+          const ics = [...h.querySelectorAll('.estado-op svg')]; ok(ics.length >= 2, 'la hoja sin iconos');
+          for (const s of ics) { const r = s.getBoundingClientRect(); ok(r.width > 0 && r.width <= 24 && r.height <= 24, `un icono de ${Math.round(r.width)} × ${Math.round(r.height)} px`); }
+          for (const b of h.querySelectorAll('.estado-op')) ok(b.getBoundingClientRect().height <= 60, 'una opción de ' + Math.round(b.getBoundingClientRect().height) + ' px de alto');
+        } finally { await C.fin(); }
+      });
+    } finally { await epFin(); }
+  });
+
+  prueba('XF10', '«Eliminar» al deslizar una fila del iPhone, en terracota y no en rojo (D-427, sustituye en parte D-388: el rojo, solo para lo que va tarde)', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), r = { id: 'tkxf10tarea0001', tipo: 'tarea', txt: 'Tarea XF10', fecha: M._in.hoy(), creada: ahora, at: ahora };
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(r, r.id));
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        await M.movil.releer(); await irMovil('#tareas', '#movil .mv-dzw[data-dz="tkxf10tarea0001"]');
+        const b = W.document.querySelector('#movil .mv-dzw[data-dz="tkxf10tarea0001"] [data-a="dzelim"]'); ok(b, 'sin «Eliminar»');
+        const col = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+        const fondo = W.getComputedStyle(b).backgroundColor;
+        igual(fondo, col('--acc'), '«Eliminar» no va en terracota');
+        ok(fondo !== col('--red-fijo') && fondo !== col('--red'), '«Eliminar» sigue en rojo');
+        igual(W.getComputedStyle(b).color, col('--on-acc'), 'el texto de «Eliminar» no va sobre el terracota');
+      } finally { await C.fin(); }
+    });
+    await sinTareas();
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

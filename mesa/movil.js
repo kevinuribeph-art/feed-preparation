@@ -819,7 +819,7 @@
 #movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
 #movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
 #movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active{filter:brightness(.9)}
-#movil .mv-dzb.roja{background:var(--red-fijo);color:var(--on-acc)}
+#movil .mv-dzb.elim{background:var(--acc);color:var(--on-acc)}   /* «Eliminar», en terracota: el rojo, solo para lo que va tarde (D-427) */
 #movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}:root[data-theme="dark"] #movil .mv-dzb.gris,#movil[data-theme="dark"] .mv-dzb.gris{background:var(--bg-3);color:var(--ink)}
 #movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw::before,#movil .mv-dzw+.mv-dzw::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#movil .mv-dzw>.tarea,#movil .mv-dzw>.mv-dza{transition:none}#movil .mv-dzw.dz-sale{transition:opacity var(--d2) var(--ease)}}
@@ -1620,7 +1620,7 @@
   const DZ = { abierta: null, gesto: false, tragar: 0 }, DZ_B = 88;   // el ancho de cada botón
   function dzFila(x, nota, titulo, fila) {
     const b = (a, cls, i, t) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" data-id="${esc(x.id)}" aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
-    const bs = nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'roja', 'basura', 'Eliminar') : b('dzelim', 'roja', 'basura', 'Eliminar');
+    const bs = nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar') : b('dzelim', 'elim', 'basura', 'Eliminar');
     return `<div class="mv-dzw" data-dz="${esc(x.id)}">${fila}<div class="mv-dza" aria-hidden="true">${bs}</div></div>`;
   }
   const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
@@ -2135,7 +2135,7 @@
   // «+ Nuevo» de un esporádico (D-386): una tarea o una nota suya, como «Nueva tarea» de Tareas (la misma operación, con su cliente)
   C.espnuevo = () => {
     const v = L.esp; if (!v || v.falta || sinRed()) return;
-    const op = (k, i, t) => `<button type="button" class="estado-op" data-en="${k}">${ic(i)}<span style="flex:1">${t}</span></button>`;
+    const op = (k, i, t) => `<button type="button" class="estado-op" data-en="${k}"><span class="mv-ico">${ic(i)}</span><span style="flex:1">${t}</span></button>`;   // its icon in its box (D-428: without it, the SVG filled the row)
     const h = hoja(`<h2>Nuevo</h2><p class="ex">${esc(v.nombre)}</p><div class="estados">${op('tarea', 'tareas', 'Tarea')}${op('nota', 'nota', 'Nota')}</div><div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-en="no">Cancelar</button></div></div>`, { etiqueta: 'Nuevo' });
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-en]'); if (!b) return; if (b.dataset.en === 'no') return cerrarHojas();
       const tipo = b.dataset.en === 'nota' ? 'nota' : 'tarea', cli = v.id;

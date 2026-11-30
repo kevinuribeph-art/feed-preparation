@@ -31951,6 +31951,41 @@
     } finally { await cnFin(); }
   });
 
+  prueba('YC8', 'Una pregunta vacía se abre lista para escribir (D-464): en el iPhone, tocarla abre su hoja con el cursor en su respuesta en el mismo toque (iOS solo saca el teclado así) y ahí se queda; con respuesta, como hoy (el foco en su título), aunque no esté marcada; igual desde la página de una campaña y desde su hoja «Brief»', async () => {
+    try {
+      const { id, reu, key } = await mvCmp();
+      await M.personal._p.cambiar(reu.id, x => { const a = x.sesion.apartados.find(y => y.id === 'preguntas'); a.grupos[1].items.push({ id: 'qyc8', p: '¿Hay música?', r: 'Un DJ', hecha: false }); return x; });
+      // a toque as iOS gives it: the pointer down takes the focus off, then the click
+      const toque = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); if (W.document.activeElement && W.document.activeElement.blur) W.document.activeElement.blur(); el.click(); };
+      const foco = () => { const a = W.document.activeElement; return a && a.matches && a.matches('#movil .hoja [data-sc]') ? 'respuesta' : a && a.matches && a.matches('#movil .hoja h2') ? 'titulo' : a ? a.tagName : 'nada'; };
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          // its meeting's page
+          await irMovil('#ses/' + reu.id, '#movil .mv-sap-b');
+          const ap = [...W.document.querySelectorAll('#movil [data-a="sesap"]')].find(x => /Preguntas/.test(x.textContent)); if (ap.getAttribute('aria-expanded') !== 'true') { ap.click(); await espera(150); }
+          toque(W.document.querySelector('#movil [data-a="sespq"][data-q="qmv2"]'));
+          igual(foco(), 'respuesta', 'una vacía, en el mismo toque');
+          await espera(400); igual(foco(), 'respuesta', 'el cursor no se queda en la respuesta');
+          const f = W.document.querySelector('#movil .hoja [data-sc]'); ok(f.isContentEditable && f.hasAttribute('data-foco'), 'su respuesta no se escribe');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); vl.click(); await espera(450); if (W.document.querySelector('#movil .hoja.on')) { vl.click(); await espera(450); } }
+          ok(!W.document.querySelector('#movil .hoja.on'), 'no se cerró');
+          toque(W.document.querySelector('#movil [data-a="sespq"][data-q="qyc8"]')); await espera(400);
+          igual(foco(), 'titulo', 'una con respuesta, sin marcar, se abre como hoy');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); vl.click(); await espera(450); }
+          // the campaign's page and its sheet «Brief»
+          await irMovil('#cmp/' + id, '#movil [data-a="cmppq"][data-q="qmv3"]');
+          toque(W.document.querySelector('#movil [data-a="cmppq"][data-q="qmv3"]')); igual(foco(), 'respuesta', 'desde la página de la campaña');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); vl.click(); await espera(450); }
+          clicCara('#movil [data-a="cmpmas"][data-k="brief"]'); await hojaCara('.mv-bfg', 'la hoja «Brief»');
+          toque(W.document.querySelector('#movil .hoja [data-a="cmppq"][data-q="qmv2"]')); igual(foco(), 'respuesta', 'desde su hoja «Brief»');
+          await espera(300); igual(foco(), 'respuesta', 'desde el brief, el cursor se va');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

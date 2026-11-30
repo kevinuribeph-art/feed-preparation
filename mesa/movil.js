@@ -2255,13 +2255,17 @@
   // a question (D-383): its circle marks or unmarks it; a tap on it writes its answer, in a sheet as a text section's
   const pqDe = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap), g = a && (a.grupos || []).find(x => x.id === b.dataset.g), i = g && g.items.find(x => x.id === b.dataset.q); return i ? { v, a, g, i } : null; };
   C.sespqk = b => { const o = pqDe(b); if (!o) return; const on = b.getAttribute('aria-pressed') === 'true'; guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, hecha: !on }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); };
-  C.sespq = b => { const o = pqDe(b); if (!o) return; hojaCampo(o.i.p || 'Pregunta', o.i.r, true, t => { cerrarHojas(true); if (t !== o.i.r) guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, r: t }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); return ''; }); };
+  C.sespq = b => { const o = pqDe(b); if (!o) return; hojaCampo(o.i.p || 'Pregunta', o.i.r, true, t => { cerrarHojas(true); if (t !== o.i.r) guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, r: t }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); return ''; }, undefined, !String(o.i.r || '').trim()); };   // empty: ready to write (D-464)
   C.sesap = b => { const k = b.dataset.ap; if (SES.abiertos.has(k)) SES.abiertos.delete(k); else SES.abiertos.add(k); pintar(); };
   C.sesmat = b => { const v = L.ses; if (!v) return; const a = v.apartados.find(x => x.id === b.dataset.ap), c = a && a.material.familias.flatMap(f => f.cosas).find(x => x.id === b.dataset.m); if (!c) return; const pend = sesCurso('sesMaterial', o => o.ap === a.id && o.m === c.id), ahora = pend ? pend.valor.hecho : c.hecha; guardar({ slot: v.id, campo: 'sesMaterial', valor: { ap: a.id, m: c.id, hecho: !ahora }, visto: { hecho: c.hecha }, nombre: v.nombre, etq: c.nombre }); };
   // una hoja con un campo y «Guardar» (el nombre o el texto de un apartado)
-  function hojaCampo(t, valor, multi, alGuardar, ex) {   // ex: what goes under the title (the session's name, else)
+  function hojaCampo(t, valor, multi, alGuardar, ex, escribir) {   // ex: what goes under the title (the session's name, else)
     const h = hoja(`<h2>${esc(t)}</h2><p class="ex">${esc(ex != null ? ex : (L.ses || {}).nombre || '')}</p>${multi ? `${campoEd('sc', valor, t, '', false, 'data-sc')}<p class="ex" style="margin-top:8px">Escribe «/» para una lista, una casilla o un separador.</p>` : `<input type="text" data-sc aria-label="${esc(t)}" value="${esc(valor)}">`}<p class="resp-err" data-sc-err hidden></p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-sc-a="no">Cancelar</button><button type="button" class="btn pri" data-sc-a="si">Guardar</button></div></div>`, { etiqueta: t, grande: multi, cambios: () => { const i = h.querySelector('[data-sc]'); return !!i && valorDe(i) !== valor; } });
     if (multi) encenderEd(h.querySelector('.mv-ced[data-sc]'), {});   // con las marcas y el menú «/» del ordenador (D-286)
+    // escribir (D-464): ready to write, the cursor in it and the keyboard up. iOS raises the keyboard only for a focus given in the
+    // same tap: here, at once (never in a later frame); the sheet's own frame keeps it there (data-foco), not on its title
+    const fc = escribir && h.querySelector('[data-sc]');
+    if (fc) { fc.setAttribute('data-foco', ''); try { fc.focus({ preventScroll: true }); if (fc.isContentEditable) { const r = D.createRange(), sl = W.getSelection(); r.selectNodeContents(fc); r.collapse(false); sl.removeAllRanges(); sl.addRange(r); } } catch (e) { /* */ } }
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-sc-a]'); if (!b) return; if (b.dataset.scA === 'no') return pedirCerrar(h); const err = alGuardar(valorDe(h.querySelector('[data-sc]'))); if (err) { const p = h.querySelector('[data-sc-err]'); p.hidden = false; p.textContent = err; } });
     return h;
   }
@@ -2279,7 +2283,7 @@
   // from its sheet «Brief», the answer's sheet goes over it and, once closed (saved or not), the brief comes back where it was (D-462)
   C.cmppq = b => {
     const o = pqDeCmp(b); if (!o || !o.i) return; const i = o.i, br = b.closest('.hoja[data-cmp-mas="brief"]'), y = br ? br.scrollTop : 0;
-    const h = hojaCampo(i.p || 'Pregunta', i.r, true, t => { cerrarHojas(true); if (t !== i.r) guardar({ slot: o.r.id, campo: 'sesPregunta', valor: { ap: i.ap, g: i.g, q: i.q, r: t }, visto: { r: i.r, hecha: i.hecha }, nombre: o.r.txt, etq: i.p }); return ''; }, i.gn);
+    const h = hojaCampo(i.p || 'Pregunta', i.r, true, t => { cerrarHojas(true); if (t !== i.r) guardar({ slot: o.r.id, campo: 'sesPregunta', valor: { ap: i.ap, g: i.g, q: i.q, r: t }, visto: { r: i.r, hecha: i.hecha }, nombre: o.r.txt, etq: i.p }); return ''; }, i.gn, !String(i.r || '').trim());   // empty: ready to write (D-464)
     if (br && h) h._alCerrar = () => setTimeout(() => volverBrief(y), 0);
   };
   function volverBrief(y) {

@@ -8157,8 +8157,9 @@ ${TK_FUENTES}
   const cambiosWeb = (s, B = S) => { const r = envDe(s, B); if (!r || !vivo(s)) return []; if (r.visible === false) return ['vuelve a verse']; const a = webFirma(s, B); return CAMBIOS_WEB.filter(([, f]) => f(a, r)).map(([l]) => l); };   // one sent cancelled and brought back: hidden in its web until the next send
   // web.js, after a send (what it sent) or reading the server (what was sent before the 4.54, as the server has it): written
   // here, in the journal like any store; never from the iPhone nor a paused tab
+  let webOp = 0;   // the iPhone eliminating a session (D-460): its web's print, with the Mesa taken, as the operation's own writes
   async function envPoner(recs) {
-    if (locked || MOVIL) return 0;
+    if (locked || (MOVIL && !webOp)) return 0;
     const L = (recs || []).filter(envRecValido); if (!L.length) return 0;
     estGen++;
     await tx('enviados', 'readwrite', st => L.forEach(r => st.put(r, r.cliente + '|' + r.slot)));
@@ -9147,7 +9148,27 @@ ${TK_FUENTES}
     const r = await M.sesiones.movil.crear(op.valor || {});
     return r && r.ok ? { ok: true, id: r.id, ...(r.ya ? { ya: true } : {}), avisos: [] } : { error: locked ? 'sin turno' : (r && r.error) || 'no se pudo crear' };
   }
-  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar] };
+  // a session or a meeting eliminated on the iPhone (D-460), in its own queue (mesa-movil-ops5): what «Eliminar sesión» does on the
+  // Mac (D-385, personal.js), and its web loses it at once (web.js), with the Mesa taken. No «Deshacer»: its question is the brake
+  async function citaEliminarVisto(op) {
+    const r = M.personal && M.personal.valor ? await M.personal.valor(op.slot) : null;
+    return r ? (r.tipo === 'sesion' ? { v: { existe: true } } : { error: 'solo una sesión o una reunión' }) : { v: null };
+  }
+  async function citaEliminarOperar(op) {
+    if (!M.personal || !M.personal.valor || !M.personal.borrar) return { error: 'sin tareas' };
+    const r = await M.personal.valor(op.slot);
+    if (!r) return { ok: true, ya: true, avisos: [] };   // gone already (the Mac): done
+    if (r.tipo !== 'sesion') return { error: 'solo una sesión o una reunión' };
+    if (!(await M.personal.borrar(op.slot))) return { error: locked ? 'sin turno' : 'no se pudo eliminar' };
+    let txt = r.sesion && r.sesion.clase === 'reunion' ? 'Reunión eliminada.' : 'Sesión eliminada.';
+    if (M.web && M.web.quitarSesion) {
+      webOp++;
+      try { const w = await M.web.quitarSesion(r); if (w && w.txt) txt += ' ' + w.txt; } catch (e) { txt += ' No se pudo quitar de su web: queda por enviar.'; }
+      finally { webOp--; }
+    }
+    return { ok: true, avisos: [txt] };
+  }
+  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar] };
   async function valorAsync(op) {
     if (op && NUEVAS6[op.campo]) return NUEVAS6[op.campo][0](op);   // lot 6 (D-423 to D-426)
     if (op && op.campo === 'campEnt') return campEntVisto(op);   // a campaign's deliverable done or not (D-394)
@@ -9288,7 +9309,7 @@ ${TK_FUENTES}
     if (op.campo === 'cmpDato') return cmpDatoFinal(op.valor || {});
     if (op.campo === 'cobCobrada') return (op.valor && op.valor.cobrada) && a && a.v && a.v.cobrada ? a.v : { cobrada: (op.valor && op.valor.cobrada) || '' };   // D-424: paid on the Mac another day, already done
     if (op.campo === 'entHecha') return (op.valor && op.valor.entregada) && a && a.v && a.v.entregada ? a.v : { entregada: (op.valor && op.valor.entregada) || '' };   // D-426
-    if (op.campo === 'tareaEliminar') return null;   // gone already: done (D-388)
+    if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar') return null;   // gone already: done (D-388, D-460)
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';
     if (op.campo === 'sesNombre') return String(op.valor ?? '').replace(/\s*\n\s*/g, ' ').trim();

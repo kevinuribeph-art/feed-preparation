@@ -1884,8 +1884,20 @@
     if (st.on) pintar();
     const que = r.tipo === 'nota' ? 'Nota eliminada.' : r.tipo === 'tarea' ? 'Tarea eliminada.' : esReunion(r) ? 'Reunión eliminada.' : 'Sesión eliminada.';
     if (M.web && M.web.tocado) M.web.tocado();
+    if (r.tipo === 'sesion') quitarLuego(id, antes);   // D-460
     I().toast(que, { action: 'Deshacer', ms: 6000, key: 'pp-eliminada', onAction: async () => { if (TK.has(id)) return; if (H.u[H.u.length - 1] === paso) await deshacer(false); else await hacer([{ id, despues: antes }]); if (st.on) pintar(); if (M.web && M.web.tocado) M.web.tocado(); } });
     return true;
+  }
+  // a session or a meeting eliminated goes from its web when its «Deshacer» runs out (D-460): not if it came back meanwhile, and only
+  // the last time it was eliminated counts. If it couldn't go, the notice and the indicator say why (it stays to send)
+  const QUITAR = new Map();
+  function quitarLuego(id, antes) {
+    const g = (QUITAR.get(id) || 0) + 1; QUITAR.set(id, g);
+    setTimeout(() => {
+      if (QUITAR.get(id) !== g) return; QUITAR.delete(id);
+      if (TK.has(id) || !M.web || !M.web.quitarSesion) return;
+      M.web.quitarSesion(antes).then(w => { if (w && w.ok === false) I().toast(w.txt, { error: true, queda: true, ms: 8000 }); }).catch(() => null);
+    }, (M.cfg && M.cfg.quitarMs) || 6000);   // as long as its «Deshacer» (the battery shortens it)
   }
   const notaHecha = (id, v) => cambiar(id, x => { if (x.tipo !== 'nota') return null; if (v) x.hecha = ahoraISO(); else delete x.hecha; return x; }).then(r => { pintar(); if (M.web && M.web.tocado) M.web.tocado(); return r; });   // D-385
   // a task's hour chosen in its date's calendar (D-384): «Nueva tarea» keeps it; the card saves it if the task has a date (one

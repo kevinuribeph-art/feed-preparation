@@ -74,6 +74,7 @@
   const DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], DL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const MES = () => X().MONTHS;
   const cap1 = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+  const minus1 = t => t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
   const dow = d => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay();
   const addD = (d, n) => { const t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)); return t.toISOString().slice(0, 10); };
   const hoy = () => X().hoy();
@@ -453,6 +454,12 @@
 #movil .hoja [data-ed-mas] svg{width:18px;height:18px}
 #movil .mv-ses-h{display:flex;align-items:flex-start;gap:8px;padding:14px 6px 0 var(--pad)}
 #movil .mv-ses-h h1{flex:1;min-width:0;margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.12;overflow-wrap:anywhere}
+#movil .grupo.mv-selim-g{margin-top:28px;margin-bottom:8px}
+#movil .grupo.mv-selim-g .campo.mv-selim{justify-content:center;padding:0 14px;color:var(--acc-ink);font-size:17px;font-weight:600}
+#movil .grupo.mv-selim-g .campo.mv-selim:disabled{color:var(--mute)}
+#movil .hoja .mv-conf-t{text-align:center;margin-top:8px}
+#movil .hoja .ex.mv-conf-x{text-align:center;margin:6px 8px 18px}
+#movil .botones.mv-conf{grid-template-columns:minmax(0,1fr)}
 #movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500;flex:none}
 #movil .mv-ses-sub{display:flex;align-items:center;gap:8px;padding:8px var(--pad) 0;color:var(--mute);font-size:15px}
 #movil .mv-ses-sub .ty svg{width:14px;height:14px;margin-right:4px}
@@ -1152,11 +1159,13 @@
     try { L.lin[k] = CMPV() ? await CMPV().lineas(cli, { enMarcha }) : []; } catch (e) { L.lin[k] = []; }
   }
   const lineasDe = (cli, enMarcha) => L.lin[cli + (enMarcha ? '|m' : '')] || [];
-  async function leerSes(id) {   // una sesión entera (D-275): la vista sale de sesiones.js
+  async function leerSes(id, entra) {   // una sesión entera (D-275): la vista sale de sesiones.js
     if (!(M.sesiones && M.sesiones.movil)) { L.ses = null; L.error.ses = 'No se pudo leer la sesión: recarga la Mesa.'; return; }
     try { const v = await M.sesiones.movil.vista(id); L.ses = v || { id, falta: true }; L.error.ses = ''; }
     catch (e) { L.ses = null; L.error.ses = 'No se pudo leer la sesión.'; }
+    if (entra && L.ses && !L.ses.falta && M.web && M.web.enSuWeb) M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null);   // for its question (D-460): read each time its page opens, never written
   }
+  const SES_WEB = new Map();   // a session's id → the clients whose web has it now (read from the server when its page opens)
   // lo que dijo el cliente (D-244, R2): solo leer. Cada lectura lleva su número y su tablero: la que llega tarde, o la de otro
   // tablero, no se pinta ni se marca leída (en una colab las publicaciones de los dos clientes tienen el mismo id). Se relee al
   // abrir cada publicación y al volver al mes (D-365); sin red, lo de antes se queda y lo dice
@@ -1230,7 +1239,7 @@
     let html = top({ extra: pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
     html += `<div class="cifras c5" role="group" aria-label="Avisos">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
-    const por = c => R.items.filter(x => x.cat === c);
+    const por = c => R.items.filter(x => x.cat === c && !(x.k && citaFuera(x.k.id)));
     let alguno = false;
     for (const [k, t] of GRUPOS) {
       if (FILTRO && FILTRO !== k && !(k === 'hoy' && FILTRO === 'man')) continue;
@@ -1296,7 +1305,7 @@
     if (v.falta) return top(vol) + `<main class="main" id="contenido">${vacio('Este cliente ya no está', 'Se borró o pasó a mensual en el escritorio.')}</main>` + tabs('clientes');
     const sec = (t, n, cuerpo, extra) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2>${extra || ''}</div>${cuerpo}</section>`;
     const cita = k => fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: k.tramo ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + k.tramo) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha' });
-    const grupo = (t, l) => l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : '';
+    const grupo = (t, l0) => { const l = l0.filter(k => !citaFuera(k.id)); return l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : ''; };
     const ag = v.agenda, nCitas = ag.proximas.length + ag.sinFecha.length + ag.pasadas.length;
     const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
     let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>${lineasHTML(lineasDe(v.id))}`;
@@ -1336,7 +1345,8 @@
     const anio = m => m.slice(0, 4) === v.hoy.slice(0, 4) ? '' : ' ' + m.slice(0, 4);
     let html = top(volverMes()) + `<main class="main" id="contenido"><div class="titulo"><h1>${esc(v.nombre)}</h1><p>${esc(v.linea)}</p></div>${lineasHTML(lineasDe(v.client))}`;
     html += sec('Entregas', v.pendientes.length, v.pendientes.length ? `<div class="lista">${v.pendientes.map(ent).join('')}</div>` : vacio('Nada pendiente', 'Las entregas se apuntan en el escritorio.'));
-    if (v.sesiones.proximas.length) html += sec('Sesiones', v.sesiones.proximas.length, `<div class="lista">${v.sesiones.proximas.map(ses).join('')}</div>`);
+    const sesP = v.sesiones.proximas.filter(t => !citaFuera(t.id));
+    if (sesP.length) html += sec('Sesiones', sesP.length, `<div class="lista">${sesP.map(ses).join('')}</div>`);
     for (const g of v.entregadas) html += sec(mesNombre(g.m) + anio(g.m), 0, `<div class="lista">${g.l.map(ent).join('')}</div>`);
     return html + '</main>' + tabs('clientes');
   }
@@ -1419,7 +1429,7 @@
     const pn = cmpCurso(v.id, 'cmpDato', o => o.k === 'nombre');   // its name, as it is being saved (D-423)
     let html = top(volverCmp(v)) + `<main class="main" id="contenido"><div class="titulo"><h1><span class="mv-ctit" data-a="cmpnom" role="button" tabindex="0" aria-label="${esc((pn ? pn.valor.v : v.nombre) + ': nombre y objetivo')}">${esc(pn ? pn.valor.v : v.nombre)}${pn ? ' ' + GIRA : ''}</span></h1><p>${esc(v.tramo)}${v.faltaTxt ? ` · <span class="${v.acc ? 'acc' : ''}">${esc(v.faltaTxt)}</span>` : ''}</p></div>`;
     // Fechas
-    const fp = v.fechas.proximas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id))), fv = fp.slice(0, N_CMP.fechas), masF = [fp.length > fv.length ? `${fp.length - fv.length} más` : '', v.fechas.pasadas.length ? plural(v.fechas.pasadas.length, 'pasada', 'pasadas') : ''].filter(Boolean).join(' · ');
+    const fp = v.fechas.proximas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id))), fv = fp.slice(0, N_CMP.fechas), masF = [fp.length > fv.length ? `${fp.length - fv.length} más` : '', v.fechas.pasadas.length ? plural(v.fechas.pasadas.length, 'pasada', 'pasadas') : ''].filter(Boolean).join(' · ');
     const nH = cmpNuevas(v, 'hito');
     html += secCmp('Fechas', '', false, fp.length || v.fechas.pasadas.length || nH ? `<div class="lista mv-cf"><div class="mv-cf-hoy"><b>Hoy</b>${v.hoyRel ? `<span class="num">${esc(v.hoyRel)}</span>` : ''}<i aria-hidden="true"></i></div>${fv.map(x => fechaCmp(x)).join('')}${nH}${fv.length || nH ? '' : '<p class="mv-ci">Nada por delante.</p>'}${masCmp('fechas', masF)}</div>` : vacio('Sin fechas', ''), { mas: cmpMasB('hito', 'Fechas') });
     // Entregables
@@ -1776,7 +1786,8 @@
     if (w) dzAbrir(w, true);
   }
   // lo que se está guardando ya se ve donde va: eliminada, fuera; hecha o devuelta, en su lista (D-388)
-  const dzFuera = x => !enCurso(null, x.id, 'tareaEliminar');
+  const citaFuera = id => !!enCurso(null, id, 'citaEliminar');   // a session or a meeting being eliminated: already gone from its lists (D-460)
+  const dzFuera = x => !enCurso(null, x.id, 'tareaEliminar') && !citaFuera(x.id);
   function notasConOps(ns, nh) {
     const pasa = (x, v) => { const o = enCurso(null, x.id, 'notaHecha'); return !!o && !!(o.valor && o.valor.hecha) === v; };
     return [[...ns.filter(x => !pasa(x, true)), ...nh.filter(x => pasa(x, false))].filter(dzFuera), [...nh.filter(x => !pasa(x, false)), ...ns.filter(x => pasa(x, true))].filter(dzFuera)];
@@ -1822,7 +1833,7 @@
     } else if (r.p === 'hoy' && !L.hoy && !L.error.hoy) { dibujar(pantHoy()); await leerHoy(); if (n !== pintando) return; }
     else if (r.p === 'clientes' && !L.clientes && !L.error.clientes) { dibujar(pantClientes()); await leerClientes(); if (n !== pintando) return; }
     else if (r.p === 'tareas' && !L.tareas && !L.error.tareas) { dibujar(pantTareas()); await leerTareas(); if (n !== pintando) return; }
-    else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a); if (n !== pintando) return; }
+    else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a, true); if (n !== pintando) return; }
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
     else if (r.p === 'cmp' && (entraCmp || !L.cmp || L.cmp.id !== r.a)) { dibujar(pantCmp()); await leerCmp(r.a); if (n !== pintando) return; }
     else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
@@ -2191,7 +2202,25 @@
       </div>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}
       ${v.apartados.map(apHTML).join('')}
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}
+      <div class="grupo mv-selim-g"><button type="button" class="campo mv-selim" data-a="seselim"${dis}>${v.clase === 'Reunión' ? 'Eliminar reunión' : 'Eliminar sesión'}</button></div>
     </main>`;
+  };
+  // eliminate it (D-460): its question is the brake (no «Deshacer» after it); what «Eliminar sesión» does on the Mac, and its web loses
+  // it at once, both in the core (citaEliminar). The line about its web, only if its web has it (read when its page opened)
+  C.seselim = () => {
+    const v = L.ses; if (!v || v.falta || sinRed()) return;
+    const reu = v.clase === 'Reunión', nop = sesCurso('sesNombre'), nombre = nop ? nop.valor : v.nombre, iop = sesCurso('sesInicio'), ini = iop ? iop.valor : { fecha: v.fecha, hora: v.hora };
+    const que = (reu ? 'Reunión' : 'Sesión') + (ini.fecha ? ' del ' + minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : ' sin fecha');
+    const webTxt = l => (l && l.length ? `Se quita también de la web de ${X().listaY(l.map(nombreCli))}.` : '');
+    const h = hoja(`<h2 class="mv-conf-t">¿Eliminar «${esc(nombre)}»?</h2><p class="ex mv-conf-x">${esc(que)}. <span data-ses-web>${esc(webTxt(SES_WEB.get(v.id)))}</span>${SES_WEB.get(v.id) && SES_WEB.get(v.id).length ? ' ' : ''}No se puede deshacer.</p><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Eliminar</button><button type="button" class="btn sua" data-a2="no">No, dejarla</button></div>`, { etiqueta: reu ? 'Eliminar reunión' : 'Eliminar sesión' });
+    h.addEventListener('click', e => {
+      const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
+      if (b.dataset.a2 === 'no') return cerrarHojas();
+      cerrarHojas(true);
+      guardar({ slot: v.id, campo: 'citaEliminar', valor: {}, visto: { existe: true }, nombre });
+      atras(volverSes().destino);   // the page it came from, without it already (it is being eliminated)
+    });
+    if (!SES_WEB.has(v.id) && M.web && M.web.enSuWeb) M.web.enSuWeb(v.id).then(l => { if (!l) return; SES_WEB.set(v.id, l); const w = h.isConnected && h.querySelector('[data-ses-web]'); if (w && l.length) w.textContent = webTxt(l) + ' '; }).catch(() => null);   // not read yet
   };
   // a question (D-383): its circle marks or unmarks it; a tap on it writes its answer, in a sheet as a text section's
   const pqDe = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap), g = a && (a.grupos || []).find(x => x.id === b.dataset.g), i = g && g.items.find(x => x.id === b.dataset.q); return i ? { v, a, g, i } : null; };
@@ -2612,9 +2641,12 @@
   // los de la 4.72 (D-423 a D-426: la campaña, una factura cobrada, una entrega entregada, una sesión o reunión nueva), en una cuarta:
   // una 4.71, que lee las tres de antes, nunca los ve. Se miran los primeros (ninguno empieza por «camp», «ses» ni «tarea»)
   const K_OPS4 = 'mesa-movil-ops4', NUEVOS4 = /^(cmpItem|cmpDato|cobCobrada|entHecha|citaNueva)$/;
+  // los de la 4.76 (D-460: una sesión o una reunión eliminada), en una quinta: una 4.75, que lee las cuatro de antes, nunca los ve.
+  // Se miran los primeros: ninguno casa con las de antes (no empieza por «ses», «tarea» ni «camp»)
+  const K_OPS5 = 'mesa-movil-ops5', NUEVOS5 = /^citaEliminar$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = l => { const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l.filter(x => x.estado !== 'nueva').length; pintarChip(); };
+  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  const opsGuardar = l0 => { const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l0.filter(x => x.estado !== 'nueva').length; pintarChip(); };
   const opsQuitar = id => opsGuardar(opsLeer().filter(o => o.id !== id));
   const opsMarcar = (ids, estado) => opsGuardar(opsLeer().map(x => (ids.includes(x.id) ? { ...x, estado } : x)));
   opsGuardar(opsLeer().map(x => ({ ...x, estado: 'quedo' })));
@@ -2648,7 +2680,7 @@
     if (op.campo === 'cobCobrada') { const x = v || {}; return x.cobrada ? 'Cobrada el ' + corto(x.cobrada) : 'Sin cobrar'; }   // D-424
     if (op.campo === 'entHecha') { const x = v || {}; return x.entregada ? 'Entregada el ' + corto(x.entregada) : 'Sin entregar'; }   // D-426
     if (op.campo === 'citaNueva') return ((v && v.clase === 'reunion') ? 'Reunión' : 'Sesión') + (v && v.txt ? ': ' + v.txt : '');   // D-425
-    if (op.campo === 'tareaEliminar') return 'Eliminar';
+    if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar') return 'Eliminar';   // D-388, D-460
     if (op.campo === 'tareaDevolver') return 'Devolverla';
     if (op.campo === 'tareaNueva') return (v && v.tipo === 'nota' ? 'Nota: ' : 'Tarea: ') + ((v && v.txt) || '');
     if (op.campo === 'tareaTexto' || op.campo === 'tareaDetalles') return String(v || '').slice(0, 140) || 'Vacío';
@@ -2663,7 +2695,7 @@
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', citaNueva: 'Nueva' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', citaNueva: 'Nueva', citaEliminar: 'Eliminar' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha

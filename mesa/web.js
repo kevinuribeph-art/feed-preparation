@@ -343,7 +343,8 @@
       const F = listaDe(T, e.pubs, serv, sobran.filter(r => duenoDe(r) === T.key).map(r => r.pid), T !== B);
       // a page without months, one row as before; a board, its months'
       const ext = e.h && (T.contenido ? !(mesAlDia(T, e.h, url) && cliAlDia([e], url)) : !mesAlDia(T, e.h, url));
-      if (ext) F.push({ k: 'extra', html: `<li data-k="web|extra|${esc(T.key)}"><b>${T.esporadico ? 'Sus sesiones, tareas, notas o pagos' : T.contenido || !partes ? 'Sesiones, pagos o el porqué del mes' : 'Sesiones o el porqué del mes'}</b> <span class="vque">· cambiaron desde el envío</span></li>` });
+      const qm = ext ? [...QUITA.values()].find(q => q.clis.includes(T.client) && (T.contenido || T.esporadico || (X.boardMonths(T) || []).includes(q.mes))) : null;   // D-460
+      if (ext) F.push({ k: 'extra', html: `<li data-k="web|extra|${esc(T.key)}"><b>${T.esporadico ? 'Sus sesiones, tareas, notas o pagos' : T.contenido || !partes ? 'Sesiones, pagos o el porqué del mes' : 'Sesiones o el porqué del mes'}</b> <span class="vque">· ${qm ? esc(`no se pudo quitar «${qm.nombre}»: ${qm.porque}`) : 'cambiaron desde el envío'}</span></li>` });
       if (F.length) G.push({ key: T.key, titulo, filas: F });
     }
     return [...G, ...aparte];   // the months never sent, at the end, apart
@@ -500,6 +501,8 @@
   async function efectoOjo(cli, A) {
     const X = I(), Ts = await tablerosDe(cli); if (!Ts.length) return [];
     const tareas = (await X.idbAll('tareas')) || [], antes = tareas.map(t => (t && A.has(t.id) ? A.get(t.id) : t));
+    let fuera = false; for (const [id, a] of A) if (a && !tareas.some(t => t && t.id === id)) { antes.push(a); fuera = true; }   // eliminated since (D-460): as it was before
+    if (fuera) antes.sort((a, b) => (String(a && a.id) < String(b && b.id) ? -1 : 1));   // in its place, as the store gives them (its print counts the order)
     const L = [], L0 = [];
     for (const T of Ts) {
       const P = await paquete(T, { tareas, sinPubs: true }), P0 = await paquete(T, { tareas: antes, sinPubs: true });
@@ -580,7 +583,7 @@
   }
   // only what those eyes change: their sessions (upserted or taken away) and, of a sporadic client, its tasks and notes; then its print
   async function enviarOjo(x, c, url) {
-    const X = I(), cli = x.T.client, ce = encodeURIComponent(cli), q = s => `"${String(s).replace(/"/g, '')}"`;
+    const cli = x.T.client, ce = encodeURIComponent(cli), q = s => `"${String(s).replace(/"/g, '')}"`;
     const diff = (a, b) => { const m0 = new Map((b || []).map(r => [r.id, JSON.stringify(r)])), m1 = new Map((a || []).map(r => [r.id, JSON.stringify(r)])); return { sube: (a || []).filter(r => m1.get(r.id) !== m0.get(r.id)), quita: [...m0.keys()].filter(k => !m1.has(k)) }; };
     const s = diff(x.P.sesiones, x.P0.sesiones);
     if (s.sube.length) await c.insertar('sesiones', x.P.esporadico ? await sesionesWeb(s.sube, cli, subidor(c, cli)) : s.sube, { upsert: true, conflicto: 'cliente_id,id' });
@@ -590,12 +593,61 @@
       if (t.sube.length) await c.insertar('tareas_notas', t.sube, { upsert: true, conflicto: 'cliente_id,id' });
       if (t.quita.length) await c.borrar(`tareas_notas?cliente_id=eq.${ce}&id=in.(${t.quita.map(q).join(',')})`);
     }
-    // checked with the print of before (a 4.69 send): its web had all of it, and now has all of the new one, the client's part too
-    // (only if nothing of the client's part was sent after it: its card and payments are one, another month may have sent others)
+    await huellaTras(x, url);
+  }
+  // checked with the print of before (a 4.69 send): its web had all of it, and now has all of the new one, the client's part too
+  // (only if nothing of the client's part was sent after it: its card and payments are one, another month may have sent others)
+  async function huellaTras(x, url) {
+    const X = I(), cli = x.T.client;
     const rM = X.envHu ? X.envHu(cli, '@mes:' + x.T.key, url) : null, rC = recComb(x.T, url), rK = X.envHu ? X.envHu(cli, '@cli', url) : null;
     const otros = (Ts => Ts.filter(T => T.key !== x.T.key).map(T => recComb(T, url)).filter(Boolean))(x.todos || []);
     const entera = !(rM && (!rC || rM.at >= rC.at)) && !!rC && !(rK && rK.at > rC.at) && !otros.some(r => r.at > rC.at), at = new Date().toISOString();
     if (X.envHuPoner) await X.envHuPoner(cli, url, [['@mes:' + x.T.key, x.h.mes], ...(entera ? [[x.T.key, x.h.comb], ['@cli', x.h.cli]] : [])], at).catch(() => 0);   // what was sent stays sent if this browser can't write it
+  }
+
+  // ---------- A session or a meeting eliminated (D-460) ----------
+  // Its web loses it at once: on the iPhone in its own operation (citaEliminar, with the Mesa taken), on the Mac when its «Deshacer»
+  // runs out. Only that session goes (its rows on the server, of every client that has it), nothing else of what was sent; what the
+  // client commented in it stays on the server (comentarios_sesion has no key to it nor a right to delete). Its print is put up to
+  // date only where its month was up to date before it: else that month stays to send, as it was. Never in «Vista cliente», never
+  // without the turn; if it fails, the indicator says why (QUITA, in this tab) and it stays to send.
+  const QUITA = new Map();   // session id → { clis, mes, nombre, porque }: what couldn't go
+  const quitaNo = (antes, porque) => { const sid = antes.id; QUITA.set(sid, { clis: clisDe(antes), mes: String(antes.fecha || '').slice(0, 7), nombre: String(antes.txt || ''), porque }); if (!MOVIL) pedirRepaso(); return porque; };
+  async function quitarSesion(antes) {
+    const X = I(), c = sb(), sid = antes && antes.id;
+    if (!sid || antes.tipo !== 'sesion' || !X) return null;
+    const clis = clisDe(antes); if (!clis.length) return null;
+    if (X.envLeer) await X.envLeer().catch(() => null);   // what was sent, as it is stored now (the cloud may have brought more)
+    const url = c ? c._url : '', nom = l => (X.listaY ? X.listaY(l.map(nombreCli)) : l.map(nombreCli).join(', '));
+    // the clients whose web was ever sent (from what this Mesa keeps): one never sent has nothing to lose
+    const enviados = []; for (const cli of clis) { try { const Ts = await tablerosDe(cli); if (Ts.length && yaEnviado(cli, Ts, url)) enviados.push(cli); } catch (e) { enviados.push(cli); } }
+    if (!enviados.length) return null;
+    const no = porque => ({ ok: false, clis: enviados, porque: quitaNo(antes, porque), txt: `No se pudo quitar de la web de ${nom(enviados)}: ${porque}. Queda por enviar.` });
+    if (!c || !c.usuario()) return no('no has entrado en su web');
+    if (X.locked) return no('la Mesa está en otro aparato');
+    if (!MOVIL && X.root().classList.contains('client')) return no('estás en «Vista cliente»');
+    try { if (!(await esDueno(c))) return no('has entrado con otra cuenta'); } catch (e) { return no('no se pudo comprobar la cuenta'); }
+    for (let i = 0; st.enviando && i < 120; i++) await new Promise(r => setTimeout(r, 500));   // a send in flight first (it may carry it)
+    let rows;
+    try { rows = await c.leer(`sesiones?select=cliente_id&id=eq.${encodeURIComponent(sid)}`); } catch (e) { return no('no se pudo leer su web'); }
+    const tiene = [...new Set((rows || []).map(r => r && r.cliente_id).filter(Boolean))];
+    if (tiene.length) {
+      try { await c.borrar(`sesiones?id=eq.${encodeURIComponent(sid)}&cliente_id=in.(${tiene.map(x => `"${String(x).replace(/"/g, '')}"`).join(',')})`); }
+      catch (e) { return no(String((e && e.message) || e) || 'su web no contestó'); }
+    }
+    QUITA.delete(sid);
+    // its prints, where its month was up to date before it (what was sent of it is now what there is)
+    const A = new Map([[sid, antes]]);
+    for (const cli of [...new Set([...tiene, ...clis])]) {
+      try { const ef = await efectoOjo(cli, A); for (const x of ef) if (mesAlDia(x.T, x.h0, url)) await huellaTras(x, url); } catch (e) { /* not counted: its month stays to send */ }
+    }
+    if (!MOVIL) pedirRepaso();
+    return tiene.length ? { ok: true, clis: tiene, txt: `Se quitó de la web de ${nom(tiene)}.` } : { ok: true, clis: [], txt: '' };
+  }
+  // the clients whose web has this session now (read from the server), for the iPhone's question (D-460); null, not known
+  async function enSuWeb(sid) {
+    const c = sb(); if (!c || !c.usuario() || !sid) return null;
+    try { if (!(await esDueno(c))) return null; const r = await c.leer(`sesiones?select=cliente_id&id=eq.${encodeURIComponent(sid)}`); return [...new Set((r || []).map(x => x && x.cliente_id).filter(Boolean))]; } catch (e) { return null; }
   }
 
   // ---------- Enviar ----------
@@ -1211,8 +1263,9 @@
     repasar: () => { olvidar(); return repaso(true); },
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
-    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); } },
-    ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
+    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA },
+    ojo: (id, antes) => ojo(id, antes),
+    quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)   // an eye opened or closed (sesiones.js, personal.js; D-420)
     _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); clearTimeout(OJO.t); },
   };
   if (!document.documentElement.hasAttribute('data-movil')) listo().then(() => {   // the iPhone (D-267): no start of its own; it only reads and replies

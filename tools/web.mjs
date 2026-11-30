@@ -104,6 +104,8 @@ function leerEnv() {
   return ENV;
 }
 export const clave = n => (process.env[n] || leerEnv()[n] || '').trim();
+// Leer .env otra vez (lo que otra orden acaba de guardar en él, p. ej. las claves de `avisos`): para las pruebas. No devuelve nada.
+export function releerEnv() { ENV = null; ENV_RUTA = null; leerEnv(); }
 
 const SECRETOS = () => ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_REAL_TOKEN', 'SUPABASE_PRUEBAS_SECRETA', 'SUPABASE_SECRETA', 'SMTP_CLAVE', 'ZERNIO_API_KEY', 'ZERNIO_PRUEBAS_CLAVE',
   ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`))].map(clave).filter(Boolean);
@@ -538,8 +540,9 @@ const ORDENES = {
     const base = cual === 'real' ? AVISOS_BASE_REAL : (valor('--base') || AVISOS_BASE_PRUEBAS);
     if (!/^(https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[^\s#?"'<>]*|http:\/\/(127\.0\.0\.1|localhost):\d+\/[^\s#?"'<>]*)$/.test(base))
       throw new Fallo('--base: la dirección de movil.html, https (o http en 127.0.0.1 / localhost), sin # ni ?');
+    const k0 = clavesAvisos(cual, false);   // una pareja VAPID a medias en .env se ve aquí, antes de pedir nada
     if (cual === 'real' && !op.includes('--si')) {
-      const k = clavesAvisos(cual, false);
+      const k = k0;
       return { proyecto: P.ref, haria: [
         'comprobar que el real tiene mesa.sql con el esquema 7 y no tiene mesa.avisos_pruebas',
         k.faltan.length ? `crear y guardar en .env ${k.faltan.join(', ')} (una sola vez)` : 'usar las claves de .env (ya están todas)',
@@ -605,10 +608,10 @@ const ORDENES = {
     if (!r.ok) throw new Fallo(`la tarea no entró (${r.status}): ${r.text}`);
     // Cómo quedó: solo nombres (nunca un valor de Vault).
     const [x] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
-      (select count(*) from vault.secrets where name in ('mesa_avisos_url', 'mesa_avisos_tic'))::int as secretos`);
+      (select count(*) from vault.secrets where name in ('mesa_avisos_url', 'mesa_avisos_tic'))::int as en_vault`);   // un nombre con «secret» saldría tapado
     const t = x.cron ? (await sqlDe(P, `select jobname, schedule, active from cron.job where jobname = 'mesa-avisos'`))[0] : null;
     return { proyecto: P.ref, tarea: t ? `${t.jobname} («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
-      extensiones: { pg_cron: x.cron ? 'encendida' : 'apagada', pg_net: x.net ? 'encendida' : 'apagada' }, vault: `${x.secretos} de 2 secretos de la tarea` };
+      extensiones: { pg_cron: x.cron ? 'encendida' : 'apagada', pg_net: x.net ? 'encendida' : 'apagada' }, vault: `${x.en_vault} de 2 secretos de la tarea` };
   },
   // El aviso automático de Zernio a la función (§4). Se quitan los de antes con el mismo nombre y, con «si», se da de alta uno nuevo
   // (Zernio no enseña el secreto de uno ya puesto: así siempre lleva el de .env).

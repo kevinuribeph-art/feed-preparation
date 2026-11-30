@@ -1327,10 +1327,11 @@
   let sinPedirMini = 0;                 // the feed's other boards read in the background: their thumbnails asked when seen (pieza 3a)
   // a photo still waiting for its thumbnail, drawn again in a cell of the open month (put there, changed and back): asked again —
   // its first ask may have found it not up yet, or failed — not only when its board opens (D-457); one asked already waits for
-  // it, and one this asked waits 15 s before it asks again (each redraw would ask for what isn't up yet)
+  // it, and one this asked waits 3 s before it asks again (redraws in a row would ask for what isn't up yet)
   const PIDE_T = new Map();
   const pedirVisto = id => {
-    if (!NUBE.pedirMini || sinPedirMini || !id || !URL_HUECO.has(id) || (PIDE_T.has(id) && ahora() - PIDE_T.get(id) < 15000)) return;
+    const d = PIDE_T.has(id) ? ahora() - PIDE_T.get(id) : Infinity;   // a clock gone back counts as passed
+    if (!NUBE.pedirMini || sinPedirMini || !id || !URL_HUECO.has(id) || (d >= 0 && d < 3000)) return;
     if (NUBE.pedirMini(id) === true) PIDE_T.set(id, ahora());
   };
   async function loadThumbs(ids) {
@@ -1343,7 +1344,10 @@
         const gris = !!M.files[id];
         if (gris && !enGris(id)) continue;
         const rec = recs[id];
-        if (gris && !(rec && ((rec.thumb && !esRefNube(rec.thumb)) || pendienteRec(rec)))) { GRIS_T.set(String(id), ahora()); continue; }   // still nothing to show: grey, as it was
+        if (gris && !(rec && ((rec.thumb && !esRefNube(rec.thumb)) || pendienteRec(rec)))) {   // still nothing to show: grey, as it was —
+          if (NUBE.activa && !fijo(id)) { M.files[id] = metaHueco(null, id); M.thumbBlobs[id] = hueco(); } else GRIS_T.set(String(id), ahora());   // with the cloud, «not arrived yet» (D-256)
+          continue;
+        }
         if (rec && rec.thumb && !esRefNube(rec.thumb)) { M.files[id] = metaArchivo(rec, rec.thumb, id); M.thumbBlobs[id] = rec.thumb; }   // its thumbnail is here (its photo may still be up: lot 4)
         else if (rec && pendienteRec(rec)) { M.files[id] = metaHueco(rec, id); M.thumbBlobs[id] = hueco(); if (NUBE.pedirMini && !sinPedirMini) NUBE.pedirMini(id); }   // came down without its photo yet (D-256); its thumbnail comes now (lot 4)
         else if (NUBE.activa && !fijo(id)) { M.files[id] = metaHueco(null, id); M.thumbBlobs[id] = hueco(); }   // with the cloud, never «missing»: it may not have arrived
@@ -1380,7 +1384,7 @@
       if (v && nuevo) { const n = apuntarUrl(URL.createObjectURL(rec.blob), id, 'grande'); M.bigUrls[id] = n; llega(v, n); }
     }
     if (M.libre && M.libre.miniLlego) { try { M.libre.miniLlego(id); } catch (e) { /* */ } }
-    if (antes && M.files[id].thumbUrl !== antes) { llega(antes, M.files[id].thumbUrl); URL_HUECO.delete(id); }
+    if (antes && M.files[id].thumbUrl !== antes) { llega(antes, M.files[id].thumbUrl); URL_HUECO.delete(id); PIDE_T.delete(id); }
     if (MOVIL) { try { document.dispatchEvent(new CustomEvent('mesa-foto-llego', { detail: { id } })); } catch (e) { /* */ } }   // the phone draws its own minis (D-269)
     if (!llegaRaf && (LLEGAN.size || GRIS_LLEGA.size)) llegaRaf = requestAnimationFrame(() => {
       llegaRaf = 0; const l = new Map(LLEGAN), g = new Set(GRIS_LLEGA); LLEGAN.clear(); GRIS_LLEGA.clear();

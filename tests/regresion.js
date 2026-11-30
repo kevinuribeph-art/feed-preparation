@@ -20320,7 +20320,12 @@
       const u = M.fotosRotas().ultimas.slice(-1)[0];
       igual([u.que, u.foto, u.donde, u.por], ['grises', id, 'casilla Foto 1.1 · ' + MES, 'la rehecha tampoco cargó'], 'lo apuntado del gris');
       igual(M.fotosRotas().ahora, [{ donde: 'casilla Foto 1.1 · ' + MES, foto: id, gris: 'red' }], 'lo que está en gris ahora');
-      await M._in.idbPut('files', id, r);
+      // con la nube encendida, una foto en gris sin registro es «aún no ha llegado» (D-256), no el gris de la red
+      { const a0 = M._in.NUBE.activa; M._in.NUBE.activa = true; await M._in.idbDel('files', id); M._test.reloj(RELOJ_PRUEBAS + 31000);
+        try { await M.open(M.board().key); M._in.render(); await espera(300);
+          ok(M.fotosRotas().ahora.some(x => x.foto === id && x.gris === 'sin llegar'), 'con la nube, sin registro: ' + json(M.fotosRotas().ahora)); }
+        finally { M._in.NUBE.activa = a0; M._test.reloj(RELOJ_PRUEBAS); } }
+      await M._in.idbPut('files', id, r); M._in.soltarArchivo(id); await M.open(M.board().key);
       // una foto que aún no ha llegado (D-256): el otro gris
       await ftBajada(F, pid);
       M._test.setSlot('r2', { photos: [pid] }); await M.flush(); M._in.soltarArchivo(pid);
@@ -20344,7 +20349,7 @@
       for (let k = 0; k < 3; k++) { M._test.setSlot('r1', { photos: [] }); M._in.render(); M._test.setSlot('r1', { photos: [pid] }); M._in.render(); await espera(150); }
       ok(pide <= 1, 'redibujar pide la miniatura cada vez: ' + pide);
       F.arch.set(refM.ruta, mini);   // ya está arriba
-      M._test.reloj(RELOJ_PRUEBAS + 16000);   // 16 s después
+      M._test.reloj(RELOJ_PRUEBAS - 60000);   // un reloj que se fue hacia atrás no alarga la espera
       await poner('r2', [await foto('yb8.jpg')]); const otra = slot('r2').photos[0];
       M._test.place('r1', otra); await M.flush(); M._in.render(); await espera(300);   // la cambia por otra…
       M._test.place('r1', pid); await M.flush(); M._in.render();                       // …y vuelve a ella

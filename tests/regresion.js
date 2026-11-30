@@ -21078,7 +21078,7 @@
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
-    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); } catch (e) { /* */ } } } };
+    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); } catch (e) { /* */ } } } };
   }
   const avisoCara = () => { const t = W.document.querySelector('#movil .toast.on'); return t ? t.textContent : ''; };
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
@@ -22880,9 +22880,9 @@
         ok(mvTxt(W.document.querySelector('#movil .top [data-a="atras"]')) === NOMBRE, '«‹» no dice su cliente: ' + mvTxt(W.document.querySelector('#movil .top [data-a="atras"]')));
         const hs = [...W.document.querySelectorAll('#movil .sec-h h2')].map(mvTxt);
         igual(hs, ['Fechas', 'Entregables ' + macN, 'Brief ' + macB, 'Acciones 1 sí', 'Creadores 1 de 1', 'Números'], 'sus apartados y sus cuentas (las del Mac)');
-        igual([...W.document.querySelectorAll('#movil .sec-h h2')].map(h => !!h.querySelector('.oj')), [false, false, true, false, true, false], 'el ojo de lo oculto (de serie, brief y creadores)');
+        igual([...W.document.querySelectorAll('#movil .sec-h')].map(h => !!h.querySelector('h2 .oj, .mv-cojo.on')), [false, false, true, false, true, false], 'el ojo de lo oculto (de serie, brief y creadores; desde D-423, el de un apartado es su botón)');
         ok(/^Hoy D−22$/.test(mvTxt(W.document.querySelector('#movil .mv-cf-hoy'))), '«Hoy» y su D: ' + mvTxt(W.document.querySelector('#movil .mv-cf-hoy')));
-        const fs = [...W.document.querySelectorAll('#movil .mv-cf > .mv-cf-r')].map(mvTxt);
+        const fs = [...W.document.querySelectorAll('#movil .mv-cf .mv-cf-r')].map(mvTxt);   // a date slides (D-423): in its wrapper
         igual(fs, ['jue 14 ene Gimnasio MV · 10:00', '≈ 1 feb Apertura · D', '6–7 feb Torneo · D+5', 'lun 15 feb Cierre · D+14'], 'sus fechas próximas');
         igual(mvTxt(W.document.querySelector('#movil [data-a="cmpmas"][data-k="fechas"]')), '3 pasadas', 'lo pasado');
         ok(W.document.querySelector(`#movil .mv-cf [data-ir="ses/${s.id}"]`) && !W.document.querySelector('#movil .mv-cf-r.h[data-ir]'), 'una sesión no se abre o un hito sí');
@@ -24936,9 +24936,9 @@
       const t = () => (W.document.querySelector('#movil main') || { textContent: '' }).textContent;
       await hasta(() => /Fotos de septiembre/.test(t()) && W.document.querySelector('#movil .titulo h1'), 6000, 'su página: ' + t().slice(0, 200));
       ok(/Entregas/.test(t()) && /Reunión SM4/.test(t()) && /Fotos de otoño/.test(t()) && /entregada el 27 sep/.test(t()) && /Septiembre/.test(t()), 'su página: ' + t().slice(0, 400));
-      ok(W.document.querySelector('#movil .fila.mk-pasado'), 'la pasada sin su rojo');
+      ok(W.document.querySelector('#movil .mv-enr.mk-pasado'), 'la pasada sin su rojo');   // with its box, as a task (D-426)
       ok(W.document.querySelector('#movil [data-a="enlace"][data-u="https://ejemplo.test/otono"]'), 'la entregada sin su enlace');
-      ok((W.document.querySelector('#movil [data-a="enlace"] .chev') || { innerHTML: '' }).innerHTML.includes('M15 3h6v6'), 'su enlace, que se abre fuera, lleva «›» (revisión en frío)');
+      ok((W.document.querySelector('#movil .mv-enr .mv-enf') || { innerHTML: '' }).innerHTML.includes('M15 3h6v6') && W.document.querySelector('#movil .mv-enr [data-a="enlace"]'), 'su enlace, que se abre fuera, sin su icono (revisión en frío; D-426)');
       ok(W.document.querySelector('#movil [data-ir^="ses/"]'), 'su sesión no se abre');
       W.location.hash = '#hoy'; await espera(200); W.location.hash = `#mes/${CLIENTE}-2025-01/lista`;   // un tablero suyo que ya no está: por su clave
       await hasta(() => W.location.hash === '#cli/' + CLIENTE, 6000, 'la ruta de un tablero que ya no está no lleva a su página: ' + W.location.hash);
@@ -30597,7 +30597,7 @@
           const mal = async (k, o, v, vis) => (await xfAplica({ ...item(k, { ...o, v }), ...(vis !== undefined ? { visto: vis } : {}) })).error;
           igual(await mal('ent', { id: I.cmpId('ent'), accion: 'nueva' }, { nombre: '  ', cuando: { d: 1 } }), 'Ponle un nombre.', 'un entregable sin nombre');
           igual(await mal('ent', { id: I.cmpId('ent'), accion: 'nueva' }, { nombre: 'Sin fecha' }), 'Ponle una fecha.', 'un entregable sin fecha');
-          igual(await mal('ent', { id: ent, accion: 'cambiar' }, { enlace: 'http://ejemplo.test' }, { enlace: 'https://ejemplo.test/v' }), 'El enlace tiene que empezar por https://', 'un enlace sin https');
+          igual(await mal('ent', { id: ent, accion: 'cambiar' }, { enlace: 'http://ejemplo.test' }, { enlace: 'https://ejemplo.test/v' }), 'El enlace tiene que empezar por «https://».', 'un enlace sin https');
           igual(await mal('acc', { id: I.cmpId('acc'), accion: 'nueva' }, { txt: '' }), 'Una acción necesita un texto.', 'una acción vacía');
           igual(await mal('cre', { id: I.cmpId('cre'), accion: 'nueva' }, { quien: 'alguien@correo.test' }), 'Solo su @ o su nombre público: ni correo ni teléfono.', 'un creador con correo');
           igual(await mal('hito', { id: 'h-ap', accion: 'cambiar' }, { cuando: { fecha: '2027-03-01' } }, { cuando: { d: 0 } }), 'El día clave se mueve en el escritorio.', 'mover el día clave');
@@ -30708,6 +30708,164 @@
       await M._in.cob.parche('xf8c1', { cobrada: '2027-01-09' }); L = M._in.cob.linea(CLIENTE);
       ok(L.k === 'ok' && /^Cobrada · /.test(L.txt) && /9 ene/.test(L.txt), 'la cobrada: ' + json(L));
     } finally { paginaCerrada(); relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
+  });
+
+  // ---------- lote 6 · la cara del iPhone (D-423 a D-426) ----------
+  const xfGuardado = async que => { await hasta(() => !M.movil._ST.guardando && /Guardado|cobrada|eliminad|Entregada/.test(avisoCara()), 15000, que); };
+  const xfEscribe = (el, v) => { el.value = v; el.dispatchEvent(new W.Event('input', { bubbles: true })); };
+
+  prueba('XF1', 'Lo nuevo del iPhone va en su propia cola (D-423 a D-426): mesa-movil-ops4, que una 4.71 no lee (lee -ops, -ops2 y -ops3); lo nuevo nunca en las de antes; se ve al momento con su aro y se aplica', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpojo"][data-ap="acciones"]');
+          C.corte.demora = 300;
+          clicCara('#movil [data-a="cmpojo"][data-ap="acciones"]'); await espera(40);
+          const q4 = JSON.parse(W.localStorage.getItem('mesa-movil-ops4') || '[]');
+          igual(q4.map(o => [o.campo, o.slot, o.valor, o.visto]), [['cmpDato', id, { k: 'oculto', ap: 'acciones', v: true }, false]], 'la operación en su cola');
+          ok(!/cmpDato/.test(['mesa-movil-ops', 'mesa-movil-ops2', 'mesa-movil-ops3'].map(k => W.localStorage.getItem(k) || '').join('')), 'la operación en una cola que lee una 4.71');
+          const b = W.document.querySelector('#movil [data-a="cmpojo"][data-ap="acciones"]'); ok(b.classList.contains('on') && b.disabled && b.getAttribute('aria-busy') === 'true', 'no se ve al momento con su aro');
+          C.corte.demora = 0; await xfGuardado('«Guardado»');
+          igual(!!((await xfCamp(id)).ocultos || {}).acciones, true, 'el ojo no se cerró');
+          ok(!W.localStorage.getItem('mesa-movil-ops4'), 'la cola no se vació');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('XF11', 'La campaña se cambia desde el iPhone (D-423): un «+» en Fechas, Entregables, Acciones y Creadores y el ojo de cada apartado en su cabecera; una hoja crea un entregable (de hoy, por su día clave; sin nombre, lo dice el núcleo y no se apunta nada), cambia una acción con lo visto, el nombre y los leads; deslizar quita un creador con «Deshacer», que lo devuelve en su sitio; el día clave no se desliza ni cambia de fecha', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpnuevo"]');
+          igual([...W.document.querySelectorAll('#movil [data-a="cmpnuevo"]')].map(b => b.dataset.k), ['hito', 'ent', 'acc', 'cre'], 'los «+»');
+          igual([...W.document.querySelectorAll('#movil [data-a="cmpojo"]')].map(b => b.dataset.ap), ['entregables', 'acciones', 'creadores', 'numeros'], 'los ojos');
+          for (const b of W.document.querySelectorAll('#movil [data-a="cmpnuevo"],#movil [data-a="cmpojo"]')) { const r = b.getBoundingClientRect(); ok(r.width >= 44 && r.height >= 44, 'un botón de cabecera de ' + Math.round(r.width) + ' px'); }
+          ok(!W.document.querySelector('#movil .mv-dzw[data-dz="hito:h-ap"]') && W.document.querySelector('#movil .mv-dzw[data-dz="hito:h-to"]'), 'el día clave se desliza o una fecha no');
+          // a new deliverable: without a name, the core says it and nothing is queued
+          clicCara('#movil [data-a="cmpnuevo"][data-k="ent"]'); let h = await hojaCara('[data-cx="nombre"]', 'la hoja de un entregable nuevo');
+          ok(/D−22 · dom 10 ene/.test(h.innerText), 'su fecha, hoy por su día clave: ' + h.innerText.slice(0, 200));
+          h.querySelector('[data-cx-a="si"]').click(); await espera(60);
+          igual(mvTxt(W.document.querySelector('#movil .hoja .resp-err')), 'Ponle un nombre.', 'sin nombre');
+          ok(!W.localStorage.getItem('mesa-movil-ops4'), 'sin nombre se apuntó');
+          xfEscribe(W.document.querySelector('#movil .hoja [data-cx="nombre"]'), 'Reel XF11'); W.document.querySelector('#movil .hoja [data-cx-chip="tipo"][data-v="Reel"]').click(); await espera(30);
+          W.document.querySelector('#movil .hoja [data-cx-a="si"]').click();
+          await xfGuardado('crear el entregable');
+          const e = (await xfCamp(id)).entregables.find(x => x.nombre === 'Reel XF11');
+          ok(e && /^[0-9a-f]{16}$/.test(e.id) && e.tipo === 'Reel' && e.d === -22 && !e.fecha && e.estado === 'pendiente' && e.grupo === '', 'el entregable nuevo: ' + json(e));
+          // an action: its sheet, its state
+          sinAviso(); await espera(200); clicCara('#movil [data-a="cmped"][data-k="acc"][data-id="a-1"]'); h = await hojaCara('[data-cx-chip="estado"]', 'la hoja de la acción');
+          h.querySelector('[data-cx-chip="estado"][data-v="hecha"]').click(); await espera(30);
+          W.document.querySelector('#movil .hoja [data-cx-a="si"]').click(); await xfGuardado('cambiar la acción');
+          igual((await xfCamp(id)).acciones.find(x => x.id === 'a-1').estado, 'hecha', 'la acción');
+          // its name
+          sinAviso(); await espera(200); clicCara('#movil [data-a="cmpnom"]'); h = await hojaCara('[data-cn="nombre"]', 'la hoja del nombre');
+          xfEscribe(h.querySelector('[data-cn="nombre"]'), 'Campaña XF11'); h.querySelector('[data-cn-a="si"]').click(); await xfGuardado('cambiar el nombre');
+          igual((await xfCamp(id)).nombre, 'Campaña XF11', 'el nombre');
+          // its leads, with «+»
+          sinAviso(); await espera(200); clicCara('#movil [data-a="cmpleads"]'); h = await hojaCara('[data-cl-n]', 'la hoja de los leads');
+          igual(h.querySelector('[data-cl-n]').value, '84', 'la cifra'); h.querySelector('[data-cl="1"]').click(); h.querySelector('[data-cl-a="si"]').click(); await xfGuardado('los leads');
+          igual((await xfCamp(id)).numeros.leads.real, 85, 'los leads');
+          // a creator slides out, «Deshacer» gives it back in its place
+          sinAviso(); await espera(200); await hasta(() => W.document.querySelector('#movil [data-a="cmpelim"][data-k="cre"][data-id="k-1"]'), 4000, '«Eliminar» del creador');
+          W.document.querySelector('#movil [data-a="cmpelim"][data-k="cre"][data-id="k-1"]').click(); await xfGuardado('eliminar el creador');
+          igual((await xfCamp(id)).creadores.length, 0, 'el creador sigue');
+          const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
+          await hasta(async () => ((await xfCamp(id)).creadores || []).length === 1, 15000, '«Deshacer» no lo devolvió');
+          const k1 = (await xfCamp(id)).creadores[0]; ok(k1.id === 'k-1' && k1.quien === '@cn.ejemplo' && k1.derechos === true, 'no volvió entero: ' + json(k1));
+          // the key day: its date only on the Mac
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso(); await espera(200);
+          clicCara('#movil [data-a="cmped"][data-k="hito"][data-id="h-ap"]'); h = await hojaCara('h2', 'la hoja del día clave');
+          ok(!h.querySelector('[data-cx-abre]') && /solo se mueve en el escritorio/.test(h.innerText), 'el día clave cambia de fecha aquí');
+          h.querySelector('[data-cx-a="no"]').click();
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('XF12', '«Clientes» en el iPhone (D-424): bajo cada cliente, su campaña en marcha y la línea de cobro del núcleo (la del Mac), cada una su botón; un esporádico, con sus sesiones, tareas y notas; la línea abre sus facturas por cobrar y «Marcar cobrada» la cobra con «Deshacer»; mirar no escribe', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      await M.cobros.cargar([{ id: 'xf12c1', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'XF-12', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
+      await epListo(); const { e } = await epCliente('xf12esp', 'Taller XF12', { sinCobro: true }); paginaCerrada();
+      const L = M._in.cob.linea(CLIENTE);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const esc = contarEscrituras();
+          await irMovil('#clientes', `#movil .mv-clw [data-ir="cmp/${id}"]`);
+          const w = W.document.querySelector(`#movil .mv-clw [data-ir="cmp/${id}"]`).closest('.mv-clw');
+          ok(w.querySelector(`.cli[data-ir^="mes/"]`) && !w.querySelector('.cli [data-ir],.cli [data-a]'), 'su bloque no abre su mes o lleva un botón dentro de otro');
+          ok(/Campaña de prueba/.test(mvTxt(w.querySelector('.mv-clc'))) && /faltan 22 días/.test(mvTxt(w.querySelector('.mv-clc'))), 'su campaña: ' + mvTxt(w.querySelector('.mv-clc')));
+          igual(mvTxt(w.querySelector('.mv-clo')), L.txt, 'su cobro no es el del núcleo'); ok(w.querySelector('.mv-clo').classList.contains('tarde'), 'su cobro sin su clase');
+          clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await hasta(() => W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`), 4000, 'el esporádico');
+          ok(/3 sesiones · 1 tarea · 1 nota/.test(mvTxt(W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"] .mv-clq`))), 'sus cuentas: ' + mvTxt(W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`)));
+          igual(esc.total, 0, 'mirar escribió: ' + esc.de.join(', '));
+          clicCara('#movil [data-a="cvista"][data-v="mensuales"]'); await hasta(() => W.document.querySelector('#movil .mv-clo.tarde'), 4000, 'la línea de cobro');
+          clicCara('#movil .mv-clo.tarde'); const h = await hojaCara('[data-cb]', 'la hoja de sus cobros');
+          ok(/XF-12/.test(h.innerText) && /Retrasada 5 días/.test(h.innerText) && /en el escritorio/.test(h.innerText), 'la hoja de sus cobros: ' + h.innerText);
+          h.querySelector('[data-cb]').click(); await xfGuardado('«cobrada»');
+          igual((await M._in.idbGet('cobros', 'xf12c1')).cobrada, '2027-01-10', 'no quedó cobrada');
+          const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
+          await hasta(async () => (await M._in.idbGet('cobros', 'xf12c1')).cobrada === '', 15000, '«Deshacer» no la devolvió');
+        } finally { await C.fin(); }
+      });
+    } finally { await epFin().catch(() => null); await cnFin(); }
+  });
+
+  prueba('XF13', 'Crear una sesión o una reunión y marcar una entrega desde el iPhone (D-425, D-426): «Nuevo» de un esporádico con Sesión y Reunión, y «Nuevo» de Tareas eligiendo su cliente (sin cliente, lo dice); la crea el núcleo, de su cliente y oculta al cliente; la casilla de una entrega de «Solo contenido» la entrega, con «Deshacer»', async () => {
+    try {
+      const { key } = await mvCmp();
+      await epListo(); const { e } = await epCliente('xf13esp', 'Taller XF13', { sinCobro: true }); paginaCerrada();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#esp/' + e.id, '#movil [data-a="espnuevo"]');
+          clicCara('#movil [data-a="espnuevo"]'); let h = await hojaCara('[data-en="sesion"]', 'la hoja de «Nuevo»');
+          igual([...h.querySelectorAll('[data-en]:not([data-en="no"])')].map(b => b.dataset.en), ['tarea', 'nota', 'sesion', 'reunion'], 'lo que crea «Nuevo»');
+          h.querySelector('[data-en="sesion"]').click(); h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
+          xfEscribe(h.querySelector('[data-ct="txt"]'), 'Sesión XF13'); h.querySelector('[data-ct-clase="foto"]').click(); await espera(30);
+          W.document.querySelector('#movil .hoja [data-ct-a="si"]').click(); await xfGuardado('crear la sesión');
+          const s = (await M._in.idbAll('tareas')).find(t => t.txt === 'Sesión XF13');
+          ok(s && s.tipo === 'sesion' && s.sesion.clase === 'foto' && s.sesion.visible === false && (s.clientes || [s.cliente]).includes(e.id), 'la sesión nueva: ' + json(s && { clase: s.sesion.clase, visible: s.sesion.visible, clientes: s.clientes, cliente: s.cliente }));
+          // Tareas: a meeting, choosing its client
+          sinAviso(); await irMovil('#tareas', '#movil [data-a="tnuevo"]');
+          clicCara('#movil [data-a="tnuevo"]'); h = await hojaCara('[data-tn="reunion"]', '«Nuevo» de Tareas'); h.querySelector('[data-tn="reunion"]').click();
+          h = await hojaCara('[data-ct="txt"]', 'la hoja de la reunión'); xfEscribe(h.querySelector('[data-ct="txt"]'), 'Reunión XF13');
+          h.querySelector('[data-ct-a="si"]').click(); await espera(60);
+          igual(mvTxt(W.document.querySelector('#movil .hoja .resp-err')), 'Elige su cliente.', 'sin cliente');
+          W.document.querySelector(`#movil .hoja [data-ct-cli="${CLIENTE}"]`).click(); await espera(30);
+          W.document.querySelector('#movil .hoja [data-ct-a="si"]').click(); await xfGuardado('crear la reunión');
+          const r = (await M._in.idbAll('tareas')).find(t => t.txt === 'Reunión XF13');
+          ok(r && r.sesion.clase === 'reunion' && (r.clientes || [r.cliente]).includes(CLIENTE), 'la reunión nueva: ' + json(r && r.sesion && r.sesion.clase));
+        } finally { await C.fin(); }
+      });
+      // a delivery of «Solo contenido»
+      const k2 = await tableroContenido();
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos XF13', enlace: 'https://ejemplo.test/xf13' });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cli/' + CLIENTE, `#movil [data-a="enthecha"][data-id="${en.id}"]`);
+          const b = W.document.querySelector(`#movil [data-a="enthecha"][data-id="${en.id}"]`); const r = b.getBoundingClientRect();
+          ok(b.getAttribute('aria-checked') === 'false' && W.document.querySelector(`#movil .mv-enr [data-a="enlace"][data-u="https://ejemplo.test/xf13"]`), 'su casilla o su enlace');
+          b.click(); await xfGuardado('entregarla');
+          igual((await M._in.idbGet('entregas', en.id)).entregada, '2027-01-10', 'no quedó entregada');
+          const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
+          await hasta(async () => !(await M._in.idbGet('entregas', en.id)).entregada, 15000, '«Deshacer» no la devolvió');
+          ok(r.width >= 20, 'la casilla de ' + Math.round(r.width) + ' px');
+        } finally { await C.fin(); }
+      });
+    } finally { await epFin().catch(() => null); await cnFin(); }
   });
 
   window.pasarBateria = pasar;

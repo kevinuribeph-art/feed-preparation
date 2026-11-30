@@ -859,7 +859,9 @@
     const hoy = I().hoy();
     return esps().map(e => {
       const sig = espProxima(e.id, hoy);
-      return { id: e.id, nombre: String(e.txt || ''), proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
+      // its counts as its Mac block says them (espHTML): its sessions, its open tasks and its notes (D-424)
+      const cuentas = { ses: sesiones().filter(k => conCli(k, e.id)).length, tareas: tareas().filter(k => k.cliente === e.id && !k.hecha).length, notas: notas().filter(k => k.cliente === e.id).length };
+      return { id: e.id, nombre: String(e.txt || ''), cuentas, proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
     });
   }
   // the same page for the iPhone: plain copies, each appointment with its span written (tramo) and each invoice with its name,

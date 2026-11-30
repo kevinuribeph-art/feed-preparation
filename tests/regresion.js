@@ -32352,7 +32352,7 @@
           igual(mvTxt(h.querySelector('.ex')), 'Sesión YE14 · jue 12 nov · 10:00', 'lo que es');
           igual([...h.querySelectorAll('[data-av-m]')].map(x => [x.dataset.avM, x.getAttribute('role'), x.getAttribute('aria-checked'), mvTxt(x)]), [['tipo', 'radio', 'true', 'Como las sesiones Ahora, apagado'], ['propio', 'radio', 'false', 'Su propio aviso']], 'sus dos');
           ok(!h.querySelector('.mv-av-g1'), 'el «cuándo» sin su propio aviso');
-          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          await hasta(() => h.classList.contains('on'), 1500, 'la hoja abierta'); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso, dibujado');   // a sheet takes taps once open: WebKit opens it later than Chrome
           igual(yeMarcadas(h), ['El día antes, a las 18:00 Mié 11 nov · 18:00', '30 min antes Jue 12 nov · 09:30'], 'lo de las sesiones, con cuándo llega');
           h.querySelector('[data-av-f="1d"]').click(); await espera(40);
           igual(yeMarcadas(h)[0], '1 día antes Mié 11 nov · 10:00', '1 día antes, con cuándo llega');
@@ -32399,7 +32399,7 @@
         igual(mvTxt(W.document.querySelector('#movil [data-a="avcosa"] .v')), 'Como las publicaciones · 1 h antes · 1 día antes', 'con su tipo encendido');
         W.document.querySelector('#movil [data-a="avcosa"]').click(); const h = await hojaCara('[data-av-m]', 'su hoja');
         igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las publicaciones Ahora: 1 h antes · 1 día antes', 'lo de su tipo');
-        h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+        await hasta(() => h.classList.contains('on'), 1500, 'la hoja abierta'); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso, dibujado');   // a sheet takes taps once open: WebKit opens it later than Chrome
         igual(yeMarcadas(h), ['1 h antes Mar 3 nov · 11:00', '1 día antes Mañana 12:00'], 'empieza con lo de su tipo, con cuándo llega');
         W.document.querySelectorAll('#movil .hoja,#movil .velo').forEach(x => x.remove());
         for (const id of ['r2', 'r4']) { await irMovil(`#pub/${key}/${id}`, '#movil [data-a="estado"]'); await espera(100); ok(!W.document.querySelector('#movil [data-a="avcosa"]'), `${id} lleva «Aviso»`); }
@@ -32506,7 +32506,7 @@
           h.querySelector('[data-ed-abre="aviso"]').click(); await espera(60);
           igual(W.document.querySelectorAll('#movil .hoja').length, 1, 'otra hoja encima');
           h = W.document.querySelector('#movil .hoja'); ok(h.querySelector('.mv-av-in [data-av-m="tipo"][aria-checked="true"]'), 'desplegado, sin «Como las tareas»');
-          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          await hasta(() => h.classList.contains('on'), 1500, 'la hoja abierta'); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso, dibujado');   // a sheet takes taps once open: WebKit opens it later than Chrome
           igual(yeMarcadas(h), ['1 h antes Jue 12 nov · 08:00'], 'lo de las tareas, sin hora a las 09:00');
           h.querySelector('[data-av-f="1d"]').click(); await espera(40);
           igual(mvTxt(h.querySelector('[data-ed-abre="aviso"] .v')), '1 h antes · 1 día antes', 'la fila con lo nuevo');
@@ -32535,7 +32535,7 @@
           const g = h.querySelector('.grupo.mv-cxg'); igual([...g.children].filter(x => x.classList.contains('campo')).map(x => mvTxt(x.querySelector('.k'))), ['Fecha', 'Dura', 'Aviso'], 'su sitio');
           igual(mvTxt(h.querySelector('[data-cx-av] .v')), 'Como las fechas de campaña · apagado', 'su valor');
           h.querySelector('[data-cx-av]').click(); await espera(60); h = W.document.querySelector('#movil .hoja');
-          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          await hasta(() => h.classList.contains('on'), 1500, 'la hoja abierta'); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso, dibujado');   // a sheet takes taps once open: WebKit opens it later than Chrome
           igual(yeMarcadas(h), ['1 día antes Vie 5 feb · 09:00'], 'lo de las campañas, con cuándo llega');
           sinAviso(); h.querySelector('[data-cx-a="si"]').click(); await yeGuardado('«Guardado»');
           igual(M.avisos.propio(`cmp|${id}|h-to`), ['1d'], 'lo guardado');
@@ -32568,7 +32568,7 @@
           h.querySelector('[data-av-a="listo"]').click();
           h = await hojaCara('[data-cb-av]', 'de vuelta a sus cobros');
           h.querySelector('[data-cb-av="cob|ye20c1"]').click(); h = await hojaCara('[data-av-m]', 'su hoja otra vez');
-          h.querySelector('[data-av-m="propio"]').click(); await espera(60);
+          await hasta(() => h.classList.contains('on'), 1500, 'la hoja abierta'); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso, dibujado');   // a sheet takes taps once open: WebKit opens it later than Chrome
           igual(yeMarcadas(h), ['1 día antes Mar 19 ene · 09:00'], 'lo de los cobros, con cuándo llega');
           sinAviso(); h.querySelector('[data-av-a="listo"]').click(); await yeGuardado('«Guardado»');
           igual(M.avisos.propio('cob|ye20c1'), ['1d'], 'lo guardado');

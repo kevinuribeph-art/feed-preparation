@@ -30955,66 +30955,87 @@
     clientes: [{ id: cli, nombre, handle: null, foto: null, cuota_cent: null, proxima_emision: null, servicio }],
     sesiones: [...sv.db.sesiones.filter(x => x.cliente_id === cli).map(x => ({ ...x })), ...mas], publicaciones: [], pagos: []
   });
-  prueba('XG3', 'El portal dice de una sesión lo mismo que su «Vista cliente» (D-429), lado a lado con los mismos datos: el tipo («Sesión de vídeo») y la hora de fin, en la fila de un esporádico, en su hoja y en la lista de un cliente de solo contenido («Sesión de vídeo · 09:00 – 14:00»); lo enviado antes (sin tipo y el fin a las 23:59) se lee como hasta la 4.72', async () => {
-    await tablero([pub(1)]); await sinTareas(); relojEn('2030-03-01T10:00:00+01:00');   // a year to come: its web (with the real today) has them still to come
-    const S = () => M.sesiones._test;
+  prueba('XG3', 'El portal dice de una sesión lo mismo que su «Vista cliente» (D-429), lado a lado con los mismos datos: el tipo («Sesión de vídeo», nunca dos veces si es su nombre) y la hora de fin, en la fila de un esporádico, en su hoja y en la lista de un cliente de solo contenido («Sesión de vídeo · 09:00 – 14:00», cada parte sin partir); el año si no es este; una reunión sin nombre y un fin antes de su inicio, igual; lo enviado antes (sin tipo y el fin a las 23:59) se lee como hasta la 4.72', async () => {
+    await tablero([pub(1)]); await sinTareas();   // with the real clock: its web (with the real today) and its «Vista cliente» read the same year
+    const S = () => M.sesiones._test, D1 = n => fxDia(n), M3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const dc = d => `${+d.slice(8, 10)} ${M3[+d.slice(5, 7) - 1]}${d.slice(0, 4) !== M._in.hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : ''}`, duro = x => x.replace(/ /g, '\u00a0');
     try {
       await epListo();
       const { e } = await epCliente('xg3esp', 'Esporádico XG3', { sinCobro: true });
-      const a = await S().crear({ txt: 'Vídeo XG3', clase: 'video', fecha: '2030-03-05', hora: '09:00', fin: { fecha: '2030-03-05', hora: '14:00' }, cliente: e.id });
-      const b = await S().crear({ txt: 'Foto XG3', clase: 'foto', fecha: '2030-03-06', hora: '10:00', fin: { fecha: '2030-03-07', hora: '18:00' }, cliente: e.id });
-      const c = await S().crear({ txt: 'Libre XG3', clase: 'libre', fecha: '2030-03-08', fin: { fecha: '2030-03-09' }, cliente: e.id });
-      const d = await S().crear({ txt: 'Reunión XG3', clase: 'reunion', fecha: '2030-03-10', hora: '12:00', cliente: e.id });
-      const ids = [a, b, c, d].map(x => x.id);
+      const a = await S().crear({ txt: 'Vídeo XG3', clase: 'video', fecha: D1(10), hora: '09:00', fin: { fecha: D1(10), hora: '14:00' }, cliente: e.id });
+      const b = await S().crear({ txt: 'Foto XG3', clase: 'foto', fecha: D1(11), hora: '10:00', fin: { fecha: D1(12), hora: '18:00' }, cliente: e.id });
+      const c = await S().crear({ txt: 'Libre XG3', clase: 'libre', fecha: D1(13), fin: { fecha: D1(14) }, cliente: e.id });
+      const d = await S().crear({ txt: 'Reunión XG3', clase: 'reunion', fecha: D1(15), hora: '12:00', cliente: e.id });
+      const y = await S().crear({ txt: 'Año XG3', clase: 'foto', fecha: D1(400), hora: '10:00', fin: { fecha: D1(401), hora: '18:00' }, cliente: e.id });   // next year: with its year
+      const sn = await S().crear({ clase: 'foto', fecha: D1(16), hora: '10:00', cliente: e.id });   // with its kind as its name: never twice
+      const ids = [a, b, c, d, y].map(x => x.id);
       await epAbre(e.id);
       q('.pp-ep-cab [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»');
       const fila = id => q(`.pp-ep.vc [data-pp="ep-vses"][data-id="${id}"]`);
       await hasta(() => ids.every(fila), 3000, 'sus sesiones en su «Vista cliente»');
       const mesa = ids.map(id => [fila(id).querySelector('.pp-es-d').textContent, fila(id).title]);
-      igual(mesa.map(x => x[1].split(' · ')[0]), ['Sesión de vídeo', 'Sesión de foto', 'Sesión libre', 'Reunión'], 'el tipo en la «Vista cliente»');
-      ok(/ · 09:00 – 14:00$/.test(mesa[0][0]) && / · 10:00 – \S+ 7 mar · 18:00$/.test(mesa[1][0]) && /^\S+ 8 mar – \S+ 9 mar$/.test(mesa[2][0]), 'el cuándo de la «Vista cliente»: ' + json(mesa));
+      igual(mesa.map(x => x[1].split(' · ')[0]), ['Sesión de vídeo', 'Sesión de foto', 'Sesión libre', 'Reunión', 'Sesión de foto'], 'el tipo en la «Vista cliente»');
+      ok(/ · 09:00 – 14:00$/.test(mesa[0][0]) && mesa[1][0].includes(' · 10:00 – ') && mesa[1][0].endsWith(` ${dc(D1(12))} · 18:00`) && !/\d\d:\d\d/.test(mesa[2][0]) && / – /.test(mesa[2][0]) && mesa[4][0].includes(' ' + D1(401).slice(0, 4) + ' · 18:00'), 'el cuándo de la «Vista cliente»: ' + json(mesa));
       fila(a.id).click();
       const hj = await hasta(() => q('.pp-ov .pp-hj.vc'), 3000, 'la sesión como la ve el cliente');
       const chips = [...hj.querySelectorAll('.pp-hj-meta .pp-hj-chip.ro')].map(x => x.textContent.trim());
+      M.personal._p.cerrarCard(true); await espera(60);
+      fila(sn.id).click(); const hj2 = await hasta(() => q('.pp-ov .pp-hj.vc'), 3000, 'la sesión con su tipo por nombre');
+      igual([hj2.querySelector('.pp-hj-nom').textContent, [...hj2.querySelectorAll('.pp-hj-meta .pp-hj-chip.ro')].some(x => x.textContent.trim() === 'Sesión de foto')], ['Sesión de foto', false], 'su tipo, dos veces en su hoja');
+      const tramoSn = fila(sn.id).querySelector('.pp-es-d').textContent;
       M.personal._p.cerrarCard(true); await espera(60);
       await conWeb(async sv => {
         wbSesion(); await espera(60);
         const r = await M.web.enviar(); ok(r.ok, 'no se envió: ' + json(r));
         await portalFalso({ w: 1200, h: 900, tablas: xgTablas(sv, e.id, 'Esporádico XG3', 'sesiones') }, async (V, D) => {
           const pf = id => D.querySelector(`.es-r[data-ses="${id}"]`);
-          await hasta(() => ids.every(pf), 4000, 'sus sesiones en su web');
+          await hasta(() => ids.every(pf) && pf(sn.id), 4000, 'sus sesiones en su web');
           igual(ids.map(id => [pf(id).querySelector('.d').textContent, pf(id).getAttribute('aria-label').split(':')[0]]), mesa.map(x => [x[0], x[1].split(' · ')[0]]), 'su web no dice lo mismo que su «Vista cliente»');
           pf(a.id).click();
           const cab = await hasta(() => D.querySelector('.dlg.es-hoja .es-cab p'), 3000, 'la hoja de la sesión en su web');
           igual(cab.textContent, chips.slice(0, 2).join(' · '), 'la hoja de su web y la de su «Vista cliente»');
           igual(cab.textContent.split(' · ')[0], 'Sesión de vídeo', 'el tipo en la hoja de su web');
+          D.querySelector('.dlg.es-hoja .plan-x').click(); await espera(100);
+          pf(sn.id).click(); const cab2 = await hasta(() => D.querySelector('.dlg.es-hoja .es-cab p'), 3000, 'la hoja de la sesión con su tipo por nombre');
+          igual([cab2.textContent, pf(sn.id).getAttribute('aria-label').startsWith('Sesión de foto · ')], [tramoSn, true], 'su tipo, dos veces en su web');
         });
       });
       await epFin();
       // a client of «Solo contenido»: its list of what comes, the same rows
-      await tableroContenido(); relojEn('2030-03-01T10:00:00+01:00');
-      const sc = [await S().crear({ txt: 'Vídeo SC XG3', clase: 'video', fecha: '2030-03-05', hora: '09:00', fin: { fecha: '2030-03-05', hora: '14:00' }, clientes: [CLIENTE], visible: true }),
-        await S().crear({ txt: 'Foto SC XG3', clase: 'foto', fecha: '2030-03-06', hora: '10:00', fin: { fecha: '2030-03-07', hora: '18:00' }, clientes: [CLIENTE], visible: true }),
-        await S().crear({ txt: 'Libre SC XG3', clase: 'libre', fecha: '2030-03-08', fin: { fecha: '2030-03-09' }, clientes: [CLIENTE], visible: true }),
-        await S().crear({ txt: 'Reunión SC XG3', clase: 'reunion', fecha: '2030-03-10', hora: '11:00', clientes: [CLIENTE], visible: true })];
+      await tableroContenido();
+      const sc = [await S().crear({ txt: 'Vídeo SC XG3', clase: 'video', fecha: D1(10), hora: '09:00', fin: { fecha: D1(10), hora: '14:00' }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Foto SC XG3', clase: 'foto', fecha: D1(11), hora: '10:00', fin: { fecha: D1(12), hora: '18:00' }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Libre SC XG3', clase: 'libre', fecha: D1(13), fin: { fecha: D1(14) }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Reunión SC XG3', clase: 'reunion', fecha: D1(15), hora: '11:00', clientes: [CLIENTE], visible: true }),
+        await S().crear({ clase: 'video', fecha: D1(16), hora: '16:00', fin: { fecha: D1(16), hora: '18:00' }, clientes: [CLIENTE], visible: true }),   // its kind as its name
+        await S().crear({ txt: 'Al revés SC XG3', clase: 'foto', fecha: D1(17), hora: '12:00', clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'sin nombre', clase: 'reunion', fecha: D1(18), hora: '11:30', clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Año SC XG3', clase: 'foto', fecha: D1(400), hora: '10:00', fin: { fecha: D1(401), hora: '18:00' }, clientes: [CLIENTE], visible: true })];
+      await M.personal._p.cambiar(sc[5].id, x => { x.fin = { fecha: D1(17), hora: '10:00' }; return x; });   // an end before its start (moving its start, revisión en frío)
+      await M.personal._p.cambiar(sc[6].id, x => { x.txt = ''; return x; });   // a meeting without a name: «Reunión», as web.js sends it
+      await M.personal.render();
       await vistaCliente(true);
       const v = await hasta(() => q('.main > .cont .cont-izq .en-vc'), 3000, 'su lista');
-      await hasta(() => /Reunión SC XG3/.test(v.textContent), 3000, 'sus sesiones');
+      await hasta(() => /Reunión SC XG3/.test(v.textContent) && /Al revés SC XG3/.test(v.textContent), 3000, 'sus sesiones');
       const filasM = Object.fromEntries([...v.querySelectorAll('.en-lista .en-s.ro')].map(x => [x.querySelector('.en-t b').textContent, x.querySelector('.en-t > span').textContent]));
-      const esperado = { 'Vídeo SC XG3': 'Sesión de vídeo · 09:00 – 14:00', 'Foto SC XG3': 'Sesión de foto · 10:00 – 7 mar · 18:00', 'Libre SC XG3': 'Sesión libre · hasta 9 mar', 'Reunión SC XG3': 'Reunión · 11:00' };
+      const esperado = { 'Vídeo SC XG3': 'Sesión de vídeo · 09:00 – 14:00', 'Foto SC XG3': `Sesión de foto · 10:00 – ${duro(dc(D1(12)) + ' · 18:00')}`, 'Libre SC XG3': `Sesión libre · hasta\u00a0${duro(dc(D1(14)))}`, 'Reunión SC XG3': 'Reunión · 11:00',
+        'Sesión de vídeo': '16:00 – 18:00', 'Al revés SC XG3': 'Sesión de foto · 12:00', 'Reunión': '11:30', 'Año SC XG3': `Sesión de foto · 10:00 – ${duro(dc(D1(401)) + ' · 18:00')}` };   // each part with hard spaces; its kind, never twice
       igual(Object.fromEntries(Object.keys(esperado).map(k => [k, filasM[k]])), esperado, 'la «Vista cliente» de solo contenido');
+      ok(dc(D1(401)).endsWith(D1(401).slice(0, 4)), 'el año que viene sin su año');
       await vistaCliente(false);
       await conWeb(async sv => {
         wbSesion(); M._in.renderBar(); await espera(60);
         const r = await M.web.enviar(); ok(r.ok, 'no se envió: ' + json(r));
-        igual(sv.db.sesiones.filter(x => sc.some(y => y.id === x.id)).length, 4, 'sus sesiones en la web');
+        igual(sv.db.sesiones.filter(x => sc.some(y => y.id === x.id)).length, 8, 'sus sesiones en la web');
         // what a 4.72 sent: no kind and its end at 23:59 of its day
-        const vieja = { cliente_id: CLIENTE, id: 'xg3-vieja', mes: '2030-03', nombre: 'Vieja SC XG3', inicio: M._in.madridISO('2030-03-12', '10:00'), fin: M._in.madridISO('2030-03-12', '23:59'), sin_hora: false, clase: 'sesion' };
+        const vieja = { cliente_id: CLIENTE, id: 'xg3-vieja', mes: D1(19).slice(0, 7), nombre: 'Vieja SC XG3', inicio: M._in.madridISO(D1(19), '10:00'), fin: M._in.madridISO(D1(19), '23:59'), sin_hora: false, clase: 'sesion' };
         await portalFalso({ w: 1200, h: 900, tablas: xgTablas(sv, CLIENTE, 'Cliente XG3', 'contenido', [vieja]) }, async (V, D) => {
-          await hasta(() => D.querySelectorAll('.ent-ses').length >= 5, 4000, 'sus sesiones en su web');
+          await hasta(() => D.querySelectorAll('.ent-ses').length >= 9, 4000, 'sus sesiones en su web');
           const filasP = Object.fromEntries([...D.querySelectorAll('.ent-ses')].map(x => [x.querySelector('.t b').textContent, x.querySelector('.t > span').textContent]));
           igual(Object.fromEntries(Object.keys(esperado).map(k => [k, filasP[k]])), esperado, 'su web no dice lo mismo que su «Vista cliente»');
           igual(filasP['Vieja SC XG3'], 'Sesión · 10:00', 'lo enviado por una 4.72 no se lee como antes');
+          const diasP = [...D.querySelectorAll('.ent-ses')].filter(x => x.querySelector('.t b').textContent === 'Año SC XG3').map(x => x.querySelector('.d').textContent);
+          igual(diasP, [dc(D1(400))], 'el día de la del año que viene, con su año, como su «Vista cliente»');
         });
       });
     } finally { await vistaCliente(false); await epFin(); }
@@ -31051,6 +31072,7 @@
       // without them (null): «Publicaciones», as a month loaded before
       ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: con(null) })).ok, 'sin seguidores no se carga');
       ok(!('seguidores' in (await M.informe.ver(CLIENTE, '2026-10')).resumen.cifras), 'null se guarda como seguidores');
+      ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: con({ valor: null, anterior: 2393 }) })).ok && !('seguidores' in (await M.informe.ver(CLIENTE, '2026-10')).resumen.cifras), 'sin la cifra del mes (Zernio no la tenía), no se carga o se guarda (revisión en frío)');
       await hasta(() => ifCf() && xgFichas(ifCf())[3] && xgFichas(ifCf())[3][0] === 'Publicaciones', 3000, '«Publicaciones» sin seguidores');
       igual(xgFichas(ifCf())[3], ['Publicaciones', '4', 'igual'], 'la cuarta, sin seguidores');
     } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); await vistaCliente(false); relojVuelve(); await sinTareas(); }

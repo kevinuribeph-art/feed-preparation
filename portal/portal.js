@@ -508,8 +508,8 @@
   }
   // Todas, sin meses (D-312): lo que viene por fecha («En camino»); aparte, las entregadas de la más nueva a la más vieja por el mes
   // de su fecha; debajo, las sesiones y reuniones que vienen. La misma lista que la «Vista cliente» de la Mesa (entregas.js)
-  const filaSes = x => h('li', { class: 'ent-f ent-ses' }, h('span', { class: 'd' }, ico(reu(x) ? 'users' : 'clap'), diaCorto(diaDe(x.inicio))),
-    h('span', { class: 't' }, h('b', { text: x.nombre }), h('span', { text: [nomSes(x), horasSes(x)].filter(Boolean).join(' · ') })));
+  const filaSes = x => h('li', { class: 'ent-f ent-ses' }, h('span', { class: 'd' }, ico(reu(x) ? 'users' : 'clap'), diaSes(diaDe(x.inicio))),
+    h('span', { class: 't' }, h('b', { text: x.nombre }), h('span', { text: subSes(x) })));
   function pintarEntregas() {
     const E = (st.d.ents || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id)), H = hoy();
     const pend = E.filter(e => !e.entregada), hechas = E.filter(e => e.entregada).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.entregada).localeCompare(String(a.entregada)) || a.id.localeCompare(b.id));
@@ -530,13 +530,13 @@
   const ultDiaSes = x => diaDe(x.fin || x.inicio);
   const icoSes = x => reu(x) ? 'users' : 'clap';   // a session or a meeting: what the Mesa sends (clase), as its «Vista cliente»
   // «sáb 21 nov · 10:30 – 12:30», «… – dom 22 nov · 18:00», «sáb 21 nov – dom 22 nov»: la hora de fin también (D-429), como su «Vista cliente»
-  const tramoSes = x => { const d = diaDe(x.inicio), e = finSes(x), a = `${dsem(d).slice(0, 3)} ${diaCorto(d)}${x.sin_hora ? '' : ' · ' + horaDe(x.inicio)}`;
-    return e.otro ? `${a} – ${dsem(e.f).slice(0, 3)} ${diaCorto(e.f)}${e.h ? ' · ' + e.h : ''}` : e.h ? `${a} – ${e.h}` : a; };
+  const tramoSes = x => { const d = diaDe(x.inicio), e = finSes(x), a = `${dsem(d).slice(0, 3)} ${diaSes(d)}${x.sin_hora ? '' : ' · ' + horaDe(x.inicio)}`;
+    return e.otro ? `${a} – ${dsem(e.f).slice(0, 3)} ${diaSes(e.f)}${e.h ? ' · ' + e.h : ''}` : e.h ? `${a} – ${e.h}` : a; };
   function pintarSesEsp() {
     const H = hoy(), l = (st.d.ses || []).filter(x => x.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.id.localeCompare(b.id));
     const prox = l.filter(x => ultDiaSes(x) >= H), pas = l.filter(x => ultDiaSes(x) < H).reverse();
     const fila = x => { const n = (st.d.cses || []).filter(c => c.sesion === x.id).length, nt = n === 1 ? '1 comentario' : n + ' comentarios';
-      return h('li', {}, h('button', { type: 'button', class: 'ent-f es-r', 'data-ses': x.id, onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${nomSes(x)}: ${x.nombre} · ${tramoSes(x)}${n ? ' · ' + nt : ''}` },
+      return h('li', {}, h('button', { type: 'button', class: 'ent-f es-r', 'data-ses': x.id, onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${queSes(x)} · ${tramoSes(x)}${n ? ' · ' + nt : ''}` },
         h('span', { class: 'd', text: tramoSes(x) }), ico(icoSes(x), 'es-i'),
         h('span', { class: 't' }, h('b', { text: x.nombre }), n ? h('span', { class: 'es-n', text: nt }) : null))); };
     const grupo = (t, g) => g.length ? [h('p', { class: 'h3' }, t + ' ', h('span', { text: String(g.length) })), h('ol', { class: 'ents es-l' }, g.map(fila))] : null;
@@ -549,7 +549,7 @@
     const m = st.mesEsp || (st.mesEsp = hoy().slice(0, 7)), [y, mo] = m.split('-').map(Number), d0 = new Date(Date.UTC(y, mo - 1, 1)), dias = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const lun = (d0.getUTCDay() + 6) % 7, H = hoy(), ses = (st.d.ses || []).filter(x => x.inicio);
     const deDia = d => ses.filter(x => diaDe(x.inicio) <= d && ultDiaSes(x) >= d).sort((a, b) => a.inicio.localeCompare(b.inicio))
-      .map(x => h('button', { type: 'button', class: 'chip ses es-c' + (reu(x) ? ' reu' : ''), onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${x.nombre} · ${tramoSes(x)}` },
+      .map(x => h('button', { type: 'button', class: 'chip ses es-c' + (reu(x) ? ' reu' : ''), onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${queSes(x)} · ${tramoSes(x)}` },
         h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), h('span', { class: 'cn', text: x.nombre })), x.sin_hora || diaDe(x.inicio) !== d ? null : h('span', { class: 'ct', text: horaDe(x.inicio) })));
     const celdas = [], diasAntes = new Date(Date.UTC(y, mo - 1, 0)).getUTCDate();
     for (let i = 0; i < lun; i++) celdas.push(h('div', { class: 'dia fuera', 'aria-hidden': 'true' }, h('span', { class: 'n', text: String(diasAntes - lun + 1 + i) })));
@@ -620,7 +620,7 @@
     const cont = x.contenido || [];
     const dlg = h('section', { class: 'dlg es-hoja', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'h-hs' },
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
-      h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x), tramoSes(x)].join(' · ') })),
+      h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x) !== String(x.nombre || '').trim() ? nomSes(x) : '', tramoSes(x)].filter(Boolean).join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
       h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
@@ -654,11 +654,18 @@
   // 14:00», «10:00 – 22 nov · 18:00», «hasta 22 nov». Un fin a las 23:59 es un día sin hora (así lo mandaba la Mesa)
   const SES_TIPO = { foto: 'Sesión de foto', video: 'Sesión de vídeo', fotovideo: 'Sesión de foto y vídeo', libre: 'Sesión libre' };
   const nomSes = x => reu(x) ? 'Reunión' : SES_TIPO[x.tipo] || 'Sesión';
-  const finSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : ''; return f && f >= d ? { f, h: horaDe(x.fin) === '23:59' ? '' : horaDe(x.fin), otro: f > d } : { f: d, h: '', otro: false }; };
-  const horasSes = x => { const e = finSes(x), fin = e.otro ? diaCorto(e.f) + (e.h ? ' · ' + e.h : '') : e.h, ini = x.sin_hora ? '' : horaDe(x.inicio);
-    return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta ' + fin : ''; };
+  const finSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : '', h = f && horaDe(x.fin) !== '23:59' ? horaDe(x.fin) : '';
+    return f && f >= d ? { f, h: f === d && !x.sin_hora && h <= horaDe(x.inicio) ? '' : h, otro: f > d } : { f: d, h: '', otro: false }; };
+  const duro = t => String(t).replace(/ /g, '\u00a0');
+  const diaSes = d => diaCorto(d) + (d.slice(0, 4) !== hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : '');   // el año si no es este, como la Mesa   // cada parte sin partir: nunca «·» al final de una línea y «18:00» sola
+  const horasSes = x => { const e = finSes(x), fin = e.otro ? duro(diaSes(e.f) + (e.h ? ' · ' + e.h : '')) : e.h, ini = x.sin_hora ? '' : horaDe(x.inicio);
+    return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta\u00a0' + fin : ''; };
+  // la fila bajo su nombre: su tipo (si no es su nombre: una sesión lleva su tipo como nombre hasta que le pone otro) y sus horas;
+  // y lo que se lee de ella (su tipo y su nombre), como su «Vista cliente» (mesa.js: sesSubCli, sesQueCli)
+  const subSes = x => { const n = nomSes(x); return [n !== String(x.nombre || '').trim() ? n : '', horasSes(x)].filter(Boolean).join(' · ') || n; };
+  const queSes = (x, sep = ': ') => { const n = nomSes(x), t = String(x.nombre || '').trim(); return !t || t === n ? n : n + sep + t; };
   const chipSes = x => h('span', { class: 'chip ses' + (reu(x) ? ' reu' : '') },
-    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), h('span', { class: 'sr', text: nomSes(x) + ': ' }), h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
+    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), nomSes(x) !== String(x.nombre || '').trim() ? h('span', { class: 'sr', text: nomSes(x) + ': ' }) : null, h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
   // una entrega en su día (D-297): entregada, con su ✓; si no, en camino
   const chipEnt = e => h('span', { class: 'chip entg' + (e.entregada ? ' hecha' : '') },
     h('span', { class: 'cl' }, e.entregada ? ico('check', 'cses') : null, h('span', { class: 'sr', text: 'Entrega: ' }), h('span', { class: 'cn', text: e.que }), h('span', { class: 'sr', text: e.entregada ? ', entregada' : ', en camino' })));

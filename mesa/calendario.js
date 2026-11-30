@@ -129,7 +129,7 @@
     const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = x.fecha === d ? x.hora : '';
     const sg = x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';   // square where it goes on, by its real days (D-231)
     const reu = x.t && x.t.sesion && x.t.sesion.clase === 'reunion';   // a meeting (D-291): its own word and drawing
-    return `<button type="button" class="chip ty-ses${sg}" data-ses="${esc(x.id)}" title="${esc(`${X.sesNomCli ? X.sesNomCli(x.t) : reu ? 'Reunión' : 'Sesión'} · ${x.txt} · ${cu}`)}"><span class="cl">${reu ? REU : CLAQ}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
+    return `<button type="button" class="chip ty-ses${sg}" data-ses="${esc(x.id)}" title="${esc(`${X.sesQueCli ? X.sesQueCli(x.t) : `${reu ? 'Reunión' : 'Sesión'} · ${x.txt}`} · ${cu}`)}"><span class="cl">${reu ? REU : CLAQ}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
   }
 
   // a campaign's hito (D-392): in the sessions' blue with a flag, each day it lasts; a click opens its campaign; never dragged

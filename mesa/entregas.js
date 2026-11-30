@@ -83,7 +83,7 @@
   const CLASE_SES = t => CLASE[t.sesion && t.sesion.clase] || 'Sesión';
   const sesFila = (t, h, pasada, ro) => {
     // the client sees its kind and its times, as its web (lesson 178): «Sesión de vídeo · 10:00 – 14:00» (D-429); Kevin, its kind, or «sin hora»
-    const reu = t.sesion && t.sesion.clase === 'reunion', sub = ro ? [I().sesNomCli(t), I().sesHorasCli(t, d => corto(d, h))].filter(Boolean).join(' · ') : [CLASE_SES(t), t.hora].filter(x => x && x !== t.txt).join(' · ') || 'sin hora';
+    const reu = t.sesion && t.sesion.clase === 'reunion', sub = ro ? I().sesSubCli(t, d => corto(d, h)) : [CLASE_SES(t), t.hora].filter(x => x && x !== t.txt).join(' · ') || 'sin hora';
     const dentro = `${ro ? '<span class="en-sd">' : ''}${reu ? IC.reu : IC.ses}<span class="en-d">${t.fecha ? esc(corto(t.fecha, h)) : 'Sin fecha'}</span>${ro ? '</span>' : ''}<span class="en-t"><b>${esc(t.txt || (reu ? 'Reunión' : 'Sesión'))}</b><span>${esc(sub)}</span></span>`;
     return ro ? `<div class="en-s ro${pasada ? ' pasada' : ''}">${dentro}</div>` : `<button type="button" class="en-s${pasada ? ' pasada' : ''}" data-en="sesion" data-id="${esc(t.id)}">${dentro}</button>`;
   };

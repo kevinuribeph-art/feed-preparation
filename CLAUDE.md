@@ -49,7 +49,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   actividad las entradas y los códigos del portal, que la Mesa enseña en «Avisos»; nunca paran una entrada. Desde el esquema 6
   (D-298, D-299), «Es mío» / «No lo reconozco» de un aparato nuevo (el segundo cierra todas las sesiones) y el «Visto» de los
   avisos se guardan en el servidor; `es_dueno()` pide además que la sesión siga abierta en `auth.sessions` (`sesion_viva()`).
-- `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador.
+- `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador. Su `resumen`
+  (solo lectura) da las cifras de cada publicación y los seguidores de la cuenta (D-430), que «Cómo fue» enseña en vez de «Publicaciones».
 - `tools/web.mjs`: script Node 18+ sin dependencias para el servidor del portal (esquema, entrada, altas) y el de la Mesa (`mesa`,
   `mesa-version`, `mesa-epoca`, `actividad`), las cuentas del portal (`cuentas`, solo lee, D-363), la función `zernio` del servidor (`zernio`, D-261) y la entrada de Kevin (`codigo`:
   el interruptor del código de su app; `rescate`: quitar su código y sus sesiones si pierde el iPhone y el Mac; D-262) y las claves

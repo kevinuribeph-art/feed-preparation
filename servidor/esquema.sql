@@ -161,6 +161,14 @@ alter table public.sesiones add constraint sesiones_contenido_check
   check (contenido is null or (jsonb_typeof(contenido) = 'array' and pg_column_size(contenido) <= 200000));
 alter table public.sesiones drop constraint if exists sesiones_fotos_check;
 alter table public.sesiones add constraint sesiones_fotos_check check (fotos is null or cardinality(fotos) <= 200);
+-- Su tipo (D-429): foto, vídeo, foto y vídeo, libre o, una reunión, «reunion», para que el portal diga lo mismo que la
+-- «Vista cliente» («Sesión de vídeo · 10:00 – 14:00»). Nulo en lo enviado antes y en lo que mande una Mesa anterior (que no lo
+-- conoce: un envío suyo no lo toca): el portal dice entonces «Sesión» o «Reunión», como hasta ahora. Una reunión la marca
+-- `clase`, no esto (sin comprobar uno contra otro: una Mesa anterior cambia `clase` y deja `tipo`). La hora de fin viaja en
+-- `fin` (D-429); un fin a las 23:59 de Madrid es un día sin hora, como lo mandaba la Mesa hasta la 4.72.
+alter table public.sesiones add column if not exists tipo text;
+alter table public.sesiones drop constraint if exists sesiones_tipo_check;
+alter table public.sesiones add constraint sesiones_tipo_check check (tipo is null or tipo in ('foto', 'video', 'fotovideo', 'libre', 'reunion'));
 
 -- Las tareas y notas de un esporádico que tienen el ojo abierto (D-378): solo texto; las escribe Kevin, el cliente las lee.
 create table if not exists public.tareas_notas (

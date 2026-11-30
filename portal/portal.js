@@ -4,7 +4,7 @@
 // hace: aprobar, pedir cambios con motivo y comentar.
 (function portal() {
   'use strict';
-  const V = '1.16';   // 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
+  const V = '1.17';   // 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
   const app = document.getElementById('app');
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* */ }   // el feed se coloca solo en su mes: al recargar, el navegador no lo mueve a donde estaba
   const CFG = window.PORTAL_CONFIG || {};
@@ -59,6 +59,11 @@
     const p = Math.round((v - a) / a * 100);
     return p ? { t: (p > 0 ? '+' : '−') + num(Math.abs(p)) + ' %', k: p > 0 ? 'sube' : 'baja' } : { t: 'igual', k: '' };
   }
+  // los seguidores (D-430): la subida en personas («+38»), no en %, como su «Vista cliente» (informe.js)
+  function cambioSeg(v, a, mAnt) {
+    if (a == null) return { t: 'sin datos de ' + MESES[+mAnt.slice(5, 7) - 1], k: '' };
+    const n = v - a; return n ? { t: (n > 0 ? '+' : '−') + num(Math.abs(n)), k: n > 0 ? 'sube' : 'baja' } : { t: 'igual', k: '' };
+  }
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   let toastT = 0;
@@ -93,13 +98,15 @@
   }
   // una lectura con columnas nuevas (D-297): un servidor que aún no las tiene contesta 400 y se lee sin ellas
   const leerCon = (t, cols, extra, resto) => S.leer(`${t}?select=${cols},${extra}${resto}`).catch(e => { if (e.status !== 400) throw e; return S.leer(`${t}?select=${cols}${resto}`); });
+  // the session's kind (D-429) is one column newer than the rest: a server without it is read as before (D-297), not without all
+  const leerSes = (extra, resto) => S.leer(`sesiones?select=id,mes,nombre,inicio,fin,sin_hora,${extra},tipo${resto}`).catch(e => { if (e.status !== 400) throw e; return leerCon('sesiones', 'id,mes,nombre,inicio,fin,sin_hora', extra, resto); });
   async function cargarDatos(cli, antes) {
     const c = encodeURIComponent(cli), prev = antes || {}, esp = (st.clientes.find(x => x.id === cli) || {}).servicio === 'sesiones';   // un esporádico (D-378)
     const pide = [
       S.leer(`publicaciones?select=${C_PUB}&cliente_id=eq.${c}&order=mes.desc,orden.asc`),
       S.leer(`aprobaciones?select=${C_APR}&cliente_id=eq.${c}&order=hora.asc`),
       S.leer(`comentarios?select=${C_COM}&cliente_id=eq.${c}&order=hora.asc`),
-      leerCon('sesiones', 'id,mes,nombre,inicio,fin,sin_hora', esp ? 'clase,contenido,fotos' : 'clase', `&cliente_id=eq.${c}`),
+      leerSes(esp ? 'clase,contenido,fotos' : 'clase', `&cliente_id=eq.${c}`),
       S.leer(`meses?select=mes,porque,resumen&cliente_id=eq.${c}`),
       leerCon('pagos', 'id,periodo,concepto,importe_cent,factura,emitida,vence,cobrada,pdf', 'hasta', `&cliente_id=eq.${c}`),
       S.leer(`entregas?select=id,fecha,que,cuanto,enlace,entregada&cliente_id=eq.${c}&order=fecha.asc`),
@@ -501,8 +508,8 @@
   }
   // Todas, sin meses (D-312): lo que viene por fecha («En camino»); aparte, las entregadas de la más nueva a la más vieja por el mes
   // de su fecha; debajo, las sesiones y reuniones que vienen. La misma lista que la «Vista cliente» de la Mesa (entregas.js)
-  const filaSes = x => h('li', { class: 'ent-f ent-ses' }, h('span', { class: 'd' }, ico(reu(x) ? 'users' : 'clap'), diaCorto(diaDe(x.inicio))),
-    h('span', { class: 't' }, h('b', { text: x.nombre }), h('span', { text: [reu(x) ? 'Reunión' : 'Sesión', x.sin_hora ? '' : horaDe(x.inicio)].filter(Boolean).join(' · ') })));
+  const filaSes = x => h('li', { class: 'ent-f ent-ses' }, h('span', { class: 'd' }, ico(reu(x) ? 'users' : 'clap'), diaSes(diaDe(x.inicio))),
+    h('span', { class: 't' }, h('b', { text: x.nombre }), h('span', { text: subSes(x) })));
   function pintarEntregas() {
     const E = (st.d.ents || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id)), H = hoy();
     const pend = E.filter(e => !e.entregada), hechas = E.filter(e => e.entregada).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.entregada).localeCompare(String(a.entregada)) || a.id.localeCompare(b.id));
@@ -522,13 +529,14 @@
   const C_CS = 'id,cliente_id,sesion,texto,autor_nombre,de_kevin,hora,resuelto';
   const ultDiaSes = x => diaDe(x.fin || x.inicio);
   const icoSes = x => reu(x) ? 'users' : 'clap';   // a session or a meeting: what the Mesa sends (clase), as its «Vista cliente»
-  const tramoSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : d, ho = x.sin_hora ? '' : ' · ' + horaDe(x.inicio);
-    return f !== d ? `${dsem(d).slice(0, 3)} ${diaCorto(d)}${ho} – ${dsem(f).slice(0, 3)} ${diaCorto(f)}` : `${dsem(d).slice(0, 3)} ${diaCorto(d)}${ho}`; };
+  // «sáb 21 nov · 10:30 – 12:30», «… – dom 22 nov · 18:00», «sáb 21 nov – dom 22 nov»: la hora de fin también (D-429), como su «Vista cliente»
+  const tramoSes = x => { const d = diaDe(x.inicio), e = finSes(x), a = duro(`${dsem(d).slice(0, 3)} ${diaSes(d)}${x.sin_hora ? '' : ' · ' + horaDe(x.inicio)}`);   // cada extremo sin partir
+    return e.otro ? `${a} – ${duro(`${dsem(e.f).slice(0, 3)} ${diaSes(e.f)}${e.h ? ' · ' + e.h : ''}`)}` : e.h ? `${a} – ${e.h}` : a; };
   function pintarSesEsp() {
     const H = hoy(), l = (st.d.ses || []).filter(x => x.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.id.localeCompare(b.id));
     const prox = l.filter(x => ultDiaSes(x) >= H), pas = l.filter(x => ultDiaSes(x) < H).reverse();
     const fila = x => { const n = (st.d.cses || []).filter(c => c.sesion === x.id).length, nt = n === 1 ? '1 comentario' : n + ' comentarios';
-      return h('li', {}, h('button', { type: 'button', class: 'ent-f es-r', 'data-ses': x.id, onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${reu(x) ? 'Reunión' : 'Sesión'}: ${x.nombre} · ${tramoSes(x)}${n ? ' · ' + nt : ''}` },
+      return h('li', {}, h('button', { type: 'button', class: 'ent-f es-r', 'data-ses': x.id, onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${queSes(x)} · ${tramoSes(x)}${n ? ' · ' + nt : ''}` },
         h('span', { class: 'd', text: tramoSes(x) }), ico(icoSes(x), 'es-i'),
         h('span', { class: 't' }, h('b', { text: x.nombre }), n ? h('span', { class: 'es-n', text: nt }) : null))); };
     const grupo = (t, g) => g.length ? [h('p', { class: 'h3' }, t + ' ', h('span', { text: String(g.length) })), h('ol', { class: 'ents es-l' }, g.map(fila))] : null;
@@ -541,7 +549,7 @@
     const m = st.mesEsp || (st.mesEsp = hoy().slice(0, 7)), [y, mo] = m.split('-').map(Number), d0 = new Date(Date.UTC(y, mo - 1, 1)), dias = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const lun = (d0.getUTCDay() + 6) % 7, H = hoy(), ses = (st.d.ses || []).filter(x => x.inicio);
     const deDia = d => ses.filter(x => diaDe(x.inicio) <= d && ultDiaSes(x) >= d).sort((a, b) => a.inicio.localeCompare(b.inicio))
-      .map(x => h('button', { type: 'button', class: 'chip ses es-c' + (reu(x) ? ' reu' : ''), onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${x.nombre} · ${tramoSes(x)}` },
+      .map(x => h('button', { type: 'button', class: 'chip ses es-c' + (reu(x) ? ' reu' : ''), onclick: e => abrirSes(x.id, e.currentTarget), 'aria-label': `${queSes(x)} · ${tramoSes(x)}` },
         h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), h('span', { class: 'cn', text: x.nombre })), x.sin_hora || diaDe(x.inicio) !== d ? null : h('span', { class: 'ct', text: horaDe(x.inicio) })));
     const celdas = [], diasAntes = new Date(Date.UTC(y, mo - 1, 0)).getUTCDate();
     for (let i = 0; i < lun; i++) celdas.push(h('div', { class: 'dia fuera', 'aria-hidden': 'true' }, h('span', { class: 'n', text: String(diasAntes - lun + 1 + i) })));
@@ -612,7 +620,7 @@
     const cont = x.contenido || [];
     const dlg = h('section', { class: 'dlg es-hoja', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'h-hs' },
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
-      h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [reu(x) ? 'Reunión' : 'Sesión', tramoSes(x)].join(' · ') })),
+      h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x) !== String(x.nombre || '').trim() ? nomSes(x) : '', tramoSes(x)].filter(Boolean).join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
       h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
@@ -641,8 +649,23 @@
       h('span', { class: 'cl' }, h('span', { class: 'cn', text: p.nombre })), p.sin_hora || !p.fecha ? null : h('span', { class: 'ct', text: horaDe(p.fecha) }));
   }
   const reu = x => x.clase === 'reunion';   // una reunión (D-297): su dibujo (Lucide «users») y su nombre, como una sesión
+  // lo que lee el cliente de una sesión (D-429), lo mismo que su «Vista cliente» (mesa.js: sesNomCli, sesHorasCli): su tipo
+  // («Sesión de vídeo», «Reunión»; sin él, «Sesión», como hasta la 4.72) y, en una fila con su día aparte, sus horas: «10:00 –
+  // 14:00», «10:00 – 22 nov · 18:00», «hasta 22 nov». Un fin a las 23:59 es un día sin hora (así lo mandaba la Mesa)
+  const SES_TIPO = { foto: 'Sesión de foto', video: 'Sesión de vídeo', fotovideo: 'Sesión de foto y vídeo', libre: 'Sesión libre' };
+  const nomSes = x => reu(x) ? 'Reunión' : SES_TIPO[x.tipo] || 'Sesión';
+  const finSes = x => { const d = diaDe(x.inicio), f = x.fin ? diaDe(x.fin) : '', h = f && horaDe(x.fin) !== '23:59' ? horaDe(x.fin) : '';
+    return f && f >= d ? { f, h: f === d && !x.sin_hora && h <= horaDe(x.inicio) ? '' : h, otro: f > d } : { f: d, h: '', otro: false }; };
+  const duro = t => String(t).replace(/ /g, '\u00a0');   // cada parte sin partir: nunca «·» al final de una línea y «18:00» sola
+  const diaSes = d => diaCorto(d) + (d.slice(0, 4) !== hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : '');   // el año si no es este, como la Mesa
+  const horasSes = x => { const e = finSes(x), fin = e.otro ? duro(diaSes(e.f) + (e.h ? ' · ' + e.h : '')) : e.h, ini = x.sin_hora ? '' : horaDe(x.inicio);
+    return ini ? [ini, fin].filter(Boolean).join(' – ') : fin ? 'hasta\u00a0' + fin : ''; };
+  // la fila bajo su nombre: su tipo (si no es su nombre: una sesión lleva su tipo como nombre hasta que le pone otro) y sus horas;
+  // y lo que se lee de ella (su tipo y su nombre), como su «Vista cliente» (mesa.js: sesSubCli, sesQueCli)
+  const subSes = x => { const n = nomSes(x); return [n !== String(x.nombre || '').trim() ? n : '', horasSes(x)].filter(Boolean).join(' · '); };
+  const queSes = (x, sep = ': ') => { const n = nomSes(x), t = String(x.nombre || '').trim(); return !t || t === n ? n : n + sep + t; };
   const chipSes = x => h('span', { class: 'chip ses' + (reu(x) ? ' reu' : '') },
-    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), h('span', { class: 'sr', text: (reu(x) ? 'Reunión' : 'Sesión') + ': ' }), h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
+    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), nomSes(x) !== String(x.nombre || '').trim() ? h('span', { class: 'sr', text: nomSes(x) + ': ' }) : null, h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
   // una entrega en su día (D-297): entregada, con su ✓; si no, en camino
   const chipEnt = e => h('span', { class: 'chip entg' + (e.entregada ? ' hecha' : '') },
     h('span', { class: 'cl' }, e.entregada ? ico('check', 'cses') : null, h('span', { class: 'sr', text: 'Entrega: ' }), h('span', { class: 'cn', text: e.que }), h('span', { class: 'sr', text: e.entregada ? ', entregada' : ', en camino' })));
@@ -786,9 +809,10 @@
       return null;
     }
     const res = r.resumen, c = res.cifras, ant = mesAntes(p), n = c.publicaciones.valor;
-    const fichas = [['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], ['publicaciones', 'Publicaciones']].map(([k, t]) => {
-      const v = c[k].valor, d = cambio(v, c[k].anterior, ant);
-      return h('div', {}, h('span', { text: t }), h('b', { text: cifra(v) }), h('em', { class: d.k, text: d.t }));
+    // la cuarta, sus seguidores si el mes los trae (D-430); un mes cargado antes, «Publicaciones», como su «Vista cliente»
+    const fichas = [['alcance', 'Alcance'], ['interacciones', 'Interacciones'], ['guardados', 'Guardados'], c.seguidores ? ['seguidores', 'Seguidores'] : ['publicaciones', 'Publicaciones']].map(([k, t]) => {
+      const v = c[k].valor, seg = k === 'seguidores', d = (seg ? cambioSeg : cambio)(v, c[k].anterior, ant);
+      return h('div', {}, h('span', { text: t }), h('b', { text: seg ? num(v) : cifra(v) }), h('em', { class: d.k, text: d.t }));
     });
     const P = res.posts || [], max = Math.max(1, ...P.map(x => x.alcance)), best = P.reduce((a, x, i) => x.alcance > P[a].alcance ? i : a, 0);
     const dato = h('p', { class: 'dato ayuda', 'aria-live': 'polite', text: 'Toca una barra para ver su dato.' });

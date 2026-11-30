@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 29, V_IDB = 34;   // IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 30, V_IDB = 35;   // IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -16092,7 +16092,7 @@
       igual(qa(`.pp-fi[data-tid="${s.id}"]`).length, 2, 'Semana: no sale en cada día');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(60); igual(qa(`.pp-mt[data-tid="${s.id}"]`).length, 2, 'Mes: no sale en cada día');
       await M.personal.set({ vista: 'lista' }); await espera(60); const li = qa(`.pp-tk[data-tid="${s.id}"]`);
-      ok(li.length === 1 && li[0].querySelector('.pp-tf').textContent.trim() === '10:30' && /10:30 – .+ · 11:30/.test(li[0].title), 'Lista: no sale una vez, con su hora y el intervalo en su título (D-371): ' + (li[0] && li[0].textContent));
+      ok(li.length === 1 && li[0].querySelector('.pp-tf').textContent.trim() === '10:30' && /10:30 – .+\s·\s11:30/.test(li[0].title), 'Lista: no sale una vez, con su hora y el intervalo en su título (D-371; al día a propósito: cada extremo con espacios duros, D-429): ' + (li[0] && li[0].textContent));
       // «Nueva sesión»: bajo «Fecha y hora»
       M.personal._p.EXT.sesion.nueva({ ctx: null, campo: 'nueva', desde: null }); await espera(80);
       ok(!q('.pp-ns-fin [data-ns="fin"]'), '«– Fin» sin fecha en «Nueva sesión»');
@@ -16544,7 +16544,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [34, 34, 29], 'las versiones');   // 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [35, 35, 30], 'las versiones');   // 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -30146,7 +30146,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [29, 34], 'las versiones');
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [30, 35], 'las versiones');   // al día a propósito: v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -30918,6 +30918,229 @@
         } finally { await C.fin(); }
       });
     } finally { await epFin().catch(() => null); await cnFin(); }
+  });
+
+  // ---------- lote 7 de «Cambios Mesa 5.0»: el tipo y el fin de una sesión en el portal (D-429) y los seguidores (D-430) ----------
+  prueba('XG2', 'La web de una sesión dice su tipo y su hora de fin (D-429): viaja `tipo` (foto, video, fotovideo, libre o reunion) junto a `clase`, que sigue como antes, y el fin con su hora; sin hora, a las 23:59 de su día, como hasta la 4.72; un fin antes de su inicio nunca viaja', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e, s1, s2 } = await epCliente('xg2esp', 'Esporádico XG2', { sinCobro: true });
+      const S = M.sesiones._test, X = M._in;
+      const v = await S.crear({ txt: 'Vídeo XG2', clase: 'video', fecha: '2026-11-25', hora: '09:00', fin: { fecha: '2026-11-26', hora: '18:00' }, cliente: e.id });
+      const l = await S.crear({ txt: 'Libre XG2', clase: 'libre', fecha: '2026-11-27', fin: { fecha: '2026-11-28' }, cliente: e.id });
+      const f = await S.crear({ txt: 'Foto y vídeo XG2', clase: 'fotovideo', fecha: '2026-11-29', hora: '10:00', fin: { fecha: '2026-11-29', hora: '14:00' }, cliente: e.id });
+      const mal = await S.crear({ txt: 'Al revés XG2', clase: 'foto', fecha: '2026-11-30', hora: '15:00', cliente: e.id });
+      await M.personal._p.cambiar(mal.id, x => { x.fin = { fecha: '2026-11-30', hora: '09:00' }; return x; });
+      await epAbre(e.id);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60);
+        const P = await M.web.paquete(); ok(P && !P.error, 'el paquete: ' + json(P && P.error));
+        const de = id => (P.sesiones || []).find(x => x.id === id) || {};
+        igual([s1, s2, v, l, f, mal].map(x => de(x.id).tipo), ['foto', 'reunion', 'video', 'libre', 'fotovideo', 'foto'], 'su tipo');
+        igual([s1, s2, v].map(x => de(x.id).clase), ['sesion', 'reunion', 'sesion'], 'la clase ya no es como antes');
+        igual([v, l, f, s1, mal].map(x => de(x.id).fin), [X.madridISO('2026-11-26', '18:00'), X.madridISO('2026-11-28', '23:59'), X.madridISO('2026-11-29', '14:00'), null, X.madridISO('2026-11-30', '23:59')], 'su fin, con su hora (sin hora, 23:59; nunca antes del inicio)');
+        const r = await M.web.enviar(); ok(r.ok, 'no se envió: ' + json(r));
+        igual(sv.db.sesiones.filter(x => x.cliente_id === e.id).map(x => [x.nombre, x.tipo]).sort(), [['Al revés XG2', 'foto'], ['Foto y vídeo XG2', 'fotovideo'], ['Libre XG2', 'libre'], ['Pasada xg2esp', 'foto'], ['Reunión xg2esp', 'reunion'], ['Vídeo XG2', 'video']], 'su tipo en la web');
+        // a session without a known kind (hand-made, or older): no kind, as until the 4.72 (its web says «Sesión»)
+        await M.personal._p.cambiar(v.id, x => { x.sesion.clase = 'otra'; return x; });
+        igual((await M.web.paquete()).sesiones.find(x => x.id === v.id).tipo, null, 'un tipo que no conoce su web');
+      });
+    } finally { await epFin(); }
+  });
+
+  // the client's rows in its web and in its «Vista cliente» (D-429): the same sessions, sent to a made-up server and read back
+  const xgTablas = (sv, cli, nombre, servicio, mas = []) => ({
+    miembros: [{ cliente_id: cli, nombre: 'Ana', observa: false }],
+    clientes: [{ id: cli, nombre, handle: null, foto: null, cuota_cent: null, proxima_emision: null, servicio }],
+    sesiones: [...sv.db.sesiones.filter(x => x.cliente_id === cli).map(x => ({ ...x })), ...mas], publicaciones: [], pagos: []
+  });
+  prueba('XG3', 'El portal dice de una sesión lo mismo que su «Vista cliente» (D-429), lado a lado con los mismos datos: el tipo («Sesión de vídeo», nunca dos veces si es su nombre) y la hora de fin, en la fila de un esporádico, en su hoja y en la lista de un cliente de solo contenido («Sesión de vídeo · 09:00 – 14:00», cada parte sin partir); el año si no es este; una reunión sin nombre y un fin antes de su inicio, igual; lo enviado antes (sin tipo y el fin a las 23:59) se lee como hasta la 4.72', async () => {
+    await tablero([pub(1)]); await sinTareas();   // with the real clock: its web (with the real today) and its «Vista cliente» read the same year
+    const S = () => M.sesiones._test, D1 = n => fxDia(n), M3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const dc = d => `${+d.slice(8, 10)} ${M3[+d.slice(5, 7) - 1]}${d.slice(0, 4) !== M._in.hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : ''}`, duro = x => x.replace(/ /g, '\u00a0');
+    try {
+      await epListo();
+      const { e } = await epCliente('xg3esp', 'Esporádico XG3', { sinCobro: true });
+      const a = await S().crear({ txt: 'Vídeo XG3', clase: 'video', fecha: D1(10), hora: '09:00', fin: { fecha: D1(10), hora: '14:00' }, cliente: e.id });
+      const b = await S().crear({ txt: 'Foto XG3', clase: 'foto', fecha: D1(11), hora: '10:00', fin: { fecha: D1(12), hora: '18:00' }, cliente: e.id });
+      const c = await S().crear({ txt: 'Libre XG3', clase: 'libre', fecha: D1(13), fin: { fecha: D1(14) }, cliente: e.id });
+      const d = await S().crear({ txt: 'Reunión XG3', clase: 'reunion', fecha: D1(15), hora: '12:00', cliente: e.id });
+      const y = await S().crear({ txt: 'Año XG3', clase: 'foto', fecha: D1(400), hora: '10:00', fin: { fecha: D1(401), hora: '18:00' }, cliente: e.id });   // next year: with its year
+      const sn = await S().crear({ clase: 'foto', fecha: D1(16), hora: '10:00', cliente: e.id });   // with its kind as its name: never twice
+      const m59 = await S().crear({ txt: 'Medianoche XG3', clase: 'foto', fecha: D1(17), hora: '20:00', fin: { fecha: D1(17), hora: '23:59' }, cliente: e.id });   // an end at 23:59: a day without a time, as its web
+      const atr = await S().crear({ txt: 'Fin atrás XG3', clase: 'foto', fecha: D1(18), hora: '12:00', cliente: e.id });
+      await M.personal._p.cambiar(atr.id, x => { x.fin = { fecha: D1(17), hora: '18:00' }; return x; });   // an end a day before its start (revisión, segunda ronda)
+      const ids = [a, b, c, d, y, m59, atr].map(x => x.id);
+      await epAbre(e.id);
+      q('.pp-ep-cab [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»');
+      const fila = id => q(`.pp-ep.vc [data-pp="ep-vses"][data-id="${id}"]`);
+      await hasta(() => ids.every(fila), 3000, 'sus sesiones en su «Vista cliente»');
+      const mesa = ids.map(id => [fila(id).querySelector('.pp-es-d').textContent, fila(id).title]);
+      ok(mesa[1][0].includes('\u00a0·\u00a010:00 – ') && !mesa[1][0].split(' – ')[1].includes(' '), 'cada extremo de su cuándo sin partir (espacios duros): ' + json(mesa[1][0]));
+      const nb = x => x.replace(/\u00a0/g, ' ');
+      igual(mesa.map(x => x[1].split(' · ')[0]), ['Sesión de vídeo', 'Sesión de foto', 'Sesión libre', 'Reunión', 'Sesión de foto', 'Sesión de foto', 'Sesión de foto'], 'el tipo en la «Vista cliente»');
+      ok(mesa[5][0].endsWith('20:00') && mesa[6][0].endsWith('12:00'), 'un fin a las 23:59 o antes de su inicio, en su «Vista cliente»: ' + json([mesa[5][0], mesa[6][0]]));
+      ok(/ · 09:00 – 14:00$/.test(nb(mesa[0][0])) && nb(mesa[1][0]).includes(' · 10:00 – ') && nb(mesa[1][0]).endsWith(` ${dc(D1(12))} · 18:00`) && !/\d\d:\d\d/.test(mesa[2][0]) && / – /.test(mesa[2][0]) && nb(mesa[4][0]).includes(' ' + D1(401).slice(0, 4) + ' · 18:00'), 'el cuándo de la «Vista cliente»: ' + json(mesa));
+      fila(a.id).click();
+      const hj = await hasta(() => q('.pp-ov .pp-hj.vc'), 3000, 'la sesión como la ve el cliente');
+      const chips = [...hj.querySelectorAll('.pp-hj-meta .pp-hj-chip.ro')].map(x => x.textContent.trim());
+      M.personal._p.cerrarCard(true); await espera(60);
+      fila(sn.id).click(); const hj2 = await hasta(() => q('.pp-ov .pp-hj.vc'), 3000, 'la sesión con su tipo por nombre');
+      igual([hj2.querySelector('.pp-hj-nom').textContent, [...hj2.querySelectorAll('.pp-hj-meta .pp-hj-chip.ro')].some(x => x.textContent.trim() === 'Sesión de foto')], ['Sesión de foto', false], 'su tipo, dos veces en su hoja');
+      const tramoSn = fila(sn.id).querySelector('.pp-es-d').textContent;
+      M.personal._p.cerrarCard(true); await espera(60);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60);
+        const r = await M.web.enviar(); ok(r.ok, 'no se envió: ' + json(r));
+        await portalFalso({ w: 1200, h: 900, tablas: xgTablas(sv, e.id, 'Esporádico XG3', 'sesiones') }, async (V, D) => {
+          const pf = id => D.querySelector(`.es-r[data-ses="${id}"]`);
+          await hasta(() => ids.every(pf) && pf(sn.id), 4000, 'sus sesiones en su web');
+          igual(ids.map(id => [pf(id).querySelector('.d').textContent, pf(id).getAttribute('aria-label').split(':')[0]]), mesa.map(x => [x[0], x[1].split(' · ')[0]]), 'su web no dice lo mismo que su «Vista cliente»');
+          pf(a.id).click();
+          const cab = await hasta(() => D.querySelector('.dlg.es-hoja .es-cab p'), 3000, 'la hoja de la sesión en su web');
+          igual(cab.textContent, chips.slice(0, 2).join(' · '), 'la hoja de su web y la de su «Vista cliente»');
+          igual(cab.textContent.split(' · ')[0], 'Sesión de vídeo', 'el tipo en la hoja de su web');
+          D.querySelector('.dlg.es-hoja .plan-x').click(); await espera(100);
+          pf(sn.id).click(); const cab2 = await hasta(() => D.querySelector('.dlg.es-hoja .es-cab p'), 3000, 'la hoja de la sesión con su tipo por nombre');
+          igual([cab2.textContent, pf(sn.id).getAttribute('aria-label').startsWith('Sesión de foto · ')], [tramoSn, true], 'su tipo, dos veces en su web');
+        });
+      });
+      await epFin();
+      // a client of «Solo contenido»: its list of what comes, the same rows
+      await tableroContenido();
+      const sc = [await S().crear({ txt: 'Vídeo SC XG3', clase: 'video', fecha: D1(10), hora: '09:00', fin: { fecha: D1(10), hora: '14:00' }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Foto SC XG3', clase: 'foto', fecha: D1(11), hora: '10:00', fin: { fecha: D1(12), hora: '18:00' }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Libre SC XG3', clase: 'libre', fecha: D1(13), fin: { fecha: D1(14) }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Reunión SC XG3', clase: 'reunion', fecha: D1(15), hora: '11:00', clientes: [CLIENTE], visible: true }),
+        await S().crear({ clase: 'video', fecha: D1(16), hora: '16:00', fin: { fecha: D1(16), hora: '18:00' }, clientes: [CLIENTE], visible: true }),   // its kind as its name
+        await S().crear({ txt: 'Al revés SC XG3', clase: 'foto', fecha: D1(17), hora: '12:00', clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'sin nombre', clase: 'reunion', fecha: D1(18), hora: '11:30', clientes: [CLIENTE], visible: true }),
+        await S().crear({ txt: 'Año SC XG3', clase: 'foto', fecha: D1(400), hora: '10:00', fin: { fecha: D1(401), hora: '18:00' }, clientes: [CLIENTE], visible: true }),
+        await S().crear({ clase: 'libre', fecha: D1(20), clientes: [CLIENTE], visible: true })];   // its kind as its name and no times: nothing under it
+      await M.personal._p.cambiar(sc[5].id, x => { x.fin = { fecha: D1(17), hora: '10:00' }; return x; });   // an end before its start (moving its start, revisión en frío)
+      await M.personal._p.cambiar(sc[6].id, x => { x.txt = ''; return x; });   // a meeting without a name: «Reunión», as web.js sends it
+      await M.personal.render();
+      await vistaCliente(true);
+      const v = await hasta(() => q('.main > .cont .cont-izq .en-vc'), 3000, 'su lista');
+      await hasta(() => /Reunión SC XG3/.test(v.textContent) && /Al revés SC XG3/.test(v.textContent), 3000, 'sus sesiones');
+      const filasM = Object.fromEntries([...v.querySelectorAll('.en-lista .en-s.ro')].map(x => [x.querySelector('.en-t b').textContent, x.querySelector('.en-t > span').textContent]));
+      const esperado = { 'Vídeo SC XG3': 'Sesión de vídeo · 09:00 – 14:00', 'Foto SC XG3': `Sesión de foto · 10:00 – ${duro(dc(D1(12)) + ' · 18:00')}`, 'Libre SC XG3': `Sesión libre · hasta\u00a0${duro(dc(D1(14)))}`, 'Reunión SC XG3': 'Reunión · 11:00',
+        'Sesión de vídeo': '16:00 – 18:00', 'Al revés SC XG3': 'Sesión de foto · 12:00', 'Reunión': '11:30', 'Año SC XG3': `Sesión de foto · 10:00 – ${duro(dc(D1(401)) + ' · 18:00')}`, 'Sesión libre': '' };   // each part with hard spaces; its kind, never twice
+      igual(Object.fromEntries(Object.keys(esperado).map(k => [k, filasM[k]])), esperado, 'la «Vista cliente» de solo contenido');
+      ok(dc(D1(401)).endsWith(D1(401).slice(0, 4)), 'el año que viene sin su año');
+      await vistaCliente(false);
+      await conWeb(async sv => {
+        wbSesion(); M._in.renderBar(); await espera(60);
+        const r = await M.web.enviar(); ok(r.ok, 'no se envió: ' + json(r));
+        igual(sv.db.sesiones.filter(x => sc.some(y => y.id === x.id)).length, 9, 'sus sesiones en la web');
+        // what a 4.72 sent: no kind and its end at 23:59 of its day
+        const vieja = { cliente_id: CLIENTE, id: 'xg3-vieja', mes: D1(19).slice(0, 7), nombre: 'Vieja SC XG3', inicio: M._in.madridISO(D1(19), '10:00'), fin: M._in.madridISO(D1(19), '23:59'), sin_hora: false, clase: 'sesion' };
+        await portalFalso({ w: 1200, h: 900, tablas: xgTablas(sv, CLIENTE, 'Cliente XG3', 'contenido', [vieja]) }, async (V, D) => {
+          await hasta(() => D.querySelectorAll('.ent-ses').length >= 10, 4000, 'sus sesiones en su web');
+          const filasP = Object.fromEntries([...D.querySelectorAll('.ent-ses')].map(x => [x.querySelector('.t b').textContent, x.querySelector('.t > span').textContent]));
+          igual(Object.fromEntries(Object.keys(esperado).map(k => [k, filasP[k]])), esperado, 'su web no dice lo mismo que su «Vista cliente»');
+          igual(filasP['Vieja SC XG3'], 'Sesión · 10:00', 'lo enviado por una 4.72 no se lee como antes');
+          const diasP = [...D.querySelectorAll('.ent-ses')].filter(x => x.querySelector('.t b').textContent === 'Año SC XG3').map(x => x.querySelector('.d').textContent);
+          igual(diasP, [dc(D1(400))], 'el día de la del año que viene, con su año, como su «Vista cliente»');
+        });
+      });
+    } finally { await vistaCliente(false); await epFin(); }
+  });
+
+  // «Cómo fue» con los seguidores (D-430): las cuatro fichas, como las lee el cliente
+  const xgFichas = cf => [...cf.querySelectorAll('.if-f')].map(f => [...f.children].map(x => x.textContent));
+  prueba('XG4', '«Cómo fue» con los seguidores (D-430): MESA.informe guarda `cifras.seguidores` {valor, anterior} (opcional: null o sin él, el mes sigue con «Publicaciones», nunca una ficha vacía), lo valida y lo rechaza con su motivo; la cuarta ficha pasa a «Seguidores», con la cifra entera y la subida en personas («+38», «−12», «+1», «igual», «sin datos de septiembre»), dicha entera en su title; la cuenta de publicaciones sigue en el título', async () => {
+    await ifListo(); relojEn('2026-11-17T10:00:00+01:00');
+    try {
+      await tablero([pub(1), pub(2, 'Reel')]);
+      const con = sg => { const r = IF_RES('2026-10', 2); r.cifras.seguidores = sg; return r; };
+      const c1 = await M.informe.cargar(CLIENTE, '2026-10', { resumen: con({ valor: 2431, anterior: 2393 }) }); ok(c1 && c1.ok, 'no se cargó: ' + json(c1));
+      igual((await M.informe.ver(CLIENTE, '2026-10')).resumen.cifras.seguidores, { valor: 2431, anterior: 2393 }, 'lo guardado');
+      for (const [mal, re] of [[{ valor: -1, anterior: 3 }, /seguidores\.valor/], [{ valor: 3, anterior: 'x' }, /seguidores\.anterior/], [{ valor: 3, anterior: 2, dia: '2026-10-31' }, /no se esperaba «dia»/], [[3], /seguidores: tiene que ser/], [{ valor: 2.5, anterior: null }, /seguidores\.valor/]]) {
+        const x = await M.informe.cargar(CLIENTE, '2026-10', { resumen: con(mal) });
+        ok(x && x.error && (x.problemas || []).some(p => re.test(p)), 'no se rechaza ' + json(mal) + ': ' + json(x));
+      }
+      igual((await M.informe.ver(CLIENTE, '2026-10')).resumen.cifras.seguidores, { valor: 2431, anterior: 2393 }, 'un rechazo cambió lo guardado');
+      await coCliente({ importe: 450, dia: 15, plazo: 10 });
+      await vistaCliente(true); M._in.render(); await espera(80);
+      const cf = await hasta(() => ifCf() && ifCf().querySelector('.if-f'), 3000, '«Cómo fue octubre»');
+      igual(xgFichas(ifCf()), [['Alcance', '11,2 mil', '+133 %'], ['Interacciones', '410', '+8 %'], ['Guardados', '52', '+30 %'], ['Seguidores', '2431', '+38']], 'las cuatro fichas');
+      const i4 = () => ifCf().querySelector('.if-f:nth-child(4) i');
+      igual([i4().className, i4().title], ['sube', '+38 seguidores frente a septiembre (2393)'], 'su color y su title');
+      ok(/4 publicaciones/.test(ifCf().querySelector('.if-h').textContent), 'la cuenta de publicaciones ya no está en el título: ' + ifCf().querySelector('.if-h').textContent);
+      ok(cf && W.getComputedStyle(ifCf().querySelector('.if-f:nth-child(4) b')).fontVariantNumeric === W.getComputedStyle(ifCf().querySelector('.if-f:nth-child(1) b')).fontVariantNumeric, 'la cifra de los seguidores con otra letra que las demás');
+      for (const [sg, v, t, k, l] of [[{ valor: 2381, anterior: 2393 }, '2381', '−12', 'baja', '−12 seguidores frente a septiembre (2393)'], [{ valor: 2394, anterior: 2393 }, '2394', '+1', 'sube', '+1 seguidor frente a septiembre (2393)'],
+        [{ valor: 2393, anterior: 2393 }, '2393', 'igual', 'igual', 'Igual que en septiembre (2393)'], [{ valor: 12480, anterior: null }, '12.480', 'sin datos de septiembre', 'sin', 'Sin datos de septiembre para comparar']]) {
+        ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: con(sg) })).ok, 'no se cargó ' + json(sg));
+        await hasta(() => ifCf() && xgFichas(ifCf())[3] && xgFichas(ifCf())[3][1] === v, 3000, 'la ficha con ' + v);
+        igual([xgFichas(ifCf())[3], i4().className, i4().title], [['Seguidores', v, t], k, l], 'la ficha con ' + json(sg));
+      }
+      // without them (null): «Publicaciones», as a month loaded before
+      ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: con(null) })).ok, 'sin seguidores no se carga');
+      ok(!('seguidores' in (await M.informe.ver(CLIENTE, '2026-10')).resumen.cifras), 'null se guarda como seguidores');
+      ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: con({ valor: null, anterior: 2393 }) })).ok && !('seguidores' in (await M.informe.ver(CLIENTE, '2026-10')).resumen.cifras), 'sin la cifra del mes (Zernio no la tenía), no se carga o se guarda (revisión en frío)');
+      for (const mal of [{ valor: null, anterior: 'x' }, { valor: null, anterior: null, error: 'Zernio 504' }, { valor: null, anterior: null, dia: null, diaAnterior: null }]) {   // lo de resumen tal cual, tampoco con valor null (segunda ronda)
+        const x = await M.informe.cargar(CLIENTE, '2026-10', { resumen: con(mal) }); ok(x && x.error, 'se carga ' + json(mal) + ': ' + json(x));
+      }
+      await hasta(() => ifCf() && xgFichas(ifCf())[3] && xgFichas(ifCf())[3][0] === 'Publicaciones', 3000, '«Publicaciones» sin seguidores');
+      igual(xgFichas(ifCf())[3], ['Publicaciones', '4', 'igual'], 'la cuarta, sin seguidores');
+    } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); await vistaCliente(false); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('XG5', 'El portal dice lo mismo que la «Vista cliente» en «Cómo fue» (D-430), con los mismos datos: la cuarta ficha, «Seguidores», con la cifra entera y la subida en personas; un mes sin ellos, «Publicaciones»; «Web del cliente» los lleva tal cual', async () => {
+    await ifListo(); relojEn('2026-11-17T10:00:00+01:00');
+    try {
+      await tablero([pub(1), pub(2, 'Reel')]);
+      const r = IF_RES('2026-10', 2); r.cifras.seguidores = { valor: 2381, anterior: 2393 };
+      ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: r })).ok, 'no se cargó');
+      await coCliente({ importe: 450, dia: 15, plazo: 10 });
+      await vistaCliente(true); M._in.render(); await espera(80);
+      await hasta(() => ifCf() && ifCf().querySelector('.if-f'), 3000, '«Cómo fue octubre»');
+      const mesa = xgFichas(ifCf());
+      await vistaCliente(false);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60);
+        const x = await M.web.enviar(); ok(x.ok, 'no se envió: ' + json(x));
+        const m = sv.db.meses.find(y => y.cliente_id === CLIENTE && y.mes === '2026-10'); ok(m && m.resumen, 'el resumen no llega a la web');
+        igual(m.resumen.cifras.seguidores, { valor: 2381, anterior: 2393 }, 'los seguidores en la web');
+        // its web shows the month before the calendar's: the same summary, as the month before today's
+        const hoy0 = fxDia(0).slice(0, 7), [y0, m0] = hoy0.split('-').map(Number), prev = m0 === 1 ? `${y0 - 1}-12` : `${y0}-${String(m0 - 1).padStart(2, '0')}`;
+        const fx = (res) => ({ ...fxPortal(), meses: [{ mes: prev, porque: null, resumen: res }] });
+        const pres = JSON.parse(JSON.stringify(m.resumen)); pres.posts.forEach(p => { p.fecha = prev + p.fecha.slice(7); });
+        await portalFalso({ w: 1200, h: 900, tablas: fx(pres) }, async (V, D2) => {
+          const cif = await hasta(() => D2.querySelector('[data-p="comofue"] .cif'), 4000, '«Cómo fue» en su web');
+          igual([...cif.children].map(f => [...f.children].map(x => x.textContent)), mesa, 'su web no dice lo mismo que su «Vista cliente»');
+          igual(cif.children[3].querySelector('em').className, 'baja', 'el color de la bajada en su web');
+        });
+        const sin = JSON.parse(JSON.stringify(pres)); delete sin.cifras.seguidores;
+        await portalFalso({ w: 1200, h: 900, tablas: fx(sin) }, async (V, D2) => {
+          const cif = await hasta(() => D2.querySelector('[data-p="comofue"] .cif'), 4000, '«Cómo fue» en su web');
+          igual([...cif.children[3].children].map(x => x.textContent), ['Publicaciones', '4', 'igual'], 'un mes sin seguidores, en su web');
+        });
+      });
+    } finally { await vistaCliente(false); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('XG6', 'Los seguidores, un dato nuevo (D-430, D-060): IndexedDB 35 y el archivo v30 los llevan; exportar → borrar → importar los devuelve; un archivo v29 sin ellos se importa y su mes sigue con «Publicaciones»; uno v31 se rechaza por más nuevo; una pestaña con IndexedDB 34 no abre la base', async () => {
+    await ifListo(); await tablero([pub(1)]);
+    const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
+    await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
+    const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
+    igual(d.v, 30, 'la versión del archivo');
+    igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
+    await M._test.mesBorrarTodo();
+    let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));
+    igual((await M._in.idbGet('meses', CLIENTE + '|2026-10')).resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'importar pierde los seguidores');
+    // a v29 file (a 4.72's): no followers; it imports and its month keeps «Publicaciones»
+    await M._test.mesBorrarTodo();
+    const v29 = JSON.parse(JSON.stringify(d)); v29.v = 29; v29.meses.forEach(m => { if (m.resumen) delete m.resumen.cifras.seguidores; });
+    x = await M.importData(v29, { confirm: false }); ok(x && x.ok && x.meses === 1, 'un v29 no se importa: ' + json(x));
+    ok(!('seguidores' in (await M._in.idbGet('meses', CLIENTE + '|2026-10')).resumen.cifras), 'un v29 trae seguidores');
+    const v31 = JSON.parse(JSON.stringify(d)); v31.v = 31;
+    x = await M.importData(v31, { confirm: false }); ok(x && x.error && /más nueva/.test(x.error), 'un v31 se importa: ' + json(x));
+    igual((await infAbrir(34)).error, 'VersionError', 'una pestaña con IndexedDB 34 (la 4.72) abre la base de datos');
+    await M._test.mesBorrarTodo();
   });
 
   window.pasarBateria = pasar;

@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.5';   // 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.6';   // 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -82,8 +82,8 @@
   // its sessions (D-312), under the calendar: the next ones and, apart, those gone past; «+ Sesión» and «+ Reunión» (D-291)
   const CLASE_SES = t => CLASE[t.sesion && t.sesion.clase] || 'Sesión';
   const sesFila = (t, h, pasada, ro) => {
-    // the client sees «Sesión» or «Reunión» and its time, as its web (lesson 178); Kevin, its kind, or «sin hora»
-    const reu = t.sesion && t.sesion.clase === 'reunion', sub = ro ? [reu ? 'Reunión' : 'Sesión', t.hora].filter(Boolean).join(' · ') : [CLASE_SES(t), t.hora].filter(x => x && x !== t.txt).join(' · ') || 'sin hora';
+    // the client sees its kind and its times, as its web (lesson 178): «Sesión de vídeo · 10:00 – 14:00» (D-429); Kevin, its kind, or «sin hora»
+    const reu = t.sesion && t.sesion.clase === 'reunion', sub = ro ? I().sesSubCli(t, d => corto(d, h)) : [CLASE_SES(t), t.hora].filter(x => x && x !== t.txt).join(' · ') || 'sin hora';
     const dentro = `${ro ? '<span class="en-sd">' : ''}${reu ? IC.reu : IC.ses}<span class="en-d">${t.fecha ? esc(corto(t.fecha, h)) : 'Sin fecha'}</span>${ro ? '</span>' : ''}<span class="en-t"><b>${esc(t.txt || (reu ? 'Reunión' : 'Sesión'))}</b><span>${esc(sub)}</span></span>`;
     return ro ? `<div class="en-s ro${pasada ? ' pasada' : ''}">${dentro}</div>` : `<button type="button" class="en-s${pasada ? ' pasada' : ''}" data-en="sesion" data-id="${esc(t.id)}">${dentro}</button>`;
   };

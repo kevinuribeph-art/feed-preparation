@@ -1059,6 +1059,27 @@
     };
   }
 
+  // what the iPhone's sheets edit (D-423): each item as it is kept, with its date in words; the labels are these, never movil.js's
+  const ESTADO_AC = { idea: 'Idea', si: 'Sí', hecha: 'Hecha', descartada: 'Descartada' };
+  const TIPOS_E = ['Foto', 'Carrusel', 'Reel', 'Historias', 'Fotos', 'Vídeo', 'Anuncio', 'Otro'];
+  // «D−7 · lun 25 ene» (by its key day) or «lun 25 ene» (fixed); '' without a date
+  function cuandoM(c, x) { const f = x && (x.fecha || (Number.isInteger(x.d) && c && c.ancla && c.ancla.fecha ? mas(c.ancla.fecha, x.d) : '')); return f ? [x && Number.isInteger(x.d) && !x.fecha ? dn(x.d) : '', diaSem(f)].filter(Boolean).join(' · ') : ''; }
+  async function editarM(id) {
+    await leerM(); const c = K().get(id); if (!c || c.borrado) return null;
+    const ancla = (c.hitos || []).find(h => h.ancla), cu = x => (x.fecha ? { fecha: x.fecha } : Number.isInteger(x.d) ? { d: x.d } : {});
+    return {
+      id: c.id, nombre: String(c.nombre || ''), objetivo: String(c.objetivo || ''), anclaFecha: (c.ancla && c.ancla.fecha) || '', anclaNombre: ancla ? String(ancla.nombre || '') : 'su día clave',
+      tipos: TIPOS_E.slice(), estados: { ent: { ...ESTADO_ENT }, acc: { ...ESTADO_AC }, cre: { ...ESTADO_CR } },
+      ent: (c.entregables || []).map((x, i) => ({ id: x.id, pos: i, nombre: String(x.nombre || ''), tipo: x.tipo, estado: x.estado, cuando: cu(x), cuandoTxt: cuandoM(c, x), texto: String(x.texto || ''), enlace: String(x.enlace || ''), raw: { ...x } })),
+      acc: (c.acciones || []).map((x, i) => ({ id: x.id, pos: i, txt: String(x.txt || ''), estado: x.estado, cuando: String(x.cuando || ''), raw: { ...x } })),
+      cre: (c.creadores || []).map((x, i) => ({ id: x.id, pos: i, quien: String(x.quien || ''), entrega: String(x.entrega || ''), recibe: String(x.recibe || ''), estado: x.estado, derechos: !!x.derechos, raw: { ...x } })),
+      hito: (c.hitos || []).map((x, i) => ({ id: x.id, pos: i, nombre: String(x.nombre || ''), cuando: cu(x), cuandoTxt: cuandoM(c, x), dias: x.dias || 1, ancla: !!x.ancla, raw: { ...x } })),
+      leads: { real: (c.numeros && c.numeros.leads && c.numeros.leads.real) ?? null, meta: (c.numeros && c.numeros.leads && c.numeros.leads.meta) ?? null },
+      ocultos: { ...(c.ocultos || {}) }
+    };
+  }
+  const cuandoTxtM = (id, cuando) => cuandoM(K().get(id), cuando || {});
+
   // ---------- mounting ----------
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().camp && I().estilo && I().showDialog && P() && P().EXT) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('sin núcleo')); } }, 50); }));
@@ -1076,7 +1097,7 @@
   const barraMin = () => { if ((pastillaHTML() || '') !== ((NODO && NODO._h) || '')) barra(); };   // each minute, only when its pill says something else (its focus stays, CE-31)
   M.campanasUI = {
     version: VERSION, lineasHTML, bloqueHTML, enBloque, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
-    movil: { lineas: lineasM, vista: vistaM },   // its face in the iPhone (D-394)
+    movil: { lineas: lineasM, vista: vistaM, editar: editarM, cuandoTxt: cuandoTxtM },   // its face in the iPhone (D-394); what its sheets edit (D-423)
     _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar, tableroDe, barraMin },
     _off: () => { OFF.splice(0).forEach(f => f()); const p = P(); if (p && p.EXT) delete p.EXT.camp; if (V.ro) V.ro.disconnect(); }
   };

@@ -30614,6 +30614,11 @@
           igual((await xfCamp(id)).entregables.map(x => x.id), antes, 'no vuelve a su sitio');
           ok((await xfAplica({ ...item('hito', { id: 'h-pv', accion: 'borrar' }), visto: { existe: true } })).ok, 'borrar una fecha');
           igual((await xfCamp(id)).grupos.find(g => g.id === 'g-1').hasta, '', 'el grupo sigue acabando en la fecha borrada (como el Mac)');
+          // what the iPhone's sheets edit, from campanas.js (D-423): each item as kept, its date in words and the labels
+          const ed = await M.campanasUI.movil.editar(id);
+          igual([ed.anclaNombre, ed.ent.find(x => x.id === ent).cuandoTxt, ed.hito.find(x => x.id === 'h-ap').ancla, ed.estados.acc.si, ed.estados.cre.confirmado, ed.tipos.length], ['Apertura', 'D+6 · dom 7 feb', true, 'Sí', 'Confirmado', 8], 'lo que editan sus hojas');
+          igual(M.campanasUI.movil.cuandoTxt(id, { fecha: '2027-01-25' }), 'lun 25 ene', 'una fecha fija en palabras');
+          igual(await M.campanasUI.movil.editar('ca-no-existe'), null, 'una campaña que no está');
           // the Mac's page reads the core's rule for another client's name
           ok(/Taller XF2/.test(M._in.camp.otro((await xfCamp(id)), 'Para Taller XF2')), 'la regla del núcleo');
         } finally { await C.fin(); }

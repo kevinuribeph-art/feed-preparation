@@ -862,7 +862,7 @@
     }
     const ahoraIso = new Date().toISOString();   // lo enviado de cada publicación, campo a campo: la marca y la lista cuentan desde aquí (D-355)
     if (X.envPoner) await X.envPoner(P.publicaciones.filter(p => p.firma).map(p => ({ cliente: cli, slot: p.s.id, ...p.firma, estado: p.fila.estado, orden: p.fila.orden, visible: p.fila.visible, at: ahoraIso }))).catch(() => 0);
-    for (const [k, q] of QUITA) if (q.clis.includes(cli) && (B.contenido || B.esporadico || mesesT(B).includes(q.mes))) QUITA.delete(k);   // it went with this send (D-460)
+    for (const [k, q] of QUITA) if (q.clis.includes(cli) && (B.contenido || B.esporadico || mesesT(B).includes(q.mes))) { q.clis = q.clis.filter(x => x !== cli); if (!q.clis.length) QUITA.delete(k); }   // it went with this send, for this client (D-460)
     return { ok: true, publicaciones: filasPub.filter(f => f.visible).length, ocultas: sobran.length, imagenes: [...imgs.values()].reduce((n, l) => n + l.length, 0), subidas: sube.n, sesiones: sesFilas.length };
   }
 

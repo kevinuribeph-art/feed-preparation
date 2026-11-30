@@ -31895,6 +31895,8 @@
           igual([...h.querySelectorAll('[data-a="cmppq"]')].slice(0, 2).map(mvTxt), ['¿Quién corta la cinta? Toca para responder', '¿Hay premios? Toca para responder'], 'lo abierto');
           clicCara('#movil .hoja .mv-bfg[data-g="gmv1"]'); await espera(80); h = W.document.querySelector('#movil .hoja.on');
           igual(mvTxt(h.querySelector('[data-a="cmppq"][data-q="qmv1"]')), '¿Cuándo abrís? En febrero', 'una respondida, con su respuesta');
+          { const tm = h.querySelector('[data-a="cmppq"][data-q="qmv1"] .tm'), cs = W.getComputedStyle(tm), col = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+            ok(cs.color === col('--ink-2') && cs.whiteSpace !== 'nowrap', 'su respuesta, gris y en una línea como una vacía: ' + json([cs.color, cs.whiteSpace])); }   // revisión estética, 1
           ok(h.querySelector('[data-a="cmppqk"][data-q="qmv1"]').classList.contains('on'), 'su casilla');
           ok(h.querySelector('.mv-bfp [data-a="cmpir"][data-r="ses/' + reu.id + '"]') && mvTxt(h.querySelector('.mv-bfp')) === 'Abrir la reunión', 'al pie, «Abrir la reunión»');
           // answer one from it: its sheet goes over it, and the brief comes back where it was
@@ -31902,7 +31904,8 @@
           sinAviso(); clicCara('#movil .hoja [data-a="cmppq"][data-q="qmv2"]'); const hq = await hojaCara('[data-sc]', 'la hoja de la respuesta');
           const i = hq.querySelector('[data-sc]'); if (i.isContentEditable) i.textContent = 'La alcaldesa'; else i.value = 'La alcaldesa'; i.dispatchEvent(new W.Event('input', { bubbles: true }));
           hq.querySelector('[data-sc-a="si"]').click();
-          h = await hasta(() => { const x = W.document.querySelector('#movil .hoja.on[data-cmp-mas="brief"]'); return x && x !== hq && x; }, 3000, 'que vuelva el brief');
+          h = await hasta(() => { const x = W.document.querySelector('#movil .hoja[data-cmp-mas="brief"]'); return x && x !== hq && x; }, 3000, 'que vuelva el brief');
+          ok(h.classList.contains('on') && W.document.querySelector('#movil .velo.on'), 'el brief vuelve entrando desde abajo, o sin su fondo');   // revisión estética, 5: already in its place
           await espera(200); ok(Math.abs(h.scrollTop - y0) < 3, 'el brief no vuelve donde estaba: ' + json([y0, h.scrollTop]));
           await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'guardar la respuesta');
           const pq = q0 => (async () => { const r = await M._in.idbGet('tareas', reu.id); return r.sesion.apartados.find(a => a.id === 'preguntas').grupos.flatMap(g => g.items).find(x => x.id === q0); })();
@@ -32032,13 +32035,14 @@
           W.localStorage.setItem('mesa-movil-ops5', JSON.stringify(sE.map((x, n) => ({ id: 'opyc10' + n, at: Date.now() + n, estado: 'nueva', slot: x.id, campo: 'citaEliminar', valor: {}, visto: { existe: true } }))));   // being eliminated (never applied here: nothing takes them)
           await irMovil('#esp/' + e.id, '#movil .titulo h1'); await espera(200);
           ok(!sE.some(t => W.document.querySelector(`#movil [data-ir="ses/${t.id}"]`)), 'una sesión que se elimina sigue en su agenda');
+          ok(/Sin sesiones ni reuniones/.test(mvTxt(W.document.getElementById('movil'))), 'su agenda, sin filas y sin su línea de vacía');   // segunda ronda: its count counted them
           W.localStorage.removeItem('mesa-movil-ops5');
           // its campaign's sheet «Fechas»
           W.localStorage.setItem('mesa-movil-ops5', JSON.stringify([{ id: 'opyc10c', at: Date.now(), estado: 'nueva', slot: s.id, campo: 'citaEliminar', valor: {}, visto: { existe: true } }]));
           await irMovil('#cmp/' + id, '#movil [data-a="cmpmas"][data-k="fechas"], #movil .mv-cf'); await espera(200);
           ok(!W.document.querySelector(`#movil main [data-ir="ses/${s.id}"]`), 'sigue en sus fechas');
           const mf = W.document.querySelector('#movil [data-a="cmpmas"][data-k="fechas"]');
-          if (mf) { mf.click(); const h = await hojaCara('.mv-cf', 'la hoja «Fechas»'); ok(!h.querySelector(`[data-r="ses/${s.id}"]`), 'sigue en la hoja «Fechas»'); }
+          ok(mf, 'sin «N más» en sus fechas'); mf.click(); const h = await hojaCara('.mv-cf', 'la hoja «Fechas»'); ok(!h.querySelector(`[data-r="ses/${s.id}"]`), 'sigue en la hoja «Fechas»');
         } finally { W.localStorage.removeItem('mesa-movil-ops5'); await C.fin(); }
       });
     } finally { await cnFin(); }

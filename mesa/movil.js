@@ -1451,7 +1451,8 @@
     const pn = cmpCurso(v.id, 'cmpDato', o => o.k === 'nombre');   // its name, as it is being saved (D-423)
     let html = top(volverCmp(v)) + `<main class="main" id="contenido"><div class="titulo"><h1><span class="mv-ctit" data-a="cmpnom" role="button" tabindex="0" aria-label="${esc((pn ? pn.valor.v : v.nombre) + ': nombre y objetivo')}">${esc(pn ? pn.valor.v : v.nombre)}${pn ? ' ' + GIRA : ''}</span></h1><p>${esc(v.tramo)}${v.faltaTxt ? ` · <span class="${v.acc ? 'acc' : ''}">${esc(v.faltaTxt)}</span>` : ''}</p></div>`;
     // Fechas
-    const fp = v.fechas.proximas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id))), fv = fp.slice(0, N_CMP.fechas), masF = [fp.length > fv.length ? `${fp.length - fv.length} más` : '', v.fechas.pasadas.length ? plural(v.fechas.pasadas.length, 'pasada', 'pasadas') : ''].filter(Boolean).join(' · ');
+    const nPas = v.fechas.pasadas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id))).length;   // what is being deleted, not counted (D-460)
+    const fp = v.fechas.proximas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id))), fv = fp.slice(0, N_CMP.fechas), masF = [fp.length > fv.length ? `${fp.length - fv.length} más` : '', nPas ? plural(nPas, 'pasada', 'pasadas') : ''].filter(Boolean).join(' · ');
     const nH = cmpNuevas(v, 'hito');
     html += secCmp('Fechas', '', false, fp.length || v.fechas.pasadas.length || nH ? `<div class="lista mv-cf"><div class="mv-cf-hoy"><b>Hoy</b>${v.hoyRel ? `<span class="num">${esc(v.hoyRel)}</span>` : ''}<i aria-hidden="true"></i></div>${fv.map(x => fechaCmp(x)).join('')}${nH}${fv.length || nH ? '' : '<p class="mv-ci">Nada por delante.</p>'}${masCmp('fechas', masF)}</div>` : vacio('Sin fechas', ''), { mas: cmpMasB('hito', 'Fechas') });
     // Entregables

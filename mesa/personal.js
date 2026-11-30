@@ -1130,7 +1130,7 @@
     const fotos = (r.fotos || []).length ? `<div class="pp-cfo">${r.fotos.map((f, i) => `<button type="button" class="pp-tfo" data-pp="foto" data-id="${esc(r.id)}" data-i="${i}" title="Ver la foto" aria-label="Ver la foto"><img src="${fotosURL(f)}" alt=""></button>`).join('')}</div>` : '';
     return `<div class="pp-card${ed ? ' ed' : ''}${r.hecha ? ' hecha' : ''}${amp}" role="dialog" aria-modal="true" aria-label="Tarea" tabindex="-1">`
       + `<div class="pp-ch"><input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(r.id)}"${r.hecha ? ' checked' : ''} aria-label="Hecha"><p class="pp-ct" data-pp="ct" data-id="${esc(r.id)}"${ce}${ed ? ' aria-label="Tarea"' : ''}>${esc(r.txt)}</p>${botonesCard(ojoTN(r, 'pp-cb'))}</div>`
-      + `<div class="pp-cm">${fecha}${cli}</div>` + fotos + detSub(r, ed) + `</div>`;
+      + `<div class="pp-cm">${fecha}${cli}</div>` + (M.avisosUI && r.fecha && !r.hecha ? `<div class="pp-cm">${M.avisosUI.fila('tar|' + r.id, 'tar', hor ? X.madridISO(r.fecha, hor) : r.fecha, { chip: true })}</div>` : '') + fotos + detSub(r, ed) + `</div>`;   // D-475: its aviso, on its own line under its date (the same height reading and writing, AS5)
   }
   // its details and its subtasks (D-183): the details, one field that takes no room in small when empty; the subtasks, each with
   // its checkbox (also while reading), a thin bar with how many are done, «+ Subtarea» to add one
@@ -1781,6 +1781,7 @@
     if (st.esp && !CARD && EXT.ficha && EXT.ficha.pagTecla && EXT.ficha.pagTecla(e)) return;   // its name being written (D-377)
     if (e.key === 'Escape' && M.cobrosUI && M.cobrosUI.escCampo && M.cobrosUI.escCampo(e)) return;   // a payment's field changed: back to what is saved (D-234)
     if (menu && e.key === 'Escape') return;    // the menu closes on its own (its keys), never the card under it
+    if (M.avisosUI && M.avisosUI.abierto && M.avisosUI.abierto()) return;   // the aviso's popover takes its keys, never the card under it (D-475)
     const t = e.target;
     if (CARD) {                                // the card: Esc goes back to reading or closes; Enter on it writes (D-182)
       const det = I().root().querySelector('.detail'), ctl = M.controles && M.controles.abierto && M.controles.abierto();

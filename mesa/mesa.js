@@ -5379,7 +5379,7 @@ ${TK_FUENTES}
     const pinNo = !isPinned(s) && !esNuevo();   // off in another month than the newest's, with why (a pinned one can always be taken out)
     const pinB = `<label class="pinsw pe-fijar${pinNo ? ' solonuevo' : ''}" title="${pinNo ? NUEVO_TXT : `Como en Instagram: arriba del todo, con la chincheta. Solo cambia cómo se ve el feed (no la fecha).`}"><input type="checkbox" class="pinToggle" role="switch" aria-label="Fijar en el perfil" data-slot="${esc(id)}"${isPinned(s) ? ' checked' : ''}${pinNo ? ' aria-disabled="true"' : ''}><span class="pe-f0" aria-hidden="true">Fijar</span><span class="pe-f1" aria-hidden="true">Fijada</span></label>`;
     d.innerHTML = `<div class="card post hascap" role="dialog" aria-label="${esc(s.name)}">
-      <div class="pbody"><div class="phead"><div class="pe-top"><h3>${esc(s.name)}</h3>${pinB}</div><button class="x" data-act="close" title="Cerrar" aria-label="Cerrar">×</button>${edB ? `<div class="pe-fila pe-con"><div class="pe-in">${edB}<p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div></div>` : `<div class="pe-fila"><p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div>`}${pnotHTML(s)}${linkLine(s)}</div>
+      <div class="pbody"><div class="phead"><div class="pe-top"><h3>${esc(s.name)}</h3>${pinB}</div><button class="x" data-act="close" title="Cerrar" aria-label="Cerrar">×</button>${edB ? `<div class="pe-fila pe-con"><div class="pe-in">${edB}<p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div></div>` : `<div class="pe-fila"><p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div>`}${avFilaPub(s)}${pnotHTML(s)}${linkLine(s)}</div>
         <div class="pleft">${left}</div>
         <div class="pright hascap">${dz}${peB}${M.web && M.web.detalle ? M.web.detalle(s) : ''}<label class="nlab" for="nota-${esc(id)}">Contexto <span>· para el caption</span></label>
           <textarea class="note" id="nota-${esc(id)}" data-slot="${esc(id)}" placeholder="Qué se ve, qué contar, tono…">${esc(s.note || '')}</textarea>
@@ -5439,6 +5439,8 @@ ${TK_FUENTES}
   const fitCaps = d => d && d.querySelectorAll('textarea.capt').forEach(fitPit);
   // date + time of the post (Madrid), editable within the board's months; date-only posts stay date-only
   const wday = iso => { const d = localDay(iso); return d ? new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'short' }).format(new Date(d + 'T12:00:00Z')).replace('.', '') : ''; };
+  // its aviso (D-475), under its date: never in «Vista cliente», nor once published or cancelled (avisos.js, when it has loaded)
+  const avFilaPub = s => { const e = estadoDe(s); return M.avisosUI && S && !(root && root.classList.contains('client')) && e !== 'publicado' && e !== 'cancelado' ? M.avisosUI.fila(`pub|${S.key}|${s.id}`, 'pub', s.date, { cls: 'pe-av' }) : ''; };
   function whenHTML(s) {
     const ms = boardMonths(), max = cycleEnd(ms[ms.length - 1], curCd());
     const at = `data-slot="${esc(s.id)}" required${estadoDe(s) === 'publicado' ? ' disabled' : ''}`;   // a published post doesn't move (D-103)
@@ -7956,6 +7958,7 @@ ${TK_FUENTES}
     })();
     return p;
   }
+  Promise.resolve().then(() => avLeer()).then(() => avAvisar(false));   // once per tab, at the start
   function avAvisar(aOtras) {
     if (aOtras && avBC) try { avBC.postMessage({ t: 'avisos' }); } catch (e) { /* */ }
     try { document.dispatchEvent(new CustomEvent('mesa-avisos')); } catch (e) { /* */ }

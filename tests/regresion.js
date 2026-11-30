@@ -32158,6 +32158,45 @@
     } finally { relojVuelve(); M._test.zfPoner([]); }
   });
 
+  prueba('YE30', 'La fila «Aviso» del Mac (D-475): en la página de una sesión, su chip dice su valor; el globo le pone su propio aviso (varias opciones y «Personalizado») y lo devuelve a «Como las sesiones»', async () => {
+    await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await M._test.avBorrarTodo();
+    await hasta(() => M.avisosUI, 8000, 'avisos.js');
+    try {
+      await taSes('ss-ye30', { txt: 'Sesión YE30', fecha: '2026-11-25', hora: '10:00', clientes: [CLIENTE] });
+      ok((await M.avisos.tipo('ses', { on: true })).ok, 'no se encendió');
+      ok(await M.personal.abrirSesion('ss-ye30'), 'no se abrió la sesión');
+      const chip = await hasta(() => q('.av-fila[data-av-ref="tar|ss-ye30"]'), 3000, 'su chip');
+      igual(chip.querySelector('.av-v').textContent, 'Como las sesiones · El día antes, a las 18:00 · 30 min antes', 'su valor');
+      chip.click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-op="pz"]').click();
+      ok(/Mar 24 nov · 10:00/.test(q('.av-pop [data-av-op="1d"]').textContent), 'cuándo llega: ' + q('.av-pop [data-av-op="1d"]').textContent);
+      q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      igual(M.avisos.propio('tar|ss-ye30'), ['1d', { n: 2, u: 'd', h: '18:00' }], 'lo guardado');
+      await hasta(() => q('.av-fila[data-av-ref="tar|ss-ye30"] .av-v').textContent === '1 día antes · 2 días antes, a las 18:00', 2000, 'el chip al día');
+      q('.av-fila[data-av-ref="tar|ss-ye30"]').click(); await hasta(() => q('.av-pop'), 2000, 'el globo otra vez');
+      q('.av-pop [data-av-modo="tipo"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre otra vez');
+      igual(M.avisos.propio('tar|ss-ye30'), null, 'no volvió a como su tipo');
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); if (M.personal._p.cerrarCard) M.personal._p.cerrarCard(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+  prueba('YE31', 'La fila «Aviso» del Mac (D-475): en la tarjeta de una tarea su chip abre el globo sin ponerla a escribir y Esc lo cierra; en la ventana de una publicación, bajo su fecha, y no en una publicada', async () => {
+    await tablero([pub(1, 'Foto', 20), pub(2, 'Foto', 21)]); await sinTareas(); await M._test.avBorrarTodo();
+    await hasta(() => M.avisosUI, 8000, 'avisos.js');
+    try {
+      const t = await M.personal.tarea({ txt: 'Tarea YE31', tipo: 'tarea', fecha: '2026-11-24', hora: '09:30' }); ok(t && t.id, 'sin tarea');
+      await M.personal._p.cargarTK(); M.personal._p.abrirCard(t.id);
+      const chip = await hasta(() => q(`.pp-card .av-fila[data-av-ref="tar|${t.id}"]`), 3000, 'su chip');
+      chip.click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
+      ok(!q('.pp-card.ed'), 'la tarjeta se puso a escribir');
+      W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await hasta(() => !q('.av-pop'), 2000, 'Esc no lo cierra');
+      ok(q('.pp-card'), 'Esc cerró también la tarjeta');
+      if (M.personal._p.cerrarCard) M.personal._p.cerrarCard();
+      M._in.openDetail('r1', 0); const f = await hasta(() => q('.detail .av-fila[data-av-ref]'), 3000, 'su fila en la ventana');
+      igual(f.dataset.avRef, `pub|${CLIENTE}-${MES}|r1`, 'su ref');
+      M.setEstado('r2', 'publicado'); M._in.openDetail('r2', 0); await espera(200);
+      ok(!q('.detail .av-fila[data-av-ref]'), 'una publicada lleva su fila');
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

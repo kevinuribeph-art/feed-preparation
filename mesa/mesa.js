@@ -9249,6 +9249,7 @@ ${TK_FUENTES}
     try { await cobLeer(true); } catch (e) { /* the invoices say it in Hoy */ }
     try { await entLeer(true); } catch (e) { /* D-290 */ }
     try { await campLeer(true); } catch (e) { /* D-391 */ }
+    try { await avLeer(true); avAvisar(false); } catch (e) { /* D-471 */ }
     try { await mesLeer(true); } catch (e) { /* */ }
     try { await estLeer(); } catch (e) { /* D-355 */ }
     try { if (M.personal && M.personal._p) await M.personal._p.cargarTK(); } catch (e) { /* */ }

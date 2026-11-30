@@ -715,9 +715,14 @@ async function main() {
   const siete = ['mesa_turno_ver', 'mesa_turno_pedir', 'mesa_turno_latido', 'mesa_turno_reclamar', 'mesa_turno_soltar', 'mesa_escribir', 'mesa_bajar', 'mesa_actividad'];   // ocho desde el esquema 3 (ver, lote 3)
   // y `mesa_yo`, de esquema.sql (D-262): quién eres para la Mesa y hasta cuándo vale tu código
   siete.push('mesa_visto', 'mesa_aparato');   // diez desde el esquema 6 (D-298, D-299)
-  ok(fns.length === 11 && [...siete, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 10 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
+  // esquema 7 (los avisos del iPhone, lote 5 de «Mesa 6.0»): cinco de Kevin y tres solo de la función `avisos` (service_role)
+  siete.push('mesa_avisos_aparato', 'mesa_avisos_poner', 'mesa_avisos_clave', 'mesa_avisos_probar', 'mesa_zernio_eventos');
+  const deLaFuncion = ['mesa_avisos_tic', 'mesa_avisos_hecho', 'mesa_zernio_guardar'];
+  ok(fns.length === 19 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 18 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
   ok(fns.every(y => y.prosecdef && y.conf === '{"search_path=\\"\\""}'), "todas security definer con search_path=''", JSON.stringify(fns.map(y => y.conf)));
-  ok(fns.every(y => !/(^|[{,])(anon)?=X/.test(y.acl) && /authenticated=X/.test(y.acl)), 'ninguna ejecutable por anon ni por PUBLIC; sí por authenticated', JSON.stringify(fns.map(y => y.acl)));
+  const deKevin = fns.filter(y => !deLaFuncion.includes(y.proname)), soloFuncion = fns.filter(y => deLaFuncion.includes(y.proname));
+  ok(deKevin.every(y => !/(^|[{,])(anon)?=X/.test(y.acl) && /authenticated=X/.test(y.acl)), 'ninguna ejecutable por anon ni por PUBLIC; sí por authenticated', JSON.stringify(deKevin.map(y => y.acl)));
+  ok(soloFuncion.length === 3 && soloFuncion.every(y => !/(^|[{,])(anon|authenticated)?=X/.test(y.acl) && /service_role=X/.test(y.acl)), 'las de la función: solo service_role (ni anon, ni PUBLIC, ni authenticated)', JSON.stringify(soloFuncion.map(y => y.acl)));
   const usos = await sql(`with roles(rol) as (values ('anon'), ('authenticated'), ('service_role'), ('authenticator')),
       t as (select c.oid, c.relname, c.relkind from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'mesa' and c.relkind in ('r', 'p', 'S'))
     select r.rol || ' usa el esquema' as x from roles r where has_schema_privilege(r.rol, 'mesa', 'usage')

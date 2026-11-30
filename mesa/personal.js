@@ -631,9 +631,10 @@
   const enTramo = (k, d) => k.fecha === d || (k.tipo === 'sesion' && !!k.fecha && k.fecha < d && d <= ultDia(k));
   function tramo(k, dia = diaHora) {           // «sáb 21 nov · 10:30 – 12:30», «… – dom 22 nov · 18:00», «sáb 21 nov – dom 22 nov»
     if (!k.fecha) return '';
-    const f = k.fin, a = dia(k.fecha) + (k.hora ? ' · ' + k.hora : '');
+    const duro = x => x.replace(/ /g, '\u00a0');   // each end unbroken: a narrow column breaks it only at «–», never «sáb 5 / dic» (D-429)
+    const f = k.fin, a = duro(dia(k.fecha) + (k.hora ? ' · ' + k.hora : ''));
     if (!f || !f.fecha || (f.fecha === k.fecha && (!f.hora || (k.hora && f.hora <= k.hora)))) return a;   // an end before its start on its day, neither (D-429)
-    return f.fecha === k.fecha ? `${a} – ${f.hora}` : `${a} – ${dia(f.fecha)}${f.hora ? ' · ' + f.hora : ''}`;
+    return f.fecha === k.fecha ? `${a} – ${f.hora}` : `${a} – ${duro(dia(f.fecha) + (f.hora ? ' · ' + f.hora : ''))}`;
   }
   const minDe = h => +h.slice(0, 2) * 60 + +h.slice(3, 5), hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   function correr(fecha, hora, min) { const t = minDe(hora) + min, d = Math.floor(t / 1440); return { fecha: addD(fecha, d), hora: hhmm(t - d * 1440) }; }

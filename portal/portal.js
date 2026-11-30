@@ -530,8 +530,8 @@
   const ultDiaSes = x => diaDe(x.fin || x.inicio);
   const icoSes = x => reu(x) ? 'users' : 'clap';   // a session or a meeting: what the Mesa sends (clase), as its «Vista cliente»
   // «sáb 21 nov · 10:30 – 12:30», «… – dom 22 nov · 18:00», «sáb 21 nov – dom 22 nov»: la hora de fin también (D-429), como su «Vista cliente»
-  const tramoSes = x => { const d = diaDe(x.inicio), e = finSes(x), a = `${dsem(d).slice(0, 3)} ${diaSes(d)}${x.sin_hora ? '' : ' · ' + horaDe(x.inicio)}`;
-    return e.otro ? `${a} – ${dsem(e.f).slice(0, 3)} ${diaSes(e.f)}${e.h ? ' · ' + e.h : ''}` : e.h ? `${a} – ${e.h}` : a; };
+  const tramoSes = x => { const d = diaDe(x.inicio), e = finSes(x), a = duro(`${dsem(d).slice(0, 3)} ${diaSes(d)}${x.sin_hora ? '' : ' · ' + horaDe(x.inicio)}`);   // cada extremo sin partir
+    return e.otro ? `${a} – ${duro(`${dsem(e.f).slice(0, 3)} ${diaSes(e.f)}${e.h ? ' · ' + e.h : ''}`)}` : e.h ? `${a} – ${e.h}` : a; };
   function pintarSesEsp() {
     const H = hoy(), l = (st.d.ses || []).filter(x => x.inicio).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.id.localeCompare(b.id));
     const prox = l.filter(x => ultDiaSes(x) >= H), pas = l.filter(x => ultDiaSes(x) < H).reverse();

@@ -16092,7 +16092,7 @@
       igual(qa(`.pp-fi[data-tid="${s.id}"]`).length, 2, 'Semana: no sale en cada día');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(60); igual(qa(`.pp-mt[data-tid="${s.id}"]`).length, 2, 'Mes: no sale en cada día');
       await M.personal.set({ vista: 'lista' }); await espera(60); const li = qa(`.pp-tk[data-tid="${s.id}"]`);
-      ok(li.length === 1 && li[0].querySelector('.pp-tf').textContent.trim() === '10:30' && /10:30 – .+ · 11:30/.test(li[0].title), 'Lista: no sale una vez, con su hora y el intervalo en su título (D-371): ' + (li[0] && li[0].textContent));
+      ok(li.length === 1 && li[0].querySelector('.pp-tf').textContent.trim() === '10:30' && /10:30 – .+\s·\s11:30/.test(li[0].title), 'Lista: no sale una vez, con su hora y el intervalo en su título (D-371; al día a propósito: cada extremo con espacios duros, D-429): ' + (li[0] && li[0].textContent));
       // «Nueva sesión»: bajo «Fecha y hora»
       M.personal._p.EXT.sesion.nueva({ ctx: null, campo: 'nueva', desde: null }); await espera(80);
       ok(!q('.pp-ns-fin [data-ns="fin"]'), '«– Fin» sin fecha en «Nueva sesión»');
@@ -30974,8 +30974,10 @@
       const fila = id => q(`.pp-ep.vc [data-pp="ep-vses"][data-id="${id}"]`);
       await hasta(() => ids.every(fila), 3000, 'sus sesiones en su «Vista cliente»');
       const mesa = ids.map(id => [fila(id).querySelector('.pp-es-d').textContent, fila(id).title]);
+      ok(mesa[1][0].includes('\u00a0·\u00a010:00 – ') && !mesa[1][0].split(' – ')[1].includes(' '), 'cada extremo de su cuándo sin partir (espacios duros): ' + json(mesa[1][0]));
+      const nb = x => x.replace(/\u00a0/g, ' ');
       igual(mesa.map(x => x[1].split(' · ')[0]), ['Sesión de vídeo', 'Sesión de foto', 'Sesión libre', 'Reunión', 'Sesión de foto'], 'el tipo en la «Vista cliente»');
-      ok(/ · 09:00 – 14:00$/.test(mesa[0][0]) && mesa[1][0].includes(' · 10:00 – ') && mesa[1][0].endsWith(` ${dc(D1(12))} · 18:00`) && !/\d\d:\d\d/.test(mesa[2][0]) && / – /.test(mesa[2][0]) && mesa[4][0].includes(' ' + D1(401).slice(0, 4) + ' · 18:00'), 'el cuándo de la «Vista cliente»: ' + json(mesa));
+      ok(/ · 09:00 – 14:00$/.test(nb(mesa[0][0])) && nb(mesa[1][0]).includes(' · 10:00 – ') && nb(mesa[1][0]).endsWith(` ${dc(D1(12))} · 18:00`) && !/\d\d:\d\d/.test(mesa[2][0]) && / – /.test(mesa[2][0]) && nb(mesa[4][0]).includes(' ' + D1(401).slice(0, 4) + ' · 18:00'), 'el cuándo de la «Vista cliente»: ' + json(mesa));
       fila(a.id).click();
       const hj = await hasta(() => q('.pp-ov .pp-hj.vc'), 3000, 'la sesión como la ve el cliente');
       const chips = [...hj.querySelectorAll('.pp-hj-meta .pp-hj-chip.ro')].map(x => x.textContent.trim());

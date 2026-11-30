@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.21';   // 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.22';   // 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -74,6 +74,7 @@
   const DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], DL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const MES = () => X().MONTHS;
   const cap1 = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+  const minus1 = t => t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
   const dow = d => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay();
   const addD = (d, n) => { const t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)); return t.toISOString().slice(0, 10); };
   const hoy = () => X().hoy();
@@ -453,6 +454,24 @@
 #movil .hoja [data-ed-mas] svg{width:18px;height:18px}
 #movil .mv-ses-h{display:flex;align-items:flex-start;gap:8px;padding:14px 6px 0 var(--pad)}
 #movil .mv-ses-h h1{flex:1;min-width:0;margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.12;overflow-wrap:anywhere}
+#movil .grupo.mv-selim-g{margin-top:28px;margin-bottom:8px}
+#movil .grupo.mv-selim-g .campo.mv-selim{justify-content:center;padding:0 14px;color:var(--acc-ink);font-size:17px;font-weight:600}
+#movil .grupo.mv-selim-g .campo.mv-selim:disabled{color:var(--mute)}
+#movil .hoja .mv-conf-t{text-align:center;margin-top:8px;text-wrap:balance;overflow-wrap:anywhere}
+#movil .hoja .ex.mv-conf-x{text-align:center;margin:6px 8px 18px;text-wrap:balance}
+#movil .hoja .pie:has(>.botones.mv-conf){border-top-color:transparent}
+#movil .botones.mv-conf{grid-template-columns:minmax(0,1fr)}
+#movil .hoja textarea.mv-conf-mt::placeholder{color:var(--mute)}
+#movil main .mv-cacc .mv-ca .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#movil .mv-cacc .mv-cg{padding-top:14px}
+#movil .mv-cmas.mv-che{gap:17px;padding-left:19px;color:var(--mute);font-weight:600}#movil .mv-cmas.mv-che .chev{display:inline-flex;color:var(--mute)}#movil .mv-cmas.mv-che .chev svg{width:16px;height:16px}
+#movil .campo.mv-selim:active:not(:disabled),#movil .hoja .mv-bfg:active,#movil .mv-cmas.mv-che:active{background:var(--bg-2)}
+#movil .hoja .mv-bfg{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--tap);margin-top:6px;padding:0 2px 0 19px;text-align:left;font-size:15px;color:var(--mute)}#movil .hoja .mv-bfg .chev{margin-right:9px}
+#movil .hoja .mv-bfg b{color:var(--ink);font-weight:600;min-width:0;overflow-wrap:anywhere}
+#movil .hoja .mv-bfg .chev{display:inline-flex;flex:none;color:var(--mute)}#movil .hoja .mv-bfg .chev svg{width:16px;height:16px}
+#movil .hoja .mv-pq.mv-bq .mv-pqb .tm:not(.vac){color:var(--ink-2)}
+#movil .hoja .lista.mv-bfp{margin-top:14px}
+#movil .hoja .mv-conf-z{margin:12px 2px 0;color:var(--acc-ink);font-size:15px;line-height:1.35}
 #movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500;flex:none}
 #movil .mv-ses-sub{display:flex;align-items:center;gap:8px;padding:8px var(--pad) 0;color:var(--mute);font-size:15px}
 #movil .mv-ses-sub .ty svg{width:14px;height:14px;margin-right:4px}
@@ -819,7 +838,6 @@
 #movil .mv-cojo{color:var(--mute)}#movil .mv-cojo.on{color:var(--ink-2)}#movil .mv-cojo svg{width:21px;height:21px}#movil .mv-cojo:disabled{opacity:.5}
 #movil .mv-ctit{cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:transparent}#movil .mv-ctit:active{background:var(--bg-2)}#movil .mv-ctit:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 #movil .mv-cld{cursor:pointer;touch-action:manipulation}#movil .mv-cld:active{background:var(--bg-2)}
-#movil .mv-cib{display:block;width:100%;text-align:left}#movil .mv-cib:active{background:var(--bg-2)}
 #movil .mv-ca.idea .mv-ck{color:var(--mute)}
 #movil .mv-dzw>.mv-cf-r{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}#movil .mv-dzw.dz-mueve>.mv-cf-r{transition:none}
 @media (prefers-reduced-motion:reduce){#movil .mv-dzw>.mv-cf-r{transition:none}}
@@ -1152,11 +1170,13 @@
     try { L.lin[k] = CMPV() ? await CMPV().lineas(cli, { enMarcha }) : []; } catch (e) { L.lin[k] = []; }
   }
   const lineasDe = (cli, enMarcha) => L.lin[cli + (enMarcha ? '|m' : '')] || [];
-  async function leerSes(id) {   // una sesión entera (D-275): la vista sale de sesiones.js
+  async function leerSes(id, entra) {   // una sesión entera (D-275): la vista sale de sesiones.js
     if (!(M.sesiones && M.sesiones.movil)) { L.ses = null; L.error.ses = 'No se pudo leer la sesión: recarga la Mesa.'; return; }
     try { const v = await M.sesiones.movil.vista(id); L.ses = v || { id, falta: true }; L.error.ses = ''; }
     catch (e) { L.ses = null; L.error.ses = 'No se pudo leer la sesión.'; }
+    if (entra && L.ses && !L.ses.falta && M.web && M.web.enSuWeb) M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null);   // for its question (D-460): read each time its page opens, never written
   }
+  const SES_WEB = new Map();   // a session's id → the clients whose web has it now (read from the server when its page opens)
   // lo que dijo el cliente (D-244, R2): solo leer. Cada lectura lleva su número y su tablero: la que llega tarde, o la de otro
   // tablero, no se pinta ni se marca leída (en una colab las publicaciones de los dos clientes tienen el mismo id). Se relee al
   // abrir cada publicación y al volver al mes (D-365); sin red, lo de antes se queda y lo dice
@@ -1230,7 +1250,7 @@
     let html = top({ extra: pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
     html += `<div class="cifras c5" role="group" aria-label="Avisos">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
-    const por = c => R.items.filter(x => x.cat === c);
+    const por = c => R.items.filter(x => x.cat === c && !(x.k && citaFuera(x.k.id)));
     let alguno = false;
     for (const [k, t] of GRUPOS) {
       if (FILTRO && FILTRO !== k && !(k === 'hoy' && FILTRO === 'man')) continue;
@@ -1296,8 +1316,8 @@
     if (v.falta) return top(vol) + `<main class="main" id="contenido">${vacio('Este cliente ya no está', 'Se borró o pasó a mensual en el escritorio.')}</main>` + tabs('clientes');
     const sec = (t, n, cuerpo, extra) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2>${extra || ''}</div>${cuerpo}</section>`;
     const cita = k => fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: k.tramo ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + k.tramo) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha' });
-    const grupo = (t, l) => l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : '';
-    const ag = v.agenda, nCitas = ag.proximas.length + ag.sinFecha.length + ag.pasadas.length;
+    const grupo = (t, l0) => { const l = l0.filter(k => !citaFuera(k.id)); return l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : ''; };
+    const ag = v.agenda, nCitas = [...ag.proximas, ...ag.sinFecha, ...ag.pasadas].filter(k => !citaFuera(k.id)).length;   // one being eliminated, already gone (D-460)
     const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
     let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>${lineasHTML(lineasDe(v.id))}`;
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', ''));
@@ -1336,7 +1356,8 @@
     const anio = m => m.slice(0, 4) === v.hoy.slice(0, 4) ? '' : ' ' + m.slice(0, 4);
     let html = top(volverMes()) + `<main class="main" id="contenido"><div class="titulo"><h1>${esc(v.nombre)}</h1><p>${esc(v.linea)}</p></div>${lineasHTML(lineasDe(v.client))}`;
     html += sec('Entregas', v.pendientes.length, v.pendientes.length ? `<div class="lista">${v.pendientes.map(ent).join('')}</div>` : vacio('Nada pendiente', 'Las entregas se apuntan en el escritorio.'));
-    if (v.sesiones.proximas.length) html += sec('Sesiones', v.sesiones.proximas.length, `<div class="lista">${v.sesiones.proximas.map(ses).join('')}</div>`);
+    const sesP = v.sesiones.proximas.filter(t => !citaFuera(t.id));
+    if (sesP.length) html += sec('Sesiones', sesP.length, `<div class="lista">${sesP.map(ses).join('')}</div>`);
     for (const g of v.entregadas) html += sec(mesNombre(g.m) + anio(g.m), 0, `<div class="lista">${g.l.map(ent).join('')}</div>`);
     return html + '</main>' + tabs('clientes');
   }
@@ -1347,7 +1368,7 @@
   // lista (lo próximo y «N más» con lo pasado), sus entregables por grupos (lo pendiente; «N más» abre todos), «En el feed» abre su mes,
   // su brief (las preguntas sin responder de su reunión: se contestan aquí, con la operación de la reunión, sesPregunta), sus acciones
   // y sus creadores, uno debajo del otro, y sus números para leer. Se marca un entregable (campEnt); lo que el cliente no ve, con su ojo
-  const N_CMP = { fechas: 5, entregables: 4, brief: 3, acciones: 4, creadores: 3 };
+  const N_CMP = { fechas: 5, entregables: 4, brief: 3, acciones: 4, ideas: 3, creadores: 3 };
   function lineasHTML(l) {   // a client's campaigns, one line each, at the top of its page or its month (D-394)
     if (!l || !l.length) return '';
     return `<div class="lista mv-cl">${l.map(x => fila({ a: `data-ir="cmp/${esc(x.id)}"`, izq: icoFila('bandera'), t1: esc(x.nombre), t2: [x.faltaTxt ? `<span class="${x.acc ? 'acc' : ''}">${esc(x.faltaTxt)}</span>` : '', esc(x.corta)].filter(Boolean).join(' · ') })).join('')}</div>`;
@@ -1384,6 +1405,13 @@
     return hoja ? fila : dzCmp('ent', x.id, x.nombre, fila);   // its name opens its sheet; on the page it slides to «Eliminar» (D-423)
   }
   const gCmp = g => g.nombre ? `<p class="mv-cg"><b>${esc(g.nombre)}</b> · <span class="num">${g.k} de ${g.n}</span></p>` : '';
+  // a question in its sheet «Brief» (D-462): its answer below it (or «Toca para responder»), its circle; as a session's page draws it
+  const BRF = new Map();   // a group of its sheet opened or folded by hand (else: open if something is left to answer)
+  function pqBrief(v, i) {
+    const r = v.brief.reunion, po = cmpCurso(r.id, 'sesPregunta', o => o.q === i.q && o.hecha != null), pr = cmpCurso(r.id, 'sesPregunta', o => o.q === i.q && o.r != null), on = po ? !!po.valor.hecha : i.hecha, rr = String(pr ? pr.valor.r : i.r || ''), dis = sinRed() ? ' disabled' : '';
+    return `<div class="tarea mv-pq mv-bq"><button type="button" class="casilla mv-cc${on ? ' on' : ''}" data-a="cmppqk" data-q="${esc(i.q)}" aria-pressed="${on}" aria-label="Respondida"${dis || (po ? ' disabled aria-busy="true"' : '')}>${ic('check', 3)}</button>`
+      + `<button type="button" class="tx mv-pqb" data-a="cmppq" data-q="${esc(i.q)}"${dis || (pr ? ' disabled aria-busy="true"' : '')}><span class="tt">${esc(i.p || 'Pregunta')}${pr ? ' ' + GIRA : ''}</span><span class="tm${rr.trim() ? '' : ' vac'}">${rr.trim() ? esc(rr) : 'Toca para responder'}</span></button></div>`;
+  }
   // an open question of its brief: its circle marks it; a tap writes its answer (the meeting's operation, sesPregunta, D-383)
   function pqCmp(v, i) {
     const r = v.brief.reunion, po = cmpCurso(r.id, 'sesPregunta', o => o.q === i.q && o.hecha != null), pr = cmpCurso(r.id, 'sesPregunta', o => o.q === i.q && o.r != null), on = po ? !!po.valor.hecha : i.hecha, dis = sinRed() ? ' disabled' : '';
@@ -1410,7 +1438,11 @@
   const cmpMasB = (k, nombre) => `<button type="button" class="ib mv-cadd" data-a="cmpnuevo" data-k="${k}" aria-label="${esc('Añadir a ' + nombre)}"${sinRed() ? ' disabled' : ''}>${ic('mas')}</button>`;   // the eye's stroke
   // its row slides to «Eliminar» (D-388, D-427), as a task; the key day and its sessions don't, nor in a sheet
   const dzCmp = (k, id, titulo, fila, k14) => sinRed() ? fila : `<div class="mv-dzw${k14 ? ' k14' : ''}" data-dz="${k}:${esc(id)}">${fila}<div class="mv-dza" aria-hidden="true"><button type="button" class="mv-dzb elim" data-a="cmpelim" data-k="${k}" data-id="${esc(id)}" aria-label="${esc('Eliminar: ' + titulo)}">${ic('basura', 2)}<span>Eliminar</span></button></div></div>`;
-  const filaA = (a, h, hoja, idea) => { const f = `<div class="tarea mv-ca${h ? ' hecha' : ''}${idea ? ' idea' : ''}"><span class="mv-ck">${ic(idea ? 'chispa' : 'check', 2.25)}</span><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}${cmpGira(a.id) ? ' ' + GIRA : ''}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span></div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
+  const filaA = (a, h, hoja, idea) => { const f = `<div class="tarea mv-ca${h ? ' hecha' : ''}${idea ? ' idea' : ''}"><span class="mv-ck">${ic(idea ? 'chispa' : 'check', 2.25)}</span><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span>${cmpGira(a.id) ? GIRA : ''}</div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
+  // an idea (D-463): its circle passes it to «Sí» (cmpItem, its state), its text opens its sheet; at most two lines on the page
+  const ACC_HE = new Set();   // the campaigns whose «Hechas» are unfolded on their page
+  const aSi = id => cmpOps(o => o.k === 'acc' && o.id === id && o.accion === 'cambiar' && o.v && o.v.estado === 'si').length > 0;
+  const filaI = (a, hoja) => { const pe = aSi(a.id), f = `<div class="tarea mv-ca idea"><button type="button" class="casilla mv-cc${pe ? ' on' : ''}" data-a="cmpasi" data-id="${esc(a.id)}" aria-pressed="${pe}" aria-label="${esc(a.txt + ': pasarla a «Sí»')}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 3)}</button><span class="tx" data-a="cmped" data-k="acc" data-id="${esc(a.id)}" role="button" tabindex="0"><span class="tt">${esc(a.txt)}</span>${a.cuando ? `<span class="tm"><span>${esc(a.cuando)}</span></span>` : ''}</span>${cmpGira(a.id) ? GIRA : ''}</div>`; return hoja ? f : dzCmp('acc', a.id, a.txt, f); };
   const filaK = (k, hoja) => { const f = `<div class="tarea mv-ck2"><span class="tx" data-a="cmped" data-k="cre" data-id="${esc(k.id)}" role="button" tabindex="0"><span class="tt">${esc(k.quien)}${cmpGira(k.id) ? ' ' + GIRA : ''}</span><span class="tm"><span>${esc([k.entrega, k.estadoTxt].filter(Boolean).join(' · '))}</span></span></span></div>`; return hoja ? f : dzCmp('cre', k.id, k.quien, f, true); };
   function pantCmp() {
     const v = L.cmp, vol0 = { atras: 'Clientes', destino: prevDe() || 'clientes' };
@@ -1419,7 +1451,8 @@
     const pn = cmpCurso(v.id, 'cmpDato', o => o.k === 'nombre');   // its name, as it is being saved (D-423)
     let html = top(volverCmp(v)) + `<main class="main" id="contenido"><div class="titulo"><h1><span class="mv-ctit" data-a="cmpnom" role="button" tabindex="0" aria-label="${esc((pn ? pn.valor.v : v.nombre) + ': nombre y objetivo')}">${esc(pn ? pn.valor.v : v.nombre)}${pn ? ' ' + GIRA : ''}</span></h1><p>${esc(v.tramo)}${v.faltaTxt ? ` · <span class="${v.acc ? 'acc' : ''}">${esc(v.faltaTxt)}</span>` : ''}</p></div>`;
     // Fechas
-    const fp = v.fechas.proximas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id))), fv = fp.slice(0, N_CMP.fechas), masF = [fp.length > fv.length ? `${fp.length - fv.length} más` : '', v.fechas.pasadas.length ? plural(v.fechas.pasadas.length, 'pasada', 'pasadas') : ''].filter(Boolean).join(' · ');
+    const nPas = v.fechas.pasadas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id))).length;   // what is being deleted, not counted (D-460)
+    const fp = v.fechas.proximas.filter(x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id))), fv = fp.slice(0, N_CMP.fechas), masF = [fp.length > fv.length ? `${fp.length - fv.length} más` : '', nPas ? plural(nPas, 'pasada', 'pasadas') : ''].filter(Boolean).join(' · ');
     const nH = cmpNuevas(v, 'hito');
     html += secCmp('Fechas', '', false, fp.length || v.fechas.pasadas.length || nH ? `<div class="lista mv-cf"><div class="mv-cf-hoy"><b>Hoy</b>${v.hoyRel ? `<span class="num">${esc(v.hoyRel)}</span>` : ''}<i aria-hidden="true"></i></div>${fv.map(x => fechaCmp(x)).join('')}${nH}${fv.length || nH ? '' : '<p class="mv-ci">Nada por delante.</p>'}${masCmp('fechas', masF)}</div>` : vacio('Sin fechas', ''), { mas: cmpMasB('hito', 'Fechas') });
     // Entregables
@@ -1434,14 +1467,16 @@
     if (v.feed) html += `<div class="lista mv-cfeed">${v.feed.key ? fila({ a: `data-ir="mes/${esc(v.feed.key)}/lista/${esc(v.feed.mes)}"`, izq: icoFila('tablero'), t1: 'En el feed', t2: v.feed.n ? `<span class="num">${v.feed.n}</span> · ${esc(plural(v.feed.publicadas, 'publicada', 'publicadas'))} · abre su mes` : 'Nada entre sus fechas · abre su mes' }) : sinFlecha(fila({ a: 'disabled', izq: icoFila('tablero'), t1: 'En el feed', t2: 'Aún sin tablero' }))}</div>`;
     // Brief
     const B = v.brief, r = B.reunion;
-    const masB = r ? [B.abiertas.length > N_CMP.brief ? `${B.abiertas.length - N_CMP.brief} más` : '', 'abre la reunión'].filter(Boolean).join(' · ') : '';
+    const masB = r ? [B.abiertas.length > N_CMP.brief ? `${B.abiertas.length - N_CMP.brief} más` : '', B.k ? plural(B.k, 'respondida', 'respondidas') : ''].filter(Boolean).join(' · ') : '';   // it opens its sheet «Brief» (D-462)
     html += secCmp(B.nombre, B.n ? `${B.k} de ${B.n}` : '', B.oculto, !r ? vacio('Sin reunión', 'Se crea en el escritorio.') : !B.n ? `<div class="lista"><p class="mv-ci">Su reunión aún no tiene preguntas.</p><button type="button" class="mv-cmas" data-ir="ses/${esc(r.id)}">Abre la reunión</button></div>`
-      : `<div class="lista">${B.abiertas.slice(0, N_CMP.brief).map(i => pqCmp(v, i)).join('')}${B.abiertas.length ? '' : `<p class="mv-ci">${esc(B.hechosTxt || 'Todo respondido.')}</p>`}<button type="button" class="mv-cmas" data-ir="ses/${esc(r.id)}">${esc(cap1(masB))}</button></div>`);
+      : `<div class="lista">${B.abiertas.slice(0, N_CMP.brief).map(i => pqCmp(v, i)).join('')}${B.abiertas.length ? '' : `<p class="mv-ci">${esc(B.hechosTxt || 'Todo respondido.')}</p>`}${masCmp('brief', masB || 'Ver todas')}</div>`);
     // Acciones y Creadores, uno debajo del otro
-    const A = v.acciones, siA = A.si.filter(a => !cmpFuera('acc', a.id)), ideasA = (A.ideasL || []).filter(a => !cmpFuera('acc', a.id)), nA = cmpNuevas(v, 'acc');
-    const masA = [siA.length > N_CMP.acciones ? `${siA.length - N_CMP.acciones} más` : '', A.hechas.length ? plural(A.hechas.length, 'hecha', 'hechas') : ''].filter(Boolean).join(' · ');
-    // its ideas, one line that opens all of them in its sheet (each opens its own there, D-423)
-    html += secCmp(A.nombre, siA.length ? `${siA.length} sí` : '', A.oculto, siA.length || A.hechas.length || ideasA.length || nA ? `<div class="lista">${siA.slice(0, N_CMP.acciones).map(a => filaA(a)).join('')}${nA}${masCmp('acciones', masA)}${ideasA.length ? `<button type="button" class="mv-ci mv-cib" data-a="cmpmas" data-k="acciones">Ideas · <span class="num">${ideasA.length}</span> · ${esc(ideasA.map(a => a.txt).join(' · '))}</button>` : ''}</div>` : vacio('Sin acciones', ''), { ojo: cmpOjo(v, 'acciones', A.oculto, A.nombre), mas: cmpMasB('acc', A.nombre) });
+    // «Sí», «Ideas» and «Hechas» apart, as the Mac (D-463): one row each, the first ones in sight and «N más» opens all of them in its
+    // sheet; «Hechas», folded with their count; the discarded ones don't show
+    const A = v.acciones, siA = A.si.filter(a => !cmpFuera('acc', a.id)), ideasA = (A.ideasL || []).filter(a => !cmpFuera('acc', a.id)), heA = A.hechas.filter(a => !cmpFuera('acc', a.id)), nA = cmpNuevas(v, 'acc'), heAb = ACC_HE.has(v.id);
+    const ideasH = ideasA.length ? `<p class="mv-cg"><b>Ideas</b> · <span class="num">${ideasA.length}</span></p>${ideasA.slice(0, N_CMP.ideas).map(a => filaI(a)).join('')}${masCmp('acciones', ideasA.length > N_CMP.ideas ? `${ideasA.length - N_CMP.ideas} ${ideasA.length - N_CMP.ideas === 1 ? 'idea' : 'ideas'} más` : '')}` : '';
+    const heH = heA.length ? `<button type="button" class="mv-cmas mv-che" data-a="cmphechas" aria-expanded="${heAb}"><span class="chev">${ic(heAb ? 'abajo' : 'der')}</span>${esc(plural(heA.length, 'hecha', 'hechas'))}</button>${heAb ? heA.map(a => filaA(a, true)).join('') : ''}` : '';
+    html += secCmp(A.nombre, siA.length ? `${siA.length} sí` : '', A.oculto, siA.length || heA.length || ideasA.length || nA ? `<div class="lista mv-cacc">${siA.slice(0, N_CMP.acciones).map(a => filaA(a)).join('')}${nA}${masCmp('acciones', siA.length > N_CMP.acciones ? `${siA.length - N_CMP.acciones} más` : '')}${ideasH}${heH}</div>` : vacio('Sin acciones', ''), { ojo: cmpOjo(v, 'acciones', A.oculto, A.nombre), mas: cmpMasB('acc', A.nombre) });
     const K0 = v.creadores, lK = K0.l.filter(k => !cmpFuera('cre', k.id)), nK = cmpNuevas(v, 'cre');
     html += secCmp(K0.nombre, K0.n ? `${K0.ok} de ${K0.n}` : '', K0.oculto, lK.length || nK ? `<div class="lista">${lK.slice(0, N_CMP.creadores).map(k => filaK(k)).join('')}${nK}${masCmp('creadores', lK.length > N_CMP.creadores ? `${lK.length - N_CMP.creadores} más` : '')}</div>` : vacio(K0.n ? 'Ninguno a la vista' : 'Sin creadores', K0.n ? 'Los descartados, en el escritorio.' : ''), { ojo: cmpOjo(v, 'creadores', K0.oculto, K0.nombre), mas: cmpMasB('cre', K0.nombre) });
     // Números, para leer
@@ -1457,14 +1492,19 @@
   // «N más»: all of it in a sheet (what is pending and what is done; a session, a meeting or a post open from it, the sheet closed)
   function hojaCmpHTML(k) {
     const v = L.cmp; if (!v || v.fuera) return '<h2>Esta campaña ya no está</h2>';
-    const fueraF = x => !(x.k === 'hito' && cmpFuera('hito', x.id)), fueraE = x => !(x.k === 'e' && cmpFuera('ent', x.id));   // what is being deleted, gone here too
+    const fueraF = x => !(x.k === 'hito' && cmpFuera('hito', x.id)) && !(x.k !== 'hito' && citaFuera(x.id)), fueraE = x => !(x.k === 'e' && cmpFuera('ent', x.id));   // what is being deleted, gone here too
     if (k === 'fechas') { const P = v.fechas.proximas.filter(fueraF), Q = v.fechas.pasadas.filter(fueraF); return `<h2>Fechas</h2><p class="ex">${esc(v.nombre)}</p>${P.length ? `<p class="mv-esg">Próximas <span class="num">${P.length}</span></p><div class="lista mv-cf">${P.map(x => fechaCmp(x, true)).join('')}</div>` : ''}${Q.length ? `<p class="mv-esg">Pasadas <span class="num">${Q.length}</span></p><div class="lista mv-cf">${Q.map(x => fechaCmp(x, true)).join('')}</div>` : ''}`; }
     if (k === 'entregables') { const E = v.entregables; return `<h2>${esc(E.nombre)}</h2><p class="ex">${esc(v.nombre)} · <span class="num">${E.hechos} de ${E.n}</span></p><div class="lista">${E.grupos.map(g => gCmp(g) + [...g.l.filter(x => !x.hecho), ...g.l.filter(x => x.hecho)].filter(fueraE).map(x => entCmp(v, x, true)).join('')).join('')}</div>`; }
-    if (k === 'acciones') { const A = v.acciones, l = x => x.filter(a => !cmpFuera('acc', a.id)), si = l(A.si), he = l(A.hechas), id = l(A.ideasL || []); return `<h2>${esc(A.nombre)}</h2><p class="ex">${esc(v.nombre)}</p>${si.length ? `<div class="lista">${si.map(a => filaA(a, false, true)).join('')}</div>` : ''}${id.length ? `<p class="mv-esg">Ideas <span class="num">${id.length}</span></p><div class="lista">${id.map(a => filaA(a, false, true, true)).join('')}</div>` : ''}${he.length ? `<p class="mv-esg">Hechas <span class="num">${he.length}</span></p><div class="lista">${he.map(a => filaA(a, true, true)).join('')}</div>` : ''}`; }
+    if (k === 'acciones') { const A = v.acciones, l = x => x.filter(a => !cmpFuera('acc', a.id)), si = l(A.si), he = l(A.hechas), id = l(A.ideasL || []); return `<h2>${esc(A.nombre)}</h2><p class="ex">${esc(v.nombre)}</p>${si.length ? `<div class="lista">${si.map(a => filaA(a, false, true)).join('')}</div>` : ''}${id.length ? `<p class="mv-esg">Ideas <span class="num">${id.length}</span></p><div class="lista">${id.map(a => filaI(a, true)).join('')}</div>` : ''}${he.length ? `<p class="mv-esg">Hechas <span class="num">${he.length}</span></p><div class="lista">${he.map(a => filaA(a, true, true)).join('')}</div>` : ''}`; }
+    if (k === 'brief' && v.brief && v.brief.reunion) {   // D-462: all its questions by groups; the complete ones folded, with their count
+      const B = v.brief, r = B.reunion;
+      const gr = g => { const ab = BRF.has(g.id) ? BRF.get(g.id) : g.k < g.n; return `<button type="button" class="mv-bfg" data-a="cmpbg" data-g="${esc(g.id)}" aria-expanded="${ab}"><span class="chev">${ic(ab ? 'abajo' : 'der')}</span><b>${esc(g.nombre || 'Sin grupo')}</b><span class="num">${g.k} de ${g.n}</span></button>${ab ? `<div class="lista">${g.items.map(i => pqBrief(v, i)).join('')}</div>` : ''}`; };
+      return `<h2>${esc(B.nombre)}</h2><p class="ex">${esc(v.nombre)} · <span class="num">${B.k} de ${B.n}</span></p>${(B.grupos || []).map(gr).join('')}<div class="lista mv-bfp"><button type="button" class="mv-cmas" data-a="cmpir" data-r="ses/${esc(r.id)}">Abrir la reunión</button></div>`;
+    }
     if (k === 'creadores' && v.creadores) { const K0 = v.creadores; return `<h2>${esc(K0.nombre)}</h2><p class="ex">${esc(v.nombre)}</p><div class="lista">${K0.l.filter(x => !cmpFuera('cre', x.id)).map(x => filaK(x, true)).join('')}</div>`; }
     return '';
   }
-  function cmpHojaAlDia() { const h = capas.querySelector('.hoja.on[data-cmp-mas]'); if (h && L.cmp && !L.cmp.fuera) rehacerHoja(h, `<div class="asa" aria-hidden="true"></div>${hojaCmpHTML(h.dataset.cmpMas)}`); }
+  function cmpHojaAlDia() { const h = capas.querySelector('.hoja.on[data-cmp-mas]'); if (h && L.cmp && !L.cmp.fuera) { const y = h.scrollTop; rehacerHoja(h, `<div class="asa" aria-hidden="true"></div>${hojaCmpHTML(h.dataset.cmpMas)}`); h.scrollTop = y; } }   // where it was (D-462)
 
   // ---------- el mes de un cliente: lista, calendario e historias ----------
   const VISTAS = [['lista', 'Lista'], ['cal', 'Calendario'], ['hist', 'Historias']];
@@ -1776,7 +1816,8 @@
     if (w) dzAbrir(w, true);
   }
   // lo que se está guardando ya se ve donde va: eliminada, fuera; hecha o devuelta, en su lista (D-388)
-  const dzFuera = x => !enCurso(null, x.id, 'tareaEliminar');
+  const citaFuera = id => !!enCurso(null, id, 'citaEliminar');   // a session or a meeting being eliminated: already gone from its lists (D-460)
+  const dzFuera = x => !enCurso(null, x.id, 'tareaEliminar') && !citaFuera(x.id);
   function notasConOps(ns, nh) {
     const pasa = (x, v) => { const o = enCurso(null, x.id, 'notaHecha'); return !!o && !!(o.valor && o.valor.hecha) === v; };
     return [[...ns.filter(x => !pasa(x, true)), ...nh.filter(x => pasa(x, false))].filter(dzFuera), [...nh.filter(x => !pasa(x, false)), ...ns.filter(x => pasa(x, true))].filter(dzFuera)];
@@ -1822,7 +1863,7 @@
     } else if (r.p === 'hoy' && !L.hoy && !L.error.hoy) { dibujar(pantHoy()); await leerHoy(); if (n !== pintando) return; }
     else if (r.p === 'clientes' && !L.clientes && !L.error.clientes) { dibujar(pantClientes()); await leerClientes(); if (n !== pintando) return; }
     else if (r.p === 'tareas' && !L.tareas && !L.error.tareas) { dibujar(pantTareas()); await leerTareas(); if (n !== pintando) return; }
-    else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a); if (n !== pintando) return; }
+    else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a, true); if (n !== pintando) return; }
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
     else if (r.p === 'cmp' && (entraCmp || !L.cmp || L.cmp.id !== r.a)) { dibujar(pantCmp()); await leerCmp(r.a); if (n !== pintando) return; }
     else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
@@ -1836,7 +1877,11 @@
     PEND_PINTAR = false;
     if (html === ULT && location.hash === ULT_H && raiz.firstChild) return;
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
-    raiz.innerHTML = html; raiz.appendChild(capas); ULT = html; ULT_H = location.hash;
+    // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
+    const t = D.createElement('template'); t.innerHTML = html;
+    [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
+    if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
+    ULT = html; ULT_H = location.hash;
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
   }
@@ -1877,6 +1922,7 @@
     }
     if (o.permanente) capas.querySelectorAll('[data-permanente]').forEach(x => x.remove());   // un aviso permanente a la vez: el último
     const y0 = Y_HOJA != null ? Y_HOJA : W.scrollY;   // dónde estaba la página al abrir la primera hoja (otra hoja encima no lo cambia)
+    const veloYa = !!capas.querySelector('.velo.on:not([data-permanente])');   // one sheet over another: its veil stays (it doesn't blink, D-462)
     cerrarHojas(true);
     if (!o.permanente) Y_HOJA = y0;
     const velo = D.createElement('div'); velo.className = 'velo'; velo.dataset.a = o.fija || o.pregunta ? '' : 'cerrarhoja';   // una pregunta no la contesta un toque perdido
@@ -1894,6 +1940,8 @@
     const a0 = D.activeElement; h._antes = a0 && a0 !== D.body && raiz.contains(a0) && !capas.contains(a0) ? a0 : null;   // el foco vuelve aquí al cerrarla
     h._velo = velo;   // una pregunta abierta se contesta también si la hoja se cierra de otro modo (atrás, Esc)
     capas.append(velo, h);
+    const quieto = (el, si) => { if (!si) return; el.style.transition = 'none'; el.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = ''; })); };
+    quieto(velo, veloYa || o.quieta); quieto(h, o.quieta);   // o.quieta: a sheet that comes back, already in its place
     requestAnimationFrame(() => { velo.classList.add('on'); h.classList.add('on'); const f = h.querySelector('[data-foco]') || h.querySelector('h2'); if (f) { f.setAttribute('tabindex', f.tabIndex >= 0 ? f.tabIndex : '-1'); f.focus({ preventScroll: true }); } });
     if (!o.fija) arrastrable(h);   // las de pregunta también: cerrarla arrastrando es «Ahora no» (D-271, punto 7)
     return h;
@@ -2191,19 +2239,42 @@
       </div>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}
       ${v.apartados.map(apHTML).join('')}
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}
+      <div class="grupo mv-selim-g"><button type="button" class="campo mv-selim" data-a="seselim"${dis}>${v.clase === 'Reunión' ? 'Eliminar reunión' : 'Eliminar sesión'}</button></div>
     </main>`;
+  };
+  // eliminate it (D-460): its question is the brake (no «Deshacer» after it); what «Eliminar sesión» does on the Mac, and its web loses
+  // it at once, both in the core (citaEliminar). The line about its web, only if its web has it (read when its page opened)
+  C.seselim = () => {
+    const v = L.ses; if (!v || v.falta || sinRed()) return;
+    const reu = v.clase === 'Reunión', nop = sesCurso('sesNombre'), nombre = nop ? nop.valor : v.nombre, iop = sesCurso('sesInicio'), ini = iop ? iop.valor : { fecha: v.fecha, hora: v.hora };
+    const que = (reu ? 'Reunión' : 'Sesión') + (ini.fecha ? ' del ' + minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : ' sin fecha');
+    const webTxt = l => (l && l.length ? `Se quita también de la web de ${X().listaY(l.map(nombreCli))}.` : '');
+    const h = hoja(`<h2 class="mv-conf-t">¿Eliminar «${esc(nombre)}»?</h2><p class="ex mv-conf-x">${esc(que)}. <span data-ses-web>${esc(webTxt(SES_WEB.get(v.id)))}</span>${SES_WEB.get(v.id) && SES_WEB.get(v.id).length ? ' ' : ''}No se puede deshacer.</p><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Eliminar</button><button type="button" class="btn sua" data-a2="no">No, dejarla</button></div>`, { etiqueta: reu ? 'Eliminar reunión' : 'Eliminar sesión' });
+    h.addEventListener('click', e => {
+      const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
+      if (b.dataset.a2 === 'no') return cerrarHojas();
+      cerrarHojas(true);
+      guardar({ slot: v.id, campo: 'citaEliminar', valor: {}, visto: { existe: true }, nombre });
+      atras(volverSes().destino);   // the page it came from, without it already (it is being eliminated)
+    });
+    if (!SES_WEB.has(v.id) && M.web && M.web.enSuWeb) M.web.enSuWeb(v.id).then(l => { if (!l) return; SES_WEB.set(v.id, l); const w = h.isConnected && h.querySelector('[data-ses-web]'); if (w && l.length) w.textContent = webTxt(l) + ' '; }).catch(() => null);   // not read yet
   };
   // a question (D-383): its circle marks or unmarks it; a tap on it writes its answer, in a sheet as a text section's
   const pqDe = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap), g = a && (a.grupos || []).find(x => x.id === b.dataset.g), i = g && g.items.find(x => x.id === b.dataset.q); return i ? { v, a, g, i } : null; };
   C.sespqk = b => { const o = pqDe(b); if (!o) return; const on = b.getAttribute('aria-pressed') === 'true'; guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, hecha: !on }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); };
-  C.sespq = b => { const o = pqDe(b); if (!o) return; hojaCampo(o.i.p || 'Pregunta', o.i.r, true, t => { cerrarHojas(true); if (t !== o.i.r) guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, r: t }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); return ''; }); };
+  C.sespq = b => { const o = pqDe(b); if (!o) return; hojaCampo(o.i.p || 'Pregunta', o.i.r, true, t => { cerrarHojas(true); if (t !== o.i.r) guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, r: t }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); return ''; }, undefined, !String(o.i.r || '').trim()); };   // empty: ready to write (D-464)
   C.sesap = b => { const k = b.dataset.ap; if (SES.abiertos.has(k)) SES.abiertos.delete(k); else SES.abiertos.add(k); pintar(); };
   C.sesmat = b => { const v = L.ses; if (!v) return; const a = v.apartados.find(x => x.id === b.dataset.ap), c = a && a.material.familias.flatMap(f => f.cosas).find(x => x.id === b.dataset.m); if (!c) return; const pend = sesCurso('sesMaterial', o => o.ap === a.id && o.m === c.id), ahora = pend ? pend.valor.hecho : c.hecha; guardar({ slot: v.id, campo: 'sesMaterial', valor: { ap: a.id, m: c.id, hecho: !ahora }, visto: { hecho: c.hecha }, nombre: v.nombre, etq: c.nombre }); };
   // una hoja con un campo y «Guardar» (el nombre o el texto de un apartado)
-  function hojaCampo(t, valor, multi, alGuardar, ex) {   // ex: what goes under the title (the session's name, else)
+  function hojaCampo(t, valor, multi, alGuardar, ex, escribir) {   // ex: what goes under the title (the session's name, else)
     const h = hoja(`<h2>${esc(t)}</h2><p class="ex">${esc(ex != null ? ex : (L.ses || {}).nombre || '')}</p>${multi ? `${campoEd('sc', valor, t, '', false, 'data-sc')}<p class="ex" style="margin-top:8px">Escribe «/» para una lista, una casilla o un separador.</p>` : `<input type="text" data-sc aria-label="${esc(t)}" value="${esc(valor)}">`}<p class="resp-err" data-sc-err hidden></p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-sc-a="no">Cancelar</button><button type="button" class="btn pri" data-sc-a="si">Guardar</button></div></div>`, { etiqueta: t, grande: multi, cambios: () => { const i = h.querySelector('[data-sc]'); return !!i && valorDe(i) !== valor; } });
     if (multi) encenderEd(h.querySelector('.mv-ced[data-sc]'), {});   // con las marcas y el menú «/» del ordenador (D-286)
+    // escribir (D-464): ready to write, the cursor in it and the keyboard up. iOS raises the keyboard only for a focus given in the
+    // same tap: here, at once (never in a later frame); the sheet's own frame keeps it there (data-foco), not on its title
+    const fc = escribir && h.querySelector('[data-sc]');
+    if (fc) { fc.setAttribute('data-foco', ''); try { fc.focus({ preventScroll: true }); if (fc.isContentEditable) { const r = D.createRange(), sl = W.getSelection(); r.selectNodeContents(fc); r.collapse(false); sl.removeAllRanges(); sl.addRange(r); } } catch (e) { /* */ } }
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-sc-a]'); if (!b) return; if (b.dataset.scA === 'no') return pedirCerrar(h); const err = alGuardar(valorDe(h.querySelector('[data-sc]'))); if (err) { const p = h.querySelector('[data-sc-err]'); p.hidden = false; p.textContent = err; } });
+    return h;
   }
 
   // ---------- una campaña (D-394): marcar un entregable, contestar una pregunta de su brief, «N más» ----------
@@ -2214,9 +2285,22 @@
     guardar({ slot: v.id, campo: 'campEnt', valor: { ent: x.id, hecho: !ahora }, visto: { hecho: x.hecho }, nombre: v.nombre, etq: x.nombre });
     cmpHojaAlDia();   // in its sheet too, at once, with its ring
   };
-  const pqDeCmp = b => { const v = L.cmp, B = v && !v.fuera && v.brief; return B && B.reunion ? { v, r: B.reunion, i: B.abiertas.find(x => x.q === b.dataset.q) } : null; };
-  C.cmppqk = b => { const o = pqDeCmp(b); if (!o || !o.i) return; const on = b.getAttribute('aria-pressed') === 'true'; guardar({ slot: o.r.id, campo: 'sesPregunta', valor: { ap: o.i.ap, g: o.i.g, q: o.i.q, hecha: !on }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.r.txt, etq: o.i.p }); };
-  C.cmppq = b => { const o = pqDeCmp(b); if (!o || !o.i) return; const i = o.i; hojaCampo(i.p || 'Pregunta', i.r, true, t => { cerrarHojas(true); if (t !== i.r) guardar({ slot: o.r.id, campo: 'sesPregunta', valor: { ap: i.ap, g: i.g, q: i.q, r: t }, visto: { r: i.r, hecha: i.hecha }, nombre: o.r.txt, etq: i.p }); return ''; }, i.gn); };
+  const pqDeCmp = b => { const v = L.cmp, B = v && !v.fuera && v.brief; return B && B.reunion ? { v, r: B.reunion, i: (B.grupos || []).flatMap(g => g.items).find(x => x.q === b.dataset.q) || B.abiertas.find(x => x.q === b.dataset.q) } : null; };
+  C.cmppqk = b => { const o = pqDeCmp(b); if (!o || !o.i) return; const on = b.getAttribute('aria-pressed') === 'true'; guardar({ slot: o.r.id, campo: 'sesPregunta', valor: { ap: o.i.ap, g: o.i.g, q: o.i.q, hecha: !on }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.r.txt, etq: o.i.p }); cmpHojaAlDia(); };
+  // from its sheet «Brief», the answer's sheet goes over it and, once closed (saved or not), the brief comes back where it was (D-462)
+  C.cmppq = b => {
+    const o = pqDeCmp(b); if (!o || !o.i) return; const i = o.i, br = b.closest('.hoja[data-cmp-mas="brief"]'), y = br ? br.scrollTop : 0;
+    const h = hojaCampo(i.p || 'Pregunta', i.r, true, t => { cerrarHojas(true); if (t !== i.r) guardar({ slot: o.r.id, campo: 'sesPregunta', valor: { ap: i.ap, g: i.g, q: i.q, r: t }, visto: { r: i.r, hecha: i.hecha }, nombre: o.r.txt, etq: i.p }); return ''; }, i.gn, !String(i.r || '').trim());   // empty: ready to write (D-464)
+    if (br && h) h._alCerrar = () => setTimeout(() => volverBrief(y), 0);
+  };
+  function volverBrief(y) {
+    if (RUTA.p !== 'cmp' || !L.cmp || L.cmp.fuera || capas.querySelector('.hoja.on:not([data-permanente])')) return;   // gone elsewhere, or another sheet
+    const html = hojaCmpHTML('brief'); if (!html) return;
+    const h = hoja(html, { etiqueta: L.cmp.brief.nombre, quieta: true }); h.dataset.cmpMas = 'brief'; h.scrollTop = y; requestAnimationFrame(() => { h.scrollTop = y; });
+  }
+  C.cmpasi = b => { const v = L.cmp, a = v && !v.fuera && (v.acciones.ideasL || []).find(x => x.id === b.dataset.id); if (!a || aSi(a.id)) return; guardar({ slot: v.id, campo: 'cmpItem', valor: { k: 'acc', id: a.id, accion: 'cambiar', v: { estado: 'si' } }, visto: { estado: 'idea' }, nombre: v.nombre, etq: String(a.txt).slice(0, 60) }); cmpHojaAlDia(); };   // D-463
+  C.cmphechas = () => { const v = L.cmp; if (!v) return; if (ACC_HE.has(v.id)) ACC_HE.delete(v.id); else ACC_HE.add(v.id); pintar(); };
+  C.cmpbg = b => { const g = b.dataset.g, v = L.cmp, G = v && v.brief && (v.brief.grupos || []).find(x => x.id === g); if (!G) return; BRF.set(g, !(BRF.has(g) ? BRF.get(g) : G.k < G.n)); cmpHojaAlDia(); };
   C.cmpmas = b => { const k = b.dataset.k, html = hojaCmpHTML(k); if (!html) return; const h = hoja(html, { etiqueta: k === 'fechas' ? 'Fechas' : (L.cmp && L.cmp[k] && L.cmp[k].nombre) || '' }); h.dataset.cmpMas = k; };
   C.cmpir = b => { const r = b.dataset.r; if (!r) return; cerrarHojas(true); avanzar(r); };   // from its sheet: the sheet goes first
   // ---------- sus hojas (D-423): como la de una tarea (D-272), «Cancelar · Guardar»; lo cambiado, su operación (cmpItem, cmpDato) ----------
@@ -2612,9 +2696,12 @@
   // los de la 4.72 (D-423 a D-426: la campaña, una factura cobrada, una entrega entregada, una sesión o reunión nueva), en una cuarta:
   // una 4.71, que lee las tres de antes, nunca los ve. Se miran los primeros (ninguno empieza por «camp», «ses» ni «tarea»)
   const K_OPS4 = 'mesa-movil-ops4', NUEVOS4 = /^(cmpItem|cmpDato|cobCobrada|entHecha|citaNueva)$/;
+  // los de la 4.76 (D-460: una sesión o una reunión eliminada), en una quinta: una 4.75, que lee las cuatro de antes, nunca los ve.
+  // Se miran los primeros: ninguno casa con las de antes (no empieza por «ses», «tarea» ni «camp»)
+  const K_OPS5 = 'mesa-movil-ops5', NUEVOS5 = /^citaEliminar$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = l => { const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l.filter(x => x.estado !== 'nueva').length; pintarChip(); };
+  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  const opsGuardar = l0 => { const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l0.filter(x => x.estado !== 'nueva').length; pintarChip(); };
   const opsQuitar = id => opsGuardar(opsLeer().filter(o => o.id !== id));
   const opsMarcar = (ids, estado) => opsGuardar(opsLeer().map(x => (ids.includes(x.id) ? { ...x, estado } : x)));
   opsGuardar(opsLeer().map(x => ({ ...x, estado: 'quedo' })));
@@ -2648,7 +2735,7 @@
     if (op.campo === 'cobCobrada') { const x = v || {}; return x.cobrada ? 'Cobrada el ' + corto(x.cobrada) : 'Sin cobrar'; }   // D-424
     if (op.campo === 'entHecha') { const x = v || {}; return x.entregada ? 'Entregada el ' + corto(x.entregada) : 'Sin entregar'; }   // D-426
     if (op.campo === 'citaNueva') return ((v && v.clase === 'reunion') ? 'Reunión' : 'Sesión') + (v && v.txt ? ': ' + v.txt : '');   // D-425
-    if (op.campo === 'tareaEliminar') return 'Eliminar';
+    if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar') return 'Eliminar';   // D-388, D-460
     if (op.campo === 'tareaDevolver') return 'Devolverla';
     if (op.campo === 'tareaNueva') return (v && v.tipo === 'nota' ? 'Nota: ' : 'Tarea: ') + ((v && v.txt) || '');
     if (op.campo === 'tareaTexto' || op.campo === 'tareaDetalles') return String(v || '').slice(0, 140) || 'Vacío';
@@ -2663,7 +2750,7 @@
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', citaNueva: 'Nueva' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', citaNueva: 'Nueva', citaEliminar: 'Eliminar' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha
@@ -2936,10 +3023,12 @@
       if (!b || b.disabled) return;
       const nv = b.dataset.v || null, x = l.find(y => (y.v || null) === nv);
       if (x && x.actual && nv !== 'cancelado') return cerrarHojas();
-      if (nv === 'cancelado') {   // D-082: el motivo, opcional
-        h.querySelectorAll('.estado-op').forEach(x => { const on = x === b; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); const ck = x.querySelector('.ck'); if (ck && !on) ck.remove(); if (on && !ck) x.insertAdjacentHTML('beforeend', `<span class="ck">${ic('check', 2.25)}</span>`); });
-        h.querySelector('[data-motivo]').hidden = false; h.querySelector('.pie .botones').innerHTML = `<button type="button" class="btn sua" data-a2="cancelar">Volver</button><button type="button" class="btn pri" data-a2="cancelarpub">Cancelarla</button>`;
-        const t = h.querySelector('[data-mot]'); t.focus(); return;
+      if (nv === 'cancelado') {   // D-082, D-461: the step of its reason (optional) is its question, without one more tap; the line of
+        // where it is programmed, from the core (only for a Programada). The keyboard, only if Kevin touches the reason
+        const av = (x && x.aviso) || '';
+        rehacerHoja(h, `<div class="asa" aria-hidden="true"></div><h2 class="mv-conf-t">¿Cancelar «${esc(p.nombre)}»?</h2><p class="ex mv-conf-x">${esc(p.fecha && p.fecha.dia ? campoFecha(p.fecha) : 'Sin fecha')}</p><div data-motivo><textarea class="mv-conf-mt" rows="2" maxlength="500" placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" data-mot>${esc(p.motivo || '')}</textarea></div>${av ? `<p class="mv-conf-z">${esc(av)}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="cancelarpub">Sí, cancelar</button><button type="button" class="btn sua" data-a2="cancelar">No, dejarla</button></div></div>`);
+        h.setAttribute('aria-label', 'Cancelar publicación'); const t = h.querySelector('h2'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+        return;
       }
       cerrarHojas(true); guardar({ key: v.key, slot: p.id, campo: 'estado', valor: { v: nv }, visto, nombre: p.nombre });
     });

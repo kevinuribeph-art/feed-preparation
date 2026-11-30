@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.2';   // 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.3';   // 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   if (M.campanasUI && M.campanasUI._off) { try { M.campanasUI._off(); } catch (e) { /* */ } }
@@ -1037,6 +1037,9 @@
     // its brief: the open questions of its meeting, each with what the iPhone's sheet needs to answer it (sesPregunta, D-383)
     const r = v.reu, ap = preguntasDe(r), L = ap ? (ap.grupos || []).flatMap(g => (g.items || []).map(i => ({ ap: ap.id, g: g.id, gn: String(g.nombre || ''), q: i.id, p: String(i.p || ''), r: String(i.r || ''), hecha: !!i.hecha }))) : [];
     const gHechos = ap ? (ap.grupos || []).filter(g => (g.items || []).length && g.items.every(i => i.hecha)) : [];
+    // all of them by groups, for its sheet «Brief» (D-462): the groups with something to answer first, as they are; the complete ones after
+    const gTodos = ap ? (ap.grupos || []).filter(g => (g.items || []).length).map(g => { const l = L.filter(i => i.g === g.id); return { id: g.id, nombre: String(g.nombre || ''), n: l.length, k: l.filter(i => i.hecha).length, items: l }; }) : [];
+    const gBrief = [...gTodos.filter(g => g.k < g.n), ...gTodos.filter(g => g.k === g.n)];
     const ac = c.acciones || [], cr = c.creadores || [], crV = cr.filter(x => x.estado !== 'descartado');
     const n = c.numeros || {}, le = n.leads || {}, an = n.anuncio, cobs = v.cobros.slice().sort((a, b) => String(a.vence || a.emitida || a.creada || '').localeCompare(String(b.vence || b.emitida || b.creada || '')));
     const tot = cobs.reduce((s, x) => s + (+x.importe || 0), 0), cob = cobs.filter(x => x.cobrada).reduce((s, x) => s + (+x.importe || 0), 0);
@@ -1048,7 +1051,7 @@
       fechas: { proximas: fs.filter(x => x.fin >= h), pasadas: fs.filter(x => x.fin < h).reverse() },
       entregables: { nombre: v.nom('entregables'), oculto: !!oc.entregables, n: v.cosas.length, hechos: v.cosas.filter(x => x.hecho).length, grupos },
       feed: v.cli.tipo === 'mensual' ? { n: fp.length, publicadas: fp.filter(x => x.hecho).length, key: tb ? tb.key : '', mes } : null,
-      brief: { nombre: v.nom('brief'), oculto: !ap || ap.visible === false, reunion: r ? { id: r.id, txt: String(r.txt || ''), diaTxt: r.fecha ? dia(r.fecha) : '' } : null, n: L.length, k: L.filter(i => i.hecha).length, abiertas: L.filter(i => !i.hecha),
+      brief: { nombre: v.nom('brief'), oculto: !ap || ap.visible === false, reunion: r ? { id: r.id, txt: String(r.txt || ''), diaTxt: r.fecha ? dia(r.fecha) : '' } : null, n: L.length, k: L.filter(i => i.hecha).length, abiertas: L.filter(i => !i.hecha), grupos: gBrief,
         hechosTxt: gHechos.length ? `${gHechos.map(g => g.nombre).join(', ').replace(/, ([^,]*)$/, ' y $1')} · ${gHechos.reduce((s, g) => s + g.items.length, 0)} de ${gHechos.reduce((s, g) => s + g.items.length, 0)}` : '' },
       acciones: { nombre: v.nom('acciones'), oculto: !!oc.acciones, si: ac.filter(a => a.estado === 'si').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), hechas: ac.filter(a => a.estado === 'hecha').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })), ideas: ac.filter(a => a.estado === 'idea').map(a => String(a.txt || '')), ideasL: ac.filter(a => a.estado === 'idea').map(a => ({ id: a.id, txt: String(a.txt || ''), cuando: String(a.cuando || '') })) },   // ideasL: each one, to open it in its sheet (D-423)
       creadores: { nombre: v.nom('creadores'), oculto: !!oc.creadores, n: cr.length, ok: cr.filter(x => x.estado === 'confirmado' || x.estado === 'entregado').length, l: crV.map(x => ({ id: x.id, quien: String(x.quien || ''), entrega: String(x.entrega || ''), estado: x.estado, estadoTxt: (ESTADO_CR[x.estado] || '').toLowerCase() })) },   // without any, too: the iPhone adds the first one there (D-423)

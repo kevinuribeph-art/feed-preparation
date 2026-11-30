@@ -21306,7 +21306,7 @@
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
-    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); } catch (e) { /* */ } } } };
+    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); } catch (e) { /* */ } } } };
   }
   const avisoCara = () => { const t = W.document.querySelector('#movil .toast.on'); return t ? t.textContent : ''; };
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
@@ -23121,7 +23121,7 @@
         const feed = W.document.querySelector('#movil .mv-cfeed [data-ir]'); ok(feed && feed.dataset.ir === `mes/${k01}/lista/2027-01` && /publicadas · abre su mes/.test(feed.textContent), '«En el feed»: ' + (feed && feed.dataset.ir) + ' ' + mvTxt(feed));
         // its brief: the open questions with their group; its meeting
         igual([...W.document.querySelectorAll('#movil [data-a="cmppq"]')].map(mvTxt), ['¿Quién corta la cinta? Inauguración', '¿Hay premios? Inauguración'], 'su brief');
-        ok(W.document.querySelector(`#movil .sec [data-ir="ses/${reu.id}"]`), 'su reunión no se abre');
+        ok(W.document.querySelector('#movil .sec [data-a="cmpmas"][data-k="brief"]'), 'su brief no se abre');   // its meeting, from its sheet «Brief» (D-462, YC6)
         const num = mvTxt(W.document.querySelector('#movil .sec:last-of-type'));
         ok(/84 de 300 leads/.test(num) && /600 € del cliente/.test(num), 'sus números: ' + num);
         ok(W.document.querySelector('#movil .mv-cna .oj'), 'el anuncio (oculto de serie) sin su ojo');
@@ -31009,9 +31009,8 @@
           igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops4') || '[]').map(o => Object.keys(o.valor.v)), [['estado'], ['cuando']], 'cada campo cambiado, su operación (revisión en frío: lo escrito por este iPhone chocaba consigo)');
           C.corte.demora = 0; await xfGuardado('cambiar la acción');
           const a1 = (await xfCamp(id)).acciones.find(x => x.id === 'a-1'); igual([a1.estado, a1.cuando], ['hecha', '6 y 7 feb'], 'la acción');
-          // an idea (only in its «N más» sheet): its own sheet deletes it, with «Deshacer»
-          sinAviso(); await espera(200); clicCara('#movil [data-a="cmpmas"][data-k="acciones"]'); h = await hojaCara('[data-a="cmped"][data-id="a-2"]', 'la hoja de las acciones');
-          h.querySelector('[data-a="cmped"][data-id="a-2"]').click(); h = await hojaCara('[data-cx-a="del"]', '«Eliminar» en la hoja de la idea');
+          // an idea (on the page since D-463, its row as the others): its own sheet deletes it, with «Deshacer»
+          sinAviso(); await espera(200); clicCara('#movil [data-a="cmped"][data-k="acc"][data-id="a-2"]'); h = await hojaCara('[data-cx-a="del"]', '«Eliminar» en la hoja de la idea');
           W.document.querySelector('#movil .hoja [data-cx-a="del"]').click(); await xfGuardado('eliminar la idea');
           ok(!(await xfCamp(id)).acciones.some(x => x.id === 'a-2'), 'la idea sigue');
           // its name
@@ -31670,6 +31669,383 @@
       ok(txt1.endsWith(lineaDel(tx1).replace(/^\s*\d+\.\s/, '').trim()), 'en la sesión, el cursor no cae en la línea pulsada: ' + json([txt1, lineaDel(tx1)]));
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
     } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  // ---------- Mesa 6.0 · lote 3: iPhone y sesiones (YC) ----------
+  const ycAviso = () => q('.toasts .toast[data-msg="pp-eliminada"]');
+  const ycNoGet = (sv, n0) => sv.pedidos.slice(n0).filter(x => x.met !== 'GET' && !/\/rpc\/es_dueno$/.test(x.ruta)).map(x => x.met + ' ' + x.ruta.split('?')[0]);   // asking whose account it is only reads
+  prueba('YC1', 'Una sesión eliminada en el Mac sale de su web cuando caduca su «Deshacer» (D-460): solo esa sesión, sin tocar nada más ni lo que el cliente comentó; con «Deshacer», nada; su mes queda al día si lo estaba y, si no, sigue por enviar; si falla, el aviso y el indicador dicen por qué', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    for (const [id, txt, d] of [['ss-yc1a', 'Sesión YC1', 12], ['ss-yc1b', 'Otra YC1', 14], ['ss-yc1c', 'Tercera YC1', 16]]) await taSes(id, { txt, fecha: `${MES}-${d}`, hora: '10:00', clientes: [CLIENTE] });
+    const q0 = M.cfg.quitarMs; M.cfg.quitarMs = 150;
+    try {
+      await M.personal._p.cargarTK();
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió'); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar');
+        igual(sv.db.sesiones.map(x => x.id).sort().join(), 'ss-yc1a,ss-yc1b,ss-yc1c', 'lo enviado');
+        sv.db.comentarios_sesion.push({ id: 'yc1-k', cliente_id: CLIENTE, sesion: 'ss-yc1a', texto: 'Hola', autor_nombre: 'Ana', de_kevin: false, hora: new Date().toISOString(), resuelto: null });
+        // «Deshacer» before its time: nothing goes
+        ok(await M.personal.eliminar('ss-yc1a'), 'no se eliminó'); const b = ycAviso() && ycAviso().querySelector('button'); ok(b && b.textContent === 'Deshacer', 'sin «Deshacer»'); b.click();
+        await hasta(async () => !!(await M._in.idbGet('tareas', 'ss-yc1a')), 3000, 'que vuelva'); await espera(400);
+        igual(sv.db.sesiones.length, 3, '«Deshacer» la quitó de su web');
+        // eliminated: only it goes, when its «Deshacer» runs out
+        const n0 = sv.pedidos.length;
+        ok(await M.personal.eliminar('ss-yc1a'), 'no se eliminó otra vez');
+        igual(sv.db.sesiones.length, 3, 'se quitó antes de que caducara su «Deshacer»');
+        await hasta(() => !sv.db.sesiones.some(x => x.id === 'ss-yc1a'), 4000, 'que salga de su web');
+        igual(ycNoGet(sv, n0), ['DELETE /rest/v1/sesiones'], 'fue algo más que quitarla');
+        ok(sv.db.comentarios_sesion.some(x => x.id === 'yc1-k'), 'se borró lo que comentó el cliente');
+        M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'su mes no quedó al día');
+        // with something else to send in its month: only it goes, and the month stays to send
+        await M.personal._p.cambiar('ss-yc1c', x => { x.txt = 'Tercera YC1 cambiada'; return x; }); M.web._test.olvidar(); await M.web.repasar();
+        ok(M.web.estado().cambios > 0, 'el cambio de la tercera no cuenta');
+        ok(await M.personal.eliminar('ss-yc1b'), 'no se eliminó la otra');
+        await hasta(() => !sv.db.sesiones.some(x => x.id === 'ss-yc1b'), 4000, 'que salga la otra');
+        igual((sv.db.sesiones.find(x => x.id === 'ss-yc1c') || {}).nombre, 'Tercera YC1', 'tocó otra sesión de su web');
+        M.web._test.olvidar(); await M.web.repasar(); ok(M.web.estado().cambios > 0, 'su mes quedó al día con otro cambio sin enviar');
+        // it fails: the notice says why, the indicator too, and it stays in its web
+        sv.fallar = true;
+        ok(await M.personal.eliminar('ss-yc1c'), 'no se eliminó la tercera');
+        const t = await hasta(() => [...W.document.querySelectorAll('#mesa .toasts .toast')].find(x => /No se pudo quitar/.test(x.textContent)), 4000, 'el aviso del fallo');
+        ok(/No se pudo quitar de la web de Cliente de prueba: no se pudo leer su web\. Queda por enviar\./.test(t.textContent) && t.dataset.queda, 'el aviso: ' + t.textContent);
+        sv.fallar = false; M.web._test.olvidar(); await M.web.repasar();
+        const lin = M.web.avisos().web.map(h => h.replace(/<[^>]+>/g, '')).join(' | ');
+        ok(/no se pudo quitar «Tercera YC1 cambiada»: no se pudo leer su web/.test(lin), 'el indicador no dice por qué: ' + lin);
+        ok(sv.db.sesiones.some(x => x.id === 'ss-yc1c'), 'salió de su web aunque falló');
+        // a whole send carries it and takes its why away (revisión en frío, B1)
+        ok((await M.web.enviar()).ok, 'el envío entero'); ok(!sv.db.sesiones.some(x => x.id === 'ss-yc1c'), 'el envío entero no la quitó');
+        await taSes('ss-yc1d', { txt: 'Cuarta YC1', fecha: `${MES}-18`, hora: '10:00', clientes: [CLIENTE] }); await M.personal._p.cargarTK(); M.web._test.olvidar(); await M.web.repasar();
+        const lin2 = M.web.avisos().web.map(h => h.replace(/<[^>]+>/g, '')).join(' | ');
+        ok(!/no se pudo quitar/.test(lin2) && /cambiaron desde el envío/.test(lin2), 'el indicador sigue con el porqué tras el envío entero: ' + lin2);
+      });
+    } finally { M.cfg.quitarMs = q0; M.web._test.QUITA.clear(); await sinTareas(); }
+  });
+
+  prueba('YC2', 'Eliminar una sesión o una reunión desde el iPhone, en el núcleo (D-460): con lo visto, lo mismo que «Eliminar sesión» del Mac (el registro fuera); dos veces, una; una tarea no, ni una sesión por el camino de las tareas; y su web la pierde al momento, solo ella, con su mes al día (la huella, con la Mesa cogida); sin web enviada, ninguna línea', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    await taSes('ss-yc2a', { txt: 'Sesión YC2', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE] });
+    await taSes('ss-yc2b', { txt: 'Reunión YC2', fecha: `${MES}-13`, hora: '18:00', clientes: [CLIENTE], clase: 'reunion' });
+    const tk = await M.personal.tarea({ tipo: 'tarea', txt: 'Tarea YC2' });
+    await M.personal._p.cargarTK();
+    try {
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió'); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar');
+        await enMovilPagina(async () => {
+          sv.enMarco(); wbSesion();
+          const C = await nubeCara(key);
+          try {
+            igual(await M._in.movil.valor({ slot: 'ss-yc2a', campo: 'citaEliminar' }), { v: { existe: true } }, 'lo visto de una sesión');
+            igual(await M._in.movil.valor({ slot: 'no-esta', campo: 'citaEliminar' }), { v: null }, 'lo visto de una que no está');
+            igual((await xfAplica({ slot: tk.id, campo: 'citaEliminar', valor: {}, visto: { existe: true } })).error, 'solo una sesión o una reunión', 'una tarea por el camino de las sesiones');
+            igual((await xfAplica({ slot: 'ss-yc2a', campo: 'tareaEliminar', valor: {}, visto: { existe: true } })).error, 'solo una tarea o una nota', 'una sesión por el camino de las tareas');
+            ok(await M._in.idbGet('tareas', tk.id), 'se borró la tarea');
+            await M._in.movil.mirar(key);   // a month of its client seen on the iPhone first (revisión en frío, A1: its boards then came back empty)
+            const n0 = sv.pedidos.length;
+            const r = await xfAplica({ slot: 'ss-yc2b', campo: 'citaEliminar', valor: {}, visto: { existe: true } });
+            ok(r.ok && !r.ya && json(r.avisos) === json(['Reunión eliminada. Se quitó de la web de Cliente de prueba.']), 'lo que dice: ' + json(r));
+            ok(!(await M._in.idbGet('tareas', 'ss-yc2b')), 'sigue en la Mesa');
+            ok(!sv.db.sesiones.some(x => x.id === 'ss-yc2b') && sv.db.sesiones.some(x => x.id === 'ss-yc2a'), 'su web: ' + json(sv.db.sesiones.map(x => x.id)));
+            igual(ycNoGet(sv, n0), ['DELETE /rest/v1/sesiones'], 'fue algo más que quitarla');
+            const y = await xfAplica({ slot: 'ss-yc2b', campo: 'citaEliminar', valor: {}, visto: { existe: true } }); ok(y.ok && y.ya, 'dos veces no es una: ' + json(y));
+            // a session whose web never had it: only «eliminada»
+            await taSes('ss-yc2c', { txt: 'Sin web YC2', fecha: `${MES}-20`, clientes: [CLIENTE2] });
+            const r2 = await xfAplica({ slot: 'ss-yc2c', campo: 'citaEliminar', valor: {}, visto: { existe: true } });
+            ok(r2.ok && json(r2.avisos) === json(['Sesión eliminada.']), 'sin web: ' + json(r2));
+          } finally { await C.fin(); }
+        });
+        sv.enMarco(); wbSesion(); await hasta(() => M.status().key === key, 6000, 'su tablero de vuelta');
+        M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'en el Mac, su mes no quedó al día');
+      });
+    } finally { await sinTareas(); }
+  });
+
+  const ycColas = () => Object.fromEntries(['mesa-movil-ops', 'mesa-movil-ops2', 'mesa-movil-ops3', 'mesa-movil-ops4', 'mesa-movil-ops5'].map(k => [k, JSON.parse(W.localStorage.getItem(k) || '[]').map(o => o.campo)]));
+  prueba('YC3', 'La cara del iPhone (D-460): al final de la página de una sesión, «Eliminar sesión» o «Eliminar reunión»; su pregunta dice qué es, su fecha, de qué web se quita (solo si la tiene) y «No se puede deshacer.»; «No, dejarla» no escribe; «Eliminar» va en su propia cola (mesa-movil-ops5), vuelve a donde estaba, ya sin ella, y dice lo que pasó; sin red, apagado', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    await taSes('ss-yc3a', { txt: 'Sesión YC3', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
+    await taSes('ss-yc3b', { txt: 'Reunión YC3', fecha: `${MES}-13`, hora: '18:00', clientes: [CLIENTE], clase: 'reunion' });
+    await M.personal._p.cargarTK();
+    try {
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió');
+        sv.db.sesiones = sv.db.sesiones.filter(x => x.id !== 'ss-yc3b');   // the meeting: its web doesn't have it
+        await enMovilPagina(async () => {
+          sv.enMarco(); wbSesion();
+          const C = await nubeCara(key);
+          try {
+            await irMovil('#tareas', '#movil .titulo');
+            await irMovil('#ses/ss-yc3a', '#movil [data-a="seselim"]'); await espera(300);   // what its web has, read when it opens
+            const b = W.document.querySelector('#movil [data-a="seselim"]');
+            igual(b.textContent, 'Eliminar sesión', 'el botón');
+            igual([...W.document.querySelectorAll('#movil main button')].pop(), b, 'no va al final de su página');
+            b.click(); let h = await hojaCara('.mv-conf', 'su pregunta');
+            igual(h.querySelector('h2').textContent, '¿Eliminar «Sesión YC3»?', 'su título');
+            igual(h.querySelector('.mv-conf-x').textContent, 'Sesión del jue 12 nov · 10:00. Se quita también de la web de Cliente de prueba. No se puede deshacer.', 'lo que dice');
+            igual([...h.querySelectorAll('.botones button')].map(x => [x.textContent, x.className]), [['Eliminar', 'btn pri'], ['No, dejarla', 'btn sua']], 'sus botones');
+            const col = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+            igual(W.getComputedStyle(h.querySelector('[data-a2="si"]')).backgroundColor, col('--acc'), '«Eliminar» no va en terracota');   // revisión en frío, B5: compared with itself before
+            h.querySelector('[data-a2="no"]').click(); await espera(450);
+            ok(!W.document.querySelector('#movil .hoja.on'), '«No, dejarla» no la cerró');
+            igual(json(ycColas()), json({ 'mesa-movil-ops': [], 'mesa-movil-ops2': [], 'mesa-movil-ops3': [], 'mesa-movil-ops4': [], 'mesa-movil-ops5': [] }), '«No, dejarla» apuntó algo');
+            // a meeting its web doesn't have: no line about its web
+            await irMovil('#ses/ss-yc3b', '#movil [data-a="seselim"]'); await espera(300);
+            igual(W.document.querySelector('#movil [data-a="seselim"]').textContent, 'Eliminar reunión', 'el de una reunión');
+            clicCara('#movil [data-a="seselim"]'); h = await hojaCara('.mv-conf', 'su pregunta');
+            igual(h.querySelector('.mv-conf-x').textContent, 'Reunión del vie 13 nov · 18:00. No se puede deshacer.', 'una que su web no tiene');
+            h.querySelector('[data-a2="no"]').click(); await espera(450);
+            // without a connection, off
+            W.dispatchEvent(new W.Event('offline')); await espera(200);
+            ok(W.document.querySelector('#movil [data-a="seselim"]').disabled, 'sin red se puede eliminar');
+            W.dispatchEvent(new W.Event('online')); await espera(200);
+            // «Eliminar»: its own queue, back where it was, without it, and what happened
+            await irMovil('#tareas', '#movil .titulo');
+            await irMovil('#ses/ss-yc3a', '#movil [data-a="seselim"]'); await espera(150);
+            clicCara('#movil [data-a="seselim"]'); h = await hojaCara('.mv-conf', 'su pregunta');
+            C.corte.demora = 400;
+            h.querySelector('[data-a2="si"]').click(); await espera(80);
+            const cola = ycColas(); igual(json(cola), json({ 'mesa-movil-ops': [], 'mesa-movil-ops2': [], 'mesa-movil-ops3': [], 'mesa-movil-ops4': [], 'mesa-movil-ops5': ['citaEliminar'] }), 'la cola');
+            await hasta(() => W.location.hash === '#tareas', 3000, 'que vuelva a Tareas');
+            ok(!W.document.querySelector('#movil [data-id="ss-yc3a"]'), 'se ve en Tareas mientras se elimina');
+            C.corte.demora = 0;
+            await hasta(() => /Sesión eliminada/.test(avisoCara()), 15000, '«Sesión eliminada»');
+            igual(avisoCara().replace(/Deshacer$/, ''), 'Sesión eliminada. Se quitó de la web de Cliente de prueba.', 'el aviso');
+            ok(!(await M._in.idbGet('tareas', 'ss-yc3a')) && !sv.db.sesiones.some(x => x.id === 'ss-yc3a'), 'sigue en la Mesa o en su web');
+            ok(!W.localStorage.getItem('mesa-movil-ops5'), 'quedó en la cola');
+            ok(!/Deshacer/.test(avisoCara()), 'un «Deshacer» de más');
+          } finally { W.dispatchEvent(new W.Event('online')); await C.fin(); }
+        });
+      });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('YC4', 'Cancelar una publicación (D-461): en el iPhone, el paso del motivo es su pregunta («¿Cancelar «X»?», su fecha, «Motivo (opcional)», «Sí, cancelar» en terracota y «No, dejarla», sin un toque más); de una Programada, la línea de dónde sigue programada (Zernio; de un reel, Edits), del núcleo; «No, dejarla» no escribe; y el aviso del Mac dice lo mismo al cancelar una Programada', async () => {
+    const key = await tableroMovil();
+    ok(!M.setEstado('r4', 'programado')[0].error, 'no se programó el reel'); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          const pide = async id => { await irMovil(`#pub/${key}/${id}`, '#movil [data-a="estado"]'); clicCara('#movil [data-a="estado"]'); await hojaCara('.estado-op', 'la hoja del estado'); clicCara('#movil .hoja .estado-op[data-v="cancelado"]'); return hojaCara('.mv-conf', 'su pregunta'); };
+          let h = await pide('r3');
+          ok(/^¿Cancelar «.+»\?$/.test(h.querySelector('h2').textContent), 'su título: ' + h.querySelector('h2').textContent);
+          ok(/^[A-ZÁÉÍÓÚ][a-záéíóú]{2} \d{1,2} [a-z]{3}/.test(h.querySelector('.mv-conf-x').textContent), 'su fecha: ' + h.querySelector('.mv-conf-x').textContent);
+          igual(h.querySelector('[data-mot]').placeholder, 'Motivo (opcional)', 'el motivo');
+          igual((h.querySelector('.mv-conf-z') || {}).textContent, 'Está programada en Zernio: cancelarla aquí no la quita de allí.', 'la línea de Zernio');
+          igual([...h.querySelectorAll('.botones button')].map(x => [x.textContent, x.className]), [['Sí, cancelar', 'btn pri'], ['No, dejarla', 'btn sua']], 'sus botones');
+          ok(!h.querySelector('.estado-op'), 'siguen los estados en su pregunta');
+          ok(W.document.activeElement !== h.querySelector('[data-mot]'), 'abre el teclado sin tocar el motivo');
+          h.querySelector('[data-a2="cancelar"]').click(); await espera(450);
+          ok(!W.document.querySelector('#movil .hoja.on'), '«No, dejarla» no la cerró');
+          igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]').length, 0, '«No, dejarla» apuntó algo');
+          h = await pide('r4'); igual((h.querySelector('.mv-conf-z') || {}).textContent, 'Está programada en Edits: cancelarla aquí no la quita de allí.', 'la de un reel');
+          h.querySelector('[data-a2="cancelar"]').click(); await espera(450);
+          h = await pide('r2'); ok(!h.querySelector('.mv-conf-z'), 'la línea en una que no está programada');
+          h.querySelector('[data-mot]').value = 'Otra campaña';
+          clicCara('#movil .hoja [data-a2="cancelarpub"]');
+          await hasta(() => /Guardado/.test(avisoCara()), 15000, '«Guardado»');
+          const e = (await M._in.idbGet('boards', key)).slots.find(s => s.id === 'r2').estado;
+          igual([e && e.v, e && e.motivo], ['cancelado', 'Otra campaña'], 'el estado guardado');
+        } finally { await C.fin(); }
+      });
+      // the Mac: cancelling a Programada says it too
+      await hasta(() => M.status().key === key, 6000, 'su tablero');
+      M._in.openDetail('r3', 0);
+      const sel = await hasta(() => q('.detail .essel'), 3000, 'el selector');
+      sel.value = 'cancelado'; sel.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const t = await hasta(() => [...W.document.querySelectorAll('#mesa .toasts .toast')].find(x => /cancelada/.test(x.textContent)), 3000, 'el aviso');
+      ok(/: sale del feed\. Está programada en Zernio: cancelarla aquí no la quita de allí\. «Reactivar» la devuelve\.$/.test(t.textContent), 'el aviso del Mac: ' + t.textContent);
+    } finally { M._in.closeDetail(); }
+  });
+
+  prueba('YC5', 'Reprogramar desde el iPhone ya existía y sigue (punto 5 de «Mesa 6.0»): «Fecha y hora ›» abre su calendario y guarda en una sesión de cada tipo y en una reunión', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const T = ['foto', 'video', 'fotovideo', 'libre', 'reunion'];
+    for (const c of T) await taSes('ss-yc5' + c, { txt: 'YC5 ' + c, fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], clase: c });
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          for (const c of T) {
+            await irMovil('#ses/ss-yc5' + c, '#movil [data-a="sesfecha"]');
+            const b = W.document.querySelector('#movil [data-a="sesfecha"]'); ok(!b.disabled && /Fecha y hora/.test(b.textContent), 'sin «Fecha y hora» en ' + c);
+            b.click(); const h = await hojaCara('.selcal', 'su calendario en ' + c); ok(h, 'sin calendario en ' + c);
+            const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); ok(vl, 'sin velo'); vl.click(); await espera(400);
+            ok((await xfAplica({ slot: 'ss-yc5' + c, campo: 'sesInicio', valor: { fecha: `${MES}-20`, hora: '11:30' }, visto: { fecha: `${MES}-12`, hora: '10:00' } })).ok, 'no se movió ' + c);
+            const r = await M._in.idbGet('tareas', 'ss-yc5' + c); igual([r.fecha, r.hora], [`${MES}-20`, '11:30'], 'lo guardado de ' + c);
+          }
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('YC6', 'El brief de una campaña en el iPhone (D-462): «N más · N respondidas» abre su hoja «Brief» con todas sus preguntas por grupos (los que tienen algo sin responder, primero y abiertos; los completos, plegados con su cuenta), cada una con su respuesta debajo o «Toca para responder»; responder abre su hoja y, al cerrarla, vuelve al brief donde estaba; es la lista de su reunión; al pie, «Abrir la reunión»', async () => {
+    try {
+      const { id, reu, key } = await mvCmp();
+      await M.personal._p.cambiar(reu.id, x => { x.sesion.apartados.find(y => y.id === 'preguntas').grupos.push({ id: 'gyc6', nombre: 'Pistas', items: Array.from({ length: 9 }, (_, n) => ({ id: 'qyc6' + n, p: `¿Pregunta larga número ${n + 1} sobre las pistas y sus horarios de invierno?`, r: '', hecha: false })) }); return x; });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpmas"][data-k="brief"]');
+          const b = W.document.querySelector('#movil [data-a="cmpmas"][data-k="brief"]'); igual(mvTxt(b), '8 más · 1 respondida', 'el botón del brief');
+          ok(!W.document.querySelector('#movil main [data-ir="ses/' + reu.id + '"]') || W.document.querySelector('#movil .mv-cf [data-ir="ses/' + reu.id + '"]'), 'el brief abre la reunión');
+          b.click(); let h = await hojaCara('.mv-bfg', 'la hoja «Brief»');
+          ok(h.dataset.cmpMas === 'brief' && /^Brief/.test(h.querySelector('h2').textContent), 'su título: ' + mvTxt(h.querySelector('h2')));
+          igual([...h.querySelectorAll('.mv-bfg')].map(x => [mvTxt(x), x.getAttribute('aria-expanded')]), [['Inauguración 0 de 2', 'true'], ['Pistas 0 de 9', 'true'], ['Fechas 1 de 1', 'false']], 'sus grupos');
+          igual([...h.querySelectorAll('[data-a="cmppq"]')].slice(0, 2).map(mvTxt), ['¿Quién corta la cinta? Toca para responder', '¿Hay premios? Toca para responder'], 'lo abierto');
+          clicCara('#movil .hoja .mv-bfg[data-g="gmv1"]'); await espera(80); h = W.document.querySelector('#movil .hoja.on');
+          igual(mvTxt(h.querySelector('[data-a="cmppq"][data-q="qmv1"]')), '¿Cuándo abrís? En febrero', 'una respondida, con su respuesta');
+          { const tm = h.querySelector('[data-a="cmppq"][data-q="qmv1"] .tm'), cs = W.getComputedStyle(tm), col = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+            ok(cs.color === col('--ink-2') && cs.whiteSpace !== 'nowrap', 'su respuesta, gris y en una línea como una vacía: ' + json([cs.color, cs.whiteSpace])); }   // revisión estética, 1
+          ok(h.querySelector('[data-a="cmppqk"][data-q="qmv1"]').classList.contains('on'), 'su casilla');
+          ok(h.querySelector('.mv-bfp [data-a="cmpir"][data-r="ses/' + reu.id + '"]') && mvTxt(h.querySelector('.mv-bfp')) === 'Abrir la reunión', 'al pie, «Abrir la reunión»');
+          // answer one from it: its sheet goes over it, and the brief comes back where it was
+          h.scrollTop = 120; const y0 = h.scrollTop; ok(y0 > 50, 'el brief no se desliza: ' + y0);
+          sinAviso(); clicCara('#movil .hoja [data-a="cmppq"][data-q="qmv2"]'); const hq = await hojaCara('[data-sc]', 'la hoja de la respuesta');
+          const i = hq.querySelector('[data-sc]'); if (i.isContentEditable) i.textContent = 'La alcaldesa'; else i.value = 'La alcaldesa'; i.dispatchEvent(new W.Event('input', { bubbles: true }));
+          hq.querySelector('[data-sc-a="si"]').click();
+          h = await hasta(() => { const x = W.document.querySelector('#movil .hoja[data-cmp-mas="brief"]'); return x && x !== hq && x; }, 3000, 'que vuelva el brief');
+          ok(h.classList.contains('on') && W.document.querySelector('#movil .velo.on'), 'el brief vuelve entrando desde abajo, o sin su fondo');   // revisión estética, 5: already in its place
+          await espera(200); ok(Math.abs(h.scrollTop - y0) < 3, 'el brief no vuelve donde estaba: ' + json([y0, h.scrollTop]));
+          await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'guardar la respuesta');
+          const pq = q0 => (async () => { const r = await M._in.idbGet('tareas', reu.id); return r.sesion.apartados.find(a => a.id === 'preguntas').grupos.flatMap(g => g.items).find(x => x.id === q0); })();
+          const a2 = await pq('qmv2'); igual([a2.r, a2.hecha], ['La alcaldesa', true], 'la respuesta en su reunión');
+          h = await hasta(() => { const x = W.document.querySelector('#movil .hoja.on[data-cmp-mas="brief"]'); return x && /La alcaldesa/.test(mvTxt(x)) && x; }, 4000, 'la respuesta en el brief');
+          ok(Math.abs(h.scrollTop - y0) < 3, 'guardar la respuesta subió el brief: ' + json([y0, h.scrollTop]));   // the page drawn again under it (dibujar) never moves an open sheet
+          // cancelling the answer's sheet brings the brief back too
+          clicCara('#movil .hoja [data-a="cmppq"][data-q="qmv3"]'); const hq2 = await hojaCara('[data-sc]', 'la otra respuesta');
+          hq2.querySelector('[data-sc-a="no"]').click();
+          await hasta(() => { const x = W.document.querySelector('#movil .hoja.on[data-cmp-mas="brief"]'); return x && x !== hq2; }, 3000, 'que vuelva el brief sin guardar');
+          // «Abrir la reunión»: the meeting, without the brief over it
+          clicCara('#movil .hoja .mv-bfp [data-a="cmpir"]');
+          await hasta(() => W.location.hash === '#ses/' + reu.id, 3000, 'la reunión'); await espera(400);
+          ok(!W.document.querySelector('#movil .hoja.on'), 'el brief se quedó encima de la reunión');
+        } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('YC7', 'Las acciones de una campaña en el iPhone (D-463): «Sí», «Ideas» y «Hechas» por separado, como en el Mac; una fila por acción, dos líneas como mucho; las primeras a la vista y «N más» abre todas; la casilla de una idea la pasa a «Sí» (su operación de siempre); «Hechas», plegadas con su cuenta; las descartadas no salen; nada de un párrafo con todas', async () => {
+    try {
+      const { id, key } = await mvCmp();
+      const largo = 'Invitar a jugar en las pistas a gente con seguidores y nivel de pádel, con fotos y vídeos con ellos durante toda la tarde';
+      const c00 = await xfCamp(id), rc = await M.campanas.cargar([{ ...c00, acciones: [{ id: 'a-1', txt: 'Torneo inaugural', estado: 'si', cuando: '6–7 feb' }, { id: 'a-2', txt: largo, estado: 'idea' }, { id: 'a-3', txt: 'Bono de diez', estado: 'idea' }, { id: 'a-4', txt: 'Concurso', estado: 'idea' }, { id: 'a-5', txt: 'Liga de empresas', estado: 'idea' }, { id: 'a-6', txt: 'Carta a los vecinos', estado: 'hecha' }, { id: 'a-7', txt: 'Patrocinio', estado: 'descartada' }] }]);
+      const c0 = await xfCamp(id); ok(c0.acciones.some(a => a.id === 'a-5'), 'no se cargaron sus acciones: ' + json(rc));
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpasi"]');
+          const sec = W.document.querySelector('#movil .mv-cacc');
+          igual([...sec.querySelectorAll('.mv-ca')].map(x => [x.classList.contains('idea') ? 'idea' : 'si', (x.querySelector('[data-a="cmped"]') || {}).dataset.id]), [['si', 'a-1'], ['idea', 'a-2'], ['idea', 'a-3'], ['idea', 'a-4']], 'las filas a la vista');
+          ok(/^Ideas · 4$/.test(mvTxt(sec.querySelector('.mv-cg'))), 'el grupo de las ideas: ' + mvTxt(sec.querySelector('.mv-cg')));
+          igual(mvTxt(sec.querySelector('[data-a="cmpmas"][data-k="acciones"]')), '1 idea más', '«N más»');
+          ok(!/·.*·.*·/.test(mvTxt(sec.querySelector('.mv-cg'))) && !sec.querySelector('.mv-cib'), 'las ideas, juntas en un párrafo');
+          const t2 = sec.querySelector('[data-id="a-2"] .tt'), lh = parseFloat(W.getComputedStyle(t2).lineHeight) || 22; ok(t2.getBoundingClientRect().height <= lh * 2 + 2, 'más de dos líneas: ' + t2.getBoundingClientRect().height);
+          const he = sec.querySelector('[data-a="cmphechas"]'); ok(he && mvTxt(he) === '1 hecha' && he.getAttribute('aria-expanded') === 'false' && !sec.querySelector('[data-id="a-6"]'), '«Hechas», plegadas: ' + mvTxt(he));
+          ok(!W.document.querySelector('#movil [data-id="a-7"]'), 'una descartada sale');
+          he.click(); await hasta(() => W.document.querySelector('#movil .mv-cacc [data-a="cmped"][data-id="a-6"]'), 3000, 'desplegar las hechas');
+          // its sheet: all of them, the ideas with their circle
+          clicCara('#movil [data-a="cmpmas"][data-k="acciones"]'); const h = await hojaCara('[data-a="cmpasi"]', 'la hoja de las acciones');
+          ok(h.querySelector('[data-a="cmpasi"][data-id="a-5"]') && h.querySelector('[data-id="a-6"]') && !h.querySelector('[data-id="a-7"]'), 'la hoja no tiene todas');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); if (vl) vl.click(); await espera(400); }
+          // its circle passes it to «Sí» (then all of them are in sight: no «N más»)
+          sinAviso(); C.corte.demora = 300; clicCara('#movil .mv-cacc [data-a="cmpasi"][data-id="a-3"]'); await espera(40);
+          igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops4') || '[]').map(o => [o.campo, o.valor.id, o.valor.accion, json(o.valor.v), json(o.visto)]), [['cmpItem', 'a-3', 'cambiar', '{"estado":"si"}', '{"estado":"idea"}']], 'su operación');
+          C.corte.demora = 0; await xfGuardado('pasarla a «Sí»');
+          igual((await xfCamp(id)).acciones.find(x => x.id === 'a-3').estado, 'si', 'no pasó a «Sí»');
+          await hasta(() => { const r = W.document.querySelector('#movil .mv-cacc [data-id="a-3"]'); return r && !r.closest('.idea'); }, 4000, 'que salga en «Sí»');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('YC8', 'Una pregunta vacía se abre lista para escribir (D-464): en el iPhone, tocarla abre su hoja con el cursor en su respuesta en el mismo toque (iOS solo saca el teclado así) y ahí se queda; con respuesta, como hoy (el foco en su título), aunque no esté marcada; igual desde la página de una campaña y desde su hoja «Brief»', async () => {
+    try {
+      const { id, reu, key } = await mvCmp();
+      await M.personal._p.cambiar(reu.id, x => { const a = x.sesion.apartados.find(y => y.id === 'preguntas'); a.grupos[1].items.push({ id: 'qyc8', p: '¿Hay música?', r: 'Un DJ', hecha: false }); return x; });
+      // a toque as iOS gives it: the pointer down takes the focus off, then the click
+      const toque = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); if (W.document.activeElement && W.document.activeElement.blur) W.document.activeElement.blur(); el.click(); };
+      const foco = () => { const a = W.document.activeElement; return a && a.matches && a.matches('#movil .hoja [data-sc]') ? 'respuesta' : a && a.matches && a.matches('#movil .hoja h2') ? 'titulo' : a ? a.tagName : 'nada'; };
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          // its meeting's page
+          await irMovil('#ses/' + reu.id, '#movil .mv-sap-b');
+          const ap = [...W.document.querySelectorAll('#movil [data-a="sesap"]')].find(x => /Preguntas/.test(x.textContent)); if (ap.getAttribute('aria-expanded') !== 'true') { ap.click(); await espera(150); }
+          toque(W.document.querySelector('#movil [data-a="sespq"][data-q="qmv2"]'));
+          igual(foco(), 'respuesta', 'una vacía, en el mismo toque');
+          await espera(400); igual(foco(), 'respuesta', 'el cursor no se queda en la respuesta');
+          const f = W.document.querySelector('#movil .hoja [data-sc]'); ok(f.isContentEditable && f.hasAttribute('data-foco'), 'su respuesta no se escribe');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); vl.click(); await espera(450); if (W.document.querySelector('#movil .hoja.on')) { vl.click(); await espera(450); } }
+          ok(!W.document.querySelector('#movil .hoja.on'), 'no se cerró');
+          toque(W.document.querySelector('#movil [data-a="sespq"][data-q="qyc8"]')); await espera(400);
+          igual(foco(), 'titulo', 'una con respuesta, sin marcar, se abre como hoy');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); vl.click(); await espera(450); }
+          // the campaign's page and its sheet «Brief»
+          await irMovil('#cmp/' + id, '#movil [data-a="cmppq"][data-q="qmv3"]');
+          toque(W.document.querySelector('#movil [data-a="cmppq"][data-q="qmv3"]')); igual(foco(), 'respuesta', 'desde la página de la campaña');
+          { const vl = W.document.querySelector('#movil .velo[data-a="cerrarhoja"]'); vl.click(); await espera(450); }
+          clicCara('#movil [data-a="cmpmas"][data-k="brief"]'); await hojaCara('.mv-bfg', 'la hoja «Brief»');
+          toque(W.document.querySelector('#movil .hoja [data-a="cmppq"][data-q="qmv2"]')); igual(foco(), 'respuesta', 'desde su hoja «Brief»');
+          await espera(300); igual(foco(), 'respuesta', 'desde el brief, el cursor se va');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  prueba('YC9', 'El ojo (D-420) no quita una sesión que se acaba de eliminar mientras vive su «Deshacer» (revisión en frío, B3): en un esporádico, cambiar el ojo de uno de sus apartados y eliminarla antes de los 10 s del ojo no la borra de su web; «Deshacer» la deja como estaba; al caducar su «Deshacer», sí sale', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    const q0 = M.cfg.quitarMs; M.cfg.quitarMs = 600000;   // its «Deshacer» alive for the whole test
+    try {
+      await epListo();
+      const { e, s1 } = await epCliente('yc9esp', 'Esporádico YC9', { sinCobro: true });
+      await M.personal._p.cambiar(s1.id, x => { const a = x.sesion.apartados.find(y => y.tipo === 'texto') || x.sesion.apartados[0]; a.texto = 'Lo que se graba'; a.visible = true; x.sesion.visible = true; return x; });
+      await epAbre(e.id);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60); ok((await M.web.enviar()).ok, 'no se envió'); ok(sv.db.sesiones.some(x => x.id === s1.id), 'no llegó a su web: ' + json(sv.db.sesiones.map(x => x.id)));
+        const antes = JSON.parse(JSON.stringify(await seRec(s1.id)));
+        await M.personal._p.cambiar(s1.id, x => { const a = x.sesion.apartados.find(y => y.texto === 'Lo que se graba'); a.visible = false; return x; });
+        M.web.ojo(s1.id, antes); await hasta(() => q('.toasts .toast[data-msg="web-ojo"]'), 3000, 'el aviso del ojo');
+        ok(await M.personal.eliminar(s1.id), 'no se eliminó');
+        await M.web._test.ojoYa();
+        ok(sv.db.sesiones.some(x => x.id === s1.id), 'el ojo la quitó de su web con su «Deshacer» vivo');
+        const b = ycAviso() && ycAviso().querySelector('button'); ok(b, 'sin «Deshacer»'); b.click();
+        await hasta(async () => !!(await M._in.idbGet('tareas', s1.id)), 3000, 'que vuelva');
+        ok(sv.db.sesiones.some(x => x.id === s1.id), '«Deshacer» la dejó fuera de su web');
+        // eliminated again, and its «Deshacer» runs out: it goes
+        M.cfg.quitarMs = 150; ok(await M.personal.eliminar(s1.id), 'no se eliminó otra vez');
+        await hasta(() => !sv.db.sesiones.some(x => x.id === s1.id), 4000, 'que salga al caducar su «Deshacer»');
+      });
+    } finally { M.cfg.quitarMs = q0; M.web._test.QUITA.clear(); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('YC10', 'Mientras se elimina una sesión en el iPhone, tampoco sale en la «Agenda» de un esporádico (ni en su cuenta) ni en la hoja «Fechas» de su campaña (revisión en frío, B4)', async () => {
+    try {
+      const { id, s, key } = await mvCmp();
+      const { e } = await epCliente('yc10esp', 'Esporádico YC10', { sinCobro: true });
+      const sE = (await M._in.idbAll('tareas')).filter(t => t.tipo === 'sesion' && (t.clientes || []).includes(e.id));
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          // the sporadic's page, with all of its sessions being eliminated: no rows and its empty line
+          ok(sE.length >= 2, 'el esporádico sin sesiones');
+          W.localStorage.setItem('mesa-movil-ops5', JSON.stringify(sE.map((x, n) => ({ id: 'opyc10' + n, at: Date.now() + n, estado: 'nueva', slot: x.id, campo: 'citaEliminar', valor: {}, visto: { existe: true } }))));   // being eliminated (never applied here: nothing takes them)
+          await irMovil('#esp/' + e.id, '#movil .titulo h1'); await espera(200);
+          ok(!sE.some(t => W.document.querySelector(`#movil [data-ir="ses/${t.id}"]`)), 'una sesión que se elimina sigue en su agenda');
+          ok(/Sin sesiones ni reuniones/.test(mvTxt(W.document.getElementById('movil'))), 'su agenda, sin filas y sin su línea de vacía');   // segunda ronda: its count counted them
+          W.localStorage.removeItem('mesa-movil-ops5');
+          // its campaign's sheet «Fechas»
+          W.localStorage.setItem('mesa-movil-ops5', JSON.stringify([{ id: 'opyc10c', at: Date.now(), estado: 'nueva', slot: s.id, campo: 'citaEliminar', valor: {}, visto: { existe: true } }]));
+          await irMovil('#cmp/' + id, '#movil [data-a="cmpmas"][data-k="fechas"], #movil .mv-cf'); await espera(200);
+          ok(!W.document.querySelector(`#movil main [data-ir="ses/${s.id}"]`), 'sigue en sus fechas');
+          const mf = W.document.querySelector('#movil [data-a="cmpmas"][data-k="fechas"]');
+          ok(mf, 'sin «N más» en sus fechas'); mf.click(); const h = await hojaCara('.mv-cf', 'la hoja «Fechas»'); ok(!h.querySelector(`[data-r="ses/${s.id}"]`), 'sigue en la hoja «Fechas»');
+        } finally { W.localStorage.removeItem('mesa-movil-ops5'); await C.fin(); }
+      });
+    } finally { await cnFin(); }
   });
 
   window.pasarBateria = pasar;

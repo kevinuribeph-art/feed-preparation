@@ -31285,6 +31285,38 @@
     });
   });
 
+  prueba('YA5', 'Las filas de dos piezas del iPhone (D-452): «Clientes» de una sesión en una sola línea (hasta tres avatares, uno sobre otro, y los nombres con « · », cortados con «…»), empezando donde el valor de las demás filas y con la flecha centrada; la fecha de una publicación ya publicada, con «Ya está publicada…» debajo y a la izquierda, como «Termina el…» de una sesión', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const id = 'ssya5sesionconvarios', ahora = new W.Date().toISOString(), c0 = M._in.CL[0].id, esp = ['esya5bahiadelosalmendros', 'esya5estudiodelfaro', 'esya5vinoslacosta'];
+    const S0 = { id, tipo: 'sesion', txt: 'Reunión con varios', fecha: '2026-11-24', hora: '09:30', fin: { fecha: '2026-11-25', hora: '13:00' }, cliente: c0, clientes: [c0, ...esp], creada: ahora, at: ahora, fotos: [], sesion: { clase: 'reunion', visible: true, plantilla: 1, apartados: [] } };
+    const E = esp.map((e, i) => ({ id: e, tipo: 'esporadico', txt: ['Bahía de los Almendros', 'Estudio del Faro', 'Vinos La Costa'][i], creada: ahora, at: ahora }));
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put(S0, id); E.forEach(e => st.put(e, e.id)); });
+    ok(!M.setEstado('r1', 'publicado')[0].error, 'no se publicó r1'); await M.flush();
+    for (const w of [375, 440]) await enMovilPagina(async () => {
+      const C = await nubeCara(M.status().key);
+      try {
+        C.sv.escribirMac('tareas', id, S0); E.forEach(e => C.sv.escribirMac('tareas', e.id, e));
+        await M.movil.releer(); await irMovil('#ses/' + id, '#movil [data-a="sesclis"]'); await espera(200);
+        const R = e => e.getBoundingClientRect(), fc = W.document.querySelector('#movil [data-a="sesfecha"]'), cl = W.document.querySelector('#movil [data-a="sesclis"]'), v = cl.querySelector('.v'), nm = v.querySelector('.nm');
+        igual(v.querySelectorAll('.mv-avs .av').length, 3, w + ': hasta tres avatares');
+        ok(nm && nm.textContent === [M._in.CL[0].name, ...E.map(e => e.txt)].join(' · '), w + ': los nombres, con « · »: ' + (nm && nm.textContent));
+        const rv = R(v), rf = R(fc.querySelector('.v')), rc = R(cl), rch = R(cl.querySelector('.chev')), ra = R(v.querySelector('.mv-avs')), rn = R(nm);
+        ok(Math.abs(rv.left - rf.left) < 0.5 && Math.abs(ra.left - rv.left) < 0.5, w + ': «Clientes» no empieza donde la fecha: ' + json([rv.left, rf.left, ra.left]));
+        ok(Math.abs((ra.top + ra.height / 2) - (rn.top + rn.height / 2)) < 2 && rn.height < 26, w + ': no va en una línea: ' + json([ra.top, ra.height, rn.top, rn.height]));
+        ok(Math.abs((rch.top + rch.height / 2) - (rc.top + rc.height / 2)) < 1.5, w + ': la flecha no va centrada');
+        ok(rc.height <= 56, w + ': la fila crece: ' + rc.height);
+        ok(nm.scrollWidth > nm.clientWidth && W.getComputedStyle(nm).textOverflow === 'ellipsis', w + ': los nombres largos no se cortan con «…»');
+        const avs = [...v.querySelectorAll('.mv-avs .av')].map(R); ok(avs[1].left < avs[0].right && avs[2].left < avs[1].right, w + ': los avatares no van uno sobre otro');
+        // la fecha con su nota debajo: la sesión y una publicación publicada
+        const fv = fc.querySelector('.v'), fp = fv.querySelector('.por'); ok(fp && R(fp).top >= R(fv).top + 14 && Math.abs(R(fp).left - R(fv).left) < 0.5, w + ': «Termina el…» no va debajo a la izquierda');
+        await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]'); await espera(150);
+        const pv = W.document.querySelector('#movil [data-a="fecha"] .v'), pp = pv.querySelector('.por');
+        ok(pp && /Ya está publicada/.test(pp.textContent) && R(pp).top >= R(pv).top + 14 && Math.abs(R(pp).left - R(pv).left) < 0.5 && pp.scrollWidth <= pp.clientWidth + 1, w + ': «Ya está publicada…» no va debajo, entera y a la izquierda: ' + json(pp && [R(pp).top, R(pv).top, R(pp).left, R(pv).left]));
+      } finally { await C.fin(); }
+    }, { w, h: w === 440 ? 956 : 667 });
+    await sinTareas();
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

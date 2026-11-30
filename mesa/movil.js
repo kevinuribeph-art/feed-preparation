@@ -456,8 +456,7 @@
 #movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500;flex:none}
 #movil .mv-ses-sub{display:flex;align-items:center;gap:8px;padding:8px var(--pad) 0;color:var(--mute);font-size:15px}
 #movil .mv-ses-sub .ty svg{width:14px;height:14px;margin-right:4px}
-#movil .mv-scl{display:flex !important;flex-direction:column;align-items:flex-start;gap:6px;white-space:normal !important;padding:12px 0}
-#movil .mv-scl>span{display:inline-flex;align-items:center;gap:8px;min-width:0}
+#movil .mv-avs{flex:none;display:inline-flex}#movil .mv-avs .av+.av{margin-left:-6px}#movil .mv-avs .av{box-shadow:0 0 0 2px var(--panel-2)}   /* «Clientes», en una línea: hasta tres avatares, uno sobre otro (D-452) */
 #movil .mv-sap{margin:18px 0 0;border-top:1px solid var(--line2)}
 #movil .mv-sap-h{display:flex;align-items:center;gap:4px;padding:0 6px 0 var(--pad)}
 #movil .mv-sap-b{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:52px;text-align:left}
@@ -574,6 +573,7 @@
 #movil .campo:disabled .v{color:var(--mute)}
 #movil .campo:disabled .chev{opacity:0}
 #movil .campo .por{display:block;font-size:13px;color:var(--mute);font-weight:400}
+#movil .campo .v.dos{display:block;white-space:normal}   /* un valor con su nota debajo (la fecha y «Ya está publicada…» o «Termina el…»): dos líneas, a la izquierda (D-452) */
 #movil .campo.pl .v.vista{white-space:nowrap}
 #movil .campo.pl.abierto{align-items:flex-start;padding-top:15px;padding-bottom:15px}
 #movil .campo.pl.abierto .v.vista{white-space:pre-line;overflow:visible;text-overflow:clip;color:var(--ink-2);display:block}
@@ -686,8 +686,7 @@
 #movil .mv-sap-h.con-ed .mv-sap-b .chev{position:absolute;right:6px;top:50%;margin:-10px 0 0}
 #movil .mv-mk{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;margin:3px 2px 0 4px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--on-acc)}
 #movil .mv-mk.on{background:var(--acc);box-shadow:none}#movil .mv-mk svg{width:11px;height:11px}
-#movil .mv-scl>span{max-width:100%}#movil .mv-scl .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#movil .campo:has(.mv-scl){align-items:flex-start}#movil .campo:has(.mv-scl) .k{padding-top:15px}#movil .campo:has(.mv-scl) .chev{margin-top:12px}
+#movil .mv-scl .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #movil .mv-mat h3{margin:20px 0 8px}#movil .mv-mat h3:first-of-type{margin-top:12px}
 #movil .mv-ficha .hj svg{width:15px;height:15px}
 #movil .hoja [data-ed-abre="cliente"] .v>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1589,7 +1588,7 @@
     const fop = enCurso(v.key, p.id, 'fecha'), eop = enCurso(v.key, p.id, 'estado');   // lo que se guarda de fondo, ya a la vista (D-271, punto 9)
     const fVer = fop ? { dia: fop.valor.dia, hora: fop.valor.hora || '' } : p.fecha, eVer = eop ? (eop.valor.v ? { k: eop.valor.v, txt: (X().ESTADOS.find(x => x[0] === eop.valor.v) || [eop.valor.v, eop.valor.v])[1] } : { k: e.k, txt: 'Según sus datos' }) : e;
     html += `<div class="grupo">
-      <button type="button" class="campo" data-a="fecha"${p.publicada || offline || fop ? ' disabled' : ''}${fop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num">${esc(campoFecha(fVer))}${p.publicada ? '<span class="por">Ya está publicada: no se mueve.</span>' : ''}</span>${fop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
+      <button type="button" class="campo" data-a="fecha"${p.publicada || offline || fop ? ' disabled' : ''}${fop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num${p.publicada ? ' dos' : ''}">${esc(campoFecha(fVer))}${p.publicada ? '<span class="por">Ya está publicada: no se mueve.</span>' : ''}</span>${fop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
       <button type="button" class="campo" data-a="estado"${offline || eop ? ' disabled' : ''}${eop ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${est(eVer)}</span>${eop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
     </div>`;
     if (offline) html += `<p class="solo-mac">Sin conexión: no se puede cambiar. Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
@@ -2185,8 +2184,8 @@
       <div class="mv-ses-h"><h1>${esc(nombre)}${nop ? ' ' + GIRA : ''}</h1><button type="button" class="lnk" data-a="sesnom"${dis || (nop ? ' disabled' : '')}>Editar</button></div>
       <div class="mv-ses-sub"><span class="ty ses">${v.clase === 'Reunión' ? ic('gente') + 'Reunión' : ic('claqueta') + 'Sesión'}</span>${v.clase === 'Reunión' ? '' : `<span>${esc(v.clase)}</span>`}</div>
       <div class="grupo">
-        <button type="button" class="campo" data-a="sesfecha"${dis || (iop ? ' disabled' : '')}${iop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num" style="display:block;white-space:normal">${esc(cuando)}${fin}</span>${iop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
-        <button type="button" class="campo" data-a="sesclis"${dis || (cop ? ' disabled' : '')}${cop ? ' aria-busy="true"' : ''}><span class="k">${clis.filter(conocido).length > 1 ? 'Clientes' : 'Cliente'}</span><span class="v mv-scl">${clis.filter(conocido).length ? clis.filter(conocido).map(c => `<span>${av(c)}<span class="nm">${esc(nombreCli(c))}</span></span>`).join('') : 'Sin cliente'}</span>${cop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
+        <button type="button" class="campo" data-a="sesfecha"${dis || (iop ? ' disabled' : '')}${iop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num dos">${esc(cuando)}${fin}</span>${iop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
+        <button type="button" class="campo" data-a="sesclis"${dis || (cop ? ' disabled' : '')}${cop ? ' aria-busy="true"' : ''}><span class="k">${clis.filter(conocido).length > 1 ? 'Clientes' : 'Cliente'}</span><span class="v mv-scl">${clis.filter(conocido).length ? `<span class="mv-avs">${clis.filter(conocido).slice(0, 3).map(c => av(c)).join('')}</span><span class="nm">${clis.filter(conocido).map(c => esc(nombreCli(c))).join('\u00a0· ')}</span>` : 'Sin cliente'}</span>${cop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
       </div>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}
       ${v.apartados.map(apHTML).join('')}
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}

@@ -1064,7 +1064,7 @@ create table if not exists mesa.zernio_eventos (
   categoria  text check (categoria is null or categoria ~ '^[a-z_]{1,60}$'),
   hora       timestamptz not null default now(),                            -- la del evento (si Zernio no la dice, la de llegada)
   firma      text check (firma is null or firma ~ '^[0-9a-f]{12}$'),       -- la del caption que traía (para casarlo sin metadata)
-  mesa       text check (mesa is null or char_length(mesa) <= 210),        -- «<tablero>|<slot>» o «<tablero>|his|<id>», si se casó
+  mesa       text check (mesa is null or char_length(mesa) <= 210),        -- «<tablero>|<slot>» si se casó (una historia, nunca)
   recibido   timestamptz not null default now(),
   avisado    timestamptz,                                                   -- ya se avisó (o se decidió no avisar)
   omitido    boolean not null default false                                 -- no se avisó: «fallo» apagado o llegó tarde
@@ -1194,21 +1194,25 @@ begin
   return null;
 end $$;
 
--- Lo que la lista sabe de «<tablero>|<slot>» o «<tablero>|his|<id>» (de qué cliente es y cómo se llama), para nombrarlo.
-create or replace function mesa.avisos_pub(l jsonb, m text) returns jsonb
+-- Lo que la lista sabe de un evento de Zernio, para nombrarlo. Con `m` («<tablero>|<slot>», ya casado): su tablero, su slot y,
+-- de `pubs`, su cliente, su nombre y su tipo. Sin él: el cliente de `metadata.mesaClient` (el nombre de cualquier publicación de
+-- un tablero «<cliente>-…») y, si es una historia (`mesaStory`), «Historia».
+drop function if exists mesa.avisos_pub(jsonb, text);
+create or replace function mesa.avisos_nombre(l jsonb, m text, meta jsonb) returns jsonb
   language sql stable set search_path = '' as $$
-  with x as (select split_part(m, '|', 1) as tablero,
-                    case when split_part(m, '|', 2) = 'his' then split_part(m, '|', 3) end as historia,
-                    case when split_part(m, '|', 2) <> 'his' then split_part(m, '|', 2) end as slot),
+  with x as (select split_part(m, '|', 1) as tablero, split_part(m, '|', 2) as slot,
+                    case when coalesce(meta ->> 'mesaClient', '') ~ '^[a-z0-9][a-z0-9-]{0,39}$' then meta ->> 'mesaClient' end as cli),
        p as (select q from x, jsonb_array_elements(coalesce(l -> 'pubs', '[]'::jsonb)) q
-              where q ->> 'tablero' = x.tablero and x.slot is not null and q ->> 'id' = x.slot limit 1)
-  select case when m is null or m = '' then '{}'::jsonb else jsonb_strip_nulls(jsonb_build_object(
-    'tablero', x.tablero, 'slot', x.slot, 'historia', x.historia,
+              where m is not null and q ->> 'tablero' = x.tablero and q ->> 'id' = x.slot limit 1)
+  select jsonb_strip_nulls(jsonb_build_object(
+    'tablero', case when m is not null then x.tablero end, 'slot', case when m is not null then x.slot end,
     'cliente', coalesce((select p.q ->> 'cliente' from p),
                         (select q ->> 'cliente' from jsonb_array_elements(coalesce(l -> 'pubs', '[]'::jsonb)) q
-                          where q ->> 'tablero' = x.tablero and coalesce(q ->> 'cliente', '') <> '' limit 1)),
-    'nombre', case when x.historia is not null then 'Historia' else (select p.q ->> 'nombre' from p) end,
-    'tipo', (select p.q ->> 'tipo' from p))) end
+                          where coalesce(q ->> 'cliente', '') <> ''
+                            and ((m is not null and q ->> 'tablero' = x.tablero) or (x.cli is not null and starts_with(q ->> 'tablero', x.cli || '-')))
+                          limit 1)),
+    'nombre', case when m is not null then (select p.q ->> 'nombre' from p) when meta ? 'mesaStory' then 'Historia' end,
+    'tipo', (select p.q ->> 'tipo' from p)))
     from x;
 $$;
 
@@ -1222,7 +1226,7 @@ create or replace function mesa.avisos_destinos() returns jsonb
 $$;
 
 revoke all on function mesa.hora_ok(text), mesa.zona_ok(text), mesa.dia_de(text, text), mesa.avisos_endpoint_ok(text),
-  mesa.avisos_lista_mal(jsonb), mesa.avisos_pub(jsonb, text), mesa.avisos_destinos() from public, anon, authenticated, service_role;
+  mesa.avisos_lista_mal(jsonb), mesa.avisos_nombre(jsonb, text, jsonb), mesa.avisos_destinos() from public, anon, authenticated, service_role;
 
 -- Un aparato: darlo de alta con su suscripción (`endpoint`, `p256dh` y `auth`, en base64url, con o sin `=`) o
 -- quitarlo (`quitar`). Darlo de alta otra vez lo pone al día y lo vuelve a encender. Como mucho 20 activos. Uno nuevo deja una
@@ -1484,12 +1488,12 @@ begin
     from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) p
    where mesa.dia_de(p ->> 't', v_tz) = v_dia;
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'programada', z.programada)
-           || mesa.avisos_pub(v_l, z.mesa) order by z.programada, z.n), '[]'::jsonb) into v_zdia
+           || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.programada, z.n), '[]'::jsonb) into v_zdia
     from mesa.zernio_eventos z
    where z.programada between v_ahora - interval '2 days' and v_ahora + interval '2 days'
      and to_char(z.programada at time zone v_tz, 'YYYY-MM-DD') = v_dia;
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'categoria', z.categoria,
-           'programada', z.programada) || mesa.avisos_pub(v_l, z.mesa) order by z.n), '[]'::jsonb) into v_zer
+           'programada', z.programada) || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.n), '[]'::jsonb) into v_zer
     from (select * from mesa.zernio_eventos x where x.avisado is null and x.recibido <= now() - interval '30 seconds'
            order by x.n limit 50) z;
 
@@ -1588,8 +1592,10 @@ begin
 end $$;
 
 -- Un evento de Zernio (solo la función, que ya comprobó su firma): se guarda una vez por su id (un reintento: `nuevo: false`).
--- Se casa con la Mesa por `metadata.mesa` («<tablero>|<slot>» o «<tablero>|his|<id>») o, si falta, por la hora (`programada`
--- igual a la `t` de una de `pubs`, ±60 s) y la `firma` del caption (sin caption, solo por metadata). Con `auto.fallo` apagado
+-- Se casa con la Mesa (`mesa` = «<tablero>|<slot>») por lo que pone la skill al programar: con `metadata.mesaSlot`, la de `pubs`
+-- con ese id en un tablero de `metadata.mesaClient` («<cliente>-…»; si hay varias, la de hora más cercana a la programada); una
+-- historia (`mesaStory`) no se casa (`mesa` null: se avisa con «Historia» y su cliente). Sin metadata (o sin casar), por la hora
+-- (`programada` igual a la `t` de una de `pubs`, ±60 s) y la `firma` del caption (sin caption, no). Con `auto.fallo` apagado
 -- (o sin lista) queda como avisado sin avisar (`omitido`): encenderlo después no trae los de antes. Devuelve con quién se casó,
 -- cómo se llama y, si hay que avisar, los aparatos.
 create or replace function public.mesa_zernio_guardar(evento jsonb) returns jsonb
@@ -1603,6 +1609,8 @@ declare
   v_firma text;
   v_meta jsonb;
   v_mesa text;
+  v_slot text;
+  v_cli text;
   v_l jsonb;
   v_avisar boolean;
 begin
@@ -1624,9 +1632,17 @@ begin
   if not found then return jsonb_build_object('ok', true, 'nuevo', false, 'id', v_id); end if;
 
   select x.valor into v_l from mesa.avisos_lista x where x.id;
-  v_mesa := v_meta ->> 'mesa';
-  if v_mesa is not null and v_mesa !~ '^[^|]{1,80}\|(his\|)?[^|]{1,120}$' then v_mesa := null; end if;
-  if v_mesa is null and v_firma is not null and v_prog is not null then
+  v_slot := v_meta ->> 'mesaSlot';
+  if coalesce(v_meta ->> 'mesaClient', '') ~ '^[a-z0-9][a-z0-9-]{0,39}$' then v_cli := v_meta ->> 'mesaClient'; end if;
+  if char_length(coalesce(v_slot, '')) between 1 and 120 then
+    select (p ->> 'tablero') || '|' || (p ->> 'id') into v_mesa
+      from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) p
+     where p ->> 'id' = v_slot and (v_cli is null or starts_with(p ->> 'tablero', v_cli || '-'))
+     order by case when v_prog is not null and coalesce(p ->> 't', '') ~ 'T'
+                   then abs(extract(epoch from (p ->> 't')::timestamptz - v_prog)) end nulls last, p ->> 'tablero' desc
+     limit 1;
+  end if;
+  if v_mesa is null and not coalesce(v_meta ? 'mesaStory', false) and v_firma is not null and v_prog is not null then
     select (p ->> 'tablero') || '|' || (p ->> 'id') into v_mesa
       from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) p
      where p ->> 'firma' = v_firma and coalesce(p ->> 't', '') ~ 'T'
@@ -1640,7 +1656,7 @@ begin
    where z.id = v_id;
   return jsonb_build_object('ok', true, 'nuevo', true, 'avisar', v_avisar, 'id', v_id, 'evento', v_ev, 'mesa', v_mesa,
            'categoria', case when coalesce(e ->> 'categoria', '') ~ '^[a-z_]{1,60}$' then e ->> 'categoria' end)
-    || mesa.avisos_pub(v_l, v_mesa)
+    || mesa.avisos_nombre(v_l, v_mesa, v_meta)
     || jsonb_build_object('aparatos', case when v_avisar then mesa.avisos_destinos() else '[]'::jsonb end);
 end $$;
 

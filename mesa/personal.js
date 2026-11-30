@@ -202,7 +202,7 @@
     const items = [], Q = prep(D), P = Q.P;
     for (const o of P) {
       const { s, B, e0, dia, hora, reel } = o; if (e0 === 'cancelado' || !s.date) continue;
-      const ya = paso_(o, t, hoy), e = e0 === 'programado' && ya && X.programadaAlDia(s) && !(s.estado && s.estado.tarde) ? 'publicado' : e0;   // D-120: one that passes on its own counts as published
+      const ya = paso_(o, t, hoy), e = e0 === 'programado' && ya && X.programadaAlDia(s) && !(s.estado && s.estado.tarde) && !(X.zFallo && X.zFallo(s, B)) ? 'publicado' : e0;   // D-120: one that passes on its own counts as published; not if Zernio said it failed (D-472)
       if (e === 'publicado') continue;
       const base = { tipo: 'post', s, B, clientes: o.clientes, e, dia, hora, reel, ts: o.ts };
       if (ya) { items.push({ ...base, cat: 'pasado', mano: reel && e === 'aprobado' }); continue; }

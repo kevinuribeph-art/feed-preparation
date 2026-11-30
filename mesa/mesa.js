@@ -8115,7 +8115,7 @@ ${TK_FUENTES}
   }
   // what the iPhone shows of each, read without writing
   async function avisoVisto(op) {
-    try { await avLeer(); } catch (e) { return { error: 'no se pudo leer' }; }
+    try { await avLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }   // what is stored now, never the tab's copy (a change of the Mac may have come down)
     if (avMal) return { error: 'no se pudo leer' };
     const A = avAjustes();
     if (op.campo === 'avisoTipo') return A.tipos[op.slot] ? { v: A.tipos[op.slot] } : { error: 'tipo no válido' };

@@ -99,6 +99,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
 - Batería de regresión: `tests/regresion.html` en esa copia, en un puerto sin otros datos (si los hay, se niega)
   («Pasar la batería», o `?auto`; `?solo=M3,E2` pasa solo esas). Antes de cada PR se pasa entera y tiene que pasar entera; la comprobación manual de la misma página también.
 - Cada fallo corregido suma su prueba en `tests/regresion.js`.
+- Lo propio de Safari se prueba en WebKit con el arnés `wk2` (`.claude/rediseno/mesa-60/scripts/lote-2/`, fuera de git): un WKWebView con
+  su propio almacén que pasa `tests/regresion.html?auto&solo=…`, con ratón de verdad y capturas (YB3). Safari solo lee
+  `-webkit-user-select` (D-456): cada `user-select` lleva su gemelo (YB1). `MESA.fotosRotas()` dice qué foto está en gris y cuál (D-457).
 - `tools/zernio.mjs resumen` tiene su prueba aparte, sin red ni clave de verdad: `node tests/zernio-resumen.mjs`.
 - El núcleo de la nube (`nube.js`: turno, versiones, páginas, cola, reescanear y reconciliar; las fotos, `subirTodo`, `comprobar`
   y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`. Antes de cada PR que toque `nube.js`, entera en verde.

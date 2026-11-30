@@ -1,16 +1,17 @@
-// entrada.js · 1.5 · la entrada de la Mesa (D-262; en el iPhone, con el dibujo de la v3, D-269): correo y contraseña en cada ventana o pestaña nueva, el código de la app
+// entrada.js · 1.6 · la entrada de la Mesa (D-262; en el iPhone, con el dibujo de la v3, D-269): correo y contraseña en cada ventana o pestaña nueva, el código de la app
 // (TOTP, Contraseñas de Apple) la primera vez en cada ordenador y a los 30 días, el alta (contraseña y QR), «¿Olvidaste tu
 // contraseña?» y la pantalla de carga mientras baja la Mesa. Sin proyecto (las copias de 127.0.0.1, la batería) no hace nada.
 // La sesión del servidor se guarda en este navegador cifrada con la contraseña (PBKDF2 SHA-256 de 1.000.000 vueltas y
 // AES-GCM): localStorage['mesa-entrada-<ref>']. Cada pestaña abierta guarda, solo para ella, la sesión y la llave que la abre
 // (sessionStorage): recargar no la pide, una pestaña nueva sí, y una pestaña recargada vuelve a cifrar lo renovado.
 // Va antes que nube.js (la nube crea la sesión al cargar) y sin async: decide al cargar dónde vive la sesión.
+// 1.6 (D-456): el código del alta se elige entero de un clic también en Safari (-webkit-user-select:all).
 // 1.5 (D-298): una sesión cerrada en el servidor (todas, con «No lo reconozco» en otro aparato o en este) lleva a entrar otra vez
 // con el correo puesto; tras «No lo reconozco», al volver a entrar propone cambiar la contraseña.
 (function () {
   'use strict';
   var G = typeof window !== 'undefined' ? window : globalThis;
-  var V = '1.5', VUELTAS = 1000000, DIA = 86400000, VALE = 30, AVISA = 29;
+  var V = '1.6', VUELTAS = 1000000, DIA = 86400000, VALE = 30, AVISA = 29;
 
   // ================= el núcleo (sin DOM): cifrado, la sesión guardada y qué pedir =================
   var enc = new TextEncoder(), dec = new TextDecoder();

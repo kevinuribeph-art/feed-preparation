@@ -1,0 +1,6 @@
+# Lo único que llega a la imagen del portal en Fly.io (D-468): portal/ y fly/Caddyfile. Nada más sale del ordenador ni de la
+# Action al construirla (ni .env, ni tools/, ni tests/, ni .claude/). tests/fly.mjs lo comprueba sobre git ls-files.
+*
+!portal
+!fly/Caddyfile
+portal/_headers

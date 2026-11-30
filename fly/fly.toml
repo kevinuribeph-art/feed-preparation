@@ -1,0 +1,35 @@
+# fly/fly.toml — el portal de clientes en Fly.io (D-468). Se despliega desde la raíz del repo:
+#   flyctl deploy . --config fly/fly.toml --dockerfile fly/Dockerfile --remote-only
+# Dos máquinas: una siempre encendida y otra de reserva parada, que Fly arranca si la primera cae o no da abasto.
+app = "uribevisuals"
+primary_region = "cdg"
+kill_signal = "SIGTERM"
+kill_timeout = 10
+
+[deploy]
+  # Arranca las nuevas junto a las viejas y pasa el tráfico cuando el check de salud dice que están bien.
+  strategy = "bluegreen"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/"
+    [http_service.checks.headers]
+      Host = "clientes.uribevisuals.studio"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

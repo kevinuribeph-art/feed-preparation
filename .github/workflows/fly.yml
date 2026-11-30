@@ -1,0 +1,109 @@
+# El portal de clientes en Fly.io (D-468).
+# - En cada PR (sin secretos): las pruebas sin red, construir la imagen y comprobar que sirve como Pages (tests/fly.mjs
+#   --sirve) y cada archivo con sus bytes. Va en todos los PR, toquen o no portal/, para poder ser obligatoria en main.
+# - Al entrar en main algo del portal o de su servidor (o a mano): lo mismo y, en el entorno «produccion» (solo main, con el
+#   token dentro), desplegar y comprobar que Fly sirve exactamente este commit. Si falla, GitHub avisa por correo.
+# - Cada día (sin secretos): que clientes.uribevisuals.studio sirve main como Pages, lo sirva quien lo sirva (una toma del
+#   nombre, un cambio ajeno o un despliegue que se quedó atrás saltan aquí). No relanzar nunca un trabajo «with debug logging».
+name: Portal en Fly
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'portal/**'
+      - 'fly/**'
+      - '.dockerignore'
+      - '.github/workflows/fly.yml'
+      - 'tests/fly.mjs'
+      - 'tools/comparar-sitio.mjs'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fly-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || format('{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: false
+
+env:
+  FLYCTL_VERSION: 0.5.14
+  FLYCTL_SHA256: 0ff9abeae51ef2efe5eec13e260c2090a533f8250b1bed7094acdbc7b8e5a9a5
+  FLY_APP: uribevisuals
+  HOST_PORTAL: clientes.uribevisuals.studio
+
+jobs:
+  probar:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pruebas sin red
+        run: node tests/fly.mjs
+      - name: Construir la imagen y probarla aquí
+        run: |
+          docker build --pull -f fly/Dockerfile -t portal-prueba .
+          docker run -d --rm --name portal-prueba -p 127.0.0.1:8080:8080 portal-prueba
+          for i in $(seq 1 30); do curl -fsS -o /dev/null -H "Host: $HOST_PORTAL" http://127.0.0.1:8080/ && break; sleep 1; done
+          node tests/fly.mjs --sirve http://127.0.0.1:8080 --host "$HOST_PORTAL"
+          node tools/comparar-sitio.mjs huellas portal --base http://127.0.0.1:8080 --host "$HOST_PORTAL"
+          docker exec portal-prueba find /srv -type f ! -name '*.etag' | sort > servidos.txt
+          git ls-files portal | grep -v '^portal/_headers$' | sed 's#^#/srv/#' | sort > esperados.txt
+          diff esperados.txt servidos.txt
+          docker stop portal-prueba
+
+  desplegar:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: probar
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: fly-desplegar
+      cancel-in-progress: false
+    timeout-minutes: 20
+    environment: produccion
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: ¿Sigue siendo lo último de main?
+        id: ultimo
+        # dos pasadas (un push y una a mano) pueden llegar en otro orden: solo despliega la del último commit de main
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ]; then echo "si=1" >> "$GITHUB_OUTPUT"; else echo "main ya va por otro commit: lo despliega su propia pasada"; fi
+      - name: flyctl, con su huella
+        if: steps.ultimo.outputs.si == '1'
+        run: |
+          curl -fsSLo flyctl.tar.gz "https://github.com/superfly/flyctl/releases/download/v${FLYCTL_VERSION}/flyctl_${FLYCTL_VERSION}_Linux_x86_64.tar.gz"
+          echo "${FLYCTL_SHA256}  flyctl.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/fly" && tar -xzf flyctl.tar.gz -C "$RUNNER_TEMP/fly" flyctl && rm flyctl.tar.gz
+      - name: Desplegar
+        if: steps.ultimo.outputs.si == '1'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: '"$RUNNER_TEMP/fly/flyctl" deploy . --config fly/fly.toml --dockerfile fly/Dockerfile --remote-only --depot=false --wait-timeout 5m'
+      - name: Fly sirve este commit
+        if: steps.ultimo.outputs.si == '1'
+        # main solo recibe fusiones de PR (regla de main): HEAD^ es lo que había antes
+        run: |
+          node tools/comparar-sitio.mjs huellas portal --base "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL" --intentos 6 --antes HEAD^
+          node tests/fly.mjs --sirve "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL"
+
+  vigilar:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: clientes. sirve main como Pages
+        run: |
+          node tools/comparar-sitio.mjs huellas portal --base "https://${HOST_PORTAL}" --intentos 3
+          node tests/fly.mjs --sirve "https://${HOST_PORTAL}"

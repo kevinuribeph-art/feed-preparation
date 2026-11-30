@@ -1,0 +1,12 @@
+# Una vez al mes, un PR con la versión nueva de Caddy (fly/Dockerfile) y de actions/checkout (D-468). La Action lo prueba
+# (construye la imagen y la compara con Pages); lo fusiona Kevin, y al entrar en main se despliega solo.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /fly
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

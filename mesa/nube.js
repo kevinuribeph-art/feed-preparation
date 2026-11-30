@@ -925,7 +925,7 @@
     }
 
     // ---------- la mudanza (lote 5): subirlo todo y comprobarlo ----------
-    const ALMS0 = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas'];   // entregas: D-290; acuerdos and paquetes: D-305, D-307; estilos and enviados: D-356, D-355; campanas: D-391
+    const ALMS0 = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'];   // avisos: D-471; entregas: D-290; acuerdos and paquetes: D-305, D-307; estilos and enviados: D-356, D-355; campanas: D-391
     const almacenes = async () => (A.almacenes ? await A.almacenes() : ALMS0);
     // Recorre todos los almacenes (no solo el diario) y sube cada registro que el servidor no tiene con su versión: lo ya subido
     // con esa versión y sin cambiar se salta, así que se puede cortar, retomar y repetir sin duplicar. Las fotos esperan a subir
@@ -1555,7 +1555,7 @@
   let releyendo = false;
 
   // ---------- el panel: estado y «quedó sin subir» ----------
-  const ALM = { boards: 'Tablero', clients: 'Cliente', bandejas: 'Bandeja', files: 'Foto', tareas: 'Tarea o nota', tfotos: 'Foto de una sesión', cobros: 'Factura', cfacturas: 'PDF de una factura', meses: 'Por qué y cómo fue', ubicaciones: 'Ubicación', entregas: 'Entrega', acuerdos: 'Acuerdo', paquetes: 'Paquete', estilos: 'Estilo', enviados: 'Lo enviado a la web', campanas: 'Campaña' };
+  const ALM = { boards: 'Tablero', clients: 'Cliente', bandejas: 'Bandeja', files: 'Foto', tareas: 'Tarea o nota', tfotos: 'Foto de una sesión', avisos: 'Avisos', cobros: 'Factura', cfacturas: 'PDF de una factura', meses: 'Por qué y cómo fue', ubicaciones: 'Ubicación', entregas: 'Entrega', acuerdos: 'Acuerdo', paquetes: 'Paquete', estilos: 'Estilo', enviados: 'Lo enviado a la web', campanas: 'Campaña' };
   const MOTIVO = { ilegible: 'sus fotos no se pueden leer en este navegador', masivo: 'un vaciado lo borraría arriba: «Subir encima» confirma el borrado', borrado_arriba: 'otro ordenador lo borró, pero sus fotos solo están aquí', pendiente: 'la copia de una recarga, de antes de lo que llegó', turno: 'la Mesa pasó a otro ordenador antes de subirlo', choque: 'otro ordenador lo cambió antes', bajada: 'al abrir llegó otra versión del servidor', tope: 'pasa del tope de un registro', forma: 'no se puede subir', texto: 'tiene un texto que el servidor no admite', cede: 'no se pudo subir antes de pasar la Mesa', antes: 'lo tenía este navegador antes de traer tu Mesa; no se ha subido', huella: 'el mismo tamaño que arriba, pero no es la misma foto: vuelve la de arriba', archivo: 'un archivo que el servidor no admite' };
   function etiqueta(x) {
     const v = x.valor || {}, cl = id => ((X().CL || []).find(c => c.id === id) || {}).name || id;
@@ -1570,6 +1570,7 @@
     else if (x.a === 'entregas') t = v.que || x.k;   // D-290
     else if (x.a === 'ubicaciones') t = v.nombre || x.k;
     else if (x.a === 'campanas') t = v.nombre || x.k;   // D-391: its name, not its id
+    else if (x.a === 'avisos') t = x.k === 'ajustes' ? 'qué avisa' : String(v.ref || x.k).split('|')[0];   // D-471
     else t = x.k;
     return `${ALM[x.a] || x.a} «${t}»`;
   }

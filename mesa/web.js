@@ -50,8 +50,9 @@
     return {
       s, pid: await pidDe(B.client, s.id), version: await sha(JSON.stringify(contenido)), firmaFotos: await sha(JSON.stringify(fotos)),
       firma: X.webFirma ? X.webFirma(s, B) : null,   // lo enviado, campo a campo, para la marca de cambios (D-355)
+      fallo: vivo && (ESTADO[X.estadoDe(s, B)] === 'programada') && !!(X.zFallo && X.zFallo(s, B)),   // D-473: what Zernio said failed
       fila: { cliente_id: B.client, mes: mesNatural(s.date) || B.month, orden: vivo ? orden : 999, tipo: TIPO[s.type] || 'foto', nombre: nombre.slice(0, 80),
-        fecha, sin_hora: sinHora, caption: caption.slice(0, 2200), estado: vivo ? (ESTADO[X.estadoDe(s, B)] || 'preparando') : 'preparando', visible: vivo },
+        fecha, sin_hora: sinHora, caption: caption.slice(0, 2200), estado: vivo ? estWeb(X, s, B) : 'preparando', visible: vivo },
     };
   }
   // El orden del feed: las fijadas primero, después las vivas por fecha (como la cuadrícula, D-152). Las fijadas solo valen en el
@@ -235,6 +236,8 @@
   }
   // The state the client sees (D-419): a Programada whose time came shows as Publicada in its web by itself (`visto` in portal.js),
   // with the clock of the Mesa (the battery's): Programada → Publicada at its time is not a change to send
+  // the state its web shows (D-473): one Zernio said failed goes back to «Aprobada» until it is programmed again or cancelled
+  const estWeb = (X, s, B) => { const e = ESTADO[X.estadoDe(s, B)] || 'preparando'; return e === 'programada' && X.zFallo && X.zFallo(s, B) ? 'aprobada' : e; };
   const veWeb = (e, f) => (e === 'programada' && f && Date.parse(f) <= (I().ahora ? I().ahora() : Date.now()) ? 'publicada' : e);
   const igual = (p, r) => r && r.version === p.version && veWeb(r.estado, r.fecha) === veWeb(p.fila.estado, p.fila.fecha) && r.orden === p.fila.orden && r.visible === p.fila.visible && r.mes === p.fila.mes;
   // Las del servidor que se ven y ya no están en ningún tablero del cliente (D-418: los tiene todos): se ocultan en su web.
@@ -440,7 +443,8 @@
   // refusal (another client's name, the network) stays as a change to send and says why; it is never tried again by itself.
   const AUTO_MAL = new Map();   // 'pid|estado' → why it didn't go by itself (in this tab)
   const soloEstado = (p, r) => !!r && p.fila.visible && r.visible && r.version === p.version && r.mes === p.fila.mes && r.orden === p.fila.orden
-    && (p.fila.estado === 'programada' || p.fila.estado === 'publicada') && veWeb(r.estado, r.fecha) !== veWeb(p.fila.estado, p.fila.fecha);
+    && (p.fila.estado === 'programada' || p.fila.estado === 'publicada' || (p.fila.estado === 'aprobada' && (r.estado === 'programada' || r.estado === 'publicada') && !!p.fallo))
+    && veWeb(r.estado, r.fecha) !== veWeb(p.fila.estado, p.fila.fecha);   // D-473: back to «Aprobada» by Zernio's failure, also by itself
   // the client's decisions not read yet by this Mesa (after its «leído», not treated in this tab): what a send can't step on
   async function sinLeerDec(c, cli) {
     const ce = encodeURIComponent(cli), lec = await c.leer(`lecturas?select=visto_hasta&cliente_id=eq.${ce}`), v = (lec && lec[0] && lec[0].visto_hasta) || '';
@@ -463,7 +467,7 @@
       autoEsp = cand.some(x => dec.has(x.p.pid + '|' + x.p.version)) ? k0 : ''; autoT = Date.now();
       for (const { e, p, r } of cand) {
         if ((e.B !== B && dec.has(p.pid + '|' + p.version)) || tablero() !== B || X.locked || st.enviando) continue;   // the open board's was read just before
-        if ((ESTADO[X.estadoDe(p.s, e.B)] || 'preparando') !== p.fila.estado || !X.vivo(p.s)) continue;   // changed meanwhile (a ⌘Z): the next count says it (B1)
+        if (estWeb(X, p.s, e.B) !== p.fila.estado || !X.vivo(p.s)) continue;   // changed meanwhile (a ⌘Z): the next count says it (B1)
         const k = p.pid + '|' + p.fila.estado, mal = [];
         if (!AGENCIA.includes(B.client)) X.mesOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]], m => mal.push(m), esps, AGENCIA.filter(a => a !== B.client), null);
         if (mal.length) { AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }

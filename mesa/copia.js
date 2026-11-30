@@ -15,7 +15,7 @@
 (function copiaBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.8';   // 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
+  const VERSION = '1.9';   // 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
   const I = () => M._in, X = () => M._in.xfer;
   if (M.copia && M.copia._off) { try { M.copia._off(); } catch (e) { /* */ } }
   const FORMATO = 'mesa-copia', V = 1;
@@ -171,6 +171,7 @@
     for (const par of R.entregas || []) poner('entregas', par, [par[1] && par[1].cliente]);   // a «Solo contenido» client's deliveries (D-290)
     for (const par of R.acuerdos || []) poner('acuerdos', par, [par[1] && par[1].cliente]);   // a client's agreements (D-305)
     for (const par of R.paquetes || []) poner('paquetes', par, []);   // the packages, in the general file (D-307)
+    for (const par of R.avisos || []) poner('avisos', par, []);   // the avisos, in the general file (D-471)
     for (const par of R.estilos || []) poner('estilos', par, [par[1] && par[1].cliente]);   // each client's style, in its file (D-356)
     for (const par of R.enviados || []) poner('enviados', par, [par[1] && par[1].cliente]);   // what went to its web (D-355)
     return [...amb.values()].filter(a => a.tipo === 'general' || A.some(n => a.recs[n].length));
@@ -581,6 +582,7 @@
         entregas: (raw.entregas ? vals('entregas') : []).filter(r => r && txt(r.id) && txt(r.cliente) && fechaOk(r.at)),   // D-290
         acuerdos: (raw.acuerdos ? vals('acuerdos') : []).filter(r => X().acuRecValido ? X().acuRecValido(r) : false), paquetes: (raw.paquetes ? vals('paquetes') : []).filter(r => X().paqRecValido ? X().paqRecValido(r) : false),   // D-305, D-307: as «Importar» checks them in a .json
         estilos: (raw.estilos ? vals('estilos') : []).filter(r => X().estRecValido ? X().estRecValido(r) : false), enviados: (raw.enviados ? vals('enviados') : []).filter(r => X().envRecValido ? X().envRecValido(r) : false),   // D-356, D-355
+        avisos: (raw.avisos ? vals('avisos') : []).filter(r => X().avValida ? X().avValida(r) : false),   // D-471
         campanas: (raw.campanas ? vals('campanas') : []).filter(r => X().campValida ? X().campValida(r) : false),   // D-391: its photos come raw, in 'tfotos'
         cfacturas: vals('cfacturas').map(f => ({ ...f, data: f.blob })),
         files: Object.fromEntries([...raw.files].filter(([k]) => !k.startsWith('past:')).map(([k, v]) => [k, { ...v, data: v && v.blob }])), past: {},

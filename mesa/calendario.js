@@ -514,6 +514,7 @@
       } else if (f === 'can') form = `<div class="vform"><input type="text" data-v="motivo" placeholder="Motivo (opcional)" maxlength="300" aria-label="Motivo"><button type="button" class="btn" data-cal="v-can-ok">Cancelar la publicación</button><button type="button" class="btn2" data-cal="v-x">No</button></div>`;
       return `<li data-k="${esc(k)}"><button type="button" class="vnom" data-cal="v-abrir" title="Abrir la publicación${v.aqui ? '' : ' en su tablero'}"><b>${esc(X.shortLabel(v.name, v.type))}</b></button>`
         + ` <span class="vque">· ${esc(X.fmtDate(v.date))} · ${esc(EST_TXT[v.estado] || v.estado)}${v.movida ? ', movida después de programarla' : ''}${donde}</span>`
+        + (v.zernio ? `<span class="vzer">${esc(v.zernio)}</span>` : '')   // D-472: what Zernio said, under it
         + (f ? form : `<div class="vacc"><button type="button" class="btn2" data-cal="v-pub">Ya se publicó</button><button type="button" class="btn2" data-cal="v-rep"${no}>Reprogramar</button><button type="button" class="btn2" data-cal="v-can">Cancelar</button></div>`) + '</li>';
     };
     const sec = ([k, t, r]) => {
@@ -756,7 +757,7 @@
 #mesa .vlist{list-style:none;margin:8px 0 0;padding:0;max-height:min(60vh,520px);overflow:auto}
 #mesa .vlist li,#mesa .avl li{padding:10px 0;border-top:1px solid var(--line2)}#mesa .avl{list-style:none;margin:2px 0 0;padding:0}
 #mesa :is(.vlist,.avl) .vnom{border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer}#mesa :is(.vlist,.avl) .vnom:hover b{text-decoration:underline}
-#mesa :is(.vlist,.avl) .vque{font-size:12px;color:var(--mute)}#mesa .vlist .votro{color:var(--ink)}
+#mesa :is(.vlist,.avl) .vque{font-size:12px;color:var(--mute)}#mesa .vlist .vzer{display:block;margin-top:2px;font-size:12px;color:var(--red)}#mesa .vlist .votro{color:var(--ink)}
 #mesa .vacc,#mesa .vform{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}#mesa .vacc button,#mesa .vform button{font-size:12px;min-height:28px;padding:0 12px}#mesa .vform button{min-height:32px}
 #mesa .vacc button[disabled]{opacity:.4;cursor:default}
 #mesa .vform input{font:inherit;font-size:12px;min-height:32px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}#mesa .vform input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}#mesa .vform input[type=text]{flex:1;min-width:160px}

@@ -209,10 +209,11 @@
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
   // this browser's (D-250)
-  // IndexedDB 35 (4.73, D-430): no new store; a month's summary may carry the account's followers, which a Mesa before doesn't
+  // IndexedDB 36 (4.77, D-471): + 'avisos', the avisos of the iPhone (what is on and each thing's own): a tab of the 4.76 or
+  // before would drop them from a copy or the cloud: it stops here (D-060). IndexedDB 35 (4.73, D-430): no new store; a month's summary may carry the account's followers, which a Mesa before doesn't
   // know (its checks refuse them): a tab of the 4.72 or before stops here (D-060). IndexedDB 34 (4.68, D-415): a post's name may end in
   // its month («… 1.1 ENE»), which a Mesa before can't renumber
-  const IDB_V = 35, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas'], DIARIO = 'diario', NUBE_ST = 'nube';
+  const IDB_V = 36, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -278,6 +279,8 @@
       // with its questions as an empty text.
       // 33 (mesa 4.65): + 'campanas', a client's campaigns (D-391), and in 'tfotos' a deliverable's photos (`campana`); a session and
       // a free payment may carry `campana`. The 4.64 would drop all of it from a copy or the cloud.
+      // 36 (mesa 4.77): + 'avisos' (D-471); a Programada keeps when it was marked (`estado.prog`) and one that passed on its own
+      // `estado.sola` (D-472).
       const r = indexedDB.open('mesa-feed', IDB_V);   /* idb-crudo: the only opening */
       r.onupgradeneeded = e => {
         const d = r.result; for (const n of [...ALMACENES, DIARIO, NUBE_ST]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n);
@@ -405,6 +408,7 @@
     };
     return new Proxy(o, { get: (x, p) => { if (Object.prototype.hasOwnProperty.call(propios, p)) return propios[p]; const v = Reflect.get(x, p, x); return typeof v === 'function' ? v.bind(x) : v; } });
   }
+  const AV_ALMS = ['boards', 'tareas', 'entregas', 'campanas', 'cobros', 'avisos', 'clients'];   // what changes the list of avisos (D-471)
   const tx = (store, mode, fn) => txCon(store, mode, fn, mode === 'readwrite');
   const txSinDiario = (store, mode, fn) => txCon(store, mode, fn, false);
   async function txCon(store, mode, fn, diario) {   // store: a name, or several (fn gets {name: objectStore}: one transaction for all)
@@ -430,7 +434,7 @@
       const req = fn(Array.isArray(store) ? Object.fromEntries(store.map(n => [n, st(n)])) : st(store));
       let out;
       if (req) req.onsuccess = () => { out = req.result; };
-      t.oncomplete = () => { if (dj && NUBE.alApuntar) { try { NUBE.alApuntar(); } catch (e) { /* */ } } res(out); };   // the cloud waits for calm (D-253)
+      t.oncomplete = () => { if (dj && NUBE.alApuntar) { try { NUBE.alApuntar(); } catch (e) { /* */ } } if (dj && ns.some(n => AV_ALMS.includes(n))) avTocado(); res(out); };   // the cloud waits for calm (D-253)
       t.onerror = () => rej(t.error || (req && req.error) || new Error('IndexedDB error'));
       t.onabort = () => rej(trozo || t.error || (req && req.error) || new Error('IndexedDB abort'));
     });
@@ -4207,7 +4211,7 @@ ${TK_FUENTES}
     const a = estadoAuto(s);
     const mot = o.motivo != null ? String(o.motivo).trim() : motivoDe(s);
     if (v && RETRASO.includes(v) && v === a && !retenida(s) && !(PASO_DE[estadoDe(s)] > ORD_AUTO[a])) v = null;   // the state its data gives: let go, as the post's view does (D-085)
-    if (v) s.estado = FIRMADO.includes(v) ? { v, sig: aprobSig(s) } : v === 'cancelado' && mot ? { v, motivo: mot } : v === 'programado' ? { v, fecha: s.date ?? null, firma: progSig(s), ...(yaPaso(s) ? { tarde: true } : {}) } : { v }; else delete s.estado;   // a Programada keeps the date it was scheduled for; marked once its moment passed, it never passes on its own (D-120)
+    if (v) s.estado = FIRMADO.includes(v) ? { v, sig: aprobSig(s) } : v === 'cancelado' && mot ? { v, motivo: mot } : v === 'programado' ? { v, fecha: s.date ?? null, firma: progSig(s), prog: new Date(ahora()).toISOString(), ...(yaPaso(s) ? { tarde: true } : {}) } : { v }; else delete s.estado;   // a Programada keeps the date it was scheduled for; marked once its moment passed, it never passes on its own (D-120)
     return '';
   }
   // ---------- what is due (D-120) ----------
@@ -4227,7 +4231,7 @@ ${TK_FUENTES}
   const programadaAlDia = s => !!(s && s.estado && s.estado.v === 'programado') && (!('fecha' in s.estado) || sameDate(s.estado.fecha, s.date));
   // it passes once: one marked Programada once its moment had passed, or brought back to Programado after passing (by hand or
   // with ⌘Z), keeps estado.tarde and is a vencida
-  const publicaSola = (s, t, B = S) => estadoDe(s, B) === 'programado' && programadaAlDia(s) && !s.estado.tarde && yaPaso(s, t);
+  const publicaSola = (s, t, B = S) => estadoDe(s, B) === 'programado' && programadaAlDia(s) && !s.estado.tarde && yaPaso(s, t) && !zFallo(s, B);   // D-472: not if Zernio said it failed
   const vencida = (s, t, B = S) => { const e = estadoDe(s, B); return e !== 'cancelado' && e !== 'publicado' && yaPaso(s, t) && !publicaSola(s, t, B); };
   const estadoVisto = s => { const v = s.estado && s.estado.v; return v && (MANUAL.includes(v) || RETRASO.includes(v)) ? v : estadoAuto(s); };   // another board's (its crops are not here)
   // Posts of the client's other months changed from here (D-120: «Ya se publicó» or «Cancelar» of a vencida of an earlier board,
@@ -4313,16 +4317,45 @@ ${TK_FUENTES}
       mias.forEach(s => { s.estado = { ...s.estado, tarde: true }; });
       if (ids.size) tardeEnPasos(S.key, ids);
       const u = HC.undo.length;
-      mias.forEach(s => setEstado(s.id, 'publicado'));
+      mias.forEach(s => { setEstado(s.id, 'publicado'); if (s.estado && s.estado.v === 'publicado') s.estado.sola = true; });   // D-472: it passed on its own
       if (mias.length) { normalize(); save(); }   // the open board's own step
       if (fuera.length) {
         const top = HC.undo.length === u + 1 ? HC.undo[HC.undo.length - 1] : null;
-        estadosFuera(fuera.map(x => ({ ...x, estado: { v: 'publicado' } })), true);
+        estadosFuera(fuera.map(x => ({ ...x, estado: { v: 'publicado', sola: true } })), true);
         if (top) { const p = HC.undo.pop(); top.p.push(...p.p); }   // one step for all of them (D-120)
       }
       render(); refreshDetail();
       const n = mias.length + fuera.length;
       toast(`${n} publicaci${n === 1 ? 'ón pasa' : 'ones pasan'} a Publicado. ⌘Z ${n === 1 ? 'la devuelve' : 'las devuelve'}.`, { key: 'publicadas-solas', ms: 9000 });
+      return n;
+    } finally { pubBusy = false; }
+  }
+  // D-472: one that passed on its own (D-120) and Zernio then said failed goes back to vencida, its reason in sight; the Mac with
+  // the Mesa, here and in the client's other boards, one step of ⌘Z (as publicarSolas). Marked by hand as Publicada: never touched.
+  async function devolverFallidas() {
+    if (quieta() || pubBusy || !ZF.size) return 0;
+    pubBusy = true;
+    try {
+      const B = S, mal = (s, b) => estadoDe(s, b) === 'publicado' && !!(s.estado && s.estado.sola) && !!zFallo(s, b);
+      const cand = await deFuera(B, mal);
+      for (const k of new Set(cand.map(x => x.b.key))) if (!MEM.tab.has(k)) await memLeer(k);
+      if (B !== S || quieta()) return 0;
+      const atras = s => ({ v: 'programado', fecha: s.date ?? null, firma: progSig(s), ...(s.estado && s.estado.prog ? { prog: s.estado.prog } : {}), tarde: true });
+      const mias = S.slots.filter(s => mal(s, S));
+      const fuera = [...new Set(cand.map(x => x.b.key))].flatMap(k => { const T = copiaParaCambiar(k); return T ? T.slots.filter(s => cand.some(x => x.b.key === k && x.s.id === s.id) && mal(s, T)).map(s => ({ B: T, id: s.id, estado: atras(s) })) : []; });
+      if (!mias.length && !fuera.length) return 0;
+      track(S);
+      const u = HC.undo.length;
+      mias.forEach(s => { s.estado = atras(s); });
+      if (mias.length) { normalize(); save(); }
+      if (fuera.length) {
+        const top = HC.undo.length === u + 1 ? HC.undo[HC.undo.length - 1] : null;
+        estadosFuera(fuera, true);
+        if (top) { const p = HC.undo.pop(); top.p.push(...p.p); }
+      }
+      render(); refreshDetail();
+      const n = mias.length + fuera.length;
+      toast(`${n} publicaci${n === 1 ? 'ón vuelve' : 'ones vuelven'} a vencida: Zernio dice que no se publicó. ⌘Z ${n === 1 ? 'la deja' : 'las deja'} como estaba.`, { key: 'zernio-fallidas', ms: 9000 });
       return n;
     } finally { pubBusy = false; }
   }
@@ -4345,7 +4378,7 @@ ${TK_FUENTES}
   function vencidas() {
     if (!S) return [];
     const t = ahora(), cd = curCd();
-    const fila = (key, s, aqui, o) => ({ key, id: s.id, name: s.name, type: s.type, date: s.date, estado: aqui ? estadoDe(s) : estadoVisto(s), aqui, mes: o.mes, movida: !!(s.estado && s.estado.v === 'programado' && !programadaAlDia(s)), futuro: hayFuturo(o.month, o.span, o.cd, s, t) });
+    const fila = (key, s, aqui, o) => ({ key, id: s.id, name: s.name, type: s.type, date: s.date, estado: aqui ? estadoDe(s) : estadoVisto(s), aqui, zernio: zfTexto(zFallo(s, { key })), mes: o.mes, movida: !!(s.estado && s.estado.v === 'programado' && !programadaAlDia(s)), futuro: hayFuturo(o.month, o.span, o.cd, s, t) });
     const mias = S.slots.filter(s => vencida(s, t)).map(s => fila(S.key, s, true, { mes: mesDe(s), month: S.month, span: S.span, cd }));
     const fuera = vencDe === S.key ? vencFuera.map(x => ({ x, s: enCopia(x.key, x.s) })).filter(({ s }) => vencida(s, t)).map(({ x, s }) => fila(x.key, s, false, { mes: cycleOf(s.date, x.cd) || x.month, month: x.month, span: x.span, cd: x.cd })) : [];
     return [...mias, ...fuera].sort((a, b) => ts(a.date) - ts(b.date));
@@ -4374,6 +4407,8 @@ ${TK_FUENTES}
   const vencRevisar = abrir => (vencQ = vencQ.then(() => vencRevisarYa(abrir), () => vencRevisarYa(abrir)));   // one at a time
   async function vencRevisarYa(abrir) {
     const B = S; if (!B) return;
+    if (NUBE.activa && Date.now() - zfLeido > 110e3) await zfLeer();   // D-472: what Zernio said, every two minutes
+    await devolverFallidas();
     await publicarSolas();
     await vencRefrescar();
     if (B !== S) return;
@@ -4383,6 +4418,7 @@ ${TK_FUENTES}
   let vencTimer = null;
   function vencArrancar() {            // every minute, and when the tab comes back into view
     if (vencTimer) return;
+    avTocado();                        // D-471: the list once, opening
     vencTimer = setInterval(() => { vencRevisar(false).catch(() => {}); }, 60000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') vencRevisar(false).catch(() => {}); });
   }
@@ -7868,6 +7904,274 @@ ${TK_FUENTES}
     }
   };
 
+  // ---------- the avisos on the iPhone (D-471, D-472) ----------
+  // 'avisos' (IndexedDB 36): {id: 'ajustes', auto: {fallo, cliente, reel, resumen, laliga, caduca}, tipos: {pub, his, ses, tar, ent,
+  // cmp, cob: {on, cuando}}, at} and, for a thing with its own aviso, {id: 'c|<ref>', ref, cuando: […] ([] = «Ninguno»), at} (a
+  // tombstone {id, ref, borrado: true, at} when it goes back to «como su tipo»). Everything starts off (D-471). Never to the client's
+  // web nor in its huellas. The core makes the list (what, when, what it opens) and the cloud gives it to the server, which only
+  // reads it and sends what is due (lot 5 of «Mesa 6.0»: `servidor/mesa.sql`, `servidor/funciones/avisos.ts`).
+  const AV_AUTO = ['fallo', 'cliente', 'reel', 'resumen', 'laliga', 'caduca'], AV_TIPOS = ['pub', 'his', 'ses', 'tar', 'ent', 'cmp', 'cob'];
+  const AV_FIJAS = ['1h', '3h', '1d', '1s', '1m'];
+  const AV_SERIE = { pub: ['1h'], his: ['1h'], ses: [{ n: 1, u: 'd', h: '18:00' }, { n: 30, u: 'm' }], tar: ['1h'], ent: ['1d'], cmp: ['1d'], cob: ['1d'] };
+  const avHora = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  const avUno = c => AV_FIJAS.includes(c) || (!!c && typeof c === 'object' && Number.isInteger(c.n) && c.n >= 1 && c.n <= 999 && ['m', 'h', 'd', 's'].includes(c.u) && (c.h == null || (avHora(c.h) && (c.u === 'd' || c.u === 's'))));
+  const avCuandoOk = l => Array.isArray(l) && l.length <= 6 && l.every(avUno);
+  const avNorm = l => { const v = [], k = new Set(); for (const c of l || []) { if (!avUno(c)) continue; const n = typeof c === 'string' ? c : { n: c.n, u: c.u, ...(c.h ? { h: c.h } : {}) }; const j = JSON.stringify(n); if (!k.has(j)) { k.add(j); v.push(n); } } return v.slice(0, 6); };
+  const avRef = v => typeof v === 'string' && v.length <= 200 && /^(pub|his|tar|ent|cmp|cob)\|[\w.|-]{1,190}$/.test(v);
+  // a record as a file, the cloud or the iPhone may bring it (a field it doesn't know never fails it)
+  function avValida(r) {
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || typeof r.at !== 'string' || isNaN(Date.parse(r.at))) return false;
+    if (r.id === 'ajustes') {
+      const ob = v => v == null || (typeof v === 'object' && !Array.isArray(v));
+      return ob(r.auto) && ob(r.tipos) && Object.values(r.auto || {}).every(v => typeof v === 'boolean')
+        && Object.values(r.tipos || {}).every(t => !!t && typeof t === 'object' && (t.on == null || typeof t.on === 'boolean') && (t.cuando == null || avCuandoOk(t.cuando)));
+    }
+    return avRef(r.ref) && r.id === 'c|' + r.ref && (r.borrado === true || avCuandoOk(r.cuando));
+  }
+  function avLimpia(r) {
+    if (r.id === 'ajustes') {
+      const auto = {}, tipos = {};
+      AV_AUTO.forEach(k => { if (r.auto && typeof r.auto[k] === 'boolean') auto[k] = r.auto[k]; });
+      AV_TIPOS.forEach(k => { const t = r.tipos && r.tipos[k]; if (t) tipos[k] = { on: t.on === true, ...(avCuandoOk(t.cuando) ? { cuando: avNorm(t.cuando) } : {}) }; });
+      return { id: 'ajustes', auto, tipos, at: r.at };
+    }
+    return r.borrado ? { id: r.id, ref: r.ref, borrado: true, at: r.at } : { id: r.id, ref: r.ref, cuando: avNorm(r.cuando), at: r.at };
+  }
+  let AVS = null, avGen = 0, avLee = null, avOtra = false, avMal = false;
+  const avBC = (() => { try { const b = new BroadcastChannel('mesa-avisos'); b.onmessage = () => { avLeer(true).then(() => avAvisar(false)); }; return b; } catch (e) { return null; } })();
+  function avLeer(otra) {
+    if (otra) avOtra = true;
+    if (avLee) return avLee;
+    if (AVS && !avOtra && !avMal) return Promise.resolve(AVS);
+    const p = avLee = (async () => {
+      try {
+        for (;;) {
+          avOtra = false; const g = avGen; let l;
+          try { l = (await idbAll('avisos')) || []; } catch (e) { if (!AVS) AVS = new Map(); avMal = true; return AVS; }
+          if (g !== avGen || avOtra) continue;   // a change while reading: read again (lesson 75)
+          AVS = new Map(l.filter(r => r && typeof r.id === 'string').map(r => [r.id, r])); avMal = false;
+          return AVS;
+        }
+      } finally { avLee = null; }
+    })();
+    return p;
+  }
+  function avAvisar(aOtras) {
+    if (aOtras && avBC) try { avBC.postMessage({ t: 'avisos' }); } catch (e) { /* */ }
+    try { document.dispatchEvent(new CustomEvent('mesa-avisos')); } catch (e) { /* */ }
+  }
+  // what is on: each automatic one and each kind with its «cuándo» (its default one while it has none of its own)
+  function avAjustes() {
+    const r = AVS && AVS.get('ajustes'), auto = {}, tipos = {};
+    AV_AUTO.forEach(k => { auto[k] = !!(r && r.auto && r.auto[k] === true); });
+    AV_TIPOS.forEach(k => { const t = r && r.tipos && r.tipos[k]; tipos[k] = { on: !!(t && t.on === true), cuando: t && avCuandoOk(t.cuando) && t.cuando.length ? avNorm(t.cuando) : AV_SERIE[k].slice() }; });
+    return { auto, tipos };
+  }
+  const avPropio = ref => { const r = AVS && AVS.get('c|' + ref); return r && !r.borrado && avCuandoOk(r.cuando) ? avNorm(r.cuando) : null; };   // null: «como su tipo»
+  const avEfectivo = (ref, tipo) => { const p = avPropio(ref); if (p) return p; const t = avAjustes().tipos[tipo]; return t && t.on ? t.cuando : []; };
+  const AV_TXT = { '1h': '1 h antes', '3h': '3 h antes', '1d': '1 día antes', '1s': '1 semana antes', '1m': '1 mes antes' };
+  const AV_U = { m: ['minuto', 'min'], h: ['h', 'h'], d: ['día', 'días'], s: ['semana', 'semanas'] };
+  const avTexto1 = c => typeof c === 'string' ? AV_TXT[c] || '' : c.n === 1 && c.u === 'd' && c.h ? `El día antes, a las ${c.h}` : `${c.n} ${AV_U[c.u][c.n === 1 ? 0 : 1]} antes${c.h ? `, a las ${c.h}` : ''}`;
+  const avTexto = l => !l || !l.length ? 'Ninguno' : l.map(avTexto1).join(' · ');
+  // the moments of a thing at `fecha` (an ISO with its hour, or AAAA-MM-DD: then at 09:00), one per «cuándo», in ms; Madrid's
+  // wall clock for days, weeks and the month (right across a change of hour)
+  const AV_SIN_HORA = '09:00';
+  function avMomentos(fecha, cuando) {
+    const day = localDay(fecha); if (!day) return [];
+    const time = dOnly(fecha) ? AV_SIN_HORA : localTime(fecha), base = Date.parse(madridISO(day, time));
+    return (cuando || []).map(c => {
+      if (c === '1h' || c === '3h') return base - (c === '1h' ? 1 : 3) * 36e5;
+      if (c === '1d' || c === '1s') return Date.parse(madridISO(diaMas(day, c === '1d' ? -1 : -7), time));
+      if (c === '1m') { const m = addMonths(day.slice(0, 7), -1), fin = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate(); return Date.parse(madridISO(`${m}-${String(Math.min(+day.slice(8), fin)).padStart(2, '0')}`, time)); }
+      if (c.u === 'm' || c.u === 'h') return base - c.n * (c.u === 'm' ? 6e4 : 36e5);
+      return Date.parse(madridISO(diaMas(day, -c.n * (c.u === 's' ? 7 : 1)), c.h || time));
+    }).filter(Number.isFinite);
+  }
+  const avSha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const avFirma = async s => { const c = capFinal(s); return c ? (await avSha(String(c).replace(/\r\n/g, '\n').normalize('NFC').trim())).slice(0, 12) : ''; };
+  const AV_DSEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const avDia = d => `${AV_DSEM[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`;
+  // «Hoy 10:00», «Mañana», «Jue 3 dic · 10:00»: the thing's day seen from the moment the aviso arrives
+  const avCuando = (t, fecha) => { const dE = localDay(fecha), dA = madParts(t).day, h = dOnly(fecha) ? '' : localTime(fecha); const r = dE === dA ? 'Hoy' : dE === diaMas(dA, 1) ? 'Mañana' : avDia(dE); return h ? (r === 'Hoy' || r === 'Mañana' ? `${r} ${h}` : `${r} · ${h}`) : r; };
+  // The list for the server (contract §2): the avisos of the kinds on (or with their own) still to come, the automatic «reel», and the
+  // posts of the last 2 days and the next 40 (to name what Zernio and the client say and for the summary). A reading that fails
+  // throws: a list half read is never given (lesson 94).
+  async function avLista(t0 = ahora()) {
+    await avLeer(); if (avMal) throw new Error('no se pudieron leer los avisos');
+    await Promise.all([entLeer(), cobLeer(), campLeer()]);
+    if (entMal || campMal) throw new Error('no se pudo leer todo');
+    const A = avAjustes(), out = [], pubs = [], hoy = madParts(t0).day, max = t0 + 400 * 864e5;
+    const nomCli = id => ((CL.find(c => c.id === id) || {}).name) || id || '';
+    const poner = (ref, tipo, fecha, titulo, cuerpo, abrir) => {
+      for (const t of avMomentos(fecha, avEfectivo(ref, tipo))) if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); out.push({ k: ref + '|' + iso, t: iso, tipo, titulo: titulo(t).slice(0, 120), cuerpo: String(cuerpo || '').slice(0, 160), abrir }); }
+    };
+    const boards = ((await idbAll('boards')) || []).map(b => (S && b && b.key === S.key ? S : b))   // the open one as it is now, saved or not
+      .filter(b => b && b.key && b.client && !esContenido(b.client) && String(b.month || '') >= addMonths(hoy.slice(0, 7), -2));
+    for (const B of boards) {
+      const cli = nomCli(B.client);
+      for (const s of B.slots || []) {
+        if (!s || !s.id || !s.date || !localDay(s.date)) continue;
+        const e = estadoDe(s, B), nom = String(s.name || 'Publicación'), d = localDay(s.date);
+        if (e === 'cancelado') continue;
+        if (d >= diaMas(hoy, -2) && d <= diaMas(hoy, 40) && pubs.length < 1000) pubs.push({ tablero: B.key, id: s.id, pid: (await avSha(B.client + '|' + s.id)).slice(0, 16), t: new Date(dOnly(s.date) ? Date.parse(madridISO(d, AV_SIN_HORA)) : ts(s.date)).toISOString(), cliente: cli, nombre: nom, tipo: s.type || '', estado: e, firma: await avFirma(s) });
+        if (e === 'publicado') continue;
+        poner(`pub|${B.key}|${s.id}`, 'pub', s.date, t => `${avCuando(t, s.date)} · ${nom}`, cli, `pub/${B.key}/${s.id}`);
+        if (A.auto.reel && isReel(s.type) && !dOnly(s.date)) { const t = ts(s.date); if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); out.push({ k: `reel|${B.key}|${s.id}|${iso}`, t: iso, tipo: 'reel', titulo: `Reel para publicar: ${nom}`.slice(0, 120), cuerpo: `${cli} · ahora`, abrir: `pub/${B.key}/${s.id}` }); } }
+      }
+      for (const h of hsDe(B) || []) if (h && h.id && h.date && !h.cancelada) poner(`his|${B.key}|${h.id}`, 'his', h.date, t => `${avCuando(t, h.date)} · Historia${h.name ? ': ' + h.name : ''}`, cli, `his/${B.key}/${h.id}`);
+    }
+    for (const r of ((await idbAll('tareas')) || [])) {
+      if (!r || !r.id || !cobDia(r.fecha) || (r.tipo !== 'sesion' && r.tipo !== 'tarea') || (r.tipo === 'tarea' && r.hecha)) continue;
+      const fecha = avHora(r.hora) ? madridISO(r.fecha, r.hora) : r.fecha, clis = [...new Set([].concat(r.clientes || [], r.cliente || []))].filter(Boolean).map(nomCli).join(' · ');
+      const txt = String(r.txt || (r.tipo === 'sesion' ? 'Sesión' : 'Tarea')).split('\n')[0];
+      poner('tar|' + r.id, r.tipo === 'sesion' ? 'ses' : 'tar', fecha, t => `${avCuando(t, fecha)} · ${txt}`, clis, r.tipo === 'sesion' ? `ses/${r.id}` : 'tareas');
+    }
+    for (const r of (ENT ? ENT.values() : [])) if (r && !r.borrado && cobDia(r.fecha) && !cobDia(r.entregada)) poner('ent|' + r.id, 'ent', r.fecha, t => `${avCuando(t, r.fecha)} · Entrega${r.que ? ': ' + r.que : ''}`, nomCli(r.cliente), `cli/${r.cliente}`);
+    for (const c of (CAMP ? CAMP.values() : [])) {
+      if (!c || c.borrado) continue;
+      for (const x of [...(c.hitos || []), ...(c.entregables || []).filter(e => e.estado !== 'hecho' && e.estado !== 'no')]) { const f = campFecha(c, x); if (f && x.id) poner(`cmp|${c.id}|${x.id}`, 'cmp', f, t => `${avCuando(t, f)} · ${c.nombre || 'Campaña'}: ${x.nombre || ''}`, nomCli(c.cliente), `cmp/${c.id}`); }
+    }
+    for (const r of (COB ? COB.values() : [])) if (r && !r.borrado && cobDia(r.vence) && !cobDia(r.cobrada)) poner('cob|' + r.id, 'cob', r.vence, t => `Vence ${avCuando(t, r.vence).toLowerCase()} · ${r.factura ? 'Factura ' + r.factura : r.concepto || 'Factura'}`, `${nomCli(r.cliente)}${Number.isFinite(+r.importe) && +r.importe ? ` · ${(+r.importe).toLocaleString('es-ES')} €` : ''}`, 'clientes');
+    out.sort((a, b) => a.t.localeCompare(b.t) || a.k.localeCompare(b.k));
+    const avisos = out.slice(0, 2000), huella = await avSha(JSON.stringify([A.auto, avisos, pubs]));
+    return { v: 1, huella, hecha: new Date(t0).toISOString(), tz: TZ, auto: A.auto, avisos, pubs };
+  }
+  // Up to the server: a while after the Mesa writes (only one that writes: the Mac with the Mesa; the iPhone inside its operation)
+  let avTimer = null, avSubida = '', avCola = Promise.resolve();
+  function avTocado() { if (!NUBE.activa || !NUBE.avisosPoner || MOVIL) return; clearTimeout(avTimer); avTimer = setTimeout(() => { avSubir().catch(() => null); }, 8000); }
+  function avSubir(o = {}) {
+    return (avCola = avCola.then(async () => {
+      if (!NUBE.activa || !NUBE.avisosPoner) return { error: 'sin nube' };
+      if (locked && !(MOVIL && movilTurno)) return { error: 'sin turno' };
+      let L; try { L = await avLista(); } catch (e) { return { error: 'no se pudo leer' }; }
+      if (!o.forzar && L.huella === avSubida) return { ok: true, igual: true };
+      const r = await NUBE.avisosPoner(L);
+      if (r && r.ok) avSubida = L.huella;
+      return r || { error: 'sin respuesta' };
+    }, () => ({ error: 'no se pudo' })));
+  }
+  // What Zernio said of a post (D-472): read from the server (the cloud), one per post of the Mesa, the newest. Applies to the post
+  // only while it is still at the hour that failed and it wasn't marked Programada again after the failure.
+  let ZF = new Map(), zfDesde = null, zfLeido = 0, zfLeyendo = null;
+  const AV_ZCAT = { auth_expired: 'la cuenta pidió volver a conectarse', user_content: 'Instagram no aceptó el contenido', platform_rate_limit: 'Instagram pidió esperar', quota_exhausted: 'se acabó el cupo de Zernio', platform_rejected: 'Instagram la rechazó', account_issue: 'problema con la cuenta' };
+  const zfTexto = e => e ? `Zernio: ${e.evento === 'post.partial' ? 'salió a medias' : 'no se publicó'} · ${AV_ZCAT[e.categoria] || 'Zernio no dijo por qué'}` : '';
+  function zfLeer() {
+    if (!NUBE.activa || !NUBE.zernioEventos) return Promise.resolve(false);
+    if (zfLeyendo) return zfLeyendo;
+    return (zfLeyendo = (async () => {
+      try {
+        const r = await NUBE.zernioEventos(zfDesde);
+        if (!r || !r.ok || !Array.isArray(r.eventos)) return false;   // not read: nothing changes (lesson 94)
+        let hay = false;
+        for (const e of r.eventos) {
+          if (!e || typeof e.mesa !== 'string' || !/^post\.(failed|partial)$/.test(e.evento || '')) continue;
+          const v = ZF.get(e.mesa); if (!v || String(e.hora) > String(v.hora)) { ZF.set(e.mesa, e); hay = true; }
+          if (!zfDesde || String(e.hora) > zfDesde) zfDesde = String(e.hora);
+        }
+        zfLeido = Date.now();
+        if (hay) avAvisar(false);
+        return hay;
+      } catch (e) { return false; } finally { zfLeyendo = null; }
+    })());
+  }
+  const zFallo = (s, B = S) => {
+    const e = s && B && ZF.get(B.key + '|' + s.id); if (!e) return null;
+    if (e.programada && s.date && !dOnly(s.date) && Math.abs(Date.parse(e.programada) - ts(s.date)) > 60e3) return null;   // moved since: not this one
+    const p = s.estado && s.estado.prog; if (p && Date.parse(e.hora) < Date.parse(p)) return null;   // programmed again after it
+    return e;
+  };
+  // the iPhone's operations of the avisos (D-474), in their own queue (mesa-movil-ops6): a kind, an automatic one, a thing's own
+  async function avPonerRec(id, fn) {
+    await avLeer();
+    let out = null;
+    await tx('avisos', 'readwrite', st => { const g = st.get(id); g.onsuccess = () => { const n = fn(g.result || null); if (n) { n.at = cobAt(g.result && g.result.at); st.put(n, id); out = n; } }; });
+    avGen++; if (out && AVS) AVS.set(id, out); avAvisar(true);
+    return out;
+  }
+  const avAjRec = g => ({ id: 'ajustes', auto: { ...((g && g.auto) || {}) }, tipos: JSON.parse(JSON.stringify((g && g.tipos) || {})) });
+  function avTipo(k, o = {}) {
+    if (!AV_TIPOS.includes(k)) return Promise.resolve({ error: 'tipo no válido' });
+    if (o.cuando != null && !avCuandoOk(o.cuando)) return Promise.resolve({ error: 'cuándo no válido' });
+    if (locked && !(MOVIL && movilTurno)) return Promise.resolve({ error: 'sin turno' });
+    return avPonerRec('ajustes', g => { const n = avAjRec(g), t = n.tipos[k] || {}; n.tipos[k] = { on: o.on == null ? t.on === true : !!o.on, ...(o.cuando != null ? { cuando: avNorm(o.cuando) } : t.cuando ? { cuando: t.cuando } : {}) }; return n; }).then(r => r ? { ok: true } : { error: 'no se pudo guardar' }, () => ({ error: locked ? 'sin turno' : 'no se pudo guardar' }));
+  }
+  function avAuto(k, on) {
+    if (!AV_AUTO.includes(k)) return Promise.resolve({ error: 'aviso no válido' });
+    if (locked && !(MOVIL && movilTurno)) return Promise.resolve({ error: 'sin turno' });
+    return avPonerRec('ajustes', g => { const n = avAjRec(g); n.auto[k] = !!on; return n; }).then(r => r ? { ok: true } : { error: 'no se pudo guardar' }, () => ({ error: locked ? 'sin turno' : 'no se pudo guardar' }));
+  }
+  function avCosa(ref, cuando) {   // cuando: a list (its own; [] = «Ninguno») or null (back to «como su tipo»)
+    if (!avRef(ref)) return Promise.resolve({ error: 'cosa no válida' });
+    if (cuando != null && !avCuandoOk(cuando)) return Promise.resolve({ error: 'cuándo no válido' });
+    if (locked && !(MOVIL && movilTurno)) return Promise.resolve({ error: 'sin turno' });
+    const id = 'c|' + ref;
+    return avPonerRec(id, g => cuando == null ? (g && !g.borrado ? { id, ref, borrado: true } : null) : { id, ref, cuando: avNorm(cuando) }).then(() => ({ ok: true }), () => ({ error: locked ? 'sin turno' : 'no se pudo guardar' }));
+  }
+  // what the iPhone shows of each, read without writing
+  async function avisoVisto(op) {
+    try { await avLeer(); } catch (e) { return { error: 'no se pudo leer' }; }
+    if (avMal) return { error: 'no se pudo leer' };
+    const A = avAjustes();
+    if (op.campo === 'avisoTipo') return A.tipos[op.slot] ? { v: A.tipos[op.slot] } : { error: 'tipo no válido' };
+    if (op.campo === 'avisoAuto') return op.slot in A.auto ? { v: { on: A.auto[op.slot] } } : { error: 'aviso no válido' };
+    return avRef(op.slot) ? { v: { cuando: avPropio(op.slot) } } : { error: 'cosa no válida' };
+  }
+  async function avisoOperar(op) {
+    const v = op.valor || {};
+    const r = op.campo === 'avisoTipo' ? await avTipo(op.slot, v) : op.campo === 'avisoAuto' ? await avAuto(op.slot, v.on) : await avCosa(op.slot, v.cuando === undefined ? null : v.cuando);
+    if (!r || !r.ok) return r || { error: 'no se pudo guardar' };
+    await avSubir();   // with the Mesa still taken (the list goes up only from a Mesa that writes)
+    return { ok: true, avisos: [] };
+  }
+
+  // This iPhone's subscription (D-474): the key comes first (read before the tap: asking for permission must be the tap's own
+  // first wait), then the permission, the subscription and its row on the server. Declarative Web Push (iOS 18.4, no service worker)
+  const avB64 = t => { const s = atob(String(t).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(t).length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+  let avClave = null;
+  const avPM = () => (typeof window !== 'undefined' && window.pushManager && typeof window.pushManager.subscribe === 'function') ? window.pushManager : null;
+  async function avAparatoEstado() {
+    const pm = avPM(), perm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+    if (!pm) return { puede: false, permiso: perm, suscrito: false };
+    let sub = null; try { sub = await pm.getSubscription(); } catch (e) { /* */ }
+    return { puede: true, permiso: perm, suscrito: !!sub, endpoint: sub ? sub.endpoint : '' };
+  }
+  async function avAparatoClave() {
+    if (avClave) return { ok: true, clave: avClave };
+    if (!NUBE.activa || !NUBE.avisosClave) return { error: 'sin nube' };
+    const r = await NUBE.avisosClave(); if (r && r.ok && typeof r.clave === 'string' && r.clave) { avClave = r.clave; return { ok: true, clave: avClave }; }
+    return { error: 'sin clave' };
+  }
+  async function avAparatoEncender() {   // call it from the tap itself, with the key already read
+    const pm = avPM(); if (!pm) return { error: 'no se puede' };
+    if (!avClave) return { error: 'sin clave' };
+    try { if (typeof Notification !== 'undefined' && Notification.permission === 'default' && Notification.requestPermission) await Notification.requestPermission(); } catch (e) { /* subscribe asks too */ }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return { error: 'sin permiso' };
+    let sub; try { sub = (await pm.getSubscription()) || await pm.subscribe({ userVisibleOnly: true, applicationServerKey: avB64(avClave) }); } catch (e) { return { error: e && e.name === 'NotAllowedError' ? 'sin permiso' : 'no se pudo' }; }
+    const j = sub && sub.toJSON ? sub.toJSON() : {}; if (!j.endpoint || !j.keys) return { error: 'no se pudo' };
+    const r = await NUBE.avisosAparato({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, quitar: false });
+    return r && r.ok ? { ok: true, endpoint: j.endpoint } : { error: 'no se pudo guardar' };
+  }
+  async function avAparatoApagar() {
+    const pm = avPM(); let sub = null; try { sub = pm && await pm.getSubscription(); } catch (e) { /* */ }
+    const ep = sub ? sub.endpoint : '';
+    if (ep && NUBE.avisosAparato) { const r = await NUBE.avisosAparato({ endpoint: ep, quitar: true }); if (!r || !r.ok) return { error: 'no se pudo' }; }
+    try { if (sub) await sub.unsubscribe(); } catch (e) { /* the server no longer sends to it */ }
+    return { ok: true };
+  }
+  async function avAparatoProbar() {
+    const e = await avAparatoEstado(); if (!e.suscrito) return { error: 'sin aparato' };
+    const r = NUBE.avisosProbar ? await NUBE.avisosProbar(e.endpoint) : null;
+    return r && r.ok ? { ok: true } : { error: 'no se pudo' };
+  }
+  M.avisos = {
+    ajustes: avAjustes, propio: avPropio, efectivo: avEfectivo, texto: avTexto, texto1: avTexto1, momentos: avMomentos, cuando: avCuando,
+    leer: () => avLeer(true), tipo: avTipo, auto: avAuto, cosa: avCosa, lista: avLista, subir: avSubir,
+    fallo: (key, id) => { const B = key === (S && S.key) ? S : { key }; const s = key === (S && S.key) ? S.slots.find(x => x.id === id) : null; return s ? zFallo(s, B) : ZF.get(key + '|' + id) || null; },
+    falloTexto: zfTexto, leerFallos: zfLeer,
+    aparato: { estado: avAparatoEstado, clave: avAparatoClave, encender: avAparatoEncender, apagar: avAparatoApagar, probar: avAparatoProbar },
+    TIPOS: AV_TIPOS, AUTO: AV_AUTO, FIJAS: AV_FIJAS, SERIE: AV_SERIE, SIN_HORA: AV_SIN_HORA,
+  };
+
   // ---------- the month's why and how the month before went (D-238) ----------
   // 'meses', one record per client and month, key 'cliente|AAAA-MM': {cliente, mes, porque, resumen, at}. porque = {partes:
   // [{t, x}]}, 1 to 6 paragraphs with their label, plain text; resumen = {cifras: {alcance, interacciones, guardados,
@@ -8883,7 +9187,7 @@ ${TK_FUENTES}
       return {
         id: s.id, nombre: s.name, nombreBase: sinMes(s.name), nombreMes: s.name != null && String(s.name) !== sinMes(s.name) ? String(s.name).slice(sinMes(s.name).length + 1) : '', corto: shortLabel(s.name, s.type), tipo: { k: s.type, txt: isReel(s.type) ? s.type : tp.txt, ico: tp.ico, reel: isReel(s.type) },
         fecha: fecha(s.date), mes: mesDe(s, S), estado: { k: e, txt: estTxt(e), ico: estIco(e, ' aria-hidden="true"') },
-        tocaria: publicaSola(s, t) ? 'publicado' : null, vencida: vencida(s, t), motivo: motivoDe(s), retrasada: retrasada(s),
+        tocaria: publicaSola(s, t) ? 'publicado' : null, vencida: vencida(s, t), zernio: zfTexto(zFallo(s)), motivo: motivoDe(s), retrasada: retrasada(s),
         publicada: e === 'publicado', programada: e === 'programado', fotos: publishList(s).slice(), portada: publishList(s)[0] || null,
         // each photo as it is published (its crop, from 0 to 1 of the photo, and its proportion): the phone draws exactly that
         recortes: publishList(s).map(fid => { const f = dims(fid), r = postRect(fid, s); return f.w && f.h ? { x: r.x / f.w, y: r.y / f.h, w: r.w / f.w, h: r.h / f.h, ratio: r.w / r.h } : null; }),
@@ -9171,7 +9475,7 @@ ${TK_FUENTES}
     }
     return { ok: true, avisos: [txt] };
   }
-  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar] };
+  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar], avisoTipo: [avisoVisto, avisoOperar], avisoAuto: [avisoVisto, avisoOperar], avisoCosa: [avisoVisto, avisoOperar] };   // D-474: the avisos
   async function valorAsync(op) {
     if (op && NUEVAS6[op.campo]) return NUEVAS6[op.campo][0](op);   // lot 6 (D-423 to D-426)
     if (op && op.campo === 'campEnt') return campEntVisto(op);   // a campaign's deliverable done or not (D-394)
@@ -9223,7 +9527,9 @@ ${TK_FUENTES}
     BASE_IDB.set(B.key, now);
     return cambia.length + hs.length;
   }
-  async function operarMovil(op) {
+  // every change of the iPhone (D-471): the list of avisos up too, with the Mesa still taken
+  async function operarMovil(op) { const r = await operarMovil0(op); if (r && r.ok && NUBE.activa && !(op && /^aviso[A-Z]/.test(op.campo || ''))) await avSubir().catch(() => null); return r; }
+  async function operarMovil0(op) {
     if (!MOVIL) return { error: 'solo en el móvil' };
     if (locked) return { error: 'sin turno' };
     if (op && op.campo === 'campEnt') return campEntOperar(op);   // D-394
@@ -9859,9 +10165,11 @@ ${TK_FUENTES}
           es.push({ ...e, fotos: fs });
         }
         campanas.push({ ...c, entregables: es });
-      }   // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":30,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
-        + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
+      }
+      const avisos = ((await idbAll('avisos')) || []).filter(r => r && typeof r.id === 'string');   // D-471: the avisos, never per client
+      // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
+      const parts = ['{"format":"mesa-feed","v":31,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+        + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"avisos":' + JSON.stringify(avisos) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
         setBusy('imp', `Exportando ${++n}/${ids.length} fotos…`);
@@ -9939,7 +10247,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].includes(d.v)) return +d.v > 30 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31].includes(d.v)) return +d.v > 31 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -9972,6 +10280,7 @@ ${TK_FUENTES}
     if (d.entregas != null && (!Array.isArray(d.entregas) || d.entregas.some(r => !entValida(r)))) return bad;
     // v28: the campaigns (a tombstone, its id, client and date) and a payment's campaign (D-391)
     if (d.campanas != null && (!Array.isArray(d.campanas) || d.campanas.some(r => !campValida(r)))) return bad;
+    if (d.avisos != null && (!Array.isArray(d.avisos) || d.avisos.some(r => !avValida(r)))) return bad;   // D-471
     if (d.cobros != null && d.cobros.some(r => r && r.campana != null && typeof r.campana !== 'string')) return bad;
     // v21: the agreements and the packages (a tombstone, its id and date), D-305 to D-307
     if (d.acuerdos != null && (!Array.isArray(d.acuerdos) || d.acuerdos.some(r => !acuRecValido(r)))) return bad;
@@ -10031,6 +10340,8 @@ ${TK_FUENTES}
     P.entPut = (d.entregas || []).map(r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() })).filter(r => !entAqui[r.id] || String(r.at) > String(entAqui[r.id].at || ''));
     const campAqui = Object.fromEntries(((await idbAll('campanas').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));   // D-391: the newest wins, its tombstone too
     P.campPut = (d.campanas || []).map(r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() })).filter(r => !campAqui[r.id] || String(r.at) > String(campAqui[r.id].at || ''));
+    const avAqui = Object.fromEntries(((await idbAll('avisos').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));   // D-471: the newest wins, its tombstone too
+    P.avPut = (d.avisos || []).map(r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() })).filter(r => !avAqui[r.id] || String(r.at) > String(avAqui[r.id].at || ''));
     // the agreements and the packages (D-305, D-307): one new here, or changed later on the other Mac (a tombstone too)
     const acuAqui = Object.fromEntries(((await idbAll('acuerdos').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));
     const paqAqui = Object.fromEntries(((await idbAll('paquetes').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));
@@ -10117,7 +10428,7 @@ ${TK_FUENTES}
       }
       C.hay = !!(C.fotos || C.miniaturas || C.sesion || C.pdf || C.mejoran || C.carpetas);
     }
-    P.nothing = !P.put.length && !P.newClients.length && !P.newFiles.length && !P.newPast.length && !P.kitUpd.length && !P.libUpd.length && !P.fotoUpd.length && !P.capKeep.length && !P.trayAdd && !P.ubPut.length && !P.ubLista.length && !P.perLista.length && !P.tarPut.length && !P.cuotaUpd.length && !P.cliCampos.length && !P.entPut.length && !P.acuPut.length && !P.paqPut.length && !P.cobPut.length && !P.pdfPut.length && !P.mesPut.length && !P.estPut.length && !P.envPut.length && !P.campPut.length && !(P.copia && P.copia.hay);
+    P.nothing = !P.put.length && !P.newClients.length && !P.newFiles.length && !P.newPast.length && !P.kitUpd.length && !P.libUpd.length && !P.fotoUpd.length && !P.capKeep.length && !P.trayAdd && !P.ubPut.length && !P.ubLista.length && !P.perLista.length && !P.tarPut.length && !P.cuotaUpd.length && !P.cliCampos.length && !P.entPut.length && !P.acuPut.length && !P.paqPut.length && !P.cobPut.length && !P.pdfPut.length && !P.mesPut.length && !P.estPut.length && !P.envPut.length && !P.campPut.length && !P.avPut.length && !(P.copia && P.copia.hay);
     return P;
   }
   // «Exportar todo»'s copy (D-249): the photos here that an import reduced to 1080 px and whose full one the copy brings
@@ -10227,6 +10538,7 @@ ${TK_FUENTES}
       P.cliCampos && P.cliCampos.length && nOf(new Set(P.cliCampos.map(x => x.id)).size, 'cliente con sus datos al día', 'clientes con sus datos al día'),
       P.entPut && P.entPut.length && nOf(P.entPut.length, 'entrega nueva o al día', 'entregas nuevas o al día'),
       P.campPut && P.campPut.length && nOf(P.campPut.length, 'campaña nueva o al día', 'campañas nuevas o al día'),
+      P.avPut && P.avPut.length && nOf(P.avPut.length, 'aviso al día', 'avisos al día'),
       P.acuPut && P.acuPut.length && nOf(P.acuPut.length, 'acuerdo nuevo o al día', 'acuerdos nuevos o al día'),
       P.paqPut && P.paqPut.length && nOf(P.paqPut.length, 'paquete nuevo o al día', 'paquetes nuevos o al día'),
       P.estPut && P.estPut.length && nOf(P.estPut.length, 'cliente con su estilo al día', 'clientes con su estilo al día'),
@@ -10482,6 +10794,7 @@ ${TK_FUENTES}
       for (const x of P.cliCampos || []) await editarCliente(x.id, o => { const n = { ...o, [x.kAt]: x.at }; if (x.v == null || x.v === '') delete n[x.k]; else n[x.k] = x.v; return n; });   // D-289, D-290, D-292
       if (Object.keys(gotCamp).length) await tx('tfotos', 'readwrite', st => Object.values(gotCamp).forEach(f => st.put(f, f.id)));   // D-391: first the photos, then their campaigns
       if ((P.campPut || []).length) { await tx('campanas', 'readwrite', st => P.campPut.forEach(r => st.put(r.borrado ? { id: r.id, cliente: r.cliente, borrado: true, at: r.at } : { ...campLimpia(r), at: r.at }, r.id))); res.campanas = P.campPut.length; }
+      if ((P.avPut || []).length) { await tx('avisos', 'readwrite', st => P.avPut.forEach(r => st.put({ ...avLimpia(r), at: r.at }, r.id))); res.avisos = P.avPut.length; }   // D-471
       if ((P.entPut || []).length) { await tx('entregas', 'readwrite', st => P.entPut.forEach(r => st.put(r.borrado ? { id: r.id, cliente: r.cliente, borrado: true, at: r.at } : entLimpia(r), r.id))); res.entregas = P.entPut.length; }   // D-290
       for (const c of P.perLista || []) await editarCliente(c.id, o => ({ ...o, personas: c.personas.map(x => ({ usuario: perNorm(x.usuario), colaborador: !!x.colaborador })).filter(x => PER_RE.test(x.usuario)), personasAt: c.personasAt }));   // D-130
       for (const c of P.fotoUpd || []) {
@@ -10512,6 +10825,7 @@ ${TK_FUENTES}
       await reopen();
       if (d.copia || (P.cobPut || []).length || (P.cuotaUpd || []).length || (P.pdfPut || []).length || (P.acuPut || []).length || (P.paqPut || []).length) { await cobLeer(true); await cobPdfBarrer(); cobAvisar(true); }
       if (d.copia || (P.campPut || []).length) { await campLeer(true); campAvisar(true); }   // D-391: here and the other tabs
+      if (d.copia || (P.avPut || []).length) { await avLeer(true); avAvisar(true); }   // D-471
       if (d.copia || (P.entPut || []).length) { await entLeer(true); entAvisar(true); }   // D-290: here and the other tabs
       if ((P.cliCampos || []).length) { await loadClients(); render(); }   // D-232: here and the other tabs (a copy wrote them as they were, D-249)
       if (d.copia || (P.mesPut || []).length) { await mesLeer(true); mesAvisar(true); }   // D-238: here and the other tabs
@@ -11087,7 +11401,7 @@ ${TK_FUENTES}
     },
     // «Exportar todo» and its import (copia.js, D-249): the stores, one read of all of them, and the lock of export / import
     xfer: {
-      IDB: IDB_V, ALMACENES, NO_VIAJAN: [DIARIO, NUBE_ST], estRecValido, envRecValido, tx, boardClient, refsTodo, kitRef, enCarpetas, carpetasBien, acuRecValido, paqRecValido, campValida,
+      IDB: IDB_V, ALMACENES, NO_VIAJAN: [DIARIO, NUBE_ST], estRecValido, envRecValido, tx, boardClient, refsTodo, kitRef, enCarpetas, carpetasBien, acuRecValido, paqRecValido, campValida, avValida, avLimpia,
       // a board as it is (a newer copy a reload left in localStorage, without the tray and folders, which live in 'bandejas')
       newest: (k, b) => { const n = newest(k, b); if (n === b) return b; const { tray, carpetas, ...c } = n; return JSON.parse(JSON.stringify(c)); },
       empezar: tipo => locked ? 'La mesa está abierta en otra pestaña: pulsa «Usar aquí» antes.' : xferRun ? 'Espera: ya se está exportando o importando la mesa.'
@@ -11123,7 +11437,7 @@ ${TK_FUENTES}
     getBlob, makeThumb, loadThumbs, idbGet, idbPut, idbDel, idbAll, editarCliente, esperar, estilo, soltarArchivo, aBandeja, thumbFromBitmap, refsTodo, cssq, lsGet, lsSet, addMonths, utc, newId, deleteIfUnused, loadClients, FONT, FMT_LABEL,
     dName, delList, sweepDesigns, switching: () => switching > 0, setBusy, histAmend, histMarca, histJuntar, clearToasts, igPieces, dibujoHecho, dibujoEspera,
     // for the calendar (calendario.js, mesa ≥ 3.32)
-    ESTADOS, estadoDe, pastList, boardMonths, curCd, cycleStart, cycleEnd, cycleOfDay, localDay, localTime, dOnly, fmtDate, shortLabel,
+    ESTADOS, estadoDe, zFallo, pastList, boardMonths, curCd, cycleStart, cycleEnd, cycleOfDay, localDay, localTime, dOnly, fmtDate, shortLabel,
     dateChg, nameChg, typeChg, listaY, sharedWith, envDe, cambiosWeb, webFirma, webFecha, TIPO_WEB, envPoner, estLeer, estDe, igCaption, estRecValido, envRecValido, pnotHTML, MONTHS, hoy: () => madParts(ahora()).day, openIG, openPast, withPrev, setDate, madridISO, estIco, cambiosIco, motivoDe,   // the marks (D-081, mesa ≥ 3.66)
     PASOS, pasoDe, noteOf,   // the month's step bar (D-084, mesa ≥ 3.68)
     mesDe, pasosDe, rangeLabel,   // one step per month (D-119, mesa ≥ 3.91)
@@ -11155,6 +11469,8 @@ ${TK_FUENTES}
     // forget every thumbnail made (its blob: URL) and read: as a page just loaded (the feed's photos when seen, pieza 3a)
     olvidarMinis: () => { for (const id of Object.keys(M.files)) { const f = M.files[id], u = URLS_MINI.get(f); if (u && u !== HUECO_U && /^blob:/.test(u)) URL.revokeObjectURL(u); delete M.files[id]; delete M.thumbBlobs[id]; } memSoltar(); },
     entBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); entGen++; await tx('entregas', 'readwrite', st => st.clear()); ENT = new Map(); entAvisar(false); },   // D-290
+    avBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); avGen++; await tx('avisos', 'readwrite', st => st.clear()); AVS = new Map(); avAvisar(false); },   // D-471
+    zfPoner: l => { ZF = new Map((l || []).map(e => [e.mesa, e])); },   // the battery: what Zernio said, without the server (D-472)
     campBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); campGen++; await tx('campanas', 'readwrite', st => st.clear()); CAMP = new Map(); campAvisar(false); },   // D-391
     estBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); estGen++; await tx(['estilos', 'enviados'], 'readwrite', o => { o.estilos.clear(); o.enviados.clear(); }); EST = new Map(); ENV = new Map(); estAvisar(false); },   // the battery's: the styles and what went to the web (D-355, D-356)
     mesBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); mesGen++; await tx('meses', 'readwrite', st => st.clear()); MES = new Map(); mesAvisar(false); },   // the battery's months (D-238)

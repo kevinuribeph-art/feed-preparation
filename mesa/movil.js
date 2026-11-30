@@ -573,7 +573,7 @@
 #movil .campo:disabled .v{color:var(--mute)}
 #movil .campo:disabled .chev{opacity:0}
 #movil .campo .por{display:block;font-size:13px;color:var(--mute);font-weight:400}
-#movil .campo .v.dos{display:block;white-space:normal}   /* un valor con su nota debajo (la fecha y «Ya está publicada…» o «Termina el…»): dos líneas, a la izquierda (D-452) */
+#movil .campo .v.dos{display:block;white-space:normal}#movil .campo:has(.v.dos){padding-top:8px;padding-bottom:8px}   /* un valor con su nota debajo (la fecha y «Ya está publicada…» o «Termina el…»): dos líneas, a la izquierda (D-452) */
 #movil .campo.pl .v.vista{white-space:nowrap}
 #movil .campo.pl.abierto{align-items:flex-start;padding-top:15px;padding-bottom:15px}
 #movil .campo.pl.abierto .v.vista{white-space:pre-line;overflow:visible;text-overflow:clip;color:var(--ink-2);display:block}
@@ -682,8 +682,10 @@
 #movil .hoja textarea[data-ed="detalles"]{max-height:40vh;overflow-y:auto}
 #movil .ty.ses{background:var(--ty-ses);color:var(--ty-ses-ink)}
 #movil .mv-sap-b .oj{color:var(--mute)}
-#movil .mv-sap-h.con-ed{position:relative;padding-right:28px}   /* «Editar» a la izquierda de la flecha, en la fila del título (D-451) */
-#movil .mv-sap-h.con-ed .mv-sap-b .chev{position:absolute;right:6px;top:50%;margin:-10px 0 0}
+#movil .mv-sap-h.con-ed{position:relative;padding-right:44px}   /* «Editar» a la izquierda de la flecha, en la fila del título (D-451) */
+#movil .mv-sap-h.con-ed .mv-sap-b .chev{position:absolute;right:0;top:50%;box-sizing:content-box;padding:12px 6px 12px 18px;margin:-22px 0 0}   /* the arrow where it always is, with its 44 px to fold */
+#movil .mv-sap-h.con-ed .mv-sap-b .chev{transform:none}#movil .mv-sap-h.con-ed .mv-sap-b .chev svg{transform:rotate(180deg)}   /* open: only its icon turns, its box stays where it is */
+#movil .mv-sap-h.con-ed .mv-sap-e{padding-right:6px}
 #movil .mv-mk{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;margin:3px 2px 0 4px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--on-acc)}
 #movil .mv-mk.on{background:var(--acc);box-shadow:none}#movil .mv-mk svg{width:11px;height:11px}
 #movil .mv-scl .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2164,7 +2166,7 @@
       const ab = SES.abiertos.has(a.id), n = a.cuenta ? (a.cuenta.hechas == null ? a.cuenta.n : a.tipo === 'preguntas' ? `${a.cuenta.hechas} de ${a.cuenta.n}` : `${a.cuenta.hechas}/${a.cuenta.n}`) : '';
       const tx = a.tipo === 'texto', top = sesCurso('sesTexto', o => o.ap === a.id);
       let cuerpo = '';
-      if (ab && tx) { const t = top ? top.valor.texto : a.texto; cuerpo = t.trim() ? `<div class="txt mv-stx">${E_HTML(t)}</div>` : `<p class="solo-mac" style="margin:0 var(--pad)">Vacío.</p>`; }
+      if (ab && tx) { const t = top ? top.valor.texto : a.texto; cuerpo = (M.escritura && M.escritura.vacio ? !M.escritura.vacio(t) : t.trim()) ? `<div class="txt mv-stx">${E_HTML(t)}</div>` : `<p class="solo-mac" style="margin:0 var(--pad)">Vacío.</p>`; }
       if (ab && a.tipo === 'planos') cuerpo = a.pestanas.map(p => `<div class="mv-spl"><h3>${esc(p.nombre)} <span class="num">${p.items.length}</span></h3>${p.items.length ? `<div class="lista">${p.items.map(i => `<div class="tarea${i.hecho ? ' hecha' : ''}"><span class="mv-mk${i.hecho ? ' on' : ''}" role="img" aria-label="${i.hecho ? 'Hecho' : 'Sin hacer'}">${i.hecho ? ic('check', 3) : ''}</span><span class="tx"><span class="tt">${esc(i.titulo)}</span>${i.texto ? `<span class="tm">${esc(i.texto)}</span>` : ''}${i.fotos.length ? `<span class="mv-sref">${i.fotos.map(fid => fotoSes(fid, 56 * q(fid), q(fid))).join('')}</span>` : ''}</span></div>`).join('')}</div>` : '<p class="solo-mac" style="margin:0">Sin planos.</p>'}</div>`).join('');
       if (ab && a.tipo === 'mood') cuerpo = a.grupos.map(g => `<div class="mv-spl"><h3>${esc(g.nombre || 'Sin nombre')} <span class="num">${g.fotos.length}</span></h3><div class="mv-mood">${g.fotos.map(fid => fotoSes(fid, 180, q(fid))).join('')}</div></div>`).join('') || '<p class="solo-mac" style="margin:0 var(--pad)">Sin fotos.</p>';
       if (ab && a.tipo === 'preguntas') {   // D-383: each question with its answer below; its circle marks it, the answer is written in a sheet

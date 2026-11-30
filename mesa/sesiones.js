@@ -232,7 +232,8 @@
   const aspecto = (r, id) => { const f = (r.fotos || []).find(x => x.id === id); return f && f.w && f.h ? f.w / f.h : 1; };
   const hechos = (a, r) => {                   // «h/n» of a section: its checkboxes in the text, its shots done, its material
     const t = tipoDe(a);
-    if (t === 'texto') { const L = (P.ES() ? P.ES().lineas(a.texto || '') : []).filter(l => l.m && l.m.tipo === 'ca'); return L.length ? [L.filter(l => l.m.hecha).length, L.length] : null; }
+    // its checkboxes as read: not an empty «[]» at its end (D-451)
+    if (t === 'texto') { const E = P.ES(), L = (E ? (E.visibles || E.lineas)(a.texto || '') : []).filter(l => l.m && l.m.tipo === 'ca'); return L.length ? [L.filter(l => l.m.hecha).length, L.length] : null; }
     if (t === 'material') { const L = matDe(a, r).L; return L.length ? [L.filter(x => (a.material.hechos || []).includes(x.id)).length, L.length] : null; }
     if (t === 'mood') { const n = (a.grupos || []).reduce((s, g) => s + (g.fotos || []).length, 0); return n ? [null, n] : null; }
     if (t === 'preguntas') { const L = pqItems(a); return L.length ? [L.filter(i => i.hecha).length, L.length] : null; }
@@ -240,7 +241,7 @@
   };
   function cuenta(a, r) { const h = hechos(a, r); if (h && tipoDe(a) === 'preguntas') return S.vista ? '' : `<span class="pp-hj-n">${h[0]} de ${h[1]} respondidas</span>`; return h ? `<span class="pp-hj-n">${h[0] == null ? h[1] : h[0] + '/' + h[1]}</span>` : ''; }
   function texto(campo, txt, vacio) {          // a text with marks: read (its checkboxes are used, D-204); written on a double click
-    const vc = S.vista, h = (P.ES() ? P.ES().html(txt || '', { enlaces: true, casillas: vc ? 'vineta' : 'si' }) : P.esc(txt || ''));
+    const vc = S.vista, h = (P.ES() ? P.ES().html(txt || '', { enlaces: true, casillas: vc ? 'vineta' : 'si', cola: vc ? '' : 'hueco' }) : P.esc(txt || ''));
     return `<div class="pp-hj-tx${h ? '' : ' vacio'}" data-campo="${P.esc(campo)}">${h}</div>`;
   }
   function aph(a, r, extra) {                  // a section's head: handle, fold, its name and count, its eye and «⋯»

@@ -60,6 +60,7 @@
   };
   const ES = () => (M.escritura && M.escritura.html ? M.escritura : null);   // the quick writing (escritura.js, D-202); without it, plain text as before
   const leerTxt = (t, o) => { const E = ES(); return E ? E.html(t, o) : esc(t); };
+  const conTxt = t => { const E = ES(); return E && E.vacio ? !E.vacio(t) : !!String(t || '').trim(); };   // something to read (not only «2.», D-451)
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage off */ } };
   const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
@@ -1119,7 +1120,7 @@
   const botonesCard = (ojo = '', amp = true) => `<span class="pp-cbs">${ojo}${amp ? ampBtn() : ''}<button type="button" class="ibtn pp-cb pp-cx" data-pp="cerrar" title="Cerrar" aria-label="Cerrar">${ICO.x}</button></span>`;
   function htmlCard(r, ed) {
     const X = I(), ce = ed ? ' contenteditable="plaintext-only" spellcheck="true" role="textbox"' : '', amp = CARD && CARD.amplia ? ' amplia' : '';
-    if (r.tipo === 'nota') return `<div class="pp-card nota${ed ? ' ed' : ''}${amp}" role="dialog" aria-modal="true" aria-label="Nota" tabindex="-1">${botonesCard(ojoTN(r, 'pp-cb'))}<div class="pp-cn" data-pp="cn" data-id="${esc(r.id)}"${ce}${ed ? ' aria-multiline="true" aria-label="Nota"' : ''}>${ed ? esc(r.txt) : leerTxt(r.txt, { enlaces: true })}</div></div>`;
+    if (r.tipo === 'nota') return `<div class="pp-card nota${ed ? ' ed' : ''}${amp}" role="dialog" aria-modal="true" aria-label="Nota" tabindex="-1">${botonesCard(ojoTN(r, 'pp-cb'))}<div class="pp-cn" data-pp="cn" data-id="${esc(r.id)}"${ce}${ed ? ' aria-multiline="true" aria-label="Nota"' : ''}>${ed ? esc(r.txt) : leerTxt(r.txt, { enlaces: true, cola: 'hueco' })}</div></div>`;
     const venc = !r.hecha && r.fecha && r.fecha < X.hoy(), c = r.cliente ? cliDe(r.cliente) : null;
     const hor = r.fecha && /^\d{2}:\d{2}$/.test(r.hora || '') ? r.hora : '';   // its hour (D-384)
     const fecha = ed ? `<span class="pp-cmf"><input type="date" class="pp-cfecha" data-sin-fecha data-con-hora${hor ? ` data-hora="${esc(hor)}"` : ''} data-id="${esc(r.id)}" value="${esc(r.fecha || '')}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${hor ? '· ' + esc(hor) : ''}</span></span>`
@@ -1140,7 +1141,7 @@
   function detSub(r, ed) {
     const dt = String(r.detalles || ''), subs = r.subtareas || [], n = subs.length, h = subs.filter(x => x.hecha).length;
     const det = ed ? `<div class="pp-cd" data-pp="cd" data-id="${esc(r.id)}" contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Detalles" data-ph="Detalles">${esc(dt)}</div>`
-      : `<div class="pp-cd${dt.trim() ? '' : ' vacio'}">${dt.trim() ? leerTxt(dt, { enlaces: true }) : 'Detalles'}</div>`;
+      : `<div class="pp-cd${conTxt(dt) ? '' : ' vacio'}">${conTxt(dt) ? leerTxt(dt, { enlaces: true, cola: 'hueco' }) : 'Detalles'}</div>`;
     return det + `<div class="pp-cs"><div class="pp-csl">${subs.map(x => filaSub(r.id, x, ed)).join('')}</div>`
       + `<div class="pp-cspie"><button type="button" class="pp-cmas" data-pp="cmas">${ICO.mas}Subtarea</button>${n ? csh(h, n) : ''}</div></div>`;
   }

@@ -6,7 +6,7 @@
 // MESA.personal.tareas() read the same as before. The marks are drawn as they are written (L1: the browser's highlighted
 // ranges hide or grey them and a layer draws the bullet and the checkbox over them; without that API, the marks only in grey,
 // L2) and when read (html()). The «/» menu (M2) at the start of a line offers what is worth it in that field (D-201).
-//   M.escritura: version · activar(el, o) → ctl · rehacer(el) · html(txt, o) · alternar(txt, ln) · lineas(txt) · marca(linea) ·
+//   M.escritura: version · activar(el, o) → ctl · rehacer(el) · vacio(txt) · visibles(txt) · html(txt, o) · alternar(txt, ln) · lineas(txt) · marca(linea) ·
 //   fechaTxt(iso) · menuAbierto() · cerrarMenu()
 // If this file doesn't load, the fields work as before: plain text, the browser's keys.
 (function escrituraBoot() {
@@ -66,13 +66,19 @@
   }
   // a line at the end that says nothing: blank, or only a list's mark («2.», «-», «[]»; saved, its space is gone) (D-451)
   const FINVACIA = /^\s*(?:-|\d{1,3}\.|\[[ xX]?\])?\s*$/;
+  const visibles = txt => { const L = lineas(txt); let n = L.length; while (n && FINVACIA.test(L[n - 1].t)) n--; L.length = n; return L; };   // its lines as read
+  const vacio = txt => !visibles(txt).length;   // nothing to read: blank, or only empty list lines («2.»)
   // to read: one line each; the marks drawn over their own text (the same width as when written), the line's text hangs after
   // its mark. o.casillas: 'si' (a click marks them, data-ln), 'no' (drawn only: the small post-it), 'vineta' (as bullets: what
   // the client would see); o.enlaces: links that open (in another tab)
   function html(txt, o = {}) {
     const cas = o.casillas || 'si', L = lineas(txt);
-    while (L.length && FINVACIA.test(L[L.length - 1].t)) L.pop();   // at the end, a list line with nothing in it («2.»): not drawn (D-451)
-    if (!L.length || (L.length === 1 && !L[0].t)) return '';
+    let n = L.length; while (n && FINVACIA.test(L[n - 1].t)) n--;   // at the end, a list line with nothing in it («2.»): not drawn (D-451)
+    // o.cola 'hueco': what is read and then written in the same place (a card, a session's sheet) keeps that end's room, not drawn,
+    // so nothing moves going from reading to writing (D-213, D-451)
+    const cola = o.cola === 'hueco' && n < L.length ? '<div class="pp-el pp-ecola" aria-hidden="true"><br></div>'.repeat(L.length - n) : '';
+    L.length = n;
+    if (!L.length || (L.length === 1 && !L[0].t)) return '';   // nothing to read: empty, as it was (its «Vacío», its grey «Detalles»)
     return L.map((l, i) => {
       const p = l.m;
       if (l.se) return '<div class="pp-el se" role="separator"></div>';
@@ -84,7 +90,7 @@
       else mk = `<span class="pp-em ca${p.hecha ? ' on' : ''}"${cas === 'si' ? ` role="checkbox" aria-checked="${p.hecha}" tabindex="0" data-ln="${i}" aria-label="${p.hecha ? 'Hecha' : 'Sin hacer'}"` : ' aria-hidden="true"'}><span class="pp-emk">${esc(p.k)}</span> </span>`;
       const hecha = p.tipo === 'ca' && p.hecha && cas !== 'vineta';
       return `<div class="pp-el ${p.tipo}${hecha ? ' hecha' : ''}">${ind}${mk}<span class="pp-et">${rest ? conEnlaces(rest, o.enlaces) : '<br>'}</span></div>`;
-    }).join('');
+    }).join('') + cola;
   }
   // a checkbox marked or unmarked: «[] » ↔ «[x] » on line ln; null if that line has none
   function alternar(txt, ln) {
@@ -269,10 +275,14 @@
 
   // WebKit: a field that was read with a block per line and now holds its text (the same node, D-223) keeps an anonymous box in
   // which it never paints the highlights: the marks show, the numbers lose their terracotta (D-453). Its box made again once,
-  // before it is written in, with its scroll as it was; never while it has the focus (that would take it away)
+  // before it is written in: another display of the same size and back (never «none»: what scrolls around it would go to the
+  // top), with every scroll around it as it was; never while it has the focus
   function rehacer(el) {
-    if (!el || document.activeElement === el || el.firstElementChild) return;
-    const y = el.scrollTop, d = el.style.display; el.style.display = 'none'; void el.offsetHeight; el.style.display = d; if (y) el.scrollTop = y;
+    if (!el || !el.isConnected || document.activeElement === el || el.firstElementChild) return;
+    const sc = []; for (let x = el; x && x.nodeType === 1; x = x.parentElement) if (x.scrollTop || x.scrollLeft) sc.push([x, x.scrollTop, x.scrollLeft]);
+    const d = el.style.display; el.style.display = getComputedStyle(el).display === 'flow-root' ? 'block' : 'flow-root'; void el.offsetHeight;
+    el.style.display = d; void el.offsetHeight;
+    for (const [x, t, l] of sc) { if (x.scrollTop !== t) x.scrollTop = t; if (x.scrollLeft !== l) x.scrollLeft = l; }
   }
 
   // ---------- turning a field on ----------
@@ -791,7 +801,7 @@
   estilo();
 
   M.escritura = {
-    version: VERSION, activar, rehacer, html, alternar, lineas, marca, fechaTxt, urls, enCampo,
+    version: VERSION, activar, rehacer, vacio, visibles, html, alternar, lineas, marca, fechaTxt, urls, enCampo,
     menuAbierto: () => !!(MENU && MENU.menu && !MENU.menu.el.hidden),
     menuDe: el => !!(MENU && MENU.el === el && MENU.menu && !MENU.menu.el.hidden),
     cerrarMenu: () => cerrarMenu(),

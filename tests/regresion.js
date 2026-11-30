@@ -31247,6 +31247,8 @@
         ok(re.right <= rv.left + 0.5 && rv.left - re.right < 24, '«Editar» no queda a la izquierda de la flecha: ' + json([re.right, rv.left]));
         ok(rc.right - rv.right < 10 && Math.abs((rv.top + rv.height / 2) - (rh.top + rh.height / 2)) < 2, 'la flecha se movió de su sitio: ' + json([rc.right, rv.right]));
         ok(rh.right <= re.left + 0.5, 'el título se mete bajo «Editar»');
+        ok(rv.width >= 44 && rv.height >= 44, 'la flecha, con menos de 44 px de toque: ' + json([rv.width, rv.height]));
+        { const a = R(cab.querySelector('.chev svg')), b = R(W.document.querySelector('#movil [data-a="sesap"][data-ap="notas"] .chev svg')); ok(Math.abs(a.left - b.left) < 0.5 && Math.abs(a.width - b.width) < 0.5, 'la flecha con «Editar» no queda donde la de los demás apartados: ' + json([a.left, b.left])); }
         const tx = sec.querySelector('.mv-stx'); ok(tx && R(tx).top >= rc.bottom - 0.5 && R(tx).top - rc.bottom < 14, 'el texto no empieza justo debajo: ' + json([rc.bottom, tx && R(tx).top]));
         igual([...tx.querySelectorAll('.pp-el')].map(l => l.textContent.replace(/\s+/g, ' ').trim()), ['1. Pruebas:', '1. Probar con la luz de la mañana', '2. Probar con la luz de la tarde'], 'la línea «2.» vacía del final se dibuja');
         const en = W.document.elementFromPoint(re.left + re.width / 2, re.top + re.height / 2); ok(en === ed || ed.contains(en), '«Editar» tapado por ' + (en && en.className));
@@ -31275,6 +31277,8 @@
     igual(lin('Texto\n⸻'), ['Texto', '⸻'], 'el separador del final se quita');
     igual(lin('2. Algo'), ['2. Algo'], 'una línea con texto se quita');
     igual([M.escritura.html('-'), M.escritura.html('2.'), M.escritura.html('')], ['', '', ''], 'un texto sin nada más');
+    // lo que se lee y se escribe en el mismo sitio (una tarjeta, la hoja de una sesión): ese final guarda su sitio, sin dibujarse (D-213)
+    { const d = D.createElement('div'); d.innerHTML = M.escritura.html('1. Uno\n2.\n- ', { cola: 'hueco' }); igual([d.querySelectorAll('.pp-el').length, d.querySelectorAll('.pp-ecola').length, d.textContent.replace(/\s+/g, ' ').trim()], [3, 2, '1. Uno'], 'en una tarjeta, el final vacío no guarda su sitio o se dibuja'); }
     // el portal: la hoja de una sesión de un esporádico
     const ts = fxPortal(); ts.clientes[0].servicio = 'sesiones'; ts.publicaciones = [];
     ts.sesiones = [{ id: 'ss-ya4', mes: fxDia(0).slice(0, 7), nombre: 'Sesión de la prueba', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Pruebas:\n    1. Uno\n    2. Dos\n2.' }], fotos: [] }];
@@ -31349,9 +31353,19 @@
       const rc = R(card); for (const m of card.querySelectorAll('.pp-ecm')) { const x = R(m); if (x.height && (x.bottom > rc.bottom + 0.5 || x.top < rc.top - 0.5)) { ok(W.getComputedStyle(card).overflow.includes('clip') || W.getComputedStyle(card).overflow.includes('hidden'), 'una marca sale de la tarjeta: ' + json([x.top, x.bottom, rc.top, rc.bottom])); } }
       card.scrollTop = 200; ok(card.scrollTop === 0, 'la tarjeta se desliza (y con ella los botones)');
       ok(/(clip|hidden)/.test(W.getComputedStyle(card).overflow), 'lo que se sale de la tarjeta se ve');
+      // una nota corta que acaba en viñetas vacías: al pasar a escribir no crece ni se mueve (su final guarda su sitio al leer)
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      const nc = await M.personal.tarea({ tipo: 'nota', txt: 'Corta\n- una\n- \n- ' }); await M.personal.render();
+      ppRaton(q(`.pp-pt[data-nid="${nc.id}"]`), 'click', 1); await espera(320);
+      const k0 = R(ppCard()), cc = ppCard().querySelector('[data-pp="cn"]'), alto0 = cc.scrollHeight;
+      ppRaton(cc.querySelector('.pp-el'), 'click', 1); await espera(150);
+      const k1 = R(ppCard()); ok(ppCard().classList.contains('ed') && Math.abs(k1.top - k0.top) < 1 && Math.abs(k1.height - k0.height) < 1 && Math.abs(ppCard().querySelector('[data-pp="cn"]').scrollHeight - alto0) < 2, 'una nota que acaba en viñetas vacías se mueve al pasar a escribir: ' + json([k0.top, k1.top, k0.height, k1.height]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      ppRaton(q(`.pp-pt[data-nid="${n.id}"]`), 'click', 1); await espera(320); ppRaton(ppCard().querySelector('[data-pp="cn"] .pp-el'), 'click', 1); await espera(150);
+      const cn3 = ppCard().querySelector('[data-pp="cn"]'); cn3.focus();
       // rehacer: sin quitar el foco ni el desplazamiento
-      cn2.scrollTop = 300; await espera(20); const y1 = cn2.scrollTop;
-      M.escritura.rehacer(cn2); ok(D.activeElement === cn2 && cn2.scrollTop === y1, 'rehacer quita el foco o el desplazamiento');
+      cn3.scrollTop = 300; await espera(20); const y1 = cn3.scrollTop;
+      M.escritura.rehacer(cn3); ok(D.activeElement === cn3 && cn3.scrollTop === y1, 'rehacer quita el foco o el desplazamiento');
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // «Detalles» de una tarea sigue con su línea fina al escribir (D-213)
       const tk = await M.personal.tarea({ txt: 'Con detalles', fecha: '2026-10-03' }); await M.personal.render();
@@ -31362,6 +31376,61 @@
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // el nombre de un cliente, «.pp-cn» también: en una línea y cortado
       const cl = q('.pp-quien .pp-cn'); if (cl) ok(!cl.matches('.pp-card.nota > .pp-cn') && W.getComputedStyle(cl).overflow === 'hidden' && W.getComputedStyle(cl).textOverflow === 'ellipsis', 'el nombre de un cliente cambia con la nota');
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('YA7', 'Arreglos de la revisión del lote 1 (D-451, D-453): «rehacer» rehace la caja sin mover lo que se desliza alrededor ni el propio campo; pulsar para escribir en los «Detalles» largos de una tarea o en el texto largo de una sesión, con su tarjeta u hoja deslizada, no la lleva arriba y el cursor cae donde se pulsa; «Detalles» que acaba en viñetas vacías no crece al escribir; un texto que solo es «2.» se lee vacío; la cuenta de casillas de una sesión no cuenta el «[]» vacío del final', async () => {
+    await hasta(() => M.escritura && M.escritura.rehacer, 6000, 'escritura.js');
+    // rehacer: sin foco, dentro de algo que se desliza
+    { const caja = D.createElement('div'); caja.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:120px;overflow:auto;z-index:99999;background:#fff';
+      caja.innerHTML = '<div style="height:400px"></div><div class="x" style="height:60px;overflow:auto;white-space:pre-wrap"></div><div style="height:400px"></div>';
+      (q('#mesa') || D.body).append(caja); const el = caja.querySelector('.x'); el.textContent = Array.from({ length: 20 }, (_, i) => 'línea ' + i).join('\n');
+      caja.scrollTop = 350; el.scrollTop = 80; await espera(20);
+      const y0 = [caja.scrollTop, el.scrollTop]; let cambios = 0; const mo = new W.MutationObserver(l => { cambios += l.length; }); mo.observe(el, { attributes: true, attributeFilter: ['style'] });
+      D.activeElement && D.activeElement.blur && D.activeElement.blur(); M.escritura.rehacer(el); await espera(20); mo.disconnect();
+      const y1 = [caja.scrollTop, el.scrollTop]; caja.remove();
+      igual(y1, y0, 'rehacer mueve lo que se desliza o el campo'); ok(cambios >= 2 && !el.style.display, 'rehacer no rehace la caja o la deja cambiada: ' + json([cambios, el.style.display])); }
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      const R = e => e.getBoundingClientRect(), lineaDel = el => { const s = W.getSelection(), rr = D.createRange(); rr.setStart(el, 0); rr.setEnd(s.anchorNode, s.anchorOffset); const i = rr.toString().length, t = el.textContent; return t.slice(t.lastIndexOf('\n', i - 1) + 1, t.indexOf('\n', i) < 0 ? undefined : t.indexOf('\n', i)); };
+      const sc = el => { for (let x = el.parentElement; x; x = x.parentElement) if (x.scrollHeight > x.clientHeight + 20 && /auto|scroll/.test(W.getComputedStyle(x).overflowY)) return x; return null; };
+      // «Detalles» largos, la tarjeta deslizada
+      const DT = Array.from({ length: 80 }, (_, i) => `- Detalle número ${i}`).join('\n');
+      const tk = await M.personal.tarea({ txt: 'Con muchos detalles', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk.id, x => { x.detalles = DT; return x; }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk.id}"] .pp-tt`), 'click', 1); await espera(320);
+      const cd0 = ppCard().querySelector('.pp-cd'), s0 = sc(cd0); ok(s0, 'la tarjeta de los detalles largos no se desliza');
+      s0.scrollTop = s0.scrollHeight; await espera(40); const t0 = s0.scrollTop;
+      const l0 = [...cd0.querySelectorAll('.pp-el')].filter(e => R(e).top > R(s0).top + 40 && R(e).bottom < R(s0).bottom - 40).pop(), txt0 = l0.textContent.trim();
+      ppRaton(l0, 'click', 1); await espera(150);
+      const cd1 = ppCard().querySelector('.pp-cd[contenteditable]'); ok(cd1 && D.activeElement === cd1, '«Detalles» no se pone a escribir');
+      ok(Math.abs(sc(cd1).scrollTop - t0) < 3, 'pulsar para escribir lleva la tarjeta arriba: ' + json([t0, sc(cd1).scrollTop]));
+      ok(txt0.endsWith(lineaDel(cd1).replace(/^\s*-\s/, '').trim()), 'el cursor no cae en la línea pulsada: ' + json([txt0, lineaDel(cd1)]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // «Detalles» que acaba en viñetas vacías: no crece al escribir; solo «2.»: se lee vacío
+      const tk2 = await M.personal.tarea({ txt: 'Corta', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk2.id, x => { x.detalles = 'Uno\n- dos\n- \n- '; return x; }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk2.id}"] .pp-tt`), 'click', 1); await espera(320);
+      const k0 = R(ppCard()); ppRaton(ppCard().querySelector('.pp-cd .pp-el'), 'click', 1); await espera(150);
+      ok(ppCard().querySelector('.pp-cd[contenteditable]') && Math.abs(R(ppCard()).height - k0.height) < 1 && Math.abs(R(ppCard()).top - k0.top) < 1, '«Detalles» que acaba en viñetas vacías crece al escribir: ' + json([k0.height, R(ppCard()).height]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      const tk3 = await M.personal.tarea({ txt: 'Solo una marca', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk3.id, x => { x.detalles = '2.'; return x; }); await M.personal.render();
+      ppRaton(q(`.pp-tk[data-tid="${tk3.id}"] .pp-tt`), 'click', 1); await espera(320);
+      const cd3 = ppCard().querySelector('.pp-cd'); ok(cd3.classList.contains('vacio') && cd3.textContent.trim() === 'Detalles', '«Detalles» que solo dice «2.» no se lee vacío: ' + json([cd3.className, cd3.textContent]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
+      // el texto largo de una sesión, la hoja deslizada; y su cuenta de casillas
+      const r = await M.sesiones._test.crear({ txt: 'Sesión larga', clase: 'fotovideo' });
+      await M.personal._p.cambiar(r.id, x => { const a = x.sesion.apartados.find(y => y.id === 'orden'); a.texto = Array.from({ length: 120 }, (_, i) => `${i + 1}. Paso de la sesión ${i}`).join('\n') + '\n[] Tarjetas\n[]'; return x; });
+      await seAbrir(r.id); await espera(150);
+      const tx0 = seQ('[data-campo="ap:orden"]'), s1 = sc(tx0); ok(s1, 'la hoja de la sesión larga no se desliza');
+      ok(/0\/1/.test((tx0.closest('section, .pp-hj-ap') || seHoja()).textContent), 'la cuenta de casillas cuenta el «[]» vacío del final: ' + ((tx0.closest('section, .pp-hj-ap') || {}).textContent || '').slice(0, 60));
+      s1.scrollTop = 1500; await espera(40); const t1 = s1.scrollTop;
+      const l1 = [...tx0.querySelectorAll('.pp-el')].filter(e => R(e).top > R(s1).top + 60 && R(e).bottom < R(s1).bottom - 60)[0], txt1 = l1.textContent.trim();
+      const rl = R(l1); for (const [ty, d] of [['click', 1], ['click', 2], ['dblclick', 2]]) l1.dispatchEvent(new W.MouseEvent(ty, { bubbles: true, cancelable: true, detail: d, clientX: rl.left + 60, clientY: rl.top + rl.height / 2 }));
+      await espera(150);
+      const tx1 = seQ('[data-campo="ap:orden"]'); ok(tx1.isContentEditable, 'el doble clic no escribe el texto de la sesión');
+      ok(Math.abs(sc(tx1).scrollTop - t1) < 3, 'pulsar para escribir lleva la hoja de la sesión arriba: ' + json([t1, sc(tx1).scrollTop]));
+      ok(txt1.endsWith(lineaDel(tx1).replace(/^\s*\d+\.\s/, '').trim()), 'en la sesión, el cursor no cae en la línea pulsada: ' + json([txt1, lineaDel(tx1)]));
+      ppTecla('Escape'); ppTecla('Escape'); await espera(200);
     } finally { paginaCerrada(); await sinTareas(); }
   });
 

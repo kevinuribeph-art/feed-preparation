@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 6;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299)
+  v_archivo constant integer := 7;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -1008,6 +1008,651 @@ drop trigger if exists mesa_portal_codigo on auth.one_time_tokens;
 create trigger mesa_portal_codigo after insert on auth.one_time_tokens for each row execute function mesa.portal_codigo();
 revoke all on function mesa.aparato_de(text), mesa.portal_quien(uuid), mesa.portal_apuntar(text, uuid, text, jsonb),
   mesa.portal_sesion(), mesa.portal_codigo() from public, anon, authenticated, service_role;
+
+-- ───────────────────────── Los avisos del iPhone (esquema 7, lote 5 de «Mesa 6.0») ─────────────────────────
+-- Avisos nativos en el iPhone de Kevin (Web Push declarativo de iOS 18.4, a la app de la pantalla de inicio). Los manda la
+-- función `avisos` (servidor/funciones/avisos.ts): en la pasada de cada minuto (`…/avisos/tic`, la tarea que pone
+-- `tools/web.mjs avisos-tarea`) y al llegar el aviso automático de Zernio (`…/avisos/zernio`). El contrato, en
+-- .claude/rediseno/mesa-60/scripts/lote-5/contrato.md (fuera de git).
+--   avisos_aparatos  cada suscripción de un aparato (su `endpoint` de Apple y sus claves); un 404/410 del servicio la apaga
+--   avisos_lista     una fila: la lista que calcula la Mesa (`M.avisos.lista`); la pone, entera, la Mesa que tiene el turno
+--   avisos_enviados  cada aviso ya mandado, por su clave `k` (60 días): nunca sale dos veces
+--   zernio_eventos   lo que avisó Zernio (`post.failed`, `post.partial`), una vez por evento (60 días)
+--   avisos_cursor    hasta dónde se leyó el portal (aprobaciones y comentarios ya avisados) y quién hace la pasada
+--   avisos_config    la clave pública VAPID (la pone `tools/web.mjs avisos`; la privada solo es secreto de la función)
+-- Para la sesión de Kevin, con las comprobaciones de siempre (`dueno_cuenta()`, `es_dueno()` y `mesa.validar`, con su
+-- dispositivo y la versión mínima): su aparato, la lista (además con el turno de la Mesa), la clave pública, «Probar aviso» y lo
+-- que dijo Zernio. Para la función, solo `service_role`: la pasada (`mesa_avisos_tic`), lo hecho (`mesa_avisos_hecho`) y
+-- guardar un evento de Zernio (`mesa_zernio_guardar`). Del portal solo se leen `aprobaciones`, `comentarios` y
+-- `comentarios_sesion`, sin tocarlos. Sin pg_cron aquí: la poda de 60 días la hacen las propias funciones.
+-- Un `endpoint` solo de `https://*.push.apple.com/`; en el proyecto de pruebas, también el del servicio simulado (`push-falso`),
+-- que abre `mesa.avisos_pruebas` (la crea servidor/avisos-pruebas.sql, nunca este archivo; `tools/web.mjs avisos real` no sigue
+-- si el real la tiene).
+
+create table if not exists mesa.avisos_aparatos (
+  endpoint    text primary key check (char_length(endpoint) between 20 and 2048),
+  dispositivo text not null check (dispositivo ~ '^[A-Za-z0-9_-]{8,64}$'),   -- el de mesa.dispositivos (la Mesa de ese aparato)
+  p256dh      text not null check (p256dh ~ '^[A-Za-z0-9_-]{87}$'),         -- 65 bytes (punto P-256 sin comprimir), base64url
+  auth        text not null check (auth ~ '^[A-Za-z0-9_-]{22}$'),            -- 16 bytes, base64url
+  creado      timestamptz not null default now(),
+  puesto      timestamptz not null default now(),                           -- la última vez que la Mesa lo dio de alta
+  ultimo_ok   timestamptz,                                                  -- el último aviso que el servicio aceptó
+  fallos      integer not null default 0 check (fallos >= 0),               -- errores seguidos del servicio (no 404/410)
+  activo      boolean not null default true,                                -- un 404/410 lo apaga; darlo de alta otra vez, lo enciende
+  probar      timestamptz                                                   -- un «Probar aviso» en cola (mesa_avisos_probar)
+);
+create table if not exists mesa.avisos_lista (
+  id          boolean primary key default true check (id),
+  valor       jsonb not null,
+  huella      text not null check (huella ~ '^[0-9a-f]{64}$'),
+  puesta      timestamptz not null default now(),
+  dispositivo text check (dispositivo is null or dispositivo ~ '^[A-Za-z0-9_-]{8,64}$')   -- la Mesa que la puso
+);
+create table if not exists mesa.avisos_enviados (
+  k       text primary key check (char_length(k) between 1 and 300),
+  enviado timestamptz not null default now()
+);
+create index if not exists avisos_enviados_hora on mesa.avisos_enviados (enviado);
+create table if not exists mesa.zernio_eventos (
+  id         text primary key check (id ~ '^[A-Za-z0-9_.:-]{1,100}$'),      -- el del evento de Zernio: sus reintentos no repiten
+  n          bigint generated always as identity unique,                    -- el orden en que llegaron (mesa_zernio_eventos desde n)
+  evento     text not null check (evento in ('post.failed', 'post.partial')),
+  post       text check (post is null or post ~ '^[A-Za-z0-9_-]{1,64}$'),  -- el id del post en Zernio
+  metadata   jsonb check (metadata is null or (jsonb_typeof(metadata) = 'object' and octet_length(metadata::text) <= 2048)),
+  programada timestamptz,                                                   -- su scheduledFor
+  error      text check (error is null or char_length(error) <= 500),
+  categoria  text check (categoria is null or categoria ~ '^[a-z_]{1,60}$'),
+  hora       timestamptz not null default now(),                            -- la del evento (si Zernio no la dice, la de llegada)
+  firma      text check (firma is null or firma ~ '^[0-9a-f]{12}$'),       -- la del caption que traía (para casarlo sin metadata)
+  mesa       text check (mesa is null or char_length(mesa) <= 210),        -- «<tablero>|<slot>» o «<tablero>|his|<id>», si se casó
+  recibido   timestamptz not null default now(),
+  avisado    timestamptz,                                                   -- ya se avisó (o se decidió no avisar)
+  omitido    boolean not null default false                                 -- no se avisó: «fallo» apagado o llegó tarde
+);
+create index if not exists zernio_eventos_recibido on mesa.zernio_eventos (recibido);
+create index if not exists zernio_eventos_programada on mesa.zernio_eventos (programada);
+create table if not exists mesa.avisos_cursor (
+  id                 boolean primary key default true check (id),
+  aprobaciones       timestamptz not null default now(),   -- la hora del último leído de cada tabla del portal (aplicar la
+  comentarios        timestamptz not null default now(),   -- primera vez no avisa de nada de antes)
+  comentarios_sesion timestamptz not null default now(),
+  tic_hasta          timestamptz                           -- una pasada en marcha (50 s como mucho): dos a la vez no mandan doble
+);
+insert into mesa.avisos_cursor (id) values (true) on conflict (id) do nothing;
+create table if not exists mesa.avisos_config (
+  id            boolean primary key default true check (id),
+  vapid_publica text check (vapid_publica is null or vapid_publica ~ '^B[A-Za-z0-9_-]{86}$'),   -- 65 bytes, base64url
+  puesta        timestamptz,
+  ext_cron      boolean not null default false,   -- pg_cron y pg_net los encendió `avisos-tarea` (al quitarla, los apaga si
+  ext_net       boolean not null default false    -- nada más los usa)
+);
+insert into mesa.avisos_config (id) values (true) on conflict (id) do nothing;
+revoke all on mesa.avisos_aparatos, mesa.avisos_lista, mesa.avisos_enviados, mesa.zernio_eventos, mesa.avisos_cursor, mesa.avisos_config
+  from public, anon, authenticated, service_role;
+revoke all on sequence mesa.zernio_eventos_n_seq from public, anon, authenticated, service_role;
+alter table mesa.avisos_aparatos enable row level security;
+alter table mesa.avisos_lista    enable row level security;
+alter table mesa.avisos_enviados enable row level security;
+alter table mesa.zernio_eventos  enable row level security;
+alter table mesa.avisos_cursor   enable row level security;
+alter table mesa.avisos_config   enable row level security;
+
+-- Una hora ISO 8601 con Z o diferencia horaria, o null: nunca un error a media función.
+create or replace function mesa.hora_ok(t text) returns timestamptz
+  language plpgsql stable set search_path = '' as $$
+begin
+  if t is null or t !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,9})?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)$' then
+    return null;
+  end if;
+  return t::timestamptz;
+exception when others then return null;
+end $$;
+
+-- Una zona horaria que Postgres conoce («Europe/Madrid»).
+create or replace function mesa.zona_ok(z text) returns boolean
+  language plpgsql stable set search_path = '' as $$
+begin
+  if z is null or z !~ '^[A-Za-z]+(/[A-Za-z0-9_+-]+){0,2}$' then return false; end if;
+  perform now() at time zone z;
+  return true;
+exception when others then return false;
+end $$;
+
+-- El día (AAAA-MM-DD) de una hora en una zona; un día suelto (una publicación sin hora), tal cual. Solo para valores ya
+-- comprobados (la lista entra comprobada por mesa_avisos_poner): no atrapa errores, para no gastar una subtransacción por fila.
+create or replace function mesa.dia_de(t text, z text) returns text
+  language sql stable set search_path = '' as $$
+  select case when t is null then null when t ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then t
+              else to_char(t::timestamptz at time zone z, 'YYYY-MM-DD') end;
+$$;
+
+-- Un `endpoint` al que se puede mandar: el servicio de avisos de Apple y, solo en el proyecto de pruebas (con
+-- `mesa.avisos_pruebas`, que este archivo nunca crea), el servicio simulado de ese mismo proyecto.
+create or replace function mesa.avisos_endpoint_ok(e text) returns boolean
+  language plpgsql stable set search_path = '' as $$
+declare
+  v_pre text;
+begin
+  if e is null or char_length(e) > 2048 then return false; end if;
+  if e ~ '^https://([a-z0-9-]+\.)+push\.apple\.com/[A-Za-z0-9._~%+=/-]{1,1900}$' then return true; end if;
+  if to_regclass('mesa.avisos_pruebas') is null then return false; end if;
+  execute 'select p.prefijo from mesa.avisos_pruebas p where p.id' into v_pre;
+  return v_pre is not null and v_pre ~ '^https://[a-z0-9]{10,40}\.supabase\.co/functions/v1/push-falso/$'
+     and left(e, char_length(v_pre)) = v_pre and substr(e, char_length(v_pre) + 1) ~ '^[A-Za-z0-9_-]{1,40}/[A-Za-z0-9_-]{1,100}$';
+end $$;
+
+-- Lo que falla de una lista (§2 del contrato), o null si vale. Los topes (2000 avisos, 2 MB) los mira antes mesa_avisos_poner.
+create or replace function mesa.avisos_lista_mal(l jsonb) returns text
+  language plpgsql stable set search_path = '' as $$
+declare
+  a jsonb;
+  i integer := 0;
+begin
+  if jsonb_typeof(l) is distinct from 'object' then return 'lista: un objeto {v, huella, hecha, tz, auto, avisos, pubs}'; end if;
+  if (l -> 'v') is distinct from '1'::jsonb then return 'lista.v: 1'; end if;
+  if coalesce(l ->> 'huella', '') !~ '^[0-9a-f]{64}$' then return 'lista.huella: 64 cifras hexadecimales'; end if;
+  if coalesce(jsonb_typeof(l -> 'hecha'), 'null') <> 'null' and mesa.hora_ok(l ->> 'hecha') is null then return 'lista.hecha: una hora ISO'; end if;
+  if coalesce(jsonb_typeof(l -> 'tz'), 'null') <> 'null' and not mesa.zona_ok(l ->> 'tz') then return 'lista.tz: una zona horaria (Europe/Madrid)'; end if;
+  if jsonb_typeof(l -> 'auto') is distinct from 'object' then return 'lista.auto: {fallo, cliente, reel, resumen, laliga, caduca}'; end if;
+  if exists (select 1 from jsonb_each(l -> 'auto') e where e.key !~ '^[a-z]{1,20}$' or jsonb_typeof(e.value) <> 'boolean') then
+    return 'lista.auto: cada uno, sí o no';
+  end if;
+  if jsonb_typeof(l -> 'avisos') is distinct from 'array' then return 'lista.avisos: una lista'; end if;
+  for a in select e from jsonb_array_elements(l -> 'avisos') e loop
+    i := i + 1;
+    if jsonb_typeof(a) is distinct from 'object' then return format('lista.avisos[%s]: un objeto', i); end if;
+    if jsonb_typeof(a -> 'k') is distinct from 'string' or coalesce(char_length(a ->> 'k'), 0) not between 1 and 300
+       or mesa.hora_ok(a ->> 't') is null
+       or coalesce(a ->> 'tipo', '') !~ '^[a-z]{2,12}$'
+       or jsonb_typeof(a -> 'titulo') is distinct from 'string' or coalesce(char_length(btrim(a ->> 'titulo')), 0) not between 1 and 200
+       or coalesce(jsonb_typeof(a -> 'cuerpo'), 'null') not in ('string', 'null') or char_length(coalesce(a ->> 'cuerpo', '')) > 500
+       or coalesce(jsonb_typeof(a -> 'abrir'), 'null') not in ('string', 'null')
+       or coalesce(a ->> 'abrir', 'hoy') !~ '^[A-Za-z0-9][A-Za-z0-9/_.~:|%-]{0,299}$' then
+      return format('lista.avisos[%s] mal formado: {k (1–300), t (ISO), tipo, titulo (1–200), cuerpo (hasta 500), abrir (la ruta del iPhone)}', i);
+    end if;
+  end loop;
+  if (select count(distinct e ->> 'k') from jsonb_array_elements(l -> 'avisos') e) <> jsonb_array_length(l -> 'avisos') then
+    return 'lista.avisos: una clave k repetida';
+  end if;
+  if jsonb_typeof(coalesce(l -> 'pubs', '[]'::jsonb)) is distinct from 'array' then return 'lista.pubs: una lista'; end if;
+  if jsonb_array_length(coalesce(l -> 'pubs', '[]'::jsonb)) > 5000 then return 'lista.pubs: como mucho 5000'; end if;
+  i := 0;
+  for a in select e from jsonb_array_elements(coalesce(l -> 'pubs', '[]'::jsonb)) e loop
+    i := i + 1;
+    if jsonb_typeof(a) is distinct from 'object' then return format('lista.pubs[%s]: un objeto', i); end if;
+    if jsonb_typeof(a -> 'tablero') is distinct from 'string' or coalesce(a ->> 'tablero', '') !~ '^[^|]{1,80}$'
+       or jsonb_typeof(a -> 'id') is distinct from 'string' or coalesce(a ->> 'id', '') !~ '^[^|]{1,120}$'
+       or coalesce(a ->> 'pid', '') !~ '^[0-9a-f]{16}$'
+       or (coalesce(jsonb_typeof(a -> 't'), 'null') <> 'null' and mesa.hora_ok(a ->> 't') is null
+           and coalesce(a ->> 't', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+       or char_length(coalesce(a ->> 'cliente', '')) > 80 or char_length(coalesce(a ->> 'nombre', '')) > 120
+       or char_length(coalesce(a ->> 'tipo', '')) > 30 or char_length(coalesce(a ->> 'estado', '')) > 30
+       or (coalesce(jsonb_typeof(a -> 'firma'), 'null') <> 'null' and coalesce(a ->> 'firma', '') !~ '^[0-9a-f]{12}$') then
+      return format('lista.pubs[%s] mal formada: {tablero, id, pid (16 hex), t (ISO, AAAA-MM-DD o null), cliente, nombre, tipo, estado, firma (12 hex o null)}', i);
+    end if;
+  end loop;
+  return null;
+end $$;
+
+-- Lo que la lista sabe de «<tablero>|<slot>» o «<tablero>|his|<id>» (de qué cliente es y cómo se llama), para nombrarlo.
+create or replace function mesa.avisos_pub(l jsonb, m text) returns jsonb
+  language sql stable set search_path = '' as $$
+  with x as (select split_part(m, '|', 1) as tablero,
+                    case when split_part(m, '|', 2) = 'his' then split_part(m, '|', 3) end as historia,
+                    case when split_part(m, '|', 2) <> 'his' then split_part(m, '|', 2) end as slot),
+       p as (select q from x, jsonb_array_elements(coalesce(l -> 'pubs', '[]'::jsonb)) q
+              where q ->> 'tablero' = x.tablero and x.slot is not null and q ->> 'id' = x.slot limit 1)
+  select case when m is null or m = '' then '{}'::jsonb else jsonb_strip_nulls(jsonb_build_object(
+    'tablero', x.tablero, 'slot', x.slot, 'historia', x.historia,
+    'cliente', coalesce((select p.q ->> 'cliente' from p),
+                        (select q ->> 'cliente' from jsonb_array_elements(coalesce(l -> 'pubs', '[]'::jsonb)) q
+                          where q ->> 'tablero' = x.tablero and coalesce(q ->> 'cliente', '') <> '' limit 1)),
+    'nombre', case when x.historia is not null then 'Historia' else (select p.q ->> 'nombre' from p) end,
+    'tipo', (select p.q ->> 'tipo' from p))) end
+    from x;
+$$;
+
+-- Los aparatos a los que se manda: activos y de un dispositivo que Kevin no dijo «No lo reconozco» (D-298).
+create or replace function mesa.avisos_destinos() returns jsonb
+  language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('endpoint', a.endpoint, 'p256dh', a.p256dh, 'auth', a.auth,
+           'probar', a.probar is not null and a.probar > now() - interval '15 minutes') order by a.creado), '[]'::jsonb)
+    from mesa.avisos_aparatos a left join mesa.dispositivos d on d.dispositivo = a.dispositivo
+   where a.activo and d.rechazado is null;
+$$;
+
+revoke all on function mesa.hora_ok(text), mesa.zona_ok(text), mesa.dia_de(text, text), mesa.avisos_endpoint_ok(text),
+  mesa.avisos_lista_mal(jsonb), mesa.avisos_pub(jsonb, text), mesa.avisos_destinos() from public, anon, authenticated, service_role;
+
+-- Un aparato: darlo de alta con su suscripción (`endpoint`, `p256dh` y `auth`, en base64url, con o sin `=`) o
+-- quitarlo (`quitar`). Darlo de alta otra vez lo pone al día y lo vuelve a encender. Como mucho 20 activos. Uno nuevo deja una
+-- fila `avisos_aparato` en la actividad (sin el endpoint ni las claves).
+create or replace function public.mesa_avisos_aparato(dispositivo text, app text, endpoint text, p256dh text default null,
+                                                      auth text default null, quitar boolean default false) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_yo text := mesa_avisos_aparato.dispositivo;
+  v_app text := mesa_avisos_aparato.app;
+  v_e text := mesa_avisos_aparato.endpoint;
+  v_k text := rtrim(mesa_avisos_aparato.p256dh, '=');
+  v_a text := rtrim(mesa_avisos_aparato.auth, '=');
+  v_fn constant text := 'mesa_avisos_aparato';
+  v_err jsonb;
+  v_n integer;
+  v_nuevo boolean;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.validar(v_yo, v_app);
+  if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err); end if;
+  if not mesa.avisos_endpoint_ok(v_e) then
+    return mesa.rechazar(v_fn, v_yo, mesa.rechazo('forma', 400, 'endpoint: la dirección https del servicio de avisos de Apple (*.push.apple.com)'));
+  end if;
+  if coalesce(mesa_avisos_aparato.quitar, false) then
+    delete from mesa.avisos_aparatos x where x.endpoint = v_e;
+    return jsonb_build_object('ok', true, 'quitado', found, 'hora', now());
+  end if;
+  if v_k is null or v_k !~ '^B[A-Za-z0-9_-]{86}$' or v_a is null or v_a !~ '^[A-Za-z0-9_-]{22}$' then
+    return mesa.rechazar(v_fn, v_yo, mesa.rechazo('forma', 400, 'p256dh (el punto P-256 de 65 bytes) y auth (16 bytes), en base64url'));
+  end if;
+  select count(*) into v_n from mesa.avisos_aparatos x where x.activo and x.endpoint <> v_e;
+  if v_n >= 20 then
+    return mesa.rechazar(v_fn, v_yo, mesa.rechazo('tope', 413, 'como mucho 20 aparatos con avisos: quita alguno', jsonb_build_object('tope', 'aparatos', 'maximo', 20)));
+  end if;
+  v_nuevo := not exists (select 1 from mesa.avisos_aparatos x where x.endpoint = v_e);
+  insert into mesa.avisos_aparatos (endpoint, dispositivo, p256dh, auth)
+  values (v_e, v_yo, v_k, v_a)
+  on conflict on constraint avisos_aparatos_pkey do update
+    set dispositivo = excluded.dispositivo, p256dh = excluded.p256dh, auth = excluded.auth, puesto = now(), activo = true, fallos = 0;
+  if v_nuevo then perform mesa.apuntar('avisos_aparato', v_yo, jsonb_build_object('app', mesa.app_ok(v_app))); end if;
+  return jsonb_build_object('ok', true, 'activo', true, 'nuevo', v_nuevo,
+    'aparatos', (select count(*) from mesa.avisos_aparatos x where x.activo), 'hora', now());
+end $$;
+
+-- La lista de avisos (§2): la pone entera la Mesa que tiene el turno (como mesa_escribir; una Mesa en pausa no). La misma
+-- huella que la puesta: `igual`, sin escribir. Topes: 2 MB y 2000 avisos (rechazo `tope`, 413 en el cuerpo).
+create or replace function public.mesa_avisos_poner(dispositivo text, turno bigint, app text, lista jsonb, huella text) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  c_lista  constant integer := 2097152;   -- 2 MB
+  c_avisos constant integer := 2000;
+  v_yo text := mesa_avisos_poner.dispositivo;
+  v_turno bigint := mesa_avisos_poner.turno;
+  v_app text := mesa_avisos_poner.app;
+  v_l jsonb := mesa_avisos_poner.lista;
+  v_h text := mesa_avisos_poner.huella;
+  v_fn constant text := 'mesa_avisos_poner';
+  v_det jsonb;
+  v_err jsonb;
+  v_mal text;
+  v_tam bigint;
+  v_n integer;
+  v_ant text;
+  t mesa.turno;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_det := jsonb_strip_nulls(jsonb_build_object('app', mesa.app_ok(v_app), 'turno', v_turno));
+  v_err := mesa.validar(v_yo, v_app);
+  if v_err is null and v_turno is null then v_err := mesa.rechazo('forma', 400, 'falta el turno'); end if;
+  if v_err is null and coalesce(v_h, '') !~ '^[0-9a-f]{64}$' then v_err := mesa.rechazo('forma', 400, 'huella: 64 cifras hexadecimales'); end if;
+  if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err, v_det); end if;
+  v_tam := octet_length(coalesce(v_l::text, ''));
+  if v_tam > c_lista then
+    return mesa.rechazar(v_fn, v_yo, mesa.rechazo('tope', 413, 'la lista pasa de 2 MB',
+      jsonb_build_object('tope', 'lista', 'maximo', c_lista, 'tiene', v_tam)), v_det || jsonb_build_object('tope', 'lista', 'tiene', v_tam));
+  end if;
+  if jsonb_typeof(v_l -> 'avisos') = 'array' then
+    v_n := jsonb_array_length(v_l -> 'avisos');
+    if v_n > c_avisos then
+      return mesa.rechazar(v_fn, v_yo, mesa.rechazo('tope', 413, format('como mucho %s avisos', c_avisos),
+        jsonb_build_object('tope', 'avisos', 'maximo', c_avisos, 'tiene', v_n)), v_det || jsonb_build_object('tope', 'avisos', 'tiene', v_n));
+    end if;
+  end if;
+  v_mal := mesa.avisos_lista_mal(v_l);
+  if v_mal is null and (v_l ->> 'huella') <> v_h then v_mal := 'lista.huella no es la huella que se manda'; end if;
+  if v_mal is not null then return mesa.rechazar(v_fn, v_yo, mesa.rechazo('forma', 400, v_mal), v_det); end if;
+  -- El turno, como mesa_escribir (y en el mismo orden de bloqueo: primero el turno).
+  select * into t from mesa.turno x where x.id for update;
+  if t.dispositivo is distinct from v_yo or t.numero <> v_turno then
+    return mesa.rechazar(v_fn, v_yo,
+      mesa.rechazo('turno', 423, format('la Mesa la tiene otro ordenador (turno %s)', t.numero), jsonb_build_object('turno', t.numero)), v_det);
+  end if;
+  select x.huella into v_ant from mesa.avisos_lista x where x.id for update;
+  if v_ant = v_h then
+    return jsonb_build_object('ok', true, 'igual', true, 'huella', v_h, 'hora', now(), 'epoca', mesa.epoca());
+  end if;
+  insert into mesa.avisos_lista (id, valor, huella, puesta, dispositivo) values (true, v_l, v_h, now(), v_yo)
+  on conflict (id) do update set valor = excluded.valor, huella = excluded.huella, puesta = excluded.puesta, dispositivo = excluded.dispositivo;
+  return jsonb_build_object('ok', true, 'igual', false, 'huella', v_h, 'avisos', jsonb_array_length(v_l -> 'avisos'),
+    'pubs', jsonb_array_length(coalesce(v_l -> 'pubs', '[]'::jsonb)), 'hora', now(), 'epoca', mesa.epoca());
+end $$;
+
+-- La clave pública VAPID (base64url) con que la Mesa suscribe el aparato (`applicationServerKey`). Sin ella, `sin_clave`.
+create or replace function public.mesa_avisos_clave(dispositivo text, app text) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_yo text := mesa_avisos_clave.dispositivo;
+  v_err jsonb;
+  v_k text;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno('mesa_avisos_clave', v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo('mesa_avisos_clave', v_yo); end if;
+  v_err := mesa.validar(v_yo, mesa_avisos_clave.app);
+  if v_err is not null then return mesa.rechazar('mesa_avisos_clave', v_yo, v_err); end if;
+  select x.vapid_publica into v_k from mesa.avisos_config x where x.id;
+  if v_k is null then
+    return mesa.rechazar('mesa_avisos_clave', v_yo, mesa.rechazo('sin_clave', 404, 'el servidor aún no tiene la clave de los avisos'));
+  end if;
+  return jsonb_build_object('ok', true, 'clave', v_k);
+end $$;
+
+-- «Probar aviso» (§5): uno solo a ese aparato, que tiene que ser de este dispositivo y estar activo. Queda en cola y, si la
+-- tarea de cada minuto está puesta (pg_cron, pg_net y sus dos secretos en Vault), despierta ya a la función; si no, sale en la
+-- pasada siguiente. Como mucho uno cada 10 s por aparato. Nunca se espera a la función ni falla por ella.
+create or replace function public.mesa_avisos_probar(dispositivo text, app text, endpoint text) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_yo text := mesa_avisos_probar.dispositivo;
+  v_e text := mesa_avisos_probar.endpoint;
+  v_fn constant text := 'mesa_avisos_probar';
+  v_err jsonb;
+  r mesa.avisos_aparatos;
+  v_hay boolean := false;
+  v_desp boolean := false;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.validar(v_yo, mesa_avisos_probar.app);
+  if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err); end if;
+  select * into r from mesa.avisos_aparatos x where x.endpoint = v_e for update;
+  if not found or r.dispositivo <> v_yo then
+    return mesa.rechazar(v_fn, v_yo, mesa.rechazo('aparato', 404, 'ese aparato no tiene los avisos puestos desde esta Mesa'));
+  end if;
+  if not r.activo or exists (select 1 from mesa.dispositivos d where d.dispositivo = r.dispositivo and d.rechazado is not null) then
+    return mesa.rechazar(v_fn, v_yo, mesa.rechazo('aparato', 409, 'ese aparato ya no recibe avisos: ponlos otra vez'));
+  end if;
+  if r.probar is not null and r.probar > now() - interval '10 seconds' then
+    return jsonb_build_object('ok', true, 'igual', true, 'hora', now());
+  end if;
+  update mesa.avisos_aparatos x set probar = now() where x.endpoint = v_e;
+  begin
+    if to_regclass('cron.job') is not null and to_regclass('vault.decrypted_secrets') is not null
+       and exists (select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace s on s.oid = p.pronamespace
+                    where s.nspname = 'net' and p.proname = 'http_post') then
+      execute $q$select exists (select 1 from cron.job j where j.jobname = 'mesa-avisos' and j.active)
+                    and exists (select 1 from vault.decrypted_secrets v where v.name = 'mesa_avisos_url')
+                    and exists (select 1 from vault.decrypted_secrets v where v.name = 'mesa_avisos_tic')$q$ into v_hay;
+      if v_hay then
+        execute $q$select net.http_post(
+            url := (select v.decrypted_secret from vault.decrypted_secrets v where v.name = 'mesa_avisos_url'),
+            body := '{}'::jsonb,
+            headers := jsonb_build_object('Content-Type', 'application/json',
+                         'x-avisos-tic', (select v.decrypted_secret from vault.decrypted_secrets v where v.name = 'mesa_avisos_tic')),
+            timeout_milliseconds := 25000)$q$;
+        v_desp := true;
+      end if;
+    end if;
+  exception when others then v_desp := false;
+  end;
+  return jsonb_build_object('ok', true, 'igual', false, 'despertada', v_desp, 'hora', now());
+end $$;
+
+-- Lo que dijo Zernio (§4), por orden de llegada desde un número (sin incluirlo): como mucho `limite` (de 1 a 500; 200 si no se
+-- dice). `mas` dice si hay más (se sigue con `desde = hasta`). 60 días.
+create or replace function public.mesa_zernio_eventos(dispositivo text, app text, desde bigint default 0, limite integer default 200)
+  returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_yo text := mesa_zernio_eventos.dispositivo;
+  v_desde bigint := mesa_zernio_eventos.desde;
+  v_lim integer := least(greatest(coalesce(mesa_zernio_eventos.limite, 200), 1), 500);
+  v_err jsonb;
+  v_ev jsonb;
+  v_hasta bigint;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno('mesa_zernio_eventos', v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo('mesa_zernio_eventos', v_yo); end if;
+  v_err := mesa.validar(v_yo, mesa_zernio_eventos.app);
+  if v_err is null and (v_desde is null or v_desde < 0) then v_err := mesa.rechazo('forma', 400, 'desde: un número desde 0'); end if;
+  if v_err is not null then return mesa.rechazar('mesa_zernio_eventos', v_yo, v_err); end if;
+  select coalesce(jsonb_agg(jsonb_build_object('n', z.n, 'id', z.id, 'evento', z.evento, 'post', z.post, 'mesa', z.mesa,
+           'programada', z.programada, 'categoria', z.categoria, 'error', z.error, 'hora', z.hora) order by z.n), '[]'::jsonb), max(z.n)
+    into v_ev, v_hasta
+    from (select * from mesa.zernio_eventos x where x.n > v_desde order by x.n limit v_lim) z;
+  v_hasta := coalesce(v_hasta, v_desde);
+  return jsonb_build_object('ok', true, 'eventos', v_ev, 'hasta', v_hasta,
+    'mas', exists (select 1 from mesa.zernio_eventos x where x.n > v_hasta), 'hora', now());
+end $$;
+
+-- La pasada (solo la función, `service_role`). Una a la vez (50 s como mucho; la suelta mesa_avisos_hecho): otra a la vez
+-- recibe `ocupado`. Devuelve lo necesario para decidir: los avisos de la lista con `t` en (ahora − 15 min, ahora], las claves
+-- de esos ya enviadas (y la del resumen de hoy), las publicaciones de hoy y lo que dijo Zernio de hoy (para el resumen de las
+-- 21:00), los aparatos (con su «Probar aviso» en cola), lo nuevo del portal desde el cursor (con el nombre del cliente, de la
+-- publicación o de la sesión, y dónde se abre) y los eventos de Zernio sin avisar (de más de 30 s: el aviso automático ya tuvo
+-- su ocasión; de más de 15 min, ya no se avisan). `ahora` (null: la hora del servidor) solo se puede fijar en el proyecto de
+-- pruebas; en el real, como mucho 5 min de diferencia con la del servidor. Lo del portal, con 5 s de margen.
+create or replace function public.mesa_avisos_tic(ahora timestamptz default null) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_ahora timestamptz := coalesce(mesa_avisos_tic.ahora, now());
+  v_hasta timestamptz := now() - interval '5 seconds';
+  c mesa.avisos_cursor;
+  v_l jsonb;
+  v_tz text;
+  v_loc timestamp;
+  v_dia text;
+  v_avisos jsonb; v_env jsonb; v_pubs jsonb; v_zdia jsonb; v_zer jsonb;
+  v_apr jsonb; v_com jsonb; v_cse jsonb;
+  v_c_apr timestamptz; v_c_com timestamptz; v_c_cse timestamptz;
+begin
+  if to_regclass('mesa.avisos_pruebas') is null and abs(extract(epoch from v_ahora - now())) > 300 then
+    return mesa.rechazo('forma', 400, 'ahora: solo en el proyecto de pruebas se fija la hora de la pasada');
+  end if;
+  insert into mesa.avisos_cursor (id) values (true) on conflict (id) do nothing;
+  update mesa.avisos_cursor x set tic_hasta = now() + interval '50 seconds'
+   where x.id and (x.tic_hasta is null or x.tic_hasta < now()) returning * into c;
+  if not found then return jsonb_build_object('ok', true, 'ocupado', true, 'hora', now()); end if;
+
+  -- Podas (60 días; como mucho 500 filas de cada una por pasada), los «Probar aviso» que nadie mandó en 15 min y lo de Zernio
+  -- que llega tarde (nunca un aviso más atrasado).
+  delete from mesa.avisos_enviados where k in (
+    select e.k from mesa.avisos_enviados e where e.enviado < now() - interval '60 days' order by e.enviado limit 500);
+  delete from mesa.zernio_eventos where id in (
+    select z.id from mesa.zernio_eventos z where z.recibido < now() - interval '60 days' order by z.recibido limit 500);
+  update mesa.avisos_aparatos x set probar = null where x.probar < now() - interval '15 minutes';
+  update mesa.zernio_eventos z set avisado = now(), omitido = true where z.avisado is null and z.recibido < now() - interval '15 minutes';
+
+  select x.valor into v_l from mesa.avisos_lista x where x.id;
+  v_tz := coalesce(v_l ->> 'tz', 'Europe/Madrid');
+  v_loc := v_ahora at time zone v_tz;
+  v_dia := to_char(v_loc, 'YYYY-MM-DD');
+
+  select coalesce(jsonb_agg(a order by (a ->> 't')::timestamptz, a ->> 'k'), '[]'::jsonb) into v_avisos
+    from jsonb_array_elements(coalesce(v_l -> 'avisos', '[]'::jsonb)) a
+   where (a ->> 't')::timestamptz > v_ahora - interval '15 minutes' and (a ->> 't')::timestamptz <= v_ahora;
+  select coalesce(jsonb_agg(e.k), '[]'::jsonb) into v_env
+    from mesa.avisos_enviados e
+   where e.k in (select a ->> 'k' from jsonb_array_elements(v_avisos) a) or e.k = 'resumen|' || v_dia;
+  select coalesce(jsonb_agg(p), '[]'::jsonb) into v_pubs
+    from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) p
+   where mesa.dia_de(p ->> 't', v_tz) = v_dia;
+  select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'programada', z.programada)
+           || mesa.avisos_pub(v_l, z.mesa) order by z.programada, z.n), '[]'::jsonb) into v_zdia
+    from mesa.zernio_eventos z
+   where z.programada between v_ahora - interval '2 days' and v_ahora + interval '2 days'
+     and to_char(z.programada at time zone v_tz, 'YYYY-MM-DD') = v_dia;
+  select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'categoria', z.categoria,
+           'programada', z.programada) || mesa.avisos_pub(v_l, z.mesa) order by z.n), '[]'::jsonb) into v_zer
+    from (select * from mesa.zernio_eventos x where x.avisado is null and x.recibido <= now() - interval '30 seconds'
+           order by x.n limit 50) z;
+
+  -- Lo nuevo del portal: sus filas solo se leen. `kevin`: lo escribió Kevin (no se avisa, pero el cursor pasa).
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'cliente_id', x.cliente_id, 'cliente', x.cliente, 'servicio', x.servicio,
+           'pid', x.pid, 'decision', x.decision, 'motivo', x.motivo, 'autor', x.autor, 'kevin', x.kevin, 'hora', x.hora,
+           'nombre', x.nombre, 'tablero', x.tablero, 'slot', x.slot) order by x.hora, x.id), '[]'::jsonb), max(x.hora)
+    into v_apr, v_c_apr
+    from (select a.id, a.cliente_id, left(cl.nombre, 80) as cliente, cl.servicio, a.pid, a.decision, left(a.motivo, 300) as motivo,
+                 left(a.autor_nombre, 60) as autor, exists (select 1 from public.duenos d where d.user_id = a.autor) as kevin, a.hora,
+                 left(pu.nombre, 120) as nombre, r.tablero, r.slot
+            from public.aprobaciones a
+            join public.clientes cl on cl.id = a.cliente_id
+            left join public.publicaciones pu on pu.cliente_id = a.cliente_id and pu.pid = a.pid
+            left join lateral (select q ->> 'tablero' as tablero, q ->> 'id' as slot
+                                 from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) q where q ->> 'pid' = a.pid limit 1) r on true
+           where a.hora > c.aprobaciones and a.hora <= v_hasta
+           order by a.hora, a.id limit 500) x;
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'cliente_id', x.cliente_id, 'cliente', x.cliente, 'servicio', x.servicio,
+           'pid', x.pid, 'texto', x.texto, 'autor', x.autor, 'kevin', x.kevin, 'hora', x.hora,
+           'nombre', x.nombre, 'tablero', x.tablero, 'slot', x.slot) order by x.hora, x.id), '[]'::jsonb), max(x.hora)
+    into v_com, v_c_com
+    from (select m.id, m.cliente_id, left(cl.nombre, 80) as cliente, cl.servicio, m.pid, left(m.texto, 300) as texto,
+                 left(m.autor_nombre, 60) as autor, m.de_kevin or exists (select 1 from public.duenos d where d.user_id = m.autor) as kevin,
+                 m.hora, left(pu.nombre, 120) as nombre, r.tablero, r.slot
+            from public.comentarios m
+            join public.clientes cl on cl.id = m.cliente_id
+            left join public.publicaciones pu on pu.cliente_id = m.cliente_id and pu.pid = m.pid
+            left join lateral (select q ->> 'tablero' as tablero, q ->> 'id' as slot
+                                 from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) q where q ->> 'pid' = m.pid limit 1) r on true
+           where m.hora > c.comentarios and m.hora <= v_hasta
+           order by m.hora, m.id limit 500) x;
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'cliente_id', x.cliente_id, 'cliente', x.cliente, 'servicio', x.servicio,
+           'sesion', x.sesion, 'texto', x.texto, 'autor', x.autor, 'kevin', x.kevin, 'hora', x.hora, 'titulo', x.titulo)
+           order by x.hora, x.id), '[]'::jsonb), max(x.hora)
+    into v_cse, v_c_cse
+    from (select m.id, m.cliente_id, left(cl.nombre, 80) as cliente, cl.servicio, m.sesion, left(m.texto, 300) as texto,
+                 left(m.autor_nombre, 60) as autor, m.de_kevin or exists (select 1 from public.duenos d where d.user_id = m.autor) as kevin,
+                 m.hora, left(se.nombre, 120) as titulo
+            from public.comentarios_sesion m
+            join public.clientes cl on cl.id = m.cliente_id
+            left join public.sesiones se on se.cliente_id = m.cliente_id and se.id = m.sesion
+           where m.hora > c.comentarios_sesion and m.hora <= v_hasta
+           order by m.hora, m.id limit 500) x;
+
+  return jsonb_build_object('ok', true, 'ahora', v_ahora, 'hora', now(), 'lista', v_l is not null,
+    'auto', coalesce(v_l -> 'auto', '{}'::jsonb), 'tz', v_tz,
+    'local', jsonb_build_object('dia', v_dia, 'h', extract(hour from v_loc)::integer, 'm', extract(minute from v_loc)::integer),
+    'avisos', v_avisos, 'enviados', v_env, 'pubs', v_pubs, 'aparatos', mesa.avisos_destinos(),
+    'portal', jsonb_build_object('aprobaciones', v_apr, 'comentarios', v_com, 'comentarios_sesion', v_cse),
+    'cursor', jsonb_build_object('aprobaciones', coalesce(v_c_apr, c.aprobaciones), 'comentarios', coalesce(v_c_com, c.comentarios),
+                                 'comentarios_sesion', coalesce(v_c_cse, c.comentarios_sesion)),
+    'zernio', v_zer, 'zernio_dia', v_zdia);
+end $$;
+
+-- Lo hecho en una pasada o al llegar un evento de Zernio (solo la función): las claves enviadas, los eventos de Zernio ya
+-- avisados, el cursor del portal (nunca hacia atrás), cómo contestó el servicio a cada aparato (`ok`; `baja` = 404/410, lo
+-- apaga; `fallo`, uno más), los «Probar aviso» ya mandados y, con `soltar`, el fin de la pasada.
+create or replace function public.mesa_avisos_hecho(hecho jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  h jsonb := mesa_avisos_hecho.hecho;
+  v_campo text;
+begin
+  if jsonb_typeof(h) is distinct from 'object' then return mesa.rechazo('forma', 400, 'hecho: un objeto'); end if;
+  foreach v_campo in array array['enviados', 'zernio', 'aparatos', 'probados'] loop
+    if coalesce(jsonb_typeof(h -> v_campo), 'array') <> 'array' then
+      return mesa.rechazo('forma', 400, format('hecho.%s: una lista (como mucho 5000)', v_campo));
+    end if;
+    if jsonb_array_length(coalesce(h -> v_campo, '[]'::jsonb)) > 5000 then
+      return mesa.rechazo('forma', 400, format('hecho.%s: una lista (como mucho 5000)', v_campo));
+    end if;
+  end loop;
+  if coalesce(jsonb_typeof(h -> 'cursor'), 'object') <> 'object' then return mesa.rechazo('forma', 400, 'hecho.cursor: un objeto'); end if;
+  insert into mesa.avisos_enviados (k)
+    select x from jsonb_array_elements_text(coalesce(h -> 'enviados', '[]'::jsonb)) x where char_length(x) between 1 and 300
+  on conflict (k) do nothing;
+  update mesa.zernio_eventos z set avisado = coalesce(z.avisado, now())
+   where z.id in (select jsonb_array_elements_text(coalesce(h -> 'zernio', '[]'::jsonb)));
+  update mesa.avisos_cursor x set
+    aprobaciones = greatest(x.aprobaciones, coalesce(mesa.hora_ok(h #>> '{cursor,aprobaciones}'), x.aprobaciones)),
+    comentarios = greatest(x.comentarios, coalesce(mesa.hora_ok(h #>> '{cursor,comentarios}'), x.comentarios)),
+    comentarios_sesion = greatest(x.comentarios_sesion, coalesce(mesa.hora_ok(h #>> '{cursor,comentarios_sesion}'), x.comentarios_sesion))
+   where x.id;
+  update mesa.avisos_aparatos a set ultimo_ok = now(), fallos = 0
+   where a.endpoint in (select e ->> 'endpoint' from jsonb_array_elements(coalesce(h -> 'aparatos', '[]'::jsonb)) e where e ->> 'estado' = 'ok');
+  update mesa.avisos_aparatos a set activo = false
+   where a.endpoint in (select e ->> 'endpoint' from jsonb_array_elements(coalesce(h -> 'aparatos', '[]'::jsonb)) e where e ->> 'estado' = 'baja');
+  update mesa.avisos_aparatos a set fallos = least(a.fallos + 1, 1000000)
+   where a.endpoint in (select e ->> 'endpoint' from jsonb_array_elements(coalesce(h -> 'aparatos', '[]'::jsonb)) e where e ->> 'estado' = 'fallo');
+  update mesa.avisos_aparatos a set probar = null
+   where a.endpoint in (select jsonb_array_elements_text(coalesce(h -> 'probados', '[]'::jsonb)));
+  if h -> 'soltar' = 'true'::jsonb then update mesa.avisos_cursor x set tic_hasta = null where x.id; end if;
+  return jsonb_build_object('ok', true, 'hora', now());
+end $$;
+
+-- Un evento de Zernio (solo la función, que ya comprobó su firma): se guarda una vez por su id (un reintento: `nuevo: false`).
+-- Se casa con la Mesa por `metadata.mesa` («<tablero>|<slot>» o «<tablero>|his|<id>») o, si falta, por la hora (`programada`
+-- igual a la `t` de una de `pubs`, ±60 s) y la `firma` del caption (sin caption, solo por metadata). Con `auto.fallo` apagado
+-- (o sin lista) queda como avisado sin avisar (`omitido`): encenderlo después no trae los de antes. Devuelve con quién se casó,
+-- cómo se llama y, si hay que avisar, los aparatos.
+create or replace function public.mesa_zernio_guardar(evento jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  e jsonb := mesa_zernio_guardar.evento;
+  v_id text;
+  v_ev text;
+  v_prog timestamptz;
+  v_firma text;
+  v_meta jsonb;
+  v_mesa text;
+  v_l jsonb;
+  v_avisar boolean;
+begin
+  if jsonb_typeof(e) is distinct from 'object' then return mesa.rechazo('forma', 400, 'evento: un objeto'); end if;
+  v_id := e ->> 'id';
+  v_ev := e ->> 'evento';
+  if coalesce(v_id, '') !~ '^[A-Za-z0-9_.:-]{1,100}$' then return mesa.rechazo('forma', 400, 'evento.id: de 1 a 100 letras, cifras, _ . : o -'); end if;
+  if coalesce(v_ev, '') not in ('post.failed', 'post.partial') then return mesa.rechazo('forma', 400, 'evento.evento: post.failed o post.partial'); end if;
+  if jsonb_typeof(e -> 'metadata') = 'object' and octet_length((e -> 'metadata')::text) <= 2048 then v_meta := e -> 'metadata'; end if;
+  v_prog := mesa.hora_ok(e ->> 'programada');
+  if coalesce(e ->> 'firma', '') ~ '^[0-9a-f]{12}$' then v_firma := e ->> 'firma'; end if;
+  delete from mesa.zernio_eventos where id in (
+    select z.id from mesa.zernio_eventos z where z.recibido < now() - interval '60 days' order by z.recibido limit 200);
+  insert into mesa.zernio_eventos (id, evento, post, metadata, programada, error, categoria, hora, firma)
+  values (v_id, v_ev, case when coalesce(e ->> 'post', '') ~ '^[A-Za-z0-9_-]{1,64}$' then e ->> 'post' end, v_meta, v_prog,
+          left(e ->> 'error', 500), case when coalesce(e ->> 'categoria', '') ~ '^[a-z_]{1,60}$' then e ->> 'categoria' end,
+          coalesce(mesa.hora_ok(e ->> 'hora'), now()), v_firma)
+  on conflict (id) do nothing;
+  if not found then return jsonb_build_object('ok', true, 'nuevo', false, 'id', v_id); end if;
+
+  select x.valor into v_l from mesa.avisos_lista x where x.id;
+  v_mesa := v_meta ->> 'mesa';
+  if v_mesa is not null and v_mesa !~ '^[^|]{1,80}\|(his\|)?[^|]{1,120}$' then v_mesa := null; end if;
+  if v_mesa is null and v_firma is not null and v_prog is not null then
+    select (p ->> 'tablero') || '|' || (p ->> 'id') into v_mesa
+      from jsonb_array_elements(coalesce(v_l -> 'pubs', '[]'::jsonb)) p
+     where p ->> 'firma' = v_firma and coalesce(p ->> 't', '') ~ 'T'
+       and abs(extract(epoch from (p ->> 't')::timestamptz - v_prog)) <= 60
+     order by abs(extract(epoch from (p ->> 't')::timestamptz - v_prog)), p ->> 'tablero', p ->> 'id'
+     limit 1;
+  end if;
+  v_avisar := coalesce(v_l -> 'auto' -> 'fallo' = 'true'::jsonb, false);
+  update mesa.zernio_eventos z
+     set mesa = v_mesa, avisado = case when v_avisar then null else now() end, omitido = not v_avisar
+   where z.id = v_id;
+  return jsonb_build_object('ok', true, 'nuevo', true, 'avisar', v_avisar, 'id', v_id, 'evento', v_ev, 'mesa', v_mesa,
+           'categoria', case when coalesce(e ->> 'categoria', '') ~ '^[a-z_]{1,60}$' then e ->> 'categoria' end)
+    || mesa.avisos_pub(v_l, v_mesa)
+    || jsonb_build_object('aparatos', case when v_avisar then mesa.avisos_destinos() else '[]'::jsonb end);
+end $$;
+
+-- Las de Kevin, solo con su sesión; las de la función, solo con la clave secreta (`service_role`). Nada para anon.
+revoke all on function public.mesa_avisos_aparato(text, text, text, text, text, boolean), public.mesa_avisos_poner(text, bigint, text, jsonb, text),
+  public.mesa_avisos_clave(text, text), public.mesa_avisos_probar(text, text, text), public.mesa_zernio_eventos(text, text, bigint, integer),
+  public.mesa_avisos_tic(timestamptz), public.mesa_avisos_hecho(jsonb), public.mesa_zernio_guardar(jsonb)
+  from public, anon, authenticated, service_role;
+grant execute on function public.mesa_avisos_aparato(text, text, text, text, text, boolean), public.mesa_avisos_poner(text, bigint, text, jsonb, text),
+  public.mesa_avisos_clave(text, text), public.mesa_avisos_probar(text, text, text), public.mesa_zernio_eventos(text, text, bigint, integer)
+  to authenticated;
+grant execute on function public.mesa_avisos_tic(timestamptz), public.mesa_avisos_hecho(jsonb), public.mesa_zernio_guardar(jsonb) to service_role;
 
 -- ───────────────────────── Archivos privados ─────────────────────────
 -- Almacén `mesa`: copias de trabajo de 2560 px, miniaturas, diseños, PDF de facturas y fotos de sesiones. Ruta por huella:

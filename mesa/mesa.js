@@ -3047,7 +3047,7 @@ ${TK_FUENTES}
 #mesa .mescab-pild>.mescab-tira{top:1px;height:calc(100% - 2px)}#mesa .mescab .mescab-tira2>.mescab-mes{color:var(--on-ink)}
 #mesa .mescab-vent.fpild>.mescab-pild{outline:2px solid var(--focus);outline-offset:-4px;box-shadow:inset 0 0 0 2px var(--on-ink)}   /* two tones (pieza 8, D-331): the ring on a band of the pill's text colour, ≥ 3:1 in light and dark */
 #mesa .stats{display:flex;gap:4px 14px;font-size:12.5px;color:var(--mute);flex-wrap:wrap}#mesa .stats b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-#mesa .sw{display:flex;align-items:center;gap:8px;min-height:32px;font-size:12.5px;cursor:pointer;user-select:none;white-space:nowrap;color:var(--ink-2)}
+#mesa .sw{display:flex;align-items:center;gap:8px;min-height:32px;font-size:12.5px;cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap;color:var(--ink-2)}
 #mesa .sw input{appearance:none;-webkit-appearance:none;width:32px;height:19px;border-radius:var(--r-pill);background:var(--line-strong);position:relative;cursor:pointer;margin:0;transition:background var(--d2) var(--ease)}
 #mesa .sw input::after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--knob);box-shadow:var(--shadow-xs);transition:transform var(--d2) var(--ease)}
 #mesa .sw input:checked{background:var(--sw-on)}#mesa .sw input:checked::after{transform:translateX(13px)}
@@ -3056,7 +3056,7 @@ ${TK_FUENTES}
 #mesa .main{flex:1;min-height:0;display:flex;gap:12px;padding:0 12px 12px}
 #mesa .feed{flex:0 0 auto;width:min(480px,58vw);overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding-top:10px}
 #mesa .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:0 auto}
-#mesa .cell{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--cell-ph);user-select:none}
+#mesa .cell{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--cell-ph);user-select:none;-webkit-user-select:none}
 #mesa .cell img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-drag:none}
 #mesa .cell img.crop{position:absolute;max-width:none;object-fit:fill}
 #mesa .cell.full{cursor:default}
@@ -3105,7 +3105,7 @@ ${TK_FUENTES}
 #mesa .cell.empty>.pit.edit,#mesa .cell.empty>.pit.edit:hover{width:calc(100% - 12px);max-width:calc(100% - 12px)}
 #mesa .pit .pitin{flex:1;min-width:0;display:block;box-sizing:border-box;margin:0;border:0;outline:0;resize:none;overflow-y:auto;background:transparent;color:inherit;font:400 10.5px/1.35 var(--font);padding:2px 6px 3px 0;max-height:max(4.2em,calc(133cqw - 74px));cursor:text;user-select:text;-webkit-user-select:text}
 #mesa .postit-a{fill:var(--postit)}#mesa .postit-b{fill:var(--postit-2)}#mesa .postit-c{fill:var(--postit-3)}
-#mesa.grabbing,#mesa.grabbing *{cursor:grabbing !important}
+#mesa.grabbing,#mesa.grabbing *{cursor:grabbing !important;user-select:none !important;-webkit-user-select:none !important}
 #mesa .pdghost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;opacity:.85;filter:drop-shadow(var(--shadow-ghost));will-change:transform}
 #mesa .pdghost>*{width:100% !important;height:100% !important;margin:0 !important;max-width:none !important;max-height:none !important}
 #mesa .pdghost,#mesa .pdghost *{pointer-events:none !important}
@@ -3346,7 +3346,7 @@ ${TK_FUENTES}
 #mesa .pbody{display:grid;grid-template-columns:minmax(0,1fr) clamp(190px,32%,300px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"izq cab" "izq col";min-height:0;flex:1;overflow:auto}
 #mesa .pleft{grid-area:izq;padding:18px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;background:var(--bg);min-width:0}
 #mesa .stagewrap{width:100%;display:flex;justify-content:center}
-#mesa .stage{position:relative;overflow:hidden;background:var(--stage);touch-action:none;cursor:default;user-select:none;width:300px;height:375px;box-shadow:var(--shadow-md)}
+#mesa .stage{position:relative;overflow:hidden;background:var(--stage);touch-action:none;cursor:default;user-select:none;-webkit-user-select:none;width:300px;height:375px;box-shadow:var(--shadow-md)}
 #mesa .stage.panning{cursor:grabbing}
 #mesa .stage img.big{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
 #mesa .stage canvas.dzv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#mesa .stage canvas.dzv[hidden]{display:none}
@@ -6080,6 +6080,9 @@ ${TK_FUENTES}
     root.classList.remove('grabbing'); clearOver();
     if (drag === p.d) drag = null;
     if (p.on) { pdNoClick = true; setTimeout(() => { pdNoClick = false; }, 0); }   // the click of that same release is not a click on a cell
+    // what the browser selected while carrying (Safari, from where it was pressed to where it was let go: a veil over the cells
+    // in between, D-456) goes too, as when it started
+    if (p.on) { try { const sl = window.getSelection(); if (sl && sl.rangeCount && !sl.isCollapsed) sl.removeAllRanges(); } catch (err) { /* */ } }
   }
   function pdUp(e) {
     if (pdHold === e.pointerId) { pdHold = null; pdNoClick = true; setTimeout(() => { pdNoClick = false; }, 0); return; }

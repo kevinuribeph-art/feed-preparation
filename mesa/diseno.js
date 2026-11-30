@@ -772,7 +772,7 @@
 #mesa .dz .seg button{padding:0 10px}
 #mesa .dz-body{flex:1;min-height:0;display:grid;grid-template-columns:136px minmax(0,1fr) 316px}
 #mesa .dz-list{overflow-y:auto;padding:14px 12px 16px;background:var(--panel);border-right:1px solid var(--line2)}
-#mesa .dz-it{margin:0 0 12px;cursor:pointer;user-select:none}
+#mesa .dz-it{margin:0 0 12px;cursor:pointer;user-select:none;-webkit-user-select:none}
 #mesa .dz-it canvas{display:block;width:100%;height:auto;border-radius:var(--r-xs);background:var(--cell-ph);box-shadow:0 0 0 1px var(--line2);outline:2px solid transparent;outline-offset:3px;transition:outline-color var(--d1) ease-out}
 #mesa .dz-it.on canvas{outline-color:var(--acc)}
 #mesa .dz-it:hover:not(.on) canvas{outline-color:var(--line-strong)}

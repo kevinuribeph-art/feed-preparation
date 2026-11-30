@@ -32125,6 +32125,8 @@
       igual(M.board().slots.find(s => s.id === 'r1').estado.v, 'programado', 'pasó a Publicada aunque falló');
       const v1 = M._in.vencidas().find(v => v.id === 'r1'); ok(v1, 'no está entre las vencidas');
       igual(v1.zernio, 'Zernio: no se publicó · la cuenta pidió volver a conectarse', 'su porqué');
+      M._in.openDetail('r1', 0); const zr = await hasta(() => q('.detail .pe-zer'), 3000, 'su porqué en la ventana');
+      igual(W.getComputedStyle(zr).color, colorVar('--red'), 'su porqué en la ventana no va en rojo (lo pisaba .phead p)'); M._in.closeDetail();
       // r2 passes on its own; then Zernio says it failed: back to vencida
       relojEn('2026-11-04T13:00:00+01:00'); await M._test.vencRevisar(false);
       const r2 = () => M.board().slots.find(s => s.id === 'r2');

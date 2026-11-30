@@ -3364,7 +3364,7 @@ ${TK_FUENTES}
 #mesa .card.post>.x,#mesa .card.post .phead>.x{top:14px;right:14px}
 /* D-142: header row of a post — title, «Fijar» left of the ×; EDITAR right of date / time and type / state, as tall as both rows, its right edge on the ×'s */
 #mesa .pe-top{display:flex;align-items:flex-start;gap:12px;margin-top:-4px}#mesa .pe-top h3{flex:1;min-width:0;padding-top:1px;overflow-wrap:break-word}
-#mesa .pe-fila{margin-top:12px}#mesa .pe-zer{margin:6px 0 0;font-size:12.5px;color:var(--red)}#mesa .pe-fila>p{margin:0}
+#mesa .pe-fila{margin-top:12px}#mesa .phead p.pe-zer{margin:6px 0 0;font-size:12.5px;color:var(--red)}#mesa .pe-fila>p{margin:0}
 #mesa .pe-fila.pe-con{container:pe/inline-size;margin-right:-44px}   /* the container is this row, not the header: the × keeps the card as its box (it doesn't scroll away) */
 #mesa .pe-in{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"campos ed";column-gap:12px}#mesa .pe-in>p{grid-area:campos;min-width:0;margin:0}
 #mesa .pe-ed{grid-area:ed;align-self:start;height:72px;min-width:84px;padding:0 19.5px;border-radius:var(--r-lg);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}#mesa .pe-ed:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

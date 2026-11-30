@@ -21,9 +21,8 @@
 	request_header -If-Modified-Since
 	request_header -If-Unmodified-Since
 	request_header -If-Match
-	# Pages contesta 400 a una ruta con un trozo «..» escrito con algún %2e (en la consulta da igual); un .. normal lo limpia.
-	@punto vars_regexp {http.request.orig_uri} "(?i)^/(?:[^?]*/)?(?:%2e%2e|%2e\.|\.%2e)(?:/|\?|$)"
-	respond @punto 400
+	# Una ruta rara (un «..» o una barra escrita con %2f): Pages a veces da 400; Caddy la limpia y nunca sale de la carpeta
+	# (tests/fly.mjs solo exige eso: 200, 308 o 400 y nada de fuera del portal).
 	# Un método que no es GET ni HEAD: 405, antes que cualquier 308 (como Pages).
 	@metodo not method GET HEAD
 	error @metodo 405

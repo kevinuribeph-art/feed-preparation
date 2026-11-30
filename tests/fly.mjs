@@ -58,13 +58,18 @@ export function cabecerasPages(rs, p, code) {
 // El Caddyfile: el bloque (cabeceras-portal) como [[nombre, valor]] y sus reglas con matcher de ruta.
 function caddyCabeceras(cf) {
   const i = cf.indexOf('(cabeceras-portal) {'); if (i < 0) return null;
-  const bloque = cf.slice(i, cf.indexOf('\n}\n', i));
+  const bloque = cf.slice(i, cf.indexOf('\n}\n', i)).split('\n').filter(l => !/^\s*#/.test(l)).join('\n');
   const quita = v => v.trim().replace(/^"(.*)"$/, '$1');
   const general = [], porRuta = {};
   const h = /header \{\n([\s\S]*?)\n\t\}/.exec(bloque);
   for (const l of (h ? h[1] : '').split('\n')) { const m = /^\s*([A-Za-z-]+) (.+)$/.exec(l); if (m) general.push([m[1].toLowerCase(), quita(m[2])]); }
   // una regla de _headers «/x/*» va como «@n path_regexp ^/x/» (distingue mayúsculas, como Pages)
-  for (const m of bloque.matchAll(/@(\S+) path_regexp \^(\/\S*\/)\n\s*header @\1 ([A-Za-z-]+) (.+)/g)) (porRuta[m[2] + '*'] ||= []).push([m[3].toLowerCase(), quita(m[4])]);
+  // y una exacta «/x», como «@n path_regexp ^/x$»
+  let resto = bloque.replace(/header \{\n[\s\S]*?\n\t\}/, '');
+  for (const m of bloque.matchAll(/@(\S+) path_regexp \^(\/\S*?)(\$?)\n\s*header @\1 ([A-Za-z-]+) (.+)/g)) {
+    const p = m[2].endsWith('/') && !m[3] ? m[2] + '*' : m[2]; (porRuta[p] ||= []).push([m[4].toLowerCase(), quita(m[5])]); resto = resto.replace(m[0], '');
+  }
+  if (/\bheader\b/.test(resto)) porRuta['(línea suelta)'] = [['x', 'x']];
   if (/@\S+ path \//.test(bloque)) porRuta['(path sin mayúsculas)'] = [['x', 'x']];
   return { general, porRuta };
 }
@@ -99,7 +104,7 @@ export function revisar(f) {
     }
     for (const [p, cs] of Object.entries(cc.porRuta)) { const r = rs.find(x => x.patron === p); for (const [k] of cs) if (!r || !r.cab.some(([n]) => n === k)) mal.FL1.push(`de más en ${p}: ${k}`); }
     for (const k of ['Last-Modified', 'Allow', 'Accept-Ranges', 'Server']) if (!new RegExp('^\\s*-' + k + '$', 'm').test(f.caddy)) mal.FL1.push('no tapa ' + k);
-    for (const k of ['Range', 'If-Range', 'If-Modified-Since', 'If-Unmodified-Since', 'If-Match']) if (!new RegExp('request_header -' + k + '\\n').test(f.caddy)) mal.FL1.push('atiende ' + k + ' (Pages no)');
+    for (const k of ['Range', 'If-Range', 'If-Modified-Since', 'If-Unmodified-Since', 'If-Match']) if (!new RegExp('^\\trequest_header -' + k + '$', 'm').test(f.caddy)) mal.FL1.push('atiende ' + k + ' (Pages no)');
   }
   // FL2
   const from = /^FROM (\S+)/m.exec(f.docker);
@@ -124,12 +129,15 @@ export function revisar(f) {
   if (/ACTIONS_(STEP|RUNNER)_DEBUG|pull_request_target|set -x/.test(w)) mal.FL4.push('depuración o pull_request_target');
   if ((w.match(/persist-credentials: false/g) || []).length !== (w.match(/actions\/checkout@/g) || []).length) mal.FL4.push('un checkout guarda credenciales');
   const secretos = [...w.matchAll(/secrets\.(\w+)/g)];
-  const probar = w.slice(w.indexOf('  probar:'), w.indexOf('  desplegar:')), desplegar = w.slice(w.indexOf('  desplegar:'));
+  const probar = w.slice(w.indexOf('  probar:'), w.indexOf('  desplegar:')), desplegar = w.slice(w.indexOf('  desplegar:'), w.indexOf('  vigilar:'));
+  if (w.indexOf('  vigilar:') < w.indexOf('  desplegar:')) mal.FL4.push('los trabajos, en otro orden (probar, desplegar, vigilar)');
+  if (/secrets\.|environment:/.test(w.slice(w.indexOf('  vigilar:')))) mal.FL4.push('la vigilancia diaria con secretos o con el entorno');
+  if (!/git ls-remote origin refs\/heads\/main/.test(desplegar)) mal.FL4.push('puede desplegar un commit que ya no es el último de main');
   if (secretos.length !== 1 || secretos[0][1] !== 'FLY_API_TOKEN' || /secrets\./.test(probar)) mal.FL4.push('secretos: ' + secretos.map(s => s[1]).join(', '));
   if (!/environment: produccion/.test(desplegar) || !/if: github\.ref == 'refs\/heads\/main' && \(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\)\n/.test(desplegar)) mal.FL4.push('desplegar fuera de main, por otro evento o sin el entorno');
   if (!/  probar:\n    if: github\.event_name != 'schedule'\n/.test(w) || !/  vigilar:\n    if: github\.event_name == 'schedule'\n/.test(w)) mal.FL4.push('la vigilancia diaria o la prueba de los PR, en otro evento');
   if (!/--depot=false/.test(desplegar)) mal.FL4.push('construye con Depot (un tercero)');
-  const paso = /- name: Desplegar\n\s+env:\n\s+FLY_API_TOKEN: \$\{\{ secrets\.FLY_API_TOKEN \}\}\n/.test(desplegar);
+  const paso = /- name: Desplegar\n(\s+if: .*\n)?\s+env:\n\s+FLY_API_TOKEN: \$\{\{ secrets\.FLY_API_TOKEN \}\}\n/.test(desplegar);
   if (!paso || /^env:[\s\S]*?FLY_API_TOKEN: \$/m.test(w.slice(0, w.indexOf('jobs:')))) mal.FL4.push('el token no está solo en el paso de desplegar');
   if (!/FLYCTL_SHA256: [0-9a-f]{64}/.test(w) || !/sha256sum -c/.test(w)) mal.FL4.push('flyctl sin su huella');
   const pr = w.slice(w.indexOf('  pull_request:'), w.indexOf('  push:'));
@@ -192,6 +200,10 @@ function sinRed() {
     ['FL4', 'una acción por su etiqueta', con('workflow', /actions\/checkout@[0-9a-f]{40}/, 'actions/checkout@v7')],
     ['FL4', 'el token en la prueba de los PR', con('workflow', '      - name: Pruebas sin red\n', '      - name: Pruebas sin red\n        env:\n          T: ${{ secrets.FLY_API_TOKEN }}\n')],
     ['FL4', 'desplegar sin esperar a la prueba', con('workflow', '    needs: probar\n', '')],
+    ['FL4', 'el token en la vigilancia diaria', con('workflow', /\n\s+- name: clientes\. sirve main como Pages\n/, '\n      - name: clientes. sirve main como Pages\n        env:\n          T: ${{ secrets.FLY_API_TOKEN }}\n')],
+    ['FL4', 'desplegar un commit que ya no es el último', con('workflow', 'git ls-remote origin refs/heads/main', 'git ls-remote origin refs/heads/otra')],
+    ['FL1', 'atender If-Match con su línea comentada', con('caddy', '\trequest_header -If-Match\n', '\t# request_header -If-Match\n')],
+    ['FL1', 'una cabecera en una línea suelta', con('caddy', '\t@fuentes path_regexp', '\theader X-Otra uno\n\t@fuentes path_regexp')],
     ['FL4', 'la prueba de los PR solo en main', con('workflow', 'on:\n  pull_request:\n', 'on:\n  pull_request:\n    branches: [main]\n')],
     ['FL4', 'depuración', con('workflow', 'env:\n  FLYCTL_VERSION', 'env:\n  ACTIONS_STEP_DEBUG: true\n  FLYCTL_VERSION')],
     ['FL4', 'la prueba solo en los PR que tocan el portal', con('workflow', 'on:\n  pull_request:\n', "on:\n  pull_request:\n    paths: ['portal/**']\n")],
@@ -217,11 +229,13 @@ export function modelo(sitio) {
   return { arch, rs };
 }
 const limpiar = p => { const out = []; const partes = p.split('/'); for (let i = 1; i < partes.length; i++) { const s = partes[i]; if (s === '..') out.pop(); else if (s !== '.' && !(s === '' && i < partes.length - 1)) out.push(s); } return '/' + out.join('/'); };
+export const rara = crudo => /%2f/i.test(crudo) || decodeURIComponent(crudo.replace(/%2f/gi, '')).split('/').includes('..');
 export function esperado(m, fila) {
   if (fila.ruta.startsWith('http://')) return { code: 301 };
   const [crudo, q] = fila.ruta.split('?'), qs = q ? '?' + q : '';   // «?» vacío: Pages lo quita al redirigir
-  // un trozo «..» escrito con algún %2e: 400 (en la consulta da igual)
-  if (crudo.split('/').some(s => /%2e/i.test(s) && decodeURIComponent(s) === '..')) return { code: 400 };
+  // una ruta rara (un «..», escrito o con %2e, o una barra con %2f): Pages a veces da 400 y otras no; aquí solo cuenta que
+  // nada salga de la carpeta (200 con un archivo del sitio, 308 a una ruta suya o 400)
+  if (rara(crudo)) return { rara: true };
   const p = decodeURIComponent(limpiar(crudo)), a = fila.args, metodo = a.includes('-X') ? a[a.indexOf('-X') + 1] : 'GET';
   const conCab = code => ({ code, cab: cabecerasPages(m.rs, p, code) });
   if (!['GET', 'HEAD'].includes(metodo)) return conCab(405);
@@ -237,6 +251,13 @@ export function comprobar(m, filas) {
   const mal = [];
   for (const f of filas) {
     const e = esperado(m, f), id = (f.ruta + ' ' + f.args.join(' ')).trim(), d = [];
+    if (e.rara) {
+      if (![200, 308, 400].includes(f.code)) d.push(`código ${f.code} en una ruta rara`);
+      if (f.code === 200 && ![...m.arch.values()].includes(f.cab['content-encoding'] ? f.shaDec : f.sha)) d.push('sirve algo que no es del sitio');
+      if (f.code === 308 && !/^\/(?!\/)/.test(f.cab.location || '')) d.push('redirige fuera: ' + f.cab.location);
+      if (d.length) mal.push(id + ' · ' + d.join('; '));
+      continue;
+    }
     if (f.code !== e.code) d.push(`código ${f.code} (debe ${e.code})`);
     if (e.code === 301) { if (!/^https:\/\//.test(f.cab.location || '')) d.push('sin https'); }
     else if (e.code !== 400) {

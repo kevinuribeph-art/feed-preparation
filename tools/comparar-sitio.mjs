@@ -73,7 +73,7 @@ export function rutas(sitio, ref = 'HEAD') {
   for (const d of dirs) { out.add(ruta(d)); out.add(ruta(d) + '/'); out.add(ruta(d) + '/no-existe.txt'); }
   const js = sitio === 'portal' ? '/portal.js' : '/mesa.js';
   out.add(js + '?v=1.5'); out.add(js + '.etag');
-  out.add('/?x=%2e%2e'); out.add('/%2e./x'); out.add('/.%2e/x'); out.add('/?');
+  out.add('/?x=%2e%2e'); out.add('/%2e./x'); out.add('/.%2e/x'); out.add('/?'); out.add('/../x'); out.add('/a/%2e%2e/x'); out.add('/%2e%2e%2fx'); out.add('/%2fx.html');
   if (sitio === 'portal') out.add('/FUENTES/SchibstedGrotesk-Regular.woff2');
   return [...out];
 }
@@ -172,9 +172,8 @@ export const ESPERADAS = [
   { clave: 'compresion', por: 'el mismo archivo con otra compresión (Caddy da gzip y no br; otro compresor, otros bytes)',
     es: (a, b, campo) => ['codificación', 'cuerpo'].includes(campo) && a.code === b.code && claro(a) != null && claro(a) === claro(b)
       && [a, b].every(x => COMPRESIONES.includes(x.cab['content-encoding'] || '')) },
-  { clave: 'punto', por: 'un trozo «..» escrito con %2e: los dos dan 400, Pages con su página y sin cabeceras, Caddy vacío y con las de seguridad',
-    es: (a, b, campo) => a.ruta.split('?')[0].split('/').some(s => /%2e/i.test(s) && decodeURIComponent(s) === '..') && a.code === 400 && b.code === 400
-      && (campo === 'cuerpo' || (campo.startsWith('cabecera ') && a.cab[campo.slice(9)] == null)) },
+  { clave: 'rara', por: 'una ruta rara («..» o %2f): Pages a veces da 400; Caddy la limpia y nunca sale de la carpeta (tests/fly.mjs lo exige)',
+    es: (a, b) => { const c = a.ruta.split('?')[0]; return (/%2f/i.test(c) || decodeURIComponent(c.replace(/%2f/gi, '')).split('/').includes('..')) && [a, b].every(x => [200, 308, 400].includes(x.code)); } },
   { clave: 'http', por: 'http:// solo se pide por https (un Caddy local no tiene la redirección de Fly)', es: (a, b, campo) => campo === 'fila' },
 ];
 

@@ -72,16 +72,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: ¿Sigue siendo lo último de main?
+        id: ultimo
+        # dos pasadas (un push y una a mano) pueden llegar en otro orden: solo despliega la del último commit de main
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ]; then echo "si=1" >> "$GITHUB_OUTPUT"; else echo "main ya va por otro commit: lo despliega su propia pasada"; fi
       - name: flyctl, con su huella
+        if: steps.ultimo.outputs.si == '1'
         run: |
           curl -fsSLo flyctl.tar.gz "https://github.com/superfly/flyctl/releases/download/v${FLYCTL_VERSION}/flyctl_${FLYCTL_VERSION}_Linux_x86_64.tar.gz"
           echo "${FLYCTL_SHA256}  flyctl.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/fly" && tar -xzf flyctl.tar.gz -C "$RUNNER_TEMP/fly" flyctl && rm flyctl.tar.gz
       - name: Desplegar
+        if: steps.ultimo.outputs.si == '1'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: '"$RUNNER_TEMP/fly/flyctl" deploy . --config fly/fly.toml --dockerfile fly/Dockerfile --remote-only --depot=false --wait-timeout 5m'
       - name: Fly sirve este commit
+        if: steps.ultimo.outputs.si == '1'
+        # main solo recibe fusiones de PR (regla de main): HEAD^ es lo que había antes
         run: |
           node tools/comparar-sitio.mjs huellas portal --base "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL" --intentos 6 --antes HEAD^
           node tests/fly.mjs --sirve "https://${FLY_APP}.fly.dev" --host "$HOST_PORTAL"

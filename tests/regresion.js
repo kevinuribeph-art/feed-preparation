@@ -30503,6 +30503,18 @@
     } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
   });
 
+  prueba('XE11', 'Las líneas entre filas se ven también en oscuro (D-421, duda del lote 5): --line2 no es el color del fondo de las ventanas (--panel-2) ni de los paneles (--panel), ni en claro ni en oscuro', async () => {
+    const raiz = D.documentElement, mesa = q('#mesa'), antes = raiz.dataset.theme;
+    const color = v => { const x = D.createElement('i'); x.style.color = `var(${v})`; mesa.append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+    try {
+      for (const t of ['light', 'dark']) {
+        raiz.dataset.theme = t;
+        const l2 = color('--line2');
+        ok(l2 !== color('--panel-2') && l2 !== color('--panel') && l2 !== color('--bg'), `en ${t}, --line2 (${l2}) es el color de un fondo`);
+      }
+    } finally { if (antes === undefined) delete raiz.dataset.theme; else raiz.dataset.theme = antes; }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

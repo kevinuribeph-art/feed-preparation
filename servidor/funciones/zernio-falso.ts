@@ -13,6 +13,10 @@
 // `GET /posts/<id>` da su estado por el principio del id (publicado…, fallido…, pronto… a 5 min, borrador…; si no, programado
 // para mañana), y `GET /posts` con la cuenta «muchas», 999 páginas.
 // Una clave equivocada recibe 401, como en Zernio.
+// Los avisos automáticos (lote 5 de «Mesa 6.0», `tools/web.mjs avisos-zernio pruebas`): `GET /webhooks/settings` los lista,
+// `POST /webhooks/settings` da uno de alta ({name, url, events, secret}) y `DELETE /webhooks/settings?id=…` lo quita. Se
+// guardan en `mesa.zernio_falso_webhooks` (servidor/avisos-pruebas.sql, solo en pruebas) por `zernio_falso_webhooks`, con la
+// clave secreta nueva del proyecto; sin ese archivo aplicado, 500.
 
 const CLAVE = (Deno.env.get('ZERNIO_API_KEY') ?? '').trim();
 const INVENTADA = /^falsa-[A-Za-z0-9_-]{16,}$/.test(CLAVE);
@@ -51,6 +55,24 @@ Deno.serve(async (req) => {
     platforms: (Array.isArray(b?.platforms) ? b.platforms : []).map((p: any) => ({ ...p, status: 'pending' })),
     metadata: { falso: recibido },
   });
+  if (ruta === '/webhooks/settings') {
+    let sec = '';
+    try { const v = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default; sec = typeof v === 'string' ? v : ''; } catch { /* sin clave */ }
+    const url = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+    const op = req.method === 'GET' ? 'listar' : req.method === 'POST' ? 'alta' : req.method === 'DELETE' ? 'baja' : '';
+    if (!op) return json({ error: 'Method not allowed' }, 405);
+    if (op === 'alta' && !(cuerpo && typeof cuerpo.name === 'string' && typeof cuerpo.url === 'string' && Array.isArray(cuerpo.events) && typeof cuerpo.secret === 'string'))
+      return json({ error: 'name, url, events and secret are required' }, 400);
+    if (op === 'baja' && !u.searchParams.get('id')) return json({ error: 'id is required' }, 400);
+    if (!url || !sec.startsWith('sb_secret_')) return json({ error: 'config' }, 500);
+    const r = await fetch(`${url}/rest/v1/rpc/zernio_falso_webhooks`, { method: 'POST', headers: { apikey: sec, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op, dato: op === 'baja' ? { id: u.searchParams.get('id') } : op === 'alta' ? cuerpo : {} }) }).catch(() => null);
+    if (!r || !r.ok) return json({ error: 'falta servidor/avisos-pruebas.sql' }, 500);
+    const d = await r.json();
+    if (op === 'listar') return json({ webhooks: d });
+    if (op === 'alta') return json({ webhook: d }, 201);
+    return d && d.borrado ? json({ success: true }) : json({ error: 'Not found' }, 404);
+  }
   if (req.method === 'POST' && ruta === '/media/presign') {
     const nombre = encodeURIComponent(String(cuerpo?.filename ?? ''));
     return json({ uploadUrl: `https://falso.invalid/subir/${nombre}?tipo=${encodeURIComponent(String(cuerpo?.contentType ?? ''))}`,

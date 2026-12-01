@@ -151,6 +151,8 @@ async function pruebaFuncion() {
   ok(G.nombreOp("Telefónica · O'Neil & Co. (ES), 2-3") === "Telefónica O'Neil & Co. (ES), 2-3" && G.nombreOp('Operador\tA\n') === 'Operador A'
     && r.portal.operadores.length === 1 && !/[<>:/?=·]/.test(r.portal.operadores[0]) && r.portal.operadores[0].length <= 40,
     'GS77 nombres de operador: solo letras, cifras, espacio y .,&()\'-, a 40 letras', JSON.stringify(r.portal.operadores));
+  { const n = G.nombreOp('𝔸'.repeat(45));   // ronda 2 (B7): 40 letras por puntos de código, nunca media letra suelta
+    ok([...n].length === 40 && !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(n), 'GS87 un nombre con letras de fuera del plano básico se corta a 40 sin media letra suelta', [...n].length); }
 
   // GS10 · la forma de la fuente
   const mal5 = { lastUpdate: hace(1), data: [...RELLENO.slice(0, 94), ...Array.from({ length: 6 }, () => ({ ip: 1, isp: 'x', stateChanges: [] }))] };
@@ -210,6 +212,14 @@ async function pruebaFuncion() {
   });
   ok(!dir3.portal.length && G.bloqueos(datos(), dir3).portal.estado === 'desconocido' && dir3.mesa.join() === '203.0.113.20',
     'GS73 si la consulta A o la AAAA falla (no «no tiene»), el servicio queda desconocido aunque la otra conteste; sin AAAA, la A vale', JSON.stringify(dir3));
+  // GS88 · ronda 2 (B2): con el resolvedor de Deno, «no tiene» AAAA (NotFound) es «no tiene», sin depender del DNS sobre HTTPS
+  { class NotFound extends Error {}
+    const antes = Object.getOwnPropertyDescriptor(globalThis, 'Deno');
+    globalThis.Deno = { errors: { NotFound }, resolveDns: async (h, ty) => { if (ty === 'AAAA') throw new NotFound('no record'); return ['203.0.113.30']; } };
+    let pidioDoh = false, d4;
+    try { d4 = await G.direcciones({ zernio: 'solo-a.guardia-pruebas.test' }, null, async () => { pidioDoh = true; return resp('caído', 502); }); }
+    finally { if (antes) Object.defineProperty(globalThis, 'Deno', antes); else delete globalThis.Deno; }
+    ok(d4.zernio.join() === '203.0.113.30' && !pidioDoh, 'GS88 un host sin AAAA (NotFound del resolvedor): su A vale y no pregunta al DNS sobre HTTPS', JSON.stringify(d4) + ' doh ' + pidioDoh); }
 
   // GS13 · el cuerpo de pruebas y GUARDIA_NOMBRES
   ok(!('error' in G.cuerpoPruebas({ ahora: '2031-03-01T10:00:00Z', datos: 'caida', dns: { 'A.Guardia-Pruebas.Test': ['192.0.2.5'], 'b.guardia-pruebas.test': 'error' } }))

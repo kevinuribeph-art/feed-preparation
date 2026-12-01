@@ -133,7 +133,8 @@ const horaDe = (t: unknown): number => {
 // El nombre de una operadora viene de fuera (llega al correo, al iPhone y a «Avisos»): solo letras, cifras, espacio y .,&()'-;
 // lo demás, fuera; a 40 letras.
 export const nombreOp = (t: unknown): string => (typeof t === 'string'
-  ? t.normalize('NFC').replace(/[^\p{L}\p{N} .,&()'-]+/gu, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 40).trim() : '');
+  // 40 letras por puntos de código (no por unidades UTF-16: nunca media letra suelta, que la base rechazaría)
+  ? Array.from(t.normalize('NFC').replace(/[^\p{L}\p{N} .,&()'-]+/gu, ' ').replace(/ {2,}/g, ' ').trim()).slice(0, 40).join('').trim() : '');
 
 // El estado de cada servicio con lo de hayahora y sus direcciones (`ips`: servicio → IP). Por cada IP y operadora manda su ÚLTIMO
 // cambio (por hora; los repetidos seguidos cuentan como uno); `state: true` = bloqueada. Un servicio está bloqueado si alguna de
@@ -225,6 +226,10 @@ async function dnsUno(host: string, tipo: 'A' | 'AAAA', pedir: Pedir): Promise<s
       try {
         const l = await conTope(D.resolveDns(host, tipo, { signal: ctl.signal }) as Promise<unknown>, 5000);
         if (Array.isArray(l)) return l.map(normIp).filter((x): x is string => !!x);
+      } catch (e) {
+        // «no tiene» (p. ej. un host sin AAAA): no es un fallo, y no depende del DNS sobre HTTPS (revisión del lote 6, ronda 2)
+        if (D.errors && D.errors.NotFound && e instanceof D.errors.NotFound) return [];
+        throw e;
       } finally { ctl.abort(); }
     }
   } catch { /* al DNS sobre HTTPS */ }

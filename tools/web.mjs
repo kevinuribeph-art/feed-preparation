@@ -318,7 +318,7 @@ const GUARDIA_HOSTS = { portal: 'clientes.uribevisuals.studio', mesa: 'mesa.urib
 const HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const GUARDIA_PRIVADO_NOMBRE = '.claude/guardia.json';
 const RARO = /[\u0000-\u001f\u007f]/;
-const PARECE_CLAVE = /sb_(secret|publishable)_|sbp_|\beyJ[A-Za-z0-9_-]{10,}|[A-Za-z0-9_+/=-]{32,}/;
+const PARECE_CLAVE = /sb_(secret|publishable)_|sbp_|\beyJ[A-Za-z0-9_-]{10,}|[A-Za-z0-9_+=]{32,}/;   // sin «/» ni «-»: una dirección web o un nombre con guiones pasan
 
 // El archivo privado de la guardia, fuera de git (`.claude/` no va al repo, que es público): el host del almacén R2 de Zernio
 // (`r2`) y las caducidades. Se busca subiendo carpetas desde el repo, como .env (así vale también desde un worktree).

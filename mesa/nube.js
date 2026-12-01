@@ -9,13 +9,13 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.12';   // 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.13';   // 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
   const TIEMPOS = Object.freeze({ latido: 5000, calma: 3000, pideViva: 60, espera: 20000, primera: 4000, primeraSuya: 15000, actividad: 60000, pedirCada: 3000, fotos: 30000,
     reintento: Object.freeze([5000, 10000, 20000, 40000, 60000]) });
-  const AVISA = ['ajeno', 'ajeno_tope', 'dispositivo_nuevo', 'borrado_masivo', 'portal_aparato_nuevo', 'portal_no_miembro', 'portal_codigos', 'portal_fallo', 'avisos_aparato'];   // portal_*: el portal (D-278); avisos_aparato: un aparato nuevo recibe los avisos (D-476)
+  const AVISA = ['ajeno', 'ajeno_tope', 'dispositivo_nuevo', 'borrado_masivo', 'portal_aparato_nuevo', 'portal_no_miembro', 'portal_codigos', 'portal_fallo', 'avisos_aparato', 'laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada'];   // portal_*: el portal (D-278); avisos_aparato: un aparato nuevo recibe los avisos (D-476); laliga…, guardia_…: la guardia de LaLiga del servidor (D-483)
   const esAviso = f => !!f && (AVISA.includes(f.tipo) || (f.tipo === 'rechazo' && !!f.detalle && f.detalle.funcion === 'mesa_escribir'));
 
   const esBlob = x => !!x && typeof x === 'object' && typeof x.size === 'number' && typeof x.type === 'string' && typeof x.arrayBuffer === 'function';
@@ -1608,6 +1608,20 @@
 
   // ---------- los avisos de actividad, en «Avisos» de la página personal (D-257) ----------
   const FN = { mesa_bajar: 'leer la Mesa', mesa_escribir: 'escribir en la Mesa', mesa_actividad: 'leer la actividad', mesa_turno_ver: 'mirar el turno', mesa_turno_pedir: 'pedir la Mesa', mesa_turno_reclamar: 'tomar la Mesa', mesa_turno_latido: 'mantener la Mesa', mesa_turno_soltar: 'soltar la Mesa' };
+  // la guardia de LaLiga (D-483): los nombres, los mismos que los avisos del iPhone y los correos (servidor/mesa.sql)
+  const GNOM = { portal: 'el portal', mesa: 'la Mesa', nube: 'la nube de la Mesa', r2: 'el almacén de fotos de Zernio', zernio: 'zernio.com' };
+  const GQUE = { portal: 'tus clientes no abren su web', mesa: 'la Mesa no abre en el navegador', nube: 'no van la nube de la Mesa, el iPhone ni el portal',
+    r2: 'no se pueden subir fotos a Zernio desde la Mesa', zernio: 'no se puede programar desde este Mac' };
+  const yJunto = l => { const x = l.filter(s => typeof s === 'string' && s).map(s => s.slice(0, 40)).slice(0, 10); return x.length < 2 ? (x[0] || '') : x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1]; };
+  const horaG = iso => { try { const d = X().localDay(iso), h = X().localTime(iso); if (!h) return ''; return d === X().hoy() ? h : `${X().fmtDate(d, true)} ${h}`; } catch (e) { return ''; } };
+  const durG = (a, b) => {
+    const m = Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000));
+    if (!Number.isFinite(m)) return '';
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60), r = m % 60, dd = Math.floor(h / 24);
+    if (dd) return `${dd} ${dd === 1 ? 'día' : 'días'}${h % 24 ? ` y ${h % 24} h` : ''}`;
+    return `${h} h${r ? ` ${r} min` : ''}`;
+  };
   function avisoTexto(f) {
     const d = f.detalle || {}, quien = f.dispositivo ? nombreDe(f.dispositivo) : '';
     if (f.tipo === 'ajeno') return ['Una cuenta que no es la tuya intentó entrar en la Mesa', `quiso ${FN[d.funcion] || d.funcion || 'algo'}; el servidor lo rechazó`];
@@ -1620,6 +1634,15 @@
     if (f.tipo === 'portal_codigos') return ['Muchos códigos pedidos para un correo', [d.dueno ? 'tu cuenta' : cuenta, `${+d.n || 5} en la última hora`].filter(Boolean).join(' · ')];
     if (f.tipo === 'portal_fallo') return ['El registro del portal falló', 'la entrada no se paró por esto'];
     if (f.tipo === 'avisos_aparato') return ['Un aparato nuevo recibe tus avisos', quien || 'si no es tu iPhone, cierra sus sesiones'];   // D-476
+    // la guardia de LaLiga del servidor (D-483): un bloqueo que empieza o acaba y cuando no puede mirar; nunca una IP
+    if (f.tipo === 'laliga' || f.tipo === 'laliga_fin') {
+      const s = GNOM[d.servicio] || 'un servicio', ops = yJunto(Array.isArray(d.operadores) ? d.operadores : []);
+      if (f.tipo === 'laliga') return [`Bloqueo de LaLiga: ${s}`, [GQUE[d.servicio] || '', ops, d.desde ? 'desde las ' + horaG(d.desde) : ''].filter(Boolean).join(' · ')];
+      return [`Terminó el bloqueo: ${s}`, [ops, d.desde && d.hasta ? 'duró ' + durG(d.desde, d.hasta) : ''].filter(Boolean).join(' · ')];
+    }
+    if (f.tipo === 'guardia_ciega') return ['No puedo mirar los bloqueos de LaLiga', d.desde ? (d.fuente === 'forma' ? 'hayahora cambió la forma de sus datos' : 'hayahora no contesta') + ' desde las ' + horaG(d.desde) : ''];
+    if (f.tipo === 'guardia_vuelve') return ['Vuelvo a mirar los bloqueos de LaLiga', d.desde ? 'estuve sin mirar desde las ' + horaG(d.desde) : ''];
+    if (f.tipo === 'guardia_parada') return ['La guardia de LaLiga lleva 3 h sin mirar', d.ultima ? 'la última vez, a las ' + horaG(d.ultima) : ''];
     const PL = { files: ['foto', 'fotos'], boards: ['tablero', 'tableros'], clients: ['cliente', 'clientes'], bandejas: ['bandeja', 'bandejas'], tareas: ['tarea o nota', 'tareas o notas'], tfotos: ['foto de sesión', 'fotos de sesiones'], cobros: ['factura', 'facturas'], entregas: ['entrega', 'entregas'], cfacturas: ['PDF', 'PDF'], meses: ['mes', 'meses'], ubicaciones: ['ubicación', 'ubicaciones'], acuerdos: ['acuerdo', 'acuerdos'], paquetes: ['paquete', 'paquetes'], estilos: ['estilo', 'estilos'], enviados: ['envío a la web', 'envíos a la web'], campanas: ['campaña', 'campañas'] };
     if (f.tipo === 'borrado_masivo') return [`Se borraron ${+d.cuantos || 'muchos'} registros de una vez`, [Object.entries(d.almacenes || {}).map(([a, n]) => `${+n || 0} ${PL[a] ? PL[a][+n === 1 ? 0 : 1] : a}`).join(', '), quien].filter(Boolean).join(' · ')];
     const POR = { tope: 'era demasiado grande', forma: 'venía mal formado', turno: 'llegó sin el turno', turno_cambiado: 'el turno había cambiado', app: 'venía de una versión vieja de la Mesa', permiso: 'sin permiso', cursor: 'de otra copia del servidor', sesion: 'de una sesión cerrada' };

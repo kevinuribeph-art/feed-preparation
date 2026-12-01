@@ -60,8 +60,11 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   rechaza las contraseñas filtradas. `alta` da de alta una cuenta de cliente y le manda la bienvenida (D-273) con `tools/correo.mjs` (el correo, su logo `tools/correo-logo.png` y un SMTP mínimo, sin
   dependencias), desde el buzón de los códigos (`SMTP_*`); en pruebas nunca envía.
 - `servidor/funciones/zernio.ts`: función de Supabase que hace lo de `presign`, `schedule`, `posts` y `update` de
-  `tools/zernio.mjs` con la clave como secreto del proyecto, solo para la sesión de Kevin (D-261). `zernio-falso.ts`, su Zernio
-  simulado, solo en el proyecto de pruebas.
+  `tools/zernio.mjs` con la clave como secreto del proyecto, solo para la sesión de Kevin (D-261), y además `subir` (la foto en el
+  cuerpo, con su huella: la sube a Zernio desde Fráncfort y da su `publicUrl`), `cuentas`, `post` y `borrar` (D-487). Desde el
+  lote 7 de «Mesa 6.0» las skills programan por ella desde la Mesa: `MESA.zernio.{subir, programar, posts, post, cambiar, borrar,
+  cuentas}` (en `mesa.js`, con `funcion()` de `portal/supa.js`, D-488); `MESA.startZernio` y `tools/zernio.mjs`, de reserva.
+  `zernio-falso.ts`, su Zernio simulado, y `servidor/zernio-pruebas.sql`, lo que guarda de lo subido, solo en el proyecto de pruebas.
 - Los avisos del iPhone (D-471, D-472, esquema `mesa` 7): la lista que sube la Mesa (`mesa_avisos_poner`, con el turno), los aparatos
   (`mesa_avisos_aparato`, `mesa_avisos_clave`, `mesa_avisos_probar`) y lo que dijo Zernio (`mesa_zernio_eventos`), todo por RPC.
   `servidor/funciones/avisos.ts` (sin JWT: `tic`, con su llave propia `AVISOS_TIC`, y `zernio`, con su firma) manda el Web Push
@@ -158,8 +161,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   inventados de las pruebas del servidor entran con el código de su app (`tests/codigo-app.mjs`). Antes de cada PR que toque
   `servidor/esquema.sql`, `servidor/mesa.sql`, la entrada o `tools/web.mjs`, entera en verde.
 - La función `zernio` (D-261), contra el proyecto de pruebas y un Zernio simulado, nunca el real ni la clave real:
-  `node tests/zernio-servidor.mjs` (la despliega en pruebas y deja sus secretos como estaban). Antes de cada PR que toque
-  `servidor/funciones/zernio*.ts` o la orden `zernio` de `tools/web.mjs`, entera en verde, con `mesa-servidor` y `portal-aislamiento`.
+  `node tests/zernio-servidor.mjs` (la despliega en pruebas, con `servidor/zernio-pruebas.sql`, y deja sus secretos como estaban;
+  `subir` comprueba con el simulado que la foto llega entera). Antes de cada PR que toque `servidor/funciones/zernio*.ts`,
+  `servidor/zernio-pruebas.sql` o la orden `zernio` de `tools/web.mjs`, entera en verde, con `mesa-servidor` y `portal-aislamiento`.
 - Los avisos (D-471, D-472), contra el proyecto de pruebas, un Zernio simulado y `push-falso` (nunca a Apple ni al real):
   `node tests/avisos-servidor.mjs` (necesita `web.mjs mesa pruebas`, `avisos pruebas`, `avisos-tarea pruebas si` y `avisos-zernio pruebas si`).
   Sin red: `node tests/avisos-servidor.mjs --sin-red` (las órdenes, con un `.env` inventado) y `node tests/webpush.mjs` (el cifrado).
@@ -181,7 +185,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `zernio` del proyecto real (la pone `node tools/web.mjs zernio real --si`, con el OK de Kevin); al proyecto de pruebas nunca va
   la real.
 - La clave nunca va a `mesa.js`, a Notion, a un commit ni al chat. No muestres ni copies `.env`.
-- La mesa nunca ve la clave: pide URLs firmadas a `tools/zernio.mjs` y sube las fotos con `MESA.startZernio`.
+- La mesa nunca ve la clave: sube cada recorte a la función `zernio` (`MESA.zernio.subir`, D-488), que lo pasa a Zernio; el camino de
+  antes (URLs firmadas de `tools/zernio.mjs` y `MESA.startZernio`) sigue para cuando Kevin lo pida.
 - Las de los avisos (`AVISOS_PRUEBAS_…` y `AVISOS_REAL_…`: la pareja VAPID, la llave de la tarea y el secreto del aviso de Zernio) las crea
   una sola vez `tools/web.mjs avisos` y las añade al final de `.env` (nunca cambia ni quita una línea; decisión de Kevin del 30/11/2026).
 - Con `guardia real --si`, la clave del buzón de los códigos (`SMTP_CLAVE`) vive también como secreto `GUARDIA_SMTP_CLAVE` del proyecto real

@@ -30,7 +30,9 @@ export type Bloqueo = { estado: Estado; operadores: string[]; desde: string | nu
 export const FUENTE = 'https://hayahora.futbol/estado/data.json';   // fija: no se cambia por secreto
 const DOH = 'https://cloudflare-dns.com/dns-query';
 const SMTP_HOST = 'smtp.hostinger.com', SMTP_PUERTO = 465;
-const MAX_FUENTE = 30 * 1024 * 1024, MAX_REAL = 2 * 1024, MAX_PRUEBAS = 8 * 1024 * 1024;
+const MAX_FUENTE = 15 * 1024 * 1024, MAX_REAL = 2 * 1024, MAX_PRUEBAS = 8 * 1024 * 1024;   // la fuente: hoy 5,2 MB (con 30, la memoria de la función no da)
+const VIEJA_MS = 3 * 60 * 60 * 1000;      // lo de hayahora con más de 3 h: se quedó parado («No puedo mirar»)
+const CORREOS_MS = 40 * 1000;             // pasados 40 s de pasada, los correos que quedan esperan a la siguiente (pg_net corta a los 60)
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})$/;
 const LLAVE = /^[A-Za-z0-9_-]{32,128}$/;
 const HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -128,7 +130,10 @@ const horaDe = (t: unknown): number => {
   if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})$/.test(s)) return NaN;
   return Date.parse(s.replace(' ', 'T'));
 };
-const nombreOp = (t: unknown): string => (typeof t === 'string' ? t.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 40).trim() : '');
+// El nombre de una operadora viene de fuera (llega al correo, al iPhone y a «Avisos»): solo letras, cifras, espacio y .,&()'-;
+// lo demás, fuera; a 40 letras.
+export const nombreOp = (t: unknown): string => (typeof t === 'string'
+  ? t.normalize('NFC').replace(/[^\p{L}\p{N} .,&()'-]+/gu, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 40).trim() : '');
 
 // El estado de cada servicio con lo de hayahora y sus direcciones (`ips`: servicio → IP). Por cada IP y operadora manda su ÚLTIMO
 // cambio (por hora; los repetidos seguidos cuentan como uno); `state: true` = bloqueada. Un servicio está bloqueado si alguna de
@@ -184,12 +189,26 @@ export function bloqueos(datos: unknown, ips: Record<string, string[] | null | u
 }
 
 // La forma de lo de hayahora: `data`, una lista de al menos 100; de una muestra (las 200 primeras), como mucho un 5 % sin `ip` e
-// `isp` de texto y `stateChanges` en lista. Si no: `forma` (cambió su forma; nunca «libre», lección 94).
+// `isp` de texto y `stateChanges` en lista, y como mucho un 5 % de sus cambios sin `state` booleano o sin un `timestamp` que se
+// lea como hora (y alguno tiene que haber); y `lastUpdate`, una hora. Si no: `forma` (cambió su forma; nunca «libre», lección 94).
 export function formaDe(js: unknown): 'ok' | 'forma' {
-  if (!objeto(js) || !Array.isArray(js.data) || js.data.length < 100) return 'forma';
+  if (!objeto(js) || !Array.isArray(js.data) || js.data.length < 100 || !Number.isFinite(horaFuente(js.lastUpdate))) return 'forma';
   const muestra = js.data.slice(0, 200);
   const malas = muestra.filter((f: unknown) => !objeto(f) || typeof f.ip !== 'string' || typeof f.isp !== 'string' || !Array.isArray(f.stateChanges)).length;
-  return malas > muestra.length * 0.05 ? 'forma' : 'ok';
+  if (malas > muestra.length * 0.05) return 'forma';
+  const cambios = muestra.flatMap((f: { stateChanges?: unknown }) => (objeto(f) && Array.isArray(f.stateChanges) ? f.stateChanges : []));
+  const malos = cambios.filter((c: unknown) => !objeto(c) || typeof c.state !== 'boolean' || !Number.isFinite(horaDe(c.timestamp))).length;
+  return !cambios.length || malos > cambios.length * 0.05 ? 'forma' : 'ok';
+}
+
+// `lastUpdate`: la hora como en `stateChanges` o en milisegundos (o segundos) desde 1970. NaN: no se lee.
+const horaFuente = (t: unknown): number => (typeof t === 'number' && Number.isFinite(t) && t > 1e9 ? (t > 1e12 ? t : t * 1000) : horaDe(t));
+
+// Lo de hayahora, para una pasada a la hora `ahoraMs`: su forma (`formaDe`) y, con ella bien, si se quedó parado (`lastUpdate` de
+// hace más de 3 h: `caida`, como si no contestara).
+export function fuenteDe(js: unknown, ahoraMs: number): Fuente {
+  if (formaDe(js) !== 'ok') return 'forma';
+  return ahoraMs - horaFuente((js as { lastUpdate: unknown }).lastUpdate) > VIEJA_MS ? 'caida' : 'ok';
 }
 
 // ---------- Pasos 1 y 2 · las direcciones y la fuente (la red, inyectable para probarlo sin ella) ----------
@@ -232,13 +251,16 @@ export async function direcciones(nombres: Record<string, string>, fijas: Record
       return;
     }
     const [a, aaaa] = await Promise.all([dnsUno(host, 'A', pedir), dnsUno(host, 'AAAA', pedir)]);
-    out[srv] = [...new Set([...(a || []), ...(aaaa || [])])];
+    // Si una de las dos no se pudo preguntar (null, no «no tiene»), el servicio queda sin IP (desconocido): con solo la otra mitad,
+    // un bloqueo abierto se daría por terminado en falso (lección 94).
+    out[srv] = a === null || aaaa === null ? [] : [...new Set([...a, ...aaaa])];
   }));
   return out;
 }
 
-// Lo de hayahora: 20 s y 30 MB como mucho. No contesta, no es 200 o no es JSON: `caida`; más grande o con otra forma: `forma`.
-export async function leerFuente(pedir: Pedir = fetch): Promise<{ fuente: Fuente; datos?: unknown }> {
+// Lo de hayahora: 20 s y 15 MB como mucho. No contesta, no es 200, no es JSON o se quedó parado: `caida`; más grande o con otra
+// forma: `forma`.
+export async function leerFuente(pedir: Pedir = fetch, ahoraMs = Date.now()): Promise<{ fuente: Fuente; datos?: unknown }> {
   let r: Response;
   try { r = await pedir(FUENTE, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20000) }); }
   catch { return { fuente: 'caida' }; }
@@ -248,7 +270,8 @@ export async function leerFuente(pedir: Pedir = fetch): Promise<{ fuente: Fuente
   if (!b) return { fuente: 'forma' };
   let js: unknown;
   try { js = JSON.parse(new TextDecoder().decode(b)); } catch { return { fuente: 'caida' }; }
-  return formaDe(js) === 'ok' ? { fuente: 'ok', datos: js } : { fuente: 'forma' };
+  const f = fuenteDe(js, ahoraMs);
+  return f === 'ok' ? { fuente: 'ok', datos: js } : { fuente: f };
 }
 
 // ---------- Paso 5 · el correo (sin red: el SMTP con la conexión inyectable) ----------
@@ -363,6 +386,8 @@ export async function smtp(conectar: () => Promise<Conexion>, o: { usuario: stri
 }
 
 // ---------- La pasada ----------
+// El reloj de la pasada (para el presupuesto de los correos): se cambia solo en la prueba sin red.
+export const reloj = { ahora: (): number => Date.now() };
 type Cfg = { url: string; secreta: string; llave: string; nombres: Record<Servicio, string> | null; smtpU: string; smtpK: string; pruebas: boolean };
 type Fijo = { ahora?: string; datos?: unknown; dns?: Record<string, string[] | 'error'> };
 
@@ -418,7 +443,7 @@ const json = (cuerpo: unknown, estado = 200) => new Response(JSON.stringify(cuer
 const mal = (codigo: string, http: number, mensaje: string) => json({ ok: false, error: { codigo, http, mensaje } }, http);
 
 async function pasada(req: Request, cfg: Cfg, nombres: Record<Servicio, string>): Promise<Response> {
-  const t0 = Date.now();
+  const t0 = reloj.ahora();
   const max = cfg.pruebas ? MAX_PRUEBAS : MAX_REAL;
   if (+(req.headers.get('content-length') ?? 0) > max) { await req.body?.cancel().catch(() => {}); return mal('cuerpo', 413, 'demasiado grande'); }
   const crudo = await leerHasta(req.body, max);
@@ -432,17 +457,19 @@ async function pasada(req: Request, cfg: Cfg, nombres: Record<Servicio, string>)
     fijo = r;
   }
 
-  const ips = await direcciones(nombres, fijo.dns ?? null);
-  let fuente: Fuente, datos: unknown;
-  if (fijo.datos === 'caida' || fijo.datos === 'forma') fuente = fijo.datos;
-  else if (fijo.datos !== undefined) { fuente = formaDe(fijo.datos); datos = fijo.datos; }
-  else ({ fuente, datos } = await leerFuente());
+  // El DNS y la fuente, a la vez (lo más lento, hasta 10 y 20 s).
+  const ahoraMs = fijo.ahora ? Date.parse(fijo.ahora) : Date.now();
+  const [ips, leida] = await Promise.all([direcciones(nombres, fijo.dns ?? null),
+    fijo.datos === 'caida' || fijo.datos === 'forma' ? Promise.resolve({ fuente: fijo.datos as Fuente })
+      : fijo.datos !== undefined ? Promise.resolve({ fuente: fuenteDe(fijo.datos, ahoraMs), datos: fijo.datos })
+      : leerFuente(fetch, ahoraMs)]);
+  const fuente: Fuente = leida.fuente, datos: unknown = leida.fuente === 'ok' ? leida.datos : undefined;
   const servicios = fuente === 'ok' ? bloqueos(datos, ips) : null;
 
   // deno-lint-ignore no-explicit-any
   let d: any;
   try {
-    d = await rpc(cfg, 'mesa_guardia_pasada', { pasada: { ...(fijo.ahora ? { ahora: fijo.ahora } : {}), fuente, ...(servicios ? { servicios } : {}), ms: Date.now() - t0 } });
+    d = await rpc(cfg, 'mesa_guardia_pasada', { pasada: { ...(fijo.ahora ? { ahora: fijo.ahora } : {}), fuente, ...(servicios ? { servicios } : {}), ms: Math.max(0, reloj.ahora() - t0) } });
   } catch { return mal('servidor', 500, 'la base no contesta'); }
   if (!d || d.ok !== true) return mal('servidor', 500, `la base no aceptó la pasada${d && d.error && typeof d.error.codigo === 'string' ? ' (' + d.error.codigo + ')' : ''}`);
 
@@ -460,14 +487,20 @@ async function pasada(req: Request, cfg: Cfg, nombres: Record<Servicio, string>)
       hecho.fallidos = correos.map((c: { k: string }) => ({ k: c.k, paso: 'sin buzón' }));
       await apuntar({ fallidos: hecho.fallidos });
     } else {
+      // Tras un «usuario o clave del buzón» (un 535), los demás de esta pasada fallan igual sin volver a conectar (no machacar el
+      // buzón). Pasados 40 s de pasada, los que quedan no se intentan: siguen pendientes, sin sumar intento.
+      let malBuzon = '';
       for (const c of correos) {
-        let datosCorreo: string;
-        let paso = '';
-        try { datosCorreo = mensaje({ de: cfg.smtpU, para, asunto: str(c.asunto), texto: str(c.texto) }); }
-        catch { datosCorreo = ''; paso = 'mensaje'; }
+        if (reloj.ahora() - t0 > CORREOS_MS) break;
+        let datosCorreo = '';
+        let paso = malBuzon;
+        if (!paso) {
+          try { datosCorreo = mensaje({ de: cfg.smtpU, para, asunto: str(c.asunto), texto: str(c.texto) }); }
+          catch { paso = 'mensaje'; }
+        }
         if (!paso) {
           const r = await smtp(() => Deno.connectTls({ hostname: SMTP_HOST, port: SMTP_PUERTO }), { usuario: cfg.smtpU, clave: cfg.smtpK, de: cfg.smtpU, para, datos: datosCorreo });
-          if (!r.ok) paso = r.paso;
+          if (!r.ok) { paso = r.paso; if (r.paso === 'usuario o clave del buzón') malBuzon = r.paso; }
         }
         if (paso) { hecho.fallidos.push({ k: c.k, paso }); await apuntar({ fallidos: [{ k: c.k, paso }] }); }
         else { hecho.enviados.push(c.k); await apuntar({ enviados: [c.k] }); }

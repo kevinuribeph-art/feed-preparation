@@ -52,7 +52,9 @@ const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else {
 const ts = iso => iso.replace('T', ' ').replace(/(\.\d+)?Z$/, 'Z');   // su forma: «AAAA-MM-DD hh:mm:ssZ»
 const fila = (ip, isp, cambios) => ({ ip, isp, description: 'inventada', stateChanges: cambios.map(([t, s]) => ({ timestamp: ts(t), state: s })) });
 const RELLENO = Array.from({ length: 120 }, (_, i) => fila(`198.51.100.${i + 1}`, 'Operador Relleno', [['2031-01-01T00:00:00Z', false]]));
-const datos = (...filas) => ({ lastUpdate: '2031-03-01 00:00:00Z', data: [...RELLENO, ...filas] });
+const hace = (min, desde = Date.now()) => ts(new Date((typeof desde === 'string' ? Date.parse(desde) : desde) - min * 60000).toISOString());
+const datos = (...filas) => ({ lastUpdate: hace(1), data: [...RELLENO, ...filas] });   // `lastUpdate`, de hace un minuto
+const aLas = (d, iso) => ({ ...d, lastUpdate: hace(1, iso) });                             // y a la hora de una pasada fijada
 const dnsDe = (cambios = {}) => Object.fromEntries(SERVICIOS.map(s => [HOSTS[s], cambios[s] ?? IPS[s]]));
 
 // ---- 1a. La función, sin red ---------------------------------------------------------------------------------------------------
@@ -144,10 +146,15 @@ async function pruebaFuncion() {
   const once = Array.from({ length: 12 }, (_, i) => fila('203.0.113.50', `Operador ${String.fromCharCode(76 - i)}`, [['2031-03-01T10:00:00Z', true]]));
   r = B(once);
   ok(r.zernio.operadores.length === 10 && r.zernio.operadores[0] === 'Operador A', 'GS9 como mucho 10 operadoras', JSON.stringify(r.zernio.operadores));
+  // GS77 · los nombres de operador vienen de fuera (seguridad B4): solo letras, cifras, espacio y .,&()'-; lo demás fuera; a 40
+  r = B([fila('203.0.113.10', 'Operador <b>B</b>: llama al 600 000 000 · http://malo.example/x?y=1', [['2031-03-01T10:00:00Z', true]])]);
+  ok(G.nombreOp("Telefónica · O'Neil & Co. (ES), 2-3") === "Telefónica O'Neil & Co. (ES), 2-3" && G.nombreOp('Operador\tA\n') === 'Operador A'
+    && r.portal.operadores.length === 1 && !/[<>:/?=·]/.test(r.portal.operadores[0]) && r.portal.operadores[0].length <= 40,
+    'GS77 nombres de operador: solo letras, cifras, espacio y .,&()\'-, a 40 letras', JSON.stringify(r.portal.operadores));
 
   // GS10 · la forma de la fuente
-  const mal5 = { data: [...RELLENO.slice(0, 94), ...Array.from({ length: 6 }, () => ({ ip: 1, isp: 'x', stateChanges: [] }))] };
-  const bien5 = { data: [...RELLENO.slice(0, 95), ...Array.from({ length: 5 }, () => ({ ip: '192.0.2.4' }))] };
+  const mal5 = { lastUpdate: hace(1), data: [...RELLENO.slice(0, 94), ...Array.from({ length: 6 }, () => ({ ip: 1, isp: 'x', stateChanges: [] }))] };
+  const bien5 = { lastUpdate: hace(1), data: [...RELLENO.slice(0, 95), ...Array.from({ length: 5 }, () => ({ ip: '192.0.2.4' }))] };
   ok(G.formaDe(datos()) === 'ok' && G.formaDe({ data: RELLENO.slice(0, 99) }) === 'forma' && G.formaDe({ data: {} }) === 'forma' && G.formaDe([]) === 'forma'
     && G.formaDe(mal5) === 'forma' && G.formaDe(bien5) === 'ok', 'GS10 la forma: al menos 100, y de una muestra como mucho un 5 % sin ip, isp y stateChanges');
 
@@ -157,10 +164,24 @@ async function pruebaFuncion() {
   const fuenteCon = h => G.leerFuente(async (url, o) => { vistas.push({ url, accept: o && o.headers && o.headers.accept, signal: !!(o && o.signal) }); return h(); });
   const lf = [await fuenteCon(() => { throw new Error('ECONNREFUSED 203.0.113.1'); }), await fuenteCon(() => resp('no', 503)), await fuenteCon(() => resp('<html>')),
     await fuenteCon(() => resp({ data: [] })), await fuenteCon(() => resp(datos())),
-    await fuenteCon(() => new Response(new ReadableStream({ start(c) { for (let i = 0; i < 31; i++) c.enqueue(new Uint8Array(1024 * 1024)); c.close(); } })))];
+    await fuenteCon(() => new Response(new ReadableStream({ start(c) { for (let i = 0; i < 16; i++) c.enqueue(new Uint8Array(1024 * 1024)); c.close(); } })))];
   ok(lf.map(x => x.fuente).join() === 'caida,caida,caida,forma,ok,forma' && lf[4].datos && lf[4].datos.data.length === 120,
-    'GS11 la fuente: no contesta, no es 200 o no es JSON = caida; poca o más de 30 MB = forma; bien = ok (nunca «libre» si no se leyó)', lf.map(x => x.fuente).join());
+    'GS11 la fuente: no contesta, no es 200 o no es JSON = caida; poca o más de 15 MB = forma; bien = ok (nunca «libre» si no se leyó)', lf.map(x => x.fuente).join());
   ok(vistas.every(v => v.url === G.FUENTE && v.accept === 'application/json' && v.signal), 'GS11 siempre a la dirección fija de hayahora, con su tope');
+  // GS74 · la forma de los cambios (revisión funcional M3): con `timestamp` en número o `state` en texto, todo saldría libre
+  const conCambios = f => ({ lastUpdate: hace(1), data: RELLENO.map((x, i) => ({ ...x, stateChanges: x.stateChanges.map(c => f(c, i)) })) });
+  ok(G.formaDe(conCambios(c => ({ ...c, timestamp: Date.parse(c.timestamp.replace(' ', 'T')) }))) === 'forma' && G.formaDe(conCambios(c => ({ ...c, state: String(c.state) }))) === 'forma'
+    && G.formaDe(conCambios((c, i) => (i < 5 ? { ...c, state: 'x' } : c))) === 'ok' && G.formaDe(conCambios((c, i) => (i < 7 ? { ...c, state: 'x' } : c))) === 'forma'
+    && G.formaDe({ lastUpdate: hace(1), data: RELLENO.map(x => ({ ...x, stateChanges: [] })) }) === 'forma',
+    'GS74 la forma también mira los cambios: `timestamp` que no es una hora o `state` que no es sí/no (más de un 5 %), o ningún cambio = forma');
+  // GS75 · `lastUpdate` (M4): sin él o ilegible, forma; de hace más de 3 h, caida (se quedó parado)
+  const ahora75 = Date.now();
+  ok(G.formaDe({ data: RELLENO }) === 'forma' && G.formaDe({ lastUpdate: 'ayer', data: RELLENO }) === 'forma' && G.fuenteDe({ ...datos(), lastUpdate: hace(181) }, ahora75) === 'caida'
+    && G.fuenteDe({ ...datos(), lastUpdate: hace(170) }, ahora75) === 'ok' && G.fuenteDe({ ...datos(), lastUpdate: ahora75 - 60000 }, ahora75) === 'ok'
+    && G.fuenteDe({ ...datos(), lastUpdate: Math.floor((ahora75 - 4 * 3600000) / 1000) }, ahora75) === 'caida',
+    'GS75 lastUpdate: sin él o ilegible = forma; de más de 3 h = caida (también en milisegundos o segundos)');
+  const lf75 = await fuenteCon(() => resp({ ...datos(), lastUpdate: hace(240) }));
+  ok(lf75.fuente === 'caida' && !lf75.datos, 'GS75 leerFuente con lo de hayahora parado hace 4 h: caida (nunca «libre»)', JSON.stringify(lf75.fuente));
 
   // GS12 · direcciones: sin el resolvedor de Deno, DNS sobre HTTPS (solo tipos 1 y 28); «error» y fijas, en pruebas
   const doh = [];
@@ -181,6 +202,14 @@ async function pruebaFuncion() {
   ok(doh.length === 8 && doh.every(x => x.host === 'cloudflare-dns.com' && x.accept === 'application/dns-json' && /^(A|AAAA)$/.test(x.type)), 'GS12 a cloudflare-dns.com, A y AAAA de cada host (el fijo, sin preguntar)', JSON.stringify(doh.slice(0, 2)));
   const dir2 = await G.direcciones({ portal: HOSTS.portal }, { 'portal.guardia-pruebas.test': 'error' }, pedirDoh);
   ok(Array.isArray(dir2.portal) && !dir2.portal.length && G.bloqueos(datos(), dir2).portal.estado === 'desconocido', 'GS12 «error» en pruebas: sin IP, desconocido');
+  // GS73 · una mitad que falla (M2): A sin poder preguntar y AAAA bien = desconocido (si no, un bloqueo abierto terminaría en falso)
+  const dir3 = await G.direcciones({ portal: 'medio.guardia-pruebas.test', mesa: 'sin-aaaa.guardia-pruebas.test' }, null, async (url) => {
+    const u = new URL(url), nom = u.searchParams.get('name'), ty = u.searchParams.get('type');
+    if (nom === 'medio.guardia-pruebas.test') return ty === 'A' ? resp('caído', 502) : resp({ Status: 0, Answer: [{ type: 28, data: '2001:db8::10' }] });
+    return ty === 'A' ? resp({ Status: 0, Answer: [{ type: 1, data: '203.0.113.20' }] }) : resp({ Status: 0 });
+  });
+  ok(!dir3.portal.length && G.bloqueos(datos(), dir3).portal.estado === 'desconocido' && dir3.mesa.join() === '203.0.113.20',
+    'GS73 si la consulta A o la AAAA falla (no «no tiene»), el servicio queda desconocido aunque la otra conteste; sin AAAA, la A vale', JSON.stringify(dir3));
 
   // GS13 · el cuerpo de pruebas y GUARDIA_NOMBRES
   ok(!('error' in G.cuerpoPruebas({ ahora: '2031-03-01T10:00:00Z', datos: 'caida', dns: { 'A.Guardia-Pruebas.Test': ['192.0.2.5'], 'b.guardia-pruebas.test': 'error' } }))
@@ -251,12 +280,13 @@ async function pruebaFuncion() {
   globalThis.fetch = async (url, o = {}) => {
     url = String(url);
     const cuerpo = typeof o.body === 'string' ? o.body : '';
-    pedidos.push({ url, cuerpo, apikey: o.headers && o.headers.apikey, auth: o.headers && (o.headers.Authorization || o.headers.authorization) });
+    pedidos.push({ url, cuerpo, apikey: o.headers && o.headers.apikey, auth: o.headers && (o.headers.Authorization || o.headers.authorization), t: performance.now() });
     if (url === `${URL_P}/rest/v1/rpc/mesa_guardia_pasada`) return R.pasada ? R.pasada() : resp({ ok: true, eventos: [{ tipo: 'empieza', k: 'laliga|portal|1|empieza', servicio: 'portal' }],
       correos: [{ k: 'c1', asunto: 'Bloqueo de LaLiga: el portal', texto: 'Desde las 16:10.\n.Con punto.' }, { k: 'c2', asunto: 'Terminó el bloqueo: el portal', texto: 'Duró 45 min.' }], para: CORREO_K });
     if (url === `${URL_P}/rest/v1/rpc/mesa_guardia_correos_hecho`) return resp({ ok: true });
     if (url === G.FUENTE) return R.fuente ? R.fuente() : resp(datos(fila('203.0.113.10', 'Operador A', [['2031-03-01T15:10:00Z', true]])));
     if (url.startsWith('https://cloudflare-dns.com/dns-query?')) {
+      if (R.lento) await new Promise(f => setTimeout(f, R.lento));
       const u = new URL(url), h = u.searchParams.get('name'), s = SERVICIOS.find(x => HOSTS[x] === h);
       const ty = u.searchParams.get('type') === 'A' ? 1 : 28;
       return resp({ Status: 0, Answer: (s ? IPS[s] : []).filter(ip => (ip.includes(':') ? 28 : 1) === ty).map(data => ({ type: ty, data })) });
@@ -290,7 +320,7 @@ async function pruebaFuncion() {
     // en pruebas: lo que fija la pasada, sin conectar a ningún correo
     pedidos.length = 0;
     const dPortal = datos(fila('203.0.113.10', 'Operador A', [['2031-03-01T15:10:00Z', true]]), fila('2001:DB8:0:0:0:0:0:10', 'Operador B', [['2031-03-01T15:20:00Z', true]]));
-    x = await llamar(req('POST', '/pasada', { ahora: '2031-03-01T15:30:00Z', datos: dPortal, dns: dnsDe({ nube: 'error' }) }, conLlave));
+    x = await llamar(req('POST', '/pasada', { ahora: '2031-03-01T15:30:00Z', datos: aLas(dPortal, '2031-03-01T15:30:00Z'), dns: dnsDe({ nube: 'error' }) }, conLlave));
     let pas = cuerpoRpc('mesa_guardia_pasada')[0];
     ok(x.status === 200 && x.json.ok === true && x.json.fuente === 'ok' && x.json.servicios.portal === 'bloqueado' && x.json.servicios.nube === 'desconocido' && x.json.servicios.mesa === 'libre'
       && x.json.eventos === 1, 'GS22 en pruebas: la pasada con su hora, sus datos y su DNS; responde el estado de cada servicio y cuántas cosas pasaron', x.text);
@@ -345,6 +375,7 @@ async function pruebaFuncion() {
     const h3 = apuntado();
     ok(x.status === 200 && h3 && h3.fallidos.length === 2 && h3.fallidos.every(f => f.paso === 'usuario o clave del buzón') && !JSON.stringify(h3).includes(CLAVE_B)
       && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 0, fallidos: 2 }), 'GS26 un buzón que no acepta la clave: fallidos con su paso (la pasada sigue bien)', JSON.stringify(h3));
+    ok(SMTP.vio.conexiones === 1 && h3 && h3.veces === 2, 'GS78 tras el primer «usuario o clave del buzón», los demás de la pasada fallan igual sin volver a conectar (no machacar el buzón)', `conexiones ${SMTP.vio.conexiones}`);
     SMTP.srv.close();
     tls.length = 0; pedidos.length = 0;
     R.pasada = () => resp({ ok: true, eventos: [], correos: [{ k: 'c3', asunto: 'x', texto: 'y' }], para: null });
@@ -365,11 +396,45 @@ async function pruebaFuncion() {
     ok(x.status === 200 && x.json.fuente === 'caida' && pas.pasada.fuente === 'caida', 'GS27 hayahora caída: la pasada sigue y la base lo sabe («caida», nunca libre)', x.text);
     x = await llamar(req('POST', '/pasada', 'x'.repeat(3000), conLlave));
     ok(x.status === 413, 'GS27 en el real, un cuerpo de más de 2 KB: 413', x.text);
+    // GS75 · por la función, en pruebas: lo de hayahora parado respecto a la hora fijada = caida
+    FENV.GUARDIA_PRUEBAS = '1'; pedidos.length = 0;
+    x = await llamar(req('POST', '/pasada', { ahora: '2031-03-01T15:30:00Z', datos: { ...datos(), lastUpdate: hace(200, '2031-03-01T15:30:00Z') }, dns: dnsDe() }, conLlave));
+    pas = cuerpoRpc('mesa_guardia_pasada')[0];
+    ok(x.json && x.json.fuente === 'caida' && pas && pas.pasada.fuente === 'caida' && !('servicios' in pas.pasada), 'GS75 en la función: hayahora parada (3 h 20 min antes de la pasada) = caida, sin servicios', x.text);
+    // GS76 · tiempo (B7, B10): el DNS y la fuente a la vez; los correos, solo hasta los 40 s de pasada
+    FENV.GUARDIA_PRUEBAS = '0'; FENV.GUARDIA_SMTP_CLAVE = CLAVE_B;
+    SMTP = await servidorSmtp();
+    let falso = 1e12;
+    G.reloj.ahora = () => falso;
+    const conectarAntes = globalThis.Deno.connectTls;
+    globalThis.Deno.connectTls = async o => { falso += 30000; tls.push(o); return conexion(SMTP.port); };   // cada correo, 30 s
+    R.pasada = () => resp({ ok: true, eventos: [], para: CORREO_K, correos: ['c5', 'c6', 'c7'].map(k => ({ k, asunto: 'Correo ' + k, texto: 'x' })) });
+    R.lento = 100;
+    pedidos.length = 0; tls.length = 0;
+    try { x = await llamar(req('POST', '/pasada', {}, conLlave)); }
+    finally { G.reloj.ahora = () => Date.now(); globalThis.Deno.connectTls = conectarAntes; delete R.pasada; delete R.lento; }
+    const h6 = apuntado();
+    ok(x.status === 200 && tls.length === 2 && h6 && JSON.stringify(h6.enviados) === '["c5","c6"]' && !h6.fallidos.length && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 2, fallidos: 0 }),
+      'GS76 pasados 40 s, los correos que quedan no se intentan (siguen pendientes, sin sumar intento)', JSON.stringify(h6) + ' · ' + tls.length);
+    const tDoh = pedidos.filter(q => q.url.includes('dns-query')).map(q => q.t), tFuente = (pedidos.find(q => q.url === G.FUENTE) || {}).t;
+    ok(tDoh.length === 10 && tFuente !== undefined && tFuente - Math.min(...tDoh) < 50, 'GS76 el DNS y hayahora, a la vez (con el DNS a 100 ms, la fuente se pide sin esperarlo)', `${tFuente - Math.min(...tDoh)} ms`);
+    SMTP.srv.close(); SMTP = null;
   } finally {
     globalThis.fetch = fetchAntes;
     delete globalThis.Deno;
     if (SMTP) SMTP.srv.close();
+    G.reloj.ahora = () => Date.now();
   }
+
+  // GS79 · lo del SQL que no se ve desde fuera (sin red, leyendo servidor/mesa.sql): el vigía cuenta las 3 h desde lo más reciente
+  // (la última pasada o cuándo se encendió), se salta el minuto si una pasada tiene la fila, y su fallo queda en el registro de
+  // Postgres sin romper la pasada de los avisos
+  const SQLM = readFileSync(join(RAIZ, 'servidor', 'mesa.sql'), 'utf8');
+  const cuerpoDe = nombre => { const i = SQLM.indexOf('create or replace function ' + nombre + '('); return i < 0 ? '' : SQLM.slice(i, SQLM.indexOf('end $$;', i)); };
+  const vig = cuerpoDe('mesa.guardia_vigilar'), ticSql = cuerpoDe('public.mesa_avisos_tic');
+  ok(/from mesa\.guardia_config g where g\.id for update skip locked;/.test(vig) && /v_ult := greatest\(c\.ultima, c\.encendida_desde\);/.test(vig) && !/coalesce\(c\.ultima, c\.encendida_desde\)/.test(vig)
+    && /perform mesa\.guardia_vigilar\(v_ahora\);\s*exception when others then\s*raise warning 'guardia_vigilar: %', sqlerrm;/.test(ticSql),
+    'GS79 el vigía: greatest(ultima, encendida_desde), «for update skip locked», y en mesa_avisos_tic su fallo con raise warning');
 
   // GS28 · avisos.ts: lo de la cola puede ser urgente; lo de la lista, como siempre
   const dd = A.decidir({ ahora: '2031-03-01T15:31:00Z', auto: {}, enviados: [], aparatos: [], avisos: [
@@ -402,7 +467,10 @@ const STUB = `
       if (q.includes("to_regclass('mesa.guardia_pruebas')")) return J([{ hay: R.hay !== false, pruebas: !!R.pruebas }]);
       if (q.includes('jsonb_to_recordset')) return J([{ quitadas: 1, puestas: 2 }]);
       if (q.includes('en_vault')) return J([{ cron: true, en_vault: 2, encendida: true }]);
+      if (q.includes("select 1 from cron.job where jobname = 'mesa-guardia'")) return J(R.tareaGuardia ? [{ x: 1 }] : []);
+      if (/^select exists \\(select 1 from pg_extension where extname = 'pg_cron'\\) as cron$/.test(q.trim())) return J([{ cron: !!R.cron }]);
       if (q.includes("from cron.job where jobname = 'mesa-guardia'")) return J([{ jobname: 'mesa-guardia', schedule: '*/30 * * * *', active: true }]);
+      if (/^\\s*select\\b/i.test(q) && q.includes('from mesa.caducidades')) return J(R.cads || []);
       return J([]);
     }
     if (/\\/secrets$/.test(url) && e.metodo === 'GET') return J([{ name: 'GUARDIA_SMTP_USUARIO' }, { name: 'OTRO_SECRETO' }]);
@@ -496,8 +564,33 @@ function pruebaOrdenes() {
       ok(o.codigo !== 0 && !consultas(o).some(x => x.includes('jsonb_to_recordset')), `GS34 ${txt}: no entra (como el esquema)`, o.out);
     }
     writeFileSync(arch, JSON.stringify({ caducidades: [{ id: 'gs-dominio', nombre: 'Dominio de pruebas', fecha: '2031-03-24' }] }));
+    // sin --si solo lee (un select a mesa.caducidades, para decir qué quitaría): ninguna escritura ni otra llamada
+    const soloLee = o => o.reg && o.reg.length > 0 && o.reg.every(e => /\/database\/query$/.test(e.url) && /^\s*select\b/i.test(String(e.cuerpo && e.cuerpo.query))
+      && String(e.cuerpo.query).includes('from mesa.caducidades') && !/\b(insert|update|delete|truncate|drop|alter)\b/i.test(String(e.cuerpo.query)));
     o = orden(['caducidades', 'real', `--archivo=${arch}`]);
-    ok(o.codigo === 0 && /haria/.test(o.out) && nada(o), 'GS34 caducidades real sin --si: dice lo que haría, sin pedir nada', o.out);
+    ok(o.codigo === 0 && /haria/.test(o.out) && soloLee(o) && /no quita ninguna/.test(o.out), 'GS34 caducidades real sin --si: dice lo que haría y que no quita ninguna, solo leyendo', o.out);
+    o = orden(['caducidades', 'real', `--archivo=${arch}`], {}, { cads: [{ id: 'gs-dominio', nombre: 'Dominio de pruebas', fecha: '2031-03-24', que: null, cada: null }, { id: 'gs-viejo', nombre: 'Viejo', fecha: null, que: null, cada: null }] });
+    ok(o.codigo === 0 && soloLee(o) && /quitar las que no están en el archivo: gs-viejo/.test(o.out), 'GS34 y, si el servidor tiene otras, cuáles quitaría', o.out);
+
+    // GS80 · guardia quitar: se niega con la tarea puesta; en pruebas borra la función y solo sus secretos GUARDIA_*; en el real, sin --si, solo lee
+    const borrados = o => (o.reg || []).filter(x => x.metodo === 'DELETE');
+    o = orden(['guardia', 'pruebas', 'quitar'], {}, { cron: true, tareaGuardia: true });
+    ok(o.codigo !== 0 && /mesa-guardia sigue puesta/.test(o.out) && !borrados(o).length, 'GS80 guardia quitar con la tarea mesa-guardia puesta: no borra nada y dice qué hacer antes', o.out);
+    o = orden(['guardia', 'pruebas', 'quitar']);
+    const bf = borrados(o).find(x => /\/functions\/guardia$/.test(x.url)), bs = borrados(o).find(x => /\/secrets$/.test(x.url));
+    ok(o.codigo === 0 && bf && bs && JSON.stringify(bs.cuerpo) === '["GUARDIA_SMTP_USUARIO"]' && borrados(o).length === 2 && /"funcion": "borrada"/.test(o.out),
+      'GS80 guardia pruebas quitar: borra la función guardia y sus secretos GUARDIA_* (no los de otros)', o.out);
+    o = orden(['guardia', 'real', 'quitar'], {}, { cron: true });
+    ok(o.codigo === 0 && /haria/.test(o.out) && !borrados(o).length && (o.reg || []).every(x => /\/database\/query$/.test(x.url) && /^\s*select\b/i.test(String(x.cuerpo && x.cuerpo.query))),
+      'GS80 guardia real quitar sin --si: dice lo que haría, solo leyendo', o.out);
+
+    // GS81 · avisos-tarea no con la guardia puesta: lo dice («ojo»); el SQL no apaga las extensiones mientras quede una tarea
+    o = orden(['avisos-tarea', 'pruebas', 'no'], {}, { tareaGuardia: true });
+    q = consultas(o).find(x => x.includes('cron.unschedule')) || '';
+    ok(o.codigo === 0 && /"ojo": "la guardia sigue puesta/.test(o.out) && /v_tareas := exists \(select 1 from cron\.job\)/.test(q) && /if coalesce\(v_net, false\) and not v_tareas then/.test(q),
+      'GS81 avisos-tarea no con mesa-guardia puesta: «ojo», y su SQL no apaga pg_net ni pg_cron mientras quede una tarea', o.out);
+    o = orden(['avisos-tarea', 'pruebas', 'no']);
+    ok(o.codigo === 0 && !/"ojo"/.test(o.out), 'GS81 sin la guardia, sin «ojo»', o.out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -516,8 +609,8 @@ const S = P.secreta;
 const WEB = fileURLToPath(new URL('../tools/web.mjs', import.meta.url));
 const FN = `${P.url}/functions/v1/guardia/pasada`;
 const TABLAS = ['guardia_config', 'guardia_bloqueos', 'guardia_pasadas', 'guardia_hechos', 'guardia_correos', 'caducidades', 'avisos_cola'];
-const TIPOS = ['laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada'];
-const PREFIJOS = /^(laliga|ciega|vuelve|parada|caduca|copia|semana)\|/;
+const TIPOS = ['laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada', 'guardia_correo'];
+const PREFIJOS = /^(laliga|ciega|vuelve|parada|caduca|copia|semana|correo)\|/;
 const CLAVE_U = 'Gs-' + randomBytes(16).toString('hex');
 const TAG = '$gs' + RUN + '$';
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
@@ -552,7 +645,8 @@ async function llamar(cuerpo, h = {}) {
   let json = null; try { json = JSON.parse(text); } catch { /* no es JSON */ }
   return { status: r.status, text, json };
 }
-const pasar = (ahora, d = datos(), dns = dnsDe()) => llamar({ ...(ahora ? { ahora } : {}), datos: d, dns }, { 'x-guardia-llave': LLAVE });
+// Los datos de hayahora, con su `lastUpdate` de un minuto antes de la pasada (si no, se darían por parados: «caida»).
+const pasar = (ahora, d = datos(), dns = dnsDe()) => llamar({ ...(ahora ? { ahora } : {}), datos: d && typeof d === 'object' ? aLas(d, ahora || new Date().toISOString()) : d, dns }, { 'x-guardia-llave': LLAVE });
 
 // Lo que hay (para comparar antes y después de cada pasada) y lo último de cada cosa.
 let ACT0 = 0;
@@ -577,6 +671,26 @@ const cuando = (t, ahora) => { const a = madrid(t), b = madrid(ahora); return (a
 
 // Lo de antes y la limpieza.
 let FOTO = null, LISTA = undefined, ENV0 = null, UK = null, RENOMBRADA = null, TAREA_PUESTA = false, SOLTAR = false;
+let AVISOS_TAREA = false, EXT_PUESTAS = false, ANTES_F = null;
+// Las funciones y los secretos que la prueba puede poner (`guardia pruebas`, y para GS86 `avisos pruebas`): al acabar, los que no
+// estaban se quitan (solo nombres; nunca un valor).
+const SLUGS = ['guardia', 'avisos', 'push-falso'];
+const SECRETOS_F = ['GUARDIA_LLAVE', 'GUARDIA_NOMBRES', 'GUARDIA_PRUEBAS', 'AVISOS_VAPID_PUBLICA', 'AVISOS_VAPID_PRIVADA', 'AVISOS_ZERNIO_SECRETO', 'AVISOS_TIC', 'AVISOS_BASE', 'AVISOS_PRUEBAS'];
+async function nombres() {
+  const f = await gestion(`projects/${P.ref}/functions`), s = await gestion(`projects/${P.ref}/secrets`);
+  if (!f.ok || !Array.isArray(f.json) || !s.ok || !Array.isArray(s.json)) throw new Fallo(`no se pudo leer funciones y secretos de pruebas (${f.status}, ${s.status})`);
+  return { funciones: f.json.map(x => x.slug).filter(x => SLUGS.includes(x)).sort(), secretos: s.json.map(x => x.name).filter(x => SECRETOS_F.includes(x)).sort() };
+}
+async function quitarLoNuevo() {
+  if (!ANTES_F) return;
+  const ahora = await nombres();
+  const sobra = SECRETOS_F.filter(x => !ANTES_F.secretos.includes(x) && ahora.secretos.includes(x));
+  if (sobra.length) { const r = await gestion(`projects/${P.ref}/secrets`, { method: 'DELETE', body: sobra }); if (!r.ok) throw new Fallo(`no se pudieron quitar los secretos (${r.status})`); }
+  for (const slug of SLUGS.filter(x => !ANTES_F.funciones.includes(x) && ahora.funciones.includes(x))) {
+    const r = await gestion(`projects/${P.ref}/functions/${slug}`, { method: 'DELETE' });
+    if (!r.ok && r.status !== 404) throw new Fallo(`no se pudo quitar la función ${slug} (${r.status})`);
+  }
+}
 async function vaciar() {
   await sql(TABLAS.map(t => `delete from mesa.${t};`).join('\n') + `\ninsert into mesa.guardia_config (id) values (true) on conflict (id) do nothing;`);
 }
@@ -592,7 +706,10 @@ let cerrando = null;
 const cerrar = () => cerrando || (cerrando = (async () => {
   if (SOLTAR) await servicio('mesa_avisos_hecho', { hecho: { soltar: true } }).catch(() => {});
   if (RENOMBRADA) { try { await sql(`alter table if exists mesa.${RENOMBRADA}_gs${RUN} rename to ${RENOMBRADA}`); RENOMBRADA = null; } catch (e) { fallos++; console.error('devolver el nombre de una tabla: ' + ver(e.message)); } }
+  if (AVISOS_TAREA) { const w = web(['avisos-tarea', 'no']); if (!w.ok) { fallos++; console.error('quitar la tarea de los avisos: ' + ver(w.out)); } }
   if (TAREA_PUESTA) { const w = web(['guardia-tarea', 'no']); if (!w.ok) { fallos++; console.error('quitar la tarea: ' + ver(w.out)); } }
+  if (EXT_PUESTAS) { const w = web(['avisos-tarea', 'no']); if (!w.ok) { fallos++; console.error('apagar pg_cron y pg_net: ' + ver(w.out)); } }   // sin tareas, apaga lo que encendió «si»
+  try { await quitarLoNuevo(); } catch (e) { fallos++; console.error('funciones y secretos: ' + ver(e.message)); }
   try { await restaurar(); } catch (e) { fallos++; console.error('restaurar las tablas de la guardia: ' + ver(e.message)); }
   try {
     if (LISTA !== undefined) {
@@ -645,6 +762,7 @@ async function main() {
   let w = web(['mesa']);
   ok(w.ok && /"ahora": 8/.test(w.out), 'GS40 tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 8', w.out);
   if (!w.ok) throw new Fallo('sin mesa.sql no hay nada que probar');
+  ANTES_F = await nombres();
   const pre = (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
     (select count(*) from public.duenos)::int as duenos`))[0];
   if (pre.cron && (await sql(`select 1 from cron.job where jobname in ('mesa-guardia', 'mesa-avisos') and active`)).length) {
@@ -804,6 +922,8 @@ async function main() {
     'GS54 ninguna IP en las pasadas, la actividad, la cola ni los correos; cada pasada, {fuente, servicios, ms}', JSON.stringify(sinIp));
 
   console.log('El resumen de los lunes (lunes 3 de marzo)');
+  // GS85 · zernio.com, bloqueado del domingo 2 a las 22:00 al lunes 3 a la 01:00 (Madrid): sale en el resumen del 3 y no en el del 10
+  await sql(`insert into mesa.guardia_bloqueos (servicio, operadores, desde, visto, hasta) values ('zernio', array['Operador B'], '2031-03-02T21:00:00Z', '2031-03-03T00:00:00Z', '2031-03-03T00:00:00Z')`);
   c0 = await cuenta();
   r = await pasar('2031-03-03T07:50:00Z', LIBRE);   // 08:50 en Madrid
   ok(r.json && dif(c0, await cuenta()) === cambio(), 'GS55 el lunes antes de las 09:00 (hora de Madrid), nada', r.text);
@@ -812,6 +932,7 @@ async function main() {
   ok(r.json && dif(c0, await cuenta()) === cambio({ correos: 1, hechos: 1 }) && co && co.asunto === 'Bloqueos de la semana'
     && co.texto.includes('· sáb 1 mar, 18:25–19:00 (35 min): el almacén de fotos de Zernio · Operador A') && co.texto.endsWith(PIE),
     'GS55 a las 09:05 de Madrid, el resumen (solo correo): «· sáb 1 mar, 18:25–19:00 (35 min): el almacén de fotos de Zernio · Operador A» (termina a la hora de la pasada)', co && co.texto);
+  ok(co && co.texto.includes('· dom 2 mar, 22:00 – lun 3 mar, 01:00 (3 h): zernio.com · Operador B'), 'GS85 un bloqueo que cruza el lunes a las 00:00 sale en el resumen de la semana en que empezó', co && co.texto);
   r = await pasar('2031-03-03T08:35:00Z', LIBRE);
   ok(r.json && dif(c0, await cuenta()) === cambio({ correos: 1, hechos: 1 }), 'GS55 una vez por semana', r.text);
 
@@ -874,6 +995,7 @@ async function main() {
   await paso('2031-03-04T09:00:00Z', 'GS61 a 20 días (y el token, hoy; la copia, fuera de sus 3 días): nada');
   await paso('2031-03-10T07:30:00Z', 'GS61 a 14 días, antes de las 09:00 de Madrid: nada');
   await paso('2031-03-10T09:00:00Z', 'GS61 a 14 días, a las 10:00: «Caduca en 14 días»', { cola: 1, correos: 1, hechos: 1 });
+  ok(!(await correoDe('semana|2031-03-10')), 'GS85 y el lunes siguiente ya no (ni otro resumen: nada empezó esa semana)');
   q = await colaUlt(); co = await correoDe('caduca|gs-dominio|2031-03-24|14');
   ok(q.titulo === 'Caduca en 14 días: Dominio de pruebas' && q.cuerpo === 'El 24 mar. Renovarlo en el registrador de pruebas.'
     && co && co.texto === 'Dominio de pruebas caduca el 24/03/2031, dentro de 14 días.\n\nQué hacer: Renovarlo en el registrador de pruebas.' + PIE, 'GS61 con su texto y su correo', JSON.stringify(q));
@@ -912,6 +1034,23 @@ async function main() {
   r = await servicio('mesa_guardia_pasada', { pasada: { fuente: 'ok', servicios: {}, ahora: '2031-04-04T08:00:00Z' } });
   const ks = (r.json && r.json.correos || []).map(x => x.k);
   ok(r.json && r.json.ok && ks.includes('gs-c4') && !ks.includes('gs-c2') && !ks.includes('gs-c1') && !ks.includes('gs-c3'), 'GS64 la pasada da los pendientes: sin los enviados ni los que ya fallaron 5 veces', JSON.stringify(ks));
+  // GS83 · un correo que llega a 5 intentos no queda en silencio: actividad `guardia_correo` {paso} y el iPhone, una vez al día, nunca correo
+  const actCorreo = async () => sql(`select detalle from mesa.actividad a where a.id > ${ACT0} and a.tipo = 'guardia_correo' and a.usuario is null`);
+  let ac = await actCorreo(), qcor = await sql(`select k, tipo, titulo, cuerpo, urgente from mesa.avisos_cola where k like 'correo|%'`);
+  const hoyM = madrid(Date.now());
+  ok(ac.length === 1 && ac[0].detalle.paso === 'envío' && qcor.length === 1 && qcor[0].k === `correo|${hoyM.year}-${hoyM.month}-${hoyM.day}` && qcor[0].tipo === 'laliga' && qcor[0].urgente === false
+    && qcor[0].titulo === 'No puedo mandarte los correos de la guardia' && qcor[0].cuerpo === 'El buzón falla en «envío». Si cambiaste su contraseña, vuelve a poner la guardia (guardia real --si).'
+    && !(await correoDe(qcor[0].k)), 'GS83 a los 5 intentos: actividad guardia_correo {paso} y el aviso (no urgente) «No puedo mandarte los correos de la guardia», sin correo', JSON.stringify([ac, qcor]));
+  // GS84 · dos pasadas a la vez no dan los mismos correos: el que se dio queda reservado 5 min
+  r = await servicio('mesa_guardia_pasada', { pasada: { fuente: 'ok', servicios: {}, ahora: '2031-04-04T08:01:00Z' } });
+  const ks2 = (r.json && r.json.correos || []).map(x => x.k);
+  await sql(`update mesa.guardia_correos set reservado = now() - interval '6 minutes' where k = 'gs-c4'`);
+  r = await servicio('mesa_guardia_pasada', { pasada: { fuente: 'ok', servicios: {}, ahora: '2031-04-04T08:02:00Z' } });
+  const ks3 = (r.json && r.json.correos || []).map(x => x.k);
+  ok(r.json && r.json.ok && !ks2.includes('gs-c4') && ks3.includes('gs-c4'), 'GS84 un correo dado a una pasada no lo da otra en los 5 min siguientes; pasados, sí', JSON.stringify([ks2, ks3]));
+  for (let i = 0; i < 5; i++) await servicio('mesa_guardia_correos_hecho', { hecho: { fallidos: [{ k: 'gs-c4', paso: 'conexión' }] } });
+  ac = await actCorreo(); qcor = await sql(`select k from mesa.avisos_cola where k like 'correo|%'`);
+  ok(ac.length === 1 && qcor.length === 1, 'GS83 otro que llega a 5 el mismo día: no se repite', JSON.stringify([ac.length, qcor.length]));
   const rh = await servicio('mesa_guardia_correos_hecho', { hecho: 'no' });
   ok(rh.json && rh.json.ok === false && rh.json.error.codigo === 'forma', 'GS64 un hecho mal formado: «forma»', rh.text);
   await sql(`insert into mesa.guardia_pasadas (hora, fuente) values (now() - interval '31 days', 'ok'), (now() - interval '29 days', 'ok');
@@ -972,7 +1111,7 @@ async function main() {
   await tic();
   ok(dif(c0, await cuenta()) === cambio({ act: 1, cola: 1, hechos: 1 }), 'GS68 una vez');
   const idAntes = (await sql(`select coalesce(max(id), 0)::bigint as m from mesa.actividad`))[0].m;   // GS57 ya dejó un «vuelve»: solo los de esta pasada
-  r = await llamar({ datos: LIBRE, dns: dnsDe() }, { 'x-guardia-llave': LLAVE });
+  r = await llamar({ datos: { ...LIBRE, lastUpdate: hace(1) }, dns: dnsDe() }, { 'x-guardia-llave': LLAVE });
   const vu = (await sql(`select count(*)::int as n from mesa.actividad a where a.id > ${idAntes} and a.tipo = 'guardia_vuelve'`))[0].n;
   const pa = (await sql(`select parada_avisada from mesa.guardia_config where id`))[0];
   ok(r.json && r.json.ok && vu === 1 && pa.parada_avisada === null && dif(c0, await cuenta()) === cambio({ act: 3, cola: 3, correos: 2, hechos: 3, abiertos: -1 }),
@@ -983,6 +1122,14 @@ async function main() {
   c0 = await cuenta();
   await tic();
   ok(dif(c0, await cuenta()) === cambio(), 'GS70 con la guardia apagada, nada');
+  // GS82 · encendida hace 1 h con una pasada de hace 4 h (p. ej. un `probar` antes de poner la tarea): nada (revisión M5)
+  await sql(`update mesa.guardia_config set encendida = true, encendida_desde = now() - interval '1 hour', ultima = now() - interval '4 hours',
+    ultima_ok = now() - interval '4 hours', parada_avisada = null where id`);
+  c0 = await cuenta();
+  await tic();
+  const pa82 = (await sql(`select parada_avisada from mesa.guardia_config where id`))[0];
+  ok(dif(c0, await cuenta()) === cambio() && pa82.parada_avisada === null, 'GS82 encendida hace 1 h y la última pasada hace 4 h: no es «3 h sin mirar» (cuenta desde lo más reciente)', dif(c0, await cuenta()));
+  await sql(`update mesa.guardia_config set encendida = false, parada_avisada = null where id`);
   try {
     await sql(`alter table mesa.guardia_config rename to guardia_config_gs${RUN}`); RENOMBRADA = 'guardia_config';
     const rt = await tic();
@@ -994,23 +1141,54 @@ async function main() {
   ok(w.ok && /"estado"/.test(w.out) && /"caducidades"/.test(w.out) && !CON_IP.test(w.out) && !w.out.includes(CORREO_K), 'GS71 guardia pruebas ver: cómo está, sin IP ni correos', w.out);
   w = web(['guardia', 'probar']);
   ok(w.ok && /pruebas: no se envía/.test(w.out) && !w.out.includes(LLAVE), 'GS71 guardia pruebas probar: un correo de prueba y una pasada; en pruebas, no sale', w.out);
-  if (pre.cron && pre.net) {
+  // La tarea (GS72) y que quitar la de los avisos no apague pg_net mientras la guardia sigue (GS86, revisión M1). Pruebas no suele
+  // tener pg_cron ni pg_net: se encienden con la tarea de los avisos y, al acabar, se apagan con ella (`avisos-tarea no` sin tareas).
+  const tareaSi = async () => {
     TAREA_PUESTA = true;
     w = web(['guardia-tarea', 'si']);
     const job = (await sql(`select schedule, command from cron.job where jobname = 'mesa-guardia'`))[0];
     const en = (await sql(`select encendida, encendida_desde is not null as desde from mesa.guardia_config where id`))[0];
     ok(w.ok && job && job.schedule === '*/30 * * * *' && !job.command.includes(LLAVE) && !job.command.includes('sb_secret_') && /vault\.decrypted_secrets/.test(job.command) && /guardia/.test(job.command)
       && en.encendida && en.desde && /2 de 2 secretos/.test(w.out), 'GS72 guardia-tarea pruebas si: cada 30 min, la llave leída de Vault (no en la orden) y la guardia encendida', w.out);
+  };
+  const tareaNo = async () => {
     w = web(['guardia-tarea', 'no']);
     const quedan = (await sql(`select (select count(*) from cron.job where jobname = 'mesa-guardia')::int as job, (select count(*) from vault.secrets where name in ('mesa_guardia_url', 'mesa_guardia_llave'))::int as v,
       (select encendida from mesa.guardia_config where id) as encendida, exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net`))[0];
     ok(w.ok && quedan.job === 0 && quedan.v === 0 && quedan.encendida === false && quedan.cron && quedan.net, 'GS72 guardia-tarea pruebas no: sin la tarea ni sus secretos, apagada, y las extensiones se quedan', JSON.stringify(quedan));
-    TAREA_PUESTA = false;
-  } else {
+    if (w.ok) TAREA_PUESTA = false;
+  };
+  const ext = async () => (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net`))[0];
+  if (pre.cron && pre.net) {
+    await tareaSi();
+    await tareaNo();
+    console.log('  (pruebas ya tenía pg_cron y pg_net: GS86 no se pasa, no se sabría dejarlas como estaban)');
+  } else if (!pre.cron && !pre.net) {
     w = web(['guardia-tarea', 'si']);
-    const job = pre.cron ? (await sql(`select 1 from cron.job where jobname = 'mesa-guardia'`)).length : 0;
-    ok(!w.ok && /enciende antes la tarea de los avisos/.test(w.out) && !job, 'GS72 guardia-tarea pruebas si sin pg_cron y pg_net: no hace nada y dice qué falta', w.out);
-  }
+    ok(!w.ok && /enciende antes la tarea de los avisos/.test(w.out), 'GS72 guardia-tarea pruebas si sin pg_cron y pg_net: no hace nada y dice qué falta', w.out);
+    const deVerdad = (await sql(`select count(*)::int as n from mesa.avisos_aparatos where activo and endpoint not like '%/functions/v1/push-falso/%'`))[0].n;
+    if (deVerdad) console.log(`  (pruebas tiene ${deVerdad} aparato(s) con avisos de verdad: GS86 no enciende la tarea de los avisos, que les mandaría)`);
+    else {
+      await lista({});   // nada que avisar mientras la tarea de los avisos pasa de verdad
+      w = web(['avisos']);
+      ok(w.ok && /avisos desplegada/.test(w.out), 'GS86 antes, avisos pruebas (la función de los avisos y su llave)', w.out);
+      AVISOS_TAREA = true; EXT_PUESTAS = true;
+      w = web(['avisos-tarea', 'si']);
+      const e1 = await ext();
+      ok(w.ok && e1.cron && e1.net, 'GS86 avisos-tarea pruebas si: enciende pg_cron y pg_net', w.out);
+      await tareaSi();
+      w = web(['avisos-tarea', 'no']);
+      const e2 = (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
+        (select count(*) from cron.job where jobname = 'mesa-guardia')::int as guardia, (select count(*) from cron.job where jobname = 'mesa-avisos')::int as avisos`))[0];
+      ok(w.ok && e2.cron && e2.net && e2.guardia === 1 && e2.avisos === 0 && /"ojo"/.test(w.out), 'GS86 avisos-tarea pruebas no con la guardia puesta: quita la suya, pero pg_net y pg_cron se quedan (y la guardia sigue)', JSON.stringify(e2) + ' ' + w.out);
+      if (w.ok) AVISOS_TAREA = false;
+      await tareaNo();
+      w = web(['avisos-tarea', 'no']);
+      const e3 = await ext();
+      ok(w.ok && !e3.cron && !e3.net, 'GS86 y, ya sin tareas, avisos-tarea no las apaga: pruebas, como estaba', JSON.stringify(e3));
+      if (w.ok && !e3.cron && !e3.net) EXT_PUESTAS = false;
+    }
+  } else console.log('  (pruebas tiene solo una de pg_cron y pg_net: la tarea no se prueba)');
   console.log('  (falta, aparte y de una en una: mesa-servidor, avisos-servidor, portal-aislamiento y entrada-servidor, que nada de antes cambió)');
 }
 

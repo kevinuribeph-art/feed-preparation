@@ -5,7 +5,8 @@
 // bytes tal cual (lote 4 del traspaso, D-259). La entrada de la Mesa (D-262): PS7 la sesión donde diga `almacen` · PS8 entrar
 // con contraseña y su error · PS9 nivel() lee aal y la hora del código · PS10 altaApp quita lo que quedó sin verificar · PS11
 // verificarApp pone la sesión aal2 y dice si el código no vale · PS12 ponerContrasena, salirOtros y salir('local'). PS14: demasiados
-// intentos al verificar no promete un minuto (S8, D-280).
+// intentos al verificar no promete un minuto (S8, D-280). PS15–PS17: funcion() llama a una función del servidor con la sesión,
+// con JSON o con un archivo y su consulta, y da lo que contesta (lote 7 de «Mesa 6.0», D-488).
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -13,7 +14,7 @@ const codigo = readFileSync(new URL('../portal/supa.js', import.meta.url), 'utf8
 let respuesta = null;
 const almacen = new Map();
 const cola = [];
-const ctx = { console, atob, setTimeout, clearTimeout, AbortController, Date, JSON, Math, Promise, Object, String, Error, Array,
+const ctx = { console, atob, setTimeout, clearTimeout, AbortController, Date, JSON, Math, Promise, Object, String, Error, Array, URLSearchParams,
   localStorage: { getItem: k => almacen.get(k) ?? null, setItem: (k, v) => almacen.set(k, v), removeItem: k => almacen.delete(k) },
   fetch: async (u, o) => { pedidos.push({ u, o }); const respuesta_ = cola.length ? cola.shift() : respuesta; return { ok: respuesta_.status < 400, status: respuesta_.status, text: async () => JSON.stringify(respuesta_.cuerpo), blob: async () => respuesta_.blob } } };
 const pedidos = [];
@@ -96,4 +97,21 @@ ok(!pedidos.some(x => /grant_type=refresh_token/.test(x.u)) && /Bearer x\./.test
 let e14 = null; respuesta = { status: 429, cuerpo: { code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' } };
 try { await S.verificarCodigo('ana@ejemplo.test', '123456'); } catch (e) { e14 = e; }
 ok(e14 && e14.status === 429 && e14.codigo === 'espera' && !/minuto\b/.test(e14.message) && /unos minutos/.test(e14.message), 'PS14 demasiados intentos al verificar no dice «un minuto»', e14 && e14.message);
-console.log(fallos ? `${fallos} fallos` : 'todo bien (16)'); process.exit(fallos ? 1 : 0);
+// PS15–PS17 (D-488): funcion()
+S._sesion({ access_token: 'tf', refresh_token: 'rf', expires_in: 3600, user: { id: 'u', email: 'k@ejemplo.test' } });
+pedidos.length = 0; cola.length = 0; respuesta = { status: 200, cuerpo: { ok: false, error: { codigo: 'permiso' } } };
+const f1 = await S.funcion('zernio', { json: { orden: 'cuentas' } });
+const p1 = pedidos[0];
+ok(f1 && f1.ok === false && f1.error.codigo === 'permiso' && p1 && p1.u === 'https://abcdefghij.supabase.co/functions/v1/zernio' && p1.o.method === 'POST'
+  && p1.o.headers.Authorization === 'Bearer tf' && p1.o.headers['Content-Type'] === 'application/json' && p1.o.body === '{"orden":"cuentas"}',
+  'PS15 funcion() manda el JSON con la sesión y da el rechazo de la función tal cual (200)', JSON.stringify(p1 && { u: p1.u, h: p1.o.headers, b: p1.o.body }));
+pedidos.length = 0; respuesta = { status: 200, cuerpo: { ok: true, publicUrl: 'https://x.invalid/a.jpg' } };
+const bl = { size: 3, type: 'image/jpeg' }, f2 = await S.funcion('zernio', { consulta: { orden: 'subir', huella: 'ab' }, cuerpo: bl, tipo: 'image/jpeg' });
+const p2 = pedidos[0];
+ok(f2 && f2.ok === true && p2 && p2.u === 'https://abcdefghij.supabase.co/functions/v1/zernio?orden=subir&huella=ab' && p2.o.body === bl && p2.o.headers['Content-Type'] === 'image/jpeg',
+  'PS16 funcion() con un archivo: su consulta, sus bytes y su tipo', JSON.stringify(p2 && { u: p2.u, h: p2.o.headers }));
+pedidos.length = 0; respuesta = { status: 401, cuerpo: { msg: 'Invalid JWT' } };
+let e17 = null; try { await S.funcion('zernio', { json: {} }); } catch (e) { e17 = e; }
+let e17b = null; try { await S.funcion('../rest/v1/x', {}); } catch (e) { e17b = e; }
+ok(e17 && e17.status === 401 && e17b && e17b.codigo === 'forma' && pedidos.length === 1, 'PS17 un 401 de la pasarela es un SupaError; un nombre raro no sale', JSON.stringify({ a: e17 && e17.status, b: e17b && e17b.codigo, n: pedidos.length }));
+console.log(fallos ? `${fallos} fallos` : 'todo bien (19)'); process.exit(fallos ? 1 : 0);

@@ -9859,10 +9859,13 @@ ${TK_FUENTES}
     };
   }) : [];
 
-  // Where a photo goes: Zernio (raw PUT to a presigned URL: the API key stays in tools/zernio.mjs, never here). Notion was the
-  // other one until lot 4 (D-361): Notion is off.
+  // Where a photo goes: Zernio (raw PUT to a presigned URL: the API key stays in tools/zernio.mjs, never here), or Zernio through
+  // the server (lot 7 of «Mesa 6.0», D-488: the crop goes to the function `zernio`, which uploads it from Frankfurt and gives its
+  // publicUrl; the key stays in the server). Both keep their state in M.zUploads: waitZernio and zernioStatus serve both. Notion
+  // was the other one until lot 4 (D-361): Notion is off.
   const DEST = {
-    zernio: { label: 'Zernio', store: () => M.zUploads, key: fid => 'z:' + fid, max: ZERNIO_MAX, jpegOnly: true, shrink: true }   // Instagram takes JPEG only
+    zernio: { label: 'Zernio', store: () => M.zUploads, key: fid => 'z:' + fid, max: ZERNIO_MAX, jpegOnly: true, shrink: true, zernio: true },   // Instagram takes JPEG only
+    servidor: { label: 'Zernio', store: () => M.zUploads, key: fid => 'z:' + fid, max: ZERNIO_MAX, jpegOnly: true, shrink: true, zernio: true, servidor: true }
   };
   // Notion is off for everyone (D-357; lot 4, D-361): its calls keep their names, because an old skill or a note may still
   // name them, and answer that instead of doing anything. notionChanges gives [] (nothing to write to Notion).
@@ -9874,6 +9877,36 @@ ${TK_FUENTES}
   // upload to Notion, always JPEG and under 8 MB. Poll with waitZernio(); each 'ok' carries its publicUrl for the
   // post's mediaItems (in the order of plan().files).
   M.startZernio = (items, conc = M.cfg.uploadConc) => startJobs('zernio', items, conc);
+  // ---------- Zernio from the server (lot 7 of «Mesa 6.0», D-488) ----------
+  // The skills program from this page, through the function `zernio` (D-261, D-487), never from the Mac nor to Zernio's store from
+  // here (LaLiga blocks it). subir([{fileId, slotId, conCopia?}]) is startZernio without URLs: the same checks and crop, its state in
+  // M.zUploads (waitZernio, zernioStatus); the others answer what the function says ({ok: true, …} or {ok: false, error: {codigo,
+  // mensaje}}), also a network failure or a gateway 401, never an exception. On the iPhone only reading: it never uploads nor
+  // schedules (lessons 142, 146). The session is the Mesa's (D-262: his app's code of the last 30 days, or the function says so).
+  const zSupa = () => (M._in && typeof M._in.supa === 'function' ? M._in.supa() : supa());   // the tests give theirs
+  const Z_MOVIL = { ok: false, error: { codigo: 'movil', mensaje: 'desde el iPhone no se sube ni se programa en Zernio: hazlo desde el Mac' } };
+  async function zOrden(orden, campos, escribe) {
+    if (escribe && MOVIL) return JSON.parse(JSON.stringify(Z_MOVIL));
+    const c = zSupa();
+    if (!c || typeof c.funcion !== 'function') return { ok: false, error: { codigo: 'config', mensaje: 'esta Mesa no tiene servidor: recárgala' } };
+    if (!c.usuario || !c.usuario()) return { ok: false, error: { codigo: 'sesion', mensaje: 'sin sesión: entra en la Mesa' } };
+    try {
+      const r = await c.funcion('zernio', { json: { orden, ...campos } });
+      return r && typeof r === 'object' && typeof r.ok === 'boolean' ? r : { ok: false, error: { codigo: 'servidor', mensaje: 'el servidor contestó algo que no se entiende' } };
+    } catch (e) {
+      const st = (e && e.status) || 0;
+      return { ok: false, error: { codigo: st === 401 ? 'sesion' : e && e.codigo === 'red' ? 'red' : 'servidor', http: st, mensaje: String((e && e.message) || e).slice(0, 200) } };
+    }
+  }
+  M.zernio = {
+    subir: (items, conc = M.cfg.uploadConc) => MOVIL ? { error: Z_MOVIL.error.mensaje } : startJobs('servidor', items, conc),
+    programar: post => zOrden('schedule', { post }, true),
+    posts: filtros => zOrden('posts', filtros === undefined ? {} : { filtros }, false),
+    post: id => zOrden('post', { id }, false),
+    cambiar: (id, patch) => zOrden('update', { id, patch }, true),
+    borrar: id => zOrden('borrar', { id }, true),
+    cuentas: () => zOrden('cuentas', {}, false)
+  };
   function startJobs(dn, items, conc) {
     if (locked) return { error: 'locked: la mesa está abierta en otra pestaña; pulsa «Usar aquí» o vuelve a abrirla' };
     if ((S && esContenido(S.client)) || contCli()) return {};   // a client of «Solo contenido» has no feed (D-289): nothing starts, as with no items; also its page (D-312)
@@ -9883,7 +9916,7 @@ ${TK_FUENTES}
     for (const it of items || []) {
       const fid = it.fileId, k = D.key(fid);
       const s = B && (it.slotId ? B.slots.find(x => x.id === it.slotId) : B.slots.find(x => publishList(x).includes(fid)));
-      const hz = dn === 'zernio' && B && !s ? hsDe(B).find(h => (!it.slotId || h.id === it.slotId) && (h.photos || []).includes(fid)) : null;   // a story's image goes to Zernio, never to Notion (D-059)
+      const hz = D.zernio && B && !s ? hsDe(B).find(h => (!it.slotId || h.id === it.slotId) && (h.photos || []).includes(fid)) : null;   // a story's image goes to Zernio, never to Notion (D-059)
       if (M._ctrl[k]) { try { M._ctrl[k].abort('replaced'); } catch (e) { /* */ } }
       const gen = M._gen[k] = (M._gen[k] || 0) + 1;
       const hb = hz && hProblemas(hz).find(p => p.bloquea);
@@ -9950,12 +9983,22 @@ ${TK_FUENTES}
       if (ctrl.reason) throw new Error('aborted');
       name = safeName(name);
       const prog = f => { if (live()) busyUpload(Math.round(f * 100)); }, mb = +(blob.size / 1048576).toFixed(1);
-      const r = await send('PUT', j.url, { 'content-type': 'image/jpeg' }, blob, ctrl, D.label, prog);   // Zernio (Notion's POST went with lot 4, D-361)
-      res = r.ok ? { state: 'ok', publicUrl: j.publicUrl, name, mb, reencoded, cropped } : { state: 'error', http: r.status, err: r.text.slice(0, 200) };
+      if (D.servidor) {   // D-488: to the function with its fingerprint; it checks it, uploads it to Zernio from Frankfurt and gives the publicUrl
+        const c = zSupa();
+        if (!c || !c.usuario || !c.usuario()) throw new Error('sin sesión: entra en la Mesa para subir a Zernio');
+        const huella = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (ctrl.reason) throw new Error('aborted');
+        const x = await c.funcion('zernio', { consulta: { orden: 'subir', huella }, cuerpo: blob, tipo: 'image/jpeg', espera: M.cfg.uploadIdleMs });
+        res = x && x.ok === true && typeof x.publicUrl === 'string' ? { state: 'ok', publicUrl: x.publicUrl, name, mb, reencoded, cropped }
+          : { state: 'error', codigo: (x && x.error && x.error.codigo) || 'servidor', err: String((x && x.error && x.error.mensaje) || 'el servidor contestó algo que no se entiende').slice(0, 200) };
+      } else {
+        const r = await send('PUT', j.url, { 'content-type': 'image/jpeg' }, blob, ctrl, D.label, prog);   // Zernio (Notion's POST went with lot 4, D-361)
+        res = r.ok ? { state: 'ok', publicUrl: j.publicUrl, name, mb, reencoded, cropped } : { state: 'error', http: r.status, err: r.text.slice(0, 200) };
+      }
     } catch (e) {
       delete M.blobs[j.fid];
       const why = ctrl.reason === 'idle' ? `sin progreso durante ${Math.round(M.cfg.uploadIdleMs / 1000)} s: vuelve a intentarlo` : ctrl.reason ? 'sustituida por un nuevo intento' : String(e.message || e).slice(0, 200);
-      res = { state: 'error', err: why };
+      res = { state: 'error', err: why, ...(e && e.codigo ? { codigo: e.codigo } : {}) };
     }
     if (M._ctrl[k] === ctrl) delete M._ctrl[k];
     if (live()) U[j.fid] = { ...res, slotId: j.slotId, sig: j.sig };
@@ -11265,6 +11308,9 @@ ${TK_FUENTES}
   estadoRaw = M.setEstado; cambiosRaw = M.notionChanges;
   for (const k of ['plan', 'startZernio', 'setEstado']) { const f = M[k]; M[k] = (...a) => {   // a skill's calls (D-329): the same names and answers (Notion's are off since lot 4, D-361)
     const e = skillAntes(k, a); if (e) return e;
+    const r = f(...a); skillToca(); return r; }; }
+  { const f = M.zernio.subir; M.zernio.subir = (...a) => {   // the same as startZernio (D-329): a post of another month says so and touches nothing
+    const e = skillAntes('startZernio', a); if (e) return e;
     const r = f(...a); skillToca(); return r; }; }
   for (const k of ['openClient', 'open', 'init']) { const f = M[k]; M[k] = async (...a) => {
     SKILL = null;                        // a month opened: a skill's concession ends (its next call starts it on its board, D-329)

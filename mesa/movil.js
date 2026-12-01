@@ -885,6 +885,12 @@
 #movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}:root[data-theme="dark"] #movil .mv-dzb.gris,#movil[data-theme="dark"] .mv-dzb.gris{background:var(--bg-3);color:var(--ink)}
 #movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw::before,#movil .mv-dzw+.mv-dzw::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#movil .mv-dzw>.tarea,#movil .mv-dzw>.mv-dza{transition:none}#movil .mv-dzw.dz-sale{transition:opacity var(--d2) var(--ease)}}
+/* a row made with fila() slides too (D-500): its wrapper says so (mv-dzf) and keeps its line where a .fila has it (84 px, not a task's 52) */
+#movil .mv-dzw>.fila{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
+#movil .mv-dzw.dz-mueve>.fila{transition:none}
+#movil .mv-dzw.dz-on>.fila:active{background:none}
+#movil .mv-dzw.mv-dzf+.mv-dzw.mv-dzf::before,#movil .mv-dzw.mv-dzf+.fila::before,#movil .fila+.mv-dzw.mv-dzf::before{content:'';position:absolute;left:84px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#movil .mv-dzw>.fila{transition:none}}
 /* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
 #movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
 /* the avisos (D-474, D-475): the bell of Hoy, its screen, the row «Aviso» of each thing and its sheet; the boxes as a task's */
@@ -1778,10 +1784,14 @@
   // no elimina: siempre hay que pulsar. Se cierra al tocar fuera (ese toque no hace nada más), al abrir otra o al desplazar la página.
   // Con una fila abierta o un gesto en curso, lo que llega de la nube espera (como con una hoja) y un repintado la deja abierta
   const DZ = { abierta: null, gesto: false, tragar: 0 }, DZ_B = 88;   // el ancho de cada botón
+  // un botón de una fila deslizada y su envoltorio (D-500): el mismo para una tarea, una nota y una fila hecha con fila(), que lleva
+  // «mv-dzf» (su línea de separación va donde la de una .fila). La clave (data-dz) es única en cada pantalla
+  const dzB = (a, cls, i, t, titulo, datos) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" ${datos} aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
+  const dzEnv = (clave, fila, bs, deFila) => `<div class="mv-dzw${deFila ? ' mv-dzf' : ''}" data-dz="${esc(clave)}">${fila}<div class="mv-dza" aria-hidden="true">${bs}</div></div>`;
   function dzFila(x, nota, titulo, fila) {
-    const b = (a, cls, i, t) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" data-id="${esc(x.id)}" aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
+    const b = (a, cls, i, t) => dzB(a, cls, i, t, titulo, `data-id="${esc(x.id)}"`);
     const bs = nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar') : b('dzelim', 'elim', 'basura', 'Eliminar');
-    return `<div class="mv-dzw" data-dz="${esc(x.id)}">${fila}<div class="mv-dza" aria-hidden="true">${bs}</div></div>`;
+    return dzEnv(x.id, fila, bs);
   }
   const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
   const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); const a = w.querySelector(':scope > .mv-dza'); if (a) a.setAttribute('aria-hidden', x === 0 ? 'true' : 'false'); };
@@ -1969,6 +1979,7 @@
     if (o.permanente) capas.querySelectorAll('[data-permanente]').forEach(x => x.remove());   // un aviso permanente a la vez: el último
     const y0 = Y_HOJA != null ? Y_HOJA : W.scrollY;   // dónde estaba la página al abrir la primera hoja (otra hoja encima no lo cambia)
     const veloYa = !!capas.querySelector('.velo.on:not([data-permanente])');   // one sheet over another: its veil stays (it doesn't blink, D-462)
+    if (DZ.abierta) dzCerrar(true);   // a sheet over an open row: the row closes first, or the first tap in the sheet would only close it and be lost (D-500)
     cerrarHojas(true);
     if (!o.permanente) Y_HOJA = y0;
     const velo = D.createElement('div'); velo.className = 'velo'; velo.dataset.a = o.fija || o.pregunta ? '' : 'cerrarhoja';   // una pregunta no la contesta un toque perdido
@@ -2743,7 +2754,7 @@
     await pintar();
     (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'ok';
   }
-  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre } };
+  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz) } };
 
   // ===== lote 4: cambiar (D-267, D-268, D-270) =====
   // Cada cambio es una operación {key, slot, campo, valor, visto}: se apunta (localStorage, sobrevive a que iOS cierre la app), se

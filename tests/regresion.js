@@ -32931,6 +32931,57 @@
     igual(dobles, [], 'funciones declaradas dos veces');
   });
 
+  // ---------- Deslizar en el iPhone · lote 1: las listas (ZA) ----------
+  const zaW = dz => W.document.querySelector(`#movil .mv-dzw[data-dz="${dz}"]`), zaDx = dz => parseFloat(zaW(dz).style.getPropertyValue('--dx')) || 0;
+  const zaX = dz => new W.DOMMatrix(W.getComputedStyle(zaW(dz).firstElementChild).transform).m41;   // dónde está de verdad su fila
+  const zaBotones = dz => [...zaW(dz).querySelectorAll('.mv-dzb')].map(b => [b.textContent.trim(), b.className.replace('mv-dzb ', '')]);
+  // un deslizado con el dedo sobre la fila de ese envoltorio: lanzado (rápido) o soltado parado (despacio); devuelve si frenó la página
+  const zaDesliza = (dz, ddx, ddy = 0, x0) => { const f = zaW(dz).firstElementChild, r = f.getBoundingClientRect(), x = x0 != null ? x0 : r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); let pre = null; for (let k = 1; k <= 4; k++) { const e = toqueMv(f, 'touchmove', x + ddx * k / 4, y + ddy * k / 4); if (pre === null) pre = e.defaultPrevented; } toqueMv(f, 'touchend', x + ddx, y + ddy); return pre; };
+  const zaDespacio = async (dz, ddx) => { const f = zaW(dz).firstElementChild, r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) { await espera(40); toqueMv(f, 'touchmove', x + ddx * k / 4, y); } await espera(220); toqueMv(f, 'touchend', x + ddx, y); };
+  const zaToque = el => { ok(el, 'falta lo que se toca'); el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el.click(); };   // un toque de verdad: su pointerdown y después su click (lección 287)
+  const zaAbre = async dz => { zaDesliza(dz, -150); await espera(60); ok(zaDx(dz) < 0, 'no se abrió la fila ' + dz); };
+
+  prueba('ZA1', 'El motor de deslizar mueve también una fila hecha con fila() (D-500): sigue al dedo y se queda abierta del ancho de sus botones; de arriba abajo y desde el borde no se mueve; ni el toque que acaba un gesto ni el toque sobre la fila abierta abren su página, y sin deslizar la abre como antes; su línea de separación va a 84 px (la de una .fila), también entre una que se desliza y una que no; y una hoja que se abre cierra antes la fila abierta, para que su primer toque no se pierda', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        ok(M.movil._t && M.movil._t.armarDz, 'el motor no se deja armar desde la prueba (M.movil._t.armarDz)');
+        await irMovil('#tareas', '#movil .titulo');
+        // una lista de prueba con filas como las de fila(): tres en su envoltorio y tres sueltas, en este orden: e e s e s s
+        const f = (id, t) => `<button type="button" class="fila" data-ir="pub/${key}/${id}"><span class="tx"><span class="t1">${t}</span><span class="t2">fila de prueba</span></span><span class="chev"></span></button>`;
+        const env = (dz, fila) => `<div class="mv-dzw mv-dzf" data-dz="${dz}">${fila}<div class="mv-dza" aria-hidden="true"><button type="button" class="mv-dzb gris" data-a="zanada"><span>Fecha</span></button><button type="button" class="mv-dzb elim" data-a="zanada"><span>Eliminar</span></button></div></div>`;
+        const l = W.document.createElement('div'); l.className = 'lista';
+        l.innerHTML = env('za1a', f('r1', 'Uno')) + env('za1b', f('r2', 'Dos')) + f('r3', 'Tres') + env('za1c', f('r4', 'Cuatro')) + f('r1', 'Cinco') + f('r2', 'Seis');
+        W.document.querySelector('#movil main').prepend(l); M.movil._t.armarDz();
+        const h0 = W.location.hash;
+        igual(zaX('za1a'), 0, 'cerrada, su fila está movida');
+        ok(!zaDesliza('za1a', -6, 80) && zaDx('za1a') === 0, 'un gesto de arriba abajo movió la fila o frenó la página');
+        zaDesliza('za1a', -150, 0, 6); igual(zaDx('za1a'), 0, 'desde el borde se abrió');
+        ok(zaDesliza('za1a', -150) === true, 'deslizar de lado no frenó la página'); await espera(450);
+        igual([zaDx('za1a'), zaX('za1a')], [-176, -176], 'no quedó abierta del ancho de sus dos botones, o su fila no se movió');
+        igual(Math.round(zaW('za1a').querySelector('.mv-dza').getBoundingClientRect().width), 176, 'sus botones no se ven del todo');
+        zaToque(zaW('za1a').firstElementChild); await espera(450);
+        ok(zaDx('za1a') === 0 && zaX('za1a') === 0 && W.location.hash === h0, 'un toque en la fila abierta abrió su página o no la cerró: ' + W.location.hash);
+        await zaDespacio('za1b', -40); zaW('za1b').firstElementChild.click(); await espera(300);
+        ok(zaDx('za1b') === 0 && W.location.hash === h0, 'el clic con el que acaba un gesto abrió su página: ' + W.location.hash);
+        // la línea de separación: la de una .fila, con o sin envoltorio a cada lado; la primera, sin línea
+        const linea = el => { const s = W.getComputedStyle(el, '::before'); return [s.content !== 'none', s.left, s.height]; };
+        igual([zaW('za1b'), l.children[2], zaW('za1c'), l.children[4], l.children[5]].map(linea), Array(5).fill([true, '84px', '1px']), 'la línea entre filas');
+        igual(W.getComputedStyle(zaW('za1a'), '::before').content, 'none', 'la primera fila lleva línea encima');
+        // una hoja que llega con una fila abierta: la fila se cierra y el primer toque en la hoja cuenta
+        await zaAbre('za1c'); await espera(650);   // pasado el freno del clic de su gesto
+        W.document.querySelector('#movil [data-a="tnuevo"]').click();   // sin su pointerdown: como una hoja que llega sola (un choque, una pregunta de un guardado)
+        await hasta(() => W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja «Nuevo»'); await espera(60);
+        igual(zaDx('za1c'), 0, 'la hoja se abrió con la fila abierta');
+        zaToque(W.document.querySelector('#movil .hoja [data-tn="no"]')); await espera(450);
+        ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja se perdió');
+        // sin deslizar, un toque abre su página, como antes
+        zaToque(l.children[4]); await hasta(() => W.location.hash === `#pub/${key}/r1`, 3000, 'un toque ya no abre la fila');
+      } finally { await C.fin(); }
+    });
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

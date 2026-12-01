@@ -1,10 +1,10 @@
 // Cliente mínimo de Supabase, sin dependencias (D-241): entrada con código por correo, datos y archivos privados.
-// Lo usan el portal de clientes (portal/) y la Mesa de Kevin (web.js). Expone `window.Supa.crear({url, publica, clave, almacen})`.
+// Lo usan el portal de clientes (portal/) y la Mesa de Kevin (web.js, la nube y Zernio desde el servidor). Expone `window.Supa.crear({url, publica, clave, almacen})`.
 // La sesión vive en localStorage bajo `clave` (por origen), o donde diga `almacen` ({leer, guardar, oir}: la Mesa la guarda
 // cifrada, D-262); nunca se escribe en consola ni en avisos. La Mesa entra además con contraseña y el código de su app (TOTP).
 (function () {
   'use strict';
-  var V = '1.4';
+  var V = '1.5';
 
   function SupaError(mensaje, status, codigo, detalle) { this.name = 'SupaError'; this.message = mensaje; this.status = status || 0; this.codigo = codigo || ''; this.statusCode = detalle && detalle.statusCode != null ? String(detalle.statusCode) : ''; this.error = detalle && typeof detalle.error === 'string' ? detalle.error : ''; }
   SupaError.prototype = Object.create(Error.prototype);
@@ -205,6 +205,15 @@
         return pagina(0);
       },
       quitar: function (bucket, rutas) { return conToken('/storage/v1/object/' + bucket, { metodo: 'DELETE', json: { prefixes: rutas } }); },
+      // Una función del servidor con la sesión (la Mesa: `zernio`, lote 7 de «Mesa 6.0»): JSON (`json`) o un archivo (`cuerpo` y su
+      // `tipo`), con lo que vaya en la consulta (`consulta`). Da lo que contesta la función (sus rechazos llegan con 200: hay que mirar
+      // `ok`); un error HTTP (sin sesión, la pasarela) es un SupaError, como en lo demás.
+      funcion: function (nombre, op) {
+        op = op || {};
+        if (!/^[a-z][a-z0-9-]{0,40}$/.test(String(nombre))) return Promise.reject(new SupaError('función desconocida', 0, 'forma'));
+        var q = op.consulta ? '?' + new URLSearchParams(op.consulta).toString() : '';
+        return conToken('/functions/v1/' + nombre + q, { metodo: 'POST', json: op.json, cuerpo: op.cuerpo, tipo: op.tipo, espera: op.espera || 120000 });
+      },
       // URL firmadas de varias rutas a la vez, por la función `firmar` del servidor: {ruta: url}. Solo salen las que usa algo
       // que esta persona puede ver, con caducidad fija (10 min las fotos, 60 s las facturas); las demás no salen.
       firmar: function (bucket, rutas) {

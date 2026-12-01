@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prueba de Zernio desde el servidor (traspaso C, lote 6: servidor/funciones/zernio.ts, su simulado zernio-falso.ts y la orden
-// `zernio` de tools/web.mjs; lecciones 94, 121 y 136). Node 18+, sin dependencias.
+// `zernio` de tools/web.mjs; lecciones 94, 121 y 136; lote 7 de «Mesa 6.0»: subir, post, borrar y cuentas). Node 18+, sin
+// dependencias.
 // Solo contra el proyecto de PRUEBAS (se niega con el real), con una clave de Zernio inventada (`falsa-…`, nueva en cada pasada) y
 // el Zernio simulado: nunca la clave real ni Zernio de verdad. Con usuarios inventados: un Kevin (dueño), una clienta del portal y
 // alguien con sesión que no es miembro de nada; y sin sesión.
@@ -11,8 +12,15 @@
 //   3. La función: Kevin puede presign, schedule (con margen), posts y update, y Zernio recibe lo mismo que mandó, con la clave y
 //      sin `publishNow`; se rechaza una fecha sin margen, `publishNow` y cualquier campo que publique ya; los errores de Zernio
 //      llegan con su código; ninguna respuesta lleva la clave; los demás reciben un rechazo sin datos; CORS.
-// Al final, también si algo falla o con Ctrl-C, borra sus usuarios, su clienta y su fila de dueño, y quita las funciones y los
-// secretos de Zernio que no estaban antes de empezar (si estaban, quedan con esta pasada: una clave inventada y el simulado).
+//   4. Lo del lote 7: `post` y `cuentas` (solo leer: de cada cuenta, cinco campos), `borrar` (solo en borrador, fallido o
+//      programado con margen; Zernio recibe el DELETE solo entonces) y `subir` (la foto en el cuerpo: la sube al almacén del
+//      simulado sin la clave y con los mismos bytes; huella, tamaño, tipo y consulta mal, rechazados sin llegar a Zernio; un
+//      fallo del almacén, sin su URL firmada). Kevin sin el código de su app, también rechazado: para eso enciende un momento el
+//      interruptor `exigir_codigo` y lo deja como estaba. Lo que recibe el simulado lo lee de `mesa.zernio_falso_subidas`
+//      (servidor/zernio-pruebas.sql, que aplica `zernio pruebas`) con la clave secreta de pruebas.
+// Al final, también si algo falla o con Ctrl-C, borra sus usuarios, su clienta y su fila de dueño, lo suyo de
+// `mesa.zernio_falso_subidas`, devuelve el interruptor del código como estaba y quita las funciones y los secretos de Zernio que no
+// estaban antes de empezar (si estaban, quedan con esta pasada: una clave inventada y el simulado).
 //   node tests/zernio-servidor.mjs
 // Necesita en .env: SUPABASE_ACCESS_TOKEN, SUPABASE_PRUEBAS_REF, SUPABASE_PRUEBAS_PUBLICA y SUPABASE_PRUEBAS_SECRETA, y el esquema
 // del portal aplicado en pruebas (`node tools/web.mjs esquema pruebas`). No usa ZERNIO_API_KEY (solo `tapar()` la conoce, para taparla).
@@ -52,6 +60,20 @@ const PUBLICA_YA = /^(publish|post|send)[_-]?(now|immediately|immediate)$/i;
 const llevaPublicarYa = v => Array.isArray(v) ? v.some(llevaPublicarYa) : v && typeof v === 'object' ? Object.entries(v).some(([k, x]) => PUBLICA_YA.test(k) || llevaPublicarYa(x)) : false;
 const enMin = m => new Date(Date.now() + m * 60000).toISOString();
 const todas = [], ajeno = [];   // todo lo recibido de la función (para buscar la clave) y lo que reciben los demás (para buscar datos)
+const MESA = 'https://mesa.uribevisuals.studio';
+const MAX_FOTO = 8_000_000;
+// Una foto JPEG inventada de n bytes (FF D8 FF E0 …, la pasada y una marca, relleno y FF D9), o con otra cabecera. Cada una es de
+// esta pasada (lleva RUN): el principio de su huella está en el nombre que le da la función (mesa-<hora>-<huella 12>.jpg), y con él
+// se encuentra y se borra lo que guardó el simulado.
+const HUELLAS = new Set();
+function foto(n, marca = '', cabeza = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]) {
+  const b = Buffer.alloc(n, 0x41);
+  Buffer.from(cabeza).copy(b, 0);
+  Buffer.from(` ${RUN} ${marca} `).copy(b, cabeza.length);
+  b[n - 2] = 0xff; b[n - 1] = 0xd9;
+  HUELLAS.add(sha(b).slice(0, 12));
+  return b;
+}
 
 // ---- 0. Solo las claves nuevas (D-280): la función no lee las heredadas (anon, service_role), apagadas y revocadas ---------------
 {
@@ -78,6 +100,7 @@ function ordenSinRed(args, env, falla = null) {
       reg.push(e);
       if (/\\/secrets$/.test(url) && FALLA) return new Response(JSON.stringify({ message: FALLA }), { status: 400 });
       if (/\\/functions\\/v1\\/zernio$/.test(url)) return new Response('{"ok":false,"error":{"codigo":"sesion","http":401,"mensaje":"sin sesión"}}', { status: 200 });
+      if (/\\/database\\/query$/.test(url)) return new Response('[]', { status: 201 });   // la API de gestión da una lista (servidor/zernio-pruebas.sql)
       return new Response('{}', { status: 201 });
     };
     process.on('exit', () => writeSync(1, '\\n@@REG@@' + JSON.stringify(reg) + '\\n'));`;
@@ -104,6 +127,10 @@ function pruebaOrdenSinRed() {
   const vl = sec && Array.isArray(sec.cuerpo) && (sec.cuerpo.find(x => x.name === 'ZERNIO_CORS_LOCAL') || {}).value;
   ok(vl === '1', 'pruebas: ZERNIO_CORS_LOCAL 1 (una copia en 127.0.0.1 o localhost puede llamarla)', vl);
   ok(dep.join() === 'zernio-falso:false,zernio:true', 'pruebas: despliega el simulado (sin JWT) y la función (con JWT), después de los secretos', dep.join());
+  // servidor/zernio-pruebas.sql (lote 7): antes del simulado, que guarda en su tabla lo que recibe
+  const conSql = r => (r || []).findIndex(e => /\/database\/query$/.test(e.url) && /zernio_falso_subidas/.test(JSON.stringify(e.cuerpo ?? '')));
+  const iSql = conSql(o.reg), iFalso = (o.reg || []).findIndex(e => /functions\/deploy/.test(e.url) && e.meta && e.meta.name === 'zernio-falso');
+  ok(iSql >= 0 && iFalso > iSql, 'pruebas: aplica servidor/zernio-pruebas.sql antes de desplegar el simulado', `sql ${iSql}, simulado ${iFalso}`);
   ok(!o.out.includes(vk || '@@') && !o.out.includes(CEN) && /"ZERNIO_BASE"/.test(o.out), 'y no enseña la clave');
   o = ordenSinRed(['pruebas'], { ZERNIO_PRUEBAS_CLAVE: CZ });
   sec = (o.reg || []).find(e => /\/secrets$/.test(e.url));
@@ -121,6 +148,7 @@ function pruebaOrdenSinRed() {
   ok(o.codigo === 0 && sec && igual(sec.cuerpo, [{ name: 'ZERNIO_API_KEY', value: CEN }, { name: 'ZERNIO_BASE', value: 'https://zernio.com/api/v1' }, { name: 'ZERNIO_CORS_LOCAL', value: '0' }]) && sec.url.includes(FREF.real),
     'real con --si: la clave de ZERNIO_API_KEY, la dirección real de Zernio y sin CORS para 127.0.0.1 ni localhost', o.out);
   ok(dep.join() === 'zernio:true', 'real: solo la función, nunca el simulado', dep.join());
+  ok(conSql(o.reg) < 0, 'real: nunca servidor/zernio-pruebas.sql');
   ok(!o.out.includes(CEN), 'real: no enseña la clave');
   o = ordenSinRed(['real', '--si'], { ZERNIO_API_KEY: 'falsa-' + randomBytes(16).toString('hex') });
   ok(o.codigo !== 0 && /inventada/.test(o.out) && o.reg && o.reg.length === 0, 'real: una clave inventada de pruebas no va al real', o.out);
@@ -152,6 +180,21 @@ async function entrar(correo) {
   return r.json.access_token;
 }
 const servicio = (ruta, o = {}) => rest(P, ruta, { ...o, apikey: S });
+async function sql(q) {
+  const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: q } });
+  if (!r.ok) throw new Fallo(`SQL de la prueba (${r.status}): ${r.text}`);
+  return r.json || [];
+}
+// El interruptor del código de la app (D-262): se enciende solo para probar a Kevin sin código, y se deja como estaba.
+let CODIGO_ANTES = null;
+const interruptor = async si => (await sql(`update public.ajustes_entrada set exigir_codigo = ${!!si} where id returning exigir_codigo;`))[0];
+// Lo que guardó el Zernio simulado (servidor/zernio-pruebas.sql), por su nombre o por partes de él: con la clave secreta de pruebas.
+async function subidas(dato) {
+  const r = await servicio('rpc/zernio_falso_subidas', { method: 'POST', body: { op: 'leer', dato } });
+  if (!r.ok || !Array.isArray(r.json)) throw new Fallo(`no se pudo leer lo que guardó el simulado (${r.status}): ${r.text}`);
+  return r.json;
+}
+const nombreDe = url => { try { return decodeURIComponent(String(url).split('/media/')[1] || ''); } catch { return ''; } };
 
 // Lo que había antes (solo nombres: nunca valores de secretos) y la limpieza.
 let ANTES = null;
@@ -178,8 +221,20 @@ async function quitarLoNuevo() {
     if (!r.ok && r.status !== 404) throw new Fallo(`no se pudo quitar la función ${slug} (${r.status}): ${r.text}`);
   }
 }
+// Lo suyo de mesa.zernio_falso_subidas: lo que lleva la pasada (los borrados, `post/<…-RUN>`) o la huella de una de sus fotos.
+let VACIAR = false;
+async function vaciarSubidas() {
+  if (!VACIAR) return;
+  const partes = [RUN, ...HUELLAS];
+  const r = await servicio('rpc/zernio_falso_subidas', { method: 'POST', body: { op: 'vaciar', dato: { partes } } });
+  if (!r.ok) throw new Fallo(`no se pudo vaciar lo suyo de mesa.zernio_falso_subidas (${r.status}): ${r.text}`);
+  const quedan = await subidas({ partes });
+  ok(quedan.length === 0, 'al terminar, nada de esta pasada en mesa.zernio_falso_subidas', JSON.stringify(quedan).slice(0, 200));
+}
 let cerrando = null;
 const cerrar = () => cerrando || (cerrando = (async () => {
+  try { if (CODIGO_ANTES !== null) await interruptor(CODIGO_ANTES); } catch (e) { fallos++; console.error('interruptor del código: ' + ver(e.message)); }
+  try { await vaciarSubidas(); } catch (e) { fallos++; console.error('subidas del simulado: ' + ver(e.message)); }
   try { await limpiarUsuarios(); } catch (e) { fallos++; console.error('limpieza: ' + ver(e.message)); }
   try { await quitarLoNuevo(); } catch (e) { fallos++; console.error('funciones y secretos: ' + ver(e.message)); }
   if (ANTES) {
@@ -195,12 +250,24 @@ process.on('SIGINT', () => { console.log('\nCortado: limpiando el proyecto de pr
 async function llamar(tk, cuerpo, o = {}) {
   const h = { ...(o.sinApikey ? {} : { apikey: P.publica }), ...(tk ? { Authorization: 'Bearer ' + tk } : {}), 'Content-Type': 'application/json', ...(o.origen ? { Origin: o.origen } : {}) };
   let r;
-  try { r = await fetch(FN, { method: o.metodo || 'POST', headers: h, body: (o.metodo || 'POST') === 'POST' ? (typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)) : undefined, signal: AbortSignal.timeout(90000) }); }
+  try { r = await fetch(FN + (o.consulta ? '?' + o.consulta : ''), { method: o.metodo || 'POST', headers: h, body: (o.metodo || 'POST') === 'POST' ? (typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)) : undefined, signal: AbortSignal.timeout(90000) }); }
   catch (e) { return { status: 0, text: 'sin conexión o 90 s sin respuesta: ' + e.message, json: null, acao: null }; }
+  return respuesta(r, o);
+}
+async function respuesta(r, o) {
   const text = await r.text().catch(e => 'respuesta cortada: ' + e.message);
   let json = null; try { json = JSON.parse(text); } catch (e) { /* no es JSON */ }
   todas.push(text); if (o.ajeno) ajeno.push(text);
   return { status: r.status, text, json, acao: r.headers.get('access-control-allow-origin') };
+}
+// `subir`: la foto tal cual en el cuerpo, con Content-Type image/jpeg y su huella en la consulta (o lo que diga `o`).
+async function llamarFoto(tk, bytes, o = {}) {
+  const consulta = o.consulta ?? `orden=subir&huella=${o.huella ?? sha(bytes)}`;
+  const h = { apikey: P.publica, ...(tk ? { Authorization: 'Bearer ' + tk } : {}), 'Content-Type': o.tipo ?? 'image/jpeg', ...(o.origen ? { Origin: o.origen } : {}) };
+  let r;
+  try { r = await fetch(`${FN}?${consulta}`, { method: 'POST', headers: h, body: bytes, signal: AbortSignal.timeout(180000) }); }
+  catch (e) { return { status: 0, text: 'sin conexión o 180 s sin respuesta: ' + e.message, json: null, acao: null }; }
+  return respuesta(r, o);
 }
 const bien = r => r.status === 200 && r.json && r.json.ok === true;
 const rech = (r, codigo, http) => r.status === 200 && r.json && r.json.ok === false && r.json.error && r.json.error.codigo === codigo && (http === undefined || r.json.error.http === http);
@@ -232,6 +299,12 @@ async function main() {
   ok(r && r.status === 200, 'el simulado acepta la clave inventada de esta pasada: es el secreto de pruebas', r && String(r.status));
   const mala = await fetch(`${FALSO}/posts?page=1`, { headers: { Authorization: 'Bearer falsa-' + 'f'.repeat(32) } });
   ok(mala.status === 401, 'y rechaza otra (401, como Zernio)', String(mala.status));
+  // Lo que apunta el simulado (servidor/zernio-pruebas.sql): solo con la clave secreta, nunca con la pública ni con una sesión.
+  const ex = await servicio('rpc/zernio_falso_subidas', { method: 'POST', body: { op: 'leer', dato: { partes: [RUN] } } });
+  ok(ex.ok && Array.isArray(ex.json), 'servidor/zernio-pruebas.sql aplicado: zernio_falso_subidas contesta a la clave secreta', `${ex.status} ${ex.text}`);
+  VACIAR = ex.ok;
+  const exPub = await rest(P, 'rpc/zernio_falso_subidas', { method: 'POST', body: { op: 'leer', dato: { partes: [RUN] } } });
+  ok(!exPub.ok, 'y no a la clave pública', `${exPub.status} ${exPub.text}`);
 
   const uk = await usuario(CORREO.k), ua = await usuario(CORREO.a); await usuario(CORREO.n);
   for (const [t, filas] of [['clientes', [CLI]], ['miembros', [{ user_id: ua, cliente_id: CLI.id, nombre: 'Ana Prueba' }]], ['duenos?on_conflict=user_id', [{ user_id: uk }]]]) {
@@ -240,6 +313,8 @@ async function main() {
   }
   const kk = (await conCodigo(P, await entrar(CORREO.k))).access_token, ka = await entrar(CORREO.a), kn = await entrar(CORREO.n);
   const K = (c, o) => llamar(kk, c, o);
+  const exSes = await rest(P, 'rpc/zernio_falso_subidas', { method: 'POST', token: ka, body: { op: 'leer', dato: { partes: [RUN] } } });
+  ok(!exSes.ok, 'ni a una sesión del portal', `${exSes.status} ${exSes.text}`);
   // La función recién desplegada puede tardar en leer los secretos nuevos: se espera a que Kevin pida una URL.
   for (let i = 0; i < 30; i++) { r = await K({ orden: 'presign' }); if (bien(r)) break; await espera(2000); }
 
@@ -365,6 +440,10 @@ async function main() {
   ok(bien(r) && falso(r).metodo === 'PUT', 'el mismo con una hora nueva con margen: pasa', r.text);
   r = await K({ orden: 'update', id: 'pronto1', patch: { isDraft: true } });
   ok(bien(r) && igual(falso(r).cuerpo, { isDraft: true }), 'o pasándolo a borrador: pasa', r.text);
+  r = await K({ orden: 'update', id: OTRO, patch: { metadata: { mesaSlot: 'otra-' + RUN } } });
+  ok(rech(r, 'forma', 400), 'update con metadata (la marca de la Mesa no se pone después): rechazo «forma»', r.text);
+  r = await K({ orden: 'update', id: 'ajeno-upd-' + RUN, patch: { content: 'x ' + RUN } });
+  ok(rech(r, 'ajeno', 409), 'update de uno que no se hizo desde la Mesa: rechazo «ajeno»', r.text);
   r = await K({ orden: 'update', id: 'borrador1', patch: { content: 'x ' + RUN } });
   ok(bien(r) && falso(r).metodo === 'PUT', 'update del texto de un borrador sin hora: pasa (sigue en borrador)', r.text);
 
@@ -387,11 +466,122 @@ async function main() {
   console.log('Kevin: pedidos mal hechos');
   for (const [codigo, txt, cuerpo] of [['cuerpo', 'un cuerpo que no es JSON', 'hola'], ['cuerpo', 'una lista', '[1]'], ['orden', 'sin orden', {}], ['orden', 'una orden desconocida', { orden: 'delete', id: OTRO }],
     ['orden', '«__proto__»', { orden: '__proto__' }], ['orden', '«accounts» (no está)', { orden: 'accounts' }], ['forma', 'un campo de más', { orden: 'presign', n: 1, extra: 1 }],
-    ['cuerpo', 'más de 200 KB', { orden: 'schedule', post: { ...post, content: 'x'.repeat(210000) } }]]) {
+    ['cuerpo', 'más de 200 KB', { orden: 'schedule', post: { ...post, content: 'x'.repeat(210000) } }],
+    ['forma', 'cuentas con un campo de más', { orden: 'cuentas', filtros: {} }], ['forma', 'post con un campo de más', { orden: 'post', id: OTRO, patch: {} }],
+    ['forma', 'borrar con un campo de más', { orden: 'borrar', id: 'borrador-' + RUN, forzar: true }]]) {
     r = await K(cuerpo); ok(rech(r, codigo), `${txt}: rechazo «${codigo}»`, r.text);
+  }
+  r = await K({ orden: 'nada' });
+  ok(rech(r, 'orden', 400) && r.json.error.mensaje === 'orden: presign, subir, schedule, posts, post, update, borrar o cuentas', 'una orden desconocida dice las ocho', r.text);
+  for (const [txt, cuerpo] of [['subir', { orden: 'subir' }], ['subir con su huella', { orden: 'subir', huella: '0'.repeat(64) }]]) {
+    r = await K(cuerpo);
+    ok(rech(r, 'forma', 400) && /foto en el cuerpo/.test(r.json.error.mensaje), `${txt} en JSON: rechazo «forma» (subir va con la foto en el cuerpo)`, r.text);
+  }
+  for (const [txt, consulta, cuerpo] of [['otro parámetro', 'x=1', { orden: 'cuentas' }], ['la orden en la consulta', 'orden=presign', { orden: 'presign' }],
+    ['una huella', 'huella=' + '0'.repeat(64), { orden: 'posts' }]]) {
+    r = await K(cuerpo, { consulta });
+    ok(rech(r, 'forma', 400), `una orden JSON con ${txt} en la consulta: rechazo «forma» (nadie mezcla las dos formas)`, r.text);
   }
   r = await K(null, { metodo: 'GET' });
   ok(rech(r, 'metodo', 405), 'GET: rechazo «metodo»', r.text);
+
+  console.log('Kevin: post y cuentas (solo leer)');
+  r = await K({ orden: 'post', id: OTRO });
+  f = falso(r);
+  ok(bien(r) && r.json.post.id === OTRO && r.json.post.status === 'scheduled' && typeof r.json.post.scheduledFor === 'string', 'post: el post por su id, resumido como en posts', r.text);
+  ok(f.metodo === 'GET' && f.ruta === '/posts/' + OTRO && f.clave === true && f.cuerpo === null, 'Zernio recibió GET /posts/<id> con la clave', JSON.stringify(f));
+  r = await K({ orden: 'post', id: 'publicado1' });
+  ok(bien(r) && r.json.post.status === 'published', 'post de uno publicado: lo da tal cual (solo leer)', r.text);
+  for (const [txt, pedido] of [['sin id', {}], ['un id con «..»', { id: '..' }], ['un id con barras', { id: OTRO + '/retry' }], ['un id que no es texto', { id: 7 }]]) {
+    r = await K({ orden: 'post', ...pedido }); ok(rech(r, 'forma', 400), `post ${txt}: rechazo «forma»`, r.text);
+  }
+  const CUENTAS = [{ id: 'c'.repeat(24), platform: 'instagram', username: 'cuenta.inventada', displayName: 'Cuenta Inventada', isActive: true },
+    { id: 'd'.repeat(24), platform: 'tiktok', username: 'otra.inventada', displayName: 'Otra Inventada', isActive: false }];
+  r = await K({ orden: 'cuentas' });
+  ok(bien(r) && igual(r.json.cuentas, CUENTAS) && r.json.cuentas.every(c => igual(Object.keys(c).sort(), ['displayName', 'id', 'isActive', 'platform', 'username'])),
+    'cuentas: las del simulado, cada una con id (de _id o de id), platform, username, displayName e isActive', r.text);
+  ok(bien(r) && !/accessToken|profileId|metadata|token-del-simulado|perfil-del-simulado|metadatos-del-simulado|e{24}|f{24}/.test(r.text),
+    'y nada más de Zernio: ni accessToken, ni profileId, ni metadata', r.text);
+
+  console.log('Kevin: borrar');
+  // El estado sale del principio del id (zernio-falso.ts); cada id lleva la pasada, así se sabe qué DELETE recibió Zernio.
+  const borrado = async id => (await subidas({ nombre: 'post/' + id })).filter(x => x.que === 'borrado');
+  for (const [pre, txt] of [['borrador', 'en borrador'], ['fallido', 'fallido'], ['prog', 'programado para mañana']]) {
+    const id = `${pre}-${RUN}`;
+    r = await K({ orden: 'borrar', id });
+    const d = await borrado(id);
+    ok(bien(r) && r.json.borrado === true && r.json.id === id && igual(Object.keys(r.json).sort(), ['borrado', 'id', 'ok']), `borrar uno ${txt}: { ok, borrado, id }`, r.text);
+    ok(d.length === 1 && d[0].auth === true, `y Zernio recibió un DELETE /posts/<id> (con la clave)`, JSON.stringify(d));
+  }
+  for (const [pre, codigo, http, txt] of [['pronto', 'margen', 400, 'que sale en 5 minutos'], ['publicado', 'estado', 409, 'publicado'],
+    ['publicando', 'estado', 409, 'publicándose'], ['parcial', 'estado', 409, 'publicado a medias (partial)'],
+    ['ajeno', 'ajeno', 409, 'que no se hizo desde la Mesa (sin su marca)'], ['mixto', 'estado', 409, 'programado, con una plataforma ya publicada'],
+    ['horaplat', 'margen', 400, 'programado para mañana, con una plataforma que sale en 5 minutos']]) {
+    const id = `${pre}-${RUN}`;
+    r = await K({ orden: 'borrar', id });
+    const d = await borrado(id);
+    ok(rech(r, codigo, http) && !r.json.borrado, `borrar uno ${txt}: rechazo «${codigo}»`, r.text);
+    ok(d.length === 0, `y Zernio no recibió ningún DELETE`, JSON.stringify(d));
+  }
+  for (const [txt, pedido] of [['sin id', {}], ['un id con «..»', { id: '..' }], ['un id con barras', { id: `borrador-${RUN}/x` }], ['un id de 65', { id: 'b'.repeat(65) }]]) {
+    r = await K({ orden: 'borrar', ...pedido }); ok(rech(r, 'forma', 400), `borrar ${txt}: rechazo «forma»`, r.text);
+  }
+
+  console.log('Kevin: subir');
+  const F = (b, o) => llamarFoto(kk, b, o);
+  const f1 = foto(2048, 'bien'), h1 = sha(f1);
+  r = await F(f1);
+  const n1 = bien(r) ? nombreDe(r.json.publicUrl) : '';
+  ok(bien(r) && r.json.bytes === 2048 && r.json.huella === h1 && new RegExp(`^https://falso\\.invalid/media/mesa-\\d{13}-${h1.slice(0, 12)}\\.jpg$`).test(r.json.publicUrl),
+    'subir: sube la foto y devuelve su URL pública (mesa-<hora>-<huella 12>.jpg), sus bytes y su huella', r.text);
+  ok(bien(r) && igual(Object.keys(r.json).sort(), ['bytes', 'huella', 'ok', 'publicUrl']) && !/uploadUrl|\/subir\/|zernio-falso|supabase/.test(r.text), 'y nunca la URL firmada de subida', r.text);
+  let d = n1 ? await subidas({ nombre: n1 }) : [];
+  const pre1 = d.filter(x => x.que === 'presign'), sub1 = d.filter(x => x.que === 'subida');
+  ok(pre1.length === 1 && pre1[0].n === 2048 && pre1[0].tipo === 'image/jpeg', 'Zernio recibió un presign con ese nombre, image/jpeg y el tamaño de la foto', JSON.stringify(d));
+  ok(sub1.length === 1 && sub1[0].n === 2048 && sub1[0].sha256 === h1 && sub1[0].tipo === 'image/jpeg' && sub1[0].auth === false,
+    'y el almacén, los mismos bytes (n y sha256 iguales), con Content-Type image/jpeg y sin Authorization (sin la clave)', JSON.stringify(d));
+  ok(!fugaDe(r.text), 'la respuesta de subir no lleva la clave');
+  const f8 = foto(MAX_FOTO, 'tope'), h8 = sha(f8);
+  r = await F(f8);
+  d = bien(r) ? (await subidas({ nombre: nombreDe(r.json.publicUrl) })).filter(x => x.que === 'subida') : [];
+  ok(bien(r) && r.json.bytes === MAX_FOTO && d.length === 1 && d[0].n === MAX_FOTO && d[0].sha256 === h8, 'una de 8.000.000 bytes justos: sube entera (la pasarela la deja pasar)', `${r.status} ${r.text}`);
+
+  // Lo que se rechaza al subir: ni presign en Zernio ni nada en el almacén.
+  const nada = async (b, txt) => { const x = await subidas({ partes: [sha(b).slice(0, 12)] }); ok(x.length === 0, `${txt}: y no llegó nada a Zernio ni al almacén`, JSON.stringify(x)); };
+  const f2 = foto(1024, 'huella'), otra = foto(1024, 'otra');
+  r = await F(f2, { huella: sha(otra) });
+  ok(rech(r, 'huella', 400) && !r.json.publicUrl && /no llegó entera/.test(r.json.error.mensaje), 'una huella que no es la de la foto: rechazo «huella» (la foto no llegó entera)', r.text);
+  await nada(f2, 'huella mal'); await nada(otra, 'ni con la huella que decía');
+  for (const [txt, h] of [['en mayúsculas', sha(f2).toUpperCase()], ['de 63 cifras', sha(f2).slice(1)], ['vacía', '']]) {
+    r = await F(f2, { huella: h }); ok(rech(r, 'forma', 400), `una huella ${txt}: rechazo «forma»`, r.text);
+  }
+  const png = foto(1024, 'png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  r = await F(png);
+  ok(rech(r, 'forma', 400) && /no es un JPEG/.test(r.json.error.mensaje), 'una foto que no es JPEG (un PNG): rechazo «forma» (no es un JPEG)', r.text);
+  await nada(png, 'no JPEG');
+  const grande = foto(MAX_FOTO + 1, 'grande');
+  r = await F(grande);
+  ok(rech(r, 'cuerpo', 413) && !r.json.publicUrl, 'una de 8.000.001 bytes: rechazo «cuerpo» (413)', `${r.status} ${r.text.slice(0, 300)}`);
+  await nada(grande, 'más de 8 MB');
+  r = await F(Buffer.alloc(0));
+  ok(rech(r, 'cuerpo'), 'una foto vacía (0 bytes): rechazo «cuerpo»', r.text);
+  const f3 = foto(1024, 'tipo');
+  for (const tipo of ['application/json', 'image/png', 'image/jpeg; charset=binary', 'IMAGE/JPEG']) {
+    r = await F(f3, { tipo }); ok(rech(r, 'forma', 400), `Content-Type ${tipo} con orden=subir: rechazo «forma» (solo image/jpeg, exacto)`, r.text);
+  }
+  await nada(f3, 'otro Content-Type');
+  for (const [txt, consulta] of [['otro parámetro', `orden=subir&huella=${sha(f3)}&x=1`], ['la huella dos veces', `orden=subir&huella=${sha(f3)}&huella=${sha(f3)}`],
+    ['la orden dos veces', `orden=subir&orden=subir&huella=${sha(f3)}`], ['sin huella', 'orden=subir']]) {
+    r = await F(f3, { consulta }); ok(rech(r, 'forma', 400), `subir con ${txt} en la consulta: rechazo «forma»`, r.text);
+  }
+  await nada(f3, 'consulta mal');
+  const fx = foto(1536, 'falla-subida'), hx = sha(fx).slice(0, 12);
+  r = await F(fx);
+  d = await subidas({ partes: [hx] });
+  ok(rech(r, 'subida', 502) && !r.json.publicUrl && /contestó 403/.test(r.json.error.mensaje), 'si el almacén de Zernio la rechaza (403): rechazo «subida», sin URL pública', r.text);
+  ok(r.json && r.json.error && !new RegExp(`/subir|zernio-falso|supabase|falso\\.invalid|${hx}`).test(r.text), 'y el mensaje no lleva la URL firmada ni la ruta de la foto (el almacén las repite en su error)', r.text);
+  ok(d.some(x => x.que === 'presign') && !d.some(x => x.que === 'subida'), 'Zernio dio la URL, y el almacén no guardó nada', JSON.stringify(d));
+  ok(!todas.slice(-40).some(fugaDe), 'ninguna respuesta de subir lleva la clave');
 
   console.log('CORS');
   const pre = async o => (await fetch(FN, { method: 'OPTIONS', headers: { Origin: o, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization, apikey, content-type' } })).headers.get('access-control-allow-origin');
@@ -401,17 +591,41 @@ async function main() {
     ok((await pre(o)) === null, `no desde ${o}`);
   r = await K({ orden: 'presign' }, { origen: 'https://mesa.uribevisuals.studio' });
   ok(bien(r) && r.acao === 'https://mesa.uribevisuals.studio', 'y la respuesta de verdad lleva su permiso', String(r.acao));
+  // subir, con la foto: la Mesa manda Content-Type image/jpeg (no es «simple»: el navegador pregunta antes).
+  const preSubir = async o => fetch(`${FN}?orden=subir&huella=${'0'.repeat(64)}`, { method: 'OPTIONS', headers: { Origin: o, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization, apikey, content-type' } });
+  let ps = await preSubir(MESA);
+  ok(ps.headers.get('access-control-allow-origin') === MESA && /POST/.test(ps.headers.get('access-control-allow-methods') || '') && /content-type/i.test(ps.headers.get('access-control-allow-headers') || ''),
+    'subir: deja a la Mesa mandar la foto (POST con Content-Type, desde su origen)', `${ps.status} ${ps.headers.get('access-control-allow-origin')}`);
+  ps = await preSubir('https://clientes.uribevisuals.studio');
+  ok(ps.headers.get('access-control-allow-origin') === null, 'subir: no desde el portal de clientes');
+  r = await llamarFoto(kk, foto(600, 'cors'), { origen: MESA });
+  ok(bien(r) && r.acao === MESA, 'y la subida de verdad lleva su permiso', `${r.acao} ${r.text}`);
 
   console.log('Los demás: un rechazo sin datos');
   const SIN_PERMISO = { ok: false, error: { codigo: 'permiso', http: 403, mensaje: 'sin permiso' } };
   const SIN_SESION = { ok: false, error: { codigo: 'sesion', http: 401, mensaje: 'sin sesión' } };
+  const SIN_CODIGO = { ok: false, error: { codigo: 'verificacion', http: 401, mensaje: 'falta el código de tu app: escríbelo para seguir' } };
   const pedidos = [{ orden: 'presign', n: 2 }, { orden: 'schedule', post }, { orden: 'posts' }, { orden: 'update', id: OTRO, patch },
+    { orden: 'post', id: OTRO }, { orden: 'cuentas' }, { orden: 'borrar', id: 'prog-otros-' + RUN },
     { orden: 'schedule', post: { ...post, publishNow: true } }, { orden: 'nada' }, 'no es JSON'];
-  for (const [quien, tk, espera] of [['la clienta del portal', ka, SIN_PERMISO], ['alguien sin cliente', kn, SIN_PERMISO], ['la clave pública sin sesión', null, SIN_SESION]]) {
+  const fa = foto(900, 'ajeno');
+  // Kevin con sesión pero sin el código de su app (solo la contraseña): con el interruptor encendido, como en el real.
+  const fila = (await sql('select exigir_codigo from public.ajustes_entrada where id;'))[0];
+  if (!fila) throw new Fallo('falta public.ajustes_entrada: node tools/web.mjs esquema pruebas');
+  CODIGO_ANTES = fila.exigir_codigo === true;
+  if ((await interruptor(true))?.exigir_codigo !== true) throw new Fallo('no se pudo encender el interruptor del código');
+  const ks = await entrar(CORREO.k);
+  for (const [quien, tk, espera] of [['la clienta del portal', ka, SIN_PERMISO], ['alguien sin cliente', kn, SIN_PERMISO], ['la clave pública sin sesión', null, SIN_SESION],
+    ['Kevin sin el código de su app', ks, SIN_CODIGO]]) {
     const rs = [];
     for (const p of pedidos) rs.push(await llamar(tk, p, { ajeno: true }));
-    ok(rs.every(x => x.status === 200 && igual(x.json, espera)), `${quien}: ${espera.error.codigo} en las cuatro órdenes, con publishNow, una orden mala o sin JSON, y nada más`, rs.filter(x => !(x.status === 200 && igual(x.json, espera))).map(x => x.status + ' ' + x.text.slice(0, 120)).join(' | '));
+    rs.push(await llamarFoto(tk, fa, { ajeno: true }));
+    rs.push(await llamarFoto(tk, fa, { ajeno: true, tipo: 'application/json', consulta: 'orden=subir&huella=x' }));
+    ok(rs.every(x => x.status === 200 && igual(x.json, espera)), `${quien}: ${espera.error.codigo} en las ocho órdenes (también subir, con la foto o mal hecha), con publishNow, una orden mala o sin JSON, y nada más`, rs.filter(x => !(x.status === 200 && igual(x.json, espera))).map(x => x.status + ' ' + x.text.slice(0, 120)).join(' | '));
   }
+  await interruptor(CODIGO_ANTES); CODIGO_ANTES = null;
+  await nada(fa, 'los demás no suben');
+  ok((await borrado('prog-otros-' + RUN)).length === 0, 'ni borran: Zernio no recibió su DELETE (de uno que Kevin sí podría borrar)');
   r = await llamar(null, { orden: 'presign' }, { sinApikey: true, ajeno: true });
   ok(r.status === 401 && !(r.json && r.json.ok), 'sin nada: la pasarela la para (401)', r.text);
   // Un token que no vale lo para la pasarela (401) o, si pasara, la función (`sesion`): nunca llega a Zernio.
@@ -421,7 +635,7 @@ async function main() {
   r = await llamar(kk.slice(0, -4) + (kk.endsWith('AAAA') ? 'BBBB' : 'AAAA'), { orden: 'presign' }, { ajeno: true });
   ok(parado(r), 'con el token de Kevin alterado: sin sesión', r.text);
   const juntos = ajeno.join('\n');
-  for (const v of ['falso.invalid', 'mesa-', CUENTA, OTRO, 'metadata', '[clave]', RUN, 'Zernio'])
+  for (const v of ['falso.invalid', 'mesa-', CUENTA, OTRO, 'metadata', '[clave]', RUN, 'Zernio', 'cuenta.inventada', 'publicUrl', 'borrado'])
     ok(!juntos.includes(v), `en lo que reciben los demás, nada de «${v.length > 20 ? v.slice(0, 8) + '…' : v}»`);
 
   console.log('La clave');

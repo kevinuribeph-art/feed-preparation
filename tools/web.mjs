@@ -53,7 +53,7 @@
 //                                                     clave de .env (ZERNIO_API_KEY, nunca se enseña) y la dirección real de Zernio.
 //                                                     En pruebas NUNCA la clave real: una inventada (ZERNIO_PRUEBAS_CLAVE, que empieza
 //                                                     por «falsa-», o una nueva) y el Zernio simulado servidor/funciones/zernio-falso.ts,
-//                                                     que solo se despliega ahí
+//                                                     que solo se despliega ahí, con su tabla de lo subido (servidor/zernio-pruebas.sql)
 //   node tools/web.mjs avisos <pruebas|real> [--base=<url>] [--si]   los avisos del iPhone (lote 5 de «Mesa 6.0»): despliega
 //                                                     servidor/funciones/avisos.ts (sin JWT: la llaman la tarea con su llave y Zernio
 //                                                     con su firma), pone sus secretos (AVISOS_VAPID_PUBLICA, AVISOS_VAPID_PRIVADA,
@@ -614,7 +614,10 @@ const ORDENES = {
     const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: [{ name: 'ZERNIO_API_KEY', value: k }, { name: 'ZERNIO_BASE', value: base },
       { name: 'ZERNIO_CORS_LOCAL', value: cual === 'pruebas' ? '1' : '0' }] });
     if (!s.ok) throw new Fallo(sin(`los secretos no entraron (${s.status}): ${s.text}`));
-    if (cual === 'pruebas') await desplegar(P, 'zernio-falso', false);   // el simulado, solo aquí: lo llama la función por su secreto
+    if (cual === 'pruebas') {   // el simulado, solo aquí: lo llama la función por su secreto; antes, su tabla de lo subido (lote 7, D-487)
+      await sqlDe(P, readFileSync(join(AQUI, '..', 'servidor', 'zernio-pruebas.sql'), 'utf8'));
+      await desplegar(P, 'zernio-falso', false);
+    }
     await desplegar(P, 'zernio', true);
     // Comprobación con la clave pública y sin sesión: la pasarela la deja pasar (la clave pública vale como JWT anónimo) y la
     // función contesta `sesion`. Recién desplegada puede tardar unos segundos en contestar.

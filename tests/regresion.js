@@ -19790,7 +19790,7 @@
       ok(hh && /Bloqueo de LaLiga: el portal/.test(t) && t.includes('tus clientes no abren su web · Operador A y Operador <b>B</b> · desde ' + hh), 'empieza el del portal: ' + t.slice(0, 400));
       ok(!g.querySelector('.pp-est b'), 'un operador se escribe como HTML');
       ok(/Terminó el bloqueo: el portal/.test(t) && t.includes('Operador A y Operador <b>B</b> · duró 2 h 30 min'), 'termina, con lo que duró');
-      ok(t.includes('Bloqueo de LaLiga: el almacén de fotos de Zernio') && t.includes('no se pueden subir fotos a Zernio desde la Mesa · Operador A'), 'el de Zernio');
+      ok(t.includes('Bloqueo de LaLiga: el almacén de fotos de Zernio') && t.includes('solo frena el camino de antes, desde este Mac · Operador A'), 'el de Zernio: solo frena el camino de antes (D-489)');
       ok(t.includes('No puedo mirar los bloqueos de LaLiga') && t.includes('hayahora no contesta desde ' + hh), 'no puedo mirar');
       ok(t.includes('La guardia de LaLiga lleva 3 h sin mirar') && t.includes('la última vez, a ' + hh), '3 h sin mirar');
       ok(/Bloqueo de LaLiga: un servicio/.test(t), 'un servicio que no conoce');
@@ -28389,7 +28389,7 @@
       ok(!M.board().tray.includes(g), 'la foto sigue en la bandeja');
     } finally { if (M._in.skill) M._in.skill.cerrar(); M._in.clearToasts(); await limpiar(); }
   });
-  prueba('FM7', 'Pulsar un mes de la cabecera mientras una skill trabaja (feed continuo, pieza 9; D-334): el mes cambia, pero cualquier llamada de la skill (plan, setEstado; las de Notion están apagadas, D-361) da el error «el mes abierto cambió» con su mes y no toca nada; MESA.open la cierra y la siguiente llamada la abre en su mes', async () => {
+  prueba('FM7', 'Pulsar un mes de la cabecera mientras una skill trabaja (feed continuo, pieza 9; D-334): el mes cambia, pero cualquier llamada de la skill (plan, setEstado, MESA.zernio.subir; las de Notion están apagadas, D-361) da el error «el mes abierto cambió» con su mes y no toca nada; MESA.open la cierra y la siguiente llamada la abre en su mes', async () => {
     const FN = `${CLIENTE}-${MES}`, SK = M._in.skill || { ver: () => null, cerrar() {} };
     try {
       await fjSeis(); await M.open(FN); await fjQuieto(300);
@@ -28397,7 +28397,7 @@
       await fgPulsar(fgHueco('Oct')); await fjQuieto(700);
       igual(fgActivo(), [FJ_SO, '2026-10'], 'el clic de Kevin no cambió el mes');
       const s0 = json(M._in.S);
-      for (const [que, x] of [['plan', () => M.plan()], ['setEstado', () => M.setEstado(['fj-o1'], 'programado')]]) {
+      for (const [que, x] of [['plan', () => M.plan()], ['setEstado', () => M.setEstado(['fj-o1'], 'programado')], ['zernio.subir', () => M.zernio.subir([{ fileId: 'x', slotId: 'fj-o1' }])]]) {   // MESA.zernio.subir, como startZernio (D-488)
         const e = x(); ok(e && !Array.isArray(e) && /^el mes abierto cambió/.test(e.error || '') && e.error.includes(FN), `${que} tras el clic no dio el error con noviembre: ` + json(e).slice(0, 200));
       }
       igual(json(M._in.S), s0, 'una llamada con error cambió octubre');
@@ -32800,6 +32800,135 @@
         } finally { M._test.avSesion(null); N.activa = a0; N.avisosAparato = ap0; N.avisosProbar = pr0; try { delete W.pushManager; } catch (e) { /* */ } W.localStorage.removeItem('mesa-avisos-alta'); }
       });
     } finally { await yeFin(); }
+  });
+
+  // ---------- lote 7 de «Mesa 6.0»: Zernio desde el servidor (D-488) ----------
+  // Un servidor de mentira para MESA.zernio: apunta cada llamada a `funcion` y contesta lo que diga `responde(nombre, op)`.
+  function ygServidor(responde, { usuario = { id: 'k', email: 'k@ejemplo.test' } } = {}) {
+    const llamadas = [], S0 = M._in.supa;
+    const sb = { usuario: () => usuario, funcion: async (nombre, op) => { llamadas.push({ nombre, op }); return responde(nombre, op); } };
+    M._in.supa = () => sb;
+    return { llamadas, fin: () => { M._in.supa = S0; } };
+  }
+  const ygSha = async b => [...new Uint8Array(await W.crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join('');
+
+  prueba('YG1', 'MESA.zernio.subir (D-488): manda a la función `zernio` el mismo recorte que startZernio sube al almacén, en JPEG y con su huella, y da su publicUrl en zernioStatus; un rechazo de la función o un fallo de red quedan como error con su porqué', async () => {
+    await tablero([pub(1, 'Carrusel')]);
+    await hasta(() => M.zernio && M.startZernio, 4000, 'MESA.zernio');
+    const [a, b] = await poner('r1', [await foto('yg1a.jpg', 1600, 1100), await foto('yg1b.jpg', 1200, 1500, '#7a4a3c')]);
+    // lo que sube hoy startZernio (PUT del navegador)
+    const puts = [], XHR = W.XMLHttpRequest;
+    W.XMLHttpRequest = class { constructor() { this.upload = {}; this.status = 200; this.responseText = ''; } open(m, u) { this.m = m; this.u = u; } setRequestHeader() {} abort() {} send(x) { puts.push({ u: this.u, x }); setTimeout(() => this.onload && this.onload(), 5); } };
+    try {
+      M.startZernio([a, b].map(f => ({ fileId: f, slotId: 'r1', url: 'https://r2.invalid/' + f, publicUrl: 'https://cdn.invalid/' + f })));
+      await M.waitZernio([a, b], 8000);
+    } finally { W.XMLHttpRequest = XHR; }
+    igual(puts.length, 2, 'startZernio no subió las dos');
+    const huellas = {}; for (const p of puts) huellas[p.u.split('/').pop()] = { sha: await ygSha(p.x), n: p.x.size };
+    // lo mismo por el servidor
+    const srv = ygServidor((nombre, op) => ({ ok: true, publicUrl: 'https://media.invalid/' + op.consulta.huella.slice(0, 12) + '.jpg', bytes: op.cuerpo.size, huella: op.consulta.huella }));
+    try {
+      const st = M.zernio.subir([a, b].map(f => ({ fileId: f, slotId: 'r1' })));
+      ok(st && st[a] && st[b] && !st.error, 'subir no devuelve el estado de cada foto: ' + json(st));
+      const s = await M.waitZernio([a, b], 8000);
+      igual(srv.llamadas.length, 2, 'llamadas a la función');
+      for (const [i, f] of [a, b].entries()) {
+        const l = srv.llamadas[i], sha = await ygSha(l.op.cuerpo);
+        igual([l.nombre, l.op.consulta.orden, l.op.tipo, l.op.consulta.huella], ['zernio', 'subir', 'image/jpeg', sha], 'qué recibió la función por ' + f);
+        igual([sha, l.op.cuerpo.size], [huellas[f].sha, huellas[f].n], 'el servidor recibió otro recorte que el almacén por ' + f);
+        ok(l.op.cuerpo.type === 'image/jpeg' && l.op.cuerpo.size < 8000000, 'no es un JPEG de menos de 8 MB: ' + json({ t: l.op.cuerpo.type, n: l.op.cuerpo.size }));
+        igual([s[f].state, s[f].publicUrl], ['ok', 'https://media.invalid/' + sha.slice(0, 12) + '.jpg'], 'el estado de ' + f);
+      }
+      ok(!srv.llamadas.some(l => 'url' in l.op || JSON.stringify(l.op.consulta).includes('invalid')), 'subir mandó una URL');
+    } finally { srv.fin(); }
+    // la función dice que no, o no se llega
+    const no = ygServidor(() => ({ ok: false, error: { codigo: 'huella', http: 400, mensaje: 'la foto no llegó entera' } }));
+    try { M.zernio.subir([{ fileId: a, slotId: 'r1' }]); const s = (await M.waitZernio([a], 8000))[a]; igual([s.state, s.codigo, s.err], ['error', 'huella', 'la foto no llegó entera'], 'un rechazo de la función'); }
+    finally { no.fin(); }
+    const roto = ygServidor(() => { const e = new Error('sin conexión'); e.status = 0; e.codigo = 'red'; throw e; });
+    try { M.zernio.subir([{ fileId: b, slotId: 'r1' }]); const s = (await M.waitZernio([b], 8000))[b]; igual([s.state, s.codigo, s.err], ['error', 'red', 'sin conexión'], 'un fallo de red'); }
+    finally { roto.fin(); }
+  });
+
+  prueba('YG2', 'MESA.zernio.subir guarda como startZernio (D-488): sin sesión no llama (sesion), sin funcion() en supa.js (config), un 401 de la pasarela (sesion); una foto que no está en la publicación o con solo su copia de 2560 px (sin conCopia) no sale (otro mes de la skill: FM7)', async () => {
+    await tablero([pub(1), pub(2)]);
+    await hasta(() => M.zernio, 4000, 'MESA.zernio');
+    const [a] = await poner('r1', [await foto('yg2a.jpg')]), [b] = await M.addFiles([await foto('yg2b.jpg')]);
+    let srv = ygServidor(() => ({ ok: true, publicUrl: 'https://media.invalid/x.jpg' }), { usuario: null });
+    try {
+      M.zernio.subir([{ fileId: a, slotId: 'r1' }]);
+      const s = (await M.waitZernio([a], 8000))[a];
+      ok(s.state === 'error' && s.codigo === 'sesion' && /sin sesión/.test(s.err) && !srv.llamadas.length, 'sin sesión: ' + json(s));
+    } finally { srv.fin(); }
+    const S0 = M._in.supa; M._in.supa = () => ({ usuario: () => ({ id: 'k' }) });   // un supa.js de antes, sin funcion()
+    try { M.zernio.subir([{ fileId: a, slotId: 'r1' }]); const s = (await M.waitZernio([a], 8000))[a]; igual([s.state, s.codigo], ['error', 'config'], 'sin funcion() en supa.js'); }
+    finally { M._in.supa = S0; }
+    srv = ygServidor(() => { const e = new Error('Invalid JWT'); e.status = 401; e.codigo = 401; throw e; });
+    try { M.zernio.subir([{ fileId: a, slotId: 'r1' }]); const s = (await M.waitZernio([a], 8000))[a]; igual([s.state, s.codigo], ['error', 'sesion'], 'un 401 de la pasarela'); }
+    finally { srv.fin(); }
+    srv = ygServidor(() => ({ ok: true, publicUrl: 'https://media.invalid/x.jpg' }));
+    try {
+      let s = M.zernio.subir([{ fileId: b, slotId: 'r1' }])[b];
+      ok(s.state === 'error' && /ninguna casilla/.test(s.err), 'una foto que no está en la publicación: ' + json(s));
+      M.files[a].copia = { w: 640, h: 800 };
+      try {
+        s = M.zernio.subir([{ fileId: a, slotId: 'r1' }])[a];
+        ok(s.state === 'error' && s.soloCopia, 'solo su copia, sin conCopia: ' + json(s));
+      } finally { delete M.files[a].copia; }
+      M.plan();   // una llamada de skill en este tablero: otra publicación de fuera del tablero abierto no sale
+      const otra = M.zernio.subir([{ fileId: a, slotId: 'no-existe' }]);
+      ok(otra && (otra.error || (otra[a] && otra[a].state === 'error')), 'una publicación que no es de este tablero: ' + json(otra));
+      igual(srv.llamadas.length, 0, 'llamó a la función');
+    } finally { srv.fin(); }
+  });
+
+  prueba('YG3', 'Las demás órdenes de MESA.zernio (D-488): cada una manda su JSON a la función y da su respuesta tal cual; sin sesión, sin servidor, con la red caída o un 401 de la pasarela, {ok:false} con su código y nunca una excepción; no tocan la Mesa ni su ⌘Z; en el iPhone, solo leer', async () => {
+    await tablero([pub(1)]);
+    await hasta(() => M.zernio, 4000, 'MESA.zernio');
+    const antes = json(M.board()), h0 = M._test.hist().undo;
+    const srv = ygServidor((nombre, op) => ({ ok: true, eco: op.json }));
+    try {
+      const post = { content: 'hola', isDraft: true }, casos = [
+        [() => M.zernio.programar(post), { orden: 'schedule', post }], [() => M.zernio.posts({ account: 'c1' }), { orden: 'posts', filtros: { account: 'c1' } }],
+        [() => M.zernio.posts(), { orden: 'posts' }], [() => M.zernio.post('p1'), { orden: 'post', id: 'p1' }],
+        [() => M.zernio.cambiar('p1', { content: 'otro' }), { orden: 'update', id: 'p1', patch: { content: 'otro' } }],
+        [() => M.zernio.borrar('p1'), { orden: 'borrar', id: 'p1' }], [() => M.zernio.cuentas(), { orden: 'cuentas' }]];
+      for (const [f, esperado] of casos) { const r = await f(); igual(r, { ok: true, eco: esperado }, 'la orden ' + esperado.orden); }
+      ok(srv.llamadas.every(l => l.nombre === 'zernio' && !l.op.cuerpo && !l.op.consulta), 'una orden JSON con cuerpo o consulta');
+    } finally { srv.fin(); }
+    igual([json(M.board()), M._test.hist().undo], [antes, h0], 'una orden de Zernio tocó la Mesa o su ⌘Z');
+    const fallos = [   // de uno en uno: cada servidor de mentira sustituye al anterior
+      [() => ygServidor(() => { const e = new Error('sin conexión'); e.status = 0; e.codigo = 'red'; throw e; }), 'red'],
+      [() => ygServidor(() => { const e = new Error('Invalid JWT'); e.status = 401; throw e; }), 'sesion'],
+      [() => ygServidor(() => 'algo raro'), 'servidor'],
+      [() => ygServidor(() => ({ ok: true }), { usuario: null }), 'sesion']];
+    for (const [crear, cod] of fallos) {
+      const s = crear();
+      try { const r = await M.zernio.cuentas(); ok(r && r.ok === false && r.error && r.error.codigo === cod && typeof r.error.mensaje === 'string', 'esperaba ' + cod + ': ' + json(r)); }
+      finally { s.fin(); }
+    }
+    const S0 = M._in.supa; M._in.supa = () => null;
+    try { const r = await M.zernio.posts(); igual(r.ok === false && r.error.codigo, 'config', 'sin servidor'); } finally { M._in.supa = S0; }
+    await enMovil(async () => {
+      await hasta(() => M.zernio, 4000, 'MESA.zernio en el iPhone');
+      const srvM = ygServidor(() => ({ ok: true }));
+      try {
+        for (const f of [() => M.zernio.programar({}), () => M.zernio.cambiar('p1', {}), () => M.zernio.borrar('p1')]) { const r = await f(); igual(r.ok === false && r.error.codigo, 'movil', 'el iPhone escribe en Zernio'); }
+        const sm = M.zernio.subir([{ fileId: 'x', slotId: 'r1' }]); ok(sm.error && sm.codigo === 'movil', 'el iPhone sube fotos: ' + json(sm));
+        igual((await M.zernio.cuentas()).ok, true, 'el iPhone no puede leer');
+        igual(srvM.llamadas.map(l => l.op.json.orden), ['cuentas'], 'lo que llamó el iPhone');
+      } finally { srvM.fin(); }
+    });
+  });
+
+  prueba('YG4', 'Ninguna función de primer nivel de la Mesa está declarada dos veces en su archivo (M6-47: una «zOrden» nueva tapó en silencio la de ⌘Z): las dos declaraciones no dan error y gana la última', async () => {
+    const dobles = [];
+    for (const f of ['mesa.js', 'nube.js', 'personal.js', 'movil.js', 'web.js', 'calendario.js', 'libre.js', 'diseno.js', 'sesiones.js', 'campanas.js', 'avisos.js', 'escritura.js', 'historias.js', 'cobros.js', 'entrada.js', 'copia.js', 'controles.js', 'revisar.js', 'descargar.js', 'carpetas.js', 'entregas.js', 'informe.js', 'estilo.js', 'kits/motor.js']) {
+      const r = await fetch('../mesa/' + f, { cache: 'no-store' }); ok(r.ok, 'no se pudo leer ' + f);
+      const vistos = new Set();
+      for (const m of (await r.text()).matchAll(/^  (?:async )?function ([A-Za-z_$][\w$]*)\(/gm)) { if (vistos.has(m[1])) dobles.push(f + ': ' + m[1]); vistos.add(m[1]); }
+    }
+    igual(dobles, [], 'funciones declaradas dos veces');
   });
 
   window.pasarBateria = pasar;

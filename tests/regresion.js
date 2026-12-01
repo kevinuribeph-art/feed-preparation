@@ -19790,7 +19790,7 @@
       ok(hh && /Bloqueo de LaLiga: el portal/.test(t) && t.includes('tus clientes no abren su web · Operador A y Operador <b>B</b> · desde ' + hh), 'empieza el del portal: ' + t.slice(0, 400));
       ok(!g.querySelector('.pp-est b'), 'un operador se escribe como HTML');
       ok(/Terminó el bloqueo: el portal/.test(t) && t.includes('Operador A y Operador <b>B</b> · duró 2 h 30 min'), 'termina, con lo que duró');
-      ok(t.includes('Bloqueo de LaLiga: el almacén de fotos de Zernio') && t.includes('no se pueden subir fotos a Zernio desde la Mesa · Operador A'), 'el de Zernio');
+      ok(t.includes('Bloqueo de LaLiga: el almacén de fotos de Zernio') && t.includes('solo frena el camino de antes, desde este Mac · Operador A'), 'el de Zernio: solo frena el camino de antes (D-489)');
       ok(t.includes('No puedo mirar los bloqueos de LaLiga') && t.includes('hayahora no contesta desde ' + hh), 'no puedo mirar');
       ok(t.includes('La guardia de LaLiga lleva 3 h sin mirar') && t.includes('la última vez, a ' + hh), '3 h sin mirar');
       ok(/Bloqueo de LaLiga: un servicio/.test(t), 'un servicio que no conoce');

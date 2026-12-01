@@ -879,7 +879,7 @@
 #movil .mv-dzw>.mv-dza{position:absolute;top:0;right:0;bottom:0;display:flex;width:max(0px,calc(-1 * var(--dx,0px)));overflow:hidden;transition:width var(--d-m) var(--ease-m)}
 #movil .mv-dzw.dz-sale{transition:height var(--d-m) var(--ease-m),opacity var(--d-m) var(--ease);pointer-events:none}
 #movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
-#movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
+#movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
 #movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active{filter:brightness(.9)}
 #movil .mv-dzb.elim{background:var(--acc);color:var(--on-acc)}   /* «Eliminar», en terracota: el rojo, solo para lo que va tarde (D-427) */
 #movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}:root[data-theme="dark"] #movil .mv-dzb.gris,#movil[data-theme="dark"] .mv-dzb.gris{background:var(--bg-3);color:var(--ink)}
@@ -1185,7 +1185,7 @@
       await leerLineas(v.client, true);   // its campaign in progress, at the top of its month (D-394)
       L.vista = v; L.error.mes = '';
       leerConv(v.key);
-    } catch (e) { L.vista = null; L.error.mes = 'No se pudo abrir este mes.'; }
+    } catch (e) { L.vista = null; L.error.mes = NO_MES; }
   }
   async function leerCli(id) {   // la página de un cliente de solo contenido (D-312): la vista sale del núcleo
     try { const v = await MV().cliente(id); if (!v || v.error) throw new Error((v && v.error) || 'sin cliente'); L.cli = v; L.error.cli = ''; await leerLineas(id, false); }
@@ -1210,7 +1210,7 @@
   const lineasDe = (cli, enMarcha) => L.lin[cli + (enMarcha ? '|m' : '')] || [];
   // una sesión entera (D-275): la vista sale de sesiones.js. Su lectura, aparte: {v} (null si ya no está) o {error}; la usa también
   // su fila deslizada, que lee antes de abrir su hoja (D-501)
-  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_RED = 'Sin conexión: no se puede cambiar.';
+  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_RED = 'Sin conexión: no se puede cambiar.', NO_MES = 'No se pudo abrir este mes.';
   async function sesLee(id) {
     if (!(M.sesiones && M.sesiones.movil)) return { error: 'No se pudo leer la sesión: recarga la Mesa.' };
     try { return { v: (await M.sesiones.movil.vista(id)) || null }; } catch (e) { return { error: 'No se pudo leer la sesión.' }; }
@@ -1555,8 +1555,8 @@
   // ---------- el mes de un cliente: lista, calendario e historias ----------
   const VISTAS = [['lista', 'Lista'], ['cal', 'Calendario'], ['hist', 'Historias']];
   function mesDeRuta(v) { const m = RUTA.c && v.meses.some(x => x.m === RUTA.c) ? RUTA.c : (v.meses.find(x => X().cycleStart(x.m, 1) <= v.hoy && v.hoy.slice(0, 7) === x.m) || v.meses[0]).m; return m; }
-  function cabMes(v, m, vista) {
-    const i = v.meses.findIndex(x => x.m === m), mx = v.meses[i], posts = v.posts.filter(p => p.mes === m && p.estado.k !== 'cancelado');
+  function cabMes(v, m, vista, ops) {
+    const i = v.meses.findIndex(x => x.m === m), mx = v.meses[i], posts = v.posts.filter(p => p.mes === m && p.estado.k !== 'cancelado' && !cancelandose(ops, p));
     const sin = posts.filter(p => !['programado', 'publicado'].includes(p.estado.k)).length, hs = v.historias.filter(h => !h.cancelada && h.fecha.dia && h.fecha.dia.slice(0, 7) === m).length;
     const otro = (d) => { const j = i + d; return j >= 0 && j < v.meses.length ? `data-ir="mes/${esc(v.key)}/${vista}/${esc(v.meses[j].m)}"` : ''; };
     const ant = otro(-1), sig = otro(1), V = v.vecinos || {}, sigB = !sig && V.sig ? `data-ir="mes/${esc(V.sig)}/${vista}"` : '', antB = !ant && V.ant ? `data-ir="mes/${esc(V.ant)}/${vista}"` : '';   // los tableros vecinos vienen con la vista, del núcleo (D-365)
@@ -1567,12 +1567,24 @@
       + (v.contenido ? '' : `<div class="seg" role="tablist" aria-label="Vista del mes">${VISTAS.map(([k, t]) => `<button type="button" role="tab" class="${k === vista ? 'on' : ''}" aria-selected="${k === vista}" data-ir="mes/${esc(v.key)}/${k}/${esc(m)}">${t}</button>`).join('')}</div>`);
   }
   function comentariosDe(id) { const C0 = conv(), c = C0 && C0.porSlot && C0.porSlot[id]; return c ? c : null; }
-  function filaPost(v, p) {
+  // lo que se guarda de fondo de las publicaciones de un tablero (su fecha y su estado), leído una vez por pintado: por publicación,
+  // la última operación de cada campo. Lo que se ve ya es lo nuevo (D-271, punto 9), en su página y en su fila (D-502)
+  const pubOps = key => { const m = new Map(); for (const o of opsLeer()) if (o.estado === 'nueva' && o.key === key && (o.campo === 'fecha' || o.campo === 'estado')) { const x = m.get(o.slot) || {}; x[o.campo] = o; m.set(o.slot, x); } return m; };
+  const pubVer = (p, e, o) => { const fop = (o && o.fecha) || null, eop = (o && o.estado) || null;
+    return { fop, eop, fVer: fop ? { dia: fop.valor.dia, hora: fop.valor.hora || '' } : p.fecha, eVer: eop ? (eop.valor.v ? { k: eop.valor.v, txt: (X().ESTADOS.find(x => x[0] === eop.valor.v) || [eop.valor.v, eop.valor.v])[1] } : { k: e.k, txt: 'Según sus datos' }) : e }; };
+  const cancelandose = (ops, p) => { const o = ops && ops.get(p.id); return !!(o && o.estado && (o.estado.valor || {}).v === 'cancelado'); };
+  // una publicación deslizada (D-502): «Fecha» y «Cancelar», los de su página. Su clave lleva su tablero: en una colab las de los dos
+  // clientes tienen el mismo id
+  const dzPub = (v, p, fila) => { const d = `data-k="${esc(v.key)}" data-id="${esc(p.id)}"`; return dzEnv(v.key + '|' + p.id, fila, dzB('dzpubfecha', 'gris', 'cal', 'Fecha', p.nombre, d) + dzB('dzpubcanc', 'elim', 'x', 'Cancelar', p.nombre, d), true); };
+  function filaPost(v, p, ops) {
     const c = comentariosDe(p.id), n = c ? c.sinLeer : 0;
     const e = p.tocaria ? { k: 'publicado', txt: 'Publicado' } : p.estado;
+    const { fop, eop, fVer, eVer } = pubVer(p, e, ops && ops.get(p.id)), venc = p.vencida && !fop && !eop;   // what is being saved, already seen (its new hour, its new state)
     const extra = n ? ` · <span class="acc">${esc(plural(n, 'comentario', 'comentarios'))}</span>` : '';
     const tp = X().tipoPost({ type: p.tipo.k, photos: p.fotos }), ico = p.tipo.txt === 'Foto' ? '' : tp.ico;
-    return fila({ a: `data-ir="pub/${esc(v.key)}/${esc(p.id)}"`, izq: `<span class="ft">${foto(p.portada, 60, p.recortes[0])}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`, t1: `<span class="mv-pt"><span class="mv-pn"><span class="mv-pnom">${esc(p.nombreMes ? p.nombreBase : p.nombre)}</span>${p.nombreMes ? `<span class="mv-pmes"> ${esc(p.nombreMes)}</span>` : ''}</span> ${ty(p.tipo)}</span>`, t2: `${p.vencida && !n ? '<span class="roja">vencida</span> · ' : ''}${est(e)}${mkWeb(p)}${extra}`, hr: p.fecha.hora || (p.fecha.sinHora ? 'Sin hora' : ''), hrRoja: p.vencida });
+    const f = fila({ a: `data-ir="pub/${esc(v.key)}/${esc(p.id)}"`, izq: `<span class="ft">${foto(p.portada, 60, p.recortes[0])}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`, t1: `<span class="mv-pt"><span class="mv-pn"><span class="mv-pnom">${esc(p.nombreMes ? p.nombreBase : p.nombre)}</span>${p.nombreMes ? `<span class="mv-pmes"> ${esc(p.nombreMes)}</span>` : ''}</span> ${ty(p.tipo)}</span>`, t2: `${venc && !n ? '<span class="roja">vencida</span> · ' : ''}${est(eVer)}${mkWeb(p)}${extra}`, hr: fop ? fVer.hora || 'Sin hora' : p.fecha.hora || (p.fecha.sinHora ? 'Sin hora' : ''), hrRoja: venc, gira: !!(fop || eop) });
+    // one already published or already cancelled (or being cancelled) doesn't slide: what its page lets do with it stays there
+    return p.publicada || p.tocaria || p.estado.k === 'cancelado' || cancelandose(ops, p) ? f : dzPub(v, p, f);
   }
   function diaFila(v, d, n) {
     const r = relativo(d), hs = v.historias.filter(h => !h.cancelada && h.fecha.dia === d).length;
@@ -1582,7 +1594,8 @@
     const v = L.vista, vista = RUTA.b || 'lista';
     if (!v || v.key !== RUTA.a) return top(volverMes()) + `<main class="main" id="contenido">${L.error.mes ? mal(L.error.mes) : `<div class="lugar">Abriendo el mes…</div>`}</main>` + tabs('clientes');
     const m = mesDeRuta(v);
-    let html = cabMes(v, m, vista);   // la barra va fuera de <main>, como en las demás
+    const ops = pubOps(v.key);
+    let html = cabMes(v, m, vista, ops);   // la barra va fuera de <main>, como en las demás
     if (v.contenido) return html + entregasMes(v, m) + '</main>' + tabs('clientes');   // D-290
     const posts = v.posts.filter(p => p.mes === m).sort((a, b) => String(a.fecha.dia || '9').localeCompare(String(b.fecha.dia || '9')) || String(a.fecha.hora).localeCompare(String(b.fecha.hora)));
     if (vista === 'lista') {
@@ -1594,10 +1607,10 @@
       if (pas.length) {
         const a = pas[0].fecha.dia, z = pas[pas.length - 1].fecha.dia, rango = a === z ? corto(a) : a.slice(0, 7) === z.slice(0, 7) ? `${+a.slice(8, 10)}–${corto(z)}` : `${corto(a)}–${corto(z)}`;
         html += `<button type="button" class="mv-pubs" data-a="pubs" aria-expanded="${PUBS.abierta}"><b>Publicadas</b><span class="n num">· ${pas.length}</span><span class="r num">${esc(rango)}</span><span class="chev">${ic('abajo')}</span></button>`;
-        if (PUBS.abierta) html += listaDias(v, pas);
+        if (PUBS.abierta) html += listaDias(v, pas, ops);
       }
-      html += listaDias(v, resto);
-    } else if (vista === 'cal') html += calMes(v, m, posts);
+      html += listaDias(v, resto, ops);
+    } else if (vista === 'cal') html += calMes(v, m, posts, ops);
     else html += histMes(v, m);
     return html + '</main>' + tabs('clientes');
   }
@@ -1616,18 +1629,18 @@
     return `<div class="sec-h" style="margin-top:14px"><h2>Entregas <span class="n num">${delMes.length ? `${h} de ${delMes.length}` : ''}</span></h2></div>${antes.length || delMes.length ? filas([...antes, ...delMes]) : `<p class="solo-mac" style="margin-top:0">Ninguna este mes.</p>`}`
       + (luego.length ? `<div class="sub-h">${esc(mesNombre(sig))} <span class="num">${luego.length}</span></div>${filas(luego)}` : '');
   }
-  function listaDias(v, posts) {   // las publicaciones por día, cada día con su cabecera
+  function listaDias(v, posts, ops) {   // las publicaciones por día, cada día con su cabecera
     let h = '', dia = null;
     for (const p of posts) {
       if (p.fecha.dia !== dia) { if (dia !== null) h += '</div>'; dia = p.fecha.dia; h += (dia ? diaFila(v, dia) : `<div class="dia"><b>Sin fecha</b></div>`) + '<div class="lista">'; }
-      h += filaPost(v, p);
+      h += filaPost(v, p, ops);
     }
     return dia !== null ? h + '</div>' : h;
   }
   let DIA_CAL = null;
-  function calMes(v, m, posts) {
+  function calMes(v, m, posts, ops) {
     const d1 = m + '-01', pre = (dow(d1) + 6) % 7, ini = addD(d1, -pre), dias = Array.from({ length: 42 }, (_, i) => addD(ini, i));
-    const enMes = d => d.slice(0, 7) === m, deDia = d => posts.filter(p => p.fecha.dia === d && p.estado.k !== 'cancelado');
+    const enMes = d => d.slice(0, 7) === m, deDia = d => posts.filter(p => p.fecha.dia === d && p.estado.k !== 'cancelado' && !cancelandose(ops, p));   // one being cancelled, already out of its day (D-502)
     const sel = DIA_CAL && enMes(DIA_CAL) ? DIA_CAL : enMes(v.hoy) ? v.hoy : (posts[0] && posts[0].fecha.dia) || d1;
     const punto = p => /collab/i.test(p.tipo.k) ? 'co' : p.tipo.reel ? 'r' : p.tipo.txt === 'Carrusel' ? 'c' : 'f';
     let h = `<div class="cal"><div class="cal-s" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="cal-g" role="grid" aria-label="${esc(mesNombre(m))}">`;
@@ -1638,7 +1651,7 @@
     }
     h += `</div></div><div class="leyenda"><span><i class="f"></i>Foto</span><span><i class="c"></i>Carrusel</span><span><i class="r"></i>Reel</span><span><i class="co"></i>Collab</span><span><i class="h"></i>Historias</span></div>`;
     const l = deDia(sel);
-    h += diaFila(v, sel) + (l.length ? `<div class="lista">${l.map(p => filaPost(v, p)).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada ese día.</p>`);
+    h += diaFila(v, sel) + (l.length ? `<div class="lista">${l.map(p => filaPost(v, p, ops)).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada ese día.</p>`);
     return h;
   }
   function histMes(v, m) {
@@ -1673,8 +1686,7 @@
     if (p.estado.k === 'cancelado') html += `<div class="aviso gris">${ic('x')}<span>${p.motivo ? 'Cancelada: ' + esc(p.motivo) : 'Cancelada, sin motivo.'}</span></div>`;
     else if (p.vencida) html += `<div class="aviso rojo">${ic('reloj')}<span>Su hora ya pasó sin publicarse.${p.zernio ? `<span class="mv-av-zr">${esc(p.zernio)}</span>` : ''}</span></div>`;   // y lo que dijo Zernio (D-472)
     const offline = sinRed() ? ' disabled' : '';
-    const fop = enCurso(v.key, p.id, 'fecha'), eop = enCurso(v.key, p.id, 'estado');   // lo que se guarda de fondo, ya a la vista (D-271, punto 9)
-    const fVer = fop ? { dia: fop.valor.dia, hora: fop.valor.hora || '' } : p.fecha, eVer = eop ? (eop.valor.v ? { k: eop.valor.v, txt: (X().ESTADOS.find(x => x[0] === eop.valor.v) || [eop.valor.v, eop.valor.v])[1] } : { k: e.k, txt: 'Según sus datos' }) : e;
+    const { fop, eop, fVer, eVer } = pubVer(p, e, pubOps(v.key).get(p.id));   // lo que se guarda de fondo, ya a la vista (D-271, punto 9)
     html += `<div class="grupo">
       <button type="button" class="campo" data-a="fecha"${p.publicada || offline || fop ? ' disabled' : ''}${fop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num${p.publicada ? ' dos' : ''}">${esc(campoFecha(fVer))}${p.publicada ? '<span class="por">Ya está publicada: no se mueve.</span>' : ''}</span>${fop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
       ${p.publicada || p.tocaria || p.estado.k === 'cancelado' ? '' : filaAviso({ ref: `pub|${v.key}|${p.id}`, tipo: 'pub', nombre: p.nombre, fecha: fop ? (fop.valor.hora ? X().madridISO(fop.valor.dia, fop.valor.hora) : fop.valor.dia) : p.fecha.iso, fechaTxt: minus1(campoFecha(fVer)) })}
@@ -3075,10 +3087,12 @@
     el.addEventListener('keydown', e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!d) return; e.preventDefault(); ir(Math.max(0, Math.min(items.length - 1, idx() + d)), true); });
     inn.addEventListener('click', e => { const s = e.target.closest('[data-v]'); if (s) ir(items.indexOf(s), true); });
   }
-  async function hojaFecha(p, v) {
+  async function hojaFecha(p, v, sigue) {   // sigue(): from a swiped row (D-502), whether its screen is still the one it was tapped on
     if (p.publicada || p.tocaria === 'publicado') return aviso('Ya está publicada: no se mueve.');
     await aqui();
     const lim = MV().dias(v.key) || null;
+    if (sigue && !sigue()) return;
+    if (!lim) return aviso(NO_MES, { error: true });   // its board could not be read: said, and nothing opens (a sheet without its limits would let any day be picked)
     let dia = p.fecha.dia || (lim && lim.desde) || hoy(), conHora = !p.fecha.sinHora && !!p.fecha.hora, hh = (p.fecha.hora || '13:00').slice(0, 2), mm = (p.fecha.hora || '13:00').slice(3, 5), mes = dia.slice(0, 7);
     const mins = MINS.includes(mm) ? MINS : [...MINS, mm].sort();
     const pinta = () => {
@@ -3110,6 +3124,10 @@
   }
   C.fecha = () => { const p = pAhora(); if (p) hojaFecha(p, L.vista); };
 
+  // la pregunta de cancelar una publicación (D-461), una sola: el paso de «Cancelado» de su hoja «Estado» y, directa, desde su fila
+  // deslizada (D-502). av: la línea de dónde sigue programada, del núcleo. Y su operación, con el motivo que haya en la hoja
+  const cancHTML = (p, av) => `<h2 class="mv-conf-t">¿Cancelar «${esc(p.nombre)}»?</h2><p class="ex mv-conf-x">${esc(p.fecha && p.fecha.dia ? campoFecha(p.fecha) : 'Sin fecha')}</p><div data-motivo><textarea class="mv-conf-mt" rows="2" maxlength="500" placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" data-mot>${esc(p.motivo || '')}</textarea></div>${av ? `<p class="mv-conf-z">${esc(av)}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="cancelarpub">Sí, cancelar</button><button type="button" class="btn sua" data-a2="cancelar">No, dejarla</button></div></div>`;
+  const cancOp = (h, p, v, visto) => ({ key: v.key, slot: p.id, campo: 'estado', valor: { v: 'cancelado', motivo: h.querySelector('[data-mot]').value }, visto, nombre: p.nombre });
   // ---------- el estado (la hoja de la v3; el porqué de cada uno, del núcleo) ----------
   const SUB = { aprobado: 'Aprobada: lista para programar', noaprobado: 'El cliente pidió cambios', programado: 'Ya está en Zernio', publicado: 'Ya salió en Instagram', cancelado: 'Sale del mes; no se borra nada' };
   C.estado = async () => {
@@ -3120,14 +3138,14 @@
     h.addEventListener('click', e => { if (!h.isConnected) return;
       const b = e.target.closest('.estado-op'), c = e.target.closest('[data-a2]');
       if (c && c.dataset.a2 === 'cancelar') return cerrarHojas();
-      if (c && c.dataset.a2 === 'cancelarpub') { const mot = h.querySelector('[data-mot]').value; cerrarHojas(true); return guardar({ key: v.key, slot: p.id, campo: 'estado', valor: { v: 'cancelado', motivo: mot }, visto, nombre: p.nombre }); }
+      if (c && c.dataset.a2 === 'cancelarpub') { const op = cancOp(h, p, v, visto); cerrarHojas(true); return guardar(op); }
       if (!b || b.disabled) return;
       const nv = b.dataset.v || null, x = l.find(y => (y.v || null) === nv);
       if (x && x.actual && nv !== 'cancelado') return cerrarHojas();
       if (nv === 'cancelado') {   // D-082, D-461: the step of its reason (optional) is its question, without one more tap; the line of
         // where it is programmed, from the core (only for a Programada). The keyboard, only if Kevin touches the reason
         const av = (x && x.aviso) || '';
-        rehacerHoja(h, `<div class="asa" aria-hidden="true"></div><h2 class="mv-conf-t">¿Cancelar «${esc(p.nombre)}»?</h2><p class="ex mv-conf-x">${esc(p.fecha && p.fecha.dia ? campoFecha(p.fecha) : 'Sin fecha')}</p><div data-motivo><textarea class="mv-conf-mt" rows="2" maxlength="500" placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" data-mot>${esc(p.motivo || '')}</textarea></div>${av ? `<p class="mv-conf-z">${esc(av)}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="cancelarpub">Sí, cancelar</button><button type="button" class="btn sua" data-a2="cancelar">No, dejarla</button></div></div>`);
+        rehacerHoja(h, `<div class="asa" aria-hidden="true"></div>` + cancHTML(p, av));
         h.setAttribute('aria-label', 'Cancelar publicación'); const t = h.querySelector('h2'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
         return;
       }
@@ -3225,6 +3243,28 @@
     const v = await sesLeida(id); if (!v) return;
     await web; if (!sigue()) return;
     hojaSesElim(v, async op => { await dzSalir(dzDe(id)); guardar(op); });   // the row goes and folds, as a task's (D-388); the list stays
+  });
+  // ---------- una publicación deslizada (D-502): «Fecha» abre la hoja de su página y «Cancelar», directa, su pregunta (D-461) ----------
+  // Su publicación sale de la vista del tablero que se está viendo (la lista del mes o el día del calendario); la comprobación de verdad
+  // es la de su página y se hace aquí, al pulsar: si su tablero no se pudo leer, se dice y no se abre nada
+  const pubDe = b => { const v = L.vista, p = v && v.key === b.dataset.k && v.key === RUTA.a ? v.posts.find(x => x.id === b.dataset.id) : null; return p ? { v, p } : null; };
+  C.dzpubfecha = b => dzAbre(async sigue => { const x = pubDe(b); if (x) await hojaFecha(x.p, x.v, sigue); });
+  C.dzpubcanc = b => dzAbre(async sigue => {
+    const x = pubDe(b); if (!x) return; const { v, p } = x;
+    await aqui();
+    const c = MV().estadosPosibles(v.key, p.id).find(y => y.v === 'cancelado'), r = c ? await MV().valor({ key: v.key, slot: p.id, campo: 'estado' }).catch(() => null) : null;
+    if (!sigue()) return;
+    if (!c || !r || r.error) return aviso(NO_MES, { error: true });
+    if (!c.ok) return aviso(errorTexto(c.porque));   // what its sheet «Estado» would say
+    const h = hoja(cancHTML(p, c.aviso || ''), { etiqueta: 'Cancelar publicación' });
+    h.addEventListener('click', async e => { if (!h.isConnected || !h.classList.contains('on')) return;
+      const a = e.target.closest('[data-a2]'); if (!a) return;
+      if (a.dataset.a2 === 'cancelar') return cerrarHojas();
+      if (a.dataset.a2 !== 'cancelarpub') return;
+      const op = cancOp(h, p, v, r.v); cerrarHojas(true);
+      if (RUTA.b === 'cal') await dzSalir(dzDe(v.key + '|' + p.id));   // in the day of the calendar a cancelled one isn't listed: its row goes and folds; in the month's list it stays, already cancelled
+      guardar(op);
+    });
   });
   C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar({ slot: x.id, campo: 'tarea', valor: { hecha: !x.hecha }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   async function crearTarea(tipo) {

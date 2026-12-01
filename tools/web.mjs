@@ -614,7 +614,10 @@ const ORDENES = {
     const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: [{ name: 'ZERNIO_API_KEY', value: k }, { name: 'ZERNIO_BASE', value: base },
       { name: 'ZERNIO_CORS_LOCAL', value: cual === 'pruebas' ? '1' : '0' }] });
     if (!s.ok) throw new Fallo(sin(`los secretos no entraron (${s.status}): ${s.text}`));
-    if (cual === 'pruebas') await desplegar(P, 'zernio-falso', false);   // el simulado, solo aquí: lo llama la función por su secreto
+    if (cual === 'pruebas') {   // el simulado, solo aquí: lo llama la función por su secreto; antes, su tabla de lo subido (lote 7, D-487)
+      await sqlDe(P, readFileSync(join(AQUI, '..', 'servidor', 'zernio-pruebas.sql'), 'utf8'));
+      await desplegar(P, 'zernio-falso', false);
+    }
     await desplegar(P, 'zernio', true);
     // Comprobación con la clave pública y sin sesión: la pasarela la deja pasar (la clave pública vale como JWT anónimo) y la
     // función contesta `sesion`. Recién desplegada puede tardar unos segundos en contestar.

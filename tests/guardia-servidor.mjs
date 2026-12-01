@@ -522,8 +522,15 @@ const CLAVE_U = 'Gs-' + randomBytes(16).toString('hex');
 const TAG = '$gs' + RUN + '$';
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 
+// La API de gestión limita las consultas seguidas (429 «ThrottlerException»): se espera y se repite, como mucho 6 veces (10, 20 … 60 s).
+// Visto el 01/12/2026: sin esto la prueba se cortaba a media pasada y no podía dejar pruebas como estaba.
 async function sql(q) {
-  const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: q } });
+  let r;
+  for (let i = 0; i < 7; i++) {
+    r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: q } });
+    if (r.status !== 429 || i === 6) break;
+    await espera(10000 * (i + 1));
+  }
   if (!r.ok) throw new Fallo(`SQL de la prueba (${r.status}) en «${String(q).replace(/\s+/g, ' ').slice(0, 90)}…»: ${r.text}`);
   return r.json || [];
 }
@@ -964,11 +971,12 @@ async function main() {
     && dif(c0, await cuenta()) === cambio({ act: 1, cola: 1, hechos: 1 }), `GS68 encendida y 3 h sin pasada: la pasada de los avisos lo da (urgente, «${esperado}») y deja su actividad; nunca correo`, JSON.stringify(t1.a) + ' ' + dif(c0, await cuenta()));
   await tic();
   ok(dif(c0, await cuenta()) === cambio({ act: 1, cola: 1, hechos: 1 }), 'GS68 una vez');
+  const idAntes = (await sql(`select coalesce(max(id), 0)::bigint as m from mesa.actividad`))[0].m;   // GS57 ya dejó un «vuelve»: solo los de esta pasada
   r = await llamar({ datos: LIBRE, dns: dnsDe() }, { 'x-guardia-llave': LLAVE });
-  const vu = (await sql(`select count(*)::int as n from mesa.actividad a where a.id > ${ACT0} and a.tipo = 'guardia_vuelve'`))[0].n;
+  const vu = (await sql(`select count(*)::int as n from mesa.actividad a where a.id > ${idAntes} and a.tipo = 'guardia_vuelve'`))[0].n;
   const pa = (await sql(`select parada_avisada from mesa.guardia_config where id`))[0];
   ok(r.json && r.json.ok && vu === 1 && pa.parada_avisada === null && dif(c0, await cuenta()) === cambio({ act: 3, cola: 3, correos: 2, hechos: 3, abiertos: -1 }),
-    'GS69 y la pasada siguiente: «Vuelvo a mirar» (y el portal termina): cola y correo de los dos', dif(c0, await cuenta()));
+    'GS69 y la pasada siguiente: «Vuelvo a mirar» (y el portal termina): cola y correo de los dos', `vuelve ${vu}, parada ${pa.parada_avisada}, ok ${r.json && r.json.ok}, ` + dif(c0, await cuenta()));
   q = (await sql(`select k, cuerpo, urgente from mesa.avisos_cola where k like 'vuelve|%'`))[0];
   ok(q && q.urgente === false && q.cuerpo === `Estuve sin mirar desde ${cuando(ult.ultima, Date.now())}.`, 'GS69 desde su última pasada buena', JSON.stringify(q));
   await sql(`update mesa.guardia_config set encendida = false, ultima = now() - interval '4 hours', parada_avisada = null where id`);

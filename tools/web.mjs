@@ -182,10 +182,18 @@ export async function rest(P, ruta, { method = 'GET', apikey, token, body, prefe
   return pedir(`${P.url}/rest/v1/${ruta}`, { method, headers: h, body });
 }
 
+// La API de gestión limita las llamadas seguidas: un 429 («ThrottlerException») se rechaza antes de hacer nada, así que se espera y se
+// repite, como mucho 4 veces (5, 10, 20 y 40 s). Visto el 01/12/2026 en las pruebas de la guardia.
 export async function gestion(ruta, { method = 'GET', body, dejar } = {}) {
   const t = tokenDe((String(ruta).match(/^projects\/([a-z0-9]+)\//) || [])[1]);
   if (!t) throw new Fallo('falta SUPABASE_ACCESS_TOKEN en .env');
-  return pedir(`https://api.supabase.com/v1/${ruta}`, { method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body, dejar });
+  let r;
+  for (let i = 0; i < 5; i++) {
+    r = await pedir(`https://api.supabase.com/v1/${ruta}`, { method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body, dejar });
+    if (r.status !== 429 || i === 4) break;
+    await new Promise(f => setTimeout(f, 5000 * 2 ** i));
+  }
+  return r;
 }
 
 export async function usuarioPorCorreo(P, correo) {

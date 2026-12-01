@@ -889,6 +889,10 @@
 #movil .mv-dzw>.fila{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
 #movil .mv-dzw.dz-mueve>.fila{transition:none}
 #movil .mv-dzw.dz-on>.fila:not(.mk-hoy):not(.mk-pasado):not(.mk-man):active{background:none}
+/* in Hoy a marked row slides too (D-504): while it moves or is open it keeps its tint and its bar, without the outline of a touch (DZ-12) */
+#movil .mv-dzw.dz-on>.fila.mk-hoy:active{box-shadow:inset 3px 0 0 var(--chg)}
+#movil .mv-dzw.dz-on>.fila.mk-man:active{box-shadow:inset 3px 0 0 var(--chg)}
+#movil .mv-dzw.dz-on>.fila.mk-pasado:active{box-shadow:inset 3px 0 0 var(--red)}
 #movil .mv-dzw.mv-dzf+.mv-dzw.mv-dzf::before,#movil .mv-dzw.mv-dzf+.fila::before,#movil .fila+.mv-dzw.mv-dzf::before{content:'';position:absolute;left:84px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#movil .mv-dzw>.fila{transition:none}}
 #movil .fila>.mv-gira{margin:0 1px}   /* the ring (18 px) in its arrow's place (20 px): the hour beside it doesn't move while it is saved (D-503) */
@@ -1249,7 +1253,20 @@
   let CVISTA = ssG(K_CV) === 'esporadicos' ? 'esporadicos' : 'mensuales';
   let FILTRO = null, VER_TODO = {}, AVT = false;   // AVT: el interruptor «Tareas» de Hoy, apagado al abrir la app (D-271, punto 2; D-180)
   const mkFila = x => `${x.marca ? ' mk-' + x.marca : ''}${x.hecha ? ' hecha' : ''}`;   // la marca del núcleo, como en los Avisos del Mac (D-287, D-300)
-  function lineaAviso(x) {
+  // Hoy se desliza (D-504): lo que se guarda de las publicaciones, leído una vez por pintado y por tablero (pubOps, D-503); y lo que
+  // sale de Hoy mientras se guarda (eliminada, hecha o cancelada), ya fuera por su id, como citaFuera: el reparto de los grupos es
+  // del núcleo (personal.js) y aquí no se copia
+  function hoyCtx() { const m = new Map(); return { ops: key => { if (!m.has(key)) m.set(key, pubOps(key)); return m.get(key); } }; }
+  function hoyFuera(x, V) {
+    if (x.tipo === 'sesion') return citaFuera(x.k.id);
+    if (x.tipo === 'tarea') { const h = enCurso(null, x.k.id, 'tarea'); return !!enCurso(null, x.k.id, 'tareaEliminar') || !!(h && h.valor && h.valor.hecha); }
+    if (x.tipo === 'post') return cancelandose(V.ops(x.B.key), x.s);
+    return false;
+  }
+  const hoyK = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.k && y.k.id === id); return x ? x.k : null; };   // a task or a session of Hoy, its record
+  const hoyCuando = (dia, hora) => (dia ? [corto(dia), hora].filter(Boolean).join(' ') : 'Sin fecha');
+  function lineaAviso(x, V) {
+    V = V || hoyCtx();
     const quien = x.clientes.map(nombreCli).join(x.tipo === 'sesion' ? ' · ' : ' × '), cls = mkFila(x);
     if (x.tipo === 'entrega') {   // una entrega pasada sin entregar (D-290): su mes, para mirarla
       const r = x.r;
@@ -1272,20 +1289,39 @@
       return fila({ cls, a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', true), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · <span class="roja">${esc(x.dias === 1 ? 'retrasada 1 día' : `retrasada ${x.dias} días`)}</span>` });
     }
     if (x.tipo === 'tarea' || x.tipo === 'sesion') {
-      const pas = x.cat === 'pasado';
-      const reu = x.tipo === 'sesion' && x.k.sesion && x.k.sesion.clase === 'reunion';   // a meeting, its own drawing and word (D-291)
-      return fila({ cls, a: `data-a="tver" data-id="${esc(x.k.id)}"`, izq: icoFila(reu ? 'gente' : x.tipo === 'sesion' ? 'claqueta' : 'tareas', pas), t1: esc(x.k.txt), t2: `${reu ? 'Reunión' : x.tipo === 'sesion' ? 'Sesión' : 'Tarea'}${quien ? ' · ' + esc(quien) : ''}${pas ? ` · <span class="roja">${esc(corto(x.dia))}</span>` : x.hora ? ' · ' + esc(x.hora) : ''}` });
+      const ses = x.tipo === 'sesion', k = x.k;
+      const reu = ses && k.sesion && k.sesion.clase === 'reunion';   // a meeting, its own drawing and word (D-291)
+      // what is being saved, already seen with its ring (D-504): a session's new start (sesIni, D-501), a task's new text or date; meanwhile
+      // the row doesn't slide (D-503) and its mark is the core's for what it will be (D-300)
+      const i0 = ses ? sesIni(k) : null, tex = ses ? null : enCurso(null, k.id, 'tareaTexto'), fop = ses ? null : enCurso(null, k.id, 'tareaFecha');
+      const gira = !!((i0 && i0.op) || tex || fop), dia = i0 && i0.op ? i0.fecha : fop ? fop.valor || '' : x.dia, hora = i0 && i0.op ? i0.hora : fop ? '' : x.hora;
+      const mk = gira && M.personal._p && M.personal._p.marcaT ? M.personal._p.marcaT({ ...k, fecha: dia || null }, hoy()) : x.marca, pas = gira ? mk === 'pasado' : x.cat === 'pasado';
+      const t2 = `${reu ? 'Reunión' : ses ? 'Sesión' : 'Tarea'}${quien ? ' · ' + esc(quien) : ''}${gira ? ' · ' + esc(hoyCuando(dia, hora)) : pas ? ` · <span class="roja">${esc(corto(x.dia))}</span>` : x.hora ? ' · ' + esc(x.hora) : ''}`;
+      const titulo = tex ? tex.valor : k.txt;
+      const f = fila({ cls: `${mk ? ' mk-' + mk : ''}${x.hecha ? ' hecha' : ''}`, a: `data-a="tver" data-id="${esc(k.id)}"`, izq: icoFila(reu ? 'gente' : ses ? 'claqueta' : 'tareas', pas), t1: esc(titulo), t2, gira });
+      if (gira) return f;
+      // a session or a meeting: «Fecha» · «Eliminar», those of its page (D-501); a task: «Hecha» · «Eliminar» (here it has no box), and a
+      // done one only «Eliminar», as in Tareas (D-388)
+      if (ses) return dzSes(k.id, titulo, f);
+      const b = (a, c, i, t) => dzB(a, c, i, t, titulo, `data-id="${esc(k.id)}"`);
+      return dzEnv(k.id, f, (x.hecha ? '' : b('dzthecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar'), true);
     }
     if (x.tipo === 'historias') return fila({ a: `data-ir="mes/${esc(x.B.key)}/hist"`, izq: icoFila('historias'), t1: esc(plural(x.n, 'historia', 'historias')), t2: `${esc(quien)} · ${esc(plural(x.sin, 'sin programar', 'sin programar'))}` });
     const s = x.s, tp = X().tipoPost(s), esOtro = tp.txt === 'Foto' ? '' : tp.ico;
-    const estado = x.e === 'publicado' || !x.e ? '' : est({ k: x.e, txt: (X().ESTADOS.find(z => z[0] === x.e) || [x.e, x.e])[1] });
+    const e0 = x.e === 'publicado' || !x.e ? null : { k: x.e, txt: (X().ESTADOS.find(z => z[0] === x.e) || [x.e, x.e])[1] }, estado = e0 ? est(e0) : '';
+    const tyTxt = isReelTxt(s.type) ? s.type : tp.txt, a = `data-ir="pub/${esc(x.B.key)}/${esc(s.id)}"`, izq = miniFila(s.photos && s.photos[0], esOtro), t1 = `${esc(s.name)} <span class="ty ${TY[tyTxt] || 'foto'}">${esc(tyTxt)}</span>`;
+    // its date or its state being saved (D-504): already the new one, with its ring and without «vencida» (as in the month's list, D-502);
+    // meanwhile it doesn't slide (D-503); it changes group when Hoy is read again
+    const o = V.ops(x.B.key).get(s.id);
+    if (o && (o.fecha || o.estado)) { const { fVer, eVer } = pubVer({ fecha: { dia: x.dia, hora: x.hora } }, e0 || { k: x.e, txt: '' }, o); return fila({ a, izq, t1, t2: `${esc(hoyCuando(fVer.dia, fVer.hora))}${eVer.txt ? ' · ' + est(eVer) : ''}`, gira: true }); }
     let t2;
     if (x.cat === 'pasado') { const z = !x.mano && x.marca !== 'pasado' ? zDe(s, x.B) : null; t2 = `${esc(diaCorto(x.dia))}${x.hora ? ' ' + esc(x.hora) : ''} · ${x.mano ? '<span class="roja">publicar a mano</span>' : x.marca === 'pasado' ? '<span class="roja">sin programar</span>' : `<span class="roja">${z ? zPalabra(z) : 'vencida'}</span>`}`; }   // lo que dijo Zernio, en vez de «vencida» (D-472)
     else if (x.cat === 'espera') { const w = M.web && M.web.contestado ? M.web.contestado(x.B.client, s.id) : ''; t2 = `${w ? `<span class="acc">${esc(cap1(w))} en su web</span>` : x.e === 'noaprobado' ? '<span class="roja">Pidió cambios</span>' : estado} · ${esc(corto(x.dia))}${x.lleva ? ` · lleva ${x.lleva} días` : ''}`; }
     else if (x.cat === 'falta') t2 = `${esc(corto(x.dia))} · ${estado}${x.aMano ? ' · se programa a mano' : ''}`;
     else t2 = x.mano ? '<span class="acc">publicar a mano</span>' : estado;
-    const tyTxt = isReelTxt(s.type) ? s.type : tp.txt;
-    return fila({ cls, a: `data-ir="pub/${esc(x.B.key)}/${esc(s.id)}"`, izq: miniFila(s.photos && s.photos[0], esOtro), t1: `${esc(s.name)} <span class="ty ${TY[tyTxt] || 'foto'}">${esc(tyTxt)}</span>`, t2, hr: x.cat === 'hoy' || x.cat === 'man' ? x.hora : '' });
+    // it slides: «Fecha» · «Cancelar», those of its page (D-502); its key carries its board, as in a colab two clients' posts share an id.
+    // In Hoy there is no published nor cancelled post (personal.js): each one can be moved or cancelled, which its page checks on tapping
+    return dzPub({ key: x.B.key }, { id: s.id, nombre: s.name }, fila({ cls, a, izq, t1, t2, hr: x.cat === 'hoy' || x.cat === 'man' ? x.hora : '' }));
   }
   const isReelTxt = t => /reel/i.test(String(t || ''));
   function pantHoy() {
@@ -1295,7 +1331,7 @@
     let html = top({ extra: campana + pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
     html += `<div class="cifras c5" role="group" aria-label="Resumen">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
-    const por = c => R.items.filter(x => x.cat === c && !(x.k && citaFuera(x.k.id)));
+    const V = hoyCtx(), por = c => R.items.filter(x => x.cat === c && !hoyFuera(x, V)), linea = x => lineaAviso(x, V);
     let alguno = false;
     for (const [k, t] of GRUPOS) {
       if (FILTRO && FILTRO !== k && !(k === 'hoy' && FILTRO === 'man')) continue;
@@ -1305,11 +1341,11 @@
       const tope = VER_TODO[k] || FILTRO ? Infinity : k === 'falta' ? 3 : 8;
       if (k === 'hoy') {
         html += `<section class="sec"><div class="sec-h"><h2>${FILTRO === 'man' ? 'Mañana' : 'Hoy'} <span class="n num">${FILTRO === 'man' ? lm.length : l.length || ''}</span></h2></div>`;
-        if (FILTRO !== 'man') html += l.length ? `<div class="lista">${l.map(lineaAviso).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada para hoy</p>`;
-        if (lm.length) html += `${FILTRO === 'man' ? '' : `<div class="sub-h">Mañana <span class="num">${lm.length}</span></div>`}<div class="lista">${lm.map(lineaAviso).join('')}</div>`;
+        if (FILTRO !== 'man') html += l.length ? `<div class="lista">${l.map(linea).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada para hoy</p>`;
+        if (lm.length) html += `${FILTRO === 'man' ? '' : `<div class="sub-h">Mañana <span class="num">${lm.length}</span></div>`}<div class="lista">${lm.map(linea).join('')}</div>`;
         html += `</section>`; continue;
       }
-      html += `<section class="sec"><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t} <span class="n num">${l.length}</span></h2>${l.length > tope ? `<button type="button" class="lnk" data-a="vertodo" data-k="${k}">Ver las ${l.length}</button>` : ''}</div><div class="lista">${l.slice(0, tope).map(lineaAviso).join('')}</div></section>`;
+      html += `<section class="sec"><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t} <span class="n num">${l.length}</span></h2>${l.length > tope ? `<button type="button" class="lnk" data-a="vertodo" data-k="${k}">Ver las ${l.length}</button>` : ''}</div><div class="lista">${l.slice(0, tope).map(linea).join('')}</div></section>`;
     }
     if (!alguno) html += vacio('Nada pendiente', FILTRO ? 'Con este filtro no hay avisos.' : 'Todo está al día.');
     return html + '</main>' + tabs('hoy');
@@ -3218,9 +3254,9 @@
   const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
   C.dzelim = async b => {
-    const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }
+    const x = itemDe(b.dataset.id) || hoyK(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }   // from Tareas, or from Hoy (D-504)
     if (w) w.classList.add('dz-sale');   // already leaving: a second tap does nothing (second review)
-    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { dzCerrar(true); return pintar(); }   // ya no estaba
+    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { dzCerrar(true); aviso(ERR['no existe']); return releer(); }   // ya no estaba: dicho, y su lista se relee (D-504; antes volvía igual)
     await dzSalir(w);
     const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';
     if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
@@ -3268,6 +3304,15 @@
   // es la de su página y se hace aquí, al pulsar: si su tablero no se pudo leer, se dice y no se abre nada
   const pubDe = b => { const v = L.vista, p = v && v.key === b.dataset.k && v.key === RUTA.a ? v.posts.find(x => x.id === b.dataset.id) : null; return p ? { v, p } : null; };
   async function pubLeida(b, sigue) {
+    if (RUTA.p === 'hoy') {
+      const v = await MV().mirar(b.dataset.k).catch(() => null);
+      if (!sigue()) return null;
+      if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+      if (!v || v.error) { aviso(NO_MES, { error: true }); return null; }   // its board could not be read: said, and nothing opens
+      const p = v.posts.find(y => y.id === b.dataset.id);
+      if (!p) { aviso(ERR['no existe']); releer(); return null; }   // taken out on another device: said, and Hoy read again
+      return { v, p };
+    }
     const x = pubDe(b), B = x ? await aqui().catch(() => null) : null;
     if (!sigue()) return null;
     if (sinRed()) { aviso(NO_RED, { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
@@ -3288,11 +3333,18 @@
       if (a.dataset.a2 === 'cancelar') return cerrarHojas();
       if (a.dataset.a2 !== 'cancelarpub') return;
       const op = cancOp(h, p, v, r.v); cerrarHojas(true);
-      if (RUTA.b === 'cal') await dzSalir(dzDe(v.key + '|' + p.id));   // in the day of the calendar a cancelled one isn't listed: its row goes and folds; in the month's list it stays, already cancelled
+      if (RUTA.b === 'cal' || RUTA.p === 'hoy') await dzSalir(dzDe(v.key + '|' + p.id));   // in the day of the calendar and in Hoy a cancelled one isn't listed: its row goes and folds (D-504); in the month's list it stays, already cancelled
       guardar(op);
     });
   });
-  C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar({ slot: x.id, campo: 'tarea', valor: { hecha: !x.hecha }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
+  const opTarea = (x, v) => ({ slot: x.id, campo: 'tarea', valor: { hecha: v }, visto: { hecha: !v }, nombre: String(x.txt).split('\n')[0] });   // done or back: the same operation for its box and its row
+  C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar(opTarea(x, !x.hecha)); };
+  // «Hecha» of a task slid in Hoy (D-504), where it has no box: it goes and folds, and «Deshacer» brings it back
+  C.dzthecha = async b => {
+    const x = hoyK(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'tarea' || x.hecha) { dzCerrar(true); return; }
+    await dzSalir(w);
+    if (await guardar(opTarea(x, true), { estricto: true })) aviso('Tarea hecha.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(opTarea(x, false)) });
+  };
   async function crearTarea(tipo) {
     const txt = NUEVA.txt.trim(); if (!txt) { const i = raiz.querySelector('[data-nueva]'); if (i) i.focus(); return; }
     const valor = { id: M.personal.nuevoId(tipo), txt, tipo, ...(tipo === 'tarea' && NUEVA.fecha ? { fecha: NUEVA.fecha } : {}), ...(NUEVA.cliente ? { cliente: NUEVA.cliente } : {}) };

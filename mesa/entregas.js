@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.6';   // 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.7';   // 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -61,6 +61,7 @@
     const cad = r.enlace && E().caduca && E().caduca(r.enlace) ? ' · <span class="en-cad" title="Los enlaces de WeTransfer caducan (el gratuito, a los pocos días): puede que el cliente no lo abra más adelante. Por la dirección no se sabe si es de pago">caduca</span>' : '';
     const ed = abierta && !sinCampos ? `<div class="en-ed" data-id="${esc(r.id)}">`
       + `<div><label for="en-fecha">Fecha límite</label><input id="en-fecha" type="date" class="co-q" data-en="campo" data-k="fecha" value="${esc(r.fecha)}" aria-label="Fecha límite"></div>`
+      + (M.avisosUI && r.fecha && !r.entregada ? `<div class="en-w">${M.avisosUI.fila('ent|' + r.id, 'ent', r.fecha)}</div>` : '')   // D-475: its aviso
       + `<div class="en-w"><label for="en-que">Qué</label><input id="en-que" type="text" class="co-q" data-en="campo" data-k="que" maxlength="200" autocomplete="off" value="${esc(r.que)}" placeholder="Fotos de la sesión"></div>`
       + `<div><label for="en-cuanto">Cuánto</label><input id="en-cuanto" type="text" class="co-q" data-en="campo" data-k="cuanto" maxlength="120" autocomplete="off" value="${esc(r.cuanto)}" placeholder="40 fotos"></div>`
       + `<div class="en-w"><label for="en-enlace">Enlace</label><input id="en-enlace" type="url" class="co-q" data-en="campo" data-k="enlace" maxlength="1000" autocomplete="off" value="${esc(r.enlace)}" placeholder="https://"></div>`

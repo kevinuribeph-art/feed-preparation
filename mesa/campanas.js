@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.3';   // 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.4';   // 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   if (M.campanasUI && M.campanasUI._off) { try { M.campanasUI._off(); } catch (e) { /* */ } }
@@ -76,7 +76,7 @@
     const p = P(), X = I(); if (!p || !D || !p.prep) return { posts: [], hs: [] };
     const Q = p.prep(D), [a, b] = K().tramo(c), t = X.ahora(), h = hoy();
     const posts = (Q.porCli.get(c.cliente) || []).filter(o => o.dia && o.dia >= a && o.dia <= b && o.e0 !== 'cancelado').map(o => {
-      const e = o.e0 === 'programado' && p.paso_(o, t, h) && X.programadaAlDia(o.s) && !(o.s.estado && o.s.estado.tarde) ? 'publicado' : o.e0;   // one that passed on its own is published (D-120)
+      const e = o.e0 === 'publicado' && X.zFalloSola && X.zFalloSola(o.s, o.B) ? 'programado' : o.e0 === 'programado' && p.paso_(o, t, h) && X.programadaAlDia(o.s) && !(o.s.estado && o.s.estado.tarde) && !(X.zFallo && X.zFallo(o.s, o.B)) ? 'publicado' : o.e0;   // one that passed on its own is published (D-120); not if Zernio said it failed (D-472)
       const nom = o.s.name && X.conMes && o.dia ? X.conMes(o.s.name, X.cycleOfDay(o.dia, X.curCd(o.B)), o.s.type) : o.s.name;   // with its month, also from a board saved without it (D-415)
       return { k: 'p', id: o.s.id, key: o.B.key, s: o.s, nombre: nom || 'Publicación', tipo: p.tipoTxt(o.s), dia: o.dia, hora: o.hora, e, hecho: e === 'publicado' };
     }).sort((x, y) => x.dia.localeCompare(y.dia) || String(x.hora).localeCompare(String(y.hora)));
@@ -638,7 +638,8 @@
     const rel = x ? Number.isInteger(x.d) : true, a = (c.hitos || []).find(h => h.ancla), an = a ? a.nombre.toLowerCase() : 'su día clave';
     return `<label>Fecha</label><div class="cmp-seg2" role="radiogroup" aria-label="Cómo va su fecha"><label><input type="radio" name="${pre}-modo" value="d"${rel ? ' checked' : ''}><span>Desde la ${esc(an)}</span></label><label><input type="radio" name="${pre}-modo" value="f"${rel ? '' : ' checked'}><span>Fija</span></label></div>`
       + `<div class="cmp-dn" data-modo="d"${rel ? '' : ' hidden'}><input id="${pre}-d" type="text" maxlength="6" value="${esc(x && Number.isInteger(x.d) ? dn(x.d) : 'D')}" aria-label="Días desde la ${esc(an)}" class="cmp-dd2"><span class="cmp-ayuda" data-pp-ayuda></span></div>`
-      + `<div class="cmp-dn" data-modo="f"${rel ? ' hidden' : ''}><input id="${pre}-f" type="date" value="${esc(x && x.fecha ? x.fecha : (x && fechaDe(c, x)) || (c.ancla && c.ancla.fecha) || '')}" aria-label="Fecha fija"></div>`;
+      + `<div class="cmp-dn" data-modo="f"${rel ? ' hidden' : ''}><input id="${pre}-f" type="date" value="${esc(x && x.fecha ? x.fecha : (x && fechaDe(c, x)) || (c.ancla && c.ancla.fecha) || '')}" aria-label="Fecha fija"></div>`
+      + (M.avisosUI && x && x.id && c && c.id && x.estado !== 'hecho' && x.estado !== 'no' ? M.avisosUI.fila(`cmp|${c.id}|${x.id}`, 'cmp', fechaDe(c, x) || '') : '');   // D-475: its aviso
   }
   const leerD = s => { const m = String(s || '').trim().replace(/[−–]/g, '-').match(/^D?\s*([+-]?\s*\d{1,3})?$/i); if (!m) return null; const n = m[1] ? parseInt(m[1].replace(/\s+/g, ''), 10) : 0; return Number.isInteger(n) && Math.abs(n) <= 999 ? n : null; };
   function fechaVivo(f, c) {

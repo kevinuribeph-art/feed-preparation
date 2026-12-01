@@ -3112,7 +3112,10 @@
   const ERR = { publicada: 'Ya está publicada: no se mueve.', 'fuera de la mesa': 'Esa fecha cae fuera de este mes.', 'no existe': 'Ya no está: se quitó en otro aparato.', 'fecha no válida': 'Esa fecha no vale.', 'sin captions': 'Sin captions todavía.', 'una tarea necesita un texto': 'Una tarea necesita un texto.', 'una nota necesita un texto': 'Una nota necesita un texto.', 'una subtarea necesita un texto': 'Una subtarea necesita un texto.', 'cliente no válido': 'Ese cliente ya no está.', 'una sesión necesita un nombre': 'Una sesión necesita un nombre.', perdida: 'La Mesa se soltó antes de subir: sigue en «sin subir».', sin_conexion: 'Sin conexión: sube en cuanto vuelva la red.', no_subio: 'Aún no ha subido: lo intenta otra vez solo.' };
   const errorTexto = e => (e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
   async function releerTodo() {
-    L.hoy = null; L.clientes = null; L.error = {};
+    // in Hoy, what is seen stays until it is read again, as releer() does (D-506): emptied, Hoy drew «Leyendo…» and went to the top
+    const enHoy = RUTA.p === 'hoy';
+    if (!enHoy) L.hoy = null;
+    L.clientes = null; L.error = {};
     if (hayAv()) await M.avisos.leer().catch(() => null);   // D-474
     if (L.vista) { const v = await MV().mirar(L.vista.key).catch(() => null); L.vista = v && !v.error ? v : null; if (L.vista) await leerLineas(L.vista.client, true); }
     await leerTareas();
@@ -3120,6 +3123,8 @@
     if (RUTA.p === 'cli' && RUTA.a) await leerCli(RUTA.a);   // D-312
     if (RUTA.p === 'esp' && RUTA.a) await leerEsp(RUTA.a);   // D-386
     if (RUTA.p === 'cmp' && RUTA.a) await leerCmp(RUTA.a);   // D-394
+    if (enHoy && RUTA.p === 'hoy') { await leerHoy(); if (L.error.hoy) L.hoy = null; }   // read before drawing; a failed read says so, never the old one as if read
+    if (RUTA.p !== 'hoy') L.hoy = null;   // left meanwhile: read again on coming back
     if (DZ.sale > 0) PEND_PINTAR = true; else pintar();   // a row on its way out isn't drawn again halfway (D-503): its end draws what waits
   }
   const pAhora = () => { const v = L.vista; return v && v.key === RUTA.a ? v.posts.find(x => x.id === RUTA.b) : null; };

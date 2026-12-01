@@ -25450,8 +25450,9 @@
         ok(/inset/.test(cs(fh).boxShadow) && /inset/.test(cs(fp).boxShadow), 'Hoy: sin franja');
         ok(!fx, 'Hoy: la hecha de hoy sigue en Hoy');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
         const ico = fh.querySelector('.ft.ico'); ok(!ico || cs(ico).backgroundColor === 'rgba(0, 0, 0, 0)', 'Hoy: la baldosa del icono con fondo sobre el tinte');
-        const act = reglasDe(/\.fila\.mk-(hoy|pasado):active/);
-        ok(act.length === 2 && act.every(r => /--(chg|red)-soft/.test(r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'))), 'al tocar, la fila pierde su tinte: ' + act.map(r => r.cssText).join(' | '));
+        // al día a propósito (D-504): las reglas de una fila marcada que se desliza solo quitan el contorno del toque, sin tocar su fondo
+        const act = reglasDe(/\.fila\.mk-(hoy|pasado):active/), fondo = r => r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'), conFondo = act.filter(fondo);
+        ok(conFondo.length === 2 && conFondo.every(r => /--(chg|red)-soft/.test(fondo(r))) && act.every(r => fondo(r) || /\.dz-on/.test(r.selectorText)), 'al tocar, la fila pierde su tinte: ' + act.map(r => r.cssText).join(' | '));
         ok(reglasDe(/\.fila:is\(\.mk-hoy,\s*\.mk-man\) \.hr/).some(r => /--chg/.test(r.style.color)), 'la hora de mañana no va en --chg, como en el Mac');
         const P = M.personal._p, h0 = M._in.hoy(); igual(P && P.marcaT ? [d(0), d(1), d(-2)].map(f => P.marcaT({ tipo: 'tarea', fecha: f }, h0)) : null, ['hoy', 'man', 'pasado'], 'el iPhone no tiene la marca del núcleo para una fecha cambiada a medio guardar');
         await irMovil('#tareas', '#movil .tarea');
@@ -33553,6 +33554,42 @@
           W.localStorage.removeItem(ZB_COLA); await M.movil.pintar(); await espera(150);
           igual(cifras(), c0, 'sin la operación, las cifras no vuelven a las del núcleo');
         } finally { W.localStorage.removeItem(ZB_COLA); await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB5', 'Guardar desde Hoy no lo hace parpadear (D-506): tras «Hecha» con la lista larga, Hoy se lee otra vez antes de pintarse, como al bajar algo de la nube: ni «Leyendo…» entre medias ni salto de desplazamiento; y si esa lectura falla, lo dice', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const ids = [];
+      for (let i = 1; i <= 26; i++) ids.push((await M.personal.tarea({ txt: 'Tarea ZB5 ' + String(i).padStart(2, '0'), fecha: '2026-11-04' })).id);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        let mo = null;
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          W.scrollTo(0, 900); await espera(200);
+          const y0 = W.scrollY; ok(y0 > 600, 'la lista no es larga: ' + y0);
+          // una tarea de la mitad de la pantalla
+          const id = ids.find(x => { const r = zaW(x) && zaW(x).getBoundingClientRect(); return r && r.top > W.innerHeight * 0.35 && r.bottom < W.innerHeight * 0.7; }); ok(id, 'sin una tarea a la vista');
+          let leyendo = 0; mo = new W.MutationObserver(() => { if ([...W.document.querySelectorAll('#movil .lugar')].some(x => /Leyendo/.test(x.textContent))) leyendo++; });
+          mo.observe(W.document.getElementById('movil'), { childList: true, subtree: true });
+          sinAviso(); await zaAbre(id); zaToque(zaW(id).querySelector('[data-a="dzthecha"]'));
+          await hasta(async () => !!(await M._in.idbGet('tareas', id)).hecha, 15000, 'no quedó hecha');
+          await hasta(() => !M.movil._ST.guardando && /Tarea hecha/.test(avisoCara()), 15000, 'guardado');
+          await espera(400);
+          igual([leyendo, Math.round(W.scrollY), !!W.document.querySelector(`#movil [data-id="${id}"]`), !!zaW(ids[0])], [0, Math.round(y0), false, true], 'guardar desde Hoy pasó por «Leyendo…», movió la página o no la pintó con lo guardado');
+          mo.disconnect(); mo = null;
+          // una lectura de Hoy que falla tras guardar: lo dice, no enseña lo de antes como leído
+          const datos0 = M.personal.datos; M.personal.datos = async () => { throw new Error('ZB5'); };
+          try {
+            const id2 = ids.find(x => x !== id && zaW(x) && zaW(x).getBoundingClientRect().top > 0);
+            await zaAbre(id2); zaToque(zaW(id2).querySelector('[data-a="dzthecha"]'));
+            await hasta(() => /No se pudo leer Hoy/.test(mvTxt(W.document.querySelector('#movil main'))), 15000, 'una lectura fallida no se dijo');
+          } finally { M.personal.datos = datos0; }
+        } finally { if (mo) mo.disconnect(); await C.fin(); }
       });
     } finally { relojVuelve(); await sinTareas(); }
   });

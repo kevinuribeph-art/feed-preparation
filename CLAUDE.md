@@ -35,10 +35,15 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   apartado, sus hojas, deslizar para quitar y el ojo de cada apartado, D-394, D-423; cambiar fecha y hora, estado, captions,
   tareas y sesiones, crear una sesión o una reunión (D-425), eliminarla con su pregunta, que la quita al momento de su web (D-460), «Marcar cobrada» desde la línea de cobro de «Clientes» (D-424), deslizar una tarea o una
   nota («Hecha», «Eliminar» en terracota con «Deshacer», D-427), una sesión o una reunión («Fecha» · «Eliminar») y una publicación («Fecha» · «Cancelar»), con la
-  hoja y la pregunta de su página (D-500 a D-502), también en Hoy, donde además una tarea da «Hecha» · «Eliminar», una entrega «Hecha» y una factura
-  retrasada «Cobrado» (D-504 a D-506), y contestar al cliente; D-386 a D-389). Lo nuevo del lote 6 va en su propia cola,
+  hoja y la pregunta de su página (D-500 a D-503), también en Hoy, donde además una tarea da «Hecha» · «Eliminar», una entrega «Fecha» · «Hecha» ·
+  «Eliminar» (tres botones de 72 px), una factura retrasada «Fecha» · «Cobrado», un acuerdo «Fecha» · «Hecho» y un entregable de campaña vencido
+  «Hecho» (D-504 a D-507, D-509; una sola hoja de fecha sin horas, `hojaDia`); en la página de un cliente de solo contenido cada entrega se desliza
+  («Fecha» · «Eliminar») y tocar su texto abre su hoja; tocar un acuerdo, la suya; la hoja «Cobros» da «Cambiar fecha» (D-509), y contestar al
+  cliente; D-386 a D-389). Lo nuevo del lote 6 va en su propia cola,
   `mesa-movil-ops4`, la sesión eliminada (D-460), en `mesa-movil-ops5`, y los avisos (D-474: la campana de Hoy, «Avisos» `#avisos` con «Recibir avisos aquí» y
-  «Probar aviso», y la fila «Aviso» de cada cosa), en `mesa-movil-ops6`: cada una, una cola que una Mesa anterior no lee. El
+  «Probar aviso», y la fila «Aviso» de cada cosa), en `mesa-movil-ops6`, y la fecha límite de una entrega, eliminarla y devolverla, el vencimiento
+  de una factura y la fecha de renegociar de un acuerdo (D-508: `entFecha`, `entEliminar`, `entDevolver`, `cobVence`, `acuRenegociar`, con su
+  regla en el núcleo), en `mesa-movil-ops7`: cada una, una cola que una Mesa anterior no lee. El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la
   dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo.

@@ -33025,7 +33025,7 @@
               ['Fecha y hora', 'Sesión ZA2', `${MES}-12`, '10', '00', 'Termina a las 12:00.', false], 'su hoja, con su dato');
             zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
             ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja («Cancelar») se perdió');
-            ok(!(W.document.activeElement && W.document.activeElement.classList.contains('mv-dzb')), 'al cerrarse la hoja, el foco volvió a un botón que ya no se ve (F-15)');
+            { const af = W.document.activeElement; ok(af && zaW('ss-za2a').contains(af) && !af.classList.contains('mv-dzb'), 'al cerrarse la hoja, el foco no volvió a su fila, o volvió a un botón que ya no se ve (F-15): ' + (af && (af.className || af.tagName))); }
             await zaAbre('ss-za2a'); zaToque(zaW('ss-za2a').querySelector('[data-a="dzseselim"]'));
             h = await hojaCara('.mv-conf', 'su pregunta');
             igual([h.querySelector('h2').textContent, h.querySelector('.mv-conf-x').textContent], ['¿Eliminar «Sesión ZA2»?', 'Sesión del jue 12 nov · 10:00. Se quita también de la web de Cliente de prueba. No se puede deshacer.'], 'su pregunta, la de su página, con su web ya leída');
@@ -33048,6 +33048,15 @@
             await zaAbre('ss-za2b'); zaToque(zaW('ss-za2b').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
             igual(h.querySelector('.mv-conf-x').textContent, 'Reunión del vie 13 nov · 18:00. No se puede deshacer.', 'una que su web no tiene');
             zaToque(h.querySelector('[data-a2="no"]')); await espera(450);
+            // «Sin fecha» desde su fila: mientras se guarda, sin día ni hora suelta, y lo mismo al acabar (F-9, R-3)
+            await zaAbre('ss-za2b'); zaToque(zaW('ss-za2b').querySelector('[data-a="dzsesfecha"]')); h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+            C.corte.demora = 400; zaToque(h.querySelector('[data-a2="sinfecha"]')); await espera(120);
+            const t2b = () => W.document.querySelector('#movil [data-a="tver"][data-id="ss-za2b"]').closest('.tarea'), m2b = mvTxt(t2b().querySelector('.tm'));
+            ok(t2b().querySelector('.mv-gira') && !/\d\d:\d\d|nov/.test(m2b), 'mientras se guarda «Sin fecha», la fila enseña su día o su hora suelta: ' + m2b);
+            C.corte.demora = 0;
+            await hasta(async () => !(await M._in.idbGet('tareas', 'ss-za2b')).fecha && /Guardado/.test(avisoCara()), 15000, 'sin fecha, guardado');
+            await hasta(() => zaW('ss-za2b') && !zaW('ss-za2b').querySelector('.mv-gira'), 6000, 'la reunión sin fecha, ya guardada');
+            igual(mvTxt(zaW('ss-za2b').querySelector('.tm')), m2b, 'al acabar de guardar, la fila enseña otra cosa que mientras se guardaba');
             // una de mañana: «de mañana», no «del mañana» (revisión estética, E-1)
             await zaAbre('ss-za2c'); zaToque(zaW('ss-za2c').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
             igual(h.querySelector('.mv-conf-x').textContent, 'Sesión de mañana · 09:00. No se puede deshacer.', 'la de mañana');
@@ -33139,10 +33148,12 @@
           // «Sin fecha» desde su fila: mientras se guarda, sin día y sin hora (su hora, sola, saltaría al releer: F-9)
           await zaAbre('ss-za4a'); zaToque(zaW('ss-za4a').querySelector('[data-a="dzsesfecha"]')); h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
           C.corte.demora = 400; zaToque(h.querySelector('[data-a2="sinfecha"]')); await espera(120);
-          ok(fA().querySelector('.hr').textContent === 'Sin fecha' && !/\d\d:\d\d/.test(mvTxt(fA().querySelector('.t2'))), 'mientras se guarda «Sin fecha», la fila enseña un día o su hora sola: ' + mvTxt(fA()));
+          const t4 = mvTxt(fA().querySelector('.t2'));
+          ok(fA().querySelector('.hr').textContent === 'Sin fecha' && fA().querySelector('.mv-gira'), 'mientras se guarda «Sin fecha», la fila enseña un día o no lleva su aro: ' + mvTxt(fA()));
           C.corte.demora = 0;
           await hasta(async () => !(await M._in.idbGet('tareas', 'ss-za4a')).fecha && /Guardado/.test(avisoCara()), 15000, 'sin fecha, guardado');
           await hasta(() => zaW('ss-za4a') && !zaW('ss-za4a').querySelector('.mv-gira'), 6000, 'la fila sin fecha, ya guardada');
+          igual([zaW('ss-za4a').querySelector('.hr').textContent, mvTxt(zaW('ss-za4a').querySelector('.t2'))], ['Sin fecha', t4], 'al acabar de guardar, la fila enseña otra cosa que mientras se guardaba (su hora salta)');
           // sin red, con una fila que quedó abierta: lo dice y no abre nada
           await zaAbre('ss-za4b'); sinAviso();
           W.dispatchEvent(new W.Event('offline')); await espera(200);
@@ -33288,6 +33299,18 @@
             await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]')); await espera(40);
             zaToque(W.document.querySelector('#movil .titulo h1')); await espera(700);
             igual([nHojas(), zaDx('ss-za7a'), !!zaW('ss-za7a').querySelector('[aria-busy]')], [0, 0, false], 'cerrar la fila mientras lee abrió su hoja o dejó su botón ocupado');
+            // cerrarla y volver a abrir la misma mientras lee: sigue siendo «no», y la fila reabierta se queda como está (segunda ronda, R-1)
+            await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]')); await espera(40);
+            zaToque(W.document.querySelector('#movil .titulo h1')); await espera(60); await zaAbre('ss-za7a'); await espera(500);
+            igual([nHojas(), zaDx('ss-za7a'), !!zaW('ss-za7a').querySelector('[aria-busy]')], [0, -176, false], 'cerrar y reabrir su fila mientras lee abrió su hoja, la cerró o dejó su botón ocupado');
+            zaToque(W.document.querySelector('#movil .titulo h1')); await espera(700);
+            // abrir otra fila mientras lee es «no» para la primera, y el botón de la otra lee al momento (R-2)
+            nV = 0; await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]')); await espera(40);
+            zaDesliza('ss-za7b', -150); await espera(60); igual([zaDx('ss-za7a'), zaDx('ss-za7b')], [0, -176], 'abrir otra fila no cerró la primera');
+            zaToque(zaW('ss-za7b').querySelector('[data-a="dzsesfecha"]'));
+            { const hB = await hojaCara('.selcal', 'la hoja de la otra fila'); await espera(450);
+              igual([hB.isConnected && hB.querySelector('.ex').textContent, nHojas(), nV], ['Otra ZA7', 1, 2], 'tras abrir otra fila salió la hoja de la primera, o el botón de la otra no leyó hasta que acabó la primera');
+              zaToque(W.document.querySelector('#movil .hoja [data-a2="cancelar"]')); await espera(450); }
             // un doble toque, el segundo sobre lo que haya bajo el dedo: una sola lectura, una sola hoja, y sin irse a su página (F-1, F-3)
             await zaAbre('ss-za7a'); await espera(450); nV = 0; aLaVista();
             { const b = zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -33313,6 +33336,19 @@
             sinAviso(); await zaAbre(k1); zaToque(zaW(k1).querySelector('[data-a="dzpubfecha"]')); await espera(300);
             igual([nHojas(), avisoCara()], [0, 'No se pudo abrir este mes.'], '«Fecha» sin los días de su tablero');
           } finally { MV0.estadosPosibles = e0; MV0.dias = d0; }
+          // una lectura que lanza: «No se pudo.», sin hoja y con la fila cerrada (R-8)
+          try { MV0.estadosPosibles = () => { throw new Error('roto'); };
+            sinAviso(); await zaAbre(k1); zaToque(zaW(k1).querySelector('[data-a="dzpubcanc"]')); await espera(300);
+            igual([nHojas(), avisoCara(), zaDx(k1), !!zaW(k1).querySelector('[aria-busy]')], [0, 'No se pudo.', 0, false], 'una lectura que lanza');
+          } finally { MV0.estadosPosibles = e0; }
+          // su tablero no se pudo abrir en el núcleo: «No se pudo abrir este mes.», por su propia rama (R-8)
+          { const dS = Object.getOwnPropertyDescriptor(M._in, 'S'), mirar0 = MV0.mirar; ok(dS && dS.configurable, 'el tablero vivo no se deja sustituir en la prueba');
+            await espera(700);
+            try { Object.defineProperty(M._in, 'S', { get: () => null, configurable: true }); MV0.mirar = async () => ({ error: 'roto' });
+              sinAviso(); await zaAbre(k1); zaToque(zaW(k1).querySelector('[data-a="dzpubfecha"]')); await espera(300);
+              igual([nHojas(), avisoCara(), zaDx(k1)], [0, 'No se pudo abrir este mes.', 0], 'su tablero no se pudo abrir');
+            } finally { Object.defineProperty(M._in, 'S', dS); MV0.mirar = mirar0; } }
+          await espera(700);
           // una publicación que se quitó en otro aparato y la lista aún no se releyó: lo dice y su fila se va (F-10)
           { const k2 = key + '|r2', vivo = M._in.S; ok(vivo && vivo.key === key && zaW(k2), 'sin su tablero abierto en el núcleo o sin su fila');
             vivo.slots.splice(vivo.slots.findIndex(x => x.id === 'r2'), 1);

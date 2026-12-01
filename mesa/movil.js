@@ -1776,7 +1776,7 @@
     const tex = enCurso(null, x.id, 'tareaTexto'), fop = enCurso(null, x.id, 'tareaFecha'), edita = !!(tex || fop || opsLeer().some(o => o.estado === 'nueva' && o.slot === x.id && NUEVOS.test(o.campo)));
     if (tex) x = { ...x, txt: tex.valor }; if (fop) x = { ...x, fecha: fop.valor || null };   // lo editado, ya a la vista (D-272)
     const nota = x.tipo === 'nota', ses = x.tipo === 'sesion', i0 = ses ? sesIni(x) : null, iop = i0 && i0.op ? i0 : null;
-    if (iop) x = { ...x, fecha: iop.fecha || null, hora: iop.hora };   // una sesión que cambia de fecha desde su fila: la nueva, ya a la vista (D-501)
+    if (iop) x = { ...x, fecha: iop.fecha || null, hora: iop.fecha ? iop.hora : '' };   // una sesión que cambia de fecha desde su fila: la nueva, ya a la vista (D-501)
     if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT(x, hoy()) };   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
     const meta = [];
     if (nota) meta.push(`Nota · ${esc(plural(String(x.txt).split('\n').length, 'línea', 'líneas'))}`);
@@ -1807,7 +1807,7 @@
   // abajo, la página, que no se toca); al soltar, se queda abierta si pasó de la mitad o se lanzó, y si no, vuelve; llegar al final
   // no elimina: siempre hay que pulsar. Se cierra al tocar fuera (ese toque no hace nada más), al abrir otra o al desplazar la página.
   // Con una fila abierta o un gesto en curso, lo que llega de la nube espera (como con una hoja) y un repintado la deja abierta
-  const DZ = { abierta: null, gesto: false, tragar: 0, sale: 0 }, DZ_B = 88;   // el ancho de cada botón; sale: filas saliendo (D-503)
+  const DZ = { abierta: null, gesto: false, tragar: 0, sale: 0, cierres: 0, lee: 0 }, DZ_B = 88;   // el ancho de cada botón; sale: filas saliendo; cierres: cuántas veces se cerró una fila; lee: desde cuándo lee un botón, 0 si ninguno (D-503)
   // un botón de una fila deslizada y su envoltorio (D-500): el mismo para una tarea, una nota y una fila hecha con fila(), que lleva
   // «mv-dzf» (su línea de separación va donde la de una .fila). La clave (data-dz) es única en cada pantalla
   const dzB = (a, cls, i, t, titulo, datos) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" ${datos} aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
@@ -1821,14 +1821,16 @@
   // la página de un esporádico y en la de un cliente de solo contenido, una fila() (dzSes)
   const dzSesB = (id, titulo) => dzB('dzsesfecha', 'gris', 'cal', 'Fecha', titulo, `data-id="${esc(id)}"`) + dzB('dzseselim', 'elim', 'basura', 'Eliminar', titulo, `data-id="${esc(id)}"`);
   const dzSes = (id, titulo, fila) => dzEnv(id, fila, dzSesB(id, titulo), true);
-  // su inicio mientras se guarda otro (sesInicio): el nuevo, ya a la vista en su fila (sin día, sin hora). Mientras se guarda, su fila
+  // su inicio mientras se guarda otro (sesInicio): el nuevo, ya a la vista en su fila (con «Sin fecha», su hora se queda en su
+  // registro: cada lista enseña lo que su núcleo dará al releer, Tareas sin hora y la página de su cliente con ella). Mientras se guarda, su fila
   // no se desliza (como su página, que apaga el campo): sus botones abrirían la hoja con el dato de antes (D-503)
-  const sesIni = k => { const o = enCurso(null, k.id, 'sesInicio'), v = (o && o.valor) || {}; return o ? { op: true, fecha: v.fecha || '', hora: v.fecha ? v.hora || '' : '' } : { op: false, fecha: k.fecha || '', hora: k.hora || '' }; };
+  const sesIni = k => { const o = enCurso(null, k.id, 'sesInicio'), v = (o && o.valor) || {}; return o ? { op: true, fecha: v.fecha || '', hora: 'hora' in v ? v.hora || '' : k.hora || '' } : { op: false, fecha: k.fecha || '', hora: k.hora || '' }; };
   const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
   const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); const a = w.querySelector(':scope > .mv-dza'); if (a) a.setAttribute('aria-hidden', x === 0 ? 'true' : 'false'); };
   function dzCerrar(ya) {
     const w = DZ.abierta; DZ.abierta = null; if (!w) return;
-    if (w.isConnected) { dzPoner(w, 0, ya || POCO.matches); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; }); }
+    DZ.cierres++; DZ.lee = 0;   // closing the row is «no» for what its button was reading (dzAbre), and another button can read at once (D-503)
+    if (w.isConnected) { dzPoner(w, 0, ya || POCO.matches); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; b.removeAttribute('aria-busy'); }); }
     if (PEND_PINTAR) setTimeout(pintarSiQuieto, ya ? 0 : 340);
   }
   function dzAbrir(w, ya) {
@@ -3062,7 +3064,7 @@
     if (RUTA.p === 'cli' && RUTA.a) await leerCli(RUTA.a);   // D-312
     if (RUTA.p === 'esp' && RUTA.a) await leerEsp(RUTA.a);   // D-386
     if (RUTA.p === 'cmp' && RUTA.a) await leerCmp(RUTA.a);   // D-394
-    pintar();
+    if (DZ.sale > 0) PEND_PINTAR = true; else pintar();   // a row on its way out isn't drawn again halfway (D-503): its end draws what waits
   }
   const pAhora = () => { const v = L.vista; return v && v.key === RUTA.a ? v.posts.find(x => x.id === RUTA.b) : null; };
   async function aqui() { if (!L.vista || L.vista.key !== RUTA.a) return null; const S0 = X().S; if (!S0 || S0.key !== RUTA.a) { const v = await MV().mirar(RUTA.a); if (v && !v.error) L.vista = v; } return X().S; }
@@ -3211,7 +3213,7 @@
   function dzSalir(w) {   // the row goes: out to the left and its height folds (D-388; apple-design); with less motion, it fades
     return new Promise(res => { if (DZ.abierta === w) DZ.abierta = null; if (!w || !w.isConnected) return res(); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; });
       w.style.height = w.offsetHeight + 'px'; w.classList.add('dz-sale'); if (!POCO.matches) dzPoner(w, -w.offsetWidth, false);
-      DZ.sale++; requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(() => { DZ.sale--; res(); }, POCO.matches ? 200 : 330); });
+      DZ.sale++; requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(() => { DZ.sale--; res(); if (!DZ.sale && PEND_PINTAR) setTimeout(pintarSiQuieto, 0); }, POCO.matches ? 200 : 330); });   // what waited for the row to go is drawn now, whoever called
   }
   const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
@@ -3229,31 +3231,34 @@
   // toque en la hoja solo la cerraría). Si no se pudo leer o ya no está, lo dice, no abre nada y la fila se cierra; otro toque mientras
   // lee no abre dos; y si entretanto se cambió de pantalla o se cerró la fila (tocar fuera es «no»), tampoco. Sin red no se cambia,
   // como en su página
-  let DZ_LEE = 0;   // cuándo empezó a leer (0: libre). Con tope: una lectura que no acabara no deja los botones muertos
   async function dzAbre(b, fn) {
-    if (DZ_LEE && performance.now() - DZ_LEE < 5000) return;
-    if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); }
-    const w = b.closest('.mv-dzw'), clave = w ? w.dataset.dz : '', h0 = location.hash, t0 = DZ_LEE = performance.now();
-    // su fila, por su clave: un repintado entretanto dibuja otro nodo para la misma fila (y la deja abierta)
-    const hay = () => !!capas.querySelector('.hoja'), suya = () => !!DZ.abierta && DZ.abierta.dataset.dz === clave;
+    if (DZ.lee && performance.now() - DZ.lee < 5000) return;
+    if (sinRed()) { DZ.tragar = performance.now(); dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    const w = b.closest('.mv-dzw'), clave = w.dataset.dz, h0 = location.hash, t0 = DZ.lee = performance.now(), n0 = DZ.cierres;
+    // su fila, por su clave (un repintado entretanto dibuja otro nodo para la misma fila) y sin haberse cerrado desde entonces
+    const hay = () => !!capas.querySelector('.hoja'), suya = () => !!DZ.abierta && DZ.abierta.dataset.dz === clave && DZ.cierres === n0;
+    const sigue = () => location.hash === h0 && !hay() && suya();
+    // al acabar sin hoja, la fila se cierra y el toque siguiente no cae en ella (un segundo toque abriría su página)
+    const soltar = () => { if (DZ.lee === t0) DZ.lee = 0; b.removeAttribute('aria-busy'); if (sigue()) { DZ.tragar = performance.now(); dzCerrar(); } };
     b.setAttribute('aria-busy', 'true');
-    try { await fn(() => location.hash === h0 && !hay() && suya()); }
-    catch (e) { aviso(errorTexto(), { error: true }); }
-    finally { if (DZ_LEE === t0) DZ_LEE = 0; b.removeAttribute('aria-busy'); if (location.hash === h0 && !hay() && suya()) dzCerrar(); }
+    const tope = setTimeout(() => { if (DZ.lee !== t0) return; const s = sigue(); soltar(); if (s) aviso(errorTexto(), { error: true }); }, 5000);   // a read that never ends: said, and the row and its buttons are free again
+    try { await fn(sigue); }
+    catch (e) { if (sigue()) aviso(errorTexto(), { error: true }); }
+    finally { clearTimeout(tope); soltar(); }
   }
-  async function sesLeida(id) {
-    const r = await sesLee(id);
+  async function sesLeida(id, sigue) {
+    const r = await sesLee(id); if (!sigue()) return null;   // the screen changed or its row was closed meanwhile: nothing, nor a notice
     if (r.error) { aviso(r.error, { error: true }); return null; }
     if (!r.v) { aviso(`${SES_FALTA[0]}: ${minus1(SES_FALTA[1])}`); releer(); return null; }
     return r.v;
   }
   const dzDe = clave => raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(clave)}"]`);
-  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id); if (!v || !sigue()) return; if (sinRed()) return aviso(NO_RED, { error: true }); hojaSesFecha(v); });
+  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id, sigue); if (!v) return; if (sinRed()) return aviso(NO_RED, { error: true }); hojaSesFecha(v); });
   C.dzseselim = b => dzAbre(b, async sigue => {
     const id = b.dataset.id;
     // what its web has, read again as when its page opens (D-460), waiting for it a moment at most: late, the question fills it in
     const web = M.web && M.web.enSuWeb ? Promise.race([M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null), new Promise(r => setTimeout(r, 1500))]) : null;
-    const v = await sesLeida(id); if (!v) return;
+    const v = await sesLeida(id, sigue); if (!v) return;
     await web; if (!sigue()) return;
     if (sinRed()) return aviso(NO_RED, { error: true });   // the connection went while reading: said, as its page (its button is off there)
     hojaSesElim(v, async op => { await dzSalir(dzDe(id)); guardar(op); });   // the row goes and folds, as a task's (D-388); the list stays
@@ -3262,15 +3267,17 @@
   // Su publicación sale de la vista del tablero que se está viendo (la lista del mes o el día del calendario); la comprobación de verdad
   // es la de su página y se hace aquí, al pulsar: si su tablero no se pudo leer, se dice y no se abre nada
   const pubDe = b => { const v = L.vista, p = v && v.key === b.dataset.k && v.key === RUTA.a ? v.posts.find(x => x.id === b.dataset.id) : null; return p ? { v, p } : null; };
-  async function pubLeida(b) {
+  async function pubLeida(b, sigue) {
     const x = pubDe(b), B = x ? await aqui().catch(() => null) : null;
+    if (!sigue()) return null;
+    if (sinRed()) { aviso(NO_RED, { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
     if (x && (!B || B.key !== x.v.key)) { aviso(NO_MES, { error: true }); return null; }
     if (!x || !B.slots.some(s => s.id === x.p.id)) { aviso(ERR['no existe']); releer(); return null; }   // it was taken out on another device and this list had not been read again
     return x;
   }
-  C.dzpubfecha = b => dzAbre(b, async sigue => { const x = await pubLeida(b); if (x) await hojaFecha(x.p, x.v, sigue); });
+  C.dzpubfecha = b => dzAbre(b, async sigue => { const x = await pubLeida(b, sigue); if (x) await hojaFecha(x.p, x.v, sigue); });
   C.dzpubcanc = b => dzAbre(b, async sigue => {
-    const x = await pubLeida(b); if (!x) return; const { v, p } = x;
+    const x = await pubLeida(b, sigue); if (!x) return; const { v, p } = x;
     const c = MV().estadosPosibles(v.key, p.id).find(y => y.v === 'cancelado'), r = c ? await MV().valor({ key: v.key, slot: p.id, campo: 'estado' }).catch(() => null) : null;
     if (!sigue()) return;
     if (!c || !r || r.error) return aviso(NO_MES, { error: true });

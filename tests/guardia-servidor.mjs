@@ -544,8 +544,8 @@ const S = P.secreta;
 const WEB = fileURLToPath(new URL('../tools/web.mjs', import.meta.url));
 const FN = `${P.url}/functions/v1/guardia/pasada`;
 const TABLAS = ['guardia_config', 'guardia_bloqueos', 'guardia_pasadas', 'guardia_hechos', 'guardia_correos', 'caducidades', 'avisos_cola'];
-const TIPOS = ['laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada'];
-const PREFIJOS = /^(laliga|ciega|vuelve|parada|caduca|copia|semana)\|/;
+const TIPOS = ['laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada', 'guardia_correo'];
+const PREFIJOS = /^(laliga|ciega|vuelve|parada|caduca|copia|semana|correo)\|/;
 const CLAVE_U = 'Gs-' + randomBytes(16).toString('hex');
 const TAG = '$gs' + RUN + '$';
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
@@ -856,6 +856,8 @@ async function main() {
     'GS54 ninguna IP en las pasadas, la actividad, la cola ni los correos; cada pasada, {fuente, servicios, ms}', JSON.stringify(sinIp));
 
   console.log('El resumen de los lunes (lunes 3 de marzo)');
+  // GS85 · zernio.com, bloqueado del domingo 2 a las 22:00 al lunes 3 a la 01:00 (Madrid): sale en el resumen del 3 y no en el del 10
+  await sql(`insert into mesa.guardia_bloqueos (servicio, operadores, desde, visto, hasta) values ('zernio', array['Operador B'], '2031-03-02T21:00:00Z', '2031-03-03T00:00:00Z', '2031-03-03T00:00:00Z')`);
   c0 = await cuenta();
   r = await pasar('2031-03-03T07:50:00Z', LIBRE);   // 08:50 en Madrid
   ok(r.json && dif(c0, await cuenta()) === cambio(), 'GS55 el lunes antes de las 09:00 (hora de Madrid), nada', r.text);
@@ -864,6 +866,7 @@ async function main() {
   ok(r.json && dif(c0, await cuenta()) === cambio({ correos: 1, hechos: 1 }) && co && co.asunto === 'Bloqueos de la semana'
     && co.texto.includes('· sáb 1 mar, 18:25–19:00 (35 min): el almacén de fotos de Zernio · Operador A') && co.texto.endsWith(PIE),
     'GS55 a las 09:05 de Madrid, el resumen (solo correo): «· sáb 1 mar, 18:25–19:00 (35 min): el almacén de fotos de Zernio · Operador A» (termina a la hora de la pasada)', co && co.texto);
+  ok(co && co.texto.includes('· dom 2 mar, 22:00 – lun 3 mar, 01:00 (3 h): zernio.com · Operador B'), 'GS85 un bloqueo que cruza el lunes a las 00:00 sale en el resumen de la semana en que empezó', co && co.texto);
   r = await pasar('2031-03-03T08:35:00Z', LIBRE);
   ok(r.json && dif(c0, await cuenta()) === cambio({ correos: 1, hechos: 1 }), 'GS55 una vez por semana', r.text);
 
@@ -926,6 +929,7 @@ async function main() {
   await paso('2031-03-04T09:00:00Z', 'GS61 a 20 días (y el token, hoy; la copia, fuera de sus 3 días): nada');
   await paso('2031-03-10T07:30:00Z', 'GS61 a 14 días, antes de las 09:00 de Madrid: nada');
   await paso('2031-03-10T09:00:00Z', 'GS61 a 14 días, a las 10:00: «Caduca en 14 días»', { cola: 1, correos: 1, hechos: 1 });
+  ok(!(await correoDe('semana|2031-03-10')), 'GS85 y el lunes siguiente ya no (ni otro resumen: nada empezó esa semana)');
   q = await colaUlt(); co = await correoDe('caduca|gs-dominio|2031-03-24|14');
   ok(q.titulo === 'Caduca en 14 días: Dominio de pruebas' && q.cuerpo === 'El 24 mar. Renovarlo en el registrador de pruebas.'
     && co && co.texto === 'Dominio de pruebas caduca el 24/03/2031, dentro de 14 días.\n\nQué hacer: Renovarlo en el registrador de pruebas.' + PIE, 'GS61 con su texto y su correo', JSON.stringify(q));
@@ -964,6 +968,23 @@ async function main() {
   r = await servicio('mesa_guardia_pasada', { pasada: { fuente: 'ok', servicios: {}, ahora: '2031-04-04T08:00:00Z' } });
   const ks = (r.json && r.json.correos || []).map(x => x.k);
   ok(r.json && r.json.ok && ks.includes('gs-c4') && !ks.includes('gs-c2') && !ks.includes('gs-c1') && !ks.includes('gs-c3'), 'GS64 la pasada da los pendientes: sin los enviados ni los que ya fallaron 5 veces', JSON.stringify(ks));
+  // GS83 · un correo que llega a 5 intentos no queda en silencio: actividad `guardia_correo` {paso} y el iPhone, una vez al día, nunca correo
+  const actCorreo = async () => sql(`select detalle from mesa.actividad a where a.id > ${ACT0} and a.tipo = 'guardia_correo' and a.usuario is null`);
+  let ac = await actCorreo(), qcor = await sql(`select k, tipo, titulo, cuerpo, urgente from mesa.avisos_cola where k like 'correo|%'`);
+  const hoyM = madrid(Date.now());
+  ok(ac.length === 1 && ac[0].detalle.paso === 'envío' && qcor.length === 1 && qcor[0].k === `correo|${hoyM.year}-${hoyM.month}-${hoyM.day}` && qcor[0].tipo === 'laliga' && qcor[0].urgente === false
+    && qcor[0].titulo === 'No puedo mandarte los correos de la guardia' && qcor[0].cuerpo === 'El buzón falla en «envío». Si cambiaste su contraseña, vuelve a poner la guardia (guardia real --si).'
+    && !(await correoDe(qcor[0].k)), 'GS83 a los 5 intentos: actividad guardia_correo {paso} y el aviso (no urgente) «No puedo mandarte los correos de la guardia», sin correo', JSON.stringify([ac, qcor]));
+  // GS84 · dos pasadas a la vez no dan los mismos correos: el que se dio queda reservado 5 min
+  r = await servicio('mesa_guardia_pasada', { pasada: { fuente: 'ok', servicios: {}, ahora: '2031-04-04T08:01:00Z' } });
+  const ks2 = (r.json && r.json.correos || []).map(x => x.k);
+  await sql(`update mesa.guardia_correos set reservado = now() - interval '6 minutes' where k = 'gs-c4'`);
+  r = await servicio('mesa_guardia_pasada', { pasada: { fuente: 'ok', servicios: {}, ahora: '2031-04-04T08:02:00Z' } });
+  const ks3 = (r.json && r.json.correos || []).map(x => x.k);
+  ok(r.json && r.json.ok && !ks2.includes('gs-c4') && ks3.includes('gs-c4'), 'GS84 un correo dado a una pasada no lo da otra en los 5 min siguientes; pasados, sí', JSON.stringify([ks2, ks3]));
+  for (let i = 0; i < 5; i++) await servicio('mesa_guardia_correos_hecho', { hecho: { fallidos: [{ k: 'gs-c4', paso: 'conexión' }] } });
+  ac = await actCorreo(); qcor = await sql(`select k from mesa.avisos_cola where k like 'correo|%'`);
+  ok(ac.length === 1 && qcor.length === 1, 'GS83 otro que llega a 5 el mismo día: no se repite', JSON.stringify([ac.length, qcor.length]));
   const rh = await servicio('mesa_guardia_correos_hecho', { hecho: 'no' });
   ok(rh.json && rh.json.ok === false && rh.json.error.codigo === 'forma', 'GS64 un hecho mal formado: «forma»', rh.text);
   await sql(`insert into mesa.guardia_pasadas (hora, fuente) values (now() - interval '31 days', 'ok'), (now() - interval '29 days', 'ok');
@@ -1035,6 +1056,14 @@ async function main() {
   c0 = await cuenta();
   await tic();
   ok(dif(c0, await cuenta()) === cambio(), 'GS70 con la guardia apagada, nada');
+  // GS82 · encendida hace 1 h con una pasada de hace 4 h (p. ej. un `probar` antes de poner la tarea): nada (revisión M5)
+  await sql(`update mesa.guardia_config set encendida = true, encendida_desde = now() - interval '1 hour', ultima = now() - interval '4 hours',
+    ultima_ok = now() - interval '4 hours', parada_avisada = null where id`);
+  c0 = await cuenta();
+  await tic();
+  const pa82 = (await sql(`select parada_avisada from mesa.guardia_config where id`))[0];
+  ok(dif(c0, await cuenta()) === cambio() && pa82.parada_avisada === null, 'GS82 encendida hace 1 h y la última pasada hace 4 h: no es «3 h sin mirar» (cuenta desde lo más reciente)', dif(c0, await cuenta()));
+  await sql(`update mesa.guardia_config set encendida = false, parada_avisada = null where id`);
   try {
     await sql(`alter table mesa.guardia_config rename to guardia_config_gs${RUN}`); RENOMBRADA = 'guardia_config';
     const rt = await tic();

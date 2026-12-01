@@ -53,7 +53,7 @@
 //                                                     clave de .env (ZERNIO_API_KEY, nunca se enseña) y la dirección real de Zernio.
 //                                                     En pruebas NUNCA la clave real: una inventada (ZERNIO_PRUEBAS_CLAVE, que empieza
 //                                                     por «falsa-», o una nueva) y el Zernio simulado servidor/funciones/zernio-falso.ts,
-//                                                     que solo se despliega ahí
+//                                                     que solo se despliega ahí, con su tabla de lo subido (servidor/zernio-pruebas.sql)
 //   node tools/web.mjs avisos <pruebas|real> [--base=<url>] [--si]   los avisos del iPhone (lote 5 de «Mesa 6.0»): despliega
 //                                                     servidor/funciones/avisos.ts (sin JWT: la llaman la tarea con su llave y Zernio
 //                                                     con su firma), pone sus secretos (AVISOS_VAPID_PUBLICA, AVISOS_VAPID_PRIVADA,

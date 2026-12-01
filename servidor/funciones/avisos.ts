@@ -220,7 +220,9 @@ export function decidir(d: any): { envios: Aviso[]; claves: string[]; zernio: st
     const t = Date.parse(str(a.t)), k = str(a.k);
     if (!k || !(t > ahora - VENTANA_MS && t <= ahora) || ya.has(k) || claves.includes(k)) continue;
     claves.push(k);
-    items.push({ titulo: str(a.titulo), cuerpo: str(a.cuerpo), abrir: str(a.abrir) || 'hoy', urgente: false, ttl: 3600 });
+    // `urgente`: solo lo de la cola del servidor (el principio de un bloqueo de LaLiga, la guardia ciega o parada: lote 6); los de
+    // la lista de la Mesa no lo llevan y siguen como siempre.
+    items.push({ titulo: str(a.titulo), cuerpo: str(a.cuerpo), abrir: str(a.abrir) || 'hoy', urgente: a.urgente === true, ttl: 3600 });
   }
   const loc = objeto(d.local) ? d.local : {};
   const kr = 'resumen|' + str(loc.dia);

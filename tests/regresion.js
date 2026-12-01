@@ -33720,6 +33720,86 @@
     } finally { relojVuelve(); await sinTareas(); }
   });
 
+  // ---------- Deslizar en el iPhone · lote 3b: entregas, facturas y acuerdos (ZC) ----------
+  const zcOps = () => ['', '2', '3', '4', '5', '6', '7'].flatMap(n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]'));
+  const zcFalla = nombre => { const P0 = W.IDBObjectStore.prototype.getAll; W.IDBObjectStore.prototype.getAll = function (...x) { if (this.name === nombre) throw new W.DOMException('falla de prueba', 'UnknownError'); return P0.apply(this, x); }; return () => { W.IDBObjectStore.prototype.getAll = P0; }; };
+  prueba('ZC1', 'Lo nuevo de una entrega, una factura y un acuerdo desde el iPhone, en el núcleo (D-508): entFecha, entEliminar y su «Deshacer» (entDevolver, solo sobre su lápida), cobVence (nunca antes de emitirse, la regla del Mac) y acuRenegociar («» es «Hecho»; uno de antes pasa al almacén), cada una con lo visto: lo cambiado en el Mac es un choque, lo mismo ya está hecho, lo que el Mac borró nunca vuelve y una lectura fallida es «no se pudo leer»', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZC1', cuanto: '20 fotos' });
+      await M.cobros.cargar([{ id: 'zc1-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: 'ZC-1', emitida: '2026-12-20', vence: '2027-01-05' }]);
+      await M._in.editarCliente(CLIENTE, o => ({ ...o, acuerdo: { pago: 'mensual', importe: 450, dia: 5, plazo: 15, renegociar: '2027-01-19' }, acuerdoAt: new Date(Date.now() - 60000).toISOString() }));   // uno de antes, en el cliente
+      await M._in.loadClients(); await CB().leer(true);
+      const lid = CLIENTE + '-a1';
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00');
+          const val = op => M._in.movil.valor(op), ent = () => M._in.idbGet('entregas', en.id);
+          // la fecha límite de una entrega
+          igual(await val({ slot: en.id, campo: 'entFecha' }), { v: { fecha: '2027-01-05' } }, 'lo visto de su fecha');
+          ok((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-12' }, visto: { fecha: '2027-01-05' } })).ok, 'otra fecha');
+          igual((await ent()).fecha, '2027-01-12', 'no cambió de fecha');
+          let y = await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-12' }, visto: { fecha: '2027-01-05' } }); ok(y.ok && y.ya, 'lo mismo otra vez: ' + json(y));
+          await M._in.idbPut('entregas', en.id, { ...(await ent()), fecha: '2027-01-20' });   // cambiada en el Mac
+          y = await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-14' }, visto: { fecha: '2027-01-12' } });
+          igual(y.choque && y.choque.ahora, { fecha: '2027-01-20' }, 'lo cambiado en el Mac no es un choque: ' + json(y));
+          igual((await ent()).fecha, '2027-01-20', 'pisó la fecha del Mac');
+          igual((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '' }, visto: { fecha: '2027-01-20' } })).error, 'fecha no válida', 'una entrega sin fecha límite');
+          igual((await xfAplica({ slot: 'en-no-esta', campo: 'entFecha', valor: { fecha: '2027-01-14' }, visto: { fecha: '2027-01-05' } })).error, 'no existe', 'una que no está');
+          // eliminarla y devolverla
+          const rec = { ...(await ent()) }; delete rec.at;
+          igual(await val({ slot: en.id, campo: 'entEliminar' }), { v: { existe: true } }, 'lo visto al eliminar');
+          ok((await xfAplica({ slot: en.id, campo: 'entEliminar', valor: {}, visto: { existe: true } })).ok, 'eliminarla');
+          let r = await ent(); ok(r && r.borrado === true && r.cliente === CLIENTE && !r.que, 'no quedó su lápida: ' + json(r));
+          y = await xfAplica({ slot: en.id, campo: 'entEliminar', valor: {}, visto: { existe: true } }); ok(y.ok && y.ya, 'ya eliminada: ' + json(y));
+          igual((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-14' }, visto: { fecha: '2027-01-20' } })).error, 'no existe', 'una eliminada cambia de fecha');
+          ok(!(await ent()).que, 'la eliminada volvió por cambiarle la fecha');
+          igual((await xfAplica({ slot: en.id, campo: 'entDevolver', valor: { rec: { ...rec, id: 'otra' } }, visto: { existe: false } })).error, 'nada que devolver', 'devolvió otra');
+          ok((await xfAplica({ slot: en.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false } })).ok, 'devolverla');
+          r = await ent(); igual([r.borrado, r.fecha, r.que, r.cuanto, r.cliente, r.entregada], [undefined, '2027-01-20', 'Fotos ZC1', '20 fotos', CLIENTE, ''], 'no volvió como era');
+          await M._in.idbPut('entregas', en.id, { ...r, fecha: '2027-01-25' });   // después, cambiada en el Mac
+          y = await xfAplica({ slot: en.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false } }); ok(y.ok && y.ya, 'devolverla otra vez: ' + json(y));
+          igual((await ent()).fecha, '2027-01-25', 'devolverla pisó lo del Mac');
+          igual((await xfAplica({ slot: 'en-nunca', campo: 'entDevolver', valor: { rec: { ...rec, id: 'en-nunca' } }, visto: { existe: false } })).error, 'no existe', 'hizo una entrega que nunca estuvo');
+          ok(!(await M._in.idbGet('entregas', 'en-nunca')), 'una entrega que nunca estuvo, hecha');
+          // borrada en el Mac (O6): eliminarla ya está; cambiarla, no existe
+          await M._in.idbPut('entregas', en.id, { id: en.id, cliente: CLIENTE, borrado: true, at: new Date(Date.now() + 1000).toISOString() });
+          y = await xfAplica({ slot: en.id, campo: 'entEliminar', valor: {}, visto: { existe: true } }); ok(y.ok && y.ya, 'borrada en el Mac, eliminarla: ' + json(y));
+          // el vencimiento de una factura
+          igual(await val({ slot: 'zc1-f', campo: 'cobVence' }), { v: { vence: '2027-01-05' } }, 'lo visto de su vencimiento');
+          ok((await xfAplica({ slot: 'zc1-f', campo: 'cobVence', valor: { vence: '2027-01-15' }, visto: { vence: '2027-01-05' } })).ok, 'otro vencimiento');
+          igual((await M._in.idbGet('cobros', 'zc1-f')).vence, '2027-01-15', 'no cambió');
+          igual((await xfAplica({ slot: 'zc1-f', campo: 'cobVence', valor: { vence: '2026-12-01' }, visto: { vence: '2027-01-15' } })).error, 'Vence antes de emitirse: no se cambia.', 'antes de emitirse');
+          igual(CB().venceMal({ emitida: '2026-12-20' }, '2026-12-01'), 'Vence antes de emitirse: no se cambia.', 'la regla del Mac no es la del núcleo');
+          igual((await xfAplica({ slot: 'zc1-f', campo: 'cobVence', valor: { vence: '' }, visto: { vence: '2027-01-15' } })).error, 'fecha no válida', 'sin vencimiento');
+          igual((await M._in.idbGet('cobros', 'zc1-f')).vence, '2027-01-15', 'un vencimiento rechazado se escribió');
+          // la fecha de renegociar de un acuerdo de antes: pasa al almacén
+          igual(await val({ slot: lid, campo: 'acuRenegociar' }), { v: { renegociar: '2027-01-19' } }, 'lo visto del acuerdo de antes');
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-02-01' }, visto: { renegociar: '2027-01-19' } })).ok, 'otra fecha de renegociar');
+          let a = await M._in.idbGet('acuerdos', lid); ok(a && a.cliente === CLIENTE && a.renegociar === '2027-02-01' && a.importe === 450 && a.dia === 5, 'no pasó al almacén con su fecha: ' + json(a));
+          const c1 = await M._in.idbGet('clients', CLIENTE); ok(!('acuerdo' in c1) && c1.acuerdoAt, 'el de antes sigue en el cliente: ' + json(c1));
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: '2027-02-01' } })).ok, '«Hecho»');
+          a = await M._in.idbGet('acuerdos', lid); ok(a && !a.renegociar && a.importe === 450, 'no se quitó la fecha: ' + json(a));
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-02-01' }, visto: { renegociar: '' } })).ok, 'su «Deshacer»');
+          igual((await M._in.idbGet('acuerdos', lid)).renegociar, '2027-02-01', 'no volvió');
+          igual(CB().acuerdos(CLIENTE).map(x => [x.id, x.renegociar || '']), [[lid, '2027-02-01']], 'el Mac no lo ve igual');
+          y = await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-03-01' }, visto: { renegociar: '2027-01-19' } }); igual(y.choque && y.choque.ahora, { renegociar: '2027-02-01' }, 'lo cambiado es un choque: ' + json(y));
+          igual((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: 'mañana' }, visto: { renegociar: '2027-02-01' } })).error, 'fecha no válida', 'una fecha que no es');
+          igual((await xfAplica({ slot: 'ac-no-esta', campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: '2027-02-01' } })).error, 'no existe', 'un acuerdo que no está');
+          // una lectura fallida no es «no existe»
+          for (const [st, campo, slot] of [['entregas', 'entFecha', en.id], ['cobros', 'cobVence', 'zc1-f'], ['acuerdos', 'acuRenegociar', lid]]) {
+            const vuelve = zcFalla(st);
+            try { M._test[{ entregas: 'entOlvidar', cobros: 'cobOlvidar', acuerdos: 'acuOlvidar' }[st]](); igual((await val({ slot, campo })).error, 'no se pudo leer', campo + ' con su almacén sin leer'); } finally { vuelve(); }
+            await (st === 'entregas' ? M._in.ent.leer(true) : CB().leer(true));
+          }
+          igual(zcOps().length, 0, 'se apuntó algo en una cola');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

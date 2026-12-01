@@ -7323,8 +7323,8 @@ ${TK_FUENTES}
   }
   // one agreement written over its record as it is now (the client's one of before, moved here on its first change, D-305), one at a time
   const acuNoMal = () => { if (acuMal) throw new Error('No se pudieron leer los acuerdos: recarga la página antes de cambiarlos.'); };   // never over what couldn't be read (lesson 94)
-  async function acuPoner(cli, id, fn) {
-    cobNoLocked(); if (MOVIL) throw new Error('los acuerdos se cambian en el ordenador');
+  async function acuPoner(cli, id, fn, movil) {
+    cobNoLocked(); if (MOVIL && !movil) throw new Error('los acuerdos se cambian en el ordenador');   // the iPhone's one change, its date to renegotiate, goes as its operation (acuRenegociar, D-508)
     await acuLeer(); acuNoMal();
     const c = CL.find(x => x.id === cli), leg = c && id === acuIdLegado(cli) ? acuerdosDe(cli, c).find(a => a.id === id && a.legado) : null;
     acuGen++; let out = null;
@@ -7684,7 +7684,7 @@ ${TK_FUENTES}
   // written over the record as it is now (a change from another tab while this one was being edited stays), one at a time
   async function entPoner(id, fn, movil) {
     if (locked) throw new Error('la mesa está abierta en otra pestaña: pulsa «Usar aquí»');
-    if (MOVIL && !movil) throw new Error('las entregas se cambian en el ordenador');   // the iPhone's one change, a delivery marked delivered, goes as its operation (entHecha, D-426)
+    if (MOVIL && !movil) throw new Error('las entregas se cambian en el ordenador');   // the iPhone's changes go as their operations: delivered (entHecha, D-426), its deadline, eliminated and given back (entFecha, entEliminar, entDevolver, D-508)
     entGen++; let out = null;
     const pw = tx('entregas', 'readwrite', st => { const g = st.get(id); g.onsuccess = () => { const n = fn(g.result || null); if (n) { n.at = cobAt(g.result && g.result.at); st.put(n, id); out = n; } }; });
     entPend = entPend.then(() => pw).catch(() => {}); await pw;
@@ -9496,6 +9496,79 @@ ${TK_FUENTES}
     catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
     return hubo ? { ok: true, avisos: [] } : { error: 'no existe' };
   }
+  // ---------- lot 3b of «Deslizar en el iPhone» (D-508): what else the iPhone changes of a delivery, an invoice and an agreement, each an
+  // operation of its own queue (mesa-movil-ops7, never seen by an older Mesa). The rules are here, never in movil.js; each one over its
+  // record as it is when written; a reading that failed is «no se pudo leer», never «no existe» (lesson 94)
+  async function entDe(id) {   // a delivery as it is now: {r} (null if gone; lapida, its tombstone) or {error}
+    try { await entLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }
+    if (entMal) return { error: 'no se pudo leer' };
+    const r = ENT && ENT.get(id); return { r: r && !r.borrado ? r : null, lapida: !!(r && r.borrado) };
+  }
+  const entNo = () => ({ error: locked ? 'sin turno' : 'no se pudo guardar' });
+  // its deadline: a day, never empty (as «Fecha límite» on the Mac, entregas.js)
+  async function entFechaVisto(op) { const { r, error } = await entDe(op.slot); if (error) return { error }; return r ? { v: { fecha: r.fecha } } : { error: 'no existe' }; }
+  async function entFechaOperar(op) {
+    const v = cobDia(op.valor && op.valor.fecha); if (!v) return { error: 'fecha no válida' };
+    let hubo = false;
+    try { await entPoner(op.slot, r => { if (!r || r.borrado) return null; hubo = true; return r.fecha === v ? null : entLimpia({ ...r, fecha: v }); }, true); }
+    catch (e) { return entNo(); }
+    return hubo ? { ok: true, avisos: [] } : { error: 'no existe' };
+  }
+  // eliminated, as «Borrar entrega» on the Mac (its tombstone); gone already: done, as a task (D-388)
+  async function entEliminarVisto(op) { const { r, error } = await entDe(op.slot); if (error) return { error }; return { v: r ? { existe: true } : null }; }
+  async function entEliminarOperar(op) {
+    let hubo = false;
+    try { await entPoner(op.slot, r => { if (!r || r.borrado) return null; hubo = true; return { id: op.slot, cliente: r.cliente, borrado: true }; }, true); }
+    catch (e) { return entNo(); }
+    return hubo ? { ok: true, avisos: [] } : { ok: true, ya: true, avisos: [] };
+  }
+  // its «Deshacer»: the record as it was (text, in the operation), only over its tombstone: never over a later change of the Mac, and a
+  // record the Mac never had isn't made (O6)
+  async function entDevolverVisto(op) { const { r, error } = await entDe(op.slot); if (error) return { error }; return { v: { existe: !!r } }; }
+  async function entDevolverOperar(op) {
+    const rec = op.valor && op.valor.rec;
+    if (!rec || rec.id !== op.slot || !entValida({ ...rec, at: new Date().toISOString() }) || rec.borrado) return { error: 'nada que devolver' };
+    let hubo = false, ya = false;
+    try { await entPoner(op.slot, r => { if (r && !r.borrado) { ya = true; return null; } if (!r) return null; hubo = true; return entLimpia({ ...rec, cliente: r.cliente }); }, true); }
+    catch (e) { return entNo(); }
+    return hubo ? { ok: true, avisos: [] } : ya ? { ok: true, ya: true, avisos: [] } : { error: 'no existe' };
+  }
+  // an invoice's due day («Vence»): a day, never empty, and never before it was issued (cobVenceMal, the Mac's too); a stretch with no
+  // invoice is issued on the Mac
+  const cobVenceMal = (r, v) => !cobDia(v) ? 'fecha no válida' : r && cobDia(r.emitida) && v < r.emitida ? 'Vence antes de emitirse: no se cambia.' : '';
+  async function cobVenceVisto(op) {
+    try { await cobLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }
+    if (cobMal) return { error: 'no se pudo leer' };
+    const r = COB && COB.get(op.slot); return r && !r.borrado ? { v: { vence: cobDia(r.vence) || '' } } : { error: 'no existe' };
+  }
+  async function cobVenceOperar(op) {
+    const v = op.valor && op.valor.vence;
+    try {
+      await cobLeer(); const r = COB && COB.get(op.slot); if (!r || r.borrado) return { error: 'no existe' };
+      const mal = cobVenceMal(r, v); if (mal) return { error: mal };
+      if ((cobDia(r.vence) || '') === v) return { ok: true, ya: true, avisos: [] };
+      const n = await cobParche(op.slot, { vence: v }); return n ? { ok: true, avisos: [] } : { error: 'no existe' };
+    } catch (e) { return entNo(); }
+  }
+  // an agreement's date to renegotiate (D-288): a day, or '' («Hecho» and «Sin fecha»); the client's one of before (its id
+  // '<cliente>-a1', in its client's record) passes to 'acuerdos' on this first change, as on the Mac (acuPoner, D-305)
+  function acuCliDe(id) { const r0 = ACU && ACU.get(id); return r0 ? r0.cliente : ((CL.find(c => acuIdLegado(c.id) === id) || {}).id || ''); }
+  async function acuRenegociarVisto(op) {
+    try { await acuLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }
+    if (acuMal) return { error: 'no se pudo leer' };
+    const cli = acuCliDe(op.slot), a = cli ? acuerdosDe(cli).find(x => x.id === op.slot) : null;
+    return a ? { v: { renegociar: cobDia(a.renegociar) || '' } } : { error: 'no existe' };
+  }
+  async function acuRenegociarOperar(op) {
+    const v = op.valor && op.valor.renegociar; if (!(v === '' || cobDia(v))) return { error: 'fecha no válida' };
+    let hubo = false;
+    try {
+      await acuLeer(); if (acuMal) return { error: 'no se pudo leer' };
+      const cli = acuCliDe(op.slot); if (!cli) return { error: 'no existe' };
+      await acuPoner(cli, op.slot, r => { if (!r || r.borrado) return null; hubo = true; return (cobDia(r.renegociar) || '') === v ? null : { ...acuLimpio({ ...r, renegociar: v }), id: op.slot, cliente: cli }; }, true);
+    } catch (e) { return entNo(); }
+    return hubo ? { ok: true, avisos: [] } : { error: 'no existe' };
+  }
   // a session or a meeting made on the iPhone (D-425): sesiones.js's, with its id from the operation
   async function citaNuevaOperar(op) {
     if (!M.sesiones || !M.sesiones.movil || !M.sesiones.movil.crear) return { error: 'sin sesiones' };
@@ -9522,7 +9595,8 @@ ${TK_FUENTES}
     }
     return { ok: true, avisos: [txt] };
   }
-  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar], avisoTipo: [avisoVisto, avisoOperar], avisoAuto: [avisoVisto, avisoOperar], avisoCosa: [avisoVisto, avisoOperar] };   // D-474: the avisos
+  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar], avisoTipo: [avisoVisto, avisoOperar], avisoAuto: [avisoVisto, avisoOperar], avisoCosa: [avisoVisto, avisoOperar],   // D-474: the avisos
+    entFecha: [entFechaVisto, entFechaOperar], entEliminar: [entEliminarVisto, entEliminarOperar], entDevolver: [entDevolverVisto, entDevolverOperar], cobVence: [cobVenceVisto, cobVenceOperar], acuRenegociar: [acuRenegociarVisto, acuRenegociarOperar] };   // D-508
   async function valorAsync(op) {
     if (op && NUEVAS6[op.campo]) return NUEVAS6[op.campo][0](op);   // lot 6 (D-423 to D-426)
     if (op && op.campo === 'campEnt') return campEntVisto(op);   // a campaign's deliverable done or not (D-394)
@@ -9665,7 +9739,11 @@ ${TK_FUENTES}
     if (op.campo === 'cmpDato') return cmpDatoFinal(op.valor || {});
     if (op.campo === 'cobCobrada') return (op.valor && op.valor.cobrada) && a && a.v && a.v.cobrada ? a.v : { cobrada: (op.valor && op.valor.cobrada) || '' };   // D-424: paid on the Mac another day, already done
     if (op.campo === 'entHecha') return (op.valor && op.valor.entregada) && a && a.v && a.v.entregada ? a.v : { entregada: (op.valor && op.valor.entregada) || '' };   // D-426
-    if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar') return null;   // gone already: done (D-388, D-460)
+    if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar' || op.campo === 'entEliminar') return null;   // gone already: done (D-388, D-460, D-508)
+    if (op.campo === 'entDevolver') return { existe: true };   // given back on the Mac too (D-508)
+    if (op.campo === 'entFecha') return { fecha: (op.valor && op.valor.fecha) || '' };
+    if (op.campo === 'cobVence') return { vence: (op.valor && op.valor.vence) || '' };
+    if (op.campo === 'acuRenegociar') return { renegociar: (op.valor && op.valor.renegociar) || '' };
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';
     if (op.campo === 'sesNombre') return String(op.valor ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -11509,7 +11587,7 @@ ${TK_FUENTES}
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
     cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
-      orden: cobOrden, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
+      orden: cobOrden, venceMal: cobVenceMal, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
       dlgCliente: async (cid, tab) => { await loadClientPhotos(); return dlgEditClient(cid, tab); },   // «Editar cliente» of any client, in its tab (D-233)
       guardar: cobGuardar, parche: cobParche, pdfVolver: cobPdfVolver, borrar: cobBorrar, devolver: cobDevolver, pdfPoner: cobPdfPoner, pdfValido: cobPdfValido, pdfLibre: cobPdfLibre, nuevoId: cobId, cuotaGuardar, cuotaTxt, avisar: cobAvisar, MES: COB_MES,
       // the agreement (D-288): as kept, its stretches, its line, its save; an invoice's last month and whether one covers a month
@@ -11572,6 +11650,7 @@ ${TK_FUENTES}
     estBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); estGen++; await tx(['estilos', 'enviados'], 'readwrite', o => { o.estilos.clear(); o.enviados.clear(); }); EST = new Map(); ENV = new Map(); estAvisar(false); },   // the battery's: the styles and what went to the web (D-355, D-356)
     mesBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); mesGen++; await tx('meses', 'readwrite', st => st.clear()); MES = new Map(); mesAvisar(false); },   // the battery's months (D-238)
     acuOlvidar: () => { ACU = null; PAQ = null; },   // the battery: as if the agreements had never been read (AR3)
+    entOlvidar: () => { ENT = null; }, cobOlvidar: () => { COB = null; },   // the same for the deliveries and the invoices (ZC1)
     cobBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); cobGen++; acuGen++; await tx(['cobros', 'cfacturas', 'acuerdos', 'paquetes'], 'readwrite', o => { o.cobros.clear(); o.cfacturas.clear(); o.acuerdos.clear(); o.paquetes.clear(); }); COB = new Map(); ACU = new Map(); PAQ = new Map(); for (const c of CL) if (c.cuota || c.cuotaAt || c.acuerdo || c.acuerdoAt) await editarCliente(c.id, x => { delete x.cuota; delete x.cuotaAt; delete x.acuerdo; delete x.acuerdoAt; return x; }); await loadClients(); cobAvisar(false); },   // the battery's invoices, fees and agreements go (D-232, D-288)
     // the battery's clients as made: no service, day of deliveries nor link of metrics (D-289, D-290, D-292)
     camposBorrar: async ids => { for (const id of ids) { const c = CL.find(x => x.id === id); if (c && CAMPOS_CLI.some(([k, kAt]) => k in c || kAt in c)) await editarCliente(id, x => { CAMPOS_CLI.forEach(([k, kAt]) => { delete x[k]; delete x[kAt]; }); return x; }); } await loadClients(); },

@@ -502,7 +502,8 @@
     const k = inp.dataset.k, v = inp.value || '';
     if (v === (r[k] || '')) return;
     const n = { ...r, [k]: v };
-    if (n.emitida && n.vence && n.vence < n.emitida) { toast('Vence antes de emitirse: no se cambia.'); pintar(); return; }
+    const mal = n.vence ? C().venceMal(n, n.vence) : '';   // the core's rule, the iPhone's too (D-508): never due before issued, moving either
+    if (mal) { toast(mal); pintar(); return; }
     await guardar(r.id, { [k]: v });
   }
   async function nueva(btn) {

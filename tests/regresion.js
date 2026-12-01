@@ -32915,6 +32915,16 @@
     });
   });
 
+  prueba('YG4', 'Ninguna función de primer nivel de la Mesa está declarada dos veces en su archivo (M6-47: una «zOrden» nueva tapó en silencio la de ⌘Z): las dos declaraciones no dan error y gana la última', async () => {
+    const dobles = [];
+    for (const f of ['mesa.js', 'nube.js', 'personal.js', 'movil.js', 'web.js', 'calendario.js', 'libre.js', 'diseno.js', 'sesiones.js', 'campanas.js', 'avisos.js', 'escritura.js', 'historias.js', 'cobros.js', 'entrada.js', 'copia.js', 'controles.js', 'revisar.js', 'descargar.js', 'carpetas.js', 'entregas.js', 'informe.js', 'estilo.js', 'kits/motor.js']) {
+      const r = await fetch('../mesa/' + f, { cache: 'no-store' }); ok(r.ok, 'no se pudo leer ' + f);
+      const vistos = new Set();
+      for (const m of (await r.text()).matchAll(/^  (?:async )?function ([A-Za-z_$][\w$]*)\(/gm)) { if (vistos.has(m[1])) dobles.push(f + ': ' + m[1]); vistos.add(m[1]); }
+    }
+    igual(dobles, [], 'funciones declaradas dos veces');
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

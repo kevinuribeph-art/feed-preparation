@@ -69,6 +69,16 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   Vault solo su dirección y su llave) la despierta; `push-falso.ts`, solo en pruebas. Órdenes: `node tools/web.mjs avisos <p> [--si]`
   (la función y sus secretos, que se guardan en `.env` para no cambiarlos), `avisos-tarea <p> si|no [--si]` y `avisos-zernio <p>
   si|no [--si]` (el aviso automático en la cuenta de Zernio).
+- La guardia de LaLiga y lo que caduca (D-481 a D-483, esquema `mesa` 8): `servidor/funciones/guardia.ts` (sin JWT, su llave
+  `GUARDIA_LLAVE`), que la tarea `mesa-guardia` (cada 30 min, `servidor/guardia-tarea.sql`) despierta, mira en hayahora si se bloquean
+  el portal, la Mesa, su nube, el almacén R2 de Zernio o zernio.com (sus IP, resueltas en cada pasada) y lo que caduca
+  (`mesa.caducidades`); avisa al iPhone (`auto.laliga`, `auto.caduca`, por `mesa.avisos_cola`, que recoge `mesa_avisos_tic`), por
+  correo (el buzón de los códigos, 465) y en «Avisos» (actividad `laliga`, `laliga_fin`, `guardia_*`). Los hosts y las caducidades,
+  en `.claude/guardia.json` (fuera de git: el R2 de Zernio y las fechas no van al repo). Órdenes: `node tools/web.mjs guardia <p>
+  [ver|probar] [--si]`, `guardia-tarea <p> si|no [--si]` y `caducidades <p> [poner] [--si]`.
+- Las copias (D-484): `tools/huellas.mjs <.tar>…` comprueba un «Exportar todo»; `tools/copia-fuera.mjs` (restic, cifrado aquí antes
+  de salir) la copia fuera de casa, con lo que copia y adónde en `.claude/copia.json` (fuera de git) y su clave en `.env` (`COPIA_CLAVE`);
+  nunca `forget` ni `prune`.
 - `mesa.js` pesa unos 300 KB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.
 - El portal también en Fly.io (D-468), con su propia dirección (los fines de semana de partido bloquean las de Cloudflare): la app
@@ -154,6 +164,12 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   Sin red: `node tests/avisos-servidor.mjs --sin-red` (las órdenes, con un `.env` inventado) y `node tests/webpush.mjs` (el cifrado).
   Antes de cada PR que toque `servidor/mesa.sql`, `servidor/funciones/avisos.ts` o esas órdenes, entera en verde. La entrega de verdad, solo en
   el iPhone de Kevin con la Mesa publicada («Avisos» → «Probar aviso»).
+- La guardia y las caducidades (D-481, D-482), contra el proyecto de pruebas (nunca un correo de verdad: quedan en su tabla):
+  `node tests/guardia-servidor.mjs` (necesita `web.mjs mesa pruebas` y `guardia pruebas`); sin red, `--sin-red` (lo que lee de hayahora,
+  el SMTP con un servidor simulado en 127.0.0.1 y las órdenes con un `.env` inventado). Antes de cada PR que toque `servidor/mesa.sql`,
+  `servidor/funciones/guardia.ts`, `avisos.ts` o esas órdenes, entera en verde, con `avisos-servidor` y `mesa-servidor`. Un correo de
+  verdad, solo en el real con su OK (`guardia real probar --si`).
+- Las copias, sin red: `node tests/huellas.mjs` y `node tests/copia-fuera.mjs` (un restic inventado).
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
   protegidas de macOS (Escritorio, Documentos).
 - Datos de prueba: una exportación de la mesa (clic derecho en el símbolo → «Exportar…») o un tablero de prueba nuevo.
@@ -167,6 +183,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
 - La mesa nunca ve la clave: pide URLs firmadas a `tools/zernio.mjs` y sube las fotos con `MESA.startZernio`.
 - Las de los avisos (`AVISOS_PRUEBAS_…` y `AVISOS_REAL_…`: la pareja VAPID, la llave de la tarea y el secreto del aviso de Zernio) las crea
   una sola vez `tools/web.mjs avisos` y las añade al final de `.env` (nunca cambia ni quita una línea; decisión de Kevin del 30/11/2026).
+- La llave de la guardia (`GUARDIA_PRUEBAS_LLAVE`, `GUARDIA_REAL_LLAVE`) la crea igual, una vez, `tools/web.mjs guardia`; `COPIA_CLAVE` (la
+  del repositorio de las copias) la pone Kevin y la guarda también en su app Contraseñas: sin ella la copia no se puede leer.
 - Las de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_REAL_TOKEN`, `SUPABASE_PRUEBAS_*`, `SUPABASE_*`) y las del buzón de los códigos (`SMTP_*`) viven igual, solo en `.env`; las lee
   `tools/web.mjs`. Solo la clave «publishable» puede ir en una página (está hecha para eso, con los permisos por fila). Solo claves
   nuevas (`sb_publishable_…`, `sb_secret_…`): las heredadas (anon, service_role) están apagadas y revocadas (D-280); `tools/web.mjs` no

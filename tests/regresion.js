@@ -32938,7 +32938,7 @@
   // un deslizado con el dedo sobre la fila de ese envoltorio: lanzado (rápido) o soltado parado (despacio); devuelve si frenó la página
   const zaDesliza = (dz, ddx, ddy = 0, x0) => { const f = zaW(dz).firstElementChild, r = f.getBoundingClientRect(), x = x0 != null ? x0 : r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); let pre = null; for (let k = 1; k <= 4; k++) { const e = toqueMv(f, 'touchmove', x + ddx * k / 4, y + ddy * k / 4); if (pre === null) pre = e.defaultPrevented; } toqueMv(f, 'touchend', x + ddx, y + ddy); return pre; };
   const zaDespacio = async (dz, ddx) => { const f = zaW(dz).firstElementChild, r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) { await espera(40); toqueMv(f, 'touchmove', x + ddx * k / 4, y); } await espera(220); toqueMv(f, 'touchend', x + ddx, y); };
-  const zaToque = el => { ok(el, 'falta lo que se toca'); el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el.click(); };   // un toque de verdad: su pointerdown y después su click (lección 287)
+  const zaToque = el => { ok(el, 'falta lo que se toca'); el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); const a = W.document.activeElement; if (a && a !== W.document.body && a !== el && a.blur) a.blur(); el.click(); };   // un toque de verdad: su pointerdown, el foco que se va y después su click (lección 287)
   const zaAbre = async dz => { zaDesliza(dz, -150); await espera(60); ok(zaDx(dz) < 0, 'no se abrió la fila ' + dz); };
 
   prueba('ZA1', 'El motor de deslizar mueve también una fila hecha con fila() (D-500): sigue al dedo y se queda abierta del ancho de sus botones; de arriba abajo y desde el borde no se mueve; ni el toque que acaba un gesto ni el toque sobre la fila abierta abren su página, y sin deslizar la abre como antes; su línea de separación va a 84 px (la de una .fila), también entre una que se desliza y una que no; y una hoja que se abre cierra antes la fila abierta, para que su primer toque no se pierda', async () => {
@@ -32976,8 +32976,16 @@
         igual(zaDx('za1c'), 0, 'la hoja se abrió con la fila abierta');
         zaToque(W.document.querySelector('#movil .hoja [data-tn="no"]')); await espera(450);
         ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja se perdió');
-        // sin deslizar, un toque abre su página, como antes
-        zaToque(l.children[4]); await hasta(() => W.location.hash === `#pub/${key}/r1`, 3000, 'un toque ya no abre la fila');
+        // un gesto a medias cuando llega una hoja: al soltar, su fila no se queda abierta debajo (revisión en frío, F-8)
+        { const f = zaW('za1b').firstElementChild, r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2;
+          toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) toqueMv(f, 'touchmove', x - 150 * k / 4, y);
+          ok(zaDx('za1b') < -100, 'el gesto no movía la fila');
+          W.document.querySelector('#movil [data-a="tnuevo"]').click(); await hasta(() => W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja «Nuevo», con un gesto a medias');
+          toqueMv(f, 'touchend', x - 150, y); await espera(700);   // pasado también el freno del clic de ese gesto
+          igual(zaDx('za1b'), 0, 'un gesto acabado con una hoja encima dejó su fila abierta debajo');
+          zaToque(W.document.querySelector('#movil .hoja [data-tn="no"]')); await espera(450); ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en esa hoja se perdió'); }
+        // sin deslizar, un toque en una fila con su envoltorio abre su página, como antes (F-13)
+        zaToque(zaW('za1c').firstElementChild); await hasta(() => W.location.hash === `#pub/${key}/r4`, 3000, 'un toque ya no abre la fila');
       } finally { await C.fin(); }
     });
   });
@@ -32988,6 +32996,7 @@
     const key = await tableroMovil(); await sinTareas();
     await taSes('ss-za2a', { txt: 'Sesión ZA2', fecha: `${MES}-12`, hora: '10:00', fin: { fecha: `${MES}-12`, hora: '12:00' }, clientes: [CLIENTE], clase: 'foto' });
     await taSes('ss-za2b', { txt: 'Reunión ZA2', fecha: `${MES}-13`, hora: '18:00', clientes: [CLIENTE], clase: 'reunion' });
+    await taSes('ss-za2c', { txt: 'Mañana ZA2', fecha: `${MES}-11`, hora: '09:00', clientes: [CLIENTE], clase: 'video', visible: false });
     await M._in.idbPut('tareas', 'tkza2tarea00001', { id: 'tkza2tarea00001', tipo: 'tarea', txt: 'Tarea ZA2', fecha: `${MES}-12`, creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z' });
     await M.personal._p.cargarTK();
     try {
@@ -33008,13 +33017,15 @@
             // mirar no escribe: abrir y cerrar la fila, su hoja de fecha y su pregunta
             const esc = contarEscrituras();
             await zaAbre('ss-za2a'); igual(zaDx('ss-za2a'), -176, 'abierta del ancho de sus dos botones');
-            zaToque(zaW('ss-za2a').querySelector('[data-a="dzsesfecha"]'));
+            ok(zaW('ss-za2a').querySelector('.mv-dza').getAttribute('aria-hidden') === 'false' && [...zaW('ss-za2a').querySelectorAll('.mv-dzb')].every(b => b.tabIndex === 0), 'abierta, sus botones no se leen ni se alcanzan');
+            { const bF = zaW('ss-za2a').querySelector('[data-a="dzsesfecha"]'); bF.focus(); zaToque(bF); }   // con el foco en su botón, como en un navegador que lo da al pulsar
             let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
             igual(zaDx('ss-za2a'), 0, 'la hoja se abrió con la fila abierta');
             igual([h.querySelector('h2').textContent, h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia, h.querySelector('[data-rueda="h"]').getAttribute('aria-valuetext'), h.querySelector('[data-rueda="m"]').getAttribute('aria-valuetext'), (h.querySelector('[data-dur]') || {}).textContent, h.querySelector('[data-a2="sinfecha"]').disabled],
               ['Fecha y hora', 'Sesión ZA2', `${MES}-12`, '10', '00', 'Termina a las 12:00.', false], 'su hoja, con su dato');
             zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
             ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja («Cancelar») se perdió');
+            ok(!(W.document.activeElement && W.document.activeElement.classList.contains('mv-dzb')), 'al cerrarse la hoja, el foco volvió a un botón que ya no se ve (F-15)');
             await zaAbre('ss-za2a'); zaToque(zaW('ss-za2a').querySelector('[data-a="dzseselim"]'));
             h = await hojaCara('.mv-conf', 'su pregunta');
             igual([h.querySelector('h2').textContent, h.querySelector('.mv-conf-x').textContent], ['¿Eliminar «Sesión ZA2»?', 'Sesión del jue 12 nov · 10:00. Se quita también de la web de Cliente de prueba. No se puede deshacer.'], 'su pregunta, la de su página, con su web ya leída');
@@ -33027,7 +33038,9 @@
             zaToque(h.querySelector(`[data-dia="${MES}-20"]`)); ok(h.querySelector(`.sd.sel[data-dia="${MES}-20"]`), 'el día tocado no quedó elegido');
             C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
             igual([W.location.hash, json(ycColas()['mesa-movil-ops2'])], ['#tareas', json(['sesInicio'])], 'guardar salió de Tareas o no fue a su cola');
-            ok(zaW('ss-za2a').querySelector('.mv-gira') && /Vie 20 nov/.test(mvTxt(zaW('ss-za2a').querySelector('.tm'))), 'la fila no enseña su fecha nueva mientras se guarda: ' + mvTxt(zaW('ss-za2a').querySelector('.tm')));
+            const t2a = () => W.document.querySelector('#movil [data-a="tver"][data-id="ss-za2a"]').closest('.tarea');
+            ok(t2a().querySelector('.mv-gira') && /Vie 20 nov/.test(mvTxt(t2a().querySelector('.tm'))), 'la fila no enseña su fecha nueva mientras se guarda: ' + mvTxt(t2a().querySelector('.tm')));
+            ok(!zaW('ss-za2a'), 'mientras se guarda su fecha, la fila se sigue deslizando: sus botones abrirían la hoja con el dato de antes (F-2)');
             C.corte.demora = 0;
             await hasta(async () => { const r = await M._in.idbGet('tareas', 'ss-za2a'); return r.fecha === `${MES}-20` && r.hora === '10:00' && r.fin && r.fin.fecha === `${MES}-20` && r.fin.hora === '12:00' && /Guardado/.test(avisoCara()); }, 15000, 'su fecha nueva, con su fin movido');
             await hasta(() => zaW('ss-za2a') && !zaW('ss-za2a').querySelector('.mv-gira'), 6000, 'la fila, ya guardada');
@@ -33035,18 +33048,28 @@
             await zaAbre('ss-za2b'); zaToque(zaW('ss-za2b').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
             igual(h.querySelector('.mv-conf-x').textContent, 'Reunión del vie 13 nov · 18:00. No se puede deshacer.', 'una que su web no tiene');
             zaToque(h.querySelector('[data-a2="no"]')); await espera(450);
+            // una de mañana: «de mañana», no «del mañana» (revisión estética, E-1)
+            await zaAbre('ss-za2c'); zaToque(zaW('ss-za2c').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+            igual(h.querySelector('.mv-conf-x').textContent, 'Sesión de mañana · 09:00. No se puede deshacer.', 'la de mañana');
+            zaToque(h.querySelector('[data-a2="no"]')); await espera(450);
             // «Eliminar»: la fila sale, Tareas se queda, su cola, lo que pasó y sin «Deshacer»
             sinAviso(); await zaAbre('ss-za2a'); zaToque(zaW('ss-za2a').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
             igual(h.querySelector('.mv-conf-x').textContent, 'Sesión del vie 20 nov · 10:00. Se quita también de la web de Cliente de prueba. No se puede deshacer.', 'su fecha nueva en la pregunta');
+            // con la pregunta abierta llega algo de la nube (un repintado que espera): la fila sale igual, sin volver entera a mitad (F-5)
+            const nodo2 = zaW('ss-za2a');
+            await M._in.idbPut('tareas', 'tkza2tarea00001', { id: 'tkza2tarea00001', tipo: 'tarea', txt: 'Tarea ZA2 cambiada', fecha: `${MES}-12`, creada: '2026-11-01T09:00:00.000Z', at: '2026-11-02T09:00:00.000Z' });
+            await M.personal._p.cargarTK(); await M.movil.releer();
+            ok(!/cambiada/.test(mvTxt(zaW('tkza2tarea00001'))), 'el repintado no esperó a la pregunta');
             C.corte.demora = 400; zaToque(h.querySelector('[data-a2="si"]')); await espera(60);
-            ok(zaW('ss-za2a').classList.contains('dz-sale') && W.location.hash === '#tareas', 'la fila no sale o se salió de Tareas: ' + W.location.hash);
+            ok(zaW('ss-za2a') === nodo2 && nodo2.classList.contains('dz-sale') && W.location.hash === '#tareas', 'la fila no sale (o se repintó a mitad de salir) o se salió de Tareas: ' + W.location.hash);
             await hasta(() => json(ycColas()['mesa-movil-ops5']) === json(['citaEliminar']), 3000, 'su operación, en su cola');
             await hasta(() => !zaW('ss-za2a'), 3000, 'que la fila ya no esté');
             C.corte.demora = 0;
             await hasta(() => /Sesión eliminada/.test(avisoCara()), 15000, '«Sesión eliminada»');
             igual([avisoCara(), W.location.hash], ['Sesión eliminada. Se quitó de la web de Cliente de prueba.', '#tareas'], 'el aviso (sin «Deshacer») y dónde se queda');
             ok(!(await M._in.idbGet('tareas', 'ss-za2a')) && !sv.db.sesiones.some(x => x.id === 'ss-za2a') && (await M._in.idbGet('tareas', 'ss-za2b')), 'sigue en la Mesa o en su web, o se fue la otra');
-          } finally { await C.fin(); }
+            await hasta(() => zaW('tkza2tarea00001') && /Tarea ZA2 cambiada/.test(mvTxt(zaW('tkza2tarea00001'))), 6000, 'lo que llegó con la pregunta abierta, ya pintado');
+          } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
         });
       });
     } finally { await sinTareas(); }
@@ -33070,7 +33093,8 @@
           igual([h.querySelector('.ex').textContent, !!h.querySelector('.sd.sel'), h.querySelector('[data-a2="sinfecha"]').disabled, zaDx(s3.id)], ['Sin día za3esp', false, true, 0], 'la hoja de una sin día');
           zaToque(h.querySelector('[data-dia="2026-11-25"]')); ok(h.querySelector('.sd.sel[data-dia="2026-11-25"]'), 'el primer toque en la hoja se perdió');
           C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
-          const f3 = zaW(s3.id).firstElementChild;
+          const f3 = W.document.querySelector(`#movil button.fila[data-ir="ses/${s3.id}"]`);
+          ok(!zaW(s3.id), 'mientras se guarda su fecha, la cita se sigue deslizando (F-2)');
           ok(W.location.hash === '#esp/' + e.id && f3.querySelector('.mv-gira') && !f3.querySelector('.chev') && /Sesión · mié 25 nov/.test(mvTxt(f3.querySelector('.t2'))), 'se salió de su página o la fila no dice su día nuevo: ' + W.location.hash + ' · ' + mvTxt(f3));
           C.corte.demora = 0;
           await hasta(async () => (await M._in.idbGet('tareas', s3.id)).fecha === '2026-11-25' && /Guardado/.test(avisoCara()), 15000, 'su día nuevo');
@@ -33084,7 +33108,7 @@
           await hasta(async () => !(await M._in.idbGet('tareas', s1.id)) && /Sesión eliminada/.test(avisoCara()), 15000, 'eliminarla');
           await hasta(() => !zaW(s1.id) && zaW(s2.id) && zaW(s3.id), 6000, 'su agenda sin ella');
           igual(W.location.hash, '#esp/' + e.id, 'se salió de su página');
-        } finally { await C.fin(); }
+        } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
       });
     } finally { await sinTareas(); }
   });
@@ -33107,10 +33131,18 @@
           igual([h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia], ['Sesión ZA4', '2026-11-12'], 'su hoja');
           zaToque(h.querySelector('[data-dia="2026-11-20"]'));
           C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
-          const fa = zaW('ss-za4a').firstElementChild;
-          ok(W.location.hash === '#cli/' + CLIENTE && fa.querySelector('.mv-gira') && fa.querySelector('.hr').textContent === '20 nov', 'se salió de su página o la fila no dice su día nuevo: ' + mvTxt(fa));
+          const fA = () => W.document.querySelector('#movil button.fila[data-ir="ses/ss-za4a"]');
+          ok(W.location.hash === '#cli/' + CLIENTE && !zaW('ss-za4a') && fA().querySelector('.mv-gira') && fA().querySelector('.hr').textContent === '20 nov', 'se salió de su página, la fila no dice su día nuevo o se sigue deslizando: ' + mvTxt(fA()));
           C.corte.demora = 0;
           await hasta(async () => (await M._in.idbGet('tareas', 'ss-za4a')).fecha === '2026-11-20' && /Guardado/.test(avisoCara()), 15000, 'su día nuevo');
+          await hasta(() => zaW('ss-za4a') && !zaW('ss-za4a').querySelector('.mv-gira'), 6000, 'la fila, ya guardada, otra vez deslizable');
+          // «Sin fecha» desde su fila: mientras se guarda, sin día y sin hora (su hora, sola, saltaría al releer: F-9)
+          await zaAbre('ss-za4a'); zaToque(zaW('ss-za4a').querySelector('[data-a="dzsesfecha"]')); h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+          C.corte.demora = 400; zaToque(h.querySelector('[data-a2="sinfecha"]')); await espera(120);
+          ok(fA().querySelector('.hr').textContent === 'Sin fecha' && !/\d\d:\d\d/.test(mvTxt(fA().querySelector('.t2'))), 'mientras se guarda «Sin fecha», la fila enseña un día o su hora sola: ' + mvTxt(fA()));
+          C.corte.demora = 0;
+          await hasta(async () => !(await M._in.idbGet('tareas', 'ss-za4a')).fecha && /Guardado/.test(avisoCara()), 15000, 'sin fecha, guardado');
+          await hasta(() => zaW('ss-za4a') && !zaW('ss-za4a').querySelector('.mv-gira'), 6000, 'la fila sin fecha, ya guardada');
           // sin red, con una fila que quedó abierta: lo dice y no abre nada
           await zaAbre('ss-za4b'); sinAviso();
           W.dispatchEvent(new W.Event('offline')); await espera(200);
@@ -33126,7 +33158,7 @@
           await hasta(async () => !(await M._in.idbGet('tareas', 'ss-za4b')) && /Reunión eliminada/.test(avisoCara()), 15000, 'eliminarla');
           await hasta(() => !zaW('ss-za4b') && zaW('ss-za4a'), 6000, 'sus sesiones sin ella');
           igual(W.location.hash, '#cli/' + CLIENTE, 'se salió de su página');
-        } finally { W.dispatchEvent(new W.Event('online')); await C.fin(); }
+        } finally { W.dispatchEvent(new W.Event('online')); W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
       });
     } finally { await sinTareas(); }
   });
@@ -33147,21 +33179,30 @@
         igual([...zaW(k('r1')).querySelectorAll('.mv-dzb')].map(b => b.getBoundingClientRect().width), [0, 0], 'cerrada, sus botones ocultos miden algo (una diana de menos de 44 px)');
         const col = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
         igual(W.getComputedStyle(zaW(k('r1')).querySelector('[data-a="dzpubcanc"]')).backgroundColor, col('--acc'), '«Cancelar» no va en terracota');
+        ok(zaW(k('r1')).querySelector('[data-a="dzpubcanc"] svg circle') && !zaW(k('r1')).querySelector('[data-a="dzpubfecha"] svg circle'), '«Cancelar» lleva el aspa suelta (se lee como «cerrar» y se ve más pequeña que el calendario de al lado)');
         zaToque(zaW(k('r1')).firstElementChild); await hasta(() => W.location.hash === `#pub/${key}/r1`, 3000, 'un toque ya no abre la publicación');
         await irMovil(lista, `#movil .mv-dzw[data-dz="${k('r4')}"]`);
+        // mirar no escribe: abrir y cerrar la fila y su pregunta
+        const esc = contarEscrituras();
+        await zaAbre(k('r1')); zaToque(zaW(k('r1')).querySelector('[data-a="dzpubcanc"]')); { const hq = await hojaCara('.mv-conf', 'su pregunta'); zaToque(hq.querySelector('[data-a2="cancelar"]')); await espera(450); }
+        igual([esc.total, JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]').length], [0, 0], 'mirar escribió: ' + esc.de.join(', '));
         // «Fecha» de una Programada
+        const hr0 = zaW(k('r4')).querySelector('.hr').getBoundingClientRect().right;
         await zaAbre(k('r4')); igual(zaDx(k('r4')), -176, 'abierta del ancho de sus dos botones');
         zaToque(zaW(k('r4')).querySelector('[data-a="dzpubfecha"]'));
         let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
         igual([h.querySelector('h2').textContent, h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia, h.querySelector('[aria-label="Mes anterior"]').disabled, /Ya está programada en Instagram/.test(mvTxt(h.querySelector('.aviso'))), zaDx(k('r4'))],
           ['Fecha y hora', 'Reel 1.4 · Reel', `${MES}-06`, true, true, 0], 'su hoja, la de su página, con los días de su tablero y la fila cerrada');
         zaToque(h.querySelector(`[data-dia="${MES}-10"]`)); ok(h.querySelector(`.sd.sel[data-dia="${MES}-10"]`), 'el primer toque en la hoja se perdió');
+        zaToque(h.querySelector('[data-a2="sinhora"]')); ok(h.querySelector('[data-a2="ponhora"]'), '«Sin hora» no quitó las ruedas');   // otro día y sin hora: lo nuevo no es lo de antes (F-4)
         C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
-        const f4 = zaW(k('r4')).firstElementChild;
-        ok(W.location.hash === lista && f4.querySelector('.mv-gira') && !f4.querySelector('.chev') && f4.querySelector('.hr').textContent === '12:00', 'guardar salió de la lista o la fila no lleva su aro: ' + W.location.hash);
+        const f4 = W.document.querySelector(`#movil button.fila[data-ir="pub/${key}/r4"]`);
+        ok(W.location.hash === lista && f4.querySelector('.mv-gira') && !f4.querySelector('.chev') && f4.querySelector('.hr').textContent === 'Sin hora', 'guardar salió de la lista o la fila no dice lo nuevo con su aro: ' + W.location.hash + ' · ' + mvTxt(f4));
+        ok(!zaW(k('r4')), 'mientras se guarda, la fila se sigue deslizando: sus botones abrirían la hoja con el dato de antes (F-2)');
         igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]').map(o => o.campo), ['fecha'], 'su operación');
+        ok(hr0 > 0 && Math.abs(f4.querySelector('.hr').getBoundingClientRect().right - hr0) < 0.5, 'la hora se mueve al cambiar su flecha por el aro: ' + hr0 + ' → ' + f4.querySelector('.hr').getBoundingClientRect().right);
         C.corte.demora = 0;
-        await hasta(async () => String((await zaSlot(key, 'r4')).date).slice(0, 10) === `${MES}-10`, 15000, 'su fecha nueva');
+        await hasta(async () => String((await zaSlot(key, 'r4')).date) === `${MES}-10`, 15000, 'su fecha nueva, sin hora');
         await hasta(() => zaW(k('r4')) && !zaW(k('r4')).querySelector('.mv-gira') && zaW(k('r4')).querySelector('.chev'), 6000, 'la fila, ya guardada');
         // «Cancelar» de esa Programada (un reel): directa su pregunta, con su línea; «No, dejarla» no escribe
         sinAviso(); await zaAbre(k('r4')); zaToque(zaW(k('r4')).querySelector('[data-a="dzpubcanc"]'));
@@ -33170,7 +33211,7 @@
         igual([h.querySelector('h2').textContent, !!h.querySelector('.estado-op'), h.querySelector('[data-mot]').placeholder, (h.querySelector('.mv-conf-z') || {}).textContent, zaDx(k('r4'))],
           [`¿Cancelar «${n4}»?`, false, 'Motivo (opcional)', 'Está programada en Edits: cancelarla aquí no la quita de allí.', 0], 'su pregunta, la de D-461, sin el paso de «Estado»');
         igual([...h.querySelectorAll('.botones button')].map(x => [x.textContent, x.className]), [['Sí, cancelar', 'btn pri'], ['No, dejarla', 'btn sua']], 'sus botones');
-        ok(/^[A-ZÁÉÍÓÚ][a-záéíóú]{2} 10 nov/.test(h.querySelector('.mv-conf-x').textContent) && W.document.activeElement !== h.querySelector('[data-mot]'), 'su fecha, o abre el teclado sin tocar el motivo: ' + h.querySelector('.mv-conf-x').textContent);
+        ok(/^[A-ZÁÉÍÓÚ][a-záéíóú]{2} 10 nov$/.test(h.querySelector('.mv-conf-x').textContent) && W.document.activeElement !== h.querySelector('[data-mot]'), 'su fecha, o abre el teclado sin tocar el motivo: ' + h.querySelector('.mv-conf-x').textContent);
         zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
         ok(!W.document.querySelector('#movil .hoja.on') && !JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]').length, '«No, dejarla» no la cerró o apuntó algo');
         // cancelar una sin programar, con su motivo: la fila se queda en la lista, ya cancelada
@@ -33216,6 +33257,7 @@
     const key = await tableroMovil(); await sinTareas();
     await taSes('ss-za7a', { txt: 'Sesión ZA7', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
     await taSes('ss-za7b', { txt: 'Otra ZA7', fecha: `${MES}-13`, hora: '11:00', clientes: [CLIENTE], clase: 'video' });
+    await M._in.idbPut('tareas', 'ss-za7c', { id: 'ss-za7c', tipo: 'sesion', txt: 'Hecha hoy ZA7', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-02T08:00:00.000Z', clientes: [CLIENTE], fecha: `${MES}-02`, hora: '08:00', hecha: '2026-11-02T08:00:00.000Z', sesion: { clase: 'foto', visible: false, plantilla: 1, apartados: [] } });
     await M.personal._p.cargarTK();
     try {
       await enMovilPagina(async () => {
@@ -33224,6 +33266,10 @@
           relojEn('2026-11-02T10:00:00+01:00'); await M.movil.releer();
           await irMovil('#tareas', '#movil .mv-dzw[data-dz="ss-za7a"]');
           const SM = M.sesiones.movil, vista0 = SM.vista, nHojas = () => W.document.querySelectorAll('#movil .hoja').length;
+          // una sesión hecha hoy, en «Hechas hoy · N»: también se desliza (D-501)
+          clicCara('#movil [data-a="hhoy"]'); await hasta(() => zaW('ss-za7c'), 3000, 'la sesión hecha hoy, en «Hechas hoy»');
+          igual(zaBotones('ss-za7c'), zaDos, 'los botones de una sesión hecha hoy');
+          let nV = 0;
           try {
             // no se pudo leer
             SM.vista = async () => { throw new Error('roto'); };
@@ -33232,14 +33278,24 @@
             sinAviso(); await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzseselim"]')); await espera(300);
             igual([nHojas(), avisoCara()], [0, 'No se pudo leer la sesión.'], 'una lectura fallida abrió su pregunta o no lo dijo');
             // cambiar de pantalla mientras lee: nada
-            SM.vista = async id => { await espera(300); return vista0(id); };
-            await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]')); await espera(40);
+            SM.vista = async id => { nV++; await espera(300); return vista0(id); };
+            await zaAbre('ss-za7a'); { const bL = zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]'); zaToque(bL); await espera(40);
+              igual([zaDx('ss-za7a'), bL.getAttribute('aria-busy'), nHojas()], [-176, 'true', 0], 'mientras lee, su fila se cerró o su botón no dice que está ocupado (el toque parece perdido)'); }
             await irMovil('#clientes', '#movil .titulo'); await espera(500);
             igual(nHojas(), 0, 'abrió su hoja en otra pantalla');
             await irMovil('#tareas', '#movil .mv-dzw[data-dz="ss-za7a"]');
-            // un doble toque: una sola hoja
-            await zaAbre('ss-za7a'); { const b = zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]'); zaToque(b); b.click(); }
-            await hojaCara('.selcal', 'su hoja'); await espera(500); igual(nHojas(), 1, 'un doble toque abrió dos hojas');
+            // cerrar la fila mientras lee (tocar fuera es «no»): nada, y su botón no se queda ocupado
+            await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]')); await espera(40);
+            zaToque(W.document.querySelector('#movil .titulo h1')); await espera(700);
+            igual([nHojas(), zaDx('ss-za7a'), !!zaW('ss-za7a').querySelector('[aria-busy]')], [0, 0, false], 'cerrar la fila mientras lee abrió su hoja o dejó su botón ocupado');
+            // un doble toque, el segundo sobre lo que haya bajo el dedo: una sola lectura, una sola hoja, y sin irse a su página (F-1, F-3)
+            await zaAbre('ss-za7a'); await espera(450); nV = 0; aLaVista();
+            { const b = zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+              zaToque(b); await espera(40);
+              const bajo = W.document.elementFromPoint(x, y); ok(bajo && bajo.closest('.mv-dzb') === b, 'bajo el dedo ya no está su botón: el segundo toque caería en la fila (' + (bajo && (bajo.className || bajo.tagName)) + ')');
+              zaToque(bajo.closest('.mv-dzb')); }
+            const h1 = await hojaCara('.selcal', 'su hoja'); await espera(500);
+            igual([nV, nHojas(), W.document.querySelector('#movil .hoja') === h1, W.location.hash], [1, 1, true, '#tareas'], 'un doble toque leyó dos veces, abrió dos hojas o se fue a su página');
             zaToque(W.document.querySelector('#movil .hoja [data-a2="cancelar"]')); await espera(450);
           } finally { SM.vista = vista0; }
           // ya no está: se quitó en otro aparato
@@ -33257,8 +33313,14 @@
             sinAviso(); await zaAbre(k1); zaToque(zaW(k1).querySelector('[data-a="dzpubfecha"]')); await espera(300);
             igual([nHojas(), avisoCara()], [0, 'No se pudo abrir este mes.'], '«Fecha» sin los días de su tablero');
           } finally { MV0.estadosPosibles = e0; MV0.dias = d0; }
+          // una publicación que se quitó en otro aparato y la lista aún no se releyó: lo dice y su fila se va (F-10)
+          { const k2 = key + '|r2', vivo = M._in.S; ok(vivo && vivo.key === key && zaW(k2), 'sin su tablero abierto en el núcleo o sin su fila');
+            vivo.slots.splice(vivo.slots.findIndex(x => x.id === 'r2'), 1);
+            sinAviso(); await zaAbre(k2); zaToque(zaW(k2).querySelector('[data-a="dzpubcanc"]')); await espera(300);
+            igual([nHojas(), avisoCara()], [0, 'Ya no está: se quitó en otro aparato.'], 'una publicación que ya no está abrió su pregunta o no lo dijo');
+            await hasta(() => !zaW(k2) && !W.document.querySelector(`#movil [data-ir="pub/${key}/r2"]`) && zaW(k1), 6000, 'que su fila se vaya'); }
           igual(JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]').length + JSON.parse(W.localStorage.getItem('mesa-movil-ops2') || '[]').length + JSON.parse(W.localStorage.getItem('mesa-movil-ops5') || '[]').length, 0, 'algo se apuntó');
-        } finally { await C.fin(); }
+        } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
       });
     } finally { await sinTareas(); }
   });

@@ -56,7 +56,7 @@
     mac: '<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/>',
     movil: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     chispa: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
-    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', mas: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', xcirc: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>', mas: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     historias: '<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>',
     hijo: '<path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
     ojoNo: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
@@ -880,7 +880,7 @@
 #movil .mv-dzw.dz-sale{transition:height var(--d-m) var(--ease-m),opacity var(--d-m) var(--ease);pointer-events:none}
 #movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
 #movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
-#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active{filter:brightness(.9)}
+#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active,#movil .mv-dzb[aria-busy="true"]{filter:brightness(.9)}
 #movil .mv-dzb.elim{background:var(--acc);color:var(--on-acc)}   /* «Eliminar», en terracota: el rojo, solo para lo que va tarde (D-427) */
 #movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}:root[data-theme="dark"] #movil .mv-dzb.gris,#movil[data-theme="dark"] .mv-dzb.gris{background:var(--bg-3);color:var(--ink)}
 #movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw::before,#movil .mv-dzw+.mv-dzw::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
@@ -888,9 +888,10 @@
 /* a row made with fila() slides too (D-500): its wrapper says so (mv-dzf) and keeps its line where a .fila has it (84 px, not a task's 52) */
 #movil .mv-dzw>.fila{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
 #movil .mv-dzw.dz-mueve>.fila{transition:none}
-#movil .mv-dzw.dz-on>.fila:active{background:none}
+#movil .mv-dzw.dz-on>.fila:not(.mk-hoy):not(.mk-pasado):not(.mk-man):active{background:none}
 #movil .mv-dzw.mv-dzf+.mv-dzw.mv-dzf::before,#movil .mv-dzw.mv-dzf+.fila::before,#movil .fila+.mv-dzw.mv-dzf::before{content:'';position:absolute;left:84px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#movil .mv-dzw>.fila{transition:none}}
+#movil .fila>.mv-gira{margin:0 1px}   /* the ring (18 px) in its arrow's place (20 px): the hour beside it doesn't move while it is saved (D-503) */
 /* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
 #movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
 /* the avisos (D-474, D-475): the bell of Hoy, its screen, the row «Aviso» of each thing and its sheet; the boxes as a task's */
@@ -1361,7 +1362,8 @@
     const sec = (t, n, cuerpo, extra) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2>${extra || ''}</div>${cuerpo}</section>`;
     // each appointment slides (D-501): «Fecha» and «Eliminar»; while its new date is being saved, the row already says it (the core's span)
     const cita = k => { const i = sesIni(k), tr = i.op ? (i.fecha ? M.personal._p.tramo({ fecha: i.fecha, hora: i.hora }) : '') : k.tramo;
-      return dzSes(k.id, k.txt, fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: tr ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + tr) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha', gira: i.op })); };
+      const f = fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: tr ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + tr) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha', gira: i.op });
+      return i.op ? f : dzSes(k.id, k.txt, f); };
     const grupo = (t, l0) => { const l = l0.filter(k => !citaFuera(k.id)); return l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : ''; };
     const ag = v.agenda, nCitas = [...ag.proximas, ...ag.sinFecha, ...ag.pasadas].filter(k => !citaFuera(k.id)).length;   // one being eliminated, already gone (D-460)
     const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
@@ -1397,7 +1399,7 @@
     const ent = r => { const pe = enCurso(null, r.id, 'entHecha'), on = pe ? !!pe.valor.entregada : r.estado === 'entregada', que = r.que || 'Entrega sin título';
       const t2 = [r.cuanto ? esc(r.cuanto) : '', on ? `entregada el ${esc(corto((pe && pe.valor.entregada) || r.entregada))}` : r.estado === 'pasada' ? `<span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` : `antes del ${esc(corto(r.fecha))}`].filter(Boolean).join(' · ');
       return `<div class="tarea mv-enr${on ? ' hecha' : ''}${!on && r.estado === 'pasada' ? ' mk-pasado' : ''}"><button type="button" class="casilla" data-a="enthecha" data-id="${esc(r.id)}" role="checkbox" aria-checked="${on}" aria-label="${esc((on ? 'Entregada: ' : 'Marcar como entregada: ') + que)}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><span class="tx"${r.enlace ? ` data-a="enlace" data-u="${esc(r.enlace)}" role="button" tabindex="0"` : ''}><span class="tt">${esc(que)}${pe ? ' ' + GIRA : ''}</span><span class="tm">${t2}</span></span>${r.enlace ? `<button type="button" class="ib mv-enf" data-a="enlace" data-u="${esc(r.enlace)}" aria-label="${esc('Abrir el enlace: ' + que)}">${ic('fuera')}</button>` : ''}</div>`; };
-    const ses = t => { const i = sesIni(t); return dzSes(t.id, t.nombre, fila({ a: `data-ir="ses/${esc(t.id)}"`, t1: esc(t.nombre), t2: esc([t.tipo, i.hora].filter(Boolean).join(' · ')), hr: i.fecha ? corto(i.fecha) : 'Sin fecha', gira: i.op })); };   // slides too (D-501)
+    const ses = t => { const i = sesIni(t), f = fila({ a: `data-ir="ses/${esc(t.id)}"`, t1: esc(t.nombre), t2: esc([t.tipo, i.hora].filter(Boolean).join(' · ')), hr: i.fecha ? corto(i.fecha) : 'Sin fecha', gira: i.op }); return i.op ? f : dzSes(t.id, t.nombre, f); };   // slides too (D-501), but not while its date is being saved (D-503)
     const sec = (t, n, cuerpo) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2></div>${cuerpo}</section>`;
     const anio = m => m.slice(0, 4) === v.hoy.slice(0, 4) ? '' : ' ' + m.slice(0, 4);
     let html = top(volverMes()) + `<main class="main" id="contenido"><div class="titulo"><h1>${esc(v.nombre)}</h1><p>${esc(v.linea)}</p></div>${lineasHTML(lineasDe(v.client))}`;
@@ -1572,10 +1574,11 @@
   const pubOps = key => { const m = new Map(); for (const o of opsLeer()) if (o.estado === 'nueva' && o.key === key && (o.campo === 'fecha' || o.campo === 'estado')) { const x = m.get(o.slot) || {}; x[o.campo] = o; m.set(o.slot, x); } return m; };
   const pubVer = (p, e, o) => { const fop = (o && o.fecha) || null, eop = (o && o.estado) || null;
     return { fop, eop, fVer: fop ? { dia: fop.valor.dia, hora: fop.valor.hora || '' } : p.fecha, eVer: eop ? (eop.valor.v ? { k: eop.valor.v, txt: (X().ESTADOS.find(x => x[0] === eop.valor.v) || [eop.valor.v, eop.valor.v])[1] } : { k: e.k, txt: 'Según sus datos' }) : e }; };
+  const pubQuieta = p => p.publicada || p.tocaria || p.estado.k === 'cancelado';
   const cancelandose = (ops, p) => { const o = ops && ops.get(p.id); return !!(o && o.estado && (o.estado.valor || {}).v === 'cancelado'); };
   // una publicación deslizada (D-502): «Fecha» y «Cancelar», los de su página. Su clave lleva su tablero: en una colab las de los dos
   // clientes tienen el mismo id
-  const dzPub = (v, p, fila) => { const d = `data-k="${esc(v.key)}" data-id="${esc(p.id)}"`; return dzEnv(v.key + '|' + p.id, fila, dzB('dzpubfecha', 'gris', 'cal', 'Fecha', p.nombre, d) + dzB('dzpubcanc', 'elim', 'x', 'Cancelar', p.nombre, d), true); };
+  const dzPub = (v, p, fila) => { const d = `data-k="${esc(v.key)}" data-id="${esc(p.id)}"`; return dzEnv(v.key + '|' + p.id, fila, dzB('dzpubfecha', 'gris', 'cal', 'Fecha', p.nombre, d) + dzB('dzpubcanc', 'elim', 'xcirc', 'Cancelar', p.nombre, d), true); };
   function filaPost(v, p, ops) {
     const c = comentariosDe(p.id), n = c ? c.sinLeer : 0;
     const e = p.tocaria ? { k: 'publicado', txt: 'Publicado' } : p.estado;
@@ -1583,8 +1586,9 @@
     const extra = n ? ` · <span class="acc">${esc(plural(n, 'comentario', 'comentarios'))}</span>` : '';
     const tp = X().tipoPost({ type: p.tipo.k, photos: p.fotos }), ico = p.tipo.txt === 'Foto' ? '' : tp.ico;
     const f = fila({ a: `data-ir="pub/${esc(v.key)}/${esc(p.id)}"`, izq: `<span class="ft">${foto(p.portada, 60, p.recortes[0])}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`, t1: `<span class="mv-pt"><span class="mv-pn"><span class="mv-pnom">${esc(p.nombreMes ? p.nombreBase : p.nombre)}</span>${p.nombreMes ? `<span class="mv-pmes"> ${esc(p.nombreMes)}</span>` : ''}</span> ${ty(p.tipo)}</span>`, t2: `${venc && !n ? '<span class="roja">vencida</span> · ' : ''}${est(eVer)}${mkWeb(p)}${extra}`, hr: fop ? fVer.hora || 'Sin hora' : p.fecha.hora || (p.fecha.sinHora ? 'Sin hora' : ''), hrRoja: venc, gira: !!(fop || eop) });
-    // one already published or already cancelled (or being cancelled) doesn't slide: what its page lets do with it stays there
-    return p.publicada || p.tocaria || p.estado.k === 'cancelado' || cancelandose(ops, p) ? f : dzPub(v, p, f);
+    // one already published or already cancelled doesn't slide: what its page lets do with it stays there. Nor one being saved (its
+    // page turns the field off meanwhile): its buttons would open the sheet with the value from before (D-503)
+    return pubQuieta(p) || fop || eop ? f : dzPub(v, p, f);
   }
   function diaFila(v, d, n) {
     const r = relativo(d), hs = v.historias.filter(h => !h.cancelada && h.fecha.dia === d).length;
@@ -1689,7 +1693,7 @@
     const { fop, eop, fVer, eVer } = pubVer(p, e, pubOps(v.key).get(p.id));   // lo que se guarda de fondo, ya a la vista (D-271, punto 9)
     html += `<div class="grupo">
       <button type="button" class="campo" data-a="fecha"${p.publicada || offline || fop ? ' disabled' : ''}${fop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num${p.publicada ? ' dos' : ''}">${esc(campoFecha(fVer))}${p.publicada ? '<span class="por">Ya está publicada: no se mueve.</span>' : ''}</span>${fop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
-      ${p.publicada || p.tocaria || p.estado.k === 'cancelado' ? '' : filaAviso({ ref: `pub|${v.key}|${p.id}`, tipo: 'pub', nombre: p.nombre, fecha: fop ? (fop.valor.hora ? X().madridISO(fop.valor.dia, fop.valor.hora) : fop.valor.dia) : p.fecha.iso, fechaTxt: minus1(campoFecha(fVer)) })}
+      ${pubQuieta(p) ? '' : filaAviso({ ref: `pub|${v.key}|${p.id}`, tipo: 'pub', nombre: p.nombre, fecha: fop ? (fop.valor.hora ? X().madridISO(fop.valor.dia, fop.valor.hora) : fop.valor.dia) : p.fecha.iso, fechaTxt: minus1(campoFecha(fVer)) })}
       <button type="button" class="campo" data-a="estado"${offline || eop ? ' disabled' : ''}${eop ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${est(eVer)}</span>${eop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
     </div>`;
     if (offline) html += `<p class="solo-mac">${NO_RED} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
@@ -1786,7 +1790,7 @@
     const titulo = nota ? String(x.txt).split('\n')[0] : x.txt;
     const casilla = nota ? `<span class="nota-ic">${ic('nota')}</span>` : `<button type="button" class="casilla" data-a="hecha" data-id="${esc(x.id)}" role="checkbox" aria-checked="${!!x.hecha}" aria-label="${esc(x.hecha ? 'Hecha: ' + titulo : 'Marcar como hecha: ' + titulo)}"${sinRed() || hop ? ' disabled' : ''}${hop ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button>`;
     const fila = `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span><span class="tm">${meta.join('')}</span></span></div>`;
-    return dzFila(x, nota, titulo, fila);   // una tarea o una nota se desliza (D-388); una sesión o una reunión, también (D-501)
+    return iop ? fila : dzFila(x, nota, titulo, fila);   // una tarea o una nota se desliza (D-388); una sesión o una reunión, también (D-501), salvo mientras se guarda su fecha (D-503)
   }
   const NUEVA = { txt: '', fecha: '', cliente: '' };
   function nuevaHTML(nv) {   // nv: en Notas, una nota nueva (sin fecha ni el botón de nota)
@@ -1803,7 +1807,7 @@
   // abajo, la página, que no se toca); al soltar, se queda abierta si pasó de la mitad o se lanzó, y si no, vuelve; llegar al final
   // no elimina: siempre hay que pulsar. Se cierra al tocar fuera (ese toque no hace nada más), al abrir otra o al desplazar la página.
   // Con una fila abierta o un gesto en curso, lo que llega de la nube espera (como con una hoja) y un repintado la deja abierta
-  const DZ = { abierta: null, gesto: false, tragar: 0 }, DZ_B = 88;   // el ancho de cada botón
+  const DZ = { abierta: null, gesto: false, tragar: 0, sale: 0 }, DZ_B = 88;   // el ancho de cada botón; sale: filas saliendo (D-503)
   // un botón de una fila deslizada y su envoltorio (D-500): el mismo para una tarea, una nota y una fila hecha con fila(), que lleva
   // «mv-dzf» (su línea de separación va donde la de una .fila). La clave (data-dz) es única en cada pantalla
   const dzB = (a, cls, i, t, titulo, datos) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" ${datos} aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
@@ -1817,8 +1821,9 @@
   // la página de un esporádico y en la de un cliente de solo contenido, una fila() (dzSes)
   const dzSesB = (id, titulo) => dzB('dzsesfecha', 'gris', 'cal', 'Fecha', titulo, `data-id="${esc(id)}"`) + dzB('dzseselim', 'elim', 'basura', 'Eliminar', titulo, `data-id="${esc(id)}"`);
   const dzSes = (id, titulo, fila) => dzEnv(id, fila, dzSesB(id, titulo), true);
-  // su inicio mientras se guarda otro (sesInicio): el nuevo, ya a la vista en su fila; si solo se quitó el día, la hora se queda
-  const sesIni = k => { const o = enCurso(null, k.id, 'sesInicio'), v = (o && o.valor) || {}; return o ? { op: true, fecha: v.fecha || '', hora: 'hora' in v ? v.hora || '' : k.hora || '' } : { op: false, fecha: k.fecha || '', hora: k.hora || '' }; };
+  // su inicio mientras se guarda otro (sesInicio): el nuevo, ya a la vista en su fila (sin día, sin hora). Mientras se guarda, su fila
+  // no se desliza (como su página, que apaga el campo): sus botones abrirían la hoja con el dato de antes (D-503)
+  const sesIni = k => { const o = enCurso(null, k.id, 'sesInicio'), v = (o && o.valor) || {}; return o ? { op: true, fecha: v.fecha || '', hora: v.fecha ? v.hora || '' : '' } : { op: false, fecha: k.fecha || '', hora: k.hora || '' }; };
   const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
   const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); const a = w.querySelector(':scope > .mv-dza'); if (a) a.setAttribute('aria-hidden', x === 0 ? 'true' : 'false'); };
   function dzCerrar(ya) {
@@ -1864,7 +1869,7 @@
         const a = g0.m[0], b = g0.m[g0.m.length - 1], v = cancela || (e && e.timeStamp - b[0] > 150) ? 0 : (b[1] - a[1]) / Math.max(1, b[0] - a[0]);
         const x = parseFloat(w.style.getPropertyValue('--dx')) || 0, A = dzAncho(w);
         // lanzada (y no un amago) o pasada la mitad: abierta; si no, vuelve
-        if (!cancela && ((v < -0.4 && x < -24) || (v <= 0.4 && x < -A / 2))) dzAbrir(w); else { DZ.abierta = w; dzCerrar(); }
+        if (!cancela && !capas.querySelector('.hoja') && ((v < -0.4 && x < -24) || (v <= 0.4 && x < -A / 2))) dzAbrir(w); else { DZ.abierta = w; dzCerrar(); }   // with a sheet that came meanwhile, never open under it (D-503)
       };
       w.addEventListener('touchend', e => fin(e, false));
       w.addEventListener('touchcancel', () => fin(null, true));
@@ -1920,7 +1925,7 @@
   const PANT = { hoy: pantHoy, clientes: pantClientes, tareas: pantTareas, cli: pantCli, esp: pantEsp, cmp: pantCmp, mes: pantMes, pub: pantPub, cap: pantCaptions, his: pantHistoria, ses: r => C.pantSes(r), avisos: () => C.pantAvisos() };
   let pintando = 0, PEND_PINTAR = false;
   const esCampo = a => !!a && (/^(TEXTAREA|INPUT)$/.test(a.tagName) || a.isContentEditable);   // también el campo del ordenador (D-286)
-  const enUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && esCampo(a)) || !!raiz.querySelector('.hoja') || !!DZ.abierta || DZ.gesto; };   // también una fila abierta o deslizándose (D-388)
+  const enUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && esCampo(a)) || !!raiz.querySelector('.hoja') || !!DZ.abierta || DZ.gesto || DZ.sale > 0; };   // también una fila abierta, deslizándose (D-388) o saliendo (D-503: repintada a mitad, perdía su salida y volvía entera un momento)
   function pintarSiQuieto() { if (enUso()) { PEND_PINTAR = true; return; } pintar(); }   // un campo en uso no se rehace desde fuera (D-112)
   let ULT_P = '', ULT_A = '', ULT_B = '';
   async function pintar() {
@@ -2020,7 +2025,8 @@
         const pie = h.querySelector('.pie'); if (pie && pie._antes != null) { pie.innerHTML = pie._antes; pie._antes = null; delete pie.dataset.desc; } }, true);
     }
     if (o.permanente) { h.dataset.permanente = ''; velo.dataset.permanente = ''; }
-    const a0 = D.activeElement; h._antes = a0 && a0 !== D.body && raiz.contains(a0) && !capas.contains(a0) ? a0 : null;   // el foco vuelve aquí al cerrarla
+    const a00 = D.activeElement, a0 = a00 && a00.classList && a00.classList.contains('mv-dzb') ? a00.closest('.mv-dzw').querySelector('.fila, .tx[tabindex]') : a00;   // a swiped row's button hides with the sheet: the focus goes back to its row (D-503)
+    h._antes = a0 && a0 !== D.body && raiz.contains(a0) && !capas.contains(a0) ? a0 : null;   // el foco vuelve aquí al cerrarla
     h._velo = velo;   // una pregunta abierta se contesta también si la hoja se cierra de otro modo (atrás, Esc)
     capas.append(velo, h);
     const quieto = (el, si) => { if (!si) return; el.style.transition = 'none'; el.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = ''; })); };
@@ -2338,7 +2344,7 @@
   function hojaSesElim(v, alSi) {
     if (!v || v.falta || sinRed()) return;
     const reu = v.clase === 'Reunión', nop = enCurso(null, v.id, 'sesNombre'), nombre = nop ? nop.valor : v.nombre, iop = enCurso(null, v.id, 'sesInicio'), ini = iop ? iop.valor : { fecha: v.fecha, hora: v.hora };
-    const que = (reu ? 'Reunión' : 'Sesión') + (ini.fecha ? ' del ' + minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : ' sin fecha');
+    const que = (reu ? 'Reunión' : 'Sesión') + (ini.fecha ? (relativo(ini.fecha) ? ' de ' : ' del ') + minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : ' sin fecha');   // «de mañana», «del jue 12 nov» (D-503)
     const webTxt = l => (l && l.length ? `Se quita también de la web de ${X().listaY(l.map(nombreCli))}.` : '');
     const h = hoja(`<h2 class="mv-conf-t">¿Eliminar «${esc(nombre)}»?</h2><p class="ex mv-conf-x">${esc(que)}. <span data-ses-web>${esc(webTxt(SES_WEB.get(v.id)))}</span>${SES_WEB.get(v.id) && SES_WEB.get(v.id).length ? ' ' : ''}No se puede deshacer.</p><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Eliminar</button><button type="button" class="btn sua" data-a2="no">No, dejarla</button></div>`, { etiqueta: reu ? 'Eliminar reunión' : 'Eliminar sesión' });
     h.addEventListener('click', e => {
@@ -3089,7 +3095,7 @@
   }
   async function hojaFecha(p, v, sigue) {   // sigue(): from a swiped row (D-502), whether its screen is still the one it was tapped on
     if (p.publicada || p.tocaria === 'publicado') return aviso('Ya está publicada: no se mueve.');
-    await aqui();
+    await aqui().catch(() => null);
     const lim = MV().dias(v.key) || null;
     if (sigue && !sigue()) return;
     if (!lim) return aviso(NO_MES, { error: true });   // its board could not be read: said, and nothing opens (a sheet without its limits would let any day be picked)
@@ -3205,7 +3211,7 @@
   function dzSalir(w) {   // the row goes: out to the left and its height folds (D-388; apple-design); with less motion, it fades
     return new Promise(res => { if (DZ.abierta === w) DZ.abierta = null; if (!w || !w.isConnected) return res(); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; });
       w.style.height = w.offsetHeight + 'px'; w.classList.add('dz-sale'); if (!POCO.matches) dzPoner(w, -w.offsetWidth, false);
-      requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(res, POCO.matches ? 200 : 330); });
+      DZ.sale++; requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(() => { DZ.sale--; res(); }, POCO.matches ? 200 : 330); });
   }
   const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
@@ -3218,15 +3224,22 @@
     if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
   };
   // ---------- una sesión o una reunión deslizada (D-501): «Fecha» y «Eliminar» abren la hoja y la pregunta de su página ----------
-  // El botón cierra antes su fila (con ella abierta, el primer toque en la hoja solo la cerraría) y lee antes de abrir: nunca una hoja
-  // con datos a medias (su fin, «Sin fecha», su web). Si no se pudo leer o ya no está, lo dice y no abre nada; otro toque mientras
-  // lee no abre dos, y si entretanto se cambió de pantalla, tampoco. Sin red no se cambia, como en su página
-  let DZ_LEE = false;
-  async function dzAbre(fn) {
-    if (DZ_LEE) return; dzCerrar(true);
-    if (sinRed()) return aviso(NO_RED, { error: true });
-    DZ_LEE = true; const h0 = location.hash;
-    try { await fn(() => location.hash === h0 && !capas.querySelector('.hoja')); } finally { DZ_LEE = false; }
+  // El botón lee antes de abrir: nunca una hoja con datos a medias (su fin, «Sin fecha», su web). Mientras lee, su fila sigue abierta y
+  // el botón, pulsado (aria-busy): el toque no parece perdido (D-503); la hoja, al abrirse, cierra la fila (con ella abierta, el primer
+  // toque en la hoja solo la cerraría). Si no se pudo leer o ya no está, lo dice, no abre nada y la fila se cierra; otro toque mientras
+  // lee no abre dos; y si entretanto se cambió de pantalla o se cerró la fila (tocar fuera es «no»), tampoco. Sin red no se cambia,
+  // como en su página
+  let DZ_LEE = 0;   // cuándo empezó a leer (0: libre). Con tope: una lectura que no acabara no deja los botones muertos
+  async function dzAbre(b, fn) {
+    if (DZ_LEE && performance.now() - DZ_LEE < 5000) return;
+    if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    const w = b.closest('.mv-dzw'), clave = w ? w.dataset.dz : '', h0 = location.hash, t0 = DZ_LEE = performance.now();
+    // su fila, por su clave: un repintado entretanto dibuja otro nodo para la misma fila (y la deja abierta)
+    const hay = () => !!capas.querySelector('.hoja'), suya = () => !!DZ.abierta && DZ.abierta.dataset.dz === clave;
+    b.setAttribute('aria-busy', 'true');
+    try { await fn(() => location.hash === h0 && !hay() && suya()); }
+    catch (e) { aviso(errorTexto(), { error: true }); }
+    finally { if (DZ_LEE === t0) DZ_LEE = 0; b.removeAttribute('aria-busy'); if (location.hash === h0 && !hay() && suya()) dzCerrar(); }
   }
   async function sesLeida(id) {
     const r = await sesLee(id);
@@ -3235,23 +3248,29 @@
     return r.v;
   }
   const dzDe = clave => raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(clave)}"]`);
-  C.dzsesfecha = b => dzAbre(async sigue => { const v = await sesLeida(b.dataset.id); if (v && sigue()) hojaSesFecha(v); });
-  C.dzseselim = b => dzAbre(async sigue => {
+  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id); if (!v || !sigue()) return; if (sinRed()) return aviso(NO_RED, { error: true }); hojaSesFecha(v); });
+  C.dzseselim = b => dzAbre(b, async sigue => {
     const id = b.dataset.id;
     // what its web has, read again as when its page opens (D-460), waiting for it a moment at most: late, the question fills it in
     const web = M.web && M.web.enSuWeb ? Promise.race([M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null), new Promise(r => setTimeout(r, 1500))]) : null;
     const v = await sesLeida(id); if (!v) return;
     await web; if (!sigue()) return;
+    if (sinRed()) return aviso(NO_RED, { error: true });   // the connection went while reading: said, as its page (its button is off there)
     hojaSesElim(v, async op => { await dzSalir(dzDe(id)); guardar(op); });   // the row goes and folds, as a task's (D-388); the list stays
   });
   // ---------- una publicación deslizada (D-502): «Fecha» abre la hoja de su página y «Cancelar», directa, su pregunta (D-461) ----------
   // Su publicación sale de la vista del tablero que se está viendo (la lista del mes o el día del calendario); la comprobación de verdad
   // es la de su página y se hace aquí, al pulsar: si su tablero no se pudo leer, se dice y no se abre nada
   const pubDe = b => { const v = L.vista, p = v && v.key === b.dataset.k && v.key === RUTA.a ? v.posts.find(x => x.id === b.dataset.id) : null; return p ? { v, p } : null; };
-  C.dzpubfecha = b => dzAbre(async sigue => { const x = pubDe(b); if (x) await hojaFecha(x.p, x.v, sigue); });
-  C.dzpubcanc = b => dzAbre(async sigue => {
-    const x = pubDe(b); if (!x) return; const { v, p } = x;
-    await aqui();
+  async function pubLeida(b) {
+    const x = pubDe(b), B = x ? await aqui().catch(() => null) : null;
+    if (x && (!B || B.key !== x.v.key)) { aviso(NO_MES, { error: true }); return null; }
+    if (!x || !B.slots.some(s => s.id === x.p.id)) { aviso(ERR['no existe']); releer(); return null; }   // it was taken out on another device and this list had not been read again
+    return x;
+  }
+  C.dzpubfecha = b => dzAbre(b, async sigue => { const x = await pubLeida(b); if (x) await hojaFecha(x.p, x.v, sigue); });
+  C.dzpubcanc = b => dzAbre(b, async sigue => {
+    const x = await pubLeida(b); if (!x) return; const { v, p } = x;
     const c = MV().estadosPosibles(v.key, p.id).find(y => y.v === 'cancelado'), r = c ? await MV().valor({ key: v.key, slot: p.id, campo: 'estado' }).catch(() => null) : null;
     if (!sigue()) return;
     if (!c || !r || r.error) return aviso(NO_MES, { error: true });

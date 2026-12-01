@@ -19768,6 +19768,40 @@
     } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }
   });
 
+  prueba('YF1', 'La guardia de LaLiga en «Avisos» (D-483): un bloqueo que empieza o acaba, «no puedo mirar», «vuelvo a mirar», «3 h sin mirar» y un correo que no sale cuentan como avisos y salen con el servicio, lo que deja de funcionar, los operadores, la hora y lo que duró; nunca una IP, y lo que viene del servidor no es HTML', async () => {
+    await tablero([pub(1)]);
+    const A = M._in.nubeAlmacen, ahora = M._in.ahora(), iso = ms => new Date(ms).toISOString(), es = W.NubeNucleo.esAviso;
+    const desde = iso(ahora - 3 * 3600e3), fin = iso(ahora - 1800e3), hh = 'las ' + M._in.localTime(desde), ayer = iso(ahora - 30 * 3600e3);
+    const filas = [{ id: 9201, hora: desde, tipo: 'laliga', detalle: { servicio: 'portal', operadores: ['Operador A', 'Operador <b>B</b>'], desde } },
+      { id: 9202, hora: fin, tipo: 'laliga_fin', detalle: { servicio: 'portal', operadores: ['Operador A', 'Operador <b>B</b>'], desde, hasta: fin } },
+      { id: 9203, hora: desde, tipo: 'laliga', detalle: { servicio: 'r2', operadores: ['Operador A'], desde } },
+      { id: 9204, hora: fin, tipo: 'guardia_ciega', detalle: { desde, fuente: 'caida' } },
+      { id: 9206, hora: fin, tipo: 'guardia_parada', detalle: { ultima: desde } },
+      { id: 9207, hora: fin, tipo: 'laliga', detalle: { servicio: 'otro', operadores: [], desde: null } },
+      { id: 9208, hora: fin, tipo: 'guardia_vuelve', detalle: { desde: ayer } },
+      { id: 9209, hora: fin, tipo: 'guardia_correo', detalle: { paso: 'usuario o clave del buzón' } }];
+    ok(filas.every(es), 'el núcleo no los cuenta como avisos: ' + filas.filter(f => !es(f)).map(f => f.tipo).join(', '));
+    ok(!es({ tipo: 'guardia_pasada', detalle: {} }), 'cuenta como aviso lo que no lo es');
+    try {
+      await A.ponerAvisos(filas); await M.nube._releerAvisos();
+      M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
+      const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
+      ok(g && g.querySelectorAll('.nubeav').length === 8, 'los ocho avisos (los que caben): ' + (g ? g.querySelectorAll('.nubeav').length : 0));
+      ok(hh && /Bloqueo de LaLiga: el portal/.test(t) && t.includes('tus clientes no abren su web · Operador A y Operador <b>B</b> · desde ' + hh), 'empieza el del portal: ' + t.slice(0, 400));
+      ok(!g.querySelector('.pp-est b'), 'un operador se escribe como HTML');
+      ok(/Terminó el bloqueo: el portal/.test(t) && t.includes('Operador A y Operador <b>B</b> · duró 2 h 30 min'), 'termina, con lo que duró');
+      ok(t.includes('Bloqueo de LaLiga: el almacén de fotos de Zernio') && t.includes('no se pueden subir fotos a Zernio desde la Mesa · Operador A'), 'el de Zernio');
+      ok(t.includes('No puedo mirar los bloqueos de LaLiga') && t.includes('hayahora no contesta desde ' + hh), 'no puedo mirar');
+      ok(t.includes('La guardia de LaLiga lleva 3 h sin mirar') && t.includes('la última vez, a ' + hh), '3 h sin mirar');
+      ok(/Bloqueo de LaLiga: un servicio/.test(t), 'un servicio que no conoce');
+      ok(t.includes('No puedo mandarte los correos de la guardia') && t.includes('el buzón falla en «usuario o clave del buzón»'), 'un correo que no sale');
+      ok(t.includes('Vuelvo a mirar los bloqueos de LaLiga') && t.includes('estuve sin mirar desde el ' + M._in.fmtDate(M._in.localDay(ayer), true) + ' a las ' + M._in.localTime(ayer)), 'otro día: «desde el 29 nov a las 16:00»');
+      ok(!/\b\d{1,3}(\.\d{1,3}){3}\b/.test(t) && !/@/.test(t), 'una IP o un correo');
+      g.querySelector('[data-nube="visto"][data-id="9201"]').click();
+      await hasta(() => qa('.nubeav').length === 7, 3000, 'que «Visto» lo quite');
+    } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }
+  });
+
   prueba('NB8', 'Bajar y subir con un servidor de mentira (D-253, D-255): al abrir mira el turno sin pedirlo, lo reclama libre y baja por páginas, sin diario; un cambio de aquí sube tras la calma con su versión base y sale del diario; un 200 con «ok: false» no se da por guardado', async () => {
     await tablero([pub(1)]);
     const ubs = Array.from({ length: 7 }, (_, i) => 'ub-nb8' + i), llamadas = [];
@@ -32234,7 +32268,7 @@
         igual(mvTxt(W.document.querySelector('#movil header .top-r').parentNode.querySelector('[data-a="atras"]')), 'Hoy', '«‹ Hoy»');
         igual([...main.querySelectorAll('.sec-h h2')].map(mvTxt), ['Este iPhone', 'Al momento', 'A su hora', 'Antes de cada cosa'], 'sus apartados');
         const autos = [...main.querySelectorAll('[data-a="avauto"]')], tipos = [...main.querySelectorAll('[data-a="avtipo"]')];
-        igual(autos.map(x => [x.dataset.k, mvTxt(x)]), [['fallo', 'No se publicó o salió a medias Lo dice Zernio'], ['cliente', 'El cliente aprueba, pide cambios o comenta'], ['laliga', 'Bloqueo de LaLiga'], ['caduca', 'Algo caduca 14 y 3 días antes'], ['reel', 'Reel para publicar a mano'], ['resumen', 'Resumen de lo publicado hoy A las 21:00']], 'lo automático');
+        igual(autos.map(x => [x.dataset.k, mvTxt(x)]), [['fallo', 'No se publicó o salió a medias Lo dice Zernio'], ['cliente', 'El cliente aprueba, pide cambios o comenta'], ['laliga', 'Bloqueo de LaLiga Lo mira el servidor cada 30 min'], ['caduca', 'Algo caduca 14 y 3 días antes, y la copia del mes'], ['reel', 'Reel para publicar a mano'], ['resumen', 'Resumen de lo publicado hoy A las 21:00']], 'lo automático');
         igual(tipos.map(x => x.dataset.k), ['pub', 'his', 'ses', 'tar', 'ent', 'cmp', 'cob'], 'los tipos');
         ok([...autos, ...tipos].every(x => x.tagName === 'BUTTON' && x.getAttribute('role') === 'checkbox' && x.getAttribute('aria-checked') === 'false'), 'una casilla encendida de serie o que no es un button con role="checkbox"');
         igual([...main.querySelectorAll('[data-a="avcuando"]')].map(mvTxt), ['Publicaciones 1 h antes', 'Historias 1 h antes', 'Sesiones y reuniones El día antes, a las 18:00 · 30 min antes', 'Tareas 1 h antes · sin hora, a las 09:00', 'Entregas 1 día antes', 'Fechas de una campaña 1 día antes', 'Cobros 1 día antes de que venza'], 'cada tipo con su «cuándo»');

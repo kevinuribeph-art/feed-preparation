@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 7;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»)
+  v_archivo constant integer := 8;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -1477,14 +1477,29 @@ begin
   update mesa.avisos_aparatos x set probar = null where x.probar < now() - interval '15 minutes';
   update mesa.zernio_eventos z set avisado = now(), omitido = true where z.avisado is null and z.recibido < now() - interval '15 minutes';
 
+  -- La guardia de LaLiga (esquema 8): si lleva 3 h sin pasada, su aviso entra en la cola antes de leerla. En su propio bloque: un
+  -- fallo de la guardia nunca para los avisos (lección 257).
+  begin
+    perform mesa.guardia_vigilar(v_ahora);
+  exception when others then
+    raise warning 'guardia_vigilar: %', sqlerrm;   -- queda en el registro de Postgres; nunca rompe la pasada
+  end;
+
   select x.valor into v_l from mesa.avisos_lista x where x.id;
   v_tz := coalesce(v_l ->> 'tz', 'Europe/Madrid');
   v_loc := v_ahora at time zone v_tz;
   v_dia := to_char(v_loc, 'YYYY-MM-DD');
 
-  select coalesce(jsonb_agg(a order by (a ->> 't')::timestamptz, a ->> 'k'), '[]'::jsonb) into v_avisos
-    from jsonb_array_elements(coalesce(v_l -> 'avisos', '[]'::jsonb)) a
-   where (a ->> 't')::timestamptz > v_ahora - interval '15 minutes' and (a ->> 't')::timestamptz <= v_ahora;
+  -- Los de la lista y, con su tipo encendido en `auto` (`laliga`, `caduca`), los que puso el servidor (avisos_cola), en la misma
+  -- ventana y con la misma forma; los ya enviados salen por avisos_enviados como los demás.
+  select coalesce(jsonb_agg(y.a order by (y.a ->> 't')::timestamptz, y.a ->> 'k'), '[]'::jsonb) into v_avisos
+    from (select a from jsonb_array_elements(coalesce(v_l -> 'avisos', '[]'::jsonb)) a
+           where (a ->> 't')::timestamptz > v_ahora - interval '15 minutes' and (a ->> 't')::timestamptz <= v_ahora
+          union all
+          select jsonb_build_object('k', q.k, 't', q.t, 'tipo', q.tipo, 'titulo', q.titulo, 'cuerpo', coalesce(q.cuerpo, ''),
+                                    'abrir', 'hoy', 'urgente', q.urgente)
+            from mesa.avisos_cola q
+           where (v_l -> 'auto' ->> q.tipo) = 'true' and q.t > v_ahora - interval '15 minutes' and q.t <= v_ahora) y;
   select coalesce(jsonb_agg(e.k), '[]'::jsonb) into v_env
     from mesa.avisos_enviados e
    where e.k in (select a ->> 'k' from jsonb_array_elements(v_avisos) a) or e.k = 'resumen|' || v_dia;
@@ -1673,6 +1688,638 @@ grant execute on function public.mesa_avisos_aparato(text, text, text, text, tex
   public.mesa_avisos_clave(text, text), public.mesa_avisos_probar(text, text, text), public.mesa_zernio_eventos(text, text, bigint, integer)
   to authenticated;
 grant execute on function public.mesa_avisos_tic(timestamptz), public.mesa_avisos_hecho(jsonb), public.mesa_zernio_guardar(jsonb) to service_role;
+
+-- ───────────────────────── La guardia de LaLiga y las caducidades (esquema 8, lote 6 de «Mesa 6.0», D-481, D-482) ─────────────────────────
+-- Los fines de semana de partido, LaLiga hace que las operadoras bloqueen direcciones de Cloudflare: el portal, la Mesa, la nube
+-- (Supabase), el almacén de fotos de Zernio (R2) o zernio.com pueden dejar de abrir. La función `guardia`
+-- (servidor/funciones/guardia.ts) mira cada 30 minutos (la tarea de `tools/web.mjs guardia-tarea`) qué direcciones tiene cada uno y
+-- si hayahora.futbol las da por bloqueadas, y llama a `mesa_guardia_pasada` con lo que vio: el estado de cada servicio, sus
+-- operadoras y desde cuándo, nunca una IP. Aquí se decide qué cambió y qué se avisa, una sola vez cada cosa. El contrato, en
+-- .claude/rediseno/mesa-60/scripts/lote-6/contrato.md (fuera de git).
+--   guardia_config    una fila: si la tarea está puesta (`encendida`, la pone `guardia-tarea`), la última pasada y la última buena,
+--                     los fallos seguidos de la fuente, desde cuándo está ciega, el aviso de «3 h sin mirar» y el último resumen
+--   guardia_bloqueos  cada bloqueo de un servicio (como mucho uno abierto por servicio), con sus operadoras (las de todo el bloqueo)
+--   guardia_pasadas   cada pasada (30 días): la fuente y el estado de cada servicio, sin IP
+--   guardia_hechos    la clave `k` de cada cosa ya avisada (400 días): nada sale dos veces
+--   guardia_correos   los correos para Kevin hasta que salen (5 intentos y 24 h como mucho; 60 días). Los manda la función
+--   caducidades       lo que caduca (dominios, certificados, tokens…) y la copia del mes (`cada: mes`); la pone `tools/web.mjs
+--                     caducidades` desde un archivo fuera de git (el repo es público: aquí nunca un nombre ni una fecha reales)
+--   avisos_cola       lo que el servidor pone para el iPhone: lo manda la pasada de los avisos (`mesa_avisos_tic`) solo con
+--                     `auto.laliga` o `auto.caduca` encendido en la lista de la Mesa
+-- Al momento (iPhone y correo), solo el portal, la Mesa y la nube; el almacén de Zernio y zernio.com, solo en «Avisos» (la
+-- actividad) y en el resumen de los lunes. Las horas de las reglas (las 09:00, el lunes, el día) y de los textos, en hora de Madrid:
+-- la pasada llega en UTC. Solo `service_role` (la función, con la clave secreta) llama a `mesa_guardia_*`; Kevin lo ve en su
+-- actividad (`mesa_actividad`). `ahora` solo se fija en el proyecto de pruebas, con `mesa.guardia_pruebas` (la crea
+-- servidor/guardia-pruebas.sql, nunca este archivo; `tools/web.mjs guardia real` no sigue si el real la tiene).
+
+-- Las operadoras de un bloqueo (para su CHECK): como mucho 10, cada una de 1 a 40 letras.
+create or replace function mesa.guardia_operadores_ok(a text[]) returns boolean
+  language sql immutable set search_path = '' as $$
+  select a is not null and coalesce(cardinality(a), 0) <= 10
+     and not exists (select 1 from unnest(a) x where x is null or char_length(x) not between 1 and 40);
+$$;
+
+create table if not exists mesa.guardia_config (
+  id              boolean primary key default true check (id),
+  encendida       boolean not null default false,       -- la tarea de cada 30 min está puesta (guardia-tarea si / no)
+  encendida_desde timestamptz,
+  ultima          timestamptz,                          -- la `ahora` de la última pasada
+  ultima_ok       timestamptz,                          -- la de la última con la fuente leída
+  fallos          integer not null default 0 check (fallos >= 0),   -- pasadas seguidas sin poder leer la fuente
+  primer_fallo    timestamptz,                          -- la primera de esas
+  ciega_desde     timestamptz,                          -- avisado «No puedo mirar» (con 3 fallos seguidos)
+  parada_avisada  timestamptz,                          -- avisado «lleva 3 h sin mirar» (mesa.guardia_vigilar)
+  semanal         timestamptz,                          -- el último resumen de los lunes
+  check ((fallos = 0) = (primer_fallo is null)),
+  check (not encendida or encendida_desde is not null)
+);
+insert into mesa.guardia_config (id) values (true) on conflict (id) do nothing;
+create table if not exists mesa.guardia_bloqueos (
+  id         bigint generated always as identity primary key,
+  servicio   text not null check (servicio in ('portal', 'mesa', 'nube', 'r2', 'zernio')),
+  operadores text[] not null default '{}' check (mesa.guardia_operadores_ok(operadores)),
+  desde      timestamptz not null,                      -- el inicio que da la fuente (nunca futuro)
+  visto      timestamptz not null,                      -- la última pasada que lo vio bloqueado
+  hasta      timestamptz,                               -- null: abierto
+  check (hasta is null or hasta >= desde)
+);
+create unique index if not exists guardia_bloqueos_abierto on mesa.guardia_bloqueos (servicio) where hasta is null;
+create index if not exists guardia_bloqueos_desde on mesa.guardia_bloqueos (desde);
+create index if not exists guardia_bloqueos_hasta on mesa.guardia_bloqueos (hasta) where hasta is not null;
+create table if not exists mesa.guardia_pasadas (
+  id      bigint generated always as identity primary key,
+  hora    timestamptz not null default now(),
+  fuente  text not null check (fuente in ('ok', 'caida', 'forma')),
+  detalle jsonb not null default '{}' check (jsonb_typeof(detalle) = 'object' and octet_length(detalle::text) <= 1024)   -- nunca una IP
+);
+create index if not exists guardia_pasadas_hora on mesa.guardia_pasadas (hora);
+create table if not exists mesa.guardia_hechos (
+  k    text primary key check (char_length(k) between 1 and 300),
+  hora timestamptz not null default now()
+);
+create index if not exists guardia_hechos_hora on mesa.guardia_hechos (hora);
+create table if not exists mesa.guardia_correos (
+  k        text primary key check (char_length(k) between 1 and 300),
+  asunto   text not null check (char_length(asunto) between 1 and 150 and asunto !~ '[\r\n]'),
+  texto    text not null check (char_length(texto) between 1 and 4000),
+  creado   timestamptz not null default now(),
+  enviado  timestamptz,
+  intentos integer not null default 0 check (intentos >= 0),
+  error    text check (error is null or char_length(error) <= 200)   -- el paso en que falló, nunca lo que contestó el servidor
+);
+create index if not exists guardia_correos_creado on mesa.guardia_correos (creado);
+-- Dado a una pasada para mandarlo: otra pasada a la vez (la tarea y un `guardia probar`) no lo manda también (5 min).
+alter table mesa.guardia_correos add column if not exists reservado timestamptz;
+create table if not exists mesa.caducidades (
+  id     text primary key check (id ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
+  nombre text not null check (char_length(nombre) between 1 and 80 and nombre !~ '[[:cntrl:]]'),
+  fecha  date,                                          -- null: no avisa; con `cada: mes`, su día del mes
+  que    text check (que is null or (char_length(que) <= 200 and que !~ '[[:cntrl:]]')),
+  cada   text check (cada is null or cada = 'mes'),
+  puesta timestamptz not null default now(),
+  check (cada is null or fecha is not null)
+);
+create table if not exists mesa.avisos_cola (
+  k       text primary key check (char_length(k) between 1 and 300),
+  tipo    text not null check (tipo in ('laliga', 'caduca')),   -- la casilla de `auto` que lo deja salir
+  t       timestamptz not null,
+  titulo  text not null check (char_length(titulo) between 1 and 120),
+  cuerpo  text check (cuerpo is null or char_length(cuerpo) <= 400),
+  urgente boolean not null default false
+);
+create index if not exists avisos_cola_t on mesa.avisos_cola (t);
+revoke all on mesa.guardia_config, mesa.guardia_bloqueos, mesa.guardia_pasadas, mesa.guardia_hechos, mesa.guardia_correos,
+  mesa.caducidades, mesa.avisos_cola from public, anon, authenticated, service_role;
+revoke all on sequence mesa.guardia_bloqueos_id_seq, mesa.guardia_pasadas_id_seq from public, anon, authenticated, service_role;
+alter table mesa.guardia_config   enable row level security;
+alter table mesa.guardia_bloqueos enable row level security;
+alter table mesa.guardia_pasadas  enable row level security;
+alter table mesa.guardia_hechos   enable row level security;
+alter table mesa.guardia_correos  enable row level security;
+alter table mesa.caducidades      enable row level security;
+alter table mesa.avisos_cola      enable row level security;
+
+-- Una hora para las claves `k`: en UTC y con milisegundos, la misma sea cual sea la zona de la sesión.
+create or replace function mesa.guardia_iso(t timestamptz) returns text
+  language sql stable set search_path = '' as $$
+  select to_char(t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+$$;
+
+-- Lo que se dice de cada servicio (§1 del contrato): su nombre, «del …», qué deja de funcionar y qué pasa al terminar.
+create or replace function mesa.guardia_txt(s text, campo text) returns text
+  language sql immutable set search_path = '' as $$
+  select case campo
+    when 'nombre' then case s when 'portal' then 'el portal' when 'mesa' then 'la Mesa' when 'nube' then 'la nube de la Mesa'
+                              when 'r2' then 'el almacén de fotos de Zernio' when 'zernio' then 'zernio.com' end
+    when 'de' then case s when 'portal' then 'del portal' when 'mesa' then 'de la Mesa' when 'nube' then 'de la nube de la Mesa'
+                          when 'r2' then 'del almacén de fotos de Zernio' when 'zernio' then 'de zernio.com' end
+    when 'que' then case s when 'portal' then 'tus clientes no abren su web' when 'mesa' then 'la Mesa no abre en el navegador'
+                           when 'nube' then 'no van la nube de la Mesa, el iPhone ni el portal'
+                           when 'r2' then 'no se pueden subir fotos a Zernio desde la Mesa'
+                           when 'zernio' then 'no se puede programar desde este Mac' end
+    when 'fin' then case s when 'portal' then 'Tus clientes vuelven a abrir su web.' when 'mesa' then 'La Mesa vuelve a abrir.'
+                           when 'nube' then 'La nube vuelve a funcionar.' when 'r2' then 'Vuelve a funcionar.'
+                           when 'zernio' then 'Vuelve a funcionar.' end
+  end;
+$$;
+
+-- «A», «A y B», «A, B y C».
+create or replace function mesa.guardia_lista(a text[]) returns text
+  language sql immutable set search_path = '' as $$
+  select case when coalesce(cardinality(a), 0) = 0 then ''
+              when cardinality(a) = 1 then a[1]
+              else array_to_string(a[1:cardinality(a) - 1], ', ') || ' y ' || a[cardinality(a)] end;
+$$;
+
+-- «16 feb» o, con el día de la semana, «sáb 5 dic» (los meses como la Mesa: «sept»).
+create or replace function mesa.guardia_dia(d date, semana boolean default false) returns text
+  language sql immutable set search_path = '' as $$
+  select case when semana then (array['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'])[extract(isodow from d)::integer] || ' ' else '' end
+      || extract(day from d)::integer || ' '
+      || (array['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'])[extract(month from d)::integer];
+$$;
+
+-- Lo que va detrás de «desde» o «hasta», en hora de Madrid: «las 16:00» si es el día de `ahora`; si no, «el 29 nov a las 16:00».
+create or replace function mesa.guardia_cuando(t timestamptz, ahora timestamptz) returns text
+  language sql stable set search_path = '' as $$
+  select case when (t at time zone 'Europe/Madrid')::date = (ahora at time zone 'Europe/Madrid')::date
+              then 'las ' || to_char(t at time zone 'Europe/Madrid', 'HH24:MI')
+              else 'el ' || mesa.guardia_dia((t at time zone 'Europe/Madrid')::date) || ' a las ' || to_char(t at time zone 'Europe/Madrid', 'HH24:MI') end;
+$$;
+
+-- «45 min», «2 h 30 min», «1 día y 3 h» (los minutos, redondeados; con días, sin minutos).
+create or replace function mesa.guardia_duracion(t0 timestamptz, t1 timestamptz) returns text
+  language plpgsql immutable set search_path = '' as $$
+declare
+  m bigint := round(greatest(extract(epoch from t1 - t0), 0) / 60);
+  d bigint;
+  h bigint;
+begin
+  if m < 1 then return 'menos de 1 min'; end if;
+  if m < 60 then return m || ' min'; end if;
+  if m < 1440 then return (m / 60) || ' h' || case when m % 60 > 0 then ' ' || (m % 60) || ' min' else '' end; end if;
+  d := m / 1440;
+  h := (m % 1440) / 60;
+  return d || case when d = 1 then ' día' else ' días' end || case when h > 0 then ' y ' || h || ' h' else '' end;
+end $$;
+
+-- Una cosa que avisar (§3, pasos 6 y 7): solo si su clave `k` entra nueva en guardia_hechos (si no, null: ya se avisó). Deja su
+-- fila en la actividad («Avisos» de la Mesa; sin usuario ni dispositivo, nunca una IP), su aviso para el iPhone (avisos_cola, con
+-- `t` = la hora de la pasada) y su correo, según el tipo:
+--   empieza / termina  actividad `laliga` / `laliga_fin`; del portal, la Mesa o la nube, también el iPhone (`laliga`) y el correo
+--   ciega / vuelve     actividad `guardia_ciega` / `guardia_vuelve`, el iPhone (`laliga`) y el correo
+--   caduca / copia     el iPhone (`caduca`) y el correo
+--   semana             solo el correo (su texto llega hecho)
+--   correo             actividad `guardia_correo` {paso} y el iPhone (`laliga`), nunca correo: los correos no salen
+-- Urgentes: empieza y ciega. En `p`: servicio, operadores (una lista), desde, hasta, fuente, nombre, fecha, que, dias, paso o texto.
+create or replace function mesa.guardia_evento(p_tipo text, p_k text, p_ahora timestamptz, p jsonb) returns jsonb
+  language plpgsql volatile set search_path = '' as $$
+declare
+  v_s text := p ->> 'servicio';
+  v_ops text[];
+  v_lops text;
+  v_desde timestamptz := (p ->> 'desde')::timestamptz;
+  v_hasta timestamptz := (p ->> 'hasta')::timestamptz;
+  v_fecha date := (p ->> 'fecha')::date;
+  v_dias integer := (p ->> 'dias')::integer;
+  v_nombre text := p ->> 'nombre';
+  v_que text := nullif(btrim(coalesce(p ->> 'que', '')), '');
+  v_al_momento boolean := coalesce(p ->> 'servicio', '') in ('portal', 'mesa', 'nube');
+  v_act text;
+  v_det jsonb;
+  v_cola text;
+  v_tit text;
+  v_cue text;
+  v_asunto text;
+  v_texto text;
+  v_pie constant text := E'\n\n— La guardia de la Mesa, que mira cada 30 minutos.';
+begin
+  insert into mesa.guardia_hechos (k) values (p_k) on conflict (k) do nothing;
+  if not found then return null; end if;
+  select coalesce(array_agg(o.x order by o.i), '{}') into v_ops
+    from jsonb_array_elements_text(coalesce(p -> 'operadores', '[]'::jsonb)) with ordinality o(x, i);
+  v_lops := mesa.guardia_lista(v_ops);
+  if p_tipo = 'empieza' then
+    v_act := 'laliga';
+    v_det := jsonb_build_object('servicio', v_s, 'operadores', to_jsonb(v_ops), 'desde', v_desde);
+    if v_al_momento then
+      v_cola := 'laliga';
+      v_tit := 'Bloqueo de LaLiga: ' || mesa.guardia_txt(v_s, 'nombre');
+      v_cue := upper(left(mesa.guardia_txt(v_s, 'que'), 1)) || substr(mesa.guardia_txt(v_s, 'que'), 2) || '. '
+            || case when v_lops <> '' then v_lops || ', desde ' else 'Desde ' end || mesa.guardia_cuando(v_desde, p_ahora) || '.';
+      v_texto := 'Desde ' || mesa.guardia_cuando(v_desde, p_ahora) || ', '
+            || case when v_lops = '' then 'está bloqueada la dirección ' || mesa.guardia_txt(v_s, 'de')
+                    else v_lops || case when cardinality(v_ops) = 1 then ' bloquea' else ' bloquean' end
+                         || ' la dirección ' || mesa.guardia_txt(v_s, 'de') end
+            || ': ' || mesa.guardia_txt(v_s, 'que') || E'.\n\nTe escribo otra vez cuando termine.';
+    end if;
+  elsif p_tipo = 'termina' then
+    v_act := 'laliga_fin';
+    v_det := jsonb_build_object('servicio', v_s, 'operadores', to_jsonb(v_ops), 'desde', v_desde, 'hasta', v_hasta);
+    if v_al_momento then
+      v_cola := 'laliga';
+      v_tit := 'Terminó el bloqueo: ' || mesa.guardia_txt(v_s, 'nombre');
+      v_cue := mesa.guardia_txt(v_s, 'fin') || ' Duró ' || mesa.guardia_duracion(v_desde, v_hasta) || '.';
+      v_texto := 'Terminó el bloqueo de la dirección ' || mesa.guardia_txt(v_s, 'de')
+            || case when v_lops <> '' then ' (' || v_lops || ')' else '' end || '. ' || mesa.guardia_txt(v_s, 'fin')
+            || E'\n\nDuró ' || mesa.guardia_duracion(v_desde, v_hasta) || ': desde ' || mesa.guardia_cuando(v_desde, p_ahora)
+            || ' hasta ' || mesa.guardia_cuando(v_hasta, p_ahora) || '.';
+    end if;
+  elsif p_tipo = 'ciega' then
+    v_act := 'guardia_ciega';
+    v_det := jsonb_build_object('desde', v_desde, 'fuente', p ->> 'fuente');
+    v_cola := 'laliga';
+    v_tit := 'No puedo mirar los bloqueos de LaLiga';
+    v_cue := case when p ->> 'fuente' = 'forma' then 'hayahora cambió la forma de sus datos desde ' else 'hayahora no contesta desde ' end
+          || mesa.guardia_cuando(v_desde, p_ahora) || '.';
+    v_texto := v_tit || ': ' || v_cue
+          || E'\n\nMientras, no sé si LaLiga bloquea el portal, la Mesa o la nube. Te escribo cuando vuelva a mirar.';
+  elsif p_tipo = 'vuelve' then
+    v_act := 'guardia_vuelve';
+    v_det := jsonb_build_object('desde', v_desde);
+    v_cola := 'laliga';
+    v_tit := 'Vuelvo a mirar los bloqueos de LaLiga';
+    v_cue := 'Estuve sin mirar desde ' || mesa.guardia_cuando(v_desde, p_ahora) || '.';
+    v_texto := v_tit || '. ' || v_cue;
+  elsif p_tipo = 'caduca' then
+    v_cola := 'caduca';
+    v_tit := case when v_dias = 1 then 'Caduca mañana: ' else 'Caduca en ' || v_dias || ' días: ' end || v_nombre;
+    v_cue := 'El ' || mesa.guardia_dia(v_fecha) || '.' || coalesce(' ' || v_que, '');
+    v_texto := v_nombre || ' caduca el ' || to_char(v_fecha, 'DD/MM/YYYY')
+          || case when v_dias = 1 then ', mañana.' else ', dentro de ' || v_dias || ' días.' end
+          || coalesce(E'\n\nQué hacer: ' || v_que, '');
+  elsif p_tipo = 'copia' then
+    v_cola := 'caduca';
+    v_tit := 'Toca la copia del mes';
+    v_cue := v_nombre || '.' || coalesce(' ' || v_que, '');
+    v_texto := v_cue;
+  elsif p_tipo = 'semana' then
+    v_asunto := 'Bloqueos de la semana';
+    v_texto := p ->> 'texto';
+  elsif p_tipo = 'correo' then
+    v_act := 'guardia_correo';
+    v_det := jsonb_build_object('paso', left(coalesce(p ->> 'paso', 'sin paso'), 60));
+    v_cola := 'laliga';
+    v_tit := 'No puedo mandarte los correos de la guardia';
+    v_cue := 'El buzón falla en «' || left(coalesce(p ->> 'paso', 'sin paso'), 60)
+          || '». Si cambiaste su contraseña, vuelve a poner la guardia (guardia real --si).';
+  else
+    raise exception 'mesa.guardia_evento: no hay un tipo «%»', p_tipo;
+  end if;
+  if v_act is not null then perform mesa.portal_apuntar(v_act, null, null, v_det); end if;
+  if v_cola is not null then
+    insert into mesa.avisos_cola (k, tipo, t, titulo, cuerpo, urgente)
+    values (p_k, v_cola, p_ahora, left(v_tit, 120), left(v_cue, 400), p_tipo in ('empieza', 'ciega'))
+    on conflict (k) do nothing;
+  end if;
+  if v_texto is not null then
+    insert into mesa.guardia_correos (k, asunto, texto)
+    values (p_k, left(coalesce(v_asunto, v_tit), 150), left(v_texto, 4000 - char_length(v_pie)) || v_pie)
+    on conflict (k) do nothing;
+  end if;
+  return jsonb_strip_nulls(jsonb_build_object('tipo', p_tipo, 'k', p_k, 'servicio', v_s));
+end $$;
+
+-- Lo que mira la pasada de los avisos cada minuto (mesa_avisos_tic, en su propio bloque): con la guardia encendida y más de 3 h
+-- sin pasada, avisa una vez (actividad `guardia_parada` y el iPhone, urgente; nunca correo: si no hay pasada, puede que la función
+-- tampoco pueda escribir). La pasada buena siguiente avisa «Vuelvo a mirar». Las 3 h cuentan desde la última pasada o desde que se
+-- encendió, lo más reciente (encenderla horas después de una pasada no da una alarma falsa). Si una pasada tiene la fila, se salta
+-- este minuto (hay una pasada en marcha: nada que vigilar).
+create or replace function mesa.guardia_vigilar(p_ahora timestamptz) returns void
+  language plpgsql volatile set search_path = '' as $$
+declare
+  c mesa.guardia_config;
+  v_ult timestamptz;
+  v_k text;
+begin
+  select * into c from mesa.guardia_config g where g.id for update skip locked;
+  if not found or not c.encendida or c.parada_avisada is not null then return; end if;
+  v_ult := greatest(c.ultima, c.encendida_desde);   -- greatest no mira los nulos
+  if v_ult is null or v_ult >= p_ahora - interval '3 hours' then return; end if;
+  update mesa.guardia_config g set parada_avisada = p_ahora where g.id;
+  v_k := 'parada|' || mesa.guardia_iso(v_ult);
+  insert into mesa.guardia_hechos (k) values (v_k) on conflict (k) do nothing;
+  if not found then return; end if;
+  perform mesa.portal_apuntar('guardia_parada', null, null, jsonb_build_object('ultima', v_ult));
+  insert into mesa.avisos_cola (k, tipo, t, titulo, cuerpo, urgente)
+  values (v_k, 'laliga', p_ahora, 'La guardia de LaLiga lleva 3 h sin mirar',
+          'La última vez, ' || case when (v_ult at time zone 'Europe/Madrid')::date = (p_ahora at time zone 'Europe/Madrid')::date
+                                    then 'a ' else '' end || mesa.guardia_cuando(v_ult, p_ahora) || '.', true)
+  on conflict (k) do nothing;
+end $$;
+
+-- La pasada (solo la función, `service_role`), en una transacción y una a la vez (la fila de guardia_config, bloqueada):
+--   1. la fuente: `ok` pone los fallos a 0; si no, uno más
+--   2. ciega con 3 fallos seguidos (una vez); con la fuente otra vez bien, «vuelve» (también tras «3 h sin mirar»)
+--   3. con la fuente bien, cada servicio: bloqueado sin bloqueo abierto, uno nuevo («empieza»); bloqueado con él abierto, sus
+--      operadoras y `visto` al día; libre con él abierto, se cierra («termina»); `desconocido` (sin direcciones) no cambia nada
+--   4. el resumen de los lunes desde las 09:00 (una vez por semana), si el almacén de Zernio o zernio.com tuvieron bloqueos
+--   5. desde las 09:00, las caducidades (a 14 y a 3 días) y la copia del mes (su día y hasta 2 después)
+--   6 y 7. cada cosa, una vez (mesa.guardia_evento)
+--   8. las podas (500 filas como mucho de cada una)
+--   9. la pasada, en guardia_pasadas
+--  10. los correos que quedan por mandar (como mucho 10, los más viejos primero) y para quién (`para`: el correo de Kevin, el único
+--      de public.duenos; con ninguno o varios, null, y la función no manda)
+-- `pasada`: {ahora?, fuente: ok|caida|forma, servicios?: {portal: {estado, operadores, desde}, …}, ms?}. `ahora` (null: la hora
+-- del servidor) solo se fija en pruebas; en el real, como mucho 5 min de diferencia. Una forma mala: `forma`, sin tocar nada.
+create or replace function public.mesa_guardia_pasada(pasada jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  p jsonb := mesa_guardia_pasada.pasada;
+  v_srvs constant text[] := array['portal', 'mesa', 'nube', 'r2', 'zernio'];
+  v_ahora timestamptz;
+  v_fuente text;
+  v_ms integer;
+  c mesa.guardia_config;
+  v_ultok timestamptz;
+  v_loc timestamp;
+  v_hoy date;
+  v_ev jsonb := '[]'::jsonb;
+  v_estados jsonb := '{}'::jsonb;
+  e jsonb;
+  s text;
+  x jsonb;
+  v_est text;
+  v_ops text[];
+  v_desde timestamptz;
+  v_abierto boolean;
+  b mesa.guardia_bloqueos;
+  v_lunes timestamp;
+  v_ini timestamptz;
+  v_fin timestamptz;
+  v_lineas text;
+  d mesa.caducidades;
+  v_dias integer;
+  v_mes date;
+  v_obj date;
+  i integer;
+  v_correos jsonb;
+  v_para text;
+begin
+  if jsonb_typeof(p) is distinct from 'object' or octet_length(p::text) > 16384 then
+    return mesa.rechazo('forma', 400, 'pasada: un objeto {ahora?, fuente, servicios?, ms?} (16 KB como mucho)');
+  end if;
+  if exists (select 1 from jsonb_object_keys(p) q where q not in ('ahora', 'fuente', 'servicios', 'ms')) then
+    return mesa.rechazo('forma', 400, 'pasada: solo ahora, fuente, servicios y ms');
+  end if;
+  v_fuente := case when jsonb_typeof(p -> 'fuente') = 'string' then p ->> 'fuente' end;
+  if v_fuente is null or v_fuente not in ('ok', 'caida', 'forma') then
+    return mesa.rechazo('forma', 400, 'pasada.fuente: ok, caida o forma');
+  end if;
+  if coalesce(jsonb_typeof(p -> 'ahora'), 'null') = 'null' then
+    v_ahora := now();
+  else
+    v_ahora := case when jsonb_typeof(p -> 'ahora') = 'string' then mesa.hora_ok(p ->> 'ahora') end;
+    if v_ahora is null then return mesa.rechazo('forma', 400, 'pasada.ahora: una hora ISO'); end if;
+    if to_regclass('mesa.guardia_pruebas') is null and abs(extract(epoch from v_ahora - now())) > 300 then
+      return mesa.rechazo('forma', 400, 'pasada.ahora: solo en el proyecto de pruebas se fija la hora de la pasada');
+    end if;
+  end if;
+  if coalesce(jsonb_typeof(p -> 'ms'), 'null') <> 'null' then
+    if jsonb_typeof(p -> 'ms') <> 'number' then return mesa.rechazo('forma', 400, 'pasada.ms: de 0 a 3600000'); end if;
+    if (p ->> 'ms')::numeric not between 0 and 3600000 then return mesa.rechazo('forma', 400, 'pasada.ms: de 0 a 3600000'); end if;
+    v_ms := round((p ->> 'ms')::numeric)::integer;
+  end if;
+  if v_fuente = 'ok' then
+    if jsonb_typeof(p -> 'servicios') is distinct from 'object' then
+      return mesa.rechazo('forma', 400, 'pasada.servicios: un objeto {portal, mesa, nube, r2, zernio}');
+    end if;
+    for s, x in select j.key, j.value from jsonb_each(p -> 'servicios') j loop
+      if not (s = any (v_srvs)) then return mesa.rechazo('forma', 400, 'pasada.servicios: solo portal, mesa, nube, r2 y zernio'); end if;
+      if jsonb_typeof(x) is distinct from 'object' then return mesa.rechazo('forma', 400, format('pasada.servicios.%s: un objeto {estado, operadores, desde}', s)); end if;
+      if coalesce(x ->> 'estado', '') not in ('libre', 'bloqueado', 'desconocido') then
+        return mesa.rechazo('forma', 400, format('pasada.servicios.%s.estado: libre, bloqueado o desconocido', s));
+      end if;
+      if coalesce(jsonb_typeof(x -> 'operadores'), 'array') <> 'array' then
+        return mesa.rechazo('forma', 400, format('pasada.servicios.%s.operadores: una lista de nombres (50 como mucho)', s));
+      end if;
+      if jsonb_array_length(coalesce(x -> 'operadores', '[]'::jsonb)) > 50
+         or exists (select 1 from jsonb_array_elements(coalesce(x -> 'operadores', '[]'::jsonb)) o where jsonb_typeof(o) <> 'string') then
+        return mesa.rechazo('forma', 400, format('pasada.servicios.%s.operadores: una lista de nombres (50 como mucho)', s));
+      end if;
+      if coalesce(jsonb_typeof(x -> 'desde'), 'null') <> 'null' and mesa.hora_ok(x ->> 'desde') is null then
+        return mesa.rechazo('forma', 400, format('pasada.servicios.%s.desde: una hora ISO o null', s));
+      end if;
+    end loop;
+  end if;
+
+  -- 1 y 2. La fuente, ciega y «vuelve».
+  insert into mesa.guardia_config (id) values (true) on conflict (id) do nothing;
+  select * into c from mesa.guardia_config g where g.id for update;
+  v_ultok := c.ultima_ok;
+  if v_fuente = 'ok' then
+    c.fallos := 0;
+    c.primer_fallo := null;
+    c.ultima_ok := v_ahora;
+  else
+    if c.fallos = 0 then c.primer_fallo := v_ahora; end if;
+    c.fallos := least(c.fallos + 1, 1000000);
+  end if;
+  c.ultima := v_ahora;
+  if v_fuente <> 'ok' and c.fallos >= 3 and c.ciega_desde is null then
+    c.ciega_desde := c.primer_fallo;
+    e := mesa.guardia_evento('ciega', 'ciega|' || mesa.guardia_iso(c.primer_fallo), v_ahora,
+                             jsonb_build_object('desde', c.primer_fallo, 'fuente', v_fuente));
+    if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+  elsif v_fuente = 'ok' and (c.ciega_desde is not null or c.parada_avisada is not null) then
+    -- Sin mirar desde: con «ciega», su primer fallo; tras «3 h sin mirar», la última pasada buena.
+    e := mesa.guardia_evento('vuelve', 'vuelve|' || mesa.guardia_iso(coalesce(c.ciega_desde, c.parada_avisada)), v_ahora,
+                             jsonb_build_object('desde', coalesce(c.ciega_desde, v_ultok, c.encendida_desde, c.parada_avisada)));
+    if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+    c.ciega_desde := null;
+    c.parada_avisada := null;
+  end if;
+
+  -- 3. Cada servicio (solo con la fuente bien: una lectura fallida nunca es «libre», lección 94).
+  if v_fuente = 'ok' then
+    foreach s in array v_srvs loop
+      x := p -> 'servicios' -> s;
+      v_est := coalesce(x ->> 'estado', 'desconocido');
+      v_estados := v_estados || jsonb_build_object(s, v_est);
+      continue when v_est = 'desconocido';
+      select * into b from mesa.guardia_bloqueos g where g.servicio = s and g.hasta is null for update;
+      v_abierto := found;
+      if v_est = 'bloqueado' then
+        select coalesce(array_agg(y.o order by y.o), '{}') into v_ops
+          from (select z.o from (select distinct btrim(left(btrim(regexp_replace(t.v, '[[:space:][:cntrl:]]+', ' ', 'g')), 40)) as o
+                                   from jsonb_array_elements_text(coalesce(x -> 'operadores', '[]'::jsonb)) t(v)) z
+                 where z.o <> '' order by z.o limit 10) y;
+        v_desde := mesa.hora_ok(x ->> 'desde');
+        if v_desde is null or v_desde > v_ahora then v_desde := v_ahora; end if;
+        if not v_abierto then
+          insert into mesa.guardia_bloqueos (servicio, operadores, desde, visto) values (s, v_ops, v_desde, v_ahora) returning * into b;
+          e := mesa.guardia_evento('empieza', 'laliga|' || s || '|' || b.id || '|empieza', v_ahora,
+                 jsonb_build_object('servicio', s, 'operadores', to_jsonb(b.operadores), 'desde', b.desde));
+          if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+        else
+          -- Las operadoras de todo el bloqueo (las de antes y las de ahora), como mucho 10.
+          update mesa.guardia_bloqueos g set visto = v_ahora,
+                 operadores = (select coalesce(array_agg(u.o order by u.o), '{}')
+                                 from (select distinct w.o from unnest(b.operadores || v_ops) w(o) order by w.o limit 10) u)
+           where g.id = b.id;
+        end if;
+      elsif v_est = 'libre' and v_abierto then
+        update mesa.guardia_bloqueos g set hasta = greatest(v_ahora, g.desde) where g.id = b.id returning * into b;
+        e := mesa.guardia_evento('termina', 'laliga|' || s || '|' || b.id || '|termina', v_ahora,
+               jsonb_build_object('servicio', s, 'operadores', to_jsonb(b.operadores), 'desde', b.desde, 'hasta', b.hasta));
+        if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+      end if;
+    end loop;
+  end if;
+
+  -- 4. El resumen de los lunes (hora de Madrid): los bloqueos del almacén de Zernio y de zernio.com que empezaron la semana
+  -- anterior (del lunes a las 00:00 al lunes siguiente a las 00:00) y los que siguen abiertos: uno que cruza el lunes sale una vez.
+  v_loc := v_ahora at time zone 'Europe/Madrid';
+  v_hoy := v_loc::date;
+  v_lunes := date_trunc('week', v_loc);
+  v_fin := v_lunes at time zone 'Europe/Madrid';
+  if extract(isodow from v_loc) = 1 and v_loc::time >= time '09:00' and (c.semanal is null or c.semanal < v_fin) then
+    c.semanal := v_ahora;
+    v_ini := (v_lunes - interval '7 days') at time zone 'Europe/Madrid';
+    select string_agg(q.l, E'\n' order by q.o, q.n) into v_lineas
+      from (select g.desde as o, g.id as n,
+                   '· ' || mesa.guardia_dia((g.desde at time zone 'Europe/Madrid')::date, true) || ', '
+                   || case when g.hasta is null
+                             then 'desde las ' || to_char(g.desde at time zone 'Europe/Madrid', 'HH24:MI') || ', sigue'
+                           when (g.hasta at time zone 'Europe/Madrid')::date = (g.desde at time zone 'Europe/Madrid')::date
+                             then to_char(g.desde at time zone 'Europe/Madrid', 'HH24:MI') || '–' || to_char(g.hasta at time zone 'Europe/Madrid', 'HH24:MI')
+                                  || ' (' || mesa.guardia_duracion(g.desde, g.hasta) || ')'
+                           else to_char(g.desde at time zone 'Europe/Madrid', 'HH24:MI') || ' – '
+                                || mesa.guardia_dia((g.hasta at time zone 'Europe/Madrid')::date, true) || ', '
+                                || to_char(g.hasta at time zone 'Europe/Madrid', 'HH24:MI') || ' (' || mesa.guardia_duracion(g.desde, g.hasta) || ')' end
+                   || ': ' || mesa.guardia_txt(g.servicio, 'nombre')
+                   || case when cardinality(g.operadores) > 0 then ' · ' || mesa.guardia_lista(g.operadores) else '' end as l
+              from mesa.guardia_bloqueos g
+             where g.servicio in ('r2', 'zernio') and ((g.desde >= v_ini and g.desde < v_fin) or g.hasta is null)
+             order by g.desde, g.id limit 40) q;
+    if v_lineas is not null then
+      e := mesa.guardia_evento('semana', 'semana|' || to_char(v_lunes, 'YYYY-MM-DD'), v_ahora,
+             jsonb_build_object('texto', E'Lo que LaLiga bloqueó estos 7 días y no te avisa al momento:\n\n' || v_lineas));
+      if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+    end if;
+  end if;
+
+  -- 5. Las caducidades y la copia del mes, desde las 09:00 (hora de Madrid), por días de Madrid.
+  if v_loc::time >= time '09:00' then
+    for d in select * from mesa.caducidades q where q.fecha is not null order by q.id loop
+      if d.cada is null then
+        v_dias := d.fecha - v_hoy;
+        if v_dias between 1 and 14 then
+          e := mesa.guardia_evento('caduca', 'caduca|' || d.id || '|' || to_char(d.fecha, 'YYYY-MM-DD') || '|'
+                                   || case when v_dias <= 3 then '3' else '14' end, v_ahora,
+                 jsonb_build_object('nombre', d.nombre, 'fecha', d.fecha, 'que', d.que, 'dias', v_dias));
+          if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+        end if;
+      else
+        -- Su día de este mes (un 31, el último del mes) y hasta 2 días después; también el del mes anterior, si aún dura.
+        for i in 0..1 loop
+          v_mes := (date_trunc('month', v_hoy::timestamp) - make_interval(months => i))::date;
+          v_obj := v_mes + (least(extract(day from d.fecha)::integer,
+                                  extract(day from (v_mes + interval '1 month' - interval '1 day'))::integer) - 1);
+          if v_hoy between v_obj and v_obj + 2 then
+            e := mesa.guardia_evento('copia', 'copia|' || d.id || '|' || to_char(v_mes, 'YYYY-MM'), v_ahora,
+                   jsonb_build_object('nombre', d.nombre, 'que', d.que));
+            if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+          end if;
+        end loop;
+      end if;
+    end loop;
+  end if;
+
+  update mesa.guardia_config g set ultima = c.ultima, ultima_ok = c.ultima_ok, fallos = c.fallos, primer_fallo = c.primer_fallo,
+         ciega_desde = c.ciega_desde, parada_avisada = c.parada_avisada, semanal = c.semanal
+   where g.id;
+
+  -- 8. Las podas, por la hora del servidor (nunca por la de la pasada, que en pruebas puede ser otra).
+  delete from mesa.guardia_pasadas where id in (
+    select q.id from mesa.guardia_pasadas q where q.hora < now() - interval '30 days' order by q.hora limit 500);
+  delete from mesa.guardia_correos where k in (
+    select q.k from mesa.guardia_correos q where q.creado < now() - interval '60 days' order by q.creado limit 500);
+  delete from mesa.avisos_cola where k in (
+    select q.k from mesa.avisos_cola q where q.t < now() - interval '60 days' order by q.t limit 500);
+  delete from mesa.guardia_hechos where k in (
+    select q.k from mesa.guardia_hechos q where q.hora < now() - interval '400 days' order by q.hora limit 500);
+  delete from mesa.guardia_bloqueos where id in (
+    select q.id from mesa.guardia_bloqueos q where q.hasta < now() - interval '400 days' order by q.hasta limit 500);
+
+  -- 9. La pasada (sin IP: el estado de cada servicio).
+  insert into mesa.guardia_pasadas (fuente, detalle)
+  values (v_fuente, jsonb_strip_nulls(jsonb_build_object('fuente', v_fuente, 'servicios', v_estados, 'ms', v_ms)));
+
+  -- 10. Los correos que quedan y para quién. Se reservan al darlos: otra pasada en los 5 min siguientes no los da (no salen dos veces).
+  with q as (select g.k from mesa.guardia_correos g
+              where g.enviado is null and g.intentos < 5 and g.creado > now() - interval '24 hours'
+                and (g.reservado is null or g.reservado < now() - interval '5 minutes')
+              order by g.creado, g.k limit 10),
+       u as (update mesa.guardia_correos g set reservado = now() from q where g.k = q.k returning g.k, g.asunto, g.texto, g.creado)
+  select coalesce(jsonb_agg(jsonb_build_object('k', u.k, 'asunto', u.asunto, 'texto', u.texto) order by u.creado, u.k), '[]'::jsonb)
+    into v_correos from u;
+  select case when count(*) = 1 then min(u.email) end into v_para
+    from public.duenos o join auth.users u on u.id = o.user_id;
+  return jsonb_build_object('ok', true, 'hora', now(), 'ahora', v_ahora, 'fuente', v_fuente, 'servicios', v_estados,
+    'eventos', v_ev, 'correos', v_correos, 'para', v_para);
+end $$;
+
+-- Lo que hizo la función con los correos: `enviados` (el servidor dijo 250), `fallidos` ([{k, paso}]: un intento más y el paso
+-- en que falló, nunca lo que contestó el servidor) y, solo en pruebas, `pruebas` (no se envían: quedan como enviados, «pruebas»).
+-- Un correo que llega a 5 intentos ya no se intenta más: se avisa, una vez al día (`correo|<día de Madrid>`), en la actividad
+-- (`guardia_correo` {paso}) y en el iPhone (nunca por correo).
+create or replace function public.mesa_guardia_correos_hecho(hecho jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  h jsonb := mesa_guardia_correos_hecho.hecho;
+  v_campo text;
+  n_env integer;
+  n_fal integer;
+  n_pru integer;
+  v_paso text;
+  e jsonb;
+begin
+  if jsonb_typeof(h) is distinct from 'object' then return mesa.rechazo('forma', 400, 'hecho: un objeto {enviados, fallidos, pruebas}'); end if;
+  foreach v_campo in array array['enviados', 'fallidos', 'pruebas'] loop
+    if coalesce(jsonb_typeof(h -> v_campo), 'array') <> 'array' then
+      return mesa.rechazo('forma', 400, format('hecho.%s: una lista (como mucho 100)', v_campo));
+    end if;
+    if jsonb_array_length(coalesce(h -> v_campo, '[]'::jsonb)) > 100 then
+      return mesa.rechazo('forma', 400, format('hecho.%s: una lista (como mucho 100)', v_campo));
+    end if;
+  end loop;
+  if jsonb_array_length(coalesce(h -> 'pruebas', '[]'::jsonb)) > 0 and to_regclass('mesa.guardia_pruebas') is null then
+    return mesa.rechazo('forma', 400, 'hecho.pruebas: solo en el proyecto de pruebas');
+  end if;
+  update mesa.guardia_correos g set enviado = now(), error = null
+   where g.enviado is null and g.k in (select v from jsonb_array_elements_text(coalesce(h -> 'enviados', '[]'::jsonb)) v);
+  get diagnostics n_env = row_count;
+  with u as (
+    update mesa.guardia_correos g
+       set intentos = least(g.intentos + 1, 1000),
+           error = coalesce(left(nullif(btrim(regexp_replace(coalesce(f.paso, ''), '[[:cntrl:]]+', ' ', 'g')), ''), 200), 'sin paso')
+      from (select distinct on (x ->> 'k') x ->> 'k' as k, x ->> 'paso' as paso
+              from jsonb_array_elements(coalesce(h -> 'fallidos', '[]'::jsonb)) x
+             where jsonb_typeof(x) = 'object' order by x ->> 'k') f
+     where g.enviado is null and g.k = f.k
+    returning g.k, g.intentos, g.error)
+  select (select count(*) from u)::integer, (select u.error from u where u.intentos >= 5 order by u.k limit 1) into n_fal, v_paso;
+  if v_paso is not null then
+    e := mesa.guardia_evento('correo', 'correo|' || to_char(now() at time zone 'Europe/Madrid', 'YYYY-MM-DD'), now(),
+                             jsonb_build_object('paso', v_paso));
+  end if;
+  update mesa.guardia_correos g set enviado = now(), error = 'pruebas'
+   where g.enviado is null and g.k in (select v from jsonb_array_elements_text(coalesce(h -> 'pruebas', '[]'::jsonb)) v);
+  get diagnostics n_pru = row_count;
+  return jsonb_build_object('ok', true, 'hora', now(), 'enviados', n_env, 'fallidos', n_fal, 'pruebas', n_pru, 'aviso', e is not null);
+end $$;
+
+-- Nada para nadie salvo la función (`service_role`, con la clave secreta); los ayudantes, para nadie (lección 258).
+revoke all on function mesa.guardia_operadores_ok(text[]), mesa.guardia_iso(timestamptz), mesa.guardia_txt(text, text),
+  mesa.guardia_lista(text[]), mesa.guardia_dia(date, boolean), mesa.guardia_cuando(timestamptz, timestamptz),
+  mesa.guardia_duracion(timestamptz, timestamptz), mesa.guardia_evento(text, text, timestamptz, jsonb), mesa.guardia_vigilar(timestamptz)
+  from public, anon, authenticated, service_role;
+revoke all on function public.mesa_guardia_pasada(jsonb), public.mesa_guardia_correos_hecho(jsonb)
+  from public, anon, authenticated, service_role;
+grant execute on function public.mesa_guardia_pasada(jsonb), public.mesa_guardia_correos_hecho(jsonb) to service_role;
 
 -- ───────────────────────── Archivos privados ─────────────────────────
 -- Almacén `mesa`: copias de trabajo de 2560 px, miniaturas, diseños, PDF de facturas y fotos de sesiones. Ruta por huella:

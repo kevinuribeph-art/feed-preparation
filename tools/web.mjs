@@ -73,6 +73,23 @@
 //                                                     nombre, `mesa-avisos`. En pruebas, contra el Zernio simulado y la clave inventada
 //                                                     ZERNIO_PRUEBAS_CLAVE (la de `zernio pruebas`), nunca Zernio de verdad. En el real,
 //                                                     sin --si solo dice lo que haría. Antes, `avisos`
+//   node tools/web.mjs guardia <pruebas|real> [ver|probar] [--si]   la guardia de LaLiga (lote 6 de «Mesa 6.0», D-481): despliega
+//                                                     servidor/funciones/guardia.ts (sin JWT: la llama su tarea con su llave) con sus
+//                                                     secretos GUARDIA_LLAVE (creada una vez en .env, GUARDIA_PRUEBAS_LLAVE o
+//                                                     GUARDIA_REAL_LLAVE), GUARDIA_NOMBRES (los hosts que mira; el del almacén R2 de
+//                                                     Zernio, de .claude/guardia.json, fuera de git), GUARDIA_PRUEBAS y, solo en el real,
+//                                                     GUARDIA_SMTP_USUARIO y GUARDIA_SMTP_CLAVE (los SMTP_* de .env, el buzón de los
+//                                                     códigos). En pruebas, servidor/guardia-pruebas.sql y nunca el buzón (no envía).
+//                                                     «ver», cómo está (solo lee); «probar», un correo de prueba y una pasada ya. En el
+//                                                     real, sin --si solo dice lo que haría. Antes, `mesa` con el esquema 8
+//   node tools/web.mjs guardia-tarea <pruebas|real> si|no [--si]   la pasada de cada 30 min de la guardia
+//                                                     (servidor/guardia-tarea.sql): su dirección y su llave en Vault y la tarea
+//                                                     `mesa-guardia`; «no» la quita (las extensiones se quedan). Antes, `guardia` y la
+//                                                     tarea de los avisos (enciende pg_cron y pg_net). En el real, sin --si solo dice lo que haría
+//   node tools/web.mjs caducidades <pruebas|real> [poner] [--archivo=<json>] [--si]   lo que caduca (D-482): sin nada, la lista
+//                                                     del servidor; con «poner» o --archivo, la deja igual a la del archivo (por
+//                                                     omisión .claude/guardia.json, fuera de git): solo nombres y fechas, nunca una
+//                                                     clave. En el real, solo con --si
 import { readFileSync, existsSync, mkdirSync, writeFileSync, appendFileSync, chmodSync } from 'node:fs';
 import { randomBytes, generateKeyPairSync, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -108,7 +125,7 @@ export const clave = n => (process.env[n] || leerEnv()[n] || '').trim();
 export function releerEnv() { ENV = null; ENV_RUTA = null; leerEnv(); }
 
 const SECRETOS = () => ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_REAL_TOKEN', 'SUPABASE_PRUEBAS_SECRETA', 'SUPABASE_SECRETA', 'SMTP_CLAVE', 'ZERNIO_API_KEY', 'ZERNIO_PRUEBAS_CLAVE',
-  ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`))].map(clave).filter(Boolean);
+  ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`)), 'GUARDIA_PRUEBAS_LLAVE', 'GUARDIA_REAL_LLAVE'].map(clave).filter(Boolean);
 // El token de gestión de cada proyecto: el real puede tener el suyo (cada token, limitado a un proyecto).
 const tokenDe = ref => (ref && ref === clave('SUPABASE_REF') && clave('SUPABASE_REAL_TOKEN')) || clave('SUPABASE_ACCESS_TOKEN');
 // Toda salida pasa por aquí antes de recortarse (lección 121).
@@ -165,10 +182,18 @@ export async function rest(P, ruta, { method = 'GET', apikey, token, body, prefe
   return pedir(`${P.url}/rest/v1/${ruta}`, { method, headers: h, body });
 }
 
+// La API de gestión limita las llamadas seguidas: un 429 («ThrottlerException») se rechaza antes de hacer nada, así que se espera y se
+// repite, como mucho 4 veces (5, 10, 20 y 40 s). Visto el 01/12/2026 en las pruebas de la guardia.
 export async function gestion(ruta, { method = 'GET', body, dejar } = {}) {
   const t = tokenDe((String(ruta).match(/^projects\/([a-z0-9]+)\//) || [])[1]);
   if (!t) throw new Fallo('falta SUPABASE_ACCESS_TOKEN en .env');
-  return pedir(`https://api.supabase.com/v1/${ruta}`, { method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body, dejar });
+  let r;
+  for (let i = 0; i < 5; i++) {
+    r = await pedir(`https://api.supabase.com/v1/${ruta}`, { method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body, dejar });
+    if (r.status !== 429 || i === 4) break;
+    await new Promise(f => setTimeout(f, 5000 * 2 ** i));
+  }
+  return r;
 }
 
 export async function usuarioPorCorreo(P, correo) {
@@ -284,6 +309,83 @@ async function mandarCorreo(P, para, m, responderA, buzon) {
   const r = await enviarSmtp({ host: 'smtp.hostinger.com', port: 465, usuario, clave: k, de: usuario, para,
     datos: mensaje({ de: usuario, para, responderA, ...m }) });
   return `enviada a ${para} (el servidor dice: ${r.aceptado})`;
+}
+
+// La guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482).
+const preGuardia = cual => `GUARDIA_${cual === 'real' ? 'REAL' : 'PRUEBAS'}_`;
+const GUARDIA_SERVICIOS = ['portal', 'mesa', 'nube', 'r2', 'zernio'];
+const GUARDIA_HOSTS = { portal: 'clientes.uribevisuals.studio', mesa: 'mesa.uribevisuals.studio', zernio: 'zernio.com' };
+const HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const GUARDIA_PRIVADO_NOMBRE = '.claude/guardia.json';
+const RARO = /[\u0000-\u001f\u007f]/;
+const PARECE_CLAVE = /sb_(secret|publishable)_|sbp_|\beyJ[A-Za-z0-9_-]{10,}|[A-Za-z0-9_+=]{32,}/;   // sin «/» ni «-»: una dirección web o un nombre con guiones pasan
+
+// El archivo privado de la guardia, fuera de git (`.claude/` no va al repo, que es público): el host del almacén R2 de Zernio
+// (`r2`) y las caducidades. Se busca subiendo carpetas desde el repo, como .env (así vale también desde un worktree).
+function guardiaPrivado() {
+  let d = join(AQUI, '..');
+  for (let i = 0; i < 5; i++) {
+    const f = join(d, '.claude', 'guardia.json');
+    if (existsSync(f)) {
+      try { return JSON.parse(readFileSync(f, 'utf8')); } catch { throw new Fallo(`${GUARDIA_PRIVADO_NOMBRE} no es JSON`); }
+    }
+    d = join(d, '..');
+  }
+  throw new Fallo(`falta ${GUARDIA_PRIVADO_NOMBRE} (fuera de git): {"r2": "<host del almacén de Zernio>", "caducidades": [{id, nombre, fecha, que?, cada?}]}`);
+}
+
+// La lista de caducidades de un archivo, comprobada como el esquema (`mesa.caducidades`): id corto en minúsculas, nombre de 1 a
+// 80, fecha AAAA-MM-DD o null (no avisa), qué hacer hasta 200 y `cada: "mes"` (con su fecha: el día del mes en que avisa).
+export function guardiaCaducidades(o) {
+  const l = o && Array.isArray(o.caducidades) ? o.caducidades : null;
+  if (!l) throw new Fallo('la lista va en «caducidades»: [{id, nombre, fecha, que?, cada?}]');
+  if (l.length > 100) throw new Fallo('como mucho 100 caducidades');
+  const ids = new Set();
+  return l.map((c, i) => {
+    const d = `caducidades[${i}]`;
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Fallo(`${d}: un objeto`);
+    const otros = Object.keys(c).filter(k => !['id', 'nombre', 'fecha', 'que', 'cada'].includes(k));
+    if (otros.length) throw new Fallo(`${d}: ${otros.join(', ')} no va (solo id, nombre, fecha, que y cada)`);
+    if (typeof c.id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(c.id)) throw new Fallo(`${d}.id: de 2 a 40 minúsculas, cifras o -`);
+    if (ids.has(c.id)) throw new Fallo(`${d}.id: «${c.id}» está dos veces`);
+    ids.add(c.id);
+    const nombre = typeof c.nombre === 'string' ? c.nombre.trim() : '';
+    if (!nombre || nombre.length > 80 || RARO.test(nombre)) throw new Fallo(`${d}.nombre: de 1 a 80 letras, sin saltos de línea`);
+    let fecha = c.fecha ?? null;
+    if (fecha !== null) {
+      const t = typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? Date.parse(fecha + 'T00:00:00Z') : NaN;
+      const ok = Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === fecha;
+      if (!ok) throw new Fallo(`${d}.fecha: AAAA-MM-DD (un día que existe) o null`);
+    }
+    const que = c.que == null ? null : typeof c.que === 'string' ? c.que.trim() : NaN;
+    if (que !== null && (typeof que !== 'string' || que.length > 200 || RARO.test(que))) throw new Fallo(`${d}.que: hasta 200 letras, sin saltos de línea`);
+    // va por correo y al iPhone: nunca algo con forma de clave (lección 121); solo nombres y fechas
+    if ([nombre, que || ''].some(s => PARECE_CLAVE.test(s))) throw new Fallo(`${d}: el nombre o «que» parecen llevar una clave: aquí solo nombres y fechas`);
+    const cada = c.cada ?? null;
+    if (cada !== null && cada !== 'mes') throw new Fallo(`${d}.cada: «mes» o nada`);
+    if (cada === 'mes' && !fecha) throw new Fallo(`${d}: «cada: mes» necesita su fecha (el día del mes en que avisa)`);
+    return { id: c.id, nombre, fecha, que: que || null, cada };
+  });
+}
+
+// Cómo está la guardia (solo lee). Nunca una IP ni un correo: lo que guarda el servidor ya no los lleva.
+async function guardiaVer(P) {
+  const [x] = await sqlDe(P, `select to_regclass('mesa.guardia_config') is not null as hay`);
+  if (!x || !x.hay) return { guardia: 'sin el esquema 8 (node tools/web.mjs mesa …)' };
+  const [v] = await sqlDe(P, `select
+    (select jsonb_build_object('encendida', c.encendida, 'ultima', c.ultima, 'ultima_ok', c.ultima_ok, 'fallos', c.fallos,
+       'ciega_desde', c.ciega_desde, 'parada_avisada', c.parada_avisada, 'semanal', c.semanal) from mesa.guardia_config c where c.id) as estado,
+    (select coalesce(jsonb_agg(jsonb_build_object('hora', p.hora, 'fuente', p.fuente, 'servicios', p.detalle -> 'servicios') order by p.id desc), '[]'::jsonb)
+       from (select * from mesa.guardia_pasadas order by id desc limit 5) p) as pasadas,
+    (select coalesce(jsonb_agg(jsonb_build_object('servicio', b.servicio, 'operadores', b.operadores, 'desde', b.desde, 'visto', b.visto) order by b.desde), '[]'::jsonb)
+       from mesa.guardia_bloqueos b where b.hasta is null) as abiertos,
+    (select count(*) from mesa.guardia_correos where enviado is null and intentos < 5 and creado > now() - interval '24 hours')::int as correos_por_enviar,
+    (select count(*) from mesa.guardia_correos where enviado is null and (intentos >= 5 or creado <= now() - interval '24 hours'))::int as correos_que_no_saldran,
+    (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'nombre', d.nombre, 'fecha', to_char(d.fecha, 'YYYY-MM-DD'), 'cada', d.cada) order by d.fecha nulls last, d.id), '[]'::jsonb)
+       from mesa.caducidades d) as caducidades`);
+  const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
+  const t = c && c.cron ? (await sqlDe(P, `select schedule, active from cron.job where jobname = 'mesa-guardia'`))[0] : null;
+  return { ...v, tarea: t ? `mesa-guardia («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna' };
 }
 
 const ORDENES = {
@@ -610,8 +712,10 @@ const ORDENES = {
     const [x] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
       (select count(*) from vault.secrets where name in ('mesa_avisos_url', 'mesa_avisos_tic'))::int as en_vault`);   // un nombre con «secret» saldría tapado
     const t = x.cron ? (await sqlDe(P, `select jobname, schedule, active from cron.job where jobname = 'mesa-avisos'`))[0] : null;
+    const g = x.cron ? (await sqlDe(P, `select 1 from cron.job where jobname = 'mesa-guardia'`)).length > 0 : false;
     return { proyecto: P.ref, tarea: t ? `${t.jobname} («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
-      extensiones: { pg_cron: x.cron ? 'encendida' : 'apagada', pg_net: x.net ? 'encendida' : 'apagada' }, vault: `${x.en_vault} de 2 secretos de la tarea` };
+      extensiones: { pg_cron: x.cron ? 'encendida' : 'apagada', pg_net: x.net ? 'encendida' : 'apagada' }, vault: `${x.en_vault} de 2 secretos de la tarea`,
+      ...(que === 'no' && g ? { ojo: 'la guardia sigue puesta (mesa-guardia): sin esta tarea sus avisos no llegan al iPhone ni sale «3 h sin mirar»; el correo y «Avisos» siguen' } : {}) };
   },
   // El aviso automático de Zernio a la función (§4). Se quitan los de antes con el mismo nombre y, con «si», se da de alta uno nuevo
   // (Zernio no enseña el secreto de uno ya puesto: así siempre lleva el de .env).
@@ -660,6 +764,154 @@ const ORDENES = {
     }
     return { proyecto: P.ref, zernio: cual === 'real' ? ZERNIO_REAL : 'el simulado (zernio-falso)', quitados: mios.length, ...(prueba ? { prueba } : {}),
       alta: que === 'si' ? { nombre: AVISOS_WEBHOOK, url, eventos: EVENTOS, firma: `${pre}ZERNIO_SECRETO (no se enseña)` } : 'ninguna' };
+  },
+  // La guardia de LaLiga (lote 6 de «Mesa 6.0», D-481): la función `guardia`, sus secretos y, en pruebas, su marca. Los secretos
+  // van antes que la función, para que la desplegada ya los lea. Ninguno se imprime (tapar() los conoce).
+  //   guardia <p> [--si]          desplegar (en el real, sin --si solo dice lo que haría)
+  //   guardia <p> ver             cómo está (solo lee; nunca una IP ni un correo)
+  //   guardia <p> probar [--si]   un correo de prueba en la cola y una pasada ya (en el real, solo con --si)
+  async guardia(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'ver' || x === 'probar' || x === 'quitar') || 'poner';
+    if (op.some(x => x !== que && x !== '--si')) throw new Fallo('di «ver», «probar», «quitar», «--si» o nada');
+    if (cual === 'real' && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (cual === 'pruebas' && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const pre = preGuardia(cual), url = `${P.url}/functions/v1/guardia/pasada`;
+    if (que === 'ver') return { proyecto: P.ref, ...(await guardiaVer(P)) };
+    if (que === 'quitar') {
+      // la vuelta atrás de la función (las tablas del esquema 8 se quedan: vacías no estorban). Antes, la tarea.
+      const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
+      if (c && c.cron && (await sqlDe(P, `select 1 from cron.job where jobname = 'mesa-guardia'`)).length)
+        throw new Fallo(`la tarea mesa-guardia sigue puesta: antes, node tools/web.mjs guardia-tarea ${cual} no${cual === 'real' ? ' --si' : ''}`);
+      const nombres = ['GUARDIA_LLAVE', 'GUARDIA_NOMBRES', 'GUARDIA_PRUEBAS', 'GUARDIA_SMTP_USUARIO', 'GUARDIA_SMTP_CLAVE'];
+      if (cual === 'real' && !op.includes('--si'))
+        return { proyecto: P.ref, haria: ['borrar la función guardia', `quitar sus secretos ${nombres.join(', ')}`, `la llave de .env (${pre}LLAVE) se queda, por si vuelve`],
+          siguiente: 'repite con --si (con el OK de Kevin)' };
+      const f = await gestion(`projects/${P.ref}/functions/guardia`, { method: 'DELETE' });
+      if (!f.ok && f.status !== 404) throw new Fallo(`la función no se borró (${f.status}): ${f.text}`);
+      const l = await gestion(`projects/${P.ref}/secrets`);
+      const hay = (Array.isArray(l.json) ? l.json : []).map(x => x && x.name).filter(n => nombres.includes(n));
+      if (hay.length) { const d = await gestion(`projects/${P.ref}/secrets`, { method: 'DELETE', body: hay }); if (!d.ok) throw new Fallo(`los secretos no se quitaron (${d.status})`); }
+      return { proyecto: P.ref, funcion: f.status === 404 ? 'no estaba' : 'borrada', secretos: hay.length ? `quitados: ${hay.join(', ')}` : 'ninguno' };
+    }
+    if (que === 'probar') {
+      const llave = clave(pre + 'LLAVE');
+      if (!LLAVE.test(llave)) throw new Fallo(`falta ${pre}LLAVE en .env: antes, node tools/web.mjs guardia ${cual}`);
+      if (cual === 'real' && !op.includes('--si'))
+        return { proyecto: P.ref, haria: ['poner en la cola un correo «Prueba de la guardia» para el correo de tu cuenta', `pedir una pasada a ${url} con ${pre}LLAVE`],
+          siguiente: 'repite con --si (con el OK de Kevin)' };
+      const k = 'prueba|' + new Date().toISOString();
+      await sqlDe(P, `insert into mesa.guardia_correos (k, asunto, texto) values ('${k}', 'Prueba de la guardia',
+        'Si te llega este correo, la guardia de la Mesa puede escribirte cuando LaLiga bloquee algo tuyo o algo vaya a caducar.' || chr(10) || chr(10) || '— La guardia de la Mesa, que mira cada 30 minutos.')
+        on conflict (k) do nothing returning k`);
+      const r = await pedir(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-guardia-llave': llave }, body: {} });
+      const [c] = await sqlDe(P, `select enviado is not null as enviado, intentos, error as paso from mesa.guardia_correos where k = '${k}'`);
+      return { proyecto: P.ref, pasada: r.ok ? r.json : `contestó ${r.status}: ${r.text}`,
+        correo: !c ? 'no está' : c.enviado ? (c.paso === 'pruebas' ? 'pruebas: no se envía' : 'enviado') : `sin enviar (${c.intentos} intentos${c.paso ? ', en «' + c.paso + '»' : ''})` };
+    }
+    const nombres = cual === 'real'
+      ? { portal: GUARDIA_HOSTS.portal, mesa: GUARDIA_HOSTS.mesa, nube: `${P.ref}.supabase.co`, r2: guardiaPrivado().r2, zernio: GUARDIA_HOSTS.zernio }
+      : Object.fromEntries(GUARDIA_SERVICIOS.map(s => [s, `${s}.guardia-pruebas.test`]));
+    for (const [s, h] of Object.entries(nombres)) if (!HOST.test(h || '')) throw new Fallo(`el host de «${s}» no tiene forma${s === 'r2' ? ` (r2, en ${GUARDIA_PRIVADO_NOMBRE})` : ''}`);
+    if (cual === 'real' && !/\.r2\.cloudflarestorage\.com$/.test(nombres.r2)) throw new Fallo(`r2 (${GUARDIA_PRIVADO_NOMBRE}): el almacén de Zernio acaba en .r2.cloudflarestorage.com`);
+    const smtpU = clave('SMTP_USUARIO'), smtpK = clave('SMTP_CLAVE');
+    if (cual === 'real' && (!CORREO_OK.test(smtpU) || !smtpK)) throw new Fallo('faltan SMTP_USUARIO y SMTP_CLAVE en .env (el buzón de los códigos)');
+    if (cual === 'real' && !op.includes('--si')) {
+      return { proyecto: P.ref, haria: [
+        'comprobar que el real tiene mesa.sql con el esquema 8 y no tiene mesa.guardia_pruebas',
+        clave(pre + 'LLAVE') ? `usar ${pre}LLAVE de .env` : `crear y guardar en .env ${pre}LLAVE (una sola vez)`,
+        `poner los secretos GUARDIA_LLAVE, GUARDIA_NOMBRES (${Object.keys(nombres).join(', ')}), GUARDIA_SMTP_USUARIO y GUARDIA_SMTP_CLAVE (los de SMTP_* de .env) y GUARDIA_PRUEBAS=0`,
+        'desplegar servidor/funciones/guardia.ts sin JWT', 'comprobar que …/guardia/pasada sin la llave contesta 401'],
+        siguiente: 'repite con --si (con el OK de Kevin); después, guardia-tarea real si --si' };
+    }
+    const [e] = await sqlDe(P, `select to_regclass('mesa.guardia_config') is not null as hay, to_regclass('mesa.guardia_pruebas') is not null as pruebas`);
+    if (!e || !e.hay) throw new Fallo(`antes, node tools/web.mjs mesa ${cual}${cual === 'real' ? ' --si' : ''}: hace falta mesa.sql con el esquema 8`);
+    if (cual === 'real' && e.pruebas) throw new Fallo('el real tiene mesa.guardia_pruebas (es solo de pruebas: deja fijar la hora de una pasada): no sigo');
+    let llave = clave(pre + 'LLAVE'), nueva = false;
+    if (!llave) { llave = randomBytes(32).toString('base64url'); guardarEnv({ [pre + 'LLAVE']: llave }); nueva = true; }
+    if (!LLAVE.test(llave)) throw new Fallo(`${pre}LLAVE: de 32 a 128 letras, cifras, - o _`);
+    const secretos = [{ name: 'GUARDIA_LLAVE', value: llave }, { name: 'GUARDIA_NOMBRES', value: JSON.stringify(nombres) },
+      { name: 'GUARDIA_PRUEBAS', value: cual === 'pruebas' ? '1' : '0' },
+      ...(cual === 'real' ? [{ name: 'GUARDIA_SMTP_USUARIO', value: smtpU }, { name: 'GUARDIA_SMTP_CLAVE', value: smtpK }] : [])];
+    const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: secretos });
+    if (!s.ok) throw new Fallo(`los secretos no entraron (${s.status}): ${s.text}`);
+    if (cual === 'pruebas') {
+      // en pruebas nunca el buzón de verdad: si alguna vez se puso, se quita
+      const l = await gestion(`projects/${P.ref}/secrets`);
+      const hay = (Array.isArray(l.json) ? l.json : []).map(x => x && x.name).filter(n => n === 'GUARDIA_SMTP_USUARIO' || n === 'GUARDIA_SMTP_CLAVE');
+      if (hay.length) { const d = await gestion(`projects/${P.ref}/secrets`, { method: 'DELETE', body: hay }); if (!d.ok) throw new Fallo(`no se pudo quitar ${hay.join(', ')} de pruebas (${d.status})`); }
+      const q = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: readFileSync(join(AQUI, '..', 'servidor', 'guardia-pruebas.sql'), 'utf8') } });
+      if (!q.ok) throw new Fallo(`guardia-pruebas.sql no entró (${q.status}): ${q.text}`);
+    }
+    await desplegar(P, 'guardia', false);
+    let r = null;
+    for (let i = 0; i < 15; i++) {
+      if (i) await new Promise(f => setTimeout(f, 2000));
+      r = await pedir(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: {} });
+      if (r.status === 401 && r.json && r.json.error && r.json.error.codigo === 'llave') break;
+    }
+    return { proyecto: P.ref, funcion: 'guardia desplegada (sin JWT)', ...(cual === 'pruebas' ? { pruebas: 'guardia-pruebas.sql aplicado; sin buzón (nunca envía)' } : {}),
+      secretos: { GUARDIA_LLAVE: 'sí (no se enseña)', GUARDIA_NOMBRES: Object.keys(nombres).join(', '), GUARDIA_PRUEBAS: cual === 'pruebas' ? '1' : '0',
+        ...(cual === 'real' ? { GUARDIA_SMTP_USUARIO: 'el de SMTP_USUARIO', GUARDIA_SMTP_CLAVE: 'sí (no se enseña)' } : {}) },
+      env: nueva ? `nueva en .env: ${pre}LLAVE` : 'la de .env, sin cambios',
+      sin_llave: r && r.status === 401 ? 'rechazada (401)' : `contestó ${r && r.status}: mírala` };
+  },
+  // La pasada de cada 30 min de la guardia (servidor/guardia-tarea.sql). La llave solo va en el SQL que se manda, a Vault.
+  async 'guardia-tarea'(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'si' || x === 'no');
+    if (!que || op.some(x => x !== que && x !== '--si')) throw new Fallo('di «si» o «no»');
+    if (cual === 'real' && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (cual === 'pruebas' && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const url = `${P.url}/functions/v1/guardia/pasada`, llave = clave(preGuardia(cual) + 'LLAVE');
+    if (que === 'si' && !LLAVE.test(llave)) throw new Fallo(`falta ${preGuardia(cual)}LLAVE en .env: antes, node tools/web.mjs guardia ${cual}`);
+    if (cual === 'real' && !op.includes('--si')) {
+      return { proyecto: P.ref, haria: que === 'si'
+        ? [`guardar en Vault mesa_guardia_url (${url}) y mesa_guardia_llave (${preGuardia(cual)}LLAVE)`, 'programar la tarea mesa-guardia cada 30 min (pg_cron y pg_net, ya encendidos por los avisos)']
+        : ['quitar la tarea mesa-guardia y sus dos secretos de Vault (las extensiones se quedan)'],
+        siguiente: 'repite con --si (con el OK de Kevin)' };
+    }
+    let sql = readFileSync(join(AQUI, '..', 'servidor', 'guardia-tarea.sql'), 'utf8');
+    for (const [marca, v] of [['__GUARDIA_ACCION__', que], ['__GUARDIA_URL__', que === 'si' ? url : ''], ['__GUARDIA_LLAVE__', que === 'si' ? llave : '']]) {
+      if (sql.split(`'${marca}'`).length !== 2) throw new Fallo(`servidor/guardia-tarea.sql: la marca ${marca}, una vez`);
+      if (!/^[A-Za-z0-9_:/.-]*$/.test(v)) throw new Fallo('un valor raro para la tarea: paro');
+      sql = sql.split(`'${marca}'`).join(`'${v}'`);
+    }
+    const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: sql } });
+    if (!r.ok) throw new Fallo(`la tarea no entró (${r.status}): ${r.text}`);
+    const [x] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron,
+      (select count(*) from vault.secrets where name in ('mesa_guardia_url', 'mesa_guardia_llave'))::int as en_vault,
+      (select encendida from mesa.guardia_config where id) as encendida`);   // un nombre con «secret» o «key» saldría tapado
+    const t = x.cron ? (await sqlDe(P, `select jobname, schedule, active from cron.job where jobname = 'mesa-guardia'`))[0] : null;
+    return { proyecto: P.ref, tarea: t ? `${t.jobname} («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
+      vault: `${x.en_vault} de 2 secretos de la tarea`, encendida: x.encendida ? 'sí' : 'no' };
+  },
+  // Las caducidades (D-482): solo nombres y fechas, nunca una clave. Sin --archivo ni «poner», la lista del servidor. Con ellos, la
+  // tabla queda igual al archivo (fuera de git; por omisión .claude/guardia.json, su lista `caducidades`). En el real, solo con --si.
+  async caducidades(cual, ...op) {
+    const P = proyecto(cual);
+    const arch = (op.find(x => x.startsWith('--archivo=')) || '').slice('--archivo='.length);
+    const poner = op.includes('poner') || !!arch;
+    if (op.some(x => x !== 'poner' && x !== '--si' && !x.startsWith('--archivo='))) throw new Fallo('di «poner», «--archivo=<json>», «--si» o nada (para ver la lista)');
+    if (cual === 'real' && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (cual === 'pruebas' && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const leerLista = async () => sqlDe(P, `select id, nombre, to_char(fecha, 'YYYY-MM-DD') as fecha, que, cada from mesa.caducidades order by fecha nulls last, id`);
+    if (!poner) return { proyecto: P.ref, caducidades: await leerLista() };
+    const lista = guardiaCaducidades(arch ? JSON.parse(readFileSync(arch, 'utf8')) : guardiaPrivado());
+    if (cual === 'real' && !op.includes('--si')) {
+      const ya = await leerLista(), quita = ya.filter(x => !lista.some(c => c.id === x.id)).map(x => x.id);
+      return { proyecto: P.ref, haria: [`dejar mesa.caducidades igual a estas ${lista.length}: ${lista.map(c => `${c.id} (${c.cada === 'mes' ? 'cada mes' : c.fecha || 'sin fecha'})`).join(', ')}`,
+        quita.length ? `quitar las que no están en el archivo: ${quita.join(', ')}` : 'no quita ninguna'],
+        siguiente: 'repite con --si (con el OK de Kevin)' };
+    }
+    const js = JSON.stringify(lista), tag = '$cad' + randomBytes(6).toString('hex') + '$';
+    if (js.includes(tag)) throw new Fallo('una lista rara: paro');
+    const [n] = await sqlDe(P, `with l as (select * from jsonb_to_recordset(${tag}${js}${tag}::jsonb) as x(id text, nombre text, fecha date, que text, cada text)),
+      b as (delete from mesa.caducidades c where c.id not in (select id from l) returning c.id),
+      p as (insert into mesa.caducidades (id, nombre, fecha, que, cada) select id, nombre, fecha, que, cada from l
+            on conflict (id) do update set nombre = excluded.nombre, fecha = excluded.fecha, que = excluded.que, cada = excluded.cada, puesta = now()
+            where (mesa.caducidades.nombre, mesa.caducidades.fecha, mesa.caducidades.que, mesa.caducidades.cada) is distinct from
+                  (excluded.nombre, excluded.fecha, excluded.que, excluded.cada) returning id)
+      select (select count(*) from b)::int as quitadas, (select count(*) from p)::int as puestas`);
+    return { proyecto: P.ref, quitadas: n ? n.quitadas : 0, puestas_o_cambiadas: n ? n.puestas : 0, caducidades: await leerLista() };
   },
   // Las claves heredadas de Supabase (S10, D-280): las claves anon y service_role (JWT) y el secreto JWT viejo (HS256) que las
   // firma. Sin op, enseña cómo están (nunca un valor). `apagar` apaga anon y service_role (se puede deshacer con `encender`);

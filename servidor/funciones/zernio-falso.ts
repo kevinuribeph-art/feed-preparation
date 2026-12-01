@@ -1,8 +1,9 @@
-// Zernio simulado, SOLO para el proyecto de pruebas (Supabase Edge Function, Deno, sin dependencias). Traspaso C, lote 6.
+// Zernio simulado, SOLO para el proyecto de pruebas (Supabase Edge Function, Deno, sin dependencias). Traspaso C, lote 6; lote 7
+// de «Mesa 6.0» (subir, cuentas, borrar).
 // Lo despliega `node tools/web.mjs zernio pruebas` (la orden nunca lo lleva al real) y la función `zernio` de pruebas lo llama
-// por su secreto `ZERNIO_BASE`. Contesta como Zernio a lo que usa esa función (presign, crear, listar y actualizar posts) y deja
-// ver lo que recibió: cada post lleva en `metadata.falso` el método, la ruta, la consulta, el cuerpo, si traía la clave inventada
-// correcta y la clave de idempotencia; cada URL de subida, el nombre y el tipo que se pidieron.
+// por su secreto `ZERNIO_BASE`. Contesta como Zernio a lo que usa esa función (presign, crear, listar, leer, actualizar y borrar
+// posts, y las cuentas) y deja ver lo que recibió: cada post lleva en `metadata.falso` el método, la ruta, la consulta, el cuerpo,
+// si traía la clave inventada correcta y la clave de idempotencia; cada URL de subida, el nombre y el tipo que se pidieron.
 // Solo funciona si la clave del proyecto es inventada (`falsa-…`): con otra no compara nada y contesta 500.
 // Para probar que la función tapa la clave, un `content` con:
 //   «repite-clave»  contesta un error 400 largo que la repite justo donde un recorte de 300 caracteres la partiría;
@@ -10,9 +11,16 @@
 //   «duplicado»     contesta 409 con `existingPostId`, como Zernio con un post repetido;
 //   «clave-escapada» contesta un error 400 con la clave escrita con escapes \uXXXX, donde el recorte de 500 la partiría;
 //   «redirige»      contesta 302 a sí mismo (la función no sigue redirecciones).
-// `GET /posts/<id>` da su estado por el principio del id (publicado…, fallido…, pronto… a 5 min, borrador…; si no, programado
-// para mañana), y `GET /posts` con la cuenta «muchas», 999 páginas.
+// `GET /posts/<id>` da su estado por el principio del id (publicado…, publicando…, parcial…, fallido…, pronto… a 5 min,
+// borrador…; si no, programado para mañana), y `GET /posts` con la cuenta «muchas», 999 páginas.
 // Una clave equivocada recibe 401, como en Zernio.
+// La subida de `subir` (lote 7): `POST /media/presign` con `size` da una URL de subida a este mismo simulado,
+// `<SUPABASE_URL>/functions/v1/zernio-falso/subir/<nombre>`, y `PUT /subir/<nombre>` hace de almacén (como R2): no pide la clave y
+// rechaza una que llegue (400), un Content-Type que no sea image/jpeg (400) y un cuerpo con el texto «falla-subida» (403, con un
+// error XML como el de R2, que repite la ruta de la foto). Lo que recibe (el presign con su tamaño, cada subida con sus bytes y su
+// SHA-256, y cada `DELETE /posts/<id>`, como `post/<id>`) se guarda en `mesa.zernio_falso_subidas` (servidor/zernio-pruebas.sql,
+// solo en pruebas) por `zernio_falso_subidas`, con la clave secreta nueva del proyecto; sin ese archivo aplicado, 500.
+// `GET /accounts`: dos cuentas inventadas, con campos que la función no debe dejar salir (accessToken, profileId, metadata).
 // Los avisos automáticos (lote 5 de «Mesa 6.0», `tools/web.mjs avisos-zernio pruebas`): `GET /webhooks/settings` los lista,
 // `POST /webhooks/settings` da uno de alta ({name, url, events, secret}) y `DELETE /webhooks/settings?webhookId=…` lo quita (como Zernio; también el `id` anticuado). Se
 // guardan en `mesa.zernio_falso_webhooks` (servidor/avisos-pruebas.sql, solo en pruebas) por `zernio_falso_webhooks`, con la
@@ -22,11 +30,61 @@ const CLAVE = (Deno.env.get('ZERNIO_API_KEY') ?? '').trim();
 const INVENTADA = /^falsa-[A-Za-z0-9_-]{16,}$/.test(CLAVE);
 const json = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { 'Content-Type': 'application/json' } });
 const id24 = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+const URL_P = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+// La clave secreta nueva del proyecto (`sb_secret_…`), que Supabase pone en el entorno: con ella llama a las funciones de pruebas.
+const secreta = () => { try { const v = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default; return typeof v === 'string' ? v : ''; } catch { return ''; } };
+// Apunta en `mesa.zernio_falso_subidas` lo que recibió (servidor/zernio-pruebas.sql). false si no se pudo.
+async function apuntar(dato: Record<string, unknown>) {
+  const sec = secreta();
+  if (!URL_P || !sec.startsWith('sb_secret_')) return false;
+  const r = await fetch(`${URL_P}/rest/v1/rpc/zernio_falso_subidas`, { method: 'POST', headers: { apikey: sec, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ op: 'poner', dato }) }).catch(() => null);
+  if (!r) return false;
+  await r.body?.cancel().catch(() => {});
+  return r.ok;
+}
+const FALTA_SQL = () => json({ error: 'falta servidor/zernio-pruebas.sql' }, 500);
+const hex = (d: ArrayBuffer) => Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+const FALLA = new TextEncoder().encode('falla-subida');
+const contiene = (b: Uint8Array, t: Uint8Array) => {
+  for (let i = b.indexOf(t[0]); i >= 0 && i + t.length <= b.length; i = b.indexOf(t[0], i + 1)) {
+    let j = 1;
+    while (j < t.length && b[i + j] === t[j]) j++;
+    if (j === t.length) return true;
+  }
+  return false;
+};
+
+// El almacén de las subidas (como R2): una URL firmada no lleva la clave de Zernio, y el almacén real no acepta Authorization.
+async function almacen(req: Request, nombre: string) {
+  if (req.method !== 'PUT') return json({ error: 'Method not allowed' }, 405);
+  if (req.headers.get('authorization') !== null) return json({ error: 'Only one auth mechanism allowed: the signed URL' }, 400);
+  const tipo = req.headers.get('content-type');
+  if (tipo !== 'image/jpeg') return json({ error: 'Content-Type must be image/jpeg (the one signed)' }, 400);
+  const b = new Uint8Array(await req.arrayBuffer());
+  if (contiene(b, FALLA)) {
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message><Resource>/subir/${nombre}</Resource></Error>`,
+      { status: 403, headers: { 'Content-Type': 'application/xml' } });
+  }
+  const sha256 = hex(await crypto.subtle.digest('SHA-256', b));
+  if (!(await apuntar({ que: 'subida', nombre, n: b.byteLength, sha256, tipo, auth: req.headers.get('authorization') !== null }))) return FALTA_SQL();
+  return new Response(null, { status: 200, headers: { ETag: `"${sha256.slice(0, 32)}"` } });
+}
+
+// Las cuentas: lo que la función deja salir (id, platform, username, displayName, isActive) y lo que no.
+const CUENTAS = [
+  { _id: 'c'.repeat(24), platform: 'instagram', username: 'cuenta.inventada', displayName: 'Cuenta Inventada', isActive: true,
+    accessToken: 'token-del-simulado-' + 'x'.repeat(16), profileId: { _id: 'e'.repeat(24), name: 'perfil-del-simulado' }, metadata: { nota: 'metadatos-del-simulado' } },
+  { id: 'd'.repeat(24), platform: 'tiktok', username: 'otra.inventada', displayName: 'Otra Inventada', isActive: false,
+    accessToken: 'token-del-simulado-' + 'y'.repeat(16), profileId: 'f'.repeat(24) },
+];
 
 Deno.serve(async (req) => {
   if (!INVENTADA) return json({ error: 'este Zernio simulado solo funciona con una clave inventada' }, 500);
   const u = new URL(req.url);
   const ruta = u.pathname.replace(/^.*?\/zernio-falso(?=\/|$)/, '') || '/';
+  const sube = ruta.match(/^\/subir\/([^/]+)$/);
+  if (sube) return await almacen(req, decodeURIComponent(sube[1]));   // antes de mirar la clave: la subida no la lleva
   const auth = req.headers.get('authorization') ?? '';
   if (auth !== 'Bearer ' + CLAVE) return json({ error: 'Unauthorized' }, 401);
   // deno-lint-ignore no-explicit-any
@@ -56,9 +114,7 @@ Deno.serve(async (req) => {
     metadata: { falso: recibido },
   });
   if (ruta === '/webhooks/settings') {
-    let sec = '';
-    try { const v = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default; sec = typeof v === 'string' ? v : ''; } catch { /* sin clave */ }
-    const url = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+    const sec = secreta(), url = URL_P;
     const op = req.method === 'GET' ? 'listar' : req.method === 'POST' ? 'alta' : req.method === 'DELETE' ? 'baja' : '';
     if (!op) return json({ error: 'Method not allowed' }, 405);
     if (op === 'alta' && !(cuerpo && typeof cuerpo.name === 'string' && typeof cuerpo.url === 'string' && Array.isArray(cuerpo.events) && typeof cuerpo.secret === 'string'))
@@ -76,9 +132,19 @@ Deno.serve(async (req) => {
   }
   if (req.method === 'POST' && ruta === '/media/presign') {
     const nombre = encodeURIComponent(String(cuerpo?.filename ?? ''));
+    // Con `size` (la orden `subir`): la URL de subida es la de este simulado, y lo pedido queda apuntado.
+    if (cuerpo && cuerpo.size !== undefined) {
+      const n = cuerpo.size;
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 8_000_000 || cuerpo.contentType !== 'image/jpeg' || !nombre)
+        return json({ error: 'filename, contentType image/jpeg and size (1 to 8000000) are required' }, 400);
+      if (!URL_P) return json({ error: 'config' }, 500);
+      if (!(await apuntar({ que: 'presign', nombre: String(cuerpo.filename), n, tipo: cuerpo.contentType, auth: true }))) return FALTA_SQL();
+      return json({ uploadUrl: `${URL_P}/functions/v1/zernio-falso/subir/${nombre}`, publicUrl: `https://falso.invalid/media/${nombre}`, expiresIn: 3600 });
+    }
     return json({ uploadUrl: `https://falso.invalid/subir/${nombre}?tipo=${encodeURIComponent(String(cuerpo?.contentType ?? ''))}`,
       publicUrl: `https://falso.invalid/media/${nombre}`, expiresIn: 3600 });
   }
+  if (req.method === 'GET' && ruta === '/accounts') return json({ accounts: CUENTAS });
   if (req.method === 'POST' && ruta === '/posts') return json({ post: post(id24(), cuerpo) }, 201);
   if (req.method === 'GET' && ruta === '/posts') {   // dos páginas, un post en cada una; la cuenta «muchas», 999 páginas
     const page = Math.max(1, +(u.searchParams.get('page') ?? 1) || 1);
@@ -86,14 +152,20 @@ Deno.serve(async (req) => {
     return json({ posts: page <= 2 ? [post('0'.repeat(23) + page, { content: 'falso ' + page })] : [], pagination: { page, pages: 2, total: 2 } });
   }
   const m = ruta.match(/^\/posts\/([^/]+)$/);
-  // Un post por su id: el estado y la hora salen del principio del id (publicado…, fallido…, pronto… a 5 minutos, borrador…);
-  // cualquier otro, programado para mañana.
+  // Un post por su id: el estado y la hora salen del principio del id (publicado…, publicando…, parcial…, fallido…, pronto… a 5
+  // minutos, borrador…); cualquier otro, programado para mañana.
   if (req.method === 'GET' && m) {
     const id = decodeURIComponent(m[1]);
-    const [status, cuando] = id.startsWith('publicado') ? ['published', -60] : id.startsWith('fallido') ? ['failed', -60]
+    const [status, cuando] = id.startsWith('publicado') ? ['published', -60] : id.startsWith('publicando') ? ['publishing', -1]
+      : id.startsWith('parcial') ? ['partial', -60] : id.startsWith('fallido') ? ['failed', -60]
       : id.startsWith('pronto') ? ['scheduled', 5] : id.startsWith('borrador') ? ['draft', null] : ['scheduled', 24 * 60];
     return json({ post: { ...post(id, {}), status, scheduledFor: cuando === null ? null : new Date(Date.now() + cuando * 60000).toISOString() } });
   }
   if (req.method === 'PUT' && m) return json({ post: post(decodeURIComponent(m[1]), cuerpo) });
+  // Borrar: queda apuntado (`post/<id>`), para que la prueba vea qué borrados llegaron a Zernio.
+  if (req.method === 'DELETE' && m) {
+    if (!(await apuntar({ que: 'borrado', nombre: 'post/' + decodeURIComponent(m[1]), auth: true }))) return FALTA_SQL();
+    return json({ message: 'Post deleted' });
+  }
   return json({ error: 'Not found' }, 404);
 });

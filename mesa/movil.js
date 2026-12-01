@@ -1165,16 +1165,16 @@
   const L = { hoy: null, clientes: null, tareas: null, vista: null, cli: null, esp: null, cmp: null, lin: {}, conv: null, error: {} };
   let TAREAS_PASADO = 0;
   async function leerHoy() {
-    const n0 = ++HOY_N;   // numbered (D-507): of several reads at once, only the last one that started is kept
+    const n0 = ++HOY_N;   // numbered (D-507): an older read never replaces a newer one that already finished
     try {
       leerFallos();   // lo que dijo Zernio (D-472): si trae algo, el núcleo avisa (mesa-avisos) y Hoy se pinta otra vez
       const a0 = AVT, R = await M.personal.datos({ modo: 'semana', desp: 0, avTareas: a0 });
       await cargarMinis(R.items.filter(x => x.tipo === 'post').map(x => x.s.photos && x.s.photos[0]));
       try { if (M.web && M.web.leerRespuestas) await M.web.leerRespuestas(); } catch (e) { /* sin web: sin «ha contestado» */ }
-      if (a0 !== AVT || n0 !== HOY_N) return;   // el interruptor cambió mientras se leía, u otra lectura empezó después: vale la suya
-      L.hoy = R; L.error.hoy = '';
+      if (a0 !== AVT || n0 < HOY_OK) return;   // el interruptor cambió mientras se leía, o ya acabó una lectura más nueva: vale la suya
+      HOY_OK = n0; L.hoy = R; L.error.hoy = '';
       for (const [k, v] of HOY_SALE) if (v.n < n0) HOY_SALE.delete(k);   // applied before this read started: it already sees it
-    } catch (e) { if (n0 === HOY_N) L.error.hoy = 'No se pudo leer Hoy.'; }   // an older read that fails doesn't hide a newer one
+    } catch (e) { if (n0 > HOY_OK) L.error.hoy = 'No se pudo leer Hoy.'; }   // an older read that fails doesn't hide a newer one
   }
   async function leerClientes() {
     try {
@@ -1264,25 +1264,26 @@
   const mkFila = x => `${x.marca ? ' mk-' + x.marca : ''}${x.hecha ? ' hecha' : ''}`;   // la marca del núcleo, como en los Avisos del Mac (D-287, D-300)
   // Hoy se desliza (D-504): lo que sale de Hoy mientras se guarda (eliminada, hecha, cancelada, entregada o cobrada) ya está fuera por su
   // id, como citaFuera: el reparto de los grupos es del núcleo (personal.js) y aquí no se copia. También lo ya aplicado que Hoy aún no ha
-  // vuelto a leer: sin eso, entre aplicar su operación y releer, otro pintado devolvía la fila con su cifra (D-507). Se apunta al aplicarse
-  // (hoyAplicada) y se olvida cuando lo ve una lectura de Hoy que empezó después
-  let HOY_N = 0; const HOY_SALE = new Map();
+  // vuelto a leer: sin eso, entre aplicar su operación y releer, otro pintado devolvía la fila con su cifra, o con su hora o su texto de antes
+  // (D-507). Se apunta al aplicarse (hoyAplicada) y se olvida cuando lo ve una lectura de Hoy que empezó después
+  let HOY_N = 0, HOY_OK = 0; const HOY_SALE = new Map(), HOY_CAMPOS = new Set(['tareaEliminar', 'citaEliminar', 'tarea', 'estado', 'entHecha', 'cobCobrada', 'fecha', 'sesInicio', 'tareaFecha', 'tareaTexto']);
   const opK = (key, slot, campo) => `${key || ''}|${slot}|${campo}`;
   const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada };
   const saleDeHoy = op => !!op && !!SALE_HOY[op.campo] && SALE_HOY[op.campo](op.valor || {});
   function hoyAplicada(op) {
     const k = opK(op.key, op.slot, op.campo); HOY_SALE.delete(k);
     if (op.campo === 'tareaDevolver') HOY_SALE.delete(opK(op.key, op.slot, 'tareaEliminar'));   // its «Deshacer»
-    if (saleDeHoy(op)) HOY_SALE.set(k, { ...op, n: HOY_N });
+    if (HOY_CAMPOS.has(op.campo)) HOY_SALE.set(k, { ...op, n: HOY_N });
   }
   // each paint of Hoy reads the queue once (DZ-5): the last live operation of each field; and a post's boards: its own and, in a colab,
   // its partner's of the same month (their two copies share an id, and the core joins them in one row, F-5)
   function hoyCtx() {
     const m = new Map(); for (const o of opsLeer()) if (o.estado === 'nueva') m.set(opK(o.key, o.slot, o.campo), o);
-    const viva = (key, slot, campo) => m.get(opK(key, slot, campo)) || null, op = (key, slot, campo) => viva(key, slot, campo) || HOY_SALE.get(opK(key, slot, campo)) || null;
+    const viva = (key, slot, campo) => m.get(opK(key, slot, campo)) || null, hecha = (key, slot, campo) => HOY_SALE.get(opK(key, slot, campo)) || null, op = (key, slot, campo) => viva(key, slot, campo) || hecha(key, slot, campo);
     const keys = x => { const mes = (String(x.B.key).match(/-(\d{4}-\d{2})$/) || [])[1]; return [...new Set([x.B.key, ...(mes ? (x.clientes || []).map(c => c + '-' + mes) : [])])]; };
-    const pub = x => { let fecha = null, estado = null; for (const k of keys(x)) { fecha = viva(k, x.s.id, 'fecha') || fecha; estado = viva(k, x.s.id, 'estado') || estado; } return fecha || estado ? { fecha, estado } : null; };
-    return { viva, op, keys, pub };
+    // a post's date and state being saved (viva) or applied and not yet read again (gira false: already saved, without its ring)
+    const pub = x => { let fecha = null, estado = null, gira = false; for (const k of keys(x)) { const f = viva(k, x.s.id, 'fecha'), e = viva(k, x.s.id, 'estado'); if (f || e) gira = true; fecha = f || hecha(k, x.s.id, 'fecha') || fecha; estado = e || hecha(k, x.s.id, 'estado') || estado; } return fecha || estado ? { fecha, estado, gira } : null; };
+    return { viva, hecha, op, keys, pub };
   }
   function hoyFuera(x, V) {
     if (x.tipo === 'sesion') return saleDeHoy(V.op(null, x.k.id, 'citaEliminar'));
@@ -1324,10 +1325,14 @@
       const reu = ses && k.sesion && k.sesion.clase === 'reunion';   // a meeting, its own drawing and word (D-291)
       // what is being saved, already seen with its ring (D-504): a session's new start (sesIni, D-501), a task's new text or date; meanwhile
       // the row doesn't slide (D-503) and its mark is the core's for what it will be (D-300)
-      const i0 = ses ? sesIni(k) : null, tex = ses ? null : V.viva(null, k.id, 'tareaTexto'), fop = ses ? null : V.viva(null, k.id, 'tareaFecha');
-      const gira = !!((i0 && i0.op) || tex || fop), dia = i0 && i0.op ? i0.fecha : fop ? fop.valor || '' : x.dia, hora = i0 && i0.op ? i0.hora : fop ? '' : x.hora;
-      const mk = gira && M.personal._p && M.personal._p.marcaT ? M.personal._p.marcaT({ ...k, fecha: dia || null }, hoy()) : x.marca, pas = gira ? mk === 'pasado' : x.cat === 'pasado';
-      const t2 = `${reu ? 'Reunión' : ses ? 'Sesión' : 'Tarea'}${quien ? ' · ' + esc(quien) : ''}${gira ? ' · ' + esc(hoyCuando(dia, hora, true)) : pas ? ` · <span class="roja">${esc(corto(x.dia))}</span>` : x.hora ? ' · ' + esc(x.hora) : ''}`;
+      const i0 = ses ? sesIni(k) : null, tv = ses ? null : V.viva(null, k.id, 'tareaTexto'), fv = ses ? null : V.viva(null, k.id, 'tareaFecha');
+      const gira = !!((i0 && i0.op) || tv || fv);
+      // applied and not yet read again (D-507): its new value, without its ring (it is saved)
+      const ia = ses && !(i0 && i0.op) ? V.hecha(null, k.id, 'sesInicio') : null, tex = tv || (ses ? null : V.hecha(null, k.id, 'tareaTexto')), fop = fv || (ses ? null : V.hecha(null, k.id, 'tareaFecha'));
+      const nuevo = !!((i0 && i0.op) || ia || fop);
+      const dia = i0 && i0.op ? i0.fecha : ia ? (ia.valor || {}).fecha || '' : fop ? fop.valor || '' : x.dia, hora = i0 && i0.op ? i0.hora : ia ? ('hora' in (ia.valor || {}) ? ia.valor.hora || '' : x.hora) : fop ? '' : x.hora;
+      const mk = nuevo && M.personal._p && M.personal._p.marcaT ? M.personal._p.marcaT({ ...k, fecha: dia || null }, hoy()) : x.marca, pas = nuevo ? mk === 'pasado' : x.cat === 'pasado';
+      const t2 = `${reu ? 'Reunión' : ses ? 'Sesión' : 'Tarea'}${quien ? ' · ' + esc(quien) : ''}${nuevo ? ' · ' + esc(hoyCuando(dia, hora, true)) : pas ? ` · <span class="roja">${esc(corto(x.dia))}</span>` : x.hora ? ' · ' + esc(x.hora) : ''}`;
       const titulo = tex ? tex.valor : k.txt;
       const f = fila({ cls: `${mk ? ' mk-' + mk : ''}${x.hecha ? ' hecha' : ''}`, a: `data-a="tver" data-id="${esc(k.id)}"`, izq: icoFila(reu ? 'gente' : ses ? 'claqueta' : 'tareas', pas), t1: esc(titulo), t2, gira });
       if (gira) return f;
@@ -1345,11 +1350,13 @@
     // meanwhile it doesn't slide (D-503); it changes group when Hoy is read again
     const o = V.pub(x);
     if (o) {
-      // on its day it keeps its mark and, today or tomorrow, its hour on the right, as at rest; on another day, unmarked until Hoy is read
-      // again (the core's mark then) and with its new date written (D-507)
-      const { fVer, eVer } = pubVer({ fecha: { dia: x.dia, hora: x.hora } }, e0 || { k: x.e, txt: '' }, o), suyo = fVer.dia === x.dia, eTxt = eVer.txt ? est(eVer) : '';
-      if (suyo && (x.cat === 'hoy' || x.cat === 'man')) return fila({ cls, a, izq, t1, t2: eTxt, hr: fVer.hora || '', gira: true });
-      return fila({ cls: suyo ? cls : '', a, izq, t1, t2: `${esc(hoyCuando(fVer.dia, fVer.hora))}${eTxt ? ' · ' + eTxt : ''}`, gira: true });
+      // on its day, today or tomorrow, it keeps its mark and its hour on the right, as at rest; gone past, on another day or with another
+      // state, unmarked until Hoy is read again (the core's mark then; never «vencida» while saving, D-502) and with its date written (D-507).
+      // Being saved, with its ring and without sliding (D-503); applied and not yet read again, as it is now and sliding
+      const { fVer, eVer } = pubVer({ fecha: { dia: x.dia, hora: x.hora } }, e0 || { k: x.e, txt: '' }, o), eTxt = eVer.txt ? est(eVer) : '';
+      const suyo = fVer.dia === x.dia && !o.estado && (x.cat === 'hoy' || x.cat === 'man');
+      const f = suyo ? fila({ cls, a, izq, t1, t2: eTxt, hr: fVer.hora || '', gira: o.gira }) : fila({ a, izq, t1, t2: `${esc(hoyCuando(fVer.dia, fVer.hora))}${eTxt ? ' · ' + eTxt : ''}`, gira: o.gira });
+      return o.gira || (o.estado && (o.estado.valor || {}).v === 'publicado') ? f : dzPub({ key: x.B.key }, { id: s.id, nombre: s.name }, f);
     }
     let t2;
     if (x.cat === 'pasado') { const z = !x.mano && x.marca !== 'pasado' ? zDe(s, x.B) : null; t2 = `${esc(diaCorto(x.dia))}${x.hora ? ' ' + esc(x.hora) : ''} · ${x.mano ? '<span class="roja">publicar a mano</span>' : x.marca === 'pasado' ? '<span class="roja">sin programar</span>' : `<span class="roja">${z ? zPalabra(z) : 'vencida'}</span>`}`; }   // lo que dijo Zernio, en vez de «vencida» (D-472)
@@ -2076,7 +2083,7 @@
     if (r.p === 'esp' && r.a) await leerEsp(r.a);   // la de un esporádico (D-386)
     if (r.p === 'cmp' && r.a) await leerCmp(r.a);   // la de una campaña (D-394)
     let vv = MV().vista();
-    if (L.vista && (!vv || vv.key !== L.vista.key)) { const v = await MV().mirar(L.vista.key).catch(() => null); vv = v && !v.error ? v : null; }   // the core opened another board (one read from Hoy, D-504): the month seen, read again (D-507)
+    if (L.vista && (!vv || vv.key !== L.vista.key)) { const v = await MV().mirar(L.vista.key).catch(() => null); vv = v && !v.error ? v : null; if (!vv) L.vista = null; }   // gone: read again on entering it   // the core opened another board (one read from Hoy, D-504): the month seen, read again (D-507)
     if (L.vista && vv && vv.key === L.vista.key) { L.vista = vv; if (['mes', 'pub', 'cap', 'his'].includes(r.p) && r.a === vv.key) leerConv(vv.key); }   // el tablero abierto, aunque no se vea
     if (r.p !== 'hoy') { L.hoy = null; L.error.hoy = ''; }
     if (r.p !== 'clientes') { L.clientes = null; L.error.clientes = ''; }
@@ -3037,7 +3044,7 @@
   }
   // guardar: apunta y aplica lo nuevo con la Mesa cogida un momento. Lo que llega mientras se guarda se aplica en la misma vuelta
   // (o en la siguiente): nunca se descarta. true si sus operaciones se aplicaron
-  const nubeLista = () => !!(M.nube && M.nube.tomar) && ST.fase !== 'apagada', puedeGuardar = () => !sinRed() && nubeLista();   // what guardar needs to write now
+  const nubeLista = () => !!(M.nube && M.nube.tomar) && ST.fase !== 'apagada', puedeGuardar = () => !sinRed() && nubeLista() && !/^(vieja|sin_sesion|sin_codigo|otra_cuenta)$/.test(ST.fase);   // what guardar needs to write now; those phases are known before tapping (D-507)
   async function guardar(ops, o = {}) {
     const red = !sinRed(), nube = nubeLista();
     const ids = apuntar(ops, red && nube ? 'nueva' : 'quedo');

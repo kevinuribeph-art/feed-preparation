@@ -33624,7 +33624,7 @@
           // la franja de una fila marcada: en su envoltorio, quieta, también abierta; la fila, sin la suya
           const k2 = key + '|r2', fr = () => W.getComputedStyle(zaW(k2), '::after');
           igual([fr().width, fr().left, W.getComputedStyle(zaW(k2).firstElementChild).boxShadow], ['3px', '0px', 'none'], 'la franja de la fila de hoy');
-          await zaAbre(k2); igual([fr().width, fr().left, Math.round(zaW(k2).getBoundingClientRect().left) === Math.round(zaW(k2).parentElement.getBoundingClientRect().left)], ['3px', '0px', true], 'abierta, la franja no se queda en su sitio');
+          await zaAbre(k2); await espera(450); igual([fr().width, fr().left, W.getComputedStyle(zaW(k2).firstElementChild).boxShadow, zaX(k2) < -100], ['3px', '0px', 'none', true], 'abierta, la franja no se queda en su sitio o la fila lleva otra que se mueve con ella');
           zaToque(zaW(k2).firstElementChild); await espera(450);
           // la de hoy que pasa a otro día, mientras se guarda: sin el tinte de hoy; la que sigue en su día, con él y su hora a la derecha
           const fila2 = () => W.document.querySelector(`#movil button.fila[data-ir="pub/${key}/r2"]`), tinte = () => fila2().classList.contains('mk-hoy');
@@ -33677,6 +33677,45 @@
             ok(zaW(c.id) && zaDx(c.id) === 0 && !zaW(c.id).classList.contains('dz-sale') && zaW(c.id).offsetHeight > 40, 'su fila no se cerró o se quedó sin poder tocarse');
           } finally { M.personal.valor = valor0; }
         } finally { if (mo) mo.disconnect(); C.corte.demora = 0; await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB8', 'Lo ya aplicado que no sale de Hoy se ve como quedó hasta releerlo (D-507, segunda ronda): una sesión movida a otro día no vuelve a su hora de antes mientras Hoy se lee otra vez; el aviso con «Deshacer» llega sin esperar a esa lectura; y «Deshacer» de una tarea eliminada la devuelve a Hoy', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      await taSes('ss-zb8a', { txt: 'Sesión ZB8', fecha: '2026-11-04', hora: '17:00', clientes: [CLIENTE], clase: 'foto' });
+      const t = await M.personal.tarea({ txt: 'Tarea ZB8', fecha: '2026-11-04' });
+      await M.personal._p.cargarTK();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        const lr0 = M.web.leerRespuestas; let mo = null;
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          M.web.leerRespuestas = async (...a) => { await espera(2500); return lr0 ? lr0.apply(M.web, a) : null; };   // a slow read of Hoy (its web)
+          // la sesión, a otro día: aplicada, su fila ya no vuelve a «17:00» sin día mientras Hoy se lee otra vez
+          await zaAbre('ss-zb8a'); zaToque(zaW('ss-zb8a').querySelector('[data-a="dzsesfecha"]')); let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+          zaToque(h.querySelector('[data-dia="2026-11-06"]')); h = W.document.querySelector('#movil .hoja');
+          let vieja = 0; const fs = () => W.document.querySelector('#movil button.fila[data-id="ss-zb8a"]');
+          zaToque(h.querySelector('[data-a2="guardar"]'));
+          await hasta(() => !zbOps().some(o => o.slot === 'ss-zb8a'), 15000, 'la sesión, aplicada');
+          const mira = () => { const f = fs(); if (f && !/6 nov/.test(mvTxt(f))) vieja++; };
+          mira(); mo = new W.MutationObserver(mira); mo.observe(W.document.getElementById('movil'), { childList: true, subtree: true, characterData: true });
+          await hasta(async () => (await M._in.idbGet('tareas', 'ss-zb8a')).fecha === '2026-11-06', 15000, 'su fecha nueva');
+          await espera(3200); mo.disconnect(); mo = null;
+          igual(vieja, 0, 'aplicada, la sesión volvió a su hora de antes mientras Hoy se leía otra vez');
+          // el aviso con «Deshacer» no espera a esa lectura
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          await zaAbre(t.id); const t0 = Date.now(); zaToque(zaW(t.id).querySelector('[data-a="dzelim"]'));
+          const d = await hasta(() => /Tarea eliminada/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su aviso con «Deshacer»');
+          ok(Date.now() - t0 < 2300, 'el aviso con «Deshacer» esperó a releer Hoy: ' + (Date.now() - t0) + ' ms');
+          // «Deshacer»: la tarea vuelve a Hoy
+          d.click();
+          await hasta(async () => !(await zbFuera(t.id)), 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(t.id), 12000, 'la devuelta, otra vez en Hoy');
+        } finally { if (mo) mo.disconnect(); M.web.leerRespuestas = lr0; await C.fin(); }
       });
     } finally { relojVuelve(); await sinTareas(); }
   });

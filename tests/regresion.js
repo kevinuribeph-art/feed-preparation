@@ -34024,13 +34024,18 @@
           y = await xfAplica({ slot: 'zc7-f', campo: 'cobVence', valor: { vence: '2027-01-08' }, visto: { vence: '2027-01-05' } }); ok(y.ok && y.ya, 'el mismo que el Mac: ' + json(y));
           // la fecha de renegociar y la fecha límite, ya cambiadas en el núcleo (Hoy aún pinta las de antes)
           ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-01-23' }, visto: { renegociar: '2027-01-19' } })).ok, 'otra fecha de renegociar');
-          ok((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-08' }, visto: { fecha: '2027-01-05' } })).ok, 'otra fecha límite');
           ok(/19 ene|en 9 días/.test(mvTxt(zaW(ka))), 'Hoy ya se releyó (la prueba no vale): ' + mvTxt(zaW(ka)));
-          sinAviso(); await zaAbre(ka); zaToque(zaW(ka).querySelector('[data-a="dzacuhecho"]'));
+          sinAviso(); await zaAbre(ka); C.corte.demora = 1500; zaToque(zaW(ka).querySelector('[data-a="dzacuhecho"]'));
+          // mientras se guarda, los botones de las otras filas siguen sirviendo (segunda ronda: «Fecha» no hacía nada)
+          await espera(700); await zaAbre(ke); zaToque(zaW(ke).querySelector('[data-a="dzentfecha"]'));
+          { const h = await hojaCara('[data-a2="guardar"]', 'con «Hecho» guardándose, «Fecha» de otra fila no abrió su hoja'); zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450); }
+          C.corte.demora = 0;
           await hasta(async () => { const a = await M._in.idbGet('acuerdos', lid); return a && !a.renegociar; }, 15000, '«Hecho» no quitó su fecha');
-          let t = await hasta(() => /Renegociado · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          let t = await hasta(() => /Renegociado · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su «Deshacer»'); t.click();
           await hasta(async () => (await M._in.idbGet('acuerdos', lid)).renegociar === '2027-01-23', 15000, '«Deshacer» devolvió la fecha pintada, no la del núcleo');
           await hasta(() => !M.movil._ST.guardando && zaW(ke) && zaW(ka), 15000, 'el acuerdo, otra vez en Hoy'); await espera(700);
+          ok((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-08' }, visto: { fecha: '2027-01-05' } })).ok, 'otra fecha límite');
+          ok(/5 ene/.test(mvTxt(zaW(ke))), 'Hoy ya se releyó (la prueba de la entrega no vale): ' + mvTxt(zaW(ke)));
           sinAviso(); await zaAbre(ke); zaToque(zaW(ke).querySelector('[data-a="dzentelim"]'));
           await hasta(async () => (await M._in.idbGet('entregas', en.id)).borrado === true, 15000, 'no se eliminó');
           t = await hasta(() => /Eliminada · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();

@@ -2802,8 +2802,9 @@
   async function entEliminar(r0, w) {
     // its record as the core has it now (review: what was drawn may be older), for its «Deshacer»; gone already, said and read again
     if (w) { if (w.classList.contains('dz-sale')) return; w.classList.add('dz-sale'); }   // already leaving: a second tap does nothing
-    let r = null; try { await X().ent.leer(true); const x = X().ent.get(r0.id); r = x && !x.borrado ? x : null; } catch (e) { r = null; }
-    if (!r) { if (w) w.classList.remove('dz-sale'); dzCerrar(true); aviso(ERR['no existe']); return releer(); }
+    let r = null, mal = false; try { await X().ent.leer(true); const x = X().ent.get(r0.id); r = x && !x.borrado ? x : null; } catch (e) { mal = true; }
+    if (!r) { if (w) w.classList.remove('dz-sale'); dzCerrar(true); if (mal) return aviso(errorTexto('no se pudo leer'), { error: true }); aviso(ERR['no existe']); return releer(); }
+    if (w && !w.isConnected) { w = dzDe('ent:' + r.id); if (w) w.classList.add('dz-sale'); }   // drawn again while reading: its row of now (second round)
     const nombre = nombreCli(r.cliente), que = r.que || 'Entrega', rec = { id: r.id, cliente: r.cliente, fecha: r.fecha, que: r.que || '', cuanto: r.cuanto || '', enlace: r.enlace || '', entregada: r.entregada || '' };
     if (w) await dzSalir(w);
     if (await guardar({ slot: r.id, campo: 'entEliminar', valor: {}, visto: { existe: true }, nombre, etq: que }, { estricto: true }))
@@ -2835,7 +2836,8 @@
   }
   async function acuHecho(id, cli, w, sigue) {
     const v = await dzLee(id, 'acuRenegociar', sigue); if (!v) return;   // its date as the core has it now (review: never the one drawn)
-    if (!v.renegociar) { dzCerrar(true); return releer(); }   // done already (another device): nothing to undo
+    if (!v.renegociar) { dzCerrar(true); aviso('Ya estaba hecho.'); return releer(); }   // done already (another device): nothing to undo
+    DZ.lee = 0;   // read: the other rows' buttons are free while it saves (second round)
     const nombre = nombreCli(cli), antes = v.renegociar;
     if (w) await dzSalir(w);
     if (await guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: antes }, nombre, etq: 'Acuerdo' }, { estricto: true }))
@@ -2847,7 +2849,10 @@
   // tapped without sliding: its sheet with the same buttons (D-509); the rest of the agreement, on the desktop
   C.acuerdo = b => {
     const a = acuDeHoy(b.dataset.id); if (!a) return aviso('Los acuerdos se cambian en el escritorio.');
-    const x = L.hoy.items.find(y => y.tipo === 'acuerdo' && y.a === a), rel = M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(x).split(' · ')[0] : '', cu = [rel, corto(a.renegociar)].filter(Boolean).join(' · '), nombre = nombreCli(b.dataset.c), off = sinRed() || !!enCurso(null, b.dataset.id, 'acuRenegociar');   // its date being saved: off, as its row (review)
+    // its date of now: the one saved and not yet read again, if any, as its row (second round)
+    const x = L.hoy.items.find(y => y.tipo === 'acuerdo' && y.a === a), ro = hoyCtx().op(null, b.dataset.id, 'acuRenegociar'), nd = ro ? (ro.valor || {}).renegociar || '' : a.renegociar;
+    if (!nd) return;   // done meanwhile: Hoy is read again
+    const rel = M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando({ ...x, a: { ...a, renegociar: nd }, dia: nd, n: X().cob.difDias(hoy(), nd) }).split(' · ')[0] : '', cu = [rel, corto(nd)].filter(Boolean).join(' · '), nombre = nombreCli(b.dataset.c), off = sinRed() || !!enCurso(null, b.dataset.id, 'acuRenegociar');   // its date being saved: off, as its row (review)
     const h = hoja(`<h2>Renegociar el acuerdo</h2><p class="ex">${esc(nombre)} · ${esc(cu)}</p><p class="ex" style="margin:12px 0 0">Lo demás del acuerdo (importe, duración, «Termina en»), en el escritorio.</p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-ac="fecha"${off ? ' disabled' : ''}>Cambiar fecha</button><button type="button" class="btn pri" data-ac="hecho"${off ? ' disabled' : ''}>Ya está hecho</button></div></div>`, { etiqueta: 'Renegociar el acuerdo' });
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const t = e.target.closest('[data-ac]'); if (!t || t.disabled) return;
       cerrarHojas(true); const sigue = sigueAqui(); if (t.dataset.ac === 'fecha') return acuFechaHoja(b.dataset.id, b.dataset.c, sigue); return acuHecho(b.dataset.id, b.dataset.c, dzDe('acu:' + b.dataset.id), sigue); });

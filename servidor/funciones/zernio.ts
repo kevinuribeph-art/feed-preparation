@@ -1,7 +1,10 @@
-// Función `zernio` de la Mesa (Supabase Edge Function, Deno, sin dependencias). Traspaso C, lote 6.
+// Función `zernio` de la Mesa (Supabase Edge Function, Deno, sin dependencias). Traspaso C, lote 6; `subir`, `post`, `borrar` y
+// `cuentas`, lote 7 de «Mesa 6.0».
 // Lo de `presign`, `schedule`, `posts` y `update` de tools/zernio.mjs desde el servidor, para cuando la Mesa no está en el Mac que
 // guarda la clave. La clave vive solo como secreto del proyecto (`ZERNIO_API_KEY`) y nunca sale: ni en una respuesta, ni en un
 // error, ni en un registro (se tapa todo lo que llega de Zernio antes de recortarlo, lección 121, y otra vez al responder).
+// Con `subir` la Mesa manda la foto en el cuerpo y la función la sube ella al almacén de Zernio, con una URL firmada que pide y que
+// nunca sale; así la Mesa sube sin tools/zernio.mjs y sin almacén temporal.
 // Solo Kevin: la sesión del que llama (la pasarela comprueba el JWT) y `public.es_dueno()`, preguntado con esa misma sesión.
 // Las mismas guardas que el script, algo más estrictas: una fecha programada con menos de 10 minutos de margen se rechaza, y
 // nada que publique ya (`publishNow` en cualquier sitio y a cualquier valor, ni otro campo «publicar ahora»); un post o un cambio
@@ -12,7 +15,13 @@
 //   POST /functions/v1/zernio  { orden: 'presign', n }          → { ok: true, urls: [{ uploadUrl, publicUrl, expiresIn }] }
 //                              { orden: 'schedule', post }      → { ok: true, post }
 //                              { orden: 'posts', filtros? }     → { ok: true, posts }      filtros: account, status, platform, from, to
+//                              { orden: 'post', id }            → { ok: true, post }       solo leer
 //                              { orden: 'update', id, patch }   → { ok: true, post }
+//                              { orden: 'borrar', id }          → { ok: true, borrado: true, id }   en borrador, fallido o programado con margen
+//                              { orden: 'cuentas' }             → { ok: true, cuentas: [{ id, platform, username, displayName, isActive }] }
+//   POST /functions/v1/zernio?orden=subir&huella=<sha256 en 64 hex minúsculas>, Content-Type: image/jpeg, el cuerpo = la foto
+//                              (un JPEG de 8.000.000 bytes como mucho) → { ok: true, publicUrl, bytes, huella }
+// Las órdenes JSON no llevan consulta; `subir` lleva solo `orden` y `huella` (otra cosa: `forma`).
 // Un rechazo llega con HTTP 200 y { ok: false, error: { codigo, http, mensaje, … } }, como las funciones `mesa_*`: hay que mirar
 // `ok` siempre. Solo lo que no llega a la función (sin sesión: lo para la pasarela) es un error HTTP.
 
@@ -26,6 +35,8 @@ const BASE = ((Deno.env.get('ZERNIO_BASE') ?? '').trim() || 'https://zernio.com/
 const MARGEN_MS = 10 * 60 * 1000;   // un scheduledFor pasado lo publica Zernio en el acto: se deja margen (como tools/zernio.mjs)
 const MAX_CUERPO = 200_000;         // caracteres del pedido: un carrusel de 20 fotos con su caption cabe de sobra
 const MAX_PAGINAS = 50;             // `posts`: 5.000 como mucho; más, que se estrechen los filtros
+const MAX_FOTO = 8_000_000;         // `subir`: el JPEG más grande que admite Instagram por la API (8 MB)
+const HUELLA = /^[0-9a-f]{64}$/;    // `subir`: el SHA-256 de la foto, en minúsculas
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-](\d{2}):(\d{2}))$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;  // sin puntos ni barras: nunca otra ruta de Zernio
@@ -222,8 +233,70 @@ const slim = (p: any) => p && ({
   ...(p.metadata && typeof p.metadata === 'object' && Object.keys(p.metadata).length ? { metadata: p.metadata } : {}),
 });
 
-const sha256 = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))),
-  (b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (d: ArrayBuffer) => Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (t: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+
+const idDe = (v: unknown) => {
+  if (typeof v !== 'string' || !ID.test(v)) throw forma('id: el id del post en Zernio');
+  return v;
+};
+const https = (v: unknown): v is string => typeof v === 'string' && /^https:\/\/[^\s]+$/.test(v);
+
+// El cuerpo de `subir`, por trozos y con tope: aunque Content-Length mintiera, nunca se guarda en memoria más de MAX_FOTO.
+async function leerFoto(req: Request) {
+  const trozos: Uint8Array[] = [];
+  let n = 0;
+  try {
+    const lector = req.body ? req.body.getReader() : null;
+    while (lector) {
+      const t = await lector.read();
+      if (t.done) break;
+      n += t.value.byteLength;
+      if (n > MAX_FOTO) { await lector.cancel().catch(() => {}); throw new Rechazo('cuerpo', 413, `la foto pasa de ${MAX_FOTO} bytes (8 MB)`); }
+      trozos.push(t.value);
+    }
+  } catch (e) {
+    if (e instanceof Rechazo) throw e;
+    throw new Rechazo('cuerpo', 400, 'la foto no llegó entera');
+  }
+  if (!n) throw new Rechazo('cuerpo', 400, 'la foto llegó vacía');
+  const foto = new Uint8Array(n);
+  let i = 0;
+  for (const t of trozos) { foto.set(t, i); i += t.byteLength; }
+  return foto;
+}
+
+// `subir`: la foto llega en el cuerpo; la función pide a Zernio una URL firmada para ella y la sube con esa URL. La URL de subida
+// nunca sale (solo la pública), y el PUT al almacén va sin la clave (es otra dirección: una URL firmada no la necesita).
+async function subir(req: Request, q: URLSearchParams) {
+  if ([...q.keys()].some((k) => k !== 'orden' && k !== 'huella') || q.getAll('orden').length !== 1 || q.getAll('huella').length !== 1)
+    throw forma('subir lleva en la consulta solo orden=subir y huella=<sha256 de la foto>');
+  const huella = q.get('huella') ?? '';
+  if (!HUELLA.test(huella)) throw forma('huella: el SHA-256 de la foto, 64 cifras hexadecimales en minúscula');
+  if (req.headers.get('content-type') !== 'image/jpeg') throw forma('subir va con la foto en el cuerpo y Content-Type: image/jpeg');
+  // Antes de leer nada: el tamaño que dice la cabecera.
+  const largo = req.headers.get('content-length') ?? '';
+  if (!/^\d{1,12}$/.test(largo)) throw new Rechazo('cuerpo', 413, 'falta el tamaño de la foto (Content-Length)');
+  if (+largo > MAX_FOTO) throw new Rechazo('cuerpo', 413, `la foto pasa de ${MAX_FOTO} bytes (8 MB)`);
+  const foto = await leerFoto(req);
+  if (foto.byteLength < 3 || foto[0] !== 0xff || foto[1] !== 0xd8 || foto[2] !== 0xff) throw forma('no es un JPEG');
+  if (hex(await crypto.subtle.digest('SHA-256', foto)) !== huella) throw new Rechazo('huella', 400, 'la foto no llegó entera: su huella no es la que dice');
+  const r = await zernio('POST', '/media/presign', { cuerpo: { filename: `mesa-${Date.now()}-${huella.slice(0, 12)}.jpg`, contentType: 'image/jpeg', size: foto.byteLength } });
+  if (!https(r.uploadUrl) || !https(r.publicUrl)) throw new Rechazo('zernio', 502, 'Zernio no dio las URL de subida');
+  let s: Response;
+  try {
+    s = await fetch(r.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: foto, redirect: 'manual', signal: AbortSignal.timeout(60000) });
+  } catch { throw new Rechazo('subida', 504, 'el almacén de Zernio no contestó'); }
+  if (s.status < 200 || s.status > 299) {
+    // Del error del almacén, solo su código (p. ej. <Code>AccessDenied</Code>), tapado: nunca su texto, que puede repetir la URL
+    // firmada o la ruta de la foto.
+    const t = tapar(await s.text().catch(() => ''));
+    const cod = /<Code>([A-Za-z]{1,60})<\/Code>/.exec(t);
+    throw new Rechazo('subida', 502, `el almacén de Zernio contestó ${s.status}${cod ? ` (${cod[1]})` : ''}`, { almacen: s.status });
+  }
+  await s.body?.cancel().catch(() => {});
+  return { publicUrl: r.publicUrl, bytes: foto.byteLength, huella };
+}
 
 const FILTROS: Record<string, [RegExp, string]> = {
   account: [/^[A-Za-z0-9]{1,64}$/, 'accountId'], status: [/^[a-z_]{1,30}$/, 'status'], platform: [/^[a-z_]{1,30}$/, 'platform'],
@@ -292,6 +365,39 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     const r = await zernio('PUT', '/posts/' + encodeURIComponent(p.id), { cuerpo: b });
     return { post: slim(r.post || r) };
   } },
+  // Solo leer: un post por su id, resumido como en `posts`.
+  post: { campos: ['id'], async hacer(p) {
+    const r = await zernio('GET', '/posts/' + encodeURIComponent(idDe(p.id)));
+    return { post: slim(r.post || r) };
+  } },
+  // Borrar un post: antes, el post. Solo uno en borrador o fallido, o programado con margen: uno a punto de salir, publicándose o ya
+  // publicado (también a medias) no se toca desde aquí.
+  borrar: { campos: ['id'], async hacer(p) {
+    const id = idDe(p.id);
+    const actual = await zernio('GET', '/posts/' + encodeURIComponent(id));
+    const ya = objeto(actual.post) ? actual.post : actual;
+    const estado = typeof ya.status === 'string' ? ya.status : '';
+    if (estado === 'scheduled') {
+      const ms = typeof ya.scheduledFor === 'string' ? Date.parse(ya.scheduledFor) : NaN;   // la de Zernio: su formato
+      if (!(ms >= Date.now() + MARGEN_MS)) throw new Rechazo('margen', 400, `el post sale «${corto(ya.scheduledFor)}»: falta menos de ${MARGEN_MS / 60000} min o ya pasó, y no se borra desde aquí`);
+    } else if (estado !== 'draft' && estado !== 'failed') {
+      throw new Rechazo('estado', 409, `el post está «${corto(estado || '?')}»: solo se borra uno en borrador, fallido o programado con margen`);
+    }
+    await zernio('DELETE', '/posts/' + encodeURIComponent(id));
+    return { borrado: true, id };
+  } },
+  // Solo leer: las cuentas conectadas, con lo que enseña tools/zernio.mjs accounts y nada más (ni sus tokens, ni su perfil, ni sus
+  // metadatos).
+  cuentas: { campos: [], async hacer() {
+    const r = await zernio('GET', '/accounts');
+    if (!Array.isArray(r.accounts)) throw new Rechazo('zernio', 502, 'Zernio no dio la lista de cuentas');
+    const simple = (v: unknown) => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null);
+    // deno-lint-ignore no-explicit-any
+    const cuentas = r.accounts.filter(objeto).map((a: Record<string, any>) => ({
+      id: simple(a._id || a.id), platform: simple(a.platform), username: simple(a.username), displayName: simple(a.displayName), isActive: simple(a.isActive),
+    }));
+    return { cuentas };
+  } },
 };
 
 async function leerPedido(req: Request) {
@@ -300,7 +406,8 @@ async function leerPedido(req: Request) {
   let p: unknown;
   try { p = JSON.parse(t); } catch { throw new Rechazo('cuerpo', 400, 'el pedido no es JSON'); }
   if (!objeto(p)) throw new Rechazo('cuerpo', 400, 'el pedido es un objeto: {orden, …}');
-  if (typeof p.orden !== 'string' || !Object.hasOwn(ORDENES, p.orden)) throw new Rechazo('orden', 400, 'orden: presign, schedule, posts o update');
+  if (p.orden === 'subir') throw forma('subir va con la foto en el cuerpo: ?orden=subir&huella=<sha256>, con Content-Type: image/jpeg');
+  if (typeof p.orden !== 'string' || !Object.hasOwn(ORDENES, p.orden)) throw new Rechazo('orden', 400, 'orden: presign, subir, schedule, posts, post, update, borrar o cuentas');
   const campo = publicaYa(p);   // en cualquier sitio del pedido, también fuera del post
   if (campo) throw new Rechazo('publicar_ya', 400, `${corto(campo)} no está permitido: esta función solo programa`);
   const sobra = Object.keys(p).find((k) => k !== 'orden' && !ORDENES[p.orden].campos.includes(k));
@@ -316,6 +423,10 @@ Deno.serve(async (req) => {
     if (!URL_P || !PUBLICA.startsWith('sb_publishable_')) throw new Rechazo('config', 500, 'falta la clave publicable del proyecto en el servidor');
     await soloKevin(req.headers.get('authorization') ?? '');
     if (CLAVE.length < 16 || !/^https:\/\/[^/]+/.test(BASE)) throw new Rechazo('config', 500, 'falta la clave o la dirección de Zernio en el servidor (node tools/web.mjs zernio …)');
+    // `subir`, por la consulta (la foto va en el cuerpo); las demás, en JSON y sin consulta: así nadie mezcla las dos formas.
+    const q = new URL(req.url).searchParams;
+    if (q.get('orden') === 'subir') return responder({ ok: true, ...(await subir(req, q)) }, origen);
+    if ([...q.keys()].length) throw forma('la consulta solo va con orden=subir: las demás órdenes, en JSON y sin consulta');
     const p = await leerPedido(req);
     return responder({ ok: true, ...(await ORDENES[p.orden as string].hacer(p)) }, origen);
   } catch (e) {

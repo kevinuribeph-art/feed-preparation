@@ -9885,7 +9885,7 @@ ${TK_FUENTES}
   // schedules (lessons 142, 146). The session is the Mesa's (D-262: his app's code of the last 30 days, or the function says so).
   const zSupa = () => (M._in && typeof M._in.supa === 'function' ? M._in.supa() : supa());   // the tests give theirs
   const Z_MOVIL = { ok: false, error: { codigo: 'movil', mensaje: 'desde el iPhone no se sube ni se programa en Zernio: hazlo desde el Mac' } };
-  async function zOrden(orden, campos, escribe) {
+  async function zLlamar(orden, campos, escribe) {
     if (escribe && MOVIL) return JSON.parse(JSON.stringify(Z_MOVIL));
     const c = zSupa();
     if (!c || typeof c.funcion !== 'function') return { ok: false, error: { codigo: 'config', mensaje: 'esta Mesa no tiene servidor: recárgala' } };
@@ -9900,12 +9900,12 @@ ${TK_FUENTES}
   }
   M.zernio = {
     subir: (items, conc = M.cfg.uploadConc) => MOVIL ? { error: Z_MOVIL.error.mensaje } : startJobs('servidor', items, conc),
-    programar: post => zOrden('schedule', { post }, true),
-    posts: filtros => zOrden('posts', filtros === undefined ? {} : { filtros }, false),
-    post: id => zOrden('post', { id }, false),
-    cambiar: (id, patch) => zOrden('update', { id, patch }, true),
-    borrar: id => zOrden('borrar', { id }, true),
-    cuentas: () => zOrden('cuentas', {}, false)
+    programar: post => zLlamar('schedule', { post }, true),
+    posts: filtros => zLlamar('posts', filtros === undefined ? {} : { filtros }, false),
+    post: id => zLlamar('post', { id }, false),
+    cambiar: (id, patch) => zLlamar('update', { id, patch }, true),
+    borrar: id => zLlamar('borrar', { id }, true),
+    cuentas: () => zLlamar('cuentas', {}, false)
   };
   function startJobs(dn, items, conc) {
     if (locked) return { error: 'locked: la mesa está abierta en otra pestaña; pulsa «Usar aquí» o vuelve a abrirla' };

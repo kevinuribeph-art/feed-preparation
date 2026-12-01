@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.25';   // 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.26';   // 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -889,6 +889,17 @@
 #movil .mv-dzw>.fila{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
 #movil .mv-dzw.dz-mueve>.fila{transition:none}
 #movil .mv-dzw.dz-on>.fila:not(.mk-hoy):not(.mk-pasado):not(.mk-man):active{background:none}
+/* in Hoy a marked row slides too (D-504, D-507): its bar is its group's and stays still, drawn by its wrapper; the row keeps its tint,
+   and while it moves or is open it loses the outline of a touch (DZ-12) */
+#movil .mv-dzw:has(>.fila:is(.mk-hoy,.mk-man,.mk-pasado))::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--chg);z-index:2;pointer-events:none}
+#movil .mv-dzw:has(>.fila.mk-pasado)::after{background:var(--red)}
+#movil .mv-dzw>.fila:is(.mk-hoy,.mk-man,.mk-pasado){box-shadow:none}
+#movil .mv-dzw>.fila:is(.mk-hoy,.mk-man):active{box-shadow:inset 0 0 0 1px var(--chg)}
+#movil .mv-dzw>.fila.mk-pasado:active{box-shadow:inset 0 0 0 1px var(--red)}
+#movil .mv-dzw.dz-on>.fila:is(.mk-hoy,.mk-man,.mk-pasado):active{box-shadow:none}
+#movil .mv-dzw.dz-on>.fila.mk-man:active{background:none}
+/* the first row of a list folding away: the line of the next one isn't left on top of the list (D-507) */
+#movil .lista>.mv-dzw.dz-sale:first-child+*::before{display:none}
 #movil .mv-dzw.mv-dzf+.mv-dzw.mv-dzf::before,#movil .mv-dzw.mv-dzf+.fila::before,#movil .fila+.mv-dzw.mv-dzf::before{content:'';position:absolute;left:84px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#movil .mv-dzw>.fila{transition:none}}
 #movil .fila>.mv-gira{margin:0 1px}   /* the ring (18 px) in its arrow's place (20 px): the hour beside it doesn't move while it is saved (D-503) */
@@ -1154,14 +1165,16 @@
   const L = { hoy: null, clientes: null, tareas: null, vista: null, cli: null, esp: null, cmp: null, lin: {}, conv: null, error: {} };
   let TAREAS_PASADO = 0;
   async function leerHoy() {
+    const n0 = ++HOY_N;   // numbered (D-507): an older read never replaces a newer one that already finished
     try {
       leerFallos();   // lo que dijo Zernio (D-472): si trae algo, el núcleo avisa (mesa-avisos) y Hoy se pinta otra vez
       const a0 = AVT, R = await M.personal.datos({ modo: 'semana', desp: 0, avTareas: a0 });
       await cargarMinis(R.items.filter(x => x.tipo === 'post').map(x => x.s.photos && x.s.photos[0]));
       try { if (M.web && M.web.leerRespuestas) await M.web.leerRespuestas(); } catch (e) { /* sin web: sin «ha contestado» */ }
-      if (a0 !== AVT) return;   // el interruptor cambió mientras se leía: vale la lectura del valor nuevo
-      L.hoy = R; L.error.hoy = '';
-    } catch (e) { L.error.hoy = 'No se pudo leer Hoy.'; }
+      if (a0 !== AVT || n0 < HOY_OK) return;   // el interruptor cambió mientras se leía, o ya acabó una lectura más nueva: vale la suya
+      HOY_OK = n0; L.hoy = R; L.error.hoy = '';
+      for (const [k, v] of HOY_SALE) if (v.n < n0) HOY_SALE.delete(k);   // applied before this read started: it already sees it
+    } catch (e) { if (n0 > HOY_OK) L.error.hoy = 'No se pudo leer Hoy.'; }   // an older read that fails doesn't hide a newer one
   }
   async function leerClientes() {
     try {
@@ -1249,11 +1262,46 @@
   let CVISTA = ssG(K_CV) === 'esporadicos' ? 'esporadicos' : 'mensuales';
   let FILTRO = null, VER_TODO = {}, AVT = false;   // AVT: el interruptor «Tareas» de Hoy, apagado al abrir la app (D-271, punto 2; D-180)
   const mkFila = x => `${x.marca ? ' mk-' + x.marca : ''}${x.hecha ? ' hecha' : ''}`;   // la marca del núcleo, como en los Avisos del Mac (D-287, D-300)
-  function lineaAviso(x) {
+  // Hoy se desliza (D-504): lo que sale de Hoy mientras se guarda (eliminada, hecha, cancelada, entregada o cobrada) ya está fuera por su
+  // id, como citaFuera: el reparto de los grupos es del núcleo (personal.js) y aquí no se copia. También lo ya aplicado que Hoy aún no ha
+  // vuelto a leer: sin eso, entre aplicar su operación y releer, otro pintado devolvía la fila con su cifra, o con su hora o su texto de antes
+  // (D-507). Se apunta al aplicarse (hoyAplicada) y se olvida cuando lo ve una lectura de Hoy que empezó después
+  let HOY_N = 0, HOY_OK = 0; const HOY_SALE = new Map(), HOY_CAMPOS = new Set(['tareaEliminar', 'citaEliminar', 'tarea', 'estado', 'entHecha', 'cobCobrada', 'fecha', 'sesInicio', 'tareaFecha', 'tareaTexto']);
+  const opK = (key, slot, campo) => `${key || ''}|${slot}|${campo}`;
+  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada };
+  const saleDeHoy = op => !!op && !!SALE_HOY[op.campo] && SALE_HOY[op.campo](op.valor || {});
+  function hoyAplicada(op) {
+    const k = opK(op.key, op.slot, op.campo); HOY_SALE.delete(k);
+    if (op.campo === 'tareaDevolver') HOY_SALE.delete(opK(op.key, op.slot, 'tareaEliminar'));   // its «Deshacer»
+    if (HOY_CAMPOS.has(op.campo)) HOY_SALE.set(k, { ...op, n: HOY_N });
+  }
+  // each paint of Hoy reads the queue once (DZ-5): the last live operation of each field; and a post's boards: its own and, in a colab,
+  // its partner's of the same month (their two copies share an id, and the core joins them in one row, F-5)
+  function hoyCtx() {
+    const m = new Map(); for (const o of opsLeer()) if (o.estado === 'nueva') m.set(opK(o.key, o.slot, o.campo), o);
+    const viva = (key, slot, campo) => m.get(opK(key, slot, campo)) || null, hecha = (key, slot, campo) => HOY_SALE.get(opK(key, slot, campo)) || null, op = (key, slot, campo) => viva(key, slot, campo) || hecha(key, slot, campo);
+    const keys = x => { const mes = (String(x.B.key).match(/-(\d{4}-\d{2})$/) || [])[1]; return [...new Set([x.B.key, ...(mes ? (x.clientes || []).map(c => c + '-' + mes) : [])])]; };
+    // a post's date and state being saved (viva) or applied and not yet read again (gira false: already saved, without its ring)
+    const pub = x => { let fecha = null, estado = null, gira = false; for (const k of keys(x)) { const f = viva(k, x.s.id, 'fecha'), e = viva(k, x.s.id, 'estado'); if (f || e) gira = true; fecha = f || hecha(k, x.s.id, 'fecha') || fecha; estado = e || hecha(k, x.s.id, 'estado') || estado; } return fecha || estado ? { fecha, estado, gira } : null; };
+    return { viva, hecha, op, keys, pub };
+  }
+  function hoyFuera(x, V) {
+    if (x.tipo === 'sesion') return saleDeHoy(V.op(null, x.k.id, 'citaEliminar'));
+    if (x.tipo === 'tarea') return saleDeHoy(V.op(null, x.k.id, 'tareaEliminar')) || saleDeHoy(V.op(null, x.k.id, 'tarea'));
+    if (x.tipo === 'post') return V.keys(x).some(k => saleDeHoy(V.op(k, x.s.id, 'estado')));
+    if (x.tipo === 'entrega') return saleDeHoy(V.op(null, x.r.id, 'entHecha'));   // D-505
+    if (x.tipo === 'cobro') return saleDeHoy(V.op(null, x.r.id, 'cobCobrada'));
+    return false;
+  }
+  const hoyK = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.k && y.k.id === id); return x ? x.k : null; };   // a task or a session of Hoy, its record
+  const hoyCuando = (dia, hora, enMedio) => (dia ? [corto(dia), hora].filter(Boolean).join(' ') : enMedio ? 'sin fecha' : 'Sin fecha');
+  function lineaAviso(x, V) {
+    V = V || hoyCtx();
     const quien = x.clientes.map(nombreCli).join(x.tipo === 'sesion' ? ' · ' : ' × '), cls = mkFila(x);
     if (x.tipo === 'entrega') {   // una entrega pasada sin entregar (D-290): su mes, para mirarla
       const r = x.r;
-      return fila({ cls, a: `data-ir="cli/${esc(r.cliente)}"`, izq: icoFila('paquete', true), t1: esc(r.que || 'Entrega sin título'), t2: `${esc(quien)} · <span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` });   // su página (D-312)
+      const f = fila({ cls, a: `data-ir="cli/${esc(r.cliente)}"`, izq: icoFila('paquete', true), t1: esc(r.que || 'Entrega sin título'), t2: `${esc(quien)} · <span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` });   // su página (D-312)
+      return dzEnv('ent:' + r.id, f, dzB('dzenthecha', 'gris', 'check', 'Hecha', r.que || 'Entrega', `data-id="${esc(r.id)}"`), true);   // «Hecha», its box's (D-505)
     }
     if (x.tipo === 'centrega') {   // un entregable de una campaña (D-392): vencido sin hacer, o esperando al cliente; abre su campaña (D-394)
       const apr = x.e.estado === 'aprobar', pas = x.cat === 'pasado';
@@ -1269,23 +1317,59 @@
     }
     if (x.tipo === 'cobro') {
       const C = X().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombre(r).toLowerCase();
-      return fila({ cls, a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', true), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · <span class="roja">${esc(x.dias === 1 ? 'retrasada 1 día' : `retrasada ${x.dias} días`)}</span>` });
+      const f = fila({ cls, a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', true), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · <span class="roja">${esc(x.dias === 1 ? 'retrasada 1 día' : `retrasada ${x.dias} días`)}</span>` });
+      return r.id && !r.virtual ? dzEnv('cob:' + r.id, f, dzB('dzcobrado', 'gris', 'check', 'Cobrado', nf, `data-id="${esc(r.id)}"`), true) : f;   // «Cobrado», its sheet's «Marcar cobrada» (D-505)
     }
     if (x.tipo === 'tarea' || x.tipo === 'sesion') {
-      const pas = x.cat === 'pasado';
-      const reu = x.tipo === 'sesion' && x.k.sesion && x.k.sesion.clase === 'reunion';   // a meeting, its own drawing and word (D-291)
-      return fila({ cls, a: `data-a="tver" data-id="${esc(x.k.id)}"`, izq: icoFila(reu ? 'gente' : x.tipo === 'sesion' ? 'claqueta' : 'tareas', pas), t1: esc(x.k.txt), t2: `${reu ? 'Reunión' : x.tipo === 'sesion' ? 'Sesión' : 'Tarea'}${quien ? ' · ' + esc(quien) : ''}${pas ? ` · <span class="roja">${esc(corto(x.dia))}</span>` : x.hora ? ' · ' + esc(x.hora) : ''}` });
+      const ses = x.tipo === 'sesion', k = x.k;
+      const reu = ses && k.sesion && k.sesion.clase === 'reunion';   // a meeting, its own drawing and word (D-291)
+      // what is being saved, already seen with its ring (D-504): a session's new start (sesIni, D-501), a task's new text or date; meanwhile
+      // the row doesn't slide (D-503) and its mark is the core's for what it will be (D-300)
+      const i0 = ses ? sesIni(k) : null, tv = ses ? null : V.viva(null, k.id, 'tareaTexto'), fv = ses ? null : V.viva(null, k.id, 'tareaFecha');
+      const gira = !!((i0 && i0.op) || tv || fv);
+      // applied and not yet read again (D-507): its new value, without its ring (it is saved)
+      const ia = ses && !(i0 && i0.op) ? V.hecha(null, k.id, 'sesInicio') : null, tex = tv || (ses ? null : V.hecha(null, k.id, 'tareaTexto')), fop = fv || (ses ? null : V.hecha(null, k.id, 'tareaFecha'));
+      const nuevo = !!((i0 && i0.op) || ia || fop);
+      const dia = i0 && i0.op ? i0.fecha : ia ? (ia.valor || {}).fecha || '' : fop ? fop.valor || '' : x.dia, hora = i0 && i0.op ? i0.hora : ia ? ('hora' in (ia.valor || {}) ? ia.valor.hora || '' : x.hora) : fop ? '' : x.hora;
+      const mk = nuevo && M.personal._p && M.personal._p.marcaT ? M.personal._p.marcaT({ ...k, fecha: dia || null }, hoy()) : x.marca, pas = nuevo ? mk === 'pasado' : x.cat === 'pasado';
+      const t2 = `${reu ? 'Reunión' : ses ? 'Sesión' : 'Tarea'}${quien ? ' · ' + esc(quien) : ''}${nuevo ? ' · ' + esc(hoyCuando(dia, hora, true)) : pas ? ` · <span class="roja">${esc(corto(x.dia))}</span>` : x.hora ? ' · ' + esc(x.hora) : ''}`;
+      const titulo = tex ? tex.valor : k.txt;
+      const f = fila({ cls: `${mk ? ' mk-' + mk : ''}${x.hecha ? ' hecha' : ''}`, a: `data-a="tver" data-id="${esc(k.id)}"`, izq: icoFila(reu ? 'gente' : ses ? 'claqueta' : 'tareas', pas), t1: esc(titulo), t2, gira });
+      if (gira) return f;
+      // a session or a meeting: «Fecha» · «Eliminar», those of its page (D-501); a task: «Hecha» · «Eliminar» (here it has no box), and a
+      // done one only «Eliminar», as in Tareas (D-388)
+      if (ses) return dzSes(k.id, titulo, f);
+      const b = (a, c, i, t) => dzB(a, c, i, t, titulo, `data-id="${esc(k.id)}"`);
+      return dzEnv(k.id, f, (x.hecha ? '' : b('dzthecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar'), true);
     }
     if (x.tipo === 'historias') return fila({ a: `data-ir="mes/${esc(x.B.key)}/hist"`, izq: icoFila('historias'), t1: esc(plural(x.n, 'historia', 'historias')), t2: `${esc(quien)} · ${esc(plural(x.sin, 'sin programar', 'sin programar'))}` });
     const s = x.s, tp = X().tipoPost(s), esOtro = tp.txt === 'Foto' ? '' : tp.ico;
-    const estado = x.e === 'publicado' || !x.e ? '' : est({ k: x.e, txt: (X().ESTADOS.find(z => z[0] === x.e) || [x.e, x.e])[1] });
+    const e0 = x.e === 'publicado' || !x.e ? null : { k: x.e, txt: (X().ESTADOS.find(z => z[0] === x.e) || [x.e, x.e])[1] }, estado = e0 ? est(e0) : '';
+    const tyTxt = isReelTxt(s.type) ? s.type : tp.txt, a = `data-ir="pub/${esc(x.B.key)}/${esc(s.id)}"`, izq = miniFila(s.photos && s.photos[0], esOtro), t1 = `${esc(s.name)} <span class="ty ${TY[tyTxt] || 'foto'}">${esc(tyTxt)}</span>`;
+    // its date or its state being saved (D-504): already the new one, with its ring and without «vencida» (as in the month's list, D-502);
+    // meanwhile it doesn't slide (D-503); it changes group when Hoy is read again
+    const o = V.pub(x);
+    if (o) {
+      // on its day, today or tomorrow, it keeps its mark and its hour on the right, as at rest; gone past, on another day or with another
+      // state, unmarked until Hoy is read again (the core's mark then; never «vencida» while saving, D-502) and with its date written (D-507).
+      // Being saved, with its ring and without sliding (D-503); applied and not yet read again, as it is now and sliding
+      const { fVer, eVer } = pubVer({ fecha: { dia: x.dia, hora: x.hora } }, e0 || { k: x.e, txt: '' }, o), eTxt = eVer.txt ? est(eVer) : '';
+      const suyo = fVer.dia === x.dia && !o.estado && (x.cat === 'hoy' || x.cat === 'man');
+      const f = suyo ? fila({ cls, a, izq, t1, t2: eTxt, hr: fVer.hora || '', gira: o.gira }) : fila({ a, izq, t1, t2: `${esc(hoyCuando(fVer.dia, fVer.hora))}${eTxt ? ' · ' + eTxt : ''}`, gira: o.gira });
+      return o.gira || (o.estado && (o.estado.valor || {}).v === 'publicado') ? f : dzPub({ key: x.B.key }, { id: s.id, nombre: s.name }, f);
+    }
     let t2;
     if (x.cat === 'pasado') { const z = !x.mano && x.marca !== 'pasado' ? zDe(s, x.B) : null; t2 = `${esc(diaCorto(x.dia))}${x.hora ? ' ' + esc(x.hora) : ''} · ${x.mano ? '<span class="roja">publicar a mano</span>' : x.marca === 'pasado' ? '<span class="roja">sin programar</span>' : `<span class="roja">${z ? zPalabra(z) : 'vencida'}</span>`}`; }   // lo que dijo Zernio, en vez de «vencida» (D-472)
     else if (x.cat === 'espera') { const w = M.web && M.web.contestado ? M.web.contestado(x.B.client, s.id) : ''; t2 = `${w ? `<span class="acc">${esc(cap1(w))} en su web</span>` : x.e === 'noaprobado' ? '<span class="roja">Pidió cambios</span>' : estado} · ${esc(corto(x.dia))}${x.lleva ? ` · lleva ${x.lleva} días` : ''}`; }
     else if (x.cat === 'falta') t2 = `${esc(corto(x.dia))} · ${estado}${x.aMano ? ' · se programa a mano' : ''}`;
     else t2 = x.mano ? '<span class="acc">publicar a mano</span>' : estado;
-    const tyTxt = isReelTxt(s.type) ? s.type : tp.txt;
-    return fila({ cls, a: `data-ir="pub/${esc(x.B.key)}/${esc(s.id)}"`, izq: miniFila(s.photos && s.photos[0], esOtro), t1: `${esc(s.name)} <span class="ty ${TY[tyTxt] || 'foto'}">${esc(tyTxt)}</span>`, t2, hr: x.cat === 'hoy' || x.cat === 'man' ? x.hora : '' });
+    // it slides: «Fecha» · «Cancelar», those of its page (D-502); its key carries its board, as in a colab two clients' posts share an id.
+    // In Hoy a cancelled post isn't listed (personal.js); a published one only if Zernio said it failed (below); what its page allows is
+    // checked again on tapping (pubLeida)
+    const f = fila({ cls, a, izq, t1, t2, hr: x.cat === 'hoy' || x.cat === 'man' ? x.hora : '' });
+    // one the core keeps as published (it went on its own and Zernio said afterwards that it failed, D-472) doesn't slide: its page doesn't
+    // move it either (D-507)
+    return X().estadoDe && X().estadoDe(s) === 'publicado' ? f : dzPub({ key: x.B.key }, { id: s.id, nombre: s.name }, f);
   }
   const isReelTxt = t => /reel/i.test(String(t || ''));
   function pantHoy() {
@@ -1294,8 +1378,10 @@
     const campana = hayAv() ? `<button type="button" class="ib mv-av-cmp" data-ir="avisos" aria-label="Avisos">${ic('campana')}</button>` : '';   // los avisos (D-474), a la izquierda de «Apariencia»
     let html = top({ extra: campana + pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
-    html += `<div class="cifras c5" role="group" aria-label="Resumen">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
-    const por = c => R.items.filter(x => x.cat === c && !(x.k && citaFuera(x.k.id)));
+    // the five figures are the core's (D-212), less what is leaving Hoy while it is saved (D-506): counted by its id, as its list
+    const V = hoyCtx(), sale = R.items.filter(x => !x.hecha && hoyFuera(x, V)), cifra = k => Math.max(0, (R.cifras[k] || 0) - sale.filter(x => x.cat === k).length);
+    html += `<div class="cifras c5" role="group" aria-label="Resumen">${CIFRAS.map(([k, t]) => { const n = cifra(k); return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
+    const por = c => R.items.filter(x => x.cat === c && !hoyFuera(x, V)), linea = x => lineaAviso(x, V);
     let alguno = false;
     for (const [k, t] of GRUPOS) {
       if (FILTRO && FILTRO !== k && !(k === 'hoy' && FILTRO === 'man')) continue;
@@ -1305,11 +1391,11 @@
       const tope = VER_TODO[k] || FILTRO ? Infinity : k === 'falta' ? 3 : 8;
       if (k === 'hoy') {
         html += `<section class="sec"><div class="sec-h"><h2>${FILTRO === 'man' ? 'Mañana' : 'Hoy'} <span class="n num">${FILTRO === 'man' ? lm.length : l.length || ''}</span></h2></div>`;
-        if (FILTRO !== 'man') html += l.length ? `<div class="lista">${l.map(lineaAviso).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada para hoy</p>`;
-        if (lm.length) html += `${FILTRO === 'man' ? '' : `<div class="sub-h">Mañana <span class="num">${lm.length}</span></div>`}<div class="lista">${lm.map(lineaAviso).join('')}</div>`;
+        if (FILTRO !== 'man') html += l.length ? `<div class="lista">${l.map(linea).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada para hoy</p>`;
+        if (lm.length) html += `${FILTRO === 'man' ? '' : `<div class="sub-h">Mañana <span class="num">${lm.length}</span></div>`}<div class="lista">${lm.map(linea).join('')}</div>`;
         html += `</section>`; continue;
       }
-      html += `<section class="sec"><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t} <span class="n num">${l.length}</span></h2>${l.length > tope ? `<button type="button" class="lnk" data-a="vertodo" data-k="${k}">Ver las ${l.length}</button>` : ''}</div><div class="lista">${l.slice(0, tope).map(lineaAviso).join('')}</div></section>`;
+      html += `<section class="sec"><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t} <span class="n num">${l.length}</span></h2>${l.length > tope ? `<button type="button" class="lnk" data-a="vertodo" data-k="${k}">Ver las ${l.length}</button>` : ''}</div><div class="lista">${l.slice(0, tope).map(linea).join('')}</div></section>`;
     }
     if (!alguno) html += vacio('Nada pendiente', FILTRO ? 'Con este filtro no hay avisos.' : 'Todo está al día.');
     return html + '</main>' + tabs('hoy');
@@ -1963,7 +2049,9 @@
   let ULT = '', ULT_H = '';
   function dibujar(html) {
     PEND_PINTAR = false;
-    if (html === ULT && location.hash === ULT_H && raiz.firstChild) return;
+    // a row that went (dzSalir) and whose save didn't take it away (no cloud, a failure, «se queda lo de la Mesa») is drawn again, even
+    // with the same html: skipped, it stayed folded and invisible (D-507); while a row is still leaving, nothing changes
+    if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
@@ -1994,7 +2082,9 @@
     if (r.p === 'cli' && r.a) await leerCli(r.a);   // la página de un cliente de solo contenido (D-312)
     if (r.p === 'esp' && r.a) await leerEsp(r.a);   // la de un esporádico (D-386)
     if (r.p === 'cmp' && r.a) await leerCmp(r.a);   // la de una campaña (D-394)
-    const vv = MV().vista(); if (L.vista && vv && vv.key === L.vista.key) { L.vista = vv; if (['mes', 'pub', 'cap', 'his'].includes(r.p) && r.a === vv.key) leerConv(vv.key); }   // el tablero abierto, aunque no se vea
+    let vv = MV().vista();
+    if (L.vista && (!vv || vv.key !== L.vista.key)) { const v = await MV().mirar(L.vista.key).catch(() => null); vv = v && !v.error ? v : null; if (!vv) L.vista = null; }   // gone: read again on entering it   // the core opened another board (one read from Hoy, D-504): the month seen, read again (D-507)
+    if (L.vista && vv && vv.key === L.vista.key) { L.vista = vv; if (['mes', 'pub', 'cap', 'his'].includes(r.p) && r.a === vv.key) leerConv(vv.key); }   // el tablero abierto, aunque no se vea
     if (r.p !== 'hoy') { L.hoy = null; L.error.hoy = ''; }
     if (r.p !== 'clientes') { L.clientes = null; L.error.clientes = ''; }
     pintarSiQuieto();
@@ -2600,19 +2690,33 @@
       if (!h.isConnected || !h.classList.contains('on')) return; if (e.target.closest('[data-cb-a]')) return cerrarHojas();
       const av = e.target.closest('[data-cb-av]'); if (av && !av.disabled) { const c = AV_CTX.get(av.dataset.cbAv); if (c) hojaAviso(c, { alCerrar: () => setTimeout(() => { if (!capas.querySelector('.hoja.on:not([data-permanente])')) C.cobros({ dataset: { c: cid } }); }, 0) }); return; }   // D-475
       const m = e.target.closest('[data-cb]'); if (!m || m.disabled) return; const f = l.find(x => x.id === m.dataset.cb); if (!f) return;
-      cerrarHojas(true); const d = hoy();
-      if (await guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: d }, visto: { cobrada: '' }, nombre, etq: f.nombre }, { estricto: true }))
-        aviso(`Factura de ${nombre} cobrada.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: '' }, visto: { cobrada: d }, nombre, etq: f.nombre }) });
+      cerrarHojas(true); cobMarcar(f, nombre);
     });
   };
+  // an invoice paid today (D-424), with «Deshacer»: the same for its sheet «Cobros» and for its row slid in Hoy (D-505)
+  async function cobMarcar(f, nombre) {
+    const d = hoy();
+    if (await guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: d }, visto: { cobrada: '' }, nombre, etq: f.nombre }, { estricto: true }))
+      aviso(`Factura de ${nombre} cobrada.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: '' }, visto: { cobrada: d }, nombre, etq: f.nombre }) });
+  }
   // a delivery of «Solo contenido» delivered, or back (D-426): its box; marked, «Deshacer»
   C.enthecha = async b => {
     const v = L.cli; if (!v) return; const r = [...v.pendientes, ...v.entregadas.flatMap(g => g.l)].find(x => x.id === b.dataset.id); if (!r) return;
-    const on = r.estado === 'entregada', d = hoy(), etq = r.que || 'Entrega', nombre = v.nombre;
+    return entMarcar(r, v.nombre);
+  };
+  // the same for its box and for its row slid in Hoy (D-505): delivered today, or back, with «Deshacer»
+  async function entMarcar(r, nombre) {
+    const on = r.estado === 'entregada', d = hoy(), etq = r.que || 'Entrega';
     const antes = r.entregada || '', ahora = on ? '' : d;   // unmarked by mistake, «Deshacer» gives back its real day (D-426)
     if (await guardar({ slot: r.id, campo: 'entHecha', valor: { entregada: ahora }, visto: { entregada: antes }, nombre, etq }, { estricto: true }))
       aviso((on ? 'Sin entregar · ' : 'Entregada · ') + etq, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entHecha', valor: { entregada: antes }, visto: { entregada: ahora }, nombre, etq }) });
-  };
+  }
+  // a delivery or an invoice slid in Hoy (D-505): its row goes and folds, and then its function; in Hoy there are only those gone past
+  // without delivering or paying, and the core compares with what was seen (if it changed on another device, it asks)
+  const hoyR = (tipo, id) => { const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === tipo && y.r && y.r.id === id); return x ? x.r : null; };
+  async function dzHoyR(b, tipo, fn) { const r = hoyR(tipo, b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } await dzSalir(w); return fn(r); }
+  C.dzenthecha = b => dzHoyR(b, 'entrega', r => entMarcar({ ...r, estado: 'pasada' }, nombreCli(r.cliente)));
+  C.dzcobrado = b => dzHoyR(b, 'cobro', r => cobMarcar({ id: r.id, nombre: X().cob.nombre(r, hoy()) }, nombreCli(r.cliente)));
   C.sesnom = () => { const v = L.ses; if (!v) return; hojaCampo('Nombre de la sesión', v.nombre, false, t => { const n = t.replace(/\s*\n\s*/g, ' ').trim(); if (!n) return 'Una sesión necesita un nombre.'; cerrarHojas(true); if (n !== v.nombre) guardar({ slot: v.id, campo: 'sesNombre', valor: n, visto: v.nombre, nombre: v.nombre }); return ''; }); };
   C.sested = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap); if (!a) return; hojaCampo(a.nombre, a.texto, true, t => { cerrarHojas(true); if (t !== a.texto) guardar({ slot: v.id, campo: 'sesTexto', valor: { ap: a.id, texto: t }, visto: a.texto, nombre: v.nombre, etq: a.nombre }); return ''; }); };
   C.sesclis = () => {
@@ -2940,8 +3044,9 @@
   }
   // guardar: apunta y aplica lo nuevo con la Mesa cogida un momento. Lo que llega mientras se guarda se aplica en la misma vuelta
   // (o en la siguiente): nunca se descarta. true si sus operaciones se aplicaron
+  const nubeLista = () => !!(M.nube && M.nube.tomar) && ST.fase !== 'apagada', puedeGuardar = () => !sinRed() && nubeLista() && !/^(vieja|sin_sesion|sin_codigo|otra_cuenta)$/.test(ST.fase);   // what guardar needs to write now; those phases are known before tapping (D-507)
   async function guardar(ops, o = {}) {
-    const red = !sinRed(), nube = !!(M.nube && M.nube.tomar) && ST.fase !== 'apagada';
+    const red = !sinRed(), nube = nubeLista();
     const ids = apuntar(ops, red && nube ? 'nueva' : 'quedo');
     pintarSiQuieto();   // lo que se ve al tocar sale en el acto: el valor nuevo con su aro (D-271, punto 9)
     if (!red) { aviso('Sin conexión: tu cambio espera en «sin subir».', { error: true, ms: 7000 }); return false; }
@@ -2990,7 +3095,7 @@
             r = a === 'mio' ? await MV().aplicar({ ...op, forzar: true }) : a === 'mesa' ? { ok: true, dejado: true } : { error: 'sin decidir' };
           }
           ENVUELO = null;
-          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) res.dejados++; else { res.ok++; if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
+          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) res.dejados++; else { res.ok++; hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
           else if (r && pasajero(r.error)) {
             queda([op.id], motivoDe(r.error));
             if (r.error === 'sin turno') { queda(opsLeer().filter(x => toca(x) && x.estado === 'nueva' && !hechos.has(x.id)).map(x => x.id), 'turno'); break vuelta; }
@@ -3056,7 +3161,10 @@
   const ERR = { publicada: 'Ya está publicada: no se mueve.', 'fuera de la mesa': 'Esa fecha cae fuera de este mes.', 'no existe': 'Ya no está: se quitó en otro aparato.', 'fecha no válida': 'Esa fecha no vale.', 'sin captions': 'Sin captions todavía.', 'una tarea necesita un texto': 'Una tarea necesita un texto.', 'una nota necesita un texto': 'Una nota necesita un texto.', 'una subtarea necesita un texto': 'Una subtarea necesita un texto.', 'cliente no válido': 'Ese cliente ya no está.', 'una sesión necesita un nombre': 'Una sesión necesita un nombre.', perdida: 'La Mesa se soltó antes de subir: sigue en «sin subir».', sin_conexion: 'Sin conexión: sube en cuanto vuelva la red.', no_subio: 'Aún no ha subido: lo intenta otra vez solo.' };
   const errorTexto = e => (e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
   async function releerTodo() {
-    L.hoy = null; L.clientes = null; L.error = {};
+    // in Hoy, what is seen stays until it is read again, as releer() does (D-506): emptied, Hoy drew «Leyendo…» and went to the top
+    const enHoy = RUTA.p === 'hoy';
+    if (!enHoy) L.hoy = null;
+    L.clientes = null; L.error = {};
     if (hayAv()) await M.avisos.leer().catch(() => null);   // D-474
     if (L.vista) { const v = await MV().mirar(L.vista.key).catch(() => null); L.vista = v && !v.error ? v : null; if (L.vista) await leerLineas(L.vista.client, true); }
     await leerTareas();
@@ -3064,7 +3172,12 @@
     if (RUTA.p === 'cli' && RUTA.a) await leerCli(RUTA.a);   // D-312
     if (RUTA.p === 'esp' && RUTA.a) await leerEsp(RUTA.a);   // D-386
     if (RUTA.p === 'cmp' && RUTA.a) await leerCmp(RUTA.a);   // D-394
-    if (DZ.sale > 0) PEND_PINTAR = true; else pintar();   // a row on its way out isn't drawn again halfway (D-503): its end draws what waits
+    // Hoy is read again without holding the save («Deshacer», the next change, D-507), and drawn when it comes; meanwhile what was applied
+    // stays out (HOY_SALE). A failed read says so, never the old one as if read
+    if (enHoy && RUTA.p === 'hoy') leerHoy().then(() => { if (L.error.hoy) L.hoy = null; if (RUTA.p === 'hoy') pintarSiQuieto(); });
+    if (RUTA.p !== 'hoy') L.hoy = null;   // left meanwhile: read again on coming back
+    // a row on its way out isn't drawn again halfway (D-503), nor one open or under the finger (D-507): closing it draws what waits
+    if (DZ.sale > 0 || DZ.gesto || DZ.abierta) PEND_PINTAR = true; else pintar();
   }
   const pAhora = () => { const v = L.vista; return v && v.key === RUTA.a ? v.posts.find(x => x.id === RUTA.b) : null; };
   async function aqui() { if (!L.vista || L.vista.key !== RUTA.a) return null; const S0 = X().S; if (!S0 || S0.key !== RUTA.a) { const v = await MV().mirar(RUTA.a); if (v && !v.error) L.vista = v; } return X().S; }
@@ -3211,6 +3324,8 @@
   // ---------- tareas y notas ----------
   // lo que dan los botones de una fila deslizada (D-388): operaciones, como todo cambio; eliminar no pregunta y deja «Deshacer»
   function dzSalir(w) {   // the row goes: out to the left and its height folds (D-388; apple-design); with less motion, it fades
+    // without the network or the cloud its change stays «sin subir» and the row with it: it only closes (the save's notice says why, D-507)
+    if (!puedeGuardar()) { if (DZ.abierta === w) dzCerrar(true); else if (w && w.isConnected) dzPoner(w, 0, true); return Promise.resolve(); }
     return new Promise(res => { if (DZ.abierta === w) DZ.abierta = null; if (!w || !w.isConnected) return res(); w.querySelectorAll('.mv-dzb').forEach(b => { b.tabIndex = -1; });
       w.style.height = w.offsetHeight + 'px'; w.classList.add('dz-sale'); if (!POCO.matches) dzPoner(w, -w.offsetWidth, false);
       DZ.sale++; requestAnimationFrame(() => { w.style.height = POCO.matches ? '' : '0px'; w.style.opacity = '0'; }); setTimeout(() => { DZ.sale--; res(); if (!DZ.sale && PEND_PINTAR) setTimeout(pintarSiQuieto, 0); }, POCO.matches ? 200 : 330); });   // what waited for the row to go is drawn now, whoever called
@@ -3218,9 +3333,9 @@
   const dzNota = async (b, v) => { const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'nota' || !!x.hecha === v) { dzCerrar(true); return; } await dzSalir(w); guardar({ slot: x.id, campo: 'notaHecha', valor: { hecha: v }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   C.dzhecha = b => dzNota(b, true); C.dzvolver = b => dzNota(b, false);
   C.dzelim = async b => {
-    const x = itemDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }
+    const x = itemDe(b.dataset.id) || hoyK(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }   // from Tareas, or from Hoy (D-504)
     if (w) w.classList.add('dz-sale');   // already leaving: a second tap does nothing (second review)
-    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { dzCerrar(true); return pintar(); }   // ya no estaba
+    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { if (w) w.classList.remove('dz-sale'); dzCerrar(true); aviso(ERR['no existe']); return releer(); }   // ya no estaba: dicho, y su lista se relee (D-504; antes volvía igual)
     await dzSalir(w);
     const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';
     if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
@@ -3268,6 +3383,16 @@
   // es la de su página y se hace aquí, al pulsar: si su tablero no se pudo leer, se dice y no se abre nada
   const pubDe = b => { const v = L.vista, p = v && v.key === b.dataset.k && v.key === RUTA.a ? v.posts.find(x => x.id === b.dataset.id) : null; return p ? { v, p } : null; };
   async function pubLeida(b, sigue) {
+    if (RUTA.p === 'hoy') {
+      const v = await MV().mirar(b.dataset.k).catch(() => null);
+      if (!sigue()) return null;
+      if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+      if (!v || v.error) { aviso(NO_MES, { error: true }); return null; }   // its board could not be read: said, and nothing opens
+      const p = v.posts.find(y => y.id === b.dataset.id);
+      if (!p) { aviso(ERR['no existe']); releer(); return null; }   // taken out on another device: said, and Hoy read again
+      if (pubQuieta(p)) { aviso(p.estado.k === 'cancelado' ? 'Ya está cancelada.' : ERR.publicada); releer(); return null; }   // cancelled or published meanwhile: as its page, it isn't moved nor cancelled again (D-507)
+      return { v, p };
+    }
     const x = pubDe(b), B = x ? await aqui().catch(() => null) : null;
     if (!sigue()) return null;
     if (sinRed()) { aviso(NO_RED, { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
@@ -3288,11 +3413,18 @@
       if (a.dataset.a2 === 'cancelar') return cerrarHojas();
       if (a.dataset.a2 !== 'cancelarpub') return;
       const op = cancOp(h, p, v, r.v); cerrarHojas(true);
-      if (RUTA.b === 'cal') await dzSalir(dzDe(v.key + '|' + p.id));   // in the day of the calendar a cancelled one isn't listed: its row goes and folds; in the month's list it stays, already cancelled
+      if (RUTA.b === 'cal' || RUTA.p === 'hoy') await dzSalir(dzDe(v.key + '|' + p.id));   // in the day of the calendar and in Hoy a cancelled one isn't listed: its row goes and folds (D-504); in the month's list it stays, already cancelled
       guardar(op);
     });
   });
-  C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar({ slot: x.id, campo: 'tarea', valor: { hecha: !x.hecha }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
+  const opTarea = (x, v) => ({ slot: x.id, campo: 'tarea', valor: { hecha: v }, visto: { hecha: !v }, nombre: String(x.txt).split('\n')[0] });   // done or back: the same operation for its box and its row
+  C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar(opTarea(x, !x.hecha)); };
+  // «Hecha» of a task slid in Hoy (D-504), where it has no box: it goes and folds, and «Deshacer» brings it back
+  C.dzthecha = async b => {
+    const x = hoyK(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'tarea' || x.hecha) { dzCerrar(true); return; }
+    await dzSalir(w);
+    if (await guardar(opTarea(x, true), { estricto: true })) aviso('Tarea hecha.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(opTarea(x, false)) });
+  };
   async function crearTarea(tipo) {
     const txt = NUEVA.txt.trim(); if (!txt) { const i = raiz.querySelector('[data-nueva]'); if (i) i.focus(); return; }
     const valor = { id: M.personal.nuevoId(tipo), txt, tipo, ...(tipo === 'tarea' && NUEVA.fecha ? { fecha: NUEVA.fecha } : {}), ...(NUEVA.cliente ? { cliente: NUEVA.cliente } : {}) };

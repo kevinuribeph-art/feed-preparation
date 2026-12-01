@@ -25447,11 +25447,14 @@
         const cs = e => W.getComputedStyle(e), tok = n => cs(W.document.getElementById('movil')).getPropertyValue(n).trim();
         const fh = fila('#movil .fila', 'AN2 de hoy'), fp = fila('#movil .fila', 'AN2 pasada'), fx = fila('#movil .fila', 'AN2 hecha');
         igual([rgbDe(cs(fh).backgroundColor), rgbDe(cs(fp).backgroundColor)], [rgbDe(tok('--chg-soft')), rgbDe(tok('--red-soft'))], 'Hoy: los tintes');
-        ok(/inset/.test(cs(fh).boxShadow) && /inset/.test(cs(fp).boxShadow), 'Hoy: sin franja');
+        // al día a propósito (D-507): en Hoy la fila que se desliza lleva su franja en su envoltorio, que no se mueve con ella
+        const franja = f => /inset/.test(cs(f).boxShadow) || (f.parentElement.matches('.mv-dzw') && W.getComputedStyle(f.parentElement, '::after').width === '3px' && rgbDe(W.getComputedStyle(f.parentElement, '::after').backgroundColor).join() === rgbDe(tok(f.classList.contains('mk-pasado') ? '--red' : '--chg')).join());
+        ok(franja(fh) && franja(fp), 'Hoy: sin franja');
         ok(!fx, 'Hoy: la hecha de hoy sigue en Hoy');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
         const ico = fh.querySelector('.ft.ico'); ok(!ico || cs(ico).backgroundColor === 'rgba(0, 0, 0, 0)', 'Hoy: la baldosa del icono con fondo sobre el tinte');
-        const act = reglasDe(/\.fila\.mk-(hoy|pasado):active/);
-        ok(act.length === 2 && act.every(r => /--(chg|red)-soft/.test(r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'))), 'al tocar, la fila pierde su tinte: ' + act.map(r => r.cssText).join(' | '));
+        // al día a propósito (D-504, D-507): las reglas de una fila marcada que se desliza solo mueven su franja y su contorno, sin tocar su fondo
+        const act = reglasDe(/\.fila\.mk-(hoy|pasado):active/), fondo = r => r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'), conFondo = act.filter(fondo);
+        ok(conFondo.length === 2 && conFondo.every(r => /--(chg|red)-soft/.test(fondo(r))) && act.every(r => fondo(r) || /\.mv-dzw/.test(r.selectorText)), 'al tocar, la fila pierde su tinte: ' + act.map(r => r.cssText).join(' | '));
         ok(reglasDe(/\.fila:is\(\.mk-hoy,\s*\.mk-man\) \.hr/).some(r => /--chg/.test(r.style.color)), 'la hora de mañana no va en --chg, como en el Mac');
         const P = M.personal._p, h0 = M._in.hoy(); igual(P && P.marcaT ? [d(0), d(1), d(-2)].map(f => P.marcaT({ tipo: 'tarea', fecha: f }, h0)) : null, ['hoy', 'man', 'pasado'], 'el iPhone no tiene la marca del núcleo para una fecha cambiada a medio guardar');
         await irMovil('#tareas', '#movil .tarea');
@@ -33359,6 +33362,362 @@
         } finally { W.localStorage.removeItem('mesa-movil-ops2'); await C.fin(); }
       });
     } finally { await sinTareas(); }
+  });
+
+  // ---------- Deslizar en el iPhone · lote 2: Hoy (ZB) ----------
+  const zbAvt = async () => { const s = W.document.querySelector('#movil [data-a="avt"]'); ok(s, 'sin el interruptor «Tareas»'); if (s.getAttribute('aria-checked') !== 'true') s.click(); await hasta(() => W.document.querySelector('#movil [data-a="avt"][aria-checked="true"]') && W.document.querySelector('#movil [data-a="tver"]'), 6000, 'Hoy con «Tareas»'); await espera(200); };
+  const zbOps = () => ['', '2', '3', '4', '5', '6'].flatMap(n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]'));
+  // lo que «se está guardando», puesto a mano (sin nube que lo aplique) en una cola que la prueba quita, y Hoy pintado otra vez
+  const ZB_COLA = 'mesa-movil-ops6';
+  const zbGuarda = async ops => { W.localStorage.setItem(ZB_COLA, JSON.stringify(ops.map((o, i) => ({ id: 'opzb' + i, at: Date.now() + i, estado: 'nueva', nombre: 'ZB', ...o })))); await M.movil.pintar(); await espera(150); };
+  const zbFuera = async id => { const r = await M._in.idbGet('tareas', id); return !r || !!r.borrado; };
+
+  prueba('ZB1', 'Una publicación se desliza en Hoy (D-504, completa D-502): «Fecha» y «Cancelar» en cada grupo (también la vencida); su tablero se lee con el núcleo sin tocar el mes que se veía; «Fecha» abre la hoja de su página con su dato y guardar deja Hoy y su fila con su aro y su fecha nueva, sin deslizarse; «Cancelar» abre directa su pregunta (D-461) y la cancelada sale de Hoy plegándose; mirar no escribe', async () => {
+    const key = await tableroMovil();
+    const k12 = (await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(7, 'Foto', 9, '2026-12')], past: [], force: true })).key;
+    await sinTareas();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+        const k = id => key + '|' + id;
+        // el mes que se veía antes de Hoy, de otro tablero: leer desde Hoy no lo cambia (leerMes lo pisaría)
+        await irMovil(`#mes/${k12}/lista`, `#movil [data-ir="pub/${k12}/r7-2026-12"]`);
+        ok(M.movil._L.vista && M.movil._L.vista.key === k12, 'el mes de diciembre no se abrió');
+        await irMovil('#hoy', `#movil .mv-dzw[data-dz="${k('r2')}"]`);
+        const enHoy = M.movil._L.hoy.items.filter(x => x.tipo === 'post').map(x => [x.s.id, x.cat]);
+        ok(enHoy.length >= 3 && enHoy.some(x => x[1] === 'pasado') && enHoy.some(x => x[1] === 'hoy'), 'Hoy sin sus publicaciones: ' + json(enHoy));
+        for (const [id] of enHoy) { ok(zaW(k(id)) && zaW(k(id)).classList.contains('mv-dzf') && zaW(k(id)).firstElementChild.matches(`button.fila[data-ir="pub/${key}/${id}"]`), 'sin su envoltorio: ' + id); igual(zaBotones(k(id)), zaPub, 'sus botones: ' + id); }
+        // mirar no escribe: abrir y cerrar la fila, su hoja de fecha y su pregunta
+        const esc = contarEscrituras();
+        await zaAbre(k('r2')); zaToque(zaW(k('r2')).querySelector('[data-a="dzpubfecha"]'));
+        let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+        igual([h.querySelector('h2').textContent, h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia, h.querySelector('[data-rueda="h"]').getAttribute('aria-valuetext'), zaDx(k('r2'))],
+          ['Fecha y hora', 'Carrusel 1.2 · Carrusel', `${MES}-04`, '12', 0], 'su hoja, la de su página, con su dato y la fila cerrada');
+        ok(M.movil._L.vista && M.movil._L.vista.key === k12, 'leer su tablero desde Hoy cambió el mes que se veía: ' + (M.movil._L.vista && M.movil._L.vista.key));
+        zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450); ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja se perdió');
+        await zaAbre(k('r1')); zaToque(zaW(k('r1')).querySelector('[data-a="dzpubcanc"]'));
+        h = await hojaCara('.mv-conf', 'su pregunta');
+        igual([h.querySelector('h2').textContent, !!h.querySelector('[data-mot]'), !!h.querySelector('.estado-op')], ['¿Cancelar «Foto 1.1»?', true, false], 'su pregunta, la de D-461, sin el paso de «Estado»');
+        zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
+        igual([esc.total, zbOps().length], [0, 0], 'mirar escribió: ' + esc.de.join(', '));
+        // «Fecha»: otro día; guardar deja Hoy, y su fila dice lo nuevo con su aro, sin deslizarse
+        await zaAbre(k('r2')); zaToque(zaW(k('r2')).querySelector('[data-a="dzpubfecha"]')); h = await hojaCara('.selcal', 'su hoja');
+        zaToque(h.querySelector(`[data-dia="${MES}-10"]`)); ok(h.querySelector(`.sd.sel[data-dia="${MES}-10"]`), 'el toque en el día se perdió');
+        C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
+        const f2 = W.document.querySelector(`#movil button.fila[data-ir="pub/${key}/r2"]`);
+        ok(W.location.hash === '#hoy' && f2 && f2.querySelector('.mv-gira') && !f2.querySelector('.chev') && /10 nov 12:00/.test(mvTxt(f2)), 'guardar salió de Hoy o la fila no dice lo nuevo con su aro: ' + W.location.hash + ' · ' + mvTxt(f2));
+        ok(!zaW(k('r2')), 'mientras se guarda, la fila se sigue deslizando: sus botones abrirían la hoja con el dato de antes');
+        C.corte.demora = 0;
+        await hasta(async () => String((await zaSlot(key, 'r2')).date).startsWith(`${MES}-10`), 15000, 'su fecha nueva');
+        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+        // «Cancelar» desde Hoy: su pregunta y, al cancelar, la fila sale plegándose y ya no vuelve mientras se guarda
+        sinAviso(); await irMovil('#hoy', `#movil .mv-dzw[data-dz="${k('r1')}"]`);
+        await zaAbre(k('r1')); zaToque(zaW(k('r1')).querySelector('[data-a="dzpubcanc"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+        C.corte.demora = 400; zaToque(h.querySelector('[data-a2="cancelarpub"]')); await espera(60);
+        ok(zaW(k('r1')) && zaW(k('r1')).classList.contains('dz-sale'), 'su fila no sale plegándose');
+        await espera(450);
+        ok(!W.document.querySelector(`#movil [data-ir="pub/${key}/r1"]`), 'mientras se guarda, la cancelada vuelve a Hoy');
+        C.corte.demora = 0;
+        await hasta(async () => ((await zaSlot(key, 'r1')).estado || {}).v === 'cancelado', 15000, 'no quedó cancelada');
+        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+        ok(!W.document.querySelector(`#movil [data-ir="pub/${key}/r1"]`) && W.location.hash === '#hoy', 'tras guardar, la cancelada sigue en Hoy');
+      } finally { await C.fin(); }
+    });
+  });
+
+  prueba('ZB2', 'Una tarea, una sesión y una reunión se deslizan en Hoy (D-504, completa D-388 y D-501): sin «Tareas» no salen; la tarea, «Hecha» (en Hoy no tiene casilla) y «Eliminar»; la sesión y la reunión, «Fecha» y «Eliminar» con la hoja y la pregunta de su página; «Hecha» y «Eliminar» sacan la fila plegándose y dejan «Deshacer»; lo que se guarda (otra fecha) ya se ve con su aro y sin deslizarse; lo que se elimina o se marca, ya fuera de Hoy; mirar no escribe', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const t1 = await M.personal.tarea({ txt: 'Tarea ZB2', fecha: '2026-11-04', cliente: CLIENTE });
+      const t2 = await M.personal.tarea({ txt: 'Vencida ZB2', fecha: '2026-11-02' });
+      await taSes('ss-zb2a', { txt: 'Sesión ZB2', fecha: '2026-11-04', hora: '17:00', clientes: [CLIENTE], clase: 'foto' });
+      await taSes('ss-zb2b', { txt: 'Reunión ZB2', fecha: '2026-11-05', hora: '12:00', clientes: [CLIENTE], clase: 'reunion', visible: false });
+      await M.personal._p.cargarTK();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras');
+          ok(!zaW(t1.id) && !zaW('ss-zb2a') && !W.document.querySelector('#movil [data-a="tver"]'), 'sin «Tareas», salen tareas o sesiones');
+          await zbAvt();
+          const zbT = [['Hecha', 'gris'], ['Eliminar', 'elim']];
+          igual([zaBotones(t1.id), zaBotones(t2.id), zaBotones('ss-zb2a'), zaBotones('ss-zb2b')], [zbT, zbT, zaDos, zaDos], 'los botones de cada fila');
+          ok([t1.id, t2.id, 'ss-zb2a', 'ss-zb2b'].every(id => zaW(id).classList.contains('mv-dzf') && zaW(id).firstElementChild.matches(`button.fila[data-a="tver"][data-id="${id}"]`)), 'sin su envoltorio de fila()');
+          // la sesión y la reunión: la hoja y la pregunta de su página; mirar no escribe
+          const esc = contarEscrituras();
+          await zaAbre('ss-zb2a'); zaToque(zaW('ss-zb2a').querySelector('[data-a="dzsesfecha"]')); let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+          igual([h.querySelector('h2').textContent, h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia, zaDx('ss-zb2a')], ['Fecha y hora', 'Sesión ZB2', '2026-11-04', 0], 'su hoja, con su dato y la fila cerrada');
+          zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450); ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja se perdió');
+          await zaAbre('ss-zb2b'); zaToque(zaW('ss-zb2b').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+          ok(/Reunión ZB2/.test(mvTxt(h)) && /Reunión de mañana/.test(mvTxt(h)), 'su pregunta, la de D-460: ' + mvTxt(h));
+          zaToque(h.querySelector('[data-a2="no"], [data-a2="cancelar"]')); await espera(450); ok(!W.document.querySelector('#movil .hoja.on'), 'su pregunta no se cerró');
+          igual([esc.total, zbOps().length], [0, 0], 'mirar escribió: ' + esc.de.join(', '));
+          // «Hecha»: la fila sale plegándose, queda hecha y no vuelve; «Deshacer» la devuelve
+          sinAviso(); await zaAbre(t1.id); zaToque(zaW(t1.id).querySelector('[data-a="dzthecha"]')); await espera(30);
+          ok(zaW(t1.id) && zaW(t1.id).classList.contains('dz-sale'), 'su fila no sale plegándose');
+          await hasta(async () => !!(await M._in.idbGet('tareas', t1.id)).hecha, 15000, 'no quedó hecha');
+          let t = await hasta(() => /Tarea hecha/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su aviso con «Deshacer»');
+          ok(!W.document.querySelector(`#movil [data-a="tver"][data-id="${t1.id}"]`), 'la hecha sigue en Hoy');
+          t.click();
+          await hasta(async () => !(await M._in.idbGet('tareas', t1.id)).hecha, 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(t1.id), 8000, 'la devuelta, otra vez en Hoy');
+          // «Eliminar»: sin preguntar, sale y deja «Deshacer» (D-388)
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          await zaAbre(t2.id); zaToque(zaW(t2.id).querySelector('[data-a="dzelim"]'));
+          await hasta(() => zbFuera(t2.id), 15000, 'no se eliminó');
+          t = await hasta(() => /Tarea eliminada/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su aviso con «Deshacer»');
+          ok(!W.document.querySelector(`#movil [data-id="${t2.id}"]`), 'la eliminada sigue en Hoy');
+          // lo que se guarda, ya a la vista: otra fecha de la sesión, con su aro y sin deslizarse; lo que se elimina o se marca, ya fuera
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          await zbGuarda([{ slot: 'ss-zb2a', campo: 'sesInicio', valor: { fecha: '2026-11-09', hora: '09:00' } }, { slot: 'ss-zb2b', campo: 'citaEliminar', valor: {} }, { slot: t1.id, campo: 'tarea', valor: { hecha: true } }]);
+          const fs = W.document.querySelector('#movil button.fila[data-id="ss-zb2a"]');
+          ok(fs && fs.querySelector('.mv-gira') && /9 nov 09:00/.test(mvTxt(fs)) && !zaW('ss-zb2a'), 'la sesión que cambia de fecha: ' + mvTxt(fs));
+          ok(!W.document.querySelector('#movil [data-id="ss-zb2b"]') && !W.document.querySelector(`#movil [data-id="${t1.id}"]`), 'lo que se elimina o se marca sigue en Hoy');
+          W.localStorage.removeItem(ZB_COLA); await M.movil.pintar(); await espera(150);
+          ok(zaW('ss-zb2a') && zaW('ss-zb2b') && zaW(t1.id), 'sin la operación, no vuelve como estaba');
+        } finally { W.localStorage.removeItem(ZB_COLA); await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB3', 'Una entrega y una factura retrasada se deslizan en Hoy (D-505, completa D-424 y D-426): la entrega, «Hecha», y la factura, «Cobrado», cada una con la operación de su página (entHecha, cobCobrada) y su «Deshacer»; la fila sale plegándose y, mientras se guarda, ya no está en Hoy; tocarla sin deslizar abre lo mismo que antes; mirar no escribe', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZB3' });
+      await M.cobros.cargar([{ id: 'zb3-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: '2026-031', emitida: '2026-12-20', vence: '2027-01-05' }]);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const ke = 'ent:' + en.id, kc = 'cob:zb3-f';
+          await irMovil('#hoy', `#movil .mv-dzw[data-dz="${ke}"]`);
+          igual([zaBotones(ke), zaBotones(kc)], [[['Hecha', 'gris']], [['Cobrado', 'gris']]], 'sus botones');
+          ok(zaW(ke).classList.contains('mv-dzf') && zaW(ke).firstElementChild.matches(`button.fila[data-ir="cli/${CLIENTE}"]`) && zaW(kc).firstElementChild.matches('button.fila[data-a="cobros"]'), 'sin su fila de Hoy');
+          const esc = contarEscrituras();
+          await zaAbre(ke); igual(zaDx(ke), -88, 'abierta del ancho de su botón'); zaToque(zaW(ke).firstElementChild); await espera(450); igual(zaDx(ke), 0, 'un toque en la abierta no la cerró');
+          await zaAbre(kc); W.dispatchEvent(new W.Event('scroll')); await espera(450); igual(zaDx(kc), 0, 'desplazar no la cerró');
+          igual([esc.total, zbOps().length], [0, 0], 'mirar escribió: ' + esc.de.join(', '));
+          await espera(650);   // pasado el freno del clic del gesto: un toque sin deslizar abre lo de antes, la hoja «Cobros»
+          zaToque(zaW(kc).firstElementChild); { const h = await hojaCara('[data-cb]', 'su hoja «Cobros»'); zaToque(h.querySelector('[data-cb-a="no"]')); await espera(450); }
+          // «Hecha»: entregada hoy; mientras se guarda, ya no está; «Deshacer» la devuelve
+          sinAviso(); await zaAbre(ke);
+          C.corte.demora = 400; zaToque(zaW(ke).querySelector('[data-a="dzenthecha"]')); await espera(60);
+          ok(zaW(ke) && zaW(ke).classList.contains('dz-sale'), 'su fila no sale plegándose');
+          await espera(450);
+          ok(!W.document.querySelector(`#movil [data-ir="cli/${CLIENTE}"]`), 'mientras se guarda, la entrega vuelve a Hoy');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('entregas', en.id)).entregada === '2027-01-10', 15000, 'no quedó entregada');
+          let t = await hasta(() => /Entregada · Fotos ZB3/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => !(await M._in.idbGet('entregas', en.id)).entregada, 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(ke), 8000, 'la entrega, otra vez en Hoy');
+          // «Cobrado»: cobrada hoy, con su «Deshacer»
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          await zaAbre(kc); C.corte.demora = 400; zaToque(zaW(kc).querySelector('[data-a="dzcobrado"]')); await espera(510);
+          ok(!W.document.querySelector('#movil [data-a="cobros"]'), 'mientras se guarda, la factura vuelve a Hoy');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('cobros', 'zb3-f')).cobrada === '2027-01-10', 15000, 'no quedó cobrada');
+          t = await hasta(() => /cobrada/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => !(await M._in.idbGet('cobros', 'zb3-f')).cobrada, 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(kc), 8000, 'la factura, otra vez en Hoy');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
+  });
+
+  prueba('ZB4', 'Las cifras de Hoy, al día mientras se guarda (D-506, completa D-212): lo que se elimina, se cancela o se marca ya no cuenta en su cifra ni sale en su lista, también una sesión que se elimina (lo visto sin arreglar del lote 3 de «Mesa 6.0»); lo que solo cambia de fecha sigue en su cifra hasta releer; sin la operación, todo vuelve a lo del núcleo', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const t1 = await M.personal.tarea({ txt: 'Hoy ZB4', fecha: '2026-11-04' });
+      const t2 = await M.personal.tarea({ txt: 'Vencida ZB4', fecha: '2026-11-02' });
+      await taSes('ss-zb4a', { txt: 'Sesión ZB4', fecha: '2026-11-04', hora: '17:00', clientes: [CLIENTE], clase: 'foto' });
+      await taSes('ss-zb4b', { txt: 'Otra ZB4', fecha: '2026-11-04', hora: '19:00', clientes: [CLIENTE], clase: 'foto' });
+      await taSes('ss-zb4c', { txt: 'Mañana ZB4', fecha: '2026-11-05', hora: '09:00', clientes: [CLIENTE], clase: 'reunion', visible: false });
+      await M.personal._p.cargarTK();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          const cifras = () => Object.fromEntries([...W.document.querySelectorAll('#movil .cifra')].map(b => [b.dataset.k, +b.querySelector('.v').textContent]));
+          const nucleo = M.movil._L.hoy.cifras, c0 = cifras();
+          igual(c0, { pasado: nucleo.pasado, hoy: nucleo.hoy, man: nucleo.man, espera: nucleo.espera, falta: nucleo.falta }, 'sin nada guardándose, las cifras no son las del núcleo');
+          ok(c0.hoy >= 4 && c0.pasado >= 2 && c0.man >= 1, 'Hoy sin lo de la prueba: ' + json(c0));
+          await zbGuarda([{ slot: t2.id, campo: 'tareaEliminar', valor: {} }, { slot: t1.id, campo: 'tarea', valor: { hecha: true } }, { slot: 'ss-zb4a', campo: 'citaEliminar', valor: {} }, { key, slot: 'r2', campo: 'estado', valor: { v: 'cancelado', motivo: '' } }, { slot: 'ss-zb4b', campo: 'sesInicio', valor: { fecha: '2026-11-20', hora: '19:00' } }, { slot: 'ss-zb4c', campo: 'citaEliminar', valor: {} }]);
+          igual(cifras(), { ...c0, pasado: c0.pasado - 1, hoy: c0.hoy - 3, man: c0.man - 1 }, 'mientras se guarda, cuentan lo que sale (o descuentan lo que no)');
+          ok(![t1.id, t2.id, 'ss-zb4a'].some(id => W.document.querySelector(`#movil [data-id="${id}"]`)) && !W.document.querySelector(`#movil [data-ir="pub/${key}/r2"]`), 'lo que sale sigue en su lista');
+          ok(W.document.querySelector('#movil button.fila[data-id="ss-zb4b"] .mv-gira'), 'la que cambia de fecha no sigue en su sitio con su aro');
+          // con «Hoy» elegido, su lista y su cifra dicen lo mismo
+          W.document.querySelector('#movil .cifra[data-k="hoy"]').click(); await espera(150);
+          igual(W.document.querySelectorAll('#movil .sec .lista > *').length, c0.hoy - 3, 'con el filtro «Hoy», su lista no tiene lo que dice su cifra');
+          W.document.querySelector('#movil .cifra[data-k="hoy"]').click(); await espera(150);
+          W.localStorage.removeItem(ZB_COLA); await M.movil.pintar(); await espera(150);
+          igual(cifras(), c0, 'sin la operación, las cifras no vuelven a las del núcleo');
+        } finally { W.localStorage.removeItem(ZB_COLA); await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB5', 'Guardar desde Hoy no lo hace parpadear (D-506): tras «Hecha» con la lista larga, Hoy se lee otra vez antes de pintarse, como al bajar algo de la nube: ni «Leyendo…» entre medias ni salto de desplazamiento; y si esa lectura falla, lo dice', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const ids = [];
+      for (let i = 1; i <= 26; i++) ids.push((await M.personal.tarea({ txt: 'Tarea ZB5 ' + String(i).padStart(2, '0'), fecha: '2026-11-04' })).id);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        let mo = null;
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          W.scrollTo(0, 900); await espera(200);
+          const y0 = W.scrollY; ok(y0 > 600, 'la lista no es larga: ' + y0);
+          // una tarea de la mitad de la pantalla
+          const id = ids.find(x => { const r = zaW(x) && zaW(x).getBoundingClientRect(); return r && r.top > W.innerHeight * 0.35 && r.bottom < W.innerHeight * 0.7; }); ok(id, 'sin una tarea a la vista');
+          let leyendo = 0; mo = new W.MutationObserver(() => { if ([...W.document.querySelectorAll('#movil .lugar')].some(x => /Leyendo/.test(x.textContent))) leyendo++; });
+          mo.observe(W.document.getElementById('movil'), { childList: true, subtree: true });
+          sinAviso(); await zaAbre(id); zaToque(zaW(id).querySelector('[data-a="dzthecha"]'));
+          await hasta(async () => !!(await M._in.idbGet('tareas', id)).hecha, 15000, 'no quedó hecha');
+          await hasta(() => !M.movil._ST.guardando && /Tarea hecha/.test(avisoCara()), 15000, 'guardado');
+          await espera(400);
+          igual([leyendo, Math.round(W.scrollY), !!W.document.querySelector(`#movil [data-id="${id}"]`), !!zaW(ids[0])], [0, Math.round(y0), false, true], 'guardar desde Hoy pasó por «Leyendo…», movió la página o no la pintó con lo guardado');
+          mo.disconnect(); mo = null;
+          // una lectura de Hoy que falla tras guardar: lo dice, no enseña lo de antes como leído
+          const datos0 = M.personal.datos; M.personal.datos = async () => { throw new Error('ZB5'); };
+          try {
+            const id2 = ids.find(x => x !== id && zaW(x) && zaW(x).getBoundingClientRect().top > 0);
+            await zaAbre(id2); zaToque(zaW(id2).querySelector('[data-a="dzthecha"]'));
+            await hasta(() => /No se pudo leer Hoy/.test(mvTxt(W.document.querySelector('#movil main'))), 15000, 'una lectura fallida no se dijo');
+          } finally { M.personal.datos = datos0; }
+        } finally { if (mo) mo.disconnect(); await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB6', 'Arreglos de la revisión del lote 2 (D-507): sin red, «Hecha» de una tarea en Hoy no pliega su fila (su cambio queda en «sin subir» y la fila, a la vista, nunca plegada e invisible); la franja de una fila marcada se queda quieta, en su envoltorio, mientras la fila se desliza; y una publicación que se guarda en su día sigue con su marca y su hora a la derecha, y en otro día, sin la marca de antes', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const t1 = await M.personal.tarea({ txt: 'Tarea ZB6', fecha: '2026-11-04' });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          // sin nube en este iPhone (lo que pasó en la copia de las capturas: la pantalla no cambia y Hoy no se rehacía) y sin red
+          for (const [que, poner, quitar, dice] of [['sin nube', () => { const t = M.nube.tomar; M.nube.tomar = null; return () => { M.nube.tomar = t; }; }, null, /Sin nube/], ['sin red', () => { M.movil._ST.red = false; return () => { M.movil._ST.red = true; }; }, null, /Sin conexión/]]) {
+            await zaAbre(t1.id); const vuelve = poner();
+            try {
+              sinAviso(); zaToque(zaW(t1.id).querySelector('[data-a="dzthecha"]')); await espera(60);
+              ok(zaW(t1.id) && !zaW(t1.id).classList.contains('dz-sale'), que + ': la fila se pliega aunque su cambio se va a quedar en «sin subir»');
+              await hasta(() => dice.test(avisoCara()), 6000, que + ', no lo dijo');
+              await espera(450);
+              const w = zaW(t1.id);
+              ok(w && !w.classList.contains('dz-sale') && w.offsetHeight > 40 && W.getComputedStyle(w).opacity === '1', que + ': la fila se quedó plegada e invisible: ' + (w ? w.className + ' · ' + w.offsetHeight : 'sin fila'));
+              igual(zbOps().filter(o => o.campo === 'tarea').map(o => o.estado), ['quedo'], que + ': su cambio, en «sin subir»');
+            } finally { vuelve(); ['', '2', '3', '4', '5', '6'].forEach(n => W.localStorage.removeItem('mesa-movil-ops' + n)); await M.movil.pintar(); await espera(650); }
+          }
+          await M.movil.pintar(); await espera(150);
+          // la franja de una fila marcada: en su envoltorio, quieta, también abierta; la fila, sin la suya
+          const k2 = key + '|r2', fr = () => W.getComputedStyle(zaW(k2), '::after');
+          igual([fr().width, fr().left, W.getComputedStyle(zaW(k2).firstElementChild).boxShadow], ['3px', '0px', 'none'], 'la franja de la fila de hoy');
+          await zaAbre(k2); await espera(450); igual([fr().width, fr().left, W.getComputedStyle(zaW(k2).firstElementChild).boxShadow, zaX(k2) < -100], ['3px', '0px', 'none', true], 'abierta, la franja no se queda en su sitio o la fila lleva otra que se mueve con ella');
+          zaToque(zaW(k2).firstElementChild); await espera(450);
+          // la de hoy que pasa a otro día, mientras se guarda: sin el tinte de hoy; la que sigue en su día, con él y su hora a la derecha
+          const fila2 = () => W.document.querySelector(`#movil button.fila[data-ir="pub/${key}/r2"]`), tinte = () => fila2().classList.contains('mk-hoy');
+          ok(tinte(), 'la de hoy sin su tinte');
+          await zbGuarda([{ key, slot: 'r2', campo: 'fecha', valor: { dia: '2026-11-10', hora: '12:00' } }]);
+          ok(!tinte() && /10 nov 12:00/.test(mvTxt(fila2().querySelector('.t2'))), 'la que pasa a otro día sigue con el tinte de hoy o sin su día nuevo');
+          await zbGuarda([{ key, slot: 'r2', campo: 'fecha', valor: { dia: '2026-11-04', hora: '20:30' } }]);
+          ok(tinte() && (fila2().querySelector('.hr') || {}).textContent === '20:30' && fila2().querySelector('.mv-gira') && !/nov/.test(mvTxt(fila2().querySelector('.t2'))), 'la que sigue en su día, a otra hora, pierde su tinte o su hora a la derecha: ' + mvTxt(fila2()));
+        } finally { W.localStorage.removeItem(ZB_COLA); await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB7', 'Lo aplicado no vuelve a Hoy antes de releerlo (D-507): con la primera «Hecha» ya aplicada y la Mesa aún subiendo, la segunda «Hecha» repinta Hoy y la primera no vuelve ni sube su cifra; «Fecha» de una publicación cancelada en otro aparato (con Hoy sin releer) no abre nada y lo dice; «Eliminar» de una tarea que ya no está lo dice y Hoy se relee', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const a = await M.personal.tarea({ txt: 'Primera ZB7', fecha: '2026-11-04' }), b = await M.personal.tarea({ txt: 'Segunda ZB7', fecha: '2026-11-04' }), c = await M.personal.tarea({ txt: 'Tercera ZB7', fecha: '2026-11-04' });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        let mo = null;
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          const cHoy = () => +W.document.querySelector('#movil .cifra[data-k="hoy"] .v').textContent, c0 = cHoy();
+          C.corte.demora = 500;
+          await zaAbre(a.id); zaToque(zaW(a.id).querySelector('[data-a="dzthecha"]'));
+          // aplicada (su operación ya no está en la cola) y la Mesa aún subiendo: lo que repinte ahora no la devuelve
+          await hasta(() => !zbOps().some(o => o.slot === a.id) && M.movil._ST.guardando, 15000, 'la primera, aplicada con la Mesa aún subiendo');
+          let vuelve = 0, sube = 0; const mira = () => { if (W.document.querySelector(`#movil [data-id="${a.id}"]`)) vuelve++; const v = W.document.querySelector('#movil .cifra[data-k="hoy"] .v'); if (v && +v.textContent > c0 - 1) sube++; };
+          mo = new W.MutationObserver(mira); mo.observe(W.document.getElementById('movil'), { childList: true, subtree: true, characterData: true });
+          mira();
+          await zaAbre(b.id); zaToque(zaW(b.id).querySelector('[data-a="dzthecha"]'));
+          C.corte.demora = 0;
+          await hasta(async () => !!(await M._in.idbGet('tareas', b.id)).hecha && !M.movil._ST.guardando, 20000, 'la segunda, hecha');
+          await espera(500); mo.disconnect(); mo = null;
+          igual([vuelve, sube, cHoy()], [0, 0, c0 - 2], 'la primera volvió a Hoy, o su cifra subió, antes de releerlo');
+          // una publicación cancelada en otro aparato, con Hoy sin releer: «Fecha» no abre su hoja y lo dice
+          const rec = await M._in.idbGet('boards', key); rec.slots.find(x => x.id === 'r2').estado = { v: 'cancelado', at: new Date().toISOString() }; await M._in.idbPut('boards', key, rec);
+          ok(zaW(key + '|r2'), 'la publicación de hoy no está en Hoy');
+          sinAviso(); await zaAbre(key + '|r2'); zaToque(zaW(key + '|r2').querySelector('[data-a="dzpubfecha"]')); await espera(400);
+          igual([!!W.document.querySelector('#movil .hoja.on'), avisoCara()], [false, 'Ya está cancelada.'], 'una cancelada abrió su hoja o no lo dijo');
+          await hasta(() => !zaW(key + '|r2'), 8000, 'Hoy no se releyó');
+          // «Eliminar» de una tarea que ya no está: lo dice y Hoy se relee
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          const valor0 = M.personal.valor; M.personal.valor = async id => (id === c.id ? null : valor0(id));
+          try {
+            await zaAbre(c.id); zaToque(zaW(c.id).querySelector('[data-a="dzelim"]')); await espera(400);
+            igual(avisoCara(), 'Ya no está: se quitó en otro aparato.', 'una tarea que ya no está no lo dijo');
+            ok(zaW(c.id) && zaDx(c.id) === 0 && !zaW(c.id).classList.contains('dz-sale') && zaW(c.id).offsetHeight > 40, 'su fila no se cerró o se quedó sin poder tocarse');
+          } finally { M.personal.valor = valor0; }
+        } finally { if (mo) mo.disconnect(); C.corte.demora = 0; await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('ZB8', 'Lo ya aplicado que no sale de Hoy se ve como quedó hasta releerlo (D-507, segunda ronda): una sesión movida a otro día no vuelve a su hora de antes mientras Hoy se lee otra vez; el aviso con «Deshacer» llega sin esperar a esa lectura; y «Deshacer» de una tarea eliminada la devuelve a Hoy', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      await taSes('ss-zb8a', { txt: 'Sesión ZB8', fecha: '2026-11-04', hora: '17:00', clientes: [CLIENTE], clase: 'foto' });
+      const t = await M.personal.tarea({ txt: 'Tarea ZB8', fecha: '2026-11-04' });
+      await M.personal._p.cargarTK();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        const lr0 = M.web.leerRespuestas; let mo = null;
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          M.web.leerRespuestas = async (...a) => { await espera(2500); return lr0 ? lr0.apply(M.web, a) : null; };   // a slow read of Hoy (its web)
+          // la sesión, a otro día: aplicada, su fila ya no vuelve a «17:00» sin día mientras Hoy se lee otra vez
+          await zaAbre('ss-zb8a'); zaToque(zaW('ss-zb8a').querySelector('[data-a="dzsesfecha"]')); let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+          zaToque(h.querySelector('[data-dia="2026-11-06"]')); h = W.document.querySelector('#movil .hoja');
+          let vieja = 0; const fs = () => W.document.querySelector('#movil button.fila[data-id="ss-zb8a"]');
+          zaToque(h.querySelector('[data-a2="guardar"]'));
+          await hasta(() => !zbOps().some(o => o.slot === 'ss-zb8a'), 15000, 'la sesión, aplicada');
+          const mira = () => { const f = fs(); if (f && !/6 nov/.test(mvTxt(f))) vieja++; };
+          mira(); mo = new W.MutationObserver(mira); mo.observe(W.document.getElementById('movil'), { childList: true, subtree: true, characterData: true });
+          await hasta(async () => (await M._in.idbGet('tareas', 'ss-zb8a')).fecha === '2026-11-06', 15000, 'su fecha nueva');
+          await espera(3200); mo.disconnect(); mo = null;
+          igual(vieja, 0, 'aplicada, la sesión volvió a su hora de antes mientras Hoy se leía otra vez');
+          // el aviso con «Deshacer» no espera a esa lectura
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          await zaAbre(t.id); const t0 = Date.now(); zaToque(zaW(t.id).querySelector('[data-a="dzelim"]'));
+          const d = await hasta(() => /Tarea eliminada/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su aviso con «Deshacer»');
+          ok(Date.now() - t0 < 2300, 'el aviso con «Deshacer» esperó a releer Hoy: ' + (Date.now() - t0) + ' ms');
+          // «Deshacer»: la tarea vuelve a Hoy
+          d.click();
+          await hasta(async () => !(await zbFuera(t.id)), 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(t.id), 12000, 'la devuelta, otra vez en Hoy');
+        } finally { if (mo) mo.disconnect(); M.web.leerRespuestas = lr0; await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
   });
 
   window.pasarBateria = pasar;

@@ -894,6 +894,9 @@
 #movil .mv-dzw:has(>.fila:is(.mk-hoy,.mk-man,.mk-pasado))::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--chg);z-index:2;pointer-events:none}
 #movil .mv-dzw:has(>.fila.mk-pasado)::after{background:var(--red)}
 #movil .mv-dzw>.fila:is(.mk-hoy,.mk-man,.mk-pasado){box-shadow:none}
+/* a delivery gone past on its client's page, the same (D-509): its red bar stays still while it slides */
+#movil .mv-dzw:has(>.tarea.mv-enr.mk-pasado)::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--red);z-index:2;pointer-events:none}
+#movil .mv-dzw>.tarea.mv-enr.mk-pasado{box-shadow:none}
 #movil .mv-dzw>.fila:is(.mk-hoy,.mk-man):active{box-shadow:inset 0 0 0 1px var(--chg)}
 #movil .mv-dzw>.fila.mk-pasado:active{box-shadow:inset 0 0 0 1px var(--red)}
 #movil .mv-dzw.dz-on>.fila:is(.mk-hoy,.mk-man,.mk-pasado):active{box-shadow:none}
@@ -1168,6 +1171,9 @@
     const n0 = ++HOY_N;   // numbered (D-507): an older read never replaces a newer one that already finished
     try {
       leerFallos();   // lo que dijo Zernio (D-472): si trae algo, el núcleo avisa (mesa-avisos) y Hoy se pinta otra vez
+      // the invoices and the agreements read first (D-509): in Safari Hoy was drawn between reading the invoices and the agreements, without
+      // its «Renegociar el acuerdo», and nothing drew it again
+      try { await X().cob.leer(); } catch (e) { /* its invoices say they failed */ }
       const a0 = AVT, R = await M.personal.datos({ modo: 'semana', desp: 0, avTareas: a0 });
       await cargarMinis(R.items.filter(x => x.tipo === 'post').map(x => x.s.photos && x.s.photos[0]));
       try { if (M.web && M.web.leerRespuestas) await M.web.leerRespuestas(); } catch (e) { /* sin web: sin «ha contestado» */ }
@@ -2722,7 +2728,7 @@
     h.addEventListener('click', async e => {
       if (!h.isConnected || !h.classList.contains('on')) return; if (e.target.closest('[data-cb-a]')) return cerrarHojas();
       const av = e.target.closest('[data-cb-av]'); if (av && !av.disabled) { const c = AV_CTX.get(av.dataset.cbAv); if (c) hojaAviso(c, { alCerrar: () => setTimeout(() => { if (!capas.querySelector('.hoja.on:not([data-permanente])')) C.cobros({ dataset: { c: cid } }); }, 0) }); return; }   // D-475
-      const cf = e.target.closest('[data-cb-f]'); if (cf) { if (cf.disabled) return; const r = C0.get(cf.dataset.cbF); cerrarHojas(true); if (!r) return aviso(ERR['no existe']); return cobVenceHoja(r, null); }   // its due day (D-509)
+      const cf = e.target.closest('[data-cb-f]'); if (cf) { if (cf.disabled) return; const r = C0.get(cf.dataset.cbF); cerrarHojas(true); if (!r) return aviso(ERR['no existe']); return cobVenceHoja(r, sigueAqui()); }   // its due day (D-509)
       const m = e.target.closest('[data-cb]'); if (!m || m.disabled) return; const f = l.find(x => x.id === m.dataset.cb); if (!f) return;
       cerrarHojas(true); cobMarcar(f, nombre);
     });
@@ -2755,10 +2761,10 @@
   // Each «Fecha» reads first what the core has now (the «visto» of its operation, D-503: never a sheet over an old value) and opens one
   // sheet without hours, the calendar of «Fecha y hora» with the name of the Mac's field; what is chosen goes as its operation. «Eliminar»
   // of a delivery and «Hecho» of an agreement or a campaign's deliverable leave with «Deshacer», as a task's (D-388)
-  function hojaDia(o) {   // o: {titulo, ex, dia, sinFecha (its «Sin fecha»), mal(d) (the core's rule, said before closing), alGuardar(d)}
+  function hojaDia(o) {   // o: {titulo, voz (its name for VoiceOver), ex, dia, sinFecha (its «Sin fecha»), mal(d) (the core's rule, said before closing), alGuardar(d)}
     let dia = o.dia || '', mes = (o.dia || hoy()).slice(0, 7);
     const pinta = () => `<h2>${esc(o.titulo)}</h2><p class="ex">${esc(o.ex)}</p>${calendarioHTML(dia, mes, null, o.sinFecha ? { pie: `<button type="button" class="lnk" data-a2="sinfecha"${o.dia ? '' : ' disabled'}>Sin fecha</button>` } : {})}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="guardar">Guardar</button></div></div>`;
-    const h = hoja(pinta(), { etiqueta: o.titulo });
+    const h = hoja(pinta(), { etiqueta: o.voz || o.titulo });
     const repinta = () => { const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; };
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return;
       const d = e.target.closest('[data-dia]'); if (d && !d.disabled) { dia = d.dataset.dia; return repinta(); }
@@ -2774,6 +2780,8 @@
     });
     return h;
   }
+  // from another sheet (D-509, review): while reading, the screen must stay the one it was opened on, with no other sheet open
+  const sigueAqui = () => { const h0 = location.hash; return () => location.hash === h0 && !capas.querySelector('.hoja.on:not([data-permanente])'); };
   // what the core has of it now, read before opening (its operation's «visto»); gone or unread, said and nothing opens
   async function dzLee(slot, campo, sigue) {
     const r = await MV().valor({ slot, campo }).catch(() => ({ error: 'no se pudo leer' }));
@@ -2784,17 +2792,22 @@
   }
   // a delivery: «Fecha» (its deadline, «Fecha límite» on the Mac) and «Eliminar» (its tombstone, as «Borrar entrega»), with «Deshacer»
   // from Hoy, or from its client's page (whose rows don't carry their client: the page's)
+  const deQuien = (que, nombre) => `${que}\u00a0· ${String(nombre).replace(/ /g, '\u00a0')}`;   // «<what> · <client>», the client in one piece
   const entDe = id => { const h = hoyR('entrega', id); if (h) return h; const v = L.cli, x = v && !v.falta ? [...v.pendientes, ...v.entregadas.flatMap(g => g.l)].find(y => y.id === id) : null; return x ? { ...x, cliente: v.client } : null; };
   async function entFechaHoja(r, sigue) {
     const v = await dzLee(r.id, 'entFecha', sigue); if (!v) return;
     const nombre = nombreCli(r.cliente), que = r.que || 'Entrega';
-    hojaDia({ titulo: 'Fecha límite', ex: `${que} · ${nombre}`, dia: v.fecha, alGuardar: d => guardar({ slot: r.id, campo: 'entFecha', valor: { fecha: d }, visto: { fecha: v.fecha }, nombre, etq: que }) });
+    hojaDia({ titulo: 'Fecha límite', voz: 'Fecha límite de la entrega', ex: deQuien(que, nombre), dia: v.fecha, alGuardar: d => guardar({ slot: r.id, campo: 'entFecha', valor: { fecha: d }, visto: { fecha: v.fecha }, nombre, etq: que }) });
   }
-  async function entEliminar(r, w) {
+  async function entEliminar(r0, w) {
+    // its record as the core has it now (review: what was drawn may be older), for its «Deshacer»; gone already, said and read again
+    if (w) { if (w.classList.contains('dz-sale')) return; w.classList.add('dz-sale'); }   // already leaving: a second tap does nothing
+    let r = null; try { await X().ent.leer(true); const x = X().ent.get(r0.id); r = x && !x.borrado ? x : null; } catch (e) { r = null; }
+    if (!r) { if (w) w.classList.remove('dz-sale'); dzCerrar(true); aviso(ERR['no existe']); return releer(); }
     const nombre = nombreCli(r.cliente), que = r.que || 'Entrega', rec = { id: r.id, cliente: r.cliente, fecha: r.fecha, que: r.que || '', cuanto: r.cuanto || '', enlace: r.enlace || '', entregada: r.entregada || '' };
     if (w) await dzSalir(w);
     if (await guardar({ slot: r.id, campo: 'entEliminar', valor: {}, visto: { existe: true }, nombre, etq: que }, { estricto: true }))
-      aviso('Entrega eliminada.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false }, nombre, etq: que }) });
+      aviso('Eliminada · ' + que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false }, nombre, etq: que }) });
   }
   C.dzentfecha = b => dzAbre(b, async sigue => { const r = entDe(b.dataset.id); if (!r) { if (sigue()) aviso(ERR['no existe']); return releer(); } return entFechaHoja(r, sigue); });
   C.dzentelim = b => { const r = entDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); } return entEliminar(r, w); };
@@ -2805,37 +2818,39 @@
     const est = e === 'entregada' ? 'entregada el ' + corto(r.entregada) : e === 'pasada' ? 'sin entregar · ' + corto(r.fecha) : 'antes del ' + corto(r.fecha);
     const h = hoja(`<h2>${esc(que)}</h2><p class="ex">${esc([nombreCli(r.cliente), r.cuanto, est].filter(Boolean).join(' · '))}</p><p class="ex" style="margin:12px 0 0">Lo demás de la entrega (qué, cuánto, su enlace), en el escritorio.</p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-en="elim"${off ? ' disabled' : ''}>Eliminar</button><button type="button" class="btn pri" data-en="fecha"${off ? ' disabled' : ''}>Cambiar fecha</button></div></div>`, { etiqueta: 'Entrega' });
     h.addEventListener('click', ev => { if (!h.isConnected || !h.classList.contains('on')) return; const t = ev.target.closest('[data-en]'); if (!t || t.disabled) return;
-      cerrarHojas(true); if (t.dataset.en === 'fecha') return entFechaHoja(r, null); return entEliminar(r, dzDe('ent:' + r.id)); });
+      cerrarHojas(true); if (t.dataset.en === 'fecha') return entFechaHoja(r, sigueAqui()); return entEliminar(r, dzDe('ent:' + r.id)); });
   };
   // an invoice: «Fecha», its due day («Vence»): never before it was issued, the core's rule (the Mac's too)
   async function cobVenceHoja(r, sigue) {
     const v = await dzLee(r.id, 'cobVence', sigue); if (!v) return;
     const C0 = X().cob, nombre = nombreCli(r.cliente), nf = r.factura ? 'Factura ' + r.factura : C0.nombre(r, hoy());
-    hojaDia({ titulo: 'Vence', ex: `${nf} · ${nombre}`, dia: v.vence, mal: d => C0.venceMal(C0.get(r.id) || r, d), alGuardar: d => guardar({ slot: r.id, campo: 'cobVence', valor: { vence: d }, visto: { vence: v.vence }, nombre, etq: nf }) });
+    hojaDia({ titulo: 'Vence', voz: 'Fecha en que vence la factura', ex: deQuien(nf, nombre), dia: v.vence, mal: d => C0.venceMal(C0.get(r.id) || r, d), alGuardar: d => guardar({ slot: r.id, campo: 'cobVence', valor: { vence: d }, visto: { vence: v.vence }, nombre, etq: nf }) });
   }
   C.dzcobvence = b => dzAbre(b, async sigue => { const r = hoyR('cobro', b.dataset.id) || X().cob.get(b.dataset.id); if (!r) { if (sigue()) aviso(ERR['no existe']); return releer(); } return cobVenceHoja(r, sigue); });
   // an agreement: «Fecha» («Renegociar el», with «Sin fecha») and «Hecho» (renegotiated: its date goes), with «Deshacer»
   async function acuFechaHoja(id, cli, sigue) {
     const v = await dzLee(id, 'acuRenegociar', sigue); if (!v) return;
     const nombre = nombreCli(cli);
-    hojaDia({ titulo: 'Renegociar el', ex: 'Acuerdo de ' + nombre, dia: v.renegociar, sinFecha: true, alGuardar: d => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: d }, visto: { renegociar: v.renegociar }, nombre, etq: 'Acuerdo' }) });
+    hojaDia({ titulo: 'Renegociar el', voz: 'Fecha para renegociar el acuerdo', ex: 'Acuerdo de ' + nombre, dia: v.renegociar, sinFecha: true, alGuardar: d => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: d }, visto: { renegociar: v.renegociar }, nombre, etq: 'Acuerdo' }) });
   }
-  async function acuHecho(id, cli, antes, w) {
-    const nombre = nombreCli(cli);
+  async function acuHecho(id, cli, w, sigue) {
+    const v = await dzLee(id, 'acuRenegociar', sigue); if (!v) return;   // its date as the core has it now (review: never the one drawn)
+    if (!v.renegociar) { dzCerrar(true); return releer(); }   // done already (another device): nothing to undo
+    const nombre = nombreCli(cli), antes = v.renegociar;
     if (w) await dzSalir(w);
     if (await guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: antes }, nombre, etq: 'Acuerdo' }, { estricto: true }))
-      aviso(`Acuerdo de ${nombre}: renegociado.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: antes }, visto: { renegociar: '' }, nombre, etq: 'Acuerdo' }) });
+      aviso(`Renegociado · Acuerdo de ${nombre}`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: antes }, visto: { renegociar: '' }, nombre, etq: 'Acuerdo' }) });
   }
   const acuDeHoy = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === 'acuerdo' && y.a && y.a.id === id); return x ? x.a : null; };
   C.dzacufecha = b => dzAbre(b, sigue => acuFechaHoja(b.dataset.id, b.dataset.c, sigue));
-  C.dzacuhecho = b => { const a = acuDeHoy(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!a || !a.renegociar) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); } return acuHecho(b.dataset.id, b.dataset.c, a.renegociar, w); };
+  C.dzacuhecho = b => { const w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; return dzAbre(b, sigue => acuHecho(b.dataset.id, b.dataset.c, w, sigue)); };
   // tapped without sliding: its sheet with the same buttons (D-509); the rest of the agreement, on the desktop
   C.acuerdo = b => {
     const a = acuDeHoy(b.dataset.id); if (!a) return aviso('Los acuerdos se cambian en el escritorio.');
-    const x = L.hoy.items.find(y => y.tipo === 'acuerdo' && y.a === a), cu = M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(x) : corto(a.renegociar), nombre = nombreCli(b.dataset.c), off = sinRed();
+    const x = L.hoy.items.find(y => y.tipo === 'acuerdo' && y.a === a), rel = M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(x).split(' · ')[0] : '', cu = [rel, corto(a.renegociar)].filter(Boolean).join(' · '), nombre = nombreCli(b.dataset.c), off = sinRed() || !!enCurso(null, b.dataset.id, 'acuRenegociar');   // its date being saved: off, as its row (review)
     const h = hoja(`<h2>Renegociar el acuerdo</h2><p class="ex">${esc(nombre)} · ${esc(cu)}</p><p class="ex" style="margin:12px 0 0">Lo demás del acuerdo (importe, duración, «Termina en»), en el escritorio.</p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-ac="fecha"${off ? ' disabled' : ''}>Cambiar fecha</button><button type="button" class="btn pri" data-ac="hecho"${off ? ' disabled' : ''}>Ya está hecho</button></div></div>`, { etiqueta: 'Renegociar el acuerdo' });
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const t = e.target.closest('[data-ac]'); if (!t || t.disabled) return;
-      cerrarHojas(true); if (t.dataset.ac === 'fecha') return acuFechaHoja(b.dataset.id, b.dataset.c, null); return acuHecho(b.dataset.id, b.dataset.c, a.renegociar, null); });
+      cerrarHojas(true); const sigue = sigueAqui(); if (t.dataset.ac === 'fecha') return acuFechaHoja(b.dataset.id, b.dataset.c, sigue); return acuHecho(b.dataset.id, b.dataset.c, dzDe('acu:' + b.dataset.id), sigue); });
   };
   // a campaign's deliverable gone past without being done (D-509): «Hecho», its page's operation (campEnt, D-394), with «Deshacer»
   C.dzcenthecho = async b => {

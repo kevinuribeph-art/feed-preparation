@@ -6849,7 +6849,7 @@ ${TK_FUENTES}
   function cobLeer(otra) {
     if (otra) cobOtra = true;
     if (cobLee) return cobLee;
-    if (COB && !cobOtra && !cobMal && !acuMal) return Promise.resolve(COB);   // the agreements unread: read again too (revisión del lote B)
+    if (COB && ACU && !cobOtra && !cobMal && !acuMal) return Promise.resolve(COB);   // the agreements unread (or never read: D-509): read again too (revisión del lote B)
     const p = cobLee = (async () => {
       try {
         for (;;) {

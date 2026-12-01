@@ -869,7 +869,7 @@
 #movil .mv-clq{display:block;margin-top:10px;font-size:14px;color:var(--mute)}#movil .mv-clq b{color:var(--ink);font-weight:600}
 #movil .mv-cbf{display:grid;gap:2px;margin-top:10px;padding:14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .mv-cbf .t1{font-size:16px;color:var(--ink)}#movil .mv-cbf .t2{font-size:14px;color:var(--mute)}#movil .mv-cbf .roja{color:var(--red)}#movil .mv-cbf .acc{color:var(--acc-ink)}
-#movil .hoja .lnk.mv-cbm{padding:0;font-weight:600}#movil .mv-cbm{justify-self:start;min-height:var(--tap);margin-bottom:-8px;color:var(--acc-ink);font-size:15px;font-weight:600}#movil .mv-cbm:disabled{color:var(--mute)}
+#movil .hoja .lnk.mv-cbm{padding:0;font-weight:600}#movil .mv-cbl{display:flex;flex-wrap:wrap;column-gap:24px;justify-self:start}#movil .mv-cbm{justify-self:start;min-height:var(--tap);margin-bottom:-8px;color:var(--acc-ink);font-size:15px;font-weight:600}#movil .mv-cbm:disabled{color:var(--mute)}
 #movil .tarea.mv-enr.hecha .tt{color:var(--mute)}
 #movil .mv-enf{flex:none;align-self:center;margin:-10px -10px -10px 0;color:var(--mute)}#movil .mv-enf svg{width:18px;height:18px;display:block}
 #movil .fila.mv-fac .t2 .roja{color:var(--red);font-weight:600}#movil .fila.mv-fac .t2 .acc{color:var(--acc-ink);font-weight:600}
@@ -880,7 +880,7 @@
 #movil .mv-dzw.dz-sale{transition:height var(--d-m) var(--ease-m),opacity var(--d-m) var(--ease);pointer-events:none}
 #movil .mv-dzw.dz-mueve>.tarea,#movil .mv-dzw.dz-mueve>.mv-dza{transition:none}
 #movil .mv-dzb{flex:1 0 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font-size:13px;line-height:1.15;font-weight:600;text-align:center;overflow:hidden;touch-action:manipulation}
-#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:active,#movil .mv-dzb[aria-busy="true"]{filter:brightness(.9)}
+#movil .mv-dzb svg{width:20px;height:20px;flex:none}#movil .mv-dzb span{flex:none;width:76px;white-space:normal}#movil .mv-dzb:first-child:nth-last-child(n+3) span,#movil .mv-dzb:first-child:nth-last-child(n+3)~.mv-dzb span{width:64px}#movil .mv-dzb:active,#movil .mv-dzb[aria-busy="true"]{filter:brightness(.9)}
 #movil .mv-dzb.elim{background:var(--acc);color:var(--on-acc)}   /* «Eliminar», en terracota: el rojo, solo para lo que va tarde (D-427) */
 #movil .mv-dzb.gris{background:var(--ink-2);color:var(--on-ink)}:root[data-theme="dark"] #movil .mv-dzb.gris,#movil[data-theme="dark"] .mv-dzb.gris{background:var(--bg-3);color:var(--ink)}
 #movil .mv-dzw+.tarea::before,#movil .tarea+.mv-dzw::before,#movil .mv-dzw+.mv-dzw::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep);z-index:1;pointer-events:none}
@@ -1266,19 +1266,22 @@
   // id, como citaFuera: el reparto de los grupos es del núcleo (personal.js) y aquí no se copia. También lo ya aplicado que Hoy aún no ha
   // vuelto a leer: sin eso, entre aplicar su operación y releer, otro pintado devolvía la fila con su cifra, o con su hora o su texto de antes
   // (D-507). Se apunta al aplicarse (hoyAplicada) y se olvida cuando lo ve una lectura de Hoy que empezó después
-  let HOY_N = 0, HOY_OK = 0; const HOY_SALE = new Map(), HOY_CAMPOS = new Set(['tareaEliminar', 'citaEliminar', 'tarea', 'estado', 'entHecha', 'cobCobrada', 'fecha', 'sesInicio', 'tareaFecha', 'tareaTexto']);
-  const opK = (key, slot, campo) => `${key || ''}|${slot}|${campo}`;
-  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada };
+  // lot 3b (D-509): a delivery's deadline and eliminating it, an invoice's due day, an agreement's date to renegotiate and a campaign's
+  // deliverable done (its slot is its campaign: a deliverable is told by its «ent», opS)
+  let HOY_N = 0, HOY_OK = 0; const HOY_SALE = new Map(), HOY_CAMPOS = new Set(['tareaEliminar', 'citaEliminar', 'tarea', 'estado', 'entHecha', 'cobCobrada', 'fecha', 'sesInicio', 'tareaFecha', 'tareaTexto', 'entFecha', 'entEliminar', 'cobVence', 'acuRenegociar', 'campEnt']);
+  const opK = (key, slot, campo) => `${key || ''}|${slot}|${campo}`, opS = o => o.campo === 'campEnt' ? o.slot + '|' + ((o.valor || {}).ent || '') : o.slot;
+  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada, entEliminar: () => true, acuRenegociar: v => !v.renegociar, campEnt: v => !!v.hecho };
   const saleDeHoy = op => !!op && !!SALE_HOY[op.campo] && SALE_HOY[op.campo](op.valor || {});
   function hoyAplicada(op) {
-    const k = opK(op.key, op.slot, op.campo); HOY_SALE.delete(k);
+    const k = opK(op.key, opS(op), op.campo); HOY_SALE.delete(k);
     if (op.campo === 'tareaDevolver') HOY_SALE.delete(opK(op.key, op.slot, 'tareaEliminar'));   // its «Deshacer»
+    if (op.campo === 'entDevolver') HOY_SALE.delete(opK(op.key, op.slot, 'entEliminar'));   // D-509
     if (HOY_CAMPOS.has(op.campo)) HOY_SALE.set(k, { ...op, n: HOY_N });
   }
   // each paint of Hoy reads the queue once (DZ-5): the last live operation of each field; and a post's boards: its own and, in a colab,
   // its partner's of the same month (their two copies share an id, and the core joins them in one row, F-5)
   function hoyCtx() {
-    const m = new Map(); for (const o of opsLeer()) if (o.estado === 'nueva') m.set(opK(o.key, o.slot, o.campo), o);
+    const m = new Map(); for (const o of opsLeer()) if (o.estado === 'nueva') m.set(opK(o.key, opS(o), o.campo), o);
     const viva = (key, slot, campo) => m.get(opK(key, slot, campo)) || null, hecha = (key, slot, campo) => HOY_SALE.get(opK(key, slot, campo)) || null, op = (key, slot, campo) => viva(key, slot, campo) || hecha(key, slot, campo);
     const keys = x => { const mes = (String(x.B.key).match(/-(\d{4}-\d{2})$/) || [])[1]; return [...new Set([x.B.key, ...(mes ? (x.clientes || []).map(c => c + '-' + mes) : [])])]; };
     // a post's date and state being saved (viva) or applied and not yet read again (gira false: already saved, without its ring)
@@ -1289,8 +1292,10 @@
     if (x.tipo === 'sesion') return saleDeHoy(V.op(null, x.k.id, 'citaEliminar'));
     if (x.tipo === 'tarea') return saleDeHoy(V.op(null, x.k.id, 'tareaEliminar')) || saleDeHoy(V.op(null, x.k.id, 'tarea'));
     if (x.tipo === 'post') return V.keys(x).some(k => saleDeHoy(V.op(k, x.s.id, 'estado')));
-    if (x.tipo === 'entrega') return saleDeHoy(V.op(null, x.r.id, 'entHecha'));   // D-505
+    if (x.tipo === 'entrega') return saleDeHoy(V.op(null, x.r.id, 'entHecha')) || saleDeHoy(V.op(null, x.r.id, 'entEliminar'));   // D-505, D-509
     if (x.tipo === 'cobro') return saleDeHoy(V.op(null, x.r.id, 'cobCobrada'));
+    if (x.tipo === 'acuerdo') return !!x.a.id && saleDeHoy(V.op(null, x.a.id, 'acuRenegociar'));   // «Hecho» (D-509)
+    if (x.tipo === 'centrega') return saleDeHoy(V.op(null, x.c.id + '|' + x.e.id, 'campEnt'));
     return false;
   }
   const hoyK = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.k && y.k.id === id); return x ? x.k : null; };   // a task or a session of Hoy, its record
@@ -1299,26 +1304,48 @@
     V = V || hoyCtx();
     const quien = x.clientes.map(nombreCli).join(x.tipo === 'sesion' ? ' · ' : ' × '), cls = mkFila(x);
     if (x.tipo === 'entrega') {   // una entrega pasada sin entregar (D-290): su mes, para mirarla
-      const r = x.r;
-      const f = fila({ cls, a: `data-ir="cli/${esc(r.cliente)}"`, izq: icoFila('paquete', true), t1: esc(r.que || 'Entrega sin título'), t2: `${esc(quien)} · <span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` });   // su página (D-312)
-      return dzEnv('ent:' + r.id, f, dzB('dzenthecha', 'gris', 'check', 'Hecha', r.que || 'Entrega', `data-id="${esc(r.id)}"`), true);   // «Hecha», its box's (D-505)
+      const r = x.r, que = r.que || 'Entrega sin título';
+      // its new deadline being saved (with its ring, it doesn't slide, D-503) or saved and not yet read again: already the new one, with
+      // its state of then from the core (D-509)
+      const fv = V.viva(null, r.id, 'entFecha'), fo = fv || V.hecha(null, r.id, 'entFecha'), fe = fo ? (fo.valor || {}).fecha || r.fecha : r.fecha;
+      const pas = !fo || X().ent.estado({ ...r, fecha: fe }, hoy()) === 'pasada';
+      const f = fila({ cls: pas ? cls : '', a: `data-ir="cli/${esc(r.cliente)}"`, izq: icoFila('paquete', pas), t1: esc(que), t2: `${esc(quien)} · ${pas ? `<span class="roja">sin entregar · ${esc(corto(fe))}</span>` : `antes del ${esc(corto(fe))}`}`, gira: !!fv });   // su página (D-312)
+      if (fv) return f;
+      const b = (a, c, i, t) => dzB(a, c, i, t, que, `data-id="${esc(r.id)}"`);
+      return dzEnv('ent:' + r.id, f, b('dzentfecha', 'gris', 'cal', 'Fecha') + b('dzenthecha', 'gris', 'check', 'Hecha') + b('dzentelim', 'elim', 'basura', 'Eliminar'), true);   // «Fecha» · «Hecha» (its box's, D-505) · «Eliminar» (D-509)
     }
     if (x.tipo === 'centrega') {   // un entregable de una campaña (D-392): vencido sin hacer, o esperando al cliente; abre su campaña (D-394)
       const apr = x.e.estado === 'aprobar', pas = x.cat === 'pasado';
-      return fila({ cls, a: `data-ir="cmp/${esc(x.c.id)}"`, izq: icoFila('bandera', pas && !apr), t1: esc(x.e.nombre || 'Entregable'), t2: `${esc(x.c.nombre || 'Campaña')}${quien ? ' · ' + esc(quien) : ''} · ${apr ? '<span class="acc">por aprobar</span>' : pas ? `<span class="roja">sin hacer · ${esc(corto(x.dia))}</span>` : esc(corto(x.dia))}` });
+      const f = fila({ cls, a: `data-ir="cmp/${esc(x.c.id)}"`, izq: icoFila('bandera', pas && !apr), t1: esc(x.e.nombre || 'Entregable'), t2: `${esc(x.c.nombre || 'Campaña')}${quien ? ' · ' + esc(quien) : ''} · ${apr ? '<span class="acc">por aprobar</span>' : pas ? `<span class="roja">sin hacer · ${esc(corto(x.dia))}</span>` : esc(corto(x.dia))}` });
+      // gone past without being done, «Hecho» (D-509): the operation of its page (campEnt, D-394), with «Deshacer»; one waiting for the
+      // client doesn't slide
+      return pas && !apr ? dzEnv(`cent:${x.c.id}:${x.e.id}`, f, dzB('dzcenthecho', 'gris', 'check', 'Hecho', x.e.nombre || 'Entregable', `data-c="${esc(x.c.id)}" data-id="${esc(x.e.id)}"`), true) : f;
     }
     if (x.tipo === 'informe') {   // el «Cómo fue» del mes pasado (D-362): lo dice el núcleo; lo carga Claude, no se abre nada
       const mt = (M.personal._p && M.personal._p.MESL ? M.personal._p.MESL : [])[+x.mes.slice(5, 7) - 1] || x.mes;
       return `<div class="fila inf">${icoFila('grafica')}<span class="tx"><span class="t1">Falta el «Cómo fue» de ${esc(mt)}</span><span class="t2">${esc(x.clientes.map(nombreCli).join(' · '))}</span></span></div>`;
     }
-    if (x.tipo === 'acuerdo') {   // renegociar (D-288): lo dice el núcleo (personal.js); se abre en el escritorio, como una factura
-      const pas = x.cat === 'pasado', cu = M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(x) : corto(x.dia);
-      return fila({ cls, a: `data-a="cobro"`, izq: icoFila('reloj', pas), t1: 'Renegociar el acuerdo', t2: `${esc(quien)} · ${pas ? `<span class="roja">${esc(cu)}</span>` : esc(cu)}` });
+    if (x.tipo === 'acuerdo') {   // renegociar (D-288): lo dice el núcleo (personal.js); tocarlo abre su hoja y se desliza (D-509)
+      // its new date being saved (with its ring, it doesn't slide) or saved and not yet read again: already the new one, unmarked until
+      // Hoy is read again (as a post, D-507)
+      const id = x.a.id || '', rv = id ? V.viva(null, id, 'acuRenegociar') : null, ro = rv || (id ? V.hecha(null, id, 'acuRenegociar') : null), nd = ro ? (ro.valor || {}).renegociar || '' : '';
+      const acC = y => M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(y) : corto(y.dia);
+      const pas = !ro && x.cat === 'pasado', cu = ro ? acC({ ...x, a: { ...x.a, renegociar: nd }, dia: nd, n: X().cob.difDias(hoy(), nd) }) : acC(x);
+      const f = fila({ cls: ro ? '' : cls, a: `data-a="acuerdo" data-id="${esc(id)}" data-c="${esc(x.c.id)}"`, izq: icoFila('reloj', pas), t1: 'Renegociar el acuerdo', t2: `${esc(quien)} · ${pas ? `<span class="roja">${esc(cu)}</span>` : esc(cu)}`, gira: !!rv });
+      if (rv || !id) return f;
+      const b = (a, c, i, t) => dzB(a, c, i, t, 'Renegociar el acuerdo de ' + quien, `data-id="${esc(id)}" data-c="${esc(x.c.id)}"`);
+      return dzEnv('acu:' + id, f, b('dzacufecha', 'gris', 'cal', 'Fecha') + b('dzacuhecho', 'gris', 'check', 'Hecho'), true);   // «Fecha» · «Hecho» (D-509)
     }
     if (x.tipo === 'cobro') {
       const C = X().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombre(r).toLowerCase();
-      const f = fila({ cls, a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', true), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · <span class="roja">${esc(x.dias === 1 ? 'retrasada 1 día' : `retrasada ${x.dias} días`)}</span>` });
-      return r.id && !r.virtual ? dzEnv('cob:' + r.id, f, dzB('dzcobrado', 'gris', 'check', 'Cobrado', nf, `data-id="${esc(r.id)}"`), true) : f;   // «Cobrado», its sheet's «Marcar cobrada» (D-505)
+      // its new due day being saved (with its ring, it doesn't slide) or saved and not yet read again: already the new one, with its state
+      // of then from the core (D-509)
+      const vv = V.viva(null, r.id, 'cobVence'), vo = vv || V.hecha(null, r.id, 'cobVence'), e = vo ? C.estado({ ...r, vence: (vo.valor || {}).vence || r.vence }, hoy()) : { k: 'retrasada', dias: x.dias };
+      const ret = e.k === 'retrasada', t2 = ret ? `<span class="roja">${esc(e.dias === 1 ? 'retrasada 1 día' : `retrasada ${e.dias} días`)}</span>` : esc('vence el ' + corto((vo.valor || {}).vence));
+      const f = fila({ cls: ret ? cls : '', a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', ret), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · ${t2}`, gira: !!vv });
+      if (vv || !r.id || r.virtual) return f;
+      const b = (a, c, i, t) => dzB(a, c, i, t, nf, `data-id="${esc(r.id)}"`);
+      return dzEnv('cob:' + r.id, f, b('dzcobvence', 'gris', 'cal', 'Fecha') + b('dzcobrado', 'gris', 'check', 'Cobrado'), true);   // «Fecha» (D-509) · «Cobrado», its sheet's «Marcar cobrada» (D-505)
     }
     if (x.tipo === 'tarea' || x.tipo === 'sesion') {
       const ses = x.tipo === 'sesion', k = x.k;
@@ -1482,17 +1509,21 @@
     if (!v || v.client !== RUTA.a) return top(volverMes()) + `<main class="main" id="contenido">${L.error.cli ? mal(L.error.cli) : '<div class="lugar">Abriendo el cliente…</div>'}</main>` + tabs('clientes');
     // each delivery with its box, as a task (D-426): marked, it stays a moment and goes to its month's «Entregadas», with «Deshacer»;
     // its link still opens outside (its icon, not «›»)
-    const ent = r => { const pe = enCurso(null, r.id, 'entHecha'), on = pe ? !!pe.valor.entregada : r.estado === 'entregada', que = r.que || 'Entrega sin título';
+    // it slides too (D-509): «Fecha» (its deadline) · «Eliminar»; tapping its text opens its sheet with the same, and its link opens from
+    // its icon. Its new deadline being saved: already the new one, with its ring and without sliding (D-503); one being eliminated, out
+    const ent = r0 => { const fo = enCurso(null, r0.id, 'entFecha'), r = fo ? { ...r0, fecha: (fo.valor || {}).fecha || r0.fecha, estado: X().ent.estado({ ...r0, fecha: (fo.valor || {}).fecha || r0.fecha }, v.hoy) } : r0;
+      const pe = enCurso(null, r.id, 'entHecha'), on = pe ? !!pe.valor.entregada : r.estado === 'entregada', que = r.que || 'Entrega sin título';
       const t2 = [r.cuanto ? esc(r.cuanto) : '', on ? `entregada el ${esc(corto((pe && pe.valor.entregada) || r.entregada))}` : r.estado === 'pasada' ? `<span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` : `antes del ${esc(corto(r.fecha))}`].filter(Boolean).join(' · ');
-      return `<div class="tarea mv-enr${on ? ' hecha' : ''}${!on && r.estado === 'pasada' ? ' mk-pasado' : ''}"><button type="button" class="casilla" data-a="enthecha" data-id="${esc(r.id)}" role="checkbox" aria-checked="${on}" aria-label="${esc((on ? 'Entregada: ' : 'Marcar como entregada: ') + que)}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><span class="tx"${r.enlace ? ` data-a="enlace" data-u="${esc(r.enlace)}" role="button" tabindex="0"` : ''}><span class="tt">${esc(que)}${pe ? ' ' + GIRA : ''}</span><span class="tm">${t2}</span></span>${r.enlace ? `<button type="button" class="ib mv-enf" data-a="enlace" data-u="${esc(r.enlace)}" aria-label="${esc('Abrir el enlace: ' + que)}">${ic('fuera')}</button>` : ''}</div>`; };
+      const f = `<div class="tarea mv-enr${on ? ' hecha' : ''}${!on && r.estado === 'pasada' ? ' mk-pasado' : ''}"><button type="button" class="casilla" data-a="enthecha" data-id="${esc(r.id)}" role="checkbox" aria-checked="${on}" aria-label="${esc((on ? 'Entregada: ' : 'Marcar como entregada: ') + que)}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><span class="tx" data-a="enthoja" data-id="${esc(r.id)}" role="button" tabindex="0"><span class="tt">${esc(que)}${pe || fo ? ' ' + GIRA : ''}</span><span class="tm">${t2}</span></span>${r.enlace ? `<button type="button" class="ib mv-enf" data-a="enlace" data-u="${esc(r.enlace)}" aria-label="${esc('Abrir el enlace: ' + que)}">${ic('fuera')}</button>` : ''}</div>`; return pe || fo ? f : dzEnv('ent:' + r.id, f, dzB('dzentfecha', 'gris', 'cal', 'Fecha', que, `data-id="${esc(r.id)}"`) + dzB('dzentelim', 'elim', 'basura', 'Eliminar', que, `data-id="${esc(r.id)}"`)); };
     const ses = t => { const i = sesIni(t), f = fila({ a: `data-ir="ses/${esc(t.id)}"`, t1: esc(t.nombre), t2: esc([t.tipo, i.hora].filter(Boolean).join(' · ')), hr: i.fecha ? corto(i.fecha) : 'Sin fecha', gira: i.op }); return i.op ? f : dzSes(t.id, t.nombre, f); };   // slides too (D-501), but not while its date is being saved (D-503)
     const sec = (t, n, cuerpo) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2></div>${cuerpo}</section>`;
     const anio = m => m.slice(0, 4) === v.hoy.slice(0, 4) ? '' : ' ' + m.slice(0, 4);
     let html = top(volverMes()) + `<main class="main" id="contenido"><div class="titulo"><h1>${esc(v.nombre)}</h1><p>${esc(v.linea)}</p></div>${lineasHTML(lineasDe(v.client))}`;
-    html += sec('Entregas', v.pendientes.length, v.pendientes.length ? `<div class="lista">${v.pendientes.map(ent).join('')}</div>` : vacio('Nada pendiente', 'Las entregas se apuntan en el escritorio.'));
+    const entFuera = r => !!enCurso(null, r.id, 'entEliminar'), pend = v.pendientes.filter(r => !entFuera(r));   // being eliminated: out (D-509)
+    html += sec('Entregas', pend.length, pend.length ? `<div class="lista">${pend.map(ent).join('')}</div>` : vacio('Nada pendiente', 'Las entregas se apuntan en el escritorio.'));
     const sesP = v.sesiones.proximas.filter(t => !citaFuera(t.id));
     if (sesP.length) html += sec('Sesiones', sesP.length, `<div class="lista">${sesP.map(ses).join('')}</div>`);
-    for (const g of v.entregadas) html += sec(mesNombre(g.m) + anio(g.m), 0, `<div class="lista">${g.l.map(ent).join('')}</div>`);
+    for (const g of v.entregadas) { const l = g.l.filter(r => !entFuera(r)); if (l.length) html += sec(mesNombre(g.m) + anio(g.m), 0, `<div class="lista">${l.map(ent).join('')}</div>`); }
     return html + '</main>' + tabs('clientes');
   }
 
@@ -1893,7 +1924,7 @@
   // abajo, la página, que no se toca); al soltar, se queda abierta si pasó de la mitad o se lanzó, y si no, vuelve; llegar al final
   // no elimina: siempre hay que pulsar. Se cierra al tocar fuera (ese toque no hace nada más), al abrir otra o al desplazar la página.
   // Con una fila abierta o un gesto en curso, lo que llega de la nube espera (como con una hoja) y un repintado la deja abierta
-  const DZ = { abierta: null, gesto: false, tragar: 0, sale: 0, cierres: 0, lee: 0 }, DZ_B = 88;   // el ancho de cada botón; sale: filas saliendo; cierres: cuántas veces se cerró una fila; lee: desde cuándo lee un botón, 0 si ninguno (D-503)
+  const DZ = { abierta: null, gesto: false, tragar: 0, sale: 0, cierres: 0, lee: 0 }, DZ_B = 88, DZ_B3 = 72;   // el ancho de cada botón; sale: filas saliendo; cierres: cuántas veces se cerró una fila; lee: desde cuándo lee un botón, 0 si ninguno (D-503)
   // un botón de una fila deslizada y su envoltorio (D-500): el mismo para una tarea, una nota y una fila hecha con fila(), que lleva
   // «mv-dzf» (su línea de separación va donde la de una .fila). La clave (data-dz) es única en cada pantalla
   const dzB = (a, cls, i, t, titulo, datos) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" ${datos} aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
@@ -1911,7 +1942,7 @@
   // registro: cada lista enseña lo que su núcleo dará al releer, Tareas sin hora y la página de su cliente con ella). Mientras se guarda, su fila
   // no se desliza (como su página, que apaga el campo): sus botones abrirían la hoja con el dato de antes (D-503)
   const sesIni = k => { const o = enCurso(null, k.id, 'sesInicio'), v = (o && o.valor) || {}; return o ? { op: true, fecha: v.fecha || '', hora: 'hora' in v ? v.hora || '' : k.hora || '' } : { op: false, fecha: k.fecha || '', hora: k.hora || '' }; };
-  const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
+  const dzAncho = w => { const n = w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length; return n * (n > 2 ? DZ_B3 : DZ_B); };   // three, 72 each (D-509)
   const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); const a = w.querySelector(':scope > .mv-dza'); if (a) a.setAttribute('aria-hidden', x === 0 ? 'true' : 'false'); };
   function dzCerrar(ya) {
     const w = DZ.abierta; DZ.abierta = null; if (!w) return;
@@ -2680,15 +2711,18 @@
   C.cobros = b => {
     const cid = b.dataset.c; if (!cid) return aviso('Las facturas y los acuerdos se abren en el escritorio.');
     const C0 = X().cob, l = C0 && C0.porCobrar ? C0.porCobrar(cid) : [], off = sinRed(), uno = l.length === 1, nombre = nombreCli(cid);
-    const pe = f => !!enCurso(null, f.id, 'cobCobrada');
+    const pe = f => !!enCurso(null, f.id, 'cobCobrada') || !!enCurso(null, f.id, 'cobVence');
+    // its due day being saved (D-509): already the new one, with its state of then from the core
+    const fv = f => { const o = enCurso(null, f.id, 'cobVence'), r = o && C0.get(f.id); if (!r) return f; const ve = (o.valor || {}).vence || f.vence, e = C0.estado({ ...r, vence: ve }, hoy()); return { ...f, vence: ve, estado: e.k, estadoTxt: e.k === 'retrasada' ? `retrasada ${e.dias} ${e.dias === 1 ? 'día' : 'días'}` : e.k === 'pendiente' ? 'pendiente' : f.estadoTxt }; };
     // su aviso (D-475): de una factura que vence; se abre su hoja y, al cerrarla, vuelven sus cobros
     const avCb = f => { if (!hayAv() || !f.vence || f.estado === 'sinemitir' || M.avisos.paso(f.vence)) return ''; const ref = 'cob|' + f.id, ape = avPropioVer(ref).pend; AV_CTX.set(ref, { ref, tipo: 'cob', nombre: f.nombre + (f.factura ? ' · ' + f.factura : ''), fecha: f.vence, fechaTxt: 'vence el ' + corto(f.vence) }); return `<button type="button" class="mv-av-cb" data-cb-av="${esc(ref)}"${off || ape ? ' disabled' : ''}${ape ? ' aria-busy="true"' : ''}>${ic('campana')}<span><span class="k">Aviso · </span>${esc(avCorto(ref, 'cob'))}</span>${ape ? GIRA : ''}</button>`; };
-    const fac = f => `<div class="mv-cbf"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}${pe(f) ? ' ' + GIRA : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'pendiente' ? 'acc' : ''}">${esc(f.estadoTxt)}</span>${f.vence && f.estado !== 'sinemitir' ? ` · ${f.estado === 'retrasada' ? 'vencía' : 'vence'} el ${esc(corto(f.vence))}` : ''}</span>${avCb(f)}${uno ? '' : `<button type="button" class="lnk mv-cbm" data-cb="${esc(f.id)}"${off || pe(f) ? ' disabled' : ''}>Marcar cobrada</button>`}</div>`;
+    const fac = f0 => { const f = fv(f0); return `<div class="mv-cbf"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}${pe(f) ? ' ' + GIRA : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'pendiente' ? 'acc' : ''}">${esc(f.estadoTxt)}</span>${f.vence && f.estado !== 'sinemitir' ? ` · ${f.estado === 'retrasada' ? 'vencía' : 'vence'} el ${esc(corto(f.vence))}` : ''}</span>${avCb(f)}${f.estado === 'sinemitir' && uno ? '' : `<span class="mv-cbl">${f.estado === 'sinemitir' ? '' : `<button type="button" class="lnk mv-cbm" data-cb-f="${esc(f.id)}"${off || pe(f) ? ' disabled' : ''}>Cambiar fecha</button>`}${uno ? '' : `<button type="button" class="lnk mv-cbm" data-cb="${esc(f.id)}"${off || pe(f) ? ' disabled' : ''}>Marcar cobrada</button>`}</span>`}</div>` };
     const h = hoja(`<h2>${esc(nombre)}</h2><p class="ex">Cobros</p>${l.length ? l.map(fac).join('') : '<p class="ex">Nada por cobrar.</p>'}<p class="ex" style="margin:12px 0 0">Lo demás de los cobros (emitir, IVA, acuerdos), en el escritorio.</p>`
       + `<div class="pie"><div class="botones"${uno ? '' : ' style="grid-template-columns:1fr"'}><button type="button" class="btn sua" data-cb-a="no">Cerrar</button>${uno ? `<button type="button" class="btn pri" data-cb="${esc(l[0].id)}"${off || pe(l[0]) ? ' disabled' : ''}>Marcar cobrada</button>` : ''}</div></div>`, { etiqueta: 'Cobros de ' + nombre });
     h.addEventListener('click', async e => {
       if (!h.isConnected || !h.classList.contains('on')) return; if (e.target.closest('[data-cb-a]')) return cerrarHojas();
       const av = e.target.closest('[data-cb-av]'); if (av && !av.disabled) { const c = AV_CTX.get(av.dataset.cbAv); if (c) hojaAviso(c, { alCerrar: () => setTimeout(() => { if (!capas.querySelector('.hoja.on:not([data-permanente])')) C.cobros({ dataset: { c: cid } }); }, 0) }); return; }   // D-475
+      const cf = e.target.closest('[data-cb-f]'); if (cf) { if (cf.disabled) return; const r = C0.get(cf.dataset.cbF); cerrarHojas(true); if (!r) return aviso(ERR['no existe']); return cobVenceHoja(r, null); }   // its due day (D-509)
       const m = e.target.closest('[data-cb]'); if (!m || m.disabled) return; const f = l.find(x => x.id === m.dataset.cb); if (!f) return;
       cerrarHojas(true); cobMarcar(f, nombre);
     });
@@ -2717,6 +2751,101 @@
   async function dzHoyR(b, tipo, fn) { const r = hoyR(tipo, b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } await dzSalir(w); return fn(r); }
   C.dzenthecha = b => dzHoyR(b, 'entrega', r => entMarcar({ ...r, estado: 'pasada' }, nombreCli(r.cliente)));
   C.dzcobrado = b => dzHoyR(b, 'cobro', r => cobMarcar({ id: r.id, nombre: X().cob.nombre(r, hoy()) }, nombreCli(r.cliente)));
+  // ---------- lot 3b (D-509): a delivery's deadline and eliminating it, an invoice's due day and an agreement's date to renegotiate ----------
+  // Each «Fecha» reads first what the core has now (the «visto» of its operation, D-503: never a sheet over an old value) and opens one
+  // sheet without hours, the calendar of «Fecha y hora» with the name of the Mac's field; what is chosen goes as its operation. «Eliminar»
+  // of a delivery and «Hecho» of an agreement or a campaign's deliverable leave with «Deshacer», as a task's (D-388)
+  function hojaDia(o) {   // o: {titulo, ex, dia, sinFecha (its «Sin fecha»), mal(d) (the core's rule, said before closing), alGuardar(d)}
+    let dia = o.dia || '', mes = (o.dia || hoy()).slice(0, 7);
+    const pinta = () => `<h2>${esc(o.titulo)}</h2><p class="ex">${esc(o.ex)}</p>${calendarioHTML(dia, mes, null, o.sinFecha ? { pie: `<button type="button" class="lnk" data-a2="sinfecha"${o.dia ? '' : ' disabled'}>Sin fecha</button>` } : {})}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="guardar">Guardar</button></div></div>`;
+    const h = hoja(pinta(), { etiqueta: o.titulo });
+    const repinta = () => { const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; };
+    h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return;
+      const d = e.target.closest('[data-dia]'); if (d && !d.disabled) { dia = d.dataset.dia; return repinta(); }
+      const c = e.target.closest('[data-cal]'); if (c && !c.disabled) { mes = c.dataset.cal; return repinta(); }
+      const b = e.target.closest('[data-a2]'); if (!b || b.disabled) return;
+      if (b.dataset.a2 === 'cancelar') return cerrarHojas();
+      const v = b.dataset.a2 === 'sinfecha' ? '' : dia;
+      if (b.dataset.a2 === 'guardar' && !v) return cerrarHojas();   // nothing chosen (it had no date): nothing to save
+      if (v === (o.dia || '')) return cerrarHojas();
+      const mal = o.mal ? o.mal(v) : ''; if (mal) return aviso(errorTexto(mal), { error: true });
+      cerrarHojas(true); if (sinRed()) return aviso(NO_RED, { error: true });
+      o.alGuardar(v);
+    });
+    return h;
+  }
+  // what the core has of it now, read before opening (its operation's «visto»); gone or unread, said and nothing opens
+  async function dzLee(slot, campo, sigue) {
+    const r = await MV().valor({ slot, campo }).catch(() => ({ error: 'no se pudo leer' }));
+    if (sigue && !sigue()) return null;
+    if (!r || r.error) { aviso(errorTexto(r && r.error), { error: true }); if (r && r.error === 'no existe') releer(); return null; }
+    if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+    return r.v;
+  }
+  // a delivery: «Fecha» (its deadline, «Fecha límite» on the Mac) and «Eliminar» (its tombstone, as «Borrar entrega»), with «Deshacer»
+  // from Hoy, or from its client's page (whose rows don't carry their client: the page's)
+  const entDe = id => { const h = hoyR('entrega', id); if (h) return h; const v = L.cli, x = v && !v.falta ? [...v.pendientes, ...v.entregadas.flatMap(g => g.l)].find(y => y.id === id) : null; return x ? { ...x, cliente: v.client } : null; };
+  async function entFechaHoja(r, sigue) {
+    const v = await dzLee(r.id, 'entFecha', sigue); if (!v) return;
+    const nombre = nombreCli(r.cliente), que = r.que || 'Entrega';
+    hojaDia({ titulo: 'Fecha límite', ex: `${que} · ${nombre}`, dia: v.fecha, alGuardar: d => guardar({ slot: r.id, campo: 'entFecha', valor: { fecha: d }, visto: { fecha: v.fecha }, nombre, etq: que }) });
+  }
+  async function entEliminar(r, w) {
+    const nombre = nombreCli(r.cliente), que = r.que || 'Entrega', rec = { id: r.id, cliente: r.cliente, fecha: r.fecha, que: r.que || '', cuanto: r.cuanto || '', enlace: r.enlace || '', entregada: r.entregada || '' };
+    if (w) await dzSalir(w);
+    if (await guardar({ slot: r.id, campo: 'entEliminar', valor: {}, visto: { existe: true }, nombre, etq: que }, { estricto: true }))
+      aviso('Entrega eliminada.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false }, nombre, etq: que }) });
+  }
+  C.dzentfecha = b => dzAbre(b, async sigue => { const r = entDe(b.dataset.id); if (!r) { if (sigue()) aviso(ERR['no existe']); return releer(); } return entFechaHoja(r, sigue); });
+  C.dzentelim = b => { const r = entDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); } return entEliminar(r, w); };
+  // tapped without sliding, on its client's page: its sheet with the same buttons (D-509); the rest of it, on the desktop
+  C.enthoja = b => {
+    const r = entDe(b.dataset.id); if (!r) return;
+    const que = r.que || 'Entrega sin título', e = X().ent.estado(r, hoy()), off = sinRed() || !!enCurso(null, r.id, 'entFecha') || !!enCurso(null, r.id, 'entHecha');
+    const est = e === 'entregada' ? 'entregada el ' + corto(r.entregada) : e === 'pasada' ? 'sin entregar · ' + corto(r.fecha) : 'antes del ' + corto(r.fecha);
+    const h = hoja(`<h2>${esc(que)}</h2><p class="ex">${esc([nombreCli(r.cliente), r.cuanto, est].filter(Boolean).join(' · '))}</p><p class="ex" style="margin:12px 0 0">Lo demás de la entrega (qué, cuánto, su enlace), en el escritorio.</p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-en="elim"${off ? ' disabled' : ''}>Eliminar</button><button type="button" class="btn pri" data-en="fecha"${off ? ' disabled' : ''}>Cambiar fecha</button></div></div>`, { etiqueta: 'Entrega' });
+    h.addEventListener('click', ev => { if (!h.isConnected || !h.classList.contains('on')) return; const t = ev.target.closest('[data-en]'); if (!t || t.disabled) return;
+      cerrarHojas(true); if (t.dataset.en === 'fecha') return entFechaHoja(r, null); return entEliminar(r, dzDe('ent:' + r.id)); });
+  };
+  // an invoice: «Fecha», its due day («Vence»): never before it was issued, the core's rule (the Mac's too)
+  async function cobVenceHoja(r, sigue) {
+    const v = await dzLee(r.id, 'cobVence', sigue); if (!v) return;
+    const C0 = X().cob, nombre = nombreCli(r.cliente), nf = r.factura ? 'Factura ' + r.factura : C0.nombre(r, hoy());
+    hojaDia({ titulo: 'Vence', ex: `${nf} · ${nombre}`, dia: v.vence, mal: d => C0.venceMal(C0.get(r.id) || r, d), alGuardar: d => guardar({ slot: r.id, campo: 'cobVence', valor: { vence: d }, visto: { vence: v.vence }, nombre, etq: nf }) });
+  }
+  C.dzcobvence = b => dzAbre(b, async sigue => { const r = hoyR('cobro', b.dataset.id) || X().cob.get(b.dataset.id); if (!r) { if (sigue()) aviso(ERR['no existe']); return releer(); } return cobVenceHoja(r, sigue); });
+  // an agreement: «Fecha» («Renegociar el», with «Sin fecha») and «Hecho» (renegotiated: its date goes), with «Deshacer»
+  async function acuFechaHoja(id, cli, sigue) {
+    const v = await dzLee(id, 'acuRenegociar', sigue); if (!v) return;
+    const nombre = nombreCli(cli);
+    hojaDia({ titulo: 'Renegociar el', ex: 'Acuerdo de ' + nombre, dia: v.renegociar, sinFecha: true, alGuardar: d => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: d }, visto: { renegociar: v.renegociar }, nombre, etq: 'Acuerdo' }) });
+  }
+  async function acuHecho(id, cli, antes, w) {
+    const nombre = nombreCli(cli);
+    if (w) await dzSalir(w);
+    if (await guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: antes }, nombre, etq: 'Acuerdo' }, { estricto: true }))
+      aviso(`Acuerdo de ${nombre}: renegociado.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: antes }, visto: { renegociar: '' }, nombre, etq: 'Acuerdo' }) });
+  }
+  const acuDeHoy = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === 'acuerdo' && y.a && y.a.id === id); return x ? x.a : null; };
+  C.dzacufecha = b => dzAbre(b, sigue => acuFechaHoja(b.dataset.id, b.dataset.c, sigue));
+  C.dzacuhecho = b => { const a = acuDeHoy(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!a || !a.renegociar) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); } return acuHecho(b.dataset.id, b.dataset.c, a.renegociar, w); };
+  // tapped without sliding: its sheet with the same buttons (D-509); the rest of the agreement, on the desktop
+  C.acuerdo = b => {
+    const a = acuDeHoy(b.dataset.id); if (!a) return aviso('Los acuerdos se cambian en el escritorio.');
+    const x = L.hoy.items.find(y => y.tipo === 'acuerdo' && y.a === a), cu = M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(x) : corto(a.renegociar), nombre = nombreCli(b.dataset.c), off = sinRed();
+    const h = hoja(`<h2>Renegociar el acuerdo</h2><p class="ex">${esc(nombre)} · ${esc(cu)}</p><p class="ex" style="margin:12px 0 0">Lo demás del acuerdo (importe, duración, «Termina en»), en el escritorio.</p><div class="pie"><div class="botones"><button type="button" class="btn sua" data-ac="fecha"${off ? ' disabled' : ''}>Cambiar fecha</button><button type="button" class="btn pri" data-ac="hecho"${off ? ' disabled' : ''}>Ya está hecho</button></div></div>`, { etiqueta: 'Renegociar el acuerdo' });
+    h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const t = e.target.closest('[data-ac]'); if (!t || t.disabled) return;
+      cerrarHojas(true); if (t.dataset.ac === 'fecha') return acuFechaHoja(b.dataset.id, b.dataset.c, null); return acuHecho(b.dataset.id, b.dataset.c, a.renegociar, null); });
+  };
+  // a campaign's deliverable gone past without being done (D-509): «Hecho», its page's operation (campEnt, D-394), with «Deshacer»
+  C.dzcenthecho = async b => {
+    const w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return;
+    const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === 'centrega' && y.c.id === b.dataset.c && y.e.id === b.dataset.id); if (!x) { dzCerrar(true); return; }
+    if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    await dzSalir(w);
+    const nombre = x.c.nombre || 'Campaña', etq = x.e.nombre || 'Entregable', op = v => ({ slot: x.c.id, campo: 'campEnt', valor: { ent: x.e.id, hecho: v }, visto: { hecho: !v }, nombre, etq });
+    if (await guardar(op(true), { estricto: true })) aviso('Hecho · ' + etq, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(op(false)) });
+  };
   C.sesnom = () => { const v = L.ses; if (!v) return; hojaCampo('Nombre de la sesión', v.nombre, false, t => { const n = t.replace(/\s*\n\s*/g, ' ').trim(); if (!n) return 'Una sesión necesita un nombre.'; cerrarHojas(true); if (n !== v.nombre) guardar({ slot: v.id, campo: 'sesNombre', valor: n, visto: v.nombre, nombre: v.nombre }); return ''; }); };
   C.sested = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap); if (!a) return; hojaCampo(a.nombre, a.texto, true, t => { cerrarHojas(true); if (t !== a.texto) guardar({ slot: v.id, campo: 'sesTexto', valor: { ap: a.id, texto: t }, visto: a.texto, nombre: v.nombre, etq: a.nombre }); return ''; }); };
   C.sesclis = () => {
@@ -2780,7 +2909,6 @@
         if ((x && x.tipo === 'sesion') || (hi && (hi.tipo === 'sesion' || hi.k.tipo === 'sesion'))) return avanzar('ses/' + id);
         return verTarea(id);
       }
-      case 'cobro': return aviso('Las facturas y los acuerdos se abren en el escritorio.');
       case 'enlace': { const u = b && b.dataset.u; if (u && /^https:\/\//.test(u)) { try { window.open(u, '_blank', 'noopener'); } catch (x) { /* */ } } return; }   // el enlace de una entrega (D-290)
       case 'hmov': { const v = L.vista, l = v.historias.filter(h => !h.cancelada).sort((x, y) => String(x.fecha.dia + x.fecha.hora).localeCompare(String(y.fecha.dia + y.fecha.hora))), i = l.findIndex(h => h.id === RUTA.b) + (+b.dataset.d); if (l[i]) ir(`his/${v.key}/${l[i].id}`, 'sustituir'); return; }
       case 'cerrarhoja': if (b && b.classList.contains('velo') && bajarTeclado(b)) return; return pedirCerrar();

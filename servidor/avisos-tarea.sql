@@ -6,8 +6,10 @@
 --       para la pasada; nunca la clave secreta del proyecto, porque pg_net deja las cabeceras en claro en su cola, lección MS-8) y
 --       programa la tarea `mesa-avisos` cada minuto: un POST a …/avisos/tic con la llave leída de Vault en cada pasada (la orden de
 --       la tarea, en cron.job, no la lleva). `mesa_avisos_probar` usa lo mismo para despertar a la función al momento.
---   no  quita la tarea y sus dos secretos de Vault; apaga pg_cron solo si lo encendió «si» y no queda ninguna otra tarea, y pg_net
---       solo si lo encendió «si» y nada depende de él (si no, se queda encendido).
+--   no  quita la tarea y sus dos secretos de Vault; apaga pg_cron y pg_net solo si los encendió «si» y no queda ninguna otra tarea
+--       en cron.job (p. ej. la de la guardia, `mesa-guardia`, que llama con pg_net: su orden es texto y no cuenta como dependencia,
+--       así que sin mirarlo pg_net se apagaría y la guardia moriría en silencio; revisión del lote 6, M1), y pg_net además solo si
+--       nada depende de él (si no, se quedan encendidos).
 
 do $avisos$
 declare
@@ -17,6 +19,7 @@ declare
   v_id uuid;
   v_cron boolean;
   v_net boolean;
+  v_tareas boolean := false;
 begin
   if to_regclass('mesa.avisos_config') is null then
     raise exception 'falta servidor/mesa.sql con el esquema 7 (los avisos): node tools/web.mjs mesa …';
@@ -49,13 +52,14 @@ begin
     if to_regclass('cron.job') is not null then perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'mesa-avisos'; end if;
     if to_regclass('vault.secrets') is not null then delete from vault.secrets s where s.name in ('mesa_avisos_url', 'mesa_avisos_tic'); end if;
     select c.ext_cron, c.ext_net into v_cron, v_net from mesa.avisos_config c where c.id;
-    if coalesce(v_cron, false) and to_regclass('cron.job') is not null then   -- cron.job, en su propia consulta: sin pg_cron no se planifica
-      if not exists (select 1 from cron.job) then
-        drop extension pg_cron;
-        update mesa.avisos_config c set ext_cron = false where c.id;
-      end if;
+    if to_regclass('cron.job') is not null then   -- cron.job, en su propia consulta: sin pg_cron no se planifica
+      v_tareas := exists (select 1 from cron.job);
     end if;
-    if coalesce(v_net, false) then
+    if coalesce(v_cron, false) and not v_tareas and to_regclass('cron.job') is not null then
+      drop extension pg_cron;
+      update mesa.avisos_config c set ext_cron = false where c.id;
+    end if;
+    if coalesce(v_net, false) and not v_tareas then
       begin
         drop extension pg_net;   -- sin cascade: si algo depende de pg_net, falla y se queda encendido
         update mesa.avisos_config c set ext_net = false where c.id;

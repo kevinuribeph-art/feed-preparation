@@ -402,7 +402,10 @@ const STUB = `
       if (q.includes("to_regclass('mesa.guardia_pruebas')")) return J([{ hay: R.hay !== false, pruebas: !!R.pruebas }]);
       if (q.includes('jsonb_to_recordset')) return J([{ quitadas: 1, puestas: 2 }]);
       if (q.includes('en_vault')) return J([{ cron: true, en_vault: 2, encendida: true }]);
+      if (q.includes("select 1 from cron.job where jobname = 'mesa-guardia'")) return J(R.tareaGuardia ? [{ x: 1 }] : []);
+      if (/^select exists \\(select 1 from pg_extension where extname = 'pg_cron'\\) as cron$/.test(q.trim())) return J([{ cron: !!R.cron }]);
       if (q.includes("from cron.job where jobname = 'mesa-guardia'")) return J([{ jobname: 'mesa-guardia', schedule: '*/30 * * * *', active: true }]);
+      if (/^\\s*select\\b/i.test(q) && q.includes('from mesa.caducidades')) return J(R.cads || []);
       return J([]);
     }
     if (/\\/secrets$/.test(url) && e.metodo === 'GET') return J([{ name: 'GUARDIA_SMTP_USUARIO' }, { name: 'OTRO_SECRETO' }]);
@@ -496,8 +499,33 @@ function pruebaOrdenes() {
       ok(o.codigo !== 0 && !consultas(o).some(x => x.includes('jsonb_to_recordset')), `GS34 ${txt}: no entra (como el esquema)`, o.out);
     }
     writeFileSync(arch, JSON.stringify({ caducidades: [{ id: 'gs-dominio', nombre: 'Dominio de pruebas', fecha: '2031-03-24' }] }));
+    // sin --si solo lee (un select a mesa.caducidades, para decir qué quitaría): ninguna escritura ni otra llamada
+    const soloLee = o => o.reg && o.reg.length > 0 && o.reg.every(e => /\/database\/query$/.test(e.url) && /^\s*select\b/i.test(String(e.cuerpo && e.cuerpo.query))
+      && String(e.cuerpo.query).includes('from mesa.caducidades') && !/\b(insert|update|delete|truncate|drop|alter)\b/i.test(String(e.cuerpo.query)));
     o = orden(['caducidades', 'real', `--archivo=${arch}`]);
-    ok(o.codigo === 0 && /haria/.test(o.out) && nada(o), 'GS34 caducidades real sin --si: dice lo que haría, sin pedir nada', o.out);
+    ok(o.codigo === 0 && /haria/.test(o.out) && soloLee(o) && /no quita ninguna/.test(o.out), 'GS34 caducidades real sin --si: dice lo que haría y que no quita ninguna, solo leyendo', o.out);
+    o = orden(['caducidades', 'real', `--archivo=${arch}`], {}, { cads: [{ id: 'gs-dominio', nombre: 'Dominio de pruebas', fecha: '2031-03-24', que: null, cada: null }, { id: 'gs-viejo', nombre: 'Viejo', fecha: null, que: null, cada: null }] });
+    ok(o.codigo === 0 && soloLee(o) && /quitar las que no están en el archivo: gs-viejo/.test(o.out), 'GS34 y, si el servidor tiene otras, cuáles quitaría', o.out);
+
+    // GS80 · guardia quitar: se niega con la tarea puesta; en pruebas borra la función y solo sus secretos GUARDIA_*; en el real, sin --si, solo lee
+    const borrados = o => (o.reg || []).filter(x => x.metodo === 'DELETE');
+    o = orden(['guardia', 'pruebas', 'quitar'], {}, { cron: true, tareaGuardia: true });
+    ok(o.codigo !== 0 && /mesa-guardia sigue puesta/.test(o.out) && !borrados(o).length, 'GS80 guardia quitar con la tarea mesa-guardia puesta: no borra nada y dice qué hacer antes', o.out);
+    o = orden(['guardia', 'pruebas', 'quitar']);
+    const bf = borrados(o).find(x => /\/functions\/guardia$/.test(x.url)), bs = borrados(o).find(x => /\/secrets$/.test(x.url));
+    ok(o.codigo === 0 && bf && bs && JSON.stringify(bs.cuerpo) === '["GUARDIA_SMTP_USUARIO"]' && borrados(o).length === 2 && /"funcion": "borrada"/.test(o.out),
+      'GS80 guardia pruebas quitar: borra la función guardia y sus secretos GUARDIA_* (no los de otros)', o.out);
+    o = orden(['guardia', 'real', 'quitar'], {}, { cron: true });
+    ok(o.codigo === 0 && /haria/.test(o.out) && !borrados(o).length && (o.reg || []).every(x => /\/database\/query$/.test(x.url) && /^\s*select\b/i.test(String(x.cuerpo && x.cuerpo.query))),
+      'GS80 guardia real quitar sin --si: dice lo que haría, solo leyendo', o.out);
+
+    // GS81 · avisos-tarea no con la guardia puesta: lo dice («ojo»); el SQL no apaga las extensiones mientras quede una tarea
+    o = orden(['avisos-tarea', 'pruebas', 'no'], {}, { tareaGuardia: true });
+    q = consultas(o).find(x => x.includes('cron.unschedule')) || '';
+    ok(o.codigo === 0 && /"ojo": "la guardia sigue puesta/.test(o.out) && /v_tareas := exists \(select 1 from cron\.job\)/.test(q) && /if coalesce\(v_net, false\) and not v_tareas then/.test(q),
+      'GS81 avisos-tarea no con mesa-guardia puesta: «ojo», y su SQL no apaga pg_net ni pg_cron mientras quede una tarea', o.out);
+    o = orden(['avisos-tarea', 'pruebas', 'no']);
+    ok(o.codigo === 0 && !/"ojo"/.test(o.out), 'GS81 sin la guardia, sin «ojo»', o.out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -577,6 +605,26 @@ const cuando = (t, ahora) => { const a = madrid(t), b = madrid(ahora); return (a
 
 // Lo de antes y la limpieza.
 let FOTO = null, LISTA = undefined, ENV0 = null, UK = null, RENOMBRADA = null, TAREA_PUESTA = false, SOLTAR = false;
+let AVISOS_TAREA = false, EXT_PUESTAS = false, ANTES_F = null;
+// Las funciones y los secretos que la prueba puede poner (`guardia pruebas`, y para GS86 `avisos pruebas`): al acabar, los que no
+// estaban se quitan (solo nombres; nunca un valor).
+const SLUGS = ['guardia', 'avisos', 'push-falso'];
+const SECRETOS_F = ['GUARDIA_LLAVE', 'GUARDIA_NOMBRES', 'GUARDIA_PRUEBAS', 'AVISOS_VAPID_PUBLICA', 'AVISOS_VAPID_PRIVADA', 'AVISOS_ZERNIO_SECRETO', 'AVISOS_TIC', 'AVISOS_BASE', 'AVISOS_PRUEBAS'];
+async function nombres() {
+  const f = await gestion(`projects/${P.ref}/functions`), s = await gestion(`projects/${P.ref}/secrets`);
+  if (!f.ok || !Array.isArray(f.json) || !s.ok || !Array.isArray(s.json)) throw new Fallo(`no se pudo leer funciones y secretos de pruebas (${f.status}, ${s.status})`);
+  return { funciones: f.json.map(x => x.slug).filter(x => SLUGS.includes(x)).sort(), secretos: s.json.map(x => x.name).filter(x => SECRETOS_F.includes(x)).sort() };
+}
+async function quitarLoNuevo() {
+  if (!ANTES_F) return;
+  const ahora = await nombres();
+  const sobra = SECRETOS_F.filter(x => !ANTES_F.secretos.includes(x) && ahora.secretos.includes(x));
+  if (sobra.length) { const r = await gestion(`projects/${P.ref}/secrets`, { method: 'DELETE', body: sobra }); if (!r.ok) throw new Fallo(`no se pudieron quitar los secretos (${r.status})`); }
+  for (const slug of SLUGS.filter(x => !ANTES_F.funciones.includes(x) && ahora.funciones.includes(x))) {
+    const r = await gestion(`projects/${P.ref}/functions/${slug}`, { method: 'DELETE' });
+    if (!r.ok && r.status !== 404) throw new Fallo(`no se pudo quitar la función ${slug} (${r.status})`);
+  }
+}
 async function vaciar() {
   await sql(TABLAS.map(t => `delete from mesa.${t};`).join('\n') + `\ninsert into mesa.guardia_config (id) values (true) on conflict (id) do nothing;`);
 }
@@ -592,7 +640,10 @@ let cerrando = null;
 const cerrar = () => cerrando || (cerrando = (async () => {
   if (SOLTAR) await servicio('mesa_avisos_hecho', { hecho: { soltar: true } }).catch(() => {});
   if (RENOMBRADA) { try { await sql(`alter table if exists mesa.${RENOMBRADA}_gs${RUN} rename to ${RENOMBRADA}`); RENOMBRADA = null; } catch (e) { fallos++; console.error('devolver el nombre de una tabla: ' + ver(e.message)); } }
+  if (AVISOS_TAREA) { const w = web(['avisos-tarea', 'no']); if (!w.ok) { fallos++; console.error('quitar la tarea de los avisos: ' + ver(w.out)); } }
   if (TAREA_PUESTA) { const w = web(['guardia-tarea', 'no']); if (!w.ok) { fallos++; console.error('quitar la tarea: ' + ver(w.out)); } }
+  if (EXT_PUESTAS) { const w = web(['avisos-tarea', 'no']); if (!w.ok) { fallos++; console.error('apagar pg_cron y pg_net: ' + ver(w.out)); } }   // sin tareas, apaga lo que encendió «si»
+  try { await quitarLoNuevo(); } catch (e) { fallos++; console.error('funciones y secretos: ' + ver(e.message)); }
   try { await restaurar(); } catch (e) { fallos++; console.error('restaurar las tablas de la guardia: ' + ver(e.message)); }
   try {
     if (LISTA !== undefined) {
@@ -645,6 +696,7 @@ async function main() {
   let w = web(['mesa']);
   ok(w.ok && /"ahora": 8/.test(w.out), 'GS40 tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 8', w.out);
   if (!w.ok) throw new Fallo('sin mesa.sql no hay nada que probar');
+  ANTES_F = await nombres();
   const pre = (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
     (select count(*) from public.duenos)::int as duenos`))[0];
   if (pre.cron && (await sql(`select 1 from cron.job where jobname in ('mesa-guardia', 'mesa-avisos') and active`)).length) {
@@ -994,23 +1046,54 @@ async function main() {
   ok(w.ok && /"estado"/.test(w.out) && /"caducidades"/.test(w.out) && !CON_IP.test(w.out) && !w.out.includes(CORREO_K), 'GS71 guardia pruebas ver: cómo está, sin IP ni correos', w.out);
   w = web(['guardia', 'probar']);
   ok(w.ok && /pruebas: no se envía/.test(w.out) && !w.out.includes(LLAVE), 'GS71 guardia pruebas probar: un correo de prueba y una pasada; en pruebas, no sale', w.out);
-  if (pre.cron && pre.net) {
+  // La tarea (GS72) y que quitar la de los avisos no apague pg_net mientras la guardia sigue (GS86, revisión M1). Pruebas no suele
+  // tener pg_cron ni pg_net: se encienden con la tarea de los avisos y, al acabar, se apagan con ella (`avisos-tarea no` sin tareas).
+  const tareaSi = async () => {
     TAREA_PUESTA = true;
     w = web(['guardia-tarea', 'si']);
     const job = (await sql(`select schedule, command from cron.job where jobname = 'mesa-guardia'`))[0];
     const en = (await sql(`select encendida, encendida_desde is not null as desde from mesa.guardia_config where id`))[0];
     ok(w.ok && job && job.schedule === '*/30 * * * *' && !job.command.includes(LLAVE) && !job.command.includes('sb_secret_') && /vault\.decrypted_secrets/.test(job.command) && /guardia/.test(job.command)
       && en.encendida && en.desde && /2 de 2 secretos/.test(w.out), 'GS72 guardia-tarea pruebas si: cada 30 min, la llave leída de Vault (no en la orden) y la guardia encendida', w.out);
+  };
+  const tareaNo = async () => {
     w = web(['guardia-tarea', 'no']);
     const quedan = (await sql(`select (select count(*) from cron.job where jobname = 'mesa-guardia')::int as job, (select count(*) from vault.secrets where name in ('mesa_guardia_url', 'mesa_guardia_llave'))::int as v,
       (select encendida from mesa.guardia_config where id) as encendida, exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net`))[0];
     ok(w.ok && quedan.job === 0 && quedan.v === 0 && quedan.encendida === false && quedan.cron && quedan.net, 'GS72 guardia-tarea pruebas no: sin la tarea ni sus secretos, apagada, y las extensiones se quedan', JSON.stringify(quedan));
-    TAREA_PUESTA = false;
-  } else {
+    if (w.ok) TAREA_PUESTA = false;
+  };
+  const ext = async () => (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net`))[0];
+  if (pre.cron && pre.net) {
+    await tareaSi();
+    await tareaNo();
+    console.log('  (pruebas ya tenía pg_cron y pg_net: GS86 no se pasa, no se sabría dejarlas como estaban)');
+  } else if (!pre.cron && !pre.net) {
     w = web(['guardia-tarea', 'si']);
-    const job = pre.cron ? (await sql(`select 1 from cron.job where jobname = 'mesa-guardia'`)).length : 0;
-    ok(!w.ok && /enciende antes la tarea de los avisos/.test(w.out) && !job, 'GS72 guardia-tarea pruebas si sin pg_cron y pg_net: no hace nada y dice qué falta', w.out);
-  }
+    ok(!w.ok && /enciende antes la tarea de los avisos/.test(w.out), 'GS72 guardia-tarea pruebas si sin pg_cron y pg_net: no hace nada y dice qué falta', w.out);
+    const deVerdad = (await sql(`select count(*)::int as n from mesa.avisos_aparatos where activo and endpoint not like '%/functions/v1/push-falso/%'`))[0].n;
+    if (deVerdad) console.log(`  (pruebas tiene ${deVerdad} aparato(s) con avisos de verdad: GS86 no enciende la tarea de los avisos, que les mandaría)`);
+    else {
+      await lista({});   // nada que avisar mientras la tarea de los avisos pasa de verdad
+      w = web(['avisos']);
+      ok(w.ok && /avisos desplegada/.test(w.out), 'GS86 antes, avisos pruebas (la función de los avisos y su llave)', w.out);
+      AVISOS_TAREA = true; EXT_PUESTAS = true;
+      w = web(['avisos-tarea', 'si']);
+      const e1 = await ext();
+      ok(w.ok && e1.cron && e1.net, 'GS86 avisos-tarea pruebas si: enciende pg_cron y pg_net', w.out);
+      await tareaSi();
+      w = web(['avisos-tarea', 'no']);
+      const e2 = (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,
+        (select count(*) from cron.job where jobname = 'mesa-guardia')::int as guardia, (select count(*) from cron.job where jobname = 'mesa-avisos')::int as avisos`))[0];
+      ok(w.ok && e2.cron && e2.net && e2.guardia === 1 && e2.avisos === 0 && /"ojo"/.test(w.out), 'GS86 avisos-tarea pruebas no con la guardia puesta: quita la suya, pero pg_net y pg_cron se quedan (y la guardia sigue)', JSON.stringify(e2) + ' ' + w.out);
+      if (w.ok) AVISOS_TAREA = false;
+      await tareaNo();
+      w = web(['avisos-tarea', 'no']);
+      const e3 = await ext();
+      ok(w.ok && !e3.cron && !e3.net, 'GS86 y, ya sin tareas, avisos-tarea no las apaga: pruebas, como estaba', JSON.stringify(e3));
+      if (w.ok && !e3.cron && !e3.net) EXT_PUESTAS = false;
+    }
+  } else console.log('  (pruebas tiene solo una de pg_cron y pg_net: la tarea no se prueba)');
   console.log('  (falta, aparte y de una en una: mesa-servidor, avisos-servidor, portal-aislamiento y entrada-servidor, que nada de antes cambió)');
 }
 

@@ -275,9 +275,10 @@ async function subir(req: Request, q: URLSearchParams) {
   if (!HUELLA.test(huella)) throw forma('huella: el SHA-256 de la foto, 64 cifras hexadecimales en minúscula');
   if (req.headers.get('content-type') !== 'image/jpeg') throw forma('subir va con la foto en el cuerpo y Content-Type: image/jpeg');
   // Antes de leer nada: el tamaño que dice la cabecera.
-  const largo = req.headers.get('content-length') ?? '';
-  if (!/^\d{1,12}$/.test(largo)) throw new Rechazo('cuerpo', 413, 'falta el tamaño de la foto (Content-Length)');
-  if (+largo > MAX_FOTO) throw new Rechazo('cuerpo', 413, `la foto pasa de ${MAX_FOTO} bytes (8 MB)`);
+  // Sin la cabecera (una pasarela puede mandarla por trozos), el tope lo pone leerFoto mientras lee.
+  const largo = req.headers.get('content-length');
+  if (largo !== null && !/^\d{1,12}$/.test(largo)) throw new Rechazo('cuerpo', 400, 'el tamaño de la foto (Content-Length) está mal escrito');
+  if (largo !== null && +largo > MAX_FOTO) throw new Rechazo('cuerpo', 413, `la foto pasa de ${MAX_FOTO} bytes (8 MB)`);
   const foto = await leerFoto(req);
   if (foto.byteLength < 3 || foto[0] !== 0xff || foto[1] !== 0xd8 || foto[2] !== 0xff) throw forma('no es un JPEG');
   if (hex(await crypto.subtle.digest('SHA-256', foto)) !== huella) throw new Rechazo('huella', 400, 'la foto no llegó entera: su huella no es la que dice');

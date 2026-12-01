@@ -28397,7 +28397,7 @@
       await fgPulsar(fgHueco('Oct')); await fjQuieto(700);
       igual(fgActivo(), [FJ_SO, '2026-10'], 'el clic de Kevin no cambió el mes');
       const s0 = json(M._in.S);
-      for (const [que, x] of [['plan', () => M.plan()], ['setEstado', () => M.setEstado(['fj-o1'], 'programado')]]) {
+      for (const [que, x] of [['plan', () => M.plan()], ['setEstado', () => M.setEstado(['fj-o1'], 'programado')], ['zernio.subir', () => M.zernio.subir([{ fileId: 'x', slotId: 'fj-o1' }])]]) {   // MESA.zernio.subir, como startZernio (D-488)
         const e = x(); ok(e && !Array.isArray(e) && /^el mes abierto cambió/.test(e.error || '') && e.error.includes(FN), `${que} tras el clic no dio el error con noviembre: ` + json(e).slice(0, 200));
       }
       igual(json(M._in.S), s0, 'una llamada con error cambió octubre');
@@ -32858,8 +32858,14 @@
     try {
       M.zernio.subir([{ fileId: a, slotId: 'r1' }]);
       const s = (await M.waitZernio([a], 8000))[a];
-      ok(s.state === 'error' && /sin sesión/.test(s.err) && !srv.llamadas.length, 'sin sesión: ' + json(s));
+      ok(s.state === 'error' && s.codigo === 'sesion' && /sin sesión/.test(s.err) && !srv.llamadas.length, 'sin sesión: ' + json(s));
     } finally { srv.fin(); }
+    const S0 = M._in.supa; M._in.supa = () => ({ usuario: () => ({ id: 'k' }) });   // un supa.js de antes, sin funcion()
+    try { M.zernio.subir([{ fileId: a, slotId: 'r1' }]); const s = (await M.waitZernio([a], 8000))[a]; igual([s.state, s.codigo], ['error', 'config'], 'sin funcion() en supa.js'); }
+    finally { M._in.supa = S0; }
+    srv = ygServidor(() => { const e = new Error('Invalid JWT'); e.status = 401; e.codigo = 401; throw e; });
+    try { M.zernio.subir([{ fileId: a, slotId: 'r1' }]); const s = (await M.waitZernio([a], 8000))[a]; igual([s.state, s.codigo], ['error', 'sesion'], 'un 401 de la pasarela'); }
+    finally { srv.fin(); }
     srv = ygServidor(() => ({ ok: true, publicUrl: 'https://media.invalid/x.jpg' }));
     try {
       let s = M.zernio.subir([{ fileId: b, slotId: 'r1' }])[b];
@@ -32908,7 +32914,7 @@
       const srvM = ygServidor(() => ({ ok: true }));
       try {
         for (const f of [() => M.zernio.programar({}), () => M.zernio.cambiar('p1', {}), () => M.zernio.borrar('p1')]) { const r = await f(); igual(r.ok === false && r.error.codigo, 'movil', 'el iPhone escribe en Zernio'); }
-        ok(M.zernio.subir([{ fileId: 'x', slotId: 'r1' }]).error, 'el iPhone sube fotos');
+        const sm = M.zernio.subir([{ fileId: 'x', slotId: 'r1' }]); ok(sm.error && sm.codigo === 'movil', 'el iPhone sube fotos: ' + json(sm));
         igual((await M.zernio.cuentas()).ok, true, 'el iPhone no puede leer');
         igual(srvM.llamadas.map(l => l.op.json.orden), ['cuentas'], 'lo que llamó el iPhone');
       } finally { srvM.fin(); }

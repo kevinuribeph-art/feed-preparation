@@ -9887,10 +9887,10 @@ ${TK_FUENTES}
   const Z_MOVIL = { ok: false, error: { codigo: 'movil', mensaje: 'desde el iPhone no se sube ni se programa en Zernio: hazlo desde el Mac' } };
   async function zLlamar(orden, campos, escribe) {
     if (escribe && MOVIL) return JSON.parse(JSON.stringify(Z_MOVIL));
-    const c = zSupa();
-    if (!c || typeof c.funcion !== 'function') return { ok: false, error: { codigo: 'config', mensaje: 'esta Mesa no tiene servidor: recárgala' } };
-    if (!c.usuario || !c.usuario()) return { ok: false, error: { codigo: 'sesion', mensaje: 'sin sesión: entra en la Mesa' } };
     try {
+      const c = zSupa();
+      if (!c || typeof c.funcion !== 'function') return { ok: false, error: { codigo: 'config', mensaje: 'esta Mesa no tiene servidor: recárgala' } };
+      if (!c.usuario || !c.usuario()) return { ok: false, error: { codigo: 'sesion', mensaje: 'sin sesión: entra en la Mesa' } };
       const r = await c.funcion('zernio', { json: { orden, ...campos } });
       return r && typeof r === 'object' && typeof r.ok === 'boolean' ? r : { ok: false, error: { codigo: 'servidor', mensaje: 'el servidor contestó algo que no se entiende' } };
     } catch (e) {
@@ -9899,7 +9899,7 @@ ${TK_FUENTES}
     }
   }
   M.zernio = {
-    subir: (items, conc = M.cfg.uploadConc) => MOVIL ? { error: Z_MOVIL.error.mensaje } : startJobs('servidor', items, conc),
+    subir: (items, conc = M.cfg.uploadConc) => MOVIL ? { error: Z_MOVIL.error.mensaje, codigo: 'movil' } : startJobs('servidor', items, conc),
     programar: post => zLlamar('schedule', { post }, true),
     posts: filtros => zLlamar('posts', filtros === undefined ? {} : { filtros }, false),
     post: id => zLlamar('post', { id }, false),
@@ -9984,11 +9984,14 @@ ${TK_FUENTES}
       name = safeName(name);
       const prog = f => { if (live()) busyUpload(Math.round(f * 100)); }, mb = +(blob.size / 1048576).toFixed(1);
       if (D.servidor) {   // D-488: to the function with its fingerprint; it checks it, uploads it to Zernio from Frankfurt and gives the publicUrl
-        const c = zSupa();
-        if (!c || !c.usuario || !c.usuario()) throw new Error('sin sesión: entra en la Mesa para subir a Zernio');
+        const c = zSupa(), fallo = (m, codigo) => Object.assign(new Error(m), { codigo });   // the same codes as the other orders
+        if (!c || typeof c.funcion !== 'function') throw fallo('esta Mesa no tiene servidor: recárgala', 'config');
+        if (!c.usuario || !c.usuario()) throw fallo('sin sesión: entra en la Mesa para subir a Zernio', 'sesion');
         const huella = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
         if (ctrl.reason) throw new Error('aborted');
-        const x = await c.funcion('zernio', { consulta: { orden: 'subir', huella }, cuerpo: blob, tipo: 'image/jpeg', espera: M.cfg.uploadIdleMs });
+        let x;   // the whole upload has its time (fetch has no progress): a very slow connection runs out of it and says so
+        try { x = await c.funcion('zernio', { consulta: { orden: 'subir', huella }, cuerpo: blob, tipo: 'image/jpeg', espera: M.cfg.uploadIdleMs }); }
+        catch (e) { const st = (e && e.status) || 0; throw fallo(String((e && e.message) || e).slice(0, 200), st === 401 ? 'sesion' : e && e.codigo === 'red' ? 'red' : 'servidor'); }
         res = x && x.ok === true && typeof x.publicUrl === 'string' ? { state: 'ok', publicUrl: x.publicUrl, name, mb, reencoded, cropped }
           : { state: 'error', codigo: (x && x.error && x.error.codigo) || 'servidor', err: String((x && x.error && x.error.mensaje) || 'el servidor contestó algo que no se entiende').slice(0, 200) };
       } else {

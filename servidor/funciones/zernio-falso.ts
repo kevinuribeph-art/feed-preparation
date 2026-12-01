@@ -61,7 +61,10 @@ async function almacen(req: Request, nombre: string) {
   if (req.headers.get('authorization') !== null) return json({ error: 'Only one auth mechanism allowed: the signed URL' }, 400);
   const tipo = req.headers.get('content-type');
   if (tipo !== 'image/jpeg') return json({ error: 'Content-Type must be image/jpeg (the one signed)' }, 400);
+  const largo = +(req.headers.get('content-length') ?? NaN);
+  if (!(largo <= 9_000_000)) return json({ error: 'EntityTooLarge or no Content-Length' }, 400);   // como mucho una foto de 8 MB, también en pruebas
   const b = new Uint8Array(await req.arrayBuffer());
+  if (b.byteLength > 9_000_000) return json({ error: 'EntityTooLarge' }, 400);
   if (contiene(b, FALLA)) {
     return new Response(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message><Resource>/subir/${nombre}</Resource></Error>`,
       { status: 403, headers: { 'Content-Type': 'application/xml' } });
@@ -153,13 +156,20 @@ Deno.serve(async (req) => {
   }
   const m = ruta.match(/^\/posts\/([^/]+)$/);
   // Un post por su id: el estado y la hora salen del principio del id (publicado…, publicando…, parcial…, fallido…, pronto… a 5
-  // minutos, borrador…); cualquier otro, programado para mañana.
+  // minutos, borrador…); cualquier otro, programado para mañana. Lleva la marca de la Mesa (`metadata.mesaSlot`) salvo `ajeno…`
+  // (programado a mano); `mixto…` está programado para mañana pero una de sus plataformas ya salió (lote 7).
   if (req.method === 'GET' && m) {
     const id = decodeURIComponent(m[1]);
+    if (id.startsWith('mixto')) {
+      const b = post(id, {});
+      return json({ post: { ...b, metadata: { ...b.metadata, mesaSlot: 'falso' }, scheduledFor: new Date(Date.now() + 24 * 3600000).toISOString(),
+        platforms: [{ platform: 'instagram', accountId: 'a'.repeat(24), status: 'published' }] } });
+    }
     const [status, cuando] = id.startsWith('publicado') ? ['published', -60] : id.startsWith('publicando') ? ['publishing', -1]
       : id.startsWith('parcial') ? ['partial', -60] : id.startsWith('fallido') ? ['failed', -60]
       : id.startsWith('pronto') ? ['scheduled', 5] : id.startsWith('borrador') ? ['draft', null] : ['scheduled', 24 * 60];
-    return json({ post: { ...post(id, {}), status, scheduledFor: cuando === null ? null : new Date(Date.now() + cuando * 60000).toISOString() } });
+    const b = post(id, {});
+    return json({ post: { ...b, metadata: id.startsWith('ajeno') ? b.metadata : { ...b.metadata, mesaSlot: 'falso' }, status, scheduledFor: cuando === null ? null : new Date(Date.now() + cuando * 60000).toISOString() } });
   }
   if (req.method === 'PUT' && m) return json({ post: post(decodeURIComponent(m[1]), cuerpo) });
   // Borrar: queda apuntado (`post/<id>`), para que la prueba vea qué borrados llegaron a Zernio.

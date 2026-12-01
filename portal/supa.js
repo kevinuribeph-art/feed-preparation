@@ -205,8 +205,6 @@
         return pagina(0);
       },
       quitar: function (bucket, rutas) { return conToken('/storage/v1/object/' + bucket, { metodo: 'DELETE', json: { prefixes: rutas } }); },
-      // URL firmadas de varias rutas a la vez, por la función `firmar` del servidor: {ruta: url}. Solo salen las que usa algo
-      // que esta persona puede ver, con caducidad fija (10 min las fotos, 60 s las facturas); las demás no salen.
       // Una función del servidor con la sesión (la Mesa: `zernio`, lote 7 de «Mesa 6.0»): JSON (`json`) o un archivo (`cuerpo` y su
       // `tipo`), con lo que vaya en la consulta (`consulta`). Da lo que contesta la función (sus rechazos llegan con 200: hay que mirar
       // `ok`); un error HTTP (sin sesión, la pasarela) es un SupaError, como en lo demás.
@@ -216,6 +214,8 @@
         var q = op.consulta ? '?' + new URLSearchParams(op.consulta).toString() : '';
         return conToken('/functions/v1/' + nombre + q, { metodo: 'POST', json: op.json, cuerpo: op.cuerpo, tipo: op.tipo, espera: op.espera || 120000 });
       },
+      // URL firmadas de varias rutas a la vez, por la función `firmar` del servidor: {ruta: url}. Solo salen las que usa algo
+      // que esta persona puede ver, con caducidad fija (10 min las fotos, 60 s las facturas); las demás no salen.
       firmar: function (bucket, rutas) {
         if (!rutas.length) return Promise.resolve({});
         return conToken('/functions/v1/firmar', { metodo: 'POST', json: { bucket: bucket, rutas: rutas.slice(0, 100) } })

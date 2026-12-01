@@ -510,7 +510,8 @@ async function main() {
     ok(d.length === 1 && d[0].auth === true, `y Zernio recibió un DELETE /posts/<id> (con la clave)`, JSON.stringify(d));
   }
   for (const [pre, codigo, http, txt] of [['pronto', 'margen', 400, 'que sale en 5 minutos'], ['publicado', 'estado', 409, 'publicado'],
-    ['publicando', 'estado', 409, 'publicándose'], ['parcial', 'estado', 409, 'publicado a medias (partial)']]) {
+    ['publicando', 'estado', 409, 'publicándose'], ['parcial', 'estado', 409, 'publicado a medias (partial)'],
+    ['ajeno', 'ajeno', 409, 'que no se hizo desde la Mesa (sin su marca)'], ['mixto', 'estado', 409, 'programado, con una plataforma ya publicada']]) {
     const id = `${pre}-${RUN}`;
     r = await K({ orden: 'borrar', id });
     const d = await borrado(id);

@@ -98,7 +98,7 @@ async function soloKevin(auth: string) {
 
 // Una llamada a Zernio. Lo que contesta se tapa antes de leerlo o recortarlo.
 // deno-lint-ignore no-explicit-any
-async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consulta?: Record<string, unknown>; cabeceras?: Record<string, string> } = {}): Promise<any> {
+async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consulta?: Record<string, unknown>; cabeceras?: Record<string, string>; cualquiera?: boolean } = {}): Promise<any> {
   const qs = o.consulta ? '?' + new URLSearchParams(Object.entries(o.consulta).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])) : '';
   let r: Response;
   try {
@@ -116,13 +116,13 @@ async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consu
   if (!r.ok) {
     // Lo leído del JSON se tapa otra vez antes de recortarlo: Zernio podría escribir la clave con escapes (\uXXXX), que el texto
     // crudo no deja ver y JSON.parse sí deshace.
-    const dice = tapar(js && typeof (js.error || js.message) === 'string' ? js.error || js.message : texto.slice(0, 300));
+    const dice = tapar(js && typeof (js.error || js.message) === 'string' ? js.error || js.message : tapar(js ? JSON.stringify(js) : texto).slice(0, 300));   // releído sin escapes: tapar ve la clave
     const det = js && js.details !== undefined ? tapar(JSON.stringify(js.details)) : '';
     const detalles = det && det.length <= 2000 ? { details: JSON.parse(det) } : {};
     throw new Rechazo('zernio', 502, `Zernio ${r.status}: ${dice}`.slice(0, 500), { zernio: r.status, ...detalles,
       ...(js && typeof js.existingPostId === 'string' ? { existingPostId: tapar(js.existingPostId).slice(0, 64) } : {}) });
   }
-  if (!objeto(js)) throw new Rechazo('zernio', 502, 'Zernio contestó algo que no se entiende');
+  if (!objeto(js) && !o.cualquiera) throw new Rechazo('zernio', 502, 'Zernio contestó algo que no se entiende');   // `cualquiera`: un DELETE puede contestar sin un objeto
   return js;
 }
 
@@ -242,6 +242,20 @@ const idDe = (v: unknown) => {
 };
 const https = (v: unknown): v is string => typeof v === 'string' && /^https:\/\/[^\s]+$/.test(v);
 
+// Lo primero de una respuesta (hasta `max` bytes) como texto, sin leer el resto: el error del almacén puede ser de cualquier tamaño.
+async function leerPoco(r: Response, max: number) {
+  if (!r.body) return '';
+  const l = r.body.getReader(), trozos: Uint8Array[] = [];
+  let n = 0;
+  try {
+    while (n < max) { const x = await l.read(); if (x.done) break; trozos.push(x.value); n += x.value.byteLength; }
+  } catch { /* lo leído vale */ }
+  await l.cancel().catch(() => {});
+  const b = new Uint8Array(Math.min(n, max)); let i = 0;
+  for (const x of trozos) { const k = Math.min(x.byteLength, b.length - i); if (k <= 0) break; b.set(x.subarray(0, k), i); i += k; }
+  return new TextDecoder().decode(b);
+}
+
 // El cuerpo de `subir`, por trozos y con tope: aunque Content-Length mintiera, nunca se guarda en memoria más de MAX_FOTO.
 async function leerFoto(req: Request) {
   const trozos: Uint8Array[] = [];
@@ -291,7 +305,7 @@ async function subir(req: Request, q: URLSearchParams) {
   if (s.status < 200 || s.status > 299) {
     // Del error del almacén, solo su código (p. ej. <Code>AccessDenied</Code>), tapado: nunca su texto, que puede repetir la URL
     // firmada o la ruta de la foto.
-    const t = tapar(await s.text().catch(() => ''));
+    const t = tapar(await leerPoco(s, 16384));
     const cod = /<Code>([A-Za-z]{1,60})<\/Code>/.exec(t);
     throw new Rechazo('subida', 502, `el almacén de Zernio contestó ${s.status}${cod ? ` (${cod[1]})` : ''}`, { almacen: s.status });
   }
@@ -378,13 +392,23 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     const actual = await zernio('GET', '/posts/' + encodeURIComponent(id));
     const ya = objeto(actual.post) ? actual.post : actual;
     const estado = typeof ya.status === 'string' ? ya.status : '';
+    // Solo uno hecho desde la Mesa (lleva su marca): uno que Kevin programó a mano, en zernio.com.
+    const md = objeto(ya.metadata) ? ya.metadata : {};
+    if (!(typeof md.mesaSlot === 'string' && md.mesaSlot) && !(typeof md.mesaStory === 'string' && md.mesaStory))
+      throw new Rechazo('ajeno', 409, 'este post no se hizo desde la Mesa: bórralo en zernio.com');
+    // Cada plataforma también: una que ya salió o está saliendo, o con su propia hora sin margen, no se toca.
+    // deno-lint-ignore no-explicit-any
+    const plats: Record<string, any>[] = Array.isArray(ya.platforms) ? ya.platforms.filter(objeto) : [];
+    const salio = plats.find((x) => /^(published|publishing|partial)$/.test(String(x.status ?? '')));
+    if (salio) throw new Rechazo('estado', 409, `una de sus plataformas está «${corto(salio.status)}»: no se borra desde aquí`);
     if (estado === 'scheduled') {
-      const ms = typeof ya.scheduledFor === 'string' ? Date.parse(ya.scheduledFor) : NaN;   // la de Zernio: su formato
-      if (!(ms >= Date.now() + MARGEN_MS)) throw new Rechazo('margen', 400, `el post sale «${corto(ya.scheduledFor)}»: falta menos de ${MARGEN_MS / 60000} min o ya pasó, y no se borra desde aquí`);
+      const horas = [ya.scheduledFor, ...plats.map((x) => x.scheduledFor)].filter((v) => typeof v === 'string');
+      const ms = horas.length ? Math.min(...horas.map((v) => Date.parse(v))) : NaN;   // la de Zernio: su formato; la más próxima
+      if (!(ms >= Date.now() + MARGEN_MS)) throw new Rechazo('margen', 400, `el post sale «${corto(horas[0])}»: falta menos de ${MARGEN_MS / 60000} min o ya pasó, y no se borra desde aquí`);
     } else if (estado !== 'draft' && estado !== 'failed') {
       throw new Rechazo('estado', 409, `el post está «${corto(estado || '?')}»: solo se borra uno en borrador, fallido o programado con margen`);
     }
-    await zernio('DELETE', '/posts/' + encodeURIComponent(id));
+    await zernio('DELETE', '/posts/' + encodeURIComponent(id), { cualquiera: true });
     return { borrado: true, id };
   } },
   // Solo leer: las cuentas conectadas, con lo que enseña tools/zernio.mjs accounts y nada más (ni sus tokens, ni su perfil, ni sus
@@ -418,21 +442,34 @@ async function leerPedido(req: Request) {
 
 // Lo que quede del cuerpo se lee y se tira antes de contestar (hasta 32 MB): si la función contesta mientras la foto aún sube, la
 // pasarela corta la conexión y quien llama recibe un 503 en vez de su rechazo.
+// Solo en `subir` y solo tras `soloKevin` (nadie más ocupa la función), hasta 2 × 8 MB y 10 s.
 async function descartar(req: Request) {
   if (!req.body || req.bodyUsed) return;
+  const largo = req.headers.get('content-length');
+  if (largo !== null && !(+largo <= 2 * MAX_FOTO)) { await req.body.cancel().catch(() => {}); return; }
+  const fin = Date.now() + 10000;
   try {
     const l = req.body.getReader();
-    for (let n = 0; ;) { const t = await l.read(); if (t.done) break; n += t.value.byteLength; if (n > 4 * MAX_FOTO) { await l.cancel().catch(() => {}); break; } }
+    for (let n = 0; ;) {
+      const queda = fin - Date.now();
+      // deno-lint-ignore no-explicit-any
+      const t: any = queda > 0 ? await Promise.race([l.read(), new Promise((f) => setTimeout(() => f(null), queda))]) : null;
+      if (!t || n > 2 * MAX_FOTO) { await l.cancel().catch(() => {}); break; }
+      if (t.done) break;
+      n += t.value.byteLength;
+    }
   } catch { /* ya no queda nada que leer */ }
 }
 
 Deno.serve(async (req) => {
   const origen = req.headers.get('origin');
+  let drenar = false;
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origen) });
   try {
     if (req.method !== 'POST') throw new Rechazo('metodo', 405, 'solo POST');
     if (!URL_P || !PUBLICA.startsWith('sb_publishable_')) throw new Rechazo('config', 500, 'falta la clave publicable del proyecto en el servidor');
     await soloKevin(req.headers.get('authorization') ?? '');
+    drenar = new URL(req.url).searchParams.get('orden') === 'subir';
     if (CLAVE.length < 16 || !/^https:\/\/[^/]+/.test(BASE)) throw new Rechazo('config', 500, 'falta la clave o la dirección de Zernio en el servidor (node tools/web.mjs zernio …)');
     // `subir`, por la consulta (la foto va en el cuerpo); las demás, en JSON y sin consulta: así nadie mezcla las dos formas.
     const q = new URL(req.url).searchParams;
@@ -443,7 +480,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     // Nunca el mensaje de un fallo inesperado: podría llevar cualquier cosa.
     const r = e instanceof Rechazo ? e : new Rechazo('servidor', 500, 'fallo inesperado');
-    await descartar(req);
+    if (drenar) await descartar(req);
     return responder({ ok: false, error: { codigo: r.codigo, http: r.http, mensaje: r.message, ...r.extra } }, origen);
   }
 });

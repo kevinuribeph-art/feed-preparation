@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 9;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: lo que frena un bloqueo del almacén de Zernio o de zernio.com, solo el camino de antes (lote 7, D-489)
+  v_archivo constant integer := 8;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -1815,8 +1815,8 @@ create or replace function mesa.guardia_txt(s text, campo text) returns text
                           when 'r2' then 'del almacén de fotos de Zernio' when 'zernio' then 'de zernio.com' end
     when 'que' then case s when 'portal' then 'tus clientes no abren su web' when 'mesa' then 'la Mesa no abre en el navegador'
                            when 'nube' then 'no van la nube de la Mesa, el iPhone ni el portal'
-                           when 'r2' then 'solo frena el camino de antes, desde este Mac'          -- esquema 9 (D-489): «programa» va por el servidor
-                           when 'zernio' then 'solo frena el camino de antes, desde este Mac' end
+                           when 'r2' then 'no se pueden subir fotos a Zernio desde la Mesa'
+                           when 'zernio' then 'no se puede programar desde este Mac' end
     when 'fin' then case s when 'portal' then 'Tus clientes vuelven a abrir su web.' when 'mesa' then 'La Mesa vuelve a abrir.'
                            when 'nube' then 'La nube vuelve a funcionar.' when 'r2' then 'Vuelve a funcionar.'
                            when 'zernio' then 'Vuelve a funcionar.' end

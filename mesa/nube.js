@@ -1613,7 +1613,8 @@
   const GQUE = { portal: 'tus clientes no abren su web', mesa: 'la Mesa no abre en el navegador', nube: 'no van la nube de la Mesa, el iPhone ni el portal',
     r2: 'no se pueden subir fotos a Zernio desde la Mesa', zernio: 'no se puede programar desde este Mac' };
   const yJunto = l => { const x = l.filter(s => typeof s === 'string' && s).map(s => s.slice(0, 40)).slice(0, 10); return x.length < 2 ? (x[0] || '') : x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1]; };
-  const horaG = iso => { try { const d = X().localDay(iso), h = X().localTime(iso); if (!h) return ''; return d === X().hoy() ? h : `${X().fmtDate(d, true)} ${h}`; } catch (e) { return ''; } };
+  // «las 16:00» (o «a las 16:00») si es hoy; si no, «el 29 nov a las 16:00»: va detrás de «desde» o de «la última vez,»
+  const horaG = (iso, a = false) => { try { const d = X().localDay(iso), h = X().localTime(iso); if (!h) return ''; return d === X().hoy() ? `${a ? 'a ' : ''}las ${h}` : `el ${X().fmtDate(d, true)} a las ${h}`; } catch (e) { return ''; } };
   const durG = (a, b) => {
     const m = Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000));
     if (!Number.isFinite(m)) return '';
@@ -1637,12 +1638,12 @@
     // la guardia de LaLiga del servidor (D-483): un bloqueo que empieza o acaba y cuando no puede mirar; nunca una IP
     if (f.tipo === 'laliga' || f.tipo === 'laliga_fin') {
       const s = GNOM[d.servicio] || 'un servicio', ops = yJunto(Array.isArray(d.operadores) ? d.operadores : []);
-      if (f.tipo === 'laliga') return [`Bloqueo de LaLiga: ${s}`, [GQUE[d.servicio] || '', ops, d.desde ? 'desde las ' + horaG(d.desde) : ''].filter(Boolean).join(' · ')];
+      if (f.tipo === 'laliga') return [`Bloqueo de LaLiga: ${s}`, [GQUE[d.servicio] || '', ops, d.desde ? 'desde ' + horaG(d.desde) : ''].filter(Boolean).join(' · ')];
       return [`Terminó el bloqueo: ${s}`, [ops, d.desde && d.hasta ? 'duró ' + durG(d.desde, d.hasta) : ''].filter(Boolean).join(' · ')];
     }
-    if (f.tipo === 'guardia_ciega') return ['No puedo mirar los bloqueos de LaLiga', d.desde ? (d.fuente === 'forma' ? 'hayahora cambió la forma de sus datos' : 'hayahora no contesta') + ' desde las ' + horaG(d.desde) : ''];
-    if (f.tipo === 'guardia_vuelve') return ['Vuelvo a mirar los bloqueos de LaLiga', d.desde ? 'estuve sin mirar desde las ' + horaG(d.desde) : ''];
-    if (f.tipo === 'guardia_parada') return ['La guardia de LaLiga lleva 3 h sin mirar', d.ultima ? 'la última vez, a las ' + horaG(d.ultima) : ''];
+    if (f.tipo === 'guardia_ciega') return ['No puedo mirar los bloqueos de LaLiga', d.desde ? (d.fuente === 'forma' ? 'hayahora cambió la forma de sus datos' : 'hayahora no contesta') + ' desde ' + horaG(d.desde) : ''];
+    if (f.tipo === 'guardia_vuelve') return ['Vuelvo a mirar los bloqueos de LaLiga', d.desde ? 'estuve sin mirar desde ' + horaG(d.desde) : ''];
+    if (f.tipo === 'guardia_parada') return ['La guardia de LaLiga lleva 3 h sin mirar', d.ultima ? 'la última vez, ' + horaG(d.ultima, true) : ''];
     const PL = { files: ['foto', 'fotos'], boards: ['tablero', 'tableros'], clients: ['cliente', 'clientes'], bandejas: ['bandeja', 'bandejas'], tareas: ['tarea o nota', 'tareas o notas'], tfotos: ['foto de sesión', 'fotos de sesiones'], cobros: ['factura', 'facturas'], entregas: ['entrega', 'entregas'], cfacturas: ['PDF', 'PDF'], meses: ['mes', 'meses'], ubicaciones: ['ubicación', 'ubicaciones'], acuerdos: ['acuerdo', 'acuerdos'], paquetes: ['paquete', 'paquetes'], estilos: ['estilo', 'estilos'], enviados: ['envío a la web', 'envíos a la web'], campanas: ['campaña', 'campañas'] };
     if (f.tipo === 'borrado_masivo') return [`Se borraron ${+d.cuantos || 'muchos'} registros de una vez`, [Object.entries(d.almacenes || {}).map(([a, n]) => `${+n || 0} ${PL[a] ? PL[a][+n === 1 ? 0 : 1] : a}`).join(', '), quien].filter(Boolean).join(' · ')];
     const POR = { tope: 'era demasiado grande', forma: 'venía mal formado', turno: 'llegó sin el turno', turno_cambiado: 'el turno había cambiado', app: 'venía de una versión vieja de la Mesa', permiso: 'sin permiso', cursor: 'de otra copia del servidor', sesion: 'de una sesión cerrada' };

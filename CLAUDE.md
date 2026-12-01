@@ -74,8 +74,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   el portal, la Mesa, su nube, el almacén R2 de Zernio o zernio.com (sus IP, resueltas en cada pasada) y lo que caduca
   (`mesa.caducidades`); avisa al iPhone (`auto.laliga`, `auto.caduca`, por `mesa.avisos_cola`, que recoge `mesa_avisos_tic`), por
   correo (el buzón de los códigos, 465) y en «Avisos» (actividad `laliga`, `laliga_fin`, `guardia_*`). Los hosts y las caducidades,
-  en `.claude/guardia.json` (fuera de git: el R2 de Zernio y las fechas no van al repo). Órdenes: `node tools/web.mjs guardia <p>
-  [ver|probar] [--si]`, `guardia-tarea <p> si|no [--si]` y `caducidades <p> [poner] [--si]`.
+  en `.claude/guardia.json` (fuera de git: el R2 de Zernio y las fechas no van al repo). Sus avisos al iPhone y «3 h sin mirar» van por
+  la tarea de los avisos (`mesa-avisos`): sin ella quedan el correo y «Avisos». Órdenes: `node tools/web.mjs guardia <p>
+  [ver|probar|quitar] [--si]`, `guardia-tarea <p> si|no [--si]` y `caducidades <p> [poner] [--si]`.
 - Las copias (D-484): `tools/huellas.mjs <.tar>…` comprueba un «Exportar todo»; `tools/copia-fuera.mjs` (restic, cifrado aquí antes
   de salir) la copia fuera de casa, con lo que copia y adónde en `.claude/copia.json` (fuera de git) y su clave en `.env` (`COPIA_CLAVE`);
   nunca `forget` ni `prune`.
@@ -183,6 +184,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
 - La mesa nunca ve la clave: pide URLs firmadas a `tools/zernio.mjs` y sube las fotos con `MESA.startZernio`.
 - Las de los avisos (`AVISOS_PRUEBAS_…` y `AVISOS_REAL_…`: la pareja VAPID, la llave de la tarea y el secreto del aviso de Zernio) las crea
   una sola vez `tools/web.mjs avisos` y las añade al final de `.env` (nunca cambia ni quita una línea; decisión de Kevin del 30/11/2026).
+- Con `guardia real --si`, la clave del buzón de los códigos (`SMTP_CLAVE`) vive también como secreto `GUARDIA_SMTP_CLAVE` del proyecto real
+  (como ya vivía en el SMTP de Supabase): si cambia la contraseña de acceso@, ponla en `.env` y en el SMTP de Supabase y vuelve a pasar
+  `guardia real --si` (si no, la Mesa avisa «No puedo mandarte los correos de la guardia»).
 - La llave de la guardia (`GUARDIA_PRUEBAS_LLAVE`, `GUARDIA_REAL_LLAVE`) la crea igual, una vez, `tools/web.mjs guardia`; `COPIA_CLAVE` (la
   del repositorio de las copias) la pone Kevin y la guarda también en su app Contraseñas: sin ella la copia no se puede leer.
 - Las de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_REAL_TOKEN`, `SUPABASE_PRUEBAS_*`, `SUPABASE_*`) y las del buzón de los códigos (`SMTP_*`) viven igual, solo en `.env`; las lee

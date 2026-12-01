@@ -6,6 +6,7 @@
 import fs from 'node:fs'; import crypto from 'node:crypto';
 const TROZO = 8 << 20;
 let mal = 0;
+if (!process.argv.slice(2).length) { console.log('uso: node tools/huellas.mjs <archivo.tar>… (todas las partes de la copia)'); process.exit(2); }   // sin archivos no hay nada entero
 const grupos = new Map();   // «copia|ámbito» → { nombre, partes, vistas: Set, archivos, registros }
 for (const f of process.argv.slice(2)) {
   const fd = fs.openSync(f, 'r'), tamF = fs.fstatSync(fd).size, h = Buffer.alloc(512), ent = new Map();

@@ -58,6 +58,8 @@ try {
   ok(r.code === 1 && /2 copias distintas/.test(r.out), 'HU6 dos copias mezcladas: lo dice y 1', r.out);
   r = correr(parte(join(DIR, 'dan.tar'), { archivos: A, danar: true }));
   ok(r.code === 1 && /cabecera dañada/.test(r.out), 'HU7 una cabecera dañada: lo dice y 1', r.out);
+  r = correr();
+  ok(r.code === 2 && /uso:/.test(r.out) && !/todo entero/.test(r.out), 'HU8 sin archivos: dice cómo se usa y sale con 2 (nunca «todo entero»)', r.out);
 } finally {
   rmSync(DIR, { recursive: true, force: true });
 }

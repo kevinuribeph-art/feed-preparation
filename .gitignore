@@ -1,2 +1,5 @@
 .env
 CLAUDE.local.md
+# la guardia y las copias (D-481, D-484): hosts, fechas y rutas privadas, fuera del repo aunque .claude/ se saque del exclude local
+.claude/guardia.json
+.claude/copia.json

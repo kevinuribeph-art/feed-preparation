@@ -19768,7 +19768,7 @@
     } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }
   });
 
-  prueba('YF1', 'La guardia de LaLiga en «Avisos» (D-483): un bloqueo que empieza o acaba, «no puedo mirar», «vuelvo a mirar» y «3 h sin mirar» cuentan como avisos y salen con el servicio, lo que deja de funcionar, los operadores, la hora y lo que duró; nunca una IP, y lo que viene del servidor no es HTML', async () => {
+  prueba('YF1', 'La guardia de LaLiga en «Avisos» (D-483): un bloqueo que empieza o acaba, «no puedo mirar», «vuelvo a mirar», «3 h sin mirar» y un correo que no sale cuentan como avisos y salen con el servicio, lo que deja de funcionar, los operadores, la hora y lo que duró; nunca una IP, y lo que viene del servidor no es HTML', async () => {
     await tablero([pub(1)]);
     const A = M._in.nubeAlmacen, ahora = M._in.ahora(), iso = ms => new Date(ms).toISOString(), es = W.NubeNucleo.esAviso;
     const desde = iso(ahora - 3 * 3600e3), fin = iso(ahora - 1800e3), hh = 'las ' + M._in.localTime(desde), ayer = iso(ahora - 30 * 3600e3);
@@ -19776,26 +19776,26 @@
       { id: 9202, hora: fin, tipo: 'laliga_fin', detalle: { servicio: 'portal', operadores: ['Operador A', 'Operador <b>B</b>'], desde, hasta: fin } },
       { id: 9203, hora: desde, tipo: 'laliga', detalle: { servicio: 'r2', operadores: ['Operador A'], desde } },
       { id: 9204, hora: fin, tipo: 'guardia_ciega', detalle: { desde, fuente: 'caida' } },
-      { id: 9205, hora: fin, tipo: 'guardia_vuelve', detalle: { desde } },
       { id: 9206, hora: fin, tipo: 'guardia_parada', detalle: { ultima: desde } },
       { id: 9207, hora: fin, tipo: 'laliga', detalle: { servicio: 'otro', operadores: [], desde: null } },
-      { id: 9208, hora: fin, tipo: 'guardia_vuelve', detalle: { desde: ayer } }];
+      { id: 9208, hora: fin, tipo: 'guardia_vuelve', detalle: { desde: ayer } },
+      { id: 9209, hora: fin, tipo: 'guardia_correo', detalle: { paso: 'usuario o clave del buzón' } }];
     ok(filas.every(es), 'el núcleo no los cuenta como avisos: ' + filas.filter(f => !es(f)).map(f => f.tipo).join(', '));
     ok(!es({ tipo: 'guardia_pasada', detalle: {} }), 'cuenta como aviso lo que no lo es');
     try {
       await A.ponerAvisos(filas); await M.nube._releerAvisos();
       M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
       const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
-      ok(g && g.querySelectorAll('.nubeav').length === 8, 'los ocho avisos: ' + (g ? g.querySelectorAll('.nubeav').length : 0));
+      ok(g && g.querySelectorAll('.nubeav').length === 8, 'los ocho avisos (los que caben): ' + (g ? g.querySelectorAll('.nubeav').length : 0));
       ok(hh && /Bloqueo de LaLiga: el portal/.test(t) && t.includes('tus clientes no abren su web · Operador A y Operador <b>B</b> · desde ' + hh), 'empieza el del portal: ' + t.slice(0, 400));
       ok(!g.querySelector('.pp-est b'), 'un operador se escribe como HTML');
       ok(/Terminó el bloqueo: el portal/.test(t) && t.includes('Operador A y Operador <b>B</b> · duró 2 h 30 min'), 'termina, con lo que duró');
       ok(t.includes('Bloqueo de LaLiga: el almacén de fotos de Zernio') && t.includes('no se pueden subir fotos a Zernio desde la Mesa · Operador A'), 'el de Zernio');
       ok(t.includes('No puedo mirar los bloqueos de LaLiga') && t.includes('hayahora no contesta desde ' + hh), 'no puedo mirar');
-      ok(t.includes('Vuelvo a mirar los bloqueos de LaLiga') && t.includes('estuve sin mirar desde ' + hh), 'vuelvo a mirar');
       ok(t.includes('La guardia de LaLiga lleva 3 h sin mirar') && t.includes('la última vez, a ' + hh), '3 h sin mirar');
       ok(/Bloqueo de LaLiga: un servicio/.test(t), 'un servicio que no conoce');
-      ok(t.includes('estuve sin mirar desde el ' + M._in.fmtDate(M._in.localDay(ayer), true) + ' a las ' + M._in.localTime(ayer)), 'otro día: «desde el 29 nov a las 16:00»');
+      ok(t.includes('No puedo mandarte los correos de la guardia') && t.includes('el buzón falla en «usuario o clave del buzón»'), 'un correo que no sale');
+      ok(t.includes('Vuelvo a mirar los bloqueos de LaLiga') && t.includes('estuve sin mirar desde el ' + M._in.fmtDate(M._in.localDay(ayer), true) + ' a las ' + M._in.localTime(ayer)), 'otro día: «desde el 29 nov a las 16:00»');
       ok(!/\b\d{1,3}(\.\d{1,3}){3}\b/.test(t) && !/@/.test(t), 'una IP o un correo');
       g.querySelector('[data-nube="visto"][data-id="9201"]').click();
       await hasta(() => qa('.nubeav').length === 7, 3000, 'que «Visto» lo quite');

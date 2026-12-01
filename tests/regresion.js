@@ -33524,6 +33524,39 @@
     } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
   });
 
+  prueba('ZB4', 'Las cifras de Hoy, al día mientras se guarda (D-506, completa D-212): lo que se elimina, se cancela o se marca ya no cuenta en su cifra ni sale en su lista, también una sesión que se elimina (lo visto sin arreglar del lote 3 de «Mesa 6.0»); lo que solo cambia de fecha sigue en su cifra hasta releer; sin la operación, todo vuelve a lo del núcleo', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      const t1 = await M.personal.tarea({ txt: 'Hoy ZB4', fecha: '2026-11-04' });
+      const t2 = await M.personal.tarea({ txt: 'Vencida ZB4', fecha: '2026-11-02' });
+      await taSes('ss-zb4a', { txt: 'Sesión ZB4', fecha: '2026-11-04', hora: '17:00', clientes: [CLIENTE], clase: 'foto' });
+      await taSes('ss-zb4b', { txt: 'Otra ZB4', fecha: '2026-11-04', hora: '19:00', clientes: [CLIENTE], clase: 'foto' });
+      await M.personal._p.cargarTK();
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-04T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', '#movil .cifras'); await zbAvt();
+          const cifras = () => Object.fromEntries([...W.document.querySelectorAll('#movil .cifra')].map(b => [b.dataset.k, +b.querySelector('.v').textContent]));
+          const nucleo = M.movil._L.hoy.cifras, c0 = cifras();
+          igual(c0, { pasado: nucleo.pasado, hoy: nucleo.hoy, man: nucleo.man, espera: nucleo.espera, falta: nucleo.falta }, 'sin nada guardándose, las cifras no son las del núcleo');
+          ok(c0.hoy >= 4 && c0.pasado >= 2, 'Hoy sin lo de la prueba: ' + json(c0));
+          await zbGuarda([{ slot: t2.id, campo: 'tareaEliminar', valor: {} }, { slot: t1.id, campo: 'tarea', valor: { hecha: true } }, { slot: 'ss-zb4a', campo: 'citaEliminar', valor: {} }, { key, slot: 'r2', campo: 'estado', valor: { v: 'cancelado', motivo: '' } }, { slot: 'ss-zb4b', campo: 'sesInicio', valor: { fecha: '2026-11-20', hora: '19:00' } }]);
+          igual(cifras(), { ...c0, pasado: c0.pasado - 1, hoy: c0.hoy - 3 }, 'mientras se guarda, cuentan lo que sale (o descuentan lo que no)');
+          ok(![t1.id, t2.id, 'ss-zb4a'].some(id => W.document.querySelector(`#movil [data-id="${id}"]`)) && !W.document.querySelector(`#movil [data-ir="pub/${key}/r2"]`), 'lo que sale sigue en su lista');
+          ok(W.document.querySelector('#movil button.fila[data-id="ss-zb4b"] .mv-gira'), 'la que cambia de fecha no sigue en su sitio con su aro');
+          // con «Hoy» elegido, su lista y su cifra dicen lo mismo
+          W.document.querySelector('#movil .cifra[data-k="hoy"]').click(); await espera(150);
+          igual(W.document.querySelectorAll('#movil .sec .lista > *').length, c0.hoy - 3, 'con el filtro «Hoy», su lista no tiene lo que dice su cifra');
+          W.document.querySelector('#movil .cifra[data-k="hoy"]').click(); await espera(150);
+          W.localStorage.removeItem(ZB_COLA); await M.movil.pintar(); await espera(150);
+          igual(cifras(), c0, 'sin la operación, las cifras no vuelven a las del núcleo');
+        } finally { W.localStorage.removeItem(ZB_COLA); await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

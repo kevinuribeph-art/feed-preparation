@@ -1334,8 +1334,10 @@
     const campana = hayAv() ? `<button type="button" class="ib mv-av-cmp" data-ir="avisos" aria-label="Avisos">${ic('campana')}</button>` : '';   // los avisos (D-474), a la izquierda de «Apariencia»
     let html = top({ extra: campana + pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
-    html += `<div class="cifras c5" role="group" aria-label="Resumen">${CIFRAS.map(([k, t]) => { const n = R.cifras[k] || 0; return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
-    const V = hoyCtx(), por = c => R.items.filter(x => x.cat === c && !hoyFuera(x, V)), linea = x => lineaAviso(x, V);
+    // the five figures are the core's (D-212), less what is leaving Hoy while it is saved (D-506): counted by its id, as its list
+    const V = hoyCtx(), sale = R.items.filter(x => !x.hecha && hoyFuera(x, V)), cifra = k => Math.max(0, (R.cifras[k] || 0) - sale.filter(x => x.cat === k).length);
+    html += `<div class="cifras c5" role="group" aria-label="Resumen">${CIFRAS.map(([k, t]) => { const n = cifra(k); return `<button type="button" class="cifra${k === 'pasado' && n ? ' roja' : ''}${FILTRO === k ? ' on' : ''}" data-a="filtro" data-k="${k}" aria-pressed="${FILTRO === k}"${n || FILTRO === k ? '' : ' disabled'}><span class="v num">${n}</span><span class="k">${t}</span></button>`; }).join('')}</div>`;
+    const por = c => R.items.filter(x => x.cat === c && !hoyFuera(x, V)), linea = x => lineaAviso(x, V);
     let alguno = false;
     for (const [k, t] of GRUPOS) {
       if (FILTRO && FILTRO !== k && !(k === 'hoy' && FILTRO === 'man')) continue;

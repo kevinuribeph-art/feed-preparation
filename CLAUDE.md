@@ -34,7 +34,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   (solo su lectura, `M.campanasUI.movil`, D-394) y su cara, `movil.js` (Hoy, Clientes con «Mensuales · Esporádicos» y la página de cada esporádico, Tareas con «Tareas · Notas» y «Hechas hoy · N» (D-411), el mes, la publicación, captions, historias y sesiones, la página de un cliente de solo contenido, con la casilla de cada entrega (D-426), y la de una campaña, donde se cambia casi todo: un «+» en cada
   apartado, sus hojas, deslizar para quitar y el ojo de cada apartado, D-394, D-423; cambiar fecha y hora, estado, captions,
   tareas y sesiones, crear una sesión o una reunión (D-425), eliminarla con su pregunta, que la quita al momento de su web (D-460), «Marcar cobrada» desde la línea de cobro de «Clientes» (D-424), deslizar una tarea o una
-  nota («Hecha», «Eliminar» en terracota con «Deshacer», D-427) y contestar al cliente; D-386 a D-389). Lo nuevo del lote 6 va en su propia cola,
+  nota («Hecha», «Eliminar» en terracota con «Deshacer», D-427), una sesión o una reunión («Fecha» · «Eliminar») y una publicación («Fecha» · «Cancelar»), con la
+  hoja y la pregunta de su página (D-500 a D-502), y contestar al cliente; D-386 a D-389). Lo nuevo del lote 6 va en su propia cola,
   `mesa-movil-ops4`, la sesión eliminada (D-460), en `mesa-movil-ops5`, y los avisos (D-474: la campana de Hoy, «Avisos» `#avisos` con «Recibir avisos aquí» y
   «Probar aviso», y la fila «Aviso» de cada cosa), en `mesa-movil-ops6`: cada una, una cola que una Mesa anterior no lee. El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en

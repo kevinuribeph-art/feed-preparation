@@ -1105,7 +1105,7 @@
     const t = (k, i, txt) => `<button type="button" class="tab${on === k ? ' on' : ''}" data-ir="${k}"${on === k ? ' aria-current="page"' : ''}>${ic(i, on === k ? 2 : 1.75)}${txt}${k === 'tareas' && n ? `<span class="badge num" aria-label="${plural(n, 'tarea se ha pasado', 'tareas se han pasado')}">${n}</span>` : ''}</button>`;
     return `<nav class="tabs" aria-label="Secciones"><div class="tabs-in">${t('hoy', 'casa', 'Hoy')}${t('clientes', 'gente', 'Clientes')}${t('tareas', 'tareas', 'Tareas')}</div></nav>`;
   }
-  const fila = o => `<button type="button" class="fila${o.cls || ''}" ${o.a}>${o.izq || ''}<span class="tx"><span class="t1">${o.t1}</span><span class="t2">${o.t2}</span></span>${o.hr ? `<span class="hr num${o.hrRoja ? ' roja' : ''}">${esc(o.hr)}</span>` : ''}<span class="chev">${ic('der')}</span></button>`;
+  const fila = o => `<button type="button" class="fila${o.cls || ''}" ${o.a}>${o.izq || ''}<span class="tx"><span class="t1">${o.t1}</span><span class="t2">${o.t2}</span></span>${o.hr ? `<span class="hr num${o.hrRoja ? ' roja' : ''}">${esc(o.hr)}</span>` : ''}${o.gira ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>`;   // gira: se está guardando, el aro en el sitio de su flecha (D-501)
   const miniFila = (id, ico) => `<span class="ft">${foto(id, 60)}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`;
   const icoFila = (n, roja) => `<span class="ft ico${roja ? ' roja' : ''}"><span>${ic(n)}</span></span>`;
   const iniciales = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
@@ -1208,10 +1208,15 @@
     try { L.lin[k] = CMPV() ? await CMPV().lineas(cli, { enMarcha }) : []; } catch (e) { L.lin[k] = []; }
   }
   const lineasDe = (cli, enMarcha) => L.lin[cli + (enMarcha ? '|m' : '')] || [];
-  async function leerSes(id, entra) {   // una sesión entera (D-275): la vista sale de sesiones.js
-    if (!(M.sesiones && M.sesiones.movil)) { L.ses = null; L.error.ses = 'No se pudo leer la sesión: recarga la Mesa.'; return; }
-    try { const v = await M.sesiones.movil.vista(id); L.ses = v || { id, falta: true }; L.error.ses = ''; }
-    catch (e) { L.ses = null; L.error.ses = 'No se pudo leer la sesión.'; }
+  // una sesión entera (D-275): la vista sale de sesiones.js. Su lectura, aparte: {v} (null si ya no está) o {error}; la usa también
+  // su fila deslizada, que lee antes de abrir su hoja (D-501)
+  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_RED = 'Sin conexión: no se puede cambiar.';
+  async function sesLee(id) {
+    if (!(M.sesiones && M.sesiones.movil)) return { error: 'No se pudo leer la sesión: recarga la Mesa.' };
+    try { return { v: (await M.sesiones.movil.vista(id)) || null }; } catch (e) { return { error: 'No se pudo leer la sesión.' }; }
+  }
+  async function leerSes(id, entra) {
+    const r = await sesLee(id); L.ses = r.error ? null : r.v || { id, falta: true }; L.error.ses = r.error || '';
     if (entra && L.ses && !L.ses.falta && M.web && M.web.enSuWeb) M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null);   // for its question (D-460): read each time its page opens, never written
   }
   const SES_WEB = new Map();   // a session's id → the clients whose web has it now (read from the server when its page opens)
@@ -1354,7 +1359,9 @@
     if (!v || v.id !== RUTA.a) return top(vol) + `<main class="main" id="contenido">${L.error.esp ? mal(L.error.esp) : '<div class="lugar">Abriendo el cliente…</div>'}</main>` + tabs('clientes');
     if (v.falta) return top(vol) + `<main class="main" id="contenido">${vacio('Este cliente ya no está', 'Se borró o pasó a mensual en el escritorio.')}</main>` + tabs('clientes');
     const sec = (t, n, cuerpo, extra) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2>${extra || ''}</div>${cuerpo}</section>`;
-    const cita = k => fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: k.tramo ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + k.tramo) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha' });
+    // each appointment slides (D-501): «Fecha» and «Eliminar»; while its new date is being saved, the row already says it (the core's span)
+    const cita = k => { const i = sesIni(k), tr = i.op ? (i.fecha ? M.personal._p.tramo({ fecha: i.fecha, hora: i.hora }) : '') : k.tramo;
+      return dzSes(k.id, k.txt, fila({ a: `data-ir="ses/${esc(k.id)}"`, izq: icoFila(k.reunion ? 'gente' : 'claqueta'), t1: esc(k.txt), t2: tr ? esc((k.reunion ? 'Reunión' : 'Sesión') + ' · ' + tr) : (k.reunion ? 'Reunión' : 'Sesión') + ' · sin fecha', gira: i.op })); };
     const grupo = (t, l0) => { const l = l0.filter(k => !citaFuera(k.id)); return l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : ''; };
     const ag = v.agenda, nCitas = [...ag.proximas, ...ag.sinFecha, ...ag.pasadas].filter(k => !citaFuera(k.id)).length;   // one being eliminated, already gone (D-460)
     const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
@@ -1390,7 +1397,7 @@
     const ent = r => { const pe = enCurso(null, r.id, 'entHecha'), on = pe ? !!pe.valor.entregada : r.estado === 'entregada', que = r.que || 'Entrega sin título';
       const t2 = [r.cuanto ? esc(r.cuanto) : '', on ? `entregada el ${esc(corto((pe && pe.valor.entregada) || r.entregada))}` : r.estado === 'pasada' ? `<span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` : `antes del ${esc(corto(r.fecha))}`].filter(Boolean).join(' · ');
       return `<div class="tarea mv-enr${on ? ' hecha' : ''}${!on && r.estado === 'pasada' ? ' mk-pasado' : ''}"><button type="button" class="casilla" data-a="enthecha" data-id="${esc(r.id)}" role="checkbox" aria-checked="${on}" aria-label="${esc((on ? 'Entregada: ' : 'Marcar como entregada: ') + que)}"${sinRed() || pe ? ' disabled' : ''}${pe ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><span class="tx"${r.enlace ? ` data-a="enlace" data-u="${esc(r.enlace)}" role="button" tabindex="0"` : ''}><span class="tt">${esc(que)}${pe ? ' ' + GIRA : ''}</span><span class="tm">${t2}</span></span>${r.enlace ? `<button type="button" class="ib mv-enf" data-a="enlace" data-u="${esc(r.enlace)}" aria-label="${esc('Abrir el enlace: ' + que)}">${ic('fuera')}</button>` : ''}</div>`; };
-    const ses = t => fila({ a: `data-ir="ses/${esc(t.id)}"`, t1: esc(t.nombre), t2: esc([t.tipo, t.hora].filter(Boolean).join(' · ')), hr: t.fecha ? corto(t.fecha) : 'Sin fecha' });
+    const ses = t => { const i = sesIni(t); return dzSes(t.id, t.nombre, fila({ a: `data-ir="ses/${esc(t.id)}"`, t1: esc(t.nombre), t2: esc([t.tipo, i.hora].filter(Boolean).join(' · ')), hr: i.fecha ? corto(i.fecha) : 'Sin fecha', gira: i.op })); };   // slides too (D-501)
     const sec = (t, n, cuerpo) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2></div>${cuerpo}</section>`;
     const anio = m => m.slice(0, 4) === v.hoy.slice(0, 4) ? '' : ' ' + m.slice(0, 4);
     let html = top(volverMes()) + `<main class="main" id="contenido"><div class="titulo"><h1>${esc(v.nombre)}</h1><p>${esc(v.linea)}</p></div>${lineasHTML(lineasDe(v.client))}`;
@@ -1673,7 +1680,7 @@
       ${p.publicada || p.tocaria || p.estado.k === 'cancelado' ? '' : filaAviso({ ref: `pub|${v.key}|${p.id}`, tipo: 'pub', nombre: p.nombre, fecha: fop ? (fop.valor.hora ? X().madridISO(fop.valor.dia, fop.valor.hora) : fop.valor.dia) : p.fecha.iso, fechaTxt: minus1(campoFecha(fVer)) })}
       <button type="button" class="campo" data-a="estado"${offline || eop ? ' disabled' : ''}${eop ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${est(eVer)}</span>${eop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
     </div>`;
-    if (offline) html += `<p class="solo-mac">Sin conexión: no se puede cambiar. Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
+    if (offline) html += `<p class="solo-mac">${NO_RED} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
     const c = p.captions, cop = c && enCurso(v.key, p.id, 'capElegir'), kPick = cop ? cop.valor : c && c.pick, k0 = c && kPick != null ? c.opciones.find(o => o.k === kPick) : null, top0 = k0 && enCurso(v.key, p.id, 'capTexto', k0.k), k = top0 ? { ...k0, texto: top0.valor.texto, editada: true } : k0;
     html += `<div class="cap"><div class="cap-h"><h2>Caption${cop || top0 ? ' ' + GIRA : ''}</h2>${c ? `<button type="button" class="lnk" data-ir="cap/${esc(v.key)}/${esc(p.id)}">${c.opciones.length} opciones</button>` : ''}</div>`
       + (k ? `<div class="cap-b"><div class="cap-t">${esc(k.texto)}</div><span class="tono">Tono <b>${esc(k.tono)}</b>${k.editada ? ' · retocado' : ''}</span></div>`   // entero, sin plegar (D-271, punto 4)
@@ -1752,13 +1759,14 @@
     const hop = enCurso(null, x.id, 'tarea'); if (hop) x = { ...x, hecha: hop.valor.hecha ? x.hecha || new Date().toISOString() : null };   // marcada, mientras se guarda (D-271, punto 9)
     const tex = enCurso(null, x.id, 'tareaTexto'), fop = enCurso(null, x.id, 'tareaFecha'), edita = !!(tex || fop || opsLeer().some(o => o.estado === 'nueva' && o.slot === x.id && NUEVOS.test(o.campo)));
     if (tex) x = { ...x, txt: tex.valor }; if (fop) x = { ...x, fecha: fop.valor || null };   // lo editado, ya a la vista (D-272)
-    if ((fop || hop) && x.tipo === 'tarea' && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT(x, hoy()) };   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
-    const nota = x.tipo === 'nota', ses = x.tipo === 'sesion';
+    const nota = x.tipo === 'nota', ses = x.tipo === 'sesion', i0 = ses ? sesIni(x) : null, iop = i0 && i0.op ? i0 : null;
+    if (iop) x = { ...x, fecha: iop.fecha || null, hora: iop.hora };   // una sesión que cambia de fecha desde su fila: la nueva, ya a la vista (D-501)
+    if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT(x, hoy()) };   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
     const meta = [];
     if (nota) meta.push(`Nota · ${esc(plural(String(x.txt).split('\n').length, 'línea', 'líneas'))}`);
     if (x.hecha && !nota) meta.push(`Hecha a las ${esc(X().localTime(x.hecha))}`);
-    else if (x.grupo === 'pasado' && x.fecha) meta.push(`<span class="roja">${esc(corto(x.fecha))}</span>`);
-    else if ((x.grupo === 'despues' || o.fecha) && x.fecha) meta.push(esc(cap1(DS[dow(x.fecha)]) + ' ' + corto(x.fecha)));
+    else if (x.grupo === 'pasado' && x.fecha && !iop) meta.push(`<span class="roja">${esc(corto(x.fecha))}</span>`);
+    else if ((x.grupo === 'despues' || o.fecha || iop) && x.fecha) meta.push(esc(cap1(DS[dow(x.fecha)]) + ' ' + corto(x.fecha)));
     if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
     else if (!nota && x.hora && !x.hecha && x.fecha) meta.push(`<span class="num">${esc(x.hora)}</span>`);   // a task's hour, from the core (D-384)
     if (!x.hecha || nota) x.clientes.filter(c => c !== o.sin).slice(0, 2).forEach(c => meta.push(`<span class="cn">${av(c)}<span>${esc(nombreCli(c))}</span></span>`));
@@ -1766,7 +1774,7 @@
     const titulo = nota ? String(x.txt).split('\n')[0] : x.txt;
     const casilla = nota ? `<span class="nota-ic">${ic('nota')}</span>` : `<button type="button" class="casilla" data-a="hecha" data-id="${esc(x.id)}" role="checkbox" aria-checked="${!!x.hecha}" aria-label="${esc(x.hecha ? 'Hecha: ' + titulo : 'Marcar como hecha: ' + titulo)}"${sinRed() || hop ? ' disabled' : ''}${hop ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button>`;
     const fila = `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span><span class="tm">${meta.join('')}</span></span></div>`;
-    return ses ? fila : dzFila(x, nota, titulo, fila);   // una tarea o una nota se desliza (D-388); una sesión, no
+    return dzFila(x, nota, titulo, fila);   // una tarea o una nota se desliza (D-388); una sesión o una reunión, también (D-501)
   }
   const NUEVA = { txt: '', fecha: '', cliente: '' };
   function nuevaHTML(nv) {   // nv: en Notas, una nota nueva (sin fecha ni el botón de nota)
@@ -1790,9 +1798,15 @@
   const dzEnv = (clave, fila, bs, deFila) => `<div class="mv-dzw${deFila ? ' mv-dzf' : ''}" data-dz="${esc(clave)}">${fila}<div class="mv-dza" aria-hidden="true">${bs}</div></div>`;
   function dzFila(x, nota, titulo, fila) {
     const b = (a, cls, i, t) => dzB(a, cls, i, t, titulo, `data-id="${esc(x.id)}"`);
-    const bs = nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar') : b('dzelim', 'elim', 'basura', 'Eliminar');
+    const bs = x.tipo === 'sesion' ? dzSesB(x.id, titulo) : nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar') : b('dzelim', 'elim', 'basura', 'Eliminar');
     return dzEnv(x.id, fila, bs);
   }
+  // una sesión o una reunión deslizada (D-501): «Fecha» y «Eliminar», los de su página. En Tareas su fila es una .tarea (dzFila); en
+  // la página de un esporádico y en la de un cliente de solo contenido, una fila() (dzSes)
+  const dzSesB = (id, titulo) => dzB('dzsesfecha', 'gris', 'cal', 'Fecha', titulo, `data-id="${esc(id)}"`) + dzB('dzseselim', 'elim', 'basura', 'Eliminar', titulo, `data-id="${esc(id)}"`);
+  const dzSes = (id, titulo, fila) => dzEnv(id, fila, dzSesB(id, titulo), true);
+  // su inicio mientras se guarda otro (sesInicio): el nuevo, ya a la vista en su fila; si solo se quitó el día, la hora se queda
+  const sesIni = k => { const o = enCurso(null, k.id, 'sesInicio'), v = (o && o.valor) || {}; return o ? { op: true, fecha: v.fecha || '', hora: 'hora' in v ? v.hora || '' : k.hora || '' } : { op: false, fecha: k.fecha || '', hora: k.hora || '' }; };
   const dzAncho = w => w.querySelectorAll(':scope > .mv-dza > .mv-dzb').length * DZ_B;
   const dzPoner = (w, x, sinMov) => { w.classList.toggle('dz-mueve', !!sinMov); w.style.setProperty('--dx', x + 'px'); w.classList.toggle('dz-on', x !== 0); const a = w.querySelector(':scope > .mv-dza'); if (a) a.setAttribute('aria-hidden', x === 0 ? 'true' : 'false'); };
   function dzCerrar(ya) {
@@ -2265,7 +2279,7 @@
   C.pantSes = () => {
     const v = L.ses, r0 = RUTA;
     if (!v || v.id !== r0.a) return top(volverSes()) + `<main class="main sin-tabs" id="contenido">${L.error.ses ? mal(L.error.ses) : '<div class="lugar">Abriendo la sesión…</div>'}</main>`;
-    if (v.falta) return top(volverSes()) + `<main class="main sin-tabs" id="contenido">${vacio('Esta sesión ya no está', 'Se quitó en otro aparato.')}</main>`;
+    if (v.falta) return top(volverSes()) + `<main class="main sin-tabs" id="contenido">${vacio(SES_FALTA[0], SES_FALTA[1])}</main>`;
     const off = sinRed(), dis = off ? ' disabled' : '', iop = sesCurso('sesInicio'), cop = sesCurso('sesClientes'), nop = sesCurso('sesNombre');
     const ini = iop ? { fecha: iop.valor.fecha, hora: iop.valor.hora } : { fecha: v.fecha, hora: v.hora }, clis = cop ? cop.valor : v.clientes, nombre = nop ? nop.valor : v.nombre;
     const cuando = ini.fecha ? `${campoFecha({ dia: ini.fecha, hora: ini.hora })}${!iop && v.fin && v.fin.hora && v.fin.fecha === v.fecha ? '\u00a0–\u00a0' + v.fin.hora : ''}` : 'Sin fecha';
@@ -2299,7 +2313,7 @@
         <button type="button" class="campo" data-a="sesfecha"${dis || (iop ? ' disabled' : '')}${iop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num dos">${esc(cuando)}${fin}</span>${iop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
         ${filaAviso({ ref: 'tar|' + v.id, tipo: 'ses', como: v.clase === 'Reunión' ? 'Como las reuniones' : 'Como las sesiones', nombre, fecha: ini.fecha ? (ini.hora ? X().madridISO(ini.fecha, ini.hora) : ini.fecha) : '', fechaTxt: ini.fecha ? minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : '' })}
         <button type="button" class="campo" data-a="sesclis"${dis || (cop ? ' disabled' : '')}${cop ? ' aria-busy="true"' : ''}><span class="k">${clis.filter(conocido).length > 1 ? 'Clientes' : 'Cliente'}</span><span class="v mv-scl">${clis.filter(conocido).length ? `<span class="mv-avs">${clis.filter(conocido).slice(0, 3).map(c => av(c)).join('')}</span><span class="nm">${clis.filter(conocido).map(c => esc(nombreCli(c))).join('\u00a0· ')}</span>` : 'Sin cliente'}</span>${cop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
-      </div>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}
+      </div>${off ? `<p class="solo-mac">${NO_RED}</p>` : ''}
       ${v.apartados.map(apHTML).join('')}
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}
       <div class="grupo mv-selim-g"><button type="button" class="campo mv-selim" data-a="seselim"${dis}>${v.clase === 'Reunión' ? 'Eliminar reunión' : 'Eliminar sesión'}</button></div>
@@ -2307,9 +2321,11 @@
   };
   // eliminate it (D-460): its question is the brake (no «Deshacer» after it); what «Eliminar sesión» does on the Mac, and its web loses
   // it at once, both in the core (citaEliminar). The line about its web, only if its web has it (read when its page opened)
-  C.seselim = () => {
-    const v = L.ses; if (!v || v.falta || sinRed()) return;
-    const reu = v.clase === 'Reunión', nop = sesCurso('sesNombre'), nombre = nop ? nop.valor : v.nombre, iop = sesCurso('sesInicio'), ini = iop ? iop.valor : { fecha: v.fecha, hora: v.hora };
+  // hojaSesElim(v, alSi): with the session read (its page's, or read by its swiped row before opening, D-501); alSi(op) does what
+  // comes after «Eliminar»: from its page, save and go back; from a list, the row goes and it is saved, without leaving the list
+  function hojaSesElim(v, alSi) {
+    if (!v || v.falta || sinRed()) return;
+    const reu = v.clase === 'Reunión', nop = enCurso(null, v.id, 'sesNombre'), nombre = nop ? nop.valor : v.nombre, iop = enCurso(null, v.id, 'sesInicio'), ini = iop ? iop.valor : { fecha: v.fecha, hora: v.hora };
     const que = (reu ? 'Reunión' : 'Sesión') + (ini.fecha ? ' del ' + minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : ' sin fecha');
     const webTxt = l => (l && l.length ? `Se quita también de la web de ${X().listaY(l.map(nombreCli))}.` : '');
     const h = hoja(`<h2 class="mv-conf-t">¿Eliminar «${esc(nombre)}»?</h2><p class="ex mv-conf-x">${esc(que)}. <span data-ses-web>${esc(webTxt(SES_WEB.get(v.id)))}</span>${SES_WEB.get(v.id) && SES_WEB.get(v.id).length ? ' ' : ''}No se puede deshacer.</p><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Eliminar</button><button type="button" class="btn sua" data-a2="no">No, dejarla</button></div>`, { etiqueta: reu ? 'Eliminar reunión' : 'Eliminar sesión' });
@@ -2317,11 +2333,11 @@
       const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
       if (b.dataset.a2 === 'no') return cerrarHojas();
       cerrarHojas(true);
-      guardar({ slot: v.id, campo: 'citaEliminar', valor: {}, visto: { existe: true }, nombre });
-      atras(volverSes().destino);   // the page it came from, without it already (it is being eliminated)
+      alSi({ slot: v.id, campo: 'citaEliminar', valor: {}, visto: { existe: true }, nombre });
     });
     if (!SES_WEB.has(v.id) && M.web && M.web.enSuWeb) M.web.enSuWeb(v.id).then(l => { if (!l) return; SES_WEB.set(v.id, l); const w = h.isConnected && h.querySelector('[data-ses-web]'); if (w && l.length) w.textContent = webTxt(l) + ' '; }).catch(() => null);   // not read yet
   };
+  C.seselim = () => hojaSesElim(L.ses, op => { guardar(op); atras(volverSes().destino); });   // the page it came from, without it already (it is being eliminated)
   // a question (D-383): its circle marks or unmarks it; a tap on it writes its answer, in a sheet as a text section's
   const pqDe = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap), g = a && (a.grupos || []).find(x => x.id === b.dataset.g), i = g && g.items.find(x => x.id === b.dataset.q); return i ? { v, a, g, i } : null; };
   C.sespqk = b => { const o = pqDe(b); if (!o) return; const on = b.getAttribute('aria-pressed') === 'true'; guardar({ slot: o.v.id, campo: 'sesPregunta', valor: { ap: o.a.id, g: o.g.id, q: o.i.id, hecha: !on }, visto: { r: o.i.r, hecha: o.i.hecha }, nombre: o.v.nombre, etq: o.i.p }); };
@@ -2590,8 +2606,10 @@
         const nuevo = [...sel], ant = [...v.clientes].sort(); if (JSON.stringify([...nuevo].sort()) !== JSON.stringify(ant)) guardar({ slot: v.id, campo: 'sesClientes', valor: nuevo, visto: ant, nombre: v.nombre }); });
     }
   };
-  C.sesfecha = () => {
-    const v = L.ses; if (!v) return;
+  // hojaSesFecha(v): its sheet «Fecha y hora», with the session read (its page's, or read by its swiped row before opening, D-501)
+  C.sesfecha = () => { if (L.ses) hojaSesFecha(L.ses); };
+  function hojaSesFecha(v) {
+    if (!v || v.falta) return;
     let dia = v.fecha || '', conHora = !!v.hora, hh = (v.hora || '10:00').slice(0, 2), mm = (v.hora || '10:00').slice(3, 5), mes = (v.fecha || hoy()).slice(0, 7);   // sin fecha: ningún día elegido (guardar sin tocar no pone hoy)
     const mins = MINS.includes(mm) ? MINS : [...MINS, mm].sort();
     const dur = () => { if (!v.fin || !v.fin.fecha || !v.fecha) return ''; if (v.fin.hora && v.hora && v.fin.fecha === v.fecha) { const a = +v.hora.slice(0, 2) * 60 + +v.hora.slice(3, 5), b = +v.fin.hora.slice(0, 2) * 60 + +v.fin.hora.slice(3, 5), c = (+hh * 60 + +mm) + (b - a); return c < 1440 ? `Termina a las ${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}.` : 'El fin se mueve con el inicio.'; } return 'El fin se mueve con el inicio.'; };
@@ -2612,7 +2630,7 @@
       if (b.dataset.a2 === 'guardar' && !dia) { if (!conHora) return cerrarHojas(); return aviso('Elige un día para la sesión.'); }
       if (b.dataset.a2 === 'guardar') { leer(); const valor = { fecha: dia, hora: conHora ? `${hh}:${mm}` : '' }; cerrarHojas(true); if (valor.fecha !== v.fecha || valor.hora !== v.hora) guardar({ slot: v.id, campo: 'sesInicio', valor, visto: { fecha: v.fecha, hora: v.hora }, nombre: v.nombre }); }
     });
-  };
+  }
 
   function accion(a, b, e) {
     switch (a) {
@@ -3181,6 +3199,33 @@
     const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';
     if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
   };
+  // ---------- una sesión o una reunión deslizada (D-501): «Fecha» y «Eliminar» abren la hoja y la pregunta de su página ----------
+  // El botón cierra antes su fila (con ella abierta, el primer toque en la hoja solo la cerraría) y lee antes de abrir: nunca una hoja
+  // con datos a medias (su fin, «Sin fecha», su web). Si no se pudo leer o ya no está, lo dice y no abre nada; otro toque mientras
+  // lee no abre dos, y si entretanto se cambió de pantalla, tampoco. Sin red no se cambia, como en su página
+  let DZ_LEE = false;
+  async function dzAbre(fn) {
+    if (DZ_LEE) return; dzCerrar(true);
+    if (sinRed()) return aviso(NO_RED, { error: true });
+    DZ_LEE = true; const h0 = location.hash;
+    try { await fn(() => location.hash === h0 && !capas.querySelector('.hoja')); } finally { DZ_LEE = false; }
+  }
+  async function sesLeida(id) {
+    const r = await sesLee(id);
+    if (r.error) { aviso(r.error, { error: true }); return null; }
+    if (!r.v) { aviso(`${SES_FALTA[0]}: ${minus1(SES_FALTA[1])}`); releer(); return null; }
+    return r.v;
+  }
+  const dzDe = clave => raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(clave)}"]`);
+  C.dzsesfecha = b => dzAbre(async sigue => { const v = await sesLeida(b.dataset.id); if (v && sigue()) hojaSesFecha(v); });
+  C.dzseselim = b => dzAbre(async sigue => {
+    const id = b.dataset.id;
+    // what its web has, read again as when its page opens (D-460), waiting for it a moment at most: late, the question fills it in
+    const web = M.web && M.web.enSuWeb ? Promise.race([M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null), new Promise(r => setTimeout(r, 1500))]) : null;
+    const v = await sesLeida(id); if (!v) return;
+    await web; if (!sigue()) return;
+    hojaSesElim(v, async op => { await dzSalir(dzDe(id)); guardar(op); });   // the row goes and folds, as a task's (D-388); the list stays
+  });
   C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar({ slot: x.id, campo: 'tarea', valor: { hecha: !x.hecha }, visto: { hecha: !!x.hecha }, nombre: String(x.txt).split('\n')[0] }); };
   async function crearTarea(tipo) {
     const txt = NUEVA.txt.trim(); if (!txt) { const i = raiz.querySelector('[data-nueva]'); if (i) i.focus(); return; }

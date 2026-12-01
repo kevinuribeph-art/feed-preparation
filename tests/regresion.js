@@ -32982,6 +32982,155 @@
     });
   });
 
+  const zaDos = [['Fecha', 'gris'], ['Eliminar', 'elim']];
+  const zaLinea = el => { const s = W.getComputedStyle(el, '::before'); return s.content === 'none' ? null : s.left; };
+  prueba('ZA2', 'Una sesión o una reunión se desliza en Tareas (D-501, sustituye en parte D-388): «Fecha» y «Eliminar», y una tarea sigue con su «Eliminar»; «Fecha» abre la hoja «Fecha y hora» de su página con su dato leído antes (su día, su hora, su fin, «Sin fecha») y con la fila ya cerrada: el primer toque en la hoja cuenta; guardar no sale de Tareas y la fila enseña ya su fecha nueva con el aro; «Eliminar» hace la pregunta de D-460 (qué es, su fecha, de qué web se quita, «No se puede deshacer.»), «No, dejarla» no escribe y «Eliminar» saca la fila sin salir de Tareas, por su cola, sin «Deshacer»; y mirar (abrir y cerrar la fila y sus hojas) no escribe', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    await taSes('ss-za2a', { txt: 'Sesión ZA2', fecha: `${MES}-12`, hora: '10:00', fin: { fecha: `${MES}-12`, hora: '12:00' }, clientes: [CLIENTE], clase: 'foto' });
+    await taSes('ss-za2b', { txt: 'Reunión ZA2', fecha: `${MES}-13`, hora: '18:00', clientes: [CLIENTE], clase: 'reunion' });
+    await M._in.idbPut('tareas', 'tkza2tarea00001', { id: 'tkza2tarea00001', tipo: 'tarea', txt: 'Tarea ZA2', fecha: `${MES}-12`, creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z' });
+    await M.personal._p.cargarTK();
+    try {
+      await conWeb(async sv => {
+        wbSesion(); ok((await M.web.enviar()).ok, 'no se envió');
+        sv.db.sesiones = sv.db.sesiones.filter(x => x.id !== 'ss-za2b');   // la reunión: su web no la tiene
+        await enMovilPagina(async () => {
+          sv.enMarco(); wbSesion();
+          const C = await nubeCara(key);
+          try {
+            relojEn('2026-11-10T10:00:00+01:00'); await M.movil.releer();
+            await irMovil('#tareas', '#movil .mv-dzw[data-dz="ss-za2a"]');
+            igual([zaBotones('ss-za2a'), zaBotones('ss-za2b'), zaBotones('tkza2tarea00001')], [zaDos, zaDos, [['Eliminar', 'elim']]], 'los botones de cada fila');
+            ok(zaW('ss-za2a').firstElementChild.matches('.tarea') && zaW('ss-za2a').querySelector('.casilla[data-a="hecha"]') && !zaW('ss-za2a').classList.contains('mv-dzf'), 'en Tareas su fila ya no es una tarea con casilla');
+            const col = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+            igual(W.getComputedStyle(zaW('ss-za2a').querySelector('[data-a="dzseselim"]')).backgroundColor, col('--acc'), '«Eliminar» no va en terracota');
+            ok(zaW('ss-za2a').querySelector('.mv-dza').getAttribute('aria-hidden') === 'true' && [...zaW('ss-za2a').querySelectorAll('.mv-dzb')].every(b => b.tabIndex === -1), 'cerrada, sus botones se leen');
+            // mirar no escribe: abrir y cerrar la fila, su hoja de fecha y su pregunta
+            const esc = contarEscrituras();
+            await zaAbre('ss-za2a'); igual(zaDx('ss-za2a'), -176, 'abierta del ancho de sus dos botones');
+            zaToque(zaW('ss-za2a').querySelector('[data-a="dzsesfecha"]'));
+            let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+            igual(zaDx('ss-za2a'), 0, 'la hoja se abrió con la fila abierta');
+            igual([h.querySelector('h2').textContent, h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia, h.querySelector('[data-rueda="h"]').getAttribute('aria-valuetext'), h.querySelector('[data-rueda="m"]').getAttribute('aria-valuetext'), (h.querySelector('[data-dur]') || {}).textContent, h.querySelector('[data-a2="sinfecha"]').disabled],
+              ['Fecha y hora', 'Sesión ZA2', `${MES}-12`, '10', '00', 'Termina a las 12:00.', false], 'su hoja, con su dato');
+            zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
+            ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja («Cancelar») se perdió');
+            await zaAbre('ss-za2a'); zaToque(zaW('ss-za2a').querySelector('[data-a="dzseselim"]'));
+            h = await hojaCara('.mv-conf', 'su pregunta');
+            igual([h.querySelector('h2').textContent, h.querySelector('.mv-conf-x').textContent], ['¿Eliminar «Sesión ZA2»?', 'Sesión del jue 12 nov · 10:00. Se quita también de la web de Cliente de prueba. No se puede deshacer.'], 'su pregunta, la de su página, con su web ya leída');
+            igual([...h.querySelectorAll('.botones button')].map(x => [x.textContent, x.className]), [['Eliminar', 'btn pri'], ['No, dejarla', 'btn sua']], 'sus botones');
+            zaToque(h.querySelector('[data-a2="no"]')); await espera(450);
+            ok(!W.document.querySelector('#movil .hoja.on'), '«No, dejarla» no la cerró');
+            igual([esc.total, json(ycColas())], [0, json({ 'mesa-movil-ops': [], 'mesa-movil-ops2': [], 'mesa-movil-ops3': [], 'mesa-movil-ops4': [], 'mesa-movil-ops5': [] })], 'mirar escribió: ' + esc.de.join(', '));
+            // «Fecha»: otro día; guardar no sale de Tareas y la fila ya lo dice
+            await zaAbre('ss-za2a'); zaToque(zaW('ss-za2a').querySelector('[data-a="dzsesfecha"]')); h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+            zaToque(h.querySelector(`[data-dia="${MES}-20"]`)); ok(h.querySelector(`.sd.sel[data-dia="${MES}-20"]`), 'el día tocado no quedó elegido');
+            C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
+            igual([W.location.hash, json(ycColas()['mesa-movil-ops2'])], ['#tareas', json(['sesInicio'])], 'guardar salió de Tareas o no fue a su cola');
+            ok(zaW('ss-za2a').querySelector('.mv-gira') && /Vie 20 nov/.test(mvTxt(zaW('ss-za2a').querySelector('.tm'))), 'la fila no enseña su fecha nueva mientras se guarda: ' + mvTxt(zaW('ss-za2a').querySelector('.tm')));
+            C.corte.demora = 0;
+            await hasta(async () => { const r = await M._in.idbGet('tareas', 'ss-za2a'); return r.fecha === `${MES}-20` && r.hora === '10:00' && r.fin && r.fin.fecha === `${MES}-20` && r.fin.hora === '12:00' && /Guardado/.test(avisoCara()); }, 15000, 'su fecha nueva, con su fin movido');
+            await hasta(() => zaW('ss-za2a') && !zaW('ss-za2a').querySelector('.mv-gira'), 6000, 'la fila, ya guardada');
+            // la reunión, que su web no tiene: su pregunta no dice nada de su web
+            await zaAbre('ss-za2b'); zaToque(zaW('ss-za2b').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+            igual(h.querySelector('.mv-conf-x').textContent, 'Reunión del vie 13 nov · 18:00. No se puede deshacer.', 'una que su web no tiene');
+            zaToque(h.querySelector('[data-a2="no"]')); await espera(450);
+            // «Eliminar»: la fila sale, Tareas se queda, su cola, lo que pasó y sin «Deshacer»
+            sinAviso(); await zaAbre('ss-za2a'); zaToque(zaW('ss-za2a').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+            igual(h.querySelector('.mv-conf-x').textContent, 'Sesión del vie 20 nov · 10:00. Se quita también de la web de Cliente de prueba. No se puede deshacer.', 'su fecha nueva en la pregunta');
+            C.corte.demora = 400; zaToque(h.querySelector('[data-a2="si"]')); await espera(60);
+            ok(zaW('ss-za2a').classList.contains('dz-sale') && W.location.hash === '#tareas', 'la fila no sale o se salió de Tareas: ' + W.location.hash);
+            await hasta(() => json(ycColas()['mesa-movil-ops5']) === json(['citaEliminar']), 3000, 'su operación, en su cola');
+            await hasta(() => !zaW('ss-za2a'), 3000, 'que la fila ya no esté');
+            C.corte.demora = 0;
+            await hasta(() => /Sesión eliminada/.test(avisoCara()), 15000, '«Sesión eliminada»');
+            igual([avisoCara(), W.location.hash], ['Sesión eliminada. Se quitó de la web de Cliente de prueba.', '#tareas'], 'el aviso (sin «Deshacer») y dónde se queda');
+            ok(!(await M._in.idbGet('tareas', 'ss-za2a')) && !sv.db.sesiones.some(x => x.id === 'ss-za2a') && (await M._in.idbGet('tareas', 'ss-za2b')), 'sigue en la Mesa o en su web, o se fue la otra');
+          } finally { await C.fin(); }
+        });
+      });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('ZA3', 'Una sesión o una reunión se desliza en la página de un esporádico (D-501): cada cita de su agenda, una fila en su envoltorio con «Fecha» y «Eliminar» y su línea a 84 px; «Fecha» de una sin día abre su hoja sin día elegido y con «Sin fecha» apagado; al guardar, la página se queda y la fila dice ya su día nuevo con el aro en el sitio de su flecha; «Eliminar» pregunta y, al aceptar, la fila sale y la página se queda', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00'); const key = M.status().key;
+    try {
+      await epListo();
+      const { e, s1, s2, s3 } = await epCliente('za3esp', 'Taller ZA3', { sinCobro: true });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-19T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#esp/' + e.id, `#movil .mv-dzw[data-dz="${s2.id}"]`);
+          for (const s of [s1, s2, s3]) { ok(zaW(s.id) && zaW(s.id).classList.contains('mv-dzf') && zaW(s.id).firstElementChild.matches(`button.fila[data-ir="ses/${s.id}"]`), 'una cita sin su envoltorio de fila'); igual(zaBotones(s.id), zaDos, 'sus botones'); }
+          igual([s1, s2, s3].map(s => zaLinea(zaW(s.id))), [null, null, null], 'cada cita va sola en su grupo: sin línea encima');
+          // «Fecha» de la que no tiene día
+          await zaAbre(s3.id); zaToque(zaW(s3.id).querySelector('[data-a="dzsesfecha"]'));
+          let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+          igual([h.querySelector('.ex').textContent, !!h.querySelector('.sd.sel'), h.querySelector('[data-a2="sinfecha"]').disabled, zaDx(s3.id)], ['Sin día za3esp', false, true, 0], 'la hoja de una sin día');
+          zaToque(h.querySelector('[data-dia="2026-11-25"]')); ok(h.querySelector('.sd.sel[data-dia="2026-11-25"]'), 'el primer toque en la hoja se perdió');
+          C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
+          const f3 = zaW(s3.id).firstElementChild;
+          ok(W.location.hash === '#esp/' + e.id && f3.querySelector('.mv-gira') && !f3.querySelector('.chev') && /Sesión · mié 25 nov/.test(mvTxt(f3.querySelector('.t2'))), 'se salió de su página o la fila no dice su día nuevo: ' + W.location.hash + ' · ' + mvTxt(f3));
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('tareas', s3.id)).fecha === '2026-11-25' && /Guardado/.test(avisoCara()), 15000, 'su día nuevo');
+          await hasta(() => zaW(s3.id) && !zaW(s3.id).querySelector('.mv-gira') && zaW(s3.id).querySelector('.chev'), 6000, 'la fila, ya guardada, con su flecha');
+          igual([zaLinea(zaW(s2.id)), zaLinea(zaW(s3.id))], [null, '84px'], 'ya en «Próximas», tras la reunión: su línea, a 84 px');
+          // «Eliminar» de la pasada: su pregunta; al aceptar, la fila sale y la página se queda
+          sinAviso(); await zaAbre(s1.id); zaToque(zaW(s1.id).querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+          igual([h.querySelector('h2').textContent, h.querySelector('.mv-conf-x').textContent], ['¿Eliminar «Pasada za3esp»?', 'Sesión del mar 3 nov · 10:00. No se puede deshacer.'], 'su pregunta');
+          zaToque(h.querySelector('[data-a2="si"]')); await espera(60);
+          ok(zaW(s1.id).classList.contains('dz-sale') && W.location.hash === '#esp/' + e.id, 'la fila no sale o se salió de su página');
+          await hasta(async () => !(await M._in.idbGet('tareas', s1.id)) && /Sesión eliminada/.test(avisoCara()), 15000, 'eliminarla');
+          await hasta(() => !zaW(s1.id) && zaW(s2.id) && zaW(s3.id), 6000, 'su agenda sin ella');
+          igual(W.location.hash, '#esp/' + e.id, 'se salió de su página');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('ZA4', 'Una sesión o una reunión se desliza en la página de un cliente de solo contenido (D-501): «Fecha» y «Eliminar» en cada una de «Sesiones», con su línea a 84 px; guardar otra fecha deja la página y la fila la dice ya con su aro; «Eliminar» pregunta y la fila sale sin salir de la página; sin red, el botón de una fila que quedó abierta dice que no se puede y no abre nada', async () => {
+    const key = await tableroContenido();
+    await taSes('ss-za4a', { txt: 'Sesión ZA4', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE], clase: 'video' });
+    await taSes('ss-za4b', { txt: 'Reunión ZA4', fecha: '2026-11-14', clientes: [CLIENTE], clase: 'reunion' });
+    await M.personal._p.cargarTK();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#cli/' + CLIENTE, '#movil .mv-dzw[data-dz="ss-za4a"]');
+          igual([zaBotones('ss-za4a'), zaBotones('ss-za4b'), zaLinea(zaW('ss-za4a')), zaLinea(zaW('ss-za4b'))], [zaDos, zaDos, null, '84px'], 'sus botones y la línea entre las dos');
+          ok(zaW('ss-za4a').classList.contains('mv-dzf') && zaW('ss-za4a').firstElementChild.matches('button.fila[data-ir="ses/ss-za4a"]'), 'su fila no va en su envoltorio');
+          await zaAbre('ss-za4a'); zaToque(zaW('ss-za4a').querySelector('[data-a="dzsesfecha"]'));
+          let h = await hojaCara('.selcal', 'su hoja «Fecha y hora»');
+          igual([h.querySelector('.ex').textContent, (h.querySelector('.sd.sel') || { dataset: {} }).dataset.dia], ['Sesión ZA4', '2026-11-12'], 'su hoja');
+          zaToque(h.querySelector('[data-dia="2026-11-20"]'));
+          C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(120);
+          const fa = zaW('ss-za4a').firstElementChild;
+          ok(W.location.hash === '#cli/' + CLIENTE && fa.querySelector('.mv-gira') && fa.querySelector('.hr').textContent === '20 nov', 'se salió de su página o la fila no dice su día nuevo: ' + mvTxt(fa));
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('tareas', 'ss-za4a')).fecha === '2026-11-20' && /Guardado/.test(avisoCara()), 15000, 'su día nuevo');
+          // sin red, con una fila que quedó abierta: lo dice y no abre nada
+          await zaAbre('ss-za4b'); sinAviso();
+          W.dispatchEvent(new W.Event('offline')); await espera(200);
+          const bF = zaW('ss-za4b') && zaW('ss-za4b').querySelector('[data-a="dzsesfecha"]'); ok(bF && zaDx('ss-za4b') === -176, 'al irse la red la fila abierta se repintó'); bF.click(); await espera(300);
+          ok(!W.document.querySelector('#movil .hoja.on') && /Sin conexión: no se puede cambiar\./.test(avisoCara()) && zaDx('ss-za4b') === 0, 'sin red abrió su hoja, no lo dijo o dejó la fila abierta: ' + avisoCara());
+          ok(!zaDesliza('ss-za4b', -150) && zaDx('ss-za4b') === 0, 'sin red se deslizó');
+          W.dispatchEvent(new W.Event('online')); await espera(200);
+          // «Eliminar» la reunión
+          sinAviso(); await zaAbre('ss-za4b'); zaToque(zaW('ss-za4b').querySelector('[data-a="dzseselim"]')); h = await hojaCara('.mv-conf', 'su pregunta');
+          igual([h.querySelector('h2').textContent, h.querySelector('.mv-conf-x').textContent], ['¿Eliminar «Reunión ZA4»?', 'Reunión del sáb 14 nov. No se puede deshacer.'], 'su pregunta');
+          zaToque(h.querySelector('[data-a2="si"]')); await espera(60);
+          ok(zaW('ss-za4b').classList.contains('dz-sale'), 'la fila no sale');
+          await hasta(async () => !(await M._in.idbGet('tareas', 'ss-za4b')) && /Reunión eliminada/.test(avisoCara()), 15000, 'eliminarla');
+          await hasta(() => !zaW('ss-za4b') && zaW('ss-za4a'), 6000, 'sus sesiones sin ella');
+          igual(W.location.hash, '#cli/' + CLIENTE, 'se salió de su página');
+        } finally { W.dispatchEvent(new W.Event('online')); await C.fin(); }
+      });
+    } finally { await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

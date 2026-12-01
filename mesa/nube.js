@@ -1611,7 +1611,7 @@
   // la guardia de LaLiga (D-483): los nombres, los mismos que los avisos del iPhone y los correos (servidor/mesa.sql)
   const GNOM = { portal: 'el portal', mesa: 'la Mesa', nube: 'la nube de la Mesa', r2: 'el almacén de fotos de Zernio', zernio: 'zernio.com' };
   const GQUE = { portal: 'tus clientes no abren su web', mesa: 'la Mesa no abre en el navegador', nube: 'no van la nube de la Mesa, el iPhone ni el portal',
-    r2: 'solo frena el camino de antes, desde este Mac', zernio: 'solo frena lo de este Mac: zernio.com y las cifras de «Cómo fue»' };   // D-489: «programa» goes through the server (D-488); only what goes from this Mac stops (startZernio, tools/zernio.mjs and its «resumen»). Only «Avisos» says it: the server never sends these two at once (servidor/mesa.sql keeps its words, unused)
+    r2: 'solo frena el camino de antes, desde este Mac', zernio: 'solo frena lo de este Mac: su web y las cifras de «Cómo fue»' };   // D-489: «programa» goes through the server (D-488); only what goes from this Mac stops (startZernio, tools/zernio.mjs and its «resumen»). Only «Avisos» says it: the server never sends these two at once (servidor/mesa.sql keeps its words, unused)
   const yJunto = l => { const x = l.filter(s => typeof s === 'string' && s).map(s => s.slice(0, 40)).slice(0, 10); return x.length < 2 ? (x[0] || '') : x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1]; };
   // «las 16:00» (o «a las 16:00») si es hoy; si no, «el 29 nov a las 16:00»: va detrás de «desde» o de «la última vez,»
   const horaG = (iso, a = false) => { try { const d = X().localDay(iso), h = X().localTime(iso); if (!h) return ''; return d === X().hoy() ? `${a ? 'a ' : ''}las ${h}` : `el ${X().fmtDate(d, true)} a las ${h}`; } catch (e) { return ''; } };

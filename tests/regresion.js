@@ -28389,7 +28389,7 @@
       ok(!M.board().tray.includes(g), 'la foto sigue en la bandeja');
     } finally { if (M._in.skill) M._in.skill.cerrar(); M._in.clearToasts(); await limpiar(); }
   });
-  prueba('FM7', 'Pulsar un mes de la cabecera mientras una skill trabaja (feed continuo, pieza 9; D-334): el mes cambia, pero cualquier llamada de la skill (plan, setEstado; las de Notion están apagadas, D-361) da el error «el mes abierto cambió» con su mes y no toca nada; MESA.open la cierra y la siguiente llamada la abre en su mes', async () => {
+  prueba('FM7', 'Pulsar un mes de la cabecera mientras una skill trabaja (feed continuo, pieza 9; D-334): el mes cambia, pero cualquier llamada de la skill (plan, setEstado, MESA.zernio.subir; las de Notion están apagadas, D-361) da el error «el mes abierto cambió» con su mes y no toca nada; MESA.open la cierra y la siguiente llamada la abre en su mes', async () => {
     const FN = `${CLIENTE}-${MES}`, SK = M._in.skill || { ver: () => null, cerrar() {} };
     try {
       await fjSeis(); await M.open(FN); await fjQuieto(300);
@@ -32850,7 +32850,7 @@
     finally { roto.fin(); }
   });
 
-  prueba('YG2', 'MESA.zernio.subir guarda como startZernio (D-488): sin sesión no llama; una foto que no está en la publicación, una con solo su copia de 2560 px (sin conCopia) o de otro mes de la skill no salen', async () => {
+  prueba('YG2', 'MESA.zernio.subir guarda como startZernio (D-488): sin sesión no llama (sesion), sin funcion() en supa.js (config), un 401 de la pasarela (sesion); una foto que no está en la publicación o con solo su copia de 2560 px (sin conCopia) no sale (otro mes de la skill: FM7)', async () => {
     await tablero([pub(1), pub(2)]);
     await hasta(() => M.zernio, 4000, 'MESA.zernio');
     const [a] = await poner('r1', [await foto('yg2a.jpg')]), [b] = await M.addFiles([await foto('yg2b.jpg')]);

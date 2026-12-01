@@ -242,6 +242,14 @@ const idDe = (v: unknown) => {
 };
 const https = (v: unknown): v is string => typeof v === 'string' && /^https:\/\/[^\s]+$/.test(v);
 
+// Solo un post hecho desde la Mesa (con su marca: `metadata.mesaSlot` o `mesaStory`); uno que Kevin programó a mano, en zernio.com.
+// deno-lint-ignore no-explicit-any
+function deLaMesa(ya: Record<string, any>, donde = 'cámbialo en zernio.com') {
+  const md = objeto(ya.metadata) ? ya.metadata : {};
+  if (!(typeof md.mesaSlot === 'string' && md.mesaSlot) && !(typeof md.mesaStory === 'string' && md.mesaStory))
+    throw new Rechazo('ajeno', 409, `este post no se hizo desde la Mesa: ${donde}`);
+}
+
 // Lo primero de una respuesta (hasta `max` bytes) como texto, sin leer el resto: el error del almacén puede ser de cualquier tamaño.
 async function leerPoco(r: Response, max: number) {
   if (!r.body) return '';
@@ -365,12 +373,14 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     const b = p.patch;
     if (!objeto(b)) throw forma('patch: lo que cambia del post');
     POST(b, 'patch');
+    if (b.metadata !== undefined) throw forma('metadata no se cambia: la marca de la Mesa la pone el post al crearse');   // nadie se la pone a uno hecho a mano
     comprobarTiempos(b, false);
     // Solo un post programado o en borrador; y uno que se queda con su hora (el cambio no trae otra ni lo deja en borrador),
     // solo si esa hora tiene margen: editar uno fallido, a punto de salir o ya pasado podría publicarlo en el acto.
     const actual = await zernio('GET', '/posts/' + encodeURIComponent(p.id));
     const ya = objeto(actual.post) ? actual.post : actual;
     const estado = typeof ya.status === 'string' ? ya.status : '';
+    deLaMesa(ya);
     if (estado !== 'scheduled' && estado !== 'draft') throw new Rechazo('estado', 409, `el post está «${corto(estado || '?')}»: solo se cambia uno programado o en borrador`);
     const borrador = b.isDraft === true || (estado === 'draft' && b.isDraft === undefined);
     if (!b.scheduledFor && !borrador) {
@@ -392,19 +402,17 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     const actual = await zernio('GET', '/posts/' + encodeURIComponent(id));
     const ya = objeto(actual.post) ? actual.post : actual;
     const estado = typeof ya.status === 'string' ? ya.status : '';
-    // Solo uno hecho desde la Mesa (lleva su marca): uno que Kevin programó a mano, en zernio.com.
-    const md = objeto(ya.metadata) ? ya.metadata : {};
-    if (!(typeof md.mesaSlot === 'string' && md.mesaSlot) && !(typeof md.mesaStory === 'string' && md.mesaStory))
-      throw new Rechazo('ajeno', 409, 'este post no se hizo desde la Mesa: bórralo en zernio.com');
-    // Cada plataforma también: una que ya salió o está saliendo, o con su propia hora sin margen, no se toca.
+    deLaMesa(ya, 'bórralo en zernio.com');
+    // Cada plataforma también: solo las que aún no salieron (pendiente, programada, borrador o fallida, sin dirección publicada), y
+    // ninguna con su propia hora sin margen.
     // deno-lint-ignore no-explicit-any
     const plats: Record<string, any>[] = Array.isArray(ya.platforms) ? ya.platforms.filter(objeto) : [];
-    const salio = plats.find((x) => /^(published|publishing|partial)$/.test(String(x.status ?? '')));
-    if (salio) throw new Rechazo('estado', 409, `una de sus plataformas está «${corto(salio.status)}»: no se borra desde aquí`);
+    const salio = plats.find((x) => !/^(pending|scheduled|draft|failed)?$/.test(String(x.status ?? '')) || x.platformPostUrl);
+    if (salio) throw new Rechazo('estado', 409, `una de sus plataformas está «${corto(salio.status ?? '?')}»: no se borra desde aquí`);
     if (estado === 'scheduled') {
-      const horas = [ya.scheduledFor, ...plats.map((x) => x.scheduledFor)].filter((v) => typeof v === 'string');
-      const ms = horas.length ? Math.min(...horas.map((v) => Date.parse(v))) : NaN;   // la de Zernio: su formato; la más próxima
-      if (!(ms >= Date.now() + MARGEN_MS)) throw new Rechazo('margen', 400, `el post sale «${corto(horas[0])}»: falta menos de ${MARGEN_MS / 60000} min o ya pasó, y no se borra desde aquí`);
+      const horas = [ya.scheduledFor, ...plats.map((x) => x.scheduledFor)].filter((v) => typeof v === 'string').map((v) => [v, Date.parse(v)] as [string, number]);
+      const primera = horas.length ? horas.reduce((a, x) => (Number.isNaN(x[1]) || x[1] < a[1] ? x : a)) : null;   // la más próxima (una ilegible, la primera)
+      if (!primera || !(primera[1] >= Date.now() + MARGEN_MS)) throw new Rechazo('margen', 400, `el post sale «${corto(primera ? primera[0] : '?')}»: falta menos de ${MARGEN_MS / 60000} min o ya pasó, y no se borra desde aquí`);
     } else if (estado !== 'draft' && estado !== 'failed') {
       throw new Rechazo('estado', 409, `el post está «${corto(estado || '?')}»: solo se borra uno en borrador, fallido o programado con margen`);
     }
@@ -440,7 +448,7 @@ async function leerPedido(req: Request) {
   return p;
 }
 
-// Lo que quede del cuerpo se lee y se tira antes de contestar (hasta 32 MB): si la función contesta mientras la foto aún sube, la
+// Lo que quede del cuerpo se lee y se tira antes de contestar (hasta 16 MB y 10 s): si la función contesta mientras la foto aún sube, la
 // pasarela corta la conexión y quien llama recibe un 503 en vez de su rechazo.
 // Solo en `subir` y solo tras `soloKevin` (nadie más ocupa la función), hasta 2 × 8 MB y 10 s.
 async function descartar(req: Request) {
@@ -452,8 +460,10 @@ async function descartar(req: Request) {
     const l = req.body.getReader();
     for (let n = 0; ;) {
       const queda = fin - Date.now();
+      let reloj = 0;
       // deno-lint-ignore no-explicit-any
-      const t: any = queda > 0 ? await Promise.race([l.read(), new Promise((f) => setTimeout(() => f(null), queda))]) : null;
+      const t: any = queda > 0 ? await Promise.race([l.read(), new Promise((f) => { reloj = setTimeout(() => f(null), queda); })]) : null;
+      clearTimeout(reloj);
       if (!t || n > 2 * MAX_FOTO) { await l.cancel().catch(() => {}); break; }
       if (t.done) break;
       n += t.value.byteLength;
@@ -480,7 +490,8 @@ Deno.serve(async (req) => {
   } catch (e) {
     // Nunca el mensaje de un fallo inesperado: podría llevar cualquier cosa.
     const r = e instanceof Rechazo ? e : new Rechazo('servidor', 500, 'fallo inesperado');
-    if (drenar) await descartar(req);
+    // también a Kevin sin el código de su app (es su cuenta: `mesa_yo()` ya dijo que es el dueño)
+    if (drenar || (r.codigo === 'verificacion' && new URL(req.url).searchParams.get('orden') === 'subir')) await descartar(req);
     return responder({ ok: false, error: { codigo: r.codigo, http: r.http, mensaje: r.message, ...r.extra } }, origen);
   }
 });

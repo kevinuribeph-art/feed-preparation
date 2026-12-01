@@ -157,9 +157,15 @@ Deno.serve(async (req) => {
   const m = ruta.match(/^\/posts\/([^/]+)$/);
   // Un post por su id: el estado y la hora salen del principio del id (publicado…, publicando…, parcial…, fallido…, pronto… a 5
   // minutos, borrador…); cualquier otro, programado para mañana. Lleva la marca de la Mesa (`metadata.mesaSlot`) salvo `ajeno…`
-  // (programado a mano); `mixto…` está programado para mañana pero una de sus plataformas ya salió (lote 7).
+  // (programado a mano); `mixto…` está programado para mañana pero una de sus plataformas ya salió, y `horaplat…`, para mañana con
+  // una plataforma que sale en 5 minutos (lote 7).
   if (req.method === 'GET' && m) {
     const id = decodeURIComponent(m[1]);
+    if (id.startsWith('horaplat')) {   // programado para mañana, pero su entrada de Instagram sale en 5 minutos
+      const b = post(id, {});
+      return json({ post: { ...b, metadata: { ...b.metadata, mesaSlot: 'falso' }, scheduledFor: new Date(Date.now() + 24 * 3600000).toISOString(),
+        platforms: [{ platform: 'instagram', accountId: 'a'.repeat(24), status: 'pending', scheduledFor: new Date(Date.now() + 5 * 60000).toISOString() }] } });
+    }
     if (id.startsWith('mixto')) {
       const b = post(id, {});
       return json({ post: { ...b, metadata: { ...b.metadata, mesaSlot: 'falso' }, scheduledFor: new Date(Date.now() + 24 * 3600000).toISOString(),

@@ -440,6 +440,10 @@ async function main() {
   ok(bien(r) && falso(r).metodo === 'PUT', 'el mismo con una hora nueva con margen: pasa', r.text);
   r = await K({ orden: 'update', id: 'pronto1', patch: { isDraft: true } });
   ok(bien(r) && igual(falso(r).cuerpo, { isDraft: true }), 'o pasándolo a borrador: pasa', r.text);
+  r = await K({ orden: 'update', id: OTRO, patch: { metadata: { mesaSlot: 'otra-' + RUN } } });
+  ok(rech(r, 'forma', 400), 'update con metadata (la marca de la Mesa no se pone después): rechazo «forma»', r.text);
+  r = await K({ orden: 'update', id: 'ajeno-upd-' + RUN, patch: { content: 'x ' + RUN } });
+  ok(rech(r, 'ajeno', 409), 'update de uno que no se hizo desde la Mesa: rechazo «ajeno»', r.text);
   r = await K({ orden: 'update', id: 'borrador1', patch: { content: 'x ' + RUN } });
   ok(bien(r) && falso(r).metodo === 'PUT', 'update del texto de un borrador sin hora: pasa (sigue en borrador)', r.text);
 
@@ -511,7 +515,8 @@ async function main() {
   }
   for (const [pre, codigo, http, txt] of [['pronto', 'margen', 400, 'que sale en 5 minutos'], ['publicado', 'estado', 409, 'publicado'],
     ['publicando', 'estado', 409, 'publicándose'], ['parcial', 'estado', 409, 'publicado a medias (partial)'],
-    ['ajeno', 'ajeno', 409, 'que no se hizo desde la Mesa (sin su marca)'], ['mixto', 'estado', 409, 'programado, con una plataforma ya publicada']]) {
+    ['ajeno', 'ajeno', 409, 'que no se hizo desde la Mesa (sin su marca)'], ['mixto', 'estado', 409, 'programado, con una plataforma ya publicada'],
+    ['horaplat', 'margen', 400, 'programado para mañana, con una plataforma que sale en 5 minutos']]) {
     const id = `${pre}-${RUN}`;
     r = await K({ orden: 'borrar', id });
     const d = await borrado(id);
@@ -601,7 +606,7 @@ async function main() {
   const SIN_SESION = { ok: false, error: { codigo: 'sesion', http: 401, mensaje: 'sin sesión' } };
   const SIN_CODIGO = { ok: false, error: { codigo: 'verificacion', http: 401, mensaje: 'falta el código de tu app: escríbelo para seguir' } };
   const pedidos = [{ orden: 'presign', n: 2 }, { orden: 'schedule', post }, { orden: 'posts' }, { orden: 'update', id: OTRO, patch },
-    { orden: 'post', id: OTRO }, { orden: 'cuentas' }, { orden: 'borrar', id: 'ajeno-' + RUN },
+    { orden: 'post', id: OTRO }, { orden: 'cuentas' }, { orden: 'borrar', id: 'prog-otros-' + RUN },
     { orden: 'schedule', post: { ...post, publishNow: true } }, { orden: 'nada' }, 'no es JSON'];
   const fa = foto(900, 'ajeno');
   // Kevin con sesión pero sin el código de su app (solo la contraseña): con el interruptor encendido, como en el real.
@@ -620,7 +625,7 @@ async function main() {
   }
   await interruptor(CODIGO_ANTES); CODIGO_ANTES = null;
   await nada(fa, 'los demás no suben');
-  ok((await borrado('ajeno-' + RUN)).length === 0, 'ni borran: Zernio no recibió su DELETE');
+  ok((await borrado('prog-otros-' + RUN)).length === 0, 'ni borran: Zernio no recibió su DELETE (de uno que Kevin sí podría borrar)');
   r = await llamar(null, { orden: 'presign' }, { sinApikey: true, ajeno: true });
   ok(r.status === 401 && !(r.json && r.json.ok), 'sin nada: la pasarela la para (401)', r.text);
   // Un token que no vale lo para la pasarela (401) o, si pasara, la función (`sesion`): nunca llega a Zernio.

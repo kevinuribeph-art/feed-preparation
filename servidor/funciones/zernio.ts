@@ -416,6 +416,16 @@ async function leerPedido(req: Request) {
   return p;
 }
 
+// Lo que quede del cuerpo se lee y se tira antes de contestar (hasta 32 MB): si la función contesta mientras la foto aún sube, la
+// pasarela corta la conexión y quien llama recibe un 503 en vez de su rechazo.
+async function descartar(req: Request) {
+  if (!req.body || req.bodyUsed) return;
+  try {
+    const l = req.body.getReader();
+    for (let n = 0; ;) { const t = await l.read(); if (t.done) break; n += t.value.byteLength; if (n > 4 * MAX_FOTO) { await l.cancel().catch(() => {}); break; } }
+  } catch { /* ya no queda nada que leer */ }
+}
+
 Deno.serve(async (req) => {
   const origen = req.headers.get('origin');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origen) });
@@ -433,6 +443,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     // Nunca el mensaje de un fallo inesperado: podría llevar cualquier cosa.
     const r = e instanceof Rechazo ? e : new Rechazo('servidor', 500, 'fallo inesperado');
+    await descartar(req);
     return responder({ ok: false, error: { codigo: r.codigo, http: r.http, mensaje: r.message, ...r.extra } }, origen);
   }
 });

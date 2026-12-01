@@ -100,6 +100,7 @@ function ordenSinRed(args, env, falla = null) {
       reg.push(e);
       if (/\\/secrets$/.test(url) && FALLA) return new Response(JSON.stringify({ message: FALLA }), { status: 400 });
       if (/\\/functions\\/v1\\/zernio$/.test(url)) return new Response('{"ok":false,"error":{"codigo":"sesion","http":401,"mensaje":"sin sesión"}}', { status: 200 });
+      if (/\\/database\\/query$/.test(url)) return new Response('[]', { status: 201 });   // la API de gestión da una lista (servidor/zernio-pruebas.sql)
       return new Response('{}', { status: 201 });
     };
     process.on('exit', () => writeSync(1, '\\n@@REG@@' + JSON.stringify(reg) + '\\n'));`;

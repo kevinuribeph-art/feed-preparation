@@ -446,26 +446,34 @@ async function pasada(req: Request, cfg: Cfg, nombres: Record<Servicio, string>)
   } catch { return mal('servidor', 500, 'la base no contesta'); }
   if (!d || d.ok !== true) return mal('servidor', 500, `la base no aceptó la pasada${d && d.error && typeof d.error.codigo === 'string' ? ' (' + d.error.codigo + ')' : ''}`);
 
-  // Los correos que da la base, uno a uno (como mucho 10). En pruebas, ninguno sale: quedan como «pruebas».
+  // Los correos que da la base, uno a uno (como mucho 10). Cada uno se apunta en cuanto se sabe cómo fue: si pg_net corta la
+  // llamada a medias (60 s), los que ya salieron no salen otra vez (lección 267). En pruebas, ninguno sale: quedan como «pruebas».
   const correos = (Array.isArray(d.correos) ? d.correos : []).filter(objeto).filter((c: { k: unknown }) => str(c.k)).slice(0, 10);
   const hecho = { enviados: [] as string[], fallidos: [] as { k: string; paso: string }[], pruebas: [] as string[] };
+  const apuntar = (h: Partial<typeof hecho>) => rpc(cfg, 'mesa_guardia_correos_hecho', { hecho: h }).catch(() => {});
   const para = str(d.para);
-  if (cfg.pruebas) hecho.pruebas = correos.map((c: { k: string }) => c.k);
-  else if (correos.length && CORREO.test(para)) {
-    if (!CORREO.test(cfg.smtpU) || !cfg.smtpK) hecho.fallidos = correos.map((c: { k: string }) => ({ k: c.k, paso: 'sin buzón' }));
-    else {
+  if (cfg.pruebas) {
+    hecho.pruebas = correos.map((c: { k: string }) => c.k);
+    if (hecho.pruebas.length) await apuntar({ pruebas: hecho.pruebas });
+  } else if (correos.length && CORREO.test(para)) {
+    if (!CORREO.test(cfg.smtpU) || !cfg.smtpK) {
+      hecho.fallidos = correos.map((c: { k: string }) => ({ k: c.k, paso: 'sin buzón' }));
+      await apuntar({ fallidos: hecho.fallidos });
+    } else {
       for (const c of correos) {
         let datosCorreo: string;
+        let paso = '';
         try { datosCorreo = mensaje({ de: cfg.smtpU, para, asunto: str(c.asunto), texto: str(c.texto) }); }
-        catch { hecho.fallidos.push({ k: c.k, paso: 'mensaje' }); continue; }
-        const r = await smtp(() => Deno.connectTls({ hostname: SMTP_HOST, port: SMTP_PUERTO }), { usuario: cfg.smtpU, clave: cfg.smtpK, de: cfg.smtpU, para, datos: datosCorreo });
-        if (r.ok) hecho.enviados.push(c.k); else hecho.fallidos.push({ k: c.k, paso: r.paso });
+        catch { datosCorreo = ''; paso = 'mensaje'; }
+        if (!paso) {
+          const r = await smtp(() => Deno.connectTls({ hostname: SMTP_HOST, port: SMTP_PUERTO }), { usuario: cfg.smtpU, clave: cfg.smtpK, de: cfg.smtpU, para, datos: datosCorreo });
+          if (!r.ok) paso = r.paso;
+        }
+        if (paso) { hecho.fallidos.push({ k: c.k, paso }); await apuntar({ fallidos: [{ k: c.k, paso }] }); }
+        else { hecho.enviados.push(c.k); await apuntar({ enviados: [c.k] }); }
       }
     }
   }   // sin `para` (ningún dueño o varios), no se manda: quedan pendientes (24 h como mucho)
-  if (hecho.enviados.length || hecho.fallidos.length || hecho.pruebas.length) {
-    await rpc(cfg, 'mesa_guardia_correos_hecho', { hecho }).catch(() => {});
-  }
 
   return json({ ok: true, fuente, servicios: Object.fromEntries(SERVICIOS.map((s) => [s, servicios && servicios[s] ? servicios[s].estado : 'desconocido'])),
     eventos: Array.isArray(d.eventos) ? d.eventos.length : 0,

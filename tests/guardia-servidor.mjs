@@ -268,6 +268,8 @@ async function pruebaFuncion() {
   const llamar = async (q) => { const r = await G.manejar(q); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* no es JSON */ } return { status: r.status, text: t, json: j }; };
   const conLlave = { 'x-guardia-llave': LLAVE_F };
   const cuerpoRpc = fn => pedidos.filter(x => x.url.endsWith('/rpc/' + fn)).map(x => JSON.parse(x.cuerpo));
+  // lo apuntado de los correos, junto (la función lo apunta correo a correo)
+  const apuntado = () => { const l = cuerpoRpc('mesa_guardia_correos_hecho').map(x => x.hecho); return l.length ? { enviados: l.flatMap(h => h.enviados || []), fallidos: l.flatMap(h => h.fallidos || []), pruebas: l.flatMap(h => h.pruebas || []), veces: l.length } : null; };
   try {
     let x = await llamar(req('GET', '/pasada'));
     const y = await llamar(req('POST', '/otra', {}, conLlave));
@@ -297,8 +299,8 @@ async function pruebaFuncion() {
     ok(!pedidos.some(q => CON_IP.test(q.cuerpo)) && !CON_IP.test(x.text), 'GS22 ni a la base ni en la respuesta va una IP', pedidos.map(q => q.cuerpo).join(' ').slice(0, 300));
     ok(pedidos.filter(q => q.url.includes('/rpc/')).every(q => q.apikey === SECRETA && !q.auth) && !pedidos.some(q => q.url === G.FUENTE || q.url.includes('dns-query')),
       'GS22 la base, con la clave secreta en apikey (nunca Bearer); en pruebas, sin DNS ni fuente de verdad si se fijan', JSON.stringify(pedidos.map(q => q.url.slice(0, 60))));
-    const hecho = cuerpoRpc('mesa_guardia_correos_hecho')[0];
-    ok(hecho && JSON.stringify(hecho.hecho) === JSON.stringify({ enviados: [], fallidos: [], pruebas: ['c1', 'c2'] }) && !tls.length && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 0, fallidos: 0, pruebas: 2 }),
+    const hecho = apuntado();
+    ok(hecho && JSON.stringify(hecho) === JSON.stringify({ enviados: [], fallidos: [], pruebas: ['c1', 'c2'], veces: 1 }) && !tls.length && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 0, fallidos: 0, pruebas: 2 }),
       'GS22 en pruebas ningún correo sale: todos como «pruebas», sin conectar a nada', JSON.stringify(hecho));
     pedidos.length = 0;
     x = await llamar(req('POST', '/pasada', { ahora: '2031-03-01T16:00:00Z', datos: 'caida', dns: dnsDe() }, conLlave));
@@ -330,9 +332,9 @@ async function pruebaFuncion() {
     ok(x.status === 200 && x.json.fuente === 'ok' && x.json.servicios.portal === 'bloqueado' && pas && !('ahora' in pas.pasada) && pas.pasada.fuente === 'ok',
       'GS25 en el real el cuerpo nunca se lee (ni la hora ni los datos): DNS y fuente de verdad', x.text + ' · ' + JSON.stringify(pas));
     ok(pedidos.filter(q => q.url.includes('dns-query')).length === 10 && pedidos.some(q => q.url === G.FUENTE), 'GS25 sin el resolvedor de Deno, A y AAAA por DNS sobre HTTPS de los cinco, y hayahora');
-    const h2 = cuerpoRpc('mesa_guardia_correos_hecho')[0];
-    ok(tls.length === 2 && tls.every(t => t.hostname === 'smtp.hostinger.com' && t.port === 465) && h2 && JSON.stringify(h2.hecho.enviados) === '["c1","c2"]' && !h2.hecho.pruebas.length
-      && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 2, fallidos: 0 }), 'GS25 los correos, uno a uno, por TLS a smtp.hostinger.com:465; a la base, «enviados»', JSON.stringify(h2) + ' · ' + JSON.stringify(tls));
+    const h2 = apuntado();
+    ok(tls.length === 2 && tls.every(t => t.hostname === 'smtp.hostinger.com' && t.port === 465) && h2 && JSON.stringify(h2.enviados) === '["c1","c2"]' && h2.veces === 2 && !h2.pruebas.length
+      && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 2, fallidos: 0 }), 'GS25 los correos, uno a uno, por TLS a smtp.hostinger.com:465; cada uno, apuntado en cuanto sale («enviados»)', JSON.stringify(h2) + ' · ' + JSON.stringify(tls));
     const dat = partes(SMTP.vio.datos);
     ok(SMTP.vio.lineas.includes(`RCPT TO:<${CORREO_K}>`) && /^From: Mesa de trabajo <buzon@guardia-pruebas\.test>$/m.test(SMTP.vio.datos) && /Subject: Terminó|Subject: =\?UTF-8/.test(SMTP.vio.datos)
       && !x.text.includes(CORREO_K) && !x.text.includes('buzon@'), 'GS25 de «Mesa de trabajo» <el buzón> a `para`; la respuesta no lleva ningún correo', dat.cab);
@@ -340,8 +342,8 @@ async function pruebaFuncion() {
     SMTP = await servidorSmtp({ malaClave: true });
     pedidos.length = 0;
     x = await llamar(req('POST', '/pasada', {}, conLlave));
-    const h3 = cuerpoRpc('mesa_guardia_correos_hecho')[0];
-    ok(x.status === 200 && h3 && h3.hecho.fallidos.length === 2 && h3.hecho.fallidos.every(f => f.paso === 'usuario o clave del buzón') && !JSON.stringify(h3).includes(CLAVE_B)
+    const h3 = apuntado();
+    ok(x.status === 200 && h3 && h3.fallidos.length === 2 && h3.fallidos.every(f => f.paso === 'usuario o clave del buzón') && !JSON.stringify(h3).includes(CLAVE_B)
       && JSON.stringify(x.json.correos) === JSON.stringify({ enviados: 0, fallidos: 2 }), 'GS26 un buzón que no acepta la clave: fallidos con su paso (la pasada sigue bien)', JSON.stringify(h3));
     SMTP.srv.close();
     tls.length = 0; pedidos.length = 0;
@@ -352,9 +354,9 @@ async function pruebaFuncion() {
     R.pasada = () => resp({ ok: true, eventos: [], correos: [{ k: 'c4', asunto: 'x', texto: 'y' }], para: CORREO_K });
     pedidos.length = 0;
     const x5 = await llamar(req('POST', '/pasada', {}, conLlave));
-    const h5 = cuerpoRpc('mesa_guardia_correos_hecho')[0];
+    const h5 = apuntado();
     delete R.pasada;
-    ok(x.status === 200 && sinPara && x5.status === 200 && !tls.length && h5 && JSON.stringify(h5.hecho.fallidos) === '[{"k":"c4","paso":"sin buzón"}]',
+    ok(x.status === 200 && sinPara && x5.status === 200 && !tls.length && h5 && JSON.stringify(h5.fallidos) === '[{"k":"c4","paso":"sin buzón"}]',
       'GS27 sin `para` (ningún dueño o varios) no se manda nada; sin la clave del buzón, fallidos «sin buzón» sin conectar', JSON.stringify(h5));
     R.fuente = () => resp('no', 500);
     x = await llamar(req('POST', '/pasada', {}, conLlave));

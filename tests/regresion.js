@@ -33479,6 +33479,51 @@
     } finally { relojVuelve(); await sinTareas(); }
   });
 
+  prueba('ZB3', 'Una entrega y una factura retrasada se deslizan en Hoy (D-505, completa D-424 y D-426): la entrega, «Hecha», y la factura, «Cobrado», cada una con la operación de su página (entHecha, cobCobrada) y su «Deshacer»; la fila sale plegándose y, mientras se guarda, ya no está en Hoy; tocarla sin deslizar abre lo mismo que antes; mirar no escribe', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZB3' });
+      await M.cobros.cargar([{ id: 'zb3-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: '2026-031', emitida: '2026-12-20', vence: '2027-01-05' }]);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const ke = 'ent:' + en.id, kc = 'cob:zb3-f';
+          await irMovil('#hoy', `#movil .mv-dzw[data-dz="${ke}"]`);
+          igual([zaBotones(ke), zaBotones(kc)], [[['Hecha', 'gris']], [['Cobrado', 'gris']]], 'sus botones');
+          ok(zaW(ke).classList.contains('mv-dzf') && zaW(ke).firstElementChild.matches(`button.fila[data-ir="cli/${CLIENTE}"]`) && zaW(kc).firstElementChild.matches('button.fila[data-a="cobros"]'), 'sin su fila de Hoy');
+          const esc = contarEscrituras();
+          await zaAbre(ke); igual(zaDx(ke), -88, 'abierta del ancho de su botón'); zaToque(zaW(ke).firstElementChild); await espera(450); igual(zaDx(ke), 0, 'un toque en la abierta no la cerró');
+          await zaAbre(kc); W.dispatchEvent(new W.Event('scroll')); await espera(450); igual(zaDx(kc), 0, 'desplazar no la cerró');
+          igual([esc.total, zbOps().length], [0, 0], 'mirar escribió: ' + esc.de.join(', '));
+          await espera(650);   // pasado el freno del clic del gesto: un toque sin deslizar abre lo de antes, la hoja «Cobros»
+          zaToque(zaW(kc).firstElementChild); { const h = await hojaCara('[data-cb]', 'su hoja «Cobros»'); zaToque(h.querySelector('[data-cb-a="no"]')); await espera(450); }
+          // «Hecha»: entregada hoy; mientras se guarda, ya no está; «Deshacer» la devuelve
+          sinAviso(); await zaAbre(ke);
+          C.corte.demora = 400; zaToque(zaW(ke).querySelector('[data-a="dzenthecha"]')); await espera(60);
+          ok(zaW(ke) && zaW(ke).classList.contains('dz-sale'), 'su fila no sale plegándose');
+          await espera(450);
+          ok(!W.document.querySelector(`#movil [data-ir="cli/${CLIENTE}"]`), 'mientras se guarda, la entrega vuelve a Hoy');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('entregas', en.id)).entregada === '2027-01-10', 15000, 'no quedó entregada');
+          let t = await hasta(() => /Entregada · Fotos ZB3/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => !(await M._in.idbGet('entregas', en.id)).entregada, 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(ke), 8000, 'la entrega, otra vez en Hoy');
+          // «Cobrado»: cobrada hoy, con su «Deshacer»
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso();
+          await zaAbre(kc); C.corte.demora = 400; zaToque(zaW(kc).querySelector('[data-a="dzcobrado"]')); await espera(510);
+          ok(!W.document.querySelector('#movil [data-a="cobros"]'), 'mientras se guarda, la factura vuelve a Hoy');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('cobros', 'zb3-f')).cobrada === '2027-01-10', 15000, 'no quedó cobrada');
+          t = await hasta(() => /cobrada/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => !(await M._in.idbGet('cobros', 'zb3-f')).cobrada, 15000, '«Deshacer» no la devolvió');
+          await hasta(() => zaW(kc), 8000, 'la factura, otra vez en Hoy');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

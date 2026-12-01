@@ -1261,6 +1261,8 @@
     if (x.tipo === 'sesion') return citaFuera(x.k.id);
     if (x.tipo === 'tarea') { const h = enCurso(null, x.k.id, 'tarea'); return !!enCurso(null, x.k.id, 'tareaEliminar') || !!(h && h.valor && h.valor.hecha); }
     if (x.tipo === 'post') return cancelandose(V.ops(x.B.key), x.s);
+    if (x.tipo === 'entrega') { const o = enCurso(null, x.r.id, 'entHecha'); return !!(o && o.valor && o.valor.entregada); }   // D-505
+    if (x.tipo === 'cobro') { const o = enCurso(null, x.r.id, 'cobCobrada'); return !!(o && o.valor && o.valor.cobrada); }
     return false;
   }
   const hoyK = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.k && y.k.id === id); return x ? x.k : null; };   // a task or a session of Hoy, its record
@@ -1270,7 +1272,8 @@
     const quien = x.clientes.map(nombreCli).join(x.tipo === 'sesion' ? ' · ' : ' × '), cls = mkFila(x);
     if (x.tipo === 'entrega') {   // una entrega pasada sin entregar (D-290): su mes, para mirarla
       const r = x.r;
-      return fila({ cls, a: `data-ir="cli/${esc(r.cliente)}"`, izq: icoFila('paquete', true), t1: esc(r.que || 'Entrega sin título'), t2: `${esc(quien)} · <span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` });   // su página (D-312)
+      const f = fila({ cls, a: `data-ir="cli/${esc(r.cliente)}"`, izq: icoFila('paquete', true), t1: esc(r.que || 'Entrega sin título'), t2: `${esc(quien)} · <span class="roja">sin entregar · ${esc(corto(r.fecha))}</span>` });   // su página (D-312)
+      return dzEnv('ent:' + r.id, f, dzB('dzenthecha', 'gris', 'check', 'Hecha', r.que || 'Entrega', `data-id="${esc(r.id)}"`), true);   // «Hecha», its box's (D-505)
     }
     if (x.tipo === 'centrega') {   // un entregable de una campaña (D-392): vencido sin hacer, o esperando al cliente; abre su campaña (D-394)
       const apr = x.e.estado === 'aprobar', pas = x.cat === 'pasado';
@@ -1286,7 +1289,8 @@
     }
     if (x.tipo === 'cobro') {
       const C = X().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombre(r).toLowerCase();
-      return fila({ cls, a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', true), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · <span class="roja">${esc(x.dias === 1 ? 'retrasada 1 día' : `retrasada ${x.dias} días`)}</span>` });
+      const f = fila({ cls, a: `data-a="cobros" data-c="${esc(r.cliente)}"`, izq: icoFila('euro', true), t1: `${esc(nf)} · ${esc(C.impTxt(r))}`, t2: `${esc(quien)} · <span class="roja">${esc(x.dias === 1 ? 'retrasada 1 día' : `retrasada ${x.dias} días`)}</span>` });
+      return r.id && !r.virtual ? dzEnv('cob:' + r.id, f, dzB('dzcobrado', 'gris', 'check', 'Cobrado', nf, `data-id="${esc(r.id)}"`), true) : f;   // «Cobrado», its sheet's «Marcar cobrada» (D-505)
     }
     if (x.tipo === 'tarea' || x.tipo === 'sesion') {
       const ses = x.tipo === 'sesion', k = x.k;
@@ -2636,19 +2640,33 @@
       if (!h.isConnected || !h.classList.contains('on')) return; if (e.target.closest('[data-cb-a]')) return cerrarHojas();
       const av = e.target.closest('[data-cb-av]'); if (av && !av.disabled) { const c = AV_CTX.get(av.dataset.cbAv); if (c) hojaAviso(c, { alCerrar: () => setTimeout(() => { if (!capas.querySelector('.hoja.on:not([data-permanente])')) C.cobros({ dataset: { c: cid } }); }, 0) }); return; }   // D-475
       const m = e.target.closest('[data-cb]'); if (!m || m.disabled) return; const f = l.find(x => x.id === m.dataset.cb); if (!f) return;
-      cerrarHojas(true); const d = hoy();
-      if (await guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: d }, visto: { cobrada: '' }, nombre, etq: f.nombre }, { estricto: true }))
-        aviso(`Factura de ${nombre} cobrada.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: '' }, visto: { cobrada: d }, nombre, etq: f.nombre }) });
+      cerrarHojas(true); cobMarcar(f, nombre);
     });
   };
+  // an invoice paid today (D-424), with «Deshacer»: the same for its sheet «Cobros» and for its row slid in Hoy (D-505)
+  async function cobMarcar(f, nombre) {
+    const d = hoy();
+    if (await guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: d }, visto: { cobrada: '' }, nombre, etq: f.nombre }, { estricto: true }))
+      aviso(`Factura de ${nombre} cobrada.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: f.id, campo: 'cobCobrada', valor: { cobrada: '' }, visto: { cobrada: d }, nombre, etq: f.nombre }) });
+  }
   // a delivery of «Solo contenido» delivered, or back (D-426): its box; marked, «Deshacer»
   C.enthecha = async b => {
     const v = L.cli; if (!v) return; const r = [...v.pendientes, ...v.entregadas.flatMap(g => g.l)].find(x => x.id === b.dataset.id); if (!r) return;
-    const on = r.estado === 'entregada', d = hoy(), etq = r.que || 'Entrega', nombre = v.nombre;
+    return entMarcar(r, v.nombre);
+  };
+  // the same for its box and for its row slid in Hoy (D-505): delivered today, or back, with «Deshacer»
+  async function entMarcar(r, nombre) {
+    const on = r.estado === 'entregada', d = hoy(), etq = r.que || 'Entrega';
     const antes = r.entregada || '', ahora = on ? '' : d;   // unmarked by mistake, «Deshacer» gives back its real day (D-426)
     if (await guardar({ slot: r.id, campo: 'entHecha', valor: { entregada: ahora }, visto: { entregada: antes }, nombre, etq }, { estricto: true }))
       aviso((on ? 'Sin entregar · ' : 'Entregada · ') + etq, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entHecha', valor: { entregada: antes }, visto: { entregada: ahora }, nombre, etq }) });
-  };
+  }
+  // a delivery or an invoice slid in Hoy (D-505): its row goes and folds, and then its function; in Hoy there are only those gone past
+  // without delivering or paying, and the core compares with what was seen (if it changed on another device, it asks)
+  const hoyR = (tipo, id) => { const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === tipo && y.r && y.r.id === id); return x ? x.r : null; };
+  async function dzHoyR(b, tipo, fn) { const r = hoyR(tipo, b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } await dzSalir(w); return fn(r); }
+  C.dzenthecha = b => dzHoyR(b, 'entrega', r => entMarcar({ ...r, estado: 'pasada' }, nombreCli(r.cliente)));
+  C.dzcobrado = b => dzHoyR(b, 'cobro', r => cobMarcar({ id: r.id, nombre: X().cob.nombre(r, hoy()) }, nombreCli(r.cliente)));
   C.sesnom = () => { const v = L.ses; if (!v) return; hojaCampo('Nombre de la sesión', v.nombre, false, t => { const n = t.replace(/\s*\n\s*/g, ' ').trim(); if (!n) return 'Una sesión necesita un nombre.'; cerrarHojas(true); if (n !== v.nombre) guardar({ slot: v.id, campo: 'sesNombre', valor: n, visto: v.nombre, nombre: v.nombre }); return ''; }); };
   C.sested = b => { const v = L.ses, a = v && v.apartados.find(x => x.id === b.dataset.ap); if (!a) return; hojaCampo(a.nombre, a.texto, true, t => { cerrarHojas(true); if (t !== a.texto) guardar({ slot: v.id, campo: 'sesTexto', valor: { ap: a.id, texto: t }, visto: a.texto, nombre: v.nombre, etq: a.nombre }); return ''; }); };
   C.sesclis = () => {

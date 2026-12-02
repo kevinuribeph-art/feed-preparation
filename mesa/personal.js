@@ -776,6 +776,7 @@
   // the one the core keeps —; pieza('clients'): as the core has them now. Off until lot 4: only the core's piezas.pintar calls it.
   function pieza(que, k, v) {
     if (!st.on || !page || !D) return false;
+    if (leyendo) { leyendo.otra = true; return false; }   // a reading on its way would put back what it read before: it reads again instead
     const { _p: _calc, ...d } = D;             // what was computed from what it read goes with it
     if (que === 'clients') { D = { ...d, CL: I().CL.slice() }; return true; }
     if (que !== 'boards') return false;

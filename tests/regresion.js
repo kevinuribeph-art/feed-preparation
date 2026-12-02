@@ -17626,7 +17626,7 @@
       // writing in it: the file draws itself in place and the focus stays
       coCambiar(imp, '350'); await hasta(() => M.cobros.ver(e.id)[0].base === 350, 2000, 'el importe');   // su base, con el 21 %, desde la 4.59 (D-374), a propósito await espera(80);
       ok(q('.pp .pp-ep') === ficha && D.activeElement === imp, 'su página se vuelve a crear o pierde el foco');
-      ok(/Boda en la cala/.test(q(`tr.co-f[data-id="${c1.id}"] .co-m`).textContent), 'la fila no dice su sesión');
+      ok(/Boda en la cala/.test((q(`tr.co-f[data-id="${c1.id}"] .co-m [data-co="con"]`) || {}).value), 'la fila no dice su sesión');   // al día a propósito: su concepto se escribe en la fila (D-525)
       // one per session and client: «+ Cobro» offers only the other one
       q('.pp-ep-cob [data-co="nuevo-ses"]').click(); const it2 = await hasta(() => qa('.pp-menu button[data-a]').length ? qa('.pp-menu button[data-a]') : null, 2000, 'el menú');
       igual(it2.map(b => b.dataset.a), [s2.id, '__libre'], 'una sesión con cobro se ofrece otra vez'); T.cerrarMenu();
@@ -26125,7 +26125,7 @@
       await hasta(() => M.cobrosUI && M.personal, 8000, 'cobros.js'); await M._test.cobBorrarTodo();
       await CB().acuGuardar(CLIENTE, { pago: 'mensual', importe: 450, dia: 5, plazo: 15, desde: '2026-01' });
       await CB().dlgCliente(CLIENTE, 'cobros'); const h = await hasta(() => q('.detail .co-ac .co-ac-h'), 3000, 'la cabecera');
-      igual(qa('.detail .co-ac').length, 1, 'un solo acuerdo'); ok(h.tabIndex === 0, 'la cabecera no coge el foco');
+      igual(qa('.detail .co-ac:not(.co-ac-pun)').length, 1, 'un solo acuerdo'); ok(h.tabIndex === 0, 'la cabecera no coge el foco');   // al día a propósito: «Cobros puntuales» va siempre (D-525)
       h.focus(); h.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
       await hasta(() => qa('.pp-menu [role="menuitem"]').some(b => /Borrar acuerdo/.test(b.textContent)), 2000, '«Borrar acuerdo» con ⇧F10');
     } finally { W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); M._in.closeDetail(); }
@@ -34721,6 +34721,174 @@
       }
       jbNube('turno', { sinSubir: 0, opsN: 0 });
     }, { w: 375, h: 667 });
+  });
+
+  // ---- ajustes-482 · lote 3 ----
+  // Cobros puntuales en un cliente mensual (D-524 a D-526): el núcleo, «Cobros puntuales» en «Editar cliente», que cuenta en todo
+  // y lo que ve el cliente. Un mensual con su acuerdo de cada mes (500 € + IVA, día 5, a 15 días, desde octubre) y el reloj el
+  // 2 de diciembre de 2026.
+  const jcSes = o => M.sesiones._test.crear({ cliente: CLIENTE, ...o });
+  async function jcBase() {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-12-02T10:00:00+01:00');
+    await hasta(() => M.cobrosUI && M.controles, 8000, 'cobros.js'); await M._test.cobBorrarTodo();
+    const a = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true }); ok(a && a.ok, 'el acuerdo: ' + json(a));
+  }
+  const jcFin = async () => { relojVuelve(); M._in.closeDetail(); await vistaCliente(false); paginaCerrada(); await M._test.cobBorrarTodo(); await sinTareas(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); };
+  const jcCob = () => q('.detail[data-dlg="editclient"] .co-ac-pun');
+  async function jcMenu() {
+    const b = await hasta(() => q('.detail .co-ac-pun [data-co="nuevo-ses"]'), 3000, '«+ Cobro» en «Cobros puntuales»'); b.click();
+    return hasta(() => qa('.pp-menu button[data-a]').length ? qa('.pp-menu button[data-a]') : null, 3000, 'su menú');
+  }
+  prueba('JC1', 'Un cobro puntual de un cliente mensual, en el núcleo (D-524): MESA.cobros.cargar acepta uno libre (sin sesión, con su concepto) y el de una de sus sesiones, también en un cliente de solo contenido; nunca el de una reunión ni uno sin decir su periodo; viaja en «Exportar» y vuelve', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC1', clase: 'video', fecha: '2026-12-12', hora: '10:00' }), re = await jcSes({ txt: 'Reunión JC1', clase: 'reunion', fecha: '2026-12-01', hora: '12:00' });
+      const r = await M.cobros.cargar([{ id: 'jc1-l', cliente: CLIENTE, periodo: '', concepto: 'Edición extra JC1', importe: 145.2, base: 120, iva: 21 }, { id: 'jc1-s', cliente: CLIENTE, periodo: sv.id, importe: 423.5, base: 350, iva: 21, factura: 'JC-1', emitida: '2026-12-01', vence: '2026-12-16' }]);
+      ok(r && r.ok, 'cargar no acepta un cobro puntual de un mensual: ' + json(r));
+      const v = M.cobros.ver(CLIENTE), l = v.find(x => x.id === 'jc1-l'), s = v.find(x => x.id === 'jc1-s');
+      igual([l && l.periodo, l && l.concepto, l && l.estado, s && s.concepto, s && s.estado], ['', 'Edición extra JC1', 'sinemitir', 'Sesión de vídeo JC1', 'pendiente'], 'los dos cobros');
+      igual(CB().get('jc1-l').creada, '2026-12-02', 'el libre sin su día de creación');
+      ok((await M.cobros.cargar([{ cliente: CLIENTE, periodo: re.id, importe: 50 }])).error, 'una reunión con cobro');
+      ok((await M.cobros.cargar([{ cliente: CLIENTE, concepto: 'Sin periodo', importe: 10 }])).error, 'sin decir su periodo hace un cobro libre');
+      await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); await M.updateClient(CLIENTE2, { servicio: 'contenido' });
+      const c2 = await M.cobros.cargar([{ id: 'jc1-c', cliente: CLIENTE2, periodo: '', concepto: 'Vídeo extra JC1', importe: 200 }]); ok(c2 && c2.ok, 'un cliente de solo contenido: ' + json(c2));
+      // it travels
+      const x = await M.exportAll({ returnBlob: true }), j = JSON.parse(await x.text()), cj = (j.cobros || []).find(y => y.id === 'jc1-l');
+      ok(cj && cj.cliente === CLIENTE && cj.periodo === '' && cj.concepto === 'Edición extra JC1', 'no viaja: ' + json(cj));
+      await M._test.cobBorrarTodo(); ok(!M.cobros.ver(CLIENTE).length, 'no se vació');
+      const im = await M.importData(x, { confirm: false }); ok(!im || !im.error, 'importar falla: ' + json(im));
+      await hasta(() => M.cobros.ver(CLIENTE).some(y => y.id === 'jc1-l' && y.concepto === 'Edición extra JC1') && M.cobros.ver(CLIENTE2).some(y => y.id === 'jc1-c'), 3000, 'que vuelvan');
+    } finally { await jcFin(); }
+  });
+  prueba('JC2', 'Un cobro puntual nunca es «la próxima factura» (D-524): con la de diciembre emitida, el cobro de una de sus sesiones con emisión el día 20 no cambia «Próxima factura» de «Tus pagos» (la de enero, el 5) ni la próxima emisión que se envía a su web', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC2', clase: 'video', fecha: '2026-12-12', hora: '10:00' });
+      const r = await M.cobros.cargar([{ id: 'jc2-d', cliente: CLIENTE, periodo: '2026-12', importe: 605, base: 500, iva: 21, factura: 'JC-2', emitida: '2026-12-01', vence: '2026-12-16' },
+        { id: 'jc2-p', cliente: CLIENTE, periodo: sv.id, importe: 121, base: 100, iva: 21, emitida: '2026-12-20', vence: '2027-01-04' }]); ok(r && r.ok, 'cargar: ' + json(r));
+      const p = CB().proxima(CLIENTE, '2026-12-02'); igual([p && p.emitida, p && p.mes], ['2027-01-05', '2027-01'], 'la próxima factura');
+      await hasta(() => M.web && M.web.paquete, 8000, 'web.js');
+      const P = await M.web.paquete(M._in.S); igual(P.cliente.proxima_emision, '2027-01-05', 'la próxima emisión que se envía');
+      await vistaCliente(true); M._in.render();
+      const px = await hasta(() => q('.main > .vc-lado [data-vc="pagos"] .co-vprox'), 3000, '«Próxima factura»');
+      ok(/5 ene/.test(px.textContent) && !/20 dic/.test(px.textContent), '«Próxima factura»: ' + px.textContent);
+    } finally { await jcFin(); }
+  });
+  prueba('JC3', '«Cobros puntuales» en «Editar cliente» de un mensual (D-525): bajo sus acuerdos, siempre, con «+ Cobro», el menú del esporádico (sus sesiones sin cobro, nunca una reunión, y «Otro concepto…») también abierto desde su tablero sin pasar por la página personal; nace sin fechas, sin importe, con el IVA del cliente y el foco donde toca; su concepto se escribe en la fila, también el de una sesión; su primera columna, «Concepto»; recoge lo que era «Otras facturas»; sin acuerdos, «Facturas» y debajo «Cobros puntuales»; «+ Factura» no lo mira', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC3', clase: 'video', fecha: '2026-12-12', hora: '10:00' }), sf = await jcSes({ txt: 'Sesión de fotos JC3', clase: 'foto', fecha: '2026-12-03', hora: '11:00' });
+      const re = await jcSes({ txt: 'Reunión JC3', clase: 'reunion', fecha: '2026-12-01', hora: '12:00' });
+      ok((await M.cobros.cargar([{ id: 'jc3-f', cliente: CLIENTE, periodo: sf.id, importe: 242, base: 200, iva: 21 }, { id: 'jc3-ago', cliente: CLIENTE, periodo: '2026-08', importe: 400, factura: 'JC-0', emitida: '2026-08-05', vence: '2026-08-20', cobrada: '2026-08-12' },
+        ...['10', '11'].map(m => ({ id: 'jc3-' + m, cliente: CLIENTE, periodo: '2026-' + m, importe: 605, base: 500, iva: 21, emitida: `2026-${m}-05`, vence: `2026-${m}-20`, cobrada: `2026-${m}-15` }))])).ok, 'cargar');
+      // from its board, the personal page never seen: its sessions are read
+      paginaCerrada(); M.personal._p.TK.clear();
+      await CB().dlgCliente(CLIENTE, 'cobros');
+      const sec = await hasta(jcCob, 3000, '«Cobros puntuales»');
+      igual(sec.querySelector('.co-ac-h b').textContent, 'Cobros puntuales', 'su título');
+      ok(!/Otras facturas/.test(q('.detail .co-pane').textContent), 'sigue «Otras facturas»');
+      igual(sec.querySelector('thead th').textContent, 'Concepto', 'su primera columna');
+      ok(sec.querySelector('tr.co-f[data-id="jc3-ago"]') && !sec.querySelector('tr.co-f[data-id="jc3-ago"] [data-co="con"]') && /Agosto/.test(sec.querySelector('tr.co-f[data-id="jc3-ago"] .co-m').textContent), 'la de un mes fuera de los acuerdos');
+      igual(q('.detail [data-co="nueva"]').dataset.m, '2026-12', '«+ Factura» mira un cobro puntual');
+      let it = await jcMenu(); igual(it.map(x => x.dataset.a), [sv.id, '__libre'], 'el menú de «+ Cobro»'); ok(re && /Otro concepto/.test(it[1].textContent), 'sin «Otro concepto…»');
+      it[0].click();
+      const c = await hasta(() => M.cobros.ver(CLIENTE).find(x => x.periodo === sv.id), 3000, 'el cobro de la sesión');
+      igual([c.concepto, c.importe, c.iva, c.emitida, c.vence], ['Sesión de vídeo JC3', 0, 21, '', ''], 'cómo nace');
+      await hasta(() => D.activeElement === q(`tr.co-f[data-id="${c.id}"] [data-co="imp"]`), 2000, 'el foco en su importe');
+      const con = q(`tr.co-f[data-id="${c.id}"] [data-co="con"]`); ok(con && con.value === 'Sesión de vídeo JC3', 'su concepto no se escribe en la fila');
+      coCambiar(con, '  Grabación   extra JC3 '); await hasta(() => CB().get(c.id).concepto === 'Grabación extra JC3', 2000, 'su concepto');
+      // «Otro concepto…» with the client's «Sin IVA»
+      ok((await M.cobros.sinIva(CLIENTE, true)).ok, 'Sin IVA');
+      it = await jcMenu(); igual(it.map(x => x.dataset.a), ['__libre'], 'una sesión con su cobro sigue en el menú'); it[0].click();
+      const l = await hasta(() => M.cobros.ver(CLIENTE).find(x => x.periodo === ''), 3000, 'el cobro libre');
+      igual([l.concepto, l.importe, l.iva], ['', 0, 0], 'el libre con el IVA del cliente');
+      await hasta(() => D.activeElement === q(`tr.co-f[data-id="${l.id}"] [data-co="con"]`), 2000, 'el foco en su concepto');
+      await M.cobros.sinIva(CLIENTE, false);
+      // without agreements: «Facturas» and below «Cobros puntuales»
+      M._in.closeDetail(); await M._test.cobBorrarTodo();
+      ok((await M.cobros.cargar([{ id: 'jc3-nov', cliente: CLIENTE, periodo: '2026-11', importe: 400 }, { id: 'jc3-l2', cliente: CLIENTE, periodo: '', concepto: 'Libre JC3', importe: 50 }])).ok, 'cargar sin acuerdos');
+      await CB().dlgCliente(CLIENTE, 'cobros'); const s2 = await hasta(jcCob, 3000, '«Cobros puntuales» sin acuerdos');
+      const fa = qa('.detail .co-ac-sin:not(.co-ac-pun)');
+      igual(fa.map(x => x.querySelector('.co-ac-h b').textContent), ['Facturas'], 'sin acuerdos, «Facturas»');
+      ok(fa[0].querySelector('tr.co-f[data-id="jc3-nov"]') && !fa[0].querySelector('tr.co-f[data-id="jc3-l2"]') && s2.querySelector('tr.co-f[data-id="jc3-l2"]') && fa[0].compareDocumentPosition(s2) & 4, 'qué va en cada una');
+    } finally { await jcFin(); }
+  });
+  prueba('JC4', 'Un cobro puntual cuenta en todo (D-525, D-526): retrasado, es la línea de cobro del cliente, «Pendiente» de Clientes y una línea de «Se ha pasado» que dice «Factura de» y su concepto tal como se escribió; en el iPhone, lo que se marca cobrado; un mes sigue en minúsculas', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC4', clase: 'video', fecha: '2026-11-08', hora: '10:00' });
+      ok((await M.cobros.cargar([{ id: 'jc4-p', cliente: CLIENTE, periodo: sv.id, importe: 423.5, base: 350, iva: 21, emitida: '2026-11-01', vence: '2026-11-16' },
+        { id: 'jc4-nov', cliente: CLIENTE, periodo: '2026-11', importe: 605, base: 500, iva: 21, emitida: '2026-11-05', vence: '2026-11-20' }])).ok, 'cargar');
+      const lin = CB().linea(CLIENTE, '2026-12-02'); ok(lin && lin.k === 'tarde' && lin.id === 'jc4-p' && /^Retrasada 16 días · /.test(lin.txt), 'la línea de cobro: ' + json(lin));
+      igual(CB().totales('2026-12-02').pendiente, 1028.5, 'Pendiente de Clientes');
+      const pc = CB().porCobrar(CLIENTE, '2026-12-02'); igual(pc.map(x => [x.id, x.nombre, x.estado]), [['jc4-p', 'Sesión de vídeo JC4', 'retrasada'], ['jc4-nov', 'Noviembre', 'retrasada']], 'lo que se marca cobrado en el iPhone');
+      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false }, avTareas: false }); await M.personal.render();
+      const av = await hasta(() => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-p"]'), 3000, 'su línea en «Se ha pasado»');
+      ok(/^Factura de Sesión de vídeo JC4 · /.test(av.querySelector('.pp-nm b').textContent), 'su concepto, tal como se escribió: ' + av.querySelector('.pp-nm b').textContent);
+      const mv = q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-nov"] .pp-nm b'); ok(mv && /^Factura de noviembre · /.test(mv.textContent), 'el mes: ' + (mv && mv.textContent));
+      igual(CB().nombreFrase(CB().get('jc4-p')), 'Sesión de vídeo JC4', 'el núcleo');
+    } finally { await jcFin(); }
+  });
+  prueba('JC5', 'Lo que ve el cliente de un cobro puntual (D-525, D-526): emitido, en «Tus pagos» de su «Vista cliente» y en lo que se envía a su web, con su concepto y sin mes; sin emitir, nunca; un concepto con el nombre de otro cliente se nombra al enviar por su concepto, se corrige en su fila y ya va', async () => {
+    await jcBase();
+    try {
+      await M.addClient({ id: CLIENTE2, name: NOMBRE2 });
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC5', clase: 'video', fecha: '2026-11-26', hora: '10:00' });
+      ok((await M.cobros.cargar([{ id: 'jc5-p', cliente: CLIENTE, periodo: sv.id, concepto: 'Sesión con ' + NOMBRE2, importe: 423.5, base: 350, iva: 21, emitida: '2026-11-28', vence: '2026-12-13' },
+        { id: 'jc5-l', cliente: CLIENTE, periodo: '', concepto: 'Edición extra JC5', importe: 145.2, base: 120, iva: 21 }])).ok, 'cargar');
+      await hasta(() => M.web && M.web.paquete, 8000, 'web.js');
+      let P = await M.web.paquete(M._in.S);
+      const pg = P.pagos.find(x => x.id === 'jc5-p'); ok(pg && pg.periodo === null && pg.concepto === 'Sesión con ' + NOMBRE2 && pg.importe_cent === 42350, 'el pago que se envía: ' + json(pg));
+      ok(!P.pagos.some(x => x.id === 'jc5-l'), 'uno sin emitir se envía');
+      ok(P.problemas.some(m => m.startsWith(`cobro «Sesión con ${NOMBRE2}»: nombra a otro cliente`)), 'no lo nombra por su concepto: ' + json(P.problemas));
+      // corrected in its row
+      await CB().dlgCliente(CLIENTE, 'cobros'); const con = await hasta(() => q('tr.co-f[data-id="jc5-p"] [data-co="con"]'), 3000, 'su concepto en su fila');
+      coCambiar(con, 'Sesión de la terraza JC5'); await hasta(() => CB().get('jc5-p').concepto === 'Sesión de la terraza JC5', 2000, 'su concepto');
+      M._in.closeDetail();
+      P = await M.web.paquete(M._in.S); igual(P.problemas, [], 'sigue nombrando a otro cliente');
+      // «Tus pagos»
+      await vistaCliente(true); M._in.render();
+      const vp = await hasta(() => q('.main > .vc-lado [data-vc="pagos"] .co-vl'), 3000, '«Tus pagos»');
+      const li = vp.querySelector('li[data-id="jc5-p"]'); ok(li && /^Sesión de la terraza JC5 · 423,50 €/.test(li.querySelector('.m').textContent), 'en «Tus pagos»: ' + (li && li.textContent));
+      ok(!vp.querySelector('li[data-id="jc5-l"]'), 'uno sin emitir en «Tus pagos»');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JC6', 'Redibujar «Cobros» mientras se escribe un concepto no lo pierde (D-525; de la revisión en frío): el mismo campo, con el foco, lo escrito y su ancho; Enter guarda lo escrito', async () => {
+    await jcBase();
+    try {
+      ok((await M.cobros.cargar([{ id: 'jc6-l', cliente: CLIENTE, periodo: '', concepto: 'Edición JC6', importe: 100 }, { id: 'jc6-o', cliente: CLIENTE, periodo: '2026-10', importe: 605, base: 500, iva: 21 }])).ok, 'cargar');
+      await CB().dlgCliente(CLIENTE, 'cobros'); await hasta(jcCob, 3000, '«Cobros puntuales»');
+      const ta = q('tr.co-f[data-id="jc6-l"] [data-co="con"]'); ta.focus(); ta.value = 'Edición extra a medias JC6'; ta.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const ancho = () => ta.parentNode.dataset.cv ?? ta.parentNode.dataset.v;   // before D-525's fix it was data-v (a key of morfar)
+      igual(ancho(), 'Edición extra a medias JC6', 'su ancho sigue lo escrito');
+      // another cobro saved meanwhile (another tab, the iPhone): «Cobros» is drawn again
+      await CB().parche('jc6-o', { factura: 'JC-6' });
+      await hasta(() => q('tr.co-f[data-id="jc6-o"] [data-co="num"]').value === 'JC-6', 3000, 'redibujado');
+      ok(q('tr.co-f[data-id="jc6-l"] [data-co="con"]') === ta && ta.isConnected && D.activeElement === ta, 'el mismo campo, con el foco');
+      igual([ta.value, ancho()], ['Edición extra a medias JC6', 'Edición extra a medias JC6'], 'lo escrito y su ancho');
+      ta.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(() => CB().get('jc6-l').concepto === 'Edición extra a medias JC6', 2000, 'Enter guarda lo escrito');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JC7', 'El concepto de un cobro sin mes (D-525, D-526; de la revisión en frío): sin tocar, Enter no lo reescribe; hasta 120, como MESA.cobros.cargar; vaciado, vuelve el que tenía; sin concepto, «Factura de cobro», en minúscula', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión  con  dos espacios JC7', clase: 'video', fecha: '2026-12-12', hora: '10:00' }), largo = 'Concepto largo JC7 '.repeat(6).trim() + '.';
+      ok((await M.cobros.cargar([{ id: 'jc7-s', cliente: CLIENTE, periodo: sv.id, importe: 100 }, { id: 'jc7-l', cliente: CLIENTE, periodo: '', concepto: 'Corto JC7', importe: 50 },
+        { id: 'jc7-v', cliente: CLIENTE, periodo: '', concepto: '', importe: 20, factura: '', emitida: '2026-11-01', vence: '2026-11-16' }])).ok, 'cargar');
+      const nom = CB().get('jc7-s').concepto;
+      await CB().dlgCliente(CLIENTE, 'cobros'); await hasta(jcCob, 3000, '«Cobros puntuales»');
+      const at0 = CB().get('jc7-s').at, s = q('tr.co-f[data-id="jc7-s"] [data-co="con"]'); s.focus();
+      s.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
+      igual([CB().get('jc7-s').concepto, CB().get('jc7-s').at], [nom, at0], 'Enter sin tocar no lo reescribe');
+      const l = q('tr.co-f[data-id="jc7-l"] [data-co="con"]'); igual(l.maxLength, 120, 'su tope');
+      coCambiar(l, largo); await hasta(() => CB().get('jc7-l').concepto === largo, 2000, 'uno de ' + largo.length + ' entero');
+      coCambiar(q('tr.co-f[data-id="jc7-s"] [data-co="con"]'), '   '); await espera(200);
+      igual([CB().get('jc7-s').concepto, q('tr.co-f[data-id="jc7-s"] [data-co="con"]').value], [nom, nom], 'vaciado, vuelve el que tenía');
+      igual(CB().nombreFrase(CB().get('jc7-v')), 'cobro', 'sin concepto, en minúscula');
+    } finally { await jcFin(); }
   });
 
   // ---- ajustes-482 · lote 4 ----

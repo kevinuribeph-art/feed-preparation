@@ -129,6 +129,8 @@ async function main() {
     ['el acuerdo de Norte (solo contenido, semestral, de mayo a octubre) y su enlace de métricas', `clientes?id=eq.${A.id}`, { method: 'PATCH', body: A_ACUERDO }],
     ['el de Sur (trimestral, sin tramo) y el suyo', `clientes?id=eq.${B.id}`, { method: 'PATCH', body: B_ACUERDO }],
     ['una factura de varios meses en cada uno', 'pagos', { method: 'POST', body: [{ cliente_id: A.id, id: 'co-a2', periodo: '2026-05', hasta: '2026-10', importe_cent: 270000 }, { cliente_id: B.id, id: 'co-b2', periodo: '2026-09', hasta: '2026-11', importe_cent: 99900 }] }],
+    // a «cobro puntual» (D-526): no month, its concept
+    ['un pago sin mes, con su concepto, en cada uno', 'pagos', { method: 'POST', body: [{ cliente_id: A.id, id: 'co-a3', periodo: null, concepto: 'Sesión puntual Norte', importe_cent: 42350, emitida: '2026-11-28', vence: '2026-12-13' }, { cliente_id: B.id, id: 'co-b3', periodo: null, concepto: 'Sesión puntual Sur', importe_cent: 30250, emitida: '2026-11-29', vence: '2026-12-14' }] }],
     ['una reunión en cada uno', 'sesiones', { method: 'POST', body: [{ cliente_id: A.id, id: 'reu-a1', mes: '2026-12', nombre: 'Reunión Norte', inicio: '2026-12-03T10:00:00Z', clase: 'reunion' }, { cliente_id: B.id, id: 'reu-b1', mes: '2026-12', nombre: 'Reunión Sur', inicio: '2026-12-04T10:00:00Z', clase: 'reunion' }] }],
     ['el tipo de la reunión de Norte (D-429)', `sesiones?cliente_id=eq.${A.id}&id=eq.reu-a1`, { method: 'PATCH', body: { tipo: 'reunion' } }],
     ['el tipo y la hora de fin del rodaje de Sur (D-429)', `sesiones?cliente_id=eq.${B.id}&id=eq.ses-b1`, { method: 'PATCH', body: { tipo: 'video', fin: '2026-12-12T13:00:00Z' } }],
@@ -173,8 +175,9 @@ async function main() {
   ok(r.ok && Array.isArray(r.json) && igual(r.json.find(x => x.id === 'ent-a1'), { enlace: null, entregada: null, que: '20 fotos de producto' })
     && igual(r.json.find(x => x.id === 'ent-a2'), { enlace: 'https://entregas.ejemplo.test/norte', entregada: '2026-11-28', cuanto: '1 vídeo' }), 'la pendiente sin enlace y la entregada con el suyo', r.text);
   r = await a(`entregas?select=${C_ENT}&cliente_id=eq.${B.id}`); ok(r.ok && r.json.length === 0, 'pidiendo las de Sur por id, nada', r.text);
-  r = await a('pagos?select=id,hasta&order=id');
-  ok(r.ok && r.json.map(x => x.id).join() === 'co-a1,co-a2' && r.json[0].hasta === null && r.json[1].hasta === '2026-10', 'pagos: solo los suyos, la factura de varios meses con su «hasta»', r.text);
+  r = await a('pagos?select=id,hasta,periodo,concepto&order=id');
+  ok(r.ok && r.json.map(x => x.id).join() === 'co-a1,co-a2,co-a3' && r.json[0].hasta === null && r.json[1].hasta === '2026-10', 'pagos: solo los suyos, la factura de varios meses con su «hasta»', r.text);
+  ok(r.ok && r.json[2] && r.json[2].periodo === null && r.json[2].concepto === 'Sesión puntual Norte', 'el pago sin mes, con su concepto (D-526)', r.text);
   r = await a('sesiones?select=id,clase');
   ok(r.ok && r.json.length === 1 && igual(r.json[0], { id: 'reu-a1', clase: 'reunion' }), 'sesiones: solo las suyas, con su reunión', r.text);
   r = await a('sesiones?select=id,tipo,fin');
@@ -475,7 +478,7 @@ async function main() {
   console.log('Rastros de otro cliente en lo que recibe Ana');
   const todo = vistoComoA.join('\n');
   for (const s of [B.id, B.nombre, B.handle, PB1, VB1, 'Bea Sur', 'Rodaje Sur', 'Texto de Prueba Sur', 'co-b1', 'Comentario en la oculta', ub, uk,
-    'Entrega Sur', 'metricas.ejemplo.test/sur-b', 'entregas.ejemplo.test/sur-b', 'Reunión Sur', 'trimestral', 'co-b2', 'reu-b1', 'ent-b1',
+    'Entrega Sur', 'metricas.ejemplo.test/sur-b', 'entregas.ejemplo.test/sur-b', 'Reunión Sur', 'trimestral', 'co-b2', 'co-b3', 'Sesión puntual Sur', 'reu-b1', 'ent-b1',
     E.id, E.nombre, 'Eva Este', 'Rodaje Esporadico', 'Tarea visible de Este', 'Nota visible de Este', 'Comentario de Eva', FE])
     ok(!todo.includes(s), `nada de «${s.length > 20 ? s.slice(0, 8) + '…' : s}»`);
 }

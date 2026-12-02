@@ -5657,7 +5657,7 @@ ${TK_FUENTES}
     const d = root && root.querySelector('.detail'); if (!d) return;
     const wasPrev = d.dataset.prev; if (d.dataset.dlg === 'addmode') pendingAdd = null;
     if (d.dataset.dlg === 'editclient' && avStage) { if (avStage.id) avDiscard(); else avStage = null; }
-    if (d.dataset.dlg === 'editclient') { edCid = null; if (M.cobrosUI && M.cobrosUI.cerrado) M.cobrosUI.cerrado(); }
+    if (d.dataset.dlg === 'editclient') { edCid = null; if (M.cobrosUI && M.cobrosUI.cerrado) M.cobrosUI.cerrado(); solasPedir(); }   // its agreement typed whole: the invoice of its month, if it's due (D-533)
     d.hidden = true; d.innerHTML = ''; delete d.dataset.slot; delete d.dataset.dlg; delete d.dataset.prev; delete d.dataset.file; pickOpen = null; ig = null;
     if (wasPrev && prevOnce) { prevOnce = false; renderFeed(); }
   }
@@ -7083,7 +7083,9 @@ ${TK_FUENTES}
       }
       else out.push(cobImpTxt(a, null, ' ' + (a.pago === 'mensual' ? 'al mes' : (ACU_PAGOS.find(x => x[0] === a.pago) || [, ''])[1].toLowerCase())));
     }
-    if (a.dia != null) { const una = a.pago === 'unico' || (fin && a.meses && mm <= n); out.push(`${una ? 'se factura' : 'se facturan'} el día ${a.dia} ${a.adelanto ? 'del mes anterior' : a.pago === 'mensual' ? 'de cada mes' : una ? 'de su primer mes' : 'del primer mes de cada pago'}`); }   // D-309
+    // a complete one that pays each month and isn't over: the Mesa creates its invoice alone on its day (D-533)
+    if (a.dia != null && a.pago === 'mensual' && acuCompleto(a) && !(fin && fin < hoyM)) out.push(`se crea sola el día ${a.dia}${a.adelanto ? ' del mes anterior' : ''}`);
+    else if (a.dia != null) { const una = a.pago === 'unico' || (fin && a.meses && mm <= n); out.push(`${una ? 'se factura' : 'se facturan'} el día ${a.dia} ${a.adelanto ? 'del mes anterior' : a.pago === 'mensual' ? 'de cada mes' : una ? 'de su primer mes' : 'del primer mes de cada pago'}`); }   // D-309
     if (fin && a.pago !== 'unico' && (!a.renueva || a.cubreHasta === fin)) out.push(`acaba en ${acuMes(fin)}`);
     return out.join(' · ');
   }
@@ -7236,8 +7238,9 @@ ${TK_FUENTES}
     const pdf2 = r.pdf !== r0.pdf ? await cobPdfCopia(r.pdf) : pdf; r = COB.get(id); if (!r || r.borrado) return null;
     cobNoLocked();
     const t = { id, cliente: r.cliente, borrado: true, at: cobAt(r.at) };
-    cobGen++; COB.set(id, t);
-    try { const p = idbPut('cobros', id, t); cobPend = cobPend.then(() => p).catch(() => {}); await p; } catch (e) { cobLeer(true).then(() => cobAvisar(false)); throw e; }
+    const lap = solasLapidas(r, t.at);                   // D-533: the months it covered never get their invoice made by the Mesa
+    cobGen++; COB.set(id, t); lap.forEach(x => COB.set(x.id, x));
+    try { const p = tx('cobros', 'readwrite', st => { st.put(t, id); lap.forEach(x => st.put(x, x.id)); }); cobPend = cobPend.then(() => p).catch(() => {}); await p; } catch (e) { cobLeer(true).then(() => cobAvisar(false)); throw e; }
     if (r.pdf) await cobPdfLibre(r.pdf);
     cobAvisar(true); return { rec: r, pdf: pdf2 };      // what «Deshacer» puts back
   }
@@ -7268,6 +7271,100 @@ ${TK_FUENTES}
     return { ok: true, rec: n, antes };
   }
   const cobId = () => 'co-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  // an invoice of a stretch of an agreement, as «+ Factura» makes it (D-288): its amount for those months with its IVA (D-374),
+  // issued on its day (D-304, D-309), due with its term, no number nor PDF; the one function of «+ Factura» and of the Mesa (D-533)
+  function cobDeTramo(cli, q, de, hasta, id) {
+    const t = { de, hasta: hasta && hasta > de ? hasta : de };
+    return { id: id || cobId(), cliente: cli, periodo: t.de, ...(t.hasta !== t.de ? { hasta: t.hasta } : {}), concepto: '', ...acuParte(q, t), factura: '', ...cobFechas(t.de, q), cobrada: '', pdf: '' };
+  }
+  // ---------- the invoice of the month, made by the Mesa (D-533) ----------
+  // An agreement that pays each month and is complete makes the invoice of its month by itself once its day of issue comes (with
+  // «Se factura: el mes antes», the next month's, D-309): what «+ Factura» makes, «Pendiente», with no number nor PDF. Only the month
+  // in course (and the next one billed in advance), never one before; never over an invoice of a month that covers it (one made
+  // by hand or in advance too; a «cobro puntual» covers none, D-524). Its id is fixed by client and month, never by agreement:
+  // two computers make the same one, never two, and one deleted doesn't come back, its tombstone there (also when the agreement of
+  // that month changes). It is the only mark that the Mesa made it.
+  const solaId = (cli, m) => `fs-${cli}-${m}`;
+  const esSola = r => !!r && COB_MES.test(r.periodo || '') && r.id === solaId(r.cliente, r.periodo);
+  // what it would make today (no writing): of each monthly client, its month and, billed the month before, the next one
+  function solasDe(hoy) {
+    hoy = hoy || madParts(ahora()).day;
+    const mes = hoy.slice(0, 7), out = [];
+    if (!COB || !ACU) return out;
+    for (const c of CL) {
+      const l = cobVivos(c.id);
+      for (const m of [mes, addMonths(mes, 1)]) {
+        const q = cuotaDe(c, m); if (!q || q.pago !== 'mensual' || (m !== mes && !q.adelanto) || cobCubre(l, m)) continue;
+        const r = cobDeTramo(c.id, q, m, m, solaId(c.id, m));
+        if (r.emitida <= hoy && !COB.has(r.id)) out.push(r);
+      }
+    }
+    return out;
+  }
+  // a live invoice of a month deleted by hand (not one made by the Mesa: its own tombstone does it) leaves the tombstone of the
+  // Mesa's id of each month it covered, from this month on, of an agreement that pays each month: without it the Mesa would make
+  // it again (D-533). Never over a record there (a live one or a tombstone already)
+  function solasLapidas(r, at) {
+    if (!r || !COB_MES.test(r.periodo || '') || esSola(r)) return [];
+    const mes = madParts(ahora()).day.slice(0, 7), l = acuerdosDe(r.cliente), out = [];
+    for (let m = r.periodo > mes ? r.periodo : mes, i = 0; m <= cobHasta(r) && i < 130; m = addMonths(m, 1), i++) {
+      const q = acuDelMes(l, m), id = solaId(r.cliente, m);
+      if (q && q.pago === 'mensual' && id !== r.id && !COB.has(id)) out.push({ id, cliente: r.cliente, borrado: true, at });
+    }
+    return out;
+  }
+  // Who: only the Mac with the Mesa — never the iPhone, a tab in pause or with an old version (locked), «Vista cliente», an import,
+  // «Entrar y traer tu Mesa» or while the server's data comes down; with the cloud activated here, only with the turn and up to
+  // date (opened «con lo de aquí» — no connection, no session, no code, another account — it makes nothing); and after reading the
+  // invoices and the agreements whole, never over a failed reading (lesson 94). The battery keeps it off (MESA._test.solas).
+  const solasPrueba = () => { try { return sessionStorage.getItem('mesa-solas-prueba') === 'no'; } catch (e) { return false; } };
+  function solasPuede() {
+    if (MOVIL || locked || !root || root.classList.contains('client') || solasPrueba()) return false;
+    if (NUBE.bajando || importEscribe || xferRun || lsGet('mesa-nube-traer') === '1') return false;
+    return NUBE.activa ? NUBE.modo === 'turno' && NUBE.alDia : lsGet('mesa-nube') !== '1';
+  }
+  // «Editar cliente» of that client open: each field of its agreement is saved as it's typed (one half written): when it closes
+  const editaCli = cli => { const d = root && root.querySelector('.detail'); return !!d && d.dataset.dlg === 'editclient' && (edCid || curClient) === cli; };
+  // When: opening (after the cloud came down), taking the turn, every minute (midnight), coming back to the tab, a changed agreement
+  // and «Editar cliente» closed; one at a time. Not a step of ⌘Z nor a notice: its line and its table say it
+  let solasQ = Promise.resolve(), solasT = null, solasTimer = null;
+  const solasPasar = motivo => (solasQ = solasQ.then(() => solasYa(motivo), () => solasYa(motivo)));
+  function solasPedir(ms = 1200) { if (MOVIL) return; clearTimeout(solasT); solasT = setTimeout(() => { solasPasar('pedido').catch(() => null); }, ms); }
+  function solasArrancar() {             // each opening (also after «Usar aquí», which opens its board again); the timer once
+    if (MOVIL) return;
+    if (!solasTimer) {
+      solasTimer = setInterval(() => { solasPasar('minuto').catch(() => null); }, 60000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') solasPedir(300); });
+    }
+    solasPedir(800);
+  }
+  async function solasYa() {
+    if (!solasPuede()) return [];
+    if (COB && ACU && !cobMal && !acuMal && !solasDe().length) return [];   // the minute's look: what is read already, nothing to make
+    await cobLeer(true);                                                    // read again, as it is now
+    if (cobMal || acuMal || !COB || !ACU || !solasPuede()) return [];
+    const hechas = [];
+    for (const r of solasDe()) {
+      if (editaCli(r.cliente)) continue;
+      if (!solasPuede()) break;
+      try { const n = await cobCrear(r); if (n) hechas.push(n); } catch (e) { console.warn('factura sola:', e); break; }
+    }
+    if (hechas.length) {
+      cobAvisar(true);
+      if (M.web && M.web.solas) { try { M.web.solas(); } catch (e) { /* its web decides by itself on its next look */ } }
+    }
+    return hechas;
+  }
+  // written only if its id has no record (alive or a tombstone), read and written in one transaction (lesson 20): another tab or
+  // computer that made it first wins and nothing is written twice
+  async function cobCrear(rec) {
+    cobNoLocked();
+    const n = { ...rec, at: cobAt() }; let out = null;
+    const p = tx('cobros', 'readwrite', st => { const g = st.get(n.id); g.onsuccess = () => { if (!g.result) { st.put(n, n.id); out = n; } }; });
+    cobPend = cobPend.then(() => p).catch(() => {}); await p;
+    cobGen++; if (out) COB.set(out.id, out); else cobLeer(true).catch(() => null);
+    return out;
+  }
   const cuotaTxt = q => q ? cobImpTxt(q, null, ' al mes') : '';   // with its IVA (D-374)
   const cuotaGuardar = (cid, q) => acuGuardar(cid, q ? { pago: 'mensual', ...q } : null);   // a fee is a monthly agreement now (D-288)
   // the agreement of today, as «Editar cliente · Cobros» and MESA.cobros.acuerdo leave it (D-288): its fields as given (its «Termina
@@ -7366,7 +7463,7 @@ ${TK_FUENTES}
       const at = new Date().toISOString();
       await editarCliente(cli, o => { const n = { ...o, acuerdoAt: o.acuerdoAt && o.acuerdoAt >= at ? new Date(Date.parse(o.acuerdoAt) + 1).toISOString() : at }; delete n.acuerdo; delete n.cuota; delete n.cuotaAt; return n; });
     }
-    await loadClients(); cobGen++; cobAvisar(true); return out;
+    await loadClients(); cobGen++; cobAvisar(true); solasPedir(); return out;   // a changed agreement: the invoice of its month, if it's due (D-533)
   }
   // «Nuevo acuerdo» (D-305): from a month (the next one, if not given), with today's fields to start from; the one before covers
   // until the month before it
@@ -7492,6 +7589,15 @@ ${TK_FUENTES}
     },
     // acuerdos(cliente): a client's agreements, oldest first, each with what it covers (desde … cubreHasta, '' with no end) and
     // what it includes (D-305 to D-307); read only (they're changed in «Editar cliente · Cobros», or today's with acuerdo())
+    // solas(): what the Mesa would make by itself today (D-533), without writing anything: the invoice of the month of each monthly
+    // client {id, cliente, nombre, mes, importe, emitida, vence, vencida (its «vence» gone already: it doesn't go by itself to its
+    // web)}, and whether this Mesa would make them now (puede: never on the iPhone, in pause, without the cloud's turn…)
+    async solas() {
+      await loadClients(); await cobLeer(true);
+      if (cobMal || acuMal) return { error: 'no se pudieron leer las facturas o los acuerdos: recarga la página' };
+      const hoy = madParts(ahora()).day;
+      return { hoy, puede: solasPuede(), facturas: solasDe(hoy).map(r => ({ id: r.id, cliente: r.cliente, nombre: (CL.find(c => c.id === r.cliente) || {}).name || r.cliente, mes: r.periodo, importe: cobImpTxt(r), emitida: r.emitida, vence: r.vence, vencida: r.vence < hoy })) };
+    },
     async acuerdos(cliente) {
       await loadClients(); await acuLeer(true); if (!CL.find(x => x.id === cliente)) return { error: `cliente desconocido «${cliente}» (los ids, en MESA.clients())` };
       return acuerdosDe(cliente).map(({ legado, ...a }) => a);
@@ -9187,6 +9293,7 @@ ${TK_FUENTES}
     feedMovido = false; feedIr(mesActivo, { instantaneo: true });   // placed on its month (D-121; pieza 3a)
     usoS = null; usosOtros();         // the photos in use (D-022): this board on the first warning, the client's other boards now
     vencArrancar(); vencSig = ''; vencFuera = []; vencDe = null; vencRevisar(true).catch(e => console.warn('vencidas:', e));   // the Programadas that are due, and the vencidas (D-120)
+    solasArrancar();                  // the invoices of the month the Mesa makes by itself (D-533)
     if (missing.length) toast(`${missing.length} foto(s) guardadas ya no estaban disponibles y se han quitado.`);
     if (retyped.length) toast(`Al cargar el mes cambió el tipo de ${retyped.join(', ')}: su diseño se ha convertido y se aplica en su «Editar …».`, { ms: 9000 });
     if (won.length) toast(`Al cargar el mes cambió la fecha, el nombre o el tipo de ${won.length > 4 ? won.slice(0, 4).join(', ') + ` y ${won.length - 4} más` : won.join(', ')}: se queda lo cargado y se descarta el cambio hecho aquí.`, { ms: 9000 });
@@ -11686,7 +11793,8 @@ ${TK_FUENTES}
     },
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
-    cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
+    cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, deTramo: cobDeTramo, solaId, esSola, solasDe, solasPasar, solasPuede,   // D-533
+      cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
       orden: cobOrden, venceMal: cobVenceMal, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, nombreFrase: cobNombreFrase, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
       dlgCliente: async (cid, tab) => { await loadClientPhotos(); return dlgEditClient(cid, tab); },   // «Editar cliente» of any client, in its tab (D-233)
       guardar: cobGuardar, parche: cobParche, pdfVolver: cobPdfVolver, borrar: cobBorrar, devolver: cobDevolver, pdfPoner: cobPdfPoner, pdfValido: cobPdfValido, pdfLibre: cobPdfLibre, nuevoId: cobId, cuotaGuardar, cuotaTxt, avisar: cobAvisar, MES: COB_MES,
@@ -11754,7 +11862,7 @@ ${TK_FUENTES}
     cobBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); cobGen++; acuGen++; await tx(['cobros', 'cfacturas', 'acuerdos', 'paquetes'], 'readwrite', o => { o.cobros.clear(); o.cfacturas.clear(); o.acuerdos.clear(); o.paquetes.clear(); }); COB = new Map(); ACU = new Map(); PAQ = new Map(); for (const c of CL) if (c.cuota || c.cuotaAt || c.acuerdo || c.acuerdoAt) await editarCliente(c.id, x => { delete x.cuota; delete x.cuotaAt; delete x.acuerdo; delete x.acuerdoAt; return x; }); await loadClients(); cobAvisar(false); },   // the battery's invoices, fees and agreements go (D-232, D-288)
     // the battery's clients as made: no service, day of deliveries nor link of metrics (D-289, D-290, D-292)
     camposBorrar: async ids => { for (const id of ids) { const c = CL.find(x => x.id === id); if (c && CAMPOS_CLI.some(([k, kAt]) => k in c || kAt in c)) await editarCliente(id, x => { CAMPOS_CLI.forEach(([k, kAt]) => { delete x[k]; delete x[kAt]; }); return x; }); } await loadClients(); },
-    reloj: t => { RELOJ = t == null ? null : +t; }, vencRevisar: abrir => vencRevisar(!!abrir), avisadas: () => new Set(), fueraListo: () => fueraQ, fueraTapon: p => { fueraQ = fueraQ.then(() => p).catch(() => null); return fueraQ; },   // the battery: a write of another month that hasn't finished (D-337)   // a fixed clock for the battery (D-120)
+    reloj: t => { RELOJ = t == null ? null : +t; }, solas: v => { clearTimeout(solasT); try { if (v === false) sessionStorage.setItem('mesa-solas-prueba', 'no'); else sessionStorage.removeItem('mesa-solas-prueba'); } catch (e) { /* */ } return !solasPrueba(); },   // D-533: the battery keeps the invoices the Mesa makes off (a reload of the frame too), its tests turn them on vencRevisar: abrir => vencRevisar(!!abrir), avisadas: () => new Set(), fueraListo: () => fueraQ, fueraTapon: p => { fueraQ = fueraQ.then(() => p).catch(() => null); return fueraQ; },   // the battery: a write of another month that hasn't finished (D-337)   // a fixed clock for the battery (D-120)
     place, swap, unassign, move, movePhoto, setType, removeFile, setCover, setNote, setMemo, setMotivo, pastList, addToSlot, setPreview, refreshDetail,
     versionNueva, claim, nubeAbrir, escrito: k => ESCRITO.get(k), cuerpoNube: () => S && cuerpoNube(S),
     perBorrar: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); for (const c of CL) if (c.personas) await editarCliente(c.id, o => { delete o.personas; delete o.personasAt; return o; }); await loadClients(); },   // the battery's lists of people go (D-130)

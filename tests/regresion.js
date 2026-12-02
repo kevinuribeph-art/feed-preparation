@@ -19126,6 +19126,8 @@
 
   async function preparar() {
     const fr = $('mesa');
+    // the invoices the Mesa creates alone (D-533) stay off in the battery: its tests turn them on (MESA._test.solas)
+    try { sessionStorage.setItem('mesa-solas-prueba', 'no'); } catch (e) { /* */ }
     await new Promise(r => { fr.onload = r; fr.src = '../mesa/index.html?regresion=' + Date.now(); });
     W = fr.contentWindow; D = W.document;
     await hasta(() => W.MESA && W.MESA.status && W.MESA.libre && W.MESA.libre.version && W.MESA._in && W.MESA.revisar && W.MESA.diseno, 15000, 'que carguen mesa.js, libre.js, revisar.js y diseno.js');
@@ -25963,7 +25965,7 @@
       await M.cobros.cargar([{ id: 'af-11', cliente: CLIENTE, periodo: '2026-11', importe: 450, emitida: '2026-11-05', cobrada: '2026-11-06' }]);
       igual(CB().urgente(CLIENTE).e.k, 'cobrada', 'el mismo mes pide la de diciembre');
       relojEn('2026-12-08T10:00:00+01:00'); u = CB().urgente(CLIENTE); ok(u.r.periodo === '2026-12' && u.r.tarde, 'el 8 dic, diciembre sin factura no va con retraso: ' + json(u));
-      ok(/se facturan el día 5 de cada mes/.test(CB().resumen(aqCli())), 'la línea: ' + CB().resumen(aqCli()));
+      ok(/se crea sola el día 5( ·|$)/.test(CB().resumen(aqCli())), 'la línea: ' + CB().resumen(aqCli()));   // desde la 4.87 la crea la Mesa (D-533), a propósito
       // el mes antes
       const r = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 450, dia: 5, plazo: 15, adelanto: true }); ok(r.ok && r.acuerdo.adelanto, 'la API no lo pone: ' + json(r));
       relojEn('2026-11-03T10:00:00+01:00'); u = CB().urgente(CLIENTE); ok(u.r.periodo === '2026-12' && u.r.emitida === '2026-11-05', 'el mes antes, la de diciembre en noviembre: ' + json(u));
@@ -35324,6 +35326,210 @@
         igual(tipos4(await ui().analizar(it2), it2), ['sinBajar'], 'con su copia');
       } finally { await M._in.idbPut('files', id.d, rd); }
     } finally { await M._in.idbPut('files', id.c, rec); }
+  });
+
+  // ---- ajustes-482 · lote 5 ----
+  // Facturas que se crean solas y aviso de contrato (D-533 a D-540). Un mensual con su acuerdo de cada mes (500 € + IVA, día 5,
+  // a 15 días, desde octubre) y el reloj el 6 de diciembre de 2026. La batería las tiene apagadas: cada prueba las enciende
+  // (MESA._test.solas) y mira con CB().solasPasar, la misma pasada de cada minuto.
+  const jeId = m => CB().solaId(CLIENTE, m);
+  const jeRec = m => M._in.idbGet('cobros', jeId(m));
+  const jePasar = () => CB().solasPasar('prueba');
+  const jeHecha = (m, o = {}) => ({ id: 'je-' + m, cliente: CLIENTE, periodo: m, importe: 605, base: 500, iva: 21, factura: 'JE-' + m, emitida: m + '-05', vence: m + '-20', cobrada: m + '-15', ...o });
+  const jeSolas = async () => ((await M._in.idbAll('cobros')) || []).filter(r => /^fs-/.test(r.id));
+  // the Mesa still after reopening its board (a claim, an import): what it asked for passes with them off
+  const jeQuieto = async () => { M._test.solas(false); await hasta(() => M._in.shellReady() && !M._in.switching(), 8000, 'la mesa'); await espera(60); await CB().solasPasar('quieto'); M._test.solas(true); };
+  const jeSin = r => { const o = { ...r }; delete o.at; delete o.id; return o; };
+  async function jeBase(o = {}) {
+    await tablero([pub(1)]); await sinTareas(); relojEn(o.reloj || '2026-12-06T10:00:00+01:00');
+    await hasta(() => M.cobrosUI && M.controles, 8000, 'cobros.js'); await M._test.cobBorrarTodo();
+    if (o.acu !== null) { const a = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true, ...(o.acu || {}) }); ok(a && a.ok, 'el acuerdo: ' + json(a)); }
+    if (o.cobros) { const r = await M.cobros.cargar(o.cobros); ok(r && r.ok, 'cargar: ' + json(r)); }
+    await CB().solasPasar('antes');   // lo que dejó pedido el acuerdo, con ellas apagadas
+    M._test.solas(true);
+  }
+  const jeFin = async () => {
+    M._test.solas(false); const N = M._in.NUBE; N.activa = false; N.bajando = null; N.modo = null; N.alDia = false;
+    for (const k of ['mesa-nube', 'mesa-nube-traer']) W.localStorage.removeItem(k);
+    relojVuelve(); M._in.closeDetail(); await vistaCliente(false); paginaCerrada(); await CB().solasPasar('fin'); await M._test.cobBorrarTodo(); await sinTareas();
+    if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2);
+  };
+  prueba('JE1', 'La factura de su mes, sola (D-533): el día 5 la Mesa crea la de diciembre como «+ Factura» (importe con su IVA, emitida su día, vence con su plazo, sin número ni PDF, «Pendiente»), una vez aunque mire dos, sin aviso ni paso de ⌘Z; el día antes, nada; MESA.cobros.solas() la enseña sin escribir; la línea del acuerdo lo dice; «+ Factura de enero» hace lo mismo', async () => {
+    await jeBase({ reloj: '2026-12-04T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
+    try {
+      igual(await jePasar(), [], 'el 4 de diciembre');
+      const v0 = await M.cobros.solas(); ok(!(await jeRec('2026-12')) && !v0.facturas.length, 'antes de su día: ' + json(v0));
+      relojEn('2026-12-06T10:00:00+01:00');
+      const n = contarEscrituras(), v = await M.cobros.solas(); igual(n.total, 0, 'mirar escribe: ' + n.de.join(', '));
+      igual(v.facturas.map(x => [x.id, x.cliente, x.mes, x.emitida, x.vence, x.vencida]), [[jeId('2026-12'), CLIENTE, '2026-12', '2026-12-05', '2026-12-20', false]], 'lo que crearía hoy: ' + json(v));
+      ok(v.puede === true && v.hoy === '2026-12-06', 'MESA.cobros.solas: ' + json(v));
+      const h0 = M._test.hist().undo, t0 = qa('.toasts .toast').length;
+      const hechas = await jePasar(); igual(hechas.map(r => r.id), [jeId('2026-12')], 'lo que creó');
+      const r = await jeRec('2026-12'), acu = CB().acuerdos(CLIENTE)[0];
+      igual(jeSin(r), jeSin(CB().deTramo(CLIENTE, acu, '2026-12', '', 'x')), 'no es lo que hace «+ Factura»');
+      igual([r.importe, r.base, r.iva, r.factura, r.pdf, r.cobrada, r.emitida, r.vence], [605, 500, 21, '', '', '', '2026-12-05', '2026-12-20'], 'la factura');
+      igual((M.cobros.ver(CLIENTE).find(x => x.id === r.id) || {}).estado, 'pendiente', 'su estado');
+      igual(await jePasar(), [], 'la segunda mirada'); igual((await jeSolas()).length, 1, 'dos facturas del mismo mes');
+      await espera(1500); igual((await jeSolas()).length, 1, 'otra pasada después');
+      igual(M._test.hist().undo, h0, 'un paso de ⌘Z'); igual(qa('.toasts .toast').length, t0, 'un aviso');
+      ok(!(await M.cobros.solas()).facturas.length, 'sigue en la lista de las que faltan');
+      ok(/se crea sola el día 5( ·|$)/.test(CB().resumenA(acu)) && !/se facturan/.test(CB().resumenA(acu)), 'la línea: ' + CB().resumenA(acu));
+      // «+ Factura de enero», la misma función
+      await CB().dlgCliente(CLIENTE, 'cobros');
+      const b = await hasta(() => q('.detail[data-dlg="editclient"] [data-co="nueva"]:not([disabled])'), 3000, '«+ Factura»');
+      ok(/enero/i.test(b.textContent), 'el botón: ' + b.textContent);
+      ok(/se crea sola el día 5/.test(q('.detail[data-dlg="editclient"] .co-acu-n').textContent), 'la línea en «Cobros»: ' + q('.detail[data-dlg="editclient"] .co-acu-n').textContent);
+      b.click();
+      const en = await hasta(() => M.cobros.ver(CLIENTE).find(x => x.periodo === '2027-01'), 3000, 'la de enero');
+      const ej = await M._in.idbGet('cobros', en.id); ok(!CB().esSola(ej), 'la de enero a mano tiene el id de la Mesa');
+      igual(jeSin(ej), jeSin(CB().deTramo(CLIENTE, acu, '2027-01', '', 'x')), '«+ Factura» no hace lo mismo');
+    } finally { await jeFin(); }
+  });
+  prueba('JE2', 'El Mac cerrado su día, la primera vez y «El mes antes» (D-533): el 21 se crea con la fecha del día 5 (ya vencida); nunca las de meses de antes (octubre y noviembre sin factura); con «El mes antes», el 4 la de diciembre y el 6 la de enero; la primera vez, de golpe, las dos', async () => {
+    await jeBase({ reloj: '2026-12-21T10:00:00+01:00' });
+    try {
+      const v = await M.cobros.solas(); igual(v.facturas.map(x => [x.mes, x.emitida, x.vence, x.vencida]), [['2026-12', '2026-12-05', '2026-12-20', true]], 'lo que crearía: ' + json(v));
+      igual((await jePasar()).map(r => r.periodo), ['2026-12'], 'lo que creó');
+      const r = await jeRec('2026-12'); igual([r.emitida, r.vence], ['2026-12-05', '2026-12-20'], 'sus fechas');
+      igual((await jeSolas()).map(x => x.periodo), ['2026-12'], 'creó las de meses de antes');
+      // «El mes antes»
+      await M._test.cobBorrarTodo(); M._test.solas(false);
+      await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true, adelanto: true });
+      relojEn('2026-12-04T10:00:00+01:00'); await jePasar(); M._test.solas(true);
+      igual((await jePasar()).map(x => [x.periodo, x.emitida]), [['2026-12', '2026-11-05']], 'el 4 de diciembre, por adelantado');
+      relojEn('2026-12-06T10:00:00+01:00');
+      igual((await jePasar()).map(x => [x.periodo, x.emitida, x.vence]), [['2027-01', '2026-12-05', '2026-12-20']], 'el 6 de diciembre, por adelantado');
+      // la primera vez
+      await M._test.cobBorrarTodo(); M._test.solas(false);
+      await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true, adelanto: true });
+      await jePasar(); M._test.solas(true);
+      igual((await jePasar()).map(x => x.periodo), ['2026-12', '2027-01'], 'la primera vez, de golpe');
+    } finally { await jeFin(); }
+  });
+  prueba('JE3', 'Cuándo nunca la crea (D-533): un mes que ya cubre una factura (otra hecha a mano o un tramo de dos meses); un acuerdo que acabó, que aún no empieza, por tramos o sin completar; un cobro puntual no cubre ningún mes y la crea igual', async () => {
+    const casos = [
+      ['hecha a mano', { cobros: [jeHecha('2026-12', { cobrada: '' })] }],
+      ['un tramo que lo cubre', { cobros: [jeHecha('2026-11', { hasta: '2026-12', importe: 1210, base: 1000 })] }],
+      ['acabó', { acu: { termina: '2026-11' } }],
+      ['aún no empieza', { acu: { desde: '2027-01' } }],
+      ['trimestral', { acu: { pago: 'trimestral', importe: 1815, base: 1500 } }],
+      ['sin plazo', { acu: { plazo: null } }]];
+    try {
+      for (const [que, o] of casos) {
+        await jeBase(o);
+        igual(await jePasar(), [], que); igual((await jeSolas()).length, 0, que + ': la escribió');
+        M._test.solas(false);
+      }
+      await jeBase({ cobros: [{ id: 'je-pun', cliente: CLIENTE, periodo: '', concepto: 'Edición extra JE3', importe: 121, base: 100, iva: 21, emitida: '2026-12-02', vence: '2026-12-17' }] });
+      igual((await jePasar()).map(r => r.periodo), ['2026-12'], 'con un cobro puntual');
+    } finally { await jeFin(); }
+  });
+  prueba('JE4', 'Una borrada no vuelve (D-533): la de la Mesa borrada deja su lápida y «Deshacer» la devuelve; borrar una hecha a mano de este mes (o un tramo que lo cubre) deja la lápida del id de la Mesa de los meses desde este (nunca de los de antes) y su «Deshacer» devuelve la suya; «Exportar» lleva las lápidas e importar no la resucita', async () => {
+    await jeBase();
+    try {
+      await jePasar(); const x = await CB().borrar(jeId('2026-12')); ok(x && x.rec, 'borrar');
+      igual(await jePasar(), [], 'la borrada vuelve'); ok((await jeRec('2026-12')).borrado, 'sin su lápida');
+      await CB().devolver(x); ok(!(await jeRec('2026-12')).borrado, '«Deshacer» no la devuelve');
+      igual((await jeSolas()).length, 1, 'borrar la suya deja otras lápidas');
+      // una hecha a mano
+      await M._test.cobBorrarTodo(); M._test.solas(false);
+      await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true });
+      await M.cobros.cargar([jeHecha('2026-10'), jeHecha('2026-12', { cobrada: '' }), jeHecha('2026-11', { id: 'je-tramo', periodo: '2026-11', hasta: '2027-01', cobrada: '' })]);
+      await jePasar(); M._test.solas(true);
+      const y = await CB().borrar('je-2026-12'); ok(y && y.rec, 'borrar la de diciembre');
+      ok((await jeRec('2026-12') || {}).borrado, 'sin la lápida de diciembre');
+      igual(await jePasar(), [], 'tras borrar la hecha a mano');
+      await CB().devolver(y); ok(M.cobros.ver(CLIENTE).some(r => r.id === 'je-2026-12'), '«Deshacer» no devuelve la hecha a mano');
+      await CB().borrar('je-2026-10'); ok(!(await jeRec('2026-10')), 'una de antes deja lápida');
+      await CB().borrar('je-tramo');
+      igual((await jeSolas()).map(r => [r.periodo || r.id.slice(-7), !!r.borrado]).sort(), [['2026-12', true], ['2027-01', true]], 'las lápidas del tramo');
+      ok(!(await jeRec('2026-11')), 'una lápida de noviembre (antes de este mes)');
+      await CB().borrar('je-2026-12'); igual(await jePasar(), [], 'diciembre');
+      // «Exportar» las lleva
+      const ex = await M.exportAll({ returnBlob: true }), j = JSON.parse(await ex.text());
+      ok((j.cobros || []).some(r => r.id === jeId('2026-12') && r.borrado), 'no lleva la lápida');
+      M._test.solas(false); await M._test.cobBorrarTodo();
+      const im = await M.importData(ex, { confirm: false }); ok(!im || !im.error, 'importar: ' + json(im));
+      await hasta(async () => (await jeRec('2026-12') || {}).borrado, 3000, 'la lápida de vuelta');
+      M._test.solas(true); igual(await jePasar(), [], 'tras importar');
+    } finally { await jeFin(); }
+  });
+  prueba('JE5', 'Quién la crea (D-533): nunca en «Vista cliente», en una pestaña en pausa, con la nube activada sin el turno o sin estar al día, mientras baja la nube, con «Entrar y traer tu Mesa» o la nube de este navegador sin activar, durante una importación ni sobre una lectura fallida; con «Editar cliente» de ese cliente abierto, al cerrarlo; otra pestaña que la hizo antes gana', async () => {
+    await jeBase();
+    const N = M._in.NUBE, P0 = W.IDBObjectStore.prototype.getAll;
+    const nada = async que => { igual(await jePasar(), [], que); ok(!(await jeRec('2026-12')), que + ': la creó'); };
+    try {
+      await vistaCliente(true); ok(!CB().solasPuede(), '«Vista cliente»'); await nada('«Vista cliente»'); await vistaCliente(false);
+      const bc = new W.BroadcastChannel('mesa-feed');
+      try {
+        bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' }); await hasta(() => M._in.locked, 3000, 'la mesa pausada');
+        ok(!CB().solasPuede(), 'en pausa'); await nada('en pausa');
+      } finally { bc.close(); M._test.solas(false); qa('.lock').forEach(x => x.remove()); await M._test.claim(); await hasta(() => !M._in.locked, 3000, 'la mesa activa otra vez'); await jeQuieto(); }
+      N.activa = true; N.modo = 'pausada'; N.alDia = true; ok(!CB().solasPuede(), 'la nube sin el turno');
+      N.modo = 'turno'; N.alDia = false; ok(!CB().solasPuede(), 'la nube sin estar al día');
+      N.alDia = true; N.bajando = Promise.resolve(); ok(!CB().solasPuede(), 'mientras baja la nube');
+      N.bajando = null; ok(CB().solasPuede(), 'con el turno y al día');
+      N.activa = false; N.modo = null; N.alDia = false;
+      W.localStorage.setItem('mesa-nube', '1'); ok(!CB().solasPuede(), 'la nube de este navegador sin activar'); await nada('la nube sin activar'); W.localStorage.removeItem('mesa-nube');
+      W.localStorage.setItem('mesa-nube-traer', '1'); ok(!CB().solasPuede(), '«Entrar y traer tu Mesa»'); W.localStorage.removeItem('mesa-nube-traer');
+      // una lectura fallida
+      W.IDBObjectStore.prototype.getAll = function (...x) { if (this.name === 'acuerdos') throw new W.DOMException('falla de prueba', 'UnknownError'); return P0.apply(this, x); };
+      try { M._test.acuOlvidar(); await CB().leer(true); ok(CB().mal(), 'la lectura no falló'); await nada('con una lectura fallida'); } finally { W.IDBObjectStore.prototype.getAll = P0; }
+      await CB().leer(true); ok(!CB().mal(), 'la lectura sigue mal');
+      // durante una importación
+      const ex = await M.exportAll({ returnBlob: true }), P1 = W.IDBObjectStore.prototype.put, vio = [];
+      M._test.solas(false); await M._test.cobBorrarTodo(); M._test.solas(true);   // something for the import to write: its agreement
+      W.IDBObjectStore.prototype.put = function (...x) { if (['acuerdos', 'cobros', 'boards', 'clients'].includes(this.name)) vio.push(CB().solasPuede()); return P1.apply(this, x); };
+      try { const im = await M.importData(ex, { confirm: false }); M._test.solas(false); ok(!im || !im.error, 'importar: ' + json(im)); } finally { W.IDBObjectStore.prototype.put = P1; }
+      ok(vio.length && vio.every(v => v === false), 'durante la importación: ' + json(vio));
+      await jeQuieto(); M._test.solas(false);
+      // «Editar cliente» abierto de ese cliente
+      await M._test.cobBorrarTodo();
+      await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true }); await jePasar(); M._test.solas(true);
+      await CB().dlgCliente(CLIENTE, 'cobros'); await hasta(() => q('.detail[data-dlg="editclient"] .co-pane'), 3000, '«Editar cliente»');
+      await nada('con «Editar cliente» abierto');
+      M._in.closeDetail();
+      await hasta(async () => !!(await jeRec('2026-12')), 4000, 'al cerrar «Editar cliente»');
+      // otra pestaña (u otro ordenador) que la hizo antes
+      await M._test.cobBorrarTodo(); M._test.solas(false);
+      await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true }); await jePasar(); M._test.solas(true);
+      const otra = { ...CB().deTramo(CLIENTE, CB().acuerdos(CLIENTE)[0], '2026-12', '', jeId('2026-12')), factura: 'OTRA', at: '2026-12-06T08:00:00.000Z' };
+      await M._in.diario.sinDiario('cobros', 'readwrite', s => s.put(otra, otra.id));
+      igual(await jePasar(), [], 'otra pestaña ya la hizo'); igual((await jeRec('2026-12')).factura, 'OTRA', 'la escribió encima');
+    } finally { N.activa = false; N.bajando = null; N.modo = null; N.alDia = false; W.IDBObjectStore.prototype.getAll = P0; await jeFin(); }
+  });
+  prueba('JE6', 'El iPhone nunca la crea (D-533): movil.html con su día pasado no crea nada ni escribe', async () => {
+    await jeBase({ reloj: '2026-12-04T10:00:00+01:00' }); M._test.solas(false);
+    try {
+      await enMovilPagina(async () => {
+        M._test.reloj(Date.parse('2026-12-06T10:00:00+01:00')); M._test.solas(true);
+        try {
+          await hasta(() => M._in.cob, 5000, 'el núcleo');
+          const n = contarEscrituras(); ok(!M._in.cob.solasPuede(), 'el iPhone puede');
+          igual(await M._in.cob.solasPasar('prueba'), [], 'el iPhone la creó'); await espera(1500);
+          ok(!n.de.some(x => /cobros/.test(x)), 'el iPhone escribió: ' + n.de.join(', '));
+        } finally { M._test.solas(false); }
+      });
+      ok(!(await jeRec('2026-12')), 'desde el iPhone');
+    } finally { await jeFin(); }
+  });
+  prueba('JE7', '«Falta el PDF» (D-533): en «Cobros» de un cliente con IVA la fila de la que creó la Mesa lo dice hasta que tiene número o PDF; una hecha a mano y un cliente «Sin IVA», «Subir PDF»', async () => {
+    await jeBase({ cobros: [jeHecha('2026-11', { factura: '', cobrada: '' })] });
+    try {
+      await jePasar();
+      await CB().dlgCliente(CLIENTE, 'cobros');
+      const sub = id => q(`.detail[data-dlg="editclient"] tr.co-f[data-id="${id}"] [data-co="subir"]`);
+      const b = await hasta(() => sub(jeId('2026-12')), 3000, 'su fila');
+      igual([b.textContent.trim(), sub('je-2026-11').textContent.trim()], ['Falta el PDF', 'Subir PDF'], 'las dos filas');
+      const num = q(`.detail[data-dlg="editclient"] tr.co-f[data-id="${jeId('2026-12')}"] [data-co="num"]`);
+      num.value = 'JE-7'; num.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(() => sub(jeId('2026-12')) && sub(jeId('2026-12')).textContent.trim() === 'Subir PDF', 3000, 'con su número');
+      M._in.closeDetail();
+      await CB().parche(jeId('2026-12'), { factura: '' });
+      const s = await M.cobros.sinIva(CLIENTE, true); ok(s && s.ok, 'sin IVA: ' + json(s));
+      await CB().dlgCliente(CLIENTE, 'cobros');
+      igual((await hasta(() => sub(jeId('2026-12')), 3000, 'su fila')).textContent.trim(), 'Subir PDF', 'un cliente sin IVA');
+    } finally { M._in.closeDetail(); await M.cobros.sinIva(CLIENTE, false); await jeFin(); }
   });
 
   window.pasarBateria = pasar;

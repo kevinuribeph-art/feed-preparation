@@ -908,7 +908,8 @@
 #movil .mv-aj-f .mv-aj-val{flex:1 1 0;min-width:0;text-align:right;font-size:16px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .mv-aj-sync[data-k="off"] .mv-aj-val{color:var(--chg)}#movil .mv-aj-sync[data-k="err"] .mv-aj-val{color:var(--red)}
 #movil .mv-aj-acc .mv-aj-t,#movil .mv-aj-salir .mv-aj-t{color:var(--acc-ink)}
-#movil .mv-aj-sync .mv-aj-val{white-space:normal;text-wrap:balance;line-height:1.3;padding:8px 0}
+#movil .mv-aj-sync .mv-aj-val{white-space:normal;text-wrap:balance;line-height:1.3;padding:8px 0}#movil .mv-aj-q{display:block}
+#movil .mv-aj-p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #movil div.campo.mv-aj-f{padding-right:18px}#movil .mv-aj-l :focus-visible{outline-offset:-2px}
 #movil .top-r .mv-eng{margin-right:-4px}#movil .mv-aj-salir:disabled{opacity:.6}
 #movil button.campo.mv-aj-f:active:not(:disabled){background:var(--bg-2)}
@@ -3815,14 +3816,16 @@
   // a row: its name on the left (and a note under it), its value on the right; act: what a tap does (none: it only says)
   const ajFila = (k, t, val, o = {}) => {
     const tag = o.act ? 'button' : 'div';
-    return `<${tag}${o.act ? ` type="button" ${o.act}` : ''} class="campo mv-aj-f${o.cls ? ' ' + o.cls : ''}" data-aj="${k}"><span class="v${o.nota != null ? ' dos' : ''}"><span class="mv-aj-t">${esc(t)}</span>${o.nota != null ? `<span class="por" aria-live="polite">${esc(o.nota)}</span>` : ''}</span><span class="mv-aj-val">${esc(val || '')}</span>${o.act && !o.sinChev ? `<span class="chev">${ic('der')}</span>` : ''}</${tag}>`;
+    return `<${tag}${o.act ? ` type="button" ${o.act}` : ''} class="campo mv-aj-f${o.cls ? ' ' + o.cls : ''}" data-aj="${k}"><span class="v${o.nota != null ? ' dos' : ''}"><span class="mv-aj-t">${esc(t)}</span>${o.nota != null ? `<span class="por" aria-live="polite">${esc(o.nota)}</span>` : ''}</span><span class="mv-aj-val">${o.valHTML != null ? o.valHTML : esc(val || '')}</span>${o.act && !o.sinChev ? `<span class="chev">${ic('der')}</span>` : ''}</${tag}>`;
   };
   // «Sincronización»: only with something to say, from the same function as the notice above; painted in its place after each
   // drawing and with the notice, never by drawing the page again (its focus stays where it was)
   const ajSyncTxt = c => c.t + (c.cola ? ` · ${c.cola} sin subir` : '');
   function ajSyncHTML() {
     const c = chipDe();
-    return c ? ajFila('sync', 'Sincronización', ajSyncTxt(c), { act: `data-a="${c.a}" data-aj-slot data-sig="${esc(c.a + '|' + ajSyncTxt(c))}" data-k="${c.k}"`, cls: 'mv-aj-sync' }) : '<span data-aj-slot data-sig="" hidden></span>';
+    // with something not uploaded, its count on a line of its own (its «·» only for VoiceOver): never a «·» starting a line
+    const valHTML = c && c.cola ? `${esc(c.t)}<span class="mv-aj-q"><span class="mv-aj-p"> · </span>${c.cola} sin subir</span>` : null;
+    return c ? ajFila('sync', 'Sincronización', ajSyncTxt(c), { valHTML, act: `data-a="${c.a}" data-aj-slot data-sig="${esc(c.a + '|' + ajSyncTxt(c))}" data-k="${c.k}"`, cls: 'mv-aj-sync' }) : '<span data-aj-slot data-sig="" hidden></span>';
   }
   function ajSync() {
     raiz.querySelectorAll('[data-aj-slot]').forEach(x => {

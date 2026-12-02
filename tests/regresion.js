@@ -34691,7 +34691,7 @@
     }, { w: 375, h: 667 });
   });
 
-  prueba('JB14', 'A 375 px el aviso más largo de «Sincronización» no se corta (D-520; revisión en frío): parte en dos líneas a la derecha, dentro de su fila; el engranaje de Hoy acaba a 16 px del borde, como lo demás', async () => {
+  prueba('JB14', 'A 375 px el aviso más largo de «Sincronización» no se corta (D-520; revisión en frío): con algo sin subir, la cuenta va en su propia línea, sin el «·» a la vista, dentro de su fila; el engranaje de Hoy acaba a 16 px del borde, como lo demás', async () => {
     await tableroMovil();
     await enMovilPagina(async () => {
       jbNube('turno', { sinSubir: 0, opsN: 0 });
@@ -34703,6 +34703,7 @@
         jbNube(fase, extra); await espera(200);
         const v = jbFila('sync').querySelector('.mv-aj-val'), r = jbFila('sync').getBoundingClientRect();
         ok(/12 sin subir$/.test(mvTxt(v)) && v.scrollWidth <= v.clientWidth + 1 && v.getBoundingClientRect().right <= r.right && r.right <= W.innerWidth + 0.5, fase + ': «' + mvTxt(v) + '» se corta o se sale');
+        const q = v.querySelector('.mv-aj-q'); ok(q && mvTxt(q) === '· 12 sin subir' && q.getBoundingClientRect().top > v.firstChild.parentNode.getBoundingClientRect().top + 4 && W.getComputedStyle(q.querySelector('.mv-aj-p')).position === 'absolute', fase + ': la cuenta no va en su línea, o su «·» se ve');
       }
       jbNube('turno', { sinSubir: 0, opsN: 0 });
     }, { w: 375, h: 667 });

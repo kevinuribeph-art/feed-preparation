@@ -157,6 +157,7 @@
   let bc = null;
   try { bc = new BroadcastChannel('mesa-feed'); } catch (e) { bc = null; }
   if (bc) bc.onmessage = e => { if (e.data && e.data.t === 'claim' && e.data.id !== TAB) lockHere(); };
+  if (bc) bc.addEventListener('message', e => pzLlega(e.data));   // the pieces another tab wrote (varias ventanas, lot 2: D-546); nobody listens unless piezas.oir was called
   // One tab works on the mesa at a time. The working tab holds a Web Lock; a tab that takes over announces it and waits
   // until the previous one has saved everything (the designer's edit in flight too) and let go, so it never reads a
   // stale board. A tab that doesn't answer in 4 s (frozen) loses the lock and the new one opens with what was saved.
@@ -418,6 +419,25 @@
     };
     return new Proxy(o, { get: (x, p) => { if (Object.prototype.hasOwnProperty.call(propios, p)) return propios[p]; const v = Reflect.get(x, p, x); return typeof v === 'function' ? v.bind(x) : v; } });
   }
+  // Hearing them (D-547): piezas.oir(fn) gets the list of pieces other tabs wrote, never this tab's own. What comes close together
+  // is one call (a burst of saves is one pass): it waits for PZ_CALMA ms of quiet, PZ_MAX at most since the first. Without anyone
+  // listening (production, until lot 4) a message is dropped at its first line.
+  const PZ_CALMA = 80, PZ_MAX = 400, PZ_OYEN = new Set();
+  let pzCola = new Map(), pzT = 0, pzDesde = 0;
+  function pzLlega(d) {
+    if (!PZ_OYEN.size || !d || d.t !== 'piezas' || d.id === TAB || !Array.isArray(d.p)) return;
+    for (const x of d.p) if (Array.isArray(x) && typeof x[0] === 'string') pzNota(pzCola, x[0], x[1]);
+    if (!pzCola.size) return;
+    const t = performance.now(); if (!pzT) pzDesde = t;
+    clearTimeout(pzT); pzT = setTimeout(pzSoltar, Math.max(0, Math.min(PZ_CALMA, PZ_MAX - (t - pzDesde))));
+  }
+  function pzSoltar() {
+    clearTimeout(pzT); pzT = 0;
+    if (!pzCola.size) return;
+    const l = pzLista(pzCola); pzCola = new Map();
+    for (const f of [...PZ_OYEN]) { try { f(l); } catch (e) { console.warn('piezas:', e); } }
+  }
+  function pzOir(fn) { if (typeof fn !== 'function') return () => {}; PZ_OYEN.add(fn); return () => { PZ_OYEN.delete(fn); if (!PZ_OYEN.size) { clearTimeout(pzT); pzT = 0; pzCola = new Map(); } }; }
   // ---------- the client's boards in memory (feed continuo, pieza 1: nothing uses them yet) ----------
   // One copy per board (key -> {tablero, savedAt}): the board as it opens (comoAbierto), never S, and without its tray and folders
   // (they are the client's, D-041: in 'bandejas' and, while it is open, in S). Reading them writes nothing. Every write of a board
@@ -12031,7 +12051,7 @@ ${TK_FUENTES}
   M._test.temaSistema = osc => { temaMQ = osc == null ? temaMQ0 : { matches: !!osc }; alSistema(); };   // the Mac going dark or light, for the tests (D-381); null: the real one again
   M._test.persistencia = pedir => revisarPersistencia(!!pedir);   // the notice of storage that isn't kept (D-249, D-263)
   M._test.djSin = t => SIN_DIARIO.has(t);   // the battery's guard: a transaction without journal on purpose (D-250)
-  M._test.piezas = { tope: PZ_TOPE };   // the battery's hook (D-546)
+  M._test.piezas = { oir: pzOir, llega: pzLlega, tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook (D-546, D-547)
   M._test.vaciarTodo = async () => {
     if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)');   // every store empty, as a new browser (D-249: «Exportar todo» → empty → «Importar»)
     clearTimeout(saveTimer); saveTimer = null; clearTimeout(noteTimer); noteTimer = null; S = null; PB = null;

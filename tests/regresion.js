@@ -35922,7 +35922,7 @@
   const vbSinEscribir = (e, que) => igual([e.idb, e.ls], [0, 0], `${que}: pintar escribió ` + json(e.que));
 
   prueba('VB1', 'Cada transacción que escribe avisa por «mesa-feed» de sus piezas, en un solo mensaje al completarse: el guardado de un tablero, un registro suelto y su borrado; una lectura o una transacción que aborta no avisan; nunca el diario ni la nube (D-546)', async () => {
-    ok(VP() && VP().tope, 'no hay MESA._test.piezas');
+    ok(VP() && VP().oir && VP().tope, 'no hay MESA._test.piezas');
     await tablero([pub(1), pub(2)]); await M.flush();
     const key = M.status().key;
     let v = await vbOye(async () => { M._test.setNote('r1', 'una nota'); await M.flush(); });
@@ -35981,6 +35981,36 @@
       igual(v.map(m => m.p), [[['ubicaciones', 'ub-vm1']]], 'el aviso en el móvil');
       await M._in.idbDel('ubicaciones', 'ub-vm1');
     });
+  });
+
+  prueba('VB5', 'piezas.oir junta lo que llega seguido en una sola llamada (una ráfaga, una pasada), con cada pieza una vez; nunca llama con lo que escribe la propia pestaña ni con lo que no son piezas; no espera más de 0,4 s desde la primera, y deja de oír al soltarlo (D-547)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const otra = new W.BroadcastChannel('mesa-feed'), llamadas = [];
+    const soltar = VP().oir(l => llamadas.push({ t: W.performance.now(), l }));
+    try {
+      for (let i = 0; i < 6; i++) otra.postMessage({ t: 'piezas', id: 'otra-vb5', p: [['boards', 'k' + (i % 3)], ['clients', 'c1']] });
+      await hasta(() => llamadas.length, 2000, 'la llamada'); await espera(300);
+      igual(llamadas.length, 1, 'una ráfaga, una llamada');
+      igual(llamadas[0].l.map(x => x.join('|')).sort(), ['boards|k0', 'boards|k1', 'boards|k2', 'clients|c1'], 'lo que llegó, cada pieza una vez');
+      llamadas.length = 0;
+      await M._in.idbPut('ubicaciones', 'ub-vo1', { id: 'ub-vo1' }); M._test.setNote('r1', 'algo'); await M.flush(); await espera(350);
+      igual(llamadas, [], 'lo que escribe la propia pestaña');
+      for (const m of [{ t: 'piezas', id: 'o', p: 'no' }, { t: 'piezas', id: 'o' }, { t: 'piezas', id: 'o', p: [['diario', 'k'], ['nube', 'k'], 'x', [3, 'k']] }, { t: 'otra', id: 'o', p: [['boards', 'k']] }, null, 'piezas']) otra.postMessage(m);
+      await espera(350); igual(llamadas, [], 'mensajes que no son piezas');
+      otra.postMessage({ t: 'piezas', id: 'o', p: Array.from({ length: 30 }, (_, i) => ['files', 'f' + i]) }); otra.postMessage({ t: 'piezas', id: 'o', p: Array.from({ length: 30 }, (_, i) => ['files', 'g' + i]) });
+      await hasta(() => llamadas.length, 2000, 'la llamada de las 60 claves'); await espera(200);
+      igual(llamadas.map(x => x.l), [[['files', null]]], 'más de 40 claves entre varios mensajes: el almacén entero');
+      llamadas.length = 0;
+      const t1 = W.performance.now(); let n = 0;
+      const iv = setInterval(() => otra.postMessage({ t: 'piezas', id: 'o', p: [['boards', 'r' + n++]] }), 40);
+      await espera(1000); clearInterval(iv); await espera(300);
+      ok(llamadas.length >= 2 && llamadas.length <= 5, 'un goteo de 1 s sin calma: de 2 a 5 llamadas, y fueron ' + llamadas.length);
+      ok(llamadas[0].t - t1 <= VP().max + 200, `la primera llamada tardó ${Math.round(llamadas[0].t - t1)} ms (máximo ${VP().max})`);
+      igual(llamadas.reduce((a, x) => a + x.l.length, 0), n, 'entre todas las llamadas, cada pieza del goteo una vez');
+      llamadas.length = 0; soltar();
+      otra.postMessage({ t: 'piezas', id: 'o', p: [['boards', 'z']] }); await espera(350);
+      igual(llamadas, [], 'tras soltarlo');
+    } finally { soltar(); otra.close(); await M._in.idbDel('ubicaciones', 'ub-vo1'); }
   });
 
   window.pasarBateria = pasar;

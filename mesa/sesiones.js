@@ -15,7 +15,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-275): nothing mounted, only its view and its setters
-  const VERSION = '1.21';   // 1.21: a session's aviso, a chip after its date (D-475). 1.20: a text written in its box made again, for WebKit's marks (D-453). 1.19: as the client sees it, a session's kind as its web says it (D-429). 1.18: a session or a meeting made on the iPhone, with its id (D-425). 1.17: a session's or a part's eye tells its web (D-420). 1.16: a sporadic client's Tareas with «Hechas hoy · N» (D-411). 1.15: a sporadic client's «Vista cliente» keeps the page's header, what the client doesn't see invisible, so its switch never moves (D-400); a «+» on top in Preguntas (D-403). 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
+  const VERSION = '1.22';   // 1.22: Planos opens on its first tab with something (D-517), its tabs ordered (D-518) and its shots up and down (D-519). 1.21: a session's aviso, a chip after its date (D-475). 1.20: a text written in its box made again, for WebKit's marks (D-453). 1.19: as the client sees it, a session's kind as its web says it (D-429). 1.18: a session or a meeting made on the iPhone, with its id (D-425). 1.17: a session's or a part's eye tells its web (D-420). 1.16: a sporadic client's Tareas with «Hechas hoy · N» (D-411). 1.15: a sporadic client's «Vista cliente» keeps the page's header, what the client doesn't see invisible, so its switch never moves (D-400); a «+» on top in Preguntas (D-403). 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
   if (M.sesiones && M.sesiones._off) { try { M.sesiones._off(); } catch (e) { /* */ } }
   let P = null;                                // personal.js's own (M.personal._p)
   const OFF = [];
@@ -256,7 +256,8 @@
   function planosHTML(a, r) {
     const vc = S.vista, P0 = a.pestanas && a.pestanas.length ? a.pestanas : [{ id: 'p0', nombre: 'Planos', items: [] }];
     const P_ = vc && P0.some(p => (p.items || []).length) ? P0.filter(p => (p.items || []).length) : P0;   // what the client sees: a tab without elements doesn't show (D-228)
-    let act = S.tab[a.id]; if (!P_.some(p => p.id === act)) { act = P_[0].id; if (!vc) S.tab[a.id] = act; }
+    // opened (a sheet's visit starts, D-206): the first tab with something in it, else the first (D-517); then it stays where it is left
+    let act = S.tab[a.id]; if (!P_.some(p => p.id === act)) { act = (P_.find(p => (p.items || []).length) || P_[0]).id; if (!vc) S.tab[a.id] = act; }
     const pt = P_.find(p => p.id === act), sing = n => /^planos$/i.test(n) ? 'Plano' : /^v[ií]deos$/i.test(n) ? 'Vídeo' : n;
     const tabs = `<span class="pp-pl-tabs" role="tablist" aria-label="${P.esc(a.nombre || 'Planos')}">${P_.map(p => { const n = (p.items || []).length, h = (p.items || []).filter(i => i.hecho).length, c = `tab:${a.id}:${p.id}`;
       if (P.CARD.ed && S.campo === c) return `<span class="pp-pl-tab on"><span class="pp-pl-tn" data-campo="${P.esc(c)}">${P.esc(p.nombre)}</span></span>`;   // being renamed
@@ -267,7 +268,9 @@
       const en = (it.enlaces || []).map((u, k) => `<a class="pp-pl-en" href="${P.esc(u)}" target="_blank" rel="noopener noreferrer" data-k="${k}">${svgI('enlace')}<span>${P.esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</span></a>`).join('');
       const nueva = !vc && S.enl === it.id ? `<input type="url" class="pp-pl-ein" data-hj="en-in" placeholder="https://…" aria-label="Pegar un enlace">` : '';
       const vacia = !ref && !en && !nueva;
-      return `<div class="pp-pl-it${it.hecho ? ' hecho' : ''}" data-it="${P.esc(it.id)}">${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="it-hecho" data-it="${P.esc(it.id)}"${it.hecho ? ' checked' : ''} aria-label="Hecho">`}`
+      // its handle (D-519): out in the gutter, as a section's, seen on hover; a button with its name, for the keyboard and VoiceOver
+      const asa = vc || (pt.items || []).length < 2 ? '' : `<button type="button" class="pp-pl-asa" data-hj="it-asa" data-it="${P.esc(it.id)}" aria-haspopup="menu"${asaMenu === it.id ? ' aria-expanded="true"' : ''} aria-label="Mover ${P.esc(it.titulo || sing(pt.nombre).toLowerCase())}" title="Arrastra para mover">${svgI('asa')}</button>`;
+      return `<div class="pp-pl-it${it.hecho ? ' hecho' : ''}" data-it="${P.esc(it.id)}">${asa}${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="it-hecho" data-it="${P.esc(it.id)}"${it.hecho ? ' checked' : ''} aria-label="Hecho">`}`
         + `<div class="pp-pl-c"><div class="pp-pl-ti${it.titulo ? '' : ' vacio'}" data-campo="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}:titulo">${P.esc(it.titulo || (vc ? '' : 'Sin título'))}</div>${texto(`it:${a.id}:${pt.id}:${it.id}:texto`, it.texto, '')}</div>`
         + `<div class="pp-pl-ref" data-drop="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}">${ref ? `<div class="pp-pl-fos">${ref}</div>` : ''}${en ? `<div class="pp-pl-ens">${en}</div>` : ''}${nueva}${vacia && !vc ? `<span class="pp-pl-sin">Sin referencia</span>` : ''}${vc ? '' : `<button type="button" class="pp-pl-ena" data-hj="en-mas" title="Añadir un enlace">${svgI('enlace')}Enlace</button>`}</div></div>`;
     }).join('');
@@ -439,7 +442,7 @@
     else if (P.CARD.ed && S.campo) escribirEn(S.campo, o.pt); else if (foco) { const b = ov.querySelector(foco); if (b) b.focus({ preventScroll: true }); else c.focus({ preventScroll: true }); } else c.focus({ preventScroll: true });
   }
   const pintarYa = () => { const r = rec(); if (r) pintar(r, { forzar: true }); };
-  const claveFoco = el => { const a = el.closest('[data-hj], [data-pp], [data-campo]'); if (!a) return null; for (const k of ['hj', 'pp', 'campo']) if (a.dataset[k] != null) { const ex = a.dataset.tab ? `[data-tab="${CSS.escape(a.dataset.tab)}"]` : a.dataset.m ? `[data-m="${CSS.escape(a.dataset.m)}"]` : ''; const ap_ = a.closest('[data-ap]'); return (ap_ ? `[data-ap="${CSS.escape(ap_.dataset.ap)}"] ` : '') + `[data-${k}="${CSS.escape(a.dataset[k])}"]${ex}`; } return null; };
+  const claveFoco = el => { const a = el.closest('[data-hj], [data-pp], [data-campo]'); if (!a) return null; for (const k of ['hj', 'pp', 'campo']) if (a.dataset[k] != null) { const ex = a.dataset.tab ? `[data-tab="${CSS.escape(a.dataset.tab)}"]` : a.dataset.m ? `[data-m="${CSS.escape(a.dataset.m)}"]` : a.dataset.it ? `[data-it="${CSS.escape(a.dataset.it)}"]` : ''; const ap_ = a.closest('[data-ap]'); return (ap_ ? `[data-ap="${CSS.escape(ap_.dataset.ap)}"] ` : '') + `[data-${k}="${CSS.escape(a.dataset[k])}"]${ex}`; } return null; };
   // the photos where they are: a mood board's «todas» in columns of a fixed width (D-211); only their place changes when the
   // separator moves or the sheet widens, never their size
   function colocarMood() {
@@ -598,6 +601,7 @@
     if (k === 'mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.left, q.bottom + 4, P.menuSesion(r.id, [['material', 'Editar plantillas', () => editarLista()]]), a); return true; }
     if (k === 'ap-mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.left, q.bottom + 4, menuAp(apId), a); return true; }
     if (k === 'ap-nuevo') { const q = a.getBoundingClientRect(); P.abrirMenu(q.left, q.bottom + 4, ORDEN.filter(id => !ap(r, id)).map(id => ['ap-' + id, APS[id].n, () => anadirAp(id)]), a); return true; }
+    if (k === 'it-asa' && !S.vista) { const q = a.getBoundingClientRect(); menuIt(r, apId, a.dataset.it, q.left, q.bottom + 4, a); return true; }   // as a «⋯» (D-519)
     if (k === 'en-mas') { S.enl = t.closest('[data-it]').dataset.it; pintarYa(); const i = P.ov.querySelector('[data-hj="en-in"]'); if (i) i.focus(); return true; }
     return true;
   }
@@ -611,10 +615,14 @@
   }
   function tecla(e) {
     const t = e.target, k = e.key;
+    if (ord && k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); ord.cancelar(); return true; }   // ordering Planos: Esc is the drag's, the sheet stays (D-518)
     if ((k === ' ' || k === 'Enter') && t.matches && t.matches('.pp-em.ca[data-ln]') && !P.CARD.ed && !S.vista) { e.preventDefault(); e.stopImmediatePropagation(); marcarTexto(t); return true; }
     if (t.matches && t.matches('.pp-fo[tabindex]')) {
       if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); verFoto(t.dataset.f); return true; }
       if (k === 'ContextMenu' || (k === 'F10' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom })); return true; }
+    }
+    if (t.matches && t.matches('button.pp-pl-tab[data-tab], .pp-pl-asa') && !S.vista && (k === 'ContextMenu' || (k === 'F10' && e.shiftKey))) {   // D-518, D-519
+      e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(), ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom }); ev.ppFoco = t; t.dispatchEvent(ev); return true;
     }
     if (P.CARD.ed && S.campo && /^pq:.*:p$/.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); empezar(S.campo.replace(/:p$/, ':r')); return true; }   // a question's Enter: on to its answer (D-383)
     if (P.CARD.ed && S.campo && UNA.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); P.editar(false); return true; }
@@ -722,8 +730,10 @@
     if (fo && t.closest('.pp-hj-tira')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar la foto', () => borrarFoto(fo.dataset.f)]]); return true; }
     if (fo && apEl) { const d = fo.closest('[data-drop]'); e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar de aquí', () => quitarDe(d.dataset.drop, fo.dataset.f)]]); return true; }
     const en = t.closest('a.pp-pl-en'); if (en) { const it = en.closest('[data-it]').dataset.it, pt = S.tab[apId], k = +en.dataset.k; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar el enlace', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; i.enlaces.splice(k, 1); })]]); return true; }
-    const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId); e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]]); return true; }
-    const it = t.closest('[data-it]'); if (it && apEl) { const pt = S.tab[apId], n = ((ap(r, apId).pestanas || []).find(q => q.id === pt) || {}).nombre || ''; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== it.dataset.it); })]]); return true; }
+    const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId), L = (a.pestanas || []).map(q => q.id), i = L.indexOf(id); e.preventDefault();
+      P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['izq', 'Mover a la izquierda', () => moverPestana(apId, id, -1, true), i <= 0], ['der', 'Mover a la derecha', () => moverPestana(apId, id, 1, true), i >= L.length - 1], '-']),
+        ['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]], e.ppFoco); return true; }
+    const it = t.closest('[data-it]'); if (it && apEl) { e.preventDefault(); menuIt(r, apId, it.dataset.it, e.clientX, e.clientY, e.ppFoco); return true; }
     const q = t.closest('[data-q]'), pg = t.closest('[data-pg]');
     if (q && pg && apEl) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pregunta', () => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === pg.dataset.pg); if (!gg) return false; gg.items = (gg.items || []).filter(z => z.id !== q.dataset.q); })]]); return true; }
     if (pg && apEl && t.closest('.pp-pq-gh')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar grupo', () => cambiar(x => { const y = ap(x, apId); if (!y) return false; y.grupos = (y.grupos || []).filter(z => z.id !== pg.dataset.pg); })]]); return true; }
@@ -732,6 +742,15 @@
     if (t.closest('.pp-hj-cab')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, P.menuSesion(r.id, [['material', 'Editar plantillas', () => editarLista()]])); return true; }
     return false;
   }
+  // a shot's or a video's menu (D-519): move it within its tab, then delete it; opened from its handle, the handle stays in sight
+  function menuIt(r, apId, itId, x, y, foco) {
+    const pt = S.tab[apId], p0 = (ap(r, apId).pestanas || []).find(q => q.id === pt) || {}, n = p0.nombre || '', L = (p0.items || []).map(q => q.id), i = L.indexOf(itId);
+    P.abrirMenu(x, y, [...(i < 0 ? [] : [['subir', 'Subir', () => moverItem(apId, pt, itId, -1, true), i <= 0], ['bajar', 'Bajar', () => moverItem(apId, pt, itId, 1, true), i >= L.length - 1], '-']),
+      ['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(z => { const y2 = ap(z, apId), p = y2 && (y2.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== itId); })]], foco);
+    const asa = foco && foco.matches && foco.matches('.pp-pl-asa') ? foco : null, m = asa && document.querySelector('.pp-menu');
+    if (asa && m) { asaMenu = itId; asa.setAttribute('aria-expanded', 'true'); const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); if (asaMenu === itId) asaMenu = null; const b = asa.isConnected ? asa : P.ov && P.ov.querySelector(`.pp-pl-asa[data-it="${CSS.escape(itId)}"]`); if (b) b.removeAttribute('aria-expanded'); } }); mo.observe(m.parentNode, { childList: true }); }
+  }
+  let asaMenu = null;                          // the shot whose handle's menu is open: a drawing meanwhile keeps it in sight
   function quitarDe(drop, id) {                // «Quitar de aquí»: the photo stays in the session
     const p = drop.split(':');
     cambiar(x => { const y = ap(x, p[1]); if (!y) return false;
@@ -805,6 +824,11 @@
   let mov = null;
   function alPuntero(e) {
     const ov = P.ov; if (!ov || !rec() || e.button !== 0) return;
+    if (!S.vista && !ord && !(P.CARD.ed && /^tab:/.test(S.campo || ''))) {   // never while a tab is being renamed
+      const tb = e.target.closest('button.pp-pl-tab[data-tab]'), ia = !tb && e.target.closest('.pp-pl-asa'), apId = (tb || ia) && (tb || ia).closest('[data-ap]');
+      if (tb && apId) { ordenar(e, tb, 'x', (de, a) => moverPestana(apId.dataset.ap, tb.dataset.tab, a)); return; }   // a click without moving still chooses it
+      if (ia && apId) { e.preventDefault(); const it = ia.closest('.pp-pl-it'), pt = S.tab[apId.dataset.ap]; ordenar(e, it, 'y', (de, a) => moverItem(apId.dataset.ap, pt, it.dataset.it, a)); return; }
+    }
     const asa = e.target.closest('.pp-hj-asa'), sep = e.target.closest('.pp-hj-sep:not(.fija)');
     if (!asa && !sep) return;
     e.preventDefault();
@@ -837,6 +861,76 @@
     if (m.sep) { m.el.classList.remove('mov'); m.cols.classList.remove('mov'); if (m.x) { const R = reparto(); R.sep = m.x; guardarReparto(R); pintarYa(); } return; }   // not moved: nothing is drawn again (its double click lands on the same element)
     m.linea.remove(); m.fant.remove(); m.sec.classList.remove('mov');
     if (m.col && Math.hypot(m.ex - m.x0, m.ey - m.y0) > 4) mover(m.id, m.col, m.antes);
+  }
+
+  // ---------- ordering Planos (D-518, D-519): its tabs across, the shots or videos of a tab down ----------
+  // The gesture of the tray's tabs (D-092): it starts past 5 px, the others make room in 0,15 s, its place is where its middle
+  // passed theirs, and the click that ends it chooses nothing. Its engine (pestArrastrar, mesa.js) is the tray's own: this is the
+  // sheet's, for both lists. Esc or a cancelled pointer leave everything as it was; dropped, the nodes are put in their new order
+  // at once (nothing jumps back while it is saved) and the record changes in one step of the page's ⌘Z.
+  let ord = null;
+  function ordenar(e, el, eje, alSoltar) {
+    const X = eje === 'x', x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, cl = X ? 'pp-pl-tab' : 'pp-pl-it';
+    const ini = r => (X ? r.left : r.top), fin_ = r => (X ? r.right : r.bottom), tam = r => (X ? r.width : r.height), T = X ? 'translateX' : 'translateY';
+    let fila = null, scr = null, s0 = 0, on = false, muerto = false, ts = [], rs = [], k = -1, to = -1, paso = 0;
+    const desliz = () => (X ? scr.scrollLeft : scr.scrollTop) - s0;
+    const limpiar = () => { if (fila) fila.classList.remove('pp-or'); el.classList.remove('pp-or-mov'); ts.forEach(t => { t.style.transform = ''; }); try { el.releasePointerCapture(pid); } catch (er) { /* not captured */ } };
+    // the click its release brings: nothing chosen, nothing written (D-092); only that one
+    const comer = () => { const no = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener('click', no, true); setTimeout(() => window.removeEventListener('click', no, true), 0); };
+    const mv = ev => {
+      if (ev.pointerId !== pid) return;
+      if (muerto) return;                                   // after Esc: only its release is still awaited
+      if (!on) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        if (!el.isConnected || !rec()) { quitar(); return; }   // the sheet closed meanwhile
+        if (P.CARD.ed) P.editar(false);                     // writing: a drag ends it, as a click elsewhere (D-209); what is written goes in
+        if (!el.isConnected || !rec()) { quitar(); return; }
+        fila = el.parentElement; scr = X ? fila : P.ov.firstChild; s0 = X ? scr.scrollLeft : scr.scrollTop;
+        ts = [...fila.children].filter(t => t.classList.contains(cl) && t.tagName === el.tagName); k = to = ts.indexOf(el);
+        if (k < 0 || ts.length < 2) { quitar(); return; }
+        on = true; ord = { el, cancelar: parar };
+        rs = ts.map(t => t.getBoundingClientRect());
+        paso = tam(rs[k]) + Math.max(0, k + 1 < ts.length ? ini(rs[k + 1]) - fin_(rs[k]) : ini(rs[k]) - fin_(rs[k - 1]));   // its size and the gap
+        el.classList.add('pp-or-mov'); fila.classList.add('pp-or');
+        try { el.setPointerCapture(pid); } catch (er) { /* the document still hears it */ }
+      }
+      ev.preventDefault();
+      const sr = scr.getBoundingClientRect(), p = X ? ev.clientX : ev.clientY, a0 = X ? sr.left : sr.top, a1 = X ? sr.right : sr.bottom;
+      if (p < a0 + 24) { if (X) scr.scrollLeft -= 8; else scr.scrollTop -= 10; } else if (p > a1 - 24) { if (X) scr.scrollLeft += 8; else scr.scrollTop += 10; }   // a list longer than its place
+      const sd = desliz(), d = (X ? ev.clientX - x0 : ev.clientY - y0) + (X ? sd : 0), c = ini(rs[k]) + tam(rs[k]) / 2 + d;   // its middle where the pointer takes it
+      // drawn within its list (down, the card scrolls the list with it: only the pointer's move counts)
+      el.style.transform = `${T}(${Math.round(Math.max(ini(rs[0]) - ini(rs[k]), Math.min(fin_(rs[ts.length - 1]) - fin_(rs[k]), d + (X ? 0 : sd))))}px)`;
+      const cc = X ? c : c + sd;
+      to = 0; ts.forEach((t, i) => { if (i !== k && ini(rs[i]) + tam(rs[i]) / 2 < cc) to++; });   // its place: after the ones whose middle it passed
+      ts.forEach((t, i) => { if (i === k) return; const dd = k < to && i > k && i <= to ? -paso : to < k && i >= to && i < k ? paso : 0; t.style.transform = dd ? `${T}(${dd}px)` : ''; });
+    };
+    function parar() { if (!on) return; on = false; muerto = true; ord = null; limpiar(); }   // Esc: all as it was; the release to come still eats its click
+    function suelta() { quitar(); if (!on) return; on = false; ord = null; limpiar(); }      // lost or cancelled: as it was, nothing eaten
+    function soltar() {
+      on = false; ord = null; comer();
+      const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+      const vivos = el.isConnected && ts.every(t => t.isConnected && t.parentElement === fila);   // drawn again under it (a ⌘Z, a key): nothing written
+      limpiar();
+      if (!vivos || to === k || !rec()) return;
+      const otros = ts.filter(t => t !== el); fila.insertBefore(el, to < otros.length ? otros[to] : otros[otros.length - 1].nextSibling);   // in its place now
+      if (foco && foco.isConnected) foco.focus({ preventScroll: true });
+      Promise.resolve(alSoltar(k, to)).then(() => { if (rec()) pintarYa(); });   // what the record keeps, also when nothing could be written (the Mesa in pause)
+    }
+    const up = ev => { if (ev.pointerId !== pid) return; quitar(); if (muerto) { comer(); return; } if (on) soltar(); };
+    const cancel = ev => { if (ev && ev.pointerId != null && ev.pointerId !== pid) return; suelta(); };
+    // a new press: the release was lost (another window took the pointer); `buttons` can't tell it: WebKit may give 0 while dragging
+    const dn = () => { if (muerto) quitar(); else suelta(); };
+    const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopImmediatePropagation(); parar(); } };   // the drag goes, the sheet stays
+    function quitar() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cancel, true); document.removeEventListener('pointerdown', dn, true); window.removeEventListener('keydown', esc, true); window.removeEventListener('blur', cancel); }
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cancel, true); document.addEventListener('pointerdown', dn, true); window.addEventListener('keydown', esc, true); window.addEventListener('blur', cancel);
+  }
+  // a tab of Planos to place a (its index in the new order) or, rel, a places from where it is now (the menus: the record of the
+  // moment of the click, not of when the menu opened); one step of ⌘Z, nothing written if nothing moves
+  function moverPestana(apId, id, a, rel) {
+    return cambiar(x => { const y = ap(x, apId), L = y && y.pestanas, i = L ? L.findIndex(q => q.id === id) : -1, j = rel ? i + a : a; if (i < 0 || j < 0 || j > L.length - 1 || j === i) return false; L.splice(j, 0, L.splice(i, 1)[0]); });
+  }
+  function moverItem(apId, ptId, id, a, rel) { // a shot or a video, within its tab (never to another, D-519)
+    return cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === ptId), L = p && p.items, i = L ? L.findIndex(q => q.id === id) : -1, j = rel ? i + a : a; if (i < 0 || j < 0 || j > L.length - 1 || j === i) return false; L.splice(j, 0, L.splice(i, 1)[0]); });
   }
 
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
@@ -1496,6 +1590,22 @@
 #mesa .pp-pl-it{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,auto);column-gap:8px;padding:14px 0 14px;border-bottom:1px solid var(--line2)}
 #mesa .pp-pl-it:last-child{border-bottom:0}
 #mesa .pp-pl-it > .pp-ck{margin:3px 0 0 4px}
+/* ordering Planos (D-518, D-519): a shot's handle in the gutter, as a section's; the one taken lifted, the others make room */
+#mesa .pp-pl-it{position:relative}
+#mesa .pp-pl-asa{position:absolute;left:-20px;top:16px;display:inline-flex;width:18px;height:18px;padding:0;border:0;background:none;align-items:center;justify-content:center;color:var(--faint);cursor:grab;opacity:0;border-radius:var(--r-sm);transition:opacity var(--d1) var(--ease)}
+#mesa .pp-pl-asa svg{width:14px;height:14px}
+#mesa .pp-pl-it:hover > .pp-pl-asa,#mesa .pp-pl-asa:focus-visible,#mesa .pp-pl-asa[aria-expanded="true"],#mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{opacity:1}
+#mesa button.pp-pl-tab,#mesa .pp-pl-asa{-webkit-user-select:none;user-select:none}
+#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:transform .15s var(--ease)}
+/* the row of tabs clips (overflow-x): 5 px of room for the lifted tab's shadow, given back by its margins (nothing moves) */
+#mesa .pp-pl-tabs{padding:5px 6px;margin:-5px -6px -5px -12px}
+#mesa [data-ap] > .pp-hj-aph > .pp-hj-pl{position:relative;z-index:1}   /* that room passes under the fold button: the button keeps its whole click */
+#mesa .pp-pl-tab.pp-or-mov{position:relative;z-index:1;background:var(--panel-2);box-shadow:var(--shadow-sm);cursor:grabbing}
+/* the lifted shot: its ground under it and its handle (8 px past its right, 26 to its left), without moving a pixel of it */
+#mesa .pp-pl-it.pp-or-mov{z-index:2;border-bottom-color:transparent;cursor:grabbing}
+#mesa .pp-pl-it.pp-or-mov::before{content:'';position:absolute;inset:0 -8px 0 -26px;z-index:-1;background:var(--panel-2);border-radius:var(--r-md);box-shadow:var(--shadow-md);pointer-events:none}
+#mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{cursor:grabbing}
+@media (prefers-reduced-motion:reduce){#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:none}}
 #mesa .pp-pl-c{min-width:0}
 #mesa .pp-pl-ti{margin-left:-6px;padding:1px 6px;border-radius:var(--r-xs);font-size:14px;font-weight:600;outline:none;overflow-wrap:anywhere}
 #mesa .pp-pl-ti.vacio{color:var(--mute);font-weight:400}
@@ -1651,7 +1761,7 @@
 @media (min-width:981px) and (max-width:1240px){#mesa .pp-ep-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#mesa .pp-ep-ag{grid-row:1 / span 2}#mesa .pp-ep-cols.sin-lado{grid-template-rows:minmax(0,1fr)}#mesa .pp-ep-cols.sin-lado .pp-ep-ag{grid-row:auto}}   /* two columns: its tasks over its payments */
 @media (max-width:980px){#mesa .pp.pp-ep-on:not([hidden]){display:block;overflow-y:auto}#mesa .pp-ep{display:block}#mesa .pp-ep-cols{display:flex;flex-direction:column;flex:none}#mesa .pp-ep-ag{display:flex;flex-direction:column}#mesa .pp-ep-cols .pp-ep-p,#mesa .pp-ep-side{flex:none;overflow:visible}#mesa .pp-ep .pp-ep-side>.cal:not(.fold){height:auto;min-height:420px}}
 @media (max-width:720px){
-  #mesa .pp-ov.pp-hoja{padding:16px 10px}#mesa .pp-ov.pp-hoja.amplia{padding:0}
+  #mesa .pp-ov.pp-hoja{padding:16px 10px}#mesa .pp-ov.pp-hoja.amplia{padding:0}#mesa .pp-pl-it.pp-or-mov::before{left:-21px}
   #mesa .pp-ov.amplia .pp-hj-cab{padding:18px 16px 4px}#mesa .pp-ov.amplia .pp-hj-cols{padding:6px 14px 24px 22px}
   #mesa .pp-hj-cab{padding:18px 16px 4px}#mesa .pp-hj-meta{margin-left:0}#mesa .pp-hj-tira{margin-left:0}#mesa .pp-hj-oculta,#mesa .pp-ov.amplia .pp-hj-oculta{margin:32px 16px}
   #mesa .pp-hj-cols{padding:6px 14px 24px 22px}#mesa .pp-hj-com,#mesa .pp-ov.amplia .pp-hj-com{padding:14px 18px 24px 26px}

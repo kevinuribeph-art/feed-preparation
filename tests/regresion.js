@@ -34079,6 +34079,272 @@
     } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); }
   });
 
+  // ---- ajustes-482 · lote 1 ----
+  // el calendario del tablero llena el alto con la bandeja plegada (D-516); Planos y Vídeos: abrir en la primera con algo,
+  // ordenar las pestañas y subir y bajar sus elementos (D-517 a D-519)
+  const jaFilas = g => W.getComputedStyle(g).gridTemplateRows.split(' ').map(x => Math.round(parseFloat(x)));
+  prueba('JA1', 'Con la bandeja plegada el calendario llena el alto: las semanas se reparten lo que sobra y «Total de <mes>» mide su línea, pegado abajo, sin franja vacía (D-516)', async () => {
+    await columna(async ({ tray }) => {
+      tray.querySelector('.trayhead > .tfold').click(); await espera(750);
+      const cal = q('.main .side > .cal'), g = cal.querySelector('.cgrid'), b = cal.querySelector('.calbody'), t = g.querySelector('.ctot');
+      ok(t, 'falta «Total de <mes>»');
+      const f = jaFilas(g), ult = f[f.length - 1], tb = t.querySelector('b').getBoundingClientRect(), th = tb.bottom - t.getBoundingClientRect().top;   // the grid item stretches: its text says its line
+      ok(ult <= Math.ceil(th) + 2, `la fila del total se estira: ${ult} px para una línea de ${th.toFixed(1)} (${f.join(' ')})`);
+      ok(b.scrollHeight <= b.clientHeight + 1, `el calendario se desplaza: ${b.scrollHeight} > ${b.clientHeight}`);
+      const hueco = b.getBoundingClientRect().bottom - tb.bottom;
+      ok(hueco < 14, `queda una franja vacía bajo el total: ${hueco.toFixed(1)} px`);
+      const sem = f.slice(1, -1); ok(sem.every(x => x > 58), 'las semanas no se reparten el alto: ' + f.join(' '));
+    });
+  });
+  prueba('JA2', 'Con un día cargado y la bandeja abierta, las semanas y el desplazamiento del calendario son los de antes: la cargada crece, las demás a su mínimo (no todas a la más alta), y el total mide su línea (D-516; vigila)', async () => {
+    await columna(async () => {
+      await tablero([pub(1, 'Foto', 5), pub(2, 'Carrusel', 5), pub(3, 'Reel', 5), pub(4, 'Foto', 5), pub(5, 'Carrusel', 5), pub(6, 'Reel', 12)]);
+      await espera(300);
+      const g = await hasta(() => { const c = q('.main .side > .cal'), x = c && !c.hidden && c.querySelector('.cgrid'); return x && x.querySelector('.cday[data-day$="-05"] .cchip:nth-of-type(5), .cday[data-day$="-05"] > :nth-child(6)') && x; }, 3000, 'el calendario con el día cargado');
+      const b = g.closest('.calbody'), hoy = [jaFilas(g), b.scrollHeight];
+      ok(b.scrollHeight > b.clientHeight + 20, `el mes cabe: la prueba no mide nada (${b.scrollHeight} / ${b.clientHeight} · ${jaFilas(g).join(' ')})`);
+      const st = g.style.gridTemplateRows; g.style.gridTemplateRows = st.replace(/\s\S+$/, ' auto'); void g.offsetHeight;
+      const antes = [jaFilas(g), b.scrollHeight]; g.style.gridTemplateRows = st;
+      igual(hoy, antes, 'las filas o el desplazamiento cambian con el día cargado');
+      const sem = hoy[0].slice(1, -1); ok(Math.max(...sem) > 100 && sem.filter(x => x === 58).length >= 3, 'todas las semanas van a la más alta: ' + sem.join(' '));
+    });
+  });
+
+  const jaSes = async (txt, items) => {      // a video session: items = [n of Planos, n of Vídeos]
+    const r = await M.sesiones._test.crear({ txt, clase: 'video' });
+    await M.personal._p.cambiar(r.id, x => { seAp(x, 'planos').pestanas.forEach((p, k) => { p.items = Array.from({ length: items[k] || 0 }, (_, i) => ({ id: `${p.id}-i${i}`, titulo: `${p.nombre} ${i + 1}`, texto: '', fotos: [], enlaces: [] })); }); return x; });
+    return (await M.personal.tareas()).find(k => k.id === r.id);
+  };
+  const jaTab = () => { const t = seHoja() && seHoja().querySelector('.pp-pl-tab.on'); return t && t.querySelector('.pp-pl-tn').textContent; };
+  prueba('JA3', 'La hoja de una sesión abre «Planos» en la primera pestaña con algo (sin ninguna, la primera); mientras se trabaja no salta sola; cerrarla acaba su visita (D-206): reabierta, vuelve a la primera con algo (D-517)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const a = await jaSes('Solo vídeos', [0, 2]), b = await jaSes('Nada aún', [0, 0]), c = await jaSes('Los dos', [1, 3]);
+      await seAbrir(a.id); await espera(150);
+      igual(jaTab(), 'Vídeos', 'abre en una pestaña vacía');
+      // working in it: a shot written in «Planos», the last video gone: the tab stays
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[0].items = [{ id: 'jn', titulo: 'Nuevo', texto: '', fotos: [], enlaces: [] }]; return x; }); await espera(150);
+      igual(jaTab(), 'Vídeos', 'salta al apuntar en otra');
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[1].items = []; return x; }); await espera(150);
+      igual(jaTab(), 'Vídeos', 'salta al quitar el último de la abierta');
+      // an empty tab chosen by hand stays while the sheet is open; closed, its visit ends: reopened, the first with something again
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[0].items = []; seAp(x, 'planos').pestanas[1].items = [{ id: 'jv0', titulo: 'Uno', texto: '', fotos: [], enlaces: [] }]; return x; }); await espera(150);
+      seQ('.pp-pl-tab:not(.on)').click(); await espera(120); igual(jaTab(), 'Planos', 'no cambia de pestaña con un clic');
+      ppTecla('Escape'); await espera(250); await seAbrir(a.id); await espera(150);
+      igual(jaTab(), 'Vídeos', 'reabierta, no vuelve a la primera con algo');
+      ppTecla('Escape'); await espera(250);
+      await seAbrir(b.id); await espera(150); igual(jaTab(), 'Planos', 'sin nada, no abre en la primera');
+      ppTecla('Escape'); await espera(250);
+      await seAbrir(c.id); await espera(150); igual(jaTab(), 'Planos', 'con las dos, no abre en la primera');
+      ppTecla('Escape'); await espera(250);
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[0].items = []; seAp(x, 'planos').pestanas[1].items = [{ id: 'jv', titulo: 'Uno', texto: '', fotos: [], enlaces: [] }]; return x; });
+      await seAbrir(a.id); await espera(150); igual(jaTab(), 'Vídeos', 'otra sesión antes: no vuelve a empezar');
+      ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  // ordering Planos: synthetic pointer events (the engine listens in the document), the same pointer all along
+  const jaPtr = (el, tipo, x, y) => (tipo === 'pointerdown' ? el : D).dispatchEvent(new W.PointerEvent(tipo, { bubbles: true, cancelable: true, pointerId: 31, isPrimary: true, button: 0, buttons: tipo === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
+  async function jaArrastrar(el, dx, dy, { antes, soltar = true } = {}) {   // antes(): looked at halfway
+    const r = el.getBoundingClientRect(), x = r.left + Math.min(12, r.width / 2), y = r.top + r.height / 2;
+    jaPtr(el, 'pointerdown', x, y);
+    for (let i = 1; i <= 8; i++) { jaPtr(el, 'pointermove', x + dx * i / 8, y + dy * i / 8); await espera(8); }
+    if (antes) await antes();
+    if (soltar) jaPtr(el, 'pointerup', x + dx, y + dy);
+    return { x: x + dx, y: y + dy };
+  }
+  const jaNombres = () => qa('.pp-ov:not(.sale) [data-ap="planos"] .pp-pl-tab[data-tab]').map(t => t.querySelector('.pp-pl-tn').textContent);
+  const jaItems = () => qa('.pp-ov:not(.sale) [data-ap="planos"] .pp-pl-it .pp-pl-ti').map(t => t.textContent);
+  const jaGuardado = async (id, f) => f(seAp(await seRec(id), 'planos'));
+  const jaMenu = () => qa('.pp-menu button').map(b => (b.disabled ? '-' : '') + b.textContent);
+  const jaMenuElige = t => { const b = qa('.pp-menu button').find(x => x.textContent === t); ok(b && !b.disabled, 'en el menú no está ' + t); b.click(); };
+  const jaTecla = (el, key, o = {}) => el.dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+  async function jaTres() {                    // Planos 1, Vídeos 3, Recursos 0
+    const r = await jaSes('Rodaje', [1, 3]);
+    await M.personal._p.cambiar(r.id, x => { seAp(x, 'planos').pestanas.push({ id: 'ja-rec', nombre: 'Recursos', items: [] }); return x; });
+    return r;
+  }
+
+  prueba('JA4', 'Las pestañas de Planos se ordenan arrastrándolas (D-518): desde 5 px, las demás se apartan, su sitio lo decide su centro; el clic que lo acaba no elige; un paso de ⌘Z; Esc cancela y la hoja sigue; sin parpadeo (los mismos nodos); nunca mientras se renombra ni en «Ver como el cliente»; el «+» sigue al final', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await jaTres(); await seAbrir(r.id); await espera(150);
+      igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'el orden de partida');
+      { const b = seQ('[data-ap="planos"] .pp-hj-pl'), rb = b.getBoundingClientRect(), e = D.elementFromPoint(rb.right - 2, rb.top + rb.height / 2);   // the row's room for the shadow, under the fold button
+        ok(e && e.closest('.pp-hj-pl') === b, 'la fila de pestañas tapa el botón de plegar: ' + (e && e.className)); }
+      const [tP, tV, tR] = qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]'), on0 = jaTab();
+      // 4 px: nothing moves; then «Recursos» over «Planos»
+      { const q0 = tR.getBoundingClientRect(); jaPtr(tR, 'pointerdown', q0.left + 10, q0.top + 8); jaPtr(tR, 'pointermove', q0.left + 7, q0.top + 8); await espera(30); ok(!tR.classList.contains('pp-or-mov') && !tR.style.transform, 'empieza antes de 5 px'); jaPtr(tR, 'pointerup', q0.left + 7, q0.top + 8); tR.click(); await espera(120); }
+      igual(jaTab(), 'Recursos', 'un clic sin mover no elige la pestaña');
+      seQ('.pp-pl-tab[data-tab]').click(); await espera(120);
+      const dx = tP.getBoundingClientRect().left - tR.getBoundingClientRect().left;
+      await jaArrastrar(tR, dx, 0, { antes: async () => {
+        ok(tR.classList.contains('pp-or-mov') && tR.closest('.pp-or'), 'no se levanta');
+        ok(/translateX\((\d|\.)/.test(tP.style.transform) && /translateX\((\d|\.)/.test(tV.style.transform), 'las demás no se apartan: ' + [tP.style.transform, tV.style.transform]);
+      } });
+      tR.click(); await espera(250);
+      igual(jaNombres(), ['Recursos', 'Planos', 'Vídeos'], 'no queda donde se suelta');
+      igual(jaTab(), 'Planos', 'el clic que acaba el arrastre elige la pestaña');
+      ok([tP, tV, tR].every(t => t.isConnected) && !qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]').some(t => t.style.transform), 'se redibujan las pestañas o quedan movidas');
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Recursos', 'Planos', 'Vídeos'], 'lo guardado');
+      const tabs = seQ('.pp-pl-tabs'); igual(tabs.lastElementChild && tabs.lastElementChild.dataset.hj, 'tab-mas', 'el «+» no va al final');
+      ppTecla('z', { metaKey: true }); await espera(250);
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Planos', 'Vídeos', 'Recursos'], 'un ⌘Z no lo devuelve');
+      igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'la hoja tras el ⌘Z');
+      // Esc halfway: as it was, the sheet open
+      const tR2 = seQ('.pp-pl-tab[data-tab="ja-rec"]'), dx2 = seQ('.pp-pl-tab[data-tab]').getBoundingClientRect().left - tR2.getBoundingClientRect().left;
+      const on1 = jaTab(), fin = await jaArrastrar(tR2, dx2, 0, { soltar: false }); ppTecla('Escape'); await espera(60); jaPtr(tR2, 'pointerup', fin.x, fin.y); tR2.click(); await espera(200);
+      igual(jaTab(), on1, 'el clic que suelta tras Esc elige la pestaña');   // its release, later
+      ok(seHoja(), 'Esc cierra la hoja'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'Esc no lo cancela');
+      ok(!qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]').some(t => t.style.transform || t.classList.contains('pp-or-mov')), 'Esc deja algo a medias');
+      // a release that never comes (another window took the pointer): a new press, or the window lost, leaves all as it was
+      { const t3 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t3, -200, 0, { soltar: false }); D.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerId: 31, button: 0, buttons: 1, clientX: 10, clientY: 10 })); await espera(150);
+        ok(!t3.classList.contains('pp-or-mov') && !t3.style.transform, 'se queda pegado tras una pulsación nueva'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'escribe sin soltar');
+        jaPtr(t3, 'pointerup', 10, 10); await espera(60);
+        await jaArrastrar(t3, -200, 0, { soltar: false }); W.dispatchEvent(new W.Event('blur')); await espera(150);
+        ok(!t3.classList.contains('pp-or-mov') && !t3.style.transform, 'se queda pegado al perder la ventana'); jaPtr(t3, 'pointerup', 10, 10); t3.click(); await espera(150);
+        igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'escribe tras perder la ventana'); seQ('.pp-pl-tab[data-tab]').click(); await espera(120); }
+      // a ⌘Z halfway (the record and the sheet change under it): at the release, the sheet shows what the record keeps
+      { await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas; L.splice(1, 0, L.shift()); return x; }); await espera(200);   // Vídeos, Planos, Recursos
+        const t4 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); const f4 = await jaArrastrar(t4, -400, 0, { soltar: false });
+        ppTecla('z', { metaKey: true }); await espera(250); jaPtr(t4, 'pointerup', f4.x, f4.y); await espera(300);
+        const g = await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)); igual(jaNombres(), g, 'la hoja no enseña lo guardado tras un ⌘Z a medias'); igual(g[0], 'Recursos', 'no queda donde se suelta');
+        ppTecla('z', { metaKey: true }); await espera(250); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'un ⌘Z tras soltar'); }
+      // nothing could be written (the Mesa in pause: its cambiar keeps nothing): the sheet goes back to what is kept
+      { const P = M.personal._p, c0 = P.cambiar; P.cambiar = async () => false;
+        try { const t6 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t6, -400, 0); await espera(300); } finally { P.cambiar = c0; }
+        igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'sin guardar, la hoja enseña un orden que no se guardó'); }
+      // the dragged tab gone halfway: nothing written, nothing breaks
+      { const t7 = seQ('.pp-pl-tab[data-tab="ja-rec"]'), f7 = await jaArrastrar(t7, -400, 0, { soltar: false }); const sitio = t7.nextSibling, padre = t7.parentNode; t7.remove(); jaPtr(D.body, 'pointerup', f7.x, f7.y); await espera(200);
+        padre.insertBefore(t7, sitio); igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Planos', 'Vídeos', 'Recursos'], 'escribe con la pestaña fuera de la hoja'); M.personal.render(); await espera(150); }
+      // writing a shot's title: a drag ends the writing (what is written goes in), as a click elsewhere (D-209)
+      { const ti = seQ('.pp-pl-tab[data-tab]'); if (!ti.classList.contains('on')) { ti.click(); await espera(150); }
+        ppRaton(seQ('.pp-pl-it .pp-pl-ti'), 'click', 1); await espera(150); ok(seQ('.pp-pl-ti[contenteditable]'), 'no escribe el título');
+        const t5 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t5, -400, 0); await espera(300);
+        ok(!seHoja().querySelector('[contenteditable]'), 'sigue escribiendo tras arrastrar'); igual(jaNombres()[0], 'Recursos', 'no se arrastra escribiendo');
+        ppTecla('z', { metaKey: true }); await espera(250); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'un ⌘Z tras arrastrar escribiendo'); }
+      // renaming one: none is dragged
+      seDbl(seQ('.pp-pl-tab[data-tab].on')); await espera(120); ok(seQ('.pp-pl-tn[contenteditable]'), 'no se renombra');
+      { const t2 = seQ('button.pp-pl-tab[data-tab]'); await jaArrastrar(t2, 200, 0); await espera(150); }
+      M.personal._p.editar(false); await espera(150);
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Planos', 'Vídeos', 'Recursos'], 'se arrastra mientras se renombra');
+      // «Ver como el cliente»: nothing moves
+      seQ('[data-hj="vista"]').click(); await espera(150);
+      { const ts = qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]'); if (ts.length > 1) await jaArrastrar(ts[ts.length - 1], -300, 0); await espera(150); }
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Planos', 'Vídeos', 'Recursos'], 'se arrastra en «Ver como el cliente»');
+      seQ('[data-hj="vista"]').click(); await espera(100);
+      ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('JA5', 'El clic derecho de una pestaña de Planos da «Mover a la izquierda» y «Mover a la derecha» junto a «Borrar pestaña», apagada la que no se puede (D-201, D-518); cada una, un paso de ⌘Z; con el foco en la pestaña, ⇧F10 o la tecla de menú lo abren y el foco vuelve a ella; en «Ver como el cliente», sin menú', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await jaTres(); await seAbrir(r.id); await espera(150);
+      const t0 = seQ('.pp-pl-tab[data-tab]'); t0.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); await espera(60);
+      igual(jaMenu(), ['-Mover a la izquierda', 'Mover a la derecha', 'Borrar pestaña'], 'el menú de la primera');
+      jaMenuElige('Mover a la derecha'); await espera(250);
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Planos', 'Recursos'], 'mover a la derecha');
+      const tl = qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]')[2]; tl.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); await espera(60);
+      igual(jaMenu(), ['Mover a la izquierda', '-Mover a la derecha', 'Borrar pestaña'], 'el menú de la última');
+      jaMenuElige('Mover a la izquierda'); await espera(250);
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Recursos', 'Planos'], 'mover a la izquierda');
+      ppTecla('z', { metaKey: true }); await espera(250);
+      igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Planos', 'Recursos'], 'un ⌘Z no deshace solo el último');
+      // the record changes with the menu open (another tab, the iPhone): it moves from where the tab is at the click
+      { const tp = qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]').find(t => t.textContent.includes('Planos')); tp.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); await espera(60);
+        await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas; L.push(L.splice(L.findIndex(p => p.nombre === 'Planos'), 1)[0]); return x; }); await espera(150);   // Vídeos, Recursos, Planos
+        ok(qa('.pp-menu').length === 1, 'el menú se cierra al cambiar el registro'); jaMenuElige('Mover a la izquierda'); await espera(250); igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Planos', 'Recursos'], 'mueve desde donde estaba al abrir el menú');
+        await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas, o = ['Vídeos', 'Planos', 'Recursos']; L.sort((u, v) => o.indexOf(u.nombre) - o.indexOf(v.nombre)); return x; }); await espera(150); }
+      // the keyboard
+      const tv = seQ('.pp-pl-tab[data-tab]'); tv.focus(); jaTecla(tv, 'F10', { shiftKey: true }); await espera(60);
+      ok(qa('.pp-menu').length === 1, '⇧F10 no abre su menú'); jaMenuElige('Mover a la derecha'); await espera(300);
+      igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'desde el teclado');
+      ok(D.activeElement && D.activeElement.matches('.pp-pl-tab') && D.activeElement.textContent.includes('Vídeos'), 'el foco no vuelve a la pestaña');
+      jaTecla(D.activeElement, 'ContextMenu'); await espera(60); ok(qa('.pp-menu').length === 1, 'la tecla de menú no lo abre');
+      jaTecla(D.activeElement, 'Escape'); await espera(60); ok(seHoja() && !qa('.pp-menu').length, 'Esc no cierra solo el menú');
+      seQ('[data-hj="vista"]').click(); await espera(150);
+      seQ('.pp-pl-tab[data-tab]').dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); await espera(60);
+      ok(!qa('.pp-menu').length, 'menú en «Ver como el cliente»');
+      seQ('[data-hj="vista"]').click(); await espera(100); ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('JA6', 'Los planos y vídeos de una pestaña se suben y se bajan con su asa (D-519): sale al pasar (con dos o más), un botón con nombre; arrastrarla los cambia de sitio dentro de la pestaña, un paso de ⌘Z; Esc cancela; sin asa en «Ver como el cliente»; el clic que escribe, la casilla y «+ Enlace» siguen', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await jaSes('Vídeos', [1, 3]); await seAbrir(r.id); await espera(150);
+      seQ('.pp-pl-tab[data-tab]:nth-child(2)').click(); await espera(150);
+      igual(jaItems(), ['Vídeos 1', 'Vídeos 2', 'Vídeos 3'], 'de partida');
+      const as = qa('.pp-ov:not(.sale) .pp-pl-it .pp-pl-asa'); igual(as.length, 3, 'un asa por vídeo');
+      ok(as.every(a => a.tagName === 'BUTTON' && /^Mover /.test(a.getAttribute('aria-label'))), 'el asa no es un botón con nombre');
+      igual(W.getComputedStyle(as[0]).opacity, '0', 'el asa se ve sin pasar');
+      const its = qa('.pp-ov:not(.sale) .pp-pl-it'), dy = its[0].getBoundingClientRect().top - its[2].getBoundingClientRect().top;
+      await jaArrastrar(as[2], 0, dy, { antes: async () => { ok(its[2].classList.contains('pp-or-mov') && /translateY\((\d|\.)/.test(its[0].style.transform), 'no se levanta o los demás no se apartan');
+        const fb = W.getComputedStyle(its[2], '::before'); ok(fb.content !== 'none' && parseFloat(fb.left) <= -24, 'el fondo levantado no cubre su asa: ' + fb.left);   // the handle on its ground
+        igual(W.getComputedStyle(its[2]).borderBottomColor, 'rgba(0, 0, 0, 0)', 'levantado, conserva su raya'); } });
+      await espera(250);
+      igual(jaItems(), ['Vídeos 3', 'Vídeos 1', 'Vídeos 2'], 'no queda donde se suelta');
+      ok(its.every(x => x.isConnected), 'se redibujan los vídeos');
+      igual(await jaGuardado(r.id, a => a.pestanas[1].items.map(i => i.titulo)), ['Vídeos 3', 'Vídeos 1', 'Vídeos 2'], 'lo guardado');
+      igual(await jaGuardado(r.id, a => a.pestanas[0].items.map(i => i.titulo)), ['Planos 1'], 'toca otra pestaña');
+      ppTecla('z', { metaKey: true }); await espera(250);
+      igual(jaItems(), ['Vídeos 1', 'Vídeos 2', 'Vídeos 3'], 'un ⌘Z no lo devuelve');
+      // Esc halfway
+      { const a = qa('.pp-ov:not(.sale) .pp-pl-it .pp-pl-asa')[0], f = await jaArrastrar(a, 0, 200, { soltar: false }); ppTecla('Escape'); await espera(60); jaPtr(a, 'pointerup', f.x, f.y); await espera(200); }
+      ok(seHoja(), 'Esc cierra la hoja'); igual(jaItems(), ['Vídeos 1', 'Vídeos 2', 'Vídeos 3'], 'Esc no cancela');
+      // one alone: no handle; the click that writes and the checkbox, as before
+      seQ('.pp-pl-tab[data-tab]').click(); await espera(150);
+      ok(!qa('.pp-ov:not(.sale) .pp-pl-asa').length, 'asa con un solo plano');
+      seQ('.pp-pl-tab[data-tab]:nth-child(2)').click(); await espera(150);
+      seQ('.pp-pl-it .pp-ck').click(); await espera(250);
+      ok(await jaGuardado(r.id, a => a.pestanas[1].items[0].hecho === true), 'la casilla no marca');
+      ok(seQ('.pp-pl-it [data-hj="en-mas"]'), 'sin «+ Enlace»');
+      ppRaton(seQ('.pp-pl-it .pp-pl-ti'), 'click', 1); await espera(150);
+      ok(seQ('.pp-pl-ti[contenteditable]'), 'un clic en el título no lo escribe'); M.personal._p.editar(false); await espera(150);
+      seQ('[data-hj="vista"]').click(); await espera(150);
+      ok(!qa('.pp-ov:not(.sale) .pp-pl-asa').length, 'asa en «Ver como el cliente»');
+      seQ('[data-hj="vista"]').click(); await espera(100); ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('JA7', 'El clic derecho de un plano o vídeo da «Subir» y «Bajar» junto a «Borrar plano / vídeo», apagado lo que no se puede (D-201, D-519); cada uno, un paso de ⌘Z; con el foco en su asa, ⇧F10 abre el menú y el foco vuelve a ella', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const r = await jaSes('Planos', [3, 0]); await seAbrir(r.id); await espera(150);
+      const cm = el => el.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }));
+      cm(qa('.pp-ov:not(.sale) .pp-pl-it .pp-pl-ti')[0]); await espera(60);
+      igual(jaMenu(), ['-Subir', 'Bajar', 'Borrar plano'], 'el menú del primero');
+      jaMenuElige('Bajar'); await espera(250);
+      igual(jaItems(), ['Planos 2', 'Planos 1', 'Planos 3'], 'bajar');
+      cm(qa('.pp-ov:not(.sale) .pp-pl-it .pp-pl-ti')[2]); await espera(60);
+      igual(jaMenu(), ['Subir', '-Bajar', 'Borrar plano'], 'el menú del último');
+      jaMenuElige('Subir'); await espera(250);
+      igual(jaItems(), ['Planos 2', 'Planos 3', 'Planos 1'], 'subir');
+      ppTecla('z', { metaKey: true }); await espera(250);
+      igual(await jaGuardado(r.id, a => a.pestanas[0].items.map(i => i.titulo)), ['Planos 2', 'Planos 1', 'Planos 3'], 'un ⌘Z');
+      const a = qa('.pp-ov:not(.sale) .pp-pl-it .pp-pl-asa')[1]; a.focus(); jaTecla(a, 'F10', { shiftKey: true }); await espera(60);
+      igual(jaMenu(), ['Subir', 'Bajar', 'Borrar plano'], '⇧F10 en el asa');
+      jaMenuElige('Subir'); await espera(300);
+      igual(jaItems(), ['Planos 1', 'Planos 2', 'Planos 3'], 'subir desde el teclado');
+      ok(D.activeElement && D.activeElement.matches('.pp-pl-asa') && D.activeElement.closest('.pp-pl-it').querySelector('.pp-pl-ti').textContent === 'Planos 1', 'el foco no vuelve a su asa');
+      // Intro or Espacio on its handle (a click): its menu, the handle in sight meanwhile
+      const a2 = D.activeElement; igual(a2.getAttribute('aria-haspopup'), 'menu', 'el asa no dice que abre un menú'); a2.click(); await espera(60);
+      igual(jaMenu(), ['-Subir', 'Bajar', 'Borrar plano'], 'Intro en el asa no abre su menú');
+      await espera(200); igual(a2.getAttribute('aria-expanded'), 'true', 'el asa no dice que su menú está abierto'); igual(W.getComputedStyle(a2).opacity, '1', 'el asa no se ve con su menú abierto');
+      await M.personal._p.cambiar(r.id, x => { seAp(x, 'planos').pestanas[0].items[2].texto = 'otro'; return x; }); await espera(250);   // drawn again with the menu open
+      igual(a2.isConnected && a2.getAttribute('aria-expanded'), 'true', 'un redibujo con el menú abierto lo esconde');
+      jaTecla(D.activeElement, 'Escape'); await espera(80);
+      ok(!qa('.pp-menu').length && !a2.hasAttribute('aria-expanded'), 'el asa sigue «abierta» con el menú cerrado');
+      ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

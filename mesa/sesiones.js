@@ -612,10 +612,14 @@
   }
   function tecla(e) {
     const t = e.target, k = e.key;
+    if (ord && k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); ord.cancelar(); return true; }   // ordering Planos: Esc is the drag's, the sheet stays (D-518)
     if ((k === ' ' || k === 'Enter') && t.matches && t.matches('.pp-em.ca[data-ln]') && !P.CARD.ed && !S.vista) { e.preventDefault(); e.stopImmediatePropagation(); marcarTexto(t); return true; }
     if (t.matches && t.matches('.pp-fo[tabindex]')) {
       if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); verFoto(t.dataset.f); return true; }
       if (k === 'ContextMenu' || (k === 'F10' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom })); return true; }
+    }
+    if (t.matches && t.matches('button.pp-pl-tab[data-tab]') && !S.vista && (k === 'ContextMenu' || (k === 'F10' && e.shiftKey))) {   // D-518
+      e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(), ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom }); ev.ppFoco = t; t.dispatchEvent(ev); return true;
     }
     if (P.CARD.ed && S.campo && /^pq:.*:p$/.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); empezar(S.campo.replace(/:p$/, ':r')); return true; }   // a question's Enter: on to its answer (D-383)
     if (P.CARD.ed && S.campo && UNA.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); P.editar(false); return true; }
@@ -723,7 +727,9 @@
     if (fo && t.closest('.pp-hj-tira')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar la foto', () => borrarFoto(fo.dataset.f)]]); return true; }
     if (fo && apEl) { const d = fo.closest('[data-drop]'); e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar de aquí', () => quitarDe(d.dataset.drop, fo.dataset.f)]]); return true; }
     const en = t.closest('a.pp-pl-en'); if (en) { const it = en.closest('[data-it]').dataset.it, pt = S.tab[apId], k = +en.dataset.k; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar el enlace', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; i.enlaces.splice(k, 1); })]]); return true; }
-    const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId); e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]]); return true; }
+    const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId), L = (a.pestanas || []).map(q => q.id), i = L.indexOf(id); e.preventDefault();
+      P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['izq', 'Mover a la izquierda', () => moverPestana(apId, id, i - 1), i <= 0], ['der', 'Mover a la derecha', () => moverPestana(apId, id, i + 1), i >= L.length - 1], '-']),
+        ['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]], e.ppFoco); return true; }
     const it = t.closest('[data-it]'); if (it && apEl) { const pt = S.tab[apId], n = ((ap(r, apId).pestanas || []).find(q => q.id === pt) || {}).nombre || ''; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== it.dataset.it); })]]); return true; }
     const q = t.closest('[data-q]'), pg = t.closest('[data-pg]');
     if (q && pg && apEl) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pregunta', () => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === pg.dataset.pg); if (!gg) return false; gg.items = (gg.items || []).filter(z => z.id !== q.dataset.q); })]]); return true; }
@@ -806,6 +812,10 @@
   let mov = null;
   function alPuntero(e) {
     const ov = P.ov; if (!ov || !rec() || e.button !== 0) return;
+    if (!S.vista && !ord && !(P.CARD.ed && /^tab:/.test(S.campo || ''))) {   // never while a tab is being renamed
+      const tb = e.target.closest('button.pp-pl-tab[data-tab]'), apId = tb && tb.closest('[data-ap]');
+      if (tb && apId) { ordenar(e, tb, 'x', (de, a) => moverPestana(apId.dataset.ap, tb.dataset.tab, a)); return; }   // a click without moving still chooses it
+    }
     const asa = e.target.closest('.pp-hj-asa'), sep = e.target.closest('.pp-hj-sep:not(.fija)');
     if (!asa && !sep) return;
     e.preventDefault();
@@ -840,6 +850,63 @@
     if (m.col && Math.hypot(m.ex - m.x0, m.ey - m.y0) > 4) mover(m.id, m.col, m.antes);
   }
 
+  // ---------- ordering Planos (D-518, D-519): its tabs across, the shots or videos of a tab down ----------
+  // The gesture of the tray's tabs (D-092): it starts past 5 px, the others make room in 0,15 s, its place is where its middle
+  // passed theirs, and the click that ends it chooses nothing. Its engine (pestArrastrar, mesa.js) is the tray's own: this is the
+  // sheet's, for both lists. Esc or a cancelled pointer leave everything as it was; dropped, the nodes are put in their new order
+  // at once (nothing jumps back while it is saved) and the record changes in one step of the page's ⌘Z.
+  let ord = null;
+  function ordenar(e, el, eje, alSoltar) {
+    const fila = el.parentElement, x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, X = eje === 'x';
+    const scr = X ? fila : P.ov.firstChild, s0 = X ? scr.scrollLeft : scr.scrollTop, cl = X ? 'pp-pl-tab' : 'pp-pl-it';
+    const ini = r => (X ? r.left : r.top), fin_ = r => (X ? r.right : r.bottom), tam = r => (X ? r.width : r.height), T = X ? 'translateX' : 'translateY';
+    let on = false, ts = [], rs = [], k = -1, to = -1, paso = 0;
+    const desliz = () => (X ? scr.scrollLeft : scr.scrollTop) - s0;
+    const mv = ev => {
+      if (ev.pointerId !== pid) return;
+      if (!on) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        ts = [...fila.children].filter(t => t.classList.contains(cl) && t.tagName === el.tagName); k = to = ts.indexOf(el);
+        if (k < 0 || ts.length < 2 || !rec()) { quitar(); return; }
+        on = true; ord = { el, cancelar: () => cancel() };
+        rs = ts.map(t => t.getBoundingClientRect());
+        paso = tam(rs[k]) + Math.max(0, k + 1 < ts.length ? ini(rs[k + 1]) - fin_(rs[k]) : ini(rs[k]) - fin_(rs[k - 1]));   // its size and the gap
+        el.classList.add('pp-or-mov'); fila.classList.add('pp-or');
+        try { el.setPointerCapture(pid); } catch (er) { /* the document still hears it */ }
+      }
+      ev.preventDefault();
+      const sr = scr.getBoundingClientRect(), p = X ? ev.clientX : ev.clientY, a0 = X ? sr.left : sr.top, a1 = X ? sr.right : sr.bottom;
+      if (p < a0 + 24) { if (X) scr.scrollLeft -= 8; else scr.scrollTop -= 10; } else if (p > a1 - 24) { if (X) scr.scrollLeft += 8; else scr.scrollTop += 10; }   // a list longer than its place
+      const sd = desliz(), d = (X ? ev.clientX - x0 : ev.clientY - y0) + (X ? sd : 0), c = ini(rs[k]) + tam(rs[k]) / 2 + d;   // its middle where the pointer takes it
+      // drawn within its list (down, the card scrolls the list with it: only the pointer's move counts)
+      el.style.transform = `${T}(${Math.round(Math.max(ini(rs[0]) - ini(rs[k]), Math.min(fin_(rs[ts.length - 1]) - fin_(rs[k]), d + (X ? 0 : sd))))}px)`;
+      const cc = X ? c : c + sd;
+      to = 0; ts.forEach((t, i) => { if (i !== k && ini(rs[i]) + tam(rs[i]) / 2 < cc) to++; });   // its place: after the ones whose middle it passed
+      ts.forEach((t, i) => { if (i === k) return; const dd = k < to && i > k && i <= to ? -paso : to < k && i >= to && i < k ? paso : 0; t.style.transform = dd ? `${T}(${dd}px)` : ''; });
+    };
+    const fin = drop => ev => {
+      if (ev && ev.pointerId != null && ev.pointerId !== pid) return;
+      quitar();
+      if (!on) return;
+      on = false; ord = null;
+      const no = x => { x.stopImmediatePropagation(); x.preventDefault(); };   // the click that ends it: nothing chosen, nothing written (D-092)
+      window.addEventListener('click', no, true); setTimeout(() => window.removeEventListener('click', no, true), 0);
+      const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+      fila.classList.remove('pp-or'); el.classList.remove('pp-or-mov'); ts.forEach(t => { t.style.transform = ''; });
+      if (!drop || to === k || !rec()) return;
+      const otros = ts.filter(t => t !== el); fila.insertBefore(el, to < otros.length ? otros[to] : otros[otros.length - 1].nextSibling);   // in its place now
+      if (foco && foco.isConnected) foco.focus({ preventScroll: true });
+      alSoltar(k, to);
+    };
+    const up = fin(true), cancel = fin(false);
+    const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopImmediatePropagation(); cancel(); } };   // the drag goes, the sheet stays
+    function quitar() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cancel, true); window.removeEventListener('keydown', esc, true); }
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cancel, true); window.addEventListener('keydown', esc, true);
+  }
+  // a tab of Planos to place a (its index in the new order); one step of ⌘Z
+  function moverPestana(apId, id, a) {
+    return cambiar(x => { const y = ap(x, apId), L = y && y.pestanas, i = L ? L.findIndex(q => q.id === id) : -1; if (i < 0 || a < 0 || a > L.length - 1 || a === i) return false; L.splice(a, 0, L.splice(i, 1)[0]); });
+  }
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
   let DLG = null;                              // {estado, ctx, campo, desde, cambiando}
   function nueva({ ctx, campo, desde, fecha, clase, campana }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291); campana: made from a campaign's page, it is of it (D-392)
@@ -1497,6 +1564,11 @@
 #mesa .pp-pl-it{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,auto);column-gap:8px;padding:14px 0 14px;border-bottom:1px solid var(--line2)}
 #mesa .pp-pl-it:last-child{border-bottom:0}
 #mesa .pp-pl-it > .pp-ck{margin:3px 0 0 4px}
+/* ordering Planos (D-518): the tab taken lifted, the others make room */
+#mesa .pp-pl-tab{-webkit-user-select:none;user-select:none}
+#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov){transition:transform .15s var(--ease)}
+#mesa .pp-pl-tab.pp-or-mov{position:relative;z-index:1;background:var(--panel-2);box-shadow:var(--shadow-md);color:var(--ink);cursor:grabbing}
+@media (prefers-reduced-motion:reduce){#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov){transition:none}}
 #mesa .pp-pl-c{min-width:0}
 #mesa .pp-pl-ti{margin-left:-6px;padding:1px 6px;border-radius:var(--r-xs);font-size:14px;font-weight:600;outline:none;overflow-wrap:anywhere}
 #mesa .pp-pl-ti.vacio{color:var(--mute);font-weight:400}

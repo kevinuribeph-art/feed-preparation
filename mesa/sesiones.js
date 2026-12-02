@@ -269,7 +269,7 @@
       const nueva = !vc && S.enl === it.id ? `<input type="url" class="pp-pl-ein" data-hj="en-in" placeholder="https://…" aria-label="Pegar un enlace">` : '';
       const vacia = !ref && !en && !nueva;
       // its handle (D-519): out in the gutter, as a section's, seen on hover; a button with its name, for the keyboard and VoiceOver
-      const asa = vc || (pt.items || []).length < 2 ? '' : `<button type="button" class="pp-pl-asa" data-hj="it-asa" data-it="${P.esc(it.id)}" aria-haspopup="menu" aria-label="Mover ${P.esc(it.titulo || sing(pt.nombre).toLowerCase())}" title="Arrastra para mover">${svgI('asa')}</button>`;
+      const asa = vc || (pt.items || []).length < 2 ? '' : `<button type="button" class="pp-pl-asa" data-hj="it-asa" data-it="${P.esc(it.id)}" aria-haspopup="menu"${asaMenu === it.id ? ' aria-expanded="true"' : ''} aria-label="Mover ${P.esc(it.titulo || sing(pt.nombre).toLowerCase())}" title="Arrastra para mover">${svgI('asa')}</button>`;
       return `<div class="pp-pl-it${it.hecho ? ' hecho' : ''}" data-it="${P.esc(it.id)}">${asa}${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="it-hecho" data-it="${P.esc(it.id)}"${it.hecho ? ' checked' : ''} aria-label="Hecho">`}`
         + `<div class="pp-pl-c"><div class="pp-pl-ti${it.titulo ? '' : ' vacio'}" data-campo="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}:titulo">${P.esc(it.titulo || (vc ? '' : 'Sin título'))}</div>${texto(`it:${a.id}:${pt.id}:${it.id}:texto`, it.texto, '')}</div>`
         + `<div class="pp-pl-ref" data-drop="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}">${ref ? `<div class="pp-pl-fos">${ref}</div>` : ''}${en ? `<div class="pp-pl-ens">${en}</div>` : ''}${nueva}${vacia && !vc ? `<span class="pp-pl-sin">Sin referencia</span>` : ''}${vc ? '' : `<button type="button" class="pp-pl-ena" data-hj="en-mas" title="Añadir un enlace">${svgI('enlace')}Enlace</button>`}</div></div>`;
@@ -748,8 +748,9 @@
     P.abrirMenu(x, y, [...(i < 0 ? [] : [['subir', 'Subir', () => moverItem(apId, pt, itId, -1, true), i <= 0], ['bajar', 'Bajar', () => moverItem(apId, pt, itId, 1, true), i >= L.length - 1], '-']),
       ['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(z => { const y2 = ap(z, apId), p = y2 && (y2.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== itId); })]], foco);
     const asa = foco && foco.matches && foco.matches('.pp-pl-asa') ? foco : null, m = asa && document.querySelector('.pp-menu');
-    if (asa && m) { asa.setAttribute('aria-expanded', 'true'); const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); asa.removeAttribute('aria-expanded'); } }); mo.observe(m.parentNode, { childList: true }); }
+    if (asa && m) { asaMenu = itId; asa.setAttribute('aria-expanded', 'true'); const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); if (asaMenu === itId) asaMenu = null; const b = asa.isConnected ? asa : P.ov && P.ov.querySelector(`.pp-pl-asa[data-it="${CSS.escape(itId)}"]`); if (b) b.removeAttribute('aria-expanded'); } }); mo.observe(m.parentNode, { childList: true }); }
   }
+  let asaMenu = null;                          // the shot whose handle's menu is open: a drawing meanwhile keeps it in sight
   function quitarDe(drop, id) {                // «Quitar de aquí»: the photo stays in the session
     const p = drop.split(':');
     cambiar(x => { const y = ap(x, p[1]); if (!y) return false;
@@ -881,6 +882,7 @@
       if (muerto) return;                                   // after Esc: only its release is still awaited
       if (!on) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        if (!el.isConnected || !rec()) { quitar(); return; }   // the sheet closed meanwhile
         if (P.CARD.ed) P.editar(false);                     // writing: a drag ends it, as a click elsewhere (D-209); what is written goes in
         if (!el.isConnected || !rec()) { quitar(); return; }
         fila = el.parentElement; scr = X ? fila : P.ov.firstChild; s0 = X ? scr.scrollLeft : scr.scrollTop;
@@ -1597,6 +1599,7 @@
 #mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:transform .15s var(--ease)}
 /* the row of tabs clips (overflow-x): 5 px of room for the lifted tab's shadow, given back by its margins (nothing moves) */
 #mesa .pp-pl-tabs{padding:5px 6px;margin:-5px -6px -5px -12px}
+#mesa [data-ap] > .pp-hj-aph > .pp-hj-pl{position:relative;z-index:1}   /* that room passes under the fold button: the button keeps its whole click */
 #mesa .pp-pl-tab.pp-or-mov{position:relative;z-index:1;background:var(--panel-2);box-shadow:var(--shadow-sm);cursor:grabbing}
 /* the lifted shot: its ground under it and its handle (8 px past its right, 26 to its left), without moving a pixel of it */
 #mesa .pp-pl-it.pp-or-mov{z-index:2;border-bottom-color:transparent;cursor:grabbing}
@@ -1758,7 +1761,7 @@
 @media (min-width:981px) and (max-width:1240px){#mesa .pp-ep-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#mesa .pp-ep-ag{grid-row:1 / span 2}#mesa .pp-ep-cols.sin-lado{grid-template-rows:minmax(0,1fr)}#mesa .pp-ep-cols.sin-lado .pp-ep-ag{grid-row:auto}}   /* two columns: its tasks over its payments */
 @media (max-width:980px){#mesa .pp.pp-ep-on:not([hidden]){display:block;overflow-y:auto}#mesa .pp-ep{display:block}#mesa .pp-ep-cols{display:flex;flex-direction:column;flex:none}#mesa .pp-ep-ag{display:flex;flex-direction:column}#mesa .pp-ep-cols .pp-ep-p,#mesa .pp-ep-side{flex:none;overflow:visible}#mesa .pp-ep .pp-ep-side>.cal:not(.fold){height:auto;min-height:420px}}
 @media (max-width:720px){
-  #mesa .pp-ov.pp-hoja{padding:16px 10px}#mesa .pp-ov.pp-hoja.amplia{padding:0}
+  #mesa .pp-ov.pp-hoja{padding:16px 10px}#mesa .pp-ov.pp-hoja.amplia{padding:0}#mesa .pp-pl-it.pp-or-mov::before{left:-21px}
   #mesa .pp-ov.amplia .pp-hj-cab{padding:18px 16px 4px}#mesa .pp-ov.amplia .pp-hj-cols{padding:6px 14px 24px 22px}
   #mesa .pp-hj-cab{padding:18px 16px 4px}#mesa .pp-hj-meta{margin-left:0}#mesa .pp-hj-tira{margin-left:0}#mesa .pp-hj-oculta,#mesa .pp-ov.amplia .pp-hj-oculta{margin:32px 16px}
   #mesa .pp-hj-cols{padding:6px 14px 24px 22px}#mesa .pp-hj-com,#mesa .pp-ov.amplia .pp-hj-com{padding:14px 18px 24px 26px}

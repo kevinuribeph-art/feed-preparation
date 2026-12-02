@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.27';   // 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.28';   // 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -21,13 +21,14 @@
     if (o) r.dataset.theme = 'dark'; else if (t) r.dataset.theme = 'light'; else delete r.dataset.theme;
     D.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', (t ? o : /dark/.test(m.getAttribute('media') || '')) ? '#15110E' : '#F4EFE8'));
   };
-  const alCambiarTema = () => { tema(); pintarPildora(); };   // el iPhone cambió de modo (la cara ya existe)
+  const alCambiarTema = () => { tema(); };   // el iPhone cambió de modo (la cara ya existe; «Ajustes» dice lo elegido, no el modo)
   tema(); if (MQ) { if (MQ.addEventListener) MQ.addEventListener('change', alCambiarTema); else if (MQ.addListener) MQ.addListener(alCambiarTema); }
   const POCO = W.matchMedia ? W.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   // ---------- iconos (Lucide, ISC; un trazo) ----------
   const P = {
     campana: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',   // Lucide bell: los avisos (D-474)
+    engranaje: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',   // Lucide «settings»: «Ajustes», en la cabecera de Hoy (D-522)
     menos: '<path d="M5 12h14"/>',   // Lucide «minus»: the steppers of a campaign's sheets (D-423)
     basura: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',   // Lucide trash-2 (D-388)
     volver: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',   // Lucide undo-2 (D-388)
@@ -417,13 +418,6 @@
 #movil .pp-el.hecha .pp-et{text-decoration:line-through;color:var(--mute)}
 #movil .pp-ea{color:var(--acc-ink);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 #movil .hoja .txt .pp-el{white-space:normal}
-#movil .mv-tema{position:relative;flex:none;width:60px;height:var(--tap);display:grid;place-items:center;border-radius:12px}
-#movil .mv-tema .tr{position:relative;width:52px;height:30px;border-radius:999px;background:var(--tg-track);box-shadow:inset 0 0 0 1px var(--tg-line);overflow:hidden;transition:background-color var(--d-m) var(--ease-m)}
-#movil .mv-tema .k{position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:999px;background:var(--tg-sun);box-shadow:0 0 0 3px var(--tg-sun-ring),var(--shadow-xs);transform:translateX(22px);transition:transform var(--d-m) var(--ease-m),background-color var(--d-m) var(--ease-m),box-shadow var(--d-m) var(--ease-m)}
-#movil .mv-tema .k::before,#movil .mv-tema .k::after{content:'';position:absolute;border-radius:50%;background:var(--tg-crater);opacity:0;transform:scale(.3);transition:opacity var(--d2) ease-out,transform var(--d-m) var(--ease-m)}
-#movil .mv-tema .k::before{width:7px;height:7px;left:4px;top:10px}#movil .mv-tema .k::after{width:4px;height:4px;left:11px;top:5px}
-#movil .mv-tema.osc .k{transform:none;background:var(--tg-moon);box-shadow:var(--shadow-xs)}
-#movil .mv-tema.osc .k::before,#movil .mv-tema.osc .k::after{opacity:1;transform:none}
 #movil .estado-op .mv-ico{flex:none;width:24px;height:24px;display:grid;place-items:center;color:var(--ink-2)}
 #movil .estado-op .mv-ico svg{width:22px;height:22px}
 #movil .estado-op .mv-tt{flex:1;min-width:0}
@@ -690,7 +684,6 @@
 #movil .estado-op.on .es{font-weight:600}
 /* revisiones del lote B */
 #movil .top.sin-t .top-in{grid-template-columns:auto 1fr auto}#movil .top.sin-t .nube{max-width:none}
-#movil .mv-tema{place-items:center end;padding-right:8px}
 #movil .top:has(.back) .nube:has(.q) :is(.num,.qp){display:none}#movil .top:has(.back) .nube{gap:4px;min-width:44px;justify-content:center}
 #movil .hoja .lbl.mv-subh{display:flex;justify-content:space-between;align-items:baseline}
 #movil .mv-subs{background:var(--panel-2);border-radius:16px;box-shadow:inset 0 0 0 1px var(--line2);padding:0 4px 0 14px}
@@ -716,7 +709,7 @@
 #movil .mv-desp .selcal{background:none;box-shadow:none;padding:0 2px 6px}
 #movil .hoja .pie .mv-desc-t{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--ink);text-align:center}
 #movil .btn.mv-desc{background:var(--red-soft);color:var(--red)}
-@media (prefers-reduced-motion:reduce){#movil .mv-tema .tr,#movil .mv-tema .k,#movil .mv-tema .k::before,#movil .mv-tema .k::after{transition:none}#movil .mono-w .mono-ll{transition:none}#movil .mv-gira{animation:none;border-color:var(--acc)}#movil .mv-sw i,#movil .mv-sw i::after{transition:none}#movil .hoja,#movil .velo,#movil .toast,#movil .mi,#movil .puntos i,#movil .campo .chev{transition:opacity .2s linear}#movil .hoja{transform:none;opacity:0}#movil .hoja.on{opacity:1}#movil .gira{animation:none}}
+@media (prefers-reduced-motion:reduce){#movil .mono-w .mono-ll{transition:none}#movil .mv-gira{animation:none;border-color:var(--acc)}#movil .mv-sw i,#movil .mv-sw i::after{transition:none}#movil .hoja,#movil .velo,#movil .toast,#movil .mi,#movil .puntos i,#movil .campo .chev{transition:opacity .2s linear}#movil .hoja{transform:none;opacity:0}#movil .hoja.on{opacity:1}#movil .gira{animation:none}}
 #movil .car .lam{aspect-ratio:var(--r,.8)}
 @media (orientation:landscape) and (max-height:500px){#movil .car .lam{aspect-ratio:auto;height:70vh}#movil .car .lam img{object-fit:contain}#movil .hoja{max-height:calc(100dvh - 8px)}
   #movil .car,#movil .car .lam{background:var(--bg)}#movil .car{margin-left:calc(-1 * var(--sa-l));margin-right:calc(-1 * var(--sa-r))}#movil .car .cnt{right:max(12px,calc(50% - 35vh * var(--r,.8) + 12px))}
@@ -908,8 +901,18 @@
 #movil .fila>.mv-gira{margin:0 1px}   /* the ring (18 px) in its arrow's place (20 px): the hour beside it doesn't move while it is saved (D-503) */
 /* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
 #movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
-/* the avisos (D-474, D-475): the bell of Hoy, its screen, the row «Aviso» of each thing and its sheet; the boxes as a task's */
-#movil .mv-av-cmp svg{width:23px;height:23px}
+/* the avisos (D-474, D-475): their screen (from «Ajustes», D-520), the row «Aviso» of each thing and its sheet; the boxes as a task's */
+/* «Ajustes» (D-520, D-521): sus listas, como las del iPhone; cada fila, su nombre a la izquierda y su valor a la derecha */
+#movil .mv-aj .lista.mv-aj-l{margin-top:22px}#movil .mv-aj .titulo h1:focus{outline:none}
+#movil .mv-aj-f .v{flex:none;max-width:100%}#movil .mv-aj-f .v.dos{flex:1 1 auto}
+#movil .mv-aj-f .mv-aj-val{flex:1 1 0;min-width:0;text-align:right;font-size:16px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movil .mv-aj-sync[data-k="off"] .mv-aj-val{color:var(--chg)}#movil .mv-aj-sync[data-k="err"] .mv-aj-val{color:var(--red)}
+#movil .mv-aj-acc .mv-aj-t,#movil .mv-aj-salir .mv-aj-t{color:var(--acc-ink)}
+#movil .mv-aj-sync .mv-aj-val{white-space:normal;text-wrap:balance;line-height:1.3;padding:8px 0}#movil .mv-aj-q{display:block}
+#movil .mv-aj-p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#movil div.campo.mv-aj-f{padding-right:18px}#movil .mv-aj-l :focus-visible{outline-offset:-2px}
+#movil .top-r .mv-eng{margin-right:-4px}#movil .mv-aj-salir:disabled{opacity:.6}
+#movil button.campo.mv-aj-f:active:not(:disabled){background:var(--bg-2)}
 #movil .sec.mv-av-s{margin-top:22px}#movil .mv-av-s .sec-h{padding-bottom:8px}
 #movil .campo.mv-av-f{min-height:56px}#movil .mv-av-f .casilla{position:relative;margin-top:0}
 #movil .mv-av-f[aria-checked="true"] .casilla,#movil .mv-av-f .casilla[aria-checked="true"]{background:var(--ink);box-shadow:none;color:var(--on-ink)}
@@ -978,23 +981,30 @@
   // ---------- el estado de la nube, siempre a la vista (D-255, D-268) ----------
   const ST = { fase: 'apagada', vistoA: null, sinSubir: 0, opsN: 0, red: navigator.onLine !== false };
   const sinRed = () => !ST.red || ST.fase === 'sin_conexion';
-  function chip() {
-    const e = ST, q = e.sinSubir + (e.guardando ? 0 : e.opsN), cola = q ? ` <span class="q"><span class="qp">· </span>${q}<span class="qt"> sin subir</span></span>` : '', h = e.vistoA ? horaDe(e.vistoA) : '';
-    const b = (k, ico, t, a, lbl) => `<button type="button" class="nube${k ? ' ' + k : ''}" data-a="${a || (q ? 'sinsubir' : 'nube')}" aria-label="${esc(lbl || t.replace(/<[^>]+>/g, '') + (q ? `, ${q} sin subir` : ''))}">${ic(ico)}<span class="num">${t}</span>${cola}</button>`;
-    // si todo va bien, nada (D-271, punto 8): ni «Al día» ni «Guardado» (basta el aviso breve al guardar); lo que baja o se guarda
-    // lo enseña el monograma (punto 10)
+  // lo que dice el aviso de la nube (su texto, su icono y su acción): el aviso de arriba y la fila «Sincronización» de «Ajustes» salen
+  // de aquí (D-520); con todo bien, nada (D-271, punto 8): ni «Al día» ni «Guardado» (basta el aviso breve al guardar); lo que baja o
+  // se guarda lo enseña el monograma (punto 10)
+  const sinSubirN = () => ST.sinSubir + (ST.guardando ? 0 : ST.opsN);
+  function chipDe() {
+    const e = ST, q = sinSubirN();
+    const d = (k, ico, t, a) => ({ k, ico, t, a: a || (q ? 'sinsubir' : 'nube'), cola: q, lbl: t + (q ? `, ${q} sin subir` : '') });
     switch (e.fase) {
-      case 'sin_conexion': return b('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // la hora, en la hoja «La nube»
-      case 'sin_sesion': return b('off', 'nubeoff', 'Entra otra vez', 'entrar');
-      case 'sin_codigo': return b('off', 'alerta', 'Falta el código', 'codigo');
-      case 'otra_cuenta': return b('err', 'alerta', 'Otra cuenta', 'otracuenta');
-      case 'vieja': return b('off', 'recarga', 'Versión nueva', 'version');
-      case 'apagada': return b('off', 'nubeoff', 'Sin nube');
-      default: if (!e.red) return b('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // el iPhone sin red, antes de que la nube lo note
-        return q ? `<button type="button" class="nube err" data-a="sinsubir" aria-label="${esc(plural(q, 'cambio sin subir', 'cambios sin subir'))}">${ic('alerta')}<span class="num">${q} sin subir</span></button>` : '';
+      case 'sin_conexion': return d('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // la hora, en la hoja «La nube»
+      case 'sin_sesion': return d('off', 'nubeoff', 'Entra otra vez', 'entrar');
+      case 'sin_codigo': return d('off', 'alerta', 'Falta el código', 'codigo');
+      case 'otra_cuenta': return d('err', 'alerta', 'Otra cuenta', 'otracuenta');
+      case 'vieja': return d('off', 'recarga', 'Versión nueva', 'version');
+      case 'apagada': return d('off', 'nubeoff', 'Sin nube');
+      default: if (!e.red) return d('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // el iPhone sin red, antes de que la nube lo note
+        return q ? { k: 'err', ico: 'alerta', t: `${q} sin subir`, a: 'sinsubir', cola: 0, lbl: plural(q, 'cambio sin subir', 'cambios sin subir') } : null;
     }
   }
-  const pintarChip = () => { raiz.querySelectorAll('.top-r [data-chip],.top-l [data-chip-g]').forEach(x => { x.innerHTML = chip(); }); ajustarTitulo(); };
+  function chip() {
+    const c = chipDe(); if (!c) return '';
+    const cola = c.cola ? ` <span class="q"><span class="qp">· </span>${c.cola}<span class="qt"> sin subir</span></span>` : '';
+    return `<button type="button" class="nube${c.k ? ' ' + c.k : ''}" data-a="${c.a}" aria-label="${esc(c.lbl)}">${ic(c.ico)}<span class="num">${c.t}</span>${cola}</button>`;
+  }
+  const pintarChip = () => { raiz.querySelectorAll('.top-r [data-chip],.top-l [data-chip-g]').forEach(x => { x.innerHTML = chip(); }); ajSync(); if (RUTA.p === 'ajustes') ajBuscarPintar(); ajustarTitulo(); };   // «Recargar» counts what is not uploaded
   // el título de la barra va centrado si cabe así; si no, ocupa el hueco que dejan los lados (como iOS)
   function ajustarTitulo() { raiz.querySelectorAll('.top').forEach(t => { const x = t.querySelector('.top-t'); if (!x || !x.textContent) return; t.classList.remove('ajusta'); if (x.scrollWidth > x.clientWidth + 1) t.classList.add('ajusta'); }); }
 
@@ -1022,10 +1032,6 @@
     }
   }
   D.addEventListener('mesa-bajan-fotos', e => { const d = e.detail || {}; TRAB.fotos = { pend: +d.pend || 0, hechas: +d.hechas || 0 }; trabajo(); });
-
-  // la píldora del modo en uso (como la del Mac, D-134 y D-143: sol en claro, luna con dos cráteres en oscuro); abre «Apariencia»
-  const pildora = () => { const o = oscuro(), t = temaElegido(); return `<button type="button" class="mv-tema${o ? ' osc' : ''}" data-a="tema" aria-haspopup="dialog" aria-label="Apariencia: ${o ? 'oscuro' : 'claro'}${t ? '' : ', como el iPhone'}"><span class="tr"><span class="k"></span></span></button>`; };
-  function pintarPildora() { raiz.querySelectorAll('.mv-tema').forEach(b => { const o = oscuro(), t = temaElegido(); b.classList.toggle('osc', o); b.setAttribute('aria-label', `Apariencia: ${o ? 'oscuro' : 'claro'}${t ? '' : ', como el iPhone'}`); }); }
 
   // ---------- las fotos: cada una a su tamaño en pantalla, 3 como mucho a la vez (nunca el original) ----------
   // La miniatura de la Mesa (1.600 px) es la foto: se decodifica una a una, se dibuja al tamaño que se ve (por la densidad del iPhone)
@@ -1111,9 +1117,9 @@
     const mini = o.atras ? mono(true) : '';
     // cada lado reserva, sin verse, lo que ocupa el otro: el título va centrado con estado o sin él y no salta (D-271, punto 8)
     const fant = h => `<span class="top-g" aria-hidden="true" inert>${h}</span>`;
-    const ext = o.extra || '';
+    const ext = o.extra || '', est = k => o.r || (o.sinChip ? '' : `<span ${k}>${chip()}</span>`);   // sinChip: lo dice la página («Ajustes», D-520)
     const g = o.t || o.atras ? fant : () => '';   // sin título no hay nada que centrar: sin lados fantasma (la píldora de Hoy no se sale, revisión del lote B)
-    return `<header class="top${o.linea ? ' linea' : ''}${o.t || o.atras ? '' : ' sin-t'}"><div class="top-in"><div class="top-l">${izq}${g(`<span class="top-fila">${mini}${o.r || `<span data-chip-g>${chip()}</span>`}${ext}</span>`)}</div><div class="top-t">${esc(o.t || '')}</div><div class="top-r"><span class="top-fila">${mini}${o.r || `<span data-chip>${chip()}</span>`}${ext}</span>${g(izq)}</div></div></header>`;
+    return `<header class="top${o.linea ? ' linea' : ''}${o.t || o.atras ? '' : ' sin-t'}"><div class="top-in"><div class="top-l">${izq}${g(`<span class="top-fila">${mini}${est('data-chip-g')}${ext}</span>`)}</div><div class="top-t">${esc(o.t || '')}</div><div class="top-r"><span class="top-fila">${mini}${est('data-chip')}${ext}</span>${g(izq)}</div></div></header>`;
   }
   function tabs(on) {
     const n = TAREAS_PASADO;
@@ -1408,8 +1414,8 @@
   function pantHoy() {
     const R = L.hoy, h = hoy();
     const sw = `<button type="button" class="mv-sw" role="switch" aria-checked="${AVT}" data-a="avt"><span>Tareas</span><i aria-hidden="true"></i></button>`;   // como en la página del Mac (D-180)
-    const campana = hayAv() ? `<button type="button" class="ib mv-av-cmp" data-ir="avisos" aria-label="Avisos">${ic('campana')}</button>` : '';   // los avisos (D-474), a la izquierda de «Apariencia»
-    let html = top({ extra: campana + pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
+    const engranaje = `<button type="button" class="ib mv-eng" data-ir="ajustes" aria-label="Ajustes">${ic('engranaje')}</button>`;   // «Ajustes» (D-522): en el sitio de la campana y la píldora
+    let html = top({ extra: engranaje }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
     // the five figures are the core's (D-212), less what is leaving Hoy while it is saved (D-506): counted by its id, as its list
     const V = hoyCtx(), sale = R.items.filter(x => !x.hecha && hoyFuera(x, V)), cifra = k => Math.max(0, (R.cifras[k] || 0) - sale.filter(x => x.cat === k).length);
@@ -2047,7 +2053,7 @@
   }
 
   // ---------- pintar ----------
-  const PANT = { hoy: pantHoy, clientes: pantClientes, tareas: pantTareas, cli: pantCli, esp: pantEsp, cmp: pantCmp, mes: pantMes, pub: pantPub, cap: pantCaptions, his: pantHistoria, ses: r => C.pantSes(r), avisos: () => C.pantAvisos() };
+  const PANT = { hoy: pantHoy, clientes: pantClientes, tareas: pantTareas, cli: pantCli, esp: pantEsp, cmp: pantCmp, mes: pantMes, pub: pantPub, cap: pantCaptions, his: pantHistoria, ses: r => C.pantSes(r), avisos: () => C.pantAvisos(), ajustes: () => C.pantAjustes() };
   let pintando = 0, PEND_PINTAR = false;
   const esCampo = a => !!a && (/^(TEXTAREA|INPUT)$/.test(a.tagName) || a.isContentEditable);   // también el campo del ordenador (D-286)
   const enUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && esCampo(a)) || !!raiz.querySelector('.hoja') || !!DZ.abierta || DZ.gesto || DZ.sale > 0; };   // también una fila abierta, deslizándose (D-388) o saliendo (D-503: repintada a mitad, perdía su salida y volvía entera un momento)
@@ -2063,6 +2069,7 @@
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
     const entraAv = r.p === 'avisos' && ULT_P !== 'avisos';   // «Avisos» (D-474): lo encendido y este iPhone, leídos al entrar
+    const entraAj = r.p === 'ajustes' && ULT_P !== 'ajustes';   // «Ajustes» (D-520): lo encendido, leído al entrar; el foco, en su título
     if ((r.p === 'pub' && (ULT_P !== 'pub' || ULT_A !== r.a || ULT_B !== r.b)) || (r.p === 'hoy' && ULT_P !== 'hoy')) leerFallos();   // lo que dijo Zernio, al entrar en una publicación o en Hoy (D-472)
     // al abrir una publicación, o al volver al mes, lo que dijo el cliente se lee otra vez (D-365); al cambiar de tablero, lo lee leerMes
     const entraConv = (r.p === 'mes' && (ULT_P !== 'mes' || ULT_A !== r.a)) || (r.p === 'pub' && (ULT_P !== 'pub' || ULT_A !== r.a || ULT_B !== r.b));
@@ -2077,6 +2084,7 @@
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
     else if (r.p === 'cmp' && (entraCmp || !L.cmp || L.cmp.id !== r.a)) { dibujar(pantCmp()); await leerCmp(r.a); if (n !== pintando) return; }
     else if (r.p === 'avisos' && (entraAv || !L.av)) { dibujar(C.pantAvisos()); await leerAvisos(); if (n !== pintando) return; }
+    else if (entraAj) { ajEntrar(); dibujar(C.pantAjustes()); const t = raiz.querySelector('#contenido h1'); if (t) t.focus({ preventScroll: true }); await leerAjustes(); if (n !== pintando) return; }
     else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
     if (r.p === 'ret') { if (C.pantRetocar) return dibujar(C.pantRetocar()); }
     dibujar((PANT[r.p] || pantHoy)());
@@ -2090,11 +2098,13 @@
     // with the same html: skipped, it stayed folded and invisible (D-507); while a row is still leaving, nothing changes
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
+    const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
     [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
     if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
     ULT = html; ULT_H = location.hash;
+    ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
   }
@@ -2958,7 +2968,7 @@
     h.addEventListener('click', e => {
       if (!h.isConnected) return;
       const b = e.target.closest('[data-tema]');
-      if (b) { lsS(K_TEMA, b.dataset.tema === 'auto' ? null : b.dataset.tema); tema(); pintarPildora(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; const f = h.querySelector(`[data-tema="${b.dataset.tema}"]`); if (f) f.focus({ preventScroll: true }); return; }
+      if (b) { lsS(K_TEMA, b.dataset.tema === 'auto' ? null : b.dataset.tema); tema(); pintarTema(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; const f = h.querySelector(`[data-tema="${b.dataset.tema}"]`); if (f) f.focus({ preventScroll: true }); return; }
       if (e.target.closest('[data-a2="cerrar"]')) cerrarHojas();
     });
   };
@@ -3610,7 +3620,7 @@
     h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-c]'); if (b) { NUEVA.cliente = b.dataset.c; cerrarHojas(); pintar(); } else if (e.target.closest('[data-a2]')) cerrarHojas(); });
   };
 
-  // ---------- los avisos (D-474, D-475): la campana de Hoy, la pantalla «Avisos», la fila «Aviso» de cada cosa y lo que dijo Zernio ----------
+  // ---------- los avisos (D-474, D-475): la pantalla «Avisos» (desde «Ajustes», D-520), la fila «Aviso» de cada cosa y lo que dijo Zernio ----------
   // Todo sale del núcleo (M.avisos): lo encendido, el aviso propio de cada cosa, sus textos y sus momentos (hora de Madrid). Mirar no
   // escribe nada; cada casilla, cada «cuándo» y cada «Aviso» es una operación de su cola (mesa-movil-ops6) que el núcleo aplica con la
   // Mesa cogida. Este iPhone (recibir aquí, probar) habla con el servidor por el núcleo, sin la Mesa.
@@ -3747,7 +3757,7 @@
   // ----- la pantalla «Avisos» (D-474): este iPhone, lo automático y cada tipo con su «cuándo» -----
   const AP = { estado: null, clave: null, ocupado: false };   // este iPhone: su estado y su clave, leídos al entrar (nunca en el toque)
   const deInicio = () => { try { return W.navigator.standalone === true || !!(W.matchMedia && W.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; } };
-  const AP_ERR = { 'sin permiso': 'Sin permiso: actívalo en Ajustes › Notificaciones › Mesa.', 'sin clave': 'No se pudo preparar este iPhone: vuelve a abrir «Avisos».', 'no se puede': 'Solo desde el icono de la pantalla de inicio, con iOS 18.4 o posterior.', 'no se pudo guardar': 'No se pudo guardar en el servidor: inténtalo otra vez.', 'sin aparato': 'Este iPhone no está recibiendo avisos.', 'sin nube': 'Sin nube en este iPhone: no se puede.' };
+  const AP_ERR = { 'sin permiso': 'Sin permiso: actívalo en los Ajustes del iPhone › Notificaciones › Mesa.', 'sin clave': 'No se pudo preparar este iPhone: vuelve a abrir «Avisos».', 'no se puede': 'Solo desde el icono de la pantalla de inicio, con iOS 18.4 o posterior.', 'no se pudo guardar': 'No se pudo guardar en el servidor: inténtalo otra vez.', 'sin aparato': 'Este iPhone no está recibiendo avisos.', 'sin nube': 'Sin nube en este iPhone: no se puede.' };
   async function leerAvisos() {
     if (!hayAv()) return;
     try { await M.avisos.leer(); L.av = { at: Date.now() }; L.error.av = ''; } catch (e) { L.av = null; L.error.av = 'No se pudo leer los avisos.'; }
@@ -3765,9 +3775,10 @@
     const listo = e.suscrito || AP.clave === true;
     return `<button type="button" class="campo mv-av-sw" role="switch" aria-checked="${!!e.suscrito}" data-a="avap"${off || AP.ocupado || !listo ? ' disabled' : ''}${AP.ocupado ? ' aria-busy="true"' : ''}><span class="v">Recibir avisos aquí</span>${AP.ocupado ? GIRA : `<span class="mv-sw" aria-hidden="true" aria-checked="${!!e.suscrito}"><i></i></span>`}</button>${AP.clave === false && !e.suscrito ? `<div class="campo mv-av-no"><span class="v dos">${esc(AP_ERR['sin clave'])}</span></div>` : ''}`;
   }
-  const algoEncendido = () => M.avisos.TIPOS.some(k => avTipoVer(k).on) || AV_AUTOS.some(([, l]) => l.some(([k]) => avAutoVer(k).on));
+  const avEncendidos = () => M.avisos.TIPOS.filter(k => avTipoVer(k).on).length + AV_AUTOS.reduce((n, [, l]) => n + l.filter(([k]) => avAutoVer(k).on).length, 0);   // lo que cuentan «Todo empieza apagado» y la fila «Avisos» de «Ajustes» (D-520)
+  const algoEncendido = () => avEncendidos() > 0;
   C.pantAvisos = () => {
-    let html = top({ atras: 'Hoy', destino: 'hoy', extra: pildora() }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
+    let html = top({ atras: 'Ajustes', destino: 'ajustes' }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
     if (!hayAv()) return html + mal('No se pudo leer los avisos: recarga la Mesa.', 'recargar') + '</main>';
     if (!L.av) return html + (L.error.av ? mal(L.error.av) : '<div class="lugar">Leyendo…</div>') + '</main>';
     const off = sinRed(), dis = off ? ' disabled' : '', e = AP.estado;
@@ -3780,6 +3791,136 @@
       return `<div class="campo mv-av-f mv-av-tp"><button type="button" class="casilla" role="checkbox" aria-checked="${v.on}" aria-label="${esc(AV_TIPO[k])}" data-a="avtipo" data-k="${k}"${dis || (v.pendOn ? ' disabled' : '')}${v.pendOn ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><button type="button" class="mv-av-tb" data-a="avcuando" data-k="${k}" aria-label="${esc(`Cuándo avisa de ${AV_TIPO[k].toLowerCase()}: ${sub}`)}"${dis || (v.pendCuando ? ' disabled' : '')}${v.pendCuando ? ' aria-busy="true"' : ''}><span class="v dos">${esc(AV_TIPO[k])}<span class="por">${esc(sub)}</span></span>${v.pendCuando ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;
     }).join(''));
     html += `<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila «Aviso».</p>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}`;
+    return html + '</main>';
+  };
+  // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio; el engranaje de Hoy lleva aquí -----
+  // Nada nuevo: «Apariencia» es su hoja de siempre (C.tema), «Avisos» su página, «Sincronización» el aviso de la nube (chipDe),
+  // la versión la del núcleo (M.version) y la cuenta la sesión que ya hay (M._in.supa). Mirar no escribe nada.
+  // leido: la lectura de los avisos de esta visita (undefined leyendo, false si se rompió: sin dato, nunca «Apagados»); ver: lo que
+  // dijo «Buscar versión nueva»; visita y n: cada visita y cada búsqueda (lo que llega de una anterior ya no se pinta ni recarga)
+  const AJ = { leido: undefined, ver: null, visita: 0, n: 0, saliendo: false };
+  function ajEntrar() { AJ.leido = undefined; AJ.ver = null; AJ.visita++; AJ.n++; }   // before its first drawing: nothing of the last visit is seen
+  // lo que «Ajustes» cambia en su sitio lo apunta también en lo dibujado: el siguiente repintado no rehace la página (revisión, 9)
+  function ajULT() {
+    if (RUTA.p !== 'ajustes' || ULT_P !== 'ajustes') return;
+    const u = ajCuenta(), cu = raiz.querySelector('[data-aj="cuenta"] .mv-aj-val');
+    if (!!cu !== !!(u || AJ.saliendo) || !!raiz.querySelector('[data-aj="avisos"]') !== hayAv()) return;   // another shape: let it draw
+    raiz.querySelectorAll('[data-aj="tema"] .mv-aj-val').forEach(v => { if (v.textContent !== ajTema()) v.textContent = ajTema(); });
+    raiz.querySelectorAll('[data-aj="avisos"] .mv-aj-val').forEach(v => { if (v.textContent !== ajAvTxt()) v.textContent = ajAvTxt(); });
+    if (cu && u && cu.textContent !== u.email) cu.textContent = u.email;
+    ajBuscarPintar(true); ajSync();
+    ULT = C.pantAjustes();
+  }
+  const ajAvTxt = () => AJ.leido ? (avEncendidos() ? plural(avEncendidos(), 'encendido', 'encendidos') : 'Apagados') : '';
+  async function leerAjustes() {
+    const yo = AJ.visita; if (!hayAv()) return;
+    let ok = true; try { await M.avisos.leer(); } catch (e) { ok = false; }
+    if (yo !== AJ.visita) return;
+    AJ.leido = ok;   // painted in its place, also if another drawing came first (revisión, 3)
+    raiz.querySelectorAll('[data-aj="avisos"] .mv-aj-val').forEach(v => { v.textContent = ajAvTxt(); }); ajULT();
+  }
+  const ajTema = () => ({ claro: 'Claro', oscuro: 'Oscuro' }[temaElegido()] || 'Como el iPhone');
+  function pintarTema() { raiz.querySelectorAll('[data-aj="tema"] .mv-aj-val').forEach(v => { v.textContent = ajTema(); }); ajULT(); }   // with the sheet open (D-520)
+  const ajCuenta = () => { try { const c = X().supa && X().supa(), u = c && c.usuario(); return u && u.email ? u : null; } catch (e) { return null; } };
+  // a row: its name on the left (and a note under it), its value on the right; act: what a tap does (none: it only says)
+  const ajFila = (k, t, val, o = {}) => {
+    const tag = o.act ? 'button' : 'div';
+    return `<${tag}${o.act ? ` type="button" ${o.act}` : ''} class="campo mv-aj-f${o.cls ? ' ' + o.cls : ''}" data-aj="${k}"><span class="v${o.nota != null ? ' dos' : ''}"><span class="mv-aj-t">${esc(t)}</span>${o.nota != null ? `<span class="por" aria-live="polite">${esc(o.nota)}</span>` : ''}</span><span class="mv-aj-val">${o.valHTML != null ? o.valHTML : esc(val || '')}</span>${o.act && !o.sinChev ? `<span class="chev">${ic('der')}</span>` : ''}</${tag}>`;
+  };
+  // «Sincronización»: only with something to say, from the same function as the notice above; painted in its place after each
+  // drawing and with the notice, never by drawing the page again (its focus stays where it was)
+  const ajSyncTxt = c => c.t + (c.cola ? ` · ${c.cola} sin subir` : '');
+  function ajSyncHTML() {
+    const c = chipDe();
+    // with something not uploaded, its count on a line of its own (its «·» only for VoiceOver): never a «·» starting a line
+    const valHTML = c && c.cola ? `${esc(c.t)}<span class="mv-aj-q"><span class="mv-aj-p"> · </span>${c.cola} sin subir</span>` : null;
+    return c ? ajFila('sync', 'Sincronización', ajSyncTxt(c), { valHTML, act: `data-a="${c.a}" data-aj-slot data-sig="${esc(c.a + '|' + ajSyncTxt(c))}" data-k="${c.k}"`, cls: 'mv-aj-sync' }) : '<span data-aj-slot data-sig="" hidden></span>';
+  }
+  function ajSync() {
+    raiz.querySelectorAll('[data-aj-slot]').forEach(x => {
+      const c = chipDe(), sig = c ? c.a + '|' + ajSyncTxt(c) : ''; if (x.dataset.sig === sig) return;
+      const foco = x === D.activeElement, t = D.createElement('template'); t.innerHTML = ajSyncHTML(); const n = t.content.firstChild; x.replaceWith(n);
+      const aqui = n.tagName === 'BUTTON' ? n : raiz.querySelector('#contenido h1');
+      if (foco && aqui) aqui.focus({ preventScroll: true });
+      capas.querySelectorAll('.hoja').forEach(h => { if (h._antes === x) h._antes = aqui; });
+    });
+  }
+  // «Buscar versión nueva» (D-521): never a blind reload. It reads movil.html without cache and its mesa.js ?v=; the same as this
+  // one, it says so; another, it reloads (after a save in course); without network or if it fails, it says so. Something not
+  // uploaded stays in this iPhone (its queue survives a reload, in «sin subir»): the row says so first, and a second tap reloads
+  const AJ_VER = { mirando: 'Mirando…', ultima: 'Tienes la última.', sinred: 'Sin conexión: no se pudo mirar.', fallo: 'No se pudo mirar: inténtalo otra vez.', recargando: 'Recargando…' };
+  function ajBuscarDe() {
+    const q = sinSubirN();
+    if (AJ.ver === 'nueva') AJ.q = q;
+    if (AJ.ver === 'nueva') return { t: 'Recargar', nota: 'Hay una versión nueva.' + (q ? ` ${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.` : '') };
+    return { t: 'Buscar versión nueva', nota: AJ_VER[AJ.ver] || '' };
+  }
+  const ajBuscar = () => { const b = ajBuscarDe(); return ajFila('buscar', b.t, '', { act: 'data-a="ajbuscar"', nota: b.nota, cls: 'mv-aj-acc', sinChev: true }); };
+  function ajBuscarPintar(sinULT) {   // in its place: its focus and its live note stay
+    const f = raiz.querySelector('[data-aj="buscar"]'); if (!f) return;
+    const b = ajBuscarDe(), t = f.querySelector('.mv-aj-t'), n = f.querySelector('.por');
+    if (t.textContent !== b.t) t.textContent = b.t;
+    if (n.textContent !== b.nota) n.textContent = b.nota;
+    if (!sinULT) ajULT();   // no aria-busy: on the live note's ancestor VoiceOver could skip «Mirando…» (2.ª ronda, 8)
+  }
+  C.recargar = () => { try { location.reload(); } catch (e) { /* */ } };   // its own name: the battery watches it
+  C.ajTope = 10000;   // how long «Buscar versión nueva» waits for movil.html (the battery shortens it)
+  // only on «Ajustes», in the same visit and with nothing in use (a sheet, a field); after a save in course: if it left something
+  // not uploaded, it says so first, unless the tap was «Recargar», once it said it
+  const ajTrasGuardar = async () => { for (let i = 0; RUN && i < 20; i++) await RUN.catch(() => null); };   // every save in course, one after another
+  async function ajRecargar(dicho) {
+    const yo = ++AJ.n, q0 = AJ.q || 0; AJ.ver = 'recargando'; ajBuscarPintar();
+    await ajTrasGuardar();
+    if (yo !== AJ.n || RUTA.p !== 'ajustes') return;
+    if (dicho && sinSubirN() > q0) dicho = false;   // more not uploaded than it said (a save that failed meanwhile): say it again
+    const a = D.activeElement, ocupado = !!capas.querySelector('.hoja.on') || !!(a && raiz.contains(a) && esCampo(a));   // a sheet open or a field in use
+    if (ocupado || (!dicho && sinSubirN())) { AJ.ver = 'nueva'; return ajBuscarPintar(); }
+    C.recargar();
+  }
+  C.ajbuscar = async () => {
+    if (AJ.ver === 'mirando' || AJ.ver === 'recargando') return;
+    if (AJ.ver === 'nueva') return ajRecargar(true);   // the second tap, once it said a new one is there (and what stays)
+    if (sinRed()) { AJ.ver = 'sinred'; return ajBuscarPintar(); }
+    const yo = ++AJ.n; AJ.ver = 'mirando'; ajBuscarPintar();
+    let v = null; const ac = W.AbortController ? new W.AbortController() : null, tope = ac ? W.setTimeout(() => ac.abort(), C.ajTope) : 0;   // never «Mirando…» for ever (LaLiga)
+    try { const r = await W.fetch('movil.html', ac ? { cache: 'no-store', signal: ac.signal } : { cache: 'no-store' }); const m = r.ok && /mesa\.js\?v=([\d.]+)/.exec(await r.text()); v = m ? m[1] : null; } catch (e) { v = null; } finally { if (tope) W.clearTimeout(tope); }
+    if (yo !== AJ.n || RUTA.p !== 'ajustes') return;   // it left the page, or came back: what it found is no longer asked (revisión, 1)
+    if (!v) { AJ.ver = sinRed() ? 'sinred' : 'fallo'; return ajBuscarPintar(); }
+    if (v === M.version) { AJ.ver = 'ultima'; return ajBuscarPintar(); }
+    AJ.ver = 'nueva';
+    if (sinSubirN()) return ajBuscarPintar();
+    return ajRecargar(false);
+  };
+  // «Cerrar sesión» (D-521): asks first and uses the way out that already exists (M.entrada.salir): it closes this iPhone's
+  // session and forgets its saved entry; the Mesa's copy and the queue stay (with something not uploaded, the question says so)
+  C.ajsalir = () => {
+    if (AJ.saliendo) return;
+    if (sinRed()) {
+      const h0 = hoja(`<h2 class="mv-conf-t">Sin conexión</h2><p class="ex mv-conf-x">Para cerrar la sesión hace falta red: así se cierra también en el servidor.</p><div class="botones mv-conf"><button type="button" class="btn sua" data-a2="no">Entendido</button></div>`, { etiqueta: 'Sin conexión' });
+      h0.addEventListener('click', e => { if (e.target.closest('[data-a2]') && h0.isConnected) cerrarHojas(); });
+      return;
+    }
+    const q = sinSubirN();
+    const h = hoja(`<h2 class="mv-conf-t">¿Cerrar sesión en este iPhone?</h2>${q ? `<p class="ex mv-conf-x">${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.</p>` : ''}<div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Cerrar sesión</button><button type="button" class="btn sua" data-a2="no">Ahora no</button></div>`, { etiqueta: '¿Cerrar sesión en este iPhone?' });
+    h.addEventListener('click', e => {
+      const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
+      if (b.dataset.a2 === 'no') return cerrarHojas();
+      cerrarHojas(true);
+      const u = ajCuenta(); AJ.saliendo = (u && u.email) || ' ';   // the address it leaves with: the group stays while it goes
+      const t = raiz.querySelector('#contenido h1'); if (t) t.focus({ preventScroll: true });
+      const f = raiz.querySelector('[data-aj="salir"]'); if (f) f.outerHTML = ajSalirHTML();
+      ajULT();
+      (async () => { try { await ajTrasGuardar(); if (M.entrada && M.entrada.salir) await M.entrada.salir(); } catch (e) { /* the entry screen says it */ } finally { AJ.saliendo = false; } })();
+    });
+  };
+  const ajSalirHTML = () => AJ.saliendo ? `<button type="button" class="campo mv-aj-f mv-aj-salir" data-aj="salir" disabled><span class="v"><span class="mv-aj-t">Cerrando sesión…</span></span></button>` : `<button type="button" class="campo mv-aj-f mv-aj-salir" data-a="ajsalir" data-aj="salir"><span class="v"><span class="mv-aj-t">Cerrar sesión</span></span></button>`;
+  C.pantAjustes = () => {
+    const lista = h => `<div class="lista mv-aj-l">${h}</div>`, u = ajCuenta();
+    let html = top({ atras: 'Hoy', destino: 'hoy', sinChip: true }) + `<main class="main sin-tabs mv-aj" id="contenido"><div class="titulo"><h1 tabindex="-1" data-aj="titulo">Ajustes</h1><p>Solo en este iPhone, salvo los avisos</p></div>`;
+    html += lista(ajFila('tema', 'Apariencia', ajTema(), { act: 'data-a="tema" aria-haspopup="dialog"' })
+      + (hayAv() ? ajFila('avisos', 'Avisos', ajAvTxt(), { act: 'data-ir="avisos"' }) : ''));
+    html += lista('<span data-aj-slot data-sig="" hidden></span>' + ajFila('version', 'Versión', 'Mesa ' + M.version) + ajBuscar());
+    if (u || AJ.saliendo) html += lista(ajFila('cuenta', 'Cuenta', u ? u.email : AJ.saliendo.trim()) + ajSalirHTML());
     return html + '</main>';
   };
   // cada casilla es su operación: lo visto, lo guardado (el núcleo lo compara: cambiado en el Mac, un choque)

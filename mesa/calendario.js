@@ -262,10 +262,12 @@
       : cont ? `<div class="calhead"><b class="ctit">Calendario</b>${nav}</div>`   // its own column, never folded (D-290)
       : `<div class="calhead"><button type="button" class="cfold" data-cal="fold" aria-expanded="${!fo}" title="${fo ? 'Abrir el calendario' : 'Plegar el calendario'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><b>Calendario</b></button>${vh}${nav}</div>`;
     const panelEl = sec.querySelector(':scope > .vcp-panel'), mismo = panel && panelEl && panelEl.dataset.t === panel.id && panelEl._h === panel.html, pTop = mismo ? panelEl.scrollTop : 0;
+    // the month's total keeps its line and the weeks take the rest (D-516): before, the space left over (the tray folded) went also
+    // to the total's row, a band under it; a board of «Solo contenido» has no total and no row for it (in the vista cliente, neither)
     sec.hidden = false; sec._h = null;
     sec.classList.toggle('fold', fo2 && !cont); sec.classList.toggle('vctabs', conTabs); sec.classList.toggle('cont', cont);
     sec.innerHTML = cab + (panel ? `<div class="vcp-panel" id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-${esc(panel.id)}" data-t="${esc(panel.id)}" tabindex="0"></div>`
-      : `${leg}<div class="calbody"${conTabs ? ' id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-cal"' : ''}><div class="cgrid" style="grid-template-rows:24px repeat(${rows},minmax(58px,auto))${client ? '' : ' auto'}">${body}</div></div>`);
+      : `${leg}<div class="calbody"${conTabs ? ' id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-cal"' : ''}><div class="cgrid" style="grid-template-rows:24px repeat(${rows},minmax(58px,auto))${client || cont ? '' : ' min-content'}">${body}</div></div>`);
     if (panel) { const ph = sec.querySelector(':scope > .vcp-panel'); if (mismo) { ph.replaceWith(panelEl); if (pTop) panelEl.scrollTop = pTop; } else { ph.innerHTML = panel.html; ph._h = panel.html; } }   // the same panel stays as it is: nothing jumps
     vcLado(X, root, vc.lado);
     const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top;

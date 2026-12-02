@@ -34079,6 +34079,37 @@
     } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); }
   });
 
+  // ---- ajustes-482 · lote 1 ----
+  // el calendario del tablero llena el alto con la bandeja plegada (D-516); Planos y Vídeos: abrir en la primera con algo,
+  // ordenar las pestañas y subir y bajar sus elementos (D-517 a D-519)
+  const jaFilas = g => W.getComputedStyle(g).gridTemplateRows.split(' ').map(x => Math.round(parseFloat(x)));
+  prueba('JA1', 'Con la bandeja plegada el calendario llena el alto: las semanas se reparten lo que sobra y «Total de <mes>» mide su línea, pegado abajo, sin franja vacía (D-516)', async () => {
+    await columna(async ({ tray }) => {
+      tray.querySelector('.trayhead > .tfold').click(); await espera(750);
+      const cal = q('.main .side > .cal'), g = cal.querySelector('.cgrid'), b = cal.querySelector('.calbody'), t = g.querySelector('.ctot');
+      ok(t, 'falta «Total de <mes>»');
+      const f = jaFilas(g), ult = f[f.length - 1], tb = t.querySelector('b').getBoundingClientRect(), th = tb.bottom - t.getBoundingClientRect().top;   // the grid item stretches: its text says its line
+      ok(ult <= Math.ceil(th) + 2, `la fila del total se estira: ${ult} px para una línea de ${th.toFixed(1)} (${f.join(' ')})`);
+      ok(b.scrollHeight <= b.clientHeight + 1, `el calendario se desplaza: ${b.scrollHeight} > ${b.clientHeight}`);
+      const hueco = b.getBoundingClientRect().bottom - tb.bottom;
+      ok(hueco < 14, `queda una franja vacía bajo el total: ${hueco.toFixed(1)} px`);
+      const sem = f.slice(1, -1); ok(sem.every(x => x > 58), 'las semanas no se reparten el alto: ' + f.join(' '));
+    });
+  });
+  prueba('JA2', 'Con un día cargado y la bandeja abierta, las semanas y el desplazamiento del calendario son los de antes: la cargada crece, las demás a su mínimo (no todas a la más alta), y el total mide su línea (D-516; vigila)', async () => {
+    await columna(async () => {
+      await tablero([pub(1, 'Foto', 5), pub(2, 'Carrusel', 5), pub(3, 'Reel', 5), pub(4, 'Foto', 5), pub(5, 'Carrusel', 5), pub(6, 'Reel', 12)]);
+      await espera(300);
+      const g = await hasta(() => { const c = q('.main .side > .cal'), x = c && !c.hidden && c.querySelector('.cgrid'); return x && x.querySelector('.cday[data-day$="-05"] .cchip:nth-of-type(5), .cday[data-day$="-05"] > :nth-child(6)') && x; }, 3000, 'el calendario con el día cargado');
+      const b = g.closest('.calbody'), hoy = [jaFilas(g), b.scrollHeight];
+      ok(b.scrollHeight > b.clientHeight + 20, `el mes cabe: la prueba no mide nada (${b.scrollHeight} / ${b.clientHeight} · ${jaFilas(g).join(' ')})`);
+      const st = g.style.gridTemplateRows; g.style.gridTemplateRows = st.replace(/\s\S+$/, ' auto'); void g.offsetHeight;
+      const antes = [jaFilas(g), b.scrollHeight]; g.style.gridTemplateRows = st;
+      igual(hoy, antes, 'las filas o el desplazamiento cambian con el día cargado');
+      const sem = hoy[0].slice(1, -1); ok(Math.max(...sem) > 100 && sem.filter(x => x === 58).length >= 3, 'todas las semanas van a la más alta: ' + sem.join(' '));
+    });
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

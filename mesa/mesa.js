@@ -891,6 +891,10 @@
   const tx = (store, mode, fn) => txCon(store, mode, fn, mode === 'readwrite');
   const txSinDiario = (store, mode, fn) => txCon(store, mode, fn, false);
   async function txCon(store, mode, fn, diario) {   // store: a name, or several (fn gets {name: objectStore}: one transaction for all)
+    if (mira && diario && mode === 'readwrite') {   // the belt (D-554): a window that looks writes nothing of its own, whatever asked for it (a timer, a skill, a channel)
+      const ns = [].concat(store).join(', '); CINT.n++; CINT.ult = ns;
+      const e = new Error(`Esta ventana solo mira: no se escribe (${ns}).`); e.name = 'MesaMira'; console.warn('mira:', e.message); throw e;
+    }
     if (diario && NUBE.bajando) await NUBE.bajando;   // nothing writes while the server's data comes down (D-253): it would be pisado
     if (mode === 'readwrite' && [].concat(store).includes('boards')) tablerosP = null;   // a write: the boards read for an opening go (A4)
     const d = await db();
@@ -929,6 +933,7 @@
   const BLOBS = ['files', 'tfotos', 'cfacturas'];
   function borrarBlobs(st, ids) {
     if (!ids.length) return Promise.resolve();
+    if (mira) { CINT.n++; CINT.ult = st; return Promise.reject(Object.assign(new Error(`Esta ventana solo mira: no se borra (${st}).`), { name: 'MesaMira' })); }   // the belt (D-554): with the cloud on this goes without journal
     if (!NUBE.activa) return tx(st, 'readwrite', s => ids.forEach(id => { const g = s.get(id); g.onsuccess = () => { if (!pendienteRec(g.result)) s.delete(id); }; }));
     return txSinDiario([st, DIARIO], 'readwrite', o => ids.forEach(id => { const g = o[st].get(id); g.onsuccess = () => { if (pendienteRec(g.result)) return; o[st].delete(id); o[DIARIO].delete([st, id]); }; }));
   }
@@ -3348,7 +3353,7 @@
   let swept = false;
   async function sweepDesigns(force) {
     const busy = () => (M.diseno && M.diseno.aplicando && M.diseno.aplicando()) || (M.libre && M.libre.aplicando && M.libre.aplicando());
-    if ((swept && !force) || busy() || !limpiezasOk()) return 0;   // with the cloud, only once everything came down (D-256)
+    if ((swept && !force) || busy() || !limpiezasOk() || mira) return 0;   // with the cloud, only once everything came down (D-256); never from «mira» (D-554)
     swept = true;
     const ids = [];
     await tx('files', 'readonly', st => { const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; if (c.value && c.value.design) ids.push(String(c.key)); c.continue(); }; });
@@ -3367,7 +3372,7 @@
   // once all of the server's data came down in this session; never with a download cut short (D-256)
   const limpiezasOk = () => (!NUBE.activa && lsGet('mesa-nube') !== '1') || NUBE.alDia;   // activated here but nube.js didn't load: neither
   async function delSweep() {
-    if (importing || !limpiezasOk()) return;   // a photo on its way to the tray is on the list until it gets there
+    if (importing || !limpiezasOk() || mira) return;   // a photo on its way to the tray is on the list until it gets there; never from «mira» (D-554)
     const l = delList(); if (!l.length) return;
     const keep = histRefs(), go = l.filter(id => !keep.has(id));
     if (!go.length) return;

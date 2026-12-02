@@ -7,7 +7,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.8';   // 1.8: right click anywhere in the mesa's tray; a tab gives its folder's menu without «Abrir» (D-399). 1.7: «Descargar N fotos» at the top of the mesa's tray menu, on what is chosen (D-281). 1.6: a photo over the mesa's limit (200 MB) is skipped and counted, nothing of it written (D-279). 1.5: «Pegar» on only when it would paste something (D-201). 1.4: «Nueva carpeta…» and «Subir carpeta…» in the mesa tray's right-click menu; no «Cancelar» (D-155, D-158)
+  const VERSION = '1.9';   // 1.9: the same photo exported again is compared by eye before it goes up: the same one doesn't go up, another retouch takes the place of the old one if nothing uses it, another photo goes up (D-528 to D-531). 1.8: right click anywhere in the mesa's tray; a tab gives its folder's menu without «Abrir» (D-399). 1.7: «Descargar N fotos» at the top of the mesa's tray menu, on what is chosen (D-281). 1.6: a photo over the mesa's limit (200 MB) is skipped and counted, nothing of it written (D-279). 1.5: «Pegar» on only when it would paste something (D-201). 1.4: «Nueva carpeta…» and «Subir carpeta…» in the mesa tray's right-click menu; no «Cancelar» (D-155, D-158)
   const AVISO_DESDE = 20;                      // loose photos: fewer than this go in as always, without a warning
   const SISTEMA = /^(\.|__MACOSX$|Thumbs\.db$|desktop\.ini$)/i;   // .DS_Store, ._foto.jpg (the disk is exFAT), the system's folders
   const POR_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -15,6 +15,7 @@
   const ext = n => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
   const margen = () => (M.cfg && M.cfg.margenSubida != null ? M.cfg.margenSubida : I().MARGEN_SUBIDA);
   let enMarcha = null, pendiente = null;       // the upload under way ({cancelar}), what the warning is asking about
+  let comparando = null;                       // the comparison under way ({cancelar}, D-528)
 
   // ---------- reading what was dropped or chosen: [{path: ['Sesión', 'Sub'], file}] ----------
   const archivoDe = en => new Promise((res, rej) => en.file(res, rej));
@@ -41,7 +42,7 @@
       if (SISTEMA.test(n)) { sistema++; continue; }
       const type = I().OK_TYPES.includes(f.type) ? f.type : !f.type ? POR_EXT[ext(n)] : null;
       if (!type || !f.size) { const k = f.size ? (ext(n) ? '.' + ext(n).toUpperCase() : 'sin extensión') : 'vacíos'; otros.set(k, (otros.get(k) || 0) + 1); continue; }
-      fotos.push({ path: it.path, file: f.type ? f : new File([f], n, { type, lastModified: f.lastModified }), type });
+      fotos.push({ path: it.path, file: f.type ? f : new File([f], n, { type, lastModified: f.lastModified }), type, orig: f });
     }
     const cmp = (a, b) => a.localeCompare(b, 'es', { numeric: true });
     fotos.sort((a, b) => cmp(a.path.join('/'), b.path.join('/')) || cmp(a.file.name, b.file.name));
@@ -56,29 +57,178 @@
   };
   const carpetasDe = fotos => { const r = new Set(); fotos.forEach(x => x.path.forEach((_, i) => r.add(x.path.slice(0, i + 1).join('\u0000')))); return [...r].sort((a, b) => a.split('\u0000').length - b.split('\u0000').length); };
 
+  // ---------- the same photo, exported again (D-528) ----------
+  // A photo with the name of one of this client's that is already here and another weight is compared with it by eye, small: the
+  // new one from its own whole decoding (the one its thumbnail needs, kept for the upload), the one here from its thumbnail. They
+  // must measure the same in pixels; then the drawing, in grey with its light and contrast evened out (ranks: it stands a
+  // retouch), and the colour. The same drawing and colour (only its metadata or its compression changed): «igual», it doesn't go
+  // up. The same drawing, another light or colour: «retoque». Another drawing: another photo (the camera repeats its counter).
+  // Measured with real photos (02/12/2026): recompressed, drawing 1.000 and colour 0.3; retouched, drawing 0.96 or more and colour
+  // 4 to 18; moved 1 % or zoomed 3 %, drawing 0.72 or less; another photo, about 0. Never between clients (fotosPorNombre).
+  const N = 64, DIBUJO = 0.9, RANGOS = 0.035, COLOR = 1.5, BLOQUE = 3, A_LA_VEZ = 2;
+  async function muestra(blob) {               // its RGBA at N × N, halving (the same in every browser: no reduced decoding)
+    const bm = await createImageBitmap(blob);
+    let c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
+    while (c.width > N * 2 || c.height > N * 2) {
+      const d = document.createElement('canvas'); d.width = Math.max(N, Math.round(c.width / 2)); d.height = Math.max(N, Math.round(c.height / 2));
+      const x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, d.width, d.height); c.width = c.height = 1; c = d;
+    }
+    const d = document.createElement('canvas'); d.width = d.height = N; const x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, N, N);
+    return x.getImageData(0, 0, N, N).data;
+  }
+  function comparar(pa, pb) {                  // 'igual' | 'retoque' | 'otra', and its figures
+    const gris = p => { const y = new Float32Array(N * N); for (let i = 0; i < N * N; i++) y[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2]; return y; };
+    const rangos = y => {                      // each pixel's place among the others, 0 to 1 (ties share it): any curve of light gives the same
+      const o = [...y.keys()].sort((a, b) => y[a] - y[b]), r = new Float32Array(y.length);
+      for (let i = 0; i < o.length;) { let j = i; while (j + 1 < o.length && y[o[j + 1]] === y[o[i]]) j++; const v = (i + j) / 2 / (o.length - 1); for (let k = i; k <= j; k++) r[o[k]] = v; i = j + 1; }
+      return r;
+    };
+    const grad = y => { const g = new Float32Array(2 * (N - 1) * (N - 1)); let k = 0; for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) { g[k++] = y[r * N + c + 1] - y[r * N + c]; g[k++] = y[(r + 1) * N + c] - y[r * N + c]; } return g; };
+    const norm = v => { let m = 0; v.forEach(x => { m += x; }); m /= v.length; let s = 0; v.forEach(x => { s += (x - m) ** 2; }); s = Math.sqrt(s / v.length) || 1; return v.map(x => (x - m) / s); };
+    const ra = rangos(gris(pa)), rb = rangos(gris(pb)), ga = norm(grad(ra)), gb = norm(grad(rb));
+    let dib = 0, ran = 0, col = 0, peor = 0;
+    for (let i = 0; i < ga.length; i++) dib += ga[i] * gb[i];
+    dib /= ga.length;
+    for (let i = 0; i < ra.length; i++) ran += Math.abs(ra[i] - rb[i]);
+    ran /= ra.length;
+    const dif = i => (Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2])) / 3;
+    for (let i = 0; i < pa.length; i += 4) col += dif(i);
+    col /= N * N;
+    for (let by = 0; by < N; by += 8) for (let bx = 0; bx < N; bx += 8) { let t = 0; for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) t += dif((y * N + x) * 4); peor = Math.max(peor, t / 64); }
+    const t = dib < DIBUJO || ran > RANGOS ? 'otra' : col < COLOR && peor < BLOQUE ? 'igual' : 'retoque';
+    return { t, dib, ran, col, peor };
+  }
+  async function mini(blob) {                  // a small picture for the warning, inside the page (nothing to let go of later)
+    try {
+      const bm = await createImageBitmap(blob), k = 112 / Math.max(bm.width, bm.height), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+      return c.toDataURL('image/jpeg', 0.82);
+    } catch (e) { return ''; }
+  }
+  // fotos [{path, file, type}] -> {por: Map(item -> {t: 'ya' | 'igual' | 'retoque' | 'sinBajar' | 'nueva', id | item, sustituye,
+  // uso, ant, nueva}), pre: Map(item -> {w, h, thumb}), hay, nRet, cancelada}. A name repeated in this upload: compared with the
+  // first, as if it were here already (item). Only the candidates are decoded, two at a time; past a second, a bar with «Cancelar».
+  async function analizar(fotos) {
+    const idx = await I().indiceFotos(), nom = await I().fotosPorNombre(), por = new Map(), pre = new Map(), antes = new Map(), mira = [];
+    for (const it of fotos) {
+      const n = it.file.name;
+      if (idx.has(n + '|' + it.file.size)) { por.set(it, { t: 'ya', id: idx.get(n + '|' + it.file.size) }); continue; }
+      const prev = antes.get(n) || [];
+      if ((nom.get(n) || []).length || prev.length) mira.push({ it, ids: nom.get(n) || [], prev: prev.slice() }); else por.set(it, { t: 'nueva' });
+      antes.set(n, [...prev, it]);
+    }
+    if (!mira.length) return { por, pre, hay: false, nRet: 0 };
+    const yo = comparando = { cancelar: false }, t0 = Date.now(), decod = [...new Set(mira.flatMap(m => [m.it, ...m.prev]))];
+    let i = 0, hechas = 0, ahora = decod[0].file.name;
+    const pinta = () => { if (comparando === yo && Date.now() - t0 >= 1000) barra(`Comparando ${num(Math.min(hechas + 1, decod.length))} de ${num(decod.length)} · ${ahora}`, hechas / decod.length); };
+    const tic = setTimeout(pinta, 1000);       // past a second, the bar with «Cancelar», also while a big one decodes
+    try {
+      const uno = async it => {
+        ahora = it.file.name;
+        try { pre.set(it, await I().makeThumb(it.file)); } catch (e) { /* a damaged one goes up as always and fails there */ }
+        hechas++; pinta();
+      };
+      await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, decod.length) }, async () => { while (i < decod.length && !yo.cancelar) await uno(decod[i++]); }));
+      const parada = () => yo.cancelar && { por, pre, cancelada: true };
+      if (yo.cancelar) return parada();
+      const info = new Map(), mu = new Map();   // the ones here (one per name and weight: a copy is the same photo), their samples
+      for (const id of new Set(mira.flatMap(m => m.ids))) { const x = await I().fotoParaComparar(id); if (x) info.set(id, x); }
+      const muestraDe = async (k, blob) => { if (!mu.has(k)) mu.set(k, await muestra(blob).catch(() => null)); return mu.get(k); };
+      const vaComoNueva = q => { const r = por.get(q); return !!r && (r.t === 'nueva' || r.t === 'sinBajar' || (r.t === 'retoque' && r.sustituye)); };
+      for (const { it, ids, prev } of mira) {
+        const p = pre.get(it); if (!p) { por.set(it, { t: 'nueva' }); continue; }
+        const mi = await muestraDe(it, p.thumb); if (!mi) { por.set(it, { t: 'nueva' }); continue; }
+        const grupos = new Map();              // name|size -> its ids, the one in the tray first
+        ids.forEach(id => { const x = info.get(id); if (!x) return; const k = x.name + '|' + x.size; grupos.set(k, [...(grupos.get(k) || []), x].sort((a, b) => b.enBandeja - a.enBandeja)); });
+        let igual = null, pend = false; const ret = [];
+        for (const [k, l] of grupos) {
+          const x = l[0];
+          if (l.some(y => y.pendiente)) { pend = true; continue; }   // not arrived here (D-256): not compared
+          if (x.w !== p.w || x.h !== p.h) continue;
+          const v = comparar(mi, await muestraDe(k, x.thumb) || new Uint8ClampedArray(N * N * 4));
+          if (v.t === 'igual') { igual = { id: x.id }; break; }
+          if (v.t === 'retoque') ret.push({ id: x.id, thumb: x.thumb });
+        }
+        if (!igual) for (const q of prev) {
+          const pq = pre.get(q); if (!vaComoNueva(q) || !pq || pq.w !== p.w || pq.h !== p.h) continue;
+          const v = comparar(mi, await muestraDe(q, pq.thumb) || new Uint8ClampedArray(N * N * 4));
+          if (v.t === 'igual') { igual = { item: q }; break; }
+          if (v.t === 'retoque') ret.push({ item: q, thumb: pq.thumb });
+        }
+        if (igual) por.set(it, { t: 'igual', ...igual });
+        else if (ret.length === 1 && !pend) por.set(it, { t: 'retoque', id: ret[0].id, item: ret[0].item, ant: ret[0].thumb });
+        else por.set(it, { t: pend ? 'sinBajar' : 'nueva' });
+      }
+      if (yo.cancelar) return parada();
+      const rets = [...por.entries()].filter(([, r]) => r.t === 'retoque');
+      const us = rets.some(([, r]) => r.id) ? await I().fotosUsadas(rets.filter(([, r]) => r.id).map(([, r]) => r.id)) : new Map();
+      for (const [it, r] of rets) {
+        if (r.item) r.sustituye = true;      // the first of this upload: new, nothing uses it
+        else if (!us) r.uso = 'nose';          // it can't be known: the old one stays (D-530)
+        else if (us.has(r.id)) r.uso = us.get(r.id); else r.sustituye = true;
+      }
+      for (const [it, r] of rets.slice(0, 6)) { r.vAnt = await mini(r.ant); r.vNueva = await mini(pre.get(it).thumb); }
+      for (const [, r] of rets) delete r.ant;
+      if (yo.cancelar) return parada();
+      const hay = [...por.values()].some(r => r.t === 'igual' || r.t === 'retoque');
+      return { por, pre, hay, nRet: rets.length };
+    } finally { clearTimeout(tic); if (comparando === yo) comparando = null; barra(null); }
+  }
+
   // ---------- the warning ----------
+  // ctx: {titulo, a: where they go, carpetas, espacio: {libre, m, persistida}, saltados}. With the same photo exported again (D-529):
+  // how many are new, how many are here already (the same ones and the ones exported again, in one line), each «otro retoque»
+  // with its two pictures and what happens to it, and «Subir N» with «Subir las N igualmente», as today. Without, as today.
+  function textoAviso(fotos, plan, ctx) {
+    const pes = I().pesoTxt, esc = I().esc, l = t => fotos.filter(it => (plan.por.get(it) || { t: 'nueva' }).t === t || (t === 'nueva' && (plan.por.get(it) || {}).t === 'sinBajar'));
+    const nuevas = l('nueva'), ya = l('ya'), iguales = l('igual'), rets = l('retoque'), sinBajar = fotos.filter(it => (plan.por.get(it) || {}).t === 'sinBajar');
+    const sust = rets.filter(it => plan.por.get(it).sustituye), bNuevas = nuevas.reduce((n, x) => n + x.file.size, 0), bytes = bNuevas + sust.reduce((n, x) => n + x.file.size, 0);
+    const nYa = ya.length + iguales.length, sube = nuevas.length + sust.length, donde = `${ctx.carpetas ? ` en ${num(ctx.carpetas)} ${ctx.carpetas === 1 ? 'carpeta' : 'carpetas'}` : ''}, a ${ctx.a}`;
+    let h = plan.hay
+      ? `<p><b>${nuevas.length ? `${num(nuevas.length)} ${nuevas.length === 1 ? 'foto nueva' : 'fotos nuevas'} · ${pes(bNuevas)}` : 'Ninguna foto nueva'}</b>${donde}.</p>`
+      : `<p><b>${num(fotos.length)} ${fotos.length === 1 ? 'foto' : 'fotos'} · ${pes(bNuevas)}</b>${donde}.</p>`;
+    if (nYa && !iguales.length) h += `<p>${nYa === 1 ? 'Una ya está' : `${num(nYa)} ya están`} en la Mesa: se usa el mismo archivo y no ocupan más.</p>`;
+    else if (nYa) h += `<p>${nYa === 1 ? 'Una ya está' : `${num(nYa)} ya están`} en la Mesa${iguales.length === nYa ? `: la misma foto, vuelta a exportar. No se ${nYa === 1 ? 'sube' : 'suben'}` : `, ${num(iguales.length)} ${iguales.length === 1 ? 'vuelta' : 'vueltas'} a exportar. No se suben`}.</p>`;
+    if (rets.length) {
+      const fila = it => {
+        const r = plan.por.get(it), que = r.sustituye ? 'La nueva sustituye a la anterior, que no se usa.' : r.uso === 'nose' ? 'Se queda la anterior: no se pudo comprobar si se usa.' : `Se queda la anterior, que ${esc(r.uso)}; la nueva no se sube.`;
+        const fotoDe = (u, alt) => (u ? `<img src="${u}" alt="${alt}">` : `<i class="cp-sin" aria-hidden="true"></i>`);
+        return `<li><span class="cp-par">${fotoDe(r.vAnt, 'La de la Mesa')}<svg class="cp-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>${fotoDe(r.vNueva, 'La nueva')}</span><span class="cp-rt"><b>${esc(it.file.name)}</b><span>${que}</span></span></li>`;
+      };
+      h += `<p>${rets.length === 1 ? 'Una tiene' : `${num(rets.length)} tienen`} otro retoque${sust.length ? `; ${sust.length === 1 ? 'la anterior que se sustituye no vuelve' : 'las anteriores que se sustituyen no vuelven'}` : ''}.</p>`
+        + `<ul class="cp-ret">${rets.slice(0, 6).map(fila).join('')}</ul>${rets.length > 6 ? `<p class="cp-mas">y ${num(rets.length - 6)} más</p>` : ''}`;
+    }
+    if (sinBajar.length) h += `<p>${sinBajar.length === 1 ? 'Una no se puede comparar' : `${num(sinBajar.length)} no se pueden comparar`}: la de la Mesa aún no ha llegado a este ordenador. Se ${sinBajar.length === 1 ? 'sube' : 'suben'} como ${sinBajar.length === 1 ? 'nueva' : 'nuevas'}.</p>`;
+    const e = ctx.espacio;
+    if (e) h += (e.libre != null ? `<p>Quedan ${pes(e.libre)} libres para la Mesa, según el navegador.</p>` : '')
+      + (e.libre != null && bytes > e.libre - e.m ? `<p><b>No cabe todo:</b> la subida se para cuando queden ${pes(e.m)} libres, y lo subido se queda en su carpeta.</p>` : '')
+      + (e.persistida ? '' : '<p>El navegador no garantiza conservar estas fotos si el disco se llena: deja espacio libre y guarda los originales en el disco.</p>');
+    if (ctx.saltados) h += `<p>${esc(ctx.saltados)}.</p>`;
+    const todas = plan.hay ? `<button type="button" class="lnk" data-act="cp-todas">Subir las ${num(fotos.length)} igualmente</button>` : '';
+    return h + `<div class="form"><div class="row">${todas}<button type="button" class="btn" data-act="cp-ir">${plan.hay && sube ? `Subir ${num(sube)}` : 'Subir'}</button></div></div>`;   // no «Cancelar»: the × (D-155)
+  }
+  function mostrar(fotos, plan, ctx) {
+    I().showDialog('subircarpeta', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${ctx.titulo}</h3>` + textoAviso(fotos, plan, ctx));
+    const x = I().root().querySelector('.detail .card > .x'); if (x) x.focus();   // the safe one (it was on the page): Enter closes
+  }
+  const sinPlan = (fotos, idx) => ({ por: new Map(fotos.map(it => [it, { t: idx.has(it.file.name + '|' + it.file.size) ? 'ya' : 'nueva' }])), pre: new Map(), hay: false, nRet: 0 });
   async function preparar(items, destino, fallan = 0) {
     const c = clasificar(items), { fotos } = c;
     barra(null);
     if (!fotos.length) { I().toast(`No hay fotos que subir.${textoSaltados(c, fallan) ? ' ' + textoSaltados(c, fallan) + '.' : ''}`, { ms: 8000 }); return null; }
-    const idx = await I().indiceFotos(), ya = fotos.filter(x => idx.has(x.file.name + '|' + x.file.size));
-    const bytes = fotos.reduce((n, x) => n + (idx.has(x.file.name + '|' + x.file.size) ? 0 : x.file.size), 0), carpetas = carpetasDe(fotos), e = await M.espacio();
-    const libre = e.cupo != null ? Math.max(0, e.cupo - (e.usado || 0)) : null, m = margen(), pes = I().pesoTxt, esc = I().esc;
+    let plan = null;
+    try { plan = await analizar(fotos); } catch (e) { plan = null; }   // it can't compare: as before
+    if (plan && plan.cancelada) { I().toast('Subida cancelada: no se ha subido nada.'); return null; }
+    if (!plan) plan = sinPlan(fotos, await I().indiceFotos());
+    const carpetas = carpetasDe(fotos), e = await M.espacio(), esc = I().esc;
     const top = [...new Set(fotos.filter(x => x.path.length).map(x => x.path[0]))], dest = destino && (I().S.carpetas.find(x => x.id === destino) || {}).name;
     const titulo = top.length === 1 ? `Subir «${esc(top[0])}»` : top.length > 1 ? `Subir ${num(top.length)} carpetas` : `Subir ${num(fotos.length)} fotos`;
-    pendiente = { c, destino, fallan };
-    I().showDialog('subircarpeta', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${titulo}</h3>`
-      + `<p><b>${num(fotos.length)} ${fotos.length === 1 ? 'foto' : 'fotos'} · ${pes(bytes)}</b>${carpetas.length ? ` en ${num(carpetas.length)} ${carpetas.length === 1 ? 'carpeta' : 'carpetas'}` : ''}, a ${dest ? `«${esc(dest)}»` : 'la bandeja'}.</p>`
-      + (ya.length ? `<p>${ya.length === 1 ? 'Una ya está' : `${num(ya.length)} ya están`} en la Mesa: se usa el mismo archivo y no ocupan más.</p>` : '')
-      + (libre != null ? `<p>Quedan ${pes(libre)} libres para la Mesa, según el navegador.</p>` : '')
-      + (libre != null && bytes > libre - m ? `<p><b>No cabe todo:</b> la subida se para cuando queden ${pes(m)} libres, y lo subido se queda en su carpeta.</p>` : '')
-      + (e.persistida ? '' : '<p>El navegador no garantiza conservar estas fotos si el disco se llena: deja espacio libre y guarda los originales en el disco.</p>')
-      + (textoSaltados(c, fallan) ? `<p>${esc(textoSaltados(c, fallan))}.</p>` : '')
-      + '<div class="form"><div class="row"><button type="button" class="btn" data-act="cp-ir">Subir</button></div></div>');   // no «Cancelar»: the × (D-155)
-    const x = I().root().querySelector('.detail .card > .x'); if (x) x.focus();   // the safe one (it was on the page): Enter closes
+    mostrar(fotos, plan, { titulo, a: dest ? `«${esc(dest)}»` : 'la bandeja', carpetas: carpetas.length, saltados: textoSaltados(c, fallan),
+      espacio: { libre: e.cupo != null ? Math.max(0, e.cupo - (e.usado || 0)) : null, m: margen(), persistida: e.persistida } });
+    pendiente = { c, destino, fallan, plan };   // after the window: opening it closes what was asked before
     return pendiente;
   }
-
   // ---------- the upload ----------
   function barra(txt, frac) {
     const root = I().root && I().root(), tray = root && root.querySelector('.tray');
@@ -91,17 +241,17 @@
       tray.querySelector('.trayhead').after(b);
     }
     b.querySelector('.cptx').textContent = txt;
-    b.querySelector('.btn2').hidden = !enMarcha;
+    b.querySelector('.btn2').hidden = !(enMarcha || comparando);
     b.querySelector('.cpbar').hidden = frac == null;
     if (frac != null) b.querySelector('i').style.width = `${Math.round(frac * 1000) / 10}%`;
   }
   const pintar = () => { I().renderTray(); if (M.libre && M.libre.bandeja) M.libre.bandeja(); };
-  async function subirYa({ c, destino, fallan = 0 }) {
+  async function subirYa({ c, destino, fallan = 0, plan = null }) {
     if (enMarcha) { I().toast('Ya hay una subida en marcha.'); return null; }
     const sb = await I().empezarSubida();
     if (!sb) { I().toast('Ahora no se puede subir: abre un mes o espera a que termine lo que está en marcha.'); return null; }
-    const yo = enMarcha = { cancelar: false }, ids = new Map(), creadas = [], { fotos } = c;
-    const r = { total: fotos.length, subidas: 0, yaEstaban: 0, danadas: 0, grandes: 0, bytes: 0, parada: null, saltados: textoSaltados(c, fallan), carpetas: 0 };
+    const yo = enMarcha = { cancelar: false }, ids = new Map(), creadas = [], { fotos } = c, idDe = new Map();   // idDe: each photo's file, as it goes in (D-528)
+    const r = { total: fotos.length, subidas: 0, yaEstaban: 0, sustituidas: 0, danadas: 0, grandes: 0, bytes: 0, parada: null, saltados: textoSaltados(c, fallan), carpetas: 0 };
     try {
       for (const k of carpetasDe(fotos)) {     // all of them first: a sister with the same name is the same folder (D-069)
         const p = k.split('\u0000'), padre = p.length > 1 ? ids.get(p.slice(0, -1).join('\u0000')) : destino || null;
@@ -121,8 +271,13 @@
         const x = fotos[i], cid = x.path.length ? ids.get(x.path.join('\u0000')) : destino || null;
         barra(`Subiendo ${num(i + 1)} de ${num(fotos.length)} · ${x.file.name}`, i / fotos.length);
         try {
-          const h = await I().entrarFoto(sb, cid, x.file, x.type);
-          if (h.nuevo) { r.subidas++; r.bytes += h.bytes; } else r.yaEstaban++;
+          const v = plan && plan.por.get(x), o = {};
+          if (plan && plan.pre.get(x)) o.pre = plan.pre.get(x);   // decoded while comparing: not twice
+          if (v && (v.t === 'igual' || (v.t === 'retoque' && !v.sustituye))) { const id = v.id || idDe.get(v.item); if (id) sb.idx.set(x.file.name + '|' + x.file.size, id); }   // the one here, also in this folder
+          else if (v && v.t === 'retoque') { const id = v.id || idDe.get(v.item); if (id) o.sustituye = id; }   // in the old one's place (D-530)
+          const h = await I().entrarFoto(sb, cid, x.file, x.type, o);
+          idDe.set(x, h.id);
+          if (h.nuevo) { r.subidas++; r.bytes += h.bytes; if (h.sustituyo) r.sustituidas++; } else r.yaEstaban++;
         } catch (e) {
           if (e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)))) { r.parada = 'espacio'; break; }
           if (e && e.name === 'MesaLocked') { r.parada = 'pestaña'; break; }
@@ -140,7 +295,7 @@
   }
   function informar(r) {
     const pes = I().pesoTxt, esc = I().esc;
-    const hechas = [r.subidas ? `${num(r.subidas)} ${r.subidas === 1 ? 'foto subida' : 'fotos subidas'} (${pes(r.bytes)})` : '', r.yaEstaban ? `${num(r.yaEstaban)} ya ${r.yaEstaban === 1 ? 'estaba' : 'estaban'}` : '', r.danadas ? `${num(r.danadas)} no se ${r.danadas === 1 ? 'pudo leer' : 'pudieron leer'}` : '', r.grandes ? `${num(r.grandes)} de más de ${pes(I().limiteArchivo())} sin subir` : '', r.saltados].filter(Boolean).join(' · ') || 'Nada subido';
+    const hechas = [r.subidas ? `${num(r.subidas)} ${r.subidas === 1 ? 'foto subida' : 'fotos subidas'} (${pes(r.bytes)})` : '', r.sustituidas ? `${num(r.sustituidas)} ${r.sustituidas === 1 ? 'sustituye a la anterior' : 'sustituyen a las anteriores'}` : '', r.yaEstaban ? `${num(r.yaEstaban)} ya ${r.yaEstaban === 1 ? 'estaba' : 'estaban'}` : '', r.danadas ? `${num(r.danadas)} no se ${r.danadas === 1 ? 'pudo leer' : 'pudieron leer'}` : '', r.grandes ? `${num(r.grandes)} de más de ${pes(I().limiteArchivo())} sin subir` : '', r.saltados].filter(Boolean).join(' · ') || 'Nada subido';
     if (r.parada === 'espacio' || r.parada === 'error' || r.parada === 'pestaña') {
       const por = r.parada === 'espacio' ? `No queda espacio: la subida se ha parado para dejar ${pes(margen())} libres.` : r.parada === 'pestaña' ? 'La Mesa se ha abierto en otra pestaña.' : `Ha fallado: ${r.error}.`;
       I().showDialog('subidaparada', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Subida parada</h3><p>${esc(por)}</p><p>${esc(hechas)}, de ${num(r.total)}.</p><p>Lo subido se queda en su carpeta. Para seguir, vuelve a subir la misma carpeta: lo que ya está no se repite.</p>`);   // no «Entendido»: the × (D-155)
@@ -164,10 +319,34 @@
     barra(null);
     return subir(out.items, destino, { ...o, fallan: out.fallan });
   }
-  // photos without a folder: a few go in as always; many, with the warning
-  function elegidas(files, destino = null) {
-    if (files.length < AVISO_DESDE) return M.addFiles(files, null, destino ? { carpeta: destino } : undefined);
-    return subir(files.map(file => ({ path: [], file })), destino);
+  // photos without a folder: a few go in as always; many, with the warning. A few with the same photo exported again (D-529):
+  // the same ones don't go up, with a short notice that can upload them; one with another retouch, the warning.
+  async function elegidas(files, destino = null) {
+    if (files.length >= AVISO_DESDE) return subir(files.map(file => ({ path: [], file })), destino);
+    if (enMarcha || comparando) { I().toast('Ya hay una subida en marcha.'); return []; }
+    const c = clasificar(files.map(file => ({ path: [], file }))), op = o => Object.assign({}, destino ? { carpeta: destino } : {}, o);
+    let plan = null;
+    try { if (c.fotos.length && I().S) plan = await analizar(c.fotos); } catch (e) { plan = null; }
+    if (plan && plan.cancelada) return [];
+    const pre = new Map(plan ? [...plan.pre].map(([it, v]) => [it.orig, v]) : []);
+    const de = t => (plan ? c.fotos.filter(it => (plan.por.get(it) || {}).t === t) : []), iguales = de('igual'), sinBajar = de('sinBajar');
+    if (!plan || (!plan.hay && !sinBajar.length)) return M.addFiles(files, null, op({ pre }));
+    if (plan.nRet) {                           // another retouch: the warning (and the upload of folders)
+      mostrar(c.fotos, plan, { titulo: c.fotos.length === 1 ? `Subir «${I().esc(c.fotos[0].file.name)}»` : `Subir ${num(c.fotos.length)} fotos`, a: destino ? `«${I().esc((I().S.carpetas.find(x => x.id === destino) || {}).name || '')}»` : 'la bandeja' });
+      pendiente = { c, destino, fallan: 0, plan };
+      return pendiente;
+    }
+    const fuera = new Set(iguales.map(it => it.orig)), got = await M.addFiles(files.filter(f => !fuera.has(f)), null, op({ pre }));
+    if (destino && I().S) {                    // the one here goes into the folder too, as when a folder comes up
+      const sb = { client: I().S.client, idx: new Map(), paso: Promise.resolve() };
+      for (const it of iguales) { const v = plan.por.get(it); if (!v.id) continue; sb.idx.set(it.file.name + '|' + it.file.size, v.id); try { await I().entrarFoto(sb, destino, it.file, it.type); } catch (e) { /* it stays where it was */ } }
+    }
+    const n = iguales.length, b = sinBajar.length;
+    const txt = [n ? `${n === 1 ? 'Una ya estaba' : `${num(n)} ya estaban`} en la Mesa: no se ${n === 1 ? 'ha' : 'han'} subido` : '', b ? `${b === 1 ? 'una no se pudo comparar' : `${num(b)} no se pudieron comparar`} (la de la Mesa aún no ha llegado aquí): se ${b === 1 ? 'ha' : 'han'} subido` : ''].filter(Boolean).join('; ');
+    const t = txt.charAt(0).toUpperCase() + txt.slice(1) + '.';
+    if (n) I().toast(t, { action: n === 1 ? 'Subirla' : 'Subirlas', ms: 10000, onAction: () => M.addFiles(iguales.map(it => it.orig), null, op()) });
+    else I().toast(t, { ms: 8000 });
+    return got;
   }
   // from a drop: entries must be asked for before anything is awaited
   function soltar(dt, destino = null) {
@@ -203,8 +382,12 @@
   function accion(act) {
     if (act === 'cp-nueva') pedirNombre();
     else if (act === 'cp-subir') elegirCarpeta(I().trayCarpeta);
-    else if (act === 'cp-ir') { const p = pendiente; pendiente = null; I().closeDetail(); if (p) subirYa(p); }
-    else if (act === 'cp-cancelar') { if (enMarcha) enMarcha.cancelar = true; }
+    else if (act === 'cp-ir' || act === 'cp-todas') {   // «Subir N» / «Subir las N igualmente», as today (D-529)
+      const p = pendiente; pendiente = null; I().closeDetail();
+      if (!p) return;
+      subirYa(act === 'cp-ir' || !p.plan ? p : { ...p, plan: { por: new Map(), pre: p.plan.pre } });
+    }
+    else if (act === 'cp-cancelar') { if (enMarcha) enMarcha.cancelar = true; if (comparando) comparando.cancelar = true; }
   }
 
   // ---------- the right-click menu of a folder, in the mesa's tray and in the editor's (D-076) ----------
@@ -279,6 +462,6 @@
     else abrirMenu(e.clientX, e.clientY, null, ph ? { file: ph.dataset.file || ph.dataset.f, mesa } : { mesa });
   }, true);
 
-  M.carpetasUI = { version: VERSION, accion, soltar, elegidas, subir, desdeEntradas, clasificar, abrirMenu, cerrarMenu };
+  M.carpetasUI = { version: VERSION, accion, soltar, elegidas, subir, desdeEntradas, clasificar, abrirMenu, cerrarMenu, analizar, _comparar: comparar, _muestra: muestra };
   (window.MESA_CARGA = window.MESA_CARGA || {}).carpetas = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

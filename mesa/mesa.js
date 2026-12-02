@@ -1782,6 +1782,7 @@
     list.filter(f => f && !f.size).forEach(f => toast(`${f.name} está vacío: no se puede añadir.`));
     let files = list.filter(f => f && f.size).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
     const into = targetSlotId || (opts && opts.aviso);   // photos going into a post warn if used before (D-022); into the tray they just go in
+    const pre = new Map((opts && opts.pre) || []);       // file -> its {w, h, thumb}, decoded while comparing it (D-528)
     if (into) {
       const d = root && root.querySelector('.detail'), back = d && !d.hidden && !d.dataset.dlg && d.dataset.slot ? { id: d.dataset.slot, idx: cur.idx } : null;
       const ok = await repetidas(files.filter(f => OK_TYPES.includes(f.type || '')).map(f => ({ f, name: f.name, size: f.size })), { slot: into });
@@ -1814,7 +1815,7 @@
         const dup = same.find(id => !refs.has(id) && M.files[id].de === B.client);   // another client's photo keeps its own
         let decoded = false;
         try {
-          const { w, h, thumb } = await makeThumb(f);
+          const { w, h, thumb } = pre.get(f) || await makeThumb(f);
           decoded = true;
           const id = dup || newId();
           if (!dup) delList(l => [...l, id]);   // a reload before it reaches the tray can't leave it behind (D-071): next open, deleted if nothing holds it
@@ -3318,6 +3319,9 @@ ${TK_FUENTES}
 #mesa .cpprog .cpt{display:flex;align-items:center;gap:8px}#mesa .cpprog .cptx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa .cpprog .btn2{flex:none;font-size:12px;min-height:26px;padding:0 10px}
 #mesa .cpbar{height:4px;margin-top:7px;border-radius:2px;background:var(--line);overflow:hidden}#mesa .cpbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#mesa .cp-ret{list-style:none;margin:0 0 12px;padding:0;max-height:min(40vh,300px);overflow:auto}#mesa .cp-ret li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line2)}   /* the same photo exported again: the old one and the new one (D-529) */
+#mesa .cp-par{flex:none;display:flex;align-items:center;gap:4px}#mesa .cp-par img,#mesa .cp-par .cp-sin{display:block;width:44px;height:44px;object-fit:cover;border-radius:var(--r-xs);background:var(--bg-2)}#mesa .cp-fl{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mesa .cp-rt{min-width:0;display:flex;flex-direction:column;gap:1px;font-size:13px}#mesa .cp-rt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .cp-rt span{color:var(--mute);font-size:12.5px}#mesa .cp-mas{margin-top:6px;color:var(--mute);font-size:12.5px}
 #mesa .drop{border:1.5px dashed var(--line-strong);border-radius:var(--r-md);padding:14px;text-align:center;color:var(--mute);font-size:12.5px;margin-bottom:12px;background:transparent}
 #mesa .tray:not(.isempty) .drop{display:none}
 #mesa .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tw,92px),1fr));gap:6px}
@@ -11231,11 +11235,14 @@ ${TK_FUENTES}
     sb.idx = await indiceFotos();
     return sb;
   }
-  async function entrarFoto(sb, cid, f, type) {
+  // o.pre: its {w, h, thumb}, already decoded (comparing it, D-528); o.sustituye: the photo it takes the place of, in the tray and
+  // in every folder, in this same transaction (D-530). If that one is used by now, it stays and this one is not written (quedo).
+  async function entrarFoto(sb, cid, f, type, o = {}) {
     if (f.size > LIMITE_ARCHIVO) { const e = new Error(`${f.name}: más de ${pesoTxt(LIMITE_ARCHIVO)}`); e.name = 'ArchivoGrande'; throw e; }   // D-279: nothing written
-    const k = fkey(f.name, f.size); let id = sb.idx.get(k), nuevo = null;
+    const k = fkey(f.name, f.size); let id = o.sustituye ? null : sb.idx.get(k), nuevo = null, viejo = o.sustituye || null;
+    if (viejo && S && S.client === sb.client && usadaYa(viejo)) { id = viejo; viejo = null; }   // used meanwhile: the old one stays
     if (!id) {                             // decoding first, outside the transaction; a damaged photo stops here
-      const { w, h, thumb } = await makeThumb(f);
+      const { w, h, thumb } = o.pre || await makeThumb(f);
       id = newId();
       nuevo = { rec: { name: f.name, size: f.size, type, w, h, lastModified: f.lastModified || 0, blob: f, thumb, de: sb.client }, thumb };
     }
@@ -11243,9 +11250,14 @@ ${TK_FUENTES}
     if (locked) { const e = new Error('otra pestaña'); e.name = 'MesaLocked'; throw e; }
     const c = sb.client, abierto = S && S.client === c, at = new Date().toISOString();
     const yaEnEsa = abierto && cid && (S.carpetas.find(x => x.id === cid) || { files: [] }).files.includes(id);
+    const cambia = st => {                 // the new one where the old one was: in the tray and in each folder (D-530)
+      const i = st.tray.indexOf(viejo);
+      if (i >= 0) st.tray[i] = id; else st.tray.unshift(id);
+      (st.carpetas || []).forEach(x => { const j = x.files.indexOf(viejo); if (j < 0) return; if (x.files.includes(id)) x.files.splice(j, 1); else x.files[j] = id; });
+    };
     const pon = st => {
-      if (nuevo) st.tray.unshift(id);
-      if (cid && !yaEnEsa) { const x = (st.carpetas || []).find(y => y.id === cid); if (x) x.files.push(id); }
+      if (nuevo && viejo) cambia(st); else if (nuevo) st.tray.unshift(id);
+      if (cid && !yaEnEsa) { const x = (st.carpetas || []).find(y => y.id === cid); if (x && !x.files.includes(id)) x.files.push(id); }
     };
     if (nuevo) { M.files[id] = metaArchivo(nuevo.rec, nuevo.thumb, id); M.thumbBlobs[id] = nuevo.thumb; }
     if (abierto) sinPaso(pon);
@@ -11256,7 +11268,7 @@ ${TK_FUENTES}
       g.onsuccess = () => {
         const r = g.result || { client: c, tray: [] };
         r.carpetas = carpetasBien(r.carpetas);
-        if (nuevo) r.tray.unshift(id);
+        if (nuevo && viejo) cambia(r); else if (nuevo) r.tray.unshift(id);
         const x = cid && r.carpetas.find(y => y.id === cid); if (x && !x.files.includes(id)) x.files.push(id);
         r.at = at; st.bandejas.put(r, c);
       };
@@ -11265,14 +11277,76 @@ ${TK_FUENTES}
     try { await paso; }
     catch (e) {                            // nothing was written: the mesa goes back to what it had
       if (abierto && S && S.client === c) sinPaso(st => {
-        if (nuevo) st.tray = st.tray.filter(x => x !== id);
-        if (cid && !yaEnEsa) { const y = (st.carpetas || []).find(z => z.id === cid); if (y) y.files = y.files.filter(x => x !== id); }
+        if (nuevo && viejo) { const i = st.tray.indexOf(id); if (i >= 0) st.tray[i] = viejo; (st.carpetas || []).forEach(x => { x.files = x.files.map(f2 => (f2 === id ? viejo : f2)); }); }
+        else if (nuevo) st.tray = st.tray.filter(x => x !== id);
+        if (cid && !yaEnEsa) { const y = (st.carpetas || []).find(z => z.id === cid); if (y) y.files = [...new Set(y.files.filter(x => x !== id))]; }
       });
       if (nuevo) soltarArchivo(id);
       throw e;
     }
     sb.idx.set(k, id);
-    return { id, nuevo: !!nuevo, bytes: nuevo ? f.size + nuevo.thumb.size : 0 };
+    if (viejo) await borrarSiNadie([viejo]).catch(() => 0);   // never one that something names (D-071, D-256)
+    return { id, nuevo: !!nuevo, sustituyo: !!(nuevo && viejo), quedo: !!o.sustituye && !viejo, bytes: nuevo ? f.size + nuevo.thumb.size : 0 };
+  }
+  // The photos of the open client with each name (D-528): the ones indiceFotos knows by name and size, by name.
+  async function fotosPorNombre() {
+    await usoP.catch(() => null);
+    const c = S.client, out = new Map(), mias = new Set([...refsTodo(S), ...enCarpetas(S.carpetas)]);
+    const pon = (n, id) => { const l = out.get(n) || []; if (!l.includes(id)) l.push(id); out.set(n, l); };
+    Object.keys(M.files).forEach(id => { const x = M.files[id]; if (x.design || fijo(id) || !trayable(id)) return; if (x.de === c || (!x.de && mias.has(id))) pon(x.name, id); });
+    usoIdsO.forEach((id, k) => pon(k.slice(0, k.lastIndexOf('|')), id));
+    return out;
+  }
+  // What comparing a photo needs (D-528), from its record: its size, its thumbnail and whether it has arrived here (D-256)
+  async function fotoParaComparar(id) {
+    const r = await idbGet('files', id).catch(() => null);
+    if (!r) return null;
+    return { id, name: r.name, size: r.size, w: r.w, h: r.h, thumb: r.thumb instanceof Blob ? r.thumb : null, pendiente: pendienteRec(r) || !(r.thumb instanceof Blob), enBandeja: !!S && (S.tray.includes(id) || enCarpetas(S.carpetas).has(id)) };
+  }
+  // «Se usa» (D-530): the use of D-022 without the months of D-122. Its id in any saved board (a post, also cancelled; a story;
+  // a hole's cover; the month before), in a step of ⌘Z (its boards: never the tray), in the copy a reload left or in the open
+  // editor; or its name and size so in a board of this client (a copy of it under another id, copiaFoto). ids -> Map(id -> what
+  // uses it, said after «que»: «va en Foto 1.2») for the used ones; null when it can't be known: then nothing is replaced.
+  const usosB = (b, pon) => {
+    (b.slots || []).forEach(s => slotRefs(s).forEach(f => pon(f, `va en ${s.name || 'una publicación'}${vivo(s) ? '' : ', cancelada'}`)));
+    hRefs(b).forEach(f => pon(f, 'va en una historia'));
+    previewsOf(b).forEach(f => pon(f, 'es la portada de un hueco'));
+    (b.prev || []).forEach(p => { if (p.own) (p.photos || []).forEach(f => pon(f, 'va en el mes anterior')); });
+  };
+  async function fotosUsadas(ids) {
+    if (!S || M._test && M._test._usadasMal) return null;
+    try {
+      const c = S.client, todos = [S, ...((await idbAll('boards')) || []).map(b => newest(b.key, b)).filter(b => b && b.key !== S.key)];
+      { const p = pendienteLS(); if (p && p.board && p.key !== S.key) todos.push(p.board); }
+      const porId = new Map(), suyo = new Map(), pon = m => (f, t) => { if (f && !m.has(f)) m.set(f, t); };
+      todos.forEach(b => { usosB(b, pon(porId)); if ((b.client || boardClient(b)) === c) usosB(b, pon(suyo)); });
+      [...HC.undo, ...HC.redo].forEach(p => p.p.forEach(x => { if (x.b) usosB(x.b, (f, t) => { pon(porId)(f, '⌘Z puede volver a poner'); pon(suyo)(f, t); }); }));
+      if (M.libre && M.libre.fotosSesion) M.libre.fotosSesion().forEach(f => pon(porId)(f, 'está en el editor abierto'));
+      const claves = new Map(), leer = [];
+      suyo.forEach((t, f) => { if (!trayable(f)) return; const k = M.files[f] ? fileKey(f) : metaKey.has(f) ? metaKey.get(f) : undefined; if (k === undefined) leer.push(f); else if (k && !claves.has(k)) claves.set(k, t); });
+      for (let i = 0; i < leer.length; i += 200) {
+        const trozo = leer.slice(i, i + 200), recs = {};
+        await tx('files', 'readonly', st => trozo.forEach(f => { const g = st.get(f); g.onsuccess = () => { recs[f] = g.result; }; }));
+        trozo.forEach(f => { const r = recs[f], k = r && !r.design ? fkey(r.name, r.size) : null; if (k && !claves.has(k)) claves.set(k, suyo.get(f)); });
+      }
+      const out = new Map();
+      for (const id of ids) {
+        let t = porId.get(id);
+        if (!t) { const k = M.files[id] ? fileKey(id) : metaKey.get(id) || (await fotoParaComparar(id).then(r => (r ? fkey(r.name, r.size) : null))); t = k && claves.get(k); }
+        if (t) out.set(id, t);
+      }
+      return out;
+    } catch (e) { return null; }
+  }
+  // the same, at once and with what is loaded: a photo put somewhere while the upload goes on (D-530)
+  function usadaYa(id) {
+    if (!S) return true;
+    let si = false; const mira = f => { if (f === id) si = true; };
+    usosB(S, mira); [...HC.undo, ...HC.redo].forEach(p => p.p.forEach(x => { if (x.b) usosB(x.b, mira); }));
+    if (si || (M.libre && M.libre.fotosSesion && M.libre.fotosSesion().includes(id))) return true;
+    const k = fileKey(id); if (!k) return false;
+    if (!usoS || usoS.B !== S) usoS = { B: S, map: usoMap(S) };
+    return !!((usoS.map.get(k) || []).length || (usoO.get(k) || []).length || usoHMap().has(k));
   }
   // the end: the folders made for it that stayed empty (a cancelled or stopped upload) go; a board open now shows what came in
   async function acabarSubida(sb, creadas = []) {
@@ -11604,7 +11678,7 @@ ${TK_FUENTES}
     get S() { return S; }, get CL() { return CL; }, get curClient() { return curClient; }, get locked() { return locked; },
     root: () => root, colPliegue, trayFold, shellReady, slot, changed, save, flushNow, render, renderFeed, renderBar, renderTray, refreshDetail, openDetail, closeDetail,
     get trayCarpeta() { return trayCarpeta; }, trayAbrir, pestNueva, pestIr, pestCerrar, pestLista, pestOrdenar, pestArrastrar, pestVisible, dondeGuardar, dondeVolver, trayLote, traySoltar, trayElegir, trayMover, trayCopiar, trayPegar, trayPuedePegar, trayPegaAlgo, get trayFoco() { return trayFoco; }, get trayClip() { return trayClip; }, rutaCarpeta, carpetasDeVista, cuentaCarpeta, minisPerezosas, MINIS_DE_UNA, ICON_CARPETA,
-    showDialog, OK_TYPES, nOf, pesoTxt, setBusy, indiceFotos, empezarSubida, entrarFoto, acabarSubida, MARGEN_SUBIDA, limiteArchivo: () => LIMITE_ARCHIVO,
+    showDialog, OK_TYPES, nOf, pesoTxt, setBusy, indiceFotos, empezarSubida, entrarFoto, acabarSubida, fotosPorNombre, fotoParaComparar, fotosUsadas, MARGEN_SUBIDA, limiteArchivo: () => LIMITE_ARCHIVO,
     bandejaVista, trayFiltro, trayTodas, paraPoner, trayDeVista,   // the client's tray as the trays show it (D-041)
     trayFiltroV, marcaDe, usoTexto, marcaTitulo,   // its filter and the marks of the used photos (D-122, mesa ≥ 3.93)
     toast, esc, isReel, isCarousel, publishList, same, refsOf, uploadsBusy, rectFor, baseCrop, cropOf, postRect, gridRect, dims, fmtRatio,

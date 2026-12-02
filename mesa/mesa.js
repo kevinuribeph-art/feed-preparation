@@ -3340,7 +3340,7 @@ ${TK_FUENTES}
 #mesa .cpprog .btn2{flex:none;font-size:12px;min-height:26px;padding:0 10px}
 #mesa .cpbar{height:4px;margin-top:7px;border-radius:2px;background:var(--line);overflow:hidden}#mesa .cpbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #mesa .cp-ret{list-style:none;margin:0 0 12px;padding:0;max-height:min(40vh,300px);overflow:auto}#mesa .cp-ret li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line2)}   /* the same photo exported again: the old one and the new one (D-529) */
-#mesa .cp-par{flex:none;display:flex;align-items:center;gap:4px}#mesa .cp-par img,#mesa .cp-par .cp-sin{display:block;width:64px;height:64px;object-fit:cover;border-radius:var(--r-xs);background:var(--bg-2)}#mesa .cp-fl{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#mesa .cp-ret li.queda .cp-par img:last-of-type{opacity:.45}
+#mesa .cp-par{flex:none;display:flex;align-items:center;gap:4px}#mesa .cp-par img,#mesa .cp-par .cp-sin{display:block;width:64px;height:64px;object-fit:cover;border-radius:var(--r-xs);background:var(--bg-2)}#mesa .cp-fl{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#mesa .cp-ret li.queda .cp-par>:last-child{opacity:.45}
 #mesa .cp-rt{min-width:0;display:flex;flex-direction:column;gap:1px;font-size:13px}#mesa .cp-rt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .cp-rt span{color:var(--mute);font-size:12.5px}#mesa .cp-mas{margin-top:6px;color:var(--mute);font-size:12.5px}
 #mesa .drop{border:1.5px dashed var(--line-strong);border-radius:var(--r-md);padding:14px;text-align:center;color:var(--mute);font-size:12.5px;margin-bottom:12px;background:transparent}
 #mesa .tray:not(.isempty) .drop{display:none}
@@ -11270,6 +11270,7 @@ ${TK_FUENTES}
     while (switching > 0) await new Promise(r => setTimeout(r, 30));
     if (locked) { const e = new Error('otra pestaña'); e.name = 'MesaLocked'; throw e; }
     const c = sb.client, abierto = S && S.client === c, at = new Date().toISOString();
+    if (viejo && (!abierto || usadaYa(viejo))) { if (abierto) { id = viejo; nuevo = null; } viejo = null; }   // after the wait, again: used now, the old one stays and this one isn't written; its client closed, it goes in as a new one
     const yaEnEsa = abierto && cid && (S.carpetas.find(x => x.id === cid) || { files: [] }).files.includes(id);
     const habia = abierto && viejo ? { tray: S.tray.includes(viejo), en: new Set(S.carpetas.filter(x => x.files.includes(viejo)).map(x => x.id)) } : null;   // where the old one was: to undo exactly
     const cambia = st => {                 // the new one where the old one was: in the tray and in each folder (D-530)
@@ -11307,8 +11308,8 @@ ${TK_FUENTES}
       throw e;
     }
     sb.idx.set(k, id);
-    if (viejo) await borrarSiNadie([viejo]).catch(() => 0);   // never one that something names (D-071, D-256)
-    return { id, nuevo: !!nuevo, sustituyo: !!(nuevo && viejo), quedo: !!o.sustituye && !viejo, bytes: nuevo ? f.size + nuevo.thumb.size : 0 };
+    if (viejo) delList(x => x.includes(viejo) ? x : [...x, viejo]);   // deleted on the next open if nothing names it then (D-071): a photo put in a post just now keeps it
+    return { id, nuevo: !!nuevo, sustituyo: !!(nuevo && viejo), quedo: !!o.sustituye && !nuevo, bytes: nuevo ? f.size + nuevo.thumb.size : 0 };
   }
   // The photos of the open client with each name (D-528): the ones indiceFotos knows by name and size, by name.
   async function fotosPorNombre() {

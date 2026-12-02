@@ -98,6 +98,13 @@
     const t = dib < DIBUJO || ran > RANGOS ? 'otra' : col < COLOR && peor < BLOQUE ? 'igual' : 'retoque';
     return { t, dib, ran, col, peor };
   }
+  async function minis(plan, fotos) {          // the two pictures of the first six retouches the warning shows (fotos' order)
+    for (const it of fotos.filter(x => (plan.por.get(x) || {}).t === 'retoque').slice(0, 6)) {
+      const r = plan.por.get(it);
+      if (r.vAnt === undefined) r.vAnt = await mini(r.ant);
+      if (r.vNueva === undefined) r.vNueva = await mini(plan.pre.get(it) && plan.pre.get(it).thumb);
+    }
+  }
   async function mini(blob) {                  // a small picture for the warning, inside the page (nothing to let go of later)
     try {
       const bm = await createImageBitmap(blob), k = 160 / Math.max(bm.width, bm.height), c = document.createElement('canvas');
@@ -140,7 +147,7 @@
         const p = pre.get(it); if (!p) { por.set(it, { t: 'nueva' }); continue; }
         const mi = await muestraDe(it, p.thumb); if (!mi) { por.set(it, { t: 'nueva' }); continue; }
         const grupos = new Map();              // name|size -> its ids, the one in the tray first
-        let pend = ids.some(id => !info.has(id));   // without its record here: not compared (as one not arrived, D-256)
+        let pend = false;                      // an id without its record (an old index) is not compared: it isn't a photo of here
         ids.forEach(id => { const x = info.get(id); if (!x) return; const k = x.name + '|' + x.size; grupos.set(k, [...(grupos.get(k) || []), x].sort((a, b) => b.enBandeja - a.enBandeja)); });
         let igual = null; const ret = [];
         for (const [k, l] of grupos) {
@@ -174,14 +181,13 @@
       // one photo here taken by more than one of this upload (D-530): with one the same, nothing replaces it; with two retouches,
       // only the first. The others go in as new ones: the old one is never deleted while one of this upload still names it
       const toma = new Map();
-      por.forEach((r, it) => { if (r.id && (r.t === 'igual' || r.t === 'retoque')) toma.set(r.id, [...(toma.get(r.id) || []), r]); });
+      por.forEach((r, it) => { if (r.id && (r.t === 'ya' || r.t === 'igual' || r.t === 'retoque')) toma.set(r.id, [...(toma.get(r.id) || []), r]); });   // «ya»: the very same file names it too
       toma.forEach(l => {
-        let libre = !l.some(r => r.t === 'igual' || !r.sustituye);
+        let libre = !l.some(r => r.t !== 'retoque' || !r.sustituye);
         l.forEach(r => { if (r.t !== 'retoque' || !r.sustituye) return; if (libre) { libre = false; return; } r.t = 'nueva'; delete r.sustituye; delete r.id; delete r.ant; });
       });
       rets.splice(0, rets.length, ...rets.filter(([, r]) => r.t === 'retoque'));
-      for (const [it, r] of rets.slice(0, 6)) { r.vAnt = await mini(r.ant); r.vNueva = await mini(pre.get(it).thumb); }
-      for (const [, r] of rets) delete r.ant;
+      await minis({ por, pre }, fotos);
       if (yo.cancelar) return parada();
       const hay = [...por.values()].some(r => r.t === 'igual' || r.t === 'retoque');
       return { por, pre, hay, nRet: rets.length, cliente };
@@ -200,8 +206,9 @@
     let h = !plan.hay ? `<p><b>${num(fotos.length)} ${fotos.length === 1 ? 'foto' : 'fotos'} · ${pes(bNuevas)}</b>${donde}.</p>`
       : nuevas.length ? `<p><b>${num(nuevas.length)} ${nuevas.length === 1 ? 'foto nueva' : 'fotos nuevas'} · ${pes(bNuevas)}</b>${donde}.</p>`
       : `<p>${una ? 'Va' : 'Van'} a ${ctx.a}${ctx.carpetas ? `, en ${num(ctx.carpetas)} ${ctx.carpetas === 1 ? 'carpeta' : 'carpetas'}` : ''}.</p>`;   // nothing new: where they go
-    if (nYa && !iguales.length) h += `<p>${nYa === 1 ? 'Una ya está en la Mesa: se usa el mismo archivo y no ocupa más' : `${num(nYa)} ya están en la Mesa: se usan los mismos archivos y no ocupan más`}.</p>`;
-    else if (nYa) h += `<p>${nYa === 1 ? 'Una ya está en la Mesa y no se sube: es la misma foto, exportada otra vez'
+    const Una = t => (una ? t.charAt(0).toUpperCase() + t.slice(1) : 'Una ' + t);   // with a single photo, without «Una»
+    if (nYa && !iguales.length) h += `<p>${nYa === 1 ? Una('ya está en la Mesa: se usa el mismo archivo y no ocupa más') : `${num(nYa)} ya están en la Mesa: se usan los mismos archivos y no ocupan más`}.</p>`;
+    else if (nYa) h += `<p>${nYa === 1 ? Una('ya está en la Mesa y no se sube: es la misma foto, exportada otra vez')
       : `${num(nYa)} ya están en la Mesa y no se suben: ${iguales.length === nYa ? 'son las mismas fotos, exportadas otra vez' : iguales.length === 1 ? 'una es la misma foto, exportada otra vez' : `${num(iguales.length)} son las mismas fotos, exportadas otra vez`}`}.</p>`;
     if (rets.length) {
       const fila = it => {
@@ -209,10 +216,10 @@
         const fotoDe = (u, alt) => (u ? `<img src="${u}" alt="${alt}">` : `<i class="cp-sin" aria-hidden="true"></i>`);
         return `<li${r.sustituye ? '' : ' class="queda"'}><span class="cp-par">${fotoDe(r.vAnt, 'La de la Mesa')}<svg class="cp-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>${fotoDe(r.vNueva, 'La nueva')}</span><span class="cp-rt"><b title="${esc(it.file.name)}">${esc(it.file.name)}</b><span>${que}</span></span></li>`;
       };
-      h += `<p>${rets.length === 1 ? (una ? 'Tiene' : 'Una tiene') : `${num(rets.length)} tienen`} otro retoque.</p>`
+      h += `<p>${rets.length === 1 ? Una('tiene') : `${num(rets.length)} tienen`} otro retoque.</p>`
         + `<ul class="cp-ret">${rets.slice(0, 6).map(fila).join('')}</ul>${rets.length > 6 ? `<p class="cp-mas">y ${num(rets.length - 6)} más</p>` : ''}`;
     }
-    if (sinBajar.length) h += `<p>${sinBajar.length === 1 ? 'Una no se puede comparar' : `${num(sinBajar.length)} no se pueden comparar`}: la de la Mesa aún no ha llegado a este ordenador. Se ${sinBajar.length === 1 ? 'sube' : 'suben'} como ${sinBajar.length === 1 ? 'nueva' : 'nuevas'}.</p>`;
+    if (sinBajar.length) h += `<p>${sinBajar.length === 1 ? Una('no se puede comparar') : `${num(sinBajar.length)} no se pueden comparar`}: la de la Mesa aún no ha llegado a este ordenador. Se ${sinBajar.length === 1 ? 'sube' : 'suben'} como ${sinBajar.length === 1 ? 'nueva' : 'nuevas'}.</p>`;
     const e = ctx.espacio;
     if (e) h += (e.libre != null ? `<p>Quedan ${pes(e.libre)} libres para la Mesa, según el navegador.</p>` : '')
       + (e.libre != null && bytes > e.libre - e.m ? `<p><b>No cabe todo:</b> la subida se para cuando queden ${pes(e.m)} libres, y lo subido se queda en su carpeta.</p>` : '')
@@ -260,6 +267,7 @@
     plan.por.forEach((v, it) => { if (!v.id && (v.t === 'igual' || v.t === 'retoque')) plan.por.set(it, { t: 'nueva' }); });   // two of this drop with one name: both go in, as before (D-531)
     plan.nRet = [...plan.por.values()].filter(v => v.t === 'retoque').length;
     plan.hay = [...plan.por.values()].some(v => v.t === 'igual' || v.t === 'retoque');
+    await minis(plan, fotos);
     const res = { pre: new Map([...plan.pre].map(([it, v]) => [it.file, v])), usar: new Map(), sust: new Map() };
     if (plan.nRet) {
       const esc = I().esc, s = into && I().slot(into);
@@ -393,7 +401,7 @@
     const txt = [n ? `${n === 1 ? 'Una ya estaba' : `${num(n)} ya estaban`} en la Mesa: no se ${n === 1 ? 'ha' : 'han'} subido` : '', b ? `${b === 1 ? 'una no se pudo comparar' : `${num(b)} no se pudieron comparar`} (la de la Mesa aún no ha llegado a este ordenador): se ${b === 1 ? 'ha' : 'han'} subido` : ''].filter(Boolean).join('; ');
     const t = txt.charAt(0).toUpperCase() + txt.slice(1) + '.';
     const cli = plan.cliente;
-    if (n) I().toast(t, { action: n === 1 ? 'Subirla' : 'Subirlas', ms: 10000, onAction: () => { if (!I().S || I().S.client !== cli) { I().toast('Has cambiado de cliente: no se han subido.'); return; } M.addFiles(iguales.map(it => it.orig), null, op()); } });
+    if (n) I().toast(t, { action: n === 1 ? 'Subirla' : 'Subirlas', ms: 10000, onAction: () => { if (!I().S || I().S.client !== cli) { I().toast('Has cambiado de cliente: no se ha subido nada.'); return; } M.addFiles(iguales.map(it => it.orig), null, op()); } });
     else I().toast(t, { ms: 8000 });
     return got;
   }
@@ -435,7 +443,7 @@
       const p = pendiente; pendiente = null; I().closeDetail();
       if (!p) return;
       if (p.casilla) p.casilla(act === 'cp-ir' ? 'si' : 'todas');
-      else subirYa(act === 'cp-ir' || !p.plan ? p : { ...p, plan: { por: new Map(), pre: p.plan.pre } });
+      else subirYa(act === 'cp-ir' || !p.plan ? p : { ...p, plan: { por: new Map(), pre: p.plan.pre, cliente: p.plan.cliente } });
     }
     else if (act === 'cp-cancelar') { if (enMarcha) enMarcha.cancelar = true; if (comparando) comparando.cancelar = true; }
   }

@@ -34772,6 +34772,8 @@
   const N4 = ['jd-a.jpg', 'jd-b.jpg', 'jd-c.jpg', 'jd-d.jpg', 'jd-e.jpg', 'jd-g.jpg'];
   async function sesion4(slots = [pub(1), pub(2), pub(3)]) {
     await tablero(slots);
+    await M.open(`${CLIENTE}-${MES}`);             // lo que una prueba anterior dejó esperando su borrado (D-530) se borra al abrir
+    await hasta(() => !M._in.delList().some(id => M.files[id]), 4000, 'que se borrara lo de la prueba anterior');
     const fotos = await Promise.all(N4.map((n, i) => escena(n, 11 + i)));
     await ui().subir(fotos.map(file => ({ path: ['Sesión'], file })), null, { sinAviso: true });
     const c = porNombre()['Sesión'];
@@ -34785,6 +34787,8 @@
   const items4 = (l, path = ['Sesión']) => l.map(file => ({ path, file, type: 'image/jpeg' }));
   const sinAvisos4 = () => qa('.toasts .toast').forEach(t => t.remove());
   const fin4 = (re, ms = 20000) => hasta(() => !M.subiendo() && qa('.toasts .toast').some(t => re.test(t.textContent)), ms, 'el final de la subida');
+  // la anterior que se sustituye se borra al volver a abrir un mes, si nada la nombra (D-530, D-071): apuntada, y borrada al abrir
+  const barrida4 = async id => { const en = M._in.delList().includes(id); await M.flush(); await M.open(`${CLIENTE}-${MES}`); await espera(100); return en && !(await M._in.idbGet('files', id)) && !M.files[id]; };
   const tipos4 = (plan, l) => l.map(it => (plan.por.get(it) || { t: '-' }).t);
   const conDecod4 = async (fn, espera0 = 0) => {     // cuenta (y, si se pide, alarga) las decodificaciones de la comparación
     const orig = M._in.makeThumb, vistas = [];
@@ -34863,19 +34867,21 @@
     ok(ses[2] === nuevaC && nuevaC !== id.c && M.files[nuevaC].size === l[2].size, 'la retocada no tomó el sitio de la anterior');
     igual([dic[0], dic[1], dic[3], dic[4]], [id.a, id.b, id.d, id.e], 'en la carpeta nueva, las de aquí');
     ok(dic.length === 7 && M.files[dic[5]].name === 'jd-f.jpg' && M.files[dic[6]].name === 'jd-g.jpg' && dic[6] !== id.g, 'la nueva y la otra');
-    ok(!(await M._in.idbGet('files', id.c)) && !M.files[id.c], 'la anterior sin usar sigue');
     ok(await iguales(await M._in.getBlob(nuevaC), l[2]), 'los bytes no son los del disco');
     igual(slot('r1').photos, [id.d], 'la usada');
+    ok(await barrida4(id.c), 'la anterior sin usar sigue tras volver a abrir');
     const despues = await medida();
     igual(despues.claves - antes.claves, 2, 'archivos de más (f y g; c sustituye)');
-    igual((await M.informeArchivos()).huerfanos, [], 'huérfanos');
+    igual((await M.informeArchivos()).huerfanos.filter(h => !h.pendiente), [], 'huérfanos');   // la anterior espera en delList (D-530)
     await M.flush();
     igual((await M._in.idbGet('bandejas', CLIENTE)).carpetas.find(x => x.name === 'Sesión').files, ses, 'guardado');
     // «Subir las 7 igualmente»: como hasta ahora (las de otro peso entran como nuevas; la anterior se queda)
     const id2 = await sesion4();
     await ui().subir(items4(await reexport4(), ['Otra']), null);
-    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-todas"]', 15000);
-    await fin4(/fotos subidas/);
+    const v2 = [], cib = W.createImageBitmap;     // las que lee al subir: las comparadas ya se leyeron
+    W.createImageBitmap = function (x, ...r) { if (x && x.name) v2.push(x.name); return cib.call(this, x, ...r); };
+    try { sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-todas"]', 15000); await fin4(/fotos subidas/); } finally { W.createImageBitmap = cib; }
+    ok(!v2.some(n => /^jd-[abcdg]\.jpg$/.test(n)), 'igualmente volvió a leer las que ya comparó: ' + json(v2));
     const otra = porNombre()['Otra'].files;
     ok(otra.length === 7 && otra[4] === id2.e && [0, 1, 2, 3, 5, 6].every(i => !Object.values(id2).includes(otra[i])), 'igualmente no subió todo: ' + json(otra));
     ok(await M._in.idbGet('files', id2.c), 'igualmente borró la anterior');
@@ -34958,7 +34964,7 @@
     ok(await M._in.idbGet('files', id.b), 'la anterior se borró al fallar');
   });
 
-  prueba('JD12', 'Una foto de aquí que en la misma subida es igual a una y la retoca otra no se sustituye (la retocada entra como nueva); con dos retoques de la misma, solo el primero; en una publicación, igual; dos de una soltada con un nombre entran las dos (D-530, D-531)', async () => {
+  prueba('JD12', 'Una foto de aquí que en la misma subida es igual a una (o el mismo archivo) y la retoca otra no se sustituye (la retocada entra como nueva); con dos retoques de la misma, solo el primero; en una publicación, igual; dos de una soltada con un nombre entran las dos (D-530, D-531)', async () => {
     let id = await sesion4();
     const its = [{ path: ['A'], file: await escena('jd-c.jpg', 13, { ret: RET1 }) }, { path: ['B'], file: await escena('jd-c.jpg', 13, { meta: 'x' }) }];
     let plan = await ui().analizar(its.map(x => ({ ...x, type: 'image/jpeg' })));
@@ -34968,7 +34974,20 @@
     await fin4(/subida/);
     let a = porNombre()['A'].files, b = porNombre()['B'].files;
     ok(b[0] === id.c && a[0] !== id.c && porNombre()['Sesión'].files[2] === id.c && await M._in.idbGet('files', id.c), 'la anterior se sustituyó o se borró: ' + json([a, b]));
-    igual((await M.informeArchivos()).huerfanos, [], 'huérfanos');
+    igual((await M.informeArchivos()).huerfanos.filter(h => !h.pendiente), [], 'huérfanos');   // la anterior espera en delList (D-530)
+    // el mismo archivo («ya») y un retoque de ella, en los dos órdenes: tampoco se sustituye
+    for (const orden of [['A', 'B'], ['B', 'A']]) {
+      id = await sesion4();
+      const yr = [{ path: [orden[0]], file: await escena('jd-c.jpg', 13) }, { path: [orden[1]], file: await escena('jd-c.jpg', 13, { ret: RET1 }) }];
+      await ui().subir(yr, null);
+      sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+      await fin4(/subida|ya estaba/);
+      const ya = porNombre()[orden[0]].files, rt = porNombre()[orden[1]].files;
+      ok(ya[0] === id.c && rt[0] !== id.c && porNombre()['Sesión'].files[2] === id.c && !M._in.delList().includes(id.c) && await M._in.idbGet('files', id.c), 'con el mismo archivo (' + orden + '): ' + json([ya, rt]));
+    }
+    id = await sesion4([pub(1, 'Carrusel'), pub(2), pub(3)]);
+    const g1 = await M.addFiles([await escena('jd-c.jpg', 13), await escena('jd-c.jpg', 13, { ret: RET1 })], 'r1');
+    ok(!dialogo() && g1.length === 2 && g1.includes(id.c) && !M._in.delList().includes(id.c), 'el mismo archivo y su retoque en una publicación: ' + json(g1));
     // dos retoques de la misma: el primero sustituye, el segundo entra como nuevo
     id = await sesion4();
     const dos = [{ path: ['A'], file: await escena('jd-c.jpg', 13, { ret: RET1 }) }, { path: ['B'], file: await escena('jd-c.jpg', 13, { ret: { luz: 0.85 } }) }];
@@ -34978,7 +34997,7 @@
     sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
     await fin4(/sustituye a la anterior/);
     a = porNombre()['A'].files; b = porNombre()['B'].files;
-    ok(porNombre()['Sesión'].files[2] === a[0] && b[0] !== a[0] && !(await M._in.idbGet('files', id.c)), 'dos retoques: ' + json([a, b]));
+    ok(porNombre()['Sesión'].files[2] === a[0] && b[0] !== a[0] && await barrida4(id.c), 'dos retoques: ' + json([a, b]));
     // en una publicación: la igual y la retocada a la vez, sin aviso; la anterior se queda
     id = await sesion4([pub(1, 'Carrusel'), pub(2), pub(3)]);
     const got = await M.addFiles([await escena('jd-c.jpg', 13, { meta: 'x' }), await escena('jd-c.jpg', 13, { ret: RET1 })], 'r1');
@@ -35062,7 +35081,9 @@
     await hasta(() => dialogo() && dialogo().querySelector('.cp-ret'), 8000, 'el aviso otra vez');
     await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
     const g3 = await p3;
-    ok(g3.length === 1 && g3[0] !== id.c && porNombre()['Sesión'].files[2] === g3[0] && !(await M._in.idbGet('files', id.c)), 'la retocada no sustituyó: ' + json(g3));
+    ok(g3.length === 1 && g3[0] !== id.c && porNombre()['Sesión'].files[2] === g3[0] && !M.board().tray.includes(id.c), 'la retocada no sustituyó: ' + json(g3));
+    M._test.place('r2', g3[0]); await M.flush();
+    ok(await barrida4(id.c), 'la anterior sigue tras volver a abrir');
   });
 
   prueba('JD9', 'Lo que no compara, como hasta ahora: subir sin aviso, la bandeja del editor y sin carpetas.js; y dos de la misma subida con el mismo nombre se comparan entre sí (D-528)', async () => {
@@ -35089,7 +35110,7 @@
     const uno = porNombre()['A'].files, d2 = porNombre()['B'].files;
     ok(uno[0] === d2[0], 'la igual no es la misma');
     ok(uno[1] === d2[1] && M.files[d2[1]].size === dos[3].file.size, 'la retocada no tomó el sitio de la primera: ' + json([uno, d2]));
-    igual((await M.informeArchivos()).huerfanos, [], 'huérfanos');
+    igual((await M.informeArchivos()).huerfanos.filter(h => !h.pendiente), [], 'huérfanos');   // la anterior espera en delList (D-530)
   });
 
   prueba('JD10', 'Comparar más de un segundo enseña la barra con «Cancelar»; cancelar no escribe nada (D-528)', async () => {
@@ -35111,7 +35132,9 @@
 
   prueba('JD11', 'Una foto de aquí que aún no ha llegado a este ordenador, o de la que solo está su copia, no se compara: se sube como nueva y el aviso lo dice (D-528, D-256, D-259)', async () => {
     const id = await sesion4();
-    const rec = await M._in.idbGet('files', id.c);
+    // los bytes, en memoria: WebKit borra del disco los de un registro que se reescribe, y devolverlo después fallaría
+    const enMem = async r => { const o = { ...r }; for (const k of ['blob', 'thumb']) if (o[k] && typeof o[k].arrayBuffer === 'function') o[k] = new W.Blob([await o[k].arrayBuffer()], { type: o[k].type }); return o; };
+    const rec = await enMem(await M._in.idbGet('files', id.c));
     await M._in.idbPut('files', id.c, { ...rec, blob: { __blob: 'prueba/jd11' } });
     try {
       const it = items4([await escena('jd-c.jpg', 13, { ret: RET1 }), await escena('jd-a.jpg', 11, { meta: 'x' })]);
@@ -35126,7 +35149,7 @@
       await ui().elegidas([it[0].file]);
       await hasta(() => qa('.toasts .toast').some(t => /^Una no se pudo comparar \(la de la Mesa aún no ha llegado a este ordenador\): se ha subido\.$/.test(t.textContent)), 8000, 'el aviso corto');
       // una de la que aquí solo está su copia de trabajo (D-259): tampoco se compara
-      const rd = await M._in.idbGet('files', id.d);
+      const rd = await enMem(await M._in.idbGet('files', id.d));
       await M._in.idbPut('files', id.d, { ...rd, copia: { w: 300, h: 375 } });
       try {
         const it2 = items4([await escena('jd-d.jpg', 14, { meta: 'x' })]);

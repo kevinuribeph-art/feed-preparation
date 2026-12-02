@@ -7077,7 +7077,8 @@ ${TK_FUENTES}
   function cobProxima(cli, hoy) {
     hoy = hoy || madParts(ahora()).day;
     const l = cobVivos(cli), hoyM = hoy.slice(0, 7);
-    const guard = l.filter(r => !r.cobrada && r.emitida && r.emitida > hoy).sort((a, b) => a.emitida.localeCompare(b.emitida))[0];
+    // only an invoice of a month: a «cobro puntual» (of a session or free) is never the next invoice (D-524)
+    const guard = l.filter(r => !r.cobrada && r.emitida && r.emitida > hoy && COB_MES.test(r.periodo || '')).sort((a, b) => a.emitida.localeCompare(b.emitida))[0];
     let virt = null;
     for (const q of acuerdosDe(cli).filter(acuCompleto)) {   // the first stretch from this month on with no invoice that covers it, agreement by agreement (D-288, D-305)
       if (q.cubreHasta && q.cubreHasta < hoyM) continue;
@@ -7518,10 +7519,9 @@ ${TK_FUENTES}
         if (COB_MES.test(per)) { if (!mensual) return mal('un esporádico no tiene cuota: su periodo es el id de una sesión'); }
         else if (per === '') {   // a free one: no session, its concept; only said, never a forgotten period
           const ya = it.id != null && COB.get(String(it.id));
-          if (it.periodo !== '') return mal('falta el periodo: AAAA-MM, el id de una sesión o "" (un cobro libre de un esporádico)');
+          if (it.periodo !== '') return mal('falta el periodo: AAAA-MM, el id de una sesión o "" (un cobro libre)');
           if (ya && !ya.borrado && ya.cliente !== cli) return mal('ese id es de otro cliente');
-          if (mensual && !(ya && !ya.borrado && ya.periodo === '' && ya.cliente === cli)) return mal('periodo vacío: solo un cobro libre de un esporádico (D-377)');
-        }   // a free one: no session, its concept
+        }   // a free one: no session, its concept; of a sporadic client (D-377) or, a «cobro puntual», of a monthly one (D-524)
         else if (!ses.has(per)) { const ya = it.id != null && COB.get(String(it.id)); if (!ya || ya.borrado || ya.periodo !== per || ya.cliente !== cli) return mal(`periodo «${per}»: ni un mes AAAA-MM ni una sesión`); }   // one already here keeps its session
         else if (!clisDe(ses.get(per)).includes(cli)) return mal('esa sesión no es de ese cliente');
         else if (ses.get(per).sesion && ses.get(per).sesion.clase === 'reunion') return mal('una reunión no tiene cobro');   // D-291

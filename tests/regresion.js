@@ -34723,6 +34723,58 @@
     }, { w: 375, h: 667 });
   });
 
+  // ---- ajustes-482 · lote 3 ----
+  // Cobros puntuales en un cliente mensual (D-524 a D-526): el núcleo, «Cobros puntuales» en «Editar cliente», que cuenta en todo
+  // y lo que ve el cliente. Un mensual con su acuerdo de cada mes (500 € + IVA, día 5, a 15 días, desde octubre) y el reloj el
+  // 2 de diciembre de 2026.
+  const jcSes = o => M.sesiones._test.crear({ cliente: CLIENTE, ...o });
+  async function jcBase() {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-12-02T10:00:00+01:00');
+    await hasta(() => M.cobrosUI && M.controles, 8000, 'cobros.js'); await M._test.cobBorrarTodo();
+    const a = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true }); ok(a && a.ok, 'el acuerdo: ' + json(a));
+  }
+  const jcFin = async () => { relojVuelve(); M._in.closeDetail(); await vistaCliente(false); paginaCerrada(); await M._test.cobBorrarTodo(); await sinTareas(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); };
+  const jcCob = () => q('.detail[data-dlg="editclient"] .co-ac-pun');
+  async function jcMenu() {
+    const b = await hasta(() => q('.detail .co-ac-pun [data-co="nuevo-ses"]'), 3000, '«+ Cobro» en «Cobros puntuales»'); b.click();
+    return hasta(() => qa('.pp-menu button[data-a]').length ? qa('.pp-menu button[data-a]') : null, 3000, 'su menú');
+  }
+  prueba('JC1', 'Un cobro puntual de un cliente mensual, en el núcleo (D-524): MESA.cobros.cargar acepta uno libre (sin sesión, con su concepto) y el de una de sus sesiones, también en un cliente de solo contenido; nunca el de una reunión ni uno sin decir su periodo; viaja en «Exportar» y vuelve', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC1', clase: 'video', fecha: '2026-12-12', hora: '10:00' }), re = await jcSes({ txt: 'Reunión JC1', clase: 'reunion', fecha: '2026-12-01', hora: '12:00' });
+      const r = await M.cobros.cargar([{ id: 'jc1-l', cliente: CLIENTE, periodo: '', concepto: 'Edición extra JC1', importe: 145.2, base: 120, iva: 21 }, { id: 'jc1-s', cliente: CLIENTE, periodo: sv.id, importe: 423.5, base: 350, iva: 21, factura: 'JC-1', emitida: '2026-12-01', vence: '2026-12-16' }]);
+      ok(r && r.ok, 'cargar no acepta un cobro puntual de un mensual: ' + json(r));
+      const v = M.cobros.ver(CLIENTE), l = v.find(x => x.id === 'jc1-l'), s = v.find(x => x.id === 'jc1-s');
+      igual([l && l.periodo, l && l.concepto, l && l.estado, s && s.concepto, s && s.estado], ['', 'Edición extra JC1', 'sinemitir', 'Sesión de vídeo JC1', 'pendiente'], 'los dos cobros');
+      igual(CB().get('jc1-l').creada, '2026-12-02', 'el libre sin su día de creación');
+      ok((await M.cobros.cargar([{ cliente: CLIENTE, periodo: re.id, importe: 50 }])).error, 'una reunión con cobro');
+      ok((await M.cobros.cargar([{ cliente: CLIENTE, concepto: 'Sin periodo', importe: 10 }])).error, 'sin decir su periodo hace un cobro libre');
+      await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); await M.updateClient(CLIENTE2, { servicio: 'contenido' });
+      const c2 = await M.cobros.cargar([{ id: 'jc1-c', cliente: CLIENTE2, periodo: '', concepto: 'Vídeo extra JC1', importe: 200 }]); ok(c2 && c2.ok, 'un cliente de solo contenido: ' + json(c2));
+      // it travels
+      const x = await M.exportAll({ returnBlob: true }), j = JSON.parse(await x.text()), cj = (j.cobros || []).find(y => y.id === 'jc1-l');
+      ok(cj && cj.cliente === CLIENTE && cj.periodo === '' && cj.concepto === 'Edición extra JC1', 'no viaja: ' + json(cj));
+      await M._test.cobBorrarTodo(); ok(!M.cobros.ver(CLIENTE).length, 'no se vació');
+      const im = await M.importData(x, { confirm: false }); ok(!im || !im.error, 'importar falla: ' + json(im));
+      await hasta(() => M.cobros.ver(CLIENTE).some(y => y.id === 'jc1-l' && y.concepto === 'Edición extra JC1') && M.cobros.ver(CLIENTE2).some(y => y.id === 'jc1-c'), 3000, 'que vuelvan');
+    } finally { await jcFin(); }
+  });
+  prueba('JC2', 'Un cobro puntual nunca es «la próxima factura» (D-524): con la de diciembre emitida, el cobro de una de sus sesiones con emisión el día 20 no cambia «Próxima factura» de «Tus pagos» (la de enero, el 5) ni la próxima emisión que se envía a su web', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC2', clase: 'video', fecha: '2026-12-12', hora: '10:00' });
+      const r = await M.cobros.cargar([{ id: 'jc2-d', cliente: CLIENTE, periodo: '2026-12', importe: 605, base: 500, iva: 21, factura: 'JC-2', emitida: '2026-12-01', vence: '2026-12-16' },
+        { id: 'jc2-p', cliente: CLIENTE, periodo: sv.id, importe: 121, base: 100, iva: 21, emitida: '2026-12-20', vence: '2027-01-04' }]); ok(r && r.ok, 'cargar: ' + json(r));
+      const p = CB().proxima(CLIENTE, '2026-12-02'); igual([p && p.emitida, p && p.mes], ['2027-01-05', '2027-01'], 'la próxima factura');
+      await hasta(() => M.web && M.web.paquete, 8000, 'web.js');
+      const P = await M.web.paquete(M._in.S); igual(P.cliente.proxima_emision, '2027-01-05', 'la próxima emisión que se envía');
+      await vistaCliente(true); M._in.render();
+      const px = await hasta(() => q('.main > .vc-lado [data-vc="pagos"] .co-vprox'), 3000, '«Próxima factura»');
+      ok(/5 ene/.test(px.textContent) && !/20 dic/.test(px.textContent), '«Próxima factura»: ' + px.textContent);
+    } finally { await jcFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

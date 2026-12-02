@@ -35875,6 +35875,114 @@
     } finally { await jeFin(); }
   });
 
+  // ---- varias-ventanas · lote 2 ----
+  // ---------- Varias ventanas · lote 2: el aviso por piezas, oírlo y repintar esa pieza, apagado (VB; D-546 a D-550) ----------
+  // La batería tiene una sola Mesa: «la otra pestaña» escribe en IndexedDB por su cuenta (vbCruda: ni la memoria ni el diario de
+  // la Mesa se enteran) y avisa por otro BroadcastChannel('mesa-feed'); la Mesa se pinta con el gancho MESA._test.piezas, que es
+  // el único que llama a pintar y a aLaVista mientras están apagados.
+  const VP = () => M._test.piezas;
+  // lo que la Mesa manda por «mesa-feed» mientras corre fn: [{t: 'piezas', id, p}]
+  async function vbOye(fn, ms = 120) {
+    const bc = new W.BroadcastChannel('mesa-feed'), vistos = [];
+    bc.onmessage = e => { if (e.data && e.data.t === 'piezas') vistos.push(e.data); };
+    try { await fn(); await espera(ms); } finally { bc.close(); }
+    return vistos;
+  }
+  const vbP = v => [...new Set(v.flatMap(m => m.p).map(x => x[0] + '|' + (x[1] === null ? '*' : x[1])))].sort();
+  async function vbCruda(almacenes, fn) {
+    const antes = djFugas.length;
+    const dbx = await new Promise((res, rej) => { const r = W.indexedDB.open('mesa-feed'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    try { await new Promise((res, rej) => { const t = dbx.transaction(almacenes, 'readwrite'); fn(Object.fromEntries(almacenes.map(n => [n, t.objectStore(n)]))); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('abortada')); }); }
+    finally { dbx.close(); }
+    await espera(10);
+    djFugas.length = antes;            // la guarda del diario las ve (escrituras sin su nota, a propósito): fuera de su cuenta
+  }
+  const vbPon = (almacen, clave, valor) => vbCruda([almacen], st => { st[almacen].put(valor, clave); });
+  const vbQuita = (almacen, clave) => vbCruda([almacen], st => { st[almacen].delete(clave); });
+  const vbMas = iso => new Date(Date.parse(iso || '2026-10-01T08:00:00.000Z') + 1000).toISOString();   // un guardado posterior
+  // lo que se lee de IndexedDB mientras corre fn: ['get boards <clave>', 'getAll clients', …]
+  async function vbLee(fn) {
+    const l = [], orig = [], MS = ['get', 'getAll', 'getAllKeys', 'getKey', 'openCursor', 'openKeyCursor', 'count'];
+    const tapa = (proto, m) => { const f = proto[m]; if (!f) return; orig.push([proto, m, f]); proto[m] = function (...a) { l.push(`${m} ${this.name}${typeof a[0] === 'string' ? ' ' + a[0] : ''}`); return f.apply(this, a); }; };
+    MS.forEach(m => tapa(W.IDBObjectStore.prototype, m)); MS.forEach(m => tapa(W.IDBIndex.prototype, m));
+    try { const r = await fn(); return { l, r }; } finally { orig.reverse().forEach(([p, m, f]) => { p[m] = f; }); }
+  }
+  // lo que cambia de verdad en los nodos de sel mientras corre fn: hijos puestos o quitados, texto y atributos con otro valor
+  async function vbMuta(sel, fn) {
+    const nodos = (Array.isArray(sel) ? sel : [sel]).flatMap(s => qa(s)), recs = [];
+    const mo = new W.MutationObserver(m => recs.push(...m));
+    nodos.forEach(n => mo.observe(n, { childList: true, subtree: true, attributes: true, attributeOldValue: true, characterData: true }));
+    try {
+      const r = await fn(); await espera(80); recs.push(...mo.takeRecords());
+      const de = recs.filter(x => x.type !== 'attributes' || x.oldValue !== x.target.getAttribute(x.attributeName));
+      return { n: de.length, que: de.slice(0, 6).map(x => x.type + ' ' + ((x.target.className && String(x.target.className)) || x.target.nodeName) + (x.attributeName ? ' @' + x.attributeName : '')), r };
+    } finally { mo.disconnect(); }
+  }
+  const vbPinta = l => fcContar(() => vbLee(() => VP().pintar(l)));   // {idb, ls, que, r: {l: lo leído, r: lo que dice pintar}}
+  const vbSinEscribir = (e, que) => igual([e.idb, e.ls], [0, 0], `${que}: pintar escribió ` + json(e.que));
+
+  prueba('VB1', 'Cada transacción que escribe avisa por «mesa-feed» de sus piezas, en un solo mensaje al completarse: el guardado de un tablero, un registro suelto y su borrado; una lectura o una transacción que aborta no avisan; nunca el diario ni la nube (D-546)', async () => {
+    ok(VP() && VP().tope, 'no hay MESA._test.piezas');
+    await tablero([pub(1), pub(2)]); await M.flush();
+    const key = M.status().key;
+    let v = await vbOye(async () => { M._test.setNote('r1', 'una nota'); await M.flush(); });
+    ok(v.length >= 1, 'guardar el tablero no avisó');
+    ok(v.every(m => m.t === 'piezas' && typeof m.id === 'string' && m.id && Array.isArray(m.p) && m.p.length && m.p.every(x => Array.isArray(x) && x.length === 2)), 'la forma del mensaje: ' + json(v));
+    ok(vbP(v).includes('boards|' + key), 'el tablero guardado no va entre las piezas: ' + json(vbP(v)));
+    ok(!vbP(v).some(x => /^(diario|nube)\|/.test(x)), 'el diario o la nube van entre las piezas: ' + json(vbP(v)));
+    igual(new Set(v.map(m => m.id)).size, 1, 'la pestaña que avisa');
+    v = await vbOye(() => M._in.idbPut('ubicaciones', 'ub-vb1', { id: 'ub-vb1', nombre: 'Uno' }));
+    igual(v.map(m => m.p), [[['ubicaciones', 'ub-vb1']]], 'un registro suelto');
+    v = await vbOye(() => M._in.xfer.tx(['ubicaciones', 'clients'], 'readwrite', st => { st.ubicaciones.put({ id: 'ub-vb2' }, 'ub-vb2'); st.ubicaciones.put({ id: 'ub-vb3' }, 'ub-vb3'); st.ubicaciones.put({ id: 'ub-vb2', nombre: 'otra vez' }, 'ub-vb2'); }));
+    igual(v.length, 1, 'una transacción, un mensaje'); igual(vbP(v), ['ubicaciones|ub-vb2', 'ubicaciones|ub-vb3'], 'sus piezas, cada una una vez');
+    v = await vbOye(async () => { await M._in.idbGet('ubicaciones', 'ub-vb1'); await M._in.idbAll('ubicaciones'); });
+    igual(v, [], 'una lectura avisó');
+    v = await vbOye(() => M._in.xfer.tx('ubicaciones', 'readwrite', st => { st.put({ id: 'ub-vb9' }, 'ub-vb9'); st.transaction.abort(); }).catch(() => null));
+    igual(v, [], 'una transacción que aborta avisó'); ok(!(await M._in.idbGet('ubicaciones', 'ub-vb9')), 'la transacción no abortó');
+    v = await vbOye(async () => { for (const k of ['ub-vb1', 'ub-vb2', 'ub-vb3']) await M._in.idbDel('ubicaciones', k); });
+    igual(vbP(v), ['ubicaciones|ub-vb1', 'ubicaciones|ub-vb2', 'ubicaciones|ub-vb3'], 'los borrados');
+  });
+
+  prueba('VB2', 'El aviso sale también de lo que se escribe sin diario (lo que baja de la nube) y de los cursores; un borrado por rango con diario avisa de cada clave; sin diario, y un «clear», viajan como el almacén entero (D-546)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const sd = M._in.diario.sinDiario;
+    try {
+      let v = await vbOye(() => sd('ubicaciones', 'readwrite', st => { st.put({ id: 'ub-vc1' }, 'ub-vc1'); st.put({ id: 'ub-vc2' }, 'ub-vc2'); }));
+      igual(v.length, 1, 'sin diario: un mensaje'); igual(vbP(v), ['ubicaciones|ub-vc1', 'ubicaciones|ub-vc2'], 'sin diario');
+      v = await vbOye(() => sd('ubicaciones', 'readwrite', st => { const c = st.openCursor(); c.onsuccess = () => { const x = c.result; if (!x) return; if (x.key === 'ub-vc1') x.update({ id: 'ub-vc1', nombre: 'por cursor' }); else if (x.key === 'ub-vc2') x.delete(); x.continue(); }; }));
+      igual(vbP(v), ['ubicaciones|ub-vc1', 'ubicaciones|ub-vc2'], 'los cursores sin diario');
+      await M._in.idbPut('ubicaciones', 'ub-vc3', { id: 'ub-vc3' }); await M._in.idbPut('ubicaciones', 'ub-vc4', { id: 'ub-vc4' });
+      v = await vbOye(() => M._in.xfer.tx('ubicaciones', 'readwrite', st => { st.delete(W.IDBKeyRange.bound('ub-vc3', 'ub-vc4')); }));
+      igual(vbP(v), ['ubicaciones|ub-vc3', 'ubicaciones|ub-vc4'], 'un borrado por rango con diario: cada clave');
+      await sd('ubicaciones', 'readwrite', st => { st.put({ id: 'ub-vc5' }, 'ub-vc5'); });
+      v = await vbOye(() => sd('ubicaciones', 'readwrite', st => { st.delete(W.IDBKeyRange.bound('ub-vc0', 'ub-vc9')); }));
+      igual(vbP(v), ['ubicaciones|*'], 'un borrado por rango sin diario: el almacén entero');
+      const todas = (await M._in.idbAll('ubicaciones')) || [];
+      v = await vbOye(() => M._in.xfer.tx('ubicaciones', 'readwrite', st => { st.clear(); todas.forEach(u => st.put(u, u.id)); }));
+      igual(vbP(v), ['ubicaciones|*'], 'un «clear»: el almacén entero (y las claves puestas después van dentro de él)');
+    } finally { await sd('ubicaciones', 'readwrite', st => { st.delete(W.IDBKeyRange.bound('ub-vc0', 'ub-vc9')); }); }
+  });
+
+  prueba('VB3', 'Más de 40 claves de un almacén en una transacción viajan como el almacén entero; 40, una a una (D-546)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    igual(VP().tope, 40, 'el tope');
+    const pon = n => M._in.xfer.tx('ubicaciones', 'readwrite', st => { for (let i = 0; i < n; i++) st.put({ id: 'ub-vt' + i }, 'ub-vt' + i); });
+    try {
+      let v = await vbOye(() => pon(40)); igual(v.length, 1, 'un mensaje'); igual(v[0].p.length, 40, '40 claves: una a una');
+      v = await vbOye(() => pon(41)); igual(v.map(m => m.p), [[['ubicaciones', null]]], '41 claves: el almacén entero');
+    } finally { await M._in.xfer.tx('ubicaciones', 'readwrite', st => { for (let i = 0; i < 41; i++) st.delete('ub-vt' + i); }); }
+  });
+
+  prueba('VB4', 'En el iPhone el núcleo avisa igual de lo que escribe (D-546)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    await enMovil(async () => {
+      ok(M._test.piezas, 'no hay piezas en el núcleo del móvil');
+      const v = await vbOye(() => M._in.idbPut('ubicaciones', 'ub-vm1', { id: 'ub-vm1' }));
+      igual(v.map(m => m.p), [[['ubicaciones', 'ub-vm1']]], 'el aviso en el móvil');
+      await M._in.idbDel('ubicaciones', 'ub-vm1');
+    });
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

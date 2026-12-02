@@ -324,6 +324,7 @@
   const djV = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + (++djN).toString(36) + Math.random().toString(36).slice(2));   // never the same twice: quitar() trusts it
   function apuntar(dj, almacen, clave) {
     if (almacen === DIARIO) return;
+    { const pz = PZ_TX.get(dj.transaction); if (pz) pzNota(pz, almacen, clave); }   // the piece the other tabs are told (D-546): what the journal notes
     const todo = clave == null;
     try { dj.put({ a: almacen, k: todo ? null : clave, t: Date.now(), v: djV() }, todo ? [almacen] : [almacen, clave]); }
     catch (e) {
@@ -375,6 +376,48 @@
     return false;
   }
   const copiaPropio = v => (M.copia && M.copia._propio ? M.copia._propio(v) : Promise.resolve(v));
+  // ---------- the pieces of each change, told to the other tabs (varias ventanas, lot 2: D-546) ----------
+  // A transaction that writes gathers which records it wrote — [store, key], or [store, null] for the whole store — and, once it
+  // completes, this tab tells the others in ONE message of the channel 'mesa-feed': {t: 'piezas', id: TAB, p: [[store, key], …]}.
+  // With the journal, the pieces are its notes (apuntar: one source for both); without it (what comes down from the server, a
+  // photo that arrives, a file cleaned up with the cloud on) the stores are wrapped here (conPiezas). Never the journal nor what
+  // this browser knows of the server ('diario', 'nube'). More than PZ_TOPE keys of one store travel as the whole store (an
+  // import, the Mesa coming down). A transaction that aborts tells nothing; one that wrote nothing, neither. Telling reads
+  // nothing, draws nothing and waits for nothing; a tab of the 4.87 or before ignores the message (it only knows 'claim').
+  const PZ_TOPE = 40, PZ_TX = new WeakMap();   // the transaction that writes -> Map(store -> Set(keys) | null: the whole store)
+  function pzNota(p, n, k) {
+    if (n === DIARIO || n === NUBE_ST) return;
+    if (k == null) { p.set(n, null); return; }
+    let s = p.get(n);
+    if (s === null) return;
+    if (!s) p.set(n, s = new Set());
+    s.add(k);
+    if (s.size > PZ_TOPE) p.set(n, null);
+  }
+  const pzLista = p => { const l = []; p.forEach((s, n) => { if (s === null) l.push([n, null]); else s.forEach(k => l.push([n, k])); }); return l; };
+  function pzAvisar(p) {
+    if (!bc || !p.size) return;
+    try { bc.postMessage({ t: 'piezas', id: TAB, p: pzLista(p) }); } catch (e) { /* a key that can't travel: the tab that looks reads again when it comes to the front */ }
+  }
+  // a store of a transaction without journal: each put, add, delete, clear and cursor's update or delete notes its piece
+  function conPiezas(o, n, pz) {
+    if (!pz || n === DIARIO || n === NUBE_ST) return o;
+    const cursor = req => { req.addEventListener('success', () => {
+      const c = req.result; if (!c || c.__pz) return;
+      const up = c.update, del = c.delete; c.__pz = true;
+      if (up) c.update = v => { const r = up.call(c, v); pzNota(pz, n, c.primaryKey); return r; };
+      if (del) c.delete = () => { const r = del.call(c); pzNota(pz, n, c.primaryKey); return r; };
+    }, true); return req; };
+    const propios = {
+      put: (v, k) => { const r = o.put(v, k); pzNota(pz, n, k); return r; },
+      add: (v, k) => { const r = o.add(v, k); pzNota(pz, n, k); return r; },
+      delete: q => { const r = o.delete(q); pzNota(pz, n, q instanceof IDBKeyRange ? null : q); return r; },   // a range: the whole store
+      clear: () => { const r = o.clear(); pzNota(pz, n, null); return r; },
+      openCursor: (...a) => cursor(o.openCursor(...a)),
+      openKeyCursor: (...a) => cursor(o.openKeyCursor(...a))
+    };
+    return new Proxy(o, { get: (x, p) => { if (Object.prototype.hasOwnProperty.call(propios, p)) return propios[p]; const v = Reflect.get(x, p, x); return typeof v === 'function' ? v.bind(x) : v; } });
+  }
   // ---------- the client's boards in memory (feed continuo, pieza 1: nothing uses them yet) ----------
   // One copy per board (key -> {tablero, savedAt}): the board as it opens (comoAbierto), never S, and without its tray and folders
   // (they are the client's, D-041: in 'bandejas' and, while it is open, in S). Reading them writes nothing. Every write of a board
@@ -420,6 +463,8 @@
       if (dj0 && ns.includes(DIARIO)) return rej(new Error('El diario no se escribe con tx(): solo con M._in.diario (D-250).'));
       const t = d.transaction(dj0 ? [...ns, DIARIO] : ns, mode);   /* idb-crudo: the only transaction */
       if (mode === 'readwrite' && !dj0) SIN_DIARIO.add(t);
+      const pz = mode === 'readwrite' && bc ? new Map() : null;   // the pieces this transaction writes, told to the other tabs when it completes (D-546)
+      if (pz) { PZ_TX.set(t, pz); t.addEventListener('complete', () => pzAvisar(pz)); }
       const dj = dj0 ? t.objectStore(DIARIO) : null;   /* idb-crudo: the journal */
       const viva = mode === 'readwrite' && !!(M.copia && M.copia._viva && M.copia._viva());   // D-279
       let trozo = null;                    // the reason the guard aborted it (also from a request's handler)
@@ -430,7 +475,7 @@
         };
         const v = Reflect.get(x, p, x); return typeof v === 'function' ? v.bind(x) : v;
       } });
-      const st = n => { const o = t.objectStore(n); /* idb-crudo: wrapped here */ return conMem(sinTrozos(dj ? conDiario(o, n, dj) : o), n, mode); };
+      const st = n => { const o = t.objectStore(n); /* idb-crudo: wrapped here */ return conMem(sinTrozos(dj ? conDiario(o, n, dj) : conPiezas(o, n, pz)), n, mode); };
       const req = fn(Array.isArray(store) ? Object.fromEntries(store.map(n => [n, st(n)])) : st(store));
       let out;
       if (req) req.onsuccess = () => { out = req.result; };
@@ -11986,6 +12031,7 @@ ${TK_FUENTES}
   M._test.temaSistema = osc => { temaMQ = osc == null ? temaMQ0 : { matches: !!osc }; alSistema(); };   // the Mac going dark or light, for the tests (D-381); null: the real one again
   M._test.persistencia = pedir => revisarPersistencia(!!pedir);   // the notice of storage that isn't kept (D-249, D-263)
   M._test.djSin = t => SIN_DIARIO.has(t);   // the battery's guard: a transaction without journal on purpose (D-250)
+  M._test.piezas = { tope: PZ_TOPE };   // the battery's hook (D-546)
   M._test.vaciarTodo = async () => {
     if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)');   // every store empty, as a new browser (D-249: «Exportar todo» → empty → «Importar»)
     clearTimeout(saveTimer); saveTimer = null; clearTimeout(noteTimer); noteTimer = null; S = null; PB = null;

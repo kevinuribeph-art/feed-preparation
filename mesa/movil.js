@@ -21,13 +21,14 @@
     if (o) r.dataset.theme = 'dark'; else if (t) r.dataset.theme = 'light'; else delete r.dataset.theme;
     D.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', (t ? o : /dark/.test(m.getAttribute('media') || '')) ? '#15110E' : '#F4EFE8'));
   };
-  const alCambiarTema = () => { tema(); pintarPildora(); };   // el iPhone cambió de modo (la cara ya existe)
+  const alCambiarTema = () => { tema(); };   // el iPhone cambió de modo (la cara ya existe; «Ajustes» dice lo elegido, no el modo)
   tema(); if (MQ) { if (MQ.addEventListener) MQ.addEventListener('change', alCambiarTema); else if (MQ.addListener) MQ.addListener(alCambiarTema); }
   const POCO = W.matchMedia ? W.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   // ---------- iconos (Lucide, ISC; un trazo) ----------
   const P = {
     campana: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',   // Lucide bell: los avisos (D-474)
+    engranaje: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',   // Lucide «settings»: «Ajustes», en la cabecera de Hoy (D-522)
     menos: '<path d="M5 12h14"/>',   // Lucide «minus»: the steppers of a campaign's sheets (D-423)
     basura: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',   // Lucide trash-2 (D-388)
     volver: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',   // Lucide undo-2 (D-388)
@@ -417,13 +418,6 @@
 #movil .pp-el.hecha .pp-et{text-decoration:line-through;color:var(--mute)}
 #movil .pp-ea{color:var(--acc-ink);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 #movil .hoja .txt .pp-el{white-space:normal}
-#movil .mv-tema{position:relative;flex:none;width:60px;height:var(--tap);display:grid;place-items:center;border-radius:12px}
-#movil .mv-tema .tr{position:relative;width:52px;height:30px;border-radius:999px;background:var(--tg-track);box-shadow:inset 0 0 0 1px var(--tg-line);overflow:hidden;transition:background-color var(--d-m) var(--ease-m)}
-#movil .mv-tema .k{position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:999px;background:var(--tg-sun);box-shadow:0 0 0 3px var(--tg-sun-ring),var(--shadow-xs);transform:translateX(22px);transition:transform var(--d-m) var(--ease-m),background-color var(--d-m) var(--ease-m),box-shadow var(--d-m) var(--ease-m)}
-#movil .mv-tema .k::before,#movil .mv-tema .k::after{content:'';position:absolute;border-radius:50%;background:var(--tg-crater);opacity:0;transform:scale(.3);transition:opacity var(--d2) ease-out,transform var(--d-m) var(--ease-m)}
-#movil .mv-tema .k::before{width:7px;height:7px;left:4px;top:10px}#movil .mv-tema .k::after{width:4px;height:4px;left:11px;top:5px}
-#movil .mv-tema.osc .k{transform:none;background:var(--tg-moon);box-shadow:var(--shadow-xs)}
-#movil .mv-tema.osc .k::before,#movil .mv-tema.osc .k::after{opacity:1;transform:none}
 #movil .estado-op .mv-ico{flex:none;width:24px;height:24px;display:grid;place-items:center;color:var(--ink-2)}
 #movil .estado-op .mv-ico svg{width:22px;height:22px}
 #movil .estado-op .mv-tt{flex:1;min-width:0}
@@ -690,7 +684,6 @@
 #movil .estado-op.on .es{font-weight:600}
 /* revisiones del lote B */
 #movil .top.sin-t .top-in{grid-template-columns:auto 1fr auto}#movil .top.sin-t .nube{max-width:none}
-#movil .mv-tema{place-items:center end;padding-right:8px}
 #movil .top:has(.back) .nube:has(.q) :is(.num,.qp){display:none}#movil .top:has(.back) .nube{gap:4px;min-width:44px;justify-content:center}
 #movil .hoja .lbl.mv-subh{display:flex;justify-content:space-between;align-items:baseline}
 #movil .mv-subs{background:var(--panel-2);border-radius:16px;box-shadow:inset 0 0 0 1px var(--line2);padding:0 4px 0 14px}
@@ -716,7 +709,7 @@
 #movil .mv-desp .selcal{background:none;box-shadow:none;padding:0 2px 6px}
 #movil .hoja .pie .mv-desc-t{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--ink);text-align:center}
 #movil .btn.mv-desc{background:var(--red-soft);color:var(--red)}
-@media (prefers-reduced-motion:reduce){#movil .mv-tema .tr,#movil .mv-tema .k,#movil .mv-tema .k::before,#movil .mv-tema .k::after{transition:none}#movil .mono-w .mono-ll{transition:none}#movil .mv-gira{animation:none;border-color:var(--acc)}#movil .mv-sw i,#movil .mv-sw i::after{transition:none}#movil .hoja,#movil .velo,#movil .toast,#movil .mi,#movil .puntos i,#movil .campo .chev{transition:opacity .2s linear}#movil .hoja{transform:none;opacity:0}#movil .hoja.on{opacity:1}#movil .gira{animation:none}}
+@media (prefers-reduced-motion:reduce){#movil .mono-w .mono-ll{transition:none}#movil .mv-gira{animation:none;border-color:var(--acc)}#movil .mv-sw i,#movil .mv-sw i::after{transition:none}#movil .hoja,#movil .velo,#movil .toast,#movil .mi,#movil .puntos i,#movil .campo .chev{transition:opacity .2s linear}#movil .hoja{transform:none;opacity:0}#movil .hoja.on{opacity:1}#movil .gira{animation:none}}
 #movil .car .lam{aspect-ratio:var(--r,.8)}
 @media (orientation:landscape) and (max-height:500px){#movil .car .lam{aspect-ratio:auto;height:70vh}#movil .car .lam img{object-fit:contain}#movil .hoja{max-height:calc(100dvh - 8px)}
   #movil .car,#movil .car .lam{background:var(--bg)}#movil .car{margin-left:calc(-1 * var(--sa-l));margin-right:calc(-1 * var(--sa-r))}#movil .car .cnt{right:max(12px,calc(50% - 35vh * var(--r,.8) + 12px))}
@@ -908,8 +901,7 @@
 #movil .fila>.mv-gira{margin:0 1px}   /* the ring (18 px) in its arrow's place (20 px): the hour beside it doesn't move while it is saved (D-503) */
 /* «Deshacer» in a notice (D-388): the notice lets this button be pressed */
 #movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
-/* the avisos (D-474, D-475): the bell of Hoy, its screen, the row «Aviso» of each thing and its sheet; the boxes as a task's */
-#movil .mv-av-cmp svg{width:23px;height:23px}
+/* the avisos (D-474, D-475): their screen (from «Ajustes», D-520), the row «Aviso» of each thing and its sheet; the boxes as a task's */
 /* «Ajustes» (D-520, D-521): sus listas, como las del iPhone; cada fila, su nombre a la izquierda y su valor a la derecha */
 #movil .mv-aj .lista.mv-aj-l{margin-top:22px}#movil .mv-aj .titulo h1:focus{outline:none}
 #movil .mv-aj-f .v{flex:none;max-width:100%}#movil .mv-aj-f .v.dos{flex:1 1 auto}
@@ -1036,10 +1028,6 @@
     }
   }
   D.addEventListener('mesa-bajan-fotos', e => { const d = e.detail || {}; TRAB.fotos = { pend: +d.pend || 0, hechas: +d.hechas || 0 }; trabajo(); });
-
-  // la píldora del modo en uso (como la del Mac, D-134 y D-143: sol en claro, luna con dos cráteres en oscuro); abre «Apariencia»
-  const pildora = () => { const o = oscuro(), t = temaElegido(); return `<button type="button" class="mv-tema${o ? ' osc' : ''}" data-a="tema" aria-haspopup="dialog" aria-label="Apariencia: ${o ? 'oscuro' : 'claro'}${t ? '' : ', como el iPhone'}"><span class="tr"><span class="k"></span></span></button>`; };
-  function pintarPildora() { raiz.querySelectorAll('.mv-tema').forEach(b => { const o = oscuro(), t = temaElegido(); b.classList.toggle('osc', o); b.setAttribute('aria-label', `Apariencia: ${o ? 'oscuro' : 'claro'}${t ? '' : ', como el iPhone'}`); }); }
 
   // ---------- las fotos: cada una a su tamaño en pantalla, 3 como mucho a la vez (nunca el original) ----------
   // La miniatura de la Mesa (1.600 px) es la foto: se decodifica una a una, se dibuja al tamaño que se ve (por la densidad del iPhone)
@@ -1422,8 +1410,8 @@
   function pantHoy() {
     const R = L.hoy, h = hoy();
     const sw = `<button type="button" class="mv-sw" role="switch" aria-checked="${AVT}" data-a="avt"><span>Tareas</span><i aria-hidden="true"></i></button>`;   // como en la página del Mac (D-180)
-    const campana = hayAv() ? `<button type="button" class="ib mv-av-cmp" data-ir="avisos" aria-label="Avisos">${ic('campana')}</button>` : '';   // los avisos (D-474), a la izquierda de «Apariencia»
-    let html = top({ extra: campana + pildora() }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
+    const engranaje = `<button type="button" class="ib" data-ir="ajustes" aria-label="Ajustes">${ic('engranaje')}</button>`;   // «Ajustes» (D-522): en el sitio de la campana y la píldora
+    let html = top({ extra: engranaje }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
     // the five figures are the core's (D-212), less what is leaving Hoy while it is saved (D-506): counted by its id, as its list
     const V = hoyCtx(), sale = R.items.filter(x => !x.hecha && hoyFuera(x, V)), cifra = k => Math.max(0, (R.cifras[k] || 0) - sale.filter(x => x.cat === k).length);
@@ -2977,7 +2965,7 @@
     h.addEventListener('click', e => {
       if (!h.isConnected) return;
       const b = e.target.closest('[data-tema]');
-      if (b) { lsS(K_TEMA, b.dataset.tema === 'auto' ? null : b.dataset.tema); tema(); pintarPildora(); pintarTema(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; const f = h.querySelector(`[data-tema="${b.dataset.tema}"]`); if (f) f.focus({ preventScroll: true }); return; }
+      if (b) { lsS(K_TEMA, b.dataset.tema === 'auto' ? null : b.dataset.tema); tema(); pintarTema(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; const f = h.querySelector(`[data-tema="${b.dataset.tema}"]`); if (f) f.focus({ preventScroll: true }); return; }
       if (e.target.closest('[data-a2="cerrar"]')) cerrarHojas();
     });
   };
@@ -3801,7 +3789,7 @@
     html += `<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila «Aviso».</p>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}`;
     return html + '</main>';
   };
-  // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio -----
+  // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio; el engranaje de Hoy lleva aquí -----
   // Nada nuevo: «Apariencia» es su hoja de siempre (C.tema), «Avisos» su página, «Sincronización» el aviso de la nube (chipDe),
   // la versión la del núcleo (M.version) y la cuenta la sesión que ya hay (M._in.supa). Mirar no escribe nada.
   const AJ = { av: undefined, ver: null };   // av: cuántos avisos encendidos (undefined leyendo; null: no se pudo leer); ver: lo que dijo «Buscar versión nueva»

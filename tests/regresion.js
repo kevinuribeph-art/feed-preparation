@@ -22648,27 +22648,25 @@
     });
   });
 
-  prueba('MV58', 'Claro u oscuro en el iPhone (D-271, punto 11; lección 229): la píldora de Hoy marca el modo en uso y abre «Apariencia» (Como el iPhone · Claro · Oscuro); elegir cambia al momento, con sus theme-color, y se recuerda en este aparato; al volver a abrir, tema.js lo pinta y en el móvil nunca redirige; «Como el iPhone» vuelve a seguirlo', async () => {
+  prueba('MV58', 'Claro u oscuro en el iPhone (D-271, punto 11; lección 229; desde «Ajustes», D-520 y D-522): la fila «Apariencia» dice lo elegido y abre «Apariencia» (Como el iPhone · Claro · Oscuro); elegir cambia al momento, con sus theme-color, y se recuerda en este aparato; al volver a abrir, tema.js lo pinta y en el móvil nunca redirige; «Como el iPhone» vuelve a seguirlo', async () => {
     await tableroMovil();
     try {
       await enMovilPagina(async () => {
-        const raizH = () => W.document.documentElement, sistema = W.matchMedia('(prefers-color-scheme: dark)').matches, pil = () => W.document.querySelector('#movil .mv-tema');
-        await irMovil('#hoy', '#movil .mv-tema');
-        ok(pil().classList.contains('osc') === sistema && /como el iPhone/.test(pil().getAttribute('aria-label')), 'sin elegir no sigue al iPhone: ' + pil().getAttribute('aria-label'));
-        const d = diana(pil()); ok(d.h >= 44 && d.w >= 44, 'la diana de la píldora: ' + d.w + '×' + d.h);
-        pil().click(); const h = await hojaCara('[data-tema]', '«Apariencia»');
+        const raizH = () => W.document.documentElement, sistema = W.matchMedia('(prefers-color-scheme: dark)').matches, fil = () => W.document.querySelector('#movil [data-aj="tema"]');
+        const aApariencia = async () => { await irMovil('#hoy', '#movil [data-ir="ajustes"]'); W.document.querySelector('#movil [data-ir="ajustes"]').click(); await hasta(() => fil(), 6000, '«Ajustes»'); fil().click(); return hojaCara('[data-tema]', '«Apariencia»'); };
+        const h = await aApariencia();
         igual([...h.querySelectorAll('[data-tema]')].map(b => b.dataset.tema), ['auto', 'claro', 'oscuro'], 'las filas de «Apariencia»');
         ok(h.querySelector('[data-tema="auto"]').classList.contains('on'), 'sin elegir, «Como el iPhone» no está marcada');
         const otro = sistema ? 'claro' : 'oscuro', osc = otro === 'oscuro';
         h.querySelector(`[data-tema="${otro}"]`).click(); await espera(80);
         ok((raizH().dataset.theme === 'dark') === osc && W.localStorage.getItem('mesa-movil-tema') === otro, 'elegir no cambió el modo o no se recordó');
-        ok(pil().classList.contains('osc') === osc && W.document.querySelector(`#movil .hoja [data-tema="${otro}"]`).classList.contains('on'), 'la píldora o la hoja no marcan lo elegido');
+        ok(/^(Claro|Oscuro)$/.test(mvTxt(fil().querySelector('.mv-aj-val'))) && W.document.querySelector(`#movil .hoja [data-tema="${otro}"]`).classList.contains('on'), 'la fila o la hoja no marcan lo elegido');
         ok([...W.document.querySelectorAll('meta[name="theme-color"]')].every(m => m.getAttribute('content') === (osc ? '#15110E' : '#F4EFE8')), 'los theme-color no siguen lo elegido');
         W.__mv58 = 1; W.location.reload();
-        await hasta(() => !W.__mv58 && W.MESA && W.MESA.movil && W.document.querySelector('#movil .mv-tema'), 15000, 'Hoy otra vez');
+        await hasta(() => !W.__mv58 && W.MESA && W.MESA.movil && W.document.querySelector('#movil .titulo'), 15000, 'la cara otra vez');
         M = W.MESA;   // tras recargar, el MESA de la página vieja ya no contesta (lección 238)
         ok(/movil\.html$/.test(W.location.pathname) && !W.MESA_A_MOVIL && (raizH().dataset.theme === 'dark') === osc, 'tema.js no pintó lo elegido o redirigió: ' + W.location.pathname + ' ' + raizH().dataset.theme);
-        pil().click(); const h2 = await hojaCara('[data-tema]', '«Apariencia» otra vez');
+        const h2 = await aApariencia();
         h2.querySelector('[data-tema="auto"]').click(); await espera(80);
         ok(W.localStorage.getItem('mesa-movil-tema') === null && (raizH().dataset.theme === 'dark') === sistema, '«Como el iPhone» no vuelve a seguirlo');
       });
@@ -32252,18 +32250,17 @@
   const yeMarcadas = h => [...h.querySelectorAll('.mv-av-g1 [role="checkbox"][aria-checked="true"]')].map(mvTxt);
   const yeGuardado = async que => { await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, que); };
 
-  prueba('YE10', 'La campana de Hoy lleva a «Avisos» (D-474; D-520: vuelve a «‹ Ajustes»): a la izquierda de «Apariencia», de 44 px, y «‹ Ajustes» vuelve; todo empieza apagado, cada casilla un button con role="checkbox", y cada tipo con su «cuándo» del núcleo; sin window.pushManager, la línea de «no se puede» en lugar del interruptor y «Probar aviso» apagado; abrirla no escribe nada', async () => {
+  prueba('YE10', '«Avisos» desde «Ajustes» (D-474; D-522: el engranaje de Hoy lleva a «Ajustes» y su fila «Avisos», a esta página): «‹ Ajustes» vuelve; todo empieza apagado, cada casilla un button con role="checkbox", y cada tipo con su «cuándo» del núcleo; sin window.pushManager, la línea de «no se puede» en lugar del interruptor y «Probar aviso» apagado; abrirla no escribe nada', async () => {
     await tableroMovil(); await M._test.avBorrarTodo();
     try {
       await enMovilPagina(async () => {
         ok(!W.pushManager, 'este navegador tiene window.pushManager: la prueba no vale');
         await irMovil('#hoy', '#movil .cifras');
-        const b = await hasta(() => W.document.querySelector('#movil header .top-r [data-ir="avisos"]'), 4000, 'la campana');
-        igual(b.getAttribute('aria-label'), 'Avisos', 'su nombre');
-        const pil = W.document.querySelector('#movil header .top-r .mv-tema');
-        ok(pil && (b.compareDocumentPosition(pil) & W.Node.DOCUMENT_POSITION_FOLLOWING) && b.getBoundingClientRect().right <= pil.getBoundingClientRect().left + 1, 'no va a la izquierda de «Apariencia»');
-        const r = b.getBoundingClientRect(); ok(r.width >= 44 && r.height >= 44, 'la campana de ' + Math.round(r.width) + '×' + Math.round(r.height));
+        const g = await hasta(() => W.document.querySelector('#movil header .top-r [data-ir="ajustes"]'), 4000, 'el engranaje');
         const esc0 = contarEscrituras();
+        g.click();
+        const b = await hasta(() => W.document.querySelector('#movil .mv-aj [data-aj="avisos"]'), 6000, 'la fila «Avisos»');
+        const r = b.getBoundingClientRect(); ok(r.width >= 44 && r.height >= 44, 'la fila de ' + Math.round(r.width) + '×' + Math.round(r.height));
         b.click();
         await hasta(() => W.location.hash === '#avisos' && W.document.querySelector('#movil .mv-av-s'), 6000, 'la pantalla «Avisos»'); await espera(250);
         const main = W.document.querySelector('#movil main');
@@ -34348,7 +34345,7 @@
   });
 
   // ---- ajustes-482 · lote 2 ----
-  // la página «Ajustes» del iPhone (D-520, D-521)
+  // la página «Ajustes» del iPhone (D-520, D-521), el engranaje de Hoy (D-522) y los Ajustes del iPhone (D-523)
   const jbAj = () => W.document.querySelector('#movil main.mv-aj');
   const jbFila = k => W.document.querySelector(`#movil .mv-aj [data-aj="${k}"]`);
   const jbVal = k => { const f = jbFila(k), v = f && f.querySelector('.mv-aj-val'); return v ? mvTxt(v) : null; };
@@ -34358,11 +34355,37 @@
   const jbNube = (fase, extra) => { Object.assign(M.movil._ST, { fase }, extra || {}); W.dispatchEvent(new W.Event('online')); };
   const jbEntrar = async () => {
     await irMovil('#hoy', '#movil .cifras');
-    W.location.hash = '#ajustes';   // sin el engranaje aún (2.2)
+    W.document.querySelector('#movil header [data-ir="ajustes"]').click();
     await hasta(() => W.location.hash === '#ajustes' && jbAj() && !jbAj().querySelector('.lugar') && jbFila('version'), 6000, '«Ajustes»'); await espera(150);
   };
   const jbSesion = email => M._in.supa()._sesion({ access_token: 'tok-jb', refresh_token: 'ref-jb', expires_in: 3600, user: { id: 'u-jb', email } });
   const jbVersion = v => async (u, o) => { W.__jbFetch = (W.__jbFetch || []).concat([[String(u), o && o.cache]]); return new W.Response(`<script src="mesa.js?v=${v}"></script>`, { status: 200 }); };
+
+  prueba('JB1', 'La cabecera de Hoy lleva solo el engranaje (D-522): sin campana ni píldora; a la derecha, de 44 px, «Ajustes» para VoiceOver, el engranaje de Lucide; el aviso de la nube a su izquierda sin salirse a 375 px y, con todo bien, nada (ni «Al día»); tocarlo lleva a «Ajustes» sin escribir nada', async () => {
+    await tableroMovil();
+    await enMovilPagina(async () => {
+      await irMovil('#hoy', '#movil .cifras');
+      ok(!W.document.querySelector('#movil .mv-tema') && !W.document.querySelector('#movil [data-ir="avisos"]'), 'siguen la píldora o la campana en Hoy');
+      const fila = W.document.querySelector('#movil header .top-r .top-fila'), g = fila.querySelector('[data-ir="ajustes"]');
+      ok(g && g.tagName === 'BUTTON', 'sin el engranaje');
+      igual(g.getAttribute('aria-label'), 'Ajustes', 'su nombre');
+      ok(g.querySelector('svg circle[r="3"]') && g.querySelector('svg path[d^="M9.671 4.136"]'), 'no es el engranaje de Lucide');
+      const d = diana(g); ok(d.w >= 44 && d.h >= 44, 'su diana: ' + d.w + '×' + d.h);
+      jbNube('apagada'); await espera(200);
+      const ch = W.document.querySelector('#movil header .top-r .nube'), g2 = W.document.querySelector('#movil header .top-r [data-ir="ajustes"]');
+      ok(ch && g2 && ch.getBoundingClientRect().right <= g2.getBoundingClientRect().left + 0.5, 'el aviso de la nube no va a la izquierda del engranaje');
+      ok(g2.getBoundingClientRect().right <= W.innerWidth + 0.5 && ch.getBoundingClientRect().left >= 0, 'algo se sale a 375 px');
+      const vis = [...g2.parentNode.children].filter(x => !x.hidden && x.getBoundingClientRect().width > 0);
+      igual(vis[vis.length - 1], g2, 'el engranaje no es lo último de la derecha');
+      jbNube('turno', { sinSubir: 0, opsN: 0 }); await espera(200);
+      ok(!W.document.querySelector('#movil header .nube') && !/Al día/.test(W.document.querySelector('#movil header').textContent), 'con todo bien sale algo arriba');
+      const esc0 = contarEscrituras(), ls = () => json(Object.keys(W.localStorage).sort().map(k => [k, W.localStorage.getItem(k)])), ls0 = ls();
+      W.document.querySelector('#movil header [data-ir="ajustes"]').click();
+      await hasta(() => W.location.hash === '#ajustes' && jbAj() && !jbAj().querySelector('.lugar') && jbFila('version'), 6000, '«Ajustes»'); await espera(400);
+      igual(esc0.total, 0, 'abrir «Ajustes» escribió: ' + esc0.de.join(', '));
+      igual(ls(), ls0, 'abrir «Ajustes» tocó el localStorage');
+    }, { w: 375, h: 667 });
+  });
 
   prueba('JB2', 'La página «Ajustes» (D-520): «‹ Hoy», su título con su línea y el foco en él; sin pestañas abajo ni el aviso de la nube arriba; Apariencia, Avisos y Versión (Sincronización solo con algo que decir, Cuenta solo con sesión); cada fila que se toca, un botón de 44 px con su nombre; «‹ Hoy» vuelve', async () => {
     await tableroMovil();

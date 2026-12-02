@@ -34833,11 +34833,12 @@
     const d = await hasta(() => dialogo() && dialogo().querySelector('[data-act="cp-ir"]') && dialogo(), 15000, 'el aviso');
     const txt = d.textContent.replace(/\s+/g, ' ');
     ok(/2 fotos nuevas · /.test(txt), 'las nuevas: ' + txt);
-    ok(/3 ya están en la Mesa, 2 vueltas a exportar\. No se suben\./.test(txt), 'las que ya están: ' + txt);
-    ok(/2 tienen otro retoque; la anterior que se sustituye no vuelve\./.test(txt), 'los retoques: ' + txt);
+    ok(/3 ya están en la Mesa y no se suben: 2 son las mismas fotos, exportadas otra vez\./.test(txt), 'las que ya están: ' + txt);
+    ok(/2 tienen otro retoque\./.test(txt), 'los retoques: ' + txt);
     const filas = [...d.querySelectorAll('.cp-ret li')];
     igual(filas.map(li => li.querySelector('b').textContent), ['jd-c.jpg', 'jd-d.jpg'], 'las filas');
-    ok(/La nueva sustituye a la anterior, que no se usa\./.test(filas[0].textContent), 'la que no se usa: ' + filas[0].textContent);
+    ok(/La nueva sustituye a la anterior, que no se usa\. No se puede deshacer\./.test(filas[0].textContent), 'la que no se usa: ' + filas[0].textContent);
+    ok(!filas[0].classList.contains('queda') && filas[1].classList.contains('queda'), 'la que se queda no se distingue');
     ok(/Se queda la anterior, que va en Foto 1\.1; la nueva no se sube\./.test(filas[1].textContent), 'la usada: ' + filas[1].textContent);
     igual(filas.map(li => li.querySelectorAll('img[src^="data:image/jpeg"]').length), [2, 2], 'las dos fotos de cada retoque');
     igual([d.querySelector('[data-act="cp-ir"]').textContent, d.querySelector('[data-act="cp-todas"]').textContent], ['Subir 3', 'Subir las 7 igualmente'], 'los botones');
@@ -34906,7 +34907,7 @@
       ok(!r.sustituye && r.uso === 'nose', 'sin poder leerlo: ' + json(r));
       await ui().subir(items4([await escena('jd-c.jpg', 13, { ret: RET1 })]), null);
       const d = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 15000, 'el aviso');
-      ok(/Se queda la anterior: no se pudo comprobar si se usa\./.test(d.textContent) && /^En 1 carpeta, a la bandeja\.Tiene otro retoque\./.test(d.textContent.replace(/^×?Subir «Sesión»/, '')), 'el aviso: ' + d.textContent);
+      ok(/Se queda la anterior y la nueva no se sube: no se pudo comprobar si la anterior se usa\./.test(d.textContent) && /^Va a la bandeja, en 1 carpeta\.Tiene otro retoque\./.test(d.textContent.replace(/^×?Subir «Sesión»/, '')) && d.querySelector('[data-act="cp-ir"]').textContent === 'Usar la de la Mesa', 'el aviso: ' + d.textContent);
       sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
       await fin4(/Nada subido|ya estaba/);
       igual(porNombre()['Sesión'].files, Object.values(id), 'sin poder leerlo cambió la carpeta');
@@ -34996,8 +34997,8 @@
     sinAvisos4();
     const p2 = M.addFiles([await escena('jd-c.jpg', 13, { ret: RET1 })], 'r2');
     const d2 = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 8000, 'el aviso del retoque');
-    ok(/Subir «jd-c\.jpg»/.test(d2.querySelector('h3').textContent) && d2.querySelector('p').textContent === 'A «Foto 1.2».' && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d2.textContent);
-    ok(/^Tiene otro retoque; la anterior que se sustituye no vuelve\./.test(d2.querySelectorAll('p')[1].textContent) && d2.querySelector('[data-act="cp-todas"]').textContent === 'Subirla igualmente', 'con una sola foto: ' + d2.textContent);
+    ok(/Subir «jd-c\.jpg»/.test(d2.querySelector('h3').textContent) && d2.querySelector('p').textContent === 'Va a «Foto 1.2».' && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d2.textContent);
+    ok(d2.querySelectorAll('p')[1].textContent === 'Tiene otro retoque.' && d2.querySelector('[data-act="cp-todas"]').textContent === 'Subirla igualmente', 'con una sola foto: ' + d2.textContent);
     q('.detail:not([hidden]) .card > .x').click();
     igual(await p2, [], 'cerrar el aviso puso algo');
     ok(M.board().tray.includes(id.c), 'cerrar el aviso cambió la bandeja');
@@ -35067,7 +35068,7 @@
       q('.detail:not([hidden]) .card > .x').click();
       sinAvisos4();
       await ui().elegidas([it[0].file]);
-      await hasta(() => qa('.toasts .toast').some(t => /^Una no se pudo comparar \(la de la Mesa aún no ha llegado aquí\): se ha subido\.$/.test(t.textContent)), 8000, 'el aviso corto');
+      await hasta(() => qa('.toasts .toast').some(t => /^Una no se pudo comparar \(la de la Mesa aún no ha llegado a este ordenador\): se ha subido\.$/.test(t.textContent)), 8000, 'el aviso corto');
     } finally { await M._in.idbPut('files', id.c, rec); }
   });
 

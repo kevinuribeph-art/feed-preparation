@@ -100,7 +100,7 @@
   }
   async function mini(blob) {                  // a small picture for the warning, inside the page (nothing to let go of later)
     try {
-      const bm = await createImageBitmap(blob), k = 112 / Math.max(bm.width, bm.height), c = document.createElement('canvas');
+      const bm = await createImageBitmap(blob), k = 160 / Math.max(bm.width, bm.height), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
       const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
       return c.toDataURL('image/jpeg', 0.82);
@@ -185,19 +185,19 @@
     const nuevas = l('nueva'), ya = l('ya'), iguales = l('igual'), rets = l('retoque'), sinBajar = fotos.filter(it => (plan.por.get(it) || {}).t === 'sinBajar');
     const sust = rets.filter(it => plan.por.get(it).sustituye), bNuevas = nuevas.reduce((n, x) => n + x.file.size, 0), bytes = bNuevas + sust.reduce((n, x) => n + x.file.size, 0);
     const nYa = ya.length + iguales.length, sube = nuevas.length + sust.length, una = fotos.length === 1, donde = `${ctx.carpetas ? ` en ${num(ctx.carpetas)} ${ctx.carpetas === 1 ? 'carpeta' : 'carpetas'}` : ''}, a ${ctx.a}`;
-    const soloDonde = donde.replace(/^,? /, ''), mayus = t => t.charAt(0).toUpperCase() + t.slice(1);   // nothing new: where they go, alone
     let h = !plan.hay ? `<p><b>${num(fotos.length)} ${fotos.length === 1 ? 'foto' : 'fotos'} · ${pes(bNuevas)}</b>${donde}.</p>`
       : nuevas.length ? `<p><b>${num(nuevas.length)} ${nuevas.length === 1 ? 'foto nueva' : 'fotos nuevas'} · ${pes(bNuevas)}</b>${donde}.</p>`
-      : `<p>${mayus(soloDonde)}.</p>`;
-    if (nYa && !iguales.length) h += `<p>${nYa === 1 ? 'Una ya está' : `${num(nYa)} ya están`} en la Mesa: se usa el mismo archivo y no ocupan más.</p>`;
-    else if (nYa) h += `<p>${nYa === 1 ? 'Una ya está' : `${num(nYa)} ya están`} en la Mesa${iguales.length === nYa ? `: la misma foto, vuelta a exportar. No se ${nYa === 1 ? 'sube' : 'suben'}` : `, ${num(iguales.length)} ${iguales.length === 1 ? 'vuelta' : 'vueltas'} a exportar. No se suben`}.</p>`;
+      : `<p>${una ? 'Va' : 'Van'} a ${ctx.a}${ctx.carpetas ? `, en ${num(ctx.carpetas)} ${ctx.carpetas === 1 ? 'carpeta' : 'carpetas'}` : ''}.</p>`;   // nothing new: where they go
+    if (nYa && !iguales.length) h += `<p>${nYa === 1 ? 'Una ya está en la Mesa: se usa el mismo archivo y no ocupa más' : `${num(nYa)} ya están en la Mesa: se usan los mismos archivos y no ocupan más`}.</p>`;
+    else if (nYa) h += `<p>${nYa === 1 ? 'Una ya está en la Mesa y no se sube: es la misma foto, exportada otra vez'
+      : `${num(nYa)} ya están en la Mesa y no se suben: ${iguales.length === nYa ? 'son las mismas fotos, exportadas otra vez' : iguales.length === 1 ? 'una es la misma foto, exportada otra vez' : `${num(iguales.length)} son las mismas fotos, exportadas otra vez`}`}.</p>`;
     if (rets.length) {
       const fila = it => {
-        const r = plan.por.get(it), que = r.sustituye ? 'La nueva sustituye a la anterior, que no se usa.' : r.uso === 'nose' ? 'Se queda la anterior: no se pudo comprobar si se usa.' : `Se queda la anterior, que ${esc(r.uso)}; la nueva no se sube.`;
+        const r = plan.por.get(it), que = r.sustituye ? 'La nueva sustituye a la anterior, que no se usa. No se puede deshacer.' : r.uso === 'nose' ? 'Se queda la anterior y la nueva no se sube: no se pudo comprobar si la anterior se usa.' : `Se queda la anterior, que ${esc(r.uso)}; la nueva no se sube.`;
         const fotoDe = (u, alt) => (u ? `<img src="${u}" alt="${alt}">` : `<i class="cp-sin" aria-hidden="true"></i>`);
-        return `<li><span class="cp-par">${fotoDe(r.vAnt, 'La de la Mesa')}<svg class="cp-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>${fotoDe(r.vNueva, 'La nueva')}</span><span class="cp-rt"><b>${esc(it.file.name)}</b><span>${que}</span></span></li>`;
+        return `<li${r.sustituye ? '' : ' class="queda"'}><span class="cp-par">${fotoDe(r.vAnt, 'La de la Mesa')}<svg class="cp-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>${fotoDe(r.vNueva, 'La nueva')}</span><span class="cp-rt"><b title="${esc(it.file.name)}">${esc(it.file.name)}</b><span>${que}</span></span></li>`;
       };
-      h += `<p>${rets.length === 1 ? (una ? 'Tiene' : 'Una tiene') : `${num(rets.length)} tienen`} otro retoque${sust.length ? `; ${sust.length === 1 ? 'la anterior que se sustituye no vuelve' : 'las anteriores que se sustituyen no vuelven'}` : ''}.</p>`
+      h += `<p>${rets.length === 1 ? (una ? 'Tiene' : 'Una tiene') : `${num(rets.length)} tienen`} otro retoque.</p>`
         + `<ul class="cp-ret">${rets.slice(0, 6).map(fila).join('')}</ul>${rets.length > 6 ? `<p class="cp-mas">y ${num(rets.length - 6)} más</p>` : ''}`;
     }
     if (sinBajar.length) h += `<p>${sinBajar.length === 1 ? 'Una no se puede comparar' : `${num(sinBajar.length)} no se pueden comparar`}: la de la Mesa aún no ha llegado a este ordenador. Se ${sinBajar.length === 1 ? 'sube' : 'suben'} como ${sinBajar.length === 1 ? 'nueva' : 'nuevas'}.</p>`;
@@ -207,7 +207,7 @@
       + (e.persistida ? '' : '<p>El navegador no garantiza conservar estas fotos si el disco se llena: deja espacio libre y guarda los originales en el disco.</p>');
     if (ctx.saltados) h += `<p>${esc(ctx.saltados)}.</p>`;
     const todas = plan.hay ? `<button type="button" class="lnk" data-act="cp-todas">${una ? 'Subirla igualmente' : `Subir las ${num(fotos.length)} igualmente`}</button>` : '';
-    return h + `<div class="form"><div class="row">${todas}<button type="button" class="btn" data-act="cp-ir">${plan.hay && sube ? `Subir ${num(sube)}` : 'Subir'}</button></div></div>`;   // no «Cancelar»: the × (D-155)
+    return h + `<div class="form"><div class="row">${todas}<button type="button" class="btn" data-act="cp-ir">${!plan.hay ? 'Subir' : sube ? `Subir ${num(sube)}` : una ? 'Usar la de la Mesa' : 'Usar las de la Mesa'}</button></div></div>`;   // no «Cancelar»: the × (D-155)
   }
   function mostrar(fotos, plan, ctx) {
     I().showDialog('subircarpeta', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${ctx.titulo}</h3>` + textoAviso(fotos, plan, ctx));
@@ -368,7 +368,7 @@
       for (const it of iguales) { const v = plan.por.get(it); if (!v.id) continue; sb.idx.set(it.file.name + '|' + it.file.size, v.id); try { await I().entrarFoto(sb, destino, it.file, it.type); } catch (e) { /* it stays where it was */ } }
     }
     const n = iguales.length, b = sinBajar.length;
-    const txt = [n ? `${n === 1 ? 'Una ya estaba' : `${num(n)} ya estaban`} en la Mesa: no se ${n === 1 ? 'ha' : 'han'} subido` : '', b ? `${b === 1 ? 'una no se pudo comparar' : `${num(b)} no se pudieron comparar`} (la de la Mesa aún no ha llegado aquí): se ${b === 1 ? 'ha' : 'han'} subido` : ''].filter(Boolean).join('; ');
+    const txt = [n ? `${n === 1 ? 'Una ya estaba' : `${num(n)} ya estaban`} en la Mesa: no se ${n === 1 ? 'ha' : 'han'} subido` : '', b ? `${b === 1 ? 'una no se pudo comparar' : `${num(b)} no se pudieron comparar`} (la de la Mesa aún no ha llegado a este ordenador): se ${b === 1 ? 'ha' : 'han'} subido` : ''].filter(Boolean).join('; ');
     const t = txt.charAt(0).toUpperCase() + txt.slice(1) + '.';
     if (n) I().toast(t, { action: n === 1 ? 'Subirla' : 'Subirlas', ms: 10000, onAction: () => M.addFiles(iguales.map(it => it.orig), null, op()) });
     else I().toast(t, { ms: 8000 });

@@ -184,10 +184,11 @@
     const pes = I().pesoTxt, esc = I().esc, l = t => fotos.filter(it => (plan.por.get(it) || { t: 'nueva' }).t === t || (t === 'nueva' && (plan.por.get(it) || {}).t === 'sinBajar'));
     const nuevas = l('nueva'), ya = l('ya'), iguales = l('igual'), rets = l('retoque'), sinBajar = fotos.filter(it => (plan.por.get(it) || {}).t === 'sinBajar');
     const sust = rets.filter(it => plan.por.get(it).sustituye), bNuevas = nuevas.reduce((n, x) => n + x.file.size, 0), bytes = bNuevas + sust.reduce((n, x) => n + x.file.size, 0);
-    const nYa = ya.length + iguales.length, sube = nuevas.length + sust.length, donde = `${ctx.carpetas ? ` en ${num(ctx.carpetas)} ${ctx.carpetas === 1 ? 'carpeta' : 'carpetas'}` : ''}, a ${ctx.a}`;
-    let h = plan.hay
-      ? `<p><b>${nuevas.length ? `${num(nuevas.length)} ${nuevas.length === 1 ? 'foto nueva' : 'fotos nuevas'} · ${pes(bNuevas)}` : 'Ninguna foto nueva'}</b>${donde}.</p>`
-      : `<p><b>${num(fotos.length)} ${fotos.length === 1 ? 'foto' : 'fotos'} · ${pes(bNuevas)}</b>${donde}.</p>`;
+    const nYa = ya.length + iguales.length, sube = nuevas.length + sust.length, una = fotos.length === 1, donde = `${ctx.carpetas ? ` en ${num(ctx.carpetas)} ${ctx.carpetas === 1 ? 'carpeta' : 'carpetas'}` : ''}, a ${ctx.a}`;
+    const soloDonde = donde.replace(/^,? /, ''), mayus = t => t.charAt(0).toUpperCase() + t.slice(1);   // nothing new: where they go, alone
+    let h = !plan.hay ? `<p><b>${num(fotos.length)} ${fotos.length === 1 ? 'foto' : 'fotos'} · ${pes(bNuevas)}</b>${donde}.</p>`
+      : nuevas.length ? `<p><b>${num(nuevas.length)} ${nuevas.length === 1 ? 'foto nueva' : 'fotos nuevas'} · ${pes(bNuevas)}</b>${donde}.</p>`
+      : `<p>${mayus(soloDonde)}.</p>`;
     if (nYa && !iguales.length) h += `<p>${nYa === 1 ? 'Una ya está' : `${num(nYa)} ya están`} en la Mesa: se usa el mismo archivo y no ocupan más.</p>`;
     else if (nYa) h += `<p>${nYa === 1 ? 'Una ya está' : `${num(nYa)} ya están`} en la Mesa${iguales.length === nYa ? `: la misma foto, vuelta a exportar. No se ${nYa === 1 ? 'sube' : 'suben'}` : `, ${num(iguales.length)} ${iguales.length === 1 ? 'vuelta' : 'vueltas'} a exportar. No se suben`}.</p>`;
     if (rets.length) {
@@ -196,7 +197,7 @@
         const fotoDe = (u, alt) => (u ? `<img src="${u}" alt="${alt}">` : `<i class="cp-sin" aria-hidden="true"></i>`);
         return `<li><span class="cp-par">${fotoDe(r.vAnt, 'La de la Mesa')}<svg class="cp-fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>${fotoDe(r.vNueva, 'La nueva')}</span><span class="cp-rt"><b>${esc(it.file.name)}</b><span>${que}</span></span></li>`;
       };
-      h += `<p>${rets.length === 1 ? 'Una tiene' : `${num(rets.length)} tienen`} otro retoque${sust.length ? `; ${sust.length === 1 ? 'la anterior que se sustituye no vuelve' : 'las anteriores que se sustituyen no vuelven'}` : ''}.</p>`
+      h += `<p>${rets.length === 1 ? (una ? 'Tiene' : 'Una tiene') : `${num(rets.length)} tienen`} otro retoque${sust.length ? `; ${sust.length === 1 ? 'la anterior que se sustituye no vuelve' : 'las anteriores que se sustituyen no vuelven'}` : ''}.</p>`
         + `<ul class="cp-ret">${rets.slice(0, 6).map(fila).join('')}</ul>${rets.length > 6 ? `<p class="cp-mas">y ${num(rets.length - 6)} más</p>` : ''}`;
     }
     if (sinBajar.length) h += `<p>${sinBajar.length === 1 ? 'Una no se puede comparar' : `${num(sinBajar.length)} no se pueden comparar`}: la de la Mesa aún no ha llegado a este ordenador. Se ${sinBajar.length === 1 ? 'sube' : 'suben'} como ${sinBajar.length === 1 ? 'nueva' : 'nuevas'}.</p>`;
@@ -205,7 +206,7 @@
       + (e.libre != null && bytes > e.libre - e.m ? `<p><b>No cabe todo:</b> la subida se para cuando queden ${pes(e.m)} libres, y lo subido se queda en su carpeta.</p>` : '')
       + (e.persistida ? '' : '<p>El navegador no garantiza conservar estas fotos si el disco se llena: deja espacio libre y guarda los originales en el disco.</p>');
     if (ctx.saltados) h += `<p>${esc(ctx.saltados)}.</p>`;
-    const todas = plan.hay ? `<button type="button" class="lnk" data-act="cp-todas">Subir las ${num(fotos.length)} igualmente</button>` : '';
+    const todas = plan.hay ? `<button type="button" class="lnk" data-act="cp-todas">${una ? 'Subirla igualmente' : `Subir las ${num(fotos.length)} igualmente`}</button>` : '';
     return h + `<div class="form"><div class="row">${todas}<button type="button" class="btn" data-act="cp-ir">${plan.hay && sube ? `Subir ${num(sube)}` : 'Subir'}</button></div></div>`;   // no «Cancelar»: the × (D-155)
   }
   function mostrar(fotos, plan, ctx) {

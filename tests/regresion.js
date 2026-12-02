@@ -34906,7 +34906,7 @@
       ok(!r.sustituye && r.uso === 'nose', 'sin poder leerlo: ' + json(r));
       await ui().subir(items4([await escena('jd-c.jpg', 13, { ret: RET1 })]), null);
       const d = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 15000, 'el aviso');
-      ok(/Se queda la anterior: no se pudo comprobar si se usa\./.test(d.textContent) && /2 ya están|Una tiene otro retoque\./.test(d.textContent.replace(/\s+/g, ' ')), 'el aviso: ' + d.textContent);
+      ok(/Se queda la anterior: no se pudo comprobar si se usa\./.test(d.textContent) && /^En 1 carpeta, a la bandeja\.Tiene otro retoque\./.test(d.textContent.replace(/^×?Subir «Sesión»/, '')), 'el aviso: ' + d.textContent);
       sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
       await fin4(/Nada subido|ya estaba/);
       igual(porNombre()['Sesión'].files, Object.values(id), 'sin poder leerlo cambió la carpeta');
@@ -34996,7 +34996,8 @@
     sinAvisos4();
     const p2 = M.addFiles([await escena('jd-c.jpg', 13, { ret: RET1 })], 'r2');
     const d2 = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 8000, 'el aviso del retoque');
-    ok(/Subir «jd-c\.jpg»/.test(d2.querySelector('h3').textContent) && /a «Foto 1\.2»/.test(d2.textContent) && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d2.textContent);
+    ok(/Subir «jd-c\.jpg»/.test(d2.querySelector('h3').textContent) && d2.querySelector('p').textContent === 'A «Foto 1.2».' && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d2.textContent);
+    ok(/^Tiene otro retoque; la anterior que se sustituye no vuelve\./.test(d2.querySelectorAll('p')[1].textContent) && d2.querySelector('[data-act="cp-todas"]').textContent === 'Subirla igualmente', 'con una sola foto: ' + d2.textContent);
     q('.detail:not([hidden]) .card > .x').click();
     igual(await p2, [], 'cerrar el aviso puso algo');
     ok(M.board().tray.includes(id.c), 'cerrar el aviso cambió la bandeja');

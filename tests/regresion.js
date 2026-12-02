@@ -35524,7 +35524,7 @@
       const b = await hasta(() => sub(jeId('2026-12')), 3000, 'su fila');
       igual([b.textContent.trim(), sub('je-2026-11').textContent.trim()], ['Falta el PDF', 'Subir PDF'], 'las dos filas');
       const num = q(`.detail[data-dlg="editclient"] tr.co-f[data-id="${jeId('2026-12')}"] [data-co="num"]`);
-      num.value = 'JE-7'; num.dispatchEvent(new W.Event('change', { bubbles: true }));
+      num.focus(); num.value = 'JE-7'; num.dispatchEvent(new W.Event('input', { bubbles: true })); num.dispatchEvent(new W.Event('change', { bubbles: true }));   // as one types it: with its focus, a redraw keeps it
       await hasta(() => sub(jeId('2026-12')) && sub(jeId('2026-12')).textContent.trim() === 'Subir PDF', 3000, 'con su número');
       M._in.closeDetail();
       // con su PDF (sin número), tampoco
@@ -35533,6 +35533,14 @@
       await CB().dlgCliente(CLIENTE, 'cobros');
       ok(!q(`.detail[data-dlg="editclient"] tr.co-f[data-id="${jeId('2026-12')}"] .co-falta`), 'con su PDF dice «Falta el PDF»');
       M._in.closeDetail();
+      // un cliente «Sin IVA»: la suya nace sin IVA y sin «Falta el PDF» (segunda ronda: antes que el acuerdo sin IVA, por su camino)
+      await M._in.idbDel('cobros', jeId('2026-12')); M._test.solas(false); await CB().leer(true);
+      const s = await M.cobros.sinIva(CLIENTE, true); ok(s && s.ok, 'sin IVA: ' + json(s));
+      await CB().solasPasar('antes'); M._test.solas(true); await jePasar();
+      igual((await jeRec('2026-12') || {}).iva, 0, 'la de un cliente sin IVA');
+      await CB().dlgCliente(CLIENTE, 'cobros');
+      igual((await hasta(() => sub(jeId('2026-12')), 3000, 'su fila')).textContent.trim(), 'Subir PDF', 'un cliente sin IVA');
+      M._in.closeDetail(); await M.cobros.sinIva(CLIENTE, false);
       // su IVA, no el del cliente: una de un acuerdo «sin IVA» en un cliente con IVA (revisión)
       await M._in.idbDel('cobros', jeId('2026-12')); M._test.solas(false); await CB().leer(true);
       await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 500, base: 500, iva: 0, dia: 5, plazo: 15, desde: '2026-10', renueva: true });
@@ -35540,11 +35548,6 @@
       igual((await jeRec('2026-12') || {}).iva, 0, 'la de un acuerdo sin IVA');
       await CB().dlgCliente(CLIENTE, 'cobros');
       igual((await hasta(() => sub(jeId('2026-12')), 3000, 'su fila')).textContent.trim(), 'Subir PDF', 'una sin IVA en un cliente con IVA');
-      M._in.closeDetail();
-      await CB().parche(jeId('2026-12'), { factura: '' });
-      const s = await M.cobros.sinIva(CLIENTE, true); ok(s && s.ok, 'sin IVA: ' + json(s));
-      await CB().dlgCliente(CLIENTE, 'cobros');
-      igual((await hasta(() => sub(jeId('2026-12')), 3000, 'su fila')).textContent.trim(), 'Subir PDF', 'un cliente sin IVA');
     } finally { M._in.closeDetail(); await M.cobros.sinIva(CLIENTE, false); await jeFin(); }
   });
 
@@ -35662,6 +35665,10 @@
       const nuevo = CB().acuerdos(CLIENTE).find(a => a.id !== viejo); igual(nuevo && nuevo.renegociar, '2027-08-31', 'el nuevo desde marzo');
       await CB().acuCambiar(CLIENTE, viejo, { meses: 12 }); igual(jeRen(viejo), '2027-02-28', 'el de antes, cortado por el nuevo');
       ok(CB().renegInfo(CB().acuerdos(CLIENTE).find(a => a.id === viejo)).otro, 'el cortado no dice «sigue otro acuerdo»');
+      // con un hueco entre los dos, el primero no lo dice (segunda ronda)
+      await M._test.cobBorrarTodo(); await CB().acuGuardar(CLIENTE, { pago: 'unico', importe: 2000, dia: 1, plazo: 15, desde: '2026-11', meses: 4 }, true); const u4 = id0();
+      await CB().acuNuevo(CLIENTE, '2027-06');
+      const iu = CB().renegInfo(CB().acuerdos(CLIENTE).find(a => a.id === u4)); ok(iu && !iu.otro, 'con un hueco: ' + JSON.stringify(iu));
       // «Hecho» y después un cambio: la fecha guarda su sitio (revisión)
       await M._test.cobBorrarTodo(); await CB().acuGuardar(CLIENTE, JE_SEM, true); igual(jeRen(), '2027-05-31', 'otra vez');
       await cambia({ renegociar: '2027-11-30' });   // as «Hecho» leaves it
@@ -35728,10 +35735,13 @@
       ok(/Renegociar el acuerdo/.test(g.textContent) && /en 30 días · se cumple su semestre 31 may · 2\.?700 € \+ 567 € IVA el siguiente/.test(g.textContent), 'lo que dice: ' + g.textContent);
       const b = () => q('.pp-grupo[data-cat="acuerdos"] [data-acu]');
       // clic derecho: «Hecho»
+      const ae = () => W.document.activeElement, enFila = () => !!(ae() && ae().closest && ae().closest('.pp-av'));
+      if (ae() && ae().blur) ae().blur();
       clicDerecho(b()); let m = await hasta(() => q('.pp-menu'), 2000, 'su clic derecho');
       igual([...m.querySelectorAll('button')].map(x => x.textContent.trim()), ['Hecho'], 'su menú'); m.querySelector('[data-a="hecho"]').click();
       await hasta(() => jeRen() === '2027-11-30', 3000, '«Hecho» no la pasó al 30 nov');
       await hasta(() => !ppGrupo('acuerdos'), 3000, 'la fila sigue');
+      ok(!enFila(), 'con el ratón, el foco a una fila');   // only with the keyboard (segunda ronda)
       ok(/Renegociado · Acuerdo de .* · ahora el 30 nov/.test(qa('.toasts .toast').map(t => t.textContent).join(' | ')), 'su aviso no dice la fecha nueva');
       tecla('z', { meta: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-05-31' && ppGrupo('acuerdos'), 3000, '⌘Z no la devolvió');
       tecla('z', { meta: true, shift: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-11-30' && !ppGrupo('acuerdos'), 3000, '⇧⌘Z no la rehizo');
@@ -35739,6 +35749,8 @@
       // ⇧F10 con el foco en la fila
       b().focus(); tecla('F10', { shift: true, en: b() }); m = await hasta(() => q('.pp-menu'), 2000, '⇧F10');
       m.querySelector('[data-a="hecho"]').click(); await hasta(() => jeRen() === '2027-11-30', 3000, '«Hecho» desde el teclado');
+      await hasta(() => !ppGrupo('acuerdos'), 3000, 'la fila sigue (teclado)');
+      { const f0 = q('.pp-grupo .pp-av'); ok(f0 ? ae() === f0 : ae() === W.document.body, 'con el teclado, el foco perdido: ' + (ae() && ae().className)); }
       await M.personal.deshacer(); await hasta(() => jeRen() === '2027-05-31' && b(), 3000, '⌘Z otra vez');
       // en pausa, nada que ofrecer (revisión)
       const bc = new W.BroadcastChannel('mesa-feed');
@@ -35779,11 +35791,15 @@
           // pasada su fecha, la siguiente aún dentro de su aviso: la fila se queda, con la nueva (revisión)
           await espera(650); relojEn('2027-11-05T10:00:00+01:00'); await M.movil.releer();
           await hasta(() => zaW(ka) && /hace 158 días/.test(mvTxt(zaW(ka))), 6000, 'vencida en Hoy');
+          ok(/^Se ha pasado/.test(zaW(ka).closest('section').querySelector('h2').textContent.trim()), 'vencida, no en «Se ha pasado»');
           sinAviso(); await zaAbre(ka); zaToque(zaW(ka).querySelector('[data-a="dzacuhecho"]'));
           let salio = 0; for (const t0 = Date.now(); Date.now() - t0 < 900;) { const w = zaW(ka); if (!w || w.classList.contains('dz-sale')) salio++; await espera(25); }   // never folded, not even a moment
           await hasta(async () => (await M._in.idbGet('acuerdos', id)).renegociar === '2027-11-30', 15000, 'no pasó al 30 nov');
           igual(salio, 0, 'la fila salió de Hoy con su fecha nueva a 25 días');
           await hasta(() => !M.movil._ST.guardando && zaW(ka) && /se cumple su semestre 30 nov/.test(mvTxt(zaW(ka))), 15000, 'la fila sin su fecha nueva');
+          // guardado, Hoy se relee: la fila pasa de «Se ha pasado» a «Acuerdos» (segunda ronda)
+          const sec = () => { const s0 = zaW(ka) && zaW(ka).closest('section'), h = s0 && s0.querySelector('h2'); return h ? h.textContent.trim() : ''; };
+          await hasta(() => /^Acuerdos/.test(sec()), 6000, 'sigue en: ' + sec());
         } finally { await C.fin(); }
       });
     } finally { await jeFin(); }
@@ -35819,22 +35835,24 @@
     } finally { W.setTimeout = T0; W.IDBObjectStore.prototype.getAll = P0; await M._test.avBorrarTodo(); await jeFin(); }
   });
 
-  prueba('JE15', 'Arreglos de la revisión del lote 5 (D-533, D-534): sobre una lectura fallida, aunque haya caché, no crea; una factura borrada por una Mesa de antes este mes o el anterior no vuelve sola; la web mira una vez cada 10 min aunque el servidor no conteste (no cada 3 s); tras un envío a mano ya no dice por qué no fue sola', async () => {
+  prueba('JE15', 'Arreglos de la revisión del lote 5 (D-533, D-534): sobre una lectura fallida, aunque haya caché, no crea (ni MESA.cobros.solas la da); la factura de un mes borrada por una Mesa de antes no vuelve sola y otra borrada no la frena; la web mira una vez cada 10 min aunque el servidor no conteste (no cada 3 s); tras un envío a mano ya no dice por qué no fue sola', async () => {
     await jeBase({ cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
     const P0 = W.IDBObjectStore.prototype.getAll;
     try {
       await CB().leer(true); ok(!CB().mal(), 'sin leer');
       W.IDBObjectStore.prototype.getAll = function (...x) { if (this.name === 'cobros') throw new W.DOMException('falla de prueba', 'UnknownError'); return P0.apply(this, x); };
-      try { igual(await jePasar(), [], 'sobre una lectura fallida con caché'); } finally { W.IDBObjectStore.prototype.getAll = P0; }
+      try { igual(await jePasar(), [], 'sobre una lectura fallida con caché'); ok((await M.cobros.solas()).error, 'solas() sobre la caché'); } finally { W.IDBObjectStore.prototype.getAll = P0; }
       ok(!(await jeRec('2026-12')), 'la creó sobre la caché');
       igual((await jePasar()).map(r => r.periodo), ['2026-12'], 'leída bien otra vez');
-      // borrada por una Mesa de antes (su lápida, sin mes): este mes o el anterior, no vuelve; antes, sí
-      for (const [at, crea] of [['2026-11-20T10:00:00.000Z', false], ['2026-10-20T10:00:00.000Z', true]]) {
+      // borrada por una Mesa de antes (su lápida, sin mes): solo la del id de ese mes no vuelve; otra cualquiera (un cobro puntual,
+      // otro mes) nunca la frena (segunda ronda)
+      for (const [lid, crea] of [[`co-${CLIENTE}-2026-12`, false], ['co-de-antes', true], [`co-${CLIENTE}-2026-11`, true]]) {
         jeOn(false); await M._test.cobBorrarTodo();
         await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true });
-        await M._in.diario.sinDiario('cobros', 'readwrite', st => st.put({ id: 'co-de-antes', cliente: CLIENTE, borrado: true, at }, 'co-de-antes'));
+        await M._in.diario.sinDiario('cobros', 'readwrite', st => st.put({ id: lid, cliente: CLIENTE, borrado: true, at: '2026-11-20T10:00:00.000Z' }, lid));
         await CB().leer(true); await CB().solasPasar('antes'); jeOn(true);
-        igual((await jePasar()).map(r => r.periodo), crea ? ['2026-12'] : [], 'borrada por una Mesa de antes el ' + at.slice(0, 10));
+        const sv = await M.cobros.solas(); igual((sv.facturas || []).map(r => r.mes), crea ? ['2026-12'] : [], 'solas() con la lápida ' + lid);
+        igual((await jePasar()).map(r => r.periodo), crea ? ['2026-12'] : [], 'borrada por una Mesa de antes: ' + lid);
       }
     } finally { W.IDBObjectStore.prototype.getAll = P0; await jeFin(); }
     // su web

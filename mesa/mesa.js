@@ -7023,7 +7023,7 @@ ${TK_FUENTES}
     const T = renegTramos(a), f = cobDia(a && a.renegociar), i = f ? T.findIndex(t => ultimoDia(t.hasta) === f) : -1; if (i < 0) return null;
     const sig = T[i + 1];
     const ps = sig ? acuParte(a, sig) : null;
-    const otro = !sig && !!a.cliente && acuerdosDe(a.cliente).some(b => b.id !== a.id && b.desde && a.desde && b.desde > a.desde);   // cut by the next agreement (revisión)
+    const tras = addMonths(f.slice(0, 7), 1), otro = !sig && !!a.cliente && acuerdosDe(a.cliente).some(b => b.id !== a.id && b.desde && a.desde && b.desde > a.desde && b.desde <= tras);   // the next agreement follows right after (revisión: with a gap, it doesn't renew)
     return { nombre: RENEG_NOM[a.pago] || 'su periodo', fin: f, sig: ps ? cobImpTxt(ps, ps.importe, ' el siguiente') : '', otro };   // «2700 € + 567 € IVA el siguiente»
   }
   // whether a date to renegotiate is already in its notice: from RENEG_DIAS days before (also gone past) (D-538); the Mac's page and
@@ -7362,9 +7362,10 @@ ${TK_FUENTES}
   const solaId = (cli, m) => `fs-${cli}-${m}`;
   const esSola = r => !!r && COB_MES.test(r.periodo || '') && r.id === solaId(r.cliente, r.periodo);
   // what it would make today (no writing): of each monthly client, its month and, billed the month before, the next one
-  // an invoice deleted by a Mesa of before (its tombstone has no month, nor the Mesa's id's): a client with one deleted before
-  // RENEG_CORTE from the month before on doesn't get that month's made (revisión: «una borrada no vuelve»); later ones leave theirs
-  const antesBorro = (cli, m) => [...COB.values()].some(r => { const t = r && r.borrado && r.cliente === cli && !esSola(r) && String(r.at || '') < RENEG_CORTE ? Date.parse(r.at) : NaN; return isFinite(t) && madParts(new Date(t)).day.slice(0, 7) >= addMonths(m, -1); });
+  // an invoice of a month deleted by a Mesa of before: a tombstone keeps no month, so only an id that says it (`co-<client>-<month>`,
+  // the ones loaded with their month) stops that month's (revisión: «una borrada no vuelve»; any other one deleted, even a «cobro
+  // puntual», never stops one, second round). Since the 4.87 a deleted one leaves the Mesa's own tombstone (solasLapidas)
+  const antesBorro = (cli, m) => { const r = COB.get(`co-${cli}-${m}`); return !!(r && r.borrado); };
   function solasDe(hoy) {
     hoy = hoy || madParts(ahora()).day;
     const mes = hoy.slice(0, 7), out = [];
@@ -7679,7 +7680,7 @@ ${TK_FUENTES}
     // whether this Mesa would do it now (puede: never on the iPhone, in pause, without the cloud's turn…)
     async solas() {
       await loadClients(); await cobLeer(true);
-      if (cobMal || acuMal) return { error: 'no se pudieron leer las facturas o los acuerdos: recarga la página' };
+      if (cobMal || acuMal || cobFallo || acuFallo) return { error: 'no se pudieron leer las facturas o los acuerdos: recarga la página' };   // never over a cache, as solasYa (second round)
       const hoy = madParts(ahora()).day;
       const nom = id => (CL.find(c => c.id === id) || {}).name || id;
       return { hoy, puede: solasPuede(), facturas: solasDe(hoy).map(r => ({ id: r.id, cliente: r.cliente, nombre: nom(r.cliente), mes: r.periodo, importe: cobImpTxt(r), emitida: r.emitida, vence: r.vence, vencida: r.vence < hoy })),

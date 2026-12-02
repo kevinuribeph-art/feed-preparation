@@ -513,8 +513,10 @@
     cand.forEach(r => SOLAS.set(r.id, t));   // looked at now, whatever happens (a server that doesn't answer: in 10 min, not every 3 s)
     if (!(await esDueno(c))) return [];
     const url = c._url, out = [];
-    for (const cli of [...new Set(cand.map(r => r.cliente))]) {
-      if (st.enviando || X.locked) break;   // a send by hand meanwhile takes it
+    const clis = [...new Set(cand.map(r => r.cliente))];
+    for (let i = 0; i < clis.length; i++) {
+      const cli = clis[i];
+      if (st.enviando || X.locked) { const resto = new Set(clis.slice(i)); cand.filter(r => resto.has(r.cliente)).forEach(r => SOLAS.delete(r.id)); break; }   // a send by hand meanwhile takes it; the ones not tried, at the next look (second round)
       try { if (await solaCli(cli, X, c, url)) { out.push(cli); SOLA_MAL.delete(cli); } }
       catch (e) { SOLA_MAL.set(cli, String((e && e.message) || e)); }
       cand.filter(r => r.cliente === cli).forEach(r => SOLAS.set(r.id, t));

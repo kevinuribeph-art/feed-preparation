@@ -265,7 +265,7 @@
     // an agreement to renegotiate (D-288): 30 days before (D-538), in «Acuerdos»; its day gone, in «Se ha pasado»; no figure of its own
     if (CB && CB.acuerdo) for (const c of D.CL) {
       const a = CB.acuerdo(c); if (!a || !a.renegociar) continue;
-      const n = difD(hoy, a.renegociar); if (CB.renegAvisa ? !CB.renegAvisa(a.renegociar, hoy) : n > 14) continue;   // the core says when (D-538)
+      const n = difD(hoy, a.renegociar); if (CB.renegAvisa ? !CB.renegAvisa(a.renegociar, hoy) : n > 30) continue;   // the core says when (D-538)
       items.push({ tipo: 'acuerdo', c, a, n, clientes: [c.id], dia: a.renegociar, ts: utc(a.renegociar), cat: n < 0 ? 'pasado' : 'acuerdos' });
     }
     // the last month's «Cómo fue» (D-362): from the 3rd (its last posts still add reach a couple of days), one notice in «Hoy»
@@ -395,7 +395,7 @@
     }
     if (x.tipo === 'acuerdo') {                 // renegotiate (D-288): the clock where the photo goes; gone past, tinted red as a late invoice
       const t = acuerdoCuando(x);
-      return `<button type="button" class="pp-av${mk} pp-avco" data-pp="cobro" data-c="${esc(x.c.id)}" data-acu="${esc(x.a.id || '')}" title="Renegociar el acuerdo de ${esc(x.c.name)} · ${esc(corto(x.dia))} · ${esc(t)} · clic derecho: «Hecho»">${avs}${cuando(x, R)}<span class="pp-afoto vacia">${ICO.reloj}</span><span class="pp-nm"><b>Renegociar el acuerdo</b> <i>${quien}</i></span><span class="pp-est">${trozos(t)}</span></button>`;
+      return `<button type="button" class="pp-av${mk} pp-avco" data-pp="cobro" data-c="${esc(x.c.id)}" data-acu="${esc(x.a.id || '')}" title="Renegociar el acuerdo de ${esc(x.c.name)} · ${esc(t.includes(corto(x.dia)) ? t : corto(x.dia) + ' · ' + t)} · clic derecho: «Hecho»">${avs}${cuando(x, R)}<span class="pp-afoto vacia">${ICO.reloj}</span><span class="pp-nm"><b>Renegociar el acuerdo</b> <i>${quien}</i></span><span class="pp-est">${trozos(t)}</span></button>`;
     }
     if (x.tipo === 'cobro') {                   // tinted red as what isn't scheduled (D-190), the euro where the photo goes (D-236)
       const C = I().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombreFrase(r);
@@ -970,7 +970,7 @@
   }
   // «Hecho» of an agreement to renegotiate (D-537), from the right click of its row in Avisos (also ⇧F10): its date to the end of
   // its next paid period (none: empty), a step of ⌘Z; its click still opens «Cobros»
-  async function acuHecho(cli, id) {
+  async function acuHecho(cli, id, tecl) {
     const X = I(), C = X && X.cob; if (!puede() || !C || !C.renegSig) return false;
     await C.leer(); const a = (C.acuerdos(cli) || []).find(x => x.id === id); if (!a || !a.renegociar) return false;
     const sig = C.renegSig(a, X.hoy()), paso = [{ id, alm: 'acuerdos', cliente: cli, antes: { renegociar: a.renegociar }, despues: { renegociar: sig } }];
@@ -978,13 +978,15 @@
     if (!(await escribir(paso.map(p => ({ id: p.id, alm: p.alm, cliente: p.cliente, despues: p.despues }))))) return false;
     H.u.push(paso); if (H.u.length > 60) H.u.shift(); H.r = [];
     pintar();
-    // its row gone with the focus in it (⇧F10): to the first row of Avisos, never lost in the page (revisión)
-    if (page && (!document.activeElement || document.activeElement === document.body)) { const f = page.querySelector('.pp-grupo .pp-av'); if (f) f.focus({ preventScroll: true }); }
+    // its row gone with the focus in it (⇧F10): to the first row of Avisos, never lost in the page nor left on the node its row became
+    // when drawn again (the menu gives the focus back before it is drawn); never with the mouse (revisión, second round)
+    const ae = document.activeElement;
+    if (tecl && page && (!ae || ae === document.body || !ae.isConnected || (ae.dataset || {}).acu !== id)) { const f = page.querySelector('.pp-grupo .pp-av'); if (f) f.focus({ preventScroll: true }); else if (ae && ae.blur) ae.blur(); }
     const nom = (cliDe(cli) || {}).name || cli;
     X.toast(`Renegociado · Acuerdo de ${nom}${sig ? ' · ahora el ' + corto(sig) : ''}`, { action: 'Deshacer', ms: 6000, key: 'pp-acu', onAction: async () => { if (H.u[H.u.length - 1] === paso) { await deshacer(false); if (st.on) pintar(); } } });   // as the iPhone says it (revisión)
     return true;
   }
-  const menuAcu = b => [['hecho', 'Hecho', () => acuHecho(b.dataset.c, b.dataset.acu)]];
+  const menuAcu = (b, tecl) => [['hecho', 'Hecho', () => acuHecho(b.dataset.c, b.dataset.acu, tecl)]];
   // Dragged in the Lista (D-412): the groups are where it goes. «Hoy» or «Mañana», that day, its hour kept; «Más adelante», the day
   // chosen in the date's calendar (cancelled, nothing); «Sin fecha», no date nor hour. A note to a group with a date, or to «Sin
   // fecha», is a task of that day; a task to «Notas», a note. The same record changes its kind and keeps its id, client, eye and
@@ -1805,7 +1807,7 @@
     if (!(st.on && page) && !(CARD && CARD.tablero)) return;
     if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && st.on && !CARD && !menu) {   // its row of an agreement in Avisos: «Hecho» (D-537)
       const ab = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-acu]');
-      if (ab && ab.dataset.acu && page.contains(ab) && puede()) { e.preventDefault(); e.stopPropagation(); const r = ab.getBoundingClientRect(); abrirMenu(r.left, r.bottom + 4, menuAcu(ab), ab); return; }
+      if (ab && ab.dataset.acu && page.contains(ab) && puede()) { e.preventDefault(); e.stopPropagation(); const r = ab.getBoundingClientRect(); abrirMenu(r.left, r.bottom + 4, menuAcu(ab, true), ab); return; }
     }
     if (e.key === 'Escape' && st.hh && st.on && !CARD && !menu && !st.arr) {   // «Hechas hoy» closes, the focus back on its count (D-411); during a drag, Esc is the drag's
       e.preventDefault(); e.stopPropagation(); const de = st.hh; st.hh = null; pintar();

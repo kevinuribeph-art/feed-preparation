@@ -147,7 +147,7 @@
 #movil .fila .tx{flex:1;min-width:0}
 #movil .fila .t1{display:block;font-weight:600;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .fila .t2{margin-top:3px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#movil .fila.mv-acu .t2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#movil .fila .tz{white-space:nowrap}
+#movil .fila.mv-acu .t2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}#movil .fila .tz{white-space:nowrap}
 #movil .fila .t2 .acc{color:var(--acc-ink);font-weight:600}
 #movil .fila .t2 .roja{color:var(--red);font-weight:600}
 #movil .fila .chev{flex:none;width:20px;height:20px;color:var(--faint)}
@@ -1345,7 +1345,7 @@
       const id = x.a.id || '', rv = id ? V.viva(null, id, 'acuRenegociar') : null, ro = rv || (id ? V.hecha(null, id, 'acuRenegociar') : null), nd = ro ? (ro.valor || {}).renegociar || '' : '';
       const acC = y => M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(y) : corto(y.dia);
       const pas = !ro && x.cat === 'pasado', cu = ro ? acC({ ...x, a: { ...x.a, renegociar: nd }, dia: nd, n: X().cob.difDias(hoy(), nd) }) : acC(x);
-      // its line, up to two lines, broken only between its pieces (one by stretches says its period and the next amount, D-538)
+      // its line, up to three lines, broken only between its pieces (one by stretches says its period and the next amount, D-538)
       const f = fila({ cls: (ro ? '' : cls) + ' mv-acu', a: `data-a="acuerdo" data-id="${esc(id)}" data-c="${esc(x.c.id)}"`, izq: icoFila('reloj', pas), t1: 'Renegociar el acuerdo', t2: `<span class="tz">${esc(quien)} ·</span> ${pas ? `<span class="roja">${trozos(cu)}</span>` : trozos(cu)}`, gira: !!rv });
       if (rv || !id) return f;
       const b = (a, c, i, t) => dzB(a, c, i, t, 'Renegociar el acuerdo de ' + quien, `data-id="${esc(id)}" data-c="${esc(x.c.id)}"`);

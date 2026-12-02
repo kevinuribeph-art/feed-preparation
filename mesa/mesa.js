@@ -226,11 +226,13 @@
     if (mira) return true;
     if (locked || locking || claiming || switching || activando) return false;   // a claim waiting for the lock, an opening or a change of month in flight: not now
     locking = true;
+    let tapo = false;
     try {
       if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }
       try { await flushNow(); } catch (e) { /* */ }
       { const q = fueraQ; await q.catch(() => null); }   // a copy of another month still being written (pieza 8) ends with the turn
-    } finally { locked = true; mira = true; locking = false; memSoltar(); }
+    } finally { tapo = locked; locked = true; if (!tapo) mira = true; locking = false; memSoltar(); }   // a cover came meanwhile (a new version, the cloud's pause): it stays, without «mira» (second review)
+    if (tapo) return false;
     if (held) { held(); held = null; }
     histOlvidar();                       // ⌘Z is each window's, and this one changes nothing now
     return true;
@@ -9903,7 +9905,7 @@ ${TK_FUENTES}
       await flushNow();
       try { const pend = pendienteLS(); if (pend && pend.key === key) localStorage.removeItem('mesa-pending'); } catch (e) { /* */ }   // only now that the board is saved
       delSweep(); sweepDesigns();
-    }
+    } else setSave('');               // «mira» (D-553): nothing is saved, so nothing takes «Cargando…» away but this
     await refreshMonths();
     // the month is drawn before waiting for its kits (E5: a slow network kept it blank up to 5 s), and again once they're in:
     // plan() right after init still knows if a design is out of date

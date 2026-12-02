@@ -37106,6 +37106,8 @@
         // otro cliente (de solo contenido) por su pestaña, y vuelta
         vaClic(q(`.appbar [data-act="client"][data-id="${CLIENTE2}"]`)); await hasta(() => M._in.curClient === CLIENTE2 && q('.main > .cont'), 6000, 'la página de solo contenido');
         vaClic(q(`.appbar [data-act="client"][data-id="${CLIENTE}"]`)); await hasta(() => M._in.curClient === CLIENTE && M.board(), 6000, 'volver al cliente');
+        await hasta(() => !M._in.switching(), 4000, 'abrir el cliente'); await espera(200);
+        ok(!/Cargando/.test((q('.appbar .save') || q('.save') || {}).textContent || ''), 'abrir otro cliente mirando deja «Cargando…» en la cabecera');
         if (M.board().key !== E.key) { await M._in.ir.open(E.key); await hasta(() => M.board().key === E.key, 4000, 'su noviembre'); }
         // la página personal, un esporádico, una campaña y una sesión
         vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(80);
@@ -37201,6 +37203,16 @@
     try {
       await ftEncender(F); await M.flush();
       await ftBajada(F, 'vc5-foto'); ids.push('vc5-foto');
+      // lo que traerResto y verificar harían con el turno: una miniatura pasada por bajar (como FT7) y un original con otra huella (como FT9)
+      const mini = await ftJpeg(400, 500, '#4a6a3c'), sm = await ftHuella(mini); F.arch.set(`files/${sm}.jpg`, mini);
+      M._in.S.past = [{ id: 'pvc5', name: 'Foto pasada', date: '2026-10-28T12:00:00.000+01:00', type: 'Foto' }]; M._in.changed(); await M.flush();
+      const refP = { __blob: 'pendiente', sha256: sm, tam: mini.size, tipo: 'image/jpeg', ruta: `files/${sm}.jpg` };
+      await M._in.nubeAlmacen.aplicar({ escribir: [{ a: 'files', k: 'past:pvc5', valor: { thumb: refP, w: 400, h: 500 }, v: 1, o: 901 }], refs: [refP] }); ids.push('past:pvc5'); delete M.pastThumbs.pvc5;
+      const bueno = await foto('vc5.jpg', 1200, 900), malo = new W.File([new Uint8Array(bueno.size)], 'vc5.jpg', { type: 'image/jpeg', lastModified: 1 }), hb = await ftHuella(bueno); F.arch.set(`files/${hb}.jpg`, bueno);
+      const refB = { __blob: 'pendiente', sha256: hb, tam: bueno.size, tipo: 'image/jpeg', nombre: 'vc5.jpg', fecha: 1, ruta: `files/${hb}.jpg` };
+      const arribaB = { name: 'vc5.jpg', size: bueno.size, type: 'image/jpeg', w: 1200, h: 900, lastModified: 1, blob: refB, thumb: refP };
+      F.reg.set('files|vc5-mala', { almacen: 'files', clave: 'vc5-mala', valor: arribaB, version: 1, orden: 902, borrado: false, dispositivo: 'mac-chrome-0000aaaabbbbcccc', turno: 1 });
+      await M._in.nubeAlmacen.aplicar({ escribir: [{ a: 'files', k: 'vc5-mala', valor: { ...arribaB, blob: malo, thumb: mini }, v: 1, o: 902 }], refs: [{ ...refB, a: 'files', k: 'vc5-mala', donde: 'el valor.blob' }] }); ids.push('vc5-mala');
       await M._test.sinTurno(true);
       const l0 = F.llamadas.length;
       const n = await vcEscrituras(async () => {
@@ -37213,6 +37225,8 @@
       });
       igual(F.llamadas.slice(l0), [], 'mirando habló con la nube');
       igual(arch, 0, 'mirando bajó un archivo');
+      ok(!M.pastThumbs.pvc5, 'mirando trajo la miniatura pasada');
+      ok((await M._in.idbGet('files', 'vc5-mala')).blob instanceof W.Blob && !(await M._in.nubeAlmacen.sinSubir()).some(x => x.k === 'vc5-mala'), 'mirando comprobó la huella y apartó el original');
       vcNada(n, 'con la nube, en «mira»');
       igual(vcEstado(), [true, false, true], 'abrir desde la interfaz cogió el turno');
       ok(M._in.soloMira && M._in.soloMira.clasificar(Object.assign(D.createElement('button'), { type: 'button' }), 'clic') !== undefined, 'la guarda');
@@ -37220,6 +37234,9 @@
       // el control: con el turno, «Visto» llama al servidor
       await M._test.sinTurno(false); const l1 = F.llamadas.length;
       { const b = bv(); b.click(); b.remove(); await hasta(() => F.llamadas.length > l1, 3000, '«Visto» con el turno (la prueba no prueba nada)'); }
+      // y con el turno, traerResto y verificar sí trabajan (si no, lo de arriba no prueba nada)
+      await M.nube._traerResto(); await hasta(() => M.pastThumbs.pvc5, 8000, 'con el turno, la miniatura pasada (la prueba no prueba nada)');
+      await M.nube._verificar(); ok(M._in.esRefNube((await M._in.idbGet('files', 'vc5-mala')).blob), 'con el turno, la huella del original no se comprobó (la prueba no prueba nada)');
     } finally { await vcSale(); await ftFin(ids); }
   });
 

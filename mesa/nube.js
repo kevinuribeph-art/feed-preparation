@@ -960,7 +960,7 @@
       if (enVuelo && !(await enviar(null))) { avisa(); return { ...tot, cortado: true, sinRed: st.fase === 'sin_conexion' }; }   // el lote que quedó en vuelo de antes, primero
       for (const [a, ks] of listas) {
         for (let i = 0; i < ks.length; i += TROZO) {
-          if (parado || !conTurno) return { ...tot, cortado: true };
+          if (parado || !conTurno || (o.mirando && o.mirando())) return { ...tot, cortado: true };   // «mira» meanwhile (o.mirando, the Mesa's): the window with the turn goes on (D-555)
           const trozo = ks.slice(i, i + TROZO), L = await A.leerVarios(trozo.map(k => [a, k])), cand = [], fuera = [];
           trozo.forEach((k, j) => {
             const x = L[j] || {};
@@ -1141,7 +1141,7 @@
       servidor: { rpc: (fn, args) => c.rpc(fn, args) },
       almacen: X().nubeAlmacen,
       reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) },
-      dispositivo: DISP0(), app: M.version, archivo: archivoHook, ceder: () => new Promise(r => setTimeout(r, 0)), movil: MOVIL_G,
+      dispositivo: DISP0(), app: M.version, archivo: archivoHook, ceder: () => new Promise(r => setTimeout(r, 0)), movil: MOVIL_G, mirando: () => !!X().mira,   // D-555
       efectos: (MOVIL_G ? efectosMovil : x => x)({ pausar, congelar: () => X().pausaNube(null), recargar: () => { try { G.location.reload(); } catch (e) { /* */ } }, estado: e => { const antes = ESTADO && ESTADO.fase; ESTADO = e; pintar(); if (e.fase === 'sin_codigo' && antes !== 'sin_codigo' && M.entrada) M.entrada.pedirCodigo(); },   // solo al pasar a «falta el código» («Más tarde» se respeta)
         avance: (h, t) => { if (M.entrada && M.entrada.avance) M.entrada.avance(h, t); },
         sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } })   // D-298
@@ -1458,6 +1458,7 @@
         if (f.borrado) continue;
         const [L] = await X().nubeAlmacen.leerVarios([[a, k]]);   // lo de aquí, como sube (sin la marca)
         let v = await X().idbGet(a, k); if (!v) continue;
+        if (X().mira) { pendiente = true; break; }   // it went to look while asking: nothing set aside nor written here (D-555, second review)
         if (!(await X().nubeAlmacen.yaApartado(a, k))) await X().nubeAlmacen.apartar([{ a, k, v: null, motivo: 'huella' }]);   // lo de aquí, guardado aparte una vez
         for (const ruta of mal) { const r = enRuta(f.valor, ruta); if (r) v = X().nubeAlmacen.ponerEnRuta(v, ruta, { ...r }); }   // solo los sitios que no coinciden vuelven a la referencia de arriba
         await X().nubeAlmacen.aplicar({ escribir: [{ a, k, v: f.version, o: f.orden, b: false, valor: v }], saltar: [], aparte: [], refs: [] });
@@ -1469,7 +1470,7 @@
       }
     }
     if (malos) { try { D.dispatchEvent(new CustomEvent('mesa-tareas')); D.dispatchEvent(new CustomEvent('mesa-nube-fotos')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ } }
-    if (!pendiente) lsS(VERIF, null);
+    if (!pendiente && !X().mira) lsS(VERIF, null);
     return malos;
   }
   X().NUBE.pedirMini = id => pedirMini(id);

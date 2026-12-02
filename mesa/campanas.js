@@ -8,9 +8,10 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.4';   // 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.5';   // 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
+  const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
   if (M.campanasUI && M.campanasUI._off) { try { M.campanasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
   const on = (t, ty, f, o) => { t.addEventListener(ty, f, o); OFF.push(() => t.removeEventListener(ty, f, o)); };
@@ -808,15 +809,15 @@
   async function abrirTablero(c, f) {
     const b = await tableroDe(c, f); if (!b) { toast('Su cliente aún no tiene tablero.'); return; }
     vuelta(c.id); const p = P(); p.cerrarCard && p.CARD && p.cerrarCard(true);
-    if (p.st.on) { const X = I(); const id = c.id; p.st.camp = null; p.st.campDe = null; try { sessionStorage.removeItem('mesa-pp-camp'); } catch (e) { /* */ } V.vuelta = { id, cli: c.cliente }; M.personal.cerrar(); if (!(X.S && X.S.key === b.key)) await M.open(b.key); else X.render(); }
-    else await M.open(b.key);
+    if (p.st.on) { const X = I(); const id = c.id; p.st.camp = null; p.st.campDe = null; try { sessionStorage.removeItem('mesa-pp-camp'); } catch (e) { /* */ } V.vuelta = { id, cli: c.cliente }; M.personal.cerrar(); if (!(X.S && X.S.key === b.key)) await irOpen(b.key); else X.render(); }
+    else await irOpen(b.key);
   }
   async function abrirPub(key, slot) {
     const c = camp(); if (!c) return;
     vuelta(c.id); const p = P(), X = I();
     V.vuelta = { id: c.id, cli: c.cliente }; p.st.camp = null; p.st.campDe = null; try { sessionStorage.removeItem('mesa-pp-camp'); } catch (e) { /* */ }
     if (p.st.on) M.personal.cerrar();
-    if (!(X.S && X.S.key === key)) await M.open(key);
+    if (!(X.S && X.S.key === key)) await irOpen(key);
     if (slot && X.S && X.S.slots.some(s => s.id === slot) && X.openDetail) X.openDetail(slot, 0);
   }
   // a post of any of its client's boards in its window of always as its client sees it (D-295): only to look, the board open stays

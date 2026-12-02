@@ -7150,7 +7150,7 @@ ${TK_FUENTES}
     else if (act === 'pick') openDetail(cur.slot, +a.dataset.k);
     else if (act === 'fmt') { if (encuadreNo(slot(cur.slot))) return; flashThirds(); touchPrev(slot(cur.slot)); setFmt(cur.slot, a.dataset.fmt); }   // off: no flash, nothing marked as changed (D-370)
     else if (act === 'center') centrarFoto();
-    else if (act === 'client') { if (a.dataset.id !== curClient && !root.classList.contains('client') && !busyGuard()) await M.openClient(a.dataset.id); }   // the vista cliente never reaches another client (D-227)
+    else if (act === 'client') { if (a.dataset.id !== curClient && !root.classList.contains('client') && !busyGuard()) await M.openClient(a.dataset.id, { [UI]: 1 }); }   // navigation: in «mira», without the turn (D-553)   // the vista cliente never reaches another client (D-227)
     else if (act === 'newclient') dlgNewClient();
     else if (act === 'nc-atras') dlgNewClient();   // back to the kind (D-289)
     else if (act === 'editclient') { await loadClientPhotos(); await dlgEditClient(curClient); }
@@ -9443,9 +9443,10 @@ ${TK_FUENTES}
     render();
     return true;
   };
-  M.openClient = async id => {
+  M.openClient = async (id, o) => {
+    const VE = veDe(o);                // «mira» and the interface asked (D-553): it looks: no turn, nothing saved nor remembered
     if (prevDispose) { try { await prevDispose(); } catch (e) { /* */ } prevDispose = null; }
-    await claim();
+    if (!VE) await claim();
     await addQ;
     await loadClients();
     if (!CL.find(c => c.id === id)) return 'no existe';
@@ -9455,12 +9456,12 @@ ${TK_FUENTES}
     let lastBy = {}; try { lastBy = JSON.parse(lsGet('mesa-lastByClient') || '{}'); } catch (e) { /* */ }
     const hoy = madParts(ahora()).day, conHoy = mine.filter(b => b.month && monthsOf(b.month, b.span).some(m => cycleStart(m, b.cycleDay) <= hoy && hoy <= cycleEnd(m, b.cycleDay)));
     const pick = conHoy.find(b => b.key === lastBy[id]) || conHoy[0] || mine.find(b => b.key === lastBy[id]) || mine[0];   // the one that holds today; else the last used (D-121)
-    if (pick) return M.open(pick.key, { mes: mesDeHoy(pick) || undefined, quien: 'cliente' });   // its month of today, if it holds it (D-121)
-    if (S) { try { await flushNow(); } catch (e) { /* */ } }
+    if (pick) return M.open(pick.key, { mes: mesDeHoy(pick) || undefined, quien: 'cliente', ...(VE ? { [UI]: 1 } : {}) });   // its month of today, if it holds it (D-121)
+    if (S && !VE) { try { await flushNow(); } catch (e) { /* */ } }
     if (shellReady()) closeDetail(); else buildShell();
     if (curClient !== id) memSoltar();
     S = null; PB = null; sel = null; curClient = id;
-    lsSet('mesa-lastClient', id); lsSet('mesa-last', '');
+    if (!VE) { lsSet('mesa-lastClient', id); lsSet('mesa-last', ''); }
     await refreshMonths(); render(); setSave('');
     return M.status();
   };
@@ -9744,9 +9745,11 @@ ${TK_FUENTES}
   // after activar of another board from MESA.open or the months' header: a reload comes back to it (as M.init), the last used owns a
   // month two boards hold (D-318) and the feed goes to the active month's point
   function trasActivar(key, o = {}) {
-    lsSet('mesa-last', key); lsSet('mesa-lastClient', curClient);
-    let lastBy = {}; try { lastBy = JSON.parse(lsGet('mesa-lastByClient') || '{}'); } catch (e) { /* */ }
-    lastBy[curClient] = key; lsSet('mesa-lastByClient', JSON.stringify(lastBy));
+    if (!mira) {   // where it was left is the working window's: «mira» never writes the keys every tab shares (D-553)
+      lsSet('mesa-last', key); lsSet('mesa-lastClient', curClient);
+      let lastBy = {}; try { lastBy = JSON.parse(lsGet('mesa-lastByClient') || '{}'); } catch (e) { /* */ }
+      lastBy[curClient] = key; lsSet('mesa-lastByClient', JSON.stringify(lastBy));
+    }
     renderFeed();
     feedMovido = false; feedIr(mesActivo, { instantaneo: !o.animar });   // from the header, the quick jump (pieza 5); MESA.open, at once
   }
@@ -9795,9 +9798,12 @@ ${TK_FUENTES}
     // mirar (the iPhone, D-267): the board as the Mac would open it, in memory only — every write of an opening is left out
     // (claim, the client's record, its tray, the shell, localStorage, the save, the sweeps, the vencidas, the notices)
     const MIRA = MOVIL && !!(cfg && cfg.mirar), abierta = S && S.key;   // abierta: the month open before (⌘Z, D-317)
+    // VE («mira» on the desk, D-553): the board as it opens, drawn as always — and every write of an opening left out (the turn, the
+    // client's record, its tray joined, localStorage, the lists of deletes, the save, the sweeps, what starts on its own)
+    const VE = veDe(cfg);
     if (prevDispose) { try { await prevDispose(); } catch (e) { /* */ } prevDispose = null; }
     if (uploadsBusy() || importing) return { error: 'ocupada: espera a que termine la subida o la importación' };
-    if (!MIRA) await claim();
+    if (!MIRA && !VE) await claim();
     await addQ;
     if (subida) await subida.paso.catch(() => null);   // a photo being written goes first: the upload waits while the board changes (D-074)
     cfg = { ...cfg, slots: cfg.slots || [], past: cfg.past || [] };
@@ -9810,7 +9816,7 @@ ${TK_FUENTES}
     const askedClient = client;
     let cl0 = CL.find(c => c.id === client);
     if (!cl0) {
-      if (cfg.createClient === false || MIRA) throw new Error(`no existe el cliente ${client}`);
+      if (cfg.createClient === false || MIRA || VE) throw new Error(`no existe el cliente ${client}`);
       const t = String(cfg.title || '');
       const name = cfg.clientName || (t.includes(' · ') ? t.split(' · ')[0].trim() : '') || client;
       cl0 = await M.addClient({ id: client, name, handle: cfg.handle || '' });
@@ -9818,7 +9824,7 @@ ${TK_FUENTES}
     }
     if (!MIRA && curClient !== client) memSoltar();   // the boards in memory are one client's (feed continuo, pieza 1)
     // a client of «Solo contenido» has no months (D-312): nothing is made nor opened, and it says so without an error
-    if (servicioDe(cl0) === 'contenido') { if (!MIRA) solasArrancar(); return { version: M.version, client: cl0.id, servicio: 'contenido', sinMeses: true, board: null }; }   // its agreement's invoices too (revisión)
+    if (servicioDe(cl0) === 'contenido') { if (!MIRA && !VE) solasArrancar(); return { version: M.version, client: cl0.id, servicio: 'contenido', sinMeses: true, board: null }; }   // its agreement's invoices too (revisión)
     // cycle day: cfg's; else the saved board's own (a board keeps its cycles); else the client's; else 1 (calendar month)
     const hasCd = cfg.cycleDay != null && cfg.cycleDay !== '';
     if (!month) {
@@ -9829,8 +9835,8 @@ ${TK_FUENTES}
     }
     if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('month debe ser YYYY-MM');
     const key = cfg.key && client === askedClient ? cfg.key : `${client}-${month}`;
-    if (S && !MIRA) { try { await flushNow(); } catch (e) { /* ignore */ } }
-    const bandeja = MIRA ? (((await idbGet('bandejas', client)) || {}).tray || []).slice() : await juntarBandeja(client);   // the client's tray, shared by all its months (D-041); to look, as it is saved
+    if (S && !MIRA && !VE) { try { await flushNow(); } catch (e) { /* ignore */ } }
+    const bandeja = MIRA || VE ? (((await idbGet('bandejas', client)) || {}).tray || []).slice() : await juntarBandeja(client);   // the client's tray, shared by all its months (D-041); to look, as it is saved
     const saved = conMesTablero(newest(key, await idbGet('boards', key))), old = saved || { slots: [], tray: [] };   // its names with their month: the month alone is no change (D-415)
     const recCarp = await idbGet('bandejas', client);   // its folders; those of the copy a reload left in localStorage, if newer (D-069)
     BASE_IDB.set(key, (saved && saved.savedAt) || null);   // the copy it starts from (with the cloud, always IndexedDB's)
@@ -9838,10 +9844,10 @@ ${TK_FUENTES}
     const span = cfg.months != null ? +cfg.months : (old.span || 1);
     const why = cfg.force ? null : dropCheck(old, cfg.slots, month, span, cd) || quitaCheck(old, cfg.slots);
     if (why) throw new Error(why);
-    if (hasCd && !cfg.reopen && !MIRA && cl0.cycleDay !== cd) { await editarCliente(client, c => c.cycleDay === cd ? null : { ...c, cycleDay: cd }); await loadClients(); }   // the latest cycle day given (not a reopened board's own) is the client's
+    if (hasCd && !cfg.reopen && !MIRA && !VE && cl0.cycleDay !== cd) { await editarCliente(client, c => c.cycleDay === cd ? null : { ...c, cycleDay: cd }); await loadClients(); }   // the latest cycle day given (not a reopened board's own) is the client's
     if (pd) pdCancel();
     sel = null; drag = null; pendingRender = false; noteTimer = null; cur = { slot: null, idx: 0 }; memoEdit = null;
-    try { if (navigator.storage && navigator.storage.persist) persistida = await navigator.storage.persist(); } catch (e) { /* ignore */ }
+    if (!VE) { try { if (navigator.storage && navigator.storage.persist) persistida = await navigator.storage.persist(); } catch (e) { /* ignore */ } }
     if (MOVIL) { /* no shell on the iPhone */ } else if (!shellReady()) buildShell(); else closeDetail();
     setSave('Cargando…');
     // the board as it opens (armarTablero, pure: feed continuo, pieza 1), from what is read here; then what opening it does
@@ -9850,8 +9856,8 @@ ${TK_FUENTES}
     CLI = { c: client, tray: A.S.tray, carpetas: A.S.carpetas };   // the client's tray, one object for all its months (pieza 2)
     S = atarBandeja(A.S); PB = A.PB; IDX = A.IDX;
     if (!MIRA) mesFijar(cfg.mes || null, cfg.mes ? cfg.quien || 'open' : cfg.reopen ? 'open' : 'init');   // the active month (pieza 3a): the one asked, else today's or the nearest
-    if (A.aDel.length) delList(l => [...new Set([...l, ...A.aDel])]);   // images the editor drew that were in the tray (D-101): deleted once nothing uses them
-    A.borrar.forEach(id => { deleteIfUnused(id).catch(() => null); });   // a photo twice in the tray: the copy left out (D-041)
+    if (A.aDel.length && !VE) delList(l => [...new Set([...l, ...A.aDel])]);   // images the editor drew that were in the tray (D-101): deleted once nothing uses them
+    if (!VE) A.borrar.forEach(id => { deleteIfUnused(id).catch(() => null); });   // a photo twice in the tray: the copy left out (D-041)
     if (PB && !MIRA) await loadThumbs([...new Set(PB.slots.flatMap(s => publishList(s)))]);
     if (!MIRA) for (const p of S.past) {
       if (M.pastThumbs[p.id]) continue;
@@ -9862,20 +9868,22 @@ ${TK_FUENTES}
     SIG = { b: S, m: A.sig, dirty: new Set() };   // the slots' revisions as before this opening: what it changed reaches the other boards
     if (!MIRA) pestCargar(client);     // its tabs, as they were left in this browser (D-076)
     curClient = client;
-    if (!MIRA) {
+    if (!MIRA && !VE) {
       lsSet('mesa-last', key); lsSet('mesa-lastClient', client);
       let lastBy = {}; try { lastBy = JSON.parse(lsGet('mesa-lastByClient') || '{}'); } catch (e) { /* */ }
       lastBy[client] = key; lsSet('mesa-lastByClient', JSON.stringify(lastBy));
     }
     BODY.set(S, boardBody(S));        // what init loaded/merged is the baseline: only later changes count as edits
     if (MIRA || !cfg.reopen || HC.c !== client || abierta === key) histReset(); else histBase();   // ⌘Z: one history per client (D-317): a MESA.open of another of its months keeps it; another client, opening the same month again (as before), a reload, «Usar aquí», an import or a MESA.init of a skill start it again
-    if (deadRenders.length && !MIRA) delList(l => [...new Set([...l, ...deadRenders])]);
+    if (deadRenders.length && !MIRA && !VE) delList(l => [...new Set([...l, ...deadRenders])]);
     if (NUBE.activa && saved && !(Array.isArray(saved.tray) && saved.tray.length)) ESCRITO.set(key, cuerpoNube({ ...saved, tray: (recCarp && recCarp.tray) || [], carpetas: carpetasBien(recCarp && recCarp.carpetas) }));   // what IndexedDB holds
     else ESCRITO.delete(key);
     if (MIRA) { await refreshMonths(); return M.status(); }   // to look: nothing saved, swept, published on its own nor told (D-267)
-    await flushNow();
-    try { const pend = pendienteLS(); if (pend && pend.key === key) localStorage.removeItem('mesa-pending'); } catch (e) { /* */ }   // only now that the board is saved
-    delSweep(); sweepDesigns();
+    if (!VE) {
+      await flushNow();
+      try { const pend = pendienteLS(); if (pend && pend.key === key) localStorage.removeItem('mesa-pending'); } catch (e) { /* */ }   // only now that the board is saved
+      delSweep(); sweepDesigns();
+    }
     await refreshMonths();
     // the month is drawn before waiting for its kits (E5: a slow network kept it blank up to 5 s), and again once they're in:
     // plan() right after init still knows if a design is out of date
@@ -9884,6 +9892,7 @@ ${TK_FUENTES}
     feedMovido = false; feedIr(mesActivo, { instantaneo: true });   // placed on its month (D-121; pieza 3a)
     usoS = null; usosOtros();         // the photos in use (D-022): this board on the first warning, the client's other boards now
     vencArrancar(); vencSig = ''; vencFuera = []; vencDe = null; vencRevisar(true).catch(e => console.warn('vencidas:', e));   // the Programadas that are due, and the vencidas (D-120)
+    if (VE) return M.status();        // «mira»: its vencidas painted (nothing passes on its own without the turn); no invoice made, nothing told of what an opening would change
     solasArrancar();                  // the invoices of the month the Mesa makes by itself (D-533)
     if (missing.length) toast(`${missing.length} foto(s) guardadas ya no estaban disponibles y se han quitado.`);
     if (retyped.length) toast(`Al cargar el mes cambió el tipo de ${retyped.join(', ')}: su diseño se ha convertido y se aplica en su «Editar …».`, { ms: 9000 });
@@ -9895,23 +9904,25 @@ ${TK_FUENTES}
     const MIRA = MOVIL && !!(o && o.mirar);   // the iPhone (D-267): to look, without writing
     // another month of the open client (pieza 3a): it doesn't open again nor make .main again; it becomes the active one (activar) and
     // the feed goes to it. With a window, a menu, a field or the editor open (activar says no), as before: opened again (M.init)
-    if (!MIRA && S && S.key !== key && !locked && shellReady() && MB.some(b => b.key === key) && boardClient(S) === curClient) {
-      await claim();
-      if (!locked && S && S.key !== key) {
+    const VE = veDe(o);                // «mira» and the interface asked (D-553)
+    if (!MIRA && !VE && mira) await claim();   // from outside (a skill), or what changes: it takes the turn before anything writes (migrateLegacy)
+    if (!MIRA && S && S.key !== key && (VE || !locked) && shellReady() && MB.some(b => b.key === key) && boardClient(S) === curClient) {
+      if (!VE) await claim();
+      if ((VE ? mira : !locked) && S && S.key !== key) {
         const r = await activar(key, { mes: o.mes, quien: o.quien || 'open' });
         if (r && r.ok) { trasActivar(key); return M.status(); }
       }
     }
-    if (S && !MIRA) { try { await flushNow(); } catch (e) { /* */ } }   // its linked slots reach the board being opened first
-    if (!MIRA) await migrateLegacy();
+    if (S && !MIRA && !VE) { try { await flushNow(); } catch (e) { /* */ } }   // its linked slots reach the board being opened first
+    if (!MIRA && !VE) await migrateLegacy();
     const b = conMesTablero(newest(key, await idbGet('boards', key)));        // cfg (Notion values included) from the copy init uses (its names with their month, D-415)
     if (!b) return 'no existe';
     const km = String(b.key || key).match(/^(.+)-(\d{4}-\d{2})$/);
     const client = b.client || (km ? km[1] : key), month = b.month || (km ? km[2] : null);
     await loadClients();
-    if (esContenido(client)) return MIRA ? { error: 'sin meses', sinMeses: true, client } : M.openClient(client);   // an old board of a client of «Solo contenido»: its page (D-312)
+    if (esContenido(client)) return MIRA ? { error: 'sin meses', sinMeses: true, client } : M.openClient(client, VE ? { [UI]: 1 } : undefined);   // an old board of a client of «Solo contenido»: its page (D-312)
     const t = String(b.title || '');
-    return M.init({ key, client, month, months: b.span || 1, cycleDay: cdOf(b.cycleDay), reopen: true, clientName: t.includes(' · ') ? t.split(' · ')[0].trim() : null, handle: b.handle || '', slots: (b.slots || []).map(({ id, name, type, date, notionName, notionDate, notionType }) => ({ id, name: notionName ?? name, type: notionType ?? type, date: notionDate ?? date })), past: b.past || [], ...(MIRA ? { mirar: true } : {}), ...(o.mes ? { mes: o.mes, quien: o.quien } : {}) });
+    return M.init({ key, client, month, months: b.span || 1, cycleDay: cdOf(b.cycleDay), reopen: true, clientName: t.includes(' · ') ? t.split(' · ')[0].trim() : null, handle: b.handle || '', slots: (b.slots || []).map(({ id, name, type, date, notionName, notionDate, notionType }) => ({ id, name: notionName ?? name, type: notionType ?? type, date: notionDate ?? date })), past: b.past || [], ...(MIRA ? { mirar: true } : {}), ...(o.mes ? { mes: o.mes, quien: o.quien } : {}), ...(veDe(o) ? { [UI]: 1 } : {}) });
   };
   async function migrateLegacy() {
     const all = (await idbAll('boards')) || [];
@@ -9926,21 +9937,24 @@ ${TK_FUENTES}
     }
   }
   // Opens what was open last (or the first client) — used by the loader page.
-  M.boot = async () => {
+  M.boot = async o => {
+    const VE = veDe(o), ui = VE ? { [UI]: 1 } : undefined;   // «mira» (D-553, D-555): no turn, no copy of a reload taken in, the cloud not opened here (the window with the turn talks to it), nothing migrated
     if (prevDispose) { try { await prevDispose(); } catch (e) { /* */ } prevDispose = null; }
     await db().catch(() => { /* the calls below say why */ });   // first: an older tab is cut off before it is asked to save (claim)
-    await claim();
-    if (NUBE.activa) await nubeAbrir();   // the cloud: first down, then drawn (D-253)
-    else if (lsGet('mesa-nube') === '1') toast('La nube está activada en este navegador pero no puede funcionar (no ha cargado, o falta el proyecto): esta Mesa no sube ni baja nada. Recarga la página.', { error: true, ms: 12000 });
-    await migrateLegacy();
+    if (!VE) {
+      await claim();
+      if (NUBE.activa) await nubeAbrir();   // the cloud: first down, then drawn (D-253)
+      else if (lsGet('mesa-nube') === '1') toast('La nube está activada en este navegador pero no puede funcionar (no ha cargado, o falta el proyecto): esta Mesa no sube ni baja nada. Recarga la página.', { error: true, ms: 12000 });
+      await migrateLegacy();
+    }
     await loadClients();
     const last = lsGet('mesa-last');
-    if (last && (await idbGet('boards', last))) return M.open(last);
+    if (last && (await idbGet('boards', last))) return M.open(last, ui);
     const lc = lsGet('mesa-lastClient');
-    if (lc && CL.find(c => c.id === lc)) return M.openClient(lc);
-    if (CL.length) return M.openClient(CL[0].id);
+    if (lc && CL.find(c => c.id === lc)) return M.openClient(lc, ui);
+    if (CL.length) return M.openClient(CL[0].id, ui);
     const all = (await idbAll('boards')) || [];
-    if (all.length) return M.open([...all].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0].key);
+    if (all.length) return M.open([...all].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0].key, ui);
     if (!shellReady()) buildShell();
     curClient = null; S = null; render();
     return M.status();
@@ -12402,6 +12416,10 @@ ${TK_FUENTES}
       TIPOS: CA_TIPOS, EST: CA_EST, EST_CR: CA_EST_CR, EST_AC: CA_EST_AC, APS: CA_APS, OCULTOS0: CA_OCULTOS0 },
     ent: { leer: entLeer, esperar: () => entPend, listo: () => !!ENT, vivas: entVivas, get: id => ENT && ENT.get(id), estado: entEstado, propuesta: entPropuesta, nueva: entNueva, cambiar: entCambiar, borrar: entBorrar, devolver: entDevolver, avisar: entAvisar, url: entUrl, listas: entListas, caduca: entCaduca },
     get S() { return S; }, get CL() { return CL; }, get curClient() { return curClient; }, get locked() { return locked; },
+    get mira() { return mira; }, get tapada() { return tapada(); },   // varias ventanas, lot 3 (D-552): «mira», and «without the turn and covered»
+    // the interface's navigation (D-553): the same opening as MESA.open / openClient / boot (their wrapper included); in «mira», without
+    // asking for the turn nor writing. A call from outside (a skill) can't carry its mark: it takes the turn as always
+    ir: { open: (k, o) => M.open(k, { ...(o || {}), [UI]: 1 }), openClient: id => M.openClient(id, { [UI]: 1 }), boot: () => M.boot({ [UI]: 1 }) },
     root: () => root, colPliegue, trayFold, shellReady, slot, changed, save, flushNow, render, renderFeed, renderBar, renderTray, refreshDetail, openDetail, closeDetail,
     get trayCarpeta() { return trayCarpeta; }, trayAbrir, pestNueva, pestIr, pestCerrar, pestLista, pestOrdenar, pestArrastrar, pestVisible, dondeGuardar, dondeVolver, trayLote, traySoltar, trayElegir, trayMover, trayCopiar, trayPegar, trayPuedePegar, trayPegaAlgo, get trayFoco() { return trayFoco; }, get trayClip() { return trayClip; }, rutaCarpeta, carpetasDeVista, cuentaCarpeta, minisPerezosas, MINIS_DE_UNA, ICON_CARPETA,
     showDialog, OK_TYPES, nOf, pesoTxt, setBusy, indiceFotos, empezarSubida, entrarFoto, acabarSubida, fotosPorNombre, fotoParaComparar, fotosUsadas, MARGEN_SUBIDA, limiteArchivo: () => LIMITE_ARCHIVO,

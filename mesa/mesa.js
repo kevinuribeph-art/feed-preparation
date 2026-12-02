@@ -3637,6 +3637,9 @@ ${TK_FUENTES}
     ponerTema();
     mainMode = null;
     wire();
+    // ---- varias-ventanas · lote 1 ---- a window that only looks hangs its state in the header (solomira.js, D-544)
+    if (M._in && M._in.soloMira) M._in.soloMira.armar();
+    // ---- /varias-ventanas · lote 1 ----
     pintarPausaNube();                   // the cloud's pause, from the first frame (D-254)
     revisarPersistencia(true);           // the notice of storage that isn't kept, in the copies' menu (D-249, D-263)
     const q = toastQ.filter(t => Date.now() - t.at < 15000); toastQ = [];

@@ -11261,6 +11261,7 @@ ${TK_FUENTES}
     if (f.size > LIMITE_ARCHIVO) { const e = new Error(`${f.name}: más de ${pesoTxt(LIMITE_ARCHIVO)}`); e.name = 'ArchivoGrande'; throw e; }   // D-279: nothing written
     const k = fkey(f.name, f.size); let id = o.sustituye ? null : sb.idx.get(k), nuevo = null, viejo = o.sustituye || null;
     if (viejo && S && S.client === sb.client && usadaYa(viejo)) { id = viejo; viejo = null; }   // used meanwhile: the old one stays
+    else if (viejo && !(S && S.client === sb.client)) viejo = null;   // its client closed meanwhile: its use can't be seen, the new one goes in as a new one
     if (!id) {                             // decoding first, outside the transaction; a damaged photo stops here
       const { w, h, thumb } = o.pre || await makeThumb(f);
       id = newId();
@@ -11270,6 +11271,7 @@ ${TK_FUENTES}
     if (locked) { const e = new Error('otra pestaña'); e.name = 'MesaLocked'; throw e; }
     const c = sb.client, abierto = S && S.client === c, at = new Date().toISOString();
     const yaEnEsa = abierto && cid && (S.carpetas.find(x => x.id === cid) || { files: [] }).files.includes(id);
+    const habia = abierto && viejo ? { tray: S.tray.includes(viejo), en: new Set(S.carpetas.filter(x => x.files.includes(viejo)).map(x => x.id)) } : null;   // where the old one was: to undo exactly
     const cambia = st => {                 // the new one where the old one was: in the tray and in each folder (D-530)
       const i = st.tray.indexOf(viejo);
       if (i >= 0) st.tray[i] = id; else st.tray.unshift(id);
@@ -11297,7 +11299,7 @@ ${TK_FUENTES}
     try { await paso; }
     catch (e) {                            // nothing was written: the mesa goes back to what it had
       if (abierto && S && S.client === c) sinPaso(st => {
-        if (nuevo && viejo) { const i = st.tray.indexOf(id); if (i >= 0) st.tray[i] = viejo; (st.carpetas || []).forEach(x => { x.files = x.files.map(f2 => (f2 === id ? viejo : f2)); }); }
+        if (nuevo && viejo) { const i = st.tray.indexOf(id); if (i >= 0) { if (habia.tray) st.tray[i] = viejo; else st.tray.splice(i, 1); } (st.carpetas || []).forEach(x => { x.files = habia.en.has(x.id) ? x.files.map(f2 => (f2 === id ? viejo : f2)) : x.files.filter(f2 => f2 !== id); }); }
         else if (nuevo) st.tray = st.tray.filter(x => x !== id);
         if (cid && !yaEnEsa) { const y = (st.carpetas || []).find(z => z.id === cid); if (y) y.files = [...new Set(y.files.filter(x => x !== id))]; }
       });
@@ -11321,7 +11323,7 @@ ${TK_FUENTES}
   async function fotoParaComparar(id) {
     const r = await idbGet('files', id).catch(() => null);
     if (!r) return null;
-    return { id, name: r.name, size: r.size, w: r.w, h: r.h, thumb: r.thumb instanceof Blob ? r.thumb : null, pendiente: pendienteRec(r) || !(r.thumb instanceof Blob), enBandeja: !!S && (S.tray.includes(id) || enCarpetas(S.carpetas).has(id)) };
+    return { id, name: r.name, size: r.size, w: r.w, h: r.h, thumb: r.thumb instanceof Blob ? r.thumb : null, pendiente: pendienteRec(r) || !!(r.copia && r.copia.w) || !(r.thumb instanceof Blob), enBandeja: !!S && (S.tray.includes(id) || enCarpetas(S.carpetas).has(id)) };
   }
   // «Se usa» (D-530): the use of D-022 without the months of D-122. Its id in any saved board (a post, also cancelled; a story;
   // a hole's cover; the month before), in a step of ⌘Z (its boards: never the tray), in the copy a reload left or in the open

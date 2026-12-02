@@ -771,6 +771,29 @@
     })();
     return yo.p;
   }
+  // A piece another tab wrote (varias ventanas, lot 2: D-549): what the page read is put right with it and drawn by its own
+  // path; nothing is read here but a thumbnail it lacks. pieza('boards', key, its record | null: it is gone) — the open board is
+  // the one the core keeps —; pieza('clients'): as the core has them now. Off until lot 4: only the core's piezas.pintar calls it.
+  function pieza(que, k, v) {
+    if (!st.on || !page || !D) return false;
+    const { _p: _calc, ...d } = D;             // what was computed from what it read goes with it
+    if (que === 'clients') { D = { ...d, CL: I().CL.slice() }; return true; }
+    if (que !== 'boards') return false;
+    const X = I(), i = D.boards.findIndex(b => b.key === k), b = v && v.month && Array.isArray(v.slots) ? (X.S && X.S.key === k ? X.S : v) : null;
+    if (!b && i < 0) return false;
+    const l = D.boards.slice();
+    if (!b) l.splice(i, 1); else if (i >= 0) l[i] = b; else { l.push(b); l.sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0)); }   // by key, as they are read
+    D = { ...d, boards: l };
+    return true;
+  }
+  function piezasPintar() {
+    if (!st.on || !page || !D) return;
+    const X = I(), quiero = D.CL.map(c => c.foto).filter(Boolean);
+    for (const x of calcular(D).items) if (x.tipo === 'post' && x.s.photos && x.s.photos[0]) quiero.push(x.s.photos[0]);
+    const falta = [...new Set(quiero)].filter(id => !(M.files[id] && M.files[id].thumbUrl));
+    const ya = () => { if (!st.on || !page) return; if (ocupada()) pendiente = true; else pintar(); };
+    if (falta.length) X.loadThumbs(falta).catch(() => {}).then(ya); else ya();
+  }
   let pendiente = false, componiendo = false;  // a drawing put off while something is being written or chosen
   const notaEnCurso = () => !!(CARD && CARD.ed && enCard(document.activeElement));   // writing in the card (D-182)
   const ocupada = () => notaEnCurso() || componiendo || !!st.arr || !!(st.esp && EXT.ficha && EXT.ficha.ocupada && EXT.ficha.ocupada()) || !!(st.camp && EXT.camp && EXT.camp.ocupada && EXT.camp.ocupada()) || !!menu || !!(ES() && ES().menuAbierto()) || !!(M.controles && M.controles.abierto && M.controles.abierto() && page && page.contains(M.controles.abierto().de));
@@ -2074,6 +2097,7 @@
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
     leer,   // the boards and the tasks, read (the iPhone's campaign, D-394): {CL, boards}
+    pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
     pintar, refrescar, cargarTK, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },

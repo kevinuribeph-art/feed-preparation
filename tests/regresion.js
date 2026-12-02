@@ -35922,7 +35922,7 @@
   const vbSinEscribir = (e, que) => igual([e.idb, e.ls], [0, 0], `${que}: pintar escribió ` + json(e.que));
 
   prueba('VB1', 'Cada transacción que escribe avisa por «mesa-feed» de sus piezas, en un solo mensaje al completarse: el guardado de un tablero, un registro suelto y su borrado; una lectura o una transacción que aborta no avisan; nunca el diario ni la nube (D-546)', async () => {
-    ok(VP() && VP().oir && VP().tope, 'no hay MESA._test.piezas');
+    ok(VP() && VP().pintar && VP().oir && VP().aLaVista, 'no hay MESA._test.piezas');
     await tablero([pub(1), pub(2)]); await M.flush();
     const key = M.status().key;
     let v = await vbOye(async () => { M._test.setNote('r1', 'una nota'); await M.flush(); });
@@ -35973,12 +35973,14 @@
     } finally { await M._in.xfer.tx('ubicaciones', 'readwrite', st => { for (let i = 0; i < 41; i++) st.delete('ub-vt' + i); }); }
   });
 
-  prueba('VB4', 'En el iPhone el núcleo avisa igual de lo que escribe (D-546)', async () => {
+  prueba('VB4', 'En el iPhone el núcleo avisa igual de lo que escribe, y allí piezas.pintar no dibuja nada: su cara lee por su cuenta (D-546, D-548)', async () => {
     await tablero([pub(1)]); await M.flush();
     await enMovil(async () => {
       ok(M._test.piezas, 'no hay piezas en el núcleo del móvil');
       const v = await vbOye(() => M._in.idbPut('ubicaciones', 'ub-vm1', { id: 'ub-vm1' }));
       igual(v.map(m => m.p), [[['ubicaciones', 'ub-vm1']]], 'el aviso en el móvil');
+      const r = await vbLee(() => M._test.piezas.pintar([['ubicaciones', 'ub-vm1'], ['boards', 'no-hay']]));
+      igual([r.r.pintado, r.r.igual, r.r.fallo, r.l], [[], [], [], []], 'pintar en el móvil');
       await M._in.idbDel('ubicaciones', 'ub-vm1');
     });
   });
@@ -36011,6 +36013,298 @@
       otra.postMessage({ t: 'piezas', id: 'o', p: [['boards', 'z']] }); await espera(350);
       igual(llamadas, [], 'tras soltarlo');
     } finally { soltar(); otra.close(); await M._in.idbDel('ubicaciones', 'ub-vo1'); }
+  });
+
+  prueba('VB6', 'El tablero abierto: lo que otra pestaña guardó se ve sin recargar, leyendo solo ese registro y sin escribir nada; lo que no es su vista (la bandeja, las pestañas de los clientes, la barra) no cambia ni un nodo, y la foto que no cambió conserva su dirección; leído otra vez igual, no cambia nada (D-548)', async () => {
+    await tablero([pub(1), pub(2), pub(3)]); await poner('r1', [await foto('vb6a.jpg')]); await M.addFiles([await foto('vb6b.jpg')]); await M.flush();
+    const key = M.status().key, rec = await M._in.idbGet('boards', key);
+    const s = rec.slots.find(x => x.id === 'r2'); s.name = s.notionName = 'Foto 7.7'; rec.savedAt = vbMas(rec.savedAt);
+    await vbPon('boards', key, rec);
+    igual(slot('r2').name, 'Foto 1.2', 'la Mesa se enteró sola (nadie oye todavía)');
+    await hasta(() => celda('r1').querySelector('img') && celda('r1').querySelector('img').naturalWidth, 4000, 'la foto de r1');
+    const src0 = celda('r1').querySelector('img').getAttribute('src'), rotas0 = json(M.fotosRotas());
+    const m = await vbMuta(['.tray', '.tabs', '.bar'], () => vbPinta([['boards', key]]));
+    const e = m.r, out = e.r.r;
+    igual([out.pintado, out.igual, out.fallo, out.fuera], [[['boards', key]], [], [], []], 'lo que dice pintar');
+    igual(e.r.l, ['get boards ' + key], 'lo leído'); vbSinEscribir(e, 'el tablero abierto');
+    igual(slot('r2').name, 'Foto 7.7', 'el nombre, en memoria');
+    ok(/7\.7/.test(celda('r2').textContent), 'la casilla no enseña el nombre nuevo: ' + celda('r2').textContent);
+    igual(m.n, 0, 'cambió algo fuera de su vista: ' + json(m.que));
+    igual(celda('r1').querySelector('img').getAttribute('src'), src0, 'la foto que no cambió pidió otra dirección');
+    await hasta(() => celda('r1').querySelector('img').naturalWidth, 4000, 'la foto de r1 tras pintar');
+    igual(json(M.fotosRotas()), rotas0, 'fotos rotas');
+    igual(M.status().key, key, 'el tablero abierto');
+    const m2 = await vbMuta('#mesa', () => vbPinta([['boards', key]]));
+    igual([m2.r.r.r.pintado, m2.r.r.r.igual], [[], [['boards', key]]], 'leído otra vez igual');
+    igual(m2.n, 0, 'leído igual, cambió algún nodo: ' + json(m2.que)); igual(m2.r.r.l, ['get boards ' + key], 'lo leído la segunda vez'); vbSinEscribir(m2.r, 'leído igual');
+    igual(VP().debe(), [], 'quedó algo a deber');
+  });
+
+  prueba('VB7', 'Otro mes del cliente, con su copia en memoria: se lee solo su registro y en el feed solo se dibuja otra vez su mes; el mes abierto y la bandeja no cambian ni un nodo, y la copia sigue en memoria (D-548)', async () => {
+    await fdDos(); await M._in.feedCargar(); await hasta(() => VP().enMemoria(fdO), 4000, 'la copia de octubre');
+    await hasta(() => q('.cell[data-slot="fd-o1"]'), 4000, 'octubre en el feed');
+    const rec = await M._in.idbGet('boards', fdO), s = rec.slots.find(x => x.id === 'fd-o1'); s.name = s.notionName = 'Foto 8.8'; rec.savedAt = vbMas(rec.savedAt);
+    await vbPon('boards', fdO, rec);
+    ok(VP().enMemoria(fdO), 'la escritura de «la otra pestaña» soltó la copia');
+    const wN = q(`.fmes[data-mes="${MES}"]`), hijos = [...wN.children];
+    const m = await vbMuta([`.fmes[data-mes="${MES}"]`, '.tray', '.tabs'], () => vbPinta([['boards', fdO]]));
+    const e = m.r, out = e.r.r;
+    igual([out.pintado, out.fallo, out.fuera], [[['boards', fdO]], [], []], 'lo que dice pintar');
+    igual(e.r.l, ['get boards ' + fdO], 'lo leído'); vbSinEscribir(e, 'otro mes');
+    ok(/8\.8/.test(q('.cell[data-slot="fd-o1"]').textContent), 'octubre no enseña el nombre nuevo');
+    igual(m.n, 0, 'cambió algo fuera de su mes: ' + json(m.que));
+    ok(q(`.fmes[data-mes="${MES}"]`) === wN && hijos.every((n, i) => wN.children[i] === n), 'las casillas de noviembre son otras');
+    ok(VP().enMemoria(fdO), 'la copia de octubre se soltó al pintarla');
+    igual(M.status().key, fdN, 'el tablero abierto');
+  });
+
+  prueba('VB8', 'La bandeja del cliente: la foto que otra pestaña quitó y la carpeta que cambió se ven sin recargar, leyendo su registro y ninguna foto que ya estaba; el feed no cambia ni un nodo; leída igual, nada; la carpeta que se miraba y ya no está vuelve a la raíz, sin error (D-548)', async () => {
+    await tablero([pub(1)]); const [a, b, c] = await M.addFiles([await foto('vb8a.jpg'), await foto('vb8b.jpg'), await foto('vb8c.jpg')]);
+    const cp = M.crearCarpeta('Sesión VB').id; await M.flush();
+    const rec = await M._in.idbGet('bandejas', CLIENTE);
+    ok(rec && rec.tray.includes(a) && rec.carpetas.some(x => x.id === cp), 'la bandeja guardada: ' + json(rec && { t: rec.tray, c: rec.carpetas }));
+    rec.tray = rec.tray.filter(f => f !== a); rec.carpetas.find(x => x.id === cp).name = 'Sesión de otra'; rec.carpetas.find(x => x.id === cp).files = [a]; rec.at = vbMas(rec.at);
+    await vbPon('bandejas', CLIENTE, rec);
+    const m = await vbMuta('.feed', () => vbPinta([['bandejas', CLIENTE]]));
+    const e = m.r, out = e.r.r;
+    igual([out.pintado, out.fallo], [[['bandejas', CLIENTE]], []], 'lo que dice pintar');
+    igual(e.r.l, ['get bandejas ' + CLIENTE], 'lo leído'); vbSinEscribir(e, 'la bandeja');
+    igual(qa('.tray .tgrid .titem').map(x => x.dataset.file).sort(), [b, c].sort(), 'las fotos de la bandeja');
+    ok(/Sesión de otra/.test(q(`.tray .tcarpeta[data-id="${cp}"]`).textContent), 'el nombre de la carpeta');
+    igual(m.n, 0, 'cambió el feed: ' + json(m.que));
+    const m2 = await vbMuta('#mesa', () => vbPinta([['bandejas', CLIENTE]]));
+    igual(m2.r.r.r.igual, [['bandejas', CLIENTE]], 'leída otra vez igual'); igual(m2.n, 0, 'leída igual, cambió algún nodo: ' + json(m2.que));
+    // la carpeta que se mira deja de existir
+    q(`.tray .tcarpeta[data-id="${cp}"]`).click(); await espera(60);
+    igual(qa('.tray .tgrid .titem').map(x => x.dataset.file), [a], 'dentro de la carpeta');
+    rec.carpetas = rec.carpetas.filter(x => x.id !== cp); rec.tray = [a, b, c]; rec.at = vbMas(rec.at);
+    await vbPon('bandejas', CLIENTE, rec);
+    const e3 = await vbPinta([['bandejas', CLIENTE]]);
+    igual(e3.r.r.fuera, ['carpeta'], 'lo que dejó de existir'); vbSinEscribir(e3, 'la carpeta que ya no está');
+    igual(qa('.tray .tgrid .titem').map(x => x.dataset.file).sort(), [a, b, c].sort(), 'la raíz de la bandeja');
+    ok(!q(`.tray .tcarpeta[data-id="${cp}"]`), 'la carpeta sigue');
+  });
+
+  prueba('VB9', 'Los clientes y las ubicaciones: el nombre de un cliente que otra pestaña cambió se ve en su pestaña leyendo solo su registro, sin tocar el feed ni la bandeja; un lugar corregido se ve en la ventana de la publicación (D-548)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    ok((await M.ubicaciones.cargar(CLIENTE, [LUG.a, LUG.b])).ok, 'los lugares de prueba');
+    const c = await M._in.idbGet('clients', CLIENTE); c.name = 'Cliente con otro nombre';
+    await vbPon('clients', CLIENTE, c);
+    const m = await vbMuta(['.feed', '.tray'], () => vbPinta([['clients', CLIENTE]]));
+    igual([m.r.r.r.pintado, m.r.r.r.fallo], [[['clients', CLIENTE]], []], 'lo que dice pintar');
+    igual(m.r.r.l, ['get clients ' + CLIENTE], 'lo leído'); vbSinEscribir(m.r, 'el cliente');
+    ok(/Cliente con otro nombre/.test(q('.tabs .tab.on').textContent), 'la pestaña no enseña el nombre nuevo');
+    igual(m.n, 0, 'cambió el feed o la bandeja: ' + json(m.que));
+    const m2 = await vbMuta('#mesa', () => vbPinta([['clients', CLIENTE]]));
+    igual(m2.r.r.r.igual, [['clients', CLIENTE]], 'leído otra vez igual'); igual(m2.n, 0, 'leído igual, cambió algún nodo: ' + json(m2.que));
+    // un lugar del catálogo, con la ventana de la publicación abierta
+    const uid = (M.ubicaciones.ver().catalogo || []).find(u => u.nombre === 'Lugar Alfa').id;
+    celda('r1').click(); await hasta(() => q('.detail:not([hidden])') && q('.detail').dataset.slot === 'r1', 4000, 'la ventana de la publicación');
+    ok(/Lugar Alfa/.test(q('.detail').textContent), 'la ventana no enseña el lugar');
+    const u = await M._in.idbGet('ubicaciones', uid); u.nombre = 'Lugar Alfa corregido';
+    await vbPon('ubicaciones', uid, u);
+    const e3 = await vbPinta([['ubicaciones', uid]]);
+    igual(e3.r.r.pintado, [['ubicaciones', uid]], 'el lugar'); igual(e3.r.l, ['get ubicaciones ' + uid], 'lo leído del lugar'); vbSinEscribir(e3, 'el lugar');
+    await hasta(() => /Lugar Alfa corregido/.test(q('.detail').textContent), 2000, 'el lugar corregido en la ventana');
+    c.name = NOMBRE; await M._in.idbPut('clients', CLIENTE, c); await VP().pintar([['clients', CLIENTE]]);
+  });
+
+  prueba('VB10', 'Las fotos: la que llega con una publicación de otra pestaña se lee una vez y se ve; la que se lee otra vez igual conserva su dirección y no se pide de nuevo; la que se borró se suelta solo cuando ya nada la enseña, nunca con su imagen puesta; ninguna queda en gris (D-548)', async () => {
+    await tablero([pub(1), pub(2)]); const [a] = await poner('r1', [await foto('vb10a.jpg')]); const [b] = await M.addFiles([await foto('vb10b.jpg')]); await M.flush();
+    const key = M.status().key, rotas0 = json(M.fotosRotas());
+    await hasta(() => celda('r1').querySelector('img') && celda('r1').querySelector('img').naturalWidth, 4000, 'la foto de r1');
+    // una foto que esta pestaña no conoce, en una publicación
+    const fa = await M._in.idbGet('files', a); await vbPon('files', 'vb10-nueva', { ...fa, name: 'vb10-nueva.jpg' });
+    const rec = await M._in.idbGet('boards', key); rec.slots.find(x => x.id === 'r2').photos = ['vb10-nueva']; rec.savedAt = vbMas(rec.savedAt);
+    await vbPon('boards', key, rec);
+    let e = await vbPinta([['files', 'vb10-nueva'], ['boards', key]]);
+    igual(e.r.l.slice().sort(), ['get boards ' + key, 'get files vb10-nueva'], 'lo leído: el tablero y la foto nueva, una vez'); vbSinEscribir(e, 'la foto nueva');
+    await hasta(() => celda('r2').querySelector('img') && celda('r2').querySelector('img').naturalWidth, 4000, 'la foto nueva en su casilla');
+    // leída otra vez igual
+    const src0 = celda('r1').querySelector('img').getAttribute('src');
+    await vbPon('files', a, fa);
+    const m = await vbMuta('#mesa', () => vbPinta([['files', a]]));
+    igual([m.r.r.r.igual, m.r.r.r.pintado], [[['files', a]], []], 'la misma foto leída otra vez');
+    igual(m.n, 0, 'cambió algún nodo: ' + json(m.que)); igual(celda('r1').querySelector('img').getAttribute('src'), src0, 'su dirección');
+    igual(m.r.r.l, ['get files ' + a], 'lo leído');
+    // borrada, pero todavía a la vista: no se suelta
+    await vbQuita('files', b);
+    e = await vbPinta([['files', b]]);
+    ok(M.files[b] && q(`.tray .titem[data-file="${b}"] img`).naturalWidth, 'se soltó una foto que la bandeja enseña');
+    // y con su bandeja al día, sí
+    const tr = await M._in.idbGet('bandejas', CLIENTE); tr.tray = tr.tray.filter(f => f !== b); tr.at = vbMas(tr.at); await vbPon('bandejas', CLIENTE, tr);
+    e = await vbPinta([['files', b], ['bandejas', CLIENTE]]);
+    ok(!M.files[b] && !q(`.tray .titem[data-file="${b}"]`), 'la foto borrada sigue en la Mesa'); vbSinEscribir(e, 'la foto borrada');
+    await espera(120); igual(json(M.fotosRotas()), rotas0, 'fotos rotas');
+    ok(qa('#mesa img').every(im => !/^data:image\/svg/.test(im.getAttribute('src') || '') || !im.closest('.cell')), 'una casilla quedó en gris');
+    await vbQuita('files', 'vb10-nueva');
+  });
+
+  prueba('VB11', 'Lo que se miraba deja de existir: la ventana de una publicación que ya no está se cierra; el mes abierto que se borró deja paso a otro mes del cliente y, sin ninguno, a su aviso de siempre; el cliente borrado, a «sin cliente»; nunca un error (D-550)', async () => {
+    await fdDos([pub(3)]); await M._in.feedCargar(); await hasta(() => VP().enMemoria(fdO), 4000, 'la copia de octubre');
+    const c0 = await M._in.idbGet('clients', CLIENTE);
+    const errores = []; const alErr = ev => errores.push(String(ev.message || (ev.reason && ev.reason.message) || ev.reason)); W.addEventListener('error', alErr); W.addEventListener('unhandledrejection', alErr);
+    try {
+      // la publicación
+      celda('r3').click(); await hasta(() => q('.detail:not([hidden])') && q('.detail').dataset.slot === 'r3', 4000, 'la ventana de la publicación');
+      let rec = await M._in.idbGet('boards', fdN); rec.slots = rec.slots.filter(x => x.id !== 'r3'); rec.savedAt = vbMas(rec.savedAt);
+      await vbPon('boards', fdN, rec);
+      let e = await vbPinta([['boards', fdN]]);
+      igual(e.r.r.fuera, ['publicacion'], 'lo que dejó de existir'); ok(!q('.detail:not([hidden])'), 'la ventana sigue abierta'); ok(!celda('r3'), 'su casilla sigue'); vbSinEscribir(e, 'la publicación');
+      // el mes abierto
+      await vbQuita('boards', fdN);
+      e = await vbPinta([['boards', fdN]]);
+      ok(e.r.r.fuera.includes('mes'), 'no dice que el mes dejó de existir: ' + json(e.r.r)); vbSinEscribir(e, 'el mes');
+      igual(M.status().key, fdO, 'el tablero abierto ahora'); ok(celda('fd-o1') && !celda('r1'), 'el feed no enseña el otro mes');
+      ok(!e.r.l.some(x => /^getAll boards/.test(x)), 'leyó todos los tableros: ' + json(e.r.l));
+      // sin ningún mes
+      await vbQuita('boards', fdO);
+      e = await vbPinta([['boards', fdO]]);
+      ok(e.r.r.fuera.includes('mes') && !M.status().key, 'sigue con un tablero abierto: ' + json(M.status().key));
+      ok(q('.main .empty') && /aún no hay ningún mes/.test(q('.main .empty').textContent), 'no sale el aviso del cliente sin meses'); vbSinEscribir(e, 'sin meses');
+      // el cliente
+      await vbQuita('clients', CLIENTE);
+      e = await vbPinta([['clients', CLIENTE]]);
+      igual(e.r.r.fuera, ['cliente'], 'el cliente'); ok(!q('.tabs .tab.on'), 'sigue una pestaña de cliente elegida'); vbSinEscribir(e, 'el cliente');
+      await espera(150); igual(errores, [], 'errores');
+    } finally { W.removeEventListener('error', alErr); W.removeEventListener('unhandledrejection', alErr); if (c0 && !(await M._in.idbGet('clients', CLIENTE))) await M._in.idbPut('clients', CLIENTE, c0); await M.boot().catch(() => null); }
+  });
+
+  prueba('VB12', 'Una lectura que falla no es «vacío»: no se dibuja nada, la pieza queda a deber y la siguiente pasada la lee; un cambio al tablero abierto mientras esta pestaña tiene algo sin guardar tampoco se pinta encima: queda a deber (D-548)', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    const key = M.status().key, rec = await M._in.idbGet('boards', key);
+    rec.slots.find(x => x.id === 'r1').name = rec.slots.find(x => x.id === 'r1').notionName = 'Foto 6.6'; rec.savedAt = vbMas(rec.savedAt);
+    await vbPon('boards', key, rec);
+    const get0 = W.IDBObjectStore.prototype.get;
+    W.IDBObjectStore.prototype.get = function (...a) { if (this.name === 'boards') throw new Error('lectura rota a propósito'); return get0.apply(this, a); };
+    let m;
+    try { m = await vbMuta('#mesa', () => VP().pintar([['boards', key]])); } finally { W.IDBObjectStore.prototype.get = get0; }
+    igual([m.r.pintado, m.r.fallo], [[], [['boards', key]]], 'con la lectura rota'); igual(m.n, 0, 'se dibujó algo: ' + json(m.que));
+    igual(slot('r1').name, 'Foto 1.1', 'el tablero en memoria'); ok(celda('r1') && celda('r2'), 'el feed se vació');
+    igual(VP().debe(), [['boards', key]], 'lo que queda a deber');
+    let out = await VP().pintar([]);
+    igual([out.pintado, out.fallo], [[['boards', key]], []], 'la pasada siguiente'); igual(slot('r1').name, 'Foto 6.6', 'el nombre, al fin'); igual(VP().debe(), [], 'sigue a deber');
+    // con algo propio sin guardar
+    rec.slots.find(x => x.id === 'r2').name = rec.slots.find(x => x.id === 'r2').notionName = 'Foto 5.5'; rec.savedAt = vbMas(rec.savedAt);
+    await vbPon('boards', key, rec);
+    M._test.setNote('r2', 'algo mío sin guardar');
+    out = await VP().pintar([['boards', key]]);
+    igual([out.pintado, out.fallo], [[], [['boards', key]]], 'con algo sin guardar');
+    igual(slot('r2').note, 'algo mío sin guardar', 'lo que esta pestaña tenía sin guardar');
+    await M.flush(); out = await VP().pintar([]); igual(VP().debe(), [], 'tras guardar, sigue a deber');
+  });
+
+  prueba('VB13', 'Los almacenes que ya viajan por su canal no se pintan dos veces: piezas.pintar los deja a su canal sin leer ni dibujar nada; entre los del canal y los cinco que pinta están los 17 almacenes de la Mesa (D-549)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const canal = VP().canal(), suyos = ['boards', 'bandejas', 'clients', 'ubicaciones', 'files'];
+    igual([...Object.keys(canal), ...suyos].sort(), M._in.xfer.ALMACENES.slice().sort(), 'los 17 almacenes');
+    igual([...new Set(Object.values(canal))].sort(), ['mesa-avisos', 'mesa-campanas', 'mesa-cobros', 'mesa-entregas', 'mesa-estilos', 'mesa-meses', 'mesa-personal'], 'los canales');
+    const l = Object.keys(canal).flatMap(n => [[n, 'una-clave'], [n, null]]);
+    const m = await vbMuta('#mesa', () => vbPinta(l));
+    igual(m.r.r.r.canal.slice().sort(), Object.keys(canal).sort(), 'los que deja a su canal');
+    igual([m.r.r.r.pintado, m.r.r.r.igual, m.r.r.r.fallo, m.r.r.l], [[], [], [], []], 'nada leído ni pintado'); igual(m.n, 0, 'cambió algún nodo: ' + json(m.que)); vbSinEscribir(m.r, 'los del canal');
+  });
+
+  prueba('VB14', 'Una ráfaga de avisos seguidos es una sola pasada que lee cada registro una vez, sin tareas largas (D-547, D-548)', async () => {
+    await tablero([pub(1), pub(2), pub(3), pub(4), pub(5), pub(6)]); await poner('r1', [await foto('vb14a.jpg')]); await M.flush();
+    const key = M.status().key, otra = new W.BroadcastChannel('mesa-feed');
+    let pasadas = 0, fin = null; const largas = [];
+    const po = W.PerformanceObserver ? new W.PerformanceObserver(l => largas.push(...l.getEntries().map(x => Math.round(x.duration)))) : null;
+    const soltar = VP().oir(l => { pasadas++; fin = VP().pintar(l); });
+    try {
+      const rec = await M._in.idbGet('boards', key);
+      if (po) { try { po.observe({ entryTypes: ['longtask'] }); } catch (e) { /* sin longtask: se mide solo el número de pasadas */ } }
+      await espera(120); largas.length = 0;
+      const le = await vbLee(async () => {
+        for (let i = 0; i < 30; i++) {
+          rec.slots.find(x => x.id === 'r2').note = 'escribiendo ' + i; rec.savedAt = vbMas(rec.savedAt);
+          await vbPon('boards', key, rec); otra.postMessage({ t: 'piezas', id: 'otra-vb14', p: [['boards', key], ['bandejas', CLIENTE]] });
+        }
+        await hasta(() => fin, 3000, 'la pasada'); await fin; await espera(300);
+      });
+      ok(pasadas >= 1 && pasadas <= 3, '30 avisos seguidos: de 1 a 3 pasadas, y fueron ' + pasadas);
+      const lb = le.l.filter(x => x === 'get boards ' + key).length;
+      ok(lb === pasadas, `leyó el tablero ${lb} veces en ${pasadas} pasadas`);
+      igual(slot('r2').note, 'escribiendo 29', 'lo último que se guardó');
+      igual(largas.filter(d => d > 50), [], 'tareas largas (ms)');
+    } finally { soltar(); otra.close(); if (po) po.disconnect(); }
+  });
+
+  prueba('VB15', 'Apagado: en el código nadie llama a piezas.pintar, a piezas.aLaVista ni a piezas.oir fuera de MESA._test, y los ganchos de la página personal solo los usa esa pasada (y ninguna función de mesa.js tapa a otra con su nombre); así, un aviso de otra pestaña no lee ni dibuja nada (D-551)', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    const mods = new Set();
+    for (const pag of ['index.html', 'movil.html']) [...(await (await W.fetch(pag + '?vb=' + Date.now())).text()).matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].forEach(x => mods.add(x[1]));
+    ok(mods.has('mesa.js') && mods.has('personal.js') && mods.has('movil.js') && mods.size >= 18, 'los módulos de las dos páginas: ' + [...mods].join(', '));
+    const usos = { pzPintar: [], pzALaVista: [], pzOir: [], pieza: [], piezasPintar: [] }, llaman = [];
+    for (const m of mods) {
+      const t = await (await W.fetch(m + '?vb=' + Date.now())).text();
+      t.split('\n').forEach((l, i) => {
+        const cod = l.replace(/\/\/.*$/, '');
+        if (/piezas\s*\.\s*(pintar|aLaVista|oir)\s*\(/.test(cod) || /\[\s*['"`](pintar|aLaVista)['"`]\s*\]/.test(cod)) llaman.push(`${m}:${i + 1}`);
+        for (const k of ['pzPintar', 'pzALaVista', 'pzOir']) if (new RegExp('\\b' + k + '\\b').test(cod)) usos[k].push(m === 'mesa.js' ? cod.trim().slice(0, 40) : `${m}:${i + 1}`);
+        if (/_p\s*\.\s*pieza\b/.test(cod)) usos.pieza.push(m); if (/_p\s*\.\s*piezasPintar\b/.test(cod)) usos.piezasPintar.push(m);
+      });
+    }
+    igual(llaman, [], 'llamadas a piezas.pintar, aLaVista u oir');
+    { const src = await (await W.fetch('mesa.js?vb=' + Date.now())).text(), n = {};   // dos funciones con el mismo nombre: la segunda tapa a la primera (lo que pasó con pzSoltar)
+      for (const x of src.matchAll(/^  (?:async )?function (\w+)\s*\(/gm)) n[x[1]] = (n[x[1]] || 0) + 1;
+      igual(Object.keys(n).filter(k => n[k] > 1), [], 'funciones de mesa.js con el mismo nombre'); }
+    for (const k of ['pzPintar', 'pzALaVista', 'pzOir']) {
+      igual(usos[k].length, 3, `${k}: su definición y lo que se exporta (MESA._in.piezas y MESA._test.piezas), y son ` + json(usos[k]));
+      ok(usos[k].some(x => x.startsWith('function ' + k + '(')) && usos[k].filter(x => /^M\._(in|test)\.piezas = \{/.test(x)).length === 2, `${k}: ` + json(usos[k]));
+    }
+    ok(usos.pieza.length && usos.pieza.every(m => m === 'mesa.js') && usos.piezasPintar.length && usos.piezasPintar.every(m => m === 'mesa.js'), 'los ganchos de la página personal: ' + json([usos.pieza, usos.piezasPintar]));
+    ok(M._in.piezas && ['oir', 'pintar', 'aLaVista'].every(k => typeof M._in.piezas[k] === 'function') && !M.piezas, 'lo que queda para el lote 4: MESA._in.piezas');
+    // en marcha: lo que otra pestaña escribe y avisa no se lee ni se dibuja
+    const key = M.status().key, rec = await M._in.idbGet('boards', key);
+    rec.slots.find(x => x.id === 'r1').name = rec.slots.find(x => x.id === 'r1').notionName = 'Foto 3.3'; rec.savedAt = vbMas(rec.savedAt);
+    await vbPon('boards', key, rec);
+    const otra = new W.BroadcastChannel('mesa-feed');
+    try {
+      const m = await vbMuta('#mesa', () => vbLee(async () => { otra.postMessage({ t: 'piezas', id: 'otra-vb15', p: [['boards', key], ['clients', CLIENTE], ['files', null]] }); await espera(600); }));
+      igual(m.r.l.filter(x => /boards|clients|files|bandejas|ubicaciones/.test(x)), [], 'leyó algo por el aviso'); igual(m.n, 0, 'dibujó algo por el aviso: ' + json(m.que));
+      igual(slot('r1').name, 'Foto 1.1', 'el tablero en memoria');
+    } finally { otra.close(); }
+    await VP().pintar([['boards', key]]);
+  });
+
+  prueba('VB16', 'piezas.aLaVista pone al día todo lo que hay a la vista de una vez: el tablero abierto, otro mes del cliente, su bandeja y sus clientes; un tablero que no cambió no se construye otra vez; no escribe nada (D-548)', async () => {
+    await fdDos(); const [a, b] = await M.addFiles([await foto('vb16a.jpg'), await foto('vb16b.jpg')]); await M.flush();
+    await M._in.feedCargar(); await hasta(() => VP().enMemoria(fdO), 4000, 'la copia de octubre');
+    const rN = await M._in.idbGet('boards', fdN); rN.slots.find(x => x.id === 'r1').name = rN.slots.find(x => x.id === 'r1').notionName = 'Foto 2.2'; rN.savedAt = vbMas(rN.savedAt);
+    const tr = await M._in.idbGet('bandejas', CLIENTE); tr.tray = tr.tray.filter(f => f !== a); tr.at = vbMas(tr.at);
+    const c = await M._in.idbGet('clients', CLIENTE); c.name = 'Cliente al volver';
+    await vbCruda(['boards', 'bandejas', 'clients'], st => { st.boards.put(rN, fdN); st.bandejas.put(tr, CLIENTE); st.clients.put(c, CLIENTE); });
+    const wO = q(`.fmes[data-mes="${FD_OCT}"]`), hijos = [...wO.children];
+    const e = await fcContar(() => VP().aLaVista());
+    vbSinEscribir(e, 'aLaVista');
+    igual(slot('r1').name, 'Foto 2.2', 'el tablero abierto'); ok(/2\.2/.test(celda('r1').textContent), 'su casilla');
+    igual(qa('.tray .tgrid .titem').map(x => x.dataset.file), [b], 'la bandeja');
+    ok(/Cliente al volver/.test(q('.tabs .tab.on').textContent), 'la pestaña del cliente');
+    ok(e.r.igual.some(x => x[0] === 'boards' && x[1] === fdO) && e.r.pintado.some(x => x[0] === 'boards' && x[1] === fdN), 'lo que dice aLaVista: ' + json(e.r));
+    ok(hijos.every((n, i) => wO.children[i] === n), 'octubre, que no cambió, se dibujó otra vez');
+    igual(e.r.fallo, [], 'fallos');
+    c.name = NOMBRE; await M._in.idbPut('clients', CLIENTE, c); await VP().pintar([['clients', CLIENTE]]);
+  });
+
+  prueba('VB17', 'La página personal abierta: el tablero de un cliente que otra pestaña cambió y el nombre de un cliente se ven en ella sin leer todos los tableros otra vez, por su propio dibujo (D-549)', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    const key = M.status().key;
+    await paginaAbierta();
+    try {
+      const P = M.personal._p;
+      ok(P.pieza && P.piezasPintar, 'no hay ganchos de piezas en la página personal');
+      const antes = P.D.boards.find(x => x.key === key); ok(antes, 'la página no tiene el tablero');
+      const rec = await M._in.idbGet('boards', key); rec.slots.find(x => x.id === 'r2').name = rec.slots.find(x => x.id === 'r2').notionName = 'Foto 4.4'; rec.savedAt = vbMas(rec.savedAt);
+      const c = await M._in.idbGet('clients', CLIENTE); c.name = 'Cliente en la página';
+      await vbCruda(['boards', 'clients'], st => { st.boards.put(rec, key); st.clients.put(c, CLIENTE); });
+      const e = await vbPinta([['boards', key], ['clients', CLIENTE]]);
+      igual(e.r.l.slice().sort(), ['get boards ' + key, 'get clients ' + CLIENTE], 'lo leído'); vbSinEscribir(e, 'la página personal');
+      await hasta(() => /Cliente en la página/.test(q('.pp').textContent), 3000, 'el nombre nuevo en la página');
+      igual(P.D.boards.find(x => x.key === key).slots.find(x => x.id === 'r2').name, 'Foto 4.4', 'el tablero que la página tiene');
+      ok(P.D.boards.find(x => x.key === key) === M._in.S, 'el tablero abierto no es el del núcleo');
+      c.name = NOMBRE; await M._in.idbPut('clients', CLIENTE, c); await VP().pintar([['clients', CLIENTE]]);
+    } finally { paginaCerrada(); }
   });
 
   window.pasarBateria = pasar;

@@ -438,6 +438,313 @@
     for (const f of [...PZ_OYEN]) { try { f(l); } catch (e) { console.warn('piezas:', e); } }
   }
   function pzOir(fn) { if (typeof fn !== 'function') return () => {}; PZ_OYEN.add(fn); return () => { PZ_OYEN.delete(fn); if (!PZ_OYEN.size) { clearTimeout(pzT); pzT = 0; pzCola = new Map(); } }; }
+  // ---------- painting the pieces another tab wrote (varias ventanas, lot 2: D-548 to D-550) ----------
+  // piezas.pintar(l), l = [[store, key | null], …] as piezas.oir gives them. The stores that already travel by a channel of their
+  // own are left to it (PZ_CANAL: never two paths painting the same). Of the others (boards, bandejas, clients, ubicaciones,
+  // files) only that record is read again, what this tab keeps of it is put right and the view that shows it is drawn by today's
+  // path, which changes only the nodes whose html changed: a record read again equal to what is kept draws nothing. A board is
+  // built «to look» (armarTablero, mirar: as it is saved, nothing renumbered, aligned nor moved) from its record alone; its month
+  // before and its links to other boards come from what this tab already keeps (a post it had never seen asks the boards once).
+  // A read that fails is not «empty»: nothing is drawn and the piece is owed (the next pass, or piezas.aLaVista, reads it again);
+  // so is a change to the open board while something of this tab's own is going on over it. What was being looked at and is gone
+  // (a post, a folder, the month, the client) closes its window and shows the view above, without an error. It never writes
+  // (IndexedDB, localStorage, sessionStorage). One pass at a time. On the iPhone nothing is drawn here (movil.js reads on its
+  // own). Off until lot 4: only MESA._test calls it.
+  const PZ_CANAL = { cobros: 'mesa-cobros', cfacturas: 'mesa-cobros', acuerdos: 'mesa-cobros', paquetes: 'mesa-cobros', entregas: 'mesa-entregas', campanas: 'mesa-campanas', avisos: 'mesa-avisos', meses: 'mesa-meses', estilos: 'mesa-estilos', enviados: 'mesa-estilos', tareas: 'mesa-personal', tfotos: 'mesa-personal' };
+  let pzPinta = 0, pzSiembra = false, pzQ = Promise.resolve();
+  const pzDebe = new Map();              // the pieces owed: store -> Set(keys) | null
+  const PZ_VISTO = new Map();            // board key -> the savedAt of its record as last compared or painted here
+  function pzPintar(l) {
+    const p = new Map();
+    for (const x of Array.isArray(l) ? l : []) if (Array.isArray(x) && typeof x[0] === 'string') pzNota(p, x[0], x[1]);
+    return pzEnCola(() => pzPasada(p));
+  }
+  function pzEnCola(f) { const r = pzQ.then(f); pzQ = r.then(() => null, e => { console.warn('piezas:', e); }); return r; }
+  // everything in sight read again (coming back to the front): the stores without a channel, by the same pass; those with one,
+  // by their own reading, as «Usar aquí» does
+  function pzALaVista() {
+    return pzEnCola(async () => {
+      const out = await pzPasada(new Map([['clients', null], ['ubicaciones', null], ['boards', null], ['bandejas', null], ['files', null]]));
+      if (MOVIL || !shellReady()) return out;
+      const fam = [[cobLeer, cobAvisar, true], [mesLeer, mesAvisar, true], [entLeer, entAvisar, true], [campLeer, campAvisar, true], [avLeer, avAvisar, true], [estLeer, estAvisar]];
+      await Promise.all(fam.map(([leer, avisar, forzar]) => Promise.resolve().then(() => (forzar ? leer(true) : leer())).then(() => avisar(false)).catch(() => { out.fallo.push(['canal', leer.name]); })));
+      if (M.personal && M.personal.render) { try { await M.personal.render(); } catch (e) { /* the page goes on without it */ } }   // its boards and tasks, by its own reading
+      out.canal = [...new Set(Object.keys(PZ_CANAL))];
+      return out;
+    });
+  }
+  const pzOrden = (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, q) => { o[q] = x[q]; return o; }, {}) : x);
+  const pzIgual = (a, b) => JSON.stringify(a, pzOrden) === JSON.stringify(b, pzOrden);
+  const pzCuerpo = B => { const { tray: _t, carpetas: _c, ...b } = B; return JSON.stringify(JSON.parse(boardBody(b)), pzOrden); };   // a board without its stamps nor the client's tray, whatever the order of its fields
+  const pzTabsF = () => curClient + '\u0001' + CL.map(c => c.id + '\u0002' + c.name).join('\u0001');
+  // what the month bar draws after the months' header: made again only when this changes (a button under the pointer keeps its click)
+  const pzBarF = () => { const c = CL.find(x => x.id === curClient); if (!c) return ''; const cont = esContenido(c.id); return [cont, !!S, cont && M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : '', S && M.hs && M.hs.barra ? M.hs.barra() : '', S && M.descargar && M.descargar.barra ? M.descargar.barra() : ''].join('\u0001'); };
+  // the post whose window is open, with all its window shows of it
+  function pzPostF() {
+    const d = root && root.querySelector('.detail'), id = ig ? ig.id : d && !d.hidden && d.dataset.slot, s = id && !(ig && ig.B) && slot(id);
+    if (!s) return '';
+    const fs = s.photos || [], cs = [...new Set([curClient, ...(IDX[s.id] || []).map(x => x.client)])].map(id => CL.find(x => x.id === id) || null);   // its client, and a collab's other ones: their lists of places and people
+    return JSON.stringify([s, estadoDe(s), fs.map(f => [(S.crops || {})[f] || null, (M.files[f] || {}).thumbUrl || null, !!(M.files[f] || {}).pendiente, (M.files[f] || {}).copia || null]), IDX[s.id] || null, cs.map(c => c && [c.name, c.foto || null, c.personas || null, (c.ubicaciones || []).map(id => UB[id] || id)]), s.ubicacion ? UB[s.ubicacion] || null : null, pickOpen === id ? S.tray : null]);
+  }
+  const pzClienteDe = b => b.client || boardClient(b);
+  const pzMBde = b => ({ key: b.key, month: b.month, span: b.span || 1, cycleDay: cdOf(b.cycleDay), filled: (b.slots || []).filter(s => vivo(s) && (s.photos || []).length).length, n: (b.slots || []).filter(vivo).length, savedAt: b.savedAt || null });   // as refreshMonths
+  // the client's boards this tab keeps (the open one and its copies), but one: what a board read again is built with
+  const pzMem = (key, client) => [...(S && S.key !== key && pzClienteDe(S) === client ? [S] : []), ...[...MEM.tab.values()].map(m => m.tablero).filter(b => b.key !== key && pzClienteDe(b) === client)];
+  // a board as its record says, to look; todos: every saved board, when they were read anyway (aLaVista)
+  async function pzArmar(key, rec0, todos) {
+    const rec = conMesTablero(rec0);
+    const km = String(rec.key || key).match(/^(.+)-(\d{4}-\d{2})$/);
+    const client = rec.client || (km ? km[1] : key), month = rec.month || (km ? km[2] : null), span = rec.span || 1, cd = cdOf(rec.cycleDay);
+    const cfg = { slots: (rec.slots || []).map(({ id, name, type, date, notionName, notionDate, notionType }) => ({ id, name: notionName ?? name, type: notionType ?? type, date: notionDate ?? date })), past: rec.past || [], reopen: true };
+    if (!month || dropCheck(rec, cfg.slots, month, span, cd)) return null;
+    const viejo = {}, sabidos = new Set();   // the links and the posts this tab knew of the client's boards, before this one is built
+    if (!todos) for (const [B, X] of [...(S && pzClienteDe(S) === client ? [[S, IDX]] : []), ...[...MEM.tab.values()].filter(m => pzClienteDe(m.tablero) === client).map(m => [m.tablero, m.IDX || {}])]) {
+      B.slots.forEach(s => sabidos.add(s.id));
+      for (const [id, l] of Object.entries(X)) viejo[id] = [...(viejo[id] || []), ...l.filter(x => !(viejo[id] || []).some(y => y.key === x.key))];
+    }
+    const A = await armarTablero(rec, { cfg, key, client, month, span, cd, mirar: true, bandeja: [], recCarp: null, todos: todos || pzMem(key, client), pend: null, refsBandejas: new Set(), cargar: loadThumbs });
+    const { tray: _t, carpetas: _c, ...tablero } = A.S, idx = A.IDX;
+    if (!todos) {
+      const liga = (id, x) => { if (x.key !== key && !(idx[id] || []).some(y => y.key === x.key)) (idx[id] = idx[id] || []).push(x); };
+      const nuevos = tablero.slots.filter(s => !sabidos.has(s.id));
+      tablero.slots.forEach(s => (viejo[s.id] || []).forEach(x => liga(s.id, x)));
+      if (nuevos.length) {               // a post this tab had never seen: whether another board holds it too (a collab) is only in the boards
+        const all = (await idbAll('boards')) || [];
+        for (const s of nuevos) for (const b of all) if ((b.slots || []).some(x => x.id === s.id)) liga(s.id, { key: b.key, client: boardClient(b), cd: cdOf(b.cycleDay) });
+      }
+    }
+    return { tablero, savedAt: tablero.savedAt || null, PB: A.PB, IDX: idx, sig: A.sig };
+  }
+  // the boards kept whose month before comes from board key (T: as it is now; null: it is gone): their strip follows, nothing read
+  function pzPrevios(key, T, client, v) {
+    const xs = [...(S ? [{ B: S, de: () => PB, a: p => { PB = p; } }] : []), ...[...MEM.tab.values()].map(m => ({ B: m.tablero, de: () => m.PB, a: p => { m.PB = p; } }))];
+    for (const x of xs) {
+      const B = x.B; if (B.key === key || pzClienteDe(B) !== client || !B.month) continue;
+      const pm = prevMonth(B.month), cd = cdOf(B.cycleDay), old = x.de();
+      const cubre = !!T && !!T.month && monthsOf(T.month, T.span).includes(pm) && cdOf(T.cycleDay) === cd;
+      if (!cubre && !(old && old.key === key)) continue;
+      if (cubre && old && old.key !== key && String(old.savedAt || '') > String(T.savedAt || '')) continue;   // another board of that month, newer: it stays
+      const pb = cubre ? { ...T, slots: T.slots.filter(s => cycleOf(s.date, cd) === pm && !B.slots.some(y => y.id === s.id)) } : null;
+      x.a(pb); buildPrev(B.prev, B, pb);
+      if (B === S) { BODY.set(S, boardBody(S)); v.feed = true; } else { FMEM.forEach((c, m) => { if (c.B === B) FMEM.delete(m); }); v.feed = true; }
+    }
+  }
+  // one board's piece. pre: {rec, todos}, read already (all of them at once)
+  async function pzTablero(key, out, v, debe, pre) {
+    let rec;
+    if (pre) rec = pre.rec; else { try { rec = await idbGet('boards', key); } catch (e) { debe('boards', key); return; } }
+    const pagina = () => { const p = M.personal && M.personal.abierta && M.personal.abierta() && M.personal._p && M.personal._p.pieza; return p || null; };
+    const cli = rec ? pzClienteDe(rec) : null, mb = rec && rec.month ? pzMBde(rec) : null;
+    const copia = rec && pagina() && !(S && S.key === key) ? JSON.parse(JSON.stringify(rec)) : null;   // the personal page keeps every client's boards as they are saved
+    const aPagina = () => { const p = pagina(); if (p) { try { if (p('boards', key, rec ? copia || rec : null)) v.pp = true; } catch (e) { /* the page goes on without it */ } } };
+    let E = null;
+    if (rec && ((S && S.key === key) || MEM.tab.has(key))) { try { E = await pzArmar(key, rec, pre && pre.todos); } catch (e) { debe('boards', key); return; } }
+    // from here on nothing is awaited: what is open may have changed while it was read
+    const esS = !!S && S.key === key, m = MEM.tab.get(key), estaba = esS || !!m || MB.some(b => b.key === key);
+    if (!rec) {                          // the board is gone
+      if (!estaba) { aPagina(); return; }
+      const c0 = esS ? pzClienteDe(S) : m ? pzClienteDe(m.tablero) : curClient;
+      MB = MB.filter(b => b.key !== key); MEM.gen.set(key, (MEM.gen.get(key) || 0) + 1); MEM.tab.delete(key);
+      feedOlvidar(key); BASE_IDB.delete(key); ESCRITO.delete(key); PZ_VISTO.delete(key);
+      if (esS) { S = null; PB = null; out.fuera.push('mes'); v.main = v.sync = true; }   // the month it looked at: another of the client's, if it has one (pzOtroMes)
+      pzPrevios(key, null, c0, v);
+      v.feed = v.bar = v.usos = true; out.pintado.push(['boards', key]); aPagina(); return;
+    }
+    if (cli !== curClient && !esS && !m) { aPagina(); return; }   // another client's board: only the personal page shows it
+    let mbOtro = false;
+    if (mb && !esContenido(cli)) { const i = MB.findIndex(b => b.key === key); mbOtro = i < 0 || JSON.stringify(MB[i]) !== JSON.stringify(mb); if (i < 0) { MB = [...MB, mb].sort((a, b) => String(b.month).localeCompare(String(a.month))); v.bar = true; } else MB[i] = mb; }
+    if (!esS && !m) {                    // not read here yet: today's path reads it (feedCargarResto)
+      if (mbOtro) { feedOlvidar(key); v.feed = v.bar = true; out.pintado.push(['boards', key]); } else out.igual.push(['boards', key]);
+      aPagina(); return;
+    }
+    if (!E) { debe('boards', key); return; }   // it came into memory while it was read, or its record can't be opened: owed
+    const mem = esS ? S : m.tablero;
+    if (pzCuerpo(E.tablero) === pzCuerpo(mem)) { PZ_VISTO.set(key, E.savedAt); out.igual.push(['boards', key]); return; }
+    if (esS) {
+      if (pendiente() || activando || dibujoZ || (M.libre && M.libre.abierto && M.libre.abierto()) || (M.diseno && M.diseno.abierto && M.diseno.abierto())) { debe('boards', key); return; }   // never under a change of this tab's own, a month being changed nor the editor
+      MEM.tab.set(key, E); pzSiembra = true;
+      try { sembrar(key, mesActivo, mesQuien); } finally { pzSiembra = false; }
+      BASE_IDB.set(key, E.savedAt); ESCRITO.delete(key);
+      v.feed = v.tray = v.bar = v.sync = v.kits = true;
+    } else {
+      MEM.gen.set(key, (MEM.gen.get(key) || 0) + 1);   // a reading of it in flight is not kept over this one
+      MEM.tab.set(key, E); feedOlvidar(key); v.feed = v.bar = v.usos = true;
+    }
+    PZ_VISTO.set(key, E.savedAt); pzPrevios(key, E.tablero, cli, v);
+    out.pintado.push(['boards', key]); aPagina();
+  }
+  // every board in sight, from one reading of them all («all the boards», or coming back to the front)
+  async function pzTableros(out, v, debe) {
+    let all; try { all = (await idbAll('boards')) || []; } catch (e) { debe('boards', null); return; }
+    const claves = new Set([...(S ? [S.key] : []), ...MEM.tab.keys(), ...MB.map(b => b.key), ...all.filter(b => b && pzClienteDe(b) === curClient).map(b => b.key)]);
+    for (const k of claves) {
+      const rec = all.find(b => b && b.key === k), mem = S && S.key === k ? S : (MEM.tab.get(k) || {}).tablero;
+      if (rec && mem && MB.some(b => b.key === k) && (PZ_VISTO.has(k) ? PZ_VISTO.get(k) : mem.savedAt || null) === (rec.savedAt || null)) { out.igual.push(['boards', k]); continue; }   // the same save: nothing built
+      await pzTablero(k, out, v, debe, { rec: rec ? JSON.parse(JSON.stringify(rec)) : undefined, todos: all });
+    }
+  }
+  // the month it looked at is gone, or its client had none and has one now: another of its months, as a tab of the client opens (D-121)
+  async function pzOtroMes(out, v, debe) {
+    const c = curClient; if (S || c == null || !CL.some(x => x.id === c) || esContenido(c) || !MB.length) return;
+    const hoy = madParts(ahora()).day, con = MB.filter(b => b.month && monthsOf(b.month, b.span).some(m => cycleStart(m, b.cycleDay) <= hoy && hoy <= cycleEnd(m, b.cycleDay)));
+    const key = (con[0] || MB[0]).key;
+    let E = MEM.tab.get(key) || null, tr = null;
+    try {
+      if (!E) { const rec = await idbGet('boards', key); E = rec ? await pzArmar(key, rec) : null; }
+      if (!CLI || CLI.c !== c) tr = await pzLeerBandeja(c);
+    } catch (e) { debe('boards', key); return; }
+    if (S || curClient !== c || !E) return;
+    if (tr) CLI = { c, tray: tr.tray, carpetas: tr.carpetas };
+    if (!CLI || CLI.c !== c) return;
+    MEM.tab.set(key, E); pzSiembra = true;
+    try { sembrar(key, null, 'piezas'); } finally { pzSiembra = false; }
+    BASE_IDB.set(key, E.savedAt); PZ_VISTO.set(key, E.savedAt); pestValidar();
+    v.main = v.bar = v.kits = v.usos = true;
+  }
+  // a client's tray and folders as its record has them, with the photos they hold read (those not found are left out, as on opening)
+  async function pzLeerBandeja(c) {
+    const r = await idbGet('bandejas', c);
+    let tray = [...new Set((r && r.tray) || [])]; const carpetas = carpetasBien(r && r.carpetas);
+    const falta = await loadThumbs([...new Set([...tray, ...enCarpetas(carpetas)])]);
+    if (falta.length) { const no = new Set(falta); carpetas.forEach(x => { x.files = x.files.filter(f => !no.has(f)); }); tray = tray.filter(f => !no.has(f)); }
+    return { tray, carpetas };
+  }
+  async function pzBandeja(out, v, debe) {
+    const c = CLI && CLI.c; if (c == null) return;
+    let t; try { t = await pzLeerBandeja(c); } catch (e) { debe('bandejas', c); return; }
+    if (!CLI || CLI.c !== c) return;
+    if (pzIgual([t.tray, t.carpetas], [CLI.tray, CLI.carpetas])) { out.igual.push(['bandejas', c]); return; }
+    if (pendiente() || drag) { debe('bandejas', c); return; }   // never under a change of this tab's own
+    const en = trayCarpeta;
+    CLI.tray = t.tray; CLI.carpetas = t.carpetas;
+    pestValidar();                       // a tab whose folder is gone closes; the one in use goes back to the root
+    if (en && !trayCarpeta) out.fuera.push('carpeta');
+    if (sel && !(S && enVista(sel))) sel = null;
+    if (histMio()) histBase();
+    v.tray = true; out.pintado.push(['bandejas', c]);
+  }
+  async function pzClientes(ks, out, v, debe) {   // ks: their ids, or null (all of them)
+    const era = JSON.stringify(CL.find(x => x.id === curClient) || null);
+    const orden = l => l.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    let cambio = false;
+    if (ks === null) {
+      let l; try { l = orden(((await idbAll('clients')) || []).slice()); } catch (e) { debe('clients', null); return; }
+      if (pzIgual(l, CL)) out.igual.push(['clients', null]); else { CL = l; cambio = true; out.pintado.push(['clients', null]); }
+    } else for (const id of ks) {
+      let r; try { r = await idbGet('clients', id); } catch (e) { debe('clients', id); continue; }
+      const i = CL.findIndex(x => x.id === id);
+      if (r ? i >= 0 && pzIgual(CL[i], r) : i < 0) { out.igual.push(['clients', id]); continue; }
+      const l = CL.slice(); if (!r) l.splice(i, 1); else if (i >= 0) l[i] = r; else l.push(r);
+      CL = orden(l); cambio = true; out.pintado.push(['clients', id]);
+    }
+    if (!cambio) return;
+    if (NUBE.repintar) { try { NUBE.repintar(); } catch (e) { /* */ } }   // as loadClients
+    v.tabs = v.cl = true;
+    if (curClient == null) { v.main = v.bar = true; return; }   // «Crea tu primer cliente» or «Elige un cliente»: the main says how many there are
+    const c = CL.find(x => x.id === curClient);
+    if (!c) {                            // the client it looked at is gone: no client chosen, as a Mesa that has none open
+      S = null; PB = null; CLI = null; MB = []; curClient = null; memSoltar(); FMEM.clear();
+      out.fuera.push('cliente'); v.main = v.bar = v.sync = true; return;
+    }
+    if (JSON.stringify(c) === era) return;
+    if (esContenido(c.id) && S) { S = null; PB = null; out.fuera.push('mes'); v.sync = true; }   // it became «Solo contenido»: its page, without months (D-312)
+    else if (!esContenido(c.id) && !S && !MB.length) { try { await refreshMonths(); } catch (e) { /* the next pass */ } }   // it has months again: its boards, as a tab of the client reads them
+    v.main = v.bar = true;
+  }
+  async function pzUbicaciones(ks, out, v, debe) {
+    const pon = (id, r) => { const a = UB[id]; if (r ? pzIgual(a, r) : !a) { out.igual.push(['ubicaciones', id]); return; } const u = { ...UB }; if (r) u[id] = r; else delete u[id]; UB = u; out.pintado.push(['ubicaciones', id]); };
+    if (ks === null) {
+      let l; try { l = ((await idbAll('ubicaciones')) || []).filter(u => u && u.id); } catch (e) { debe('ubicaciones', null); return; }
+      const u = Object.fromEntries(l.map(x => [x.id, x]));
+      if (pzIgual(u, UB)) out.igual.push(['ubicaciones', null]); else { UB = u; out.pintado.push(['ubicaciones', null]); }
+    } else for (const id of ks) { let r; try { r = await idbGet('ubicaciones', id); } catch (e) { debe('ubicaciones', id); continue; } pon(id, r && r.id ? r : null); }
+  }
+  async function pzMismos(a, b) {         // two Blobs with the same bytes: a record read again gives another Blob
+    if (!(a instanceof Blob) || !(b instanceof Blob) || a.size !== b.size || a.type !== b.type) return false;
+    if (a === b) return true;
+    const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]), u = new Uint8Array(x), w = new Uint8Array(y);
+    for (let i = 0; i < u.length; i++) if (u[i] !== w[i]) return false;
+    return true;
+  }
+  const pzUrl = id => { const f = M.files[id], d = f && Object.getOwnPropertyDescriptor(f, 'thumbUrl'); return d ? (d.get ? URLS_MINI.get(f) : d.value) || null : null; };   // its thumbnail's URL, if it was ever asked for (never made here)
+  const pzFotoF = id => { const f = M.files[id]; return f ? JSON.stringify([pzUrl(id), URL_HUECO.has(id), !!f.pendiente, f.copia || null, M.blobs[id] ? M.blobs[id].size : null]) : ''; };
+  // the photos this tab keeps (never one it doesn't: a new one is read when the board or the tray that holds it is). ids: theirs,
+  // or null: those still waiting for their thumbnail or their photo, and those whose record is gone (the keys alone are read)
+  async function pzArchivos(ids, out, idos, debe) {
+    if (ids === null) {
+      let claves; try { claves = new Set(await tx('files', 'readonly', s => s.getAllKeys())); } catch (e) { debe('files', null); return; }
+      for (const id of Object.keys(M.files)) if (!claves.has(id)) idos.push(id);
+      ids = Object.keys(M.files).filter(id => claves.has(id) && (URL_HUECO.has(id) || M.files[id].pendiente || pzUrl(id) === GRIS));
+    }
+    const mios = [...new Set(ids.map(String))].filter(id => !id.startsWith('past:') && M.files[id]);
+    const past = [...new Set(ids.map(String))].filter(id => id.startsWith('past:')).map(id => id.slice(5)).filter(pid => !M.pastThumbs[pid] && [...(S ? [S] : []), ...[...MEM.tab.values()].map(m => m.tablero)].some(B => (B.past || []).some(p => p.id === pid)));
+    const leer = [...mios, ...past.map(pid => 'past:' + pid)], recs = {};
+    try { for (let i = 0; i < leer.length; i += 200) { const t = leer.slice(i, i + 200); await tx('files', 'readonly', s => t.forEach(id => { const g = s.get(id); g.onsuccess = () => { recs[id] = g.result || null; }; })); } }
+    catch (e) { leer.forEach(id => debe('files', id)); return; }
+    for (const pid of past) { const r = recs['past:' + pid]; if (r && r.thumb instanceof Blob && !M.pastThumbs[pid]) { pastLlego(pid, r); out.pintado.push(['files', 'past:' + pid]); } }
+    for (const id of mios) {
+      if (!M.files[id]) continue;
+      let r = recs[id];
+      if (!r) { idos.push(id); continue; }
+      const f0 = pzFotoF(id), mini = M.thumbBlobs[id];
+      if (pzUrl(id) !== GRIS && !URL_HUECO.has(id) && r.thumb instanceof Blob && r.thumb !== mini && await pzMismos(r.thumb, mini)) r = { ...r, thumb: mini };   // the same thumbnail read again: its URL stays, nothing asks for it again (one left grey takes the one read)
+      if (!M.files[id]) continue;
+      if (r.blob instanceof Blob && !M.blobs[id]) r = { ...r, blob: undefined };   // its photo, not loaded here: it stays unread (fotoLlego would keep it)
+      fotoLlego(id, r);
+      (pzFotoF(id) === f0 ? out.igual : out.pintado).push(['files', id]);
+    }
+  }
+  // a photo whose record is gone: let go only when nothing this tab keeps or shows still names it (never an URL in use, D-369)
+  function pzSoltarFotos(idos, out) {
+    if (!idos.length) return;
+    const en = new Set(); [...(S ? [S] : []), ...[...MEM.tab.values()].map(m => m.tablero)].forEach(B => { refsOf(B).forEach(f => en.add(f)); hsDe(B).forEach(h => (h.photos || []).forEach(f => en.add(f))); });
+    if (CLI) { CLI.tray.forEach(f => en.add(f)); enCarpetas(CLI.carpetas).forEach(f => en.add(f)); }
+    CL.forEach(c => { if (c.foto) en.add(c.foto); });
+    for (const id of new Set(idos)) {
+      if (!M.files[id] || fijo(id) || en.has(id)) continue;
+      const u = pzUrl(id);
+      if (document.querySelector(`[data-file="${cssq(id)}"], img[data-mini="${cssq(id)}"]`) || (u && /^blob:/.test(u) && [...document.querySelectorAll('img[src^="blob:"]')].some(im => im.getAttribute('src') === u))) continue;
+      soltarArchivo(id); out.pintado.push(['files', id]);
+    }
+  }
+  async function pzPasada(p) {
+    const out = { canal: [], pintado: [], igual: [], fallo: [], fuera: [] };
+    if (MOVIL || !shellReady()) return out;
+    pzDebe.forEach((s, n) => { if (s === null) p.set(n, null); else s.forEach(k => pzNota(p, n, k)); }); pzDebe.clear();
+    for (const n of [...p.keys()]) if (PZ_CANAL[n]) { out.canal.push(n); p.delete(n); }
+    if (!p.size) return out;
+    const debe = (n, k) => { pzNota(pzDebe, n, k); out.fallo.push([n, k]); };
+    const de = n => (p.has(n) ? (p.get(n) === null ? null : [...p.get(n)]) : undefined);
+    const v = {}, idos = [], antes = { tabs: pzTabsF(), bar: pzBarF(), post: pzPostF() };
+    { const l = de('files'); if (l !== undefined) await pzArchivos(l, out, idos, debe); }   // first: a board built below reads the new ones itself
+    { const l = de('clients'); if (l !== undefined) await pzClientes(l, out, v, debe); }
+    { const l = de('ubicaciones'); if (l !== undefined) await pzUbicaciones(l, out, v, debe); }
+    { const l = de('boards'); if (l === null) await pzTableros(out, v, debe); else if (l) for (const k of l) await pzTablero(String(k), out, v, debe); }
+    await pzOtroMes(out, v, debe);
+    { const l = de('bandejas'); if (l !== undefined && CLI && (l === null || l.includes(CLI.c))) await pzBandeja(out, v, debe); }
+    pzPinta++;
+    try {
+      // the ✓ of the photos used in the client's other months, from its copies (when it keeps them all: else, as it changes month)
+      if (v.usos && S && !MB.some(b => b.key !== S.key && !MEM.tab.has(b.key))) { usosOtros(MB.filter(b => b.key !== S.key).map(b => MEM.tab.get(b.key).tablero)); await usoP; }
+      if (drag) pendingRender = true;    // drawn when it is let go, as any drawing asked meanwhile
+      else if (shellReady()) {
+        if (v.sync) { if (M.diseno && M.diseno.sync) M.diseno.sync(); if (M.libre && M.libre.sync) M.libre.sync(); }   // the designer and the editor close themselves when their board or post is gone
+        if (v.tabs && pzTabsF() !== antes.tabs) renderTabs();
+        if (v.main || v.bar) { if (pzBarF() !== antes.bar) renderBar(); else { cabRender(); cabPedir(); if (M.calendario && M.calendario.pastillaPintar) M.calendario.pastillaPintar(); } }
+        if (v.main) renderMain();          // by the main's mode: made again only if it changed; else its feed and tray, by their html
+        else { if (v.feed && S) renderFeed(); if (v.tray && S) renderTray(); }
+        if (v.tray && M.libre && M.libre.bandeja) M.libre.bandeja();
+        { const d = root.querySelector('.detail'), id = ig ? ig.id : d && !d.hidden && d.dataset.slot;   // the window of a post: closed if it is gone, drawn again only if what it shows changed
+          if (id && !(ig && ig.B)) { if (!slot(id)) { closeDetail(); out.fuera.push('publicacion'); } else if (pzPostF() !== antes.post) { if (ig) openIG(ig.id, ig.idx); else refreshDetail(); } } }
+        if (v.kits && S && M.diseno && M.diseno.prepararKits && S.slots.some(s => s.design)) { const k = S.key; M.diseno.prepararKits(S).then(() => { if (S && S.key === k) renderFeed(); }).catch(() => { /* */ }); }
+        if (v.cl) { const pg = M.personal && M.personal.abierta && M.personal.abierta() && M.personal._p && M.personal._p.pieza; if (pg) { try { if (pg('clients')) v.pp = true; } catch (e) { /* */ } } }
+        if (v.pp && M.personal && M.personal._p && M.personal._p.piezasPintar) { try { M.personal._p.piezasPintar(); } catch (e) { /* */ } }   // its page, once, by its own drawing
+      }
+      pzSoltarFotos(idos, out);
+    } finally { pzPinta--; }
+    return out;
+  }
+
   // ---------- the client's boards in memory (feed continuo, pieza 1: nothing uses them yet) ----------
   // One copy per board (key -> {tablero, savedAt}): the board as it opens (comoAbierto), never S, and without its tray and folders
   // (they are the client's, D-041: in 'bandejas' and, while it is open, in S). Reading them writes nothing. Every write of a board
@@ -1738,11 +2045,11 @@
     if (cambio) hNorm(B);
   }
   function hsRender() { if (M.hs && M.hs.render) { try { M.hs.render(); } catch (e) { console.warn('historias:', e); } } }
-  function usosOtros() {               // the same client's other boards
+  function usosOtros(mem) {            // the same client's other boards; mem: its copies in memory, when a pass of piezas.pintar keeps them all (D-548): nothing read
     const B = S, tok = ++usoTok; usoO = new Map(); usoIdsO = new Map(); usoHO = new Map(); usoFin = finDe(B); usoPrevO = [];
     usoP = (async () => {
       const clientOf = b => b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1];
-      const all = ((await idbAll('boards')) || []).map(b => newest(b.key, b)).filter(b => b && b.key !== B.key && clientOf(b) === B.client);
+      const all = (mem || ((await idbAll('boards')) || []).map(b => newest(b.key, b))).filter(b => b && b.key !== B.key && clientOf(b) === B.client);
       const prevs = [...new Set(all.flatMap(previewsOf))];
       await loadThumbs(prevs);
       if (tok !== usoTok) return;
@@ -5390,6 +5697,8 @@ ${TK_FUENTES}
       return `<div class="titem${!perez && sel === id ? ' sel' : ''}${u ? ' uso u-' + x.c : ''}" data-file="${esc(id)}" title="${esc(f.name + marcaTitulo(x))}${h ? ' · usada en una historia' : ''} · arrástrala a una casilla o púlsala para verla en grande"><img ${perez ? `data-mini="${esc(id)}"` : `src="${f.thumbUrl}"`} alt="">${f.w > f.h ? '<span class="hb" title="Horizontal">H</span>' : ''}${h ? '<span class="hs" title="Usada en una historia"></span>' : ''}<span class="tname">${esc(f.name)}</span>${pub || h || enHueco.has(id) ? '' : `<button class="x" data-act="del" data-file="${esc(id)}" title="Quitar de la mesa" aria-label="Quitar ${esc(f.name)} de la mesa">×</button>`}</div>`;
     }).join('');
     const grid = tray.querySelector('.tgrid');
+    if (pzPinta && !otra && grid._pzH === html && grid._key === S.key) { marcarTray(); return; }   // drawn for another tab's change and nothing of it changed: no node is touched (D-548)
+    grid._pzH = html;
     if (!perez || grid._html !== html) {   // a long view is drawn only when it changes: its scroll and its loaded thumbnails stay
       grid.innerHTML = html; grid._html = perez ? html : null;
       if (perez) minisPerezosas(grid);
@@ -9289,6 +9598,7 @@ ${TK_FUENTES}
     prevOnce = false; pendingUnlock = null; usoS = null; vencSig = '';
     mesFijar(mes || null, quien);   // its month asked, else today's or the nearest to it (pieza 3a)
     activado();
+    if (pzSiembra) return;               // sown for another tab's change: the pass that sows it draws it, and reads nothing else (D-548)
     if (!shellReady()) return;
     renderBar(); renderMain();           // the same .main (by client): its feed, tray and calendar drawn for this month
     usosOtros();                         // the client's other boards, read in the background (never written)
@@ -12051,7 +12361,8 @@ ${TK_FUENTES}
   M._test.temaSistema = osc => { temaMQ = osc == null ? temaMQ0 : { matches: !!osc }; alSistema(); };   // the Mac going dark or light, for the tests (D-381); null: the real one again
   M._test.persistencia = pedir => revisarPersistencia(!!pedir);   // the notice of storage that isn't kept (D-249, D-263)
   M._test.djSin = t => SIN_DIARIO.has(t);   // the battery's guard: a transaction without journal on purpose (D-250)
-  M._test.piezas = { oir: pzOir, llega: pzLlega, tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook (D-546, D-547)
+  M._in.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista };   // varias ventanas (lot 2, D-547 to D-550): what the window that only looks will call from lot 4 on; until then, nobody
+  M._test.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista, llega: pzLlega, canal: () => ({ ...PZ_CANAL }), debe: () => pzLista(pzDebe), enMemoria: k => MEM.tab.has(k), tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook: the only caller of pintar and aLaVista while they are off
   M._test.vaciarTodo = async () => {
     if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)');   // every store empty, as a new browser (D-249: «Exportar todo» → empty → «Importar»)
     clearTimeout(saveTimer); saveTimer = null; clearTimeout(noteTimer); noteTimer = null; S = null; PB = null;

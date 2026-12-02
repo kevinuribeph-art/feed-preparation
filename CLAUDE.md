@@ -21,7 +21,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `logo-ink.svg`, `logo-paper.svg`, `monograma.svg`, `icono-32.png` e `icono-180.png`), en las mismas rutas públicas: `portal/`
   manda. Cloudflare Pages publica `mesa/` tal cual (proyecto `uribevisuals-mesa`: orden `exit 0`, salida `mesa`).
 - `index.html` lleva la CSP de la Mesa en un `<meta>` (D-252: ningún script en línea ni manejador `on…=`; todo script es un
-  archivo) y carga, sin async, `tema.js` (el tema oscuro antes de pintar), `mesa.js` (núcleo, expone `window.MESA`),
+  archivo) y carga, sin async, `tema.js` (el tema oscuro antes de pintar), `mesa.js` (núcleo, expone `window.MESA`), `solomira.js` (justo detrás de `mesa.js`: la
+  cara de «solo mira» de una ventana, D-541 a D-545, apagada hasta el lote 4 de «Varias ventanas»: el estado de la cabecera y la guarda
+  que frena, antes que cualquier manejador, lo que cambia; `MESA._in.soloMira`, en las pruebas `MESA._test.soloMira`),
   `portal/supa.js` (la sesión de Supabase: una sola instancia para toda la Mesa, `MESA._in.supa`), `entrada.js` (la entrada, D-262:
   contraseña en cada ventana nueva, el código de la app a los 30 días, el alta, «¿Olvidaste?» y la pantalla de carga; guarda la
   sesión cifrada con la contraseña; va antes que la nube, que crea la sesión al cargar), `nube.js` (la nube: sube
@@ -115,7 +117,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   comprueba). Si el proyecto real cambiara de dirección, cambia las dos `_headers`.
 - En cada publicación sube la versión: `M.version` en `mesa.js` y el `?v=` de `mesa.js` en
   `index.html` y en `movil.html`, los tres iguales. Si cambias `nube-fotos.js` (el worker de las fotos), sube `FOTOS_V` en `nube.js` y el `?v=` de
-  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `portal/supa.js` o `kits/motor.js`, sube también
+  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `portal/supa.js` o `kits/motor.js`, sube también
   su `?v=` en `index.html` (y en `movil.html` si la carga; `movil.js`, solo allí). Sin esto el navegador sigue sirviendo la versión en caché.
 - Si un tablero empieza a guardar algo que el código anterior no conoce, sube también la versión de IndexedDB en `db()`: si no, una pestaña antigua lo pisa (D-060).
 - Si subes la versión de IndexedDB, tras comprobar con curl que Pages sirve la nueva, sube la mínima del servidor a esa versión

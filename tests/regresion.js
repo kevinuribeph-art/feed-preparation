@@ -35875,6 +35875,595 @@
     } finally { await jeFin(); }
   });
 
+  // =====================================================================================================
+  // ---- varias-ventanas · lote 1 ---- la cara de «solo mira», apagada (solomira.js, D-541 a D-545)
+  // =====================================================================================================
+  const vaSM = () => M._in.soloMira;
+  const vaOn = (quien = 'otra ventana') => M._test.soloMira(true, { quien });
+  const vaOff = () => { try { if (M._test.soloMira) M._test.soloMira(false); } catch (e) { /* */ } };
+  const vaVisible = el => el.getClientRects().length > 0 && W.getComputedStyle(el).visibility !== 'hidden';
+  const VA_ATR = ['data-act', 'data-pp', 'data-hj', 'data-cal', 'data-co', 'data-en', 'data-web', 'data-nube', 'data-hv', 'data-hv-c', 'data-dl', 'data-dlb', 'data-campo', 'data-est', 'data-cp', 'data-ns', 'data-ml', 'data-pql', 'data-pas', 'data-a', 'data-av-ref', 'data-av-op', 'data-av-modo', 'data-av-pz', 'data-tema'];
+  const vaFirma = el => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '')
+    + VA_ATR.filter(a => el.hasAttribute(a)).map(a => `[${a}="${el.getAttribute(a)}"]`).join('') + (el.getAttribute('role') ? `[role=${el.getAttribute('role')}]` : '') + ' «' + (el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 28) + '»';
+  // cada control a la vista (lo que casa con «control» o lleva un atributo de acción), con lo que dice de él la guarda
+  function vaControles(raiz = q('#mesa')) {
+    const SM = vaSM(), sel = SM.control + ', ' + VA_ATR.map(a => `[${a}]`).join(', ');
+    return [...raiz.querySelectorAll(sel)].filter(vaVisible).map(el => ({ el, f: vaFirma(el), c: SM.clasificar(el, 'clic'), d: SM.clasificar(el, 'doble'), i: SM.clasificar(el, 'intro') }));
+  }
+  const VA = { sin: [], n: {} };
+  function vaMira(pantalla, raiz) {
+    const L = vaControles(raiz); VA.n[pantalla] = L.length;
+    L.forEach(x => { if (x.c === '?' || x.d === '?' || x.i === '?') VA.sin.push(pantalla + ' · ' + x.f); });
+    return L;
+  }
+  // un clic como el del ratón: puntero, ratón y clic, en el centro del elemento
+  function vaClic(el, o = {}) {
+    const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, o.dx ?? 1e9), y = r.top + Math.min(r.height / 2, o.dy ?? 1e9), b = { bubbles: true, cancelable: true, composed: true, view: W, clientX: x, clientY: y, button: 0, detail: o.detail || 1, metaKey: !!o.meta };
+    const pa = el.dispatchEvent(new W.PointerEvent('pointerdown', { ...b, pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1 }));
+    el.dispatchEvent(new W.MouseEvent('mousedown', { ...b, buttons: 1 }));
+    el.dispatchEvent(new W.PointerEvent('pointerup', { ...b, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+    el.dispatchEvent(new W.MouseEvent('mouseup', b));
+    const c = el.dispatchEvent(new W.MouseEvent('click', b));
+    return { pa, c };
+  }
+  const vaDoble = el => { vaClic(el); vaClic(el, { detail: 2 }); const r = el.getBoundingClientRect(); return el.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, view: W, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, detail: 2 })); };
+  const vaMenu = el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, view: W, button: 2, clientX: r.left + Math.min(r.width / 2, 12), clientY: r.top + Math.min(r.height / 2, 12) })); };
+  const vaAviso = () => q('.toasts .toast[data-msg="vv-solo-mira"]');
+  const vaSinAviso = () => { const a = vaAviso(); if (a) a.remove(); };
+  // lo que se escribe mientras corre `fn`: los put, add, delete y clear nativos de IndexedDB (también los que van sin
+  // diario), las notas nuevas del diario y lo que sale fuera (fetch que no es GET, sendBeacon)
+  async function vaEscrituras(fn) {
+    const n = { idb: [], fuera: [], diario: 0 }, P = W.IDBObjectStore.prototype, C = W.IDBCursor.prototype, antes = {}, f0 = W.fetch, b0 = W.navigator.sendBeacon;
+    // lo pendiente de antes (abrir un mes guarda al acabar: «ver que hoy escribe de paso») se escribe antes de mirar; después,
+    // lo que un clic hubiera dejado esperando (el tablero a los 250 ms, el contexto a los 400) tiene tiempo de llegar
+    await M.flush(); await espera(80);
+    const d0 = (await M._in.idbAll('diario').catch(() => [])).length;
+    const ojo = (proto, k, ms, alm) => ms.forEach(m => { const f = proto[m]; antes[k + m] = [proto, m, f]; proto[m] = function (...a) { const st = alm(this); if (st.transaction.db.name === 'mesa-feed') n.idb.push(m + ' ' + st.name); return f.apply(this, a); }; });
+    ojo(P, 'o', ['put', 'add', 'delete', 'clear'], o => o); ojo(C, 'c', ['update', 'delete'], c => c.source.objectStore || c.source);
+    W.fetch = function (u, op) { const me = String((op && op.method) || (u && u.method) || 'GET').toUpperCase(); if (me !== 'GET' && me !== 'HEAD') n.fuera.push(me + ' ' + String((u && u.url) || u).slice(0, 80)); return f0.apply(this, arguments); };
+    W.navigator.sendBeacon = function (u) { n.fuera.push('beacon ' + String(u).slice(0, 80)); return b0.apply(this, arguments); };
+    try { await fn(); await espera(650); }
+    finally { Object.values(antes).forEach(([proto, m, f]) => { proto[m] = f; }); W.fetch = f0; W.navigator.sendBeacon = b0; }
+    n.diario = (await M._in.idbAll('diario').catch(() => [])).length - d0;
+    return n;
+  }
+  const vaNada = (n, que) => ok(!n.idb.length && !n.fuera.length && !n.diario, `${que}: se escribió ${json(n.idb.slice(0, 6))}${n.fuera.length ? ' fuera ' + json(n.fuera.slice(0, 3)) : ''}${n.diario ? ' diario +' + n.diario : ''}`);
+  // la escena: un mensual con feed, bandeja, carpeta, historias, tareas, una sesión, una campaña y un cobro; un esporádico; y un cliente de solo contenido
+  async function vaEscena() {
+    await tablero([pub(1), pub(2, 'Carrusel'), pub(3, 'Reel'), pub(4)]); await sinTareas(); await M._test.campBorrarTodo();
+    await poner('r1', [await foto('va-a.jpg')]); await poner('r2', [await foto('va-b.jpg'), await foto('va-c.jpg', 1500, 1000)]);
+    const sueltas = await M.addFiles([await foto('va-d.jpg'), await foto('va-e.jpg', 1500, 1000)]);
+    await M.crearCarpeta('Carpeta VA');
+    M._test.setMemo('r1', 'Nota VA'); M._test.setNote('r1', 'Contexto VA');
+    await hasta(() => M.cargarHistorias && M.hs, 8000, 'historias.js');
+    await M.cargarHistorias([{ date: '2026-11-05T10:00:00+01:00', note: 'Historia VA' }]);
+    await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp && M.entregasUI && M.descargar, 8000, 'los módulos');
+    const t = await M.personal.tarea({ txt: 'Tarea VA', fecha: '2026-10-02', cliente: CLIENTE }), n = await M.personal.tarea({ tipo: 'nota', txt: 'Nota suelta VA' });
+    const s = await M.sesiones._test.crear({ txt: 'Sesión VA', clase: 'fotovideo', fecha: '2026-11-06', hora: '10:00', cliente: CLIENTE });
+    const esp = await epCliente('vaesp', 'Esporádico VA');
+    const camp = await cnCamp();
+    await M.cobros.cargar([{ id: 'vac1', cliente: CLIENTE, periodo: '2026-10', importe: 605, base: 500, iva: 21, factura: 'VA-1', emitida: '2026-10-01', vence: '2026-10-16' }]);
+    await M.flush(); paginaCerrada();
+    return { key: `${CLIENTE}-${MES}`, sueltas, t, n, s, esp, camp };
+  }
+  async function vaFin() {
+    vaOff(); try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } M._in.closeDetail(); qa('.cpmenu').forEach(m => m.remove()); paginaCerrada(); relojVuelve();
+    const T = M.personal && M.personal._p; if (T && T.TK && T.TK.has('vaesp')) { try { await M._in.idbDel('tareas', 'vaesp'); } catch (e) { /* */ } }
+    await M._test.campBorrarTodo(); await sinTareas(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo();
+  }
+
+  // una tecla como las de verdad: keydown (y, si no se frena, keypress) y keyup; devuelve el keydown
+  function vaTecla(key, o = {}) {
+    const en = o.en || D.activeElement || D.body, b = { key, code: o.code ?? (key.length === 1 ? 'Key' + key.toUpperCase() : key), metaKey: !!o.meta, ctrlKey: !!o.ctrl, shiftKey: !!o.shift, altKey: !!o.alt, bubbles: true, cancelable: true, composed: true, view: W };
+    const kd = new W.KeyboardEvent('keydown', b); en.dispatchEvent(kd);
+    if (key.length === 1 && !o.meta && !o.ctrl) en.dispatchEvent(new W.KeyboardEvent('keypress', b));
+    en.dispatchEvent(new W.KeyboardEvent('keyup', b));
+    return kd;
+  }
+  // lo que se ve de la Mesa sin el aviso de abajo: un clic frenado no cambia nada más
+  const vaFoto = () => { const c = q('#mesa').cloneNode(true); const t = c.querySelector('.toasts'); if (t) t.textContent = ''; return c.innerHTML; };
+  function vaArrastre(de, a, o = {}) {
+    const r0 = de.getBoundingClientRect(), r1 = a.getBoundingClientRect(), x0 = r0.left + Math.min(r0.width / 2, 20), y0 = r0.top + Math.min(r0.height / 2, 20), x1 = r1.left + r1.width / 2, y1 = r1.top + r1.height / 2;
+    const P = (ty, el, x, y, bs) => el.dispatchEvent(new W.PointerEvent(ty, { bubbles: true, cancelable: true, composed: true, view: W, clientX: x, clientY: y, button: 0, buttons: bs, pointerId: 7, pointerType: 'mouse', isPrimary: true }));
+    const Mo = (ty, el, x, y, bs) => el.dispatchEvent(new W.MouseEvent(ty, { bubbles: true, cancelable: true, composed: true, view: W, clientX: x, clientY: y, button: 0, buttons: bs }));
+    P('pointerdown', de, x0, y0, 1); Mo('mousedown', de, x0, y0, 1);
+    for (let i = 1; i <= 8; i++) { const x = x0 + (x1 - x0) * i / 8, y = y0 + (y1 - y0) * i / 8, t = D.elementFromPoint(x, y) || D.documentElement; P('pointermove', t, x, y, 1); Mo('mousemove', t, x, y, 1); }
+    const t = D.elementFromPoint(x1, y1) || a; P('pointerup', t, x1, y1, 0); Mo('mouseup', t, x1, y1, 0);
+    t.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: W, clientX: x1, clientY: y1, button: 0 }));
+  }
+  const vaQuieto = () => !q('.pdghost') && !q('.cghost') && !q('.hv-ghost') && !q('#mesa').classList.contains('grabbing') && !q('#mesa').classList.contains('calmv') && !q('.dragging') && !q('.cmoving');
+
+  prueba('VA1', 'El modo «solo mira» (D-541): MESA._in.soloMira con poner, activo y alUsarAqui (vacía); apagado no frena nada; encendido frena lo que cambia y apagarlo lo deja como estaba; «Usar aquí», el de la cabecera y el del aviso, llaman a alUsarAqui', async () => {
+    const E = await vaEscena();
+    try {
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r2"]'), 4000, 'el tablero');
+      const SM = vaSM(); ok(SM && SM.version === '1.0', 'sin MESA._in.soloMira 1.0');
+      igual([(W.MESA_CARGA || {}).solomira, SM.activo(), SM.alUsarAqui, typeof SM.poner, typeof M._test.soloMira], ['ok', false, null, 'function', 'function'], 'apagado al abrir');
+      // apagado, lo que cambia cambia: «Quitar» quita la foto de la publicación
+      vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) [data-act="unpick"]'), 3000, '«Quitar»');
+      const f0 = slot('r2').photos.slice(); vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80);
+      ok(slot('r2').photos.length === f0.length - 1, 'apagado, «Quitar» no quitó: ' + json(slot('r2').photos));
+      M._test.undo(); await espera(80); igual(slot('r2').photos, f0, 'el ⌘Z no la devolvió'); igual(SM.frenados(), [], 'apagado, la guarda frenó algo');
+      // encendido: no quita, avisa y lo apunta
+      igual(vaOn(), true, 'poner(true) no dice que mira'); ok(SM.activo(), 'activo() no lo dice');
+      vaSinAviso(); vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80);
+      igual(slot('r2').photos, f0, 'encendido, «Quitar» quitó'); ok(vaAviso(), 'sin el aviso');
+      igual(vaAviso().querySelector('span').textContent, 'Esta ventana solo mira: la Mesa se está usando en otra.', 'el texto del aviso');
+      igual(vaAviso().querySelector('button').textContent, 'Usar aquí', 'el botón del aviso');
+      ok(SM.frenados().some(x => x.v === 'cambiar' && /unpick/.test(x.f)), 'no lo apuntó: ' + json(SM.frenados()));
+      // «Usar aquí» sin función: nada (el lote 4 la pone); con ella, la llaman el de la cabecera y el del aviso
+      vaClic(q('.appbar .vv-usar')); ok(SM.activo(), '«Usar aquí» sin función hizo algo');
+      let n = 0; SM.alUsarAqui = () => { n++; };
+      vaClic(q('.appbar .vv-usar')); igual(n, 1, 'el de la cabecera');
+      vaAviso().querySelector('button').click(); igual(n, 2, 'el del aviso'); ok(!vaAviso(), 'el aviso se queda tras pulsar «Usar aquí»');
+      SM.alUsarAqui = null;
+      // apagado otra vez: todo como antes
+      igual(M._test.soloMira(false), false, 'poner(false)'); ok(!SM.activo(), 'sigue activo');
+      ok(!q('.vv-est') && !D.getElementById('mesa-solomira-css') && !q('#mesa').classList.contains('vv-mira'), 'quedó algo suyo al apagar');
+      vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80); ok(slot('r2').photos.length === f0.length - 1, 'apagado otra vez, «Quitar» no quitó');
+      M._test.undo(); await espera(80);
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA2', 'La guarda de «solo mira» (D-542): en cada pantalla, cada control a la vista está clasificado («ver», «cambiar» o un campo); uno nuevo sin clasificar hace fallar la prueba', async () => {
+    const E = await vaEscena(); VA.sin = []; VA.n = {};
+    try {
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r1"] img, .feed .cell[data-slot="r1"]'), 4000, 'el tablero');
+      await hasta(() => q('.side > .cal .chip[data-slot]'), 6000, 'el calendario');
+      vaOn();
+      ok(vaSM().activo(), 'el modo no se enciende');
+      vaMira('tablero');
+      // la ventana de una publicación
+      vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'la ventana de la publicación');
+      await espera(150); vaMira('publicación', q('.detail')); M._in.closeDetail();
+      // una foto de la bandeja en grande y una carpeta
+      const ti = q('.tray .titem[data-file]'); ok(ti, 'sin fotos en la bandeja'); vaClic(ti); await hasta(() => dialogo(), 3000, 'la foto en grande'); vaMira('foto en grande', q('.detail')); M._in.closeDetail();
+      const car = q('.tray .tcarpeta[data-id]'); ok(car, 'sin carpeta'); vaClic(car); await espera(200); vaMira('carpeta', q('.tray'));
+      // el menú del símbolo, el del feed, el de la bandeja y el del calendario
+      const m1 = mcAbrir(); ok(m1, 'el menú del símbolo no se abre'); vaMira('menú del símbolo', m1); mcCerrar(); await espera(60);
+      vaMenu(q('.feed .cell[data-slot="r1"]')); await espera(80); if (q('.cpmenu')) { vaMira('menú del feed', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); }
+      vaMenu(q('.tray .titem[data-file]') || q('.tray')); await espera(80); ok(q('.cpmenu'), 'el menú de la bandeja no se abre'); vaMira('menú de la bandeja', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove());
+      vaMenu(q('.side > .cal .chip[data-slot]')); await espera(80); if (q('.cpmenu')) { vaMira('menú del calendario (chip)', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove());
+      const dia = qa('.side > .cal .cday[data-day]').find(d => !d.querySelector('.chip') && !d.classList.contains('off')); if (dia) { vaMenu(dia); await espera(80); if (q('.cpmenu')) vaMira('menú del calendario (día)', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove());
+      // «Revisar», «Descargar» y los avisos del calendario
+      const rv = q('.bar [data-act="revisar"]'); if (rv) { vaClic(rv); await hasta(() => dialogo(), 6000, '«Revisar»'); vaMira('Revisar', q('.detail')); M._in.closeDetail(); }
+      // historias
+      const hv = q('[data-hv="ver"][data-v="1"]'); ok(hv, 'sin «Historias»'); vaClic(hv); await hasta(() => q('.main > section.hv .hv-card[data-h]'), 4000, 'las historias'); vaMira('historias', q('.main'));
+      vaClic(q('.main > section.hv .hv-card[data-h]')); await hasta(() => dialogo(), 3000, 'la ventana de la historia'); await espera(120); vaMira('historia', q('.detail')); M._in.closeDetail();
+      vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(120);
+      // «Vista cliente»
+      const tg = q('.bar .clientToggle'); vaClic(tg); await hasta(() => q('#mesa').classList.contains('client'), 3000, '«Vista cliente»'); await espera(200); vaMira('vista cliente');
+      vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => dialogo(), 3000, 'la publicación en «Vista cliente»'); await espera(120); vaMira('vista cliente · publicación', q('.detail')); M._in.closeDetail();
+      vaClic(q('.bar .clientToggle')); await hasta(() => !q('#mesa').classList.contains('client'), 3000, 'salir de «Vista cliente»');
+      // la página personal: tareas, notas, una tarjeta, la hoja de una sesión
+      vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(80);
+      const plg = q('.pp [data-pp="plegar"][data-p="tareas"]'); if (plg && !q(`.pp [data-tid="${E.t.id}"]`)) { vaClic(plg); await M.personal.render(); await espera(80); }
+      vaMira('página personal', q('.pp'));
+      for (const v of ['semana', 'mes']) { const b = q(`.pp [data-pp="tvista"][data-v="${v}"]`); if (b) { vaClic(b); await M.personal.render(); await espera(60); vaMira('tareas · ' + v, q('.pp')); } }
+      { const b = q('.pp [data-pp="tvista"][data-v="lista"]'); if (b) { vaClic(b); await M.personal.render(); await espera(60); } }
+      const fila = q(`.pp [data-tid="${E.t.id}"]`); ok(fila, 'sin la fila de la tarea'); vaMenu(fila); await espera(80); if (q('.cpmenu')) { vaMira('menú de una tarea', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove());
+      vaClic(fila.querySelector('.pp-tx, .pp-tt') || fila); await hasta(() => ppCard(), 3000, 'la tarjeta de la tarea'); await espera(120); vaMira('tarjeta de una tarea', q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);
+      M.personal._p.abrirCard(E.s.id); await hasta(() => seHoja(), 3000, 'la hoja de la sesión'); await espera(200); vaMira('hoja de una sesión', q('.pp-ov'));
+      for (const b of qa('.pp-ov [data-hj="ap-mas"], .pp-ov [data-hj="it-asa"]').slice(0, 2)) { vaClic(b); await espera(80); if (q('.cpmenu')) { vaMira('menú de la hoja', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove()); }
+      M.personal._p.cerrarCard(true); await espera(80);
+      // un esporádico y su página
+      vaClic(q('[data-pp="cvista"][data-v="esporadicos"]')); await espera(80); await M.personal.render();
+      vaMira('esporádicos', q('.pp'));
+      vaClic(q(`[data-pp="esp"][data-id="vaesp"]`)); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'la página del esporádico'); await espera(200); vaMira('página de un esporádico', q('.pp'));
+      { const b = q('.pp-ep [data-pp="ep-mas"]'); if (b) { vaClic(b); await espera(80); if (q('.cpmenu')) vaMira('menú del esporádico', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove()); } }
+      vaClic(q('.pp-ep [data-pp="ep-volver"]')); await espera(80); await M.personal.render();
+      // una campaña
+      await cnAbre(E.camp); await espera(200); vaMira('página de una campaña', q('.pp'));
+      { const a = q('.pp-ep.cmp [data-acc]'); if (a) { vaMenu(a); await espera(80); if (q('.cpmenu')) vaMira('menú de una acción', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove()); } }
+      { const a = q('.pp-ep.cmp [data-pp="cmp-ap"]'); if (a) { vaMenu(a); await espera(80); if (q('.cpmenu')) vaMira('menú de un apartado', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove()); } }
+      { const b = q('.pp-ep.cmp [data-pp="cmp-mas"]'); if (b) { vaClic(b); await espera(80); if (q('.cpmenu')) vaMira('menú de la campaña', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove()); } }
+      // la tarjeta de una nota y la ventana «Aviso» (se abre apagado: encendido, su fila no la abre)
+      M.personal._p.abrirCard(E.n.id); await hasta(() => ppCard(), 3000, 'la tarjeta de la nota'); await espera(120); vaMira('tarjeta de una nota', q('.pp-ov'));
+      M.personal._p.cerrarCard(true); await espera(80); M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta de la tarea');
+      vaOff(); { const f = q('.pp-ov .av-fila'); ok(f, 'sin la fila «Aviso» en la tarjeta'); f.click(); } await hasta(() => q('.av-pop'), 3000, 'la ventana «Aviso»'); vaOn();
+      vaMira('ventana «Aviso»', q('.av-pop')); vaOff(); M.avisosUI.cerrar(false); vaOn();
+      M.personal._p.cerrarCard(true); await espera(80); paginaCerrada(); await espera(80);
+      // la ventana del día y los avisos del calendario (las publicaciones, ya vencidas)
+      await M.open(E.key); await hasta(() => q('.side > .cal .cday[data-day="2026-11-06"]'), 4000, 'el calendario de noviembre');
+      vaClic(q('.side > .cal .cday[data-day="2026-11-06"]')); await hasta(() => q('.dv'), 3000, 'la ventana del día'); await espera(80); vaMira('ventana del día', q('.dv')); M.diaVentana.cerrar(); await espera(60);
+      vaOff(); relojEn('2026-11-10T10:00:00+01:00'); M._test.vencRevisar(false); await espera(80); M._in.render(); vaOn();
+      const vb = await hasta(() => q('.side > .cal [data-cal="venc"]'), 4000, '«N avisos» en el calendario'); vaClic(vb); await hasta(() => q('.detail[data-dlg="venc"]:not([hidden])'), 3000, 'la ventana de los avisos');
+      vaMira('avisos del calendario', q('.detail')); M._in.closeDetail();
+      // un cliente de solo contenido
+      vaOff(); await M.updateClient(CLIENTE, { servicio: 'contenido', entregasDia: 5, cycleDay: 1 }); M._in.render();
+      await hasta(() => q('.main > .cont .cont-izq .en-h'), 8000, 'la página de solo contenido');
+      q('.cont-izq [data-en="nueva"]').click(); await hasta(() => q('.cont-izq .en-ed'), 3000, 'una entrega abierta'); await espera(80); vaOn();
+      vaMira('solo contenido', q('.main'));
+      ok(Object.keys(VA.n).length >= 20, 'pantallas recorridas: ' + json(VA.n));
+      igual(VA.sin, [], 'controles sin clasificar');
+      // uno nuevo, de mentira: sin clasificar
+      const falso = D.createElement('button'); falso.type = 'button'; falso.className = 'va-nuevo'; falso.textContent = 'Nuevo de mentira'; q('.main').append(falso);
+      igual(vaSM().clasificar(falso), '?', 'un control nuevo');
+      ok(vaControles(q('.main')).some(x => x.el === falso && x.c === '?'), 'el recorrido no lo ve');
+      vaSM().olvidar(); vaSinAviso(); const n = { v: 0 }; falso.addEventListener('click', () => { n.v++; }); vaClic(falso);
+      ok(n.v === 0 && !vaAviso() && vaSM().frenados().some(x => x.v === '?' && /va-nuevo/.test(x.f)), 'un control sin clasificar se frena sin aviso: ' + json([n.v, !!vaAviso(), vaSM().frenados()]));
+      falso.remove();
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA3', '«Cambiar» con el modo encendido (D-542): en cada pantalla, cada control que cambia, pulsado (o con doble clic), no escribe nada (cero put/delete nativos, diario sin notas nuevas, nada fuera), no cambia lo que se ve, no abre ni cierra nada, no deja un paso de ⌘Z y saca el aviso; «ver» hace lo suyo', async () => {
+    const E = await vaEscena(); const malos = [];
+    try {
+      await M.open(E.key); await hasta(() => q('.side > .cal .chip[data-slot]'), 6000, 'el calendario');
+      vaOn(); vaSM().olvidar();
+      // todos los «cambiar» de una pantalla: uno a uno, con lo que se ve, el ⌘Z y las escrituras vigilados
+      const pulsa = async (pantalla, raiz) => {
+        const L = vaControles(raiz()).filter(x => (x.c === 'cambiar' || x.d === 'cambiar') && x.c !== 'campo');
+        ok(L.length, 'sin nada que cambie en ' + pantalla);
+        const n = await vaEscrituras(async () => {
+          for (const x of L) {
+            if (!x.el.isConnected || !vaVisible(x.el)) continue;
+            if (x.c !== 'cambiar') { vaClic(x.el); vaClic(x.el, { detail: 2 }); await espera(40); if (!x.el.isConnected) continue; }   // sus clics son de mirar: lo que se mide es el doble clic
+            vaSinAviso(); vaSM().olvidar(); const h0 = json(M._test.hist()), v0 = vaFoto(), a0 = D.activeElement;
+            if (x.c === 'cambiar') vaClic(x.el); else { const r = x.el.getBoundingClientRect(); x.el.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, view: W, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, detail: 2 })); }
+            const que = pantalla + ' · ' + x.f;
+            if (!vaAviso()) malos.push('sin aviso: ' + que);
+            if (!vaSM().frenados().length) malos.push('sin frenar: ' + que);
+            if (json(M._test.hist()) !== h0) malos.push('paso de ⌘Z: ' + que);
+            if (vaFoto() !== v0) malos.push('cambió lo que se ve: ' + que);
+            if (D.activeElement !== a0) malos.push('se llevó el foco: ' + que);
+            if (M.controles && M.controles.abierto && M.controles.abierto()) { malos.push('abrió un desplegable: ' + que); M.controles.cerrar(); }
+          }
+        });
+        if (n.idb.length || n.fuera.length || n.diario) malos.push(`${pantalla}: escribió ${json(n.idb.slice(0, 5))} ${json(n.fuera.slice(0, 3))} diario +${n.diario}`);
+        return L.length;
+      };
+      const cuenta = {};
+      cuenta.tablero = await pulsa('tablero', () => q('#mesa'));
+      vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'la publicación'); await espera(120);
+      cuenta.publicacion = await pulsa('publicación', () => q('.detail'));
+      M._in.closeDetail(); await espera(60);
+      // un menú abierto: pulsar lo que cambia no lo cierra
+      vaMenu(q('.tray .titem[data-file]')); await hasta(() => q('.cpmenu'), 2000, 'el menú de la bandeja');
+      cuenta.menuBandeja = await pulsa('menú de la bandeja', () => q('.cpmenu')); ok(q('.cpmenu'), 'un clic frenado cerró el menú');
+      tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove());
+      const m1 = mcAbrir(); cuenta.menuSimbolo = await pulsa('menú del símbolo', () => q('.cpmenu')); ok(q('.cpmenu.cp-copias'), 'cerró el menú del símbolo'); mcCerrar(); await espera(60);
+      vaClic(q('[data-hv="ver"][data-v="1"]')); await hasta(() => q('.main > section.hv .hv-card[data-h]'), 4000, 'las historias');
+      cuenta.historias = await pulsa('historias', () => q('.main'));
+      vaClic(q('.main > section.hv .hv-card[data-h]')); await hasta(() => dialogo(), 3000, 'la historia'); await espera(100);
+      cuenta.historia = await pulsa('historia', () => q('.detail')); M._in.closeDetail();
+      vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(100);
+      // la página personal, una tarjeta, la hoja de una sesión, un esporádico y una campaña
+      vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render();
+      const plg = q('.pp [data-pp="plegar"][data-p="tareas"]'); if (plg && !q(`.pp [data-tid="${E.t.id}"]`)) { vaClic(plg); await M.personal.render(); await espera(60); }
+      cuenta.personal = await pulsa('página personal', () => q('.pp'));
+      vaClic(q(`.pp [data-tid="${E.t.id}"] .pp-tt`) || q(`.pp [data-tid="${E.t.id}"]`)); await hasta(() => ppCard(), 3000, 'la tarjeta'); await espera(100);
+      cuenta.tarjeta = await pulsa('tarjeta de una tarea', () => q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);
+      M.personal._p.abrirCard(E.s.id); await hasta(() => seHoja(), 3000, 'la hoja'); await espera(150);
+      cuenta.hoja = await pulsa('hoja de una sesión', () => q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);
+      vaClic(q('[data-pp="cvista"][data-v="esporadicos"]')); await M.personal.render(); vaClic(q('[data-pp="esp"][data-id="vaesp"]')); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'el esporádico'); await espera(150);
+      cuenta.esporadico = await pulsa('página de un esporádico', () => q('.pp'));
+      vaClic(q('.pp-ep [data-pp="ep-volver"]')); await M.personal.render();
+      await cnAbre(E.camp); await espera(150); cuenta.campana = await pulsa('página de una campaña', () => q('.pp'));
+      paginaCerrada(); await espera(60);
+      igual(malos, [], 'lo que no se frenó del todo');
+      // «ver» hace lo suyo (y estos tampoco escriben)
+      const nv = await vaEscrituras(async () => {
+        vaClic(q('.side > .cal [data-cal="fold"]')); await espera(60); ok(q('.side > .cal.fold'), '«Calendario» no se plegó');
+        vaClic(q('.side > .cal [data-cal="fold"]')); await espera(60); ok(!q('.side > .cal.fold'), '«Calendario» no se desplegó');
+        vaClic(q('[data-act="tfil"]:not(.on)')); await espera(60); ok(qa('[data-act="tfil"].on').length === 1, 'el filtro de la bandeja');
+        vaClic(q('[data-hv="ver"][data-v="1"]')); await espera(80); ok(M.hs.activo(), '«Historias» no se abrió'); vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(80); ok(!M.hs.activo(), '«Feed» no volvió');
+        vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'abrir para mirar');
+        vaTecla('ArrowRight'); await espera(60); igual(M._test.cur().idx, 1, 'la flecha del visor'); vaTecla('Escape'); await espera(80); ok(!dialogo(), 'Esc no cerró');
+        vaClic(q('.bar [data-act="revisar"]')); await hasta(() => dialogo(), 6000, '«Revisar»'); M._in.closeDetail();
+      });
+      vaNada(nv, '«ver»');
+      ok(Object.values(cuenta).reduce((a, b) => a + b, 0) >= 100, 'pocos controles pulsados: ' + json(cuenta));
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA4', 'Los campos con el modo encendido (D-543): al entrar el foco (o el que ya lo tenía) quedan en solo lectura y una nota sin contenteditable; teclear, pegar, cortar, beforeinput y soltar texto se cancelan; seleccionar y ⌘C pasan; un filtro de mirar sigue escribiendo; al apagar, todo vuelve', async () => {
+    const E = await vaEscena();
+    try {
+      await M.open(E.key);
+      vaClic(q('.feed .cell[data-slot="r1"]')); await hasta(() => q('.detail:not([hidden]) textarea.note'), 3000, 'el contexto');
+      const ta = q('.detail:not([hidden]) textarea.note'); ta.focus(); ta.setSelectionRange(0, 3);   // el que ya tiene el foco al encender
+      const v0 = ta.value; vaOn();
+      ok(ta.readOnly, 'el campo con el foco no quedó en solo lectura');
+      const otro = qa('.detail:not([hidden]) textarea, .detail:not([hidden]) input[type="text"], .detail:not([hidden]) input.mx-in').find(x => x !== ta && vaVisible(x)); ok(otro, 'sin otro campo a la vista');
+      otro.focus(); otro.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true }));   // Chrome sin ventana no lanza focusin con focus() (como focusout, FL4)
+      ok(D.activeElement === otro && otro.readOnly, 'el que coge el foco después, tampoco: ' + vaFirma(otro));
+      // pulsar un campo de texto: en solo lectura antes de que el clic le dé el foco (la fecha y la hora propias ni lo cogen: no se abren)
+      const tercero = qa('.detail:not([hidden]) textarea, .detail:not([hidden]) input[type="text"]:not(.mx-in)').find(x => x !== ta && x !== otro && vaVisible(x) && !x.readOnly);
+      ok(tercero, 'sin un tercer campo'); vaClic(tercero); ok(tercero.readOnly, 'pulsar un campo no lo deja en solo lectura: ' + vaFirma(tercero));
+      const fh = q('.detail:not([hidden]) .mx-f .mx-in'); if (fh) { const a0 = D.activeElement; vaClic(fh); ok(D.activeElement === a0 && !M.controles.abierto(), 'la fecha propia cogió el foco o se abrió'); }
+      ta.focus();
+      const bi = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' }); ta.dispatchEvent(bi); ok(bi.defaultPrevented, 'beforeinput no se cancela');
+      const dt = new W.DataTransfer(); dt.setData('text/plain', 'pegado');
+      const pe = new W.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }); ta.dispatchEvent(pe); ok(pe.defaultPrevented, 'pegar no se cancela');
+      const cu = new W.ClipboardEvent('cut', { bubbles: true, cancelable: true, clipboardData: new W.DataTransfer() }); ta.dispatchEvent(cu); ok(cu.defaultPrevented, 'cortar no se cancela');
+      const dr = new W.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }); ta.dispatchEvent(dr); ok(dr.defaultPrevented, 'soltar texto no se cancela');
+      vaSinAviso(); const k = vaTecla('a', { en: ta }); ok(k.defaultPrevented, 'una letra no se frena'); ok(vaAviso(), 'teclear no avisa');
+      ok(vaTecla('Backspace', { en: ta }).defaultPrevented && vaTecla('Enter', { en: ta }).defaultPrevented, 'Retroceso o Intro pasan');
+      ok(!vaTecla('c', { en: ta, meta: true }).defaultPrevented && !vaTecla('a', { en: ta, meta: true }).defaultPrevented, '⌘C o ⌘A se frenan');
+      ok(!vaTecla('ArrowLeft', { en: ta }).defaultPrevented && !vaTecla('Tab', { en: ta }).defaultPrevented, 'mover el cursor o Tab se frenan');
+      igual(ta.value, v0, 'el campo cambió');
+      M._in.closeDetail(); await espera(60);
+      // una nota de la página personal que se estaba escribiendo: sin contenteditable mientras se mira
+      vaOff(); vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
+      M.personal._p.abrirCard(E.n.id); await hasta(() => ppCard(), 3000, 'la tarjeta de la nota');
+      const cn = q('.pp-ov [data-pp="cn"]'); vaClic(cn); const ed = await hasta(() => q('.pp-ov [contenteditable="true"], .pp-ov [contenteditable=""], .pp-ov [contenteditable="plaintext-only"]'), 3000, 'la nota escribiéndose');
+      const ce0 = ed.getAttribute('contenteditable'); ed.focus(); vaOn();
+      igual(ed.getAttribute('contenteditable'), 'false', 'la nota sigue editable');
+      const bi2 = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' }); ed.dispatchEvent(bi2); ok(bi2.defaultPrevented, 'beforeinput en la nota');
+      vaOff(); igual(ed.getAttribute('contenteditable'), ce0, 'al apagar no vuelve a ser editable');
+      M.personal._p.cerrarCard(true); await espera(80);
+      // un campo de mirar (el del día de «Descargar»… o cualquiera de la tabla con «ver») sigue escribiendo
+      vaOn(); const busca = D.createElement('input'); busca.type = 'search'; busca.setAttribute('data-dl', 'busca'); q('.pp').append(busca); busca.focus();
+      ok(!busca.readOnly && !vaTecla('a', { en: busca }).defaultPrevented, 'un campo de mirar no deja escribir'); busca.remove();
+      paginaCerrada();
+      // al apagar, los campos vuelven
+      vaOff(); vaClic(q('.feed .cell[data-slot="r1"]')); await hasta(() => q('.detail:not([hidden]) textarea.note'), 3000, 'el contexto otra vez');
+      ok(!q('.detail:not([hidden]) textarea.note').readOnly, 'al apagar sigue en solo lectura');
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA5', 'Arrastres con el modo encendido (D-542): una foto de la bandeja a una casilla, una casilla a otra y una publicación del calendario a otro día no empiezan (sin fantasma, nada cambia ni se escribe, aviso); apagado sí; ningún dragstart; un archivo soltado desde el Finder no entra ni se lo lleva el navegador', async () => {
+    const E = await vaEscena();
+    try {
+      await M.open(E.key); await hasta(() => q('.side > .cal .chip[data-slot="r1"]') && q('.tray .titem[data-file]'), 6000, 'el tablero');
+      const foto = () => q(`.tray .titem[data-file="${E.sueltas[0]}"]`);
+      // apagado, los tres gestos funcionan (la prueba no es de mentira)
+      vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await espera(150);
+      ok(slot('r4').photos.includes(E.sueltas[0]), 'apagado, la foto no llegó a la casilla'); M._test.undo(); await espera(120); ok(!slot('r4').photos.includes(E.sueltas[0]), 'el ⌘Z no la quitó');
+      const d0 = slot('r1').date;
+      vaArrastre(q('.side > .cal .chip[data-slot="r1"]'), q('.side > .cal .cday[data-day="2026-11-12"]')); await espera(150);
+      ok(slot('r1').date.slice(0, 10) === '2026-11-12', 'apagado, el calendario no movió la publicación: ' + slot('r1').date); M._test.undo(); await espera(120); igual(slot('r1').date, d0, 'el ⌘Z no la devolvió');
+      ok(vaQuieto(), 'quedó un arrastre a medias apagado');
+      // encendido: ninguno empieza
+      vaOn();
+      const ord0 = M.board().slots.map(x => x.id + ':' + x.photos.join(',') + ':' + x.date).join('|');
+      const n = await vaEscrituras(async () => {
+        vaSinAviso(); vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await espera(120); ok(vaAviso(), 'la foto: sin aviso'); ok(vaQuieto(), 'la foto: arrastre a medias');
+        vaSinAviso(); vaArrastre(q('.feed .cell[data-slot="r1"]'), q('.feed .cell[data-slot="r3"]')); await espera(120); ok(vaAviso(), 'la casilla: sin aviso'); ok(vaQuieto(), 'la casilla: arrastre a medias'); ok(!dialogo(), 'soltar la casilla abrió su ventana');
+        vaSinAviso(); vaArrastre(q('.side > .cal .chip[data-slot="r1"]'), q('.side > .cal .cday[data-day="2026-11-12"]')); await espera(120); ok(vaAviso(), 'el calendario: sin aviso'); ok(vaQuieto(), 'el calendario: arrastre a medias');
+        const ds = new W.DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new W.DataTransfer() }); q('.feed .cell[data-slot="r1"]').dispatchEvent(ds); ok(ds.defaultPrevented, 'un dragstart empieza');
+        const dt = new W.DataTransfer(); dt.items.add(new W.File([FOTOS['va-a.jpg'] || new W.Blob(['x'])], 'finder.jpg', { type: 'image/jpeg' }));
+        for (const [ty, en] of [['dragenter', q('.tray')], ['dragover', q('.tray')], ['drop', q('.tray')], ['dragover', q('.feed .cell[data-slot="r4"]')], ['drop', q('.feed .cell[data-slot="r4"]')]]) {
+          const ev = new W.DragEvent(ty, { bubbles: true, cancelable: true, dataTransfer: dt }); en.dispatchEvent(ev);
+          if (ty !== 'dragenter') ok(ev.defaultPrevented, `un archivo: ${ty} sin cancelar (el navegador lo abriría)`);
+        }
+        await espera(400);
+      });
+      vaNada(n, 'los arrastres');
+      igual(M.board().slots.map(x => x.id + ':' + x.photos.join(',') + ':' + x.date).join('|'), ord0, 'algo se movió');
+      ok(!M.board().tray.some(f => /finder/.test(String(f))) && !(await M._in.idbAll('files')).some(f => /finder/.test(f.name || '')), 'el archivo soltado entró');
+      // y apagado de nuevo, la foto vuelve a llegar
+      vaOff(); vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await espera(150); ok(slot('r4').photos.includes(E.sueltas[0]), 'apagado otra vez, no llegó'); M._test.undo(); await espera(100);
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA6', 'El estado en la cabecera (D-544): hermano de .nubest sin tocarlo; el ojo, «Mirando · en uso en otra ventana», con su dispositivo o solo «Mirando»; «Usar aquí» con la forma de «Revisar»; lo de detrás de «Mirando» cede antes que las pestañas; estrecho, el ojo y el botón; la nube solo calla cuando dice que todo va bien; el estado de guardar, como siempre (también «Cargando…»); la región viva, solo el texto; nada en «Vista cliente»; el aviso no se apila', async () => {
+    await tablero([pub(1), pub(2)]);
+    const fr = $('mesa'), w0 = fr.style.width;
+    try {
+      const nb = q('.appbar .nubest'), nb0 = nb.outerHTML;
+      vaOn('otra ventana');
+      const e = q('.appbar .vv-est'); ok(e, 'sin el estado');
+      ok(e.previousElementSibling === nb && nb.outerHTML === nb0 && !nb.contains(e), 'no va justo detrás de .nubest o lo tocó');
+      igual([e.getAttribute('role'), e.querySelector('.vv-txt').getAttribute('role')], [null, 'status'], 'la región viva no es solo el texto (el botón dentro)');
+      igual([e.querySelector('.vv-txt').textContent, e.title], ['Mirando · en uso en otra ventana', 'Mirando · en uso en otra ventana'], 'su texto');
+      const be = W.getComputedStyle(e, '::before'); ok(/url\(/.test(be.maskImage || be.webkitMaskImage || '') && be.width === '14px', 'sin el ojo');
+      const b = e.querySelector('button.vv-usar'); ok(b && b.type === 'button' && b.textContent === 'Usar aquí' && b.matches('.mchip') && !b.matches('.rvbtn') && !!b.title, 'el botón (sin la clase de «Revisar», con su título)');
+      const rv = q('.bar [data-act="revisar"]'); ok(rv, 'sin «Revisar» para comparar'); { const a = W.getComputedStyle(b), c = W.getComputedStyle(rv); igual([a.borderRadius, a.fontWeight, a.borderTopWidth, a.borderTopColor, a.color, a.fontSize, a.height], [c.borderRadius, c.fontWeight, c.borderTopWidth, c.borderTopColor, c.color, c.fontSize, c.height], 'no tiene la forma de «Revisar»'); }
+      { const pr = D.createElement('span'); pr.style.color = 'var(--ink-2)'; q('.appbar').append(pr); const c = W.getComputedStyle(pr).color; pr.remove(); igual(W.getComputedStyle(e).color, c, 'su color (el de las capturas)'); }
+      vaOn('Mac de prueba · Safari'); igual(q('.appbar .vv-est .vv-txt').textContent, 'Mirando · en uso en Mac de prueba · Safari', 'con su dispositivo'); ok(qa('.appbar .vv-est').length === 1, 'dos estados');
+      vaOn(''); igual(q('.appbar .vv-est .vv-txt').textContent, 'Mirando', 'sin nadie');
+      vaOn('Un nombre de dispositivo larguísimo que no cabe en ningún sitio de la cabecera · Chrome'); const t = q('.appbar .vv-est .vv-q');
+      ok(t.scrollWidth > t.clientWidth && W.getComputedStyle(t).textOverflow === 'ellipsis' && q('.appbar').scrollWidth <= q('.appbar').clientWidth + 1, 'un nombre largo no se corta con puntos o rompe la cabecera');
+      ok(q('.appbar .vv-est .vv-t').scrollWidth <= q('.appbar .vv-est .vv-t').clientWidth + 1 && q('.appbar .vv-est .vv-t').getBoundingClientRect().width > 20, '«Mirando» se corta');
+      // lo de detrás de «Mirando» cede antes que las pestañas; estrecho, el ojo y el botón (el texto, para lectores de pantalla y en su title)
+      vaOn('Mac de prueba · Safari'); fr.style.width = '1000px'; W.dispatchEvent(new W.Event('resize')); await espera(120);
+      { const tb = q('.appbar .tabs'), vq = q('.appbar .vv-est .vv-q'); ok(tb.scrollWidth <= tb.clientWidth + 1 || vq.getBoundingClientRect().width < 1, 'a 1000 px, las pestañas se desplazan sin que antes ceda lo de detrás de «Mirando»'); }
+      { const tb = q('.appbar .tabs'); const extra = []; for (let i = 0; i < 8; i++) { const x = D.createElement('button'); x.className = 'tab'; x.textContent = 'Cliente inventado ' + i; tb.append(x); extra.push(x); } await espera(60);
+        const vq = q('.appbar .vv-est .vv-q'), vt = q('.appbar .vv-est .vv-t');
+        ok(vq.getBoundingClientRect().width < 1 && vt.getBoundingClientRect().width > 20 && vaVisible(q('.appbar .vv-usar')) && q('.appbar').scrollWidth <= q('.appbar').clientWidth + 1, 'con muchas pestañas no queda «Mirando» y el botón, o la cabecera se sale');
+        extra.forEach(x => x.remove()); }
+      fr.style.width = '720px'; W.dispatchEvent(new W.Event('resize')); await espera(120);
+      ok(W.getComputedStyle(q('.appbar .vv-est .vv-txt')).position === 'absolute' && q('.appbar .vv-est .vv-txt').textContent && vaVisible(q('.appbar .vv-usar')), 'a 720 px, el ojo y «Usar aquí»');
+      fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); await espera(80);
+      // la nube: calla solo cuando dice que todo va bien
+      M._in.NUBE.activa = true;
+      M.nube._estado({ fase: 'sin_conexion', cola: 1 }); igual(W.getComputedStyle(q('.appbar .vv-est')).fontSize, W.getComputedStyle(nb).fontSize, 'la letra del estado de la nube');
+      M.nube._estado({ fase: 'guardado' }); igual(W.getComputedStyle(nb).display, 'none', '«En la nube» sigue a la vista');
+      for (const [x, txt] of [[{ fase: 'guardado', sinSubir: 2 }, 'En la nube'], [{ fase: 'guardado', cola: 3 }, '3 cambios por subir'], [{ fase: 'sin_conexion', cola: 1 }, 'Sin conexión'], [{ fase: 'recargar' }, 'Recarga para bajar lo último'], [{ fase: 'vieja' }, 'Versión vieja'], [{ fase: 'sin_sesion' }, 'Nube: entra']]) {
+        M.nube._estado(x); ok(W.getComputedStyle(nb).display !== 'none' && nb.textContent.startsWith(txt), 'se ocultó «' + nb.textContent + '»');
+      }
+      M._test.soloMira(false); M.nube._estado({ fase: 'guardado' }); ok(W.getComputedStyle(nb).display !== 'none', 'apagado, «En la nube» no se ve'); vaOn();
+      // el estado de guardar sigue como siempre (quien navega ve «Cargando…»; si algo guardara, se vería)
+      const sv = q('.appbar .save'); for (const m of ['Cargando…', 'Guardado']) { sv.textContent = m; ok(W.getComputedStyle(sv).display !== 'none', '«' + m + '» oculto mientras se mira'); } sv.textContent = '';
+      // «Vista cliente»: ni el estado ni el aviso de la nube; al salir, vuelve
+      await vistaCliente(true); igual(W.getComputedStyle(q('.appbar .vv-est')).display, 'none', 'en «Vista cliente»'); await vistaCliente(false); ok(W.getComputedStyle(q('.appbar .vv-est')).display !== 'none', 'al salir de «Vista cliente» no vuelve');
+      // el aviso no se apila y, sin nadie, dice solo que mira
+      vaOn(''); vaSinAviso(); for (let i = 0; i < 3; i++) vaClic(q('.side > .cal .cpaso.sig') || q('[data-act="add"]')); igual(qa('.toasts .toast[data-msg="vv-solo-mira"]').length, 1, 'el aviso se apila');
+      igual(vaAviso().querySelector('span').textContent, 'Esta ventana solo mira.', 'sin nadie con el turno');
+      // redibujar no lo quita; una cabecera nueva lo vuelve a colgar (armar, desde buildShell)
+      M._in.render(); await espera(60); ok(q('.appbar .vv-est'), 'tras redibujar no está');
+      q('.appbar .vv-est').remove(); vaSM().armar(); ok(q('.appbar .nubest + .vv-est'), 'armar no lo cuelga');
+    } finally { fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); vaOff(); await nbLimpiar(); M._in.render(); }
+  });
+
+  prueba('VA7', 'El teclado con el modo encendido (D-542): ⌘Z, ⇧⌘Z (también los de la página personal), ⌘E, ⌘V e Intro sobre lo que cambia se frenan, con su keypress y su keyup; las flechas del visor, Esc, Tab, ⌘C, ⇧F10 e Intro sobre lo que mira pasan', async () => {
+    const E = await vaEscena();
+    try {
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r2"]'), 4000, 'el tablero');
+      M._test.place('r4', E.sueltas[0]); await espera(80); const u0 = M._test.hist().undo; ok(u0 > 0, 'sin nada que deshacer');
+      vaOn(); const ups = []; const oye = ev => ups.push(ev.type + ' ' + ev.key); D.addEventListener('keyup', oye); D.addEventListener('keypress', oye);
+      try {
+        ok(vaTecla('z', { meta: true, en: D.body }).defaultPrevented, '⌘Z pasa'); await espera(80); ok(slot('r4').photos.includes(E.sueltas[0]) && M._test.hist().undo === u0, '⌘Z deshizo');
+        ok(vaTecla('z', { meta: true, shift: true, en: D.body }).defaultPrevented, '⇧⌘Z pasa');
+        igual(ups, [], 'el keyup de una tecla frenada llega');
+        vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'la publicación');
+        ok(vaTecla('e', { meta: true }).defaultPrevented, '⌘E pasa'); await espera(300); ok(!M.libre.abierto(), '⌘E abrió el editor');
+        ok(!vaTecla('ArrowRight').defaultPrevented || M._test.cur().idx === 1, 'la flecha del visor se frena'); await espera(60); igual(M._test.cur().idx, 1, 'la flecha del visor no pasó');
+        ok(!vaTecla('Tab').defaultPrevented && !vaTecla('c', { meta: true }).defaultPrevented, 'Tab o ⌘C se frenan');
+        vaTecla('Escape'); await espera(80); ok(!dialogo(), 'Esc no cerró');
+        // ⌘V con una foto copiada en la bandeja (copiar es de mirar)
+        vaMenu(q('.tray .titem[data-file]')); const cp = await hasta(() => qa('.cpmenu [role="menuitem"]').find(b => /^Copiar/.test(b.textContent)), 2000, '«Copiar»'); vaClic(cp); await espera(60);
+        const t0 = M.board().tray.length; q('.tray').focus && q('.tray').focus();
+        ok(vaTecla('v', { meta: true, en: q('.tray') }).defaultPrevented, '⌘V pasa'); await espera(200); igual(M.board().tray.length, t0, '⌘V pegó');
+        // Intro sobre lo que cambia (el paso siguiente del calendario) se frena; sobre lo que mira, no
+        const ps = q('.side > .cal .cpaso.sig'); ps.focus(); vaSinAviso(); ok(vaTecla('Enter', { en: ps }).defaultPrevented && vaAviso(), 'Intro sobre «cambiar» pasa o no avisa');
+        const fo = q('.side > .cal [data-cal="fold"]'); fo.focus(); ok(!vaTecla('Enter', { en: fo }).defaultPrevented, 'Intro sobre «ver» se frena');
+        // ⇧F10 en el feed: su menú (mirar)
+        q('.feed > .grid').focus(); vaTecla('F10', { shift: true, en: q('.feed > .grid') }); await espera(80); ok(q('.cpmenu'), '⇧F10 no abrió el menú del feed'); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove());
+        // la página personal: su ⌘Z
+        vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
+        ok(vaTecla('z', { meta: true, en: D.body }).defaultPrevented && vaTecla('z', { meta: true, shift: true, en: D.body }).defaultPrevented, 'el ⌘Z de la página personal pasa');
+      } finally { D.removeEventListener('keyup', oye); D.removeEventListener('keypress', oye); }
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA8', '«Apagado» (D-541, D-545): fuera de MESA._test nadie enciende el modo; mesa.js solo cuelga el estado en su bloque; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente', async () => {
+    const tx = async f => (await W.fetch(f + '?va=' + Date.now())).text();
+    const ix = await tx('index.html'), mods = [...ix.matchAll(/<script([^>]*)\ssrc="([^"?]+)/g)].map(m => [m[2], /\basync\b/.test(m[1])]);
+    const i = mods.findIndex(m => m[0] === 'mesa.js'); igual(mods[i + 1], ['solomira.js', false], 'solomira.js no va sin async justo detrás de mesa.js');
+    ok(!/solomira/.test(await tx('movil.html')), 'movil.html carga solomira.js');
+    const vg = await tx('vigia.js'); ok(/\|solomira\|/.test(vg.split('\n').find(l => /var CORRE/.test(l)) || '') && /\|solomira\|/.test(vg.split('\n').find(l => /var LLEGA/.test(l)) || ''), 'vigia.js no lo vigila');
+    const malas = [];
+    for (const [m] of mods) {
+      if (m === 'solomira.js') continue;
+      const t = await tx(m); let dentro = false;
+      t.split('\n').forEach((l, k) => {
+        if (/---- varias-ventanas · lote 1 ----/.test(l)) { dentro = true; return; }
+        if (/---- \/varias-ventanas · lote 1 ----/.test(l)) { dentro = false; return; }
+        if (/soloMira|vv-mira|vv-est|vv-solo-mira/.test(l) && !(m === 'mesa.js' && dentro && /soloMira\.armar\(\)/.test(l))) malas.push(`${m}:${k + 1}`);
+      });
+    }
+    igual(malas, [], 'nombran el modo fuera de su sitio');
+    const sm = await tx('solomira.js');
+    igual(sm.split('\n').filter(l => /\bponer\(/.test(l) && !/^\s*\/\//.test(l) && !/function poner\(/.test(l)).length, 1, 'solomira.js se enciende en otro sitio que MESA._test.soloMira');
+    ok(/if \(M\._test\) M\._test\.soloMira = function \(si, info\) \{ return poner\(!!si, info\); \};/.test(sm), 'el gancho de las pruebas');
+    // al abrir, apagado: ni un nodo ni un estilo suyo
+    await M.flush();
+    await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada');
+    await hasta(() => (W.MESA_CARGA || {}).solomira === 'ok', 4000, 'solomira.js cargado');
+    ok(!D.querySelector('[class*="vv-"]') && !D.getElementById('mesa-solomira-css') && ![...D.styleSheets].some(s => { try { return [...s.cssRules].some(r => /vv-/.test(r.cssText)); } catch (e) { return false; } }), 'al abrir hay algo suyo');
+    igual(M._in.soloMira.activo(), false, 'abre mirando');
+    // la nube: «ok» solo en «guardado», con «En la nube», y algo sin subir pasa a «aviso»
+    const nu = await tx('nube.js'), ct = nu.slice(nu.indexOf('function chipTexto'), nu.indexOf('let PINTADO'));
+    igual((ct.match(/'ok'/g) || []).length, 1, 'más de un «ok» en chipTexto');
+    ok(/case 'guardado': return \[e\.cola \|\| nf \? 'sube' : 'ok', nf \? .* : 'En la nube'/.test(ct), '«ok» no es «En la nube» sin nada pendiente');
+    ok(/ESTADO\.sinSubir && X\(\)\.NUBE\.activa \? 'aviso'/.test(nu), 'lo que quedó sin subir no pasa a «aviso»');
+  });
+
+  prueba('VA9', 'Lo que encontró la revisión en frío del lote 1 (D-542, D-543): con el modo encendido, pulsar o arrastrar la foto grande y el doble clic en «Zoom» (también a su lado) no guardan; la tarjeta no se pone a escribir (clic en los detalles, doble clic, Intro); un campo redibujado vuelve a quedar en solo lectura (también con una tecla muerta) y al apagar solo se devuelve lo nuestro; un archivo encima no marca «suelta aquí»; las flechas recorren un menú y mueven el cursor por palabras; un texto que escribe al pulsarlo se deja seleccionar; ⌘D fuera de una historia no se frena; si la guarda falla, frena', async () => {
+    const E = await vaEscena();
+    try {
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r1"]'), 4000, 'el tablero');
+      vaClic(q('.feed .cell[data-slot="r1"]')); const st = await hasta(() => q('.detail:not([hidden]) .stage[data-slot]'), 3000, 'la foto grande'); await espera(80);
+      vaOn(); vaSinAviso();
+      // la foto grande: un clic y un arrastre no reencuadran ni guardan
+      let n = await vaEscrituras(async () => {
+        vaClic(st); await espera(40);
+        const r = st.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, b = { bubbles: true, cancelable: true, composed: true, view: W, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+        st.dispatchEvent(new W.PointerEvent('pointerdown', { ...b, clientX: x, clientY: y }));
+        for (let i = 1; i <= 6; i++) W.dispatchEvent(new W.PointerEvent('pointermove', { ...b, clientX: x + i * 6, clientY: y }));
+        st.dispatchEvent(new W.PointerEvent('pointerup', { ...b, clientX: x + 36, clientY: y, buttons: 0 }));
+      });
+      vaNada(n, 'pulsar y arrastrar la foto grande'); ok(!st.classList.contains('panning'), 'la foto grande se quedó moviéndose'); ok(vaAviso(), 'la foto grande sin aviso');
+      // «Zoom»: su doble clic, y el que cae a su lado
+      vaSinAviso(); const zl = q('.detail:not([hidden]) .ptools .zoom'); ok(zl, 'sin «Zoom»');
+      n = await vaEscrituras(async () => {
+        vaDoble(zl); await espera(30);
+        const r = zl.getBoundingClientRect(), x = r.left + 4, y = r.top + r.height / 2, al = D.elementFromPoint(r.right + 12, y) || q('.detail:not([hidden]) .ptools');
+        zl.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, view: W, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+        al.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, view: W, clientX: x + 14, clientY: y, detail: 2 }));
+      });
+      vaNada(n, 'el doble clic de «Zoom»'); ok(vaAviso(), '«Zoom» sin aviso');
+      // ⌘D con la ventana de una publicación (no es una historia): es del navegador
+      ok(!vaTecla('d', { meta: true }).defaultPrevented, '⌘D frenado fuera de una historia');
+      // un campo redibujado en su sitio (morfar le devuelve sus atributos): vuelve a quedar en solo lectura, también con una tecla muerta
+      const ta = q('.detail:not([hidden]) textarea.note'); ta.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(ta.readOnly, 'el contexto no quedó en solo lectura');
+      ta.removeAttribute('readonly'); ta.removeAttribute('data-vv-ro'); ok(!ta.readOnly, 'no se quitó');
+      vaTecla('Dead', { en: ta, code: 'Quote' }); ok(ta.readOnly, 'tras redibujarse, una tecla muerta lo encuentra escribible');
+      // al apagar solo se devuelve lo que puso la guarda: uno que se quedó en solo lectura por su cuenta, sigue así
+      const tb = D.createElement('textarea'); q('.detail:not([hidden]) .card').append(tb); tb.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(tb.readOnly, 'el campo nuevo no quedó en solo lectura');
+      tb.removeAttribute('data-vv-ro');   // como si un redibujo lo hubiera dejado en solo lectura por su cuenta
+      vaOff(); ok(!ta.readOnly && !ta.hasAttribute('data-vv-ro'), 'al apagar el contexto no vuelve'); ok(tb.readOnly, 'al apagar se quitó un solo-lectura que no era suyo'); tb.remove(); vaOn();
+      M._in.closeDetail(); await espera(60);
+      // un archivo encima: dragenter y dragleave no llegan (la marca de «suelta aquí» no sale)
+      { const dt = new W.DataTransfer(); dt.items.add(new W.File(['x'], 'va.jpg', { type: 'image/jpeg' })); let llega = 0; const f = () => { llega++; };
+        D.addEventListener('dragenter', f, true); D.addEventListener('dragleave', f, true);
+        const de = new W.DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }), dl = new W.DragEvent('dragleave', { bubbles: true, cancelable: true, dataTransfer: dt });
+        q('.tray').dispatchEvent(de); q('.tray').dispatchEvent(dl); D.removeEventListener('dragenter', f, true); D.removeEventListener('dragleave', f, true);
+        igual(llega, 0, 'dragenter o dragleave de un archivo llegan a la Mesa'); ok(de.defaultPrevented, 'dragenter sin cancelar'); }
+      // un menú: las flechas van de entrada en entrada aunque la primera cambie
+      { const m = mcAbrir(); const it = [...m.querySelectorAll('[role="menuitem"]')]; ok(vaSM().clasificar(it[0]) === 'cambiar', 'la primera del menú del símbolo no es de cambiar'); it[0].focus();
+        const k = vaTecla('ArrowDown', { en: it[0] }); ok(!k.defaultPrevented || D.activeElement !== it[0], 'las flechas no recorren el menú'); ok(D.activeElement !== it[0], 'el foco no pasó a la siguiente entrada'); mcCerrar(); await espera(60); }
+      // la tarjeta de una tarea: no se pone a escribir
+      vaOff(); vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); vaOn();
+      M.personal._p.abrirCard(E.t.id); const c = await hasta(() => ppCard(), 3000, 'la tarjeta de la tarea'); await espera(120); vaSinAviso();
+      n = await vaEscrituras(async () => {
+        const cd = q('.pp-ov .pp-cd'); ok(cd, 'sin detalles'); vaClic(cd); await espera(40); ok(!ppCard().classList.contains('ed'), 'un clic en los detalles la pone a escribir');
+        vaDoble(ppCard()); await espera(40); ok(!ppCard().classList.contains('ed'), 'el doble clic la pone a escribir');
+        ppCard().focus(); vaTecla('Enter', { en: ppCard() }); await espera(40); ok(!ppCard().classList.contains('ed'), 'Intro la pone a escribir');
+        M.personal._p.cerrarCard(); await espera(160);
+      });
+      vaNada(n, 'la tarjeta de una tarea'); ok(vaAviso(), 'la tarjeta sin aviso');
+      // un texto que escribe al pulsarlo se puede seleccionar (el pulsar no se cancela) sin llegar a la Mesa
+      M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta otra vez'); await espera(100); vaSinAviso();
+      { const ct = q('.pp-ov [data-pp="ct"]'); let llega = 0; const f = () => { llega++; }; D.addEventListener('pointerdown', f, true);
+        const r = ct.getBoundingClientRect(), pd = new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, view: W, clientX: r.left + 4, clientY: r.top + 4, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true });
+        if (D.activeElement && D.activeElement.blur) D.activeElement.blur(); ct.dispatchEvent(pd); D.removeEventListener('pointerdown', f, true);
+        ok(!pd.defaultPrevented && !llega, 'pulsar el título: ' + (pd.defaultPrevented ? 'cancelado (no deja seleccionar)' : 'llega a la Mesa')); }
+      M.personal._p.cerrarCard(true); await espera(80); paginaCerrada();
+      // si la guarda falla dentro, frena (no deja pasar)
+      { const r0 = M._in.root; let falla = false; M._in.root = () => { if (falla) throw new Error('VA9'); return r0(); };
+        const b = q('.mescab button[data-mes]') || q('.appbar .brand'); falla = true;
+        const ev = new W.MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: W }); let llega = 0; const f = () => { llega++; }; D.addEventListener('click', f, true);
+        try { b.dispatchEvent(ev); } finally { falla = false; M._in.root = r0; D.removeEventListener('click', f, true); }
+        ok(ev.defaultPrevented && !llega, 'con un fallo dentro, el clic pasó'); }
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA10', 'La segunda revisión en frío del lote 1 (D-541 a D-543): pasar a mirar con una hora escrita en el calendario de una tarea cierra sin guardarla ni escribir; el espacio en la tarjeta no se frena ni avisa; acabar una selección no avisa ni la pone a escribir; un campo en solo lectura con el foco cuenta como campo; al apagar, uno que su módulo ya dejó de escribir no vuelve a ser editable; en el contexto de una publicación ⌘D es del navegador, ⌘E sigue frenado y ⌥← mueve el cursor', async () => {
+    const E = await vaEscena();
+    const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
+    try {
+      // la hora escrita y sin confirmar: pasar a mirar cierra el calendario sin guardarla
+      vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
+      M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta'); await espera(120);
+      const tt = ppCard().querySelector('[data-pp="ct"]'); ppRaton(tt, 'click', 1); ppRaton(tt, 'click', 2); ppRaton(tt, 'dblclick', 2); await espera(350);
+      hrEscribe(await hrCal(ppCard().querySelector('.pp-cfecha')), '11:45');
+      let n = await vaEscrituras(async () => { vaOn(); await espera(250); });
+      vaNada(n, 'pasar a mirar con una hora escrita'); ok(!q('.mx-calpop.on:not(.fuera)'), 'el calendario sigue abierto');
+      ok(!('hora' in (await rec(E.t.id))), 'se guardó la hora escrita');
+      vaOff(); M.personal._p.cerrarCard(true); await espera(160);
+      // la tarjeta leyendo: el espacio la desplaza (no se frena ni avisa)
+      M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta otra vez'); await espera(120);
+      vaOn(); vaSinAviso(); ppCard().focus();
+      ok(!vaTecla(' ', { en: ppCard(), code: 'Space' }).defaultPrevented, 'el espacio en la tarjeta se frena'); ok(!vaAviso(), 'el espacio en la tarjeta avisa');
+      // acabar una selección en un texto que escribe al pulsarlo: se frena, sin aviso, y no se pone a escribir
+      { const ct = q('.pp-ov [data-pp="ct"]'), g = W.getSelection(), rg = D.createRange(); rg.selectNodeContents(ct); g.removeAllRanges(); g.addRange(rg); vaSinAviso();
+        const ev = new W.MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: W, detail: 1 }); ct.dispatchEvent(ev);
+        ok(ev.defaultPrevented, 'el clic que acaba una selección pasó'); ok(!vaAviso(), 'acabar una selección avisa'); ok(!ppCard().classList.contains('ed'), 'acabar una selección la pone a escribir'); g.removeAllRanges(); }
+      // un campo en solo lectura con el foco cuenta como campo: pulsar un texto que escribe al pulsarlo se cancela (el foco no sale)
+      { const f = D.createElement('div'); f.setAttribute('contenteditable', 'true'); f.tabIndex = -1; f.textContent = 'Campo VA'; ppCard().append(f);
+        f.focus(); f.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); igual(f.getAttribute('contenteditable'), 'false', 'el campo no quedó en solo lectura');
+        if (D.activeElement === f) {
+          const cd = q('.pp-ov .pp-cd'), r = cd.getBoundingClientRect(), pd = new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, view: W, clientX: r.left + 4, clientY: r.top + 4, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true });
+          cd.dispatchEvent(pd); ok(pd.defaultPrevented, 'con un campo en solo lectura con el foco, pulsar los detalles no se cancela');
+        }
+        // al apagar: si su módulo ya le quitó lo editable (acabó de escribir), no vuelve
+        f.removeAttribute('contenteditable'); vaOff(); ok(!f.hasAttribute('contenteditable') && !f.hasAttribute('data-vv-ro'), 'al apagar volvió a ser editable: ' + f.outerHTML.slice(0, 90)); f.remove(); vaOn(); }
+      M.personal._p.cerrarCard(true); await espera(80); paginaCerrada(); vaOff();
+      // el contexto de una publicación: ⌘D es del navegador, ⌘E sigue frenado, ⌥← mueve el cursor
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r1"]'), 4000, 'el tablero');
+      vaClic(q('.feed .cell[data-slot="r1"]')); const ta = await hasta(() => q('.detail:not([hidden]) textarea.note'), 3000, 'el contexto'); await espera(80);
+      vaOn(); ta.focus(); ta.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(ta.readOnly, 'el contexto no quedó en solo lectura');
+      ok(!vaTecla('d', { meta: true, en: ta }).defaultPrevented, '⌘D en el contexto se frena');
+      ok(vaTecla('e', { meta: true, en: ta }).defaultPrevented, '⌘E en el contexto no se frena');
+      ok(!vaTecla('ArrowLeft', { alt: true, en: ta }).defaultPrevented, '⌥← en el contexto se frena');
+      M._in.closeDetail(); await espera(60);
+    } finally { await vaFin(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

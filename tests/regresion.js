@@ -32521,7 +32521,7 @@
           est = { puede: true, permiso: 'denied', suscrito: false };
           await irMovil('#hoy', '#movil .cifras'); await irMovil('#avisos', '#movil .mv-av-s'); await espera(150);
           ok(!sw(), 'el interruptor con el permiso denegado');
-          igual(mvTxt(W.document.querySelector('#movil .mv-av-no')), 'Sin permiso: actívalo en Ajustes › Notificaciones › Mesa.', 'su línea');
+          igual(mvTxt(W.document.querySelector('#movil .mv-av-no')), 'Sin permiso: actívalo en los Ajustes del iPhone › Notificaciones › Mesa.', 'su línea');
           // the key failed: says it
           est = { puede: true, permiso: 'default', suscrito: false }; claveMal = true;
           await irMovil('#hoy', '#movil .cifras'); await irMovil('#avisos', '#movil .mv-av-s'); await espera(200);
@@ -34567,6 +34567,12 @@
         await espera(200); igual(salidas, 1, 'salió más de una vez');
       } finally { if (E) E.salir = s0; try { M._in.supa()._sesion(null); } catch (e) { /* */ } W.localStorage.removeItem('mesa-web-proyecto'); }
     }, { w: 375, h: 667 });
+  });
+
+  prueba('JB9', 'Los textos que mandan a los Ajustes del iPhone no se confunden con esta página (D-523): sin permiso, «actívalo en los Ajustes del iPhone › Notificaciones › Mesa»', async () => {
+    const src = await (await W.fetch('movil.js?jb9=' + Date.now(), { cache: 'no-store' })).text();
+    ok(src.includes("'Sin permiso: actívalo en los Ajustes del iPhone › Notificaciones › Mesa.'"), 'el texto de «sin permiso»');
+    ok(!src.includes('en Ajustes ›'), 'queda un «en Ajustes ›» sin «los Ajustes del iPhone»');
   });
 
   window.pasarBateria = pasar;

@@ -3754,7 +3754,7 @@
   // ----- la pantalla «Avisos» (D-474): este iPhone, lo automático y cada tipo con su «cuándo» -----
   const AP = { estado: null, clave: null, ocupado: false };   // este iPhone: su estado y su clave, leídos al entrar (nunca en el toque)
   const deInicio = () => { try { return W.navigator.standalone === true || !!(W.matchMedia && W.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; } };
-  const AP_ERR = { 'sin permiso': 'Sin permiso: actívalo en Ajustes › Notificaciones › Mesa.', 'sin clave': 'No se pudo preparar este iPhone: vuelve a abrir «Avisos».', 'no se puede': 'Solo desde el icono de la pantalla de inicio, con iOS 18.4 o posterior.', 'no se pudo guardar': 'No se pudo guardar en el servidor: inténtalo otra vez.', 'sin aparato': 'Este iPhone no está recibiendo avisos.', 'sin nube': 'Sin nube en este iPhone: no se puede.' };
+  const AP_ERR = { 'sin permiso': 'Sin permiso: actívalo en los Ajustes del iPhone › Notificaciones › Mesa.', 'sin clave': 'No se pudo preparar este iPhone: vuelve a abrir «Avisos».', 'no se puede': 'Solo desde el icono de la pantalla de inicio, con iOS 18.4 o posterior.', 'no se pudo guardar': 'No se pudo guardar en el servidor: inténtalo otra vez.', 'sin aparato': 'Este iPhone no está recibiendo avisos.', 'sin nube': 'Sin nube en este iPhone: no se puede.' };
   async function leerAvisos() {
     if (!hayAv()) return;
     try { await M.avisos.leer(); L.av = { at: Date.now() }; L.error.av = ''; } catch (e) { L.av = null; L.error.av = 'No se pudo leer los avisos.'; }

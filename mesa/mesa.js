@@ -1745,7 +1745,7 @@
     if (M.blobs[id]) return M.blobs[id];
     const rec = await idbGet('files', id);
     if (rec && esRefNube(rec.blob)) {   // D-256: it came down without its photo; lot 4 brings it (a working copy of 2560 px, or the file itself)
-      if (NUBE.traerFoto && rec.blob.ruta) { const b = await NUBE.traerFoto(id); if (b) return (M.blobs[id] = b); }
+      if (NUBE.traerFoto && rec.blob.ruta && !mira) { const b = await NUBE.traerFoto(id); if (b) return (M.blobs[id] = b); }   // «mira» asks the cloud for nothing (D-555)
       throw new Error('esta foto aún no ha llegado a este ordenador');
     }
     if (!rec || !rec.blob) throw new Error(NUBE.activa && M.files[id] && M.files[id].pendiente ? 'esta foto aún no ha llegado a este ordenador' : 'foto no encontrada en la mesa');
@@ -1821,11 +1821,11 @@
   const PIDE_T = new Map();
   const pedirVisto = id => {
     const d = PIDE_T.has(id) ? ahora() - PIDE_T.get(id) : Infinity;   // a clock gone back counts as passed
-    if (!NUBE.pedirMini || sinPedirMini || !id || !URL_HUECO.has(id) || (d >= 0 && d < 3000)) return;
+    if (!NUBE.pedirMini || sinPedirMini || mira || !id || !URL_HUECO.has(id) || (d >= 0 && d < 3000)) return;
     if (NUBE.pedirMini(id) === true) PIDE_T.set(id, ahora());
   };
   async function loadThumbs(ids) {
-    if (NUBE.pedirMini && !sinPedirMini) for (const id of new Set(ids)) if (URL_HUECO.has(id)) NUBE.pedirMini(id);   // still a placeholder: asked again (lot 4)
+    if (NUBE.pedirMini && !sinPedirMini && !mira) for (const id of new Set(ids)) if (URL_HUECO.has(id)) NUBE.pedirMini(id);   // still a placeholder: asked again (lot 4); never from «mira» (D-555)
     const faltan = [...new Set(ids)].filter(id => !M.files[id] || enGris(id)), missing = [];   // one the safety net left grey is read again (D-457)
     for (let i = 0; i < faltan.length; i += 200) {
       const trozo = faltan.slice(i, i + 200), recs = {};
@@ -1839,7 +1839,7 @@
           continue;
         }
         if (rec && rec.thumb && !esRefNube(rec.thumb)) { M.files[id] = metaArchivo(rec, rec.thumb, id); M.thumbBlobs[id] = rec.thumb; }   // its thumbnail is here (its photo may still be up: lot 4)
-        else if (rec && pendienteRec(rec)) { M.files[id] = metaHueco(rec, id); M.thumbBlobs[id] = hueco(); if (NUBE.pedirMini && !sinPedirMini) NUBE.pedirMini(id); }   // came down without its photo yet (D-256); its thumbnail comes now (lot 4)
+        else if (rec && pendienteRec(rec)) { M.files[id] = metaHueco(rec, id); M.thumbBlobs[id] = hueco(); if (NUBE.pedirMini && !sinPedirMini && !mira) NUBE.pedirMini(id); }   // came down without its photo yet (D-256); its thumbnail comes now (lot 4)
         else if (NUBE.activa && !fijo(id)) { M.files[id] = metaHueco(null, id); M.thumbBlobs[id] = hueco(); }   // with the cloud, never «missing»: it may not have arrived
         else missing.push(id);
       }
@@ -4926,7 +4926,7 @@ ${TK_FUENTES}
   const vencRevisar = abrir => (vencQ = vencQ.then(() => vencRevisarYa(abrir), () => vencRevisarYa(abrir)));   // one at a time
   async function vencRevisarYa(abrir) {
     const B = S; if (!B) return;
-    if (NUBE.activa && Date.now() - zfLeido > 110e3) await zfLeer();   // D-472: what Zernio said, every two minutes
+    if (NUBE.activa && !mira && Date.now() - zfLeido > 110e3) await zfLeer();   // D-472: what Zernio said, every two minutes; never from «mira» (D-555)
     await devolverFallidas();
     await publicarSolas();
     await vencRefrescar();
@@ -5128,7 +5128,7 @@ ${TK_FUENTES}
         const t = x.target; feed._io.unobserve(t);
         if (t.dataset.pmini) { const u = M.pastThumbs[t.dataset.pmini]; if (u) t.src = u; return; }
         const id = t.dataset.mini, g = M.files[id]; if (!g) return;
-        if (NUBE.pedirMini && URL_HUECO.has(id)) NUBE.pedirMini(id);   // with the cloud, asked only for what is seen
+        if (NUBE.pedirMini && !mira && URL_HUECO.has(id)) NUBE.pedirMini(id);   // with the cloud, asked only for what is seen; never from «mira» (D-555)
         t.src = g.thumbUrl || '';
       }), { root: feed, rootMargin: '600px 0px' });
       feed._io.observe(im);

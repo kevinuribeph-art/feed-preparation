@@ -21342,7 +21342,7 @@
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
-    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); } catch (e) { /* */ } } } };
+    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); } catch (e) { /* */ } } } };
   }
   const avisoCara = () => { const t = W.document.querySelector('#movil .toast.on'); return t ? t.textContent : ''; };
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
@@ -33494,10 +33494,10 @@
           relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
           const ke = 'ent:' + en.id, kc = 'cob:zb3-f';
           await irMovil('#hoy', `#movil .mv-dzw[data-dz="${ke}"]`);
-          igual([zaBotones(ke), zaBotones(kc)], [[['Hecha', 'gris']], [['Cobrado', 'gris']]], 'sus botones');
+          igual([zaBotones(ke), zaBotones(kc)], [[['Fecha', 'gris'], ['Hecha', 'gris'], ['Eliminar', 'elim']], [['Fecha', 'gris'], ['Cobrado', 'gris']]], 'sus botones');   // desde el lote 3b, «Fecha» y «Eliminar» (D-509), a propósito
           ok(zaW(ke).classList.contains('mv-dzf') && zaW(ke).firstElementChild.matches(`button.fila[data-ir="cli/${CLIENTE}"]`) && zaW(kc).firstElementChild.matches('button.fila[data-a="cobros"]'), 'sin su fila de Hoy');
           const esc = contarEscrituras();
-          await zaAbre(ke); igual(zaDx(ke), -88, 'abierta del ancho de su botón'); zaToque(zaW(ke).firstElementChild); await espera(450); igual(zaDx(ke), 0, 'un toque en la abierta no la cerró');
+          await zaAbre(ke); igual(zaDx(ke), -216, 'abierta del ancho de sus tres botones, de 72 (D-509)'); zaToque(zaW(ke).firstElementChild); await espera(450); igual(zaDx(ke), 0, 'un toque en la abierta no la cerró');
           await zaAbre(kc); W.dispatchEvent(new W.Event('scroll')); await espera(450); igual(zaDx(kc), 0, 'desplazar no la cerró');
           igual([esc.total, zbOps().length], [0, 0], 'mirar escribió: ' + esc.de.join(', '));
           await espera(650);   // pasado el freno del clic del gesto: un toque sin deslizar abre lo de antes, la hoja «Cobros»
@@ -33718,6 +33718,365 @@
         } finally { if (mo) mo.disconnect(); M.web.leerRespuestas = lr0; await C.fin(); }
       });
     } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  // ---------- Deslizar en el iPhone · lote 3b: entregas, facturas y acuerdos (ZC) ----------
+  const zcOps = () => ['', '2', '3', '4', '5', '6', '7'].flatMap(n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]'));
+  const zcFalla = nombre => { const P0 = W.IDBObjectStore.prototype.getAll; W.IDBObjectStore.prototype.getAll = function (...x) { if (this.name === nombre) throw new W.DOMException('falla de prueba', 'UnknownError'); return P0.apply(this, x); }; return () => { W.IDBObjectStore.prototype.getAll = P0; }; };
+  prueba('ZC1', 'Lo nuevo de una entrega, una factura y un acuerdo desde el iPhone, en el núcleo (D-508): entFecha, entEliminar y su «Deshacer» (entDevolver, solo sobre su lápida), cobVence (nunca antes de emitirse, la regla del Mac) y acuRenegociar («» es «Hecho»; uno de antes pasa al almacén), cada una con lo visto: lo cambiado en el Mac es un choque, lo mismo ya está hecho, lo que el Mac borró nunca vuelve y una lectura fallida es «no se pudo leer»', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZC1', cuanto: '20 fotos' });
+      await M.cobros.cargar([{ id: 'zc1-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: 'ZC-1', emitida: '2026-12-20', vence: '2027-01-05' }]);
+      await M._in.editarCliente(CLIENTE, o => ({ ...o, acuerdo: { pago: 'mensual', importe: 450, dia: 5, plazo: 15, renegociar: '2027-01-19' }, acuerdoAt: new Date(Date.now() - 60000).toISOString() }));   // uno de antes, en el cliente
+      await M._in.loadClients(); await CB().leer(true);
+      const lid = CLIENTE + '-a1';
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00');
+          const val = op => M._in.movil.valor(op), ent = () => M._in.idbGet('entregas', en.id);
+          // la fecha límite de una entrega
+          igual(await val({ slot: en.id, campo: 'entFecha' }), { v: { fecha: '2027-01-05' } }, 'lo visto de su fecha');
+          ok((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-12' }, visto: { fecha: '2027-01-05' } })).ok, 'otra fecha');
+          igual((await ent()).fecha, '2027-01-12', 'no cambió de fecha');
+          let y = await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-12' }, visto: { fecha: '2027-01-05' } }); ok(y.ok && y.ya, 'lo mismo otra vez: ' + json(y));
+          await M._in.idbPut('entregas', en.id, { ...(await ent()), fecha: '2027-01-20' });   // cambiada en el Mac
+          y = await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-14' }, visto: { fecha: '2027-01-12' } });
+          igual(y.choque && y.choque.ahora, { fecha: '2027-01-20' }, 'lo cambiado en el Mac no es un choque: ' + json(y));
+          igual((await ent()).fecha, '2027-01-20', 'pisó la fecha del Mac');
+          igual((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '' }, visto: { fecha: '2027-01-20' } })).error, 'fecha no válida', 'una entrega sin fecha límite');
+          igual((await xfAplica({ slot: 'en-no-esta', campo: 'entFecha', valor: { fecha: '2027-01-14' }, visto: { fecha: '2027-01-05' } })).error, 'no existe', 'una que no está');
+          // eliminarla y devolverla
+          const rec = { ...(await ent()) }; delete rec.at;
+          igual(await val({ slot: en.id, campo: 'entEliminar' }), { v: { existe: true } }, 'lo visto al eliminar');
+          ok((await xfAplica({ slot: en.id, campo: 'entEliminar', valor: {}, visto: { existe: true } })).ok, 'eliminarla');
+          let r = await ent(); ok(r && r.borrado === true && r.cliente === CLIENTE && !r.que, 'no quedó su lápida: ' + json(r));
+          y = await xfAplica({ slot: en.id, campo: 'entEliminar', valor: {}, visto: { existe: true } }); ok(y.ok && y.ya, 'ya eliminada: ' + json(y));
+          igual((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-14' }, visto: { fecha: '2027-01-20' } })).error, 'no existe', 'una eliminada cambia de fecha');
+          ok(!(await ent()).que, 'la eliminada volvió por cambiarle la fecha');
+          igual((await xfAplica({ slot: en.id, campo: 'entDevolver', valor: { rec: { ...rec, id: 'otra' } }, visto: { existe: false } })).error, 'nada que devolver', 'devolvió otra');
+          ok((await xfAplica({ slot: en.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false } })).ok, 'devolverla');
+          r = await ent(); igual([r.borrado, r.fecha, r.que, r.cuanto, r.cliente, r.entregada], [undefined, '2027-01-20', 'Fotos ZC1', '20 fotos', CLIENTE, ''], 'no volvió como era');
+          await M._in.idbPut('entregas', en.id, { ...r, fecha: '2027-01-25' });   // después, cambiada en el Mac
+          y = await xfAplica({ slot: en.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false } }); ok(y.ok && y.ya, 'devolverla otra vez: ' + json(y));
+          igual((await ent()).fecha, '2027-01-25', 'devolverla pisó lo del Mac');
+          igual((await xfAplica({ slot: 'en-nunca', campo: 'entDevolver', valor: { rec: { ...rec, id: 'en-nunca' } }, visto: { existe: false } })).error, 'no existe', 'hizo una entrega que nunca estuvo');
+          ok(!(await M._in.idbGet('entregas', 'en-nunca')), 'una entrega que nunca estuvo, hecha');
+          // borrada en el Mac (O6): eliminarla ya está; cambiarla, no existe
+          await M._in.idbPut('entregas', en.id, { id: en.id, cliente: CLIENTE, borrado: true, at: new Date(Date.now() + 1000).toISOString() });
+          y = await xfAplica({ slot: en.id, campo: 'entEliminar', valor: {}, visto: { existe: true } }); ok(y.ok && y.ya, 'borrada en el Mac, eliminarla: ' + json(y));
+          // el vencimiento de una factura
+          igual(await val({ slot: 'zc1-f', campo: 'cobVence' }), { v: { vence: '2027-01-05' } }, 'lo visto de su vencimiento');
+          ok((await xfAplica({ slot: 'zc1-f', campo: 'cobVence', valor: { vence: '2027-01-15' }, visto: { vence: '2027-01-05' } })).ok, 'otro vencimiento');
+          igual((await M._in.idbGet('cobros', 'zc1-f')).vence, '2027-01-15', 'no cambió');
+          igual((await xfAplica({ slot: 'zc1-f', campo: 'cobVence', valor: { vence: '2026-12-01' }, visto: { vence: '2027-01-15' } })).error, 'Vence antes de emitirse: no se cambia.', 'antes de emitirse');
+          igual(CB().venceMal({ emitida: '2026-12-20' }, '2026-12-01'), 'Vence antes de emitirse: no se cambia.', 'la regla del Mac no es la del núcleo');
+          igual((await xfAplica({ slot: 'zc1-f', campo: 'cobVence', valor: { vence: '' }, visto: { vence: '2027-01-15' } })).error, 'fecha no válida', 'sin vencimiento');
+          igual((await M._in.idbGet('cobros', 'zc1-f')).vence, '2027-01-15', 'un vencimiento rechazado se escribió');
+          // la fecha de renegociar de un acuerdo de antes: pasa al almacén
+          igual(await val({ slot: lid, campo: 'acuRenegociar' }), { v: { renegociar: '2027-01-19' } }, 'lo visto del acuerdo de antes');
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-02-01' }, visto: { renegociar: '2027-01-19' } })).ok, 'otra fecha de renegociar');
+          let a = await M._in.idbGet('acuerdos', lid); ok(a && a.cliente === CLIENTE && a.renegociar === '2027-02-01' && a.importe === 450 && a.dia === 5, 'no pasó al almacén con su fecha: ' + json(a));
+          const c1 = await M._in.idbGet('clients', CLIENTE); ok(!('acuerdo' in c1) && c1.acuerdoAt, 'el de antes sigue en el cliente: ' + json(c1));
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: '2027-02-01' } })).ok, '«Hecho»');
+          a = await M._in.idbGet('acuerdos', lid); ok(a && !a.renegociar && a.importe === 450, 'no se quitó la fecha: ' + json(a));
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-02-01' }, visto: { renegociar: '' } })).ok, 'su «Deshacer»');
+          igual((await M._in.idbGet('acuerdos', lid)).renegociar, '2027-02-01', 'no volvió');
+          igual(CB().acuerdos(CLIENTE).map(x => [x.id, x.renegociar || '']), [[lid, '2027-02-01']], 'el Mac no lo ve igual');
+          y = await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-03-01' }, visto: { renegociar: '2027-01-19' } }); igual(y.choque && y.choque.ahora, { renegociar: '2027-02-01' }, 'lo cambiado es un choque: ' + json(y));
+          igual((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: 'mañana' }, visto: { renegociar: '2027-02-01' } })).error, 'fecha no válida', 'una fecha que no es');
+          igual((await xfAplica({ slot: 'ac-no-esta', campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: '2027-02-01' } })).error, 'no existe', 'un acuerdo que no está');
+          // una lectura fallida no es «no existe»
+          for (const [st, campo, slot] of [['entregas', 'entFecha', en.id], ['cobros', 'cobVence', 'zc1-f'], ['acuerdos', 'acuRenegociar', lid]]) {
+            const vuelve = zcFalla(st);
+            try { M._test[{ entregas: 'entOlvidar', cobros: 'cobOlvidar', acuerdos: 'acuOlvidar' }[st]](); igual((await val({ slot, campo })).error, 'no se pudo leer', campo + ' con su almacén sin leer'); } finally { vuelve(); }
+            await (st === 'entregas' ? M._in.ent.leer(true) : CB().leer(true));
+          }
+          igual(zcOps().length, 0, 'se apuntó algo en una cola');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); }
+  });
+
+  const zcHoja = () => W.document.querySelector('#movil .hoja.on');
+  const zcDia = async d => { let h = zcHoja(); for (let i = 0; i < 6 && !h.querySelector(`[data-dia="${d}"]:not(:disabled)`); i++) { const [ant, sig] = h.querySelectorAll('[data-cal]'); zaToque(d.slice(0, 7) < sig.dataset.cal ? ant : sig); await espera(40); h = zcHoja(); } zaToque(h.querySelector(`[data-dia="${d}"]`)); await espera(40); return zcHoja(); };
+  const zcCola7 = () => JSON.parse(W.localStorage.getItem('mesa-movil-ops7') || '[]');
+  const zcViejas = campo => new RegExp(campo).test(['', '2', '3', '4', '5', '6'].map(n => W.localStorage.getItem('mesa-movil-ops' + n) || '').join(''));
+  prueba('ZC2', 'Una entrega en Hoy da «Fecha» · «Hecha» · «Eliminar», tres botones de 72 (D-509): «Fecha» lee y abre la hoja «Fecha límite» (sin horas ni «Sin fecha»), su día se guarda como entFecha en su cola (-ops7, que una 4.81 no lee) y, mientras se guarda, la fila enseña ya su fecha nueva con su aro y no se desliza; «Eliminar» la pliega, ya no cuenta en «Se ha pasado» y deja «Deshacer», que la devuelve como era; mirar no escribe', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZC2', cuanto: '20 fotos' });
+      const en2 = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-06', que: 'Otra ZC2', cuanto: '3 vídeos', enlace: 'https://ejemplo.test/zc2' });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const ke = 'ent:' + en.id, k3 = 'ent:' + en2.id;
+          await irMovil('#hoy', `#movil .mv-dzw[data-dz="${ke}"]`);
+          igual(zaBotones(ke), [['Fecha', 'gris'], ['Hecha', 'gris'], ['Eliminar', 'elim']], 'sus botones');
+          const esc0 = contarEscrituras();
+          await zaAbre(ke); igual(zaDx(ke), -216, 'abierta, del ancho de tres botones de 72'); await espera(450);
+          igual([...zaW(ke).querySelectorAll('.mv-dzb')].map(b => Math.round(b.getBoundingClientRect().width)), [72, 72, 72], 'cada botón');
+          zaToque(zaW(ke).querySelector('[data-a="dzentfecha"]'));
+          let h = await hojaCara('[data-a2="guardar"]', 'su hoja «Fecha límite»');
+          ok(h.querySelector('h2').textContent === 'Fecha límite' && /Fotos ZC2 · /.test(mvTxt(h)), 'la hoja: ' + mvTxt(h).slice(0, 120));
+          ok(h.querySelector('[data-dia="2027-01-05"].sel') && !h.querySelector('[data-a2="sinfecha"]') && !h.querySelector('.ruedas,[data-a2="ponhora"]'), 'su día, sin horas ni «Sin fecha»');
+          await espera(60); ok(!zaW(ke) || zaDx(ke) === 0, 'la hoja no cerró su fila');
+          igual([esc0.total, zcOps().length], [0, 0], 'mirar escribió: ' + esc0.de.join(', '));
+          h = await zcDia('2027-01-12');
+          C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(60);
+          igual(zcCola7().map(o => [o.campo, o.slot, o.valor, o.visto]), [['entFecha', en.id, { fecha: '2027-01-12' }, { fecha: '2027-01-05' }]], 'en su cola');
+          ok(!zcViejas('entFecha'), 'en una cola que lee una 4.81');
+          const f = W.document.querySelector(`#movil button.fila[data-ir="cli/${CLIENTE}"] .mv-gira`), fl = f && f.closest('.fila');
+          ok(fl && /antes del 12 ene/.test(mvTxt(fl)) && !fl.closest('.mv-dzw') && !fl.querySelector('.roja'), 'mientras se guarda, su fecha nueva con su aro, sin rojo y sin deslizar: ' + mvTxt(fl));
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('entregas', en.id)).fecha === '2027-01-12', 15000, 'no cambió de fecha');
+          await hasta(() => !M.movil._ST.guardando && !zaW(ke), 15000, 'con su fecha de más adelante, sigue en Hoy');
+          // «Eliminar»: sale plegándose; mientras se guarda, fuera de su cifra; «Deshacer», como era
+          sinAviso(); await hasta(() => zaW(k3), 8000, 'la segunda');
+          const cif = () => +W.document.querySelector('#movil .cifra[data-k="pasado"] .v').textContent, c0 = cif();
+          await zaAbre(k3); C.corte.demora = 400; zaToque(zaW(k3).querySelector('[data-a="dzentelim"]')); await espera(60);
+          ok(zaW(k3) && zaW(k3).classList.contains('dz-sale'), 'no sale plegándose');
+          await espera(450);
+          ok(!zaW(k3) && cif() === c0 - 1, 'mientras se guarda, sigue en Hoy o en su cifra (' + cif() + ' de ' + c0 + ')');
+          igual(zcCola7().map(o => [o.campo, o.slot, o.visto]), [['entEliminar', en2.id, { existe: true }]], 'en su cola');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('entregas', en2.id)).borrado === true, 15000, 'no se eliminó');
+          const t = await hasta(() => /Eliminada · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => { const r = await M._in.idbGet('entregas', en2.id); return r && !r.borrado && r.que === 'Otra ZC2' && r.fecha === '2027-01-06' && r.cuanto === '3 vídeos' && r.enlace === 'https://ejemplo.test/zc2'; }, 15000, '«Deshacer» no la devolvió como era');
+          await hasta(() => zaW(k3), 8000, 'la devuelta, otra vez en Hoy');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); }
+  });
+
+  prueba('ZC3', 'Una factura retrasada, un acuerdo por renegociar y un entregable de campaña vencido en Hoy (D-509): la factura, «Fecha» · «Cobrado» («Vence», nunca antes de emitirse: lo dice la hoja con la regla del núcleo y no se apunta nada); el acuerdo, «Fecha» · «Hecho» («Renegociar el», con «Sin fecha»; «Hecho» la pliega y deja «Deshacer»; uno de antes pasa al almacén) y, tocado sin deslizar, su hoja con «Cambiar fecha» · «Ya está hecho»; el entregable, «Hecho» (campEnt) con «Deshacer»; el que espera al cliente no se desliza', async () => {
+    try {
+      const { id: cid, key } = await mvCmp();
+      await M.cobros.cargar([{ id: 'zc3-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: 'ZC-3', emitida: '2026-12-20', vence: '2027-01-05' }]);
+      await M._in.editarCliente(CLIENTE, o => ({ ...o, acuerdo: { pago: 'mensual', importe: 450, dia: 5, plazo: 15, renegociar: '2027-01-19' }, acuerdoAt: new Date(Date.now() - 60000).toISOString() }));
+      await M._in.loadClients(); await CB().leer(true);
+      const lid = CLIENTE + '-a1';
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const kc = 'cob:zc3-f', ka = 'acu:' + lid, kx = `cent:${cid}:e000000000000004`;
+          await irMovil('#hoy', `#movil .mv-dzw[data-dz="${kc}"]`);
+          igual([zaBotones(kc), zaBotones(ka), zaBotones(kx)], [[['Fecha', 'gris'], ['Cobrado', 'gris']], [['Fecha', 'gris'], ['Hecho', 'gris']], [['Hecho', 'gris']]], 'sus botones');
+          ok(!W.document.querySelector(`#movil .mv-dzw[data-dz="cent:${cid}:e000000000000002"]`), 'el que espera al cliente se desliza');
+          // la factura: «Vence»
+          await zaAbre(kc); igual(zaDx(kc), -176, 'dos botones de 88');
+          zaToque(zaW(kc).querySelector('[data-a="dzcobvence"]'));
+          let h = await hojaCara('[data-a2="guardar"]', 'su hoja «Vence»');
+          ok(h.querySelector('h2').textContent === 'Vence' && h.querySelector('[data-dia="2027-01-05"].sel') && /ZC-3/.test(mvTxt(h)), 'la hoja «Vence»: ' + mvTxt(h).slice(0, 100));
+          h = await zcDia('2026-12-10'); sinAviso(); zaToque(h.querySelector('[data-a2="guardar"]')); await espera(80);
+          ok(/Vence antes de emitirse/.test(avisoCara()) && zcHoja(), 'antes de emitirse, sin la regla o cerró la hoja: ' + avisoCara());
+          igual(zcOps().length, 0, 'se apuntó lo rechazado');
+          h = await zcDia('2027-01-20'); C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(60);
+          igual(zcCola7().map(o => [o.campo, o.slot, o.valor, o.visto]), [['cobVence', 'zc3-f', { vence: '2027-01-20' }, { vence: '2027-01-05' }]], 'en su cola'); C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('cobros', 'zc3-f')).vence === '2027-01-20', 15000, 'no cambió su vencimiento');
+          await hasta(() => !M.movil._ST.guardando && !zaW(kc), 15000, 'ya no retrasada, sigue en Hoy');
+          // el acuerdo: «Fecha»
+          sinAviso(); await zaAbre(ka); zaToque(zaW(ka).querySelector('[data-a="dzacufecha"]'));
+          h = await hojaCara('[data-a2="sinfecha"]', 'su hoja «Renegociar el»');
+          ok(h.querySelector('h2').textContent === 'Renegociar el' && h.querySelector('[data-dia="2027-01-19"].sel') && !h.querySelector('[data-a2="sinfecha"]').disabled, 'la hoja «Renegociar el», con su «Sin fecha»');
+          h = await zcDia('2027-01-21'); C.corte.demora = 400; zaToque(h.querySelector('[data-a2="guardar"]')); await espera(60);
+          igual(zcCola7().map(o => [o.campo, o.slot, o.valor, o.visto]), [['acuRenegociar', lid, { renegociar: '2027-01-21' }, { renegociar: '2027-01-19' }]], 'en su cola'); C.corte.demora = 0;
+          await hasta(async () => { const a = await M._in.idbGet('acuerdos', lid); return a && a.renegociar === '2027-01-21'; }, 15000, 'no cambió (ni pasó al almacén)');
+          await hasta(() => !M.movil._ST.guardando && zaW(ka) && /en 11 días/.test(mvTxt(zaW(ka))), 15000, 'con su fecha nueva');
+          // «Hecho»: sale plegándose, con «Deshacer»
+          sinAviso(); await zaAbre(ka); zaToque(zaW(ka).querySelector('[data-a="dzacuhecho"]'));
+          await hasta(async () => { const a = await M._in.idbGet('acuerdos', lid); return a && !a.renegociar; }, 15000, '«Hecho» no quitó su fecha');
+          let t = await hasta(() => /Renegociado · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»');
+          ok(!zaW(ka), 'hecho, sigue en Hoy'); t.click();
+          await hasta(async () => (await M._in.idbGet('acuerdos', lid)).renegociar === '2027-01-21', 15000, '«Deshacer» no devolvió su fecha');
+          await hasta(() => !M.movil._ST.guardando && zaW(ka), 15000, 'otra vez en Hoy');
+          // tocado sin deslizar: su hoja
+          await espera(650); sinAviso(); zaToque(zaW(ka).firstElementChild);
+          h = await hojaCara('[data-ac="hecho"]', 'su hoja al tocarlo');
+          igual([...h.querySelectorAll('[data-ac]')].map(b => b.textContent.trim()), ['Cambiar fecha', 'Ya está hecho'], 'sus botones');
+          ok(/en 11 días · 21 ene/.test(mvTxt(h.querySelector('.ex'))), 'su hoja no dice la fecha que cambia (revisión): ' + mvTxt(h.querySelector('.ex')));
+          ok(!/abren en el escritorio/.test(avisoCara()), 'aún dice «se abren en el escritorio»');
+          zaToque(h.querySelector('[data-ac="fecha"]')); h = await hojaCara('[data-a2="sinfecha"]', '«Cambiar fecha» no abrió «Renegociar el»'); zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
+          igual(zcOps().length, 0, 'cancelar apuntó algo');
+          // el entregable vencido: «Hecho»
+          sinAviso(); await zaAbre(kx); zaToque(zaW(kx).querySelector('[data-a="dzcenthecho"]'));
+          await hasta(async () => ((await M._in.idbGet('campanas', cid)).entregables.find(e => e.id === 'e000000000000004') || {}).estado === 'hecho', 15000, 'no quedó hecho');
+          t = await hasta(() => /Hecho · Cartel/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => ((await M._in.idbGet('campanas', cid)).entregables.find(e => e.id === 'e000000000000004') || {}).estado !== 'hecho', 15000, '«Deshacer» no lo devolvió');
+          await hasta(() => !M.movil._ST.guardando && zaW(kx), 15000, 'otra vez en Hoy');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); await cnFin(); }
+  });
+
+  prueba('ZC4', 'La página de un cliente de solo contenido (D-509, sustituye en parte D-426): cada entrega, pendiente o entregada, se desliza con «Fecha» · «Eliminar»; tocar su texto abre su hoja con «Eliminar» · «Cambiar fecha» y su enlace se abre solo desde su icono; la hoja «Cobros» da «Cambiar fecha» en cada factura emitida', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    const o0 = W.open;
+    try {
+      const e1 = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-15', que: 'Pendiente ZC4', enlace: 'https://ejemplo.test/zc4' });
+      const e2 = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-03', que: 'Entregada ZC4' }); await M._in.ent.cambiar(e2.id, { entregada: '2027-01-02' });
+      await M.cobros.cargar([{ id: 'zc4-f1', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: 'ZC-41', emitida: '2026-12-20', vence: '2027-01-05' }, { id: 'zc4-f2', cliente: CLIENTE, periodo: '2027-01', importe: 380, factura: 'ZC-42', emitida: '2027-01-05', vence: '2027-01-25' }]);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        const abiertos = []; W.open = u => { abiertos.push(u); return null; };
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const k1 = 'ent:' + e1.id, kk2 = 'ent:' + e2.id;
+          await irMovil('#cli/' + CLIENTE, `#movil .mv-dzw[data-dz="${k1}"]`);
+          igual([zaBotones(k1), zaBotones(kk2)], [[['Fecha', 'gris'], ['Eliminar', 'elim']], [['Fecha', 'gris'], ['Eliminar', 'elim']]], 'sus botones (la entregada también)');
+          ok(zaW(k1).firstElementChild.matches('.tarea.mv-enr') && zaW(k1).querySelector('.casilla[data-a="enthecha"]'), 'su casilla');
+          const tx = zaW(k1).querySelector('.tx'); ok(tx.dataset.a === 'enthoja' && !tx.dataset.u, 'su texto aún abre el enlace');
+          await espera(650); zaToque(tx);
+          let h = await hojaCara('[data-en="fecha"]', 'su hoja al tocar su texto');
+          igual([...h.querySelectorAll('[data-en]')].map(b => b.textContent.trim()), ['Eliminar', 'Cambiar fecha'], 'los botones de su hoja');
+          igual(abiertos, [], 'tocar su texto abrió el enlace');
+          zaToque(h.querySelector('[data-en="fecha"]')); h = await hojaCara('[data-a2="guardar"]', '«Cambiar fecha» no abrió «Fecha límite»');
+          ok(h.querySelector('h2').textContent === 'Fecha límite' && h.querySelector('[data-dia="2027-01-15"].sel'), 'su hoja de fecha'); zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
+          zaToque(zaW(k1).querySelector('.mv-enf[data-a="enlace"]')); igual(abiertos, ['https://ejemplo.test/zc4'], 'su icono no abre su enlace');
+          // la entregada: «Eliminar», con «Deshacer»
+          sinAviso(); await zaAbre(kk2); zaToque(zaW(kk2).querySelector('[data-a="dzentelim"]'));
+          await hasta(async () => (await M._in.idbGet('entregas', e2.id)).borrado === true, 15000, 'no se eliminó');
+          const t = await hasta(() => /Eliminada · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => { const r = await M._in.idbGet('entregas', e2.id); return r && !r.borrado && r.entregada === '2027-01-02'; }, 15000, '«Deshacer» no la devolvió entregada');
+          await hasta(() => !M.movil._ST.guardando && zaW(kk2), 15000, 'otra vez en su mes');
+          // la hoja «Cobros»
+          await irMovil('#hoy', '#movil button.fila[data-a="cobros"]'); await espera(650);
+          zaToque(W.document.querySelector('#movil button.fila[data-a="cobros"]'));
+          h = await hojaCara('[data-cb-f]', 'la hoja «Cobros» con «Cambiar fecha»');
+          igual([...h.querySelectorAll('[data-cb-f]')].map(b => b.dataset.cbF), ['zc4-f1', 'zc4-f2'], '«Cambiar fecha» en cada factura');
+          zaToque(h.querySelector('[data-cb-f="zc4-f2"]')); h = await hojaCara('[data-a2="guardar"]', 'su hoja «Vence»');
+          ok(h.querySelector('h2').textContent === 'Vence' && h.querySelector('[data-dia="2027-01-25"].sel'), 'su vencimiento'); zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450);
+          igual(zcOps().length, 0, 'mirar apuntó algo');
+        } finally { W.open = o0; await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
+  });
+
+  prueba('ZC5', 'Lo que cambia el iPhone, en su web (D-509): el iPhone no envía; el vencimiento, la fecha límite y eliminar una entrega cambian lo que el Mac envía de su cliente (sus pagos y sus entregas: queda por enviar), «Deshacer» lo deja como estaba y la fecha de renegociar no viaja', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZC5' });
+      const en2 = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-07', que: 'Vídeo ZC5' });
+      await M.cobros.cargar([{ id: 'zc5-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: 'ZC-5', emitida: '2026-12-20', vence: '2027-01-05' }]);
+      await M._in.editarCliente(CLIENTE, o => ({ ...o, acuerdo: { pago: 'mensual', importe: 450, dia: 5, plazo: 15, renegociar: '2027-01-19' }, acuerdoAt: new Date(Date.now() - 60000).toISOString() }));
+      await M._in.loadClients(); await CB().leer(true);
+      const lid = CLIENTE + '-a1';
+      await hasta(() => M.web && M.web.paquete, 8000, 'web.js');
+      const lo = async () => { relojEn('2027-01-10T10:00:00+01:00'); await CB().leer(true); await M._in.ent.leer(true); const p = await M.web.paquete(M._in.S); ok(!p.error, 'el paquete: ' + json(p.error)); return json([p.cliente, p.pagos, p.entregas]); };
+      const enMovil = ops => enMovilPagina(async () => { const C = await nubeCara(k2); try { relojEn('2027-01-10T10:00:00+01:00'); for (const op of ops) { const r = await xfAplica(op); ok(r.ok, op.campo + ': ' + json(r)); } } finally { await C.fin(); } });
+      const p0 = await lo();
+      await enMovil([{ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: '2027-01-19' } }]);
+      igual(await lo(), p0, 'la fecha de renegociar viaja a su web');
+      await enMovil([{ slot: 'zc5-f', campo: 'cobVence', valor: { vence: '2027-01-20' }, visto: { vence: '2027-01-05' } }, { slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-12' }, visto: { fecha: '2027-01-05' } }, { slot: en2.id, campo: 'entEliminar', valor: {}, visto: { existe: true } }]);
+      const p1 = JSON.parse(await lo());
+      igual([p1[1].find(x => x.id === 'zc5-f').vence, (p1[2].find(x => x.id === en.id) || {}).fecha, p1[2].some(x => x.id === en2.id)], ['2027-01-20', '2027-01-12', false], 'lo que el Mac envía no lleva lo del iPhone');
+      const rec = { id: en2.id, cliente: CLIENTE, fecha: '2027-01-07', que: 'Vídeo ZC5', cuanto: '', enlace: '', entregada: '' };
+      await enMovil([{ slot: 'zc5-f', campo: 'cobVence', valor: { vence: '2027-01-05' }, visto: { vence: '2027-01-20' } }, { slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-05' }, visto: { fecha: '2027-01-12' } }, { slot: en2.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false } }]);
+      igual(await lo(), p0, 'tras «Deshacer», no es lo de antes');
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); }
+  });
+
+  prueba('ZC6', 'Hoy del iPhone espera a los acuerdos (D-509): con las facturas ya leídas y los acuerdos aún no (en Safari, al arrancar), Hoy no sale sin su «Renegociar el acuerdo»: el núcleo no da los cobros por leídos sin sus acuerdos y Hoy los lee antes de pintarse', async () => {
+    try {
+      const { key } = await mvCmp();
+      await CB().acuGuardar(CLIENTE, { pago: 'mensual', importe: 450, dia: 5, plazo: 15, desde: '2026-10', renueva: true, renegociar: '2027-01-19' });   // en el almacén «acuerdos»: el de antes se lee sin él
+      ok(await M._in.idbGet('acuerdos', CLIENTE + '-a1'), 'el acuerdo no está en el almacén');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          await irMovil('#hoy', `#movil .mv-dzw[data-dz="acu:${CLIENTE}-a1"]`);
+          M._test.acuOlvidar();   // las facturas, leídas; los acuerdos, aún no
+          await M.movil.releer(); await espera(200);
+          ok(W.document.querySelector(`#movil .mv-dzw[data-dz="acu:${CLIENTE}-a1"]`), 'Hoy, sin «Renegociar el acuerdo» con los acuerdos aún sin leer');
+          ok((M.movil._L.hoy.items || []).some(x => x.tipo === 'acuerdo'), 'lo leído de Hoy, sin el acuerdo');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); await cnFin(); }
+  });
+
+  prueba('ZC7', 'Arreglos de la revisión del lote 3b (D-510): «Hecho» de un acuerdo y «Eliminar» de una entrega leen antes lo que tiene el núcleo (con su fecha ya cambiada y Hoy sin releer, su «Deshacer» devuelve la nueva, no la pintada); una entrega que el Mac ya borró lo dice y no apunta nada; sin red, ningún botón nuevo abre ni apunta; el vencimiento cambiado o la factura borrada en el Mac, y el acuerdo borrado en el Mac, en el núcleo; una factura sin emitir no da «Cambiar fecha»', async () => {
+    const k2 = await tableroContenido();
+    relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      const en = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-05', que: 'Fotos ZC7', cuanto: '20 fotos' });
+      const en2 = await M._in.ent.nueva({ cliente: CLIENTE, fecha: '2027-01-06', que: 'Otra ZC7' });
+      await M.cobros.cargar([{ id: 'zc7-f', cliente: CLIENTE, periodo: '2026-12', importe: 380, factura: 'ZC-7', emitida: '2026-12-20', vence: '2027-01-05' }, { id: 'zc7-s', cliente: CLIENTE, periodo: '2027-01', importe: 380, factura: '', emitida: '2027-01-20', vence: '' }]);
+      await M._in.editarCliente(CLIENTE, o => ({ ...o, acuerdo: { pago: 'mensual', importe: 450, dia: 5, plazo: 15, renegociar: '2027-01-19' }, acuerdoAt: new Date(Date.now() - 60000).toISOString() }));
+      await M._in.loadClients(); await CB().leer(true);
+      const lid = CLIENTE + '-a1';
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const ke = 'ent:' + en.id, k3 = 'ent:' + en2.id, ka = 'acu:' + lid;
+          await irMovil('#hoy', `#movil .mv-dzw[data-dz="${ka}"]`);
+          // en el núcleo: el vencimiento cambiado en el Mac, el mismo y la factura borrada; el acuerdo borrado en el Mac
+          await M._in.idbPut('cobros', 'zc7-f', { ...(await M._in.idbGet('cobros', 'zc7-f')), vence: '2027-01-08' });
+          let y = await xfAplica({ slot: 'zc7-f', campo: 'cobVence', valor: { vence: '2027-01-20' }, visto: { vence: '2027-01-05' } }); igual(y.choque && y.choque.ahora, { vence: '2027-01-08' }, 'el vencimiento del Mac no es un choque: ' + json(y));
+          y = await xfAplica({ slot: 'zc7-f', campo: 'cobVence', valor: { vence: '2027-01-08' }, visto: { vence: '2027-01-05' } }); ok(y.ok && y.ya, 'el mismo que el Mac: ' + json(y));
+          // la fecha de renegociar y la fecha límite, ya cambiadas en el núcleo (Hoy aún pinta las de antes)
+          ok((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '2027-01-23' }, visto: { renegociar: '2027-01-19' } })).ok, 'otra fecha de renegociar');
+          ok(/19 ene|en 9 días/.test(mvTxt(zaW(ka))), 'Hoy ya se releyó (la prueba no vale): ' + mvTxt(zaW(ka)));
+          sinAviso(); await zaAbre(ka); C.corte.demora = 1500; zaToque(zaW(ka).querySelector('[data-a="dzacuhecho"]'));
+          // mientras se guarda, los botones de las otras filas siguen sirviendo (segunda ronda: «Fecha» no hacía nada)
+          await espera(700); await zaAbre(ke); zaToque(zaW(ke).querySelector('[data-a="dzentfecha"]'));
+          { const h = await hojaCara('[data-a2="guardar"]', 'con «Hecho» guardándose, «Fecha» de otra fila no abrió su hoja'); zaToque(h.querySelector('[data-a2="cancelar"]')); await espera(450); }
+          C.corte.demora = 0;
+          await hasta(async () => { const a = await M._in.idbGet('acuerdos', lid); return a && !a.renegociar; }, 15000, '«Hecho» no quitó su fecha');
+          let t = await hasta(() => /Renegociado · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su «Deshacer»'); t.click();
+          await hasta(async () => (await M._in.idbGet('acuerdos', lid)).renegociar === '2027-01-23', 15000, '«Deshacer» devolvió la fecha pintada, no la del núcleo');
+          await hasta(() => !M.movil._ST.guardando && zaW(ke) && zaW(ka), 15000, 'el acuerdo, otra vez en Hoy'); await espera(700);
+          ok((await xfAplica({ slot: en.id, campo: 'entFecha', valor: { fecha: '2027-01-08' }, visto: { fecha: '2027-01-05' } })).ok, 'otra fecha límite');
+          ok(/5 ene/.test(mvTxt(zaW(ke))), 'Hoy ya se releyó (la prueba de la entrega no vale): ' + mvTxt(zaW(ke)));
+          sinAviso(); await zaAbre(ke); zaToque(zaW(ke).querySelector('[data-a="dzentelim"]'));
+          await hasta(async () => (await M._in.idbGet('entregas', en.id)).borrado === true, 15000, 'no se eliminó');
+          t = await hasta(() => /Eliminada · /.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 6000, 'su «Deshacer»'); t.click();
+          await hasta(async () => { const r = await M._in.idbGet('entregas', en.id); return r && !r.borrado && r.fecha === '2027-01-08'; }, 15000, '«Deshacer» devolvió la fecha pintada, no la del núcleo');
+          await hasta(() => !M.movil._ST.guardando && zaW(ke), 15000, 'la entrega, otra vez en Hoy'); await espera(700);
+          // borrada en el Mac: lo dice y no apunta nada
+          await M._in.idbPut('entregas', en2.id, { id: en2.id, cliente: CLIENTE, borrado: true, at: new Date(Date.now() + 1000).toISOString() });
+          sinAviso(); await hasta(() => zaW(k3), 8000, 'la segunda'); await zaAbre(k3); zaToque(zaW(k3).querySelector('[data-a="dzentelim"]'));
+          await hasta(() => /Ya no está/.test(avisoCara()), 6000, 'no dice que ya no está: ' + avisoCara());
+          igual(zcOps().length, 0, 'apuntó algo sobre una que ya no está');
+          await M.movil.releer(); await espera(300);
+          // sin red (la fila ya abierta: sin red no se desliza): ningún botón nuevo abre ni apunta
+          const kc = 'cob:zc7-f'; await hasta(() => zaW(kc) && zaW(ke), 8000, 'la factura y la entrega');
+          try {
+            for (const [k, a] of [[ke, 'dzentfecha'], [ke, 'dzentelim'], [kc, 'dzcobvence'], [ka, 'dzacufecha'], [ka, 'dzacuhecho']]) {
+              await espera(650); sinAviso(); M.movil._ST.red = true; await zaAbre(k); M.movil._ST.red = false; zaToque(zaW(k).querySelector(`[data-a="${a}"]`)); await espera(500);
+              ok(!W.document.querySelector('#movil .hoja.on') && /Sin conexión/.test(avisoCara()), a + ' sin red: ' + avisoCara());
+              ok(zaW(k) && zaDx(k) === 0, a + ' sin red dejó su fila abierta o la quitó');
+            }
+            igual(zcOps().length, 0, 'sin red se apuntó algo');
+          } finally { M.movil._ST.red = true; }
+          // una factura sin emitir: sin «Cambiar fecha»
+          await espera(650); zaToque(zaW(kc).firstElementChild);
+          const h = await hojaCara('[data-cb-f]', 'la hoja «Cobros»');
+          igual([...h.querySelectorAll('[data-cb-f]')].map(b => b.dataset.cbF), ['zc7-f'], '«Cambiar fecha» en una sin emitir');
+          zaToque(h.querySelector('[data-cb-a="no"]')); await espera(400);
+        } finally { await C.fin(); }
+      });
+      // borradas en el Mac, en el núcleo
+      await M._in.idbPut('cobros', 'zc7-f', { id: 'zc7-f', cliente: CLIENTE, borrado: true, at: new Date(Date.now() + 1000).toISOString() });
+      await M._in.idbPut('acuerdos', lid, { id: lid, cliente: CLIENTE, borrado: true, at: new Date(Date.now() + 1000).toISOString() });
+      await enMovilPagina(async () => {
+        const C = await nubeCara(k2);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00');
+          igual((await xfAplica({ slot: 'zc7-f', campo: 'cobVence', valor: { vence: '2027-01-20' }, visto: { vence: '2027-01-08' } })).error, 'no existe', 'una factura borrada en el Mac');
+          igual((await xfAplica({ slot: lid, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: '2027-01-23' } })).error, 'no existe', 'un acuerdo borrado en el Mac');
+          ok((await M._in.idbGet('acuerdos', lid)).borrado === true, 'el acuerdo borrado volvió');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); if (M._test.entBorrarTodo) await M._test.entBorrarTodo(); await M._in.editarCliente(CLIENTE, o => { const n = { ...o }; delete n.acuerdo; delete n.acuerdoAt; return n; }); await M._in.loadClients(); }
   });
 
   window.pasarBateria = pasar;

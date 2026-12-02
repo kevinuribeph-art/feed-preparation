@@ -7,7 +7,7 @@
 (function cobrosBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.11';   // 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes (D-525); «Tus pagos» says a concept as written (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
+  const VERSION = '1.11';   // 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
   const I = () => M._in, C = () => M._in.cob, P = () => (M.personal && M.personal._p) || null;
   if (M.cobrosUI && M.cobrosUI._off) { try { M.cobrosUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -178,7 +178,7 @@
     const acc = s.k === 'cobrada' ? '' : `<button type="button" class="co-mini" data-co="cobrada" title="Cobrada hoy">${IC.ok}Cobrada</button>`;
     // a cobro without a month (of a session or free, D-377, D-525): its concept, written there, in as many lines as it takes (a
     // field that grows with its text, as a month's name breaks); a month's invoice, its name
-    const celda = !C().MES.test(r.periodo || '') ? `<span class="co-conw" data-v="${esc(r.concepto || '')}"><textarea class="co-in co-con" data-co="con" rows="1" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Concepto" aria-label="Concepto del cobro">${esc(r.concepto || '')}</textarea></span>` : quien;
+    const celda = !C().MES.test(r.periodo || '') ? `<span class="co-conw" data-foco-vivo data-cv="${esc(r.concepto || '')}"><textarea class="co-in co-con" data-co="con" rows="1" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Concepto" aria-label="Concepto del cobro">${esc(r.concepto || '')}</textarea></span>` : quien;
     const fila = `<tr class="co-f" data-id="${id}"><td class="co-m">${celda}</td>`
       + `<td class="co-n" data-l="Factura"><input type="text" class="co-in" data-co="num" maxlength="40" autocomplete="off" value="${esc(r.factura || '')}" placeholder="Nº" aria-label="Número de la factura de ${quien}"></td>`
       + `<td class="co-i" data-l="Importe"><input type="text" class="co-in co-imp" data-co="imp" inputmode="decimal" autocomplete="off" value="${esc(impVal(r))}" placeholder="Importe" aria-label="Importe de ${quien}">${ivaFila(r, s, quien)}</td>`
@@ -540,11 +540,13 @@
     const r = btn.getBoundingClientRect();
     p.abrirMenu(r.left, r.bottom + 4, [...ss.map(k => [k.id, esc(k.txt || 'Sesión') + (k.fecha ? ` <span class="co-mf">· ${esc(corto(k.fecha))}</span>` : ''), () => crear(k, 'imp')]), ['__libre', 'Otro concepto…', () => crear(null, 'con')]], btn);
   }
-  const conV = t => { const w = t && t.parentNode; if (w && w.classList && w.classList.contains('co-conw')) w.dataset.v = t.value; };   // the field grows with its text
+  const conV = t => { const w = t && t.parentNode; if (w && w.classList && w.classList.contains('co-conw')) w.dataset.cv = t.value; };   // the field grows with its text (data-cv: never a key of morfar, so drawing again while it's written keeps it, D-525)
   async function concepto(inp) {
     const f = filaDe(inp), r = f && C().get(f.dataset.id); if (!r) return;
-    const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 80); if (v === (r.concepto || '')) { inp.value = v; conV(inp); return; }
-    await guardar(r.id, { concepto: v });
+    const was = r.concepto || ''; if (inp.value === was) return;   // untouched: never written again (a session's name as it came)
+    // its words with one space, up to 120 as MESA.cobros.cargar; emptied, the one it had: a cobro always says what it is (D-525)
+    const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 120); if (v === was || (!v && was)) { inp.value = was; conV(inp); return; }
+    if (await guardar(r.id, { concepto: v }) && inp.isConnected) { inp.value = v; conV(inp); }   // what was kept, also with the focus inside
   }
   async function cobrada(btn) {
     const f = filaDe(btn); if (!f) return; const id = f.dataset.id;
@@ -628,7 +630,8 @@
       const t = e.k === 'cobrada' ? 'pagada el ' + corto(r.cobrada, h) : e.k === 'retrasada' ? 'venció el ' + corto(r.vence, h) : r.vence ? 'vence el ' + corto(r.vence, h) : 'emitida el ' + corto(r.emitida, h);
       const chip = e.k === 'cobrada' ? `<span class="co-ce ok">${IC.ok}Pagada</span>` : e.k === 'retrasada' ? `<span class="co-ce rojo">${IC.alerta}Pendiente</span>` : `<span class="co-ce pend">${IC.reloj}Pendiente</span>`;
       const dl = r.pdf ? `<button type="button" class="co-dw" data-co="dl" data-id="${esc(r.id)}" title="Descargar ${esc(nf)} (PDF)" aria-label="Descargar ${esc(nf)} (PDF)">${IC.descarga}</button>` : '<span class="co-dw0"></span>';
-      return `<li data-id="${esc(r.id)}"><span class="m">${esc(nom)} · ${esc(eur(r.importe))}</span><span class="n">${r.factura ? 'Factura ' + esc(r.factura) + '<span class="co-pt"> · </span><span class="co-nw">' + esc(t) + '</span>' : `<span class="co-nw">${esc(may(t))}</span>`}</span>${chip}${dl}</li>`;
+      // its amount with its last word: a long concept never starts a line with «· 423,50 €» (as the portal, D-526)
+      return `<li data-id="${esc(r.id)}"><span class="m">${esc(nom)}<span class="co-nw"> · ${esc(eur(r.importe))}</span></span><span class="n">${r.factura ? 'Factura ' + esc(r.factura) + '<span class="co-pt"> · </span><span class="co-nw">' + esc(t) + '</span>' : `<span class="co-nw">${esc(may(t))}</span>`}</span>${chip}${dl}</li>`;
     };
     const lis = [...deber, ...pagadas.slice(0, 3), ...(ver ? pagadas.slice(3) : [])].map(linea).join('');
     const tramo = q && q.pago !== 'mensual', tr = tramo && C().tramo ? C().tramo(q, h.slice(0, 7)) : null;
@@ -840,7 +843,7 @@
 #mesa .co-m{font-weight:400;max-width:120px}#mesa .co-t td.co-m{white-space:normal}
 #mesa .co-in{box-sizing:border-box;height:28px;margin-left:-7px;padding:0 6px;border:1px solid transparent;border-radius:var(--r-sm);background:none;font:inherit;color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out,background var(--d1) ease-out}
 #mesa .co-n .co-in{width:94px}
-#mesa .co-conw{display:inline-grid;vertical-align:middle;width:calc(100% + 7px);margin-left:-7px}#mesa .co-conw::after{content:attr(data-v) ' ';visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+#mesa .co-conw{display:inline-grid;vertical-align:middle;width:calc(100% + 7px);margin-left:-7px}#mesa .co-conw::after{content:attr(data-cv) ' ';visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
 #mesa .co-conw>textarea.co-con,#mesa .co-conw::after{grid-area:1/1;box-sizing:border-box;min-width:0;padding:4px 6px;border:1px solid transparent;font:inherit;line-height:18px}   /* as heavy as its column: a month's name, or the title of a stacked row */
 #mesa .co-conw>textarea.co-con{width:100%;height:auto;min-height:28px;margin:0;resize:none;overflow:hidden}#mesa .co-in.co-imp{width:70px;margin:0 -7px 0 0;text-align:right}
 #mesa .co-in:hover{border-color:var(--line)}#mesa .co-in:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring);background:var(--panel-2)}
@@ -875,7 +878,7 @@
   #mesa .co-t tr.co-f.co-drop{background:var(--co-hov,var(--bg-2));box-shadow:0 0 0 6px var(--co-hov,var(--bg-2));border-radius:var(--r-sm)}#mesa .co-t tr.co-f.co-drop td{background:none}
   #mesa .co-t tr.co-f:first-child{border-top:0}
   #mesa .co-t tr.co-f td{display:block;padding:0;border:0}
-  #mesa .co-t .co-conw{width:auto;min-width:7em;margin-right:-7px}#mesa .co-t .co-conw>textarea.co-con{width:0;min-width:100%}   /* as wide as its text, as a month's name: its padding sits in the gaps (D-525) */
+  #mesa .co-t .co-conw{width:auto;min-width:7em;margin-right:-7px}#mesa .co-t .co-conw::after{content:attr(data-cv);padding-right:7px}#mesa .co-t .co-conw>textarea.co-con{width:0;min-width:100%}   /* as wide as its text, as a month's name: its padding sits in the gaps, and no space after it (one pixel to spare) (D-525) */
   #mesa .co-t .co-m{grid-area:m;max-width:none;font-weight:600}#mesa .co-t .co-s{grid-area:s;justify-self:end}#mesa .co-t .co-n{grid-area:n}#mesa .co-t .co-i{grid-area:i;text-align:right}
   #mesa .co-t .co-fc{grid-area:f}#mesa .co-t .co-p{grid-area:p}#mesa .co-t .co-a{grid-area:a}
   #mesa .co-t .co-n,#mesa .co-t .co-i{display:flex;align-items:center;gap:8px}#mesa .co-t .co-i{justify-content:flex-end}

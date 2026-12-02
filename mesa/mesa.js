@@ -7169,8 +7169,8 @@ ${TK_FUENTES}
     return r.concepto || (r.periodo ? 'Sesión' : 'Cobro');   // a free one without its concept yet (D-377)
   }
   // its name inside a sentence («Factura de noviembre»): a month in lower case; a concept as it was written (a cobro puntual or a
-  // sporadic's, D-526: «Factura de Sesión con Ana», never «sesión con ana»)
-  const cobNombreFrase = (r, hoy) => { const n = cobNombre(r, hoy); return COB_MES.test(r.periodo || '') ? n.toLowerCase() : n; };
+  // sporadic's, D-526: «Factura de Sesión con Ana», never «sesión con ana»); without one yet, «sesión» or «cobro»
+  const cobNombreFrase = (r, hoy) => { const n = cobNombre(r, hoy); return COB_MES.test(r.periodo || '') || !r.concepto ? n.toLowerCase() : n; };
   async function cobPdfValido(blob) {
     if (!blob || typeof blob.size !== 'number') return 'No es un archivo.';
     if (blob.size > COB_PDF_MAX) return 'El PDF pasa de 10 MB.';

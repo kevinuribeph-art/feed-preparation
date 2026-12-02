@@ -26125,7 +26125,7 @@
       await hasta(() => M.cobrosUI && M.personal, 8000, 'cobros.js'); await M._test.cobBorrarTodo();
       await CB().acuGuardar(CLIENTE, { pago: 'mensual', importe: 450, dia: 5, plazo: 15, desde: '2026-01' });
       await CB().dlgCliente(CLIENTE, 'cobros'); const h = await hasta(() => q('.detail .co-ac .co-ac-h'), 3000, 'la cabecera');
-      igual(qa('.detail .co-ac:not(.co-ac-pun)').length, 1, 'un solo acuerdo');   // al día a propósito: «Cobros puntuales» va siempre (D-525) ok(h.tabIndex === 0, 'la cabecera no coge el foco');
+      igual(qa('.detail .co-ac:not(.co-ac-pun)').length, 1, 'un solo acuerdo'); ok(h.tabIndex === 0, 'la cabecera no coge el foco');   // al día a propósito: «Cobros puntuales» va siempre (D-525)
       h.focus(); h.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }));
       await hasta(() => qa('.pp-menu [role="menuitem"]').some(b => /Borrar acuerdo/.test(b.textContent)), 2000, '«Borrar acuerdo» con ⇧F10');
     } finally { W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); M._in.closeDetail(); }
@@ -34851,6 +34851,43 @@
       const vp = await hasta(() => q('.main > .vc-lado [data-vc="pagos"] .co-vl'), 3000, '«Tus pagos»');
       const li = vp.querySelector('li[data-id="jc5-p"]'); ok(li && /^Sesión de la terraza JC5 · 423,50 €/.test(li.querySelector('.m').textContent), 'en «Tus pagos»: ' + (li && li.textContent));
       ok(!vp.querySelector('li[data-id="jc5-l"]'), 'uno sin emitir en «Tus pagos»');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JC6', 'Redibujar «Cobros» mientras se escribe un concepto no lo pierde (D-525; de la revisión en frío): el mismo campo, con el foco, lo escrito y su ancho; Enter guarda lo escrito', async () => {
+    await jcBase();
+    try {
+      ok((await M.cobros.cargar([{ id: 'jc6-l', cliente: CLIENTE, periodo: '', concepto: 'Edición JC6', importe: 100 }, { id: 'jc6-o', cliente: CLIENTE, periodo: '2026-10', importe: 605, base: 500, iva: 21 }])).ok, 'cargar');
+      await CB().dlgCliente(CLIENTE, 'cobros'); await hasta(jcCob, 3000, '«Cobros puntuales»');
+      const ta = q('tr.co-f[data-id="jc6-l"] [data-co="con"]'); ta.focus(); ta.value = 'Edición extra a medias JC6'; ta.dispatchEvent(new W.Event('input', { bubbles: true }));
+      const ancho = () => ta.parentNode.dataset.cv ?? ta.parentNode.dataset.v;   // before D-525's fix it was data-v (a key of morfar)
+      igual(ancho(), 'Edición extra a medias JC6', 'su ancho sigue lo escrito');
+      // another cobro saved meanwhile (another tab, the iPhone): «Cobros» is drawn again
+      await CB().parche('jc6-o', { factura: 'JC-6' });
+      await hasta(() => q('tr.co-f[data-id="jc6-o"] [data-co="num"]').value === 'JC-6', 3000, 'redibujado');
+      ok(q('tr.co-f[data-id="jc6-l"] [data-co="con"]') === ta && ta.isConnected && D.activeElement === ta, 'el mismo campo, con el foco');
+      igual([ta.value, ancho()], ['Edición extra a medias JC6', 'Edición extra a medias JC6'], 'lo escrito y su ancho');
+      ta.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(() => CB().get('jc6-l').concepto === 'Edición extra a medias JC6', 2000, 'Enter guarda lo escrito');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JC7', 'El concepto de un cobro sin mes (D-525, D-526; de la revisión en frío): sin tocar, Enter no lo reescribe; hasta 120, como MESA.cobros.cargar; vaciado, vuelve el que tenía; sin concepto, «Factura de cobro», en minúscula', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión  con  dos espacios JC7', clase: 'video', fecha: '2026-12-12', hora: '10:00' }), largo = 'Concepto largo JC7 '.repeat(6).trim() + '.';
+      ok((await M.cobros.cargar([{ id: 'jc7-s', cliente: CLIENTE, periodo: sv.id, importe: 100 }, { id: 'jc7-l', cliente: CLIENTE, periodo: '', concepto: 'Corto JC7', importe: 50 },
+        { id: 'jc7-v', cliente: CLIENTE, periodo: '', concepto: '', importe: 20, factura: '', emitida: '2026-11-01', vence: '2026-11-16' }])).ok, 'cargar');
+      const nom = CB().get('jc7-s').concepto;
+      await CB().dlgCliente(CLIENTE, 'cobros'); await hasta(jcCob, 3000, '«Cobros puntuales»');
+      const at0 = CB().get('jc7-s').at, s = q('tr.co-f[data-id="jc7-s"] [data-co="con"]'); s.focus();
+      s.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
+      igual([CB().get('jc7-s').concepto, CB().get('jc7-s').at], [nom, at0], 'Enter sin tocar no lo reescribe');
+      const l = q('tr.co-f[data-id="jc7-l"] [data-co="con"]'); igual(l.maxLength, 120, 'su tope');
+      coCambiar(l, largo); await hasta(() => CB().get('jc7-l').concepto === largo, 2000, 'uno de ' + largo.length + ' entero');
+      coCambiar(q('tr.co-f[data-id="jc7-s"] [data-co="con"]'), '   '); await espera(200);
+      igual([CB().get('jc7-s').concepto, q('tr.co-f[data-id="jc7-s"] [data-co="con"]').value], [nom, nom], 'vaciado, vuelve el que tenía');
+      igual(CB().nombreFrase(CB().get('jc7-v')), 'cobro', 'sin concepto, en minúscula');
     } finally { await jcFin(); }
   });
 

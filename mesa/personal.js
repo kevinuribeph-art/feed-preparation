@@ -398,7 +398,7 @@
       return `<button type="button" class="pp-av${mk} pp-avco" data-pp="cobro" data-c="${esc(x.c.id)}" title="Renegociar el acuerdo de ${esc(x.c.name)} · ${esc(corto(x.dia))}">${avs}${cuando(x, R)}<span class="pp-afoto vacia">${ICO.reloj}</span><span class="pp-nm"><b>Renegociar el acuerdo</b> <i>${quien}</i></span><span class="pp-est">${esc(t)}</span></button>`;
     }
     if (x.tipo === 'cobro') {                   // tinted red as what isn't scheduled (D-190), the euro where the photo goes (D-236)
-      const C = I().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombre(r).toLowerCase();
+      const C = I().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombreFrase(r);
       return `<button type="button" class="pp-av${mk} pp-avco" data-pp="cobro" data-c="${esc(r.cliente)}" data-id="${esc(r.id)}" title="${esc(nf)} · ${esc(C.impTxt(r))} · venció el ${esc(corto(r.vence))}">${avs}${cuando(x, R)}<span class="pp-afoto vacia">${ICO.euro}</span><span class="pp-nm"><b>${esc(nf)} · ${esc(C.impTxt(r))}</b> <i>${quien}</i></span><span class="pp-est">Retrasada ${x.dias} ${x.dias === 1 ? 'día' : 'días'} · sin cobrar</span></button>`;
     }
     if (x.tipo === 'historias') {

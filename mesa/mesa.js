@@ -7168,6 +7168,9 @@ ${TK_FUENTES}
     }
     return r.concepto || (r.periodo ? 'Sesión' : 'Cobro');   // a free one without its concept yet (D-377)
   }
+  // its name inside a sentence («Factura de noviembre»): a month in lower case; a concept as it was written (a cobro puntual or a
+  // sporadic's, D-526: «Factura de Sesión con Ana», never «sesión con ana»)
+  const cobNombreFrase = (r, hoy) => { const n = cobNombre(r, hoy); return COB_MES.test(r.periodo || '') ? n.toLowerCase() : n; };
   async function cobPdfValido(blob) {
     if (!blob || typeof blob.size !== 'number') return 'No es un archivo.';
     if (blob.size > COB_PDF_MAX) return 'El PDF pasa de 10 MB.';
@@ -11587,7 +11590,7 @@ ${TK_FUENTES}
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
     cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
-      orden: cobOrden, venceMal: cobVenceMal, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
+      orden: cobOrden, venceMal: cobVenceMal, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, nombreFrase: cobNombreFrase, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
       dlgCliente: async (cid, tab) => { await loadClientPhotos(); return dlgEditClient(cid, tab); },   // «Editar cliente» of any client, in its tab (D-233)
       guardar: cobGuardar, parche: cobParche, pdfVolver: cobPdfVolver, borrar: cobBorrar, devolver: cobDevolver, pdfPoner: cobPdfPoner, pdfValido: cobPdfValido, pdfLibre: cobPdfLibre, nuevoId: cobId, cuotaGuardar, cuotaTxt, avisar: cobAvisar, MES: COB_MES,
       // the agreement (D-288): as kept, its stretches, its line, its save; an invoice's last month and whether one covers a month

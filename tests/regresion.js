@@ -34813,6 +34813,46 @@
       ok(fa[0].querySelector('tr.co-f[data-id="jc3-nov"]') && !fa[0].querySelector('tr.co-f[data-id="jc3-l2"]') && s2.querySelector('tr.co-f[data-id="jc3-l2"]') && fa[0].compareDocumentPosition(s2) & 4, 'qué va en cada una');
     } finally { await jcFin(); }
   });
+  prueba('JC4', 'Un cobro puntual cuenta en todo (D-525, D-526): retrasado, es la línea de cobro del cliente, «Pendiente» de Clientes y una línea de «Se ha pasado» que dice «Factura de» y su concepto tal como se escribió; en el iPhone, lo que se marca cobrado; un mes sigue en minúsculas', async () => {
+    await jcBase();
+    try {
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC4', clase: 'video', fecha: '2026-11-08', hora: '10:00' });
+      ok((await M.cobros.cargar([{ id: 'jc4-p', cliente: CLIENTE, periodo: sv.id, importe: 423.5, base: 350, iva: 21, emitida: '2026-11-01', vence: '2026-11-16' },
+        { id: 'jc4-nov', cliente: CLIENTE, periodo: '2026-11', importe: 605, base: 500, iva: 21, emitida: '2026-11-05', vence: '2026-11-20' }])).ok, 'cargar');
+      const lin = CB().linea(CLIENTE, '2026-12-02'); ok(lin && lin.k === 'tarde' && lin.id === 'jc4-p' && /^Retrasada 16 días · /.test(lin.txt), 'la línea de cobro: ' + json(lin));
+      igual(CB().totales('2026-12-02').pendiente, 1028.5, 'Pendiente de Clientes');
+      const pc = CB().porCobrar(CLIENTE, '2026-12-02'); igual(pc.map(x => [x.id, x.nombre, x.estado]), [['jc4-p', 'Sesión de vídeo JC4', 'retrasada'], ['jc4-nov', 'Noviembre', 'retrasada']], 'lo que se marca cobrado en el iPhone');
+      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false }, avTareas: false }); await M.personal.render();
+      const av = await hasta(() => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-p"]'), 3000, 'su línea en «Se ha pasado»');
+      ok(/^Factura de Sesión de vídeo JC4 · /.test(av.querySelector('.pp-nm b').textContent), 'su concepto, en minúsculas: ' + av.querySelector('.pp-nm b').textContent);
+      const mv = q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-nov"] .pp-nm b'); ok(mv && /^Factura de noviembre · /.test(mv.textContent), 'el mes: ' + (mv && mv.textContent));
+      igual(CB().nombreFrase(CB().get('jc4-p')), 'Sesión de vídeo JC4', 'el núcleo');
+    } finally { await jcFin(); }
+  });
+  prueba('JC5', 'Lo que ve el cliente de un cobro puntual (D-525, D-526): emitido, en «Tus pagos» de su «Vista cliente» y en lo que se envía a su web, con su concepto y sin mes; sin emitir, nunca; un concepto con el nombre de otro cliente se nombra al enviar por su concepto, se corrige en su fila y ya va', async () => {
+    await jcBase();
+    try {
+      await M.addClient({ id: CLIENTE2, name: NOMBRE2 });
+      const sv = await jcSes({ txt: 'Sesión de vídeo JC5', clase: 'video', fecha: '2026-11-26', hora: '10:00' });
+      ok((await M.cobros.cargar([{ id: 'jc5-p', cliente: CLIENTE, periodo: sv.id, concepto: 'Sesión con ' + NOMBRE2, importe: 423.5, base: 350, iva: 21, emitida: '2026-11-28', vence: '2026-12-13' },
+        { id: 'jc5-l', cliente: CLIENTE, periodo: '', concepto: 'Edición extra JC5', importe: 145.2, base: 120, iva: 21 }])).ok, 'cargar');
+      await hasta(() => M.web && M.web.paquete, 8000, 'web.js');
+      let P = await M.web.paquete(M._in.S);
+      const pg = P.pagos.find(x => x.id === 'jc5-p'); ok(pg && pg.periodo === null && pg.concepto === 'Sesión con ' + NOMBRE2 && pg.importe_cent === 42350, 'el pago que se envía: ' + json(pg));
+      ok(!P.pagos.some(x => x.id === 'jc5-l'), 'uno sin emitir se envía');
+      ok(P.problemas.some(m => m.startsWith(`cobro «Sesión con ${NOMBRE2}»: nombra a otro cliente`)), 'no lo nombra por su concepto: ' + json(P.problemas));
+      // corrected in its row
+      await CB().dlgCliente(CLIENTE, 'cobros'); const con = await hasta(() => q('tr.co-f[data-id="jc5-p"] [data-co="con"]'), 3000, 'su concepto en su fila');
+      coCambiar(con, 'Sesión de la terraza JC5'); await hasta(() => CB().get('jc5-p').concepto === 'Sesión de la terraza JC5', 2000, 'su concepto');
+      M._in.closeDetail();
+      P = await M.web.paquete(M._in.S); igual(P.problemas, [], 'sigue nombrando a otro cliente');
+      // «Tus pagos»
+      await vistaCliente(true); M._in.render();
+      const vp = await hasta(() => q('.main > .vc-lado [data-vc="pagos"] .co-vl'), 3000, '«Tus pagos»');
+      const li = vp.querySelector('li[data-id="jc5-p"]'); ok(li && /^Sesión de la terraza JC5 · 423,50 €/.test(li.querySelector('.m').textContent), 'en «Tus pagos»: ' + (li && li.textContent));
+      ok(!vp.querySelector('li[data-id="jc5-l"]'), 'uno sin emitir en «Tus pagos»');
+    } finally { await jcFin(); }
+  });
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

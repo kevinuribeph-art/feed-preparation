@@ -193,7 +193,7 @@
     // Ningún texto que va a la web nombra a otro cliente (lecciones 82 y 84): si no, no se envía.
     const problemas = [], esporadicos = tareas.filter(t => t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));   // its own name, not another client's
     const textos = [...pubs.flatMap(p => [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]]),
-      ...ses.map(x => [`sesión «${x.nombre}»`, x.nombre]), ...pagos.map(p => [`cobro ${p.factura || p.periodo || ''}, concepto`, p.concepto || '']),
+      ...ses.map(x => [`sesión «${x.nombre}»`, x.nombre]), ...pagos.map(p => [p.factura || p.periodo ? `cobro ${p.factura || p.periodo}, concepto` : `cobro «${p.concepto || ''}»`, p.concepto || '']),   // a «cobro puntual» without its number, by its concept (D-526)
       ...entregas.flatMap(e => [[`entrega «${e.que}»`, e.que], [`entrega «${e.que}», cuánto`, e.cuanto || '']]),
       // a sporadic client's: what it sees of each session and its tasks and notes (D-378)
       ...ses.flatMap(x => (x.contenido || []).flatMap(a => [[`sesión «${x.nombre}», ${a.nombre}`, a.nombre], [`sesión «${x.nombre}», ${a.nombre}`, a.texto || ''],

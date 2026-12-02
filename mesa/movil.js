@@ -1349,7 +1349,7 @@
       return dzEnv('acu:' + id, f, b('dzacufecha', 'gris', 'cal', 'Fecha') + b('dzacuhecho', 'gris', 'check', 'Hecho'), true);   // «Fecha» · «Hecho» (D-509)
     }
     if (x.tipo === 'cobro') {
-      const C = X().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombre(r).toLowerCase();
+      const C = X().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombreFrase(r);
       // its new due day being saved (with its ring, it doesn't slide) or saved and not yet read again: already the new one, with its state
       // of then from the core (D-509)
       const vv = V.viva(null, r.id, 'cobVence'), vo = vv || V.hecha(null, r.id, 'cobVence'), e = vo ? C.estado({ ...r, vence: (vo.valor || {}).vence || r.vence }, hoy()) : { k: 'retrasada', dias: x.dias };

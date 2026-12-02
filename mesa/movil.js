@@ -907,7 +907,10 @@
 #movil .mv-aj-f .v{flex:none;max-width:100%}#movil .mv-aj-f .v.dos{flex:1 1 auto}
 #movil .mv-aj-f .mv-aj-val{flex:1 1 0;min-width:0;text-align:right;font-size:16px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .mv-aj-sync[data-k="off"] .mv-aj-val{color:var(--chg)}#movil .mv-aj-sync[data-k="err"] .mv-aj-val{color:var(--red)}
-#movil .mv-aj-acc .mv-aj-t,#movil .mv-aj-salir .mv-aj-t{color:var(--acc-ink)}#movil .mv-aj-salir .mv-aj-t{font-weight:600}
+#movil .mv-aj-acc .mv-aj-t,#movil .mv-aj-salir .mv-aj-t{color:var(--acc-ink)}
+#movil .mv-aj-sync .mv-aj-val{white-space:normal;text-wrap:balance;line-height:1.3;padding:8px 0}
+#movil div.campo.mv-aj-f{padding-right:18px}#movil .mv-aj-l :focus-visible{outline-offset:-2px}
+#movil .top-r .mv-eng{margin-right:-4px}#movil .mv-aj-salir:disabled{opacity:.6}
 #movil button.campo.mv-aj-f:active:not(:disabled){background:var(--bg-2)}
 #movil .sec.mv-av-s{margin-top:22px}#movil .mv-av-s .sec-h{padding-bottom:8px}
 #movil .campo.mv-av-f{min-height:56px}#movil .mv-av-f .casilla{position:relative;margin-top:0}
@@ -1410,7 +1413,7 @@
   function pantHoy() {
     const R = L.hoy, h = hoy();
     const sw = `<button type="button" class="mv-sw" role="switch" aria-checked="${AVT}" data-a="avt"><span>Tareas</span><i aria-hidden="true"></i></button>`;   // como en la página del Mac (D-180)
-    const engranaje = `<button type="button" class="ib" data-ir="ajustes" aria-label="Ajustes">${ic('engranaje')}</button>`;   // «Ajustes» (D-522): en el sitio de la campana y la píldora
+    const engranaje = `<button type="button" class="ib mv-eng" data-ir="ajustes" aria-label="Ajustes">${ic('engranaje')}</button>`;   // «Ajustes» (D-522): en el sitio de la campana y la píldora
     let html = top({ extra: engranaje }) + `<main class="main" id="contenido"><div class="titulo"><div class="mv-tit"><h1>Hoy</h1>${sw}</div><p>${esc(fechaLarga(h))}</p></div>`;
     if (!R) return html + (L.error.hoy ? mal(L.error.hoy) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('hoy');
     // the five figures are the core's (D-212), less what is leaving Hoy while it is saved (D-506): counted by its id, as its list
@@ -2080,11 +2083,10 @@
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
     else if (r.p === 'cmp' && (entraCmp || !L.cmp || L.cmp.id !== r.a)) { dibujar(pantCmp()); await leerCmp(r.a); if (n !== pintando) return; }
     else if (r.p === 'avisos' && (entraAv || !L.av)) { dibujar(C.pantAvisos()); await leerAvisos(); if (n !== pintando) return; }
-    else if (entraAj) { dibujar(C.pantAjustes()); await leerAjustes(); if (n !== pintando) return; }
+    else if (entraAj) { ajEntrar(); dibujar(C.pantAjustes()); const t = raiz.querySelector('#contenido h1'); if (t) t.focus({ preventScroll: true }); await leerAjustes(); if (n !== pintando) return; }
     else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
     if (r.p === 'ret') { if (C.pantRetocar) return dibujar(C.pantRetocar()); }
     dibujar((PANT[r.p] || pantHoy)());
-    if (entraAj) { const t = raiz.querySelector('#contenido h1'); if (t) t.focus({ preventScroll: true }); }
   }
   // lo mismo que ya se ve no se toca (las fotos, el carrusel y su inercia siguen); otro dibujo de la misma pantalla conserva la foto
   // del carrusel en la que estaba (D-271, punto 5)
@@ -3617,7 +3619,7 @@
     h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-c]'); if (b) { NUEVA.cliente = b.dataset.c; cerrarHojas(); pintar(); } else if (e.target.closest('[data-a2]')) cerrarHojas(); });
   };
 
-  // ---------- los avisos (D-474, D-475): la campana de Hoy, la pantalla «Avisos», la fila «Aviso» de cada cosa y lo que dijo Zernio ----------
+  // ---------- los avisos (D-474, D-475): la pantalla «Avisos» (desde «Ajustes», D-520), la fila «Aviso» de cada cosa y lo que dijo Zernio ----------
   // Todo sale del núcleo (M.avisos): lo encendido, el aviso propio de cada cosa, sus textos y sus momentos (hora de Madrid). Mirar no
   // escribe nada; cada casilla, cada «cuándo» y cada «Aviso» es una operación de su cola (mesa-movil-ops6) que el núcleo aplica con la
   // Mesa cogida. Este iPhone (recibir aquí, probar) habla con el servidor por el núcleo, sin la Mesa.
@@ -3772,7 +3774,8 @@
     const listo = e.suscrito || AP.clave === true;
     return `<button type="button" class="campo mv-av-sw" role="switch" aria-checked="${!!e.suscrito}" data-a="avap"${off || AP.ocupado || !listo ? ' disabled' : ''}${AP.ocupado ? ' aria-busy="true"' : ''}><span class="v">Recibir avisos aquí</span>${AP.ocupado ? GIRA : `<span class="mv-sw" aria-hidden="true" aria-checked="${!!e.suscrito}"><i></i></span>`}</button>${AP.clave === false && !e.suscrito ? `<div class="campo mv-av-no"><span class="v dos">${esc(AP_ERR['sin clave'])}</span></div>` : ''}`;
   }
-  const algoEncendido = () => M.avisos.TIPOS.some(k => avTipoVer(k).on) || AV_AUTOS.some(([, l]) => l.some(([k]) => avAutoVer(k).on));
+  const avEncendidos = () => M.avisos.TIPOS.filter(k => avTipoVer(k).on).length + AV_AUTOS.reduce((n, [, l]) => n + l.filter(([k]) => avAutoVer(k).on).length, 0);   // lo que cuentan «Todo empieza apagado» y la fila «Avisos» de «Ajustes» (D-520)
+  const algoEncendido = () => avEncendidos() > 0;
   C.pantAvisos = () => {
     let html = top({ atras: 'Ajustes', destino: 'ajustes' }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
     if (!hayAv()) return html + mal('No se pudo leer los avisos: recarga la Mesa.', 'recargar') + '</main>';
@@ -3792,20 +3795,27 @@
   // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio; el engranaje de Hoy lleva aquí -----
   // Nada nuevo: «Apariencia» es su hoja de siempre (C.tema), «Avisos» su página, «Sincronización» el aviso de la nube (chipDe),
   // la versión la del núcleo (M.version) y la cuenta la sesión que ya hay (M._in.supa). Mirar no escribe nada.
-  const AJ = { av: undefined, ver: null };   // av: cuántos avisos encendidos (undefined leyendo; null: no se pudo leer); ver: lo que dijo «Buscar versión nueva»
+  // leido: la lectura de los avisos de esta visita (undefined leyendo, false si se rompió: sin dato, nunca «Apagados»); ver: lo que
+  // dijo «Buscar versión nueva»; visita y n: cada visita y cada búsqueda (lo que llega de una anterior ya no se pinta ni recarga)
+  const AJ = { leido: undefined, ver: null, visita: 0, n: 0, saliendo: false };
+  function ajEntrar() { AJ.leido = undefined; AJ.ver = null; AJ.visita++; AJ.n++; }   // before its first drawing: nothing of the last visit is seen
+  // lo que «Ajustes» cambia en su sitio lo apunta también en lo dibujado: el siguiente repintado no rehace la página (revisión, 9)
+  const ajULT = () => { if (RUTA.p === 'ajustes' && ULT_P === 'ajustes') ULT = C.pantAjustes(); };
+  const ajAvTxt = () => AJ.leido ? (avEncendidos() ? plural(avEncendidos(), 'encendido', 'encendidos') : 'Apagados') : '';
   async function leerAjustes() {
-    AJ.av = undefined; AJ.ver = null;
-    if (!hayAv()) return;
-    try { await M.avisos.leer(); AJ.av = M.avisos.TIPOS.filter(k => avTipoVer(k).on).length + AV_AUTOS.reduce((n, [, l]) => n + l.filter(([k]) => avAutoVer(k).on).length, 0); }   // lo que mira «Todo empieza apagado»
-    catch (e) { AJ.av = null; }   // a failed read is not «Apagados»
+    const yo = AJ.visita; if (!hayAv()) return;
+    let ok = true; try { await M.avisos.leer(); } catch (e) { ok = false; }
+    if (yo !== AJ.visita) return;
+    AJ.leido = ok;   // painted in its place, also if another drawing came first (revisión, 3)
+    raiz.querySelectorAll('[data-aj="avisos"] .mv-aj-val').forEach(v => { v.textContent = ajAvTxt(); }); ajULT();
   }
   const ajTema = () => ({ claro: 'Claro', oscuro: 'Oscuro' }[temaElegido()] || 'Como el iPhone');
-  function pintarTema() { raiz.querySelectorAll('[data-aj="tema"] .mv-aj-val').forEach(v => { v.textContent = ajTema(); }); }   // with the sheet open (D-520)
+  function pintarTema() { raiz.querySelectorAll('[data-aj="tema"] .mv-aj-val').forEach(v => { v.textContent = ajTema(); }); ajULT(); }   // with the sheet open (D-520)
   const ajCuenta = () => { try { const c = X().supa && X().supa(), u = c && c.usuario(); return u && u.email ? u : null; } catch (e) { return null; } };
   // a row: its name on the left (and a note under it), its value on the right; act: what a tap does (none: it only says)
   const ajFila = (k, t, val, o = {}) => {
     const tag = o.act ? 'button' : 'div';
-    return `<${tag}${o.act ? ` type="button" ${o.act}` : ''} class="campo mv-aj-f${o.cls ? ' ' + o.cls : ''}" data-aj="${k}"><span class="v${o.nota != null ? ' dos' : ''}"><span class="mv-aj-t">${esc(t)}</span>${o.nota != null ? `<span class="por" aria-live="polite"${o.nota ? '' : ' hidden'}>${esc(o.nota)}</span>` : ''}</span><span class="mv-aj-val">${esc(val || '')}</span>${o.act && !o.sinChev ? `<span class="chev">${ic('der')}</span>` : ''}</${tag}>`;
+    return `<${tag}${o.act ? ` type="button" ${o.act}` : ''} class="campo mv-aj-f${o.cls ? ' ' + o.cls : ''}" data-aj="${k}"><span class="v${o.nota != null ? ' dos' : ''}"><span class="mv-aj-t">${esc(t)}</span>${o.nota != null ? `<span class="por" aria-live="polite">${esc(o.nota)}</span>` : ''}</span><span class="mv-aj-val">${esc(val || '')}</span>${o.act && !o.sinChev ? `<span class="chev">${ic('der')}</span>` : ''}</${tag}>`;
   };
   // «Sincronización»: only with something to say, from the same function as the notice above; painted in its place after each
   // drawing and with the notice, never by drawing the page again (its focus stays where it was)
@@ -3818,7 +3828,9 @@
     raiz.querySelectorAll('[data-aj-slot]').forEach(x => {
       const c = chipDe(), sig = c ? c.a + '|' + ajSyncTxt(c) : ''; if (x.dataset.sig === sig) return;
       const foco = x === D.activeElement, t = D.createElement('template'); t.innerHTML = ajSyncHTML(); const n = t.content.firstChild; x.replaceWith(n);
-      if (foco && n.tagName === 'BUTTON') n.focus({ preventScroll: true });
+      const aqui = n.tagName === 'BUTTON' ? n : raiz.querySelector('#contenido h1');
+      if (foco && aqui) aqui.focus({ preventScroll: true });
+      capas.querySelectorAll('.hoja').forEach(h => { if (h._antes === x) h._antes = aqui; });
     });
   }
   // «Buscar versión nueva» (D-521): never a blind reload. It reads movil.html without cache and its mesa.js ?v=; the same as this
@@ -3827,7 +3839,7 @@
   const AJ_VER = { mirando: 'Mirando…', ultima: 'Tienes la última.', sinred: 'Sin conexión: no se pudo mirar.', fallo: 'No se pudo mirar: inténtalo otra vez.', recargando: 'Recargando…' };
   function ajBuscarDe() {
     const q = sinSubirN();
-    if (AJ.ver === 'nueva' && q) return { t: 'Recargar', nota: `Hay una versión nueva. ${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.` };
+    if (AJ.ver === 'nueva') return { t: 'Recargar', nota: 'Hay una versión nueva.' + (q ? ` ${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.` : '') };
     return { t: 'Buscar versión nueva', nota: AJ_VER[AJ.ver] || '' };
   }
   const ajBuscar = () => { const b = ajBuscarDe(); return ajFila('buscar', b.t, '', { act: 'data-a="ajbuscar"', nota: b.nota, cls: 'mv-aj-acc', sinChev: true }); };
@@ -3835,40 +3847,60 @@
     const f = raiz.querySelector('[data-aj="buscar"]'); if (!f) return;
     const b = ajBuscarDe(), t = f.querySelector('.mv-aj-t'), n = f.querySelector('.por');
     if (t.textContent !== b.t) t.textContent = b.t;
-    n.textContent = b.nota; n.hidden = !b.nota; f.querySelector('.v').classList.add('dos');
+    if (n.textContent !== b.nota) n.textContent = b.nota;
+    f.setAttribute('aria-busy', AJ.ver === 'mirando' || AJ.ver === 'recargando' ? 'true' : 'false'); ajULT();
   }
   C.recargar = () => { try { location.reload(); } catch (e) { /* */ } };   // its own name: the battery watches it
-  async function ajRecargar() { AJ.ver = 'recargando'; ajBuscarPintar(); if (RUN) await RUN.catch(() => null); C.recargar(); }
+  C.ajTope = 10000;   // how long «Buscar versión nueva» waits for movil.html (the battery shortens it)
+  // only on «Ajustes», in the same visit and with nothing in use (a sheet, a field); after a save in course: if it left something
+  // not uploaded, it says so first, unless the tap was «Recargar», once it said it
+  async function ajRecargar(dicho) {
+    const yo = ++AJ.n; AJ.ver = 'recargando'; ajBuscarPintar();
+    if (RUN) await RUN.catch(() => null);
+    if (yo !== AJ.n || RUTA.p !== 'ajustes') return;
+    const a = D.activeElement, ocupado = !!capas.querySelector('.hoja.on') || !!(a && raiz.contains(a) && esCampo(a));   // a sheet open or a field in use
+    if (ocupado || (!dicho && sinSubirN())) { AJ.ver = 'nueva'; return ajBuscarPintar(); }
+    C.recargar();
+  }
   C.ajbuscar = async () => {
-    if (AJ.ver === 'mirando') return;
-    if (AJ.ver === 'nueva' && sinSubirN()) return ajRecargar();   // the second tap, once it said what stays
+    if (AJ.ver === 'mirando' || AJ.ver === 'recargando') return;
+    if (AJ.ver === 'nueva') return ajRecargar(true);   // the second tap, once it said a new one is there (and what stays)
     if (sinRed()) { AJ.ver = 'sinred'; return ajBuscarPintar(); }
-    AJ.ver = 'mirando'; ajBuscarPintar();
-    let v = null;
-    try { const r = await W.fetch('movil.html', { cache: 'no-store' }); const m = r.ok && /mesa\.js\?v=([\d.]+)/.exec(await r.text()); v = m ? m[1] : null; } catch (e) { v = null; }
+    const yo = ++AJ.n; AJ.ver = 'mirando'; ajBuscarPintar();
+    let v = null; const ac = W.AbortController ? new W.AbortController() : null, tope = ac ? W.setTimeout(() => ac.abort(), C.ajTope) : 0;   // never «Mirando…» for ever (LaLiga)
+    try { const r = await W.fetch('movil.html', ac ? { cache: 'no-store', signal: ac.signal } : { cache: 'no-store' }); const m = r.ok && /mesa\.js\?v=([\d.]+)/.exec(await r.text()); v = m ? m[1] : null; } catch (e) { v = null; } finally { if (tope) W.clearTimeout(tope); }
+    if (yo !== AJ.n || RUTA.p !== 'ajustes') return;   // it left the page, or came back: what it found is no longer asked (revisión, 1)
     if (!v) { AJ.ver = sinRed() ? 'sinred' : 'fallo'; return ajBuscarPintar(); }
     if (v === M.version) { AJ.ver = 'ultima'; return ajBuscarPintar(); }
     AJ.ver = 'nueva';
     if (sinSubirN()) return ajBuscarPintar();
-    return ajRecargar();
+    return ajRecargar(false);
   };
   // «Cerrar sesión» (D-521): asks first and uses the way out that already exists (M.entrada.salir): it closes this iPhone's
   // session and forgets its saved entry; the Mesa's copy and the queue stay (with something not uploaded, the question says so)
   C.ajsalir = () => {
+    if (AJ.saliendo) return;
+    if (sinRed()) {
+      const h0 = hoja(`<h2 class="mv-conf-t">Sin conexión</h2><p class="ex mv-conf-x">Para cerrar la sesión hace falta red: así se cierra también en el servidor.</p><div class="botones mv-conf"><button type="button" class="btn sua" data-a2="no">Entendido</button></div>`, { etiqueta: 'Sin conexión' });
+      h0.addEventListener('click', e => { if (e.target.closest('[data-a2]') && h0.isConnected) cerrarHojas(); });
+      return;
+    }
     const q = sinSubirN();
     const h = hoja(`<h2 class="mv-conf-t">¿Cerrar sesión en este iPhone?</h2>${q ? `<p class="ex mv-conf-x">${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.</p>` : ''}<div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Cerrar sesión</button><button type="button" class="btn sua" data-a2="no">Ahora no</button></div>`, { etiqueta: '¿Cerrar sesión en este iPhone?' });
     h.addEventListener('click', e => {
       const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
       if (b.dataset.a2 === 'no') return cerrarHojas();
       cerrarHojas(true);
-      if (M.entrada && M.entrada.salir) M.entrada.salir();
+      AJ.saliendo = true;
+      const f = raiz.querySelector('[data-aj="salir"]'); if (f) { f.disabled = true; f.setAttribute('aria-busy', 'true'); f.querySelector('.mv-aj-t').textContent = 'Cerrando sesión…'; }
+      (async () => { try { if (RUN) await RUN.catch(() => null); if (M.entrada && M.entrada.salir) await M.entrada.salir(); } catch (e) { /* the entry screen says it */ } finally { AJ.saliendo = false; } })();
     });
   };
   C.pantAjustes = () => {
     const lista = h => `<div class="lista mv-aj-l">${h}</div>`, u = ajCuenta();
-    let html = top({ atras: 'Hoy', destino: 'hoy', sinChip: true }) + `<main class="main sin-tabs mv-aj" id="contenido"><div class="titulo"><h1 tabindex="-1">Ajustes</h1><p>Solo en este iPhone, salvo los avisos</p></div>`;
+    let html = top({ atras: 'Hoy', destino: 'hoy', sinChip: true }) + `<main class="main sin-tabs mv-aj" id="contenido"><div class="titulo"><h1 tabindex="-1" data-aj="titulo">Ajustes</h1><p>Solo en este iPhone, salvo los avisos</p></div>`;
     html += lista(ajFila('tema', 'Apariencia', ajTema(), { act: 'data-a="tema" aria-haspopup="dialog"' })
-      + (hayAv() ? ajFila('avisos', 'Avisos', AJ.av == null ? '' : AJ.av ? plural(AJ.av, 'encendido', 'encendidos') : 'Apagados', { act: 'data-ir="avisos"' }) : ''));
+      + (hayAv() ? ajFila('avisos', 'Avisos', ajAvTxt(), { act: 'data-ir="avisos"' }) : ''));
     html += lista('<span data-aj-slot data-sig="" hidden></span>' + ajFila('version', 'Versión', 'Mesa ' + M.version) + ajBuscar());
     if (u) html += lista(ajFila('cuenta', 'Cuenta', u.email) + `<button type="button" class="campo mv-aj-f mv-aj-salir" data-a="ajsalir" data-aj="salir"><span class="v"><span class="mv-aj-t">Cerrar sesión</span></span></button>`);
     return html + '</main>';

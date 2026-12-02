@@ -256,7 +256,8 @@
   function planosHTML(a, r) {
     const vc = S.vista, P0 = a.pestanas && a.pestanas.length ? a.pestanas : [{ id: 'p0', nombre: 'Planos', items: [] }];
     const P_ = vc && P0.some(p => (p.items || []).length) ? P0.filter(p => (p.items || []).length) : P0;   // what the client sees: a tab without elements doesn't show (D-228)
-    let act = S.tab[a.id]; if (!P_.some(p => p.id === act)) { act = P_[0].id; if (!vc) S.tab[a.id] = act; }
+    // opened (a sheet's visit starts, D-206): the first tab with something in it, else the first (D-517); then it stays where it is left
+    let act = S.tab[a.id]; if (!P_.some(p => p.id === act)) { act = (P_.find(p => (p.items || []).length) || P_[0]).id; if (!vc) S.tab[a.id] = act; }
     const pt = P_.find(p => p.id === act), sing = n => /^planos$/i.test(n) ? 'Plano' : /^v[ií]deos$/i.test(n) ? 'Vídeo' : n;
     const tabs = `<span class="pp-pl-tabs" role="tablist" aria-label="${P.esc(a.nombre || 'Planos')}">${P_.map(p => { const n = (p.items || []).length, h = (p.items || []).filter(i => i.hecho).length, c = `tab:${a.id}:${p.id}`;
       if (P.CARD.ed && S.campo === c) return `<span class="pp-pl-tab on"><span class="pp-pl-tn" data-campo="${P.esc(c)}">${P.esc(p.nombre)}</span></span>`;   // being renamed

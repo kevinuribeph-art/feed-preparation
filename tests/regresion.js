@@ -34110,6 +34110,39 @@
     });
   });
 
+  const jaSes = async (txt, items) => {      // a video session: items = [n of Planos, n of Vídeos]
+    const r = await M.sesiones._test.crear({ txt, clase: 'video' });
+    await M.personal._p.cambiar(r.id, x => { seAp(x, 'planos').pestanas.forEach((p, k) => { p.items = Array.from({ length: items[k] || 0 }, (_, i) => ({ id: `${p.id}-i${i}`, titulo: `${p.nombre} ${i + 1}`, texto: '', fotos: [], enlaces: [] })); }); return x; });
+    return (await M.personal.tareas()).find(k => k.id === r.id);
+  };
+  const jaTab = () => { const t = seHoja() && seHoja().querySelector('.pp-pl-tab.on'); return t && t.querySelector('.pp-pl-tn').textContent; };
+  prueba('JA3', 'La hoja de una sesión abre «Planos» en la primera pestaña con algo (sin ninguna, la primera); mientras se trabaja no salta sola; reabrir la misma sigue donde se dejó (D-206) y otra sesión vuelve a empezar (D-517)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta(); await seListo();
+      const a = await jaSes('Solo vídeos', [0, 2]), b = await jaSes('Nada aún', [0, 0]), c = await jaSes('Los dos', [1, 3]);
+      await seAbrir(a.id); await espera(150);
+      igual(jaTab(), 'Vídeos', 'abre en una pestaña vacía');
+      // working in it: a shot written in «Planos», the last video gone: the tab stays
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[0].items = [{ id: 'jn', titulo: 'Nuevo', texto: '', fotos: [], enlaces: [] }]; return x; }); await espera(150);
+      igual(jaTab(), 'Vídeos', 'salta al apuntar en otra');
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[1].items = []; return x; }); await espera(150);
+      igual(jaTab(), 'Vídeos', 'salta al quitar el último de la abierta');
+      // the tab chosen by hand stays on reopening the same session
+      seQ('.pp-pl-tab:not(.on)').click(); await espera(120); igual(jaTab(), 'Planos', 'no cambia de pestaña con un clic');
+      ppTecla('Escape'); await espera(250); await seAbrir(a.id); await espera(150);
+      igual(jaTab(), 'Planos', 'reabrir la misma no sigue donde se dejó');
+      ppTecla('Escape'); await espera(250);
+      await seAbrir(b.id); await espera(150); igual(jaTab(), 'Planos', 'sin nada, no abre en la primera');
+      ppTecla('Escape'); await espera(250);
+      await seAbrir(c.id); await espera(150); igual(jaTab(), 'Planos', 'con las dos, no abre en la primera');
+      ppTecla('Escape'); await espera(250);
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[0].items = []; seAp(x, 'planos').pestanas[1].items = [{ id: 'jv', titulo: 'Uno', texto: '', fotos: [], enlaces: [] }]; return x; });
+      await seAbrir(a.id); await espera(150); igual(jaTab(), 'Vídeos', 'otra sesión antes: no vuelve a empezar');
+      ppTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); await sinTareas(); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

@@ -172,9 +172,11 @@
   }
   function filaHTML(r, h) {
     const s = estK(r, h), id = esc(r.id), nom = C().nombre(r, h), quien = esc(nom), abierta = UI.det === r.id;
+    // one the Mesa created alone (D-533) in a client with real invoices: it says so until it has its number or its PDF
+    const falta = !r.pdf && !r.factura && C().esSola && C().esSola(r) && (r.iva != null ? r.iva : (C().ivaCliente ? C().ivaCliente(r.cliente) : 21)) !== 0;   // its own IVA (an agreement «sin IVA» in a client with it: no, revisión)
     const pdf = r.pdf
       ? `<span class="co-pdf"><button type="button" class="co-pn" data-co="ver-pdf" title="Descargar el PDF">${IC.doc}<span>${esc(pdfNombre(r, h))}</span></button><button type="button" class="co-x" data-co="quitar" aria-label="Quitar el PDF de ${quien}" title="Quitar el PDF">${IC.x}</button></span>`
-      : `<button type="button" class="co-mini" data-co="subir" title="O suelta el PDF sobre la fila">${IC.subir}Subir PDF</button>`;
+      : `<button type="button" class="co-mini${falta ? ' co-falta' : ''}" data-co="subir" title="${falta ? 'La creó la Mesa sola: súbelo o suéltalo sobre la fila' : 'O suelta el PDF sobre la fila'}">${IC.subir}${falta ? 'Falta el PDF' : 'Subir PDF'}</button>`;
     const acc = s.k === 'cobrada' ? '' : `<button type="button" class="co-mini" data-co="cobrada" title="Cobrada hoy">${IC.ok}Cobrada</button>`;
     // a cobro without a month (of a session or free, D-377, D-525): its concept, written there, in as many lines as it takes (a
     // field that grows with its text, as a month's name breaks); a month's invoice, its name
@@ -336,14 +338,14 @@
     if (k === 'importe' && val != null && (sp || a0.importe == null) && C().ivaTotal) {   // D-374: what Kevin charges; its IVA, the agreement's (a new one, the client's)
       if (sp && sp.base === val) { pintarCuota(inp, cid, aid); return; }
       const iva = sp ? sp.iva : (C().ivaCliente ? C().ivaCliente(cid) : 21), cambio = { base: val, iva, importe: C().ivaTotal(val, iva) };
-      try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { ...a0, ...cambio }); } catch (e) { fallo(e); pintar(); }
+      try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { ...a0, ...cambio }, true); } catch (e) { fallo(e); pintar(); }
       return;
     }
     const texto = k === 'desde' || k === 'renegociar' || k === 'termina';
     if (texto ? (a0[k] || '') === val : (a0[k] ?? null) === val) { pintarCuota(inp, cid, aid); return; }
     try {
       if (a1) await C().acuCambiar(cid, a1.id, { [k]: val });
-      else { const a = { ...a0, [k]: val }, vacia = a.pago === 'mensual' && a.importe == null && a.dia == null && a.plazo == null && !a.desde && !a.meses && !a.renegociar && !a.termina && !a.adelanto; if (!vacia) await C().acuGuardar(cid, a); }
+      else { const a = { ...a0, [k]: val }, vacia = a.pago === 'mensual' && a.importe == null && a.dia == null && a.plazo == null && !a.desde && !a.meses && !a.renegociar && !a.termina && !a.adelanto; if (!vacia) await C().acuGuardar(cid, a, true); }
     } catch (e) { fallo(e); pintar(); }
   }
   // «Paquete» (D-307): a package of the catalog (a copy of what it includes and, paying each month, its price when the amount was
@@ -365,7 +367,7 @@
       const sp = a1 && C().ivaSep ? C().ivaSep(a1) : null, iva = sp ? sp.iva : (C().ivaCliente ? C().ivaCliente(cid) : 21), base = r2(p.precio * m);
       Object.assign(cambio, { base, iva, importe: C().ivaTotal(base, iva) }); if (p.permanencia) cambio.meses = p.permanencia;
     } else if (p && p.precio != null && (!a1 || a1.pago === 'mensual') && !(a1 && C().ivaSep && C().ivaSep(a1)) && (!a1 || a1.importe == null || (viejo && viejo.precio === a1.importe))) cambio.importe = p.precio;
-    try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { pago: 'mensual', ...cambio }); } catch (e) { fallo(e); pintar(); return; }
+    try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { pago: 'mensual', ...cambio }, true); } catch (e) { fallo(e); pintar(); return; }
     if (a1 && (a1.paquete || a1.importe != null)) toast(`${paquete.nombre}${cambio.importe != null && cambio.importe !== a1.importe ? `: el importe pasa a ${C().impTxt ? C().impTxt(cambio) : eur(cambio.importe)}` : ''}.`, { action: 'Deshacer', ms: UNDO, onAction: async () => { try { await C().acuDevolver(a1); } catch (e) { fallo(e); } } });   // what it had (its months, its lists), back
   }
   // «Volver a la tarifa» (D-375): its amount, its months or one of its lists as its package of the catalog says
@@ -516,9 +518,9 @@
   async function nueva(btn) {
     const cid = cliDe(btn), q = acuPor(cid, btn.dataset.acu); if (!q || !C().completo(q)) return;   // its agreement's (D-305)
     const m = btn.dataset.m, h = btn.dataset.h, id = C().nuevoId();   // its stretch (D-288)
-    const imp = +btn.dataset.i > 0 ? +btn.dataset.i : q.importe;   // a part of its stretch, in proportion (D-288)
-    const parte = C().parte ? C().parte(q, { de: m, hasta: h && h > m ? h : m }) : { importe: imp };   // with its IVA (D-374)
-    try { await C().guardar({ id, cliente: cid, periodo: m, ...(h && h > m ? { hasta: h } : {}), concepto: '', ...parte, factura: '', ...C().fechas(m, q), cobrada: '', pdf: '' }); } catch (e) { fallo(e); return; }
+    // the same record the Mesa creates alone on its day (D-533): a part of its stretch in proportion (D-288), with its IVA (D-374),
+    // emitida its day and vence with its plazo
+    try { await C().guardar(C().deTramo(cid, q, m, h && h > m ? h : '', id)); } catch (e) { fallo(e); return; }
     enfocar(`tr.co-f[data-id="${id}"] [data-co="num"]`);
   }
   // «+ Cobro» of a sporadic client or of a monthly one (D-525): of one of its sessions without one, or of another concept (a free
@@ -852,7 +854,7 @@
 #mesa .co-fe{display:inline-flex;align-items:center;min-height:28px;max-width:132px;margin-left:-6px;padding:4px 6px;white-space:normal;text-align:left;line-height:1.3;border:0;border-radius:var(--r-sm);background:none;font:inherit;color:var(--mute);cursor:pointer;transition:background var(--d1) ease-out,color var(--d1) ease-out,transform var(--d1) ease-out}
 #mesa .co-fe:hover,#mesa .co-fe[aria-expanded="true"]{background:var(--co-hov,var(--bg-2));color:var(--ink)}
 #mesa .co-mini{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--panel-2);font:inherit;font-size:12.5px;color:var(--ink-2);white-space:nowrap;cursor:pointer;transition:background var(--d1) ease-out,border-color var(--d1) ease-out,color var(--d1) ease-out,transform var(--d1) ease-out}
-#mesa .co-mini:hover{background:var(--co-hov,var(--bg-2));color:var(--ink)}#mesa .co-mini svg{width:14px;height:14px}
+#mesa .co-mini:hover{background:var(--co-hov,var(--bg-2));color:var(--ink)}#mesa .co-mini.co-falta{color:var(--acc-ink);border-color:color-mix(in srgb,var(--acc) 45%,var(--line-strong))}#mesa .co-mini svg{width:14px;height:14px}
 #mesa .co-pdf{display:inline-grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;width:152px;max-width:100%;margin-left:-4px}
 #mesa .co-pn{display:inline-flex;align-items:center;gap:5px;min-width:0;justify-self:start;max-width:100%;height:28px;padding:0 4px;margin-left:0;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:12.5px;color:var(--ink-2);cursor:pointer}
 #mesa .co-pn span{overflow:hidden;text-overflow:ellipsis}#mesa .co-pn svg{color:var(--mute)}#mesa .co-pn:hover{background:var(--co-hov,var(--bg-2));color:var(--ink)}

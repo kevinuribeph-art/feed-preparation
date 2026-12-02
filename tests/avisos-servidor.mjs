@@ -554,6 +554,11 @@ async function main() {
   await marcar(); r = await tic(M(6)); l = al(await llegados(), 'ok');
   ok(l.length === 1 && l[0].titulo === 'Mañana 10:00 · Sesión movida', 'un aviso movido (su clave cambia con su hora): avisa otra vez a la hora nueva', titulos(l));
   ok(!al(await llegados(), 'b410').length, 'y ya no al aparato apagado por el 410');
+  // un acuerdo que renegociar (D-538): bajo «Cobros», con su clave «acu|<acuerdo>|<hora>», sin importes, a «Clientes»; el servidor
+  // lo acepta sin tocarlo (solo mira su forma) y lo manda como cualquier otro
+  await poner(lista({ avisos: [{ k: `acu|ac-${RUN}|${M(40)}`, t: M(40), tipo: 'cob', titulo: 'Su semestre se cumple en 7 días (31 may)', cuerpo: 'Bruma Café', abrir: 'clientes' }] }));
+  await marcar(); r = await tic(M(41)); l = al(await llegados(), 'ok');
+  ok(l.length === 1 && l[0].titulo === 'Su semestre se cumple en 7 días (31 may)' && l[0].aviso.notification.body === 'Bruma Café' && l[0].aviso.notification.navigate === `${BASE}#clientes`, 'el aviso de un acuerdo (D-538), con su forma de la Mesa', titulos(l));
   await poner(lista({ avisos: [1, 2, 3, 4].map(i => av('g' + i, M(10 + i), `Aviso ${i}`)) }));
   await marcar(); r = await tic(M(15)); l = al(await llegados(), 'ok');
   ok(l.length === 1 && l[0].titulo === '4 avisos' && l[0].aviso.notification.navigate === `${BASE}#hoy` && /Aviso 1 · Aviso 2 · Aviso 3 · Aviso 4/.test(l[0].aviso.notification.body), 'cuatro en la misma pasada: uno, «4 avisos», con sus títulos y a #hoy', JSON.stringify(l.map(x => x.aviso)));

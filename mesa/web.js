@@ -25,7 +25,7 @@
     const c = I() && I().supa ? I().supa() : null;
     if (c !== SB) {
       SB = c;
-      if (SB) SB.alCambiar(() => { if (SB !== c) return; st.dueno = null; olvidar(); conv.clear(); RESP.clear(); HECHAS.clear(); if (MOVIL) return; if (I() && I().render) I().render(); pedirRepaso(); });   // on the iPhone a session that changes only empties what was read
+      if (SB) SB.alCambiar(() => { if (SB !== c) return; st.dueno = null; olvidar(); SOLAS.clear(); SOLA_MAL.clear(); conv.clear(); RESP.clear(); HECHAS.clear(); if (MOVIL) return; if (I() && I().render) I().render(); pedirRepaso(); });   // on the iPhone a session that changes only empties what was read
     }
     return SB;
   }
@@ -156,7 +156,9 @@
     }
     if (X.cob && X.cob.leer) await X.cob.leer();
     if (X.cob && X.cob.mal && X.cob.mal()) return { error: 'no se pudieron leer las facturas o los acuerdos: recarga la página' };   // nunca «sin acuerdo» por una lectura fallida (lección 94)
-    const cob = X.cob, H = X.hoy(), vivos = cob ? cob.vivos(cli) : [];
+    // ctx.hoy, ctx.sin: its card as it was on the day of a send, without the invoices the Mesa made alone its web doesn't have
+    // yet (D-534); its payments, as today
+    const cob = X.cob, H = X.hoy(), Hc = ctx.hoy || H, sin = ctx.sin || null, vivos = cob ? cob.vivos(cli).filter(r => !(sin && sin.has(r.id))) : [];
     // solo lo que enseña «Tus pagos»: pendientes, retrasados y cobrados; nunca un borrador sin emitir (D-237)
     const pagos = vivos.filter(r => +r.importe >= 0 && ['pendiente', 'retrasada', 'cobrada'].includes(cob.estado(r, H).k)).map(r => ({ cliente_id: cli, id: String(r.id).slice(0, 80), periodo: /^\d{4}-\d{2}$/.test(r.periodo || '') ? r.periodo : null,
       concepto: r.concepto ? String(r.concepto).slice(0, 120) : null, importe_cent: Math.round((+r.importe || 0) * 100), factura: r.factura ? String(r.factura).slice(0, 40) : null,
@@ -164,8 +166,8 @@
       hasta: /^\d{4}-\d{2}$/.test(r.periodo || '') && cob.hasta && cob.hasta(r) !== r.periodo ? cob.hasta(r) : null }));   // el tramo que cubre (D-297)
     // el acuerdo como lo ve el cliente (D-297): cada cuánto paga, cuánto en cada pago y el tramo que cubre hoy; la cuota, como
     // siempre, solo si paga cada mes (un portal viejo la lee «al mes»); la fecha de renegociar, nunca
-    const q = cob && !E ? cob.cuota(c, H.slice(0, 7)) : null, prox = cob && q ? cob.proxima(cli) : null, mensual = q && (q.pago || 'mensual') === 'mensual';   // the agreement of today (D-305)
-    const tr = q && cob.tramo ? cob.tramo(q, H.slice(0, 7)) : null, rg = q && cob.rango ? cob.rango(q, H.slice(0, 7)) : null;
+    const q = cob && !E ? cob.cuota(c, Hc.slice(0, 7)) : null, prox = cob && q ? cob.proxima(cli, Hc, sin) : null, mensual = q && (q.pago || 'mensual') === 'mensual';   // the agreement of today (D-305)
+    const tr = q && cob.tramo ? cob.tramo(q, Hc.slice(0, 7)) : null, rg = q && cob.rango ? cob.rango(q, Hc.slice(0, 7)) : null;
     const cliente = { id: cli, nombre: String(c.name || cli).slice(0, 80), handle: c.handle ? String(c.handle).replace(/^@/, '').slice(0, 40) : null,
       cuota_cent: mensual ? Math.round(q.importe * 100) : null, proxima_emision: prox && prox.emitida ? prox.emitida : null,
       servicio: X.servicio ? X.servicio(c) : 'redes', pago: q ? q.pago || 'mensual' : null, pago_cent: q ? Math.round(q.importe * 100) : null,
@@ -335,7 +337,8 @@
     const duenoDe = r => (Ls.find(e => mesesT(e.B).includes(r.mes)) || Ls[0]).B.key;
     // until a send of this version (its own print of the client's part), each board one row as before: what changed can't be told apart
     const enviados = Ls.filter(e => !nunca(e, serv, url)), todos = Ls.every(e => e.h), partes = !!(I().envHu && I().envHu(B.client, '@cli', url));
-    if (!B.contenido && partes && enviados.length && todos && !cliAlDia(Ls, url)) G.push({ key: '@cli', titulo: '', filas: [{ k: 'cli', html: '<li data-k="web|cli"><b>Su ficha, su plan o sus pagos</b> <span class="vque">· cambiaron desde el envío</span></li>' }] });
+    const sm = SOLA_MAL.get(B.client);   // the invoice the Mesa made alone that couldn't go by itself (D-534)
+    if (!B.contenido && partes && enviados.length && todos && !cliAlDia(Ls, url)) G.push({ key: '@cli', titulo: '', filas: [{ k: 'cli', html: `<li data-k="web|cli"><b>Su ficha, su plan o sus pagos</b> <span class="vque">· ${sm ? esc('no se pudo enviar sola su factura: ' + sm) : 'cambiaron desde el envío'}</span></li>` }] });
     for (const e of [Ls[0], ...Ls.slice(1).sort((a, b) => String(b.B.month).localeCompare(String(a.B.month)))]) {
       const T = e.B, titulo = T.contenido ? '' : X.rangeLabel(T.month, T.span || 1, false, T.cycleDay);
       if (nunca(e, serv, url)) {
@@ -347,7 +350,7 @@
       // a page without months, one row as before; a board, its months'
       const ext = e.h && (T.contenido ? !(mesAlDia(T, e.h, url) && cliAlDia([e], url)) : !mesAlDia(T, e.h, url));
       const qm = ext ? [...QUITA.values()].find(q => q.clis.includes(T.client) && (T.contenido || T.esporadico || mesesT(T).includes(q.mes))) : null;   // D-460
-      if (ext) F.push({ k: 'extra', html: `<li data-k="web|extra|${esc(T.key)}"><b>${T.esporadico ? 'Sus sesiones, tareas, notas o pagos' : T.contenido || !partes ? 'Sesiones, pagos o el porqué del mes' : 'Sesiones o el porqué del mes'}</b> <span class="vque">· ${qm ? esc(`no se pudo quitar «${qm.nombre}»: ${qm.porque}`) : 'cambiaron desde el envío'}</span></li>` });
+      if (ext) F.push({ k: 'extra', html: `<li data-k="web|extra|${esc(T.key)}"><b>${T.esporadico ? 'Sus sesiones, tareas, notas o pagos' : T.contenido || !partes ? 'Sesiones, pagos o el porqué del mes' : 'Sesiones o el porqué del mes'}</b> <span class="vque">· ${qm ? esc(`no se pudo quitar «${qm.nombre}»: ${qm.porque}`) : T.contenido && sm ? esc('no se pudo enviar sola su factura: ' + sm) : 'cambiaron desde el envío'}</span></li>` });
       if (F.length) G.push({ key: T.key, titulo, filas: F });
     }
     return [...G, ...aparte];   // the months never sent, at the end, apart
@@ -480,6 +483,67 @@
       }
     } catch (err) { /* its decisions couldn't be read: nothing goes by itself, it stays as a change to send */ }
     finally { autoVa = false; }
+  }
+
+  // ---------- La factura que la Mesa crea sola, a su web (D-534) ----------
+  // Made by the Mesa on its day (D-533), it goes by itself to its client's web if nothing else of its part (its card, its plan,
+  // its payments) was waiting to go: that part, worked out with the day of the last send (what changes by itself with the calendar:
+  // the stretch of today and the next issue) and without the ones the Mesa made its web doesn't have yet, gives the print that was
+  // sent. Then its card and the payment of those invoices go (no sweep of what's gone, no PDF, no months) and today's print is
+  // kept; else it stays to send, as any change. Nothing is remembered: with the portal's session, the server read first, decided
+  // again on the next opening. Never one already overdue, charged or with its PDF, a client never sent with its parts (4.70), on
+  // the iPhone, in pause, in «Vista cliente» or while sending; if it fails, the indicator says why (SOLA_MAL, in this tab).
+  const SOLAS = new Map(), SOLA_MAL = new Map();   // invoice id → when this tab looked at it (again 10 min later); client → why
+  let solasVa = null, solasT = 0;
+  const solasPedir = () => { if (MOVIL) return; clearTimeout(solasT); solasT = setTimeout(() => { solasWeb().catch(() => null); }, 400); };
+  function solasWeb(forzar) {                   // one at a time; a forced one waits for the one going and looks again
+    if (solasVa && !forzar) return solasVa;
+    const p = (solasVa || Promise.resolve()).catch(() => null).then(() => solasYa(forzar));
+    const yo = solasVa = p.finally(() => { if (solasVa === yo) solasVa = null; });
+    return yo;
+  }
+  const solaPend = (X, t) => X.cob.vivos().filter(r => X.cob.esSola(r) && !(SOLAS.get(r.id) > t - 600000));
+  async function solasYa(forzar) {
+    const X = I(), c = sb();
+    if (MOVIL || !X || !X.cob || !X.cob.esSola || !c || !c.usuario() || X.locked || st.enviando || X.root().classList.contains('client')) return [];
+    const t = Date.now();
+    await X.cob.leer(); if (X.cob.mal && X.cob.mal()) { X.cob.vivos().filter(r => X.cob.esSola(r)).forEach(r => SOLAS.set(r.id, t)); return []; }   // looked: again in 10 min, never every 3 s (revisión)
+    const cand = forzar ? X.cob.vivos().filter(r => X.cob.esSola(r)) : solaPend(X, t);
+    if (!cand.length) return [];
+    cand.forEach(r => SOLAS.set(r.id, t));   // looked at now, whatever happens (a server that doesn't answer: in 10 min, not every 3 s)
+    if (!(await esDueno(c))) return [];
+    const url = c._url, out = [];
+    const clis = [...new Set(cand.map(r => r.cliente))];
+    for (let i = 0; i < clis.length; i++) {
+      const cli = clis[i];
+      if (st.enviando || X.locked) { const resto = new Set(clis.slice(i)); cand.filter(r => resto.has(r.cliente)).forEach(r => SOLAS.delete(r.id)); break; }   // a send by hand meanwhile takes it; the ones not tried, at the next look (second round)
+      try { if (await solaCli(cli, X, c, url)) { out.push(cli); SOLA_MAL.delete(cli); } }
+      catch (e) { SOLA_MAL.set(cli, String((e && e.message) || e)); }
+      cand.filter(r => r.cliente === cli).forEach(r => SOLAS.set(r.id, t));
+    }
+    if (out.length || SOLA_MAL.size) { st.firma = ''; pedirRepaso(); }
+    return out;
+  }
+  async function solaCli(cli, X, c, url) {
+    const cob = X.cob, H = X.hoy(), rK = X.envHu ? X.envHu(cli, '@cli', url) : null;
+    if (!rK || !X.CL.some(x => x.id === cli)) return false;   // its parts never sent (its first send is by hand), or not a monthly client
+    const Ts = await tablerosDe(cli); if (!Ts.length) return false;
+    if (Ts.some(T => { const r = recComb(T, url); return r && r.at > rK.at; })) return false;   // sent after by a tab of before (4.69): it can't be told apart
+    const ya = new Set(((await c.leer(`pagos?cliente_id=eq.${encodeURIComponent(cli)}&select=id`)) || []).map(r => r && r.id));   // what its web has
+    const faltan = cob.vivos(cli).filter(r => cob.esSola(r) && !ya.has(String(r.id).slice(0, 80)));
+    if (!faltan.length) return false;
+    if (faltan.some(r => r.pdf || !r.vence || cob.estado(r, H).k !== 'pendiente')) return false;   // overdue, charged or with its PDF: by hand
+    const sin = new Set(faltan.map(r => r.id)), tareas = await X.idbAll('tareas');
+    const P0 = await paquete(Ts[0], { tareas, sinPubs: true, hoy: X.madDia(rK.at), sin }), P = await paquete(Ts[0], { tareas, sinPubs: true });
+    if (P0.error || P.error) throw new Error(P0.error || P.error);
+    if ((await huellas(P0)).cli !== rK.huella || P.problemas.length) return false;   // something else of its part changed: it stays to send
+    const ids = new Set(faltan.map(r => String(r.id).slice(0, 80))), pagos = P.pagos.filter(p => ids.has(p.id)).map(({ _pdf, ...p }) => ({ ...p, pdf: null }));
+    if (pagos.length !== faltan.length) return false;
+    const { _foto, ...cliente } = P.cliente;
+    await c.insertar('clientes', [cliente], { upsert: true, conflicto: 'id' });   // its card, without its photo (that one stays as it is)
+    await c.insertar('pagos', pagos, { upsert: true, conflicto: 'cliente_id,id' });
+    if (X.envHuPoner) await X.envHuPoner(cli, url, [['@cli', (await huellas(P)).cli]], new Date().toISOString()).catch(() => 0);   // what was sent stays sent if this browser can't write it
+    return true;
   }
 
   // ---------- El ojo (D-420) ----------
@@ -723,6 +787,7 @@
           cliHecho = true; hechos.push(e); if (e === Ls[0] || uno) res0 = r;
           const at = new Date().toISOString(), l = [[e.B.key, e.h.comb], ['@mes:' + e.B.key, e.h.mes], ['@cli', e.h.cli]];
           if (X.envHuPoner) await X.envHuPoner(cli, c._url, l, at).catch(() => 0);   // in 'enviados' (D-372, D-418); what was sent stays sent if this browser can't write it
+          SOLA_MAL.delete(cli);   // its part went by hand: why its invoice couldn't go by itself is old news (revisión)
         } catch (err) {
           if (uno || /^cambiaste de (tablero|cliente)/.test(String(err.message || err))) throw err;
           fallan.push([titulo(e.B), String(err.message || err)]);
@@ -1268,10 +1333,11 @@
     repasar: () => { olvidar(); return repaso(true); },
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
-    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA },
+    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL, sinDueno: () => { st.dueno = null; } },
     ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
     quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)
-    _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); clearTimeout(OJO.t); },
+    solas: forzar => { solasPedir(); return forzar ? solasWeb(true) : null; },   // the Mesa made an invoice alone (D-533): to its web if nothing else changed (D-534)
+    _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(tic); clearInterval(tic2); clearTimeout(repasoT); clearTimeout(OJO.t); clearTimeout(solasT); },
   };
   if (!document.documentElement.hasAttribute('data-movil')) listo().then(() => {   // the iPhone (D-267): no start of its own; it only reads and replies
     on(document, 'click', alClic, true);
@@ -1279,7 +1345,7 @@
     on(document, 'visibilitychange', () => { if (!document.hidden) { st.servidor = null; st.servMeses = ''; st.extraOk = false; st.firma = ''; TAB.clear(); pedirRepaso(); leerConversacion().catch(() => null); leerRespuestas().catch(() => null); } });
     I().estilo('mesa-web-css', ESTILO);
     // Cada 3 s con la pestaña a la vista: si el tablero cambió, se vuelve a contar (solo huellas, sin imágenes).
-    tic = setInterval(() => { if (!document.hidden && sb() && tablero()) repaso().catch(() => { /* st.error */ }); }, 3000);
+    tic = setInterval(() => { if (!document.hidden && sb() && tablero()) repaso().catch(() => { /* st.error */ }); if (!document.hidden && sb() && sb().usuario() && I().cob && I().cob.esSola && solaPend(I(), Date.now()).length) solasWeb().catch(() => null); }, 3000);   // an invoice the Mesa made alone, not looked at in this tab yet (D-534): also on the next opening
     tic2 = setInterval(() => { if (document.hidden || !sb()) return; const B0 = tablero(); if (B0 && B0.esporadico) leerSes(B0.client).catch(() => { /* el siguiente */ }); if (I().S) leerConversacion().catch(() => { /* el siguiente */ }); leerRespuestas().catch(() => { /* el siguiente */ }); }, 120000);
     I().renderBar(); pedirRepaso(); leerRespuestas().catch(() => null);
   }).catch(() => { (window.MESA_CARGA = window.MESA_CARGA || {}).web = 'fallo'; });

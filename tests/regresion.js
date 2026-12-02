@@ -36238,7 +36238,7 @@
     } finally { await vaFin(); }
   });
 
-  prueba('VA6', 'El estado en la cabecera (D-544): hermano de .nubest sin tocarlo; el ojo, «Mirando · en uso en otra ventana», con su dispositivo o solo «Mirando»; «Usar aquí» con la forma de «Revisar»; estrecho, el ojo y el botón; la nube solo calla cuando dice que todo va bien y «Guardado» no sale; nada en «Vista cliente»; el aviso no se apila', async () => {
+  prueba('VA6', 'El estado en la cabecera (D-544): hermano de .nubest sin tocarlo; el ojo, «Mirando · en uso en otra ventana», con su dispositivo o solo «Mirando»; «Usar aquí» con la forma de «Revisar»; lo de detrás de «Mirando» cede antes que las pestañas; estrecho, el ojo y el botón; la nube solo calla cuando dice que todo va bien; el estado de guardar, como siempre (también «Cargando…»); la región viva, solo el texto; nada en «Vista cliente»; el aviso no se apila', async () => {
     await tablero([pub(1), pub(2)]);
     const fr = $('mesa'), w0 = fr.style.width;
     try {
@@ -36246,19 +36246,24 @@
       vaOn('otra ventana');
       const e = q('.appbar .vv-est'); ok(e, 'sin el estado');
       ok(e.previousElementSibling === nb && nb.outerHTML === nb0 && !nb.contains(e), 'no va justo detrás de .nubest o lo tocó');
-      igual(e.getAttribute('role'), 'status', 'su rol');
+      igual([e.getAttribute('role'), e.querySelector('.vv-txt').getAttribute('role')], [null, 'status'], 'la región viva no es solo el texto (el botón dentro)');
       igual([e.querySelector('.vv-txt').textContent, e.title], ['Mirando · en uso en otra ventana', 'Mirando · en uso en otra ventana'], 'su texto');
       const be = W.getComputedStyle(e, '::before'); ok(/url\(/.test(be.maskImage || be.webkitMaskImage || '') && be.width === '14px', 'sin el ojo');
-      const b = e.querySelector('button.vv-usar'); ok(b && b.type === 'button' && b.textContent === 'Usar aquí' && b.matches('.mchip.rvbtn'), 'el botón');
-      const rv = q('.bar [data-act="revisar"]'); if (rv) { const a = W.getComputedStyle(b), c = W.getComputedStyle(rv); igual([a.borderRadius, a.fontWeight, a.borderTopWidth], [c.borderRadius, c.fontWeight, c.borderTopWidth], 'no tiene la forma de «Revisar»'); }
+      const b = e.querySelector('button.vv-usar'); ok(b && b.type === 'button' && b.textContent === 'Usar aquí' && b.matches('.mchip') && !b.matches('.rvbtn') && !!b.title, 'el botón (sin la clase de «Revisar», con su título)');
+      const rv = q('.bar [data-act="revisar"]'); ok(rv, 'sin «Revisar» para comparar'); { const a = W.getComputedStyle(b), c = W.getComputedStyle(rv); igual([a.borderRadius, a.fontWeight, a.borderTopWidth, a.borderTopColor, a.color, a.fontSize, a.height], [c.borderRadius, c.fontWeight, c.borderTopWidth, c.borderTopColor, c.color, c.fontSize, c.height], 'no tiene la forma de «Revisar»'); }
       { const pr = D.createElement('span'); pr.style.color = 'var(--ink-2)'; q('.appbar').append(pr); const c = W.getComputedStyle(pr).color; pr.remove(); igual(W.getComputedStyle(e).color, c, 'su color (el de las capturas)'); }
       vaOn('Mac de prueba · Safari'); igual(q('.appbar .vv-est .vv-txt').textContent, 'Mirando · en uso en Mac de prueba · Safari', 'con su dispositivo'); ok(qa('.appbar .vv-est').length === 1, 'dos estados');
       vaOn(''); igual(q('.appbar .vv-est .vv-txt').textContent, 'Mirando', 'sin nadie');
-      vaOn('Un nombre de dispositivo larguísimo que no cabe · Chrome'); const t = q('.appbar .vv-est .vv-txt');
+      vaOn('Un nombre de dispositivo larguísimo que no cabe en ningún sitio de la cabecera · Chrome'); const t = q('.appbar .vv-est .vv-q');
       ok(t.scrollWidth > t.clientWidth && W.getComputedStyle(t).textOverflow === 'ellipsis' && q('.appbar').scrollWidth <= q('.appbar').clientWidth + 1, 'un nombre largo no se corta con puntos o rompe la cabecera');
-      // estrecho: el ojo y el botón; el texto, para lectores de pantalla y en su title
-      fr.style.width = '1000px'; W.dispatchEvent(new W.Event('resize')); await espera(120);
-      ok(W.getComputedStyle(q('.appbar .vv-est .vv-q')).position === 'absolute' && W.getComputedStyle(q('.appbar .vv-est .vv-t')).position !== 'absolute', 'a 1000 px, «Mirando» sin lo de detrás');
+      ok(q('.appbar .vv-est .vv-t').scrollWidth <= q('.appbar .vv-est .vv-t').clientWidth + 1 && q('.appbar .vv-est .vv-t').getBoundingClientRect().width > 20, '«Mirando» se corta');
+      // lo de detrás de «Mirando» cede antes que las pestañas; estrecho, el ojo y el botón (el texto, para lectores de pantalla y en su title)
+      vaOn('Mac de prueba · Safari'); fr.style.width = '1000px'; W.dispatchEvent(new W.Event('resize')); await espera(120);
+      { const tb = q('.appbar .tabs'), vq = q('.appbar .vv-est .vv-q'); ok(tb.scrollWidth <= tb.clientWidth + 1 || vq.getBoundingClientRect().width < 1, 'a 1000 px, las pestañas se desplazan sin que antes ceda lo de detrás de «Mirando»'); }
+      { const tb = q('.appbar .tabs'); const extra = []; for (let i = 0; i < 8; i++) { const x = D.createElement('button'); x.className = 'tab'; x.textContent = 'Cliente inventado ' + i; tb.append(x); extra.push(x); } await espera(60);
+        const vq = q('.appbar .vv-est .vv-q'), vt = q('.appbar .vv-est .vv-t');
+        ok(vq.getBoundingClientRect().width < 1 && vt.getBoundingClientRect().width > 20 && vaVisible(q('.appbar .vv-usar')) && q('.appbar').scrollWidth <= q('.appbar').clientWidth + 1, 'con muchas pestañas no queda «Mirando» y el botón, o la cabecera se sale');
+        extra.forEach(x => x.remove()); }
       fr.style.width = '720px'; W.dispatchEvent(new W.Event('resize')); await espera(120);
       ok(W.getComputedStyle(q('.appbar .vv-est .vv-txt')).position === 'absolute' && q('.appbar .vv-est .vv-txt').textContent && vaVisible(q('.appbar .vv-usar')), 'a 720 px, el ojo y «Usar aquí»');
       fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); await espera(80);
@@ -36270,8 +36275,8 @@
         M.nube._estado(x); ok(W.getComputedStyle(nb).display !== 'none' && nb.textContent.startsWith(txt), 'se ocultó «' + nb.textContent + '»');
       }
       M._test.soloMira(false); M.nube._estado({ fase: 'guardado' }); ok(W.getComputedStyle(nb).display !== 'none', 'apagado, «En la nube» no se ve'); vaOn();
-      // «Guardado» no sale mientras se mira; «No se pudo guardar», sí
-      const sv = q('.appbar .save'); sv.textContent = 'Guardado'; igual(W.getComputedStyle(sv).display, 'none', '«Guardado» a la vista'); sv.classList.add('err'); ok(W.getComputedStyle(sv).display !== 'none', 'el error de guardar oculto'); sv.classList.remove('err'); sv.textContent = '';
+      // el estado de guardar sigue como siempre (quien navega ve «Cargando…»; si algo guardara, se vería)
+      const sv = q('.appbar .save'); for (const m of ['Cargando…', 'Guardado']) { sv.textContent = m; ok(W.getComputedStyle(sv).display !== 'none', '«' + m + '» oculto mientras se mira'); } sv.textContent = '';
       // «Vista cliente»: ni el estado ni el aviso de la nube; al salir, vuelve
       await vistaCliente(true); igual(W.getComputedStyle(q('.appbar .vv-est')).display, 'none', 'en «Vista cliente»'); await vistaCliente(false); ok(W.getComputedStyle(q('.appbar .vv-est')).display !== 'none', 'al salir de «Vista cliente» no vuelve');
       // el aviso no se apila y, sin nadie, dice solo que mira
@@ -36345,6 +36350,118 @@
     igual((ct.match(/'ok'/g) || []).length, 1, 'más de un «ok» en chipTexto');
     ok(/case 'guardado': return \[e\.cola \|\| nf \? 'sube' : 'ok', nf \? .* : 'En la nube'/.test(ct), '«ok» no es «En la nube» sin nada pendiente');
     ok(/ESTADO\.sinSubir && X\(\)\.NUBE\.activa \? 'aviso'/.test(nu), 'lo que quedó sin subir no pasa a «aviso»');
+  });
+
+  prueba('VA9', 'Lo que encontró la revisión en frío del lote 1 (D-542, D-543): con el modo encendido, pulsar o arrastrar la foto grande y el doble clic en «Zoom» (también a su lado) no guardan; la tarjeta no se pone a escribir (clic en los detalles, doble clic, Intro); un campo redibujado vuelve a quedar en solo lectura (también con una tecla muerta) y al apagar solo se devuelve lo nuestro; un archivo encima no marca «suelta aquí»; las flechas recorren un menú y mueven el cursor por palabras; un texto que escribe al pulsarlo se deja seleccionar; ⌘D fuera de una historia no se frena; si la guarda falla, frena', async () => {
+    const E = await vaEscena();
+    try {
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r1"]'), 4000, 'el tablero');
+      vaClic(q('.feed .cell[data-slot="r1"]')); const st = await hasta(() => q('.detail:not([hidden]) .stage[data-slot]'), 3000, 'la foto grande'); await espera(80);
+      vaOn(); vaSinAviso();
+      // la foto grande: un clic y un arrastre no reencuadran ni guardan
+      let n = await vaEscrituras(async () => {
+        vaClic(st); await espera(40);
+        const r = st.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, b = { bubbles: true, cancelable: true, composed: true, view: W, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+        st.dispatchEvent(new W.PointerEvent('pointerdown', { ...b, clientX: x, clientY: y }));
+        for (let i = 1; i <= 6; i++) W.dispatchEvent(new W.PointerEvent('pointermove', { ...b, clientX: x + i * 6, clientY: y }));
+        st.dispatchEvent(new W.PointerEvent('pointerup', { ...b, clientX: x + 36, clientY: y, buttons: 0 }));
+      });
+      vaNada(n, 'pulsar y arrastrar la foto grande'); ok(!st.classList.contains('panning'), 'la foto grande se quedó moviéndose'); ok(vaAviso(), 'la foto grande sin aviso');
+      // «Zoom»: su doble clic, y el que cae a su lado
+      vaSinAviso(); const zl = q('.detail:not([hidden]) .ptools .zoom'); ok(zl, 'sin «Zoom»');
+      n = await vaEscrituras(async () => {
+        vaDoble(zl); await espera(30);
+        const r = zl.getBoundingClientRect(), x = r.left + 4, y = r.top + r.height / 2, al = D.elementFromPoint(r.right + 12, y) || q('.detail:not([hidden]) .ptools');
+        zl.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, view: W, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+        al.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, view: W, clientX: x + 14, clientY: y, detail: 2 }));
+      });
+      vaNada(n, 'el doble clic de «Zoom»'); ok(vaAviso(), '«Zoom» sin aviso');
+      // ⌘D con la ventana de una publicación (no es una historia): es del navegador
+      ok(!vaTecla('d', { meta: true }).defaultPrevented, '⌘D frenado fuera de una historia');
+      // un campo redibujado en su sitio (morfar le devuelve sus atributos): vuelve a quedar en solo lectura, también con una tecla muerta
+      const ta = q('.detail:not([hidden]) textarea.note'); ta.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(ta.readOnly, 'el contexto no quedó en solo lectura');
+      ta.removeAttribute('readonly'); ta.removeAttribute('data-vv-ro'); ok(!ta.readOnly, 'no se quitó');
+      vaTecla('Dead', { en: ta, code: 'Quote' }); ok(ta.readOnly, 'tras redibujarse, una tecla muerta lo encuentra escribible');
+      // al apagar solo se devuelve lo que puso la guarda: uno que se quedó en solo lectura por su cuenta, sigue así
+      const tb = D.createElement('textarea'); q('.detail:not([hidden]) .card').append(tb); tb.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(tb.readOnly, 'el campo nuevo no quedó en solo lectura');
+      tb.removeAttribute('data-vv-ro');   // como si un redibujo lo hubiera dejado en solo lectura por su cuenta
+      vaOff(); ok(!ta.readOnly && !ta.hasAttribute('data-vv-ro'), 'al apagar el contexto no vuelve'); ok(tb.readOnly, 'al apagar se quitó un solo-lectura que no era suyo'); tb.remove(); vaOn();
+      M._in.closeDetail(); await espera(60);
+      // un archivo encima: dragenter y dragleave no llegan (la marca de «suelta aquí» no sale)
+      { const dt = new W.DataTransfer(); dt.items.add(new W.File(['x'], 'va.jpg', { type: 'image/jpeg' })); let llega = 0; const f = () => { llega++; };
+        D.addEventListener('dragenter', f, true); D.addEventListener('dragleave', f, true);
+        const de = new W.DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }), dl = new W.DragEvent('dragleave', { bubbles: true, cancelable: true, dataTransfer: dt });
+        q('.tray').dispatchEvent(de); q('.tray').dispatchEvent(dl); D.removeEventListener('dragenter', f, true); D.removeEventListener('dragleave', f, true);
+        igual(llega, 0, 'dragenter o dragleave de un archivo llegan a la Mesa'); ok(de.defaultPrevented, 'dragenter sin cancelar'); }
+      // un menú: las flechas van de entrada en entrada aunque la primera cambie
+      { const m = mcAbrir(); const it = [...m.querySelectorAll('[role="menuitem"]')]; ok(vaSM().clasificar(it[0]) === 'cambiar', 'la primera del menú del símbolo no es de cambiar'); it[0].focus();
+        const k = vaTecla('ArrowDown', { en: it[0] }); ok(!k.defaultPrevented || D.activeElement !== it[0], 'las flechas no recorren el menú'); ok(D.activeElement !== it[0], 'el foco no pasó a la siguiente entrada'); mcCerrar(); await espera(60); }
+      // la tarjeta de una tarea: no se pone a escribir
+      vaOff(); vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); vaOn();
+      M.personal._p.abrirCard(E.t.id); const c = await hasta(() => ppCard(), 3000, 'la tarjeta de la tarea'); await espera(120); vaSinAviso();
+      n = await vaEscrituras(async () => {
+        const cd = q('.pp-ov .pp-cd'); ok(cd, 'sin detalles'); vaClic(cd); await espera(40); ok(!ppCard().classList.contains('ed'), 'un clic en los detalles la pone a escribir');
+        vaDoble(ppCard()); await espera(40); ok(!ppCard().classList.contains('ed'), 'el doble clic la pone a escribir');
+        ppCard().focus(); vaTecla('Enter', { en: ppCard() }); await espera(40); ok(!ppCard().classList.contains('ed'), 'Intro la pone a escribir');
+        M.personal._p.cerrarCard(); await espera(160);
+      });
+      vaNada(n, 'la tarjeta de una tarea'); ok(vaAviso(), 'la tarjeta sin aviso');
+      // un texto que escribe al pulsarlo se puede seleccionar (el pulsar no se cancela) sin llegar a la Mesa
+      M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta otra vez'); await espera(100); vaSinAviso();
+      { const ct = q('.pp-ov [data-pp="ct"]'); let llega = 0; const f = () => { llega++; }; D.addEventListener('pointerdown', f, true);
+        const r = ct.getBoundingClientRect(), pd = new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, view: W, clientX: r.left + 4, clientY: r.top + 4, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true });
+        if (D.activeElement && D.activeElement.blur) D.activeElement.blur(); ct.dispatchEvent(pd); D.removeEventListener('pointerdown', f, true);
+        ok(!pd.defaultPrevented && !llega, 'pulsar el título: ' + (pd.defaultPrevented ? 'cancelado (no deja seleccionar)' : 'llega a la Mesa')); }
+      M.personal._p.cerrarCard(true); await espera(80); paginaCerrada();
+      // si la guarda falla dentro, frena (no deja pasar)
+      { const r0 = M._in.root; let falla = false; M._in.root = () => { if (falla) throw new Error('VA9'); return r0(); };
+        const b = q('.mescab button[data-mes]') || q('.appbar .brand'); falla = true;
+        const ev = new W.MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: W }); let llega = 0; const f = () => { llega++; }; D.addEventListener('click', f, true);
+        try { b.dispatchEvent(ev); } finally { falla = false; M._in.root = r0; D.removeEventListener('click', f, true); }
+        ok(ev.defaultPrevented && !llega, 'con un fallo dentro, el clic pasó'); }
+    } finally { await vaFin(); }
+  });
+
+  prueba('VA10', 'La segunda revisión en frío del lote 1 (D-541 a D-543): pasar a mirar con una hora escrita en el calendario de una tarea cierra sin guardarla ni escribir; el espacio en la tarjeta no se frena ni avisa; acabar una selección no avisa ni la pone a escribir; un campo en solo lectura con el foco cuenta como campo; al apagar, uno que su módulo ya dejó de escribir no vuelve a ser editable; en el contexto de una publicación ⌘D es del navegador, ⌘E sigue frenado y ⌥← mueve el cursor', async () => {
+    const E = await vaEscena();
+    const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
+    try {
+      // la hora escrita y sin confirmar: pasar a mirar cierra el calendario sin guardarla
+      vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
+      M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta'); await espera(120);
+      const tt = ppCard().querySelector('[data-pp="ct"]'); ppRaton(tt, 'click', 1); ppRaton(tt, 'click', 2); ppRaton(tt, 'dblclick', 2); await espera(350);
+      hrEscribe(await hrCal(ppCard().querySelector('.pp-cfecha')), '11:45');
+      let n = await vaEscrituras(async () => { vaOn(); await espera(250); });
+      vaNada(n, 'pasar a mirar con una hora escrita'); ok(!q('.mx-calpop.on:not(.fuera)'), 'el calendario sigue abierto');
+      ok(!('hora' in (await rec(E.t.id))), 'se guardó la hora escrita');
+      vaOff(); M.personal._p.cerrarCard(true); await espera(160);
+      // la tarjeta leyendo: el espacio la desplaza (no se frena ni avisa)
+      M.personal._p.abrirCard(E.t.id); await hasta(() => ppCard(), 3000, 'la tarjeta otra vez'); await espera(120);
+      vaOn(); vaSinAviso(); ppCard().focus();
+      ok(!vaTecla(' ', { en: ppCard(), code: 'Space' }).defaultPrevented, 'el espacio en la tarjeta se frena'); ok(!vaAviso(), 'el espacio en la tarjeta avisa');
+      // acabar una selección en un texto que escribe al pulsarlo: se frena, sin aviso, y no se pone a escribir
+      { const ct = q('.pp-ov [data-pp="ct"]'), g = W.getSelection(), rg = D.createRange(); rg.selectNodeContents(ct); g.removeAllRanges(); g.addRange(rg); vaSinAviso();
+        const ev = new W.MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: W, detail: 1 }); ct.dispatchEvent(ev);
+        ok(ev.defaultPrevented, 'el clic que acaba una selección pasó'); ok(!vaAviso(), 'acabar una selección avisa'); ok(!ppCard().classList.contains('ed'), 'acabar una selección la pone a escribir'); g.removeAllRanges(); }
+      // un campo en solo lectura con el foco cuenta como campo: pulsar un texto que escribe al pulsarlo se cancela (el foco no sale)
+      { const f = D.createElement('div'); f.setAttribute('contenteditable', 'true'); f.tabIndex = -1; f.textContent = 'Campo VA'; ppCard().append(f);
+        f.focus(); f.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); igual(f.getAttribute('contenteditable'), 'false', 'el campo no quedó en solo lectura');
+        if (D.activeElement === f) {
+          const cd = q('.pp-ov .pp-cd'), r = cd.getBoundingClientRect(), pd = new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, view: W, clientX: r.left + 4, clientY: r.top + 4, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true });
+          cd.dispatchEvent(pd); ok(pd.defaultPrevented, 'con un campo en solo lectura con el foco, pulsar los detalles no se cancela');
+        }
+        // al apagar: si su módulo ya le quitó lo editable (acabó de escribir), no vuelve
+        f.removeAttribute('contenteditable'); vaOff(); ok(!f.hasAttribute('contenteditable') && !f.hasAttribute('data-vv-ro'), 'al apagar volvió a ser editable: ' + f.outerHTML.slice(0, 90)); f.remove(); vaOn(); }
+      M.personal._p.cerrarCard(true); await espera(80); paginaCerrada(); vaOff();
+      // el contexto de una publicación: ⌘D es del navegador, ⌘E sigue frenado, ⌥← mueve el cursor
+      await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r1"]'), 4000, 'el tablero');
+      vaClic(q('.feed .cell[data-slot="r1"]')); const ta = await hasta(() => q('.detail:not([hidden]) textarea.note'), 3000, 'el contexto'); await espera(80);
+      vaOn(); ta.focus(); ta.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(ta.readOnly, 'el contexto no quedó en solo lectura');
+      ok(!vaTecla('d', { meta: true, en: ta }).defaultPrevented, '⌘D en el contexto se frena');
+      ok(vaTecla('e', { meta: true, en: ta }).defaultPrevented, '⌘E en el contexto no se frena');
+      ok(!vaTecla('ArrowLeft', { alt: true, en: ta }).defaultPrevented, '⌥← en el contexto se frena');
+      M._in.closeDetail(); await espera(60);
+    } finally { await vaFin(); }
   });
 
   window.pasarBateria = pasar;

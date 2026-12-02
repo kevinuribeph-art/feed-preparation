@@ -19,6 +19,7 @@
 
   // ---------- la tabla ----------
   // Una regla vale 'ver', 'cambiar' o { clic, doble, intro } (lo que falta es «ver»; `doble` e `intro`, lo que diga `clic`).
+  // `intro` es la tecla Intro; el espacio cuenta como un clic.
   // Por cada elemento, del que recibe el gesto hacia arriba, se mira por este orden: ANTES, las familias de atributos y
   // DESPUES. El primer elemento con regla decide; un control sin regla propia queda sin clasificar (no hereda la de su caja).
   var ANTES = [
@@ -69,6 +70,9 @@
     ['[data-tema]', 'ver'],                                        // el tema, en el menú del símbolo
     // el feed, la bandeja y la ventana de una publicación
     ['.cappick, .pinToggle, input.zoomr', 'cambiar'],
+    ['.detail .stage', 'cambiar'],                                 // la foto grande: pulsarla reencuadra (y guarda al soltar)
+    ['.detail .ptools .zoom', { clic: 'ver', doble: 'cambiar' }],  // «Zoom»: con doble clic, sin zoom y centrada (D-159)
+    ['.detail label.dcl[for]', { clic: 'ver', doble: 'cambiar' }], // «Inicio de ciclo»: con doble clic, el día 1
     ['input.picker, input.avin, input.xferin', 'cambiar'],         // «Añadir fotos», la foto de perfil, «Importar»
     ['.trayhead .ttam input', 'ver'],                              // la barra de tamaño
     ['.main .side > .csplit', 'ver'],                              // el separador de la columna
@@ -99,6 +103,9 @@
     ['[data-vz], [data-cmp-abrir], [data-cmp-vuelta]', 'ver'],
     ['.pp-sd[data-day], .pp-md[data-day], .cmp-dd[data-day]', 'ver'],   // la ventana del día
     ['[data-tid]:not([data-tid="nueva"]), [data-nid]', 'ver'],     // abre su tarjeta para mirar
+    ['.pp-cd', 'cambiar'],                                         // los detalles, leyendo: un clic los pone a escribir
+    ['.pp-card.pp-hj', { clic: 'ver', doble: 'cambiar' }],         // la hoja de una sesión: el doble clic escribe donde cae
+    ['.pp-card', { clic: 'ver', doble: 'cambiar', intro: 'cambiar' }],   // la tarjeta: el doble clic o Intro la ponen a escribir
     // un formulario: su botón de enviar
     ['form button[type="submit"], form input[type="submit"], form button:not([type])', 'cambiar']
   ];
@@ -121,7 +128,7 @@
   var FIJO = { clic: 'cambiar', doble: 'cambiar', intro: 'cambiar' };
   // De dónde sale un arrastre que cambia algo (los que solo mueven la ventana —el separador, la barra de tamaño, las
   // pestañas de la bandeja— no están): con el modo encendido no empieza ninguno.
-  var ARRASTRA = '.titem[data-file], .tcarpeta[data-id], .cell.full[data-slot], .cell.past[data-prev], .pit[data-memo], .detail .card.post .strip .th[data-act="pick"], .detail .stage, '
+  var ARRASTRA = '.titem[data-file], .tcarpeta[data-id], .cell.full[data-slot], .cell.past[data-prev], .pit[data-memo], .detail .card.post .strip .th[data-act="pick"], '
     + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .hv-card[data-h], '
     + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-tareas .pp-tk.pp-tg[data-tid], .pp-pt[data-nid], .pp-fi, .pp-mt';
   // Un clic derecho que cambia sin pasar por un menú
@@ -129,7 +136,7 @@
   // Atajos que cambian: [combinación, selector que tiene que estar a la vista en #mesa (vacío = siempre)]. «mod» es ⌘ o Ctrl.
   var ATAJOS = [
     ['mod+z', ''], ['mod+shift+z', ''], ['mod+v', ''],
-    ['mod+e', '.detail:not([hidden])'], ['mod+d', '.detail:not([hidden])'],
+    ['mod+e', '.detail[data-slot]:not([hidden]):not([data-dlg]), .detail[data-dlg="historia"]:not([hidden])'], ['mod+d', '.detail[data-dlg="historia"]:not([hidden])'],
     ['1', '.detail[data-dlg="addmode"]:not([hidden])'], ['2', '.detail[data-dlg="addmode"]:not([hidden])']
   ];
   // Qué es un control cuando ninguna regla lo nombra: un campo de texto se deja en solo lectura; lo demás se frena sin aviso
@@ -235,31 +242,54 @@
   function frena(e, cancela) { e.stopImmediatePropagation(); if (cancela !== false && e.cancelable) e.preventDefault(); }
 
   // ---------- los campos: en solo lectura mientras se mira ----------
+  // Cada campo que se deja en solo lectura lleva la marca `data-vv-ro`: si un redibujo en su sitio (morfar, personal.js)
+  // le devuelve sus atributos, la marca se va con ellos; entonces se vuelve a poner, y al apagar solo se toca lo que la lleva.
   var LEIDOS = [];   // [elemento, 'ro' | valor de contenteditable]
-  function leido(c) { for (var i = 0; i < LEIDOS.length; i++) if (LEIDOS[i][0] === c) return true; return false; }
+  var MARCA = 'data-vv-ro';
+  function leido(c) { for (var i = 0; i < LEIDOS.length; i++) if (LEIDOS[i][0] === c) return LEIDOS[i]; return null; }
   function soloLeer(t) {
-    var c = t.closest('input, textarea, [contenteditable]');
-    if (!c || !esCampoTxt(c) || leido(c) || clase(c, 'clic') === 'ver') return;
-    if (c.tagName === 'INPUT' || c.tagName === 'TEXTAREA') { if (c.readOnly) return; c.readOnly = true; LEIDOS.push([c, 'ro']); }
-    else { if (c.getAttribute('contenteditable') === 'false') return; LEIDOS.push([c, c.getAttribute('contenteditable')]); c.setAttribute('contenteditable', 'false'); }
+    var c = t.closest('input, textarea, [contenteditable]'), p;
+    if (!c || clase(c, 'clic') === 'ver') return;
+    p = leido(c);
+    if (p && c.hasAttribute(MARCA)) return;                                    // ya está
+    if (!esCampoTxt(c) && !p) return;
+    if (c.tagName === 'INPUT' || c.tagName === 'TEXTAREA') {
+      if (c.readOnly) return;                                                  // ya lo estaba por su cuenta: no es nuestro
+      c.readOnly = true; c.setAttribute(MARCA, ''); if (!p) LEIDOS.push([c, 'ro']);
+    } else {
+      if (c.getAttribute('contenteditable') === 'false') return;
+      if (p) p[1] = c.getAttribute('contenteditable'); else LEIDOS.push([c, c.getAttribute('contenteditable')]);
+      c.setAttribute('contenteditable', 'false'); c.setAttribute(MARCA, '');
+    }
   }
   function devolverCampos() {
-    LEIDOS.forEach(function (p) { if (p[1] === 'ro') p[0].readOnly = false; else p[0].setAttribute('contenteditable', p[1]); });
+    LEIDOS.forEach(function (p) {
+      var c = p[0]; if (!c.hasAttribute(MARCA)) return;                         // redibujado después: lo que lleva es lo suyo
+      c.removeAttribute(MARCA);
+      // solo si sigue como lo dejó la guarda: si su módulo acabó de escribir y le quitó lo editable, se queda así
+      if (p[1] === 'ro') { if (c.readOnly) c.readOnly = false; }
+      else if (c.getAttribute('contenteditable') === 'false') { if (p[1] === null) c.removeAttribute('contenteditable'); else c.setAttribute('contenteditable', p[1]); }
+    });
     LEIDOS = [];
   }
 
   // ---------- la guarda ----------
   var GESTO = null;      // el gesto del puntero en curso: {v} (frenado) o {arr, x, y, id, t, cancelado} (de donde sale un arrastre)
+  var ZOOM = { t: 0, x: 0, y: 0 };   // dónde y cuándo se pulsó «Zoom»: su doble clic puede acabar a su lado (cercaDelZoom, mesa.js)
+  var SOLO_TEXTO = '[data-campo], [data-pp="ct"], [data-pp="cn"], .pp-cd';   // texto que escribe al pulsarlo: se puede seleccionar y copiar
   var TECLAS = {};       // teclas frenadas al bajar: su keyup y su keypress tampoco llegan
   function alPulsar(e) {   // pointerdown, mousedown
     if (!ON) return;
     var t = dentro(e), v;
     if (e.type === 'pointerdown') GESTO = null;
     if (!t || e.button === 2) return;
+    if (e.type === 'pointerdown' && t.closest('.detail .ptools .zoom')) ZOOM = { t: Date.now(), x: e.clientX, y: e.clientY };
     v = clase(t, 'clic');
     if (v === 'cambiar' || v === '?' || (v === 'campo' && t.closest('select'))) {
       if (e.type === 'pointerdown') GESTO = { v: v };
-      frena(e);   // ni su foco: un campo que lo pierde guarda al salir, y el navegador cambia solo una barra o un desplegable al pulsar
+      // ni su foco: un campo que lo pierde guarda al salir, y el navegador cambia solo una barra o un desplegable al pulsar.
+      // Un texto que escribe al pulsarlo sí deja seleccionar, si ningún campo tiene el foco
+      frena(e, !(v === 'cambiar' && t.closest(SOLO_TEXTO) && !t.closest(CONTROL) && !campoConFoco()));
       return;
     }
     if (v === 'campo') soloLeer(t);   // antes de que el clic le dé el foco
@@ -279,6 +309,8 @@
     if (!ON || !GESTO) return;
     if (GESTO.v || GESTO.cancelado) e.stopImmediatePropagation();
   }
+  function campoConFoco() { var a = D.activeElement, r = raiz(); return !!(a && r && r.contains(a) && (esCampoTxt(a) || leido(a))); }   // también uno que la guarda dejó en solo lectura
+  function cercaDelZoom(e) { return Date.now() - ZOOM.t < 700 && Math.abs(e.clientX - ZOOM.x) < 24 && Math.abs(e.clientY - ZOOM.y) < 24; }
   function alClic(e) {   // click, dblclick, auxclick
     if (!ON) return;
     var t = dentro(e), v, g = GESTO;
@@ -287,6 +319,8 @@
     if (e.type === 'click' && g && g.cancelado) { frena(e); return; }   // el clic que acaba un arrastre frenado no cuenta
     v = clase(t, e.type === 'dblclick' ? 'doble' : 'clic');
     if (v === 'campo' && t.closest('select')) v = 'cambiar';
+    if (e.type === 'dblclick' && v !== 'cambiar' && cercaDelZoom(e)) v = 'cambiar';
+    if (v === 'cambiar' && e.type === 'click' && t.closest(SOLO_TEXTO) && !G.getSelection().isCollapsed) { frena(e); return; }   // seleccionaba texto
     if (v === 'cambiar') { frena(e); apunta(e, v, t); aviso(); }
     else if (v === '?') { frena(e); apunta(e, v, t); }
   }
@@ -300,32 +334,38 @@
     return (e.metaKey || e.ctrlKey ? 'mod+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey && (k.length > 1 || e.metaKey || e.ctrlKey) ? 'shift+' : '') + k;
   }
   var TECLA_LIBRE = /^(Tab|Escape|Shift|Meta|Control|Alt|AltGraph|CapsLock|ContextMenu|F\d+|Dead|Process|Unidentified)$/;
-  var DE_CAMBIO = /^(z|y|v|x|e|d|Enter|Backspace|Delete)$/i;   // con ⌘ o Ctrl: lo que la Mesa usa para cambiar; lo demás es del navegador
+  var DE_CAMBIO = /^(z|y|v|x|Enter|Backspace|Delete)$/i;   // con ⌘ o Ctrl; ⌘E y ⌘D, solo los de ATAJOS (la Mesa los usa en una publicación y en una historia)
+  var NAVEGA = /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|PageUp|PageDown)$/;   // con ⌘ o Ctrl: lo que la Mesa usa para cambiar; lo demás es del navegador
+  function atajo(e, r) {   // ¿es uno de ATAJOS, con su ventana a la vista?
+    var c = combo(e), i, a;
+    for (i = 0; i < ATAJOS.length; i++) { a = ATAJOS[i]; if (a[0] === c && (!a[1] || r.querySelector(a[1]))) return true; }
+    return false;
+  }
   function tragar(e, t, v, dice) { frena(e); TECLAS[e.code || e.key] = 1; apunta(e, v, t); if (dice) aviso(); }
   function alTeclear(e) {   // keydown
     if (!ON) return;
-    var r = raiz(), t = elem(e.target), k = e.key || '', mod = e.metaKey || e.ctrlKey, campo, v, c, i, a, intro;
+    var r = raiz(), t = elem(e.target), k = e.key || '', mod = e.metaKey || e.ctrlKey, campo, v, intro;
     if (!r) return;
     if (t && !r.contains(t) && t !== D.body && t !== D.documentElement) return;   // otra capa (la entrada): no es de la Mesa
-    if (TECLA_LIBRE.test(k) && !(k === 'F4' && t && t.closest && t.closest('.mx-f'))) return;
     campo = t && r.contains(t) ? t.closest('input, textarea, [contenteditable], select') : null;
+    if (campo && campo.tagName !== 'SELECT') soloLeer(campo);                  // antes que nada: una tecla muerta o el IME empiezan aquí
+    if (TECLA_LIBRE.test(k) && !(k === 'F4' && t && t.closest && t.closest('.mx-f'))) return;
     if (campo && (esCampoTxt(campo) || campo.tagName === 'SELECT' || leido(campo))) {
       if (clase(campo, 'clic') === 'ver') return;                                // un filtro o una búsqueda: se escribe en él
       soloLeer(campo);
       if (mod && !e.altKey && /^[ca]$/i.test(k)) return;                         // seleccionar y copiar
-      if (!mod && !e.altKey && campo.tagName !== 'SELECT' && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|PageUp|PageDown)$/.test(k) && !campo.closest('.mx-f')) return;   // mover el cursor
+      if (!mod && campo.tagName !== 'SELECT' && NAVEGA.test(k) && !campo.closest('.mx-f')) return;   // mover el cursor (con ⌥, por palabras)
+      if (mod && atajo(e, r)) { tragar(e, campo, 'cambiar', true); return; }   // ⌘Z, ⌘V, y ⌘E y ⌘D donde la Mesa los usa
       if (mod && !DE_CAMBIO.test(k)) return;                                     // los atajos del navegador no se tocan
       tragar(e, campo, 'cambiar', k.length === 1 || /^(Enter|Backspace|Delete)$/.test(k));
       return;
     }
-    c = combo(e);
-    for (i = 0; i < ATAJOS.length; i++) {
-      a = ATAJOS[i];
-      if (a[0] === c && (!a[1] || r.querySelector(a[1]))) { tragar(e, t, 'cambiar', true); return; }
-    }
+    if (atajo(e, r)) { tragar(e, t, 'cambiar', true); return; }
     if (!t || !r.contains(t)) return;
+    if (!mod && NAVEGA.test(k) && t.closest('.cpmenu')) return;                // en un menú, las flechas van de entrada en entrada
     intro = k === 'Enter' || k === ' ';
-    v = clase(t, intro ? 'intro' : 'clic');
+    // Intro es su propio gesto (la tarjeta se pone a escribir); el espacio, el del clic (en un botón lo pulsa; en la tarjeta la desplaza)
+    v = clase(t, k === 'Enter' ? 'intro' : 'clic');
     if (v !== 'cambiar' && v !== '?') return;
     if (mod && !DE_CAMBIO.test(k)) return;
     // con el foco en algo que cambia, ninguna tecla suya llega (las flechas de un grupo de opciones eligen)
@@ -355,7 +395,7 @@
     if (e.type === 'submit') aviso();
   }
   function conArchivos(e) { var d = e.dataTransfer, ty = d && d.types; return !!ty && Array.prototype.indexOf.call(ty, 'Files') >= 0; }
-  function alArrastrar(e) {   // dragstart, dragover, drop
+  function alArrastrar(e) {   // dragstart, dragenter, dragover, dragleave, drop
     if (!ON) return;
     var t;
     if (e.type === 'dragstart') {
@@ -378,20 +418,23 @@
   [['pointerdown', alPulsar], ['mousedown', alPulsar], ['pointermove', alMover], ['mousemove', alMover], ['pointerup', alSoltar], ['mouseup', alSoltar],
     ['click', alClic], ['dblclick', alClic], ['auxclick', alClic], ['contextmenu', alMenu], ['keydown', alTeclear], ['keypress', alTeclaDespues], ['keyup', alTeclaDespues],
     ['beforeinput', alEscribir], ['paste', alEscribir], ['cut', alEscribir], ['change', alCambiar], ['submit', alCambiar],
-    ['dragstart', alArrastrar], ['dragover', alArrastrar], ['drop', alArrastrar], ['focusin', alEnfocar]
-  ].forEach(function (p) { G.addEventListener(p[0], p[1], true); });
+    ['dragstart', alArrastrar], ['dragenter', alArrastrar], ['dragover', alArrastrar], ['dragleave', alArrastrar], ['drop', alArrastrar], ['focusin', alEnfocar]
+  ].forEach(function (p) {
+    // si algo falla dentro, el gesto se frena (nunca pasa sin mirar)
+    G.addEventListener(p[0], function (e) { if (!ON) return; try { p[1](e); } catch (x) { try { frena(e); apunta(e, '?', elem(e.target)); } catch (y) { /* */ } } }, true);
+  });
 
   // ---------- el estado en la cabecera ----------
   var OJO = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.33' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'/%3E%3Ccircle vector-effect='non-scaling-stroke' cx='12' cy='12' r='3'/%3E%3C/svg%3E\")";   // Lucide eye, con el trazo de la Mesa (D-168)
   var OCULTO = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
-  var ESTILO = '#mesa .vv-est{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;height:28px;margin:0 0 0 4px;padding:0 0 0 8px;color:var(--ink-2);font-size:12px;white-space:nowrap;position:relative}'
+  var ESTILO = '#mesa .vv-est{flex:0 1000 auto;align-self:center;display:inline-flex;align-items:center;gap:6px;height:28px;margin:0 0 0 4px;padding:0 0 0 8px;color:var(--ink-2);font-size:12px;white-space:nowrap;position:relative}'
     + "#mesa .vv-est::before{content:'';flex:none;width:14px;height:14px;background:currentColor;-webkit-mask:" + OJO + ' center/contain no-repeat;mask:' + OJO + ' center/contain no-repeat}'
-    + '#mesa .vv-est .vv-txt{max-width:340px;overflow:hidden;text-overflow:ellipsis}'
-    + '#mesa .vv-est .vv-usar{margin:0 4px 0 6px}'
+    + '#mesa .vv-est .vv-txt{display:inline-grid;grid-template-columns:auto minmax(0,max-content);max-width:340px}'   // su mínimo es solo «Mirando»
+    + '#mesa .vv-est .vv-q{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:pre}'   // lo de detrás de «Mirando» cede antes que las pestañas
+    + '#mesa.vv-mira .appbar .tabs{flex:1 1 auto}'   // mientras se mira, el estado encoge antes (flex-shrink 1000) y las pestañas solo cuando ya es «Mirando» y el botón
+    + '#mesa .vv-est .vv-usar{margin:0 4px 0 6px;border-color:var(--line);color:var(--ink);font-weight:600}'   // la forma de «Revisar» (.mchip.rvbtn), sin su clase
     + '#mesa.client .appbar .vv-est{display:none}'                                          // en «Vista cliente» no se ve, como el estado de la nube
     + '#mesa.vv-mira .appbar .nubest[data-k="ok"]{display:none}'                            // la nube solo calla cuando dice que todo va bien
-    + '#mesa.vv-mira .appbar .save:not(.err){display:none}'                                 // quien mira no guarda: «Guardado» no dice nada aquí
-    + '@media (max-width:1100px){#mesa .vv-est .vv-q{' + OCULTO + '}}'
     + '@media (max-width:760px){#mesa .vv-est .vv-txt{' + OCULTO + '}#mesa .vv-est{margin-left:2px;padding-left:6px}#mesa .vv-est .vv-usar{margin-left:2px}}';
   function textoEstado() { return 'Mirando' + (INFO.quien ? ' · en uso en ' + INFO.quien : ''); }
   function colgar() {   // el estado, hermano del de la nube (ese botón es de nube.js: ni se toca ni se le mete nada dentro)
@@ -401,8 +444,8 @@
     r.classList.add('vv-mira');
     e = cab.querySelector('.vv-est');
     if (!e) {
-      e = D.createElement('span'); e.className = 'vv-est'; e.setAttribute('role', 'status');
-      e.innerHTML = '<span class="vv-txt"><span class="vv-t">Mirando</span><span class="vv-q"></span></span><button type="button" class="mchip rvbtn vv-usar">Usar aquí</button>';
+      e = D.createElement('span'); e.className = 'vv-est';   // la región viva es solo el texto: el botón queda fuera, con su propio título
+      e.innerHTML = '<span class="vv-txt" role="status"><span class="vv-t">Mirando</span><span class="vv-q"></span></span><button type="button" class="mchip vv-usar" title="Usar la Mesa en esta ventana">Usar aquí</button>';
       e.querySelector('.vv-usar').addEventListener('click', usar);
       nb = cab.querySelector('.nubest');
       if (nb) nb.after(e); else cab.append(e);
@@ -422,8 +465,8 @@
     var a, r;
     INFO = { quien: info && info.quien ? String(info.quien) : '' };
     if (!si) { if (!ON) return false; ON = false; GESTO = null; TECLAS = {}; devolverCampos(); descolgar(); return false; }
+    if (!ON && M.controles && M.controles.cerrar) { try { M.controles.cerrar({ sinGuardar: true }); } catch (e) { /* */ } }   // lo abierto se cierra antes de mirar, sin elegir ni guardar la hora escrita
     ON = true; GESTO = null; TECLAS = {};
-    if (M.controles && M.controles.cerrar) { try { M.controles.cerrar(); } catch (e) { /* un desplegable abierto se cierra sin elegir */ } }
     if (X.pick && X.pick() && X.pickOff) X.pickOff();   // una foto elegida en la bandeja ya no va a ninguna casilla
     colgar();
     r = raiz(); a = D.activeElement; if (a && a !== D.body && r && r.contains(a)) soloLeer(a);   // el campo que ya tenía el foco

@@ -262,10 +262,10 @@
         if (f < hoy) items.push({ ...it, cat: 'pasado' });
       }
     }
-    // an agreement to renegotiate (D-288): 14 days before, in «Acuerdos»; its day gone, in «Se ha pasado»; no figure of its own
+    // an agreement to renegotiate (D-288): 30 days before (D-538), in «Acuerdos»; its day gone, in «Se ha pasado»; no figure of its own
     if (CB && CB.acuerdo) for (const c of D.CL) {
       const a = CB.acuerdo(c); if (!a || !a.renegociar) continue;
-      const n = difD(hoy, a.renegociar); if (n > 14) continue;
+      const n = difD(hoy, a.renegociar); if (n > (CB.RENEG_DIAS || 30)) continue;
       items.push({ tipo: 'acuerdo', c, a, n, clientes: [c.id], dia: a.renegociar, ts: utc(a.renegociar), cat: n < 0 ? 'pasado' : 'acuerdos' });
     }
     // the last month's «Cómo fue» (D-362): from the 3rd (its last posts still add reach a couple of days), one notice in «Hoy»
@@ -395,7 +395,7 @@
     }
     if (x.tipo === 'acuerdo') {                 // renegotiate (D-288): the clock where the photo goes; gone past, tinted red as a late invoice
       const t = acuerdoCuando(x);
-      return `<button type="button" class="pp-av${mk} pp-avco" data-pp="cobro" data-c="${esc(x.c.id)}" title="Renegociar el acuerdo de ${esc(x.c.name)} · ${esc(corto(x.dia))}">${avs}${cuando(x, R)}<span class="pp-afoto vacia">${ICO.reloj}</span><span class="pp-nm"><b>Renegociar el acuerdo</b> <i>${quien}</i></span><span class="pp-est">${esc(t)}</span></button>`;
+      return `<button type="button" class="pp-av${mk} pp-avco" data-pp="cobro" data-c="${esc(x.c.id)}" data-acu="${esc(x.a.id || '')}" title="Renegociar el acuerdo de ${esc(x.c.name)} · ${esc(corto(x.dia))} · clic derecho: «Hecho»">${avs}${cuando(x, R)}<span class="pp-afoto vacia">${ICO.reloj}</span><span class="pp-nm"><b>Renegociar el acuerdo</b> <i>${quien}</i></span><span class="pp-est">${esc(t)}</span></button>`;
     }
     if (x.tipo === 'cobro') {                   // tinted red as what isn't scheduled (D-190), the euro where the photo goes (D-236)
       const C = I().cob, r = x.r, nf = r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombreFrase(r);
@@ -419,6 +419,12 @@
   // what an agreement to renegotiate says under its title: when, and what it covers (D-288)
   function acuerdoCuando(x) {
     const C = I().cob, n = x.n, cu = n === 0 ? 'hoy' : n === 1 ? 'mañana' : n > 1 ? `en ${n} días` : n === -1 ? 'ayer' : `hace ${-n} días`;
+    // one by stretches whose date ends a paid period (D-538): which one, when and the amount of the next («no se renueva» with none)
+    const inf = C.renegInfo ? C.renegInfo({ ...x.a, renegociar: x.dia }) : null;
+    if (inf) {
+      const cubre = inf.nombre === 'lo que cubre', v = cubre ? (n < 0 ? 'se acabó' : 'se acaba') : (n < 0 ? 'se cumplió' : 'se cumple');
+      return [cu, `${v} ${inf.nombre} ${corto(inf.fin)}`, inf.sig || (cubre ? '' : 'no se renueva')].filter(Boolean).join(' · ');
+    }
     const fin = C.fin ? C.fin(x.a) : '', ult = C.vivos(x.c.id).filter(r => C.MES.test(r.periodo || '')).map(r => C.hasta(r)).sort().pop();
     const fc = C.finCiclo ? C.finCiclo(x.a, I().hoy().slice(0, 7)) : fin;   // the cycle in course (a renewed one, too)
     const ch = x.a.cubreHasta || '';   // «Termina en» or the next agreement first: it ends there, it doesn't renew (revisión del lote B)
@@ -891,10 +897,12 @@
   const hondo = o => JSON.parse(JSON.stringify(o));   // a session's part and the list of material: plain data, copied whole (D-206)
   const copia = r => r ? { ...r, ...(r.fotos ? { fotos: r.fotos.slice() } : {}), ...(r.subtareas ? { subtareas: r.subtareas.map(x => ({ ...x })) } : {}), ...(r.sesion ? { sesion: hondo(r.sesion) } : {}), ...(r.lista ? { lista: hondo(r.lista) } : {}), ...(Array.isArray(r.clientes) ? { clientes: r.clientes.slice() } : {}), ...(r.fin ? { fin: { ...r.fin } } : {}) } : null;
   async function escribir(cambios) {           // [{id, despues|null}]; a delivery's move (alm 'entregas', D-373): {fecha}; a campaign (alm 'campanas', D-392): the whole record
-    const X = I(), ents = cambios.filter(c => c.alm === 'entregas'), cps = cambios.filter(c => c.alm === 'campanas'); cambios = cambios.filter(c => c.alm !== 'entregas' && c.alm !== 'campanas');
+    const X = I(), ents = cambios.filter(c => c.alm === 'entregas'), cps = cambios.filter(c => c.alm === 'campanas'), acs = cambios.filter(c => c.alm === 'acuerdos'); cambios = cambios.filter(c => c.alm !== 'entregas' && c.alm !== 'campanas' && c.alm !== 'acuerdos');
+    let acBien = true;   // an agreement's date to renegotiate (its «Hecho», D-537): {cliente, renegociar}
+    for (const c of acs) { try { await X.cob.acuCambiar(c.cliente, c.id, { renegociar: c.despues.renegociar }); } catch (e) { acBien = false; X.toast('No se pudo guardar el acuerdo: ' + ((e && e.message) || e)); } }
     for (const c of ents) { try { await X.ent.cambiar(c.id, { fecha: c.despues.fecha }); } catch (e) { X.toast('No se pudo mover la entrega: ' + ((e && e.message) || e)); } }
     for (const c of cps) { try { if (c.despues) await X.camp.devolver(c.despues, c.desde); else await X.camp.borrar(c.id); } catch (e) { X.toast('No se pudo guardar la campaña: ' + ((e && e.message) || e)); } }
-    if (!cambios.length) return true;
+    if (!cambios.length) return acBien;
     gen++;
     for (const c of cambios) { TOCADA.set(c.id, gen); PEND.set(c.id, c.despues || null); if (c.despues) TK.set(c.id, c.despues); else { soltarFotos(TK.get(c.id)); TK.delete(c.id); } }
     let bien = true;
@@ -921,7 +929,7 @@
     const de = re ? H.r : H.u, a = re ? H.u : H.r, paso = de.pop(); if (!paso) return false;
     if (re) paso.n = zN(); else paso.ut = zN();   // its place in the order shared with the board's steps (D-373)
     a.push(paso);
-    await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes), ...(p.alm === 'campanas' ? { desde: p[re ? 'antes' : 'despues'] } : {}) })));   // a campaign: only what the step changed (M3 of lot 4's review)
+    await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes), ...(p.alm === 'campanas' ? { desde: p[re ? 'antes' : 'despues'] } : {}), ...(p.alm === 'acuerdos' ? { cliente: p.cliente } : {}) })));   // a campaign: only what the step changed (M3 of lot 4's review)
     pintar(); if (!sinCard) pintarCard(true);
     if (M.web && M.web.tocado) M.web.tocado();   // a session or a delivery back where it was: what its web shows is read again (D-373)
     return true;
@@ -957,6 +965,18 @@
     H.u.push(paso); if (H.u.length > 60) H.u.shift(); H.r = [];
     return r2;
   }
+  // «Hecho» of an agreement to renegotiate (D-537), from the right click of its row in Avisos (also ⇧F10): its date to the end of
+  // its next paid period (none: empty), a step of ⌘Z; its click still opens «Cobros»
+  async function acuHecho(cli, id) {
+    const X = I(), C = X && X.cob; if (!puede() || !C || !C.renegSig) return false;
+    await C.leer(); const a = (C.acuerdos(cli) || []).find(x => x.id === id); if (!a || !a.renegociar) return false;
+    const sig = C.renegSig(a, X.hoy()), paso = [{ id, alm: 'acuerdos', cliente: cli, antes: { renegociar: a.renegociar }, despues: { renegociar: sig } }];
+    paso.t = Date.now(); paso.n = zN(); paso.junta = null; paso.cli = null;
+    if (!(await escribir(paso.map(p => ({ id: p.id, alm: p.alm, cliente: p.cliente, despues: p.despues }))))) return false;
+    H.u.push(paso); if (H.u.length > 60) H.u.shift(); H.r = [];
+    pintar(); return true;
+  }
+  const menuAcu = b => [['hecho', 'Hecho', () => acuHecho(b.dataset.c, b.dataset.acu)]];
   // Dragged in the Lista (D-412): the groups are where it goes. «Hoy» or «Mañana», that day, its hour kept; «Más adelante», the day
   // chosen in the date's calendar (cancelled, nothing); «Sin fecha», no date nor hour. A note to a group with a date, or to «Sin
   // fecha», is a task of that day; a task to «Notas», a note. The same record changes its kind and keeps its id, client, eye and
@@ -1775,6 +1795,10 @@
   }
   function alTeclear(e) {
     if (!(st.on && page) && !(CARD && CARD.tablero)) return;
+    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && st.on && !CARD && !menu) {   // its row of an agreement in Avisos: «Hecho» (D-537)
+      const ab = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-acu]');
+      if (ab && ab.dataset.acu && page.contains(ab)) { e.preventDefault(); e.stopPropagation(); const r = ab.getBoundingClientRect(); abrirMenu(r.left, r.bottom + 4, menuAcu(ab), ab); return; }
+    }
     if (e.key === 'Escape' && st.hh && st.on && !CARD && !menu && !st.arr) {   // «Hechas hoy» closes, the focus back on its count (D-411); during a drag, Esc is the drag's
       e.preventDefault(); e.stopPropagation(); const de = st.hh; st.hh = null; pintar();
       const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`); if (b) b.focus({ preventScroll: true }); return;
@@ -1916,6 +1940,8 @@
     if (!st.on || !page || !page.contains(e.target)) return;
     const t = e.target.closest('[data-tid]:not([data-tid="nueva"])'), n = e.target.closest('[data-nid]');
     if (n) { e.preventDefault(); const id = n.dataset.nid, h = !!(TK.get(id) || {}).hecha; abrirMenu(e.clientX, e.clientY, [h ? ['volver', 'Volver a notas', () => notaHecha(id, false)] : ['hecha', 'Hecha', () => notaHecha(id, true)], ['eliminar', 'Eliminar', () => eliminar(id)]]); return; }   // D-385
+    const ab = e.target.closest('[data-acu]');
+    if (ab && ab.dataset.acu) { e.preventDefault(); abrirMenu(e.clientX, e.clientY, menuAcu(ab)); return; }   // D-537
     const eb = e.target.closest('[data-pp="esp"]');
     if (eb && TK.has(eb.dataset.id)) { e.preventDefault(); const id = eb.dataset.id; abrirMenu(e.clientX, e.clientY, menuEsp(id)); return; }
     if (!t || !TK.has(t.dataset.tid)) return;
@@ -2034,7 +2060,7 @@
     ojoTN, verTN, espCli,   // D-378
     espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
-    EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, opcionesCli, diaHora, tramo, tramoCli, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuerdoCuando, MESL,
+    EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, opcionesCli, diaHora, tramo, tramoCli, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
     leer,   // the boards and the tasks, read (the iPhone's campaign, D-394): {CL, boards}

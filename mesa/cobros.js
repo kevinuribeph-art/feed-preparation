@@ -338,14 +338,14 @@
     if (k === 'importe' && val != null && (sp || a0.importe == null) && C().ivaTotal) {   // D-374: what Kevin charges; its IVA, the agreement's (a new one, the client's)
       if (sp && sp.base === val) { pintarCuota(inp, cid, aid); return; }
       const iva = sp ? sp.iva : (C().ivaCliente ? C().ivaCliente(cid) : 21), cambio = { base: val, iva, importe: C().ivaTotal(val, iva) };
-      try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { ...a0, ...cambio }); } catch (e) { fallo(e); pintar(); }
+      try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { ...a0, ...cambio }, true); } catch (e) { fallo(e); pintar(); }
       return;
     }
     const texto = k === 'desde' || k === 'renegociar' || k === 'termina';
     if (texto ? (a0[k] || '') === val : (a0[k] ?? null) === val) { pintarCuota(inp, cid, aid); return; }
     try {
       if (a1) await C().acuCambiar(cid, a1.id, { [k]: val });
-      else { const a = { ...a0, [k]: val }, vacia = a.pago === 'mensual' && a.importe == null && a.dia == null && a.plazo == null && !a.desde && !a.meses && !a.renegociar && !a.termina && !a.adelanto; if (!vacia) await C().acuGuardar(cid, a); }
+      else { const a = { ...a0, [k]: val }, vacia = a.pago === 'mensual' && a.importe == null && a.dia == null && a.plazo == null && !a.desde && !a.meses && !a.renegociar && !a.termina && !a.adelanto; if (!vacia) await C().acuGuardar(cid, a, true); }
     } catch (e) { fallo(e); pintar(); }
   }
   // «Paquete» (D-307): a package of the catalog (a copy of what it includes and, paying each month, its price when the amount was
@@ -367,7 +367,7 @@
       const sp = a1 && C().ivaSep ? C().ivaSep(a1) : null, iva = sp ? sp.iva : (C().ivaCliente ? C().ivaCliente(cid) : 21), base = r2(p.precio * m);
       Object.assign(cambio, { base, iva, importe: C().ivaTotal(base, iva) }); if (p.permanencia) cambio.meses = p.permanencia;
     } else if (p && p.precio != null && (!a1 || a1.pago === 'mensual') && !(a1 && C().ivaSep && C().ivaSep(a1)) && (!a1 || a1.importe == null || (viejo && viejo.precio === a1.importe))) cambio.importe = p.precio;
-    try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { pago: 'mensual', ...cambio }); } catch (e) { fallo(e); pintar(); return; }
+    try { if (a1) await C().acuCambiar(cid, a1.id, cambio); else await C().acuGuardar(cid, { pago: 'mensual', ...cambio }, true); } catch (e) { fallo(e); pintar(); return; }
     if (a1 && (a1.paquete || a1.importe != null)) toast(`${paquete.nombre}${cambio.importe != null && cambio.importe !== a1.importe ? `: el importe pasa a ${C().impTxt ? C().impTxt(cambio) : eur(cambio.importe)}` : ''}.`, { action: 'Deshacer', ms: UNDO, onAction: async () => { try { await C().acuDevolver(a1); } catch (e) { fallo(e); } } });   // what it had (its months, its lists), back
   }
   // «Volver a la tarifa» (D-375): its amount, its months or one of its lists as its package of the catalog says

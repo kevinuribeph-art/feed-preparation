@@ -1282,7 +1282,7 @@
   // deliverable done (its slot is its campaign: a deliverable is told by its «ent», opS)
   let HOY_N = 0, HOY_OK = 0; const HOY_SALE = new Map(), HOY_CAMPOS = new Set(['tareaEliminar', 'citaEliminar', 'tarea', 'estado', 'entHecha', 'cobCobrada', 'fecha', 'sesInicio', 'tareaFecha', 'tareaTexto', 'entFecha', 'entEliminar', 'cobVence', 'acuRenegociar', 'campEnt']);
   const opK = (key, slot, campo) => `${key || ''}|${slot}|${campo}`, opS = o => o.campo === 'campEnt' ? o.slot + '|' + ((o.valor || {}).ent || '') : o.slot;
-  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada, entEliminar: () => true, acuRenegociar: v => !v.renegociar, campEnt: v => !!v.hecho };
+  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada, entEliminar: () => true, acuRenegociar: v => !v.renegociar || X().cob.difDias(hoy(), v.renegociar) > X().cob.RENEG_DIAS, campEnt: v => !!v.hecho };   // «Hecho» to its next period, past the line's days too (D-537)
   const saleDeHoy = op => !!op && !!SALE_HOY[op.campo] && SALE_HOY[op.campo](op.valor || {});
   function hoyAplicada(op) {
     const k = opK(op.key, opS(op), op.campo); HOY_SALE.delete(k);
@@ -2850,10 +2850,12 @@
     const v = await dzLee(id, 'acuRenegociar', sigue); if (!v) return;   // its date as the core has it now (review: never the one drawn)
     if (!v.renegociar) { dzCerrar(true); aviso('Ya estaba hecho.'); return releer(); }   // done already (another device): nothing to undo
     DZ.lee = 0;   // read: the other rows' buttons are free while it saves (second round)
+    // its next date, from the core (D-537): the end of its next paid period; none, '' (as before)
+    const C0 = X().cob, a = (C0.acuerdos(cli) || []).find(x => x.id === id), sig = a ? C0.renegSig({ ...a, renegociar: v.renegociar }, hoy()) : '';
     const nombre = nombreCli(cli), antes = v.renegociar;
     if (w) await dzSalir(w);
-    if (await guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: '' }, visto: { renegociar: antes }, nombre, etq: 'Acuerdo' }, { estricto: true }))
-      aviso(`Renegociado · Acuerdo de ${nombre}`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: antes }, visto: { renegociar: '' }, nombre, etq: 'Acuerdo' }) });
+    if (await guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: sig }, visto: { renegociar: antes }, nombre, etq: 'Acuerdo' }, { estricto: true }))
+      aviso(`Renegociado · Acuerdo de ${nombre}${sig ? ' · ahora el ' + corto(sig) : ''}`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: antes }, visto: { renegociar: sig }, nombre, etq: 'Acuerdo' }) });
   }
   const acuDeHoy = id => { const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === 'acuerdo' && y.a && y.a.id === id); return x ? x.a : null; };
   C.dzacufecha = b => dzAbre(b, sigue => acuFechaHoja(b.dataset.id, b.dataset.c, sigue));

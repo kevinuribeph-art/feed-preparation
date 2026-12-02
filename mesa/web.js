@@ -496,7 +496,12 @@
   const SOLAS = new Map(), SOLA_MAL = new Map();   // invoice id → when this tab looked at it (again 10 min later); client → why
   let solasVa = null, solasT = 0;
   const solasPedir = () => { if (MOVIL) return; clearTimeout(solasT); solasT = setTimeout(() => { solasWeb().catch(() => null); }, 400); };
-  function solasWeb(forzar) { if (!solasVa) solasVa = solasYa(forzar).finally(() => { solasVa = null; }); return solasVa; }
+  function solasWeb(forzar) {                   // one at a time; a forced one waits for the one going and looks again
+    if (solasVa && !forzar) return solasVa;
+    const p = (solasVa || Promise.resolve()).catch(() => null).then(() => solasYa(forzar));
+    const yo = solasVa = p.finally(() => { if (solasVa === yo) solasVa = null; });
+    return yo;
+  }
   const solaPend = (X, t) => X.cob.vivos().filter(r => X.cob.esSola(r) && !(SOLAS.get(r.id) > t - 600000));
   async function solasYa(forzar) {
     const X = I(), c = sb();

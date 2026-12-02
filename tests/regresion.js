@@ -35346,6 +35346,7 @@
     if (o.acu !== null) { const a = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true, ...(o.acu || {}) }); ok(a && a.ok, 'el acuerdo: ' + json(a)); }
     if (o.cobros) { const r = await M.cobros.cargar(o.cobros); ok(r && r.ok, 'cargar: ' + json(r)); }
     await CB().solasPasar('antes');   // lo que dejó pedido el acuerdo, con ellas apagadas
+    if (M.web && M.web._test && M.web._test.SOLAS) { M.web._test.SOLAS.clear(); M.web._test.SOLA_MAL.clear(); }   // what this tab decided of its web (D-534)
     M._test.solas(true);
   }
   const jeFin = async () => {
@@ -35530,6 +35531,84 @@
       await CB().dlgCliente(CLIENTE, 'cobros');
       igual((await hasta(() => sub(jeId('2026-12')), 3000, 'su fila')).textContent.trim(), 'Subir PDF', 'un cliente sin IVA');
     } finally { M._in.closeDetail(); await M.cobros.sinIva(CLIENTE, false); await jeFin(); }
+  });
+
+  // ---- 5.2: a su web sola (D-534) ----
+  // its web as sent on one day: the frame's clock, Date too, at that day (a send stamps its prints with the real one)
+  async function jeEnDia(iso, fn) {
+    const D0 = W.Date, t = Date.parse(iso); relojEn(iso);
+    class Dia extends D0 { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } }
+    W.Date = Dia; try { return await fn(); } finally { W.Date = D0; }
+  }
+  const jeEscribe = (sv, n0) => sv.pedidos.slice(n0).filter(p => p.met !== 'GET' && !/\/rpc\//.test(p.ruta)).map(p => p.met + ' ' + p.ruta.split('?')[0]);
+  async function jeEnviada(sv) {   // sent by hand on 6 November: October charged, November pending
+    wbSesion();
+    await jeEnDia('2026-11-06T10:00:00+01:00', async () => { const r = await M.web.enviar(); ok(r && !r.error, 'no se envió: ' + json(r)); });
+    ok(sv.db.pagos.length === 2 && sv.db.clientes.length === 1, 'lo enviado el 6 de noviembre: ' + json(sv.db.pagos));
+    return sv.pedidos.length;
+  }
+  const jeBaseWeb = () => jeBase({ reloj: '2026-11-06T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11', { cobrada: '' })] }).then(() => M._test.solas(false));
+  prueba('JE8', 'A su web sola (D-534): enviada a mano el 6 de noviembre, la de diciembre que la Mesa crea el día 5 va sola (su fila de cliente, sin tocar su foto, y su pago, sin PDF, sin barrido ni meses) aunque el tramo de hoy y la próxima emisión cambiaron con el calendario; su web queda al día; mirar otra vez no envía nada más', async () => {
+    await jeBaseWeb();
+    try {
+      await conWeb(async sv => {
+        const n0 = await jeEnviada(sv);
+        sv.db.clientes[0].foto = `${CLIENTE}/foto-je8.jpg`;
+        relojEn('2026-12-05T10:00:00+01:00'); M._test.solas(true);
+        igual((await jePasar()).map(r => r.id), [jeId('2026-12')], 'la de diciembre');
+        await hasta(() => sv.db.pagos.some(p => p.id === jeId('2026-12')), 5000, 'que vaya sola a su web');
+        igual(await M.web.solas(true), [], 'mirar otra vez'); await espera(700);
+        igual(jeEscribe(sv, n0), ['POST /rest/v1/clientes', 'POST /rest/v1/pagos'], 'lo que escribió en su web');
+        const pg = sv.db.pagos.find(p => p.id === jeId('2026-12')), cl = sv.db.clientes[0];
+        igual([pg.importe_cent, pg.emitida, pg.vence, pg.pdf, pg.periodo, pg.factura], [60500, '2026-12-05', '2026-12-20', null, '2026-12', null], 'su pago');
+        igual([cl.proxima_emision, cl.cubre_de, cl.foto], ['2027-01-05', '2026-12', `${CLIENTE}/foto-je8.jpg`], 'su fila');
+        M.web._test.olvidar(); await M.web.repasar();
+        ok(!M.web.estado().grupos.some(g => g.key === '@cli'), 'su ficha sigue por enviar: ' + json(M.web.estado().grupos));
+      });
+    } finally { await jeFin(); }
+  });
+  prueba('JE9', 'Se queda por enviar (D-534): con una factura marcada cobrada y sin enviar entre medias; una ya vencida (el Mac cerrado su día); un cliente que su web nunca tuvo; si falla, la lista dice por qué y la vez siguiente va', async () => {
+    try {
+      // cobrada entre medias
+      await jeBaseWeb();
+      await conWeb(async sv => {
+        const n0 = await jeEnviada(sv);
+        relojEn('2026-11-25T10:00:00+01:00'); ok((await M.cobros.cargar([jeHecha('2026-11', { cobrada: '2026-11-20' })])).ok, 'cobrada');
+        relojEn('2026-12-05T10:00:00+01:00'); M._test.solas(true); await jePasar();
+        await M.web.solas(true); await espera(700);
+        igual(jeEscribe(sv, n0), [], 'con otra cobrada sin enviar');
+        M.web._test.olvidar(); await M.web.repasar();
+        const g = M.web.estado().grupos.find(x => x.key === '@cli'); ok(g, 'su ficha no sale por enviar: ' + json(M.web.estado().grupos));
+      });
+      // ya vencida
+      await jeBaseWeb();
+      await conWeb(async sv => {
+        const n0 = await jeEnviada(sv);
+        relojEn('2026-12-21T10:00:00+01:00'); M._test.solas(true); igual((await jePasar()).map(r => r.periodo), ['2026-12'], 'la creó');
+        await M.web.solas(true); await espera(700); igual(jeEscribe(sv, n0), [], 'ya vencida');
+      });
+      // su web nunca lo tuvo
+      await jeBaseWeb();
+      await conWeb(async sv => {
+        wbSesion(); relojEn('2026-12-05T10:00:00+01:00'); M._test.solas(true); await jePasar();
+        await M.web.solas(true); await espera(700); igual(jeEscribe(sv, 0), [], 'un cliente nunca enviado');
+      });
+      // falla y la vez siguiente va
+      await jeBaseWeb();
+      await conWeb(async sv => {
+        const n0 = await jeEnviada(sv), f1 = sv.fetch;
+        W.fetch = async (u, op = {}) => (String(u).includes('/rest/v1/pagos') && (op.method || 'GET').toUpperCase() === 'POST' ? new W.Response(JSON.stringify({ message: 'caído (prueba)' }), { status: 500, headers: { 'Content-Type': 'application/json' } }) : f1(u, op));
+        try {
+          relojEn('2026-12-05T10:00:00+01:00'); M._test.solas(true); await jePasar();
+          await hasta(() => M.web._test.SOLA_MAL.has(CLIENTE), 5000, 'que diga que falló');
+          M.web._test.olvidar(); await M.web.repasar(); M._in.render(); await espera(60); await inAbrir();
+          const f = inFilas('web').find(x => /Su ficha, su plan o sus pagos/.test(x.textContent));
+          ok(f && /no se pudo enviar sola su factura/.test(f.textContent), 'la fila no dice por qué: ' + (f && f.textContent)); M._in.closeDetail();
+        } finally { W.fetch = f1; }
+        await M.web.solas(true);
+        ok(sv.db.pagos.some(p => p.id === jeId('2026-12')) && !M.web._test.SOLA_MAL.has(CLIENTE), 'la vez siguiente no fue: ' + json(jeEscribe(sv, n0)));
+      });
+    } finally { await jeFin(); }
   });
 
   window.pasarBateria = pasar;

@@ -7100,9 +7100,10 @@ ${TK_FUENTES}
   const cobOrden = (a, b) => cobClave(b).localeCompare(cobClave(a)) || String(b.id).localeCompare(String(a.id));   // never by `at`: a row being written doesn't jump
   // the next invoice not issued yet of a monthly client: one saved with a later date of issue, or the first month from this
   // one that has none, with its fee
-  function cobProxima(cli, hoy) {
+  // sin: ids left out (the invoices the Mesa made alone its web doesn't have yet: its part as it was sent, D-534)
+  function cobProxima(cli, hoy, sin) {
     hoy = hoy || madParts(ahora()).day;
-    const l = cobVivos(cli), hoyM = hoy.slice(0, 7);
+    const l = cobVivos(cli).filter(r => !(sin && sin.has(r.id))), hoyM = hoy.slice(0, 7);
     // only an invoice of a month: a «cobro puntual» (of a session or free) is never the next invoice (D-524)
     const guard = l.filter(r => !r.cobrada && r.emitida && r.emitida > hoy && COB_MES.test(r.periodo || '')).sort((a, b) => a.emitida.localeCompare(b.emitida))[0];
     let virt = null;
@@ -11820,7 +11821,7 @@ ${TK_FUENTES}
     dName, delList, sweepDesigns, switching: () => switching > 0, setBusy, histAmend, histMarca, histJuntar, clearToasts, igPieces, dibujoHecho, dibujoEspera,
     // for the calendar (calendario.js, mesa ≥ 3.32)
     ESTADOS, estadoDe, zFallo, zFalloSola, zfTexto, pastList, boardMonths, curCd, cycleStart, cycleEnd, cycleOfDay, localDay, localTime, dOnly, fmtDate, shortLabel,
-    dateChg, nameChg, typeChg, listaY, sharedWith, envDe, cambiosWeb, webFirma, webFecha, TIPO_WEB, envPoner, estLeer, estDe, igCaption, estRecValido, envRecValido, pnotHTML, MONTHS, hoy: () => madParts(ahora()).day, openIG, openPast, withPrev, setDate, madridISO, estIco, cambiosIco, motivoDe,   // the marks (D-081, mesa ≥ 3.66)
+    dateChg, nameChg, typeChg, listaY, sharedWith, envDe, cambiosWeb, webFirma, webFecha, TIPO_WEB, envPoner, estLeer, estDe, igCaption, estRecValido, envRecValido, pnotHTML, MONTHS, hoy: () => madParts(ahora()).day, madDia: iso => madParts(new Date(Date.parse(iso))).day, openIG, openPast, withPrev, setDate, madridISO, estIco, cambiosIco, motivoDe,   // the marks (D-081, mesa ≥ 3.66)
     PASOS, pasoDe, noteOf,   // the month's step bar (D-084, mesa ≥ 3.68)
     mesDe, pasosDe, rangeLabel,   // one step per month (D-119, mesa ≥ 3.91)
     zN, ahora, yaPaso, vencida, vencidas, avisosCal, cambiosProg, huecosVacios, envHuella, envHuellaPoner, envHu, envHuPoner, webTableros, envLeer: () => estLeer(), vencRefrescar, vencRevisar, fueraEstado, programadaAlDia, cycleOf,   // what is due (D-120, mesa ≥ 3.92)

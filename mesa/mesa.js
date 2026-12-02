@@ -119,6 +119,15 @@
   let downOnBackdrop = false;
   const TAB = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   let locked = false;    // another tab/window took over: this one stops saving
+  // ---- varias ventanas · lote 3 (D-552) ---- «mira»: this window has no turn and no cover. It opens, moves and draws as always and
+  // writes nothing of its own. `locked` stays true in it (every guard that cuts a change goes on cutting, and a skill reads
+  // MESA.status().locked as before); what only looks asks tapada() instead. Off: nobody turns it on but MESA._test.sinTurno (lot 4 will)
+  let mira = false;
+  const tapada = () => locked && !mira;   // without the turn and covered, as before lot 3: nothing runs here, not even looking
+  const UI = Symbol('ui');                // the interface's own navigation (M._in.ir, D-553): in «mira» it asks for no turn; a call from outside can't carry it
+  const veDe = o => mira && !MOVIL && !!(o && o[UI]);
+  const CINT = { n: 0, ult: null };       // the belt (D-554): the writes with journal that txCon refused in «mira»
+  // ---- /varias ventanas · lote 3 ----
   // the Mesa on the iPhone (movil.html, D-267): <html data-movil>. The core without the desk: never its shell, nothing written on its
   // own (only what Kevin touches, M._in.movil.operar), its notices to the phone's face. Fixed at load: index.html never has it.
   const MOVIL = !!(document.documentElement && document.documentElement.hasAttribute('data-movil'));
@@ -173,6 +182,7 @@
   }
   function claim() {
     if (MOVIL && movilParada) return Promise.resolve();   // a phone tab put to sleep by another never claims back (review 4 of lot 4): only «Usar aquí» (reload)
+    if (mira) miraDejar();   // asked for the turn from «mira» (MESA.open of a skill, «Usar aquí»): what it had in memory may be old and goes first (D-552)
     locked = MOVIL ? !movilTurno : !!NUBE.pausa;   // the cloud's pause (D-254) holds over a tab's claim: another computer has the Mesa; the iPhone, until it holds it
     if (bc) { try { bc.postMessage({ t: 'claim', id: TAB }); } catch (e) { /* */ } }
     if (root) root.querySelectorAll('.lock:not(.nubelock)').forEach(o => o.remove());
@@ -206,6 +216,28 @@
     o.innerHTML = `<div class="card dlg"><h3>La mesa está abierta en otra pestaña</h3><p>Para no pisar cambios, esta se ha pausado. ${ed}</p><div class="form"><div class="row"><button type="button" class="btn" data-act="takeover">Usar aquí</button></div></div></div>`;
     root.append(o);
   }
+  // ---- varias ventanas · lote 3 (D-552) ----
+  // «mira» on: what losing the turn does (lockHere) without the cover. The designer's edit in flight and what is pending are saved
+  // while it still has the turn; then nothing writes, the tab's lock goes and the boards in memory with it (another window may
+  // write them now). Never from a pause (another tab's, the cloud's, a new version) nor on the iPhone. Off: only by asking for the
+  // turn (claim → miraDejar), which is what «Usar aquí» will do (lot 4).
+  async function miraPoner() {
+    if (MOVIL) return false;
+    if (mira) return true;
+    if (locked || locking) return false;
+    locking = true;
+    try {
+      if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }
+      try { await flushNow(); } catch (e) { /* */ }
+    } finally { locked = true; mira = true; locking = false; memSoltar(); }
+    if (held) { held(); held = null; }
+    histOlvidar();                       // ⌘Z is each window's, and this one changes nothing now
+    return true;
+  }
+  // out of «mira», before the opening that asked for the turn reads anything: the open board and the copies in memory go (the
+  // window with the turn may have written them since), and ⌘Z starts again. Sync on purpose: nothing can run in between
+  function miraDejar() { mira = false; S = null; PB = null; memSoltar(); histOlvidar(); }
+  // ---- /varias ventanas · lote 3 ----
 
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
@@ -4341,7 +4373,7 @@ ${TK_FUENTES}
   // what MESA.open of another month does (pieza 3a): it becomes the active one at once and the feed goes to its point; another month of
   // the same board, only mesFijar. If it can't change now (a window, a menu, a field, the editor, a job), it doesn't and says why
   async function cabIr1(m) {
-    if (!S || locked) return false;
+    if (!S || tapada()) return false;   // «mira» changes month too (D-553)
     if (m === mesActivo) { feedMovido = false; feedIr(m); return true; }   // the quick jump (pieza 5)
     if (busyGuard()) return false;
     const no = activarNo(); if (no) { toast(`No se cambia de mes ahora: ${no}.`); return false; }
@@ -9620,7 +9652,7 @@ ${TK_FUENTES}
   let activando = 0;
   const pendiente = () => !!(saveTimer || noteTimer || motTimer);
   function activarNo(o = {}) {         // o.key: the board it would go to; o.flojo: Kevin didn't ask for it clearly (settling a scroll, touching a post of another month)
-    if (!S || locked) return 'no hay un mes abierto aquí';
+    if (!S || tapada()) return 'no hay un mes abierto aquí';   // «mira» changes month too: nothing is written by it (D-553)
     if (o.key && o.key !== S.key && o.flojo && skillViva() && SKILL.key === S.key) return SKILL_NO;   // pieza 8 (D-329)
     if (MOVIL) return 'en el iPhone se mira un tablero cada vez';
     if (importEscribe || importing || uploadsBusy() || xferRun) return 'hay un trabajo en marcha';
@@ -11756,7 +11788,7 @@ ${TK_FUENTES}
   // vista cliente nor in a paused tab. With the keyboard, the grid is a stop of Tab and ⇧F10 / the menu key open it over its
   // first cell
   function menuFeed(x, y, k, foco) {
-    if (!S || root.classList.contains('client') || locked) return false;
+    if (!S || root.classList.contains('client') || tapada()) return false;   // «mira» opens it (D-553): what it offers stays cut where it changes
     const n = fillersOf(), hay = S.slots.some(s => memoOf(s)), l = [];
     if (k != null && k < n) { if (previewAt(k)) l.push({ t: 'Quitar portada', hacer: () => delPreview(k) }); l.push({ t: 'Quitar hueco', hacer: () => quitarHueco(k) }, '-'); }
     l.push({ t: memosOpen ? 'Cerrar todas las notas' : 'Abrir todas las notas', off: !hay && !memosOpen, tip: hay || memosOpen ? '' : 'Ninguna publicación tiene Nota', hacer: alternarNotas });

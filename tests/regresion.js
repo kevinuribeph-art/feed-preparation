@@ -36352,15 +36352,15 @@
     ok(q(`.fmes[data-mes="${MES}"]`) === wN && hN.every((n, i) => wN.children[i] === n), 'noviembre cambió');
   });
 
-  prueba('VB20', 'Lo de esta pestaña manda sobre un registro más viejo; y con algo suyo sin guardar, el tablero o el cliente abiertos que otra pestaña quitó quedan a deber, sin cerrarse ni perder lo suyo (D-548, D-550)', async () => {
+  prueba('VB20', 'Un registro con otro contenido y un guardado más viejo (una importación) se pinta igual; y con algo suyo sin guardar, el tablero o el cliente abiertos que otra pestaña quitó quedan a deber, sin cerrarse ni perder lo suyo (D-548, D-550)', async () => {
     await tablero([pub(1), pub(2)]); await M.flush();
     const key = M.status().key, viejo = await M._in.idbGet('boards', key);
     M._test.setNote('r1', 'lo mío, más nuevo'); await M.flush();
     const v = JSON.parse(JSON.stringify(viejo)); v.slots.find(x => x.id === 'r2').name = v.slots.find(x => x.id === 'r2').notionName = 'Foto 9.9'; v.editedAt = vbMas(v.editedAt || v.savedAt);
-    await vbPon('boards', key, v);   // otro contenido, con un guardado de antes que el de aquí
+    await vbPon('boards', key, v);   // otro contenido, con un guardado de antes que el de aquí (la importación elige por editedAt y conserva su savedAt)
     let out = await VP().pintar([['boards', key]]);
-    igual([out.pintado, out.fallo], [[], []], 'un registro más viejo que lo de aquí');
-    igual([slot('r1').note, slot('r2').name], ['lo mío, más nuevo', 'Foto 1.2'], 'el tablero abierto');
+    igual([out.pintado, out.fallo], [[['boards', key]], []], 'un registro importado, más viejo que lo de aquí');
+    igual([slot('r1').note, slot('r2').name], ['', 'Foto 9.9'], 'el tablero abierto, como el registro');
     M._test.setNote('r2', 'sin guardar');
     await vbQuita('boards', key);
     out = await VP().pintar([['boards', key]]);
@@ -36386,6 +36386,12 @@
     const out = await VP().aLaVista();
     ok(out.pintado.some(([n, k]) => n === 'boards' && k === fdO), 'octubre: ' + json(out.pintado));
     ok(/8\.7/.test(q('.cell[data-slot="fd-o1"]').textContent), 'octubre no enseña el nombre nuevo');
+    // otro contenido sin tocar ningún sello (la importación reescribe captions así): por su pieza y a la vista
+    const r2 = await M._in.idbGet('boards', fdO), s2 = r2.slots.find(x => x.id === 'fd-o2'); s2.name = s2.notionName = 'Foto 8.6';
+    await vbPon('boards', fdO, r2);
+    const o2 = await VP().pintar([['boards', fdO]]);
+    igual(o2.pintado, [['boards', fdO]], 'sin sellos nuevos, por su pieza');
+    ok(/8\.6/.test(q('.cell[data-slot="fd-o2"]').textContent), 'octubre no enseña el otro nombre nuevo');
   });
 
   prueba('VB22', '⌘Z nunca deshace lo que escribió otra pestaña: tras pintar su cambio en el mes abierto, la historia empieza de nuevo (D-548)', async () => {
@@ -36422,12 +36428,31 @@
   prueba('VB24', 'Las pasadas pedidas mientras otra espera se juntan en una; la nota de la nube sin su registro (apuntarSinVersion) no avisa de ninguna pieza (D-546, D-547)', async () => {
     await tablero([pub(1)]); await M.flush();
     const key = M.status().key;
-    const a = VP().pintar([['boards', key]]), b = VP().pintar([['clients', CLIENTE]]), c = VP().pintar([['ubicaciones', 'ub-vb24']]);
-    ok(a === b && b === c, 'tres pasadas pedidas seguidas');
-    const r = await a; igual(r.fallo, [], 'la pasada');
+    const { l, r } = await vbLee(async () => {
+      const a = VP().pintar([['boards', key]]), b = VP().pintar([['clients', CLIENTE]]), c = VP().pintar([['ubicaciones', 'ub-vb24']]);
+      ok(a === b && b === c, 'tres pasadas pedidas seguidas');
+      return a; });
+    igual(r.fallo, [], 'la pasada');
+    ok(['get boards ' + key, 'get clients ' + CLIENTE, 'get ubicaciones ub-vb24'].every(x => l.includes(x)), 'lo que leyó la pasada juntada: ' + json(l));
     const v = await vbOye(() => M._in.nubeAlmacen.apuntarSinVersion());
     igual(vbP(v), [], 'avisos de apuntarSinVersion');
     await M._in.diario.vaciar();
+  });
+
+  prueba('VB25', 'Un mes nuevo que añade otra pestaña se dibuja en el feed con su registro (sin leer los otros meses uno a uno) y sale en la cabecera (D-548)', async () => {
+    await fdDos(); await M._in.feedCargar(); await hasta(() => VP().enMemoria(fdO), 4000, 'la copia de octubre');
+    const dic = CLIENTE + '-2026-12', rec = JSON.parse(JSON.stringify(await M._in.idbGet('boards', fdO)));
+    Object.assign(rec, { key: dic, month: '2026-12', savedAt: vbMas(rec.savedAt), editedAt: vbMas(rec.savedAt) });
+    rec.slots = [{ ...fcSlot('fd-d1', '5.1', 10, '2026-12'), photos: [], note: '' }]; ['prev', 'historias', 'pasos', 'previews', 'fillers', 'pins'].forEach(k => delete rec[k]);
+    await vbPon('boards', dic, rec);
+    try {
+      const e = await vbPinta([['boards', dic]]), out = e.r.r, l = e.r.l;
+      igual([out.pintado, out.fallo], [[['boards', dic]], []], 'lo que dice pintar');
+      ok(l.includes('get boards ' + dic) && l.every(x => x === 'get boards ' + dic || x === 'getAll boards') && l.filter(x => x === 'getAll boards').length <= 1, 'lo leído: ' + json(l));
+      vbSinEscribir(e, 'el mes nuevo');
+      await hasta(() => q('.fmes[data-mes="2026-12"] .cell[data-slot="fd-d1"]'), 3000, 'diciembre en el feed');
+      ok(VP().enMemoria(dic), 'su copia');
+    } finally { await M._in.idbDel('boards', dic); await VP().pintar([['boards', dic]]); }
   });
 
   window.pasarBateria = pasar;

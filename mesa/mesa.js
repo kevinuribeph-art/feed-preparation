@@ -1727,7 +1727,7 @@
   // ones that go in (all, or without the repeated ones) or null (Cancelar: nothing changes). The orange ones go in without
   // asking, with one light notice once the rest is decided (D-127)
   let repeAsk = null;
-  const repeCancel = () => { const f = repeAsk; repeAsk = null; if (f) f(null); };
+  const repeCancel = () => { const f = repeAsk; repeAsk = null; if (f) f(null); if (M.carpetasUI && M.carpetasUI.cerrado) M.carpetasUI.cerrado(); };   // and the question of the same photo exported again (D-531)
   async function repetidas(items, ctx) {
     const rep = [], lig = [];
     for (const it of items) { const u = await usoFoto(it.name, it.size, ctx); if (!u) continue; const r = rellenoLigero(it.name, it.size, u); if (r) lig.push({ it, uso: r }); else rep.push({ it, u }); }
@@ -1783,10 +1783,20 @@
     let files = list.filter(f => f && f.size).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
     const into = targetSlotId || (opts && opts.aviso);   // photos going into a post warn if used before (D-022); into the tray they just go in
     const pre = new Map((opts && opts.pre) || []);       // file -> its {w, h, thumb}, decoded while comparing it (D-528)
+    let usar = new Map(), sust = new Map();              // on a post: file -> the photo already here it is / the one it replaces (D-531)
     if (into) {
       const d = root && root.querySelector('.detail'), back = d && !d.hidden && !d.dataset.dlg && d.dataset.slot ? { id: d.dataset.slot, idx: cur.idx } : null;
-      const ok = await repetidas(files.filter(f => OK_TYPES.includes(f.type || '')).map(f => ({ f, name: f.name, size: f.size })), { slot: into });
-      if (back && S === B && d.hidden) openDetail(back.id, back.idx);   // the post view the photos were dropped on comes back
+      const vuelve = () => { if (back && S === B && d.hidden) openDetail(back.id, back.idx); };   // the post view the photos were dropped on comes back
+      const fotos = files.filter(f => OK_TYPES.includes(f.type || ''));
+      if (fotos.length && M.carpetasUI && M.carpetasUI.paraCasilla) {   // the same photo exported again: compared first (D-531)
+        const r = await M.carpetasUI.paraCasilla(fotos, into);
+        if (!r || S !== B) { vuelve(); return []; }
+        r.pre.forEach((v, f) => pre.set(f, v)); usar = r.usar; sust = r.sust;
+        const faltan = [...usar.values()].filter(id => !M.files[id]); if (faltan.length) await loadThumbs(faltan);
+      }
+      const quien = f => { const x = usar.has(f) && M.files[usar.get(f)]; return x ? { name: x.name, size: x.size } : { name: f.name, size: f.size }; };   // the warning, with the one that stays
+      const ok = await repetidas(fotos.map(f => ({ f, ...quien(f) })), { slot: into });
+      vuelve();
       if (!ok) return [];
       const go = new Set(ok.map(x => x.f)); files = files.filter(f => go.has(f) || !OK_TYPES.includes(f.type || ''));
     }
@@ -1803,6 +1813,16 @@
           continue;
         }
         if (f.size > LIMITE_ARCHIVO) { toast(`${f.name} mide ${pesoTxt(f.size)}: la Mesa no guarda archivos de más de ${pesoTxt(LIMITE_ARCHIVO)}.`); continue; }   // D-279
+        if (usar.has(f)) {             // on a post, the photo already here (D-531): as when it comes from the tray (a copy if this board has it in a post)
+          const u = usar.get(f), id = refsOf({ slots: B.slots, prev: B.prev, tray: [] }).has(u) ? await copiaFoto(u) : u;
+          if (id && !got.includes(id)) got.push(id);
+          continue;
+        }
+        if (sust.has(f)) {             // it takes the place of the old one, which nothing uses (D-530)
+          try { const h = await entrarFoto({ client: B.client, idx: new Map(), paso: Promise.resolve() }, null, f, type, { sustituye: sust.get(f), pre: pre.get(f) }); if (!got.includes(h.id)) got.push(h.id); }
+          catch (e) { toast(e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message))) ? 'El navegador no tiene espacio para más fotos.' : `${f.name}: no se pudo guardar.`); }
+          continue;
+        }
         // the same photo already here: in the tray (the client's, D-041) it is taken from there (never twice in it); used in
         // this board, a copy goes in (each post keeps its own crop); only in other boards of this client, its record is the same
         const same = Object.keys(M.files).filter(id => M.files[id].name === f.name && M.files[id].size === f.size && !M.files[id].design);

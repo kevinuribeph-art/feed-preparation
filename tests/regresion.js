@@ -34978,6 +34978,35 @@
     ok(c2 !== id2.c && !M.board().tray.includes(id2.c) && M.board().tray.includes(c2), 'la retocada no sustituyó');
   });
 
+  prueba('JD8', 'En una publicación: la misma foto que ya va en otra da el aviso de D-022 con la de aquí y sin archivo nuevo; sin usar, entra la de aquí; un retoque, antes su aviso; cerrarlo no pone nada (D-531)', async () => {
+    const id = await sesion4();
+    M._test.place('r1', id.a); await M.flush();
+    const n0 = Object.keys(M.files).length;
+    const p = M.addFiles([await escena('jd-a.jpg', 11, { meta: 'x' })], 'r2');
+    const d = await hasta(() => dialogo() && dialogo().dataset.dlg === 'repe' && dialogo(), 8000, 'el aviso de D-022');
+    ok(/^Ya usada/.test(d.querySelector('h3').textContent) && d.querySelector('p').textContent === 'jd-a.jpg', 'el aviso: ' + d.textContent);
+    await pulsar('.detail:not([hidden]) [data-act="repe"][data-m="usar"]');
+    const got = await p;
+    ok(got.length === 1 && M.files[got[0]].name === 'jd-a.jpg' && M.files[got[0]].size === M.files[id.a].size, 'no es la de aquí: ' + json(got));
+    // sin usar: la de aquí, sin preguntar
+    const r = await M.addFiles([await escena('jd-b.jpg', 12, { calidad: 0.82 })], 'r3');
+    ok(!dialogo() && r.length === 1 && r[0] === id.b, 'sin usar: ' + json(r));
+    ok(Object.keys(M.files).length <= n0 + 1, 'entró un archivo de más');
+    // un retoque: su aviso primero; cerrarlo, nada
+    sinAvisos4();
+    const p2 = M.addFiles([await escena('jd-c.jpg', 13, { ret: RET1 })], 'r2');
+    const d2 = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 8000, 'el aviso del retoque');
+    ok(/Subir «jd-c\.jpg»/.test(d2.querySelector('h3').textContent) && /a «Foto 1\.2»/.test(d2.textContent) && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d2.textContent);
+    q('.detail:not([hidden]) .card > .x').click();
+    igual(await p2, [], 'cerrar el aviso puso algo');
+    ok(M.board().tray.includes(id.c), 'cerrar el aviso cambió la bandeja');
+    const p3 = M.addFiles([await escena('jd-c.jpg', 13, { ret: RET1 })], 'r2');
+    await hasta(() => dialogo() && dialogo().querySelector('.cp-ret'), 8000, 'el aviso otra vez');
+    await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
+    const g3 = await p3;
+    ok(g3.length === 1 && g3[0] !== id.c && porNombre()['Sesión'].files[2] === g3[0] && !(await M._in.idbGet('files', id.c)), 'la retocada no sustituyó: ' + json(g3));
+  });
+
   prueba('JD9', 'Lo que no compara, como hasta ahora: subir sin aviso, la bandeja del editor y sin carpetas.js; y dos de la misma subida con el mismo nombre se comparan entre sí (D-528)', async () => {
     let id = await sesion4();
     await ui().subir(items4([await escena('jd-a.jpg', 11, { meta: 'x' })], ['Directa']), null, { sinAviso: true });

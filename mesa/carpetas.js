@@ -213,6 +213,8 @@
     const x = I().root().querySelector('.detail .card > .x'); if (x) x.focus();   // the safe one (it was on the page): Enter closes
   }
   const sinPlan = (fotos, idx) => ({ por: new Map(fotos.map(it => [it, { t: idx.has(it.file.name + '|' + it.file.size) ? 'ya' : 'nueva' }])), pre: new Map(), hay: false, nRet: 0 });
+  // the warning closed by the ×, Esc, a click outside or another window: a question from a post gets nothing (D-531)
+  function cerrado() { const p = pendiente; pendiente = null; if (p && p.casilla) p.casilla(null); }
   async function preparar(items, destino, fallan = 0) {
     const c = clasificar(items), { fotos } = c;
     barra(null);
@@ -229,6 +231,29 @@
     pendiente = { c, destino, fallan, plan };   // after the window: opening it closes what was asked before
     return pendiente;
   }
+  // files dropped on a post (addFilesNow, D-531): {pre, usar: Map(file -> the photo here it is), sust: Map(file -> the one it
+  // replaces)}, or null (nothing goes in). With «otro retoque», always the warning; the same ones, without asking.
+  async function paraCasilla(files, into) {
+    const vacio = { pre: new Map(), usar: new Map(), sust: new Map() };
+    if (!I().S || comparando || enMarcha) return vacio;
+    let plan; const fotos = files.map(file => ({ path: [], file, type: file.type, orig: file }));
+    try { plan = await analizar(fotos); } catch (e) { return vacio; }
+    if (plan.cancelada) return null;
+    const res = { pre: new Map([...plan.pre].map(([it, v]) => [it.file, v])), usar: new Map(), sust: new Map() };
+    if (plan.nRet) {
+      const esc = I().esc, s = into && I().slot(into);
+      mostrar(fotos, plan, { titulo: fotos.length === 1 ? `Subir «${esc(fotos[0].file.name)}»` : `Subir ${num(fotos.length)} fotos`, a: s ? `«${esc(s.name)}»` : 'la publicación' });
+      const v = await new Promise(r => { pendiente = { casilla: r }; });
+      if (!v) return null;
+      if (v === 'todas') return res;
+    }
+    plan.por.forEach((v, it) => {
+      if (v.t === 'igual' && v.id) res.usar.set(it.file, v.id);
+      else if (v.t === 'retoque' && v.id) (v.sustituye ? res.sust : res.usar).set(it.file, v.id);
+    });
+    return res;
+  }
+
   // ---------- the upload ----------
   function barra(txt, frac) {
     const root = I().root && I().root(), tray = root && root.querySelector('.tray');
@@ -385,7 +410,8 @@
     else if (act === 'cp-ir' || act === 'cp-todas') {   // «Subir N» / «Subir las N igualmente», as today (D-529)
       const p = pendiente; pendiente = null; I().closeDetail();
       if (!p) return;
-      subirYa(act === 'cp-ir' || !p.plan ? p : { ...p, plan: { por: new Map(), pre: p.plan.pre } });
+      if (p.casilla) p.casilla(act === 'cp-ir' ? 'si' : 'todas');
+      else subirYa(act === 'cp-ir' || !p.plan ? p : { ...p, plan: { por: new Map(), pre: p.plan.pre } });
     }
     else if (act === 'cp-cancelar') { if (enMarcha) enMarcha.cancelar = true; if (comparando) comparando.cancelar = true; }
   }
@@ -462,6 +488,6 @@
     else abrirMenu(e.clientX, e.clientY, null, ph ? { file: ph.dataset.file || ph.dataset.f, mesa } : { mesa });
   }, true);
 
-  M.carpetasUI = { version: VERSION, accion, soltar, elegidas, subir, desdeEntradas, clasificar, abrirMenu, cerrarMenu, analizar, _comparar: comparar, _muestra: muestra };
+  M.carpetasUI = { version: VERSION, accion, soltar, elegidas, subir, desdeEntradas, clasificar, abrirMenu, cerrarMenu, analizar, paraCasilla, cerrado, _comparar: comparar, _muestra: muestra };
   (window.MESA_CARGA = window.MESA_CARGA || {}).carpetas = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

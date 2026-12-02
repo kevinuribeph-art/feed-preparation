@@ -23,7 +23,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
 - `index.html` lleva la CSP de la Mesa en un `<meta>` (D-252: ningún script en línea ni manejador `on…=`; todo script es un
   archivo) y carga, sin async, `tema.js` (el tema oscuro antes de pintar), `mesa.js` (núcleo, expone `window.MESA`), `solomira.js` (justo detrás de `mesa.js`: la
   cara de «solo mira» de una ventana, D-541 a D-545, apagada hasta el lote 4 de «Varias ventanas»: el estado de la cabecera y la guarda
-  que frena, antes que cualquier manejador, lo que cambia; `MESA._in.soloMira`, en las pruebas `MESA._test.soloMira`),
+  que frena, antes que cualquier manejador, lo que cambia; `MESA._in.soloMira`, en las pruebas `MESA._test.soloMira`; el núcleo que mira
+  sin turno ni tapa y no escribe, «mira», D-552 a D-557, también apagado: `MESA._in.mira`, `tapada`, la navegación de la interfaz por
+  `MESA._in.ir` y, en las pruebas, `MESA._test.sinTurno`),
   `portal/supa.js` (la sesión de Supabase: una sola instancia para toda la Mesa, `MESA._in.supa`), `entrada.js` (la entrada, D-262:
   contraseña en cada ventana nueva, el código de la app a los 30 días, el alta, «¿Olvidaste?» y la pantalla de carga; guarda la
   sesión cifrada con la contraseña; va antes que la nube, que crea la sesión al cargar), `nube.js` (la nube: sube

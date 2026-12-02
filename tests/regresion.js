@@ -34578,7 +34578,7 @@
     ok(!src.includes('en Ajustes ›'), 'queda un «en Ajustes ›» sin «los Ajustes del iPhone»');
   });
 
-  prueba('JB10', '«Buscar versión nueva» no recarga a destiempo (D-521; revisión en frío): si Kevin sale de «Ajustes» mientras mira, lo que llega después no recarga; al volver, nada de la visita anterior; con una hoja abierta no recarga y deja «Recargar»; mientras mira, aria-busy y un segundo toque no pide otra vez; sin respuesta, a los segundos dice que no pudo', async () => {
+  prueba('JB10', '«Buscar versión nueva» no recarga a destiempo (D-521; revisión en frío): si Kevin sale de «Ajustes» mientras mira, lo que llega después no recarga; al volver, nada de la visita anterior; con una hoja abierta no recarga y deja «Recargar»; mientras mira, un segundo toque no pide otra vez; sin respuesta, a los segundos (con el tope de verdad, por su señal) dice que no pudo', async () => {
     await tableroMovil();
     await enMovilPagina(async () => {
       const f0 = W.fetch, C = M.movil._C, r0 = C.recargar, t0 = C.ajTope; let recargas = 0; C.recargar = () => { recargas++; };
@@ -34588,7 +34588,7 @@
         let suelta; W.__jbFetch = [];
         W.fetch = (u, o) => { W.__jbFetch.push(String(u)); return new Promise(r => { suelta = () => r(new W.Response('<script src="mesa.js?v=9.99"></script>', { status: 200 })); }); };
         jbFila('buscar').click(); await hasta(() => jbNota('buscar') === 'Mirando…', 3000, '«Mirando…»');
-        igual(jbFila('buscar').getAttribute('aria-busy'), 'true', 'sin aria-busy mientras mira');
+        ok(!jbFila('buscar').hasAttribute('aria-busy'), 'aria-busy sobre la nota que lee VoiceOver');
         jbFila('buscar').click(); await espera(150); igual(W.__jbFetch.length, 1, 'un segundo toque pidió otra vez');
         W.document.querySelector('#movil header [data-a="atras"]').click();
         await hasta(() => W.location.hash === '#hoy' && W.document.querySelector('#movil .cifras'), 6000, 'Hoy');
@@ -34610,8 +34610,9 @@
         jbFila('buscar').click(); await hasta(() => recargas === 1, 3000, '«Recargar» no recarga');
         // sin respuesta: el tope (aquí acortado) dice que no pudo
         await jbEntrar(); C.ajTope = 300;
-        W.fetch = (u, o) => new Promise((r, x) => { o.signal.addEventListener('abort', () => x(new W.DOMException('abort', 'AbortError'))); });
-        jbFila('buscar').click(); await hasta(() => jbNota('buscar') === 'No se pudo mirar: inténtalo otra vez.', 3000, 'el tope');
+        W.fetch = (u, o) => { if (!o || !o.signal) return new Promise(() => {}); return new Promise((r, x) => { o.signal.addEventListener('abort', () => x(new W.DOMException('abort', 'AbortError'))); }); };   // sin señal, nunca contesta
+        const t0 = Date.now(); jbFila('buscar').click(); await hasta(() => jbNota('buscar') === 'No se pudo mirar: inténtalo otra vez.', 3000, 'el tope');
+        ok(Date.now() - t0 >= 250, 'dijo que no pudo antes del tope: ' + (Date.now() - t0) + ' ms');
         igual(recargas, 1, 'el tope recargó');
       } finally { W.fetch = f0; C.recargar = r0; C.ajTope = t0; }
     }, { w: 375, h: 667 });
@@ -34634,6 +34635,12 @@
       igual(jbVal('sync'), 'Otra cuenta', 'la fila no cambió con la hoja abierta');
       W.document.querySelector('#movil .velo').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'cerrar la hoja'); await espera(300);
       jbMismo(W.document.activeElement, jbFila('sync'), 'al cerrar, el foco no volvió a la fila nueva');
+      // un dibujo entero (aquí, otra apariencia) en el que la fila con el foco ya no tiene nada que decir
+      jbFila('sync').focus(); Object.assign(M.movil._ST, { fase: 'turno', sinSubir: 0, opsN: 0 });
+      W.localStorage.setItem('mesa-movil-tema', 'oscuro'); M.movil.pintar(); await espera(300);
+      ok(!jbFila('sync'), 'sigue la fila tras el dibujo');
+      jbMismo(W.document.activeElement, jbAj().querySelector('h1'), 'tras un dibujo entero, el foco no pasó al título');
+      W.localStorage.removeItem('mesa-movil-tema');
       jbNube('turno', { sinSubir: 0, opsN: 0 });
     }, { w: 375, h: 667 });
   });
@@ -34656,10 +34663,14 @@
         } finally { M.avisos.leer = l0; }
         const fila = jbFila('tema');
         fila.click(); await hojaCara('[data-tema]', '«Apariencia»');
-        W.document.querySelector('#movil .hoja.on [data-tema="oscuro"]').click(); await espera(200);
-        W.document.querySelector('#movil .velo').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'cerrar'); await espera(200);
-        W.dispatchEvent(new W.Event('online')); M.movil.pintar(); await espera(300);
-        ok(jbFila('tema') === fila && jbVal('tema') === 'Oscuro', 'el repintado rehízo la página o perdió «Oscuro»');
+        const a0 = M.avisos.ajustes; M.avisos.ajustes = () => { const x = JSON.parse(JSON.stringify(a0())); x.tipos.his = Object.assign({}, x.tipos.his, { on: true }); return x; };   // como si la nube trajera otro encendido con la hoja abierta
+        try {
+          W.document.querySelector('#movil .hoja.on [data-tema="oscuro"]').click(); await espera(200);
+          igual(jbVal('avisos'), '2 encendidos', 'al elegir, la fila «Avisos» se quedó con la cuenta vieja');
+          W.document.querySelector('#movil .velo').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'cerrar'); await espera(200);
+          W.dispatchEvent(new W.Event('online')); M.movil.pintar(); await espera(300);
+          ok(jbFila('tema') === fila && jbVal('tema') === 'Oscuro', 'el repintado rehízo la página o perdió «Oscuro»');
+        } finally { M.avisos.ajustes = a0; }
         W.localStorage.removeItem('mesa-movil-tema');
       });
     } finally { await yeFin(); }
@@ -34685,7 +34696,10 @@
         jbFila('salir').click(); h = await hojaCara('.mv-conf', 'la pregunta');
         h.querySelector('[data-a2="si"]').click(); await hasta(() => salidas === 1, 3000, 'salir');
         const f = jbFila('salir'); ok(f.disabled && mvTxt(f) === 'Cerrando sesión…', 'la fila no lo dice: ' + mvTxt(f));
-        f.click(); await espera(300); ok(!W.document.querySelector('#movil .hoja.on') && salidas === 1, 'un segundo toque preguntó o salió otra vez');
+        jbMismo(W.document.activeElement, jbAj().querySelector('h1'), 'al confirmar, el foco no pasó al título');
+        M.movil._C.ajsalir(); await espera(300); ok(!W.document.querySelector('#movil .hoja.on') && salidas === 1, 'un segundo toque preguntó o salió otra vez');
+        W.localStorage.setItem('mesa-movil-tema', 'oscuro'); M.movil.pintar(); await espera(300); W.localStorage.removeItem('mesa-movil-tema');   // un dibujo entero mientras sale
+        ok(jbFila('salir') && jbFila('salir').disabled && mvTxt(jbFila('salir')) === 'Cerrando sesión…' && jbVal('cuenta') === 'kevin.prueba@ejemplo-inventado.test', 'un dibujo quitó «Cerrando sesión…» o la cuenta');
         suelta();
       } finally { if (E) E.salir = s0; try { M._in.supa()._sesion(null); } catch (e) { /* */ } W.localStorage.removeItem('mesa-web-proyecto'); }
     }, { w: 375, h: 667 });

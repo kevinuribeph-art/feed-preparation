@@ -1004,7 +1004,7 @@
     const cola = c.cola ? ` <span class="q"><span class="qp">· </span>${c.cola}<span class="qt"> sin subir</span></span>` : '';
     return `<button type="button" class="nube${c.k ? ' ' + c.k : ''}" data-a="${c.a}" aria-label="${esc(c.lbl)}">${ic(c.ico)}<span class="num">${c.t}</span>${cola}</button>`;
   }
-  const pintarChip = () => { raiz.querySelectorAll('.top-r [data-chip],.top-l [data-chip-g]').forEach(x => { x.innerHTML = chip(); }); ajSync(); ajustarTitulo(); };
+  const pintarChip = () => { raiz.querySelectorAll('.top-r [data-chip],.top-l [data-chip-g]').forEach(x => { x.innerHTML = chip(); }); ajSync(); if (RUTA.p === 'ajustes') ajBuscarPintar(); ajustarTitulo(); };   // «Recargar» counts what is not uploaded
   // el título de la barra va centrado si cabe así; si no, ocupa el hueco que dejan los lados (como iOS)
   function ajustarTitulo() { raiz.querySelectorAll('.top').forEach(t => { const x = t.querySelector('.top-t'); if (!x || !x.textContent) return; t.classList.remove('ajusta'); if (x.scrollWidth > x.clientWidth + 1) t.classList.add('ajusta'); }); }
 
@@ -2104,7 +2104,7 @@
     [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
     if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
     ULT = html; ULT_H = location.hash;
-    ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`); if (f) f.focus({ preventScroll: true }); }
+    ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
   }
@@ -3801,7 +3801,16 @@
   const AJ = { leido: undefined, ver: null, visita: 0, n: 0, saliendo: false };
   function ajEntrar() { AJ.leido = undefined; AJ.ver = null; AJ.visita++; AJ.n++; }   // before its first drawing: nothing of the last visit is seen
   // lo que «Ajustes» cambia en su sitio lo apunta también en lo dibujado: el siguiente repintado no rehace la página (revisión, 9)
-  const ajULT = () => { if (RUTA.p === 'ajustes' && ULT_P === 'ajustes') ULT = C.pantAjustes(); };
+  function ajULT() {
+    if (RUTA.p !== 'ajustes' || ULT_P !== 'ajustes') return;
+    const u = ajCuenta(), cu = raiz.querySelector('[data-aj="cuenta"] .mv-aj-val');
+    if (!!cu !== !!(u || AJ.saliendo) || !!raiz.querySelector('[data-aj="avisos"]') !== hayAv()) return;   // another shape: let it draw
+    raiz.querySelectorAll('[data-aj="tema"] .mv-aj-val').forEach(v => { if (v.textContent !== ajTema()) v.textContent = ajTema(); });
+    raiz.querySelectorAll('[data-aj="avisos"] .mv-aj-val').forEach(v => { if (v.textContent !== ajAvTxt()) v.textContent = ajAvTxt(); });
+    if (cu && u && cu.textContent !== u.email) cu.textContent = u.email;
+    ajBuscarPintar(true); ajSync();
+    ULT = C.pantAjustes();
+  }
   const ajAvTxt = () => AJ.leido ? (avEncendidos() ? plural(avEncendidos(), 'encendido', 'encendidos') : 'Apagados') : '';
   async function leerAjustes() {
     const yo = AJ.visita; if (!hayAv()) return;
@@ -3842,25 +3851,28 @@
   const AJ_VER = { mirando: 'Mirando…', ultima: 'Tienes la última.', sinred: 'Sin conexión: no se pudo mirar.', fallo: 'No se pudo mirar: inténtalo otra vez.', recargando: 'Recargando…' };
   function ajBuscarDe() {
     const q = sinSubirN();
+    if (AJ.ver === 'nueva') AJ.q = q;
     if (AJ.ver === 'nueva') return { t: 'Recargar', nota: 'Hay una versión nueva.' + (q ? ` ${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.` : '') };
     return { t: 'Buscar versión nueva', nota: AJ_VER[AJ.ver] || '' };
   }
   const ajBuscar = () => { const b = ajBuscarDe(); return ajFila('buscar', b.t, '', { act: 'data-a="ajbuscar"', nota: b.nota, cls: 'mv-aj-acc', sinChev: true }); };
-  function ajBuscarPintar() {   // in its place: its focus and its live note stay
+  function ajBuscarPintar(sinULT) {   // in its place: its focus and its live note stay
     const f = raiz.querySelector('[data-aj="buscar"]'); if (!f) return;
     const b = ajBuscarDe(), t = f.querySelector('.mv-aj-t'), n = f.querySelector('.por');
     if (t.textContent !== b.t) t.textContent = b.t;
     if (n.textContent !== b.nota) n.textContent = b.nota;
-    f.setAttribute('aria-busy', AJ.ver === 'mirando' || AJ.ver === 'recargando' ? 'true' : 'false'); ajULT();
+    if (!sinULT) ajULT();   // no aria-busy: on the live note's ancestor VoiceOver could skip «Mirando…» (2.ª ronda, 8)
   }
   C.recargar = () => { try { location.reload(); } catch (e) { /* */ } };   // its own name: the battery watches it
   C.ajTope = 10000;   // how long «Buscar versión nueva» waits for movil.html (the battery shortens it)
   // only on «Ajustes», in the same visit and with nothing in use (a sheet, a field); after a save in course: if it left something
   // not uploaded, it says so first, unless the tap was «Recargar», once it said it
+  const ajTrasGuardar = async () => { for (let i = 0; RUN && i < 20; i++) await RUN.catch(() => null); };   // every save in course, one after another
   async function ajRecargar(dicho) {
-    const yo = ++AJ.n; AJ.ver = 'recargando'; ajBuscarPintar();
-    if (RUN) await RUN.catch(() => null);
+    const yo = ++AJ.n, q0 = AJ.q || 0; AJ.ver = 'recargando'; ajBuscarPintar();
+    await ajTrasGuardar();
     if (yo !== AJ.n || RUTA.p !== 'ajustes') return;
+    if (dicho && sinSubirN() > q0) dicho = false;   // more not uploaded than it said (a save that failed meanwhile): say it again
     const a = D.activeElement, ocupado = !!capas.querySelector('.hoja.on') || !!(a && raiz.contains(a) && esCampo(a));   // a sheet open or a field in use
     if (ocupado || (!dicho && sinSubirN())) { AJ.ver = 'nueva'; return ajBuscarPintar(); }
     C.recargar();
@@ -3894,18 +3906,21 @@
       const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
       if (b.dataset.a2 === 'no') return cerrarHojas();
       cerrarHojas(true);
-      AJ.saliendo = true;
-      const f = raiz.querySelector('[data-aj="salir"]'); if (f) { f.disabled = true; f.setAttribute('aria-busy', 'true'); f.querySelector('.mv-aj-t').textContent = 'Cerrando sesión…'; }
-      (async () => { try { if (RUN) await RUN.catch(() => null); if (M.entrada && M.entrada.salir) await M.entrada.salir(); } catch (e) { /* the entry screen says it */ } finally { AJ.saliendo = false; } })();
+      const u = ajCuenta(); AJ.saliendo = (u && u.email) || ' ';   // the address it leaves with: the group stays while it goes
+      const t = raiz.querySelector('#contenido h1'); if (t) t.focus({ preventScroll: true });
+      const f = raiz.querySelector('[data-aj="salir"]'); if (f) f.outerHTML = ajSalirHTML();
+      ajULT();
+      (async () => { try { await ajTrasGuardar(); if (M.entrada && M.entrada.salir) await M.entrada.salir(); } catch (e) { /* the entry screen says it */ } finally { AJ.saliendo = false; } })();
     });
   };
+  const ajSalirHTML = () => AJ.saliendo ? `<button type="button" class="campo mv-aj-f mv-aj-salir" data-aj="salir" disabled><span class="v"><span class="mv-aj-t">Cerrando sesión…</span></span></button>` : `<button type="button" class="campo mv-aj-f mv-aj-salir" data-a="ajsalir" data-aj="salir"><span class="v"><span class="mv-aj-t">Cerrar sesión</span></span></button>`;
   C.pantAjustes = () => {
     const lista = h => `<div class="lista mv-aj-l">${h}</div>`, u = ajCuenta();
     let html = top({ atras: 'Hoy', destino: 'hoy', sinChip: true }) + `<main class="main sin-tabs mv-aj" id="contenido"><div class="titulo"><h1 tabindex="-1" data-aj="titulo">Ajustes</h1><p>Solo en este iPhone, salvo los avisos</p></div>`;
     html += lista(ajFila('tema', 'Apariencia', ajTema(), { act: 'data-a="tema" aria-haspopup="dialog"' })
       + (hayAv() ? ajFila('avisos', 'Avisos', ajAvTxt(), { act: 'data-ir="avisos"' }) : ''));
     html += lista('<span data-aj-slot data-sig="" hidden></span>' + ajFila('version', 'Versión', 'Mesa ' + M.version) + ajBuscar());
-    if (u) html += lista(ajFila('cuenta', 'Cuenta', u.email) + `<button type="button" class="campo mv-aj-f mv-aj-salir" data-a="ajsalir" data-aj="salir"><span class="v"><span class="mv-aj-t">Cerrar sesión</span></span></button>`);
+    if (u || AJ.saliendo) html += lista(ajFila('cuenta', 'Cuenta', u ? u.email : AJ.saliendo.trim()) + ajSalirHTML());
     return html + '</main>';
   };
   // cada casilla es su operación: lo visto, lo guardado (el núcleo lo compara: cambiado en el Mac, un choque)

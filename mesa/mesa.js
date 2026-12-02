@@ -182,7 +182,7 @@
   }
   function claim() {
     if (MOVIL && movilParada) return Promise.resolve();   // a phone tab put to sleep by another never claims back (review 4 of lot 4): only «Usar aquí» (reload)
-    if (mira) miraDejar();   // asked for the turn from «mira» (MESA.open of a skill, «Usar aquí»): what it had in memory may be old and goes first (D-552)
+    if (mira) return miraSalir();   // asked for the turn from «mira» (MESA.open of a skill, «Usar aquí»): what it had in memory may be old and goes first (D-552)
     locked = MOVIL ? !movilTurno : !!NUBE.pausa;   // the cloud's pause (D-254) holds over a tab's claim: another computer has the Mesa; the iPhone, until it holds it
     if (bc) { try { bc.postMessage({ t: 'claim', id: TAB }); } catch (e) { /* */ } }
     if (root) root.querySelectorAll('.lock:not(.nubelock)').forEach(o => o.remove());
@@ -224,11 +224,12 @@
   async function miraPoner() {
     if (MOVIL) return false;
     if (mira) return true;
-    if (locked || locking) return false;
+    if (locked || locking || claiming || switching || activando) return false;   // a claim waiting for the lock, an opening or a change of month in flight: not now
     locking = true;
     try {
       if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }
       try { await flushNow(); } catch (e) { /* */ }
+      { const q = fueraQ; await q.catch(() => null); }   // a copy of another month still being written (pieza 8) ends with the turn
     } finally { locked = true; mira = true; locking = false; memSoltar(); }
     if (held) { held(); held = null; }
     histOlvidar();                       // ⌘Z is each window's, and this one changes nothing now
@@ -237,6 +238,19 @@
   // out of «mira», before the opening that asked for the turn reads anything: the open board and the copies in memory go (the
   // window with the turn may have written them since), and ⌘Z starts again. Sync on purpose: nothing can run in between
   function miraDejar() { mira = false; S = null; PB = null; memSoltar(); histOlvidar(); }
+  // the openings of «mira» in flight (M._in.ir): a claim waits for them, so none of them sets S after miraDejar with what it read
+  // before the other window's last save (review of lot 3)
+  const MV = { n: 0, w: [] };
+  const conMira = fn => async (...a) => {
+    if (!(mira && !MOVIL && a.some(x => x && typeof x === 'object' && x[UI]))) return fn(...a);
+    MV.n++;
+    try { return await fn(...a); } finally { if (!--MV.n) MV.w.splice(0).forEach(r => r()); }
+  };
+  async function miraSalir() {
+    while (mira && MV.n) await new Promise(r => MV.w.push(r));
+    if (mira) miraDejar();               // sync: nothing runs between the last opening and this
+    return claim();
+  }
   // ---- /varias ventanas · lote 3 ----
 
   // ---------- IndexedDB ----------
@@ -329,7 +343,8 @@
   }
   // Another tab opened a newer mesa, whose data this code must not touch: it stops here, without saving, until it is reloaded
   function versionNueva() {
-    locked = true; movilTurno = false; movilParada = true; memSoltar();
+    locked = true; mira = false; movilTurno = false;   // mira: under its cover nothing runs, not even looking (D-552)
+    movilParada = true; memSoltar();
     if (held) { held(); held = null; }   // the new tab needn't wait for this one
     if (MOVIL) { const f = MOVIL_IN.alVersion; if (f) { try { f(); } catch (e) { /* the phone's face */ } } return; }   // never over the phone's page (D-267)
     const m = 'Hay una versión nueva de la mesa';
@@ -2674,7 +2689,7 @@
   const MAX_FILLERS = 2;
   const fillersOf = (B = S) => (B && B.fillers > 0 ? Math.min(MAX_FILLERS, Math.floor(B.fillers)) : 0);   // B: the board (the open one if not given)
   function setFillers(n) {
-    if (!S) return false;
+    if (!S || mira) return false;   // «mira» changes nothing (D-554)
     if (n > MAX_FILLERS) { toast(`Como mucho ${MAX_FILLERS} huecos: con ellos ya cuadran las filas de 3.`, { ms: 6000 }); return false; }
     if (n > fillersOf() && !esNuevo()) { toast(NUEVO_TXT, { key: 'solo-nuevo' }); return false; }   // adding only in the newest board; taking out, always
     if (n > 0) S.fillers = n; else delete S.fillers;
@@ -2697,7 +2712,7 @@
     if (r && r.length && S === B && k < fillersOf() && M.files[f]) putPreview(k, f);
   }
   function delPreview(k) {             // the filler stays, black again
-    const f = previewAt(k); if (!f) return;
+    const f = previewAt(k); if (!f || mira) return;   // «mira» changes nothing (D-554)
     const B = S, c = S.previews.slice(); c[k] = null; setPreviews(c);
     const back = !refsOf(S).has(f); if (back) S.tray.unshift(f);
     changed();
@@ -2707,7 +2722,7 @@
     } });
   }
   function quitarHueco(k) {            // «Quitar hueco» of the feed's menu (D-282): the hole and its cover at once, its photo back to the tray
-    if (!S || k >= fillersOf()) return;
+    if (!S || mira || k >= fillersOf()) return;   // «mira» changes nothing (D-554)
     const f = previewAt(k);
     if (S.previews) { const c = S.previews.slice(); c.splice(k, 1); setPreviews(c); }
     if (f && !refsOf(S).has(f)) S.tray.unshift(f);
@@ -9964,7 +9979,7 @@ ${TK_FUENTES}
     curClient = null; S = null; render();
     return M.status();
   };
-  M.init = conTableros(M.init); M.open = conTableros(M.open); M.boot = conTableros(M.boot); M.openClient = conTableros(M.openClient);   // the boards read once per opening (A4)
+  M.init = conMira(conTableros(M.init)); M.open = conMira(conTableros(M.open)); M.boot = conMira(conTableros(M.boot)); M.openClient = conMira(conTableros(M.openClient));   // conMira: lot 3 (D-553)   // the boards read once per opening (A4)
   // ---------- the iPhone's core (D-267) ----------
   // The phone never computes a rule of its own: what it shows of a board comes from here, with the same functions the Mac uses.
   const estTxt = e => (ESTADOS.find(x => x[0] === e) || [e, e])[1];
@@ -10576,7 +10591,8 @@ ${TK_FUENTES}
   async function pausaNube(html) {
     if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }
     if (!locked) { try { await flushNow(); } catch (e) { /* */ } }
-    locked = true; NUBE.pausa = true; NUBE.alDia = false; NUBE.pausaHtml = html || ''; memSoltar();   // paused: nothing writes, and no cleanup runs
+    locked = true; mira = false; NUBE.pausa = true; NUBE.alDia = false;   // mira: under the cloud's cover nothing runs, not even looking (D-552)
+    NUBE.pausaHtml = html || ''; memSoltar();   // paused: nothing writes, and no cleanup runs
     if (!shellReady()) return;   // buildShell paints it, at once (nothing can be written in between)
     root.querySelectorAll('.lock').forEach(x => x.remove());
     if (!html) return;
@@ -11807,7 +11823,7 @@ ${TK_FUENTES}
   // vista cliente nor in a paused tab. With the keyboard, the grid is a stop of Tab and ⇧F10 / the menu key open it over its
   // first cell
   function menuFeed(x, y, k, foco) {
-    if (!S || root.classList.contains('client') || tapada()) return false;   // «mira» opens it (D-553): what it offers stays cut where it changes
+    if (!S || root.classList.contains('client') || tapada()) return false;   // «mira» opens it (D-553): what changes refuses there (setFillers, delPreview, quitarHueco)
     const n = fillersOf(), hay = S.slots.some(s => memoOf(s)), l = [];
     if (k != null && k < n) { if (previewAt(k)) l.push({ t: 'Quitar portada', hacer: () => delPreview(k) }); l.push({ t: 'Quitar hueco', hacer: () => quitarHueco(k) }, '-'); }
     l.push({ t: memosOpen ? 'Cerrar todas las notas' : 'Abrir todas las notas', off: !hay && !memosOpen, tip: hay || memosOpen ? '' : 'Ninguna publicación tiene Nota', hacer: alternarNotas });
@@ -12421,9 +12437,10 @@ ${TK_FUENTES}
       TIPOS: CA_TIPOS, EST: CA_EST, EST_CR: CA_EST_CR, EST_AC: CA_EST_AC, APS: CA_APS, OCULTOS0: CA_OCULTOS0 },
     ent: { leer: entLeer, esperar: () => entPend, listo: () => !!ENT, vivas: entVivas, get: id => ENT && ENT.get(id), estado: entEstado, propuesta: entPropuesta, nueva: entNueva, cambiar: entCambiar, borrar: entBorrar, devolver: entDevolver, avisar: entAvisar, url: entUrl, listas: entListas, caduca: entCaduca },
     get S() { return S; }, get CL() { return CL; }, get curClient() { return curClient; }, get locked() { return locked; },
-    get mira() { return mira; }, get tapada() { return tapada(); },   // varias ventanas, lot 3 (D-552): «mira», and «without the turn and covered»
+    get mira() { return mira; }, get tapada() { return tapada(); }, get miraAbriendo() { return MV.n; },   // varias ventanas, lot 3 (D-552): «mira», and «without the turn and covered»
     // the interface's navigation (D-553): the same opening as MESA.open / openClient / boot (their wrapper included); in «mira», without
-    // asking for the turn nor writing. A call from outside (a skill) can't carry its mark: it takes the turn as always
+    // asking for the turn nor writing. MESA.open / openClient / init / boot can't carry its mark: a skill takes the turn as always (this
+    // is the interface's own, never a skill's). miraAbriendo: the openings of «mira» in flight, which a claim waits for
     ir: { open: (k, o) => M.open(k, { ...(o || {}), [UI]: 1 }), openClient: id => M.openClient(id, { [UI]: 1 }), boot: () => M.boot({ [UI]: 1 }) },
     root: () => root, colPliegue, trayFold, shellReady, slot, changed, save, flushNow, render, renderFeed, renderBar, renderTray, refreshDetail, openDetail, closeDetail,
     get trayCarpeta() { return trayCarpeta; }, trayAbrir, pestNueva, pestIr, pestCerrar, pestLista, pestOrdenar, pestArrastrar, pestVisible, dondeGuardar, dondeVolver, trayLote, traySoltar, trayElegir, trayMover, trayCopiar, trayPegar, trayPuedePegar, trayPegaAlgo, get trayFoco() { return trayFoco; }, get trayClip() { return trayClip; }, rutaCarpeta, carpetasDeVista, cuentaCarpeta, minisPerezosas, MINIS_DE_UNA, ICON_CARPETA,

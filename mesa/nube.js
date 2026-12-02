@@ -1421,13 +1421,15 @@
   // lo pequeño (fotos de sesiones y de tareas, PDF de facturas), por detrás al abrir: hay pocos y sus módulos los leen enteros
   let RESTO = null;
   function traerResto() {
+    if (X().mira) return Promise.resolve(0);   // only the window with the turn talks to the cloud (D-555)
     if (RESTO) return RESTO;
     RESTO = (async () => {
       let n = 0;
       for (const a of ['tfotos', 'tareas', 'cfacturas', 'files']) {
+        if (X().mira) break;   // the window went to look meanwhile: the one with the turn brings the rest (D-555)
         let l = await X().nubeAlmacen.refsPendientes(a, a === 'files' ? 'past:' : null).catch(() => []);   // de las fotos, solo las miniaturas del mes anterior
         if (a === 'files') l = l.filter(([k]) => /^past:/.test(String(k)));   // de las fotos, solo las miniaturas del mes anterior (las demás, al verse)
-        await Promise.all(l.map(async ([k, ruta, ref]) => { try { const b = await bajarArchivo(ref); const r = await X().nubeAlmacen.ponerArchivo(a, k, ruta, ref.sha256, b, null); if (r) { n++; if (a === 'files' && X().pastLlego) X().pastLlego(String(k).slice(5), await X().idbGet('files', k)); } } catch (e) { /* la próxima vez */ } }));
+        await Promise.all(l.map(async ([k, ruta, ref]) => { try { if (X().mira) return; const b = await bajarArchivo(ref); if (X().mira) return; const r = await X().nubeAlmacen.ponerArchivo(a, k, ruta, ref.sha256, b, null); if (r) { n++; if (a === 'files' && X().pastLlego) X().pastLlego(String(k).slice(5), await X().idbGet('files', k)); } } catch (e) { /* la próxima vez */ } }));
       }
       if (n) { try { D.dispatchEvent(new CustomEvent('mesa-tareas')); D.dispatchEvent(new CustomEvent('mesa-nube-fotos')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ } }
       return n;
@@ -1440,12 +1442,14 @@
   // sobre una copia) se compara con la huella de arriba en ese mismo sitio. Solo si no coincide: lo de aquí se aparta (una vez por
   // registro, sin pisar nada ya apartado) y vuelve lo de arriba. Lo que tiene cambios de aquí en el diario no se toca: sube.
   async function verificarOriginales() {
+    if (X().mira) return 0;   // only the window with the turn talks to the cloud (D-555)
     let malos = 0, pendiente = false;
     const enRuta = (v, ruta) => { let x = v; for (const p of String(ruta).replace(/^el valor/, '').match(/[^.[\]]+/g) || []) { if (x == null || typeof x !== 'object') return undefined; x = x[/^\d+$/.test(p) && Array.isArray(x) ? +p : p]; } return x; };
     for (const a of ['files', 'tfotos', 'cfacturas', 'tareas']) {
       const arriba = await X().nubeAlmacen.refsArriba(a), porClave = new Map();
       for (const [k, ruta, b] of await X().nubeAlmacen.blobsDe(a)) { const s = arriba.get(k); if (s && s[ruta]) { if (!porClave.has(k)) porClave.set(k, []); porClave.get(k).push([ruta, b, s[ruta]]); } }
       for (const [k, l] of porClave) {
+        if (X().mira) { pendiente = true; break; }   // the window went to look meanwhile: checked again on the next opening with the turn (D-555)
         const mal = [];
         for (const [ruta, b, sha] of l) { let h; try { h = await huellaLocal(a, k, ruta, b); } catch (e) { pendiente = true; continue; } if (h !== sha) mal.push(ruta); }
         if (!mal.length || (await X().nubeAlmacen.enDiario(a, k))) continue;   // con cambios de aquí por subir: no se toca
@@ -1808,12 +1812,14 @@
     // cabecera. Después, comprobar(): solo un resumen.
     subirTodo: async () => {
       if (!X().NUBE.activa || !N) return { error: 'la nube no está encendida en este navegador' };
+      if (X().mira) return { error: 'esta ventana solo mira: lo hace la ventana con el turno' };   // D-555
       TODO = { hechos: 0, total: 0 }; pintar();
       try { return await N.subirTodo({ progreso: p => { TODO = p; pintar(); } }); }
       finally { TODO = null; pintar(); }
     },
     comprobar: async () => {
       if (!X().NUBE.activa || !N) return { error: 'la nube no está encendida en este navegador' };
+      if (X().mira) return { error: 'esta ventana solo mira: lo hace la ventana con el turno' };   // D-555
       return N.comprobar({ rutas: async () => { const s = new Set(); for (const a of ['files', 'tfotos', 'cfacturas', 'tareas']) for (const n of await AL().listar('mesa', a)) s.add(a + '/' + n); return s; } });
     },
     fotos: () => ({ enCola: COLA.size, fotos: fotosEnCola(), subidas: FOTOS.subidas, bajadas: FOTOS.bajadas, error: FOTOS.error, fallos: FALLOS.size, porque: [...new Set([...FALLOS.values()].map(e => e.message))].slice(0, 3) }),

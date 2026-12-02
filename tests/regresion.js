@@ -37049,7 +37049,7 @@
   // =====================================================================================================
   // lo que se escribe mientras corre fn: lo de vaEscrituras (IndexedDB nativo, diario, fetch que escribe) más las claves de
   // localStorage que comparten todas las pestañas y lo que el cinturón de txCon rechazó (D-554)
-  const VC_LS = /^mesa-(last|lastClient|lastByClient|pending|del)$|^mesa-web-leido:/;
+  const VC_LS = /^mesa-(last|lastClient|lastByClient|pending|del)$|^mesa-web-(leido|pend):/;
   async function vcEscrituras(fn) {
     const ls = [], P = W.Storage.prototype, s0 = P.setItem, r0 = P.removeItem, c0 = M._test.cinturon ? M._test.cinturon().n : 0;
     P.setItem = function (k, v) { if (this === W.localStorage && VC_LS.test(String(k))) ls.push('set ' + k); return s0.apply(this, arguments); };
@@ -37208,6 +37208,7 @@
         let e = null; try { await M._in.getBlob('vc5-foto'); } catch (x) { e = x; }
         ok(e && /aún no ha llegado/.test(e.message), 'getBlob en «mira» trajo la foto de la nube: ' + (e && e.message));
         const b = bv(); b.click(); b.remove(); await espera(200);
+        await M.nube._traerResto(); await M.nube._verificar();   // lo pequeño y la huella de los originales: solo con el turno
         await M._in.ir.boot(); await hasta(() => M.board() && !M._in.switching(), 4000, 'abrir desde la interfaz'); await espera(200);
       });
       igual(F.llamadas.slice(l0), [], 'mirando habló con la nube');
@@ -37258,6 +37259,109 @@
       await hasta(() => !q('#mesa .lock') && !M.status().locked && M.board() && celda('r1'), 6000, '«Usar aquí»');
       igual(vcEstado(), [false, false, false], 'de vuelta');
     } finally { if (q('#mesa .lock [data-act="takeover"]')) { q('#mesa .lock [data-act="takeover"]').click(); await espera(800); } }
+  });
+  // las aperturas públicas (MESA.open / openClient / init) que no llevan la marca de la interfaz: en «mira» piden el turno
+  function vcPublicas() {
+    const l = [], o0 = M.open, c0 = M.openClient, i0 = M.init, marca = x => !!(x && typeof x === 'object' && Object.getOwnPropertySymbols(x).length);
+    M.open = function (k, o) { if (!marca(o)) l.push('open ' + k); return o0.apply(this, arguments); };
+    M.openClient = function (id, o) { if (!marca(o)) l.push('openClient ' + id); return c0.apply(this, arguments); };
+    M.init = function (cfg) { if (!marca(cfg)) l.push('init ' + (cfg && cfg.client)); return i0.apply(this, arguments); };
+    return { l, fin: () => { M.open = o0; M.openClient = c0; M.init = i0; } };
+  }
+  prueba('VC8', 'Los módulos navegan por MESA._in.ir (D-553): la página personal (un aviso, un cliente, una historia, volver de una campaña), una campaña (su tablero, una publicación) y el calendario (un aviso, una vencida) nunca llaman en su código a MESA.open/openClient/init; y en «mira», un aviso de la página personal, una publicación de una campaña y un aviso del calendario abren su tablero sin pedir el turno ni escribir', async () => {
+    // en el código: fuera de su ayudante irOpen / irCliente, ninguna llamada a la apertura pública
+    for (const [f, ayud] of [['personal.js', 2], ['campanas.js', 1], ['calendario.js', 1]]) {
+      const t = await (await W.fetch(`../mesa/${f}?vc8=${Date.now()}`)).text(), lin = t.split('\n').filter(l => !/^\s*\/\//.test(l));
+      const pub = lin.filter(l => /\bM\.(open|openClient|init)\(/.test(l) && !/const ir(Open|Cliente) = /.test(l));
+      igual(pub.map(l => l.trim().slice(0, 90)), [], `${f} abre con la apertura pública`);
+      igual((t.match(/\bir(Open|Cliente) = \(?[a-z, ]*\)? =>/g) || []).length, ayud, `${f}: sus ayudantes irOpen / irCliente`);
+    }
+    const E = await vaEscena(), K2 = `${CLIENTE}-2026-12`;
+    let P = null;
+    try {
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
+      await M.open(E.key); await hasta(() => celda('r1'), 4000, 'el tablero'); await M.flush();
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      P = vcPublicas();
+      const n = await vcEscrituras(async () => {
+        // la página personal: un aviso (data-pp="abrir") de otro tablero
+        vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(60);
+        const b1 = D.createElement('button'); b1.type = 'button'; b1.dataset.pp = 'abrir'; b1.dataset.key = K2; b1.dataset.slot = `r1-2026-12`; q('.pp').append(b1); vaClic(b1);
+        await hasta(() => M.board() && M.board().key === K2 && !M.personal.abierta(), 4000, 'el aviso abre su tablero'); b1.remove();
+        M._in.closeDetail(); await espera(60);
+        // una campaña: una publicación (data-pp="cmp-pub") de su tablero
+        vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal otra vez'); await M.personal.render();
+        await cnAbre(E.camp); const pg = q(`.pp .pp-ep.cmp[data-cmp="${E.camp}"]`);
+        const b2 = D.createElement('button'); b2.type = 'button'; b2.dataset.pp = 'cmp-pub'; b2.dataset.key = E.key; b2.dataset.slot = 'r1'; pg.append(b2); vaClic(b2);
+        await hasta(() => M.board() && M.board().key === E.key && q('.detail:not([hidden])'), 4000, 'la publicación de la campaña'); b2.remove();
+        M._in.closeDetail(); await espera(60);
+        // el calendario: un aviso (data-cal="av-abrir") de otro tablero
+        const dl = D.createElement('div'); dl.className = 'detail'; dl.dataset.dlg = 'venc'; dl.hidden = false;
+        const b3 = D.createElement('button'); b3.type = 'button'; b3.dataset.cal = 'av-abrir'; b3.dataset.key = K2; b3.dataset.slot = 'r1-2026-12'; dl.append(b3); q('#mesa').append(dl); vaClic(b3);
+        await hasta(() => M.board() && M.board().key === K2, 4000, 'el aviso del calendario abre su tablero'); dl.remove();
+        M._in.closeDetail(); await espera(80);
+      });
+      igual(P.l, [], 'en «mira» se abrió con la apertura pública (pide el turno)');
+      igual(vcEstado(), [true, false, true], 'se pidió el turno al navegar');
+      vcNada(n, 'los módulos, en «mira»');
+    } finally { if (P) P.fin(); await vcSale(); if (M.personal.abierta()) paginaCerrada(); }
+  });
+
+  prueba('VC9', '«Del cliente» en «mira» (D-556): con su web (servidor simulado), abrir una publicación con un comentario sin leer no pregunta al servidor ni lo da por leído ni quita lo pendiente de su web; una sesión de un esporádico tampoco se lee; con el turno, sí (el control)', async () => {
+    await tablero([pub(1), pub(2)]);
+    await poner('r1', [await foto('vc9.jpg')]);
+    M.loadCaptions([{ slotId: 'r1', options: [{ tone: 'a', text: 'uno' }, { tone: 'b', text: 'dos' }, { tone: 'c', text: 'tres' }] }]);
+    M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 0 } }); M.setEstado('r1', 'aprobar');
+    await conWeb(async sv => {
+      wbSesion();
+      const r0 = await M.web.enviar(); ok(r0.ok, 'no se envió: ' + json(r0));
+      const p1 = sv.db.publicaciones.find(x => x.caption === 'uno');
+      sv.db.comentarios.push({ id: 'vc9c', cliente_id: CLIENTE, pid: p1.pid, version: p1.version, diapositiva: null, texto: 'COMENTARIO-VC9', autor_nombre: 'Ana', de_kevin: false, hora: new Date(Date.now() + 1000).toISOString(), resuelto: null });
+      await M.web.leer(); await espera(60); await M.flush();
+      ok(q('.cell[data-slot="r1"] .webmk'), 'sin la marca del comentario sin leer');
+      const PEND = 'mesa-web-pend:' + CLIENTE; W.localStorage.setItem(PEND, JSON.stringify([{ slot: 'r1', id: 'vc9-pend' }]));
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      const k0 = sv.pedidos.length;
+      try {
+        const n = await vcEscrituras(async () => {
+          M._in.openDetail('r1'); await espera(150);
+          const sec = q('.detail .webdel'); ok(sec && /COMENTARIO-VC9/.test(sec.textContent), 'mirando no se ve lo guardado de «Del cliente»');
+          M._in.closeDetail(); await espera(80);
+          igual(await M.web.leerSes(CLIENTE), null, 'mirando se leyeron las sesiones');
+        });
+        igual(sv.pedidos.slice(k0).map(x => x.met + ' ' + x.ruta.split('?')[0]), [], 'mirando se preguntó al servidor');
+        vcNada(n, '«Del cliente», en «mira»');
+        ok(!W.localStorage.getItem('mesa-web-leido:' + p1.pid), 'mirando se dio por leído');
+        igual(JSON.parse(W.localStorage.getItem(PEND) || '[]').map(x => x.id), ['vc9-pend'], 'mirando se quitó lo pendiente de su web');
+        ok(q('.cell[data-slot="r1"] .webmk'), 'mirando se quitó la marca de sin leer');
+        // el control: con el turno, abrirla lo da por leído y quita lo pendiente
+        await M._test.sinTurno(false); await hasta(() => !M._in.mira && M.board(), 4000, 'el turno');
+        M._in.openDetail('r1'); await hasta(() => W.localStorage.getItem('mesa-web-leido:' + p1.pid), 3000, 'con el turno, leído (la prueba no prueba nada)');
+        igual(JSON.parse(W.localStorage.getItem(PEND) || '[]').length, 0, 'con el turno no se quitó lo pendiente');
+        M._in.closeDetail(); await espera(60);
+      } finally { W.localStorage.removeItem(PEND); await vcSale(); }
+    });
+  });
+
+  prueba('VC10', 'Salir de «mira» con una apertura a medias (revisión del lote 3): MESA.open de una skill mientras la interfaz abre otro cliente en «mira» espera a que acabe y abre lo suyo; el otro tablero no se pisa con lo leído antes', async () => {
+    const K1 = (await tablero([pub(1), pub(2)])).key;
+    await M.addClient({ id: CLIENTE2, name: NOMBRE2, handle: '' });
+    const r2 = await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(5)], past: [], force: true });
+    await M.open(K1); await hasta(() => M.board() && M.board().key === K1 && celda('r1'), 4000, 'el tablero'); await M.flush();
+    const s2 = ((await M._in.idbGet('boards', r2.key)) || {}).savedAt;
+    try {
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      const c0 = M._test.cinturon().n;
+      const p = M._in.ir.openClient(CLIENTE2);   // se cuenta tras su envoltorio (que espera a fueraQ): la skill, detrás, la espera
+      const q1 = M.open(K1);   // una skill: pide el turno
+      await Promise.all([p, q1]); await hasta(() => !M._in.switching(), 4000, 'las aperturas'); await espera(300); await M.flush();
+      igual(M.board() && M.board().key, K1, 'ganó la apertura de «mira»: el tablero abierto no es el que pidió la skill');
+      igual(vcEstado(), [false, false, false], 'no quedó con el turno');
+      igual(M._in.curClient, CLIENTE, 'el cliente abierto no es el de la skill');
+      igual(((await M._in.idbGet('boards', r2.key)) || {}).savedAt, s2, 'el tablero del otro cliente se guardó con lo leído mirando');
+      igual(M._test.cinturon().n, c0, 'el cinturón vio algo');
+      igual(M._in.miraAbriendo, 0, 'quedó una apertura de «mira» contada');
+    } finally { await vcSale(); }
   });
   // ---- /varias-ventanas · lote 3 ----
 

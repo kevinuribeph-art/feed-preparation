@@ -32252,7 +32252,7 @@
   const yeMarcadas = h => [...h.querySelectorAll('.mv-av-g1 [role="checkbox"][aria-checked="true"]')].map(mvTxt);
   const yeGuardado = async que => { await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, que); };
 
-  prueba('YE10', 'La campana de Hoy lleva a «Avisos» (D-474): a la izquierda de «Apariencia», de 44 px, y «‹ Hoy» vuelve; todo empieza apagado, cada casilla un button con role="checkbox", y cada tipo con su «cuándo» del núcleo; sin window.pushManager, la línea de «no se puede» en lugar del interruptor y «Probar aviso» apagado; abrirla no escribe nada', async () => {
+  prueba('YE10', 'La campana de Hoy lleva a «Avisos» (D-474; D-520: vuelve a «‹ Ajustes»): a la izquierda de «Apariencia», de 44 px, y «‹ Ajustes» vuelve; todo empieza apagado, cada casilla un button con role="checkbox", y cada tipo con su «cuándo» del núcleo; sin window.pushManager, la línea de «no se puede» en lugar del interruptor y «Probar aviso» apagado; abrirla no escribe nada', async () => {
     await tableroMovil(); await M._test.avBorrarTodo();
     try {
       await enMovilPagina(async () => {
@@ -32268,7 +32268,7 @@
         await hasta(() => W.location.hash === '#avisos' && W.document.querySelector('#movil .mv-av-s'), 6000, 'la pantalla «Avisos»'); await espera(250);
         const main = W.document.querySelector('#movil main');
         igual(mvTxt(main.querySelector('.titulo')), 'Avisos Todo empieza apagado: marca lo que quieras recibir.', 'su cabecera');
-        igual(mvTxt(W.document.querySelector('#movil header .top-r').parentNode.querySelector('[data-a="atras"]')), 'Hoy', '«‹ Hoy»');
+        igual(mvTxt(W.document.querySelector('#movil header .top-r').parentNode.querySelector('[data-a="atras"]')), 'Ajustes', '«‹ Ajustes»');
         igual([...main.querySelectorAll('.sec-h h2')].map(mvTxt), ['Este iPhone', 'Al momento', 'A su hora', 'Antes de cada cosa'], 'sus apartados');
         const autos = [...main.querySelectorAll('[data-a="avauto"]')], tipos = [...main.querySelectorAll('[data-a="avtipo"]')];
         igual(autos.map(x => [x.dataset.k, mvTxt(x)]), [['fallo', 'No se publicó o salió a medias Lo dice Zernio'], ['cliente', 'El cliente aprueba, pide cambios o comenta'], ['laliga', 'Bloqueo de LaLiga Lo mira el servidor cada 30 min'], ['caduca', 'Algo caduca 14 y 3 días antes, y la copia del mes'], ['reel', 'Reel para publicar a mano'], ['resumen', 'Resumen de lo publicado hoy A las 21:00']], 'lo automático');
@@ -32282,6 +32282,8 @@
         await espera(300);
         igual(esc0.total, 0, 'abrir «Avisos» escribió: ' + esc0.de.join(', '));
         igual(json(yeColas()), json(yeVacias()), 'abrir «Avisos» apuntó algo');
+        W.document.querySelector('#movil header [data-a="atras"]').click();
+        await hasta(() => W.location.hash === '#ajustes' && W.document.querySelector('#movil .mv-aj [data-aj="avisos"]'), 6000, 'de vuelta a «Ajustes»');
         W.document.querySelector('#movil header [data-a="atras"]').click();
         await hasta(() => W.location.hash === '#hoy' && W.document.querySelector('#movil .cifras'), 6000, 'de vuelta a Hoy');
       });
@@ -34343,6 +34345,205 @@
       ok(!qa('.pp-menu').length && !a2.hasAttribute('aria-expanded'), 'el asa sigue «abierta» con el menú cerrado');
       ppTecla('Escape'); await espera(250);
     } finally { paginaCerrada(); await sinTareas(); }
+  });
+
+  // ---- ajustes-482 · lote 2 ----
+  // la página «Ajustes» del iPhone (D-520, D-521)
+  const jbAj = () => W.document.querySelector('#movil main.mv-aj');
+  const jbFila = k => W.document.querySelector(`#movil .mv-aj [data-aj="${k}"]`);
+  const jbVal = k => { const f = jbFila(k), v = f && f.querySelector('.mv-aj-val'); return v ? mvTxt(v) : null; };
+  const jbNota = k => { const f = jbFila(k), n = f && f.querySelector('.por'); return n && !n.hidden ? mvTxt(n) : ''; };
+  const jbFilas = () => [...jbAj().querySelectorAll('[data-aj]')].filter(x => !x.hidden).map(x => x.dataset.aj);
+  // the cloud's state as the core would leave it (in the battery the cloud is off): «online» paints the notice again
+  const jbNube = (fase, extra) => { Object.assign(M.movil._ST, { fase }, extra || {}); W.dispatchEvent(new W.Event('online')); };
+  const jbEntrar = async () => {
+    await irMovil('#hoy', '#movil .cifras');
+    W.location.hash = '#ajustes';   // sin el engranaje aún (2.2)
+    await hasta(() => W.location.hash === '#ajustes' && jbAj() && !jbAj().querySelector('.lugar') && jbFila('version'), 6000, '«Ajustes»'); await espera(150);
+  };
+  const jbSesion = email => M._in.supa()._sesion({ access_token: 'tok-jb', refresh_token: 'ref-jb', expires_in: 3600, user: { id: 'u-jb', email } });
+  const jbVersion = v => async (u, o) => { W.__jbFetch = (W.__jbFetch || []).concat([[String(u), o && o.cache]]); return new W.Response(`<script src="mesa.js?v=${v}"></script>`, { status: 200 }); };
+
+  prueba('JB2', 'La página «Ajustes» (D-520): «‹ Hoy», su título con su línea y el foco en él; sin pestañas abajo ni el aviso de la nube arriba; Apariencia, Avisos y Versión (Sincronización solo con algo que decir, Cuenta solo con sesión); cada fila que se toca, un botón de 44 px con su nombre; «‹ Hoy» vuelve', async () => {
+    await tableroMovil();
+    await enMovilPagina(async () => {
+      jbNube('turno', { sinSubir: 0, opsN: 0 });
+      await jbEntrar();
+      await hasta(() => jbVal('avisos'), 4000, 'los avisos, leídos');
+      const main = jbAj();
+      igual(mvTxt(main.querySelector('.titulo')), 'Ajustes Solo en este iPhone, salvo los avisos', 'su cabecera');
+      igual(W.document.activeElement, main.querySelector('h1'), 'el foco no está en el título');
+      igual(mvTxt(W.document.querySelector('#movil header [data-a="atras"]')), 'Hoy', '«‹ Hoy»');
+      ok(!W.document.querySelector('#movil .tabs'), 'lleva las pestañas de abajo');
+      ok(!W.document.querySelector('#movil header .nube'), 'arriba el aviso de la nube');
+      igual(jbFilas(), ['tema', 'avisos', 'version', 'buscar'], 'sus filas sin sesión y con todo bien');
+      igual([jbVal('tema'), jbVal('avisos'), jbVal('version')], ['Como el iPhone', 'Apagados', 'Mesa ' + M.version], 'sus valores');
+      ok(!/Al día/.test(main.textContent), '«Al día» en la página');
+      for (const k of ['tema', 'avisos', 'buscar']) { const b = jbFila(k); ok(b.tagName === 'BUTTON' && b.getBoundingClientRect().height >= 44 && (b.getAttribute('aria-label') || mvTxt(b)), k + ': no es un botón de 44 px con su nombre'); }
+      const r = W.document.querySelector('#movil main').getBoundingClientRect(); ok(r.right <= W.innerWidth + 0.5, 'la página se sale a 375 px');
+      W.document.querySelector('#movil header [data-a="atras"]').click();
+      await hasta(() => W.location.hash === '#hoy' && W.document.querySelector('#movil .cifras'), 6000, 'de vuelta a Hoy');
+    }, { w: 375, h: 667 });
+  });
+
+  prueba('JB3', '«Sincronización» solo cuando hay algo que decir (D-520): las palabras y la acción del aviso de la nube, de la misma función; se pone al día con él, sin redibujar la página ni mover el foco; con todo bien no está; en «Ajustes» la cabecera no lo repite', async () => {
+    await tableroMovil();
+    await enMovilPagina(async () => {
+      jbNube('turno', { sinSubir: 0, opsN: 0 });
+      await jbEntrar();
+      ok(!jbFila('sync'), 'con todo bien, la fila «Sincronización»');
+      const tema = jbFila('tema'); tema.focus();
+      jbNube('apagada'); await espera(200);
+      ok(jbFila('sync') && jbFila('tema') === tema, 'no sale, o redibujó la página');
+      igual(W.document.activeElement, tema, 'al aparecer movió el foco');
+      igual([mvTxt(jbFila('sync').querySelector('.mv-aj-t')), jbVal('sync'), jbFila('sync').dataset.a], ['Sincronización', 'Sin nube', 'nube'], '«Sin nube»');
+      igual(jbFilas(), ['tema', 'avisos', 'sync', 'version', 'buscar'], 'su sitio');
+      ok(!W.document.querySelector('#movil header .nube'), 'la cabecera lo dice también');
+      jbNube('sin_conexion', { sinSubir: 2 }); await espera(200);
+      igual([jbVal('sync'), jbFila('sync').dataset.a], ['Sin red · 2 sin subir', 'sinsubir'], 'sin conexión y con dos sin subir');
+      jbNube('otra_cuenta', { sinSubir: 0 }); await espera(200);
+      igual([jbVal('sync'), jbFila('sync').dataset.a], ['Otra cuenta', 'otracuenta'], '«Otra cuenta»');
+      jbFila('sync').click(); await hojaCara('[data-a="salir"]', 'la hoja de «Otra cuenta»');
+      W.document.querySelector('#movil .hoja [data-a="cerrarhoja"]').click(); await espera(400);
+      jbNube('turno', { sinSubir: 0, opsN: 3 }); await espera(200);
+      igual([jbVal('sync'), jbFila('sync').dataset.a], ['3 sin subir', 'sinsubir'], 'tres sin subir');
+      tema.focus(); jbNube('turno', { sinSubir: 0, opsN: 0 }); await espera(200);
+      ok(!jbFila('sync') && jbFila('tema') === tema && W.document.activeElement === tema, 'al irse redibujó o movió el foco');
+      ok(!/Al día/.test(jbAj().textContent), '«Al día»');
+      await irMovil('#hoy', '#movil .cifras'); jbNube('apagada'); await espera(200);
+      ok(/Sin nube/.test(mvTxt(W.document.querySelector('#movil header .top-r .nube'))), 'en Hoy el aviso de la nube ya no sale');
+    }, { w: 375, h: 667 });
+  });
+
+  prueba('JB4', '«Apariencia» desde «Ajustes» (D-520): su valor de ahora, la hoja de siempre; al elegir, el valor de la fila cambia en su sitio con la hoja abierta; se recuerda en este aparato y «Como el iPhone» vuelve a seguirlo', async () => {
+    await tableroMovil();
+    try {
+      await enMovilPagina(async () => {
+        const raizH = () => W.document.documentElement, sistema = W.matchMedia('(prefers-color-scheme: dark)').matches;
+        await jbEntrar();
+        const fila = jbFila('tema'); igual(jbVal('tema'), 'Como el iPhone', 'sin elegir');
+        ok(/Apariencia/.test(fila.getAttribute('aria-label') || mvTxt(fila)), 'su nombre');
+        fila.click(); const h = await hojaCara('[data-tema]', '«Apariencia»');
+        igual([...h.querySelectorAll('[data-tema]')].map(b => b.dataset.tema), ['auto', 'claro', 'oscuro'], 'las filas de «Apariencia»');
+        const otro = sistema ? 'claro' : 'oscuro', osc = otro === 'oscuro';
+        h.querySelector(`[data-tema="${otro}"]`).click(); await espera(120);
+        ok((raizH().dataset.theme === 'dark') === osc && W.localStorage.getItem('mesa-movil-tema') === otro, 'elegir no cambió el modo o no se recordó');
+        ok(W.document.querySelector('#movil .hoja.on [data-tema]'), 'la hoja se cerró');
+        igual(jbVal('tema'), osc ? 'Oscuro' : 'Claro', 'el valor de la fila no cambió en su sitio');
+        ok(jbFila('tema') === fila, 'la fila se rehízo');
+        h.querySelector('[data-tema="auto"]').click(); await espera(120);
+        ok(W.localStorage.getItem('mesa-movil-tema') === null && (raizH().dataset.theme === 'dark') === sistema && jbVal('tema') === 'Como el iPhone', '«Como el iPhone» no vuelve a seguirlo');
+      });
+    } finally { try { W.localStorage.removeItem('mesa-movil-tema'); } catch (e) { /* */ } }
+  });
+
+  prueba('JB5', '«Avisos» desde «Ajustes» (D-520; sustituye en parte D-474): la fila cuenta lo encendido (tipos y automáticos) o «Apagados»; una lectura fallida va sin dato; sin avisos, sin fila; abre la página de siempre, que vuelve a «‹ Ajustes» sin la píldora, también al abrirse directa en #avisos', async () => {
+    await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      ok((await M.avisos.tipo('pub', { on: true })).ok && (await M.avisos.auto('fallo', true)).ok, 'no se encendieron');
+      await enMovilPagina(async () => {
+        await jbEntrar(); await hasta(() => jbVal('avisos'), 4000, 'los avisos, leídos');
+        igual(jbVal('avisos'), '2 encendidos', 'la cuenta');
+        jbFila('avisos').click();
+        await hasta(() => W.location.hash === '#avisos' && W.document.querySelector('#movil .mv-av-s'), 6000, '«Avisos»'); await espera(200);
+        igual(mvTxt(W.document.querySelector('#movil header [data-a="atras"]')), 'Ajustes', '«‹ Ajustes»');
+        ok(!W.document.querySelector('#movil .mv-tema'), 'la píldora en «Avisos»');
+        W.document.querySelector('#movil header [data-a="atras"]').click();
+        await hasta(() => W.location.hash === '#ajustes' && jbFila('avisos'), 6000, 'de vuelta a «Ajustes»');
+        // abierta directa en #avisos (la app vuelve a abrirse ahí): «‹ Ajustes» lleva a «Ajustes», y su «‹ Hoy», a Hoy
+        W.history.replaceState(null, '', '#hoy'); await irMovil('#avisos', '#movil .mv-av-s');
+        igual(mvTxt(W.document.querySelector('#movil header [data-a="atras"]')), 'Ajustes', 'directa: «‹ Ajustes»');
+        W.document.querySelector('#movil header [data-a="atras"]').click();
+        await hasta(() => W.location.hash === '#ajustes' && jbFila('version'), 6000, 'directa: a «Ajustes»');
+        W.document.querySelector('#movil header [data-a="atras"]').click();
+        await hasta(() => W.location.hash === '#hoy' && W.document.querySelector('#movil .cifras'), 6000, 'y a Hoy');
+        // una lectura fallida va sin dato (nunca «Apagados»)
+        const l0 = M.avisos.leer; M.avisos.leer = () => Promise.reject(new Error('jb'));
+        try { await jbEntrar(); await espera(300); ok(jbFila('avisos') && jbVal('avisos') === '', 'una lectura fallida dice «' + jbVal('avisos') + '»'); } finally { M.avisos.leer = l0; }
+        await irMovil('#hoy', '#movil .cifras');
+        const t0 = M.avisos.texto; M.avisos.texto = undefined;
+        try { await jbEntrar(); ok(!jbFila('avisos'), 'sin avisos, la fila'); } finally { M.avisos.texto = t0; }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('JB6', '«Buscar versión nueva» (D-521): pide movil.html sin caché y mira el ?v= de mesa.js; la misma, «Tienes la última» en la fila y no recarga; otra, recarga; sin conexión o si falla, lo dice y no recarga; con algo sin subir, la fila lo avisa antes de recargar', async () => {
+    await tableroMovil();
+    await enMovilPagina(async () => {
+      const f0 = W.fetch, C = M.movil._C, r0 = C.recargar; let recargas = 0; C.recargar = () => { recargas++; };
+      try {
+        jbNube('turno', { sinSubir: 0, opsN: 0 });
+        await jbEntrar();
+        igual(mvTxt(jbFila('buscar').querySelector('.mv-aj-t')), 'Buscar versión nueva', 'su texto');
+        W.fetch = jbVersion(M.version); W.__jbFetch = [];
+        jbFila('buscar').click(); await hasta(() => jbNota('buscar') === 'Tienes la última.', 4000, '«Tienes la última»');
+        igual(recargas, 0, 'la misma versión recargó');
+        ok(W.__jbFetch.length === 1 && /movil\.html/.test(W.__jbFetch[0][0]) && W.__jbFetch[0][1] === 'no-store', 'no pidió movil.html sin caché: ' + json(W.__jbFetch));
+        W.fetch = jbVersion('9.99');
+        jbFila('buscar').click(); await hasta(() => recargas === 1, 4000, 'recargar con otra versión');
+        W.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+        jbFila('buscar').click(); await hasta(() => /No se pudo mirar/.test(jbNota('buscar')), 4000, 'si falla, lo dice');
+        igual(recargas, 1, 'una petición fallida recargó');
+        W.fetch = jbVersion('9.99'); W.dispatchEvent(new W.Event('offline')); await espera(150);
+        W.__jbFetch = []; jbFila('buscar').click(); await hasta(() => /Sin conexión/.test(jbNota('buscar')), 4000, 'sin conexión, lo dice');
+        ok(!W.__jbFetch.length && recargas === 1, 'sin conexión pidió o recargó');
+        // con dos sin subir: avisa antes; otro toque recarga
+        jbNube('turno', { sinSubir: 0, opsN: 2 }); await espera(150);
+        jbFila('buscar').click(); await hasta(() => jbNota('buscar') === 'Hay una versión nueva. Los 2 cambios sin subir se quedan en este iPhone.', 4000, 'el aviso de lo sin subir');
+        igual(recargas, 1, 'con algo sin subir recargó sin avisar');
+        igual(mvTxt(jbFila('buscar').querySelector('.mv-aj-t')), 'Recargar', 'el botón no pasa a «Recargar»');
+        jbFila('buscar').click(); await hasta(() => recargas === 2, 4000, 'el segundo toque no recarga');
+      } finally { W.fetch = f0; C.recargar = r0; }
+    }, { w: 375, h: 667 });
+  });
+
+  prueba('JB7', 'La cola de cambios del iPhone sobrevive a una recarga (D-521): lo que había queda en «sin subir» (nunca se aplica solo) y lo dicen el aviso de la nube y «Sincronización»', async () => {
+    const key = await tableroMovil();
+    await enMovilPagina(async () => {
+      try {
+        W.localStorage.setItem('mesa-movil-ops', JSON.stringify([{ id: 'opjb7', key, slot: 'r2', campo: 'fecha', valor: { dia: '2026-11-20', hora: '12:00' }, visto: '2026-11-04T12:00:00.000+01:00', at: Date.now(), estado: 'nueva' }]));
+        await aMarco('../mesa/movil.html', () => W.MESA && W.MESA.movil && W.document.getElementById('movil') && !W.document.getElementById('movil').hidden && W.document.querySelector('#movil .titulo,#movil .lugar'), 'la cara otra vez');
+        M = W.MESA;
+        const cola = JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]');
+        ok(cola.length === 1 && cola[0].id === 'opjb7' && cola[0].estado === 'quedo', 'la cola tras recargar: ' + json(cola));
+        await irMovil('#hoy', '#movil .cifras');
+        ok(/1 sin subir/.test(mvTxt(W.document.querySelector('#movil header .top-r .nube'))), 'arriba no dice «1 sin subir»');
+        await jbEntrar();
+        ok(/1 sin subir/.test(jbVal('sync') || ''), '«Sincronización» no lo dice: ' + jbVal('sync'));
+        igual(M._in.localDay((await M._in.idbGet('boards', key)).slots.find(x => x.id === 'r2').date), '2026-11-04', 'lo que quedó se aplicó solo');
+      } finally { W.localStorage.removeItem('mesa-movil-ops'); }
+    });
+  });
+
+  prueba('JB8', '«Cuenta» (D-521): sin sesión no sale; con ella, el correo de la sesión (cortado con «…» si no cabe) y «Cerrar sesión» en terracota, que pregunta antes; «Ahora no» no sale; «Cerrar sesión» usa M.entrada.salir tal cual, una vez; con algo sin subir, la pregunta dice que se queda en este iPhone', async () => {
+    await tableroMovil();
+    await enMovilPagina(async () => {
+      const E = M.entrada, s0 = E && E.salir; let salidas = 0;
+      try {
+        jbNube('turno', { sinSubir: 0, opsN: 0 });
+        await jbEntrar();
+        ok(!jbFila('cuenta') && !jbFila('salir'), 'sin sesión, «Cuenta»');
+        E.salir = async () => { salidas++; };
+        W.localStorage.setItem('mesa-web-proyecto', JSON.stringify({ url: WB_URL, publica: 'sb_publishable_prueba' }));   // a project of this Mac's copy, never the real one
+        jbSesion('una.direccion.de.correo.muy.larga.para.probar@ejemplo-inventado.test'); M.movil.pintar(); await hasta(() => jbFila('salir'), 4000, '«Cuenta» con sesión');
+        igual(jbFilas().slice(-2), ['cuenta', 'salir'], 'su sitio');
+        igual(jbVal('cuenta'), 'una.direccion.de.correo.muy.larga.para.probar@ejemplo-inventado.test', 'el correo');
+        const v = jbFila('cuenta').querySelector('.mv-aj-val'), cs = W.getComputedStyle(v);
+        ok(cs.textOverflow === 'ellipsis' && v.scrollWidth > v.clientWidth && jbFila('cuenta').getBoundingClientRect().right <= W.innerWidth + 0.5, 'el correo largo no se corta con «…» o se sale');
+        const sal = jbFila('salir'); igual(mvTxt(sal), 'Cerrar sesión', 'su texto');
+        igual(W.getComputedStyle(sal.querySelector('.mv-aj-t')).color, W.getComputedStyle(W.document.querySelector('#movil header .back')).color, '«Cerrar sesión» no va en terracota');
+        sal.click(); let h = await hojaCara('.mv-conf', 'la pregunta');
+        igual(mvTxt(h.querySelector('.mv-conf-t')), '¿Cerrar sesión en este iPhone?', 'la pregunta');
+        ok(!h.querySelector('.mv-conf-x'), 'sin nada sin subir dice algo más: ' + mvTxt(h));
+        h.querySelector('[data-a2="no"]').click(); await espera(400);
+        igual(salidas, 0, '«Ahora no» cerró la sesión');
+        jbNube('turno', { sinSubir: 1, opsN: 2 }); await espera(150);
+        jbFila('salir').click(); h = await hojaCara('.mv-conf', 'la pregunta otra vez');
+        igual(mvTxt(h.querySelector('.mv-conf-x')), 'Los 3 cambios sin subir se quedan en este iPhone.', 'con tres sin subir');
+        h.querySelector('[data-a2="si"]').click(); await hasta(() => salidas === 1, 3000, 'salir');
+        await espera(200); igual(salidas, 1, 'salió más de una vez');
+      } finally { if (E) E.salir = s0; try { M._in.supa()._sesion(null); } catch (e) { /* */ } W.localStorage.removeItem('mesa-web-proyecto'); }
+    }, { w: 375, h: 667 });
   });
 
   window.pasarBateria = pasar;

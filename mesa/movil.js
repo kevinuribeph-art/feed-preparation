@@ -910,6 +910,13 @@
 #movil .toast .mv-tacc{margin-left:auto;flex:none;min-height:var(--tap);padding:0 4px 0 12px;color:var(--on-acc);font-size:15px;font-weight:800}#movil .toast.on .mv-tacc{pointer-events:auto}#movil .toast .mv-tacc:active{opacity:.7}
 /* the avisos (D-474, D-475): the bell of Hoy, its screen, the row «Aviso» of each thing and its sheet; the boxes as a task's */
 #movil .mv-av-cmp svg{width:23px;height:23px}
+/* «Ajustes» (D-520, D-521): sus listas, como las del iPhone; cada fila, su nombre a la izquierda y su valor a la derecha */
+#movil .mv-aj .lista.mv-aj-l{margin-top:22px}#movil .mv-aj .titulo h1:focus{outline:none}
+#movil .mv-aj-f .v{flex:none;max-width:100%}#movil .mv-aj-f .v.dos{flex:1 1 auto}
+#movil .mv-aj-f .mv-aj-val{flex:1 1 0;min-width:0;text-align:right;font-size:16px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movil .mv-aj-sync[data-k="off"] .mv-aj-val{color:var(--chg)}#movil .mv-aj-sync[data-k="err"] .mv-aj-val{color:var(--red)}
+#movil .mv-aj-acc .mv-aj-t,#movil .mv-aj-salir .mv-aj-t{color:var(--acc-ink)}#movil .mv-aj-salir .mv-aj-t{font-weight:600}
+#movil button.campo.mv-aj-f:active:not(:disabled){background:var(--bg-2)}
 #movil .sec.mv-av-s{margin-top:22px}#movil .mv-av-s .sec-h{padding-bottom:8px}
 #movil .campo.mv-av-f{min-height:56px}#movil .mv-av-f .casilla{position:relative;margin-top:0}
 #movil .mv-av-f[aria-checked="true"] .casilla,#movil .mv-av-f .casilla[aria-checked="true"]{background:var(--ink);box-shadow:none;color:var(--on-ink)}
@@ -978,23 +985,30 @@
   // ---------- el estado de la nube, siempre a la vista (D-255, D-268) ----------
   const ST = { fase: 'apagada', vistoA: null, sinSubir: 0, opsN: 0, red: navigator.onLine !== false };
   const sinRed = () => !ST.red || ST.fase === 'sin_conexion';
-  function chip() {
-    const e = ST, q = e.sinSubir + (e.guardando ? 0 : e.opsN), cola = q ? ` <span class="q"><span class="qp">· </span>${q}<span class="qt"> sin subir</span></span>` : '', h = e.vistoA ? horaDe(e.vistoA) : '';
-    const b = (k, ico, t, a, lbl) => `<button type="button" class="nube${k ? ' ' + k : ''}" data-a="${a || (q ? 'sinsubir' : 'nube')}" aria-label="${esc(lbl || t.replace(/<[^>]+>/g, '') + (q ? `, ${q} sin subir` : ''))}">${ic(ico)}<span class="num">${t}</span>${cola}</button>`;
-    // si todo va bien, nada (D-271, punto 8): ni «Al día» ni «Guardado» (basta el aviso breve al guardar); lo que baja o se guarda
-    // lo enseña el monograma (punto 10)
+  // lo que dice el aviso de la nube (su texto, su icono y su acción): el aviso de arriba y la fila «Sincronización» de «Ajustes» salen
+  // de aquí (D-520); con todo bien, nada (D-271, punto 8): ni «Al día» ni «Guardado» (basta el aviso breve al guardar); lo que baja o
+  // se guarda lo enseña el monograma (punto 10)
+  const sinSubirN = () => ST.sinSubir + (ST.guardando ? 0 : ST.opsN);
+  function chipDe() {
+    const e = ST, q = sinSubirN();
+    const d = (k, ico, t, a) => ({ k, ico, t, a: a || (q ? 'sinsubir' : 'nube'), cola: q, lbl: t + (q ? `, ${q} sin subir` : '') });
     switch (e.fase) {
-      case 'sin_conexion': return b('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // la hora, en la hoja «La nube»
-      case 'sin_sesion': return b('off', 'nubeoff', 'Entra otra vez', 'entrar');
-      case 'sin_codigo': return b('off', 'alerta', 'Falta el código', 'codigo');
-      case 'otra_cuenta': return b('err', 'alerta', 'Otra cuenta', 'otracuenta');
-      case 'vieja': return b('off', 'recarga', 'Versión nueva', 'version');
-      case 'apagada': return b('off', 'nubeoff', 'Sin nube');
-      default: if (!e.red) return b('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // el iPhone sin red, antes de que la nube lo note
-        return q ? `<button type="button" class="nube err" data-a="sinsubir" aria-label="${esc(plural(q, 'cambio sin subir', 'cambios sin subir'))}">${ic('alerta')}<span class="num">${q} sin subir</span></button>` : '';
+      case 'sin_conexion': return d('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // la hora, en la hoja «La nube»
+      case 'sin_sesion': return d('off', 'nubeoff', 'Entra otra vez', 'entrar');
+      case 'sin_codigo': return d('off', 'alerta', 'Falta el código', 'codigo');
+      case 'otra_cuenta': return d('err', 'alerta', 'Otra cuenta', 'otracuenta');
+      case 'vieja': return d('off', 'recarga', 'Versión nueva', 'version');
+      case 'apagada': return d('off', 'nubeoff', 'Sin nube');
+      default: if (!e.red) return d('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // el iPhone sin red, antes de que la nube lo note
+        return q ? { k: 'err', ico: 'alerta', t: `${q} sin subir`, a: 'sinsubir', cola: 0, lbl: plural(q, 'cambio sin subir', 'cambios sin subir') } : null;
     }
   }
-  const pintarChip = () => { raiz.querySelectorAll('.top-r [data-chip],.top-l [data-chip-g]').forEach(x => { x.innerHTML = chip(); }); ajustarTitulo(); };
+  function chip() {
+    const c = chipDe(); if (!c) return '';
+    const cola = c.cola ? ` <span class="q"><span class="qp">· </span>${c.cola}<span class="qt"> sin subir</span></span>` : '';
+    return `<button type="button" class="nube${c.k ? ' ' + c.k : ''}" data-a="${c.a}" aria-label="${esc(c.lbl)}">${ic(c.ico)}<span class="num">${c.t}</span>${cola}</button>`;
+  }
+  const pintarChip = () => { raiz.querySelectorAll('.top-r [data-chip],.top-l [data-chip-g]').forEach(x => { x.innerHTML = chip(); }); ajSync(); ajustarTitulo(); };
   // el título de la barra va centrado si cabe así; si no, ocupa el hueco que dejan los lados (como iOS)
   function ajustarTitulo() { raiz.querySelectorAll('.top').forEach(t => { const x = t.querySelector('.top-t'); if (!x || !x.textContent) return; t.classList.remove('ajusta'); if (x.scrollWidth > x.clientWidth + 1) t.classList.add('ajusta'); }); }
 
@@ -1111,9 +1125,9 @@
     const mini = o.atras ? mono(true) : '';
     // cada lado reserva, sin verse, lo que ocupa el otro: el título va centrado con estado o sin él y no salta (D-271, punto 8)
     const fant = h => `<span class="top-g" aria-hidden="true" inert>${h}</span>`;
-    const ext = o.extra || '';
+    const ext = o.extra || '', est = k => o.r || (o.sinChip ? '' : `<span ${k}>${chip()}</span>`);   // sinChip: lo dice la página («Ajustes», D-520)
     const g = o.t || o.atras ? fant : () => '';   // sin título no hay nada que centrar: sin lados fantasma (la píldora de Hoy no se sale, revisión del lote B)
-    return `<header class="top${o.linea ? ' linea' : ''}${o.t || o.atras ? '' : ' sin-t'}"><div class="top-in"><div class="top-l">${izq}${g(`<span class="top-fila">${mini}${o.r || `<span data-chip-g>${chip()}</span>`}${ext}</span>`)}</div><div class="top-t">${esc(o.t || '')}</div><div class="top-r"><span class="top-fila">${mini}${o.r || `<span data-chip>${chip()}</span>`}${ext}</span>${g(izq)}</div></div></header>`;
+    return `<header class="top${o.linea ? ' linea' : ''}${o.t || o.atras ? '' : ' sin-t'}"><div class="top-in"><div class="top-l">${izq}${g(`<span class="top-fila">${mini}${est('data-chip-g')}${ext}</span>`)}</div><div class="top-t">${esc(o.t || '')}</div><div class="top-r"><span class="top-fila">${mini}${est('data-chip')}${ext}</span>${g(izq)}</div></div></header>`;
   }
   function tabs(on) {
     const n = TAREAS_PASADO;
@@ -2047,7 +2061,7 @@
   }
 
   // ---------- pintar ----------
-  const PANT = { hoy: pantHoy, clientes: pantClientes, tareas: pantTareas, cli: pantCli, esp: pantEsp, cmp: pantCmp, mes: pantMes, pub: pantPub, cap: pantCaptions, his: pantHistoria, ses: r => C.pantSes(r), avisos: () => C.pantAvisos() };
+  const PANT = { hoy: pantHoy, clientes: pantClientes, tareas: pantTareas, cli: pantCli, esp: pantEsp, cmp: pantCmp, mes: pantMes, pub: pantPub, cap: pantCaptions, his: pantHistoria, ses: r => C.pantSes(r), avisos: () => C.pantAvisos(), ajustes: () => C.pantAjustes() };
   let pintando = 0, PEND_PINTAR = false;
   const esCampo = a => !!a && (/^(TEXTAREA|INPUT)$/.test(a.tagName) || a.isContentEditable);   // también el campo del ordenador (D-286)
   const enUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && esCampo(a)) || !!raiz.querySelector('.hoja') || !!DZ.abierta || DZ.gesto || DZ.sale > 0; };   // también una fila abierta, deslizándose (D-388) o saliendo (D-503: repintada a mitad, perdía su salida y volvía entera un momento)
@@ -2063,6 +2077,7 @@
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
     const entraAv = r.p === 'avisos' && ULT_P !== 'avisos';   // «Avisos» (D-474): lo encendido y este iPhone, leídos al entrar
+    const entraAj = r.p === 'ajustes' && ULT_P !== 'ajustes';   // «Ajustes» (D-520): lo encendido, leído al entrar; el foco, en su título
     if ((r.p === 'pub' && (ULT_P !== 'pub' || ULT_A !== r.a || ULT_B !== r.b)) || (r.p === 'hoy' && ULT_P !== 'hoy')) leerFallos();   // lo que dijo Zernio, al entrar en una publicación o en Hoy (D-472)
     // al abrir una publicación, o al volver al mes, lo que dijo el cliente se lee otra vez (D-365); al cambiar de tablero, lo lee leerMes
     const entraConv = (r.p === 'mes' && (ULT_P !== 'mes' || ULT_A !== r.a)) || (r.p === 'pub' && (ULT_P !== 'pub' || ULT_A !== r.a || ULT_B !== r.b));
@@ -2077,9 +2092,11 @@
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
     else if (r.p === 'cmp' && (entraCmp || !L.cmp || L.cmp.id !== r.a)) { dibujar(pantCmp()); await leerCmp(r.a); if (n !== pintando) return; }
     else if (r.p === 'avisos' && (entraAv || !L.av)) { dibujar(C.pantAvisos()); await leerAvisos(); if (n !== pintando) return; }
+    else if (entraAj) { dibujar(C.pantAjustes()); await leerAjustes(); if (n !== pintando) return; }
     else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
     if (r.p === 'ret') { if (C.pantRetocar) return dibujar(C.pantRetocar()); }
     dibujar((PANT[r.p] || pantHoy)());
+    if (entraAj) { const t = raiz.querySelector('#contenido h1'); if (t) t.focus({ preventScroll: true }); }
   }
   // lo mismo que ya se ve no se toca (las fotos, el carrusel y su inercia siguen); otro dibujo de la misma pantalla conserva la foto
   // del carrusel en la que estaba (D-271, punto 5)
@@ -2090,11 +2107,13 @@
     // with the same html: skipped, it stayed folded and invisible (D-507); while a row is still leaving, nothing changes
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
+    const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
     [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
     if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
     ULT = html; ULT_H = location.hash;
+    ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
   }
@@ -2958,7 +2977,7 @@
     h.addEventListener('click', e => {
       if (!h.isConnected) return;
       const b = e.target.closest('[data-tema]');
-      if (b) { lsS(K_TEMA, b.dataset.tema === 'auto' ? null : b.dataset.tema); tema(); pintarPildora(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; const f = h.querySelector(`[data-tema="${b.dataset.tema}"]`); if (f) f.focus({ preventScroll: true }); return; }
+      if (b) { lsS(K_TEMA, b.dataset.tema === 'auto' ? null : b.dataset.tema); tema(); pintarPildora(); pintarTema(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); h.scrollTop = y; const f = h.querySelector(`[data-tema="${b.dataset.tema}"]`); if (f) f.focus({ preventScroll: true }); return; }
       if (e.target.closest('[data-a2="cerrar"]')) cerrarHojas();
     });
   };
@@ -3767,7 +3786,7 @@
   }
   const algoEncendido = () => M.avisos.TIPOS.some(k => avTipoVer(k).on) || AV_AUTOS.some(([, l]) => l.some(([k]) => avAutoVer(k).on));
   C.pantAvisos = () => {
-    let html = top({ atras: 'Hoy', destino: 'hoy', extra: pildora() }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
+    let html = top({ atras: 'Ajustes', destino: 'ajustes' }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
     if (!hayAv()) return html + mal('No se pudo leer los avisos: recarga la Mesa.', 'recargar') + '</main>';
     if (!L.av) return html + (L.error.av ? mal(L.error.av) : '<div class="lugar">Leyendo…</div>') + '</main>';
     const off = sinRed(), dis = off ? ' disabled' : '', e = AP.estado;
@@ -3780,6 +3799,90 @@
       return `<div class="campo mv-av-f mv-av-tp"><button type="button" class="casilla" role="checkbox" aria-checked="${v.on}" aria-label="${esc(AV_TIPO[k])}" data-a="avtipo" data-k="${k}"${dis || (v.pendOn ? ' disabled' : '')}${v.pendOn ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><button type="button" class="mv-av-tb" data-a="avcuando" data-k="${k}" aria-label="${esc(`Cuándo avisa de ${AV_TIPO[k].toLowerCase()}: ${sub}`)}"${dis || (v.pendCuando ? ' disabled' : '')}${v.pendCuando ? ' aria-busy="true"' : ''}><span class="v dos">${esc(AV_TIPO[k])}<span class="por">${esc(sub)}</span></span>${v.pendCuando ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;
     }).join(''));
     html += `<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila «Aviso».</p>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}`;
+    return html + '</main>';
+  };
+  // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio -----
+  // Nada nuevo: «Apariencia» es su hoja de siempre (C.tema), «Avisos» su página, «Sincronización» el aviso de la nube (chipDe),
+  // la versión la del núcleo (M.version) y la cuenta la sesión que ya hay (M._in.supa). Mirar no escribe nada.
+  const AJ = { av: undefined, ver: null };   // av: cuántos avisos encendidos (undefined leyendo; null: no se pudo leer); ver: lo que dijo «Buscar versión nueva»
+  async function leerAjustes() {
+    AJ.av = undefined; AJ.ver = null;
+    if (!hayAv()) return;
+    try { await M.avisos.leer(); AJ.av = M.avisos.TIPOS.filter(k => avTipoVer(k).on).length + AV_AUTOS.reduce((n, [, l]) => n + l.filter(([k]) => avAutoVer(k).on).length, 0); }   // lo que mira «Todo empieza apagado»
+    catch (e) { AJ.av = null; }   // a failed read is not «Apagados»
+  }
+  const ajTema = () => ({ claro: 'Claro', oscuro: 'Oscuro' }[temaElegido()] || 'Como el iPhone');
+  function pintarTema() { raiz.querySelectorAll('[data-aj="tema"] .mv-aj-val').forEach(v => { v.textContent = ajTema(); }); }   // with the sheet open (D-520)
+  const ajCuenta = () => { try { const c = X().supa && X().supa(), u = c && c.usuario(); return u && u.email ? u : null; } catch (e) { return null; } };
+  // a row: its name on the left (and a note under it), its value on the right; act: what a tap does (none: it only says)
+  const ajFila = (k, t, val, o = {}) => {
+    const tag = o.act ? 'button' : 'div';
+    return `<${tag}${o.act ? ` type="button" ${o.act}` : ''} class="campo mv-aj-f${o.cls ? ' ' + o.cls : ''}" data-aj="${k}"><span class="v${o.nota != null ? ' dos' : ''}"><span class="mv-aj-t">${esc(t)}</span>${o.nota != null ? `<span class="por" aria-live="polite"${o.nota ? '' : ' hidden'}>${esc(o.nota)}</span>` : ''}</span><span class="mv-aj-val">${esc(val || '')}</span>${o.act && !o.sinChev ? `<span class="chev">${ic('der')}</span>` : ''}</${tag}>`;
+  };
+  // «Sincronización»: only with something to say, from the same function as the notice above; painted in its place after each
+  // drawing and with the notice, never by drawing the page again (its focus stays where it was)
+  const ajSyncTxt = c => c.t + (c.cola ? ` · ${c.cola} sin subir` : '');
+  function ajSyncHTML() {
+    const c = chipDe();
+    return c ? ajFila('sync', 'Sincronización', ajSyncTxt(c), { act: `data-a="${c.a}" data-aj-slot data-sig="${esc(c.a + '|' + ajSyncTxt(c))}" data-k="${c.k}"`, cls: 'mv-aj-sync' }) : '<span data-aj-slot data-sig="" hidden></span>';
+  }
+  function ajSync() {
+    raiz.querySelectorAll('[data-aj-slot]').forEach(x => {
+      const c = chipDe(), sig = c ? c.a + '|' + ajSyncTxt(c) : ''; if (x.dataset.sig === sig) return;
+      const foco = x === D.activeElement, t = D.createElement('template'); t.innerHTML = ajSyncHTML(); const n = t.content.firstChild; x.replaceWith(n);
+      if (foco && n.tagName === 'BUTTON') n.focus({ preventScroll: true });
+    });
+  }
+  // «Buscar versión nueva» (D-521): never a blind reload. It reads movil.html without cache and its mesa.js ?v=; the same as this
+  // one, it says so; another, it reloads (after a save in course); without network or if it fails, it says so. Something not
+  // uploaded stays in this iPhone (its queue survives a reload, in «sin subir»): the row says so first, and a second tap reloads
+  const AJ_VER = { mirando: 'Mirando…', ultima: 'Tienes la última.', sinred: 'Sin conexión: no se pudo mirar.', fallo: 'No se pudo mirar: inténtalo otra vez.', recargando: 'Recargando…' };
+  function ajBuscarDe() {
+    const q = sinSubirN();
+    if (AJ.ver === 'nueva' && q) return { t: 'Recargar', nota: `Hay una versión nueva. ${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.` };
+    return { t: 'Buscar versión nueva', nota: AJ_VER[AJ.ver] || '' };
+  }
+  const ajBuscar = () => { const b = ajBuscarDe(); return ajFila('buscar', b.t, '', { act: 'data-a="ajbuscar"', nota: b.nota, cls: 'mv-aj-acc', sinChev: true }); };
+  function ajBuscarPintar() {   // in its place: its focus and its live note stay
+    const f = raiz.querySelector('[data-aj="buscar"]'); if (!f) return;
+    const b = ajBuscarDe(), t = f.querySelector('.mv-aj-t'), n = f.querySelector('.por');
+    if (t.textContent !== b.t) t.textContent = b.t;
+    n.textContent = b.nota; n.hidden = !b.nota; f.querySelector('.v').classList.add('dos');
+  }
+  C.recargar = () => { try { location.reload(); } catch (e) { /* */ } };   // its own name: the battery watches it
+  async function ajRecargar() { AJ.ver = 'recargando'; ajBuscarPintar(); if (RUN) await RUN.catch(() => null); C.recargar(); }
+  C.ajbuscar = async () => {
+    if (AJ.ver === 'mirando') return;
+    if (AJ.ver === 'nueva' && sinSubirN()) return ajRecargar();   // the second tap, once it said what stays
+    if (sinRed()) { AJ.ver = 'sinred'; return ajBuscarPintar(); }
+    AJ.ver = 'mirando'; ajBuscarPintar();
+    let v = null;
+    try { const r = await W.fetch('movil.html', { cache: 'no-store' }); const m = r.ok && /mesa\.js\?v=([\d.]+)/.exec(await r.text()); v = m ? m[1] : null; } catch (e) { v = null; }
+    if (!v) { AJ.ver = sinRed() ? 'sinred' : 'fallo'; return ajBuscarPintar(); }
+    if (v === M.version) { AJ.ver = 'ultima'; return ajBuscarPintar(); }
+    AJ.ver = 'nueva';
+    if (sinSubirN()) return ajBuscarPintar();
+    return ajRecargar();
+  };
+  // «Cerrar sesión» (D-521): asks first and uses the way out that already exists (M.entrada.salir): it closes this iPhone's
+  // session and forgets its saved entry; the Mesa's copy and the queue stay (with something not uploaded, the question says so)
+  C.ajsalir = () => {
+    const q = sinSubirN();
+    const h = hoja(`<h2 class="mv-conf-t">¿Cerrar sesión en este iPhone?</h2>${q ? `<p class="ex mv-conf-x">${q === 1 ? 'El cambio sin subir se queda' : `Los ${q} cambios sin subir se quedan`} en este iPhone.</p>` : ''}<div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si">Cerrar sesión</button><button type="button" class="btn sua" data-a2="no">Ahora no</button></div>`, { etiqueta: '¿Cerrar sesión en este iPhone?' });
+    h.addEventListener('click', e => {
+      const b = e.target.closest('[data-a2]'); if (!b || !h.isConnected || !h.classList.contains('on')) return;
+      if (b.dataset.a2 === 'no') return cerrarHojas();
+      cerrarHojas(true);
+      if (M.entrada && M.entrada.salir) M.entrada.salir();
+    });
+  };
+  C.pantAjustes = () => {
+    const lista = h => `<div class="lista mv-aj-l">${h}</div>`, u = ajCuenta();
+    let html = top({ atras: 'Hoy', destino: 'hoy', sinChip: true }) + `<main class="main sin-tabs mv-aj" id="contenido"><div class="titulo"><h1 tabindex="-1">Ajustes</h1><p>Solo en este iPhone, salvo los avisos</p></div>`;
+    html += lista(ajFila('tema', 'Apariencia', ajTema(), { act: 'data-a="tema" aria-haspopup="dialog"' })
+      + (hayAv() ? ajFila('avisos', 'Avisos', AJ.av == null ? '' : AJ.av ? plural(AJ.av, 'encendido', 'encendidos') : 'Apagados', { act: 'data-ir="avisos"' }) : ''));
+    html += lista('<span data-aj-slot data-sig="" hidden></span>' + ajFila('version', 'Versión', 'Mesa ' + M.version) + ajBuscar());
+    if (u) html += lista(ajFila('cuenta', 'Cuenta', u.email) + `<button type="button" class="campo mv-aj-f mv-aj-salir" data-a="ajsalir" data-aj="salir"><span class="v"><span class="mv-aj-t">Cerrar sesión</span></span></button>`);
     return html + '</main>';
   };
   // cada casilla es su operación: lo visto, lo guardado (el núcleo lo compara: cambiado en el Mac, un choque)

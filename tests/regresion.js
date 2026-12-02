@@ -34824,7 +34824,7 @@
       const pc = CB().porCobrar(CLIENTE, '2026-12-02'); igual(pc.map(x => [x.id, x.nombre, x.estado]), [['jc4-p', 'Sesión de vídeo JC4', 'retrasada'], ['jc4-nov', 'Noviembre', 'retrasada']], 'lo que se marca cobrado en el iPhone');
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false }, avTareas: false }); await M.personal.render();
       const av = await hasta(() => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-p"]'), 3000, 'su línea en «Se ha pasado»');
-      ok(/^Factura de Sesión de vídeo JC4 · /.test(av.querySelector('.pp-nm b').textContent), 'su concepto, en minúsculas: ' + av.querySelector('.pp-nm b').textContent);
+      ok(/^Factura de Sesión de vídeo JC4 · /.test(av.querySelector('.pp-nm b').textContent), 'su concepto, tal como se escribió: ' + av.querySelector('.pp-nm b').textContent);
       const mv = q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-nov"] .pp-nm b'); ok(mv && /^Factura de noviembre · /.test(mv.textContent), 'el mes: ' + (mv && mv.textContent));
       igual(CB().nombreFrase(CB().get('jc4-p')), 'Sesión de vídeo JC4', 'el núcleo');
     } finally { await jcFin(); }

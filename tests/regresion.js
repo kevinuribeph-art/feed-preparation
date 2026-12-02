@@ -34197,9 +34197,13 @@
       igual(jaTab(), on1, 'el clic que suelta tras Esc elige la pestaña');   // its release, later
       ok(seHoja(), 'Esc cierra la hoja'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'Esc no lo cancela');
       ok(!qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]').some(t => t.style.transform || t.classList.contains('pp-or-mov')), 'Esc deja algo a medias');
-      // a release that never comes (another window took the pointer): the next move with no button leaves all as it was
-      { const t3 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t3, -200, 0, { soltar: false }); D.dispatchEvent(new W.PointerEvent('pointermove', { bubbles: true, pointerId: 31, buttons: 0, clientX: 10, clientY: 10 })); await espera(150);
-        ok(!t3.classList.contains('pp-or-mov') && !t3.style.transform, 'se queda pegado sin el botón'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'escribe sin soltar'); }
+      // a release that never comes (another window took the pointer): a new press, or the window lost, leaves all as it was
+      { const t3 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t3, -200, 0, { soltar: false }); D.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerId: 31, button: 0, buttons: 1, clientX: 10, clientY: 10 })); await espera(150);
+        ok(!t3.classList.contains('pp-or-mov') && !t3.style.transform, 'se queda pegado tras una pulsación nueva'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'escribe sin soltar');
+        jaPtr(t3, 'pointerup', 10, 10); await espera(60);
+        await jaArrastrar(t3, -200, 0, { soltar: false }); W.dispatchEvent(new W.Event('blur')); await espera(150);
+        ok(!t3.classList.contains('pp-or-mov') && !t3.style.transform, 'se queda pegado al perder la ventana'); jaPtr(t3, 'pointerup', 10, 10); t3.click(); await espera(150);
+        igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'escribe tras perder la ventana'); seQ('.pp-pl-tab[data-tab]').click(); await espera(120); }
       // a ⌘Z halfway (the record and the sheet change under it): at the release, the sheet shows what the record keeps
       { await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas; L.splice(1, 0, L.shift()); return x; }); await espera(200);   // Vídeos, Planos, Recursos
         const t4 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); const f4 = await jaArrastrar(t4, -400, 0, { soltar: false });

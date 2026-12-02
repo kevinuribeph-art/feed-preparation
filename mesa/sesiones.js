@@ -878,8 +878,7 @@
     const comer = () => { const no = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener('click', no, true); setTimeout(() => window.removeEventListener('click', no, true), 0); };
     const mv = ev => {
       if (ev.pointerId !== pid) return;
-      if (muerto) { if (!ev.buttons) quitar(); return; }   // after Esc, the release came without us: nothing to eat
-      if (on && !ev.buttons) { suelta(); return; }          // the release lost (another window took the pointer): as it was
+      if (muerto) return;                                   // after Esc: only its release is still awaited
       if (!on) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
         if (P.CARD.ed) P.editar(false);                     // writing: a drag ends it, as a click elsewhere (D-209); what is written goes in
@@ -917,7 +916,8 @@
     }
     const up = ev => { if (ev.pointerId !== pid) return; quitar(); if (muerto) { comer(); return; } if (on) soltar(); };
     const cancel = ev => { if (ev && ev.pointerId != null && ev.pointerId !== pid) return; suelta(); };
-    const dn = () => { if (muerto) quitar(); };              // a new press: the old release was lost
+    // a new press: the release was lost (another window took the pointer); `buttons` can't tell it: WebKit may give 0 while dragging
+    const dn = () => { if (muerto) quitar(); else suelta(); };
     const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopImmediatePropagation(); parar(); } };   // the drag goes, the sheet stays
     function quitar() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cancel, true); document.removeEventListener('pointerdown', dn, true); window.removeEventListener('keydown', esc, true); window.removeEventListener('blur', cancel); }
     document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cancel, true); document.addEventListener('pointerdown', dn, true); window.addEventListener('keydown', esc, true); window.addEventListener('blur', cancel);

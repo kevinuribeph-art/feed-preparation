@@ -268,7 +268,9 @@
       const en = (it.enlaces || []).map((u, k) => `<a class="pp-pl-en" href="${P.esc(u)}" target="_blank" rel="noopener noreferrer" data-k="${k}">${svgI('enlace')}<span>${P.esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</span></a>`).join('');
       const nueva = !vc && S.enl === it.id ? `<input type="url" class="pp-pl-ein" data-hj="en-in" placeholder="https://…" aria-label="Pegar un enlace">` : '';
       const vacia = !ref && !en && !nueva;
-      return `<div class="pp-pl-it${it.hecho ? ' hecho' : ''}" data-it="${P.esc(it.id)}">${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="it-hecho" data-it="${P.esc(it.id)}"${it.hecho ? ' checked' : ''} aria-label="Hecho">`}`
+      // its handle (D-519): out in the gutter, as a section's, seen on hover; a button with its name, for the keyboard and VoiceOver
+      const asa = vc || (pt.items || []).length < 2 ? '' : `<button type="button" class="pp-pl-asa" data-hj="it-asa" data-it="${P.esc(it.id)}" aria-label="Mover ${P.esc(it.titulo || sing(pt.nombre).toLowerCase())}" title="Arrastra para mover">${svgI('asa')}</button>`;
+      return `<div class="pp-pl-it${it.hecho ? ' hecho' : ''}" data-it="${P.esc(it.id)}">${asa}${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="it-hecho" data-it="${P.esc(it.id)}"${it.hecho ? ' checked' : ''} aria-label="Hecho">`}`
         + `<div class="pp-pl-c"><div class="pp-pl-ti${it.titulo ? '' : ' vacio'}" data-campo="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}:titulo">${P.esc(it.titulo || (vc ? '' : 'Sin título'))}</div>${texto(`it:${a.id}:${pt.id}:${it.id}:texto`, it.texto, '')}</div>`
         + `<div class="pp-pl-ref" data-drop="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}">${ref ? `<div class="pp-pl-fos">${ref}</div>` : ''}${en ? `<div class="pp-pl-ens">${en}</div>` : ''}${nueva}${vacia && !vc ? `<span class="pp-pl-sin">Sin referencia</span>` : ''}${vc ? '' : `<button type="button" class="pp-pl-ena" data-hj="en-mas" title="Añadir un enlace">${svgI('enlace')}Enlace</button>`}</div></div>`;
     }).join('');
@@ -440,7 +442,7 @@
     else if (P.CARD.ed && S.campo) escribirEn(S.campo, o.pt); else if (foco) { const b = ov.querySelector(foco); if (b) b.focus({ preventScroll: true }); else c.focus({ preventScroll: true }); } else c.focus({ preventScroll: true });
   }
   const pintarYa = () => { const r = rec(); if (r) pintar(r, { forzar: true }); };
-  const claveFoco = el => { const a = el.closest('[data-hj], [data-pp], [data-campo]'); if (!a) return null; for (const k of ['hj', 'pp', 'campo']) if (a.dataset[k] != null) { const ex = a.dataset.tab ? `[data-tab="${CSS.escape(a.dataset.tab)}"]` : a.dataset.m ? `[data-m="${CSS.escape(a.dataset.m)}"]` : ''; const ap_ = a.closest('[data-ap]'); return (ap_ ? `[data-ap="${CSS.escape(ap_.dataset.ap)}"] ` : '') + `[data-${k}="${CSS.escape(a.dataset[k])}"]${ex}`; } return null; };
+  const claveFoco = el => { const a = el.closest('[data-hj], [data-pp], [data-campo]'); if (!a) return null; for (const k of ['hj', 'pp', 'campo']) if (a.dataset[k] != null) { const ex = a.dataset.tab ? `[data-tab="${CSS.escape(a.dataset.tab)}"]` : a.dataset.m ? `[data-m="${CSS.escape(a.dataset.m)}"]` : a.dataset.it ? `[data-it="${CSS.escape(a.dataset.it)}"]` : ''; const ap_ = a.closest('[data-ap]'); return (ap_ ? `[data-ap="${CSS.escape(ap_.dataset.ap)}"] ` : '') + `[data-${k}="${CSS.escape(a.dataset[k])}"]${ex}`; } return null; };
   // the photos where they are: a mood board's «todas» in columns of a fixed width (D-211); only their place changes when the
   // separator moves or the sheet widens, never their size
   function colocarMood() {
@@ -618,7 +620,7 @@
       if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); verFoto(t.dataset.f); return true; }
       if (k === 'ContextMenu' || (k === 'F10' && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom })); return true; }
     }
-    if (t.matches && t.matches('button.pp-pl-tab[data-tab]') && !S.vista && (k === 'ContextMenu' || (k === 'F10' && e.shiftKey))) {   // D-518
+    if (t.matches && t.matches('button.pp-pl-tab[data-tab], .pp-pl-asa') && !S.vista && (k === 'ContextMenu' || (k === 'F10' && e.shiftKey))) {   // D-518, D-519
       e.preventDefault(); e.stopImmediatePropagation(); const q = t.getBoundingClientRect(), ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 8, clientY: q.bottom }); ev.ppFoco = t; t.dispatchEvent(ev); return true;
     }
     if (P.CARD.ed && S.campo && /^pq:.*:p$/.test(S.campo) && k === 'Enter' && !e.isComposing && t.isContentEditable) { e.preventDefault(); e.stopImmediatePropagation(); empezar(S.campo.replace(/:p$/, ':r')); return true; }   // a question's Enter: on to its answer (D-383)
@@ -730,7 +732,9 @@
     const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId), L = (a.pestanas || []).map(q => q.id), i = L.indexOf(id); e.preventDefault();
       P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['izq', 'Mover a la izquierda', () => moverPestana(apId, id, i - 1), i <= 0], ['der', 'Mover a la derecha', () => moverPestana(apId, id, i + 1), i >= L.length - 1], '-']),
         ['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]], e.ppFoco); return true; }
-    const it = t.closest('[data-it]'); if (it && apEl) { const pt = S.tab[apId], n = ((ap(r, apId).pestanas || []).find(q => q.id === pt) || {}).nombre || ''; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== it.dataset.it); })]]); return true; }
+    const it = t.closest('[data-it]'); if (it && apEl) { const pt = S.tab[apId], p0 = (ap(r, apId).pestanas || []).find(q => q.id === pt) || {}, n = p0.nombre || '', L = (p0.items || []).map(q => q.id), i = L.indexOf(it.dataset.it); e.preventDefault();
+      P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['subir', 'Subir', () => moverItem(apId, pt, it.dataset.it, i - 1), i <= 0], ['bajar', 'Bajar', () => moverItem(apId, pt, it.dataset.it, i + 1), i >= L.length - 1], '-']),
+        ['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== it.dataset.it); })]], e.ppFoco); return true; }
     const q = t.closest('[data-q]'), pg = t.closest('[data-pg]');
     if (q && pg && apEl) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pregunta', () => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === pg.dataset.pg); if (!gg) return false; gg.items = (gg.items || []).filter(z => z.id !== q.dataset.q); })]]); return true; }
     if (pg && apEl && t.closest('.pp-pq-gh')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar grupo', () => cambiar(x => { const y = ap(x, apId); if (!y) return false; y.grupos = (y.grupos || []).filter(z => z.id !== pg.dataset.pg); })]]); return true; }
@@ -813,8 +817,9 @@
   function alPuntero(e) {
     const ov = P.ov; if (!ov || !rec() || e.button !== 0) return;
     if (!S.vista && !ord && !(P.CARD.ed && /^tab:/.test(S.campo || ''))) {   // never while a tab is being renamed
-      const tb = e.target.closest('button.pp-pl-tab[data-tab]'), apId = tb && tb.closest('[data-ap]');
+      const tb = e.target.closest('button.pp-pl-tab[data-tab]'), ia = !tb && e.target.closest('.pp-pl-asa'), apId = (tb || ia) && (tb || ia).closest('[data-ap]');
       if (tb && apId) { ordenar(e, tb, 'x', (de, a) => moverPestana(apId.dataset.ap, tb.dataset.tab, a)); return; }   // a click without moving still chooses it
+      if (ia && apId) { e.preventDefault(); const it = ia.closest('.pp-pl-it'), pt = S.tab[apId.dataset.ap]; ordenar(e, it, 'y', (de, a) => moverItem(apId.dataset.ap, pt, it.dataset.it, a)); return; }
     }
     const asa = e.target.closest('.pp-hj-asa'), sep = e.target.closest('.pp-hj-sep:not(.fija)');
     if (!asa && !sep) return;
@@ -907,6 +912,10 @@
   function moverPestana(apId, id, a) {
     return cambiar(x => { const y = ap(x, apId), L = y && y.pestanas, i = L ? L.findIndex(q => q.id === id) : -1; if (i < 0 || a < 0 || a > L.length - 1 || a === i) return false; L.splice(a, 0, L.splice(i, 1)[0]); });
   }
+  function moverItem(apId, ptId, id, a) {      // a shot or a video, within its tab (never to another, D-519)
+    return cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === ptId), L = p && p.items, i = L ? L.findIndex(q => q.id === id) : -1; if (i < 0 || a < 0 || a > L.length - 1 || a === i) return false; L.splice(a, 0, L.splice(i, 1)[0]); });
+  }
+
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
   let DLG = null;                              // {estado, ctx, campo, desde, cambiando}
   function nueva({ ctx, campo, desde, fecha, clase, campana }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291); campana: made from a campaign's page, it is of it (D-392)
@@ -1564,11 +1573,18 @@
 #mesa .pp-pl-it{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,auto);column-gap:8px;padding:14px 0 14px;border-bottom:1px solid var(--line2)}
 #mesa .pp-pl-it:last-child{border-bottom:0}
 #mesa .pp-pl-it > .pp-ck{margin:3px 0 0 4px}
-/* ordering Planos (D-518): the tab taken lifted, the others make room */
-#mesa .pp-pl-tab{-webkit-user-select:none;user-select:none}
-#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov){transition:transform .15s var(--ease)}
+/* ordering Planos (D-518, D-519): a shot's handle in the gutter, as a section's; the one taken lifted, the others make room */
+#mesa .pp-pl-it{position:relative}
+#mesa .pp-pl-asa{position:absolute;left:-20px;top:16px;display:inline-flex;width:18px;height:18px;padding:0;border:0;background:none;align-items:center;justify-content:center;color:var(--faint);cursor:grab;opacity:0;border-radius:var(--r-sm);transition:opacity var(--d1) var(--ease)}
+#mesa .pp-pl-asa svg{width:14px;height:14px}
+#mesa .pp-pl-it:hover > .pp-pl-asa,#mesa .pp-pl-asa:focus-visible,#mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{opacity:1}
+#mesa .pp-pl-asa:hover{color:var(--mute)}
+#mesa .pp-pl-tab,#mesa .pp-pl-asa{-webkit-user-select:none;user-select:none}
+#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:transform .15s var(--ease)}
 #mesa .pp-pl-tab.pp-or-mov{position:relative;z-index:1;background:var(--panel-2);box-shadow:var(--shadow-md);color:var(--ink);cursor:grabbing}
-@media (prefers-reduced-motion:reduce){#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov){transition:none}}
+#mesa .pp-pl-it.pp-or-mov{z-index:2;background:var(--panel-2);box-shadow:0 0 0 8px var(--panel-2),var(--shadow-md);border-radius:var(--r-sm);cursor:grabbing}   /* its ground 8 px wider, without moving a pixel of it */
+#mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{cursor:grabbing}
+@media (prefers-reduced-motion:reduce){#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:none}}
 #mesa .pp-pl-c{min-width:0}
 #mesa .pp-pl-ti{margin-left:-6px;padding:1px 6px;border-radius:var(--r-xs);font-size:14px;font-weight:600;outline:none;overflow-wrap:anywhere}
 #mesa .pp-pl-ti.vacio{color:var(--mute);font-weight:400}

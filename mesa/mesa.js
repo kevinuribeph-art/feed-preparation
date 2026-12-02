@@ -12502,6 +12502,18 @@ ${TK_FUENTES}
   M._test.temaSistema = osc => { temaMQ = osc == null ? temaMQ0 : { matches: !!osc }; alSistema(); };   // the Mac going dark or light, for the tests (D-381); null: the real one again
   M._test.persistencia = pedir => revisarPersistencia(!!pedir);   // the notice of storage that isn't kept (D-249, D-263)
   M._test.djSin = t => SIN_DIARIO.has(t);   // the battery's guard: a transaction without journal on purpose (D-250)
+  // ---- varias ventanas · lote 3 (D-557) ---- the battery's hook, the only way into «mira» until lot 4: sinTurno(true) is what losing the
+  // turn will be (without the cover); sinTurno(false), asking for it again (claim) and opening where it was. cinturon(): the belt's count
+  M._test.sinTurno = async si => {
+    if (si) return miraPoner();
+    if (!mira) return false;
+    const k = S && S.key, c = curClient;
+    await claim();
+    if (k && (await idbGet('boards', k))) await M.open(k); else if (c && CL.some(x => x.id === c)) await M.openClient(c); else await M.boot();
+    return true;
+  };
+  M._test.cinturon = () => ({ ...CINT });
+  // ---- /varias ventanas · lote 3 ----
   M._in.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista };   // varias ventanas (lot 2, D-547 to D-550): what the window that only looks will call from lot 4 on; until then, nobody
   M._test.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista, llega: pzLlega, canal: () => ({ ...PZ_CANAL }), debe: () => pzLista(pzDebe), enMemoria: k => MEM.tab.has(k), tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook: the only caller of pintar and aLaVista while they are off
   M._test.vaciarTodo = async () => {

@@ -34116,7 +34116,7 @@
     return (await M.personal.tareas()).find(k => k.id === r.id);
   };
   const jaTab = () => { const t = seHoja() && seHoja().querySelector('.pp-pl-tab.on'); return t && t.querySelector('.pp-pl-tn').textContent; };
-  prueba('JA3', 'La hoja de una sesión abre «Planos» en la primera pestaña con algo (sin ninguna, la primera); mientras se trabaja no salta sola; reabrir la misma sigue donde se dejó (D-206) y otra sesión vuelve a empezar (D-517)', async () => {
+  prueba('JA3', 'La hoja de una sesión abre «Planos» en la primera pestaña con algo (sin ninguna, la primera); mientras se trabaja no salta sola; cerrarla acaba su visita (D-206): reabierta, vuelve a la primera con algo (D-517)', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       await paginaAbierta(); await seListo();
@@ -34128,10 +34128,11 @@
       igual(jaTab(), 'Vídeos', 'salta al apuntar en otra');
       await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[1].items = []; return x; }); await espera(150);
       igual(jaTab(), 'Vídeos', 'salta al quitar el último de la abierta');
-      // the tab chosen by hand stays on reopening the same session
+      // an empty tab chosen by hand stays while the sheet is open; closed, its visit ends: reopened, the first with something again
+      await M.personal._p.cambiar(a.id, x => { seAp(x, 'planos').pestanas[0].items = []; seAp(x, 'planos').pestanas[1].items = [{ id: 'jv0', titulo: 'Uno', texto: '', fotos: [], enlaces: [] }]; return x; }); await espera(150);
       seQ('.pp-pl-tab:not(.on)').click(); await espera(120); igual(jaTab(), 'Planos', 'no cambia de pestaña con un clic');
       ppTecla('Escape'); await espera(250); await seAbrir(a.id); await espera(150);
-      igual(jaTab(), 'Planos', 'reabrir la misma no sigue donde se dejó');
+      igual(jaTab(), 'Vídeos', 'reabierta, no vuelve a la primera con algo');
       ppTecla('Escape'); await espera(250);
       await seAbrir(b.id); await espera(150); igual(jaTab(), 'Planos', 'sin nada, no abre en la primera');
       ppTecla('Escape'); await espera(250);
@@ -34192,9 +34193,25 @@
       igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'la hoja tras el ⌘Z');
       // Esc halfway: as it was, the sheet open
       const tR2 = seQ('.pp-pl-tab[data-tab="ja-rec"]'), dx2 = seQ('.pp-pl-tab[data-tab]').getBoundingClientRect().left - tR2.getBoundingClientRect().left;
-      const fin = await jaArrastrar(tR2, dx2, 0, { soltar: false }); ppTecla('Escape'); await espera(60); jaPtr(tR2, 'pointerup', fin.x, fin.y); await espera(200);
+      const on1 = jaTab(), fin = await jaArrastrar(tR2, dx2, 0, { soltar: false }); ppTecla('Escape'); await espera(60); jaPtr(tR2, 'pointerup', fin.x, fin.y); tR2.click(); await espera(200);
+      igual(jaTab(), on1, 'el clic que suelta tras Esc elige la pestaña');   // its release, later
       ok(seHoja(), 'Esc cierra la hoja'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'Esc no lo cancela');
       ok(!qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]').some(t => t.style.transform || t.classList.contains('pp-or-mov')), 'Esc deja algo a medias');
+      // a release that never comes (another window took the pointer): the next move with no button leaves all as it was
+      { const t3 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t3, -200, 0, { soltar: false }); D.dispatchEvent(new W.PointerEvent('pointermove', { bubbles: true, pointerId: 31, buttons: 0, clientX: 10, clientY: 10 })); await espera(150);
+        ok(!t3.classList.contains('pp-or-mov') && !t3.style.transform, 'se queda pegado sin el botón'); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'escribe sin soltar'); }
+      // a ⌘Z halfway (the record and the sheet change under it): at the release, the sheet shows what the record keeps
+      { await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas; L.splice(1, 0, L.shift()); return x; }); await espera(200);   // Vídeos, Planos, Recursos
+        const t4 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); const f4 = await jaArrastrar(t4, -400, 0, { soltar: false });
+        ppTecla('z', { metaKey: true }); await espera(250); jaPtr(t4, 'pointerup', f4.x, f4.y); await espera(300);
+        const g = await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)); igual(jaNombres(), g, 'la hoja no enseña lo guardado tras un ⌘Z a medias'); igual(g[0], 'Recursos', 'no queda donde se suelta');
+        ppTecla('z', { metaKey: true }); await espera(250); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'un ⌘Z tras soltar'); }
+      // writing a shot's title: a drag ends the writing (what is written goes in), as a click elsewhere (D-209)
+      { const ti = seQ('.pp-pl-tab[data-tab]'); if (!ti.classList.contains('on')) { ti.click(); await espera(150); }
+        ppRaton(seQ('.pp-pl-it .pp-pl-ti'), 'click', 1); await espera(150); ok(seQ('.pp-pl-ti[contenteditable]'), 'no escribe el título');
+        const t5 = seQ('.pp-pl-tab[data-tab="ja-rec"]'); await jaArrastrar(t5, -400, 0); await espera(300);
+        ok(!seHoja().querySelector('[contenteditable]'), 'sigue escribiendo tras arrastrar'); igual(jaNombres()[0], 'Recursos', 'no se arrastra escribiendo');
+        ppTecla('z', { metaKey: true }); await espera(250); igual(jaNombres(), ['Planos', 'Vídeos', 'Recursos'], 'un ⌘Z tras arrastrar escribiendo'); }
       // renaming one: none is dragged
       seDbl(seQ('.pp-pl-tab[data-tab].on')); await espera(120); ok(seQ('.pp-pl-tn[contenteditable]'), 'no se renombra');
       { const t2 = seQ('button.pp-pl-tab[data-tab]'); await jaArrastrar(t2, 200, 0); await espera(150); }
@@ -34224,6 +34241,11 @@
       igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Recursos', 'Planos'], 'mover a la izquierda');
       ppTecla('z', { metaKey: true }); await espera(250);
       igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Planos', 'Recursos'], 'un ⌘Z no deshace solo el último');
+      // the record changes with the menu open (another tab, the iPhone): it moves from where the tab is at the click
+      { const tp = qa('.pp-ov:not(.sale) .pp-pl-tab[data-tab]').find(t => t.textContent.includes('Planos')); tp.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); await espera(60);
+        await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas; L.push(L.splice(L.findIndex(p => p.nombre === 'Planos'), 1)[0]); return x; }); await espera(150);   // Vídeos, Recursos, Planos
+        if (qa('.pp-menu').length) { jaMenuElige('Mover a la izquierda'); await espera(250); igual(await jaGuardado(r.id, a => a.pestanas.map(p => p.nombre)), ['Vídeos', 'Planos', 'Recursos'], 'mueve desde donde estaba al abrir el menú'); }
+        await M.personal._p.cambiar(r.id, x => { const L = seAp(x, 'planos').pestanas, o = ['Vídeos', 'Planos', 'Recursos']; L.sort((u, v) => o.indexOf(u.nombre) - o.indexOf(v.nombre)); return x; }); await espera(150); }
       // the keyboard
       const tv = seQ('.pp-pl-tab[data-tab]'); tv.focus(); jaTecla(tv, 'F10', { shiftKey: true }); await espera(60);
       ok(qa('.pp-menu').length === 1, '⇧F10 no abre su menú'); jaMenuElige('Mover a la derecha'); await espera(300);
@@ -34249,7 +34271,9 @@
       ok(as.every(a => a.tagName === 'BUTTON' && /^Mover /.test(a.getAttribute('aria-label'))), 'el asa no es un botón con nombre');
       igual(W.getComputedStyle(as[0]).opacity, '0', 'el asa se ve sin pasar');
       const its = qa('.pp-ov:not(.sale) .pp-pl-it'), dy = its[0].getBoundingClientRect().top - its[2].getBoundingClientRect().top;
-      await jaArrastrar(as[2], 0, dy, { antes: async () => { ok(its[2].classList.contains('pp-or-mov') && /translateY\((\d|\.)/.test(its[0].style.transform), 'no se levanta o los demás no se apartan'); } });
+      await jaArrastrar(as[2], 0, dy, { antes: async () => { ok(its[2].classList.contains('pp-or-mov') && /translateY\((\d|\.)/.test(its[0].style.transform), 'no se levanta o los demás no se apartan');
+        const fb = W.getComputedStyle(its[2], '::before'); ok(fb.content !== 'none' && parseFloat(fb.left) <= -24, 'el fondo levantado no cubre su asa: ' + fb.left);   // the handle on its ground
+        igual(W.getComputedStyle(its[2]).borderBottomColor, 'rgba(0, 0, 0, 0)', 'levantado, conserva su raya'); } });
       await espera(250);
       igual(jaItems(), ['Vídeos 3', 'Vídeos 1', 'Vídeos 2'], 'no queda donde se suelta');
       ok(its.every(x => x.isConnected), 'se redibujan los vídeos');
@@ -34296,6 +34320,12 @@
       jaMenuElige('Subir'); await espera(300);
       igual(jaItems(), ['Planos 1', 'Planos 2', 'Planos 3'], 'subir desde el teclado');
       ok(D.activeElement && D.activeElement.matches('.pp-pl-asa') && D.activeElement.closest('.pp-pl-it').querySelector('.pp-pl-ti').textContent === 'Planos 1', 'el foco no vuelve a su asa');
+      // Intro or Espacio on its handle (a click): its menu, the handle in sight meanwhile
+      const a2 = D.activeElement; igual(a2.getAttribute('aria-haspopup'), 'menu', 'el asa no dice que abre un menú'); a2.click(); await espera(60);
+      igual(jaMenu(), ['-Subir', 'Bajar', 'Borrar plano'], 'Intro en el asa no abre su menú');
+      await espera(200); igual(a2.getAttribute('aria-expanded'), 'true', 'el asa no dice que su menú está abierto'); igual(W.getComputedStyle(a2).opacity, '1', 'el asa no se ve con su menú abierto');
+      jaTecla(D.activeElement, 'Escape'); await espera(80);
+      ok(!qa('.pp-menu').length && !a2.hasAttribute('aria-expanded'), 'el asa sigue «abierta» con el menú cerrado');
       ppTecla('Escape'); await espera(250);
     } finally { paginaCerrada(); await sinTareas(); }
   });

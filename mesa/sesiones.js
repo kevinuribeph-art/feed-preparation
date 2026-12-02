@@ -269,7 +269,7 @@
       const nueva = !vc && S.enl === it.id ? `<input type="url" class="pp-pl-ein" data-hj="en-in" placeholder="https://…" aria-label="Pegar un enlace">` : '';
       const vacia = !ref && !en && !nueva;
       // its handle (D-519): out in the gutter, as a section's, seen on hover; a button with its name, for the keyboard and VoiceOver
-      const asa = vc || (pt.items || []).length < 2 ? '' : `<button type="button" class="pp-pl-asa" data-hj="it-asa" data-it="${P.esc(it.id)}" aria-label="Mover ${P.esc(it.titulo || sing(pt.nombre).toLowerCase())}" title="Arrastra para mover">${svgI('asa')}</button>`;
+      const asa = vc || (pt.items || []).length < 2 ? '' : `<button type="button" class="pp-pl-asa" data-hj="it-asa" data-it="${P.esc(it.id)}" aria-haspopup="menu" aria-label="Mover ${P.esc(it.titulo || sing(pt.nombre).toLowerCase())}" title="Arrastra para mover">${svgI('asa')}</button>`;
       return `<div class="pp-pl-it${it.hecho ? ' hecho' : ''}" data-it="${P.esc(it.id)}">${asa}${vc ? '' : `<input type="checkbox" class="pp-ck" data-hj="it-hecho" data-it="${P.esc(it.id)}"${it.hecho ? ' checked' : ''} aria-label="Hecho">`}`
         + `<div class="pp-pl-c"><div class="pp-pl-ti${it.titulo ? '' : ' vacio'}" data-campo="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}:titulo">${P.esc(it.titulo || (vc ? '' : 'Sin título'))}</div>${texto(`it:${a.id}:${pt.id}:${it.id}:texto`, it.texto, '')}</div>`
         + `<div class="pp-pl-ref" data-drop="it:${P.esc(a.id)}:${P.esc(pt.id)}:${P.esc(it.id)}">${ref ? `<div class="pp-pl-fos">${ref}</div>` : ''}${en ? `<div class="pp-pl-ens">${en}</div>` : ''}${nueva}${vacia && !vc ? `<span class="pp-pl-sin">Sin referencia</span>` : ''}${vc ? '' : `<button type="button" class="pp-pl-ena" data-hj="en-mas" title="Añadir un enlace">${svgI('enlace')}Enlace</button>`}</div></div>`;
@@ -601,6 +601,7 @@
     if (k === 'mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.left, q.bottom + 4, P.menuSesion(r.id, [['material', 'Editar plantillas', () => editarLista()]]), a); return true; }
     if (k === 'ap-mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.left, q.bottom + 4, menuAp(apId), a); return true; }
     if (k === 'ap-nuevo') { const q = a.getBoundingClientRect(); P.abrirMenu(q.left, q.bottom + 4, ORDEN.filter(id => !ap(r, id)).map(id => ['ap-' + id, APS[id].n, () => anadirAp(id)]), a); return true; }
+    if (k === 'it-asa' && !S.vista) { const q = a.getBoundingClientRect(); menuIt(r, apId, a.dataset.it, q.left, q.bottom + 4, a); return true; }   // as a «⋯» (D-519)
     if (k === 'en-mas') { S.enl = t.closest('[data-it]').dataset.it; pintarYa(); const i = P.ov.querySelector('[data-hj="en-in"]'); if (i) i.focus(); return true; }
     return true;
   }
@@ -730,11 +731,9 @@
     if (fo && apEl) { const d = fo.closest('[data-drop]'); e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar de aquí', () => quitarDe(d.dataset.drop, fo.dataset.f)]]); return true; }
     const en = t.closest('a.pp-pl-en'); if (en) { const it = en.closest('[data-it]').dataset.it, pt = S.tab[apId], k = +en.dataset.k; e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['quitar', 'Quitar el enlace', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; i.enlaces.splice(k, 1); })]]); return true; }
     const tab = t.closest('.pp-pl-tab'); if (tab) { const id = tab.dataset.tab, a = ap(r, apId), L = (a.pestanas || []).map(q => q.id), i = L.indexOf(id); e.preventDefault();
-      P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['izq', 'Mover a la izquierda', () => moverPestana(apId, id, i - 1), i <= 0], ['der', 'Mover a la derecha', () => moverPestana(apId, id, i + 1), i >= L.length - 1], '-']),
+      P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['izq', 'Mover a la izquierda', () => moverPestana(apId, id, -1, true), i <= 0], ['der', 'Mover a la derecha', () => moverPestana(apId, id, 1, true), i >= L.length - 1], '-']),
         ['borrar', 'Borrar pestaña', () => cambiar(x => { const y = ap(x, apId); y.pestanas = y.pestanas.filter(q => q.id !== id); }), (a.pestanas || []).length <= 1]], e.ppFoco); return true; }
-    const it = t.closest('[data-it]'); if (it && apEl) { const pt = S.tab[apId], p0 = (ap(r, apId).pestanas || []).find(q => q.id === pt) || {}, n = p0.nombre || '', L = (p0.items || []).map(q => q.id), i = L.indexOf(it.dataset.it); e.preventDefault();
-      P.abrirMenu(e.clientX, e.clientY, [...(i < 0 ? [] : [['subir', 'Subir', () => moverItem(apId, pt, it.dataset.it, i - 1), i <= 0], ['bajar', 'Bajar', () => moverItem(apId, pt, it.dataset.it, i + 1), i >= L.length - 1], '-']),
-        ['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== it.dataset.it); })]], e.ppFoco); return true; }
+    const it = t.closest('[data-it]'); if (it && apEl) { e.preventDefault(); menuIt(r, apId, it.dataset.it, e.clientX, e.clientY, e.ppFoco); return true; }
     const q = t.closest('[data-q]'), pg = t.closest('[data-pg]');
     if (q && pg && apEl) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar pregunta', () => cambiar(x => { const y = ap(x, apId), gg = y && (y.grupos || []).find(z => z.id === pg.dataset.pg); if (!gg) return false; gg.items = (gg.items || []).filter(z => z.id !== q.dataset.q); })]]); return true; }
     if (pg && apEl && t.closest('.pp-pq-gh')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, [['borrar', 'Borrar grupo', () => cambiar(x => { const y = ap(x, apId); if (!y) return false; y.grupos = (y.grupos || []).filter(z => z.id !== pg.dataset.pg); })]]); return true; }
@@ -742,6 +741,14 @@
     if (apEl && t.closest('.pp-hj-aph')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, menuAp(apId)); return true; }
     if (t.closest('.pp-hj-cab')) { e.preventDefault(); P.abrirMenu(e.clientX, e.clientY, P.menuSesion(r.id, [['material', 'Editar plantillas', () => editarLista()]])); return true; }
     return false;
+  }
+  // a shot's or a video's menu (D-519): move it within its tab, then delete it; opened from its handle, the handle stays in sight
+  function menuIt(r, apId, itId, x, y, foco) {
+    const pt = S.tab[apId], p0 = (ap(r, apId).pestanas || []).find(q => q.id === pt) || {}, n = p0.nombre || '', L = (p0.items || []).map(q => q.id), i = L.indexOf(itId);
+    P.abrirMenu(x, y, [...(i < 0 ? [] : [['subir', 'Subir', () => moverItem(apId, pt, itId, -1, true), i <= 0], ['bajar', 'Bajar', () => moverItem(apId, pt, itId, 1, true), i >= L.length - 1], '-']),
+      ['borrar', /^v[ií]deos$/i.test(n) ? 'Borrar vídeo' : /^planos$/i.test(n) ? 'Borrar plano' : 'Borrar', () => cambiar(z => { const y2 = ap(z, apId), p = y2 && (y2.pestanas || []).find(q => q.id === pt); if (!p) return false; p.items = p.items.filter(q => q.id !== itId); })]], foco);
+    const asa = foco && foco.matches && foco.matches('.pp-pl-asa') ? foco : null, m = asa && document.querySelector('.pp-menu');
+    if (asa && m) { asa.setAttribute('aria-expanded', 'true'); const mo = new MutationObserver(() => { if (!m.isConnected) { mo.disconnect(); asa.removeAttribute('aria-expanded'); } }); mo.observe(m.parentNode, { childList: true }); }
   }
   function quitarDe(drop, id) {                // «Quitar de aquí»: the photo stays in the session
     const p = drop.split(':');
@@ -862,18 +869,25 @@
   // at once (nothing jumps back while it is saved) and the record changes in one step of the page's ⌘Z.
   let ord = null;
   function ordenar(e, el, eje, alSoltar) {
-    const fila = el.parentElement, x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, X = eje === 'x';
-    const scr = X ? fila : P.ov.firstChild, s0 = X ? scr.scrollLeft : scr.scrollTop, cl = X ? 'pp-pl-tab' : 'pp-pl-it';
+    const X = eje === 'x', x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, cl = X ? 'pp-pl-tab' : 'pp-pl-it';
     const ini = r => (X ? r.left : r.top), fin_ = r => (X ? r.right : r.bottom), tam = r => (X ? r.width : r.height), T = X ? 'translateX' : 'translateY';
-    let on = false, ts = [], rs = [], k = -1, to = -1, paso = 0;
+    let fila = null, scr = null, s0 = 0, on = false, muerto = false, ts = [], rs = [], k = -1, to = -1, paso = 0;
     const desliz = () => (X ? scr.scrollLeft : scr.scrollTop) - s0;
+    const limpiar = () => { if (fila) fila.classList.remove('pp-or'); el.classList.remove('pp-or-mov'); ts.forEach(t => { t.style.transform = ''; }); try { el.releasePointerCapture(pid); } catch (er) { /* not captured */ } };
+    // the click its release brings: nothing chosen, nothing written (D-092); only that one
+    const comer = () => { const no = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener('click', no, true); setTimeout(() => window.removeEventListener('click', no, true), 0); };
     const mv = ev => {
       if (ev.pointerId !== pid) return;
+      if (muerto) { if (!ev.buttons) quitar(); return; }   // after Esc, the release came without us: nothing to eat
+      if (on && !ev.buttons) { suelta(); return; }          // the release lost (another window took the pointer): as it was
       if (!on) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        if (P.CARD.ed) P.editar(false);                     // writing: a drag ends it, as a click elsewhere (D-209); what is written goes in
+        if (!el.isConnected || !rec()) { quitar(); return; }
+        fila = el.parentElement; scr = X ? fila : P.ov.firstChild; s0 = X ? scr.scrollLeft : scr.scrollTop;
         ts = [...fila.children].filter(t => t.classList.contains(cl) && t.tagName === el.tagName); k = to = ts.indexOf(el);
-        if (k < 0 || ts.length < 2 || !rec()) { quitar(); return; }
-        on = true; ord = { el, cancelar: () => cancel() };
+        if (k < 0 || ts.length < 2) { quitar(); return; }
+        on = true; ord = { el, cancelar: parar };
         rs = ts.map(t => t.getBoundingClientRect());
         paso = tam(rs[k]) + Math.max(0, k + 1 < ts.length ? ini(rs[k + 1]) - fin_(rs[k]) : ini(rs[k]) - fin_(rs[k - 1]));   // its size and the gap
         el.classList.add('pp-or-mov'); fila.classList.add('pp-or');
@@ -889,31 +903,32 @@
       to = 0; ts.forEach((t, i) => { if (i !== k && ini(rs[i]) + tam(rs[i]) / 2 < cc) to++; });   // its place: after the ones whose middle it passed
       ts.forEach((t, i) => { if (i === k) return; const dd = k < to && i > k && i <= to ? -paso : to < k && i >= to && i < k ? paso : 0; t.style.transform = dd ? `${T}(${dd}px)` : ''; });
     };
-    const fin = drop => ev => {
-      if (ev && ev.pointerId != null && ev.pointerId !== pid) return;
-      quitar();
-      if (!on) return;
-      on = false; ord = null;
-      const no = x => { x.stopImmediatePropagation(); x.preventDefault(); };   // the click that ends it: nothing chosen, nothing written (D-092)
-      window.addEventListener('click', no, true); setTimeout(() => window.removeEventListener('click', no, true), 0);
+    function parar() { if (!on) return; on = false; muerto = true; ord = null; limpiar(); }   // Esc: all as it was; the release to come still eats its click
+    function suelta() { quitar(); if (!on) return; on = false; ord = null; limpiar(); }      // lost or cancelled: as it was, nothing eaten
+    function soltar() {
+      on = false; ord = null; comer();
       const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
-      fila.classList.remove('pp-or'); el.classList.remove('pp-or-mov'); ts.forEach(t => { t.style.transform = ''; });
-      if (!drop || to === k || !rec()) return;
+      const vivos = el.isConnected && ts.every(t => t.isConnected && t.parentElement === fila);   // drawn again under it (a ⌘Z, a key): nothing written
+      limpiar();
+      if (!vivos || to === k || !rec()) return;
       const otros = ts.filter(t => t !== el); fila.insertBefore(el, to < otros.length ? otros[to] : otros[otros.length - 1].nextSibling);   // in its place now
       if (foco && foco.isConnected) foco.focus({ preventScroll: true });
-      alSoltar(k, to);
-    };
-    const up = fin(true), cancel = fin(false);
-    const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopImmediatePropagation(); cancel(); } };   // the drag goes, the sheet stays
-    function quitar() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cancel, true); window.removeEventListener('keydown', esc, true); }
-    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cancel, true); window.addEventListener('keydown', esc, true);
+      Promise.resolve(alSoltar(k, to)).then(() => { if (rec()) pintarYa(); });   // what the record keeps, also when nothing could be written (the Mesa in pause)
+    }
+    const up = ev => { if (ev.pointerId !== pid) return; quitar(); if (muerto) { comer(); return; } if (on) soltar(); };
+    const cancel = ev => { if (ev && ev.pointerId != null && ev.pointerId !== pid) return; suelta(); };
+    const dn = () => { if (muerto) quitar(); };              // a new press: the old release was lost
+    const esc = ev => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopImmediatePropagation(); parar(); } };   // the drag goes, the sheet stays
+    function quitar() { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cancel, true); document.removeEventListener('pointerdown', dn, true); window.removeEventListener('keydown', esc, true); window.removeEventListener('blur', cancel); }
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cancel, true); document.addEventListener('pointerdown', dn, true); window.addEventListener('keydown', esc, true); window.addEventListener('blur', cancel);
   }
-  // a tab of Planos to place a (its index in the new order); one step of ⌘Z
-  function moverPestana(apId, id, a) {
-    return cambiar(x => { const y = ap(x, apId), L = y && y.pestanas, i = L ? L.findIndex(q => q.id === id) : -1; if (i < 0 || a < 0 || a > L.length - 1 || a === i) return false; L.splice(a, 0, L.splice(i, 1)[0]); });
+  // a tab of Planos to place a (its index in the new order) or, rel, a places from where it is now (the menus: the record of the
+  // moment of the click, not of when the menu opened); one step of ⌘Z, nothing written if nothing moves
+  function moverPestana(apId, id, a, rel) {
+    return cambiar(x => { const y = ap(x, apId), L = y && y.pestanas, i = L ? L.findIndex(q => q.id === id) : -1, j = rel ? i + a : a; if (i < 0 || j < 0 || j > L.length - 1 || j === i) return false; L.splice(j, 0, L.splice(i, 1)[0]); });
   }
-  function moverItem(apId, ptId, id, a) {      // a shot or a video, within its tab (never to another, D-519)
-    return cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === ptId), L = p && p.items, i = L ? L.findIndex(q => q.id === id) : -1; if (i < 0 || a < 0 || a > L.length - 1 || a === i) return false; L.splice(a, 0, L.splice(i, 1)[0]); });
+  function moverItem(apId, ptId, id, a, rel) { // a shot or a video, within its tab (never to another, D-519)
+    return cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === ptId), L = p && p.items, i = L ? L.findIndex(q => q.id === id) : -1, j = rel ? i + a : a; if (i < 0 || j < 0 || j > L.length - 1 || j === i) return false; L.splice(j, 0, L.splice(i, 1)[0]); });
   }
 
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
@@ -1577,12 +1592,15 @@
 #mesa .pp-pl-it{position:relative}
 #mesa .pp-pl-asa{position:absolute;left:-20px;top:16px;display:inline-flex;width:18px;height:18px;padding:0;border:0;background:none;align-items:center;justify-content:center;color:var(--faint);cursor:grab;opacity:0;border-radius:var(--r-sm);transition:opacity var(--d1) var(--ease)}
 #mesa .pp-pl-asa svg{width:14px;height:14px}
-#mesa .pp-pl-it:hover > .pp-pl-asa,#mesa .pp-pl-asa:focus-visible,#mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{opacity:1}
-#mesa .pp-pl-asa:hover{color:var(--mute)}
-#mesa .pp-pl-tab,#mesa .pp-pl-asa{-webkit-user-select:none;user-select:none}
+#mesa .pp-pl-it:hover > .pp-pl-asa,#mesa .pp-pl-asa:focus-visible,#mesa .pp-pl-asa[aria-expanded="true"],#mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{opacity:1}
+#mesa button.pp-pl-tab,#mesa .pp-pl-asa{-webkit-user-select:none;user-select:none}
 #mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:transform .15s var(--ease)}
-#mesa .pp-pl-tab.pp-or-mov{position:relative;z-index:1;background:var(--panel-2);box-shadow:var(--shadow-md);color:var(--ink);cursor:grabbing}
-#mesa .pp-pl-it.pp-or-mov{z-index:2;background:var(--panel-2);box-shadow:0 0 0 8px var(--panel-2),var(--shadow-md);border-radius:var(--r-sm);cursor:grabbing}   /* its ground 8 px wider, without moving a pixel of it */
+/* the row of tabs clips (overflow-x): 5 px of room for the lifted tab's shadow, given back by its margins (nothing moves) */
+#mesa .pp-pl-tabs{padding:5px 6px;margin:-5px -6px -5px -12px}
+#mesa .pp-pl-tab.pp-or-mov{position:relative;z-index:1;background:var(--panel-2);box-shadow:var(--shadow-sm);cursor:grabbing}
+/* the lifted shot: its ground under it and its handle (8 px past its right, 26 to its left), without moving a pixel of it */
+#mesa .pp-pl-it.pp-or-mov{z-index:2;border-bottom-color:transparent;cursor:grabbing}
+#mesa .pp-pl-it.pp-or-mov::before{content:'';position:absolute;inset:0 -8px 0 -26px;z-index:-1;background:var(--panel-2);border-radius:var(--r-md);box-shadow:var(--shadow-md);pointer-events:none}
 #mesa .pp-pl-it.pp-or-mov > .pp-pl-asa{cursor:grabbing}
 @media (prefers-reduced-motion:reduce){#mesa .pp-or > .pp-pl-tab:not(.pp-or-mov),#mesa .pp-or > .pp-pl-it:not(.pp-or-mov){transition:none}}
 #mesa .pp-pl-c{min-width:0}

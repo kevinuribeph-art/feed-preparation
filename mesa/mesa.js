@@ -6870,6 +6870,7 @@ ${TK_FUENTES}
   const COB_PDF_MAX = 10 * 1024 * 1024;
   const cobBC = (() => { try { const b = new BroadcastChannel('mesa-cobros'); b.onmessage = () => { cobLeer(true).then(() => cobAvisar(false)); }; return b; } catch (e) { return null; } })();
   let cobOtra = false, cobMal = false;           // cobMal: 'cobros' couldn't be read (nothing is deleted on that)
+  let cobFallo = false, acuFallo = false;        // the last reading failed (a cache kept): the invoices the Mesa makes wait (D-533)
   function cobLeer(otra) {
     if (otra) cobOtra = true;
     if (cobLee) return cobLee;
@@ -6879,9 +6880,9 @@ ${TK_FUENTES}
         for (;;) {
           await cobPend;                                // the writes in course first: never a reading older than the cache
           cobOtra = false; const g = cobGen; let l;
-          try { l = (await idbAll('cobros')) || []; } catch (e) { if (!COB) { COB = new Map(); cobMal = true; } await acuLeer(true).catch(() => {}); return COB; }   // a failed reading keeps what was read; the agreements are read all the same
+          try { l = (await idbAll('cobros')) || []; } catch (e) { cobFallo = true; if (!COB) { COB = new Map(); cobMal = true; } await acuLeer(true).catch(() => {}); return COB; }   // a failed reading keeps what was read; the agreements are read all the same
           if (g !== cobGen || cobOtra) continue;        // a change while reading: read again (lesson 75)
-          COB = new Map(l.filter(r => r && r.id).map(r => [r.id, r])); cobMal = false;
+          COB = new Map(l.filter(r => r && r.id).map(r => [r.id, r])); cobMal = false; cobFallo = false;
           await loadClients().catch(() => {});          // a fee changed in another tab
           await acuLeer(true).catch(() => {});           // the agreements and the packages, with them (D-305)
           return COB;
@@ -6987,9 +6988,9 @@ ${TK_FUENTES}
     if (!c) return null;
     const l = acuerdosDe(c.id, c); if (!l.length) return null;
     if (m) return acuDelMes(l, m);
-    const hoyM = madParts(ahora()).day.slice(0, 7);
-    return acuDelMes(l, hoyM) || l.find(a => a.desde && a.desde > hoyM) || l[l.length - 1];
+    return acuerdoEn(l, madParts(ahora()).day.slice(0, 7));
   }
+  const acuerdoEn = (l, mes) => acuDelMes(l, mes) || l.find(a => a.desde && a.desde > mes) || l[l.length - 1];   // the one of «today» in a month
   // months in each payment (a single payment: the whole agreement, or one month without an end)
   const acuPaso = a => a.pago === 'unico' ? (a.meses || 1) : (ACU_PAGOS.find(x => x[0] === a.pago) || ACU_PAGOS[0])[2];
   // complete: its amount, its day and its term (and its start, unless it pays each month); only then are invoices made from it
@@ -7003,11 +7004,11 @@ ${TK_FUENTES}
   const RENEG_NOM = { trimestral: 'su trimestre', semestral: 'su semestre', anual: 'su año', unico: 'lo que cubre' };
   const ultimoDia = m => `${m}-${String(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}`;
   const renegPuede = a => !!a && a.pago !== 'mensual' && ACU_PAGO.has(a.pago) && COB_MES.test(a.desde || '') && (a.pago !== 'unico' || !!a.meses);
-  function renegTramos(a) {                // [{de, hasta}] of its paid periods
+  function renegTramos(a) {                // [{de, hasta}] of its paid periods: the stretches its invoices go by (acuTramo)
     if (!renegPuede(a)) return [];
-    const n = acuPaso(a), fin = a.meses && (!a.renueva || a.pago === 'unico') ? acuFin(a) : '';
-    const tope = [a.cubreHasta, a.termina, fin].filter(Boolean).sort()[0] || addMonths(madParts(ahora()).day.slice(0, 7), 120), out = [];
-    for (let de = a.desde, i = 0; de <= tope && i < 200; de = addMonths(de, n), i++) { const h = addMonths(de, n - 1); out.push({ de, hasta: h < tope ? h : tope }); }
+    const corte = [a.cubreHasta, a.termina].filter(Boolean).sort()[0] || '', q = { ...a, cubreHasta: corte || null };
+    const tope = corte || addMonths(madParts(ahora()).day.slice(0, 7), 120), out = [];
+    for (let m = a.desde, i = 0; m <= tope && i < 200; i++) { const t = acuTramo(q, m); if (!t) break; out.push({ de: t.de, hasta: t.hasta }); m = addMonths(t.hasta, 1); }
     return out;
   }
   const renegFines = a => renegTramos(a).map(t => ultimoDia(t.hasta));
@@ -7022,8 +7023,12 @@ ${TK_FUENTES}
     const T = renegTramos(a), f = cobDia(a && a.renegociar), i = f ? T.findIndex(t => ultimoDia(t.hasta) === f) : -1; if (i < 0) return null;
     const sig = T[i + 1];
     const ps = sig ? acuParte(a, sig) : null;
-    return { nombre: RENEG_NOM[a.pago] || 'su periodo', fin: f, sig: ps ? cobImpTxt(ps, ps.importe, ' el siguiente') : '' };   // «2700 € + 567 € IVA el siguiente»
+    const otro = !sig && !!a.cliente && acuerdosDe(a.cliente).some(b => b.id !== a.id && b.desde && a.desde && b.desde > a.desde);   // cut by the next agreement (revisión)
+    return { nombre: RENEG_NOM[a.pago] || 'su periodo', fin: f, sig: ps ? cobImpTxt(ps, ps.importe, ' el siguiente') : '', otro };   // «2700 € + 567 € IVA el siguiente»
   }
+  // whether a date to renegotiate is already in its notice: from RENEG_DIAS days before (also gone past) (D-538); the Mac's page and
+  // the iPhone's Hoy ask this, never a rule of their own
+  const renegAvisa = (f, hoy) => !!cobDia(f) && cobDias(hoy || madParts(ahora()).day, f) <= RENEG_DIAS;
   // with the others of its client: its coverage as the list gives it (the next agreement cuts it)
   function acuConLista(cli, r) {
     const l = acuerdosDe(cli).filter(x => x.id !== r.id); l.push({ ...acuDe(r), id: r.id, cliente: cli, at: r.at || '' });
@@ -7034,12 +7039,21 @@ ${TK_FUENTES}
   // have one before (else he took it away). A date given with the change, as given
   function renegMano(cli, antes, n) {
     if (antes && ['pago', 'desde', 'meses'].every(k => (antes[k] ?? null) === (n[k] ?? null))) return n;
+    if (!antes && cobDia(n.renegociar)) return n;   // a new one with its date written (revisión: the first field typed)
     const r0 = antes ? cobDia(antes.renegociar) || '' : '';
     if (antes && r0 !== (cobDia(n.renegociar) || '')) return n;
-    const p0 = !!antes && renegPuede(antes);
-    const auto = p0 && (renegFines(acuConLista(cli, antes)).includes(r0) || renegFines({ ...antes, cubreHasta: null }).includes(r0));   // also as it was before the next agreement cut it
-    if (r0 ? !auto : (antes && p0)) return n;
-    const v = renegDe(acuConLista(cli, n)), o = { ...n }; if (v) o.renegociar = v; else delete o.renegociar; return o;
+    const p0 = !!antes && renegPuede(antes), hoy = madParts(ahora()).day;
+    // an automatic one is the end of one of its periods (also as it was before the next agreement cut it): it keeps its place from
+    // the one in course (0, or after «Hecho» 1, 2…), never back to the one in course (revisión: a «Hecho» undone by a change)
+    let k = 0;
+    if (r0) {
+      const F0 = [renegFines(acuConLista(cli, antes)), renegFines({ ...antes, cubreHasta: null })].find(F => F.includes(r0));
+      if (!p0 || !F0) return n;                     // written by Kevin: it stays
+      const c0 = F0.findIndex(f => f >= hoy); k = F0.indexOf(r0) - (c0 < 0 ? F0.length : c0);
+    } else if (antes && p0) return n;               // taken away by Kevin: it stays empty
+    const F1 = renegFines(acuConLista(cli, n)), c1 = F1.findIndex(f => f >= hoy), j = (c1 < 0 ? F1.length : c1) + k;
+    const v = F1.length ? F1[Math.max(0, Math.min(F1.length - 1, j))] : '';
+    const o = { ...n }; if (v && (k < 0 || v >= hoy)) o.renegociar = v; else delete o.renegociar; return o;
   }
   // the ones of before without a date (saved before RENEG_CORTE): what they'd get (with the guards and moments of D-533)
   function renegPend() {
@@ -7348,6 +7362,9 @@ ${TK_FUENTES}
   const solaId = (cli, m) => `fs-${cli}-${m}`;
   const esSola = r => !!r && COB_MES.test(r.periodo || '') && r.id === solaId(r.cliente, r.periodo);
   // what it would make today (no writing): of each monthly client, its month and, billed the month before, the next one
+  // an invoice deleted by a Mesa of before (its tombstone has no month, nor the Mesa's id's): a client with one deleted before
+  // RENEG_CORTE from the month before on doesn't get that month's made (revisión: «una borrada no vuelve»); later ones leave theirs
+  const antesBorro = (cli, m) => [...COB.values()].some(r => { const t = r && r.borrado && r.cliente === cli && !esSola(r) && String(r.at || '') < RENEG_CORTE ? Date.parse(r.at) : NaN; return isFinite(t) && madParts(new Date(t)).day.slice(0, 7) >= addMonths(m, -1); });
   function solasDe(hoy) {
     hoy = hoy || madParts(ahora()).day;
     const mes = hoy.slice(0, 7), out = [];
@@ -7357,7 +7374,7 @@ ${TK_FUENTES}
       for (const m of [mes, addMonths(mes, 1)]) {
         const q = cuotaDe(c, m); if (!q || q.pago !== 'mensual' || (m !== mes && !q.adelanto) || cobCubre(l, m)) continue;
         const r = cobDeTramo(c.id, q, m, m, solaId(c.id, m));
-        if (r.emitida <= hoy && !COB.has(r.id)) out.push(r);
+        if (r.emitida <= hoy && !COB.has(r.id) && !antesBorro(c.id, m)) out.push(r);
       }
     }
     return out;
@@ -7403,7 +7420,7 @@ ${TK_FUENTES}
     if (!solasPuede()) return [];
     if (COB && ACU && !cobMal && !acuMal && !solasDe().length && !renegPend().length) return [];   // the minute's look: what is read already, nothing to make
     await cobLeer(true);                                                    // read again, as it is now
-    if (cobMal || acuMal || !COB || !ACU || !solasPuede()) return [];
+    if (cobMal || acuMal || cobFallo || acuFallo || !COB || !ACU || !solasPuede()) return [];   // never over a reading that failed, cache or not (revisión)
     const hechas = [];
     for (const r of solasDe()) {
       if (editaCli(r.cliente)) continue;
@@ -7497,9 +7514,9 @@ ${TK_FUENTES}
         for (;;) {
           await acuPend;
           acuOtra = false; const g = acuGen; let a, k;
-          try { a = (await idbAll('acuerdos')) || []; k = (await idbAll('paquetes')) || []; } catch (e) { if (!ACU || !PAQ || acuMal) { ACU = ACU || new Map(); PAQ = PAQ || new Map(); acuMal = true; } return ACU; }   // a failed reading keeps what was read; never read, it says so (acuMal: nothing is written on it)
+          try { a = (await idbAll('acuerdos')) || []; k = (await idbAll('paquetes')) || []; } catch (e) { acuFallo = true; if (!ACU || !PAQ || acuMal) { ACU = ACU || new Map(); PAQ = PAQ || new Map(); acuMal = true; } return ACU; }   // a failed reading keeps what was read; never read, it says so (acuMal: nothing is written on it)
           if (g !== acuGen || acuOtra) continue;        // a change while reading: read again (lesson 75)
-          ACU = new Map(a.filter(r => r && r.id).map(r => [r.id, r])); PAQ = new Map(k.filter(r => r && r.id).map(r => [r.id, r])); acuMal = false;
+          ACU = new Map(a.filter(r => r && r.id).map(r => [r.id, r])); PAQ = new Map(k.filter(r => r && r.id).map(r => [r.id, r])); acuMal = false; acuFallo = false;
           return ACU;
         }
       } finally { acuLee = null; }
@@ -8258,14 +8275,14 @@ ${TK_FUENTES}
     for (const r of (COB ? COB.values() : [])) if (r && !r.borrado && cobDia(r.vence) && !cobDia(r.cobrada)) poner('cob|' + r.id, 'cob', r.vence, t => `Vence ${avCuando(t, r.vence).toLowerCase()} · ${r.factura ? 'Factura ' + r.factura : r.concepto || 'Factura'}`, nomCli(r.cliente), 'clientes');   // no amount: the lock screen shows it (revisión de seguridad del lote 5, M2)
     // an agreement to renegotiate (D-538): two, fixed, 30 and 7 days before at 09:00, with «Cobros» on (never its «cuándo» nor an
     // «Aviso» row of its own); no amounts (the lock screen)
-    if (A.tipos.cob && A.tipos.cob.on) for (const c of CL) for (const a of acuerdosDe(c.id, c)) {
+    if (A.tipos.cob && A.tipos.cob.on) for (const c of CL) { const L = acuerdosDe(c.id, c); for (const a of L) {
       const f = cobDia(a.renegociar); if (!f) continue;
       const inf = renegInfo(a), que = inf ? `${inf.nombre.replace(/^su /, 'Su ').replace(/^lo /, 'Lo ')} se ${inf.nombre === 'lo que cubre' ? 'acaba' : 'cumple'}` : 'Renegociar el acuerdo';
-      for (const n of [30, 7]) for (const t of avMomentos(f, [{ n, u: 'd', h: AV_SIN_HORA }])) if (t > t0 && t <= max) {
+      for (const n of [30, 7]) for (const t of avMomentos(f, [{ n, u: 'd', h: AV_SIN_HORA }])) if (t > t0 && t <= max && (acuerdoEn(L, madParts(t).day.slice(0, 7)) || {}).id === a.id) {   // the one the Mac would show then (revisión)
         const iso = new Date(t).toISOString();
         out.push({ k: `acu|${a.id}|${iso}`, t: iso, tipo: 'cob', titulo: avCorte(`${que} en ${n} días (${cobCorto(f)})`, 120), cuerpo: avCorte(nomCli(c.id), 160), abrir: 'clientes' });
       }
-    }
+    } }
     out.sort((a, b) => a.t.localeCompare(b.t) || a.k.localeCompare(b.k));
     const vistas = new Set(), avisos = out.filter(a => !vistas.has(a.k) && vistas.add(a.k)).slice(0, 2000), huella = await avSha(JSON.stringify([A.auto, avisos, pubs]));   // two «cuándo» at the same moment: one (the server refuses a repeated key: A2)
     return { v: 1, huella, hecha: new Date(t0).toISOString(), tz: TZ, auto: A.auto, avisos, pubs };
@@ -9307,7 +9324,7 @@ ${TK_FUENTES}
     }
     if (!MIRA && curClient !== client) memSoltar();   // the boards in memory are one client's (feed continuo, pieza 1)
     // a client of «Solo contenido» has no months (D-312): nothing is made nor opened, and it says so without an error
-    if (servicioDe(cl0) === 'contenido') return { version: M.version, client: cl0.id, servicio: 'contenido', sinMeses: true, board: null };
+    if (servicioDe(cl0) === 'contenido') { if (!MIRA) solasArrancar(); return { version: M.version, client: cl0.id, servicio: 'contenido', sinMeses: true, board: null }; }   // its agreement's invoices too (revisión)
     // cycle day: cfg's; else the saved board's own (a board keeps its cycles); else the client's; else 1 (calendar month)
     const hasCd = cfg.cycleDay != null && cfg.cycleDay !== '';
     if (!month) {
@@ -11874,7 +11891,7 @@ ${TK_FUENTES}
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
     cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, deTramo: cobDeTramo, solaId, esSola, solasDe, solasPasar, solasPuede,   // D-533
-      RENEG_DIAS, RENEG_CORTE, renegFines, renegDe, renegSig, renegInfo, renegPend,   // D-535 to D-538
+      RENEG_DIAS, RENEG_CORTE, renegFines, renegDe, renegSig, renegInfo, renegPend, renegAvisa,   // D-535 to D-538
       cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
       orden: cobOrden, venceMal: cobVenceMal, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, nombreFrase: cobNombreFrase, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
       dlgCliente: async (cid, tab) => { await loadClientPhotos(); return dlgEditClient(cid, tab); },   // «Editar cliente» of any client, in its tab (D-233)

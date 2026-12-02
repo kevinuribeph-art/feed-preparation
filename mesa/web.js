@@ -506,9 +506,12 @@
   async function solasYa(forzar) {
     const X = I(), c = sb();
     if (MOVIL || !X || !X.cob || !X.cob.esSola || !c || !c.usuario() || X.locked || st.enviando || X.root().classList.contains('client')) return [];
-    await X.cob.leer(); if (X.cob.mal && X.cob.mal()) return [];
-    const t = Date.now(), cand = forzar ? X.cob.vivos().filter(r => X.cob.esSola(r)) : solaPend(X, t);
-    if (!cand.length || !(await esDueno(c))) return [];
+    const t = Date.now();
+    await X.cob.leer(); if (X.cob.mal && X.cob.mal()) { X.cob.vivos().filter(r => X.cob.esSola(r)).forEach(r => SOLAS.set(r.id, t)); return []; }   // looked: again in 10 min, never every 3 s (revisión)
+    const cand = forzar ? X.cob.vivos().filter(r => X.cob.esSola(r)) : solaPend(X, t);
+    if (!cand.length) return [];
+    cand.forEach(r => SOLAS.set(r.id, t));   // looked at now, whatever happens (a server that doesn't answer: in 10 min, not every 3 s)
+    if (!(await esDueno(c))) return [];
     const url = c._url, out = [];
     for (const cli of [...new Set(cand.map(r => r.cliente))]) {
       if (st.enviando || X.locked) break;   // a send by hand meanwhile takes it
@@ -782,6 +785,7 @@
           cliHecho = true; hechos.push(e); if (e === Ls[0] || uno) res0 = r;
           const at = new Date().toISOString(), l = [[e.B.key, e.h.comb], ['@mes:' + e.B.key, e.h.mes], ['@cli', e.h.cli]];
           if (X.envHuPoner) await X.envHuPoner(cli, c._url, l, at).catch(() => 0);   // in 'enviados' (D-372, D-418); what was sent stays sent if this browser can't write it
+          SOLA_MAL.delete(cli);   // its part went by hand: why its invoice couldn't go by itself is old news (revisión)
         } catch (err) {
           if (uno || /^cambiaste de (tablero|cliente)/.test(String(err.message || err))) throw err;
           fallan.push([titulo(e.B), String(err.message || err)]);
@@ -1327,7 +1331,7 @@
     repasar: () => { olvidar(); return repaso(true); },
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
-    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL },
+    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL, sinDueno: () => { st.dueno = null; } },
     ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
     quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)
     solas: forzar => { solasPedir(); return forzar ? solasWeb(true) : null; },   // the Mesa made an invoice alone (D-533): to its web if nothing else changed (D-534)

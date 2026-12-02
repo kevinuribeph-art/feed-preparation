@@ -147,6 +147,7 @@
 #movil .fila .tx{flex:1;min-width:0}
 #movil .fila .t1{display:block;font-weight:600;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .fila .t2{margin-top:3px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movil .fila.mv-acu .t2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#movil .fila .tz{white-space:nowrap}
 #movil .fila .t2 .acc{color:var(--acc-ink);font-weight:600}
 #movil .fila .t2 .roja{color:var(--red);font-weight:600}
 #movil .fila .chev{flex:none;width:20px;height:20px;color:var(--faint)}
@@ -1126,6 +1127,7 @@
     const t = (k, i, txt) => `<button type="button" class="tab${on === k ? ' on' : ''}" data-ir="${k}"${on === k ? ' aria-current="page"' : ''}>${ic(i, on === k ? 2 : 1.75)}${txt}${k === 'tareas' && n ? `<span class="badge num" aria-label="${plural(n, 'tarea se ha pasado', 'tareas se han pasado')}">${n}</span>` : ''}</button>`;
     return `<nav class="tabs" aria-label="Secciones"><div class="tabs-in">${t('hoy', 'casa', 'Hoy')}${t('clientes', 'gente', 'Clientes')}${t('tareas', 'tareas', 'Tareas')}</div></nav>`;
   }
+  const trozos = t => { const l = String(t || '').split(' · '); return l.map((p, i) => `<span class="tz">${esc(p)}${i < l.length - 1 ? ' ·' : ''}</span>`).join(' '); };   // breaks only between its pieces
   const fila = o => `<button type="button" class="fila${o.cls || ''}" ${o.a}>${o.izq || ''}<span class="tx"><span class="t1">${o.t1}</span><span class="t2">${o.t2}</span></span>${o.hr ? `<span class="hr num${o.hrRoja ? ' roja' : ''}">${esc(o.hr)}</span>` : ''}${o.gira ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>`;   // gira: se está guardando, el aro en el sitio de su flecha (D-501)
   const miniFila = (id, ico) => `<span class="ft">${foto(id, 60)}${ico ? `<span class="tyi">${ico}</span>` : ''}</span>`;
   const icoFila = (n, roja) => `<span class="ft ico${roja ? ' roja' : ''}"><span>${ic(n)}</span></span>`;
@@ -1282,7 +1284,7 @@
   // deliverable done (its slot is its campaign: a deliverable is told by its «ent», opS)
   let HOY_N = 0, HOY_OK = 0; const HOY_SALE = new Map(), HOY_CAMPOS = new Set(['tareaEliminar', 'citaEliminar', 'tarea', 'estado', 'entHecha', 'cobCobrada', 'fecha', 'sesInicio', 'tareaFecha', 'tareaTexto', 'entFecha', 'entEliminar', 'cobVence', 'acuRenegociar', 'campEnt']);
   const opK = (key, slot, campo) => `${key || ''}|${slot}|${campo}`, opS = o => o.campo === 'campEnt' ? o.slot + '|' + ((o.valor || {}).ent || '') : o.slot;
-  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada, entEliminar: () => true, acuRenegociar: v => !v.renegociar || X().cob.difDias(hoy(), v.renegociar) > X().cob.RENEG_DIAS, campEnt: v => !!v.hecho };   // «Hecho» to its next period, past the line's days too (D-537)
+  const SALE_HOY = { tareaEliminar: () => true, citaEliminar: () => true, tarea: v => !!v.hecha, estado: v => v.v === 'cancelado', entHecha: v => !!v.entregada, cobCobrada: v => !!v.cobrada, entEliminar: () => true, acuRenegociar: v => !v.renegociar || !X().cob.renegAvisa(v.renegociar, hoy()), campEnt: v => !!v.hecho };   // «Hecho» to its next period, past the line's days too (D-537)
   const saleDeHoy = op => !!op && !!SALE_HOY[op.campo] && SALE_HOY[op.campo](op.valor || {});
   function hoyAplicada(op) {
     const k = opK(op.key, opS(op), op.campo); HOY_SALE.delete(k);
@@ -1343,7 +1345,8 @@
       const id = x.a.id || '', rv = id ? V.viva(null, id, 'acuRenegociar') : null, ro = rv || (id ? V.hecha(null, id, 'acuRenegociar') : null), nd = ro ? (ro.valor || {}).renegociar || '' : '';
       const acC = y => M.personal._p && M.personal._p.acuerdoCuando ? M.personal._p.acuerdoCuando(y) : corto(y.dia);
       const pas = !ro && x.cat === 'pasado', cu = ro ? acC({ ...x, a: { ...x.a, renegociar: nd }, dia: nd, n: X().cob.difDias(hoy(), nd) }) : acC(x);
-      const f = fila({ cls: ro ? '' : cls, a: `data-a="acuerdo" data-id="${esc(id)}" data-c="${esc(x.c.id)}"`, izq: icoFila('reloj', pas), t1: 'Renegociar el acuerdo', t2: `${esc(quien)} · ${pas ? `<span class="roja">${esc(cu)}</span>` : esc(cu)}`, gira: !!rv });
+      // its line, up to two lines, broken only between its pieces (one by stretches says its period and the next amount, D-538)
+      const f = fila({ cls: (ro ? '' : cls) + ' mv-acu', a: `data-a="acuerdo" data-id="${esc(id)}" data-c="${esc(x.c.id)}"`, izq: icoFila('reloj', pas), t1: 'Renegociar el acuerdo', t2: `<span class="tz">${esc(quien)} ·</span> ${pas ? `<span class="roja">${trozos(cu)}</span>` : trozos(cu)}`, gira: !!rv });
       if (rv || !id) return f;
       const b = (a, c, i, t) => dzB(a, c, i, t, 'Renegociar el acuerdo de ' + quien, `data-id="${esc(id)}" data-c="${esc(x.c.id)}"`);
       return dzEnv('acu:' + id, f, b('dzacufecha', 'gris', 'cal', 'Fecha') + b('dzacuhecho', 'gris', 'check', 'Hecho'), true);   // «Fecha» · «Hecho» (D-509)
@@ -2853,7 +2856,7 @@
     // its next date, from the core (D-537): the end of its next paid period; none, '' (as before)
     const C0 = X().cob, a = (C0.acuerdos(cli) || []).find(x => x.id === id), sig = a ? C0.renegSig({ ...a, renegociar: v.renegociar }, hoy()) : '';
     const nombre = nombreCli(cli), antes = v.renegociar;
-    if (w) await dzSalir(w);
+    if (w) { if (saleDeHoy({ campo: 'acuRenegociar', valor: { renegociar: sig } })) await dzSalir(w); else dzCerrar(true); }   // a next date still in its notice: the row stays (revisión)
     if (await guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: sig }, visto: { renegociar: antes }, nombre, etq: 'Acuerdo' }, { estricto: true }))
       aviso(`Renegociado · Acuerdo de ${nombre}${sig ? ' · ahora el ' + corto(sig) : ''}`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: id, campo: 'acuRenegociar', valor: { renegociar: antes }, visto: { renegociar: sig }, nombre, etq: 'Acuerdo' }) });
   }

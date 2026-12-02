@@ -173,7 +173,7 @@
   function filaHTML(r, h) {
     const s = estK(r, h), id = esc(r.id), nom = C().nombre(r, h), quien = esc(nom), abierta = UI.det === r.id;
     // one the Mesa created alone (D-533) in a client with real invoices: it says so until it has its number or its PDF
-    const falta = !r.pdf && !r.factura && C().esSola && C().esSola(r) && (C().ivaCliente ? C().ivaCliente(r.cliente) : 21) !== 0;
+    const falta = !r.pdf && !r.factura && C().esSola && C().esSola(r) && (r.iva != null ? r.iva : (C().ivaCliente ? C().ivaCliente(r.cliente) : 21)) !== 0;   // its own IVA (an agreement «sin IVA» in a client with it: no, revisión)
     const pdf = r.pdf
       ? `<span class="co-pdf"><button type="button" class="co-pn" data-co="ver-pdf" title="Descargar el PDF">${IC.doc}<span>${esc(pdfNombre(r, h))}</span></button><button type="button" class="co-x" data-co="quitar" aria-label="Quitar el PDF de ${quien}" title="Quitar el PDF">${IC.x}</button></span>`
       : `<button type="button" class="co-mini${falta ? ' co-falta' : ''}" data-co="subir" title="${falta ? 'La creó la Mesa sola: súbelo o suéltalo sobre la fila' : 'O suelta el PDF sobre la fila'}">${IC.subir}${falta ? 'Falta el PDF' : 'Subir PDF'}</button>`;

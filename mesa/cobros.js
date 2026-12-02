@@ -170,13 +170,15 @@
     const t = sp ? (sp.iva ? `+ ${esc(eur(sp.cuota))} IVA` : 'sin IVA') : iva ? '+ 21 % IVA' : 'sin IVA';
     return s.k === 'sinemitir' ? `<span class="co-civa"><button type="button" class="co-civb" data-co="iva-fac" aria-haspopup="menu" aria-label="IVA de ${quien}: ${t}" title="21 % o sin IVA, mientras no esté emitida">${t}</button></span>` : `<span class="co-civa">${t}</span>`;
   }
-  function filaHTML(r, h, esp) {
+  function filaHTML(r, h) {
     const s = estK(r, h), id = esc(r.id), nom = C().nombre(r, h), quien = esc(nom), abierta = UI.det === r.id;
     const pdf = r.pdf
       ? `<span class="co-pdf"><button type="button" class="co-pn" data-co="ver-pdf" title="Descargar el PDF">${IC.doc}<span>${esc(pdfNombre(r, h))}</span></button><button type="button" class="co-x" data-co="quitar" aria-label="Quitar el PDF de ${quien}" title="Quitar el PDF">${IC.x}</button></span>`
       : `<button type="button" class="co-mini" data-co="subir" title="O suelta el PDF sobre la fila">${IC.subir}Subir PDF</button>`;
     const acc = s.k === 'cobrada' ? '' : `<button type="button" class="co-mini" data-co="cobrada" title="Cobrada hoy">${IC.ok}Cobrada</button>`;
-    const celda = esp && !r.periodo ? `<input type="text" class="co-in co-con" data-co="con" maxlength="80" autocomplete="off" value="${esc(r.concepto || '')}" placeholder="Concepto" aria-label="Concepto del cobro">` : quien;   // a free one (D-377): its concept, written there
+    // a cobro without a month (of a session or free, D-377, D-525): its concept, written there, in as many lines as it takes (a
+    // field that grows with its text, as a month's name breaks); a month's invoice, its name
+    const celda = !C().MES.test(r.periodo || '') ? `<span class="co-conw" data-v="${esc(r.concepto || '')}"><textarea class="co-in co-con" data-co="con" rows="1" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Concepto" aria-label="Concepto del cobro">${esc(r.concepto || '')}</textarea></span>` : quien;
     const fila = `<tr class="co-f" data-id="${id}"><td class="co-m">${celda}</td>`
       + `<td class="co-n" data-l="Factura"><input type="text" class="co-in" data-co="num" maxlength="40" autocomplete="off" value="${esc(r.factura || '')}" placeholder="Nº" aria-label="Número de la factura de ${quien}"></td>`
       + `<td class="co-i" data-l="Importe"><input type="text" class="co-in co-imp" data-co="imp" inputmode="decimal" autocomplete="off" value="${esc(impVal(r))}" placeholder="Importe" aria-label="Importe de ${quien}">${ivaFila(r, s, quien)}</td>`
@@ -227,9 +229,10 @@
     const chip = est === 'fin' ? '<span class="co-ach fin">Terminado</span>' : est === 'prox' ? '<span class="co-ach prox">Empieza</span>' : '<span class="co-ach ok">Ahora</span>';
     return { t, sub: [a.paquete ? a.paquete.nombre : '', pagos].filter(Boolean).join(' · '), chip };
   }
-  const tablaFilas = (rows, h, esp) => rows.length
-    ? `<table class="co-t"><thead><tr><th>${esp ? 'Sesión' : 'Mes'}</th><th>Factura</th><th class="co-i">Importe</th><th>Estado</th><th>Fecha</th><th>PDF</th><th><span class="co-vh0">Acción</span></th></tr></thead><tbody>${rows.map(r => filaHTML(r, h, esp)).join('')}</tbody></table>`
-    : `<p class="co-vacio">Aún sin ${esp ? 'cobros' : 'facturas'}</p>`;
+  // cab: its first column, «Mes» (an agreement's invoices) or «Concepto» (cobros without a month, D-525)
+  const tablaFilas = (rows, h, cab = 'Mes') => rows.length
+    ? `<table class="co-t"><thead><tr><th>${cab}</th><th>Factura</th><th class="co-i">Importe</th><th>Estado</th><th>Fecha</th><th>PDF</th><th><span class="co-vh0">Acción</span></th></tr></thead><tbody>${rows.map(r => filaHTML(r, h)).join('')}</tbody></table>`
+    : `<p class="co-vacio">Aún sin ${cab === 'Mes' ? 'facturas' : 'cobros'}</p>`;
   // one agreement: its head, and open, its fields, what its package includes, its line, its invoices and «+ Factura» (D-305)
   function cardHTML(cli, a, rows, h, abierta, est, i, varios) {
     const hd0 = a ? cabeza(a, est) : null, aid = a ? esc(a.id) : '';
@@ -251,26 +254,30 @@
         : `<p class="co-vacio">Aún sin paquetes: «Paquete» crea el primero.</p>`)
       + `<p class="co-nota">Cambiar un paquete no cambia los acuerdos que ya lo usan: cada uno guarda lo que incluía.</p></div>`;
   }
+  // «+ Cobro», always: one of a session or a free one (D-377); a sporadic's page or a monthly client's «Cobros puntuales» (D-525)
+  const masCobro = cls => `<button type="button" class="${cls}" data-co="nuevo-ses" title="De una sesión o de otro concepto">${IC.mas}Cobro</button>`;
   // the table of a client's invoices, newest first; o.esp: a sporadic client (a session each, no fee). A monthly client: its
   // agreements, newest first, each with the invoices whose first month it covers (D-305); today's open, the rest folded
   function tabla(cli, o = {}) {
     const h = hoy(), l = C().vivos(cli).sort(C().orden);
     if (o.esp) {
-      const pie = `<button type="button" class="pp-cmas" data-co="nuevo-ses" title="De una sesión o de otro concepto">${IC.mas}Cobro</button>`;   // always: one of a session or a free one (D-377)
-      return `<div class="co co-esp" data-co-cli="${esc(cli)}">${tablaFilas(l, h, true)}<div class="co-pie">${pie}</div></div>`;
+      return `<div class="co co-esp" data-co-cli="${esc(cli)}">${tablaFilas(l, h, 'Concepto')}<div class="co-pie">${masCobro('pp-cmas')}</div></div>`;
     }
     if (UI.vista.get(cli) === 'paquetes') return paquetesHTML(cli);
     if (C().mal && C().mal()) return `<div class="co" data-co-cli="${esc(cli)}"><p class="co-vacio">No se pudieron leer sus acuerdos o sus facturas: recarga la página antes de cambiar nada.</p></div>`;   // never an empty card over what couldn't be read (revisión del lote B)
     const acus = C().acuerdos ? C().acuerdos(cli) : [], hm = h.slice(0, 7);
     const delMes = m => { let out = null; for (const a of acus) if ((!a.desde || a.desde <= m) && (!a.cubreHasta || m <= a.cubreHasta)) out = a; return out; };
-    const de = new Map(acus.map(a => [a.id, []])), sin = [];
-    for (const r of l) { const a = C().MES.test(r.periodo || '') ? delMes(r.periodo) : null; if (a) de.get(a.id).push(r); else sin.push(r); }
+    // a month's invoice falls in the agreement of its first month; the rest, «Cobros puntuales» (D-525): a cobro without a month
+    // (of one of its sessions or free) and, with agreements, a month's invoice outside all of them (it was «Otras facturas», D-305)
+    const de = new Map(acus.map(a => [a.id, []])), sinAcu = [], pun = [];
+    for (const r of l) { if (!C().MES.test(r.periodo || '')) { pun.push(r); continue; } const a = delMes(r.periodo); if (a) de.get(a.id).push(r); else sinAcu.push(r); }
     const hoyA = delMes(hm) || acus.find(a => a.desde && a.desde > hm) || acus[acus.length - 1], varios = acus.length > 1;
     const abierta = a => { const k = cli + '|' + a.id; return UI.abre.has(k) ? UI.abre.get(k) : !!(hoyA && a.id === hoyA.id); };
     const cards = acus.length ? [...acus].reverse().map((a, i) => cardHTML(cli, a, de.get(a.id), h, !varios || abierta(a), estadoA(a, hm), i, varios)).join('') : cardHTML(cli, null, [], h, true, 'ahora', 0, false);
-    const otras = (acus.length ? sin : l);
+    const facs = acus.length ? [] : sinAcu, punt = acus.length ? [...sinAcu, ...pun].sort(C().orden) : pun;   // without agreements, a month's invoices stay under «Facturas»
     return `<div class="co" data-co-cli="${esc(cli)}"><div class="co-acu-t"><h4>${acus.length > 1 ? 'Acuerdos' : 'Acuerdo'}</h4><span>«Renegociar el» solo lo ves tú</span><span class="co-sp"></span>${ivaSel(cli)}${acus.length ? `<button type="button" class="co-mas" data-co="acu-nuevo" title="Sube o baja de categoría: un acuerdo nuevo desde un mes; el de ahora cubre hasta el mes de antes">${IC.mas}Nuevo acuerdo</button>` : ''}</div>`
-      + cards + (otras.length ? `<section class="co-ac co-ac-sin"><div class="co-ac-h"><b>${acus.length ? 'Otras facturas' : 'Facturas'}</b>${acus.length ? '<span class="co-acs">fuera de los acuerdos</span>' : ''}</div><div class="co-ac-b">${tablaFilas(otras, h)}</div></section>` : '')
+      + cards + (facs.length ? `<section class="co-ac co-ac-sin"><div class="co-ac-h"><b>Facturas</b></div><div class="co-ac-b">${tablaFilas(facs, h)}</div></section>` : '')
+      + `<section class="co-ac co-ac-sin co-ac-pun"><div class="co-ac-h"><b>Cobros puntuales</b></div><div class="co-ac-b">${punt.length ? tablaFilas(punt, h, 'Concepto') : ''}<div class="co-pie">${masCobro('co-mas')}</div></div></section>`
       + `</div>`;
   }
   // the client's IVA (D-374): 21 % or «Sin IVA», Kevin's option
@@ -514,13 +521,18 @@
     try { await C().guardar({ id, cliente: cid, periodo: m, ...(h && h > m ? { hasta: h } : {}), concepto: '', ...parte, factura: '', ...C().fechas(m, q), cobrada: '', pdf: '' }); } catch (e) { fallo(e); return; }
     enfocar(`tr.co-f[data-id="${id}"] [data-co="num"]`);
   }
-  // «+ Cobro» of a sporadic client: of one of its sessions without one, or of another concept (a free one: no session, its concept
-  // written in its row, its month its issue's, D-377); its IVA, the client's (its «Sin IVA», D-377)
+  // «+ Cobro» of a sporadic client or of a monthly one (D-525): of one of its sessions without one, or of another concept (a free
+  // one: no session, its concept written in its row, its month its issue's, D-377); its IVA, the client's: a sporadic's «Sin IVA»
+  // (D-377), a monthly's (D-374). Its sessions read, not taken from the personal page: «Editar cliente» opens also over a board
+  // just loaded, the page never seen (D-219)
   const ivaEsp = cid => { const p = P(), e = p && p.TK && p.TK.get(cid); return e && e.sinIva === true ? 0 : 21; };
-  function nuevoSes(btn) {
-    const cid = cliDe(btn), p = P(), ss = sesSinCobro(cid); if (!p || !cid) return;
+  async function nuevoSes(btn) {
+    const cid = cliDe(btn), p = P(), esp = !!btn.closest('.co-esp'); if (!p || !cid) return;
+    if (p.cargarTK && !(p.st && p.st.on)) await p.cargarTK();
+    if (!btn.isConnected) return;   // drawn again while it read: the click is over
+    const ss = sesSinCobro(cid);
     const crear = async (k, foco) => {
-      const id = C().nuevoId(), iva = ivaEsp(cid);
+      const id = C().nuevoId(), iva = esp ? ivaEsp(cid) : C().ivaCliente ? C().ivaCliente(cid) : 21;
       const rec = k ? { periodo: k.id, concepto: String(k.txt || 'Sesión') } : { periodo: '', concepto: '', creada: hoy() };
       try { await C().guardar({ id, cliente: cid, ...rec, importe: 0, ...(C().ivaTotal ? { iva } : {}), factura: '', emitida: '', vence: '', cobrada: '', pdf: '' }); } catch (e) { fallo(e); return; }   // what's typed is its base (D-374)
       enfocar(`tr.co-f[data-id="${id}"] [data-co="${foco}"]`);
@@ -528,9 +540,10 @@
     const r = btn.getBoundingClientRect();
     p.abrirMenu(r.left, r.bottom + 4, [...ss.map(k => [k.id, esc(k.txt || 'Sesión') + (k.fecha ? ` <span class="co-mf">· ${esc(corto(k.fecha))}</span>` : ''), () => crear(k, 'imp')]), ['__libre', 'Otro concepto…', () => crear(null, 'con')]], btn);
   }
+  const conV = t => { const w = t && t.parentNode; if (w && w.classList && w.classList.contains('co-conw')) w.dataset.v = t.value; };   // the field grows with its text
   async function concepto(inp) {
     const f = filaDe(inp), r = f && C().get(f.dataset.id); if (!r) return;
-    const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 80); if (v === (r.concepto || '')) { inp.value = v; return; }
+    const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 80); if (v === (r.concepto || '')) { inp.value = v; conV(inp); return; }
     await guardar(r.id, { concepto: v });
   }
   async function cobrada(btn) {
@@ -753,7 +766,7 @@
     const v0 = k === 'cuota' ? (() => { const x = document.createElement('input'); x.dataset.k = t.dataset.k; pintarCuota(x, cliDe(t), aidDe(t)); return x.value; })() : k === 'num' ? (r && r.factura) || '' : k === 'con' ? (r && r.concepto) || ''
       : k === 'paq-nombre' ? (pr && pr.nombre) || '' : k === 'paq-precio' ? (pr && pr.precio != null ? eur(pr.precio) : '') : k === 'paq-perm' ? String((pr && pr.permanencia) || '') : k === 'inc-nuevo' ? '' : r ? impVal(r) : '';
     if (t.value === v0) return false;
-    e.preventDefault(); e.stopPropagation(); t.value = v0; return true;
+    e.preventDefault(); e.stopPropagation(); t.value = v0; conV(t); return true;
   }
   function alMenu(e) {
     const f = filaDe(e.target);
@@ -788,6 +801,7 @@
   listo().then(() => {
     on(document, 'click', alClic);
     on(document, 'change', alCambiar);
+    on(document, 'input', e => { if (e.target && e.target.dataset && e.target.dataset.co === 'con') conV(e.target); });
     on(document, 'mx-accion', alAccion);
     on(document, 'keydown', alTecla, true);
     on(document, 'contextmenu', alMenu, true);
@@ -825,7 +839,10 @@
 #mesa .co-vh0{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #mesa .co-m{font-weight:400;max-width:120px}#mesa .co-t td.co-m{white-space:normal}
 #mesa .co-in{box-sizing:border-box;height:28px;margin-left:-7px;padding:0 6px;border:1px solid transparent;border-radius:var(--r-sm);background:none;font:inherit;color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out,background var(--d1) ease-out}
-#mesa .co-n .co-in{width:94px}#mesa .co-m .co-con{width:calc(100% + 7px);font-weight:600}#mesa .co-in.co-imp{width:70px;margin:0 -7px 0 0;text-align:right}
+#mesa .co-n .co-in{width:94px}
+#mesa .co-conw{display:inline-grid;vertical-align:middle;width:calc(100% + 7px);margin-left:-7px}#mesa .co-conw::after{content:attr(data-v) ' ';visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+#mesa .co-conw>textarea.co-con,#mesa .co-conw::after{grid-area:1/1;box-sizing:border-box;min-width:0;padding:4px 6px;border:1px solid transparent;font:inherit;line-height:18px}   /* as heavy as its column: a month's name, or the title of a stacked row */
+#mesa .co-conw>textarea.co-con{width:100%;height:auto;min-height:28px;margin:0;resize:none;overflow:hidden}#mesa .co-in.co-imp{width:70px;margin:0 -7px 0 0;text-align:right}
 #mesa .co-in:hover{border-color:var(--line)}#mesa .co-in:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring);background:var(--panel-2)}
 #mesa .co-e{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r-xs);font-size:12.5px;font-weight:600;line-height:18px}
 #mesa .co-e.ok{background:var(--ok-soft);color:var(--ok)}#mesa .co-e.pend{background:var(--chg-soft);color:var(--chg)}#mesa .co-e.tarde{background:var(--red-soft);color:var(--red)}#mesa .co-e.sin{background:var(--bg-2);color:var(--mute)}
@@ -858,6 +875,7 @@
   #mesa .co-t tr.co-f.co-drop{background:var(--co-hov,var(--bg-2));box-shadow:0 0 0 6px var(--co-hov,var(--bg-2));border-radius:var(--r-sm)}#mesa .co-t tr.co-f.co-drop td{background:none}
   #mesa .co-t tr.co-f:first-child{border-top:0}
   #mesa .co-t tr.co-f td{display:block;padding:0;border:0}
+  #mesa .co-t .co-conw{width:auto;min-width:7em;margin-right:-7px}#mesa .co-t .co-conw>textarea.co-con{width:0;min-width:100%}   /* as wide as its text, as a month's name: its padding sits in the gaps (D-525) */
   #mesa .co-t .co-m{grid-area:m;max-width:none;font-weight:600}#mesa .co-t .co-s{grid-area:s;justify-self:end}#mesa .co-t .co-n{grid-area:n}#mesa .co-t .co-i{grid-area:i;text-align:right}
   #mesa .co-t .co-fc{grid-area:f}#mesa .co-t .co-p{grid-area:p}#mesa .co-t .co-a{grid-area:a}
   #mesa .co-t .co-n,#mesa .co-t .co-i{display:flex;align-items:center;gap:8px}#mesa .co-t .co-i{justify-content:flex-end}

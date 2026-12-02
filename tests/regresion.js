@@ -34723,6 +34723,441 @@
     }, { w: 375, h: 667 });
   });
 
+  // ---- ajustes-482 · lote 4 ----
+  // La misma foto, otra exportación (D-528 a D-532). Fotos con aspecto de foto (degradado, formas y grano), las mismas para la
+  // misma semilla. Variantes: ret (otro retoque: luz, saturación, contraste y calidez, píxel a píxel, sin el filter del lienzo, que
+  // WebKit no tiene en todas sus versiones), calidad (otra compresión), dx y z (la escena movida o ampliada) y meta (otros
+  // metadatos: los mismos píxeles, otros bytes).
+  const ESC4 = {};
+  async function escena(nombre, semilla, { w = 600, h = 750, ret = null, calidad = 0.9, dx = 0, z = 1, meta = '' } = {}) {
+    const k = json([semilla, w, h, ret, calidad, dx, z, meta]);
+    if (!ESC4[k]) {
+      let s = (semilla * 7919) % 233280; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+      const a = D.createElement('canvas'); a.width = w; a.height = h; const x = a.getContext('2d');
+      x.translate(w / 2 + dx * w, h / 2); x.scale(1.06 * z, 1.06 * z); x.translate(-w / 2, -h / 2);
+      const g = x.createLinearGradient(0, 0, 0, h), hu = Math.floor(rnd() * 360);
+      g.addColorStop(0, `hsl(${hu},45%,72%)`); g.addColorStop(0.55, `hsl(${(hu + 40) % 360},35%,55%)`); g.addColorStop(1, `hsl(${(hu + 180) % 360},30%,28%)`);
+      x.fillStyle = g; x.fillRect(-w, -h, 3 * w, 3 * h);
+      for (let i = 0; i < 46; i++) {
+        x.fillStyle = `hsla(${Math.floor(rnd() * 360)},${30 + rnd() * 50}%,${20 + rnd() * 60}%,${0.35 + rnd() * 0.6})`;
+        x.beginPath();
+        if (i % 3) x.ellipse(rnd() * w, rnd() * h, 20 + rnd() * w / 5, 20 + rnd() * h / 6, rnd() * 3, 0, 7); else x.rect(rnd() * w, rnd() * h, 30 + rnd() * w / 4, 10 + rnd() * h / 9);
+        x.fill();
+      }
+      const t = D.createElement('canvas'); t.width = t.height = 96; const tx = t.getContext('2d'), gd = tx.createImageData(96, 96);
+      for (let i = 0; i < gd.data.length; i += 4) { const v = rnd() * 255; gd.data[i] = gd.data[i + 1] = gd.data[i + 2] = v; gd.data[i + 3] = 26; }
+      tx.putImageData(gd, 0, 0); x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(-w, -h, 3 * w, 3 * h);
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      if (ret) {
+        const d = x.getImageData(0, 0, w, h), p = d.data, cal = ret.calido || 0;
+        for (let i = 0; i < p.length; i += 4) {
+          const l = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+          for (let c = 0; c < 3; c++) p[i + c] = ((l + (p[i + c] - l) * (ret.sat || 1) - 128) * (ret.con || 1) + 128) * (ret.luz || 1) + (c === 0 ? cal : c === 2 ? -cal : 0);
+        }
+        x.putImageData(d, 0, 0);
+      }
+      let blob = await new Promise(r => a.toBlob(r, 'image/jpeg', calidad));
+      if (meta) {                                 // un comentario tras el SOI: otros bytes, los mismos píxeles
+        const u = new Uint8Array(await blob.arrayBuffer()), m = new W.TextEncoder().encode(meta), seg = new Uint8Array(4 + m.length);
+        seg.set([0xFF, 0xFE, (m.length + 2) >> 8, (m.length + 2) & 255]); seg.set(m, 4);
+        blob = new W.Blob([u.slice(0, 2), seg, u.slice(2)], { type: 'image/jpeg' });
+      }
+      ESC4[k] = blob;
+    }
+    return new W.File([ESC4[k]], nombre, { type: 'image/jpeg', lastModified: 1767225600000 });
+  }
+  const RET1 = { luz: 1.12, sat: 1.25 }, RET2 = { con: 1.1, calido: 14 };
+  // la carpeta «Sesión» con seis fotos (semillas 11 a 16) y la misma carpeta vuelta a exportar: a y b iguales (metadatos y otra
+  // compresión), c y d con otro retoque, e el mismo archivo, f nueva y g otra foto con el nombre de una de aquí (el contador)
+  const N4 = ['jd-a.jpg', 'jd-b.jpg', 'jd-c.jpg', 'jd-d.jpg', 'jd-e.jpg', 'jd-g.jpg'];
+  async function sesion4(slots = [pub(1), pub(2), pub(3)]) {
+    await tablero(slots);
+    await M.open(`${CLIENTE}-${MES}`);             // lo que una prueba anterior dejó esperando su borrado (D-530) se borra al abrir
+    await hasta(() => !M._in.delList().some(id => M.files[id]), 4000, 'que se borrara lo de la prueba anterior');
+    const fotos = await Promise.all(N4.map((n, i) => escena(n, 11 + i)));
+    await ui().subir(fotos.map(file => ({ path: ['Sesión'], file })), null, { sinAviso: true });
+    const c = porNombre()['Sesión'];
+    ok(c && c.files.length === 6, 'no se subió la carpeta de partida');
+    return Object.fromEntries(N4.map((n, i) => [n.slice(3, 4), c.files[i]]));
+  }
+  const reexport4 = async () => [
+    await escena('jd-a.jpg', 11, { meta: 'otra exportación' }), await escena('jd-b.jpg', 12, { calidad: 0.82 }),
+    await escena('jd-c.jpg', 13, { ret: RET1 }), await escena('jd-d.jpg', 14, { ret: RET2 }), await escena('jd-e.jpg', 15),
+    await escena('jd-f.jpg', 40), await escena('jd-g.jpg', 99)];
+  const items4 = (l, path = ['Sesión']) => l.map(file => ({ path, file, type: 'image/jpeg' }));
+  const sinAvisos4 = () => qa('.toasts .toast').forEach(t => t.remove());
+  const fin4 = (re, ms = 20000) => hasta(() => !M.subiendo() && qa('.toasts .toast').some(t => re.test(t.textContent)), ms, 'el final de la subida');
+  // la anterior que se sustituye se borra al volver a abrir un mes, si nada la nombra (D-530, D-071): apuntada, y borrada al abrir
+  const barrida4 = async id => { const en = M._in.delList().includes(id); await M.flush(); await M.open(`${CLIENTE}-${MES}`); await espera(100); return en && !(await M._in.idbGet('files', id)) && !M.files[id]; };
+  const tipos4 = (plan, l) => l.map(it => (plan.por.get(it) || { t: '-' }).t);
+  const conDecod4 = async (fn, espera0 = 0) => {     // cuenta (y, si se pide, alarga) las decodificaciones de la comparación
+    const orig = M._in.makeThumb, vistas = [];
+    M._in.makeThumb = async f => { vistas.push(f.name); if (espera0) await espera(espera0); return orig(f); };
+    try { return { r: await fn(), vistas }; } finally { M._in.makeThumb = orig; }
+  };
+
+  prueba('JD1', 'La comparación: los mismos píxeles con otros bytes y otra compresión son «igual»; luz, color o contraste, «retoque»; movida, ampliada u otra escena, «otra» (D-528)', async () => {
+    const m = async (n, s, o) => ui()._muestra(await escena(n, s, o));
+    const base = await m('x.jpg', 21), v = async o => ui()._comparar(base, await m('x.jpg', o.s || 21, o)).t;
+    igual(await v({ meta: 'otra cámara' }), 'igual', 'otros metadatos');
+    igual(await v({ calidad: 0.8 }), 'igual', 'otra compresión');
+    igual(await v({ calidad: 0.95, meta: 'x' }), 'igual', 'otra compresión y otros metadatos');
+    igual(await v({ ret: RET1 }), 'retoque', 'más luz y saturación');
+    igual(await v({ ret: RET2 }), 'retoque', 'más contraste y más cálida');
+    igual(await v({ ret: { luz: 0.9 } }), 'retoque', 'menos luz');
+    igual(await v({ dx: 0.01 }), 'otra', 'movida un 1 %');
+    igual(await v({ z: 1.03 }), 'otra', 'ampliada un 3 %');
+    igual(await v({ s: 22 }), 'otra', 'otra escena');
+    igual(await v({ s: 22, ret: RET1 }), 'otra', 'otra escena retocada');
+    const r = ui()._comparar(base, base);
+    ok(r.t === 'igual' && r.dib > 0.999 && r.col === 0, 'consigo misma: ' + json(r));
+  });
+
+  prueba('JD2', 'Solo se comparan las candidatas (el nombre de una foto de este cliente con otro peso) y solo ellas se decodifican; nunca con otro cliente; con otro alto o ancho, otra foto (D-528)', async () => {
+    const id = await sesion4();
+    await abrirMes([pub(9)], MES, CLIENTE2, NOMBRE2);
+    const [deOtro] = await M.addFiles([await escena('jd-otro.jpg', 60)]);
+    await M.flush(); await M.open(`${CLIENTE}-${MES}`);
+    const l = await reexport4(), otroAlto = await escena('jd-a.jpg', 11, { h: 740 });
+    const todo = items4([...l, await escena('jd-otro.jpg', 60, { meta: 'x' }), otroAlto]);
+    const { r: plan, vistas } = await conDecod4(() => ui().analizar(todo));
+    igual(tipos4(plan, todo), ['igual', 'igual', 'retoque', 'retoque', 'ya', 'nueva', 'nueva', 'nueva', 'nueva'], 'lo que es cada una');
+    igual(vistas.sort(), ['jd-a.jpg', 'jd-a.jpg', 'jd-b.jpg', 'jd-c.jpg', 'jd-d.jpg', 'jd-g.jpg'], 'solo las candidatas se decodifican');
+    igual([plan.por.get(todo[0]).id, plan.por.get(todo[1]).id, plan.por.get(todo[4]).id], [id.a, id.b, id.e], 'la de aquí');
+    ok(plan.hay && plan.nRet === 2 && plan.pre.has(todo[2]) && plan.pre.get(todo[2]).thumb instanceof W.Blob, 'el plan');
+    ok(M.files[deOtro] === undefined || M.files[deOtro].de === CLIENTE2, 'la del otro cliente');
+    const sin = items4([await escena('jd-z.jpg', 61), await escena('jd-y.jpg', 62)]), vacia = await conDecod4(() => ui().analizar(sin));
+    ok(!vacia.r.hay && !vacia.vistas.length, 'sin candidatas se decodificó algo: ' + json(vacia.vistas));
+  });
+
+  prueba('JD3', 'El aviso de una carpeta vuelta a exportar: nuevas con su peso, las que ya están en una línea, cada retoque con sus dos fotos y lo que pasa, «Subir N» y «Subir las N igualmente» (D-529)', async () => {
+    const id = await sesion4();
+    M._test.place('r1', id.d); await M.flush();
+    await ui().subir(items4(await reexport4()), null);
+    const d = await hasta(() => dialogo() && dialogo().querySelector('[data-act="cp-ir"]') && dialogo(), 15000, 'el aviso');
+    const txt = d.textContent.replace(/\s+/g, ' ');
+    ok(/2 fotos nuevas · /.test(txt), 'las nuevas: ' + txt);
+    ok(/3 ya están en la Mesa y no se suben: 2 son las mismas fotos, exportadas otra vez\./.test(txt), 'las que ya están: ' + txt);
+    ok(/2 tienen otro retoque\./.test(txt), 'los retoques: ' + txt);
+    const filas = [...d.querySelectorAll('.cp-ret li')];
+    igual(filas.map(li => li.querySelector('b').textContent), ['jd-c.jpg', 'jd-d.jpg'], 'las filas');
+    ok(/La nueva sustituye a la anterior, que no se usa\. No se puede deshacer\./.test(filas[0].textContent), 'la que no se usa: ' + filas[0].textContent);
+    ok(!filas[0].classList.contains('queda') && filas[1].classList.contains('queda'), 'la que se queda no se distingue');
+    ok(/Se queda la anterior, que va en Foto 1\.1; la nueva no se sube\./.test(filas[1].textContent), 'la usada: ' + filas[1].textContent);
+    igual(filas.map(li => li.querySelectorAll('img[src^="data:image/jpeg"]').length), [2, 2], 'las dos fotos de cada retoque');
+    igual([d.querySelector('[data-act="cp-ir"]').textContent, d.querySelector('[data-act="cp-todas"]').textContent], ['Subir 3', 'Subir las 7 igualmente'], 'los botones');
+    ok(d.querySelector('[data-act="cp-todas"]').classList.contains('lnk'), '«igualmente» no es un enlace');
+    q('.detail:not([hidden]) .card > .x').click(); await espera(60);
+    ok(!dialogo(), 'la × no cerró');
+    await ui().subir(items4([await escena('jd-z.jpg', 61)]), null);   // sin candidatas: el aviso de siempre
+    const d2 = await hasta(() => dialogo() && dialogo().querySelector('[data-act="cp-ir"]') && dialogo(), 8000, 'el aviso de siempre');
+    ok(/^1 foto · /.test(d2.querySelector('p b').textContent) && !d2.querySelector('[data-act="cp-todas"]') && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir', 'el aviso de siempre cambió');
+    q('.detail:not([hidden]) .card > .x').click();
+  });
+
+  prueba('JD4', '«Subir 3»: las iguales y la retocada usada se quedan con su archivo (también en la carpeta), la retocada sin usar toma el sitio de la anterior, que se borra; «igualmente» sube todo como siempre (D-529, D-530)', async () => {
+    const id = await sesion4();
+    M._test.place('r1', id.d); await M.flush();
+    const l = await reexport4(), antes = await medida();
+    await ui().subir(items4(l, ['Diciembre']), null);
+    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+    await fin4(/sustituye a la anterior/);
+    const ses = porNombre()['Sesión'].files, dic = porNombre()['Diciembre'].files, nuevaC = dic[2];
+    igual(ses.map(f => M.files[f].name), N4, 'la carpeta de antes, en su orden');
+    ok(ses[2] === nuevaC && nuevaC !== id.c && M.files[nuevaC].size === l[2].size, 'la retocada no tomó el sitio de la anterior');
+    igual([dic[0], dic[1], dic[3], dic[4]], [id.a, id.b, id.d, id.e], 'en la carpeta nueva, las de aquí');
+    ok(dic.length === 7 && M.files[dic[5]].name === 'jd-f.jpg' && M.files[dic[6]].name === 'jd-g.jpg' && dic[6] !== id.g, 'la nueva y la otra');
+    ok(await iguales(await M._in.getBlob(nuevaC), l[2]), 'los bytes no son los del disco');
+    igual(slot('r1').photos, [id.d], 'la usada');
+    ok(await barrida4(id.c), 'la anterior sin usar sigue tras volver a abrir');
+    const despues = await medida();
+    igual(despues.claves - antes.claves, 2, 'archivos de más (f y g; c sustituye)');
+    igual((await M.informeArchivos()).huerfanos.filter(h => !h.pendiente), [], 'huérfanos');   // la anterior espera en delList (D-530)
+    await M.flush();
+    igual((await M._in.idbGet('bandejas', CLIENTE)).carpetas.find(x => x.name === 'Sesión').files, ses, 'guardado');
+    // «Subir las 7 igualmente»: como hasta ahora (las de otro peso entran como nuevas; la anterior se queda)
+    const id2 = await sesion4();
+    await ui().subir(items4(await reexport4(), ['Otra']), null);
+    const v2 = [], cib = W.createImageBitmap;     // las que lee al subir: las comparadas ya se leyeron
+    W.createImageBitmap = function (x, ...r) { if (x && x.name) v2.push(x.name); return cib.call(this, x, ...r); };
+    try { sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-todas"]', 15000); await fin4(/fotos subidas/); } finally { W.createImageBitmap = cib; }
+    ok(!v2.some(n => /^jd-[abcdg]\.jpg$/.test(n)), 'igualmente volvió a leer las que ya comparó: ' + json(v2));
+    const otra = porNombre()['Otra'].files;
+    ok(otra.length === 7 && otra[4] === id2.e && [0, 1, 2, 3, 5, 6].every(i => !Object.values(id2).includes(otra[i])), 'igualmente no subió todo: ' + json(otra));
+    ok(await M._in.idbGet('files', id2.c), 'igualmente borró la anterior');
+  });
+
+  prueba('JD5', '«Se usa» sin límite de meses: en otro mes, solo por una copia, o en una publicación cancelada se queda la anterior; sin poder leerlo, también (D-530)', async () => {
+    const plan1 = async () => { const it = items4([await escena('jd-c.jpg', 13, { ret: RET1 })]); return (await ui().analizar(it)).por.get(it[0]); };
+    let id = await sesion4();
+    await abrirMes([pub(1, 'Foto', 3, '2026-08')], '2026-08');   // un tablero de hace tres meses del mismo cliente (D-122 ya no lo cuenta)
+    M._test.place('r1-2026-08', id.c); await M.flush(); await M.open(`${CLIENTE}-${MES}`);
+    let r = await plan1();
+    ok(r.t === 'retoque' && !r.sustituye && r.uso === 'va en Foto 1.1', 'en un mes de hace tres: ' + json(r));
+    id = await sesion4();
+    M._test.place('r1', id.c); const [cp] = await M._in.paraPoner([id.c]); M._test.place('r2', cp); M._test.unassign('r1', 0);
+    await M.flush(); await M.open(`${CLIENTE}-${MES}`);   // volver a abrir el mismo mes vacía ⌘Z: la anterior solo la nombra la copia
+    ok(slot('r2').photos[0] !== id.c && M.files[slot('r2').photos[0]].name === 'jd-c.jpg', 'no hubo copia');
+    r = await plan1();
+    ok(!r.sustituye && r.uso === 'va en Foto 1.2', 'solo por una copia: ' + json(r));
+    id = await sesion4();
+    M._test.place('r1', id.c); M.setEstado('r1', 'cancelado'); await M.flush();
+    r = await plan1();
+    ok(!r.sustituye && r.uso === 'va en Foto 1.1, cancelada', 'cancelada: ' + json(r));
+    id = await sesion4();
+    r = await plan1();
+    ok(r.sustituye && !r.uso, 'sin usar: ' + json(r));
+    try {
+      M._test._usadasMal = true;
+      r = await plan1();
+      ok(!r.sustituye && r.uso === 'nose', 'sin poder leerlo: ' + json(r));
+      await ui().subir(items4([await escena('jd-c.jpg', 13, { ret: RET1 })]), null);
+      const d = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 15000, 'el aviso');
+      ok(/Se queda la anterior y la nueva no se sube: no se pudo comprobar si la anterior se usa\./.test(d.textContent) && /^Va a la bandeja, en 1 carpeta\.Tiene otro retoque\./.test(d.textContent.replace(/^×?Subir «Sesión»/, '')) && d.querySelector('[data-act="cp-ir"]').textContent === 'Usar la de la Mesa', 'el aviso: ' + d.textContent);
+      sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
+      await fin4(/Nada subido|ya estaba/);
+      igual(porNombre()['Sesión'].files, Object.values(id), 'sin poder leerlo cambió la carpeta');
+    } finally { M._test._usadasMal = false; }
+  });
+
+  prueba('JD6', 'La sustitución: el mismo sitio en la bandeja y en cada carpeta; ⌘Z no devuelve la anterior; con el cliente cerrado o una foto puesta mientras tanto, no se sustituye; si falla, todo como estaba (D-530)', async () => {
+    const id = await sesion4();
+    const rel = await escena('jd-c.jpg', 13, { ret: RET1 });
+    M.crearCarpeta('Elegidas', null); await M.flush();
+    const eleg = porNombre()['Elegidas'];
+    await ui().subir([{ path: [], file: await escena('jd-c.jpg', 13) }], eleg.id, { sinAviso: true });   // c en dos carpetas
+    igual(porNombre()['Elegidas'].files, [id.c], 'c en dos carpetas');
+    const posBand = M.board().tray.indexOf(id.c);
+    M._test.place('r2', id.a); const pasos = M._test.hist().undo;
+    await ui().subir(items4([rel]), null);
+    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+    await fin4(/sustituye a la anterior/);
+    const nueva = porNombre()['Sesión'].files[2];
+    ok(nueva !== id.c && M.board().tray.indexOf(nueva) === posBand && !M.board().tray.includes(id.c), 'la bandeja');
+    igual(porNombre()['Elegidas'].files, [nueva], 'la otra carpeta');
+    M._test.undo();
+    igual(M._test.hist().undo, pasos - 1, 'el paso de ⌘Z');
+    ok(!slot('r2').photos.length && porNombre()['Sesión'].files[2] === nueva && !M.board().tray.includes(id.c), '⌘Z devolvió la anterior');
+    // con el cliente cerrado (se cambió de cliente mientras subía): no se ve si se usa; la nueva entra como nueva y la anterior se queda
+    const otra = await escena('jd-d.jpg', 14, { ret: RET2 });
+    await abrirMes([pub(9)], MES, CLIENTE2, NOMBRE2);
+    const h = await M._in.entrarFoto({ client: CLIENTE, idx: new Map(), paso: Promise.resolve() }, null, otra, 'image/jpeg', { sustituye: id.d });
+    ok(h.nuevo && !h.sustituyo, 'sustituyó con el cliente cerrado: ' + json(h));
+    const g = await M._in.idbGet('bandejas', CLIENTE);
+    ok(g.carpetas.find(x => x.name === 'Sesión').files[3] === id.d && g.tray.includes(h.id) && g.tray.includes(id.d), 'el registro de su bandeja');
+    ok(await M._in.idbGet('files', id.d), 'la anterior se borró');
+    // una foto que se pone mientras tanto: se queda la anterior y la nueva entra suelta
+    await M.open(`${CLIENTE}-${MES}`);
+    M._test.place('r3', id.e);
+    const h2 = await M._in.entrarFoto({ client: CLIENTE, idx: new Map(), paso: Promise.resolve() }, null, await escena('jd-e.jpg', 15, { ret: RET1 }), 'image/jpeg', { sustituye: id.e });
+    ok(!h2.nuevo && !h2.sustituyo && h2.quedo && h2.id === id.e && porNombre()['Sesión'].files[4] === id.e, 'sustituyó una foto usada: ' + json(h2));
+    igual(Object.keys(M.files).filter(f => M.files[f].name === 'jd-e.jpg'), [id.e], 'la nueva entró');
+    igual(slot('r3').photos, [id.e], 'la publicación');
+    // si la transacción falla: todo como estaba, también la carpeta adonde iba (que no tenía la anterior)
+    const foto0 = () => json({ t: M.board().tray, c: M.board().carpetas.map(x => [x.id, x.files]) }), antesB = foto0(), put0 = W.IDBObjectStore.prototype.put;
+    W.IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'files' && v && v.name === 'jd-b.jpg') throw new W.DOMException('lleno', 'QuotaExceededError'); return put0.call(this, v, k); };
+    let fallo = null;
+    try { await M._in.entrarFoto({ client: CLIENTE, idx: new Map(), paso: Promise.resolve() }, eleg.id, await escena('jd-b.jpg', 12, { ret: RET2 }), 'image/jpeg', { sustituye: id.b }); }
+    catch (e) { fallo = e; } finally { W.IDBObjectStore.prototype.put = put0; }
+    ok(fallo, 'no falló');
+    igual(foto0(), antesB, 'la vuelta atrás');
+    ok(await M._in.idbGet('files', id.b), 'la anterior se borró al fallar');
+  });
+
+  prueba('JD12', 'Una foto de aquí que en la misma subida es igual a una (o el mismo archivo) y la retoca otra no se sustituye (la retocada entra como nueva); con dos retoques de la misma, solo el primero; en una publicación, igual; dos de una soltada con un nombre entran las dos (D-530, D-531)', async () => {
+    let id = await sesion4();
+    const its = [{ path: ['A'], file: await escena('jd-c.jpg', 13, { ret: RET1 }) }, { path: ['B'], file: await escena('jd-c.jpg', 13, { meta: 'x' }) }];
+    let plan = await ui().analizar(its.map(x => ({ ...x, type: 'image/jpeg' })));
+    igual([...plan.por.values()].map(v => v.t).sort(), ['igual', 'nueva'], 'lo que es cada una');
+    await ui().subir(its, null);
+    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+    await fin4(/subida/);
+    let a = porNombre()['A'].files, b = porNombre()['B'].files;
+    ok(b[0] === id.c && a[0] !== id.c && porNombre()['Sesión'].files[2] === id.c && await M._in.idbGet('files', id.c), 'la anterior se sustituyó o se borró: ' + json([a, b]));
+    igual((await M.informeArchivos()).huerfanos.filter(h => !h.pendiente), [], 'huérfanos');   // la anterior espera en delList (D-530)
+    // el mismo archivo («ya») y un retoque de ella, en los dos órdenes: tampoco se sustituye
+    for (const orden of [['A', 'B'], ['B', 'A']]) {
+      id = await sesion4();
+      const yr = [{ path: [orden[0]], file: await escena('jd-c.jpg', 13) }, { path: [orden[1]], file: await escena('jd-c.jpg', 13, { ret: RET1 }) }];
+      await ui().subir(yr, null);
+      sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+      await fin4(/subida|ya estaba/);
+      const ya = porNombre()[orden[0]].files, rt = porNombre()[orden[1]].files;
+      ok(ya[0] === id.c && rt[0] !== id.c && porNombre()['Sesión'].files[2] === id.c && !M._in.delList().includes(id.c) && await M._in.idbGet('files', id.c), 'con el mismo archivo (' + orden + '): ' + json([ya, rt]));
+    }
+    id = await sesion4([pub(1, 'Carrusel'), pub(2), pub(3)]);
+    const g1 = await M.addFiles([await escena('jd-c.jpg', 13), await escena('jd-c.jpg', 13, { ret: RET1 })], 'r1');
+    ok(!dialogo() && g1.length === 2 && g1.includes(id.c) && !M._in.delList().includes(id.c), 'el mismo archivo y su retoque en una publicación: ' + json(g1));
+    // dos retoques de la misma: el primero sustituye, el segundo entra como nuevo
+    id = await sesion4();
+    const dos = [{ path: ['A'], file: await escena('jd-c.jpg', 13, { ret: RET1 }) }, { path: ['B'], file: await escena('jd-c.jpg', 13, { ret: { luz: 0.85 } }) }];
+    plan = await ui().analizar(dos.map(x => ({ ...x, type: 'image/jpeg' })));
+    igual([...plan.por.values()].map(v => v.t + (v.sustituye ? '+' : '')), ['retoque+', 'nueva'], 'lo que es cada una');
+    await ui().subir(dos, null);
+    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+    await fin4(/sustituye a la anterior/);
+    a = porNombre()['A'].files; b = porNombre()['B'].files;
+    ok(porNombre()['Sesión'].files[2] === a[0] && b[0] !== a[0] && await barrida4(id.c), 'dos retoques: ' + json([a, b]));
+    // en una publicación: la igual y la retocada a la vez, sin aviso; la anterior se queda
+    id = await sesion4([pub(1, 'Carrusel'), pub(2), pub(3)]);
+    const got = await M.addFiles([await escena('jd-c.jpg', 13, { meta: 'x' }), await escena('jd-c.jpg', 13, { ret: RET1 })], 'r1');
+    ok(!dialogo() && got.length === 2 && got.includes(id.c) && await M._in.idbGet('files', id.c), 'en una publicación: ' + json(got));
+    // dos de una soltada con el mismo nombre, una retoque de la otra: entran las dos, sin aviso
+    const g2 = await M.addFiles([await escena('jd-q.jpg', 52), await escena('jd-q.jpg', 52, { ret: RET1 })], 'r2');
+    ok(!dialogo() && g2.length === 2 && g2[0] !== g2[1], 'dos con un nombre: ' + json(g2));
+  });
+
+  prueba('JD13', 'Cambiar de cliente mientras se compara: no se sube nada y lo dice; con una comparación en marcha, unas fotos sueltas entran como siempre (D-528)', async () => {
+    await sesion4();
+    const l = await reexport4();
+    sinAvisos4();
+    const { r } = await conDecod4(async () => {
+      const p = ui().subir(items4(l), null);
+      await hasta(() => q('.tray .cpprog .btn2:not([hidden])'), 8000, 'la barra');
+      const got = await ui().elegidas([await escena('jd-k.jpg', 80)]);
+      ok(got.length === 1 && M.board().tray.includes(got[0]), 'con una comparación en marcha no entró: ' + json(got));
+      await abrirMes([pub(9)], MES, CLIENTE2, NOMBRE2);
+      return p;
+    }, 700);
+    igual(r, null, 'se subió');
+    await hasta(() => qa('.toasts .toast').some(t => /^Has cambiado de cliente: no se ha subido nada\.$/.test(t.textContent)), 6000, 'el aviso');
+    ok(!dialogo() && M.board().client === CLIENTE2 && !M.board().tray.length && !M.board().carpetas.some(x => x.name === 'Sesión'), 'algo del otro cliente entró');
+  });
+
+  prueba('JD7', 'Pocas fotos sueltas: las iguales no se suben y lo dice un aviso con «Subirlas»; a una carpeta, la de aquí también entra en ella; con un retoque, el aviso (D-529)', async () => {
+    const id = await sesion4();
+    const n0 = M.board().tray.length;
+    sinAvisos4();
+    await ui().elegidas([await escena('jd-a.jpg', 11, { meta: 'x' }), await escena('jd-b.jpg', 12, { calidad: 0.82 }), await escena('jd-h.jpg', 70)]);
+    const t = await hasta(() => qa('.toasts .toast').find(x => /ya estaban en la Mesa/.test(x.textContent)), 8000, 'el aviso corto');
+    ok(/^2 ya estaban en la Mesa: no se han subido\.$/.test(t.querySelector('span').textContent) && t.querySelector('button').textContent === 'Subirlas', 'el aviso corto: ' + t.textContent);
+    ok(!dialogo(), 'salió un diálogo');
+    igual(M.board().tray.length, n0 + 1, 'en la bandeja, solo la nueva');
+    t.querySelector('button').click();
+    await hasta(() => M.board().tray.length === n0 + 3, 8000, 'que «Subirlas» las suba');
+    // a una carpeta: la de aquí entra también en ella
+    const id2 = await sesion4();
+    M.crearCarpeta('Elegidas', null); await M.flush();
+    const e = porNombre()['Elegidas'].id;
+    await ui().elegidas([await escena('jd-a.jpg', 11, { meta: 'x' })], e);
+    await hasta(() => porNombre()['Elegidas'].files.length === 1, 8000, 'la foto en la carpeta');
+    igual(porNombre()['Elegidas'].files, [porNombre()['Sesión'].files[0]], 'no es la de aquí');
+    ok(qa('.toasts .toast').some(x => /^Una ya estaba en la Mesa: no se ha subido\./.test(x.textContent) && /Subirla$/.test(x.textContent)), 'el aviso de una');
+    // con un retoque: el aviso entero
+    sinAvisos4();
+    await ui().elegidas([await escena('jd-c.jpg', 13, { ret: RET1 }), await escena('jd-a.jpg', 11, { meta: 'x' })]);
+    const d = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 8000, 'el aviso con el retoque');
+    ok(/Subir «jd-c\.jpg»|Subir 2 fotos/.test(d.querySelector('h3').textContent) && d.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d.textContent);
+    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
+    await fin4(/sustituye a la anterior/);
+    const c2 = porNombre()['Sesión'].files[2];
+    ok(c2 !== id2.c && !M.board().tray.includes(id2.c) && M.board().tray.includes(c2), 'la retocada no sustituyó');
+  });
+
+  prueba('JD8', 'En una publicación: la misma foto que ya va en otra da el aviso de D-022 con la de aquí y sin archivo nuevo; sin usar, entra la de aquí; un retoque, antes su aviso; cerrarlo no pone nada (D-531)', async () => {
+    const id = await sesion4();
+    M._test.place('r1', id.a); await M.flush();
+    const n0 = Object.keys(M.files).length;
+    const p = M.addFiles([await escena('jd-a.jpg', 11, { meta: 'x' })], 'r2');
+    const d = await hasta(() => dialogo() && dialogo().dataset.dlg === 'repe' && dialogo(), 8000, 'el aviso de D-022');
+    ok(/^Ya usada/.test(d.querySelector('h3').textContent) && d.querySelector('p').textContent === 'jd-a.jpg', 'el aviso: ' + d.textContent);
+    await pulsar('.detail:not([hidden]) [data-act="repe"][data-m="usar"]');
+    const got = await p;
+    ok(got.length === 1 && M.files[got[0]].name === 'jd-a.jpg' && M.files[got[0]].size === M.files[id.a].size, 'no es la de aquí: ' + json(got));
+    // sin usar: la de aquí, sin preguntar
+    const r = await M.addFiles([await escena('jd-b.jpg', 12, { calidad: 0.82 })], 'r3');
+    ok(!dialogo() && r.length === 1 && r[0] === id.b, 'sin usar: ' + json(r));
+    ok(Object.keys(M.files).length <= n0 + 1, 'entró un archivo de más');
+    // un retoque: su aviso primero; cerrarlo, nada
+    sinAvisos4();
+    const p2 = M.addFiles([await escena('jd-c.jpg', 13, { ret: RET1 })], 'r2');
+    const d2 = await hasta(() => dialogo() && dialogo().querySelector('.cp-ret') && dialogo(), 8000, 'el aviso del retoque');
+    ok(/Subir «jd-c\.jpg»/.test(d2.querySelector('h3').textContent) && d2.querySelector('p').textContent === 'Va a «Foto 1.2».' && d2.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'el aviso: ' + d2.textContent);
+    ok(d2.querySelectorAll('p')[1].textContent === 'Tiene otro retoque.' && d2.querySelector('[data-act="cp-todas"]').textContent === 'Subirla igualmente', 'con una sola foto: ' + d2.textContent);
+    q('.detail:not([hidden]) .card > .x').click();
+    igual(await p2, [], 'cerrar el aviso puso algo');
+    ok(M.board().tray.includes(id.c), 'cerrar el aviso cambió la bandeja');
+    const p3 = M.addFiles([await escena('jd-c.jpg', 13, { ret: RET1 })], 'r2');
+    await hasta(() => dialogo() && dialogo().querySelector('.cp-ret'), 8000, 'el aviso otra vez');
+    await pulsar('.detail:not([hidden]) [data-act="cp-ir"]');
+    const g3 = await p3;
+    ok(g3.length === 1 && g3[0] !== id.c && porNombre()['Sesión'].files[2] === g3[0] && !M.board().tray.includes(id.c), 'la retocada no sustituyó: ' + json(g3));
+    M._test.place('r2', g3[0]); await M.flush();
+    ok(await barrida4(id.c), 'la anterior sigue tras volver a abrir');
+  });
+
+  prueba('JD9', 'Lo que no compara, como hasta ahora: subir sin aviso, la bandeja del editor y sin carpetas.js; y dos de la misma subida con el mismo nombre se comparan entre sí (D-528)', async () => {
+    let id = await sesion4();
+    await ui().subir(items4([await escena('jd-a.jpg', 11, { meta: 'x' })], ['Directa']), null, { sinAviso: true });
+    ok(porNombre()['Directa'].files[0] !== id.a, 'sin aviso comparó');
+    const u0 = M.carpetasUI;
+    try {
+      M.carpetasUI = null;
+      const r = await M.addFiles([await escena('jd-b.jpg', 12, { meta: 'x' })], 'r1');
+      ok(r.length === 1 && r[0] !== id.b && !dialogo(), 'sin carpetas.js comparó: ' + json(r));
+    } finally { M.carpetasUI = u0; }
+    const r2 = await M.addFiles([await escena('jd-c.jpg', 13, { meta: 'x' })], null, { tray: true });
+    ok(r2.length === 1 && r2[0] !== id.c, 'la bandeja del editor comparó');
+    // dos de la misma subida: la segunda, como si la primera ya estuviera
+    await tablero([pub(1)]);
+    const dos = [{ path: ['A'], file: await escena('jd-n.jpg', 50) }, { path: ['B'], file: await escena('jd-n.jpg', 50, { meta: 'x' }) },
+      { path: ['A'], file: await escena('jd-r.jpg', 51) }, { path: ['B'], file: await escena('jd-r.jpg', 51, { ret: RET1 }) }];
+    const its = dos.map(x => ({ ...x, type: 'image/jpeg' })), plan = await ui().analizar(its);
+    igual(tipos4(plan, its), ['nueva', 'igual', 'nueva', 'retoque'], 'lo que es cada una');
+    await ui().subir(dos, null);
+    sinAvisos4(); await pulsar('.detail:not([hidden]) [data-act="cp-ir"]', 15000);
+    await fin4(/subidas/);
+    const uno = porNombre()['A'].files, d2 = porNombre()['B'].files;
+    ok(uno[0] === d2[0], 'la igual no es la misma');
+    ok(uno[1] === d2[1] && M.files[d2[1]].size === dos[3].file.size, 'la retocada no tomó el sitio de la primera: ' + json([uno, d2]));
+    igual((await M.informeArchivos()).huerfanos.filter(h => !h.pendiente), [], 'huérfanos');   // la anterior espera en delList (D-530)
+  });
+
+  prueba('JD10', 'Comparar más de un segundo enseña la barra con «Cancelar»; cancelar no escribe nada (D-528)', async () => {
+    await sesion4();
+    const antes = await medida(), l = await reexport4();
+    sinAvisos4();
+    const { r } = await conDecod4(async () => {
+      const p = ui().subir(items4(l), null);
+      const b = await hasta(() => q('.tray .cpprog .btn2:not([hidden])'), 8000, 'la barra con «Cancelar»');
+      ok(/^Comparando \d+ de 5 · jd-/.test(q('.tray .cpprog .cptx').textContent), 'la barra: ' + q('.tray .cpprog .cptx').textContent);
+      b.click();
+      return p;
+    }, 700);
+    igual(r, null, 'la subida siguió');
+    await hasta(() => qa('.toasts .toast').some(t => /^Subida cancelada: no se ha subido nada\.$/.test(t.textContent)), 4000, 'el aviso de cancelada');
+    ok(!dialogo() && !q('.tray .cpprog'), 'quedó el aviso o la barra');
+    igual(await medida(), antes, 'cancelar escribió algo');
+  });
+
+  prueba('JD11', 'Una foto de aquí que aún no ha llegado a este ordenador, o de la que solo está su copia, no se compara: se sube como nueva y el aviso lo dice (D-528, D-256, D-259)', async () => {
+    const id = await sesion4();
+    // los bytes, en memoria: WebKit borra del disco los de un registro que se reescribe, y devolverlo después fallaría
+    const enMem = async r => { const o = { ...r }; for (const k of ['blob', 'thumb']) if (o[k] && typeof o[k].arrayBuffer === 'function') o[k] = new W.Blob([await o[k].arrayBuffer()], { type: o[k].type }); return o; };
+    const rec = await enMem(await M._in.idbGet('files', id.c));
+    await M._in.idbPut('files', id.c, { ...rec, blob: { __blob: 'prueba/jd11' } });
+    try {
+      const it = items4([await escena('jd-c.jpg', 13, { ret: RET1 }), await escena('jd-a.jpg', 11, { meta: 'x' })]);
+      const plan = await ui().analizar(it);
+      igual(tipos4(plan, it), ['sinBajar', 'igual'], 'lo que es cada una');
+      await ui().subir(it, null);
+      const d = await hasta(() => dialogo() && dialogo().querySelector('[data-act="cp-ir"]') && dialogo(), 8000, 'el aviso');
+      ok(/Una no se puede comparar: la de la Mesa aún no ha llegado a este ordenador\. Se sube como nueva\./.test(d.textContent.replace(/\s+/g, ' ')), 'el aviso: ' + d.textContent);
+      ok(/^1 foto nueva · /.test(d.querySelector('p b').textContent) && d.querySelector('[data-act="cp-ir"]').textContent === 'Subir 1', 'las nuevas: ' + d.textContent);
+      q('.detail:not([hidden]) .card > .x').click();
+      sinAvisos4();
+      await ui().elegidas([it[0].file]);
+      await hasta(() => qa('.toasts .toast').some(t => /^Una no se pudo comparar \(la de la Mesa aún no ha llegado a este ordenador\): se ha subido\.$/.test(t.textContent)), 8000, 'el aviso corto');
+      // una de la que aquí solo está su copia de trabajo (D-259): tampoco se compara
+      const rd = await enMem(await M._in.idbGet('files', id.d));
+      await M._in.idbPut('files', id.d, { ...rd, copia: { w: 300, h: 375 } });
+      try {
+        const it2 = items4([await escena('jd-d.jpg', 14, { meta: 'x' })]);
+        igual(tipos4(await ui().analizar(it2), it2), ['sinBajar'], 'con su copia');
+      } finally { await M._in.idbPut('files', id.d, rd); }
+    } finally { await M._in.idbPut('files', id.c, rec); }
+  });
+
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

@@ -38805,6 +38805,24 @@
       igual(n.total, 0, 'mirar escribe: ' + n.de.join(', '));
     } finally { await gcFin(); }
   });
+  prueba('GC5', 'Un cliente de solo contenido (D-579): la pastilla de este mes al principio de su barra, con el nombre del mes; «Por qué» solo si ese mes tiene porqué; el mismo globo; sin acuerdo ni facturas, nada', async () => {
+    await tableroContenido(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      await M._test.cobBorrarTodo(); await gcPintar();
+      ok(!gcIfb() || !seVe(gcIfb()), 'sin acuerdo ni facturas, algo en su barra');
+      const a = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 300, dia: 20, plazo: 15, desde: '2026-09' }); ok(a && a.ok, json(a));
+      const r = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 300, factura: 'GC-L10', emitida: '2026-10-20', vence: '2026-11-04', cobrada: '2026-10-30' }]); ok(r && r.ok, json(r));
+      const n = await hasta(() => { const x = gcIfb(); return x && seVe(x) && gcPill() && x; }, 3000, 'la pastilla');
+      igual(gcPill(), 'Sin emitir · 20 nov', 'la pastilla'); ok(q('.bar .ifb .ifb-pago').classList.contains('ifb-gris'), 'sin emitir a tiempo, con color');
+      igual(q('.bar .ifb .ifb-mes').textContent, 'Noviembre', 'el nombre del mes');
+      ok(q('.bar').firstElementChild === n && n.classList.contains('ifb-cont'), 'no está al principio de su barra');
+      ok(!seVe('.bar .ifb .ifb-pq'), '«Por qué» sin porqué');
+      await infPoner({ cliente: CLIENTE, mes: '2026-11', porque: GC_PQ, resumen: null, at: new Date().toISOString() }); await gcPintar();
+      await hasta(() => seVe('.bar .ifb .ifb-pq'), 3000, '«Por qué» con su porqué');
+      q('.bar .ifb .ifb-pago').click(); const g = await hasta(() => gcG(), 2000, 'el globo');
+      ok(/Por qué de noviembre/.test(g.textContent) && /oct\s*Cobrada · 30 oct/.test(g.textContent.replace(/\s+/g, ' ')) && /nov\s*Sin emitir · se emite el 20 nov/.test(g.textContent.replace(/\s+/g, ' ')), 'el globo: ' + g.textContent);
+    } finally { await gcFin(); await M._test.camposBorrar([CLIENTE]); }
+  });
   prueba('GC6', 'A 720 y en ventanas estrechas (D-577): los meses no se mueven y la barra no crece; si no cabe entero, sin la fecha y luego un solo botón redondo (el euro con el color del pago), que abre el mismo globo', async () => {
     await gcBase();
     try {

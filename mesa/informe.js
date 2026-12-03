@@ -145,14 +145,14 @@
     const X = I(); if (!X || !X.root || !X.root()) return null;
     const S = X.S;
     if (S) { const cli = S.client || X.curClient, m = (X.mesActivo && X.mesActivo.lee()) || S.month; return cli && /^\d{4}-\d{2}$/.test(m || '') ? { cli, m, cont: false } : null; }
-    return null;
+    const cc = X.contCli && X.contCli(); return cc ? { cli: cc, m: hoy().slice(0, 7), cont: true } : null;
   }
   const pqDe = (cli, m) => { const r = listo() ? D().get(cli, m) : null; return r && r.porque && r.porque.partes && r.porque.partes.length ? r.porque : null; };
   function barraNodo() {
     if (B.el) return B.el;
     const n = B.el = document.createElement('div');
     n.className = 'ifb ifb-sin'; n.setAttribute('role', 'group'); n.setAttribute('aria-label', 'Por qué y pagos'); n.hidden = true;
-    n.innerHTML = '<button type="button" class="mchip ghost ifb-pq" aria-haspopup="dialog" aria-expanded="false" hidden>Por qué</button>'
+    n.innerHTML = '<span class="ifb-mes" hidden></span><button type="button" class="mchip ghost ifb-pq" aria-haspopup="dialog" aria-expanded="false" hidden>Por qué</button>'
       + '<button type="button" class="mchip ifb-pago" aria-haspopup="dialog" aria-expanded="false" hidden><span class="ifb-d" aria-hidden="true"></span><span class="ifb-t"></span><span class="ifb-f"></span></button>'
       + '<button type="button" class="mchip ifb-mini" aria-haspopup="dialog" aria-expanded="false"></button>';
     n.addEventListener('click', e => {
@@ -184,7 +184,8 @@
     n.classList.toggle('ifb-cont', !!(v && v.cont));
     bq.hidden = !pq;
     bp.hidden = !pill;
-    const mes = v ? nomMes(v.m) : '';
+    const mes = v ? nomMes(v.m) : '', bmes = n.querySelector('.ifb-mes');
+    bmes.hidden = !(v && v.cont); bmes.textContent = v && v.cont ? may(mes) : '';   // a page without months says which one it is (D-579)
     if (pill) {
       bp.className = 'mchip ifb-pago ifb-' + pill.cls;
       bp.querySelector('.ifb-t').textContent = pill.t;
@@ -216,6 +217,7 @@
   }
   function barraColocar() {
     const n = B.el; if (!n || !n.isConnected || n.hidden) { if (B.g && (!n || !n.isConnected || n.hidden)) cerrar(true); return; }
+    if (n.classList.contains('ifb-cont')) { n.classList.remove('ifb-sin', 'corta', 'mini', 'ifb-fila'); if (B.g) globoColocar(); return; }   // in the flow of its bar
     const bar = n.parentElement, cab = bar && bar.querySelector(':scope > .mescab'), inn = cab && cab.firstElementChild;
     if (!cab || cab.hidden || !inn) { n.classList.add('ifb-sin'); return; }
     // where the months end as laid out (their translateX from the style: never a transition's frame) and where their place ends
@@ -415,12 +417,14 @@
 #mesa .ifb{position:absolute;left:0;top:0;z-index:1;display:flex;align-items:center;gap:10px;white-space:nowrap}
 #mesa .ifb[hidden],#mesa .ifb [hidden]{display:none}
 #mesa .ifb.ifb-sin{visibility:hidden}
+#mesa .ifb.ifb-cont{position:static}
 #mesa .ifb.ifb-fila{position:static;order:99;flex:0 0 100%}
 #mesa .ifb .ifb-mini{display:none;width:32px;padding:0;justify-content:center}
 #mesa .ifb.mini .ifb-pq,#mesa .ifb.mini .ifb-pago{display:none}
 #mesa .ifb.mini .ifb-mini{display:inline-flex}
 #mesa .ifb.corta .ifb-f{display:none}
 #mesa .ifb .ifb-pago{gap:0}#mesa .ifb .ifb-f{white-space:pre}
+#mesa .ifb .ifb-mes{margin-right:4px;font-size:13px;font-weight:600;color:var(--ink)}
 #mesa .ifb svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}#mesa .ifb svg *{vector-effect:non-scaling-stroke}
 #mesa .ifb .ifb-pago{font-weight:400;color:var(--ink)}
 #mesa .ifb .ifb-d{width:7px;height:7px;margin-right:7px;flex:none;border-radius:50%;background:var(--mute)}

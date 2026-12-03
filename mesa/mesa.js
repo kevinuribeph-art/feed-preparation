@@ -4606,7 +4606,13 @@ ${TK_FUENTES}
     // its web's notices go in the one indicator, where «Web del cliente» was (D-372)
     // «Por qué» and the month's payment (D-577, informe.js): their own node, kept as the months' header (its globo is outside the bar)
     const ifb = M.informeUI && M.informeUI.barraNodo ? M.informeUI.barraNodo() : null;
-    if (esContenido(c.id)) { bar.innerHTML = `<div class="spacer"></div>${M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : ''}<label class="sw"><input type="checkbox" class="clientToggle"${root.classList.contains('client') ? ' checked' : ''}> Vista cliente</label>`; return; }
+    if (esContenido(c.id)) {
+      for (const ch of [...bar.childNodes]) if (ch !== ifb) ch.remove();
+      if (ifb && bar.firstChild !== ifb) bar.prepend(ifb);   // without months, at the start of its bar (D-579)
+      bar.insertAdjacentHTML('beforeend', `<div class="spacer"></div>${M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : ''}<label class="sw"><input type="checkbox" class="clientToggle"${root.classList.contains('client') ? ' checked' : ''}> Vista cliente</label>`);
+      if (ifb) M.informeUI.barraPintar();
+      return;
+    }
     // no avatar, name nor @ (D-157: the active tab names the client, «⋯» goes next to it) and no «+ Mes» (D-157:
     // a client without months says how to ask Claude for one)
     // the months' header (D-323, replaces the chips) is its own node: kept in its place, never written again here (a click or an

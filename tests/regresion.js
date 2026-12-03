@@ -21496,7 +21496,7 @@
     });
   });
 
-  prueba('MV28', 'Tareas desde el móvil (D-267): una tarea nueva con Intro se crea una vez aunque se pulse dos; una nota; marcarla hecha; cada cambio coge y suelta la Mesa', async () => {
+  prueba('MV28', 'Tareas desde el móvil (D-267): una tarea nueva con Intro se crea una vez aunque se pulse dos; una nota (su tipo en la barra, D-580); marcarla hecha; cada cambio coge y suelta la Mesa', async () => {
     const key = await tableroMovil(); await sinTareas();
     const TXT = 'Llamar a la imprenta por las tarjetas de la sesión de diciembre', NOTA = 'La clienta prefiere tonos cálidos en las portadas de enero';
     await enMovilPagina(async () => {
@@ -21508,7 +21508,7 @@
         intro(); intro();
         await hasta(async () => (await tareaDe(TXT)).length && !M.nube.conTurno() && /Guardado/.test(avisoCara()), 15000, 'la tarea nueva');
         igual((await tareaDe(TXT)).length, 1, 'la tarea se creó dos veces');
-        sinAviso(); escribe(NOTA); clicCara('#movil [data-a="nnota"]');
+        sinAviso(); escribe(NOTA); clicCara('#movil [data-ntipo="nota"]'); W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));   // la nota: su tipo en la barra (D-580; antes, su botón)
         await hasta(async () => (await tareaDe(NOTA)).some(t => t.tipo === 'nota') && /Guardado/.test(avisoCara()), 15000, 'la nota');
         const id = (await tareaDe(TXT))[0].id;
         await hasta(() => W.document.querySelector(`#movil [data-a="hecha"][data-id="${id}"]`), 4000, 'la casilla de la tarea');
@@ -31133,7 +31133,7 @@
     } finally { await epFin().catch(() => null); await cnFin(); }
   });
 
-  prueba('XF13', 'Crear una sesión o una reunión y marcar una entrega desde el iPhone (D-425, D-426): «Nuevo» de un esporádico con Sesión y Reunión, y «Nuevo» de Tareas eligiendo su cliente (sin cliente, lo dice); la crea el núcleo, de su cliente (una sesión la ve su cliente; una reunión nace oculta, como en el Mac); la casilla de una entrega de «Solo contenido» la entrega, con «Deshacer»', async () => {
+  prueba('XF13', 'Crear una sesión o una reunión y marcar una entrega desde el iPhone (D-425, D-426): «Nuevo» de un esporádico con Sesión y Reunión, y una reunión desde la barra de Tareas eligiendo su cliente (sin cliente, lo dice; D-580); la crea el núcleo, de su cliente (una sesión la ve su cliente; una reunión nace oculta, como en el Mac); la casilla de una entrega de «Solo contenido» la entrega, con «Deshacer»', async () => {
     try {
       const { key } = await mvCmp();
       await epListo(); const { e } = await epCliente('xf13esp', 'Taller XF13', { sinCobro: true }); paginaCerrada();
@@ -31150,9 +31150,11 @@
           const s = (await M._in.idbAll('tareas')).find(t => t.txt === 'Sesión XF13');
           ok(s && s.tipo === 'sesion' && s.sesion.clase === 'foto' && s.sesion.visible === true && (s.clientes || [s.cliente]).includes(e.id), 'la sesión nueva: ' + json(s && { clase: s.sesion.clase, visible: s.sesion.visible, clientes: s.clientes, cliente: s.cliente }));
           // Tareas: a meeting, choosing its client
-          sinAviso(); await irMovil('#tareas', '#movil [data-a="tnuevo"]');
-          clicCara('#movil [data-a="tnuevo"]'); h = await hojaCara('[data-tn="reunion"]', '«Nuevo» de Tareas'); h.querySelector('[data-tn="reunion"]').click();
-          h = await hojaCara('[data-ct="txt"]', 'la hoja de la reunión'); xfEscribe(h.querySelector('[data-ct="txt"]'), 'Reunión XF13');
+          sinAviso(); await irMovil('#tareas', '#movil [data-nueva]');   // desde la barra, eligiendo Reunión (D-580; antes, «+ Nuevo»)
+          ok(!W.document.querySelector('#movil [data-a="tnuevo"]'), 'sigue «+ Nuevo» en Tareas');
+          xfEscribe(W.document.querySelector('#movil [data-nueva]'), 'Reunión XF13'); clicCara('#movil [data-ntipo="reunion"]');
+          W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+          h = await hojaCara('[data-ct="txt"]', 'la hoja de la reunión'); igual(h.querySelector('[data-ct="txt"]').value, 'Reunión XF13', 'el nombre de la barra');
           h.querySelector('[data-ct-a="si"]').click(); await espera(60);
           igual(mvTxt(W.document.querySelector('#movil .hoja .resp-err')), 'Elige su cliente.', 'sin cliente');
           W.document.querySelector(`#movil .hoja [data-ct-cli="${CLIENTE}"]`).click(); await espera(30);
@@ -32989,19 +32991,19 @@
         igual(W.getComputedStyle(zaW('za1a'), '::before').content, 'none', 'la primera fila lleva línea encima');
         // una hoja que llega con una fila abierta: la fila se cierra y el primer toque en la hoja cuenta
         await zaAbre('za1c'); await espera(650);   // pasado el freno del clic de su gesto
-        W.document.querySelector('#movil [data-a="tnuevo"]').click();   // sin su pointerdown: como una hoja que llega sola (un choque, una pregunta de un guardado)
-        await hasta(() => W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja «Nuevo»'); await espera(60);
+        W.document.querySelector('#movil [data-a="ncliente"]').click();   // sin su pointerdown: como una hoja que llega sola (un choque, una pregunta de un guardado); la del cliente de la barra (D-580: sin «+ Nuevo»)
+        await hasta(() => W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja del cliente'); await espera(60);
         igual(zaDx('za1c'), 0, 'la hoja se abrió con la fila abierta');
-        zaToque(W.document.querySelector('#movil .hoja [data-tn="no"]')); await espera(450);
+        zaToque(W.document.querySelector('#movil .hoja [data-a2="cancelar"]')); await espera(450);
         ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en la hoja se perdió');
         // un gesto a medias cuando llega una hoja: al soltar, su fila no se queda abierta debajo (revisión en frío, F-8)
         { const f = zaW('za1b').firstElementChild, r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2;
           toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) toqueMv(f, 'touchmove', x - 150 * k / 4, y);
           ok(zaDx('za1b') < -100, 'el gesto no movía la fila');
-          W.document.querySelector('#movil [data-a="tnuevo"]').click(); await hasta(() => W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja «Nuevo», con un gesto a medias');
+          W.document.querySelector('#movil [data-a="ncliente"]').click(); await hasta(() => W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja del cliente, con un gesto a medias');
           toqueMv(f, 'touchend', x - 150, y); await espera(700);   // pasado también el freno del clic de ese gesto
           igual(zaDx('za1b'), 0, 'un gesto acabado con una hoja encima dejó su fila abierta debajo');
-          zaToque(W.document.querySelector('#movil .hoja [data-tn="no"]')); await espera(450); ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en esa hoja se perdió'); }
+          zaToque(W.document.querySelector('#movil .hoja [data-a2="cancelar"]')); await espera(450); ok(!W.document.querySelector('#movil .hoja.on'), 'el primer toque en esa hoja se perdió'); }
         // sin deslizar, un toque en una fila con su envoltorio abre su página, como antes (F-13)
         zaToque(zaW('za1c').firstElementChild); await hasta(() => W.location.hash === `#pub/${key}/r4`, 3000, 'un toque ya no abre la fila');
       } finally { await C.fin(); }
@@ -38679,6 +38681,111 @@
     }
   });
   // ---- /mesa-70 · lote 2 ----
+
+  // ---- mesa-70 · lote 4 ----
+  // El iPhone crea (D-580 a D-582): la barra de Tareas con sus cuatro tipos, su campana, la hoja de una sesión con su «Aviso» y la barra
+  // del día en el calendario del mes de un cliente. Como un dedo: focus con su focusin (sin ventana, focus() no lo lanza), el texto con
+  // su input e Intro en el campo que se ve (cada toque de tipo lo vuelve a dibujar)
+  const gdNb = (k = 't') => W.document.querySelector(`#movil .mv-nb[data-nb="${k}"]`);
+  const gdIn = (k = 't') => W.document.querySelector(`#movil .mv-nb[data-nb="${k}"] [data-nueva]`);
+  const gdFoco = (k = 't') => { const i = gdIn(k); i.focus(); i.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); return i; };
+  const gdEscribe = (t, k = 't') => { const i = gdFoco(k); i.value = t; i.dispatchEvent(new W.Event('input', { bubbles: true })); return i; };
+  const gdTipo = (t, k = 't') => clicCara(`#movil .mv-nb[data-nb="${k}"] [data-ntipo="${t}"]`);
+  const gdIntro = (k = 't') => gdIn(k).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  const gdTipos = (k = 't') => [...gdNb(k).querySelectorAll('[data-ntipo]')].map(b => b.dataset.ntipo + (b.getAttribute('aria-checked') === 'true' ? '*' : ''));
+  const gdVe = (k = 't') => !gdNb(k).querySelector('.mv-nb-tipos').hidden;
+  const gdCola = k => JSON.parse(W.localStorage.getItem(k) || '[]');
+  const gdCol = v => { const x = W.document.createElement('i'); x.style.color = `var(${v})`; W.document.getElementById('movil').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };
+  const gdFecha = async dia => { clicCara('#movil .mv-nb[data-nb="t"] [data-a="nfecha"]'); await hojaCara('[data-dia]', 'la hoja de la fecha'); clicCara(`#movil .hoja [data-dia="${dia}"]`); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'la fecha no se cerró'); await espera(60); };
+  const gdCliente = async c => { clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hojaCara('[data-c]', 'la hoja del cliente'); clicCara(`#movil .hoja [data-c="${c}"]`); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'el cliente no se cerró'); await espera(60); };
+  // la campana: su hoja, «Su propio aviso» con 1 h (lo de las tareas) y 1 día, y «Listo»
+  const gdCampana = async (k = 't') => {
+    clicCara(`#movil .mv-nb[data-nb="${k}"] [data-a="naviso"]`);
+    const h = await hojaCara('[data-av-m="propio"]', 'la hoja de la campana'); await hasta(() => h.classList.contains('on'), 1500, 'la hoja abierta');
+    h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso, dibujado');
+    h.querySelector('[data-av-f="1d"]').click(); await espera(40);
+    h.querySelector('[data-av-a="listo"]').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, '«Listo» no la cerró'); await espera(60);
+  };
+  async function gdEnCara(fn) {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try { relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer(); await fn(C, key); } finally { await C.fin(); }
+      }, { w: 375, h: 812 });
+    } finally { await sinTareas(); await yeFin(); }
+  }
+
+  prueba('GD1', 'La barra de Tareas crea los cuatro (D-580): sin «+ Nuevo» ni el botón de nota; al tocarla salen Tarea · Nota · Sesión · Reunión (Tarea elegida; en Notas, Nota), de 44 px, que caben a 375 px; elegir uno no escribe nada y deja el teclado en el campo; vacía, tocar fuera los pliega; una nota y una tarea de texto largo se crean con Intro', async () => {
+    await gdEnCara(async () => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      ok(!W.document.querySelector('#movil [data-a="tnuevo"]') && !W.document.querySelector('#movil [data-a="nnota"]'), 'siguen «+ Nuevo» o el botón de nota');
+      ok(!gdVe(), 'los tipos se ven sin tocar la barra');
+      gdFoco(); ok(gdVe(), 'al tocarla no salen los tipos');
+      igual(gdTipos(), ['tarea*', 'nota', 'sesion', 'reunion'], 'los tipos de Tareas');
+      const malos = [...gdNb().querySelectorAll('[data-ntipo]')].filter(b => { const d = diana(b); return d.w < 43.5 || d.h < 43.5 || b.scrollWidth > b.clientWidth + 1; }).map(b => b.dataset.ntipo);
+      ok(!malos.length, 'un tipo de menos de 44 px o cortado a 375: ' + malos.join(', '));
+      ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
+      const NOTA = 'Nota GD1: la clienta prefiere los tonos cálidos';
+      gdEscribe(NOTA);
+      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage);
+      gdTipo('nota'); await espera(30);
+      igual(gdTipos(), ['tarea', 'nota*', 'sesion', 'reunion'], 'Nota no quedó elegida');
+      ok(gdIn().hasAttribute('data-nota') && gdIn().value === NOTA && !gdNb().querySelector('[data-a="nfecha"]'), 'el campo de una nota (sin fecha) o perdió el texto');
+      igual(W.document.activeElement, gdIn(), 'elegir un tipo quitó el teclado del campo');
+      igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir un tipo escribió');
+      gdIntro(); await hasta(async () => (await tareaDe(NOTA)).length && /Guardado/.test(avisoCara()), 15000, 'la nota');
+      const n = (await tareaDe(NOTA))[0]; igual([n.tipo, n.fecha || '', n.cliente || ''], ['nota', '', ''], 'la nota creada');
+      igual([gdIn().value, gdTipos()[0]], ['', 'tarea*'], 'la barra no se vació o no volvió a Tarea');
+      // vacía, un toque fuera la pliega; con texto, no
+      gdFoco(); W.document.querySelector('#movil main').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await espera(30);
+      ok(!gdVe(), 'vacía, tocar fuera no plegó los tipos');
+      gdEscribe('a'); W.document.querySelector('#movil main').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await espera(30);
+      ok(gdVe(), 'con texto, tocar fuera plegó los tipos');
+      // un texto largo: una tarea, sin salirse
+      sinAviso(); const LARGO = 'Tarea GD1 ' + 'con un texto muy largo que no cabe en la barra '.repeat(8);
+      gdEscribe(LARGO);
+      ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'el texto largo saca la página de lado');
+      gdIntro(); await hasta(async () => (await tareaDe(LARGO.trim())).length && /Guardado/.test(avisoCara()), 15000, 'la tarea larga');
+      igual((await tareaDe(LARGO.trim()))[0].tipo, 'tarea', 'la tarea larga');
+      // en Notas, Nota viene elegida
+      await irMovil('#tareas/notas', '#movil .mv-nb[data-nb="t"] [data-nueva][data-nota]');
+      gdFoco(); igual(gdTipos(), ['tarea', 'nota*', 'sesion', 'reunion'], 'en Notas no viene Nota');
+      ok(!W.document.querySelector('#movil [data-a="nfecha"]'), 'en Notas, la barra con fecha');
+    });
+  });
+
+  prueba('GD2', 'Una sesión o una reunión desde la barra (D-580): con Sesión, Intro abre su hoja con el nombre y la fecha de la barra (el nombre, hasta 120); «Cancelar» deja la barra como estaba; sin cliente lo pide («Elige su cliente.»); con el de la barra, lo trae; al crearla, la barra se vacía; la crea el núcleo (citaNueva)', async () => {
+    await gdEnCara(async C => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      gdEscribe('Sesión GD2'); await gdFecha('2026-11-12');
+      gdTipo('sesion'); await espera(30); igual(gdIn().placeholder, 'Nueva sesión', 'el campo no dice «Nueva sesión»');
+      gdIntro(); let h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
+      igual([mvTxt(h.querySelector('h2')), h.querySelector('[data-ct="txt"]').value, mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), mvTxt(h.querySelector('.ex'))], ['Nueva sesión', 'Sesión GD2', 'Jue 12 nov', 'Elige su cliente'], 'lo que trae de la barra');
+      h.querySelector('[data-ct-a="no"]').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, '«Cancelar» sin cambios no la cerró'); await espera(60);
+      igual([gdIn().value, gdTipos()[2]], ['Sesión GD2', 'sesion*'], '«Cancelar» vació la barra');
+      gdIntro(); h = await hojaCara('[data-ct="txt"]', 'la hoja otra vez');
+      h.querySelector('[data-ct-a="si"]').click(); await espera(60);
+      igual(mvTxt(W.document.querySelector('#movil .hoja .resp-err')), 'Elige su cliente.', 'sin cliente');
+      W.document.querySelector(`#movil .hoja [data-ct-cli="${CLIENTE}"]`).click(); await espera(30);
+      C.corte.demora = 300; W.document.querySelector('#movil .hoja [data-ct-a="si"]').click(); await espera(60);
+      igual(gdCola('mesa-movil-ops4').map(o => o.campo), ['citaNueva'], 'su operación');
+      igual([gdIn().value, gdTipos()[0]], ['', 'tarea*'], 'al crearla la barra no se vació');
+      C.corte.demora = 0; await xfGuardado('crear la sesión');
+      const s = (await M._in.idbAll('tareas')).find(t => t.txt === 'Sesión GD2');
+      ok(s && s.tipo === 'sesion' && s.fecha === '2026-11-12' && s.sesion.clase === 'fotovideo' && (s.clientes || [s.cliente]).includes(CLIENTE), 'la sesión creada: ' + json(s && { fecha: s.fecha, clase: s.sesion.clase, clientes: s.clientes }));
+      // una reunión con el cliente de la barra y un nombre largo
+      sinAviso(); const LARGO = 'Reunión GD2 ' + 'x'.repeat(200);
+      gdEscribe(LARGO); await gdCliente(CLIENTE); gdTipo('reunion'); await espera(30);
+      gdIntro(); h = await hojaCara('[data-ct="txt"]', 'la hoja de la reunión');
+      igual([mvTxt(h.querySelector('h2')), mvTxt(h.querySelector('.ex')), h.querySelector('[data-ct="txt"]').value.length, mvTxt(h.querySelector('[data-ct-abre="fecha"] .v'))], ['Nueva reunión', NOMBRE, 120, 'Sin fecha'], 'la reunión con lo de la barra');
+      h.querySelector('[data-ct-a="si"]').click(); await xfGuardado('crear la reunión');
+      const r = (await M._in.idbAll('tareas')).find(t => t.tipo === 'sesion' && t.sesion.clase === 'reunion');
+      ok(r && r.txt === LARGO.slice(0, 120) && r.sesion.visible === false && (r.clientes || [r.cliente]).includes(CLIENTE), 'la reunión creada: ' + json(r && { txt: r.txt.length, visible: r.sesion.visible }));
+    });
+  });
+
+  // ---- /mesa-70 · lote 4 ----
 
 
   window.pasarBateria = pasar;

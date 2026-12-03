@@ -619,6 +619,7 @@
 #movil .tarea.nota .tt{font-weight:500}
 #movil .nueva .ib.puesta{color:var(--acc-ink)}
 #movil .nueva-meta{display:flex;flex-wrap:wrap;gap:8px;margin:8px var(--pad) 0}
+#movil .mv-nb[data-nb="t"] .nueva-meta{margin-bottom:6px}   /* lo de la tarea que se crea, aparte de los filtros de debajo */
 #movil .nueva-meta .chip{height:32px;font-size:13px}
 #movil .nueva-meta .chip svg{width:14px;height:14px}
 #movil .seg.mv-nb-tipos{margin:8px var(--pad) 0}
@@ -1796,7 +1797,7 @@
     h += `</div></div><div class="leyenda"><span><i class="f"></i>Foto</span><span><i class="c"></i>Carrusel</span><span><i class="r"></i>Reel</span><span><i class="co"></i>Collab</span><span><i class="h"></i>Historias</span></div>`;
     const l = deDia(sel);
     h += diaFila(v, sel) + (l.length ? `<div class="lista">${l.map(p => filaPost(v, p, ops)).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada ese día.</p>`);
-    if (NUEVA_D.de !== v.key) { nbVaciar('d'); NUEVA_D.de = v.key; }   // la barra de otro cliente no sigue escrita aquí
+    if (NUEVA_D.de !== v.client) { nbVaciar('d'); NUEVA_D.de = v.client; }   // la barra de otro cliente no sigue escrita aquí (otro mes del mismo, sí)
     return h + nuevaHTML({ k: 'd', def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: sel, cliente: v.client });   // crear ese día, de ese cliente (D-582)
   }
   function histMes(v, m) {
@@ -1944,11 +1945,12 @@
   // (hojaCita, citaNueva). Con fecha, una tarea lleva su campana: lo elegido (aviso: undefined o null, como las tareas; una lista, el suyo)
   // se guarda al crearla, con su operación (avisoCosa) detrás de la suya. tipo '': el de su sitio (Tarea; en Notas, Nota)
   const NUEVA = { txt: '', fecha: '', cliente: '', tipo: '', aviso: undefined, abierta: false };
-  const NUEVA_D = { txt: '', tipo: '', aviso: undefined, abierta: false, de: '' };   // de: el tablero de su día (otro cliente, otra barra)
+  const NUEVA_D = { txt: '', tipo: '', aviso: undefined, abierta: false, de: '' };   // de: el cliente de su día (otro cliente, otra barra)
   const NB_T = { tarea: 'Tarea', nota: 'Nota', sesion: 'Sesión', reunion: 'Reunión' }, NB_PH = { tarea: 'Nueva tarea', nota: 'Nueva nota', sesion: 'Nueva sesión', reunion: 'Nueva reunión' };
   const NB_DE = { tarea: 'la tarea', nota: 'la nota', sesion: 'la sesión', reunion: 'la reunión' };
+  const NB_PHD = { tarea: 'Tarea para el', sesion: 'Sesión el', reunion: 'Reunión el' }, diaMin = d => `${DS[dow(d)]} ${+d.slice(8, 10)}`;   // la del día: «Tarea para el mié 9»
   const nbDe = k => (k === 'd' ? NUEVA_D : NUEVA);
-  const nbVacia = st => !String(st.txt).trim() && !st.fecha && !st.cliente && !st.tipo && st.aviso == null;
+  const nbSinNada = st => !String(st.txt).trim() && !st.fecha && !st.cliente && st.aviso == null, nbVacia = st => nbSinNada(st) && !st.tipo;
   const nbVaciar = k => { const st = nbDe(k); st.txt = ''; st.tipo = ''; st.aviso = undefined; st.abierta = false; if (k !== 'd') { st.fecha = ''; st.cliente = ''; } const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (i) i.value = ''; };   // también su campo: si se pintó vacía, el dibujo es el mismo y dibujar() no lo rehace
   // lo que crea cada barra, leído de la que se ve (su día y su cliente, los que se pintaron)
   function nbCtx(k) {
@@ -1957,19 +1959,23 @@
   }
   // o: { k, def, tipos, dia, cliente } (dia y cliente, solo en la del día: fijos)
   function nuevaHTML(o) {
-    const st = nbDe(o.k), off = sinRed(), tipo = st.tipo || o.def, fijo = o.k === 'd', tipos = o.tipos || ['tarea', 'nota', 'sesion', 'reunion'];
+    const st = nbDe(o.k), fijo = o.k === 'd';
+    // la de Tareas en otra pestaña (Tareas ↔ Notas): vacía, vuelve al tipo de su sitio; con algo escrito, el tipo que se veía se queda
+    if (!fijo && st.en !== o.def) { if (nbSinNada(st)) st.tipo = ''; else if (!st.tipo && st.en) st.tipo = st.en; st.en = o.def; }
+    const off = sinRed(), tipo = st.tipo || o.def, tipos = o.tipos || ['tarea', 'nota', 'sesion', 'reunion'];
     const fecha = tipo === 'nota' ? '' : st.fecha;   // una nota no tiene fecha (la elegida se queda por si vuelve a Tarea)
     const ib = (a, i, que, puesta) => `<button type="button" class="ib${puesta ? ' puesta' : ''}" data-a="${a}" aria-label="${esc(que)}"${off ? ' disabled' : ''}>${ic(i)}</button>`;
     const seg = pl => `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear"${pl === null ? '' : ' data-nb-pl' + pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;
     // la del día, al final de su página: sus tipos, siempre a la vista encima del campo, y su campana, un botón en él: con el teclado abierto
     // (iOS deja a la vista el campo) o bajo las pestañas, nada suyo queda debajo del campo
-    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() ? nbCampana(st, true) : ''}</div></div>`;
+    const phd = fijo && /^\d{4}-\d\d-\d\d$/.test(o.dia) ? NB_PHD[tipo] + ' ' + diaMin(o.dia) : NB_PH[tipo];
+    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : esc(phd)}" aria-label="${esc(phd)}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() && !M.avisos.paso(o.dia) ? nbCampana(st, true) : ''}</div></div>`;
     let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
       + (tipo === 'nota' ? '' : ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha)) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente) + '</div>';
     h += seg(st.abierta || !nbVacia(st) ? '' : ' hidden');   // sus tipos salen al tocarla (data-nb-pl)
     const chips = [];
     if (fecha) chips.push(`<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(fecha)]) + ' ' + corto(fecha))}</button>`);
-    if (tipo === 'tarea' && fecha && hayAv()) chips.push(nbCampana(st));
+    if (tipo === 'tarea' && fecha && hayAv() && !M.avisos.paso(fecha)) chips.push(nbCampana(st));
     if (st.cliente) chips.push(`<button type="button" class="chip" data-a="ncliente">${av(st.cliente)}${esc(nombreCli(st.cliente))}</button>`);
     return h + (chips.length ? `<div class="nueva-meta">${chips.join('')}</div>` : '') + '</div>';
   }
@@ -2748,7 +2754,7 @@
       + (reu ? '' : `<span class="lbl">Tipo</span><div class="mv-cxch" role="group" aria-label="Tipo">${clases.map(c => `<button type="button" class="chip solo${ed.clase === c.k ? ' on' : ''}" data-ct-clase="${c.k}" aria-pressed="${ed.clase === c.k}">${esc(c.t)}</button>`).join('')}</div>`)
       + `<div class="grupo mv-cxg">${fila('fecha', 'Fecha', ed.fecha ? esc(cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha)) : 'Sin fecha')}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ct-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ct-dia="${hoy()}">Hoy</button>` })}</div>` : ''}`
       + (ed.fecha ? fila('hora', 'Hora', ed.hora ? `<span class="num">${esc(ed.hora)}</span>` : 'Sin hora') + (abre === 'hora' ? `<div class="mv-desp"><div class="ruedas"><span class="banda"></span>${ruedaHTML('h', HORAS, hh)}<b class="dos">:</b>${ruedaHTML('m', MINS, mm)}</div><button type="button" class="lnk" data-ct-sinhora style="margin:4px auto 0;display:flex">Sin hora</button></div>` : '') : '')
-      + (ed.fecha && avC ? `<button type="button" class="campo" data-ct-abre="aviso" aria-expanded="${abre === 'aviso'}"><span class="k">Aviso</span><span class="v dos">${avC.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avC.html(avFecha(), sinRed()) : ''}` : '')
+      + (ed.fecha && avC && !M.avisos.paso(avFecha()) ? `<button type="button" class="campo" data-ct-abre="aviso" aria-expanded="${abre === 'aviso'}"><span class="k">Aviso</span><span class="v dos">${avC.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avC.html(avFecha(), sinRed()) : ''}` : '')
       + (fijo ? '' : fila('cliente', 'Cliente', ed.cliente ? `${av(ed.cliente)}<span>${esc(nombreCli(ed.cliente))}</span>` : 'Elige') + (abre === 'cliente' ? `<div class="mv-desp estados">${(X().CL || []).map(cli).join('')}${esp.length ? `<span class="lbl">Esporádicos</span>${esp.map(x => cli({ id: x.id, name: x.txt })).join('')}` : ''}</div>` : ''))
       + `</div>${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-ct-a="no">Cancelar</button><button type="button" class="btn pri" data-ct-a="si">Crear</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: T, cambios: () => JSON.stringify(ed) !== e0 || !!(avC && avC.cambia()) });
@@ -2769,10 +2775,12 @@
       const a = q('[data-ct-a]'); if (!a) return;
       if (a.dataset.ctA === 'no') return pedirCerrar(h);
       if (!ed.cliente) { err = 'Elige su cliente.'; abre = 'cliente'; return repinta(); }
-      if (avC && ed.fecha) { avEdRuedas(avC.st, h); const m = avC.mal(); if (m) { abre = 'aviso'; avC.st.err = m; return repinta(); } }
+      const avVivo = avC && ed.fecha && !M.avisos.paso(avFecha());   // en lo que ya pasó no hay fila «Aviso», ni lo que tuviera mal
+      if (avVivo) { avEdRuedas(avC.st, h); const m = avC.mal(); if (m) { abre = 'aviso'; avC.st.err = m; return repinta(); } }
       const txt = ed.txt.replace(/\s*\n\s*/g, ' ').trim(), nombre = txt || (reu ? 'Reunión' : 'Sesión'), opC = nuevoOp();
-      const ops = [{ id: opC, campo: 'citaNueva', valor: { id, txt, clase: ed.clase, ...(ed.fecha ? { fecha: ed.fecha } : {}), ...(ed.fecha && ed.hora ? { hora: ed.hora } : {}), cliente: ed.cliente }, nombre }];
-      const avOp = avC && ed.fecha ? avC.op(nombre) : null; if (avOp) ops.push({ ...avOp, tras: opC });   // su aviso, detrás y atado a ella
+      const donde = pre.donde ? pre.donde(ed.fecha, ed.cliente) : '';   // desde la barra: dónde queda, si no se verá donde estás (D-580)
+      const ops = [{ id: opC, campo: 'citaNueva', valor: { id, txt, clase: ed.clase, ...(ed.fecha ? { fecha: ed.fecha } : {}), ...(ed.fecha && ed.hora ? { hora: ed.hora } : {}), cliente: ed.cliente }, nombre, ...(donde ? { okTexto: donde } : {}) }];
+      const avOp = avVivo ? avC.op(nombre) : null; if (avOp) ops.push({ ...avOp, tras: opC });   // su aviso, detrás y atado a ella
       cerrarHojas(true);
       if (pre.alCrear) pre.alCrear();
       guardar(ops);
@@ -3268,8 +3276,10 @@
       for (let i = l.length - 1; i >= 0; i--) if (l[i].id !== ENVUELO && mismoCampo(l[i], op)) l.splice(i, 1);
       nuevas.push(op);
     }
-    if (nuevas.length) opsGuardar([...l, ...nuevas]);
-    return nuevas.map(x => x.id);
+    // una atada (tras) cuya operación no quedó apuntada (era repetida de otra que se guarda) no entra sola: sería el aviso de algo que no existe
+    const van = nuevas.filter(x => !x.tras || nuevas.some(y => y.id === x.tras) || l.some(y => y.id === x.tras));
+    if (van.length) opsGuardar([...l, ...van]);
+    return van.map(x => x.id);
   }
   // guardar: apunta y aplica lo nuevo con la Mesa cogida un momento. Lo que llega mientras se guarda se aplica en la misma vuelta
   // (o en la siguiente): nunca se descarta. true si sus operaciones se aplicaron
@@ -3296,9 +3306,9 @@
     const prim = opsLeer().find(x => (o.solo ? o.solo.includes(x.id) : x.estado === 'nueva'));
     const prog = { paso: n => alPaso(n), h: null, que: prim ? esc(`«${opQue(prim).toLowerCase()}»${prim.nombre ? ' de ' + prim.nombre : ''}`) : '' };
     const toca = x => (o.solo ? o.solo.includes(x.id) : x.estado === 'nueva');
-    const res = { ok: 0, dejados: 0, quedan: 0, por: {}, fallos: [], avisos: [] }, hechos = new Set(), caido = new Map();   // caido: la que no entró (su motivo, o 'fuera')
+    const res = { ok: 0, dejados: 0, quedan: 0, por: {}, fallos: [], avisos: [], donde: [] }, hechos = new Set(), caido = new Map();   // caido: la que no entró (su motivo, o 'fuera')
     const campoDe = op => [op.key, op.slot, op.campo, op.campo === 'capTexto' ? (op.valor || {}).k : op.campo === 'subtarea' ? (op.valor || {}).sid + ':' + (op.valor || {}).accion : op.campo === 'sesMaterial' ? (op.valor || {}).ap + ':' + (op.valor || {}).m : op.campo === 'sesTexto' ? (op.valor || {}).ap : op.campo === 'sesPregunta' ? (op.valor || {}).ap + ':' + (op.valor || {}).q : op.campo === 'campEnt' ? (op.valor || {}).ent : cmpClave(op)].join('|');
-    const queda = (ids, motivo) => { if (!ids.length) return; opsMarcar(ids, 'quedo'); res.quedan += ids.length; res.por[motivo] = (res.por[motivo] || 0) + ids.length; };
+    const queda = (ids, motivo) => { if (!ids.length) return; opsMarcar(ids, 'quedo'); const l = opsLeer(), n = ids.filter(id => { const x = l.find(y => y.id === id); return !x || !opHijo(x, l); }).length; res.quedan += n; res.por[motivo] = (res.por[motivo] || 0) + n; };   // una atada cuenta con la suya (D-581)
     const motivoDe = e => (e === 'sin turno' ? 'turno' : e === 'sin decidir' ? 'decidir' : 'fallo');
     let s = null;
     try {
@@ -3325,7 +3335,7 @@
             r = a === 'mio' ? await MV().aplicar({ ...op, forzar: true }) : a === 'mesa' ? { ok: true, dejado: true } : { error: 'sin decidir' };
           }
           ENVUELO = null;
-          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) res.dejados++; else { res.ok++; hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
+          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) res.dejados++; else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
           else if (r && pasajero(r.error)) {
             queda([op.id], motivoDe(r.error)); caido.set(op.id, motivoDe(r.error));
             if (r.error === 'sin turno') { queda(opsLeer().filter(x => toca(x) && x.estado === 'nueva' && !hechos.has(x.id)).map(x => x.id), 'turno'); break vuelta; }
@@ -3353,7 +3363,7 @@
     else if (res.quedan) { const n = plural(res.quedan, 'cambio espera', 'cambios esperan'); aviso(res.por.turno ? `La Mesa se soltó a mitad: ${n} en «sin subir».` : res.por.fallo ? `No se pudo guardar en este iPhone: ${n} en «sin subir».` : `Sin decidir: ${n} en «sin subir».`, { error: true, ms: 8000 }); }
     else if (s && s.error === 'sin_conexion') aviso('Guardado en este iPhone; sube en cuanto vuelva la red.', { ms: 8000 });
     else if (s && s.error) aviso('Guardado en este iPhone; aún no ha subido: lo intenta otra vez solo.', { ms: 8000 });
-    else if (res.ok) { aviso(res.avisos.length ? res.avisos[0] : 'Guardado.', { ok: true, ms: res.avisos.length ? 8000 : 4200 }); }
+    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisos.length ? res.avisos[0] : donde, { ok: true, ms: res.avisos.length ? 8000 : 4200 }); }   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
     else if (res.dejados) aviso('Se queda lo de la Mesa.', { ms: 4200 });
     await releerTodo();
   }
@@ -3656,14 +3666,25 @@
     if (await guardar(opTarea(x, true), { estricto: true })) aviso('Tarea hecha.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(opTarea(x, false)) });
   };
   // crear desde una barra (D-580 a D-582). Una sesión o una reunión: su hoja con lo de la barra; la barra se vacía al crearla
+  // lo que no se verá donde estás (desde el día de un cliente, una nota desde Tareas o al revés, una sesión desde Notas, o fuera del filtro de
+  // un cliente): su aviso al guardarla dice dónde está (D-580, D-582)
+  function nbDonde(x, tipo, fecha, cliente) {
+    if (x.fijo) return fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.';
+    const en = tipo === 'nota' ? 'nota' : 'tarea';
+    if (en !== x.def) return en === 'nota' ? 'Guardado en Notas.' : 'Guardado en Tareas.';
+    if (FILTRO_T && cliente !== FILTRO_T) return `Guardado: no sale con el filtro de ${nombreCli(FILTRO_T)}.`;
+    return '';
+  }
   async function crearTarea(k) {
     const st = nbDe(k), x = nbCtx(k), tipo = st.tipo || x.def, fecha = x.fijo ? x.dia : st.fecha, cliente = x.fijo ? x.cliente : st.cliente;
-    if (tipo === 'sesion' || tipo === 'reunion') return hojaCita(tipo === 'reunion', cliente || (x.fijo ? '' : FILTRO_T || ''), x.fijo, { txt: st.txt.replace(/\s*\n\s*/g, ' ').trim(), fecha, alCrear: () => nbVaciar(k) });
+    if (tipo === 'sesion' || tipo === 'reunion') return hojaCita(tipo === 'reunion', cliente || (x.fijo ? '' : FILTRO_T || ''), x.fijo, { txt: st.txt.replace(/\s*\n\s*/g, ' ').trim(), fecha, alCrear: () => nbVaciar(k), donde: (f, c) => nbDonde(x, tipo, f, c) });
     const txt = st.txt.trim(); if (!txt) { const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (i) i.focus(); return; }
     const id = M.personal.nuevoId(tipo), opT = nuevoOp();
-    const ops = [{ id: opT, campo: 'tareaNueva', valor: { id, txt, tipo, ...(tipo === 'tarea' && fecha ? { fecha } : {}), ...(cliente ? { cliente } : {}) }, nombre: txt }];
-    // su aviso, detrás de la tarea (la cola las aplica en orden) y atado a ella: si la tarea no entra, él tampoco (tras)
-    if (tipo === 'tarea' && fecha && Array.isArray(st.aviso)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando: st.aviso }, visto: { cuando: null }, nombre: txt, tras: opT });
+    const donde = nbDonde(x, tipo, fecha, cliente);
+    const ops = [{ id: opT, campo: 'tareaNueva', valor: { id, txt, tipo, ...(tipo === 'tarea' && fecha ? { fecha } : {}), ...(cliente ? { cliente } : {}) }, nombre: txt, ...(donde ? { okTexto: donde } : {}) }];
+    // su aviso, detrás de la tarea (la cola las aplica en orden) y atado a ella: si la tarea no entra, él tampoco (tras); en lo que ya pasó,
+    // nada (no llegaría: su campana ni se ve)
+    if (tipo === 'tarea' && fecha && Array.isArray(st.aviso) && !M.avisos.paso(fecha)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando: st.aviso }, visto: { cuando: null }, nombre: txt, tras: opT });
     const g = guardar(ops);   // ya apuntada: la barra se vacía al momento y se guarda de fondo
     nbVaciar(k); pintar();
     await g;
@@ -3674,26 +3695,50 @@
   // elegir un tipo no baja el teclado: en Safari del iPhone lo que quita el foco es el mousedown que sigue al toque (pointerdown no lo frena)
   const nbSinBlur = e => { const t = e.target; if (t.closest && t.closest('[data-ntipo]') && D.activeElement && D.activeElement.matches && D.activeElement.matches('[data-nueva]')) e.preventDefault(); };
   raiz.addEventListener('mousedown', nbSinBlur);
+  // vacía, tocar fuera pliega sus tipos, pero después del toque (su clic, o un momento si no lo hay, como al deslizar): plegarlos en el
+  // pointerdown subía lo de debajo y el clic caía en otra cosa
+  let nbPlT = 0;
+  const nbPlegar = () => {
+    if (!nbPlT) return; clearTimeout(nbPlT); nbPlT = 0; window.removeEventListener('click', nbPlegar);   // solo la de Tareas: la del día no se pliega (sus tipos siempre se ven) ni cambia de tipo
+    for (const k of ['t']) { const st = nbDe(k); if (!st.abierta || !nbSinNada(st)) continue; st.abierta = false; const t0 = st.tipo, nb = raiz.querySelector(`.mv-nb[data-nb="${k}"]`); st.tipo = ''; if (t0 && nb && !nbRetocar(nb)) pintarSiQuieto(); raiz.querySelectorAll(`.mv-nb[data-nb="${k}"] [data-nb-pl]`).forEach(x => { x.hidden = true; }); }   // y vuelve a su tipo
+  };
   raiz.addEventListener('pointerdown', e => {
     nbSinBlur(e); const t = e.target;
-    if (!t.closest || t.closest('.mv-nb') || capas.contains(t)) return;
-    for (const k of ['t', 'd']) { const st = nbDe(k); if (!st.abierta || !nbVacia(st)) continue; st.abierta = false; raiz.querySelectorAll(`.mv-nb[data-nb="${k}"] [data-nb-pl]`).forEach(x => { x.hidden = true; }); }
+    if (t.closest && t.closest('.mv-nb') && nbPlT) { clearTimeout(nbPlT); nbPlT = 0; window.removeEventListener('click', nbPlegar); return; }   // tocar la barra antes de que se pliegue: no se pliega
+    if (!t.closest || t.closest('.mv-nb') || capas.contains(t) || nbPlT) return;
+    nbPlT = setTimeout(nbPlegar, 800); window.addEventListener('click', nbPlegar);
   });
   // elegir un tipo retoca la barra en su sitio, con el mismo campo: rehacerla (pintar) cambiaba el campo enfocado y en Safari se cerraba el
   // teclado y se perdía lo escrito sin su input
+  function nbRetocar(nb) {   // la barra con lo que dice su estado, sin tocar su campo; false si no se puede (entonces, pintar)
+    const k = nb.dataset.nb, x = nbCtx(k), i = nb.querySelector('[data-nueva]');
+    const tpl = D.createElement('template'); tpl.innerHTML = nuevaHTML(k === 'd' ? { k, def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: x.dia, cliente: x.cliente } : { k, def: x.def });
+    const nv = tpl.content.firstElementChild, ni = nv.querySelector('[data-nueva]'), oc = i && i.parentNode, nc = ni && ni.parentNode;
+    if (!i || !ni || !oc.classList.contains('nueva')) return false;
+    for (const a of ['placeholder', 'aria-label']) i.setAttribute(a, ni.getAttribute(a));
+    i.toggleAttribute('data-nota', ni.hasAttribute('data-nota'));
+    // el campo, su caja y los botones de tipo no se mueven (sacar del documento, aunque sea un momento, lo que tiene el foco lo desenfoca y
+    // VoiceOver pierde su cursor): cambia lo que tienen alrededor, y los tipos, en su sitio. quedan: lo nuevo → lo de antes que se queda
+    const rodear = (viejo, nuevo, quedan) => {
+      const sigue = new Set(quedan.values()); [...viejo.childNodes].forEach(n => { if (!sigue.has(n)) n.remove(); });
+      const orden = [...nuevo.childNodes].filter(n => quedan.has(n)).map(n => quedan.get(n)); let j = 0;
+      for (const n of [...nuevo.childNodes]) { if (quedan.has(n)) { j++; continue; } viejo.insertBefore(n, orden[j] || null); }
+    };
+    const sv = [...nb.children].find(n => n.matches('.seg.mv-nb-tipos')), sn = [...nv.children].find(n => n.matches('.seg.mv-nb-tipos')), q = new Map([[nc, oc]]);
+    if (sv && sn && sv.children.length === sn.children.length && [...sv.children].every((b0, j) => b0.dataset.ntipo === sn.children[j].dataset.ntipo)) {
+      sv.hidden = sn.hidden; [...sn.children].forEach((b1, j) => { const b0 = sv.children[j]; b0.className = b1.className; b0.setAttribute('aria-checked', b1.getAttribute('aria-checked')); b0.disabled = b1.disabled; });
+      q.set(sn, sv);
+    }
+    rodear(oc, nc, new Map([[ni, i]])); rodear(nb, nv, q);
+    ULT = '';   // lo dibujado ya no es lo de antes: el próximo pintar() la rehace entera
+    return true;
+  }
   C.ntipo = b => {
     const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), x = nbCtx(k), i = nb.querySelector('[data-nueva]');
     if (i) st.txt = i.value;
-    const t = b.dataset.ntipo; st.tipo = t === x.def && !st.tipo ? '' : t; st.abierta = true;
-    const tpl = D.createElement('template'); tpl.innerHTML = nuevaHTML(k === 'd' ? { k, def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: x.dia, cliente: x.cliente } : { k, def: x.def });
-    const nv = tpl.content.firstElementChild, ni = nv.querySelector('[data-nueva]'), oc = i && i.parentNode, nc = ni && ni.parentNode;
-    if (!i || !ni || !oc.classList.contains('nueva')) return pintar();
-    for (const a of ['placeholder', 'aria-label']) i.setAttribute(a, ni.getAttribute(a));
-    i.toggleAttribute('data-nota', ni.hasAttribute('data-nota'));
-    // el campo y su caja no se mueven (sacarlos del documento, aunque sea un momento, los desenfoca): cambia lo que tienen alrededor
-    const rodear = (viejo, fijo, nuevo, suyo) => { [...viejo.childNodes].forEach(n => { if (n !== fijo) n.remove(); }); let antes = true; for (const n of [...nuevo.childNodes]) { if (n === suyo) { antes = false; continue; } if (antes) viejo.insertBefore(n, fijo); else viejo.appendChild(n); } };
-    rodear(oc, i, nc, ni); rodear(nb, oc, nv, nc);
-    ULT = '';   // lo dibujado ya no es lo de antes: el próximo pintar() la rehace entera
+    const t = b.dataset.ntipo, enBoton = D.activeElement === b; st.tipo = t === x.def ? '' : t; st.abierta = true;
+    if (!nbRetocar(nb)) return pintar();
+    if (enBoton) { const b2 = nb.querySelector(`[data-ntipo="${t}"]`); if (b2) b2.focus({ preventScroll: true }); }   // el botón tocado ya no está: el foco, al nuevo (VoiceOver)
   };
   // la campana (D-581): la hoja de la fila «Aviso», que aquí devuelve lo elegido sin escribir (la tarea aún no existe)
   C.naviso = b => {
@@ -3702,8 +3747,9 @@
   };
   C.nfecha = () => {
     let mes = (NUEVA.fecha || hoy()).slice(0, 7), sel = NUEVA.fecha || '';
-    const pinta = () => `<h2>Fecha de la tarea</h2>${calendarioHTML(sel, mes, null, { pie: `<button type="button" class="lnk" data-a2="sin"${sel ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-a2="hoy">Hoy</button>` })}<div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`;
-    const h = hoja(pinta(), { etiqueta: 'Fecha de la tarea' });
+    const de = NB_DE[NUEVA.tipo || nbCtx('t').def] || 'la tarea';
+    const pinta = () => `<h2>Fecha de ${de}</h2>${calendarioHTML(sel, mes, null, { pie: `<button type="button" class="lnk" data-a2="sin"${sel ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-a2="hoy">Hoy</button>` })}<div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`;
+    const h = hoja(pinta(), { etiqueta: 'Fecha de ' + de });
     h.addEventListener('click', e => { if (!h.isConnected) return;
       const d = e.target.closest('[data-dia]'), c = e.target.closest('[data-cal]'), b = e.target.closest('[data-a2]');
       if (d && !d.disabled) { NUEVA.fecha = d.dataset.dia; cerrarHojas(); return pintar(); }
@@ -3714,8 +3760,8 @@
     });
   };
   C.ncliente = () => {
-    const l = (X().CL || []);
-    const h = hoja(`<h2>Cliente de la tarea</h2><div class="estados"><button type="button" class="estado-op${NUEVA.cliente ? '' : ' on'}" data-c=""${NUEVA.cliente ? '' : ' aria-current="true"'}><span style="flex:1">Sin cliente</span>${NUEVA.cliente ? '' : `<span class="ck">${ic('check', 2.25)}</span>`}</button>${l.map(c => `<button type="button" class="estado-op${NUEVA.cliente === c.id ? ' on' : ''}" data-c="${esc(c.id)}"${NUEVA.cliente === c.id ? ' aria-current="true"' : ''}>${av(c.id)}<span style="flex:1">${esc(c.name)}</span>${NUEVA.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`).join('')}</div><div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`, { etiqueta: 'Cliente de la tarea' });
+    const l = (X().CL || []), de = NB_DE[NUEVA.tipo || nbCtx('t').def] || 'la tarea';
+    const h = hoja(`<h2>Cliente de ${esc(de)}</h2><div class="estados"><button type="button" class="estado-op${NUEVA.cliente ? '' : ' on'}" data-c=""${NUEVA.cliente ? '' : ' aria-current="true"'}><span style="flex:1">Sin cliente</span>${NUEVA.cliente ? '' : `<span class="ck">${ic('check', 2.25)}</span>`}</button>${l.map(c => `<button type="button" class="estado-op${NUEVA.cliente === c.id ? ' on' : ''}" data-c="${esc(c.id)}"${NUEVA.cliente === c.id ? ' aria-current="true"' : ''}>${av(c.id)}<span style="flex:1">${esc(c.name)}</span>${NUEVA.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`).join('')}</div><div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`, { etiqueta: 'Cliente de ' + de });
     h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-c]'); if (b) { NUEVA.cliente = b.dataset.c; cerrarHojas(); pintar(); } else if (e.target.closest('[data-a2]')) cerrarHojas(); });
   };
 

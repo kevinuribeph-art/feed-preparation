@@ -21508,7 +21508,8 @@
         intro(); intro();
         await hasta(async () => (await tareaDe(TXT)).length && !M.nube.conTurno() && /Guardado/.test(avisoCara()), 15000, 'la tarea nueva');
         igual((await tareaDe(TXT)).length, 1, 'la tarea se creó dos veces');
-        sinAviso(); escribe(NOTA); clicCara('#movil [data-ntipo="nota"]'); W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));   // la nota: su tipo en la barra (D-580; antes, su botón)
+        sinAviso(); escribe(NOTA); W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.FocusEvent('focusin', { bubbles: true }));
+        { const b = W.document.querySelector('#movil [data-ntipo="nota"]'); ok(b && !b.closest('[hidden]') && b.getClientRects().length, 'al tocar la barra no se ve «Nota»'); b.click(); } W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));   // la nota: su tipo en la barra (D-580; antes, su botón)
         await hasta(async () => (await tareaDe(NOTA)).some(t => t.tipo === 'nota') && /Guardado/.test(avisoCara()), 15000, 'la nota');
         const id = (await tareaDe(TXT))[0].id;
         await hasta(() => W.document.querySelector(`#movil [data-a="hecha"][data-id="${id}"]`), 4000, 'la casilla de la tarea');
@@ -31152,7 +31153,8 @@
           // Tareas: a meeting, choosing its client
           sinAviso(); await irMovil('#tareas', '#movil [data-nueva]');   // desde la barra, eligiendo Reunión (D-580; antes, «+ Nuevo»)
           ok(!W.document.querySelector('#movil [data-a="tnuevo"]'), 'sigue «+ Nuevo» en Tareas');
-          xfEscribe(W.document.querySelector('#movil [data-nueva]'), 'Reunión XF13'); clicCara('#movil [data-ntipo="reunion"]');
+          xfEscribe(W.document.querySelector('#movil [data-nueva]'), 'Reunión XF13'); W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.FocusEvent('focusin', { bubbles: true }));
+          { const b = W.document.querySelector('#movil [data-ntipo="reunion"]'); ok(b && !b.closest('[hidden]') && b.getClientRects().length, 'al tocar la barra no se ve «Reunión»'); b.click(); }
           W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
           h = await hojaCara('[data-ct="txt"]', 'la hoja de la reunión'); igual(h.querySelector('[data-ct="txt"]').value, 'Reunión XF13', 'el nombre de la barra');
           h.querySelector('[data-ct-a="si"]').click(); await espera(60);
@@ -38743,19 +38745,42 @@
       igual(W.document.activeElement, gdIn(), 'elegir un tipo quitó el teclado del campo');
       igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir un tipo escribió');
       gdIntro(); await hasta(async () => (await tareaDe(NOTA)).length && /Guardado/.test(avisoCara()), 15000, 'la nota');
+      ok(/Guardado en Notas\./.test(avisoCara()), 'una nota creada en Tareas no dice dónde está: ' + avisoCara());
       const n = (await tareaDe(NOTA))[0]; igual([n.tipo, n.fecha || '', n.cliente || ''], ['nota', '', ''], 'la nota creada');
       igual([gdIn().value, gdTipos()[0]], ['', 'tarea*'], 'la barra no se vació o no volvió a Tarea');
-      // vacía, un toque fuera la pliega; con texto, no
-      gdFoco(); W.document.querySelector('#movil main').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await espera(30);
+      // vacía, un toque fuera la pliega, después del toque (si no, lo de debajo sube y el clic cae en otra cosa); con texto, no
+      const fuera = () => W.document.querySelector('#movil main'), pd = () => fuera().dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true }));
+      gdFoco(); pd(); await espera(30);
+      ok(gdVe(), 'los tipos se pliegan en el pointerdown: lo de debajo sube antes del clic');
+      fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
       ok(!gdVe(), 'vacía, tocar fuera no plegó los tipos');
-      gdEscribe('a'); W.document.querySelector('#movil main').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await espera(30);
+      gdFoco(); pd(); await espera(950); ok(!gdVe(), 'sin clic (al deslizar), no se plegaron');
+      gdFoco(); pd(); gdNb().querySelector('[data-ntipo="sesion"]').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); gdTipo('sesion'); await espera(950);
+      igual([gdVe(), gdTipos()[2]], [true, 'sesion*'], 'tocar la barra tras deslizar: se plegó o volvió a Tarea'); gdTipo('tarea'); await espera(30);
+      gdFoco(); gdEscribe('a'); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
       ok(gdVe(), 'con texto, tocar fuera plegó los tipos');
+      // elegir el tipo de su sitio no lo deja «elegido»: vacía, se pliega; y con otro elegido, al plegarse vuelve al de su sitio
+      gdEscribe(''); gdTipo('nota'); gdTipo('tarea'); await espera(30); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
+      ok(!gdVe(), 'tras elegir Nota y Tarea, vacía, no se plegó');
+      gdFoco(); gdTipo('sesion'); await espera(30); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
+      ok(!gdVe(), 'vacía con Sesión, no se plegó'); gdFoco(); igual([gdTipos()[0], gdIn().placeholder], ['tarea*', 'Nueva tarea'], 'al plegarse no volvió a Tarea');
+      // con VoiceOver (sin teclado), el foco sigue en el tipo elegido
+      { const tb = gdNb().querySelector('[data-ntipo="reunion"]'), tt = gdNb().querySelector('[data-ntipo="tarea"]'); tb.focus(); tb.click(); await espera(30);
+        ok(gdNb().querySelector('[data-ntipo="reunion"]') === tb && gdNb().querySelector('[data-ntipo="tarea"]') === tt && tb.isConnected, 'elegir el tipo cambió sus botones (VoiceOver pierde su cursor)');
+        igual([W.document.activeElement && W.document.activeElement.dataset.ntipo, tb.getAttribute('aria-checked'), tt.getAttribute('aria-checked')], ['reunion', 'true', 'false'], 'el foco o lo elegido, tras elegir el tipo'); gdTipo('tarea'); await espera(30); }
       // un texto largo: una tarea, sin salirse
       sinAviso(); const LARGO = 'Tarea GD1 ' + 'con un texto muy largo que no cabe en la barra '.repeat(8);
       gdEscribe(LARGO);
       ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'el texto largo saca la página de lado');
       gdIntro(); await hasta(async () => (await tareaDe(LARGO.trim())).length && /Guardado/.test(avisoCara()), 15000, 'la tarea larga');
       igual((await tareaDe(LARGO.trim()))[0].tipo, 'tarea', 'la tarea larga');
+      // con algo escrito, cambiar de pestaña no cambia el tipo que se ve; vacía, vuelve al de su sitio
+      gdEscribe('Texto GD1');
+      await irMovil('#tareas/notas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60);
+      gdFoco(); igual([gdTipos()[0], gdIn().value, gdIn().hasAttribute('data-nota')], ['tarea*', 'Texto GD1', false], 'con texto, en Notas cambió a Nota');
+      gdEscribe(''); gdTipo('sesion'); await espera(30);
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]:not([data-nota])'); await espera(60);
+      gdFoco(); igual(gdTipos()[0], 'tarea*', 'vacía, el tipo elegido siguió en otra pestaña');
       // en Notas, Nota viene elegida
       await irMovil('#tareas/notas', '#movil .mv-nb[data-nb="t"] [data-nueva][data-nota]');
       gdFoco(); igual(gdTipos(), ['tarea', 'nota*', 'sesion', 'reunion'], 'en Notas no viene Nota');
@@ -38768,6 +38793,8 @@
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
       gdEscribe('Sesión GD2'); await gdFecha('2026-11-12');
       gdTipo('sesion'); await espera(30); igual(gdIn().placeholder, 'Nueva sesión', 'el campo no dice «Nueva sesión»');
+      clicCara('#movil .mv-nb[data-nb="t"] [data-a="nfecha"]'); { const hf = await hojaCara('[data-dia="2026-11-12"]', 'la hoja de la fecha de la sesión'); igual(mvTxt(hf.querySelector('h2')), 'Fecha de la sesión', 'la hoja de la fecha'); }
+      clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(80);
       gdIntro(); let h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
       igual([mvTxt(h.querySelector('h2')), h.querySelector('[data-ct="txt"]').value, mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), mvTxt(h.querySelector('.ex'))], ['Nueva sesión', 'Sesión GD2', 'Jue 12 nov', 'Elige su cliente'], 'lo que trae de la barra');
       h.querySelector('[data-ct-a="no"]').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, '«Cancelar» sin cambios no la cerró'); await espera(60);
@@ -38798,6 +38825,8 @@
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
       const TXT = 'Tarea GD3 con aviso'; gdEscribe(TXT);
       ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'sin fecha hay campana');
+      await gdFecha('2026-11-04'); ok(/4 nov/.test(mvTxt(gdNb().querySelector('.nueva-meta [data-a="nfecha"]'))), 'no se pudo poner una fecha pasada');
+      ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'con una fecha pasada hay campana (su aviso no llegaría)');
       await gdFecha('2026-11-12');
       let b = W.document.querySelector('#movil [data-a="naviso"]'); ok(b, 'con fecha no sale la campana');
       igual([mvTxt(b), b.classList.contains('mv-nb-avno'), W.getComputedStyle(b).color, b.getAttribute('aria-label')], ['Sin aviso', true, gdCol('--mute'), 'Aviso: Como las tareas\u00a0· apagado'], 'la campana sin elegir');
@@ -38819,7 +38848,7 @@
       igual(t.map(o => o.campo), ['tareaNueva'], 'la operación de la tarea');
       const id = t[0].valor.id;
       igual(a.map(o => [o.campo, o.slot, o.valor, o.tras]), [['avisoCosa', 'tar|' + id, { cuando: ['1h', '1d'] }, t[0].id]], 'su aviso, atado a ella');
-      ok(t[0].at <= a[0].at, 'el aviso va antes que la tarea');
+      ok(t[0].at <= a[0].at, 'la tarea no va antes que su aviso');
       igual([gdIn().value, !!W.document.querySelector('#movil [data-a="naviso"]')], ['', false], 'la barra no se vació');
       C.corte.demora = 0; await yeGuardado('«Guardado»'); M._in.movil.aplicar = ap0;
       igual(aplica, ['tareaNueva', 'avisoCosa'], 'el orden en que se aplican');
@@ -38860,6 +38889,25 @@
       h.querySelector('[data-sub]').click();
       await hasta(() => !M.movil._ST.guardando && !W.localStorage.getItem('mesa-movil-ops') && !W.localStorage.getItem('mesa-movil-ops6'), 15000, 'la cola con la mala');
       igual(M.avisos.propio('tar|tk_malo1'), null, 'se aplicó el aviso de una tarea que no entró');
+      // la tarea no llega por un fallo pasajero: su aviso espera con ella sin aplicarse, y el aviso cuenta uno
+      sinAviso(); const ap0 = M._in.movil.aplicar, vistos = [];
+      M._in.movil.aplicar = op => { vistos.push(op.campo); return op.campo === 'tareaNueva' ? Promise.resolve({ error: 'sin turno' }) : ap0(op); };   // el aviso, aún sin tocar, cae en el «queda» del final
+      try {
+        gdEscribe('Tarea GD4 pasajera'); await gdFecha('2026-11-12'); await gdCampana(); gdIntro();
+        await hasta(() => !M.movil._ST.guardando && gdCola('mesa-movil-ops').length && /espera/.test(avisoCara()), 15000, 'la tarea pasajera');
+      } finally { M._in.movil.aplicar = ap0; }
+      igual(vistos, ['tareaNueva'], 'el aviso se aplicó sin su tarea');
+      igual([gdCola('mesa-movil-ops').map(o => o.estado), gdCola('mesa-movil-ops6').map(o => o.estado)], [['quedo'], ['quedo']], 'no esperan los dos');
+      ok(/\b1 cambio espera/.test(avisoCara()), 'el aviso cuenta el aviso aparte: ' + avisoCara());
+      clicCara('#movil [data-a="sinsubir"]'); h = await hojaCara('[data-des]', 'la hoja con la pasajera'); h.querySelector('[data-des]').click(); await espera(80);
+      igual([W.localStorage.getItem('mesa-movil-ops'), W.localStorage.getItem('mesa-movil-ops6')], [null, null], '«Descartar» de la pasajera dejó algo');
+      // la misma tarea mientras otra igual se guarda no entra, y su aviso tampoco: sería el aviso de algo que no existe
+      sinAviso(); C.corte.red = false;
+      W.localStorage.setItem('mesa-movil-ops', JSON.stringify([{ id: 'opgd4t2', campo: 'tareaNueva', valor: { id: 'tkgd4dos01', txt: 'Tarea GD4 repetida', tipo: 'tarea', fecha: '2026-11-12' }, nombre: 'Tarea GD4 repetida', at: Date.now(), estado: 'nueva' }]));
+      gdEscribe('Tarea GD4 repetida'); await gdFecha('2026-11-12'); await gdCampana(); gdIntro();
+      await hasta(() => !M.movil._ST.guardando, 15000, 'la repetida');
+      igual([gdCola('mesa-movil-ops').map(o => o.id), gdCola('mesa-movil-ops6').length], [['opgd4t2'], 0], 'la repetida o su aviso entraron en la cola');
+      W.localStorage.removeItem('mesa-movil-ops'); C.corte.red = true;
     });
   });
 
@@ -38871,6 +38919,7 @@
       const filas = () => [...W.document.querySelectorAll('#movil .hoja .grupo [data-ct-abre]')].map(x => x.dataset.ctAbre);
       igual(filas(), ['fecha', 'cliente'], 'sin fecha, sus filas');
       const dia = async d => { W.document.querySelector('#movil .hoja [data-ct-abre="fecha"]').click(); await espera(40); W.document.querySelector(`#movil .hoja [data-dia="${d}"]`).click(); await espera(40); };
+      const dia2 = async d => { sinAviso(); gdEscribe('Sesión GD5 pasada'); gdTipo('sesion'); await espera(30); gdIntro(); await hojaCara('[data-ct="txt"]', 'la hoja de la sesión pasada'); await dia(d); };
       await dia('2026-11-12');
       igual(filas(), ['fecha', 'hora', 'aviso', 'cliente'], 'con fecha, el aviso bajo la hora');
       const av = () => mvTxt(W.document.querySelector('#movil .hoja [data-ct-abre="aviso"] .v'));
@@ -38899,6 +38948,10 @@
       gdIntro(); await hojaCara('[data-ct-abre="aviso"]', 'la hoja de la reunión');
       igual(av(), 'Apagado Como las reuniones', 'el aviso de una reunión');
       W.document.querySelector('#movil .hoja [data-ct-a="no"]').click(); await espera(60);
+      // en lo que ya pasó, sin fila «Aviso» (su aviso no llegaría)
+      await dia2('2026-11-04');
+      igual(filas(), ['fecha', 'hora', 'cliente'], 'en una fecha pasada, la fila «Aviso»');
+      W.document.querySelector('#movil .hoja [data-ct-a="no"]').click(); await espera(60);
     });
   });
 
@@ -38911,12 +38964,17 @@
       // al final de su página: nada suyo debajo del campo (con el teclado abierto, iOS deja a la vista el campo)
       igual([gdVe('d'), [...nb.children].map(x => x.className), !!nb.querySelector('.nueva [data-a="naviso"]')], [true, ['seg mv-nb-tipos', 'nueva'], true], 'sus tipos encima del campo y su campana en él');
       igual(gdTipos('d'), ['tarea*', 'sesion', 'reunion'], 'sus tipos');
+      igual([gdIn('d').placeholder, gdIn('d').getAttribute('aria-label')], ['Tarea para el jue 12', 'Tarea para el jue 12'], 'el campo del día no dice su día');
       const cb = nb.querySelector('[data-a="naviso"]'); igual([cb.getAttribute('aria-label'), cb.classList.contains('puesta')], ['Aviso: Como las tareas\u00a0· apagado', false], 'su campana');
       await gdCampana('d'); ok(gdNb('d').querySelector('[data-a="naviso"]').classList.contains('puesta'), 'con su propio aviso, la campana no se marca');
-      gdTipo('sesion', 'd'); await espera(30); ok(!gdNb('d').querySelector('[data-a="naviso"]'), 'una sesión con campana'); gdTipo('tarea', 'd'); await espera(30);
-      ok(parseFloat(W.getComputedStyle(gdIn('d')).fontSize) >= 16 && [...nb.querySelectorAll('[data-ntipo]')].every(b => diana(b).h >= 43.5), 'el campo de menos de 16 px o un tipo de menos de 44');
+      gdTipo('sesion', 'd'); await espera(30); ok(!gdNb('d').querySelector('[data-a="naviso"]'), 'una sesión con campana');
+      igual(gdIn('d').placeholder, 'Sesión el jue 12', 'el campo de una sesión del día');
+      { const m = W.document.querySelector('#movil main'); m.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); m.dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(950); }
+      igual([gdVe('d'), gdTipos('d')[1]], [true, 'sesion*'], 'la barra del día se plegó o volvió a Tarea al tocar fuera'); gdTipo('tarea', 'd'); await espera(30);
+      ok(parseFloat(W.getComputedStyle(gdIn('d')).fontSize) >= 16 && [...gdNb('d').querySelectorAll('[data-ntipo], [data-a="naviso"]')].every(b => { const d = diana(b); return d.h >= 43.5 && d.w >= 43.5; }), 'el campo de menos de 16 px, o un tipo o la campana de menos de 44');
       gdEscribe('Tarea GD6', 'd'); gdIntro('d');
       await hasta(async () => (await tareaDe('Tarea GD6')).length && /Guardado/.test(avisoCara()), 15000, 'la tarea del día');
+      ok(/Guardado en Tareas, para el jue 12\./.test(avisoCara()), 'la tarea del día no dice dónde está: ' + avisoCara());
       const t = (await tareaDe('Tarea GD6'))[0]; igual([t.tipo, t.fecha, t.cliente], ['tarea', '2026-11-12', CLIENTE], 'la tarea del día');
       igual(M.avisos.propio('tar|' + t.id), ['1h', '1d'], 'su aviso');
       igual(gdIn('d').value, '', 'la barra del día no se vació');
@@ -38927,8 +38985,12 @@
       gdIntro('d'); const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión del día');
       igual([mvTxt(h.querySelector('.ex')), mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), !!h.querySelector('[data-ct-abre="cliente"]')], [NOMBRE, 'Jue 12 nov', false], 'la hoja con su día y su cliente');
       h.querySelector('[data-ct-a="si"]').click(); await xfGuardado('crear la sesión del día');
+      ok(/Guardado en Tareas, para el jue 12\./.test(avisoCara()), 'la sesión del día no dice dónde está: ' + avisoCara());
       const s = (await M._in.idbAll('tareas')).find(x => x.txt === 'Sesión GD6');
       ok(s && s.tipo === 'sesion' && s.fecha === '2026-11-12' && (s.clientes || [s.cliente]).includes(CLIENTE), 'la sesión del día');
+      // un día que ya pasó: sin campana (su aviso no llegaría)
+      clicCara('#movil [data-a="dia"][data-d="2026-11-04"]'); await hasta(() => gdNb('d') && gdNb('d').dataset.dia === '2026-11-04', 3000, 'la barra de un día pasado');
+      ok(gdIn('d') && !gdNb('d').querySelector('[data-a="naviso"]'), 'en un día pasado hay campana');
       // lo escrito en el día no va a la barra de Tareas
       gdEscribe('Solo del día', 'd');
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');

@@ -268,12 +268,12 @@
     if (UI.vista.get(cli) === 'paquetes') return paquetesHTML(cli);
     if (C().mal && C().mal()) return `<div class="co" data-co-cli="${esc(cli)}"><p class="co-vacio">No se pudieron leer sus acuerdos o sus facturas: recarga la página antes de cambiar nada.</p></div>`;   // never an empty card over what couldn't be read (revisión del lote B)
     const acus = C().acuerdos ? C().acuerdos(cli) : [], hm = h.slice(0, 7);
-    const delMes = m => { let out = null; for (const a of acus) if ((!a.desde || a.desde <= m) && (!a.cubreHasta || m <= a.cubreHasta)) out = a; return out; };
+    const acuDelMes = m => { let out = null; for (const a of acus) if ((!a.desde || a.desde <= m) && (!a.cubreHasta || m <= a.cubreHasta)) out = a; return out; };
     // a month's invoice falls in the agreement of its first month; the rest, «Cobros puntuales» (D-525): a cobro without a month
     // (of one of its sessions or free) and, with agreements, a month's invoice outside all of them (it was «Otras facturas», D-305)
     const de = new Map(acus.map(a => [a.id, []])), sinAcu = [], pun = [];
-    for (const r of l) { if (!C().MES.test(r.periodo || '')) { pun.push(r); continue; } const a = delMes(r.periodo); if (a) de.get(a.id).push(r); else sinAcu.push(r); }
-    const hoyA = delMes(hm) || acus.find(a => a.desde && a.desde > hm) || acus[acus.length - 1], varios = acus.length > 1;
+    for (const r of l) { if (!C().MES.test(r.periodo || '')) { pun.push(r); continue; } const a = acuDelMes(r.periodo); if (a) de.get(a.id).push(r); else sinAcu.push(r); }
+    const hoyA = acuDelMes(hm) || acus.find(a => a.desde && a.desde > hm) || acus[acus.length - 1], varios = acus.length > 1;
     const abierta = a => { const k = cli + '|' + a.id; return UI.abre.has(k) ? UI.abre.get(k) : !!(hoyA && a.id === hoyA.id); };
     const cards = acus.length ? [...acus].reverse().map((a, i) => cardHTML(cli, a, de.get(a.id), h, !varios || abierta(a), estadoA(a, hm), i, varios)).join('') : cardHTML(cli, null, [], h, true, 'ahora', 0, false);
     const facs = acus.length ? [] : sinAcu, punt = acus.length ? [...sinAcu, ...pun].sort(C().orden) : pun;   // without agreements, a month's invoices stay under «Facturas»
@@ -807,7 +807,7 @@
     const h = hoy();
     const filas = l.map(({ r, e }) => {
       // a stretch with no invoice yet isn't one: «Sin emitir» by its own dates (estK would read its day gone as issued)
-      const s = r.virtual ? { k: 'sinemitir', cls: 'sin', t: 'Sin emitir', f: (r.tarde ? 'tocaba el ' : 'se emite el ') + corto(r.emitida, h) } : estK(r, h);
+      const s = r.virtual ? { k: 'sinemitir', cls: r.tarde ? 'tarde' : 'sin', t: 'Sin emitir', f: (r.tarde ? 'tocaba el ' : 'se emite el ') + corto(r.emitida, h) } : estK(r, h);
       const f = s.k === 'cobrada' ? corto(r.cobrada, h) : s.f;   // «Cobrada · 3 sep» (D-577)
       const c = s.k === 'cobrada' ? corto(r.cobrada, h) : s.k === 'retrasada' ? '' : s.k === 'pendiente' ? corto(r.vence || r.emitida, h) : r.virtual && r.tarde ? 'con retraso' : corto(r.emitida, h);
       const uno = X.MES.test(r.periodo || '') && X.hasta(r) === r.periodo;   // the invoice of just that month: its name says nothing more
@@ -827,6 +827,7 @@
     _off: () => { OFF.splice(0).forEach(f => f()); if (I() && I().vc) I().vc.quitar('lado', 'pagos'); }
   };
   listo().then(() => {
+    try { if (M.informeUI && M.informeUI.barraPintar) M.informeUI.barraPintar(); } catch (e) { /* */ }   // loaded after the month bar (D-577): its pill now, not at the next minute
     on(document, 'click', alClic);
     on(document, 'change', alCambiar);
     on(document, 'input', e => { if (e.target && e.target.dataset && e.target.dataset.co === 'con') conV(e.target); });

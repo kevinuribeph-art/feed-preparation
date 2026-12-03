@@ -38678,6 +38678,7 @@
       if ((await M.clients()).some(c => c.id === 'gb15-tercero')) igual(await M.removeClient('gb15-tercero'), true, 'no se borró el tercero');
     }
   });
+  // ---- /mesa-70 · lote 2 ----
   // ---- mesa-70 · lote 3 ----
   // «Por qué» y el pago del mes en la barra (D-577 a D-579). Un mensual con su acuerdo de cada mes (500 €, día 1, a 15 días, desde
   // junio), septiembre y octubre cobradas, noviembre pendiente (vence el 16) y el porqué de noviembre; el reloj, el 12 de noviembre
@@ -38762,12 +38763,12 @@
       const t = g.textContent;
       ok(/Por qué de noviembre/.test(t) && /^Una frase larga de prueba/.test(g.querySelector('p.ifg-pq').textContent) && !g.querySelector('p.ifg-pq b'), 'el porqué plegado, su texto sin etiquetas: ' + t.slice(0, 200));
       const p = g.querySelector('p.ifg-pq'), mas = g.querySelector('.ifg-mas');
-      ok(p && p.scrollHeight > p.clientHeight + 1 && mas && !mas.hidden, '«Leer todo» con un porqué que no cabe');
+      ok(p && p.scrollHeight > p.clientHeight + 1 && mas && !mas.hidden && p.classList.contains('ifg-corte'), '«Leer todo» con un porqué que no cabe, y su última línea se funde');
       cerca(p.clientHeight, 5 * parseFloat(W.getComputedStyle(p).lineHeight), 2, 'no son cinco líneas');
       const filas = [...g.querySelectorAll('.ifg-pg > span')].map(x => x.textContent);
       igual(filas, ['sep', 'Cobrada · 3 sep', '500 €', 'oct', 'Cobrada · 5 oct', '500 €', 'nov', 'Pendiente · vence el 16 nov', '500 €'], 'los pagos');
       const hoyE = g.querySelector('.ifg-e.ifg-hoy'); ok(hoyE && /Pendiente/.test(hoyE.textContent) && W.getComputedStyle(hoyE).fontWeight === '600', 'el pago de ahora, en negrita');
-      ok(/Cómo fue octubre/.test(t) && /Alcance\s*5,6 mil/.test(t) && /Publicaciones\s*4/.test(t), '«Cómo fue»: ' + t);
+      ok(/Cómo fue octubre/.test(t) && /5,6 mil\s*Alcance/.test(t) && /4\s*Publicaciones/.test(t), '«Cómo fue»: ' + t);
       // «Leer todo»
       mas.click(); await espera(40);
       ok(!g.querySelector('p.ifg-pq') && g.querySelectorAll('.if-pq p').length === 5 && /^Parte 1\./.test(g.querySelector('.if-pq p').textContent) && !g.querySelector('.ifg-mas'), '«Leer todo» no lo abre entero, con sus etiquetas');
@@ -38816,6 +38817,7 @@
       igual(gcPill(), 'Sin emitir · 20 nov', 'la pastilla'); ok(q('.bar .ifb .ifb-pago').classList.contains('ifb-gris'), 'sin emitir a tiempo, con color');
       igual(q('.bar .ifb .ifb-mes').textContent, 'Noviembre', 'el nombre del mes');
       ok(q('.bar').firstElementChild === n && n.classList.contains('ifb-cont'), 'no está al principio de su barra');
+      const enH = q('.en-h'); ok(enH && seVe(enH), 'el título de «Entregas»'); cerca(q('.bar .ifb .ifb-mes').getBoundingClientRect().left, enH.getBoundingClientRect().left, 1, '«Noviembre» no está alineado con «Entregas»');
       ok(!seVe('.bar .ifb .ifb-pq'), '«Por qué» sin porqué');
       await infPoner({ cliente: CLIENTE, mes: '2026-11', porque: GC_PQ, resumen: null, at: new Date().toISOString() }); await gcPintar();
       await hasta(() => seVe('.bar .ifb .ifb-pq'), 3000, '«Por qué» con su porqué');
@@ -38826,18 +38828,19 @@
   prueba('GC6', 'A 720 y en ventanas estrechas (D-577): los meses no se mueven y la barra no crece; si no cabe entero, sin la fecha y luego un solo botón redondo (el euro con el color del pago), que abre el mismo globo', async () => {
     await gcBase();
     try {
-      await hasta(() => gcPill(), 3000, 'la pastilla');
-      for (const w of [1000, 760, 720, 600]) await fgAncho(w, async () => {
+      await hasta(() => gcPill(), 3000, 'la pastilla'); let mini = 0;
+      for (const w of [1000, 760, 721, 720, 600]) await fgAncho(w, async () => {
         await espera(120); const n = gcIfb(), caja = q('.bar .mescab .mescab-in').getBoundingClientRect(), r = n.getBoundingClientRect();
         ok(seVe(n) && !n.classList.contains('ifb-fila'), `${w}: en otra fila (${n.className})`);
         ok(r.left >= caja.right + 8 && r.right <= q('.bar .hvsw').getBoundingClientRect().left, `${w}: encima de algo (${r.left}..${r.right})`);
         cerca(r.top + r.height / 2, caja.top + caja.height / 2, 1, `${w}: fuera de la fila de los meses`);
         if (n.classList.contains('mini')) {
-          const b = q('.bar .ifb .ifb-mini'); ok(seVe(b) && b.querySelector('svg') && b.classList.contains('ifb-pend') && /Pendiente · 16 nov/.test(b.getAttribute('aria-label')), `${w}: el botón redondo: ${b.outerHTML.slice(0, 200)}`);
+          mini++; const b = q('.bar .ifb .ifb-mini'); ok(seVe(b) && b.querySelector('svg') && b.classList.contains('ifb-pend') && /Pendiente · 16 nov/.test(b.getAttribute('aria-label')), `${w}: el botón redondo: ${b.outerHTML.slice(0, 200)}`);
           b.click(); await hasta(() => gcG(), 2000, `${w}: el globo desde el botón`); tecla('Escape'); await espera(40); ok(!gcG() && D.activeElement === b, `${w}: Esc y el foco`);
         }
       });
       await fgAncho(720, async () => { await espera(120); ok(gcIfb().classList.contains('corta') && gcPill() === 'Pendiente', '720: «Por qué» y «Pendiente»: ' + gcIfb().className + ' ' + gcPill()); });
+      ok(mini > 0, 'el botón redondo no salió a ningún ancho');
     } finally { await gcFin(); }
   });
   prueba('GC7', 'En una ventana que mira (D-549, D-559): «Por qué» y la pastilla se pueden pulsar (solo miran) y la pastilla se pone al día cuando otra ventana cambia un pago', async () => {
@@ -38853,7 +38856,92 @@
       await hasta(() => gcPill() === 'Cobrada · 12 nov', 4000, 'la pastilla mirando: ' + gcPill());
     } finally { await vvUsar(); await gcFin(); }
   });
-  // ---- /mesa-70 · lote 2 ----
+  prueba('GC8', 'Los arreglos de la revisión del lote 3 (D-577, D-578): un tramo sin factura cuyo día pasó, «Sin emitir · con retraso» en rojo (pastilla y fila); los pagos agrupados por mes; «Cómo fue» en una línea, cada cifra sobre su nombre; un porqué que cabe no se funde ni trae «Leer todo»; 28 px entre los meses y «Por qué» si cabe entero, 12 si no, y aire antes de «Feed / Historias»', async () => {
+    await gcBase({ cobros: [gcF('2026-09', '2026-09-03'), gcF('2026-10', '2026-10-05')], resumen: true });
+    try {
+      await hasta(() => gcPill(), 3000, 'la pastilla');
+      igual(gcPill(), 'Sin emitir · con retraso', 'noviembre sin factura y su día pasado');
+      ok(q('.bar .ifb .ifb-pago').classList.contains('ifb-tarde'), 'sin emitir con retraso, sin el rojo: ' + q('.bar .ifb .ifb-pago').className);
+      q('.bar .ifb .ifb-pq').click(); const g = await hasta(() => gcG(), 2000, 'el globo');
+      const e = [...g.querySelectorAll('.ifg-pg .ifg-e')]; const nov = e.find(x => /Sin emitir/.test(x.textContent));
+      ok(nov && nov.classList.contains('ifg-tarde') && W.getComputedStyle(nov).color === W.getComputedStyle(q('.bar .ifb .ifb-tarde .ifb-d')).backgroundColor, 'su fila, sin el rojo: ' + (nov && nov.className));
+      const pr = (cls) => [...g.querySelectorAll('.ifg-pg > ' + cls)].map(x => x.classList.contains('ifg-g'));
+      igual(pr('.ifg-m'), [false, true, true], 'los meses sin agrupar');
+      igual(W.getComputedStyle(g.querySelectorAll('.ifg-pg > .ifg-e')[1]).marginTop, '8px', 'el aire entre meses');
+      const cf = [...g.querySelectorAll('.ifg-cf > span')]; ok(cf.length === 4, '«Cómo fue», sus cuatro cifras: ' + cf.length);
+      ok(cf.every(x => x.offsetTop === cf[0].offsetTop) && cf.every(x => x.firstElementChild && x.firstElementChild.tagName === 'B'), '«Cómo fue» en dos filas');
+      ok(cf.every(x => x.getBoundingClientRect().height >= x.firstElementChild.getBoundingClientRect().height * 1.7), 'la cifra no va encima de su nombre');
+      const p = g.querySelector('p.ifg-pq'), mas = g.querySelector('.ifg-mas');
+      ok(p && !p.classList.contains('ifg-corte') && mas && mas.hidden, 'un porqué corto se funde o trae «Leer todo»');
+      tecla('Escape'); await espera(260);
+      // el sitio: 28 px si cabe entero con ellos, 12 si no (también entero); y nunca pegado a «Feed / Historias»
+      const vistos = new Set(), entero = q('.bar .ifb').offsetWidth;
+      for (const w of [1440, 1200, 1100, 1000, 950, 900, 860, 820, 800, 780, 760]) await fgAncho(w, async () => {
+        await espera(60); const n = gcIfb(), caja = q('.bar .mescab .mescab-in').getBoundingClientRect(), r = n.getBoundingClientRect(), cab = q('.bar .mescab').getBoundingClientRect();
+        const modo = n.classList.contains('mini') ? 'mini' : n.classList.contains('corta') ? 'corta' : 'entero', libre = cab.right - 12 - caja.right;
+        const gap = modo === 'entero' && entero <= libre - 28 ? 28 : 12; vistos.add(modo + gap);
+        cerca(r.left - caja.right, gap, 1, `${w}: el hueco tras los meses (${modo}, libre ${Math.round(libre)})`);
+        ok(r.right <= cab.right - 12 + 0.5, `${w}: sin aire antes de «Feed / Historias» (${r.right} frente a ${cab.right})`);
+      });
+      ok(vistos.has('entero28') && [...vistos].some(v => /12$/.test(v)), 'no se vieron los dos huecos: ' + [...vistos].join(', '));
+    } finally { await gcFin(); }
+  });
+  prueba('GC9', 'Los arreglos de la revisión funcional del lote 3 (D-577, D-578): una factura de seis meses y un cobro puntual dicen qué son en el globo; sin acuerdo, con facturas, hay pastilla; un puntual sin fechas, en el mes en que se creó; un acuerdo sin «Cubre desde» no inventa meses antes de su primera factura; el globo no se redibuja si nada cambia (ni con comillas, ni tras «Leer todo», que guarda su foco); Esc y Tab con el foco fuera del globo no son suyos; en una ventana baja no tapa lo que lo abre', async () => {
+    const PQ = { partes: [1, 2, 3, 4, 5].map(i => ({ t: 'Parte ' + i, x: 'El «mes» de "prueba" y l\'oficina: una frase larga que ocupa casi una línea entera del globo y sigue para no caber.' })) };
+    await gcBase({ acu: null, porque: PQ, cobros: [gcF('2026-07', '2026-07-03', { hasta: '2026-12', importe: 3000 }),
+      { cliente: CLIENTE, periodo: '', concepto: 'Sesión GC9', importe: 180, factura: 'GC9-P', emitida: '2026-11-05', vence: '2026-11-20' },
+      { cliente: CLIENTE, periodo: '', concepto: 'Sin fecha GC9', importe: 50, factura: 'GC9-S' }] });
+    const fr = W.frameElement, h0 = fr.style.height;
+    try {
+      await hasta(() => gcPill(), 3000, 'la pastilla sin acuerdo');
+      igual(gcPill(), 'Pendiente · 20 nov', 'sin acuerdo, con facturas: la más urgente');
+      const sf = CB().vivos(CLIENTE).find(r => r.factura === 'GC9-S'); ok(sf && sf.creada, 'el puntual sin fechas, sin «creada»: ' + json(sf));
+      ok(gcK(CB().pagosMes(CLIENTE, sf.creada.slice(0, 7), '2026-11-12')).some(x => x[0] === 'GC9-S'), 'el puntual sin fechas, en ningún mes');
+      q('.bar .ifb .ifb-pago').click(); const g = await hasta(() => gcG(), 2000, 'el globo');
+      const qs = [...g.querySelectorAll('.ifg-q')].map(x => x.textContent);
+      ok(qs.includes('Sesión GC9') && qs.some(x => /julio – diciembre/i.test(x)), 'lo que es cada pago: ' + json(qs));
+      // nada cambia: el mismo globo (también con comillas en el porqué y «Leer todo» a la vista)
+      const p0 = g.querySelector('p.ifg-pq'); ok(p0 && !g.querySelector('.ifg-mas').hidden, '«Leer todo» a la vista');
+      M.informeUI.barraPintar(); await espera(80); ok(g.querySelector('p.ifg-pq') === p0, 'se redibuja sin cambiar nada');
+      g.querySelector('.ifg-mas').click(); await espera(40); const t0 = g.querySelector('.ifg-pqs'); ok(t0 && D.activeElement === t0, '«Leer todo» y su foco');
+      M.informeUI.barraPintar(); await espera(80); ok(g.querySelector('.ifg-pqs') === t0 && D.activeElement === t0, 'tras «Leer todo», se redibuja o pierde el foco');
+      // un pago cambia con el globo abierto: se redibuja y el foco sigue en su texto
+      const r1 = await M.cobros.cargar([gcCobrada('GC9-P', '2026-11-12')]); ok(r1 && r1.ok, json(r1));
+      await hasta(() => /Cobrada · 12 nov/.test(gcG() && gcG().textContent), 3000, 'el globo al día');
+      const t1 = g.querySelector('.ifg-pqs'); ok(t1 && D.activeElement === t1, 'redibujado, su texto sin el foco: ' + (D.activeElement && D.activeElement.className));
+      // Esc y Tab con el foco fuera: no son suyos
+      const fuera = q('.bar .hvsw button'); fuera.focus(); ok(D.activeElement === fuera, 'el foco fuera');
+      const ev = new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); fuera.dispatchEvent(ev); await espera(40);
+      ok(gcG() && !ev.defaultPrevented, 'Esc con el foco fuera lo cerró o se lo tragó');
+      const ev2 = new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); fuera.dispatchEvent(ev2); ok(!ev2.defaultPrevented, 'Tab con el foco fuera, bloqueado');
+      M.informeUI.cerrarGlobo(); await espera(40);
+      // una ventana baja: debajo del grupo, con su propio desplazamiento, sin taparlo
+      fr.style.height = '260px'; W.dispatchEvent(new W.Event('resize')); await espera(200);
+      q('.bar .ifb .ifb-pago').click(); const g2 = await hasta(() => gcG(), 2000, 'el globo bajo'); await espera(260);
+      const a = gcIfb().getBoundingClientRect(), b = g2.getBoundingClientRect();
+      ok(b.top >= a.bottom - 0.5 || b.bottom <= a.top + 0.5, `tapa lo que lo abre (${a.top}..${a.bottom} frente a ${b.top}..${b.bottom})`);
+      ok(b.bottom <= W.innerHeight + 0.5 && g2.scrollHeight > g2.clientHeight, 'no cabe y no se desplaza');
+      tecla('Escape'); await espera(260);
+      fr.style.height = h0; W.dispatchEvent(new W.Event('resize')); await espera(150);
+      // la pastilla cambia con la página personal a la vista (la barra oculta): al volver, bien medida y en su sitio
+      await M.personal.abrir(); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
+      await M.cobros.cargar([{ ...gcCobrada('GC9-P', '2026-11-12'), cobrada: '', vence: '2026-11-30', concepto: 'Una sesión con un concepto bastante largo GC9' }]); await espera(200);
+      M.personal.cerrar(); await hasta(() => { const x = gcIfb(); return x && seVe(x) && !x.classList.contains('ifb-mueve') && x; }, 3000, 'la barra de vuelta');
+      await espera(120); const n3 = gcIfb(), r3 = n3.getBoundingClientRect(), cab3 = q('.bar .mescab').getBoundingClientRect();
+      ok(r3.width > 40 && r3.right <= cab3.right - 12 + 0.5 && W.getComputedStyle(n3).opacity === '1', `medida con la barra oculta (${r3.left}..${r3.right} frente a ${cab3.right}, ${n3.className})`);
+    } finally { fr.style.height = h0; W.dispatchEvent(new W.Event('resize')); await espera(120); await gcFin(); }
+    // un acuerdo sin «Cubre desde»: nada antes de su primera factura de un mes (sin ninguna, antes de este mes)
+    await gcBase({ acu: { desde: undefined }, porque: null, cobros: [gcF('2026-09', '2026-09-03'), gcF('2026-10', '2026-10-05')] });
+    try {
+      const qa = (await M.cobros.acuerdos(CLIENTE))[0]; ok(qa && !qa.desde, 'el acuerdo sin «desde»: ' + json(qa));
+      igual(gcK(CB().pagosMes(CLIENTE, '2026-08', '2026-11-12')), [], 'agosto, antes de su primera factura');
+      igual(gcK(CB().pagosMes(CLIENTE, '2026-11', '2026-11-12')), [['sin factura', 'sinemitir']], 'noviembre');
+      await M._test.cobBorrarTodo(); const a2 = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 500, dia: 1, plazo: 15 }); ok(a2 && a2.ok, json(a2));
+      igual(gcK(CB().pagosMes(CLIENTE, '2026-10', '2026-11-12')), [], 'sin facturas, octubre');
+      igual(gcK(CB().pagosMes(CLIENTE, '2026-11', '2026-11-12')), [['sin factura', 'sinemitir']], 'sin facturas, noviembre');
+    } finally { await gcFin(); }
+  });
+  // ---- /mesa-70 · lote 3 ----
 
 
   window.pasarBateria = pasar;

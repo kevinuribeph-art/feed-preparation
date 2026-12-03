@@ -8162,10 +8162,12 @@ ${TK_FUENTES}
     const rs = cobVivos(cli), out = [];
     for (const r of rs) {
       if (COB_MES.test(r.periodo || '')) { if (r.periodo <= m && m <= cobHasta(r)) out.push({ r, e: cobEstado(r, hoy) }); continue; }
-      const d = cobDia(r.emitida) || cobDia(r.vence); if (d && d.slice(0, 7) === m) out.push({ r, e: cobEstado(r, hoy) });
+      const d = cobDia(r.emitida) || cobDia(r.vence) || cobDia(String(r.creada || '').slice(0, 10)); if (d && d.slice(0, 7) === m) out.push({ r, e: cobEstado(r, hoy) });   // with no date, the month it was made (as cobClave)
     }
     const c = CL.find(x => x.id === cli), q = c && cuotaDe(c, m), t = q && acuTramo(q, m);
-    if (t && !cobCubre(rs, m)) {   // the run of the stretch without an invoice that holds this month
+    // a monthly one without «Cubre desde» (one of before): never before its first invoice of a month, or this month with none
+    const ini = q && !q.desde ? rs.reduce((a, r) => COB_MES.test(r.periodo || '') && r.periodo < a ? r.periodo : a, hoy.slice(0, 7)) : '';
+    if (t && !cobCubre(rs, m) && !(ini && m < ini)) {   // the run of the stretch without an invoice that holds this month
       let de = m, ha = m;
       while (de > t.de && !cobCubre(rs, addMonths(de, -1))) de = addMonths(de, -1);
       while (ha < t.hasta && !cobCubre(rs, addMonths(ha, 1))) ha = addMonths(ha, 1);
@@ -8173,8 +8175,8 @@ ${TK_FUENTES}
       if (r.emitida < hoy) r.tarde = true;   // its day passed without it: con retraso (D-304)
       out.push({ r, e: { k: 'sinemitir' } });
     }
-    const R = { retrasada: 0, pendiente: 1, sinemitir: 2, cobrada: 3 };
-    return out.sort((a, b) => R[a.e.k] - R[b.e.k] || cobClave(a.r).localeCompare(cobClave(b.r)) || String(a.r.id || '').localeCompare(String(b.r.id || '')));
+    const R = { retrasada: 0, pendiente: 2, sinemitir: 3, cobrada: 4 }, rk = x => x.e.k === 'sinemitir' && x.r.tarde ? 1 : R[x.e.k];   // «sin emitir» late, right after «retrasada»
+    return out.sort((a, b) => rk(a) - rk(b) || cobClave(a.r).localeCompare(cobClave(b.r)) || String(a.r.id || '').localeCompare(String(b.r.id || '')));
   }
   // Kevin's sums: paid this calendar month (by its date of payment) and pending (pendiente and retrasada, of any month)
   function cobTotales(hoy, existe) {

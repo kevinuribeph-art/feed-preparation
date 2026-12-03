@@ -136,8 +136,8 @@
   const svgI = p => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${p}</svg>`;
   const IC_EURO = svgI('<path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/>');
   const IC_TEXTO = svgI('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>');
-  const GAP = 12;                                         // from the months to «Por qué», as the bar's own gaps
-  const B = { el: null, sig: '', vis: null, pill: null, anchos: null, raf: 0, g: null, gp: false, abre: null, leer: false, vigia: 0, t: 0 };
+  const GAP = 12, GAP_ANCHO = 28, AIRE = 12;              // from the months to «Por qué»: 28 if it fits whole with it, if not 12 (the bar's own); AIRE, kept free before «Feed / Historias»
+  const B = { el: null, sig: '', vis: null, pill: null, anchos: null, raf: 0, g: null, gp: false, abre: null, leer: false, vigia: 0, t: 0, h: '', css: false, gw: 0 };
   const mesCorto = m => nomMes(m).slice(0, 3) + (m.slice(0, 4) !== hoy().slice(0, 4) ? ' ' + m.slice(0, 4) : '');   // «sep», «dic 2025»
   const pagos = (cli, m) => (M.cobrosUI && M.cobrosUI.delMes ? M.cobrosUI.delMes(cli, m) : undefined);   // undefined: cobros.js isn't here
   // what the bar shows: a board's active month, or this month in a «Solo contenido» page (D-579)
@@ -149,6 +149,7 @@
   }
   const pqDe = (cli, m) => { const r = listo() ? D().get(cli, m) : null; return r && r.porque && r.porque.partes && r.porque.partes.length ? r.porque : null; };
   function barraNodo() {
+    if (!B.css) return null;                             // not before its style is in (it would show unstyled in the bar's flow)
     if (B.el) return B.el;
     const n = B.el = document.createElement('div');
     n.className = 'ifb ifb-sin'; n.setAttribute('role', 'group'); n.setAttribute('aria-label', 'Por qué y pagos'); n.hidden = true;
@@ -178,7 +179,7 @@
     B.vis = v; B.pill = pill;
     if (B.g) B.gp = true;                                  // the globo, drawn again in the next frame (it reads its size)
     if (sig === B.sig) { pedir(); return; }
-    B.sig = sig; B.anchos = null;
+    B.sig = sig; B.anchos = null; n.classList.add('ifb-mueve');   // see-through until it's placed again (never a frame where it was, with its new text); it keeps its focus
     const bq = n.querySelector('.ifb-pq'), bp = n.querySelector('.ifb-pago'), bm = n.querySelector('.ifb-mini');
     n.hidden = !v || cliente || (!pq && !pill);
     n.classList.toggle('ifb-cont', !!(v && v.cont));
@@ -213,21 +214,24 @@
     n.classList.remove('ifb-fila', 'corta', 'mini');
     w.entero = n.offsetWidth; n.classList.add('corta'); w.corta = n.offsetWidth; n.classList.remove('corta'); n.classList.add('mini'); w.mini = n.offsetWidth;
     n.className = ant;
-    return (B.anchos = w);
+    return w.entero > 0 ? (B.anchos = w) : w;             // never kept from a bar that isn't shown
   }
   function barraColocar() {
     const n = B.el; if (!n || !n.isConnected || n.hidden) { if (B.g && (!n || !n.isConnected || n.hidden)) cerrar(true); return; }
+    if (!n.offsetParent) return;                          // its bar isn't shown (the personal page): measured when it is
+    n.classList.remove('ifb-mueve');
     if (n.classList.contains('ifb-cont')) { n.classList.remove('ifb-sin', 'corta', 'mini', 'ifb-fila'); if (B.g) globoColocar(); return; }   // in the flow of its bar
     const bar = n.parentElement, cab = bar && bar.querySelector(':scope > .mescab'), inn = cab && cab.firstElementChild;
     if (!cab || cab.hidden || !inn) { n.classList.add('ifb-sin'); return; }
     // where the months end as laid out (their translateX from the style: never a transition's frame) and where their place ends
     const tx = parseFloat((/translateX\(([-\d.]+)px\)/.exec(inn.style.transform || '') || [])[1]) || 0;
-    const fin = inn.offsetLeft + tx + inn.offsetWidth, lim = cab.offsetLeft + cab.offsetWidth, sitio = lim - fin - GAP;
+    const fin = inn.offsetLeft + tx + inn.offsetWidth, lim = cab.offsetLeft + cab.offsetWidth, libre = lim - fin - AIRE, sitio = libre - GAP;
     const W = anchos(n), modo = W.entero <= sitio ? '' : W.corta <= sitio ? 'corta' : W.mini <= sitio ? 'mini' : 'ifb-fila';
+    const gap = !modo && W.entero <= libre - GAP_ANCHO ? GAP_ANCHO : GAP;   // apart from the months, as in Kevin's drawing, when there's room
     for (const k of ['corta', 'mini', 'ifb-fila']) n.classList.toggle(k, k === modo);
     if (modo === 'ifb-fila') { n.style.left = ''; n.style.top = ''; }   // not even the button fits (a very narrow window): its own line, under the bar's
     else {
-      const l = Math.round(fin + GAP) + 'px', t = Math.round(inn.offsetTop + (inn.offsetHeight - n.offsetHeight) / 2) + 'px';
+      const l = Math.round(fin + gap) + 'px', t = Math.round(inn.offsetTop + (inn.offsetHeight - n.offsetHeight) / 2) + 'px';
       if (n.style.left !== l) n.style.left = l; if (n.style.top !== t) n.style.top = t;
     }
     n.classList.remove('ifb-sin');
@@ -239,7 +243,7 @@
     const X = I(), r = X.root(), v = quien(); if (!v || r.classList.contains('client')) return;
     const nuevo = !B.g;
     if (nuevo) {
-      const g = B.g = document.createElement('div'); g.className = 'ifg'; g.setAttribute('role', 'dialog'); g.tabIndex = -1;
+      const g = B.g = document.createElement('div'); g.className = 'ifg'; g.setAttribute('role', 'dialog'); g.tabIndex = -1; B.h = '';
       r.append(g);
       g.addEventListener('click', e => { const m = e.target.closest('.ifg-mas'); if (m) { e.preventDefault(); B.leer = true; globoPintar(); const p = g.querySelector('.ifg-pqs'); if (p) { p.tabIndex = -1; p.focus({ preventScroll: true }); } } });
       B.leer = false; B.t = Date.now();
@@ -257,7 +261,8 @@
     g.classList.add('ifg-fuera'); g.removeAttribute('role');   // on its way out: nothing finds it, nothing reaches it
     if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) g.remove(); else { g.classList.remove('on'); setTimeout(() => g.remove(), 200); }
     const f = document.activeElement, dentro = !f || f === document.body || g.contains(f);
-    if (b && b.isConnected && dentro && b.offsetParent) { try { b.focus({ preventScroll: true }); } catch (e) { /* */ } }   // back to who opened it (not if the focus went elsewhere)
+    const volver = () => { const a = document.activeElement; if (b && b.isConnected && (!a || a === document.body || a === b || g.contains(a)) && b.offsetParent) { try { b.focus({ preventScroll: true }); } catch (e) { /* */ } } };   // back to who opened it (not if the focus went elsewhere)
+    if (dentro) { if (ya) requestAnimationFrame(volver); else volver(); }   // closed by itself (from the bar's drawing): no layout read there
   }
   function vigia() {   // it closes when its bar goes (the personal page, another client) or «Vista cliente» comes
     const n = B.el, r = I() && I().root && I().root();
@@ -285,10 +290,11 @@
     else if (p0 && p0.algo) {
       const ms = [antes(antes(v.m)), antes(v.m), v.m], filas = [];
       for (const mm of ms) {
-        const p = mm === v.m ? p0 : pagos(v.cli, mm), l = (p && p.filas) || [], cl = mm === v.m ? ' ifg-hoy' : '';
-        if (!l.length) { filas.push(`<span class="ifg-m${cl}">${esc(mesCorto(mm))}</span><span class="ifg-e${cl}">Sin factura</span><span class="ifg-i"></span>`); continue; }
+        const p = mm === v.m ? p0 : pagos(v.cli, mm), l = (p && p.filas) || [], cl = mm === v.m ? ' ifg-hoy' : '', gr = mm === ms[0] ? '' : ' ifg-g';   // ifg-g: the first row of a month, a little apart
+        if (!l.length) { filas.push(`<span class="ifg-m${cl}${gr}">${esc(mesCorto(mm))}</span><span class="ifg-e${cl}${gr}">Sin factura</span><span class="ifg-i${gr}"></span>`); continue; }
         l.forEach((f, i) => {   // «Cobrada · 3 sep», «Pendiente · vence el 16 nov», «Retrasada 8 días · venció el 4 nov»; red only when late
-          filas.push(`<span class="ifg-m${cl}">${i ? '' : esc(mesCorto(mm))}</span><span class="ifg-e${f.cls === 'tarde' ? ' ifg-tarde' : ''}${cl}">${esc(f.t + (f.f ? ' · ' + f.f : ''))}</span><span class="ifg-i">${esc(f.imp || '')}</span>${f.que ? `<span class="ifg-q">${esc(f.que)}</span>` : ''}`);
+          const g = i ? '' : gr;
+          filas.push(`<span class="ifg-m${cl}${g}">${i ? '' : esc(mesCorto(mm))}</span><span class="ifg-e${f.cls === 'tarde' ? ' ifg-tarde' : ''}${cl}${g}">${esc(f.t + (f.f ? ' · ' + f.f : ''))}</span><span class="ifg-i${g}">${esc(f.imp || '')}</span>${f.que ? `<span class="ifg-q">${esc(f.que)}</span>` : ''}`);
         });
       }
       partes.push(`<section><h3>Pagos</h3><div class="ifg-pg">${filas.join('')}</div></section>`);
@@ -297,26 +303,32 @@
     const ant = antes(v.m), rs = listo() ? D().get(v.cli, ant) : null;
     if (rs && rs.resumen && rs.resumen.cifras) {
       const c = rs.resumen.cifras, ks = ['alcance', 'interacciones', 'guardados', c.seguidores ? 'seguidores' : 'publicaciones'].filter(k => c[k]);
-      partes.push(`<section><h3>Cómo fue ${esc(mesTxt(ant))}</h3><p class="ifg-cf">${ks.map(k => `<span>${NOMBRES[k]} <b title="${esc(exacta(c[k].valor))}">${esc(k === 'seguidores' ? exacta(c[k].valor) : cifra(c[k].valor))}</b></span>`).join('')}</p></section>`);
+      partes.push(`<section><h3>Cómo fue ${esc(mesTxt(ant))}</h3><p class="ifg-cf">${ks.map(k => `<span><b title="${esc(exacta(c[k].valor))}">${esc(k === 'seguidores' ? exacta(c[k].valor) : cifra(c[k].valor))}</b>${NOMBRES[k]}</span>`).join('')}</p></section>`);
     }
     g.setAttribute('aria-label', `Por qué y pagos de ${mes}`);
     const h = partes.join('') || `<p class="ifg-nada">Nada de ${esc(mes)} todavía.</p>`;
-    if (g.innerHTML !== h) {
+    if (B.h !== h) {
+      B.h = h;
       const foco = document.activeElement && g.contains(document.activeElement) && document.activeElement !== g ? (document.activeElement.classList.contains('ifg-mas') ? '.ifg-mas' : '.ifg-pqs') : null;
       g.innerHTML = h;
-      const mas = g.querySelector('.ifg-mas'), pp = g.querySelector('p.ifg-pq');
-      if (mas && pp) mas.hidden = !(pp.scrollHeight > pp.clientHeight + 1);   // «Leer todo» only when it's cut
-      if (foco) { const e = g.querySelector(foco) || g; try { e.focus({ preventScroll: true }); } catch (x) { /* */ } }
+      corte(g); B.gw = g.offsetWidth;
+      if (foco) { let e = g.querySelector(foco) || g; if (e.hidden) e = g; if (e !== g && foco === '.ifg-pqs') e.tabIndex = -1; try { e.focus({ preventScroll: true }); } catch (x) { /* */ } }   // its text, focusable as when «Leer todo» opened it; «Leer todo» gone, the globo
     }
     globoColocar();
   }
+  // «Leer todo» only when its text is cut; its last line fades (no «…» after its full stop)
+  function corte(g) { const mas = g.querySelector('.ifg-mas'), pp = g.querySelector('p.ifg-pq'); if (mas && pp) { const c = pp.scrollHeight > pp.clientHeight + 1; mas.hidden = !c; pp.classList.toggle('ifg-corte', c); } }
   function globoColocar() {
     const g = B.g, a = B.abre; if (!g) return;
+    if (g.offsetWidth !== B.gw) { B.gw = g.offsetWidth; corte(g); }   // a narrower window: it may be cut now (or no longer)
     const r = B.el && B.el.isConnected && B.el.offsetParent ? B.el.getBoundingClientRect() : a && a.isConnected ? a.getBoundingClientRect() : null; if (!r) return;   // from the group, whichever opened it
-    const W0 = g.offsetWidth, H0 = g.offsetHeight, m = 8;
+    const W0 = g.offsetWidth, m = 8;
     let x = r.left; if (x + W0 > innerWidth - m) x = Math.max(m, innerWidth - m - W0);
-    let y = r.bottom + 6; if (y + H0 > innerHeight - m) y = Math.max(m, innerHeight - m - H0);
-    g.style.transformOrigin = x + W0 / 2 < r.left + r.width / 2 ? 'top right' : 'top left';
+    // under the group, with its own scroll if it doesn't fit; above only if there's more room there: never over what opens it
+    const bajo = innerHeight - m - (r.bottom + 6), sobre = r.top - 6 - m, arriba = bajo < 200 && sobre > bajo;
+    const alto = Math.max(80, Math.min(560, arriba ? sobre : bajo)) + 'px'; if (g.style.maxHeight !== alto) g.style.maxHeight = alto;
+    const H0 = g.offsetHeight, y = arriba ? r.top - 6 - H0 : r.bottom + 6;
+    g.style.transformOrigin = (arriba ? 'bottom ' : 'top ') + (x + W0 / 2 < r.left + r.width / 2 ? 'right' : 'left');
     const l = Math.round(x) + 'px', t = Math.round(y) + 'px'; if (g.style.left !== l) g.style.left = l; if (g.style.top !== t) g.style.top = t;
   }
   // Esc and Tab while it's up; a click outside closes it and does nothing else (as the day's window, D-390); a right click closes it
@@ -332,6 +344,7 @@
   function clicFuera(e) { if (trag && Date.now() - trag < 500) { trag = 0; parar(e); } }
   function tecla(e) {
     if (!B.g) return;
+    const f = document.activeElement; if (f && f !== document.body && !B.g.contains(f) && !(B.el && B.el.contains(f))) return;
     if (e.key === 'Escape') { parar(e); cerrar(); return; }
     if (e.key === 'Tab') {   // the focus stays in the globo while it's up
       const f = [...B.g.querySelectorAll('button:not([hidden]), a[href]')]; e.preventDefault();
@@ -357,7 +370,7 @@
     _off: () => { OFF.splice(0).forEach(f => f()); cerrar(true); if (B.el) { B.el.remove(); B.el = null; } if (I() && I().vc) { I().vc.quitar('pestana', 'porque'); I().vc.quitar('lado', 'comofue'); } }
   };
   esperar().then(() => {
-    I().estilo('mesa-if-css', ESTILO);
+    I().estilo('mesa-if-css', ESTILO); B.css = true;
     on(document, 'mesa-meses', pintar);
     on(document, 'mesa-cobros', barraPintar);               // a payment changed (here or, mirando, in another window: D-549)
     on(window, 'pointerdown', fuera, true); on(window, 'click', clicFuera, true); on(window, 'keydown', tecla, true);
@@ -416,8 +429,8 @@
 #mesa .bar>.mescab+.ifb+.spacer{display:none}
 #mesa .ifb{position:absolute;left:0;top:0;z-index:1;display:flex;align-items:center;gap:10px;white-space:nowrap}
 #mesa .ifb[hidden],#mesa .ifb [hidden]{display:none}
-#mesa .ifb.ifb-sin{visibility:hidden}
-#mesa .ifb.ifb-cont{position:static}
+#mesa .ifb.ifb-sin{visibility:hidden}#mesa .ifb.ifb-mueve{opacity:0}
+#mesa .ifb.ifb-cont{position:static;margin-left:10px}
 #mesa .ifb.ifb-fila{position:static;order:99;flex:0 0 100%}
 #mesa .ifb .ifb-mini{display:none;width:32px;padding:0;justify-content:center}
 #mesa .ifb.mini .ifb-pq,#mesa .ifb.mini .ifb-pago{display:none}
@@ -434,7 +447,8 @@
 #mesa .ifb .ifb-tarde{background:var(--red-soft);border-color:transparent}#mesa .ifb .ifb-tarde .ifb-d{background:var(--red)}#mesa .ifb .ifb-mini.ifb-tarde{color:var(--red)}
 #mesa .ifb .ifb-tarde:hover{background:color-mix(in srgb,var(--red-soft),var(--red) 12%);border-color:transparent}
 #mesa .ifb button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#mesa .ifb button[aria-expanded="true"]{border-color:var(--line-strong)}
+#mesa .ifb button[aria-expanded="true"]{background:var(--bg-2);border-color:var(--line-strong)}#mesa .ifb .ifb-pq[aria-expanded="true"]{border-color:transparent;color:var(--ink)}
+#mesa .ifb .ifb-pend[aria-expanded="true"]{background:color-mix(in srgb,var(--chg-soft),var(--chg) 12%)}#mesa .ifb .ifb-tarde[aria-expanded="true"]{background:color-mix(in srgb,var(--red-soft),var(--red) 12%)}
 #mesa.client .ifb,#mesa.client .ifg{display:none}
 #mesa .ifg{position:fixed;z-index:6;width:min(440px,calc(100vw - 16px));max-height:min(560px,calc(100vh - 16px));overflow:auto;box-sizing:border-box;padding:16px 20px 18px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);color:var(--ink);font-size:14px;line-height:1.5;opacity:0;transform:scale(.97);transform-origin:top left;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}
 #mesa .ifg.on{opacity:1;transform:none}#mesa .ifg.ifg-fuera{pointer-events:none}
@@ -442,10 +456,11 @@
 #mesa .ifg section+section{margin-top:16px}
 #mesa .ifg h3{margin:0 0 6px;font-size:13px;font-weight:400;color:var(--mute);text-wrap:balance}
 #mesa .ifg .if-pq{gap:8px;max-width:none}
-#mesa .ifg-pq{margin:0;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden;text-wrap:pretty}
+#mesa .ifg-pq{margin:0;color:var(--ink);max-height:7.5em;overflow:hidden;text-wrap:pretty}
+#mesa .ifg-pq.ifg-corte{-webkit-mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent)}
 #mesa .ifg-pq b{font-weight:600;color:var(--ink)}
 #mesa .ifg-pqs:focus{outline:none}
-#mesa .ifg-mas{display:inline-flex;align-items:center;min-height:28px;margin-top:2px;padding:0;border:0;background:none;color:var(--acc-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#mesa .ifg-mas{display:inline-flex;align-items:center;min-height:28px;margin:2px 0 -6px;padding:0;border:0;background:none;color:var(--acc-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 #mesa .ifg-mas:hover{text-decoration:underline;text-underline-offset:3px}
 #mesa .ifg-mas:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 #mesa .ifg-nada{margin:0;color:var(--mute);text-wrap:pretty}
@@ -453,12 +468,14 @@
 #mesa .ifg-m{grid-column:1;color:var(--mute)}
 #mesa .ifg-e{grid-column:2;color:var(--ink-2);min-width:0}
 #mesa .ifg-i{grid-column:3;color:var(--ink-2);text-align:right;white-space:nowrap}
+#mesa .ifg-pg .ifg-g{margin-top:8px}
 #mesa .ifg-q{grid-column:2 / 4;margin:-4px 0 2px;color:var(--mute);font-size:13px;text-wrap:pretty}
 #mesa .ifg-e.ifg-tarde{color:var(--red)}
 #mesa .ifg-e.ifg-hoy{font-weight:600;color:var(--ink)}#mesa .ifg-e.ifg-hoy.ifg-tarde{color:var(--red)}
-#mesa .ifg-cf{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;font-size:13px;color:var(--mute)}
-#mesa .ifg-cf b{font-size:14px;font-weight:600;color:var(--ink)}
-@media (max-width:720px){#mesa .ifb .ifb-mini{width:30px}}
+#mesa .ifg-cf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px;margin:0;font-size:13px;line-height:1.35;color:var(--mute)}
+#mesa .ifg-cf span{display:flex;flex-direction:column;min-width:0}
+#mesa .ifg-cf b{font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:720px){#mesa .ifb .ifb-mini{width:30px}#mesa .ifb.ifb-cont{margin-left:14px}}
 @media (prefers-reduced-motion:reduce){#mesa .ifg{transition:none;transform:none}}
 `;
   (window.MESA_CARGA = window.MESA_CARGA || {}).informe = 'ok';

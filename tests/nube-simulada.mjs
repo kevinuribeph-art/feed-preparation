@@ -162,8 +162,9 @@ function servidorSimulado(reloj) {
   const vieja = (fn, d, app) => masVieja(app, S.version_minima) ? rech(fn, d, 'app', 426, 'la Mesa es más vieja que la mínima', { version_minima: S.version_minima }) : null;
   function respTurno(d) {
     const T = S.turno;
-    return { ok: true, turno: T.numero, tuyo: T.dispositivo != null && T.dispositivo === d, libre: T.dispositivo == null,
-      tiene: T.dispositivo == null ? null : { dispositivo: T.dispositivo, desde: iso(T.desde), latido: iso(T.latido), latido_hace: hace(T.latido), cola: T.cola, cola_desde: iso(T.cola_desde), cola_hace: hace(T.cola_desde) },
+    const e9 = S.esquema !== 8;   // esquema 9 (varias ventanas, lote 5: D-567): el latido dice si el editor tiene cambios sin aplicar
+    return { ok: true, turno: T.numero, tuyo: T.dispositivo != null && T.dispositivo === d, libre: T.dispositivo == null, ...(e9 ? { con_editor: true } : {}),
+      tiene: T.dispositivo == null ? null : { dispositivo: T.dispositivo, desde: iso(T.desde), latido: iso(T.latido), latido_hace: hace(T.latido), cola: T.cola, cola_desde: iso(T.cola_desde), cola_hace: hace(T.cola_desde), ...(e9 ? { editor: T.editor == null ? null : T.editor } : {}) },
       pide: T.pide == null ? null : { dispositivo: T.pide, desde: iso(T.pide_desde), hace: hace(T.pide_desde), ultima: iso(T.pide_ultima), ultima_hace: hace(T.pide_ultima), tuyo: T.pide === d },
       orden: T.orden, version_minima: S.version_minima, epoca: S.epoca, hora: iso(ahora()),
       total: [...S.registros.values()].filter(x => x.valor != null).length };   // esquema 4 (D-262): los registros vivos
@@ -179,12 +180,18 @@ function servidorSimulado(reloj) {
       T.pide_ultima = ahora();
       return respTurno(d);
     },
-    mesa_turno_latido({ dispositivo: d, turno, app, cola }) {
+    mesa_turno_no_pedir({ dispositivo: d }) {   // esquema 9 (D-566): «Cancelar» retira la petición, solo la suya
+      if (!DISP_RE.test(d || '')) return forma('mesa_turno_no_pedir', d);
+      const T = S.turno; if (T.pide === d) T.pide = T.pide_desde = T.pide_ultima = null;
+      return respTurno(d);
+    },
+    mesa_turno_latido({ dispositivo: d, turno, app, cola, editor }) {
       const fn = 'mesa_turno_latido', T = S.turno;
+      if (editor !== undefined && editor !== null && typeof editor !== 'boolean') return forma(fn, d);
       if (!DISP_RE.test(d || '') || !APP_RE.test(app || '') || !ent(turno) || !ent(cola) || cola < 0) return forma(fn, d);
       const v = vieja(fn, d, app); if (v) return v;
       if (T.dispositivo !== d || T.numero !== turno) return rech(fn, d, 'turno', 423, `la Mesa la tiene otro ordenador (turno ${T.numero})`, { turno: T.numero });
-      T.latido = ahora(); T.cola = cola;
+      T.latido = ahora(); T.cola = cola; if (S.esquema !== 8) T.editor = editor === undefined ? null : editor;
       if (cola > 0) { if (T.cola_desde == null) T.cola_desde = ahora(); } else T.cola_desde = null;
       return respTurno(d);
     },
@@ -196,7 +203,7 @@ function servidorSimulado(reloj) {
       if (!forzar && T.dispositivo != null) return rech(fn, d, 'turno', 423, 'la Mesa la tiene otro ordenador', { turno: T.numero, dispositivo: T.dispositivo });
       if (forzar && visto !== T.numero) return rech(fn, d, 'turno_cambiado', 409, 'el turno cambió', { turno: T.numero });
       const antes = { d: T.dispositivo, n: T.numero, latido: T.latido, cola: T.cola, cola_desde: T.cola_desde };
-      T.numero++; T.dispositivo = d; T.desde = T.latido = ahora(); T.cola = 0; T.cola_desde = null;
+      T.numero++; T.dispositivo = d; T.desde = T.latido = ahora(); T.cola = 0; T.cola_desde = null; T.editor = null;
       if (T.pide === d) T.pide = T.pide_desde = T.pide_ultima = null;
       anotar('turno_reclamado', d, { turno: T.numero, antes: antes.d, forzado: !!(forzar && antes.d), app });
       if (forzar && antes.d) anotar('turno_forzado', d, { turno: T.numero, antes: antes.d, turno_antes: antes.n, latido: iso(antes.latido), latido_hace: hace(antes.latido), cola: antes.cola, cola_desde: iso(antes.cola_desde) });
@@ -207,7 +214,7 @@ function servidorSimulado(reloj) {
       const fn = 'mesa_turno_soltar', T = S.turno;
       if (!DISP_RE.test(d || '') || !ent(turno)) return forma(fn, d);
       if (T.dispositivo !== d || T.numero !== turno) return rech(fn, d, 'turno', 423, 'no es tu turno', { turno: T.numero });
-      T.dispositivo = T.desde = T.latido = T.cola_desde = null; T.cola = 0;
+      T.dispositivo = T.desde = T.latido = T.cola_desde = T.editor = null; T.cola = 0;
       return respTurno(d);
     },
     mesa_escribir(a) {
@@ -336,6 +343,8 @@ function servidorSimulado(reloj) {
           if (fn === 'mesa_escribir' && Array.isArray(reg.args.cambios) && reg.args.cambios.some(x => x && S.malas.has(K(x.almacen, x.clave)))) lanzar(400, '22P05', 'unsupported Unicode escape sequence (simulado)');
           let r;
           if (c.permiso) { anotar('ajeno', reg.args.dispositivo, { funcion: fn }); r = { ok: false, error: { codigo: 'permiso', http: 403, mensaje: 'sin permiso' } }; }
+          else if (S.esquema === 8 && fn === 'mesa_turno_no_pedir') lanzar(404, 'PGRST202', 'función desconocida (esquema 8, simulado)');
+          else if (S.esquema === 8 && fn === 'mesa_turno_latido' && reg.args.editor !== undefined) { S.latidoRaro = (S.latidoRaro || 0) + 1; lanzar(404, 'PGRST202', 'mesa_turno_latido no tiene «editor» (esquema 8, simulado)'); }
           else if (S.viejo && (fn === 'mesa_visto' || fn === 'mesa_aparato' || (fn === 'mesa_actividad' && reg.args.vistos !== undefined))) lanzar(404, 'PGRST202', 'función desconocida con esos parámetros (esquema 5, simulado)');
           else if (S.sesionCerrada) r = rech(fn, reg.args.dispositivo, 'sesion', 401, 'la sesión se cerró: entra otra vez (simulado)');   // D-298
           else if (c.sinCodigo) r = rech(fn, reg.args.dispositivo, 'verificacion', 401, 'falta el código de tu app (simulado)');   // D-262
@@ -1525,6 +1534,79 @@ await grupo('NS37 «Visto», «Es mío» y «No lo reconozco» en el servidor (e
     const tras = A.cli.llamadas.length; await W.vivir(60, A);
     ok(A.cli.llamadas.length - tras <= 2 && (A.efectos.cerradas || 0) === 1, 'NS37.22 y no sigue llamando ni avisando', A.cli.llamadas.slice(tras).map(l => l.fn));
   }
+});
+
+await grupo('NS38 el Mac que mira entre aparatos (varias ventanas, lote 5: D-565 a D-567)', async () => {
+  const { W, A, sv, S } = await conTurno();
+  const B = W.nodo(DB); const rb = await W.abrir(B);
+  ok(rb && rb.modo === 'pausada' && (await fase(B)) === 'pausada', 'NS38.1 B abre con la Mesa en A: «pausada», sin pedirla', { rb, B: resumen(B) });
+  A.alm.escribirLocal('boards', 'b38', { n: 1 }); await W.hasta(async () => sv.vivo('boards', 'b38'), { tics: [A], max: 30 });
+  const r1 = await W.correr(() => B.n.mirar(), { tics: [A], max: 20 });
+  ok(r1.valor && r1.valor.nuevos >= 1 && mismo(B.alm.ver('boards', 'b38'), { n: 1 }) && (await fase(B)) === 'pausada' && !reclamos(B).length && !B.cli.llamadas.some(l => l.fn === 'mesa_turno_pedir') && !B.efectos.recargas && !(B.efectos.releidos || []).length,
+    'NS38.2 una mirada de B baja lo que A subió y B sigue «pausada», sin pedir ni reclamar, sin recargar ni releer (la cara pinta por piezas)', { r: r1.valor, B: resumen(B) });
+  ok(r1.valor && r1.valor.tiene && r1.valor.tiene.dispositivo === DA, 'NS38.3 … y dice quién la tiene', r1.valor);
+  const vA = A.cli.llamadas.filter(l => l.fn === 'mesa_turno_ver').length, rA = await W.correr(() => A.n.mirar(), { tics: [A], max: 5 });
+  ok(rA.valor && rA.valor.ocupado && A.cli.llamadas.filter(l => l.fn === 'mesa_turno_ver').length === vA, 'NS38.4 el Mac con la Mesa no mira: ni pregunta al servidor', rA.valor);
+  B.alm.escribirLocal('boards', 'b38-de-b', { n: 2 });
+  await W.correr(() => B.n.mirar(), { tics: [A], max: 20 });
+  ok(B.alm.enDiario('boards', 'b38-de-b') && !(await B.alm.sinSubir()).some(x => x.k === 'b38-de-b') && !sv.reg('boards', 'b38-de-b'), 'NS38.5 lo que este navegador tiene en su diario espera allí al mirar: ni sube ni se aparta', resumen(B));
+  // A la suelta: libre. B mira y no la coge
+  await W.correr(() => A.n.parar(), { tics: [A], max: 20 });
+  if (S.turno.dispositivo === DA) await W.correr(() => A.cli.rpc('mesa_turno_soltar', { dispositivo: DA, turno: S.turno.numero }), { max: 5 });
+  const rL = await W.correr(() => B.n.mirar(), { max: 20 });
+  ok(S.turno.dispositivo == null && rL.valor && !rL.valor.error && rL.valor.tiene == null && !reclamos(B).length && (await fase(B)) === 'pausada', 'NS38.6 con la Mesa libre, la mirada no la coge (se coge con «Usar aquí», D-254)', { r: rL.valor, turno: S.turno, B: resumen(B) });
+  // suya (este aparato la tenía al cerrarse): tampoco entra mirando
+  S.turno.dispositivo = DB; S.turno.numero++; S.turno.desde = S.turno.latido = W.reloj.t;
+  const l0 = B.cli.llamadas.length, rT = await W.correr(() => B.n.mirar(), { max: 20 });
+  ok(rT.valor && rT.valor.tuyo && !B.cli.llamadas.slice(l0).some(l => /latido|reclamar|escribir|soltar/.test(l.fn)) && !B.n.conTurno() && (await fase(B)) === 'pausada', 'NS38.7 la Mesa de este mismo aparato: la mirada no entra con ella (sin latir, reclamar ni subir)', { r: rT.valor, ll: B.cli.llamadas.slice(l0).map(l => l.fn) });
+  // sin red: «sin_conexion»; al volver, la siguiente mirada sigue
+  S.turno.dispositivo = DA; S.turno.numero++;
+  B.cli.red = true; const rR = await W.correr(() => B.n.mirar(), { max: 10 }); B.cli.red = false;
+  const fR = await fase(B), rR2 = await W.correr(() => B.n.mirar(), { max: 20 });
+  ok(rR.valor && rR.valor.error === 'sin_conexion' && fR === 'sin_conexion' && rR2.valor && !rR2.valor.error && (await fase(B)) === 'pausada', 'NS38.8 sin red, la mirada lo dice; con la red de vuelta, la siguiente vuelve a «pausada»', { rR: rR.valor, fR, rR2: rR2.valor });
+});
+
+await grupo('NS39 el editor con cambios sin aplicar, en el latido (esquema 9, D-567)', async () => {
+  { const { W, A, S } = await conTurno(w => { w.S.esquema = 8; });
+    A.efectos.editor = () => true;
+    await W.vivir(12, A);
+    const lat = A.cli.llamadas.filter(l => l.fn === 'mesa_turno_latido');
+    ok(lat.length >= 2 && lat.every(l => !('editor' in l.args)) && !S.latidoRaro && A.n.conTurno() && (await fase(A)) === 'guardado', 'NS39.1 con un servidor de antes (esquema 8) el latido nunca lleva «editor» y la Mesa sigue latiendo', { n: lat.length, raros: S.latidoRaro }); }
+  const { W, A, S } = await conTurno();
+  let ed = false; A.efectos.editor = () => ed;
+  await W.vivir(6, A);
+  ok(S.turno.editor === false, 'NS39.2 con el esquema 9 el latido dice que el editor no tiene cambios', { editor: S.turno.editor });
+  ed = true; const t0 = W.reloj.t; await W.hasta(async () => S.turno.editor === true, { tics: [A], max: 4 });
+  ok(S.turno.editor === true && W.reloj.t - t0 <= 2000, 'NS39.3 en cuanto el editor tiene cambios, el latido lo dice (sin esperar sus 5 s)', { editor: S.turno.editor, ms: W.reloj.t - t0 });
+  const B = W.nodo(DB); await W.abrir(B);
+  const v = await W.correr(() => B.n.ver(), { max: 5 });
+  ok(v.valor && v.valor.tiene && v.valor.tiene.editor === true && v.valor.tiene.dispositivo === DA, 'NS39.4 B lo ve en «ver» antes de pedirla', v.valor);
+  ed = false; await W.hasta(async () => S.turno.editor === false, { tics: [A], max: 4 });
+  ok(S.turno.editor === false, 'NS39.5 … y deja de decirlo al aplicar o cerrar', { editor: S.turno.editor });
+  A.efectos.editor = () => { throw new Error('la cara falla'); };
+  await W.vivir(7, A);
+  ok(A.n.conTurno() && S.turno.editor == null, 'NS39.6 si la cara no lo sabe, el latido no lo dice (nulo) y la Mesa sigue', { editor: S.turno.editor });
+});
+
+await grupo('NS40 «Cancelar» de «no contesta» y el Mac que cede o la pierde vuelve a mirar (D-566)', async () => {
+  const { W, A, sv, S } = await conTurno();
+  const B = W.nodo(DB); await W.abrir(B);
+  A.congelar();
+  const u = await W.correr(() => B.n.usarAqui(), { max: 40 });
+  ok(u.valor && u.valor.espera && (await fase(B)) === 'esperando', 'NS40.1 A congelado: B espera y recibe {espera}', { u: u.valor });
+  await W.correr(() => B.n.seguir(), { max: 5 });
+  const m = await W.correr(() => B.n.mirar(), { max: 20 });
+  ok((await fase(B)) === 'pausada' && m.valor && !m.valor.error && !m.valor.ocupado && !reclamos(B).length && S.turno.pide == null, 'NS40.2 «Cancelar»: B retira la petición, vuelve a «pausada» y sigue mirando sin cogerla', { m: m.valor, pide: S.turno.pide, B: resumen(B) });
+  A.descongelar(); await W.vivir(8, A);
+  ok(A.n.conTurno() && S.turno.dispositivo === DA && !A.efectos.pausas.some(p => p.motivo === 'cede'), 'NS40.2b A, al despertar, sigue con la Mesa: la petición retirada no la cede', { pausas: A.efectos.pausas, turno: S.turno.dispositivo });
+  // B la pide de verdad: A cede y queda «pausada», y mira lo que B escribe después
+  A.alm.escribirLocal('boards', 'b40-a', { n: 1 });
+  const u2 = await W.correr(() => B.n.usarAqui(), { tics: [A], max: 60 });
+  ok(u2.valor && u2.valor.hecho && A.efectos.pausas.some(p => p.motivo === 'cede') && (await fase(A)) === 'pausada' && sv.vivo('boards', 'b40-a'), 'NS40.3 A cede: sube lo suyo, la suelta y queda «pausada»', { u2: u2.valor, pausas: A.efectos.pausas, A: resumen(A) });
+  const B2 = W.nodo(DB, { alm: B.alm }); const rb2 = await W.abrir(B2);
+  B2.alm.escribirLocal('boards', 'b40-b', { n: 2 }); await W.hasta(async () => sv.vivo('boards', 'b40-b'), { tics: [B2], max: 30 });
+  const ma = await W.correr(() => A.n.mirar(), { tics: [B2], max: 20 });
+  ok(rb2 && rb2.modo === 'turno' && ma.valor && ma.valor.nuevos >= 1 && mismo(A.alm.ver('boards', 'b40-b'), { n: 2 }) && (await fase(A)) === 'pausada', 'NS40.4 A, que cedió, mira: baja lo que B escribe', { rb2, ma: ma.valor });
 });
 
 console.log('NS0 al final');

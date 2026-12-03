@@ -185,6 +185,7 @@
     // asked while losing the turn (lot 4, review 1): an opening in flight ends with the turn (vvPerder waits for it); anything else asks
     // once the turn has gone (the last to ask wins, as always)
     if (!MOVIL && locking) return vvOcupada() ? Promise.resolve() : new Promise(r => VV.tras.push(r));
+    if (mira && NUBE.pausa) return nubeCerrojo();   // looking because another device has the Mesa (lot 5, D-565): the tab's lock only, and it goes on looking
     if (mira) return miraSalir();   // asked for the turn from «mira» (MESA.open of a skill, «Usar aquí»): what it had in memory may be old and goes first (D-552)
     const ya = !!held && !locked;      // it works here already: nobody needs to hear it (lot 4, review 1)
     locked = MOVIL ? !movilTurno : !!NUBE.pausa;   // the cloud's pause (D-254) holds over a tab's claim: another computer has the Mesa; the iPhone, until it holds it
@@ -245,6 +246,7 @@
     while (mira && MV.n) await new Promise(r => MV.w.push(r));
     if (mira) miraDejar();               // sync: nothing runs between the last opening and this
     await claim();
+    if (!MOVIL && NUBE.activa && NUBE.modo == null && !locked && !VV.usando) await nubeAbrir();   // a window that opened looking never asked the cloud whose the Mesa is (lot 5): first
     vvTK();                              // the page's tasks as the other window left them (lot 4, review 2)
   }
   async function vvTK() { const P = M.personal && M.personal._p; if (!locked && P && P.cargarTK && !(M.personal.abierta && M.personal.abierta())) await P.cargarTK().catch(() => null); }
@@ -275,7 +277,8 @@
   }
   async function lockOcupado() { try { const q = await navigator.locks.query(); return (q.held || []).some(l => l.name === LOCK); } catch (e) { return true; } }
   // what arranque.js opens with (D-558): with the Mesa in use in another window of this browser, this one opens looking; free, as always
-  async function arrancar() {
+  async function arrancar() { const r = await arrancarYa(); if (!MOVIL) await vvTrasRecargar(); return r; }   // lot 5 (D-566): back where it was
+  async function arrancarYa() {
     if (MOVIL || locked || mira || held || claiming) return M.boot();
     await db().catch(() => { /* M.boot says why */ });
     if (locked || held || !(navigator.locks && navigator.locks.request) || await lockSiLibre()) return M.boot();
@@ -308,15 +311,17 @@
   async function vvQuien(q) {
     if (!mira) return;
     const n = ++VV.n;
-    if (q == null) q = (await lockOcupado()) ? 'otra ventana' : '';
+    if (q == null) q = bajaAqui() ? VV.nube : (await lockOcupado()) ? (NUBE.activa ? await vvNubeDe() : 'otra ventana') : (NUBE.pausa ? VV.nube : '');   // lot 5 (D-565): «en uso en <device>» when the Mesa is on another one
     const sm = SM(); if (!mira || !sm || n !== VV.n) return;   // a later look already answered (review 1)
     if (q !== VV.quien || !sm.activo()) { VV.quien = q; sm.poner(true, { quien: q }); }
   }
   function vvMensaje(d) {
     if (!d || d.id === TAB) return;
     if (d.t === 'vv-ed?') { if (!locked && held && bc) { try { bc.postMessage({ t: 'vv-ed', id: TAB, q: d.q, ed: edPendiente() }); } catch (e) { /* */ } } return; }   // «Usar aquí» of another window asks (D-562)
+    if (d.t === 'vv-nube?') { if (held && bc) { try { bc.postMessage({ t: 'vv-nube', id: TAB, q: d.q, aqui: bajaAqui(), quien: bajaAqui() ? VV.nube : '' }); } catch (e) { /* */ } } return; }   // whose the Mesa is, for a window without the lock (lot 5)
     if (!mira) return;
-    if (d.t === 'claim') vvQuien('otra ventana');
+    if (d.t === 'vv-nube' && !d.q) { vvQuien(); return; }   // the window with the lock started or stopped looking through the cloud
+    if (d.t === 'claim') { if (NUBE.pausa && !held) vvQuien(); else vvQuien('otra ventana'); }
     else if (d.t === 'vv-suelta') setTimeout(() => vvQuien(), 400);   // the window that worked closed or reloads: is anyone left?
   }
   // Losing the turn (another window's claim): what changes closes while the turn is still this window's, what was being written and
@@ -324,10 +329,28 @@
   async function vvPerder() {
     const pd = VV.pd; VV.pd = null;
     locking = true;                      // a claim of this window from now waits for this to end (vvTras)
-    // the other window waits 4 s for the lock before taking it: everything here ends in 3.5 s, by the clock (review 2)
-    const t0 = Date.now(), queda = () => 3500 - (Date.now() - t0);
     let ed = false, cubierta = false;
+    try { ed = await vvSoltarTodo(pd, Date.now()); }
+    finally {
+      cubierta = !!((NUBE.pausa && NUBE.modo === 'vieja') || (root && root.querySelector('.lock:not(.vv-preg)')));   // a newer Mesa came meanwhile: its cover stays (the cloud's pause is a look since lot 5, D-565)
+      locked = true; if (!cubierta) mira = true; memSoltar();   // looking from before the lock goes: the belt of txCon stops what still comes (D-554)
+    }
+    if (held) { held(); held = null; }   // the other window may read now
     try {
+      if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, fija: true, key: 'vv-ed' });
+      if (!mira) return;
+      // an opening still in flight goes on looking (its next opening asks nothing, M.boot, review 2); its writes, stopped by the belt
+      histOlvidar(); ppOlvidar();
+      vvEncender(NUBE.pausa ? (VV.nube || 'otra ventana') : 'otra ventana');
+    } finally { locking = false; VV.fin.splice(0).forEach(r => r()); vvTras(); }
+  }
+  // What changes closes while the turn is still this window's, what was being written and what is pending go in, the writes in flight
+  // end (losing the turn to another window, lot 4; to another device, lot 5). The other window waits 4 s for the lock before taking it:
+  // everything here ends in 3.5 s, by the clock (review 2). Returns whether the editor had changes not applied; leaves locked on.
+  async function vvSoltarTodo(pd, t0) {
+    const queda = () => 3500 - (Date.now() - t0);
+    let ed = false;
+    {
       vvSoltarCampo(pd);                 // what is being typed goes in, as with a click outside, and a drag in flight is cancelled
       await new Promise(r => setTimeout(r, 30));   // its blur and change (and their timeouts) run while the turn is still here
       ed = vvCerrar();
@@ -349,18 +372,8 @@
       await new Promise(r => setTimeout(r, 0));          // what closing set going (a card's text, a campaign's) reaches its transaction
       locked = true;                     // from here nothing of this window saves (save, flushNow and the cleanups look at it)
       while (TXV > 0 && queda() > 0) await new Promise(r => setTimeout(r, 20));   // a transaction on its way ends with the turn
-    } finally {
-      cubierta = !!(NUBE.pausa || (root && root.querySelector('.lock:not(.vv-preg)')));   // a newer Mesa or the cloud's pause came meanwhile: its cover stays
-      locked = true; if (!cubierta) mira = true; memSoltar();   // looking from before the lock goes: the belt of txCon stops what still comes (D-554)
     }
-    if (held) { held(); held = null; }   // the other window may read now
-    try {
-      if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, fija: true, key: 'vv-ed' });
-      if (!mira) return;
-      // an opening still in flight goes on looking (its next opening asks nothing, M.boot, review 2); its writes, stopped by the belt
-      histOlvidar(); ppOlvidar();
-      vvEncender('otra ventana');
-    } finally { locking = false; VV.fin.splice(0).forEach(r => r()); vvTras(); }
+    return ed;
   }
   // the field being written and a drag in flight, first (before anything closes): as a click outside and leaving the field
   function vvSoltarCampo(pd) {
@@ -397,6 +410,7 @@
   // everything read again and opened where it was, without reloading and without a jump
   async function usarAqui() {
     if (MOVIL || !mira || VV.usando) return;
+    if (bajaAqui()) return nubeUsar();     // another device has it (lot 5, D-566): asked of the cloud, as D-254
     VV.usando = true;
     try {
       if ((await otraEditor()) && !(await vvPreguntar())) return;
@@ -406,7 +420,8 @@
       await claim();                           // from «mira»: its openings end, memory and ⌘Z go, and the lock (the other saves, lets go and looks)
       if (NUBE.activa && !locked) await nubeAbrir();   // whose is the cloud (D-254): another device's → its pause, as today
       if (locking) await new Promise(r => VV.fin.push(r));   // lost again at once (another window asked): once it is looking (review 2)
-      if (locked) { if (mira && !S) await vvVolver(v, true); return; }   // the cloud's pause or a newer Mesa: their cover; another window asked at once: looking, where it was
+      if (locked && bajaAqui()) { if (!S) await vvVolver(v, true); VV.usando = false; return nubeUsar(v); }   // the Mesa is on another device (lot 5): now this window asks the cloud
+      if (locked) { if (mira && !S) await vvVolver(v, true); return; }   // a newer Mesa: its cover; another window asked at once: looking, where it was
       if (!NUBE.activa) { cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); avLeer(true).then(() => avAvisar(false)); estLeer().then(() => estAvisar(false)); }   // nubeAbrir reads them
       await vvVolver(v);
     } catch (e) { toast('No se pudo usar la Mesa aquí: ' + String((e && e.message) || e)); }
@@ -425,11 +440,11 @@
     });
   }
   // the question, over everything as the Mesa's covers (a window open for looking under it stays as it is)
-  function vvPreguntar() {
+  function vvPreguntar(titulo = 'La otra ventana tiene cambios sin aplicar') {
     return new Promise(res => {
       if (!shellReady()) { res(true); return; }
       const o = document.createElement('div'); o.className = 'lock vv-preg';
-      o.innerHTML = '<div class="card dlg" role="alertdialog" aria-modal="true" aria-labelledby="vv-preg-t" aria-describedby="vv-preg-p"><h3 id="vv-preg-t">La otra ventana tiene cambios sin aplicar</h3><p id="vv-preg-p">El editor está abierto allí con cambios sin aplicar. Si usas la Mesa aquí, se pierden.</p><div class="form"><div class="row"><button type="button" class="btn2" data-vv="no">Cancelar</button><button type="button" class="btn" data-vv="si">Usar aquí</button></div></div></div>';
+      o.innerHTML = '<div class="card dlg" role="alertdialog" aria-modal="true" aria-labelledby="vv-preg-t" aria-describedby="vv-preg-p"><h3 id="vv-preg-t">' + esc(titulo) + '</h3><p id="vv-preg-p">El editor está abierto allí con cambios sin aplicar. Si usas la Mesa aquí, se pierden.</p><div class="form"><div class="row"><button type="button" class="btn2" data-vv="no">Cancelar</button><button type="button" class="btn" data-vv="si">Usar aquí</button></div></div></div>';
       const antes = document.activeElement, bs = () => [...o.querySelectorAll('button')];
       const tecla = e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fin(false); }
@@ -470,7 +485,7 @@
   if (!MOVIL) {
     ['visibilitychange', 'resume'].forEach(t => document.addEventListener(t, vvAlDia));
     ['pageshow', 'focus'].forEach(t => window.addEventListener(t, vvAlDia));
-    window.addEventListener('pagehide', () => { if (!locked && held && bc) { try { bc.postMessage({ t: 'vv-suelta', id: TAB }); } catch (e) { /* */ } } });
+    window.addEventListener('pagehide', () => { if ((!locked || bajaAqui()) && held && bc) { try { bc.postMessage({ t: 'vv-suelta', id: TAB }); } catch (e) { /* */ } } });   // also the one that looked through the cloud (lot 5)
     window.addEventListener('pointerdown', e => { if (!VV.propio) VV.pd = { id: e.pointerId, t: e.target, tipo: e.pointerType }; }, true);   // a gesture in flight: losing the turn cancels it
     ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { VV.pd = null; }, true));
     if (bc) bc.addEventListener('message', e => vvMensaje(e.data));
@@ -478,6 +493,117 @@
   // what the modules say when something would change in a window that looks: the notice of «solo mira» (D-559); elsewhere, theirs
   function avisoTurno(msg) { const sm = SM(); if (mira && sm && sm.activo() && sm.avisar) sm.avisar(); else toast(msg); }
   // ---- /varias ventanas · lote 4 ----
+  // ---- varias ventanas · lote 5 (D-565 a D-570) ----
+  // Between browsers or computers (the cloud). The Mesa open on another device no longer covers this window: it looks («mira»), as with
+  // another window of this browser. The window of this browser that holds the tab's lock is the one that comes down (nube.js, every 10 s
+  // in front, on coming back and with the network back): it paints the pieces that came down and the other windows hear them by the
+  // channel, as from the window that works. «Usar aquí» asks the cloud as D-254 and reloads, back where it was; the device that cedes
+  // uploads, lets go and looks. The iPhone looks in its own way (D-268): none of this runs there.
+  VV.nube = '';   // the device that has the Mesa, as it is said («Mac · Safari (a1b2)»); '' when nobody has it
+  const VV_VOLVER = 'mesa-vv-volver';
+  const bajaAqui = () => !MOVIL && mira && !!NUBE.pausa && !!held;   // looking because another device has the Mesa, with the tab's lock: it comes down here
+  // looking through the cloud: no cover, what was open stays open (D-565)
+  function nubeMira(quien) {
+    if (MOVIL) return;
+    const antes = mira;
+    NUBE.pausa = true; NUBE.alDia = false; NUBE.pausaHtml = '';
+    if (root) root.querySelectorAll('.nubelock').forEach(x => x.remove());
+    if (quien != null) VV.nube = String(quien);
+    locked = true; mira = true;
+    if (!antes) { memSoltar(); histOlvidar(); ppOlvidar(); }
+    vvEncender(VV.nube);
+    vvNubeAvisar();
+  }
+  // what changes closes before the Mesa goes to another device (it asked for it, or took it): as losing the turn to another window
+  // (vvPerder), with the tab's lock kept; the editor's changes not applied are lost, and it says so
+  async function nubeCerrar() {
+    if (MOVIL) return false;
+    if (locking) await new Promise(r => VV.fin.push(r));   // losing the turn to another window in flight: it ends first
+    NUBE.alDia = false;
+    if (locked) { NUBE.pausa = true; return false; }       // looking already (or covered): nothing of here to close
+    const pd = VV.pd; VV.pd = null;
+    locking = true;
+    let ed = false;
+    try { ed = await vvSoltarTodo(pd, Date.now()); }
+    finally { locked = true; NUBE.pausa = true; memSoltar(); locking = false; }
+    VV.fin.splice(0).forEach(r => r());
+    histOlvidar(); ppOlvidar();
+    if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, fija: true, key: 'vv-ed' });
+    vvTras();
+    return ed;
+  }
+  // who has the Mesa now (the cloud's look): the label, here and in the other windows
+  function nubeQuien(nombre) {
+    if (MOVIL) return;
+    nombre = String(nombre || '');
+    if (nombre === VV.nube) return;
+    VV.nube = nombre;
+    if (bajaAqui()) vvQuien(nombre);
+    vvNubeAvisar();
+  }
+  function vvNubeAvisar() { if (bc) { try { bc.postMessage({ t: 'vv-nube', id: TAB }); } catch (e) { /* */ } } }
+  // a window without the lock asks the one with it whose the Mesa is: 400 ms without answer (a Mesa of before), «otra ventana»
+  function vvNubeDe() {
+    return new Promise(res => {
+      if (!bc) { res('otra ventana'); return; }
+      const q = Math.random().toString(36).slice(2), f = e => { const x = e.data; if (x && x.t === 'vv-nube' && x.q === q) fin(x.aqui ? String(x.quien || '') : 'otra ventana'); };
+      let t = 0; const fin = r => { clearTimeout(t); bc.removeEventListener('message', f); res(r); };
+      bc.addEventListener('message', f); t = setTimeout(() => fin('otra ventana'), 400);
+      try { bc.postMessage({ t: 'vv-nube?', id: TAB, q }); } catch (e) { fin('otra ventana'); }
+    });
+  }
+  // a claim from a window that looks through the cloud (a skill's MESA.open, «Usar aquí»): the tab's lock, and it goes on looking
+  function nubeCerrojo() {
+    if (held || !(navigator.locks && navigator.locks.request)) return Promise.resolve();
+    if (bc) { try { bc.postMessage({ t: 'claim', id: TAB }); } catch (e) { /* */ } }
+    if (!claiming) claiming = (async () => { if (!(await takeLock(4000))) await takeLock(0); })().finally(() => { claiming = null; vvQuien(); });
+    return claiming;
+  }
+  // a notice of the cloud over the window that looks («Pidiendo la Mesa…», «no contesta», the one that cedes): it changes nothing of
+  // «mira»; null takes it away
+  function nubeCapa(html) {
+    if (!root) return;
+    root.querySelectorAll('.nubelock').forEach(x => x.remove());
+    if (!html || !shellReady()) return;
+    const o = document.createElement('div'); o.className = 'lock nubelock'; o.innerHTML = html; root.append(o);
+    const b = o.querySelector('[data-nube="forzar"]') || o.querySelector('.btn');
+    if (b) b.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+  // «Usar aquí» with the Mesa on another device (D-566, D-567): if its editor has changes not applied, asked first; then asked of the
+  // cloud (pedir, the wait, «no contesta», forzar / «Esperar más»), and on taking it the page reloads and opens where it was
+  async function nubeUsar() {
+    if (MOVIL || !bajaAqui() || VV.usando) return;
+    VV.usando = true;
+    try {
+      const o = M.nube && M.nube._editorOtro ? await M.nube._editorOtro() : null;
+      if (o && !(await vvPreguntar(`${o.nombre} tiene cambios sin aplicar`))) return;
+      if (!bajaAqui()) return;
+      if (M.nube && M.nube._usar) await M.nube._usar();
+    } catch (e) { toast('No se pudo pedir la Mesa: ' + String((e && e.message) || e)); }
+    finally { VV.usando = false; }
+  }
+  // the reload of «Usar aquí» (D-566): where this window was, kept for 2 minutes in this tab, and opened again after the boot
+  function vvGuardarVista() { if (MOVIL || !mira) return; try { sessionStorage.setItem(VV_VOLVER, JSON.stringify({ t: Date.now(), v: vvVista() })); } catch (e) { /* it opens as always */ } }
+  async function vvTrasRecargar() {
+    let x = null;
+    try { x = JSON.parse(sessionStorage.getItem(VV_VOLVER) || 'null'); sessionStorage.removeItem(VV_VOLVER); } catch (e) { /* */ }
+    if (!x || !x.v || !(Date.now() - (+x.t || 0) < 120000) || !shellReady()) return;
+    try { await vvVolver(x.v, mira); } catch (e) { /* where the boot opened */ }
+  }
+  // what came down from the cloud in the window that looks (nubeAlmacen.aplicar): its pieces painted here (the other windows hear
+  // them by the channel, conPiezas); the stores with a channel of their own, read again here and told to the others
+  const NUBE_FAM = () => ({ cobros: [cobLeer, cobAvisar, true], cfacturas: [cobLeer, cobAvisar, true], acuerdos: [cobLeer, cobAvisar, true], paquetes: [cobLeer, cobAvisar, true], entregas: [entLeer, entAvisar, true], campanas: [campLeer, campAvisar, true], avisos: [avLeer, avAvisar, true], meses: [mesLeer, mesAvisar, true], estilos: [estLeer, estAvisar], enviados: [estLeer, estAvisar] });
+  function nubePintar(l) {
+    if (MOVIL || !mira) return;
+    const p = new Map(); for (const x of l || []) if (x && typeof x.a === 'string') pzNota(p, x.a, x.k);
+    if (!p.size || !shellReady()) return;
+    const canal = [...p.keys()].filter(n => PZ_CANAL[n]);
+    if (document.visibilityState === 'visible') pzPintar(pzLista(p)).catch(() => { VV.debe = true; }); else VV.debe = true;
+    const F = NUBE_FAM(), hechas = new Set();
+    for (const n of canal) { const f = F[n]; if (f && !hechas.has(f[0])) { hechas.add(f[0]); Promise.resolve().then(() => (f[2] ? f[0](true) : f[0]())).then(() => f[1](true)).catch(() => { /* coming back to the front reads it */ }); } }
+    if (p.has('tareas') || p.has('tfotos')) { try { document.dispatchEvent(new CustomEvent('mesa-tareas')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ } }
+  }
+  // ---- /varias ventanas · lote 5 ----
 
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
@@ -1987,7 +2113,7 @@
     if (M.blobs[id]) return M.blobs[id];
     const rec = await idbGet('files', id);
     if (rec && esRefNube(rec.blob)) {   // D-256: it came down without its photo; lot 4 brings it (a working copy of 2560 px, or the file itself)
-      if (NUBE.traerFoto && rec.blob.ruta && !mira) { const b = await NUBE.traerFoto(id); if (b) return (M.blobs[id] = b); }   // «mira» asks the cloud for nothing (D-555)
+      if (NUBE.traerFoto && rec.blob.ruta && (!mira || bajaAqui())) { const b = await NUBE.traerFoto(id); if (b) return (M.blobs[id] = b); }   // «mira» asks the cloud for nothing (D-555)
       throw new Error('esta foto aún no ha llegado a este ordenador');
     }
     if (!rec || !rec.blob) throw new Error(NUBE.activa && M.files[id] && M.files[id].pendiente ? 'esta foto aún no ha llegado a este ordenador' : 'foto no encontrada en la mesa');
@@ -2063,11 +2189,11 @@
   const PIDE_T = new Map();
   const pedirVisto = id => {
     const d = PIDE_T.has(id) ? ahora() - PIDE_T.get(id) : Infinity;   // a clock gone back counts as passed
-    if (!NUBE.pedirMini || sinPedirMini || mira || !id || !URL_HUECO.has(id) || (d >= 0 && d < 3000)) return;
+    if (!NUBE.pedirMini || sinPedirMini || (mira && !bajaAqui()) || !id || !URL_HUECO.has(id) || (d >= 0 && d < 3000)) return;
     if (NUBE.pedirMini(id) === true) PIDE_T.set(id, ahora());
   };
   async function loadThumbs(ids) {
-    if (NUBE.pedirMini && !sinPedirMini && !mira) for (const id of new Set(ids)) if (URL_HUECO.has(id)) NUBE.pedirMini(id);   // still a placeholder: asked again (lot 4); never from «mira» (D-555)
+    if (NUBE.pedirMini && !sinPedirMini && (!mira || bajaAqui())) for (const id of new Set(ids)) if (URL_HUECO.has(id)) NUBE.pedirMini(id);   // still a placeholder: asked again (lot 4); never from «mira» (D-555)
     const faltan = [...new Set(ids)].filter(id => !M.files[id] || enGris(id)), missing = [];   // one the safety net left grey is read again (D-457)
     for (let i = 0; i < faltan.length; i += 200) {
       const trozo = faltan.slice(i, i + 200), recs = {};
@@ -2081,7 +2207,7 @@
           continue;
         }
         if (rec && rec.thumb && !esRefNube(rec.thumb)) { M.files[id] = metaArchivo(rec, rec.thumb, id); M.thumbBlobs[id] = rec.thumb; }   // its thumbnail is here (its photo may still be up: lot 4)
-        else if (rec && pendienteRec(rec)) { M.files[id] = metaHueco(rec, id); M.thumbBlobs[id] = hueco(); if (NUBE.pedirMini && !sinPedirMini && !mira) NUBE.pedirMini(id); }   // came down without its photo yet (D-256); its thumbnail comes now (lot 4)
+        else if (rec && pendienteRec(rec)) { M.files[id] = metaHueco(rec, id); M.thumbBlobs[id] = hueco(); if (NUBE.pedirMini && !sinPedirMini && (!mira || bajaAqui())) NUBE.pedirMini(id); }   // came down without its photo yet (D-256); its thumbnail comes now (lot 4)
         else if (NUBE.activa && !fijo(id)) { M.files[id] = metaHueco(null, id); M.thumbBlobs[id] = hueco(); }   // with the cloud, never «missing»: it may not have arrived
         else missing.push(id);
       }
@@ -5370,7 +5496,7 @@ ${TK_FUENTES}
         const t = x.target; feed._io.unobserve(t);
         if (t.dataset.pmini) { const u = M.pastThumbs[t.dataset.pmini]; if (u) t.src = u; return; }
         const id = t.dataset.mini, g = M.files[id]; if (!g) return;
-        if (NUBE.pedirMini && !mira && URL_HUECO.has(id)) NUBE.pedirMini(id);   // with the cloud, asked only for what is seen; never from «mira» (D-555)
+        if (NUBE.pedirMini && (!mira || bajaAqui()) && URL_HUECO.has(id)) NUBE.pedirMini(id);   // with the cloud, asked only for what is seen; never from «mira» (D-555)
         t.src = g.thumbUrl || '';
       }), { root: feed, rootMargin: '600px 0px' });
       feed._io.observe(im);
@@ -10812,7 +10938,11 @@ ${TK_FUENTES}
     } catch (e) { /* the copy stays in localStorage */ }
     if (!(M.nube && M.nube._abrir)) { NUBE.modo = 'sin_modulo'; return; }   // nube.js didn't load: this browser's Mesa, nothing up or down
     let fin = null; NUBE.bajando = new Promise(r => { fin = r; });
-    try { const r = await M.nube._abrir(); NUBE.modo = (r && r.modo) || 'local'; NUBE.alDia = NUBE.modo === 'turno'; if (NUBE.modo === 'pausada' || NUBE.modo === 'vieja' || NUBE.modo === 'mirando') { NUBE.pausa = true; locked = true; } }
+    try {
+      const r = await M.nube._abrir(); NUBE.modo = (r && r.modo) || 'local'; NUBE.alDia = NUBE.modo === 'turno';
+      if (NUBE.modo === 'pausada' && !MOVIL) { const t = r.tiene; nubeMira(t ? M.nube.nombreDe(t.dispositivo) : ''); }   // another device has it: this window looks (lot 5, D-565)
+      else if (NUBE.modo === 'pausada' || NUBE.modo === 'vieja' || NUBE.modo === 'mirando') { NUBE.pausa = true; locked = true; }
+    }
     catch (e) { NUBE.modo = 'local'; console.warn('nube:', e); }
     finally { NUBE.bajando = null; fin(); }
     try { await cobLeer(true); await mesLeer(true); await entLeer(true); entAvisar(false); await campLeer(true); campAvisar(false); await avLeer(true); avAvisar(false); await estLeer(); estAvisar(false); document.dispatchEvent(new CustomEvent('mesa-tareas')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ }
@@ -12558,6 +12688,7 @@ ${TK_FUENTES}
         for (const x of saltar) o[NUBE_ST].put({ v: x.v, o: x.o, b: !!x.b }, NV(x.a, x.k));
         if (cursor != null || epoca !== undefined) { const g = o[NUBE_ST].get('estado'); g.onsuccess = () => o[NUBE_ST].put({ ...(g.result || {}), ...(cursor != null ? { cursor } : {}), ...(epoca !== undefined ? { epoca } : {}) }, 'estado'); }
       });
+      if (escribir.length && mira && !MOVIL) nubePintar(escribir);   // the window that looks paints what came down (lot 5, D-565)
     },
     confirmar: ({ versiones = [], quitar = [] }) => txSinDiario([DIARIO, NUBE_ST], 'readwrite', o => {
       for (const x of versiones) { const g = o[NUBE_ST].get(NV(x.a, x.k)); g.onsuccess = () => o[NUBE_ST].put({ v: x.v, o: x.o != null ? x.o : (g.result || {}).o, b: !!x.b }, NV(x.a, x.k)); }
@@ -12766,7 +12897,8 @@ ${TK_FUENTES}
   M._in.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista };   // varias ventanas (lot 2, D-547 to D-550): what the window that only looks calls (lot 4, D-559)
   { const f = M.boot; M.boot = async (...a) => { if (!MOVIL && locking && !vvOcupada()) await new Promise(r => VV.fin.push(r)); VV.boot++; try { return await f(...a); } finally { VV.boot--; } }; }   // losing the turn waits for a boot in flight (lot 4, review 1)
   M._in.arrancar = arrancar; M._in.avisoTurno = avisoTurno;   // varias ventanas, lot 4 (D-558, D-559): what arranque.js opens with; the notice of the modules
-  M._test.vv = { perder: () => lockHere(), usar: () => usarAqui(), estado: () => ({ mira, locked, quien: VV.quien, oye: !!VV.oir, debe: VV.debe, usando: VV.usando, txv: TXV }), quien: q => vvQuien(q), alDia: () => vvAlDia(), vista: () => vvVista() };   // the battery's hooks (VE)
+  Object.assign(M._in, { bajaAqui, nubeMira, nubeCerrar, nubeQuien, nubeCapa, vvGuardarVista });   // varias ventanas, lot 5 (D-565 to D-567): for nube.js
+  M._test.vv = { perder: () => lockHere(), usar: () => usarAqui(), estado: () => ({ mira, locked, quien: VV.quien, nube: VV.nube, pausa: !!NUBE.pausa, baja: bajaAqui(), oye: !!VV.oir, debe: VV.debe, usando: VV.usando, txv: TXV }), trasRecargar: () => vvTrasRecargar(), nubeAbrir: () => nubeAbrir(), nubeFuera: () => { NUBE.pausa = false; NUBE.pausaHtml = ''; VV.nube = ''; nubeCapa(null); }, quien: q => vvQuien(q), alDia: () => vvAlDia(), vista: () => vvVista() };   // the battery's hooks (VE)
   M._test.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista, llega: pzLlega, canal: () => ({ ...PZ_CANAL }), debe: () => pzLista(pzDebe), enMemoria: k => MEM.tab.has(k), tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook: the only caller of pintar and aLaVista while they are off
   M._test.vaciarTodo = async () => {
     if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)');   // every store empty, as a new browser (D-249: «Exportar todo» → empty → «Importar»)

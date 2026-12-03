@@ -37629,6 +37629,97 @@
       ok(!q('#mesa .vv-est'), 'el estado sigue en la cabecera');
     } finally { await veFin(); }
   });
+
+  // ---- la revisión en frío del lote 4 ----
+  prueba('VE14', 'Una apertura de esta ventana (una skill, MESA.open) que pide el turno mientras lo suelta no lo pierde: espera a que acabe de soltarlo, sin la tapa de antes, y lo coge otra vez con el cerrojo (revisión en frío)', async () => {
+    const k = (await tablero([pub(1)])).key; await M.flush();
+    try {
+      const t0 = performance.now(), p = M._test.vv.perder(), o = M.open(k);
+      await p; await o;
+      await hasta(() => !M._in.mira && !M.status().locked, 4000, 'que coja otra vez el turno');
+      ok(performance.now() - t0 < 2500, 'esperó a su propia apertura: ' + Math.round(performance.now() - t0) + ' ms');
+      const l = await navigator.locks.query();
+      ok((l.held || []).some(x => x.name === 'mesa-feed-tab'), 'con el turno y sin el cerrojo: ' + json(l.held));
+      igual([M._in.mira, M.status().locked, M.board() && M.board().key, !!q('#mesa .lock')], [false, false, k, false], 'otro estado');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE15', 'Una apertura de la interfaz a medias al perder el turno acaba antes de soltarlo (revisión en frío): después de soltarlo no se escribe nada ni frena el cinturón', async () => {
+    const K1 = (await tablero([pub(1), pub(2)])).key;
+    await M.addClient({ id: CLIENTE2, name: NOMBRE2, handle: '' });
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(5)], past: [], force: true });
+    await M.open(K1); await hasta(() => M.board() && M.board().key === K1 && celda('r1'), 4000, 'el tablero'); await M.flush();
+    try {
+      const c0 = M._test.cinturon().n;
+      const p = M._in.ir.openClient(CLIENTE2), pe = M._test.vv.perder();
+      await pe; ok(M._in.mira, 'no mira');
+      const n = await vcEscrituras(async () => { await p.catch(() => null); await hasta(() => !M._in.switching(), 4000, 'la apertura'); await espera(300); });
+      vcNada(n, 'tras soltar el turno');
+      igual(M._test.cinturon().n, c0, 'el cinturón frenó algo');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE16', '«Usar aquí» con la página personal cerrada vuelve a leer las tareas: una tarea que la otra ventana guardó mientras esta miraba está al coger el turno (revisión en frío)', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M.flush();
+    try {
+      await M.personal._p.cargarTK();
+      await vvOtra('ve16-otra');
+      const t = new Date().toISOString(), id = 'tk-ve16';
+      await vbPon('tareas', id, { id, tipo: 'tarea', txt: 'Tarea VE16 de la otra ventana', creada: t, at: t });
+      await M._test.vv.usar();
+      ok(!M._in.mira && !M.status().locked, 'sigue mirando');
+      ok(M.personal._p.TK.has(id), 'no leyó la tarea que guardó la otra ventana');
+    } finally { await veFin(); await sinTareas(); }
+  });
+
+  prueba('VE17', 'El nombre de un esporádico a medio escribir entra al perder el turno, como con un clic fuera (revisión en frío)', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e } = await epCliente('ve17esp', 'Esporádico VE17', { sinCobro: true });
+      await epAbre(e.id);
+      ppRaton(q('.pp-ep-nom'), 'click', 1); await hasta(() => q('.pp-ep-nom') && q('.pp-ep-nom').isContentEditable, 2000, 'que se escriba');
+      const n = q('.pp-ep-nom'); n.textContent = 'Esporádico VE17 nuevo'; n.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      await vvOtra('ve17-otra'); await espera(200);
+      igual(((await M._in.idbGet('tareas', e.id)) || {}).txt, 'Esporádico VE17 nuevo', 'el nombre no se guardó');
+      ok(!q('.pp-ep-nom') || !q('.pp-ep-nom').isContentEditable, 'sigue escribiéndose mirando');
+    } finally { await veFin(); await epFin(); }
+  });
+
+  prueba('VE18', 'La pregunta de «Usar aquí» (revisión en frío): Tab y ⇧Tab no salen de sus dos botones; si una Mesa más nueva la tapa y se va, «Usar aquí» acaba sin coger el turno y el foco vuelve donde estaba', async () => {
+    await tablero([pub(1)]); await M.flush();
+    let f = null;
+    try {
+      await vvOtra('ve18-otra'); f = veOtra({ ed: true }); await f.tiene;
+      const b0 = q('#mesa .vv-est button') || q('#mesa .bar button'); ok(b0, 'sin un botón en la cabecera'); b0.focus(); const a0 = D.activeElement;
+      const p = M._test.vv.usar(), o = await hasta(() => vePreg(), 3000, 'la pregunta');
+      const tab = sh => D.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Tab', shiftKey: !!sh, bubbles: true, cancelable: true }));
+      tab(); igual(D.activeElement.dataset.vv, 'si', 'Tab no va a «Usar aquí»');
+      tab(); igual(D.activeElement.dataset.vv, 'no', 'Tab sale de la pregunta');
+      tab(true); igual(D.activeElement.dataset.vv, 'si', '⇧Tab sale de la pregunta');
+      o.remove();
+      igual(await Promise.race([p.then(() => 'fin'), espera(2000).then(() => 'colgada')]), 'fin', '«Usar aquí» espera a una pregunta que ya no está');
+      ok(M._in.mira && !f.oido.includes('claim'), 'cogió el turno sin contestar');
+      ok(D.activeElement === a0, 'el foco no volvió a donde estaba');
+    } finally { if (f) f.fin(); await veFin(); }
+  });
+
+  prueba('VE19', 'Al perder el turno (revisión en frío): un aviso con «Deshacer» que se queda (el del ojo) se va; una sesión eliminada cuyo «Deshacer» aún vivía sale de su web ya, antes de soltar el turno', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M.flush();
+    await taSes('ss-ve19', { txt: 'Sesión VE19', fecha: `${MES}-12`, hora: '10:00', clientes: [CLIENTE] });
+    const q0 = M.cfg.quitarMs, f0 = M.web.quitarSesion, van = [];
+    M.cfg.quitarMs = 600000;
+    M.web.quitarSesion = async a => { van.push([a && a.id, M._in.mira]); return { ok: true }; };
+    try {
+      await M.personal._p.cargarTK();
+      ok(await M.personal.eliminar('ss-ve19'), 'no se eliminó');
+      M._in.toast('Lo verá VE19 en su web', { action: 'Deshacer', key: 'web-ojo', queda: true, ms: 10000, onAction: () => {} });
+      await vvOtra('ve19-otra');
+      igual(van.map(x => x[0]), ['ss-ve19'], 'la sesión no salió de su web al perder el turno');
+      ok(van.length === 1 && van[0][1] === false, 'salió ya mirando: ' + json(van));
+      ok(!/Lo verá VE19/.test(toasts()) && !/Sesión eliminada/.test(toasts()), 'un aviso con «Deshacer» sigue: ' + toasts());
+    } finally { M.cfg.quitarMs = q0; M.web.quitarSesion = f0; await veFin(); await sinTareas(); }
+  });
   // ---- /varias-ventanas · lote 4 ----
 
 

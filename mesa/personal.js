@@ -1953,14 +1953,17 @@
   }
   // a session or a meeting eliminated goes from its web when its «Deshacer» runs out (D-460): not if it came back meanwhile, and only
   // the last time it was eliminated counts. If it couldn't go, the notice and the indicator say why (it stays to send)
+  // A window that loses the turn (varias ventanas, lot 4) sends at once what was waiting, while it still writes (quitarYa, D-558)
   const QUITAR = new Map();
+  function quitarAhora(id) {
+    const q = QUITAR.get(id); if (!q) return Promise.resolve(null);
+    clearTimeout(q.t); QUITAR.delete(id);
+    if (TK.has(id) || !M.web || !M.web.quitarSesion) return Promise.resolve(null);
+    return M.web.quitarSesion(q.antes).then(w => { if (w && w.ok === false) I().toast(w.txt, { error: true, queda: true, ms: 8000 }); return w; }).catch(() => null);
+  }
   function quitarLuego(id, antes) {
-    const g = (QUITAR.get(id) || 0) + 1; QUITAR.set(id, g);
-    setTimeout(() => {
-      if (QUITAR.get(id) !== g) return; QUITAR.delete(id);
-      if (TK.has(id) || !M.web || !M.web.quitarSesion) return;
-      M.web.quitarSesion(antes).then(w => { if (w && w.ok === false) I().toast(w.txt, { error: true, queda: true, ms: 8000 }); }).catch(() => null);
-    }, (M.cfg && M.cfg.quitarMs) || 6000);   // as long as its «Deshacer» (the battery shortens it)
+    const v = QUITAR.get(id); if (v) clearTimeout(v.t);
+    QUITAR.set(id, { antes, t: setTimeout(() => quitarAhora(id), (M.cfg && M.cfg.quitarMs) || 6000) });   // as long as its «Deshacer» (the battery shortens it)
   }
   const notaHecha = (id, v) => cambiar(id, x => { if (x.tipo !== 'nota') return null; if (v) x.hecha = ahoraISO(); else delete x.hecha; return x; }).then(r => { pintar(); if (M.web && M.web.tocado) M.web.tocado(); return r; });   // D-385
   // a task's hour chosen in its date's calendar (D-384): «Nueva tarea» keeps it; the card saves it if the task has a date (one
@@ -2102,6 +2105,7 @@
     leer,   // the boards and the tasks, read (the iPhone's campaign, D-394): {CL, boards}
     seguir: async f => { quedarse++; try { return await f(); } finally { quedarse--; if (st.on) refrescar(); } },   // opened again with the page open, it stays (as «Usar aquí» of before): varias ventanas, lot 4 (D-562)
     pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
+    quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
     pintar, refrescar, cargarTK, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },

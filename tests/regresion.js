@@ -38785,6 +38785,115 @@
     });
   });
 
+  prueba('GD3', 'La campana de la barra (D-581): solo con fecha y en una tarea; sin elegir, «Sin aviso» en --mute; su hoja es la de la fila «Aviso» y elegir no escribe nada; quitar la fecha quita lo elegido; al crear, la tarea y después su aviso (avisoCosa, atado a ella), aplicados en ese orden, y arriba los dos', async () => {
+    await gdEnCara(async C => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      const TXT = 'Tarea GD3 con aviso'; gdEscribe(TXT);
+      ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'sin fecha hay campana');
+      await gdFecha('2026-11-12');
+      let b = W.document.querySelector('#movil [data-a="naviso"]'); ok(b, 'con fecha no sale la campana');
+      igual([mvTxt(b), b.classList.contains('mv-nb-avno'), W.getComputedStyle(b).color, b.getAttribute('aria-label')], ['Sin aviso', true, gdCol('--mute'), 'Aviso: Como las tareas\u00a0· apagado'], 'la campana sin elegir');
+      const d = diana(b); ok(d.h >= 43.5, 'la campana de ' + Math.round(d.h) + ' px de alto');
+      gdTipo('nota'); await espera(30); ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'una nota con campana'); gdTipo('tarea'); await espera(30);
+      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage);
+      await gdCampana();
+      igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir el aviso escribió');
+      b = W.document.querySelector('#movil [data-a="naviso"]');
+      igual([mvTxt(b), b.classList.contains('mv-nb-avno')], ['1 h antes +1', false], 'la campana con lo elegido');
+      // quitar la fecha quita lo elegido
+      clicCara('#movil .mv-nb[data-nb="t"] [data-a="nfecha"]'); await hojaCara('[data-a2="sin"]', 'la hoja de la fecha'); clicCara('#movil .hoja [data-a2="sin"]'); await espera(80);
+      ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'sin fecha sigue la campana');
+      await gdFecha('2026-11-12'); igual(mvTxt(W.document.querySelector('#movil [data-a="naviso"]')), 'Sin aviso', 'lo elegido volvió con la fecha');
+      await gdCampana(); await gdCliente(CLIENTE);
+      const aplica = [], ap0 = M._in.movil.aplicar; M._in.movil.aplicar = op => { aplica.push(op.campo); return ap0(op); };   // el orden en que el iPhone las aplica
+      C.corte.demora = 300; sinAviso(); gdIntro(); await espera(60);
+      const t = gdCola('mesa-movil-ops'), a = gdCola('mesa-movil-ops6');
+      igual(t.map(o => o.campo), ['tareaNueva'], 'la operación de la tarea');
+      const id = t[0].valor.id;
+      igual(a.map(o => [o.campo, o.slot, o.valor, o.tras]), [['avisoCosa', 'tar|' + id, { cuando: ['1h', '1d'] }, t[0].id]], 'su aviso, atado a ella');
+      ok(t[0].at <= a[0].at, 'el aviso va antes que la tarea');
+      igual([gdIn().value, !!W.document.querySelector('#movil [data-a="naviso"]')], ['', false], 'la barra no se vació');
+      C.corte.demora = 0; await yeGuardado('«Guardado»'); M._in.movil.aplicar = ap0;
+      igual(aplica, ['tareaNueva', 'avisoCosa'], 'el orden en que se aplican');
+      const r = await M._in.idbGet('tareas', id);
+      igual([r && r.txt, r && r.fecha, r && r.cliente], [TXT, '2026-11-12', CLIENTE], 'la tarea creada');
+      igual(M.avisos.propio('tar|' + id), ['1h', '1d'], 'su aviso');
+      const kt = C.sv.reg.get('tareas|' + id), ka = [...C.sv.reg.values()].find(x => x.almacen === 'avisos' && String(x.clave).includes(id));
+      ok(kt && ka && kt.valor.fecha === '2026-11-12' && json(ka.valor.cuando) === json(['1h', '1d']), 'arriba no están los dos (lo que baja el Mac): ' + json([!!kt, ka && ka.valor]));
+    });
+  });
+
+  prueba('GD4', 'Sin conexión, la tarea y su aviso esperan juntos (D-581): «1 sin subir», una fila; «Descartar» quita los dos; «Subir encima» sube los dos; si la tarea no entra, su aviso no se aplica', async () => {
+    await gdEnCara(async C => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      const TXT = 'Tarea GD4 sin conexión';
+      const crear = async () => { sinAviso(); gdEscribe(TXT); await gdFecha('2026-11-12'); await gdCampana(); C.corte.red = false; gdIntro(); await hasta(() => /sin subir/.test(avisoCara()), 15000, 'el aviso sin conexión'); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); };
+      await crear();
+      igual([gdCola('mesa-movil-ops').map(o => o.estado), gdCola('mesa-movil-ops6').map(o => o.estado)], [['quedo'], ['quedo']], 'no esperan los dos');
+      const cara = () => W.document.getElementById('movil').innerText;
+      ok(/1 sin subir/.test(cara()) && !/2 sin subir/.test(cara()), 'no dice «1 sin subir»');
+      C.corte.red = true; clicCara('#movil [data-a="sinsubir"]'); let h = await hojaCara('[data-sub]', 'la hoja «Sin subir»');
+      igual(h.querySelectorAll('[data-sub]').length, 1, 'el aviso va en otra fila');
+      h.querySelector('[data-des]').click(); await espera(80);
+      igual([W.localStorage.getItem('mesa-movil-ops'), W.localStorage.getItem('mesa-movil-ops6')], [null, null], '«Descartar» dejó algo');
+      igual((await tareaDe(TXT)).length, 0, 'se creó lo descartado');
+      await crear();
+      C.corte.red = true; clicCara('#movil [data-a="sinsubir"]'); h = await hojaCara('[data-sub]', 'la hoja «Sin subir» otra vez');
+      h.querySelector('[data-sub]').click(); await yeGuardado('subir encima');
+      const r = (await tareaDe(TXT))[0]; ok(r, 'la tarea no subió');
+      igual(M.avisos.propio('tar|' + r.id), ['1h', '1d'], 'su aviso no subió con ella');
+      igual([W.localStorage.getItem('mesa-movil-ops'), W.localStorage.getItem('mesa-movil-ops6')], [null, null], 'la cola no se vació');
+      // una tarea que no entra (su id no vale): su aviso, atado a ella, se va con ella sin aplicarse
+      sinAviso(); const at = Date.now();
+      W.localStorage.setItem('mesa-movil-ops', JSON.stringify([{ id: 'opgd4t1', campo: 'tareaNueva', valor: { id: 'tk_malo1', txt: 'GD4 mala', tipo: 'tarea', fecha: '2026-11-12' }, nombre: 'GD4 mala', at, estado: 'quedo' }]));
+      W.localStorage.setItem('mesa-movil-ops6', JSON.stringify([{ id: 'opgd4a1', slot: 'tar|tk_malo1', campo: 'avisoCosa', valor: { cuando: ['1h'] }, visto: { cuando: null }, nombre: 'GD4 mala', tras: 'opgd4t1', at, estado: 'quedo' }]));
+      M.movil._C.sinsubir(); h = await hojaCara('[data-sub]', 'la hoja con la mala');
+      igual(h.querySelectorAll('[data-sub]').length, 1, 'la mala y su aviso no van juntos');
+      h.querySelector('[data-sub]').click();
+      await hasta(() => !M.movil._ST.guardando && !W.localStorage.getItem('mesa-movil-ops') && !W.localStorage.getItem('mesa-movil-ops6'), 15000, 'la cola con la mala');
+      igual(M.avisos.propio('tar|tk_malo1'), null, 'se aplicó el aviso de una tarea que no entró');
+    });
+  });
+
+  prueba('GD5', 'La hoja de una sesión o una reunión nueva lleva su «Aviso» (D-581): solo con fecha, bajo «Hora»; «Como las sesiones» (o «las reuniones»); quitar la fecha lo devuelve a eso; al crear, la sesión y después su aviso, atado a ella', async () => {
+    await gdEnCara(async C => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      gdEscribe('Sesión GD5'); await gdCliente(CLIENTE); gdTipo('sesion'); await espera(30);
+      gdIntro(); let h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
+      const filas = () => [...W.document.querySelectorAll('#movil .hoja .grupo [data-ct-abre]')].map(x => x.dataset.ctAbre);
+      igual(filas(), ['fecha', 'cliente'], 'sin fecha, sus filas');
+      const dia = async d => { W.document.querySelector('#movil .hoja [data-ct-abre="fecha"]').click(); await espera(40); W.document.querySelector(`#movil .hoja [data-dia="${d}"]`).click(); await espera(40); };
+      await dia('2026-11-12');
+      igual(filas(), ['fecha', 'hora', 'aviso', 'cliente'], 'con fecha, el aviso bajo la hora');
+      const av = () => mvTxt(W.document.querySelector('#movil .hoja [data-ct-abre="aviso"] .v'));
+      igual(av(), 'Apagado Como las sesiones', 'su valor');
+      W.document.querySelector('#movil .hoja [data-ct-abre="aviso"]').click(); await espera(40);
+      h = W.document.querySelector('#movil .hoja'); igual(W.document.querySelectorAll('#movil .hoja').length, 1, 'otra hoja encima');
+      h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(W.document.querySelector('#movil .hoja')).length, 1500, 'su propio aviso');
+      ok(/Su propio aviso/.test(av()), 'la fila no dice «Su propio aviso»: ' + av());
+      // quitar la fecha: vuelve a «Como las sesiones»
+      W.document.querySelector('#movil .hoja [data-ct-abre="fecha"]').click(); await espera(40); W.document.querySelector('#movil .hoja [data-ct-dia=""]').click(); await espera(40);
+      igual(filas(), ['fecha', 'cliente'], 'sin fecha sigue el aviso');
+      await dia('2026-11-12'); igual(av(), 'Apagado Como las sesiones', 'lo elegido volvió con la fecha');
+      W.document.querySelector('#movil .hoja [data-ct-abre="aviso"]').click(); await espera(40);
+      W.document.querySelector('#movil .hoja [data-av-m="propio"]').click(); await hasta(() => yeMarcadas(W.document.querySelector('#movil .hoja')).length, 1500, 'su propio aviso otra vez');
+      C.corte.demora = 300; sinAviso(); W.document.querySelector('#movil .hoja [data-ct-a="si"]').click(); await espera(60);
+      const s = gdCola('mesa-movil-ops4'), a = gdCola('mesa-movil-ops6');
+      igual(s.map(o => o.campo), ['citaNueva'], 'la operación de la sesión');
+      igual(a.map(o => [o.campo, o.slot, o.tras]), [['avisoCosa', 'tar|' + s[0].valor.id, s[0].id]], 'su aviso, atado a ella');
+      const cuando = a[0].valor.cuando;
+      C.corte.demora = 0; await xfGuardado('crear la sesión');
+      const r = (await M._in.idbAll('tareas')).find(t => t.txt === 'Sesión GD5');
+      ok(r && r.id === s[0].valor.id && r.fecha === '2026-11-12', 'la sesión creada');
+      igual(M.avisos.propio('tar|' + r.id), cuando, 'su aviso');
+      // una reunión: «Como las reuniones»
+      sinAviso(); gdEscribe('Reunión GD5'); await gdFecha('2026-11-13'); gdTipo('reunion'); await espera(30);
+      gdIntro(); await hojaCara('[data-ct-abre="aviso"]', 'la hoja de la reunión');
+      igual(av(), 'Apagado Como las reuniones', 'el aviso de una reunión');
+      W.document.querySelector('#movil .hoja [data-ct-a="no"]').click(); await espera(60);
+    });
+  });
+
   // ---- /mesa-70 · lote 4 ----
 
 

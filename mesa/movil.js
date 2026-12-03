@@ -622,6 +622,7 @@
 #movil .nueva-meta .chip svg{width:14px;height:14px}
 #movil .seg.mv-nb-tipos{margin:8px var(--pad) 0}
 #movil .mv-nb [data-nb-pl][hidden]{display:none}
+#movil .nueva-meta .chip.mv-nb-avno{color:var(--mute)}
 #movil .chip .av{width:20px;height:20px;font-size:10px}
 #movil .tabs .tab{min-height:56px}
 #movil .tabs .tab:active svg{transform:scale(.92)}
@@ -1936,7 +1937,8 @@
   // La de Tareas ('t') crea una tarea, una nota, una sesión o una reunión; la del día del calendario de un cliente ('d'), una tarea, una
   // sesión o una reunión de ese día y ese cliente. Al tocarla salen sus tipos (sin redibujar el campo); vacía, tocar fuera los quita.
   // Una tarea o una nota se crean en línea (tareaNueva); una sesión o una reunión abren su hoja de siempre con lo de la barra ya puesto
-  // (hojaCita, citaNueva). tipo '': el de su sitio (Tarea; en Notas, Nota)
+  // (hojaCita, citaNueva). Con fecha, una tarea lleva su campana: lo elegido (aviso: undefined o null, como las tareas; una lista, el suyo)
+  // se guarda al crearla, con su operación (avisoCosa) detrás de la suya. tipo '': el de su sitio (Tarea; en Notas, Nota)
   const NUEVA = { txt: '', fecha: '', cliente: '', tipo: '', aviso: undefined, abierta: false };
   const NUEVA_D = { txt: '', tipo: '', aviso: undefined, abierta: false, de: '' };   // de: el tablero de su día (otro cliente, otra barra)
   const NB_T = { tarea: 'Tarea', nota: 'Nota', sesion: 'Sesión', reunion: 'Reunión' }, NB_PH = { tarea: 'Nueva tarea', nota: 'Nueva nota', sesion: 'Nueva sesión', reunion: 'Nueva reunión' };
@@ -1960,8 +1962,14 @@
     h += `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear" data-nb-pl${pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;
     const chips = [];
     if (!fijo && fecha) chips.push(`<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(fecha)]) + ' ' + corto(fecha))}</button>`);
+    if (tipo === 'tarea' && fecha && hayAv()) chips.push(nbCampana(st));
     if (!fijo && st.cliente) chips.push(`<button type="button" class="chip" data-a="ncliente">${av(st.cliente)}${esc(nombreCli(st.cliente))}</button>`);
     return h + (chips.length ? `<div class="nueva-meta"${fijo ? ' data-nb-pl' + pl : ''}>${chips.join('')}</div>` : '') + '</div>';
+  }
+  // la campana (D-581): lo que llegará, corto; sin elegir, lo de las tareas («Sin aviso» si está apagado), en --mute
+  function nbCampana(st) {
+    const propio = Array.isArray(st.aviso), t = avTipoVer('tar'), corto = propio ? M.avisos.corto(st.aviso) : t.on ? M.avisos.corto(t.cuando) : 'Sin aviso';
+    return `<button type="button" class="chip${propio ? '' : ' mv-nb-avno'}" data-a="naviso" aria-label="${esc('Aviso: ' + (propio ? M.avisos.texto(st.aviso) : avComoTxt('tar')))}"${sinRed() ? ' disabled' : ''}>${ic('campana')}${esc(corto)}</button>`;
   }
 
   // ---------- deslizar una fila (D-388; apple-design): una tarea o una nota, hacia la izquierda ----------
@@ -2714,11 +2722,14 @@
   };
   // ---------- una sesión o una reunión nueva (D-425): su nombre, su tipo, su día y su hora, de su cliente; la crea el núcleo (sesiones.js), con
   // su plantilla y oculta al cliente, como la nueva del Mac; su id va en la operación (un doble toque, una). pre: lo de la barra (su nombre y
-  // su fecha) y alCrear, que la vacía (D-580) ----------
+  // su fecha) y alCrear, que la vacía (D-580). Con fecha, su fila «Aviso» (D-581), como la de su página: se guarda al crearla, detrás ----------
   function hojaCita(reu, cli0, fijo, pre) {
     pre = pre || {};
     const clases = (M.sesiones && M.sesiones.movil && M.sesiones.movil.clases ? M.sesiones.movil.clases() : []).filter(c => c.k !== 'reunion');
     const ed = { txt: (pre.txt || '').slice(0, 120), clase: reu ? 'reunion' : ((clases.find(c => c.k === 'fotovideo') || clases[0] || { k: 'fotovideo' }).k), fecha: pre.fecha || '', hora: '', cliente: cli0 || '' }, e0 = JSON.stringify(ed);
+    const id = M.sesiones.movil.nuevoId(), avNueva = () => (hayAv() ? avDentro({ ref: 'tar|' + id, tipo: 'ses', como: reu ? 'Como las reuniones' : 'Como las sesiones' }) : null);
+    let avC = avNueva();
+    const avFecha = () => (ed.fecha ? (ed.hora ? X().madridISO(ed.fecha, ed.hora) : ed.fecha) : '');
     const T = reu ? 'Nueva reunión' : 'Nueva sesión', esp = M.personal._p && M.personal._p.esps ? M.personal._p.esps() : [];
     let abre = '', mes = (ed.fecha || hoy()).slice(0, 7), hh = '10', mm = '00', err = '';
     const fila = (k, t, val) => `<button type="button" class="campo" data-ct-abre="${k}" aria-expanded="${abre === k}"><span class="k">${t}</span><span class="v">${val}</span><span class="chev">${ic(abre === k ? 'arriba' : 'abajo')}</span></button>`;
@@ -2728,18 +2739,20 @@
       + (reu ? '' : `<span class="lbl">Tipo</span><div class="mv-cxch" role="group" aria-label="Tipo">${clases.map(c => `<button type="button" class="chip solo${ed.clase === c.k ? ' on' : ''}" data-ct-clase="${c.k}" aria-pressed="${ed.clase === c.k}">${esc(c.t)}</button>`).join('')}</div>`)
       + `<div class="grupo mv-cxg">${fila('fecha', 'Fecha', ed.fecha ? esc(cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha)) : 'Sin fecha')}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ct-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ct-dia="${hoy()}">Hoy</button>` })}</div>` : ''}`
       + (ed.fecha ? fila('hora', 'Hora', ed.hora ? `<span class="num">${esc(ed.hora)}</span>` : 'Sin hora') + (abre === 'hora' ? `<div class="mv-desp"><div class="ruedas"><span class="banda"></span>${ruedaHTML('h', HORAS, hh)}<b class="dos">:</b>${ruedaHTML('m', MINS, mm)}</div><button type="button" class="lnk" data-ct-sinhora style="margin:4px auto 0;display:flex">Sin hora</button></div>` : '') : '')
+      + (ed.fecha && avC ? `<button type="button" class="campo" data-ct-abre="aviso" aria-expanded="${abre === 'aviso'}"><span class="k">Aviso</span><span class="v dos">${avC.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avC.html(avFecha(), sinRed()) : ''}` : '')
       + (fijo ? '' : fila('cliente', 'Cliente', ed.cliente ? `${av(ed.cliente)}<span>${esc(nombreCli(ed.cliente))}</span>` : 'Elige') + (abre === 'cliente' ? `<div class="mv-desp estados">${(X().CL || []).map(cli).join('')}${esp.length ? `<span class="lbl">Esporádicos</span>${esp.map(x => cli({ id: x.id, name: x.txt })).join('')}` : ''}</div>` : ''))
       + `</div>${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-ct-a="no">Cancelar</button><button type="button" class="btn pri" data-ct-a="si">Crear</button></div></div>`;
-    const h = hoja(pinta(), { etiqueta: T, cambios: () => JSON.stringify(ed) !== e0 });
-    const armar = () => h.querySelectorAll('[data-rueda]').forEach(rr => armarRueda(rr, x => { if (rr.dataset.rueda === 'h') hh = x; else mm = x; ed.hora = `${hh}:${mm}`; const q = h.querySelector('[data-ct-abre="hora"] .v'); if (q) q.innerHTML = `<span class="num">${esc(ed.hora)}</span>`; }));
+    const h = hoja(pinta(), { etiqueta: T, cambios: () => JSON.stringify(ed) !== e0 || !!(avC && avC.cambia()) });
+    const armar = () => { h.querySelectorAll('.mv-desp .ruedas [data-rueda]').forEach(rr => { if (rr.closest('.mv-av-in')) return; armarRueda(rr, x => { if (rr.dataset.rueda === 'h') hh = x; else mm = x; ed.hora = `${hh}:${mm}`; const q = h.querySelector('[data-ct-abre="hora"] .v'); if (q) q.innerHTML = `<span class="num">${esc(ed.hora)}</span>`; }); }); if (avC) avEdArmar(avC.st, h); };
     const repinta = () => { const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); armar(); h.scrollTop = y; };
-    h.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.ct) ed.txt = e.target.value; });
+    h.addEventListener('input', e => { if (avC) avEdInput(e, avC.st, h, avFecha()); if (e.target.dataset && e.target.dataset.ct) ed.txt = e.target.value; });
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return;
       const t = e.target, q = sel => { const b = t.closest(sel); return b && !b.disabled ? b : null; };
+      if (avC && abre === 'aviso' && avC.clic(t, h)) return repinta();   // su aviso, desplegado (D-581)
       const ab = q('[data-ct-abre]'); if (ab) { const k = ab.dataset.ctAbre; abre = abre === k ? '' : k; if (k === 'hora' && abre && !ed.hora) ed.hora = `${hh}:${mm}`; return repinta(); }
       const d = q('[data-dia]'); if (d) { ed.fecha = d.dataset.dia; abre = ''; return repinta(); }
-      const dd = t.closest('[data-ct-dia]'); if (dd && !dd.disabled) { ed.fecha = dd.dataset.ctDia; if (!ed.fecha) ed.hora = ''; abre = ''; return repinta(); }
+      const dd = t.closest('[data-ct-dia]'); if (dd && !dd.disabled) { ed.fecha = dd.dataset.ctDia; if (!ed.fecha) { ed.hora = ''; avC = avNueva(); } abre = ''; return repinta(); }   // sin fecha no hay cuándo avisar: lo elegido se va
       const c = q('[data-cal]'); if (c) { mes = c.dataset.cal; return repinta(); }
       if (q('[data-ct-sinhora]')) { ed.hora = ''; abre = ''; return repinta(); }
       const cl = q('[data-ct-clase]'); if (cl) { ed.clase = cl.dataset.ctClase; return repinta(); }
@@ -2747,10 +2760,13 @@
       const a = q('[data-ct-a]'); if (!a) return;
       if (a.dataset.ctA === 'no') return pedirCerrar(h);
       if (!ed.cliente) { err = 'Elige su cliente.'; abre = 'cliente'; return repinta(); }
-      const txt = ed.txt.replace(/\s*\n\s*/g, ' ').trim();
+      if (avC && ed.fecha) { avEdRuedas(avC.st, h); const m = avC.mal(); if (m) { abre = 'aviso'; avC.st.err = m; return repinta(); } }
+      const txt = ed.txt.replace(/\s*\n\s*/g, ' ').trim(), nombre = txt || (reu ? 'Reunión' : 'Sesión'), opC = nuevoOp();
+      const ops = [{ id: opC, campo: 'citaNueva', valor: { id, txt, clase: ed.clase, ...(ed.fecha ? { fecha: ed.fecha } : {}), ...(ed.fecha && ed.hora ? { hora: ed.hora } : {}), cliente: ed.cliente }, nombre }];
+      const avOp = avC && ed.fecha ? avC.op(nombre) : null; if (avOp) ops.push({ ...avOp, tras: opC });   // su aviso, detrás y atado a ella
       cerrarHojas(true);
       if (pre.alCrear) pre.alCrear();
-      guardar({ campo: 'citaNueva', valor: { id: M.sesiones.movil.nuevoId(), txt, clase: ed.clase, ...(ed.fecha ? { fecha: ed.fecha } : {}), ...(ed.fecha && ed.hora ? { hora: ed.hora } : {}), cliente: ed.cliente }, nombre: txt || (reu ? 'Reunión' : 'Sesión') });
+      guardar(ops);
     });
   }
   // ---------- los cobros de un cliente (D-424): sus facturas sin cobrar con «Marcar cobrada» y «Deshacer»; lo demás, en el escritorio ----------
@@ -3117,7 +3133,11 @@
   const K_OPS7 = 'mesa-movil-ops7', NUEVOS7 = /^(ent(Fecha|Eliminar|Devolver)|cobVence|acuRenegociar)$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = l000 => { const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l000.filter(x => x.estado !== 'nueva').length; pintarChip(); };
+  const opsGuardar = l000 => { const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l000.filter(x => x.estado !== 'nueva' && !opHijo(x, l000)).length; pintarChip(); };
+  // una operación atada a otra (tras: el aviso de una tarea o una sesión nueva, D-581) va con ella: se aplica detrás, cuenta y se enseña
+  // como una en «sin subir», sube y se descarta con ella; si la suya no entra, ella tampoco
+  const opHijo = (x, l) => !!x.tras && l.some(y => y.id === x.tras && y.estado !== 'nueva');
+  const opsHijos = id => opsLeer().filter(x => x.tras === id).map(x => x.id);
   const opsQuitar = id => opsGuardar(opsLeer().filter(o => o.id !== id));
   const opsMarcar = (ids, estado) => opsGuardar(opsLeer().map(x => (ids.includes(x.id) ? { ...x, estado } : x)));
   opsGuardar(opsLeer().map(x => ({ ...x, estado: 'quedo' })));
@@ -3267,7 +3287,7 @@
     const prim = opsLeer().find(x => (o.solo ? o.solo.includes(x.id) : x.estado === 'nueva'));
     const prog = { paso: n => alPaso(n), h: null, que: prim ? esc(`«${opQue(prim).toLowerCase()}»${prim.nombre ? ' de ' + prim.nombre : ''}`) : '' };
     const toca = x => (o.solo ? o.solo.includes(x.id) : x.estado === 'nueva');
-    const res = { ok: 0, dejados: 0, quedan: 0, por: {}, fallos: [], avisos: [] }, hechos = new Set();
+    const res = { ok: 0, dejados: 0, quedan: 0, por: {}, fallos: [], avisos: [] }, hechos = new Set(), caido = new Map();   // caido: la que no entró (su motivo, o 'fuera')
     const campoDe = op => [op.key, op.slot, op.campo, op.campo === 'capTexto' ? (op.valor || {}).k : op.campo === 'subtarea' ? (op.valor || {}).sid + ':' + (op.valor || {}).accion : op.campo === 'sesMaterial' ? (op.valor || {}).ap + ':' + (op.valor || {}).m : op.campo === 'sesTexto' ? (op.valor || {}).ap : op.campo === 'sesPregunta' ? (op.valor || {}).ap + ':' + (op.valor || {}).q : op.campo === 'campEnt' ? (op.valor || {}).ent : cmpClave(op)].join('|');
     const queda = (ids, motivo) => { if (!ids.length) return; opsMarcar(ids, 'quedo'); res.quedan += ids.length; res.por[motivo] = (res.por[motivo] || 0) + ids.length; };
     const motivoDe = e => (e === 'sin turno' ? 'turno' : e === 'sin decidir' ? 'decidir' : 'fallo');
@@ -3282,6 +3302,7 @@
         for (const op of lista) {
           hechos.add(op.id);
           if (!opsLeer().some(x => x.id === op.id)) continue;   // sustituida por otra del mismo campo mientras tanto
+          if (op.tras && caido.has(op.tras)) { const m = caido.get(op.tras); if (m === 'fuera') opsQuitar(op.id); else opsMarcar([op.id], 'quedo'); caido.set(op.id, m); continue; }   // atada a una que no entró: va con ella, sin contarse aparte (D-581)
           ENVUELO = op.id;
           // «Subir encima»: lo tuyo encima (R4), salvo un caption elegido de otra tanda, que nunca se elige a ciegas
           const ciego = o.solo && op.campo === 'capElegir';
@@ -3297,10 +3318,10 @@
           ENVUELO = null;
           if (r && r.ok) { opsQuitar(op.id); if (r.dejado) res.dejados++; else { res.ok++; hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
           else if (r && pasajero(r.error)) {
-            queda([op.id], motivoDe(r.error));
+            queda([op.id], motivoDe(r.error)); caido.set(op.id, motivoDe(r.error));
             if (r.error === 'sin turno') { queda(opsLeer().filter(x => toca(x) && x.estado === 'nueva' && !hechos.has(x.id)).map(x => x.id), 'turno'); break vuelta; }
           }
-          else { opsQuitar(op.id); res.fallos.push(errorTexto(r && r.error)); }
+          else { opsQuitar(op.id); res.fallos.push(errorTexto(r && r.error)); caido.set(op.id, 'fuera'); }
         }
         if (o.solo) break;
       }
@@ -3632,6 +3653,8 @@
     const txt = st.txt.trim(); if (!txt) { const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (i) i.focus(); return; }
     const id = M.personal.nuevoId(tipo), opT = nuevoOp();
     const ops = [{ id: opT, campo: 'tareaNueva', valor: { id, txt, tipo, ...(tipo === 'tarea' && fecha ? { fecha } : {}), ...(cliente ? { cliente } : {}) }, nombre: txt }];
+    // su aviso, detrás de la tarea (la cola las aplica en orden) y atado a ella: si la tarea no entra, él tampoco (tras)
+    if (tipo === 'tarea' && fecha && Array.isArray(st.aviso)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando: st.aviso }, visto: { cuando: null }, nombre: txt, tras: opT });
     const g = guardar(ops);   // ya apuntada: la barra se vacía al momento y se guarda de fondo
     nbVaciar(k); pintar();
     await g;
@@ -3649,7 +3672,11 @@
     const t = b.dataset.ntipo; st.tipo = t === nbCtx(k).def && !st.tipo ? '' : t; st.abierta = true; pintar();
     const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (foco && i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); }   // en el mismo toque: el teclado sigue
   };
-
+  // la campana (D-581): la hoja de la fila «Aviso», que aquí devuelve lo elegido sin escribir (la tarea aún no existe)
+  C.naviso = b => {
+    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), x = nbCtx(k), fecha = x.fijo ? x.dia : st.fecha; if (!fecha) return;
+    hojaAviso({ ref: '', tipo: 'tar', nombre: st.txt.trim() || 'Nueva tarea', fecha, fechaTxt: cap1(DS[dow(fecha)]) + ' ' + corto(fecha) }, { elegir: { valor: st.aviso, alListo: v => { st.aviso = v; pintar(); } } });
+  };
   C.nfecha = () => {
     let mes = (NUEVA.fecha || hoy()).slice(0, 7), sel = NUEVA.fecha || '';
     const pinta = () => `<h2>Fecha de la tarea</h2>${calendarioHTML(sel, mes, null, { pie: `<button type="button" class="lnk" data-a2="sin"${sel ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-a2="hoy">Hoy</button>` })}<div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`;
@@ -3659,7 +3686,7 @@
       if (d && !d.disabled) { NUEVA.fecha = d.dataset.dia; cerrarHojas(); return pintar(); }
       if (c && !c.disabled) { mes = c.dataset.cal; h.innerHTML = `<div class="asa" aria-hidden="true"></div>` + pinta(); arrastrable(h); return; }
       if (!b) return;
-      if (b.dataset.a2 === 'sin') NUEVA.fecha = ''; else if (b.dataset.a2 === 'hoy') NUEVA.fecha = hoy();
+      if (b.dataset.a2 === 'sin') { NUEVA.fecha = ''; NUEVA.aviso = undefined; } else if (b.dataset.a2 === 'hoy') NUEVA.fecha = hoy();   // sin fecha no hay cuándo avisar: lo elegido se va (D-581)
       cerrarHojas(); pintar();
     });
   };
@@ -3763,9 +3790,11 @@
     const t = avTipoVer(tipo), rad = (m, txt, sub) => `<button type="button" class="campo mv-av-r" role="radio" aria-checked="${modo === m}" data-av-m="${m}"${off ? ' disabled' : ''}><span class="v dos">${esc(txt)}${sub ? `<span class="por">${esc(sub)}</span>` : ''}</span>${modo === m ? `<span class="mv-av-rd">${ic('check', 2.25)}</span>` : ''}</button>`;
     return `<div class="grupo" role="radiogroup" aria-label="Aviso">${rad('tipo', como || AV_COMO[tipo], t.on ? 'Ahora: ' + M.avisos.texto(t.cuando) : 'Ahora, apagado')}${rad('propio', 'Su propio aviso', '')}</div>`;
   }
+  // o.elegir { valor, alListo }: para algo que aún no existe (la campana de una barra, D-581): empieza en valor y «Listo» devuelve lo elegido
+  // a alListo, sin escribir nada
   function hojaAviso(c, o = {}) {
     if (!hayAv() || !c) return null;
-    const guardado = M.avisos.propio(c.ref), p0 = avPropioVer(c.ref).v, off = sinRed();
+    const el = o.elegir, guardado = el ? null : M.avisos.propio(c.ref), p0 = el ? (Array.isArray(el.valor) ? el.valor : null) : avPropioVer(c.ref).v, off = sinRed();
     let modo = p0 == null ? 'tipo' : 'propio';
     const st = avEd(p0 == null ? avTipoVer(c.tipo).cuando : p0), firma = () => JSON.stringify([modo, modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
     const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
@@ -3784,6 +3813,7 @@
       if (!igual) h._alCerrar = null;   // guardado de fondo: no vuelve a la hoja de antes (la de sus cobros), que lo enseñaría a medias
       cerrarHojas(true);
       if (igual) return;   // nada cambió: nada que guardar
+      if (el) return el.alListo(valor);
       guardar({ slot: c.ref, campo: 'avisoCosa', valor: { cuando: valor }, visto: { cuando: guardado }, nombre: c.nombre });
     });
     return h;
@@ -4030,7 +4060,7 @@
   // ---------- «sin subir»: lo que no llegó (de la cola o de la nube), con «Subir encima» o «Descartar» (D-255) ----------
   C.sinsubir = async () => {
     if (RUN) return aviso('Espera: se está guardando.');
-    const ops = opsLeer().filter(x => x.estado !== 'nueva'), nube = M.nube && M.nube.sinSubir ? await M.nube.sinSubir().catch(() => []) : [];
+    const ops0 = opsLeer().filter(x => x.estado !== 'nueva'), ops = ops0.filter(x => !opHijo(x, ops0)), nube = M.nube && M.nube.sinSubir ? await M.nube.sinSubir().catch(() => []) : [];   // una atada, con la suya (D-581)
     const ALM = { boards: 'Tablero', tareas: 'Tarea o nota', clients: 'Cliente', files: 'Foto', campanas: 'Campaña' };
     const fila2 = (t, s, d) => `<div class="campo" style="cursor:default;align-items:flex-start;padding-top:12px;padding-bottom:12px"><span class="v" style="display:block;white-space:normal"><b>${esc(t)}</b><span class="por">${esc(s)}</span></span></div><div class="botones" style="margin:0 0 12px;padding:0 12px">${d}</div>`;
     const h = hoja(`<h2>Sin subir</h2><p class="ex">${esc(plural(ops.length + nube.length, 'cambio no llegó', 'cambios no llegaron'))} a la Mesa.</p>`
@@ -4040,8 +4070,8 @@
     h.addEventListener('click', async e => { if (!h.isConnected) return;
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a2) return cerrarHojas();
-      if (b.dataset.des) { const op = opsLeer().find(x => x.id === b.dataset.des); if (op && op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); opsQuitar(b.dataset.des); cerrarHojas(); return pintar(); }
-      if (b.dataset.sub) { cerrarHojas(true); if (RUN) return aviso('Espera: se está guardando.'); return guardar([], { solo: [b.dataset.sub] }); }
+      if (b.dataset.des) { const op = opsLeer().find(x => x.id === b.dataset.des); if (op && op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); const hj = opsHijos(b.dataset.des); opsGuardar(opsLeer().filter(o => o.id !== b.dataset.des && !hj.includes(o.id))); cerrarHojas(); return pintar(); }
+      if (b.dataset.sub) { cerrarHojas(true); if (RUN) return aviso('Espera: se está guardando.'); return guardar([], { solo: [b.dataset.sub, ...opsHijos(b.dataset.sub)] }); }
       const i = b.dataset.nsub ?? b.dataset.ndes; if (i == null) return;
       const x = nube[+i], encima = b.dataset.nsub != null; cerrarHojas(true);
       const r = await conLaMesa(() => (encima ? M.nube.subirEncima([[x.a, x.k]]) : M.nube.descartar([[x.a, x.k]])));

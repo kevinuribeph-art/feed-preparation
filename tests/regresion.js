@@ -106,6 +106,9 @@
     return ids;
   }
   const dialogo = () => q('.detail:not([hidden])');
+  // lote 4 de «Varias ventanas» (D-558): el «claim» de otra ventana deja esta mirando, sin tapa; «Usar aquí» la devuelve donde estaba
+  async function vvOtra(id = 'otra-pestana-de-prueba') { const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'claim', id }); bc.close(); await hasta(() => M._in.mira, 4000, 'la mesa mirando'); }
+  async function vvUsar() { if (M._in.mira) await M._test.vv.usar(); await hasta(() => !M._in.locked && !M._in.mira, 4000, '«Usar aquí»'); }
   async function pulsar(sel, ms = 4000) { const b = await hasta(() => q(sel), ms, `el botón ${sel}`); b.click(); await espera(30); return b; }
 
   // ---------- editor ----------
@@ -7508,30 +7511,39 @@
     igual(k(b), `${DIA(9)} 01:30`, 'con hora a con hora no conservó la distancia');
   });
 
-  prueba('M44', 'Con cambios sin aplicar en el editor, el aviso de otra pestaña y el de versión nueva lo dicen, y recargar o cerrar pregunta; sin cambios, no (D-099)', async () => {
+  prueba('M44', 'Con cambios sin aplicar en el editor: al perder el turno se cierra y lo dice («se han perdido»), sin cambios se cierra callado; el aviso de versión nueva lo dice; recargar o cerrar pregunta; sin cambios o mirando, no (D-099; lote 4 de «Varias ventanas», D-558)', async () => {
     await tablero([pub(1)]);
     await poner('r1', [await foto('m44.jpg')]);
     const aviso = () => { const l = q('.lock'); return l ? l.textContent : ''; };
     const recargaPregunta = () => { const e = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(e); return e.defaultPrevented; };
     const activa = async () => { qa('.lock').forEach(x => x.remove()); await M._test.claim(); await hasta(() => !M._in.locked, 3000, 'la mesa activa otra vez'); };
-    const bc = new W.BroadcastChannel('mesa-feed'), otra = async () => { bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' }); await hasta(() => M._in.locked && q('.lock'), 3000, 'la mesa pausada'); };
+    const usar = async () => { await M._test.vv.usar(); await hasta(() => !M._in.locked && !M._in.mira && M.board() && celda('r1'), 4000, '«Usar aquí»'); };
+    const bc = new W.BroadcastChannel('mesa-feed'), otra = async () => { bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' }); await hasta(() => M._in.mira, 4000, 'la mesa mirando'); };
     try {
-      await abrirEditor('r1');                     // sin cambios: el aviso de siempre y recargar no pregunta
+      await abrirEditor('r1');                     // sin cambios: se cierra y no dice nada del editor
+      M._in.clearToasts();
       await otra();
-      ok(!/editor/i.test(aviso()), 'sin cambios, el aviso nombra el editor: ' + aviso());
-      await activa();
+      ok(!ed() && !q('.lock'), 'mirando, el editor sigue abierto o hay tapa');
+      ok(!/editor/i.test(toasts()), 'sin cambios, el aviso nombra el editor: ' + toasts());
+      ok(!recargaPregunta(), 'mirando, recargar pregunta');
+      await usar();
+      await abrirEditor('r1');
       ok(!recargaPregunta(), 'sin cambios, recargar pregunta');
       accion('add-txt');                           // un cambio sin aplicar
+      ok(recargaPregunta(), 'con cambios sin aplicar, recargar o cerrar no pregunta');
       await otra();
-      ok(aviso().includes('El editor tenía cambios sin aplicar: se perderán al usar la otra pestaña'), 'el aviso de otra pestaña no nombra el editor: ' + aviso());
-      ok(!recargaPregunta(), 'pausada, recargar pregunta otra vez (el aviso ya lo dijo)');
-      await activa();
+      ok(toasts().includes('El editor tenía cambios sin aplicar: se han perdido.'), 'al perder el turno, el aviso no nombra el editor: ' + toasts());
+      ok(!ed() && !q('.lock'), 'el editor sigue abierto o hay tapa');
+      ok(!recargaPregunta(), 'mirando, recargar pregunta');
+      await usar();
+      await abrirEditor('r1'); accion('add-txt');
       M._test.versionNueva();
       ok(/El editor tenía cambios sin aplicar: se perderán al recargar/.test(aviso()), 'el aviso de versión nueva no nombra el editor: ' + aviso());
+      ok(!recargaPregunta(), 'tapada, recargar pregunta otra vez (el aviso ya lo dijo)');
       await activa();
       ok(recargaPregunta(), 'con cambios sin aplicar, recargar o cerrar no pregunta');
-    } finally { bc.close(); if (M._in.locked) await activa(); }
-    M.libre.cerrar();
+    } finally { bc.close(); M._in.clearToasts(); if (M._in.mira) await usar(); else if (M._in.locked) await activa(); }
+    if (M.libre.abierto()) M.libre.cerrar();
     ok(!recargaPregunta(), 'con el editor cerrado, recargar pregunta');
   });
 
@@ -8036,20 +8048,19 @@
     });
   });
 
-  prueba('D26', 'Con la mesa en otra pestaña, «Editar diapositivas» de un diseño sin foto no abre nada y dice lo de siempre (D-123)', async () => {
+  prueba('D26', 'Con la mesa en otra ventana (mirando, D-558), «Editar diapositivas» de un diseño sin foto no abre nada y dice lo de siempre (D-123)', async () => {
     await tablero([pub(1, 'Carrusel')]);
-    const bc = new W.BroadcastChannel('mesa-feed');
     try {
       await conKitPrueba(async () => {
         await disenada('r1', [await foto('d26a.jpg', 1080, 1350)], textos('D26', 'Portada', 'Ficha'), false);
-        bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' }); await hasta(() => M._in.locked && q('.lock'), 3000, 'la mesa pausada');
+        await vvOtra();
         const r = await M.libre.abrir('r1', 0);
         igual(r && r.error, 'La mesa está abierta en otra pestaña: pulsa «Usar aquí» antes de editar.', 'el error');
         ok(!ed() && !M.diseno.abierto(), 'abrió el editor o el diseñador');
         const a = await M.diseno.abrir('r1', { faltaFoto: true });
         ok(a && a.error && /otra pestaña/.test(a.error) && !M.diseno.abierto(), 'el diseñador abrió en una pestaña pausada: ' + json(a));
       });
-    } finally { bc.close(); qa('.lock').forEach(x => x.remove()); await M._test.claim(); await hasta(() => !M._in.locked, 3000, 'la mesa activa otra vez'); }
+    } finally { await vvUsar(); }
   });
 
   // ---------- cierre de la auditoría, lote 6 (mesa 3.89): rendimiento y memoria ----------
@@ -18186,9 +18197,8 @@
       igual(await M.removeClient(CLIENTE2), true, 'no se eliminó el cliente');
       ok(!(await M._in.idbGet('meses', CLIENTE2 + '|2026-07')), 'quedan meses de un cliente eliminado que la caché no tenía');
       // a paused tab doesn't load
-      const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' });
-      try { await hasta(() => M._in.locked, 3000, 'la mesa pausada'); r = await M.informe.cargar(CLIENTE, MES, { porque: IF_PQ }); ok(r.error && /locked/.test(r.error), 'una pestaña pausada carga'); }
-      finally { bc.close(); await M._test.claim(); await hasta(() => !M._in.locked, 3000, 'la mesa activa otra vez'); }
+      try { await vvOtra(); r = await M.informe.cargar(CLIENTE, MES, { porque: IF_PQ }); ok(r.error && /locked/.test(r.error), 'una pestaña pausada carga'); }   // mirando (D-558)
+      finally { await vvUsar(); }
       // the notice of another tab (its channel) brings the view up to date
       ok((await M.informe.cargar(CLIENTE, '2026-10', { resumen: IF_RES() })).ok, 'no carga el resumen');
       await vistaCliente(true); M._in.render(); await espera(60); ok(ifCf(), 'sin «Cómo fue»');
@@ -27101,15 +27111,14 @@
           for (const m of [FD_OCT, '2026-09', MES]) { const r = await M._in.mesActivo.pon(m, 'prueba'); ok(r && r.ok, 'pon: ' + json(r)); }
           M._in.renderFeed(); feed.scrollTop = 0; await espera(30);
         });
-        // en pausa
-        const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' });
-        await hasta(() => M._in.locked && q('.lock'), 3000, 'la mesa pausada');
+        // mirando (lote 4 de «Varias ventanas», D-558: otra ventana tiene el turno; antes, la tapa): mirar y cambiar de mes por la cabecera
+        await vvOtra();
         c2 = await fcContar(async () => {
           for (let y = 0; y <= feed.scrollHeight; y += 120) { feed.scrollTop = y; await espera(16); }
-          const r = await M._in.mesActivo.pon(FD_OCT, 'prueba'); ok(r && r.error, 'en pausa cambió de mes');
+          await M._in.cabecera.ir(FD_OCT); await espera(200); ok(M._in.mira, 'mirando, cambiar de mes pidió el turno');
           M._in.renderFeed(); await espera(300);
         });
-      } finally { W.fetch = f0; qa('.lock').forEach(x => x.remove()); await M._test.claim(); }
+      } finally { W.fetch = f0; await vvUsar(); }
       igual([c.idb, c.ls, red], [0, 0, 0], 'mirar escribió o pidió algo: ' + json(c.que));
       igual([c2.idb, c2.ls], [0, 0], 'en pausa escribió: ' + json(c2.que));
     } finally { await limpiar(); }
@@ -36237,7 +36246,7 @@
     } finally { soltar(); otra.close(); if (po) po.disconnect(); }
   });
 
-  prueba('VB15', 'Apagado: en el código nadie llama a piezas.pintar, a piezas.aLaVista ni a piezas.oir fuera de MESA._test, y los ganchos de la página personal solo los usa esa pasada (y ninguna función de mesa.js tapa a otra con su nombre); así, un aviso de otra pestaña no lee ni dibuja nada (D-551)', async () => {
+  prueba('VB15', 'Solo mirando (D-551; encendido por el lote 4, D-559): en el código nadie llama a piezas.pintar, a piezas.aLaVista ni a piezas.oir fuera de MESA._test y del bloque del lote 4 de mesa.js, y los ganchos de la página personal solo los usa esa pasada (y ninguna función de mesa.js tapa a otra con su nombre); así, un aviso de otra pestaña no lee ni dibuja nada (D-551)', async () => {
     await tablero([pub(1), pub(2)]); await M.flush();
     const mods = new Set();
     for (const pag of ['index.html', 'movil.html']) [...(await (await W.fetch(pag + '?vb=' + Date.now())).text()).matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].forEach(x => mods.add(x[1]));
@@ -36259,14 +36268,15 @@
       // lo que trabaja en una pasada solo se llama dentro de su bloque (y pzPinta y pzSiembra solo cambian allí); fuera, solo se mira
       const ls = src.split('\n'), i0 = ls.findIndex(l => /painting the pieces another tab wrote/.test(l)), i1 = ls.findIndex((l, i) => i > i0 && /the client's boards in memory \(feed continuo/.test(l));
       ok(i0 > 0 && i1 > i0, 'el bloque de la pasada: ' + i0 + '–' + i1);
-      const fuera = [];
-      ls.forEach((l, i) => { if (i >= i0 && i <= i1) return; const cod = l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1');
+      const fuera = [], j0 = ls.findIndex(l => /---- varias ventanas · lote 4 \(/.test(l)), j1 = ls.findIndex(l => /---- \/varias ventanas · lote 4 ----/.test(l));
+      ok(j0 > 0 && j1 > j0, 'el bloque del lote 4: ' + j0 + '–' + j1);
+      ls.forEach((l, i) => { if (i >= i0 && i <= i1) return; if (i > j0 && i < j1 && /\bpz(Pintar|ALaVista|Oir)\(/.test(l)) return; const cod = l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1');
         if (/\bpz(Pasada|Tablero|Tableros|OtroMes|Bandeja|LeerBandeja|Clientes|Ubicaciones|Archivos|SoltarFotos|Armar|Previos|Todos|EnCola|Pintar|ALaVista)\b/.test(cod) && !/^  M\._(in|test)\.piezas = \{/.test(l)) fuera.push(i + 1);
         if (/\bpzMorfMes\b/.test(cod) && !/if \(pzPinta && !keep && pzMorfMes\(/.test(cod)) fuera.push(i + 1);
         if (/\bpz(Pinta|Siembra|Todas|Espera)\s*(\+\+|--|=(?!=))/.test(cod) || /(\+\+|--)\s*pzPinta\b/.test(cod)) fuera.push(i + 1); });
       igual(fuera, [], 'líneas de mesa.js fuera de la pasada que la llaman o cambian su estado'); }
     for (const k of ['pzPintar', 'pzALaVista', 'pzOir']) {
-      igual(usos[k].length, 3, `${k}: su definición y lo que se exporta (MESA._in.piezas y MESA._test.piezas), y son ` + json(usos[k]));
+      igual(usos[k].length, 4, `${k}: su definición, lo que se exporta (MESA._in.piezas y MESA._test.piezas) y su uso en el bloque del lote 4, y son ` + json(usos[k]));
       ok(usos[k].some(x => x.startsWith('function ' + k + '(')) && usos[k].filter(x => /^M\._(in|test)\.piezas = \{/.test(x)).length === 2, `${k}: ` + json(usos[k]));
     }
     ok(usos.pieza.length && usos.pieza.every(m => m === 'mesa.js') && usos.piezasPintar.length && usos.piezasPintar.every(m => m === 'mesa.js'), 'los ganchos de la página personal: ' + json([usos.pieza, usos.piezasPintar]));
@@ -36558,7 +36568,8 @@
     try {
       await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r2"]'), 4000, 'el tablero');
       const SM = vaSM(); ok(SM && /^1\.\d+$/.test(SM.version), 'sin MESA._in.soloMira 1.x');   // 1.1 desde el lote 3 (D-555): «Visto» de la nube, «cambiar»
-      igual([(W.MESA_CARGA || {}).solomira, SM.activo(), SM.alUsarAqui, typeof SM.poner, typeof M._test.soloMira], ['ok', false, null, 'function', 'function'], 'apagado al abrir');
+      SM.olvidar();   // desde el lote 4 (D-558) otras pruebas miran de verdad: lo que frenó entonces no cuenta aquí
+      igual([(W.MESA_CARGA || {}).solomira, SM.activo(), SM.alUsarAqui, typeof SM.poner, typeof M._test.soloMira], ['ok', false, null, 'function', 'function'], 'apagado al abrir (con el turno, sin «Usar aquí»)');
       // apagado, lo que cambia cambia: «Quitar» quita la foto de la publicación
       vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) [data-act="unpick"]'), 3000, '«Quitar»');
       const f0 = slot('r2').photos.slice(); vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80);
@@ -36899,7 +36910,7 @@
     } finally { await vaFin(); }
   });
 
-  prueba('VA8', '«Apagado» (D-541, D-545): fuera de MESA._test nadie enciende el modo; mesa.js solo cuelga el estado en su bloque; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente', async () => {
+  prueba('VA8', '«Apagado» (D-541, D-545; encendido por el lote 4, D-559): solo mesa.js enciende el modo, en su bloque del lote 4, y cuelga el estado en el del lote 1; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente', async () => {
     const tx = async f => (await W.fetch(f + '?va=' + Date.now())).text();
     const ix = await tx('index.html'), mods = [...ix.matchAll(/<script([^>]*)\ssrc="([^"?]+)/g)].map(m => [m[2], /\basync\b/.test(m[1])]);
     const i = mods.findIndex(m => m[0] === 'mesa.js'); igual(mods[i + 1], ['solomira.js', false], 'solomira.js no va sin async justo detrás de mesa.js');
@@ -36908,11 +36919,13 @@
     const malas = [];
     for (const [m] of mods) {
       if (m === 'solomira.js') continue;
-      const t = await tx(m); let dentro = false;
+      const t = await tx(m); let dentro = false, d4 = false;   // lote 4 (D-559): mesa.js lo enciende y lo apaga en su bloque
       t.split('\n').forEach((l, k) => {
         if (/---- varias-ventanas · lote 1 ----/.test(l)) { dentro = true; return; }
         if (/---- \/varias-ventanas · lote 1 ----/.test(l)) { dentro = false; return; }
-        if (/soloMira|vv-mira|vv-est|vv-solo-mira/.test(l) && !(m === 'mesa.js' && dentro && /soloMira\.armar\(\)/.test(l))) malas.push(`${m}:${k + 1}`);
+        if (/---- varias ventanas · lote 4 \(/.test(l)) { d4 = true; return; }
+        if (/---- \/varias ventanas · lote 4 ----/.test(l)) { d4 = false; return; }
+        if (/soloMira|vv-mira|vv-est|vv-solo-mira/.test(l) && !(m === 'mesa.js' && ((dentro && /soloMira\.armar\(\)/.test(l)) || (d4 && /M\._in\.soloMira/.test(l))))) malas.push(`${m}:${k + 1}`);
       });
     }
     igual(malas, [], 'nombran el modo fuera de su sitio');
@@ -37254,7 +37267,9 @@
     }
     igual(malas, [], 'entran en «mira» fuera del gancho de las pruebas');
     const mj = await tx('mesa.js');
-    igual(mj.split('\n').filter(l => /\bmira = true\b/.test(l) && !/^\s*\/\//.test(l)).length, 1, '«mira» se enciende en más de un sitio');
+    { const ls = mj.split('\n'), en = [];   // lote 4 (D-558): también al abrir con la Mesa en uso (arrancar) y al perder el turno (vvPerder)
+      ls.forEach((l, i) => { if (/\bmira = true\b/.test(l) && !/^\s*\/\//.test(l)) { let j = i; while (j > 0 && !/^  (async )?function (\w+)/.test(ls[j])) j--; en.push((ls[j].match(/function (\w+)/) || [])[1]); } });
+      igual(en, ['miraPoner', 'arrancar', 'vvPerder'], '«mira» se enciende en otro sitio'); }
     ok(/M\._test\.sinTurno = async si => \{/.test(mj), 'sin el gancho de las pruebas');
     ok(/if \(NUBE\.activa && !mira && Date\.now\(\) - zfLeido > 110e3\) await zfLeer\(\);/.test(mj), 'lo que dijo Zernio se lee también mirando');
     await M.flush();
@@ -37262,20 +37277,22 @@
     igual([M._in.mira, M._in.tapada, M.status().locked], [false, false, false], 'abre mirando o tapada');
   });
 
-  prueba('VC7', 'La tapa de siempre no cambia (D-552): con el turno, el «claim» de otra pestaña tapa la ventana como hoy («La mesa está abierta en otra pestaña»), no es «mira» y no navega; «Usar aquí» la devuelve', async () => {
+  prueba('VC7', 'La tapa de siempre ya no sale (D-552, cambiado en el lote 4, D-558): con el turno, el «claim» de otra ventana deja esta mirando, sin tapa, con su cara y navegando; «Usar aquí» la devuelve al mismo tablero', async () => {
     const k0 = (await tablero([pub(1), pub(2)])).key; await M.flush();
     await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
     await M.open(k0); await hasta(() => M.board() && M.board().key === k0 && celda('r1'), 4000, 'el tablero');
     try {
-      const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'claim', id: 'vc7-otra' }); bc.close();
-      await hasta(() => q('#mesa .lock:not(.nubelock) [data-act="takeover"]'), 4000, 'la tapa');
-      igual(vcEstado(), [false, true, true], 'tapada');
-      await M._in.cabecera.ir('2026-12'); await espera(300);
-      igual(M.board() && M.board().key, k0, 'tapada, la cabecera cambió de tablero');
-      q('#mesa .lock [data-act="takeover"]').click();
-      await hasta(() => !q('#mesa .lock') && !M.status().locked && M.board() && celda('r1'), 6000, '«Usar aquí»');
+      await vvOtra('vc7-otra');
+      igual(vcEstado(), [true, false, true], 'mirando');
+      ok(!q('#mesa .lock') && M._in.soloMira.activo(), 'hay tapa o no está su cara');
+      await M._in.cabecera.ir('2026-12'); await hasta(() => M.board() && M.board().key !== k0, 4000, 'mirando, la cabecera no cambia de tablero');
+      await M._in.cabecera.ir(MES); await hasta(() => M.board() && M.board().key === k0 && celda('r1'), 4000, 'de vuelta al tablero');
+      ok(M._in.mira, 'navegar pidió el turno');
+      await M._test.vv.usar();
+      await hasta(() => !q('#mesa .lock') && !M.status().locked && M.board() && M.board().key === k0 && celda('r1'), 6000, '«Usar aquí»');
       igual(vcEstado(), [false, false, false], 'de vuelta');
-    } finally { if (q('#mesa .lock [data-act="takeover"]')) { q('#mesa .lock [data-act="takeover"]').click(); await espera(800); } }
+      ok(!M._in.soloMira.activo(), 'con el turno, su cara sigue');
+    } finally { await vvUsar(); }
   });
   // las aperturas públicas (MESA.open / openClient / init) que no llevan la marca de la interfaz: en «mira» piden el turno
   function vcPublicas() {
@@ -37381,6 +37398,239 @@
     } finally { await vcSale(); }
   });
   // ---- /varias-ventanas · lote 3 ----
+
+  // ---- varias-ventanas · lote 4 ---- encender: varias ventanas del mismo navegador (D-558 a D-562)
+  // =====================================================================================================
+  // otra ventana de mentira: coge el cerrojo de la Mesa desde la página de la batería (el mismo origen: el mismo cerrojo que el
+  // marco), contesta o no a «¿tiene el editor cambios?» y suelta el cerrojo cuando esta ventana pide el turno, como una de verdad
+  function veOtra(o = {}) {
+    let soltar = null, cogido = false; const oido = [];
+    const tiene = new Promise(r => { navigator.locks.request('mesa-feed-tab', () => { cogido = true; r(); return new Promise(s => { soltar = s; }); }); });
+    const bc = new BroadcastChannel('mesa-feed');
+    bc.onmessage = e => { const d = e.data; if (!d) return; oido.push(d.t);
+      if (d.t === 'vv-ed?' && o.ed != null) bc.postMessage({ t: 'vv-ed', id: 've-otra', q: d.q, ed: o.ed });
+      if (d.t === 'claim' && soltar) { soltar(); soltar = null; } };
+    const suelta = () => { if (soltar) { soltar(); soltar = null; } };
+    return { tiene, oido, cogido: () => cogido, suelta, decir: m => bc.postMessage(m), fin: () => { suelta(); bc.close(); } };
+  }
+  const veEst = () => { const e = q('#mesa .vv-est'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const vePreg = () => q('#mesa .lock.vv-preg');
+  async function veFin() { try { M.libre.cerrar(); } catch (e) { /* */ } M._in.closeDetail(); M._in.clearToasts(); paginaCerrada(); await vvUsar(); }
+
+  prueba('VE1', 'Perder el turno (D-558): el «claim» de otra ventana deja esta mirando, sin la tapa de antes, con su cara («Mirando», nadie más tiene la Mesa) y en el mismo tablero; el ⌘Z del tablero y el de la página personal se vacían (D-560); mirando, nada se escribe', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    try {
+      await poner('r1', [await foto('ve1.jpg')]); ok(M._test.hist().undo > 0, 'sin un paso de ⌘Z');
+      await hasta(() => M.personal && M.personal._p && M.personal._p.H, 4000, 'el ⌘Z de la página'); M.personal._p.H.u.push({ ve1: true });
+      const k = M.board().key;
+      await vvOtra('ve1-otra');
+      igual(vcEstado(), [true, false, true], 'no mira');
+      ok(!q('#mesa .lock') && !/abierta en otra pestaña/.test(q('#mesa').textContent), 'la tapa de antes sigue');
+      ok(M._in.soloMira.activo() && typeof M._in.soloMira.alUsarAqui === 'function', 'sin su cara o sin «Usar aquí»');
+      await hasta(() => veEst().startsWith('Mirando') && !/en uso/.test(veEst()), 3000, '«Mirando» solo (nadie tiene la Mesa)');
+      igual([M.board() && M.board().key, M._test.hist().undo, M._test.hist().redo, M.personal._p.H.u.length, M.personal._p.H.r.length], [k, 0, 0, 0, 0], 'otro tablero o queda ⌘Z');
+      const n = await vcEscrituras(async () => { M._in.render(); await espera(300); });
+      vcNada(n, 'mirando');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE2', 'Al perder el turno (D-559): «Editar cliente» y «Nuevo cliente» se cierran como con su ×; la ventana de una publicación sigue abierta para mirar; los avisos con «Deshacer» se van; el editor con cambios sin aplicar se cierra y lo dice, una vez', async () => {
+    await tablero([pub(1), pub(2)]); await poner('r1', [await foto('ve2.jpg')]); await M.flush();
+    const pulsa = act => { const b = D.createElement('button'); b.type = 'button'; b.hidden = true; b.dataset.act = act; M._in.root().append(b); b.click(); b.remove(); };
+    try {
+      pulsa('editclient'); await hasta(() => q('form[data-form="editclient"]'), 3000, '«Editar cliente»');
+      await vvOtra('ve2-a'); ok(!q('form[data-form="editclient"]') && !dialogo(), '«Editar cliente» sigue abierto mirando');
+      await vvUsar();
+      pulsa('newclient'); await hasta(() => dialogo() && dialogo().dataset.dlg === 'newclient', 3000, '«Nuevo cliente»');
+      await vvOtra('ve2-b'); ok(!dialogo(), '«Nuevo cliente» sigue abierto mirando');
+      await vvUsar();
+      M._in.openDetail('r2'); await hasta(() => dialogo() && dialogo().dataset.slot === 'r2', 3000, 'la publicación');
+      M._in.toast('Quitada · ve2', { action: 'Deshacer', onAction: () => {} });
+      await vvOtra('ve2-c');
+      ok(dialogo() && dialogo().dataset.slot === 'r2' && !dialogo().dataset.dlg, 'la ventana de la publicación se cerró');
+      ok(!/Quitada · ve2/.test(toasts()), 'el aviso con «Deshacer» de esta ventana sigue');
+      await vvUsar(); M._in.closeDetail();
+      await abrirEditor('r1'); accion('add-txt'); M._in.clearToasts();
+      await vvOtra('ve2-d');
+      ok(!ed(), 'el editor sigue abierto');
+      igual(qa('.toasts .toast').filter(t => t.textContent.includes('El editor tenía cambios sin aplicar: se han perdido.')).length, 1, 'el aviso del editor, una vez');
+      ok(q('.toasts .toast[data-msg="vv-ed"][data-queda="1"]'), 'el aviso del editor no se queda hasta cerrarlo');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE3', 'Lo que se estaba escribiendo entra antes de soltar el turno (D-559): el título de una tarea a medio escribir se guarda y la tarjeta se cierra', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M.flush();
+    try {
+      const t = await M.personal.tarea({ txt: 'Tarea VE3' });
+      await paginaAbierta(); M.personal._p.abrirCard(t.id, { ed: true }); await hasta(() => ppCard() && ppCard().querySelector('[data-pp="ct"]'), 3000, 'la tarjeta');
+      const tt = ppCard().querySelector('[data-pp="ct"]'); tt.focus(); tt.textContent = 'Tarea VE3 escrita'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      await vvOtra('ve3-otra'); await espera(200);
+      const r = (await M.personal.tareas()).find(x => x.id === t.id);
+      igual(r && r.txt, 'Tarea VE3 escrita', 'lo escrito no se guardó');
+      ok(!ppCard() || !ppCard().classList.contains('ed'), 'la tarjeta sigue escribiéndose');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE4', '«Usar aquí» (D-562): coge el turno sin recargar y deja la ventana donde estaba: el mismo tablero, la publicación abierta, el feed a la misma altura y la página personal abierta; lee otra vez lo que la otra ventana guardó', async () => {
+    const ps = []; for (let i = 1; i <= 15; i++) ps.push(pub(i)); const k = (await tablero(ps)).key; await M.flush();
+    try {
+      const feed = q('.feed'); ok(feed.scrollHeight > feed.clientHeight + 120, 'el feed no se desliza');
+      feed.scrollTop = 140; await espera(60); const y0 = feed.scrollTop;
+      M._in.openDetail('r3'); await hasta(() => dialogo() && dialogo().dataset.slot === 'r3', 3000, 'la publicación');
+      await vvOtra('ve4-otra');
+      const rec = await M._in.idbGet('boards', k); rec.slots.find(x => x.id === 'r2').name = rec.slots.find(x => x.id === 'r2').notionName = 'Foto 9.9'; rec.savedAt = vbMas(rec.savedAt);
+      await vbPon('boards', k, rec);   // lo que guardó la otra ventana mientras esta miraba
+      await M._test.vv.usar();
+      igual([M._in.mira, M.status().locked, M.board() && M.board().key], [false, false, k], 'no cogió el turno o cambió de tablero');
+      ok(dialogo() && dialogo().dataset.slot === 'r3', 'la publicación no sigue abierta');
+      ok(Math.abs(q('.feed').scrollTop - y0) <= 2, `el feed saltó: ${y0} → ${q('.feed').scrollTop}`);
+      igual(slot('r2').name, 'Foto 9.9', 'no leyó lo que guardó la otra ventana');
+      M._in.closeDetail();
+      await paginaAbierta(); await vvOtra('ve4-pp'); ok(M.personal.abierta(), 'mirando, la página personal se cerró');
+      await M._test.vv.usar(); ok(!M._in.mira && M.personal.abierta(), '«Usar aquí» cerró la página personal');
+      ok(!M._in.soloMira.activo() && M._in.soloMira.alUsarAqui === null, 'con el turno, su cara sigue');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE5', '«Usar aquí» con el editor de la otra ventana con cambios sin aplicar (D-562): pregunta («La otra ventana tiene cambios sin aplicar»), con «Cancelar» delante; Esc y «Cancelar» no cogen el turno; «Usar aquí» sí, y la otra lo suelta', async () => {
+    await tablero([pub(1)]); await M.flush();
+    let f = null;
+    try {
+      await vvOtra('ve5-otra'); f = veOtra({ ed: true }); await f.tiene;
+      let p = M._test.vv.usar(); const o = await hasta(() => vePreg(), 3000, 'la pregunta');
+      igual([o.querySelector('h3').textContent, o.querySelector('p').textContent, [...o.querySelectorAll('button')].map(b => b.textContent)],
+        ['La otra ventana tiene cambios sin aplicar', 'El editor está abierto allí con cambios sin aplicar. Si usas la Mesa aquí, se pierden.', ['Cancelar', 'Usar aquí']], 'la pregunta');
+      ok(D.activeElement && D.activeElement.dataset.vv === 'no', 'el foco no está en «Cancelar»');
+      D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await p;
+      ok(!vePreg() && M._in.mira && f.cogido() && !f.oido.includes('claim'), 'Esc cogió el turno');
+      p = M._test.vv.usar(); await hasta(() => vePreg(), 3000, 'la pregunta otra vez');
+      vaClic(vePreg().querySelector('[data-vv="no"]')); await p;
+      ok(!vePreg() && M._in.mira && !f.oido.includes('claim'), '«Cancelar» cogió el turno');
+      p = M._test.vv.usar(); await hasta(() => vePreg(), 3000, 'la pregunta, la tercera');
+      vaClic(vePreg().querySelector('[data-vv="si"]')); await p;
+      ok(!vePreg() && !M._in.mira && !M.status().locked && f.oido.includes('claim'), '«Usar aquí» no cogió el turno');
+    } finally { if (f) f.fin(); await veFin(); }
+  });
+
+  prueba('VE6', '«Usar aquí» con una ventana que no contesta (colgada, o una Mesa de antes): espera un segundo y coge el turno sin preguntar (D-562)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    let f = null;
+    try {
+      await vvOtra('ve6-otra'); f = veOtra({}); await f.tiene;
+      let vista = false; const t0 = performance.now(), p = M._test.vv.usar();
+      while (M._in.mira && performance.now() - t0 < 5000) { if (vePreg()) vista = true; await espera(30); }
+      await p; const ms = performance.now() - t0;
+      ok(!vista, 'preguntó sin respuesta');
+      ok(ms >= 900 && ms < 4000, 'no esperó un segundo: ' + Math.round(ms) + ' ms');
+      ok(!M._in.mira && !M.status().locked && f.oido.includes('vv-ed?'), 'no cogió el turno o no preguntó por el editor: ' + json(f.oido));
+    } finally { if (f) f.fin(); await veFin(); }
+  });
+
+  prueba('VE7', 'El estado (D-561): «Mirando · en uso en otra ventana» mientras otra ventana tiene la Mesa; «Mirando» solo si nadie la tiene (al cerrar o recargar la que trabajaba, que lo avisa)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    let f = null;
+    try {
+      await vvOtra('ve7-otra');
+      await hasta(() => veEst().startsWith('Mirando') && !/en uso/.test(veEst()), 3000, '«Mirando» solo');
+      f = veOtra({}); await f.tiene;
+      f.decir({ t: 'claim', id: 've7-otra' });   // la que coge la Mesa lo dice
+      await hasta(() => /^Mirando · en uso en otra ventana/.test(veEst()), 3000, '«Mirando · en uso en otra ventana»');
+      f.suelta(); f.decir({ t: 'vv-suelta', id: 've7-otra' });   // y al cerrarse lo suelta y lo avisa
+      await hasta(() => veEst().startsWith('Mirando') && !/en uso/.test(veEst()), 3000, '«Mirando» solo, tras cerrarse la otra');
+      await M._test.vv.alDia(); await espera(300); ok(!/en uso/.test(veEst()), 'al volver a la ventana dice que está en uso');
+    } finally { if (f) f.fin(); await veFin(); }
+  });
+
+  prueba('VE8', 'La ventana que trabaja contesta si su editor tiene cambios sin aplicar (D-562); una que mira no contesta', async () => {
+    await tablero([pub(1)]); await poner('r1', [await foto('ve8.jpg')]); await M.flush();
+    const ch = new W.BroadcastChannel('mesa-feed'), resp = {};
+    ch.onmessage = e => { const d = e.data; if (d && d.t === 'vv-ed') resp[d.q] = d.ed; };
+    const pide = async qq => { ch.postMessage({ t: 'vv-ed?', id: 've8', q: qq }); await espera(250); return resp[qq]; };
+    try {
+      igual(await pide('a'), false, 'sin el editor');
+      await abrirEditor('r1'); igual(await pide('b'), false, 'el editor sin cambios');
+      accion('add-txt'); igual(await pide('c'), true, 'el editor con cambios');
+      M.libre.cerrar();
+      await vvOtra('ve8-otra'); igual(await pide('d'), undefined, 'mirando, contesta');
+    } finally { ch.close(); await veFin(); }
+  });
+
+  prueba('VE9', 'Mirando (D-559): lo que la otra ventana escribe se pinta pieza a pieza si la ventana está delante; escondida, espera, y al volver delante se pone al día de una vez; no escribe', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    const escondida = v => { if (v) Object.defineProperty(D, 'visibilityState', { configurable: true, get: () => 'hidden' }); else delete D.visibilityState; };
+    const otra = new W.BroadcastChannel('mesa-feed');
+    const escribe = async nombre => { const rec = await M._in.idbGet('boards', k); rec.slots.find(x => x.id === 'r1').name = rec.slots.find(x => x.id === 'r1').notionName = nombre; rec.savedAt = vbMas(rec.savedAt); await vbPon('boards', k, rec); otra.postMessage({ t: 'piezas', id: 've9-otra', p: [['boards', k]] }); };
+    try {
+      await vvOtra('ve9-otra');
+      const n = await vcEscrituras(async () => {
+        await escribe('Foto 7.1'); await hasta(() => slot('r1').name === 'Foto 7.1' && celda('r1'), 3000, 'delante, la pieza pintada');
+        escondida(true); await escribe('Foto 7.2'); await espera(700);
+        igual([slot('r1').name, M._test.vv.estado().debe], ['Foto 7.1', true], 'escondida, pintó o no lo dejó a deber');
+        escondida(false); D.dispatchEvent(new W.Event('visibilitychange'));
+        await hasta(() => slot('r1').name === 'Foto 7.2' && !M._test.vv.estado().debe, 3000, 'al volver, al día');
+      });
+      igual(n.idb, ['put boards', 'put boards'], 'mirando, se escribió algo más que lo de la otra ventana');   // las dos de vbPon, de la otra ventana
+      vcNada({ ...n, idb: [] }, 'mirando');
+    } finally { escondida(false); otra.close(); await veFin(); }
+  });
+
+  prueba('VE10', 'Al abrir (D-558): con la Mesa en uso en otra ventana de este navegador, la nueva abre mirando, con su cara y «en uso en otra ventana», sin quitarle el turno; libre, abre como siempre', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const f = veOtra({});
+    try {
+      await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada');
+      await f.tiene;
+      await hasta(() => M._in.mira && M._in.soloMira.activo() && /^Mirando · en uso en otra ventana/.test(veEst()), 4000, 'abrir mirando');
+      igual([M.status().locked, M._in.tapada, !!q('#mesa .lock')], [true, false, false], 'tapada o con el turno');
+      ok(f.cogido() && !f.oido.includes('claim'), 'le quitó el turno a la otra');
+    } finally { f.fin(); await veFin(); }
+    await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada, libre');
+    igual([M._in.mira, M.status().locked, M._in.soloMira.activo()], [false, false, false], 'libre, no abre como siempre');
+  });
+
+  prueba('VE11', 'Los avisos de los módulos (D-559): mirando, «La mesa está abierta en otra pestaña…» pasa al aviso único de «solo mira» con «Usar aquí»; con el turno, nada cambia', async () => {
+    await tablero([pub(1)]); await M.flush();
+    try {
+      for (const f of ['calendario.js', 'campanas.js', 'historias.js', 'sesiones.js']) {
+        const t = await (await W.fetch(f + '?ve=' + Date.now())).text();
+        ok(/X\.avisoTurno/.test(t), f + ' no usa avisoTurno');
+        igual(t.split('\n').filter(l => /toast\([^)]*abierta en otra pestaña/.test(l) && !/avisoTurno/.test(l)).length, 0, f + ': un aviso suelto de otra pestaña');
+      }
+      M._in.clearToasts(); M._in.avisoTurno('VE11 con turno'); ok(toasts().includes('VE11 con turno') && !vaAviso(), 'con el turno, no avisa como siempre');
+      await vvOtra('ve11-otra'); M._in.clearToasts();
+      M._in.avisoTurno('VE11 mirando'); ok(vaAviso() && !toasts().includes('VE11 mirando'), 'mirando, el aviso suelto');
+      ok(/Usar aquí/.test(vaAviso().textContent), 'el aviso sin «Usar aquí»');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE12', 'Un arrastre a medias al perder el turno se cancela como cuando el navegador se lleva el gesto (pointercancel): al soltar después no mueve nada', async () => {
+    await tablero([pub(1), pub(2), pub(3)]); await poner('r1', [await foto('ve12.jpg')]); await M.flush();
+    try {
+      const c = celda('r1'), d = celda('r3'), orden = () => json(M.board().slots.map(s => [s.id, s.photos]));
+      const o0 = orden(); let cancel = 0; c.addEventListener('pointercancel', () => { cancel++; });
+      const r = c.getBoundingClientRect(), b = { bubbles: true, cancelable: true, composed: true, view: W, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: r.left + 20, clientY: r.top + 20, button: 0, buttons: 1 };
+      c.dispatchEvent(new W.PointerEvent('pointerdown', b));
+      c.dispatchEvent(new W.PointerEvent('pointermove', { ...b, clientX: b.clientX + 30, clientY: b.clientY + 30 }));
+      await vvOtra('ve12-otra');
+      igual(cancel, 1, 'sin pointercancel');
+      const r2 = d.getBoundingClientRect();
+      W.dispatchEvent(new W.PointerEvent('pointermove', { ...b, clientX: r2.left + 20, clientY: r2.top + 20 }));
+      d.dispatchEvent(new W.PointerEvent('pointerup', { ...b, buttons: 0, clientX: r2.left + 20, clientY: r2.top + 20 })); await espera(200);
+      igual(orden(), o0, 'el arrastre movió algo');
+    } finally { await veFin(); }
+  });
+
+  prueba('VE13', 'Una skill que abre (MESA.open) desde una ventana que mira pide el turno: deja de mirar, sin su cara ni «Usar aquí» (D-553, D-558)', async () => {
+    const k = (await tablero([pub(1)])).key; await M.flush();
+    try {
+      await vvOtra('ve13-otra');
+      await M.open(k);
+      igual([M._in.mira, M.status().locked, M._in.soloMira.activo(), M._in.soloMira.alUsarAqui, M.board() && M.board().key], [false, false, false, null, k], 'sigue mirando');
+      ok(!q('#mesa .vv-est'), 'el estado sigue en la cabecera');
+    } finally { await veFin(); }
+  });
+  // ---- /varias-ventanas · lote 4 ----
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

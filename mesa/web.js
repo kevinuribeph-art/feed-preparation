@@ -122,6 +122,7 @@
     const X = I(), mira = soc => { const l = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), m => l.push(m), esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };
     const l = mira(null); if (!l.length || !conSocios || !X.socios) return l;
     const soc = await X.socios(cli).catch(() => null);
+    if (!soc) l.sinLeer = true;   // its partners couldn't be read: stopped as before, but it isn't known that it names another
     return soc ? mira(soc) : l;
   }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
@@ -482,10 +483,10 @@
       for (const { e, p, r } of cand) {
         if ((e.B !== B && dec.has(p.pid + '|' + p.version)) || tablero() !== B || X.locked || st.enviando) continue;   // the open board's was read just before
         if (estWeb(X, p.s, e.B) !== p.fila.estado || !X.vivo(p.s)) continue;   // changed meanwhile (a ⌘Z): the next count says it (B1)
-        const k = p.pid + '|' + p.fila.estado, mal = [];
-        if (!AGENCIA.includes(B.client)) mal.push(...await sinOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre, { pub: p.s.id }], [`«${p.fila.nombre}», caption`, p.fila.caption, { pub: p.s.id }]], esps, null, true));
-        if (tablero() !== B || X.locked || st.enviando) continue;   // its partners were read (D-575): the board may have changed
-        if (mal.length) { AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }
+        const k = p.pid + '|' + p.fila.estado;
+        const mal = AGENCIA.includes(B.client) ? [] : await sinOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre, { pub: p.s.id }], [`«${p.fila.nombre}», caption`, p.fila.caption, { pub: p.s.id }]], esps, null, true);
+        if (tablero() !== B || X.locked || st.enviando || estWeb(X, p.s, e.B) !== p.fila.estado || !X.vivo(p.s)) continue;   // its partners were read (D-575): the board or its state may have changed (a ⌘Z)
+        if (mal.length) { if (!mal.sinLeer) AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }   // unread partners: the next count tries again
         try {
           await c.actualizar(`publicaciones?cliente_id=eq.${encodeURIComponent(B.client)}&pid=eq.${p.pid}`, { estado: p.fila.estado });
           r.estado = p.fila.estado;
@@ -1155,7 +1156,7 @@
     if (!c || !c.usuario() || st.dueno === false) { sec.replaceChildren(...(ro ? [] : [tit(), nodo('p', { class: 'webp', text: !c ? 'Sin proyecto de la web.' : !c.usuario() ? 'Entra en su web para leer lo que comenta.' : 'Has entrado con una cuenta que no es la de Kevin.' })])); return; }
     const v = CSES.get(cli);
     // still reading (D-574): nothing yet in Kevin's sheet; as the client sees it, as before
-    if (!v) { if (ro) sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); else lugar(sec, 'nada');
+    if (!v) { if (ro) sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); else lugar(sec, I().mira ? 'nada' : 'espera');
       leerSes(cli).catch(() => { if (!ro) lugar(sec, ''); sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
     const coms = v.coms.filter(x => x.sesion === sid), sinL = sinLeerSes(cli, sid);
     const lista = nodo('ol', { class: 'webl' }, coms.map(x => nodo('li', { class: 'webcm' + (x.de_kevin ? ' kv' : '') + (x.resuelto && !ro ? ' res' : '') },
@@ -1165,7 +1166,8 @@
     if (ro) { sec.replaceChildren(tit(), coms.length ? lista : nodo('p', { class: 'webp', text: 'Aún sin comentarios.' })); return; }
     // nothing said yet (D-574): only the line «Escribir al cliente», which opens the box to write (also with a draft)
     if (!coms.length && !borradores.get(k) && !abiertos.has(k)) {
-      lugar(sec, 'linea', nodo('button', { type: 'button', class: 'lnk webabrir', text: 'Escribir al cliente', onclick: () => { abiertos.add(k); pintarSes(sec); const t = sec.querySelector('.webta'); if (t) t.focus({ preventScroll: true }); } }));
+      const varios = !!sec.parentElement && sec.parentElement.querySelectorAll(':scope > [data-web-ses]').length > 1;   // two sporadics: to whom
+      lugar(sec, 'linea', lineaEsc(varios ? 'Escribir a ' + nombreCli(cli) : 'Escribir al cliente', () => { abiertos.add(k); pintarSes(sec); const t = sec.querySelector('.webta'); if (t) t.focus({ preventScroll: true }); }));
       return;
     }
     lugar(sec, '');
@@ -1200,13 +1202,22 @@
     return el;
   }
   const cuando = iso => { const X = I(), d = X.localDay(iso), h = X.localTime(iso); return (d === X.hoy() ? 'hoy' : X.fmtDate(d)) + (h ? ' · ' + h : ''); };
-  // the box's place (D-574): '' the box, 'linea' only its line «Escribir al cliente», 'nada' nothing (hidden)
-  function lugar(sec, k, ...kids) { sec.classList.toggle('weblinea', k === 'linea'); sec.classList.toggle('webnada', k === 'nada'); if (k) sec.replaceChildren(...kids); }
+  // the box's place (D-574): '' the box, 'linea' only its line «Escribir al cliente», 'espera' its line's place, unseen, while
+  // reading (what comes is usually the line: nothing jumps), 'nada' nothing (hidden)
+  function lugar(sec, k, ...kids) { sec.classList.toggle('weblinea', k === 'linea'); sec.classList.toggle('webespera', k === 'espera'); sec.classList.toggle('webnada', k === 'nada');
+    if (k === 'espera') sec.replaceChildren(nodo('span', { class: 'lnk webabrir', 'aria-hidden': 'true', text: 'Escribir al cliente' })); else if (k) sec.replaceChildren(...kids); }
+  const lineaEsc = (txt, fn) => nodo('button', { type: 'button', class: 'lnk webabrir', text: txt, onclick: fn });
+  // this window will read the conversation (not on the iPhone, not while it only looks or is paused, not another account's)
+  const leera = () => { const X = I(), c = sb(); return !MOVIL && !!c && !!c.usuario() && !!X && !X.locked && st.dueno !== false; };
   function pintarDetalle(d) {
     const sec = d && d.querySelector('.webdel'); if (!sec) return;
     const X = I(), B = X.S, id = sec.dataset.webSlot, C0 = actual(), pid = C0 && C0.pidDe.get(id);
     // still reading what it said: nothing yet (its line or its box comes with the reading, D-574)
-    if (!C0) { lugar(sec, 'nada'); leerConversacion().catch(() => {}); return; }
+    if (!C0) { lugar(sec, leera() ? 'espera' : 'nada');
+      const quieto = () => sec.isConnected && sec.classList.contains('webespera') && !actual();   // still waiting for this reading
+      leerConversacion().then(C => { if (!C && quieto() && !leera()) lugar(sec, 'nada'); },   // it won't read (another account…)
+        () => { if (quieto()) { lugar(sec, ''); sec.replaceChildren(nodo('h4', { class: 'webh', text: 'Del cliente' }), nodo('p', { class: 'webp', text: 'No se pudo leer lo que ha contestado: se vuelve a intentar en un momento.' })); } });   // a failed reading isn't «nothing»
+      return; }
     const vAhora = C0.version.get(pid), serv = st.servidor && st.servidor.get(pid);
     sec.toggleAttribute('data-sin-serv', !serv);   // se repinta cuando llega lo del servidor
     const aprs = C0.aprs.filter(a => a.pid === pid), coms = C0.coms.filter(x => x.pid === pid), ult = aprs[aprs.length - 1];
@@ -1242,8 +1253,8 @@
     // draft); not in its web yet, nothing
     const s = B && B.slots.find(x => x.id === id);
     if (!hayCaja(items.length, ult, vAhora, s ? X.estadoDe(s) : '') && !ta.value && !abiertos.has(pid)) {
-      if (!serv) { lugar(sec, 'nada'); return; }
-      lugar(sec, 'linea', nodo('button', { type: 'button', class: 'lnk webabrir', text: 'Escribir al cliente', onclick: () => { abiertos.add(pid); foco = pid; pintarDetalle(d); } }));
+      if (!serv) { lugar(sec, !st.servidor && leera() ? 'espera' : 'nada'); return; }   // what its web has: still reading, its place
+      lugar(sec, 'linea', lineaEsc('Escribir al cliente', () => { abiertos.add(pid); foco = pid; pintarDetalle(d); }));
       return;
     }
     lugar(sec, '');
@@ -1366,7 +1377,7 @@
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
     ojoYa: async () => { if (!OJO.t) return; clearTimeout(OJO.t); OJO.t = 0; quitarAvisoOjo(); await ojoVa(); },   // the eye's change waiting for its 10 s, sent now (a window that loses the turn, lot 4)
-    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL, sinDueno: () => { st.dueno = null; } },
+    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL, sinDueno: () => { st.dueno = null; }, sinConv: () => conv.clear() },
     ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
     quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)
     solas: forzar => { solasPedir(); return forzar ? solasWeb(true) : null; },   // the Mesa made an invoice alone (D-533): to its web if nothing else changed (D-534)
@@ -1400,9 +1411,11 @@
 #mesa .dlg .webl{margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.45;color:var(--ink-2)}
 #mesa .webdel{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
 /* nothing to read (D-574): only its line, in the box's place; not in its web yet, nothing */
-#mesa .webdel.weblinea{background:none;padding:0;border-radius:0;flex-direction:row}
+#mesa .webdel.weblinea,#mesa .webdel.webespera{background:none;padding:0;border-radius:0;flex-direction:row}
 #mesa .webdel.webnada{display:none}
-#mesa .webdel .webabrir{white-space:nowrap;font-size:14px;font-weight:600;min-height:32px;padding:4px 0;margin:-4px 0}
+#mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:600;min-height:32px;padding:4px 6px;margin:-4px -6px}
+#mesa .webdel.webespera{visibility:hidden}
+#mesa .pp-hj-del .webabrir{padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}
 #mesa .webh{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
 #mesa .webn{font-size:11px;font-weight:600;background:var(--acc);color:var(--on-acc);border-radius:999px;padding:1px 7px}
 #mesa .webdel .webp{margin:0}#mesa .webdel .webp b{color:var(--ink)}

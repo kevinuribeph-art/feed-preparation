@@ -9521,16 +9521,17 @@ ${TK_FUENTES}
   }
   // a collab's partner (D-575): the other clients with the same publication (same id, D-008) in their boards, read from every
   // saved board (never IDX: it only knows the open board) with the open one as it is now. { pub: Map(publication id → Set of
-  // clients), mes: Map('AAAA-MM' → Set of clients) }, the month by the publication's day (Madrid), else its board's
+  // clients), mes: Map('AAAA-MM' → Set of clients) }, the month of its board's cycle that has the publication's day (Madrid),
+  // else its board's; a cancelled collab gives its month nothing (the client doesn't see it)
   async function socios(cli) {
     const all = ((await idbAll('boards')) || []).map(b => (S && b.key === S.key ? S : newest(b.key, b)));
     if (S && !all.includes(S)) all.push(S);
-    const mios = new Map();   // its publications: id → month
-    for (const b of all) if (boardClient(b) === cli) for (const x of b.slots || []) if (x && x.id) mios.set(x.id, (localDay(x.date) || '').slice(0, 7) || b.month || '');
+    const mios = new Map(), vivas = new Set();   // its publications: id → month; the ones not cancelled
+    for (const b of all) if (boardClient(b) === cli) for (const x of b.slots || []) if (x && x.id) { mios.set(x.id, cicloDe(x.date, b.cycleDay) || b.month || ''); if (vivo(x)) vivas.add(x.id); }
     const pub = new Map(), mes = new Map(), pon = (m, k, c) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(c); };
     for (const b of all) {
       const c = boardClient(b); if (!c || c === cli) continue;
-      for (const x of b.slots || []) if (x && mios.has(x.id)) { pon(pub, x.id, c); if (mios.get(x.id)) pon(mes, mios.get(x.id), c); }
+      for (const x of b.slots || []) if (x && mios.has(x.id)) { pon(pub, x.id, c); if (mios.get(x.id) && vivas.has(x.id)) pon(mes, mios.get(x.id), c); }
     }
     return { pub, mes };
   }

@@ -128,7 +128,7 @@
 #movil .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 var(--pad) 10px}
 #movil .sec-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.015em}
 #movil .sec-h .n{color:var(--mute);font-weight:500;margin-left:6px}
-#movil .mv-escli{padding:0 var(--pad)}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:600;min-height:var(--tap);display:flex;align-items:center;padding:0}
+#movil .mv-escli{padding:0 var(--pad);margin-top:14px}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center;padding:0}
 #movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center}
 #movil .sec-h.roja h2{color:var(--red)}
 #movil .cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px var(--pad) 0}

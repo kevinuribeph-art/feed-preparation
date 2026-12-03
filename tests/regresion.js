@@ -38075,7 +38075,7 @@
       ok(sec && sec.classList.contains('weblinea') && b && b.textContent === 'Escribir al cliente', 'sin la línea sola: ' + (sec ? sec.outerHTML.slice(0, 300) : 'sin sección'));
       ok(!/Aún no ha dicho nada|Del cliente/.test(sec.textContent) && !sec.querySelector('.webh, .webta'), 'la caja vacía sigue: ' + sec.textContent);
       igual(W.getComputedStyle(sec).backgroundColor, 'rgba(0, 0, 0, 0)', 'la línea, con el fondo de la caja');
-      const st = W.getComputedStyle(b); igual([st.fontWeight, st.fontSize], ['600', '14px'], 'la letra de la línea');
+      const st = W.getComputedStyle(b); igual([st.fontWeight, st.fontSize, st.paddingLeft, st.marginLeft], ['600', '13px', '6px', '-6px'], 'la letra de la línea (13 px, como las etiquetas de su columna) y el aire de su anillo');
       b.click(); await espera(40);
       const ta = gbSec().querySelector('.webta'); ok(ta && D.activeElement === ta, 'no abrió el campo con el foco');
       ok(!gbSec().classList.contains('weblinea') && /Del cliente/.test(gbSec().textContent), 'abierta sigue como línea');
@@ -38107,6 +38107,7 @@
       igual(ids.map(id => M._in.estadoDe(slot(id))), ['aprobado', 'aprobar', 'cancelado', 'aprobar', 'noaprobado', 'aprobar'], 'lo que aplicó la Mesa');
       const caja = async id => { M._in.closeDetail(); M._in.openDetail(id);
         const sec = await hasta(() => { const x = gbSec(); return x && (x.classList.contains('weblinea') || x.classList.contains('webnada') || x.querySelector('.webh')) && x; }, 3000, `${id}: «Del cliente» pintado`);
+        if (!sec.querySelector('.webh')) ok(sec.classList.contains('weblinea') && sec.querySelector('.webabrir'), `${id}: enviada y sin caja, sin su línea`);   // sent: the line, never nothing
         return !sec.classList.contains('weblinea') && !sec.classList.contains('webnada'); };
       const quiere = { r11: false, r12: true, r13: true, r14: true, r15: true, r16: false };
       for (const id of ids) igual(await caja(id), quiere[id], `${id}: la caja · ${(gbSec() || {}).textContent}`);
@@ -38276,6 +38277,156 @@
       ok(sv.db.publicaciones.some(p => p.caption === 'Con ' + NOMBRE2 + ', a dos manos.' && p.estado === 'programada'), 'su web no la tiene Programada');
       ok(![...M.web._test.AUTO_MAL.values()].some(v => /nombra a otro cliente/.test(v)), 'la frenó por su socio');
       M.web._test.AUTO_MAL.clear();
+    });
+  });
+  // the review's fixes
+  prueba('GB10', '«Del cliente» guarda el sitio de su línea mientras lee (D-574): abierta antes de leer lo que ha contestado o lo que tiene su web, su sitio sin verse y sin botón, y la línea llega a ese mismo sitio (lo de debajo no se mueve); si la lectura falla, la caja lo dice; en una ventana que solo mira, nada', async () => {
+    await tablero([pub(31), pub(32)]);
+    await porAprobar(['r31'], 'gb10');
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      await M.web.leer(); await espera(40);
+      const f1 = W.fetch, deAbajo = () => { const x = gbSec(), n = x && x.nextElementSibling; return n ? n.getBoundingClientRect().top : NaN; };
+      let suelta = null; const puerta = new Promise(r => { suelta = r; });
+      W.fetch = (u, o) => (/\/rest\/v1\/comentarios\?/.test(String(u)) ? puerta.then(() => f1(u, o)) : f1(u, o));
+      try {
+        M.web._test.sinConv();
+        M._in.openDetail('r31'); await espera(60);
+        const sec = gbSec();
+        ok(sec && sec.classList.contains('webespera') && !sec.classList.contains('weblinea') && W.getComputedStyle(sec).visibility === 'hidden', 'leyendo, sin guardar su sitio: ' + (sec ? sec.outerHTML.slice(0, 200) : 'sin sección'));
+        ok(!sec.querySelector('button') && sec.getBoundingClientRect().height >= 20 && sec.nextElementSibling, 'su sitio con botón, sin alto o sin nada debajo');
+        const y0 = deAbajo(); suelta();
+        await hasta(() => gbSec() && gbSec().classList.contains('weblinea'), 3000, 'la línea al llegar la lectura');
+        ok(Math.abs(deAbajo() - y0) < 1, `lo de debajo se movió: ${y0} → ${deAbajo()}`);
+        // what its web has, not known yet: its place too
+        M._in.closeDetail(); M.web._test.olvidar();
+        M._in.openDetail('r31');
+        ok(gbSec() && gbSec().classList.contains('webespera'), 'sin saber lo que tiene su web, sin su sitio: ' + (gbSec() || {}).className);
+        const y1 = deAbajo(); await M.web.repasar();
+        await hasta(() => gbSec() && gbSec().classList.contains('weblinea'), 3000, 'la línea al saber lo que tiene su web');
+        ok(Math.abs(deAbajo() - y1) < 1, `lo de debajo se movió al saber lo de su web: ${y1} → ${deAbajo()}`);
+        // a failed reading isn't «nothing»
+        M._in.closeDetail(); M.web._test.sinConv();
+        W.fetch = (u, o) => (/\/rest\/v1\/comentarios\?/.test(String(u)) ? Promise.reject(new TypeError('Failed to fetch')) : f1(u, o));
+        M._in.openDetail('r31');
+        await hasta(() => /No se pudo leer lo que ha contestado/.test((gbSec() || {}).textContent || ''), 4000, 'que la lectura falló');
+        ok(!gbSec().classList.contains('webespera') && W.getComputedStyle(gbSec()).visibility === 'visible', 'el aviso de la lectura fallida, sin verse');
+        W.fetch = f1; M._in.closeDetail(); M.web._test.sinConv();
+        // a window that only looks reads nothing: nothing, no place kept
+        ok(await M._test.sinTurno(true), 'no entró en «mira»');
+        try {
+          M._in.openDetail('r31'); await espera(300);
+          ok(gbSec() && gbSec().classList.contains('webnada') && !gbSec().classList.contains('webespera'), 'mirando, algo: ' + (gbSec() || {}).className);
+        } finally { M._in.closeDetail(); await M._test.sinTurno(false); }
+      } finally { W.fetch = f1; suelta(); }
+    });
+  });
+  prueba('GB11', 'Una sesión con dos esporádicos (D-574): cada línea dice a quién («Escribir a <nombre>»); en la hoja, el gesto de sus vecinos «+ Grupo» (píldora, 13 px)', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e } = await epCliente('gb11a', 'Esporádico GB11 A');
+      const { e: e2 } = await epCliente('gb11b', 'Esporádico GB11 B', { sinCobro: true });
+      const s = await M.sesiones._test.crear({ txt: 'Pasada a dos', clase: 'foto', fecha: '2026-11-05', hora: '10:00', clientes: [e.id, e2.id] });
+      await epAbre(e.id);
+      await conWeb(async () => {
+        wbSesion(); await espera(60);
+        await M.web.leerSes(e.id); await M.web.leerSes(e2.id);
+        M.personal._p.abrirCard(s.id);
+        const ls = await hasta(() => { const l = [...W.document.querySelectorAll(`.pp-ov .webdel[data-web-ses="${s.id}"].weblinea .webabrir`)]; return l.length === 2 && l; }, 3000, 'las dos líneas');
+        igual(ls.map(b => b.textContent), ['Escribir a Esporádico GB11 A', 'Escribir a Esporádico GB11 B'], 'a quién escribe cada una');
+        const cs = W.getComputedStyle(ls[0]);
+        igual([cs.fontSize, cs.paddingLeft, cs.marginLeft, cs.borderTopLeftRadius === '0px'], ['13px', '8px', '-8px', false], 'en la hoja, sin el gesto de sus vecinos');
+        M.personal._p.cerrarCard(true);
+      });
+    } finally { await epFin(); }
+  });
+  prueba('GB12', 'iPhone: la línea «Escribir al cliente» con el peso de los enlaces de su página (500) y a la altura de un título de sección (14 px encima)', async () => {
+    const key = await tableroMovil();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      M.web.conversacion = async () => ({ porSlot: { r2: { pid: 'p-gb12', version: 1, decision: null, sinLeer: 0, ultima: '', puedeEscribir: true, items: [], caja: false } } });
+      M.web.leido = () => {};
+      try {
+        W.localStorage.removeItem('mesa-movil-resp:p-gb12');
+        await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); W.location.hash = `#pub/${key}/r2`;
+        const b = await hasta(() => W.document.querySelector('#movil [data-a="escribircli"]'), 6000, 'la línea');
+        igual([W.getComputedStyle(b).fontWeight, W.getComputedStyle(b.closest('.mv-escli')).marginTop], ['500', '14px'], 'su peso y su sitio');
+      } finally { await C.fin(); }
+    });
+  });
+  prueba('GB13', 'El socio sale de los tableros guardados (D-575): con la collab en otro mes del cliente y abierto otro, su porqué la nombra; una «COLLAB» de un solo cliente no da socio; una collab cancelada no abre su mes; en un tablero por ciclos, el mes de su ciclo', async () => {
+    await limpiar();
+    const M10 = '2026-10', col = { id: 'col-gb13', name: 'COLLAB Foto 1', type: 'Foto', date: `${M10}-12T12:00:00.000+02:00` };
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: M10, slots: [col], past: [], force: true }); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: M10, slots: [col, { id: 'gb13-sola', name: 'COLLAB Foto 2', type: 'Foto', date: `${M10}-14T12:00:00.000+02:00` }], past: [], force: true }); await M.flush();
+    igual(M._test.shared('col-gb13').length, 1, 'la collab no quedó enlazada');
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [pub(1)], past: [], force: true }); await M.flush();   // another month open
+    relojEn('2026-12-03T10:00:00+01:00');
+    try {
+      const s = await M._in.socios(CLIENTE);
+      igual([...(s.pub.get('col-gb13') || [])], [CLIENTE2], 'el socio de la collab de otro tablero');
+      ok(!s.pub.has('gb13-sola'), 'una «COLLAB» de un solo cliente tiene socio');
+      igual([...(s.mes.get(M10) || [])], [CLIENTE2], 'el socio de su mes');
+      let r = await M.informe.cargar(CLIENTE, M10, { porque: { partes: [{ t: 'Días', x: `Los jueves, con ${NOMBRE2}.` }] } });
+      ok(r && r.ok, 'el porqué de su mes, con otro tablero abierto: ' + json(r).slice(0, 200));
+      await M.open(`${CLIENTE}-${M10}`); M.setEstado('col-gb13', 'cancelado'); await M.flush();
+      igual([...((await M._in.socios(CLIENTE)).mes.get(M10) || [])], [], 'una collab cancelada abre su mes');
+      r = await M.informe.cargar(CLIENTE, M10, { porque: { partes: [{ t: 'Días', x: `Los martes, con ${NOMBRE2}.` }] } });
+      ok(r.error && r.problemas.some(p => /nombra a otro cliente/.test(p)), 'con la collab cancelada, su porqué lo nombra: ' + json(r).slice(0, 200));
+    } finally { relojVuelve(); }
+    try {   // a board by cycles from the 22nd: a collab of 5 December is November's
+      await limpiar();
+      const c22 = { id: 'col-gb13c', name: 'COLLAB Foto 3', type: 'Foto', date: '2026-12-05T12:00:00.000+01:00' };
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, cycleDay: 22, slots: [c22], past: [], force: true }); await M.flush();
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, cycleDay: 22, slots: [c22], past: [], force: true }); await M.flush();
+      const sc = await M._in.socios(CLIENTE);
+      igual([...(sc.mes.get(MES) || [])], [CLIENTE2], 'por ciclos, sin el socio en el mes de su ciclo: ' + json([...sc.mes.keys()]));
+      ok(!sc.mes.has('2026-12'), 'por ciclos, el socio en el mes natural');
+    } finally {
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, cycleDay: 1, slots: [], past: [], force: true });
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, cycleDay: 1, slots: [], past: [], force: true }); await limpiar();
+    }
+  });
+  prueba('GB14', 'El estado de una collab que nombra a su socio no va solo si cambió mientras se leían sus socios (un ⌘Z); si no se pudieron leer, no se queda en «nombra a otro cliente» y se vuelve a intentar (D-575, D-419)', async () => {
+    await gbCollab('col-gb14');
+    await porAprobar(['col-gb14'], 'gb14');
+    const T = 'Con ' + NOMBRE2 + ', a cuatro manos.', soc0 = M._in.socios;
+    gbCap('col-gb14', T); M.setEstado('col-gb14', 'aprobado'); await M.flush();
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió'); M.web._test.olvidar(); await M.web.repasar();
+      try {
+        M._in.socios = async () => { throw new Error('sin leer'); };
+        M.setEstado('col-gb14', 'programado'); await M.flush();
+        let n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+        igual(sv.pedidos.slice(n0).filter(x => x.met === 'PATCH').length, 0, 'fue sola sin leer sus socios');
+        ok(![...M.web._test.AUTO_MAL.values()].some(v => /nombra a otro cliente/.test(v)), 'sin poder leer sus socios, «nombra a otro cliente»');
+        M._in.socios = async c => { M.setEstado('col-gb14', 'aprobado'); return soc0(c); };   // a ⌘Z while they are read
+        n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+        ok(!sv.pedidos.slice(n0).some(x => x.met === 'PATCH' && x.cuerpo && x.cuerpo.estado === 'programada'), 'mandó el estado de antes del ⌘Z: ' + json(sv.pedidos.slice(n0)).slice(0, 300));
+        ok(!sv.db.publicaciones.some(p => p.caption === T && p.estado === 'programada'), 'su web la tiene Programada');
+        M._in.socios = soc0; M.setEstado('col-gb14', 'programado'); await M.flush();   // read again: it goes
+        n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+        ok(sv.db.publicaciones.some(p => p.caption === T && p.estado === 'programada'), 'leídos sus socios, no fue sola');
+      } finally { M._in.socios = soc0; M.web._test.AUTO_MAL.clear(); }
+    });
+  });
+  prueba('GB15', 'Una collab no puede nombrar a un tercero (D-575): su caption con el nombre de otro cliente que no es su socio no se envía, tampoco junto al de su socio', async () => {
+    await gbCollab('col-gb15');
+    await M.init({ client: 'gb15-tercero', clientName: 'Tercero Quince', month: MES, slots: [], past: [], force: true }); await M.flush();
+    await M.open(`${CLIENTE}-${MES}`); await espera(60);
+    gbCap('col-gb15', 'Con Tercero Quince.'); await M.flush();
+    await conWeb(async sv => {
+      wbSesion();
+      let r = await M.web.enviar();
+      ok(r.error && (r.problemas || []).length === 1 && /caption: nombra a otro cliente \(«Tercero Quince»/.test(r.problemas[0]), 'nombra a un tercero y se envía: ' + json(r).slice(0, 300));
+      gbCap('col-gb15', `Con ${NOMBRE2} y Tercero Quince.`); await M.flush();
+      r = await M.web.enviar();
+      ok(r.error && (r.problemas || []).length === 1 && /«Tercero Quince»/.test(r.problemas[0]), 'su socio y un tercero, y se envía: ' + json(r).slice(0, 300));
+      igual(sv.db.publicaciones.filter(p => /Tercero Quince/.test(p.caption || '')).length, 0, 'el tercero llegó a su web');
+      M._in.closeDetail();
     });
   });
   // ---- /mesa-70 · lote 2 ----

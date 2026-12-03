@@ -29,6 +29,7 @@
     // lo que nunca puede quedar frenado: «Usar aquí» (el de la cabecera y el del aviso) y las capas que tapan
     ['.vv-est, .vv-est *', 'ver'],
     ['.toast[data-msg="' + CLAVE + '"] button', 'ver'],
+    ['.toast[data-fija] button', 'ver'],                             // «Cerrar» de un aviso que se queda (el del editor, D-559): solo lo quita
     ['.lock, .lock *', 'ver'],
     ['.toast button', 'cambiar'],                                  // «Deshacer» y parecidos: son de un cambio
     ['[data-act="rv-ir"][data-ed]', 'cambiar']                     // de «Revisar» al editor

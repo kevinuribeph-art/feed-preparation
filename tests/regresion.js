@@ -37455,6 +37455,10 @@
       ok(!ed(), 'el editor sigue abierto');
       igual(qa('.toasts .toast').filter(t => t.textContent.includes('El editor tenía cambios sin aplicar: se han perdido.')).length, 1, 'el aviso del editor, una vez');
       ok(q('.toasts .toast[data-msg="vv-ed"][data-queda="1"]'), 'el aviso del editor no se queda hasta cerrarlo');
+      M._in.toast('Otro aviso · ve2'); M._in.toast('Y otro · ve2'); await espera(4500);   // ni el tiempo ni otros avisos lo echan (revisión estética, F1)
+      const av = q('.toasts .toast[data-msg="vv-ed"]'), cb = av && av.querySelector('button');
+      ok(av && cb && cb.textContent === 'Cerrar', 'el aviso del editor se fue solo o sin «Cerrar»');
+      if (cb) cb.click(); ok(!q('.toasts .toast[data-msg="vv-ed"]'), '«Cerrar» no lo quita');
     } finally { await veFin(); }
   });
 

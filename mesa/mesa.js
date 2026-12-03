@@ -354,7 +354,7 @@
     }
     if (held) { held(); held = null; }   // the other window may read now
     try {
-      if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, queda: true, key: 'vv-ed' });
+      if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, fija: true, key: 'vv-ed' });
       if (!mira) return;
       if (switching || activando) { if (VV.tras.length) return; mira = false; tapaTurno(); return; }   // an opening that never ends: the cover of before (never seen); with this window's own claim waiting, it takes the turn back (vvTras)
       histOlvidar(); ppOlvidar();
@@ -6719,16 +6719,19 @@ ${TK_FUENTES}
     const box = root.querySelector('.toasts');
     const key = (opt && opt.key) || msg;   // the same message replaces the previous one, unless it has its own key
     [...box.children].forEach(el => { if (el.dataset.msg === key) el.remove(); });
-    while (box.children.length >= 2) box.firstElementChild.remove();
-    const t = document.createElement('div'); t.className = 'toast'; t.dataset.msg = key; if (opt && opt.queda) t.dataset.queda = '1';
+    while (box.children.length >= 2) ([...box.children].find(x => !x.dataset.fija) || box.firstElementChild).remove();   // one that stays until closed goes last
+    const t = document.createElement('div'); t.className = 'toast'; t.dataset.msg = key; if (opt && opt.queda) t.dataset.queda = '1'; if (opt && opt.fija) t.dataset.fija = t.dataset.queda = '1';
     const span = document.createElement('span'); span.textContent = msg; t.append(span);
     if (opt && opt.action) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = opt.action;
       b.addEventListener('click', () => { t.remove(); opt.onAction(); });
       t.append(b);
+    } else if (opt && opt.fija) {   // it stays until closed (the editor's changes lost on losing the turn, D-559)
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Cerrar';
+      b.addEventListener('click', () => t.remove()); t.append(b);
     }
     root.querySelector('.toasts').append(t);
-    setTimeout(() => t.remove(), (opt && opt.ms) || 4200);
+    if (!(opt && opt.fija)) setTimeout(() => t.remove(), (opt && opt.ms) || 4200);
   }
   function setBusy(kind, msg) {
     busyText[kind] = msg || null;

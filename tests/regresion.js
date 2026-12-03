@@ -567,7 +567,7 @@
   });
 
   // ---------- «Revisar» (revisar.js, D-040) ----------
-  const revisarUI = async () => { await pulsar('.bar [data-act="revisar"]'); return hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 8000, 'el diálogo de la revisión'); };
+  const revisarUI = async () => { M.revisar.ver(); return hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 8000, 'el diálogo de la revisión'); };   // al día a propósito: sin el botón «Revisar» (D-572), su diálogo, el de siempre
   const puntos = r => r.puntos.map(x => [x.slotId, x.diapositiva, x.tipo, x.bloquea, x.donde]);
 
   prueba('M12', '«Revisar»: lista por publicación y diapositiva; un hueco vacío bloquea y un clic abre esa diapositiva en el editor (D-040, D-035)', async () => {
@@ -678,7 +678,7 @@
       const r1 = slot('r1').photos;
       ok(q('.detail:not([hidden])[data-slot="r1"]'), 'tras «Aplicar» no quedó abierta la publicación');   // con algo abierto, no se lo cierra: una nota
       M.startZernio(r1.map(f => it(f, 'r1')));
-      await hasta(() => qa('.toast').some(t => /antes de programar: 1 punto bloquea\. Pulsa «Revisar»/.test(t.textContent)), 8000, 'la nota de la revisión');
+      await hasta(() => qa('.toast').some(t => /^Revisión antes de programar: 1 punto bloquea\.Ver$/.test(t.textContent)), 8000, 'la nota de la revisión');   // al día a propósito: con «Ver», sin «Pulsa «Revisar»» (D-572)
       ok(q('.detail:not([hidden])[data-slot="r1"]') && !q('.detail[data-dlg="revisar"]'), 'la revisión cerró la publicación abierta');
       M._in.closeDetail();
       const raiz = q('#mesa'); raiz.classList.add('client');   // «Vista cliente»: ni diálogo ni nota
@@ -1237,7 +1237,7 @@
     const t = await M.revisar({ historias: true });
     ok(t.puntos.some(p => p.historiaId) && t.bloquean > 0, 'con true no salen las historias');
     // el botón las enseña y un clic abre la historia
-    q('.rvbtn').click();
+    M.revisar.ver();   // al día a propósito: sin el botón «Revisar» (D-572)
     const b0 = await hasta(() => q(`.detail [data-hv="ir"][data-id="${sinDis}"]`), 4000, 'la historia en la lista de «Revisar»');
     b0.click();
     await hasta(() => dialogo() && dialogo().dataset.dlg === 'historia', 2000, 'su ventana');
@@ -11096,7 +11096,7 @@
     await tablero([pub(1)]);
     await poner('r1', [await foto('lz24.jpg', 1440, 1800)]);
     M._in.clearToasts();
-    q('.bar [data-act="revisar"]').click();
+    M.revisar.ver();   // al día a propósito: sin el botón «Revisar» (D-572)
     await hasta(() => toastCon(/^Todo en orden: nada que revisar/), 4000, 'el aviso');
     ok(!dialogo(), 'abre una ventana');
   });
@@ -27630,7 +27630,8 @@
         ok(c.width <= g.width + 0.5, `${que}: más ancha que la rejilla (${c.width} frente a ${g.width})`);
         ok(c.left >= b.left - 0.5 && c.right <= b.right + 0.5 && c.top >= b.top - 0.5 && c.bottom <= b.bottom + 0.5, `${que}: fuera de la barra`);
         if (centrada) cerca(fgCentro(c), fgCentro(g), 1, `${que}: no está centrada sobre la rejilla`);
-        for (const s of ['.bar .hvsw', '.bar .rvbtn', '.bar label.sw']) { const e = q(s); if (/cliente/.test(que) && (!e || !seVe(e))) continue; ok(e && seVe(e), `${que}: falta ${s}`); ok(!fgEnFila(caja, e), `${que}: tapa ${s}`); }
+        ok(!q('.bar [data-act="revisar"], .bar .rvbtn'), `${que}: sigue «Revisar»`);   // al día a propósito: sin «Revisar» (D-572)
+        for (const s of ['.bar .hvsw', '.bar label.sw']) { const e = q(s); if (/cliente/.test(que) && (!e || !seVe(e))) continue; ok(e && seVe(e), `${que}: falta ${s}`); ok(!fgEnFila(caja, e), `${que}: tapa ${s}`); }
         ok(bar.nextElementSibling && !bar.nextElementSibling.matches('.mescab, .months'), `${que}: una fila nueva`);
         const sw = q('.bar label.sw').getBoundingClientRect(); cerca(c.top + c.height / 2, sw.top + sw.height / 2, 2, `${que}: no va en la fila de «Vista cliente»`);
         return c;
@@ -28079,7 +28080,7 @@
       igual(fjFeed().innerText.split('\n').map(x => x.trim()).filter(Boolean), ['Ene 27', 'Nov', 'Oct', 'Sep', 'Jul', 'Jun'], 'lo que se lee en el feed');
       for (const m of FJ_MESES) { const c = q(`.feed .grid > .fmes[data-mes="${m}"] .cell`); ok(fkVis(c && c.querySelector('.mpill')), `la etiqueta de ${m} no se ve en su casilla más nueva`); }
       ok(!qa('.feed .cell.past, .feed .pmonth, .feed .bd, .feed .mdos, .feed .mks, .feed .mk, .feed .vdate, .feed .lab, .feed .hx').some(fkVis), 'en el feed se ve un candado, la franja, un aviso, una marca de estado o una ×');
-      ok(!qa('.bar .rvbtn, .bar [data-web], .side > .cal .cleg, .side > .cal .csync, .side > .cal .cvenc, .side > .cal .ctot, .side > .cal .dmany').some(fkVis), 'se ve «Revisar», «Web del cliente», la barra de pasos u otro aviso interno');
+      ok(!qa('.bar [data-web], .side > .cal .cleg, .side > .cal .csync, .side > .cal .cvenc, .side > .cal .ctot, .side > .cal .dmany').some(fkVis), 'se ve «Revisar», «Web del cliente», la barra de pasos u otro aviso interno');
       ok(!qa('.bar [title], .bar [aria-label], .feed [title]').some(e => fkVis(e) && /con foto|sin crear|tableros|Vencida|bloquead/i.test((e.title || '') + ' ' + (e.getAttribute('aria-label') || ''))), 'un título visible dice algo interno');
       // las flechas no se paran en lo que no hay: de septiembre, ‹ va a julio
       await fgPulsar(fgHueco('Sep')); await fjQuieto(700);
@@ -36622,7 +36623,7 @@
       vaMenu(q('.side > .cal .chip[data-slot]')); await espera(80); if (q('.cpmenu')) { vaMira('menú del calendario (chip)', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove());
       const dia = qa('.side > .cal .cday[data-day]').find(d => !d.querySelector('.chip') && !d.classList.contains('off')); if (dia) { vaMenu(dia); await espera(80); if (q('.cpmenu')) vaMira('menú del calendario (día)', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove());
       // «Revisar», «Descargar» y los avisos del calendario
-      const rv = q('.bar [data-act="revisar"]'); if (rv) { vaClic(rv); await hasta(() => dialogo(), 6000, '«Revisar»'); vaMira('Revisar', q('.detail')); M._in.closeDetail(); }
+      M.revisar.ver(); await hasta(() => dialogo(), 6000, 'la revisión'); vaMira('Revisar', q('.detail')); M._in.closeDetail();   // al día a propósito: sin el botón (D-572), su diálogo
       // historias
       const hv = q('[data-hv="ver"][data-v="1"]'); ok(hv, 'sin «Historias»'); vaClic(hv); await hasta(() => q('.main > section.hv .hv-card[data-h]'), 4000, 'las historias'); vaMira('historias', q('.main'));
       vaClic(q('.main > section.hv .hv-card[data-h]')); await hasta(() => dialogo(), 3000, 'la ventana de la historia'); await espera(120); vaMira('historia', q('.detail')); M._in.closeDetail();
@@ -36746,7 +36747,6 @@
         vaClic(q('[data-hv="ver"][data-v="1"]')); await espera(80); ok(M.hs.activo(), '«Historias» no se abrió'); vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(80); ok(!M.hs.activo(), '«Feed» no volvió');
         vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'abrir para mirar');
         vaTecla('ArrowRight'); await espera(60); igual(M._test.cur().idx, 1, 'la flecha del visor'); vaTecla('Escape'); await espera(80); ok(!dialogo(), 'Esc no cerró');
-        vaClic(q('.bar [data-act="revisar"]')); await hasta(() => dialogo(), 6000, '«Revisar»'); M._in.closeDetail();
       });
       vaNada(nv, '«ver»');
       ok(Object.values(cuenta).reduce((a, b) => a + b, 0) >= 100, 'pocos controles pulsados: ' + json(cuenta));
@@ -36846,7 +36846,8 @@
       igual([e.querySelector('.vv-txt').textContent, e.title], ['Mirando · en uso en otra ventana', 'Mirando · en uso en otra ventana'], 'su texto');
       const be = W.getComputedStyle(e, '::before'); ok(/url\(/.test(be.maskImage || be.webkitMaskImage || '') && be.width === '14px', 'sin el ojo');
       const b = e.querySelector('button.vv-usar'); ok(b && b.type === 'button' && b.textContent === 'Usar aquí' && b.matches('.mchip') && !b.matches('.rvbtn') && !!b.title, 'el botón (sin la clase de «Revisar», con su título)');
-      const rv = q('.bar [data-act="revisar"]'); ok(rv, 'sin «Revisar» para comparar'); { const a = W.getComputedStyle(b), c = W.getComputedStyle(rv); igual([a.borderRadius, a.fontWeight, a.borderTopWidth, a.borderTopColor, a.color, a.fontSize, a.height], [c.borderRadius, c.fontWeight, c.borderTopWidth, c.borderTopColor, c.color, c.fontSize, c.height], 'no tiene la forma de «Revisar»'); }
+      { const a = W.getComputedStyle(b), tk = v => { const x = D.createElement('span'); x.style.color = `var(${v})`; q('#mesa').append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; };   // al día a propósito: «Revisar» ya no está (D-572); la forma que tenía
+        igual([a.borderRadius, a.fontWeight, a.borderTopWidth, a.borderTopColor, a.color, a.fontSize, a.height], [W.getComputedStyle(q('#mesa')).getPropertyValue('--r-pill').trim(), '600', '1px', tk('--line'), tk('--ink'), '12.5px', '32px'], 'no tiene la forma que tenía «Revisar»'); }
       { const pr = D.createElement('span'); pr.style.color = 'var(--ink-2)'; q('.appbar').append(pr); const c = W.getComputedStyle(pr).color; pr.remove(); igual(W.getComputedStyle(e).color, c, 'su color (el de las capturas)'); }
       vaOn('Mac de prueba · Safari'); igual(q('.appbar .vv-est .vv-txt').textContent, 'Mirando · en uso en Mac de prueba · Safari', 'con su dispositivo'); ok(qa('.appbar .vv-est').length === 1, 'dos estados');
       vaOn(''); igual(q('.appbar .vv-est .vv-txt').textContent, 'Mirando', 'sin nadie');
@@ -38060,6 +38061,222 @@
   });
   // ---- /varias-ventanas · lote 5 ----
 
+  // ---- mesa-70 · lote 1 ----
+  const gaHueco = (side, el) => side.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;   // what is left empty under it
+  const gaParte = () => { const t = q('.main .side > .tray'), c = q('.main .side > .cal'); return altoDe(c) / (altoDe(c) + altoDe(t)); };   // the calendar's share
+  async function gaColumna(rep, fn) {               // as columna(), with the separator where the test puts it; leaves everything as it was
+    const antes = LS_COL.map(k => W.localStorage.getItem(k));
+    try {
+      W.localStorage.setItem('mesa-cal-plegado', '0'); W.localStorage.removeItem('mesa-bandeja-plegada'); W.localStorage.setItem('mesa-columna-reparto', String(rep));
+      await tablero([pub(1), pub(2)]);
+      ok(!W.matchMedia('(max-width:720px)').matches, 'la mesa de prueba es estrecha');
+      await hasta(() => { const c = q('.main .side > .cal'); return c && !c.hidden && c.querySelector('.cgrid'); }, 3000, 'el calendario');
+      await espera(60);
+      await fn();
+    } finally {
+      const c = q('.clientToggle'); if (c && c.checked) { c.checked = false; c.dispatchEvent(new W.Event('change', { bubbles: true })); }
+      LS_COL.forEach((k, i) => { if (antes[i] == null) W.localStorage.removeItem(k); else W.localStorage.setItem(k, antes[i]); });
+      M._in.render();
+    }
+  }
+  prueba('GA1', 'Con uno de los dos plegado, el otro llega al fondo de la columna esté donde esté el separador (al 30 % y al 70 %), también en «Vista cliente» (la bandeja oculta); al abrirlo vuelve el reparto que tenía (D-571; completa D-148 y D-516)', async () => {
+    for (const rep of [0.3, 0.7]) {
+      await gaColumna(rep, async () => {
+        const p0 = gaParte(); ok(Math.abs(p0 - rep) < 0.08, `el separador no está al ${rep * 100} %: ${p0.toFixed(2)}`);
+        q('.main .side > .tray .trayhead > .tfold').click(); await espera(750);
+        ok(q('.main .side > .tray.fold'), `${rep}: la bandeja no se plegó`);
+        let h = gaHueco(q('.main .side'), q('.main .side > .cal')); ok(h < 2, `${rep}: con la bandeja plegada quedan ${Math.round(h)} px vacíos bajo el calendario`);
+        const sem = jaFilas(q('.main .side > .cal .cgrid')).slice(1, -1); ok(sem.every(x => x > 58), `${rep}: las semanas se quedan en su mínimo: ${sem.join(' ')}`);
+        q('.main .side > .tray .trayhead > .tfold').click(); await espera(750);
+        igual(W.localStorage.getItem('mesa-columna-reparto'), String(rep), `${rep}: el reparto guardado cambió al plegar la bandeja`);
+        ok(Math.abs(gaParte() - p0) < 0.02, `${rep}: al abrir la bandeja no vuelve el reparto: ${gaParte().toFixed(2)} (era ${p0.toFixed(2)})`);
+        q('.main .side > .cal [data-cal="fold"]').click(); await espera(750);
+        ok(q('.main .side > .cal.fold'), `${rep}: el calendario no se plegó`);
+        h = gaHueco(q('.main .side'), q('.main .side > .cal')); ok(h < 2, `${rep}: con el calendario plegado quedan ${Math.round(h)} px vacíos bajo la bandeja y su barra`);   // the folded calendar's bar goes under the tray
+        ok(Math.abs(q('.main .side > .tray').getBoundingClientRect().bottom - q('.main .side > .cal').getBoundingClientRect().top) < 2, `${rep}: la bandeja no llega a la barra del calendario`);
+        q('.main .side > .cal [data-cal="fold"]').click(); await espera(750);
+        ok(Math.abs(gaParte() - p0) < 0.02, `${rep}: al abrir el calendario no vuelve el reparto: ${gaParte().toFixed(2)} (era ${p0.toFixed(2)})`);
+        const t = q('.clientToggle'); t.checked = true; t.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(400);
+        const cal = q('.main .side > .cal'); ok(cal && visto(cal), `${rep}: sin calendario en «Vista cliente»`);
+        h = gaHueco(q('.main .side'), cal); ok(h < 2, `${rep}: en «Vista cliente» quedan ${Math.round(h)} px vacíos bajo el calendario`);
+      });
+    }
+  });
+  prueba('GA6', 'Al abrir la bandeja con el separador al 30 % o el calendario al 70 %, el que se abre crece desde donde estaba (también bajo su mínimo, D-148), el otro sigue llenando la columna en cada fotograma y al acabar nada salta (D-571, revisiones del lote 1)', async () => {
+    const side = () => q('.main .side'), tr = () => q('.main .side > .tray'), ca = () => q('.main .side > .cal');
+    const mide = t => ({ t, fondo: side().getBoundingClientRect().bottom - ca().getBoundingClientRect().bottom, borde: tr().getBoundingClientRect().bottom, anim: !!q('.main .side > .tray-anim, .main .side > .cal-anim') });
+    const muestras = async ms => { const l = [], t0 = W.performance.now(); while (W.performance.now() - t0 < ms) { await new Promise(r => W.requestAnimationFrame(r)); l.push(mide(W.performance.now() - t0)); } return l; };
+    for (const [rep, cual] of [[0.3, 'tray'], [0.7, 'cal']]) {
+      await gaColumna(rep, async () => {
+        const boton = () => cual === 'tray' ? q('.main .side > .tray .trayhead > .tfold') : q('.main .side > .cal [data-cal="fold"]');
+        boton().click(); await espera(750); ok(q(`.main .side > .${cual}.fold`), `${rep}: no se plegó`);
+        const b0 = tr().getBoundingClientRect().bottom;
+        boton().click();
+        const l = [mide(0), ...await muestras(900)];
+        ok(!q(`.main .side > .${cual}.fold`), `${rep}: no se abrió`);
+        const mal = l.findIndex(x => Math.abs(x.fondo) > 2); ok(mal < 0, `${rep}: al abrir queda ${mal < 0 ? 0 : Math.round(l[mal].fondo)} px vacío bajo el calendario en el fotograma ${mal}`);
+        ok(Math.abs(l[0].borde - b0) < 12, `${rep}: en el primer fotograma el borde entre los dos salta ${Math.round(l[0].borde - b0)} px (el que se abre, de golpe a su mínimo)`);   // (12: the separator that appears)
+        const k = l.findIndex((x, i) => i && l[i - 1].anim && !x.anim); ok(k > 0, `${rep}: la animación no acabó en 900 ms`);
+        ok(Math.abs(l[k].borde - l[k - 1].borde) < 2, `${rep}: al acabar la animación el borde entre los dos salta ${Math.round(l[k].borde - l[k - 1].borde)} px`);
+        ok(Math.abs(gaParte() - rep) < 0.08, `${rep}: al acabar no vuelve el reparto: ${gaParte().toFixed(2)}`);
+      });
+    }
+  });
+  prueba('GA2', 'Sin «Revisar» en la barra del mes (D-572): ni el botón ni su texto; «Feed / Historias» y «Vista cliente» siguen en su fila; MESA.revisar() responde como antes', async () => {
+    await tablero([pub(1), pub(2)]);
+    const bar = await hasta(() => { const b = q('.bar'); return b && b.querySelector('.hvsw') && b; }, 6000, 'la barra con «Feed / Historias»');
+    ok(!bar.querySelector('[data-act="revisar"], .rvbtn') && !/Revisar/.test(bar.textContent), 'sigue «Revisar»: ' + bar.textContent);
+    const sw = bar.querySelector('label.sw .clientToggle'); ok(sw && visto(sw), 'sin «Vista cliente»');
+    const r = await M.revisar(); ok(r && r.ok === true && Array.isArray(r.puntos) && r.key === M.board().key, 'MESA.revisar(): ' + json(r));
+  });
+  async function gaHuecoVacio() {   // r1, a carousel with an empty photo hole: the review has a point that blocks
+    await tablero([pub(1, 'Carrusel'), pub(2)]);
+    await poner('r1', [await foto('ga-a.jpg'), await foto('ga-b.jpg')]);
+    await abrirEditor('r1'); accion('sl-add'); compDe(ed().i).els.push(huecoEl('hx', 0.1, 0.1, 0.8, 0.8)); await aplicarEditor();
+  }
+  const gaAviso = () => hasta(() => qa('.toast').find(t => /^Revisión antes de programar: 1 punto bloquea\./.test(t.textContent)), 8000, 'el aviso de la revisión');
+  prueba('GA3', 'Con una publicación abierta, la revisión de «programa» no la cierra: su aviso trae «Ver», que la ventana que mira deja pasar y abre la lista en su sitio, de lo de ahora (D-572)', async () => {
+    try {
+      await gaHuecoVacio();
+      ok(q('.detail:not([hidden])[data-slot="r1"]'), 'tras «Aplicar» no quedó abierta la publicación');
+      M.revisar.auto('programa', ['r1']);
+      const t = await gaAviso(), b = t.querySelector('button');
+      igual(b && b.textContent, 'Ver', 'el aviso sin «Ver»');
+      ok(!/Pulsa/.test(t.textContent), 'el aviso aún dice «Pulsa…»: ' + t.textContent);
+      ok(q('.detail:not([hidden])[data-slot="r1"]') && !q('.detail[data-dlg="revisar"]'), 'la revisión cerró la publicación abierta');
+      igual(M._in.soloMira.clasificar(b), 'ver', '«Ver» no es «ver» para la ventana que mira');
+      vaOn();
+      const n = await vaEscrituras(async () => { vaClic(b); await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 8000, 'la lista al pulsar «Ver»'); });
+      vaNada(n, '«Ver»');
+      const d = q('.detail:not([hidden])[data-dlg="revisar"]');
+      ok(/1 punto bloquea/.test(d.textContent) && d.querySelector('[data-act="rv-ir"][data-slot="r1"]'), 'la lista no es la de esa publicación: ' + d.textContent.slice(0, 200));
+      ok(!vaAviso(), 'la ventana que mira frenó «Ver»');
+    } finally { vaOff(); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA4', 'Con el editor abierto, «Ver» no pone la lista encima ni lo cierra: sale al cerrarlo (D-572)', async () => {
+    try {
+      await gaHuecoVacio();
+      await abrirEditor('r1');
+      M.revisar.auto('programa', ['r1']);
+      (await gaAviso()).querySelector('button').click(); await espera(800);
+      ok(M.libre.abierto() && !q('.detail:not([hidden])[data-dlg="revisar"]'), 'con el editor abierto, la lista salió o el editor se cerró');
+      ok(qa('.toast').some(t => /^La lista sale al cerrar el editor\./.test(t.textContent)), '«Ver» no dice nada: ' + qa('.toast').map(t => t.textContent).join(' | '));   // every action ends in something seen (revisión funcional, M3)
+      M.libre.cerrar();
+      const d = await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 4000, 'la lista al cerrar el editor');
+      ok(d.querySelector('[data-act="rv-ir"][data-slot="r1"]'), 'la lista no es la de esa publicación');
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA5', 'El número de «Personalizado» es un campo de la Mesa (D-573): sin las flechas del navegador, solo cifras, el alto, borde, radio, fondo y letra de «días» a su lado y su foco; ↑ y ↓ suben y bajan entre 1 y 999; vacío o fuera de límites no cambia lo que se guarda', async () => {
+    await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await M._test.avBorrarTodo();
+    await hasta(() => M.avisosUI, 8000, 'avisos.js'); await hasta(() => M.sesiones && M.sesiones._test, 8000, 'sesiones.js');
+    try {
+      await hasta(() => M.personal._p.EXT && M.personal._p.EXT.sesion, 8000, 'la sesión en la página personal');   // sesiones.js registers itself, async
+      await taSes('ss-ga5', { txt: 'Sesión GA5', fecha: '2026-11-25', hora: '10:00', clientes: [CLIENTE] });
+      ok(await M.personal.abrirSesion('ss-ga5'), 'no se abrió la sesión');
+      (await hasta(() => q('.av-fila[data-av-ref="tar|ss-ga5"]'), 3000, 'su chip')).click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="pz"]').click();
+      const n = await hasta(() => q('.av-pop [data-av-pz="n"]'), 2000, 'el número'), u = q('.av-pop [data-av-pz="u"] + .mx-sel');
+      ok(u, 'sin el desplegable de la Mesa de «días»');
+      igual([n.type, n.inputMode, n.value], ['text', 'numeric', '2'], 'el campo del número');
+      const a = W.getComputedStyle(n), b = W.getComputedStyle(u), mira = x => [x.height, x.borderTopWidth, x.borderTopColor, x.borderTopLeftRadius, x.backgroundColor, x.fontSize, x.fontWeight, x.fontFamily, x.color];
+      igual(mira(a), mira(b), 'no tiene la forma de «días»');
+      cerca(n.getBoundingClientRect().top + n.getBoundingClientRect().height / 2, u.getBoundingClientRect().top + u.getBoundingClientRect().height / 2, 1, 'no está en la línea de «días»');
+      n.value = '999'; ok(n.scrollWidth <= n.clientWidth + 1, '«999» no cabe');
+      { const al = [...q('.av-pop .av-pz').querySelectorAll('span')].find(x => x.textContent === 'antes, a las'), hr = q('.av-pop .av-pz .mx-f'); ok(al && hr, 'sin «antes, a las» o su hora');
+        cerca(al.getBoundingClientRect().top + al.getBoundingClientRect().height / 2, hr.getBoundingClientRect().top + hr.getBoundingClientRect().height / 2, 2, '«antes, a las» y su hora, en dos líneas'); }
+      { const r = [...D.styleSheets].flatMap(h => { try { return [...h.cssRules]; } catch (e) { return []; } }).find(x => x.selectorText && /\.av-n:focus$/.test(x.selectorText));   // its focus, as «días» (in the battery's frame :focus doesn't always apply)
+        ok(r && r.style.borderColor === 'var(--ink)' && r.style.boxShadow === '0 0 0 3px var(--ring)', 'su foco no es el de «días»: ' + (r && r.cssText)); }
+      const flecha = k => n.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      n.value = '2'; flecha('ArrowUp'); igual(n.value, '3', '↑ no sube'); flecha('ArrowDown'); flecha('ArrowDown'); igual(n.value, '1', '↓ no baja'); flecha('ArrowDown'); igual(n.value, '1', 'baja de 1');
+      n.value = '999'; flecha('ArrowUp'); igual(n.value, '999', 'sube de 999');
+      igual(n.getAttribute('role'), 'spinbutton', 'no dice que sube y baja');   // as the browser's number field (revisión estética, B3)
+      const cu = () => (q('.av-pop [data-av-op="pz"] .av-cu') || {}).textContent || '', cu0 = cu();
+      n.value = '1a2'; n.dispatchEvent(new W.InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'a' })); igual(n.value, '12', 'deja letras');
+      n.dispatchEvent(new W.Event('change', { bubbles: true }));
+      igual(n.getAttribute('aria-valuenow'), '12', 'su aria-valuenow no sigue al número');
+      ok(cu() && cu() !== cu0, `la línea de «cuándo» no sigue al número: ${cu0} → ${cu()}`);   // (B2)
+      n.value = '012'; n.dispatchEvent(new W.Event('change', { bubbles: true })); igual(n.value, '12', '«012» no se queda como lo que guarda');
+      n.value = ''; n.dispatchEvent(new W.Event('change', { bubbles: true })); igual(n.value, '12', 'vacío, no vuelve a lo que tiene');   // as the Mesa's fields (M1)
+      n.value = '0'; n.dispatchEvent(new W.Event('change', { bubbles: true })); igual(n.value, '12', 'con 0, no vuelve a lo que tiene');
+      n.readOnly = true; flecha('ArrowUp'); igual(n.value, '12', 'en solo lectura (una ventana que mira) ↑ sube'); n.readOnly = false;   // (B4)
+      q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      igual(M.avisos.propio('tar|ss-ga5'), [{ n: 12, u: 'd', h: '18:00' }], 'lo guardado');
+      // a number typed, without leaving the field, and a click outside the popover: kept too (D-475; revisión funcional, B3)
+      q('.av-fila[data-av-ref="tar|ss-ga5"]').click(); const n2 = await hasta(() => q('.av-pop [data-av-pz="n"]'), 2000, 'el número otra vez');
+      n2.focus(); n2.value = '7'; n2.dispatchEvent(new W.InputEvent('input', { bubbles: true, inputType: 'insertText', data: '7' }));
+      D.body.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true }));
+      await hasta(() => !q('.av-pop'), 2000, 'que se cierre al pulsar fuera');
+      await hasta(() => { const l = M.avisos.propio('tar|ss-ga5'); return l && l[0] && l[0].n === 7; }, 3000, 'el 7 escrito y pulsado fuera, guardado: ' + json(M.avisos.propio('tar|ss-ga5')));
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); if (M.personal._p.cerrarCard) M.personal._p.cerrarCard(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+  prueba('GA7', '«Ver» con otra ventana abierta: «Editar cliente» no se cierra bajo la persona (dice que la lista sale al cerrarla, y sale); la vista de una publicación se cierra como con su × y no vuelve encima de la lista (revisión funcional, M1; D-572)', async () => {
+    try {
+      await gaHuecoVacio(); M._in.closeDetail(); await espera(60);
+      await pulsar('[data-act="editclient"]'); await hasta(() => q('.detail:not([hidden])[data-dlg="editclient"]'), 3000, '«Editar cliente»');
+      M.revisar.auto('programa', ['r1']);
+      (await gaAviso()).querySelector('button').click(); await espera(700);
+      ok(q('.detail:not([hidden])[data-dlg="editclient"]'), '«Ver» cerró «Editar cliente» o puso la lista encima');
+      ok(qa('.toast').some(t => /^La lista sale al cerrar esta ventana\./.test(t.textContent)), 'no dice cuándo sale la lista');
+      q('.detail[data-dlg="editclient"] .x').click();
+      let d = await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 4000, 'la lista al cerrar «Editar cliente»');
+      ok(d.querySelector('[data-act="rv-ir"][data-slot="r1"]'), 'la lista no es la de r1');
+      M._in.closeDetail(); await espera(60);
+      M._in.openIG('r1', 0, true); await hasta(() => q('.detail:not([hidden])[data-dlg="ig"]'), 3000, 'la vista de la publicación');
+      M.revisar.auto('programa', ['r1']);
+      (await gaAviso()).querySelector('button').click();
+      await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 4000, 'la lista en lugar de la vista');
+      W.dispatchEvent(new W.Event('resize')); await espera(400);
+      ok(q('.detail:not([hidden])[data-dlg="revisar"]'), 'la vista de la publicación volvió encima de la lista');
+    } finally { M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA8', 'Dos tandas de «programa» con una publicación abierta: el «Ver» del segundo aviso enseña las dos; en «Vista cliente» el aviso se va (revisión funcional, B1 y B5; D-572)', async () => {
+    try {
+      await tablero([pub(1, 'Carrusel'), pub(2, 'Carrusel')]);
+      for (const id of ['r1', 'r2']) { await poner(id, [await foto(id + '-ga8a.jpg'), await foto(id + '-ga8b.jpg')]); await abrirEditor(id); accion('sl-add'); compDe(ed().i).els.push(huecoEl('hx', 0.1, 0.1, 0.8, 0.8)); await aplicarEditor(); }
+      ok(q('.detail:not([hidden])[data-slot]'), 'sin una publicación abierta');
+      M.revisar.auto('programa', ['r1']); await gaAviso();
+      M.revisar.auto('programa', ['r2']);
+      const t = await hasta(() => qa('.toast').find(x => /^Revisión antes de programar: 2 puntos bloquean\./.test(x.textContent)), 8000, 'el aviso de las dos tandas');
+      t.querySelector('button').click();
+      const d = await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 4000, 'la lista');
+      ok(d.querySelector('[data-act="rv-ir"][data-slot="r1"]') && d.querySelector('[data-act="rv-ir"][data-slot="r2"]'), 'la lista no tiene las dos tandas: ' + d.textContent.slice(0, 200));
+      M._in.closeDetail(); await espera(60);
+      M._in.openDetail('r1'); await hasta(() => q('.detail:not([hidden])[data-slot="r1"]'), 2000, 'la publicación');
+      M.revisar.auto('programa', ['r1']); await gaAviso();
+      M._in.closeDetail(); await vistaCliente(true);
+      ok(!qa('.toast').some(x => x.querySelector('button[data-toast="ver"]')), 'el aviso de la revisión sigue delante del cliente');
+    } finally { await vistaCliente(false); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA9', '«Ver» esperando al editor: si al cerrarlo se abre otra publicación, no la cierra bajo la persona; la lista sale al cerrarla (revisiones del lote 1, D-572)', async () => {
+    try {
+      await gaHuecoVacio();
+      await abrirEditor('r1');
+      M.revisar.auto('programa', ['r1']);
+      (await gaAviso()).querySelector('button').click(); await espera(100);
+      M.libre.cerrar(); M._in.openDetail('r2');   // in the same moment, before the next look (300 ms)
+      await espera(900);
+      ok(q('.detail:not([hidden])[data-slot="r2"]') && !q('.detail[data-dlg="revisar"]'), 'cerró la publicación recién abierta o puso la lista encima');
+      M._in.closeDetail();
+      const d = await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 4000, 'la lista al cerrarla');
+      ok(d.querySelector('[data-act="rv-ir"][data-slot="r1"]'), 'la lista no es la de r1');
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA10', '«Ver» cuando ya no queda nada que revisar: dice «Todo en orden» y no cierra la publicación abierta (revisiones del lote 1, D-572)', async () => {
+    try {
+      await gaHuecoVacio();
+      M.revisar.auto('programa', ['r1']);
+      const b = (await gaAviso()).querySelector('button');   // its «Ver», kept: the editor takes the notices away
+      await abrirEditor('r1');
+      const i = ed().sl.findIndex((x, k) => { const c = compDe(k); return c && (c.els || []).some(e => e.id === 'hx'); }); ok(i >= 0, 'sin la diapositiva del hueco');
+      accion('sl-del', { i }); if (ed().ask) ed().ask.querySelector('[data-ask="borrar"]').click();
+      await aplicarEditor();
+      ok(q('.detail:not([hidden])[data-slot="r1"]'), 'tras «Aplicar» no quedó abierta la publicación');
+      b.click();
+      await hasta(() => qa('.toast').some(t => /^Todo en orden: nada que revisar\./.test(t.textContent)), 4000, '«Todo en orden»');
+      ok(q('.detail:not([hidden])[data-slot="r1"]'), '«Ver» cerró la publicación para nada');
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  // ---- /mesa-70 · lote 1 ----
   // ---- mesa-70 · lote 2 ----
   // «Del cliente» solo cuando hay algo que leer (D-574)
   const gbSec = () => q('.detail .webdel');

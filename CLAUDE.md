@@ -22,10 +22,12 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   manda. Cloudflare Pages publica `mesa/` tal cual (proyecto `uribevisuals-mesa`: orden `exit 0`, salida `mesa`).
 - `index.html` lleva la CSP de la Mesa en un `<meta>` (D-252: ningún script en línea ni manejador `on…=`; todo script es un
   archivo) y carga, sin async, `tema.js` (el tema oscuro antes de pintar), `mesa.js` (núcleo, expone `window.MESA`), `solomira.js` (justo detrás de `mesa.js`: la
-  cara de «solo mira» de una ventana, D-541 a D-545, apagada hasta el lote 4 de «Varias ventanas»: el estado de la cabecera y la guarda
+  cara de «solo mira» de una ventana, D-541 a D-545: el estado de la cabecera y la guarda
   que frena, antes que cualquier manejador, lo que cambia; `MESA._in.soloMira`, en las pruebas `MESA._test.soloMira`; el núcleo que mira
-  sin turno ni tapa y no escribe, «mira», D-552 a D-557, también apagado: `MESA._in.mira`, `tapada`, la navegación de la interfaz por
-  `MESA._in.ir` y, en las pruebas, `MESA._test.sinTurno`),
+  sin turno ni tapa y no escribe, «mira», D-552 a D-557: `MESA._in.mira`, `tapada`, la navegación de la interfaz por
+  `MESA._in.ir` y, en las pruebas, `MESA._test.sinTurno`; encendidos por el lote 4 (D-558 a D-562): varias ventanas del mismo navegador,
+  la que pierde el turno o abre con la Mesa en uso mira sin tapa, puesta al día por piezas, y «Usar aquí» coge el turno sin recargar;
+  `arranque.js` abre con `MESA._in.arrancar`, los módulos avisan con `MESA._in.avisoTurno` y, en las pruebas, `MESA._test.vv`),
   `portal/supa.js` (la sesión de Supabase: una sola instancia para toda la Mesa, `MESA._in.supa`), `entrada.js` (la entrada, D-262:
   contraseña en cada ventana nueva, el código de la app a los 30 días, el alta, «¿Olvidaste?» y la pantalla de carga; guarda la
   sesión cifrada con la contraseña; va antes que la nube, que crea la sesión al cargar), `nube.js` (la nube: sube
@@ -55,7 +57,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
 - Los datos de la Mesa viven en IndexedDB del navegador donde se abre (aislados por origen). El único servidor (Supabase,
   Fráncfort) guarda lo que ve cada cliente en su portal (D-241): esquema en `servidor/esquema.sql`. En el mismo proyecto, con su
   propio esquema `mesa` y sus permisos, el servidor guarda también la Mesa (traspaso C, D-251): `servidor/mesa.sql`; el contrato,
-  en `.claude/rediseno/traspaso/contrato.md`. Cada escritura en IndexedDB se apunta en el almacén `diario` (D-250) y, al completarse, se avisa a las otras pestañas por el canal `mesa-feed` de lo que escribió, por piezas (D-546); oírlas y repintar solo esa pieza (`MESA._in.piezas`: `oir`, `pintar`, `aLaVista`, D-547 a D-550) están apagados hasta el lote 4 de «varias ventanas» (D-551). Con `nube.js`
+  en `.claude/rediseno/traspaso/contrato.md`. Cada escritura en IndexedDB se apunta en el almacén `diario` (D-250) y, al completarse, se avisa a las otras pestañas por el canal `mesa-feed` de lo que escribió, por piezas (D-546); oírlas y repintar solo esa pieza (`MESA._in.piezas`: `oir`, `pintar`, `aLaVista`, D-547 a D-550) lo hace la ventana que mira (D-559). Con `nube.js`
   encendida (D-253), la Mesa de Kevin sube allí cada cambio y baja lo último al abrir; lo que sabe del servidor, en el almacén
   `nube` (IndexedDB 23). Desde el esquema 5 (D-278), dos disparadores en `auth.sessions` y `auth.one_time_tokens` apuntan en la
   actividad las entradas y los códigos del portal, que la Mesa enseña en «Avisos»; nunca paran una entrada. Desde el esquema 6

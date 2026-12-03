@@ -38193,6 +38193,91 @@
       } finally { W.localStorage.removeItem('mesa-movil-resp:p-gb5'); await C.fin(); }
     });
   });
+  // La collab puede nombrar a su socio (D-575)
+  // a collab of the test client with CLIENTE2 (D-008): the same publication in the boards of both, its board open
+  async function gbCollab(id) {
+    await limpiar();
+    const col = { id, name: 'COLLAB Foto 1', type: 'Foto', date: `${MES}-05T12:00:00.000+01:00` };
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true }); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [col, pub(1)], past: [], force: true });
+    igual(M._test.shared(id).length, 1, 'la collab no quedó enlazada');
+  }
+  const gbCap = (id, t) => { M.loadCaptions([{ slotId: id, options: [{ tone: 'a', text: t }, { tone: 'b', text: 'b' }, { tone: 'c', text: 'c' }] }], { force: true }); M._test.setSlot(id, { caption: { ...slot(id).caption, pick: 0 } }); };
+  prueba('GB6', 'El socio de una collab (D-575): MESA._in.socios(cliente) da, por publicación y por mes, los otros clientes con la misma publicación en sus tableros (no las demás ni otros meses); mesOtros deja nombrar a los que se le permiten en cada texto, y nunca a un esporádico', async () => {
+    await gbCollab('col-gb6');
+    ok(typeof M._in.socios === 'function', 'sin MESA._in.socios');
+    const s = await M._in.socios(CLIENTE);
+    igual([...(s.pub.get('col-gb6') || [])], [CLIENTE2], 'el socio de la collab');
+    ok(!s.pub.has('r1'), 'una publicación que no es collab tiene socio');
+    igual([...(s.mes.get(MES) || [])], [CLIENTE2], 'el socio del mes');
+    ok(!s.mes.has('2026-10') && !s.mes.has('2026-12'), 'otro mes tiene socio: ' + json([...s.mes.keys()]));
+    igual([...((await M._in.socios(CLIENTE2)).pub.get('col-gb6') || [])], [CLIENTE], 'al revés, el otro cliente');
+    const l = [], T = 'Desayuno con ' + NOMBRE2 + '.';
+    M._in.mesOtros(CLIENTE, [['permitido', T, [CLIENTE2]], ['sin permiso', T, null], ['otro permitido', T, ['nadie']], ['esporadico', 'Con Lucía Prueba GB.', [CLIENTE2]]], m => l.push(m), ['Lucía Prueba GB']);
+    igual(l.map(m => m.split(':')[0]), ['sin permiso', 'otro permitido', 'esporadico'], 'lo que se frena: ' + json(l));
+  });
+  prueba('GB7', 'Una collab puede nombrar a su socio (D-575): su caption con el nombre del otro cliente de la collab se envía y llega a su web; el mismo texto en otra publicación sigue sin enviarse', async () => {
+    await gbCollab('col-gb7');
+    const T = 'Desayuno a dos manos con ' + NOMBRE2 + '.';
+    gbCap('col-gb7', T); await M.flush();
+    await conWeb(async sv => {
+      wbSesion();
+      let r = await M.web.enviar();
+      ok(r.ok, 'la collab que nombra a su socio no se envió: ' + json(r));
+      igual(sv.db.publicaciones.filter(p => p.caption === T).length, 1, 'su caption no llegó a su web');
+      M._in.closeDetail();
+      gbCap('r1', T); await M.flush();
+      r = await M.web.enviar();
+      ok(r.error && (r.problemas || []).length === 1 && /caption: nombra a otro cliente/.test(r.problemas[0]), 'otra publicación que lo nombra: ' + json(r));
+      igual(sv.db.publicaciones.filter(p => p.caption === T).length, 1, 'llegó la otra publicación');
+      M._in.closeDetail();
+    });
+  });
+  prueba('GB8', 'El porqué y «Cómo fue» de un mes con una collab pueden nombrar a su socio (D-575): MESA.informe.cargar los acepta en ese mes y no en otro; enviados, llegan a su web; si la collab ya no está, el envío se para', async () => {
+    await gbCollab('col-gb8');
+    relojEn('2026-12-03T10:00:00+01:00');
+    try {
+      const PQ = { partes: [{ t: 'Días', x: `Los jueves, con ${NOMBRE2}.` }] }, RES = IF_RES(MES); RES.frase = `Lo que mejor funcionó: la collab con ${NOMBRE2}.`;
+      let r = await M.informe.cargar(CLIENTE, MES, { porque: PQ, resumen: RES });
+      ok(r && r.ok, 'el porqué y «Cómo fue» de un mes con collab no entran: ' + json(r).slice(0, 300));
+      r = await M.informe.cargar(CLIENTE, '2026-12', { porque: PQ });
+      ok(r.error && r.problemas.some(p => /nombra a otro cliente/.test(p)), 'el porqué de un mes sin collab entra: ' + json(r).slice(0, 200));
+      const R10 = IF_RES('2026-10'); R10.frase = RES.frase;
+      r = await M.informe.cargar(CLIENTE, '2026-10', { resumen: R10 });
+      ok(r.error && r.problemas.some(p => /resumen\.frase: nombra a otro cliente/.test(p)), '«Cómo fue» de un mes sin collab entra: ' + json(r).slice(0, 200));
+      await conWeb(async sv => {
+        wbSesion();
+        r = await M.web.enviar();
+        ok(r.ok, 'no se envió: ' + json(r));
+        const fila = sv.db.meses.find(x => x.cliente_id === CLIENTE && x.mes === MES);
+        ok(fila && json(fila.porque) === json(PQ) && fila.resumen && fila.resumen.frase === RES.frase, 'no llegaron a su web: ' + json(fila).slice(0, 200));
+        M._in.closeDetail();
+        // the partner's board goes: no collab that month, the send stops
+        await M.purge(`${CLIENTE2}-${MES}`);
+        M.web._test.olvidar();
+        r = await M.web.enviar();
+        ok(r.error && (r.problemas || []).some(x => new RegExp(`por qué de ${MES}: nombra a otro cliente`).test(x)) && (r.problemas || []).some(x => new RegExp(`resumen de ${MES}: nombra a otro cliente`).test(x)), 'sin la collab se envió: ' + json(r).slice(0, 300));
+        M._in.closeDetail();
+      });
+    } finally { relojVuelve(); }
+  });
+  prueba('GB9', 'El estado de una collab que nombra a su socio va solo a su web (D-575, D-419): Programada, solo su estado y sin «nombra a otro cliente»', async () => {
+    await gbCollab('col-gb9');
+    await porAprobar(['col-gb9'], 'gb9');
+    gbCap('col-gb9', 'Con ' + NOMBRE2 + ', a dos manos.'); M.setEstado('col-gb9', 'aprobado'); await M.flush();
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió'); M.web._test.olvidar(); await M.web.repasar(); igual(M.web.estado().cambios, 0, 'tras enviar');
+      M.setEstado('col-gb9', 'programado'); await M.flush();
+      const n0 = sv.pedidos.length; M.web._test.olvidar(); await M.web.repasar();
+      const pa = sv.pedidos.slice(n0).filter(x => x.met === 'PATCH');
+      igual(pa.length, 1, 'no fue sola: ' + json(sv.pedidos.slice(n0)).slice(0, 300));
+      ok(pa.every(x => Object.keys(x.cuerpo).join() === 'estado'), 'llevó algo más que el estado: ' + json(pa));
+      ok(sv.db.publicaciones.some(p => p.caption === 'Con ' + NOMBRE2 + ', a dos manos.' && p.estado === 'programada'), 'su web no la tiene Programada');
+      ok(![...M.web._test.AUTO_MAL.values()].some(v => /nombra a otro cliente/.test(v)), 'la frenó por su socio');
+      M.web._test.AUTO_MAL.clear();
+    });
+  });
   // ---- /mesa-70 · lote 2 ----
 
 

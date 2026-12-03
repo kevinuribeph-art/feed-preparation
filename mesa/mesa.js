@@ -9498,23 +9498,41 @@ ${TK_FUENTES}
   const mesNombre = x => mesSinAcento(String(x || '').replace(/^@/, '')).trim().replace(/\s+/g, ' ');
   const mesNombres = c => [c.name, c.id, c.handle].map(mesNombre).filter(x => x.length >= 3);
   const mesBusca = x => new RegExp('(^|[^a-z0-9_])@?' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '(?=$|[^a-z0-9_])', 'g');   // no lookbehind (Safari before 16.4)
+  // textos: [donde, texto, permite?]; permite, the ids of the other clients that text may name: a collab's partner in that collab
+  // and in the why and «Cómo fue» of a month with a collab with it (D-575, from socios); their names blank their mentions as its own
   function mesOtros(cli, textos, mal, esporadicos = [], noCuentan = [], yo0 = null) {   // noCuentan: ids que no son «otro cliente» (la agencia, D-244); yo0: un esporádico, que no está en CL (D-378)
     const yo = yo0 || CL.find(c => c.id === cli) || {}, mios = new Set(mesNombres(yo));
-    const otros = [...CL.filter(c => c.id !== cli && !noCuentan.includes(c.id)).map(c => ({ c: c.name || c.id, xs: mesNombres(c) })), ...esporadicos.map(e => ({ c: e, xs: mesNombres({ name: e }) }))]
-      .flatMap(({ c, xs }) => xs.filter(x => !mios.has(x)).map(x => ({ c, x })));
+    const otros = [...CL.filter(c => c.id !== cli && !noCuentan.includes(c.id)).map(c => ({ c: c.name || c.id, id: c.id, xs: mesNombres(c) })), ...esporadicos.map(e => ({ c: e, id: null, xs: mesNombres({ name: e }) }))]
+      .flatMap(({ c, id, xs }) => xs.filter(x => !mios.has(x)).map(x => ({ c, id, x })));
     // the longest first (its own wins a tie): its own name blanks its mentions, so another's shorter name inside it doesn't
     // count, and its own name inside another's longer one doesn't hide it
     const todos = [...[...mios].map(x => ({ x, mio: true })), ...otros].map(n => ({ ...n, re: mesBusca(n.x) }))
       .sort((a, b) => b.x.length - a.x.length || (b.mio ? 1 : 0) - (a.mio ? 1 : 0));
-    for (const [donde, t] of textos) {
+    for (const [donde, t, permite] of textos) {
       let v = mesSinAcento(t), o = null;
+      const ok = permite ? new Set(permite) : null;
       for (const n of todos) {
         n.re.lastIndex = 0;
-        if (n.mio) { let m; while ((m = n.re.exec(v))) { const i = m.index + m[1].length, f = m.index + m[0].length; v = v.slice(0, i) + ' '.repeat(f - i) + v.slice(f); n.re.lastIndex = Math.max(f - 1, m.index + 1); } }   // the next one may start right after it
+        if (n.mio || (ok && n.id && ok.has(n.id))) { let m; while ((m = n.re.exec(v))) { const i = m.index + m[1].length, f = m.index + m[0].length; v = v.slice(0, i) + ' '.repeat(f - i) + v.slice(f); n.re.lastIndex = Math.max(f - 1, m.index + 1); } }   // the next one may start right after it
         else if (n.re.test(v)) { o = n; break; }
       }
       if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesNombre(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`);
     }
+  }
+  // a collab's partner (D-575): the other clients with the same publication (same id, D-008) in their boards, read from every
+  // saved board (never IDX: it only knows the open board) with the open one as it is now. { pub: Map(publication id → Set of
+  // clients), mes: Map('AAAA-MM' → Set of clients) }, the month by the publication's day (Madrid), else its board's
+  async function socios(cli) {
+    const all = ((await idbAll('boards')) || []).map(b => (S && b.key === S.key ? S : newest(b.key, b)));
+    if (S && !all.includes(S)) all.push(S);
+    const mios = new Map();   // its publications: id → month
+    for (const b of all) if (boardClient(b) === cli) for (const x of b.slots || []) if (x && x.id) mios.set(x.id, (localDay(x.date) || '').slice(0, 7) || b.month || '');
+    const pub = new Map(), mes = new Map(), pon = (m, k, c) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(c); };
+    for (const b of all) {
+      const c = boardClient(b); if (!c || c === cli) continue;
+      for (const x of b.slots || []) if (x && mios.has(x.id)) { pon(pub, x.id, c); if (mios.get(x.id)) pon(mes, mios.get(x.id), c); }
+    }
+    return { pub, mes };
   }
   const infDe = cli => MES ? [...MES.values()].filter(r => r.cliente === cli).sort((a, b) => a.mes < b.mes ? -1 : 1) : [];
   // ---------- Claude's API (D-238) ----------
@@ -9541,7 +9559,14 @@ ${TK_FUENTES}
         }
       }
       const esporadicos = problemas.length ? [] : (await cobTareas().catch(() => [])).filter(t => t.tipo === 'esporadico' && !t.pasado && t.txt).map(t => String(t.txt));
-      if (!problemas.length) mesOtros(cli, [...(porque ? porque.partes.flatMap((q, i) => [[`porque.partes[${i}].t`, q.t], [`porque.partes[${i}].x`, q.x]]) : []), ...(resumen ? [...resumen.posts.map((q, i) => [`resumen.posts[${i}].nombre`, q.nombre]), ['resumen.frase', resumen.frase]] : [])], mal, esporadicos);
+      // a month with a collab may name its partner (D-575): its partners are read only if something is refused (reading every
+      // board costs), and a reading that fails gives none (as before: it refuses)
+      if (!problemas.length) {
+        const txts = k => [...(porque ? porque.partes.flatMap((q, i) => [[`porque.partes[${i}].t`, q.t, k], [`porque.partes[${i}].x`, q.x, k]]) : []), ...(resumen ? [...resumen.posts.map((q, i) => [`resumen.posts[${i}].nombre`, q.nombre, k]), ['resumen.frase', resumen.frase, k]] : [])], otros = k => { const l = []; mesOtros(cli, txts(k), x => l.push(x), esporadicos); return l; };
+        let l = otros(null);
+        if (l.length) { const soc = await socios(cli).catch(() => null), sm = soc ? soc.mes.get(m) || null : null; if (sm) l = otros(sm); }
+        l.forEach(mal);
+      }
       if (problemas.length) return { error: 'no se ha cargado nada: ' + problemas[0] + (problemas.length > 1 ? ` (y ${problemas.length - 1} más)` : ''), problemas };
       if (mesMal) { await mesLeer(true); mesAvisar(false); if (mesMal) return { error: 'no se ha cargado nada: no se pudieron leer los meses guardados; recarga la Mesa' }; }
       if (locked) return { error: 'locked: la mesa está abierta en otra pestaña; pulsa «Usar aquí» o vuelve a abrirla' };
@@ -12866,7 +12891,7 @@ ${TK_FUENTES}
     nombreDistinto, nombreAviso,   // the carousel's name against its cover (D-129, mesa ≥ 4.00)
     elegirYa, ELIGE_MS,   // a question «1 / 2» answered: the chosen button in the accent, then it closes (D-194, mesa ≥ 4.20)
     hsDe, hNorm, adelantos, hProblemas, usoHistoria, askModoHistoria, tipoPost, hFecha, ts, isoDe, sameDate, inBoard, pick: () => sel, pickOff: () => { sel = null; render(); },   // for the stories (historias.js, mesa ≥ 3.53)
-    estadoWeb, capFinal, cropSig, mesOtros,   // the client's decisions (D-244); what the client's web gets: the chosen caption, the crops' signature, no other client (web.js, D-241, mesa ≥ 4.28)
+    estadoWeb, capFinal, cropSig, mesOtros, socios,   // the client's decisions (D-244); what the client's web gets: the chosen caption, the crops' signature, no other client (web.js, D-241, mesa ≥ 4.28)
     cellHTML,   // a post's cell drawn with its own board (feed continuo, pieza 1): cellHTML(s, pill, B)
     armarTablero, comoAbierto,   // a board as it opens, without writing (feed continuo, pieza 1)
     // the client's boards in memory (feed continuo, pieza 1; nothing uses them yet): leer(key) and leerCliente(client) read the copies

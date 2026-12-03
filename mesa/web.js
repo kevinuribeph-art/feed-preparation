@@ -115,6 +115,15 @@
   // { cliente, publicaciones, sesiones, meses, pagos, problemas }. Sin imágenes; `enviar` las saca de lo que cambió.
   // La cuenta de la agencia no es «otro cliente»: sus créditos (@uribe.visuals) pueden salir en un caption (lección 84).
   const AGENCIA = ['uribe'];
+  // what of these texts names another client (D-243, D-379); a collab's partner may be named (D-575): each text says where it is
+  // ({pub: id}, {mes: 'AAAA-MM'}) and, only if something is refused, its partners are read (socios) and it is looked at again. A
+  // reading that fails gives none: it refuses, as before
+  async function sinOtros(cli, textos, esporadicos, yo0, conSocios) {
+    const X = I(), mira = soc => { const l = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), m => l.push(m), esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };
+    const l = mira(null); if (!l.length || !conSocios || !X.socios) return l;
+    const soc = await X.socios(cli).catch(() => null);
+    return soc ? mira(soc) : l;
+  }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
     return q && Array.isArray(res.posts) && res.posts.some(p => q(p) !== (p && p.nombre)) ? { ...res, posts: res.posts.map(p => (q(p) !== p.nombre ? { ...p, nombre: q(p) } : p)) } : res; };
@@ -194,7 +203,9 @@
       .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id));
     // Ningún texto que va a la web nombra a otro cliente (lecciones 82 y 84): si no, no se envía.
     const problemas = [], esporadicos = tareas.filter(t => t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));   // its own name, not another client's
-    const textos = [...pubs.flatMap(p => [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]]),
+    // a collab names its partner (D-575): a post's texts ({pub}) in that collab, the why and «Cómo fue» ({mes}) of a month with a
+    // collab with it; the partners are looked for only when something is refused (reading every board costs)
+    const textos = [...pubs.flatMap(p => [[`«${p.fila.nombre}», nombre`, p.fila.nombre, { pub: p.s.id }], [`«${p.fila.nombre}», caption`, p.fila.caption, { pub: p.s.id }]]),
       ...ses.map(x => [`sesión «${x.nombre}»`, x.nombre]), ...pagos.map(p => [p.factura || p.periodo ? `cobro ${p.factura || p.periodo}, concepto` : `cobro «${p.concepto || ''}»`, p.concepto || '']),   // a «cobro puntual» without its number, by its concept (D-526)
       ...entregas.flatMap(e => [[`entrega «${e.que}»`, e.que], [`entrega «${e.que}», cuánto`, e.cuanto || '']]),
       // a sporadic client's: what it sees of each session and its tasks and notes (D-378)
@@ -202,10 +213,10 @@
         ...(a.pestanas || []).flatMap(p => [[`sesión «${x.nombre}», ${a.nombre}`, p.nombre], ...p.items.flatMap(it => [[`sesión «${x.nombre}», ${a.nombre}`, it.titulo], [`sesión «${x.nombre}», ${a.nombre}`, it.texto]])]),
         ...(a.grupos || []).flatMap(g => [[`sesión «${x.nombre}», ${a.nombre}`, g.nombre], ...(g.items || []).flatMap(i => [[`sesión «${x.nombre}», ${a.nombre}`, i.p], [`sesión «${x.nombre}», ${a.nombre}`, i.r]])]), ...(a.familias || []).flatMap(f => [[`sesión «${x.nombre}», ${a.nombre}`, f.nombre], ...f.cosas.map(k => [`sesión «${x.nombre}», ${a.nombre}`, k])])])),
       ...(tareasNotas || []).map(t => [`${t.tipo === 'nota' ? 'nota' : 'tarea'} «${t.texto.slice(0, 30)}»`, t.texto])];
-    mesesInfo.forEach(r => { (r.porque && r.porque.partes || []).forEach((q, i) => textos.push([`por qué de ${r.mes}`, q.t], [`por qué de ${r.mes}`, q.x]));
-      if (r.resumen) { (r.resumen.posts || []).forEach(q => textos.push([`resumen de ${r.mes}`, q.nombre])); textos.push([`resumen de ${r.mes}`, r.resumen.frase || '']); } });
+    mesesInfo.forEach(r => { const sm = { mes: r.mes }; (r.porque && r.porque.partes || []).forEach((q, i) => textos.push([`por qué de ${r.mes}`, q.t, sm], [`por qué de ${r.mes}`, q.x, sm]));
+      if (r.resumen) { (r.resumen.posts || []).forEach(q => textos.push([`resumen de ${r.mes}`, q.nombre, sm])); textos.push([`resumen de ${r.mes}`, r.resumen.frase || '', sm]); } });
     // La propia agencia no pasa esta comprobación: sus captions enseñan trabajos para clientes y su web solo la ve Kevin (D-245).
-    if (!AGENCIA.includes(cli)) X.mesOtros(cli, textos, m => problemas.push(m), esporadicos, AGENCIA.filter(a => a !== cli), E ? { id: cli, name: E.txt } : null);   // a sporadic's own name and words are its (it isn't in CL)
+    if (!AGENCIA.includes(cli)) problemas.push(...await sinOtros(cli, textos, esporadicos, E ? { id: cli, name: E.txt } : null, !E && !B.contenido));   // a sporadic's own name and words are its (it isn't in CL)
     const demasiadas = ses.filter(x => (x._fotos || []).length > 100).map(x => `la sesión «${x.nombre}» lleva ${x._fotos.length} fotos a la vista y su web admite 100: tacha el ojo de un apartado o quita fotos`);   // sesiones.fotos: 200 rutas (D-378)
     // its content has its top in the server (sesiones.contenido, 200 KB): said here, never a silent refusal (D-383)
     ses.filter(x => x.contenido && new TextEncoder().encode(JSON.stringify(x.contenido)).length > 190000).forEach(x => demasiadas.push(`la sesión «${x.nombre}» lleva demasiado texto a la vista para su web: tacha el ojo de un apartado o acorta lo escrito`));
@@ -472,7 +483,8 @@
         if ((e.B !== B && dec.has(p.pid + '|' + p.version)) || tablero() !== B || X.locked || st.enviando) continue;   // the open board's was read just before
         if (estWeb(X, p.s, e.B) !== p.fila.estado || !X.vivo(p.s)) continue;   // changed meanwhile (a ⌘Z): the next count says it (B1)
         const k = p.pid + '|' + p.fila.estado, mal = [];
-        if (!AGENCIA.includes(B.client)) X.mesOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]], m => mal.push(m), esps, AGENCIA.filter(a => a !== B.client), null);
+        if (!AGENCIA.includes(B.client)) mal.push(...await sinOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre, { pub: p.s.id }], [`«${p.fila.nombre}», caption`, p.fila.caption, { pub: p.s.id }]], esps, null, true));
+        if (tablero() !== B || X.locked || st.enviando) continue;   // its partners were read (D-575): the board may have changed
         if (mal.length) { AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }
         try {
           await c.actualizar(`publicaciones?cliente_id=eq.${encodeURIComponent(B.client)}&pid=eq.${p.pid}`, { estado: p.fila.estado });

@@ -201,14 +201,10 @@
     }
     if (locked && held) { held(); held = null; }   // paused already (the cloud, a new version): the other tab needn't wait 4 s
     if (locked || locking) return;
-    locking = true;
-    try {
-      if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }   // the designer's edit in flight
-      // a tab that took the lock after waiting for this one in vain may have saved since: never write over it
-      const B = S, fresh = B && await idbGet('boards', B.key).catch(() => null);
-      if (!(fresh && fresh.savedAt && B.savedAt && fresh.savedAt > B.savedAt)) { try { await flushNow(); } catch (e) { /* */ } }
-    } finally { locked = true; locking = false; memSoltar(); }   // another tab writes now: the boards in memory go
-    if (held) { held(); held = null; }                             // the other tab may read the board now
+    return vvPerder();   // varias ventanas, lot 4 (D-558): no cover any more; the window that loses the turn looks («mira»)
+  }
+  // the cover of before lot 4, only if «mira» can't be entered (an opening in flight that never ends): nothing runs under it, as always
+  function tapaTurno() {
     if (!shellReady()) return;
     root.querySelectorAll('.lock').forEach(x => x.remove());
     const o = document.createElement('div'); o.className = 'lock';
@@ -234,12 +230,13 @@
     } finally { tapo = locked; locked = true; if (!tapo) mira = true; locking = false; memSoltar(); }   // a cover came meanwhile (a new version, the cloud's pause): it stays, without «mira» (second review)
     if (tapo) return false;
     if (held) { held(); held = null; }
-    histOlvidar();                       // ⌘Z is each window's, and this one changes nothing now
+    histOlvidar(); ppOlvidar();          // ⌘Z is each window's, and this one changes nothing now (both: the board's and the page's, D-560)
+    vvEncender('otra ventana');          // lot 4: its face and the pieces (D-559)
     return true;
   }
   // out of «mira», before the opening that asked for the turn reads anything: the open board and the copies in memory go (the
   // window with the turn may have written them since), and ⌘Z starts again. Sync on purpose: nothing can run in between
-  function miraDejar() { mira = false; S = null; PB = null; memSoltar(); histOlvidar(); }
+  function miraDejar() { mira = false; S = null; PB = null; memSoltar(); histOlvidar(); ppOlvidar(); if (!VV.usando) vvFuera(); }   // lot 4: the page's ⌘Z too; the face goes (from «Usar aquí», at its end)
   // the openings of «mira» in flight (M._in.ir): a claim waits for them, so none of them sets S after miraDejar with what it read
   // before the other window's last save (review of lot 3)
   const MV = { n: 0, w: [] };
@@ -254,6 +251,192 @@
     return claim();
   }
   // ---- /varias ventanas · lote 3 ----
+  // ---- varias ventanas · lote 4 (D-558 a D-562) ----
+  // Several windows of one browser (nivel 1): one works (it holds the tab's lock); the others look («mira», lot 3) with the face of
+  // lot 1 and are kept up to date by pieces (lot 2). No cover any more. «Usar aquí» takes the turn where it is, without reloading. The
+  // iPhone looks in its own way (D-267): none of this runs there.
+  const VV = { quien: '', oir: null, t: 0, pd: null, usando: false, debe: false, propio: false };
+  let TXV = 0;   // writes in flight (txCon, readwrite, from their transaction): losing the turn lets them end before the other window reads
+  const SM = () => (M._in && M._in.soloMira) || null;
+  // the page's ⌘Z (personal.js) goes with the board's: the window that looks changes nothing, and the one that takes the turn starts
+  // with no history, as the board (D-560)
+  function ppOlvidar() { const p = M.personal && M.personal._p, H = p && p.H; if (H) { H.u.length = 0; H.r.length = 0; } }
+  // Is the tab's lock free? Taken if it is, and kept (as takeLock); never a request in a queue (D-558)
+  function lockSiLibre() {
+    if (!(navigator.locks && navigator.locks.request)) return Promise.resolve(true);
+    return new Promise(res => {
+      let mine = null;
+      navigator.locks.request(LOCK, { ifAvailable: true }, l => { if (!l) { res(false); return null; } res(true); return new Promise(r => { held = mine = r; }); })
+        .catch(() => { if (mine && held === mine) held = null; res(false); });
+    });
+  }
+  async function lockOcupado() { try { const q = await navigator.locks.query(); return (q.held || []).some(l => l.name === LOCK); } catch (e) { return true; } }
+  // what arranque.js opens with (D-558): with the Mesa in use in another window of this browser, this one opens looking; free, as always
+  async function arrancar() {
+    if (MOVIL || locked || mira || held || claiming) return M.boot();
+    await db().catch(() => { /* M.boot says why */ });
+    if (locked || held || !(navigator.locks && navigator.locks.request) || await lockSiLibre()) return M.boot();
+    if (locked) return M.boot();   // a newer Mesa came meanwhile: its cover
+    locked = true; mira = true; vvEncender('otra ventana');
+    return M.boot({ [UI]: 1 });
+  }
+  // the face and the pieces on (D-559): in front, each piece another window wrote is painted; hidden, they wait for coming back
+  function vvEncender(quien) {
+    if (MOVIL || !mira) return;
+    if (quien != null) VV.quien = quien;
+    const sm = SM(); if (sm) { sm.alUsarAqui = usarAqui; sm.poner(true, { quien: VV.quien }); }
+    if (!VV.oir) VV.oir = pzOir(vvPiezas);
+    vvAlDia();
+  }
+  function vvFuera() {   // out of «mira» (the turn taken, a cover): no face, nothing more painted
+    if (VV.oir) { VV.oir(); VV.oir = null; }
+    clearTimeout(VV.t); VV.t = 0;
+    const sm = SM(); if (sm && sm.activo()) sm.poner(false);
+    if (sm && sm.alUsarAqui === usarAqui) sm.alUsarAqui = null;   // with the turn, no «Usar aquí»
+  }
+  function vvPiezas(l) { if (mira && document.visibilityState === 'visible') pzPintar(l).catch(() => { /* a deber: the next pass */ }); else if (mira) VV.debe = true; }
+  // back in front (or awake after sleeping): all that is in view read again, once (an older window says no pieces; a hidden one waits)
+  function vvAlDia() {
+    if (!mira || document.visibilityState !== 'visible') return;
+    clearTimeout(VV.t);
+    VV.t = setTimeout(() => { VV.t = 0; if (!mira) return; VV.debe = false; pzALaVista().catch(() => { /* a deber */ }); vvQuien(); }, 150);
+  }
+  // «Mirando · en uso en otra ventana» while another window has the turn; «Mirando» alone if none has it (D-561)
+  async function vvQuien(q) {
+    if (!mira) return;
+    if (q == null) q = (await lockOcupado()) ? 'otra ventana' : '';
+    const sm = SM(); if (!mira || !sm) return;
+    if (q !== VV.quien || !sm.activo()) { VV.quien = q; sm.poner(true, { quien: q }); }
+  }
+  function vvMensaje(d) {
+    if (!d || d.id === TAB) return;
+    if (d.t === 'vv-ed?') { if (!locked && held && bc) { try { bc.postMessage({ t: 'vv-ed', id: TAB, q: d.q, ed: edPendiente() }); } catch (e) { /* */ } } return; }   // «Usar aquí» of another window asks (D-562)
+    if (!mira) return;
+    if (d.t === 'claim') vvQuien('otra ventana');
+    else if (d.t === 'vv-suelta') setTimeout(() => vvQuien(), 400);   // the window that worked closed or reloads: is anyone left?
+  }
+  // Losing the turn (another window's claim): what changes closes while the turn is still this window's, what was being written and
+  // what is pending go in, the writes in flight end, the lock goes, and then this window looks, where it was (D-558, D-559)
+  async function vvPerder() {
+    const pd = VV.pd; VV.pd = null;
+    locking = true;
+    let ed = false;
+    try {
+      ed = vvCerrar(pd);
+      if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }   // the designer's edit in flight
+      // a tab that took the lock after waiting for this one in vain may have saved since: never write over it
+      const B = S, fresh = B && await idbGet('boards', B.key).catch(() => null);
+      if (!(fresh && fresh.savedAt && B.savedAt && fresh.savedAt > B.savedAt)) { try { await flushNow(); } catch (e) { /* */ } }
+      { const q = fueraQ; await q.catch(() => null); }   // a copy of another month still being written ends with the turn
+      await new Promise(r => setTimeout(r, 0));          // what closing set going (a card's text, a campaign's) reaches its transaction
+      for (let i = 0; TXV > 0 && i < 100; i++) await new Promise(r => setTimeout(r, 20));
+    } finally { locked = true; locking = false; memSoltar(); }   // another window writes now: the boards in memory go
+    if (held) { held(); held = null; }                             // the other window may read now
+    if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, queda: true, key: 'vv-ed' });
+    // an opening, a change of month or a claim of this window in flight end first (with `locked`, they write nothing, as before)
+    for (let i = 0; (switching || activando || claiming || MV.n) && i < 400; i++) await new Promise(r => setTimeout(r, 25));
+    if (held) { held(); held = null; }                             // its own claim got the lock meanwhile: the other one asked last
+    if (!locked || mira || NUBE.pausa || (root && root.querySelector('.lock:not(.vv-preg)'))) return;   // the turn taken again here (a skill), or a cover came meanwhile (a newer Mesa, the cloud's pause)
+    if (switching || activando || claiming) { tapaTurno(); return; }   // an opening that never ends: the cover of before (never seen)
+    mira = true; histOlvidar(); ppOlvidar();
+    vvEncender('otra ventana');
+  }
+  // what changes, closed while the turn is still this window's (D-559). Returns whether the editor had changes not applied.
+  const VV_VER = ['historia', 'revisar', 'trayview', 'descargar', 'dlcopia', 'venc', 'cmp-mas', 'plan', 'huecos', 'nube'];   // the windows to look at, which stay
+  function vvCerrar(pd) {
+    let ed = false;
+    if (!shellReady()) return ed;
+    // a drag in flight ends as when the browser takes the gesture (VV-3)
+    if (pd && pd.t && pd.t.isConnected) { try { pd.t.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, composed: true, pointerId: pd.id, pointerType: pd.tipo || 'mouse', isPrimary: true })); } catch (e) { /* */ } }
+    // what is being written goes in, as with a click outside: a campaign's text, a sporadic's name, a date or an hour being typed
+    const a = document.activeElement;
+    if (a && root.contains(a) && (a.isContentEditable || a.matches('input, textarea'))) { VV.propio = true; try { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true })); } catch (e) { /* */ } finally { VV.propio = false; } }
+    // a card being written: what is written goes in; a session's sheet stays open, a task or a note closes (as with a click outside)
+    const P = M.personal && M.personal._p;
+    if (P && P.CARD && P.CARD.ed) { try { if (P.CARD.ext) P.guardarCard(false); else P.cerrarCard(); } catch (e) { /* */ } }
+    if (M.libre && M.libre.abierto && M.libre.abierto()) { ed = edPendiente(); try { M.libre.cerrar(); } catch (e) { /* */ } }   // its changes not applied are lost
+    if (M.diseno && M.diseno.abierto && M.diseno.abierto()) { try { M.diseno.volcar(); M.diseno.cerrar(); } catch (e) { /* */ } }
+    const d = root.querySelector('.detail'), k = d && !d.hidden && d.dataset.dlg;
+    if (k && !VV_VER.includes(k)) closeDetail();                   // «Editar cliente», «Nuevo…» and every question that changes: as its ×
+    clearToasts();                                                  // «Deshacer» and the like were of this window's changes
+    return ed;
+  }
+  // «Usar aquí» (D-562): the window that works is asked whether its editor has changes not applied; then the turn, the cloud's say,
+  // everything read again and opened where it was, without reloading and without a jump
+  async function usarAqui() {
+    if (MOVIL || !mira || VV.usando) return;
+    VV.usando = true;
+    try {
+      if ((await otraEditor()) && !(await vvPreguntar())) return;
+      if (!mira) return;                       // the turn came meanwhile (a skill)
+      const v = vvVista();
+      await claim();                           // from «mira»: its openings end, memory and ⌘Z go, and the lock (the other saves, lets go and looks)
+      if (NUBE.activa && !locked) await nubeAbrir();   // whose is the cloud (D-254): another device's → its pause, as today
+      if (locked) return;                      // the cloud's pause or a newer Mesa: their cover
+      if (!NUBE.activa) { cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); avLeer(true).then(() => avAvisar(false)); estLeer().then(() => estAvisar(false)); }   // nubeAbrir reads them
+      await vvVolver(v);
+    } catch (e) { toast('No se pudo usar la Mesa aquí: ' + String((e && e.message) || e)); }
+    finally { VV.usando = false; if (!mira) vvFuera(); }
+  }
+  function otraEditor() {   // a second without answer (a window that hangs, a Mesa of before): no
+    return new Promise(res => {
+      if (!bc) { res(false); return; }
+      lockOcupado().then(ocu => {
+        if (!ocu) { res(false); return; }      // nobody works: nobody to ask
+        const q = Math.random().toString(36).slice(2), f = e => { const x = e.data; if (x && x.t === 'vv-ed' && x.q === q) fin(!!x.ed); };
+        let t = 0; const fin = r => { clearTimeout(t); bc.removeEventListener('message', f); res(r); };
+        bc.addEventListener('message', f); t = setTimeout(() => fin(false), 1000);
+        try { bc.postMessage({ t: 'vv-ed?', id: TAB, q }); } catch (e) { fin(false); }
+      });
+    });
+  }
+  // the question, over everything as the Mesa's covers (a window open for looking under it stays as it is)
+  function vvPreguntar() {
+    return new Promise(res => {
+      if (!shellReady()) { res(true); return; }
+      const o = document.createElement('div'); o.className = 'lock vv-preg';
+      o.innerHTML = '<div class="card dlg" role="alertdialog" aria-modal="true" aria-labelledby="vv-preg-t" aria-describedby="vv-preg-p"><h3 id="vv-preg-t">La otra ventana tiene cambios sin aplicar</h3><p id="vv-preg-p">El editor está abierto allí con cambios sin aplicar. Si usas la Mesa aquí, se pierden.</p><div class="form"><div class="row"><button type="button" class="btn2" data-vv="no">Cancelar</button><button type="button" class="btn" data-vv="si">Usar aquí</button></div></div></div>';
+      const tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fin(false); } };
+      const fin = si => { document.removeEventListener('keydown', tecla, true); o.remove(); res(si); };
+      o.addEventListener('click', e => { const b = e.target.closest('[data-vv]'); if (b) fin(b.dataset.vv === 'si'); });
+      document.addEventListener('keydown', tecla, true);
+      root.append(o); o.querySelector('[data-vv="no"]').focus({ preventScroll: true });
+    });
+  }
+  // where this window is: its board or client, the page, the post open, and how far each part is scrolled
+  function vvVista() {
+    const d = root && root.querySelector('.detail');
+    return { k: S && S.key, c: curClient, pp: !!(M.personal && M.personal.abierta && M.personal.abierta()), slot: d && !d.hidden && d.dataset.slot && !d.dataset.dlg ? d.dataset.slot : null, idx: cur.idx, sc: vvScroll() };
+  }
+  const vvClave = el => el.tagName + '.' + (typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(c => c).sort().join('.') : '');
+  function vvScroll(poner) {
+    const out = [], n = new Map(); if (!root) return out;
+    root.querySelectorAll('*').forEach(el => {
+      const k = vvClave(el), i = n.get(k) || 0; n.set(k, i + 1);
+      if (poner) { const p = poner.find(x => x[0] === k && x[1] === i); if (p) { el.scrollTop = p[2]; el.scrollLeft = p[3]; } }
+      else if (el.scrollTop || el.scrollLeft) out.push([k, i, el.scrollTop, el.scrollLeft]);
+    });
+    return out;
+  }
+  async function vvVolver(v) {
+    const abrir = async () => { if (v.k && (await idbGet('boards', v.k))) await M.open(v.k); else if (v.c && CL.some(x => x.id === v.c)) await M.openClient(v.c); else await M.boot(); };
+    const P = M.personal && M.personal._p;
+    if (v.pp && P && P.seguir) await P.seguir(abrir); else await abrir();   // the page stays open, with what the other window saved
+    if (v.slot && S && slot(v.slot)) { const d = root.querySelector('.detail'); if (!d || d.hidden || d.dataset.slot !== v.slot) openDetail(v.slot, v.idx); }
+    await new Promise(r => setTimeout(r, 0));
+    if (v.sc.length) vvScroll(v.sc);
+  }
+  if (!MOVIL) {
+    ['visibilitychange', 'resume'].forEach(t => document.addEventListener(t, vvAlDia));
+    ['pageshow', 'focus'].forEach(t => window.addEventListener(t, vvAlDia));
+    window.addEventListener('pagehide', () => { if (!locked && held && bc) { try { bc.postMessage({ t: 'vv-suelta', id: TAB }); } catch (e) { /* */ } } });
+    window.addEventListener('pointerdown', e => { if (!VV.propio) VV.pd = { id: e.pointerId, t: e.target, tipo: e.pointerType }; }, true);   // a gesture in flight: losing the turn cancels it
+    ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { VV.pd = null; }, true));
+    if (bc) bc.addEventListener('message', e => vvMensaje(e.data));
+  }
+  // what the modules say when something would change in a window that looks: the notice of «solo mira» (D-559); elsewhere, theirs
+  function avisoTurno(msg) { const sm = SM(); if (mira && sm && sm.activo() && sm.avisar) sm.avisar(); else toast(msg); }
+  // ---- /varias ventanas · lote 4 ----
 
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
@@ -345,7 +528,7 @@
   }
   // Another tab opened a newer mesa, whose data this code must not touch: it stops here, without saving, until it is reloaded
   function versionNueva() {
-    locked = true; mira = false; movilTurno = false;   // mira: under its cover nothing runs, not even looking (D-552)
+    locked = true; mira = false; movilTurno = false; vvFuera();   // mira: under its cover nothing runs, not even looking (D-552); nor its face (lot 4)
     movilParada = true; memSoltar();
     if (held) { held(); held = null; }   // the new tab needn't wait for this one
     if (MOVIL) { const f = MOVIL_IN.alVersion; if (f) { try { f(); } catch (e) { /* the phone's face */ } } return; }   // never over the phone's page (D-267)
@@ -920,6 +1103,7 @@
       if (dj0 && ns.includes(DIARIO)) return rej(new Error('El diario no se escribe con tx(): solo con M._in.diario (D-250).'));
       const t = d.transaction(dj0 ? [...ns, DIARIO] : ns, mode);   /* idb-crudo: the only transaction */
       if (mode === 'readwrite' && !dj0) SIN_DIARIO.add(t);
+      if (mode === 'readwrite') { TXV++; const fin = () => { TXV--; }; t.addEventListener('complete', fin); t.addEventListener('abort', fin); }   // losing the turn waits for them (lot 4, D-558)
       const pz = mode === 'readwrite' && bc ? new Map() : null;   // the pieces this transaction writes, told to the other tabs when it completes (D-546)
       if (pz) { PZ_TX.set(t, pz); t.addEventListener('complete', () => pzAvisar(pz)); }
       const dj = dj0 ? t.objectStore(DIARIO) : null;   /* idb-crudo: the journal */
@@ -10593,7 +10777,7 @@ ${TK_FUENTES}
   async function pausaNube(html) {
     if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }
     if (!locked) { try { await flushNow(); } catch (e) { /* */ } }
-    locked = true; mira = false; NUBE.pausa = true; NUBE.alDia = false;   // mira: under the cloud's cover nothing runs, not even looking (D-552)
+    locked = true; mira = false; NUBE.pausa = true; NUBE.alDia = false; vvFuera();   // mira: under the cloud's cover nothing runs, not even looking (D-552); nor its face (lot 4)
     NUBE.pausaHtml = html || ''; memSoltar();   // paused: nothing writes, and no cleanup runs
     if (!shellReady()) return;   // buildShell paints it, at once (nothing can be written in between)
     root.querySelectorAll('.lock').forEach(x => x.remove());
@@ -12533,7 +12717,9 @@ ${TK_FUENTES}
   };
   M._test.cinturon = () => ({ ...CINT });
   // ---- /varias ventanas · lote 3 ----
-  M._in.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista };   // varias ventanas (lot 2, D-547 to D-550): what the window that only looks will call from lot 4 on; until then, nobody
+  M._in.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista };   // varias ventanas (lot 2, D-547 to D-550): what the window that only looks calls (lot 4, D-559)
+  M._in.arrancar = arrancar; M._in.avisoTurno = avisoTurno;   // varias ventanas, lot 4 (D-558, D-559): what arranque.js opens with; the notice of the modules
+  M._test.vv = { perder: () => lockHere(), usar: () => usarAqui(), estado: () => ({ mira, locked, quien: VV.quien, oye: !!VV.oir, debe: VV.debe, usando: VV.usando, txv: TXV }), quien: q => vvQuien(q), alDia: () => vvAlDia(), vista: () => vvVista() };   // the battery's hooks (VE)
   M._test.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista, llega: pzLlega, canal: () => ({ ...PZ_CANAL }), debe: () => pzLista(pzDebe), enMemoria: k => MEM.tab.has(k), tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook: the only caller of pintar and aLaVista while they are off
   M._test.vaciarTodo = async () => {
     if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)');   // every store empty, as a new browser (D-249: «Exportar todo» → empty → «Importar»)

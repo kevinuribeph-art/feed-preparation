@@ -8,6 +8,8 @@
 //  · los campos (D-543): en solo lectura al entrar el foco; se pueden seleccionar y copiar;
 //  · el estado (D-544): en la cabecera, junto al estado de la nube, el ojo, «Mirando · en uso en …» y «Usar aquí».
 // 1.1 (lote 3, D-555): «Visto» de un aviso de la nube pasa a «cambiar» (escribe en su almacén y en el servidor).
+// 1.2 (lote 4, D-559): encendida de verdad (mesa.js la pone al perder el turno o al abrir con la Mesa en uso); `avisar()` da el
+// aviso desde fuera (los módulos, al ir a cambiar algo); un arrastre que empezó antes de mirar no se suelta en ningún sitio.
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -407,7 +409,8 @@
     }
     if (!conArchivos(e)) {   // un texto soltado en un campo que no es de mirar, tampoco
       t = e.type === 'drop' && dentro(e); t = t && t.closest('input, textarea, [contenteditable]');
-      if (t && clase(t, 'clic') !== 'ver') { frena(e, true); apunta(e, 'cambiar', t); }
+      if (t && clase(t, 'clic') !== 'ver') { frena(e, true); apunta(e, 'cambiar', t); return; }
+      if (e.type === 'drop' && dentro(e)) frena(e, true);   // lote 4: un arrastre que empezó con el turno no cae en ningún sitio (no empieza ninguno mirando)
       return;
     }
     // un archivo soltado no entra; y hay que cancelarlo: si solo se frena, el navegador lo abre y se va de la Mesa
@@ -474,10 +477,11 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.1',
+    version: '1.2',
     poner: poner,
     activo: function () { return ON; },
-    alUsarAqui: null,                                   // la pone el lote 4: lo que hacen «Usar aquí» de la cabecera y el del aviso
+    alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso
+    avisar: function () { if (ON) aviso(); },           // el aviso de abajo, desde un módulo que iba a cambiar algo (lote 4)
     armar: colgar,                                      // al construirse la cabecera (mesa.js): si ya se mira, cuelga el estado
     clasificar: function (el, gesto) { return clase(el, gesto || 'clic'); },
     arrastra: function (el) { return !!(el && el.closest && el.closest(ARRASTRA)); },

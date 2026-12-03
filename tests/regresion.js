@@ -37994,7 +37994,7 @@
       await M._test.vv.quien();
       await hasta(() => /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
       const n0 = F.llamadas.length;
-      o.suelta(); await espera(150); o.decir({ t: 'vv-suelta', id: 've-otra', nube: VF_OTRO_N });
+      o.decir({ t: 'vv-suelta', id: 've-otra', nube: VF_OTRO_N }); await espera(150); o.suelta();   // as a closing page: it says it before its lock goes (review 2)
       await hasta(() => M._in.bajaAqui(), 5000, 'que coja el cerrojo y baje ella');
       const fns = F.llamadas.slice(n0).map(l => l.fn);
       ok(fns.includes('mesa_turno_ver') && !fns.some(f => /pedir|reclamar|escribir|latido|soltar/.test(f)), 'habló de más con el servidor: ' + fns.join());
@@ -38032,6 +38032,7 @@
       M._test.vv.usar();
       await hasta(() => q('#mesa .nubelock [data-nube="cancelar"]'), 30000, '«no contesta»');
       const c = q('#mesa .nubelock'); ok(c.getAttribute('role') === 'alertdialog' && c.getAttribute('aria-labelledby') && W.document.getElementById(c.getAttribute('aria-labelledby')), 'la capa sin su papel o su título');
+      ok(c.getAttribute('aria-modal') === 'true' && W.document.activeElement === c.querySelector('[data-nube="cancelar"]'), 'la capa no es modal o el foco no empieza en «Cancelar»: ' + (W.document.activeElement && W.document.activeElement.textContent));
       (W.document.activeElement || c).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await hasta(() => !q('#mesa .nubelock') && F.E.pide == null, 4000, 'que Esc la cancele');
       ok(M._in.mira && M._in.bajaAqui(), 'dejó de mirar');

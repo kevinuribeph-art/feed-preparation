@@ -318,7 +318,7 @@
   function vvMensaje(d) {
     if (!d || d.id === TAB) return;
     if (d.t === 'vv-ed?') { if (!locked && held && bc) { try { bc.postMessage({ t: 'vv-ed', id: TAB, q: d.q, ed: edPendiente() }); } catch (e) { /* */ } } return; }   // «Usar aquí» of another window asks (D-562)
-    if (d.t === 'vv-baja') { if (bajaAqui() && M.nube && M.nube._mirarMac) M.nube._mirarMac(true); return; }   // a window of this browser in front asks for the look (lot 5, review A4)
+    if (d.t === 'vv-baja') { if (bajaAqui() && document.visibilityState !== 'visible' && Date.now() - (VV.bajaPedida || 0) > 8000 && M.nube && M.nube._mirarMac) { VV.bajaPedida = Date.now(); M.nube._mirarMac(true); } return; }   // in front it looks by itself; behind, once every 8 s however many ask (review 2 of lot 5, 2)   // a window of this browser in front asks for the look (lot 5, review A4)
     if (d.t === 'vv-nube?') { if (held && bc) { try { bc.postMessage({ t: 'vv-nube', id: TAB, q: d.q, aqui: bajaAqui(), quien: bajaAqui() ? VV.nube : '' }); } catch (e) { /* */ } } return; }   // whose the Mesa is, for a window without the lock (lot 5)
     if (!mira) return;
     if (d.t === 'vv-nube' && !d.q) { vvQuien(); return; }   // the window with the lock started or stopped looking through the cloud
@@ -567,9 +567,9 @@
     root.querySelectorAll('.nubelock').forEach(x => x.remove());
     if (!html || !shellReady()) return;
     const o = document.createElement('div'); o.className = 'lock nubelock'; o.innerHTML = html; root.append(o);
-    const h = o.querySelector('h3'); o.setAttribute('role', 'alertdialog'); if (h) { h.id = 'nubecapa-t'; o.setAttribute('aria-labelledby', 'nubecapa-t'); }
+    const h = o.querySelector('h3'); o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); if (h) { h.id = 'nubecapa-t'; o.setAttribute('aria-labelledby', 'nubecapa-t'); }
     o.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const c = o.querySelector('[data-nube="cancelar"]'); if (c) { e.preventDefault(); e.stopPropagation(); c.click(); } });   // Esc is «Cancelar» (review B10)
-    const b = o.querySelector('[data-nube="forzar"]') || o.querySelector('.btn');
+    const b = o.querySelector('[data-nube="cancelar"]') || o.querySelector('[data-nube="esperar"]') || o.querySelector('.btn');   // Enter never takes the Mesa from the other device by itself (review 2 of lot 5, 8)
     if (b) b.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   }
   // «Usar aquí» with the Mesa on another device (D-566, D-567): if its editor has changes not applied, asked first; then asked of the
@@ -588,10 +588,13 @@
   // the reload of «Usar aquí» (D-566): where this window was, kept for 2 minutes in this tab, and opened again after the boot
   function vvGuardarVista() {
     if (MOVIL || !mira) return;
-    VV.recarga = true;   // its pagehide doesn't hand the looking over: it comes back with the Mesa
+    VV.recarga = true; setTimeout(() => { VV.recarga = false; }, 10000);   // its pagehide doesn't hand the looking over: it comes back with the Mesa (a reload stopped by the browser leaves it as it was)
     const v = vvVista();
     try { sessionStorage.setItem(VV_VOLVER, JSON.stringify({ t: Date.now(), v })); } catch (e) { /* it opens as always */ }
-    if (v.k && v.c) { lsSet('mesa-last', v.k); lsSet('mesa-lastClient', v.c); }   // the boot opens its board at once, not another first (review B11): it has the Mesa now
+    if (v.k && v.c) {   // the boot opens its board at once, not another first (review B11): it has the Mesa now
+      lsSet('mesa-last', v.k); lsSet('mesa-lastClient', v.c);
+      let by = {}; try { by = JSON.parse(lsGet('mesa-lastByClient') || '{}'); } catch (e) { /* */ } by[v.c] = v.k; lsSet('mesa-lastByClient', JSON.stringify(by));
+    } else { try { localStorage.removeItem('mesa-last'); } catch (e) { /* */ } if (v.c) lsSet('mesa-lastClient', v.c); }   // a client's page with no board (review 2 of lot 5, 6)
   }
   // another window of this browser took the lock from the one that came down: it looks as in lot 4 (whose the Mesa is, asked) and a
   // request in flight is withdrawn (review B1, B4); claiming again opens the cloud and decides (miraSalir, nubeAbrir)
@@ -604,15 +607,17 @@
     if (MOVIL || held || VV.relevo || !mira) return;
     VV.relevo = true;
     try {
-      if (!(await lockSiLibre())) { setTimeout(() => vvQuien(), 400); return; }
+      let ok = false;   // the closing window says it before its lock is let go: tried a few times (review 2 of lot 5, 1)
+      for (let i = 0; i < 5 && !ok && mira && !held; i++) { if (i) await new Promise(r => setTimeout(r, 250)); ok = await lockSiLibre(); }
+      if (!ok) { setTimeout(() => vvQuien(), 400); return; }
       VV.nube = String(quien || '');
-      await nubeAbrir({ mirar: true });
-      if (!bajaAqui()) vvQuien();
+      try { await nubeAbrir({ mirar: true }); } catch (e) { /* below */ }
+      if (!bajaAqui()) { if (held && mira) { const h = held; held = null; h(); } vvQuien(); }   // the cloud didn't open to look: the lock goes back (review 2 of lot 5, 5)
     } finally { VV.relevo = false; }
   }
   // a window without the lock, in front, asks the one with it to look (A4: that one may be behind, where it doesn't look by itself)
   if (!MOVIL) {
-    const pedirBaja = () => { if (mira && !held && NUBE.activa && VV.quien && VV.quien !== 'otra ventana' && bc && document.visibilityState === 'visible') { try { bc.postMessage({ t: 'vv-baja', id: TAB }); } catch (e) { /* */ } } };
+    const pedirBaja = () => { if (mira && !held && NUBE.activa && VV.quien !== 'otra ventana' && bc && document.visibilityState === 'visible') { try { bc.postMessage({ t: 'vv-baja', id: TAB }); } catch (e) { /* */ } } };
     setInterval(pedirBaja, 10000); document.addEventListener('visibilitychange', pedirBaja);
   }
   async function vvTrasRecargar() {
@@ -12721,7 +12726,7 @@ ${TK_FUENTES}
           o[NUBE_ST].put({ v: x.v, o: x.o, b: !!x.b }, NV(x.a, x.k));
         }
         for (const x of saltar) o[NUBE_ST].put({ v: x.v, o: x.o, b: !!x.b }, NV(x.a, x.k));
-        if (cursor != null || epoca !== undefined) { const g = o[NUBE_ST].get('estado'); g.onsuccess = () => o[NUBE_ST].put({ ...(g.result || {}), ...(cursor != null ? { cursor } : {}), ...(epoca !== undefined ? { epoca } : {}) }, 'estado'); }
+        if (cursor != null || epoca !== undefined) { const g = o[NUBE_ST].get('estado'); g.onsuccess = () => { const v = g.result || {}, atras = cursor != null && +v.cursor > +cursor && (epoca == null || epoca === v.epoca); o[NUBE_ST].put({ ...v, ...(cursor != null && !atras ? { cursor } : {}), ...(epoca !== undefined ? { epoca } : {}) }, 'estado'); }; }   // never back in the same copy of the server: a look of a window that just lost the lock (review 2 of lot 5, E)
       });
       if (escribir.length && mira && !MOVIL) nubePintar(escribir);   // the window that looks paints what came down (lot 5, D-565)
     },

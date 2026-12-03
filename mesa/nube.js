@@ -146,7 +146,7 @@
     // the iPhone (D-268): it never takes the Mesa by opening it; it looks (downloads in the pause), takes it to write what Kevin
     // touched, uploads without the calm and lets it go; nothing reloads. Off (the Mac), everything as before.
     const MOVIL = !!o.movil, CALMA = MOVIL ? 0 : TIEMPOS.calma;
-    let apartando = false, mirandoP = null, tomando = false, retenido = false, soltando = null, vistoA = null, irse = false, irseTras = false, entrando = false, forzando = false, perdidaCon = 0;
+    let apartando = false, rechSeguidos = 0, mirandoP = null, tomando = false, retenido = false, soltando = null, vistoA = null, irse = false, irseTras = false, entrando = false, forzando = false, perdidaCon = 0;
     // whoever has the Mesa has said nothing for 20 s: «no contesta» at once (Mac and phone); a holder with no beat known waits as before
     const callado = t => !!t && t.latido_hace != null && t.latido_hace >= TIEMPOS.espera / 1000;
     const H0 = o.huella || huellaPorOmision, HC = new Map();   // huellas de esta sesión: a|k|ruta|tamaño|tipo
@@ -240,7 +240,7 @@
     // Blob de aquí con el mismo tamaño y tipo que la referencia bajada se queda (la Mesa comprueba su huella después).
     async function abrir(op = {}) {
       parado = false; conTurno = false; modoLocal = false; bajado = false; st.alDia = false; st.error = '';
-      const traer = !!op.traer; traerPend = traer;
+      const traer = !!op.traer && !op.mirar; traerPend = traer;   // opening only to look never brings it (review 2 of lot 5, A)
       fase('abriendo');
       if (traer) { await A.olvidar(); await A.apuntarSinVersion(); }   // todo lo de aquí, con su nota: nada se pisa sin apartarlo
       const t0 = R.ahora(), m = await A.meta();
@@ -625,9 +625,10 @@
 
     // ---------- pasar el turno ----------
     async function usarAqui(op = {}) {
-      const r = await usarAquiYa(op);
-      if (!MOVIL && !r.hecho && !r.espera && st.fase === 'esperando') fase('pausada');
-      return r;
+      if (!MOVIL && (cediendo || soltando)) return { error: 'ocupado' };   // still handing it over (ceding before the page was drawn): «Usar aquí» waits (review 2 of lot 5, C)
+      let r = null;
+      try { r = await usarAquiYa(op); return r; }
+      finally { if (!MOVIL && !(r && (r.hecho || r.espera)) && st.fase === 'esperando') fase('pausada'); }
     }
     async function usarAquiYa(op) {
       fase('esperando'); cancelado = false;
@@ -659,7 +660,7 @@
       }
     }
     async function forzar(visto) {
-      if (!MOVIL) { const r = await forzarYa(visto); if (!r.hecho && st.fase === 'esperando') fase('pausada'); return r; }
+      if (!MOVIL) { let r = null; try { r = await forzarYa(visto); return r; } finally { if (!(r && r.hecho) && st.fase === 'esperando') fase('pausada'); } }
       if (forzando) return { error: 'ocupado' };
       forzando = true; perdidaCon = 0;   // a look that starts meanwhile waits: it never enters nor lets go (review 2, point 3)
       try { if (mirandoP) await mirandoP.catch(() => null); if (parado) return { error: 'parada' }; retenido = true; return await forzarYa(visto); }   // held for the face; asleep, nothing
@@ -687,7 +688,7 @@
     function macRechazo(r) {
       const c = r && r.error && r.error.codigo;
       if (MOVIL || c === 'app' || c === 'permiso' || c === 'verificacion' || c === 'sesion') return false;
-      st.error = (r && r.error && r.error.mensaje) || (r ? 'respuesta sin «ok»' : 'sin respuesta'); fase('pausada'); return true;
+      rechSeguidos++; st.error = rechSeguidos >= 3 ? ((r && r.error && r.error.mensaje) || (r ? 'respuesta sin «ok»' : 'sin respuesta')) : ''; fase('pausada'); return true;   // a one-off stays quiet; from the third in a row, the header says it (review 2 of lot 5, D)
     }
     function mirar() {
       if (parado || (!MOVIL && !macMira())) return Promise.resolve({ nuevos: 0, ...(MOVIL ? {} : { ocupado: true }) });
@@ -700,7 +701,7 @@
         if (!r || r.ok !== true) { if (macRechazo(r)) return { error: (r && r.error && r.error.codigo) || 'sin respuesta' }; await abrirRechazo(r); return { error: (r && r.error && r.error.codigo) || 'sin respuesta' }; }
         if (masNueva(r.version_minima, APP)) { await vieja(); return { error: 'app' }; }
         if (conTurno || tomando || soltando || cediendo || entrando || forzando || parado || (!MOVIL && !macMira())) return { nuevos: 0, ocupado: true };   // the turn changed meanwhile: nothing of a look
-        st.total = +r.total || st.total || 0; reint = 0; proximo = 0; st.error = '';
+        st.total = +r.total || st.total || 0; reint = 0; proximo = 0; st.error = ''; rechSeguidos = 0;
         if (!MOVIL && r.tuyo) { st.tiene = null; fase('pausada'); return { nuevos: 0, tuyo: true }; }   // the Mac never takes it by looking
         if (r.tuyo) { if (!tomando && !forzando) retenido = false; return entrar(r.turno, 0).then(x => ({ nuevos: 0, ...x, tuyo: true })); }   // its own (closed or frozen with it): up, and let go (unless the face is taking it)
         if (traerPend) {   // a first coming down that stopped half way: whole, as at opening (nothing of here goes up)
@@ -1229,7 +1230,7 @@
   async function abrir(op = {}) {
     const traer = lsG(TRAER) === '1';
     if (MOVIL_G) return abrirMovil(traer);
-    const r = await nucleo().abrir({ traer, mirar: !!op.mirar });
+    const r = await nucleo().abrir({ traer: traer && !op.mirar, mirar: !!op.mirar });
     if (r.modo === 'vacia') {   // arriba no hay Mesa todavía: este navegador se queda como estaba, apagado (nada subió ni se apartó)
       lsS(ACTIVA, null); lsS(TRAER, null); X().NUBE.activa = false; X().NUBE.alApuntar = null; N = null; ESTADO = { fase: 'apagada' };
       trasArmazon(() => X().toast('Tu Mesa aún no está en el servidor: se sube desde el ordenador principal. Este navegador sigue como estaba.', { error: true }));
@@ -1251,6 +1252,7 @@
   // and with the network back (never in the background, never while asking for the Mesa); mesa.js paints what came down
   let mirarMacT = 0, USANDO = false;
   function trasMirarMac(r) {
+    if (r && r.traido) lsS(TRAER, null);   // brought whole by a look (its first coming down had stopped): done (review 2 of lot 5, A)
     if (!r || r.error || r.ocupado || !X().nubeQuien) return r;
     X().nubeQuien(r.tuyo || !(r.tiene && r.tiene.dispositivo) ? '' : nombreDe(r.tiene.dispositivo));
     return r;
@@ -1569,7 +1571,7 @@
         `<button type="button" class="btn2" data-nube="cancelar">Cancelar</button><button type="button" class="btn2" data-nube="esperar">Esperar más</button><button type="button" class="btn" data-nube="forzar" data-visto="${esc(e.turno)}">Usarla aquí</button>`));
     }
     capaFuera();
-    if (r.error !== 'parada' && r.error !== 'cancelado') X().toast(r.error === 'sin_conexion' ? 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.' : `No se ha podido pedir la Mesa (${r.error}). Vuelve a intentarlo.`, { error: true });
+    if (r.error !== 'parada' && r.error !== 'cancelado' && r.error !== 'ocupado') X().toast(r.error === 'sin_conexion' ? 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.' : `No se ha podido pedir la Mesa (${r.error}). Vuelve a intentarlo.`, { error: true });
   }
   async function forzar(visto) {
     if (USANDO) return;
@@ -1594,7 +1596,7 @@
       case 'subiendo': return ['sube', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : 'Subiendo…', q];   // el mismo texto en las dos fases: no parpadea
       case 'bajando': case 'abriendo': return ['sube', 'Bajando…', ''];
       case 'sin_conexion': return ['off', `Sin conexión · ${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} en cola`, q];
-      case 'pausada': return X().mira && !MOVIL_G ? (e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
+      case 'pausada': return X().mira && !MOVIL_G ? (e.error ? ['aviso', 'No baja lo nuevo', ''] : e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
       case 'esperando': return ['sube', `Esperando a ${nombreDe(e.tiene && e.tiene.dispositivo)}…`, ''];
       case 'recargar': return ['aviso', 'Recarga para bajar lo último', q];
       case 'vieja': return ['aviso', 'Versión vieja: recarga', ''];
@@ -1637,7 +1639,8 @@
     if (esp) { const nf = fotosEnCola(); esp.firstChild.textContent = `Subiendo lo último que hiciste aquí${nf ? ` (${nf} ${nf === 1 ? 'foto' : 'fotos'})` : ''}…`; }
     if (X().NUBE.activa && !MOVIL_G && ESTADO.fase === 'pausada' && !USANDO) {   // lot 5 (D-565): the device that ceded looks, once all is up; and who has it, said
       const quien = ESTADO.tiene && ESTADO.tiene.dispositivo ? nombreDe(ESTADO.tiene.dispositivo) : '';
-      if ((lk && lk.querySelector('[data-cede]')) || (X().NUBE.pausa && !X().mira && X().NUBE.modo !== 'vieja' && X().nubeMira)) X().nubeMira(quien);
+      const otraTapa = !!r.querySelector('.lock:not(.nubelock):not(.vv-preg)');   // a newer version's cover (mesa.js versionNueva): it stays (review 2 of lot 5, B)
+      if (!otraTapa && ((lk && lk.querySelector('[data-cede]')) || (X().NUBE.pausa && !X().mira && X().NUBE.modo !== 'vieja' && X().nubeMira))) X().nubeMira(quien);
       else if (X().bajaAqui && X().bajaAqui() && !lk && X().nubeQuien) X().nubeQuien(quien);
     }
     // un aviso de actividad nuevo, en la página personal en esta misma sesión

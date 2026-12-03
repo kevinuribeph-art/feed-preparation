@@ -1655,6 +1655,31 @@ await grupo('NS41 el Mac que mira no se queda sin mirar (revisiones del lote 5)'
   }
 });
 
+await grupo('NS42 segunda revisión del lote 5: mirar nunca la coge, ni a medias de cederla', async () => {
+  { const { W, A, S } = await conTurno();
+    await W.correr(() => A.n.parar(), { tics: [A], max: 20 });
+    if (S.turno.dispositivo === DA) await W.correr(() => A.cli.rpc('mesa_turno_soltar', { dispositivo: DA, turno: S.turno.numero }), { max: 5 });
+    const B = W.nodo(DB, { mirando: () => true }); const rb = await W.correr(() => B.n.abrir({ traer: true, mirar: true }), { max: 30 });
+    ok(rb.valor && rb.valor.modo === 'pausada' && S.turno.dispositivo == null && !reclamos(B).length && !B.n.conTurno(), 'NS42.1 abrir para mirar con «traer» pendiente (lo que quedó de una mudanza a medias) y la Mesa libre: mira, sin cogerla', { rb: rb.valor, turno: S.turno.dispositivo });
+  }
+  { const { W, A, S } = await conTurno(); const enCede = [];
+    A.efectos.pausar = async () => { enCede.push(await A.n.usarAqui()); };
+    const B = W.nodo(DB); await W.abrir(B);
+    await W.correr(() => B.n.usarAqui(), { tics: [A, B], max: 120 });
+    await W.hasta(async () => S.turno.dispositivo === DB, { tics: [A, B], max: 120 });
+    ok(enCede.length && enCede[0] && enCede[0].error === 'ocupado' && !A.cli.llamadas.some(l => l.fn === 'mesa_turno_pedir'), 'NS42.2 «Usar aquí» en el Mac que la está cediendo: «ocupado», sin pedirla de vuelta', { enCede, turno: S.turno.dispositivo });
+  }
+  { const { W } = await conTurno();
+    const B = W.nodo(DB, { mirando: () => true }); await W.abrir(B);
+    B.cli.fallos.push({ fn: 'mesa_turno_ver', modo: 'rechazo' }); await W.correr(() => B.n.mirar(), { max: 10 });
+    const e1 = (await B.n.estado()).error;
+    for (let i = 0; i < 2; i++) { B.cli.fallos.push({ fn: 'mesa_turno_ver', modo: 'rechazo' }); await W.correr(() => B.n.mirar(), { max: 10 }); }
+    const e3 = (await B.n.estado()).error;
+    await W.correr(() => B.n.mirar(), { max: 20 }); const e4 = (await B.n.estado()).error;
+    ok(!e1 && e3 && !e4 && (await fase(B)) === 'pausada', 'NS42.3 un rechazo suelto calla; desde el tercero seguido, la nube lo dice; al bajar otra vez, se quita', { e1, e3, e4 });
+  }
+});
+
 console.log('NS0 al final');
 ok(usoDate === 0 && usoTemporizador === 0, 'NS0.5 el núcleo no usa Date, setTimeout ni setInterval (todo con el reloj que recibe)', { usoDate, usoTemporizador });
 terminado = true;

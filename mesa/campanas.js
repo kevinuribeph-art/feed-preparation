@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.5';   // 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.6';   // 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
@@ -432,7 +432,7 @@
   // fn gets a copy of the record and gives it back changed; junta: the steps of one gesture within 2 s are one
   async function cambiar(id, fn, junta) {
     const X = I(), p = P(); if (!K() || !p) return null;
-    if (X.locked) { toast('La mesa está abierta en otra pestaña: pulsa «Usar aquí».'); return null; }
+    if (X.locked) { const m = 'La mesa está abierta en otra pestaña: pulsa «Usar aquí».'; if (X.avisoTurno) X.avisoTurno(m); else toast(m); return null; }
     const antes = K().get(id); if (!antes || antes.borrado) return null;
     const a = JSON.parse(JSON.stringify(antes));
     let n = null;

@@ -3989,7 +3989,6 @@ ${TK_FUENTES}
 #mesa .mchip:hover{border-color:var(--line-strong);background:var(--bg-2)}
 #mesa .mchip.ghost{border-color:transparent;color:var(--ink-2);font-weight:400;padding:0 11px}
 #mesa .mchip.ghost:hover{background:var(--bg-2);color:var(--ink)}
-#mesa .mchip.rvbtn{border-color:var(--line);color:var(--ink);font-weight:600}
 #mesa .spacer{flex:1}
 #mesa .bar>.mescab{flex:1 1 0;display:flex;align-items:center;min-width:0}#mesa .bar>.mescab[hidden]{display:none}#mesa .bar>.mescab+.spacer{display:none}
 #mesa .mescab-in{flex:none;display:inline-flex;align-items:center;gap:2px}
@@ -4459,7 +4458,7 @@ ${TK_FUENTES}
 #mesa .lock{position:absolute;inset:0;z-index:20;background:var(--veil-bg);display:flex;align-items:center;justify-content:center;padding:16px}
 /* vista cliente */
 #mesa.client .mdos,#mesa.client .lab,#mesa.client .cnt,#mesa.client .pdate,#mesa.client .pmonth,#mesa.client .ptag2,#mesa.client .cell.past.phidden,#mesa.client .ph>*,#mesa.client .tray{display:none}
-#mesa.client .cell.empty::before{display:none}#mesa.client .rvbtn{display:none}
+#mesa.client .cell.empty::before{display:none}
 #mesa.client .cell.filler .hx{display:none}
 #mesa.client .cell.empty{background:var(--cell-ph)}
 #mesa.client .bd{display:none}
@@ -4617,7 +4616,6 @@ ${TK_FUENTES}
     bar.insertAdjacentHTML('beforeend', `<div class="spacer"></div>`
       + (S && M.hs && M.hs.barra ? M.hs.barra() : '')
       + (S && M.descargar && M.descargar.barra ? M.descargar.barra() : '')   // «Descargar (n)» with posts chosen with ⌘+click (descargar.js, D-083)
-      + (S ? '<button class="mchip ghost rvbtn" data-act="revisar" title="Lo que hay que mirar antes de subir o programar el mes: huecos vacíos, numeración, resolución, márgenes y formato">Revisar</button>' : '')
       + (S ? `<label class="sw"><input type="checkbox" class="clientToggle"${root.classList.contains('client') ? ' checked' : ''}> Vista cliente</label>` : ''));
     cabRender(); cabPedir();
     if (M.calendario && M.calendario.pastillaPintar) M.calendario.pastillaPintar();
@@ -6894,6 +6892,7 @@ ${TK_FUENTES}
     if (opt && opt.action) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = opt.action;
       b.addEventListener('click', () => { t.remove(); opt.onAction(); });
+      if (opt.ver) b.dataset.toast = 'ver';   // it only shows (the review's «Ver», D-572): a window that looks lets it through (solomira.js)
       t.append(b);
     } else if (opt && opt.fija) {   // it stays until closed (the editor's changes lost on losing the turn, D-559)
       const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Cerrar';
@@ -7575,7 +7574,6 @@ ${TK_FUENTES}
     else if (act === 'avpick') { const i = root.querySelector('.detail .avin'); if (i) i.click(); }
     else if (act === 'avdel') { const cid = edCid || curClient; await avDiscard(); avStage = { cid, id: '' }; const c = CL.find(x => x.id === cid); const pv = root.querySelector('.detail .avprev'); if (pv) pv.outerHTML = avatarHTML({ ...c, foto: null }, 'avprev'); a.hidden = true; }
     else if (act === 'delfiller') delFiller(+a.dataset.k);
-    else if (act === 'revisar') { if (M.revisar && M.revisar.ver) M.revisar.ver(); else toast((window.MESA_CARGA || {}).revisar === 'fallo' ? 'No se pudo cargar la revisión (revisar.js): recarga la página.' : 'Cargando la revisión… Vuelve a pulsar «Revisar» en un momento.'); }
     else if (act === 'rv-ir') {          // a point of the review: its slide in the editor, or the post's view
       const id = a.dataset.slot, k = +a.dataset.k || 0; closeDetail();
       if (!slot(id)) toast('Esa publicación ya no está en el mes abierto.');

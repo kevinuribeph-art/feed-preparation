@@ -453,7 +453,7 @@
       html += `<h4>${esc(nom(S.client))}, ${esc(I_.monthLabel(S.month).toLowerCase())}: ${cuenta}</h4><ul class="cp-rl">${grupos.map(g => `<li><b>${esc(g.post)}</b><ul>${g.ps.map(p => `<li${p.bloquea ? ' class="cp-bl"' : ''}>${p.diapositiva ? `Diapositiva ${p.diapositiva}: ` : ''}${esc(p.texto)}${p.bloquea ? ' <i>(bloquea)</i>' : ''}</li>`).join('')}</ul></li>`).join('')}</ul>`;
     }
     if (otros.length) html += `<h4>${otros.length === 1 ? 'Un hueco de foto vacío' : `Huecos de foto vacíos en ${n_(otros.length)} publicaciones`}${puntos.length ? ', en otros meses' : ''}</h4><ul class="cp-rl">${otros.map(h => `<li><b>${esc(h.post)}</b>: ${dia(h)} <span>· ${esc(nom(h.client))}, ${esc(I_.monthLabel(h.month).toLowerCase())}</span></li>`).join('')}</ul>`;
-    html += `<p class="cp-rvpie">La copia lleva todo tal cual. ${puntos.length ? 'Lo del mes abierto se abre con «Revisar» cuando acabes de descargar.' : otros.length === 1 ? 'Rellénalo en el editor antes de subir o programar esa publicación.' : 'Llénalos en el editor antes de subir o programar esas publicaciones.'}</p>`;
+    html += `<p class="cp-rvpie">La copia lleva todo tal cual. ${puntos.length ? 'Lo del mes abierto se mira en el editor o en su publicación antes de programar.' : otros.length === 1 ? 'Rellénalo en el editor antes de subir o programar esa publicación.' : 'Llénalos en el editor antes de subir o programar esas publicaciones.'}</p>`;
     const sec = st.dlg.querySelector('.cp-rev'); sec.innerHTML = html; sec.hidden = false;
     st.rev = true; avance(st);
   }

@@ -1,6 +1,7 @@
 // Revisión — Mesa de trabajo · v1.1
-// «Revisar» (the board's bar) lists, by post and slide, what to look at in the open board before uploading or scheduling
-// it; a click opens that point (the editor on its slide, or the post's view). The same review runs by itself (mesa.js
+// The review lists, by post and slide, what to look at in the open board before uploading or scheduling it; a click opens
+// that point (the editor on its slide, or the post's view). Since D-572 (Mesa 7.0) there is no button «Revisar» in the
+// board's bar: the review is asked by the skills (M.revisar()) and runs by itself (mesa.js
 // calls auto) when the skill uploads to Notion («sube», M.startUpload) or schedules with Zernio («programa»,
 // M.startZernio), on the posts sent, and after «⇅ Exportar» (with the empty holes of the other boards, D-037). Only an
 // empty photo hole stops a post (the mesa refuses it itself, D-035); the rest only warns (D-040):
@@ -20,12 +21,14 @@
 //     'zona segura' (a text or logo under Instagram's bars) and 'resolución' (a photo with fewer than 1080 px), which warn.
 //   mes (1.5, D-119, mesa ≥ 3.91): one cycle of the board ('YYYY-MM'): only its posts and its stories, as the step bar of
 //     that month needs.
-// If this file doesn't load, the mesa works as before (no «Revisar»; uploads still refuse empty holes).
+// With the editor or a post open its list is never put over them: a notice says what there is, with «Ver» (D-572), which
+// shows it in its place (a post's window, as the button did) or, with the editor open, when the editor closes.
+// If this file doesn't load, the mesa works as before (no review; uploads still refuse empty holes).
 (function revisarBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.13';   // 1.13: the unused title of the review before «sube» is gone (D-367). 1.12: the page of a «Solo contenido» client: «sinFeed» (D-312). 1.11: a client of «Solo contenido» has no feed: nothing to review, «sinFeed» (D-289). 1.10: a photo that is only a working copy here (lot 4 of the traspaso) is measured at its real pixels (D-259). 1.8: nothing to review, a light notice; no «Entendido» nor «<cliente>, <mes>:» (D-155, D-156, D-162)
+  const VERSION = '1.14';   // 1.14: no «Revisar» in the bar; the notice with the editor or a post open brings «Ver» (D-572). 1.13: the unused title of the review before «sube» is gone (D-367). 1.12: the page of a «Solo contenido» client: «sinFeed» (D-312). 1.11: a client of «Solo contenido» has no feed: nothing to review, «sinFeed» (D-289). 1.10: a photo that is only a working copy here (lot 4 of the traspaso) is measured at its real pixels (D-259). 1.8: nothing to review, a light notice; no «Entendido» nor «<cliente>, <mes>:» (D-155, D-156, D-162)
   const MIN_PX = 1080, IG_MIN = 4 / 5, IG_MAX = 1.91, TOL = 0.005;
   const ORDEN = { hueco: 0, numeración: 1, resolución: 2, margen: 3, formato: 4 };
   const corto = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 28 ? t.slice(0, 27) + '…' : t; };
@@ -170,7 +173,7 @@
       if (cliente && motivo !== 'exportar') return res;
       // the editor, or a post or dialog in use: never closed under the person; a note says where to look
       const d = X.root().querySelector('.detail'), ocupado = (M.libre && M.libre.abierto && M.libre.abierto()) || (d && !d.hidden && d.dataset.dlg !== 'revisar');
-      if (ocupado && motivo !== 'exportar') { X.toast(`${TITULO[motivo]}: ${cuenta(res)}. Pulsa «Revisar» para verlos.`, { ms: 9000 }); return res; }
+      if (ocupado && motivo !== 'exportar') { X.toast(`${TITULO[motivo]}: ${cuenta(res)}.`, { ms: 9000, action: 'Ver', ver: true, onAction: () => verLuego(motivo, ids, key) }); return res; }
       ver(res, motivo, { msg: o.msg, otros });
       return res;
     } catch (e) {                              // the export's notice is never lost (D-037): mesa.js shows it as before
@@ -180,6 +183,25 @@
     }
   }
 
+  // «Ver» of that notice (D-572): the list in its place, as the button «Revisar» did; with the editor open, when it closes (nothing
+  // is closed under the person). It reviews those posts again: what there is now, not what there was when the notice came out
+  let LUEGO = 0;
+  function verLuego(motivo, ids, key) {
+    clearInterval(LUEGO); LUEGO = 0;
+    const ya = async () => {
+      const X = I(); if (!X) return;
+      if (!X.S || X.S.key !== key) { X.toast('Esa revisión era de otro mes.'); return; }
+      if (X.root().classList.contains('client')) return;   // «Vista cliente»: nothing of this in front of the client
+      const res = await revisar(ids ? { slots: ids } : {});
+      if (!X.S || X.S.key !== key || res.key !== key || X.root().classList.contains('client')) return;
+      if (!res.puntos.length) { X.toast('Todo en orden: nada que revisar.', { key: 'revisar' }); return; }
+      ver(res, motivo);
+    };
+    const editor = () => !!(M.libre && M.libre.abierto && M.libre.abierto());
+    if (!editor()) { ya(); return; }
+    LUEGO = setInterval(() => { if (!editor()) { clearInterval(LUEGO); LUEGO = 0; ya(); } }, 300);
+  }
+
   const CSS = `#mesa .rv{list-style:none;margin:10px 0 0;padding:0;max-height:min(52vh,460px);overflow:auto}
 #mesa .rv>li{margin:0 0 14px}#mesa .rv>li>b{font-size:14px;font-weight:600;letter-spacing:-.005em}#mesa .rv ul{list-style:none;margin:5px 0 0;padding:0}
 #mesa .rv-i{display:block;width:100%;box-sizing:border-box;padding:6px 10px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer;transition:background var(--d1) ease-out}
@@ -187,8 +209,8 @@
   I().estilo('mesa-rv-css', CSS);
 
   revisar.version = VERSION; revisar.auto = auto; revisar.ultima = null;
-  revisar.ver = (opts = {}) => revisar({ historias: true, ...opts, ver: true });   // the button: the month's feed and stories
-  revisar._reset = () => { if (AUTO) clearTimeout(AUTO.t); AUTO = null; ULT = null; };   // tests: a pending review never reaches the next one
+  revisar.ver = (opts = {}) => revisar({ historias: true, ...opts, ver: true });   // the month's feed and stories, in its dialog (it was the button «Revisar», D-572)
+  revisar._reset = () => { if (AUTO) clearTimeout(AUTO.t); AUTO = null; ULT = null; clearInterval(LUEGO); LUEGO = 0; };   // tests: a pending review never reaches the next one
   M.revisar = revisar;
   (window.MESA_CARGA = window.MESA_CARGA || {}).revisar = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

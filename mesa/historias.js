@@ -515,7 +515,7 @@
     const t = e.target, c = t.dataset && t.dataset.hvC;
     if (t.matches && t.matches('.clientToggle')) {   // the mesa only changes its class: the switch goes out or comes back in its place
       const bar = I().root().querySelector('.bar'), sw = bar && bar.querySelector('.hvsw'), h = barra();
-      if (sw) sw.outerHTML = h; else if (h && bar) { const ref = bar.querySelector('.dlbtn, .rvbtn, label.sw'); if (ref) ref.insertAdjacentHTML('beforebegin', h); }
+      if (sw) sw.outerHTML = h; else if (h && bar) { const ref = bar.querySelector('.dlbtn, label.sw'); if (ref) ref.insertAdjacentHTML('beforebegin', h); }
       render(); return;
     }
     if (!c || !abierta) return;

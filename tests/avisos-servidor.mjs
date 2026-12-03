@@ -412,7 +412,7 @@ async function main() {
   }
   ANTES = await nombres();
   let w = web(['mesa']);
-  ok(w.ok && /"ahora": [78]/.test(w.out), 'tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 7 o posterior (8: la guardia, D-481)', w.out);
+  ok(w.ok && /"ahora": ([7-9]|[1-9]\d)\b/.test(w.out), 'tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 7 o posterior (8: la guardia, D-481; 9: el editor del otro aparato, D-567)', w.out);
   if (!w.ok) throw new Fallo('sin mesa.sql no hay nada que probar');
   const deVerdad = (await sql(`select count(*)::int as n from mesa.avisos_aparatos where activo and endpoint not like '%/functions/v1/push-falso/%'`))[0].n;
   if (deVerdad) { console.error(`en pruebas hay ${deVerdad} aparato(s) con avisos de verdad: la prueba les mandaría avisos inventados; quítalos antes`); ANTES = null; process.exit(1); }

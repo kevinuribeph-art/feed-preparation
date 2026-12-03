@@ -38042,6 +38042,19 @@
       ok(!q('#mesa .vv-est .vv-txt[data-nube]'), 'la puerta sin la nube abierta');
     } finally { await vfFin(); }
   });
+  prueba('VF14', 'Recién cedida la Mesa (prueba de dos ordenadores): libre un instante y con quien la pidió, la ventana que mira ya nombra a ese aparato; libre del todo, «Mirando»', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo();
+    try {
+      await vfAbrir(F);
+      await hasta(() => /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
+      F.E.tiene = null; F.E.pide = VF_OTRO; await M.nube._mirarMac(true);
+      ok(/^Mirando · en uso en Mac · Safari \(a1b2\)/.test(veEst()), 'libre y pedida: perdió el nombre: ' + veEst());
+      F.E.pide = null; await M.nube._mirarMac(true);
+      await hasta(() => !/en uso en/.test(veEst()) && /Mirando/.test(veEst()), 3000, 'libre del todo: ' + veEst());
+      ok(M._in.mira && M._in.bajaAqui() && !F.fns().some(f => /pedir|reclamar|escribir/.test(f)), 'dejó de mirar o habló de más: ' + F.fns().join());
+    } finally { await vfFin(); }
+  });
   // ---- /varias-ventanas · lote 5 ----
 
 

@@ -688,7 +688,7 @@
     function macRechazo(r) {
       const c = r && r.error && r.error.codigo;
       if (MOVIL || c === 'app' || c === 'permiso' || c === 'verificacion' || c === 'sesion') return false;
-      rechSeguidos++; st.error = rechSeguidos >= 3 ? ((r && r.error && r.error.mensaje) || (r ? 'respuesta sin «ok»' : 'sin respuesta')) : ''; fase('pausada'); return true;   // a one-off stays quiet; from the third in a row, the header says it (review 2 of lot 5, D)
+      rechSeguidos++; st.mirarMal = rechSeguidos >= 3; st.error = rechSeguidos >= 3 ? ((r && r.error && r.error.mensaje) || (r ? 'respuesta sin «ok»' : 'sin respuesta')) : ''; fase('pausada'); return true;   // a one-off stays quiet; from the third in a row, the header says it (review 2 of lot 5, D)
     }
     function mirar() {
       if (parado || (!MOVIL && !macMira())) return Promise.resolve({ nuevos: 0, ...(MOVIL ? {} : { ocupado: true }) });
@@ -701,7 +701,7 @@
         if (!r || r.ok !== true) { if (macRechazo(r)) return { error: (r && r.error && r.error.codigo) || 'sin respuesta' }; await abrirRechazo(r); return { error: (r && r.error && r.error.codigo) || 'sin respuesta' }; }
         if (masNueva(r.version_minima, APP)) { await vieja(); return { error: 'app' }; }
         if (conTurno || tomando || soltando || cediendo || entrando || forzando || parado || (!MOVIL && !macMira())) return { nuevos: 0, ocupado: true };   // the turn changed meanwhile: nothing of a look
-        st.total = +r.total || st.total || 0; reint = 0; proximo = 0; st.error = ''; rechSeguidos = 0;
+        st.total = +r.total || st.total || 0; reint = 0; proximo = 0; st.error = ''; rechSeguidos = 0; st.mirarMal = false;
         if (!MOVIL && r.tuyo) { st.tiene = null; fase('pausada'); return { nuevos: 0, tuyo: true }; }   // the Mac never takes it by looking
         if (r.tuyo) { if (!tomando && !forzando) retenido = false; return entrar(r.turno, 0).then(x => ({ nuevos: 0, ...x, tuyo: true })); }   // its own (closed or frozen with it): up, and let go (unless the face is taking it)
         if (traerPend) {   // a first coming down that stopped half way: whole, as at opening (nothing of here goes up)
@@ -714,7 +714,7 @@
         try { n = await bajarTodo(0, null, false, undefined, false, true); }
         catch (e) { if (e && e.vieja) { await vieja(); return { error: 'app' }; } if (e && e.rechazo) { if (!macRechazo(e.rechazo)) await abrirRechazo(e.rechazo); return { error: 'rechazo' }; } sinRed(e); return { error: 'sin_conexion' }; }
         if (conTurno) return { nuevos: n };
-        if (!MOVIL) { if (!macMira()) return { nuevos: n, ocupado: true }; vistoA = R.ahora(); fase('pausada'); return { nuevos: n, tiene: st.tiene }; }   // the Mac's face paints what came down by pieces (mesa.js)
+        if (!MOVIL) { if (!macMira()) return { nuevos: n, ocupado: true }; vistoA = R.ahora(); fase('pausada'); return { nuevos: n, tiene: st.tiene, pide: r.pide && !r.pide.tuyo && r.pide.dispositivo ? { dispositivo: r.pide.dispositivo } : null }; }   // the Mac's face paints what came down by pieces (mesa.js); who asked, for its name while the Mesa is free on its way (VF14)
         vistoA = R.ahora(); fase('mirando'); avisar();
         if (n && E.releido) { try { await E.releido(n); } catch (e) { /* the face draws what there is */ } }
         return { nuevos: n, tiene: st.tiene };
@@ -1076,7 +1076,7 @@
       if (st.fase === 'esperando') fase('pausada');
       if (conEditor) { try { await llamar('mesa_turno_no_pedir', { dispositivo: D }); } catch (e) { /* the request dies on its own in a minute */ } }
     }
-    function estado() { return { movil: MOVIL, vistoA, retenido, fase: st.fase, turno: st.turno, cursor: st.cursor, epoca: st.epoca, cola: st.cola, sinSubir: st.sinSubir, tiene: st.tiene, error: st.error, alDia: st.alDia, avisos: AV.length, esperando: st.esperando || 0, todo: todoEnMarcha }; }
+    function estado() { return { movil: MOVIL, vistoA, retenido, fase: st.fase, turno: st.turno, cursor: st.cursor, epoca: st.epoca, cola: st.cola, sinSubir: st.sinSubir, tiene: st.tiene, error: st.error, mirarMal: !!st.mirarMal, alDia: st.alDia, avisos: AV.length, esperando: st.esperando || 0, todo: todoEnMarcha }; }
     return {
       abrir, tic, subir, usarAqui, forzar, subirEncima, descartar, estado, subirTodo, comprobar, traerFila, ver, seguir,
       mirar, tomar, soltar, pedirIrse, retener: v => { retenido = !!v; if (!v && irseTras) { irseTras = false; if (conTurno) soltar().catch(() => {}); } },   // the phone (D-268); gone to the background while taking it: let go once the face is done
@@ -1254,7 +1254,8 @@
   function trasMirarMac(r) {
     if (r && r.traido) lsS(TRAER, null);   // brought whole by a look (its first coming down had stopped): done (review 2 of lot 5, A)
     if (!r || r.error || r.ocupado || !X().nubeQuien) return r;
-    X().nubeQuien(r.tuyo || !(r.tiene && r.tiene.dispositivo) ? '' : nombreDe(r.tiene.dispositivo));
+    const va = r.pide && r.pide.dispositivo && !r.pide.tuyo ? r.pide.dispositivo : '';   // free, and someone asked: it's on its way to them (just ceded; dos-aparatos, step 5)
+    X().nubeQuien(r.tuyo ? '' : (r.tiene && r.tiene.dispositivo) ? nombreDe(r.tiene.dispositivo) : va ? nombreDe(va) : '');
     return r;
   }
   function mirarMac(pedida) {   // pedida: a window of this browser in front asked for it (mesa.js, «vv-baja»): also with this one behind
@@ -1596,7 +1597,7 @@
       case 'subiendo': return ['sube', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : 'Subiendo…', q];   // el mismo texto en las dos fases: no parpadea
       case 'bajando': case 'abriendo': return ['sube', 'Bajando…', ''];
       case 'sin_conexion': return ['off', `Sin conexión · ${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} en cola`, q];
-      case 'pausada': return X().mira && !MOVIL_G ? (e.error ? ['aviso', 'No baja lo nuevo', ''] : e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
+      case 'pausada': return X().mira && !MOVIL_G ? (e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : e.mirarMal ? ['aviso', 'No baja lo nuevo', ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
       case 'esperando': return ['sube', `Esperando a ${nombreDe(e.tiene && e.tiene.dispositivo)}…`, ''];
       case 'recargar': return ['aviso', 'Recarga para bajar lo último', q];
       case 'vieja': return ['aviso', 'Versión vieja: recarga', ''];

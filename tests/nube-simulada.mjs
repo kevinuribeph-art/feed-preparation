@@ -1671,12 +1671,16 @@ await grupo('NS42 segunda revisión del lote 5: mirar nunca la coge, ni a medias
   }
   { const { W } = await conTurno();
     const B = W.nodo(DB, { mirando: () => true }); await W.abrir(B);
+    const est = async () => { const e = await B.n.estado(); return { error: e.error, mal: e.mirarMal }; };
     B.cli.fallos.push({ fn: 'mesa_turno_ver', modo: 'rechazo' }); await W.correr(() => B.n.mirar(), { max: 10 });
-    const e1 = (await B.n.estado()).error;
+    const e1 = await est();
     for (let i = 0; i < 2; i++) { B.cli.fallos.push({ fn: 'mesa_turno_ver', modo: 'rechazo' }); await W.correr(() => B.n.mirar(), { max: 10 }); }
-    const e3 = (await B.n.estado()).error;
-    await W.correr(() => B.n.mirar(), { max: 20 }); const e4 = (await B.n.estado()).error;
-    ok(!e1 && e3 && !e4 && (await fase(B)) === 'pausada', 'NS42.3 un rechazo suelto calla; desde el tercero seguido, la nube lo dice; al bajar otra vez, se quita', { e1, e3, e4 });
+    const e3 = await est();
+    await W.correr(() => B.n.mirar(), { max: 20 }); const e4 = await est();
+    ok(!e1.error && !e1.mal && e3.error && e3.mal && !e4.error && !e4.mal && (await fase(B)) === 'pausada', 'NS42.3 un rechazo suelto calla; desde el tercero seguido, la nube lo dice (y el estado lo marca: «No baja lo nuevo»); al bajar otra vez, se quita', { e1, e3, e4 });
+    B.cli.red = true; await W.correr(() => B.n.mirar(), { max: 10 }); B.cli.red = false; await W.correr(() => B.n.mirar(), { max: 20 });
+    const e5 = await est();
+    ok(!e5.mal, 'NS42.4 sin red y de vuelta: nada de «No baja lo nuevo» (eso es solo de rechazos seguidos; el error de la red no lo enciende)', e5);
   }
 });
 

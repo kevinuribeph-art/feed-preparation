@@ -1018,6 +1018,12 @@
   const conv = new Map();   // tablero → { clave, aprs, coms, visto, pidDe: Map slotId→pid, version: Map pid→versión local, slot: Map pid→publicación }
   const HECHAS = new Set();  // decisiones ya tratadas en esta pestaña: no se vuelven a aplicar si no se pudo guardar lo leído
   const ESTV = { aprobada: 'aprobado', cambios: 'noaprobado' };
+  // «Del cliente» only when there is something to read (D-574): a message (its or Kevin's), a «pidió cambios», or a last
+  // decision that isn't what the Mesa's state says (of an earlier version, not applied because Kevin had moved it, or taken back).
+  // An approval of this version with the post approved or further on (Por programar, Programado, Publicado) is what it says.
+  // The Mac's window, the iPhone (its `caja`, from here) and nothing else decide it.
+  const SIGUE_APROBADA = ['aprobado', 'programado', 'publicado'];
+  const hayCaja = (n, ult, version, est) => n > 0 || (!!ult && !(ult.decision === 'aprobada' && ult.version === version && SIGUE_APROBADA.includes(est)));
   const borradores = new Map(), abiertos = new Set(); let foco = null;
   // Los pid de los otros tableros del mismo cliente: lo nuevo de ellos se trata al abrirlos, y la marca de leído no los pasa.
   async function pidsOtros(B) {
@@ -1133,15 +1139,24 @@
   function pintarSes(sec) {
     const cli = sec.dataset.webCli, sid = sec.dataset.webSes, ro = sec.hasAttribute('data-web-ro'), c = sb(), k = 'ses|' + cli + '|' + sid;
     const tit = () => ro ? nodo('h3', { class: 'pp-hj-comt', text: 'Comentarios' }) : nodo('h4', { class: 'webh', text: 'Del cliente' });
+    if (!ro) lugar(sec, '');
     if (!c || !c.usuario() || st.dueno === false) { sec.replaceChildren(...(ro ? [] : [tit(), nodo('p', { class: 'webp', text: !c ? 'Sin proyecto de la web.' : !c.usuario() ? 'Entra en su web para leer lo que comenta.' : 'Has entrado con una cuenta que no es la de Kevin.' })])); return; }
     const v = CSES.get(cli);
-    if (!v) { sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); leerSes(cli).catch(() => { sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
+    // still reading (D-574): nothing yet in Kevin's sheet; as the client sees it, as before
+    if (!v) { if (ro) sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); else lugar(sec, 'nada');
+      leerSes(cli).catch(() => { if (!ro) lugar(sec, ''); sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
     const coms = v.coms.filter(x => x.sesion === sid), sinL = sinLeerSes(cli, sid);
     const lista = nodo('ol', { class: 'webl' }, coms.map(x => nodo('li', { class: 'webcm' + (x.de_kevin ? ' kv' : '') + (x.resuelto && !ro ? ' res' : '') },
       nodo('span', { class: 'webq' }, nodo('b', { text: x.de_kevin ? (ro ? 'Uribe Visuals' : 'Tú') : x.autor_nombre }), ' · ' + cuando(x.hora) + (x.resuelto && !ro ? ' · resuelto' : '')),
       nodo('p', { text: x.texto }),
       !ro && !x.de_kevin && !x.resuelto ? nodo('button', { type: 'button', class: 'lnk webres', text: 'Marcar como resuelto', onclick: e => resolverSes(x, e.currentTarget, sec) }) : null)));
     if (ro) { sec.replaceChildren(tit(), coms.length ? lista : nodo('p', { class: 'webp', text: 'Aún sin comentarios.' })); return; }
+    // nothing said yet (D-574): only the line «Escribir al cliente», which opens the box to write (also with a draft)
+    if (!coms.length && !borradores.get(k) && !abiertos.has(k)) {
+      lugar(sec, 'linea', nodo('button', { type: 'button', class: 'lnk webabrir', text: 'Escribir al cliente', onclick: () => { abiertos.add(k); pintarSes(sec); const t = sec.querySelector('.webta'); if (t) t.focus({ preventScroll: true }); } }));
+      return;
+    }
+    lugar(sec, '');
     const vivo = sec.querySelector('.webta');
     if (vivo && document.activeElement === vivo) { const o = sec.querySelector('ol.webl'); if (o) o.replaceWith(lista); else if (coms.length) sec.querySelector('.webesc').before(lista); }   // writing: only its list
     else {
@@ -1155,7 +1170,7 @@
         try { await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]); borradores.delete(k); ta.value = ''; await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true }); }
         catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
       });
-      sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : coms.length ? null : nodo('span', { class: 'webq', text: 'Aún no ha dicho nada' })),
+      sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : null),
         coms.length ? lista : null, nodo('div', { class: 'webesc' }, ta, env), err].filter(Boolean));
     }
     const ult = coms.reduce((m, x) => (x.hora > m ? x.hora : m), '');
@@ -1173,10 +1188,13 @@
     return el;
   }
   const cuando = iso => { const X = I(), d = X.localDay(iso), h = X.localTime(iso); return (d === X.hoy() ? 'hoy' : X.fmtDate(d)) + (h ? ' · ' + h : ''); };
+  // the box's place (D-574): '' the box, 'linea' only its line «Escribir al cliente», 'nada' nothing (hidden)
+  function lugar(sec, k, ...kids) { sec.classList.toggle('weblinea', k === 'linea'); sec.classList.toggle('webnada', k === 'nada'); if (k) sec.replaceChildren(...kids); }
   function pintarDetalle(d) {
     const sec = d && d.querySelector('.webdel'); if (!sec) return;
     const X = I(), B = X.S, id = sec.dataset.webSlot, C0 = actual(), pid = C0 && C0.pidDe.get(id);
-    if (!C0) { sec.replaceChildren(nodo('h4', { class: 'webh', text: 'Del cliente' }), nodo('p', { class: 'webp', text: 'Leyendo lo que ha contestado…' })); leerConversacion().catch(() => {}); return; }
+    // still reading what it said: nothing yet (its line or its box comes with the reading, D-574)
+    if (!C0) { lugar(sec, 'nada'); leerConversacion().catch(() => {}); return; }
     const vAhora = C0.version.get(pid), serv = st.servidor && st.servidor.get(pid);
     sec.toggleAttribute('data-sin-serv', !serv);   // se repinta cuando llega lo del servidor
     const aprs = C0.aprs.filter(a => a.pid === pid), coms = C0.coms.filter(x => x.pid === pid), ult = aprs[aprs.length - 1];
@@ -1208,15 +1226,15 @@
     });
     // la última decisión arriba, salvo «pidió cambios», que ya va en la lista con su motivo
     const estado = ult && ult.decision !== 'cambios' ? nodo('p', { class: 'webp' }, nodo('b', { text: ult.autor_nombre }), ' ' + ({ aprobada: 'la aprobó', retirada: 'retiró su decisión' }[ult.decision]) + ' · ' + cuando(ult.hora) + (ult.version !== vAhora ? ' · era una versión anterior' : '')) : null;
-    // sin conversación, una línea: el cuadro de escribir sale al pedirlo (o si ya había un borrador)
-    const abierto = items.length || ult || ta.value || abiertos.has(pid);
-    if (!abierto) {
-      sec.classList.add('vacia');
-      sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', nodo('span', { class: 'webq', text: 'Aún no ha dicho nada' })),
-        serv ? nodo('button', { type: 'button', class: 'lnk webabrir', text: 'Escribir al cliente', onclick: () => { abiertos.add(pid); foco = pid; pintarDetalle(d); } }) : null].filter(Boolean));
+    // nothing to read (D-574): in the box's place only the line «Escribir al cliente», which opens the box to write (also with a
+    // draft); not in its web yet, nothing
+    const s = B && B.slots.find(x => x.id === id);
+    if (!hayCaja(items.length, ult, vAhora, s ? X.estadoDe(s) : '') && !ta.value && !abiertos.has(pid)) {
+      if (!serv) { lugar(sec, 'nada'); return; }
+      lugar(sec, 'linea', nodo('button', { type: 'button', class: 'lnk webabrir', text: 'Escribir al cliente', onclick: () => { abiertos.add(pid); foco = pid; pintarDetalle(d); } }));
       return;
     }
-    sec.classList.remove('vacia');
+    lugar(sec, '');
     sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : null), estado,
       items.length ? lista : null,
       serv ? nodo('div', { class: 'webesc' }, ta, env) : nodo('p', { class: 'webp', text: 'Envía esta publicación a la web para poder escribir aquí.' }), err].filter(Boolean));
@@ -1275,7 +1293,7 @@
   async function conversacion(B) {
     const c = sb(); if (!B || !c || !c.usuario()) return null;
     if (!(await esDueno(c))) return null;
-    const pubs = await filas(B), cli = encodeURIComponent(B.client), porSlot = {};
+    const X = I(), pubs = await filas(B), cli = encodeURIComponent(B.client), porSlot = {};
     if (!pubs.length) return { porSlot };
     const en = `&pid=in.(${pubs.map(p => p.pid).join(',')})`;
     const [aprs, coms, serv] = await Promise.all([c.leer(`aprobaciones?select=${C_APR}&cliente_id=eq.${cli}${en}&order=hora.desc&limit=1000`),
@@ -1286,7 +1304,8 @@
       const items = [...cs.map(x => ({ t: x.hora, x })), ...a.filter(z => z.decision === 'cambios').map(z => ({ t: z.hora, a: z }))].sort((u, v) => u.t.localeCompare(v.t))
         .map(({ x, a: z }) => { const r = x || z; return { id: r.id, de: x && x.de_kevin ? 'tu' : 'cliente', autor: x && x.de_kevin ? 'Tú' : r.autor_nombre || '', hora: r.hora, texto: x ? x.texto : z.motivo || '', diapositiva: r.diapositiva || null, vieja: r.version !== p.version, resuelto: !!(x && x.resuelto), pidioCambios: !x }; });
       porSlot[p.s.id] = { pid: p.pid, version: p.version, decision: ult ? { tipo: ult.decision, autor: ult.autor_nombre || '', hora: ult.hora, motivo: ult.motivo || '', vieja: ult.version !== p.version } : null,
-        items, sinLeer: cs.filter(x => !x.de_kevin && !x.resuelto && x.hora > leido).length, ultima: cs.reduce((m, x) => (x.hora > m ? x.hora : m), ''), puedeEscribir: !!sv };
+        items, sinLeer: cs.filter(x => !x.de_kevin && !x.resuelto && x.hora > leido).length, ultima: cs.reduce((m, x) => (x.hora > m ? x.hora : m), ''), puedeEscribir: !!sv,
+        caja: hayCaja(items.length, ult, p.version, X.estadoDe(p.s, B)) };   // its box or only the line (D-574)
     }
     return { porSlot };
   }
@@ -1368,10 +1387,10 @@
 #mesa .webp{margin:0 0 12px;color:var(--mute);font-size:13px;line-height:1.5}
 #mesa .dlg .webl{margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.45;color:var(--ink-2)}
 #mesa .webdel{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
-#mesa .webdel.vacia{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 14px;gap:4px 12px}
-#mesa .webdel.vacia .webh,#mesa .webabrir{white-space:nowrap}
-#mesa .webdel.vacia .webh{font-weight:600}#mesa .webdel.vacia .webq{font-weight:400}
-#mesa .webabrir{font-size:12px;min-height:32px;padding:4px 0}
+/* nothing to read (D-574): only its line, in the box's place; not in its web yet, nothing */
+#mesa .webdel.weblinea{background:none;padding:0;border-radius:0;flex-direction:row}
+#mesa .webdel.webnada{display:none}
+#mesa .webdel .webabrir{white-space:nowrap;font-size:14px;font-weight:600;min-height:32px;padding:4px 0;margin:-4px 0}
 #mesa .webh{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
 #mesa .webn{font-size:11px;font-weight:600;background:var(--acc);color:var(--on-acc);border-radius:999px;padding:1px 7px}
 #mesa .webdel .webp{margin:0}#mesa .webdel .webp b{color:var(--ink)}

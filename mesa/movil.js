@@ -128,6 +128,7 @@
 #movil .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 var(--pad) 10px}
 #movil .sec-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.015em}
 #movil .sec-h .n{color:var(--mute);font-weight:500;margin-left:6px}
+#movil .mv-escli{padding:0 var(--pad)}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:600;min-height:var(--tap);display:flex;align-items:center;padding:0}
 #movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center}
 #movil .sec-h.roja h2{color:var(--red)}
 #movil .cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px var(--pad) 0}
@@ -1841,6 +1842,7 @@
     html += delCliente(v, p);
     return html + '</main>';
   }
+  const ESCRIBIR = new Set();   // posts whose box Kevin opened to write first (D-574), in this visit
   function delCliente(v, p) {
     const C0 = conv(); if (!C0 || C0.key !== v.key) return '';
     if (C0.error) return `<section class="sec"><div class="sec-h"><h2>Del cliente</h2></div>${mal(C0.error, 'reconv')}</section>`;
@@ -1851,6 +1853,8 @@
     const items = c.items.map(m => `<div class="msg ${m.de === 'tu' ? 'yo' : 'cli'}"><span class="q">${esc(m.autor || 'Cliente')} · ${esc(diaCorto(X().localDay(m.hora)).toLowerCase())} ${esc(X().localTime(m.hora))}${m.diapositiva ? ' · foto ' + esc(m.diapositiva) : ''}${m.pidioCambios ? ' · pidió cambios' : ''}${m.vieja ? ' · de una versión anterior' : ''}${m.resuelto ? ' · resuelto' : ''}</span>${esc(m.texto)}</div>`).join('');
     const autor = (c.items.filter(m => m.de === 'cliente').pop() || {}).autor || '';
     const borr = lsG('mesa-movil-resp:' + c.pid) || '';
+    // nothing to read (D-574, `caja` from web.js): only the line «Escribir al cliente», which opens the box (also with a draft)
+    if (c.caja === false && !C0.deAntes && !borr && !ESCRIBIR.has(c.pid)) return c.puedeEscribir ? `<section class="sec mv-escli"><button type="button" class="lnk" data-a="escribircli" data-k="${esc(c.pid)}">Escribir al cliente</button></section>` : '';
     const resp = c.puedeEscribir ? `<div class="resp"><textarea rows="1" data-resp="${esc(p.id)}" aria-label="${autor ? 'Contestar a ' + esc(autor) : 'Escribir al cliente'}" placeholder="${autor ? 'Contestar a ' + esc(autor) : 'Escribir al cliente'}" maxlength="2000"${sinRed() ? ' disabled' : ''}>${esc(borr)}</textarea><button type="button" class="enviar" data-a="contestar" aria-label="Enviar"${sinRed() || !borr.trim() ? ' disabled' : ''}>${ic('subir', 2.25)}</button></div>` : `<p class="solo-mac">Envía esta publicación a la web desde el escritorio para poder escribir aquí.</p>`;
     if (!items && !dec && !c.puedeEscribir) return '';
     return `<section class="sec"><div class="sec-h"><h2>Del cliente${c.sinLeer ? ` <span class="n acc">${c.sinLeer} sin leer</span>` : ''}</h2>${C0.deAntes ? '<button type="button" class="lnk" data-a="reconv">Reintentar</button>' : ''}</div>${C0.deAntes ? '<p class="resp-err antes">No se pudo releer: esto es de antes.</p>' : ''}${dec}${items ? `<div class="hilo">${items}</div>` : ''}${resp}<p class="resp-err" data-resp-err hidden></p></section>`;
@@ -2930,6 +2934,7 @@
       case 'vertodo': VER_TODO[b.dataset.k] = true; return pintar();
       case 'reintentar': L.error = {}; L.hoy = L.clientes = L.tareas = null; return pintar();
       // a retry that fails again draws the same screen (nothing moves): the notice says it
+      case 'escribircli': { ESCRIBIR.add(b.dataset.k); pintar(); const t = raiz.querySelector('[data-resp]'); if (t) t.focus({ preventScroll: true }); return; }
       case 'reconv': if (L.vista) relerConv().then(mal => { if (mal) aviso('No se pudo releer.', { error: true }); }); return;
       case 'dia': DIA_CAL = b.dataset.d; return pintar();
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();

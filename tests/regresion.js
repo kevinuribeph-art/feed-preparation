@@ -19525,6 +19525,9 @@
       ok(!slot('r2').photos.length, 'el ⌘Z no volvió a quitar la foto');
       igual(M._in.estadoDe(slot('r1')), 'aprobado', 'un ⌘Z del paso de Kevin deshizo la decisión del cliente');
       M._in.openDetail('r1'); await espera(80);
+      // al día a propósito (D-574): aplicada, solo la línea «Escribir al cliente»; abierta, su caja dice quién la aprobó
+      const lin = await hasta(() => { const x = q('.detail .webdel'); return x && x.classList.contains('weblinea') && x; }, 3000, '«Del cliente», solo la línea');
+      lin.querySelector('.webabrir').click(); await espera(40);
       const sec = q('.detail .webdel');
       ok(sec && /la aprobó/.test(sec.textContent) && !/null/.test(sec.textContent), '«Del cliente»: ' + (sec ? sec.textContent : 'sin sección'));
       M._in.closeDetail();
@@ -38056,6 +38059,141 @@
     } finally { await vfFin(); }
   });
   // ---- /varias-ventanas · lote 5 ----
+
+  // ---- mesa-70 · lote 2 ----
+  // «Del cliente» solo cuando hay algo que leer (D-574)
+  const gbSec = () => q('.detail .webdel');
+  prueba('GB1', '«Del cliente» solo cuando hay algo que leer (D-574): enviada y sin conversación, en el sitio de la caja solo la línea «Escribir al cliente», que abre el campo con el foco; al enviar, la caja con lo escrito, también al volver a abrirla', async () => {
+    await tablero([pub(5), pub(6)]);
+    await porAprobar(['r5'], 'gb1');
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      await M.web.leer(); await espera(40);
+      M._in.openDetail('r5'); await espera(80);
+      const sec = gbSec(), b = sec && sec.querySelector('.webabrir');
+      ok(sec && sec.classList.contains('weblinea') && b && b.textContent === 'Escribir al cliente', 'sin la línea sola: ' + (sec ? sec.outerHTML.slice(0, 300) : 'sin sección'));
+      ok(!/Aún no ha dicho nada|Del cliente/.test(sec.textContent) && !sec.querySelector('.webh, .webta'), 'la caja vacía sigue: ' + sec.textContent);
+      igual(W.getComputedStyle(sec).backgroundColor, 'rgba(0, 0, 0, 0)', 'la línea, con el fondo de la caja');
+      const st = W.getComputedStyle(b); igual([st.fontWeight, st.fontSize], ['600', '14px'], 'la letra de la línea');
+      b.click(); await espera(40);
+      const ta = gbSec().querySelector('.webta'); ok(ta && D.activeElement === ta, 'no abrió el campo con el foco');
+      ok(!gbSec().classList.contains('weblinea') && /Del cliente/.test(gbSec().textContent), 'abierta sigue como línea');
+      ta.value = 'GB1, hola'; ta.dispatchEvent(new W.Event('input'));
+      gbSec().querySelector('.webenv').click(); await hasta(() => sv.db.comentarios.some(x => x.de_kevin && x.texto === 'GB1, hola'), 3000, 'lo escrito');
+      await hasta(() => /GB1, hola/.test(gbSec().textContent) && gbSec().querySelector('ol.webl'), 3000, 'la caja con lo escrito');
+      M._in.closeDetail(); await espera(40);
+      M._in.openDetail('r5'); await espera(80);
+      ok(/GB1, hola/.test(gbSec().textContent) && !gbSec().classList.contains('weblinea'), 'al volver a abrirla, sin su caja');
+      M._in.closeDetail();
+    });
+  });
+  prueba('GB2', '«Del cliente» (D-574): una aprobación de esta versión, aplicada, no saca la caja, tampoco ya Programada; sí una de otra versión, una que no se aplicó porque ya la habías cancelado, una retirada y «pidió cambios»; el iPhone recibe la misma regla (`caja`)', async () => {
+    await tablero([pub(11), pub(12), pub(13), pub(14), pub(15), pub(16)]);
+    const ids = ['r11', 'r12', 'r13', 'r14', 'r15', 'r16'];
+    await porAprobar(ids, 'gb2');
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      const pid = {}, ver = {};
+      for (const id of ids) { pid[id] = await wbPid(CLIENTE, id); ver[id] = sv.db.publicaciones.find(x => x.pid === pid[id]).version; }
+      M.setEstado('r13', 'cancelado');
+      wbDecision(sv, pid.r11, ver.r11, 'aprobada');
+      wbDecision(sv, pid.r12, 'otra-version', 'aprobada');
+      wbDecision(sv, pid.r13, ver.r13, 'aprobada');
+      wbDecision(sv, pid.r14, ver.r14, 'retirada', 2000); wbDecision(sv, pid.r14, ver.r14, 'aprobada');   // el servidor falso no ordena: lo último, lo primero que se mete
+      wbDecision(sv, pid.r15, ver.r15, 'cambios');
+      await M.web.leer(); await espera(60);
+      igual(ids.map(id => M._in.estadoDe(slot(id))), ['aprobado', 'aprobar', 'cancelado', 'aprobar', 'noaprobado', 'aprobar'], 'lo que aplicó la Mesa');
+      const caja = async id => { M._in.closeDetail(); M._in.openDetail(id);
+        const sec = await hasta(() => { const x = gbSec(); return x && (x.classList.contains('weblinea') || x.classList.contains('webnada') || x.querySelector('.webh')) && x; }, 3000, `${id}: «Del cliente» pintado`);
+        return !sec.classList.contains('weblinea') && !sec.classList.contains('webnada'); };
+      const quiere = { r11: false, r12: true, r13: true, r14: true, r15: true, r16: false };
+      for (const id of ids) igual(await caja(id), quiere[id], `${id}: la caja · ${(gbSec() || {}).textContent}`);
+      ok(await caja('r12') && /la aprobó.*era una versión anterior/.test(gbSec().textContent), 'la de otra versión no lo dice');
+      ok(await caja('r13') && /la aprobó/.test(gbSec().textContent), 'la no aplicada no dice que la aprobó');
+      ok(await caja('r14') && /retiró su decisión/.test(gbSec().textContent), 'la retirada no lo dice');
+      ok(await caja('r15') && /pidió cambios/.test(gbSec().textContent), '«pidió cambios» no lo dice');
+      M.setEstado('r11', 'programado'); await espera(40);
+      igual(await caja('r11'), false, 'aprobada y ya Programada: la caja');
+      M._in.closeDetail();
+      // el iPhone: la misma regla, de web.js
+      const cv = await M.web.conversacion(M._in.S);
+      igual(ids.map(id => cv.porSlot[id] && cv.porSlot[id].caja), [false, true, true, true, true, false], 'la caja del iPhone (conversacion)');
+    });
+  });
+  prueba('GB3', '«Del cliente» (D-574): sin estar en su web y sin conversación, nada (ni caja ni línea); con conversación, la caja con «Envía esta publicación a la web…»; sin la sesión de Kevin en su web, nada, como antes', async () => {
+    await tablero([pub(21), pub(22)]);
+    await porAprobar(['r21', 'r22'], 'gb3');
+    M._in.openDetail('r21'); await espera(60);
+    ok(!gbSec(), 'sin la sesión de su web, «Del cliente»'); M._in.closeDetail();
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      const [k21, k22] = [await wbPid(CLIENTE, 'r21'), await wbPid(CLIENTE, 'r22')], v22 = sv.db.publicaciones.find(x => x.pid === k22).version;
+      sv.db.publicaciones = sv.db.publicaciones.filter(x => x.pid !== k21 && x.pid !== k22);   // ya no están en su web
+      sv.db.comentarios.push({ id: 'gb3c', cliente_id: CLIENTE, pid: k22, version: v22, diapositiva: null, texto: 'GB3 sigue aquí', autor_nombre: 'Ana', de_kevin: false, hora: new Date(Date.now() + 1000).toISOString(), resuelto: null });
+      await M.web.repasar(); await M.web.leer(); await espera(60);
+      M._in.openDetail('r21'); await espera(80);
+      const sec = gbSec();
+      ok(sec && sec.classList.contains('webnada') && W.getComputedStyle(sec).display === 'none' && !sec.textContent.trim(), 'sin enviar y sin conversación, algo: ' + (sec ? sec.outerHTML.slice(0, 200) : 'sin sección'));
+      M._in.closeDetail(); M._in.openDetail('r22'); await espera(80);
+      ok(gbSec() && /GB3 sigue aquí/.test(gbSec().textContent) && /Envía esta publicación a la web para poder escribir aquí/.test(gbSec().textContent) && !gbSec().querySelector('.webta'), 'con conversación y sin enviar: ' + (gbSec() || {}).textContent);
+      M._in.closeDetail();
+    });
+  });
+  prueba('GB4', 'La hoja de una sesión de un esporádico (D-574): sin comentarios, solo la línea «Escribir al cliente», que abre el campo con el foco; al enviar, la caja; como la ve el cliente, igual que antes', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e, s1 } = await epCliente('gb4esp', 'Esporádico GB4');
+      await epAbre(e.id);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60);
+        ok((await M.web.enviar()).ok, 'no se envió');
+        await M.web.leerSes(e.id);
+        M.personal._p.abrirCard(s1.id);
+        const sec = await hasta(() => q(`.pp-ov .webdel[data-web-ses="${s1.id}"].weblinea`), 3000, 'la línea en su hoja');
+        const b = sec.querySelector('.webabrir'); ok(b && b.textContent === 'Escribir al cliente' && !/Aún no ha dicho nada|Del cliente/.test(sec.textContent) && !sec.querySelector('.webta'), 'la hoja con su caja vacía: ' + sec.textContent);
+        b.click();
+        const ta = await hasta(() => q(`.pp-ov .webdel[data-web-ses="${s1.id}"] .webta`), 3000, 'el campo');
+        ok(D.activeElement === ta && !q(`.pp-ov .webdel[data-web-ses="${s1.id}"]`).classList.contains('weblinea'), 'sin el foco en el campo o sigue como línea');
+        ta.value = 'GB4, hola'; ta.dispatchEvent(new W.Event('input', { bubbles: true }));
+        q(`.pp-ov .webdel[data-web-ses="${s1.id}"] .webenv`).click();
+        await hasta(() => sv.db.comentarios_sesion.some(x => x.texto === 'GB4, hola' && x.sesion === s1.id), 3000, 'lo escrito');
+        await hasta(() => /GB4, hola/.test(q(`.pp-ov .webdel[data-web-ses="${s1.id}"]`).textContent), 3000, 'la caja con lo escrito');
+        q('.pp-ov [data-hj="vista"]').click();
+        const ro = await hasta(() => q(`.pp-ov .pp-hj-com[data-web-ses="${s1.id}"]`), 3000, 'como la ve el cliente');
+        await hasta(() => /GB4, hola/.test(ro.textContent), 3000, 'la conversación como la ve el cliente');
+        M.personal._p.cerrarCard(true);
+      });
+    } finally { await epFin(); }
+  });
+  prueba('GB5', 'iPhone: «Del cliente» con la misma regla (D-574): sin nada que leer, solo la línea «Escribir al cliente», que abre el campo con el foco; con algo que leer o sin `caja` (una web anterior), la caja; sin poder escribir y sin nada, nada', async () => {
+    const key = await tableroMovil();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      let caja = false, puede = true;
+      M.web.conversacion = async () => ({ porSlot: { r2: { pid: 'p-gb5', version: 1, decision: null, sinLeer: 0, ultima: '', puedeEscribir: puede, items: [], ...(caja === null ? {} : { caja }) } } });
+      M.web.leido = () => {};
+      const abre = async (sel, que) => { await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); W.location.hash = `#pub/${key}/r2`; await hasta(() => W.document.querySelector(sel), 6000, que); await espera(150); };
+      try {
+        W.localStorage.removeItem('mesa-movil-resp:p-gb5');
+        await abre('#movil [data-a="escribircli"]', 'la línea, sin nada que leer');
+        ok(!W.document.querySelector('#movil [data-resp]') && !/Del cliente/.test(fxTexto()), 'sin nada que leer, la caja');
+        clicCara('#movil [data-a="escribircli"]');
+        const t = await hasta(() => W.document.querySelector('#movil [data-resp]'), 3000, 'el campo');
+        ok(W.document.activeElement === t && /Del cliente/.test(fxTexto()), 'el foco no va al campo o sin su caja');
+        caja = true; await abre('#movil [data-resp]', 'la caja, con algo que leer');
+        ok(!W.document.querySelector('#movil [data-a="escribircli"]'), 'con algo que leer, la línea');
+        caja = null; await abre('#movil [data-resp]', 'la caja, sin `caja`');
+        ok(!W.document.querySelector('#movil [data-a="escribircli"]'), 'sin `caja`, la línea');
+        caja = false; puede = false; await abre('#movil main h1', 'su página'); await espera(400);
+        ok(!W.document.querySelector('#movil [data-a="escribircli"], #movil [data-resp]') && !/Del cliente/.test(fxTexto()), 'sin poder escribir y sin nada, algo');
+      } finally { W.localStorage.removeItem('mesa-movil-resp:p-gb5'); await C.fin(); }
+    });
+  });
+  // ---- /mesa-70 · lote 2 ----
 
 
   window.pasarBateria = pasar;

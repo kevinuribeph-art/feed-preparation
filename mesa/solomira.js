@@ -463,14 +463,21 @@
     puerta(e.querySelector('.vv-txt'));
   }
   // con la nube encendida, «Mirando…» es la puerta del panel de la nube (lote 5): su estado se calla mientras todo va bien
+  // (solo en una ventana que abrió la nube: en otra, su panel diría «Apagada»); a 760 px o menos el texto no se ve: tampoco se enfoca
+  var ESTRECHA = G.matchMedia ? G.matchMedia('(max-width:760px)') : null;
   function puerta(t) {
-    var n = !!(X.NUBE && X.NUBE.activa);
-    if (!t || (t.dataset.nube === 'panel') === n) return;
-    if (n) {
-      t.dataset.nube = 'panel'; t.setAttribute('role', 'button'); t.setAttribute('aria-live', 'polite'); t.tabIndex = 0;
-      t.title = 'Ver el estado de la nube';
-      if (!t.__vvp) { t.__vvp = true; t.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && t.dataset.nube === 'panel') { e.preventDefault(); t.click(); } }); }
-    } else { delete t.dataset.nube; t.setAttribute('role', 'status'); t.removeAttribute('aria-live'); t.removeAttribute('tabindex'); t.removeAttribute('title'); }
+    var M = G.MESA, n = !!(X.NUBE && X.NUBE.activa && M && M.nube && M.nube._nucleo && M.nube._nucleo());
+    if (!t) return;
+    if ((t.dataset.nube === 'panel') !== n) {
+      var q = t.querySelector('.vv-q');
+      if (n) {
+        t.dataset.nube = 'panel'; t.setAttribute('role', 'button'); t.title = 'Ver el estado de la nube';
+        if (q) q.setAttribute('role', 'status');   // lo que cambia se sigue anunciando, sin mezclar el botón con la región viva
+        if (!t.__vvp) { t.__vvp = true; t.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && t.dataset.nube === 'panel') { e.preventDefault(); t.click(); } }); }
+      } else { delete t.dataset.nube; t.setAttribute('role', 'status'); if (q) q.removeAttribute('role'); t.removeAttribute('tabindex'); t.removeAttribute('title'); }
+    }
+    if (n) t.tabIndex = ESTRECHA && ESTRECHA.matches ? -1 : 0;
+    if (ESTRECHA && !ESTRECHA.__vvp) { ESTRECHA.__vvp = true; var f = function () { var r = X.root && X.root(), x = r && r.querySelector('.appbar .vv-est .vv-txt'); if (x) puerta(x); }; if (ESTRECHA.addEventListener) ESTRECHA.addEventListener('change', f); }
   }
   function descolgar() {
     var r = X.root && X.root(), e = r && r.querySelector('.appbar .vv-est'), s = D.getElementById('mesa-solomira-css'), a;

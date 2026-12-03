@@ -285,11 +285,13 @@ async function main() {
   ok(bien(r) && r.json.tuyo && n2 === n1 + 1 && r.json.pide === null && r.json.orden >= 3, 'libre, B la reclama (sin forzar, `visto` no importa): el número sube, su petición se borra y dice hasta dónde bajar', r.text);
   r = await esc(DA, n1, [cambio('k4', null, 1)]); ok(rech(r, 'turno', 423) && !(await fila('k4')), 'la escritura del turno viejo se rechaza entera', r.text);
   r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 2 }); ok(rech(r, 'turno', 423), 'y su latido también: así sabe que la ha perdido', r.text);
-  r = await K('mesa_turno_latido', { dispositivo: DB, turno: n2, app: APP, cola: 4 });
+  r = await K('mesa_turno_latido', { dispositivo: DB, turno: n2, app: APP, cola: 4, editor: true });
+  ok(bien(r) && r.json.tiene.editor === true, 'B late con el editor con cambios (esquema 9)', r.text);
   r = await reclamar(DA, n2 - 1, true); ok(rech(r, 'turno_cambiado', 409) && r.json.error.turno === n2, 'forzar con un número viejo: «turno_cambiado» (409)', r.text);
   r = await reclamar(DA, n2, true);
   let T = r.json && r.json.turno;
   ok(bien(r) && T === n2 + 1 && r.json.tuyo, 'si B no contesta, Kevin decide: A la fuerza con el número que vio', r.text);
+  ok(r.json.tiene && r.json.tiene.editor === null && (await sql('select editor from mesa.turno where id'))[0].editor === null, 'al forzarla, el «editor» de B se olvida (esquema 9: no es el de A)', r.text);
   a1 = await ultimaAct(`tipo = 'turno_forzado'`);
   ok(a1 && a1.dispositivo === DA && a1.detalle.antes === DB && +a1.detalle.turno_antes === n2 && +a1.detalle.cola === 4 && +a1.detalle.latido_hace >= 0,
     'y queda una fila «turno_forzado» con quién la tenía, la edad de su latido y su cola', JSON.stringify(a1));
@@ -583,6 +585,12 @@ async function main() {
   ok(s.length === llamadas.length && llamadas.every(([fn]) => s.some(y => y.detalle.funcion === fn)) && s.every(y => y.sesion), 'y cada una de sus llamadas queda apuntada («ajeno», con la función y su sesión)', JSON.stringify(s.map(y => y.detalle.funcion)));
   for (let i = 0; i < 6; i++) await A('mesa_bajar', { desde: 0 });
   ok((await cuantasAct(`tipo = 'ajeno' and usuario = '${ua}'`)) === 10, 'pero como mucho 10 filas por minuto y usuario');
+  const t9 = JSON.stringify((await sql('select dispositivo, pide, editor from mesa.turno where id'))[0]);
+  for (const [fn, args] of [['mesa_turno_no_pedir', { dispositivo: DB }], ['mesa_turno_latido', { dispositivo: DA, turno: T, app: APP, cola: 0, editor: true }]]) {   // esquema 9 (D-566, D-567): nadie de fuera retira la petición de Kevin ni dice nada de su editor (ya sin fila: el tope)
+    r = await A(fn, args);
+    ok(rech(r, 'permiso', 403) && Object.keys(r.json).length === 2 && Object.keys(r.json.error).length === 3, `la clienta: ${fn}${args.editor ? ' con «editor»' : ''} da «permiso» (403) y nada más`, `${r.status} ${r.text}`);
+  }
+  ok(JSON.stringify((await sql('select dispositivo, pide, editor from mesa.turno where id'))[0]) === t9, 'y el turno queda igual (ni la petición ni el «editor» cambian)', t9);
   const enMin = +(await sql(`select count(*) as n from mesa.actividad where tipo = 'ajeno' and hora > now() - interval '1 minute'`))[0].n;
   await sql(`insert into mesa.actividad (tipo, usuario, dispositivo, detalle) select 'ajeno', gen_random_uuid(), 'prueba-falso-${RUN}', '{"funcion":"falsa"}'
     from generate_series(1, ${Math.max(0, 60 - enMin)})`);

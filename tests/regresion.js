@@ -36270,13 +36270,15 @@
       ok(i0 > 0 && i1 > i0, 'el bloque de la pasada: ' + i0 + '–' + i1);
       const fuera = [], j0 = ls.findIndex(l => /---- varias ventanas · lote 4 \(/.test(l)), j1 = ls.findIndex(l => /---- \/varias ventanas · lote 4 ----/.test(l));
       ok(j0 > 0 && j1 > j0, 'el bloque del lote 4: ' + j0 + '–' + j1);
-      ls.forEach((l, i) => { if (i >= i0 && i <= i1) return; if (i > j0 && i < j1 && /\bpz(Pintar|ALaVista|Oir)\(/.test(l)) return; const cod = l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1');
+      const k0 = ls.findIndex(l => /---- varias ventanas · lote 5 \(/.test(l)), k1 = ls.findIndex(l => /---- \/varias ventanas · lote 5 ----/.test(l));   // lot 5: what the cloud brought down is painted by pieces too (D-565)
+      ok(k0 > 0 && k1 > k0, 'el bloque del lote 5: ' + k0 + '–' + k1);
+      ls.forEach((l, i) => { if (i >= i0 && i <= i1) return; if (((i > j0 && i < j1) || (i > k0 && i < k1)) && /\bpz(Pintar|ALaVista|Oir)\(/.test(l)) return; const cod = l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1');
         if (/\bpz(Pasada|Tablero|Tableros|OtroMes|Bandeja|LeerBandeja|Clientes|Ubicaciones|Archivos|SoltarFotos|Armar|Previos|Todos|EnCola|Pintar|ALaVista)\b/.test(cod) && !/^  M\._(in|test)\.piezas = \{/.test(l)) fuera.push(i + 1);
         if (/\bpzMorfMes\b/.test(cod) && !/if \(pzPinta && !keep && pzMorfMes\(/.test(cod)) fuera.push(i + 1);
         if (/\bpz(Pinta|Siembra|Todas|Espera)\s*(\+\+|--|=(?!=))/.test(cod) || /(\+\+|--)\s*pzPinta\b/.test(cod)) fuera.push(i + 1); });
       igual(fuera, [], 'líneas de mesa.js fuera de la pasada que la llaman o cambian su estado'); }
     for (const k of ['pzPintar', 'pzALaVista', 'pzOir']) {
-      igual(usos[k].length, 4, `${k}: su definición, lo que se exporta (MESA._in.piezas y MESA._test.piezas) y su uso en el bloque del lote 4, y son ` + json(usos[k]));
+      igual(usos[k].length, k === 'pzPintar' ? 5 : 4, `${k}: su definición, lo que se exporta (MESA._in.piezas y MESA._test.piezas) y su uso en el bloque del lote 4 (pzPintar, también en el del lote 5: lo que bajó la nube, D-565), y son ` + json(usos[k]));
       ok(usos[k].some(x => x.startsWith('function ' + k + '(')) && usos[k].filter(x => /^M\._(in|test)\.piezas = \{/.test(x)).length === 2, `${k}: ` + json(usos[k]));
     }
     ok(usos.pieza.length && usos.pieza.every(m => m === 'mesa.js') && usos.piezasPintar.length && usos.piezasPintar.every(m => m === 'mesa.js'), 'los ganchos de la página personal: ' + json([usos.pieza, usos.piezasPintar]));
@@ -36910,7 +36912,7 @@
     } finally { await vaFin(); }
   });
 
-  prueba('VA8', '«Apagado» (D-541, D-545; encendido por el lote 4, D-559): solo mesa.js enciende el modo, en su bloque del lote 4, y cuelga el estado en el del lote 1; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente', async () => {
+  prueba('VA8', '«Apagado» (D-541, D-545; encendido por el lote 4, D-559): solo mesa.js enciende el modo, en su bloque del lote 4, y cuelga el estado en el del lote 1; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente y con «Mirando» si la Mesa está en otro aparato (lote 5)', async () => {
     const tx = async f => (await W.fetch(f + '?va=' + Date.now())).text();
     const ix = await tx('index.html'), mods = [...ix.matchAll(/<script([^>]*)\ssrc="([^"?]+)/g)].map(m => [m[2], /\basync\b/.test(m[1])]);
     const i = mods.findIndex(m => m[0] === 'mesa.js'); igual(mods[i + 1], ['solomira.js', false], 'solomira.js no va sin async justo detrás de mesa.js');
@@ -36940,7 +36942,8 @@
     igual(M._in.soloMira.activo(), false, 'abre mirando');
     // la nube: «ok» solo en «guardado», con «En la nube», y algo sin subir pasa a «aviso»
     const nu = await tx('nube.js'), ct = nu.slice(nu.indexOf('function chipTexto'), nu.indexOf('let PINTADO'));
-    igual((ct.match(/'ok'/g) || []).length, 1, 'más de un «ok» en chipTexto');
+    igual((ct.match(/'ok'/g) || []).length, 2, 'más de dos «ok» en chipTexto');   // lot 5 (D-565): «Mirando», quiet, while the Mesa is on another device
+    ok(/\['ok', 'Mirando', ''\]/.test(ct), 'el segundo «ok» no es el «Mirando» de la Mesa en otro aparato');
     ok(/case 'guardado': return \[e\.cola \|\| nf \? 'sube' : 'ok', nf \? .* : 'En la nube'/.test(ct), '«ok» no es «En la nube» sin nada pendiente');
     ok(/ESTADO\.sinSubir && X\(\)\.NUBE\.activa \? 'aviso'/.test(nu), 'lo que quedó sin subir no pasa a «aviso»');
   });
@@ -37269,7 +37272,7 @@
     const mj = await tx('mesa.js');
     { const ls = mj.split('\n'), en = [];   // lote 4 (D-558): también al abrir con la Mesa en uso (arrancar) y al perder el turno (vvPerder)
       ls.forEach((l, i) => { if (/\bmira = true\b/.test(l) && !/^\s*\/\//.test(l)) { let j = i; while (j > 0 && !/^  (async )?function (\w+)/.test(ls[j])) j--; en.push((ls[j].match(/function (\w+)/) || [])[1]); } });
-      igual(en, ['miraPoner', 'arrancar', 'vvPerder'], '«mira» se enciende en otro sitio'); }
+      igual(en, ['miraPoner', 'arrancarYa', 'vvPerder', 'nubeMira'], '«mira» se enciende en otro sitio'); }   // lote 5 (D-565): y con la Mesa en otro aparato (nubeMira); arrancar abre con arrancarYa
     ok(/M\._test\.sinTurno = async si => \{/.test(mj), 'sin el gancho de las pruebas');
     ok(/if \(NUBE\.activa && !mira && Date\.now\(\) - zfLeido > 110e3\) await zfLeer\(\);/.test(mj), 'lo que dijo Zernio se lee también mirando');
     await M.flush();
@@ -37958,6 +37961,84 @@
       await hasta(() => F.latidos().pop().a.editor === true, 4000, 'el latido con el editor con cambios');
       M.libre.cerrar(); await espera(50);
       await hasta(() => F.latidos().pop().a.editor === false, 4000, 'el latido al cerrarlo');
+    } finally { await vfFin(); }
+  });
+  prueba('VF10', 'La ventana que baja pierde el cerrojo (revisión del lote 5): deja de bajar y mira como entre ventanas, sin la pausa de la nube (que decide al pedir el turno otra vez); lo que estaba pidiendo se retira y su capa se va', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo(); let o = null, p = null;
+    try {
+      await vfAbrir(F);
+      ok(M._in.bajaAqui(), 'no es la que baja');
+      p = M._test.vv.usar();
+      await hasta(() => /Pidiendo la Mesa a/.test((q('#mesa .nubelock') || {}).textContent || ''), 3000, '«Pidiendo la Mesa a…»');
+      await hasta(() => F.E.pide, 3000, 'que la pida');
+      o = veOtra({ nube: { aqui: false } });
+      await vvOtra('vf10-otra'); await o.tiene;
+      await hasta(() => !M._in.bajaAqui() && !M._in.NUBE.pausa, 3000, 'sigue con la pausa de la nube');
+      ok(M._in.mira && M._in.NUBE.modo == null && !q('#mesa .nubelock'), 'no mira, la nube sin decidir o la capa sigue');
+      await hasta(() => F.E.pide == null && F.fns().includes('mesa_turno_no_pedir'), 4000, 'que retire la petición');
+      await Promise.race([p, espera(5000)]);
+      ok(!F.fns().some(f => f === 'mesa_turno_reclamar'), 'la cogió igualmente');
+      await M._test.vv.quien();
+      await hasta(() => /^Mirando · en uso en otra ventana/.test(veEst()), 3000, 'el estado: ' + veEst());
+    } finally { if (o) o.fin(); await vfFin(); }
+  });
+
+  prueba('VF11', 'Se cierra la ventana que bajaba (revisión del lote 5): la primera que mira sin cerrojo lo coge y baja ella, solo para mirar (sin pedir ni coger la Mesa)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo(), o = veOtra({ nube: { aqui: true, quien: VF_OTRO_N } });
+    try {
+      M._in.NUBE.activa = true; await M._in.diario.vaciar(); M.nube._con(F.sv, F.al);
+      await vvOtra('vf11-otra'); await o.tiene;
+      await hasta(() => M._in.mira && !M._in.bajaAqui(), 3000, 'que mire sin el cerrojo');
+      await M._test.vv.quien();
+      await hasta(() => /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
+      const n0 = F.llamadas.length;
+      o.suelta(); await espera(150); o.decir({ t: 'vv-suelta', id: 've-otra', nube: VF_OTRO_N });
+      await hasta(() => M._in.bajaAqui(), 5000, 'que coja el cerrojo y baje ella');
+      const fns = F.llamadas.slice(n0).map(l => l.fn);
+      ok(fns.includes('mesa_turno_ver') && !fns.some(f => /pedir|reclamar|escribir|latido|soltar/.test(f)), 'habló de más con el servidor: ' + fns.join());
+      ok(!q('#mesa .lock') && M.status().locked, 'una tapa, o trabaja');
+      await hasta(() => /^Mirando · en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
+    } finally { o.fin(); await vfFin(); }
+  });
+
+  prueba('VF12', 'Una skill en una ventana que mira la Mesa de otro aparato (revisión del lote 5): MESA.open abre para mirar —sin escribir, sin «Cargando…» pegado— y MESA.init de un mes nuevo dice que pulse «Usar aquí»', async () => {
+    const k1 = (await tablero([pub(1)])).key;
+    const r2 = await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
+    ok(r2 && r2.key, 'sin el segundo tablero: ' + json(r2));
+    await M.open(k1); await M.flush();
+    const F = vfMundo();
+    try {
+      await vfAbrir(F);
+      ok(M._in.bajaAqui(), 'no mira la Mesa del otro');
+      const n = await vcEscrituras(async () => { await M.open(r2.key); await espera(400); });
+      vcNada(n, 'MESA.open mirando');
+      ok(M.board() && M.board().key === r2.key && M._in.mira && M.status().locked, 'no abrió el otro tablero, o dejó de mirar: ' + (M.board() && M.board().key));
+      ok(!/Cargando/.test((q('.save') || {}).textContent || ''), '«Cargando…» pegado');
+      const r3 = await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2027-01', slots: [pub(1, 'Foto', 3, '2027-01')], past: [] });
+      ok(r3 && /en uso en Mac · Safari \(a1b2\).*Usar aquí/.test(r3.error || ''), 'el mes nuevo: ' + json(r3));
+      ok(M._in.mira && M._in.bajaAqui() && !F.fns().some(f => /pedir|reclamar|escribir/.test(f)), 'dejó de mirar o habló de más: ' + F.fns().join());
+    } finally { await vfFin(); }
+  });
+
+  prueba('VF13', 'La capa de «no contesta» con el teclado y la puerta del panel (revisión del lote 5): es un diálogo con su título, Esc es «Cancelar»; «Mirando…» es la puerta solo en la ventana que abrió la nube', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo({ latidoHace: 40 });
+    try {
+      await vfAbrir(F);
+      await hasta(() => q('#mesa .vv-est .vv-txt[data-nube="panel"]'), 3000, 'la puerta del panel');
+      const t = q('#mesa .vv-est .vv-txt'); ok(t.getAttribute('role') === 'button' && t.tabIndex === 0 && t.querySelector('.vv-q').getAttribute('role') === 'status', 'la puerta sin su botón o sin región viva');
+      M._test.vv.usar();
+      await hasta(() => q('#mesa .nubelock [data-nube="cancelar"]'), 30000, '«no contesta»');
+      const c = q('#mesa .nubelock'); ok(c.getAttribute('role') === 'alertdialog' && c.getAttribute('aria-labelledby') && W.document.getElementById(c.getAttribute('aria-labelledby')), 'la capa sin su papel o su título');
+      (W.document.activeElement || c).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await hasta(() => !q('#mesa .nubelock') && F.E.pide == null, 4000, 'que Esc la cancele');
+      ok(M._in.mira && M._in.bajaAqui(), 'dejó de mirar');
+      // una ventana que no abrió la nube (sin el cerrojo): su «Mirando…» no es la puerta (el panel diría «Apagada»)
+      M.nube._soltar();
+      M._in.soloMira.poner(true, { quien: VF_OTRO_N });
+      ok(!q('#mesa .vv-est .vv-txt[data-nube]'), 'la puerta sin la nube abierta');
     } finally { await vfFin(); }
   });
   // ---- /varias-ventanas · lote 5 ----

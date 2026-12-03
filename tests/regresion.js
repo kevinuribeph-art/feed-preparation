@@ -38057,6 +38057,49 @@
   });
   // ---- /varias-ventanas · lote 5 ----
 
+  // ---- mesa-70 · lote 1 ----
+  const gaHueco = (side, el) => side.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;   // what is left empty under it
+  const gaParte = () => { const t = q('.main .side > .tray'), c = q('.main .side > .cal'); return altoDe(c) / (altoDe(c) + altoDe(t)); };   // the calendar's share
+  async function gaColumna(rep, fn) {               // as columna(), with the separator where the test puts it; leaves everything as it was
+    const antes = LS_COL.map(k => W.localStorage.getItem(k));
+    try {
+      W.localStorage.setItem('mesa-cal-plegado', '0'); W.localStorage.removeItem('mesa-bandeja-plegada'); W.localStorage.setItem('mesa-columna-reparto', String(rep));
+      await tablero([pub(1), pub(2)]);
+      ok(!W.matchMedia('(max-width:720px)').matches, 'la mesa de prueba es estrecha');
+      await hasta(() => { const c = q('.main .side > .cal'); return c && !c.hidden && c.querySelector('.cgrid'); }, 3000, 'el calendario');
+      await espera(60);
+      await fn();
+    } finally {
+      const c = q('.clientToggle'); if (c && c.checked) { c.checked = false; c.dispatchEvent(new W.Event('change', { bubbles: true })); }
+      LS_COL.forEach((k, i) => { if (antes[i] == null) W.localStorage.removeItem(k); else W.localStorage.setItem(k, antes[i]); });
+      M._in.render();
+    }
+  }
+  prueba('GA1', 'Con uno de los dos plegado, el otro llega al fondo de la columna esté donde esté el separador (al 30 % y al 70 %), también en «Vista cliente» (la bandeja oculta); al abrirlo vuelve el reparto que tenía (D-571; completa D-148 y D-516)', async () => {
+    for (const rep of [0.3, 0.7]) {
+      await gaColumna(rep, async () => {
+        const p0 = gaParte(); ok(Math.abs(p0 - rep) < 0.08, `el separador no está al ${rep * 100} %: ${p0.toFixed(2)}`);
+        q('.main .side > .tray .trayhead > .tfold').click(); await espera(750);
+        ok(q('.main .side > .tray.fold'), `${rep}: la bandeja no se plegó`);
+        let h = gaHueco(q('.main .side'), q('.main .side > .cal')); ok(h < 2, `${rep}: con la bandeja plegada quedan ${Math.round(h)} px vacíos bajo el calendario`);
+        const sem = jaFilas(q('.main .side > .cal .cgrid')).slice(1, -1); ok(sem.every(x => x > 58), `${rep}: las semanas se quedan en su mínimo: ${sem.join(' ')}`);
+        q('.main .side > .tray .trayhead > .tfold').click(); await espera(750);
+        igual(W.localStorage.getItem('mesa-columna-reparto'), String(rep), `${rep}: el reparto guardado cambió al plegar la bandeja`);
+        ok(Math.abs(gaParte() - p0) < 0.02, `${rep}: al abrir la bandeja no vuelve el reparto: ${gaParte().toFixed(2)} (era ${p0.toFixed(2)})`);
+        q('.main .side > .cal [data-cal="fold"]').click(); await espera(750);
+        ok(q('.main .side > .cal.fold'), `${rep}: el calendario no se plegó`);
+        h = gaHueco(q('.main .side'), q('.main .side > .cal')); ok(h < 2, `${rep}: con el calendario plegado quedan ${Math.round(h)} px vacíos bajo la bandeja y su barra`);   // the folded calendar's bar goes under the tray
+        ok(Math.abs(q('.main .side > .tray').getBoundingClientRect().bottom - q('.main .side > .cal').getBoundingClientRect().top) < 2, `${rep}: la bandeja no llega a la barra del calendario`);
+        q('.main .side > .cal [data-cal="fold"]').click(); await espera(750);
+        ok(Math.abs(gaParte() - p0) < 0.02, `${rep}: al abrir el calendario no vuelve el reparto: ${gaParte().toFixed(2)} (era ${p0.toFixed(2)})`);
+        const t = q('.clientToggle'); t.checked = true; t.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(400);
+        const cal = q('.main .side > .cal'); ok(cal && visto(cal), `${rep}: sin calendario en «Vista cliente»`);
+        h = gaHueco(q('.main .side'), cal); ok(h < 2, `${rep}: en «Vista cliente» quedan ${Math.round(h)} px vacíos bajo el calendario`);
+      });
+    }
+  });
+  // ---- /mesa-70 · lote 1 ----
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

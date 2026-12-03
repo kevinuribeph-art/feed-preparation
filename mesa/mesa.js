@@ -4147,6 +4147,12 @@ ${TK_FUENTES}
 #mesa .tfold[hidden]{display:none}#mesa .tfold:hover{background:var(--bg-2)}#mesa .tfold svg{width:16px;height:16px;transition:transform var(--d-m) var(--ease-m)}#mesa .tray.fold .tfold svg{transform:rotate(-90deg)}
 #mesa .trayhead>b{user-select:none;-webkit-user-select:none}
 #mesa .side>.tray.fold{flex:none;overflow:hidden}
+/* the one left open takes the whole column, wherever the separator was (D-571): its share (--cal-g, --tray-g, D-148) is below 1 when
+   the separator is off the middle, and alone flexbox only gives it that fraction of the room. The share stays for when both are open */
+@media (min-width:721px){#mesa .side:has(>.tray.fold)>.cal:not(.fold){flex-grow:1}
+#mesa.client .side>.cal:not(.fold){flex-grow:1}
+#mesa .side:has(>.cal.fold)>.tray:not(.fold){flex-grow:1}
+#mesa .side:not(:has(>.cal:not([hidden])))>.tray:not(.fold){flex-grow:1}}
 #mesa .tray.fold .tfil,#mesa .tray.fold .tdl,#mesa .tray.fold .ttam,#mesa .tray.fold .trayhead>.btn,#mesa .tray.fold .cpnav,#mesa .tray.fold .tbody{display:none}
 #mesa .side>.tray.fold.tray-anim .tfil,#mesa .side>.tray.fold.tray-anim .trayhead>.btn{display:inline-flex}#mesa .side>.tray.fold.tray-anim .cpnav,#mesa .side>.tray.fold.tray-anim .tbody{display:block}
 #mesa .side>.tray.fold.tray-anim :is(.tfil,.trayhead>.btn,.cpnav,.tbody){animation:col-fuera var(--d-m) var(--ease-m) forwards}#mesa .side>.tray.tray-anim:not(.fold) :is(.tfil,.trayhead>.btn,.cpnav,.tbody){animation:col-dentro var(--d-m) var(--ease-m)}

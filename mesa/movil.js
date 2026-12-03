@@ -1794,7 +1794,8 @@
     h += `</div></div><div class="leyenda"><span><i class="f"></i>Foto</span><span><i class="c"></i>Carrusel</span><span><i class="r"></i>Reel</span><span><i class="co"></i>Collab</span><span><i class="h"></i>Historias</span></div>`;
     const l = deDia(sel);
     h += diaFila(v, sel) + (l.length ? `<div class="lista">${l.map(p => filaPost(v, p, ops)).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada ese día.</p>`);
-    return h;
+    if (NUEVA_D.de !== v.key) { nbVaciar('d'); NUEVA_D.de = v.key; }   // la barra de otro cliente no sigue escrita aquí
+    return h + nuevaHTML({ k: 'd', def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: sel, cliente: v.client });   // crear ese día, de ese cliente (D-582)
   }
   function histMes(v, m) {
     const l = v.historias.filter(h => h.fecha.dia && h.fecha.dia.slice(0, 7) === m).sort((a, b) => String(a.fecha.dia + a.fecha.hora).localeCompare(String(b.fecha.dia + b.fecha.hora)));

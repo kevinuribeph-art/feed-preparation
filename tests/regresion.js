@@ -38894,6 +38894,34 @@
     });
   });
 
+  prueba('GD6', 'El calendario del mes de un cliente crea en el día elegido (D-582): bajo su lista, una barra con Tarea · Sesión · Reunión (sin fecha ni cliente que elegir: los de ese día y ese cliente), su campana al tocarla; una tarea se crea con su día y su cliente; Sesión abre su hoja con su día y su cliente puestos; lo escrito no va a la barra de Tareas', async () => {
+    await gdEnCara(async (C, key) => {
+      await irMovil(`#mes/${key}/cal`, '#movil .cal');
+      clicCara('#movil [data-a="dia"][data-d="2026-11-12"]'); await hasta(() => gdNb('d') && gdNb('d').dataset.dia === '2026-11-12', 3000, 'la barra del día');
+      const nb = gdNb('d');
+      igual([nb.dataset.cli, !!nb.querySelector('[data-a="nfecha"],[data-a="ncliente"]')], [CLIENTE, false], 'su cliente, o con fecha o cliente que elegir');
+      ok(!gdVe('d') && nb.querySelector('.nueva-meta').hidden, 'los tipos o la campana se ven sin tocarla');
+      gdFoco('d'); igual(gdTipos('d'), ['tarea*', 'sesion', 'reunion'], 'sus tipos');
+      ok(!nb.querySelector('.nueva-meta').hidden && mvTxt(nb.querySelector('[data-a="naviso"]')) === 'Sin aviso', 'al tocarla no sale la campana');
+      ok(parseFloat(W.getComputedStyle(gdIn('d')).fontSize) >= 16 && [...nb.querySelectorAll('[data-ntipo]')].every(b => diana(b).h >= 43.5), 'el campo de menos de 16 px o un tipo de menos de 44');
+      gdEscribe('Tarea GD6', 'd'); gdIntro('d');
+      await hasta(async () => (await tareaDe('Tarea GD6')).length && /Guardado/.test(avisoCara()), 15000, 'la tarea del día');
+      const t = (await tareaDe('Tarea GD6'))[0]; igual([t.tipo, t.fecha, t.cliente], ['tarea', '2026-11-12', CLIENTE], 'la tarea del día');
+      igual(gdIn('d').value, '', 'la barra del día no se vació');
+      // una sesión: su hoja, con el día y el cliente puestos (sin fila de cliente)
+      sinAviso(); gdEscribe('Sesión GD6', 'd'); gdTipo('sesion', 'd'); await espera(30);
+      igual(gdIn('d').value, 'Sesión GD6', 'elegir el tipo perdió el texto');
+      gdIntro('d'); const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión del día');
+      igual([mvTxt(h.querySelector('.ex')), mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), !!h.querySelector('[data-ct-abre="cliente"]')], [NOMBRE, 'Jue 12 nov', false], 'la hoja con su día y su cliente');
+      h.querySelector('[data-ct-a="si"]').click(); await xfGuardado('crear la sesión del día');
+      const s = (await M._in.idbAll('tareas')).find(x => x.txt === 'Sesión GD6');
+      ok(s && s.tipo === 'sesion' && s.fecha === '2026-11-12' && (s.clientes || [s.cliente]).includes(CLIENTE), 'la sesión del día');
+      // lo escrito en el día no va a la barra de Tareas
+      gdEscribe('Solo del día', 'd');
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      igual(gdIn().value, '', 'lo escrito en el día salió en Tareas');
+    });
+  });
   // ---- /mesa-70 · lote 4 ----
 
 

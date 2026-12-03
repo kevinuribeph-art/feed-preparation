@@ -1,4 +1,4 @@
-// solomira.js · 1.3 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
+// solomira.js · 1.4 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
 // en producción nadie la enciende todavía (lo hará el lote 4, cuando una ventana pierda el turno o abra con la Mesa en
 // uso en otra); en las pruebas, MESA._test.soloMira(si, info).
 //  · el modo (D-541): MESA._in.soloMira.poner(si, info), .activo() y .alUsarAqui (la función de «Usar aquí»: aquí, vacía);
@@ -12,6 +12,7 @@
 // aviso desde fuera (los módulos, al ir a cambiar algo); un arrastre que empezó antes de mirar no se suelta en ningún sitio.
 // 1.3 (lote 5, D-565 a D-567): también cuando la Mesa está en otro aparato («en uso en Mac · Safari (a1b2)», y su aviso lo nombra);
 // con la nube, «Mirando…» abre el panel de la nube (su estado no se ve mientras dice que todo va bien); «Cancelar» de «no contesta», «ver».
+// 1.4 (Mesa 7.0, lote 1, D-572): «Ver» del aviso de la revisión, «ver»; fuera «revisar» (ya no hay botón).
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -500,7 +501,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.3',
+    version: '1.4',
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

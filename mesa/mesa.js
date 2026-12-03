@@ -4147,14 +4147,12 @@ ${TK_FUENTES}
 #mesa .trayhead>b{user-select:none;-webkit-user-select:none}
 #mesa .side>.tray.fold{flex:none;overflow:hidden}
 /* the one left open takes the whole column, wherever the separator was (D-571): its share (--cal-g, --tray-g, D-148) is below 1 when
-   the separator is off the middle, and alone flexbox only gives it that fraction of the room. The share stays for when both are open */
-@media (min-width:721px){#mesa .side:has(>.tray.fold)>.cal:not(.fold){flex-grow:1}
-#mesa.client .side>.cal:not(.fold){flex-grow:1}
-#mesa .side:has(>.cal.fold)>.tray:not(.fold){flex-grow:1}
-#mesa .side:not(:has(>.cal:not([hidden])))>.tray:not(.fold){flex-grow:1}
-#mesa .side:has(>.tray.tray-anim:not(.fold))>.cal:not(.fold),#mesa .side:has(>.cal.cal-anim:not(.fold))>.tray:not(.fold){flex-grow:1}}
-/* and while the one that opens grows (colAltura), the other one fills too: it follows the moving height and ends at its share, with no
-   jump at the start (revisión estética del lote 1) */
+   the separator is off the middle, and alone flexbox only gives it that fraction of the room. The share stays for when both are open.
+   Also while the other one opens (colAltura: tray-anim, cal-anim), so it follows the moving height and ends at its share with no jump;
+   and the tray alone while the calendar is hidden (not drawn yet, or calendario.js failed). Two :has() with a child: opening a month
+   costs the same with and without them (measured in the same page) */
+@media (min-width:721px){#mesa .side:has(>.tray:is(.fold,.tray-anim))>.cal:not(.fold),#mesa.client .side>.cal:not(.fold),
+#mesa .side:has(>.cal:is(.fold,.cal-anim,[hidden]))>.tray:not(.fold){flex-grow:1}}
 #mesa .tray.fold .tfil,#mesa .tray.fold .tdl,#mesa .tray.fold .ttam,#mesa .tray.fold .trayhead>.btn,#mesa .tray.fold .cpnav,#mesa .tray.fold .tbody{display:none}
 #mesa .side>.tray.fold.tray-anim .tfil,#mesa .side>.tray.fold.tray-anim .trayhead>.btn{display:inline-flex}#mesa .side>.tray.fold.tray-anim .cpnav,#mesa .side>.tray.fold.tray-anim .tbody{display:block}
 #mesa .side>.tray.fold.tray-anim :is(.tfil,.trayhead>.btn,.cpnav,.tbody){animation:col-fuera var(--d-m) var(--ease-m) forwards}#mesa .side>.tray.tray-anim:not(.fold) :is(.tfil,.trayhead>.btn,.cpnav,.tbody){animation:col-dentro var(--d-m) var(--ease-m)}
@@ -6089,9 +6087,9 @@ ${TK_FUENTES}
   function colAltura(el, h0, cls) {    // its height, from h0 to as it is drawn now
     const h1 = el.getBoundingClientRect().height; if (Math.abs(h1 - h0) < 1) return;
     let t = 0;
-    const fin = () => { clearTimeout(t); el.removeEventListener('transitionend', alFin); el._plFin = null; el.classList.remove(cls); ['height', 'flex', 'overflow', 'transition'].forEach(k => { el.style[k] = ''; }); };
+    const fin = () => { clearTimeout(t); el.removeEventListener('transitionend', alFin); el._plFin = null; el.classList.remove(cls); ['height', 'flex', 'overflow', 'transition', 'minHeight'].forEach(k => { el.style[k] = ''; }); };
     const alFin = e => { if (e.target === el && e.propertyName === 'height') fin(); };
-    el.classList.add(cls); el.style.transition = 'none'; el.style.flex = '0 0 auto'; el.style.overflow = 'hidden'; el.style.height = h0 + 'px';
+    el.classList.add(cls); el.style.transition = 'none'; el.style.flex = '0 0 auto'; el.style.overflow = 'hidden'; el.style.minHeight = '0px'; el.style.height = h0 + 'px';   // from where it is, under its minimum too (D-148): no jump on the first frame (D-571, revisiones del lote 1)
     void el.offsetHeight;
     el.style.transition = 'height var(--d-m) var(--ease-m)'; el.style.height = h1 + 'px';
     el.addEventListener('transitionend', alFin); t = setTimeout(fin, 700); el._plFin = fin;

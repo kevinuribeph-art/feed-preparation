@@ -1,10 +1,11 @@
 // Revisión — Mesa de trabajo · v1.1
 // The review lists, by post and slide, what to look at in the open board before uploading or scheduling it; a click opens
 // that point (the editor on its slide, or the post's view). Since D-572 (Mesa 7.0) there is no button «Revisar» in the
-// board's bar: the review is asked by the skills (M.revisar()) and runs by itself (mesa.js
+// board's bar: the review is asked by the skills (M.revisar(); its list, M.revisar.ver()) and runs by itself (mesa.js
 // calls auto) when the skill uploads to Notion («sube», M.startUpload) or schedules with Zernio («programa»,
 // M.startZernio), on the posts sent, and after «⇅ Exportar» (with the empty holes of the other boards, D-037). Only an
-// empty photo hole stops a post (the mesa refuses it itself, D-035); the rest only warns (D-040):
+// empty photo hole stops a post (the mesa refuses it itself, D-035); the rest only warns (D-040). With the editor, a post or a
+// window open, its notice brings «Ver» (verLuego, D-572):
 //   hueco      an empty photo hole in what is published
 //   numeración a numbered text (D-038), or one written by hand like «02 / 11», that is not its slide's place and total
 //   resolución a photo with fewer than 1080 px across the slide's width (its reframe, or as drawn in the slide)
@@ -131,6 +132,7 @@
     return cuenta(res) + '.' + (res.bloquean ? ' Lo que bloquea no se sube ni se programa; los avisos, sí.' : ' Los avisos no impiden subir ni programar.');   // no «Pulsa uno para abrirlo»: they are buttons (D-156)
   }
   function ver(res, motivo, o = {}) {
+    PEND = null;                               // what the notices had to show is seen now
     const X = I(), B = X.S, esc = X.esc;
     const grupos = [];
     for (const p of res.puntos) { const g = grupos[grupos.length - 1], id = p.historiaId || p.slotId; if (g && g.id === id) g.ps.push(p); else grupos.push({ id, post: p.post, ps: [p] }); }
@@ -181,7 +183,7 @@
         if (!X.S || X.S.key !== key || r2.key !== key) return res;
         X.toast(`${TITULO[motivo]}: ${cuenta(r2)}.`, { ms: 9000, action: 'Ver', ver: true, onAction: () => verLuego(motivo, todos, key) }); return res;
       }
-      PEND = null; ver(res, motivo, { msg: o.msg, otros });
+      ver(res, motivo, { msg: o.msg, otros });
       return res;
     } catch (e) {                              // the export's notice is never lost (D-037): mesa.js shows it as before
       console.warn('revisión:', e);
@@ -201,6 +203,7 @@
     const d = X.root().querySelector('.detail'); if (!d || d.hidden || d.dataset.dlg === 'revisar') return '';
     return d.dataset.slot || d.dataset.prev || d.dataset.file || MIRA.includes(d.dataset.dlg) ? 'mira' : 'ventana';
   }
+  const firma = d => !d || d.hidden ? '' : [d.dataset.slot, d.dataset.prev, d.dataset.file, d.dataset.dlg].join('|');
   function verLuego(motivo, ids, key) {
     clearInterval(LUEGO); LUEGO = 0;
     const X0 = I(); if (!X0) return;
@@ -208,18 +211,22 @@
       const X = I(); if (!X) return;
       if (!X.S || X.S.key !== key) { X.toast('Esa revisión era de otro mes.'); return; }
       if (X.root().classList.contains('client')) return;   // «Vista cliente»: nothing of this in front of the client
-      if (estorba(X) === 'mira') X.closeDetail();
       const res = await revisar(ids ? { slots: ids } : {});
-      if (!X.S || X.S.key !== key || res.key !== key || X.root().classList.contains('client') || estorba(X)) return;   // something opened meanwhile: never over it
-      if (!res.puntos.length) { X.toast('Todo en orden: nada que revisar.', { key: 'revisar' }); return; }
-      PEND = null; ver(res, motivo);
+      if (!X.S || X.S.key !== key || res.key !== key || X.root().classList.contains('client')) return;
+      if (!res.puntos.length) { X.toast('Todo en orden: nada que revisar.', { key: 'revisar' }); return; }   // nothing closed for nothing
+      const e = estorba(X);
+      if (e === 'editor' || e === 'ventana') { verLuego(motivo, ids, key); return; }   // opened meanwhile: wait for it too
+      if (e === 'mira') X.closeDetail();
+      ver(res, motivo);
     };
     const e0 = estorba(X0);
     if (e0 !== 'editor' && e0 !== 'ventana') { ya(); return; }
     X0.toast(e0 === 'editor' ? 'La lista sale al cerrar el editor.' : 'La lista sale al cerrar esta ventana.', { key: 'revisar' });
+    const bajo = firma(X0.root().querySelector('.detail'));   // what was open under the editor (a post): the list takes its place
     LUEGO = setInterval(() => {
       const X = I(); if (!X || !X.S || X.S.key !== key) { clearInterval(LUEGO); LUEGO = 0; return; }   // another month by then: dropped
-      const e = estorba(X); if (e === 'editor' || e === 'ventana') return;
+      const e = estorba(X);
+      if (e === 'editor' || e === 'ventana' || (e === 'mira' && firma(X.root().querySelector('.detail')) !== bajo)) return;   // a post opened since then: never closed under the person
       clearInterval(LUEGO); LUEGO = 0; ya();
     }, 300);
   }

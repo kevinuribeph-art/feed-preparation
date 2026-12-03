@@ -38099,19 +38099,22 @@
       });
     }
   });
-  prueba('GA6', 'Al abrir la bandeja con el separador al 30 % o el calendario al 70 %, el otro sigue llenando la columna desde el primer fotograma hasta el último, y al acabar nada salta (D-571, revisiones del lote 1)', async () => {
+  prueba('GA6', 'Al abrir la bandeja con el separador al 30 % o el calendario al 70 %, el que se abre crece desde donde estaba (también bajo su mínimo, D-148), el otro sigue llenando la columna en cada fotograma y al acabar nada salta (D-571, revisiones del lote 1)', async () => {
     const side = () => q('.main .side'), tr = () => q('.main .side > .tray'), ca = () => q('.main .side > .cal');
-    const mide = t => ({ t, fondo: side().getBoundingClientRect().bottom - ca().getBoundingClientRect().bottom, borde: tr().getBoundingClientRect().bottom });
+    const mide = t => ({ t, fondo: side().getBoundingClientRect().bottom - ca().getBoundingClientRect().bottom, borde: tr().getBoundingClientRect().bottom, anim: !!q('.main .side > .tray-anim, .main .side > .cal-anim') });
     const muestras = async ms => { const l = [], t0 = W.performance.now(); while (W.performance.now() - t0 < ms) { await new Promise(r => W.requestAnimationFrame(r)); l.push(mide(W.performance.now() - t0)); } return l; };
     for (const [rep, cual] of [[0.3, 'tray'], [0.7, 'cal']]) {
       await gaColumna(rep, async () => {
         const boton = () => cual === 'tray' ? q('.main .side > .tray .trayhead > .tfold') : q('.main .side > .cal [data-cal="fold"]');
         boton().click(); await espera(750); ok(q(`.main .side > .${cual}.fold`), `${rep}: no se plegó`);
+        const b0 = tr().getBoundingClientRect().bottom;
         boton().click();
-        const l = [mide(0), ...await muestras(800)];   // (the tray's minimum height comes in at once when it opens, at any position: from before, not measured here)
+        const l = [mide(0), ...await muestras(900)];
         ok(!q(`.main .side > .${cual}.fold`), `${rep}: no se abrió`);
         const mal = l.findIndex(x => Math.abs(x.fondo) > 2); ok(mal < 0, `${rep}: al abrir queda ${mal < 0 ? 0 : Math.round(l[mal].fondo)} px vacío bajo el calendario en el fotograma ${mal}`);
-        const fin = l.filter(x => x.t > 520), b = fin.map(x => x.borde); ok(fin.length > 2 && Math.max(...b) - Math.min(...b) < 2, `${rep}: al acabar la animación el borde entre los dos salta: ${b.map(Math.round).join(' ')}`);
+        ok(Math.abs(l[0].borde - b0) < 12, `${rep}: en el primer fotograma el borde entre los dos salta ${Math.round(l[0].borde - b0)} px (el que se abre, de golpe a su mínimo)`);   // (12: the separator that appears)
+        const k = l.findIndex((x, i) => i && l[i - 1].anim && !x.anim); ok(k > 0, `${rep}: la animación no acabó en 900 ms`);
+        ok(Math.abs(l[k].borde - l[k - 1].borde) < 2, `${rep}: al acabar la animación el borde entre los dos salta ${Math.round(l[k].borde - l[k - 1].borde)} px`);
         ok(Math.abs(gaParte() - rep) < 0.08, `${rep}: al acabar no vuelve el reparto: ${gaParte().toFixed(2)}`);
       });
     }
@@ -38189,6 +38192,7 @@
       n.dispatchEvent(new W.Event('change', { bubbles: true }));
       igual(n.getAttribute('aria-valuenow'), '12', 'su aria-valuenow no sigue al número');
       ok(cu() && cu() !== cu0, `la línea de «cuándo» no sigue al número: ${cu0} → ${cu()}`);   // (B2)
+      n.value = '012'; n.dispatchEvent(new W.Event('change', { bubbles: true })); igual(n.value, '12', '«012» no se queda como lo que guarda');
       n.value = ''; n.dispatchEvent(new W.Event('change', { bubbles: true })); igual(n.value, '12', 'vacío, no vuelve a lo que tiene');   // as the Mesa's fields (M1)
       n.value = '0'; n.dispatchEvent(new W.Event('change', { bubbles: true })); igual(n.value, '12', 'con 0, no vuelve a lo que tiene');
       n.readOnly = true; flecha('ArrowUp'); igual(n.value, '12', 'en solo lectura (una ventana que mira) ↑ sube'); n.readOnly = false;   // (B4)
@@ -38239,6 +38243,35 @@
       M._in.closeDetail(); await vistaCliente(true);
       ok(!qa('.toast').some(x => x.querySelector('button[data-toast="ver"]')), 'el aviso de la revisión sigue delante del cliente');
     } finally { await vistaCliente(false); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA9', '«Ver» esperando al editor: si al cerrarlo se abre otra publicación, no la cierra bajo la persona; la lista sale al cerrarla (revisiones del lote 1, D-572)', async () => {
+    try {
+      await gaHuecoVacio();
+      await abrirEditor('r1');
+      M.revisar.auto('programa', ['r1']);
+      (await gaAviso()).querySelector('button').click(); await espera(100);
+      M.libre.cerrar(); M._in.openDetail('r2');   // in the same moment, before the next look (300 ms)
+      await espera(900);
+      ok(q('.detail:not([hidden])[data-slot="r2"]') && !q('.detail[data-dlg="revisar"]'), 'cerró la publicación recién abierta o puso la lista encima');
+      M._in.closeDetail();
+      const d = await hasta(() => q('.detail:not([hidden])[data-dlg="revisar"]'), 4000, 'la lista al cerrarla');
+      ok(d.querySelector('[data-act="rv-ir"][data-slot="r1"]'), 'la lista no es la de r1');
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); M.revisar._reset(); }
+  });
+  prueba('GA10', '«Ver» cuando ya no queda nada que revisar: dice «Todo en orden» y no cierra la publicación abierta (revisiones del lote 1, D-572)', async () => {
+    try {
+      await gaHuecoVacio();
+      M.revisar.auto('programa', ['r1']);
+      const b = (await gaAviso()).querySelector('button');   // its «Ver», kept: the editor takes the notices away
+      await abrirEditor('r1');
+      const i = ed().sl.findIndex((x, k) => { const c = compDe(k); return c && (c.els || []).some(e => e.id === 'hx'); }); ok(i >= 0, 'sin la diapositiva del hueco');
+      accion('sl-del', { i }); if (ed().ask) ed().ask.querySelector('[data-ask="borrar"]').click();
+      await aplicarEditor();
+      ok(q('.detail:not([hidden])[data-slot="r1"]'), 'tras «Aplicar» no quedó abierta la publicación');
+      b.click();
+      await hasta(() => qa('.toast').some(t => /^Todo en orden: nada que revisar\./.test(t.textContent)), 4000, '«Todo en orden»');
+      ok(q('.detail:not([hidden])[data-slot="r1"]'), '«Ver» cerró la publicación para nada');
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); M.revisar._reset(); }
   });
   // ---- /mesa-70 · lote 1 ----
 

@@ -126,7 +126,7 @@
   }
   function cambio(e) {
     const g = G, k = e.target.dataset && e.target.dataset.avPz; if (!g || !k || !g.pz) return;
-    if (k === 'n') { const n = Math.round(+e.target.value); if (n >= 1 && n <= 999) g.pz = { ...g.pz, n }; else e.target.value = String(g.pz.n);   // empty or out of range: back to what it has, as the Mesa's fields
+    if (k === 'n') { const n = Math.round(+e.target.value); if (n >= 1 && n <= 999) g.pz = { ...g.pz, n }; e.target.value = String(g.pz.n);   // as kept («007» is 7); empty or out of range: back to what it has, as the Mesa's fields
       e.target.setAttribute('aria-valuenow', String(g.pz.n)); cuandoPz(g); }
     else if (k === 'u') { g.pz = { ...g.pz, u: e.target.value }; if (g.pz.u === 'm' || g.pz.u === 'h') delete g.pz.h; else if (!g.pz.h) g.pz.h = '18:00'; dibujar(); }
     else if (k === 'h') { if (/^\d\d:\d\d$/.test(e.target.value)) g.pz = { ...g.pz, h: e.target.value }; else { const pz = { ...g.pz }; delete pz.h; g.pz = pz; } cuandoPz(g); }

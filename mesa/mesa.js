@@ -253,8 +253,10 @@
   async function miraSalir() {
     while (mira && MV.n) await new Promise(r => MV.w.push(r));
     if (mira) miraDejar();               // sync: nothing runs between the last opening and this
-    return claim();
+    await claim();
+    vvTK();                              // the page's tasks as the other window left them (lot 4, review 2)
   }
+  async function vvTK() { const P = M.personal && M.personal._p; if (!locked && P && P.cargarTK && !(M.personal.abierta && M.personal.abierta())) await P.cargarTK().catch(() => null); }
   // ---- /varias ventanas · lote 3 ----
   // ---- varias ventanas · lote 4 (D-558 a D-562) ----
   // Several windows of one browser (nivel 1): one works (it holds the tab's lock); the others look («mira», lot 3) with the face of
@@ -331,23 +333,31 @@
   async function vvPerder() {
     const pd = VV.pd; VV.pd = null;
     locking = true;                      // a claim of this window from now waits for this to end (vvTras)
+    // the other window waits 4 s for the lock before taking it: everything here ends in 3.5 s, by the clock (review 2)
+    const t0 = Date.now(), queda = () => 3500 - (Date.now() - t0);
     let ed = false, cubierta = false;
     try {
       vvSoltarCampo(pd);                 // what is being typed goes in, as with a click outside, and a drag in flight is cancelled
       await new Promise(r => setTimeout(r, 30));   // its blur and change (and their timeouts) run while the turn is still here
       ed = vvCerrar();
       if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }   // the designer's edit in flight
-      { const P = M.personal && M.personal._p; if (P && P.quitarYa) await Promise.race([P.quitarYa().catch(() => null), new Promise(r => setTimeout(r, 2500))]); }   // a session eliminated goes from its web now, while this window can (D-460)
+      // what is on its way («Aplicar» of the editor or the designer, an import, an opening, the boot) ends and saves as always, with the
+      // lock still here and locked still false (review 2): 2 s at most
+      while (vvOcupada() && Date.now() - t0 < 2000) await new Promise(r => setTimeout(r, 25));
+      if (M.libre && M.libre.abierto && M.libre.abierto()) { ed = ed || edPendiente(); try { M.libre.cerrar(); } catch (e) { /* */ } }   // still open after its «Aplicar»
+      if (M.diseno && M.diseno.abierto && M.diseno.abierto()) { try { M.diseno.volcar(); M.diseno.cerrar(); } catch (e) { /* */ } }
+      // what waited for its time to go to the client's web goes now: a session eliminated (D-460), an eye changed (D-420)
+      { const P = M.personal && M.personal._p, ps = [];
+        if (P && P.quitarYa) ps.push(P.quitarYa().catch(() => null));
+        if (M.web && M.web.ojoYa) ps.push(M.web.ojoYa().catch(() => null));
+        if (ps.length) await Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, Math.max(0, Math.min(800, queda() - 1200))))]); }
       // a tab that took the lock after waiting for this one in vain may have saved since: never write over it
       const B = S, fresh = B && await idbGet('boards', B.key).catch(() => null);
       if (!(fresh && fresh.savedAt && B.savedAt && fresh.savedAt > B.savedAt)) { try { await flushNow(); } catch (e) { /* */ } }
       { const q = fueraQ; await q.catch(() => null); }   // a copy of another month still being written ends with the turn
       await new Promise(r => setTimeout(r, 0));          // what closing set going (a card's text, a campaign's) reaches its transaction
       locked = true;                     // from here nothing of this window saves (save, flushNow and the cleanups look at it)
-      // what is on its way ends while the turn is still here, 3 s at most: the other window waits 4 s for the lock before taking it
-      for (let i = 0; vvOcupada() && i < 120; i++) await new Promise(r => setTimeout(r, 25));
-      if (M.libre && M.libre.abierto && M.libre.abierto()) { ed = ed || edPendiente(); try { M.libre.cerrar(); } catch (e) { /* */ } }   // still open after its «Aplicar»
-      for (let i = 0; TXV > 0 && i < 50; i++) await new Promise(r => setTimeout(r, 20));
+      while (TXV > 0 && queda() > 0) await new Promise(r => setTimeout(r, 20));   // a transaction on its way ends with the turn
     } finally {
       cubierta = !!(NUBE.pausa || (root && root.querySelector('.lock:not(.vv-preg)')));   // a newer Mesa or the cloud's pause came meanwhile: its cover stays
       locked = true; if (!cubierta) mira = true; memSoltar();   // looking from before the lock goes: the belt of txCon stops what still comes (D-554)
@@ -356,7 +366,7 @@
     try {
       if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, fija: true, key: 'vv-ed' });
       if (!mira) return;
-      if (switching || activando) { if (VV.tras.length) return; mira = false; tapaTurno(); return; }   // an opening that never ends: the cover of before (never seen); with this window's own claim waiting, it takes the turn back (vvTras)
+      // an opening still in flight goes on looking (its next opening asks nothing, M.boot, review 2); its writes, stopped by the belt
       histOlvidar(); ppOlvidar();
       vvEncender('otra ventana');
     } finally { locking = false; VV.fin.splice(0).forEach(r => r()); vvTras(); }
@@ -404,8 +414,9 @@
       const v = vvVista();
       await claim();                           // from «mira»: its openings end, memory and ⌘Z go, and the lock (the other saves, lets go and looks)
       if (NUBE.activa && !locked) await nubeAbrir();   // whose is the cloud (D-254): another device's → its pause, as today
+      if (locking) await new Promise(r => VV.fin.push(r));   // lost again at once (another window asked): once it is looking (review 2)
       if (locked) { if (mira && !S) await vvVolver(v, true); return; }   // the cloud's pause or a newer Mesa: their cover; another window asked at once: looking, where it was
-      { const P = M.personal && M.personal._p; if (P && P.cargarTK && !v.pp) await P.cargarTK().catch(() => null); }   // the page's tasks as the other window left them (the page, open, reads them itself)
+   // the page's tasks as the other window left them (the page, open, reads them itself)
       if (!NUBE.activa) { cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); avLeer(true).then(() => avAvisar(false)); estLeer().then(() => estAvisar(false)); }   // nubeAbrir reads them
       await vvVolver(v);
     } catch (e) { toast('No se pudo usar la Mesa aquí: ' + String((e && e.message) || e)); }
@@ -7432,7 +7443,7 @@ ${TK_FUENTES}
     else if (act === 'prevtotray') toast(PREV_FOTO, { key: 'mover-publicada' });   // off: all published (D-370)
     else if (act === 'prevrestore') { prevRestore(a.dataset.id); openPast(a.dataset.id); }
     else if (act === 'recargar') location.reload();
-    else if (act === 'takeover') { const k = S && S.key; S = null; PB = null; memSoltar(); histOlvidar(); await claim(); cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); avLeer(true).then(() => avAvisar(false)); estLeer().then(() => estAvisar(false)); if (k && (await idbGet('boards', k))) await M.open(k); else await M.boot(); }
+    else if (act === 'takeover') { const k = S && S.key; S = null; PB = null; memSoltar(); histOlvidar(); await claim(); vvTK(); cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); avLeer(true).then(() => avAvisar(false)); estLeer().then(() => estAvisar(false)); if (k && (await idbGet('boards', k))) await M.open(k); else await M.boot(); }
     else if (act === 'delclient') {
       if (a.dataset.mira === '1') return;   // still finding out what goes with it: a second click waits (cold review)
       if (a.dataset.confirm !== '1') {   // its tray goes with it (D-072): the button says how much
@@ -10198,12 +10209,13 @@ ${TK_FUENTES}
     }
     await loadClients();
     const last = lsGet('mesa-last');
-    if (last && (await idbGet('boards', last))) return M.open(last, ui);
+    const uiB = () => (ui || (!MOVIL && mira ? { [UI]: 1 } : undefined));   // the turn lost meanwhile (lot 4, review 2): it opens looking
+    if (last && (await idbGet('boards', last))) return M.open(last, uiB());
     const lc = lsGet('mesa-lastClient');
-    if (lc && CL.find(c => c.id === lc)) return M.openClient(lc, ui);
-    if (CL.length) return M.openClient(CL[0].id, ui);
+    if (lc && CL.find(c => c.id === lc)) return M.openClient(lc, uiB());
+    if (CL.length) return M.openClient(CL[0].id, uiB());
     const all = (await idbAll('boards')) || [];
-    if (all.length) return M.open([...all].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0].key, ui);
+    if (all.length) return M.open([...all].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0].key, uiB());
     if (!shellReady()) buildShell();
     curClient = null; S = null; render();
     return M.status();

@@ -37655,7 +37655,8 @@
     await M.open(K1); await hasta(() => M.board() && M.board().key === K1 && celda('r1'), 4000, 'el tablero'); await M.flush();
     try {
       const c0 = M._test.cinturon().n;
-      const p = M._in.ir.openClient(CLIENTE2), pe = M._test.vv.perder();
+      const p = M._in.ir.openClient(CLIENTE2); ok(M._in.switching(), 'la apertura no está en marcha al soltar el turno');
+      const pe = M._test.vv.perder();
       await pe; ok(M._in.mira, 'no mira');
       const n = await vcEscrituras(async () => { await p.catch(() => null); await hasta(() => !M._in.switching(), 4000, 'la apertura'); await espera(300); });
       vcNada(n, 'tras soltar el turno');
@@ -37666,13 +37667,15 @@
   prueba('VE16', '«Usar aquí» con la página personal cerrada vuelve a leer las tareas: una tarea que la otra ventana guardó mientras esta miraba está al coger el turno (revisión en frío)', async () => {
     await tablero([pub(1)]); await sinTareas(); await M.flush();
     try {
-      await M.personal._p.cargarTK();
+      const t0 = await M.personal.tarea({ txt: 'Tarea VE16' }); await M.personal._p.cargarTK();
       await vvOtra('ve16-otra');
       const t = new Date().toISOString(), id = 'tk-ve16';
       await vbPon('tareas', id, { id, tipo: 'tarea', txt: 'Tarea VE16 de la otra ventana', creada: t, at: t });
+      const r0 = await M._in.idbGet('tareas', t0.id); await vbPon('tareas', t0.id, { ...r0, txt: 'Tarea VE16 cambiada allí', at: t });
       await M._test.vv.usar();
       ok(!M._in.mira && !M.status().locked, 'sigue mirando');
       ok(M.personal._p.TK.has(id), 'no leyó la tarea que guardó la otra ventana');
+      igual(M.personal._p.TK.get(t0.id) && M.personal._p.TK.get(t0.id).txt, 'Tarea VE16 cambiada allí', 'no leyó la tarea que cambió la otra ventana');
     } finally { await veFin(); await sinTareas(); }
   });
 
@@ -37680,8 +37683,13 @@
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
     try {
       await epListo();
-      const { e } = await epCliente('ve17esp', 'Esporádico VE17', { sinCobro: true });
+      const { e } = await epCliente('ve17esp', 'Esporádico VE17');
       await epAbre(e.id);
+      const im = await hasta(() => q(`.pp-ep-cob [data-id="${e.id}c1"] [data-co="imp"]`) || q('.pp-ep-cob [data-co="imp"]'), 3000, 'el importe de su cobro');
+      im.focus(); im.select(); D.execCommand('insertText', false, '800'); igual(im.value, '800', 'no se escribió el importe');   // como al teclear: «change» llega al salir del campo
+      await vvOtra('ve17-imp'); await espera(300);
+      igual(((await M._in.idbGet('cobros', e.id + 'c1')) || {}).base, 800, 'el importe a medio escribir no se guardó al salir del campo');
+      await vvUsar(); await epAbre(e.id);
       ppRaton(q('.pp-ep-nom'), 'click', 1); await hasta(() => q('.pp-ep-nom') && q('.pp-ep-nom').isContentEditable, 2000, 'que se escriba');
       const n = q('.pp-ep-nom'); n.textContent = 'Esporádico VE17 nuevo'; n.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
       await vvOtra('ve17-otra'); await espera(200);
@@ -37723,6 +37731,33 @@
       ok(van.length === 1 && van[0][1] === false, 'salió ya mirando: ' + json(van));
       ok(!/Lo verá VE19/.test(toasts()) && !/Sesión eliminada/.test(toasts()), 'un aviso con «Deshacer» sigue: ' + toasts());
     } finally { M.cfg.quitarMs = q0; M.web.quitarSesion = f0; await veFin(); await sinTareas(); }
+  });
+
+  prueba('VE20', 'Una skill que abre (MESA.open) desde una ventana que mira, con la página personal cerrada, vuelve a leer las tareas que la otra ventana cambió (revisión en frío, segunda ronda)', async () => {
+    const k = (await tablero([pub(1)])).key; await sinTareas(); await M.flush();
+    try {
+      const t0 = await M.personal.tarea({ txt: 'Tarea VE20' }); await M.personal._p.cargarTK();
+      await vvOtra('ve20-otra');
+      const r0 = await M._in.idbGet('tareas', t0.id); await vbPon('tareas', t0.id, { ...r0, txt: 'Tarea VE20 cambiada allí', at: new Date().toISOString() });
+      await M.open(k);
+      ok(!M._in.mira && !M.status().locked, 'sigue mirando');
+      await hasta(() => M.personal._p.TK.get(t0.id) && M.personal._p.TK.get(t0.id).txt === 'Tarea VE20 cambiada allí', 3000, 'que lea la tarea que cambió la otra ventana');
+    } finally { await veFin(); await sinTareas(); }
+  });
+
+  prueba('VE21', 'Un «Aplicar» del editor a medias al perder el turno acaba y se guarda antes de soltarlo, sin el aviso de cambios perdidos (revisión en frío, segunda ronda)', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await poner('r1', [await foto('ve21.jpg')]); await M.flush();
+    try {
+      const f0 = slot('r1').photos[0];
+      await abrirEditor('r1'); accion('add-txt'); await espera(80);
+      accion('aplicar'); ok(M.libre.aplicando(), '«Aplicar» no está en marcha');
+      await M._test.vv.perder();
+      ok(M._in.mira, 'no mira');
+      const rec = await M._in.idbGet('boards', k), r1 = rec && rec.slots.find(x => x.id === 'r1');
+      ok(r1 && r1.photos && r1.photos[0] && r1.photos[0] !== f0, 'lo aplicado no se guardó: ' + json(r1 && r1.photos));
+      ok(!M.libre.abierto(), 'el editor sigue abierto mirando');
+      ok(!q('.toasts .toast[data-msg="vv-ed"]'), 'dice que el editor tenía cambios sin aplicar');
+    } finally { await veFin(); }
   });
   // ---- /varias-ventanas · lote 4 ----
 

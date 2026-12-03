@@ -1,4 +1,4 @@
-// solomira.js · 1.3 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
+// solomira.js · 1.4 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
 // en producción nadie la enciende todavía (lo hará el lote 4, cuando una ventana pierda el turno o abra con la Mesa en
 // uso en otra); en las pruebas, MESA._test.soloMira(si, info).
 //  · el modo (D-541): MESA._in.soloMira.poner(si, info), .activo() y .alUsarAqui (la función de «Usar aquí»: aquí, vacía);
@@ -12,6 +12,7 @@
 // aviso desde fuera (los módulos, al ir a cambiar algo); un arrastre que empezó antes de mirar no se suelta en ningún sitio.
 // 1.3 (lote 5, D-565 a D-567): también cuando la Mesa está en otro aparato («en uso en Mac · Safari (a1b2)», y su aviso lo nombra);
 // con la nube, «Mirando…» abre el panel de la nube (su estado no se ve mientras dice que todo va bien); «Cancelar» de «no contesta», «ver».
+// 1.4 (Mesa 7.0, lote 1, D-572): «Ver» del aviso de la revisión, «ver»; fuera «revisar» (ya no hay botón).
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -33,13 +34,14 @@
     ['.toast[data-msg="' + CLAVE + '"] button', 'ver'],
     ['.toast[data-fija] button', 'ver'],                             // «Cerrar» de un aviso que se queda (el del editor, D-559): solo lo quita
     ['.lock, .lock *', 'ver'],
+    ['.toast button[data-toast="ver"]', 'ver'],                     // «Ver» del aviso de la revisión (D-572): solo enseña la lista
     ['.toast button', 'cambiar'],                                  // «Deshacer» y parecidos: son de un cambio
     ['[data-act="rv-ir"][data-ed]', 'cambiar']                     // de «Revisar» al editor
   ];
   // Familias de atributos: sus valores «ver» y «cambiar» ('*' = todos). Un valor que no está en ninguna lista queda sin clasificar.
   var FAM = [
     ['data-act', {
-      ver: 'tdescargar tfold cp-entrar cp-pest cp-cerrar cp-cancelar tfil close ignav igedit prev next pick client revisar rv-ir tvnav prevtotray recargar takeover unlock-once',
+      ver: 'tdescargar tfold cp-entrar cp-pest cp-cerrar cp-cancelar tfil close ignav igedit prev next pick client rv-ir tvnav prevtotray recargar takeover unlock-once',
       cambiar: 'add del carpeta-borrar repe unpick left right cover caporig setcover fmt center newclient nc-atras editclient avpick avdel delfiller xfer-go editar perquitar aprobar reactivar addmode tvsel pickcover unlock-always prevlock prevhide prevrestore delclient cp-ir cp-todas cp-nueva cp-subir'
     }],
     ['data-pp', {
@@ -440,7 +442,7 @@
     + '#mesa .vv-est .vv-q{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:pre}'   // lo de detrás de «Mirando» cede antes que las pestañas
     + '#mesa .vv-est .vv-txt[data-nube]{cursor:pointer;border-radius:6px}#mesa .vv-est .vv-txt[data-nube]:hover{color:var(--ink)}'   // la puerta del panel de la nube (lote 5)
     + '#mesa.vv-mira .appbar .tabs{flex:1 1 auto}'   // mientras se mira, el estado encoge antes (flex-shrink 1000) y las pestañas solo cuando ya es «Mirando» y el botón
-    + '#mesa .vv-est .vv-usar{margin:0 4px 0 6px;border-color:var(--line);color:var(--ink);font-weight:600}'   // la forma de «Revisar» (.mchip.rvbtn), sin su clase
+    + '#mesa .vv-est .vv-usar{margin:0 4px 0 6px;border-color:var(--line);color:var(--ink);font-weight:600}'   // la forma que tenía «Revisar» (.mchip.rvbtn, quitado en D-572)
     + '#mesa.client .appbar .vv-est{display:none}'                                          // en «Vista cliente» no se ve, como el estado de la nube
     + '#mesa.vv-mira .appbar .nubest[data-k="ok"]{display:none}'                            // la nube solo calla cuando dice que todo va bien
     + '@media (max-width:760px){#mesa .vv-est .vv-txt{' + OCULTO + '}#mesa .vv-est{margin-left:2px;padding-left:6px}#mesa .vv-est .vv-usar{margin-left:2px}}';
@@ -499,7 +501,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.3',
+    version: '1.4',
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

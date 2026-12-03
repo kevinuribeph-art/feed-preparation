@@ -7,7 +7,7 @@
 (function informeBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.3';   // 1.3: the fourth figure, the followers with their rise in people, when the month has them (D-430). 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
+  const VERSION = '1.4';   // 1.4: «Por qué» and the month's payment in the month bar, with their globo (D-577 to D-579). 1.3: the fourth figure, the followers with their rise in people, when the month has them (D-430). 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
   const I = () => M._in, D = () => M._in.mes;
   if (M.informeUI && M.informeUI._off) { try { M.informeUI._off(); } catch (e) { /* */ } }
   const OFF = [];

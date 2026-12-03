@@ -502,7 +502,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.4',
+    version: '1.5',
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

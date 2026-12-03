@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 8;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482)
+  v_archivo constant integer := 9;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -93,6 +93,9 @@ create table if not exists mesa.turno (
 insert into mesa.turno (id) values (true) on conflict (id) do nothing;
 -- La última vez que quien la pide volvió a pedirla: una petición que nadie renueva es de alguien que se fue.
 alter table mesa.turno add column if not exists pide_ultima timestamptz;
+-- Si quien tiene la Mesa tiene el editor abierto con cambios sin aplicar (esquema 9, varias ventanas lote 5, D-567): lo dice en su
+-- latido y quien la pide lo pregunta antes de quitársela. null: no lo dijo (una Mesa anterior, el iPhone) o nadie la tiene.
+alter table mesa.turno add column if not exists editor boolean;
 
 -- Un registro por cada (almacén, clave) de IndexedDB. Las claves son texto: en la 4.29 todas lo son (ids y «cliente|AAAA-MM»).
 create table if not exists mesa.registros (
@@ -342,7 +345,7 @@ create or replace function mesa.turno_json(t mesa.turno, yo text) returns jsonb
     'tiene', case when t.dispositivo is null then null else jsonb_build_object(
       'dispositivo', t.dispositivo, 'desde', t.desde,
       'latido', t.latido, 'latido_hace', mesa.hace(t.latido),
-      'cola', t.cola, 'cola_desde', t.cola_desde, 'cola_hace', mesa.hace(t.cola_desde)) end,
+      'cola', t.cola, 'cola_desde', t.cola_desde, 'cola_hace', mesa.hace(t.cola_desde), 'editor', t.editor) end,
     'pide', case when t.pide is null then null else jsonb_build_object(
       'dispositivo', t.pide, 'desde', t.pide_desde, 'hace', mesa.hace(t.pide_desde),
       'ultima', coalesce(t.pide_ultima, t.pide_desde), 'ultima_hace', mesa.hace(coalesce(t.pide_ultima, t.pide_desde)),
@@ -350,6 +353,7 @@ create or replace function mesa.turno_json(t mesa.turno, yo text) returns jsonb
     'orden', t.orden,
     'version_minima', (select x.version_minima from mesa.ajustes x where x.id),
     'epoca', mesa.epoca(),
+    'con_editor', true,   -- esquema 9 (D-567): el latido acepta `editor`; sin esto, la Mesa no lo manda (un servidor anterior no lo conoce)
     'hora', now());
 $$;
 
@@ -388,6 +392,25 @@ begin
   return mesa.turno_json(t, v_yo);
 end $$;
 
+-- Dejar de pedirla (esquema 9, varias ventanas lote 5: D-566): «Cancelar» de «<A> no contesta». Quita la petición solo si es de
+-- quien la retira (la de otro no se toca): quien tiene la Mesa ya no la cede por ella. La misma respuesta que ver, sin `total`.
+create or replace function public.mesa_turno_no_pedir(dispositivo text) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_yo text := mesa_turno_no_pedir.dispositivo;
+  t mesa.turno;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_no_pedir', v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_no_pedir', v_yo); end if;
+  if v_yo is null or v_yo !~ '^[A-Za-z0-9_-]{8,64}$' then
+    return mesa.rechazar('mesa_turno_no_pedir', v_yo, mesa.rechazo('forma', 400, 'dispositivo no válido: de 8 a 64 letras, cifras, - o _'));
+  end if;
+  update mesa.turno set pide = null, pide_desde = null, pide_ultima = null where id and pide = v_yo;
+  select * into t from mesa.turno where id;
+  return mesa.turno_json(t, v_yo);
+end $$;
+
 -- Ver la Mesa sin pedirla (esquema 3, lote 3 del traspaso): quien abre la Mesa mira quién la tiene antes de pedirla («La Mesa
 -- está abierta en <A> desde <hora>. ¿Usarla aquí?»). La misma respuesta que pedir; no apunta nada (salvo la fila «ajeno» de
 -- quien no es Kevin) ni mira la versión de la app (lo miran pedir, latido, reclamar y escribir).
@@ -409,8 +432,11 @@ begin
 end $$;
 
 -- El latido del que tiene la Mesa: su hora (del servidor), cuántos cambios tiene en cola y, desde el primer latido con cola
--- sin vaciar, desde cuándo. La respuesta trae la petición pendiente, si hay (`pide`).
-create or replace function public.mesa_turno_latido(dispositivo text, turno bigint, app text, cola integer) returns jsonb
+-- sin vaciar, desde cuándo. La respuesta trae la petición pendiente, si hay (`pide`). Esquema 9 (D-567): `editor`, si tiene el
+-- editor abierto con cambios sin aplicar; con valor por defecto (null: no lo dice), así una Mesa anterior y el iPhone llaman igual.
+-- La firma de antes (sin `editor`) se quita: con las dos, la API no sabría cuál llamar.
+drop function if exists public.mesa_turno_latido(text, bigint, text, integer);
+create or replace function public.mesa_turno_latido(dispositivo text, turno bigint, app text, cola integer, editor boolean default null) returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -432,7 +458,8 @@ begin
       mesa.rechazo('turno', 423, format('la Mesa la tiene otro ordenador (turno %s)', t.numero), jsonb_build_object('turno', t.numero)), v_det);
   end if;
   update mesa.turno
-     set latido = now(), cola = v_cola, cola_desde = case when v_cola > 0 then coalesce(cola_desde, now()) end
+     set latido = now(), cola = v_cola, cola_desde = case when v_cola > 0 then coalesce(cola_desde, now()) end,
+         editor = mesa_turno_latido.editor
    where id returning * into t;
   return mesa.turno_json(t, v_yo);
 end $$;
@@ -478,7 +505,7 @@ begin
   end if;
   t0 := t;
   update mesa.turno
-     set numero = numero + 1, dispositivo = v_yo, desde = now(), latido = now(), cola = 0, cola_desde = null,
+     set numero = numero + 1, dispositivo = v_yo, desde = now(), latido = now(), cola = 0, cola_desde = null, editor = null,
          pide = case when pide = v_yo then null else pide end,
          pide_desde = case when pide = v_yo then null else pide_desde end,
          pide_ultima = case when pide = v_yo then null else pide_ultima end
@@ -523,7 +550,7 @@ begin
       mesa.rechazo('turno', 423, format('la Mesa la tiene otro ordenador (turno %s)', t.numero), jsonb_build_object('turno', t.numero)),
       jsonb_build_object('turno', v_turno));
   end if;
-  update mesa.turno set dispositivo = null, desde = null, latido = null, cola = null, cola_desde = null
+  update mesa.turno set dispositivo = null, desde = null, latido = null, cola = null, cola_desde = null, editor = null
    where id returning * into t;
   return mesa.turno_json(t, v_yo);
 end $$;
@@ -870,7 +897,7 @@ begin
   if not v_mio then
     with fuera as (delete from auth.sessions s where s.user_id = auth.uid() returning 1) select count(*) into v_ses from fuera;
     -- si ese aparato tiene la Mesa, se le quita (como al soltarla): al volver tendrá que reclamarla, y eso avisa otra vez
-    update mesa.turno x set dispositivo = null, desde = null, latido = null, cola = null, cola_desde = null
+    update mesa.turno x set dispositivo = null, desde = null, latido = null, cola = null, cola_desde = null, editor = null
      where x.id and x.dispositivo = v_ap returning true into v_solto;
   end if;
   perform mesa.apuntar(case when v_mio then 'aparato_mio' else 'aparato_ajeno' end, v_yo,
@@ -880,11 +907,11 @@ begin
 end $$;
 
 -- Solo Kevin, con sesión: nada para quien no ha entrado (sin sesión no llega a la función y no deja fila).
-revoke all on function public.mesa_turno_ver(text), public.mesa_turno_pedir(text, text), public.mesa_turno_latido(text, bigint, text, integer),
+revoke all on function public.mesa_turno_ver(text), public.mesa_turno_pedir(text, text), public.mesa_turno_no_pedir(text), public.mesa_turno_latido(text, bigint, text, integer, boolean),
   public.mesa_turno_reclamar(text, bigint, text, boolean), public.mesa_turno_soltar(text, bigint),
   public.mesa_escribir(text, bigint, text, jsonb, boolean), public.mesa_bajar(bigint, integer),
   public.mesa_actividad(bigint, integer, bigint), public.mesa_visto(text, bigint[]), public.mesa_aparato(text, text, boolean) from public, anon;
-grant execute on function public.mesa_turno_ver(text), public.mesa_turno_pedir(text, text), public.mesa_turno_latido(text, bigint, text, integer),
+grant execute on function public.mesa_turno_ver(text), public.mesa_turno_pedir(text, text), public.mesa_turno_no_pedir(text), public.mesa_turno_latido(text, bigint, text, integer, boolean),
   public.mesa_turno_reclamar(text, bigint, text, boolean), public.mesa_turno_soltar(text, bigint),
   public.mesa_escribir(text, bigint, text, jsonb, boolean), public.mesa_bajar(bigint, integer),
   public.mesa_actividad(bigint, integer, bigint), public.mesa_visto(text, bigint[]), public.mesa_aparato(text, text, boolean) to authenticated;

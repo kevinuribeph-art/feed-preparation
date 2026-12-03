@@ -4151,7 +4151,10 @@ ${TK_FUENTES}
 @media (min-width:721px){#mesa .side:has(>.tray.fold)>.cal:not(.fold){flex-grow:1}
 #mesa.client .side>.cal:not(.fold){flex-grow:1}
 #mesa .side:has(>.cal.fold)>.tray:not(.fold){flex-grow:1}
-#mesa .side:not(:has(>.cal:not([hidden])))>.tray:not(.fold){flex-grow:1}}
+#mesa .side:not(:has(>.cal:not([hidden])))>.tray:not(.fold){flex-grow:1}
+#mesa .side:has(>.tray.tray-anim:not(.fold))>.cal:not(.fold),#mesa .side:has(>.cal.cal-anim:not(.fold))>.tray:not(.fold){flex-grow:1}}
+/* and while the one that opens grows (colAltura), the other one fills too: it follows the moving height and ends at its share, with no
+   jump at the start (revisión estética del lote 1) */
 #mesa .tray.fold .tfil,#mesa .tray.fold .tdl,#mesa .tray.fold .ttam,#mesa .tray.fold .trayhead>.btn,#mesa .tray.fold .cpnav,#mesa .tray.fold .tbody{display:none}
 #mesa .side>.tray.fold.tray-anim .tfil,#mesa .side>.tray.fold.tray-anim .trayhead>.btn{display:inline-flex}#mesa .side>.tray.fold.tray-anim .cpnav,#mesa .side>.tray.fold.tray-anim .tbody{display:block}
 #mesa .side>.tray.fold.tray-anim :is(.tfil,.trayhead>.btn,.cpnav,.tbody){animation:col-fuera var(--d-m) var(--ease-m) forwards}#mesa .side>.tray.tray-anim:not(.fold) :is(.tfil,.trayhead>.btn,.cpnav,.tbody){animation:col-dentro var(--d-m) var(--ease-m)}
@@ -7411,6 +7414,7 @@ ${TK_FUENTES}
         if (MOVM && !MOVM.quieto() && cabJ(mesActivo) >= 0) MOVM.anclar(cabJ(mesActivo));   // in the middle of a gesture the active month stays, and the feed on its point (pieza 6, D-327)
         root.classList.toggle('client', e.target.checked); menuCerrar(); { const g = root.querySelector('.feed .grid'); if (g) g.tabIndex = e.target.checked ? -1 : 0; }   // the feed's menu: not in the vista cliente (D-282)
         cabRender(); cabPedir();   // the months' header: without «sin crear» nor «N de M con foto» in the vista cliente (D-323)
+        if (e.target.checked) root.querySelectorAll('.toast').forEach(t => { if (t.querySelector('button[data-toast="ver"]')) t.remove(); });   // the review's notice, not in front of the client (D-572)
         // the calendar drawn again at once: without the notice on opening (D-160), «N vencidas» of its header must be there as
         // soon as the view is left, and never in it
         if (M.calendario && M.calendario.render) M.calendario.render();

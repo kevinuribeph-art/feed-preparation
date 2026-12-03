@@ -173,8 +173,15 @@
       if (cliente && motivo !== 'exportar') return res;
       // the editor, or a post or dialog in use: never closed under the person; a note says where to look
       const d = X.root().querySelector('.detail'), ocupado = (M.libre && M.libre.abierto && M.libre.abierto()) || (d && !d.hidden && d.dataset.dlg !== 'revisar');
-      if (ocupado && motivo !== 'exportar') { X.toast(`${TITULO[motivo]}: ${cuenta(res)}.`, { ms: 9000, action: 'Ver', ver: true, onAction: () => verLuego(motivo, ids, key) }); return res; }
-      ver(res, motivo, { msg: o.msg, otros });
+      if (ocupado && motivo !== 'exportar') {
+        // its «Ver» shows what is still to see of this board since the last list, not only this batch (the button reviewed the month)
+        if (!PEND || PEND.key !== key || PEND.motivo !== motivo) PEND = { key, motivo, ids: new Set() };
+        (ids || []).forEach(id => PEND.ids.add(id));
+        const todos = [...PEND.ids], r2 = todos.length > (ids || []).length ? await revisar({ slots: todos }) : res;
+        if (!X.S || X.S.key !== key || r2.key !== key) return res;
+        X.toast(`${TITULO[motivo]}: ${cuenta(r2)}.`, { ms: 9000, action: 'Ver', ver: true, onAction: () => verLuego(motivo, todos, key) }); return res;
+      }
+      PEND = null; ver(res, motivo, { msg: o.msg, otros });
       return res;
     } catch (e) {                              // the export's notice is never lost (D-037): mesa.js shows it as before
       console.warn('revisión:', e);
@@ -183,23 +190,38 @@
     }
   }
 
-  // «Ver» of that notice (D-572): the list in its place, as the button «Revisar» did; with the editor open, when it closes (nothing
-  // is closed under the person). It reviews those posts again: what there is now, not what there was when the notice came out
-  let LUEGO = 0;
+  // «Ver» of that notice (D-572): the list in its place, as the button «Revisar» did. A post or a photo only being looked at closes as
+  // with its × (closeDetail: nothing left behind); with the editor or another window open (a copy running, a client being edited…)
+  // nothing is closed under the person: it says so and the list comes out when that closes, unless the month changed meanwhile. It
+  // reviews those posts again: what there is now, not what there was when the notice came out (revisiones del lote 1)
+  let LUEGO = 0, PEND = null;                  // PEND: what the notices of a board are still to show, since its last list
+  const MIRA = ['ig', 'historia', 'trayview'];
+  function estorba(X) {
+    if (M.libre && M.libre.abierto && M.libre.abierto()) return 'editor';
+    const d = X.root().querySelector('.detail'); if (!d || d.hidden || d.dataset.dlg === 'revisar') return '';
+    return d.dataset.slot || d.dataset.prev || d.dataset.file || MIRA.includes(d.dataset.dlg) ? 'mira' : 'ventana';
+  }
   function verLuego(motivo, ids, key) {
     clearInterval(LUEGO); LUEGO = 0;
+    const X0 = I(); if (!X0) return;
     const ya = async () => {
       const X = I(); if (!X) return;
       if (!X.S || X.S.key !== key) { X.toast('Esa revisión era de otro mes.'); return; }
       if (X.root().classList.contains('client')) return;   // «Vista cliente»: nothing of this in front of the client
+      if (estorba(X) === 'mira') X.closeDetail();
       const res = await revisar(ids ? { slots: ids } : {});
-      if (!X.S || X.S.key !== key || res.key !== key || X.root().classList.contains('client')) return;
+      if (!X.S || X.S.key !== key || res.key !== key || X.root().classList.contains('client') || estorba(X)) return;   // something opened meanwhile: never over it
       if (!res.puntos.length) { X.toast('Todo en orden: nada que revisar.', { key: 'revisar' }); return; }
-      ver(res, motivo);
+      PEND = null; ver(res, motivo);
     };
-    const editor = () => !!(M.libre && M.libre.abierto && M.libre.abierto());
-    if (!editor()) { ya(); return; }
-    LUEGO = setInterval(() => { if (!editor()) { clearInterval(LUEGO); LUEGO = 0; ya(); } }, 300);
+    const e0 = estorba(X0);
+    if (e0 !== 'editor' && e0 !== 'ventana') { ya(); return; }
+    X0.toast(e0 === 'editor' ? 'La lista sale al cerrar el editor.' : 'La lista sale al cerrar esta ventana.', { key: 'revisar' });
+    LUEGO = setInterval(() => {
+      const X = I(); if (!X || !X.S || X.S.key !== key) { clearInterval(LUEGO); LUEGO = 0; return; }   // another month by then: dropped
+      const e = estorba(X); if (e === 'editor' || e === 'ventana') return;
+      clearInterval(LUEGO); LUEGO = 0; ya();
+    }, 300);
   }
 
   const CSS = `#mesa .rv{list-style:none;margin:10px 0 0;padding:0;max-height:min(52vh,460px);overflow:auto}
@@ -210,7 +232,7 @@
 
   revisar.version = VERSION; revisar.auto = auto; revisar.ultima = null;
   revisar.ver = (opts = {}) => revisar({ historias: true, ...opts, ver: true });   // the month's feed and stories, in its dialog (it was the button «Revisar», D-572)
-  revisar._reset = () => { if (AUTO) clearTimeout(AUTO.t); AUTO = null; ULT = null; clearInterval(LUEGO); LUEGO = 0; };   // tests: a pending review never reaches the next one
+  revisar._reset = () => { if (AUTO) clearTimeout(AUTO.t); AUTO = null; ULT = null; clearInterval(LUEGO); LUEGO = 0; PEND = null; };   // tests: a pending review never reaches the next one
   M.revisar = revisar;
   (window.MESA_CARGA = window.MESA_CARGA || {}).revisar = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

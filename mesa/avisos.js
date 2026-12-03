@@ -51,7 +51,8 @@
   // outside it (a click, or the focus going elsewhere with Tab) it closes keeping what changed, like a popover of macOS; Esc throws it
   // away (revisión estética, M6, B3). A list of its own selects hangs outside it (controles.js: revisión funcional, A3)
   const suyo = t => !!(G && t && (G.pop.contains(t) || t === G.de || (G.de && G.de.contains(t)) || (t.closest && t.closest('.mx-pop'))));
-  const salir = () => { const g = G; if (!g) return; cerrar(false); guardar(g, false); };
+  const salir = () => { const g = G; if (!g) return; const n = g.pop.querySelector('[data-av-pz="n"]'); if (n) cambio({ target: n });   // a number typed and not yet left: kept too (D-475, revisión funcional del lote 1)
+    cerrar(false); guardar(g, false); };
   const fuera = e => { if (G && !suyo(e.target)) salir(); };
   const foco = e => { if (G && e.target !== document.body && !suyo(e.target)) salir(); };
   const tecla = e => {
@@ -75,7 +76,7 @@
       + `<button type="button" role="radio" class="av-rd" aria-checked="${g.propio}" data-av-modo="propio"><span class="av-ot">Su propio aviso</span><span class="av-mk">${marca}</span></button></div>`
       + (g.propio ? `<div class="av-g">${OPC.map(([k, t]) => op(k, t)).join('')}`
         + `<button type="button" class="av-op" role="checkbox" aria-checked="${!!pz}" data-av-op="pz"><span class="av-ck">${marca}</span><span class="av-ot">Personalizado${pz ? cuandoDe(pz) : ''}</span></button>`
-        + (pz ? `<div class="av-pz"><input type="text" class="av-n" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false" value="${pz.n}" aria-label="Cuántos" data-av-pz="n"><select aria-label="Unidad" data-av-pz="u">${UNI.map(([k, t]) => `<option value="${k}"${pz.u === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+        + (pz ? `<div class="av-pz"><input type="text" class="av-n" role="spinbutton" aria-valuemin="1" aria-valuemax="999" aria-valuenow="${pz.n}" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false" value="${pz.n}" aria-label="Cuántos" data-av-pz="n"><select aria-label="Unidad" data-av-pz="u">${UNI.map(([k, t]) => `<option value="${k}"${pz.u === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`
           + (pz.u === 'd' || pz.u === 's' ? `<span class="av-pzh"><span>antes, a las</span><input type="time" value="${esc(pz.h || '')}" aria-label="Hora" data-av-pz="h"></span>` : '<span>antes</span>') + '</div>' : '')
         + '</div>' : '')
       + `<div class="av-pie"><span class="av-sol">Llega solo a tu iPhone.</span><button type="button" class="btn" data-av-listo>Listo</button></div>`;
@@ -104,10 +105,10 @@
   // the number of «Personalizado», a field of the Mesa (D-573; it was the browser's number field, with its arrows): digits only, and ↑ ↓
   // go up and down between 1 and 999, as the browser's did; what is kept, on «change» as before (an empty or out of range value, nothing)
   const esN = t => !!(t && t.dataset && t.dataset.avPz === 'n');
-  function cifras(e) { const t = e.target; if (!esN(t)) return; const v = t.value.replace(/\D/g, '').slice(0, 3); if (v !== t.value) t.value = v; }
+  function cifras(e) { const t = e.target; if (!esN(t) || t.readOnly) return; const v = t.value.replace(/\D/g, '').slice(0, 3); if (v !== t.value) t.value = v; }
   function flechas(e) {
     const t = e.target; if (!esN(t) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault();
+    e.preventDefault(); if (t.readOnly) return;   // in a window that only looks, as the browser's field in read only
     const n = parseInt(t.value, 10), v = Number.isFinite(n) ? Math.min(999, Math.max(1, n + (e.key === 'ArrowUp' ? 1 : -1))) : 1;
     if (String(v) !== t.value) { t.value = String(v); t.dispatchEvent(new Event('change', { bubbles: true })); }
   }
@@ -125,10 +126,13 @@
   }
   function cambio(e) {
     const g = G, k = e.target.dataset && e.target.dataset.avPz; if (!g || !k || !g.pz) return;
-    if (k === 'n') { const n = Math.round(+e.target.value); if (n >= 1 && n <= 999) g.pz = { ...g.pz, n }; }
+    if (k === 'n') { const n = Math.round(+e.target.value); if (n >= 1 && n <= 999) g.pz = { ...g.pz, n }; else e.target.value = String(g.pz.n);   // empty or out of range: back to what it has, as the Mesa's fields
+      e.target.setAttribute('aria-valuenow', String(g.pz.n)); cuandoPz(g); }
     else if (k === 'u') { g.pz = { ...g.pz, u: e.target.value }; if (g.pz.u === 'm' || g.pz.u === 'h') delete g.pz.h; else if (!g.pz.h) g.pz.h = '18:00'; dibujar(); }
-    else if (k === 'h') { if (/^\d\d:\d\d$/.test(e.target.value)) g.pz = { ...g.pz, h: e.target.value }; else { const pz = { ...g.pz }; delete pz.h; g.pz = pz; } }
+    else if (k === 'h') { if (/^\d\d:\d\d$/.test(e.target.value)) g.pz = { ...g.pz, h: e.target.value }; else { const pz = { ...g.pz }; delete pz.h; g.pz = pz; } cuandoPz(g); }
   }
+  // its «when» under «Personalizado» follows the number and the hour as they change (only that text: the focus stays where it is)
+  function cuandoPz(g) { const cu = g.pop.querySelector('[data-av-op="pz"] .av-cu'); if (!cu || !g.fecha) return; const m = A().momentos(g.fecha, [g.pz])[0]; if (Number.isFinite(m)) cu.textContent = momento(m); }
   const lista = g => g.propio ? [...OPC.map(([k]) => k).filter(k => g.l.includes(k)), ...(g.pz ? [g.pz] : [])] : null;
   // «Listo» (volver: the focus back to its row) or outside it (already closed); unchanged, nothing is written
   async function guardar(g = G, volver = true) {

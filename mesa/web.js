@@ -5,7 +5,7 @@
 (function webBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.23';   // 1.23: a window that loses the turn sends at once the eye's change still waiting (ojoYa); in a window that looks, «Esta pestaña está en pausa…» of the eye and of «Enviar» goes to its one notice, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
+  const VERSION = '1.24';   // 1.24: «Del cliente» only with something to read, else the line «Escribir al cliente» in its place, also in a sporadic client's session sheet; `caja` in conversacion() for the iPhone (D-574); a collab names its partner (sinOtros, D-575). 1.23: a window that loses the turn sends at once the eye's change still waiting (ojoYa); in a window that looks, «Esta pestaña está en pausa…» of the eye and of «Enviar» goes to its one notice, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
   const I = () => M._in;
   if (M.web && M.web._off) { try { M.web._off(); } catch (e) { /* una versión anterior ya no está */ } }
   const OFF = [];
@@ -115,6 +115,16 @@
   // { cliente, publicaciones, sesiones, meses, pagos, problemas }. Sin imágenes; `enviar` las saca de lo que cambió.
   // La cuenta de la agencia no es «otro cliente»: sus créditos (@uribe.visuals) pueden salir en un caption (lección 84).
   const AGENCIA = ['uribe'];
+  // what of these texts names another client (D-243, D-379); a collab's partner may be named (D-575): each text says where it is
+  // ({pub: id}, {mes: 'AAAA-MM'}) and, only if something is refused, its partners are read (socios) and it is looked at again. A
+  // reading that fails gives none: it refuses, as before
+  async function sinOtros(cli, textos, esporadicos, yo0, conSocios) {
+    const X = I(), mira = soc => { const l = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), m => l.push(m), esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };
+    const l = mira(null); if (!l.length || !conSocios || !X.socios) return l;
+    const soc = await X.socios(cli).catch(() => null);
+    if (!soc) l.sinLeer = true;   // its partners couldn't be read: stopped as before, but it isn't known that it names another
+    return soc ? mira(soc) : l;
+  }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
     return q && Array.isArray(res.posts) && res.posts.some(p => q(p) !== (p && p.nombre)) ? { ...res, posts: res.posts.map(p => (q(p) !== p.nombre ? { ...p, nombre: q(p) } : p)) } : res; };
@@ -194,7 +204,9 @@
       .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id));
     // Ningún texto que va a la web nombra a otro cliente (lecciones 82 y 84): si no, no se envía.
     const problemas = [], esporadicos = tareas.filter(t => t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));   // its own name, not another client's
-    const textos = [...pubs.flatMap(p => [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]]),
+    // a collab names its partner (D-575): a post's texts ({pub}) in that collab, the why and «Cómo fue» ({mes}) of a month with a
+    // collab with it; the partners are looked for only when something is refused (reading every board costs)
+    const textos = [...pubs.flatMap(p => [[`«${p.fila.nombre}», nombre`, p.fila.nombre, { pub: p.s.id }], [`«${p.fila.nombre}», caption`, p.fila.caption, { pub: p.s.id }]]),
       ...ses.map(x => [`sesión «${x.nombre}»`, x.nombre]), ...pagos.map(p => [p.factura || p.periodo ? `cobro ${p.factura || p.periodo}, concepto` : `cobro «${p.concepto || ''}»`, p.concepto || '']),   // a «cobro puntual» without its number, by its concept (D-526)
       ...entregas.flatMap(e => [[`entrega «${e.que}»`, e.que], [`entrega «${e.que}», cuánto`, e.cuanto || '']]),
       // a sporadic client's: what it sees of each session and its tasks and notes (D-378)
@@ -202,10 +214,10 @@
         ...(a.pestanas || []).flatMap(p => [[`sesión «${x.nombre}», ${a.nombre}`, p.nombre], ...p.items.flatMap(it => [[`sesión «${x.nombre}», ${a.nombre}`, it.titulo], [`sesión «${x.nombre}», ${a.nombre}`, it.texto]])]),
         ...(a.grupos || []).flatMap(g => [[`sesión «${x.nombre}», ${a.nombre}`, g.nombre], ...(g.items || []).flatMap(i => [[`sesión «${x.nombre}», ${a.nombre}`, i.p], [`sesión «${x.nombre}», ${a.nombre}`, i.r]])]), ...(a.familias || []).flatMap(f => [[`sesión «${x.nombre}», ${a.nombre}`, f.nombre], ...f.cosas.map(k => [`sesión «${x.nombre}», ${a.nombre}`, k])])])),
       ...(tareasNotas || []).map(t => [`${t.tipo === 'nota' ? 'nota' : 'tarea'} «${t.texto.slice(0, 30)}»`, t.texto])];
-    mesesInfo.forEach(r => { (r.porque && r.porque.partes || []).forEach((q, i) => textos.push([`por qué de ${r.mes}`, q.t], [`por qué de ${r.mes}`, q.x]));
-      if (r.resumen) { (r.resumen.posts || []).forEach(q => textos.push([`resumen de ${r.mes}`, q.nombre])); textos.push([`resumen de ${r.mes}`, r.resumen.frase || '']); } });
+    mesesInfo.forEach(r => { const sm = { mes: r.mes }; (r.porque && r.porque.partes || []).forEach((q, i) => textos.push([`por qué de ${r.mes}`, q.t, sm], [`por qué de ${r.mes}`, q.x, sm]));
+      if (r.resumen) { (r.resumen.posts || []).forEach(q => textos.push([`resumen de ${r.mes}`, q.nombre, sm])); textos.push([`resumen de ${r.mes}`, r.resumen.frase || '', sm]); } });
     // La propia agencia no pasa esta comprobación: sus captions enseñan trabajos para clientes y su web solo la ve Kevin (D-245).
-    if (!AGENCIA.includes(cli)) X.mesOtros(cli, textos, m => problemas.push(m), esporadicos, AGENCIA.filter(a => a !== cli), E ? { id: cli, name: E.txt } : null);   // a sporadic's own name and words are its (it isn't in CL)
+    if (!AGENCIA.includes(cli)) problemas.push(...await sinOtros(cli, textos, esporadicos, E ? { id: cli, name: E.txt } : null, !E && !B.contenido));   // a sporadic's own name and words are its (it isn't in CL)
     const demasiadas = ses.filter(x => (x._fotos || []).length > 100).map(x => `la sesión «${x.nombre}» lleva ${x._fotos.length} fotos a la vista y su web admite 100: tacha el ojo de un apartado o quita fotos`);   // sesiones.fotos: 200 rutas (D-378)
     // its content has its top in the server (sesiones.contenido, 200 KB): said here, never a silent refusal (D-383)
     ses.filter(x => x.contenido && new TextEncoder().encode(JSON.stringify(x.contenido)).length > 190000).forEach(x => demasiadas.push(`la sesión «${x.nombre}» lleva demasiado texto a la vista para su web: tacha el ojo de un apartado o acorta lo escrito`));
@@ -326,7 +338,8 @@
       await autoEstados(B, Ls, serv, c); if (tablero() !== B) return;   // D-419
       const G = gruposDe(B, Ls, serv, c._url), n = G.reduce((t, g) => t + g.filas.length, 0), h = G.map(g => g.key + '§' + g.filas.map(x => x.html).join('')).join('|');
       if (n !== st.cambios || errorAntes || h !== st.firma) { st.cambios = n; st.grupos = G; st.firma = h; X.renderBar(); }
-    } catch (e) { const m = String(e.message || e); if (m !== st.error) { st.error = m; X.renderBar(); } }
+    } catch (e) { const m = String(e.message || e); if (m !== st.error) { st.error = m; X.renderBar(); }
+      const d = X.root().querySelector('.detail'); if (d && !d.hidden && d.querySelector('.webdel.webespera[data-sin-serv]')) pintarDetalle(d); }   // its place was waiting for this: nothing now (D-574)
   }
   const mesesCli = Ts => [...new Set(Ts.flatMap(T => mesesT(T)))].sort();
   // The groups of the indicator (D-418): what isn't of a month first; then each board with something to send, the open one first
@@ -471,9 +484,10 @@
       for (const { e, p, r } of cand) {
         if ((e.B !== B && dec.has(p.pid + '|' + p.version)) || tablero() !== B || X.locked || st.enviando) continue;   // the open board's was read just before
         if (estWeb(X, p.s, e.B) !== p.fila.estado || !X.vivo(p.s)) continue;   // changed meanwhile (a ⌘Z): the next count says it (B1)
-        const k = p.pid + '|' + p.fila.estado, mal = [];
-        if (!AGENCIA.includes(B.client)) X.mesOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre], [`«${p.fila.nombre}», caption`, p.fila.caption]], m => mal.push(m), esps, AGENCIA.filter(a => a !== B.client), null);
-        if (mal.length) { AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }
+        const k = p.pid + '|' + p.fila.estado;
+        const mal = AGENCIA.includes(B.client) ? [] : await sinOtros(B.client, [[`«${p.fila.nombre}», nombre`, p.fila.nombre, { pub: p.s.id }], [`«${p.fila.nombre}», caption`, p.fila.caption, { pub: p.s.id }]], esps, null, true);
+        if (tablero() !== B || X.locked || st.enviando || estWeb(X, p.s, e.B) !== p.fila.estado || !X.vivo(p.s)) continue;   // its partners were read (D-575): the board or its state may have changed (a ⌘Z)
+        if (mal.length) { if (!mal.sinLeer) AUTO_MAL.set(k, 'nombra a otro cliente'); continue; }   // unread partners: the next count tries again
         try {
           await c.actualizar(`publicaciones?cliente_id=eq.${encodeURIComponent(B.client)}&pid=eq.${p.pid}`, { estado: p.fila.estado });
           r.estado = p.fila.estado;
@@ -1018,7 +1032,13 @@
   const conv = new Map();   // tablero → { clave, aprs, coms, visto, pidDe: Map slotId→pid, version: Map pid→versión local, slot: Map pid→publicación }
   const HECHAS = new Set();  // decisiones ya tratadas en esta pestaña: no se vuelven a aplicar si no se pudo guardar lo leído
   const ESTV = { aprobada: 'aprobado', cambios: 'noaprobado' };
-  const borradores = new Map(), abiertos = new Set(); let foco = null;
+  // «Del cliente» only when there is something to read (D-574): a message (its or Kevin's), a «pidió cambios», or a last
+  // decision that isn't what the Mesa's state says (of an earlier version, not applied because Kevin had moved it, or taken back).
+  // An approval of this version with the post approved or further on (Por programar, Programado, Publicado) is what it says.
+  // The Mac's window, the iPhone (its `caja`, from here) and nothing else decide it.
+  const SIGUE_APROBADA = ['aprobado', 'programado', 'publicado'];
+  const hayCaja = (n, ult, version, est) => n > 0 || (!!ult && !(ult.decision === 'aprobada' && ult.version === version && SIGUE_APROBADA.includes(est)));
+  const borradores = new Map(), abiertos = new Set(); let foco = null, convFallo = '';   // the board whose last reading of what it said failed
   // Los pid de los otros tableros del mismo cliente: lo nuevo de ellos se trata al abrirlos, y la marca de leído no los pasa.
   async function pidsOtros(B) {
     const out = [], cli = b => b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1];
@@ -1040,7 +1060,7 @@
       if (!sigue()) return null;
       C0.aprs = (aprs || []).reverse(); C0.coms = (coms || []).reverse(); C0.visto = (lec && lec[0] && lec[0].visto_hasta) || null;
     }
-    conv.set(B.key, C0);
+    conv.set(B.key, C0); if (convFallo === B.key) convFallo = '';
     // la decisión nueva de cada publicación: solo si es de la versión de ahora y la Mesa la tiene «En revisión» o en el
     // estado que puso la decisión anterior del cliente; si Kevin la movió después (Programado, Cancelado…), no se toca
     const porPid = new Map(); C0.aprs.forEach(a => { if (!porPid.has(a.pid)) porPid.set(a.pid, []); porPid.get(a.pid).push(a); });
@@ -1133,15 +1153,26 @@
   function pintarSes(sec) {
     const cli = sec.dataset.webCli, sid = sec.dataset.webSes, ro = sec.hasAttribute('data-web-ro'), c = sb(), k = 'ses|' + cli + '|' + sid;
     const tit = () => ro ? nodo('h3', { class: 'pp-hj-comt', text: 'Comentarios' }) : nodo('h4', { class: 'webh', text: 'Del cliente' });
+    if (!ro) lugar(sec, '');
     if (!c || !c.usuario() || st.dueno === false) { sec.replaceChildren(...(ro ? [] : [tit(), nodo('p', { class: 'webp', text: !c ? 'Sin proyecto de la web.' : !c.usuario() ? 'Entra en su web para leer lo que comenta.' : 'Has entrado con una cuenta que no es la de Kevin.' })])); return; }
     const v = CSES.get(cli);
-    if (!v) { sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); leerSes(cli).catch(() => { sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
+    // still reading (D-574): nothing yet in Kevin's sheet; as the client sees it, as before
+    if (!v) { if (ro) sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); else lugar(sec, I().mira ? 'nada' : 'espera');
+      leerSes(cli).then(x => { if (!x && st.dueno === false && sec.isConnected) pintarSes(sec); },   // another account: it says so
+        () => { if (!ro) lugar(sec, ''); sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
     const coms = v.coms.filter(x => x.sesion === sid), sinL = sinLeerSes(cli, sid);
     const lista = nodo('ol', { class: 'webl' }, coms.map(x => nodo('li', { class: 'webcm' + (x.de_kevin ? ' kv' : '') + (x.resuelto && !ro ? ' res' : '') },
       nodo('span', { class: 'webq' }, nodo('b', { text: x.de_kevin ? (ro ? 'Uribe Visuals' : 'Tú') : x.autor_nombre }), ' · ' + cuando(x.hora) + (x.resuelto && !ro ? ' · resuelto' : '')),
       nodo('p', { text: x.texto }),
       !ro && !x.de_kevin && !x.resuelto ? nodo('button', { type: 'button', class: 'lnk webres', text: 'Marcar como resuelto', onclick: e => resolverSes(x, e.currentTarget, sec) }) : null)));
     if (ro) { sec.replaceChildren(tit(), coms.length ? lista : nodo('p', { class: 'webp', text: 'Aún sin comentarios.' })); return; }
+    // nothing said yet (D-574): only the line «Escribir al cliente», which opens the box to write (also with a draft)
+    if (!coms.length && !borradores.get(k) && !abiertos.has(k)) {
+      const varios = !!sec.parentElement && sec.parentElement.querySelectorAll(':scope > [data-web-ses]').length > 1;   // two sporadics: to whom
+      lugar(sec, 'linea', lineaEsc(varios ? 'Escribir a ' + nombreCli(cli) : 'Escribir al cliente', () => { abiertos.add(k); pintarSes(sec); const t = sec.querySelector('.webta'); if (t) t.focus({ preventScroll: true }); }));
+      return;
+    }
+    lugar(sec, '');
     const vivo = sec.querySelector('.webta');
     if (vivo && document.activeElement === vivo) { const o = sec.querySelector('ol.webl'); if (o) o.replaceWith(lista); else if (coms.length) sec.querySelector('.webesc').before(lista); }   // writing: only its list
     else {
@@ -1155,7 +1186,7 @@
         try { await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]); borradores.delete(k); ta.value = ''; await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true }); }
         catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
       });
-      sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : coms.length ? null : nodo('span', { class: 'webq', text: 'Aún no ha dicho nada' })),
+      sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : null),
         coms.length ? lista : null, nodo('div', { class: 'webesc' }, ta, env), err].filter(Boolean));
     }
     const ult = coms.reduce((m, x) => (x.hora > m ? x.hora : m), '');
@@ -1173,10 +1204,24 @@
     return el;
   }
   const cuando = iso => { const X = I(), d = X.localDay(iso), h = X.localTime(iso); return (d === X.hoy() ? 'hoy' : X.fmtDate(d)) + (h ? ' · ' + h : ''); };
+  // the box's place (D-574): '' the box, 'linea' only its line «Escribir al cliente», 'espera' its line's place, unseen, while
+  // reading (what comes is usually the line: nothing jumps), 'nada' nothing (hidden)
+  function lugar(sec, k, ...kids) { sec.classList.toggle('weblinea', k === 'linea'); sec.classList.toggle('webespera', k === 'espera'); sec.classList.toggle('webnada', k === 'nada');
+    if (k === 'espera') sec.replaceChildren(nodo('span', { class: 'lnk webabrir', 'aria-hidden': 'true', text: 'Escribir al cliente' })); else if (k) sec.replaceChildren(...kids); }
+  const lineaEsc = (txt, fn) => nodo('button', { type: 'button', class: 'lnk webabrir', text: txt, onclick: fn });
+  // this window will read the conversation (not on the iPhone, not while it only looks or is paused, not another account's)
+  const leera = () => { const X = I(), c = sb(); return !MOVIL && !!c && !!c.usuario() && !!X && !X.locked && st.dueno !== false; };
   function pintarDetalle(d) {
     const sec = d && d.querySelector('.webdel'); if (!sec) return;
     const X = I(), B = X.S, id = sec.dataset.webSlot, C0 = actual(), pid = C0 && C0.pidDe.get(id);
-    if (!C0) { sec.replaceChildren(nodo('h4', { class: 'webh', text: 'Del cliente' }), nodo('p', { class: 'webp', text: 'Leyendo lo que ha contestado…' })); leerConversacion().catch(() => {}); return; }
+    // still reading what it said: nothing yet (its line or its box comes with the reading, D-574)
+    if (!C0) {
+      const k0 = B && B.key, fallo = () => { lugar(sec, ''); sec.replaceChildren(nodo('h4', { class: 'webh', text: 'Del cliente' }), nodo('p', { class: 'webp', text: 'No se pudo leer lo que ha contestado: se vuelve a intentar en un momento.' })); };
+      if (leera() && convFallo === k0) fallo(); else lugar(sec, leera() ? 'espera' : 'nada');   // a failed reading isn't «nothing», also when it is drawn again
+      const quieto = () => sec.isConnected && sec.classList.contains('webespera') && !actual();   // still waiting for this reading
+      leerConversacion().then(C => { if (!C && quieto() && !leera()) lugar(sec, 'nada'); },   // it won't read (another account…)
+        () => { convFallo = k0; if (quieto()) fallo(); });
+      return; }
     const vAhora = C0.version.get(pid), serv = st.servidor && st.servidor.get(pid);
     sec.toggleAttribute('data-sin-serv', !serv);   // se repinta cuando llega lo del servidor
     const aprs = C0.aprs.filter(a => a.pid === pid), coms = C0.coms.filter(x => x.pid === pid), ult = aprs[aprs.length - 1];
@@ -1208,15 +1253,15 @@
     });
     // la última decisión arriba, salvo «pidió cambios», que ya va en la lista con su motivo
     const estado = ult && ult.decision !== 'cambios' ? nodo('p', { class: 'webp' }, nodo('b', { text: ult.autor_nombre }), ' ' + ({ aprobada: 'la aprobó', retirada: 'retiró su decisión' }[ult.decision]) + ' · ' + cuando(ult.hora) + (ult.version !== vAhora ? ' · era una versión anterior' : '')) : null;
-    // sin conversación, una línea: el cuadro de escribir sale al pedirlo (o si ya había un borrador)
-    const abierto = items.length || ult || ta.value || abiertos.has(pid);
-    if (!abierto) {
-      sec.classList.add('vacia');
-      sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', nodo('span', { class: 'webq', text: 'Aún no ha dicho nada' })),
-        serv ? nodo('button', { type: 'button', class: 'lnk webabrir', text: 'Escribir al cliente', onclick: () => { abiertos.add(pid); foco = pid; pintarDetalle(d); } }) : null].filter(Boolean));
+    // nothing to read (D-574): in the box's place only the line «Escribir al cliente», which opens the box to write (also with a
+    // draft); not in its web yet, nothing
+    const s = B && B.slots.find(x => x.id === id);
+    if (!hayCaja(items.length, ult, vAhora, s ? X.estadoDe(s) : '') && !ta.value && !abiertos.has(pid)) {
+      if (!serv) { lugar(sec, !st.servidor && !st.error && leera() ? 'espera' : 'nada'); return; }   // what its web has: still reading, its place
+      lugar(sec, 'linea', lineaEsc('Escribir al cliente', () => { abiertos.add(pid); foco = pid; pintarDetalle(d); }));
       return;
     }
-    sec.classList.remove('vacia');
+    lugar(sec, '');
     sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : null), estado,
       items.length ? lista : null,
       serv ? nodo('div', { class: 'webesc' }, ta, env) : nodo('p', { class: 'webp', text: 'Envía esta publicación a la web para poder escribir aquí.' }), err].filter(Boolean));
@@ -1275,7 +1320,7 @@
   async function conversacion(B) {
     const c = sb(); if (!B || !c || !c.usuario()) return null;
     if (!(await esDueno(c))) return null;
-    const pubs = await filas(B), cli = encodeURIComponent(B.client), porSlot = {};
+    const X = I(), pubs = await filas(B), cli = encodeURIComponent(B.client), porSlot = {};
     if (!pubs.length) return { porSlot };
     const en = `&pid=in.(${pubs.map(p => p.pid).join(',')})`;
     const [aprs, coms, serv] = await Promise.all([c.leer(`aprobaciones?select=${C_APR}&cliente_id=eq.${cli}${en}&order=hora.desc&limit=1000`),
@@ -1286,7 +1331,8 @@
       const items = [...cs.map(x => ({ t: x.hora, x })), ...a.filter(z => z.decision === 'cambios').map(z => ({ t: z.hora, a: z }))].sort((u, v) => u.t.localeCompare(v.t))
         .map(({ x, a: z }) => { const r = x || z; return { id: r.id, de: x && x.de_kevin ? 'tu' : 'cliente', autor: x && x.de_kevin ? 'Tú' : r.autor_nombre || '', hora: r.hora, texto: x ? x.texto : z.motivo || '', diapositiva: r.diapositiva || null, vieja: r.version !== p.version, resuelto: !!(x && x.resuelto), pidioCambios: !x }; });
       porSlot[p.s.id] = { pid: p.pid, version: p.version, decision: ult ? { tipo: ult.decision, autor: ult.autor_nombre || '', hora: ult.hora, motivo: ult.motivo || '', vieja: ult.version !== p.version } : null,
-        items, sinLeer: cs.filter(x => !x.de_kevin && !x.resuelto && x.hora > leido).length, ultima: cs.reduce((m, x) => (x.hora > m ? x.hora : m), ''), puedeEscribir: !!sv };
+        items, sinLeer: cs.filter(x => !x.de_kevin && !x.resuelto && x.hora > leido).length, ultima: cs.reduce((m, x) => (x.hora > m ? x.hora : m), ''), puedeEscribir: !!sv,
+        caja: hayCaja(items.length, ult, p.version, X.estadoDe(p.s, B)) };   // its box or only the line (D-574)
     }
     return { porSlot };
   }
@@ -1335,7 +1381,7 @@
     // tocado: a session or a delivery moved in a calendar, what isn't a post is read again (D-373)
     hojaSes, leerSes, sinLeerSes, coms: cli => (CSES.get(cli) || { coms: [] }).coms.slice(),   // a sporadic client's conversation (D-378)
     ojoYa: async () => { if (!OJO.t) return; clearTimeout(OJO.t); OJO.t = 0; quitarAvisoOjo(); await ojoVa(); },   // the eye's change waiting for its 10 s, sent now (a window that loses the turn, lot 4)
-    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL, sinDueno: () => { st.dueno = null; } },
+    _sb: () => sb(), avisos, abierta, tocado: () => { st.extraT = 0; pedirRepaso(); }, _test: { olvidar: () => olvidar(), AUTO_MAL, ojoYa: async () => { clearTimeout(OJO.t); OJO.t = 0; await ojoVa(); }, QUITA, SOLAS, SOLA_MAL, sinDueno: () => { st.dueno = null; }, sinConv: () => conv.clear() },
     ojo: (id, antes) => ojo(id, antes),   // an eye opened or closed (sesiones.js, personal.js; D-420)
     quitarSesion: antes => quitarSesion(antes), enSuWeb: sid => enSuWeb(sid),   // a session eliminated goes from its web (D-460)
     solas: forzar => { solasPedir(); return forzar ? solasWeb(true) : null; },   // the Mesa made an invoice alone (D-533): to its web if nothing else changed (D-534)
@@ -1368,10 +1414,12 @@
 #mesa .webp{margin:0 0 12px;color:var(--mute);font-size:13px;line-height:1.5}
 #mesa .dlg .webl{margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.45;color:var(--ink-2)}
 #mesa .webdel{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
-#mesa .webdel.vacia{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 14px;gap:4px 12px}
-#mesa .webdel.vacia .webh,#mesa .webabrir{white-space:nowrap}
-#mesa .webdel.vacia .webh{font-weight:600}#mesa .webdel.vacia .webq{font-weight:400}
-#mesa .webabrir{font-size:12px;min-height:32px;padding:4px 0}
+/* nothing to read (D-574): only its line, in the box's place; not in its web yet, nothing */
+#mesa .webdel.weblinea,#mesa .webdel.webespera{background:none;padding:0;border-radius:0;flex-direction:row}
+#mesa .webdel.webnada{display:none}
+#mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:600;min-height:32px;padding:4px 6px;margin:-4px -6px}
+#mesa .webdel.webespera{visibility:hidden}
+#mesa .pp-hj-del .webabrir{white-space:normal;text-align:left;padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}
 #mesa .webh{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
 #mesa .webn{font-size:11px;font-weight:600;background:var(--acc);color:var(--on-acc);border-radius:999px;padding:1px 7px}
 #mesa .webdel .webp{margin:0}#mesa .webdel .webp b{color:var(--ink)}

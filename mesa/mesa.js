@@ -207,15 +207,6 @@
     if (locked || locking) return;
     return vvPerder();   // varias ventanas, lot 4 (D-558): no cover any more; the window that loses the turn looks («mira»)
   }
-  // the cover of before lot 4, only if «mira» can't be entered (an opening in flight that never ends): nothing runs under it, as always
-  function tapaTurno() {
-    if (!shellReady()) return;
-    root.querySelectorAll('.lock').forEach(x => x.remove());
-    const o = document.createElement('div'); o.className = 'lock';
-    const ed = edPendiente() ? 'Lo demás que hiciste aquí está guardado. El editor tenía cambios sin aplicar: se perderán al usar la otra pestaña.' : 'Lo último que hiciste aquí está guardado.';
-    o.innerHTML = `<div class="card dlg"><h3>La mesa está abierta en otra pestaña</h3><p>Para no pisar cambios, esta se ha pausado. ${ed}</p><div class="form"><div class="row"><button type="button" class="btn" data-act="takeover">Usar aquí</button></div></div></div>`;
-    root.append(o);
-  }
   // ---- varias ventanas · lote 3 (D-552) ----
   // «mira» on: what losing the turn does (lockHere) without the cover. The designer's edit in flight and what is pending are saved
   // while it still has the turn; then nothing writes, the tab's lock goes and the boards in memory with it (another window may
@@ -416,7 +407,6 @@
       if (NUBE.activa && !locked) await nubeAbrir();   // whose is the cloud (D-254): another device's → its pause, as today
       if (locking) await new Promise(r => VV.fin.push(r));   // lost again at once (another window asked): once it is looking (review 2)
       if (locked) { if (mira && !S) await vvVolver(v, true); return; }   // the cloud's pause or a newer Mesa: their cover; another window asked at once: looking, where it was
-   // the page's tasks as the other window left them (the page, open, reads them itself)
       if (!NUBE.activa) { cobLeer(true).then(() => cobAvisar(false)); mesLeer(true).then(() => mesAvisar(false)); entLeer(true).then(() => entAvisar(false)); campLeer(true).then(() => campAvisar(false)); avLeer(true).then(() => avAvisar(false)); estLeer().then(() => estAvisar(false)); }   // nubeAbrir reads them
       await vvVolver(v);
     } catch (e) { toast('No se pudo usar la Mesa aquí: ' + String((e && e.message) || e)); }

@@ -36270,13 +36270,15 @@
       ok(i0 > 0 && i1 > i0, 'el bloque de la pasada: ' + i0 + '–' + i1);
       const fuera = [], j0 = ls.findIndex(l => /---- varias ventanas · lote 4 \(/.test(l)), j1 = ls.findIndex(l => /---- \/varias ventanas · lote 4 ----/.test(l));
       ok(j0 > 0 && j1 > j0, 'el bloque del lote 4: ' + j0 + '–' + j1);
-      ls.forEach((l, i) => { if (i >= i0 && i <= i1) return; if (i > j0 && i < j1 && /\bpz(Pintar|ALaVista|Oir)\(/.test(l)) return; const cod = l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1');
+      const k0 = ls.findIndex(l => /---- varias ventanas · lote 5 \(/.test(l)), k1 = ls.findIndex(l => /---- \/varias ventanas · lote 5 ----/.test(l));   // lot 5: what the cloud brought down is painted by pieces too (D-565)
+      ok(k0 > 0 && k1 > k0, 'el bloque del lote 5: ' + k0 + '–' + k1);
+      ls.forEach((l, i) => { if (i >= i0 && i <= i1) return; if (((i > j0 && i < j1) || (i > k0 && i < k1)) && /\bpz(Pintar|ALaVista|Oir)\(/.test(l)) return; const cod = l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1');
         if (/\bpz(Pasada|Tablero|Tableros|OtroMes|Bandeja|LeerBandeja|Clientes|Ubicaciones|Archivos|SoltarFotos|Armar|Previos|Todos|EnCola|Pintar|ALaVista)\b/.test(cod) && !/^  M\._(in|test)\.piezas = \{/.test(l)) fuera.push(i + 1);
         if (/\bpzMorfMes\b/.test(cod) && !/if \(pzPinta && !keep && pzMorfMes\(/.test(cod)) fuera.push(i + 1);
         if (/\bpz(Pinta|Siembra|Todas|Espera)\s*(\+\+|--|=(?!=))/.test(cod) || /(\+\+|--)\s*pzPinta\b/.test(cod)) fuera.push(i + 1); });
       igual(fuera, [], 'líneas de mesa.js fuera de la pasada que la llaman o cambian su estado'); }
     for (const k of ['pzPintar', 'pzALaVista', 'pzOir']) {
-      igual(usos[k].length, 4, `${k}: su definición, lo que se exporta (MESA._in.piezas y MESA._test.piezas) y su uso en el bloque del lote 4, y son ` + json(usos[k]));
+      igual(usos[k].length, k === 'pzPintar' ? 5 : 4, `${k}: su definición, lo que se exporta (MESA._in.piezas y MESA._test.piezas) y su uso en el bloque del lote 4 (pzPintar, también en el del lote 5: lo que bajó la nube, D-565), y son ` + json(usos[k]));
       ok(usos[k].some(x => x.startsWith('function ' + k + '(')) && usos[k].filter(x => /^M\._(in|test)\.piezas = \{/.test(x)).length === 2, `${k}: ` + json(usos[k]));
     }
     ok(usos.pieza.length && usos.pieza.every(m => m === 'mesa.js') && usos.piezasPintar.length && usos.piezasPintar.every(m => m === 'mesa.js'), 'los ganchos de la página personal: ' + json([usos.pieza, usos.piezasPintar]));
@@ -36910,7 +36912,7 @@
     } finally { await vaFin(); }
   });
 
-  prueba('VA8', '«Apagado» (D-541, D-545; encendido por el lote 4, D-559): solo mesa.js enciende el modo, en su bloque del lote 4, y cuelga el estado en el del lote 1; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente', async () => {
+  prueba('VA8', '«Apagado» (D-541, D-545; encendido por el lote 4, D-559): solo mesa.js enciende el modo, en su bloque del lote 4, y cuelga el estado en el del lote 1; solomira.js va sin async justo detrás de mesa.js, en la lista de vigia.js y no en movil.html; al abrir no hay ningún nodo ni estilo suyo; la nube solo dice «ok» con «En la nube» sin nada pendiente y con «Mirando» si la Mesa está en otro aparato (lote 5)', async () => {
     const tx = async f => (await W.fetch(f + '?va=' + Date.now())).text();
     const ix = await tx('index.html'), mods = [...ix.matchAll(/<script([^>]*)\ssrc="([^"?]+)/g)].map(m => [m[2], /\basync\b/.test(m[1])]);
     const i = mods.findIndex(m => m[0] === 'mesa.js'); igual(mods[i + 1], ['solomira.js', false], 'solomira.js no va sin async justo detrás de mesa.js');
@@ -36940,7 +36942,8 @@
     igual(M._in.soloMira.activo(), false, 'abre mirando');
     // la nube: «ok» solo en «guardado», con «En la nube», y algo sin subir pasa a «aviso»
     const nu = await tx('nube.js'), ct = nu.slice(nu.indexOf('function chipTexto'), nu.indexOf('let PINTADO'));
-    igual((ct.match(/'ok'/g) || []).length, 1, 'más de un «ok» en chipTexto');
+    igual((ct.match(/'ok'/g) || []).length, 2, 'más de dos «ok» en chipTexto');   // lot 5 (D-565): «Mirando», quiet, while the Mesa is on another device
+    ok(/\['ok', 'Mirando', ''\]/.test(ct), 'el segundo «ok» no es el «Mirando» de la Mesa en otro aparato');
     ok(/case 'guardado': return \[e\.cola \|\| nf \? 'sube' : 'ok', nf \? .* : 'En la nube'/.test(ct), '«ok» no es «En la nube» sin nada pendiente');
     ok(/ESTADO\.sinSubir && X\(\)\.NUBE\.activa \? 'aviso'/.test(nu), 'lo que quedó sin subir no pasa a «aviso»');
   });
@@ -37269,7 +37272,7 @@
     const mj = await tx('mesa.js');
     { const ls = mj.split('\n'), en = [];   // lote 4 (D-558): también al abrir con la Mesa en uso (arrancar) y al perder el turno (vvPerder)
       ls.forEach((l, i) => { if (/\bmira = true\b/.test(l) && !/^\s*\/\//.test(l)) { let j = i; while (j > 0 && !/^  (async )?function (\w+)/.test(ls[j])) j--; en.push((ls[j].match(/function (\w+)/) || [])[1]); } });
-      igual(en, ['miraPoner', 'arrancar', 'vvPerder'], '«mira» se enciende en otro sitio'); }
+      igual(en, ['miraPoner', 'arrancarYa', 'vvPerder', 'nubeMira'], '«mira» se enciende en otro sitio'); }   // lote 5 (D-565): y con la Mesa en otro aparato (nubeMira); arrancar abre con arrancarYa
     ok(/M\._test\.sinTurno = async si => \{/.test(mj), 'sin el gancho de las pruebas');
     ok(/if \(NUBE\.activa && !mira && Date\.now\(\) - zfLeido > 110e3\) await zfLeer\(\);/.test(mj), 'lo que dijo Zernio se lee también mirando');
     await M.flush();
@@ -37409,6 +37412,7 @@
     const bc = new BroadcastChannel('mesa-feed');
     bc.onmessage = e => { const d = e.data; if (!d) return; oido.push(d.t);
       if (d.t === 'vv-ed?' && o.ed != null) bc.postMessage({ t: 'vv-ed', id: 've-otra', q: d.q, ed: o.ed });
+      if (d.t === 'vv-nube?' && o.nube) bc.postMessage({ t: 'vv-nube', id: 've-otra', q: d.q, ...o.nube });   // lote 5: de quién es la Mesa
       if (d.t === 'claim' && soltar) { soltar(); soltar = null; } };
     const suelta = () => { if (soltar) { soltar(); soltar = null; } };
     return { tiene, oido, cogido: () => cogido, suelta, decir: m => bc.postMessage(m), fin: () => { suelta(); bc.close(); } };
@@ -37760,6 +37764,298 @@
     } finally { await veFin(); }
   });
   // ---- /varias-ventanas · lote 4 ----
+
+  // ---- varias-ventanas · lote 5 ---- entre navegadores u ordenadores: la nube (D-565 a D-570)
+  // =====================================================================================================
+  // un servidor de mentira (nunca la red) con lo del esquema 9: quién tiene la Mesa, su petición, su editor, «Cancelar» y la bajada
+  const VF_OTRO = 'mac-safari-a1b2c3d4e5f60718', VF_OTRO_N = 'Mac · Safari (a1b2)', VF_OTRO2 = 'win-edge-9f8e7d6c5b4a3210';
+  function vfMundo(o = {}) {
+    const llamadas = [], reg = new Map(); let orden = 0, turno = 1;
+    const E = { tiene: o.tiene === undefined ? VF_OTRO : o.tiene, editor: o.editor == null ? null : o.editor, latidoHace: o.latidoHace || 0, pide: null, cola: 0, rechazo: null, alPedir: null };
+    const base = () => ({ ok: true, epoca: 'e-vf', hora: new Date().toISOString(), version_minima: '0.0', con_editor: true });
+    const T = d => ({ ...base(), turno, orden, tuyo: !!E.tiene && E.tiene === d, libre: !E.tiene, total: reg.size,
+      tiene: E.tiene ? { dispositivo: E.tiene, desde: new Date(Date.now() - 3600e3).toISOString(), latido: new Date(Date.now() - E.latidoHace * 1000).toISOString(), latido_hace: E.latidoHace, cola: E.cola, editor: E.editor } : null,
+      pide: E.pide ? { dispositivo: E.pide, hace: 0, ultima_hace: 0, tuyo: E.pide === d } : null });
+    const sv = { rpc: async (fn, a) => {
+      a = JSON.parse(JSON.stringify(a || {})); llamadas.push({ fn, a });
+      if (fn === 'mesa_turno_ver') return T(a.dispositivo);
+      if (fn === 'mesa_turno_pedir') { if (E.tiene !== a.dispositivo) E.pide = a.dispositivo; const r = T(a.dispositivo); if (E.alPedir) E.alPedir(E); return r; }
+      if (fn === 'mesa_turno_no_pedir') { if (E.pide === a.dispositivo) E.pide = null; return T(a.dispositivo); }
+      if (fn === 'mesa_turno_latido') { if (E.rechazo) return { ok: false, error: E.rechazo, epoca: 'e-vf' }; if (E.tiene !== a.dispositivo) return { ok: false, error: { codigo: 'turno', http: 423, dispositivo: E.tiene }, epoca: 'e-vf' }; E.editor = 'editor' in a ? a.editor : null; return T(a.dispositivo); }
+      if (fn === 'mesa_turno_reclamar') { if (E.tiene && E.tiene !== a.dispositivo && !a.forzar) return { ok: false, error: { codigo: 'turno', http: 423, dispositivo: E.tiene }, epoca: 'e-vf' }; if (E.tiene !== a.dispositivo) { E.tiene = a.dispositivo; turno++; } E.pide = null; E.editor = null; return T(a.dispositivo); }
+      if (fn === 'mesa_turno_soltar') { E.tiene = null; E.editor = null; return T(a.dispositivo); }
+      if (fn === 'mesa_bajar') { const l = [...reg.values()].filter(x => x.orden > a.desde).sort((x, y) => x.orden - y.orden), p = l.slice(0, a.limite || 500); return { ...base(), filas: JSON.parse(JSON.stringify(p)), hasta: p.length ? p[p.length - 1].orden : orden, mas: l.length > p.length, orden }; }
+      if (fn === 'mesa_actividad') return { ...base(), filas: [], hasta: a.desde, mas: false };
+      if (fn === 'mesa_escribir') return { ...base(), turno, orden, resultados: a.cambios.map(c => { const k = c.almacen + '|' + c.clave, v = reg.get(k), nv = (v ? v.version : 0) + 1; orden++; reg.set(k, { almacen: c.almacen, clave: c.clave, valor: JSON.parse(JSON.stringify(c.valor)), version: nv, orden, borrado: c.valor === null, dispositivo: a.dispositivo, turno }); return { almacen: c.almacen, clave: c.clave, estado: 'ok', version: nv, orden }; }) };
+      return { ok: false, error: { codigo: 'forma', http: 400 } };
+    } };
+    const al = { subir: async () => true, archivo: async () => { throw Object.assign(new Error('no está'), { status: 404 }); }, listar: async () => [] };
+    const escribir = (a, k, valor) => { orden++; const v = reg.get(a + '|' + k); reg.set(a + '|' + k, { almacen: a, clave: k, valor: JSON.parse(JSON.stringify(valor)), version: (v ? v.version : 0) + 1, orden, borrado: valor == null, dispositivo: E.tiene || VF_OTRO, turno }); };
+    return { sv, al, E, reg, llamadas, escribir, fns: () => llamadas.map(l => l.fn), latidos: () => llamadas.filter(l => l.fn === 'mesa_turno_latido'), valor: (a, k) => (reg.get(a + '|' + k) || {}).valor };
+  }
+  // la nube abierta como al arrancar (mesa.js, nubeAbrir) contra ese servidor
+  async function vfAbrir(F) { M._in.NUBE.activa = true; await M._in.diario.vaciar(); M.nube._con(F.sv, F.al); await M._test.vv.nubeAbrir(); }
+  async function vfFin() {   // cada paso aparte: un fallo no deja la nube encendida para la prueba siguiente
+    for (const f of [() => M.libre.cerrar(), () => M._in.closeDetail(), () => M._in.clearToasts(), () => paginaCerrada(), () => M._test.vv.nubeFuera()]) { try { f(); } catch (e) { /* */ } }
+    await nbLimpiar(); await vvUsar();
+  }
+  const vfToast = re => qa('#mesa .toasts .toast').some(t => re.test(t.textContent));
+
+  prueba('VF1', 'La Mesa abierta en otro aparato no tapa (D-565): al abrir, esta ventana mira —sin tapa, en el mismo tablero, «Mirando · en uso en <aparato>» y «Usar aquí»—, el estado de la nube calla mientras todo va bien, «Mirando…» abre el panel de la nube y nada se escribe ni se pide; status().locked sigue en true', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    const F = vfMundo();
+    try {
+      await vfAbrir(F);
+      igual(vcEstado(), [true, false, true], 'no mira, o tapa');
+      ok(!q('#mesa .lock'), 'queda una tapa: ' + ((q('#mesa .lock') || {}).textContent || '').slice(0, 120));
+      igual(M.board() && M.board().key, k, 'otro tablero');
+      await hasta(() => /^Mirando · en uso en Mac · Safari \(a1b2\)/.test(veEst()) && q('#mesa .vv-est .vv-usar'), 3000, 'el estado: ' + veEst());
+      ok(M._test.vv.estado().baja, 'esta ventana, con el cerrojo, no es la que baja');
+      const chip = q('.appbar .nubest');
+      ok(chip && chip.textContent === 'Mirando' && W.getComputedStyle(chip).display === 'none', 'el estado de la nube se ve o dice otra cosa: ' + (chip && chip.textContent));
+      const t = q('#mesa .vv-est .vv-txt');
+      ok(t && t.dataset.nube === 'panel' && t.getAttribute('role') === 'button' && t.tabIndex === 0, '«Mirando…» no es la puerta del panel');
+      t.click(); await hasta(() => q('.detail[data-dlg="nube"]:not([hidden])'), 3000, 'el panel de la nube'); M._in.closeDetail();
+      const n = await vcEscrituras(async () => { M._in.render(); await espera(300); }); vcNada(n, 'mirando');
+      ok(!F.fns().some(f => /pedir|reclamar|escribir|latido/.test(f)), 'habló de más con el servidor: ' + json(F.fns()));
+    } finally { await vfFin(); }
+  });
+
+  prueba('VF2', 'Lo que cambia en el otro aparato llega sin recargar (D-565): una mirada baja el tablero que se ve y pinta solo esa pieza, las otras ventanas la oyen por el canal, y el estado dice quién tiene la Mesa (otro aparato, o «Mirando» solo si está libre)', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    const F = vfMundo(), oido = [], bc = new BroadcastChannel('mesa-feed'); bc.onmessage = e => oido.push(e.data);
+    try {
+      await vfAbrir(F);
+      const rec = JSON.parse(JSON.stringify(await M._in.idbGet('boards', k)));
+      rec.slots.find(x => x.id === 'r1').memo = 'escrito en el otro'; rec.savedAt = new Date(Date.now() + 5000).toISOString();
+      F.escribir('boards', k, rec);
+      const c2 = celda('r2');
+      const m = await M.nube._mirarMac();
+      ok(m && m.nuevos >= 1, 'la mirada no bajó nada: ' + json(m));
+      await hasta(() => slot('r1') && slot('r1').memo === 'escrito en el otro', 3000, 'el cambio pintado');
+      ok(celda('r2') === c2, 'se rehízo el feed entero');
+      await hasta(() => oido.some(d => d && d.t === 'piezas' && (d.p || []).some(x => x[0] === 'boards' && x[1] === k)), 2000, 'que las otras ventanas lo oigan');
+      igual(M._in.mira, true, 'dejó de mirar');
+      F.E.tiene = VF_OTRO2; await M.nube._mirarMac();
+      await hasta(() => /^Mirando · en uso en Windows · Edge \(9f8e\)/.test(veEst()), 2000, 'quién la tiene ahora: ' + veEst());
+      F.E.tiene = null; await M.nube._mirarMac();
+      await hasta(() => /^Mirando(?! ·)/.test(veEst()), 2000, '«Mirando» solo, libre: ' + veEst());
+      ok(!F.fns().some(f => /pedir|reclamar|escribir/.test(f)), 'con la Mesa libre, la cogió: ' + json(F.fns()));
+    } finally { bc.close(); await vfFin(); }
+  });
+
+  prueba('VF3', '«Usar aquí» con el editor del otro aparato con cambios sin aplicar (D-567): pregunta «<aparato> tiene cambios sin aplicar», con «Cancelar» delante, y «Cancelar» no la pide; «Usar aquí» la pide (D-254) y, al cogerla, guarda dónde estaba para volver tras recargar (D-566)', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    const F = vfMundo({ editor: true });
+    try {
+      await vfAbrir(F);
+      await hasta(() => q('#mesa .vv-est .vv-usar'), 3000, '«Usar aquí»');
+      q('#mesa .vv-est .vv-usar').click();
+      const p = await hasta(() => vePreg(), 3000, 'la pregunta');
+      igual(p.querySelector('h3').textContent, `${VF_OTRO_N} tiene cambios sin aplicar`, 'su título');
+      igual(D.activeElement && D.activeElement.dataset.vv, 'no', '«Cancelar» no tiene el foco');
+      p.querySelector('[data-vv="no"]').click(); await espera(150);
+      ok(!vePreg() && !F.fns().includes('mesa_turno_pedir'), '«Cancelar» la pidió');
+      ok(M._in.mira && M._test.vv.estado().baja, 'dejó de mirar');
+      F.E.alPedir = E => { E.tiene = null; E.editor = null; };   // el otro sube y la suelta enseguida
+      q('#mesa .vv-est .vv-usar').click();
+      (await hasta(() => vePreg(), 3000, 'la pregunta otra vez')).querySelector('[data-vv="si"]').click();
+      await hasta(() => M.nube._nucleo() && M.nube._nucleo()._recargas >= 1, 9000, 'que la coja y recargue');
+      ok(F.fns().includes('mesa_turno_pedir') && F.fns().includes('mesa_turno_reclamar'), 'no la pidió ni reclamó: ' + json(F.fns()));
+      const v = JSON.parse(W.sessionStorage.getItem('mesa-vv-volver') || 'null');
+      ok(v && v.v && v.v.k === k && Date.now() - v.t < 15000, 'no guardó dónde estaba: ' + json(v));
+    } finally { W.sessionStorage.removeItem('mesa-vv-volver'); await vfFin(); }
+  });
+
+  prueba('VF4', '«<aparato> no contesta» (D-254, D-566): sale encima de la ventana que mira con «Cancelar», «Esperar más» y «Usarla aquí»; «Cancelar» la quita, retira la petición (esquema 9) y la ventana sigue mirando', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo({ latidoHace: 40 });
+    try {
+      await vfAbrir(F);
+      await hasta(() => q('#mesa .vv-est .vv-usar'), 3000, '«Usar aquí»');
+      q('#mesa .vv-est .vv-usar').click();
+      const c = await hasta(() => q('#mesa .nubelock [data-nube="cancelar"]'), 5000, '«no contesta»');
+      const lk = q('#mesa .nubelock');
+      ok(/Mac · Safari \(a1b2\) no contesta/.test(lk.textContent) && lk.querySelector('[data-nube="esperar"]') && lk.querySelector('[data-nube="forzar"]'), 'sin su título, «Esperar más» o «Usarla aquí»: ' + lk.textContent.slice(0, 200));
+      ok(F.E.pide, 'no la pidió');
+      c.click(); await hasta(() => !q('#mesa .nubelock'), 2000, 'que «Cancelar» la quite');
+      await hasta(() => F.fns().includes('mesa_turno_no_pedir') && F.E.pide == null, 2000, 'que retire la petición');
+      ok(M._in.mira && M._test.vv.estado().baja && /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 'no sigue mirando: ' + veEst());
+      igual(M.nube._nucleo().estado().fase, 'pausada', 'la nube no volvió a «pausada»');
+      ok(!F.fns().includes('mesa_turno_reclamar'), 'la cogió');
+    } finally { await vfFin(); }
+  });
+
+  prueba('VF5', 'El aparato que cede la Mesa mira, sin tapa (D-565): lo último (aún sin guardar) sube antes de soltarla, después esta ventana mira con «en uso en <aparato>», en el mismo tablero y con el ⌘Z vacío', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    const F = vfMundo({ tiene: null });
+    try {
+      await vfAbrir(F);
+      igual(vcEstado(), [false, false, false], 'no abrió con el turno');
+      M._test.setMemo('r1', 'lo último de aquí');   // aún en su temporizador
+      F.E.pide = VF_OTRO;
+      await hasta(() => M._in.mira, 9000, 'que ceda y mire');
+      await hasta(() => !q('#mesa .nubelock'), 4000, 'que quite el aviso de «pasa a»');
+      ok(/en uso en Mac · Safari \(a1b2\)/.test(veEst()), 'el estado: ' + veEst());
+      ok(!q('#mesa .lock'), 'queda una tapa');
+      const r = F.valor('boards', k), fs = F.fns();
+      ok(r && r.slots.find(x => x.id === 'r1').memo === 'lo último de aquí', 'lo último no subió: ' + json(r && r.slots.find(x => x.id === 'r1')));
+      ok(fs.lastIndexOf('mesa_escribir') >= 0 && fs.lastIndexOf('mesa_escribir') < fs.indexOf('mesa_turno_soltar'), 'soltó antes de subir: ' + json(fs));
+      igual([M.board() && M.board().key, M._test.hist().undo], [k, 0], 'otro tablero o queda ⌘Z');
+    } finally { await vfFin(); }
+  });
+
+  prueba('VF6', 'La Mesa cogida en otro aparato (D-565): esta ventana deja de escribir y mira; el editor con cambios sin aplicar se cierra y lo dice, y un aviso dice dónde se abrió', async () => {
+    await tablero([pub(1), pub(2)]); await poner('r1', [await foto('vf6.jpg')]); await M.flush();
+    const F = vfMundo({ tiene: null });
+    try {
+      await vfAbrir(F);
+      await abrirEditor('r1'); accion('add-txt'); await espera(80);
+      ok(M._in.xfer.edPendiente(), 'el editor sin cambios');
+      F.E.rechazo = { codigo: 'turno', http: 423, dispositivo: VF_OTRO }; F.E.tiene = VF_OTRO;
+      await hasta(() => M._in.mira, 9000, 'que mire');
+      ok(!M.libre.abierto(), 'el editor sigue abierto');
+      await hasta(() => q('.toasts .toast[data-msg="vv-ed"]'), 2000, 'el aviso del editor');
+      await hasta(() => vfToast(/La Mesa se abrió en Mac · Safari \(a1b2\): esta ventana mira/), 2000, 'el aviso de dónde se abrió');
+      ok(!q('#mesa .lock') && /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 'tapa, o el estado: ' + veEst());
+    } finally { await vfFin(); }
+  });
+
+  prueba('VF7', 'Tras recargar por «Usar aquí» (D-566): la ventana abre donde estaba —su tablero y la publicación abierta—; lo guardado se usa una vez y uno de hace más de 2 minutos no', async () => {
+    const k = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    try {
+      W.sessionStorage.setItem('mesa-vv-volver', JSON.stringify({ t: Date.now(), v: { k, c: CLIENTE, pp: false, slot: 'r2', idx: 0, sc: [] } }));
+      await M._test.vv.trasRecargar();
+      await hasta(() => { const d = q('.detail:not([hidden])'); return d && d.dataset.slot === 'r2'; }, 3000, 'la publicación abierta');
+      ok(!W.sessionStorage.getItem('mesa-vv-volver'), 'lo guardado sigue');
+      M._in.closeDetail(); await espera(100);
+      W.sessionStorage.setItem('mesa-vv-volver', JSON.stringify({ t: Date.now() - 180000, v: { k, c: CLIENTE, pp: false, slot: 'r1', idx: 0, sc: [] } }));
+      await M._test.vv.trasRecargar(); await espera(250);
+      ok(!q('.detail:not([hidden])'), 'abrió lo de hace 3 minutos');
+    } finally { W.sessionStorage.removeItem('mesa-vv-volver'); M._in.closeDetail(); }
+  });
+
+  prueba('VF8', 'Una ventana sin el cerrojo pregunta a la que lo tiene de quién es la Mesa (D-565): «Mirando · en uso en <aparato>» si esa mira por la nube, «en uso en otra ventana» si trabaja; el aviso de «solo mira» nombra el aparato', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const nube = { aqui: true, quien: VF_OTRO_N }, o = veOtra({ nube });   // lo que contesta se puede cambiar después
+    try {
+      M._in.NUBE.activa = true;
+      await vvOtra('vf8-otra'); await o.tiene;
+      await M._test.vv.quien();
+      await hasta(() => /^Mirando · en uso en Mac · Safari \(a1b2\)/.test(veEst()), 2000, 'el estado: ' + veEst());
+      M._in.soloMira.avisar(); await hasta(() => vfToast(/Esta ventana solo mira: la Mesa se está usando en Mac · Safari \(a1b2\)\./), 2000, 'el aviso de «solo mira»');
+      nube.aqui = false; delete nube.quien;   // la que tiene el cerrojo trabaja
+      await M._test.vv.quien();
+      await hasta(() => /^Mirando · en uso en otra ventana/.test(veEst()), 3000, 'el estado: ' + veEst());
+    } finally { o.fin(); M._in.NUBE.activa = false; await veFin(); }
+  });
+
+  prueba('VF9', 'El editor con cambios sin aplicar va en el latido (D-567): sin cambios, «false»; con cambios, «true» en el latido siguiente; al cerrarlo, «false» otra vez', async () => {
+    await tablero([pub(1)]); await poner('r1', [await foto('vf9.jpg')]); await M.flush();
+    const F = vfMundo({ tiene: null });
+    try {
+      await vfAbrir(F);
+      await hasta(() => F.latidos().length, 4000, 'un latido');
+      igual(F.latidos().pop().a.editor, false, 'sin el editor abierto');
+      await abrirEditor('r1'); accion('add-txt'); await espera(80);
+      await hasta(() => F.latidos().pop().a.editor === true, 4000, 'el latido con el editor con cambios');
+      M.libre.cerrar(); await espera(50);
+      await hasta(() => F.latidos().pop().a.editor === false, 4000, 'el latido al cerrarlo');
+    } finally { await vfFin(); }
+  });
+  prueba('VF10', 'La ventana que baja pierde el cerrojo (revisión del lote 5): deja de bajar y mira como entre ventanas, sin la pausa de la nube (que decide al pedir el turno otra vez); lo que estaba pidiendo se retira y su capa se va', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo(); let o = null, p = null;
+    try {
+      await vfAbrir(F);
+      ok(M._in.bajaAqui(), 'no es la que baja');
+      p = M._test.vv.usar();
+      await hasta(() => /Pidiendo la Mesa a/.test((q('#mesa .nubelock') || {}).textContent || ''), 3000, '«Pidiendo la Mesa a…»');
+      await hasta(() => F.E.pide, 3000, 'que la pida');
+      o = veOtra({ nube: { aqui: false } });
+      await vvOtra('vf10-otra'); await o.tiene;
+      await hasta(() => !M._in.bajaAqui() && !M._in.NUBE.pausa, 3000, 'sigue con la pausa de la nube');
+      ok(M._in.mira && M._in.NUBE.modo == null && !q('#mesa .nubelock'), 'no mira, la nube sin decidir o la capa sigue');
+      await hasta(() => F.E.pide == null && F.fns().includes('mesa_turno_no_pedir'), 4000, 'que retire la petición');
+      await Promise.race([p, espera(5000)]);
+      ok(!F.fns().some(f => f === 'mesa_turno_reclamar'), 'la cogió igualmente');
+      await M._test.vv.quien();
+      await hasta(() => /^Mirando · en uso en otra ventana/.test(veEst()), 3000, 'el estado: ' + veEst());
+    } finally { if (o) o.fin(); await vfFin(); }
+  });
+
+  prueba('VF11', 'Se cierra la ventana que bajaba (revisión del lote 5): la primera que mira sin cerrojo lo coge y baja ella, solo para mirar (sin pedir ni coger la Mesa)', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo(), o = veOtra({ nube: { aqui: true, quien: VF_OTRO_N } });
+    try {
+      M._in.NUBE.activa = true; await M._in.diario.vaciar(); M.nube._con(F.sv, F.al);
+      await vvOtra('vf11-otra'); await o.tiene;
+      await hasta(() => M._in.mira && !M._in.bajaAqui(), 3000, 'que mire sin el cerrojo');
+      await M._test.vv.quien();
+      await hasta(() => /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
+      const n0 = F.llamadas.length;
+      o.decir({ t: 'vv-suelta', id: 've-otra', nube: VF_OTRO_N }); await espera(150); o.suelta();   // as a closing page: it says it before its lock goes (review 2)
+      await hasta(() => M._in.bajaAqui(), 5000, 'que coja el cerrojo y baje ella');
+      const fns = F.llamadas.slice(n0).map(l => l.fn);
+      ok(fns.includes('mesa_turno_ver') && !fns.some(f => /pedir|reclamar|escribir|latido|soltar/.test(f)), 'habló de más con el servidor: ' + fns.join());
+      ok(!q('#mesa .lock') && M.status().locked, 'una tapa, o trabaja');
+      await hasta(() => /^Mirando · en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
+    } finally { o.fin(); await vfFin(); }
+  });
+
+  prueba('VF12', 'Una skill en una ventana que mira la Mesa de otro aparato (revisión del lote 5): MESA.open abre para mirar —sin escribir, sin «Cargando…» pegado— y MESA.init de un mes nuevo dice que pulse «Usar aquí»', async () => {
+    const k1 = (await tablero([pub(1)])).key;
+    const r2 = await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
+    ok(r2 && r2.key, 'sin el segundo tablero: ' + json(r2));
+    await M.open(k1); await M.flush();
+    const F = vfMundo();
+    try {
+      await vfAbrir(F);
+      ok(M._in.bajaAqui(), 'no mira la Mesa del otro');
+      const n = await vcEscrituras(async () => { await M.open(r2.key); await espera(400); });
+      vcNada(n, 'MESA.open mirando');
+      ok(M.board() && M.board().key === r2.key && M._in.mira && M.status().locked, 'no abrió el otro tablero, o dejó de mirar: ' + (M.board() && M.board().key));
+      ok(!/Cargando/.test((q('.save') || {}).textContent || ''), '«Cargando…» pegado');
+      const r3 = await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2027-01', slots: [pub(1, 'Foto', 3, '2027-01')], past: [] });
+      ok(r3 && /en uso en Mac · Safari \(a1b2\).*Usar aquí/.test(r3.error || ''), 'el mes nuevo: ' + json(r3));
+      ok(M._in.mira && M._in.bajaAqui() && !F.fns().some(f => /pedir|reclamar|escribir/.test(f)), 'dejó de mirar o habló de más: ' + F.fns().join());
+    } finally { await vfFin(); }
+  });
+
+  prueba('VF13', 'La capa de «no contesta» con el teclado y la puerta del panel (revisión del lote 5): es un diálogo con su título, Esc es «Cancelar»; «Mirando…» es la puerta solo en la ventana que abrió la nube', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo({ latidoHace: 40 });
+    try {
+      await vfAbrir(F);
+      await hasta(() => q('#mesa .vv-est .vv-txt[data-nube="panel"]'), 3000, 'la puerta del panel');
+      const t = q('#mesa .vv-est .vv-txt'); ok(t.getAttribute('role') === 'button' && t.tabIndex === 0 && t.querySelector('.vv-q').getAttribute('role') === 'status', 'la puerta sin su botón o sin región viva');
+      M._test.vv.usar();
+      await hasta(() => q('#mesa .nubelock [data-nube="cancelar"]'), 30000, '«no contesta»');
+      const c = q('#mesa .nubelock'); ok(c.getAttribute('role') === 'alertdialog' && c.getAttribute('aria-labelledby') && W.document.getElementById(c.getAttribute('aria-labelledby')), 'la capa sin su papel o su título');
+      ok(c.getAttribute('aria-modal') === 'true' && W.document.activeElement === c.querySelector('[data-nube="cancelar"]'), 'la capa no es modal o el foco no empieza en «Cancelar»: ' + (W.document.activeElement && W.document.activeElement.textContent));
+      (W.document.activeElement || c).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await hasta(() => !q('#mesa .nubelock') && F.E.pide == null, 4000, 'que Esc la cancele');
+      ok(M._in.mira && M._in.bajaAqui(), 'dejó de mirar');
+      // una ventana que no abrió la nube (sin el cerrojo): su «Mirando…» no es la puerta (el panel diría «Apagada»)
+      M.nube._soltar();
+      M._in.soloMira.poner(true, { quien: VF_OTRO_N });
+      ok(!q('#mesa .vv-est .vv-txt[data-nube]'), 'la puerta sin la nube abierta');
+    } finally { await vfFin(); }
+  });
+  prueba('VF14', 'Recién cedida la Mesa (prueba de dos ordenadores): libre un instante y con quien la pidió, la ventana que mira ya nombra a ese aparato; libre del todo, «Mirando»', async () => {
+    await tablero([pub(1)]); await M.flush();
+    const F = vfMundo();
+    try {
+      await vfAbrir(F);
+      await hasta(() => /en uso en Mac · Safari \(a1b2\)/.test(veEst()), 3000, 'el estado: ' + veEst());
+      F.E.tiene = null; F.E.pide = VF_OTRO; await M.nube._mirarMac(true);
+      ok(/^Mirando · en uso en Mac · Safari \(a1b2\)/.test(veEst()), 'libre y pedida: perdió el nombre: ' + veEst());
+      F.E.pide = null; await M.nube._mirarMac(true);
+      await hasta(() => !/en uso en/.test(veEst()) && /Mirando/.test(veEst()), 3000, 'libre del todo: ' + veEst());
+      ok(M._in.mira && M._in.bajaAqui() && !F.fns().some(f => /pedir|reclamar|escribir/.test(f)), 'dejó de mirar o habló de más: ' + F.fns().join());
+    } finally { await vfFin(); }
+  });
+  // ---- /varias-ventanas · lote 5 ----
 
 
   window.pasarBateria = pasar;

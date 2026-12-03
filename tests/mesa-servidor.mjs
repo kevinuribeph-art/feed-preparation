@@ -251,6 +251,26 @@ async function main() {
   ok(bien(r) && r.json.tiene.cola === 1 && r.json.tiene.cola_desde === colaDesde, 'con cola sin vaciar, «desde» sigue siendo el del primer latido con cola', r.text);
   r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 0 });
   ok(bien(r) && r.json.tiene.cola === 0 && r.json.tiene.cola_desde === null, 'con la cola vacía, sin «desde»', r.text);
+  // esquema 9 (varias ventanas, lote 5, D-567): el latido dice si el editor tiene cambios sin aplicar, y quien la pide lo ve
+  ok(bien(r) && r.json.con_editor === true && r.json.tiene.editor === null, 'esquema 9: la respuesta dice que el latido acepta «editor»; sin decirlo, null', r.text);
+  r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 0, editor: true });
+  ok(bien(r) && r.json.tiene.editor === true, 'A late con el editor con cambios sin aplicar: queda apuntado', r.text);
+  r = await K('mesa_turno_ver', { dispositivo: DB });
+  ok(bien(r) && r.json.tiene && r.json.tiene.editor === true && r.json.con_editor === true, 'B lo ve sin pedirla (para preguntar antes de quitársela)', r.text);
+  r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 0 });
+  ok(bien(r) && r.json.tiene.editor === null, 'un latido sin «editor» (una Mesa anterior, el iPhone) lo deja en null: no se sabe', r.text);
+  r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 0, editor: false });
+  ok(bien(r) && r.json.tiene.editor === false, 'y con el editor sin cambios, false', r.text);
+  await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 0, editor: true });
+  // esquema 9 (D-566): «Cancelar» de «no contesta» retira la petición, solo la de quien la retira
+  r = await K('mesa_turno_no_pedir', { dispositivo: DA });
+  ok(bien(r) && r.json.pide && r.json.pide.dispositivo === DB, 'A no puede retirar la petición de B (solo quien la hizo)', r.text);
+  r = await K('mesa_turno_no_pedir', { dispositivo: DB });
+  ok(bien(r) && r.json.pide === null && r.json.tiene && r.json.tiene.dispositivo === DA, 'B retira su petición: ya no hay petición y A sigue con la Mesa', r.text);
+  r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 0, editor: true });
+  ok(bien(r) && r.json.pide === null, 'el latido de A ya no la ve (no cede por ella)', r.text);
+  r = await K('mesa_turno_no_pedir', { dispositivo: 'x' }); ok(rech(r, 'forma', 400), 'retirarla con un dispositivo malo: «forma»', r.text);
+  r = await K('mesa_turno_pedir', { dispositivo: DB, app: APP }); ok(bien(r) && r.json.pide && r.json.pide.dispositivo === DB, 'B la vuelve a pedir', r.text);
   r = await K('mesa_turno_latido', { dispositivo: DB, turno: n1, app: APP, cola: 0 }); ok(rech(r, 'turno', 423) && r.json.epoca === EPOCA, 'B no late con un turno que no tiene: rechazo «turno» (423), con la época', r.text);
   r = await K('mesa_turno_soltar', { dispositivo: DB, turno: n1 }); ok(rech(r, 'turno', 423), 'B no suelta lo que no tiene', r.text);
   r = await esc(DB, n1, [cambio('k9', null, 1)]); ok(rech(r, 'turno', 423) && r.json.error.turno === n1 && !(await fila('k9')), 'B no escribe sin tenerla: rechazo «turno» y nada escrito', r.text);
@@ -258,17 +278,20 @@ async function main() {
   ok(a1 && a1.detalle.codigo === 'turno' && a1.detalle.http === 423 && a1.usuario === uk && a1.sesion, 'y ese lote rechazado deja su fila (código, quién, su sesión, qué ordenador)', JSON.stringify(a1));
   r = await reclamar(DB, n1); ok(rech(r, 'turno', 423) && r.json.error.dispositivo === DA, 'sin forzar, B no se la quita a A: rechazo «turno» que dice quién la tiene', r.text);
   r = await K('mesa_turno_soltar', { dispositivo: DA, turno: n1 }); ok(bien(r) && r.json.libre && r.json.turno === n1, 'A la suelta: queda libre con el mismo número', r.text);
+  ok((await sql('select editor from mesa.turno where id'))[0].editor === null, 'al soltarla, el «editor» se olvida (esquema 9)');
   r = await esc(DA, n1, [cambio('k4', null, 1)]); ok(rech(r, 'turno', 423) && !(await fila('k4')), 'después de soltarla, A ya no escribe', r.text);
   r = await reclamar(DB, n1 - 1);
   const n2 = r.json && r.json.turno;
   ok(bien(r) && r.json.tuyo && n2 === n1 + 1 && r.json.pide === null && r.json.orden >= 3, 'libre, B la reclama (sin forzar, `visto` no importa): el número sube, su petición se borra y dice hasta dónde bajar', r.text);
   r = await esc(DA, n1, [cambio('k4', null, 1)]); ok(rech(r, 'turno', 423) && !(await fila('k4')), 'la escritura del turno viejo se rechaza entera', r.text);
   r = await K('mesa_turno_latido', { dispositivo: DA, turno: n1, app: APP, cola: 2 }); ok(rech(r, 'turno', 423), 'y su latido también: así sabe que la ha perdido', r.text);
-  r = await K('mesa_turno_latido', { dispositivo: DB, turno: n2, app: APP, cola: 4 });
+  r = await K('mesa_turno_latido', { dispositivo: DB, turno: n2, app: APP, cola: 4, editor: true });
+  ok(bien(r) && r.json.tiene.editor === true, 'B late con el editor con cambios (esquema 9)', r.text);
   r = await reclamar(DA, n2 - 1, true); ok(rech(r, 'turno_cambiado', 409) && r.json.error.turno === n2, 'forzar con un número viejo: «turno_cambiado» (409)', r.text);
   r = await reclamar(DA, n2, true);
   let T = r.json && r.json.turno;
   ok(bien(r) && T === n2 + 1 && r.json.tuyo, 'si B no contesta, Kevin decide: A la fuerza con el número que vio', r.text);
+  ok(r.json.tiene && r.json.tiene.editor === null && (await sql('select editor from mesa.turno where id'))[0].editor === null, 'al forzarla, el «editor» de B se olvida (esquema 9: no es el de A)', r.text);
   a1 = await ultimaAct(`tipo = 'turno_forzado'`);
   ok(a1 && a1.dispositivo === DA && a1.detalle.antes === DB && +a1.detalle.turno_antes === n2 && +a1.detalle.cola === 4 && +a1.detalle.latido_hace >= 0,
     'y queda una fila «turno_forzado» con quién la tenía, la edad de su latido y su cola', JSON.stringify(a1));
@@ -562,6 +585,12 @@ async function main() {
   ok(s.length === llamadas.length && llamadas.every(([fn]) => s.some(y => y.detalle.funcion === fn)) && s.every(y => y.sesion), 'y cada una de sus llamadas queda apuntada («ajeno», con la función y su sesión)', JSON.stringify(s.map(y => y.detalle.funcion)));
   for (let i = 0; i < 6; i++) await A('mesa_bajar', { desde: 0 });
   ok((await cuantasAct(`tipo = 'ajeno' and usuario = '${ua}'`)) === 10, 'pero como mucho 10 filas por minuto y usuario');
+  const t9 = JSON.stringify((await sql('select dispositivo, pide, editor from mesa.turno where id'))[0]);
+  for (const [fn, args] of [['mesa_turno_no_pedir', { dispositivo: DB }], ['mesa_turno_latido', { dispositivo: DA, turno: T, app: APP, cola: 0, editor: true }]]) {   // esquema 9 (D-566, D-567): nadie de fuera retira la petición de Kevin ni dice nada de su editor (ya sin fila: el tope)
+    r = await A(fn, args);
+    ok(rech(r, 'permiso', 403) && Object.keys(r.json).length === 2 && Object.keys(r.json.error).length === 3, `la clienta: ${fn}${args.editor ? ' con «editor»' : ''} da «permiso» (403) y nada más`, `${r.status} ${r.text}`);
+  }
+  ok(JSON.stringify((await sql('select dispositivo, pide, editor from mesa.turno where id'))[0]) === t9, 'y el turno queda igual (ni la petición ni el «editor» cambian)', t9);
   const enMin = +(await sql(`select count(*) as n from mesa.actividad where tipo = 'ajeno' and hora > now() - interval '1 minute'`))[0].n;
   await sql(`insert into mesa.actividad (tipo, usuario, dispositivo, detalle) select 'ajeno', gen_random_uuid(), 'prueba-falso-${RUN}', '{"funcion":"falsa"}'
     from generate_series(1, ${Math.max(0, 60 - enMin)})`);
@@ -715,10 +744,11 @@ async function main() {
   const siete = ['mesa_turno_ver', 'mesa_turno_pedir', 'mesa_turno_latido', 'mesa_turno_reclamar', 'mesa_turno_soltar', 'mesa_escribir', 'mesa_bajar', 'mesa_actividad'];   // ocho desde el esquema 3 (ver, lote 3)
   // y `mesa_yo`, de esquema.sql (D-262): quién eres para la Mesa y hasta cuándo vale tu código
   siete.push('mesa_visto', 'mesa_aparato');   // diez desde el esquema 6 (D-298, D-299)
+  siete.push('mesa_turno_no_pedir');   // esquema 9 (varias ventanas, lote 5, D-566): «Cancelar» retira la petición
   // esquema 7 (los avisos del iPhone, lote 5 de «Mesa 6.0»): cinco de Kevin y tres solo de la función `avisos` (service_role)
   siete.push('mesa_avisos_aparato', 'mesa_avisos_poner', 'mesa_avisos_clave', 'mesa_avisos_probar', 'mesa_zernio_eventos');
   const deLaFuncion = ['mesa_avisos_tic', 'mesa_avisos_hecho', 'mesa_zernio_guardar', 'mesa_guardia_pasada', 'mesa_guardia_correos_hecho'];   // las dos de la guardia, desde el esquema 8 (D-481)
-  ok(fns.length === 21 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 20 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
+  ok(fns.length === 22 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 21 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
   ok(fns.every(y => y.prosecdef && y.conf === '{"search_path=\\"\\""}'), "todas security definer con search_path=''", JSON.stringify(fns.map(y => y.conf)));
   const deKevin = fns.filter(y => !deLaFuncion.includes(y.proname)), soloFuncion = fns.filter(y => deLaFuncion.includes(y.proname));
   ok(deKevin.every(y => !/(^|[{,])(anon)?=X/.test(y.acl) && /authenticated=X/.test(y.acl)), 'ninguna ejecutable por anon ni por PUBLIC; sí por authenticated', JSON.stringify(deKevin.map(y => y.acl)));

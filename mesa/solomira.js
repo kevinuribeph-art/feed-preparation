@@ -1,4 +1,4 @@
-// solomira.js · 1.1 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
+// solomira.js · 1.3 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
 // en producción nadie la enciende todavía (lo hará el lote 4, cuando una ventana pierda el turno o abra con la Mesa en
 // uso en otra); en las pruebas, MESA._test.soloMira(si, info).
 //  · el modo (D-541): MESA._in.soloMira.poner(si, info), .activo() y .alUsarAqui (la función de «Usar aquí»: aquí, vacía);
@@ -10,6 +10,8 @@
 // 1.1 (lote 3, D-555): «Visto» de un aviso de la nube pasa a «cambiar» (escribe en su almacén y en el servidor).
 // 1.2 (lote 4, D-559): encendida de verdad (mesa.js la pone al perder el turno o al abrir con la Mesa en uso); `avisar()` da el
 // aviso desde fuera (los módulos, al ir a cambiar algo); un arrastre que empezó antes de mirar no se suelta en ningún sitio.
+// 1.3 (lote 5, D-565 a D-567): también cuando la Mesa está en otro aparato («en uso en Mac · Safari (a1b2)», y su aviso lo nombra);
+// con la nube, «Mirando…» abre el panel de la nube (su estado no se ve mientras dice que todo va bien); «Cancelar» de «no contesta», «ver».
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -64,7 +66,7 @@
     ['data-web', { ver: 'lista abrir repasar', cambiar: 'entrar salir enviar enviar-mes' }],
     ['data-cp', { ver: 'cancelar parar', cambiar: 'bajar' }],
     ['data-av-modo', { cambiar: '*' }], ['data-av-op', { cambiar: '*' }], ['data-av-pz', { cambiar: '*' }], ['data-av-listo', { cambiar: '*' }],
-    ['data-nube', { ver: 'panel recargar entrar usar esperar forzar', cambiar: 'visto descartar encima descartar-todo encima-todo mio ajeno ajeno-si traer traer-si' }]   // «Visto» writes in the cloud's store and on the server: «cambiar» since lot 3 (D-555)
+    ['data-nube', { ver: 'panel recargar entrar usar esperar forzar cancelar', cambiar: 'visto descartar encima descartar-todo encima-todo mio ajeno ajeno-si traer traer-si' }]   // «Visto» writes in the cloud's store and on the server: «cambiar» since lot 3 (D-555)
   ];
   var DESPUES = [
     // la cabecera y la barra del mes
@@ -233,7 +235,7 @@
     var r = raiz(), ya = r && r.querySelector('.toasts .toast[data-msg="' + CLAVE + '"]');
     if (ya && Date.now() - avisoT < 2500) return;   // el mismo aviso no se apila ni vuelve a entrar con cada toque
     avisoT = Date.now();
-    X.toast(INFO.quien ? AVISO : AVISO_SOLA, { key: CLAVE, action: 'Usar aquí', onAction: usar });
+    X.toast(!INFO.quien ? AVISO_SOLA : INFO.quien === 'otra ventana' ? AVISO : 'Esta ventana solo mira: la Mesa se está usando en ' + INFO.quien + '.', { key: CLAVE, action: 'Usar aquí', onAction: usar });
   }
   var REG = [];   // lo último frenado, para las pruebas: {t: tipo, v: 'cambiar' | '?', f: firma}
   function firma(el) {
@@ -436,6 +438,7 @@
     + "#mesa .vv-est::before{content:'';flex:none;width:14px;height:14px;background:currentColor;-webkit-mask:" + OJO + ' center/contain no-repeat;mask:' + OJO + ' center/contain no-repeat}'
     + '#mesa .vv-est .vv-txt{display:inline-grid;grid-template-columns:auto minmax(0,max-content);max-width:340px}'   // su mínimo es solo «Mirando»
     + '#mesa .vv-est .vv-q{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:pre}'   // lo de detrás de «Mirando» cede antes que las pestañas
+    + '#mesa .vv-est .vv-txt[data-nube]{cursor:pointer;border-radius:6px}#mesa .vv-est .vv-txt[data-nube]:hover{color:var(--ink)}'   // la puerta del panel de la nube (lote 5)
     + '#mesa.vv-mira .appbar .tabs{flex:1 1 auto}'   // mientras se mira, el estado encoge antes (flex-shrink 1000) y las pestañas solo cuando ya es «Mirando» y el botón
     + '#mesa .vv-est .vv-usar{margin:0 4px 0 6px;border-color:var(--line);color:var(--ink);font-weight:600}'   // la forma de «Revisar» (.mchip.rvbtn), sin su clase
     + '#mesa.client .appbar .vv-est{display:none}'                                          // en «Vista cliente» no se ve, como el estado de la nube
@@ -457,6 +460,24 @@
     }
     e.querySelector('.vv-q').textContent = INFO.quien ? ' · en uso en ' + INFO.quien : '';
     e.title = textoEstado();
+    puerta(e.querySelector('.vv-txt'));
+  }
+  // con la nube encendida, «Mirando…» es la puerta del panel de la nube (lote 5): su estado se calla mientras todo va bien
+  // (solo en una ventana que abrió la nube: en otra, su panel diría «Apagada»); a 760 px o menos el texto no se ve: tampoco se enfoca
+  var ESTRECHA = G.matchMedia ? G.matchMedia('(max-width:760px)') : null;
+  function puerta(t) {
+    var M = G.MESA, n = !!(X.NUBE && X.NUBE.activa && M && M.nube && M.nube._nucleo && M.nube._nucleo());
+    if (!t) return;
+    if ((t.dataset.nube === 'panel') !== n) {
+      var q = t.querySelector('.vv-q');
+      if (n) {
+        t.dataset.nube = 'panel'; t.setAttribute('role', 'button'); t.title = 'Ver el estado de la nube';
+        if (q) q.setAttribute('role', 'status');   // lo que cambia se sigue anunciando, sin mezclar el botón con la región viva
+        if (!t.__vvp) { t.__vvp = true; t.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && t.dataset.nube === 'panel') { e.preventDefault(); t.click(); } }); }
+      } else { delete t.dataset.nube; t.setAttribute('role', 'status'); if (q) q.removeAttribute('role'); t.removeAttribute('tabindex'); t.removeAttribute('title'); }
+    }
+    if (n) t.tabIndex = ESTRECHA && ESTRECHA.matches ? -1 : 0;
+    if (ESTRECHA && !ESTRECHA.__vvp) { ESTRECHA.__vvp = true; var f = function () { var r = X.root && X.root(), x = r && r.querySelector('.appbar .vv-est .vv-txt'); if (x) puerta(x); }; if (ESTRECHA.addEventListener) ESTRECHA.addEventListener('change', f); }
   }
   function descolgar() {
     var r = X.root && X.root(), e = r && r.querySelector('.appbar .vv-est'), s = D.getElementById('mesa-solomira-css'), a;
@@ -478,7 +499,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.2',
+    version: '1.3',
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

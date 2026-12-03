@@ -770,7 +770,7 @@ async function lista(auto) {
 async function main() {
   console.log(`La guardia de LaLiga y las caducidades · proyecto de pruebas ${P.ref}`);
   let w = web(['mesa']);
-  ok(w.ok && /"ahora": 8/.test(w.out), 'GS40 tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 8', w.out);
+  ok(w.ok && /"ahora": ([89]|[1-9]\d)\b/.test(w.out), 'GS40 tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 8 o posterior (9: el editor del otro aparato, D-567)', w.out);
   if (!w.ok) throw new Fallo('sin mesa.sql no hay nada que probar');
   ANTES_F = await nombres();
   const pre = (await sql(`select exists (select 1 from pg_extension where extname = 'pg_cron') as cron, exists (select 1 from pg_extension where extname = 'pg_net') as net,

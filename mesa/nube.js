@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.14';   // 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.15';   // 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -960,7 +960,7 @@
       if (enVuelo && !(await enviar(null))) { avisa(); return { ...tot, cortado: true, sinRed: st.fase === 'sin_conexion' }; }   // el lote que quedó en vuelo de antes, primero
       for (const [a, ks] of listas) {
         for (let i = 0; i < ks.length; i += TROZO) {
-          if (parado || !conTurno) return { ...tot, cortado: true };
+          if (parado || !conTurno || (o.mirando && o.mirando())) return { ...tot, cortado: true };   // «mira» meanwhile (o.mirando, the Mesa's): the window with the turn goes on (D-555)
           const trozo = ks.slice(i, i + TROZO), L = await A.leerVarios(trozo.map(k => [a, k])), cand = [], fuera = [];
           trozo.forEach((k, j) => {
             const x = L[j] || {};
@@ -1141,7 +1141,7 @@
       servidor: { rpc: (fn, args) => c.rpc(fn, args) },
       almacen: X().nubeAlmacen,
       reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) },
-      dispositivo: DISP0(), app: M.version, archivo: archivoHook, ceder: () => new Promise(r => setTimeout(r, 0)), movil: MOVIL_G,
+      dispositivo: DISP0(), app: M.version, archivo: archivoHook, ceder: () => new Promise(r => setTimeout(r, 0)), movil: MOVIL_G, mirando: () => !!X().mira,   // D-555
       efectos: (MOVIL_G ? efectosMovil : x => x)({ pausar, congelar: () => X().pausaNube(null), recargar: () => { try { G.location.reload(); } catch (e) { /* */ } }, estado: e => { const antes = ESTADO && ESTADO.fase; ESTADO = e; pintar(); if (e.fase === 'sin_codigo' && antes !== 'sin_codigo' && M.entrada) M.entrada.pedirCodigo(); },   // solo al pasar a «falta el código» («Más tarde» se respeta)
         avance: (h, t) => { if (M.entrada && M.entrada.avance) M.entrada.avance(h, t); },
         sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } })   // D-298
@@ -1421,13 +1421,15 @@
   // lo pequeño (fotos de sesiones y de tareas, PDF de facturas), por detrás al abrir: hay pocos y sus módulos los leen enteros
   let RESTO = null;
   function traerResto() {
+    if (X().mira) return Promise.resolve(0);   // only the window with the turn talks to the cloud (D-555)
     if (RESTO) return RESTO;
     RESTO = (async () => {
       let n = 0;
       for (const a of ['tfotos', 'tareas', 'cfacturas', 'files']) {
+        if (X().mira) break;   // the window went to look meanwhile: the one with the turn brings the rest (D-555)
         let l = await X().nubeAlmacen.refsPendientes(a, a === 'files' ? 'past:' : null).catch(() => []);   // de las fotos, solo las miniaturas del mes anterior
         if (a === 'files') l = l.filter(([k]) => /^past:/.test(String(k)));   // de las fotos, solo las miniaturas del mes anterior (las demás, al verse)
-        await Promise.all(l.map(async ([k, ruta, ref]) => { try { const b = await bajarArchivo(ref); const r = await X().nubeAlmacen.ponerArchivo(a, k, ruta, ref.sha256, b, null); if (r) { n++; if (a === 'files' && X().pastLlego) X().pastLlego(String(k).slice(5), await X().idbGet('files', k)); } } catch (e) { /* la próxima vez */ } }));
+        await Promise.all(l.map(async ([k, ruta, ref]) => { try { if (X().mira) return; const b = await bajarArchivo(ref); if (X().mira) return; const r = await X().nubeAlmacen.ponerArchivo(a, k, ruta, ref.sha256, b, null); if (r) { n++; if (a === 'files' && X().pastLlego) X().pastLlego(String(k).slice(5), await X().idbGet('files', k)); } } catch (e) { /* la próxima vez */ } }));
       }
       if (n) { try { D.dispatchEvent(new CustomEvent('mesa-tareas')); D.dispatchEvent(new CustomEvent('mesa-nube-fotos')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ } }
       return n;
@@ -1440,12 +1442,14 @@
   // sobre una copia) se compara con la huella de arriba en ese mismo sitio. Solo si no coincide: lo de aquí se aparta (una vez por
   // registro, sin pisar nada ya apartado) y vuelve lo de arriba. Lo que tiene cambios de aquí en el diario no se toca: sube.
   async function verificarOriginales() {
+    if (X().mira) return 0;   // only the window with the turn talks to the cloud (D-555)
     let malos = 0, pendiente = false;
     const enRuta = (v, ruta) => { let x = v; for (const p of String(ruta).replace(/^el valor/, '').match(/[^.[\]]+/g) || []) { if (x == null || typeof x !== 'object') return undefined; x = x[/^\d+$/.test(p) && Array.isArray(x) ? +p : p]; } return x; };
     for (const a of ['files', 'tfotos', 'cfacturas', 'tareas']) {
       const arriba = await X().nubeAlmacen.refsArriba(a), porClave = new Map();
       for (const [k, ruta, b] of await X().nubeAlmacen.blobsDe(a)) { const s = arriba.get(k); if (s && s[ruta]) { if (!porClave.has(k)) porClave.set(k, []); porClave.get(k).push([ruta, b, s[ruta]]); } }
       for (const [k, l] of porClave) {
+        if (X().mira) { pendiente = true; break; }   // the window went to look meanwhile: checked again on the next opening with the turn (D-555)
         const mal = [];
         for (const [ruta, b, sha] of l) { let h; try { h = await huellaLocal(a, k, ruta, b); } catch (e) { pendiente = true; continue; } if (h !== sha) mal.push(ruta); }
         if (!mal.length || (await X().nubeAlmacen.enDiario(a, k))) continue;   // con cambios de aquí por subir: no se toca
@@ -1454,6 +1458,7 @@
         if (f.borrado) continue;
         const [L] = await X().nubeAlmacen.leerVarios([[a, k]]);   // lo de aquí, como sube (sin la marca)
         let v = await X().idbGet(a, k); if (!v) continue;
+        if (X().mira) { pendiente = true; break; }   // it went to look while asking: nothing set aside nor written here (D-555, second review)
         if (!(await X().nubeAlmacen.yaApartado(a, k))) await X().nubeAlmacen.apartar([{ a, k, v: null, motivo: 'huella' }]);   // lo de aquí, guardado aparte una vez
         for (const ruta of mal) { const r = enRuta(f.valor, ruta); if (r) v = X().nubeAlmacen.ponerEnRuta(v, ruta, { ...r }); }   // solo los sitios que no coinciden vuelven a la referencia de arriba
         await X().nubeAlmacen.aplicar({ escribir: [{ a, k, v: f.version, o: f.orden, b: false, valor: v }], saltar: [], aparte: [], refs: [] });
@@ -1465,7 +1470,7 @@
       }
     }
     if (malos) { try { D.dispatchEvent(new CustomEvent('mesa-tareas')); D.dispatchEvent(new CustomEvent('mesa-nube-fotos')); const b = new BroadcastChannel('mesa-personal'); b.postMessage({ t: 'tareas' }); b.close(); } catch (e) { /* */ } }
-    if (!pendiente) lsS(VERIF, null);
+    if (!pendiente && !X().mira) lsS(VERIF, null);
     return malos;
   }
   X().NUBE.pedirMini = id => pedirMini(id);
@@ -1759,6 +1764,9 @@
     const b = e.target.closest && e.target.closest('[data-nube]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const a = b.dataset.nube;
+    // a window that only looks («mira», varias ventanas lote 3, D-555) writes nothing here nor on the server: «Visto», a device's
+    // answer, «quedó sin subir» and bringing the Mesa wait for the window with the turn. Taking the turn (usar, esperar, forzar) goes on
+    if (X().mira && /^(visto|mio|ajeno|ajeno-si|encima|descartar|encima-todo|descartar-todo|traer|traer-si)$/.test(a)) return;
     if (a === 'panel') { if (ESTADO.fase === 'sin_codigo' && M.entrada) M.entrada.pedirCodigo(); else panel(); }
     else if (a === 'usar') usarAqui();
     else if (a === 'esperar') usarAqui({ esperar: true });   // «Esperar más»: the 20 s, also with the other quiet (D-268)
@@ -1805,12 +1813,14 @@
     // cabecera. Después, comprobar(): solo un resumen.
     subirTodo: async () => {
       if (!X().NUBE.activa || !N) return { error: 'la nube no está encendida en este navegador' };
+      if (X().mira) return { error: 'esta ventana solo mira: lo hace la ventana con el turno' };   // D-555
       TODO = { hechos: 0, total: 0 }; pintar();
       try { return await N.subirTodo({ progreso: p => { TODO = p; pintar(); } }); }
       finally { TODO = null; pintar(); }
     },
     comprobar: async () => {
       if (!X().NUBE.activa || !N) return { error: 'la nube no está encendida en este navegador' };
+      if (X().mira) return { error: 'esta ventana solo mira: lo hace la ventana con el turno' };   // D-555
       return N.comprobar({ rutas: async () => { const s = new Set(); for (const a of ['files', 'tfotos', 'cfacturas', 'tareas']) for (const n of await AL().listar('mesa', a)) s.add(a + '/' + n); return s; } });
     },
     fotos: () => ({ enCola: COLA.size, fotos: fotosEnCola(), subidas: FOTOS.subidas, bajadas: FOTOS.bajadas, error: FOTOS.error, fallos: FALLOS.size, porque: [...new Set([...FALLOS.values()].map(e => e.message))].slice(0, 3) }),

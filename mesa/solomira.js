@@ -1,4 +1,4 @@
-// solomira.js · 1.0 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
+// solomira.js · 1.1 · la cara de «solo mira» de una ventana de la Mesa (varias ventanas, lote 1: D-541 a D-545). APAGADA:
 // en producción nadie la enciende todavía (lo hará el lote 4, cuando una ventana pierda el turno o abra con la Mesa en
 // uso en otra); en las pruebas, MESA._test.soloMira(si, info).
 //  · el modo (D-541): MESA._in.soloMira.poner(si, info), .activo() y .alUsarAqui (la función de «Usar aquí»: aquí, vacía);
@@ -7,6 +7,7 @@
 //    da por fallo). Lo que no es un control (un hueco, texto corriente) pasa. La tabla está aquí abajo;
 //  · los campos (D-543): en solo lectura al entrar el foco; se pueden seleccionar y copiar;
 //  · el estado (D-544): en la cabecera, junto al estado de la nube, el ojo, «Mirando · en uso en …» y «Usar aquí».
+// 1.1 (lote 3, D-555): «Visto» de un aviso de la nube pasa a «cambiar» (escribe en su almacén y en el servidor).
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -60,7 +61,7 @@
     ['data-web', { ver: 'lista abrir repasar', cambiar: 'entrar salir enviar enviar-mes' }],
     ['data-cp', { ver: 'cancelar parar', cambiar: 'bajar' }],
     ['data-av-modo', { cambiar: '*' }], ['data-av-op', { cambiar: '*' }], ['data-av-pz', { cambiar: '*' }], ['data-av-listo', { cambiar: '*' }],
-    ['data-nube', { ver: 'panel recargar entrar visto usar esperar forzar', cambiar: 'descartar encima descartar-todo encima-todo mio ajeno ajeno-si traer traer-si' }]
+    ['data-nube', { ver: 'panel recargar entrar usar esperar forzar', cambiar: 'visto descartar encima descartar-todo encima-todo mio ajeno ajeno-si traer traer-si' }]   // «Visto» writes in the cloud's store and on the server: «cambiar» since lot 3 (D-555)
   ];
   var DESPUES = [
     // la cabecera y la barra del mes
@@ -473,7 +474,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.0',
+    version: '1.1',
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone el lote 4: lo que hacen «Usar aquí» de la cabecera y el del aviso

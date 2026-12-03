@@ -36557,7 +36557,7 @@
     const E = await vaEscena();
     try {
       await M.open(E.key); await hasta(() => q('.feed .cell[data-slot="r2"]'), 4000, 'el tablero');
-      const SM = vaSM(); ok(SM && SM.version === '1.0', 'sin MESA._in.soloMira 1.0');
+      const SM = vaSM(); ok(SM && /^1\.\d+$/.test(SM.version), 'sin MESA._in.soloMira 1.x');   // 1.1 desde el lote 3 (D-555): «Visto» de la nube, «cambiar»
       igual([(W.MESA_CARGA || {}).solomira, SM.activo(), SM.alUsarAqui, typeof SM.poner, typeof M._test.soloMira], ['ok', false, null, 'function', 'function'], 'apagado al abrir');
       // apagado, lo que cambia cambia: «Quitar» quita la foto de la publicación
       vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) [data-act="unpick"]'), 3000, '«Quitar»');
@@ -37043,6 +37043,344 @@
       M._in.closeDetail(); await espera(60);
     } finally { await vaFin(); }
   });
+
+  // =====================================================================================================
+  // ---- varias-ventanas · lote 3 ---- el núcleo sabe mirar: abrir y navegar sin turno y sin escribir, apagado (D-552 a D-557)
+  // =====================================================================================================
+  // lo que se escribe mientras corre fn: lo de vaEscrituras (IndexedDB nativo, diario, fetch que escribe) más las claves de
+  // localStorage que comparten todas las pestañas y lo que el cinturón de txCon rechazó (D-554)
+  const VC_LS = /^mesa-(last|lastClient|lastByClient|pending|del)$|^mesa-web-(leido|pend):/;
+  async function vcEscrituras(fn) {
+    const ls = [], P = W.Storage.prototype, s0 = P.setItem, r0 = P.removeItem, c0 = M._test.cinturon ? M._test.cinturon().n : 0;
+    P.setItem = function (k, v) { if (this === W.localStorage && VC_LS.test(String(k))) ls.push('set ' + k); return s0.apply(this, arguments); };
+    P.removeItem = function (k) { if (this === W.localStorage && VC_LS.test(String(k))) ls.push('quita ' + k); return r0.apply(this, arguments); };
+    let n; try { n = await vaEscrituras(fn); } finally { P.setItem = s0; P.removeItem = r0; }
+    return { ...n, ls, cint: (M._test.cinturon ? M._test.cinturon().n : 0) - c0 };
+  }
+  const vcNada = (n, que) => ok(!n.idb.length && !n.fuera.length && !n.diario && !n.ls.length && !n.cint, `${que}: se escribió ${json(n.idb.slice(0, 6))}${n.fuera.length ? ' fuera ' + json(n.fuera.slice(0, 3)) : ''}${n.diario ? ' diario +' + n.diario : ''}${n.ls.length ? ' ' + json(n.ls.slice(0, 4)) : ''}${n.cint ? ' cinturón +' + n.cint : ''}`);
+  const vcSale = async () => { try { if (M._in.mira) await M._test.sinTurno(false); } catch (e) { /* */ } };
+  const vcEstado = () => [M._in.mira, M._in.tapada, M.status().locked];
+  // cómo se ve el feed, el calendario y la barra del mes: lo mismo mirando que con el turno
+  const vcFirma = () => json({
+    celdas: qa('.feed .grid .cell').map(c => [c.dataset.slot || '', c.className.replace(/\s+/g, ' ').trim(), (c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 30)]),
+    cab: ((q('.mescab') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+    cal: ((q('.side > .cal') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 400),
+    bar: ((q('.bar') || {}).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300)
+  });
+
+  prueba('VC1', '«Mira» (D-552): MESA._test.sinTurno(true) deja la ventana sin turno y sin tapa —status().locked sigue en true para las skills, el tablero sigue a la vista, suelta el Web Lock, ⌘Z vacío y el «claim» de otra pestaña no la tapa—; pedir el turno (sinTurno(false) o MESA.open desde fuera) la devuelve y vuelve a escribir', async () => {
+    await tablero([pub(1), pub(2)]); await poner('r1', [await foto('vc1.jpg')]); await M.flush();
+    ok(typeof M._test.sinTurno === 'function' && typeof M._test.cinturon === 'function', 'sin MESA._test.sinTurno ni cinturon');
+    igual(vcEstado(), [false, false, false], 'antes, con el turno');
+    M._test.setNote('r1', 'VC1 antes'); await M.flush(); ok(M._test.hist().undo > 0, 'sin ⌘Z antes de mirar');
+    try {
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      igual(vcEstado(), [true, false, true], 'en «mira» (mira, tapada, status().locked)');
+      ok(!q('#mesa .lock'), 'se tapó');
+      ok(celda('r1') && M.board() && M.board().key === `${CLIENTE}-${MES}`, 'el tablero no sigue a la vista');
+      igual(M._test.hist().undo, 0, 'el ⌘Z no se vació');
+      if (W.navigator.locks && W.navigator.locks.query) { const l = await W.navigator.locks.query(); ok(!(l.held || []).some(x => x.name === 'mesa-feed-tab'), 'no soltó el Web Lock'); }
+      igual(await M._test.sinTurno(true), true, 'entrar dos veces');
+      { const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'claim', id: 'vc1-otra' }); bc.close(); await espera(200); ok(!q('#mesa .lock'), 'el «claim» de otra pestaña la tapó mientras miraba'); igual(vcEstado(), [true, false, true], 'tras el «claim» de otra pestaña'); }
+      ok(await M._test.sinTurno(false), 'no volvió');
+      igual(vcEstado(), [false, false, false], 'de vuelta con el turno');
+      M._test.setNote('r1', 'VC1 después'); await M.flush();
+      igual((await M._in.idbGet('boards', `${CLIENTE}-${MES}`)).slots.find(s => s.id === 'r1').note, 'VC1 después', 'de vuelta no escribe');
+      // MESA.open llamado desde fuera (una skill): coge el turno como siempre
+      await M._test.sinTurno(true); const r = await W.MESA.open(`${CLIENTE}-${MES}`); ok(r && !r.error, 'MESA.open: ' + json(r));
+      igual(vcEstado(), [false, false, false], 'MESA.open desde fuera no cogió el turno');
+    } finally { await vcSale(); }
+  });
+
+  prueba('VC2', 'En «mira» se navega por todo sin pedir el turno y sin escribir nada (D-553): otro mes de la cabecera (otro tablero), otro cliente, uno de solo contenido, la página personal, un esporádico, una campaña, una sesión, «Vista cliente», ⌘+clic, una publicación y una historia; y el tablero se ve igual que con el turno', async () => {
+    const E = await vaEscena();
+    try {
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
+      await M.addClient({ id: CLIENTE2, name: NOMBRE2, handle: '' }); await M.updateClient(CLIENTE2, { servicio: 'contenido', entregasDia: 5, cycleDay: 1 });
+      await M.open(E.key); await hasta(() => celda('r2'), 4000, 'el tablero'); await M.flush();
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      const n = await vcEscrituras(async () => {
+        // otro mes de la cabecera: el tablero de diciembre se activa (activar), sin pedir el turno
+        M._in.cabecera.ir('2026-12'); await hasta(() => M.board() && M.board().key === `${CLIENTE}-2026-12`, 4000, 'el tablero de diciembre en la cabecera');
+        M._in.cabecera.ir(MES); await hasta(() => M.board() && M.board().key === E.key, 4000, 'volver a noviembre');
+        // otro cliente (de solo contenido) por su pestaña, y vuelta
+        vaClic(q(`.appbar [data-act="client"][data-id="${CLIENTE2}"]`)); await hasta(() => M._in.curClient === CLIENTE2 && q('.main > .cont'), 6000, 'la página de solo contenido');
+        vaClic(q(`.appbar [data-act="client"][data-id="${CLIENTE}"]`)); await hasta(() => M._in.curClient === CLIENTE && M.board(), 6000, 'volver al cliente');
+        await hasta(() => !M._in.switching(), 4000, 'abrir el cliente'); await espera(200);
+        ok(!/Cargando/.test((q('.appbar .save') || q('.save') || {}).textContent || ''), 'abrir otro cliente mirando deja «Cargando…» en la cabecera');
+        if (M.board().key !== E.key) { await M._in.ir.open(E.key); await hasta(() => M.board().key === E.key, 4000, 'su noviembre'); }
+        // la página personal, un esporádico, una campaña y una sesión
+        vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(80);
+        vaClic(q('[data-pp="cvista"][data-v="esporadicos"]')); await M.personal.render(); await espera(60);
+        vaClic(q(`[data-pp="esp"][data-id="vaesp"]`)); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'la página del esporádico');
+        vaClic(q('.pp-ep [data-pp="ep-volver"]')); await espera(80); await M.personal.render();
+        await cnAbre(E.camp); await espera(120);
+        M.personal._p.abrirCard(E.s.id); await hasta(() => seHoja(), 3000, 'la hoja de la sesión'); await espera(150); M.personal._p.cerrarCard(true); await espera(80);
+        paginaCerrada(); await hasta(() => !M.personal.abierta() && celda('r2'), 3000, 'el tablero otra vez');
+        // «Vista cliente», ⌘+clic, una publicación y una historia
+        vaClic(q('.bar .clientToggle')); await hasta(() => q('#mesa').classList.contains('client'), 3000, '«Vista cliente»'); await espera(120);
+        vaClic(q('.bar .clientToggle')); await hasta(() => !q('#mesa').classList.contains('client'), 3000, 'salir de «Vista cliente»');
+        vaClic(celda('r2'), { meta: true }); await espera(80); ok(celda('r2').classList.contains('dlsel'), '⌘+clic no elige para descargar');
+        vaClic(celda('r2'), { meta: true }); await espera(60);
+        vaClic(celda('r1')); await hasta(() => dialogo(), 3000, 'la publicación'); await espera(120); tecla('Escape', { en: D.activeElement || D.body }); await espera(80); M._in.closeDetail();
+        vaClic(q('[data-hv="ver"][data-v="1"]')); await hasta(() => q('.main > section.hv .hv-card[data-h]'), 4000, 'las historias');
+        vaClic(q('.main > section.hv .hv-card[data-h]')); await hasta(() => dialogo(), 3000, 'la ventana de la historia'); M._in.closeDetail();
+        vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(120);
+      });
+      vcNada(n, 'navegando en «mira»');
+      igual(vcEstado(), [true, false, true], 'navegar pidió el turno o tapó la ventana');
+      ok(!q('#mesa .lock'), 'se tapó');
+      // diciembre, mirando y con el turno: se ve igual
+      M._in.cabecera.ir('2026-12'); await hasta(() => M.board().key === `${CLIENTE}-2026-12`, 4000, 'diciembre mirando'); await espera(300);
+      const mirando = vcFirma();
+      await M._test.sinTurno(false); await M.open(`${CLIENTE}-2026-12`, { mes: '2026-12' }); await hasta(() => M.board().key === `${CLIENTE}-2026-12` && !M._in.switching(), 4000, 'diciembre con el turno'); await espera(300);
+      igual(vcFirma(), mirando, 'diciembre mirando no se ve como con el turno');
+    } finally { await vcSale(); await vaFin(); }
+  });
+
+  prueba('VC3', 'El cinturón de txCon (D-554): en «mira» una escritura con diario falla y lo dice (MesaMira, con su almacén, y la cuenta del cinturón), también borrar una foto; lo que va sin diario pasa; MESA.setEstado de una skill sigue diciendo «locked»', async () => {
+    await tablero([pub(1)]); await M.flush();
+    try {
+      await M._test.sinTurno(true);
+      const c0 = M._test.cinturon().n; let e = null;
+      try { await M._in.idbPut('ubicaciones', 'vc3-x', { nombre: 'VC3' }); } catch (x) { e = x; }
+      ok(e && e.name === 'MesaMira' && /ubicaciones/.test(e.message), 'escribir con diario en «mira» no falló: ' + (e && e.message));
+      igual(await M._in.idbGet('ubicaciones', 'vc3-x'), undefined, 'se escribió');
+      e = null; try { await M._in.idbDel('files', 'vc3-nada'); } catch (x) { e = x; }
+      ok(e && e.name === 'MesaMira', 'borrar una foto en «mira» no falló');
+      igual(M._test.cinturon().n - c0, 2, 'la cuenta del cinturón'); igual(M._test.cinturon().ult, 'files', 'el último almacén');
+      await M._in.diario.sinDiario('nube', 'readwrite', s => s.put({ v: 1 }, 'vc3-sin-diario'));
+      igual(await M._in.diario.sinDiario('nube', 'readonly', s => s.get('vc3-sin-diario')), { v: 1 }, 'lo que va sin diario no pasó');
+      await M._in.diario.sinDiario('nube', 'readwrite', s => s.delete('vc3-sin-diario'));
+      const r = W.MESA.setEstado('r1', 'aprobado'); ok(r && /^locked/.test(r.error || ''), 'setEstado de una skill en «mira»: ' + json(r));
+      await M._test.sinTurno(false);
+      await M._in.idbPut('ubicaciones', 'vc3-x', { nombre: 'VC3' }); igual((await M._in.idbGet('ubicaciones', 'vc3-x')).nombre, 'VC3', 'con el turno no escribe');
+      await M._in.idbDel('ubicaciones', 'vc3-x');
+    } finally { await vcSale(); }
+  });
+
+  prueba('VC4', 'Diez minutos de reloj en «mira», con una sesión, los cobros y una campaña abiertos (D-554): una Programada que vence no pasa sola a Publicado, nada escribe y el cinturón no ve ni un intento; con el turno, la misma pasa (el control)', async () => {
+    await tablero([pub(1, 'Foto', 1, '2026-10'), pub(2, 'Foto', 2, '2026-10')], { mes: '2026-10' });
+    const key = `${CLIENTE}-2026-10`, hora = slot('r1-2026-10').date;
+    M._test.setSlot('r1-2026-10', { estado: { v: 'programado', fecha: hora } }); await M.flush();
+    await epListo(); paginaCerrada();
+    const s0 = await M.sesiones._test.crear({ txt: 'Sesión VC4', clase: 'fotovideo', fecha: '2026-10-01', hora: '10:00', cliente: CLIENTE }).catch(() => null);
+    const camp = await cnCamp().catch(() => null);
+    await M.cobros.cargar([{ id: 'vc4c', cliente: CLIENTE, periodo: '2026-10', importe: 605, base: 500, iva: 21, factura: 'VC4-1', emitida: '2026-09-01', vence: '2026-09-16' }]).catch(() => null);
+    const t0 = Date.parse(hora) - 5 * 60e3;
+    try {
+      M._test.reloj(t0); M._test.solas(true);
+      await M.open(key); await M.flush();
+      await M._test.sinTurno(true);
+      vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
+      if (camp) await cnAbre(camp).catch(() => null);
+      if (s0 && s0.id) { M.personal._p.abrirCard(s0.id); await espera(150); }
+      const n = await vcEscrituras(async () => {
+        for (let m = 1; m <= 10; m++) {
+          M._test.reloj(t0 + m * 60e3);
+          await M._test.vencRevisar(m === 1);
+          try { D.dispatchEvent(new W.Event('visibilitychange')); } catch (e) { /* */ }
+          if (M._in.cob && M._in.cob.solasPasar) await M._in.cob.solasPasar('prueba').catch(() => null);
+          if (M._test.avSubir) await M._test.avSubir().catch(() => null);
+          await espera(30);
+        }
+        await espera(400);
+      });
+      vcNada(n, 'diez minutos en «mira»');
+      igual(slot('r1-2026-10') && slot('r1-2026-10').estado && slot('r1-2026-10').estado.v, 'programado', 'en «mira» pasó sola a Publicado');
+      igual(((await M._in.idbGet('boards', key)).slots.find(s => s.id === 'r1-2026-10').estado || {}).v, 'programado', 'guardada como Publicada');
+      try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada();
+      // el control: con el turno, la misma pasa
+      await M._test.sinTurno(false); await M._test.vencRevisar(false);
+      await hasta(() => slot('r1-2026-10') && slot('r1-2026-10').estado && slot('r1-2026-10').estado.v === 'publicado', 4000, 'con el turno no pasó a Publicado (la prueba no prueba nada)');
+    } finally { await vcSale(); try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); M._test.solas(false); relojVuelve(); await M._test.campBorrarTodo(); await sinTareas(); if (M._test.cobBorrarTodo) await M._test.cobBorrarTodo(); }
+  });
+
+  prueba('VC5', 'Con la nube encendida, «mira» no habla con ella (D-555): no pide miniaturas ni fotos que no han llegado, «Visto» no escribe ni llama, abrir desde la interfaz no la abre ni coge su turno; con el turno, «Visto» sí llama (el control); y «Visto» es «cambiar» para la guarda', async () => {
+    await tablero([pub(1), pub(2)]);
+    const F = ftMundo(), ids = []; let arch = 0; const a0 = F.al.archivo; F.al.archivo = async (...x) => { arch++; return a0(...x); };
+    const bv = () => { const b = D.createElement('button'); b.type = 'button'; b.dataset.nube = 'visto'; b.dataset.id = '9701'; q('#mesa').append(b); return b; };
+    try {
+      await ftEncender(F); await M.flush();
+      await ftBajada(F, 'vc5-foto'); ids.push('vc5-foto');
+      // lo que traerResto y verificar harían con el turno: una miniatura pasada por bajar (como FT7) y un original con otra huella (como FT9)
+      const mini = await ftJpeg(400, 500, '#4a6a3c'), sm = await ftHuella(mini); F.arch.set(`files/${sm}.jpg`, mini);
+      M._in.S.past = [{ id: 'pvc5', name: 'Foto pasada', date: '2026-10-28T12:00:00.000+01:00', type: 'Foto' }]; M._in.changed(); await M.flush();
+      const refP = { __blob: 'pendiente', sha256: sm, tam: mini.size, tipo: 'image/jpeg', ruta: `files/${sm}.jpg` };
+      await M._in.nubeAlmacen.aplicar({ escribir: [{ a: 'files', k: 'past:pvc5', valor: { thumb: refP, w: 400, h: 500 }, v: 1, o: 901 }], refs: [refP] }); ids.push('past:pvc5'); delete M.pastThumbs.pvc5;
+      const bueno = await foto('vc5.jpg', 1200, 900), malo = new W.File([new Uint8Array(bueno.size)], 'vc5.jpg', { type: 'image/jpeg', lastModified: 1 }), hb = await ftHuella(bueno); F.arch.set(`files/${hb}.jpg`, bueno);
+      const refB = { __blob: 'pendiente', sha256: hb, tam: bueno.size, tipo: 'image/jpeg', nombre: 'vc5.jpg', fecha: 1, ruta: `files/${hb}.jpg` };
+      const arribaB = { name: 'vc5.jpg', size: bueno.size, type: 'image/jpeg', w: 1200, h: 900, lastModified: 1, blob: refB, thumb: refP };
+      F.reg.set('files|vc5-mala', { almacen: 'files', clave: 'vc5-mala', valor: arribaB, version: 1, orden: 902, borrado: false, dispositivo: 'mac-chrome-0000aaaabbbbcccc', turno: 1 });
+      await M._in.nubeAlmacen.aplicar({ escribir: [{ a: 'files', k: 'vc5-mala', valor: { ...arribaB, blob: malo, thumb: mini }, v: 1, o: 902 }], refs: [{ ...refB, a: 'files', k: 'vc5-mala', donde: 'el valor.blob' }] }); ids.push('vc5-mala');
+      await M._test.sinTurno(true);
+      const l0 = F.llamadas.length;
+      const n = await vcEscrituras(async () => {
+        await M._in.loadThumbs(['vc5-foto']); await espera(300);
+        let e = null; try { await M._in.getBlob('vc5-foto'); } catch (x) { e = x; }
+        ok(e && /aún no ha llegado/.test(e.message), 'getBlob en «mira» trajo la foto de la nube: ' + (e && e.message));
+        const b = bv(); b.click(); b.remove(); await espera(200);
+        await M.nube._traerResto(); await M.nube._verificar();   // lo pequeño y la huella de los originales: solo con el turno
+        await M._in.ir.boot(); await hasta(() => M.board() && !M._in.switching(), 4000, 'abrir desde la interfaz'); await espera(200);
+      });
+      igual(F.llamadas.slice(l0), [], 'mirando habló con la nube');
+      igual(arch, 0, 'mirando bajó un archivo');
+      ok(!M.pastThumbs.pvc5, 'mirando trajo la miniatura pasada');
+      ok((await M._in.idbGet('files', 'vc5-mala')).blob instanceof W.Blob && !(await M._in.nubeAlmacen.sinSubir()).some(x => x.k === 'vc5-mala'), 'mirando comprobó la huella y apartó el original');
+      vcNada(n, 'con la nube, en «mira»');
+      igual(vcEstado(), [true, false, true], 'abrir desde la interfaz cogió el turno');
+      ok(M._in.soloMira && M._in.soloMira.clasificar(Object.assign(D.createElement('button'), { type: 'button' }), 'clic') !== undefined, 'la guarda');
+      { const b = bv(); igual(M._in.soloMira.clasificar(b, 'clic'), 'cambiar', '«Visto» de la nube no es «cambiar» para la guarda'); b.remove(); }
+      // el control: con el turno, «Visto» llama al servidor
+      await M._test.sinTurno(false); const l1 = F.llamadas.length;
+      { const b = bv(); b.click(); b.remove(); await hasta(() => F.llamadas.length > l1, 3000, '«Visto» con el turno (la prueba no prueba nada)'); }
+      // y con el turno, traerResto y verificar sí trabajan (si no, lo de arriba no prueba nada)
+      await M.nube._traerResto(); await hasta(() => M.pastThumbs.pvc5, 8000, 'con el turno, la miniatura pasada (la prueba no prueba nada)');
+      await M.nube._verificar(); ok(M._in.esRefNube((await M._in.idbGet('files', 'vc5-mala')).blob), 'con el turno, la huella del original no se comprobó (la prueba no prueba nada)');
+    } finally { await vcSale(); await ftFin(ids); }
+  });
+
+  prueba('VC6', '«Apagado» (D-557): fuera de MESA._test nadie entra en «mira» (miraPoner, solo su definición y el gancho; sinTurno, solo en mesa.js); «mira» se enciende en un único sitio; y al abrir, la Mesa no mira', async () => {
+    const tx = async f => (await W.fetch(f + '?vc=' + Date.now())).text();
+    const ix = await tx('index.html'), mods = [...ix.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]).filter(m => /\.js$/.test(m));
+    const malas = [];
+    for (const m of mods) {
+      const t = await tx(m);
+      t.split('\n').forEach((l, k) => {
+        if (/^\s*\/\//.test(l)) return;
+        if (/\bmiraPoner\(/.test(l) && !(m === 'mesa.js' && (/async function miraPoner\(/.test(l) || /if \(si\) return miraPoner\(\);/.test(l)))) malas.push(`${m}:${k + 1} miraPoner`);
+        if (/\bsinTurno\b/.test(l) && m !== 'mesa.js') malas.push(`${m}:${k + 1} sinTurno`);
+      });
+    }
+    igual(malas, [], 'entran en «mira» fuera del gancho de las pruebas');
+    const mj = await tx('mesa.js');
+    igual(mj.split('\n').filter(l => /\bmira = true\b/.test(l) && !/^\s*\/\//.test(l)).length, 1, '«mira» se enciende en más de un sitio');
+    ok(/M\._test\.sinTurno = async si => \{/.test(mj), 'sin el gancho de las pruebas');
+    ok(/if \(NUBE\.activa && !mira && Date\.now\(\) - zfLeido > 110e3\) await zfLeer\(\);/.test(mj), 'lo que dijo Zernio se lee también mirando');
+    await M.flush();
+    await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada');
+    igual([M._in.mira, M._in.tapada, M.status().locked], [false, false, false], 'abre mirando o tapada');
+  });
+
+  prueba('VC7', 'La tapa de siempre no cambia (D-552): con el turno, el «claim» de otra pestaña tapa la ventana como hoy («La mesa está abierta en otra pestaña»), no es «mira» y no navega; «Usar aquí» la devuelve', async () => {
+    const k0 = (await tablero([pub(1), pub(2)])).key; await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
+    await M.open(k0); await hasta(() => M.board() && M.board().key === k0 && celda('r1'), 4000, 'el tablero');
+    try {
+      const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'claim', id: 'vc7-otra' }); bc.close();
+      await hasta(() => q('#mesa .lock:not(.nubelock) [data-act="takeover"]'), 4000, 'la tapa');
+      igual(vcEstado(), [false, true, true], 'tapada');
+      await M._in.cabecera.ir('2026-12'); await espera(300);
+      igual(M.board() && M.board().key, k0, 'tapada, la cabecera cambió de tablero');
+      q('#mesa .lock [data-act="takeover"]').click();
+      await hasta(() => !q('#mesa .lock') && !M.status().locked && M.board() && celda('r1'), 6000, '«Usar aquí»');
+      igual(vcEstado(), [false, false, false], 'de vuelta');
+    } finally { if (q('#mesa .lock [data-act="takeover"]')) { q('#mesa .lock [data-act="takeover"]').click(); await espera(800); } }
+  });
+  // las aperturas públicas (MESA.open / openClient / init) que no llevan la marca de la interfaz: en «mira» piden el turno
+  function vcPublicas() {
+    const l = [], o0 = M.open, c0 = M.openClient, i0 = M.init, marca = x => !!(x && typeof x === 'object' && Object.getOwnPropertySymbols(x).length);
+    M.open = function (k, o) { if (!marca(o)) l.push('open ' + k); return o0.apply(this, arguments); };
+    M.openClient = function (id, o) { if (!marca(o)) l.push('openClient ' + id); return c0.apply(this, arguments); };
+    M.init = function (cfg) { if (!marca(cfg)) l.push('init ' + (cfg && cfg.client)); return i0.apply(this, arguments); };
+    return { l, fin: () => { M.open = o0; M.openClient = c0; M.init = i0; } };
+  }
+  prueba('VC8', 'Los módulos navegan por MESA._in.ir (D-553): la página personal (un aviso, un cliente, una historia, volver de una campaña), una campaña (su tablero, una publicación) y el calendario (un aviso, una vencida) nunca llaman en su código a MESA.open/openClient/init; y en «mira», un aviso de la página personal, una publicación de una campaña y un aviso del calendario abren su tablero sin pedir el turno ni escribir', async () => {
+    // en el código: fuera de su ayudante irOpen / irCliente, ninguna llamada a la apertura pública
+    for (const [f, ayud] of [['personal.js', 2], ['campanas.js', 1], ['calendario.js', 1]]) {
+      const t = await (await W.fetch(`../mesa/${f}?vc8=${Date.now()}`)).text(), lin = t.split('\n').filter(l => !/^\s*\/\//.test(l));
+      const pub = lin.filter(l => /\bM\.(open|openClient|init)\(/.test(l) && !/const ir(Open|Cliente) = /.test(l));
+      igual(pub.map(l => l.trim().slice(0, 90)), [], `${f} abre con la apertura pública`);
+      igual((t.match(/\bir(Open|Cliente) = \(?[a-z, ]*\)? =>/g) || []).length, ayud, `${f}: sus ayudantes irOpen / irCliente`);
+    }
+    const E = await vaEscena(), K2 = `${CLIENTE}-2026-12`;
+    let P = null;
+    try {
+      await M.init({ client: CLIENTE, clientName: NOMBRE, month: '2026-12', slots: [pub(1, 'Foto', 3, '2026-12')], past: [], force: true });
+      await M.open(E.key); await hasta(() => celda('r1'), 4000, 'el tablero'); await M.flush();
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      P = vcPublicas();
+      const n = await vcEscrituras(async () => {
+        // la página personal: un aviso (data-pp="abrir") de otro tablero
+        vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(60);
+        const b1 = D.createElement('button'); b1.type = 'button'; b1.dataset.pp = 'abrir'; b1.dataset.key = K2; b1.dataset.slot = `r1-2026-12`; q('.pp').append(b1); vaClic(b1);
+        await hasta(() => M.board() && M.board().key === K2 && !M.personal.abierta(), 4000, 'el aviso abre su tablero'); b1.remove();
+        M._in.closeDetail(); await espera(60);
+        // una campaña: una publicación (data-pp="cmp-pub") de su tablero
+        vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal otra vez'); await M.personal.render();
+        await cnAbre(E.camp); const pg = q(`.pp .pp-ep.cmp[data-cmp="${E.camp}"]`);
+        const b2 = D.createElement('button'); b2.type = 'button'; b2.dataset.pp = 'cmp-pub'; b2.dataset.key = E.key; b2.dataset.slot = 'r1'; pg.append(b2); vaClic(b2);
+        await hasta(() => M.board() && M.board().key === E.key && q('.detail:not([hidden])'), 4000, 'la publicación de la campaña'); b2.remove();
+        M._in.closeDetail(); await espera(60);
+        // el calendario: un aviso (data-cal="av-abrir") de otro tablero
+        const dl = D.createElement('div'); dl.className = 'detail'; dl.dataset.dlg = 'venc'; dl.hidden = false;
+        const b3 = D.createElement('button'); b3.type = 'button'; b3.dataset.cal = 'av-abrir'; b3.dataset.key = K2; b3.dataset.slot = 'r1-2026-12'; dl.append(b3); q('#mesa').append(dl); vaClic(b3);
+        await hasta(() => M.board() && M.board().key === K2, 4000, 'el aviso del calendario abre su tablero'); dl.remove();
+        M._in.closeDetail(); await espera(80);
+      });
+      igual(P.l, [], 'en «mira» se abrió con la apertura pública (pide el turno)');
+      igual(vcEstado(), [true, false, true], 'se pidió el turno al navegar');
+      vcNada(n, 'los módulos, en «mira»');
+    } finally { if (P) P.fin(); await vcSale(); if (M.personal.abierta()) paginaCerrada(); }
+  });
+
+  prueba('VC9', '«Del cliente» en «mira» (D-556): con su web (servidor simulado), abrir una publicación con un comentario sin leer no pregunta al servidor ni lo da por leído ni quita lo pendiente de su web; una sesión de un esporádico tampoco se lee; con el turno, sí (el control)', async () => {
+    await tablero([pub(1), pub(2)]);
+    await poner('r1', [await foto('vc9.jpg')]);
+    M.loadCaptions([{ slotId: 'r1', options: [{ tone: 'a', text: 'uno' }, { tone: 'b', text: 'dos' }, { tone: 'c', text: 'tres' }] }]);
+    M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 0 } }); M.setEstado('r1', 'aprobar');
+    await conWeb(async sv => {
+      wbSesion();
+      const r0 = await M.web.enviar(); ok(r0.ok, 'no se envió: ' + json(r0));
+      const p1 = sv.db.publicaciones.find(x => x.caption === 'uno');
+      sv.db.comentarios.push({ id: 'vc9c', cliente_id: CLIENTE, pid: p1.pid, version: p1.version, diapositiva: null, texto: 'COMENTARIO-VC9', autor_nombre: 'Ana', de_kevin: false, hora: new Date(Date.now() + 1000).toISOString(), resuelto: null });
+      await M.web.leer(); await espera(60); await M.flush();
+      ok(q('.cell[data-slot="r1"] .webmk'), 'sin la marca del comentario sin leer');
+      const PEND = 'mesa-web-pend:' + CLIENTE; W.localStorage.setItem(PEND, JSON.stringify([{ slot: 'r1', id: 'vc9-pend' }]));
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      const k0 = sv.pedidos.length;
+      try {
+        const n = await vcEscrituras(async () => {
+          M._in.openDetail('r1'); await espera(150);
+          const sec = q('.detail .webdel'); ok(sec && /COMENTARIO-VC9/.test(sec.textContent), 'mirando no se ve lo guardado de «Del cliente»');
+          M._in.closeDetail(); await espera(80);
+          igual(await M.web.leerSes(CLIENTE), null, 'mirando se leyeron las sesiones');
+        });
+        igual(sv.pedidos.slice(k0).map(x => x.met + ' ' + x.ruta.split('?')[0]), [], 'mirando se preguntó al servidor');
+        vcNada(n, '«Del cliente», en «mira»');
+        ok(!W.localStorage.getItem('mesa-web-leido:' + p1.pid), 'mirando se dio por leído');
+        igual(JSON.parse(W.localStorage.getItem(PEND) || '[]').map(x => x.id), ['vc9-pend'], 'mirando se quitó lo pendiente de su web');
+        ok(q('.cell[data-slot="r1"] .webmk'), 'mirando se quitó la marca de sin leer');
+        // el control: con el turno, abrirla lo da por leído y quita lo pendiente
+        await M._test.sinTurno(false); await hasta(() => !M._in.mira && M.board(), 4000, 'el turno');
+        M._in.openDetail('r1'); await hasta(() => W.localStorage.getItem('mesa-web-leido:' + p1.pid), 3000, 'con el turno, leído (la prueba no prueba nada)');
+        igual(JSON.parse(W.localStorage.getItem(PEND) || '[]').length, 0, 'con el turno no se quitó lo pendiente');
+        M._in.closeDetail(); await espera(60);
+      } finally { W.localStorage.removeItem(PEND); await vcSale(); }
+    });
+  });
+
+  prueba('VC10', 'Salir de «mira» con una apertura a medias (revisión del lote 3): MESA.open de una skill mientras la interfaz abre otro cliente en «mira» espera a que acabe y abre lo suyo; el otro tablero no se pisa con lo leído antes', async () => {
+    const K1 = (await tablero([pub(1), pub(2)])).key;
+    await M.addClient({ id: CLIENTE2, name: NOMBRE2, handle: '' });
+    const r2 = await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(5)], past: [], force: true });
+    await M.open(K1); await hasta(() => M.board() && M.board().key === K1 && celda('r1'), 4000, 'el tablero'); await M.flush();
+    const s2 = ((await M._in.idbGet('boards', r2.key)) || {}).savedAt;
+    try {
+      ok(await M._test.sinTurno(true), 'no entró en «mira»');
+      const c0 = M._test.cinturon().n;
+      const p = M._in.ir.openClient(CLIENTE2);   // se cuenta tras su envoltorio (que espera a fueraQ): la skill, detrás, la espera
+      const q1 = M.open(K1);   // una skill: pide el turno
+      await Promise.all([p, q1]); await hasta(() => !M._in.switching(), 4000, 'las aperturas'); await espera(300); await M.flush();
+      igual(M.board() && M.board().key, K1, 'ganó la apertura de «mira»: el tablero abierto no es el que pidió la skill');
+      igual(vcEstado(), [false, false, false], 'no quedó con el turno');
+      igual(M._in.curClient, CLIENTE, 'el cliente abierto no es el de la skill');
+      igual(((await M._in.idbGet('boards', r2.key)) || {}).savedAt, s2, 'el tablero del otro cliente se guardó con lo leído mirando');
+      igual(M._test.cinturon().n, c0, 'el cinturón vio algo');
+      igual(M._in.miraAbriendo, 0, 'quedó una apertura de «mira» contada');
+    } finally { await vcSale(); }
+  });
+  // ---- /varias-ventanas · lote 3 ----
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

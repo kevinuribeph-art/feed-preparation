@@ -5,7 +5,7 @@
 (function webBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.20';   // 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
+  const VERSION = '1.22';   // 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
   const I = () => M._in;
   if (M.web && M.web._off) { try { M.web._off(); } catch (e) { /* una versión anterior ya no está */ } }
   const OFF = [];
@@ -420,7 +420,7 @@
   const pendientes = cli => { try { const l = JSON.parse(lsG(pendClave(cli)) || '[]'); return Array.isArray(l) ? l.filter(x => x && typeof x.slot === 'string' && typeof x.id === 'string') : []; } catch (e) { return []; } };
   function pendPoner(cli, l) { const a = pendientes(cli), ids = new Set(a.map(x => x.id)); l.forEach(x => { if (!ids.has(x.id)) a.push(x); }); lsS(pendClave(cli), JSON.stringify(a.slice(-50))); }
   function abierta(s) {                         // its post was opened: what it waited for goes
-    const B = tablero(); if (!B || MOVIL || !s) return;
+    const B = tablero(); if (!B || MOVIL || !s || I().mira) return;   // a window that only looks writes nothing (D-556)
     const a = pendientes(B.client), b = a.filter(x => x.slot !== s.id); if (b.length !== a.length) { lsS(pendClave(B.client), JSON.stringify(b)); I().renderBar(); }
   }
   let repasoT = 0;
@@ -1115,7 +1115,7 @@
   function leerSes(cli) {
     if (CSES_LEE.has(cli)) return CSES_LEE.get(cli);
     const p = (async () => {
-      const c = sb(), X = I(); if (MOVIL || !c || !c.usuario() || !X) return null;
+      const c = sb(), X = I(); if (MOVIL || !c || !c.usuario() || !X || X.mira) return null;   // «mira» asks the server nothing: the window with the turn reads (D-556)
       if (!(await esDueno(c))) return null;
       const l = await c.leer(`comentarios_sesion?select=${C_CS}&cliente_id=eq.${encodeURIComponent(cli)}&order=hora.desc&limit=1000`);
       const v = { coms: (l || []).reverse() }, a = CSES.get(cli); CSES.set(cli, v);
@@ -1159,7 +1159,7 @@
         coms.length ? lista : null, nodo('div', { class: 'webesc' }, ta, env), err].filter(Boolean));
     }
     const ult = coms.reduce((m, x) => (x.hora > m ? x.hora : m), '');
-    if (ult && ult > leidoSes(cli, sid)) { lsS(`mesa-web-leido:s:${cli}:${sid}`, ult); setTimeout(() => { if (M.calendario && M.calendario.pastillaPintar) M.calendario.pastillaPintar(); }, 0); }   // opened: read
+    if (ult && ult > leidoSes(cli, sid) && !I().mira) { lsS(`mesa-web-leido:s:${cli}:${sid}`, ult); setTimeout(() => { if (M.calendario && M.calendario.pastillaPintar) M.calendario.pastillaPintar(); }, 0); }   // opened: read
   }
   async function resolverSes(x, b, sec) {
     b.disabled = true;
@@ -1223,7 +1223,8 @@
     if (items.length) lista.scrollTop = lista.scrollHeight;   // lo último, a la vista
     if (foco === pid) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
     const ult2 = coms.reduce((m, x) => (x.hora > m ? x.hora : m), '');
-    if (ult2 && ult2 > lsG('mesa-web-leido:' + pid)) { lsS('mesa-web-leido:' + pid, ult2); setTimeout(() => X.renderFeed && X.renderFeed(), 0); }
+    if (ult2 && ult2 > lsG('mesa-web-leido:' + pid) && !X.mira) {   // «read» is the working window's (D-556)
+      lsS('mesa-web-leido:' + pid, ult2); setTimeout(() => X.renderFeed && X.renderFeed(), 0); }
   }
   async function resolver(x, b, d) {
     b.disabled = true;

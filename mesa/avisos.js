@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.0';
+  const VERSION = '1.1';   // 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'los cobros' };
   const OPC = [['1h', '1 h antes'], ['3h', '3 h antes'], ['1d', '1 día antes'], ['1s', '1 semana antes'], ['1m', '1 mes antes']];
@@ -75,8 +75,8 @@
       + `<button type="button" role="radio" class="av-rd" aria-checked="${g.propio}" data-av-modo="propio"><span class="av-ot">Su propio aviso</span><span class="av-mk">${marca}</span></button></div>`
       + (g.propio ? `<div class="av-g">${OPC.map(([k, t]) => op(k, t)).join('')}`
         + `<button type="button" class="av-op" role="checkbox" aria-checked="${!!pz}" data-av-op="pz"><span class="av-ck">${marca}</span><span class="av-ot">Personalizado${pz ? cuandoDe(pz) : ''}</span></button>`
-        + (pz ? `<div class="av-pz"><input type="number" min="1" max="999" step="1" value="${pz.n}" aria-label="Cuántos" data-av-pz="n"><select aria-label="Unidad" data-av-pz="u">${UNI.map(([k, t]) => `<option value="${k}"${pz.u === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`
-          + (pz.u === 'd' || pz.u === 's' ? `<span>antes, a las</span><input type="time" value="${esc(pz.h || '')}" aria-label="Hora" data-av-pz="h">` : '<span>antes</span>') + '</div>' : '')
+        + (pz ? `<div class="av-pz"><input type="text" class="av-n" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false" value="${pz.n}" aria-label="Cuántos" data-av-pz="n"><select aria-label="Unidad" data-av-pz="u">${UNI.map(([k, t]) => `<option value="${k}"${pz.u === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+          + (pz.u === 'd' || pz.u === 's' ? `<span class="av-pzh"><span>antes, a las</span><input type="time" value="${esc(pz.h || '')}" aria-label="Hora" data-av-pz="h"></span>` : '<span>antes</span>') + '</div>' : '')
         + '</div>' : '')
       + `<div class="av-pie"><span class="av-sol">Llega solo a tu iPhone.</span><button type="button" class="btn" data-av-listo>Listo</button></div>`;
     if (M.controles && M.controles.mejorar) M.controles.mejorar(g.pop);
@@ -99,7 +99,17 @@
     dibujar(); requestAnimationFrame(() => pop.classList.add('on'));
     document.addEventListener('pointerdown', fuera, true); document.addEventListener('keydown', tecla, true); document.addEventListener('focusin', foco, true);
     const f = pop.querySelector('[aria-checked="true"]'); if (f) f.focus();
-    pop.addEventListener('click', clic); pop.addEventListener('change', cambio);
+    pop.addEventListener('click', clic); pop.addEventListener('change', cambio); pop.addEventListener('input', cifras); pop.addEventListener('keydown', flechas);
+  }
+  // the number of «Personalizado», a field of the Mesa (D-573; it was the browser's number field, with its arrows): digits only, and ↑ ↓
+  // go up and down between 1 and 999, as the browser's did; what is kept, on «change» as before (an empty or out of range value, nothing)
+  const esN = t => !!(t && t.dataset && t.dataset.avPz === 'n');
+  function cifras(e) { const t = e.target; if (!esN(t)) return; const v = t.value.replace(/\D/g, '').slice(0, 3); if (v !== t.value) t.value = v; }
+  function flechas(e) {
+    const t = e.target; if (!esN(t) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    const n = parseInt(t.value, 10), v = Number.isFinite(n) ? Math.min(999, Math.max(1, n + (e.key === 'ArrowUp' ? 1 : -1))) : 1;
+    if (String(v) !== t.value) { t.value = String(v); t.dispatchEvent(new Event('change', { bubbles: true })); }
   }
   function clic(e) {
     const g = G; if (!g) return;
@@ -153,7 +163,10 @@
 #mesa .av-pop .av-ck svg{width:12px;height:12px;opacity:0}#mesa .av-pop .av-op[aria-checked="true"] .av-ck{background:var(--ink);box-shadow:none;color:var(--on-ink)}#mesa .av-pop .av-op[aria-checked="true"] .av-ck svg{opacity:1}
 #mesa .av-pop .av-mk svg{width:16px;height:16px}
 #mesa .av-pop .av-pz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 10px 10px 36px;border-top:1px solid var(--line2);color:var(--mute)}
-#mesa .av-pop .av-pz input[type=number]{width:56px}
+#mesa .av-pop .av-pz .av-n{flex:none;box-sizing:border-box;width:52px;height:32px;min-height:32px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);color:var(--ink);font:400 12.5px var(--font);font-variant-numeric:tabular-nums;letter-spacing:normal;outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
+#mesa .av-pop .av-pz .av-pzh{display:inline-flex;align-items:center;gap:6px}   /* «antes, a las» never apart from its hour */
+#mesa .av-pop .av-pz .av-n:hover{border-color:var(--line-strong)}
+#mesa .av-pop .av-pz .av-n:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}`   /* as «días» and the hour beside it (controles.js, D-135, D-136) */ + `
 #mesa .av-pop .av-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}#mesa .av-pop .av-sol{color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){#mesa .av-pop{transition:none}}`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);

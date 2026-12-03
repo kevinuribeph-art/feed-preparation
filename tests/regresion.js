@@ -38142,6 +38142,36 @@
       ok(d.querySelector('[data-act="rv-ir"][data-slot="r1"]'), 'la lista no es la de esa publicación');
     } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); M.revisar._reset(); }
   });
+  prueba('GA5', 'El número de «Personalizado» es un campo de la Mesa (D-573): sin las flechas del navegador, solo cifras, el alto, borde, radio, fondo y letra de «días» a su lado y su foco; ↑ y ↓ suben y bajan entre 1 y 999; vacío o fuera de límites no cambia lo que se guarda', async () => {
+    await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await M._test.avBorrarTodo();
+    await hasta(() => M.avisosUI, 8000, 'avisos.js'); await hasta(() => M.sesiones && M.sesiones._test, 8000, 'sesiones.js');
+    try {
+      await hasta(() => M.personal._p.EXT && M.personal._p.EXT.sesion, 8000, 'la sesión en la página personal');   // sesiones.js registers itself, async
+      await taSes('ss-ga5', { txt: 'Sesión GA5', fecha: '2026-11-25', hora: '10:00', clientes: [CLIENTE] });
+      ok(await M.personal.abrirSesion('ss-ga5'), 'no se abrió la sesión');
+      (await hasta(() => q('.av-fila[data-av-ref="tar|ss-ga5"]'), 3000, 'su chip')).click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="pz"]').click();
+      const n = await hasta(() => q('.av-pop [data-av-pz="n"]'), 2000, 'el número'), u = q('.av-pop [data-av-pz="u"] + .mx-sel');
+      ok(u, 'sin el desplegable de la Mesa de «días»');
+      igual([n.type, n.inputMode, n.value], ['text', 'numeric', '2'], 'el campo del número');
+      const a = W.getComputedStyle(n), b = W.getComputedStyle(u), mira = x => [x.height, x.borderTopWidth, x.borderTopColor, x.borderTopLeftRadius, x.backgroundColor, x.fontSize, x.fontWeight, x.fontFamily, x.color];
+      igual(mira(a), mira(b), 'no tiene la forma de «días»');
+      cerca(n.getBoundingClientRect().top + n.getBoundingClientRect().height / 2, u.getBoundingClientRect().top + u.getBoundingClientRect().height / 2, 1, 'no está en la línea de «días»');
+      n.value = '999'; ok(n.scrollWidth <= n.clientWidth + 1, '«999» no cabe');
+      { const al = [...q('.av-pop .av-pz').querySelectorAll('span')].find(x => x.textContent === 'antes, a las'), hr = q('.av-pop .av-pz .mx-f'); ok(al && hr, 'sin «antes, a las» o su hora');
+        cerca(al.getBoundingClientRect().top + al.getBoundingClientRect().height / 2, hr.getBoundingClientRect().top + hr.getBoundingClientRect().height / 2, 2, '«antes, a las» y su hora, en dos líneas'); }
+      { const r = [...D.styleSheets].flatMap(h => { try { return [...h.cssRules]; } catch (e) { return []; } }).find(x => x.selectorText && /\.av-n:focus$/.test(x.selectorText));   // its focus, as «días» (in the battery's frame :focus doesn't always apply)
+        ok(r && r.style.borderColor === 'var(--ink)' && r.style.boxShadow === '0 0 0 3px var(--ring)', 'su foco no es el de «días»: ' + (r && r.cssText)); }
+      const flecha = k => n.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      n.value = '2'; flecha('ArrowUp'); igual(n.value, '3', '↑ no sube'); flecha('ArrowDown'); flecha('ArrowDown'); igual(n.value, '1', '↓ no baja'); flecha('ArrowDown'); igual(n.value, '1', 'baja de 1');
+      n.value = '999'; flecha('ArrowUp'); igual(n.value, '999', 'sube de 999');
+      n.value = '1a2'; n.dispatchEvent(new W.InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'a' })); igual(n.value, '12', 'deja letras');
+      n.dispatchEvent(new W.Event('change', { bubbles: true }));
+      n.value = ''; n.dispatchEvent(new W.Event('change', { bubbles: true })); n.value = '0'; n.dispatchEvent(new W.Event('change', { bubbles: true }));
+      q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      igual(M.avisos.propio('tar|ss-ga5'), [{ n: 12, u: 'd', h: '18:00' }], 'lo guardado');
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); if (M.personal._p.cerrarCard) M.personal._p.cerrarCard(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
   // ---- /mesa-70 · lote 1 ----
 
 

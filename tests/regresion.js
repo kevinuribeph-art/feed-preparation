@@ -38728,9 +38728,17 @@
       ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
       const NOTA = 'Nota GD1: la clienta prefiere los tonos cálidos';
       gdEscribe(NOTA);
-      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage);
+      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage), in0 = gdIn(), cont0 = in0.parentNode;
+      // Safari cierra el teclado si el campo con el foco se cambia o se mueve, o si un toque en otro botón se lo quita
+      const md = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      gdNb().querySelector('[data-ntipo="nota"]').dispatchEvent(md);
+      ok(md.defaultPrevented, 'tocar un tipo con el teclado abierto le quita el foco al campo (mousedown)');
+      const md2 = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      W.document.querySelector('#movil main').dispatchEvent(md2);
+      ok(!md2.defaultPrevented, 'un toque fuera de los tipos no deja quitar el foco');
       gdTipo('nota'); await espera(30);
       igual(gdTipos(), ['tarea', 'nota*', 'sesion', 'reunion'], 'Nota no quedó elegida');
+      ok(gdIn() === in0 && in0.parentNode === cont0 && in0.isConnected, 'elegir un tipo cambió o movió el campo (Safari cierra el teclado)');
       ok(gdIn().hasAttribute('data-nota') && gdIn().value === NOTA && !gdNb().querySelector('[data-a="nfecha"]'), 'el campo de una nota (sin fecha) o perdió el texto');
       igual(W.document.activeElement, gdIn(), 'elegir un tipo quitó el teclado del campo');
       igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir un tipo escribió');
@@ -38894,23 +38902,28 @@
     });
   });
 
-  prueba('GD6', 'El calendario del mes de un cliente crea en el día elegido (D-582): bajo su lista, una barra con Tarea · Sesión · Reunión (sin fecha ni cliente que elegir: los de ese día y ese cliente), su campana al tocarla; una tarea se crea con su día y su cliente; Sesión abre su hoja con su día y su cliente puestos; lo escrito no va a la barra de Tareas', async () => {
+  prueba('GD6', 'El calendario del mes de un cliente crea en el día elegido (D-582): bajo su lista, una barra con Tarea · Sesión · Reunión siempre encima del campo (sin fecha ni cliente que elegir: los de ese día y ese cliente) y la campana de una tarea en el campo, nada debajo de él; una tarea se crea con su día y su cliente; Sesión abre su hoja con su día y su cliente puestos; lo escrito no va a la barra de Tareas', async () => {
     await gdEnCara(async (C, key) => {
       await irMovil(`#mes/${key}/cal`, '#movil .cal');
       clicCara('#movil [data-a="dia"][data-d="2026-11-12"]'); await hasta(() => gdNb('d') && gdNb('d').dataset.dia === '2026-11-12', 3000, 'la barra del día');
       const nb = gdNb('d');
       igual([nb.dataset.cli, !!nb.querySelector('[data-a="nfecha"],[data-a="ncliente"]')], [CLIENTE, false], 'su cliente, o con fecha o cliente que elegir');
-      ok(!gdVe('d') && nb.querySelector('.nueva-meta').hidden, 'los tipos o la campana se ven sin tocarla');
-      gdFoco('d'); igual(gdTipos('d'), ['tarea*', 'sesion', 'reunion'], 'sus tipos');
-      ok(!nb.querySelector('.nueva-meta').hidden && mvTxt(nb.querySelector('[data-a="naviso"]')) === 'Sin aviso', 'al tocarla no sale la campana');
+      // al final de su página: nada suyo debajo del campo (con el teclado abierto, iOS deja a la vista el campo)
+      igual([gdVe('d'), [...nb.children].map(x => x.className), !!nb.querySelector('.nueva [data-a="naviso"]')], [true, ['seg mv-nb-tipos', 'nueva'], true], 'sus tipos encima del campo y su campana en él');
+      igual(gdTipos('d'), ['tarea*', 'sesion', 'reunion'], 'sus tipos');
+      const cb = nb.querySelector('[data-a="naviso"]'); igual([cb.getAttribute('aria-label'), cb.classList.contains('puesta')], ['Aviso: Como las tareas\u00a0· apagado', false], 'su campana');
+      await gdCampana('d'); ok(gdNb('d').querySelector('[data-a="naviso"]').classList.contains('puesta'), 'con su propio aviso, la campana no se marca');
+      gdTipo('sesion', 'd'); await espera(30); ok(!gdNb('d').querySelector('[data-a="naviso"]'), 'una sesión con campana'); gdTipo('tarea', 'd'); await espera(30);
       ok(parseFloat(W.getComputedStyle(gdIn('d')).fontSize) >= 16 && [...nb.querySelectorAll('[data-ntipo]')].every(b => diana(b).h >= 43.5), 'el campo de menos de 16 px o un tipo de menos de 44');
       gdEscribe('Tarea GD6', 'd'); gdIntro('d');
       await hasta(async () => (await tareaDe('Tarea GD6')).length && /Guardado/.test(avisoCara()), 15000, 'la tarea del día');
       const t = (await tareaDe('Tarea GD6'))[0]; igual([t.tipo, t.fecha, t.cliente], ['tarea', '2026-11-12', CLIENTE], 'la tarea del día');
+      igual(M.avisos.propio('tar|' + t.id), ['1h', '1d'], 'su aviso');
       igual(gdIn('d').value, '', 'la barra del día no se vació');
       // una sesión: su hoja, con el día y el cliente puestos (sin fila de cliente)
-      sinAviso(); gdEscribe('Sesión GD6', 'd'); gdTipo('sesion', 'd'); await espera(30);
+      sinAviso(); gdEscribe('Sesión GD6', 'd'); const dIn = gdIn('d'); gdTipo('sesion', 'd'); await espera(30);
       igual(gdIn('d').value, 'Sesión GD6', 'elegir el tipo perdió el texto');
+      ok(gdIn('d') === dIn && dIn.isConnected, 'elegir el tipo cambió el campo del día (Safari cierra el teclado)');
       gdIntro('d'); const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión del día');
       igual([mvTxt(h.querySelector('.ex')), mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), !!h.querySelector('[data-ct-abre="cliente"]')], [NOMBRE, 'Jue 12 nov', false], 'la hoja con su día y su cliente');
       h.querySelector('[data-ct-a="si"]').click(); await xfGuardado('crear la sesión del día');

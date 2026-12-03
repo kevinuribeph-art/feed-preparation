@@ -524,6 +524,7 @@
 #movil[hidden]{display:none}
 #movil :where(button,a,[role=button]){touch-action:manipulation}
 #movil :where(button,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:12px}
+#movil .hoja h2[tabindex="-1"]:focus-visible{outline:none}   /* el título de una hoja se enfoca solo para que VoiceOver la lea: abierta con Intro (la barra, D-580), sin aro */
 #movil :where(button):disabled{cursor:default}
 #movil .main,#movil .top-in,#movil .tabs-in{width:100%}
 #movil .main{min-width:0}
@@ -621,6 +622,7 @@
 #movil .nueva-meta .chip{height:32px;font-size:13px}
 #movil .nueva-meta .chip svg{width:14px;height:14px}
 #movil .seg.mv-nb-tipos{margin:8px var(--pad) 0}
+#movil .mv-nb[data-nb="d"]{margin-top:20px}#movil .mv-nb[data-nb="d"] .seg.mv-nb-tipos{margin:0 var(--pad)}#movil .mv-nb[data-nb="d"] .nueva{margin-top:8px}
 #movil .mv-nb [data-nb-pl][hidden]{display:none}
 #movil .nueva-meta .chip.mv-nb-avno{color:var(--mute)}
 #movil .chip .av{width:20px;height:20px;font-size:10px}
@@ -1936,7 +1938,8 @@
   }
   // ---------- crear (D-580 a D-582): una barra para todo ----------
   // La de Tareas ('t') crea una tarea, una nota, una sesión o una reunión; la del día del calendario de un cliente ('d'), una tarea, una
-  // sesión o una reunión de ese día y ese cliente. Al tocarla salen sus tipos (sin redibujar el campo); vacía, tocar fuera los quita.
+  // sesión o una reunión de ese día y ese cliente. En la de Tareas, al tocarla salen sus tipos (sin redibujar el campo) y, vacía, tocar
+  // fuera los quita; la del día los lleva siempre encima del campo.
   // Una tarea o una nota se crean en línea (tareaNueva); una sesión o una reunión abren su hoja de siempre con lo de la barra ya puesto
   // (hojaCita, citaNueva). Con fecha, una tarea lleva su campana: lo elegido (aviso: undefined o null, como las tareas; una lista, el suyo)
   // se guarda al crearla, con su operación (avisoCosa) detrás de la suya. tipo '': el de su sitio (Tarea; en Notas, Nota)
@@ -1955,21 +1958,26 @@
   // o: { k, def, tipos, dia, cliente } (dia y cliente, solo en la del día: fijos)
   function nuevaHTML(o) {
     const st = nbDe(o.k), off = sinRed(), tipo = st.tipo || o.def, fijo = o.k === 'd', tipos = o.tipos || ['tarea', 'nota', 'sesion', 'reunion'];
-    const fecha = fijo ? o.dia : tipo === 'nota' ? '' : st.fecha;   // una nota no tiene fecha (la elegida se queda por si vuelve a Tarea)
+    const fecha = tipo === 'nota' ? '' : st.fecha;   // una nota no tiene fecha (la elegida se queda por si vuelve a Tarea)
     const ib = (a, i, que, puesta) => `<button type="button" class="ib${puesta ? ' puesta' : ''}" data-a="${a}" aria-label="${esc(que)}"${off ? ' disabled' : ''}>${ic(i)}</button>`;
-    let h = `<div class="mv-nb" data-nb="${o.k}"${fijo ? ` data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}"` : ` data-def="${o.def}"`}><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
-      + (fijo ? '' : (tipo === 'nota' ? '' : ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha)) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente)) + '</div>';
-    const pl = st.abierta || !nbVacia(st) ? '' : ' hidden';   // lo que sale al tocarla (data-nb-pl): sus tipos y, en la del día, su campana
-    h += `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear" data-nb-pl${pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;
+    const seg = pl => `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear"${pl === null ? '' : ' data-nb-pl' + pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;
+    // la del día, al final de su página: sus tipos, siempre a la vista encima del campo, y su campana, un botón en él: con el teclado abierto
+    // (iOS deja a la vista el campo) o bajo las pestañas, nada suyo queda debajo del campo
+    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() ? nbCampana(st, true) : ''}</div></div>`;
+    let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
+      + (tipo === 'nota' ? '' : ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha)) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente) + '</div>';
+    h += seg(st.abierta || !nbVacia(st) ? '' : ' hidden');   // sus tipos salen al tocarla (data-nb-pl)
     const chips = [];
-    if (!fijo && fecha) chips.push(`<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(fecha)]) + ' ' + corto(fecha))}</button>`);
+    if (fecha) chips.push(`<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(fecha)]) + ' ' + corto(fecha))}</button>`);
     if (tipo === 'tarea' && fecha && hayAv()) chips.push(nbCampana(st));
-    if (!fijo && st.cliente) chips.push(`<button type="button" class="chip" data-a="ncliente">${av(st.cliente)}${esc(nombreCli(st.cliente))}</button>`);
-    return h + (chips.length ? `<div class="nueva-meta"${fijo ? ' data-nb-pl' + pl : ''}>${chips.join('')}</div>` : '') + '</div>';
+    if (st.cliente) chips.push(`<button type="button" class="chip" data-a="ncliente">${av(st.cliente)}${esc(nombreCli(st.cliente))}</button>`);
+    return h + (chips.length ? `<div class="nueva-meta">${chips.join('')}</div>` : '') + '</div>';
   }
-  // la campana (D-581): lo que llegará, corto; sin elegir, lo de las tareas («Sin aviso» si está apagado), en --mute
-  function nbCampana(st) {
+  // la campana (D-581): lo que llegará, corto; sin elegir, lo de las tareas («Sin aviso» si está apagado), en --mute. En la barra del día, un
+  // botón en el campo (D-582), en acento si lleva su propio aviso, con lo entero en su nombre
+  function nbCampana(st, boton) {
     const propio = Array.isArray(st.aviso), t = avTipoVer('tar'), corto = propio ? M.avisos.corto(st.aviso) : t.on ? M.avisos.corto(t.cuando) : 'Sin aviso';
+    if (boton) return `<button type="button" class="ib${propio ? ' puesta' : ''}" data-a="naviso" aria-label="${esc('Aviso: ' + (propio ? M.avisos.texto(st.aviso) : avComoTxt('tar')))}"${sinRed() ? ' disabled' : ''}>${ic('campana')}</button>`;
     return `<button type="button" class="chip${propio ? '' : ' mv-nb-avno'}" data-a="naviso" aria-label="${esc('Aviso: ' + (propio ? M.avisos.texto(st.aviso) : avComoTxt('tar')))}"${sinRed() ? ' disabled' : ''}>${ic('campana')}${esc(corto)}</button>`;
   }
 
@@ -3663,15 +3671,29 @@
   raiz.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-nueva]')) { e.preventDefault(); const b = e.target.closest('[data-nb]'); crearTarea(b ? b.dataset.nb : 't'); } });
   // sus tipos: salen al tocar el campo, sin redibujarlo; vacía, tocar fuera (no una hoja) los quita
   raiz.addEventListener('focusin', e => { const i = e.target; if (!i.matches || !i.matches('[data-nueva]')) return; const b = i.closest('[data-nb]'), st = nbDe(b.dataset.nb); st.abierta = true; b.querySelectorAll('[data-nb-pl]').forEach(x => { x.hidden = false; }); });
+  // elegir un tipo no baja el teclado: en Safari del iPhone lo que quita el foco es el mousedown que sigue al toque (pointerdown no lo frena)
+  const nbSinBlur = e => { const t = e.target; if (t.closest && t.closest('[data-ntipo]') && D.activeElement && D.activeElement.matches && D.activeElement.matches('[data-nueva]')) e.preventDefault(); };
+  raiz.addEventListener('mousedown', nbSinBlur);
   raiz.addEventListener('pointerdown', e => {
-    const t = e.target; if (t.closest && t.closest('[data-ntipo]') && D.activeElement && D.activeElement.matches && D.activeElement.matches('[data-nueva]')) e.preventDefault();   // elegir un tipo no baja el teclado
+    nbSinBlur(e); const t = e.target;
     if (!t.closest || t.closest('.mv-nb') || capas.contains(t)) return;
     for (const k of ['t', 'd']) { const st = nbDe(k); if (!st.abierta || !nbVacia(st)) continue; st.abierta = false; raiz.querySelectorAll(`.mv-nb[data-nb="${k}"] [data-nb-pl]`).forEach(x => { x.hidden = true; }); }
   });
+  // elegir un tipo retoca la barra en su sitio, con el mismo campo: rehacerla (pintar) cambiaba el campo enfocado y en Safari se cerraba el
+  // teclado y se perdía lo escrito sin su input
   C.ntipo = b => {
-    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), i0 = nb.querySelector('[data-nueva]'), foco = !!i0 && D.activeElement === i0;
-    const t = b.dataset.ntipo; st.tipo = t === nbCtx(k).def && !st.tipo ? '' : t; st.abierta = true; pintar();
-    const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (foco && i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); }   // en el mismo toque: el teclado sigue
+    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), x = nbCtx(k), i = nb.querySelector('[data-nueva]');
+    if (i) st.txt = i.value;
+    const t = b.dataset.ntipo; st.tipo = t === x.def && !st.tipo ? '' : t; st.abierta = true;
+    const tpl = D.createElement('template'); tpl.innerHTML = nuevaHTML(k === 'd' ? { k, def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: x.dia, cliente: x.cliente } : { k, def: x.def });
+    const nv = tpl.content.firstElementChild, ni = nv.querySelector('[data-nueva]'), oc = i && i.parentNode, nc = ni && ni.parentNode;
+    if (!i || !ni || !oc.classList.contains('nueva')) return pintar();
+    for (const a of ['placeholder', 'aria-label']) i.setAttribute(a, ni.getAttribute(a));
+    i.toggleAttribute('data-nota', ni.hasAttribute('data-nota'));
+    // el campo y su caja no se mueven (sacarlos del documento, aunque sea un momento, los desenfoca): cambia lo que tienen alrededor
+    const rodear = (viejo, fijo, nuevo, suyo) => { [...viejo.childNodes].forEach(n => { if (n !== fijo) n.remove(); }); let antes = true; for (const n of [...nuevo.childNodes]) { if (n === suyo) { antes = false; continue; } if (antes) viejo.insertBefore(n, fijo); else viejo.appendChild(n); } };
+    rodear(oc, i, nc, ni); rodear(nb, oc, nv, nc);
+    ULT = '';   // lo dibujado ya no es lo de antes: el próximo pintar() la rehace entera
   };
   // la campana (D-581): la hoja de la fila «Aviso», que aquí devuelve lo elegido sin escribir (la tarea aún no existe)
   C.naviso = b => {

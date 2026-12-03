@@ -38306,12 +38306,24 @@
         const y1 = deAbajo(); await M.web.repasar();
         await hasta(() => gbSec() && gbSec().classList.contains('weblinea'), 3000, 'la línea al saber lo que tiene su web');
         ok(Math.abs(deAbajo() - y1) < 1, `lo de debajo se movió al saber lo de su web: ${y1} → ${deAbajo()}`);
+        // what its web has can't be read: nothing, not a place kept for ever
+        M._in.closeDetail(); M.web._test.olvidar();
+        W.fetch = (u, o) => (/\/rest\/v1\/publicaciones\?/.test(String(u)) ? Promise.reject(new TypeError('Failed to fetch')) : f1(u, o));
+        M._in.openDetail('r31'); ok(gbSec() && gbSec().classList.contains('webespera'), 'antes de leer lo de su web, sin su sitio');
+        await M.web.repasar().catch(() => null);
+        await hasta(() => gbSec() && gbSec().classList.contains('webnada'), 3000, 'sin poder leer lo de su web, su sitio para siempre: ' + (gbSec() || {}).className);
+        W.fetch = f1; await M.web.repasar();
+        await hasta(() => gbSec() && gbSec().classList.contains('weblinea'), 3000, 'la línea, leído ya lo de su web');
         // a failed reading isn't «nothing»
         M._in.closeDetail(); M.web._test.sinConv();
         W.fetch = (u, o) => (/\/rest\/v1\/comentarios\?/.test(String(u)) ? Promise.reject(new TypeError('Failed to fetch')) : f1(u, o));
         M._in.openDetail('r31');
         await hasta(() => /No se pudo leer lo que ha contestado/.test((gbSec() || {}).textContent || ''), 4000, 'que la lectura falló');
         ok(!gbSec().classList.contains('webespera') && W.getComputedStyle(gbSec()).visibility === 'visible', 'el aviso de la lectura fallida, sin verse');
+        M._in.refreshDetail();   // drawn again while it still fails: the notice at once, never the empty place in between
+        ok(/No se pudo leer lo que ha contestado/.test((gbSec() || {}).textContent || '') && !gbSec().classList.contains('webespera'), 'al repintar, el aviso cambia por su sitio vacío: ' + (gbSec() || {}).className);
+        W.fetch = f1; await M.web.leer();
+        await hasta(() => gbSec() && gbSec().classList.contains('weblinea'), 3000, 'leída ya, la línea');
         W.fetch = f1; M._in.closeDetail(); M.web._test.sinConv();
         // a window that only looks reads nothing: nothing, no place kept
         ok(await M._test.sinTurno(true), 'no entró en «mira»');
@@ -38327,7 +38339,8 @@
     try {
       await epListo();
       const { e } = await epCliente('gb11a', 'Esporádico GB11 A');
-      const { e: e2 } = await epCliente('gb11b', 'Esporádico GB11 B', { sinCobro: true });
+      const LARGO = 'Esporádico GB11 B con un nombre tan largo que no cabe entero en la columna derecha de la hoja de su sesión';
+      const { e: e2 } = await epCliente('gb11b', LARGO, { sinCobro: true });
       const s = await M.sesiones._test.crear({ txt: 'Pasada a dos', clase: 'foto', fecha: '2026-11-05', hora: '10:00', clientes: [e.id, e2.id] });
       await epAbre(e.id);
       await conWeb(async () => {
@@ -38335,10 +38348,24 @@
         await M.web.leerSes(e.id); await M.web.leerSes(e2.id);
         M.personal._p.abrirCard(s.id);
         const ls = await hasta(() => { const l = [...W.document.querySelectorAll(`.pp-ov .webdel[data-web-ses="${s.id}"].weblinea .webabrir`)]; return l.length === 2 && l; }, 3000, 'las dos líneas');
-        igual(ls.map(b => b.textContent), ['Escribir a Esporádico GB11 A', 'Escribir a Esporádico GB11 B'], 'a quién escribe cada una');
+        igual(ls.map(b => b.textContent), ['Escribir a Esporádico GB11 A', 'Escribir a ' + LARGO], 'a quién escribe cada una');
         const cs = W.getComputedStyle(ls[0]);
         igual([cs.fontSize, cs.paddingLeft, cs.marginLeft, cs.borderTopLeftRadius === '0px'], ['13px', '8px', '-8px', false], 'en la hoja, sin el gesto de sus vecinos');
+        const col = ls[1].closest('.webdel').parentElement.getBoundingClientRect(), r1 = ls[1].getBoundingClientRect();
+        ok(r1.right <= col.right + 9 && W.getComputedStyle(ls[1]).whiteSpace === 'normal', `un nombre largo se sale de su columna: ${r1.right} > ${col.right}`);   // its margin −8 px: the text stays inside
         M.personal._p.cerrarCard(true);
+      });
+      // another account in its web: the sheet says so when it knows it, never an empty place
+      await conWeb(async () => {
+        const f1 = W.fetch; W.fetch = (u, o) => (/\/rpc\/es_dueno/.test(String(u)) ? Promise.resolve(new W.Response('false', { status: 200, headers: { 'content-type': 'application/json' } })) : f1(u, o));
+        try {
+          wbSesion(); M.web._test.sinDueno(); await espera(60);
+          await M.personal._p.hacer([{ id: 'gb11c', despues: { id: 'gb11c', tipo: 'esporadico', txt: 'Esporádico GB11 C', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]);
+          const s3 = await M.sesiones._test.crear({ txt: 'Pasada de otra cuenta', clase: 'foto', fecha: '2026-11-06', hora: '10:00', cliente: 'gb11c' });
+          M.personal._p.abrirCard(s3.id);
+          await hasta(() => /no es la de Kevin/.test((q(`.pp-ov .webdel[data-web-ses="${s3.id}"]`) || {}).textContent || ''), 3000, 'otra cuenta, sin decirlo: ' + ((q(`.pp-ov .webdel[data-web-ses="${s3.id}"]`) || {}).className));
+          M.personal._p.cerrarCard(true);
+        } finally { W.fetch = f1; M.web._test.sinDueno(); }
       });
     } finally { await epFin(); }
   });
@@ -38415,19 +38442,24 @@
   });
   prueba('GB15', 'Una collab no puede nombrar a un tercero (D-575): su caption con el nombre de otro cliente que no es su socio no se envía, tampoco junto al de su socio', async () => {
     await gbCollab('col-gb15');
-    await M.init({ client: 'gb15-tercero', clientName: 'Tercero Quince', month: MES, slots: [], past: [], force: true }); await M.flush();
-    await M.open(`${CLIENTE}-${MES}`); await espera(60);
-    gbCap('col-gb15', 'Con Tercero Quince.'); await M.flush();
-    await conWeb(async sv => {
-      wbSesion();
-      let r = await M.web.enviar();
-      ok(r.error && (r.problemas || []).length === 1 && /caption: nombra a otro cliente \(«Tercero Quince»/.test(r.problemas[0]), 'nombra a un tercero y se envía: ' + json(r).slice(0, 300));
-      gbCap('col-gb15', `Con ${NOMBRE2} y Tercero Quince.`); await M.flush();
-      r = await M.web.enviar();
-      ok(r.error && (r.problemas || []).length === 1 && /«Tercero Quince»/.test(r.problemas[0]), 'su socio y un tercero, y se envía: ' + json(r).slice(0, 300));
-      igual(sv.db.publicaciones.filter(p => /Tercero Quince/.test(p.caption || '')).length, 0, 'el tercero llegó a su web');
-      M._in.closeDetail();
-    });
+    try {
+      await M.init({ client: 'gb15-tercero', clientName: 'Tercero Quince', month: MES, slots: [], past: [], force: true }); await M.flush();
+      await M.open(`${CLIENTE}-${MES}`); await espera(60);
+      gbCap('col-gb15', 'Con Tercero Quince.'); await M.flush();
+      await conWeb(async sv => {
+        wbSesion();
+        let r = await M.web.enviar();
+        ok(r.error && (r.problemas || []).length === 1 && /caption: nombra a otro cliente \(«Tercero Quince»/.test(r.problemas[0]), 'nombra a un tercero y se envía: ' + json(r).slice(0, 300));
+        gbCap('col-gb15', `Con ${NOMBRE2} y Tercero Quince.`); await M.flush();
+        r = await M.web.enviar();
+        ok(r.error && (r.problemas || []).length === 1 && /«Tercero Quince»/.test(r.problemas[0]), 'su socio y un tercero, y se envía: ' + json(r).slice(0, 300));
+        igual(sv.db.publicaciones.filter(p => /Tercero Quince/.test(p.caption || '')).length, 0, 'el tercero llegó a su web');
+        M._in.closeDetail();
+      });
+    } finally {   // the third client goes: the next pass in this port starts clean
+      await M.purge(`gb15-tercero-${MES}`);
+      if ((await M.clients()).some(c => c.id === 'gb15-tercero')) igual(await M.removeClient('gb15-tercero'), true, 'no se borró el tercero');
+    }
   });
   // ---- /mesa-70 · lote 2 ----
 

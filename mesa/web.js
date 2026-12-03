@@ -338,7 +338,8 @@
       await autoEstados(B, Ls, serv, c); if (tablero() !== B) return;   // D-419
       const G = gruposDe(B, Ls, serv, c._url), n = G.reduce((t, g) => t + g.filas.length, 0), h = G.map(g => g.key + '§' + g.filas.map(x => x.html).join('')).join('|');
       if (n !== st.cambios || errorAntes || h !== st.firma) { st.cambios = n; st.grupos = G; st.firma = h; X.renderBar(); }
-    } catch (e) { const m = String(e.message || e); if (m !== st.error) { st.error = m; X.renderBar(); } }
+    } catch (e) { const m = String(e.message || e); if (m !== st.error) { st.error = m; X.renderBar(); }
+      const d = X.root().querySelector('.detail'); if (d && !d.hidden && d.querySelector('.webdel.webespera[data-sin-serv]')) pintarDetalle(d); }   // its place was waiting for this: nothing now (D-574)
   }
   const mesesCli = Ts => [...new Set(Ts.flatMap(T => mesesT(T)))].sort();
   // The groups of the indicator (D-418): what isn't of a month first; then each board with something to send, the open one first
@@ -1037,7 +1038,7 @@
   // The Mac's window, the iPhone (its `caja`, from here) and nothing else decide it.
   const SIGUE_APROBADA = ['aprobado', 'programado', 'publicado'];
   const hayCaja = (n, ult, version, est) => n > 0 || (!!ult && !(ult.decision === 'aprobada' && ult.version === version && SIGUE_APROBADA.includes(est)));
-  const borradores = new Map(), abiertos = new Set(); let foco = null;
+  const borradores = new Map(), abiertos = new Set(); let foco = null, convFallo = '';   // the board whose last reading of what it said failed
   // Los pid de los otros tableros del mismo cliente: lo nuevo de ellos se trata al abrirlos, y la marca de leído no los pasa.
   async function pidsOtros(B) {
     const out = [], cli = b => b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1];
@@ -1059,7 +1060,7 @@
       if (!sigue()) return null;
       C0.aprs = (aprs || []).reverse(); C0.coms = (coms || []).reverse(); C0.visto = (lec && lec[0] && lec[0].visto_hasta) || null;
     }
-    conv.set(B.key, C0);
+    conv.set(B.key, C0); if (convFallo === B.key) convFallo = '';
     // la decisión nueva de cada publicación: solo si es de la versión de ahora y la Mesa la tiene «En revisión» o en el
     // estado que puso la decisión anterior del cliente; si Kevin la movió después (Programado, Cancelado…), no se toca
     const porPid = new Map(); C0.aprs.forEach(a => { if (!porPid.has(a.pid)) porPid.set(a.pid, []); porPid.get(a.pid).push(a); });
@@ -1157,7 +1158,8 @@
     const v = CSES.get(cli);
     // still reading (D-574): nothing yet in Kevin's sheet; as the client sees it, as before
     if (!v) { if (ro) sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'Leyendo lo que ha comentado…' })); else lugar(sec, I().mira ? 'nada' : 'espera');
-      leerSes(cli).catch(() => { if (!ro) lugar(sec, ''); sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
+      leerSes(cli).then(x => { if (!x && st.dueno === false && sec.isConnected) pintarSes(sec); },   // another account: it says so
+        () => { if (!ro) lugar(sec, ''); sec.replaceChildren(tit(), nodo('p', { class: 'webp', text: 'No se pudo leer: se vuelve a intentar en un momento.' })); }); return; }
     const coms = v.coms.filter(x => x.sesion === sid), sinL = sinLeerSes(cli, sid);
     const lista = nodo('ol', { class: 'webl' }, coms.map(x => nodo('li', { class: 'webcm' + (x.de_kevin ? ' kv' : '') + (x.resuelto && !ro ? ' res' : '') },
       nodo('span', { class: 'webq' }, nodo('b', { text: x.de_kevin ? (ro ? 'Uribe Visuals' : 'Tú') : x.autor_nombre }), ' · ' + cuando(x.hora) + (x.resuelto && !ro ? ' · resuelto' : '')),
@@ -1213,10 +1215,12 @@
     const sec = d && d.querySelector('.webdel'); if (!sec) return;
     const X = I(), B = X.S, id = sec.dataset.webSlot, C0 = actual(), pid = C0 && C0.pidDe.get(id);
     // still reading what it said: nothing yet (its line or its box comes with the reading, D-574)
-    if (!C0) { lugar(sec, leera() ? 'espera' : 'nada');
+    if (!C0) {
+      const k0 = B && B.key, fallo = () => { lugar(sec, ''); sec.replaceChildren(nodo('h4', { class: 'webh', text: 'Del cliente' }), nodo('p', { class: 'webp', text: 'No se pudo leer lo que ha contestado: se vuelve a intentar en un momento.' })); };
+      if (leera() && convFallo === k0) fallo(); else lugar(sec, leera() ? 'espera' : 'nada');   // a failed reading isn't «nothing», also when it is drawn again
       const quieto = () => sec.isConnected && sec.classList.contains('webespera') && !actual();   // still waiting for this reading
       leerConversacion().then(C => { if (!C && quieto() && !leera()) lugar(sec, 'nada'); },   // it won't read (another account…)
-        () => { if (quieto()) { lugar(sec, ''); sec.replaceChildren(nodo('h4', { class: 'webh', text: 'Del cliente' }), nodo('p', { class: 'webp', text: 'No se pudo leer lo que ha contestado: se vuelve a intentar en un momento.' })); } });   // a failed reading isn't «nothing»
+        () => { convFallo = k0; if (quieto()) fallo(); });
       return; }
     const vAhora = C0.version.get(pid), serv = st.servidor && st.servidor.get(pid);
     sec.toggleAttribute('data-sin-serv', !serv);   // se repinta cuando llega lo del servidor
@@ -1253,7 +1257,7 @@
     // draft); not in its web yet, nothing
     const s = B && B.slots.find(x => x.id === id);
     if (!hayCaja(items.length, ult, vAhora, s ? X.estadoDe(s) : '') && !ta.value && !abiertos.has(pid)) {
-      if (!serv) { lugar(sec, !st.servidor && leera() ? 'espera' : 'nada'); return; }   // what its web has: still reading, its place
+      if (!serv) { lugar(sec, !st.servidor && !st.error && leera() ? 'espera' : 'nada'); return; }   // what its web has: still reading, its place
       lugar(sec, 'linea', lineaEsc('Escribir al cliente', () => { abiertos.add(pid); foco = pid; pintarDetalle(d); }));
       return;
     }
@@ -1415,7 +1419,7 @@
 #mesa .webdel.webnada{display:none}
 #mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:600;min-height:32px;padding:4px 6px;margin:-4px -6px}
 #mesa .webdel.webespera{visibility:hidden}
-#mesa .pp-hj-del .webabrir{padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}
+#mesa .pp-hj-del .webabrir{white-space:normal;text-align:left;padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}
 #mesa .webh{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
 #mesa .webn{font-size:11px;font-weight:600;background:var(--acc);color:var(--on-acc);border-radius:999px;padding:1px 7px}
 #mesa .webdel .webp{margin:0}#mesa .webdel .webp b{color:var(--ink)}

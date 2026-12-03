@@ -795,8 +795,31 @@
   // ---------- mounting ----------
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().cob && I().vc && I().estilo) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('mesa.js sin cobros')); } }, 50); }));
+  // ---------- the month bar's payment (D-577): what its pill and its globo say (informe.js draws them), in Kevin's words ----------
+  // delMes(cli, 'AAAA-MM'): {filas, pastilla, algo} — each payment of that month (the rule, cob.pagosMes in the core) with its state
+  // and date as «Cobros» says them (estK); the pill, the most urgent, with its date short; algo: the client has an agreement or an
+  // invoice at all. null while they aren't read; {mal: true} if they couldn't be (never «no payments»)
+  const PILL = { ok: 'gris', sin: 'gris', pend: 'pend', tarde: 'tarde' };   // it takes colour only with something to look at; paid, grey
+  function delMes(cli, m) {
+    const X = C(); if (!X || !X.pagosMes) return null;
+    if (X.mal && X.mal()) return { mal: true };
+    const l = X.pagosMes(cli, m); if (!l) return null;
+    const h = hoy();
+    const filas = l.map(({ r, e }) => {
+      // a stretch with no invoice yet isn't one: «Sin emitir» by its own dates (estK would read its day gone as issued)
+      const s = r.virtual ? { k: 'sinemitir', cls: 'sin', t: 'Sin emitir', f: (r.tarde ? 'tocaba el ' : 'se emite el ') + corto(r.emitida, h) } : estK(r, h);
+      const f = s.k === 'cobrada' ? corto(r.cobrada, h) : s.f;   // «Cobrada · 3 sep» (D-577)
+      const c = s.k === 'cobrada' ? corto(r.cobrada, h) : s.k === 'retrasada' ? '' : s.k === 'pendiente' ? corto(r.vence || r.emitida, h) : r.virtual && r.tarde ? 'con retraso' : corto(r.emitida, h);
+      const uno = X.MES.test(r.periodo || '') && X.hasta(r) === r.periodo;   // the invoice of just that month: its name says nothing more
+      return { k: s.k, cls: s.cls, t: s.t, f, corto: c, que: uno ? '' : X.nombre(r, h), imp: X.impTxt(r) };
+    });
+    const p = filas[0], algo = X.vivos(cli).length > 0 || X.acuerdos(cli).length > 0;
+    return { filas, pastilla: p ? { cls: PILL[p.cls] || 'gris', t: p.t, corto: p.corto } : null, algo };
+  }
+
   M.cobrosUI = {
     version: VERSION,
+    delMes,
     pane: cli => tabla(cli),                       // the «Cobros» tab of «Editar cliente» (mesa.js)
     tabla, firma, html: (cli, o) => tabla(cli, o), pagos: pagosHTML, estK, IC, tab, escCampo,
     abierto: () => { UI.det = null; }, cerrado: () => { UI.det = null; },

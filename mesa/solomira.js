@@ -74,6 +74,7 @@
     // la cabecera y la barra del mes
     ['.appbar .brand', 'ver'],                                     // el símbolo: la página personal
     ['.mescab .mescab-fl, .mescab button[data-mes]', 'ver'],       // los meses
+    ['.ifb button, .ifg button', 'ver'],                          // «Por qué» y el pago del mes, y su globo (D-577, D-578)
     ['input.clientToggle', 'ver'],                                 // «Vista cliente»
     ['[data-tema]', 'ver'],                                        // el tema, en el menú del símbolo
     // el feed, la bandeja y la ventana de una publicación

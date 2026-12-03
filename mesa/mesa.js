@@ -4604,6 +4604,8 @@ ${TK_FUENTES}
     // a client of «Solo contenido» has one page, without months (D-312, replaces D-290's chips): «Web del cliente» and «Vista
     // cliente» alone; its old boards stay kept, unseen
     // its web's notices go in the one indicator, where «Web del cliente» was (D-372)
+    // «Por qué» and the month's payment (D-577, informe.js): their own node, kept as the months' header (its globo is outside the bar)
+    const ifb = M.informeUI && M.informeUI.barraNodo ? M.informeUI.barraNodo() : null;
     if (esContenido(c.id)) { bar.innerHTML = `<div class="spacer"></div>${M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : ''}<label class="sw"><input type="checkbox" class="clientToggle"${root.classList.contains('client') ? ' checked' : ''}> Vista cliente</label>`; return; }
     // no avatar, name nor @ (D-157: the active tab names the client, «⋯» goes next to it) and no «+ Mes» (D-157:
     // a client without months says how to ask Claude for one)
@@ -4612,7 +4614,8 @@ ${TK_FUENTES}
     const cab = cabNodo();
     const cmp = M.campanasUI && M.campanasUI.barraNodo ? M.campanasUI.barraNodo() : null;   // its campaign's pill (or the way back to it) before the months (D-392): kept, as the header
     if (cmp) { if (bar.firstChild !== cmp) bar.prepend(cmp); if (cmp.nextSibling !== cab) cmp.after(cab); } else if (bar.firstChild !== cab) bar.prepend(cab);
-    for (const ch of [...bar.childNodes]) if (ch !== cab && ch !== cmp) ch.remove();
+    if (ifb && cab.nextSibling !== ifb) cab.after(ifb);   // behind the months (D-577)
+    for (const ch of [...bar.childNodes]) if (ch !== cab && ch !== cmp && ch !== ifb) ch.remove();
     // no «Web: …» nor «N con contexto» (D-372): its web goes in the one indicator beside «Calendario», which follows from here
     bar.insertAdjacentHTML('beforeend', `<div class="spacer"></div>`
       + (S && M.hs && M.hs.barra ? M.hs.barra() : '')
@@ -4670,6 +4673,7 @@ ${TK_FUENTES}
   }
   function cabRender() {
     if (!root) return;
+    if (M.informeUI && M.informeUI.barraPintar) M.informeUI.barraPintar();   // «Por qué» and the payment follow the active month (D-577)
     const n = cabNodo(), cli = root.classList.contains('client'), L = cabMeses();
     n.hidden = !L.length; if (!L.length) { CABSIG = ''; return; }
     const lab = e => feedEtiqueta(e.m, e.cd);
@@ -4735,6 +4739,7 @@ ${TK_FUENTES}
     const tx = CABPX ? `translateX(${CABPX}px)` : '';
     if (inn.style.transform !== tx) inn.style.transform = tx;
     movMedir();                          // the months' points again (pieza 5): the size or the content changed
+    if (M.informeUI && M.informeUI.barraColocar) M.informeUI.barraColocar();   // «Por qué» and the payment, behind the months (D-577)
   }
   function cabTitulos() {               // the titles, out of renderBar (it runs many times): in the next frame, only those that changed
     const cli = root.classList.contains('client'), H = cabHuecos();
@@ -8140,6 +8145,30 @@ ${TK_FUENTES}
     const s = por('sinemitir').sort(asc)[0]; if (s) return s;
     const ok = por('cobrada').sort((a, b) => String(b.r.cobrada).localeCompare(String(a.r.cobrada)) || cobOrden(a.r, b.r))[0];
     return ok || null;
+  }
+  // what is paid for a month (D-577; the month bar's pill and its globo, informe.js): the invoices whose stretch covers it (from
+  // its «periodo» to its «hasta»), the part of its agreement's stretch no invoice covers yet («sin emitir», as cobUrgente's: the
+  // Mesa issues it on its day, D-533) and a «cobro puntual» (no month, D-525) in the month it was issued (else, it falls due).
+  // [{r, e}], the most urgent first; null while the invoices or the agreements aren't read (a failed reading: cob.mal()). Reads only
+  function cobPagosMes(cli, m, hoy) {
+    if (!COB || !ACU || !COB_MES.test(m || '')) return null;
+    hoy = hoy || madParts(ahora()).day;
+    const rs = cobVivos(cli), out = [];
+    for (const r of rs) {
+      if (COB_MES.test(r.periodo || '')) { if (r.periodo <= m && m <= cobHasta(r)) out.push({ r, e: cobEstado(r, hoy) }); continue; }
+      const d = cobDia(r.emitida) || cobDia(r.vence); if (d && d.slice(0, 7) === m) out.push({ r, e: cobEstado(r, hoy) });
+    }
+    const c = CL.find(x => x.id === cli), q = c && cuotaDe(c, m), t = q && acuTramo(q, m);
+    if (t && !cobCubre(rs, m)) {   // the run of the stretch without an invoice that holds this month
+      let de = m, ha = m;
+      while (de > t.de && !cobCubre(rs, addMonths(de, -1))) de = addMonths(de, -1);
+      while (ha < t.hasta && !cobCubre(rs, addMonths(ha, 1))) ha = addMonths(ha, 1);
+      const fa = { de, hasta: ha }, r = { cliente: cli, periodo: de, ...(ha !== de ? { hasta: ha } : {}), ...acuParte(q, fa), ...cobFechas(de, q), virtual: true, acuerdo: q.id };
+      if (r.emitida < hoy) r.tarde = true;   // its day passed without it: con retraso (D-304)
+      out.push({ r, e: { k: 'sinemitir' } });
+    }
+    const R = { retrasada: 0, pendiente: 1, sinemitir: 2, cobrada: 3 };
+    return out.sort((a, b) => R[a.e.k] - R[b.e.k] || cobClave(a.r).localeCompare(cobClave(b.r)) || String(a.r.id || '').localeCompare(String(b.r.id || '')));
   }
   // Kevin's sums: paid this calendar month (by its date of payment) and pending (pendiente and retrasada, of any month)
   function cobTotales(hoy, existe) {
@@ -12856,7 +12885,7 @@ ${TK_FUENTES}
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
     cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, deTramo: cobDeTramo, solaId, esSola, solasDe, solasPasar, solasPuede,   // D-533
       RENEG_DIAS, RENEG_CORTE, renegFines, renegDe, renegSig, renegInfo, renegPend, renegAvisa,   // D-535 to D-538
-      cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
+      cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, pagosMes: cobPagosMes, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
       orden: cobOrden, venceMal: cobVenceMal, clave: cobClave, eur: cobEur, importe: cobImporte, corto: cobCorto, nombre: cobNombre, nombreFrase: cobNombreFrase, MESES: COB_MESES, dia: cobDia, masDias: cobMasDias, difDias: cobDias,
       dlgCliente: async (cid, tab) => { await loadClientPhotos(); return dlgEditClient(cid, tab); },   // «Editar cliente» of any client, in its tab (D-233)
       guardar: cobGuardar, parche: cobParche, pdfVolver: cobPdfVolver, borrar: cobBorrar, devolver: cobDevolver, pdfPoner: cobPdfPoner, pdfValido: cobPdfValido, pdfLibre: cobPdfLibre, nuevoId: cobId, cuotaGuardar, cuotaTxt, avisar: cobAvisar, MES: COB_MES,

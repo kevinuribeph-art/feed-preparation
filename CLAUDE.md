@@ -27,6 +27,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   sin turno ni tapa y no escribe, «mira», D-552 a D-557: `MESA._in.mira`, `tapada`, la navegación de la interfaz por
   `MESA._in.ir` y, en las pruebas, `MESA._test.sinTurno`; encendidos por el lote 4 (D-558 a D-562): varias ventanas del mismo navegador,
   la que pierde el turno o abre con la Mesa en uso mira sin tapa, puesta al día por piezas, y «Usar aquí» coge el turno sin recargar;
+  y por el lote 5 (D-565 a D-567), entre aparatos: con la Mesa en otro ordenador, otro navegador o el iPhone tampoco tapa; mira y
+  baja cada 10 s la ventana del cerrojo (`MESA._in.bajaAqui`), «Usar aquí» la pide, recarga y vuelve al mismo sitio
+  (`MESA._in.vvGuardarVista`), «Cancelar» la deja de pedir y antes pregunta si el editor del otro tiene cambios sin aplicar;
   `arranque.js` abre con `MESA._in.arrancar`, los módulos avisan con `MESA._in.avisoTurno` y, en las pruebas, `MESA._test.vv`),
   `portal/supa.js` (la sesión de Supabase: una sola instancia para toda la Mesa, `MESA._in.supa`), `entrada.js` (la entrada, D-262:
   contraseña en cada ventana nueva, el código de la app a los 30 días, el alta, «¿Olvidaste?» y la pantalla de carga; guarda la
@@ -62,7 +65,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `nube` (IndexedDB 23). Desde el esquema 5 (D-278), dos disparadores en `auth.sessions` y `auth.one_time_tokens` apuntan en la
   actividad las entradas y los códigos del portal, que la Mesa enseña en «Avisos»; nunca paran una entrada. Desde el esquema 6
   (D-298, D-299), «Es mío» / «No lo reconozco» de un aparato nuevo (el segundo cierra todas las sesiones) y el «Visto» de los
-  avisos se guardan en el servidor; `es_dueno()` pide además que la sesión siga abierta en `auth.sessions` (`sesion_viva()`).
+  avisos se guardan en el servidor; `es_dueno()` pide además que la sesión siga abierta en `auth.sessions` (`sesion_viva()`). Desde
+  el esquema 9 (D-566, D-567), el latido dice si el editor de quien tiene la Mesa tiene cambios sin aplicar (`mesa.turno.editor`,
+  que da `mesa_turno_ver`) y `mesa_turno_no_pedir` retira una petición («Cancelar» de «no contesta»).
 - `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador. Su `resumen`
   (solo lectura) da las cifras de cada publicación y los seguidores de la cuenta (D-430), que «Cómo fue» enseña en vez de «Publicaciones».
 - `tools/web.mjs`: script Node 18+ sin dependencias para el servidor del portal (esquema, entrada, altas) y el de la Mesa (`mesa`,

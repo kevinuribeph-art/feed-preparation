@@ -474,7 +474,7 @@
 #mesa .ifg-e.ifg-hoy{font-weight:600;color:var(--ink)}#mesa .ifg-e.ifg-hoy.ifg-tarde{color:var(--red)}
 #mesa .ifg-cf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px;margin:0;font-size:13px;line-height:1.35;color:var(--mute)}
 #mesa .ifg-cf span{display:flex;flex-direction:column;min-width:0}
-#mesa .ifg-cf b{font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mesa .ifg-cf b{font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:720px){#mesa .ifb .ifb-mini{width:30px}#mesa .ifb.ifb-cont{margin-left:14px}}
 @media (prefers-reduced-motion:reduce){#mesa .ifg{transition:none;transform:none}}
 `;

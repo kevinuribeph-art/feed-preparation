@@ -46,7 +46,7 @@
     }],
     ['data-pp', {
       ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo',
+      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo',
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {

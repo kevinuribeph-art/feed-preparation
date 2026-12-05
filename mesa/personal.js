@@ -576,7 +576,7 @@
     const pend = N.fotos.length ? `<span class="pp-tfo pp-npend"><img src="${fotosURL(N.fotos[0])}" alt="">${N.fotos.length > 1 ? `<b>${N.fotos.length}</b>` : ''}</span>` : '';
     const nfecha = `<span class="pp-ncampo${N.fecha ? '' : ' vacio'}" data-k="fecha"><input type="date" class="pp-nfecha" data-sin-fecha data-con-hora${N.hora ? ` data-hora="${esc(N.hora)}"` : ''} value="${esc(N.fecha)}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${N.fecha && N.hora ? '· ' + esc(N.hora) : ''}</span></span>`;   // its hour beside it (D-384)
     const ncli = cli ? '' : `<span class="pp-ncampo${N.cliente ? '' : ' vacio'}" data-k="cliente"><select class="pp-ncli" aria-label="Cliente de la tarea">${opcionesCli(N.cliente, R.filas.map(f => f.c))}</select></span>`;
-    const nueva = `<div class="pp-nueva" data-tid="nueva"><input type="text" class="pp-nin" data-pp="nueva" placeholder="${cli ? 'Nueva tarea para ' + esc(cli.name) : 'Nueva tarea'}" aria-label="Nueva tarea" autocomplete="off">${pend}${nfecha}${ncli}`
+    const nueva = `<div class="pp-nueva" data-tid="nueva"><input type="text" class="pp-nin" data-pp="nueva" placeholder="${cli ? 'Nueva tarea para ' + esc(cli.name) : 'Nueva tarea'}" aria-label="Nueva tarea" autocomplete="off">${pend}${nfecha}<span class="pp-nav">${campanaNueva()}</span>${ncli}`
       + `<button type="button" class="ibtn pp-ib" data-pp="nota-campo" title="Guardar como nota${cli ? ' de ' + esc(cli.name) : ''}" aria-label="Guardar como nota">${ICO.nota}</button>`
       + `<button type="button" class="ibtn pp-ib${N.fecha ? ' puesta' : ''}" data-pp="nfecha" title="Fecha" aria-label="Fecha">${ICO.fecha}</button>`
       + (cli ? '' : `<button type="button" class="ibtn pp-ib${N.cliente ? ' puesta' : ''}" data-pp="ncli" title="Cliente" aria-label="Cliente">${ICO.cliente}</button>`) + `</div>`;
@@ -1666,8 +1666,16 @@
   }
 
   // ---------- events ----------
+  // the new task's bell (D-588): with a day that hasn't passed, its aviso chosen with the «Aviso» row's popover, kept here until the
+  // task is made (crearDesdeCampo); without choosing, the tasks' own, in grey. The day removed, what was chosen goes with it
+  function campanaNueva() {
+    const N = st.nueva, U = M.avisosUI; if (!N.fecha || !U || !U.campana) return '';
+    return U.campana('pp-nueva', 'tar', N.hora ? I().madridISO(N.fecha, N.hora) : N.fecha, { lista: () => st.nueva.aviso, poner: l => { if (l) st.nueva.aviso = l; else delete st.nueva.aviso; camposNueva(); }, attrs: 'data-pp="naviso"', cls: 'pp-navb' });
+  }
   function camposNueva() {                     // what is chosen stays in the field, its icon goes; nothing chosen, the icon again
     const N = st.nueva;
+    if (!N.fecha) delete N.aviso;              // its bell goes with its day (D-588)
+    const nav = page.querySelector('.pp-nueva .pp-nav'), nh = campanaNueva(); if (nav && nav.innerHTML !== nh) nav.innerHTML = nh;
     for (const [k, v, b] of [['fecha', N.fecha, 'nfecha'], ['cliente', N.cliente, 'ncli']]) {
       const w = page.querySelector(`.pp-ncampo[data-k="${k}"]`), i = page.querySelector(`[data-pp="${b}"]`);
       if (w) w.classList.toggle('vacio', !v); if (i) i.classList.toggle('puesta', !!v);
@@ -1695,6 +1703,10 @@
     }
     if (!txt) return;
     const r = await nuevaTarea({ txt, fecha: N.fecha, hora: N.hora, cliente, fotos: N.fotos }); if (!r) return;
+    if (Array.isArray(N.aviso) && r.fecha && M.avisos && M.avisos.cosa) {   // its own aviso, once the task is made (D-588)
+      const a = await M.avisos.cosa('tar|' + r.id, N.aviso).catch(() => null);
+      if (!a || !a.ok) I().toast('La tarea se ha creado, pero su aviso no se pudo guardar.', { error: true });
+    }
     st.nueva = { fecha: '', hora: '', cliente: '', fotos: [] };
     if (inp) inp.value = '';
     pintar();
@@ -2338,6 +2350,7 @@
 #mesa .pp-ib{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center}#mesa .pp-ib svg{width:15px;height:15px}
 #mesa .pp-ib.puesta{display:none}
 #mesa .pp-ncampo{flex:none;display:inline-flex;align-items:center}#mesa .pp-ncampo.vacio{display:none}
+#mesa .pp-nav{flex:none;display:inline-flex;align-items:center}#mesa .pp-nav:empty{display:none}#mesa .pp-nueva .av-fila.pp-navb{min-height:26px;height:26px;margin:0 2px;padding:0 9px 0 7px;border-radius:var(--r-pill);background:var(--bg-2);font-size:12.5px;max-width:200px}#mesa .pp-nueva .av-fila.pp-navb:hover{background:var(--bg-3)}   /* its bell, a pill as its date (D-588) */
 #mesa .pp-ncampo{margin:0 2px}#mesa .pp-ncampo :is(.mx-sel,.mx-f){min-height:26px;height:26px;border-color:transparent;background:var(--bg-2);border-radius:var(--r-pill)}
 #mesa .pp-ncampo :is(.mx-sel,.mx-f):hover{border-color:var(--line-strong)}
 #mesa .pp .pp-nin:focus-visible{outline:0}

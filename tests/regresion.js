@@ -39574,6 +39574,76 @@
     } finally { M._in.closeDetail(); try { M.personal._p.cerrarCard(true); } catch (x) { /* */ } await geNueva('', ''); paginaCerrada(); await sinTareas(); }
   });
 
+  prueba('GE7', 'La campana del campo «Nueva tarea» del Mac (D-588): solo con fecha que no ha pasado; sin elegir, lo de las tareas, en gris; su globo es el de la fila «Aviso» y elegir no escribe nada; quitar la fecha quita lo elegido; al crear la tarea, su aviso; sin elegir, ninguno propio; si la tarea no se crea, nada', async () => {
+    await tablero([pub(1)]); await sinTareas(); await M._test.avBorrarTodo(); relojEn('2026-11-19T10:00:00+01:00');
+    const cam = () => q('.pp-nueva [data-pp="naviso"]'), avisos = async () => ((await M._in.idbAll('avisos').catch(() => [])) || []).length;
+    try {
+      await paginaAbierta(); await hasta(() => M.avisosUI, 8000, 'avisos.js');
+      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
+      await geNueva('', ''); await espera(60); ok(!cam(), 'la campana sin fecha');
+      await geNueva('2026-11-10', ''); await espera(60); ok(!cam(), 'la campana con una fecha pasada');
+      await geNueva('2026-11-25', ''); await espera(60);
+      let c = await hasta(() => cam(), 2000, 'la campana con fecha');
+      igual(c.querySelector('.av-v').textContent, 'Sin aviso', 'sin elegir y las tareas apagadas');
+      ok(c.classList.contains('av-de-tipo'), 'sin elegir, no va en gris');
+      ok(W.getComputedStyle(c.querySelector('.av-v')).color !== W.getComputedStyle(q('[data-pp="nueva"]')).color, 'sin elegir, el color de lo escrito');
+      ok((await M.avisos.tipo('tar', { on: true })).ok, 'no se encendieron las tareas'); await espera(80);
+      igual(cam().querySelector('.av-v').textContent, M.avisos.corto(M.avisos.ajustes().tipos.tar.cuando), 'sin elegir, lo de las tareas');
+      // su globo: el de la fila «Aviso»; elegir no escribe nada
+      const a0 = await avisos(), n0 = (await geTareas()).length;
+      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
+      ok(/Como las tareas/.test(q('.av-pop').textContent), 'no es el globo de la fila «Aviso»');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click();
+      ok(/Mar 24 nov/.test(q('.av-pop [data-av-op="1d"]').textContent), 'cuándo llega: ' + q('.av-pop [data-av-op="1d"]').textContent);
+      q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      c = await hasta(() => cam() && cam().querySelector('.av-v').textContent === '1 día antes' && cam(), 2000, 'el chip con lo elegido');
+      ok(!c.classList.contains('av-de-tipo'), 'lo elegido, en gris');
+      igual([await avisos(), (await geTareas()).length], [a0, n0], 'elegir escribió algo');
+      // quitar la fecha quita lo elegido
+      await geNueva('', ''); await espera(60); ok(!cam(), 'sin fecha, la campana sigue');
+      await geNueva('2026-11-25', ''); await espera(60); ok(cam() && cam().classList.contains('av-de-tipo'), 'quitar la fecha no quitó lo elegido');
+      // elegir y crear: la tarea y su aviso
+      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo otra vez');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre otra vez');
+      const i = q('[data-pp="nueva"]'); i.focus(); i.value = 'Tarea con aviso GE7'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const t = await geTarea('Tarea con aviso GE7'); igual(t.fecha, '2026-11-25', 'su fecha');
+      await hasta(() => JSON.stringify(M.avisos.propio('tar|' + t.id)) === '["1d"]', 3000, 'su aviso no se guardó: ' + json(M.avisos.propio('tar|' + t.id)));
+      // sin elegir: ninguno propio
+      await geNueva('2026-11-26', ''); await espera(60);
+      const i2 = q('[data-pp="nueva"]'); i2.focus(); i2.value = 'Tarea sin elegir GE7'; i2.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      i2.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const t2 = await geTarea('Tarea sin elegir GE7'); await espera(150); igual(M.avisos.propio('tar|' + t2.id), null, 'sin elegir se guardó uno propio');
+      // si la tarea no se crea (sin texto), nada
+      await geNueva('2026-11-27', ''); await espera(60);
+      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo, la tercera');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1h"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre la tercera');
+      const a1 = await avisos(), n1 = (await geTareas()).length; const i3 = q('[data-pp="nueva"]'); i3.focus(); i3.value = ''; i3.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
+      igual([await avisos(), (await geTareas()).length], [a1, n1], 'sin tarea, se escribió algo');
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', ''); paginaCerrada(); relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+
+  prueba('GE8', 'Una ventana que solo mira no crea nada desde un calendario (D-584 a D-588): la ventana del día se abre para mirar, pero su campo y sus botones dan el aviso de siempre; el clic derecho de un día, sus entradas nuevas y la campana también; una tarea del calendario no se arrastra', async () => {
+    await tablero([pub(1, 'Foto', 10)]); await sinTareas();
+    try {
+      await hasta(() => M.diaVentana && M.personal && M._test.soloMira, 8000, 'la ventana del día y solomira.js');
+      const t = await M.personal.tarea({ txt: 'Tarea GE8', fecha: '2026-11-18', cliente: CLIENTE }); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => q(`.side > .cal .chip[data-tk="${t.id}"]`), 3000, 'su chip');
+      const n0 = (await geTareas()).length;
+      vaOn();
+      await geAbre(q('.side > .cal .cday[data-day="2026-11-14"]'), 'mirando, la ventana del día no se abre');
+      vaSinAviso(); await geEscribe('No debería GE8'); igual((await geTareas()).length, n0, 'mirando, crea la tarea'); ok(vaAviso(), 'el campo, sin el aviso');
+      vaSinAviso(); geBtn('Sesión').click(); await espera(200); ok(!(dialogo() && dialogo().dataset.dlg === 'pp-sesion'), 'mirando, «Sesión» abre «Nueva sesión»'); ok(vaAviso(), '«Sesión», sin el aviso');
+      if (M.diaVentana) M.diaVentana.cerrar(); await espera(100);
+      await caArrastra(`.side > .cal .chip[data-tk="${t.id}"]`, '.side > .cal .cday[data-day="2026-11-21"]');
+      igual((await caRec(t.id)).fecha, '2026-11-18', 'mirando, la tarea se arrastra');
+      vaOff();
+      // las entradas nuevas del clic derecho y la campana, clasificadas como «cambiar»
+      await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('2026-11-25', ''); await espera(80);
+      const cam = await hasta(() => q('.pp-nueva [data-pp="naviso"]'), 2000, 'la campana');
+      vaOn(); vaSinAviso(); cam.click(); await espera(150); ok(!q('.av-pop'), 'mirando, la campana abre su globo'); ok(vaAviso(), 'la campana, sin el aviso'); vaOff();
+    } finally { vaOff(); if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', '').catch(() => {}); paginaCerrada(); await sinTareas(); }
+  });
   // ---- /mesa-70 · lote 5 ----
 
 

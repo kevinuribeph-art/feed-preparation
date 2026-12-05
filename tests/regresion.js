@@ -15309,7 +15309,7 @@
       { nombre: 'Cuerpo', familia: 'Cámara' }, { nombre: 'Foco', familia: 'Luz' }, { nombre: 'Pie del foco', familia: 'Luz', colgadoDe: 'Foco' }, { nombre: 'Disparador', familia: 'Luz', tipo: 'foto' }, { nombre: 'Micro', familia: 'Sonido', tipo: 'video' }]);
   }
 
-  prueba('SE1', '«/sesión» abre «Nueva sesión» (Q2): el nombre sigue al tipo hasta escribirlo, el ojo, Fecha y hora, Cliente con mensuales, esporádicos y «Nuevo esporádico»; «Crear sesión» crea la sesión con los apartados de su tipo (ojo tachado en Material, Notas…) y deja su nombre en la nota, un solo paso de ⌘Z; cerrado sin crear, «/…» se queda; en «Nueva tarea» solo sale «Sesión» y no queda nada (D-204, D-206)', async () => {
+  prueba('SE1', '«/sesión» abre «Nueva sesión» (Q2): el nombre sigue al tipo hasta escribirlo, el ojo, Fecha y hora, Cliente con mensuales, esporádicos y «Nuevo esporádico»; «Crear sesión» crea la sesión con los apartados de su tipo (ojo tachado en Material, Notas…) y deja su nombre en la nota, un solo paso de ⌘Z; cerrado sin crear, «/…» se queda; en «Nueva tarea» salen «Sesión» y, desde D-587, «Reunión», y no queda nada (D-204, D-206)', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       await paginaAbierta(); await seListo(); await hasta(() => M.escritura, 4000, 'escritura.js');
@@ -15354,7 +15354,7 @@
       // «Nueva tarea»: solo «Sesión»; no queda nada
       await ppClic('.pp-tabs [data-p="tareas"]').catch(() => {});
       const i = q('[data-pp="nueva"]'); i.focus(); i.value = '/'; i.setSelectionRange(1, 1); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(40);
-      igual(naMenu(), 'sesion*', 'en «Nueva tarea» sale más que «Sesión»');
+      igual(naMenu(), 'sesion*,reunion', 'en «Nueva tarea» no salen «Sesión» y «Reunión»');   // al día a propósito: «Reunión» también (D-587)
       i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
       ok(dlg() && /Nueva sesión/.test(dlg().textContent), 'Intro en «Nueva tarea» no usa «Sesión»');
       ['foto', 'fotovideo', 'libre'].forEach(() => {});
@@ -39543,6 +39543,35 @@
       await epAbre(e.id);
       await hasta(() => q(`.pp-ep .side > .cal .cday[data-day="2026-11-24"] .chip[data-tk="${te.id}"]`), 3000, 'la tarea en el calendario de un esporádico');
     } finally { if (M.diaVentana) M.diaVentana.cerrar(); try { M.personal._p.cerrarCard(true); } catch (x) { /* */ } M._in.closeDetail(); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('GE6', '«/» en el campo de Tareas ofrece también «Reunión» (D-587), y la fecha y la hora del campo llegan a «Nueva sesión» y a «Nueva reunión»; sin fecha en el campo, la suya empieza vacía (D-206)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const barra = async txt => { const i = await hasta(() => q('[data-pp="nueva"]'), 3000, 'el campo'); i.focus(); i.value = '/'; i.setSelectionRange(1, 1); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); if (txt !== '/') { i.value = txt; i.setSelectionRange(txt.length, txt.length); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); } await espera(40); return i; };
+    try {
+      await paginaAbierta(); await hasta(() => M.escritura && M.sesiones && M.sesiones._test, 8000, 'escritura.js');
+      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
+      let i = await barra('/'); igual(naMenu(), 'sesion*,reunion', 'el menú del campo');
+      i = await barra('/reu'); igual(naMenu(), 'reunion*', '«/reu»');
+      i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
+      let d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', ''], '«Reunión» sin fecha en el campo');
+      M._in.closeDetail(); await espera(80);
+      // con la fecha y la hora del campo
+      await geNueva('2026-11-25', '17:00'); await espera(60);
+      for (const [txt, tit] of [['/reu', 'Nueva reunión'], ['/ses', 'Nueva sesión']]) {
+        i = await barra(txt); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
+        d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value, d.querySelector('#pp-ns-hora').value], [tit, '2026-11-25', '17:00'], tit + ' sin la fecha y la hora del campo');
+        M._in.closeDetail(); await espera(80);
+      }
+      // creada, el campo queda vacío
+      i = await barra('/reu'); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
+      d = await geSesDlg(); d.querySelector('form.pp-ns').requestSubmit();
+      const s = await hasta(async () => ((await M._in.idbAll('tareas')) || []).find(x => x.tipo === 'sesion'), 4000, 'la reunión guardada');
+      igual([s.sesion.clase, s.fecha, s.hora], ['reunion', '2026-11-25', '17:00'], 'la reunión creada');
+      M.personal._p.cerrarCard(true); await espera(80);
+      igual(q('[data-pp="nueva"]') ? q('[data-pp="nueva"]').value : '', '', 'en «Nueva tarea» queda algo');
+      igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora], ['', ''], 'la fecha y la hora del campo se quedan tras crear la reunión');
+    } finally { M._in.closeDetail(); try { M.personal._p.cerrarCard(true); } catch (x) { /* */ } await geNueva('', ''); paginaCerrada(); await sinTareas(); }
   });
 
   // ---- /mesa-70 · lote 5 ----

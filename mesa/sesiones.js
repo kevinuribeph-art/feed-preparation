@@ -938,10 +938,10 @@
 
   // ---------- «Nueva sesión» (Q2): the mesa's dialog ----------
   let DLG = null;                              // {estado, ctx, campo, desde, cambiando}
-  function nueva({ ctx, campo, desde, fecha, clase, campana }) {   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291); campana: made from a campaign's page, it is of it (D-392)
+  function nueva({ ctx, campo, desde, fecha, hora, clase, campana }) {   // hora: with a day, the one given (the field of Tareas, D-587)   // fecha: a day given (the posts' calendar's right click, D-285); clase: 'reunion' (D-291); campana: made from a campaign's page, it is of it (D-392)
     const cli = campo === 'nueva' ? (P.st.tcli || P.st.nueva.cliente || '') : (desde && desde.tipo === 'esporadico' ? desde.id : desde && desde.cliente) || '';
     const k = CLASES.some(c => c[0] === clase) ? clase : 'fotovideo';
-    DLG = { origen: document.activeElement, estado: { nombre: nombreDe(k), tocado: false, clase: k, ojoTocado: false, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hora: '', fin: null, clientes: P.cliDe(cli) ? [cli] : [], visible: k !== 'reunion' }, ctx, campo, desde, campana: typeof campana === 'string' ? campana : null };   // a meeting, the eye crossed out (D-291)
+    DLG = { origen: document.activeElement, estado: { nombre: nombreDe(k), tocado: false, clase: k, ojoTocado: false, fecha: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? fecha : '', hora: /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') && /^\d{2}:\d{2}$/.test(hora || '') ? hora : '', fin: null, clientes: P.cliDe(cli) ? [cli] : [], visible: k !== 'reunion' }, ctx, campo, desde, campana: typeof campana === 'string' ? campana : null };   // a meeting, the eye crossed out (D-291)
     dialogo();
   }
   function dialogo() {
@@ -1018,7 +1018,7 @@
       P.cerrarCard(true);
     }
     X.closeDetail(); DLG = null;
-    if (d.campo === 'nueva') { const i = P.page && P.page.querySelector('[data-pp="nueva"]'); if (i) i.value = ''; }
+    if (d.campo === 'nueva') { const i = P.page && P.page.querySelector('[data-pp="nueva"]'); if (i) i.value = ''; P.st.nueva = { ...P.st.nueva, fecha: '', hora: '', cliente: '' }; delete P.st.nueva.aviso; }   // what it took from the field goes, as with a task (D-587)
     else if (P.CARD) P.cerrarCard(true);
     await P.hacer(cambios);
     P.pintar(); P.abrirCard(r.id);

@@ -743,7 +743,7 @@
     if (ep && EXT.ficha.tras) EXT.ficha.tras(page, ep);   // its calendar (calendario.js)
     if (cp && EXT.camp.tras) EXT.camp.tras(page, cp);   // what is measured once drawn: the timeline's labels, «N más» (D-392)
     const n = page.querySelector('[data-pp="nueva"]'); if (n && txt) n.value = txt;
-    if (n && ES() && ES().enCampo) ES().enCampo(n, { comandos: () => (EXT.sesion && EXT.sesion.nueva ? ['sesion'] : []), alComando: (k, ctx) => comando(k, ctx, 'nueva') });
+    if (n && ES() && ES().enCampo) ES().enCampo(n, { comandos: () => (EXT.sesion && EXT.sesion.nueva ? ['sesion', 'reunion'] : []), alComando: (k, ctx) => comando(k, ctx, 'nueva') });   // «Reunión» too (D-587)
     if (clave) { const b = page.querySelector(clave); if (b) { b.focus({ preventScroll: true }); if (sel && b === n) b.setSelectionRange(sel[0], sel[1]); } }
     page.scrollTop = y;
     hhColocar();   // «Hechas hoy», under its count (D-411)
@@ -1575,7 +1575,9 @@
   function comando(k, ctx, campo) {
     if (k === 'fecha') return cmdFecha(ctx, campo);
     if (k === 'tarea') return cmdTarea(ctx, campo);
-    if (k === 'sesion' && EXT.sesion && EXT.sesion.nueva) return EXT.sesion.nueva({ ctx, campo, desde: campo !== 'nueva' && CARD ? TK.get(CARD.id) : null });
+    // from the field of Tareas, its date and its hour go with it, and «Reunión» too (D-587)
+    const N = campo === 'nueva' ? st.nueva : null, dia = N ? { fecha: N.fecha, hora: N.hora } : {};
+    if ((k === 'sesion' || (k === 'reunion' && N)) && EXT.sesion && EXT.sesion.nueva) return EXT.sesion.nueva({ ctx, campo, desde: campo !== 'nueva' && CARD ? TK.get(CARD.id) : null, ...dia, clase: k === 'reunion' ? 'reunion' : undefined });
   }
   // the mesa's own calendar (D-136), under the «/» that asked for it; closed without a day, nothing changes
   function pedirFecha(r0, o, alElegir) {

@@ -7,7 +7,7 @@
 (function cobrosBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.11';   // 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
+  const VERSION = '1.13';   // 1.13: what a month's payment says, for the month bar (delMes, D-577). 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
   const I = () => M._in, C = () => M._in.cob, P = () => (M.personal && M.personal._p) || null;
   if (M.cobrosUI && M.cobrosUI._off) { try { M.cobrosUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -268,12 +268,12 @@
     if (UI.vista.get(cli) === 'paquetes') return paquetesHTML(cli);
     if (C().mal && C().mal()) return `<div class="co" data-co-cli="${esc(cli)}"><p class="co-vacio">No se pudieron leer sus acuerdos o sus facturas: recarga la página antes de cambiar nada.</p></div>`;   // never an empty card over what couldn't be read (revisión del lote B)
     const acus = C().acuerdos ? C().acuerdos(cli) : [], hm = h.slice(0, 7);
-    const delMes = m => { let out = null; for (const a of acus) if ((!a.desde || a.desde <= m) && (!a.cubreHasta || m <= a.cubreHasta)) out = a; return out; };
+    const acuDelMes = m => { let out = null; for (const a of acus) if ((!a.desde || a.desde <= m) && (!a.cubreHasta || m <= a.cubreHasta)) out = a; return out; };
     // a month's invoice falls in the agreement of its first month; the rest, «Cobros puntuales» (D-525): a cobro without a month
     // (of one of its sessions or free) and, with agreements, a month's invoice outside all of them (it was «Otras facturas», D-305)
     const de = new Map(acus.map(a => [a.id, []])), sinAcu = [], pun = [];
-    for (const r of l) { if (!C().MES.test(r.periodo || '')) { pun.push(r); continue; } const a = delMes(r.periodo); if (a) de.get(a.id).push(r); else sinAcu.push(r); }
-    const hoyA = delMes(hm) || acus.find(a => a.desde && a.desde > hm) || acus[acus.length - 1], varios = acus.length > 1;
+    for (const r of l) { if (!C().MES.test(r.periodo || '')) { pun.push(r); continue; } const a = acuDelMes(r.periodo); if (a) de.get(a.id).push(r); else sinAcu.push(r); }
+    const hoyA = acuDelMes(hm) || acus.find(a => a.desde && a.desde > hm) || acus[acus.length - 1], varios = acus.length > 1;
     const abierta = a => { const k = cli + '|' + a.id; return UI.abre.has(k) ? UI.abre.get(k) : !!(hoyA && a.id === hoyA.id); };
     const cards = acus.length ? [...acus].reverse().map((a, i) => cardHTML(cli, a, de.get(a.id), h, !varios || abierta(a), estadoA(a, hm), i, varios)).join('') : cardHTML(cli, null, [], h, true, 'ahora', 0, false);
     const facs = acus.length ? [] : sinAcu, punt = acus.length ? [...sinAcu, ...pun].sort(C().orden) : pun;   // without agreements, a month's invoices stay under «Facturas»
@@ -795,8 +795,31 @@
   // ---------- mounting ----------
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().cob && I().vc && I().estilo) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('mesa.js sin cobros')); } }, 50); }));
+  // ---------- the month bar's payment (D-577): what its pill and its globo say (informe.js draws them), in Kevin's words ----------
+  // delMes(cli, 'AAAA-MM'): {filas, pastilla, algo} — each payment of that month (the rule, cob.pagosMes in the core) with its state
+  // and date as «Cobros» says them (estK); the pill, the most urgent, with its date short; algo: the client has an agreement or an
+  // invoice at all. null while they aren't read; {mal: true} if they couldn't be (never «no payments»)
+  const PILL = { ok: 'gris', sin: 'gris', pend: 'pend', tarde: 'tarde' };   // it takes colour only with something to look at; paid, grey
+  function delMes(cli, m) {
+    const X = C(); if (!X || !X.pagosMes) return null;
+    if (X.mal && X.mal()) return { mal: true };
+    const l = X.pagosMes(cli, m); if (!l) return null;
+    const h = hoy();
+    const filas = l.map(({ r, e }) => {
+      // a stretch with no invoice yet isn't one: «Sin emitir» by its own dates (estK would read its day gone as issued)
+      const s = r.virtual ? { k: 'sinemitir', cls: r.tarde ? 'tarde' : 'sin', t: 'Sin emitir', f: (r.tarde ? 'tocaba el ' : 'se emite el ') + corto(r.emitida, h) } : estK(r, h);
+      const f = s.k === 'cobrada' ? corto(r.cobrada, h) : s.f;   // «Cobrada · 3 sep» (D-577)
+      const c = s.k === 'cobrada' ? corto(r.cobrada, h) : s.k === 'retrasada' ? '' : s.k === 'pendiente' ? corto(r.vence || r.emitida, h) : r.virtual && r.tarde ? 'con retraso' : corto(r.emitida, h);
+      const uno = X.MES.test(r.periodo || '') && X.hasta(r) === r.periodo;   // the invoice of just that month: its name says nothing more
+      return { k: s.k, cls: s.cls, t: s.t, f, corto: c, que: uno ? '' : X.nombre(r, h), imp: X.impTxt(r) };
+    });
+    const p = filas[0], algo = X.vivos(cli).length > 0 || X.acuerdos(cli).length > 0;
+    return { filas, pastilla: p ? { cls: PILL[p.cls] || 'gris', t: p.t, corto: p.corto } : null, algo };
+  }
+
   M.cobrosUI = {
     version: VERSION,
+    delMes,
     pane: cli => tabla(cli),                       // the «Cobros» tab of «Editar cliente» (mesa.js)
     tabla, firma, html: (cli, o) => tabla(cli, o), pagos: pagosHTML, estK, IC, tab, escCampo,
     abierto: () => { UI.det = null; }, cerrado: () => { UI.det = null; },
@@ -804,6 +827,7 @@
     _off: () => { OFF.splice(0).forEach(f => f()); if (I() && I().vc) I().vc.quitar('lado', 'pagos'); }
   };
   listo().then(() => {
+    try { if (M.informeUI && M.informeUI.barraPintar) M.informeUI.barraPintar(); } catch (e) { /* */ }   // loaded after the month bar (D-577): its pill now, not at the next minute
     on(document, 'click', alClic);
     on(document, 'change', alCambiar);
     on(document, 'input', e => { if (e.target && e.target.dataset && e.target.dataset.co === 'con') conV(e.target); });

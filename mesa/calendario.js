@@ -200,6 +200,7 @@
     const S = X.S, cc = !S && X.contCli ? X.contCli() : null;
     if (cc) { renderCont(X, root, sec, cc); return; }   // the page of a client of «Solo contenido», without a board (D-312)
     if (!S) { sec.hidden = true; return; }
+    if (!SES && !sesLee) leerSes();            // the first board the tab opens (also one it started in, under the personal page: read while hidden, drawn when shown); then each change says so (D-219)
     if (root.classList.contains('pp-on') && !sec.closest('.pp')) return;   // the board's, under the personal page: drawn when the page closes (it draws the board), not while hidden (a task marked there, D-586; AV2)
     const client = root.classList.contains('client'), sp = span(X);
     // the active month (feed continuo, pieza 3a): its month, not today's, when it changes; ‹ › still move only the calendar
@@ -215,7 +216,6 @@
     const propios = sp.list.filter(x => x >= sp.lo.slice(0, 7)), ploOk = !client || propios.length > 1;
     const flechas = ploOk || !!(X.cabecera && X.cabecera.meses && X.cabecera.meses().some(x => !X.boardMonths().includes(x)));
     if (!ploOk && !propios.includes(view.m)) view.m = propios[0];   // its own month, also when ‹ › go to another board (D-398)
-    if (!SES && !sesLee) leerSes();            // the first board the tab opens (also one it started in); then each change says so (D-219)
     const m = view.m, [y, mo] = m.split('-').map(Number), today = X.hoy();
     // posts by day (sorted by time; a cancelled one is drawn crossed out, never in the vista cliente)
     const by = {};
@@ -970,7 +970,7 @@
     const o = DV.o, w = DV.el, i = w && w.querySelector('.dv-in'), txt = i ? i.value.trim() : '', P = M.personal;
     if (!o || !o.crear || !txt || !P || !P.crearTarea || DV.creando) return;
     DV.creando = true; let r = null;
-    try { const X = I(), cli = o.crear.donde === 'tablero' || o.crear.donde === 'cont' ? (X && X.S ? X.S.client : X && X.contCli ? X.contCli() : null) : null; r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '', cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373, review of lot 5)
+    try { const cli = (o.crear.donde === 'tablero' || o.crear.donde === 'cont') && o.crear.ve !== false ? o.crear.cliente || null : null; r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '', cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373): only one its calendar shows, with the client of when it opened (review of lot 5)
     if (!r) return;
     if (i.isConnected && i.value.trim() === txt) i.value = '';
     if (o.crear.ve === false) { const X = I(); if (X && X.toast) X.toast(`Guardado en Tareas, para el ${DIAS_C[new Date(o.dia + 'T12:00:00Z').getUTCDay()]} ${+o.dia.slice(8)}.`); }
@@ -1085,7 +1085,7 @@
   function diaCrear(X, sec, d) {
     const esp = espSec(sec), cc = !X.S && X.contCli ? X.contCli() : null, cli = esp ? sec.dataset.cli : X.S ? X.S.client : cc; if (!cli) return null;
     const cont = !esp && !!(cc || (X.S && X.esContenido && X.esContenido(X.S.client))), sp = !esp && X.S ? span(X) : null, en = !!(sp && d >= sp.lo && d <= sp.hi);
-    return { cliente: cli, donde: esp ? 'esp' : cont ? 'cont' : 'tablero', historia: en && !cont, entrega: !!cc, ve: esp || cont || en };   // a delivery only on its own page (an old board of the client: no, review of lot 5)
+    return { cliente: cli, donde: esp ? 'esp' : cont ? 'cont' : 'tablero', historia: en && !cont, entrega: !!cc, ve: esp || (cont && !X.S) || en };   // a delivery only on its own page (an old board of the client: no, review of lot 5)
   }
   // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
   function dvDeCday(cd) {

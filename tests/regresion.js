@@ -39659,6 +39659,17 @@
       const t = await geTarea('Tarea del tablero GE9');
       M.diaVentana.cerrar(); await espera(120); W.document.activeElement && W.document.activeElement.blur && W.document.activeElement.blur();
       tecla('z', { meta: true }); await hasta(async () => !(await caRec(t.id)), 3000, '⌘Z del tablero no deshace la tarea creada en su ventana');
+      // … y no la de un día que su calendario no enseña (fuera del tablero: «Guardado en Tareas…»)
+      const fuera = qa('.side > .cal .cday[data-day]').map(d => d.dataset.day).find(d => d > '2026-11-30');
+      ok(fuera, 'el calendario sin días después del tablero');
+      if (fuera) {
+        await espera(450); await geAbre(q(`.side > .cal .cday[data-day="${fuera}"]`)); await geEscribe('Fuera del tablero GE9');
+        const tf = await geTarea('Fuera del tablero GE9');
+        ok(qa('.toast').some(x => /Guardado en Tareas/.test(x.textContent)), 'no dice dónde queda la de fuera del tablero');
+        M.diaVentana.cerrar(); await espera(120); W.document.activeElement && W.document.activeElement.blur && W.document.activeElement.blur();
+        tecla('z', { meta: true }); await espera(400); ok(await caRec(tf.id), '⌘Z del tablero deshace una tarea que su calendario no enseña');
+        for (const x of qa('.toast')) x.remove();
+      }
       // 2 · de lo abierto (la tarea, que se marca hecha) a una lista vacía: el foco, en el campo
       const t2 = await M.personal.tarea({ txt: 'Sola GE9', fecha: '2026-11-21', cliente: CLIENTE });
       W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));

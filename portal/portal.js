@@ -562,7 +562,7 @@
       h('div', { class: 'cal es-cal', role: 'grid', 'aria-label': 'Calendario de ' + MESES[mo - 1] }, ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => h('span', { class: 'dn', 'aria-hidden': 'true', text: x })), celdas)];
   }
   // una tarea de varios días (D-593): «4 – 6 dic», «28 nov – 3 dic», como su «Vista cliente» (personal.js, rangoT); cada extremo sin partir
-  const rangoTN = x => (x.fecha && x.fin && x.fin > x.fecha ? (x.fecha.slice(0, 7) === x.fin.slice(0, 7) ? String(+x.fecha.slice(8, 10)) : duro(diaCorto(x.fecha))) + '\u00a0– ' + duro(diaCorto(x.fin)) : '');
+  const rangoTN = x => (x.fecha && x.fin && x.fin > x.fecha ? (x.fecha.slice(0, 7) === x.fin.slice(0, 7) ? String(+x.fecha.slice(8, 10)) + '\u00a0– ' : duro(diaCorto(x.fecha)) + ' –\u00a0') + duro(diaCorto(x.fin)) : '');   // as the Mesa: «4 – 6 dic» breaks after «–», «27 nov – 2 dic» before it
   function pintarTN() {
     const tn = st.d.tn || [], tk = tn.filter(x => x.tipo === 'tarea'), ns = tn.filter(x => x.tipo === 'nota');
     return h('section', { class: 'card es-tn', 'aria-labelledby': 'h-tn' }, h('div', { class: 'ti' }, h('h2', { id: 'h-tn', text: 'Tareas' }), h('span', { text: String(tk.length) })),

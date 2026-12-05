@@ -39746,7 +39746,7 @@
       await M.personal.render();
       const k = () => P.TK.get(t.id);
       igual(P.rangoT(k()), '11 – 14 nov', 'sus días');
-      igual(P.rangoT({ tipo: 'tarea', fecha: '2026-11-28', fin: { fecha: '2026-12-03' } }), '28 nov – 3 dic', 'sus días entre dos meses');
+      igual(P.rangoT({ tipo: 'tarea', fecha: '2026-11-28', fin: { fecha: '2026-12-03' } }), '28 nov – 3 dic', 'sus días entre dos meses, partidos antes de «–»');
       igual([P.rangoT({ tipo: 'tarea', fecha: '2026-11-28' }), P.rangoT({ tipo: 'sesion', fecha: '2026-11-28', fin: { fecha: '2026-12-03' } })], ['', ''], 'sin fin, o una sesión');
       for (const [d, g, m] of [['2026-11-09', 'despues', ''], ['2026-11-11', 'hoy', 'hoy'], ['2026-11-13', 'hoy', 'hoy'], ['2026-11-14', 'hoy', 'hoy'], ['2026-11-15', 'pasado', 'pasado']]) igual([P.grupoT(k(), d), P.marcaT(k(), d)], [g, m], 'su grupo y su marca el ' + d);
       ok(P.enTramo(k(), '2026-11-13') && !P.enTramo(k(), '2026-11-15'), 'sus días: enTramo');
@@ -39772,6 +39772,8 @@
       const b = await M.personal.tarea({ txt: 'Retocar el menú GF2', fecha: '2026-11-28', cliente: CLIENTE }); await M.personal.editar(b.id, 'fin', '2026-12-02');
       const c = await M.personal.tarea({ txt: 'Inventario GF2', fecha: '2026-11-05' }); await M.personal.editar(c.id, 'fin', '2026-11-09');
       const d1 = await M.personal.tarea({ txt: 'De un día GF2', fecha: '2026-11-20' });
+      const d2 = await M.personal.tarea({ txt: 'Temprano GF2', fecha: '2026-11-11', hora: '08:00' });
+      const e = await M.personal.tarea({ txt: 'Con hora GF2', fecha: '2026-11-20', hora: '09:00' }); await M.personal.editar(e.id, 'fin', '2026-11-22');
       await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false }, avTareas: true, ttodas: true, alcance: '1m' }); await M.personal.render(); await espera(60);
       const fila = id => q(`.pp-tk[data-tid="${id}"]`), fecha = id => { const f = fila(id); const e = f && f.querySelector('.pp-tf'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
       igual(fecha(a.id), '11 – 14 nov', 'su fila en la Lista (un día de en medio: sin su hora, como en Avisos)');
@@ -39779,6 +39781,7 @@
       ok(fila(c.id) && fila(c.id).querySelector('.pp-tf.rojo') && /5 – 9 nov/.test(fecha(c.id)), 'pasado su último día, sin rojo: ' + fecha(c.id));
       ok(fila(d1.id) && !fila(d1.id).querySelector('.pp-tfr'), 'una de un día también con sus días');
       igual(qa('.pp-tk').filter(e => e.dataset.tid === a.id).length, 1, 'una sola fila en la Lista');
+      ok(fila(e.id) && !fila(e.id).querySelector('.pp-tf br') && !/09:00/.test(fecha(e.id)), 'en la Lista, sus días sin su hora (dos líneas como mucho): ' + fecha(e.id));
       // Avisos
       ok(ppLineas('hoy').includes(a.id) && !ppLineas('pasado').includes(a.id), 'en «Hoy y mañana» un día de en medio: ' + json({ hoy: ppLineas('hoy'), pasado: ppLineas('pasado') }));
       ok(ppLineas('pasado').includes(c.id), 'pasado su último día, no está en «Se ha pasado»');
@@ -39793,6 +39796,10 @@
       const cl = fichas(a.id).map(e => [e.classList.contains('sigue-i'), e.classList.contains('sigue-d')]);
       igual(cl, [[false, true], [true, true], [true, true], [true, false]], 'sus esquinas en la Semana');
       ok(/09:30/.test(fichas(a.id)[0].textContent) && !/09:30/.test(fichas(a.id)[1].textContent), 'su hora, solo el primer día');
+      igual(fichas(a.id).map(f => f.classList.contains('pp-mk-hoy')), [false, false, true, false], '«hoy» solo en la ficha de hoy');
+      const orden = dd => [...q(`.pp-sd[data-day="${dd}"]`).querySelectorAll('.pp-fi')].map(f => f.dataset.tid);
+      ok(orden('2026-11-11').indexOf(a.id) < orden('2026-11-11').indexOf(d2.id), 'la de varios días, primero también su primer día (antes que una de las 08:00): ' + json(orden('2026-11-11')));
+      ok(fichas(c.id).length === 1 && !fichas(c.id)[0].querySelector('i'), 'pasada, en su último día sin la etiqueta de su inicio: ' + (fichas(c.id)[0] && fichas(c.id)[0].textContent));
       // the week of 30 nov: b crosses from the previous week and from November
       await M.personal.set({ tsem: 3 }); await M.personal.render(); await espera(60);
       const fb = fichas(b.id); ok(fb.length === 3 && fb[0].classList.contains('sigue-i') && !fb[2].classList.contains('sigue-d'), 'al cruzar de semana: ' + fb.map(e => e.className).join(' | '));
@@ -39800,6 +39807,7 @@
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render(); await espera(60);
       const pm = id => qa(`.pp-mt[data-tid="${id}"]`);
       igual(pm(a.id).length, 4, 'una pastilla cada día en el Mes');
+      igual(pm(a.id).map(f => f.classList.contains('pp-mk-hoy')), [false, false, true, false], '«hoy» solo en la pastilla de hoy');
       ok(pm(b.id).length >= 3 && pm(b.id).every(e => e.classList.contains('sigue-i') || e.closest('[data-day="2026-11-28"]')), 'al cruzar de mes: ' + pm(b.id).map(e => e.closest('[data-day]').dataset.day).join(','));
       ok(/11 nov – 14 nov|mié 11 nov|11 nov/.test(pm(a.id)[0].title) || /14/.test(pm(a.id)[0].title), 'su título sin sus días: ' + pm(a.id)[0].title);
     } finally { await M.personal.set({ vista: 'lista', tsem: 0, tmes: 0 }); paginaCerrada(); relojVuelve(); await sinTareas(); }
@@ -39862,7 +39870,13 @@
       ok(!chip(t.id, '2026-11-10') && !chip(t.id, '2026-11-15'), 'fuera de sus días');
       igual(ds.map(d => [chip(t.id, d).classList.contains('sigue-i'), chip(t.id, d).classList.contains('sigue-d')]), [[false, true], [true, true], [true, true], [true, false]], 'sus esquinas');
       ok(/10:00/.test(chip(t.id, ds[0]).textContent) && !/10:00/.test(chip(t.id, ds[1]).textContent), 'su hora, solo el primer día');
-      ok(ds.every(d => chip(t.id, d).classList.contains('hoy')), 'mientras dura, «hoy»');
+      igual(ds.map(d => chip(t.id, d).classList.contains('hoy')), [false, true, false, false], '«hoy» solo en el chip de hoy');
+      const t2 = await M.personal.tarea({ txt: 'Temprano GF4', fecha: '2026-11-11', hora: '08:00', cliente: CLIENTE }); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => chip(t2.id, '2026-11-11'), 3000, 'el chip de la de las 08:00');
+      const enOrden = [...q('.side > .cal .cday[data-day="2026-11-11"]').querySelectorAll('.chip[data-tk]')].map(x => x.dataset.tk);
+      ok(enOrden.indexOf(t.id) < enOrden.indexOf(t2.id), 'la de varios días, primero también su primer día: ' + json(enOrden));
+      await M.personal.eliminar(t2.id); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => !chip(t2.id, '2026-11-11'), 3000, 'sin la de las 08:00'); await espera(400);   // el calendario ya redibujado: si no, corta el arrastre
       // dragged from a middle day: the whole stretch moves
       await caArrastra(`.side > .cal .cday[data-day="2026-11-13"] .chip[data-tk="${t.id}"]`, '.side > .cal .cday[data-day="2026-11-20"]');
       let r = await caRec(t.id); igual([r.fecha, r.hora, r.fin && r.fin.fecha], ['2026-11-18', '10:00', '2026-11-21'], 'arrastrada desde un día de en medio');
@@ -39890,6 +39904,7 @@
           igual(sw().getAttribute('aria-checked'), 'false', 'apagada de serie');
           clicCara('#movil .hoja [data-ed-hasta]'); h = await hojaCara('.mv-desp .selcal', 'su calendario');
           igual(sw().getAttribute('aria-checked'), 'true', 'encendida');
+          ok(h.querySelector('.mv-hasta-f .chev'), 'su día con su flecha, como «Fecha»');
           ok(/Vie 13 nov/.test(mvTxt(h.querySelector('.mv-hasta'))), 'el día siguiente: ' + mvTxt(h.querySelector('.mv-hasta')));
           ok(h.querySelector('.mv-desp [data-dia="2026-11-12"]').disabled && !h.querySelector('.mv-desp [data-dia="2026-11-13"]').disabled, 'su calendario deja elegir el día de inicio');
           clicCara('#movil .hoja .mv-desp [data-dia="2026-11-15"]'); await espera(60);
@@ -39907,6 +39922,8 @@
           clicCara('#movil .hoja [data-ed-abre="fecha"]'); await hojaCara('.selcal', 'el calendario de la fecha'); clicCara('#movil .hoja [data-dia="2026-11-16"]'); await espera(60);
           ok(/Jue 19 nov/.test(mvTxt(W.document.querySelector('#movil .hoja .mv-hasta'))), 'cambiar la fecha no movió el fin: ' + mvTxt(W.document.querySelector('#movil .hoja .mv-hasta')));
           C.corte.demora = 1500; sinAviso(); clicCara('#movil .hoja [data-ed-a="guardar"]'); await espera(60);
+          await hasta(() => W.document.querySelector(`#movil [data-a="tver"][data-id="${id}"]`), 3000, 'su fila mientras se guarda');
+          ok(/16 – 19 nov/.test(mvTxt(W.document.querySelector(`#movil [data-a="tver"][data-id="${id}"]`)).replace(/ /g, ' ')), 'mientras se guarda la fecha, sus días nuevos: ' + mvTxt(W.document.querySelector(`#movil [data-a="tver"][data-id="${id}"]`)));
           igual(gfCola8().length, 0, 'mover la fecha mandó un fin'); ok(JSON.parse(W.localStorage.getItem('mesa-movil-ops2') || '[]').some(o => o.campo === 'tareaFecha'), 'la fecha no va en su cola');
           C.corte.demora = 0;
           await hasta(async () => { const r = await M._in.idbGet('tareas', id); return r.fecha === '2026-11-16' && r.fin && r.fin.fecha === '2026-11-19'; }, 15000, 'la fecha con su fin');
@@ -39956,6 +39973,52 @@
         igual(qa('.pp-ep.vc .pp-ep-vd').map(x => x.textContent.replace(/ /g, ' ')), ['24 nov', '25 – 27 nov'], 'lo que ve en su «Vista cliente»');
       });
     } finally { await epFin(); }
+  });
+
+  prueba('GF7', 'Lo que vio la revisión del lote 6 en el Mac (D-591): con «Todas», una tarea de varios días que empezó antes del alcance y sigue; en «Se ha pasado» de Avisos, sus días; en el bloque de su cliente, un punto cada día que dura; campo(id, «fin») como lo lee el núcleo', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-12-05T10:00:00+01:00');
+    try {
+      await paginaAbierta();
+      const a = await M.personal.tarea({ txt: 'Larga GF7', fecha: '2026-11-20', cliente: CLIENTE }); await M.personal.editar(a.id, 'fin', '2026-12-15');
+      const b = await M.personal.tarea({ txt: 'Pasada GF7', fecha: '2026-11-20' }); await M.personal.editar(b.id, 'fin', '2026-11-25');
+      await M.personal.set({ vista: 'lista', modo: 'semana', desp: 0, plg: { ...M.personal.estado().plg, tareas: false, clientes: false, avisos: false }, avTareas: true, ttodas: true, alcance: 'sem' }); await M.personal.render(); await espera(60);
+      ok(q(`.pp-tk[data-tid="${a.id}"]`), 'con «Todas», la que empezó antes del alcance y sigue no está');
+      const cu = q(`.pp-grupo[data-cat="pasado"] .pp-av[data-tid="${b.id}"] .pp-cu`);
+      igual(cu && cu.textContent.replace(/\s+/g, ' ').trim(), '20 – 25 nov', 'en «Se ha pasado», sus días');
+      igual(qa('.pp-dia .pp-dot.t').length, 7, 'en el bloque de su cliente, un punto cada día de la semana que dura');
+      const ahora = new W.Date().toISOString(), z = { id: 'tkgf7viejo', tipo: 'tarea', txt: 'Viejo GF7', fecha: '2026-12-10', fin: { fecha: '2026-12-08' }, creada: ahora, at: ahora };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(z, z.id)); M.personal._test.olvidar();
+      igual(await M.personal.campo(z.id, 'fin'), { v: '' }, 'un fin guardado antes de su fecha no es un fin');
+    } finally { await M.personal.set({ ttodas: false, alcance: '1m' }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('GF8', 'El fin del iPhone va atado a su fecha (D-592; revisión del lote 6): si la fecha choca y se queda la de la Mesa, su fin no entra solo sobre la fecha de la Mesa', async () => {
+    const key = await tableroMovil(); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    const id = 'tkgf8atado', ahora = new W.Date().toISOString();
+    const T0 = { id, tipo: 'tarea', txt: 'Atada GF8', fecha: '2026-11-12', creada: ahora, at: ahora };
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(T0, id));
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-12T10:00:00+01:00');
+          C.sv.escribirMac('tareas', id, T0);
+          await M.movil.releer(); await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id}"]`);
+          clicCara(`#movil [data-a="tver"][data-id="${id}"]`); await hojaCara('.mv-hasta', 'la hoja');
+          clicCara('#movil .hoja [data-ed-abre="fecha"]'); await hojaCara('.selcal', 'el calendario de la fecha'); clicCara('#movil .hoja [data-dia="2026-11-16"]'); await espera(60);
+          clicCara('#movil .hoja [data-ed-hasta]'); await hojaCara('.mv-hasta + .mv-desp .selcal', 'el calendario de «Hasta»');
+          clicCara('#movil .hoja .mv-hasta + .mv-desp [data-dia="2026-11-18"]'); await espera(60);
+          ok(/Mié 18 nov/.test(mvTxt(W.document.querySelector('#movil .hoja .mv-hasta'))), 'su fin en la hoja: ' + mvTxt(W.document.querySelector('#movil .hoja .mv-hasta')));
+          C.sv.escribirMac('tareas', id, { ...T0, fecha: '2026-11-14', at: new W.Date(Date.now() + 1000).toISOString() });   // mientras, el Mac la pasa al 14
+          clicCara('#movil .hoja [data-ed-a="guardar"]');
+          await hojaCara('[data-r="mesa"]', 'la hoja del choque'); clicCara('#movil .hoja [data-r="mesa"]');
+          await hasta(() => !W.document.querySelector('#movil .hoja [data-r]') && !M.movil._ST.guardando, 15000, 'acabar');
+          const r = await M._in.idbGet('tareas', id);
+          igual([r.fecha, r.fin ? r.fin.fecha : ''], ['2026-11-14', ''], 'su fin entró solo sobre la fecha de la Mesa');
+          igual(gfCola8().length, 0, 'su fin se quedó en la cola');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); }
   });
 
   // ---- /mesa-70 · lote 6 ----

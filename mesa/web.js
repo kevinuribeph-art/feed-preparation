@@ -282,6 +282,8 @@
   // a task's last day for its web (D-593): only a task with a valid day and a valid end after it
   const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
   const finDe = t => (t && t.tipo === 'tarea' && DIA_RE.test(t.fecha || '') && t.fin && DIA_RE.test(t.fin.fecha || '') && t.fin.fecha > t.fecha ? t.fin.fecha : null);
+  // on sending, every row with `fin` (null if none: the server asks the same columns in all, and a removed end goes as null). The
+  // column must be on the server before this Mesa is published (D-593: the schema goes before merging), or a sporadic client's sending fails
   const conFin = r => ('fin' in r ? r : { ...r, fin: null });
   const huellaExtra = P => sha(JSON.stringify([P.cliente, P.sesiones, P.meses, P.mesesQuitar, P.pagos, P.entregas || [], ...(P.tareasNotas ? [P.tareasNotas] : [])]));   // a sporadic client's tasks and notes (D-378); the others', as they were
   // D-418: its two parts. The client's (its card, payments, plan, deliveries) is one for every board; a board's months part

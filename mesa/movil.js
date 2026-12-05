@@ -935,7 +935,7 @@
 #movil .campo.mv-av-pr{justify-content:center;color:var(--acc-ink);font-size:16px;font-weight:600}#movil .campo.mv-av-pr:disabled{color:var(--mute)}
 #movil .campo.mv-av-no .v{color:var(--mute);font-size:15px;font-weight:400}
 #movil .campo.mv-av-sw .mv-sw{padding:0}
-#movil .campo.mv-hasta .mv-sw{padding:0}#movil .campo.mv-hasta .mv-hasta-f{align-self:stretch;min-height:var(--tap)}#movil .campo.mv-hasta .mv-hasta-f:disabled{color:var(--mute)}   /* «Hasta» de una tarea (D-592): su último día, que abre su calendario, y el interruptor */
+#movil .campo.mv-hasta .mv-sw{padding:0}#movil .campo.mv-hasta .mv-hasta-f{align-self:stretch;min-height:var(--tap)}#movil .campo.mv-hasta .mv-hasta-f:disabled{color:var(--mute)}#movil .campo.mv-hasta .mv-hasta-f .chev{margin-left:auto}   /* «Hasta» de una tarea (D-592): su último día, que abre su calendario, y el interruptor */
 #movil .mv-av-rd{flex:none;width:22px;height:22px;color:var(--acc-ink)}#movil .mv-av-rd svg{width:22px;height:22px;display:block}
 #movil .hoja .grupo.mv-av-g1{margin-top:14px}#movil .hoja .mv-av-max{margin:8px 0 0}#movil .hoja .mv-av-off{margin:12px 0 0}
 #movil .mv-av-pz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 12px 14px 52px;font-size:16px;color:var(--mute)}
@@ -1379,7 +1379,9 @@
       // the row doesn't slide (D-503) and its mark is the core's for what it will be (D-300)
       const i0 = ses ? sesIni(k) : null, tv = ses ? null : V.viva(null, k.id, 'tareaTexto'), fv = ses ? null : V.viva(null, k.id, 'tareaFecha');
       // its last day being saved or saved and not yet read again (D-592, tareaFin): the row already with its new days
-      const fiv = ses ? null : V.viva(null, k.id, 'tareaFin'), fo = fiv || (ses ? null : V.hecha(null, k.id, 'tareaFin')), kf = fo ? { ...k, fin: fo.valor ? { fecha: fo.valor } : null } : k;
+      const fiv = ses ? null : V.viva(null, k.id, 'tareaFin'), fo = fiv || (ses ? null : V.hecha(null, k.id, 'tareaFin'));
+      const fe = !ses && !fo ? V.viva(null, k.id, 'tareaFecha') || V.hecha(null, k.id, 'tareaFecha') : null, fm = fe && k.fin && k.fin.fecha ? finTras({ fecha: k.fecha, fin: k.fin.fecha }, fe.valor || '') : '';   // a new date moves its last day (the core's rule)
+      const kf = fo ? { ...k, fin: fo.valor ? { fecha: fo.valor } : null } : fe ? { ...k, fin: fm ? { fecha: fm } : null } : k;
       const gira = !!((i0 && i0.op) || tv || fv || fiv);
       // applied and not yet read again (D-507): its new value, without its ring (it is saved)
       const ia = ses && !(i0 && i0.op) ? V.hecha(null, k.id, 'sesInicio') : null, tex = tv || (ses ? null : V.hecha(null, k.id, 'tareaTexto')), fop = fv || (ses ? null : V.hecha(null, k.id, 'tareaFecha'));
@@ -1925,16 +1927,18 @@
     o = o && typeof o === 'object' ? o : {};
     const hop = enCurso(null, x.id, 'tarea'); if (hop) x = { ...x, hecha: hop.valor.hecha ? x.hecha || new Date().toISOString() : null };   // marcada, mientras se guarda (D-271, punto 9)
     const tex = enCurso(null, x.id, 'tareaTexto'), fop = enCurso(null, x.id, 'tareaFecha'), edita = !!(tex || fop || opsLeer().some(o => o.estado === 'nueva' && o.slot === x.id && (NUEVOS.test(o.campo) || NUEVOS8.test(o.campo))));
+    const f0 = x.fecha, fin0 = x.fin;   // lo leído (fin: su último día, en texto)
     if (tex) x = { ...x, txt: tex.valor }; if (fop) x = { ...x, fecha: fop.valor || null };   // lo editado, ya a la vista (D-272)
-    const fnp = x.tipo === 'tarea' && !fop ? enCurso(null, x.id, 'tareaFin') : null, P6 = M.personal._p;   // su último día, mientras se guarda (D-592): sus días y su marca del núcleo
-    if (fnp && P6 && P6.rangoT && P6.marcaT) { const kk = { tipo: 'tarea', fecha: x.fecha, hora: x.hora, fin: fnp.valor ? { fecha: fnp.valor } : null, hecha: x.hecha }; x = { ...x, rango: P6.rangoT(kk), marca: P6.marcaT(kk, hoy()), fin: fnp.valor || x.fecha }; }
+    // su último día mientras se guarda (D-592): el nuevo, o el que deja una fecha nueva al moverse (la regla del núcleo); sus días y su marca del núcleo
+    const fnp = x.tipo === 'tarea' ? enCurso(null, x.id, 'tareaFin') : null, P6 = M.personal._p, finV = x.tipo !== 'tarea' ? null : fnp ? fnp.valor || '' : fop ? finTras({ fecha: f0, fin: fin0 }, x.fecha) : null;
+    if (finV !== null && P6 && P6.rangoT && P6.marcaT) { const kk = { tipo: 'tarea', fecha: x.fecha, hora: x.hora, fin: finV ? { fecha: finV } : null, hecha: x.hecha }; x = { ...x, rango: P6.rangoT(kk), marca: P6.marcaT(kk, hoy()), fin: finV || x.fecha }; }
     const nota = x.tipo === 'nota', ses = x.tipo === 'sesion', i0 = ses ? sesIni(x) : null, iop = i0 && i0.op ? i0 : null;
     if (iop) x = { ...x, fecha: iop.fecha || null, hora: iop.fecha ? iop.hora : '' };   // una sesión que cambia de fecha desde su fila: la nueva, ya a la vista (D-501)
-    if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT(x, hoy()) };   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
+    if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT({ ...x, fin: x.fin && x.fin > (x.fecha || '') ? { fecha: x.fin } : null }, hoy()) };   // su fin, como lo lee el núcleo   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
     const meta = [];
     if (nota) meta.push(`Nota · ${esc(plural(String(x.txt).split('\n').length, 'línea', 'líneas'))}`);
     if (x.hecha && !nota) meta.push(`Hecha a las ${esc(X().localTime(x.hecha))}`);
-    else if (x.rango && !fop && !iop) meta.push(x.grupo === 'pasado' ? `<span class="roja">${esc(x.rango)}</span>` : esc(x.rango));   // a task of several days, its days, in every group (D-592)
+    else if (x.rango && !iop) meta.push((fop ? x.marca === 'pasado' : x.grupo === 'pasado') ? `<span class="roja">${esc(x.rango)}</span>` : esc(x.rango));   // a task of several days, its days, in every group (D-592); with a new date being saved, the new ones
     else if (x.grupo === 'pasado' && x.fecha && !iop) meta.push(`<span class="roja">${esc(corto(x.fecha))}</span>`);
     else if ((x.grupo === 'despues' || o.fecha || iop) && x.fecha) meta.push(esc(cap1(DS[dow(x.fecha)]) + ' ' + corto(x.fecha)));
     if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
@@ -2404,7 +2408,7 @@
     const tira = fotos.length ? `<span class="lbl">Fotos</span><div class="mv-tira" role="list">${fotos.map((f, i) => { const q = f.w > 0 && f.h > 0 ? f.w / f.h : 4 / 5; return `<span class="mv-tf" role="listitem" aria-label="Foto ${i + 1} de ${fotos.length}" style="--r:${q.toFixed(4)}">${fotoArch('tareas', x.id, `el valor.fotos[${i}].blob`, 140 * q)}</span>`; }).join('')}</div>` : '';
     // «Hasta» (D-592): apagada de serie; al encenderla, el día siguiente y su calendario abierto (desde el día siguiente al de inicio);
     // su fecha abre el calendario; apagarla quita el fin. Mover la fecha mueve el fin con ella (la regla del núcleo, moverInicio)
-    const hastaHTML = () => `<div class="campo mv-hasta${ed.fin ? ' on' : ''}"><span class="k" id="mv-hasta-k">Hasta</span>${ed.fin ? `<button type="button" class="v mv-hasta-f" data-ed-abre="hasta" aria-expanded="${abre === 'hasta'}" aria-label="${esc('Último día: ' + cap1(DL[dow(ed.fin)]) + ' ' + corto(ed.fin))}"${off ? ' disabled' : ''}>${esc(cap1(DS[dow(ed.fin)]) + ' ' + corto(ed.fin))}</button>` : '<span class="v"></span>'}<button type="button" class="mv-sw" role="switch" aria-checked="${!!ed.fin}" aria-labelledby="mv-hasta-k" data-ed-hasta${off ? ' disabled' : ''}><i aria-hidden="true"></i></button></div>`
+    const hastaHTML = () => `<div class="campo mv-hasta${ed.fin ? ' on' : ''}"><span class="k" id="mv-hasta-k">Hasta</span>${ed.fin ? `<button type="button" class="v mv-hasta-f" data-ed-abre="hasta" aria-expanded="${abre === 'hasta'}" aria-label="${esc('Último día: ' + cap1(DL[dow(ed.fin)]) + ' ' + corto(ed.fin))}"${off ? ' disabled' : ''}>${esc(cap1(DS[dow(ed.fin)]) + ' ' + corto(ed.fin))}<span class="chev">${ic(abre === 'hasta' ? 'arriba' : 'abajo')}</span></button>` : '<span class="v"></span>'}<button type="button" class="mv-sw" role="switch" aria-checked="${!!ed.fin}" aria-labelledby="mv-hasta-k" data-ed-hasta${off ? ' disabled' : ''}><i aria-hidden="true"></i></button></div>`
       + (abre === 'hasta' && ed.fin ? `<div class="mv-desp">${calendarioHTML(ed.fin, mesH || ed.fin.slice(0, 7), { desde: addD(ed.fecha, 1), hasta: '9999-12-31' }, { pie: `<button type="button" class="lnk" data-ed-sinfin>Sin fin</button>` })}</div>` : '');
     const pinta = () => {
       const vivas = ed.subs.filter(y => !y.quitada), h = vivas.filter(y => y.hecha).length;
@@ -2466,10 +2470,12 @@
       const base = { slot: x.id, nombre: String(o1.txt).split('\n')[0] }, ops = [];   // cambiado frente a lo que se veía (o1); lo visto, lo guardado (o0)
       if (txtN !== o1.txt) ops.push({ ...base, campo: 'tareaTexto', valor: txtN, visto: o0.txt });
       if (!nota) {
-        if (ed.fecha !== o1.fecha) ops.push({ ...base, campo: 'tareaFecha', valor: ed.fecha, visto: o0.fecha });
-        // el fin, su propia operación (D-592, mesa-movil-ops8), detrás de la fecha: lo visto es lo que dejará la fecha al moverse
+        const opF = ed.fecha !== o1.fecha ? nuevoOp() : '';
+        if (opF) ops.push({ ...base, id: opF, campo: 'tareaFecha', valor: ed.fecha, visto: o0.fecha });
+        // el fin, su propia operación (D-592, mesa-movil-ops8), detrás de la fecha: lo visto es lo que dejará la fecha al moverse; con
+        // la fecha, atado a ella (tras): si la fecha no entra (o gana la de la Mesa), el fin tampoco
         const finEsp = ed.fecha !== o1.fecha ? finTras(o1, ed.fecha) : o1.fin;
-        if (ed.fecha && ed.fin !== finEsp) ops.push({ ...base, campo: 'tareaFin', valor: ed.fin, visto: finEsp });
+        if (ed.fecha && ed.fin !== finEsp) ops.push({ ...base, campo: 'tareaFin', valor: ed.fin, visto: finEsp, ...(opF ? { tras: opF } : {}) });
         if (ed.cliente !== o1.cliente) ops.push({ ...base, campo: 'tareaCliente', valor: ed.cliente, visto: o0.cliente });
         const det = ed.detalles.replace(/^\s*\n|\s+$/g, ''); if (det !== o1.detalles.replace(/^\s*\n|\s+$/g, '')) ops.push({ ...base, campo: 'tareaDetalles', valor: det, visto: o0.detalles });
         for (const y of ed.subs) {
@@ -3357,7 +3363,7 @@
             r = a === 'mio' ? await MV().aplicar({ ...op, forzar: true }) : a === 'mesa' ? { ok: true, dejado: true } : { error: 'sin decidir' };
           }
           ENVUELO = null;
-          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) res.dejados++; else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
+          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) { res.dejados++; caido.set(op.id, 'fuera'); } else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
           else if (r && pasajero(r.error)) {
             queda([op.id], motivoDe(r.error)); caido.set(op.id, motivoDe(r.error));
             if (r.error === 'sin turno') { queda(opsLeer().filter(x => toca(x) && x.estado === 'nueva' && !hechos.has(x.id)).map(x => x.id), 'turno'); break vuelta; }

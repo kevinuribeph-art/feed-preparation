@@ -77,7 +77,7 @@
   // after «–». None without an end (a session keeps its when as it was)
   const rangoT = k => { if (!k || k.tipo !== 'tarea' || !k.fecha || !k.fin || !(k.fin.fecha > k.fecha)) return '';
     const a = k.fecha, b = k.fin.fecha, nb = x => x.replace(/ /g, '\u00a0');
-    return (a.slice(0, 7) === b.slice(0, 7) ? String(+a.slice(8, 10)) : nb(corto(a))) + '\u00a0– ' + nb(corto(b)); };
+    return a.slice(0, 7) === b.slice(0, 7) ? String(+a.slice(8, 10)) + '\u00a0– ' + nb(corto(b)) : nb(corto(a)) + ' –\u00a0' + nb(corto(b)); };   // «4 – 6 dic» breaks after «–», «27 nov – 2 dic» before it
   const finMes = m => addD(I().addMonths(m, 1) + '-01', -1);
   const lunes = d => addD(d, -((dow(d) + 6) % 7));
   const nuevoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -326,7 +326,7 @@
     }
     for (const h of Q.hsCli.get(c.id) || []) { const x = at[h.dia]; if (x) x.h++; if (enV(h.dia)) { hs++; if (!h.prog) hsSin++; } }
     const tk = vivos().filter(k => k.tipo === 'tarea' && k.cliente === c.id && !k.hecha);
-    for (const k of tk) if (k.fecha && at[k.fecha]) at[k.fecha].t++;
+    for (const k of tk) if (k.fecha) for (const x of dias) if (enTramo(k, x.d)) x.t++;   // each day it lasts (D-591)
     const cont = !!(X.esContenido && X.esContenido(c.id)) && !!X.ent;   // D-290: its deliveries, a dot each on its day
     let ents = 0, entSin = 0;
     if (cont) {
@@ -369,7 +369,8 @@
   }
   const estLbl = e => (I().ESTADOS.find(x => x[0] === e) || [e, e])[1];
   function cuando(x, R) {
-    if (x.cat === 'pasado') return `<span class="pp-cu rojo">${esc(corto(x.dia))}${(x.tipo === 'sesion' || x.tipo === 'tarea') && x.hora ? `<br>${esc(x.hora)}` : ''}</span>`;
+    const rg = x.tipo === 'tarea' && x.k ? rangoT(x.k) : '';   // a task of several days (D-591): its days, as the Lista, without its time
+    if (x.cat === 'pasado') return `<span class="pp-cu rojo${rg ? ' pp-cur' : ''}">${esc(rg || corto(x.dia))}${!rg && (x.tipo === 'sesion' || x.tipo === 'tarea') && x.hora ? `<br>${esc(x.hora)}` : ''}</span>`;
     if (x.cat === 'hoy' || x.cat === 'man') return `<span class="pp-cu">${x.tipo === 'post' || x.tipo === 'sesion' || x.tipo === 'tarea' ? esc(x.hora || '') : ''}</span>`;
     return `<span class="pp-cu">${esc(corto(x.dia))}</span>`;
   }
@@ -567,17 +568,20 @@
     // adelante», a session's or a meeting's time · the checkbox where the thumbnail goes · the text; «Sin fecha», without its date
     const cuandoT = (k, g) => {
       const h = esc(horaK(k)), rg = rangoT(k);
-      // a task of several days (D-590): its days («4 – 6 dic», broken only after «–»), in every group, its time under it on its day
-      if (rg) return `<span class="pp-tf pp-tfr${venc(k) ? ' rojo' : ''}">${esc(rg)}${h && (g === 'pasado' || g === 'despues' || k.fecha === (g === 'man' ? addD(hoy, 1) : hoy)) ? '<br>' + h : ''}</span>`;
+      // a task of several days (D-590): its days («4 – 6 dic»), in every group, in two lines at most: its time, in the row's title
+      if (rg) return `<span class="pp-tf pp-tfr${venc(k) ? ' rojo' : ''}">${esc(rg)}</span>`;
       if (g === 'pasado' || g === 'despues') return `<span class="pp-tf${venc(k) ? ' rojo' : ''}">${esc(g === 'pasado' ? corto(ultDia(k)) : diaTxt(k.fecha))}${h ? '<br>' + h : ''}</span>`;
       return `<span class="pp-tf">${k.fecha === (g === 'man' ? addD(hoy, 1) : hoy) ? h : ''}</span>`;
     };
     const conOjo = !!(pg && pg.cli && espCli(pg.cli));   // its page: an eye in each row (D-378)
     const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${conFin(k) && k.fin ? ` title="${esc(tramo(k))}"` : ''}><span class="pp-avs"${clis(k).filter(cliOk).length > 1 ? ` title="${clis(k).filter(cliOk).map(nombreC).join(' · ')}"` : ''}>${clis(k).filter(cliOk).slice(0, 2).map(c => avatar(c, 'xs')).join('')}</span>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
-    let celda = null;                          // the day being drawn (Semana): an overdue task from before says its date
+    let celda = null;                          // the day being drawn (Semana): an overdue task from before says its date (its days)
+    // the mark of one of its days in Semana, Mes and the day's window: a task of several days still going on, «hoy» only today
+    // (and «mañana» only tomorrow); gone past, on all of them, as one of a day
+    const marcaD = (k, d) => !d || k.hecha || k.tipo !== 'tarea' || !(ultDia(k) > k.fecha) || ultDia(k) < hoy ? marcaT(k, hoy) : d === hoy ? 'hoy' : d === addD(hoy, 1) ? 'man' : '';
     // a session of several days goes on: square corners where it continues, by its real days (D-231)
     const sigue = (k, d) => conFin(k) && d && enTramo(k, d) && ultDia(k) > k.fecha ? `${k.fecha < d ? ' sigue-i' : ''}${d < ultDia(k) ? ' sigue-d' : ''}` : '';
-    const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && k.fecha !== celda ? ` <i>${esc(corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
+    const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaD(k, celda))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && !(celda && enTramo(k, celda)) ? ` <i>${esc(rangoT(k) || corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
     // a day's things for its window (D-390): each drawn as in Semana, with its time on its own day
     const diaV = (d, ks) => { const c0 = celda; celda = d; const l = ks.map(k => ({ id: k.id, html: ficha(k), hora: k.fecha === d ? horaK(k) : '', titulo: (k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión · ' : 'Sesión · ') : k.tipo === 'nota' ? 'Nota · ' : 'Tarea · ') + String(k.txt || '') })); celda = c0; DIA_V.set(d, l); return l; };
     const cli = st.tcli ? cliDe(st.tcli) : null, N = st.nueva;
@@ -595,7 +599,7 @@
       const [r0, r1] = pg ? ['0000-01-01', '9999-12-31'] : alcance(hoy), en = d => d >= r0 && d <= r1;
       // apagado: what is left to do up to the scope (what was done today goes to «Hechas hoy · N», D-411; just checked, struck out
       // a moment); encendido: also what was done, within the scope. The overdue ones, always (D-180)
-      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? en(k.fecha) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
+      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? (en(k.fecha) || (k.fecha < r0 && ultDia(k) >= r0)) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
       barra = `<span class="pp-tsw"><div class="seg pp-rg" role="group" aria-label="Hasta dónde">${Object.keys(RANGO).map(k => `<button type="button" class="${st.alcance === k ? 'on' : ''}" data-pp="alcance" data-r="${k}" aria-pressed="${st.alcance === k}" title="${RANGO[k][0]} atrás y adelante">${RANGO[k][1]}</button>`).join('')}</div>${sw}</span>`;
       // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante» up to the
       // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
@@ -618,7 +622,8 @@
       DIA_V.clear();   // only the days of this drawing
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
       // today's cell also holds the overdue ones from before what is seen (those seen are on their own day)
-      const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : ''))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
+      const larga = k => conFin(k) && ultDia(k) > k.fecha;   // several days: first each day, in the same order, so they read as one bar
+      const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => (larga(b) - larga(a)) || (larga(a) ? (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.id).localeCompare(String(b.id))) : String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : '')))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
       const nav = (t, ant, sig, dbl) => `<span class="pp-nav"><button type="button" class="ibtn pp-ant" data-pp="tnav" data-d="-1" aria-label="${ant}" title="${ant}">‹</button><span class="pp-rango" data-pp="trango" title="${esc(t)} · doble clic: ${dbl}">${esc(t)}</span><button type="button" class="ibtn pp-sig" data-pp="tnav" data-d="1" aria-label="${sig}" title="${sig}">›</button></span>`;
       if (st.vista === 'semana') {
         const lun = addD(lunes(hoy), 7 * st.tsem), dias = Array.from({ length: 7 }, (_, i) => addD(lun, i));
@@ -631,7 +636,7 @@
         barra = `<span class="pp-tsw">${nav(t, 'Mes anterior', 'Mes siguiente', 'este mes')}${sw}</span>`;
         izq = `<div class="pp-mesg"><div class="pp-mcab" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="pp-mgrid">${Array.from({ length: n }, (_, i) => addD(ini, i)).map(d => {
           const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null); diaV(d, ks);
-          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${ks.slice(0, 2).map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, d)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${ks.length > 2 ? `<span class="pp-mm">${ks.length - 2} más</span>` : ''}</div>`; }).join('')}</div></div>`;
+          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${ks.slice(0, 2).map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, d)}${mkCls(marcaD(k, d))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${ks.length > 2 ? `<span class="pp-mm">${ks.length - 2} más</span>` : ''}</div>`; }).join('')}</div></div>`;
       }
     }
     if (pg) return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
@@ -1132,7 +1137,7 @@
     await cargarTK(); const r = TK.get(id); if (!r || r._b || !/^(tarea|nota)$/.test(r.tipo)) return { error: 'no existe' };
     if (campo === 'txt') return { v: String(r.txt || '') };
     if (campo === 'fecha') return { v: r.fecha || '' };
-    if (campo === 'fin') return { v: (r.fin && r.fin.fecha) || '' };   // its last day (D-590)
+    if (campo === 'fin') return { v: r.fecha && ultDia(r) > r.fecha ? r.fin.fecha : '' };   // its last day (D-590), as the core reads it
     if (campo === 'cliente') return { v: r.cliente || '' };
     if (campo === 'detalles') return { v: String(r.detalles || '') };
     if (campo === 'subtarea') { const y = (r.subtareas || []).find(x => x.id === sid); return { v: y ? { txt: String(y.txt || ''), hecha: !!y.hecha } : null }; }
@@ -2440,7 +2445,7 @@
 #mesa .pp-tk.pp-mk-hoy:hover{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}#mesa .pp-tk.pp-mk-pasado:hover{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}
 #mesa .pp-tt{flex:1;min-width:0}
 #mesa .pp-tf{font-size:12px;color:var(--mute);white-space:nowrap}#mesa .pp-tf.rojo{color:var(--red);font-weight:600}
-#mesa .pp-tf.pp-tfr{white-space:normal}   /* a task of several days: «4 – 6 dic» breaks only after «–» (D-590) */
+#mesa .pp-tf.pp-tfr,#mesa .pp-cu.pp-cur{white-space:normal}   /* a task of several days: «4 – 6 dic» breaks after «–», «28 nov – 3 dic» before it (D-591) */
 #mesa .pp-ck{appearance:none;-webkit-appearance:none;flex:none;width:15px;height:15px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mute);background:none;cursor:pointer;position:relative;transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
 #mesa .pp-ck:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
 #mesa .pp-ck:checked{background:var(--acc);box-shadow:none}

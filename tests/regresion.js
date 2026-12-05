@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 32, V_IDB = 37;   // IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 33, V_IDB = 38;   // IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -16557,7 +16557,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [37, 37, 32], 'las versiones');   // 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [38, 38, 33], 'las versiones');   // 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -30430,7 +30430,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [32, 37], 'las versiones');   // al día a propósito: v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [33, 38], 'las versiones');   // al día a propósito: v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -31413,7 +31413,7 @@
     const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
     await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
     const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
-    igual(d.v, 32, 'la versión del archivo');   // al día a propósito: v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
+    igual(d.v, 33, 'la versión del archivo');   // al día a propósito: v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
     igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
     await M._test.mesBorrarTodo();
     let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));
@@ -40073,6 +40073,66 @@
   });
 
   // ---- /mesa-70 · lote 6 ----
+
+  // ---- mesa-70 · lote 8 ----
+  // el vídeo de los reels desde el Mac (D-599 a D-603): el dato en el núcleo, prepararlo y subirlo por partes, verlo en la Mesa,
+  // «Vista cliente», el iPhone y la web del cliente, enviarlo con la publicación; la CSP y «Avisos»
+  const ghRef = (n = 1, o = {}) => ({ ruta: `${CLIENTE}/r${n}/vgh${n}a.mp4`, peso: 1234567, tipo: 'video/mp4', duracion: 78.4, ancho: 1080, alto: 1920, ...o });
+  prueba('GH1', 'El vídeo de un reel en el núcleo (D-599): solo en un reel y con una referencia bien hecha; un paso de ⌘Z; una Publicada no cambia de vídeo; se ve y se envía solo mientras su mes se guarda en el servidor (el de la publicación y el de antes); un reel que pasa a Foto lo guarda sin enseñarlo y, de vuelta, vuelve; viaja en el archivo (v33)', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    const V = M._in.video; ok(V && V.poner, 'sin las reglas del vídeo en el núcleo');
+    try {
+      igual(V.TOPE, 524288000, 'el tope no es el del servidor (D-595)');
+      ok(!V.poner('r2', ghRef(2)) && !slot('r2').video, 'una Foto con vídeo');
+      ok(!V.poner('r1', ghRef(1, { ruta: 'Otro/r1/x.mp4' })) && !slot('r1').video, 'una ruta mal hecha');
+      ok(!V.poner('r1', ghRef(1, { peso: V.TOPE + 1 })) && !V.ref(ghRef(1, { tipo: 'video/webm' })), 'más del tope u otro tipo');
+      await M.flush(); const h0 = M._test.hist().undo;
+      ok(V.poner('r1', ghRef(1)), 'no se puso'); await M.flush();
+      igual(slot('r1').video, ghRef(1), 'su referencia');
+      igual(M._test.hist().undo, h0 + 1, 'ponerlo no es un paso de ⌘Z');
+      igual(Object.keys(V.fila(V.de(slot('r1')))), ['ruta', 'peso', 'tipo', 'duracion', 'ancho', 'alto'], 'lo que va al servidor');
+      igual(V.fila(ghRef(1, { duracion: 0, ancho: 0 })).duracion, null, 'una duración 0 no va vacía (CHECK 23514)');
+      M._test.undo(); ok(!slot('r1').video, '⌘Z no lo quitó');
+      M._test.redo(); igual(slot('r1').video, ghRef(1), '⇧⌘Z no lo devolvió');
+      // its month: kept while the server keeps it (November: until 31 December)
+      relojEn('2026-12-31T23:30:00+01:00'); ok(V.de(slot('r1')), 'el 31 de diciembre ya no se ve');
+      relojEn('2027-01-01T00:30:00+01:00'); igual(V.de(slot('r1')), null, 'el 1 de enero se sigue viendo');
+      igual(M._in.movil.vista().posts.find(p => p.id === 'r1').video, null, 'el iPhone lo ve pasado su mes');
+      relojVuelve();
+      igual(M._in.movil.vista().posts.find(p => p.id === 'r1').video, V.fila(ghRef(1)), 'el iPhone no lo ve');
+      // a reel that is a Foto keeps it, without it; back to a reel, it's back
+      M._test.setType('r1', 'Foto'); await espera(30);
+      igual([slot('r1').type, slot('r1').video, V.de(slot('r1'))], ['Foto', ghRef(1), null], 'pasar a Foto');
+      M._test.setType('r1', 'Reel'); await espera(30);
+      igual(V.de(slot('r1')), ghRef(1), 'de vuelta a reel');
+      // a Publicada doesn't change its video, not even with ⌘Z
+      M.setEstado('r1', 'publicado'); await M.flush();
+      ok(!V.poner('r1', null) && slot('r1').video, 'una Publicada perdió su vídeo');
+      await hasta(() => q('.toasts .toast[data-msg="video-publicada"]'), 3000, 'el aviso de la Publicada');
+      // the file: it goes and comes back
+      const x = await M.exportAll({ returnBlob: true }), j = JSON.parse(await x.text());
+      igual(j.v, V_ARCHIVO, 'la versión del archivo');
+      igual((j.boards || []).find(b => b.key === `${CLIENTE}-${MES}`).slots.find(s => s.id === 'r1').video, ghRef(1), 'su vídeo en el archivo');
+    } finally { relojVuelve(); }
+  });
+
+  prueba('GH2', 'El vídeo de una collab (D-599, D-008): pasa al tablero del otro cliente como la foto y la ubicación; lo que nombran los tableros, para el registro del servidor', async () => {
+    await limpiar();
+    const col = { id: 'colab-gh2', name: 'COLLAB Reel 1', type: 'Collab Reel', date: `${MES}-05T12:00:00.000+01:00` };
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true });
+    await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [col, pub(1, 'Reel')], past: [], force: true });
+    igual(M._test.shared('colab-gh2').length, 1, 'la collab no quedó enlazada');
+    const ref = ghRef(1, { ruta: `${CLIENTE}/colab-gh2/vgh2.mp4` });
+    ok(M._in.video.poner('colab-gh2', ref), 'no se puso'); await M.flush();
+    await hasta(async () => { const r = await M._in.idbGet('boards', `${CLIENTE2}-${MES}`); return r && json(r.slots.find(s => s.id === 'colab-gh2').video) === json(ref); }, 4000, 'que el vídeo llegue al tablero del otro cliente');
+    ok(M._in.video.poner('r1', ghRef(1)), 'el otro reel'); await M.flush();
+    const n = await M._in.video.nombrados();
+    igual([...n.keys()].sort(), [ghRef(1).ruta, ref.ruta].sort(), 'lo que nombran los tableros');
+    igual(n.get(ref.ruta), { cliente: CLIENTE, pub: 'colab-gh2', mes: MES }, 'de quién y de qué mes');
+  });
+
+  // ---- /mesa-70 · lote 8 ----
 
 
   window.pasarBateria = pasar;

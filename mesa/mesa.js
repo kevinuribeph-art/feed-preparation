@@ -648,7 +648,7 @@
   // before would drop them from a copy or the cloud: it stops here (D-060). IndexedDB 35 (4.73, D-430): no new store; a month's summary may carry the account's followers, which a Mesa before doesn't
   // know (its checks refuse them): a tab of the 4.72 or before stops here (D-060). IndexedDB 34 (4.68, D-415): a post's name may end in
   // its month («… 1.1 ENE»), which a Mesa before can't renumber
-  const IDB_V = 37, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
+  const IDB_V = 38, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -716,7 +716,8 @@
       // a free payment may carry `campana`. The 4.64 would drop all of it from a copy or the cloud.
       // 36 (mesa 4.77): + 'avisos' (D-471); a Programada keeps when it was marked (`estado.prog`) and one that passed on its own
       // `estado.sola` (D-472). 37 (mesa 4.99): no new store: a task may have an end, its last day (`fin`, D-590), which a Mesa
-      // before would leave behind when its date moves (and draw on one day only).
+      // before would leave behind when its date moves (and draw on one day only). 38 (mesa 5.00): no new store: a reel may keep the
+      // reference to its video on the server (`s.video`, D-599), which a Mesa before would drop on a ⌘Z or a type's change.
       const r = indexedDB.open('mesa-feed', IDB_V);   /* idb-crudo: the only opening */
       r.onupgradeneeded = e => {
         const d = r.result; for (const n of [...ALMACENES, DIARIO, NUBE_ST]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n);
@@ -1955,7 +1956,7 @@
   // publication, so its photos (with their crops), contexto (note), nota (memo), format, upload record, date, name, captions and state are shared. Each slot
   // keeps a revision (s.at, ms): a save writes the changed ones through to every other board that has them, and
   // opening a board takes the newest copy of each of its slots.
-  const SYNC = ['photos', 'note', 'memo', 'uploaded', 'fmt', 'date', 'notionDate', 'name', 'notionName', 'type', 'notionType', 'design', 'libre', 'caption', 'estado', 'ubicacion', 'etiquetas', 'colaboradores'];   // + its location (D-124), its tags and collaborators (D-130)
+  const SYNC = ['photos', 'note', 'memo', 'uploaded', 'fmt', 'date', 'notionDate', 'name', 'notionName', 'type', 'notionType', 'design', 'libre', 'caption', 'estado', 'ubicacion', 'etiquetas', 'colaboradores', 'video'];   // + its location (D-124), its tags and collaborators (D-130), a reel's video (D-599)
   let IDX = {};                                     // slotId -> [{key, client}] of the other boards that have it
   let SIG = { b: null, m: {}, dirty: new Set() };   // open board: signature of each slot as last saved + slots to write through
   // the same of a board that isn't the open one (pieza 2): a copy changed from here (guardarOtro) or the board activar left, whose
@@ -3007,6 +3008,48 @@
     save();
     return true;
   }
+  // ---------- a reel's video (D-599 to D-603, Mesa 7.0 lot 8) ----------
+  // A reel (Reel, Collab Reel, Trial Reel) may keep the reference to its video on the server (s.video: {ruta, peso, tipo, duracion,
+  // ancho, alto, hevc?}); the video itself is never in IndexedDB, the cloud nor «Exportar todo» (D-599). It is shared by a collab
+  // (SYNC), a step of ⌘Z, and a Publicada's doesn't change (D-339, D-370). It is seen and sent only while its month is kept on the
+  // server (the month of the publication and the one before: the server deletes the rest on the 1st, D-597): after that it isn't
+  // shown nor sent, and that is not a change. A post that stops being a reel keeps it without showing it; back to a reel, it's back.
+  const VIDEO_TOPE = 524288000, VIDEO_TIPOS = ['video/mp4', 'video/quicktime'];   // 500 MB: the same figure as the server's (D-595)
+  const VIDEO_RUTA = /^[a-z0-9][a-z0-9-]{0,39}\/[a-z0-9][a-z0-9._-]{0,79}\/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$/;
+  const videoNum = (x, a, b, ent) => typeof x === 'number' && isFinite(x) && x >= a && x <= b && (!ent || Number.isInteger(x));
+  const videoRef = v => !!v && typeof v === 'object' && VIDEO_RUTA.test(String(v.ruta || '')) && videoNum(v.peso, 1, VIDEO_TOPE, true) && VIDEO_TIPOS.includes(v.tipo);
+  // what the server's column takes (D-596): only these keys; a duration, width or height that doesn't fit goes empty, never 0
+  const videoFila = v => !videoRef(v) ? null : { ruta: v.ruta, peso: v.peso, tipo: v.tipo,
+    duracion: videoNum(v.duracion, 0.01, 7200) ? Math.round(v.duracion * 100) / 100 : null, ancho: videoNum(v.ancho, 1, 16384, true) ? v.ancho : null, alto: videoNum(v.alto, 1, 16384, true) ? v.alto : null };
+  const videoMes = (s, B) => { const d = localDay(s && s.date); return d ? d.slice(0, 7) : ((B || S || {}).month || null); };   // the publication's month, as its web says it
+  const mesMenos = (m, n) => { const [y, mo] = m.split('-').map(Number), k = y * 12 + mo - 1 - n; return `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`; };
+  const videoVale = mes => !!mes && mes > mesMenos(madParts(ahora()).day.slice(0, 7), 2);   // the server keeps this month and the one before (D-597)
+  function videoDe(s, B) {   // the reel's video as it is seen and sent, or null
+    if (!s || !isReel(s.type) || !videoRef(s.video)) return null;
+    return videoVale(videoMes(s, B)) ? s.video : null;
+  }
+  const VIDEO_PUB = 'Ya está publicada: no se cambia su vídeo. Para cambiarlo, ponla antes en otro estado.';
+  // put or take away (ref null) the video of a post of the open board: one step of ⌘Z, like its photo; a Publicada's doesn't change
+  function setVideo(slotId, ref) {
+    const s = S && S.slots.find(x => x.id === slotId); if (!s || locked || (ref && (!isReel(s.type) || !videoRef(ref)))) return false;
+    if (JSON.stringify(s.video || null) === JSON.stringify(ref || null)) return true;
+    if (estadoDe(s) === 'publicado') { toast(VIDEO_PUB, { key: 'video-publicada' }); return false; }
+    if (ref) s.video = { ...ref }; else delete s.video;
+    save(); if (cur.slot === slotId) refreshDetail();
+    return true;
+  }
+  // every video a board names, from the saved boards (the open one as it is now): ruta → {cliente (whose folder), pub, mes}, for
+  // the server's record (D-596: marked «quitado» when nothing names it; its month kept in step with the publication's)
+  async function videosNombrados() {
+    const all = ((await idbAll('boards')) || []).map(b => (S && b.key === S.key ? S : newest(b.key, b)));
+    if (S && !all.includes(S)) all.push(S);
+    const out = new Map();
+    for (const b of all) for (const s of b.slots || []) if (s && videoRef(s.video)) {
+      const r = s.video.ruta, mes = videoMes(s, b), o = out.get(r);
+      if (!o || (mes && mes > o.mes)) out.set(r, { cliente: r.split('/')[0], pub: s.id, mes: mes || (o && o.mes) || '' });   // a collab: the latest month of its copies
+    }
+    return out;
+  }
   // ---------- people: tags and collaborators (D-130) ----------
   // Each client has one closed list of Instagram accounts, the same for both fields, loaded by Claude once each account is
   // checked (c.personas: [{usuario, colaborador}], usuario with no @ and in lower case; colaborador: a public Business or
@@ -3459,7 +3502,7 @@
   const histMio = () => !!S && !!HC.c && (S.client || boardClient(S)) === HC.c;
   function editBoard(B) {
     return {
-      slots: B.slots.map(s => { const o = { id: s.id, type: s.type, photos: s.photos.slice(), note: s.note ?? '', date: s.date }; if (s.memo) o.memo = s.memo; if (s.fmt) o.fmt = s.fmt; if (s.design) o.design = JSON.parse(JSON.stringify(s.design)); if (s.libre) o.libre = JSON.parse(JSON.stringify(s.libre)); if (s.estado) o.estado = { ...s.estado }; if (s.guias) o.guias = JSON.parse(JSON.stringify(s.guias)); if (s.ubicacion) o.ubicacion = s.ubicacion; if (s.etiquetas) o.etiquetas = s.etiquetas.slice(); if (s.colaboradores) o.colaboradores = s.colaboradores.slice(); return o; }),
+      slots: B.slots.map(s => { const o = { id: s.id, type: s.type, photos: s.photos.slice(), note: s.note ?? '', date: s.date }; if (s.memo) o.memo = s.memo; if (s.fmt) o.fmt = s.fmt; if (s.design) o.design = JSON.parse(JSON.stringify(s.design)); if (s.libre) o.libre = JSON.parse(JSON.stringify(s.libre)); if (s.estado) o.estado = { ...s.estado }; if (s.guias) o.guias = JSON.parse(JSON.stringify(s.guias)); if (s.ubicacion) o.ubicacion = s.ubicacion; if (s.etiquetas) o.etiquetas = s.etiquetas.slice(); if (s.colaboradores) o.colaboradores = s.colaboradores.slice(); if (s.video) o.video = { ...s.video }; return o; }),
       crops: JSON.parse(JSON.stringify(B.crops || {})),
       prev: (B.prev || []).map(p => ({ id: p.id, own: !!p.own, photos: (p.photos || []).slice(), alt: p.alt || null, hidden: !!p.hidden, fmt: p.fmt || null })),
       ...(previewsOf(B).length ? { previews: B.previews.slice() } : {}),   // the fillers' previews (D-049)
@@ -3550,9 +3593,9 @@
       if (s.libre) o.libre = JSON.parse(JSON.stringify(s.libre)); else delete o.libre;
       if (s.guias) o.guias = JSON.parse(JSON.stringify(s.guias)); else delete o.guias;
       if (s.fmt) o.fmt = s.fmt; else delete o.fmt;          // (key order as editBoard writes it: type, photos, note, date, memo, fmt, design, libre, estado, guias, ubicacion, etiquetas, colaboradores)
-      const { id, type, photos, note, date, memo, fmt, design, libre, estado, guias, ubicacion, etiquetas, colaboradores } = o;
+      const { id, type, photos, note, date, memo, fmt, design, libre, estado, guias, ubicacion, etiquetas, colaboradores, video } = o;
       st.slots[st.slots.indexOf(o)] = { id, type, photos, note, date, ...(memo ? { memo } : {}), ...(fmt ? { fmt } : {}), ...(design ? { design } : {}), ...(libre ? { libre } : {}), ...(estado ? { estado } : {}), ...(guias ? { guias } : {}),
-        ...(ubicacion ? { ubicacion } : {}), ...(etiquetas ? { etiquetas } : {}), ...(colaboradores ? { colaboradores } : {}) };   // its location, tags and collaborators stay (D-124, D-130: they were lost, D-176)
+        ...(ubicacion ? { ubicacion } : {}), ...(etiquetas ? { etiquetas } : {}), ...(colaboradores ? { colaboradores } : {}), ...(video ? { video } : {}) };   // its location, tags and collaborators stay (D-124, D-130: they were lost, D-176), and a reel's video (D-599)
     };
     const z = dibujoZ, o1 = z && z.de === slotId && z.b === S && z.s1 && z.s1.slots.find(x => x.id === slotId), p0 = o1 ? o1.photos.slice() : null;   // its images before this drawing
     amend(e.st);
@@ -3564,9 +3607,9 @@
   // later state (his ⇧⌘Z still redoes it). All of them, one save and one redraw.
   function estadoEnPaso(st, id, est) {   // a step's copy of a post with this state, in the key order editBoard writes
     const o = st && st.slots.find(x => x.id === id); if (!o) return;
-    const { type, photos, note, date, memo, fmt, design, libre, guias, ubicacion, etiquetas, colaboradores } = o;
+    const { type, photos, note, date, memo, fmt, design, libre, guias, ubicacion, etiquetas, colaboradores, video } = o;
     st.slots[st.slots.indexOf(o)] = { id, type, photos, note, date, ...(memo ? { memo } : {}), ...(fmt ? { fmt } : {}), ...(design ? { design } : {}), ...(libre ? { libre } : {}), ...(est ? { estado: { ...est } } : {}), ...(guias ? { guias } : {}),
-      ...(ubicacion ? { ubicacion } : {}), ...(etiquetas ? { etiquetas } : {}), ...(colaboradores ? { colaboradores } : {}) };
+      ...(ubicacion ? { ubicacion } : {}), ...(etiquetas ? { etiquetas } : {}), ...(colaboradores ? { colaboradores } : {}), ...(video ? { video } : {}) };
   }
   function estadoEnParte(x, id, est, si) {   // a part of a step: its whole board or its states (si: only if it had this state)
     if (x.b) { const o = x.b.slots.find(y => y.id === id); if (o && (!si || si(o.estado))) estadoEnPaso(x.b, id, est); }
@@ -3596,7 +3639,7 @@
     const by = Object.fromEntries(st.slots.map(s => [s.id, s])), pby = Object.fromEntries(st.prev.map(p => [p.id, p]));
     // a Publicada before and after the step keeps its photo, its frame and its format; the rest of the step goes (D-370)
     const fijas = new Map();
-    B.slots.forEach(s => { const o = by[s.id]; if (o && estadoDe(s, B) === 'publicado' && estadoDe(o, B) === 'publicado') fijas.set(s.id, { photos: s.photos.slice(), fmt: s.fmt, design: s.design, libre: s.libre, type: s.type, crops: s.photos.map(f => [f, (B.crops || {})[f]]) }); });
+    B.slots.forEach(s => { const o = by[s.id]; if (o && estadoDe(s, B) === 'publicado' && estadoDe(o, B) === 'publicado') fijas.set(s.id, { photos: s.photos.slice(), fmt: s.fmt, design: s.design, libre: s.libre, type: s.type, video: s.video, crops: s.photos.map(f => [f, (B.crops || {})[f]]) }); });
     B.slots.forEach(s => {
       const o = by[s.id]; if (!o) return;
       s.photos = o.photos.filter(has); s.note = o.note; s.date = o.date; if (o.type) s.type = o.type;
@@ -3609,9 +3652,11 @@
       if (o.ubicacion) s.ubicacion = o.ubicacion; else delete s.ubicacion;   // its location: a step of ⌘Z (D-124)
       if (o.etiquetas) s.etiquetas = o.etiquetas.slice(); else delete s.etiquetas;   // its tags and collaborators, too (D-130)
       if (o.colaboradores) s.colaboradores = o.colaboradores.slice(); else delete s.colaboradores;
+      if (o.video) s.video = { ...o.video }; else delete s.video;   // a reel's video, a step of ⌘Z (D-599)
       const fj = fijas.get(s.id);
       if (fj) {
         s.photos = fj.photos.filter(has);
+        if (fj.video) s.video = fj.video; else delete s.video;   // nor its video (D-599)
         for (const [k, v] of [['fmt', fj.fmt], ['design', fj.design], ['libre', fj.libre]]) { if (v) s[k] = v; else delete s[k]; }
         if (isReel(s.type) !== isReel(fj.type) || isCarousel(s.type) !== isCarousel(fj.type)) s.type = fj.type;   // a type of another format, too
       }
@@ -10035,6 +10080,7 @@ ${TK_FUENTES}
       if (o.ubicacion) r.ubicacion = o.ubicacion;   // the location chosen here (D-124): Notion doesn't have it
       if (o.etiquetas) r.etiquetas = o.etiquetas;   // nor the tags and collaborators (D-130)
       if (o.colaboradores) r.colaboradores = o.colaboradores;
+      if (o.video) r.video = o.video;   // a reel's video (D-599): Notion doesn't have it
       if (o.esperaCliente) r.esperaCliente = o.esperaCliente;   // since when it waits for the client (D-180)
       if (r.design && o.type && o.type !== r.type && !(r.estado && r.estado.v === 'publicado') && M.diseno && M.diseno._retipo) {   // never a Publicada's (D-370)   // its type changed in Notion: the design converts
         const x = M.diseno._retipo(r, r.type);
@@ -10471,7 +10517,7 @@ ${TK_FUENTES}
         recortes: publishList(s).map(fid => { const f = dims(fid), r = postRect(fid, s); return f.w && f.h ? { x: r.x / f.w, y: r.y / f.h, w: r.w / f.w, h: r.h / f.h, ratio: r.w / r.h } : null; }),
         // the options by their index (k, 0–2), as operar takes them; the Mac shows them as 1–3
         captions: c && c.options.length ? { at: c.loadedAt || null, pick: c.pick == null ? null : c.pick - 1, texto: c.text, estado: c.state, opciones: c.options.map(o => ({ k: o.n - 1, tono: o.tone, texto: o.text, original: o.original, editada: o.edited })) } : null,
-        contexto: noteOf(s), nota: memoOf(s), colab: sharedWith(s),
+        contexto: noteOf(s), nota: memoOf(s), colab: sharedWith(s), video: videoFila(videoDe(s, S)),   // a reel's video, to look at (D-601)
         // its web (D-355): what changed since the last send (the Mac's mark of changes) and when it was sent; null if never
         web: (() => { const r = envDe(s); return r ? { enviada: r.at, cambios: cambiosWeb(s) } : null; })()
       };
@@ -11576,7 +11622,7 @@ ${TK_FUENTES}
       }
       const avisos = ((await idbAll('avisos')) || []).filter(r => r && typeof r.id === 'string');   // D-471: the avisos, never per client
       // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":32,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+      const parts = ['{"format":"mesa-feed","v":33,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v33: a reel's video reference (D-599); v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
         + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"avisos":' + JSON.stringify(avisos) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
@@ -11655,7 +11701,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32].includes(d.v)) return +d.v > 32 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33].includes(d.v)) return +d.v > 33 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -12874,6 +12920,8 @@ ${TK_FUENTES}
     NUBE, nubeAlmacen, pausaNube, versionNueva, limpiezasOk, esRefNube, pendienteRec, hueco, supa, proyectoWeb, fotoLlego, pastLlego, refsCon,
     apuntarUrl,   // a photo's blob: URL with whose it is, for the safety net (D-369)
     PUB_AVISO,    // what a Publicada says when its photo, frame or format would change (D-339, D-370)
+    // a reel's video (D-599 to D-603): its rules, for video.js and web.js (the core decides; they only call)
+    video: { TOPE: VIDEO_TOPE, TIPOS: VIDEO_TIPOS, RUTA: VIDEO_RUTA, ref: videoRef, fila: videoFila, mes: videoMes, vale: videoVale, de: videoDe, poner: setVideo, nombrados: videosNombrados, PUB: VIDEO_PUB },
     // the journal of changes (D-250): what changed since it was emptied, for the server (lot 3). leer() gives its entries
     // [{a, k, t, v}] (k null: the whole store again); quitar(entries) takes out those whose token didn't change since they were
     // read; vaciar() empties it; sinDiario is tx without the journal, only for what comes down from the server

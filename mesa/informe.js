@@ -7,7 +7,7 @@
 (function informeBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.4';   // 1.4: «Por qué» and the month's payment in the month bar, with their globo (D-577 to D-579). 1.3: the fourth figure, the followers with their rise in people, when the month has them (D-430). 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
+  const VERSION = '1.5';   // 1.5: in the globo, the amount of an invoice of several months in grey in the months that aren't its own (D-611). 1.4: «Por qué» and the month's payment in the month bar, with their globo (D-577 to D-579). 1.3: the fourth figure, the followers with their rise in people, when the month has them (D-430). 1.2: the chart without the month in a post's name (D-415). 1.1: «Ver más en Zernio» right under the title of «Cómo fue» (D-294)
   const I = () => M._in, D = () => M._in.mes;
   if (M.informeUI && M.informeUI._off) { try { M.informeUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -294,7 +294,7 @@
         if (!l.length) { filas.push(`<span class="ifg-m${cl}${gr}">${esc(mesCorto(mm))}</span><span class="ifg-e${cl}${gr}">Sin factura</span><span class="ifg-i${gr}"></span>`); continue; }
         l.forEach((f, i) => {   // «Cobrada · 3 sep», «Pendiente · vence el 16 nov», «Retrasada 8 días · venció el 4 nov»; red only when late
           const g = i ? '' : gr;
-          filas.push(`<span class="ifg-m${cl}${g}">${i ? '' : esc(mesCorto(mm))}</span><span class="ifg-e${f.cls === 'tarde' ? ' ifg-tarde' : ''}${cl}${g}">${esc(f.t + (f.f ? ' · ' + f.f : ''))}</span><span class="ifg-i${g}">${esc(f.imp || '')}</span>${f.que ? `<span class="ifg-q">${esc(f.que)}</span>` : ''}`);
+          filas.push(`<span class="ifg-m${cl}${g}">${i ? '' : esc(mesCorto(mm))}</span><span class="ifg-e${f.cls === 'tarde' ? ' ifg-tarde' : ''}${cl}${g}">${esc(f.t + (f.f ? ' · ' + f.f : ''))}</span><span class="ifg-i${f.otro ? ' ifg-otro' : ''}${g}">${esc(f.imp || '')}</span>${f.que ? `<span class="ifg-q">${esc(f.que)}</span>` : ''}`);
         });
       }
       partes.push(`<section><h3>Pagos</h3><div class="ifg-pg">${filas.join('')}</div></section>`);
@@ -468,6 +468,7 @@
 #mesa .ifg-m{grid-column:1;color:var(--mute)}
 #mesa .ifg-e{grid-column:2;color:var(--ink-2);min-width:0}
 #mesa .ifg-i{grid-column:3;color:var(--ink-2);text-align:right;white-space:nowrap}
+#mesa .ifg-i.ifg-otro{color:var(--mute)}
 #mesa .ifg-pg .ifg-g{margin-top:8px}
 #mesa .ifg-q{grid-column:2 / 4;margin:-4px 0 2px;color:var(--mute);font-size:13px;text-wrap:pretty}
 #mesa .ifg-e.ifg-tarde{color:var(--red)}

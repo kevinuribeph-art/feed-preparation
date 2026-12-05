@@ -39315,11 +39315,11 @@
   const geDentro = el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= W.innerWidth && r.bottom <= W.innerHeight; };
 
   prueba('GE1', 'La ventana del día crea (D-584): en el calendario del tablero, un clic en lo vacío de un día, también de uno vacío, abre su ventana con el campo «Nueva tarea» abajo y, en una línea, «Sesión», «Reunión» e «Historia»; Intro crea la tarea con ese día y el cliente, la ventana sigue y el campo se vacía; cada botón abre su creación con ese día; con cosas, el foco en la primera y Tab pasa por el campo y los botones; un día pasado también; el clic que acaba un arrastre no la abre; en la «Vista cliente», nada', async () => {
-    await tablero([pub(1, 'Foto', 10)]); await sinTareas();
+    paginaCerrada(); await tablero([pub(1, 'Foto', 10)]); await sinTareas();
     const dia = d => q(`.side > .cal .cday[data-day="${d}"]`);
     try {
       await hasta(() => M.sesiones && M.sesiones._test && M.calendario && M.diaVentana && M.personal && M.hs, 8000, 'sesiones.js y la ventana del día');
-      await hasta(() => dia('2026-11-14'), 4000, 'el calendario');
+      await hasta(() => dia('2026-11-14'), 4000, 'el calendario'); await espera(450);   // un arrastre de la prueba anterior: el clic de sus 400 ms no abre nada (D-373)
       // un día vacío: su ventana, sin lista, con el campo y los botones, dentro de la pantalla
       const w = await geAbre(dia('2026-11-14'), 'un día vacío no abre su ventana');
       igual(w.querySelector('.dv-cab h3').textContent, 'Sábado 14 de noviembre', 'su título');
@@ -39418,6 +39418,8 @@
       igual(geBtns(), ['Sesión', 'Reunión'], 'los botones de Tareas');
       await geEscribe('Tarea de la semana GE3');
       const t = await geTarea('Tarea de la semana GE3'); igual([t.fecha, t.cliente || null], ['2026-11-05', null], 'la tarea de Semana');
+      await hasta(() => (q('.pp-sd[data-day="2026-11-05"]') || {}).textContent.includes('Tarea de la semana GE3'), 2000, 'la tarea no sale en su día de Semana');   // la página se dibuja con ella (ratón, lote 5)
+      await hasta(() => qa('.dv .dv-f').some(f => f.textContent.includes('Tarea de la semana GE3')), 2000, 'la tarea no sale en la lista de la ventana de Semana');
       geBtn('Reunión').click(); const d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', '2026-11-05'], '«Reunión» de Semana sin su día'); M._in.closeDetail(); await espera(80);
       // Mes, con el filtro de un cliente
       await M.personal.tarea({ txt: 'Para el filtro GE3', fecha: '2026-11-27', cliente: CLIENTE });
@@ -39425,6 +39427,7 @@
       await geAbre(await hasta(() => q('.pp-md[data-day="2026-11-12"]'), 2000, 'el día 12 en Mes'), 'Mes no abre la ventana de un día vacío');
       await geEscribe('Tarea del mes GE3');
       const t2 = await geTarea('Tarea del mes GE3'); igual([t2.fecha, t2.cliente], ['2026-11-12', CLIENTE], 'la tarea de Mes con el filtro');
+      await hasta(() => qa('.dv .dv-f').some(f => f.textContent.includes('Tarea del mes GE3')), 2000, 'la tarea no sale en la lista de la ventana de Mes');
       geBtn('Sesión').click(); const ds = await geSesDlg(); igual(ds.querySelector('#pp-ns-fecha').value, '2026-11-12', '«Sesión» de Mes sin su día'); ok(ds.querySelector(`.pp-ns-cli [data-c="${CLIENTE}"]`), '«Sesión» de Mes sin el cliente del filtro');
       M._in.closeDetail(); await espera(80); await M.personal.set({ tcli: null, vista: 'lista' });
       // la campaña
@@ -39491,7 +39494,7 @@
   });
 
   prueba('GE5', 'Las tareas de un cliente en sus calendarios (D-586): en el del tablero, el de «Solo contenido» y el de un esporádico, cada tarea suya con fecha y sin hacer, con el chip de Mes de Tareas (ni notas, ni hechas, ni las de otro, ni las sin cliente); un clic la abre; se arrastra a otro día con su hora y ⌘Z la devuelve en un paso; sale en la ventana del día y su clic derecho da «Abrir» y «Eliminar tarea»; nada en la «Vista cliente»', async () => {
-    await tablero([pub(1, 'Foto', 10)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
+    paginaCerrada(); await tablero([pub(1, 'Foto', 10)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
     const chip = (id, d) => q(`.side > .cal ${d ? `.cday[data-day="${d}"] ` : ''}.chip[data-tk="${id}"]`);
     try {
       await hasta(() => M.personal && M.calendario && M.diaVentana, 8000, 'personal.js y calendario.js');
@@ -39550,7 +39553,7 @@
     const barra = async txt => { const i = await hasta(() => q('[data-pp="nueva"]'), 3000, 'el campo'); i.focus(); i.value = '/'; i.setSelectionRange(1, 1); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); if (txt !== '/') { i.value = txt; i.setSelectionRange(txt.length, txt.length); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); } await espera(40); return i; };
     try {
       await paginaAbierta(); await hasta(() => M.escritura && M.sesiones && M.sesiones._test, 8000, 'escritura.js');
-      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
+      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('', ''); await espera(80);   // el campo sin fecha, la deje como la deje otra prueba
       let i = await barra('/'); igual(naMenu(), 'sesion*,reunion', 'el menú del campo');
       i = await barra('/reu'); igual(naMenu(), 'reunion*', '«/reu»');
       i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
@@ -39644,6 +39647,62 @@
       vaOn(); vaSinAviso(); cam.click(); await espera(150); ok(!q('.av-pop'), 'mirando, la campana abre su globo'); ok(vaAviso(), 'la campana, sin el aviso'); vaOff();
     } finally { vaOff(); if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', '').catch(() => {}); paginaCerrada(); await sinTareas(); }
   });
+  prueba('GE9', 'Lo que vio la revisión del lote 5 (D-584, D-588): la tarea creada en la ventana del día del tablero entra en su ⌘Z; al volver de lo abierto a una lista que se vació, el foco va al campo; un aviso elegido se va si su fecha pasa y no se guarda; un segundo Intro en el campo no crea otra; el clic derecho en lo que hay en un día de la campaña no da el menú del día', async () => {
+    paginaCerrada(); await tablero([pub(1, 'Foto', 10)]); await sinTareas(); await M._test.avBorrarTodo(); relojEn('2026-11-19T10:00:00+01:00');
+    const cam = () => q('.pp-nueva [data-pp="naviso"]'), campo = () => q('[data-pp="nueva"]');
+    const intro = (txt, veces = 1) => { const i = campo(); i.focus(); i.value = txt; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); for (let k = 0; k < veces; k++) i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); };
+    try {
+      await hasta(() => M.personal && M.diaVentana && M.avisosUI, 8000, 'personal.js, calendario.js y avisos.js');
+      // 1 · el ⌘Z del tablero alcanza la tarea de su ventana (D-373)
+      await geAbre(q('.side > .cal .cday[data-day="2026-11-20"]'));
+      await geEscribe('Tarea del tablero GE9');
+      const t = await geTarea('Tarea del tablero GE9');
+      M.diaVentana.cerrar(); await espera(120); W.document.activeElement && W.document.activeElement.blur && W.document.activeElement.blur();
+      tecla('z', { meta: true }); await hasta(async () => !(await caRec(t.id)), 3000, '⌘Z del tablero no deshace la tarea creada en su ventana');
+      // 2 · de lo abierto (la tarea, que se marca hecha) a una lista vacía: el foco, en el campo
+      const t2 = await M.personal.tarea({ txt: 'Sola GE9', fecha: '2026-11-21', cliente: CLIENTE });
+      W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      const ch = await hasta(() => q(`.side > .cal .cday[data-day="2026-11-21"] .chip[data-tk="${t2.id}"]`), 3000, 'su chip');
+      await espera(450); await geAbre(q('.side > .cal .cday[data-day="2026-11-21"]'));
+      qa('.dv .dv-f')[0].click(); await hasta(() => ppCard() && q('.dv.tras'), 3000, 'la fila no abre la tarea');
+      await espera(250);   // la tarea, a la vista
+      await M.personal.hecha(t2.id, true); await hasta(() => !q(`.side > .cal .chip[data-tk="${t2.id}"]`), 3000, 'hecha, su chip sigue');   // hecha en su tarjeta: su día se queda vacío
+      dvTecla('Escape');
+      await hasta(() => geVentana() && !q('.dv.tras'), 3000, 'la lista no vuelve');
+      ok(W.document.activeElement && W.document.activeElement.classList.contains('dv-in'), 'el foco no va al campo: ' + (W.document.activeElement && W.document.activeElement.className));
+      M.diaVentana.cerrar(); await espera(80);
+      for (const x of qa('.toast')) x.remove();
+      // 3 · un aviso elegido y una fecha que pasa
+      await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
+      await geNueva('2026-11-25', ''); await espera(60);
+      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
+      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      await hasta(() => cam() && cam().querySelector('.av-v').textContent === '1 día antes', 2000, 'lo elegido');
+      const fi = q('.pp-nueva .pp-nfecha'); fi.value = '2026-11-10'; fi.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
+      ok(!cam(), 'con una fecha pasada, la campana sigue');
+      fi.value = '2026-11-25'; fi.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
+      ok(cam() && cam().classList.contains('av-de-tipo'), 'lo elegido sigue tras una fecha pasada');
+      intro('Tras la fecha pasada GE9'); const t3 = await geTarea('Tras la fecha pasada GE9'); await espera(150);
+      igual(M.avisos.propio('tar|' + t3.id), null, 'se guardó el aviso elegido con la fecha pasada');
+      // 4 · dos Intro seguidos: una tarea
+      await geNueva('2026-11-26', ''); await espera(60);
+      intro('Doble Intro GE9', 2); await geTarea('Doble Intro GE9'); await espera(300);
+      igual((await geTareas()).filter(x => x.txt === 'Doble Intro GE9').length, 1, 'dos Intro crean dos tareas');
+      await geNueva('', ''); paginaCerrada();
+      // 5 · la campaña: el clic derecho en una sesión de un día no da el menú del día
+      await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); const ep = await cnAbre(id);
+      await geAbre(await hasta(() => ep.querySelector('[data-ap="calendario"] .cmp-dd[data-day="2027-01-21"]'), 3000, 'el día 21'));
+      geBtn('Sesión').click(); const dc = await geSesDlg();
+      dc.querySelector('#pp-ns-nom').value = 'Sesión de la campaña GE9'; dc.querySelector('form.pp-ns').requestSubmit();
+      const cb = await hasta(() => { const e = M.personal._p.page && M.personal._p.page.querySelector('[data-ap="calendario"] .cmp-dd[data-day="2027-01-21"] .cmp-cb'); return e; }, 4000, 'la sesión en su día de la campaña');
+      a43Ctx(cb); await espera(80);
+      ok(!(a43Items() || []).includes('Nueva sesión'), 'el clic derecho en la sesión da el menú del día: ' + json(a43Items()));
+      if (a43Menu()) W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); if (M.avisosUI) M.avisosUI.cerrar(); try { await geNueva('', ''); } catch (e) { /* */ } await cnFin(); await M._test.avBorrarTodo(); }
+  });
+
   // ---- /mesa-70 · lote 5 ----
 
 

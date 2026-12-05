@@ -576,7 +576,7 @@
     const pend = N.fotos.length ? `<span class="pp-tfo pp-npend"><img src="${fotosURL(N.fotos[0])}" alt="">${N.fotos.length > 1 ? `<b>${N.fotos.length}</b>` : ''}</span>` : '';
     const nfecha = `<span class="pp-ncampo${N.fecha ? '' : ' vacio'}" data-k="fecha"><input type="date" class="pp-nfecha" data-sin-fecha data-con-hora${N.hora ? ` data-hora="${esc(N.hora)}"` : ''} value="${esc(N.fecha)}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${N.fecha && N.hora ? '· ' + esc(N.hora) : ''}</span></span>`;   // its hour beside it (D-384)
     const ncli = cli ? '' : `<span class="pp-ncampo${N.cliente ? '' : ' vacio'}" data-k="cliente"><select class="pp-ncli" aria-label="Cliente de la tarea">${opcionesCli(N.cliente, R.filas.map(f => f.c))}</select></span>`;
-    const nueva = `<div class="pp-nueva" data-tid="nueva"><input type="text" class="pp-nin" data-pp="nueva" placeholder="${cli ? 'Nueva tarea para ' + esc(cli.name) : 'Nueva tarea'}" aria-label="Nueva tarea" autocomplete="off">${pend}${nfecha}<span class="pp-nav">${campanaNueva()}</span>${ncli}`
+    const nueva = `<div class="pp-nueva" data-tid="nueva"><input type="text" class="pp-nin" data-pp="nueva" placeholder="${cli ? 'Nueva tarea para ' + esc(cli.name) : 'Nueva tarea'}" aria-label="Nueva tarea" autocomplete="off">${pend}${nfecha}<span class="pp-navw">${campanaNueva()}</span>${ncli}`
       + `<button type="button" class="ibtn pp-ib" data-pp="nota-campo" title="Guardar como nota${cli ? ' de ' + esc(cli.name) : ''}" aria-label="Guardar como nota">${ICO.nota}</button>`
       + `<button type="button" class="ibtn pp-ib${N.fecha ? ' puesta' : ''}" data-pp="nfecha" title="Fecha" aria-label="Fecha">${ICO.fecha}</button>`
       + (cli ? '' : `<button type="button" class="ibtn pp-ib${N.cliente ? ' puesta' : ''}" data-pp="ncli" title="Cliente" aria-label="Cliente">${ICO.cliente}</button>`) + `</div>`;
@@ -1082,7 +1082,7 @@
     if (o.fecha && /^\d{4}-\d{2}-\d{2}$/.test(o.fecha) && tipo === 'tarea') { r.fecha = o.fecha; if (/^\d{2}:\d{2}$/.test(o.hora || '')) r.hora = o.hora; }   // its hour, only with a date (D-384)
     if (o.cliente && cliDe(o.cliente)) r.cliente = o.cliente;
     if (Array.isArray(o.fotos) && o.fotos.length && tipo === 'tarea') r.fotos = o.fotos.slice();
-    return (await hacer([{ id: r.id, despues: r }])) ? r : null;
+    return (await hacer([{ id: r.id, despues: r }], undefined, o.cli)) ? r : null;   // cli: made from a board's day, its ⌘Z reaches it (D-373, review of lot 5)
   }
   // A task closes with its subtasks (D-380), in the one place every change of a task goes through (its checkbox, the card, the
   // iPhone's operation, MESA.personal): when a change of its subtasks leaves them all done, the task is done; a pending one again
@@ -1674,8 +1674,8 @@
   }
   function camposNueva() {                     // what is chosen stays in the field, its icon goes; nothing chosen, the icon again
     const N = st.nueva;
-    if (!N.fecha) delete N.aviso;              // its bell goes with its day (D-588)
-    const nav = page.querySelector('.pp-nueva .pp-nav'), nh = campanaNueva(); if (nav && nav.innerHTML !== nh) nav.innerHTML = nh;
+    if (!N.fecha || (M.avisos && M.avisos.paso && M.avisos.paso(N.hora ? I().madridISO(N.fecha, N.hora) : N.fecha))) delete N.aviso;   // its bell goes with its day, also a day gone past: never kept unseen (D-588, review of lot 5)
+    const nav = page.querySelector('.pp-nueva .pp-navw'), nh = campanaNueva(); if (nav && nav.innerHTML !== nh) nav.innerHTML = nh;
     for (const [k, v, b] of [['fecha', N.fecha, 'nfecha'], ['cliente', N.cliente, 'ncli']]) {
       const w = page.querySelector(`.pp-ncampo[data-k="${k}"]`), i = page.querySelector(`[data-pp="${b}"]`);
       if (w) w.classList.toggle('vacio', !v); if (i) i.classList.toggle('puesta', !!v);
@@ -1690,7 +1690,12 @@
     const tgt = g ? (g.querySelector('input') || g) : nat;
     if (tgt) { tgt.focus(); tgt.click(); }
   }
+  let creandoCampo = false;                    // a second Enter while the first is being saved: nothing (review of lot 5)
   async function crearDesdeCampo(comoNota) {
+    if (creandoCampo) return; creandoCampo = true;
+    try { await crearDesdeCampo0(comoNota); } finally { creandoCampo = false; }
+  }
+  async function crearDesdeCampo0(comoNota) {
     const inp = page.querySelector('[data-pp="nueva"]'), txt = inp ? inp.value.trim() : '', N = st.nueva;
     const cliente = st.tcli || N.cliente || '';
     if (comoNota) {
@@ -1703,7 +1708,7 @@
     }
     if (!txt) return;
     const r = await nuevaTarea({ txt, fecha: N.fecha, hora: N.hora, cliente, fotos: N.fotos }); if (!r) return;
-    if (Array.isArray(N.aviso) && r.fecha && M.avisos && M.avisos.cosa) {   // its own aviso, once the task is made (D-588)
+    if (Array.isArray(N.aviso) && r.fecha && M.avisos && M.avisos.cosa && !(M.avisos.paso && M.avisos.paso(r.hora ? I().madridISO(r.fecha, r.hora) : r.fecha))) {   // a day gone past meanwhile: its aviso can't arrive   // its own aviso, once the task is made (D-588)
       const a = await M.avisos.cosa('tar|' + r.id, N.aviso).catch(() => null);
       if (!a || !a.ok) I().toast('La tarea se ha creado, pero su aviso no se pudo guardar.', { error: true });
     }
@@ -2145,7 +2150,7 @@
     nuevaSesion: async (o = {}) => { if (!EXT.sesion || !EXT.sesion.nueva) return false; if (!st.on) await cargarTK(); EXT.sesion.nueva({ desde: o.cliente ? { cliente: o.cliente } : null, fecha: o.fecha, hora: o.hora, clase: o.clase, campana: o.campana }); return true; },   // clase: 'reunion' (D-291); campana: of a campaign (D-392, D-584)
     nuevaTarea: async (o = {}) => { if (!st.on) await cargarTK(); return !!borrador({ cliente: o.cliente, fecha: o.fecha, de: o.de }); },
     // a day's window (calendario.js, D-584): a task with a title, that day and that client, made at once; the record or null
-    crearTarea: async (o = {}) => { if (!st.on) await cargarTK(); return nuevaTarea({ txt: o.txt, fecha: o.fecha, hora: o.hora, cliente: o.cliente }); },
+    crearTarea: async (o = {}) => { if (!st.on) await cargarTK(); const r = await nuevaTarea({ txt: o.txt, fecha: o.fecha, hora: o.hora, cliente: o.cliente, cli: o.cli }); if (r && st.on && page) { if (ocupada()) pendiente = true; else pintar(); } return r; },   // the page open (Semana, Mes): drawn with it, and the window's list with it (ratón, lot 5)
     // «Nuevo cliente · Esporádico» of the symbol's menu (D-289): made as always (D-207), then the page on «Esporádicos»
     nuevoEsporadico: async nombre => {
       const n = String(nombre || '').trim().slice(0, 60); if (!n) return { error: 'Escribe el nombre del cliente.' };
@@ -2350,7 +2355,7 @@
 #mesa .pp-ib{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center}#mesa .pp-ib svg{width:15px;height:15px}
 #mesa .pp-ib.puesta{display:none}
 #mesa .pp-ncampo{flex:none;display:inline-flex;align-items:center}#mesa .pp-ncampo.vacio{display:none}
-#mesa .pp-nav{flex:none;display:inline-flex;align-items:center}#mesa .pp-nav:empty{display:none}#mesa .pp-nueva .av-fila.pp-navb{min-height:26px;height:26px;margin:0 2px;padding:0 9px 0 7px;border-radius:var(--r-pill);background:var(--bg-2);font-size:12.5px;max-width:200px}#mesa .pp-nueva .av-fila.pp-navb:hover{background:var(--bg-3)}   /* its bell, a pill as its date (D-588) */
+#mesa .pp-navw{flex:none;display:inline-flex;align-items:center;min-width:0}#mesa .pp-navw:empty{display:none}#mesa .pp-nueva .av-fila.pp-navb{min-height:26px;height:26px;margin:0 2px;padding:0 9px 0 7px;border:1px solid transparent;border-radius:var(--r-pill);background:var(--bg-2);font-size:12.5px;max-width:160px}#mesa .pp-nueva .av-fila.pp-navb:hover{background:var(--bg-2);border-color:var(--line-strong)}   /* its bell, a pill as its date (D-588) */
 #mesa .pp-ncampo{margin:0 2px}#mesa .pp-ncampo :is(.mx-sel,.mx-f){min-height:26px;height:26px;border-color:transparent;background:var(--bg-2);border-radius:var(--r-pill)}
 #mesa .pp-ncampo :is(.mx-sel,.mx-f):hover{border-color:var(--line-strong)}
 #mesa .pp .pp-nin:focus-visible{outline:0}

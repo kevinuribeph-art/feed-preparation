@@ -131,7 +131,7 @@
   // a client's task in its calendars (D-586): the chip of Mes in Tareas, on its day; today's and the gone ones marked as there (D-300)
   function tkHTML(X, x, today) {
     const m = x.fecha < today ? ' venc' : x.fecha === today ? ' hoy' : '';
-    return `<button type="button" class="chip ty-tk${m}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${x.hora ? ' · ' + x.hora : ''}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl"><span class="cn">${esc(x.txt)}</span></span>${x.hora ? `<span class="ct">${esc(x.hora)}</span>` : ''}</button>`;
+    return `<button type="button" class="chip ty-tk${m}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${x.hora ? ' · ' + x.hora : ''}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${CIRC}<span class="cn">${esc(x.txt)}</span></span>${x.hora ? `<span class="ct">${esc(x.hora)}</span>` : ''}</button>`;
   }
   function sesHTML(X, x, d) {
     const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = x.fecha === d ? x.hora : '';
@@ -141,6 +141,7 @@
   }
 
   // a campaign's hito (D-392): in the sessions' blue with a flag, each day it lasts; a click opens its campaign; never dragged
+  const CIRC = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33"><circle vector-effect="non-scaling-stroke" cx="12" cy="12" r="9"/></svg>';   // Lucide «circle»: a task, as its checkbox in Tareas (review of lot 5)
   const BANDERA = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg>';
   const hitoHTML = x => `<button type="button" class="chip ty-ses ty-hito" data-hito="${esc(x.c.id)}" data-hid="${esc(x.h.id)}" title="${esc(`Hito · ${x.h.nombre} · ${x.c.nombre}`)}"><span class="cl">${BANDERA}<span class="cn">${esc(x.h.nombre)}</span></span></button>`;
   // the hitos of a client's campaigns between two days: {day: [{h: {x, t}}]} into sd (only for Kevin: the client sees its campaign with lot 4d)
@@ -199,6 +200,7 @@
     const S = X.S, cc = !S && X.contCli ? X.contCli() : null;
     if (cc) { renderCont(X, root, sec, cc); return; }   // the page of a client of «Solo contenido», without a board (D-312)
     if (!S) { sec.hidden = true; return; }
+    if (root.classList.contains('pp-on') && !sec.closest('.pp')) return;   // the board's, under the personal page: drawn when the page closes (it draws the board), not while hidden (a task marked there, D-586; AV2)
     const client = root.classList.contains('client'), sp = span(X);
     // the active month (feed continuo, pieza 3a): its month, not today's, when it changes; ‹ › still move only the calendar
     const act = X.mesActivo && X.mesActivo.lee ? X.mesActivo.lee() : null;
@@ -803,9 +805,9 @@
 #mesa .chip.ty-foto{--cb:var(--ty-foto);--ci:var(--ty-foto-ink)}
 #mesa .chip.ty-carr{--cb:var(--ty-carr);--ci:var(--ty-carr-ink)}
 #mesa .chip.ty-trial{--cb:var(--ty-trial);--ci:var(--ty-trial-ink)}
-#mesa .chip.ty-tk{--cb:var(--panel-2);--ci:var(--ink);box-shadow:var(--shadow-xs)}#mesa .chip.ty-tk .cl{flex:1 1 4.5em}#mesa .chip.ty-tk .ct{margin-left:auto}#mesa .chip.ty-tk.hoy{--cb:var(--chg-soft)}#mesa .chip.ty-tk.venc{--cb:var(--red-soft);--ci:var(--red)}   /* a client's task: the chip of Mes in Tareas, its marks (D-300, D-586) */
+#mesa .chip.ty-tk{--cb:var(--panel-2);--ci:var(--ink);box-shadow:var(--shadow-xs)}#mesa .chip.ty-tk .cl{flex:1 1 4.5em}#mesa .chip.ty-tk .ct{margin-left:auto}#mesa .chip.ty-tk.hoy{--cb:var(--chg-soft)}#mesa .chip.ty-tk.venc{--cb:var(--red-soft);--ci:var(--red)}#mesa .chip.ty-tk.venc .ct{opacity:1}   /* a client's task: the chip of Mes in Tareas, its marks (D-300, D-586) */
 #mesa .chip.ty-ses{--cb:var(--ty-ses);--ci:var(--ty-ses-ink)}#mesa .chip.ty-ses .cl{flex:1 1 4.5em}#mesa .chip.ty-ses .ct{margin-left:auto}   /* one line, its name left and its time right, as a post; in a narrow column its time goes under, before the name is cut to a few letters (D-373) */
-#mesa .side>.cal .chip[data-ses]:hover,#mesa .side>.cal .chip[data-ent]:hover{box-shadow:0 0 0 2px var(--ink)}
+#mesa .side>.cal .chip[data-ses]:hover,#mesa .side>.cal .chip[data-ent]:hover,#mesa .side>.cal .chip[data-tk]:hover{box-shadow:0 0 0 2px var(--ink)}
 #mesa .chip.ty-ent{--cb:var(--acc-soft);--ci:var(--acc-ink)}#mesa .chip.ty-ent.entregada{--cb:var(--ok-soft);--ci:var(--ok)}#mesa .chip.ty-ent.pasada{--cb:var(--red-soft);--ci:var(--red)}
 #mesa .chip .cent{flex:none;width:11px;height:11px;margin-right:3px}
 #mesa .side>.cal.cont .calhead .ctit{font-size:17px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}#mesa .chip.sigue-i{border-top-left-radius:0;border-bottom-left-radius:0}#mesa .chip.sigue-d{border-top-right-radius:0;border-bottom-right-radius:0}#mesa .chip .cses{flex:none;width:11px;height:11px}
@@ -841,13 +843,13 @@
 #mesa .dv-f .pp-fi,#mesa .dv-f .pp-mt{box-shadow:none;white-space:normal}
 #mesa .dv-n[hidden],#mesa .dv-l[hidden]{display:none}
 #mesa .dv.crea .dv-l{padding-bottom:4px}
-#mesa .dv-cr{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--line2)}
+#mesa .dv-cr{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 9px 10px;border-top:1px solid var(--line2)}
 #mesa .dv-l[hidden]+.dv-cr{border-top:0;padding-top:0}
-#mesa .dv-in{box-sizing:border-box;width:100%;height:34px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
-#mesa .dv-in::placeholder{color:var(--faint)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
-#mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 -4px}
+#mesa .dv-in{box-sizing:border-box;width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
+#mesa .dv-in::placeholder{color:var(--mute)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus,#mesa .dv-in:focus-visible{border-color:var(--pp-escr,var(--ink));box-shadow:none;outline:0}   /* as the field of Tareas: its thin line while written (D-213) */
+#mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px;margin:0 -5px}
 #mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
-#mesa .dv-b svg{width:15px;height:15px;flex:none}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#mesa .dv-b svg{width:15px;height:15px;flex:none;stroke-width:var(--i-trazo,1.33)}#mesa .dv-b svg path{vector-effect:non-scaling-stroke}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 #mesa .dv-b:disabled{color:var(--faint);cursor:default;background:none}
 @media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
 #mesa .ctot{grid-column:1/-1;padding:4px 6px 0;text-align:right;font-size:11px;color:var(--mute)}#mesa .ctot b{margin-left:4px;font-weight:600;color:var(--ink)}   /* the month's total, its own row (D-229) */
@@ -960,7 +962,7 @@
   function dvCrearHTML(o) {
     DV.cr = crearDe(o.crear, o.dia);
     return `<div class="dv-cr"><input class="dv-in" type="text" placeholder="Nueva tarea" aria-label="Nueva tarea para este día" autocomplete="off" enterkeyhint="done">`
-      + `<div class="dv-bs">${DV.cr.map((x, i) => `<button type="button" class="dv-b" data-dvc="${i}"${x.off ? ' disabled' : ''}>${MAS}<span>${esc(x.t)}</span></button>`).join('')}</div></div>`;
+      + `<div class="dv-bs" role="group" aria-label="Crear en este día">${DV.cr.map((x, i) => `<button type="button" class="dv-b" data-dvc="${i}" aria-label="${esc(x.m || x.t)}"${x.off ? ' disabled' : ''}>${MAS}<span>${esc(x.t)}</span></button>`).join('')}</div></div>`;
   }
   // Enter in its field: the task with that day and that client; the window stays, its field empty. Where that calendar doesn't draw
   // tasks (a campaign's, a day off the board), a line says where it went, as the iPhone's (D-582)
@@ -968,7 +970,7 @@
     const o = DV.o, w = DV.el, i = w && w.querySelector('.dv-in'), txt = i ? i.value.trim() : '', P = M.personal;
     if (!o || !o.crear || !txt || !P || !P.crearTarea || DV.creando) return;
     DV.creando = true; let r = null;
-    try { r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '' }); } finally { DV.creando = false; }
+    try { const X = I(), cli = o.crear.donde === 'tablero' || o.crear.donde === 'cont' ? (X && X.S ? X.S.client : X && X.contCli ? X.contCli() : null) : null; r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '', cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373, review of lot 5)
     if (!r) return;
     if (i.isConnected && i.value.trim() === txt) i.value = '';
     if (o.crear.ve === false) { const X = I(); if (X && X.toast) X.toast(`Guardado en Tareas, para el ${DIAS_C[new Date(o.dia + 'T12:00:00Z').getUTCDay()]} ${+o.dia.slice(8)}.`); }
@@ -1005,7 +1007,7 @@
     if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) w.remove(); else { w.classList.remove('on'); setTimeout(() => w.remove(), 200); }
     if (antes && antes.isConnected) { try { antes.focus({ preventScroll: true }); } catch (e) { /* */ } }
   }
-  function dvVolver() { clearInterval(DV.vigia); DV.vigia = 0; if (!DV.el) return; DV.tras = false; DV.el.classList.remove('tras'); dvPintar(); if (DV.el) dvFoco(DV.ult || 0); }   // back from what it opened: the list as it is now
+  function dvVolver() { clearInterval(DV.vigia); DV.vigia = 0; if (!DV.el) return; DV.tras = false; DV.el.classList.remove('tras'); dvPintar(); if (!DV.el) return; if (DV.el.querySelector('.dv-f')) dvFoco(DV.ult || 0); else { const i = DV.el.querySelector('.dv-in'); if (i) i.focus({ preventScroll: true }); } }   // its list emptied: into its field (review of lot 5)   // back from what it opened: the list as it is now
   // what it opened is watched (its own Esc may stop the key before it gets here): once it closes, a click outside it closes
   // everything and anything else (Esc, its «Cerrar») brings the list back; something that opens in its place (a delivery in its
   // column) leaves nothing on top: the window goes
@@ -1067,7 +1069,7 @@
       { k: 'sesion', t: 'Sesión', m: 'Nueva sesión', off: !ses, hacer: () => P.nuevaSesion({ fecha: d, cliente: c.cliente, campana: c.campana }) },
       { k: 'reunion', t: 'Reunión', m: 'Nueva reunión', off: !ses, hacer: () => P.nuevaSesion({ fecha: d, cliente: c.cliente, clase: 'reunion', campana: c.campana }) }];   // D-291
     if (c.historia && M.hs && M.hs.anadir) l.push({ k: 'historia', t: 'Historia', m: 'Nueva historia', hacer: () => nuevaHistoria(d) });
-    if (c.donde === 'cont') l.push({ k: 'entrega', t: 'Entrega', m: 'Nueva entrega', off: !(M.entregasUI && M.entregasUI.nueva), hacer: () => M.entregasUI.nueva(d) });
+    if (c.donde === 'cont' && c.entrega) l.push({ k: 'entrega', t: 'Entrega', m: 'Nueva entrega', off: !(M.entregasUI && M.entregasUI.nueva), hacer: () => M.entregasUI.nueva(d) });
     if (c.donde === 'campana') l.push({ k: 'entregable', t: 'Entregable', m: 'Nuevo entregable', off: !(M.campanasUI && M.campanasUI.nuevoEntregable), hacer: () => M.campanasUI.nuevoEntregable(c.campana, d) });
     return l;
   }
@@ -1083,7 +1085,7 @@
   function diaCrear(X, sec, d) {
     const esp = espSec(sec), cc = !X.S && X.contCli ? X.contCli() : null, cli = esp ? sec.dataset.cli : X.S ? X.S.client : cc; if (!cli) return null;
     const cont = !esp && !!(cc || (X.S && X.esContenido && X.esContenido(X.S.client))), sp = !esp && X.S ? span(X) : null, en = !!(sp && d >= sp.lo && d <= sp.hi);
-    return { cliente: cli, donde: esp ? 'esp' : cont ? 'cont' : 'tablero', historia: en && !cont, ve: esp || cont || en };
+    return { cliente: cli, donde: esp ? 'esp' : cont ? 'cont' : 'tablero', historia: en && !cont, entrega: !!cc, ve: esp || cont || en };   // a delivery only on its own page (an old board of the client: no, review of lot 5)
   }
   // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
   function dvDeCday(cd) {

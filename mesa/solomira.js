@@ -14,6 +14,8 @@
 // con la nube, «Mirando…» abre el panel de la nube (su estado no se ve mientras dice que todo va bien); «Cancelar» de «no contesta», «ver».
 // 1.4 (Mesa 7.0, lote 1, D-572): «Ver» del aviso de la revisión, «ver»; fuera «revisar» (ya no hay botón).
 // 1.7 (Mesa 7.0, lote 6, D-590): el fin de una tarea en su tarjeta («– Fin», su fecha y su ×), «cambiar».
+// 1.8 (Mesa 7.0, lote 8, D-600, D-601): el vídeo de un reel: subirlo, cambiarlo y quitarlo, «cambiar»; verlo, cerrarlo y cancelar
+// una subida, «ver» (una subida no escribe en la Mesa: su referencia la pone la ventana con el turno).
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -69,6 +71,7 @@
     ['data-web', { ver: 'lista abrir repasar', cambiar: 'entrar salir enviar enviar-mes' }],
     ['data-cp', { ver: 'cancelar parar', cambiar: 'bajar' }],
     ['data-av-modo', { cambiar: '*' }], ['data-av-op', { cambiar: '*' }], ['data-av-pz', { cambiar: '*' }], ['data-av-listo', { cambiar: '*' }],
+    ['data-vd', { ver: 'ver cerrar cancelar', cambiar: 'subir cambiar quitar igual reintentar' }],   // el vídeo de un reel (D-600, D-601)
     ['data-nube', { ver: 'panel recargar entrar usar esperar forzar cancelar', cambiar: 'visto descartar encima descartar-todo encima-todo mio ajeno ajeno-si traer traer-si' }]   // «Visto» writes in the cloud's store and on the server: «cambiar» since lot 3 (D-555)
   ];
   var DESPUES = [
@@ -80,10 +83,11 @@
     ['[data-tema]', 'ver'],                                        // el tema, en el menú del símbolo
     // el feed, la bandeja y la ventana de una publicación
     ['.cappick, .pinToggle, input.zoomr', 'cambiar'],
+    ['.detail .vd-ver, .detail .vd-ver *', 'ver'],                 // el vídeo de un reel que se está viendo, con sus controles (D-601)
     ['.detail .stage', 'cambiar'],                                 // la foto grande: pulsarla reencuadra (y guarda al soltar)
     ['.detail .ptools .zoom', { clic: 'ver', doble: 'cambiar' }],  // «Zoom»: con doble clic, sin zoom y centrada (D-159)
     ['.detail label.dcl[for]', { clic: 'ver', doble: 'cambiar' }], // «Inicio de ciclo»: con doble clic, el día 1
-    ['input.picker, input.avin, input.xferin', 'cambiar'],         // «Añadir fotos», la foto de perfil, «Importar»
+    ['input.picker, input.avin, input.xferin, input.vdin', 'cambiar'],   // «Añadir fotos», la foto de perfil, «Importar», el vídeo de un reel
     ['.trayhead .ttam input', 'ver'],                              // la barra de tamaño
     ['.main .side > .csplit', 'ver'],                              // el separador de la columna
     ['.tray .cptab', 'ver'],

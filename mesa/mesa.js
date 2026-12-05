@@ -3050,6 +3050,14 @@
     }
     return out;
   }
+  // the open board's post, live (video.js reads it, never writes it): {key, client, s}
+  function videoAbierto(id) { const s = S && S.slots.find(x => x.id === id); return s ? { key: S.key, client: S.client, s } : null; }
+  // the server's record of the videos is kept in step (quitado, its month: video.js) only by the window with the turn and its
+  // boards up to date, as the invoices made by themselves (solasPuede): never from boards that may be old
+  function videoPuede() {
+    if (MOVIL || locked || NUBE.bajando || importEscribe || xferRun || lsGet('mesa-nube-traer') === '1') return false;
+    return NUBE.activa ? NUBE.modo === 'turno' && NUBE.alDia : lsGet('mesa-nube') !== '1';
+  }
   // ---------- people: tags and collaborators (D-130) ----------
   // Each client has one closed list of Instagram accounts, the same for both fields, loaded by Claude once each account is
   // checked (c.personas: [{usuario, colaborador}], usuario with no @ and in lower case; colaborador: a public Business or
@@ -6329,7 +6337,7 @@ ${TK_FUENTES}
     const fd = !!(n && (M.files[fid] || {}).design);   // a designed image: uploaded as rendered
     const live = fd && designed(s) && dState(s) !== 'chg' && s.photos.length === s.design.slides.length;   // a designed slide: reframed here on its photo, drawn live with its texts (B4)
     let left;
-    if (!n) left = '<div class="pempty">Sin foto todavía.<br>Arrastra aquí fotos desde tu ordenador o suelta una de la bandeja sobre la casilla.</div>';
+    if (!n) left = (reel && M.video ? M.video.caja(s) : '') + '<div class="pempty">Sin foto todavía.<br>Arrastra aquí fotos desde tu ordenador o suelta una de la bandeja sobre la casilla.</div>';
     else {
       const c = cropOf(fid, s);
       const segOff = pub ? ` aria-disabled="true" title="${esc(PUB_TIT)}"` : '';   // a Publicada: its format and its frame, off with why (D-370)
@@ -6352,7 +6360,7 @@ ${TK_FUENTES}
       const tr = S.tray.filter(f => M.files[f]);
       const pick = (car || reel) && pickOpen === id && !pub ? `<div class="cpick"><span class="muted">${tr.length ? 'Elige la nueva portada en la bandeja (la de ahora vuelve a la bandeja; el texto se queda):' : 'La bandeja está vacía: añade fotos con «Añadir fotos».'}</span>`
         + (tr.length ? `<div class="strip">${tr.map(f => `<button class="th" data-act="setcover" data-slot="${esc(id)}" data-f="${esc(f)}" title="${esc(M.files[f].name)}"><img ${tr.length > MINIS_DE_UNA ? `data-mini="${esc(f)}"` : `src="${M.files[f].thumbUrl}"`} alt=""></button>`).join('')}</div>` : '') + '</div>' : '';   // a long tray: thumbnails as they come into sight (B8)
-      left = `<div class="stagewrap"><div class="stage" data-slot="${esc(id)}" data-file="${esc(fid)}"${live ? ' data-live="1"' : ''}><img class="big" alt="" src="${(M.files[fid] || {}).thumbUrl || ''}">${live ? '<canvas class="dzv" hidden></canvas>' : ''}<div class="gguide" hidden><span>Así se ve en el perfil</span></div>${THIRDS}${nav}</div></div>
+      left = `<div class="stagewrap"><div class="stage" data-slot="${esc(id)}" data-file="${esc(fid)}"${live ? ' data-live="1"' : ''}><img class="big" alt="" src="${(M.files[fid] || {}).thumbUrl || ''}">${live ? '<canvas class="dzv" hidden></canvas>' : ''}<div class="gguide" hidden><span>Así se ve en el perfil</span></div>${THIRDS}${nav}${reel && M.video ? M.video.escena(s) : ''}</div></div>
         <div class="ptools">${tools}</div>
         ${strip}${acts}${pick}`;
     }
@@ -6373,7 +6381,7 @@ ${TK_FUENTES}
     const pinB = `<label class="pinsw pe-fijar${pinNo ? ' solonuevo' : ''}" title="${pinNo ? NUEVO_TXT : `Como en Instagram: arriba del todo, con la chincheta. Solo cambia cómo se ve el feed (no la fecha).`}"><input type="checkbox" class="pinToggle" role="switch" aria-label="Fijar en el perfil" data-slot="${esc(id)}"${isPinned(s) ? ' checked' : ''}${pinNo ? ' aria-disabled="true"' : ''}><span class="pe-f0" aria-hidden="true">Fijar</span><span class="pe-f1" aria-hidden="true">Fijada</span></label>`;
     d.innerHTML = `<div class="card post hascap" role="dialog" aria-label="${esc(s.name)}">
       <div class="pbody"><div class="phead"><div class="pe-top"><h3>${esc(s.name)}</h3>${pinB}</div><button class="x" data-act="close" title="Cerrar" aria-label="Cerrar">×</button>${edB ? `<div class="pe-fila pe-con"><div class="pe-in">${edB}<p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div></div>` : `<div class="pe-fila"><p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div>`}${avFilaPub(s)}${pnotHTML(s)}${linkLine(s)}</div>
-        <div class="pleft">${left}</div>
+        <div class="pleft">${left}${reel && M.video ? M.video.fila(s) : ''}</div>
         <div class="pright hascap">${dz}${peB}${M.web && M.web.detalle ? M.web.detalle(s) : ''}<label class="nlab" for="nota-${esc(id)}">Contexto <span>· para el caption</span></label>
           <textarea class="note" id="nota-${esc(id)}" data-slot="${esc(id)}" placeholder="Qué se ve, qué contar, tono…">${esc(s.note || '')}</textarea>
           <label class="nlab mlab" for="memo-${esc(id)}">Nota <span>· solo para ti, no se sube</span></label>
@@ -6381,6 +6389,7 @@ ${TK_FUENTES}
           ${capsHTML(s)}
           ${hint ? `<p class="muted" style="margin:10px 0 0">${hint}</p>` : ''}</div></div></div>`;
     if (M.web && M.web.pintarDetalle) M.web.pintarDetalle(d);   // the client's conversation, drawn with textContent (D-244)
+    if (M.video && M.video.pintar) M.video.pintar(d, s);   // the video being watched stays where it was, playing (D-601)
     if (M.controles && M.controles.mejorar) M.controles.mejorar(d);   // its own dropdowns, date and time before it is laid out: one layout, not two (D-135)
     d.querySelectorAll('.cpick .strip').forEach(minisPerezosas);   // «Cambiar portada» with a long tray (B8)
     if (d.hidden || d.dataset.slot !== id) clearToasts();
@@ -6622,6 +6631,7 @@ ${TK_FUENTES}
     if (d.dataset.dlg === 'editclient' && avStage) { if (avStage.id) avDiscard(); else avStage = null; }
     if (d.dataset.dlg === 'editclient') { edCid = null; if (M.cobrosUI && M.cobrosUI.cerrado) M.cobrosUI.cerrado(); solasPedir(); }   // its agreement typed whole: the invoice of its month, if it's due (D-533)
     d.hidden = true; d.innerHTML = ''; delete d.dataset.slot; delete d.dataset.dlg; delete d.dataset.prev; delete d.dataset.file; pickOpen = null; ig = null;
+    if (M.video && M.video.cerrado) M.video.cerrado();   // the video being watched goes with its window (D-601)
     if (wasPrev && prevOnce) { prevOnce = false; renderFeed(); }
   }
   // the free editor loads on its own (async script): «Editar …» waits for it a few seconds; a script that failed is said at once
@@ -7313,6 +7323,7 @@ ${TK_FUENTES}
         const pv = postDrop(e);
         if (tray && !pv && M.carpetasUI) { const t = e.target.closest('.tcarpeta'); M.carpetasUI.soltar(e.dataTransfer, t ? t.dataset.id : trayCarpeta); return; }   // photos and folders, into what the tray has open (D-074)
         if ([...(e.dataTransfer.items || [])].some(i => { const x = i.kind === 'file' && i.webkitGetAsEntry && i.webkitGetAsEntry(); return x && x.isDirectory; })) { toast('Suelta la carpeta en la bandeja.'); return; }
+        if (pv && M.video && M.video.soltar && M.video.soltar(root.querySelector('.detail').dataset.slot, e.dataTransfer.files)) return;   // a video on a reel's window (D-600)
         if (pv) { M.addFiles(e.dataTransfer.files, root.querySelector('.detail').dataset.slot); return; }
         if (pc) { const id = pc.dataset.prev; M.addFiles(e.dataTransfer.files, null).then(got => { if (got && got[0]) withPrev(() => prevSetFromTray(id, got[0]), 'edit'); }); return; }
         const tgt = cell && S.slots.find(x => x.id === cell.dataset.slot);
@@ -7494,7 +7505,7 @@ ${TK_FUENTES}
     });
     root.addEventListener('pointerdown', e => {
       const st = e.target.closest && e.target.closest('.detail .stage');
-      if (!st || e.target.closest('.nav') || e.button !== 0) return;
+      if (!st || e.target.closest('.nav, .vd-play, .vd-ver') || e.button !== 0) return;   // the ▶ and the video aren't the cover (D-601)
       const s = slot(st.dataset.slot), fid = st.dataset.file, f = M.files[fid]; if (!s || !f) return;
       if (encFija(s)) {                                    // a Publicada's frame doesn't change (D-370): a drag says so, a click alone nothing
         const sx = e.clientX, sy = e.clientY;
@@ -7542,7 +7553,7 @@ ${TK_FUENTES}
       if (open && !typing && root.querySelector('.detail').dataset.dlg === 'trayview' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); trayNav(e.key === 'ArrowLeft' ? -1 : 1); return; }
       if (open && !typing && root.querySelector('.detail').dataset.dlg === 'ig' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); igNav(e.key === 'ArrowLeft' ? -1 : 1); return; }
       if (open && !typing && root.querySelector('.detail').dataset.dlg === 'addmode' && (e.key === '1' || e.key === '2') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) { e.preventDefault(); elegirAddMode(e.key === '1' ? 'replace' : 'add'); return; }   // ⌘1 / ⌘2 are the browser's tabs (D-114)
-      if (open && !typing && cur.slot && root.querySelector('.detail .stage') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); openDetail(cur.slot, cur.idx + (e.key === 'ArrowLeft' ? -1 : 1)); }
+      if (open && !typing && cur.slot && root.querySelector('.detail .stage') && !(e.target.closest && e.target.closest('.vd-ver')) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); openDetail(cur.slot, cur.idx + (e.key === 'ArrowLeft' ? -1 : 1)); }
       // ⌘E with a post open: its «Editar …» on the slide being seen, the field being typed in saved first (D-088); not in
       // «Vista cliente» nor in a story's window (historias.js, D-065); the editor and the designer, open, keep their keys
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'e') {
@@ -10256,6 +10267,7 @@ ${TK_FUENTES}
     renderBar(); renderMain();           // the same .main (by client): its feed, tray and calendar drawn for this month
     usosOtros();                         // the client's other boards, read in the background (never written)
     vencRefrescar().catch(() => { /* the next minute */ });   // the vencidas of the client's other boards, for this one (read only)
+    if (M.video && M.video.alAbrir) M.video.alAbrir();   // a video waiting for this board (D-600)
     if (M.diseno && M.diseno.prepararKits && S.slots.some(s => s.design)) M.diseno.prepararKits(S).then(() => { if (S && S.key === key) renderFeed(); }).catch(() => { /* */ });
   }
   function activado() { histBase(); }
@@ -10432,6 +10444,7 @@ ${TK_FUENTES}
     vencArrancar(); vencSig = ''; vencFuera = []; vencDe = null; vencRevisar(true).catch(e => console.warn('vencidas:', e));   // the Programadas that are due, and the vencidas (D-120)
     if (VE) return M.status();        // «mira»: its vencidas painted (nothing passes on its own without the turn); no invoice made, nothing told of what an opening would change
     solasArrancar();                  // the invoices of the month the Mesa makes by itself (D-533)
+    if (M.video && M.video.alAbrir) M.video.alAbrir();   // a video uploaded while its board was closed or the window only looked (D-600)
     if (missing.length) toast(`${missing.length} foto(s) guardadas ya no estaban disponibles y se han quitado.`);
     if (retyped.length) toast(`Al cargar el mes cambió el tipo de ${retyped.join(', ')}: su diseño se ha convertido y se aplica en su «Editar …».`, { ms: 9000 });
     if (won.length) toast(`Al cargar el mes cambió la fecha, el nombre o el tipo de ${won.length > 4 ? won.slice(0, 4).join(', ') + ` y ${won.length - 4} más` : won.join(', ')}: se queda lo cargado y se descarta el cambio hecho aquí.`, { ms: 9000 });
@@ -12921,7 +12934,7 @@ ${TK_FUENTES}
     apuntarUrl,   // a photo's blob: URL with whose it is, for the safety net (D-369)
     PUB_AVISO,    // what a Publicada says when its photo, frame or format would change (D-339, D-370)
     // a reel's video (D-599 to D-603): its rules, for video.js and web.js (the core decides; they only call)
-    video: { TOPE: VIDEO_TOPE, TIPOS: VIDEO_TIPOS, RUTA: VIDEO_RUTA, ref: videoRef, fila: videoFila, mes: videoMes, vale: videoVale, de: videoDe, poner: setVideo, nombrados: videosNombrados, PUB: VIDEO_PUB },
+    video: { TOPE: VIDEO_TOPE, TIPOS: VIDEO_TIPOS, RUTA: VIDEO_RUTA, ref: videoRef, fila: videoFila, mes: videoMes, vale: videoVale, de: videoDe, poner: setVideo, nombrados: videosNombrados, PUB: VIDEO_PUB, abierto: videoAbierto, puede: videoPuede },
     // the journal of changes (D-250): what changed since it was emptied, for the server (lot 3). leer() gives its entries
     // [{a, k, t, v}] (k null: the whole store again); quitar(entries) takes out those whose token didn't change since they were
     // read; vaciar() empties it; sinDiario is tx without the journal, only for what comes down from the server

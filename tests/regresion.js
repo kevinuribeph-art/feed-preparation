@@ -36484,7 +36484,7 @@
   const vaOn = (quien = 'otra ventana') => M._test.soloMira(true, { quien });
   const vaOff = () => { try { if (M._test.soloMira) M._test.soloMira(false); } catch (e) { /* */ } };
   const vaVisible = el => el.getClientRects().length > 0 && W.getComputedStyle(el).visibility !== 'hidden';
-  const VA_ATR = ['data-act', 'data-pp', 'data-hj', 'data-cal', 'data-co', 'data-en', 'data-web', 'data-nube', 'data-hv', 'data-hv-c', 'data-dl', 'data-dlb', 'data-campo', 'data-est', 'data-cp', 'data-ns', 'data-ml', 'data-pql', 'data-pas', 'data-a', 'data-av-ref', 'data-av-op', 'data-av-modo', 'data-av-pz', 'data-tema'];
+  const VA_ATR = ['data-act', 'data-vd', 'data-pp', 'data-hj', 'data-cal', 'data-co', 'data-en', 'data-web', 'data-nube', 'data-hv', 'data-hv-c', 'data-dl', 'data-dlb', 'data-campo', 'data-est', 'data-cp', 'data-ns', 'data-ml', 'data-pql', 'data-pas', 'data-a', 'data-av-ref', 'data-av-op', 'data-av-modo', 'data-av-pz', 'data-tema'];
   const vaFirma = el => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '')
     + VA_ATR.filter(a => el.hasAttribute(a)).map(a => `[${a}="${el.getAttribute(a)}"]`).join('') + (el.getAttribute('role') ? `[role=${el.getAttribute('role')}]` : '') + ' «' + (el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 28) + '»';
   // cada control a la vista (lo que casa con «control» o lleva un atributo de acción), con lo que dice de él la guarda
@@ -40130,6 +40130,252 @@
     const n = await M._in.video.nombrados();
     igual([...n.keys()].sort(), [ghRef(1).ruta, ref.ruta].sort(), 'lo que nombran los tableros');
     igual(n.get(ref.ruta), { cliente: CLIENTE, pub: 'colab-gh2', mes: MES }, 'de quién y de qué mes');
+  });
+
+  // ---- lote 8 · 8.2: preparar y subir (D-600) ----
+  // un MP4 inventado: ftyp, mdat (n bytes con un dibujo) y moov (mvhd y una pista de vídeo: tkhd, hdlr, stsd y stco o co64),
+  // con el índice al final o delante; `offs`, los desplazamientos (en el archivo) que nombra su stco
+  function mp4Hecho({ alFinal = true, co64 = false, fcc = 'avc1', rot = false, n = 4000, trozos = [0, 700, 2100], dur = 78400, ts = 1000, marca = 'isom' } = {}) {
+    const be = (v, w) => { const a = new Uint8Array(w); let x = BigInt(v); for (let i = w - 1; i >= 0; i--) { a[i] = Number(x & 255n); x >>= 8n; } return a; };
+    const txt = s => new TextEncoder().encode(s), z = k => new Uint8Array(k);
+    const cat = (...l) => { const o = new Uint8Array(l.reduce((s, x) => s + x.length, 0)); let k = 0; for (const x of l) { o.set(x, k); k += x.length; } return o; };
+    const caja = (tipo, ...p) => { const c = cat(...p); return cat(be(8 + c.length, 4), txt(tipo), c); };
+    const mat = rot ? [0, 0x10000, 0, 0xFFFF0000, 0, 0, 0, 0, 0x40000000] : [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000];
+    const [w, h] = rot ? [1920, 1080] : [1080, 1920];
+    const moovCon = offs => caja('moov',
+      caja('mvhd', z(4), z(8), be(ts, 4), be(dur, 4), be(0x10000, 4), be(0x100, 2), z(10), cat(...mat.map(v => be(v, 4))), z(24), be(2, 4)),
+      caja('trak',
+        caja('tkhd', be(3, 4), z(8), be(1, 4), z(4), be(dur, 4), z(8), z(8), cat(...mat.map(v => be(v, 4))), be(w * 65536, 4), be(h * 65536, 4)),
+        caja('mdia', caja('hdlr', z(4), z(4), txt('vide'), z(12), z(1)),
+          caja('minf', caja('stbl', caja('stsd', z(4), be(1, 4), caja(fcc, z(8))),
+            caja(co64 ? 'co64' : 'stco', z(4), be(offs.length, 4), ...offs.map(o => be(o, co64 ? 8 : 4))))))));
+    const ftyp = caja('ftyp', txt(marca), be(512, 4), txt('isommp42'));
+    const datos = new Uint8Array(n).map((_, i) => (i * 7 + 13) % 251);
+    const mdat = caja('mdat', datos), M0 = moovCon(trozos.map(() => 0)).length;
+    const base = ftyp.length + (alFinal ? 0 : M0) + 8, offs = trozos.map(t => base + t);
+    const moov = moovCon(offs);
+    return { bytes: alFinal ? cat(ftyp, mdat, moov) : cat(ftyp, moov, mdat), offs, moovTam: moov.length };
+  }
+  // las cajas de arriba y lo que dice el stco/co64 de unos bytes (para comprobar, sin el código de video.js)
+  function mp4Leer(b) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), cc = o => String.fromCharCode(...b.slice(o, o + 4));
+    const arriba = []; for (let o = 0; o + 8 <= b.length;) { const t = dv.getUint32(o); arriba.push(cc(o + 4)); if (!t) break; o += t; }
+    let offs = [];
+    for (let o = 0; o + 8 < b.length; o++) {
+      const k = cc(o); if (k !== 'stco' && k !== 'co64') continue;
+      const n = dv.getUint32(o + 8), w = k === 'co64' ? 8 : 4;
+      offs = Array.from({ length: n }, (_, i) => w === 8 ? dv.getUint32(o + 12 + i * 8) * 4294967296 + dv.getUint32(o + 16 + i * 8) : dv.getUint32(o + 12 + i * 4)); break;
+    }
+    return { arriba, offs };
+  }
+  const mp4Archivo = (o, nombre = 'reel.mp4', tipo = 'video/mp4') => new W.File([mp4Hecho(o).bytes], nombre, { type: tipo });
+  // el servidor de mentira: TUS (crear, mandar, mirar, quitar) y la sesión (token, registro y firmar)
+  function servidorFalso(o = {}) {
+    const S = { reqs: [], tokens: [], bytes: [], offset: 0, largo: null, meta: null, patch: 0, borrado: 0, origenes: new Set() };
+    const red = async (url, op = {}) => {
+      const h = op.headers || {}; S.reqs.push(op.method); S.tokens.push(h.Authorization); S.origenes.add(new URL(url).origin);
+      if (op.signal && op.signal.aborted) throw new DOMException('cortado', 'AbortError');
+      if (op.method === 'POST') { S.largo = +h['Upload-Length']; S.meta = h['Upload-Metadata']; S.offset = 0; S.bytes = []; return new W.Response(null, { status: 201, headers: { Location: 'https://prueba.supabase.co/storage/v1/upload/resumable/sube-' + S.reqs.length } }); }
+      if (op.method === 'HEAD') return new W.Response(null, { status: 200, headers: { 'Upload-Offset': String(S.offset) } });
+      if (op.method === 'DELETE') { S.borrado++; return new W.Response(null, { status: 204 }); }
+      S.patch++;
+      if ((o.cae || []).includes(S.patch)) throw new TypeError('Failed to fetch');
+      if (+h['Upload-Offset'] !== S.offset) return new W.Response('offset', { status: 409 });
+      const b = new Uint8Array(op.body);
+      if (o.lento) { await espera(o.lento); if (op.signal && op.signal.aborted) throw new DOMException('cortado', 'AbortError'); }
+      S.bytes.push(b); S.offset += b.length;
+      if ((o.pierde || []).includes(S.patch)) throw new TypeError('Failed to fetch');   // llegó, pero su respuesta no
+      return new W.Response(null, { status: 204, headers: { 'Upload-Offset': String(S.offset) } });
+    };
+    const F = { reg: [], ins: [], upd: [], tk: 0, firmas: [] };
+    const api = {
+      version: 'falso', alCambiar: () => () => {}, usuario: () => ({ id: 'kevin-de-prueba' }), token: async () => 'Bearer-de-prueba-' + (++F.tk),
+      insertar: async (t, filas) => { F.ins.push([t, filas]); filas.forEach(f => F.reg.push({ ...f, subido: o.subido || new Date().toISOString(), quitado: null })); },
+      leer: async () => F.reg.filter(r => !r.borrado).map(r => ({ ...r })),
+      actualizar: async (ruta, campos) => { const r = decodeURIComponent((/ruta=eq\.([^&]+)/.exec(ruta) || [])[1] || ''); F.upd.push([r, campos]); const x = F.reg.find(y => y.ruta === r); if (x) Object.assign(x, campos); },
+      firmarSesion: async (b, ruta) => { F.firmas.push(ruta); return 'https://prueba.supabase.co/storage/v1/object/sign/videos/' + ruta + '?token=de-prueba'; }
+    };
+    return { S, F, api, red, subido: () => { const t = new Uint8Array(S.offset); let k = 0; for (const x of S.bytes) { t.set(x, k); k += x.length; } return t; } };
+  }
+  async function conServidorFalso(o, fn) {
+    await hasta(() => M.video, 8000, 'video.js');
+    const SF = servidorFalso(o), antes = M._in.supa, T = M.video._test.T;
+    M._in.supa = () => SF.api; Object.assign(T, { red: SF.red, proyecto: { url: 'https://prueba.supabase.co', publica: 'sb_publishable_de_prueba' }, espera: 0, trozo: o.trozo || 1024 });
+    try { return await fn(SF); }
+    finally { M.video._test.vaciar(); M._in.supa = antes; for (const k of Object.keys(T)) delete T[k]; }
+  }
+  const vdFila = () => q('.detail .vd-fila');
+
+  prueba('GH3', 'Preparar un vídeo (D-600): con el índice al final, lo pone delante y corrige stco y co64 (cada trozo sigue nombrando los mismos bytes); duración, ancho y alto del índice (girado, también); HEVC; uno que ya va delante o que no se entiende, tal cual', async () => {
+    await hasta(() => M.video, 8000, 'video.js');
+    const P = M.video.preparar;
+    for (const co64 of [false, true]) {
+      const h = mp4Hecho({ co64 }), f = new W.File([h.bytes], 'a.mp4', { type: 'video/mp4' }), r = await P(f);
+      igual([r.movido, r.entendido, r.hevc, r.tipo, r.peso, r.duracion, r.ancho, r.alto], [true, true, false, 'video/mp4', h.bytes.length, 78.4, 1080, 1920], (co64 ? 'co64' : 'stco') + ': lo que dice');
+      const b = new Uint8Array(await r.blob.arrayBuffer()), L = mp4Leer(b);
+      igual(L.arriba, ['ftyp', 'moov', 'mdat'], 'el índice no quedó delante');
+      igual(L.offs, h.offs.map(o => o + h.moovTam), 'los desplazamientos');
+      L.offs.forEach((o, i) => igual([...b.slice(o, o + 32)], [...h.bytes.slice(h.offs[i], h.offs[i] + 32)], 'el trozo ' + i + ' ya no nombra sus bytes'));
+    }
+    const d = mp4Hecho({ alFinal: false }), fd = new W.File([d.bytes], 'b.mp4', { type: 'video/mp4' }), rd = await P(fd);
+    ok(rd.blob === fd && !rd.movido && rd.entendido && rd.duracion === 78.4, 'uno que ya va delante no va tal cual');
+    const g = await P(mp4Archivo({ rot: true, fcc: 'hvc1', dur: 125, ts: 25 }, 'g.mov', ''));
+    igual([g.ancho, g.alto, g.hevc, g.duracion, g.tipo], [1080, 1920, true, 5, 'video/quicktime'], 'girado, HEVC y un .mov sin tipo');
+    igual((await P(mp4Archivo({ marca: 'qt  ' }, 'c.mp4'))).tipo, 'video/quicktime', 'la marca «qt» de un MOV');
+    const raro = new W.File([new Uint8Array(5000).fill(7)], 'r.mp4', { type: 'video/mp4' }), rr = await P(raro);
+    ok(rr.blob === raro && !rr.entendido && rr.duracion === null && rr.peso === 5000, 'uno que no se entiende no va tal cual');
+    const corto = mp4Hecho(), roto = new W.File([corto.bytes.slice(0, corto.bytes.length - 10)], 'x.mp4', { type: 'video/mp4' });
+    ok((await P(roto)).blob === roto, 'uno cortado no va tal cual');
+    igual(['a.mp4|video/mp4', 'a.MOV|', 'a.m4v|', 'a.webm|video/webm', 'a.mp4|image/jpeg', 'a.txt|'].map(x => { const [n, t] = x.split('|'); return M.video._test.tipoDe({ name: n, type: t }); }),
+      ['video/mp4', 'video/quicktime', 'video/mp4', null, null, null], 'los tipos que se aceptan');
+    igual([M.video._test.durTxt(78.4), M.video._test.durTxt(3723), M.video._test.mbTxt(296747008), M.video._test.mbTxt(3355443)], ['1:18', '1:02:03', '283', '3,2'], 'lo que se dice');
+  });
+
+  prueba('GH4', 'Subir un vídeo por partes (D-600): «Subir vídeo» en la ventana de un reel; TUS al host del proyecto, un token en cada parte; la red se corta y sigue donde iba (también si la respuesta no llegó); al acabar, su registro y su referencia; la fila dice el vídeo y sale el ▶', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    await poner('r1', [await foto('portada-gh4.jpg', 1080, 1920)]);
+    await conServidorFalso({ cae: [2], pierde: [4], trozo: 1000 }, async SF => {
+      M._in.openDetail('r1', 0);
+      const f0 = await hasta(() => vdFila(), 3000, 'la fila del vídeo');
+      ok(/Subir vídeo/.test(f0.textContent) && f0.querySelector('input.vdin[accept*="mp4"]'), 'sin «Subir vídeo»: ' + f0.textContent);
+      M._in.openDetail('r2', 0); ok(!vdFila(), 'una Foto con la fila del vídeo'); M._in.openDetail('r1', 0);
+      const h = mp4Hecho({ n: 4800 }), file = new W.File([h.bytes], 'reel gh4.mp4', { type: 'video/mp4' });
+      ok(await M.video.subir('r1', file), 'no empezó');
+      ok(JSON.parse(W.sessionStorage.getItem('mesa-video-sube') || '[]').some(x => x.slot === 'r1'), 'no apuntó en la pestaña que estaba subiendo');
+      await hasta(() => slot('r1').video, 8000, 'el vídeo en el reel');
+      const v = slot('r1').video, esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer());
+      igual([...SF.subido()].length, esperado.length, 'no subió todo');
+      ok(SF.subido().every((x, i) => x === esperado[i]), 'lo subido no es el archivo con su índice delante');
+      igual(mp4Leer(SF.subido()).arriba, ['ftyp', 'moov', 'mdat'], 'subido sin el índice delante');
+      ok(SF.S.reqs.includes('HEAD'), 'tras cortarse no preguntó por dónde iba');
+      igual([...SF.S.origenes], ['https://prueba.supabase.co'], 'habló con otro sitio');
+      igual(SF.S.tokens.filter(Boolean).length, SF.S.reqs.length, 'una petición sin token'); igual(new Set(SF.S.tokens).size, SF.S.tokens.length, 'un token para dos partes');
+      ok(/bucketName dmlkZW9z/.test(SF.S.meta) && SF.S.largo === esperado.length, 'lo que dijo al crear: ' + SF.S.meta);
+      igual(SF.F.ins.length, 1, 'el registro, una vez');
+      const [tabla, [fila]] = SF.F.ins[0];
+      igual([tabla, fila.cliente_id, fila.pub, fila.mes, fila.peso], ['videos', CLIENTE, 'r1', MES, esperado.length], 'el registro');
+      ok(M._in.video.RUTA.test(fila.ruta) && fila.ruta.startsWith(`${CLIENTE}/r1/`) && fila.ruta.endsWith('.mp4'), 'la ruta: ' + fila.ruta);
+      igual(v, { ruta: fila.ruta, peso: esperado.length, tipo: 'video/mp4', duracion: 78.4, ancho: 1080, alto: 1920 }, 'la referencia');
+      igual([W.sessionStorage.getItem('mesa-video-sube'), M.video.pendientes()], [null, []], 'quedó algo apuntado');
+      const f1 = await hasta(() => vdFila() && /Cambiar vídeo/.test(vdFila().textContent) && vdFila(), 3000, '«Cambiar vídeo»');
+      ok(/1:18 · 0 MB/.test(f1.textContent) || /1:18 ·/.test(f1.textContent), 'sin su duración y su peso: ' + f1.textContent);
+      ok(q('.detail .stage .vd-play[data-vd="ver"]'), 'sin el ▶ en la portada');
+    });
+  });
+
+  prueba('GH5', 'Antes de subir (D-600): solo MP4 o MOV, nada vacío, el tope de 500 MB medido en lo que se sube; HEVC avisa con «Subir igualmente»; «Cancelar» lo deja como estaba; una Publicada no cambia de vídeo; un reel sin portada, su caja con el ▶', async () => {
+    await tablero([pub(1, 'Reel'), pub(3, 'Reel')]);
+    await conServidorFalso({ lento: 400, trozo: 2000 }, async SF => {
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      const aviso = async (re, que) => { await hasta(() => qa('.toasts .toast').some(t => re.test(t.textContent)), 3000, que); };
+      ok(!(await M.video.subir('r1', new W.File(['x'], 'a.webm', { type: 'video/webm' }))), 'un webm'); await aviso(/Solo MP4 o MOV/, 'el aviso del tipo');
+      ok(!(await M.video.subir('r1', new W.File([], 'a.mp4', { type: 'video/mp4' }))), 'uno vacío'); await aviso(/está vacío/, 'el aviso de vacío');
+      const TOPE = M._in.video.TOPE, falso = n => ({ name: 'grande.mp4', type: 'video/mp4', size: n, slice: (a, b) => new W.Blob([new Uint8Array(Math.max(0, Math.min(b == null ? n : b, n, 64) - a))]) });
+      ok(!(await M.video.subir('r1', falso(TOPE + 1))), 'uno de más'); await aviso(/Pesa 501 MB: el tope es 500 MB\./, 'el aviso del tope');
+      igual(M.video.estado('r1'), null, 'quedó algo tras el tope');
+      ok(await M.video.subir('r1', falso(TOPE)), 'uno de 500 MB justos no empezó');
+      await hasta(() => SF.S.patch >= 1, 3000, 'que empiece'); igual(M.video.estado('r1').peso, TOPE, 'su peso');
+      await hasta(() => vdFila() && /Subiendo el vídeo · \d+ %/.test(vdFila().textContent), 3000, 'el progreso');
+      vdFila().querySelector('[data-vd="cancelar"]').click();
+      await hasta(() => !M.video.estado('r1') && /Subir vídeo/.test(vdFila().textContent), 3000, 'cancelar');
+      await hasta(() => SF.S.borrado === 1, 3000, 'que quite la subida a medias del servidor');
+      igual([slot('r1').video, SF.F.ins.length, W.sessionStorage.getItem('mesa-video-sube')], [undefined, 0, null], 'lo que dejó cancelar');
+      // HEVC: avisa y espera
+      const p0 = SF.S.reqs.length;
+      ok(await M.video.subir('r1', mp4Archivo({ fcc: 'hev1' })), 'HEVC no empezó');
+      const fh = await hasta(() => vdFila() && vdFila().querySelector('[data-vd="igual"]') && vdFila(), 3000, '«Subir igualmente»');
+      ok(/En HEVC: puede no verse en Chrome o Firefox de Windows y Android\./.test(fh.textContent), 'el aviso: ' + fh.textContent);
+      igual(SF.S.reqs.length, p0, 'subió sin esperar');
+      fh.querySelector('[data-vd="igual"]').click();
+      await hasta(() => slot('r1').video, 8000, 'subirlo igualmente');
+      // a Publicada: «Cambiar» y «Quitar» apagados, y no sube
+      M.setEstado('r1', 'publicado'); await M.flush(); M._in.openDetail('r1', 0);
+      const fp = await hasta(() => vdFila() && vdFila().querySelector('[data-vd="cambiar"][aria-disabled="true"]') && vdFila(), 3000, '«Cambiar vídeo» apagado');
+      ok(fp.querySelector('[data-vd="quitar"][aria-disabled="true"]'), '«Quitar vídeo» encendido');
+      fp.querySelector('[data-vd="quitar"]').click(); await espera(60);
+      ok(slot('r1').video, 'una Publicada perdió su vídeo');
+      ok(!(await M.video.subir('r1', mp4Archivo())), 'una Publicada subió otro');
+      await hasta(() => q('.toasts .toast[data-msg="video-publicada"]'), 3000, 'el aviso de la Publicada');
+      // a reel without its cover: its box with the ▶
+      ok(M._in.video.poner('r3', { ...slot('r1').video, ruta: `${CLIENTE}/r3/vgh5.mp4` }), 'r3'); await M.flush();
+      M._in.openDetail('r3', 0);
+      await hasta(() => q('.detail .vd-caja .vd-play') && q('.detail .pempty'), 3000, 'la caja del ▶ sin portada');
+    });
+  });
+
+  prueba('GH6', 'Perder el turno a mitad (D-600, D-558): la subida sigue; la ventana que mira no escribe su referencia y lo dice; al volver el turno, se pone. Cambiar dos veces seguidas: queda el último. Quitar: un paso de ⌘Z', async () => {
+    await tablero([pub(1, 'Reel')]);
+    try {
+      await conServidorFalso({ lento: 120, trozo: 1500 }, async SF => {
+        M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+        ok(await M.video.subir('r1', mp4Archivo({ n: 6000 })), 'no empezó');
+        await hasta(() => SF.S.patch >= 1, 3000, 'que empiece');
+        await vvOtra();
+        await hasta(() => SF.F.ins.length === 1, 8000, 'que acabe mirando');
+        await hasta(() => M.video.pendientes().length === 1, 3000, 'su referencia, pendiente');
+        ok(!slot('r1').video, 'la ventana que mira escribió la referencia');
+        await hasta(() => vdFila() && /se pone en cuanto esta ventana use la Mesa/.test(vdFila().textContent), 3000, 'que lo diga');
+        await vvUsar();
+        await hasta(() => slot('r1').video && !M.video.pendientes().length, 8000, 'que la ponga al volver el turno');
+        igual(slot('r1').video.ruta, SF.F.ins[0][1][0].ruta, 'la de lo subido');
+        // two changes in a row: the last one stays
+        M._in.openDetail('r1', 0);
+        ok(await M.video.subir('r1', mp4Archivo({ dur: 1000 })), 'el segundo'); await hasta(() => SF.F.ins.length === 2 && slot('r1').video.duracion === 1, 8000, 'el segundo');
+        ok(await M.video.subir('r1', mp4Archivo({ dur: 2000 })), 'el tercero'); await hasta(() => SF.F.ins.length === 3 && slot('r1').video.duracion === 2, 8000, 'el tercero');
+        igual(slot('r1').video.ruta, SF.F.ins[2][1][0].ruta, 'no quedó el último');
+        // «Quitar vídeo»: a step of ⌘Z
+        await M.flush(); const h0 = M._test.hist().undo;
+        await hasta(() => vdFila() && vdFila().querySelector('[data-vd="quitar"]'), 3000, '«Quitar vídeo»').then(b => b.click());
+        await hasta(() => !slot('r1').video, 3000, 'quitarlo'); await M.flush();
+        igual(M._test.hist().undo, h0 + 1, 'quitarlo no es un paso de ⌘Z');
+        M._test.undo(); ok(slot('r1').video && slot('r1').video.ruta === SF.F.ins[2][1][0].ruta, '⌘Z no lo devolvió');
+      });
+    } finally { if (M._in.mira) await vvUsar(); }
+  });
+
+  prueba('GH7', 'El registro al día con los tableros (D-596, D-600): lo que ya no nombra nadie, «quitado» (no lo recién subido); lo que vuelve a nombrarse, de vuelta; su mes, el de su publicación. Solo con el turno', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    await conServidorFalso({}, async SF => {
+      const r1 = ghRef(1), r2 = ghRef(2, { ruta: `${CLIENTE}/r2/vgh7b.mp4` }), viejo = new Date(Date.now() - 3600e3).toISOString();
+      ok(M._in.video.poner('r1', r1) && M._in.video.poner('r2', r2), 'poner'); await M.flush();
+      SF.F.reg.push({ ruta: r1.ruta, mes: '2026-11', subido: viejo, quitado: viejo },          // named and quitado: back
+        { ruta: r2.ruta, mes: '2026-10', subido: viejo, quitado: null },                          // named, another month (its post moved)
+        { ruta: `${CLIENTE}/r9/vsuelto.mp4`, mes: '2026-11', subido: viejo, quitado: null },      // nobody names it
+        { ruta: `${CLIENTE}/r9/vreciente.mp4`, mes: '2026-11', subido: new Date().toISOString(), quitado: null });   // just uploaded (another window)
+      const r = await M.video.repasar();
+      igual([r.hecho, r.vueltos, r.quitados, r.meses], [true, 1, 1, 1], 'lo que hizo: ' + json(r));
+      const de = ruta => SF.F.reg.find(x => x.ruta === ruta);
+      igual([de(r1.ruta).quitado, de(r2.ruta).mes, !!de(`${CLIENTE}/r9/vsuelto.mp4`).quitado, de(`${CLIENTE}/r9/vreciente.mp4`).quitado], [null, '2026-11', true, null], 'el registro');
+      // without the turn, nothing
+      SF.F.upd.length = 0; de(r1.ruta).quitado = viejo;
+      await vvOtra();
+      try { igual((await M.video.repasar()).hecho, false, 'repasó mirando'); igual(SF.F.upd, [], 'escribió mirando'); }
+      finally { await vvUsar(); }
+    });
+  });
+
+  prueba('GH8', '«Solo mira» y soltar (D-600): ver, «ver»; subir, cambiar y quitar, «cambiar»; un vídeo soltado sobre la ventana de un reel se sube (sobre una Foto, avisa); al recargar a mitad, lo dice al volver', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    await conServidorFalso({}, async SF => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      const SM = M._in.soloMira;
+      igual(['.detail [data-vd="cambiar"]', '.detail [data-vd="quitar"]', '.detail input.vdin', '.detail .vd-caja [data-vd="ver"], .detail .vd-play[data-vd="ver"]'].map(s => SM.clasificar(q(s), 'clic')), ['cambiar', 'cambiar', 'cambiar', 'ver'], 'las reglas');
+      // soltar
+      const soltarEn = (el, f) => { const dt = new W.DataTransfer(); dt.items.add(f); el.dispatchEvent(new W.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); };
+      soltarEn(q('.detail .card.post .pright'), mp4Archivo({ dur: 3000 }, 'soltado.mov', 'video/quicktime'));
+      await hasta(() => slot('r1').video && slot('r1').video.duracion === 3 && slot('r1').video.tipo === 'video/quicktime', 8000, 'el vídeo soltado');
+      ok(slot('r1').video.ruta.endsWith('.mov'), 'un .mov con otra ruta');
+      M._in.openDetail('r2', 0); await espera(30);
+      soltarEn(q('.detail .card.post .pright'), mp4Archivo());
+      await hasta(() => qa('.toasts .toast').some(t => /Un vídeo solo va en un reel/.test(t.textContent)), 3000, 'el aviso en una Foto');
+      igual(slot('r2').photos.length, 0, 'el vídeo entró como foto');
+    });
+    // a reload in the middle: said when it's back
+    W.sessionStorage.setItem('mesa-video-sube', JSON.stringify([{ slot: 'r1', nombre: 'Reel 1.1' }]));
+    await preparar();
+    await hasta(() => qa('.toasts .toast').some(t => /Se cortó la subida del vídeo de «Reel 1\.1» al recargar/.test(t.textContent)), 6000, 'el aviso al volver');
+    igual(W.sessionStorage.getItem('mesa-video-sube'), null, 'lo sigue apuntando');
   });
 
   // ---- /mesa-70 · lote 8 ----

@@ -40175,10 +40175,14 @@
     const red = async (url, op = {}) => {
       const h = op.headers || {}; S.reqs.push(op.method); S.tokens.push(h.Authorization); S.origenes.add(new URL(url).origin);
       if (op.signal && op.signal.aborted) throw new DOMException('cortado', 'AbortError');
+      if (op.method === 'POST' && o.crear404) return new W.Response('{"message":"Bucket not found"}', { status: 404 });
+      if (op.method === 'POST' && o.existeTrasAcabar && S.largo && S.offset === S.largo) return new W.Response('{"message":"already exists"}', { status: 409 });   // la misma ruta, ya entera
       if (op.method === 'POST') { S.largo = +h['Upload-Length']; S.meta = h['Upload-Metadata']; S.offset = 0; S.bytes = []; return new W.Response(null, { status: 201, headers: { Location: 'https://prueba.supabase.co/storage/v1/upload/resumable/sube-' + S.reqs.length } }); }
+      if (op.method === 'HEAD' && o.headCaduca) return new W.Response(null, { status: 404 });
       if (op.method === 'HEAD') return new W.Response(null, { status: 200, headers: { 'Upload-Offset': String(S.offset) } });
       if (op.method === 'DELETE') { S.borrado++; return new W.Response(null, { status: 204 }); }
       S.patch++;
+      if (o.patch404) return new W.Response('{"message":"Not found"}', { status: 404 });
       if ((o.cae || []).includes(S.patch)) throw new TypeError('Failed to fetch');
       if (+h['Upload-Offset'] !== S.offset) return new W.Response('offset', { status: 409 });
       const b = new Uint8Array(op.body);
@@ -40189,7 +40193,7 @@
     };
     const F = { reg: [], ins: [], upd: [], tk: 0, firmas: [] };
     const api = {
-      version: 'falso', alCambiar: () => () => {}, usuario: () => ({ id: 'kevin-de-prueba' }), token: async () => 'Bearer-de-prueba-' + (++F.tk),
+      version: 'falso', alCambiar: () => () => {}, usuario: () => ({ id: 'kevin-de-prueba' }), token: async () => { ++F.tk; if ((o.tokenRed || []).includes(F.tk)) { const e = new Error('sin conexión'); e.status = 0; e.codigo = 'red'; throw e; } return 'Bearer-de-prueba-' + F.tk; },
       insertar: async (t, filas) => { F.ins.push([t, filas]); filas.forEach(f => F.reg.push({ ...f, subido: o.subido || new Date().toISOString(), quitado: null })); },
       leer: async () => F.reg.filter(r => !r.borrado).map(r => ({ ...r })),
       actualizar: async (ruta, campos) => { const r = decodeURIComponent((/ruta=eq\.([^&]+)/.exec(ruta) || [])[1] || ''); F.upd.push([r, campos]); const x = F.reg.find(y => y.ruta === r); if (x) Object.assign(x, campos); },
@@ -40439,7 +40443,7 @@
       ok(q('.detail video.vd-v') === v && !q('.detail .stage .vd-play'), 'redibujar la ventana lo quitó');
       // its address fails (here, a host that doesn't exist): signed again, once, and then it says so
       await hasta(() => SF.F.firmas.length === 2, 15000, 'que firme otra vez');
-      await hasta(() => qa('.toasts .toast').some(t => /El vídeo no se puede ver ahora/.test(t.textContent)), 15000, 'que diga que no se ve');
+      await hasta(() => qa('.toasts .toast').some(t => /El vídeo no se puede ver aquí/.test(t.textContent)), 15000, 'que diga que no se ve');
       igual(SF.F.firmas.length, 2, 'firmó más de dos veces');
       q('.detail .vd-cerrar').click();
       await hasta(() => q('.detail .stage .vd-play') && !q('.detail video.vd-v'), 3000, '«Volver a la portada»');
@@ -40490,6 +40494,111 @@
     } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }
   });
 
+  prueba('GH13', 'Lo que ve el cliente y el teclado (D-601, revisión): en la «Vista cliente» de verdad (su ventana como Instagram) el ▶ en la portada y el vídeo con ella de póster; con el foco en el vídeo, Esc vuelve a la portada sin cerrar y las flechas son del vídeo; una Publicada sin vídeo, sin fila; quitar deja el foco en «Subir vídeo»; sin botones, el foco en la fila; recargar a mitad de una subida pregunta', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    await poner('r1', [await foto('portada-gh13.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async SF => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      q('.clientToggle').click(); await espera(60);
+      try {
+        celda('r1').click();
+        const b = await hasta(() => q('.detail[data-dlg="ig"] .igmedia .vd-play[data-vd="ver"]'), 3000, 'el ▶ en su ventana de «Vista cliente»');
+        await hasta(() => { const i = q('.detail .igmedia img.igimg'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+        b.click();
+        const v = await hasta(() => q('.detail .igmedia .vd-ver video.vd-v'), 3000, 'el vídeo');
+        ok(/^blob:/.test(v.poster), 'sin la portada de póster: ' + v.poster.slice(0, 12));
+        const fl = W.document.activeElement === v; ok(fl, 'el foco no fue al vídeo');
+        const ar = new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }); v.dispatchEvent(ar);
+        ok(!ar.defaultPrevented && q('.detail video.vd-v') === v, 'las flechas, con el foco en el vídeo, no son del vídeo');
+        const es = new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); v.dispatchEvent(es); await espera(30);
+        ok(es.defaultPrevented && !q('.detail video.vd-v') && !dialogo().hidden && dialogo().dataset.dlg === 'ig', 'Esc con el foco en el vídeo: no volvió a la portada o cerró la ventana');
+        ok(W.document.activeElement === q('.detail .igmedia .vd-play'), 'el foco no volvió al ▶');
+        M._in.closeDetail && M._in.closeDetail();
+      } finally { if (M._in.root().classList.contains('client')) { q('.clientToggle').click(); await espera(60); } }
+      // a Publicada without a video: no row (nothing to do); with one, its row (apagada)
+      M.setEstado('r2', 'publicado'); await M.flush(); M._in.openDetail('r2', 0); await espera(30);
+      ok(!q('.detail .vd-fila'), 'una Publicada sin vídeo con la fila');
+      // «Quitar vídeo»: the window redraws; the focus, on «Subir vídeo»
+      M._in.openDetail('r1', 0); const qb = await hasta(() => q('.detail .vd-fila [data-vd="quitar"]'), 3000, '«Quitar vídeo»');
+      qb.focus(); qb.click(); await espera(60);
+      ok(W.document.activeElement === q('.detail .vd-fila [data-vd="subir"]'), 'tras quitar, el foco no está en «Subir vídeo»: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
+      // no buttons in the row (preparing): the focus on the row, not outside the dialog
+      const L = M.video._test.SUBIDAS; q('.detail .vd-fila [data-vd="subir"]').focus();
+      L.set('r1', { estado: 'prepara', enviado: 0, peso: 1000, nombre: 'Reel 1.1' });
+      M.video._test.pintarFila('r1'); await espera(20);
+      ok(W.document.activeElement === q('.detail .vd-fila'), 'preparando, el foco salió de la fila');
+      // a reload with an upload half-way asks first; without one, it doesn't
+      L.set('r1', { estado: 'sube', enviado: 500, peso: 1000, nombre: 'Reel 1.1' });
+      const bu = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(bu); ok(bu.defaultPrevented, 'recargar a mitad de una subida no pregunta');
+      L.clear(); const bu2 = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(bu2);
+      ok(!bu2.defaultPrevented || (M.libre && M.libre.abierto && M.libre.abierto()), 'sin subida, pregunta igual');
+      M._in.closeDetail && M._in.closeDetail();
+    });
+  });
+
+  prueba('GH14', 'Lo que la revisión vio al subir (D-600, revisión): sin dónde guardar, falla a la primera; sin red al pedir el token, espera y sigue; una subida que el servidor olvida se rehace como mucho dos veces y, si ya estaba entera, se apunta; lo que otra ventana ya puso sale de «se pone…»; una referencia vieja mira su registro antes de ponerse; sin la Mesa al día, no se pone', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    const T = () => M.video._test, est = id => (T().SUBIDAS.get(id) || {}).estado, cuenta = (SF, m) => SF.S.reqs.filter(x => x === m).length;
+    const aviso = async (re, que) => { await hasta(() => qa('.toasts .toast').some(t => re.test(t.textContent)), 3000, que); };
+    M._in.openDetail('r1', 0);
+    // sin dónde guardar (crear da 404): no insiste
+    await conServidorFalso({ crear404: true }, async SF => {
+      await hasta(() => vdFila(), 3000, 'la fila');
+      ok(await M.video.subir('r1', mp4Archivo()), 'no empezó');
+      await hasta(() => est('r1') === 'fallo', 3000, 'que falle');
+      igual(cuenta(SF, 'POST'), 1, 'insistió sin dónde guardar');
+      ok(/no tiene dónde guardar/.test(vdFila().textContent), 'lo que dice: ' + vdFila().textContent);
+    });
+    // sin red al pedir el token (al crear y a mitad): espera y sigue
+    await conServidorFalso({ tokenRed: [1, 3], trozo: 1000 }, async SF => {
+      ok(await M.video.subir('r1', mp4Archivo({ n: 3000 })), 'no empezó');
+      await hasta(() => slot('r1').video, 8000, 'que acabe');
+      igual([cuenta(SF, 'POST'), SF.F.ins.length], [1, 1], 'una subida y un registro');
+      ok(SF.F.tk >= 4, 'no volvió a pedir el token');
+    });
+    // el servidor olvida la subida en cada parte: dos veces otra vez desde el principio y después falla (no sin fin)
+    await conServidorFalso({ patch404: true }, async SF => {
+      ok(await M.video.subir('r1', mp4Archivo()), 'no empezó');
+      await hasta(() => est('r1') === 'fallo', 5000, 'que falle');
+      igual([cuenta(SF, 'POST'), cuenta(SF, 'PATCH')], [3, 3], 'las veces que la rehízo');
+      ok(/caducó/.test(vdFila().textContent), 'lo que dice: ' + vdFila().textContent);
+    });
+    // la última parte llegó pero su respuesta no, y el servidor ya no la conoce: rehecha, «ya existe», está entera → se apunta
+    const f4 = mp4Archivo({ n: 2600, dur: 4000 }), n4 = Math.ceil((await M.video.preparar(f4)).peso / 1000);
+    await conServidorFalso({ trozo: 1000, pierde: [n4], headCaduca: true, existeTrasAcabar: true }, async SF => {
+      ok(await M.video.subir('r1', f4), 'no empezó');
+      await hasta(() => slot('r1').video && slot('r1').video.duracion === 4, 8000, 'que la dé por subida');
+      igual([cuenta(SF, 'POST'), cuenta(SF, 'HEAD'), SF.F.ins.length, SF.S.offset === SF.S.largo], [2, 1, 1, true], 'rehecha una vez, entera y apuntada');
+    });
+    await conServidorFalso({}, async SF => {
+      const key = M.status().key, viejo = Date.now() - 10 * 60000, r1 = ghRef(1, { ruta: `${CLIENTE}/r1/vgh14a.mp4` }), r2 = ghRef(2, { ruta: `${CLIENTE}/r2/vgh14b.mp4` });
+      // lo que otra ventana ya puso: fuera de «se pone…» (también al oírlo por el canal)
+      T().SUBIDAS.set('r2', { slot: 'r2', estado: 'pendiente', ruta: r2.ruta });
+      T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r2, at: Date.now() }]);
+      igual(T().limpiarHechas(), 0, 'quitó una que aún espera');
+      T().pendEscribir([]);
+      const bc = new W.BroadcastChannel('mesa-video'); try { bc.postMessage({ t: 'pend' }); } finally { setTimeout(() => bc.close(), 500); }
+      await hasta(() => !T().SUBIDAS.has('r2'), 3000, 'que deje «se pone…» al oír que otra la puso');
+      // una referencia vieja: su registro, antes de ponerla; quitado vuelve; si ya no está, se dice y no se pone
+      SF.F.reg.push({ ruta: r1.ruta, cliente_id: CLIENTE, pub: 'r1', mes: MES, peso: r1.peso, subido: new Date(viejo).toISOString(), quitado: new Date().toISOString(), borrado: null });
+      T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: r1, at: viejo }]);
+      igual(T().aplicar(), 0, 'puso una vieja sin mirar su registro');
+      await hasta(() => slot('r1').video && slot('r1').video.ruta === r1.ruta, 3000, 'que la ponga tras mirar');
+      ok(SF.F.upd.some(([r, c]) => r === r1.ruta && c.quitado === null), 'no la sacó de «quitado»');
+      T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r2, at: viejo }]);
+      T().aplicar();
+      await aviso(/ya no está en el servidor/, 'el aviso de una que ya no está');
+      await hasta(() => !M.video.pendientes().length, 3000, 'que la quite');
+      ok(!slot('r2').video, 'puso una que ya no está');
+      // sin la Mesa al día (importando, bajando…), no se pone
+      const V = M._in.video, p0 = V.puede, r3 = ghRef(2, { ruta: `${CLIENTE}/r2/vgh14c.mp4` });
+      T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r3, at: Date.now() }]);
+      V.puede = () => false;
+      try { igual(T().aplicar(), 0, 'puso una sin la Mesa al día'); ok(!slot('r2').video && M.video.pendientes().length === 1, 'la puso o la quitó'); }
+      finally { V.puede = p0; }
+      T().aplicar(); await hasta(() => slot('r2').video && slot('r2').video.ruta === r3.ruta, 3000, 'con la Mesa al día, no la puso');
+    });
+  });
   // ---- /mesa-70 · lote 8 ----
 
 

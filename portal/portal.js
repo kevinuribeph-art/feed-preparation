@@ -1018,7 +1018,7 @@
     // a reel's video (D-601): its ▶ in the cover's place; it opens the video there, with its controls and the cover behind it
     const vid = p.video && typeof p.video.ruta === 'string' && /reel/.test(p.tipo || '') ? p.video : null, dur = vid ? durTxt(vid.duracion) : '';
     const play = vid ? h('button', { type: 'button', class: 'vd-play', 'aria-label': 'Ver el vídeo' + (dur ? ` (${dur})` : '') }, ico('play')) : null;
-    if (play) play.addEventListener('click', () => verVideo(play, vid));
+    if (play) { play.addEventListener('click', () => verVideo(play, vid)); urls([vid.ruta], 'videos').catch(() => null); }   // firmado antes del toque: se pone en el mismo (Safari del iPhone)
     return h('div', { class: 'ig' }, h('div', { class: 'car' }, lista, n, ant, sig, play), dots);
   }
   function durTxt(d) {
@@ -1028,9 +1028,8 @@
   }
   async function verVideo(btn, v) {
     if (btn.getAttribute('aria-busy') === 'true') return;
-    btn.setAttribute('aria-busy', 'true');
-    let u = null; try { u = (await urls([v.ruta], 'videos'))[v.ruta]; } catch (e) { u = null; }
-    btn.removeAttribute('aria-busy');
+    const c0 = st.urls.get(v.ruta); let u = c0 && c0.hasta > Date.now() ? c0.url : null;
+    if (!u) { btn.setAttribute('aria-busy', 'true'); try { u = (await urls([v.ruta], 'videos'))[v.ruta]; } catch (e) { u = null; } btn.removeAttribute('aria-busy'); }
     if (!u) { toast('No se pudo abrir el vídeo: inténtalo en un momento.'); return; }
     if (!btn.isConnected) return;
     const car = btn.closest('.car'), img = car && car.querySelector('img[data-grande]');
@@ -1041,7 +1040,7 @@
     let otra = 0;
     el.addEventListener('error', async () => {
       if (el.error && el.error.code === 3) { toast('Este navegador no puede reproducir este vídeo.'); return; }
-      if (otra++) { toast('El vídeo no se puede ver ahora.'); return; }
+      if (otra++) { toast('El vídeo no se puede ver aquí: prueba en otro navegador o más tarde.'); return; }
       st.urls.delete(v.ruta); const t = el.currentTime || 0;   // its address expired: signed again, once
       try { const m = await urls([v.ruta], 'videos'); if (m[v.ruta] && el.isConnected) { el.src = m[v.ruta]; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); } } catch (e) { toast('El vídeo no se puede ver ahora.'); }
     });
@@ -1073,7 +1072,7 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Tab') {   // el foco no sale del diálogo de encima
       const top = document.querySelector('.dlg') || document.querySelector('.hoja'); if (!top) return;
-      const f = [...top.querySelectorAll('button,textarea,input,a[href],[tabindex="0"]')].filter(x => !x.disabled && x.offsetParent !== null);   // the links of a session's sheet too (D-378)
+      const f = [...top.querySelectorAll('button,textarea,input,a[href],[tabindex="0"],video[controls]')].filter(x => !x.disabled && x.offsetParent !== null);   // the links of a session's sheet too (D-378)
       if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -1081,6 +1080,8 @@
       return;
     }
     if (e.key !== 'Escape') return;
+    const vv = document.activeElement && document.activeElement.closest && document.activeElement.closest('.vd-ver');
+    if (vv && !document.querySelector('.dlg')) { const x = vv.querySelector('.vd-cerrar'); if (x) { e.preventDefault(); x.click(); return; } }   // con el foco en el vídeo: a la portada, no fuera de la publicación
     const d = document.querySelector('.dlg'); if (d) { if (d._quitar) d._quitar(); else { d.remove(); document.querySelector('.velo.alto')?.remove(); } return; }
     if (st.abierta) cerrar();
   });

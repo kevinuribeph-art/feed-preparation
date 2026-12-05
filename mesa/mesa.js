@@ -6799,14 +6799,17 @@ ${TK_FUENTES}
     const d = root.querySelector('.detail');
     d.innerHTML = `<div class="igwrap">${soloVer ? '' : '<div class="igtop"><button type="button" class="igedit" data-act="igedit" title="Editar la publicación o dejar una nota (solo en tu mesa)">Editar</button></div>'}`
       + `<div class="igcard${T.apilada ? ' apilada' : ''}" role="dialog" aria-label="${esc(titulo)}"${T.apilada ? ` style="width:${T.cw}px;height:${T.ch}px"` : ''}>`
-      + `<div class="igmw" style="width:${T.bw}px;height:${T.bh}px"><div class="igmedia" style="width:${T.w}px;height:${T.h}px">${media}${nav}</div></div>`
+      + `<div class="igmw" style="width:${T.bw}px;height:${T.bh}px"><div class="igmedia" style="width:${T.w}px;height:${T.h}px">${media}${nav}${igVideo(id, idx, P, B)}</div></div>`
       + `<div class="igside"><header class="ighead">${avatarHTML(c0)}<b>${esc(handle)}</b><button type="button" class="igx" data-act="close" aria-label="Cerrar">${IGX}</button></header>`
       + `<div class="ighd"><h2 class="igt">${esc(titulo)}</h2><p class="igf">${esc(igFechaPub(P.date))}</p>${pill}</div>`
       + `<div class="igbody">${cap}${lista ? `<div class="igcoms"><h3>Comentarios</h3>${lista}</div>` : ''}</div>`   // nothing read from its web: nothing said (lesson 94)
       + `<p class="igpie">Así lo ve el cliente: aquí solo se mira.</p></div></div></div>`;
     if (d.hidden || d.dataset.dlg !== 'ig') clearToasts();
     repeCancel(); d.hidden = false; d.dataset.dlg = 'ig'; delete d.dataset.slot; delete d.dataset.prev; delete d.dataset.file;
+    if (M.video) M.video.pintar(d);   // the video being watched, back in its place (D-601)
   }
+  // a reel's ▶ on its cover, as the client sees it (D-601): «Vista cliente», a story's post, a campaign's glance; never the month before
+  const igVideo = (id, idx, P, B) => { if (P.prev || idx || !M.video) return ''; const s = (B || S).slots.find(x => x.id === id); return s ? M.video.escena(s) : ''; };
   const igNav = dir => { if (ig) openIG(ig.id, ig.idx + dir); };
   // the editor's «Preview» (libre.js): the pieces of the vista cliente for post s with media of proportion R (w/h); the
   // caption as it will go up — the chosen one, else the one already in Notion
@@ -7551,7 +7554,7 @@ ${TK_FUENTES}
       if (e.key === 'Escape') { if (open) closeDetail(); else if (sel) { sel = null; renderTray(); renderBar(); } else traySoltar(); return; }
       const typing = e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'range';
       if (open && !typing && root.querySelector('.detail').dataset.dlg === 'trayview' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); trayNav(e.key === 'ArrowLeft' ? -1 : 1); return; }
-      if (open && !typing && root.querySelector('.detail').dataset.dlg === 'ig' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); igNav(e.key === 'ArrowLeft' ? -1 : 1); return; }
+      if (open && !typing && root.querySelector('.detail').dataset.dlg === 'ig' && !(e.target.closest && e.target.closest('.vd-ver')) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); igNav(e.key === 'ArrowLeft' ? -1 : 1); return; }
       if (open && !typing && root.querySelector('.detail').dataset.dlg === 'addmode' && (e.key === '1' || e.key === '2') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) { e.preventDefault(); elegirAddMode(e.key === '1' ? 'replace' : 'add'); return; }   // ⌘1 / ⌘2 are the browser's tabs (D-114)
       if (open && !typing && cur.slot && root.querySelector('.detail .stage') && !(e.target.closest && e.target.closest('.vd-ver')) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); openDetail(cur.slot, cur.idx + (e.key === 'ArrowLeft' ? -1 : 1)); }
       // ⌘E with a post open: its «Editar …» on the slide being seen, the field being typed in saved first (D-088); not in

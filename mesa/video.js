@@ -156,7 +156,11 @@
   const pendPoner = p => pendEscribir([...pendLeer().filter(x => x.ref.ruta !== p.ref.ruta), p]);
   const pendQuitar = rutas => pendEscribir(pendLeer().filter(x => !rutas.includes(x.ref.ruta)));
   let canal = null; try { canal = new BroadcastChannel('mesa-video'); } catch (e) { canal = null; }
-  if (canal) canal.onmessage = e => { if (e.data && e.data.t === 'pend') aplicar(); };
+  if (canal) canal.onmessage = e => {
+    const d = e.data || {};
+    if (d.t === 'pend') { aplicar(); limpiarHechas(); }
+    else if (d.t === 'quien' && Array.isArray(d.slots)) { const mias = d.slots.filter(id => activa(SUBIDAS.get(id))); if (mias.length) canal.postMessage({ t: 'subo', slots: mias }); }
+  };
 
   function esperar(u, ms) { return new Promise(res => { const t = setTimeout(fin, T.espera != null ? Math.min(ms, T.espera) : ms); function fin() { clearTimeout(t); if (u.despierta === fin) u.despierta = null; res(); } u.despierta = fin; }); }
   const despertar = u => { if (u && u.despierta) u.despierta(); };
@@ -167,7 +171,12 @@
   class Corte extends Error { constructor(m, o) { super(m); Object.assign(this, o || {}); } }
   async function cabeceras(extra) {
     const S = sb(), p = proy(); if (!S || !p) throw new Corte('sin conexión con el servidor', { fatal: true });
-    const tk = await S.token();
+    let tk;
+    try { tk = await S.token(); }
+    catch (e) {   // renovar la sesión: sin red (o el servidor caído), se espera como cualquier corte; sin sesión, lo dice
+      const ses = e && (e.codigo === 'sesion' || e.status === 400 || e.status === 401);
+      throw new Corte(ses ? 'la sesión no vale: entra otra vez en la Mesa y vuelve a subirlo' : 'sin conexión', ses ? { fatal: true, sesion: true } : { red: true });
+    }
     return { apikey: p.publica, Authorization: 'Bearer ' + tk, 'Tus-Resumable': '1.0.0', ...extra };
   }
   async function pedir(u, url, op) {
@@ -181,8 +190,8 @@
   async function corteDe(r, que) {
     const m = (await textoDe(r)).slice(0, 160);
     if (r.status === 401 || r.status === 403) return new Corte('la sesión no vale: entra otra vez en la Mesa y vuelve a subirlo', { fatal: true, sesion: true });
-    if (r.status === 404 || r.status === 410) return new Corte('la subida caducó', { caducada: true });
-    if (r.status === 409) return new Corte(que === 'crear' ? 'ese nombre ya existe en el almacén' : 'el servidor iba por otro sitio', que === 'crear' ? { fatal: true } : { dudoso: true });
+    if (r.status === 404 || r.status === 410) return que === 'crear' ? new Corte('el servidor no tiene dónde guardar los vídeos', { fatal: true }) : new Corte('la subida caducó', { caducada: true });
+    if (r.status === 409) return new Corte(que === 'crear' ? 'ese nombre ya existe en el almacén' : 'el servidor iba por otro sitio', que === 'crear' ? { fatal: true, existe: true } : { dudoso: true });
     if (r.status === 413) return new Corte('pesa más de lo que deja el servidor', { fatal: true });
     if (r.status === 400 || r.status === 415) return new Corte(m || 'el servidor no lo acepta', { fatal: true });
     return new Corte(m || 'error ' + r.status, { red: r.status >= 500 || r.status === 429 || !r.status });
@@ -192,8 +201,8 @@
     const meta = [['bucketName', 'videos'], ['objectName', u.ruta], ['contentType', u.tipo], ['cacheControl', '3600']].map(([k, v]) => k + ' ' + b64(v)).join(',');
     const r = await pedir(u, p.url + '/storage/v1/upload/resumable', { method: 'POST', headers: await cabeceras({ 'Upload-Length': String(u.peso), 'Upload-Metadata': meta, 'x-upsert': 'false' }) });
     if (r.status !== 201 && r.status !== 200) throw await corteDe(r, 'crear');
-    const loc = r.headers.get('Location'); let abs;
-    try { abs = new URL(loc, p.url + '/storage/v1/upload/resumable/'); } catch (e) { abs = null; }
+    const loc = r.headers.get('Location'); let abs = null;
+    if (loc) try { abs = new URL(loc, p.url + '/storage/v1/upload/resumable/'); } catch (e) { abs = null; }
     if (!abs || abs.origin !== new URL(p.url).origin) throw new Corte('el servidor no dijo dónde seguir', { fatal: true });   // el token nunca va a otro sitio
     return abs.href;
   }
@@ -216,10 +225,10 @@
   }
 
   async function bucle(u) {
-    let intentos = 0, sesion = 0;
+    let intentos = 0, sesion = 0, rehechas = 0;
     while (u.estado === 'sube' || u.estado === 'espera') {
       try {
-        if (!u.donde) { u.enviado = 0; u.donde = await tusCrear(u); }
+        if (!u.donde) { u.enviado = 0; u.donde = await tusCrear(u); u.empezada = true; }
         else if (u.dudoso) { u.enviado = await tusDonde(u); u.dudoso = false; }
         if (u.enviado >= u.peso) break;
         const buf = await u.blob.slice(u.enviado, Math.min(u.enviado + (T.trozo || TROZO), u.peso)).arrayBuffer();
@@ -231,9 +240,13 @@
       } catch (e) {
         if (u.estado !== 'sube' && u.estado !== 'espera') return;   // cancelada
         if (e && e.name === 'NotReadableError') { fallo(u, 'no se pudo leer el archivo: ¿se desconectó el disco?'); return; }
+        if (e && e.existe && u.empezada) { u.enviado = u.peso; break; }   // rehecha tras una que ya acabó (su última respuesta no llegó): el archivo está entero
         if (e && e.sesion && ++sesion < 2) { u.dudoso = !!u.donde; continue; }
         if (!(e instanceof Corte) || e.fatal) { fallo(u, mal(e)); return; }
-        if (e.caducada) { u.donde = null; u.dudoso = false; continue; }
+        if (e.caducada) {   // el servidor la olvidó: otra vez desde el principio, con una espera y no más de dos veces
+          if (++rehechas > 2) { fallo(u, mal(e)); return; }
+          u.donde = null; u.dudoso = false; await esperar(u, 2000); continue;
+        }
         u.dudoso = !!u.donde;
         const sinRed = navigator.onLine === false || e.red;
         if (sinRed && navigator.onLine === false) { u.estado = 'espera'; pintarFila(u.slot); await esperar(u, 30000); continue; }
@@ -323,17 +336,44 @@
     const r = V.abierto(id); if (!r || !r.s.video) return false;
     if (X.estadoDe(r.s) === 'publicado') { toast(V.PUB, { key: 'video-publicada' }); return false; }
     const ok = V.poner(id, null);
-    if (ok) { toast('Vídeo quitado: lo borra el servidor en dos días (⌘Z lo devuelve).', { key: 'video-quitado' }); repasarLuego(4000); }
+    if (ok) {
+      toast('Vídeo quitado: lo borra el servidor en dos días (⌘Z lo devuelve).', { key: 'video-quitado' }); repasarLuego(4000);
+      const r0 = raiz(), b = r0 && r0.querySelector(`.detail .vd-fila[data-vd-slot="${cssq(id)}"] [data-vd="subir"]`); if (b) b.focus({ preventScroll: true });   // la ventana se redibujó: el foco, en su fila
+    }
     return ok;
   }
 
   // ---------- poner las referencias pendientes (la ventana con el turno, con su tablero abierto) ----------
+  // lo que esta ventana subió y otra puso en su reel (con el turno): fuera de «subido, se pone…», con lo que tenga el reel
+  function limpiarHechas() {
+    const l = pendLeer(); let n = 0;
+    SUBIDAS.forEach((u, id) => { if (u.estado === 'pendiente' && !l.some(p => p.ref.ruta === u.ruta)) { SUBIDAS.delete(id); n++; pintarFila(id); } });
+    return n;
+  }
+  // una referencia que lleva rato esperando (otro navegador pudo dar su vídeo por quitado y el servidor borrarlo a los dos días):
+  // antes de ponerla, su registro; si ya no está, se dice; si está quitado, vuelve
+  const VIEJA = 9 * 60000, COMPRUEBA = new Set();
+  async function comprobarVieja(p) {
+    const ruta = p.ref.ruta; if (COMPRUEBA.has(ruta)) return; COMPRUEBA.add(ruta);
+    try {
+      const S = sb(); if (!S || !proy() || !S.usuario()) return;
+      const filas = await S.leer('videos?select=ruta,quitado,borrado&ruta=eq.' + encodeURIComponent(ruta));
+      if (!Array.isArray(filas)) return;
+      const f = filas.find(x => x && x.ruta === ruta);
+      if (!f || f.borrado) { pendQuitar([ruta]); limpiarHechas(); toast(`El vídeo de «${p.nombre}» ya no está en el servidor: súbelo otra vez.`, { key: 'video-viejo' }); return; }
+      if (f.quitado) await S.actualizar('videos?ruta=eq.' + encodeURIComponent(ruta) + '&borrado=is.null', { quitado: null });
+      pendEscribir(pendLeer().map(x => x.ref.ruta === ruta ? { ...x, visto: Date.now() } : x));
+      aplicar();
+    } catch (e) { /* otra vez en la siguiente vuelta */ }
+    finally { COMPRUEBA.delete(ruta); }
+  }
   function aplicar() {
-    const l = pendLeer(); if (!l.length || MOVIL || X.locked) return 0;
+    const l = pendLeer(); if (!l.length || MOVIL || X.locked || (V.puede && !V.puede())) return 0;   // con la Mesa al día y sin importar (D-596)
     const st = M.status && M.status(); if (!st || !st.key) return 0;
-    const hechas = []; let n = 0;
+    const hechas = []; let n = 0; const ahora = Date.now();
     for (const p of l.sort((a, b) => a.at - b.at)) {
       if (p.key !== st.key) continue;
+      if (ahora - p.at > VIEJA && !(p.visto && ahora - p.visto < VIEJA)) { comprobarVieja(p); continue; }
       hechas.push(p.ref.ruta);
       const r = V.abierto(p.slot), u = SUBIDAS.get(p.slot);
       if (u && u.ruta === p.ref.ruta) SUBIDAS.delete(p.slot);
@@ -342,7 +382,7 @@
       if (V.poner(p.slot, p.ref)) n++;
       pintarFila(p.slot);
     }
-    if (hechas.length) { pendQuitar(hechas); repasarLuego(5000); }
+    if (hechas.length) { pendQuitar(hechas); repasarLuego(5000); if (canal) canal.postMessage({ t: 'pend' }); }   // la ventana que lo subió deja su «se pone…»
     return n;
   }
 
@@ -400,8 +440,8 @@
       switch (u.estado) {
         case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>`;
         case 'hevc': return `<span class="vd-dato vd-aviso" role="status">En HEVC: puede no verse en Chrome o Firefox de Windows y Android.</span>${b('igual', 'Subir igualmente')}${b('cancelar', 'Cancelar')}`;
-        case 'sube': return `<span class="vd-dato" role="status">Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB</span>${b('cancelar', 'Cancelar')}${barra}`;
-        case 'espera': return `<span class="vd-dato vd-aviso" role="status">Sin conexión: sigue al volver · ${pc} %</span>${b('cancelar', 'Cancelar')}${barra}`;
+        case 'sube': return `<span class="vd-dato">Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB</span>${b('cancelar', 'Cancelar')}${barra}`;
+        case 'espera': return `<span class="vd-dato vd-aviso">Sin conexión: sigue al volver · ${pc} %</span>${b('cancelar', 'Cancelar')}${barra}`;
         case 'apunta': return `<span class="vd-dato" role="status">Terminando la subida…</span>${barra.replace(/width:\d+%/, 'width:100%')}`;
         case 'fallo': return `<span class="vd-dato vd-mal" role="alert">No se pudo subir el vídeo: ${esc(u.error || 'error')}</span>${b('reintentar', 'Reintentar')}${b('cancelar', 'Cancelar')}`;
         case 'pendiente': return `<span class="vd-dato" role="status">Vídeo subido: se pone en cuanto esta ventana use la Mesa.</span>`;
@@ -414,7 +454,7 @@
   function fila(s) {
     if (!s || !X.isReel(s.type) || MOVIL) return '';
     const u = SUBIDAS.get(s.id), v = V.de(s);
-    if (!u && !v && !V.vale(V.mes(s))) return '';
+    if (!u && !v && (!V.vale(V.mes(s)) || X.estadoDe(s) === 'publicado')) return '';   // nada que hacer: ni un mes que ya no guarda vídeos ni una Publicada sin él
     return `<div class="pacts vd-fila" data-vd-slot="${esc(s.id)}" data-vd-estado="${u ? u.estado : v ? 'video' : 'nada'}">${cuerpo(s, u, v, X.estadoDe(s) === 'publicado')}</div>`;
   }
   // el ▶ en el sitio de la portada (8.3): con la referencia ya a la vista (la del Mac, la del iPhone)
@@ -436,7 +476,7 @@
     const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.vd : null;
     const t = document.createElement('div'); t.innerHTML = html; const nuevo = t.firstElementChild;
     el.replaceWith(nuevo);
-    if (foco) { const b = nuevo.querySelector(`[data-vd="${foco}"]`) || nuevo.querySelector('button[data-vd]'); if (b) b.focus({ preventScroll: true }); }
+    if (foco) { const b = nuevo.querySelector(`[data-vd="${foco}"]`) || nuevo.querySelector('button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando): la fila, no fuera del diálogo
   }
 
   // ---------- verlo ----------
@@ -455,8 +495,9 @@
   async function ver(btn) {
     const id = btn.dataset.slot, ruta = btn.dataset.ruta; if (!ruta || btn.getAttribute('aria-busy') === 'true') return;
     btn.setAttribute('aria-busy', 'true');
-    let url;
-    try { url = await firmar(ruta); }
+    let url; const c0 = FIRMAS.get(ruta);
+    if (c0 && c0.hasta - Date.now() > 5 * 60000) url = c0.url;   // firmado al abrir la ventana: se pone en el mismo toque (Safari del iPhone)
+    else try { url = await firmar(ruta); }
     catch (e) { btn.removeAttribute('aria-busy'); toast('No se pudo abrir el vídeo: ' + mal(e).replace(/^./, c => c.toLowerCase())); return; }
     const b = btn.isConnected ? btn : document.querySelector(`.vd-play[data-slot="${cssq(id)}"][data-ruta="${cssq(ruta)}"]`);
     if (!b) return;
@@ -464,7 +505,7 @@
     const nodo = document.createElement('div'); nodo.className = 'vd-ver';
     const el = document.createElement('video');
     el.className = 'vd-v'; el.controls = true; el.preload = 'metadata'; el.playsInline = true; el.setAttribute('playsinline', '');
-    const caja0 = b.closest('.stage, .car'), portada = caja0 && caja0.querySelector('img.big, .lam img');
+    const caja0 = b.closest('.stage, .car, .igmedia'), portada = caja0 && caja0.querySelector('img.big, .lam img, img.igimg');
     if (portada && portada.src && portada.complete && portada.naturalWidth) el.poster = portada.currentSrc || portada.src;
     el.setAttribute('aria-label', 'Vídeo de ' + (b.dataset.nombre || 'el reel'));
     const x = document.createElement('button'); x.type = 'button'; x.className = 'vd-cerrar'; x.dataset.vd = 'cerrar'; x.setAttribute('aria-label', 'Volver a la portada'); x.title = 'Volver a la portada'; x.textContent = '×';
@@ -473,7 +514,7 @@
     el.addEventListener('error', () => {
       if (!viendo || viendo.el !== el) return;
       if (el.error && el.error.code === 3) { toast('Este navegador no puede reproducir este vídeo.'); return; }
-      if (viendo.otra++ >= 1) { toast('El vídeo no se puede ver ahora: ¿ya no está en el servidor?'); return; }
+      if (viendo.otra++ >= 1) { toast('El vídeo no se puede ver aquí: este navegador no lo reproduce o ya no está en el servidor.'); return; }   // Chrome sin HEVC da el 4, como una dirección que falla
       const t = el.currentTime || 0;
       firmar(ruta, true).then(u2 => { if (!viendo || viendo.el !== el) return; el.src = u2; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); }, () => toast('El vídeo no se puede ver ahora.'));
     });
@@ -485,6 +526,7 @@
   // tras dibujar la ventana (openDetail en el Mac, dibujar en el iPhone): el vídeo que se estaba viendo, en su sitio, sin pararse
   // (se vuelve a poner en la misma tarea en que se quitó: no llega a pararse); si su ▶ ya no está, se va
   function pintar(d) {
+    if (d && d.querySelectorAll) d.querySelectorAll('.vd-play[data-ruta]').forEach(b => { firmar(b.dataset.ruta).catch(() => null); });   // firmado antes del toque (una hora)
     if (!viendo || !d) return;
     const b = d.querySelector(`.vd-play[data-slot="${cssq(viendo.slot)}"][data-ruta="${cssq(viendo.ruta)}"]`);
     if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); } else soltarViendo();
@@ -504,6 +546,10 @@
   function pedirSubir(id, f) { subir(id, f).catch(e => { toast('No se pudo subir el vídeo: ' + mal(e)); const u = SUBIDAS.get(id); if (u && u.estado === 'prepara') { SUBIDAS.delete(id); pintarFila(id); } }); }
 
   // ---------- gestos ----------
+  // Esc con el foco en el vídeo: vuelve a la portada (la × lo dice), no cierra la ventana
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && viendo && e.target && e.target.closest && e.target.closest('.vd-ver')) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); } }, true);
+  // recargar o cerrar con una subida a medias: el navegador pregunta antes (la subida se corta, D-600)
+  window.addEventListener('beforeunload', e => { if ([...SUBIDAS.values()].some(u => ['prepara', 'hevc', 'sube', 'espera', 'apunta'].includes(u.estado))) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#mesa [data-vd], #movil [data-vd]'); if (!b || b.disabled) return;
     const id = b.dataset.slot, que = b.dataset.vd;
@@ -526,6 +572,7 @@
   setInterval(() => {
     const l = X.locked;
     if ((eraLocked && !l) || pendLeer().length) aplicar();
+    if ([...SUBIDAS.values()].some(u => u.estado === 'pendiente')) limpiarHechas();
     if (eraLocked && !l) repasarLuego(8000);
     eraLocked = l;
   }, MOVIL ? 60000 : 5000);
@@ -534,14 +581,21 @@
   function alAbrir() { aplicar(); repasarLuego(20000); }
 
   // ---------- al recargar se pierde (8.2): se dice al volver ----------
-  const cortadas = ssLeer();
-  if (cortadas.length) {
+  // (una pestaña duplicada copia la lista: lo que otra ventana sigue subiendo no se dice)
+  const cortadas0 = ssLeer();
+  if (cortadas0.length) {
     ssPoner([]);
-    setTimeout(() => toast(cortadas.length === 1 ? `Se cortó la subida del vídeo de «${cortadas[0].nombre}» al recargar: vuelve a subirlo.` : `Se cortaron ${cortadas.length} subidas de vídeo al recargar: vuelve a subirlos.`, { ms: 12000, key: 'video-cortada' }), 1500);
+    const siguen = new Set();
+    let oir = null; if (canal) { oir = e => { const d = e.data || {}; if (d.t === 'subo' && Array.isArray(d.slots)) d.slots.forEach(x => siguen.add(x)); }; canal.addEventListener('message', oir); canal.postMessage({ t: 'quien', slots: cortadas0.map(x => x.slot) }); }
+    setTimeout(() => {
+      if (oir) canal.removeEventListener('message', oir);
+      const cortadas = cortadas0.filter(x => !siguen.has(x.slot)); if (!cortadas.length) return;
+      toast(cortadas.length === 1 ? `Se cortó la subida del vídeo de «${cortadas[0].nombre}» al recargar: vuelve a subirlo.` : `Se cortaron ${cortadas.length} subidas de vídeo al recargar: vuelve a subirlos.`, { ms: 12000, key: 'video-cortada' });
+    }, 1500);
   }
 
   const CSS = `#mesa .vd-fila{margin-top:6px}
-#mesa .vd-fila .vd-dato{flex:1 1 auto;min-width:0;margin-right:auto;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#mesa .vd-fila .vd-dato{flex:1 1 auto;min-width:0;margin-right:auto;color:var(--mute);font-size:12px;overflow-wrap:anywhere}
 #mesa .vd-fila .vd-aviso{color:var(--ink-2,var(--ink))}#mesa .vd-fila .vd-mal{color:var(--red)}
 #mesa .vd-fila .vd-barra{flex:1 0 100%;height:3px;margin-top:2px;border-radius:2px;background:var(--line2);overflow:hidden}
 #mesa .vd-fila .vd-barra i{display:block;height:100%;background:var(--acc);transition:width .3s ease-out}
@@ -550,8 +604,8 @@
 :is(#mesa,#movil) .vd-play:focus-visible{outline:2px solid var(--focus);outline-offset:3px}:is(#mesa,#movil) .vd-play[aria-busy="true"]{opacity:.6;cursor:progress}
 :is(#mesa,#movil) .vd-ver{position:absolute;inset:0;z-index:5;background:#000}
 :is(#mesa,#movil) .vd-ver video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
-:is(#mesa,#movil) .vd-cerrar{position:absolute;top:8px;right:8px;z-index:1;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:400 20px/1 var(--font,system-ui);cursor:pointer}
-:is(#mesa,#movil) .vd-cerrar:focus-visible{outline:2px solid #fff;outline-offset:2px}#movil .vd-cerrar{width:44px;height:44px;top:6px;right:6px}#movil .vd-play{width:64px;height:64px;margin:-32px 0 0 -32px}
+:is(#mesa,#movil) .vd-cerrar{position:absolute;top:8px;left:50%;margin-left:-16px;z-index:1;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:400 20px/1 var(--font,system-ui);cursor:pointer}
+:is(#mesa,#movil) .vd-cerrar:focus-visible{outline:2px solid #fff;outline-offset:2px}#movil .vd-cerrar{width:44px;height:44px;top:6px;margin-left:-22px}#movil .vd-play{width:64px;height:64px;margin:-32px 0 0 -32px}
 #mesa .vd-caja{position:relative;width:min(100%,280px);aspect-ratio:9/16;margin:0 auto 8px;overflow:hidden;border-radius:var(--r-sm,6px);background:var(--stage)}
 #mesa.client .vd-fila{display:none}
 @media (prefers-reduced-motion:reduce){:is(#mesa,#movil) .vd-play,#mesa .vd-fila .vd-barra i{transition:none}:is(#mesa,#movil) .vd-play:hover,:is(#mesa,#movil) .vd-play:active{transform:none}}`;
@@ -562,7 +616,7 @@
     fila, escena, boton, caja, pintar, cerrado, soltar, alAbrir,
     estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido } : null; },
     pendientes: () => pendLeer(),
-    _test: { T, SUBIDAS, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); soltarViendo(); } }
+    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila
   (window.MESA_CARGA = window.MESA_CARGA || {}).video = 'ok';   // D-115 (B2)

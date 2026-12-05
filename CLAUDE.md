@@ -98,6 +98,18 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   en `.claude/guardia.json` (fuera de git: el R2 de Zernio y las fechas no van al repo). Sus avisos al iPhone y «3 h sin mirar» van por
   la tarea de los avisos (`mesa-avisos`): sin ella quedan el correo y «Avisos». Órdenes: `node tools/web.mjs guardia <p>
   [ver|probar|quitar] [--si]`, `guardia-tarea <p> si|no [--si]` y `caducidades <p> [poner] [--si]`.
+- Los vídeos de los reels (D-595 a D-597, esquema `mesa` 10): en `servidor/esquema.sql`, el almacén privado `videos` del portal
+  (500 MB por archivo, `VIDEO_TOPE`; MP4 y MOV; ruta `<cliente>/<id de la publicación>/<nombre nuevo>`; solo Kevin sube y nadie
+  borra con su sesión), el registro `public.videos` (solo Kevin; `subido` y `quitado` con la hora del servidor) y la columna
+  `publicaciones.video`. Los clientes los ven por `firmar` (una hora, solo el que nombra una fila visible suya); Kevin firma con su
+  sesión. `servidor/funciones/videos.ts` (sin JWT, su llave `VIDEOS_LLAVE`), que la tarea `mesa-videos` despierta a las 04:00 de
+  Madrid (`servidor/videos-tarea.sql`: 02:00 y 03:00 UTC, en Vault su dirección y su llave), borra por la API de Storage los de un
+  mes de dos meses atrás (y su referencia en el portal), los quitados y los archivos sin registro de más de dos días, y apunta
+  `videos_borrados` o `videos_fallo` en la actividad (`mesa_videos_pendientes`, `mesa_videos_hecho`, solo para la función), y la hora de
+  cada pasada en `mesa.videos_pasada`. Nunca borra uno que nombra una publicación sin registro; `borrar-cliente` borra también sus vídeos.
+  `servidor/videos-pruebas.sql`, solo en pruebas (deja mover el «hoy» de una pasada). Órdenes: `node tools/web.mjs videos <p>
+  [ver|probar|quitar] [--si]` (también sube el tope global de archivos del proyecto, `config/storage`, si es menor: hace falta el
+  plan Pro) y `videos-tarea <p> si|no [--si]`.
 - Las copias (D-484): `tools/huellas.mjs <.tar>…` comprueba un «Exportar todo»; `tools/copia-fuera.mjs` (restic, cifrado aquí antes
   de salir) la copia fuera de casa, con lo que copia y adónde en `.claude/copia.json` (fuera de git) y su clave en `.env` (`COPIA_CLAVE`);
   nunca `forget` ni `prune`.
@@ -192,6 +204,11 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   el SMTP con un servidor simulado en 127.0.0.1 y las órdenes con un `.env` inventado). Antes de cada PR que toque `servidor/mesa.sql`,
   `servidor/funciones/guardia.ts`, `avisos.ts` o esas órdenes, entera en verde, con `avisos-servidor` y `mesa-servidor`. Un correo de
   verdad, solo en el real con su OK (`guardia real probar --si`).
+- Los vídeos (D-595 a D-597), contra el proyecto de pruebas (nunca el real) y con el cerrojo `supabase`: `node tests/videos-servidor.mjs`
+  (necesita `web.mjs esquema pruebas`, `mesa pruebas`, `videos pruebas` y `funciones pruebas`; la tarea, solo si pruebas puede
+  encender pg_cron y pg_net sin mandar avisos de verdad); sin red, `--sin-red`. En pruebas (plan gratis) el tope de 500 MB se prueba
+  con un almacén pequeño. Antes de cada PR que toque `servidor/esquema.sql`, `servidor/mesa.sql`, `servidor/funciones/videos.ts` o
+  `firmar.ts`, `servidor/videos-*.sql` o esas órdenes, entera en verde, con `portal-aislamiento` y `mesa-servidor`.
 - Las copias, sin red: `node tests/huellas.mjs` y `node tests/copia-fuera.mjs` (un restic inventado).
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
   protegidas de macOS (Escritorio, Documentos).
@@ -210,7 +227,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
 - Con `guardia real --si`, la clave del buzón de los códigos (`SMTP_CLAVE`) vive también como secreto `GUARDIA_SMTP_CLAVE` del proyecto real
   (como ya vivía en el SMTP de Supabase): si cambia la contraseña de acceso@, ponla en `.env` y en el SMTP de Supabase y vuelve a pasar
   `guardia real --si` (si no, la Mesa avisa «No puedo mandarte los correos de la guardia»).
-- La llave de la guardia (`GUARDIA_PRUEBAS_LLAVE`, `GUARDIA_REAL_LLAVE`) la crea igual, una vez, `tools/web.mjs guardia`; `COPIA_CLAVE` (la
+- La llave de la guardia (`GUARDIA_PRUEBAS_LLAVE`, `GUARDIA_REAL_LLAVE`) y la de los vídeos (`VIDEOS_PRUEBAS_LLAVE`, `VIDEOS_REAL_LLAVE`)
+  las crean igual, una vez, `tools/web.mjs guardia` y `tools/web.mjs videos`; `COPIA_CLAVE` (la
   del repositorio de las copias) la pone Kevin y la guarda también en su app Contraseñas: sin ella la copia no se puede leer.
 - Las de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_REAL_TOKEN`, `SUPABASE_PRUEBAS_*`, `SUPABASE_*`) y las del buzón de los códigos (`SMTP_*`) viven igual, solo en `.env`; las lee
   `tools/web.mjs`. Solo la clave «publishable» puede ir en una página (está hecha para eso, con los permisos por fila). Solo claves

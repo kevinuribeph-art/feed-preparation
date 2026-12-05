@@ -32,7 +32,8 @@
 //                                                     «Responder a» el correo de Kevin. --prueba-a: el mismo correo a otra dirección,
 //                                                     sin crear nada. En el real, solo con --si; en pruebas nunca se envía: se guarda el
 //                                                     .eml (--buzon=<carpeta>)
-//   node tools/web.mjs funciones <pruebas|real>       despliega servidor/funciones/firmar.ts (URL firmadas de lo que se puede ver)
+//   node tools/web.mjs funciones <pruebas|real>       despliega servidor/funciones/firmar.ts (URL firmadas de lo que se puede ver;
+//                                                     desde D-596, también los vídeos de los reels)
 //   node tools/web.mjs borrar-cliente <pruebas|real> <id>   borra sus archivos y todo lo suyo; el id no se vuelve a usar
 //   node tools/web.mjs mesa <pruebas|real> [--si]     aplica servidor/mesa.sql (la Mesa en el servidor; después de `esquema`).
 //                                                     En el real, solo con --si. Nunca uno más viejo que el aplicado, ni si la
@@ -90,6 +91,22 @@
 //                                                     del servidor; con «poner» o --archivo, la deja igual a la del archivo (por
 //                                                     omisión .claude/guardia.json, fuera de git): solo nombres y fechas, nunca una
 //                                                     clave. En el real, solo con --si
+//   node tools/web.mjs videos <pruebas|real> [ver|probar|quitar] [--si]   los vídeos de los reels (lote 7 de «Mesa 7.0», D-595 a
+//                                                     D-597): aplica servidor/esquema.sql (el almacén `videos`, 500 MB por vídeo, solo MP4
+//                                                     y MOV; el registro `videos`; la columna `publicaciones.video`; sus permisos), sube
+//                                                     el tope global de archivos del proyecto a 500 MB si es menor (si el plan no lo deja:
+//                                                     en el real, no sigue; en pruebas, lo dice y sigue), y despliega
+//                                                     servidor/funciones/videos.ts (sin JWT: la llama su tarea con su llave) con sus
+//                                                     secretos VIDEOS_LLAVE (creada una vez en .env, VIDEOS_PRUEBAS_LLAVE o
+//                                                     VIDEOS_REAL_LLAVE) y VIDEOS_PRUEBAS. En pruebas, además servidor/videos-pruebas.sql.
+//                                                     «ver», cómo está (solo lee); «probar», una pasada ya (a cualquier hora); «quitar», la
+//                                                     función y sus secretos (antes, la tarea; el almacén, el registro y la columna se
+//                                                     quedan). En el real, sin --si solo dice lo que haría. Antes, `mesa` con el esquema 10
+//   node tools/web.mjs videos-tarea <pruebas|real> si|no [--si]   el borrado de cada día (servidor/videos-tarea.sql): su dirección y
+//                                                     su llave en Vault y la tarea `mesa-videos` (02:00 y 03:00 UTC; la función solo actúa
+//                                                     a las 04:00 de Madrid); «no» la quita (las extensiones se quedan). Antes, `videos` y
+//                                                     la tarea de los avisos (enciende pg_cron y pg_net). En el real, sin --si solo dice lo
+//                                                     que haría
 import { readFileSync, existsSync, mkdirSync, writeFileSync, appendFileSync, chmodSync } from 'node:fs';
 import { randomBytes, generateKeyPairSync, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -125,7 +142,8 @@ export const clave = n => (process.env[n] || leerEnv()[n] || '').trim();
 export function releerEnv() { ENV = null; ENV_RUTA = null; leerEnv(); }
 
 const SECRETOS = () => ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_REAL_TOKEN', 'SUPABASE_PRUEBAS_SECRETA', 'SUPABASE_SECRETA', 'SMTP_CLAVE', 'ZERNIO_API_KEY', 'ZERNIO_PRUEBAS_CLAVE',
-  ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`)), 'GUARDIA_PRUEBAS_LLAVE', 'GUARDIA_REAL_LLAVE'].map(clave).filter(Boolean);
+  ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`)), 'GUARDIA_PRUEBAS_LLAVE', 'GUARDIA_REAL_LLAVE',
+  'VIDEOS_PRUEBAS_LLAVE', 'VIDEOS_REAL_LLAVE'].map(clave).filter(Boolean);
 // El token de gestión de cada proyecto: el real puede tener el suyo (cada token, limitado a un proyecto).
 const tokenDe = ref => (ref && ref === clave('SUPABASE_REF') && clave('SUPABASE_REAL_TOKEN')) || clave('SUPABASE_ACCESS_TOKEN');
 // Toda salida pasa por aquí antes de recortarse (lección 121).
@@ -313,6 +331,9 @@ async function mandarCorreo(P, para, m, responderA, buzon) {
 
 // La guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482).
 const preGuardia = cual => `GUARDIA_${cual === 'real' ? 'REAL' : 'PRUEBAS'}_`;
+// Los vídeos de los reels (lote 7 de «Mesa 7.0»): 500 MB por vídeo, la misma cifra en servidor/esquema.sql y en la Mesa.
+export const VIDEO_TOPE = 524288000;
+const preVideos = cual => `VIDEOS_${cual === 'real' ? 'REAL' : 'PRUEBAS'}_`;
 const GUARDIA_SERVICIOS = ['portal', 'mesa', 'nube', 'r2', 'zernio'];
 const GUARDIA_HOSTS = { portal: 'clientes.uribevisuals.studio', mesa: 'mesa.uribevisuals.studio', zernio: 'zernio.com' };
 const HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -386,6 +407,35 @@ async function guardiaVer(P) {
   const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
   const t = c && c.cron ? (await sqlDe(P, `select schedule, active from cron.job where jobname = 'mesa-guardia'`))[0] : null;
   return { ...v, tarea: t ? `mesa-guardia («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna' };
+}
+
+// Cómo están los vídeos (solo lee): el almacén, el tope global, el registro, los archivos, la tarea y lo último que apuntó el borrado.
+// Nunca una ruta (lleva el cliente) ni una clave.
+async function videosVer(P, leerTope) {
+  const [x] = await sqlDe(P, `select to_regclass('public.videos') is not null as registro,
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'publicaciones' and column_name = 'video') as columna,
+    (select jsonb_build_object('tope', b.file_size_limit, 'tipos', b.allowed_mime_types, 'publico', b.public) from storage.buckets b where b.id = 'videos') as almacen`);
+  if (!x || !x.registro) return { videos: 'sin el registro (node tools/web.mjs videos …)' };
+  const [v] = await sqlDe(P, `select
+    (select count(*) from public.videos where borrado is null and quitado is null)::int as vivos,
+    (select count(*) from public.videos where borrado is null and quitado is not null)::int as quitados,
+    (select count(*) from public.videos where borrado is not null)::int as borrados,
+    (select count(*) from storage.objects where bucket_id = 'videos')::int as archivos,
+    (select coalesce(sum((metadata ->> 'size')::bigint), 0) from storage.objects where bucket_id = 'videos')::bigint as bytes,
+    (select count(*) from public.publicaciones where video is not null)::int as referencias`);
+  const ult = await sqlDe(P, `select to_char(a.hora at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI') as hora, a.tipo, a.detalle::text as detalle
+    from mesa.actividad a where a.tipo in ('videos_borrados', 'videos_fallo') order by a.id desc limit 5`).catch(() => []);
+  const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
+  const t = c && c.cron ? (await sqlDe(P, `select schedule, active from cron.job where jobname = 'mesa-videos'`))[0] : null;
+  const [hp] = await sqlDe(P, `select to_regclass('mesa.videos_pasada') is not null as hay`);
+  const [pa] = hp && hp.hay ? await sqlDe(P, `select jsonb_build_object(
+      'ultima', to_char(ultima at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI'), 'bien', to_char(bien at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI'),
+      'sin_fallo', bien is not distinct from ultima) as p from mesa.videos_pasada where id`) : [{}];
+  return { almacen: x.almacen, columna: x.columna ? 'sí' : 'no', tope_global: Math.round((await leerTope()) / 1048576) + ' MB',
+    registro: { vivos: v.vivos, quitados: v.quitados, borrados: v.borrados }, archivos: v.archivos, peso: Math.round(+v.bytes / 1048576) + ' MB',
+    referencias: v.referencias, tarea: t ? `mesa-videos («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
+    ultima_pasada: pa && pa.p ? `${pa.p.ultima}${pa.p.sin_fallo ? ' (bien)' : `; la última sin fallo, ${pa.p.bien || 'ninguna'}`}` : 'ninguna',
+    ultimo: ult.map(f => [f.hora, f.tipo, f.detalle].join(' · ')) };
 }
 
 const ORDENES = {
@@ -887,6 +937,124 @@ const ORDENES = {
     return { proyecto: P.ref, tarea: t ? `${t.jobname} («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
       vault: `${x.en_vault} de 2 secretos de la tarea`, encendida: x.encendida ? 'sí' : 'no' };
   },
+  // Los vídeos de los reels (lote 7 de «Mesa 7.0», D-595 a D-597). El esquema del portal lleva el almacén, el registro, la columna y
+  // sus permisos (los permisos por columna de `publicaciones` se rehacen en cada `esquema`: no pueden ir en otro archivo). La llave
+  // de la función solo va en sus secretos y, con `videos-tarea`, en Vault; nunca se imprime.
+  async videos(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'ver' || x === 'probar' || x === 'quitar') || 'poner';
+    if (op.some(x => x !== que && x !== '--si')) throw new Fallo('di «ver», «probar», «quitar», «--si» o nada');
+    if (cual === 'real' && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (cual === 'pruebas' && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const pre = preVideos(cual), url = `${P.url}/functions/v1/videos/pasada`, mb = n => Math.round(n / 1048576) + ' MB';
+    const leerTope = async () => {
+      const g = await gestion(`projects/${P.ref}/config/storage`);
+      const t = g.ok && g.json && +g.json.fileSizeLimit;
+      if (!t) throw new Fallo(`no se pudo leer el tope global de archivos del proyecto (${g.status})`);
+      return t;
+    };
+    if (que === 'ver') return { proyecto: P.ref, ...(await videosVer(P, leerTope)) };
+    if (que === 'quitar') {
+      // la vuelta atrás de la función (el almacén, el registro y la columna se quedan: los quita solo quien los borre a mano). Antes, la tarea.
+      const nombres = ['VIDEOS_LLAVE', 'VIDEOS_PRUEBAS'];
+      if (cual === 'real' && !op.includes('--si'))
+        return { proyecto: P.ref, haria: ['comprobar que la tarea mesa-videos ya no está (si está, no sigo)', 'borrar la función videos', `quitar sus secretos ${nombres.join(', ')}`,
+          `la llave de .env (${pre}LLAVE) se queda, por si vuelve`, 'el almacén videos, el registro y la columna publicaciones.video se quedan (sin la función, nada se borra solo)'],
+          siguiente: 'repite con --si (con el OK de Kevin)' };
+      const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
+      if (c && c.cron && (await sqlDe(P, `select 1 from cron.job where jobname = 'mesa-videos'`)).length)
+        throw new Fallo(`la tarea mesa-videos sigue puesta: antes, node tools/web.mjs videos-tarea ${cual} no${cual === 'real' ? ' --si' : ''}`);
+      const f = await gestion(`projects/${P.ref}/functions/videos`, { method: 'DELETE' });
+      if (!f.ok && f.status !== 404) throw new Fallo(`la función no se borró (${f.status}): ${f.text}`);
+      const l = await gestion(`projects/${P.ref}/secrets`);
+      const hay = (Array.isArray(l.json) ? l.json : []).map(x => x && x.name).filter(n => nombres.includes(n));
+      if (hay.length) { const d = await gestion(`projects/${P.ref}/secrets`, { method: 'DELETE', body: hay }); if (!d.ok) throw new Fallo(`los secretos no se quitaron (${d.status})`); }
+      return { proyecto: P.ref, funcion: f.status === 404 ? 'no estaba' : 'borrada', secretos: hay.length ? `quitados: ${hay.join(', ')}` : 'ninguno' };
+    }
+    if (que === 'probar') {
+      const llave = clave(pre + 'LLAVE');
+      if (cual === 'real' && !op.includes('--si'))
+        return { proyecto: P.ref, haria: [`pedir una pasada ya a ${url} con ${pre}LLAVE: borra lo que toque hoy (la regla de cada día)`,
+          ...(LLAVE.test(llave) ? [] : [`(falta ${pre}LLAVE en .env: antes, node tools/web.mjs videos ${cual} --si)`])], siguiente: 'repite con --si (con el OK de Kevin)' };
+      if (!LLAVE.test(llave)) throw new Fallo(`falta ${pre}LLAVE en .env: antes, node tools/web.mjs videos ${cual}`);
+      const r = await pedir(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-videos-llave': llave }, body: { ya: true } });
+      return { proyecto: P.ref, pasada: r.json || `contestó ${r.status}: ${r.text}` };
+    }
+    if (cual === 'real' && !op.includes('--si')) {
+      return { proyecto: P.ref, haria: [
+        'comprobar que el real tiene mesa.sql con el esquema 10 y no tiene mesa.videos_pruebas',
+        'aplicar servidor/esquema.sql: el almacén videos (500 MB, MP4 y MOV), el registro videos, la columna publicaciones.video y sus permisos',
+        `leer el tope global de archivos del proyecto y, si es menor, subirlo a ${mb(VIDEO_TOPE)} (si el plan no lo deja, no sigo y no cambio nada)`,
+        clave(pre + 'LLAVE') ? `usar ${pre}LLAVE de .env` : `crear y guardar en .env ${pre}LLAVE (una sola vez)`,
+        'poner los secretos VIDEOS_LLAVE y VIDEOS_PRUEBAS=0', 'desplegar servidor/funciones/videos.ts sin JWT', 'comprobar que …/videos/pasada sin la llave contesta 401'],
+        siguiente: 'repite con --si (con el OK de Kevin); después, funciones real (firmar con los vídeos) y videos-tarea real si --si' };
+    }
+    const [e] = await sqlDe(P, `select coalesce((select (to_jsonb(a) ->> 'esquema')::integer from mesa.ajustes a where a.id), 0) as esquema,
+      to_regclass('mesa.videos_pruebas') is not null as pruebas, to_regprocedure('public.mesa_videos_pendientes(jsonb)') is not null as fn`);
+    if (!e || +e.esquema < 10 || !e.fn) throw new Fallo(`antes, node tools/web.mjs mesa ${cual}${cual === 'real' ? ' --si' : ''}: hace falta mesa.sql con el esquema 10`);
+    if (cual === 'real' && e.pruebas) throw new Fallo('el real tiene mesa.videos_pruebas (es solo de pruebas: deja fijar la hora de una pasada): no sigo');
+    // El tope global: si es menor que el de un vídeo, se sube (un vídeo más grande que el global no entra aunque el almacén lo deje).
+    const global = await leerTope();
+    let tope = { antes: mb(global), ahora: mb(global) };
+    if (global < VIDEO_TOPE) {
+      const t = await gestion(`projects/${P.ref}/config/storage`, { method: 'PATCH', body: { fileSizeLimit: VIDEO_TOPE } });
+      const ahora = t.ok ? await leerTope() : global;
+      if (ahora < VIDEO_TOPE) {
+        if (cual === 'real') throw new Fallo(`el plan del proyecto no deja ${mb(VIDEO_TOPE)} por archivo (se queda en ${mb(ahora)}${t.ok ? '' : `, ${t.status}`}): hace falta el plan Pro. No he cambiado nada`);
+        tope = { antes: mb(global), ahora: mb(ahora), nota: `el plan de pruebas no deja ${mb(VIDEO_TOPE)}: el tope de los vídeos se prueba con un almacén pequeño` };
+      } else tope = { antes: mb(global), ahora: mb(ahora) };
+    }
+    const q = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: readFileSync(join(AQUI, '..', 'servidor', 'esquema.sql'), 'utf8') } });
+    if (!q.ok) throw new Fallo(`el esquema no entró (${q.status}): ${q.text}`);
+    if (cual === 'pruebas') {
+      const x = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: readFileSync(join(AQUI, '..', 'servidor', 'videos-pruebas.sql'), 'utf8') } });
+      if (!x.ok) throw new Fallo(`videos-pruebas.sql no entró (${x.status}): ${x.text}`);
+    }
+    let llave = clave(pre + 'LLAVE'), nueva = false;
+    if (!llave) { llave = randomBytes(32).toString('base64url'); guardarEnv({ [pre + 'LLAVE']: llave }); nueva = true; }
+    if (!LLAVE.test(llave)) throw new Fallo(`${pre}LLAVE: de 32 a 128 letras, cifras, - o _`);
+    const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: [{ name: 'VIDEOS_LLAVE', value: llave }, { name: 'VIDEOS_PRUEBAS', value: cual === 'pruebas' ? '1' : '0' }] });
+    if (!s.ok) throw new Fallo(`los secretos no entraron (${s.status}): ${s.text}`);
+    await desplegar(P, 'videos', false);
+    let r = null;
+    for (let i = 0; i < 15; i++) {
+      if (i) await new Promise(f => setTimeout(f, 2000));
+      r = await pedir(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: {} });
+      if (r.status === 401 && r.json && r.json.error && r.json.error.codigo === 'llave') break;
+    }
+    return { proyecto: P.ref, esquema: 'aplicado (almacén videos, registro, columna publicaciones.video, permisos)', tope_global: tope,
+      funcion: 'videos desplegada (sin JWT)', ...(cual === 'pruebas' ? { pruebas: 'videos-pruebas.sql aplicado' } : {}),
+      secretos: { VIDEOS_LLAVE: 'sí (no se enseña)', VIDEOS_PRUEBAS: cual === 'pruebas' ? '1' : '0' },
+      env: nueva ? `nueva en .env: ${pre}LLAVE` : 'la de .env, sin cambios',
+      sin_llave: r && r.status === 401 ? 'rechazada (401)' : `contestó ${r && r.status}: mírala` };
+  },
+  // El borrado de cada día (servidor/videos-tarea.sql). La llave solo va en el SQL que se manda, a Vault.
+  async 'videos-tarea'(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'si' || x === 'no');
+    if (!que || op.some(x => x !== que && x !== '--si')) throw new Fallo('di «si» o «no»');
+    if (cual === 'real' && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (cual === 'pruebas' && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const url = `${P.url}/functions/v1/videos/pasada`, llave = clave(preVideos(cual) + 'LLAVE');
+    if (que === 'si' && !LLAVE.test(llave)) throw new Fallo(`falta ${preVideos(cual)}LLAVE en .env: antes, node tools/web.mjs videos ${cual}`);
+    if (cual === 'real' && !op.includes('--si')) {
+      return { proyecto: P.ref, haria: que === 'si'
+        ? [`guardar en Vault mesa_videos_url (${url}) y mesa_videos_llave (${preVideos(cual)}LLAVE)`, 'programar la tarea mesa-videos a las 02:00 y 03:00 UTC (la función solo actúa a las 04:00 de Madrid; pg_cron y pg_net, ya encendidos por los avisos)']
+        : ['quitar la tarea mesa-videos y sus dos secretos de Vault (las extensiones se quedan)'],
+        siguiente: 'repite con --si (con el OK de Kevin)' };
+    }
+    let sql = readFileSync(join(AQUI, '..', 'servidor', 'videos-tarea.sql'), 'utf8');
+    for (const [marca, v] of [['__VIDEOS_ACCION__', que], ['__VIDEOS_URL__', que === 'si' ? url : ''], ['__VIDEOS_LLAVE__', que === 'si' ? llave : '']]) {
+      if (sql.split(`'${marca}'`).length !== 2) throw new Fallo(`servidor/videos-tarea.sql: la marca ${marca}, una vez`);
+      if (!/^[A-Za-z0-9_:/.-]*$/.test(v)) throw new Fallo('un valor raro para la tarea: paro');
+      sql = sql.split(`'${marca}'`).join(`'${v}'`);
+    }
+    const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: sql } });
+    if (!r.ok) throw new Fallo(`la tarea no entró (${r.status}): ${r.text}`);
+    const [x] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron,
+      (select count(*) from vault.secrets where name in ('mesa_videos_url', 'mesa_videos_llave'))::int as en_vault`);   // un nombre con «secret» o «key» saldría tapado
+    const t = x.cron ? (await sqlDe(P, `select jobname, schedule, active from cron.job where jobname = 'mesa-videos'`))[0] : null;
+    return { proyecto: P.ref, tarea: t ? `${t.jobname} («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
+      vault: `${x.en_vault} de 2 secretos de la tarea` };
+  },
   // Las caducidades (D-482): solo nombres y fechas, nunca una clave. Sin --archivo ni «poner», la lista del servidor. Con ellos, la
   // tabla queda igual al archivo (fuera de git; por omisión .claude/guardia.json, su lista `caducidades`). En el real, solo con --si.
   async caducidades(cual, ...op) {
@@ -963,22 +1131,45 @@ const ORDENES = {
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id || '')) throw new Fallo('falta el id del cliente');
     if (!P.secreta) throw new Fallo('falta la clave secreta de ese proyecto en .env');
     let n = 0;
+    const listar = async (b, prefijo) => {
+      const l = await pedir(`${P.url}/storage/v1/object/list/${b}`, { method: 'POST', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefix: prefijo, limit: 1000, offset: 0 } });
+      if (!l.ok) throw new Fallo(`no se pudo listar ${b} (${l.status}): ${l.text}`);
+      return (l.json || []).filter(x => x && x.name);
+    };
+    const borrar = async (b, rutas) => {
+      const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
+      if (!d.ok) throw new Fallo(`no se pudieron borrar archivos de ${b} (${d.status}): ${d.text}`);
+      n += rutas.length;
+    };
     for (const b of ['fotos', 'facturas']) {
       for (;;) {
-        const l = await pedir(`${P.url}/storage/v1/object/list/${b}`, { method: 'POST', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefix: id, limit: 1000, offset: 0 } });
-        if (!l.ok) throw new Fallo(`no se pudo listar ${b} (${l.status}): ${l.text}`);
-        const rutas = (l.json || []).filter(x => x && x.name && x.id).map(x => `${id}/${x.name}`);
+        const rutas = (await listar(b, id)).filter(x => x.id).map(x => `${id}/${x.name}`);
         if (!rutas.length) break;
-        const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
-        if (!d.ok) throw new Fallo(`no se pudieron borrar archivos de ${b} (${d.status}): ${d.text}`);
-        n += rutas.length;
+        await borrar(b, rutas);
       }
+    }
+    // los vídeos (D-595): la lista, con SQL (exacta: el id no lleva `_` ni `%`); el borrado, por la API. Uno que nombra la fila de
+    // otro cliente (una collab subida desde el tablero de este) se queda: sin registro, lo borra la regla de su mes (D-597).
+    let collab = 0;
+    const [hv] = await sqlDe(P, `select exists (select 1 from storage.buckets where id = 'videos') as almacen,
+      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'publicaciones' and column_name = 'video') as columna,
+      to_regclass('public.videos') is not null as registro`);
+    if (hv && hv.almacen) {
+      const filas = await sqlDe(P, `select o.name, ${hv.columna ? `exists (select 1 from public.publicaciones pu where pu.cliente_id <> '${id}' and pu.video ->> 'ruta' = o.name)` : 'false'} as otro
+        from storage.objects o where o.bucket_id = 'videos' and o.name like '${id}/%'`);
+      collab = filas.filter(f => f.otro).length;
+      const rutas = filas.filter(f => !f.otro).map(f => f.name);
+      for (let i = 0; i < rutas.length; i += 100) await borrar('videos', rutas.slice(i, i + 100));
+    }
+    if (hv && hv.registro) {
+      const reg = await rest(P, `videos?cliente_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
+      if (!reg.ok) throw new Fallo(`no se pudo borrar su registro de vídeos (${reg.status}): ${reg.text}`);
     }
     const lap = await rest(P, 'clientes_borrados?on_conflict=id', { method: 'POST', apikey: P.secreta, body: { id }, prefer: 'resolution=ignore-duplicates' });
     if (!lap.ok) throw new Fallo(`no se pudo apuntar el id (${lap.status}): ${lap.text}`);
     const r = await rest(P, `clientes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
     if (!r.ok) throw new Fallo(`no se pudo borrar el cliente (${r.status}): ${r.text}`);
-    return { proyecto: P.ref, cliente: id, archivos_borrados: n, id_reservado: true };
+    return { proyecto: P.ref, cliente: id, archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true };
   },
   // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo del almacén `mesa` quepa en el
   // global del proyecto (el global no se cambia desde aquí).

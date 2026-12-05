@@ -748,11 +748,12 @@ async function main() {
   // esquema 7 (los avisos del iPhone, lote 5 de «Mesa 6.0»): cinco de Kevin y tres solo de la función `avisos` (service_role)
   siete.push('mesa_avisos_aparato', 'mesa_avisos_poner', 'mesa_avisos_clave', 'mesa_avisos_probar', 'mesa_zernio_eventos');
   const deLaFuncion = ['mesa_avisos_tic', 'mesa_avisos_hecho', 'mesa_zernio_guardar', 'mesa_guardia_pasada', 'mesa_guardia_correos_hecho'];   // las dos de la guardia, desde el esquema 8 (D-481)
-  ok(fns.length === 22 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 21 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
+  deLaFuncion.push('mesa_videos_pendientes', 'mesa_videos_hecho');   // esquema 10 (lote 7 de «Mesa 7.0», D-597): el borrado de los vídeos, solo la función `videos`
+  ok(fns.length === 24 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 23 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
   ok(fns.every(y => y.prosecdef && y.conf === '{"search_path=\\"\\""}'), "todas security definer con search_path=''", JSON.stringify(fns.map(y => y.conf)));
   const deKevin = fns.filter(y => !deLaFuncion.includes(y.proname)), soloFuncion = fns.filter(y => deLaFuncion.includes(y.proname));
   ok(deKevin.every(y => !/(^|[{,])(anon)?=X/.test(y.acl) && /authenticated=X/.test(y.acl)), 'ninguna ejecutable por anon ni por PUBLIC; sí por authenticated', JSON.stringify(deKevin.map(y => y.acl)));
-  ok(soloFuncion.length === 5 && soloFuncion.every(y => !/(^|[{,])(anon|authenticated)?=X/.test(y.acl) && /service_role=X/.test(y.acl)), 'las de la función: solo service_role (ni anon, ni PUBLIC, ni authenticated)', JSON.stringify(soloFuncion.map(y => y.acl)));
+  ok(soloFuncion.length === 7 && soloFuncion.every(y => !/(^|[{,])(anon|authenticated)?=X/.test(y.acl) && /service_role=X/.test(y.acl)), 'las de la función: solo service_role (ni anon, ni PUBLIC, ni authenticated)', JSON.stringify(soloFuncion.map(y => y.acl)));
   const usos = await sql(`with roles(rol) as (values ('anon'), ('authenticated'), ('service_role'), ('authenticator')),
       t as (select c.oid, c.relname, c.relkind from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'mesa' and c.relkind in ('r', 'p', 'S'))
     select r.rol || ' usa el esquema' as x from roles r where has_schema_privilege(r.rol, 'mesa', 'usage')
@@ -763,8 +764,9 @@ async function main() {
       where t.relkind = 'S' and has_sequence_privilege(r.rol, t.oid, p.p)`);
   ok(!usos.length, 'ningún rol de la API usa el esquema mesa ni tiene permisos en sus tablas', JSON.stringify(usos));
   const pols = await sql(`select policyname, permissive from pg_policies where schemaname = 'storage'`);
-  ok(pols.every(y => /^(archivos|mesa)_/.test(y.policyname)) && !pols.some(y => y.policyname === 'mesa_borrar')
-    && pols.some(y => y.policyname === 'mesa_solo_dueno' && y.permissive === 'RESTRICTIVE'), 'en storage solo políticas archivos_* y mesa_*, sin borrar en mesa y con la restrictiva', JSON.stringify(pols));
+  ok(pols.every(y => /^(archivos|mesa|videos)_/.test(y.policyname)) && !pols.some(y => y.policyname === 'mesa_borrar')
+    && pols.some(y => y.policyname === 'mesa_solo_dueno' && y.permissive === 'RESTRICTIVE') && pols.some(y => y.policyname === 'videos_solo_dueno' && y.permissive === 'RESTRICTIVE'),
+    'en storage solo políticas archivos_*, mesa_* y videos_* (D-595), sin borrar en mesa y con sus dos restrictivas', JSON.stringify(pols));
   ok(!(await sql(`select 1 from pg_publication_tables where schemaname = 'mesa'`)).length, 'nada de mesa en las publicaciones de Realtime');
 
   console.log('Almacén mesa');

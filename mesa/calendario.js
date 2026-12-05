@@ -183,7 +183,8 @@
   }
   let VE = { key: null, m: null };   // the month of a sporadic client's page, apart from the board's and «Solo contenido»'s (D-377)
   const espSec = sec => !!(sec && sec.dataset && sec.dataset.cli && sec.closest('.pp'));   // the calendar of a sporadic client's page (D-377)
-  function render() {
+  function render() { renderCal(); if (DV.el && !DV.tras) dvPintar(); }   // its day's window open: its list drawn again in its place (D-584)
+  function renderCal() {
     if (mv && mv.on) { later = true; return; }   // a chip being moved: drawn again once it is let go
     const X = I(); if (!X || !X.shellReady || !X.shellReady()) return;
     const root = X.root(), sec = root && root.querySelector('.side > .cal'); if (!sec) return;
@@ -373,9 +374,9 @@
     }
     if (sec.classList.contains('fold') && !client && e.target.closest('.calhead') && sec.parentNode.querySelector(':scope > .tray.fold')) { plegar(X, sec); return; }   // its tab (D-148)
     const ch = e.target.closest('.chip');
-    if (!ch) {   // the empty part of a day with something: its window (D-390); never the click that ends a move, nor in a «Vista cliente»
-      const cd = e.target.closest('.cday[data-day]'); if (!cd || Date.now() - noClick < 400 || client || sec.hasAttribute('data-vc') || !cd.querySelector(':scope > .chip')) return;
-      dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd) }); return;
+    if (!ch) {   // the empty part of a day: its window (D-390), also of an empty day, to make there (D-584); never the click that ends a move, nor in a «Vista cliente»
+      const cd = e.target.closest('.cday[data-day]'); if (!cd || Date.now() - noClick < 400 || client || sec.hasAttribute('data-vc')) return;
+      dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd), crear: diaCrear(X, sec, cd.dataset.day) }); return;
     }
     if (Date.now() - noClick < 400) return;   // the click that ends a move opens nothing
     if (ch.dataset.hito) { const U = M.campanasUI; if (U && (client || sec.hasAttribute('data-vc')) && U.abrirVc) U.abrirVc(ch.dataset.hito); else if (U && U.abrir) U.abrir(ch.dataset.hito); return; }   // its campaign (D-392); from a «Vista cliente», as its client sees it (D-393)
@@ -825,6 +826,16 @@
 #mesa .dv-f:focus-visible{box-shadow:0 0 0 2px var(--focus)}
 #mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap;align-items:flex-start}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}#mesa .dv-f .chip .cn{white-space:normal;overflow:visible;overflow-wrap:anywhere}#mesa .dv-f .chip.past{color:var(--mute)}#mesa .dv-f .pp-ck{display:none}
 #mesa .dv-f .pp-fi,#mesa .dv-f .pp-mt{box-shadow:none;white-space:normal}
+#mesa .dv-n[hidden],#mesa .dv-l[hidden]{display:none}
+#mesa .dv.crea .dv-l{padding-bottom:4px}
+#mesa .dv-cr{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 10px 10px;border-top:1px solid var(--line2)}
+#mesa .dv-l[hidden]+.dv-cr{border-top:0;padding-top:0}
+#mesa .dv-in{box-sizing:border-box;width:100%;height:34px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
+#mesa .dv-in::placeholder{color:var(--faint)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
+#mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 -4px}
+#mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
+#mesa .dv-b svg{width:15px;height:15px;flex:none}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#mesa .dv-b:disabled{color:var(--faint);cursor:default;background:none}
 @media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
 #mesa .ctot{grid-column:1/-1;padding:4px 6px 0;text-align:right;font-size:11px;color:var(--mute)}#mesa .ctot b{margin-left:4px;font-weight:600;color:var(--ink)}   /* the month's total, its own row (D-229) */
 /* the vista cliente's structure (D-230): «Calendario» and the other tabs; the right column, 360 px */
@@ -883,13 +894,7 @@
     else if (ch && ch.dataset.ent) { const id = ch.dataset.ent; l = [{ t: 'Abrir', off: !(M.entregasUI && M.entregasUI.abrir), hacer: () => M.entregasUI.abrir(id) }]; }   // D-290
     else if (ch && ch.dataset.hito) { const id = ch.dataset.hito; l = [{ t: 'Abrir la campaña', off: !(M.campanasUI && M.campanasUI.abrir), hacer: () => M.campanasUI.abrir(id) }]; }   // D-392
     else if (ch && ch.dataset.prev) { const id = ch.dataset.prev; l = [{ t: 'Abrir', hacer: () => X.withPrev(() => X.openPast(id), 'open') }]; }
-    else if (dia) {
-      const d = dia.dataset.day, sp = X.S ? span(X) : null, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, de = `.side > .cal .cday[data-day="${d}"]`;
-      l = [{ t: 'Nueva sesión', kb, off: !(P && P.nuevaSesion), hacer: () => P.nuevaSesion({ fecha: d, cliente: cli }) },
-        { t: 'Nueva reunión', kb, off: !(P && P.nuevaSesion), hacer: () => P.nuevaSesion({ fecha: d, cliente: cli, clase: 'reunion' }) },   // D-291
-        { t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: cli, de }) }];
-      if (!esp && sp && d >= sp.lo && d <= sp.hi && M.hs && M.hs.anadir && !(X.esContenido && X.esContenido(X.S.client))) l.push('-', { t: 'Nueva historia', kb, hacer: () => nuevaHistoria(d) });   // no stories without a feed (D-290)
-    }
+    else if (dia) { const d = dia.dataset.day, c = diaCrear(X, sec, d); if (c) l = menuDia(c, d, `.side > .cal .cday[data-day="${d}"]`); }   // what its window makes (D-585)
     if (!l) return;
     e.preventDefault(); e.stopPropagation();
     X.menu(e.clientX, e.clientY, l, { label: 'Calendario' });
@@ -904,23 +909,59 @@
   // things, each with what it draws (a copy of how its calendar draws it), its time and what opens it. The list goes by time, what
   // has no time at the end; its title, the day and how many. A click on one opens it as always and the window steps aside; Esc
   // there brings the list back; Esc on the list closes it; a click outside closes everything. ↑ ↓ move, Enter opens, the focus
-  // goes back where it was. It never opens on an empty day, nor in a «Vista cliente»
+  // goes back where it was. Never in a «Vista cliente».
+  //   1.48 (D-584): it makes too. With o.crear ({cliente, donde, campana, historia, ve}) it opens on an empty day as well and keeps
+  // up when its day empties; under its list, a field «Nueva tarea» (Enter makes it with that day and that client and the window
+  // stays, the field empty, for the next) and one line with what else that day makes, each opening its usual making with the day
+  // set. Its keys stay its own: ↑ ↓ and Enter in the list, the field's own typing, and Tab around the list, the field and the
+  // buttons. Its list is drawn again in its place when its calendar is (alDia): the field and the focus are never touched
   const DV = { el: null, o: null, tras: false, antes: null };
-  const DIAS_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const DIAS_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], DIAS_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const dvAbierto = () => { const X = I(), r = X && X.root && X.root(); return !!(r && (r.querySelector(':scope > .detail:not([hidden])') || r.querySelector('.pp-ov'))); };   // what it opened: a post's window, a card or a session's sheet
   function dvItems(o) {
     const l = (typeof o.items === 'function' ? o.items() : o.items) || [], k = x => (/^\d{2}:\d{2}$/.test(x.hora || '') ? x.hora : '99:99');
     return l.map((x, i) => ({ ...x, i })).sort((a, b) => k(a).localeCompare(k(b)) || a.i - b.i);   // by time; without one, at the end, as drawn
   }
   function dvPintar() {
-    const o = DV.o, X = I(), l = dvItems(o); DV.l = l;
-    if (!l.length) { dvCerrar(); return; }
-    const d = o.dia, MS = X.MONTHS, t = `${DIAS_L[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} de ${MS[+d.slice(5, 7) - 1]}`;
-    DV.el.innerHTML = `<div class="dv-cab"><h3 id="dv-t">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3><span>${l.length === 1 ? '1 cosa' : l.length + ' cosas'}</span></div>`
-      + `<div class="dv-l" role="listbox" aria-labelledby="dv-t">${l.map((x, i) => `<div class="dv-f" role="option" tabindex="-1" data-dv="${i}" aria-label="${esc(x.titulo || '')}">${x.html}</div>`).join('')}</div>`;
-    DV.el.querySelectorAll('.dv-f .sigue-i, .dv-f .sigue-d').forEach(n => n.classList.remove('sigue-i', 'sigue-d'));   // alone in its list, a session of several days is whole
-    DV.el.querySelectorAll('.dv-f *').forEach(n => { n.removeAttribute('id'); n.removeAttribute('tabindex'); for (const a of [...n.attributes]) if (/^data-/.test(a.name)) n.removeAttribute(a.name); if (/^(BUTTON|INPUT|A)$/.test(n.tagName)) n.tabIndex = -1; });   // a drawing, not a second copy that acts
+    const o = DV.o, X = I(), w = DV.el, l = dvItems(o); DV.l = l;
+    if (!l.length && !o.crear) { dvCerrar(); return; }
+    if (!w.firstChild) {   // its frame, once: what is written in its field is never drawn again
+      const d = o.dia, MS = X.MONTHS, t = `${DIAS_L[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} de ${MS[+d.slice(5, 7) - 1]}`;
+      w.innerHTML = `<div class="dv-cab"><h3 id="dv-t">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3><span class="dv-n"></span></div><div class="dv-l" role="listbox" aria-labelledby="dv-t"></div>` + (o.crear ? dvCrearHTML(o) : '');
+    }
+    const n = w.querySelector('.dv-n'), nt = !l.length ? '' : l.length === 1 ? '1 cosa' : l.length + ' cosas'; if (n.textContent !== nt) n.textContent = nt; n.hidden = !nt;
+    const L = w.querySelector('.dv-l'), h = l.map((x, i) => `<div class="dv-f" role="option" tabindex="-1" data-dv="${i}" aria-label="${esc(x.titulo || '')}">${x.html}</div>`).join('');
+    if (DV.lh !== h) {   // only when it changed: a row with the focus is focused again
+      const a = document.activeElement, enL = !!(a && L.contains(a)), on = [...L.querySelectorAll('.dv-f')].findIndex(x => x.classList.contains('on'));
+      DV.lh = h; L.innerHTML = h;
+      L.querySelectorAll('.dv-f .sigue-i, .dv-f .sigue-d').forEach(x => x.classList.remove('sigue-i', 'sigue-d'));   // alone in its list, a session of several days is whole
+      L.querySelectorAll('.dv-f *').forEach(x => { x.removeAttribute('id'); x.removeAttribute('tabindex'); for (const at of [...x.attributes]) if (/^data-/.test(at.name)) x.removeAttribute(at.name); if (/^(BUTTON|INPUT|A)$/.test(x.tagName)) x.tabIndex = -1; });   // a drawing, not a second copy that acts
+      if (on >= 0 && l.length) { const f = L.querySelectorAll('.dv-f'), k = Math.min(on, f.length - 1); f[k].classList.add('on'); if (enL) f[k].focus({ preventScroll: true }); }
+      else if (enL) { const i = w.querySelector('.dv-in'); if (i) i.focus({ preventScroll: true }); }
+    }
+    L.hidden = !l.length;
     dvColocar();
+  }
+  const MAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';   // Lucide «plus»
+  function dvCrearHTML(o) {
+    DV.cr = crearDe(o.crear, o.dia);
+    return `<div class="dv-cr"><input class="dv-in" type="text" placeholder="Nueva tarea" aria-label="Nueva tarea para este día" autocomplete="off" enterkeyhint="done">`
+      + `<div class="dv-bs">${DV.cr.map((x, i) => `<button type="button" class="dv-b" data-dvc="${i}"${x.off ? ' disabled' : ''}>${MAS}<span>${esc(x.t)}</span></button>`).join('')}</div></div>`;
+  }
+  // Enter in its field: the task with that day and that client; the window stays, its field empty. Where that calendar doesn't draw
+  // tasks (a campaign's, a day off the board), a line says where it went, as the iPhone's (D-582)
+  async function dvTarea() {
+    const o = DV.o, w = DV.el, i = w && w.querySelector('.dv-in'), txt = i ? i.value.trim() : '', P = M.personal;
+    if (!o || !o.crear || !txt || !P || !P.crearTarea || DV.creando) return;
+    DV.creando = true; let r = null;
+    try { r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '' }); } finally { DV.creando = false; }
+    if (!r) return;
+    if (i.isConnected && i.value.trim() === txt) i.value = '';
+    if (o.crear.ve === false) { const X = I(); if (X && X.toast) X.toast(`Guardado en Tareas, para el ${DIAS_C[new Date(o.dia + 'T12:00:00Z').getUTCDay()]} ${+o.dia.slice(8)}.`); }
+  }
+  function dvCrear(i) {   // one of its buttons: the window goes and its making opens, with that day
+    const x = DV.cr && DV.cr[i]; if (!x || x.off) return;
+    dvCerrar(true); x.hacer();
   }
   function dvColocar() {
     const a = DV.o.ancla, w = DV.el; if (!w) return;
@@ -935,12 +976,12 @@
     if (!o || !o.dia) return false;
     if (DV.el) dvCerrar(true);
     const X = I(), root = X && X.root && X.root(); if (!root || root.classList.contains('client')) return false;
-    if (!dvItems(o).length) return false;   // an empty day opens nothing
-    DV.o = o; DV.tras = false; DV.t = Date.now(); DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-    const w = DV.el = document.createElement('div'); w.className = 'dv'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-labelledby', 'dv-t');
+    if (!o.crear && !dvItems(o).length) return false;   // an empty day opens nothing, unless it makes (D-584)
+    DV.o = o; DV.tras = false; DV.t = Date.now(); DV.lh = null; DV.cr = null; DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    const w = DV.el = document.createElement('div'); w.className = 'dv' + (o.crear ? ' crea' : ''); w.setAttribute('role', 'dialog'); w.setAttribute('aria-labelledby', 'dv-t');
     root.append(w); dvPintar(); if (!DV.el) return false;
     requestAnimationFrame(() => { if (DV.el === w) w.classList.add('on'); });
-    dvFoco(0);
+    if (DV.l.length) dvFoco(0); else { const i = w.querySelector('.dv-in'); if (i) i.focus({ preventScroll: true }); }   // an empty day: straight into its field
     return true;
   }
   function dvFoco(i) { if (!DV.el) return; const f = DV.el.querySelectorAll('.dv-f'); if (!f.length) return; const k = Math.max(0, Math.min(f.length - 1, i)); f.forEach((x, j) => x.classList.toggle('on', j === k)); f[k].focus({ preventScroll: false }); }
@@ -971,10 +1012,19 @@
     if (!DV.el) return;
     if (DV.tras) return;   // its own keys: Esc closes what it opened, and then the list comes back (dvVigia)
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dvCerrar(); return; }
-    const f = [...DV.el.querySelectorAll('.dv-f')], i = f.findIndex(x => x.classList.contains('on'));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+    const f = [...DV.el.querySelectorAll('.dv-f')], i = f.findIndex(x => x.classList.contains('on')), a = document.activeElement;
+    const enIn = !!(a && DV.el.contains(a) && a.classList.contains('dv-in')), enB = !!(a && DV.el.contains(a) && a.closest('.dv-b'));
+    if (e.key === 'Tab') {   // the focus stays in the window while it is up: its list (one stop), its field, its buttons (D-584)
+      e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl');
+      const p = [f[i] || f[0], DV.el.querySelector('.dv-in'), ...DV.el.querySelectorAll('.dv-b:not(:disabled)')].filter(Boolean); if (!p.length) return;
+      const k = enIn || enB ? p.indexOf(a) : 0, n = p[((k < 0 ? 0 : k) + (e.shiftKey ? -1 : 1) + p.length) % p.length];
+      if (n.classList.contains('dv-f')) dvFoco(f.indexOf(n)); else n.focus({ preventScroll: true });
+      return;
+    }
+    if (enIn) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); dvTarea(); } return; }   // its field: the rest is its typing
+    if (enB) return;   // a button: its own Enter and space (its click, dvClic)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!f.length) return; e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
     if (e.key === 'Enter' && f[i]) { e.preventDefault(); e.stopPropagation(); dvElegir(i); }
-    if (e.key === 'Tab') { e.preventDefault(); DV.el.classList.add('tecl'); dvFoco((i + (e.shiftKey ? -1 : 1) + f.length) % f.length); }   // the focus stays in the window while it is up
   }
   // a click outside: with the list up, it closes it and does nothing else; behind what it opened, if that closed, everything goes
   let dvTrag = 0;
@@ -990,9 +1040,37 @@
   function dvClic(e) {
     if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; parar(e); return; }   // the click of that press
     if (!DV.el || DV.tras || !DV.el.contains(e.target)) return;
+    if (e.target.closest('.dv-in')) return;   // its field: a click puts the caret, as always (D-584)
+    const b = e.target.closest('.dv-b'); if (b) { parar(e); dvCrear(+b.dataset.dvc); return; }
     const f = e.target.closest('.dv-f'); parar(e); if (f) dvElegir(+f.dataset.dv);
   }
   const dvMover = () => { if (DV.el && !DV.tras) dvColocar(); };
+  // What a day of a calendar makes (D-584, D-585), the same in its window and in its right click: a session and a meeting with that
+  // day and its client; in the board, a story (a day of the board with a feed, D-290); in «Solo contenido», a delivery; in a
+  // campaign, a deliverable with that day fixed. c: {cliente, donde: 'tablero' | 'cont' | 'esp' | 'tareas' | 'campana', campana, historia}
+  function crearDe(c, d) {
+    const P = M.personal, ses = !!(P && P.nuevaSesion), l = [
+      { k: 'sesion', t: 'Sesión', m: 'Nueva sesión', off: !ses, hacer: () => P.nuevaSesion({ fecha: d, cliente: c.cliente, campana: c.campana }) },
+      { k: 'reunion', t: 'Reunión', m: 'Nueva reunión', off: !ses, hacer: () => P.nuevaSesion({ fecha: d, cliente: c.cliente, clase: 'reunion', campana: c.campana }) }];   // D-291
+    if (c.historia && M.hs && M.hs.anadir) l.push({ k: 'historia', t: 'Historia', m: 'Nueva historia', hacer: () => nuevaHistoria(d) });
+    if (c.donde === 'cont') l.push({ k: 'entrega', t: 'Entrega', m: 'Nueva entrega', off: !(M.entregasUI && M.entregasUI.nueva), hacer: () => M.entregasUI.nueva(d) });
+    if (c.donde === 'campana') l.push({ k: 'entregable', t: 'Entregable', m: 'Nuevo entregable', off: !(M.campanasUI && M.campanasUI.nuevoEntregable), hacer: () => M.campanasUI.nuevoEntregable(c.campana, d) });
+    return l;
+  }
+  // its right click: the same, and «Nueva tarea» (with them, in big: made only with a title, D-204); de, the day to go back to
+  function menuDia(c, d, de) {
+    const X = I(), P = M.personal, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, l = crearDe(c, d), e = x => ({ t: x.m, kb, off: x.off, hacer: x.hacer });
+    const m = [...l.slice(0, 2).map(e), { t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }];
+    if (l.length > 2) m.push('-', ...l.slice(2).map(e));
+    return m;
+  }
+  // a day of a calendar of this file: the board's (its client; a story only on a day of the board with a feed), the page of a client
+  // of «Solo contenido» (D-312) and a sporadic client's (D-377). ve: whether that calendar draws the task made there (D-586)
+  function diaCrear(X, sec, d) {
+    const esp = espSec(sec), cc = !X.S && X.contCli ? X.contCli() : null, cli = esp ? sec.dataset.cli : X.S ? X.S.client : cc; if (!cli) return null;
+    const cont = !esp && !!(cc || (X.S && X.esContenido && X.esContenido(X.S.client))), sp = !esp && X.S ? span(X) : null, en = !!(sp && d >= sp.lo && d <= sp.hi);
+    return { cliente: cli, donde: esp ? 'esp' : cont ? 'cont' : 'tablero', historia: en && !cont, ve: esp || cont || en };
+  }
   // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
   function dvDeCday(cd) {
     const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : c.dataset.hid ? `[data-hid="${cssq(c.dataset.hid)}"]` : null;   // a hito too (D-392)
@@ -1016,7 +1094,12 @@
     _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
   };
   // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
-  M.diaVentana = { abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el };
+  // 1.48 (D-584, D-585): crear in abrir (what that day makes: {cliente, donde, campana, ve}); menu(x, y, crear, dia, de), its right
+  // click (never in a «Vista cliente» nor with the Mesa covered); alDia(), its list drawn again where its calendar was
+  M.diaVentana = {
+    abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el, alDia: () => { if (DV.el && !DV.tras) dvPintar(); },
+    menu: (x, y, c, d, de) => { const X = I(); if (!X || !X.menu || !c || !/^\d{4}-\d{2}-\d{2}$/.test(d || '') || X.root().classList.contains('client') || (X.tapada ?? X.locked)) return false; X.menu(x, y, menuDia(c, d, de), { label: 'Calendario' }); return true; }
+  };
   render();                                     // the mesa may have drawn its board before this file arrived
   (window.MESA_CARGA = window.MESA_CARGA || {}).calendario = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

@@ -179,11 +179,11 @@
     pintar();
     if (foco) enfocar(nuevaVacia ? '.cont-izq [data-en="nueva"]' : `.cont-izq .en-f[data-id="${I().cssq(was)}"] .en-q`);
   }
-  async function nueva() {
+  async function nueva(dia) {   // dia: a day of its calendar (D-584, D-585); without one, from today by its day of deliveries
     const cli = cliAbierto(); if (!cli) return;
     if (UI.abierta) await cerrarCampos(false);
     try {
-      const r = await E().nueva({ cliente: cli, fecha: E().propuesta(cli, hoy()), que: '' });   // from today, by its day of deliveries
+      const r = await E().nueva({ cliente: cli, fecha: /^\d{4}-\d{2}-\d{2}$/.test(dia || '') ? dia : E().propuesta(cli, hoy()), que: '' });
       UI.abierta = r.id; UI.nueva = r.id; UI.de = 'cli:' + cli; pintar(); enfocar('.cont-izq .en-ed [data-k="que"]');
     } catch (e) { fallo(e); }
   }
@@ -261,7 +261,7 @@
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().ent && I().cob && I().estilo) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('mesa.js sin entregas')); } }, 50); }));
   M.entregasUI = {
-    version: VERSION, pintar, abrir, salir, irA: vcIr,
+    version: VERSION, pintar, abrir, salir, irA: vcIr, nueva: dia => nueva(dia),   // nueva: from a day of its calendar (D-584)
     _test: { UI },
     _off: () => { OFF.splice(0).forEach(f => f()); }
   };

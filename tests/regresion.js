@@ -23932,7 +23932,7 @@
   // la ventana del día (D-390): una tecla donde la pulsaría el teclado (en lo enfocado, nunca en la ventana)
   const dvTecla = (key, o = {}) => (W.document.activeElement || W.document.body).dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
   const dvVentana = () => q('.dv:not(.tras)'), dvFilas = () => qa('.dv .dv-f').map(f => f.textContent.replace(/\s+/g, ' ').trim());
-  prueba('DV1', 'La ventana del día en el calendario del tablero (D-390): un clic en lo vacío de un día con algo la abre junto al día con todo lo suyo por hora (sin hora, al final), su día y cuántas; un clic en una abre lo de siempre y Esc vuelve a la lista; otro Esc la cierra y devuelve el foco; un clic fuera la cierra sin hacer nada más; un día vacío, un chip, el clic derecho y la «Vista cliente», como antes', async () => {
+  prueba('DV1', 'La ventana del día en el calendario del tablero (D-390): un clic en lo vacío de un día con algo la abre junto al día con todo lo suyo por hora (sin hora, al final), su día y cuántas; un clic en una abre lo de siempre y Esc vuelve a la lista; otro Esc la cierra y devuelve el foco; un clic fuera la cierra sin hacer nada más; un día vacío la abre solo para crear (D-584); un chip, el clic derecho y la «Vista cliente», como antes', async () => {
     await tablero([pub(1, 'Foto', 10), pub(2, 'Carrusel', 10), pub(3, 'Foto', 12)]); await sinTareas();
     const dia = d => q(`.side > .cal .cday[data-day="${d}"]`), clic = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); el.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); el.click(); };
     try {
@@ -23942,7 +23942,9 @@
       W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
       await hasta(() => dia('2026-11-10') && dia('2026-11-10').querySelectorAll(':scope > .chip').length === 4, 4000, 'el día 10 con sus cuatro cosas');
       // un día vacío no abre nada; un chip abre lo suyo, sin ventana
-      clic(dia('2026-11-14')); await espera(80); ok(!q('.dv'), 'un día vacío abrió la ventana');
+      // al día a propósito (D-584): un día vacío abre su ventana, sin lista, para crear en él
+      clic(dia('2026-11-14')); await hasta(() => q('.dv:not(.tras)'), 2000, 'un día vacío no abrió la ventana para crear'); ok(!q('.dv .dv-f') && q('.dv .dv-in'), 'un día vacío, con lista o sin su campo');
+      dvTecla('Escape'); await espera(250); ok(!q('.dv'), 'Esc no cerró la de un día vacío');
       clic(dia('2026-11-12').querySelector('.chip[data-slot="r3"]')); await espera(120); ok(dialogo() && !q('.dv'), 'un chip no abrió lo suyo o abrió la ventana'); M._in.closeDetail(); await espera(60);
       // lo vacío del día 10: la ventana, junto al día y dentro de la pantalla
       clic(dia('2026-11-10')); const w = await hasta(() => dvVentana(), 2000, 'la ventana del día');
@@ -39296,6 +39298,199 @@
     });
   });
   // ---- /mesa-70 · lote 4 ----
+
+  // ---- mesa-70 · lote 5 ----
+  // crear desde los calendarios del Mac (D-584 a D-588): la ventana del día que crea, el clic derecho, las tareas de un cliente en
+  // sus calendarios, «Reunión» en el «/» del campo de Tareas y la campana de ese campo
+  const geClic = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); el.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); el.click(); };
+  const geVentana = () => q('.dv:not(.tras)'), geIn = () => q('.dv .dv-cr .dv-in');
+  const geBtns = () => qa('.dv .dv-cr .dv-b').map(b => b.textContent.replace(/\s+/g, ' ').trim());
+  const geBtn = t => { const b = qa('.dv .dv-cr .dv-b').find(x => x.textContent.replace(/\s+/g, ' ').trim() === t); ok(b, 'la ventana no tiene «' + t + '»: ' + json(geBtns())); return b; };
+  async function geAbre(el, que = 'la ventana del día') { geClic(el); return hasta(() => geIn() && geVentana(), 2000, que); }
+  async function geEscribe(txt) { const i = await hasta(() => geIn(), 2000, 'el campo de la ventana'); i.focus(); i.value = txt; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(150); }
+  const geTareas = async () => ((await M._in.idbAll('tareas')) || []).filter(t => t.tipo === 'tarea' && !t._b);
+  const geTarea = txt => hasta(async () => (await geTareas()).find(x => x.txt === txt), 3000, 'la tarea «' + txt + '»');
+  const geSesDlg = () => hasta(() => dialogo() && dialogo().dataset.dlg === 'pp-sesion' && dialogo(), 4000, '«Nueva sesión»');
+  const geNueva = (fecha, hora = '') => M.personal.set({ nueva: { fecha, hora, cliente: '', fotos: [] } });
+  const geDentro = el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= W.innerWidth && r.bottom <= W.innerHeight; };
+
+  prueba('GE1', 'La ventana del día crea (D-584): en el calendario del tablero, un clic en lo vacío de un día, también de uno vacío, abre su ventana con el campo «Nueva tarea» abajo y, en una línea, «Sesión», «Reunión» e «Historia»; Intro crea la tarea con ese día y el cliente, la ventana sigue y el campo se vacía; cada botón abre su creación con ese día; con cosas, el foco en la primera y Tab pasa por el campo y los botones; un día pasado también; el clic que acaba un arrastre no la abre; en la «Vista cliente», nada', async () => {
+    await tablero([pub(1, 'Foto', 10)]); await sinTareas();
+    const dia = d => q(`.side > .cal .cday[data-day="${d}"]`);
+    try {
+      await hasta(() => M.sesiones && M.sesiones._test && M.calendario && M.diaVentana && M.personal && M.hs, 8000, 'sesiones.js y la ventana del día');
+      await hasta(() => dia('2026-11-14'), 4000, 'el calendario');
+      // un día vacío: su ventana, sin lista, con el campo y los botones, dentro de la pantalla
+      const w = await geAbre(dia('2026-11-14'), 'un día vacío no abre su ventana');
+      igual(w.querySelector('.dv-cab h3').textContent, 'Sábado 14 de noviembre', 'su título');
+      igual(qa('.dv .dv-f').length, 0, 'filas en un día vacío');
+      igual(geIn().getAttribute('placeholder'), 'Nueva tarea', 'el campo');
+      igual(geBtns(), ['Sesión', 'Reunión', 'Historia'], 'los botones del tablero');
+      ok(W.document.activeElement === geIn(), 'el foco no está en el campo');
+      ok(geDentro(w), 'la ventana de un día vacío se sale de la pantalla');
+      // Intro: la tarea con su día y su cliente; la ventana sigue, con el campo vacío
+      await geEscribe('Llamar al proveedor GE1');
+      const t = await geTarea('Llamar al proveedor GE1');
+      igual([t.fecha, t.cliente || null, t.hora || ''], ['2026-11-14', CLIENTE, ''], 'su día y su cliente');
+      ok(geVentana() && geIn() && geIn().value === '' && W.document.activeElement === geIn(), 'la ventana se cerró o el campo no se vació');
+      const n0 = (await geTareas()).length; await geEscribe('   '); igual((await geTareas()).length, n0, 'Intro con el campo vacío creó algo');
+      // Esc la cierra y el foco vuelve al día
+      dvTecla('Escape'); await espera(250); ok(!q('.dv'), 'Esc no la cerró');
+      // «Sesión» y «Reunión»: su creación, con ese día y el cliente
+      for (const [b, tit] of [['Sesión', 'Nueva sesión'], ['Reunión', 'Nueva reunión']]) {
+        await geAbre(dia('2026-11-14'));
+        geBtn(b).click(); const d = await geSesDlg();
+        ok(!q('.dv'), '«' + b + '» deja la ventana abierta');
+        igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], [tit, '2026-11-14'], '«' + b + '» sin su día');
+        ok(d.querySelector(`.pp-ns-cli [data-c="${CLIENTE}"]`), '«' + b + '» sin el cliente');
+        M._in.closeDetail(); await espera(80);
+      }
+      // «Historia»: una por diseñar ese día, con la vista de historias
+      const h0 = M.hs.lista().length; await geAbre(dia('2026-11-14'));
+      geBtn('Historia').click(); await espera(150);
+      ok(M.hs.lista().length === h0 + 1 && M.hs.lista().some(h => M._in.localDay(h.date) === '2026-11-14'), '«Historia» no la añade ese día');
+      ok(M.hs.activo(), '«Historia» no abre la vista de historias'); M.hs.ver(false); await espera(80);
+      // un día con algo: el foco en la primera; Tab pasa por el campo y los botones y vuelve a la lista
+      await geAbre(dia('2026-11-10'), 'la ventana del día 10');
+      igual(dvFilas().length, 1, 'el día 10 sin su publicación');
+      ok(W.document.activeElement && W.document.activeElement.classList.contains('dv-f'), 'el foco no está en la primera');
+      dvTecla('Tab'); ok(W.document.activeElement === geIn(), 'Tab no llega al campo');
+      dvTecla('Tab'); igual(W.document.activeElement.textContent.replace(/\s+/g, ' ').trim(), 'Sesión', 'Tab no sigue al primer botón');
+      dvTecla('Tab', { shiftKey: true }); dvTecla('Tab', { shiftKey: true }); ok(W.document.activeElement.classList.contains('dv-f'), '⇧Tab no vuelve a la lista');
+      // ↓ y ↑ siguen en la lista; Intro en una fila abre lo suyo
+      dvTecla('Enter'); await hasta(() => dialogo() && q('.dv.tras'), 2000, 'Intro no abrió la publicación');
+      dvTecla('Escape'); await hasta(() => !dialogo() && geVentana(), 2000, 'Esc no volvió a la lista');
+      dvTecla('Escape'); await espera(250); ok(!q('.dv'), 'otro Esc no la cerró');
+      // un día pasado: también
+      relojEn('2026-11-20T10:00:00+01:00');
+      try { await geAbre(dia('2026-11-16'), 'un día pasado no abre su ventana'); await geEscribe('Tarea de un día pasado GE1'); igual((await geTarea('Tarea de un día pasado GE1')).fecha, '2026-11-16', 'la tarea de un día pasado'); dvTecla('Escape'); await espera(250); }
+      finally { relojVuelve(); }
+      // el clic que acaba un arrastre no la abre
+      await caArrastra('.side > .cal .chip[data-slot="r1"]', '.side > .cal .cday[data-day="2026-11-17"]');
+      if (dialogo()) { M._in.closeDetail(); await espera(60); }
+      dia('2026-11-17').click(); await espera(150); ok(!q('.dv'), 'el clic que acaba un arrastre abrió la ventana');
+      tecla('z', { meta: true }); await espera(150);
+      // en la «Vista cliente», nada
+      await vistaCliente(true);
+      try { geClic(dia('2026-11-14')); await espera(150); ok(!q('.dv'), 'en la «Vista cliente» se abre la ventana'); } finally { await vistaCliente(false); }
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); if (M.hs && M.hs.activo()) M.hs.ver(false); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('GE2', 'La ventana del día crea en «Solo contenido» y en la página de un esporádico (D-584): en «Solo contenido», «Sesión», «Reunión» y «Entrega» (la entrega nueva con ese día) y la tarea es de su cliente; en un esporádico, «Sesión» y «Reunión», y la tarea y la sesión son suyas', async () => {
+    await tableroContenido(); relojEn('2026-11-03T10:00:00+01:00');
+    q('.side > .cal .cmes').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));   // el mes de hoy, con el reloj de la prueba
+    try {
+      const dia = await hasta(() => q('.main > .cont .side > .cal .cday[data-day="2026-11-18"]'), 4000, 'su calendario');
+      await geAbre(dia, '«Solo contenido» no abre la ventana de un día vacío');
+      igual(geBtns(), ['Sesión', 'Reunión', 'Entrega'], 'los botones de «Solo contenido»');
+      await geEscribe('Tarea de contenido GE2');
+      const t = await geTarea('Tarea de contenido GE2'); igual([t.fecha, t.cliente], ['2026-11-18', CLIENTE], 'la tarea de «Solo contenido»');
+      geBtn('Entrega').click();
+      await hasta(() => M._in.ent.vivas(CLIENTE).some(e => e.fecha === '2026-11-18'), 3000, '«Entrega» no la crea con su día');
+      ok(!q('.dv'), '«Entrega» deja la ventana abierta');
+      await hasta(() => scCampo('que'), 2000, 'la entrega nueva abierta para escribirla');
+      W.document.activeElement.blur(); await espera(60);
+      await geAbre(q('.main > .cont .side > .cal .cday[data-day="2026-11-19"]'));
+      geBtn('Reunión').click(); const d = await geSesDlg();
+      igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', '2026-11-19'], '«Reunión» sin su día');
+      ok(d.querySelector(`.pp-ns-cli [data-c="${CLIENTE}"]`), '«Reunión» sin su cliente'); M._in.closeDetail(); await espera(80);
+      // la página de un esporádico
+      await epListo();
+      const { e } = await epCliente('ge2esp', 'Esporádico GE2', { sinCobro: true });
+      await epAbre(e.id);
+      const de = await hasta(() => q(`.pp-ep .side > .cal .cday[data-day="2026-11-18"]`), 3000, 'su calendario');
+      await geAbre(de, 'el calendario de un esporádico no abre la ventana de un día vacío');
+      igual(geBtns(), ['Sesión', 'Reunión'], 'los botones de un esporádico');
+      await geEscribe('Tarea del esporádico GE2');
+      igual([(await geTarea('Tarea del esporádico GE2')).fecha, (await geTarea('Tarea del esporádico GE2')).cliente], ['2026-11-18', e.id], 'la tarea del esporádico');
+      geBtn('Sesión').click(); const ds = await geSesDlg();
+      igual(ds.querySelector('#pp-ns-fecha').value, '2026-11-18', '«Sesión» sin su día'); ok(ds.querySelector(`.pp-ns-cli [data-c="${e.id}"]`), '«Sesión» sin el esporádico');
+      M._in.closeDetail(); await espera(80);
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('GE3', 'La ventana del día crea en Semana y Mes de Tareas y en la campaña (D-584): en Semana y Mes, «Sesión» y «Reunión», y la tarea va sin cliente o con el del filtro; en la campaña, «Sesión», «Reunión» y «Entregable» (su ventana con la fecha fija de ese día), la sesión de la campaña, y la tarea de su cliente avisa de dónde queda', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
+    try {
+      await paginaAbierta(); await hasta(() => M.diaVentana && M.sesiones && M.sesiones._test, 8000, 'la ventana del día');
+      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
+      await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5 en Semana'), 'Semana no abre la ventana de un día vacío');
+      igual(geBtns(), ['Sesión', 'Reunión'], 'los botones de Tareas');
+      await geEscribe('Tarea de la semana GE3');
+      const t = await geTarea('Tarea de la semana GE3'); igual([t.fecha, t.cliente || null], ['2026-11-05', null], 'la tarea de Semana');
+      geBtn('Reunión').click(); const d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', '2026-11-05'], '«Reunión» de Semana sin su día'); M._in.closeDetail(); await espera(80);
+      // Mes, con el filtro de un cliente
+      await M.personal.tarea({ txt: 'Para el filtro GE3', fecha: '2026-11-27', cliente: CLIENTE });
+      await M.personal.set({ vista: 'mes', tmes: 0, tcli: CLIENTE }); await espera(120);
+      await geAbre(await hasta(() => q('.pp-md[data-day="2026-11-12"]'), 2000, 'el día 12 en Mes'), 'Mes no abre la ventana de un día vacío');
+      await geEscribe('Tarea del mes GE3');
+      const t2 = await geTarea('Tarea del mes GE3'); igual([t2.fecha, t2.cliente], ['2026-11-12', CLIENTE], 'la tarea de Mes con el filtro');
+      geBtn('Sesión').click(); const ds = await geSesDlg(); igual(ds.querySelector('#pp-ns-fecha').value, '2026-11-12', '«Sesión» de Mes sin su día'); ok(ds.querySelector(`.pp-ns-cli [data-c="${CLIENTE}"]`), '«Sesión» de Mes sin el cliente del filtro');
+      M._in.closeDetail(); await espera(80); await M.personal.set({ tcli: null, vista: 'lista' });
+      // la campaña
+      paginaCerrada(); await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); const ep = await cnAbre(id);
+      const dd = await hasta(() => ep.querySelector('[data-ap="calendario"] .cmp-dd[data-day="2027-01-20"]'), 3000, 'el día 20 de su calendario');
+      await geAbre(dd, 'la campaña no abre la ventana de un día');
+      igual(geBtns(), ['Sesión', 'Reunión', 'Entregable'], 'los botones de la campaña');
+      await geEscribe('Tarea de la campaña GE3');
+      const t3 = await geTarea('Tarea de la campaña GE3'); igual([t3.fecha, t3.cliente], ['2027-01-20', CLIENTE], 'la tarea de la campaña');
+      ok(qa('.toast').some(x => /Guardado en Tareas, para el mié 20\./.test(x.textContent)), 'no dice dónde queda la tarea: ' + json(qa('.toast').map(x => x.textContent)));
+      geBtn('Entregable').click();
+      const de = await hasta(() => dialogo() && dialogo().dataset.dlg === 'cmp-ent' && dialogo(), 3000, '«Entregable» no abre su ventana');
+      ok(de.querySelector('input[name="ce-modo"][value="f"]').checked, 'su fecha no es fija'); igual(de.querySelector('#ce-f').value, '2027-01-20', 'su fecha no es la del día');
+      M._in.closeDetail(); await espera(80);
+      await geAbre(ep.querySelector('[data-ap="calendario"] .cmp-dd[data-day="2027-01-21"]'));
+      geBtn('Sesión').click(); const dc = await geSesDlg(); igual(dc.querySelector('#pp-ns-fecha').value, '2027-01-21', '«Sesión» de la campaña sin su día');
+      dc.querySelector('#pp-ns-nom').value = 'Sesión de la campaña GE3'; dc.querySelector('form.pp-ns').requestSubmit();
+      const s = await hasta(async () => ((await M._in.idbAll('tareas')) || []).find(x => x.tipo === 'sesion' && x.fecha === '2027-01-21'), 4000, 'la sesión de la campaña guardada');
+      igual([s.campana, (s.clientes || [s.cliente]).includes(CLIENTE)], [id, true], 'la sesión no es de la campaña o de su cliente');
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); await cnFin(); }
+  });
+
+  prueba('GE4', 'El clic derecho de un día (D-585): en Semana y Mes de Tareas, «Nueva sesión», «Nueva reunión» y «Nueva tarea», con su día; en «Solo contenido», además «Nueva entrega»; en la campaña, además «Nuevo entregable»; cada una hace lo de su botón de la ventana del día; nada en la «Vista cliente» de la campaña', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
+    try {
+      await paginaAbierta(); await hasta(() => M.diaVentana && M.sesiones && M.sesiones._test, 8000, 'la ventana del día');
+      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
+      const sd = await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5 en Semana');
+      ok(a43Ctx(sd), 'el clic derecho de un día de Semana es el del navegador');
+      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea'], 'lo que ofrece un día de Semana');
+      igual(a43Btns().map(b => (b.querySelector('.kb') || {}).textContent), ['5 nov', '5 nov', '5 nov'], 'la fecha de cada una');
+      a43Elige('Nueva reunión'); const d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', '2026-11-05'], '«Nueva reunión» de Semana'); M._in.closeDetail(); await espera(80);
+      a43Ctx(q('.pp-sd[data-day="2026-11-05"]')); a43Elige('Nueva tarea'); await hasta(() => ppCard(), 2000, '«Nueva tarea» no abre la tarea en grande');
+      ppTecla('Escape'); await espera(250);
+      await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(120);
+      const md = await hasta(() => q('.pp-md[data-day="2026-11-21"]'), 2000, 'el día 21 en Mes');
+      ok(a43Ctx(md), 'el clic derecho de un día de Mes es el del navegador');
+      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea'], 'lo que ofrece un día de Mes');
+      tecla('Escape'); await espera(40); await M.personal.set({ vista: 'lista' }); paginaCerrada();
+      // «Solo contenido»
+      await tableroContenido(); relojEn('2026-11-03T10:00:00+01:00');
+      q('.side > .cal .cmes').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+      const cd = await hasta(() => q('.main > .cont .side > .cal .cday[data-day="2026-11-18"]'), 4000, 'su calendario');
+      ok(a43Ctx(cd), 'el clic derecho en «Solo contenido» es el del navegador');
+      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nueva entrega'], 'lo que ofrece un día de «Solo contenido»');
+      a43Elige('Nueva entrega'); await hasta(() => M._in.ent.vivas(CLIENTE).some(e => e.fecha === '2026-11-18'), 3000, '«Nueva entrega» no la crea con su día');
+      // la campaña
+      await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(); const ep = await cnAbre(id);
+      const dd = await hasta(() => ep.querySelector('[data-ap="calendario"] .cmp-dd[data-day="2027-01-20"]'), 3000, 'el día 20 de su calendario');
+      ok(a43Ctx(dd), 'el clic derecho de un día de la campaña es el del navegador');
+      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nuevo entregable'], 'lo que ofrece un día de la campaña');
+      a43Elige('Nuevo entregable'); const de = await hasta(() => dialogo() && dialogo().dataset.dlg === 'cmp-ent' && dialogo(), 3000, '«Nuevo entregable» no abre su ventana');
+      igual(de.querySelector('#ce-f').value, '2027-01-20', 'su fecha no es la del día'); M._in.closeDetail(); await espera(80);
+      // su «Vista cliente»: nada
+      ok(M.campanasUI.abrirVc(id) !== false, 'no se abre su «Vista cliente»'); await M.personal.render(); await espera(80);
+      ok(M.personal._p.st.campVc === id, 'no está en su «Vista cliente»');
+      const dv = q('[data-ap="calendario"] .cmp-dd[data-day="2027-01-20"]');
+      if (dv) { a43Ctx(dv); await espera(40); ok(!a43Menu(), 'en su «Vista cliente» sale el menú del día'); geClic(dv); await espera(120); ok(!geIn(), 'en su «Vista cliente» la ventana del día crea'); }
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); tecla('Escape'); await cnFin(); }
+  });
+
+  // ---- /mesa-70 · lote 5 ----
 
 
   window.pasarBateria = pasar;

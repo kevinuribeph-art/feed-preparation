@@ -748,6 +748,7 @@
     page.scrollTop = y;
     hhColocar();   // «Hechas hoy», under its count (D-411)
     pintarCard();
+    if (M.diaVentana && M.diaVentana.alDia) M.diaVentana.alDia();   // a day's window open: its list as the page is now (D-584)
   }
   async function refrescar() {
     if (!st.on || !page) return;
@@ -1698,6 +1699,7 @@
     const n = page.querySelector('[data-pp="nueva"]'); if (n) n.focus();
   }
   let cerradaT = 0;
+  const diaCrear = () => (I().root().classList.contains('client') ? null : { cliente: st.tcli || '', donde: 'tareas', ve: true });   // what a day of Tareas makes (D-584, D-585)
   function alClic(e) {
     const X = I(); if (!X || !X.root) return;
     const root = X.root(); if (!root || !root.contains(e.target)) return;
@@ -1709,11 +1711,12 @@
     // a task or a note in small: a click opens it big (D-182); its checkbox and its photo, as before
     const it = st.on && page && page.contains(e.target) && !e.target.closest('.pp-ck, [data-pp="foto"], [data-pp="reprog"], [data-pp="tn-ojo"]') && e.target.closest('[data-tid]:not([data-tid="nueva"]), [data-nid]');
     if (it && TK.has(it.dataset.tid || it.dataset.nid)) { const hh = !!it.closest('.pp-hh'); abrirCard(it.dataset.tid || it.dataset.nid); if (hh) { st.hh = null; pintar(); } return; }
-    // the empty part of a day in Semana or Mes, or its «N más»: all of that day in its window (D-390)
+    // the empty part of a day in Semana or Mes, or its «N más»: all of that day in its window (D-390), also of an empty day, to make
+    // there: a task without a client or with the filter's, a session or a meeting (D-584)
     const dia = st.on && page && page.contains(e.target) && e.target.closest('.pp-sd[data-day], .pp-md[data-day]');
     if (dia && !e.target.closest('[data-pp], input, button, a')) {
-      const d = dia.dataset.day, l = DIA_V.get(d);
-      if (l && l.length && M.diaVentana) M.diaVentana.abrir({ dia: d, ancla: dia, items: () => (DIA_V.get(d) || []).map(x => ({ ...x, abrir: () => abrirCard(x.id, { de: `.pp-tareas [data-day="${CSS.escape(d)}"] [data-tid="${CSS.escape(x.id)}"]` }) })) });
+      const d = dia.dataset.day;
+      if (M.diaVentana) M.diaVentana.abrir({ dia: d, ancla: dia, crear: diaCrear(), items: () => (DIA_V.get(d) || []).map(x => ({ ...x, abrir: () => abrirCard(x.id, { de: `.pp-tareas [data-day="${CSS.escape(d)}"] [data-tid="${CSS.escape(x.id)}"]` }) })) });
       return;
     }
     const a = e.target.closest('[data-pp]'); if (!a) return;
@@ -1983,7 +1986,12 @@
     if (ab && ab.dataset.acu) { e.preventDefault(); if (puede()) abrirMenu(e.clientX, e.clientY, menuAcu(ab)); return; }   // D-537; in pause, nothing to offer
     const eb = e.target.closest('[data-pp="esp"]');
     if (eb && TK.has(eb.dataset.id)) { e.preventDefault(); const id = eb.dataset.id; abrirMenu(e.clientX, e.clientY, menuEsp(id)); return; }
-    if (!t || !TK.has(t.dataset.tid)) return;
+    if (!t) {   // a day of Semana or Mes: what its window makes (D-585)
+      const dia = e.target.closest('.pp-sd[data-day], .pp-md[data-day]'), c = dia && diaCrear();
+      if (c && M.diaVentana && M.diaVentana.menu && M.diaVentana.menu(e.clientX, e.clientY, c, dia.dataset.day, `.pp-tareas [data-day="${CSS.escape(dia.dataset.day)}"]`)) e.preventDefault();
+      return;
+    }
+    if (!TK.has(t.dataset.tid)) return;
     e.preventDefault();
     const id = t.dataset.tid, r = TK.get(id), l = [];
     if (r.tipo === 'sesion') { abrirMenu(e.clientX, e.clientY, menuSesion(id)); return; }
@@ -2117,8 +2125,10 @@
     abrirSesion: async (id, o = {}) => { if (!EXT.sesion) return false; if (!st.on) await cargarTK(); const r = TK.get(id); if (!r || r.tipo !== 'sesion') return false; return abrirCard(id, { ...o, tablero: !st.on }); },
     // the posts' calendar's right click (D-285), over the board: a session with that day and the client; a task in big with them,
     // made only once it has a title (D-204); a session duplicated (D-221) or deleted, this one with «Deshacer»
-    nuevaSesion: async (o = {}) => { if (!EXT.sesion || !EXT.sesion.nueva) return false; if (!st.on) await cargarTK(); EXT.sesion.nueva({ desde: o.cliente ? { cliente: o.cliente } : null, fecha: o.fecha, clase: o.clase }); return true; },   // clase: 'reunion' (D-291)
+    nuevaSesion: async (o = {}) => { if (!EXT.sesion || !EXT.sesion.nueva) return false; if (!st.on) await cargarTK(); EXT.sesion.nueva({ desde: o.cliente ? { cliente: o.cliente } : null, fecha: o.fecha, hora: o.hora, clase: o.clase, campana: o.campana }); return true; },   // clase: 'reunion' (D-291); campana: of a campaign (D-392, D-584)
     nuevaTarea: async (o = {}) => { if (!st.on) await cargarTK(); return !!borrador({ cliente: o.cliente, fecha: o.fecha, de: o.de }); },
+    // a day's window (calendario.js, D-584): a task with a title, that day and that client, made at once; the record or null
+    crearTarea: async (o = {}) => { if (!st.on) await cargarTK(); return nuevaTarea({ txt: o.txt, fecha: o.fecha, hora: o.hora, cliente: o.cliente }); },
     // «Nuevo cliente · Esporádico» of the symbol's menu (D-289): made as always (D-207), then the page on «Esporádicos»
     nuevoEsporadico: async nombre => {
       const n = String(nombre || '').trim().slice(0, 60); if (!n) return { error: 'Escribe el nombre del cliente.' };

@@ -46,7 +46,7 @@
     }],
     ['data-pp', {
       ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo',
+      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo',
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {
@@ -93,9 +93,10 @@
     ['.webres, .webenv, .webabrir', 'cambiar'],                    // «Del cliente»: resolver, responder, escribirle
     ['.av-fila[data-av-ref], .av-chip', 'cambiar'],                // la fila «Aviso»: su ventana guarda al cerrarse
     // el calendario, las historias y «Descargar»
-    ['.cal .chip[data-slot], .cal .chip[data-prev], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-hito]', 'ver'],
+    ['.cal .chip[data-slot], .cal .chip[data-prev], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-hito], .cal .chip[data-tk]', 'ver'],   // una tarea de un cliente (D-586)
     ['.cal .cprov', { clic: 'ver', doble: 'cambiar' }],            // «provisional»: el doble clic fija el mes
     ['.dv .dv-f[data-dv], .dv .dv-f[data-dv] *', 'ver'],          // la ventana del día (lo de dentro es un dibujo: abre su fila)
+    ['.dv .dv-in, .dv .dv-b, .dv .dv-b *', 'cambiar'],             // lo que crea en ese día: su campo «Nueva tarea» y sus botones (D-584)
     ['.hv-post[data-slot], .hv-card[data-h]', 'ver'],
     ['.detail[data-dlg="descargar"] input', 'ver'],                // qué se descarga
     ['.est-h', 'ver'],
@@ -129,7 +130,7 @@
     'Editar la lista de preguntas', 'Mover a la otra columna', 'Subir', 'Bajar', 'Quitar apartado', 'Borrar la foto', 'Quitar de aquí', 'Quitar el enlace',
     'Mover a la izquierda', 'Mover a la derecha', 'Borrar pestaña', 'Borrar vídeo', 'Borrar plano', 'Borrar', 'Borrar pregunta', 'Borrar grupo',
     'Cambiar el nombre', 'Idea', 'Sí', 'Descartada', 'Quitar de la campaña', 'Eliminar campaña', 'Borrar factura', 'Borrar acuerdo', 'Borrar paquete',
-    '21 % de IVA', 'Sin IVA', 'Otro concepto…'];
+    '21 % de IVA', 'Sin IVA', 'Otro concepto…', 'Nueva entrega', 'Nuevo entregable'];   // las dos del clic derecho de un día (D-585)
   var MENU_CAMBIAR_RE = [/^Volver a «/, /^Cambiar la fecha de /, /^Separar el IVA: /];
   var MENU_ENTRADA = '.cpmenu [role="menuitem"]';
   // Los desplegables, la fecha y la hora propios (controles.js): el control a la vista vale lo que su nativo, oculto a su lado
@@ -138,7 +139,7 @@
   // De dónde sale un arrastre que cambia algo (los que solo mueven la ventana —el separador, la barra de tamaño, las
   // pestañas de la bandeja— no están): con el modo encendido no empieza ninguno.
   var ARRASTRA = '.titem[data-file], .tcarpeta[data-id], .cell.full[data-slot], .cell.past[data-prev], .pit[data-memo], .detail .card.post .strip .th[data-act="pick"], '
-    + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .hv-card[data-h], '
+    + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-tk], .hv-card[data-h], '
     + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-tareas .pp-tk.pp-tg[data-tid], .pp-pt[data-nid], .pp-fi, .pp-mt';
   // Un clic derecho que cambia sin pasar por un menú
   var MENU_DIRECTO = '[data-pp="cmp-grupo"]';
@@ -502,7 +503,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.5',
+    version: '1.6',   // 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

@@ -207,6 +207,12 @@ create table if not exists public.tareas_notas (
   orden      integer not null default 0,
   primary key (cliente_id, id)
 );
+-- Una tarea de varios días (D-593): su último día. Solo una tarea con su día, y siempre después de él (un fin igual al día de
+-- inicio no es un fin: la Mesa no lo guarda). Nulo en lo enviado antes y en lo que mande una Mesa anterior (que no lo conoce: un
+-- envío suyo no lo toca); el portal dice entonces solo su día, como hasta ahora.
+alter table public.tareas_notas add column if not exists fin date;
+alter table public.tareas_notas drop constraint if exists tareas_notas_fin_check;
+alter table public.tareas_notas add constraint tareas_notas_fin_check check (fin is null or (tipo = 'tarea' and fecha is not null and fin > fecha));
 
 create table if not exists public.meses (
   cliente_id text not null references public.clientes on delete cascade,

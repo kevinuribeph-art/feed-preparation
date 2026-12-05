@@ -11,7 +11,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.43';   // 1.43: a day of Semana or Mes makes from its window and its right click; crearTarea, abrirTarea and borrarTarea for the calendars; «Reunión» in the field's «/», with the field's day; the new task's bell (D-584 to D-588). 1.42: «Usar aquí» of a window that looked leaves the page open, with what the other window saved (_p.seguir; varias ventanas, lote 4, D-562). 1.41: its boards and clients open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.40: a piece another tab wrote (a board, the clients) put right in what the page read and drawn by its own path (pieza, piezasPintar: D-549). 1.38: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); morfar leaves a node with data-foco-vivo as it is while the focus is inside (a cobro's concept, D-525). 1.37: a task's aviso on its own line, Esc goes to the aviso's popover first, and a Programada Zernio said failed isn't published in Hoy (D-472, D-475). 1.36: a session eliminated goes from its web when its «Deshacer» runs out (D-460). 1.35: the week's range can't be selected in Safari either (-webkit-user-select, D-456). 1.34: a note in large, written as read: its text scrolls, its buttons stay, no box (D-453). 1.33: each end of a session's when unbroken, and the client's when (tramoCli), as its web (D-429). 1.32: the payment line, the core's (D-424); a sporadic client's counts for the iPhone. 1.31: a sporadic client's task or note eye tells its web (D-420). 1.30: what was done today, out of the Lista and Avisos to «Hechas hoy · N», struck out a moment when checked in its row (D-411); the Lista's groups as places to drop, a note ↔ a task (D-412, D-413). 1.29: ⌘Z right after choosing a task's date or hour in its card or a sheet undoes it at once; «Nueva tarea»'s stays the field's (D-397). 1.28: a campaign's page in the place of the page, its ⌘Z with the board's, its line under a monthly client's block and its deliverables in Avisos (D-392); its «Vista cliente» (D-393); leer() for the iPhone's campaign (D-394). 1.27: a sporadic client's page from one place, the Mac's and the iPhone's (D-386); the notes for the iPhone's «Notas» (D-387); «Deshacer» of what the iPhone deleted (D-388); the day's window in Semana and Mes (D-390). 1.26: a task's hour, kept, shown and sorted (D-384); a note «Hecha», «Eliminar» with «Deshacer» (D-385). 1.25: a task closes with its subtasks, the count at the card's foot (D-380); a meeting in the phone's list (D-382); no theme switch in the header (D-381). 1.24: a sporadic client's task or note with its eye; its «Vista cliente»; what its web sends (espWeb); the propio nodes keep what they are (D-378). 1.23: a sporadic client's page in the place of the page, «Mensuales · Esporádicos» and the page remembered by this tab, the tasks' list of one client, a note's draft (D-377).   // 1.22: an invoice's amount with its IVA (D-374). 1.21: Tareas as Avisos, in groups and with its columns, one tone, the core's rule of groups also for the iPhone (D-371); tasks and sessions are dragged in Semana and Mes, a delivery's move is a step of its ⌘Z (D-373). 1.20: a sporadic client's next date shows the meeting icon if it is a meeting (D-368). 1.19: the last month's «Cómo fue» in «Hoy» from the 3rd, with the clients that published and have no summary yet (D-362). 1.18: a delivery gone past and a «Solo contenido» client's block open its page (D-312); each day of Semana, Mes and the clients' strips under the mouse (D-313). 1.17: an invoice not issued whose day passed says «con retraso» (D-304). 1.16: a notice's and a task's mark from the core, marcaDe and marcaT; a task not done tinted as a post not scheduled, in Avisos and Tareas; at hover the row keeps its tint (D-300). 1.15: «Acuerdos» in Avisos, 14 days before renegotiating and, gone past, in «Se ha pasado» (D-288); a sporadic client from «Nuevo cliente» (D-289); a «Solo contenido» client's block counts its deliveries and one gone past goes to «Se ha pasado» (D-290). 1.14: from the board's calendar, a session or a task with that day and the client, a session duplicated or deleted with «Deshacer» (D-285); «/-» a separator (D-283). 1.13: campo/editar de una tarea o nota desde el iPhone (D-272), _p.clis y esps para la sesión (D-275). 1.12: in the iPhone (data-movil) nothing mounts; datos(o), lista(), valor(id), nuevoId(tipo) and a task with its id for the phone (D-267). 1.11: the symbol's button says «Clic: tu página · Clic derecho: copias» (D-263). 1.10: a photo of a task or note that hasn't come down from the server yet (lot 4 of the traspaso) shows nothing and says so, instead of breaking the page (D-259). 1.9: the cloud's activity notices, first in Avisos (D-257). 1.8: «aprobó / pidió cambios / ha comentado en su web» en «Esperando al cliente» (D-244). 1.7: each client's most urgent payment under its block, which opens its «Cobros», and the sums paid this month and pending in the header of Clientes (D-235); a late invoice in «Se ha pasado» (D-236); «Borrar esporádico» off with payments (D-234). 1.6: today's posts not scheduled, tinted amber in Avisos (D-222); the page and a card change in place only what changed (D-223); widen and reduce in the ×'s box (D-224); Tareas as this tab left it (D-225); a session in 600 with its clapperboard in --ty-ses-ink (D-226); square corners where a session goes on, --mute for what is read, «Fecha» / «Cliente» with the pointer over them, widening with a transform (D-231). 1.5: a session's several clients shown once, «A · B» and the first one's avatar with «+N» (D-217); its end in Avisos, Lista, Semana and Mes, «Reprogramar» keeps its length (D-218); its sheet opens over the board from the posts' calendar (D-219); «Duplicar sesión» in its menu (D-221). 1.4: a click writes, Esc and the × close (D-209); a session's sheet widens (D-210); «Hoy» and «Mañana» apart (D-212); one thin line on what is written (D-213). 1.3: the note and the details write with marks and the «/» menu (escritura.js, D-202–D-204); the card widens (D-205). 1.2: a task's date offers «Sin fecha» (D-188); what is not scheduled stands out in «Hoy y mañana» and «Se ha pasado» (D-190); each month's step is its most delayed post's (D-192)
+  const VERSION = '1.44';   // 1.44: a task of several days (D-590, D-591): its end in the card («– Fin», its date, its ×; reading, «jue 4 dic – sáb 6 dic»), its days in the Lista, in Avisos each day it lasts, a card each day in Semana and Mes; the end's rules for both, a session and a task (ultDia, enTramo, moverInicio, finHTML…), here; the iPhone's rangoT. 1.43: a day of Semana or Mes makes from its window and its right click; crearTarea, abrirTarea and borrarTarea for the calendars; «Reunión» in the field's «/», with the field's day; the new task's bell (D-584 to D-588). 1.42: «Usar aquí» of a window that looked leaves the page open, with what the other window saved (_p.seguir; varias ventanas, lote 4, D-562). 1.41: its boards and clients open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.40: a piece another tab wrote (a board, the clients) put right in what the page read and drawn by its own path (pieza, piezasPintar: D-549). 1.38: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); morfar leaves a node with data-foco-vivo as it is while the focus is inside (a cobro's concept, D-525). 1.37: a task's aviso on its own line, Esc goes to the aviso's popover first, and a Programada Zernio said failed isn't published in Hoy (D-472, D-475). 1.36: a session eliminated goes from its web when its «Deshacer» runs out (D-460). 1.35: the week's range can't be selected in Safari either (-webkit-user-select, D-456). 1.34: a note in large, written as read: its text scrolls, its buttons stay, no box (D-453). 1.33: each end of a session's when unbroken, and the client's when (tramoCli), as its web (D-429). 1.32: the payment line, the core's (D-424); a sporadic client's counts for the iPhone. 1.31: a sporadic client's task or note eye tells its web (D-420). 1.30: what was done today, out of the Lista and Avisos to «Hechas hoy · N», struck out a moment when checked in its row (D-411); the Lista's groups as places to drop, a note ↔ a task (D-412, D-413). 1.29: ⌘Z right after choosing a task's date or hour in its card or a sheet undoes it at once; «Nueva tarea»'s stays the field's (D-397). 1.28: a campaign's page in the place of the page, its ⌘Z with the board's, its line under a monthly client's block and its deliverables in Avisos (D-392); its «Vista cliente» (D-393); leer() for the iPhone's campaign (D-394). 1.27: a sporadic client's page from one place, the Mac's and the iPhone's (D-386); the notes for the iPhone's «Notas» (D-387); «Deshacer» of what the iPhone deleted (D-388); the day's window in Semana and Mes (D-390). 1.26: a task's hour, kept, shown and sorted (D-384); a note «Hecha», «Eliminar» with «Deshacer» (D-385). 1.25: a task closes with its subtasks, the count at the card's foot (D-380); a meeting in the phone's list (D-382); no theme switch in the header (D-381). 1.24: a sporadic client's task or note with its eye; its «Vista cliente»; what its web sends (espWeb); the propio nodes keep what they are (D-378). 1.23: a sporadic client's page in the place of the page, «Mensuales · Esporádicos» and the page remembered by this tab, the tasks' list of one client, a note's draft (D-377).   // 1.22: an invoice's amount with its IVA (D-374). 1.21: Tareas as Avisos, in groups and with its columns, one tone, the core's rule of groups also for the iPhone (D-371); tasks and sessions are dragged in Semana and Mes, a delivery's move is a step of its ⌘Z (D-373). 1.20: a sporadic client's next date shows the meeting icon if it is a meeting (D-368). 1.19: the last month's «Cómo fue» in «Hoy» from the 3rd, with the clients that published and have no summary yet (D-362). 1.18: a delivery gone past and a «Solo contenido» client's block open its page (D-312); each day of Semana, Mes and the clients' strips under the mouse (D-313). 1.17: an invoice not issued whose day passed says «con retraso» (D-304). 1.16: a notice's and a task's mark from the core, marcaDe and marcaT; a task not done tinted as a post not scheduled, in Avisos and Tareas; at hover the row keeps its tint (D-300). 1.15: «Acuerdos» in Avisos, 14 days before renegotiating and, gone past, in «Se ha pasado» (D-288); a sporadic client from «Nuevo cliente» (D-289); a «Solo contenido» client's block counts its deliveries and one gone past goes to «Se ha pasado» (D-290). 1.14: from the board's calendar, a session or a task with that day and the client, a session duplicated or deleted with «Deshacer» (D-285); «/-» a separator (D-283). 1.13: campo/editar de una tarea o nota desde el iPhone (D-272), _p.clis y esps para la sesión (D-275). 1.12: in the iPhone (data-movil) nothing mounts; datos(o), lista(), valor(id), nuevoId(tipo) and a task with its id for the phone (D-267). 1.11: the symbol's button says «Clic: tu página · Clic derecho: copias» (D-263). 1.10: a photo of a task or note that hasn't come down from the server yet (lot 4 of the traspaso) shows nothing and says so, instead of breaking the page (D-259). 1.9: the cloud's activity notices, first in Avisos (D-257). 1.8: «aprobó / pidió cambios / ha comentado en su web» en «Esperando al cliente» (D-244). 1.7: each client's most urgent payment under its block, which opens its «Cobros», and the sums paid this month and pending in the header of Clientes (D-235); a late invoice in «Se ha pasado» (D-236); «Borrar esporádico» off with payments (D-234). 1.6: today's posts not scheduled, tinted amber in Avisos (D-222); the page and a card change in place only what changed (D-223); widen and reduce in the ×'s box (D-224); Tareas as this tab left it (D-225); a session in 600 with its clapperboard in --ty-ses-ink (D-226); square corners where a session goes on, --mute for what is read, «Fecha» / «Cliente» with the pointer over them, widening with a transform (D-231). 1.5: a session's several clients shown once, «A · B» and the first one's avatar with «+N» (D-217); its end in Avisos, Lista, Semana and Mes, «Reprogramar» keeps its length (D-218); its sheet opens over the board from the posts' calendar (D-219); «Duplicar sesión» in its menu (D-221). 1.4: a click writes, Esc and the × close (D-209); a session's sheet widens (D-210); «Hoy» and «Mañana» apart (D-212); one thin line on what is written (D-213). 1.3: the note and the details write with marks and the «/» menu (escritura.js, D-202–D-204); the card widens (D-205). 1.2: a task's date offers «Sin fecha» (D-188); what is not scheduled stands out in «Hoy y mañana» and «Se ha pasado» (D-190); each month's step is its most delayed post's (D-192)
   if (M.personal && M.personal._off) { try { M.personal._off(); } catch (e) { /* */ } }
 
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -73,6 +73,11 @@
   const dow = d => new Date(utc(d)).getUTCDay();
   const difD = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
   const corto = d => `${+d.slice(8, 10)} ${MES[+d.slice(5, 7) - 1]}`;
+  // a task's days in a row of Tareas (D-590): «4 – 6 dic», «28 nov – 2 dic»; each end unbroken, so a narrow column breaks it only
+  // after «–». None without an end (a session keeps its when as it was)
+  const rangoT = k => { if (!k || k.tipo !== 'tarea' || !k.fecha || !k.fin || !(k.fin.fecha > k.fecha)) return '';
+    const a = k.fecha, b = k.fin.fecha, nb = x => x.replace(/ /g, '\u00a0');
+    return a.slice(0, 7) === b.slice(0, 7) ? String(+a.slice(8, 10)) + '\u00a0– ' + nb(corto(b)) : nb(corto(a)) + ' –\u00a0' + nb(corto(b)); };   // «4 – 6 dic» breaks after «–», «27 nov – 2 dic» before it
   const finMes = m => addD(I().addMonths(m, 1) + '-01', -1);
   const lunes = d => addD(d, -((dow(d) + 6) % 7));
   const nuevoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -231,7 +236,7 @@
       const ses = k.tipo === 'sesion', conH = /^\d{2}:\d{2}$/.test(k.hora || '');   // a task's hour too (D-384)
       const it = { tipo: ses ? 'sesion' : 'tarea', k, clientes: clis(k).filter(cliOk), dia: k.fecha, hora: conH ? k.hora : '', ts: conH ? X.ts(X.madridISO(k.fecha, k.hora)) : utc(k.fecha), hecha: !!k.hecha };   // its time is Madrid's, as the posts'
       // a session the day before and each day it lasts, with its time on its first day; from the day after its end, if not
-      // done, gone past (a task: only its day) (D-206, D-218)
+      // done, gone past; a task the same, each day it lasts (D-206, D-218, D-590)
       const ult = ultDia(k);
       if (ult < hoy) items.push({ ...it, cat: 'pasado' }); else if (k.fecha <= hoy) items.push({ ...it, cat: 'hoy', ...(k.fecha < hoy ? { hora: '', sigue: true } : {}) }); else if (ses && k.fecha === man) items.push({ ...it, cat: 'man' });
     }
@@ -297,7 +302,8 @@
   }
   // a task's mark in Tareas (D-300): not done, today, tomorrow or gone past; a session only once it went past (as in Avisos
   // and in the iPhone's «Hoy»: one of today, as it is); a note, none
-  const marcaT = (k, hoy) => k.hecha || !k.fecha ? '' : k.tipo === 'sesion' ? (ultDia(k) < hoy ? 'pasado' : '') : k.tipo !== 'tarea' ? '' : k.fecha < hoy ? 'pasado' : k.fecha === hoy ? 'hoy' : k.fecha === addD(hoy, 1) ? 'man' : '';
+  // a task of several days (D-590): today each day it lasts, gone past once its last day passed
+  const marcaT = (k, hoy) => k.hecha || !k.fecha ? '' : k.tipo === 'sesion' ? (ultDia(k) < hoy ? 'pasado' : '') : k.tipo !== 'tarea' ? '' : ultDia(k) < hoy ? 'pasado' : k.fecha <= hoy ? 'hoy' : k.fecha === addD(hoy, 1) ? 'man' : '';
   const mkCls = m => m ? ' pp-mk-' + m : '';
   // a task's group (D-371), the same on the Mac's Lista and on the iPhone: gone past (not done, or done another day, as «Todas»
   // shows it: struck in the group of its date) · today (a session going on today, and one done today) · tomorrow · later; a
@@ -320,7 +326,7 @@
     }
     for (const h of Q.hsCli.get(c.id) || []) { const x = at[h.dia]; if (x) x.h++; if (enV(h.dia)) { hs++; if (!h.prog) hsSin++; } }
     const tk = vivos().filter(k => k.tipo === 'tarea' && k.cliente === c.id && !k.hecha);
-    for (const k of tk) if (k.fecha && at[k.fecha]) at[k.fecha].t++;
+    for (const k of tk) if (k.fecha) for (const x of dias) if (enTramo(k, x.d)) x.t++;   // each day it lasts (D-591)
     const cont = !!(X.esContenido && X.esContenido(c.id)) && !!X.ent;   // D-290: its deliveries, a dot each on its day
     let ents = 0, entSin = 0;
     if (cont) {
@@ -363,7 +369,8 @@
   }
   const estLbl = e => (I().ESTADOS.find(x => x[0] === e) || [e, e])[1];
   function cuando(x, R) {
-    if (x.cat === 'pasado') return `<span class="pp-cu rojo">${esc(corto(x.dia))}${(x.tipo === 'sesion' || x.tipo === 'tarea') && x.hora ? `<br>${esc(x.hora)}` : ''}</span>`;
+    const rg = x.tipo === 'tarea' && x.k ? rangoT(x.k) : '';   // a task of several days (D-591): its days, as the Lista, without its time
+    if (x.cat === 'pasado') return `<span class="pp-cu rojo${rg ? ' pp-cur' : ''}">${esc(rg || corto(x.dia))}${!rg && (x.tipo === 'sesion' || x.tipo === 'tarea') && x.hora ? `<br>${esc(x.hora)}` : ''}</span>`;
     if (x.cat === 'hoy' || x.cat === 'man') return `<span class="pp-cu">${x.tipo === 'post' || x.tipo === 'sesion' || x.tipo === 'tarea' ? esc(x.hora || '') : ''}</span>`;
     return `<span class="pp-cu">${esc(corto(x.dia))}</span>`;
   }
@@ -560,16 +567,21 @@
     // a row of the Lista as a row of Avisos (D-371): the client (its gap, without one) · its date only in «Se ha pasado» and «Más
     // adelante», a session's or a meeting's time · the checkbox where the thumbnail goes · the text; «Sin fecha», without its date
     const cuandoT = (k, g) => {
-      const h = esc(horaK(k));
+      const h = esc(horaK(k)), rg = rangoT(k);
+      // a task of several days (D-590): its days («4 – 6 dic»), in every group, in two lines at most: its time, in the row's title
+      if (rg) return `<span class="pp-tf pp-tfr${venc(k) ? ' rojo' : ''}">${esc(rg)}</span>`;
       if (g === 'pasado' || g === 'despues') return `<span class="pp-tf${venc(k) ? ' rojo' : ''}">${esc(g === 'pasado' ? corto(ultDia(k)) : diaTxt(k.fecha))}${h ? '<br>' + h : ''}</span>`;
       return `<span class="pp-tf">${k.fecha === (g === 'man' ? addD(hoy, 1) : hoy) ? h : ''}</span>`;
     };
     const conOjo = !!(pg && pg.cli && espCli(pg.cli));   // its page: an eye in each row (D-378)
-    const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${k.tipo === 'sesion' && k.fin ? ` title="${esc(tramo(k))}"` : ''}><span class="pp-avs"${clis(k).filter(cliOk).length > 1 ? ` title="${clis(k).filter(cliOk).map(nombreC).join(' · ')}"` : ''}>${clis(k).filter(cliOk).slice(0, 2).map(c => avatar(c, 'xs')).join('')}</span>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
-    let celda = null;                          // the day being drawn (Semana): an overdue task from before says its date
+    const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${conFin(k) && k.fin ? ` title="${esc(tramo(k))}"` : ''}><span class="pp-avs"${clis(k).filter(cliOk).length > 1 ? ` title="${clis(k).filter(cliOk).map(nombreC).join(' · ')}"` : ''}>${clis(k).filter(cliOk).slice(0, 2).map(c => avatar(c, 'xs')).join('')}</span>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
+    let celda = null;                          // the day being drawn (Semana): an overdue task from before says its date (its days)
+    // the mark of one of its days in Semana, Mes and the day's window: a task of several days still going on, «hoy» only today
+    // (and «mañana» only tomorrow); gone past, on all of them, as one of a day
+    const marcaD = (k, d) => !d || k.hecha || k.tipo !== 'tarea' || !(ultDia(k) > k.fecha) || ultDia(k) < hoy ? marcaT(k, hoy) : d === hoy ? 'hoy' : d === addD(hoy, 1) ? 'man' : '';
     // a session of several days goes on: square corners where it continues, by its real days (D-231)
-    const sigue = (k, d) => k.tipo === 'sesion' && d && enTramo(k, d) && ultDia(k) > k.fecha ? `${k.fecha < d ? ' sigue-i' : ''}${d < ultDia(k) ? ' sigue-d' : ''}` : '';
-    const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && k.fecha !== celda ? ` <i>${esc(corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
+    const sigue = (k, d) => conFin(k) && d && enTramo(k, d) && ultDia(k) > k.fecha ? `${k.fecha < d ? ' sigue-i' : ''}${d < ultDia(k) ? ' sigue-d' : ''}` : '';
+    const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaD(k, celda))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && !(celda && enTramo(k, celda)) ? ` <i>${esc(rangoT(k) || corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
     // a day's things for its window (D-390): each drawn as in Semana, with its time on its own day
     const diaV = (d, ks) => { const c0 = celda; celda = d; const l = ks.map(k => ({ id: k.id, html: ficha(k), hora: k.fecha === d ? horaK(k) : '', titulo: (k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión · ' : 'Sesión · ') : k.tipo === 'nota' ? 'Nota · ' : 'Tarea · ') + String(k.txt || '') })); celda = c0; DIA_V.set(d, l); return l; };
     const cli = st.tcli ? cliDe(st.tcli) : null, N = st.nueva;
@@ -587,7 +599,7 @@
       const [r0, r1] = pg ? ['0000-01-01', '9999-12-31'] : alcance(hoy), en = d => d >= r0 && d <= r1;
       // apagado: what is left to do up to the scope (what was done today goes to «Hechas hoy · N», D-411; just checked, struck out
       // a moment); encendido: also what was done, within the scope. The overdue ones, always (D-180)
-      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? en(k.fecha) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
+      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? (en(k.fecha) || (k.fecha < r0 && ultDia(k) >= r0)) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
       barra = `<span class="pp-tsw"><div class="seg pp-rg" role="group" aria-label="Hasta dónde">${Object.keys(RANGO).map(k => `<button type="button" class="${st.alcance === k ? 'on' : ''}" data-pp="alcance" data-r="${k}" aria-pressed="${st.alcance === k}" title="${RANGO[k][0]} atrás y adelante">${RANGO[k][1]}</button>`).join('')}</div>${sw}</span>`;
       // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante» up to the
       // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
@@ -610,7 +622,8 @@
       DIA_V.clear();   // only the days of this drawing
       const ver = k => st.ttodas || !k.hecha || hechaHoy(k, hoy);
       // today's cell also holds the overdue ones from before what is seen (those seen are on their own day)
-      const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : ''))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
+      const larga = k => conFin(k) && ultDia(k) > k.fecha;   // several days: first each day, in the same order, so they read as one bar
+      const enDia = (d, desde) => l.filter(k => enTramo(k, d) && ver(k)).sort((a, b) => (larga(b) - larga(a)) || (larga(a) ? (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.id).localeCompare(String(b.id))) : String(a.fecha === d ? horaK(a) : '').localeCompare(String(b.fecha === d ? horaK(b) : '')))).concat(desde ? l.filter(k => venc(k) && ultDia(k) < desde).sort((a, b) => a.fecha < b.fecha ? -1 : 1) : []);
       const nav = (t, ant, sig, dbl) => `<span class="pp-nav"><button type="button" class="ibtn pp-ant" data-pp="tnav" data-d="-1" aria-label="${ant}" title="${ant}">‹</button><span class="pp-rango" data-pp="trango" title="${esc(t)} · doble clic: ${dbl}">${esc(t)}</span><button type="button" class="ibtn pp-sig" data-pp="tnav" data-d="1" aria-label="${sig}" title="${sig}">›</button></span>`;
       if (st.vista === 'semana') {
         const lun = addD(lunes(hoy), 7 * st.tsem), dias = Array.from({ length: 7 }, (_, i) => addD(lun, i));
@@ -623,7 +636,7 @@
         barra = `<span class="pp-tsw">${nav(t, 'Mes anterior', 'Mes siguiente', 'este mes')}${sw}</span>`;
         izq = `<div class="pp-mesg"><div class="pp-mcab" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="pp-mgrid">${Array.from({ length: n }, (_, i) => addD(ini, i)).map(d => {
           const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null); diaV(d, ks);
-          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${ks.slice(0, 2).map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, d)}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${k.tipo === 'sesion' && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${ks.length > 2 ? `<span class="pp-mm">${ks.length - 2} más</span>` : ''}</div>`; }).join('')}</div></div>`;
+          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${ks.slice(0, 2).map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, d)}${mkCls(marcaD(k, d))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${ks.length > 2 ? `<span class="pp-mm">${ks.length - 2} más</span>` : ''}</div>`; }).join('')}</div></div>`;
       }
     }
     if (pg) return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
@@ -637,9 +650,11 @@
   // «Mensuales · Esporádicos» in the head of «Clientes» (E2, D-207), the same piece as «Lista · Semana · Mes» (D-199)
   const segCli = (nm, ne) => `<div class="seg pp-tvs pp-tcv" role="group" aria-label="Clientes">${[['mensuales', 'Mensuales', nm], ['esporadicos', 'Esporádicos', ne]].map(([k, l, n]) => `<button type="button" class="${st.cvista === k ? 'on' : ''}" data-pp="cvista" data-v="${k}" aria-pressed="${st.cvista === k}">${l} <span>${n}</span></button>`).join('')}</div>`;
   const diaHora = (d, h) => `${DS[dow(d)]} ${+d.slice(8, 10)} ${MES[+d.slice(5, 7) - 1]}${d.slice(0, 4) !== I().hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : ''}${h ? ' · ' + h : ''}`;
-  // a session's end (D-218): `fin: {fecha, hora?}`; its last day, its when with the end and its start moved keeping the length
-  const ultDia = k => k && k.tipo === 'sesion' && k.fin && k.fin.fecha > (k.fecha || '') ? k.fin.fecha : k && k.fecha;
-  const enTramo = (k, d) => k.fecha === d || (k.tipo === 'sesion' && !!k.fecha && k.fecha < d && d <= ultDia(k));
+  // a session's end (D-218) and a task's (D-590): `fin: {fecha, hora?}` (a task's, a day only); its last day, its when with the end
+  // and its start moved keeping the length. A note has none (it loses it when a task becomes one, D-413)
+  const conFin = k => !!k && (k.tipo === 'sesion' || k.tipo === 'tarea');
+  const ultDia = k => k && conFin(k) && k.fin && k.fin.fecha > (k.fecha || '') ? k.fin.fecha : k && k.fecha;
+  const enTramo = (k, d) => k.fecha === d || (conFin(k) && !!k.fecha && k.fecha < d && d <= ultDia(k));
   function tramo(k, dia = diaHora) {           // «sáb 21 nov · 10:30 – 12:30», «… – dom 22 nov · 18:00», «sáb 21 nov – dom 22 nov»
     if (!k.fecha) return '';
     const duro = x => x.replace(/ /g, '\u00a0');   // each end unbroken: a narrow column breaks it only at «–», never «sáb 5 / dic» (D-429)
@@ -668,7 +683,17 @@
   }
   // a new end (or none): never before its start (D-218)
   const finOk = (x, f) => !f || (!!x.fecha && !!f.fecha && (f.fecha > x.fecha || (f.fecha === x.fecha && (!f.hora || !x.hora || f.hora >= x.hora))));
-  const finNuevo = x => x.hora ? correr(x.fecha, x.hora, 60) : { fecha: addD(x.fecha, 1) };   // with a time, an hour after; without, the next day
+  const finNuevo = x => x.hora && x.tipo !== 'tarea' ? correr(x.fecha, x.hora, 60) : { fecha: addD(x.fecha, 1) };   // with a time, an hour after; without, or a task's (a day only, D-590), the next day
+  // the end's piece (D-218), the same in a session's sheet, «Nueva sesión» and a task's card (D-590): «– Fin» while it has none (seen
+  // with the pointer over it or the focus in it); with one, «–», its date only if it is another day (else its calendar opens with
+  // its icon), its time if the start has one (never a task's: a day only), and ×. No date, no end. at: the attribute of its place
+  function finHTML(r, at) {
+    const f = r.fin;
+    if (!f || !f.fecha) return r.fecha ? `<button type="button" class="pp-hj-fin" ${at}="fin" title="Añadir cuándo termina">– Fin</button>` : '';
+    return `<span class="pp-hj-gu" aria-hidden="true">–</span><span class="pp-hj-ff${f.fecha === r.fecha ? ' mismo' : ''}"><input type="date" ${at}="fin-fecha" value="${esc(f.fecha)}" aria-label="Fecha de fin"></span>`
+      + (r.hora && r.tipo !== 'tarea' ? `<input type="time" ${at}="fin-hora" value="${esc(f.hora || '')}" aria-label="Hora de fin">` : '')
+      + `<button type="button" class="pp-hj-clx pp-hj-finx" ${at}="fin-x" title="Quitar el fin" aria-label="Quitar el fin">${ICO.x}</button>`;
+  }
   // a sporadic client's block: its initial in a neutral circle, its name, its sessions (the last one), its tasks and notes and its
   // next session in a band; a click opens its file (sesiones.js)
   // «Esporádico desde …»: the month (Madrid's day) it became one, for its page here and in the iPhone (D-386)
@@ -873,7 +898,7 @@
     const venc = !k.hecha && !!k.fecha && ultDia(k) < hoy, g = grupoT(k, hoy), n = (k.subtareas || []).length;
     return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
       clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc, grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
-      fotos: k.tipo === 'nota' ? 0 : (k.fotos || []).length, creada: k.creada || null };   // a note keeps a task's photos without showing them (D-413)
+      fotos: k.tipo === 'nota' ? 0 : (k.fotos || []).length, creada: k.creada || null, rango: rangoT(k) };   // a note keeps a task's photos without showing them (D-413); rango: a task's days, «4 – 6 dic» (D-590)
   }
   const ORD_MV = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
   const ordenMovil = (a, b) => ORD_MV[a.grupo] - ORD_MV[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || ''));
@@ -981,7 +1006,7 @@
     if (!puede() || !/^\d{4}-\d{2}-\d{2}$/.test(dia || '')) return null;
     if (!TK.has(id)) await cargarTK();   // made elsewhere (its sheet, another tab, the iPhone) and not read here yet
     const r = TK.get(id); if (!r || r._b || !r.fecha || (r.tipo !== 'tarea' && r.tipo !== 'sesion')) return null;
-    const x = copia(r), de = r.tipo === 'sesion' && desde && enTramo(r, desde) ? desde : r.fecha, f = addD(r.fecha, difD(de, dia));
+    const x = copia(r), de = conFin(r) && desde && enTramo(r, desde) ? desde : r.fecha, f = addD(r.fecha, difD(de, dia));   // a task of several days too, whole (D-590)
     if (f === r.fecha) return null;
     moverInicio(x, f); x.at = ahoraISO();
     const ok = await hacer([{ id, despues: x }], undefined, cli || null); if (ok && st.on) pintar();
@@ -1112,6 +1137,7 @@
     await cargarTK(); const r = TK.get(id); if (!r || r._b || !/^(tarea|nota)$/.test(r.tipo)) return { error: 'no existe' };
     if (campo === 'txt') return { v: String(r.txt || '') };
     if (campo === 'fecha') return { v: r.fecha || '' };
+    if (campo === 'fin') return { v: r.fecha && ultDia(r) > r.fecha ? r.fin.fecha : '' };   // its last day (D-590), as the core reads it
     if (campo === 'cliente') return { v: r.cliente || '' };
     if (campo === 'detalles') return { v: String(r.detalles || '') };
     if (campo === 'subtarea') { const y = (r.subtareas || []).find(x => x.id === sid); return { v: y ? { txt: String(y.txt || ''), hecha: !!y.hecha } : null }; }
@@ -1123,7 +1149,13 @@
     const nota = r.tipo === 'nota'; let f = null;
     if (campo === 'txt') { const t = nota ? String(v ?? '').replace(/\s+$/, '') : String(v ?? '').replace(/\s*\n\s*/g, ' ').trim(); if (!t.trim()) return { error: nota ? 'una nota necesita un texto' : 'una tarea necesita un texto' }; f = x => { x.txt = t; return x; }; }
     else if (nota) return { error: 'campo no válido' };
-    else if (campo === 'fecha') { if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return { error: 'fecha no válida' }; f = x => { if (v) x.fecha = v; else { delete x.fecha; delete x.hora; } return x; }; }   // its hour stays with another day, goes with no date (D-384)
+    else if (campo === 'fecha') { if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return { error: 'fecha no válida' }; f = x => { if (v) moverInicio(x, v); else moverInicio(x, '', ''); return x; }; }   // its hour stays with another day, goes with no date (D-384); its end moves with it, keeping the length, and goes with no date (D-590)
+    else if (campo === 'fin') {   // its last day (D-590): a day after its date; its own date (or none) is no end; never before it, never without a date
+      if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return { error: 'fecha no válida' };
+      if (v && !r.fecha) return { error: 'sin fecha no hay fin' };
+      if (v && v < r.fecha) return { error: 'el fin no puede ser antes del inicio' };
+      f = x => { if (v && v > x.fecha) x.fin = { fecha: v }; else delete x.fin; return x; };
+    }
     else if (campo === 'cliente') { if (v && !cliDe(v)) return { error: 'cliente no válido' }; f = x => { if ((x.cliente || '') !== v) delete x.visible; if (v) x.cliente = v; else delete x.cliente; return x; }; }   // another client: its eye closes (D-378)
     else if (campo === 'detalles') { const d = String(v ?? '').replace(/^\s*\n|\s+$/g, ''); f = x => { if (d) x.detalles = d; else delete x.detalles; return x; }; }
     else if (campo === 'subtarea') {
@@ -1179,10 +1211,11 @@
   function htmlCard(r, ed) {
     const X = I(), ce = ed ? ' contenteditable="plaintext-only" spellcheck="true" role="textbox"' : '', amp = CARD && CARD.amplia ? ' amplia' : '';
     if (r.tipo === 'nota') return `<div class="pp-card nota${ed ? ' ed' : ''}${amp}" role="dialog" aria-modal="true" aria-label="Nota" tabindex="-1">${botonesCard(ojoTN(r, 'pp-cb'))}<div class="pp-cn" data-pp="cn" data-id="${esc(r.id)}"${ce}${ed ? ' aria-multiline="true" aria-label="Nota"' : ''}>${ed ? esc(r.txt) : leerTxt(r.txt, { enlaces: true, cola: 'hueco' })}</div></div>`;
-    const venc = !r.hecha && r.fecha && r.fecha < X.hoy(), c = r.cliente ? cliDe(r.cliente) : null;
+    const venc = !r.hecha && r.fecha && ultDia(r) < X.hoy(), c = r.cliente ? cliDe(r.cliente) : null;   // gone past once its last day passed (D-590)
     const hor = r.fecha && /^\d{2}:\d{2}$/.test(r.hora || '') ? r.hora : '';   // its hour (D-384)
-    const fecha = ed ? `<span class="pp-cmf"><input type="date" class="pp-cfecha" data-sin-fecha data-con-hora${hor ? ` data-hora="${esc(hor)}"` : ''} data-id="${esc(r.id)}" value="${esc(r.fecha || '')}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${hor ? '· ' + esc(hor) : ''}</span></span>`
-      : r.fecha ? `<span class="pp-cml${venc ? ' rojo' : ''}" data-pp="lfecha">${ICO.fecha}${esc(fechaLarga(r.fecha))}${hor ? ' · ' + esc(hor) : ''}</span>` : `<span class="pp-cml vacio" data-pp="lfecha">${ICO.fecha}Fecha</span>`;   // read: a click writes and opens its control (D-209)
+    // its end (D-590): writing, «– Fin» after its date and hour, the same piece as a session's (finHTML); read, «jue 4 dic – sáb 6 dic»
+    const fecha = ed ? `<span class="pp-cmf pp-cfh"><input type="date" class="pp-cfecha" data-sin-fecha data-con-hora${hor ? ` data-hora="${esc(hor)}"` : ''} data-id="${esc(r.id)}" value="${esc(r.fecha || '')}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${hor ? '· ' + esc(hor) : ''}</span><span class="pp-cfz">${finHTML(r, 'data-pp')}</span></span>`
+      : r.fecha ? `<span class="pp-cml${venc ? ' rojo' : ''}" data-pp="lfecha">${ICO.fecha}${r.fin && r.fin.fecha > r.fecha ? esc(tramo({ fecha: r.fecha, hora: hor, fin: { fecha: r.fin.fecha } }, fechaLarga)) : esc(fechaLarga(r.fecha)) + (hor ? ' · ' + esc(hor) : '')}</span>` : `<span class="pp-cml vacio" data-pp="lfecha">${ICO.fecha}Fecha</span>`;   // read: a click writes and opens its control (D-209)
     const cli = ed ? `<span class="pp-cmf">${ICO.cliente}<select class="pp-ccli" data-id="${esc(r.id)}" aria-label="Cliente de la tarea">${opcionesCli(r.cliente, (D && D.CL) || X.CL)}</select></span>`
       : c ? `<span class="pp-cml" data-pp="lcli">${avatar(c.id, 'xs')}${esc(c.name)}</span>` : `<span class="pp-cml vacio" data-pp="lcli">${ICO.cliente}Cliente</span>`;
     const fotos = (r.fotos || []).length ? `<div class="pp-cfo">${r.fotos.map((f, i) => `<button type="button" class="pp-tfo" data-pp="foto" data-id="${esc(r.id)}" data-i="${i}" title="Ver la foto" aria-label="Ver la foto"><img src="${fotosURL(f)}" alt=""></button>`).join('')}</div>` : '';
@@ -1266,6 +1299,16 @@
   function cabCard() {                         // while writing, only the card's own checkbox follows its record (a task closes with its subtasks, D-380)
     const r = CARD && TK.get(CARD.id), c = r && ov && ov.querySelector('.pp-card'); if (!c || CARD.ext) return;
     c.classList.toggle('hecha', !!r.hecha); const k = c.querySelector('.pp-ch [data-pp="ck"]'); if (k) k.checked = !!r.hecha;
+  }
+  // a task's end in its card while writing (D-590): only its piece is drawn again, as the record is now (the card waits to be drawn
+  // until it stops writing, and the date's control is still finishing its gesture); foco: what takes the focus after
+  function finCard(id, foco) {
+    if (!CARD || CARD.id !== id || !ov || CARD.ext) return;
+    const r = TK.get(id), z = ov.querySelector('.pp-cfz'); if (!r || !z) return;
+    z.innerHTML = finHTML(r, 'data-pp'); if (M.controles && M.controles.mejorar) M.controles.mejorar(z);   // only after a change of its end or its date
+    const f = foco && z.querySelector(foco); if (!f) return;
+    const g = M.controles && M.controles.gemelo && M.controles.gemelo(f), t = g ? (g.querySelector('input') || g.firstChild || g) : f;
+    t.focus({ preventScroll: true });
   }
   function pintarCard(forzar) {                // the card as the record is now; while writing, only when forced
     if (!CARD || !ov) return;
@@ -1604,9 +1647,9 @@
       // in «Detalles», the task's date (D-182) and «/…» goes: one step of its own; ⌘Z right after puts both back
       ctx.quitar(); clearTimeout(cardT); cardT = null;
       const det = el.textContent, f = ov.querySelector('.pp-cfecha');
-      cambiar(id, x => { if (v) x.fecha = v; else delete x.fecha; x.detalles = det; if (!det) delete x.detalles; return x; }).then(() => pintar());
+      cambiar(id, x => { if (v) moverInicio(x, v); else moverInicio(x, '', ''); x.detalles = det; if (!det) delete x.detalles; return x; }).then(() => { pintar(); finCard(id); });   // its end with it (D-590)
       if (f) f.value = v;
-      ctx.ctl.cmd = () => { deshacer(false, true).then(() => { const k = TK.get(id), g = ov && ov.querySelector('.pp-cfecha'); if (g && k) g.value = k.fecha || ''; }); ctx.volver(); };
+      ctx.ctl.cmd = () => { deshacer(false, true).then(() => { const k = TK.get(id), g = ov && ov.querySelector('.pp-cfecha'); if (g && k) g.value = k.fecha || ''; finCard(id); }); ctx.volver(); };
     });
   }
   // «Tarea»: «/…» goes from the note and a new task opens big, its title being written; closed without a title it isn't made.
@@ -1794,6 +1837,12 @@
     const a = t.closest('[data-pp]'), k = a && a.dataset.pp;
     if (k === 'ampliar') { if (e.detail < 2) ampliar(!CARD.amplia); return; }   // the second click of a double click: nothing
     if (k === 'cerrar') { if (e.detail < 2) cerrarCard(); return; }
+    if ((k === 'fin' || k === 'fin-x') && CARD.ed) {   // a task's end (D-590): «– Fin», the next day; ×, none; a step of ⌘Z each
+      const id = CARD.id;
+      cambiar(id, x => { if (x.tipo !== 'tarea') return null; if (k === 'fin') { if (!x.fecha || x.fin) return null; x.fin = finNuevo(x); } else { if (!x.fin) return null; delete x.fin; } return x; })
+        .then(ok => { if (!ok) return; pintar(); finCard(id, k === 'fin' ? '[data-pp="fin-fecha"]' : '[data-pp="fin"]'); });
+      return;
+    }
     const cas = t.closest('.pp-em.ca[data-ln]'); if (cas && !CARD.ed) { marcarEnTexto(cas); return; }   // a checkbox drawn in the text, read: marked (D-204)
     if (t.closest('a.pp-ea')) return;          // a link opens in another tab; the card stays (D-204)
     if (k === 'foto') { verFoto(a.dataset.id, a.dataset.i); return; }
@@ -1831,7 +1880,15 @@
     if (st.esp && !enCard(t) && EXT.ficha && EXT.ficha.pagCambio && EXT.ficha.pagCambio(t)) return;   // its page (D-377)
     if (CARD && CARD.ext && enCard(t) && CARD.ext.cambio && CARD.ext.cambio(e)) return;   // a session's sheet, a sporadic client's file (sesiones.js)
     // the card's date and client (D-182): saved at once, the card stays as it is (its control is finishing its gesture)
-    if (t.matches('.pp-cfecha')) { const v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : '', h = v && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; if (!v) delete t.dataset.hora; horaSuf(t, h); cambiar(t.dataset.id, x => { if (v) { x.fecha = v; if (h) x.hora = h; else delete x.hora; } else { delete x.fecha; delete x.hora; } return x; }).then(() => pintar()); return; }   // its hour with it (D-384)
+    if (t.matches('.pp-cfecha')) { const v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : '', h = v && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; if (!v) delete t.dataset.hora; horaSuf(t, h); cambiar(t.dataset.id, x => { if (v) moverInicio(x, v, h); else moverInicio(x, '', ''); return x; }).then(() => { pintar(); finCard(t.dataset.id); }); return; }   // its hour with it (D-384); its end moves with it (D-590)
+    if (t.matches('[data-pp="fin-fecha"]') && CARD && enCard(t)) {   // a task's last day (D-590): never before its date; its own date is no end
+      const id = CARD.id, r = TK.get(id), v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : '';
+      if (!r || !r.fin) return;
+      if (!v || v === r.fin.fecha) { finCard(id); return; }
+      if (!r.fecha || v < r.fecha) { I().toast('El fin no puede ser antes del inicio.', { key: 'fin-antes' }); finCard(id); return; }   // not taken: back to the one before
+      cambiar(id, x => { if (v > x.fecha) x.fin = { fecha: v }; else delete x.fin; return x; }).then(() => { pintar(); finCard(id, v > r.fecha ? null : '[data-pp="fin"]'); });
+      return;
+    }
     if (t.matches('.pp-ccli')) { const v = t.value && cliDe(t.value) ? t.value : ''; cambiar(t.dataset.id, x => { if ((x.cliente || '') !== v) delete x.visible; if (v) x.cliente = v; else delete x.cliente; return x; }).then(() => pintar()); return; }   // another client: its eye closes (D-378)
     if (t.matches('[data-pp="ttodas"]')) { st.ttodas = t.checked; pintar(); return; }
     if (t.matches('[data-pp="avtareas"]')) { st.avTareas = t.checked; pintar(); return; }
@@ -2126,7 +2183,7 @@
     ojoTN, verTN, espCli,   // D-378
     espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
-    EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, opcionesCli, diaHora, tramo, tramoCli, ultDia, marcaT, grupoT, moverInicio, finOk, finNuevo, corto, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
+    EXT, TK, I, esc, ICO, st, avatar, avatarN, cliDe, clis, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, opcionesCli, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, corto, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
     leer,   // the boards and the tasks, read (the iPhone's campaign, D-394): {CL, boards}
@@ -2388,6 +2445,7 @@
 #mesa .pp-tk.pp-mk-hoy:hover{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}#mesa .pp-tk.pp-mk-pasado:hover{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}
 #mesa .pp-tt{flex:1;min-width:0}
 #mesa .pp-tf{font-size:12px;color:var(--mute);white-space:nowrap}#mesa .pp-tf.rojo{color:var(--red);font-weight:600}
+#mesa .pp-tf.pp-tfr,#mesa .pp-cu.pp-cur{white-space:normal}   /* a task of several days: «4 – 6 dic» breaks after «–», «28 nov – 3 dic» before it (D-591) */
 #mesa .pp-ck{appearance:none;-webkit-appearance:none;flex:none;width:15px;height:15px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mute);background:none;cursor:pointer;position:relative;transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
 #mesa .pp-ck:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
 #mesa .pp-ck:checked{background:var(--acc);box-shadow:none}
@@ -2517,6 +2575,20 @@
 #mesa .pp-cm .rojo{color:var(--red);font-weight:600}#mesa .pp-cm .rojo svg{color:var(--red)}
 #mesa .pp-cmf :is(.mx-sel,.mx-f){min-height:28px;height:28px;border-color:transparent;background:var(--bg-2);border-radius:var(--r-pill)}
 #mesa .pp-cmf :is(.mx-sel,.mx-f):hover{border-color:var(--line-strong)}
+/* the end's piece (finHTML, D-218, D-590): here, where it is drawn for a session's sheet and a task's card */
+#mesa .pp-hj-clx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;padding:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
+#mesa .pp-hj-clx svg{width:13px;height:13px}#mesa .pp-hj-clx:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hj-clx:active{transform:scale(.97)}
+#mesa .pp-hj-clx:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#mesa .pp-hj-fin{flex:none;opacity:0;pointer-events:none;margin:0 0 0 -2px;padding:0 9px;min-height:26px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--acc-ink);white-space:nowrap;cursor:pointer;transition:opacity var(--d1) var(--ease),background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pp-hj-fin:hover{background:var(--acc-soft)}#mesa .pp-hj-fin:active{transform:scale(.97)}#mesa .pp-hj-fin:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#mesa .pp-hj-gu{flex:none;color:var(--mute);margin:0 -1px}
+#mesa .pp-hj-ff{display:inline-flex;min-width:0}
+#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){opacity:0;pointer-events:none;transition:opacity var(--d1) var(--ease)}
+#mesa .pp-hj-ff.mismo{order:1}#mesa .pp-hj-ff.mismo ~ .pp-hj-finx{order:2}   /* its kept place after the end's time: «12:00 – 14:00» reads together (D-231) */   /* the end the same day: its calendar only with the pointer over it or the focus, its place kept (D-231) */
+#mesa .pp-hj-ff.mismo .mx-in:not(#mx){width:0;padding:0}#mesa .pp-hj-ff.mismo .mx-in:not(#mx):focus-visible{width:10.2ch;padding:0 2px 0 10px}
+#mesa .pp-cfh{display:inline-flex;align-items:center;gap:6px;min-width:0}#mesa .pp-cfz{display:inline-flex;align-items:center;gap:6px;min-width:0}#mesa .pp-cfz:empty{display:none}
+#mesa .pp-cfh:hover .pp-hj-fin,#mesa .pp-cfh:focus-within .pp-hj-fin{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#mesa .pp-hj-fin,#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){transition:none}#mesa .pp-hj-fin:active,#mesa .pp-hj-clx:active{transform:none}}
 #mesa .pp-cfo{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0 29px}#mesa .pp-cfo .pp-tfo{width:56px;height:56px;border-radius:var(--r-sm)}
 /* what is written in the page (D-213, 6-A): the field being written, one line of 1 px in terracotta at 50 %, no background
    nor ring; the others in a card being written look as read (nothing moves going from reading to writing) */

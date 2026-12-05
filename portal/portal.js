@@ -113,7 +113,7 @@
       leerCon('pagos', 'id,periodo,concepto,importe_cent,factura,emitida,vence,cobrada,pdf', 'hasta', `&cliente_id=eq.${c}`),
       S.leer(`entregas?select=id,fecha,que,cuanto,enlace,entregada&cliente_id=eq.${c}&order=fecha.asc`),
       // un esporádico (D-378): sus tareas y notas que ve y la conversación de sus sesiones
-      esp ? S.leer(`tareas_notas?select=id,tipo,texto,fecha,hecha,orden&cliente_id=eq.${c}&order=orden.asc`) : Promise.resolve([]),
+      esp ? leerCon('tareas_notas', 'id,tipo,texto,fecha,hecha,orden', 'fin', `&cliente_id=eq.${c}&order=orden.asc`) : Promise.resolve([]),   // `fin`: una tarea de varios días (D-593)
       esp ? S.leer(`comentarios_sesion?select=${C_CS}&cliente_id=eq.${c}&order=hora.asc`) : Promise.resolve([]),
     ];
     const r = await Promise.allSettled(pide);
@@ -561,10 +561,12 @@
     return [h('div', { class: 'ti es-cal-h' }, h('h2', { text: 'Calendario' }), h('span', { class: 'es-nav' }, h('button', { type: 'button', class: 'es-mes', 'aria-label': 'Mes anterior', onclick: () => ir(-1) }, ico('left')), h('b', { text: may(MESES[mo - 1]) + ' ' + y }), h('button', { type: 'button', class: 'es-mes', 'aria-label': 'Mes siguiente', onclick: () => ir(1) }, ico('right')))),
       h('div', { class: 'cal es-cal', role: 'grid', 'aria-label': 'Calendario de ' + MESES[mo - 1] }, ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => h('span', { class: 'dn', 'aria-hidden': 'true', text: x })), celdas)];
   }
+  // una tarea de varios días (D-593): «4 – 6 dic», «28 nov – 3 dic», como su «Vista cliente» (personal.js, rangoT); cada extremo sin partir
+  const rangoTN = x => (x.fecha && x.fin && x.fin > x.fecha ? (x.fecha.slice(0, 7) === x.fin.slice(0, 7) ? String(+x.fecha.slice(8, 10)) + '\u00a0– ' : duro(diaCorto(x.fecha)) + ' –\u00a0') + duro(diaCorto(x.fin)) : '');   // as the Mesa: «4 – 6 dic» breaks after «–», «27 nov – 2 dic» before it
   function pintarTN() {
     const tn = st.d.tn || [], tk = tn.filter(x => x.tipo === 'tarea'), ns = tn.filter(x => x.tipo === 'nota');
     return h('section', { class: 'card es-tn', 'aria-labelledby': 'h-tn' }, h('div', { class: 'ti' }, h('h2', { id: 'h-tn', text: 'Tareas' }), h('span', { text: String(tk.length) })),
-      tk.length ? h('ol', { class: 'es-tl' }, tk.map(x => h('li', { class: 'es-t' + (x.hecha ? ' hecha' : '') }, h('span', { class: 'd', text: x.fecha ? diaCorto(x.fecha) : '' }), h('span', { class: 'x', text: x.texto })))) : h('p', { class: 'vacio', text: 'Sin tareas.' }),
+      tk.length ? h('ol', { class: 'es-tl' }, tk.map(x => h('li', { class: 'es-t' + (x.hecha ? ' hecha' : '') }, h('span', { class: 'd' + (rangoTN(x) ? ' r' : ''), text: x.fecha ? rangoTN(x) || diaCorto(x.fecha) : '' }), h('span', { class: 'x', text: x.texto })))) : h('p', { class: 'vacio', text: 'Sin tareas.' }),
       h('div', { class: 'ti es-ti2' }, h('h2', { text: 'Notas' }), h('span', { text: String(ns.length) })),
       ns.length ? ns.map(x => h('div', { class: 'es-nota' }, texto(x.texto))) : h('p', { class: 'vacio', text: 'Sin notas.' }));
   }

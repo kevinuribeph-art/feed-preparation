@@ -13,6 +13,7 @@
 // 1.3 (lote 5, D-565 a D-567): también cuando la Mesa está en otro aparato («en uso en Mac · Safari (a1b2)», y su aviso lo nombra);
 // con la nube, «Mirando…» abre el panel de la nube (su estado no se ve mientras dice que todo va bien); «Cancelar» de «no contesta», «ver».
 // 1.4 (Mesa 7.0, lote 1, D-572): «Ver» del aviso de la revisión, «ver»; fuera «revisar» (ya no hay botón).
+// 1.7 (Mesa 7.0, lote 6, D-590): el fin de una tarea en su tarjeta («– Fin», su fecha y su ×), «cambiar».
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -46,7 +47,7 @@
     }],
     ['data-pp', {
       ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo',
+      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {

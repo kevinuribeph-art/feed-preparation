@@ -446,6 +446,17 @@ async function main() {
   r = await ev('tareas_notas?select=id,tipo,texto'); ok(r.ok && r.json.length === 2 && r.json.every(x => x.id.endsWith('-e1')), 'Eva ve solo sus dos tareas y notas', r.text);
   r = await a(`sesiones?select=id&cliente_id=eq.${E.id}`); ok(r.ok && r.json.length === 0, 'Ana no ve las sesiones del esporádico', r.text);
   r = await a('tareas_notas?select=id,texto'); ok(r.ok && r.json.length === 1 && r.json[0].id === 'tk-a9', 'Ana ve solo la tarea de Norte', r.text);
+  // una tarea de varios días (D-593): su último día, `fin`; la Mesa lo manda en cada fila (nulo si no tiene); una Mesa anterior no lo manda
+  r = await servicio('tareas_notas', { method: 'POST', body: [{ cliente_id: E.id, id: 'tk-e2', tipo: 'tarea', texto: 'Tarea de varios días de Este', fecha: '2026-12-04', fin: '2026-12-06', hecha: false, orden: 2 }, { cliente_id: E.id, id: 'tk-e3', tipo: 'tarea', texto: 'Tarea de un día de Este', fecha: '2026-12-05', fin: null, hecha: false, orden: 3 }] });
+  ok(r.ok, 'una tarea con su fin y otra sin él (D-593)', r.text);
+  for (const [id, f, mal] of [['2026-12-04', 'el mismo día', { tipo: 'tarea', fecha: '2026-12-04' }], ['2026-12-03', 'antes del inicio', { tipo: 'tarea', fecha: '2026-12-04' }], ['2026-12-06', 'sin día de inicio', { tipo: 'tarea', fecha: null }], ['2026-12-06', 'en una nota', { tipo: 'nota', fecha: '2026-12-04' }]].map(([fin, que, x], i) => [`tk-e8${i}`, que, { ...x, fin }])) {
+    r = await servicio('tareas_notas', { method: 'POST', body: [{ cliente_id: E.id, id, texto: 'Mal', hecha: false, orden: 9, ...mal }] }); ok(rechazada(r), `un fin ${f} no entra`, r.text);
+  }
+  r = await ev('tareas_notas?select=id,fecha,fin&order=id.asc'); ok(r.ok && r.json.length === 4 && r.json.find(x => x.id === 'tk-e2').fin === '2026-12-06' && r.json.find(x => x.id === 'tk-e3').fin === null && r.json.find(x => x.id === 'tk-e1').fin === null, 'Eva ve el fin de su tarea de varios días y las demás sin él', r.text);
+  r = await a('tareas_notas?select=id,fin'); ok(r.ok && r.json.length === 1 && r.json[0].id === 'tk-a9' && r.json[0].fin === null, 'Ana sigue viendo solo la tarea de Norte, sin fin', r.text);
+  r = await servicio('tareas_notas', { method: 'POST', body: [{ cliente_id: E.id, id: 'tk-e2', tipo: 'tarea', texto: 'Tarea de varios días de Este, retocada', fecha: '2026-12-04', hecha: false, orden: 2 }], prefer: 'resolution=merge-duplicates' });
+  ok(r.ok, 'un envío sin `fin` (una Mesa anterior) entra', r.text);
+  r = await ev('tareas_notas?select=id,texto,fin&id=eq.tk-e2'); ok(r.ok && r.json.length === 1 && r.json[0].fin === '2026-12-06' && /retocada/.test(r.json[0].texto), 'y no toca su fin', r.text);
   r = await firmarFn(ke, 'fotos', [FE]); ok(r.ok && r.json.urls && r.json.urls[FE], 'firmar da a Eva la foto de su sesión', r.text);
   r = await firmarFn(ka, 'fotos', [FE]); ok(r.ok && r.json.urls && !r.json.urls[FE], 'y a Ana no', r.text);
   const cs = (tk, body) => rest(P, 'comentarios_sesion?select=id,cliente_id,sesion,texto,autor_nombre,de_kevin,hora,resuelto', { method: 'POST', token: tk, body, prefer: 'return=representation' });

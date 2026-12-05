@@ -6,7 +6,8 @@
 // con contraseña y su error · PS9 nivel() lee aal y la hora del código · PS10 altaApp quita lo que quedó sin verificar · PS11
 // verificarApp pone la sesión aal2 y dice si el código no vale · PS12 ponerContrasena, salirOtros y salir('local'). PS14: demasiados
 // intentos al verificar no promete un minuto (S8, D-280). PS15–PS17: funcion() llama a una función del servidor con la sesión,
-// con JSON o con un archivo y su consulta, y da lo que contesta (lote 7 de «Mesa 6.0», D-488).
+// con JSON o con un archivo y su consulta, y da lo que contesta (lote 7 de «Mesa 6.0», D-488). PS18–PS19: token() y firmarSesion()
+// (Mesa 7.0, lote 8: el vídeo de un reel, D-600, D-601).
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -114,4 +115,16 @@ pedidos.length = 0; respuesta = { status: 401, cuerpo: { msg: 'Invalid JWT' } };
 let e17 = null; try { await S.funcion('zernio', { json: {} }); } catch (e) { e17 = e; }
 let e17b = null; try { await S.funcion('../rest/v1/x', {}); } catch (e) { e17b = e; }
 ok(e17 && e17.status === 401 && e17b && e17b.codigo === 'forma' && pedidos.length === 1, 'PS17 un 401 de la pasarela es un SupaError; un nombre raro no sale', JSON.stringify({ a: e17 && e17.status, b: e17b && e17b.codigo, n: pedidos.length }));
-console.log(fallos ? `${fallos} fallos` : 'todo bien (19)'); process.exit(fallos ? 1 : 0);
+// PS18–PS19 (D-600, D-601): token() renueva la que caduca; firmarSesion() firma con la sesión y da la dirección entera, nunca de otro sitio
+S._sesion({ access_token: 'viejo', refresh_token: 'rv', expires_in: 30, user: { id: 'u', email: 'k@ejemplo.test' } });
+pedidos.length = 0; cola.length = 0; respuesta = { status: 200, cuerpo: { access_token: 'nuevo', refresh_token: 'rn', expires_in: 3600, user: { id: 'u', email: 'k@ejemplo.test' } } };
+const tk18 = await S.token(), tk18b = await S.token();
+ok(tk18 === 'nuevo' && tk18b === 'nuevo' && pedidos.length === 1 && /grant_type=refresh_token/.test(pedidos[0].u), 'PS18 token() renueva una que caduca, una vez', JSON.stringify({ tk18, n: pedidos.length }));
+pedidos.length = 0; respuesta = { status: 200, cuerpo: { signedURL: '/object/sign/videos/cli/r1/v1.mp4?token=abc' } };
+const u19 = await S.firmarSesion('videos', 'cli/r1/v1.mp4', 600), p19 = pedidos[0];
+respuesta = { status: 200, cuerpo: { signedURL: 'https://otro.ejemplo.test/x.mp4' } };
+let e19 = null; try { await S.firmarSesion('videos', 'cli/r1/v1.mp4'); } catch (e) { e19 = e; }
+ok(u19 === 'https://abcdefghij.supabase.co/storage/v1/object/sign/videos/cli/r1/v1.mp4?token=abc' && p19.u === 'https://abcdefghij.supabase.co/storage/v1/object/sign/videos/cli/r1/v1.mp4'
+  && p19.o.method === 'POST' && p19.o.headers.Authorization === 'Bearer nuevo' && p19.o.body === '{"expiresIn":600}' && e19 && e19.codigo === 'forma',
+  'PS19 firmarSesion() da la dirección entera con la sesión; de otro sitio, no', JSON.stringify({ u19, b: p19 && p19.o.body, e: e19 && e19.codigo }));
+console.log(fallos ? `${fallos} fallos` : 'todo bien (21)'); process.exit(fallos ? 1 : 0);

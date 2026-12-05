@@ -191,10 +191,12 @@
       ...planWeb(q, cob),
       metricas: c.metricas && X.metricasOk && X.metricasOk(c.metricas) && /^https:\/\//.test(c.metricas) ? c.metricas : null, _foto: c.foto || null };   // «Ver más en Zernio» (D-294)
     if (E) Object.assign(cliente, { handle: null, servicio: 'sesiones', metricas: null, _foto: null });   // a sporadic client: its sessions (D-378)
-    // its tasks and notes with the eye open (D-378): their text, a task's day and if it's done; nothing else of them
+    // its tasks and notes with the eye open (D-378): their text, a task's day and if it's done; nothing else of them. A task of several
+    // days (D-593): its last day, `fin`, only when it has one (a row without it is the same as before: its print doesn't change); when
+    // sent, every row carries `fin` (null if none), as the server asks the same keys in each row (conFin)
     const tareasNotas = !E ? null : tareas.filter(t => t && (t.tipo === 'tarea' || (t.tipo === 'nota' && !t.hecha)) && t.cliente === cli && t.visible === true && String(t.txt || '').trim())   // a note «Hecha» doesn't go (D-385)
       .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'tarea' ? -1 : 1) || String(a.fecha || '9999').localeCompare(String(b.fecha || '9999')) || String(a.creada || '').localeCompare(String(b.creada || '')) || String(a.id).localeCompare(String(b.id)))
-      .map((t, i) => ({ cliente_id: cli, id: String(t.id).slice(0, 60), tipo: t.tipo, texto: String(t.txt).slice(0, 4000), fecha: t.tipo === 'tarea' && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : null, hecha: !!t.hecha, orden: i }));
+      .map((t, i) => ({ cliente_id: cli, id: String(t.id).slice(0, 60), tipo: t.tipo, texto: String(t.txt).slice(0, 4000), fecha: t.tipo === 'tarea' && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '') ? t.fecha : null, ...(finDe(t) ? { fin: finDe(t) } : {}), hecha: !!t.hecha, orden: i }));
     // Las entregas de un cliente de solo contenido (D-297), todas las suyas (son pocas): qué, cuánto, su fecha y, solo entregada,
     // su enlace. Leídas del almacén: una lectura fallida no es «sin entregas» (lección 94), no se envía.
     const contenido = cliente.servicio === 'contenido';
@@ -277,6 +279,10 @@
     const sp = q && cob && cob.ivaSep ? cob.ivaSep(q) : null, n = q && q.pago === 'unico' ? 1 : (q && cob.paso ? cob.paso(q) : 1) || 1, l = (k, m) => q && q.paquete && Array.isArray(q.paquete[k]) && q.paquete[k].length ? q.paquete[k].slice(0, 20).map(x => String(x).slice(0, m)) : null;
     return { plan_mes_cent: sp ? Math.round(sp.base / n * 100) : null, iva: sp ? sp.iva : null, no_incluye: l('noIncluye', 80), condiciones: l('condiciones', 160) };
   }
+  // a task's last day for its web (D-593): only a task with a valid day and a valid end after it
+  const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const finDe = t => (t && t.tipo === 'tarea' && DIA_RE.test(t.fecha || '') && t.fin && DIA_RE.test(t.fin.fecha || '') && t.fin.fecha > t.fecha ? t.fin.fecha : null);
+  const conFin = r => ('fin' in r ? r : { ...r, fin: null });
   const huellaExtra = P => sha(JSON.stringify([P.cliente, P.sesiones, P.meses, P.mesesQuitar, P.pagos, P.entregas || [], ...(P.tareasNotas ? [P.tareasNotas] : [])]));   // a sporadic client's tasks and notes (D-378); the others', as they were
   // D-418: its two parts. The client's (its card, payments, plan, deliveries) is one for every board; a board's months part
   // (sessions, the why and the summary) leaves out its month before when another board of the client has it (it isn't counted twice)
@@ -672,7 +678,7 @@
     if (s.quita.length) await c.borrar(`sesiones?cliente_id=eq.${ce}&id=in.(${s.quita.map(q).join(',')})`);
     if (x.P.tareasNotas) {
       const t = diff(x.P.tareasNotas, x.P0.tareasNotas || []);
-      if (t.sube.length) await c.insertar('tareas_notas', t.sube, { upsert: true, conflicto: 'cliente_id,id' });
+      if (t.sube.length) await c.insertar('tareas_notas', t.sube.map(conFin), { upsert: true, conflicto: 'cliente_id,id' });
       if (t.quita.length) await c.borrar(`tareas_notas?cliente_id=eq.${ce}&id=in.(${t.quita.map(q).join(',')})`);
     }
     await huellaTras(x, url);
@@ -940,7 +946,7 @@
       await c.borrar(`entregas?cliente_id=eq.${ce}` + (P.entregas.length ? `&id=not.in.(${P.entregas.map(x => `"${x.id}"`).join(',')})` : ''));
     }
     if (P.esporadico) {                       // its tasks and notes it sees (D-378): first the ones of now, then the others go
-      if (P.tareasNotas.length) await c.insertar('tareas_notas', P.tareasNotas, { upsert: true, conflicto: 'cliente_id,id' });
+      if (P.tareasNotas.length) await c.insertar('tareas_notas', P.tareasNotas.map(conFin), { upsert: true, conflicto: 'cliente_id,id' });
       await c.borrar(`tareas_notas?cliente_id=eq.${ce}` + (P.tareasNotas.length ? `&id=not.in.(${P.tareasNotas.map(x => `"${x.id.replace(/"/g, '')}"`).join(',')})` : ''));
     }
     const ahoraIso = new Date().toISOString();   // lo enviado de cada publicación, campo a campo: la marca y la lista cuentan desde aquí (D-355)

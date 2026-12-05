@@ -93,7 +93,7 @@
     ['.webres, .webenv, .webabrir', 'cambiar'],                    // «Del cliente»: resolver, responder, escribirle
     ['.av-fila[data-av-ref], .av-chip', 'cambiar'],                // la fila «Aviso»: su ventana guarda al cerrarse
     // el calendario, las historias y «Descargar»
-    ['.cal .chip[data-slot], .cal .chip[data-prev], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-hito]', 'ver'],
+    ['.cal .chip[data-slot], .cal .chip[data-prev], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-hito], .cal .chip[data-tk]', 'ver'],   // una tarea de un cliente (D-586)
     ['.cal .cprov', { clic: 'ver', doble: 'cambiar' }],            // «provisional»: el doble clic fija el mes
     ['.dv .dv-f[data-dv], .dv .dv-f[data-dv] *', 'ver'],          // la ventana del día (lo de dentro es un dibujo: abre su fila)
     ['.dv .dv-in, .dv .dv-b, .dv .dv-b *', 'cambiar'],             // lo que crea en ese día: su campo «Nueva tarea» y sus botones (D-584)
@@ -139,7 +139,7 @@
   // De dónde sale un arrastre que cambia algo (los que solo mueven la ventana —el separador, la barra de tamaño, las
   // pestañas de la bandeja— no están): con el modo encendido no empieza ninguno.
   var ARRASTRA = '.titem[data-file], .tcarpeta[data-id], .cell.full[data-slot], .cell.past[data-prev], .pit[data-memo], .detail .card.post .strip .th[data-act="pick"], '
-    + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .hv-card[data-h], '
+    + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-tk], .hv-card[data-h], '
     + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-tareas .pp-tk.pp-tg[data-tid], .pp-pt[data-nid], .pp-fi, .pp-mt';
   // Un clic derecho que cambia sin pasar por un menú
   var MENU_DIRECTO = '[data-pp="cmp-grupo"]';

@@ -39490,6 +39490,61 @@
     } finally { if (M.diaVentana) M.diaVentana.cerrar(); tecla('Escape'); await cnFin(); }
   });
 
+  prueba('GE5', 'Las tareas de un cliente en sus calendarios (D-586): en el del tablero, el de «Solo contenido» y el de un esporádico, cada tarea suya con fecha y sin hacer, con el chip de Mes de Tareas (ni notas, ni hechas, ni las de otro, ni las sin cliente); un clic la abre; se arrastra a otro día con su hora y ⌘Z la devuelve en un paso; sale en la ventana del día y su clic derecho da «Abrir» y «Eliminar tarea»; nada en la «Vista cliente»', async () => {
+    await tablero([pub(1, 'Foto', 10)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
+    const chip = (id, d) => q(`.side > .cal ${d ? `.cday[data-day="${d}"] ` : ''}.chip[data-tk="${id}"]`);
+    try {
+      await hasta(() => M.personal && M.calendario && M.diaVentana, 8000, 'personal.js y calendario.js');
+      const t = await M.personal.tarea({ txt: 'Revisar el texto GE5', fecha: '2026-11-18', hora: '10:00', cliente: CLIENTE });
+      await M.personal.tarea({ txt: 'Tarea sin hora GE5', fecha: '2026-11-18', cliente: CLIENTE });
+      const nota = await M.personal.tarea({ tipo: 'nota', txt: 'Nota GE5', fecha: '2026-11-19', cliente: CLIENTE });
+      const hecha = await M.personal.tarea({ txt: 'Hecha GE5', fecha: '2026-11-19', cliente: CLIENTE }); await M.personal.hecha(hecha.id, true);
+      const otra = await M.personal.tarea({ txt: 'De otro GE5', fecha: '2026-11-19', cliente: CLIENTE2 });
+      const suelta = await M.personal.tarea({ txt: 'Sin cliente GE5', fecha: '2026-11-19' });
+      W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      const ch = await hasta(() => chip(t.id, '2026-11-18'), 3000, 'su chip en su día');
+      ok(ch.classList.contains('ty-tk') && /Revisar el texto GE5/.test(ch.textContent) && /10:00/.test(ch.textContent), 'su chip: ' + ch.outerHTML.slice(0, 200));
+      igual(qa('.side > .cal .cday[data-day="2026-11-18"] .chip[data-tk]').length, 2, 'las dos del día 18');
+      for (const [x, que] of [[nota, 'una nota'], [hecha, 'una hecha'], [otra, 'una de otro cliente'], [suelta, 'una sin cliente']]) ok(!chip(x.id), 'sale ' + que);
+      // un clic la abre (sobre el tablero)
+      geClic(ch); await hasta(() => ppCard(), 3000, 'un clic no abre la tarea');
+      ok(/Revisar el texto GE5/.test(ppCard().textContent), 'abre otra tarea'); ok(!M.personal.abierta(), 'abre la página personal');
+      M.personal._p.cerrarCard(true); await espera(150);
+      // se arrastra con su hora; ⌘Z la devuelve en un paso
+      await caArrastra(`.side > .cal .chip[data-tk="${t.id}"]`, '.side > .cal .cday[data-day="2026-11-21"]');
+      let r = await caRec(t.id); igual([r.fecha, r.hora], ['2026-11-21', '10:00'], 'no se movió con su hora');
+      await hasta(() => chip(t.id, '2026-11-21'), 3000, 'su chip en su día nuevo');
+      tecla('z', { meta: true }); await hasta(async () => (await caRec(t.id)).fecha === '2026-11-18', 3000, '⌘Z no la devuelve');
+      await hasta(() => chip(t.id, '2026-11-18'), 3000, 'su chip de vuelta');
+      await espera(450);   // el clic justo después de un arrastre no abre nada (D-373)
+      // la ventana del día
+      await geAbre(q('.side > .cal .cday[data-day="2026-11-18"]'));
+      const f = dvFilas(); ok(f.length === 2 && /10:00/.test(f[0]) && /Revisar el texto GE5/.test(f[0]) && /Tarea sin hora GE5/.test(f[1]), 'la ventana sin sus tareas: ' + f.join(' | '));
+      qa('.dv .dv-f')[0].click(); await hasta(() => ppCard() && q('.dv.tras'), 3000, 'la fila no abre la tarea');
+      dvTecla('Escape'); await hasta(() => !ppCard() && geVentana(), 3000, 'Esc no vuelve a la lista'); dvTecla('Escape'); await espera(250);
+      // su clic derecho
+      ok(a43Ctx(chip(t.id)), 'el clic derecho de una tarea es el del navegador');
+      igual(a43Items(), ['Abrir', 'Eliminar tarea'], 'lo que ofrece una tarea');
+      a43Elige('Eliminar tarea'); await hasta(async () => { const x = await caRec(t.id); return !x || x._b; }, 3000, '«Eliminar tarea» no la elimina');
+      const tb = await hasta(() => qa('.toast').find(x => /Deshacer/.test(x.textContent)), 2000, 'el aviso con «Deshacer»'); tb.querySelector('button').click();
+      await hasta(async () => { const x = await caRec(t.id); return x && !x._b; }, 3000, '«Deshacer» no la devuelve');
+      W.document.dispatchEvent(new W.CustomEvent('mesa-tareas')); await hasta(() => chip(t.id), 3000, 'su chip de vuelta tras «Deshacer»');
+      // en la «Vista cliente», nada
+      await vistaCliente(true);
+      try { await espera(120); ok(!q('.side > .cal .chip[data-tk]'), 'en la «Vista cliente» salen las tareas'); } finally { await vistaCliente(false); }
+      // «Solo contenido»
+      await M.updateClient(CLIENTE, { servicio: 'contenido', entregasDia: 5, cycleDay: 1 }); M._in.render();
+      await hasta(() => q('.main > .cont .side > .cal'), 8000, 'la página de solo contenido');
+      q('.side > .cal .cmes').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+      await hasta(() => q(`.main > .cont .side > .cal .cday[data-day="2026-11-18"] .chip[data-tk="${t.id}"]`), 3000, 'la tarea en el calendario de «Solo contenido»');
+      // un esporádico
+      await epListo();
+      const { e, t: te } = await epCliente('ge5esp', 'Esporádico GE5', { sinCobro: true });
+      await epAbre(e.id);
+      await hasta(() => q(`.pp-ep .side > .cal .cday[data-day="2026-11-24"] .chip[data-tk="${te.id}"]`), 3000, 'la tarea en el calendario de un esporádico');
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); try { M.personal._p.cerrarCard(true); } catch (x) { /* */ } M._in.closeDetail(); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
   // ---- /mesa-70 · lote 5 ----
 
 

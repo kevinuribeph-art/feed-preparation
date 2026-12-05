@@ -2123,6 +2123,9 @@
     version: VERSION, abrir, cerrar, abierta: () => st.on, render: refrescar, _p,
     // a session's sheet over the board, from the posts' calendar (D-219): {de, vc, cli}
     abrirSesion: async (id, o = {}) => { if (!EXT.sesion) return false; if (!st.on) await cargarTK(); const r = TK.get(id); if (!r || r.tipo !== 'sesion') return false; return abrirCard(id, { ...o, tablero: !st.on }); },
+    // a client's task from its calendars (D-586): in big, over the board or the page as a session; eliminated as in Tareas (D-385)
+    abrirTarea: async (id, o = {}) => { if (!st.on) await cargarTK(); const r = TK.get(id); if (!r || r.tipo !== 'tarea') return false; return abrirCard(id, { ...o, tablero: !st.on }); },
+    borrarTarea: async id => { if (!st.on) await cargarTK(); const r = TK.get(id); return r && r.tipo === 'tarea' ? eliminar(id) : false; },
     // the posts' calendar's right click (D-285), over the board: a session with that day and the client; a task in big with them,
     // made only once it has a title (D-204); a session duplicated (D-221) or deleted, this one with «Deshacer»
     nuevaSesion: async (o = {}) => { if (!EXT.sesion || !EXT.sesion.nueva) return false; if (!st.on) await cargarTK(); EXT.sesion.nueva({ desde: o.cliente ? { cliente: o.cliente } : null, fecha: o.fecha, hora: o.hora, clase: o.clase, campana: o.campana }); return true; },   // clase: 'reunion' (D-291); campana: of a campaign (D-392, D-584)

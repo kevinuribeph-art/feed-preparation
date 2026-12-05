@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 32, V_IDB = 37;   // IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 33, V_IDB = 38;   // IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -16557,7 +16557,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [37, 37, 32], 'las versiones');   // 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [38, 38, 33], 'las versiones');   // 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -21289,7 +21289,7 @@
     const tx = async u => (await W.fetch(u + '?mv17=' + Date.now(), { cache: 'no-store' })).text();
     const mv = await tx('movil.html'), ix = await tx('index.html');
     const scripts = [...mv.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]);
-    igual(scripts, ['tema.js', 'vigia.js', 'mesa.js', 'portal/supa.js', 'entrada.js', 'nube.js', 'personal.js', 'web.js', 'escritura.js', 'sesiones.js', 'campanas.js', 'movil.js'], 'los scripts de movil.html');   // tema.js: el modo elegido antes de pintar (D-271, punto 11); sesiones.js: la sesión entera (D-275); campanas.js: la campaña (D-394)
+    igual(scripts, ['tema.js', 'vigia.js', 'mesa.js', 'portal/supa.js', 'entrada.js', 'nube.js', 'personal.js', 'web.js', 'escritura.js', 'sesiones.js', 'campanas.js', 'video.js', 'movil.js'], 'los scripts de movil.html');   // tema.js: el modo elegido antes de pintar (D-271, punto 11); sesiones.js: la sesión entera (D-275); campanas.js: la campaña (D-394)
     ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(mv.replace(/<!--[\s\S]*?-->/g, '')) && !/\son[a-z]+\s*=/.test(mv.replace(/<!--[\s\S]*?-->/g, '')), 'movil.html con un script en línea o un manejador');
     ok(!/\basync\b/.test(scripts.join(' ')) && !/<script async/.test(mv), 'un script async en movil.html');
     const csp = t => (t.match(/Content-Security-Policy" content="([^"]*)"/) || [])[1];
@@ -30430,7 +30430,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [32, 37], 'las versiones');   // al día a propósito: v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [33, 38], 'las versiones');   // al día a propósito: v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -31413,7 +31413,7 @@
     const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
     await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
     const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
-    igual(d.v, 32, 'la versión del archivo');   // al día a propósito: v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
+    igual(d.v, 33, 'la versión del archivo');   // al día a propósito: v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
     igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
     await M._test.mesBorrarTodo();
     let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));
@@ -36484,7 +36484,7 @@
   const vaOn = (quien = 'otra ventana') => M._test.soloMira(true, { quien });
   const vaOff = () => { try { if (M._test.soloMira) M._test.soloMira(false); } catch (e) { /* */ } };
   const vaVisible = el => el.getClientRects().length > 0 && W.getComputedStyle(el).visibility !== 'hidden';
-  const VA_ATR = ['data-act', 'data-pp', 'data-hj', 'data-cal', 'data-co', 'data-en', 'data-web', 'data-nube', 'data-hv', 'data-hv-c', 'data-dl', 'data-dlb', 'data-campo', 'data-est', 'data-cp', 'data-ns', 'data-ml', 'data-pql', 'data-pas', 'data-a', 'data-av-ref', 'data-av-op', 'data-av-modo', 'data-av-pz', 'data-tema'];
+  const VA_ATR = ['data-act', 'data-vd', 'data-pp', 'data-hj', 'data-cal', 'data-co', 'data-en', 'data-web', 'data-nube', 'data-hv', 'data-hv-c', 'data-dl', 'data-dlb', 'data-campo', 'data-est', 'data-cp', 'data-ns', 'data-ml', 'data-pql', 'data-pas', 'data-a', 'data-av-ref', 'data-av-op', 'data-av-modo', 'data-av-pz', 'data-tema'];
   const vaFirma = el => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : '')
     + VA_ATR.filter(a => el.hasAttribute(a)).map(a => `[${a}="${el.getAttribute(a)}"]`).join('') + (el.getAttribute('role') ? `[role=${el.getAttribute('role')}]` : '') + ' «' + (el.innerText || el.value || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 28) + '»';
   // cada control a la vista (lo que casa con «control» o lleva un atributo de acción), con lo que dice de él la guarda
@@ -40073,6 +40073,580 @@
   });
 
   // ---- /mesa-70 · lote 6 ----
+
+  // ---- mesa-70 · lote 8 ----
+  // el vídeo de los reels desde el Mac (D-599 a D-603): el dato en el núcleo, prepararlo y subirlo por partes, verlo en la Mesa,
+  // «Vista cliente», el iPhone y la web del cliente, enviarlo con la publicación; la CSP y «Avisos»
+  const ghRef = (n = 1, o = {}) => ({ ruta: `${CLIENTE}/r${n}/vgh${n}a.mp4`, peso: 1234567, tipo: 'video/mp4', duracion: 78.4, ancho: 1080, alto: 1920, ...o });
+  prueba('GH1', 'El vídeo de un reel en el núcleo (D-599): solo en un reel y con una referencia bien hecha; un paso de ⌘Z; una Publicada no cambia de vídeo; se ve y se envía solo mientras su mes se guarda en el servidor (el de la publicación y el de antes); un reel que pasa a Foto lo guarda sin enseñarlo y, de vuelta, vuelve; viaja en el archivo (v33)', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    const V = M._in.video; ok(V && V.poner, 'sin las reglas del vídeo en el núcleo');
+    try {
+      igual(V.TOPE, 524288000, 'el tope no es el del servidor (D-595)');
+      ok(!V.poner('r2', ghRef(2)) && !slot('r2').video, 'una Foto con vídeo');
+      ok(!V.poner('r1', ghRef(1, { ruta: 'Otro/r1/x.mp4' })) && !slot('r1').video, 'una ruta mal hecha');
+      ok(!V.poner('r1', ghRef(1, { peso: V.TOPE + 1 })) && !V.ref(ghRef(1, { tipo: 'video/webm' })), 'más del tope u otro tipo');
+      await M.flush(); const h0 = M._test.hist().undo;
+      ok(V.poner('r1', ghRef(1)), 'no se puso'); await M.flush();
+      igual(slot('r1').video, ghRef(1), 'su referencia');
+      igual(M._test.hist().undo, h0 + 1, 'ponerlo no es un paso de ⌘Z');
+      igual(Object.keys(V.fila(V.de(slot('r1')))), ['ruta', 'peso', 'tipo', 'duracion', 'ancho', 'alto'], 'lo que va al servidor');
+      igual(V.fila(ghRef(1, { duracion: 0, ancho: 0 })).duracion, null, 'una duración 0 no va vacía (CHECK 23514)');
+      M._test.undo(); ok(!slot('r1').video, '⌘Z no lo quitó');
+      M._test.redo(); igual(slot('r1').video, ghRef(1), '⇧⌘Z no lo devolvió');
+      // its month: kept while the server keeps it (November: until 31 December)
+      relojEn('2026-12-31T23:30:00+01:00'); ok(V.de(slot('r1')), 'el 31 de diciembre ya no se ve');
+      relojEn('2027-01-01T00:30:00+01:00'); igual(V.de(slot('r1')), null, 'el 1 de enero se sigue viendo');
+      igual(M._in.movil.vista().posts.find(p => p.id === 'r1').video, null, 'el iPhone lo ve pasado su mes');
+      relojVuelve();
+      igual(M._in.movil.vista().posts.find(p => p.id === 'r1').video, V.fila(ghRef(1)), 'el iPhone no lo ve');
+      // a reel that is a Foto keeps it, without it; back to a reel, it's back
+      M._test.setType('r1', 'Foto'); await espera(30);
+      igual([slot('r1').type, slot('r1').video, V.de(slot('r1'))], ['Foto', ghRef(1), null], 'pasar a Foto');
+      M._test.setType('r1', 'Reel'); await espera(30);
+      igual(V.de(slot('r1')), ghRef(1), 'de vuelta a reel');
+      // a Publicada doesn't change its video, not even with ⌘Z
+      M.setEstado('r1', 'publicado'); await M.flush();
+      ok(!V.poner('r1', null) && slot('r1').video, 'una Publicada perdió su vídeo');
+      await hasta(() => q('.toasts .toast[data-msg="video-publicada"]'), 3000, 'el aviso de la Publicada');
+      // the file: it goes and comes back
+      const x = await M.exportAll({ returnBlob: true }), j = JSON.parse(await x.text());
+      igual(j.v, V_ARCHIVO, 'la versión del archivo');
+      igual((j.boards || []).find(b => b.key === `${CLIENTE}-${MES}`).slots.find(s => s.id === 'r1').video, ghRef(1), 'su vídeo en el archivo');
+    } finally { relojVuelve(); }
+  });
+
+  prueba('GH2', 'El vídeo de una collab (D-599, D-008): pasa al tablero del otro cliente como la foto y la ubicación; lo que nombran los tableros, para el registro del servidor', async () => {
+    await limpiar();
+    const col = { id: 'colab-gh2', name: 'COLLAB Reel 1', type: 'Collab Reel', date: `${MES}-05T12:00:00.000+01:00` };
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true });
+    await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [col, pub(1, 'Reel')], past: [], force: true });
+    igual(M._test.shared('colab-gh2').length, 1, 'la collab no quedó enlazada');
+    const ref = ghRef(1, { ruta: `${CLIENTE}/colab-gh2/vgh2.mp4` });
+    ok(M._in.video.poner('colab-gh2', ref), 'no se puso'); await M.flush();
+    await hasta(async () => { const r = await M._in.idbGet('boards', `${CLIENTE2}-${MES}`); return r && json(r.slots.find(s => s.id === 'colab-gh2').video) === json(ref); }, 4000, 'que el vídeo llegue al tablero del otro cliente');
+    ok(M._in.video.poner('r1', ghRef(1)), 'el otro reel'); await M.flush();
+    const n = await M._in.video.nombrados();
+    igual([...n.keys()].sort(), [ghRef(1).ruta, ref.ruta].sort(), 'lo que nombran los tableros');
+    igual(n.get(ref.ruta), { cliente: CLIENTE, pub: 'colab-gh2', mes: MES }, 'de quién y de qué mes');
+  });
+
+  // ---- lote 8 · 8.2: preparar y subir (D-600) ----
+  // un MP4 inventado: ftyp, mdat (n bytes con un dibujo) y moov (mvhd y una pista de vídeo: tkhd, hdlr, stsd y stco o co64),
+  // con el índice al final o delante; `offs`, los desplazamientos (en el archivo) que nombra su stco
+  function mp4Hecho({ alFinal = true, co64 = false, fcc = 'avc1', rot = false, n = 4000, trozos = [0, 700, 2100], dur = 78400, ts = 1000, marca = 'isom', qt = false } = {}) {
+    const be = (v, w) => { const a = new Uint8Array(w); let x = BigInt(v); for (let i = w - 1; i >= 0; i--) { a[i] = Number(x & 255n); x >>= 8n; } return a; };
+    const txt = s => new TextEncoder().encode(s), z = k => new Uint8Array(k);
+    const cat = (...l) => { const o = new Uint8Array(l.reduce((s, x) => s + x.length, 0)); let k = 0; for (const x of l) { o.set(x, k); k += x.length; } return o; };
+    const caja = (tipo, ...p) => { const c = cat(...p); return cat(be(8 + c.length, 4), txt(tipo), c); };
+    const mat = rot ? [0, 0x10000, 0, 0xFFFF0000, 0, 0, 0, 0, 0x40000000] : [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000];
+    const [w, h] = rot ? [1920, 1080] : [1080, 1920];
+    const moovCon = offs => caja('moov',
+      caja('mvhd', z(4), z(8), be(ts, 4), be(dur, 4), be(0x10000, 4), be(0x100, 2), z(10), cat(...mat.map(v => be(v, 4))), z(24), be(2, 4)),
+      caja('trak',
+        caja('tkhd', be(3, 4), z(8), be(1, 4), z(4), be(dur, 4), z(8), z(8), cat(...mat.map(v => be(v, 4))), be(w * 65536, 4), be(h * 65536, 4)),
+        caja('mdia', caja('hdlr', z(4), qt ? txt('mhlr') : z(4), txt('vide'), z(12), z(1)),
+          caja('minf', ...(qt ? [caja('hdlr', z(4), txt('dhlr'), txt('alis'), z(12), z(1))] : []), caja('stbl', caja('stsd', z(4), be(1, 4), caja(fcc, z(8))),
+            caja(co64 ? 'co64' : 'stco', z(4), be(offs.length, 4), ...offs.map(o => be(o, co64 ? 8 : 4))))))));
+    const ftyp = caja('ftyp', txt(marca), be(512, 4), txt('isommp42'));
+    const datos = new Uint8Array(n).map((_, i) => (i * 7 + 13) % 251);
+    const mdat = caja('mdat', datos), M0 = moovCon(trozos.map(() => 0)).length;
+    const base = ftyp.length + (alFinal ? 0 : M0) + 8, offs = trozos.map(t => base + t);
+    const moov = moovCon(offs);
+    return { bytes: alFinal ? cat(ftyp, mdat, moov) : cat(ftyp, moov, mdat), offs, moovTam: moov.length };
+  }
+  // las cajas de arriba y lo que dice el stco/co64 de unos bytes (para comprobar, sin el código de video.js)
+  function mp4Leer(b) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), cc = o => String.fromCharCode(...b.slice(o, o + 4));
+    const arriba = []; for (let o = 0; o + 8 <= b.length;) { const t = dv.getUint32(o); arriba.push(cc(o + 4)); if (!t) break; o += t; }
+    let offs = [];
+    for (let o = 0; o + 8 < b.length; o++) {
+      const k = cc(o); if (k !== 'stco' && k !== 'co64') continue;
+      const n = dv.getUint32(o + 8), w = k === 'co64' ? 8 : 4;
+      offs = Array.from({ length: n }, (_, i) => w === 8 ? dv.getUint32(o + 12 + i * 8) * 4294967296 + dv.getUint32(o + 16 + i * 8) : dv.getUint32(o + 12 + i * 4)); break;
+    }
+    return { arriba, offs };
+  }
+  const mp4Archivo = (o, nombre = 'reel.mp4', tipo = 'video/mp4') => new W.File([mp4Hecho(o).bytes], nombre, { type: tipo });
+  // el servidor de mentira: TUS (crear, mandar, mirar, quitar) y la sesión (token, registro y firmar)
+  function servidorFalso(o = {}) {
+    const S = { reqs: [], tokens: [], bytes: [], offset: 0, largo: null, meta: null, patch: 0, borrado: 0, origenes: new Set() };
+    const red = async (url, op = {}) => {
+      const h = op.headers || {}; S.reqs.push(op.method); S.tokens.push(h.Authorization); S.origenes.add(new URL(url).origin);
+      if (op.signal && op.signal.aborted) throw new DOMException('cortado', 'AbortError');
+      if (op.method === 'POST' && o.crear404) return new W.Response('{"message":"Bucket not found"}', { status: 404 });
+      if (op.method === 'POST' && o.existeTrasAcabar && S.largo && S.offset === S.largo) return new W.Response('{"message":"already exists"}', { status: 409 });   // la misma ruta, ya entera
+      if (op.method === 'POST') { S.largo = +h['Upload-Length']; S.meta = h['Upload-Metadata']; S.offset = 0; S.bytes = []; return new W.Response(null, { status: 201, headers: { Location: 'https://prueba.supabase.co/storage/v1/upload/resumable/sube-' + S.reqs.length } }); }
+      if (op.method === 'HEAD' && o.headCaduca) return new W.Response(null, { status: 404 });
+      if (op.method === 'HEAD') return new W.Response(null, { status: 200, headers: { 'Upload-Offset': String(S.offset) } });
+      if (op.method === 'DELETE') { S.borrado++; return new W.Response(null, { status: 204 }); }
+      S.patch++;
+      if (o.patch404) return new W.Response('{"message":"Not found"}', { status: 404 });
+      if ((o.cae || []).includes(S.patch)) throw new TypeError('Failed to fetch');
+      if (+h['Upload-Offset'] !== S.offset) return new W.Response('offset', { status: 409 });
+      const b = new Uint8Array(op.body);
+      if (o.lento) { await espera(o.lento); if (op.signal && op.signal.aborted) throw new DOMException('cortado', 'AbortError'); }
+      S.bytes.push(b); S.offset += b.length;
+      if ((o.pierde || []).includes(S.patch)) throw new TypeError('Failed to fetch');   // llegó, pero su respuesta no
+      return new W.Response(null, { status: 204, headers: { 'Upload-Offset': String(S.offset) } });
+    };
+    const F = { reg: [], ins: [], upd: [], tk: 0, firmas: [] };
+    const api = {
+      version: 'falso', alCambiar: () => () => {}, usuario: () => ({ id: 'kevin-de-prueba' }), token: async () => { ++F.tk; if ((o.tokenRed || []).includes(F.tk)) { const e = new Error('sin conexión'); e.status = 0; e.codigo = 'red'; throw e; } return 'Bearer-de-prueba-' + F.tk; },
+      insertar: async (t, filas) => { F.ins.push([t, filas]); filas.forEach(f => F.reg.push({ ...f, subido: o.subido || new Date().toISOString(), quitado: null })); },
+      leer: async (ruta = '') => F.reg.filter(r => !(r.borrado && /borrado=is\.null/.test(ruta))).map(r => ({ ...r })),   // lo borrado, solo al mirar una ruta
+      actualizar: async (ruta, campos) => { const r = decodeURIComponent((/ruta=eq\.([^&]+)/.exec(ruta) || [])[1] || ''); F.upd.push([r, campos]); const x = F.reg.find(y => y.ruta === r); if (x) Object.assign(x, campos); },
+      firmarSesion: async (b, ruta) => { F.firmas.push(ruta); return 'https://prueba.supabase.co/storage/v1/object/sign/videos/' + ruta + '?token=de-prueba'; }
+    };
+    return { S, F, api, red, subido: () => { const t = new Uint8Array(S.offset); let k = 0; for (const x of S.bytes) { t.set(x, k); k += x.length; } return t; } };
+  }
+  async function conServidorFalso(o, fn) {
+    await hasta(() => M.video, 8000, 'video.js');
+    const SF = servidorFalso(o), antes = M._in.supa, T = M.video._test.T;
+    M._in.supa = () => SF.api; Object.assign(T, { red: SF.red, proyecto: { url: 'https://prueba.supabase.co', publica: 'sb_publishable_de_prueba' }, espera: 0, trozo: o.trozo || 1024 });
+    try { return await fn(SF); }
+    finally { M.video._test.vaciar(); M._in.supa = antes; for (const k of Object.keys(T)) delete T[k]; }
+  }
+  const vdFila = () => q('.detail .vd-fila');
+
+  prueba('GH3', 'Preparar un vídeo (D-600): con el índice al final, lo pone delante y corrige stco y co64 (cada trozo sigue nombrando los mismos bytes); duración, ancho y alto del índice (girado, también); HEVC, también en un .mov de QuickTime; uno que ya va delante o que no se entiende, tal cual', async () => {
+    await hasta(() => M.video, 8000, 'video.js');
+    const P = M.video.preparar;
+    for (const co64 of [false, true]) {
+      const h = mp4Hecho({ co64 }), f = new W.File([h.bytes], 'a.mp4', { type: 'video/mp4' }), r = await P(f);
+      igual([r.movido, r.entendido, r.hevc, r.tipo, r.peso, r.duracion, r.ancho, r.alto], [true, true, false, 'video/mp4', h.bytes.length, 78.4, 1080, 1920], (co64 ? 'co64' : 'stco') + ': lo que dice');
+      const b = new Uint8Array(await r.blob.arrayBuffer()), L = mp4Leer(b);
+      igual(L.arriba, ['ftyp', 'moov', 'mdat'], 'el índice no quedó delante');
+      igual(L.offs, h.offs.map(o => o + h.moovTam), 'los desplazamientos');
+      L.offs.forEach((o, i) => igual([...b.slice(o, o + 32)], [...h.bytes.slice(h.offs[i], h.offs[i] + 32)], 'el trozo ' + i + ' ya no nombra sus bytes'));
+    }
+    const d = mp4Hecho({ alFinal: false }), fd = new W.File([d.bytes], 'b.mp4', { type: 'video/mp4' }), rd = await P(fd);
+    ok(rd.blob === fd && !rd.movido && rd.entendido && rd.duracion === 78.4, 'uno que ya va delante no va tal cual');
+    const g = await P(mp4Archivo({ rot: true, fcc: 'hvc1', dur: 125, ts: 25 }, 'g.mov', ''));
+    igual([g.ancho, g.alto, g.hevc, g.duracion, g.tipo], [1080, 1920, true, 5, 'video/quicktime'], 'girado, HEVC y un .mov sin tipo');
+    igual((await P(mp4Archivo({ marca: 'qt  ' }, 'c.mp4'))).tipo, 'video/quicktime', 'la marca «qt» de un MOV');
+    const qt = await P(mp4Archivo({ qt: true, marca: 'qt  ', fcc: 'hvc1' }, 'q.mov', 'video/quicktime'));   // QuickTime: un manejador de datos («alis») tras el de la pista
+    igual([qt.ancho, qt.alto, qt.hevc, qt.movido, qt.tipo], [1080, 1920, true, true, 'video/quicktime'], 'un .mov de QuickTime (su manejador de datos)');
+    const raro = new W.File([new Uint8Array(5000).fill(7)], 'r.mp4', { type: 'video/mp4' }), rr = await P(raro);
+    ok(rr.blob === raro && !rr.entendido && rr.duracion === null && rr.peso === 5000, 'uno que no se entiende no va tal cual');
+    const corto = mp4Hecho(), roto = new W.File([corto.bytes.slice(0, corto.bytes.length - 10)], 'x.mp4', { type: 'video/mp4' });
+    ok((await P(roto)).blob === roto, 'uno cortado no va tal cual');
+    igual(['a.mp4|video/mp4', 'a.MOV|', 'a.m4v|', 'a.webm|video/webm', 'a.mp4|image/jpeg', 'a.txt|'].map(x => { const [n, t] = x.split('|'); return M.video._test.tipoDe({ name: n, type: t }); }),
+      ['video/mp4', 'video/quicktime', 'video/mp4', null, null, null], 'los tipos que se aceptan');
+    igual([M.video._test.durTxt(78.4), M.video._test.durTxt(3723), M.video._test.mbTxt(296747008), M.video._test.mbTxt(3355443)], ['1:18', '1:02:03', '283', '3,2'], 'lo que se dice');
+  });
+
+  prueba('GH4', 'Subir un vídeo por partes (D-600): «Subir vídeo» en la ventana de un reel; TUS al host del proyecto, un token en cada parte; la red se corta y sigue donde iba (también si la respuesta no llegó); al acabar, su registro y su referencia; la fila dice el vídeo y sale el ▶', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    await poner('r1', [await foto('portada-gh4.jpg', 1080, 1920)]);
+    await conServidorFalso({ cae: [2], pierde: [4], trozo: 1000 }, async SF => {
+      M._in.openDetail('r1', 0);
+      const f0 = await hasta(() => vdFila(), 3000, 'la fila del vídeo');
+      ok(/Subir vídeo/.test(f0.textContent) && f0.querySelector('input.vdin[accept*="mp4"]'), 'sin «Subir vídeo»: ' + f0.textContent);
+      M._in.openDetail('r2', 0); ok(!vdFila(), 'una Foto con la fila del vídeo'); M._in.openDetail('r1', 0);
+      const h = mp4Hecho({ n: 4800 }), file = new W.File([h.bytes], 'reel gh4.mp4', { type: 'video/mp4' });
+      ok(await M.video.subir('r1', file), 'no empezó');
+      ok(JSON.parse(W.sessionStorage.getItem('mesa-video-sube') || '[]').some(x => x.slot === 'r1'), 'no apuntó en la pestaña que estaba subiendo');
+      await hasta(() => slot('r1').video, 8000, 'el vídeo en el reel');
+      const v = slot('r1').video, esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer());
+      igual([...SF.subido()].length, esperado.length, 'no subió todo');
+      ok(SF.subido().every((x, i) => x === esperado[i]), 'lo subido no es el archivo con su índice delante');
+      igual(mp4Leer(SF.subido()).arriba, ['ftyp', 'moov', 'mdat'], 'subido sin el índice delante');
+      ok(SF.S.reqs.includes('HEAD'), 'tras cortarse no preguntó por dónde iba');
+      igual([...SF.S.origenes], ['https://prueba.supabase.co'], 'habló con otro sitio');
+      igual(SF.S.tokens.filter(Boolean).length, SF.S.reqs.length, 'una petición sin token'); igual(new Set(SF.S.tokens).size, SF.S.tokens.length, 'un token para dos partes');
+      ok(/bucketName dmlkZW9z/.test(SF.S.meta) && SF.S.largo === esperado.length, 'lo que dijo al crear: ' + SF.S.meta);
+      igual(SF.F.ins.length, 1, 'el registro, una vez');
+      const [tabla, [fila]] = SF.F.ins[0];
+      igual([tabla, fila.cliente_id, fila.pub, fila.mes, fila.peso], ['videos', CLIENTE, 'r1', MES, esperado.length], 'el registro');
+      ok(M._in.video.RUTA.test(fila.ruta) && fila.ruta.startsWith(`${CLIENTE}/r1/`) && fila.ruta.endsWith('.mp4'), 'la ruta: ' + fila.ruta);
+      igual(v, { ruta: fila.ruta, peso: esperado.length, tipo: 'video/mp4', duracion: 78.4, ancho: 1080, alto: 1920 }, 'la referencia');
+      igual([W.sessionStorage.getItem('mesa-video-sube'), M.video.pendientes()], [null, []], 'quedó algo apuntado');
+      const f1 = await hasta(() => vdFila() && /Cambiar vídeo/.test(vdFila().textContent) && vdFila(), 3000, '«Cambiar vídeo»');
+      ok(/1:18 · 0 MB/.test(f1.textContent) || /1:18 ·/.test(f1.textContent), 'sin su duración y su peso: ' + f1.textContent);
+      ok(q('.detail .stage .vd-play[data-vd="ver"]'), 'sin el ▶ en la portada');
+    });
+  });
+
+  prueba('GH5', 'Antes de subir (D-600): solo MP4 o MOV, nada vacío, el tope de 500 MB medido en lo que se sube; HEVC avisa con «Subir igualmente»; «Cancelar» lo deja como estaba; una Publicada no cambia de vídeo; un reel sin portada, su caja con el ▶', async () => {
+    await tablero([pub(1, 'Reel'), pub(3, 'Reel')]);
+    await conServidorFalso({ lento: 400, trozo: 2000 }, async SF => {
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      const aviso = async (re, que) => { await hasta(() => qa('.toasts .toast').some(t => re.test(t.textContent)), 3000, que); };
+      ok(!(await M.video.subir('r1', new W.File(['x'], 'a.webm', { type: 'video/webm' }))), 'un webm'); await aviso(/Solo MP4 o MOV/, 'el aviso del tipo');
+      ok(!(await M.video.subir('r1', new W.File([], 'a.mp4', { type: 'video/mp4' }))), 'uno vacío'); await aviso(/está vacío/, 'el aviso de vacío');
+      const TOPE = M._in.video.TOPE, falso = n => ({ name: 'grande.mp4', type: 'video/mp4', size: n, slice: (a, b) => new W.Blob([new Uint8Array(Math.max(0, Math.min(b == null ? n : b, n, 64) - a))]) });
+      ok(!(await M.video.subir('r1', falso(TOPE + 1))), 'uno de más'); await aviso(/Pesa 501 MB: el tope es 500 MB\./, 'el aviso del tope');
+      igual(M.video.estado('r1'), null, 'quedó algo tras el tope');
+      ok(await M.video.subir('r1', falso(TOPE)), 'uno de 500 MB justos no empezó');
+      await hasta(() => SF.S.patch >= 1, 3000, 'que empiece'); igual(M.video.estado('r1').peso, TOPE, 'su peso');
+      await hasta(() => vdFila() && /Subiendo el vídeo · \d+ %/.test(vdFila().textContent), 3000, 'el progreso');
+      vdFila().querySelector('[data-vd="cancelar"]').click();
+      await hasta(() => !M.video.estado('r1') && /Subir vídeo/.test(vdFila().textContent), 3000, 'cancelar');
+      await hasta(() => SF.S.borrado === 1, 3000, 'que quite la subida a medias del servidor');
+      igual([slot('r1').video, SF.F.ins.length, W.sessionStorage.getItem('mesa-video-sube')], [undefined, 0, null], 'lo que dejó cancelar');
+      // HEVC: avisa y espera
+      const p0 = SF.S.reqs.length;
+      ok(await M.video.subir('r1', mp4Archivo({ fcc: 'hev1' })), 'HEVC no empezó');
+      const fh = await hasta(() => vdFila() && vdFila().querySelector('[data-vd="igual"]') && vdFila(), 3000, '«Subir igualmente»');
+      ok(/En HEVC: puede no verse en Chrome o Firefox de Windows y Android\./.test(fh.textContent), 'el aviso: ' + fh.textContent);
+      igual(SF.S.reqs.length, p0, 'subió sin esperar');
+      fh.querySelector('[data-vd="igual"]').click();
+      await hasta(() => slot('r1').video, 8000, 'subirlo igualmente');
+      // a Publicada: «Cambiar» y «Quitar» apagados, y no sube
+      M.setEstado('r1', 'publicado'); await M.flush(); M._in.openDetail('r1', 0);
+      const fp = await hasta(() => vdFila() && vdFila().querySelector('[data-vd="cambiar"][aria-disabled="true"]') && vdFila(), 3000, '«Cambiar vídeo» apagado');
+      ok(fp.querySelector('[data-vd="quitar"][aria-disabled="true"]'), '«Quitar vídeo» encendido');
+      fp.querySelector('[data-vd="quitar"]').click(); await espera(60);
+      ok(slot('r1').video, 'una Publicada perdió su vídeo');
+      ok(!(await M.video.subir('r1', mp4Archivo())), 'una Publicada subió otro');
+      await hasta(() => q('.toasts .toast[data-msg="video-publicada"]'), 3000, 'el aviso de la Publicada');
+      // a reel without its cover: its box with the ▶
+      ok(M._in.video.poner('r3', { ...slot('r1').video, ruta: `${CLIENTE}/r3/vgh5.mp4` }), 'r3'); await M.flush();
+      M._in.openDetail('r3', 0);
+      await hasta(() => q('.detail .vd-caja .vd-play') && q('.detail .pempty'), 3000, 'la caja del ▶ sin portada');
+    });
+  });
+
+  prueba('GH6', 'Perder el turno a mitad (D-600, D-558): la subida sigue; la ventana que mira no escribe su referencia y lo dice; al volver el turno, se pone. Cambiar dos veces seguidas: queda el último. Quitar: un paso de ⌘Z', async () => {
+    await tablero([pub(1, 'Reel')]);
+    try {
+      await conServidorFalso({ lento: 120, trozo: 1500 }, async SF => {
+        M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+        ok(await M.video.subir('r1', mp4Archivo({ n: 6000 })), 'no empezó');
+        await hasta(() => SF.S.patch >= 1, 3000, 'que empiece');
+        await vvOtra();
+        await hasta(() => SF.F.ins.length === 1, 8000, 'que acabe mirando');
+        await hasta(() => M.video.pendientes().length === 1, 3000, 'su referencia, pendiente');
+        ok(!slot('r1').video, 'la ventana que mira escribió la referencia');
+        await hasta(() => vdFila() && /se pone en cuanto esta ventana use la Mesa/.test(vdFila().textContent), 3000, 'que lo diga');
+        await vvUsar();
+        await hasta(() => slot('r1').video && !M.video.pendientes().length, 8000, 'que la ponga al volver el turno');
+        igual(slot('r1').video.ruta, SF.F.ins[0][1][0].ruta, 'la de lo subido');
+        // two changes in a row: the last one stays
+        M._in.openDetail('r1', 0);
+        ok(await M.video.subir('r1', mp4Archivo({ dur: 1000 })), 'el segundo'); await hasta(() => SF.F.ins.length === 2 && slot('r1').video.duracion === 1, 8000, 'el segundo');
+        ok(await M.video.subir('r1', mp4Archivo({ dur: 2000 })), 'el tercero'); await hasta(() => SF.F.ins.length === 3 && slot('r1').video.duracion === 2, 8000, 'el tercero');
+        igual(slot('r1').video.ruta, SF.F.ins[2][1][0].ruta, 'no quedó el último');
+        // «Quitar vídeo»: a step of ⌘Z
+        await M.flush(); const h0 = M._test.hist().undo;
+        await hasta(() => vdFila() && vdFila().querySelector('[data-vd="quitar"]'), 3000, '«Quitar vídeo»').then(b => b.click());
+        await hasta(() => !slot('r1').video, 3000, 'quitarlo'); await M.flush();
+        igual(M._test.hist().undo, h0 + 1, 'quitarlo no es un paso de ⌘Z');
+        M._test.undo(); ok(slot('r1').video && slot('r1').video.ruta === SF.F.ins[2][1][0].ruta, '⌘Z no lo devolvió');
+      });
+    } finally { if (M._in.mira) await vvUsar(); }
+  });
+
+  prueba('GH7', 'El registro al día con los tableros (D-596, D-600): lo que ya no nombra nadie, «quitado» (no lo recién subido); lo que vuelve a nombrarse, de vuelta; su mes, el de su publicación. Solo con el turno', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    await conServidorFalso({}, async SF => {
+      const r1 = ghRef(1), r2 = ghRef(2, { ruta: `${CLIENTE}/r2/vgh7b.mp4` }), viejo = new Date(Date.now() - 3600e3).toISOString();
+      ok(M._in.video.poner('r1', r1) && M._in.video.poner('r2', r2), 'poner'); await M.flush();
+      SF.F.reg.push({ ruta: r1.ruta, mes: '2026-11', subido: viejo, quitado: viejo },          // named and quitado: back
+        { ruta: r2.ruta, mes: '2026-10', subido: viejo, quitado: null },                          // named, another month (its post moved)
+        { ruta: `${CLIENTE}/r9/vsuelto.mp4`, mes: '2026-11', subido: viejo, quitado: null },      // nobody names it
+        { ruta: `${CLIENTE}/r9/vreciente.mp4`, mes: '2026-11', subido: new Date().toISOString(), quitado: null });   // just uploaded (another window)
+      const r = await M.video.repasar();
+      igual([r.hecho, r.vueltos, r.quitados, r.meses], [true, 1, 1, 1], 'lo que hizo: ' + json(r));
+      const de = ruta => SF.F.reg.find(x => x.ruta === ruta);
+      igual([de(r1.ruta).quitado, de(r2.ruta).mes, !!de(`${CLIENTE}/r9/vsuelto.mp4`).quitado, de(`${CLIENTE}/r9/vreciente.mp4`).quitado], [null, '2026-11', true, null], 'el registro');
+      // without the turn, nothing
+      SF.F.upd.length = 0; de(r1.ruta).quitado = viejo;
+      await vvOtra();
+      try { igual((await M.video.repasar()).hecho, false, 'repasó mirando'); igual(SF.F.upd, [], 'escribió mirando'); }
+      finally { await vvUsar(); }
+    });
+  });
+
+  prueba('GH8', '«Solo mira» y soltar (D-600): ver, «ver»; subir, cambiar y quitar, «cambiar»; un vídeo soltado sobre la ventana de un reel se sube (sobre una Foto, avisa); al recargar a mitad, lo dice al volver', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    await conServidorFalso({}, async SF => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      const SM = M._in.soloMira;
+      igual(['.detail [data-vd="cambiar"]', '.detail [data-vd="quitar"]', '.detail input.vdin', '.detail .vd-caja [data-vd="ver"], .detail .vd-play[data-vd="ver"]'].map(s => SM.clasificar(q(s), 'clic')), ['cambiar', 'cambiar', 'cambiar', 'ver'], 'las reglas');
+      // soltar
+      const soltarEn = (el, f) => { const dt = new W.DataTransfer(); dt.items.add(f); el.dispatchEvent(new W.DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); };
+      soltarEn(q('.detail .card.post .pright'), mp4Archivo({ dur: 3000 }, 'soltado.mov', 'video/quicktime'));
+      await hasta(() => slot('r1').video && slot('r1').video.duracion === 3 && slot('r1').video.tipo === 'video/quicktime', 8000, 'el vídeo soltado');
+      ok(slot('r1').video.ruta.endsWith('.mov'), 'un .mov con otra ruta');
+      M._in.openDetail('r2', 0); await espera(30);
+      soltarEn(q('.detail .card.post .pright'), mp4Archivo());
+      await hasta(() => qa('.toasts .toast').some(t => /Un vídeo solo va en un reel/.test(t.textContent)), 3000, 'el aviso en una Foto');
+      igual(slot('r2').photos.length, 0, 'el vídeo entró como foto');
+    });
+    // a reload in the middle: said when it's back
+    W.sessionStorage.setItem('mesa-video-sube', JSON.stringify([{ slot: 'r1', nombre: 'Reel 1.1' }]));
+    await preparar();
+    await hasta(() => qa('.toasts .toast').some(t => /Se cortó la subida del vídeo de «Reel 1\.1» al recargar/.test(t.textContent)), 6000, 'el aviso al volver');
+    igual(W.sessionStorage.getItem('mesa-video-sube'), null, 'lo sigue apuntando');
+  });
+
+
+  // ---- lote 8 · 8.3 a 8.5: verlo, enviarlo y «Avisos» (D-601 a D-603) ----
+  prueba('GH9', 'El vídeo va a su web con la publicación (D-602): en todas las filas (null si no hay); entra en la versión que se aprueba como una foto, sin cambiar la de las que no lo tienen; caducar no cambia la versión ni marca; cambiarlo marca «vídeo» (un envío de antes, no)', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    await hasta(() => M.web && M.web._test && M.web._test.fila, 8000, 'web.js');
+    const F = (id, B = M.board()) => M.web._test.fila(B.slots.find(s => s.id === id), B, 0);
+    // the print of before (4.99): its fields, without the video
+    const X = M._in, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    const antes = async id => { const B = M.board(), s = B.slots.find(x => x.id === id), dia = X.localDay(s.date), sin = !!(dia && X.dOnly(s.date)), fecha = !dia ? null : sin ? X.madridISO(dia, '00:00') : new Date(X.ts(s.date)).toISOString();
+      return hex(await W.crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([X.TIPO_WEB[s.type] || 'foto', X.shortLabel(s.name, s.type) || s.type, fecha, sin, X.capFinal(s) || '', X.publishList(s), X.cropSig(s, B)])))); };
+    const r0 = await F('r1'), f0 = await F('r2');
+    igual([r0.version, f0.version], [await antes('r1'), await antes('r2')], 'la versión de una publicación sin vídeo cambió');
+    igual([r0.fila.video, f0.fila.video], [null, null], 'sin vídeo, «video» no va vacío');
+    ok('video' in r0.fila && 'video' in f0.fila, 'una fila sin «video» (PostgREST pide las mismas claves)');
+    ok(X.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+    const r1 = await F('r1');
+    igual(r1.fila.video, X.video.fila(ghRef(1)), 'su vídeo en la fila');
+    ok(r1.version !== r0.version, 'el vídeo no entra en la versión');
+    // its month no longer kept: not sent, the same version
+    relojEn('2027-01-01T00:30:00+01:00');
+    try { const r2 = await F('r1'); igual([r2.fila.video, r2.version], [null, r1.version], 'al caducar'); } finally { relojVuelve(); }
+    // what went to its web, field by field: «vídeo» when it changes; a record from before the 5.00 says nothing
+    const B = M.board(), s1 = B.slots.find(s => s.id === 'r1'), rec = { cliente: CLIENTE, slot: 'r1', ...X.webFirma(s1, B), estado: 'por_aprobar', orden: 0, visible: true, at: new Date().toISOString() };
+    igual(rec.video, ghRef(1).ruta, 'la firma de lo enviado');
+    await X.envPoner([rec]); await hasta(() => X.envDe(slot('r1'), M.board()), 3000, 'lo enviado');
+    igual(X.cambiosWeb(slot('r1'), M.board()), [], 'sin cambios');
+    ok(X.video.poner('r1', ghRef(1, { ruta: `${CLIENTE}/r1/vgh9b.mp4` })), 'cambiar'); await M.flush();
+    igual(X.cambiosWeb(slot('r1'), M.board()), ['vídeo'], 'cambiarlo no marca «vídeo»');
+    const viejo = { ...rec }; delete viejo.video; await X.envPoner([viejo]);
+    await hasta(() => X.envDe(slot('r1'), M.board()) && !('video' in X.envDe(slot('r1'), M.board())), 3000, 'el registro de antes');
+    igual(X.cambiosWeb(slot('r1'), M.board()), [], 'un envío de antes marca «vídeo»');
+    ok(X.envRecValido({ ...rec, video: null }) && !X.envRecValido({ ...rec, video: 7 }), 'el registro con su vídeo');
+    // approved, then its video changes: «cambió tras aprobarla» (D-602, «Sí, como una foto»); a Foto approved before keeps its approval
+    await porAprobar(['r1', 'r2'], 'gh9');
+    M.setEstado('r2', 'aprobado'); M.setEstado('r1', 'aprobado'); await M.flush();
+    igual([M._in.estadoDe(slot('r1')), M._in.estadoDe(slot('r2'))], ['aprobado', 'aprobado'], 'aprobadas');
+    ok(X.video.poner('r1', ghRef(1, { ruta: `${CLIENTE}/r1/vgh9c.mp4` })), 'otro vídeo'); await M.flush();
+    igual([M._in.estadoDe(slot('r1')), M._in.estadoDe(slot('r2'))], ['aprobar', 'aprobado'], 'cambiar el vídeo de una aprobada');
+    M._in.openDetail('r1', 0); await hasta(() => /cambió tras aprobarla/.test((q('.detail') || {}).textContent || ''), 3000, '«cambió tras aprobarla»');
+  });
+
+  prueba('GH10', 'Ver el vídeo en el Mac (D-601): el ▶ en el sitio de la portada; firmado con la sesión, con sus controles, «preload=metadata», la portada de fondo y sin reproducirse solo; redibujar la ventana no lo para; si su dirección falla, se firma otra vez (una); «Volver a la portada»; en «Vista cliente» se ve sin la fila; pasado su mes, no sale', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-gh10.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async SF => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      M._in.openDetail('r1', 0);
+      const b = await hasta(() => q('.detail .stage .vd-play[data-vd="ver"]'), 3000, 'el ▶');
+      ok(/Ver el vídeo \(1:18 · 1,2 MB\)/.test(b.getAttribute('aria-label')), 'su nombre: ' + b.getAttribute('aria-label'));
+      await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+      b.click();
+      const v = await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+      ok(v.getAttribute('src').startsWith('https://prueba.supabase.co/storage/v1/object/sign/videos/' + ghRef(1).ruta), 'su dirección: ' + v.getAttribute('src'));
+      ok(v.controls && v.preload === 'metadata' && !v.autoplay && v.hasAttribute('playsinline') && /^blob:/.test(v.poster), 'cómo se ve: ' + json({ c: v.controls, p: v.preload, a: v.autoplay, poster: v.poster.slice(0, 10) }));
+      igual(SF.F.firmas[0], ghRef(1).ruta, 'firmó otra cosa');
+      M._in.refreshDetail(); await espera(30);
+      ok(q('.detail video.vd-v') === v && !q('.detail .stage .vd-play'), 'redibujar la ventana lo quitó');
+      // its address fails (here, a host that doesn't exist): signed again, once, and then it says so
+      await hasta(() => SF.F.firmas.length === 2, 15000, 'que firme otra vez');
+      await hasta(() => qa('.toasts .toast').some(t => /El vídeo no se puede ver aquí/.test(t.textContent)), 15000, 'que diga que no se ve');
+      igual(SF.F.firmas.length, 2, 'firmó más de dos veces');
+      q('.detail .vd-cerrar').click();
+      await hasta(() => q('.detail .stage .vd-play') && !q('.detail video.vd-v'), 3000, '«Volver a la portada»');
+      // «Vista cliente»: the ▶, not the row
+      q('.clientToggle').click(); await espera(60); M._in.openDetail('r1', 0);
+      try {
+        ok(q('.detail .stage .vd-play'), 'en «Vista cliente», sin el ▶');
+        const fl = q('.detail .vd-fila'); ok(!fl || W.getComputedStyle(fl).display === 'none', 'en «Vista cliente», con la fila');
+      } finally { q('.clientToggle').click(); await espera(60); }
+      relojEn('2027-01-01T00:30:00+01:00');
+      try { M._in.openDetail('r1', 0); await espera(30); ok(!q('.detail .vd-play') && !q('.detail .vd-fila'), 'pasado su mes, el ▶ o la fila'); } finally { relojVuelve(); }
+    });
+  });
+
+  prueba('GH11', 'Ver el vídeo en el iPhone (D-601): en la página de la publicación, el ▶ en la portada; al tocarlo, el vídeo con sus controles, firmado con la sesión; «Volver a la portada» de 44 px', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-gh11.jpg', 1080, 1920)]);
+    ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+    const key = M.status().key;
+    await enMovilPagina(async () => {
+      await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+      await conServidorFalso({}, async SF => {
+        await irMovil(`#pub/${key}/r1`, '#movil .car .vd-play');
+        const b = q('#movil .car .vd-play');
+        ok(/^Ver el vídeo \(1:18/.test(b.getAttribute('aria-label')), 'su nombre');
+        b.click();
+        const v = await hasta(() => q('#movil .car .vd-ver video.vd-v'), 3000, 'el vídeo');
+        ok(v.controls && v.preload === 'metadata' && v.getAttribute('src').includes(ghRef(1).ruta), 'el vídeo');
+        const ce = q('#movil .vd-cerrar').getBoundingClientRect(); ok(ce.width >= 44 && ce.height >= 44, '«Volver a la portada» de menos de 44 px');
+        q('#movil .vd-cerrar').click();
+        await hasta(() => q('#movil .car .vd-play') && !q('#movil video.vd-v'), 3000, '«Volver a la portada»');
+      });
+    });
+  });
+
+  prueba('GH12', '«Avisos» dice cuando el servidor no pudo borrar los vídeos viejos (D-603): cuenta como aviso, con el paso, lo que queda y cuándo se intenta otra vez; lo que sí borró no avisa', async () => {
+    await tablero([pub(1)]);
+    const A = M._in.nubeAlmacen, es = W.NubeNucleo.esAviso, hora = new Date(M._in.ahora()).toISOString();
+    const filas = [{ id: 9301, hora, tipo: 'videos_fallo', detalle: { paso: 'almacen', pendientes: 12 } }, { id: 9302, hora, tipo: 'videos_fallo', detalle: { paso: 'lista' } }];
+    ok(filas.every(es), 'el núcleo no lo cuenta como aviso');
+    ok(!es({ tipo: 'videos_borrados', detalle: { mes: '2026-10' } }), 'lo borrado cuenta como aviso');
+    try {
+      await A.ponerAvisos(filas); await M.nube._releerAvisos();
+      M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
+      const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
+      ok(t.includes('No se borraron los vídeos viejos de los reels') && t.includes('el almacén no los borró · 12 sin borrar · se intenta otra vez mañana a las 04:00'), 'el almacén: ' + t.slice(0, 300));
+      ok(t.includes('no pude leer qué borrar · se intenta otra vez mañana a las 04:00'), 'la lista');
+    } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }
+  });
+
+  prueba('GH13', 'Lo que ve el cliente y el teclado (D-601, revisión): en la «Vista cliente» de verdad (su ventana como Instagram) el ▶ en la portada y el vídeo con ella de póster; con el foco en el vídeo, Esc vuelve a la portada sin cerrar y las flechas son del vídeo; una Publicada sin vídeo, sin fila; quitar deja el foco en «Subir vídeo»; sin botones, el foco en la fila; recargar a mitad de una subida pregunta', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    await poner('r1', [await foto('portada-gh13.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async SF => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      q('.clientToggle').click(); await espera(60);
+      try {
+        celda('r1').click();
+        const b = await hasta(() => q('.detail[data-dlg="ig"] .igmedia .vd-play[data-vd="ver"]'), 3000, 'el ▶ en su ventana de «Vista cliente»');
+        await hasta(() => { const i = q('.detail .igmedia img.igimg'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+        b.click();
+        const v = await hasta(() => q('.detail .igmedia .vd-ver video.vd-v'), 3000, 'el vídeo');
+        ok(/^blob:/.test(v.poster), 'sin la portada de póster: ' + v.poster.slice(0, 12));
+        const fl = W.document.activeElement === v; ok(fl, 'el foco no fue al vídeo');
+        const ar = new W.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }); v.dispatchEvent(ar);
+        ok(!ar.defaultPrevented && q('.detail video.vd-v') === v, 'las flechas, con el foco en el vídeo, no son del vídeo');
+        const es = new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); v.dispatchEvent(es); await espera(30);
+        ok(es.defaultPrevented && !q('.detail video.vd-v') && !dialogo().hidden && dialogo().dataset.dlg === 'ig', 'Esc con el foco en el vídeo: no volvió a la portada o cerró la ventana');
+        ok(W.document.activeElement === q('.detail .igmedia .vd-play'), 'el foco no volvió al ▶');
+        M._in.closeDetail && M._in.closeDetail();
+      } finally { if (M._in.root().classList.contains('client')) { q('.clientToggle').click(); await espera(60); } }
+      // a Publicada without a video: no row (nothing to do); with one, its row (apagada)
+      M.setEstado('r2', 'publicado'); await M.flush(); M._in.openDetail('r2', 0); await espera(30);
+      ok(!q('.detail .vd-fila'), 'una Publicada sin vídeo con la fila');
+      // «Quitar vídeo»: the window redraws; the focus, on «Subir vídeo»
+      M._in.openDetail('r1', 0); const qb = await hasta(() => q('.detail .vd-fila [data-vd="quitar"]'), 3000, '«Quitar vídeo»');
+      qb.focus(); qb.click(); await espera(60);
+      ok(W.document.activeElement === q('.detail .vd-fila [data-vd="subir"]'), 'tras quitar, el foco no está en «Subir vídeo»: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
+      // no buttons in the row (preparing): the focus on the row, not outside the dialog
+      const L = M.video._test.SUBIDAS; q('.detail .vd-fila [data-vd="subir"]').focus();
+      L.set('r1', { estado: 'prepara', enviado: 0, peso: 1000, nombre: 'Reel 1.1' });
+      M.video._test.pintarFila('r1'); await espera(20);
+      ok(W.document.activeElement === q('.detail .vd-fila'), 'preparando, el foco salió de la fila');
+      // a reload with an upload half-way asks first; without one, it doesn't
+      L.set('r1', { estado: 'sube', enviado: 500, peso: 1000, nombre: 'Reel 1.1' });
+      const bu = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(bu); ok(bu.defaultPrevented, 'recargar a mitad de una subida no pregunta');
+      L.clear(); const bu2 = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(bu2);
+      ok(!bu2.defaultPrevented || (M.libre && M.libre.abierto && M.libre.abierto()), 'sin subida, pregunta igual');
+      M._in.closeDetail && M._in.closeDetail();
+    });
+  });
+
+  prueba('GH14', 'Lo que la revisión vio al subir (D-600, revisión): sin dónde guardar, falla a la primera; sin red al pedir el token, espera y sigue; una subida que el servidor olvida se rehace como mucho dos veces y, si ya estaba entera, se apunta; lo que otra ventana ya puso sale de «se pone…»; una referencia vieja mira su registro antes de ponerse; sin la Mesa al día, no se pone', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    const T = () => M.video._test, est = id => (T().SUBIDAS.get(id) || {}).estado, cuenta = (SF, m) => SF.S.reqs.filter(x => x === m).length;
+    const aviso = async (re, que) => { await hasta(() => qa('.toasts .toast').some(t => re.test(t.textContent)), 3000, que); };
+    M._in.openDetail('r1', 0);
+    // sin dónde guardar (crear da 404): no insiste
+    await conServidorFalso({ crear404: true }, async SF => {
+      await hasta(() => vdFila(), 3000, 'la fila');
+      ok(await M.video.subir('r1', mp4Archivo()), 'no empezó');
+      await hasta(() => est('r1') === 'fallo', 3000, 'que falle');
+      igual(cuenta(SF, 'POST'), 1, 'insistió sin dónde guardar');
+      ok(/no tiene dónde guardar/.test(vdFila().textContent), 'lo que dice: ' + vdFila().textContent);
+    });
+    // sin red al pedir el token (al crear y a mitad): espera y sigue
+    await conServidorFalso({ tokenRed: [1, 3], trozo: 1000 }, async SF => {
+      ok(await M.video.subir('r1', mp4Archivo({ n: 3000 })), 'no empezó');
+      await hasta(() => slot('r1').video, 8000, 'que acabe');
+      igual([cuenta(SF, 'POST'), SF.F.ins.length], [1, 1], 'una subida y un registro');
+      ok(SF.F.tk >= 4, 'no volvió a pedir el token');
+    });
+    // el servidor olvida la subida en cada parte: dos veces otra vez desde el principio y después falla (no sin fin)
+    await conServidorFalso({ patch404: true }, async SF => {
+      ok(await M.video.subir('r1', mp4Archivo()), 'no empezó');
+      await hasta(() => est('r1') === 'fallo', 5000, 'que falle');
+      igual([cuenta(SF, 'POST'), cuenta(SF, 'PATCH')], [3, 3], 'las veces que la rehízo');
+      ok(/caducó/.test(vdFila().textContent), 'lo que dice: ' + vdFila().textContent);
+    });
+    // la última parte llegó pero su respuesta no, y el servidor ya no la conoce: rehecha, «ya existe», está entera → se apunta
+    const f4 = mp4Archivo({ n: 2600, dur: 4000 }), n4 = Math.ceil((await M.video.preparar(f4)).peso / 1000);
+    await conServidorFalso({ trozo: 1000, pierde: [n4], headCaduca: true, existeTrasAcabar: true }, async SF => {
+      ok(await M.video.subir('r1', f4), 'no empezó');
+      await hasta(() => slot('r1').video && slot('r1').video.duracion === 4, 8000, 'que la dé por subida');
+      igual([cuenta(SF, 'POST'), cuenta(SF, 'HEAD'), SF.F.ins.length, SF.S.offset === SF.S.largo], [2, 1, 1, true], 'rehecha una vez, entera y apuntada');
+    });
+    await conServidorFalso({}, async SF => {
+      const key = M.status().key, viejo = Date.now() - 10 * 60000, r1 = ghRef(1, { ruta: `${CLIENTE}/r1/vgh14a.mp4` }), r2 = ghRef(2, { ruta: `${CLIENTE}/r2/vgh14b.mp4` });
+      // lo que otra ventana ya puso: fuera de «se pone…» (también al oírlo por el canal)
+      T().SUBIDAS.set('r2', { slot: 'r2', estado: 'pendiente', ruta: r2.ruta });
+      T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r2, at: Date.now() }]);
+      igual(T().limpiarHechas(), 0, 'quitó una que aún espera');
+      T().pendEscribir([]);
+      const bc = new W.BroadcastChannel('mesa-video'); try { bc.postMessage({ t: 'pend' }); } finally { setTimeout(() => bc.close(), 500); }
+      await hasta(() => !T().SUBIDAS.has('r2'), 3000, 'que deje «se pone…» al oír que otra la puso');
+      // una referencia vieja: su registro, antes de ponerla; quitado vuelve; si ya se borró, se dice y no se pone
+      SF.F.reg.push({ ruta: r1.ruta, cliente_id: CLIENTE, pub: 'r1', mes: MES, peso: r1.peso, subido: new Date(viejo).toISOString(), quitado: new Date().toISOString(), borrado: null });
+      T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: r1, at: viejo }]);
+      igual(T().aplicar(), 0, 'puso una vieja sin mirar su registro');
+      await hasta(() => slot('r1').video && slot('r1').video.ruta === r1.ruta, 3000, 'que la ponga tras mirar');
+      ok(SF.F.upd.some(([r, c]) => r === r1.ruta && c.quitado === null), 'no la sacó de «quitado»');
+      SF.F.reg.push({ ruta: r2.ruta, cliente_id: CLIENTE, pub: 'r2', mes: MES, peso: r2.peso, subido: new Date(viejo).toISOString(), quitado: new Date(viejo).toISOString(), borrado: new Date().toISOString() });
+      T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r2, at: viejo }]);
+      T().aplicar();
+      await aviso(/ya no está en el servidor/, 'el aviso de una que ya no está');
+      await hasta(() => !M.video.pendientes().length, 3000, 'que la quite');
+      ok(!slot('r2').video, 'puso una que ya no está');
+      // sin la Mesa al día (importando, bajando…), no se pone
+      const V = M._in.video, p0 = V.puede, r3 = ghRef(2, { ruta: `${CLIENTE}/r2/vgh14c.mp4` });
+      T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r3, at: Date.now() }]);
+      V.puede = () => false;
+      try { igual(T().aplicar(), 0, 'puso una sin la Mesa al día'); ok(!slot('r2').video && M.video.pendientes().length === 1, 'la puso o la quitó'); }
+      finally { V.puede = p0; }
+      T().aplicar(); await hasta(() => slot('r2').video && slot('r2').video.ruta === r3.ruta, 3000, 'con la Mesa al día, no la puso');
+    });
+  });
+  prueba('GH15', 'Lo que vio la segunda ronda (D-600, D-601): el foco sigue en la fila sin botones de un redibujo al siguiente; una ventana que mira no pregunta al recargar; del mismo reel gana la referencia más nueva aunque la vieja espere su registro; un registro que no se ve no tira la referencia (solo lo borrado); firmar, una petición a la vez y un fallo no en cada dibujo; el ▶ con el mes de su tablero', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    const T = () => M.video._test, D = W.document;
+    try {
+      await conServidorFalso({}, async SF => {
+        // el foco: de «Preparando…» a «Terminando…» (ninguna con botones), en la fila; al fallar, en sus botones
+        M._in.openDetail('r1', 0); (await hasta(() => vdFila() && vdFila().querySelector('[data-vd="subir"]'), 3000, '«Subir vídeo»')).focus();
+        const u = { slot: 'r1', estado: 'prepara', peso: 1000, enviado: 0, nombre: 'Reel 1' }; T().SUBIDAS.set('r1', u);
+        T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'preparando, el foco salió de la fila');
+        u.estado = 'apunta'; T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'de preparando a terminando, el foco se fue a ' + (D.activeElement && D.activeElement.tagName));
+        u.estado = 'fallo'; u.error = 'de prueba'; T().pintarFila('r1'); await espera(20);
+        ok(vdFila().contains(D.activeElement) && D.activeElement.tagName === 'BUTTON', 'al fallar, el foco fuera de sus botones');
+        // una ventana que mira (sus recargas las lanza la Mesa): no pregunta
+        u.estado = 'sube'; u.enviado = 500;
+        const bu = () => { const e = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(e); return e.defaultPrevented; };
+        ok(bu(), 'con el turno, recargar a mitad no pregunta');
+        await vvOtra(); ok(!bu(), 'mirando, recargar a mitad de una subida pregunta (frena «Usar aquí» y la nube)'); await vvUsar();
+        T().SUBIDAS.delete('r1'); T().pintarFila('r1');
+        // del mismo reel, la más nueva: la vieja que espera su registro no se pone encima después
+        const key = M.status().key, viejo = Date.now() - 10 * 60000;
+        const ra = ghRef(1, { ruta: `${CLIENTE}/r1/vgh15a.mp4` }), rb = ghRef(1, { ruta: `${CLIENTE}/r1/vgh15b.mp4` }), rc = ghRef(2, { ruta: `${CLIENTE}/r2/vgh15c.mp4` });
+        SF.F.reg.push({ ruta: ra.ruta, cliente_id: CLIENTE, pub: 'r1', mes: MES, peso: ra.peso, subido: new Date(viejo).toISOString(), quitado: null, borrado: null });
+        T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: ra, at: viejo }, { key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: rb, at: Date.now() }]);
+        igual(T().aplicar(), 1, 'no puso la más nueva');
+        igual(M.video.pendientes().length, 0, 'la de antes sigue esperando');
+        await espera(300); igual(slot('r1').video.ruta, rb.ruta, 'la de antes se puso encima');
+        // un registro que no se ve (sin permiso, otra sesión) no es «borrado»: se pone
+        T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: rc, at: viejo }]);
+        T().aplicar(); await hasta(() => slot('r2').video && slot('r2').video.ruta === rc.ruta, 3000, 'un registro que no se ve tiró la referencia');
+        // firmar: tres dibujos, una petición; si falla, no otra en cada dibujo
+        const d = D.createElement('div'); d.innerHTML = `<button class="vd-play" data-ruta="${CLIENTE}/r1/vgh15d.mp4"></button>`;
+        const f0 = SF.F.firmas.length; M.video.pintar(d); M.video.pintar(d); M.video.pintar(d);
+        await espera(50); igual(SF.F.firmas.length - f0, 1, 'tres dibujos, las firmas');
+        const fs0 = SF.api.firmarSesion; SF.api.firmarSesion = async (b, r) => { SF.F.firmas.push(r); throw Object.assign(new Error('no'), { status: 500 }); };
+        try {
+          d.innerHTML = `<button class="vd-play" data-ruta="${CLIENTE}/r1/vgh15e.mp4"></button>`;
+          const f1 = SF.F.firmas.length; M.video.pintar(d); await espera(30); M.video.pintar(d); await espera(30);
+          igual(SF.F.firmas.length - f1, 1, 'tras fallar, otra firma en cada dibujo');
+        } finally { SF.api.firmarSesion = fs0; }
+        // el ▶ con el mes de su tablero (la ventana como Instagram de otro tablero)
+        const s0 = { ...slot('r1'), date: null, video: ghRef(1) };
+        ok(M.video.escena(s0, { month: M.board().month }) !== '', 'con el mes de su tablero, sin ▶');
+        igual(M.video.escena(s0, { month: '2020-01' }), '', 'con un tablero de un mes que ya no guarda vídeos, el ▶');
+      });
+    } finally { if (M._in.mira) await vvUsar(); }
+  });
+  // ---- /mesa-70 · lote 8 ----
 
 
   window.pasarBateria = pasar;

@@ -4,7 +4,7 @@
 // cifrada, D-262); nunca se escribe en consola ni en avisos. La Mesa entra además con contraseña y el código de su app (TOTP).
 (function () {
   'use strict';
-  var V = '1.5';
+  var V = '1.6';
 
   function SupaError(mensaje, status, codigo, detalle) { this.name = 'SupaError'; this.message = mensaje; this.status = status || 0; this.codigo = codigo || ''; this.statusCode = detalle && detalle.statusCode != null ? String(detalle.statusCode) : ''; this.error = detalle && typeof detalle.error === 'string' ? detalle.error : ''; }
   SupaError.prototype = Object.create(Error.prototype);
@@ -84,6 +84,8 @@
     var api = {
       version: V,
       usuario: function () { return ses ? { id: ses.user.id, email: ses.user.email } : null; },
+      // Un token que vale, renovado si le queda menos de un minuto (la Mesa sube un vídeo por partes y pide uno para cada parte, D-600).
+      token: function () { return token(); },
       alCambiar: function (f) { oyentes.push(f); return function () { oyentes = oyentes.filter(function (g) { return g !== f; }); }; },
       // Pide un código. No dice si el correo está dado de alta: un correo desconocido también «se envía» (D-241).
       pedirCodigo: function (correo) {
@@ -213,6 +215,17 @@
         if (!/^[a-z][a-z0-9-]{0,40}$/.test(String(nombre))) return Promise.reject(new SupaError('función desconocida', 0, 'forma'));
         var q = op.consulta ? '?' + new URLSearchParams(op.consulta).toString() : '';
         return conToken('/functions/v1/' + nombre + q, { metodo: 'POST', json: op.json, cuerpo: op.cuerpo, tipo: op.tipo, espera: op.espera || 120000 });
+      },
+      // Una URL firmada con la sesión, sin pasar por la función `firmar` (la Mesa de Kevin, para ver un vídeo, D-596 y D-601): da la
+      // dirección entera; vale `segundos` (una hora si no se dice).
+      firmarSesion: function (bucket, ruta, segundos) {
+        return conToken('/storage/v1/object/sign/' + bucket + '/' + ruta, { metodo: 'POST', json: { expiresIn: segundos || 3600 } })
+          .then(function (r) {
+            var u = r && (r.signedURL || r.signedUrl);
+            if (!u || typeof u !== 'string') throw new SupaError('el servidor no dio la dirección', 0, 'forma');
+            if (/^https:\/\//.test(u)) { if (u.indexOf(url + '/') !== 0) throw new SupaError('el servidor dio otra dirección', 0, 'forma'); return u; }
+            return url + '/storage/v1' + (u.charAt(0) === '/' ? '' : '/') + u;
+          });
       },
       // URL firmadas de varias rutas a la vez, por la función `firmar` del servidor: {ruta: url}. Solo salen las que usa algo
       // que esta persona puede ver, con caducidad fija (10 min las fotos, 60 s las facturas); las demás no salen.

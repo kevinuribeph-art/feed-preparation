@@ -85,7 +85,7 @@
         pista.rot = Math.abs(a1) < 0x8000 && Math.abs(b1) > 0x8000;   // girado 90° o 270° (un vídeo del móvil en vertical)
         pista.w = dv.getUint32(m + 36) / 65536; pista.h = dv.getUint32(m + 40) / 65536;
       }
-      else if (c.tipo === 'hdlr' && pista && p + 12 <= f) pista.tipo = cc(dv, p + 8);
+      else if (c.tipo === 'hdlr' && pista && !pista.tipo && p + 12 <= f && cc(dv, p + 4) !== 'dhlr') pista.tipo = cc(dv, p + 8);   // el de datos de QuickTime («alis»), no
       else if (c.tipo === 'stsd' && pista && p + 16 <= f) { if (dv.getUint32(p + 4) > 0) pista.fcc = cc(dv, p + 12); }
       else if (c.tipo === 'stco' || c.tipo === 'co64') {
         if (p + 8 > f) throw new Error('caja');
@@ -417,11 +417,9 @@
     if (!u && !v && !V.vale(V.mes(s))) return '';
     return `<div class="pacts vd-fila" data-vd-slot="${esc(s.id)}" data-vd-estado="${u ? u.estado : v ? 'video' : 'nada'}">${cuerpo(s, u, v, X.estadoDe(s) === 'publicado')}</div>`;
   }
-  // el ▶ en el sitio de la portada (8.3)
-  function escena(s) {
-    const v = V.de(s); if (!v) return '';
-    return `<button type="button" class="vd-play" data-vd="ver" data-slot="${esc(s.id)}" aria-label="Ver el vídeo${datos(v) ? ' (' + esc(datos(v)) + ')' : ''}">${PLAY}</button>`;
-  }
+  // el ▶ en el sitio de la portada (8.3): con la referencia ya a la vista (la del Mac, la del iPhone)
+  const boton = (id, v, nombre) => !v || !V.ref(v) ? '' : `<button type="button" class="vd-play" data-vd="ver" data-slot="${esc(id)}" data-ruta="${esc(v.ruta)}" data-nombre="${esc(nombre || '')}" aria-label="Ver el vídeo${datos(v) ? ' (' + esc(datos(v)) + ')' : ''}">${PLAY}</button>`;
+  const escena = s => (s ? boton(s.id, V.de(s), s.name) : '');
   // un reel sin portada con vídeo: su caja oscura con el ▶
   const caja = s => (V.de(s) ? `<div class="vd-caja">${escena(s)}</div>` : '');
   function pintarFila(id) {
@@ -450,47 +448,46 @@
   }
   function cerrarVer() {
     if (!viendo) return;
-    const { nodo, slot } = viendo; const r = V.abierto(slot);
+    const { nodo, boton: b0 } = viendo;
     soltarViendo();
-    if (nodo.isConnected && r) { const t = document.createElement('div'); t.innerHTML = escena(r.s); const b = t.firstElementChild; if (b) { nodo.replaceWith(b); b.focus({ preventScroll: true }); } else nodo.remove(); }
+    if (nodo.isConnected) { b0.removeAttribute('aria-busy'); nodo.replaceWith(b0); b0.focus({ preventScroll: true }); }
   }
   async function ver(btn) {
-    const id = btn.dataset.slot, r = V.abierto(id), v = r && V.de(r.s); if (!v || btn.getAttribute('aria-busy') === 'true') return;
+    const id = btn.dataset.slot, ruta = btn.dataset.ruta; if (!ruta || btn.getAttribute('aria-busy') === 'true') return;
     btn.setAttribute('aria-busy', 'true');
     let url;
-    try { url = await firmar(v.ruta); }
+    try { url = await firmar(ruta); }
     catch (e) { btn.removeAttribute('aria-busy'); toast('No se pudo abrir el vídeo: ' + mal(e).replace(/^./, c => c.toLowerCase())); return; }
-    const b = btn.isConnected ? btn : (raiz() || document).querySelector(`.vd-play[data-slot="${cssq(id)}"]`);
+    const b = btn.isConnected ? btn : document.querySelector(`.vd-play[data-slot="${cssq(id)}"][data-ruta="${cssq(ruta)}"]`);
     if (!b) return;
     soltarViendo();
     const nodo = document.createElement('div'); nodo.className = 'vd-ver';
     const el = document.createElement('video');
     el.className = 'vd-v'; el.controls = true; el.preload = 'metadata'; el.playsInline = true; el.setAttribute('playsinline', '');
-    const portada = b.closest('.stage') && b.closest('.stage').querySelector('img.big');
-    if (portada && portada.src) el.poster = portada.src;
-    el.setAttribute('aria-label', 'Vídeo de ' + (r.s.name || 'el reel'));
+    const caja0 = b.closest('.stage, .car'), portada = caja0 && caja0.querySelector('img.big, .lam img');
+    if (portada && portada.src && portada.complete && portada.naturalWidth) el.poster = portada.currentSrc || portada.src;
+    el.setAttribute('aria-label', 'Vídeo de ' + (b.dataset.nombre || 'el reel'));
     const x = document.createElement('button'); x.type = 'button'; x.className = 'vd-cerrar'; x.dataset.vd = 'cerrar'; x.setAttribute('aria-label', 'Volver a la portada'); x.title = 'Volver a la portada'; x.textContent = '×';
     nodo.append(el, x);
-    viendo = { slot: id, ruta: v.ruta, nodo, el, otra: 0 };
+    viendo = { slot: id, ruta, nodo, el, otra: 0, boton: b };
     el.addEventListener('error', () => {
       if (!viendo || viendo.el !== el) return;
       if (el.error && el.error.code === 3) { toast('Este navegador no puede reproducir este vídeo.'); return; }
       if (viendo.otra++ >= 1) { toast('El vídeo no se puede ver ahora: ¿ya no está en el servidor?'); return; }
       const t = el.currentTime || 0;
-      firmar(v.ruta, true).then(u2 => { if (!viendo || viendo.el !== el) return; el.src = u2; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); }, () => toast('El vídeo no se puede ver ahora.'));
+      firmar(ruta, true).then(u2 => { if (!viendo || viendo.el !== el) return; el.src = u2; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); }, () => toast('El vídeo no se puede ver ahora.'));
     });
     el.src = url;
     b.replaceWith(nodo);
     el.focus({ preventScroll: true });
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* lo empieza con sus controles */ });
   }
-  // tras dibujar la ventana (openDetail): el vídeo que se estaba viendo, en su sitio, sin pararse
-  function pintar(d, s) {
-    if (!viendo) return;
-    const v = s && V.de(s);
-    if (!v || viendo.slot !== s.id || v.ruta !== viendo.ruta) { soltarViendo(); return; }
-    const b = d.querySelector(`.vd-play[data-slot="${cssq(s.id)}"]`);
-    if (b) b.replaceWith(viendo.nodo); else soltarViendo();
+  // tras dibujar la ventana (openDetail en el Mac, dibujar en el iPhone): el vídeo que se estaba viendo, en su sitio, sin pararse
+  // (se vuelve a poner en la misma tarea en que se quitó: no llega a pararse); si su ▶ ya no está, se va
+  function pintar(d) {
+    if (!viendo || !d) return;
+    const b = d.querySelector(`.vd-play[data-slot="${cssq(viendo.slot)}"][data-ruta="${cssq(viendo.ruta)}"]`);
+    if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); } else soltarViendo();
   }
   const cerrado = () => soltarViendo();
 
@@ -508,7 +505,7 @@
 
   // ---------- gestos ----------
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('#mesa [data-vd]'); if (!b || b.disabled) return;
+    const b = e.target.closest && e.target.closest('#mesa [data-vd], #movil [data-vd]'); if (!b || b.disabled) return;
     const id = b.dataset.slot, que = b.dataset.vd;
     if (que === 'ver') { e.preventDefault(); ver(b); return; }
     if (que === 'cerrar') { e.preventDefault(); cerrarVer(); return; }
@@ -548,21 +545,21 @@
 #mesa .vd-fila .vd-aviso{color:var(--ink-2,var(--ink))}#mesa .vd-fila .vd-mal{color:var(--red)}
 #mesa .vd-fila .vd-barra{flex:1 0 100%;height:3px;margin-top:2px;border-radius:2px;background:var(--line2);overflow:hidden}
 #mesa .vd-fila .vd-barra i{display:block;height:100%;background:var(--acc);transition:width .3s ease-out}
-#mesa .vd-play{position:absolute;left:50%;top:50%;z-index:4;display:grid;place-items:center;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#16110E;box-shadow:0 2px 14px rgba(0,0,0,.28);cursor:pointer;transition:transform var(--d1,.15s) ease-out,opacity var(--d1,.15s) ease-out}
-#mesa .vd-play svg{width:24px;height:24px;margin-left:3px}#mesa .vd-play:hover{transform:scale(1.06)}#mesa .vd-play:active{transform:scale(.96)}
-#mesa .vd-play:focus-visible{outline:2px solid var(--focus);outline-offset:3px}#mesa .vd-play[aria-busy="true"]{opacity:.6;cursor:progress}
-#mesa .vd-ver{position:absolute;inset:0;z-index:5;background:#000}
-#mesa .vd-ver video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
-#mesa .vd-cerrar{position:absolute;top:8px;right:8px;z-index:1;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:400 20px/1 var(--font,system-ui);cursor:pointer}
-#mesa .vd-cerrar:focus-visible{outline:2px solid #fff;outline-offset:2px}
+:is(#mesa,#movil) .vd-play{position:absolute;left:50%;top:50%;z-index:4;display:grid;place-items:center;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#16110E;box-shadow:0 2px 14px rgba(0,0,0,.28);cursor:pointer;transition:transform var(--d1,.15s) ease-out,opacity var(--d1,.15s) ease-out}
+:is(#mesa,#movil) .vd-play svg{width:24px;height:24px;margin-left:3px}#mesa .vd-play:hover{transform:scale(1.06)}:is(#mesa,#movil) .vd-play:active{transform:scale(.96)}
+:is(#mesa,#movil) .vd-play:focus-visible{outline:2px solid var(--focus);outline-offset:3px}:is(#mesa,#movil) .vd-play[aria-busy="true"]{opacity:.6;cursor:progress}
+:is(#mesa,#movil) .vd-ver{position:absolute;inset:0;z-index:5;background:#000}
+:is(#mesa,#movil) .vd-ver video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+:is(#mesa,#movil) .vd-cerrar{position:absolute;top:8px;right:8px;z-index:1;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:400 20px/1 var(--font,system-ui);cursor:pointer}
+:is(#mesa,#movil) .vd-cerrar:focus-visible{outline:2px solid #fff;outline-offset:2px}#movil .vd-cerrar{width:44px;height:44px;top:6px;right:6px}#movil .vd-play{width:64px;height:64px;margin:-32px 0 0 -32px}
 #mesa .vd-caja{position:relative;width:min(100%,280px);aspect-ratio:9/16;margin:0 auto 8px;overflow:hidden;border-radius:var(--r-sm,6px);background:var(--stage)}
 #mesa.client .vd-fila{display:none}
-@media (prefers-reduced-motion:reduce){#mesa .vd-play,#mesa .vd-fila .vd-barra i{transition:none}#mesa .vd-play:hover,#mesa .vd-play:active{transform:none}}`;
+@media (prefers-reduced-motion:reduce){:is(#mesa,#movil) .vd-play,#mesa .vd-fila .vd-barra i{transition:none}:is(#mesa,#movil) .vd-play:hover,:is(#mesa,#movil) .vd-play:active{transform:none}}`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
 
   M.video = {
     version: VERSION, preparar, subir: (id, file) => subir(id, file), cancelar, quitar, firmar, repasar, aplicar,
-    fila, escena, caja, pintar, cerrado, soltar, alAbrir,
+    fila, escena, boton, caja, pintar, cerrado, soltar, alAbrir,
     estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido } : null; },
     pendientes: () => pendLeer(),
     _test: { T, SUBIDAS, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); soltarViendo(); } }

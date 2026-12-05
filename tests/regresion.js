@@ -21289,7 +21289,7 @@
     const tx = async u => (await W.fetch(u + '?mv17=' + Date.now(), { cache: 'no-store' })).text();
     const mv = await tx('movil.html'), ix = await tx('index.html');
     const scripts = [...mv.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]);
-    igual(scripts, ['tema.js', 'vigia.js', 'mesa.js', 'portal/supa.js', 'entrada.js', 'nube.js', 'personal.js', 'web.js', 'escritura.js', 'sesiones.js', 'campanas.js', 'movil.js'], 'los scripts de movil.html');   // tema.js: el modo elegido antes de pintar (D-271, punto 11); sesiones.js: la sesión entera (D-275); campanas.js: la campaña (D-394)
+    igual(scripts, ['tema.js', 'vigia.js', 'mesa.js', 'portal/supa.js', 'entrada.js', 'nube.js', 'personal.js', 'web.js', 'escritura.js', 'sesiones.js', 'campanas.js', 'video.js', 'movil.js'], 'los scripts de movil.html');   // tema.js: el modo elegido antes de pintar (D-271, punto 11); sesiones.js: la sesión entera (D-275); campanas.js: la campaña (D-394)
     ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(mv.replace(/<!--[\s\S]*?-->/g, '')) && !/\son[a-z]+\s*=/.test(mv.replace(/<!--[\s\S]*?-->/g, '')), 'movil.html con un script en línea o un manejador');
     ok(!/\basync\b/.test(scripts.join(' ')) && !/<script async/.test(mv), 'un script async en movil.html');
     const csp = t => (t.match(/Content-Security-Policy" content="([^"]*)"/) || [])[1];
@@ -40135,7 +40135,7 @@
   // ---- lote 8 · 8.2: preparar y subir (D-600) ----
   // un MP4 inventado: ftyp, mdat (n bytes con un dibujo) y moov (mvhd y una pista de vídeo: tkhd, hdlr, stsd y stco o co64),
   // con el índice al final o delante; `offs`, los desplazamientos (en el archivo) que nombra su stco
-  function mp4Hecho({ alFinal = true, co64 = false, fcc = 'avc1', rot = false, n = 4000, trozos = [0, 700, 2100], dur = 78400, ts = 1000, marca = 'isom' } = {}) {
+  function mp4Hecho({ alFinal = true, co64 = false, fcc = 'avc1', rot = false, n = 4000, trozos = [0, 700, 2100], dur = 78400, ts = 1000, marca = 'isom', qt = false } = {}) {
     const be = (v, w) => { const a = new Uint8Array(w); let x = BigInt(v); for (let i = w - 1; i >= 0; i--) { a[i] = Number(x & 255n); x >>= 8n; } return a; };
     const txt = s => new TextEncoder().encode(s), z = k => new Uint8Array(k);
     const cat = (...l) => { const o = new Uint8Array(l.reduce((s, x) => s + x.length, 0)); let k = 0; for (const x of l) { o.set(x, k); k += x.length; } return o; };
@@ -40146,8 +40146,8 @@
       caja('mvhd', z(4), z(8), be(ts, 4), be(dur, 4), be(0x10000, 4), be(0x100, 2), z(10), cat(...mat.map(v => be(v, 4))), z(24), be(2, 4)),
       caja('trak',
         caja('tkhd', be(3, 4), z(8), be(1, 4), z(4), be(dur, 4), z(8), z(8), cat(...mat.map(v => be(v, 4))), be(w * 65536, 4), be(h * 65536, 4)),
-        caja('mdia', caja('hdlr', z(4), z(4), txt('vide'), z(12), z(1)),
-          caja('minf', caja('stbl', caja('stsd', z(4), be(1, 4), caja(fcc, z(8))),
+        caja('mdia', caja('hdlr', z(4), qt ? txt('mhlr') : z(4), txt('vide'), z(12), z(1)),
+          caja('minf', ...(qt ? [caja('hdlr', z(4), txt('dhlr'), txt('alis'), z(12), z(1))] : []), caja('stbl', caja('stsd', z(4), be(1, 4), caja(fcc, z(8))),
             caja(co64 ? 'co64' : 'stco', z(4), be(offs.length, 4), ...offs.map(o => be(o, co64 ? 8 : 4))))))));
     const ftyp = caja('ftyp', txt(marca), be(512, 4), txt('isommp42'));
     const datos = new Uint8Array(n).map((_, i) => (i * 7 + 13) % 251);
@@ -40206,7 +40206,7 @@
   }
   const vdFila = () => q('.detail .vd-fila');
 
-  prueba('GH3', 'Preparar un vídeo (D-600): con el índice al final, lo pone delante y corrige stco y co64 (cada trozo sigue nombrando los mismos bytes); duración, ancho y alto del índice (girado, también); HEVC; uno que ya va delante o que no se entiende, tal cual', async () => {
+  prueba('GH3', 'Preparar un vídeo (D-600): con el índice al final, lo pone delante y corrige stco y co64 (cada trozo sigue nombrando los mismos bytes); duración, ancho y alto del índice (girado, también); HEVC, también en un .mov de QuickTime; uno que ya va delante o que no se entiende, tal cual', async () => {
     await hasta(() => M.video, 8000, 'video.js');
     const P = M.video.preparar;
     for (const co64 of [false, true]) {
@@ -40222,6 +40222,8 @@
     const g = await P(mp4Archivo({ rot: true, fcc: 'hvc1', dur: 125, ts: 25 }, 'g.mov', ''));
     igual([g.ancho, g.alto, g.hevc, g.duracion, g.tipo], [1080, 1920, true, 5, 'video/quicktime'], 'girado, HEVC y un .mov sin tipo');
     igual((await P(mp4Archivo({ marca: 'qt  ' }, 'c.mp4'))).tipo, 'video/quicktime', 'la marca «qt» de un MOV');
+    const qt = await P(mp4Archivo({ qt: true, marca: 'qt  ', fcc: 'hvc1' }, 'q.mov', 'video/quicktime'));   // QuickTime: un manejador de datos («alis») tras el de la pista
+    igual([qt.ancho, qt.alto, qt.hevc, qt.movido, qt.tipo], [1080, 1920, true, true, 'video/quicktime'], 'un .mov de QuickTime (su manejador de datos)');
     const raro = new W.File([new Uint8Array(5000).fill(7)], 'r.mp4', { type: 'video/mp4' }), rr = await P(raro);
     ok(rr.blob === raro && !rr.entendido && rr.duracion === null && rr.peso === 5000, 'uno que no se entiende no va tal cual');
     const corto = mp4Hecho(), roto = new W.File([corto.bytes.slice(0, corto.bytes.length - 10)], 'x.mp4', { type: 'video/mp4' });
@@ -40376,6 +40378,116 @@
     await preparar();
     await hasta(() => qa('.toasts .toast').some(t => /Se cortó la subida del vídeo de «Reel 1\.1» al recargar/.test(t.textContent)), 6000, 'el aviso al volver');
     igual(W.sessionStorage.getItem('mesa-video-sube'), null, 'lo sigue apuntando');
+  });
+
+
+  // ---- lote 8 · 8.3 a 8.5: verlo, enviarlo y «Avisos» (D-601 a D-603) ----
+  prueba('GH9', 'El vídeo va a su web con la publicación (D-602): en todas las filas (null si no hay); entra en la versión que se aprueba como una foto, sin cambiar la de las que no lo tienen; caducar no cambia la versión ni marca; cambiarlo marca «vídeo» (un envío de antes, no)', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]);
+    await hasta(() => M.web && M.web._test && M.web._test.fila, 8000, 'web.js');
+    const F = (id, B = M.board()) => M.web._test.fila(B.slots.find(s => s.id === id), B, 0);
+    // the print of before (4.99): its fields, without the video
+    const X = M._in, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    const antes = async id => { const B = M.board(), s = B.slots.find(x => x.id === id), dia = X.localDay(s.date), sin = !!(dia && X.dOnly(s.date)), fecha = !dia ? null : sin ? X.madridISO(dia, '00:00') : new Date(X.ts(s.date)).toISOString();
+      return hex(await W.crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([X.TIPO_WEB[s.type] || 'foto', X.shortLabel(s.name, s.type) || s.type, fecha, sin, X.capFinal(s) || '', X.publishList(s), X.cropSig(s, B)])))); };
+    const r0 = await F('r1'), f0 = await F('r2');
+    igual([r0.version, f0.version], [await antes('r1'), await antes('r2')], 'la versión de una publicación sin vídeo cambió');
+    igual([r0.fila.video, f0.fila.video], [null, null], 'sin vídeo, «video» no va vacío');
+    ok('video' in r0.fila && 'video' in f0.fila, 'una fila sin «video» (PostgREST pide las mismas claves)');
+    ok(X.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+    const r1 = await F('r1');
+    igual(r1.fila.video, X.video.fila(ghRef(1)), 'su vídeo en la fila');
+    ok(r1.version !== r0.version, 'el vídeo no entra en la versión');
+    // its month no longer kept: not sent, the same version
+    relojEn('2027-01-01T00:30:00+01:00');
+    try { const r2 = await F('r1'); igual([r2.fila.video, r2.version], [null, r1.version], 'al caducar'); } finally { relojVuelve(); }
+    // what went to its web, field by field: «vídeo» when it changes; a record from before the 5.00 says nothing
+    const B = M.board(), s1 = B.slots.find(s => s.id === 'r1'), rec = { cliente: CLIENTE, slot: 'r1', ...X.webFirma(s1, B), estado: 'por_aprobar', orden: 0, visible: true, at: new Date().toISOString() };
+    igual(rec.video, ghRef(1).ruta, 'la firma de lo enviado');
+    await X.envPoner([rec]); await hasta(() => X.envDe(slot('r1'), M.board()), 3000, 'lo enviado');
+    igual(X.cambiosWeb(slot('r1'), M.board()), [], 'sin cambios');
+    ok(X.video.poner('r1', ghRef(1, { ruta: `${CLIENTE}/r1/vgh9b.mp4` })), 'cambiar'); await M.flush();
+    igual(X.cambiosWeb(slot('r1'), M.board()), ['vídeo'], 'cambiarlo no marca «vídeo»');
+    const viejo = { ...rec }; delete viejo.video; await X.envPoner([viejo]);
+    await hasta(() => X.envDe(slot('r1'), M.board()) && !('video' in X.envDe(slot('r1'), M.board())), 3000, 'el registro de antes');
+    igual(X.cambiosWeb(slot('r1'), M.board()), [], 'un envío de antes marca «vídeo»');
+    ok(X.envRecValido({ ...rec, video: null }) && !X.envRecValido({ ...rec, video: 7 }), 'el registro con su vídeo');
+    // approved, then its video changes: «cambió tras aprobarla» (D-602, «Sí, como una foto»); a Foto approved before keeps its approval
+    await porAprobar(['r1', 'r2'], 'gh9');
+    M.setEstado('r2', 'aprobado'); M.setEstado('r1', 'aprobado'); await M.flush();
+    igual([M._in.estadoDe(slot('r1')), M._in.estadoDe(slot('r2'))], ['aprobado', 'aprobado'], 'aprobadas');
+    ok(X.video.poner('r1', ghRef(1, { ruta: `${CLIENTE}/r1/vgh9c.mp4` })), 'otro vídeo'); await M.flush();
+    igual([M._in.estadoDe(slot('r1')), M._in.estadoDe(slot('r2'))], ['aprobar', 'aprobado'], 'cambiar el vídeo de una aprobada');
+    M._in.openDetail('r1', 0); await hasta(() => /cambió tras aprobarla/.test((q('.detail') || {}).textContent || ''), 3000, '«cambió tras aprobarla»');
+  });
+
+  prueba('GH10', 'Ver el vídeo en el Mac (D-601): el ▶ en el sitio de la portada; firmado con la sesión, con sus controles, «preload=metadata», la portada de fondo y sin reproducirse solo; redibujar la ventana no lo para; si su dirección falla, se firma otra vez (una); «Volver a la portada»; en «Vista cliente» se ve sin la fila; pasado su mes, no sale', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-gh10.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async SF => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      M._in.openDetail('r1', 0);
+      const b = await hasta(() => q('.detail .stage .vd-play[data-vd="ver"]'), 3000, 'el ▶');
+      ok(/Ver el vídeo \(1:18 · 1,2 MB\)/.test(b.getAttribute('aria-label')), 'su nombre: ' + b.getAttribute('aria-label'));
+      await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+      b.click();
+      const v = await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+      ok(v.getAttribute('src').startsWith('https://prueba.supabase.co/storage/v1/object/sign/videos/' + ghRef(1).ruta), 'su dirección: ' + v.getAttribute('src'));
+      ok(v.controls && v.preload === 'metadata' && !v.autoplay && v.hasAttribute('playsinline') && /^blob:/.test(v.poster), 'cómo se ve: ' + json({ c: v.controls, p: v.preload, a: v.autoplay, poster: v.poster.slice(0, 10) }));
+      igual(SF.F.firmas[0], ghRef(1).ruta, 'firmó otra cosa');
+      M._in.refreshDetail(); await espera(30);
+      ok(q('.detail video.vd-v') === v && !q('.detail .stage .vd-play'), 'redibujar la ventana lo quitó');
+      // its address fails (here, a host that doesn't exist): signed again, once, and then it says so
+      await hasta(() => SF.F.firmas.length === 2, 15000, 'que firme otra vez');
+      await hasta(() => qa('.toasts .toast').some(t => /El vídeo no se puede ver ahora/.test(t.textContent)), 15000, 'que diga que no se ve');
+      igual(SF.F.firmas.length, 2, 'firmó más de dos veces');
+      q('.detail .vd-cerrar').click();
+      await hasta(() => q('.detail .stage .vd-play') && !q('.detail video.vd-v'), 3000, '«Volver a la portada»');
+      // «Vista cliente»: the ▶, not the row
+      q('.clientToggle').click(); await espera(60); M._in.openDetail('r1', 0);
+      try {
+        ok(q('.detail .stage .vd-play'), 'en «Vista cliente», sin el ▶');
+        const fl = q('.detail .vd-fila'); ok(!fl || W.getComputedStyle(fl).display === 'none', 'en «Vista cliente», con la fila');
+      } finally { q('.clientToggle').click(); await espera(60); }
+      relojEn('2027-01-01T00:30:00+01:00');
+      try { M._in.openDetail('r1', 0); await espera(30); ok(!q('.detail .vd-play') && !q('.detail .vd-fila'), 'pasado su mes, el ▶ o la fila'); } finally { relojVuelve(); }
+    });
+  });
+
+  prueba('GH11', 'Ver el vídeo en el iPhone (D-601): en la página de la publicación, el ▶ en la portada; al tocarlo, el vídeo con sus controles, firmado con la sesión; «Volver a la portada» de 44 px', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-gh11.jpg', 1080, 1920)]);
+    ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+    const key = M.status().key;
+    await enMovilPagina(async () => {
+      await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+      await conServidorFalso({}, async SF => {
+        await irMovil(`#pub/${key}/r1`, '#movil .car .vd-play');
+        const b = q('#movil .car .vd-play');
+        ok(/^Ver el vídeo \(1:18/.test(b.getAttribute('aria-label')), 'su nombre');
+        b.click();
+        const v = await hasta(() => q('#movil .car .vd-ver video.vd-v'), 3000, 'el vídeo');
+        ok(v.controls && v.preload === 'metadata' && v.getAttribute('src').includes(ghRef(1).ruta), 'el vídeo');
+        const ce = q('#movil .vd-cerrar').getBoundingClientRect(); ok(ce.width >= 44 && ce.height >= 44, '«Volver a la portada» de menos de 44 px');
+        q('#movil .vd-cerrar').click();
+        await hasta(() => q('#movil .car .vd-play') && !q('#movil video.vd-v'), 3000, '«Volver a la portada»');
+      });
+    });
+  });
+
+  prueba('GH12', '«Avisos» dice cuando el servidor no pudo borrar los vídeos viejos (D-603): cuenta como aviso, con el paso, lo que queda y cuándo se intenta otra vez; lo que sí borró no avisa', async () => {
+    await tablero([pub(1)]);
+    const A = M._in.nubeAlmacen, es = W.NubeNucleo.esAviso, hora = new Date(M._in.ahora()).toISOString();
+    const filas = [{ id: 9301, hora, tipo: 'videos_fallo', detalle: { paso: 'almacen', pendientes: 12 } }, { id: 9302, hora, tipo: 'videos_fallo', detalle: { paso: 'lista' } }];
+    ok(filas.every(es), 'el núcleo no lo cuenta como aviso');
+    ok(!es({ tipo: 'videos_borrados', detalle: { mes: '2026-10' } }), 'lo borrado cuenta como aviso');
+    try {
+      await A.ponerAvisos(filas); await M.nube._releerAvisos();
+      M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
+      const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
+      ok(t.includes('No se borraron los vídeos viejos de los reels') && t.includes('el almacén no los borró · 12 sin borrar · se intenta otra vez mañana a las 04:00'), 'el almacén: ' + t.slice(0, 300));
+      ok(t.includes('no pude leer qué borrar · se intenta otra vez mañana a las 04:00'), 'la lista');
+    } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }
   });
 
   // ---- /mesa-70 · lote 8 ----

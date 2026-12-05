@@ -4,7 +4,7 @@
 // hace: aprobar, pedir cambios con motivo y comentar.
 (function portal() {
   'use strict';
-  const V = '1.19';   // 1.19: in «Tus pagos» a pago's amount goes with the last word of its name: a long concept never starts a line with «· 423,50 €» (D-526). 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
+  const V = '1.21';   // 1.21: a reel's video in its post's window, its ▶ in the cover's place, with its controls and the cover behind it; read with `leerCon` (a server without the column paints as before) and signed again if its address expires (D-601). 1.20 went in the ?v= only. 1.19: in «Tus pagos» a pago's amount goes with the last word of its name: a long concept never starts a line with «· 423,50 €» (D-526). 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
   const app = document.getElementById('app');
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* */ }   // el feed se coloca solo en su mes: al recargar, el navegador no lo mueve a donde estaba
   const CFG = window.PORTAL_CONFIG || {};
@@ -105,7 +105,7 @@
   async function cargarDatos(cli, antes) {
     const c = encodeURIComponent(cli), prev = antes || {}, esp = (st.clientes.find(x => x.id === cli) || {}).servicio === 'sesiones';   // un esporádico (D-378)
     const pide = [
-      S.leer(`publicaciones?select=${C_PUB}&cliente_id=eq.${c}&order=mes.desc,orden.asc`),
+      leerCon('publicaciones', C_PUB, 'video', `&cliente_id=eq.${c}&order=mes.desc,orden.asc`),   // `video`: a reel's video (D-601)
       S.leer(`aprobaciones?select=${C_APR}&cliente_id=eq.${c}&order=hora.asc`),
       S.leer(`comentarios?select=${C_COM}&cliente_id=eq.${c}&order=hora.asc`),
       leerSes(esp ? 'clase,contenido,fotos' : 'clase', `&cliente_id=eq.${c}`),
@@ -129,7 +129,7 @@
     const ahora = Date.now(), faltan = [...new Set(rutas.filter(r => r && !((st.urls.get(r) || {}).hasta > ahora)))];
     for (let i = 0; i < faltan.length; i += 100) {
       const m = await S.firmar(bucket, faltan.slice(i, i + 100));
-      for (const [r, u] of Object.entries(m)) st.urls.set(r, { url: u, hasta: ahora + (bucket === 'fotos' ? 9 : 0.75) * 60000 });
+      for (const [r, u] of Object.entries(m)) st.urls.set(r, { url: u, hasta: ahora + (bucket === 'fotos' ? 9 : bucket === 'videos' ? 50 : 0.75) * 60000 });   // a video's: one hour (D-596)
     }
     return Object.fromEntries(rutas.map(r => [r, (st.urls.get(r) || {}).url]));
   }
@@ -1015,7 +1015,39 @@
       const tog = document.querySelector('.hoja .escr .tog'); if (tog) { tog.lastChild.textContent = 'Sobre la diapositiva ' + i; if (st.abierta.tog == null) tog.setAttribute('aria-pressed', String(i > 1)); }
     }, { passive: true });
     lista.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); ir(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); ir(-1); } });
-    return h('div', { class: 'ig' }, h('div', { class: 'car' }, lista, n, ant, sig), dots);
+    // a reel's video (D-601): its ▶ in the cover's place; it opens the video there, with its controls and the cover behind it
+    const vid = p.video && typeof p.video.ruta === 'string' && /reel/.test(p.tipo || '') ? p.video : null, dur = vid ? durTxt(vid.duracion) : '';
+    const play = vid ? h('button', { type: 'button', class: 'vd-play', 'aria-label': 'Ver el vídeo' + (dur ? ` (${dur})` : '') }, ico('play')) : null;
+    if (play) play.addEventListener('click', () => verVideo(play, vid));
+    return h('div', { class: 'ig' }, h('div', { class: 'car' }, lista, n, ant, sig, play), dots);
+  }
+  function durTxt(d) {
+    if (typeof d !== 'number' || !isFinite(d) || d <= 0) return '';
+    const s = Math.round(d), p2 = x => String(x).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}` : `${Math.floor(s / 60)}:${p2(s % 60)}`;
+  }
+  async function verVideo(btn, v) {
+    if (btn.getAttribute('aria-busy') === 'true') return;
+    btn.setAttribute('aria-busy', 'true');
+    let u = null; try { u = (await urls([v.ruta], 'videos'))[v.ruta]; } catch (e) { u = null; }
+    btn.removeAttribute('aria-busy');
+    if (!u) { toast('No se pudo abrir el vídeo: inténtalo en un momento.'); return; }
+    if (!btn.isConnected) return;
+    const car = btn.closest('.car'), img = car && car.querySelector('img[data-grande]');
+    const el = h('video', { class: 'vd-v', controls: true, playsinline: true, preload: 'metadata', 'aria-label': 'Vídeo de la publicación' });
+    if (img && img.complete && img.naturalWidth) el.poster = img.currentSrc || img.src;
+    const x = h('button', { type: 'button', class: 'vd-cerrar', 'aria-label': 'Volver a la portada', title: 'Volver a la portada', text: '×' });
+    const caja = h('div', { class: 'vd-ver' }, el, x);
+    let otra = 0;
+    el.addEventListener('error', async () => {
+      if (el.error && el.error.code === 3) { toast('Este navegador no puede reproducir este vídeo.'); return; }
+      if (otra++) { toast('El vídeo no se puede ver ahora.'); return; }
+      st.urls.delete(v.ruta); const t = el.currentTime || 0;   // its address expired: signed again, once
+      try { const m = await urls([v.ruta], 'videos'); if (m[v.ruta] && el.isConnected) { el.src = m[v.ruta]; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); } } catch (e) { toast('El vídeo no se puede ver ahora.'); }
+    });
+    x.addEventListener('click', () => { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* */ } if (caja.isConnected) { caja.replaceWith(btn); btn.focus(); } });
+    el.src = u; btn.replaceWith(caja); el.focus();
+    const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* its controls start it */ });
   }
   async function mostrarImagenes(p) {
     const imgs = [...document.querySelectorAll('.hoja img[data-grande]')]; if (!imgs.length) return;

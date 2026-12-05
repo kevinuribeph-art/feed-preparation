@@ -38945,6 +38945,41 @@
       igual(gcK(CB().pagosMes(CLIENTE, '2026-11', '2026-11-12')), [['sin factura', 'sinemitir']], 'sin facturas, noviembre');
     } finally { await gcFin(); }
   });
+  // De la revisión del lote 3, lo que eligió Kevin (D-611): el importe de una factura de varios meses, en gris en los meses que no son
+  // el suyo; y la línea de cobro de la página personal (y del iPhone) con el orden de la pastilla
+  prueba('GC10', 'Una factura de varios meses en el globo (D-611): en los meses que no son el suyo, su importe en gris (el de toda la factura, ya dicho en su mes); en el suyo y en la de un mes, como siempre', async () => {
+    await gcBase({ acu: null, porque: null, cobros: [gcF('2026-07', '2026-07-03', { hasta: '2026-12', importe: 3000 }), gcF('2026-11')] });
+    try {
+      const fl = m => (M.cobrosUI.delMes(CLIENTE, m).filas || []).map(f => [f.imp, !!f.otro]);
+      igual(fl('2026-07'), [['3000 €', false]], 'julio, su mes');
+      igual(fl('2026-11'), [['500 €', false], ['3000 €', true]], 'noviembre: la de un mes y la de seis');
+      await hasta(() => gcPill(), 3000, 'la pastilla');
+      q('.bar .ifb .ifb-pago').click(); const g = await hasta(() => gcG(), 2000, 'el globo');
+      const gris = W.getComputedStyle(g.querySelector('.ifg-pg .ifg-m')).color, tinta = W.getComputedStyle(g.querySelector('.ifg-pg .ifg-e:not(.ifg-hoy)')).color;
+      ok(gris !== tinta, 'el gris y la tinta son el mismo color: ' + gris);
+      const imps = [...g.querySelectorAll('.ifg-pg .ifg-i')].filter(x => x.textContent).map(x => [x.textContent, x.classList.contains('ifg-otro'), W.getComputedStyle(x).color === gris]);
+      igual(imps, [['3000 €', true, true], ['3000 €', true, true], ['500 €', false, false], ['3000 €', true, true]], 'los importes de septiembre, octubre y noviembre');
+      tecla('Escape'); await espera(260);
+    } finally { await gcFin(); }
+  });
+  prueba('GC11', 'La línea de cobro con el orden de la pastilla (D-611): un tramo sin factura cuyo día pasó va antes que un cobro pendiente, en la página personal como en la barra del mes; retrasada, lo primero', async () => {
+    await gcBase({ porque: null, cobros: [gcF('2026-09', '2026-09-03'), gcF('2026-10', '2026-10-05'),
+      { cliente: CLIENTE, periodo: '', concepto: 'Sesión GC11', importe: 180, factura: 'GC11-P', emitida: '2026-11-05', vence: '2026-11-20' }] });
+    try {
+      await hasta(() => gcPill(), 3000, 'la pastilla');
+      igual(gcPill(), 'Sin emitir · con retraso', 'la pastilla de noviembre');
+      const L = CB().linea(CLIENTE); ok(L && L.k === 'sin' && /con retraso/.test(L.txt), 'la línea no dice lo de la pastilla: ' + json(L));
+      await paginaAbierta();
+      const b = await hasta(() => q(`.pp-cob[data-c="${CLIENTE}"]`), 3000, 'la línea en la página personal');
+      ok(b.classList.contains('sin') && /sin emitir/i.test(b.textContent) && /con retraso/.test(b.textContent), 'la página personal: ' + b.className + ' · ' + b.textContent);
+      paginaCerrada();
+      // una retrasada sigue antes que todo; sin el tramo atrasado, el cobro pendiente
+      const r1 = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '', concepto: 'Vieja GC11', importe: 90, factura: 'GC11-V', emitida: '2026-10-01', vence: '2026-10-16' }]); ok(r1 && r1.ok, json(r1));
+      igual(CB().linea(CLIENTE).k, 'tarde', 'una retrasada');
+      const r2 = await M.cobros.cargar([gcCobrada('GC11-V', '2026-11-10'), gcF('2026-11')]); ok(r2 && r2.ok, json(r2));
+      const L2 = CB().linea(CLIENTE); ok(L2 && L2.k === 'pend' && /16 nov/.test(L2.txt), 'con la de noviembre, la pendiente que vence antes: ' + json(L2));
+    } finally { await gcFin(); }
+  });
   // ---- /mesa-70 · lote 3 ----
 
   // ---- mesa-70 · lote 4 ----

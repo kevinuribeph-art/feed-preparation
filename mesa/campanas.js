@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.6';   // 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.7';   // 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
@@ -555,7 +555,12 @@
   function menu(e) {
     const c = camp(); if (!c || !P().page || !P().page.contains(e.target)) return false;
     if (esVc(c.id)) { e.preventDefault(); return true; }   // its «Vista cliente»: no menu (D-228)
-    const t = e.target.closest('[data-pp="cmp-ap"], .cmp-tn, [data-acc], [data-pp="cmp-grupo"], [data-pp="cmp-cita"]'); if (!t) return false;
+    const t = e.target.closest('[data-pp="cmp-ap"], .cmp-tn, [data-acc], [data-pp="cmp-grupo"], [data-pp="cmp-cita"]');
+    if (!t) {   // a day of its calendar: what its window makes (D-585)
+      const d = e.target.closest('.cmp-dd[data-day]');
+      if (d && M.diaVentana && M.diaVentana.menu && M.diaVentana.menu(e.clientX, e.clientY, diaCrear(c), d.dataset.day, `[data-ap="calendario"] .cmp-dd[data-day="${CSS.escape(d.dataset.day)}"]`)) { e.preventDefault(); e.stopPropagation(); return true; }
+      return false;
+    }
     e.preventDefault(); const p = P();
     if (t.matches('[data-pp="cmp-ap"], .cmp-tn')) {
       const q = t.dataset.k, nom = (c.nombres && c.nombres[q]) || SERIE[q];
@@ -573,6 +578,8 @@
     return false;
   }
 
+  // what a day of its calendar makes (D-584, D-585): for its client and of it; a task made there is not drawn in it (it says where it went)
+  const diaCrear = c => ({ cliente: c.cliente, donde: 'campana', campana: c.id, ve: false });
   // ---------- «+ Nuevo» and «⋯» ----------
   const mi = (ic, t) => `<span class="pp-mi">${IC[ic]}${t}</span>`;
   function menuNuevo(a, c) {
@@ -635,11 +642,11 @@
 
   // ---------- its dialogs: a deliverable, a hito, a group, a creator, the ad, a payment ----------
   // a date: «Desde <its key day>» (D±n, it moves with it) or «Fija»
-  function fechaHTML(c, x, pre) {
-    const rel = x ? Number.isInteger(x.d) : true, a = (c.hitos || []).find(h => h.ancla), an = a ? a.nombre.toLowerCase() : 'su día clave';
+  function fechaHTML(c, x, pre, fija) {   // fija: a new one with that day fixed (a day of its calendar, D-584)
+    const rel = x ? Number.isInteger(x.d) : !fija, a = (c.hitos || []).find(h => h.ancla), an = a ? a.nombre.toLowerCase() : 'su día clave';
     return `<label>Fecha</label><div class="cmp-seg2" role="radiogroup" aria-label="Cómo va su fecha"><label><input type="radio" name="${pre}-modo" value="d"${rel ? ' checked' : ''}><span>Desde la ${esc(an)}</span></label><label><input type="radio" name="${pre}-modo" value="f"${rel ? '' : ' checked'}><span>Fija</span></label></div>`
       + `<div class="cmp-dn" data-modo="d"${rel ? '' : ' hidden'}><input id="${pre}-d" type="text" maxlength="6" value="${esc(x && Number.isInteger(x.d) ? dn(x.d) : 'D')}" aria-label="Días desde la ${esc(an)}" class="cmp-dd2"><span class="cmp-ayuda" data-pp-ayuda></span></div>`
-      + `<div class="cmp-dn" data-modo="f"${rel ? ' hidden' : ''}><input id="${pre}-f" type="date" value="${esc(x && x.fecha ? x.fecha : (x && fechaDe(c, x)) || (c.ancla && c.ancla.fecha) || '')}" aria-label="Fecha fija"></div>`
+      + `<div class="cmp-dn" data-modo="f"${rel ? ' hidden' : ''}><input id="${pre}-f" type="date" value="${esc(x && x.fecha ? x.fecha : (x && fechaDe(c, x)) || fija || (c.ancla && c.ancla.fecha) || '')}" aria-label="Fecha fija"></div>`
       + (M.avisosUI && x && x.id && c && c.id && x.estado !== 'hecho' && x.estado !== 'no' ? M.avisosUI.fila(`cmp|${c.id}|${x.id}`, 'cmp', fechaDe(c, x) || '') : '');   // D-475: its aviso
   }
   const leerD = s => { const m = String(s || '').trim().replace(/[−–]/g, '-').match(/^D?\s*([+-]?\s*\d{1,3})?$/i); if (!m) return null; const n = m[1] ? parseInt(m[1].replace(/\s+/g, ''), 10) : 0; return Number.isInteger(n) && Math.abs(n) <= 999 ? n : null; };
@@ -663,8 +670,9 @@
     return f;
   }
   const val = (f, s) => { const e = f.querySelector(s); return e ? String(e.value || '').trim() : ''; };
-  function dlgEntregable(cid, eid) {
+  function dlgEntregable(cid, eid, fija) {   // fija: a new one, from a day of its calendar, with that day fixed (D-584, D-585)
     const c = K().get(cid); if (!c) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fija || '')) fija = '';
     const x = eid ? (c.entregables || []).find(e => e.id === eid) : null; if (eid && !x) return;
     const tipos = ['Foto', 'Carrusel', 'Reel', 'Historias', 'Fotos', 'Vídeo', 'Anuncio', 'Otro'];
     const gs = c.grupos || [], gOpt = `<option value="">${gs.length ? 'El de su fecha' : 'Sin grupo'}</option>${gs.map(g => `<option value="${esc(g.id)}"${x && x.grupo === g.id ? ' selected' : ''}>${esc(g.nombre)}</option>`).join('')}<option value="_nuevo">Nuevo grupo…</option>`;
@@ -673,7 +681,7 @@
     const cuerpo = `<label for="ce-n">Nombre</label><input id="ce-n" type="text" maxlength="120" value="${esc(x ? x.nombre : '')}" placeholder="Ej.: Anuncio de preventa" required>`
       + `<div class="cmp-fila"><div><label for="ce-t">Tipo</label><select id="ce-t">${tipos.map(t => `<option${(x ? x.tipo : 'Fotos') === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div><div><label for="ce-g">Grupo</label><select id="ce-g">${gOpt}</select></div></div>`
       + `<div class="cmp-fila" data-ng hidden><div><label for="ce-gn">Nombre del grupo</label><input id="ce-gn" type="text" maxlength="60" placeholder="Ej.: Preventa"></div><div><label for="ce-gh">Llega hasta</label><select id="ce-gh">${hitosOpt}</select></div></div>`
-      + fechaHTML(c, x, 'ce') + (x ? `<label for="ce-e">Estado</label><select id="ce-e">${est}</select>` : '')
+      + fechaHTML(c, x, 'ce', x ? '' : fija) + (x ? `<label for="ce-e">Estado</label><select id="ce-e">${est}</select>` : '')
       + `<label for="ce-x">Lo que verá el cliente <span>(para aprobarlo)</span></label><textarea id="ce-x" maxlength="2200" rows="2" placeholder="Texto (opcional)">${esc(x ? x.texto : '')}</textarea>`
       + `<input id="ce-l" type="text" inputmode="url" maxlength="1000" placeholder="Enlace al vídeo (opcional, https://…)" value="${esc(x ? x.enlace : '')}">`;
     const f = dialogo('cmp-ent', x ? 'Entregable' : 'Nuevo entregable', cuerpo, x ? 'Guardar' : 'Añadir', async f => {
@@ -1101,6 +1109,7 @@
   const barraMin = () => { if ((pastillaHTML() || '') !== ((NODO && NODO._h) || '')) barra(); };   // each minute, only when its pill says something else (its focus stays, CE-31)
   M.campanasUI = {
     version: VERSION, lineasHTML, bloqueHTML, enBloque, nueva, abrir, abrirVc, falta, barra, barraNodo, pastillaHTML,
+    nuevoEntregable: (cid, dia) => dlgEntregable(cid, null, dia),   // from a day of its calendar, with that day fixed (D-584, D-585)
     movil: { lineas: lineasM, vista: vistaM, editar: editarM, cuandoTxt: cuandoTxtM },   // its face in the iPhone (D-394); what its sheets edit (D-423)
     _v: V, _vz: VZ, _test: { vista, eliminar, cambiar, encajar, tableroDe, barraMin },
     _off: () => { OFF.splice(0).forEach(f => f()); const p = P(); if (p && p.EXT) delete p.EXT.camp; if (V.ro) V.ro.disconnect(); }
@@ -1133,13 +1142,13 @@
     on(document, 'scroll', () => { if (VZ.el) vzColocar(); }, true);
     on(window, 'resize', () => { if (VZ.el) vzColocar(); });
     if (I().vc && I().vc.poner) I().vc.poner('pestana', { id: 'campana', orden: 30, titulo: ctx => { const c = delMes(ctx); return c ? c.nombre : ''; }, html: () => '', abrir: ctx => { const c = delMes(ctx); if (c) abrirVc(c.id); } });
-    // a click on the empty part of a day of its calendar: all of that day in its window (D-390)
+    // a click on the empty part of a day of its calendar: all of that day in its window (D-390), and what can be made there (D-584)
     on(document, 'click', e => {
       const pp = P(); if (!pp || !pp.st.on || !pp.st.camp || !pp.page || !pp.page.contains(e.target)) return;
       const d = e.target.closest('.cmp-dd[data-day]'); if (!d || e.target.closest('[data-pp], button, a, input')) return;
       const c = camp(); if (!c || !M.diaVentana) return;
-      const vc = esVc(c.id), l = delDia(vista(c, pp.D, vc)).get(d.dataset.day); if (!l || !l.length) return;
-      M.diaVentana.abrir({ dia: d.dataset.day, ancla: d, items: () => (delDia(vista(camp() || c, pp.D, vc)).get(d.dataset.day) || []).map(x => ({ html: x.html, hora: x.hora, titulo: x.titulo, abrir: x.abrir })) });
+      const vc = esVc(c.id), l = delDia(vista(c, pp.D, vc)).get(d.dataset.day); if (vc && !(l && l.length)) return;   // its «Vista cliente»: only to look (D-393)
+      M.diaVentana.abrir({ dia: d.dataset.day, ancla: d, crear: vc ? null : diaCrear(c), items: () => (delDia(vista(camp() || c, pp.D, vc)).get(d.dataset.day) || []).map(x => ({ html: x.html, hora: x.hora, titulo: x.titulo, abrir: x.abrir })) });
     });
     const t = setInterval(barraMin, 60000); OFF.push(() => clearInterval(t));
     I().estilo('mesa-cmp-css', ESTILO);

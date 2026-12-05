@@ -13,7 +13,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.6';   // 1.6: at the end, an empty list line («2.») isn't drawn when read (D-451); rehacer(el), the box WebKit paints the marks in (D-453). 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
+  const VERSION = '1.7';   // 1.7: «Reunión», a command more (the field of Tareas, D-587). 1.6: at the end, an empty list line («2.») isn't drawn when read (D-451); rehacer(el), the box WebKit paints the marks in (D-453). 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
   if (M.escritura && M.escritura._off) { try { M.escritura._off(); } catch (e) { /* */ } }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,6 +22,7 @@
   const svg = b => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
   const ICO = {                                // Lucide (ISC), one stroke (D-168)
     sesion: svg('<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'),
+    reunion: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),   // the board's calendar's (D-291)
     tarea: svg('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/>'),
     fecha: svg('<path d="M8 2v4m8-4v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),
     lista: svg('<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>'),
@@ -571,6 +572,7 @@
   // ---------- the «/» menu (M2: each command with what it does, and its keys; Kevin's choice, an exception to D-133) ----------
   const CMD = {
     sesion: { t: 'Sesión', d: 'Una hoja de sesión de foto o vídeo', a: ['sesion'] },
+    reunion: { t: 'Reunión', d: 'Una reunión, con sus preguntas y acuerdos', a: ['reunion'] },   // in the field of Tareas (D-587)
     tarea: { t: 'Tarea', d: 'Una tarea nueva, para escribirla', a: ['tarea'] },
     fecha: { t: 'Fecha', d: 'Escribe una fecha', a: ['fecha', 'dia'] },
     lista: { t: 'Lista', m: '-', d: 'Empieza una lista', a: ['lista', 'vinetas', '.'] },   // «/.» (D-283; «-» is now the separator's)
@@ -578,7 +580,7 @@
     casilla: { t: 'Casilla', m: '[]', d: 'Una casilla para tachar', a: ['casilla', '[]'] },
     separador: { t: 'Separador', sep: true, d: 'Una línea para separar partes', a: ['separador', 'linea', '-'] }   // «/-» (D-283), and «---» typed alone on its line (D-402)
   };
-  const GRUPO = ['sesion', 'tarea', 'fecha'];
+  const GRUPO = ['sesion', 'reunion', 'tarea', 'fecha'];
   let MENU = null;                              // the field whose menu is open
   function abrirMenu(ctl, ini) {
     cerrarMenu();

@@ -50,7 +50,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
   const irOpen = (k, o) => (I().ir ? I().ir.open(k, o) : M.open(k, o));   // navigation (D-553): in a window that only looks, without the turn
-  const VERSION = '1.47';   // 1.47: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.46: a notice or a vencida of another board opens it through MESA._in.ir, and its right-click menu opens in a window that only looks (varias ventanas, lote 3, D-553). 1.45: the month's total keeps its line, the weeks fill the height (D-516). 1.44: under a vencida, what Zernio said (D-472). 1.43: a session chip's title with its kind (D-429). 1.42: its web by month in the indicator's list; a post of another month opens in its board (D-418). 1.41: a row or a note of the Lista dragged to its groups (data-dz); nothing selected while something moves (D-412). 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
+  const VERSION = '1.48';   // 1.48: a day's window makes too, also an empty day's: a task in its field, a session, a meeting and what its calendar makes (a story, a delivery, a deliverable); a day's right click the same, also for Tareas and a campaign; a client's tasks in its calendars (D-584 to D-586). 1.47: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.46: a notice or a vencida of another board opens it through MESA._in.ir, and its right-click menu opens in a window that only looks (varias ventanas, lote 3, D-553). 1.45: the month's total keeps its line, the weeks fill the height (D-516). 1.44: under a vencida, what Zernio said (D-472). 1.43: a session chip's title with its kind (D-429). 1.42: its web by month in the indicator's list; a post of another month opens in its board (D-418). 1.41: a row or a note of the Lista dragged to its groups (data-dz); nothing selected while something moves (D-412). 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
   if (M.calendario && M.calendario._off) { try { M.calendario._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const LS_FOLD = 'mesa-cal-plegado';   // the weekly count Σ is gone, and its «mesa-cal-recuento» no longer read (D-229)
   const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -108,7 +108,7 @@
   const when = (X, iso) => X.dOnly(iso) ? -1 : +X.localTime(iso).replace(':', '');   // a post without a time goes first, as in Notion
 
   // ---------- the personal page's sessions (D-219): what a chip needs, read from 'tareas' ----------
-  let SES = null, sesFirma = '', sesLee = null;
+  let SES = null, TAR = [], sesFirma = '', sesLee = null;   // TAR: a client's tasks with a day and not done (D-586)
   const CLAQ = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path vector-effect="non-scaling-stroke" d="m6.2 5.3 3.1 3.9"/><path vector-effect="non-scaling-stroke" d="m12.4 3.4 3.1 4"/><path vector-effect="non-scaling-stroke" d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
   const REU = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle vector-effect="non-scaling-stroke" cx="9" cy="7" r="4"/><path vector-effect="non-scaling-stroke" d="M22 21v-2a4 4 0 0 0-3-3.87"/><path vector-effect="non-scaling-stroke" d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';   // Lucide users (D-291)
   async function leerSes() {
@@ -117,15 +117,22 @@
     try {
       do {
         yo.otra = false;
-        const X = I(), l = ((X && X.idbAll ? await X.idbAll('tareas').catch(() => []) : []) || []).filter(t => t && t.tipo === 'sesion' && t.id && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || ''));
+        const X = I(), todo = ((X && X.idbAll ? await X.idbAll('tareas').catch(() => []) : []) || []), dia = t => /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '');
+        const l = todo.filter(t => t && t.tipo === 'sesion' && t.id && dia(t));
+        const tk = todo.filter(t => t && t.tipo === 'tarea' && t.id && !t._b && !t.hecha && t.cliente && dia(t)).map(t => ({ id: t.id, txt: String(t.txt || ''), fecha: t.fecha, hora: /^\d{2}:\d{2}$/.test(t.hora || '') ? t.hora : '', cliente: t.cliente }));   // a client's tasks to do (D-586)
         const n = l.map(t => ({ id: t.id, txt: String(t.txt || ''), fecha: t.fecha, hora: /^\d{2}:\d{2}$/.test(t.hora || '') ? t.hora : '', fin: t.fin && /^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha || '') && t.fin.fecha > t.fecha ? t.fin.fecha : t.fecha,
           clientes: Array.isArray(t.clientes) ? t.clientes : t.cliente ? [t.cliente] : [], visible: !(t.sesion && t.sesion.visible === false), t: t }));
-        const f = JSON.stringify(n.map(({ t, ...x }) => [x, t.fin || null]));
-        if (f !== sesFirma || !SES) { sesFirma = f; SES = n; render(); }
+        const f = JSON.stringify([n.map(({ t, ...x }) => [x, t.fin || null]), tk]);
+        if (f !== sesFirma || !SES) { sesFirma = f; SES = n; TAR = tk; render(); }
       } while (yo.otra);
     } finally { if (sesLee === yo) sesLee = null; }
   }
-  const alTareas = () => { if (SES || sesLee) leerSes(); };   // a session changed (here or in another tab); during the first reading, it reads again
+  const alTareas = () => { if (SES || sesLee) leerSes(); };   // a session or a task changed (here or in another tab); during the first reading, it reads again
+  // a client's task in its calendars (D-586): the chip of Mes in Tareas, on its day; today's and the gone ones marked as there (D-300)
+  function tkHTML(X, x, today) {
+    const m = x.fecha < today ? ' venc' : x.fecha === today ? ' hoy' : '';
+    return `<button type="button" class="chip ty-tk${m}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${x.hora ? ' · ' + x.hora : ''}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${CIRC}<span class="cn">${esc(x.txt)}</span></span>${x.hora ? `<span class="ct">${esc(x.hora)}</span>` : ''}</button>`;
+  }
   function sesHTML(X, x, d) {
     const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = x.fecha === d ? x.hora : '';
     const sg = x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';   // square where it goes on, by its real days (D-231)
@@ -134,6 +141,7 @@
   }
 
   // a campaign's hito (D-392): in the sessions' blue with a flag, each day it lasts; a click opens its campaign; never dragged
+  const CIRC = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33"><circle vector-effect="non-scaling-stroke" cx="12" cy="12" r="9"/></svg>';   // Lucide «circle»: a task, as its checkbox in Tareas (review of lot 5)
   const BANDERA = '<svg class="cses" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg>';
   const hitoHTML = x => `<button type="button" class="chip ty-ses ty-hito" data-hito="${esc(x.c.id)}" data-hid="${esc(x.h.id)}" title="${esc(`Hito · ${x.h.nombre} · ${x.c.nombre}`)}"><span class="cl">${BANDERA}<span class="cn">${esc(x.h.nombre)}</span></span></button>`;
   // the hitos of a client's campaigns between two days: {day: [{h: {x, t}}]} into sd (only for Kevin: the client sees its campaign with lot 4d)
@@ -183,7 +191,8 @@
   }
   let VE = { key: null, m: null };   // the month of a sporadic client's page, apart from the board's and «Solo contenido»'s (D-377)
   const espSec = sec => !!(sec && sec.dataset && sec.dataset.cli && sec.closest('.pp'));   // the calendar of a sporadic client's page (D-377)
-  function render() {
+  function render() { renderCal(); if (DV.el && !DV.tras) dvPintar(); }   // its day's window open: its list drawn again in its place (D-584)
+  function renderCal() {
     if (mv && mv.on) { later = true; return; }   // a chip being moved: drawn again once it is let go
     const X = I(); if (!X || !X.shellReady || !X.shellReady()) return;
     const root = X.root(), sec = root && root.querySelector('.side > .cal'); if (!sec) return;
@@ -191,6 +200,8 @@
     const S = X.S, cc = !S && X.contCli ? X.contCli() : null;
     if (cc) { renderCont(X, root, sec, cc); return; }   // the page of a client of «Solo contenido», without a board (D-312)
     if (!S) { sec.hidden = true; return; }
+    if (!SES && !sesLee) leerSes();            // the first board the tab opens (also one it started in, under the personal page: read while hidden, drawn when shown); then each change says so (D-219)
+    if (root.classList.contains('pp-on') && !sec.closest('.pp')) return;   // the board's, under the personal page: drawn when the page closes (it draws the board), not while hidden (a task marked there, D-586; AV2)
     const client = root.classList.contains('client'), sp = span(X);
     // the active month (feed continuo, pieza 3a): its month, not today's, when it changes; ‹ › still move only the calendar
     const act = X.mesActivo && X.mesActivo.lee ? X.mesActivo.lee() : null;
@@ -205,7 +216,6 @@
     const propios = sp.list.filter(x => x >= sp.lo.slice(0, 7)), ploOk = !client || propios.length > 1;
     const flechas = ploOk || !!(X.cabecera && X.cabecera.meses && X.cabecera.meses().some(x => !X.boardMonths().includes(x)));
     if (!ploOk && !propios.includes(view.m)) view.m = propios[0];   // its own month, also when ‹ › go to another board (D-398)
-    if (!SES && !sesLee) leerSes();            // the first board the tab opens (also one it started in); then each change says so (D-219)
     const m = view.m, [y, mo] = m.split('-').map(Number), today = X.hoy();
     // posts by day (sorted by time; a cancelled one is drawn crossed out, never in the vista cliente)
     const by = {};
@@ -218,6 +228,7 @@
       if (!x.clientes.includes(S.client) || (client && !x.visible)) continue;
       for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
     }
+    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client && x.fecha >= sp.lo && x.fecha <= sp.hi) (sd[x.fecha] = sd[x.fecha] || []).push({ k: x, t: x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586)
     // a client of «Solo contenido» (D-290): its deliveries, a chip each on its deadline (✓ once delivered), no posts, steps nor Notion
     const cont = !!(X.esContenido && X.esContenido(S.client));
     if (cont && X.ent) for (const r of X.ent.vivas(S.client)) { if (r.fecha >= sp.plo && r.fecha <= sp.hi || r.fecha.slice(0, 7) === m) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 }); }
@@ -236,7 +247,7 @@
         const cls = `cday${inM ? '' : ' out'}${d < sp.plo || d > sp.hi ? ' off' : d < sp.lo ? ' prevc' : inM ? '' : ' otromes'}${d === today ? ' today' : ''}`;
         const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
         body += `<div class="${cls}" data-day="${d}"><div class="dh"><span class="dn">${num}</span>${k > 1 && !client ? `<span class="dmany" title="${k} publicaciones este día">${k}</span>` : ''}</div>`
-          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
+          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.k ? tkHTML(X, it.k, today) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
       }
       total += n;
     }
@@ -293,6 +304,7 @@
       if (!x.clientes.includes(cli) || x.fin < start || x.fecha > fin || (vc && !x.visible)) continue;
       for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
     }
+    if (!vc) for (const x of TAR) if (x.cliente === cli && x.fecha >= start && x.fecha <= fin) (sd[x.fecha] = sd[x.fecha] || []).push({ k: x, t: x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586)
     if (X.ent && !esp) for (const r of X.ent.vivas(cli)) if (r.fecha >= start && r.fecha <= fin) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 });
     hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392), also in its «Vista cliente» (D-393)
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
@@ -300,7 +312,7 @@
       const d = addDays(start, i), inM = d.slice(0, 7) === m;
       const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
       body += `<div class="cday${inM ? '' : ' out otromes'}${d === today ? ' today' : ''}" data-day="${d}"><div class="dh"><span class="dn">${num}</span></div>`
-        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : sesHTML(X, it.x, d)).join('') + '</div>';
+        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : it.k ? tkHTML(X, it.k, today) : sesHTML(X, it.x, d)).join('') + '</div>';
     }
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;
@@ -373,13 +385,14 @@
     }
     if (sec.classList.contains('fold') && !client && e.target.closest('.calhead') && sec.parentNode.querySelector(':scope > .tray.fold')) { plegar(X, sec); return; }   // its tab (D-148)
     const ch = e.target.closest('.chip');
-    if (!ch) {   // the empty part of a day with something: its window (D-390); never the click that ends a move, nor in a «Vista cliente»
-      const cd = e.target.closest('.cday[data-day]'); if (!cd || Date.now() - noClick < 400 || client || sec.hasAttribute('data-vc') || !cd.querySelector(':scope > .chip')) return;
-      dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd) }); return;
+    if (!ch) {   // the empty part of a day: its window (D-390), also of an empty day, to make there (D-584); never the click that ends a move, nor in a «Vista cliente»
+      const cd = e.target.closest('.cday[data-day]'); if (!cd || Date.now() - noClick < 400 || client || sec.hasAttribute('data-vc')) return;
+      dvAbrir({ dia: cd.dataset.day, ancla: cd, items: dvDeCday(cd), crear: diaCrear(X, sec, cd.dataset.day) }); return;
     }
     if (Date.now() - noClick < 400) return;   // the click that ends a move opens nothing
     if (ch.dataset.hito) { const U = M.campanasUI; if (U && (client || sec.hasAttribute('data-vc')) && U.abrirVc) U.abrirVc(ch.dataset.hito); else if (U && U.abrir) U.abrir(ch.dataset.hito); return; }   // its campaign (D-392); from a «Vista cliente», as its client sees it (D-393)
     if (ch.dataset.ent) { if (client) { if (M.entregasUI && M.entregasUI.irA) M.entregasUI.irA(ch.dataset.ent); } else if (M.entregasUI && M.entregasUI.abrir) M.entregasUI.abrir(ch.dataset.ent); return; }   // a delivery: open in its column (D-290); in the vista cliente, its row (D-297)
+    if (ch.dataset.tk) { if (M.personal && M.personal.abrirTarea) M.personal.abrirTarea(ch.dataset.tk, { de: `.side > .cal .chip[data-tk="${cssq(ch.dataset.tk)}"]` }); return; }   // a task: in big, as in Tareas (D-586)
     if (ch.dataset.ses) { if (M.personal && M.personal.abrirSesion) M.personal.abrirSesion(ch.dataset.ses, { de: `.side > .cal .chip[data-ses="${cssq(ch.dataset.ses)}"]`, vc: client || !!ch.closest('.cal[data-vc]'), cli: X.S ? X.S.client : X.contCli && X.contCli() }); return; }   // in a sporadic client's «Vista cliente», as its client sees it (D-378)   // its sheet over the board (D-219)
     if (ch.dataset.slot) { if (client) X.openIG(ch.dataset.slot, 0); else X.openDetail(ch.dataset.slot, 0); }
     else if (ch.dataset.prev) { const id = ch.dataset.prev; if (client) X.openIG(id, 0); else X.withPrev(() => X.openPast(id), 'open'); }
@@ -616,7 +629,7 @@
   function onDown(e) {
     if (e.button !== 0 || e.pointerType === 'touch' || mv) return;
     const X = I(), t = e.target && e.target.closest ? e.target : null; if (!t || !X || X.locked || X.root().classList.contains('client') || t.closest('.cal[data-vc]')) return;   // nothing moves in its «Vista cliente» (D-378)
-    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid], #mesa .pp-tareas .pp-tv .pp-tk.pp-tg[data-tid], #mesa .pp-tareas .pp-pn > .pp-pt[data-nid]:not(.hecha)');
+    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .side > .cal .chip[data-tk], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid], #mesa .pp-tareas .pp-tv .pp-tk.pp-tg[data-tid], #mesa .pp-tareas .pp-pn > .pp-pt[data-nid]:not(.hecha)');
     if (!ch || ch.classList.contains('cx') || (t !== ch && t.closest('input, button, a') !== ch.closest('input, button, a'))) return;   // its checkbox or its photo: their own click
     const dia = ch.closest('[data-day]'), b = { el: ch, x: e.clientX, y: e.clientY, on: false, over: null, desde: dia && dia.dataset.day, esp: espSec(ch.closest('.cal')) };   // esp: in a sporadic client's page (D-377)
     if (ch.matches('.pp-tk, .pp-pt')) {        // a row or a note of the Lista (D-412)
@@ -628,6 +641,7 @@
     else if (!M.personal || !M.personal.mover) return;
     else if (ch.dataset.ses) mv = { ...b, k: 'ses', id: ch.dataset.ses, sel: `.side > .cal .chip[data-ses="${cssq(ch.dataset.ses)}"]` };
     else if (ch.dataset.ent) mv = { ...b, k: 'ent', id: ch.dataset.ent, sel: `.side > .cal .chip[data-ent="${cssq(ch.dataset.ent)}"]` };
+    else if (ch.dataset.tk) mv = { ...b, k: 'tkc', id: ch.dataset.tk, sel: `.side > .cal .chip[data-tk="${cssq(ch.dataset.tk)}"]` };   // a client's task (D-586)
     else mv = { ...b, k: 'tk', pp: true, id: ch.dataset.tid, sel: `.pp-tareas [data-tid="${cssq(ch.dataset.tid)}"]` };
   }
   function begin() {
@@ -702,6 +716,7 @@
     if (M.web && M.web.tocado) M.web.tocado();   // one the client sees counts as a change not sent to its web
     // a session that no longer shows in the board's calendar (only its days, D-219) says so
     if (m.pp && el && el.classList.contains('fuera')) X.toast(`«${r.txt || 'La tarea'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este mes. ⌘Z la devuelve.`, { ms: 6000 });   // a day of another month in Mes shows nothing
+    if (m.k === 'tkc' && !m.esp && X && X.S && S0 && X.S.key === S0.key) { const sp = span(X); if (r.fecha < sp.lo || r.fecha > sp.hi) X.toast(`«${r.txt || 'La tarea'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este calendario. ⌘Z la devuelve.`, { ms: 6000 }); }   // D-586
     if (m.k === 'ses' && !m.esp && X && X.S && S0 && X.S.key === S0.key) { const sp = span(X), fin = r.fin && r.fin.fecha > r.fecha ? r.fin.fecha : r.fecha; if (fin < sp.lo || r.fecha > sp.hi) X.toast(`«${r.txt || 'La sesión'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este calendario. ⌘Z la devuelve.`, { ms: 6000 }); }
   }
   function drop(id, day) {
@@ -790,8 +805,9 @@
 #mesa .chip.ty-foto{--cb:var(--ty-foto);--ci:var(--ty-foto-ink)}
 #mesa .chip.ty-carr{--cb:var(--ty-carr);--ci:var(--ty-carr-ink)}
 #mesa .chip.ty-trial{--cb:var(--ty-trial);--ci:var(--ty-trial-ink)}
+#mesa .chip.ty-tk{--cb:var(--panel-2);--ci:var(--ink);box-shadow:var(--shadow-xs)}#mesa .chip.ty-tk .cl{flex:1 1 4.5em}#mesa .chip.ty-tk .ct{margin-left:auto}#mesa .chip.ty-tk.hoy{--cb:var(--chg-soft)}#mesa .chip.ty-tk.venc{--cb:var(--red-soft);--ci:var(--red)}#mesa .chip.ty-tk.venc .ct{opacity:1}   /* a client's task: the chip of Mes in Tareas, its marks (D-300, D-586) */
 #mesa .chip.ty-ses{--cb:var(--ty-ses);--ci:var(--ty-ses-ink)}#mesa .chip.ty-ses .cl{flex:1 1 4.5em}#mesa .chip.ty-ses .ct{margin-left:auto}   /* one line, its name left and its time right, as a post; in a narrow column its time goes under, before the name is cut to a few letters (D-373) */
-#mesa .side>.cal .chip[data-ses]:hover,#mesa .side>.cal .chip[data-ent]:hover{box-shadow:0 0 0 2px var(--ink)}
+#mesa .side>.cal .chip[data-ses]:hover,#mesa .side>.cal .chip[data-ent]:hover,#mesa .side>.cal .chip[data-tk]:hover{box-shadow:0 0 0 2px var(--ink)}
 #mesa .chip.ty-ent{--cb:var(--acc-soft);--ci:var(--acc-ink)}#mesa .chip.ty-ent.entregada{--cb:var(--ok-soft);--ci:var(--ok)}#mesa .chip.ty-ent.pasada{--cb:var(--red-soft);--ci:var(--red)}
 #mesa .chip .cent{flex:none;width:11px;height:11px;margin-right:3px}
 #mesa .side>.cal.cont .calhead .ctit{font-size:17px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}#mesa .chip.sigue-i{border-top-left-radius:0;border-bottom-left-radius:0}#mesa .chip.sigue-d{border-top-right-radius:0;border-bottom-right-radius:0}#mesa .chip .cses{flex:none;width:11px;height:11px}
@@ -825,6 +841,16 @@
 #mesa .dv-f:focus-visible{box-shadow:0 0 0 2px var(--focus)}
 #mesa .dv-f .chip{font-size:12px;line-height:17px;padding:4px 8px;flex-wrap:nowrap;align-items:flex-start}#mesa .dv-f .chip .ct{font-size:11.5px;margin-left:auto}#mesa .dv-f .chip .cn{white-space:normal;overflow:visible;overflow-wrap:anywhere}#mesa .dv-f .chip.past{color:var(--mute)}#mesa .dv-f .pp-ck{display:none}
 #mesa .dv-f .pp-fi,#mesa .dv-f .pp-mt{box-shadow:none;white-space:normal}
+#mesa .dv-n[hidden],#mesa .dv-l[hidden]{display:none}
+#mesa .dv.crea .dv-l{padding-bottom:4px}
+#mesa .dv-cr{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 9px 10px;border-top:1px solid var(--line2)}
+#mesa .dv-l[hidden]+.dv-cr{border-top:0;padding-top:0}
+#mesa .dv-in{box-sizing:border-box;width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
+#mesa .dv-in::placeholder{color:var(--mute)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus,#mesa .dv-in:focus-visible{border-color:var(--pp-escr,var(--ink));box-shadow:none;outline:0}   /* as the field of Tareas: its thin line while written (D-213) */
+#mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px;margin:0 -5px}
+#mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
+#mesa .dv-b svg{width:15px;height:15px;flex:none;stroke-width:var(--i-trazo,1.33)}#mesa .dv-b svg path{vector-effect:non-scaling-stroke}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#mesa .dv-b:disabled{color:var(--faint);cursor:default;background:none}
 @media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
 #mesa .ctot{grid-column:1/-1;padding:4px 6px 0;text-align:right;font-size:11px;color:var(--mute)}#mesa .ctot b{margin-left:4px;font-weight:600;color:var(--ink)}   /* the month's total, its own row (D-229) */
 /* the vista cliente's structure (D-230): «Calendario» and the other tabs; the right column, 360 px */
@@ -880,16 +906,11 @@
       const id = ch.dataset.ses, de = `.side > .cal .chip[data-ses="${cssq(id)}"]`;
       l = [{ t: 'Abrir', hacer: () => P && P.abrirSesion && P.abrirSesion(id, { de, vc: false, cli }) }, { t: 'Duplicar sesión', off: !(P && P.duplicarSesion), hacer: () => P.duplicarSesion(id) }, { t: 'Eliminar sesión', off: !(P && P.borrarSesion), hacer: () => P.borrarSesion(id) }];   // «Eliminar», with «Deshacer» (D-385)
     } else if (ch && ch.dataset.slot) { const id = ch.dataset.slot; l = [{ t: 'Abrir', hacer: () => X.openDetail(id, 0) }]; }
+    else if (ch && ch.dataset.tk) { const id = ch.dataset.tk; l = [{ t: 'Abrir', off: !(P && P.abrirTarea), hacer: () => P.abrirTarea(id, { de: `.side > .cal .chip[data-tk="${cssq(id)}"]` }) }, { t: 'Eliminar tarea', off: !(P && P.borrarTarea), hacer: () => P.borrarTarea(id) }]; }   // as in Tareas (D-385, D-586)
     else if (ch && ch.dataset.ent) { const id = ch.dataset.ent; l = [{ t: 'Abrir', off: !(M.entregasUI && M.entregasUI.abrir), hacer: () => M.entregasUI.abrir(id) }]; }   // D-290
     else if (ch && ch.dataset.hito) { const id = ch.dataset.hito; l = [{ t: 'Abrir la campaña', off: !(M.campanasUI && M.campanasUI.abrir), hacer: () => M.campanasUI.abrir(id) }]; }   // D-392
     else if (ch && ch.dataset.prev) { const id = ch.dataset.prev; l = [{ t: 'Abrir', hacer: () => X.withPrev(() => X.openPast(id), 'open') }]; }
-    else if (dia) {
-      const d = dia.dataset.day, sp = X.S ? span(X) : null, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, de = `.side > .cal .cday[data-day="${d}"]`;
-      l = [{ t: 'Nueva sesión', kb, off: !(P && P.nuevaSesion), hacer: () => P.nuevaSesion({ fecha: d, cliente: cli }) },
-        { t: 'Nueva reunión', kb, off: !(P && P.nuevaSesion), hacer: () => P.nuevaSesion({ fecha: d, cliente: cli, clase: 'reunion' }) },   // D-291
-        { t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: cli, de }) }];
-      if (!esp && sp && d >= sp.lo && d <= sp.hi && M.hs && M.hs.anadir && !(X.esContenido && X.esContenido(X.S.client))) l.push('-', { t: 'Nueva historia', kb, hacer: () => nuevaHistoria(d) });   // no stories without a feed (D-290)
-    }
+    else if (dia) { const d = dia.dataset.day, c = diaCrear(X, sec, d); if (c) l = menuDia(c, d, `.side > .cal .cday[data-day="${d}"]`); }   // what its window makes (D-585)
     if (!l) return;
     e.preventDefault(); e.stopPropagation();
     X.menu(e.clientX, e.clientY, l, { label: 'Calendario' });
@@ -904,23 +925,59 @@
   // things, each with what it draws (a copy of how its calendar draws it), its time and what opens it. The list goes by time, what
   // has no time at the end; its title, the day and how many. A click on one opens it as always and the window steps aside; Esc
   // there brings the list back; Esc on the list closes it; a click outside closes everything. ↑ ↓ move, Enter opens, the focus
-  // goes back where it was. It never opens on an empty day, nor in a «Vista cliente»
+  // goes back where it was. Never in a «Vista cliente».
+  //   1.48 (D-584): it makes too. With o.crear ({cliente, donde, campana, historia, ve}) it opens on an empty day as well and keeps
+  // up when its day empties; under its list, a field «Nueva tarea» (Enter makes it with that day and that client and the window
+  // stays, the field empty, for the next) and one line with what else that day makes, each opening its usual making with the day
+  // set. Its keys stay its own: ↑ ↓ and Enter in the list, the field's own typing, and Tab around the list, the field and the
+  // buttons. Its list is drawn again in its place when its calendar is (alDia): the field and the focus are never touched
   const DV = { el: null, o: null, tras: false, antes: null };
-  const DIAS_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const DIAS_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], DIAS_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const dvAbierto = () => { const X = I(), r = X && X.root && X.root(); return !!(r && (r.querySelector(':scope > .detail:not([hidden])') || r.querySelector('.pp-ov'))); };   // what it opened: a post's window, a card or a session's sheet
   function dvItems(o) {
     const l = (typeof o.items === 'function' ? o.items() : o.items) || [], k = x => (/^\d{2}:\d{2}$/.test(x.hora || '') ? x.hora : '99:99');
     return l.map((x, i) => ({ ...x, i })).sort((a, b) => k(a).localeCompare(k(b)) || a.i - b.i);   // by time; without one, at the end, as drawn
   }
   function dvPintar() {
-    const o = DV.o, X = I(), l = dvItems(o); DV.l = l;
-    if (!l.length) { dvCerrar(); return; }
-    const d = o.dia, MS = X.MONTHS, t = `${DIAS_L[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} de ${MS[+d.slice(5, 7) - 1]}`;
-    DV.el.innerHTML = `<div class="dv-cab"><h3 id="dv-t">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3><span>${l.length === 1 ? '1 cosa' : l.length + ' cosas'}</span></div>`
-      + `<div class="dv-l" role="listbox" aria-labelledby="dv-t">${l.map((x, i) => `<div class="dv-f" role="option" tabindex="-1" data-dv="${i}" aria-label="${esc(x.titulo || '')}">${x.html}</div>`).join('')}</div>`;
-    DV.el.querySelectorAll('.dv-f .sigue-i, .dv-f .sigue-d').forEach(n => n.classList.remove('sigue-i', 'sigue-d'));   // alone in its list, a session of several days is whole
-    DV.el.querySelectorAll('.dv-f *').forEach(n => { n.removeAttribute('id'); n.removeAttribute('tabindex'); for (const a of [...n.attributes]) if (/^data-/.test(a.name)) n.removeAttribute(a.name); if (/^(BUTTON|INPUT|A)$/.test(n.tagName)) n.tabIndex = -1; });   // a drawing, not a second copy that acts
+    const o = DV.o, X = I(), w = DV.el, l = dvItems(o); DV.l = l;
+    if (!l.length && !o.crear) { dvCerrar(); return; }
+    if (!w.firstChild) {   // its frame, once: what is written in its field is never drawn again
+      const d = o.dia, MS = X.MONTHS, t = `${DIAS_L[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)} de ${MS[+d.slice(5, 7) - 1]}`;
+      w.innerHTML = `<div class="dv-cab"><h3 id="dv-t">${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h3><span class="dv-n"></span></div><div class="dv-l" role="listbox" aria-labelledby="dv-t"></div>` + (o.crear ? dvCrearHTML(o) : '');
+    }
+    const n = w.querySelector('.dv-n'), nt = !l.length ? '' : l.length === 1 ? '1 cosa' : l.length + ' cosas'; if (n.textContent !== nt) n.textContent = nt; n.hidden = !nt;
+    const L = w.querySelector('.dv-l'), h = l.map((x, i) => `<div class="dv-f" role="option" tabindex="-1" data-dv="${i}" aria-label="${esc(x.titulo || '')}">${x.html}</div>`).join('');
+    if (DV.lh !== h) {   // only when it changed: a row with the focus is focused again
+      const a = document.activeElement, enL = !!(a && L.contains(a)), on = [...L.querySelectorAll('.dv-f')].findIndex(x => x.classList.contains('on'));
+      DV.lh = h; L.innerHTML = h;
+      L.querySelectorAll('.dv-f .sigue-i, .dv-f .sigue-d').forEach(x => x.classList.remove('sigue-i', 'sigue-d'));   // alone in its list, a session of several days is whole
+      L.querySelectorAll('.dv-f *').forEach(x => { x.removeAttribute('id'); x.removeAttribute('tabindex'); for (const at of [...x.attributes]) if (/^data-/.test(at.name)) x.removeAttribute(at.name); if (/^(BUTTON|INPUT|A)$/.test(x.tagName)) x.tabIndex = -1; });   // a drawing, not a second copy that acts
+      if (on >= 0 && l.length) { const f = L.querySelectorAll('.dv-f'), k = Math.min(on, f.length - 1); f[k].classList.add('on'); if (enL) f[k].focus({ preventScroll: true }); }
+      else if (enL) { const i = w.querySelector('.dv-in'); if (i) i.focus({ preventScroll: true }); }
+    }
+    L.hidden = !l.length;
     dvColocar();
+  }
+  const MAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';   // Lucide «plus»
+  function dvCrearHTML(o) {
+    DV.cr = crearDe(o.crear, o.dia);
+    return `<div class="dv-cr"><input class="dv-in" type="text" placeholder="Nueva tarea" aria-label="Nueva tarea para este día" autocomplete="off" enterkeyhint="done">`
+      + `<div class="dv-bs" role="group" aria-label="Crear en este día">${DV.cr.map((x, i) => `<button type="button" class="dv-b" data-dvc="${i}" aria-label="${esc(x.m || x.t)}"${x.off ? ' disabled' : ''}>${MAS}<span>${esc(x.t)}</span></button>`).join('')}</div></div>`;
+  }
+  // Enter in its field: the task with that day and that client; the window stays, its field empty. Where that calendar doesn't draw
+  // tasks (a campaign's, a day off the board), a line says where it went, as the iPhone's (D-582)
+  async function dvTarea() {
+    const o = DV.o, w = DV.el, i = w && w.querySelector('.dv-in'), txt = i ? i.value.trim() : '', P = M.personal;
+    if (!o || !o.crear || !txt || !P || !P.crearTarea || DV.creando) return;
+    DV.creando = true; let r = null;
+    try { const cli = (o.crear.donde === 'tablero' || o.crear.donde === 'cont') && o.crear.ve !== false ? o.crear.cliente || null : null; r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '', cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373): only one its calendar shows, with the client of when it opened (review of lot 5)
+    if (!r) return;
+    if (i.isConnected && i.value.trim() === txt) i.value = '';
+    if (o.crear.ve === false) { const X = I(); if (X && X.toast) X.toast(`Guardado en Tareas, para el ${DIAS_C[new Date(o.dia + 'T12:00:00Z').getUTCDay()]} ${+o.dia.slice(8)}.`); }
+  }
+  function dvCrear(i) {   // one of its buttons: the window goes and its making opens, with that day
+    const x = DV.cr && DV.cr[i]; if (!x || x.off) return;
+    dvCerrar(true); x.hacer();
   }
   function dvColocar() {
     const a = DV.o.ancla, w = DV.el; if (!w) return;
@@ -935,12 +992,12 @@
     if (!o || !o.dia) return false;
     if (DV.el) dvCerrar(true);
     const X = I(), root = X && X.root && X.root(); if (!root || root.classList.contains('client')) return false;
-    if (!dvItems(o).length) return false;   // an empty day opens nothing
-    DV.o = o; DV.tras = false; DV.t = Date.now(); DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-    const w = DV.el = document.createElement('div'); w.className = 'dv'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-labelledby', 'dv-t');
+    if (!o.crear && !dvItems(o).length) return false;   // an empty day opens nothing, unless it makes (D-584)
+    DV.o = o; DV.tras = false; DV.t = Date.now(); DV.lh = null; DV.cr = null; DV.antes = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    const w = DV.el = document.createElement('div'); w.className = 'dv' + (o.crear ? ' crea' : ''); w.setAttribute('role', 'dialog'); w.setAttribute('aria-labelledby', 'dv-t');
     root.append(w); dvPintar(); if (!DV.el) return false;
     requestAnimationFrame(() => { if (DV.el === w) w.classList.add('on'); });
-    dvFoco(0);
+    if (DV.l.length) dvFoco(0); else { const i = w.querySelector('.dv-in'); if (i) i.focus({ preventScroll: true }); }   // an empty day: straight into its field
     return true;
   }
   function dvFoco(i) { if (!DV.el) return; const f = DV.el.querySelectorAll('.dv-f'); if (!f.length) return; const k = Math.max(0, Math.min(f.length - 1, i)); f.forEach((x, j) => x.classList.toggle('on', j === k)); f[k].focus({ preventScroll: false }); }
@@ -950,7 +1007,7 @@
     if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) w.remove(); else { w.classList.remove('on'); setTimeout(() => w.remove(), 200); }
     if (antes && antes.isConnected) { try { antes.focus({ preventScroll: true }); } catch (e) { /* */ } }
   }
-  function dvVolver() { clearInterval(DV.vigia); DV.vigia = 0; if (!DV.el) return; DV.tras = false; DV.el.classList.remove('tras'); dvPintar(); if (DV.el) dvFoco(DV.ult || 0); }   // back from what it opened: the list as it is now
+  function dvVolver() { clearInterval(DV.vigia); DV.vigia = 0; if (!DV.el) return; DV.tras = false; DV.el.classList.remove('tras'); dvPintar(); if (!DV.el) return; if (DV.el.querySelector('.dv-f')) dvFoco(DV.ult || 0); else { const i = DV.el.querySelector('.dv-in'); if (i) i.focus({ preventScroll: true }); } }   // its list emptied: into its field (review of lot 5)   // back from what it opened: the list as it is now
   // what it opened is watched (its own Esc may stop the key before it gets here): once it closes, a click outside it closes
   // everything and anything else (Esc, its «Cerrar») brings the list back; something that opens in its place (a delivery in its
   // column) leaves nothing on top: the window goes
@@ -971,10 +1028,19 @@
     if (!DV.el) return;
     if (DV.tras) return;   // its own keys: Esc closes what it opened, and then the list comes back (dvVigia)
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dvCerrar(); return; }
-    const f = [...DV.el.querySelectorAll('.dv-f')], i = f.findIndex(x => x.classList.contains('on'));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+    const f = [...DV.el.querySelectorAll('.dv-f')], i = f.findIndex(x => x.classList.contains('on')), a = document.activeElement;
+    const enIn = !!(a && DV.el.contains(a) && a.classList.contains('dv-in')), enB = !!(a && DV.el.contains(a) && a.closest('.dv-b'));
+    if (e.key === 'Tab') {   // the focus stays in the window while it is up: its list (one stop), its field, its buttons (D-584)
+      e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl');
+      const p = [f[i] || f[0], DV.el.querySelector('.dv-in'), ...DV.el.querySelectorAll('.dv-b:not(:disabled)')].filter(Boolean); if (!p.length) return;
+      const k = enIn || enB ? p.indexOf(a) : 0, n = p[((k < 0 ? 0 : k) + (e.shiftKey ? -1 : 1) + p.length) % p.length];
+      if (n.classList.contains('dv-f')) dvFoco(f.indexOf(n)); else n.focus({ preventScroll: true });
+      return;
+    }
+    if (enIn) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); dvTarea(); } return; }   // its field: the rest is its typing
+    if (enB) return;   // a button: its own Enter and space (its click, dvClic)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!f.length) return; e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
     if (e.key === 'Enter' && f[i]) { e.preventDefault(); e.stopPropagation(); dvElegir(i); }
-    if (e.key === 'Tab') { e.preventDefault(); DV.el.classList.add('tecl'); dvFoco((i + (e.shiftKey ? -1 : 1) + f.length) % f.length); }   // the focus stays in the window while it is up
   }
   // a click outside: with the list up, it closes it and does nothing else; behind what it opened, if that closed, everything goes
   let dvTrag = 0;
@@ -990,12 +1056,40 @@
   function dvClic(e) {
     if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; parar(e); return; }   // the click of that press
     if (!DV.el || DV.tras || !DV.el.contains(e.target)) return;
+    if (e.target.closest('.dv-in')) return;   // its field: a click puts the caret, as always (D-584)
+    const b = e.target.closest('.dv-b'); if (b) { parar(e); dvCrear(+b.dataset.dvc); return; }
     const f = e.target.closest('.dv-f'); parar(e); if (f) dvElegir(+f.dataset.dv);
   }
   const dvMover = () => { if (DV.el && !DV.tras) dvColocar(); };
+  // What a day of a calendar makes (D-584, D-585), the same in its window and in its right click: a session and a meeting with that
+  // day and its client; in the board, a story (a day of the board with a feed, D-290); in «Solo contenido», a delivery; in a
+  // campaign, a deliverable with that day fixed. c: {cliente, donde: 'tablero' | 'cont' | 'esp' | 'tareas' | 'campana', campana, historia}
+  function crearDe(c, d) {
+    const P = M.personal, ses = !!(P && P.nuevaSesion), l = [
+      { k: 'sesion', t: 'Sesión', m: 'Nueva sesión', off: !ses, hacer: () => P.nuevaSesion({ fecha: d, cliente: c.cliente, campana: c.campana }) },
+      { k: 'reunion', t: 'Reunión', m: 'Nueva reunión', off: !ses, hacer: () => P.nuevaSesion({ fecha: d, cliente: c.cliente, clase: 'reunion', campana: c.campana }) }];   // D-291
+    if (c.historia && M.hs && M.hs.anadir) l.push({ k: 'historia', t: 'Historia', m: 'Nueva historia', hacer: () => nuevaHistoria(d) });
+    if (c.donde === 'cont' && c.entrega) l.push({ k: 'entrega', t: 'Entrega', m: 'Nueva entrega', off: !(M.entregasUI && M.entregasUI.nueva), hacer: () => M.entregasUI.nueva(d) });
+    if (c.donde === 'campana') l.push({ k: 'entregable', t: 'Entregable', m: 'Nuevo entregable', off: !(M.campanasUI && M.campanasUI.nuevoEntregable), hacer: () => M.campanasUI.nuevoEntregable(c.campana, d) });
+    return l;
+  }
+  // its right click: the same, and «Nueva tarea» (with them, in big: made only with a title, D-204); de, the day to go back to
+  function menuDia(c, d, de) {
+    const X = I(), P = M.personal, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, l = crearDe(c, d), e = x => ({ t: x.m, kb, off: x.off, hacer: x.hacer });
+    const m = [...l.slice(0, 2).map(e), { t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }];
+    if (l.length > 2) m.push('-', ...l.slice(2).map(e));
+    return m;
+  }
+  // a day of a calendar of this file: the board's (its client; a story only on a day of the board with a feed), the page of a client
+  // of «Solo contenido» (D-312) and a sporadic client's (D-377). ve: whether that calendar draws the task made there (D-586)
+  function diaCrear(X, sec, d) {
+    const esp = espSec(sec), cc = !X.S && X.contCli ? X.contCli() : null, cli = esp ? sec.dataset.cli : X.S ? X.S.client : cc; if (!cli) return null;
+    const cont = !esp && !!(cc || (X.S && X.esContenido && X.esContenido(X.S.client))), sp = !esp && X.S ? span(X) : null, en = !!(sp && d >= sp.lo && d <= sp.hi);
+    return { cliente: cli, donde: esp ? 'esp' : cont ? 'cont' : 'tablero', historia: en && !cont, entrega: !!cc, ve: esp || (cont && !X.S) || en };   // a delivery only on its own page (an old board of the client: no, review of lot 5)
+  }
   // the board's calendars: a day's chips as its window's things (the chip opens as always: its own click)
   function dvDeCday(cd) {
-    const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : c.dataset.hid ? `[data-hid="${cssq(c.dataset.hid)}"]` : null;   // a hito too (D-392)
+    const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : c.dataset.tk ? `[data-tk="${cssq(c.dataset.tk)}"]` : c.dataset.hid ? `[data-hid="${cssq(c.dataset.hid)}"]` : null;   // a hito too (D-392)
     const d = cd.dataset.day, q = `#mesa .side > .cal .cday[data-day="${cssq(d)}"]`;
     return () => { const c0 = document.querySelector(q) || cd; return [...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; }); };
   }
@@ -1016,7 +1110,12 @@
     _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
   };
   // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
-  M.diaVentana = { abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el };
+  // 1.48 (D-584, D-585): crear in abrir (what that day makes: {cliente, donde, campana, ve}); menu(x, y, crear, dia, de), its right
+  // click (never in a «Vista cliente» nor with the Mesa covered); alDia(), its list drawn again where its calendar was
+  M.diaVentana = {
+    abrir: dvAbrir, cerrar: () => dvCerrar(true), abierta: () => !!DV.el, alDia: () => { if (DV.el && !DV.tras) dvPintar(); },
+    menu: (x, y, c, d, de) => { const X = I(); if (!X || !X.menu || !c || !/^\d{4}-\d{2}-\d{2}$/.test(d || '') || X.root().classList.contains('client') || (X.tapada ?? X.locked)) return false; X.menu(x, y, menuDia(c, d, de), { label: 'Calendario' }); return true; }
+  };
   render();                                     // the mesa may have drawn its board before this file arrived
   (window.MESA_CARGA = window.MESA_CARGA || {}).calendario = 'ok';   // it ran to the end: a module that throws while loading is told apart (D-115)
 })();

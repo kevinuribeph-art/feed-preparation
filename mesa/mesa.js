@@ -6809,7 +6809,7 @@ ${TK_FUENTES}
     if (M.video) M.video.pintar(d);   // the video being watched, back in its place (D-601)
   }
   // a reel's ▶ on its cover, as the client sees it (D-601): «Vista cliente», a story's post, a campaign's glance; never the month before
-  const igVideo = (id, idx, P, B) => { if (P.prev || idx || !M.video) return ''; const s = (B || S).slots.find(x => x.id === id); return s ? M.video.escena(s) : ''; };
+  const igVideo = (id, idx, P, B) => { if (P.prev || idx || !M.video) return ''; const s = (B || S).slots.find(x => x.id === id); return s ? M.video.escena(s, B) : ''; };
   const igNav = dir => { if (ig) openIG(ig.id, ig.idx + dir); };
   // the editor's «Preview» (libre.js): the pieces of the vista cliente for post s with media of proportion R (w/h); the
   // caption as it will go up — the chosen one, else the one already in Notion

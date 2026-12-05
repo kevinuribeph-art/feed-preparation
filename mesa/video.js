@@ -351,7 +351,7 @@
     return n;
   }
   // una referencia que lleva rato esperando (otro navegador pudo dar su vídeo por quitado y el servidor borrarlo a los dos días):
-  // antes de ponerla, su registro; si ya no está, se dice; si está quitado, vuelve
+  // antes de ponerla, su registro; si ya se borró, se dice; si está quitado, vuelve; si no se ve (sin permiso, otra sesión), se pone
   const VIEJA = 9 * 60000, COMPRUEBA = new Set();
   async function comprobarVieja(p) {
     const ruta = p.ref.ruta; if (COMPRUEBA.has(ruta)) return; COMPRUEBA.add(ruta);
@@ -360,8 +360,8 @@
       const filas = await S.leer('videos?select=ruta,quitado,borrado&ruta=eq.' + encodeURIComponent(ruta));
       if (!Array.isArray(filas)) return;
       const f = filas.find(x => x && x.ruta === ruta);
-      if (!f || f.borrado) { pendQuitar([ruta]); limpiarHechas(); toast(`El vídeo de «${p.nombre}» ya no está en el servidor: súbelo otra vez.`, { key: 'video-viejo' }); return; }
-      if (f.quitado) await S.actualizar('videos?ruta=eq.' + encodeURIComponent(ruta) + '&borrado=is.null', { quitado: null });
+      if (f && f.borrado) { pendQuitar([ruta]); limpiarHechas(); toast(`El vídeo de «${p.nombre}» ya no está en el servidor: súbelo otra vez.`, { key: 'video-viejo' }); return; }
+      if (f && f.quitado) await S.actualizar('videos?ruta=eq.' + encodeURIComponent(ruta) + '&borrado=is.null', { quitado: null });
       pendEscribir(pendLeer().map(x => x.ref.ruta === ruta ? { ...x, visto: Date.now() } : x));
       aplicar();
     } catch (e) { /* otra vez en la siguiente vuelta */ }
@@ -370,9 +370,15 @@
   function aplicar() {
     const l = pendLeer(); if (!l.length || MOVIL || X.locked || (V.puede && !V.puede())) return 0;   // con la Mesa al día y sin importar (D-596)
     const st = M.status && M.status(); if (!st || !st.key) return 0;
-    const hechas = []; let n = 0; const ahora = Date.now();
+    const hechas = []; let n = 0; const ahora = Date.now(), ultima = new Map();
+    for (const p of l) if (p.key === st.key && !(ultima.get(p.slot) && ultima.get(p.slot).at >= p.at)) ultima.set(p.slot, p);
     for (const p of l.sort((a, b) => a.at - b.at)) {
       if (p.key !== st.key) continue;
+      if (ultima.get(p.slot) !== p) {   // otra más nueva para el mismo reel: gana esa, como cambiar dos veces (la de antes, la borra el servidor)
+        hechas.push(p.ref.ruta); const u0 = SUBIDAS.get(p.slot);
+        if (u0 && u0.ruta === p.ref.ruta && u0.estado === 'pendiente') { SUBIDAS.delete(p.slot); pintarFila(p.slot); }
+        continue;
+      }
       if (ahora - p.at > VIEJA && !(p.visto && ahora - p.visto < VIEJA)) { comprobarVieja(p); continue; }
       hechas.push(p.ref.ruta);
       const r = V.abierto(p.slot), u = SUBIDAS.get(p.slot);
@@ -418,13 +424,19 @@
   }
 
   // ---------- firmar para verlo (con la sesión de Kevin, D-596) ----------
-  const FIRMAS = new Map();
-  async function firmar(ruta, nueva) {
-    const c = FIRMAS.get(ruta); if (!nueva && c && c.hasta - Date.now() > 5 * 60000) return c.url;
-    const S = sb(); if (!S || !S.firmarSesion) throw new Error('sin conexión con el servidor');
-    const url = await S.firmarSesion('videos', ruta, 3600);
-    FIRMAS.set(ruta, { url, hasta: Date.now() + 3600 * 1000 });
-    return url;
+  const FIRMAS = new Map(), VUELO = new Map(), NOFIRMA = new Map();
+  function firmar(ruta, nueva) {
+    const c = FIRMAS.get(ruta); if (!nueva && c && c.hasta - Date.now() > 5 * 60000) return Promise.resolve(c.url);
+    if (!nueva && VUELO.has(ruta)) return VUELO.get(ruta);   // la misma, una sola petición a la vez
+    const pr = (async () => {
+      const S = sb(); if (!S || !S.firmarSesion) throw new Error('sin conexión con el servidor');
+      const url = await S.firmarSesion('videos', ruta, 3600);
+      FIRMAS.set(ruta, { url, hasta: Date.now() + 3600 * 1000 }); NOFIRMA.delete(ruta);
+      return url;
+    })();
+    VUELO.set(ruta, pr);
+    pr.catch(() => NOFIRMA.set(ruta, Date.now())).finally(() => { if (VUELO.get(ruta) === pr) VUELO.delete(ruta); });
+    return pr;
   }
 
   // ---------- la ventana del reel en el Mac ----------
@@ -459,7 +471,7 @@
   }
   // el ▶ en el sitio de la portada (8.3): con la referencia ya a la vista (la del Mac, la del iPhone)
   const boton = (id, v, nombre) => !v || !V.ref(v) ? '' : `<button type="button" class="vd-play" data-vd="ver" data-slot="${esc(id)}" data-ruta="${esc(v.ruta)}" data-nombre="${esc(nombre || '')}" aria-label="Ver el vídeo${datos(v) ? ' (' + esc(datos(v)) + ')' : ''}">${PLAY}</button>`;
-  const escena = s => (s ? boton(s.id, V.de(s), s.name) : '');
+  const escena = (s, B) => (s ? boton(s.id, V.de(s, B), s.name) : '');
   // un reel sin portada con vídeo: su caja oscura con el ▶
   const caja = s => (V.de(s) ? `<div class="vd-caja">${escena(s)}</div>` : '');
   function pintarFila(id) {
@@ -473,10 +485,10 @@
       if (i) i.style.width = pc + '%';
       return;
     }
-    const foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.vd : null;
+    const ae = document.activeElement, foco = ae && el.contains(ae) ? (ae.dataset.vd || '') : null;   // '' : la fila misma (sin botones)
     const t = document.createElement('div'); t.innerHTML = html; const nuevo = t.firstElementChild;
     el.replaceWith(nuevo);
-    if (foco) { const b = nuevo.querySelector(`[data-vd="${foco}"]`) || nuevo.querySelector('button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando): la fila, no fuera del diálogo
+    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || nuevo.querySelector('button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando): la fila, no fuera del diálogo
   }
 
   // ---------- verlo ----------
@@ -526,7 +538,7 @@
   // tras dibujar la ventana (openDetail en el Mac, dibujar en el iPhone): el vídeo que se estaba viendo, en su sitio, sin pararse
   // (se vuelve a poner en la misma tarea en que se quitó: no llega a pararse); si su ▶ ya no está, se va
   function pintar(d) {
-    if (d && d.querySelectorAll) d.querySelectorAll('.vd-play[data-ruta]').forEach(b => { firmar(b.dataset.ruta).catch(() => null); });   // firmado antes del toque (una hora)
+    if (d && d.querySelectorAll) d.querySelectorAll('.vd-play[data-ruta]').forEach(b => { if (Date.now() - (NOFIRMA.get(b.dataset.ruta) || 0) > 60000) firmar(b.dataset.ruta).catch(() => null); });   // firmado antes del toque (una hora); si falló, no en cada dibujo
     if (!viendo || !d) return;
     const b = d.querySelector(`.vd-play[data-slot="${cssq(viendo.slot)}"][data-ruta="${cssq(viendo.ruta)}"]`);
     if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); } else soltarViendo();
@@ -548,8 +560,9 @@
   // ---------- gestos ----------
   // Esc con el foco en el vídeo: vuelve a la portada (la × lo dice), no cierra la ventana
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && viendo && e.target && e.target.closest && e.target.closest('.vd-ver')) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); } }, true);
-  // recargar o cerrar con una subida a medias: el navegador pregunta antes (la subida se corta, D-600)
-  window.addEventListener('beforeunload', e => { if ([...SUBIDAS.values()].some(u => ['prepara', 'hevc', 'sube', 'espera', 'apunta'].includes(u.estado))) { e.preventDefault(); e.returnValue = ''; } });
+  // recargar o cerrar con una subida a medias: el navegador pregunta antes (la subida se corta, D-600); no en una ventana que mira o
+  // en pausa, cuyas recargas las lanza la Mesa («Usar aquí», la nube), como el editor (D-099)
+  window.addEventListener('beforeunload', e => { if (!X.locked && [...SUBIDAS.values()].some(u => ['prepara', 'hevc', 'sube', 'espera', 'apunta'].includes(u.estado))) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#mesa [data-vd], #movil [data-vd]'); if (!b || b.disabled) return;
     const id = b.dataset.slot, que = b.dataset.vd;
@@ -616,7 +629,7 @@
     fila, escena, boton, caja, pintar, cerrado, soltar, alAbrir,
     estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido } : null; },
     pendientes: () => pendLeer(),
-    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); soltarViendo(); } }
+    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila
   (window.MESA_CARGA = window.MESA_CARGA || {}).video = 'ok';   // D-115 (B2)

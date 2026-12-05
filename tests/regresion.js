@@ -40195,7 +40195,7 @@
     const api = {
       version: 'falso', alCambiar: () => () => {}, usuario: () => ({ id: 'kevin-de-prueba' }), token: async () => { ++F.tk; if ((o.tokenRed || []).includes(F.tk)) { const e = new Error('sin conexión'); e.status = 0; e.codigo = 'red'; throw e; } return 'Bearer-de-prueba-' + F.tk; },
       insertar: async (t, filas) => { F.ins.push([t, filas]); filas.forEach(f => F.reg.push({ ...f, subido: o.subido || new Date().toISOString(), quitado: null })); },
-      leer: async () => F.reg.filter(r => !r.borrado).map(r => ({ ...r })),
+      leer: async (ruta = '') => F.reg.filter(r => !(r.borrado && /borrado=is\.null/.test(ruta))).map(r => ({ ...r })),   // lo borrado, solo al mirar una ruta
       actualizar: async (ruta, campos) => { const r = decodeURIComponent((/ruta=eq\.([^&]+)/.exec(ruta) || [])[1] || ''); F.upd.push([r, campos]); const x = F.reg.find(y => y.ruta === r); if (x) Object.assign(x, campos); },
       firmarSesion: async (b, ruta) => { F.firmas.push(ruta); return 'https://prueba.supabase.co/storage/v1/object/sign/videos/' + ruta + '?token=de-prueba'; }
     };
@@ -40579,12 +40579,13 @@
       T().pendEscribir([]);
       const bc = new W.BroadcastChannel('mesa-video'); try { bc.postMessage({ t: 'pend' }); } finally { setTimeout(() => bc.close(), 500); }
       await hasta(() => !T().SUBIDAS.has('r2'), 3000, 'que deje «se pone…» al oír que otra la puso');
-      // una referencia vieja: su registro, antes de ponerla; quitado vuelve; si ya no está, se dice y no se pone
+      // una referencia vieja: su registro, antes de ponerla; quitado vuelve; si ya se borró, se dice y no se pone
       SF.F.reg.push({ ruta: r1.ruta, cliente_id: CLIENTE, pub: 'r1', mes: MES, peso: r1.peso, subido: new Date(viejo).toISOString(), quitado: new Date().toISOString(), borrado: null });
       T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: r1, at: viejo }]);
       igual(T().aplicar(), 0, 'puso una vieja sin mirar su registro');
       await hasta(() => slot('r1').video && slot('r1').video.ruta === r1.ruta, 3000, 'que la ponga tras mirar');
       ok(SF.F.upd.some(([r, c]) => r === r1.ruta && c.quitado === null), 'no la sacó de «quitado»');
+      SF.F.reg.push({ ruta: r2.ruta, cliente_id: CLIENTE, pub: 'r2', mes: MES, peso: r2.peso, subido: new Date(viejo).toISOString(), quitado: new Date(viejo).toISOString(), borrado: new Date().toISOString() });
       T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: r2, at: viejo }]);
       T().aplicar();
       await aviso(/ya no está en el servidor/, 'el aviso de una que ya no está');
@@ -40598,6 +40599,52 @@
       finally { V.puede = p0; }
       T().aplicar(); await hasta(() => slot('r2').video && slot('r2').video.ruta === r3.ruta, 3000, 'con la Mesa al día, no la puso');
     });
+  });
+  prueba('GH15', 'Lo que vio la segunda ronda (D-600, D-601): el foco sigue en la fila sin botones de un redibujo al siguiente; una ventana que mira no pregunta al recargar; del mismo reel gana la referencia más nueva aunque la vieja espere su registro; un registro que no se ve no tira la referencia (solo lo borrado); firmar, una petición a la vez y un fallo no en cada dibujo; el ▶ con el mes de su tablero', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    const T = () => M.video._test, D = W.document;
+    try {
+      await conServidorFalso({}, async SF => {
+        // el foco: de «Preparando…» a «Terminando…» (ninguna con botones), en la fila; al fallar, en sus botones
+        M._in.openDetail('r1', 0); (await hasta(() => vdFila() && vdFila().querySelector('[data-vd="subir"]'), 3000, '«Subir vídeo»')).focus();
+        const u = { slot: 'r1', estado: 'prepara', peso: 1000, enviado: 0, nombre: 'Reel 1' }; T().SUBIDAS.set('r1', u);
+        T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'preparando, el foco salió de la fila');
+        u.estado = 'apunta'; T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'de preparando a terminando, el foco se fue a ' + (D.activeElement && D.activeElement.tagName));
+        u.estado = 'fallo'; u.error = 'de prueba'; T().pintarFila('r1'); await espera(20);
+        ok(vdFila().contains(D.activeElement) && D.activeElement.tagName === 'BUTTON', 'al fallar, el foco fuera de sus botones');
+        // una ventana que mira (sus recargas las lanza la Mesa): no pregunta
+        u.estado = 'sube'; u.enviado = 500;
+        const bu = () => { const e = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(e); return e.defaultPrevented; };
+        ok(bu(), 'con el turno, recargar a mitad no pregunta');
+        await vvOtra(); ok(!bu(), 'mirando, recargar a mitad de una subida pregunta (frena «Usar aquí» y la nube)'); await vvUsar();
+        T().SUBIDAS.delete('r1'); T().pintarFila('r1');
+        // del mismo reel, la más nueva: la vieja que espera su registro no se pone encima después
+        const key = M.status().key, viejo = Date.now() - 10 * 60000;
+        const ra = ghRef(1, { ruta: `${CLIENTE}/r1/vgh15a.mp4` }), rb = ghRef(1, { ruta: `${CLIENTE}/r1/vgh15b.mp4` }), rc = ghRef(2, { ruta: `${CLIENTE}/r2/vgh15c.mp4` });
+        SF.F.reg.push({ ruta: ra.ruta, cliente_id: CLIENTE, pub: 'r1', mes: MES, peso: ra.peso, subido: new Date(viejo).toISOString(), quitado: null, borrado: null });
+        T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: ra, at: viejo }, { key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: rb, at: Date.now() }]);
+        igual(T().aplicar(), 1, 'no puso la más nueva');
+        igual(M.video.pendientes().length, 0, 'la de antes sigue esperando');
+        await espera(300); igual(slot('r1').video.ruta, rb.ruta, 'la de antes se puso encima');
+        // un registro que no se ve (sin permiso, otra sesión) no es «borrado»: se pone
+        T().pendEscribir([{ key, slot: 'r2', nombre: 'Reel 2', mes: MES, ref: rc, at: viejo }]);
+        T().aplicar(); await hasta(() => slot('r2').video && slot('r2').video.ruta === rc.ruta, 3000, 'un registro que no se ve tiró la referencia');
+        // firmar: tres dibujos, una petición; si falla, no otra en cada dibujo
+        const d = D.createElement('div'); d.innerHTML = `<button class="vd-play" data-ruta="${CLIENTE}/r1/vgh15d.mp4"></button>`;
+        const f0 = SF.F.firmas.length; M.video.pintar(d); M.video.pintar(d); M.video.pintar(d);
+        await espera(50); igual(SF.F.firmas.length - f0, 1, 'tres dibujos, las firmas');
+        const fs0 = SF.api.firmarSesion; SF.api.firmarSesion = async (b, r) => { SF.F.firmas.push(r); throw Object.assign(new Error('no'), { status: 500 }); };
+        try {
+          d.innerHTML = `<button class="vd-play" data-ruta="${CLIENTE}/r1/vgh15e.mp4"></button>`;
+          const f1 = SF.F.firmas.length; M.video.pintar(d); await espera(30); M.video.pintar(d); await espera(30);
+          igual(SF.F.firmas.length - f1, 1, 'tras fallar, otra firma en cada dibujo');
+        } finally { SF.api.firmarSesion = fs0; }
+        // el ▶ con el mes de su tablero (la ventana como Instagram de otro tablero)
+        const s0 = { ...slot('r1'), date: null, video: ghRef(1) };
+        ok(M.video.escena(s0, { month: M.board().month }) !== '', 'con el mes de su tablero, sin ▶');
+        igual(M.video.escena(s0, { month: '2020-01' }), '', 'con un tablero de un mes que ya no guarda vídeos, el ▶');
+      });
+    } finally { if (M._in.mira) await vvUsar(); }
   });
   // ---- /mesa-70 · lote 8 ----
 

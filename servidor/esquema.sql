@@ -19,6 +19,8 @@
 --     sus tareas y notas visibles (`tareas_notas`) y comenta cada sesión (`comentarios_sesion`), con las mismas reglas.
 --   · Los archivos no se abren desde fuera: los firma la función `firmar` (servidor/funciones/firmar.ts) con caducidad fija
 --     y solo si los usa algo que ese cliente puede ver.
+--   · El vídeo de un reel (D-595 a D-597) vive en el almacén `videos`, con su registro (`videos`, solo de Kevin) y su referencia en
+--     la publicación (`publicaciones.video`); lo borra solo el servidor (función `videos`), con su regla: el mes actual y uno atrás.
 --   · Los errores para el cliente son códigos HTTP claros (PTxxx) y no distinguen lo ajeno de lo que no existe.
 
 -- ───────────────────────── Tablas ─────────────────────────
@@ -758,3 +760,26 @@ create policy archivos_kevin_cambiar on storage.objects for update to authentica
 drop policy if exists archivos_kevin_borrar on storage.objects;
 create policy archivos_kevin_borrar on storage.objects for delete to authenticated
   using (bucket_id in ('fotos', 'facturas') and (select public.es_dueno()));
+
+-- Los vídeos de los reels (D-595): `videos/<cliente>/<publicación de la Mesa>/<nombre nuevo en cada subida>.mp4|.mov`, solo MP4 y
+-- MOV y 500 MB por archivo (524 288 000 bytes: la misma cifra en la Mesa; el tope global del proyecto lo pone `tools/web.mjs
+-- videos`). Solo Kevin sube (también por partes, TUS) y firma para ver, con su sesión; con una sesión nadie cambia ni borra un
+-- vídeo: los borra el servidor con la clave secreta (función `videos`, D-597), así que cambiar uno es subir otro con otro nombre.
+-- Los clientes no leen el almacén: `firmar` les da la URL de lo que nombra una fila visible de su cliente (D-596). Y una política
+-- restrictiva, como la de `mesa`: ninguna política futura, de nadie, abre `videos` a quien no es Kevin.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('videos', 'videos', false, 524288000, array['video/mp4', 'video/quicktime'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists videos_ver on storage.objects;
+create policy videos_ver on storage.objects for select to authenticated
+  using (bucket_id = 'videos' and (select public.es_dueno()));
+drop policy if exists videos_subir on storage.objects;
+create policy videos_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'videos' and (select public.es_dueno())
+              and name ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$');
+drop policy if exists videos_solo_dueno on storage.objects;
+create policy videos_solo_dueno on storage.objects as restrictive for all to public
+  using (bucket_id <> 'videos' or (select public.es_dueno()))
+  with check (bucket_id <> 'videos' or (select public.es_dueno()));

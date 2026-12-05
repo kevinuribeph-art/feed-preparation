@@ -1,8 +1,10 @@
 // Función `firmar` del portal de clientes (Supabase Edge Function, Deno, sin dependencias). Revisión del lote 1.
 // Un cliente no lee el almacén de archivos: pide aquí las URL de lo que necesita. Solo se firman las rutas que usa algo que
 // esa persona puede ver (lo decide la base con sus permisos por fila, preguntando con su propia sesión), y con caducidad
-// fija: 10 minutos las fotos y 60 s las facturas. La aplica `node tools/web.mjs funciones <pruebas|real>`.
-//   POST /functions/v1/firmar  { bucket: 'fotos' | 'facturas', rutas: string[] }  →  { urls: { ruta: url } }
+// fija: 10 minutos las fotos, 60 s las facturas y una hora los vídeos de los reels (D-596: el reproductor vuelve a firmar si
+// caduca). La aplica `node tools/web.mjs funciones <pruebas|real>`.
+//   POST /functions/v1/firmar  { bucket: 'fotos' | 'facturas' | 'videos', rutas: string[] }  →  { urls: { ruta: url } }
+// Kevin no la usa: firma con su sesión (la Mesa no está en `PERMITIDO`).
 
 const URL_P = Deno.env.get('SUPABASE_URL') ?? '';
 // Solo las claves nuevas del proyecto (`sb_publishable_…` y `sb_secret_…`), que Supabase pone en el entorno de la función. Nunca
@@ -10,8 +12,10 @@ const URL_P = Deno.env.get('SUPABASE_URL') ?? '';
 const nuevas = (n: string) => { try { const v = JSON.parse(Deno.env.get(n) ?? '{}').default; return typeof v === 'string' ? v : ''; } catch { return ''; } };
 const PUBLICA = nuevas('SUPABASE_PUBLISHABLE_KEYS');
 const SECRETA = nuevas('SUPABASE_SECRET_KEYS');
-const TTL: Record<string, number> = { fotos: 600, facturas: 60 };
+const TTL: Record<string, number> = { fotos: 600, facturas: 60, videos: 3600 };
 const RUTA = /^[a-z0-9-]+\/[a-z0-9._-]+$/;
+// un vídeo (D-595): <cliente>/<publicación de la Mesa>/<nombre>.mp4|.mov
+const RUTA_VIDEO = /^[a-z0-9][a-z0-9-]{0,39}\/[a-z0-9._-]{1,80}\/[a-z0-9._-]{1,80}\.(mp4|mov)$/;
 
 // Solo el portal (y una copia de pruebas en este Mac) la llama desde un navegador; sin cabecera, el navegador no deja leerla.
 const PERMITIDO = (o: string | null) => !!o && (o === 'https://clientes.uribevisuals.studio' || /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o));
@@ -43,7 +47,8 @@ Deno.serve(async (req) => {
   const bucket = String(pedido.bucket ?? '');
   if (!Object.hasOwn(TTL, bucket) || !Array.isArray(pedido.rutas)) return responder({ error: 'pedido' }, 400, origen);
   if (pedido.rutas.length > 100) return responder({ error: 'como mucho 100 rutas por petición' }, 413, origen);
-  const rutas = pedido.rutas.filter((r): r is string => typeof r === 'string' && RUTA.test(r));
+  const forma = bucket === 'videos' ? RUTA_VIDEO : RUTA;
+  const rutas = pedido.rutas.filter((r): r is string => typeof r === 'string' && forma.test(r));
   if (!rutas.length) return responder({ error: 'pedido' }, 400, origen);
 
   // Lo que esta persona puede ver, preguntado con su sesión: los permisos por fila deciden. Por páginas de 1000 filas.
@@ -65,6 +70,11 @@ Deno.serve(async (req) => {
       for (const fila of typeof s === 'number' ? [] : s) for (const r of (fila.fotos as string[]) ?? []) if (typeof r === 'string') puede.add(r);
       for (const fila of p) for (const im of (fila.imagenes as { ruta?: string; mini?: string }[]) ?? []) { if (im?.ruta) puede.add(im.ruta); if (im?.mini) puede.add(im.mini); }
       for (const fila of c) if (fila.foto) puede.add(String(fila.foto));
+    } else if (bucket === 'videos') {
+      // el vídeo de un reel (D-596): el que nombra una fila visible de su cliente (en una collab, las dos)
+      const p = await todas('publicaciones?select=video&visible=is.true&video=not.is.null');
+      if (typeof p === 'number') return responder({ error: 'sin permiso' }, p === 401 ? 401 : 403, origen);
+      for (const fila of p) { const v = fila.video as { ruta?: unknown } | null; if (v && typeof v.ruta === 'string') puede.add(v.ruta); }
     } else {
       const p = await todas('pagos?select=pdf');
       if (typeof p === 'number') return responder({ error: 'sin permiso' }, p === 401 ? 401 : 403, origen);

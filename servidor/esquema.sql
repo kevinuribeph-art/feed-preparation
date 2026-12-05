@@ -138,6 +138,30 @@ create table if not exists public.publicaciones (
 -- La marca de lo leído por Kevin vive en `lecturas` (un upsert con ella en la publicación no podía leer su propia columna).
 alter table public.publicaciones drop column if exists vistas_hasta;
 create index if not exists publicaciones_mes on public.publicaciones (cliente_id, mes);
+-- El vídeo de un reel (D-596): la referencia a su archivo del almacén `videos` (abajo, «Archivos privados»): la ruta, el peso en
+-- bytes, el tipo y, si la Mesa supo leerlos, la duración en segundos, el ancho y el alto. Lo pone Kevin al enviar; el cliente lo
+-- ve por `firmar` si la fila es visible (en una collab, las dos filas nombran el mismo archivo). Nulo en lo enviado antes y en lo
+-- que mande una Mesa anterior (no lo conoce: un envío suyo no lo toca). Lo vacía el servidor al borrar su archivo (D-597).
+-- Cada comprobación, dentro de un `case`: así un valor de otro tipo es un CHECK que no se cumple, nunca un error de conversión.
+alter table public.publicaciones add column if not exists video jsonb;
+alter table public.publicaciones drop constraint if exists publicaciones_video_check;
+alter table public.publicaciones add constraint publicaciones_video_check check (video is null or case
+  when jsonb_typeof(video) <> 'object' then false
+  when (video - array['ruta', 'peso', 'tipo', 'duracion', 'ancho', 'alto']) <> '{}'::jsonb then false
+  when coalesce(jsonb_typeof(video -> 'ruta'), '') <> 'string'
+    or (video ->> 'ruta') !~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$' then false
+  when coalesce(jsonb_typeof(video -> 'tipo'), '') <> 'string' or (video ->> 'tipo') not in ('video/mp4', 'video/quicktime') then false
+  when coalesce(jsonb_typeof(video -> 'peso'), '') <> 'number' then false
+  when (video ->> 'peso')::numeric not between 1 and 524288000 or (video ->> 'peso')::numeric <> trunc((video ->> 'peso')::numeric) then false
+  when coalesce(jsonb_typeof(video -> 'duracion'), 'null') not in ('null', 'number') then false
+  when jsonb_typeof(video -> 'duracion') = 'number' and (video ->> 'duracion')::numeric not between 0.01 and 7200 then false
+  when coalesce(jsonb_typeof(video -> 'ancho'), 'null') not in ('null', 'number')
+    or coalesce(jsonb_typeof(video -> 'alto'), 'null') not in ('null', 'number') then false
+  when jsonb_typeof(video -> 'ancho') = 'number' and ((video ->> 'ancho')::numeric not between 1 and 16384
+    or (video ->> 'ancho')::numeric <> trunc((video ->> 'ancho')::numeric)) then false
+  when jsonb_typeof(video -> 'alto') = 'number' and ((video ->> 'alto')::numeric not between 1 and 16384
+    or (video ->> 'alto')::numeric <> trunc((video ->> 'alto')::numeric)) then false
+  else true end);
 
 create table if not exists public.sesiones (
   cliente_id text not null references public.clientes on delete cascade,
@@ -234,6 +258,34 @@ alter table public.entregas add constraint entregas_enlace_check
   check (enlace is null or (enlace ~ '^https://[^[:space:]]+$' and char_length(enlace) <= 1000));
 alter table public.entregas drop constraint if exists entregas_entregada_check;
 alter table public.entregas add constraint entregas_entregada_check check (enlace is null or entregada is not null);
+
+-- Los vídeos de los reels (D-596): un registro por archivo del almacén `videos`, solo de Kevin. La Mesa lo escribe al acabar cada
+-- subida (desde qué cliente se subió, de qué publicación de la Mesa, su mes y su peso) y lo marca `quitado` al cambiar o quitar el
+-- vídeo; nunca borra un archivo. Los borra el servidor (función `videos`, D-597): los de un mes de dos meses atrás o antes, los
+-- quitados hace más de dos días que ya no nombra ninguna fila de `publicaciones` y los archivos sin registro de más de dos días; al
+-- borrar uno lo apunta en `borrado`. Las horas las pone el servidor (`video_registro`); `borrado`, solo el servidor.
+create table if not exists public.videos (
+  ruta       text primary key,
+  cliente_id text not null,
+  pub        text not null,
+  mes        text not null,
+  peso       bigint,
+  subido     timestamptz not null default now(),
+  quitado    timestamptz,
+  borrado    timestamptz
+);
+alter table public.videos drop constraint if exists videos_ruta_check;
+alter table public.videos add constraint videos_ruta_check
+  check (ruta ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$' and split_part(ruta, '/', 1) = cliente_id);
+alter table public.videos drop constraint if exists videos_cliente_check;
+alter table public.videos add constraint videos_cliente_check check (cliente_id ~ '^[a-z0-9][a-z0-9-]{0,39}$');
+alter table public.videos drop constraint if exists videos_pub_check;
+alter table public.videos add constraint videos_pub_check check (char_length(pub) between 1 and 120 and pub !~ '[[:cntrl:]]');
+alter table public.videos drop constraint if exists videos_mes_check;
+alter table public.videos add constraint videos_mes_check check (mes ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
+alter table public.videos drop constraint if exists videos_peso_check;
+alter table public.videos add constraint videos_peso_check check (peso is null or peso between 1 and 524288000);
+create index if not exists videos_vivos on public.videos (mes) where borrado is null;
 
 create table if not exists public.aprobaciones (
   id           uuid primary key default gen_random_uuid(),
@@ -493,6 +545,23 @@ begin
   return new;
 end $$;
 
+-- El registro de un vídeo (D-596): al subirlo, la hora del servidor y sin quitar ni borrar; después, ruta, cliente, publicación,
+-- subida y borrado no cambian, «quitado» guarda su primera hora (cambiar otra vez no la mueve; vaciarlo lo devuelve, p. ej. con
+-- un «Deshacer») y uno ya borrado no se toca. El servidor, al borrar su archivo, pasa por aquí con `portal.desde_videos`.
+create or replace function public.video_registro() returns trigger
+  language plpgsql set search_path = '' as $$
+begin
+  if current_setting('portal.desde_videos', true) = '1' then return new; end if;
+  if tg_op = 'INSERT' then
+    new.subido := now(); new.quitado := null; new.borrado := null;
+    return new;
+  end if;
+  if old.borrado is not null then raise exception 'ese vídeo ya se borró' using errcode = 'PT409'; end if;
+  new.ruta := old.ruta; new.cliente_id := old.cliente_id; new.pub := old.pub; new.subido := old.subido; new.borrado := null;
+  new.quitado := case when new.quitado is null then null when old.quitado is not null then old.quitado else now() end;
+  return new;
+end $$;
+
 -- Un comentario: de un cliente suyo (o de Kevin) y en una publicación que puede ver.
 create or replace function public.comprobar_comentario() returns trigger
   language plpgsql security definer set search_path = '' as $$
@@ -554,6 +623,8 @@ create trigger aprobaciones_aplicar after insert on public.aprobaciones for each
 drop trigger if exists publicaciones_conservar on public.publicaciones;
 drop trigger if exists publicaciones_enviar on public.publicaciones;
 create trigger publicaciones_enviar before insert or update on public.publicaciones for each row execute function public.al_enviar();
+drop trigger if exists videos_registro on public.videos;
+create trigger videos_registro before insert or update on public.videos for each row execute function public.video_registro();
 drop trigger if exists comentarios_firmar on public.comentarios;
 drop trigger if exists comentarios_comprobar on public.comentarios;
 drop trigger if exists comentarios_1_comprobar on public.comentarios;
@@ -623,6 +694,13 @@ grant select, insert, update, delete on public.sesiones, public.meses, public.pa
 grant insert, update, delete on public.publicaciones to authenticated;
 grant select (cliente_id, pid, mes, orden, tipo, nombre, fecha, sin_hora, caption, imagenes, estado, version, visible, enviada)
   on public.publicaciones to authenticated;
+grant select (video) on public.publicaciones to authenticated;   -- D-596: lo nombra `firmar` y lo pinta el portal
+-- El registro de los vídeos (D-596): solo Kevin, y por columnas (las horas y `borrado` las pone el servidor).
+alter table public.videos enable row level security;
+revoke all on public.videos from anon, authenticated;
+grant all on public.videos to service_role;
+grant select, insert (ruta, cliente_id, pub, mes, peso), update (mes, quitado) on public.videos to authenticated;
+revoke execute on function public.video_registro() from public, anon, authenticated;
 -- Aprobaciones y comentarios: sin el uuid del autor (basta su nombre).
 grant select (id, cliente_id, pid, version, decision, motivo, diapositiva, autor_nombre, hora) on public.aprobaciones to authenticated;
 grant insert (cliente_id, pid, version, decision, motivo, diapositiva) on public.aprobaciones to authenticated;
@@ -736,6 +814,11 @@ drop policy if exists lecturas_mias on public.lecturas;
 create policy lecturas_mias on public.lecturas for all to authenticated
   using (user_id = (select auth.uid()) and (select public.es_dueno()))
   with check (user_id = (select auth.uid()) and (select public.es_dueno()));
+
+-- El registro de los vídeos es de Kevin (D-596); un cliente no lo ve.
+drop policy if exists videos_kevin on public.videos;
+create policy videos_kevin on public.videos for all to authenticated
+  using ((select public.es_dueno())) with check ((select public.es_dueno()));
 
 -- ───────────────────────── Archivos privados ─────────────────────────
 -- Rutas: fotos/<cliente>/<sha256>.jpg (y -m.jpg), facturas/<cliente>/<id>.pdf. Solo Kevin lista, sube y borra; los

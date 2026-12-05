@@ -130,7 +130,10 @@
   const alTareas = () => { if (SES || sesLee) leerSes(); };   // a session or a task changed (here or in another tab); during the first reading, it reads again
   // a client's task in its calendars (D-586): the chip of Mes in Tareas, on its day; today's and the gone ones marked as there (D-300).
   // A task of several days (D-590), on each of its days, square where it goes on, as a session; its time on its first day. Things of
-  // several days go first each day, in the same order, so that they read as one bar (t -1.5)
+  // several days go first each day, in the same order, so that they read as one bar (t -9, enOrden)
+  // a day's order: by time; things of several days first (before deliveries and hitos too), by their first day and then their id, as
+  // Semana and Mes (personal.js), so that each keeps its row
+  const enOrden = (u, v) => u.t - v.t || (u.t === -9 ? (u.f < v.f ? -1 : u.f > v.f ? 1 : String(u.i).localeCompare(String(v.i))) : 0);
   function tkHTML(X, x, today, d) {
     const m = x.fin < today ? ' venc' : (d ? d === today : x.fecha <= today) ? ' hoy' : '', t = (!d || x.fecha === d) ? x.hora : '';   // «hoy» only on today's chip
     const sg = d && x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';
@@ -230,9 +233,9 @@
     const sd = {};
     if (SES && S.client) for (const x of SES) {
       if (!x.clientes.includes(S.client) || (client && !x.visible)) continue;
-      for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fin > x.fecha ? -1.5 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
+      for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });
     }
-    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client) for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fin > x.fecha ? -1.5 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586), each day of one of several (D-590)
+    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client) for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });   // its tasks (D-586), each day of one of several (D-590)
     // a client of «Solo contenido» (D-290): its deliveries, a chip each on its deadline (✓ once delivered), no posts, steps nor Notion
     const cont = !!(X.esContenido && X.esContenido(S.client));
     if (cont && X.ent) for (const r of X.ent.vivas(S.client)) { if (r.fecha >= sp.plo && r.fecha <= sp.hi || r.fecha.slice(0, 7) === m) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 }); }
@@ -251,7 +254,7 @@
         const cls = `cday${inM ? '' : ' out'}${d < sp.plo || d > sp.hi ? ' off' : d < sp.lo ? ' prevc' : inM ? '' : ' otromes'}${d === today ? ' today' : ''}`;
         const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
         body += `<div class="${cls}" data-day="${d}"><div class="dh"><span class="dn">${num}</span>${k > 1 && !client ? `<span class="dmany" title="${k} publicaciones este día">${k}</span>` : ''}</div>`
-          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.k ? tkHTML(X, it.k, today, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
+          + (sd[d] ? [...items, ...sd[d]].sort(enOrden) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.k ? tkHTML(X, it.k, today, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
       }
       total += n;
     }
@@ -306,9 +309,9 @@
     const rows = Math.ceil((dow(first) + dim) / 7), fin = addDays(start, rows * 7 - 1), sd = {};
     if (SES) for (const x of SES) {
       if (!x.clientes.includes(cli) || x.fin < start || x.fecha > fin || (vc && !x.visible)) continue;
-      for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fin > x.fecha ? -1.5 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
+      for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });
     }
-    if (!vc) for (const x of TAR) if (x.cliente === cli) for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fin > x.fecha ? -1.5 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586), each day of one of several (D-590)
+    if (!vc) for (const x of TAR) if (x.cliente === cli) for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });   // its tasks (D-586), each day of one of several (D-590)
     if (X.ent && !esp) for (const r of X.ent.vivas(cli)) if (r.fecha >= start && r.fecha <= fin) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 });
     hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392), also in its «Vista cliente» (D-393)
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
@@ -316,7 +319,7 @@
       const d = addDays(start, i), inM = d.slice(0, 7) === m;
       const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
       body += `<div class="cday${inM ? '' : ' out otromes'}${d === today ? ' today' : ''}" data-day="${d}"><div class="dh"><span class="dn">${num}</span></div>`
-        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : it.k ? tkHTML(X, it.k, today, d) : sesHTML(X, it.x, d)).join('') + '</div>';
+        + (sd[d] || []).sort(enOrden).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : it.k ? tkHTML(X, it.k, today, d) : sesHTML(X, it.x, d)).join('') + '</div>';
     }
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;

@@ -39876,7 +39876,14 @@
       const enOrden = [...q('.side > .cal .cday[data-day="2026-11-11"]').querySelectorAll('.chip[data-tk]')].map(x => x.dataset.tk);
       ok(enOrden.indexOf(t.id) < enOrden.indexOf(t2.id), 'la de varios días, primero también su primer día: ' + json(enOrden));
       await M.personal.eliminar(t2.id); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
-      await hasta(() => !chip(t2.id, '2026-11-11'), 3000, 'sin la de las 08:00'); await espera(400);   // el calendario ya redibujado: si no, corta el arrastre
+      await hasta(() => !chip(t2.id, '2026-11-11'), 3000, 'sin la de las 08:00');
+      // a session of several days that starts in the middle of the stretch: below it, as in Semana (by their first day)
+      const se = await M.sesiones._test.crear({ txt: 'Sesión GF4', clase: 'foto', fecha: '2026-11-12', cliente: CLIENTE, fin: { fecha: '2026-11-13' } }); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => q(`.side > .cal .cday[data-day="2026-11-12"] .chip[data-ses]`), 3000, 'el chip de la sesión');
+      const del12 = [...q('.side > .cal .cday[data-day="2026-11-12"]').querySelectorAll('.chip[data-tk], .chip[data-ses]')].map(x => x.dataset.tk || 'ses');
+      ok(del12.indexOf(t.id) === 0 && del12.indexOf('ses') === 1, 'la tarea que empezó antes sigue arriba: ' + json(del12));
+      await M.personal.eliminar(se.id); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => !q(`.side > .cal .cday[data-day="2026-11-12"] .chip[data-ses]`), 3000, 'sin la sesión'); await espera(400);   // el calendario ya redibujado: si no, corta el arrastre
       // dragged from a middle day: the whole stretch moves
       await caArrastra(`.side > .cal .cday[data-day="2026-11-13"] .chip[data-tk="${t.id}"]`, '.side > .cal .cday[data-day="2026-11-20"]');
       let r = await caRec(t.id); igual([r.fecha, r.hora, r.fin && r.fin.fecha], ['2026-11-18', '10:00', '2026-11-21'], 'arrastrada desde un día de en medio');
@@ -40019,6 +40026,50 @@
         } finally { await C.fin(); }
       });
     } finally { relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('GF9', 'El fin del iPhone tras otra edición (D-592; segunda ronda de la revisión del lote 6): una fecha que sustituye a otra aún sin subir se lleva el fin atado a ella y manda el suyo con lo que dejará lo guardado; con un fin nuevo, sus días no salen en rojo por el grupo de antes', async () => {
+    const key = await tableroMovil(); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
+    const id = 'tkgf9otra', id2 = 'tkgf9roja', ahora = new W.Date().toISOString();
+    const T0 = { id, tipo: 'tarea', txt: 'Otra edición GF9', fecha: '2026-11-04', fin: { fecha: '2026-11-06' }, creada: ahora, at: ahora };
+    const T2 = { id: id2, tipo: 'tarea', txt: 'Alargada GF9', fecha: '2026-11-01', fin: { fecha: '2026-11-03' }, creada: ahora, at: ahora };
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put(T0, id); st.put(T2, id2); });
+    const sinColas = () => ['2', '8'].forEach(n => W.localStorage.removeItem('mesa-movil-ops' + n));
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-03T10:00:00+01:00');
+          C.sv.escribirMac('tareas', id, T0); C.sv.escribirMac('tareas', id2, T2);
+          // a first edition still to go up: date 10, last day 15, tied to it
+          const at0 = Date.now(), base = { slot: id, nombre: T0.txt, estado: 'nueva' };
+          W.localStorage.setItem('mesa-movil-ops2', JSON.stringify([{ ...base, id: 'opgf9fecha', campo: 'tareaFecha', valor: '2026-11-10', visto: '2026-11-04', at: at0 }]));
+          W.localStorage.setItem('mesa-movil-ops8', JSON.stringify([{ ...base, id: 'opgf9fin', campo: 'tareaFin', valor: '2026-11-15', visto: '2026-11-12', tras: 'opgf9fecha', at: at0 + 1 }]));
+          await M.movil.releer(); await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id}"]`);
+          clicCara(`#movil [data-a="tver"][data-id="${id}"]`); let h = await hojaCara('.mv-hasta', 'la hoja');
+          ok(/Dom 15 nov/.test(mvTxt(h.querySelector('.mv-hasta'))), 'la hoja no enseña lo que se está guardando: ' + mvTxt(h.querySelector('.mv-hasta')));
+          clicCara('#movil .hoja [data-ed-abre="fecha"]'); await hojaCara('.selcal', 'el calendario de la fecha'); clicCara('#movil .hoja [data-dia="2026-11-20"]'); await espera(60);
+          ok(/Mié 25 nov/.test(mvTxt(W.document.querySelector('#movil .hoja .mv-hasta'))), 'la fecha no movió el fin: ' + mvTxt(W.document.querySelector('#movil .hoja .mv-hasta')));
+          C.corte.demora = 4000; clicCara('#movil .hoja [data-ed-a="guardar"]'); await espera(60);
+          const f2 = JSON.parse(W.localStorage.getItem('mesa-movil-ops2') || '[]').filter(o => o.campo === 'tareaFecha' && o.slot === id), f8 = gfCola8().filter(o => o.slot === id);
+          igual(f2.map(o => o.valor), ['2026-11-20'], 'su fecha');
+          igual(f8.map(o => [o.valor, o.visto, o.tras === (f2[0] || {}).id]), [['2026-11-25', '2026-11-22', true]], 'su fin: el nuevo, atado a la fecha nueva y con lo que dejará lo guardado (sin el de antes suelto)');
+          C.corte.demora = 0;
+          await hasta(async () => { const r = await M._in.idbGet('tareas', id); return r.fecha === '2026-11-20' && r.fin && r.fin.fecha === '2026-11-25'; }, 15000, 'del 20 al 25');
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+          // gone past and lengthened: while it is saved, its new days without the red of its group of before
+          relojEn('2026-11-05T10:00:00+01:00'); await M.movil.releer(); await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id2}"]`);
+          clicCara(`#movil [data-a="tver"][data-id="${id2}"]`); h = await hojaCara('.mv-hasta', 'la hoja de la pasada');
+          clicCara('#movil .hoja [data-ed-abre="hasta"]'); await hojaCara('.mv-hasta + .mv-desp .selcal', 'su calendario'); clicCara('#movil .hoja .mv-hasta + .mv-desp [data-dia="2026-11-08"]'); await espera(60);
+          C.corte.demora = 3000; clicCara('#movil .hoja [data-ed-a="guardar"]'); await espera(60);
+          const fila = await hasta(() => W.document.querySelector(`#movil [data-a="tver"][data-id="${id2}"]`), 3000, 'su fila');
+          ok(/1 – 8 nov/.test(mvTxt(fila).replace(/ /g, ' ')) && ![...fila.querySelectorAll('.roja')].some(e => /8 nov/.test(e.textContent)), 'mientras se guarda, sus días nuevos y sin rojo: ' + fila.innerHTML.slice(0, 300));
+          C.corte.demora = 0;
+          await hasta(async () => (await gfFin(id2)) === '2026-11-08', 15000, 'el fin nuevo');
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+        } finally { C.corte.demora = 0; await C.fin(); }
+      });
+    } finally { sinColas(); relojVuelve(); await sinTareas(); }
   });
 
   // ---- /mesa-70 · lote 6 ----

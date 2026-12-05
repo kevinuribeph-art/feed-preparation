@@ -1934,11 +1934,11 @@
     if (finV !== null && P6 && P6.rangoT && P6.marcaT) { const kk = { tipo: 'tarea', fecha: x.fecha, hora: x.hora, fin: finV ? { fecha: finV } : null, hecha: x.hecha }; x = { ...x, rango: P6.rangoT(kk), marca: P6.marcaT(kk, hoy()), fin: finV || x.fecha }; }
     const nota = x.tipo === 'nota', ses = x.tipo === 'sesion', i0 = ses ? sesIni(x) : null, iop = i0 && i0.op ? i0 : null;
     if (iop) x = { ...x, fecha: iop.fecha || null, hora: iop.fecha ? iop.hora : '' };   // una sesión que cambia de fecha desde su fila: la nueva, ya a la vista (D-501)
-    if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT({ ...x, fin: x.fin && x.fin > (x.fecha || '') ? { fecha: x.fin } : null }, hoy()) };   // su fin, como lo lee el núcleo   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
+    if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT(x.tipo === 'tarea' ? { ...x, fin: x.fin && x.fin > (x.fecha || '') ? { fecha: x.fin } : null } : x, hoy()) };   // una tarea, con su fin como lo lee el núcleo   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
     const meta = [];
     if (nota) meta.push(`Nota · ${esc(plural(String(x.txt).split('\n').length, 'línea', 'líneas'))}`);
     if (x.hecha && !nota) meta.push(`Hecha a las ${esc(X().localTime(x.hecha))}`);
-    else if (x.rango && !iop) meta.push((fop ? x.marca === 'pasado' : x.grupo === 'pasado') ? `<span class="roja">${esc(x.rango)}</span>` : esc(x.rango));   // a task of several days, its days, in every group (D-592); with a new date being saved, the new ones
+    else if (x.rango && !iop) meta.push((finV !== null ? x.marca === 'pasado' : x.grupo === 'pasado') ? `<span class="roja">${esc(x.rango)}</span>` : esc(x.rango));   // a task of several days, its days, in every group (D-592); with a new date being saved, the new ones
     else if (x.grupo === 'pasado' && x.fecha && !iop) meta.push(`<span class="roja">${esc(corto(x.fecha))}</span>`);
     else if ((x.grupo === 'despues' || o.fecha || iop) && x.fecha) meta.push(esc(cap1(DS[dow(x.fecha)]) + ' ' + corto(x.fecha)));
     if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
@@ -2474,7 +2474,7 @@
         if (opF) ops.push({ ...base, id: opF, campo: 'tareaFecha', valor: ed.fecha, visto: o0.fecha });
         // el fin, su propia operación (D-592, mesa-movil-ops8), detrás de la fecha: lo visto es lo que dejará la fecha al moverse; con
         // la fecha, atado a ella (tras): si la fecha no entra (o gana la de la Mesa), el fin tampoco
-        const finEsp = ed.fecha !== o1.fecha ? finTras(o1, ed.fecha) : o1.fin;
+        const finEsp = ed.fecha !== o0.fecha ? finTras(o0, ed.fecha) : o0.fin;   // lo guardado tras moverse su fecha, como el visto de los demás campos
         if (ed.fecha && ed.fin !== finEsp) ops.push({ ...base, campo: 'tareaFin', valor: ed.fin, visto: finEsp, ...(opF ? { tras: opF } : {}) });
         if (ed.cliente !== o1.cliente) ops.push({ ...base, campo: 'tareaCliente', valor: ed.cliente, visto: o0.cliente });
         const det = ed.detalles.replace(/^\s*\n|\s+$/g, ''); if (det !== o1.detalles.replace(/^\s*\n|\s+$/g, '')) ops.push({ ...base, campo: 'tareaDetalles', valor: det, visto: o0.detalles });
@@ -3301,7 +3301,10 @@
       const f = firma(op0);
       if (l.some(x => x.estado === 'nueva' && firma(x) === f) || nuevas.some(x => firma(x) === f)) continue;
       const op = { ...op0, id: op0.id || nuevoOp(), at: Date.now(), estado };
-      for (let i = l.length - 1; i >= 0; i--) if (l[i].id !== ENVUELO && mismoCampo(l[i], op)) l.splice(i, 1);
+      // la sustituida se va con lo atado a ella (tras): un fin atado a una fecha que ya no va, no entra suelto (D-592)
+      const fuera = new Set(l.filter(x => x.id !== ENVUELO && mismoCampo(x, op)).map(x => x.id));
+      for (const x of l) if (x.tras && fuera.has(x.tras) && x.id !== ENVUELO) fuera.add(x.id);
+      for (let i = l.length - 1; i >= 0; i--) if (fuera.has(l[i].id)) l.splice(i, 1);
       nuevas.push(op);
     }
     // una atada (tras) cuya operación no quedó apuntada (era repetida de otra que se guarda) no entra sola: sería el aviso de algo que no existe

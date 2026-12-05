@@ -74,6 +74,7 @@
     // la cabecera y la barra del mes
     ['.appbar .brand', 'ver'],                                     // el símbolo: la página personal
     ['.mescab .mescab-fl, .mescab button[data-mes]', 'ver'],       // los meses
+    ['.ifb button, .ifg button', 'ver'],                          // «Por qué» y el pago del mes, y su globo (D-577, D-578)
     ['input.clientToggle', 'ver'],                                 // «Vista cliente»
     ['[data-tema]', 'ver'],                                        // el tema, en el menú del símbolo
     // el feed, la bandeja y la ventana de una publicación
@@ -501,7 +502,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.4',
+    version: '1.5',
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

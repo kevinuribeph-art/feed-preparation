@@ -44,6 +44,8 @@ const leerArchivo = r => readFileSync(join(RAIZ, r), 'utf8');
 const aLas4 = dia => { for (const h of ['02', '03']) { const t = `${dia}T${h}:00:00Z`; if (V.horaMadrid(Date.parse(t)) === V.HORA) return t; } throw new Error('sin hora'); };
 const mesMenos = (mes, k) => { const [a, m] = mes.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 - k, 1)); return d.toISOString().slice(0, 7); };
 const mesMadrid = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit' }).format(new Date(iso)).slice(0, 7);
+const MES_HOY = mesMadrid(new Date().toISOString()), MES_CORTE = mesMenos(MES_HOY, 2);
+const saltadas = [];   // lo que no se pudo probar en esta pasada (lo dice al final)
 
 // ---- 1. Sin red -------------------------------------------------------------------------------------------------------------
 async function sinRed() {
@@ -83,7 +85,8 @@ async function sinRed() {
       if (url.endsWith('/rpc/mesa_videos_hecho')) return o.hecho === 'cae' ? new Response('x', { status: 500 }) : Response.json({ ok: true });
       if (url.endsWith('/storage/v1/object/videos') && init.method === 'DELETE') {
         const k = reg.filter(r => r.metodo === 'DELETE').length;
-        return o.almacenCae === k ? new Response('{"error":"x"}', { status: 500 }) : Response.json(cuerpo.prefixes.map(p => ({ name: p })));
+        // el almacén contesta con lo que estaba (con `faltan`, esas ya no estaban)
+        return o.almacenCae === k ? new Response('{"error":"x"}', { status: 500 }) : Response.json(cuerpo.prefixes.filter(p => !(o.faltan || []).includes(p)).map(p => ({ name: p })));
       }
       return new Response('no', { status: 404 });
     };
@@ -96,15 +99,21 @@ async function sinRed() {
   s = simular({ lista: [] });
   r = await V.pasada(cfg, { ya: false }, s.f, Date.parse('2026-12-08T03:00:00Z'));
   let j = await r.json();
-  ok(r.status === 200 && j.ok && j.borrados.mes === 0 && s.reg.length === 1, 'GG4 a las 04:00 pregunta; sin nada que borrar, no toca el almacén ni apunta', j);
+  ok(r.status === 200 && j.ok && j.borrados.mes === 0 && s.reg.length === 2 && !s.reg.some(x => x.metodo === 'DELETE')
+    && JSON.stringify(s.reg[1].cuerpo) === '{"hecho":{"borrados":[]}}', 'GG4 a las 04:00 pregunta; sin nada que borrar, no toca el almacén, pero apunta la pasada (su hora)', s.reg.map(x => x.url));
+  s = simular({ lista: [], hecho: 'cae' });
+  r = await V.pasada(cfg, { ya: true }, s.f);
+  ok(r.status === 500, 'GG4 y si no la puede apuntar, lo dice (500): la tarea no queda muda');
   ok(s.reg.every(x => x.apikey === SEC && !x.auth), 'GG4 la clave secreta va en apikey, nunca como Bearer');
-  s = simular({ lista: lista(250) });
+  s = simular({ lista: lista(250), faltan: ['video-norte/p3/v3.mp4'] });
   r = await V.pasada(cfg, { ya: true }, s.f, Date.parse('2026-12-08T12:00:00Z'));
   j = await r.json();
   const borr = s.reg.filter(x => x.metodo === 'DELETE'), hecho = s.reg.find(x => x.url.endsWith('mesa_videos_hecho'));
   ok(r.status === 200 && j.ok && borr.length === 3 && borr.map(x => x.cuerpo.prefixes.length).join() === '100,100,50', 'GG4 «ya» a las 12:00 actúa, y borra en tandas de 100', borr.map(x => x.cuerpo.prefixes.length));
   ok(hecho && hecho.cuerpo.hecho.borrados.length === 250 && !hecho.cuerpo.hecho.fallo && j.borrados.mes + j.borrados.quitados + j.borrados.huerfanos === 250
     && hecho.cuerpo.hecho.borrados[0].peso === 1000, 'GG4 y apunta las 250, cada una con su motivo y su peso', hecho && hecho.cuerpo);
+  ok(hecho && hecho.cuerpo.hecho.borrados[3].archivo === false && hecho.cuerpo.hecho.borrados.filter(x => x.archivo === true).length === 249,
+    'GG4 y dice cuál salió de verdad del almacén (una que ya no estaba no suma su peso)', hecho && hecho.cuerpo.hecho.borrados.slice(0, 4));
   s = simular({ lista: lista(250), almacenCae: 2 });
   r = await V.pasada(cfg, { ya: true }, s.f);
   j = await r.json();
@@ -190,7 +199,7 @@ function ordenesSinRed() {
     o = orden(['videos', 'real', 'probar']);
     ok(o.codigo === 0 && /haria/.test(o.out) && o.red === 0, 'GG8 videos real probar sin --si: solo lo dice', o.out);
     o = orden(['videos', 'real', 'quitar']);
-    ok(o.red > 0 || (o.codigo === 0 && /haria/.test(o.out)), 'GG8 videos real quitar sin --si: antes mira la tarea; nunca borra sin --si', o.out);
+    ok(o.codigo === 0 && /haria/.test(o.out) && /tarea mesa-videos/.test(o.out) && o.red === 0, 'GG8 videos real quitar sin --si: solo lo dice (también que antes mira la tarea), sin red', o.out);
     o = orden(['videos-tarea', 'real', 'si']);
     ok(o.codigo !== 0 && /falta VIDEOS_REAL_LLAVE/.test(o.out) && o.red === 0, 'GG8 videos-tarea real si sin la llave: no sigue y dice qué falta', o.out);
     const LL = 'Ll' + randomBytes(24).toString('base64url');
@@ -322,7 +331,7 @@ async function conRed() {
   }
   const ka = await entrar(CORREO.a), kb = await entrar(CORREO.b), ko = await entrar(CORREO.o), kk = (await conCodigo(P, await entrar(CORREO.k))).access_token;
   OCULTAR.push(ka, kb, ko, kk);
-  const KV = (ruta, o = {}) => rest(P, 'videos', { method: 'POST', token: kk, body: { ruta, cliente_id: ruta.split('/')[0], pub: o.pub || 'pub-' + ruta.split('/')[1], mes: o.mes || '2026-12', ...(o.peso !== undefined ? { peso: o.peso } : { peso: 64 }) }, prefer: 'return=representation' });
+  const KV = (ruta, o = {}) => rest(P, 'videos', { method: 'POST', token: kk, body: { ruta, cliente_id: ruta.split('/')[0], pub: o.pub || 'pub-' + ruta.split('/')[1], mes: o.mes || MES_HOY, ...(o.peso !== undefined ? { peso: o.peso } : { peso: 64 }) }, prefer: 'return=representation' });
   const KP = filas => rest(P, 'publicaciones?on_conflict=cliente_id,pid', { method: 'POST', token: kk, body: filas, prefer: 'resolution=merge-duplicates,return=minimal' });
 
   // ---- El almacén: quién sube, cambia y borra (D-595)
@@ -392,7 +401,7 @@ async function conRed() {
     t = await tusCrear(kk, 'videos', nombre('video-norte/pg'), VIDEO_TOPE + 1);
     ok(t.status >= 400, 'GG13 uno de 500 MB y un byte, no', `${t.status} ${t.text}`);
     if (t.donde) await tusQuitar(kk, t.donde);
-  } else console.log(`  (el tope global de pruebas es ${Math.round(global / 1048576)} MB: su plan no deja 500 MB; el límite se probó con el almacén pequeño)`);
+  } else saltadas.push(`los 500 MB de verdad (el tope global de pruebas es ${Math.round(global / 1048576)} MB: el límite se probó con el almacén pequeño)`);
 
   // ---- El registro (D-596)
   console.log('El registro');
@@ -404,11 +413,23 @@ async function conRed() {
   ok(!r.ok, 'GG14 ni la hora de subida ni el borrado los pone Kevin', r.text);
   r = await rest(P, `videos?ruta=eq.${encodeURIComponent(VA)}`, { method: 'PATCH', token: kk, body: { borrado: '2001-01-01T00:00:00Z' } });
   ok(!r.ok, 'GG14 Kevin no marca un vídeo como borrado', r.text);
-  for (const [cambio, que] of [[{ ruta: 'video-sur/pa1/x.mp4', cliente_id: 'video-norte' }, 'una ruta de otro cliente'], [{ mes: '2026-13' }, 'un mes que no existe'],
-    [{ peso: VIDEO_TOPE + 1 }, 'más de 500 MB'], [{ ruta: 'video-norte/pa1/x.webm' }, 'otro tipo de archivo']]) {
-    r = await rest(P, 'videos', { method: 'POST', token: kk, body: { ruta: nombre('video-norte/pq'), cliente_id: 'video-norte', pub: 'pq', mes: '2026-12', peso: 64, ...cambio } });
-    ok(!r.ok, `GG14 el registro no acepta ${que}`, r.text);
+  const VX = nombre('video-norte/px'), VXS = nombre('video-sur/px');
+  for (const ruta of [VX, VXS]) { r = await subir(kk, ruta, MP4(64)); if (!r.ok) throw new Fallo('no se pudo subir ' + ruta + ': ' + r.text); }
+  for (const [cambio, que, motivo] of [[{ ruta: VXS, cliente_id: 'video-norte' }, 'una ruta de otro cliente', /23514/], [{ mes: '2026-13' }, 'un mes que no existe', /23514/],
+    [{ peso: VIDEO_TOPE + 1 }, 'más de 500 MB', /23514/], [{ ruta: 'video-norte/pa1/x.webm' }, 'otro tipo de archivo', /23514/],
+    [{ ruta: 'video-norte/./x.mp4' }, 'un trozo «.» en la ruta', /23514/], [{ ruta: 'video-norte/../x.mp4' }, 'un trozo «..» en la ruta', /23514/],
+    [{ mes: MES_CORTE }, `un mes que la regla ya borra (${MES_CORTE})`, /ya no guarda vídeos/], [{ ruta: nombre('video-norte/pn') }, 'un vídeo que no está en el almacén', /no está en el almacén/]]) {
+    r = await rest(P, 'videos', { method: 'POST', token: kk, body: { ruta: VX, cliente_id: 'video-norte', pub: 'px', mes: MES_HOY, peso: 64, ...cambio } });
+    ok(!r.ok && motivo.test(r.text || ''), `GG14 el registro no acepta ${que}`, r.text);
   }
+  r = await KV(VX, { pub: 'px' });
+  ok(r.ok, 'GG14 y el mismo, bien, sí', r.text);
+  r = await rest(P, `videos?ruta=eq.${encodeURIComponent(VX)}`, { method: 'PATCH', token: kk, body: { mes: MES_CORTE }, prefer: 'return=representation' });
+  ok(!r.ok && /ya no guarda vídeos/.test(r.text || ''), 'GG14 ni se mueve a un mes que la regla ya borra (con una sesión no se hace que se borre)', r.text);
+  r = await rest(P, `videos?ruta=eq.${encodeURIComponent(VX)}`, { method: 'PATCH', token: kk, body: { mes: mesMenos(MES_HOY, 1) }, prefer: 'return=representation' });
+  ok(r.ok && r.json[0].mes === mesMenos(MES_HOY, 1), 'GG14 a un mes que se queda, sí (la Mesa mueve un reel)', r.text);
+  await borrarCon('secreta', [VX, VXS]);
+  await sql(`select set_config('portal.desde_videos', '1', true); delete from public.videos where ruta in (${lit(VX)}, ${lit(VXS)});`);
   const patchQ = (ruta, quitado) => rest(P, `videos?ruta=eq.${encodeURIComponent(ruta)}`, { method: 'PATCH', token: kk, body: { quitado }, prefer: 'return=representation' });
   r = await patchQ(VS, '2001-01-01T00:00:00Z');
   const q1 = r.json && r.json[0] && r.json[0].quitado;
@@ -494,11 +515,18 @@ async function conRed() {
   // los de antes (VA…VT) son del mes de su pasada: se quedan
   await sql(`select set_config('portal.desde_videos', '1', true); update public.videos set mes = ${lit(M0)} where cliente_id in ('video-norte', 'video-sur');`);
   const RM2 = nombre('video-norte/pm2'), RM3 = nombre('video-norte/pm3'), RM1 = nombre('video-norte/pm1'), RQ = nombre('video-norte/pq'), RQN = nombre('video-norte/pqn'), O1 = nombre('video-norte/po');
-  for (const ruta of [RM2, RM1, RQ, RQN, O1]) { r = await subir(kk, ruta, MP4(100)); if (!r.ok) throw new Fallo('no se pudo subir ' + ruta + ': ' + r.text); }
-  for (const [ruta, mes] of [[RM2, M2], [RM3, M3], [RM1, M1], [RQ, M0], [RQN, M0]]) { r = await KV(ruta, { mes }); if (!r.ok) throw new Fallo('no se pudo apuntar ' + ruta + ': ' + r.text); }
+  const regSQL = (filas) => sql(`select set_config('portal.desde_videos', '1', true); insert into public.videos (ruta, cliente_id, pub, mes, peso) values ${filas.map(([ruta, mes]) =>
+    `(${lit(ruta)}, ${lit(ruta.split('/')[0])}, ${lit('pub-' + ruta.split('/')[1])}, ${lit(mes)}, 64)`).join(', ')};`);
+  const RM2B = nombre('video-norte/pm2b'), O2 = nombre('video-norte/po2'), RARO = `video-norte/raro/IMG_${RUN}.MP4`;
+  for (const ruta of [RM2, RM2B, RM1, RQ, RQN, O1, O2]) { r = await subir(kk, ruta, MP4(100)); if (!r.ok) throw new Fallo('no se pudo subir ' + ruta + ': ' + r.text); }
+  r = await subir('secreta', RARO, MP4(10));   // uno subido a mano desde el panel de Supabase (otro nombre, solo con la clave secreta)
+  if (!r.ok) throw new Fallo('no se pudo subir el de nombre raro: ' + r.text);
+  await regSQL([[RM2, M2], [RM2B, M2], [RM3, M3]]);
+  for (const [ruta, mes] of [[RM1, M1], [RQ, M0], [RQN, M0]]) { r = await KV(ruta, { mes }); if (!r.ok) throw new Fallo('no se pudo apuntar ' + ruta + ': ' + r.text); }
   for (const ruta of [RQ, RQN]) await patchQ(ruta, '2026-01-01T00:00:00Z');
-  const PM2 = pid('m2'), PQN = pid('qn');
-  r = await KP([pub(A.id, PM2, { orden: 4, mes: M2, video: ref(RM2) }), pub(A.id, PQN, { orden: 5, visible: false, video: ref(RQN) })]);
+  const PM2 = pid('m2'), PQN = pid('qn'), PM2B = pid('m2b'), PO2 = pid('o2');
+  r = await KP([pub(A.id, PM2, { orden: 4, mes: M2, video: ref(RM2) }), pub(A.id, PQN, { orden: 5, visible: false, video: ref(RQN) }),
+    pub(A.id, PM2B, { orden: 6, mes: M0, video: ref(RM2B) }), pub(A.id, PO2, { orden: 7, video: ref(O2) })]);
   if (!r.ok) throw new Fallo('no se pudieron enviar los del borrado: ' + r.text);
   const envM2 = (await rest(P, 'publicaciones?select=enviada&pid=eq.' + PM2, { apikey: S })).json[0].enviada;
   // mañana: ni los quitados ni el huérfano tienen aún dos días
@@ -511,9 +539,19 @@ async function conRed() {
   ok(!lr.has(RM1) && !lr.has(VA) && !lr.has(VS) && !lr.has(VC), `GG21 los de ${M1} y ${M0} se quedan (también lo no enviado)`, [...lr]);
   ok(motivoDe(r, RQ) === 'quitado' && !lr.has(RQN), 'GG21 el quitado que ya no nombra nadie, sí; el que nombra una fila (aunque oculta), no', r.text);
   ok(motivoDe(r, O1) === 'huerfano' && !lr.has(VT), 'GG21 el archivo sin registro, sí (huérfano); con registro, no', r.text);
+  ok(!lr.has(RM2B), `GG21 uno de ${M2} que nombra una publicación de ${M0} se queda (la Mesa movió el reel sin cambiar su registro)`, [...lr]);
+  ok(!lr.has(O2), 'GG21 uno sin registro que nombra una publicación está en uso: se queda', [...lr]);
+  ok(r.json.ok && !lr.has(RARO), 'GG21 un archivo con otro nombre (el del panel) ni sale ni para la lista', [...lr]);
+  // una subida por partes a medias no está en el almacén: nunca sale como huérfana
+  const VMED = nombre('video-norte/pmed');
+  let tm = await tusCrear(kk, 'videos', VMED, 128);
+  const stm = tm.donde ? await tusMandar(kk, tm.donde, MP4(128).subarray(0, 64)) : 0;
+  const rm = await pend(D0);
+  ok(tm.status === 201 && stm === 204 && !(await existen([VMED])).has(VMED) && rm.ok && !rutasDe(rm).has(VMED), 'GG21 una subida por partes a medias no está en el almacén ni sale en la lista', `${tm.status} ${stm}`);
+  if (tm.donde) await tusQuitar(kk, tm.donde);
   // el cambio de mes de Madrid, y el tope de 500 por pasada
   const RB1 = nombre('video-norte/pb1'), RB2 = nombre('video-norte/pb2');
-  for (const [ruta, mes] of [[RB1, '2026-11'], [RB2, '2026-10']]) { r = await KV(ruta, { mes }); if (!r.ok) throw new Fallo('no se pudo apuntar ' + ruta + ': ' + r.text); }
+  await regSQL([[RB1, '2026-11'], [RB2, '2026-10']]);
   r = await pend('2026-12-31T22:30:00Z');
   ok(r.ok && r.json.corte === '2026-10' && rutasDe(r).has(RB2) && !rutasDe(r).has(RB1), 'GG22 el 31 de diciembre a las 23:30 de Madrid: aún se queda noviembre', r.text);
   r = await pend('2026-12-31T23:30:00Z');
@@ -544,9 +582,11 @@ async function conRed() {
   ok(x.status === 200 && x.json.nada && (await existen([RM2, RQ, O1])).size === 3, 'GG24 a las 03:00 de Madrid no borra nada', x.text);
   x = await llamar({ ahora: D0 }, { 'x-videos-llave': LLAVE });
   ok(x.status === 200 && x.json.ok && x.json.borrados.mes === 2 && x.json.borrados.quitados === 1 && x.json.borrados.huerfanos === 1, 'GG24 a las 04:00: 2 del mes, 1 quitado y 1 huérfano', x.text);
-  const quedanA = await existen([RM2, RQ, O1, RM1, RQN, VA, VAH, VS, VC, VB, VT]);
+  const quedanA = await existen([RM2, RQ, O1, RM1, RQN, VA, VAH, VS, VC, VB, VT, RM2B, O2, RARO]);
   ok(!quedanA.has(RM2) && !quedanA.has(RQ) && !quedanA.has(O1), 'GG24 fuera del almacén (por la API de Storage)', [...quedanA]);
-  ok([RM1, RQN, VA, VAH, VS, VC, VB, VT].every(z => quedanA.has(z)), 'GG24 lo demás sigue: nada en uso se borra', [...quedanA]);
+  ok([RM1, RQN, VA, VAH, VS, VC, VB, VT, RM2B, O2, RARO].every(z => quedanA.has(z)), 'GG24 lo demás sigue: nada en uso se borra (ni el de otro nombre)', [...quedanA]);
+  const [pas] = await sql(`select extract(epoch from now() - ultima)::int as hace, bien = ultima as bien from mesa.videos_pasada where id`);
+  ok(pas && pas.hace < 120 && pas.bien === true, 'GG24 y deja la hora de la pasada (sin fallo, también «bien»)', pas);
   const reg = Object.fromEntries((await sql(`select ruta, borrado is not null as b from public.videos where ruta in (${[RM2, RM3, RQ, RM1, RQN, VS].map(lit).join(', ')})`)).map(z => [z.ruta, z.b]));
   ok(reg[RM2] && reg[RM3] && reg[RQ] && !reg[RM1] && !reg[RQN] && !reg[VS], 'GG25 el registro dice cuáles se borraron', reg);
   r = await rest(P, 'publicaciones?select=pid,video,enviada&pid=in.(' + PM2 + ',' + PA1 + ')', { apikey: S });
@@ -555,8 +595,8 @@ async function conRed() {
     'GG25 la publicación de un vídeo borrado se queda sin él, sin contar como un envío (y las demás, igual)', pm);
   const act = await sql(`select tipo, detalle from mesa.actividad where id > ${T0} and tipo like 'videos_%' order by id`);
   const ab = act.find(z => z.tipo === 'videos_borrados');
-  ok(ab && ab.detalle.mes === 2 && ab.detalle.quitados === 1 && ab.detalle.huerfanos === 1 && ab.detalle.referencias === 1 && ab.detalle.bytes >= 300 && !JSON.stringify(ab.detalle).includes('video-norte'),
-    'GG25 y deja su fila en la actividad (cuántos y cuánto pesaban; nunca una ruta, que lleva el cliente)', act);
+  ok(ab && ab.detalle.mes === 2 && ab.detalle.quitados === 1 && ab.detalle.huerfanos === 1 && ab.detalle.referencias === 1 && ab.detalle.bytes === 300 && !JSON.stringify(ab.detalle).includes('video-norte'),
+    'GG25 y deja su fila en la actividad (cuántos y cuánto pesaban los que salieron de verdad, no el registro sin archivo; nunca una ruta, que lleva el cliente)', act);
   x = await llamar({ ahora: D0 }, { 'x-videos-llave': LLAVE });
   ok(x.status === 200 && x.json.ok && x.json.borrados.mes + x.json.borrados.quitados + x.json.borrados.huerfanos === 0, 'GG25 la pasada siguiente ya no tiene nada que borrar', x.text);
   r = await rest(P, `videos?ruta=eq.${encodeURIComponent(RM2)}`, { method: 'PATCH', token: kk, body: { quitado: null } });
@@ -564,11 +604,14 @@ async function conRed() {
   r = await rest(P, 'rpc/mesa_videos_hecho', { method: 'POST', apikey: S, body: { hecho: { fallo: 'almacen', pendientes: 3 } } });
   const af = (await sql(`select detalle from mesa.actividad where id > ${T0} and tipo = 'videos_fallo' order by id desc limit 1`))[0];
   ok(r.ok && r.json.ok && af && af.detalle.paso === 'almacen' && af.detalle.pendientes === 3, 'GG26 un fallo se apunta en la actividad (`videos_fallo`, para «Avisos» en el lote 8)', af);
+  const [pf] = await sql(`select extract(epoch from now() - ultima)::int as hace, bien < ultima as bien_antes from mesa.videos_pasada where id`);
+  ok(pf && pf.hace < 60 && pf.bien_antes === true, 'GG26 y su hora: «ultima» al día, «bien» se queda en la última sin fallo', pf);
 
   // ---- La tarea y las órdenes
   console.log('La tarea y las órdenes');
   let w = web(['videos', 'ver']);
-  ok(w.ok && /"tope": 524288000/.test(w.out) && /"registro"/.test(w.out) && !w.out.includes('video-norte') && !w.out.includes(LLAVE), 'GG27 videos pruebas ver: cómo está, sin rutas ni llaves', w.out);
+  ok(w.ok && /"tope": 524288000/.test(w.out) && /"registro"/.test(w.out) && /"ultima_pasada": "\d{4}-\d\d-\d\d \d\d:\d\d; la última sin fallo/.test(w.out)
+    && !w.out.includes('video-norte') && !w.out.includes(LLAVE), 'GG27 videos pruebas ver: cómo está y su última pasada, sin rutas ni llaves', w.out);
   w = web(['videos', 'probar']);
   ok(w.ok && /"ok": true/.test(w.out) && !w.out.includes(LLAVE), 'GG27 videos pruebas probar: una pasada ya, con «ya»', w.out);
   const tareaSi = () => {
@@ -597,7 +640,7 @@ async function conRed() {
     ok(!w.ok && /enciende antes la tarea de los avisos/.test(w.out), 'GG28 videos-tarea pruebas si sin pg_cron y pg_net: no hace nada y dice qué falta', w.out);
     TAREA = false;
     const deVerdad = (await sql(`select count(*)::int as n from mesa.avisos_aparatos where activo and endpoint not like '%/functions/v1/push-falso/%'`))[0].n;
-    if (deVerdad) console.log(`  (pruebas tiene ${deVerdad} aparato(s) con avisos de verdad: no se enciende la tarea de los avisos, que les mandaría)`);
+    if (deVerdad) saltadas.push(`la tarea (pruebas tiene ${deVerdad} aparato(s) con avisos de verdad: no se enciende la tarea de los avisos, que les mandaría)`);
     else {
       w = web(['avisos']);
       ok(w.ok, 'GG28 antes, avisos pruebas (la función de los avisos y su llave)', w.out);
@@ -615,7 +658,7 @@ async function conRed() {
       if (w.ok) AVISOS_TAREA = false;
       if (w.ok && !e3.cron && !e3.net) EXT_PUESTAS = false;
     }
-  } else console.log('  (pruebas tiene solo una de pg_cron y pg_net: la tarea no se prueba)');
+  } else saltadas.push('la tarea (pruebas tiene solo una de pg_cron y pg_net)');
   w = web(['videos', 'quitar']);
   QUITADA_FN = true;
   x = await llamar({ ahora: D0 }, { 'x-videos-llave': LLAVE });
@@ -623,6 +666,13 @@ async function conRed() {
   w = web(['videos']);
   if (w.ok) QUITADA_FN = false;
   ok(w.ok && /rechazada \(401\)/.test(w.out) && /la de \.env, sin cambios/.test(w.out), 'GG29 y videos pruebas la vuelve a poner, con la misma llave de .env', w.out);
+
+  // ---- Borrar un cliente borra también sus vídeos y su registro
+  w = web(['borrar-cliente', B.id]);
+  const [bc] = await sql(`select (select count(*) from storage.objects where bucket_id = 'videos' and name like 'video-sur/%')::int as archivos,
+    (select count(*) from public.videos where cliente_id = 'video-sur')::int as registro, (select count(*) from public.clientes where id = 'video-sur')::int as cliente`);
+  const quedaNorte = await existen([VA, VC]);
+  ok(w.ok && bc.archivos === 0 && bc.registro === 0 && bc.cliente === 0 && quedaNorte.size === 2, 'GG30 borrar-cliente borra sus vídeos y su registro (los de otro cliente, aunque los nombrara en una collab, no)', w.out + ' · ' + JSON.stringify(bc));
 }
 
 async function cerrar() {
@@ -638,7 +688,7 @@ async function cerrar() {
 }
 
 let cerrado = false;
-const final = async () => { if (cerrado) return; cerrado = true; await cerrar(); console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`); process.exit(fallos ? 1 : 0); };
+const final = async () => { if (cerrado) return; cerrado = true; await cerrar(); console.log((saltadas.length ? `\nSin probar en esta pasada: ${saltadas.join('; ')}.` : '') + (fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`)); process.exit(fallos ? 1 : 0); };
 process.on('SIGINT', () => { fallos++; console.log('\n(cortada: dejo pruebas como estaba)'); final(); });
 (SIN_RED ? sinRed() : conRed())
   .catch(e => { fallos++; console.error(ver(e instanceof Fallo ? e.message : (e.stack || e))); })

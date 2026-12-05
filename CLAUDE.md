@@ -105,7 +105,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   sesión. `servidor/funciones/videos.ts` (sin JWT, su llave `VIDEOS_LLAVE`), que la tarea `mesa-videos` despierta a las 04:00 de
   Madrid (`servidor/videos-tarea.sql`: 02:00 y 03:00 UTC, en Vault su dirección y su llave), borra por la API de Storage los de un
   mes de dos meses atrás (y su referencia en el portal), los quitados y los archivos sin registro de más de dos días, y apunta
-  `videos_borrados` o `videos_fallo` en la actividad (`mesa_videos_pendientes`, `mesa_videos_hecho`, solo para la función).
+  `videos_borrados` o `videos_fallo` en la actividad (`mesa_videos_pendientes`, `mesa_videos_hecho`, solo para la función), y la hora de
+  cada pasada en `mesa.videos_pasada`. Nunca borra uno que nombra una publicación sin registro; `borrar-cliente` borra también sus vídeos.
   `servidor/videos-pruebas.sql`, solo en pruebas (deja mover el «hoy» de una pasada). Órdenes: `node tools/web.mjs videos <p>
   [ver|probar|quitar] [--si]` (también sube el tope global de archivos del proyecto, `config/storage`, si es menor: hace falta el
   plan Pro) y `videos-tarea <p> si|no [--si]`.

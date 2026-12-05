@@ -2360,6 +2360,16 @@ grant execute on function public.mesa_guardia_pasada(jsonb), public.mesa_guardia
 -- enviado se queda mientras su mes valga. Las tablas son del portal (`servidor/esquema.sql`, que aplica `tools/web.mjs videos`):
 -- sin ellas, la pasada lo dice. En pruebas (`mesa.videos_pruebas`, de servidor/videos-pruebas.sql) la pasada puede fijar su
 -- «ahora»; en el real, como mucho 5 min de diferencia con la hora del servidor. Solo `service_role` las llama (la función).
+-- Cada pasada que llega a la base, borre o no, deja su hora en `mesa.videos_pasada` (`ultima`; sin fallo, también `bien`): así se
+-- sabe si la tarea lleva días sin correr (una llave que no cuadra, la función sin desplegar, pg_cron parado no dejan otro rastro).
+
+create table if not exists mesa.videos_pasada (
+  id     boolean primary key default true check (id),
+  ultima timestamptz not null,
+  bien   timestamptz
+);
+alter table mesa.videos_pasada enable row level security;
+revoke all on mesa.videos_pasada from public, anon, authenticated, service_role;
 
 -- Qué borrar, como mucho 500 por pasada (con `mas`, quedan más para la siguiente). Solo lee.
 create or replace function public.mesa_videos_pendientes(pasada jsonb) returns jsonb
@@ -2399,6 +2409,8 @@ begin
               select v.ruta, 'mes'::text as motivo, 1 as orden, coalesce((o.metadata ->> 'size')::bigint, v.peso) as peso
                 from public.videos v left join storage.objects o on o.bucket_id = 'videos' and o.name = v.ruta
                where v.borrado is null and v.mes <= $1
+                 -- una fila que lo nombra con un mes posterior lo guarda (si la Mesa movió el reel sin cambiar el registro)
+                 and not exists (select 1 from public.publicaciones pu where pu.video ->> 'ruta' = v.ruta and pu.mes > $1)
               union all
               select v.ruta, 'quitado', 2, coalesce((o.metadata ->> 'size')::bigint, v.peso)
                 from public.videos v left join storage.objects o on o.bucket_id = 'videos' and o.name = v.ruta
@@ -2408,7 +2420,12 @@ begin
               select o.name, 'huerfano', 3, (o.metadata ->> 'size')::bigint
                 from storage.objects o
                where o.bucket_id = 'videos' and o.created_at < $2 - interval '2 days'
+                 -- solo con la forma de un vídeo de la Mesa: otro nombre (p. ej. lo que deja el panel de Supabase) no se toca ni
+                 -- para la lista entera
+                 and o.name ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$'
                  and not exists (select 1 from public.videos v where v.ruta = o.name and v.borrado is null)
+                 -- uno que nombra una publicación está en uso aunque le falte el registro
+                 and not exists (select 1 from public.publicaciones pu where pu.video ->> 'ruta' = o.name)
             ) t order by t.orden, t.ruta limit $3) x
   $q$ into v_lista, v_n using v_corte, v_ahora, v_tope + 1;
   return jsonb_build_object('ok', true, 'ahora', to_char(v_ahora at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'corte', v_corte,
@@ -2416,8 +2433,8 @@ begin
     'mas', v_n > v_tope);
 end $$;
 
--- Lo hecho en una pasada: `borrados` [{ruta, motivo, peso}] (ya fuera del almacén) y, si algo falló, `fallo` (el paso: `lista`,
--- `almacen`, `base`…). Marca `borrado` en el registro, vacía la referencia en el portal (sin que cuente como un envío de Kevin:
+-- Lo hecho en una pasada: `borrados` [{ruta, motivo, peso, archivo}] (`archivo`: si salió del almacén; un registro de un mes viejo
+-- puede no tener archivo y no suma peso) y, si algo falló, `fallo` (el paso: `lista`, `almacen`, `base`…). Marca `borrado` en el registro, vacía la referencia en el portal (sin que cuente como un envío de Kevin:
 -- `portal.desde_videos`) y deja su fila en la actividad. Poda del registro lo borrado hace más de 90 días, como la actividad.
 create or replace function public.mesa_videos_hecho(hecho jsonb) returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
@@ -2443,13 +2460,16 @@ begin
   end if;
   for b in select e from jsonb_array_elements(coalesce(h -> 'borrados', '[]'::jsonb)) e loop
     if jsonb_typeof(b) <> 'object' or jsonb_typeof(b -> 'ruta') <> 'string'
-       or (b ->> 'ruta') !~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$'
-       or coalesce(b ->> 'motivo', '') not in ('mes', 'quitado', 'huerfano') then
-      return mesa.rechazo('forma', 400, 'hecho.borrados: {ruta, motivo: mes|quitado|huerfano, peso?}');
+       or (b ->> 'ruta') !~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$'
+       or coalesce(b ->> 'motivo', '') not in ('mes', 'quitado', 'huerfano')
+       or coalesce(jsonb_typeof(b -> 'archivo'), 'boolean') <> 'boolean' then
+      return mesa.rechazo('forma', 400, 'hecho.borrados: {ruta, motivo: mes|quitado|huerfano, peso?, archivo?}');
     end if;
     v_rutas := v_rutas || (b ->> 'ruta');
     if b ->> 'motivo' = 'mes' then v_mes := v_mes + 1; elsif b ->> 'motivo' = 'quitado' then v_quit := v_quit + 1; else v_huer := v_huer + 1; end if;
-    if jsonb_typeof(b -> 'peso') = 'number' and (b ->> 'peso')::numeric between 0 and 524288000 then v_bytes := v_bytes + (b ->> 'peso')::numeric::bigint; end if;
+    if jsonb_typeof(b -> 'peso') = 'number' and (b ->> 'peso')::numeric between 0 and 524288000 and coalesce((b ->> 'archivo')::boolean, true) then
+      v_bytes := v_bytes + (b ->> 'peso')::numeric::bigint;
+    end if;
   end loop;
   v_fallo := case when jsonb_typeof(h -> 'fallo') = 'string' then left(h ->> 'fallo', 40) end;
   if v_fallo is not null and v_fallo !~ '^[a-z_]{1,40}$' then v_fallo := 'otro'; end if;
@@ -2468,6 +2488,8 @@ begin
     perform mesa.apuntar('videos_fallo', null, jsonb_build_object('paso', v_fallo,
       'pendientes', case when jsonb_typeof(h -> 'pendientes') = 'number' then least(greatest((h ->> 'pendientes')::numeric, 0), 100000)::integer end));
   end if;
+  insert into mesa.videos_pasada (id, ultima, bien) values (true, now(), case when v_fallo is null then now() end)
+  on conflict (id) do update set ultima = excluded.ultima, bien = coalesce(excluded.bien, mesa.videos_pasada.bien);
   perform set_config('portal.desde_videos', '1', true);
   delete from public.videos v where v.borrado is not null and v.borrado < now() - interval '90 days';
   perform set_config('portal.desde_videos', '', true);

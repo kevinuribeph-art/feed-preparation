@@ -15,7 +15,7 @@ const SECRETA = nuevas('SUPABASE_SECRET_KEYS');
 const TTL: Record<string, number> = { fotos: 600, facturas: 60, videos: 3600 };
 const RUTA = /^[a-z0-9-]+\/[a-z0-9._-]+$/;
 // un vídeo (D-595): <cliente>/<publicación de la Mesa>/<nombre>.mp4|.mov
-const RUTA_VIDEO = /^[a-z0-9][a-z0-9-]{0,39}\/[a-z0-9._-]{1,80}\/[a-z0-9._-]{1,80}\.(mp4|mov)$/;
+const RUTA_VIDEO = /^[a-z0-9][a-z0-9-]{0,39}\/[a-z0-9][a-z0-9._-]{0,79}\/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$/;
 
 // Solo el portal (y una copia de pruebas en este Mac) la llama desde un navegador; sin cabecera, el navegador no deja leerla.
 const PERMITIDO = (o: string | null) => !!o && (o === 'https://clientes.uribevisuals.studio' || /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o));

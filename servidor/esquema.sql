@@ -149,7 +149,7 @@ alter table public.publicaciones add constraint publicaciones_video_check check 
   when jsonb_typeof(video) <> 'object' then false
   when (video - array['ruta', 'peso', 'tipo', 'duracion', 'ancho', 'alto']) <> '{}'::jsonb then false
   when coalesce(jsonb_typeof(video -> 'ruta'), '') <> 'string'
-    or (video ->> 'ruta') !~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$' then false
+    or (video ->> 'ruta') !~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$' then false
   when coalesce(jsonb_typeof(video -> 'tipo'), '') <> 'string' or (video ->> 'tipo') not in ('video/mp4', 'video/quicktime') then false
   when coalesce(jsonb_typeof(video -> 'peso'), '') <> 'number' then false
   when (video ->> 'peso')::numeric not between 1 and 524288000 or (video ->> 'peso')::numeric <> trunc((video ->> 'peso')::numeric) then false
@@ -276,7 +276,7 @@ create table if not exists public.videos (
 );
 alter table public.videos drop constraint if exists videos_ruta_check;
 alter table public.videos add constraint videos_ruta_check
-  check (ruta ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$' and split_part(ruta, '/', 1) = cliente_id);
+  check (ruta ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$' and split_part(ruta, '/', 1) = cliente_id);
 alter table public.videos drop constraint if exists videos_cliente_check;
 alter table public.videos add constraint videos_cliente_check check (cliente_id ~ '^[a-z0-9][a-z0-9-]{0,39}$');
 alter table public.videos drop constraint if exists videos_pub_check;
@@ -550,15 +550,28 @@ end $$;
 -- El registro de un vídeo (D-596): al subirlo, la hora del servidor y sin quitar ni borrar; después, ruta, cliente, publicación,
 -- subida y borrado no cambian, «quitado» guarda su primera hora (cambiar otra vez no la mueve; vaciarlo lo devuelve, p. ej. con
 -- un «Deshacer») y uno ya borrado no se toca. El servidor, al borrar su archivo, pasa por aquí con `portal.desde_videos`.
+-- Nunca un mes que la regla ya borra (dos meses atrás o antes, por el mes de Madrid): con una sesión no se hace que se borre un
+-- vídeo, ni al apuntarlo ni al moverlo de mes (la Mesa no sube vídeos de esos meses). Y solo se apunta un vídeo que ya está en el
+-- almacén (la Mesa lo apunta al acabar de subirlo): un registro tardío no apunta a nada.
 create or replace function public.video_registro() returns trigger
   language plpgsql set search_path = '' as $$
+declare
+  v_corte text := to_char(date_trunc('month', now() at time zone 'Europe/Madrid') - interval '2 months', 'YYYY-MM');
 begin
   if current_setting('portal.desde_videos', true) = '1' then return new; end if;
   if tg_op = 'INSERT' then
+    if new.mes <= v_corte then raise exception 'ese mes ya no guarda vídeos (se borran a los dos meses)' using errcode = 'PT422'; end if;
+    if new.ruta ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$'
+       and not exists (select 1 from storage.objects o where o.bucket_id = 'videos' and o.name = new.ruta) then
+      raise exception 'ese vídeo no está en el almacén' using errcode = 'PT422';
+    end if;
     new.subido := now(); new.quitado := null; new.borrado := null;
     return new;
   end if;
   if old.borrado is not null then raise exception 'ese vídeo ya se borró' using errcode = 'PT409'; end if;
+  if new.mes is distinct from old.mes and new.mes <= v_corte then
+    raise exception 'ese mes ya no guarda vídeos (se borran a los dos meses)' using errcode = 'PT422';
+  end if;
   new.ruta := old.ruta; new.cliente_id := old.cliente_id; new.pub := old.pub; new.subido := old.subido; new.borrado := null;
   new.quitado := case when new.quitado is null then null when old.quitado is not null then old.quitado else now() end;
   return new;
@@ -863,7 +876,7 @@ create policy videos_ver on storage.objects for select to authenticated
 drop policy if exists videos_subir on storage.objects;
 create policy videos_subir on storage.objects for insert to authenticated
   with check (bucket_id = 'videos' and (select public.es_dueno())
-              and name ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$');
+              and name ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$');
 drop policy if exists videos_solo_dueno on storage.objects;
 create policy videos_solo_dueno on storage.objects as restrictive for all to public
   using (bucket_id <> 'videos' or (select public.es_dueno()))

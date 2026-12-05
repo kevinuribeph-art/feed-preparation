@@ -23,7 +23,7 @@ export const HORA = 4;                          // las 04:xx de Madrid
 export const TANDA = 100;                       // rutas por cada borrado del almacén
 const MAX_CUERPO = 2 * 1024;
 const LLAVE = /^[A-Za-z0-9_-]{32,128}$/;
-const RUTA = /^[a-z0-9][a-z0-9-]{0,39}\/[a-z0-9._-]{1,80}\/[a-z0-9._-]{1,80}\.(mp4|mov)$/;
+const RUTA = /^[a-z0-9][a-z0-9-]{0,39}\/[a-z0-9][a-z0-9._-]{0,79}\/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})$/;
 const MOTIVOS = ['mes', 'quitado', 'huerfano'] as const;
 type Motivo = typeof MOTIVOS[number];
@@ -85,14 +85,16 @@ async function rpc(cfg: Cfg, pedir: Pedir, fn: string, args: unknown): Promise<a
   return await r.json();
 }
 
-// Borra una tanda del almacén. Un 200 es que ninguna de esas rutas queda (borrada ahora o que ya no estaba).
-async function borrarTanda(cfg: Cfg, pedir: Pedir, rutas: string[]): Promise<boolean> {
+// Borra una tanda del almacén. Un 200 es que ninguna de esas rutas queda; contesta con las que sí estaban (las que salieron ahora),
+// para que la actividad sume el peso de lo borrado de verdad. Si no se puede leer esa lista, todas cuentan como borradas.
+async function borrarTanda(cfg: Cfg, pedir: Pedir, rutas: string[]): Promise<Set<string> | null> {
   try {
     const r = await pedir(`${cfg.url}/storage/v1/object/${BUCKET}`, { method: 'DELETE',
       headers: { apikey: cfg.secreta, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: rutas }), signal: AbortSignal.timeout(30000) });
-    await r.body?.cancel().catch(() => {});
-    return r.ok;
-  } catch { return false; }
+    if (!r.ok) { await r.body?.cancel().catch(() => {}); return null; }
+    const d = await r.json().catch(() => null);
+    return Array.isArray(d) ? new Set(d.map((x) => (objeto(x) && typeof x.name === 'string' ? x.name : '')).filter(Boolean)) : new Set(rutas);
+  } catch { return null; }
 }
 
 // Una pasada. `ahoraMs` es la hora de la pasada (en pruebas, la que fija el cuerpo).
@@ -107,17 +109,22 @@ export async function pasada(cfg: Cfg, cuerpo: { ya: boolean; ahora?: string }, 
     await apuntar({ fallo: 'lista' });
     return mal('servidor', 500, 'la base no dio la lista de lo que hay que borrar');
   }
-  if (!p.lista.length) return json({ ok: true, borrados: { mes: 0, quitados: 0, huerfanos: 0 }, mas: false });
+  if (!p.lista.length) {
+    // sin nada que borrar, también se apunta la pasada (su hora: así se sabe que la tarea corre)
+    if (!(await apuntar({ borrados: [] }))) return mal('servidor', 500, 'la base no apuntó la pasada');
+    return json({ ok: true, borrados: { mes: 0, quitados: 0, huerfanos: 0 }, mas: false });
+  }
 
-  const hechos: Pendiente[] = [];
+  const hechos: (Pendiente & { archivo: boolean })[] = [];
   let fallo = '';
   for (let i = 0; i < p.lista.length; i += TANDA) {
     const tanda = p.lista.slice(i, i + TANDA);
-    if (!(await borrarTanda(cfg, pedir, tanda.map((x) => x.ruta)))) { fallo = 'almacen'; break; }
-    hechos.push(...tanda);
+    const fuera = await borrarTanda(cfg, pedir, tanda.map((x) => x.ruta));
+    if (!fuera) { fallo = 'almacen'; break; }
+    hechos.push(...tanda.map((x) => ({ ...x, archivo: fuera.has(x.ruta) })));
   }
   const quedan = p.lista.length - hechos.length;
-  const ok = await apuntar({ borrados: hechos.map((x) => ({ ruta: x.ruta, motivo: x.motivo, ...(x.peso !== null ? { peso: x.peso } : {}) })),
+  const ok = await apuntar({ borrados: hechos.map((x) => ({ ruta: x.ruta, motivo: x.motivo, archivo: x.archivo, ...(x.peso !== null ? { peso: x.peso } : {}) })),
     ...(fallo ? { fallo, pendientes: quedan } : {}) });
   const cuenta = (m: Motivo) => hechos.filter((x) => x.motivo === m).length;
   const borrados = { mes: cuenta('mes'), quitados: cuenta('quitado'), huerfanos: cuenta('huerfano') };

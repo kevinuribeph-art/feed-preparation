@@ -427,9 +427,14 @@ async function videosVer(P, leerTope) {
     from mesa.actividad a where a.tipo in ('videos_borrados', 'videos_fallo') order by a.id desc limit 5`).catch(() => []);
   const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
   const t = c && c.cron ? (await sqlDe(P, `select schedule, active from cron.job where jobname = 'mesa-videos'`))[0] : null;
+  const [pa] = await sqlDe(P, `select case when to_regclass('mesa.videos_pasada') is null then null else (select jsonb_build_object(
+      'ultima', to_char(ultima at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI'), 'bien', to_char(bien at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI'),
+      'sin_fallo', bien is not distinct from ultima)
+    from mesa.videos_pasada where id) end as p`).catch(() => [{}]);
   return { almacen: x.almacen, columna: x.columna ? 'sí' : 'no', tope_global: Math.round((await leerTope()) / 1048576) + ' MB',
     registro: { vivos: v.vivos, quitados: v.quitados, borrados: v.borrados }, archivos: v.archivos, peso: Math.round(+v.bytes / 1048576) + ' MB',
     referencias: v.referencias, tarea: t ? `mesa-videos («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
+    ultima_pasada: pa && pa.p ? `${pa.p.ultima}${pa.p.sin_fallo ? ' (bien)' : `; la última sin fallo, ${pa.p.bien || 'ninguna'}`}` : 'ninguna',
     ultimo: ult.map(f => [f.hora, f.tipo, f.detalle].join(' · ')) };
 }
 
@@ -950,13 +955,14 @@ const ORDENES = {
     if (que === 'ver') return { proyecto: P.ref, ...(await videosVer(P, leerTope)) };
     if (que === 'quitar') {
       // la vuelta atrás de la función (el almacén, el registro y la columna se quedan: los quita solo quien los borre a mano). Antes, la tarea.
+      const nombres = ['VIDEOS_LLAVE', 'VIDEOS_PRUEBAS'];
+      if (cual === 'real' && !op.includes('--si'))
+        return { proyecto: P.ref, haria: ['comprobar que la tarea mesa-videos ya no está (si está, no sigo)', 'borrar la función videos', `quitar sus secretos ${nombres.join(', ')}`,
+          `la llave de .env (${pre}LLAVE) se queda, por si vuelve`, 'el almacén videos, el registro y la columna publicaciones.video se quedan (sin la función, nada se borra solo)'],
+          siguiente: 'repite con --si (con el OK de Kevin)' };
       const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
       if (c && c.cron && (await sqlDe(P, `select 1 from cron.job where jobname = 'mesa-videos'`)).length)
         throw new Fallo(`la tarea mesa-videos sigue puesta: antes, node tools/web.mjs videos-tarea ${cual} no${cual === 'real' ? ' --si' : ''}`);
-      const nombres = ['VIDEOS_LLAVE', 'VIDEOS_PRUEBAS'];
-      if (cual === 'real' && !op.includes('--si'))
-        return { proyecto: P.ref, haria: ['borrar la función videos', `quitar sus secretos ${nombres.join(', ')}`, `la llave de .env (${pre}LLAVE) se queda, por si vuelve`,
-          'el almacén videos, el registro y la columna publicaciones.video se quedan (sin la función, nada se borra solo)'], siguiente: 'repite con --si (con el OK de Kevin)' };
       const f = await gestion(`projects/${P.ref}/functions/videos`, { method: 'DELETE' });
       if (!f.ok && f.status !== 404) throw new Fallo(`la función no se borró (${f.status}): ${f.text}`);
       const l = await gestion(`projects/${P.ref}/secrets`);
@@ -1125,17 +1131,35 @@ const ORDENES = {
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id || '')) throw new Fallo('falta el id del cliente');
     if (!P.secreta) throw new Fallo('falta la clave secreta de ese proyecto en .env');
     let n = 0;
+    const listar = async (b, prefijo) => {
+      const l = await pedir(`${P.url}/storage/v1/object/list/${b}`, { method: 'POST', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefix: prefijo, limit: 1000, offset: 0 } });
+      if (!l.ok) throw new Fallo(`no se pudo listar ${b} (${l.status}): ${l.text}`);
+      return (l.json || []).filter(x => x && x.name);
+    };
+    const borrar = async (b, rutas) => {
+      const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
+      if (!d.ok) throw new Fallo(`no se pudieron borrar archivos de ${b} (${d.status}): ${d.text}`);
+      n += rutas.length;
+    };
     for (const b of ['fotos', 'facturas']) {
       for (;;) {
-        const l = await pedir(`${P.url}/storage/v1/object/list/${b}`, { method: 'POST', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefix: id, limit: 1000, offset: 0 } });
-        if (!l.ok) throw new Fallo(`no se pudo listar ${b} (${l.status}): ${l.text}`);
-        const rutas = (l.json || []).filter(x => x && x.name && x.id).map(x => `${id}/${x.name}`);
+        const rutas = (await listar(b, id)).filter(x => x.id).map(x => `${id}/${x.name}`);
         if (!rutas.length) break;
-        const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
-        if (!d.ok) throw new Fallo(`no se pudieron borrar archivos de ${b} (${d.status}): ${d.text}`);
-        n += rutas.length;
+        await borrar(b, rutas);
       }
     }
+    // los vídeos (D-595): <cliente>/<publicación>/<archivo>, una carpeta por publicación
+    for (;;) {
+      const carpetas = (await listar('videos', id)).filter(x => !x.id).map(x => `${id}/${x.name}`);
+      let alguno = false;
+      for (const c of carpetas) {
+        const rutas = (await listar('videos', c)).filter(x => x.id).map(x => `${c}/${x.name}`);
+        if (rutas.length) { await borrar('videos', rutas); alguno = true; }
+      }
+      if (!alguno) break;
+    }
+    const reg = await rest(P, `videos?cliente_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
+    if (!reg.ok && reg.status !== 404) throw new Fallo(`no se pudo borrar su registro de vídeos (${reg.status}): ${reg.text}`);
     const lap = await rest(P, 'clientes_borrados?on_conflict=id', { method: 'POST', apikey: P.secreta, body: { id }, prefer: 'resolution=ignore-duplicates' });
     if (!lap.ok) throw new Fallo(`no se pudo apuntar el id (${lap.status}): ${lap.text}`);
     const r = await rest(P, `clientes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });

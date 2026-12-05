@@ -648,7 +648,7 @@
   // before would drop them from a copy or the cloud: it stops here (D-060). IndexedDB 35 (4.73, D-430): no new store; a month's summary may carry the account's followers, which a Mesa before doesn't
   // know (its checks refuse them): a tab of the 4.72 or before stops here (D-060). IndexedDB 34 (4.68, D-415): a post's name may end in
   // its month («… 1.1 ENE»), which a Mesa before can't renumber
-  const IDB_V = 36, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
+  const IDB_V = 37, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -715,7 +715,8 @@
       // 33 (mesa 4.65): + 'campanas', a client's campaigns (D-391), and in 'tfotos' a deliverable's photos (`campana`); a session and
       // a free payment may carry `campana`. The 4.64 would drop all of it from a copy or the cloud.
       // 36 (mesa 4.77): + 'avisos' (D-471); a Programada keeps when it was marked (`estado.prog`) and one that passed on its own
-      // `estado.sola` (D-472).
+      // `estado.sola` (D-472). 37 (mesa 4.99): no new store: a task may have an end, its last day (`fin`, D-590), which a Mesa
+      // before would leave behind when its date moves (and draw on one day only).
       const r = indexedDB.open('mesa-feed', IDB_V);   /* idb-crudo: the only opening */
       r.onupgradeneeded = e => {
         const d = r.result; for (const n of [...ALMACENES, DIARIO, NUBE_ST]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n);
@@ -10548,7 +10549,7 @@ ${TK_FUENTES}
     return { error: 'campo no válido' };
   }
   // a task's or a note's fields on the phone (D-272): the operation's field → personal.js's; a subtask is its own field, per action
-  const T_CAMPO = { tareaTexto: 'txt', tareaFecha: 'fecha', tareaCliente: 'cliente', tareaDetalles: 'detalles', subtarea: 'subtarea' };
+  const T_CAMPO = { tareaTexto: 'txt', tareaFecha: 'fecha', tareaCliente: 'cliente', tareaDetalles: 'detalles', subtarea: 'subtarea', tareaFin: 'fin' };   // tareaFin: a task's last day (D-590, mesa-movil-ops8)
   const S_CAMPO = { sesNombre: 'nombre', sesInicio: 'inicio', sesClientes: 'clientes', sesMaterial: 'material', sesTexto: 'texto', sesPregunta: 'pregunta' };   // a session's (D-275); a question's answer or checkbox (D-383)
   const subVisto = (a, c) => (c == null ? null : a === 'texto' ? { txt: c.txt } : a === 'hecha' ? { hecha: c.hecha } : a === 'quitar' ? { existe: true } : c);
   // a note «Hecha», a task or a note deleted and given back (D-388): their own fields, read from personal.js (never a board)
@@ -10976,7 +10977,7 @@ ${TK_FUENTES}
     if (op.campo === 'cobVence') return { vence: (op.valor && op.valor.vence) || '' };
     if (op.campo === 'acuRenegociar') return { renegociar: (op.valor && op.valor.renegociar) || '' };
     if (op.campo === 'tareaDevolver') return { existe: true };
-    if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente') return op.valor || '';
+    if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente' || op.campo === 'tareaFin') return op.valor || '';   // tareaFin: its last day (D-590)
     if (op.campo === 'sesNombre') return String(op.valor ?? '').replace(/\s*\n\s*/g, ' ').trim();
     if (op.campo === 'sesInicio') { const o = op.valor || {}; return o.fecha ? { fecha: o.fecha, hora: o.hora || '' } : a && a.v ? { fecha: '', hora: a.v.hora || '' } : undefined; }   // without a date the hour stays
     if (op.campo === 'sesClientes') return [...(op.valor || [])].sort();
@@ -11575,7 +11576,7 @@ ${TK_FUENTES}
       }
       const avisos = ((await idbAll('avisos')) || []).filter(r => r && typeof r.id === 'string');   // D-471: the avisos, never per client
       // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":31,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+      const parts = ['{"format":"mesa-feed","v":32,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
         + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"avisos":' + JSON.stringify(avisos) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
@@ -11654,7 +11655,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31].includes(d.v)) return +d.v > 31 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32].includes(d.v)) return +d.v > 32 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -11664,7 +11665,7 @@ ${TK_FUENTES}
       || (t.tipo === 'material' && d.v >= 17 && !String(t.txt).trim())   // v17: a template's name (D-220)
       || (t.tipo === 'preguntas' && (!Array.isArray(t.grupos) || t.grupos.some(g => !g || typeof g.nombre !== 'string' || !Array.isArray(g.items) || g.items.some(i => !i || typeof i.p !== 'string'))))   // v27: the list of questions (D-383)
       || (t.clientes != null && (!Array.isArray(t.clientes) || t.clientes.some(c => typeof c !== 'string' || !c)))
-      || (t.fin != null && (typeof t.fin !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha) || (t.fin.hora != null && !/^\d{2}:\d{2}$/.test(t.fin.hora))))
+      || (t.fin != null && (typeof t.fin !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha) || (t.fin.hora != null && !/^\d{2}:\d{2}$/.test(t.fin.hora)) || (t.tipo === 'tarea' && t.fin.hora != null)))   // v32: a task's end, a day only (D-590)
       || (t.visible != null && typeof t.visible !== 'boolean')   // v26: a sporadic client's task or note it sees (D-378)
       || (t.campana != null && typeof t.campana !== 'string')   // v28: a session of a campaign (D-391)
       || (t.hora != null && t.hora !== '' && (typeof t.hora !== 'string' || !/^\d{2}:\d{2}$/.test(t.hora)))   // a session's and, since v27, a task's hour (D-384)

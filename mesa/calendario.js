@@ -119,7 +119,7 @@
         yo.otra = false;
         const X = I(), todo = ((X && X.idbAll ? await X.idbAll('tareas').catch(() => []) : []) || []), dia = t => /^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '');
         const l = todo.filter(t => t && t.tipo === 'sesion' && t.id && dia(t));
-        const tk = todo.filter(t => t && t.tipo === 'tarea' && t.id && !t._b && !t.hecha && t.cliente && dia(t)).map(t => ({ id: t.id, txt: String(t.txt || ''), fecha: t.fecha, hora: /^\d{2}:\d{2}$/.test(t.hora || '') ? t.hora : '', cliente: t.cliente }));   // a client's tasks to do (D-586)
+        const tk = todo.filter(t => t && t.tipo === 'tarea' && t.id && !t._b && !t.hecha && t.cliente && dia(t)).map(t => ({ id: t.id, txt: String(t.txt || ''), fecha: t.fecha, hora: /^\d{2}:\d{2}$/.test(t.hora || '') ? t.hora : '', cliente: t.cliente, fin: t.fin && /^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha || '') && t.fin.fecha > t.fecha ? t.fin.fecha : t.fecha }));   // a client's tasks to do (D-586); fin: its last day (D-590)
         const n = l.map(t => ({ id: t.id, txt: String(t.txt || ''), fecha: t.fecha, hora: /^\d{2}:\d{2}$/.test(t.hora || '') ? t.hora : '', fin: t.fin && /^\d{4}-\d{2}-\d{2}$/.test(t.fin.fecha || '') && t.fin.fecha > t.fecha ? t.fin.fecha : t.fecha,
           clientes: Array.isArray(t.clientes) ? t.clientes : t.cliente ? [t.cliente] : [], visible: !(t.sesion && t.sesion.visible === false), t: t }));
         const f = JSON.stringify([n.map(({ t, ...x }) => [x, t.fin || null]), tk]);
@@ -128,10 +128,13 @@
     } finally { if (sesLee === yo) sesLee = null; }
   }
   const alTareas = () => { if (SES || sesLee) leerSes(); };   // a session or a task changed (here or in another tab); during the first reading, it reads again
-  // a client's task in its calendars (D-586): the chip of Mes in Tareas, on its day; today's and the gone ones marked as there (D-300)
-  function tkHTML(X, x, today) {
-    const m = x.fecha < today ? ' venc' : x.fecha === today ? ' hoy' : '';
-    return `<button type="button" class="chip ty-tk${m}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${x.hora ? ' · ' + x.hora : ''}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${CIRC}<span class="cn">${esc(x.txt)}</span></span>${x.hora ? `<span class="ct">${esc(x.hora)}</span>` : ''}</button>`;
+  // a client's task in its calendars (D-586): the chip of Mes in Tareas, on its day; today's and the gone ones marked as there (D-300).
+  // A task of several days (D-590), on each of its days, square where it goes on, as a session; its time on its first day
+  function tkHTML(X, x, today, d) {
+    const m = x.fin < today ? ' venc' : x.fecha <= today ? ' hoy' : '', t = (!d || x.fecha === d) ? x.hora : '';
+    const sg = d && x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';
+    const P = M.personal && M.personal._p, cu = x.fin > x.fecha && P && P.tramo ? ' · ' + P.tramo({ fecha: x.fecha, hora: x.hora, fin: { fecha: x.fin } }) : x.hora ? ' · ' + x.hora : '';
+    return `<button type="button" class="chip ty-tk${m}${sg}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${cu}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${CIRC}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
   }
   function sesHTML(X, x, d) {
     const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = x.fecha === d ? x.hora : '';
@@ -228,7 +231,7 @@
       if (!x.clientes.includes(S.client) || (client && !x.visible)) continue;
       for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
     }
-    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client && x.fecha >= sp.lo && x.fecha <= sp.hi) (sd[x.fecha] = sd[x.fecha] || []).push({ k: x, t: x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586)
+    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client) for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586), each day of one of several (D-590)
     // a client of «Solo contenido» (D-290): its deliveries, a chip each on its deadline (✓ once delivered), no posts, steps nor Notion
     const cont = !!(X.esContenido && X.esContenido(S.client));
     if (cont && X.ent) for (const r of X.ent.vivas(S.client)) { if (r.fecha >= sp.plo && r.fecha <= sp.hi || r.fecha.slice(0, 7) === m) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 }); }
@@ -247,7 +250,7 @@
         const cls = `cday${inM ? '' : ' out'}${d < sp.plo || d > sp.hi ? ' off' : d < sp.lo ? ' prevc' : inM ? '' : ' otromes'}${d === today ? ' today' : ''}`;
         const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
         body += `<div class="${cls}" data-day="${d}"><div class="dh"><span class="dn">${num}</span>${k > 1 && !client ? `<span class="dmany" title="${k} publicaciones este día">${k}</span>` : ''}</div>`
-          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.k ? tkHTML(X, it.k, today) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
+          + (sd[d] ? [...items, ...sd[d]].sort((u, v) => u.t - v.t) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.k ? tkHTML(X, it.k, today, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
       }
       total += n;
     }
@@ -304,7 +307,7 @@
       if (!x.clientes.includes(cli) || x.fin < start || x.fecha > fin || (vc && !x.visible)) continue;
       for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });
     }
-    if (!vc) for (const x of TAR) if (x.cliente === cli && x.fecha >= start && x.fecha <= fin) (sd[x.fecha] = sd[x.fecha] || []).push({ k: x, t: x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586)
+    if (!vc) for (const x of TAR) if (x.cliente === cli) for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1 });   // its tasks (D-586), each day of one of several (D-590)
     if (X.ent && !esp) for (const r of X.ent.vivas(cli)) if (r.fecha >= start && r.fecha <= fin) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 });
     hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392), also in its «Vista cliente» (D-393)
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
@@ -312,7 +315,7 @@
       const d = addDays(start, i), inM = d.slice(0, 7) === m;
       const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
       body += `<div class="cday${inM ? '' : ' out otromes'}${d === today ? ' today' : ''}" data-day="${d}"><div class="dh"><span class="dn">${num}</span></div>`
-        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : it.k ? tkHTML(X, it.k, today) : sesHTML(X, it.x, d)).join('') + '</div>';
+        + (sd[d] || []).sort((u, v) => u.t - v.t).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : it.k ? tkHTML(X, it.k, today, d) : sesHTML(X, it.x, d)).join('') + '</div>';
     }
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;
@@ -716,7 +719,7 @@
     if (M.web && M.web.tocado) M.web.tocado();   // one the client sees counts as a change not sent to its web
     // a session that no longer shows in the board's calendar (only its days, D-219) says so
     if (m.pp && el && el.classList.contains('fuera')) X.toast(`«${r.txt || 'La tarea'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este mes. ⌘Z la devuelve.`, { ms: 6000 });   // a day of another month in Mes shows nothing
-    if (m.k === 'tkc' && !m.esp && X && X.S && S0 && X.S.key === S0.key) { const sp = span(X); if (r.fecha < sp.lo || r.fecha > sp.hi) X.toast(`«${r.txt || 'La tarea'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este calendario. ⌘Z la devuelve.`, { ms: 6000 }); }   // D-586
+    if (m.k === 'tkc' && !m.esp && X && X.S && S0 && X.S.key === S0.key) { const sp = span(X), fin = r.fin && r.fin.fecha > r.fecha ? r.fin.fecha : r.fecha; if (fin < sp.lo || r.fecha > sp.hi) X.toast(`«${r.txt || 'La tarea'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este calendario. ⌘Z la devuelve.`, { ms: 6000 }); }   // D-586; one of several days, by all its days (D-590)
     if (m.k === 'ses' && !m.esp && X && X.S && S0 && X.S.key === S0.key) { const sp = span(X), fin = r.fin && r.fin.fecha > r.fecha ? r.fin.fecha : r.fecha; if (fin < sp.lo || r.fecha > sp.hi) X.toast(`«${r.txt || 'La sesión'}» pasa al ${X.fmtDate(r.fecha)}: ya no se ve en este calendario. ⌘Z la devuelve.`, { ms: 6000 }); }
   }
   function drop(id, day) {

@@ -211,16 +211,8 @@
   const ap = (r, id) => (r.sesion.apartados || []).find(a => a.id === id);
   const svgI = k => P.ICO[k] || '';
   const ojoBtn = (on, cls, attrs) => `<button type="button" class="ibtn pp-hj-ojo${cls ? ' ' + cls : ''}" ${attrs} aria-pressed="${on}" title="${on ? 'Lo verá el cliente' : 'Solo para ti'}" aria-label="${on ? 'Lo verá el cliente' : 'Solo para ti'}">${on ? svgI('ojo') : svgI('ojoNo')}</button>`;
-  // a session's end (D-218), in the same piece as its date and time: «– Fin» while it has none (seen with the pointer over it or
-  // the focus in it); with one, «–», its date only if it is another day (else its calendar opens with its icon), its time if the
-  // start has one, and ×. No date, no end
-  function finHTML(r, at) {
-    const f = r.fin;
-    if (!f || !f.fecha) return r.fecha ? `<button type="button" class="pp-hj-fin" ${at}="fin" title="Añadir cuándo termina">– Fin</button>` : '';
-    return `<span class="pp-hj-gu" aria-hidden="true">–</span><span class="pp-hj-ff${f.fecha === r.fecha ? ' mismo' : ''}"><input type="date" ${at}="fin-fecha" value="${P.esc(f.fecha)}" aria-label="Fecha de fin"></span>`
-      + (r.hora ? `<input type="time" ${at}="fin-hora" value="${P.esc(f.hora || '')}" aria-label="Hora de fin">` : '')
-      + `<button type="button" class="pp-hj-clx pp-hj-finx" ${at}="fin-x" title="Quitar el fin" aria-label="Quitar el fin">${svgI('x')}</button>`;
-  }
+  // a session's end (D-218), in the same piece as its date and time: personal.js's (P.finHTML), the same for a task (D-590)
+  const finHTML = (r, at) => P.finHTML(r, at);
   // a session's clients (D-217): a chip each (its avatar, name and ×) and «+ Cliente», the mesa's dropdown with Mensuales,
   // Esporádicos and «Nuevo esporádico» (its first option hidden: it says what the closed field shows); none, «Sin cliente»
   const opcionesMas = ya => { const o = c => `<option value="${P.esc(c.id)}">${P.esc(c.name || c.txt)}</option>`, Mn = I().CL.filter(c => !ya.includes(c.id)), E = P.esps().filter(e => !ya.includes(e.id));
@@ -1085,7 +1077,7 @@
       + (ss.length ? grupo('Próximas', prox) + grupo('Pasadas', pas) : '<p class="pp-ep-vacio">Aún no hay sesiones.</p>')
       + `</section><div class="side pp-ep-side"><section class="cal" data-propio data-vc data-cli="${esc(id)}" aria-label="Calendario"></section></div></div>`
       + `<section class="pp-ep-p pp-ep-tn" aria-label="Tareas y notas"><h2 class="pp-ep-h">Tareas <span>${tk.length}</span></h2>`
-      + (tk.length ? `<div class="pp-ep-vtl">${tk.map(k => `<div class="pp-ep-vt${k.hecha ? ' hecha' : ''}"><span class="pp-ep-vd">${esc(dia(k.fecha))}</span><span class="pp-ep-vx">${esc(k.txt)}</span></div>`).join('')}</div>` : '<p class="pp-ep-vacio">Sin tareas.</p>')
+      + (tk.length ? `<div class="pp-ep-vtl">${tk.map(k => `<div class="pp-ep-vt${k.hecha ? ' hecha' : ''}"><span class="pp-ep-vd${P.rangoT(k) ? ' r' : ''}">${esc(P.rangoT(k) || dia(k.fecha))}</span><span class="pp-ep-vx">${esc(k.txt)}</span></div>`).join('')}</div>` : '<p class="pp-ep-vacio">Sin tareas.</p>')
       + `<h2 class="pp-ep-h pp-ep-h2">Notas <span>${ns.length}</span></h2>` + (ns.length ? ns.map(n => `<div class="pp-ep-vn">${P.leerTxt(n.txt, { casillas: 'vineta', enlaces: true })}</div>`).join('') : '<p class="pp-ep-vacio">Sin notas.</p>') + `</section>`
       + (pagos ? `<section class="pp-ep-p pp-ep-cob pp-ep-vpg" aria-label="Tus pagos">${pagos}</section>` : '') + `</div></div>`;   // nothing to pay: no column, as its web
   }
@@ -1499,9 +1491,6 @@
 #mesa .pp-hj-chip .pp-ava.xs{width:18px;height:18px;font-size:9.5px}
 #mesa .pp-hj-cl{padding:0 3px 0 6px}
 #mesa .pp-hj-cln{min-width:0;max-width:15em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mesa .pp-hj-clx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;padding:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
-#mesa .pp-hj-clx svg{width:13px;height:13px}#mesa .pp-hj-clx:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hj-clx:active{transform:scale(.97)}
-#mesa .pp-hj-clx:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .pp-hj-clmas.con{padding:0 0 0 8px;background:none;color:var(--acc-ink);transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
 #mesa .pp-hj-clmas.con > svg{color:var(--acc-ink)}#mesa .pp-hj-clmas.con:hover{background:var(--acc-soft)}
 #mesa .pp-hj-clmas.con .mx-sel{padding:0 10px 0 0;color:var(--acc-ink);font-weight:600}#mesa .pp-hj-clmas.con .mx-sel:not(#mx){border-color:transparent;box-shadow:none}
@@ -1510,15 +1499,8 @@
 #mesa .pp-hj-meta > .pp-hj-sp,#mesa .pp-ma-plr > .pp-hj-sp{display:none}#mesa .pp-hj-meta > .pp-hj-vc,#mesa .pp-ma-gb,#mesa .pp-ma-plr > .pp-cmas{margin-left:auto}
 #mesa .pp-hj.vc .pp-hj-meta,#mesa .pp-hj.vc .pp-hj-tira{margin-left:0}
 #mesa .pp-ns-cli{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
-#mesa .pp-hj-fin{flex:none;opacity:0;pointer-events:none;margin:0 0 0 -2px;padding:0 9px;min-height:26px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--acc-ink);white-space:nowrap;cursor:pointer;transition:opacity var(--d1) var(--ease),background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-hj-fh:hover .pp-hj-fin,#mesa .pp-hj-fh:focus-within .pp-hj-fin,#mesa .pp-ns-2 > div:hover .pp-hj-fin,#mesa .pp-ns-2 > div:focus-within .pp-hj-fin{opacity:1;pointer-events:auto}
-#mesa .pp-hj-fin:hover{background:var(--acc-soft)}#mesa .pp-hj-fin:active{transform:scale(.97)}#mesa .pp-hj-fin:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-#mesa .pp-hj-gu{flex:none;color:var(--mute);margin:0 -1px}
-#mesa .pp-hj-ff{display:inline-flex;min-width:0}
-#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){opacity:0;pointer-events:none;transition:opacity var(--d1) var(--ease)}
-#mesa .pp-hj-ff.mismo{order:1}#mesa .pp-hj-ff.mismo ~ .pp-hj-finx{order:2}   /* its kept place after the end's time: «12:00 – 14:00» reads together (D-231) */   /* the end the same day: its calendar only with the pointer over it or the focus, its place kept (D-231) */
 #mesa .pp-hj-fh:hover .pp-hj-ff.mismo .mx-cal:not(#mx),#mesa .pp-hj-fh:focus-within .pp-hj-ff.mismo .mx-cal:not(#mx),#mesa .pp-ns-2 > div:hover .pp-hj-ff.mismo .mx-cal:not(#mx),#mesa .pp-ns-2 > div:focus-within .pp-hj-ff.mismo .mx-cal:not(#mx){opacity:1;pointer-events:auto}
-#mesa .pp-hj-ff.mismo .mx-in:not(#mx){width:0;padding:0}#mesa .pp-hj-ff.mismo .mx-in:not(#mx):focus-visible{width:10.2ch;padding:0 2px 0 10px}
 #mesa .pp-hj-fh.confin{padding-right:3px}
 #mesa .pp-ns-fin{display:flex;align-items:center;gap:6px;min-height:30px;margin-top:6px;min-width:0}#mesa .pp-ns-fin:empty{display:none}#mesa .pp-ns-fin .pp-hj-fin{margin-left:-9px}
 #mesa .pp-ns-fin .pp-hj-ff.mismo .mx-f:not(#mx){border-color:transparent;background:none}
@@ -1735,7 +1717,7 @@
 #mesa .pp-ep-nc{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:1px}
 #mesa .pp-ep-vtl{display:flex;flex-direction:column}
 #mesa .pp-ep-vt{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:10px;align-items:baseline;padding:9px 2px;border-bottom:1px solid var(--line2);font-size:14px}
-#mesa .pp-ep-vt:last-child{border-bottom:0}#mesa .pp-ep-vd{font-size:12.5px;color:var(--mute);white-space:nowrap}#mesa .pp-ep-vt.hecha .pp-ep-vx{text-decoration:line-through;color:var(--mute)}
+#mesa .pp-ep-vt:last-child{border-bottom:0}#mesa .pp-ep-vd{font-size:12.5px;color:var(--mute);white-space:nowrap}#mesa .pp-ep-vd.r{white-space:normal}#mesa .pp-ep-vt.hecha .pp-ep-vx{text-decoration:line-through;color:var(--mute)}
 #mesa .pp-ep-vn{background:var(--panel-2);border-radius:var(--r-md);padding:12px 14px;font-size:14px;line-height:1.5;margin:0 0 8px}
 #mesa .pp-ep-acc svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}#mesa .pp-ep-acc .ibtn svg{width:18px;height:18px}
 #mesa .pp-ep-cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(320px,380px);gap:12px}#mesa .pp-ep-cols.sin-lado{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}

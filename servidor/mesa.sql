@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 9;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567)
+  v_archivo constant integer := 10;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -2347,6 +2347,136 @@ revoke all on function mesa.guardia_operadores_ok(text[]), mesa.guardia_iso(time
 revoke all on function public.mesa_guardia_pasada(jsonb), public.mesa_guardia_correos_hecho(jsonb)
   from public, anon, authenticated, service_role;
 grant execute on function public.mesa_guardia_pasada(jsonb), public.mesa_guardia_correos_hecho(jsonb) to service_role;
+
+-- ───────────────────────── Los vídeos de los reels (esquema 10, lote 7 de «Mesa 7.0», D-597) ─────────────────────────
+-- La función `videos` (servidor/funciones/videos.ts, sin JWT, su llave VIDEOS_LLAVE), que despierta cada día la tarea
+-- `mesa-videos` (servidor/videos-tarea.sql), pregunta aquí qué vídeos borrar (`mesa_videos_pendientes`), los borra del almacén
+-- `videos` por la API de Storage con la clave secreta (nunca un `delete` en storage.objects: no borra el archivo) y apunta lo hecho
+-- (`mesa_videos_hecho`): en el registro, `borrado`; en el portal, la referencia vaciada; y una fila en la actividad
+-- (`videos_borrados`; si algo falla, `videos_fallo`, que la Mesa enseña en «Avisos» desde el lote 8). La regla (decisión de Kevin
+-- del 3/12/2026: «el mes actual y uno atrás»), con el mes de Madrid: los vídeos de un mes de dos meses atrás o antes, estén como
+-- estén (el 1 de enero, los de noviembre; diciembre y enero se quedan); los quitados hace más de dos días que ya no nombra ninguna
+-- fila de `publicaciones`; y los archivos del almacén sin registro vivo de más de dos días (una subida cortada). Lo que no se ha
+-- enviado se queda mientras su mes valga. Las tablas son del portal (`servidor/esquema.sql`, que aplica `tools/web.mjs videos`):
+-- sin ellas, la pasada lo dice. En pruebas (`mesa.videos_pruebas`, de servidor/videos-pruebas.sql) la pasada puede fijar su
+-- «ahora»; en el real, como mucho 5 min de diferencia con la hora del servidor. Solo `service_role` las llama (la función).
+
+-- Qué borrar, como mucho 500 por pasada (con `mas`, quedan más para la siguiente). Solo lee.
+create or replace function public.mesa_videos_pendientes(pasada jsonb) returns jsonb
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  p jsonb := coalesce(mesa_videos_pendientes.pasada, '{}'::jsonb);
+  v_ahora timestamptz;
+  v_corte text;
+  v_lista jsonb;
+  v_n integer;
+  v_tope constant integer := 500;
+begin
+  if jsonb_typeof(p) <> 'object' or exists (select 1 from jsonb_object_keys(p) q where q <> 'ahora') then
+    return mesa.rechazo('forma', 400, 'pasada: un objeto {ahora?}');
+  end if;
+  if coalesce(jsonb_typeof(p -> 'ahora'), 'null') = 'null' then
+    v_ahora := now();
+  else
+    v_ahora := case when jsonb_typeof(p -> 'ahora') = 'string' then mesa.hora_ok(p ->> 'ahora') end;
+    if v_ahora is null then return mesa.rechazo('forma', 400, 'pasada.ahora: una hora ISO'); end if;
+    if to_regclass('mesa.videos_pruebas') is null and abs(extract(epoch from v_ahora - now())) > 300 then
+      return mesa.rechazo('forma', 400, 'pasada.ahora: solo en el proyecto de pruebas se fija la hora de la pasada');
+    end if;
+  end if;
+  if to_regclass('public.videos') is null or to_regclass('public.publicaciones') is null
+     or not exists (select 1 from information_schema.columns c
+                     where c.table_schema = 'public' and c.table_name = 'publicaciones' and c.column_name = 'video') then
+    return mesa.rechazo('sin_tablas', 500, 'faltan el registro o la columna de los vídeos (node tools/web.mjs videos …)');
+  end if;
+  -- lo de dos meses atrás o antes, por el mes de Madrid de «ahora»
+  v_corte := to_char(date_trunc('month', v_ahora at time zone 'Europe/Madrid') - interval '2 months', 'YYYY-MM');
+  execute $q$
+    select coalesce(jsonb_agg(jsonb_build_object('ruta', x.ruta, 'motivo', x.motivo, 'peso', x.peso) order by x.orden, x.ruta), '[]'::jsonb),
+           count(*)::integer
+      from (select t.* from (
+              select v.ruta, 'mes'::text as motivo, 1 as orden, coalesce((o.metadata ->> 'size')::bigint, v.peso) as peso
+                from public.videos v left join storage.objects o on o.bucket_id = 'videos' and o.name = v.ruta
+               where v.borrado is null and v.mes <= $1
+              union all
+              select v.ruta, 'quitado', 2, coalesce((o.metadata ->> 'size')::bigint, v.peso)
+                from public.videos v left join storage.objects o on o.bucket_id = 'videos' and o.name = v.ruta
+               where v.borrado is null and v.mes > $1 and v.quitado is not null and v.quitado < $2 - interval '2 days'
+                 and not exists (select 1 from public.publicaciones pu where pu.video ->> 'ruta' = v.ruta)
+              union all
+              select o.name, 'huerfano', 3, (o.metadata ->> 'size')::bigint
+                from storage.objects o
+               where o.bucket_id = 'videos' and o.created_at < $2 - interval '2 days'
+                 and not exists (select 1 from public.videos v where v.ruta = o.name and v.borrado is null)
+            ) t order by t.orden, t.ruta limit $3) x
+  $q$ into v_lista, v_n using v_corte, v_ahora, v_tope + 1;
+  return jsonb_build_object('ok', true, 'ahora', to_char(v_ahora at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'corte', v_corte,
+    'lista', case when v_n > v_tope then (select jsonb_agg(e.v order by e.i) from jsonb_array_elements(v_lista) with ordinality e(v, i) where e.i <= v_tope) else v_lista end,
+    'mas', v_n > v_tope);
+end $$;
+
+-- Lo hecho en una pasada: `borrados` [{ruta, motivo, peso}] (ya fuera del almacén) y, si algo falló, `fallo` (el paso: `lista`,
+-- `almacen`, `base`…). Marca `borrado` en el registro, vacía la referencia en el portal (sin que cuente como un envío de Kevin:
+-- `portal.desde_videos`) y deja su fila en la actividad. Poda del registro lo borrado hace más de 90 días, como la actividad.
+create or replace function public.mesa_videos_hecho(hecho jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  h jsonb := coalesce(mesa_videos_hecho.hecho, '{}'::jsonb);
+  b jsonb;
+  v_rutas text[] := '{}';
+  v_mes integer := 0;
+  v_quit integer := 0;
+  v_huer integer := 0;
+  v_bytes bigint := 0;
+  v_reg integer := 0;
+  v_refs integer := 0;
+  v_fallo text;
+begin
+  if jsonb_typeof(h) <> 'object' or octet_length(h::text) > 262144
+     or exists (select 1 from jsonb_object_keys(h) q where q not in ('borrados', 'fallo', 'pendientes')) then
+    return mesa.rechazo('forma', 400, 'hecho: un objeto {borrados?, fallo?, pendientes?} (256 KB como mucho)');
+  end if;
+  if coalesce(jsonb_typeof(h -> 'borrados'), 'null') not in ('null', 'array') or jsonb_array_length(coalesce(h -> 'borrados', '[]')) > 1000 then
+    return mesa.rechazo('forma', 400, 'hecho.borrados: una lista de 1000 como mucho');
+  end if;
+  for b in select e from jsonb_array_elements(coalesce(h -> 'borrados', '[]'::jsonb)) e loop
+    if jsonb_typeof(b) <> 'object' or jsonb_typeof(b -> 'ruta') <> 'string'
+       or (b ->> 'ruta') !~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9._-]{1,80}/[a-z0-9._-]{1,80}\.(mp4|mov)$'
+       or coalesce(b ->> 'motivo', '') not in ('mes', 'quitado', 'huerfano') then
+      return mesa.rechazo('forma', 400, 'hecho.borrados: {ruta, motivo: mes|quitado|huerfano, peso?}');
+    end if;
+    v_rutas := v_rutas || (b ->> 'ruta');
+    if b ->> 'motivo' = 'mes' then v_mes := v_mes + 1; elsif b ->> 'motivo' = 'quitado' then v_quit := v_quit + 1; else v_huer := v_huer + 1; end if;
+    if jsonb_typeof(b -> 'peso') = 'number' and (b ->> 'peso')::numeric between 0 and 524288000 then v_bytes := v_bytes + (b ->> 'peso')::numeric::bigint; end if;
+  end loop;
+  v_fallo := case when jsonb_typeof(h -> 'fallo') = 'string' then left(h ->> 'fallo', 40) end;
+  if v_fallo is not null and v_fallo !~ '^[a-z_]{1,40}$' then v_fallo := 'otro'; end if;
+
+  if cardinality(v_rutas) > 0 then
+    perform set_config('portal.desde_videos', '1', true);
+    update public.videos v set borrado = now() where v.ruta = any (v_rutas) and v.borrado is null;
+    get diagnostics v_reg = row_count;
+    update public.publicaciones pu set video = null where pu.video is not null and pu.video ->> 'ruta' = any (v_rutas);
+    get diagnostics v_refs = row_count;
+    perform set_config('portal.desde_videos', '', true);
+    perform mesa.apuntar('videos_borrados', null, jsonb_build_object('mes', v_mes, 'quitados', v_quit, 'huerfanos', v_huer,
+      'bytes', v_bytes, 'referencias', v_refs));
+  end if;
+  if v_fallo is not null then
+    perform mesa.apuntar('videos_fallo', null, jsonb_build_object('paso', v_fallo,
+      'pendientes', case when jsonb_typeof(h -> 'pendientes') = 'number' then least(greatest((h ->> 'pendientes')::numeric, 0), 100000)::integer end));
+  end if;
+  perform set_config('portal.desde_videos', '1', true);
+  delete from public.videos v where v.borrado is not null and v.borrado < now() - interval '90 days';
+  perform set_config('portal.desde_videos', '', true);
+  return jsonb_build_object('ok', true, 'registro', v_reg, 'referencias', v_refs);
+end $$;
+
+-- Nada para nadie salvo la función (`service_role`, con la clave secreta), lección 258.
+revoke all on function public.mesa_videos_pendientes(jsonb), public.mesa_videos_hecho(jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.mesa_videos_pendientes(jsonb), public.mesa_videos_hecho(jsonb) to service_role;
 
 -- ───────────────────────── Archivos privados ─────────────────────────
 -- Almacén `mesa`: copias de trabajo de 2560 px, miniaturas, diseños, PDF de facturas y fotos de sesiones. Ruta por huella:

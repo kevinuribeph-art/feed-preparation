@@ -533,6 +533,8 @@ create or replace function public.al_enviar() returns trigger
   language plpgsql set search_path = '' as $$
 begin
   if current_setting('portal.desde_aprobacion', true) = '1' then return new; end if;
+  -- el servidor vacía `video` al borrar su archivo (D-597): no es un envío de Kevin
+  if current_setting('portal.desde_videos', true) = '1' then return new; end if;
   new.enviada := now();
   if tg_op = 'UPDATE' and new.version = old.version and new.estado in ('por_aprobar', 'aprobada', 'cambios')
      and old.estado in ('aprobada', 'cambios', 'por_aprobar')

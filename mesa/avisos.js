@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.1';   // 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.2';   // 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'los cobros' };
   const OPC = [['1h', '1 h antes'], ['3h', '3 h antes'], ['1d', '1 día antes'], ['1s', '1 semana antes'], ['1m', '1 mes antes']];

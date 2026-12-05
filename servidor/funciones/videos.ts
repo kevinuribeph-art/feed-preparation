@@ -93,7 +93,9 @@ async function borrarTanda(cfg: Cfg, pedir: Pedir, rutas: string[]): Promise<Set
       headers: { apikey: cfg.secreta, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: rutas }), signal: AbortSignal.timeout(30000) });
     if (!r.ok) { await r.body?.cancel().catch(() => {}); return null; }
     const d = await r.json().catch(() => null);
-    return Array.isArray(d) ? new Set(d.map((x) => (objeto(x) && typeof x.name === 'string' ? x.name : '')).filter(Boolean)) : new Set(rutas);
+    const nombres = Array.isArray(d) ? d.map((x) => (objeto(x) && typeof x.name === 'string' ? x.name : '')).filter(Boolean) : [];
+    // una lista vacía es que no estaba ninguna; otra forma (o sin nombres), que se borraron todas
+    return Array.isArray(d) && (nombres.length || !d.length) ? new Set(nombres) : new Set(rutas);
   } catch { return null; }
 }
 

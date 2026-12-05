@@ -517,16 +517,17 @@ async function conRed() {
   const RM2 = nombre('video-norte/pm2'), RM3 = nombre('video-norte/pm3'), RM1 = nombre('video-norte/pm1'), RQ = nombre('video-norte/pq'), RQN = nombre('video-norte/pqn'), O1 = nombre('video-norte/po');
   const regSQL = (filas) => sql(`select set_config('portal.desde_videos', '1', true); insert into public.videos (ruta, cliente_id, pub, mes, peso) values ${filas.map(([ruta, mes]) =>
     `(${lit(ruta)}, ${lit(ruta.split('/')[0])}, ${lit('pub-' + ruta.split('/')[1])}, ${lit(mes)}, 64)`).join(', ')};`);
-  const RM2B = nombre('video-norte/pm2b'), O2 = nombre('video-norte/po2'), RARO = `video-norte/raro/IMG_${RUN}.MP4`;
-  for (const ruta of [RM2, RM2B, RM1, RQ, RQN, O1, O2]) { r = await subir(kk, ruta, MP4(100)); if (!r.ok) throw new Fallo('no se pudo subir ' + ruta + ': ' + r.text); }
+  const RM2B = nombre('video-norte/pm2b'), O2 = nombre('video-norte/po2'), O3 = nombre('video-norte/po3'), RARO = `video-norte/raro/IMG_${RUN}.MP4`;
+  for (const ruta of [RM2, RM2B, RM1, RQ, RQN, O1, O2, O3]) { r = await subir(kk, ruta, MP4(100)); if (!r.ok) throw new Fallo('no se pudo subir ' + ruta + ': ' + r.text); }
   r = await subir('secreta', RARO, MP4(10));   // uno subido a mano desde el panel de Supabase (otro nombre, solo con la clave secreta)
   if (!r.ok) throw new Fallo('no se pudo subir el de nombre raro: ' + r.text);
   await regSQL([[RM2, M2], [RM2B, M2], [RM3, M3]]);
   for (const [ruta, mes] of [[RM1, M1], [RQ, M0], [RQN, M0]]) { r = await KV(ruta, { mes }); if (!r.ok) throw new Fallo('no se pudo apuntar ' + ruta + ': ' + r.text); }
   for (const ruta of [RQ, RQN]) await patchQ(ruta, '2026-01-01T00:00:00Z');
-  const PM2 = pid('m2'), PQN = pid('qn'), PM2B = pid('m2b'), PO2 = pid('o2');
+  const PM2 = pid('m2'), PQN = pid('qn'), PM2B = pid('m2b'), PO2 = pid('o2'), PO3 = pid('o3');
   r = await KP([pub(A.id, PM2, { orden: 4, mes: M2, video: ref(RM2) }), pub(A.id, PQN, { orden: 5, visible: false, video: ref(RQN) }),
-    pub(A.id, PM2B, { orden: 6, mes: M0, video: ref(RM2B) }), pub(A.id, PO2, { orden: 7, video: ref(O2) })]);
+    pub(A.id, PM2B, { orden: 6, mes: M0, video: ref(RM2B) }), pub(A.id, PO2, { orden: 7, video: ref(O2) }),
+    pub(A.id, PO3, { orden: 8, mes: M2, video: ref(O3) })]);
   if (!r.ok) throw new Fallo('no se pudieron enviar los del borrado: ' + r.text);
   const envM2 = (await rest(P, 'publicaciones?select=enviada&pid=eq.' + PM2, { apikey: S })).json[0].enviada;
   // mañana: ni los quitados ni el huérfano tienen aún dos días
@@ -540,7 +541,8 @@ async function conRed() {
   ok(motivoDe(r, RQ) === 'quitado' && !lr.has(RQN), 'GG21 el quitado que ya no nombra nadie, sí; el que nombra una fila (aunque oculta), no', r.text);
   ok(motivoDe(r, O1) === 'huerfano' && !lr.has(VT), 'GG21 el archivo sin registro, sí (huérfano); con registro, no', r.text);
   ok(!lr.has(RM2B), `GG21 uno de ${M2} que nombra una publicación de ${M0} se queda (la Mesa movió el reel sin cambiar su registro)`, [...lr]);
-  ok(!lr.has(O2), 'GG21 uno sin registro que nombra una publicación está en uso: se queda', [...lr]);
+  ok(!lr.has(O2), 'GG21 uno sin registro que nombra una publicación de un mes que vale está en uso: se queda', [...lr]);
+  ok(motivoDe(r, O3) === 'huerfano', `GG21 uno sin registro que solo nombra una publicación de ${M2} (ya no vale): sí`, r.text);
   ok(r.json.ok && !lr.has(RARO), 'GG21 un archivo con otro nombre (el del panel) ni sale ni para la lista', [...lr]);
   // una subida por partes a medias no está en el almacén: nunca sale como huérfana
   const VMED = nombre('video-norte/pmed');
@@ -580,22 +582,23 @@ async function conRed() {
   const D0menos = new Date(Date.parse(D0) - 3600000).toISOString();
   x = await llamar({ ahora: D0menos }, { 'x-videos-llave': LLAVE });
   ok(x.status === 200 && x.json.nada && (await existen([RM2, RQ, O1])).size === 3, 'GG24 a las 03:00 de Madrid no borra nada', x.text);
+  const [antes] = await sql(`select now() as t`);
   x = await llamar({ ahora: D0 }, { 'x-videos-llave': LLAVE });
-  ok(x.status === 200 && x.json.ok && x.json.borrados.mes === 2 && x.json.borrados.quitados === 1 && x.json.borrados.huerfanos === 1, 'GG24 a las 04:00: 2 del mes, 1 quitado y 1 huérfano', x.text);
+  ok(x.status === 200 && x.json.ok && x.json.borrados.mes === 2 && x.json.borrados.quitados === 1 && x.json.borrados.huerfanos === 2, 'GG24 a las 04:00: 2 del mes, 1 quitado y 2 huérfanos', x.text);
   const quedanA = await existen([RM2, RQ, O1, RM1, RQN, VA, VAH, VS, VC, VB, VT, RM2B, O2, RARO]);
-  ok(!quedanA.has(RM2) && !quedanA.has(RQ) && !quedanA.has(O1), 'GG24 fuera del almacén (por la API de Storage)', [...quedanA]);
+  ok(!quedanA.has(RM2) && !quedanA.has(RQ) && !quedanA.has(O1) && !(await existen([O3])).has(O3), 'GG24 fuera del almacén (por la API de Storage)', [...quedanA]);
   ok([RM1, RQN, VA, VAH, VS, VC, VB, VT, RM2B, O2, RARO].every(z => quedanA.has(z)), 'GG24 lo demás sigue: nada en uso se borra (ni el de otro nombre)', [...quedanA]);
-  const [pas] = await sql(`select extract(epoch from now() - ultima)::int as hace, bien = ultima as bien from mesa.videos_pasada where id`);
-  ok(pas && pas.hace < 120 && pas.bien === true, 'GG24 y deja la hora de la pasada (sin fallo, también «bien»)', pas);
+  const [pas] = await sql(`select ultima >= ${lit(antes.t)}::timestamptz as nueva, bien = ultima as bien from mesa.videos_pasada where id`);
+  ok(pas && pas.nueva === true && pas.bien === true, 'GG24 y deja la hora de la pasada (sin fallo, también «bien»)', pas);
   const reg = Object.fromEntries((await sql(`select ruta, borrado is not null as b from public.videos where ruta in (${[RM2, RM3, RQ, RM1, RQN, VS].map(lit).join(', ')})`)).map(z => [z.ruta, z.b]));
   ok(reg[RM2] && reg[RM3] && reg[RQ] && !reg[RM1] && !reg[RQN] && !reg[VS], 'GG25 el registro dice cuáles se borraron', reg);
-  r = await rest(P, 'publicaciones?select=pid,video,enviada&pid=in.(' + PM2 + ',' + PA1 + ')', { apikey: S });
+  r = await rest(P, 'publicaciones?select=pid,video,enviada&pid=in.(' + PM2 + ',' + PA1 + ',' + PO3 + ')', { apikey: S });
   const pm = Object.fromEntries((r.json || []).map(z => [z.pid, z]));
-  ok(pm[PM2] && pm[PM2].video === null && pm[PM2].enviada === envM2 && pm[PA1] && pm[PA1].video && pm[PA1].enviada === env0,
+  ok(pm[PM2] && pm[PM2].video === null && pm[PM2].enviada === envM2 && pm[PO3] && pm[PO3].video === null && pm[PA1] && pm[PA1].video && pm[PA1].enviada === env0,
     'GG25 la publicación de un vídeo borrado se queda sin él, sin contar como un envío (y las demás, igual)', pm);
   const act = await sql(`select tipo, detalle from mesa.actividad where id > ${T0} and tipo like 'videos_%' order by id`);
   const ab = act.find(z => z.tipo === 'videos_borrados');
-  ok(ab && ab.detalle.mes === 2 && ab.detalle.quitados === 1 && ab.detalle.huerfanos === 1 && ab.detalle.referencias === 1 && ab.detalle.bytes === 300 && !JSON.stringify(ab.detalle).includes('video-norte'),
+  ok(ab && ab.detalle.mes === 2 && ab.detalle.quitados === 1 && ab.detalle.huerfanos === 2 && ab.detalle.referencias === 2 && ab.detalle.bytes === 400 && !JSON.stringify(ab.detalle).includes('video-norte'),
     'GG25 y deja su fila en la actividad (cuántos y cuánto pesaban los que salieron de verdad, no el registro sin archivo; nunca una ruta, que lleva el cliente)', act);
   x = await llamar({ ahora: D0 }, { 'x-videos-llave': LLAVE });
   ok(x.status === 200 && x.json.ok && x.json.borrados.mes + x.json.borrados.quitados + x.json.borrados.huerfanos === 0, 'GG25 la pasada siguiente ya no tiene nada que borrar', x.text);
@@ -667,12 +670,15 @@ async function conRed() {
   if (w.ok) QUITADA_FN = false;
   ok(w.ok && /rechazada \(401\)/.test(w.out) && /la de \.env, sin cambios/.test(w.out), 'GG29 y videos pruebas la vuelve a poner, con la misma llave de .env', w.out);
 
-  // ---- Borrar un cliente borra también sus vídeos y su registro
-  w = web(['borrar-cliente', B.id]);
-  const [bc] = await sql(`select (select count(*) from storage.objects where bucket_id = 'videos' and name like 'video-sur/%')::int as archivos,
-    (select count(*) from public.videos where cliente_id = 'video-sur')::int as registro, (select count(*) from public.clientes where id = 'video-sur')::int as cliente`);
-  const quedaNorte = await existen([VA, VC]);
-  ok(w.ok && bc.archivos === 0 && bc.registro === 0 && bc.cliente === 0 && quedaNorte.size === 2, 'GG30 borrar-cliente borra sus vídeos y su registro (los de otro cliente, aunque los nombrara en una collab, no)', w.out + ' · ' + JSON.stringify(bc));
+  // ---- Borrar un cliente borra también sus vídeos y su registro; el de una collab que nombra el otro cliente se queda
+  w = web(['borrar-cliente', A.id]);
+  const [bc] = await sql(`select array(select name from storage.objects where bucket_id = 'videos' and name like 'video-norte/%') as archivos,
+    (select count(*) from public.videos where cliente_id = 'video-norte')::int as registro, (select count(*) from public.clientes where id = 'video-norte')::int as cliente,
+    (select video ->> 'ruta' from public.publicaciones where cliente_id = 'video-sur' and pid = ${lit(PCB)}) as collab`);
+  ok(w.ok && bc.archivos.length === 1 && bc.archivos[0] === VC && bc.collab === VC && bc.registro === 0 && bc.cliente === 0 && /"videos_de_collab_que_se_quedan": 1/.test(w.out),
+    'GG30 borrar-cliente borra sus vídeos y su registro; el de una collab que nombra el otro cliente se queda (sin registro, lo borra su mes)', w.out + ' · ' + JSON.stringify(bc));
+  const sur = await existen([VB]);
+  ok(sur.has(VB), 'GG30 y los del otro cliente, intactos', [...sur]);
 }
 
 async function cerrar() {

@@ -427,10 +427,10 @@ async function videosVer(P, leerTope) {
     from mesa.actividad a where a.tipo in ('videos_borrados', 'videos_fallo') order by a.id desc limit 5`).catch(() => []);
   const [c] = await sqlDe(P, `select exists (select 1 from pg_extension where extname = 'pg_cron') as cron`);
   const t = c && c.cron ? (await sqlDe(P, `select schedule, active from cron.job where jobname = 'mesa-videos'`))[0] : null;
-  const [pa] = await sqlDe(P, `select case when to_regclass('mesa.videos_pasada') is null then null else (select jsonb_build_object(
+  const [hp] = await sqlDe(P, `select to_regclass('mesa.videos_pasada') is not null as hay`);
+  const [pa] = hp && hp.hay ? await sqlDe(P, `select jsonb_build_object(
       'ultima', to_char(ultima at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI'), 'bien', to_char(bien at time zone 'Europe/Madrid', 'YYYY-MM-DD HH24:MI'),
-      'sin_fallo', bien is not distinct from ultima)
-    from mesa.videos_pasada where id) end as p`).catch(() => [{}]);
+      'sin_fallo', bien is not distinct from ultima) as p from mesa.videos_pasada where id`) : [{}];
   return { almacen: x.almacen, columna: x.columna ? 'sí' : 'no', tope_global: Math.round((await leerTope()) / 1048576) + ' MB',
     registro: { vivos: v.vivos, quitados: v.quitados, borrados: v.borrados }, archivos: v.archivos, peso: Math.round(+v.bytes / 1048576) + ' MB',
     referencias: v.referencias, tarea: t ? `mesa-videos («${t.schedule}», ${t.active ? 'activa' : 'parada'})` : 'ninguna',
@@ -1148,23 +1148,28 @@ const ORDENES = {
         await borrar(b, rutas);
       }
     }
-    // los vídeos (D-595): <cliente>/<publicación>/<archivo>, una carpeta por publicación
-    for (;;) {
-      const carpetas = (await listar('videos', id)).filter(x => !x.id).map(x => `${id}/${x.name}`);
-      let alguno = false;
-      for (const c of carpetas) {
-        const rutas = (await listar('videos', c)).filter(x => x.id).map(x => `${c}/${x.name}`);
-        if (rutas.length) { await borrar('videos', rutas); alguno = true; }
-      }
-      if (!alguno) break;
+    // los vídeos (D-595): la lista, con SQL (exacta: el id no lleva `_` ni `%`); el borrado, por la API. Uno que nombra la fila de
+    // otro cliente (una collab subida desde el tablero de este) se queda: sin registro, lo borra la regla de su mes (D-597).
+    let collab = 0;
+    const [hv] = await sqlDe(P, `select exists (select 1 from storage.buckets where id = 'videos') as almacen,
+      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'publicaciones' and column_name = 'video') as columna,
+      to_regclass('public.videos') is not null as registro`);
+    if (hv && hv.almacen) {
+      const filas = await sqlDe(P, `select o.name, ${hv.columna ? `exists (select 1 from public.publicaciones pu where pu.cliente_id <> '${id}' and pu.video ->> 'ruta' = o.name)` : 'false'} as otro
+        from storage.objects o where o.bucket_id = 'videos' and o.name like '${id}/%'`);
+      collab = filas.filter(f => f.otro).length;
+      const rutas = filas.filter(f => !f.otro).map(f => f.name);
+      for (let i = 0; i < rutas.length; i += 100) await borrar('videos', rutas.slice(i, i + 100));
     }
-    const reg = await rest(P, `videos?cliente_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
-    if (!reg.ok && reg.status !== 404) throw new Fallo(`no se pudo borrar su registro de vídeos (${reg.status}): ${reg.text}`);
+    if (hv && hv.registro) {
+      const reg = await rest(P, `videos?cliente_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
+      if (!reg.ok) throw new Fallo(`no se pudo borrar su registro de vídeos (${reg.status}): ${reg.text}`);
+    }
     const lap = await rest(P, 'clientes_borrados?on_conflict=id', { method: 'POST', apikey: P.secreta, body: { id }, prefer: 'resolution=ignore-duplicates' });
     if (!lap.ok) throw new Fallo(`no se pudo apuntar el id (${lap.status}): ${lap.text}`);
     const r = await rest(P, `clientes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
     if (!r.ok) throw new Fallo(`no se pudo borrar el cliente (${r.status}): ${r.text}`);
-    return { proyecto: P.ref, cliente: id, archivos_borrados: n, id_reservado: true };
+    return { proyecto: P.ref, cliente: id, archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true };
   },
   // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo del almacén `mesa` quepa en el
   // global del proyecto (el global no se cambia desde aquí).

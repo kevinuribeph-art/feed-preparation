@@ -2424,8 +2424,9 @@ begin
                  -- para la lista entera
                  and o.name ~ '^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}/[a-z0-9][a-z0-9._-]{0,79}\.(mp4|mov)$'
                  and not exists (select 1 from public.videos v where v.ruta = o.name and v.borrado is null)
-                 -- uno que nombra una publicación está en uso aunque le falte el registro
-                 and not exists (select 1 from public.publicaciones pu where pu.video ->> 'ruta' = o.name)
+                 -- uno que nombra una publicación de un mes que vale está en uso aunque le falte el registro (de un mes que ya
+                 -- no vale, se borra como su mes, y su referencia se vacía)
+                 and not exists (select 1 from public.publicaciones pu where pu.video ->> 'ruta' = o.name and pu.mes > $1)
             ) t order by t.orden, t.ruta limit $3) x
   $q$ into v_lista, v_n using v_corte, v_ahora, v_tope + 1;
   return jsonb_build_object('ok', true, 'ahora', to_char(v_ahora at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'corte', v_corte,
@@ -2490,9 +2491,11 @@ begin
   end if;
   insert into mesa.videos_pasada (id, ultima, bien) values (true, now(), case when v_fallo is null then now() end)
   on conflict (id) do update set ultima = excluded.ultima, bien = coalesce(excluded.bien, mesa.videos_pasada.bien);
-  perform set_config('portal.desde_videos', '1', true);
-  delete from public.videos v where v.borrado is not null and v.borrado < now() - interval '90 days';
-  perform set_config('portal.desde_videos', '', true);
+  if to_regclass('public.videos') is not null then   -- sin el registro (la pasada lo dijo con `sin_tablas`), la hora se apunta igual
+    perform set_config('portal.desde_videos', '1', true);
+    execute 'delete from public.videos v where v.borrado is not null and v.borrado < now() - interval ''90 days''';
+    perform set_config('portal.desde_videos', '', true);
+  end if;
   return jsonb_build_object('ok', true, 'registro', v_reg, 'referencias', v_refs);
 end $$;
 

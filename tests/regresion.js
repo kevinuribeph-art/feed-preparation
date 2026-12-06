@@ -41839,6 +41839,8 @@
       igual(gcTabs(), ['cal', 'porque', 'pagos'], 'plegado, sus pestañas');
       ok(!seVe(gcPanel()) && !seVe(cal().querySelector('.calbody')), 'plegado, algo debajo');
       igual(q('.main .side > .cal .cfold.kvf').getAttribute('aria-label'), 'Abrir el calendario', 'el nombre del pliegue');
+      { const on = W.getComputedStyle(q('.main .side > .cal .kvt.on')), otra = W.getComputedStyle(q('.main .side > .cal .kvt:not(.on)'));
+        ok(on.backgroundColor === otra.backgroundColor && on.fontWeight === otra.fontWeight && on.color === otra.color, 'plegado, se ve una elegida: ' + json([on.backgroundColor, on.fontWeight, on.color, otra.backgroundColor, otra.fontWeight, otra.color])); }
       for (const t of ['porque', 'pagos', 'cal']) {
         if (!cal().classList.contains('fold')) await pliegue();
         gcTab(t).focus(); gcTab(t).click(); await espera(700);
@@ -41894,7 +41896,7 @@
     const V = M._in.vc, OTRO = CLIENTE2;
     try {
       igual(V.kevin.map(p => p.id), ['porque', 'pagos'], 'la zona de Kevin');
-      ok(!V.kevin.some(k => V.pestanas.includes(k) || V.lado.includes(k)), '«Por qué» o «Pagos» de Kevin en las listas de «Vista cliente»');   // its own «Tus pagos» is also 'pagos', in `lado`
+      ok(!V.kevin.some(k => [...V.pestanas, ...V.lado].some(p => p === k || p.html === k.html)), '«Por qué» o «Pagos» de Kevin en las listas de «Vista cliente»');   // by what draws them (its own «Tus pagos» is also 'pagos', in `lado`)
       ok(V.zona('kevin') === V.kevin && V.zona('lado') === V.lado && V.zona('pestana') === V.pestanas, 'sus zonas');
       V.poner('kevin', { id: 'hd4', orden: 30, titulo: 'HD4', html: () => '<p class="hd4">hd4 <a href="#hd4" class="hd4a">un enlace</a></p>' });
       await hasta(() => gcTabs().join() === 'cal,porque,pagos,hd4', 2000, 'una pestaña más: ' + gcTabs().join());

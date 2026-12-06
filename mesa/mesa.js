@@ -5113,7 +5113,7 @@ ${TK_FUENTES}
           + '<span class="tcount"></span><div class="tfil" role="group" aria-label="Fotos de la bandeja"><button type="button" data-act="tfil" data-v="sin">Sin usar</button><button type="button" data-act="tfil" data-v="portada" title="Libres para portada">Libres</button><button type="button" data-act="tfil" data-v="todas">Todas</button></div><button type="button" class="mchip ghost tdl" data-act="tdescargar" hidden>' + IC.descargar + '<span>Descargar</span></button><button class="btn" data-act="add">' + IC.upload + 'Añadir fotos</button>'
           + `<div class="ttam" hidden><i></i><input type="range" min="0" max="100" step="1" value="${tamPos()}" aria-label="Tamaño de las fotos de la bandeja" title="Tamaño de las fotos · doble clic: el de siempre"><i></i></div></div><div class="cpnav"></div>`
           + '<div class="tbody"><div class="drop">Arrastra aquí tus fotos o carpetas (JPG o PNG) o pulsa «Añadir fotos».</div><div class="tgrid"></div></div></aside>'
-          + '<div class="csplit" aria-hidden="true" title="Arrastra para repartir la columna · doble clic: mitad y mitad"></div><section class="cal" aria-label="Calendario" hidden></section></div>';   // filled by calendario.js (none: the tray takes it all)
+          + '<div class="csplit" aria-hidden="true" title="Arrastra para repartir la columna · doble clic: el mes entero o mitad y mitad"></div><section class="cal" aria-label="Calendario" hidden></section></div>';   // filled by calendario.js (none: the tray takes it all)
         watchFeed(); tamVigilar(); tamAplicar(); fijoAlto();
         { const t = main.querySelector('.tray'); t.addEventListener('wheel', alRueda, { passive: false }); t.addEventListener('scroll', dondeAlDeslizar, { passive: true }); t.querySelector('.tbody').addEventListener('scroll', dondeAlDeslizar, { passive: true }); }
       } else if (CL.length) {
@@ -6100,8 +6100,8 @@ ${TK_FUENTES}
     clearTimeout(dondeT); dondeT = setTimeout(() => { const t = root && root.querySelector('.tray'); if (t && !t.classList.contains('fold')) trayDonde(t); }, 150);
   }
   // ---------- the right column: the tray and the calendar share it (D-148) ----------
-  // A separator between them is dragged to give one more and the other less; double clic on it or on the tray's title goes
-  // back to half and half. The tray folds like the calendar; with both folded they are two tabs in a row. All remembered in
+  // A separator between them is dragged to give one more and the other less; double clic on the tray's title goes back to half
+  // and half, on the separator to the calendar's whole month or back to half and half (D-612). The tray folds like the calendar; with both folded they are two tabs in a row. All remembered in
   // this browser, nothing in the board.
   const LS_REP = 'mesa-columna-reparto', LS_TPL = 'mesa-bandeja-plegada';
   const repParte = () => { const v = parseFloat(lsGet(LS_REP)); return Number.isFinite(v) && v > 0 && v < 1 ? v : 0.5; };   // the calendar's share
@@ -6134,6 +6134,20 @@ ${TK_FUENTES}
   function repMitad() {                // double clic: half and half, as always
     const side = colSide(); try { localStorage.removeItem(LS_REP); } catch (x) { /* */ }
     if (!side) return; side.classList.add('col-vuelve'); repAplicar(side, 0.5);
+    clearTimeout(side._vuelve); side._vuelve = setTimeout(() => side.classList.remove('col-vuelve'), 450);
+  }
+  // a double click on the separator (D-612): when the calendar's month doesn't show whole, the calendar takes just the height of its
+  // whole month with its total and the tray the rest, never under its minimum (if it doesn't fit, as far as it goes); with the month
+  // already whole, or already as far as it goes, half and half (D-148). With the movement of half and half, remembered as any share
+  function repMes() {
+    const side = colSide(), tray = side && side.querySelector(':scope > .tray'), cal = side && side.querySelector(':scope > .cal');
+    const b = cal && !cal.hidden && !cal.classList.contains('fold') && cal.querySelector(':scope > .calbody');
+    if (!tray || !b || !b.clientHeight) { repMitad(); return; }   // no month to see (another tab of the calendar, lot 4): half and half
+    const falta = b.scrollHeight - b.clientHeight; if (falta <= 1) { repMitad(); return; }
+    colMin(); const t = tray.getBoundingClientRect().height, c = cal.getBoundingClientRect().height, tot = t + c; if (!(tot > 0)) { repMitad(); return; }
+    const h = Math.min(c + falta, tot - (parseFloat(getComputedStyle(tray).minHeight) || 0)); if (h - c < 2) { repMitad(); return; }
+    const r = Math.max(0.02, Math.min(0.98, h / tot)); lsSet(LS_REP, r.toFixed(4));
+    side.classList.add('col-vuelve'); repAplicar(side, r);
     clearTimeout(side._vuelve); side._vuelve = setTimeout(() => side.classList.remove('col-vuelve'), 450);
   }
   function trayFold() {
@@ -7410,7 +7424,8 @@ ${TK_FUENTES}
       if (e.target.closest && (e.target.closest('.detail .ptools .zoom') || cercaDelZoom(e))) { e.preventDefault(); centrarFoto(); return; }
       const dl = e.target.closest && e.target.closest('.detail label.dcl[for]');   // «Inicio de ciclo»: day 1, or the saved one when editing (D-159)
       if (dl) { e.preventDefault(); const i = root.querySelector('#' + dl.htmlFor); if (i && i.value !== dl.dataset.v) { i.value = dl.dataset.v; i.dispatchEvent(new Event('input', { bubbles: true })); } return; }
-      if (e.target.matches && e.target.matches('.main .side > .csplit, .main .side > .tray:not(.fold) > .trayhead > b') && Date.now() - trayPlT > 500) { e.preventDefault(); repMitad(); return; }   // the column, half and half (D-148)
+      if (e.target.matches && e.target.matches('.main .side > .csplit') && Date.now() - trayPlT > 500) { e.preventDefault(); repMes(); return; }   // the separator: the month whole, or half and half (D-612)
+      if (e.target.matches && e.target.matches('.main .side > .tray:not(.fold) > .trayhead > b') && Date.now() - trayPlT > 500) { e.preventDefault(); repMitad(); return; }   // the tray's title: half and half (D-148)
       const p = e.target.closest && e.target.closest('.feed .pit[data-memo]');
       if (!p || p.classList.contains('edit') || sel || !pitOpen(p.dataset.memo)) return;
       e.preventDefault(); editMemo(p.dataset.memo);

@@ -10405,7 +10405,7 @@
   const ptrCol = (el, tipo, y, extra = {}) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new W.PointerEvent(tipo, { bubbles: true, cancelable: true, pointerId: 7, button: 0, buttons: tipo === 'pointerup' ? 0 : 1, clientX: r.left + r.width / 2, clientY: y, ...extra })); };
   const dblCol = el => el.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
 
-  prueba('Q2', 'Un separador entre la bandeja y el calendario se arrastra: uno crece y el otro se comprime, sin bajar de sus mínimos; se recuerda en este navegador y un doble clic en «Bandeja» o en el separador vuelve a mitad y mitad (D-148)', async () => {
+  prueba('Q2', 'Un separador entre la bandeja y el calendario se arrastra: uno crece y el otro se comprime, sin bajar de sus mínimos; se recuerda en este navegador y un doble clic en «Bandeja» vuelve a mitad y mitad y en el separador alterna el mes entero y mitad y mitad (D-148, D-612)', async () => {
     await columna(async ({ side, tray, cal }) => {
       const sp = await hasta(() => { const e = q('.main .side > .csplit'); return e && visto(e) && e; }, 2000, 'el separador');
       igual([sp.previousElementSibling, sp.nextElementSibling], [tray, cal], 'el separador va entre la bandeja y el calendario');
@@ -10426,8 +10426,10 @@
       igual(W.localStorage.getItem('mesa-columna-reparto'), null, 'el reparto guardado tras el doble clic');
       const sp3 = q('.main .side > .csplit'), y3 = sp3.getBoundingClientRect().top + 5;
       ptrCol(sp3, 'pointerdown', y3); ptrCol(sp3, 'pointermove', y3 + 90); ptrCol(sp3, 'pointerup', y3 + 90); await espera(60);
+      dblCol(q('.main .side > .csplit')); await espera(500);   // since the 5.02 it alternates (D-612): the month whole, then half and half
+      { const b = q('.main .side > .cal .calbody'); ok(b && b.scrollHeight - b.clientHeight <= 1, 'el doble clic en el separador no da el mes entero'); }
       dblCol(q('.main .side > .csplit')); await espera(500);
-      ok(Math.abs(altoDe(q('.main .side > .tray')) - altoDe(q('.main .side > .cal'))) < 2, 'el doble clic en el separador no vuelve a mitad y mitad');
+      ok(Math.abs(altoDe(q('.main .side > .tray')) - altoDe(q('.main .side > .cal'))) < 2, 'el segundo doble clic en el separador no vuelve a mitad y mitad');
       const sp4 = q('.main .side > .csplit'), y4 = sp4.getBoundingClientRect().top + 5;
       ptrCol(sp4, 'pointerdown', y4); ptrCol(sp4, 'pointermove', y4 + 70); ptrCol(sp4, 'pointerup', y4 + 70); await espera(60);
       const r4 = W.localStorage.getItem('mesa-columna-reparto'); ok(r4, 'no se guarda el reparto');
@@ -41060,6 +41062,100 @@
     } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
   });
   // ---- /mesa-70 · lote 9 ----
+
+  // ---- mesa-80 · lote 1 ----
+  // arreglos del Mac (D-612 a D-615): el calendario dice que sigue y el doble clic del separador alterna; «Nueva tarea», la primera
+  // del clic derecho de un día; el aro de foco de «Nueva tarea» al llegar con Tab; «– Fin» sin sitio guardado en una tarea
+  const haCuerpo = () => q('.main .side > .cal .calbody');
+  const haFalta = b => b.scrollHeight - b.clientHeight;
+  const haSigueBien = b => b.classList.contains('cb-sigue') === (b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 1);
+  const haReglas = () => [...D.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } });
+  const haRegla = sel => haReglas().find(r => (r.selectorText || '').split(',').map(x => x.trim()).includes(sel));
+
+  prueba('HA1', 'El calendario dice que sigue (D-612): con más mes por debajo, un degradado fino en el borde de abajo de su cuerpo, que no ocupa sitio ni recibe clics; se va al llegar al final, no sale si todo cabe ni con el calendario plegado; igual en «Vista cliente» y en «Solo contenido»', async () => {
+    const fr = $('mesa'), h0 = fr.style.height;
+    try {
+      await columna(async () => {
+        W.localStorage.setItem('mesa-columna-reparto', '0.3'); M._in.render(); await espera(150);
+        const b = haCuerpo(); ok(haFalta(b) > 20, 'al 30 % el mes de seis semanas cabe en el marco: ' + haFalta(b));
+        await hasta(() => haCuerpo().classList.contains('cb-sigue'), 1500, 'el degradado con más mes por debajo');
+        const a = W.getComputedStyle(haCuerpo(), '::after');
+        ok(/linear-gradient/.test(a.backgroundImage) && a.pointerEvents === 'none' && a.position === 'sticky' && parseFloat(a.height) <= 24, 'el degradado: ' + json([a.backgroundImage, a.pointerEvents, a.position, a.height]));
+        const b1 = haCuerpo(), sh1 = b1.scrollHeight; b1.classList.remove('cb-sigue'); const sh0 = b1.scrollHeight; b1.classList.add('cb-sigue');
+        igual(sh1, sh0, 'el degradado ocupa sitio');
+        { const r = b1.getBoundingClientRect(), el = D.elementFromPoint(r.left + r.width / 2, r.bottom - 14); ok(el && el !== b1 && b1.contains(el) && el.closest('.cgrid'), 'el degradado se lleva el clic de lo de debajo: ' + (el && el.className)); }
+        b1.scrollTop = b1.scrollHeight; await espera(120);
+        ok(!b1.classList.contains('cb-sigue'), 'al llegar al final sigue el degradado');
+        b1.scrollTop = 0; await espera(120); ok(b1.classList.contains('cb-sigue'), 'al volver arriba no vuelve');
+        // todo a la vista: la bandeja plegada (el calendario llena la columna)
+        q('.main .side > .tray .tfold').click(); await espera(700);
+        const b2 = haCuerpo(); ok(haFalta(b2) <= 1, 'con la bandeja plegada el mes no cabe en el marco: ' + haFalta(b2));
+        ok(!b2.classList.contains('cb-sigue'), 'con todo a la vista sale el degradado');
+        q('.main .side > .tray .tfold').click(); await espera(700);
+        ok(haCuerpo().classList.contains('cb-sigue'), 'al volver a abrir la bandeja no vuelve el degradado');
+        // el calendario plegado: no existe
+        q('.main .side > .cal [data-cal="fold"]').click(); await espera(700);
+        igual(qa('.main .side > .cal .calbody.cb-sigue').filter(x => W.getComputedStyle(x).display !== 'none').length, 0, 'con el calendario plegado queda el degradado');
+        q('.main .side > .cal [data-cal="fold"]').click(); await espera(700);
+        // «Vista cliente», con el marco bajo: su calendario solo, que tampoco cabe
+        fr.style.height = '480px'; await espera(200);
+        const c = q('.clientToggle'); c.checked = true; c.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(500);
+        const bv = await hasta(() => q('.main .side > .cal .calbody'), 2000, 'su calendario');
+        ok(haFalta(bv) > 1 && bv.classList.contains('cb-sigue'), 'en «Vista cliente» no sale: ' + json([haFalta(bv), bv.className]));
+      });
+      // «Solo contenido»: el mismo cuerpo
+      fr.style.height = '600px'; await espera(150);
+      await tableroContenido(); await espera(300);
+      const bc = await hasta(() => q('.main > .cont .cal .calbody'), 4000, 'el calendario de «Solo contenido»');
+      ok(haSigueBien(bc), 'en «Solo contenido» el degradado no dice lo que hay: ' + json([haFalta(bc), bc.scrollTop, bc.className]));
+      if (haFalta(bc) > 1) { bc.scrollTop = bc.scrollHeight; await espera(120); ok(haSigueBien(bc) && !bc.classList.contains('cb-sigue'), 'en «Solo contenido», al final, sigue'); }
+    } finally { fr.style.height = h0; await espera(150); }
+  });
+
+  prueba('HA2', 'El doble clic del separador alterna (D-612, sustituye en parte D-148): si el mes no se ve entero, el calendario toma justo el alto de su mes con el total y la bandeja el resto, sin bajar de su mínimo (si no cabe, hasta donde llegue); si ya se ve, mitad y mitad; se recuerda; en «Bandeja», mitad y mitad', async () => {
+    const fr = $('mesa'), h0 = fr.style.height, sep = () => q('.main .side > .csplit'), cal = () => q('.main .side > .cal'), tray = () => q('.main .side > .tray');
+    const mitad = () => Math.abs(altoDe(tray()) - altoDe(cal())) < 2;
+    try {
+      await columna(async () => {
+        // seis semanas (noviembre de 2026)
+        const f0 = haFalta(haCuerpo()), quiere = altoDe(cal()) + f0; ok(f0 > 20 && mitad(), 'a mitad y mitad el mes de seis semanas cabe: ' + f0);
+        dblCol(sep()); await espera(650);
+        ok(haFalta(haCuerpo()) <= 1, 'tras el doble clic el mes no se ve entero: ' + haFalta(haCuerpo()));
+        ok(Math.abs(altoDe(cal()) - quiere) <= 2, `no es justo el alto de su mes: ${altoDe(cal())} frente a ${quiere}`);
+        const r6 = +W.localStorage.getItem('mesa-columna-reparto'); ok(r6 > 0.5 && r6 < 0.98, 'no se guarda el reparto: ' + r6);
+        ok(!haCuerpo().classList.contains('cb-sigue'), 'con el mes entero sigue el degradado');
+        M._in.render(); await espera(120); ok(haFalta(haCuerpo()) <= 1, 'al redibujar no se queda como se dejó');
+        dblCol(sep()); await espera(650);
+        ok(mitad(), 'con el mes entero, el doble clic no vuelve a mitad y mitad: ' + altoDe(tray()) + ' / ' + altoDe(cal()));
+        igual(W.localStorage.getItem('mesa-columna-reparto'), null, 'el reparto guardado tras volver a mitad y mitad');
+        // el doble clic en «Bandeja» sigue: mitad y mitad
+        dblCol(sep()); await espera(650); ok(!mitad(), 'el doble clic no dio el mes entero');
+        dblCol(q('.main .side > .tray > .trayhead > b')); await espera(650);
+        ok(mitad() && W.localStorage.getItem('mesa-columna-reparto') == null, 'el doble clic en «Bandeja» no da mitad y mitad');
+        // el marco bajo: con la bandeja en su mínimo el mes no cabe, hasta donde llega; otro doble clic, mitad y mitad
+        fr.style.height = '600px'; await espera(300);
+        const minT = parseFloat(W.getComputedStyle(tray()).minHeight), tot = altoDe(tray()) + altoDe(cal());
+        ok(altoDe(cal()) + haFalta(haCuerpo()) > tot - minT + 2, 'con el marco bajo el mes cabe con la bandeja en su mínimo');
+        dblCol(sep()); await espera(650);
+        ok(Math.abs(altoDe(tray()) - minT) <= 2 && haFalta(haCuerpo()) > 1, 'hasta donde llega: la bandeja no se queda en su mínimo: ' + json([altoDe(tray()), minT]));
+        dblCol(sep()); await espera(650); igual(W.localStorage.getItem('mesa-columna-reparto'), null, 'hasta donde llega, otro doble clic no vuelve a mitad y mitad (con el marco bajo, los mínimos no dejan igualarlas)');
+        fr.style.height = h0; await espera(300);
+      });
+      // cinco semanas (diciembre de 2026)
+      await tablero([pub(1, 'Foto', 3, '2026-12')], { mes: '2026-12' });
+      await hasta(() => cal() && !cal().hidden && haCuerpo(), 3000, 'el calendario de diciembre');
+      await hasta(() => qa('.main .side > .cal .cday').length === 35, 3000, 'un mes de cinco semanas');
+      W.localStorage.removeItem('mesa-columna-reparto'); M._in.render(); await espera(150);
+      const f5 = haFalta(haCuerpo()), q5 = altoDe(cal()) + f5;
+      if (f5 > 1) {
+        dblCol(sep()); await espera(650);
+        ok(haFalta(haCuerpo()) <= 1 && Math.abs(altoDe(cal()) - q5) <= 2, 'cinco semanas: no da justo su mes: ' + json([altoDe(cal()), q5]));
+      } else { dblCol(sep()); await espera(650); ok(mitad(), 'cinco semanas que ya caben: no se queda en mitad y mitad'); }
+      dblCol(sep()); await espera(650); ok(mitad(), 'cinco semanas: el segundo doble clic no vuelve a mitad y mitad');
+    } finally { fr.style.height = h0; W.localStorage.removeItem('mesa-columna-reparto'); await espera(150); }
+  });
+
+  // ---- /mesa-80 · lote 1 ----
 
 
   window.pasarBateria = pasar;

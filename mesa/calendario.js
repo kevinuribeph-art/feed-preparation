@@ -292,6 +292,7 @@
     const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top;
     light();
     vencPintar(true);                            // the vencidas' window, if it is open (a ⌘Z, a change from elsewhere)
+    sigueTodos();                                // its fade, if the month goes on below (D-612)
   }
 
   // ---------- the page of a client of «Solo contenido» (D-312) ----------
@@ -327,7 +328,7 @@
     sec.hidden = false; sec.classList.remove('fold', 'vctabs'); sec.classList.add('cont');
     const h = `<div class="calhead"><b class="ctit">Calendario</b>${esp && !vc ? pastilla() : ''}${nav}</div><div class="calbody"><div class="cgrid" style="grid-template-rows:22px repeat(${rows},minmax(44px,auto))">${body}</div></div>`;
     if (sec._h !== h) { sec.innerHTML = h; sec._h = h; const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top; }
-    light();
+    light(); sigueTodos();
   }
 
   // the fold opens and closes with its height, the same movement as the editor's sections (D-137): from where it is, so a
@@ -793,6 +794,9 @@
 #mesa .detail .cprv>p{margin:0 0 10px;color:var(--mute);font-size:12.5px}#mesa .detail .cprv>p.xwhat{color:var(--ink);font-size:13px}
 #mesa .detail .xwhat .cpn{color:var(--mute);font-size:12.5px}
 #mesa .calbody{flex:1;min-height:0;overflow:auto;padding:0 10px 10px}
+/* the month goes on below (D-612): while there is more under the bottom edge, a thin fade into the panel says so; it takes no room
+   (its own height given back with its margin) nor clicks, and goes at the end. Sticky to the body's visible bottom edge */
+#mesa .calbody.cb-sigue::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px -10px 0;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none}
 #mesa .cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap);min-height:100%}
 #mesa .cdow{padding:3px 6px;font-size:10.5px;font-weight:600;color:var(--cx-wk-c)}
 #mesa .cday{position:relative;min-width:0;display:flex;flex-direction:column;gap:2px;padding:2px 3px 4px;border-radius:var(--cx-r);background:var(--cx-casilla)}
@@ -1101,12 +1105,24 @@
     return () => { const c0 = document.querySelector(q) || cd; return [...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; }); };
   }
 
+  // ---------- the month goes on below (D-612) ----------
+  // Every calendar body of this file (the board's, «Solo contenido», a sporadic client's, the vista cliente's) knows whether there
+  // is more under its bottom edge: its scroll, its size and its content's (a ResizeObserver, renewed with each drawing so a body
+  // drawn over is let go). Folded (no body to see) or all in sight, nothing
+  const sigueRO = window.ResizeObserver ? new ResizeObserver(l => l.forEach(e => sigue(e.target.closest && e.target.closest('.calbody')))) : null;
+  function sigue(b) { if (!b || !b.isConnected) return; const v = b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 1; if (b.classList.contains('cb-sigue') !== v) b.classList.toggle('cb-sigue', v); }
+  function sigueTodos() {
+    if (sigueRO) sigueRO.disconnect();
+    document.querySelectorAll('#mesa .calbody').forEach(b => { if (sigueRO) { sigueRO.observe(b); if (b.firstElementChild) sigueRO.observe(b.firstElementChild); } sigue(b); });
+  }
+  const sigueScroll = e => { const b = e.target; if (b && b.classList && b.classList.contains('calbody')) sigue(b); };
   const ON = [['pointerover', onOver], ['click', onClick, false], ['dblclick', onDbl, false], ['contextmenu', onCtx, false], ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', end], ['pointercancel', onCancel], ['keydown', onKey]];
   ON.push(['keydown', dvTecla]);   // the day's window (D-390)
   ON.forEach(([t, f, c]) => document.addEventListener(t, f, c !== false));
   // its pointer and click on the window, in capture: before every listener of the page (personal.js, web.js: a click outside does nothing else)
   window.addEventListener('pointerdown', dvFuera, true); window.addEventListener('click', dvClic, true);
   window.addEventListener('resize', dvMover); window.addEventListener('scroll', dvMover, true);
+  document.addEventListener('scroll', sigueScroll, true);   // a calendar's body scrolled: its fade (D-612)
   document.addEventListener('mesa-tareas', alTareas);
   const alEntregas = () => { const X = I(); if (X && X.contCli && X.contCli()) render(); };   // a delivery changed (D-290), on its page (D-312)
   document.addEventListener('mesa-entregas', alEntregas);
@@ -1114,7 +1130,7 @@
   document.addEventListener('mesa-campanas', alCampanas);
   M.calendario = {
     version: VERSION, render, vencidas: abrirVencidas, pastilla, pastillaPintar, avisos: () => avisos(I()), movido: () => Date.now() - noClick < 400,
-    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
+    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); document.removeEventListener('scroll', sigueScroll, true); if (sigueRO) sigueRO.disconnect(); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
   };
   // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
   // 1.48 (D-584, D-585): crear in abrir (what that day makes: {cliente, donde, campana, ve}); menu(x, y, crear, dia, de), its right

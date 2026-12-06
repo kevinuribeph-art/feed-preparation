@@ -41963,6 +41963,44 @@
       });
     } finally { await epFin(); }
   });
+  prueba('HC5', 'Los tableros del socio de una collab no se releen cada vez (D-624, resto 15): se recuerdan hasta que se escribe un tablero, aquí o en otra ventana; el tablero abierto, tal como está en memoria; una lectura fallida no se recuerda', async () => {
+    await gbCollab('col-hc5');
+    const P = W.IDBObjectStore.prototype, ga0 = P.getAll; let n = 0, falla = false;
+    P.getAll = function (...a) { if (this.name === 'boards') { n++; if (falla) throw new W.DOMException('falla HC5', 'UnknownError'); } return ga0.apply(this, a); };
+    const socio = async () => [...((await M._in.socios(CLIENTE)).pub.get('col-hc5') || [])];
+    await espera(200);   // lo que la apertura aún lea, antes de contar
+    const k2 = `${CLIENTE2}-${MES}`;
+    const otraVentana = async fn => {   // otra ventana: su propia conexión (vbCruda) y su aviso por piezas (D-546)
+      await vbPon('boards', k2, fn(await M._in.idbGet('boards', k2)));
+      const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'piezas', id: 'otra-hc5', p: [['boards', k2]] }); bc.close(); await espera(80);
+    };
+    let quitada = null;
+    try {
+      igual(await socio(), [CLIENTE2], 'el socio');
+      const n1 = n; ok(n1 >= 1, 'no leyó los tableros');
+      igual(await socio(), [CLIENTE2], 'el socio, otra vez'); igual(await socio(), [CLIENTE2], 'el socio, otra más');
+      igual(n, n1, 'releyó todos los tableros en cada llamada');
+      // otra ventana quita la collab del tablero del socio: la respuesta cambia
+      await otraVentana(b => { quitada = b.slots.find(s => s.id === 'col-hc5'); return { ...b, slots: b.slots.filter(s => s.id !== 'col-hc5') }; });
+      igual(await socio(), [], 'tras cambiar la collab en otra ventana, sigue el socio de antes');
+      ok(n > n1, 'no volvió a leer tras el aviso de otra ventana');
+      // aquí (txCon): vuelve la collab
+      await otraVentana(b => ({ ...b, slots: [...b.slots, quitada] }));
+      igual(await socio(), [CLIENTE2], 'la collab devuelta');
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(3)], past: [], force: true }); await M.flush();   // se escribe aquí: sin la collab
+      igual(await socio(), [], 'tras escribir el tablero del socio aquí, sigue el de antes');
+      // una lectura que falla no se recuerda
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'col-hc5', name: 'COLLAB Foto 1', type: 'Foto', date: `${MES}-05T12:00:00.000+01:00` }], past: [], force: true }); await M.flush();
+      falla = true; let fallo = false; try { await M._in.socios(CLIENTE); } catch (e) { fallo = true; } falla = false;
+      ok(fallo, 'la lectura no falló');
+      const n2 = n; igual(await socio(), [CLIENTE2], 'tras una lectura fallida'); ok(n > n2, 'recordó una lectura fallida');
+      // el tablero abierto: lo que tiene en memoria, sin guardar
+      await M.open(k2); await espera(40);
+      igual(await socio(), [CLIENTE2], 'con el tablero del socio abierto');
+      const sl0 = M._in.S.slots; M._in.S.slots = sl0.filter(s => s.id !== 'col-hc5');
+      try { igual(await socio(), [], 'el tablero abierto, sin guardar, no cuenta como está'); } finally { M._in.S.slots = sl0; }
+    } finally { P.getAll = ga0; }
+  });
   // ---- /mesa-80 · lote 3 ----
 
 

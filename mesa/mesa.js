@@ -862,6 +862,7 @@
   const PZ_CALMA = 80, PZ_MAX = 400, PZ_OYEN = new Set();
   let pzCola = new Map(), pzT = 0, pzDesde = 0;
   function pzLlega(d) {
+    if (d && d.t === 'piezas' && d.id !== TAB && Array.isArray(d.p) && d.p.some(x => Array.isArray(x) && x[0] === 'boards')) socOlvidar();   // another window wrote a board: its partners read again (D-624)
     if (!PZ_OYEN.size || !d || d.t !== 'piezas' || d.id === TAB || !Array.isArray(d.p)) return;
     for (const x of d.p) if (Array.isArray(x) && typeof x[0] === 'string') pzNota(pzCola, x[0], x[1]);
     if (!pzCola.size) return;
@@ -1310,6 +1311,7 @@
       if (mode === 'readwrite' && !dj0) SIN_DIARIO.add(t);
       if (mode === 'readwrite') { TXV++; const fin = () => { TXV--; }; t.addEventListener('complete', fin); t.addEventListener('abort', fin); }   // losing the turn waits for them (lot 4, D-558)
       const pz = mode === 'readwrite' && bc ? new Map() : null;   // the pieces this transaction writes, told to the other tabs when it completes (D-546)
+      if (mode === 'readwrite' && ns.includes('boards')) { socOlvidar(); t.addEventListener('complete', socOlvidar); t.addEventListener('abort', socOlvidar); }   // a collab's partners read again (D-624)
       if (pz) { PZ_TX.set(t, pz); t.addEventListener('complete', () => pzAvisar(pz)); }
       const dj = dj0 ? t.objectStore(DIARIO) : null;   /* idb-crudo: the journal */
       const viva = mode === 'readwrite' && !!(M.copia && M.copia._viva && M.copia._viva());   // D-279
@@ -9709,8 +9711,19 @@ ${TK_FUENTES}
   // saved board (never IDX: it only knows the open board) with the open one as it is now. { pub: Map(publication id → Set of
   // clients), mes: Map('AAAA-MM' → Set of clients) }, the month of its board's cycle that has the publication's day (Madrid),
   // else its board's; a cancelled collab gives its month nothing (the client doesn't see it)
+  // the saved boards it reads, remembered until a board is written (resto 15, D-624): here (txCon: also what the cloud and the
+  // iPhone bring) or in another window (its pieces, pzLlega); a reading during a write, or one that fails, isn't remembered. The
+  // open board is never taken from here: it's in memory, maybe unsaved (S), as before
+  const SOC = { gen: 0, l: null };
+  function socOlvidar() { SOC.gen++; SOC.l = null; }
+  async function socTableros() {
+    if (SOC.l) return SOC.l;
+    const g = SOC.gen, l = (await idbAll('boards')) || [];
+    if (g === SOC.gen) SOC.l = l;
+    return l;
+  }
   async function socios(cli) {
-    const all = ((await idbAll('boards')) || []).map(b => (S && b.key === S.key ? S : newest(b.key, b)));
+    const all = (await socTableros()).map(b => (S && b.key === S.key ? S : newest(b.key, b)));
     if (S && !all.includes(S)) all.push(S);
     const mios = new Map(), vivas = new Set();   // its publications: id → month; the ones not cancelled
     for (const b of all) if (boardClient(b) === cli) for (const x of b.slots || []) if (x && x.id) { mios.set(x.id, cicloDe(x.date, b.cycleDay) || b.month || ''); if (vivo(x)) vivas.add(x.id); }

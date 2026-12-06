@@ -13617,12 +13617,12 @@
   // =====================================================================================================
   // pasos automáticos y ajustes de la 4.18 (D-186 a D-192)
   // =====================================================================================================
-  prueba('PA1', '«Calendario» va al tamaño de «Bandeja», con los dos abiertos y con los dos plegados; a 720 px los dos a 14 px (D-186)', async () => {
+  prueba('PA1', '«Calendario» va al tamaño de «Bandeja» con los dos plegados; a 720 px los dos a 14 px (D-186); abiertos, «Calendario» es la primera pestaña, como las de «Vista cliente» (D-628, que sustituye en parte D-186)', async () => {
     await columna(async ({ tray, cal }) => {
       const f = e => { const s = W.getComputedStyle(e); return [s.fontSize, s.fontWeight, s.letterSpacing]; };
-      const tb = () => q('.main .side > .tray .trayhead > b'), cb = () => q('.main .side > .cal .cfold b');
-      igual(f(cb())[0], '17px', 'el título del calendario abierto');
-      igual(f(cb()), f(tb()), 'abiertos, «Calendario» y «Bandeja» no van igual');
+      const tb = () => q('.main .side > .tray .trayhead > b'), cb = () => q('.main .side > .cal .cfold b') || q('.main .side > .cal .kvt[data-t="cal"]');
+      igual(f(tb())[0], '17px', 'el título de la bandeja abierta');
+      igual(f(cb())[0], '14px', 'abierto, «Calendario» no es una pestaña como las de «Vista cliente»');
       q('.main .side > .tray .tfold').click(); await espera(500);
       q('.main .side > .cal .cfold').click(); await espera(600);
       ok(tray.classList.contains('fold') && cal.classList.contains('fold'), 'no se plegaron los dos');
@@ -17960,7 +17960,8 @@
   });
 
   // the vista cliente's month report (D-240): what it shows for the calendar's month
-  const ifPq = () => q('.side > .cal .vcp-tab[data-t="porque"]'), ifCf = () => q('.main > .vc-lado [data-vc="comofue"]');
+  const ifPq = () => q('.side > .cal .vcp-tab:not(.kvt)[data-t="porque"]'),   // (since D-628 Kevin's own tabs have its look: .kvt)
+ ifCf = () => q('.main > .vc-lado [data-vc="comofue"]');
   async function ifTab(t) { const b = q(`.side > .cal .vcp-tab[data-t="${t}"]`); ok(b, 'falta la pestaña ' + t); if (b) { b.click(); await espera(40); } }
   async function ifMes(dir) { const b = q(`.side > .cal [data-cal="${dir}"]`); ok(b && !b.disabled, 'no hay ' + dir); if (b) { b.click(); await espera(60); } }
   const ifMesCal = () => (q('.side > .cal .cmes') || {}).textContent || '';

@@ -41211,6 +41211,30 @@
     } finally { if (M.diaVentana) M.diaVentana.cerrar(); paginaCerrada(); }
   });
 
+  prueba('HA5', '«– Fin» no guarda sitio en la tarjeta de una tarea (D-615): mientras no se ve, fuera de la fila (el cliente no se aparta); sale con el ratón sobre la fecha o con el foco en ella; en la hoja de una sesión guarda su sitio (D-231)', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await paginaAbierta();
+      const t = await M.personal.tarea({ txt: 'Tarea HA5', fecha: '2026-11-20', cliente: CLIENTE });
+      M.personal._p.abrirCard(t.id, { ed: true }); await hasta(() => q('.pp-card.ed .pp-cfh'), 2000, 'la tarjeta escribiendo');
+      const z = q('.pp-card .pp-cfz'), fin = z.querySelector('.pp-hj-fin');
+      ok(fin, 'sin «– Fin» una tarea con fecha');
+      igual([W.getComputedStyle(z).display, z.getBoundingClientRect().width], ['none', 0], '«– Fin» guarda su sitio en la tarjeta');
+      // al pasar o con el foco (sus reglas: en el marco «:hover» y «:focus-within» no se dan; el guion de ratón lo mira de verdad)
+      const r = haReglas().find(x => /\.pp-cfh:is\(:hover,\s*:focus-within\)\s+\.pp-cfz:has\(>\s*\.pp-hj-fin\)/.test(x.selectorText || ''));
+      ok(r && r.style.display === 'inline-flex', 'sin la regla que lo enseña: ' + (r && r.cssText));
+      ok(haRegla('#mesa .pp-cfh:hover .pp-hj-fin'), 'sin la regla de su opacidad');
+      // con fin, su pieza sigue en la fila
+      await M.personal.editar(t.id, 'fin', '2026-11-22'); M.personal._p.cerrarCard(true); await espera(250);
+      M.personal._p.abrirCard(t.id, { ed: true }); await hasta(() => q('.pp-card.ed .pp-cfz .pp-hj-finx'), 2000, 'la tarjeta con su fin');
+      ok(W.getComputedStyle(q('.pp-card .pp-cfz')).display !== 'none' && q('.pp-card .pp-cfz').getBoundingClientRect().width > 40, 'con fin, su pieza no se ve');
+      M.personal._p.cerrarCard(true); await espera(250);
+      // la hoja de una sesión: guarda su sitio (D-231 a)
+      const s = await M.sesiones._test.crear({ txt: 'Sesión HA5', clase: 'foto', fecha: '2026-11-20', cliente: CLIENTE });
+      M.personal._p.abrirCard(s.id, { ed: true }); const sf = await hasta(() => q('.pp-ov .pp-hj-fin'), 3000, '«– Fin» en la hoja de la sesión');
+      ok(sf.getBoundingClientRect().width > 20 && W.getComputedStyle(sf).opacity === '0', 'en la hoja de una sesión «– Fin» ya no guarda su sitio: ' + json([sf.getBoundingClientRect().width, W.getComputedStyle(sf).opacity]));
+    } finally { if (M.personal._p.cerrarCard) M.personal._p.cerrarCard(true); paginaCerrada(); }
+  });
   // ---- /mesa-80 · lote 1 ----
 
 

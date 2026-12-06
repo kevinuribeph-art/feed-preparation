@@ -2600,6 +2600,10 @@
 #mesa .pp-hj-ff.mismo .mx-in:not(#mx){width:0;padding:0}#mesa .pp-hj-ff.mismo .mx-in:not(#mx):focus-visible{width:10.2ch;padding:0 2px 0 10px}
 #mesa .pp-cfh{display:inline-flex;align-items:center;gap:6px;min-width:0}#mesa .pp-cfz{display:inline-flex;align-items:center;gap:6px;min-width:0}#mesa .pp-cfz:empty{display:none}
 #mesa .pp-cfh:hover .pp-hj-fin,#mesa .pp-cfh:focus-within .pp-hj-fin{opacity:1;pointer-events:auto}
+/* a task's card (D-615): «– Fin» keeps no place while it can't be seen (D-231 keeps a session's, in sesiones.js): out of the row, it
+   comes in with the pointer over the date or the focus in it, and only what it takes moves */
+#mesa .pp-cfh .pp-cfz:has(>.pp-hj-fin){display:none}#mesa .pp-cfh:is(:hover,:focus-within) .pp-cfz:has(>.pp-hj-fin){display:inline-flex}
+@starting-style{#mesa .pp-cfh:is(:hover,:focus-within) .pp-hj-fin{opacity:0}}
 @media (prefers-reduced-motion:reduce){#mesa .pp-hj-fin,#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){transition:none}#mesa .pp-hj-fin:active,#mesa .pp-hj-clx:active{transform:none}}
 #mesa .pp-cfo{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0 29px}#mesa .pp-cfo .pp-tfo{width:56px;height:56px;border-radius:var(--r-sm)}
 /* what is written in the page (D-213, 6-A): the field being written, one line of 1 px in terracotta at 50 %, no background

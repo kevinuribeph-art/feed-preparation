@@ -50,7 +50,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
   const irOpen = (k, o) => (I().ir ? I().ir.open(k, o) : M.open(k, o));   // navigation (D-553): in a window that only looks, without the turn
-  const VERSION = '1.49';   // 1.49: a client's task of several days on each of its days, square where it goes on, its time on its first day; dragged from any of them, the whole stretch moves (D-591). 1.48: a day's window makes too, also an empty day's: a task in its field, a session, a meeting and what its calendar makes (a story, a delivery, a deliverable); a day's right click the same, also for Tareas and a campaign; a client's tasks in its calendars (D-584 to D-586). 1.47: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.46: a notice or a vencida of another board opens it through MESA._in.ir, and its right-click menu opens in a window that only looks (varias ventanas, lote 3, D-553). 1.45: the month's total keeps its line, the weeks fill the height (D-516). 1.44: under a vencida, what Zernio said (D-472). 1.43: a session chip's title with its kind (D-429). 1.42: its web by month in the indicator's list; a post of another month opens in its board (D-418). 1.41: a row or a note of the Lista dragged to its groups (data-dz); nothing selected while something moves (D-412). 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
+  const VERSION = '1.50';   // 1.50: a fade at the bottom of each calendar's body while more of its month is below (D-612); «Nueva tarea» first in a day's right click (D-613); the day window's field reached with Tab keeps its ring until the first key (D-614). 1.49: a client's task of several days on each of its days, square where it goes on, its time on its first day; dragged from any of them, the whole stretch moves (D-591). 1.48: a day's window makes too, also an empty day's: a task in its field, a session, a meeting and what its calendar makes (a story, a delivery, a deliverable); a day's right click the same, also for Tareas and a campaign; a client's tasks in its calendars (D-584 to D-586). 1.47: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.46: a notice or a vencida of another board opens it through MESA._in.ir, and its right-click menu opens in a window that only looks (varias ventanas, lote 3, D-553). 1.45: the month's total keeps its line, the weeks fill the height (D-516). 1.44: under a vencida, what Zernio said (D-472). 1.43: a session chip's title with its kind (D-429). 1.42: its web by month in the indicator's list; a post of another month opens in its board (D-418). 1.41: a row or a note of the Lista dragged to its groups (data-dz); nothing selected while something moves (D-412). 1.40: the ‹ › reach the months of all the client's boards, changing board as the header does (D-398). 1.39: a campaign's hitos as chips with a flag, in Kevin's calendars and in the «Vista cliente», that open their campaign and are not dragged; a tab with its campaign's name in the board's «Vista cliente» (D-392, D-393). 1.38: the day's window, a loose piece (MESA.diaVentana, D-390).   // 1.37: «Eliminar sesión» (D-385).   // 1.36: a sporadic client's indicator and its «Vista cliente» calendar (D-378)   // 1.35: the calendar of a sporadic client's page: its sessions and meetings, any month, dragged with the personal page's ⌘Z, its right click (D-377).   // 1.34: one indicator, a dot and a number, and its list of every notice where «N vencidas» was (D-372); one engine to drag posts, sessions, meetings and deliveries, Esc cancels and letting go outside leaves nothing (D-373). 1.33: what was left of comparing with Notion is gone, MESA.calendario.cambios included (D-367). 1.32: «provisional» junto al mes, que un doble clic fija (D-358); su marca de cambios, desde el último envío a la web (D-355). 1.31: the calendar follows the active month of the feed continuo; «Reprogramar» of another board opens the month of its post; the vista cliente's open tab stays when the active month changes board (D-318, D-319, D-327). 1.30: the page of a «Solo contenido» client, any month, without a board (D-312); a day under the mouse also in the vista cliente (D-313). 1.29: a day of the board under the mouse, the date calendar's hover background with --d1; the cells' ring lives in mesa.js (D-302). 1.28: the vista cliente's right column fills the screen, 1/3 and 2/3 (D-293); a «Solo contenido» board in the vista cliente — its «Tus pagos» in place of the agreement, its deliveries «en camino» (D-297). 1.27: a «Solo contenido» board's calendar — its deliveries as chips, no steps, total, Notion nor fold, no «Nueva historia» (D-290); «Nueva reunión» in a day's right click and a meeting's chip with its drawing (D-291). 1.26: a right click in the board's calendar — in a day, «Nueva sesión», «Nueva tarea» and «Nueva historia»; on a post, «Abrir»; on a session, «Abrir», «Duplicar sesión» and «Borrar sesión» (D-285). 1.25: in the vista cliente the calendar's panel round on top, the tabs' panel on the parts' edge and the parts 12 px apart at 720 (D-240). 1.24: no Σ, the month's total always in my view (D-229) and never in the vista cliente, no ‹ › there without another month (D-228); the vista cliente's tabs and right column (D-230); square corners where a session goes on, the legend in --mute (D-231). 1.23: a chip for each day of a session of the board's client, which opens its sheet over the board (D-219). 1.22: «Calendario» at 17 px, as «Bandeja» (D-186); No aprobado and Cancelado in the bar only if the month has one (D-189); the new names of two states (D-191); the month's step goes on and back on its own, the next step shows what holds it back (D-192). 1.21: a client without Notion has nothing of Notion: no «N cambios sin subir» / «Igual que Notion», no «muévela en Notion» (D-184). 1.20: the chips' hours without tabular figures (D-175). 1.18: «Notion a fecha de» in a title, a double click on the month's name, no «Cancelar» / «Cerrar» in its dialogs (D-155, D-156, D-159, D-160). 1.17: the days of another month of the board, dimmed as the previous month's, with their chips muted (D-153). 1.16: the look of the date's calendar, with its tokens (D-147); folds with the column, and is a tab with the tray folded (D-148)
   if (M.calendario && M.calendario._off) { try { M.calendario._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const LS_FOLD = 'mesa-cal-plegado';   // the weekly count Σ is gone, and its «mesa-cal-recuento» no longer read (D-229)
   const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -266,7 +266,7 @@
     const mesTit = `${mesNom} · doble clic: ${ini === today.slice(0, 7) ? 'el mes de hoy' : 'el más cercano a hoy'}`;
     const leg = cont ? '' : pasosHTML(X, mesBarra(X, m));
     const vh = !client && !cont ? pastilla() : '';   // the one indicator (D-372; before, «N vencidas»)
-    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0;
+    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0, sig = !!(bodyEl && bodyEl.classList.contains('cb-sigue'));   // its fade goes on to the new body (D-612): nothing fades out and in on each drawing (D-223)
     // the vista cliente's parts (D-230): with a tab of its own, «Calendario» is a tab (no title nor fold, also at 720 px)
     const vc = client ? vcPartes(X, m) : { tabs: [], lado: [] }, tabs = vc.tabs.length ? [{ id: 'cal', titulo: 'Calendario' }, ...vc.tabs] : [];
     if (!tabs.some(t => t.id === vcTab && !t.abrir)) vcTab = 'cal';
@@ -289,9 +289,10 @@
       : `${leg}<div class="calbody"${conTabs ? ' id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-cal"' : ''}><div class="cgrid" style="grid-template-rows:24px repeat(${rows},minmax(58px,auto))${client || cont ? '' : ' min-content'}">${body}</div></div>`);
     if (panel) { const ph = sec.querySelector(':scope > .vcp-panel'); if (mismo) { ph.replaceWith(panelEl); if (pTop) panelEl.scrollTop = pTop; } else { ph.innerHTML = panel.html; ph._h = panel.html; } }   // the same panel stays as it is: nothing jumps
     vcLado(X, root, vc.lado);
-    const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top;
+    const nb = sec.querySelector('.calbody'); if (nb) { nb.classList.toggle('cb-sigue', sig); if (top) nb.scrollTop = top; }
     light();
     vencPintar(true);                            // the vencidas' window, if it is open (a ⌘Z, a change from elsewhere)
+    sigueTodos();                                // its fade, if the month goes on below (D-612)
   }
 
   // ---------- the page of a client of «Solo contenido» (D-312) ----------
@@ -323,11 +324,11 @@
     }
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;
-    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0;
+    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0, sig = !!(bodyEl && bodyEl.classList.contains('cb-sigue'));   // its fade goes on to the new body (D-612): nothing fades out and in on each drawing (D-223)
     sec.hidden = false; sec.classList.remove('fold', 'vctabs'); sec.classList.add('cont');
     const h = `<div class="calhead"><b class="ctit">Calendario</b>${esp && !vc ? pastilla() : ''}${nav}</div><div class="calbody"><div class="cgrid" style="grid-template-rows:22px repeat(${rows},minmax(44px,auto))">${body}</div></div>`;
-    if (sec._h !== h) { sec.innerHTML = h; sec._h = h; const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top; }
-    light();
+    if (sec._h !== h) { sec.innerHTML = h; sec._h = h; const nb = sec.querySelector('.calbody'); if (nb) { nb.classList.toggle('cb-sigue', sig); if (top) nb.scrollTop = top; } }
+    light(); sigueTodos();
   }
 
   // the fold opens and closes with its height, the same movement as the editor's sections (D-137): from where it is, so a
@@ -793,6 +794,9 @@
 #mesa .detail .cprv>p{margin:0 0 10px;color:var(--mute);font-size:12.5px}#mesa .detail .cprv>p.xwhat{color:var(--ink);font-size:13px}
 #mesa .detail .xwhat .cpn{color:var(--mute);font-size:12.5px}
 #mesa .calbody{flex:1;min-height:0;overflow:auto;padding:0 10px 10px}
+/* the month goes on below (D-612): while there is more under the bottom edge, a thin fade into the panel says so; it takes no room
+   (its own height given back with its margin) nor clicks, and goes at the end. Sticky to the body's visible bottom edge */
+#mesa .calbody::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px 0 0;border-radius:0 0 3px 3px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none;opacity:0;transition:opacity var(--d2) var(--ease)}#mesa .calbody.cb-sigue::after{opacity:1}
 #mesa .cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap);min-height:100%}
 #mesa .cdow{padding:3px 6px;font-size:10.5px;font-weight:600;color:var(--cx-wk-c)}
 #mesa .cday{position:relative;min-width:0;display:flex;flex-direction:column;gap:2px;padding:2px 3px 4px;border-radius:var(--cx-r);background:var(--cx-casilla)}
@@ -854,6 +858,7 @@
 #mesa .dv-l[hidden]+.dv-cr{border-top:0;padding-top:0}
 #mesa .dv-in{box-sizing:border-box;width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
 #mesa .dv-in::placeholder{color:var(--mute)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus,#mesa .dv-in:focus-visible{border-color:var(--pp-escr,var(--ink));box-shadow:none;outline:0}   /* as the field of Tareas: its thin line while written (D-213) */
+#mesa .dv-in.dv-tab:focus{outline:2px solid var(--focus);outline-offset:-1px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
 #mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px;margin:0 -5px}
 #mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
 #mesa .dv-b svg{width:15px;height:15px;flex:none;stroke-width:var(--i-trazo,1.33)}#mesa .dv-b svg path{vector-effect:non-scaling-stroke}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -1042,8 +1047,10 @@
       const p = [f[i] || f[0], DV.el.querySelector('.dv-in'), ...DV.el.querySelectorAll('.dv-b:not(:disabled)')].filter(Boolean); if (!p.length) return;
       const k = enIn || enB ? p.indexOf(a) : 0, n = p[((k < 0 ? 0 : k) + (e.shiftKey ? -1 : 1) + p.length) % p.length];
       if (n.classList.contains('dv-f')) dvFoco(f.indexOf(n)); else n.focus({ preventScroll: true });
+      DV.el.querySelectorAll('.dv-tab').forEach(x => x.classList.remove('dv-tab')); if (n.classList.contains('dv-in')) n.classList.add('dv-tab');   // its field reached with Tab: the Mesa's ring, until its first key (D-614)
       return;
     }
+    if (enIn && !/^(Shift|Meta|Alt|Control|CapsLock)$/.test(e.key)) a.classList.remove('dv-tab');
     if (enIn) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); dvTarea(); } return; }   // its field: the rest is its typing
     if (enB) return;   // a button: its own Enter and space (its click, dvClic)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!f.length) return; e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
@@ -1054,6 +1061,7 @@
   const parar = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   function dvFuera(e) {
     if (!DV.el) return;
+    DV.el.querySelectorAll('.dv-tab').forEach(x => x.classList.remove('dv-tab'));   // the pointer, anywhere: its field's ring was only for the keyboard (D-614)
     if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { if (!DV.tras && !DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click (also ctrl + click): its menu, without the window over it; behind what it opened, it stays
     if (e.button > 0 || DV.el.contains(e.target)) return;
     if (!DV.tras && Date.now() - DV.t < 450 && DV.o && DV.o.ancla && DV.o.ancla.contains(e.target)) { parar(e); dvTrag = Date.now(); return; }   // the second click of a double click on its day
@@ -1063,7 +1071,7 @@
   function dvClic(e) {
     if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; parar(e); return; }   // the click of that press
     if (!DV.el || DV.tras || !DV.el.contains(e.target)) return;
-    if (e.target.closest('.dv-in')) return;   // its field: a click puts the caret, as always (D-584)
+    if (e.target.closest('.dv-in')) { e.target.closest('.dv-in').classList.remove('dv-tab'); return; }   // its field: a click puts the caret, as always (D-584); with the pointer, no ring (D-614)
     const b = e.target.closest('.dv-b'); if (b) { parar(e); dvCrear(+b.dataset.dvc); return; }
     const f = e.target.closest('.dv-f'); parar(e); if (f) dvElegir(+f.dataset.dv);
   }
@@ -1080,10 +1088,11 @@
     if (c.donde === 'campana') l.push({ k: 'entregable', t: 'Entregable', m: 'Nuevo entregable', off: !(M.campanasUI && M.campanasUI.nuevoEntregable), hacer: () => M.campanasUI.nuevoEntregable(c.campana, d) });
     return l;
   }
-  // its right click: the same, and «Nueva tarea» (with them, in big: made only with a title, D-204); de, the day to go back to
+  // its right click: the same, and «Nueva tarea» (with them, in big: made only with a title, D-204), first, as in its window (D-613);
+  // de, the day to go back to
   function menuDia(c, d, de) {
     const X = I(), P = M.personal, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, l = crearDe(c, d), e = x => ({ t: x.m, kb, off: x.off, hacer: x.hacer });
-    const m = [...l.slice(0, 2).map(e), { t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }];
+    const m = [{ t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }, ...l.slice(0, 2).map(e)];
     if (l.length > 2) m.push('-', ...l.slice(2).map(e));
     return m;
   }
@@ -1101,12 +1110,24 @@
     return () => { const c0 = document.querySelector(q) || cd; return [...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; }); };
   }
 
+  // ---------- the month goes on below (D-612) ----------
+  // Every calendar body of this file (the board's, «Solo contenido», a sporadic client's, the vista cliente's) knows whether there
+  // is more under its bottom edge: its scroll, its size and its content's (a ResizeObserver, renewed with each drawing so a body
+  // drawn over is let go). Folded (no body to see) or all in sight, nothing
+  const sigueRO = window.ResizeObserver ? new ResizeObserver(l => l.forEach(e => sigue(e.target.closest && e.target.closest('.calbody')))) : null;
+  function sigue(b) { if (!b || !b.isConnected) return; const v = b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > (parseFloat(getComputedStyle(b).paddingBottom) || 0) + 1; if (b.classList.contains('cb-sigue') !== v) b.classList.toggle('cb-sigue', v); }
+  function sigueTodos() {
+    if (sigueRO) sigueRO.disconnect();
+    document.querySelectorAll('#mesa .calbody').forEach(b => { if (sigueRO) { sigueRO.observe(b); if (b.firstElementChild) sigueRO.observe(b.firstElementChild); } else sigue(b); });   // the observer tells the first time, after the layout and before painting: no layout forced on each drawing
+  }
+  const sigueScroll = e => { const b = e.target; if (b && b.classList && b.classList.contains('calbody')) sigue(b); };
   const ON = [['pointerover', onOver], ['click', onClick, false], ['dblclick', onDbl, false], ['contextmenu', onCtx, false], ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', end], ['pointercancel', onCancel], ['keydown', onKey]];
   ON.push(['keydown', dvTecla]);   // the day's window (D-390)
   ON.forEach(([t, f, c]) => document.addEventListener(t, f, c !== false));
   // its pointer and click on the window, in capture: before every listener of the page (personal.js, web.js: a click outside does nothing else)
   window.addEventListener('pointerdown', dvFuera, true); window.addEventListener('click', dvClic, true);
   window.addEventListener('resize', dvMover); window.addEventListener('scroll', dvMover, true);
+  document.addEventListener('scroll', sigueScroll, true);   // a calendar's body scrolled: its fade (D-612)
   document.addEventListener('mesa-tareas', alTareas);
   const alEntregas = () => { const X = I(); if (X && X.contCli && X.contCli()) render(); };   // a delivery changed (D-290), on its page (D-312)
   document.addEventListener('mesa-entregas', alEntregas);
@@ -1114,7 +1135,7 @@
   document.addEventListener('mesa-campanas', alCampanas);
   M.calendario = {
     version: VERSION, render, vencidas: abrirVencidas, pastilla, pastillaPintar, avisos: () => avisos(I()), movido: () => Date.now() - noClick < 400,
-    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
+    _off: () => { dvCerrar(true); window.removeEventListener('pointerdown', dvFuera, true); window.removeEventListener('click', dvClic, true); window.removeEventListener('resize', dvMover); window.removeEventListener('scroll', dvMover, true); document.removeEventListener('scroll', sigueScroll, true); if (sigueRO) sigueRO.disconnect(); ON.forEach(([t, f, c]) => document.removeEventListener(t, f, c !== false)); document.removeEventListener('mesa-tareas', alTareas); document.removeEventListener('mesa-entregas', alEntregas); document.removeEventListener('mesa-campanas', alCampanas); if (mv) onCancel(); }
   };
   // the day's window, for whoever draws a calendar (personal.js, the campaign's): {dia, ancla, items: [{html, hora, titulo, abrir}] or a function}
   // 1.48 (D-584, D-585): crear in abrir (what that day makes: {cliente, donde, campana, ve}); menu(x, y, crear, dia, de), its right

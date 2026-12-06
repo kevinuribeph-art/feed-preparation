@@ -3029,6 +3029,7 @@
     return videoVale(videoMes(s, B)) ? s.video : null;
   }
   const VIDEO_PUB = 'Ya está publicada: no se cambia su vídeo. Para cambiarlo, ponla antes en otro estado.';
+  const VIDEO_VIEJA = 9 * 60000;   // a reference waiting longer looks at its record before it is put (D-600, D-605)
   // put or take away (ref null) the video of a post of the open board: one step of ⌘Z, like its photo; a Publicada's doesn't change
   function setVideo(slotId, ref) {
     const s = S && S.slots.find(x => x.id === slotId); if (!s || locked || (ref && (!isReel(s.type) || !videoRef(ref)))) return false;
@@ -3050,8 +3051,19 @@
     }
     return out;
   }
-  // the open board's post, live (video.js reads it, never writes it): {key, client, s}
-  function videoAbierto(id) { const s = S && S.slots.find(x => x.id === id); return s ? { key: S.key, client: S.client, s } : null; }
+  // the open board's post, live (video.js reads it, never writes it): {key, client, s}; with key, only if it is that board's (the
+  // board of the iPhone's page, lot 9 of «Mesa 7.0», D-605)
+  function videoAbierto(id, key) { const s = S && (key == null || S.key === key) && S.slots.find(x => x.id === id); return s ? { key: S.key, client: S.client, s } : null; }
+  // a reel's video from the iPhone (D-605), one operation (videoPoner, its own queue mesa-movil-ops9) with the rules of the Mac's row
+  // (D-599, D-600): only a reel and a reference well made, never a Publicada (nor one whose moment came, D-120), only while its month
+  // is kept (taking it away, always). Its value, the reference as the server's column takes it (or null)
+  function videoMovilMal(s, ref) {
+    if (ref && !videoRef(ref)) return 'Ese vídeo no vale.';
+    if (estadoDe(s) === 'publicado' || publicaSola(s, ahora())) return VIDEO_PUB;
+    if (ref && !isReel(s.type)) return `«${s.name || 'Esta publicación'}» ya no es un reel: su vídeo no se pone.`;
+    if (ref && !videoVale(videoMes(s, S))) return 'Ese reel es de un mes que ya no guarda vídeos (se borran a los dos meses).';
+    return '';
+  }
   // the server's record of the videos is kept in step (quitado, its month: video.js) only by the window with the turn and its
   // boards up to date, as the invoices made by themselves (solasPuede): never from boards that may be old
   function videoPuede() {
@@ -10537,6 +10549,7 @@ ${TK_FUENTES}
         // the options by their index (k, 0–2), as operar takes them; the Mac shows them as 1–3
         captions: c && c.options.length ? { at: c.loadedAt || null, pick: c.pick == null ? null : c.pick - 1, texto: c.text, estado: c.state, opciones: c.options.map(o => ({ k: o.n - 1, tono: o.tone, texto: o.text, original: o.original, editada: o.edited })) } : null,
         contexto: noteOf(s), nota: memoOf(s), colab: sharedWith(s), video: videoFila(videoDe(s, S)),   // a reel's video, to look at (D-601)
+        videoVale: isReel(s.type) && videoVale(videoMes(s, S)),   // a video can go in: a reel of a month the server keeps (D-605)
         // its web (D-355): what changed since the last send (the Mac's mark of changes) and when it was sent; null if never
         web: (() => { const r = envDe(s); return r ? { enviada: r.at, cambios: cambiosWeb(s) } : null; })()
       };
@@ -10611,6 +10624,7 @@ ${TK_FUENTES}
     if (op.campo === 'estado') return { v: { v: (s.estado && s.estado.v) || null, motivo: String((s.estado && s.estado.motivo) || ''), sig: aprobSig(s) } };
     if (op.campo === 'capElegir') return { v: c ? { at: c.at || null, pick: c.pick ?? null } : null };
     if (op.campo === 'capTexto') { const k = op.valor && op.valor.k; return { v: c && kOk(k) ? { at: c.at || null, texto: c.text[k] } : null }; }
+    if (op.campo === 'videoPoner') return { v: videoFila(s.video) };   // a reel's video (D-605): the stored one, as its column takes it
     return { error: 'campo no válido' };
   }
   // a task's or a note's fields on the phone (D-272): the operation's field → personal.js's; a subtask is its own field, per action
@@ -10979,6 +10993,10 @@ ${TK_FUENTES}
       const r = await M.personal.tarea({ txt: o.txt, tipo: o.tipo === 'nota' ? 'nota' : 'tarea', ...(o.id ? { id: o.id } : {}), ...(o.fecha ? { fecha: o.fecha } : {}), ...(o.cliente ? { cliente: o.cliente } : {}) });   // its id comes with the operation: done twice, it is made once
       return r ? { ok: true, id: r.id, avisos: [] } : { error: locked ? 'sin turno' : String(o.txt || '').trim() ? 'no se pudo crear' : 'una tarea necesita un texto' };
     }
+    // a video waiting long in «sin subir» (D-605): its record first, as the Mac's pending one (D-600): «quitado» comes back; deleted, said
+    if (op && op.campo === 'videoPoner' && videoRef(op.valor) && Date.now() - (op.at || 0) > VIDEO_VIEJA && M.video && M.video.vigente) {
+      if ((await M.video.vigente(op.valor.ruta).catch(() => null)) === 'borrado') return { error: 'El vídeo ya no está en el servidor: súbelo otra vez.' };
+    }
     const v0 = await mirarMovil(op && op.key); if (!v0 || v0.error) return v0 && v0.error ? v0 : { error: 'no existe' };   // always from what is stored now
     const s = S.slots.find(x => x.id === op.slot); if (!s) return { error: 'no existe' };
     const antes = new Map(S.slots.map(x => [x.id, JSON.stringify(x)])), hAntes = new Map(hsDe(S).filter(h => h && h.id).map(h => [h.id, JSON.stringify(h)]));
@@ -10998,6 +11016,9 @@ ${TK_FUENTES}
         else if (!kOk(k)) why = 'caption no válido'; else setCapPick(op.slot, k);
       } else if (op.campo === 'capTexto') {
         const c = capOf(s), k = op.valor && op.valor.k; if (!c || !kOk(k)) why = 'caption no válido'; else setCapText(op.slot, k, String(op.valor.texto ?? ''));
+      } else if (op.campo === 'videoPoner') {   // D-605: the rule, then the Mac's own function (its collab's board too, below)
+        const ref = op.valor ? videoFila(op.valor) : null;
+        why = videoMovilMal(s, op.valor || null) || (setVideo(op.slot, ref) ? '' : 'no se pudo guardar');
       } else why = 'campo no válido';
     } finally { MOVIL_IN.alAviso = cara; }
     // none of the desk's whole-board saves: the timers the functions above set go, and the patch is written here
@@ -11056,6 +11077,7 @@ ${TK_FUENTES}
     if (op.campo === 'estado') return a && a.v ? { ...a.v, v: (op.valor && op.valor.v) ?? null, motivo: op.valor && op.valor.v === 'cancelado' ? String(op.valor.motivo || '') : '' } : undefined;
     if (op.campo === 'capElegir') return a && a.v ? { at: a.v.at, pick: op.valor ?? null } : undefined;
     if (op.campo === 'capTexto') return a && a.v ? { at: a.v.at, texto: String((op.valor && op.valor.texto) ?? '') } : undefined;
+    if (op.campo === 'videoPoner') return op.valor ? videoFila(op.valor) : null;   // the same video put (or taken away) on the Mac: done (D-605)
     return undefined;
   }
   async function aplicarMovil(op) {

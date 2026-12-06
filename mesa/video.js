@@ -476,7 +476,7 @@
       const pc = u.peso ? Math.floor(u.enviado / u.peso * 100) : 0;
       const barra = `<span class="vd-barra" aria-hidden="true"><i style="width:${pc}%"></i></span>`;
       switch (u.estado) {
-        case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>`;
+        case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>${b('cancelar', 'Cancelar')}`;   // como durante la subida (D-616)
         case 'hevc': return `<span class="vd-dato vd-aviso" role="status">En HEVC: puede no verse en Chrome o Firefox de Windows y Android.</span>${b('igual', 'Subir igualmente')}${b('cancelar', 'Cancelar')}`;
         case 'sube': return `<span class="vd-dato">Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB</span>${b('cancelar', 'Cancelar')}${barra}`;
         case 'espera': return `<span class="vd-dato vd-aviso">Sin conexión: sigue al volver · ${pc} %</span>${b('cancelar', 'Cancelar')}${barra}`;
@@ -520,6 +520,16 @@
   }
 
   // ---------- verlo ----------
+  // mientras se ve en el sitio de la portada (el Mac), su zoom, «Cambiar portada» y «Quitar portada», apagados y en su sitio (nada salta);
+  // vuelven al cerrarlo. Solo se enciende lo que se apagó aquí: lo de una Publicada sigue apagado (D-616)
+  function portadaApagada(caja, on) {
+    const pl = caja && caja.closest && caja.closest('.pleft'); if (!pl || MOVIL) return;
+    const els = [...pl.querySelectorAll('.ptools .zoom, .ptools .zoomr, .pacts button[data-act="pickcover"], .pacts button[data-act="unpick"]')];
+    for (const e of els) {
+      if (on) { if (e.dataset.vdApaga) continue; if (e.matches('label')) { if (e.getAttribute('aria-disabled') === 'true') continue; e.setAttribute('aria-disabled', 'true'); } else { if (e.disabled) continue; e.disabled = true; } e.dataset.vdApaga = '1'; }
+      else if (e.dataset.vdApaga) { delete e.dataset.vdApaga; if (e.matches('label')) e.removeAttribute('aria-disabled'); else e.disabled = false; }
+    }
+  }
   let viendo = null;   // {slot, ruta, nodo, el, otra}
   function soltarViendo() {
     if (!viendo) return;
@@ -530,7 +540,7 @@
     if (!viendo) return;
     const { nodo, boton: b0 } = viendo;
     soltarViendo();
-    if (nodo.isConnected) { b0.removeAttribute('aria-busy'); nodo.replaceWith(b0); b0.focus({ preventScroll: true }); }
+    if (nodo.isConnected) { portadaApagada(nodo, false); b0.removeAttribute('aria-busy'); nodo.replaceWith(b0); b0.focus({ preventScroll: true }); }
   }
   async function ver(btn) {
     const id = btn.dataset.slot, ruta = btn.dataset.ruta; if (!ruta || btn.getAttribute('aria-busy') === 'true') return;
@@ -560,6 +570,7 @@
     });
     el.src = url;
     b.replaceWith(nodo);
+    portadaApagada(nodo, true);
     el.focus({ preventScroll: true });
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* lo empieza con sus controles */ });
   }
@@ -569,7 +580,7 @@
     if (d && d.querySelectorAll) d.querySelectorAll('.vd-play[data-ruta]').forEach(b => { if (Date.now() - (NOFIRMA.get(b.dataset.ruta) || 0) > 60000) firmar(b.dataset.ruta).catch(() => null); });   // firmado antes del toque (una hora); si falló, no en cada dibujo
     if (!viendo || !d) return;
     const b = d.querySelector(`.vd-play[data-slot="${cssq(viendo.slot)}"][data-ruta="${cssq(viendo.ruta)}"]`);
-    if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); } else soltarViendo();
+    if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); portadaApagada(viendo.nodo, true); } else soltarViendo();
   }
   const cerrado = () => soltarViendo();
 

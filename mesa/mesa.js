@@ -4484,6 +4484,7 @@ ${TK_FUENTES}
 #mesa .mchip:active:not(:disabled),#mesa .ibtn:not(.tema):active:not(:disabled),#mesa .lb-help:active:not(:disabled),#mesa .hv-add:active:not(:disabled),#mesa .dz-more:active:not(:disabled),#mesa .cpvolver:active:not(:disabled),#mesa .lb-trv:active:not(:disabled),#mesa .lb-trb:active:not(:disabled),#mesa .seg button:active:not(:disabled),#mesa button.cpaso:active:not(:disabled),#mesa .x:active:not(:disabled),#mesa .hx:active:not(:disabled),#mesa .cpx:active:not(:disabled){transform:scale(.97)}
 #mesa .pacts button:disabled,#mesa .pacts button[aria-disabled="true"],#mesa .pe-ed[aria-disabled="true"],#mesa .pvacts button[aria-disabled="true"]{opacity:.4;cursor:default}#mesa .seg[aria-disabled="true"] button:not(.on),#mesa .zoom[aria-disabled="true"]{opacity:.4}#mesa .seg[aria-disabled="true"] button{cursor:default}#mesa .seg[aria-disabled="true"] button:not(.on):hover{color:var(--mute)}#mesa .seg[aria-disabled="true"] button:active,#mesa .pvacts button[aria-disabled="true"]:active{transform:none}#mesa .pvacts .btn2[aria-disabled="true"]:hover:not(.on){border-color:var(--line);background:var(--panel-2)}#mesa .zoom input:disabled{cursor:default}#mesa .pacts button[aria-disabled="true"]:hover{border-color:var(--line);background:var(--panel-2)}#mesa .pe-ed[aria-disabled="true"]:hover,#mesa .pe-ed[aria-disabled="true"]:active{background:var(--acc);transform:none}   /* a Publicada's photo controls (D-339) */
 #mesa .pacts .fname{color:var(--mute);font-size:11.5px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+#mesa .pe-acts{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}#mesa .pe-acts>.pacts:not(.vd-fila){display:contents}#mesa .pe-acts .fname{flex:1000 1 0;min-width:4em;max-width:none;margin-right:0}#mesa .pe-acts>.pacts:not(.vd-fila)>button:last-of-type{margin-right:4px}#mesa .pe-acts>.vd-fila{width:auto;flex:1 0 auto;max-width:100%;margin:0;min-width:0}   /* a reel: the cover's and the video's buttons in one row; the cover's name gives way first («…») and takes the free space in a shared line; when the video's part doesn't fit beside it, it goes whole to its own line and fills it (D-616) */
 #mesa .pright{grid-area:col;padding:18px 20px;display:flex;flex-direction:column;min-width:0}
 #mesa .avrow{display:flex;align-items:center;gap:10px}
 #mesa .ecnot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 4px;font-size:13px}#mesa .ecnot b{font-weight:600}#mesa .form .ecnot label.sw{display:flex;align-items:center;gap:8px;margin:0;font-weight:400}#mesa .ecnot .ecnot-e,#mesa .ecnot .ecnot-e>span{font-size:12.5px;line-height:19px;font-weight:400;color:var(--ink-2)}#mesa .ecnot .sw:has(input:checked) .ecnot-no,#mesa .ecnot .sw:has(input:not(:checked)) .ecnot-si{display:none}#mesa .ecnot .sw:has(input:not(:checked)) .ecnot-e>span{color:var(--mute)}#mesa .avprev{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--on-ink);font-weight:800;font-size:13px}#mesa .avprev img{width:100%;height:100%;object-fit:cover}
@@ -6366,15 +6367,16 @@ ${TK_FUENTES}
       // no dots over the photo (D-156): the strip right below marks the same one
       const nav = n > 1 ? `<button class="nav prev" data-act="prev" title="Anterior" aria-label="Foto anterior" ${idx === 0 ? 'hidden' : ''}>${CHEV.l}</button><button class="nav next" data-act="next" title="Siguiente" aria-label="Foto siguiente" ${idx === n - 1 ? 'hidden' : ''}>${CHEV.r}</button>` : '';
       const strip = n > 1 ? `<div class="strip">${s.photos.map((p, k) => `<button class="th ${k === idx ? 'on' : ''}" data-act="pick" data-k="${k}" title="${esc((M.files[p] || {}).name || '')}"><img src="${(M.files[p] || {}).thumbUrl || ''}" alt="">${k === 0 && (foto || car) ? '<span>Portada</span>' : ''}</button>`).join('')}</div>` : '';
-      const acts = `<div class="pacts"><span class="fname">${esc(fd && (car || reel) ? dName(s, fid) : (M.files[fid] || {}).name || '')}${(M.files[fid] || {}).reduced ? ' · 1080 px' : (M.files[fid] || {}).copia ? ' · copia de 2560 px' : ''}</span>`
+      const fnom = (fd && (car || reel) ? dName(s, fid) : (M.files[fid] || {}).name || '') + ((M.files[fid] || {}).reduced ? ' · 1080 px' : (M.files[fid] || {}).copia ? ' · copia de 2560 px' : '');
+      const acts = `<div class="pacts"><span class="fname" title="${esc(fnom)}">${esc(fnom)}</span>`   // the title: the whole name when it gives way («…», D-616)
         + (car || reel ? `<button data-act="pickcover" data-slot="${esc(id)}" aria-expanded="${!pub && pickOpen === id}"${off}>Cambiar portada</button>` : '')
-        + (fd && s.design && (car || reel) ? (car ? `<span class="muted">Las demás diapositivas se cambian en «Editar»</span>` : '') : `<button data-act="unpick" data-slot="${esc(id)}" data-k="${idx}"${off}>Quitar</button>`) + '</div>';
+        + (fd && s.design && (car || reel) ? (car ? `<span class="muted">Las demás diapositivas se cambian en «Editar»</span>` : '') : `<button data-act="unpick" data-slot="${esc(id)}" data-k="${idx}"${off}>${reel ? 'Quitar portada' : 'Quitar'}</button>`) + '</div>';   // a reel: «Quitar portada», beside «Quitar vídeo» (D-616)
       const tr = S.tray.filter(f => M.files[f]);
       const pick = (car || reel) && pickOpen === id && !pub ? `<div class="cpick"><span class="muted">${tr.length ? 'Elige la nueva portada en la bandeja (la de ahora vuelve a la bandeja; el texto se queda):' : 'La bandeja está vacía: añade fotos con «Añadir fotos».'}</span>`
         + (tr.length ? `<div class="strip">${tr.map(f => `<button class="th" data-act="setcover" data-slot="${esc(id)}" data-f="${esc(f)}" title="${esc(M.files[f].name)}"><img ${tr.length > MINIS_DE_UNA ? `data-mini="${esc(f)}"` : `src="${M.files[f].thumbUrl}"`} alt=""></button>`).join('')}</div>` : '') + '</div>' : '';   // a long tray: thumbnails as they come into sight (B8)
       left = `<div class="stagewrap"><div class="stage" data-slot="${esc(id)}" data-file="${esc(fid)}"${live ? ' data-live="1"' : ''}><img class="big" alt="" src="${(M.files[fid] || {}).thumbUrl || ''}">${live ? '<canvas class="dzv" hidden></canvas>' : ''}<div class="gguide" hidden><span>Así se ve en el perfil</span></div>${THIRDS}${nav}${reel && M.video ? M.video.escena(s) : ''}</div></div>
         <div class="ptools">${tools}</div>
-        ${strip}${acts}${pick}`;
+        ${strip}${reel && M.video ? `<div class="pe-acts">${acts}${M.video.fila(s)}</div>` : acts}${pick}`;   // a reel: the cover's and the video's buttons in one row (D-616)
     }
     // «Arrastra las miniaturas…» only where they are dragged: never on a designed post (D-166)
     const hint = car && n > 1 ? `${foto ? 'Foto de varias páginas' : 'Carrusel'}: se suben todas en este orden, con un solo formato.${designed(s) || estadoDe(s) === 'publicado' ? '' : ' Arrastra las miniaturas para cambiar el orden.'}` : '';
@@ -6393,7 +6395,7 @@ ${TK_FUENTES}
     const pinB = `<label class="pinsw pe-fijar${pinNo ? ' solonuevo' : ''}" title="${pinNo ? NUEVO_TXT : `Como en Instagram: arriba del todo, con la chincheta. Solo cambia cómo se ve el feed (no la fecha).`}"><input type="checkbox" class="pinToggle" role="switch" aria-label="Fijar en el perfil" data-slot="${esc(id)}"${isPinned(s) ? ' checked' : ''}${pinNo ? ' aria-disabled="true"' : ''}><span class="pe-f0" aria-hidden="true">Fijar</span><span class="pe-f1" aria-hidden="true">Fijada</span></label>`;
     d.innerHTML = `<div class="card post hascap" role="dialog" aria-label="${esc(s.name)}">
       <div class="pbody"><div class="phead"><div class="pe-top"><h3>${esc(s.name)}</h3>${pinB}</div><button class="x" data-act="close" title="Cerrar" aria-label="Cerrar">×</button>${edB ? `<div class="pe-fila pe-con"><div class="pe-in">${edB}<p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div></div>` : `<div class="pe-fila"><p>${whenHTML(s)}${typeHTML(s)}${estadoHTML(s)}</p></div>`}${avFilaPub(s)}${pnotHTML(s)}${linkLine(s)}</div>
-        <div class="pleft">${left}${reel && M.video ? M.video.fila(s) : ''}</div>
+        <div class="pleft">${left}${reel && M.video && !n ? M.video.fila(s) : ''}</div>
         <div class="pright hascap">${dz}${peB}${M.web && M.web.detalle ? M.web.detalle(s) : ''}<label class="nlab" for="nota-${esc(id)}">Contexto <span>· para el caption</span></label>
           <textarea class="note" id="nota-${esc(id)}" data-slot="${esc(id)}" placeholder="Qué se ve, qué contar, tono…">${esc(s.note || '')}</textarea>
           <label class="nlab mlab" for="memo-${esc(id)}">Nota <span>· solo para ti, no se sube</span></label>
@@ -6414,6 +6416,7 @@ ${TK_FUENTES}
     if (colTop) ['.pright.hascap', '.pbody'].forEach((q, k) => { d.querySelector(q).scrollTop = colTop[k]; });   // after the stage has its size, or a tall column would clamp
     if (live && M.diseno && M.diseno.vista) M.diseno.vista(d.querySelector('.stage canvas.dzv'), id, idx);   // ready for a reframe
     markReframe();
+    toastSitio();   // the notices over its buttons (D-616)
   }
   // the post view's «Captions» block: under the Contexto and the Nota, each caption whole; the column scrolls as one (D-068).
   // The 3 options in the client's tone order, each one editable (its original stays as Claude wrote it); the radio
@@ -6563,6 +6566,7 @@ ${TK_FUENTES}
   const cercaDelZoom = e => Date.now() - zoomDownT < 700 && Math.abs(e.clientX - zoomDownX) < 24 && Math.abs(e.clientY - zoomDownY) < 24
     && !!(e.target.closest && e.target.closest('.detail .card.post') && !e.target.closest('button:not(.zoomr), .seg, select, a, textarea, input:not(.zoomr)'));
   function centrarFoto() {             // the default frame: zoom 1 and centred (on a designed slide, its design's), one step of ⌘Z with the click before
+    const zl = root.querySelector('.detail .ptools .zoom'); if (zl && zl.dataset.vdApaga) return;   // the video in the cover's place: off (D-616)
     if (encuadreNo(slot(cur.slot))) return;   // a Publicada's frame doesn't change (D-370)
     flashThirds(); const s = slot(cur.slot); touchPrev(s);
     const st = root.querySelector('.detail .stage');
@@ -6644,6 +6648,7 @@ ${TK_FUENTES}
     if (d.dataset.dlg === 'editclient') { edCid = null; if (M.cobrosUI && M.cobrosUI.cerrado) M.cobrosUI.cerrado(); solasPedir(); }   // its agreement typed whole: the invoice of its month, if it's due (D-533)
     d.hidden = true; d.innerHTML = ''; delete d.dataset.slot; delete d.dataset.dlg; delete d.dataset.prev; delete d.dataset.file; pickOpen = null; ig = null;
     if (M.video && M.video.cerrado) M.video.cerrado();   // the video being watched goes with its window (D-601)
+    toastSitio();   // the notices back where always (D-616)
     if (wasPrev && prevOnce) { prevOnce = false; renderFeed(); }
   }
   // the free editor loads on its own (async script): «Editar …» waits for it a few seconds; a script that failed is said at once
@@ -6982,7 +6987,22 @@ ${TK_FUENTES}
       b.addEventListener('click', () => t.remove()); t.append(b);
     }
     root.querySelector('.toasts').append(t);
+    toastSitio();
     if (!(opt && opt.fija)) setTimeout(() => t.remove(), (opt && opt.ms) || 4200);
+  }
+  // with a post's window open, the notices go up over its buttons (they covered «Cambiar portada», «Quitar»…); without it, where
+  // always; at 720 px or less they're at the top and nothing changes (D-616)
+  const ANCHO_TOAST = window.matchMedia ? window.matchMedia('(max-width:720px)') : null;
+  function toastSitio() {
+    if (!shellReady()) return;
+    const box = root.querySelector('.toasts'), d = root.querySelector('.detail'); if (!box) return;
+    let alto = '';
+    if (d && !d.hidden && !(ANCHO_TOAST && ANCHO_TOAST.matches) && box.children.length) {
+      const R = root.getBoundingClientRect(), tops = [...d.querySelectorAll('.card.post .pleft :is(.pacts, .pe-acts)')].map(e => e.getBoundingClientRect()).filter(r => r.height).map(r => r.top);
+      const top = tops.length ? Math.min(...tops) : null;
+      if (top != null && top > R.top + 80 && top < R.bottom) alto = Math.max(18, Math.round(R.bottom - top + 10)) + 'px';
+    }
+    if (box.style.bottom !== alto) box.style.bottom = alto;
   }
   function setBusy(kind, msg) {
     busyText[kind] = msg || null;
@@ -7609,7 +7629,7 @@ ${TK_FUENTES}
     M._mq = NARROW; M._onMq = () => { if (shellReady()) { renderTabs(); tamAplicar(); tamColocar(); } };
     try { NARROW.addEventListener('change', M._onMq); } catch (e) { /* old engines */ }
     if (M._onResize) window.removeEventListener('resize', M._onResize);
-    M._onResize = () => { layoutStage(); fitCaps(root.querySelector('.detail')); if (ig) openIG(ig.id, ig.idx); };
+    M._onResize = () => { layoutStage(); fitCaps(root.querySelector('.detail')); if (ig) openIG(ig.id, ig.idx); toastSitio(); };
     window.addEventListener('resize', M._onResize);
     if (M._onHide) { document.removeEventListener('visibilitychange', M._onHide); window.removeEventListener('pagehide', M._onHide); }
     M._onHide = e => {

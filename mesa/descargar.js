@@ -229,7 +229,7 @@
       bajar(blob, name);
       M.descargar.ultimo = { name, bytes: blob.size, piezas: files.map(x => ({ name: x.name, w: x.w, h: x.h, slotId: x.slotId })) };
       X.closeDetail();
-      X.toast(`Descargado ${name}: ${nOf(files.length, 'pieza', 'piezas')}, ${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB. Está en Descargas.`, { ms: 7000 });
+      X.toast(`Descargado ${name}: ${nOf(files.length, 'pieza', 'piezas')}, ${I().pesoTxt(blob.size)}. Está en Descargas.`, { ms: 7000 });
     } catch (e) {
       const msg = String((e && e.message) || e);
       if (msg === CANCELADA) { if (det.hidden || det.dataset.dlg !== 'descargar') X.toast('Descarga cancelada: no se ha guardado nada.'); }
@@ -295,7 +295,7 @@
       catch (e) { if (/4 GB/.test(String(e && e.message))) { X.toast('Pasa de 4 GB y no cabe en un ZIP: elige menos fotos.', { key: 'dl-bandeja', ms: 7000 }); return; } throw e; }
       bajar(blob, name);
       M.descargar.ultimo = { name, bytes: blob.size, fotos: n, entradas: files.map(x => x.name) };
-      X.toast(`Descargado «${name}»: ${nOf(n, 'foto', 'fotos')}, ${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB. Está en Descargas.`, { key: 'dl-bandeja', ms: 7000 });
+      X.toast(`Descargado «${name}»: ${nOf(n, 'foto', 'fotos')}, ${I().pesoTxt(blob.size)}. Está en Descargas.`, { key: 'dl-bandeja', ms: 7000 });
     } catch (e) {
       X.toast('No se pudo descargar: ' + String((e && e.message) || e) + '.', { key: 'dl-bandeja', ms: 7000 });
     } finally { if (jobB === mio) jobB = null; }

@@ -1889,7 +1889,7 @@
     return { u: u && u.estado !== 'cancelada' ? u : null, op, ver: op ? op.valor : p ? p.video : null };
   }
   const vdPc = u => (u && u.peso ? Math.floor(u.enviado / u.peso * 100) : 0);
-  const vdSube = u => `${M.video.mb(u.enviado)} de ${M.video.mb(u.peso)} MB`;
+  const vdSube = u => `${X().pesoTxt(u.enviado, { solo: true })} de ${X().pesoTxt(u.peso)}`;   // the Mesa's own weight (D-617)
   // la cara de una subida: su estado, o «guarda» (subida, su operación guardándose), «video» o «nada»
   const vdCara = (d, quieta) => (d.u && d.u.estado !== 'pone' ? d.u.estado : d.op || d.u ? 'guarda' : d.ver ? 'video' : 'nada') + (quieta ? '-q' : '');
   // lo que dice la fila mientras sube sale en el html tal como estaba al cambiar de cara: así una relectura no rehace la página entera

@@ -2145,7 +2145,7 @@
     cx.drawImage(bmp, 0, 0); bmp.close();
     const out = await toJpeg(c, max, [0.92, 0.88, 0.82, 0.75], shrink);
     if (out) return out.blob;
-    throw new Error(`supera ${Math.round(max / 1048576)} MB incluso recomprimida`);
+    throw new Error(`supera ${pesoTxt(max)} incluso recomprimida`);
   }
   async function getBlob(id) {
     if (M.blobs[id]) return M.blobs[id];
@@ -2167,7 +2167,7 @@
     x.drawImage(bmp, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, c.width, c.height); bmp.close();
     const out = await toJpeg(c, max, [0.93, 0.9, 0.85, 0.8], shrink);
     if (out) return out;
-    throw new Error(`supera ${Math.round(max / 1048576)} MB incluso recortada`);
+    throw new Error(`supera ${pesoTxt(max)} incluso recortada`);
   }
   // Lot 4: the original dropped again in a computer that only had its working copy (or not even it): it takes its place, without
   // the mark. The record is the same (it goes up as the same reference: nothing new up there).
@@ -11727,7 +11727,7 @@ ${TK_FUENTES}
         setTimeout(() => URL.revokeObjectURL(u), 120000);
       }
       const mb = +(blob.size / 1048576).toFixed(1);
-      const msg = `Exportada: ${nOf(boards.length, 'mes', 'meses')}, ${nOf(photos, 'foto', 'fotos')} (${mb} MB)` + (skipped ? ` · ${skipped} no se pudieron leer` : '') + (carpetasFuera ? ` · ${carpetasFuera === 1 ? 'una carpeta de la bandeja no viaja' : `${carpetasFuera} carpetas de la bandeja no viajan`}` : '');
+      const msg = `Exportada: ${nOf(boards.length, 'mes', 'meses')}, ${nOf(photos, 'foto', 'fotos')} (${pesoTxt(blob.size)})` + (skipped ? ` · ${skipped} no se pudieron leer` : '') + (carpetasFuera ? ` · ${carpetasFuera === 1 ? 'una carpeta de la bandeja no viaja' : `${carpetasFuera} carpetas de la bandeja no viajan`}` : '');
       const aviso = () => { if (huecos.length) dlgHuecos(msg, huecos, clients); else toast(msg, { ms: 7000 }); };
       if (M.revisar && M.revisar.auto) M.revisar.auto('exportar', null, { msg, fallo: aviso, huecos: huecos.map(h => ({ ...h, cliente: (clients.find(c => c.id === h.client) || {}).name || h.client, mes: monthLabel(h.month) })) });   // the review, with the holes of the other months (D-037, D-040)
       else aviso();
@@ -12535,7 +12535,15 @@ ${TK_FUENTES}
   };
   // ---------- the tray's folders (D-069 to D-073) ----------
   let persistida = null;               // what the browser said to keeping this site's data under disk pressure
-  const pesoTxt = n => { const g = n / 1073741824; return g >= 1 ? `${g.toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB` : `${Math.max(1, Math.round(n / 1048576)).toLocaleString('es-ES')} MB`; };
+  // a weight as the Finder says it, base 1 000 000 (D-617): «0,3 MB», «7,3 MB», «283 MB», «1,4 GB»; {solo: true}, the MB figure alone and never
+  // GB («120 de 283 MB»). A cap keeps the figure it always said (its bytes don't change): it isn't a weight, it's a name.
+  const TOPE_TXT = () => new Map([[LIMITE_DE_SIEMPRE, '200 MB'], [MAX_UPLOAD, '20 MB'], [ZERNIO_MAX, '8 MB'], [COB_PDF_MAX, '10 MB']]);
+  const pesoTxt = (n, o) => {
+    n = +n || 0; const solo = !!(o && o.solo), tope = !solo && TOPE_TXT().get(n); if (tope) return tope;
+    if (!solo && n >= 1e9) return `${(n / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB`;
+    const m = n / 1e6, t = n > 0 && m < 0.1 ? '0,1' : m < 10 ? m.toFixed(1).replace('.', ',').replace(/,0$/, '') : Math.round(m).toLocaleString('es-ES');
+    return solo ? t : t + ' MB';
+  };
   const pesoDe = async ids => {        // bytes of these stored files, photo and thumbnail
     let n = 0;
     for (let i = 0; i < ids.length; i += 200) {

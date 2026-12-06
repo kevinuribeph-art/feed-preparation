@@ -40234,7 +40234,7 @@
     ok((await P(roto)).blob === roto, 'uno cortado no va tal cual');
     igual(['a.mp4|video/mp4', 'a.MOV|', 'a.m4v|', 'a.webm|video/webm', 'a.mp4|image/jpeg', 'a.txt|'].map(x => { const [n, t] = x.split('|'); return M.video._test.tipoDe({ name: n, type: t }); }),
       ['video/mp4', 'video/quicktime', 'video/mp4', null, null, null], 'los tipos que se aceptan');
-    igual([M.video._test.durTxt(78.4), M.video._test.durTxt(3723), M.video._test.mbTxt(296747008), M.video._test.mbTxt(3355443)], ['1:18', '1:02:03', '283', '3,2'], 'lo que se dice');
+    igual([M.video._test.durTxt(78.4), M.video._test.durTxt(3723), M.video._test.mbTxt(296747008), M.video._test.mbTxt(3355443)], ['1:18', '1:02:03', '297', '3,4'], 'lo que se dice');   // base 1 000 000 since D-617
   });
 
   prueba('GH4', 'Subir un vídeo por partes (D-600): «Subir vídeo» en la ventana de un reel; TUS al host del proyecto, un token en cada parte; la red se corta y sigue donde iba (también si la respuesta no llegó); al acabar, su registro y su referencia; la fila dice el vídeo y sale el ▶', async () => {
@@ -40277,7 +40277,7 @@
       ok(!(await M.video.subir('r1', new W.File(['x'], 'a.webm', { type: 'video/webm' }))), 'un webm'); await aviso(/Solo MP4 o MOV/, 'el aviso del tipo');
       ok(!(await M.video.subir('r1', new W.File([], 'a.mp4', { type: 'video/mp4' }))), 'uno vacío'); await aviso(/está vacío/, 'el aviso de vacío');
       const TOPE = M._in.video.TOPE, falso = n => ({ name: 'grande.mp4', type: 'video/mp4', size: n, slice: (a, b) => new W.Blob([new Uint8Array(Math.max(0, Math.min(b == null ? n : b, n, 64) - a))]) });
-      ok(!(await M.video.subir('r1', falso(TOPE + 1))), 'uno de más'); await aviso(/Pesa 501 MB: el tope es 500 MB\./, 'el aviso del tope');
+      ok(!(await M.video.subir('r1', falso(TOPE + 1))), 'uno de más'); await aviso(/Pesa 524 MB: el tope es 500 MB\./, 'el aviso del tope');   // what it weighs in base 1 000 000, the cap with its figure (D-617)
       igual(M.video.estado('r1'), null, 'quedó algo tras el tope');
       ok(await M.video.subir('r1', falso(TOPE)), 'uno de 500 MB justos no empezó');
       await hasta(() => SF.S.patch >= 1, 3000, 'que empiece'); igual(M.video.estado('r1').peso, TOPE, 'su peso');
@@ -41192,6 +41192,27 @@
       M._in.closeDetail();
     });
   });
+  prueba('HB5', 'Un solo formato de peso (D-617): base 1 000 000 como el Finder, una cifra decimal por debajo de 10 MB, GB desde 1 000 MB; los topes dicen su cifra de siempre; el vídeo, la descarga, la exportación y el iPhone lo usan; el campo mb de MESA.plan() no cambia', async () => {
+    const P = M._in.pesoTxt;
+    igual([P(0), P(30000), P(300000), P(7300000), P(9960000), P(283400000), P(999600000), P(1400000000), P(1400000000, { solo: true }), P(296747008, { solo: true })],
+      ['0 MB', '0,1 MB', '0,3 MB', '7,3 MB', '10 MB', '283 MB', '1000 MB', '1,4 GB', '1400', '297'], 'los pesos');
+    igual([P(200 * 1048576), P(M._test.limiteArchivo()), P(8000000), P(10 * 1024 * 1024), P(20 * 1024 * 1024 - 256 * 1024)], ['200 MB', '200 MB', '8 MB', '10 MB', '20 MB'], 'los topes con su cifra');
+    igual([M.video.datos({ duracion: 78.4, peso: 296747008 }), M.video._test.mbTxt(3355443)], ['1:18 · 297 MB', '3,4'], 'lo que dice el vídeo');
+    const fuente = async f => (await W.fetch('../mesa/' + f + '?hb5=' + Date.now())).text();
+    const [vsrc, dsrc, msrc, ksrc] = await Promise.all(['video.js', 'descargar.js', 'movil.js', 'mesa.js'].map(fuente));
+    ok(/Pesa \$\{X\.pesoTxt\(p\.peso\)\}: el tope es 500 MB/.test(vsrc) && !/Math\.ceil\(p\.peso/.test(vsrc), 'el aviso del tope del vídeo no dice su peso con pesoTxt');
+    ok(!/1048576/.test(dsrc) && (dsrc.match(/\$\{I\(\)\.pesoTxt\(blob\.size\)\}/g) || []).length === 2, 'descargar no dice el peso con pesoTxt');
+    ok(/X\(\)\.pesoTxt\(u\.enviado, \{ solo: true \}\)\} de \$\{X\(\)\.pesoTxt\(u\.peso\)\}/.test(msrc), 'el iPhone no dice la subida con pesoTxt');
+    ok(/fotos'\)\} \(\$\{pesoTxt\(blob\.size\)\}\)/.test(ksrc) && !/incluso (recomprimida|recortada)`/.test(ksrc.replace(/supera \$\{pesoTxt\(max\)\} incluso (recomprimida|recortada)`/g, '')), 'la exportación o la recompresión no dicen el peso con pesoTxt');
+    // MESA.plan(): its mb field is data of window.MESA, still MiB with one decimal
+    await tablero([pub(1, 'Foto')]); const [f] = await M.addFiles([await foto('hb5.jpg', 1080, 1350)]); M._test.place('r1', f); await M.flush();
+    const fx = (M.plan() || []).find(x => x.slotId === 'r1'), arch = fx && fx.files[0];
+    ok(arch && arch.mb === +((M.files[f].size || 0) / 1048576).toFixed(1), 'el campo mb de MESA.plan() cambió: ' + json(arch));
+  });
+  // the colour of an element, as [r, g, b] in 0–255 (Chrome gives color-mix as «color(srgb …)»)
+  const m8bColor = c => { const m = String(c).match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); if (m) return [1, 2, 3].map(i => +m[i] * 255); const n = String(c).match(/[\d.]+/g).map(Number); return n.slice(0, 3); };
+  const m8bLum = rgb => { const [r, g, b] = rgb.map(v => v / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const m8bContraste = (a, b) => { const [x, y] = [m8bLum(a), m8bLum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   // ---- /mesa-80 · lote 2 ----
 
 

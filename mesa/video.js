@@ -22,13 +22,13 @@
   const MOVIL = document.documentElement.hasAttribute('data-movil');
 
   // ---------- lo que se dice ----------
-  const mbTxt = p => { const m = p / MB; return m < 10 ? m.toFixed(1).replace('.', ',').replace(/,0$/, '') : String(Math.round(m)); };
+  const mbTxt = p => X.pesoTxt(p, { solo: true });   // the Mesa's own weight, base 1 000 000 (D-617)
   function durTxt(d) {
     if (typeof d !== 'number' || !isFinite(d) || d <= 0) return '';
     const t = Math.round(d), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p2 = n => String(n).padStart(2, '0');
     return h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`;
   }
-  const datos = v => [durTxt(v.duracion), v.peso ? mbTxt(v.peso) + ' MB' : ''].filter(Boolean).join(' · ');
+  const datos = v => [durTxt(v.duracion), v.peso ? X.pesoTxt(v.peso) : ''].filter(Boolean).join(' · ');
   const mal = e => { const m = String((e && e.message) || e || 'error').replace(/\s+/g, ' ').trim().slice(0, 160); return m.charAt(0).toUpperCase() + m.slice(1); };
 
   // ---------- preparar el archivo (8.2): su tipo, su índice y sus medidas ----------
@@ -319,7 +319,7 @@
     try { p = await preparar(file); }
     catch (e) { if (u.estado === 'prepara') { SUBIDAS.delete(id); pintarFila(id); toast('No se pudo leer el archivo.'); } return false; }
     if (u.estado !== 'prepara') return false;                      // cancelado mientras se preparaba
-    if (p.peso > V.TOPE) { SUBIDAS.delete(id); pintarFila(id); toast(`Pesa ${Math.ceil(p.peso / MB)} MB: el tope es 500 MB.`); return false; }
+    if (p.peso > V.TOPE) { SUBIDAS.delete(id); pintarFila(id); toast(`Pesa ${X.pesoTxt(p.peso)}: el tope es 500 MB.`); return false; }
     Object.assign(u, { blob: p.blob, peso: p.peso, tipo: p.tipo, movido: p.movido, meta: { duracion: p.duracion, ancho: p.ancho, alto: p.alto } });
     if (p.hevc) { u.estado = 'hevc'; pintarFila(id); return true; }   // «Subir igualmente» (8.0 b)
     return arrancar(u);

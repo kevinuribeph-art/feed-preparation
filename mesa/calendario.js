@@ -266,7 +266,7 @@
     const mesTit = `${mesNom} · doble clic: ${ini === today.slice(0, 7) ? 'el mes de hoy' : 'el más cercano a hoy'}`;
     const leg = cont ? '' : pasosHTML(X, mesBarra(X, m));
     const vh = !client && !cont ? pastilla() : '';   // the one indicator (D-372; before, «N vencidas»)
-    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0;
+    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0, sig = !!(bodyEl && bodyEl.classList.contains('cb-sigue'));   // its fade goes on to the new body (D-612): nothing fades out and in on each drawing (D-223)
     // the vista cliente's parts (D-230): with a tab of its own, «Calendario» is a tab (no title nor fold, also at 720 px)
     const vc = client ? vcPartes(X, m) : { tabs: [], lado: [] }, tabs = vc.tabs.length ? [{ id: 'cal', titulo: 'Calendario' }, ...vc.tabs] : [];
     if (!tabs.some(t => t.id === vcTab && !t.abrir)) vcTab = 'cal';
@@ -289,7 +289,7 @@
       : `${leg}<div class="calbody"${conTabs ? ' id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-cal"' : ''}><div class="cgrid" style="grid-template-rows:24px repeat(${rows},minmax(58px,auto))${client || cont ? '' : ' min-content'}">${body}</div></div>`);
     if (panel) { const ph = sec.querySelector(':scope > .vcp-panel'); if (mismo) { ph.replaceWith(panelEl); if (pTop) panelEl.scrollTop = pTop; } else { ph.innerHTML = panel.html; ph._h = panel.html; } }   // the same panel stays as it is: nothing jumps
     vcLado(X, root, vc.lado);
-    const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top;
+    const nb = sec.querySelector('.calbody'); if (nb) { nb.classList.toggle('cb-sigue', sig); if (top) nb.scrollTop = top; }
     light();
     vencPintar(true);                            // the vencidas' window, if it is open (a ⌘Z, a change from elsewhere)
     sigueTodos();                                // its fade, if the month goes on below (D-612)
@@ -324,10 +324,10 @@
     }
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;
-    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0;
+    const bodyEl = sec.querySelector('.calbody'), top = bodyEl ? bodyEl.scrollTop : 0, sig = !!(bodyEl && bodyEl.classList.contains('cb-sigue'));   // its fade goes on to the new body (D-612): nothing fades out and in on each drawing (D-223)
     sec.hidden = false; sec.classList.remove('fold', 'vctabs'); sec.classList.add('cont');
     const h = `<div class="calhead"><b class="ctit">Calendario</b>${esp && !vc ? pastilla() : ''}${nav}</div><div class="calbody"><div class="cgrid" style="grid-template-rows:22px repeat(${rows},minmax(44px,auto))">${body}</div></div>`;
-    if (sec._h !== h) { sec.innerHTML = h; sec._h = h; const nb = sec.querySelector('.calbody'); if (nb && top) nb.scrollTop = top; }
+    if (sec._h !== h) { sec.innerHTML = h; sec._h = h; const nb = sec.querySelector('.calbody'); if (nb) { nb.classList.toggle('cb-sigue', sig); if (top) nb.scrollTop = top; } }
     light(); sigueTodos();
   }
 
@@ -796,7 +796,7 @@
 #mesa .calbody{flex:1;min-height:0;overflow:auto;padding:0 10px 10px}
 /* the month goes on below (D-612): while there is more under the bottom edge, a thin fade into the panel says so; it takes no room
    (its own height given back with its margin) nor clicks, and goes at the end. Sticky to the body's visible bottom edge */
-#mesa .calbody::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px 0 0;border-radius:0 0 6px 6px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none;opacity:0;transition:opacity var(--d2) var(--ease)}#mesa .calbody.cb-sigue::after{opacity:1}
+#mesa .calbody::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px 0 0;border-radius:0 0 3px 3px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none;opacity:0;transition:opacity var(--d2) var(--ease)}#mesa .calbody.cb-sigue::after{opacity:1}
 #mesa .cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap);min-height:100%}
 #mesa .cdow{padding:3px 6px;font-size:10.5px;font-weight:600;color:var(--cx-wk-c)}
 #mesa .cday{position:relative;min-width:0;display:flex;flex-direction:column;gap:2px;padding:2px 3px 4px;border-radius:var(--cx-r);background:var(--cx-casilla)}

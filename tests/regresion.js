@@ -41085,6 +41085,9 @@
         // dentro del relleno de los lados y con sus esquinas de abajo redondas: no pinta sobre las del panel
         ok(a.marginLeft === '0px' && a.marginRight === '0px' && parseFloat(a.borderBottomRightRadius) > 0 && parseFloat(a.borderBottomLeftRadius) > 0, 'el degradado pinta sobre las esquinas del panel: ' + json([a.marginLeft, a.marginRight, a.borderBottomLeftRadius, a.borderBottomRightRadius]));
         await hasta(() => W.getComputedStyle(haCuerpo(), '::after').opacity === '1', 1500, 'el degradado a la vista');
+        M._in.render(); await new Promise(r => W.requestAnimationFrame(r));
+        { const bn = haCuerpo(), tr = bn.getAnimations({ subtree: true }).filter(x => x.transitionProperty === 'opacity');
+          ok(bn.classList.contains('cb-sigue') && !tr.length && W.getComputedStyle(bn, '::after').opacity === '1', 'un redibujo apaga y vuelve a encender el degradado: ' + json([bn.className, tr.length, W.getComputedStyle(bn, '::after').opacity])); }
         const b1 = haCuerpo(), sh1 = b1.scrollHeight, st0 = D.createElement('style'); st0.textContent = '#mesa .calbody::after{display:none !important}'; D.head.appendChild(st0); const sh0 = b1.scrollHeight; st0.remove();
         igual(sh1, sh0, 'el degradado ocupa sitio');
         // solo el margen de abajo escondido: nada que decir
@@ -41111,15 +41114,16 @@
         const c = q('.clientToggle'); c.checked = true; c.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(500);
         const bv = await hasta(() => q('.main .side > .cal .calbody'), 2000, 'su calendario');
         ok(haFalta(bv) > haPb(bv) + 1, 'en «Vista cliente» el mes cabe en el marco: ' + haFalta(bv));
-        await hasta(() => bv.classList.contains('cb-sigue'), 1500, 'en «Vista cliente», el degradado');
+        await hasta(() => { const x = q('.main .side > .cal .calbody'); return x && x.classList.contains('cb-sigue'); }, 1500, 'en «Vista cliente», el degradado');
       });
       // «Solo contenido»: el mismo cuerpo
       fr.style.height = '420px'; await espera(150);
       await tableroContenido(); await espera(300);
       const bc = await hasta(() => q('.main > .cont .cal .calbody'), 4000, 'el calendario de «Solo contenido»');
       ok(haFalta(bc) > haPb(bc) + 1, 'con el marco bajo, el mes de «Solo contenido» cabe: ' + haFalta(bc));
-      await hasta(() => haSigueBien(bc) && bc.classList.contains('cb-sigue'), 1500, 'en «Solo contenido», el degradado: ' + json([haFalta(bc), bc.scrollTop, bc.className]));
-      bc.scrollTop = bc.scrollHeight; await espera(120); ok(haSigueBien(bc) && !bc.classList.contains('cb-sigue'), 'en «Solo contenido», al final, sigue');
+      const cc = () => q('.main > .cont .cal .calbody');
+      await hasta(() => cc() && haSigueBien(cc()) && cc().classList.contains('cb-sigue'), 1500, 'en «Solo contenido», el degradado: ' + json([haFalta(bc), bc.scrollTop, bc.className]));
+      cc().scrollTop = cc().scrollHeight; await espera(120); ok(haSigueBien(cc()) && !cc().classList.contains('cb-sigue'), 'en «Solo contenido», al final, sigue');
     } finally { fr.style.height = h0; await espera(150); }
   });
 
@@ -41140,7 +41144,7 @@
         ok(mitad(), 'con el mes entero, el doble clic no vuelve a mitad y mitad: ' + altoDe(tray()) + ' / ' + altoDe(cal()));
         igual(W.localStorage.getItem('mesa-columna-reparto'), null, 'el reparto guardado tras volver a mitad y mitad');
         // dos dobles clics seguidos, el segundo mientras aún se mueve: alternan (mitad y mitad)
-        dblCol(sep()); await espera(120); dblCol(sep()); await espera(650);
+        dblCol(sep()); await espera(20); ok(haFalta(haCuerpo()) > haPb(haCuerpo()) + 1, 'a un fotograma del doble clic el mes ya se ve entero: ' + haFalta(haCuerpo())); dblCol(sep()); await espera(650);
         ok(mitad() && W.localStorage.getItem('mesa-columna-reparto') == null, 'dos dobles clics seguidos no alternan: ' + json([altoDe(tray()), altoDe(cal()), W.localStorage.getItem('mesa-columna-reparto')]));
         // el doble clic en «Bandeja» sigue: mitad y mitad
         dblCol(sep()); await espera(650); ok(!mitad(), 'el doble clic no dio el mes entero');

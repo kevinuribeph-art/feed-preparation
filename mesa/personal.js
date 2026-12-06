@@ -2605,8 +2605,8 @@
    with the pointer over the date or the focus in it, and only what it takes moves */
 #mesa .pp-cfh .pp-cfz:has(>.pp-hj-fin){margin-left:-6px;transition:margin var(--d2) var(--ease)}#mesa .pp-cfh:is(:hover,:focus-within) .pp-cfz:has(>.pp-hj-fin){margin-left:0}
 #mesa .pp-cfh .pp-hj-fin{max-width:0;padding-inline:0;margin-left:0;overflow:hidden;transition:opacity var(--d1) var(--ease),background var(--d1) var(--ease),transform var(--d1) var(--ease),max-width var(--d2) var(--ease),padding var(--d2) var(--ease),margin var(--d2) var(--ease)}
-#mesa .pp-cfh:is(:hover,:focus-within) .pp-hj-fin{max-width:6em;padding-inline:9px;margin-left:-2px}   /* it grows and shrinks, in the flow: the client moves with it and Shift+Tab reaches it */
-@media (prefers-reduced-motion:reduce){#mesa .pp-cfh .pp-hj-fin,#mesa .pp-cfh .pp-cfz,#mesa .pp-hj-fin,#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){transition:none}#mesa .pp-hj-fin:active,#mesa .pp-hj-clx:active{transform:none}}
+#mesa .pp-cfh:is(:hover,:focus-within) .pp-hj-fin{max-width:4em;padding-inline:9px;margin-left:-2px}   /* it grows and shrinks, in the flow: the client moves with it and Shift+Tab reaches it */
+@media (prefers-reduced-motion:reduce){#mesa .pp-cfh .pp-hj-fin,#mesa .pp-cfh .pp-cfz:has(>.pp-hj-fin),#mesa .pp-hj-fin,#mesa .pp-hj-ff.mismo .mx-cal:not(#mx){transition:none}#mesa .pp-hj-fin:active,#mesa .pp-hj-clx:active{transform:none}}
 #mesa .pp-cfo{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0 29px}#mesa .pp-cfo .pp-tfo{width:56px;height:56px;border-radius:var(--r-sm)}
 /* what is written in the page (D-213, 6-A): the field being written, one line of 1 px in terracotta at 50 %, no background
    nor ring; the others in a card being written look as read (nothing moves going from reading to writing) */

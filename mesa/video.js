@@ -2,11 +2,12 @@
 // Blob hecho de trozos del archivo), lo sube por partes al almacén `videos` del servidor con el protocolo reanudable de Supabase
 // (TUS, trozos de 6 MB, sin librerías), apunta su registro y deja su referencia en el reel; firma para verlo y lo enseña en el sitio
 // de la portada. Las reglas (qué es una referencia, su mes, si se guarda, una Publicada) son del núcleo (MESA._in.video, mesa.js).
-// Ningún trozo se guarda en IndexedDB (D-279). Se carga en async en el Mac y sin async en el iPhone (solo para verlo, lote 8).
+// Ningún trozo se guarda en IndexedDB (D-279). Se carga en async en el Mac y sin async en el iPhone, que también sube (lote 9, D-605):
+// la misma subida; su referencia la pone una operación del iPhone (videoPoner), nunca la lista pendiente del Mac.
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M._in || !M._in.video) return;
-  const VERSION = '1.0';
+  const VERSION = '1.1';   // 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
   const X = M._in, V = X.video;
   const T = {};                                  // las pruebas: red (fetch), proyecto, espera, trozo
   const TROZO = 6 * 1024 * 1024, MB = 1048576, MOOV_TOPE = 64 * MB;
@@ -141,7 +142,8 @@
 
   // ---------- lo que está subiendo: una por reel ----------
   // {slot, key, cliente, pub, mes, nombre, file, blob, tipo, peso, meta, ruta, donde, enviado, estado, error, fase, req}
-  // estado: prepara · hevc · sube · espera (sin red) · apunta · fallo · pendiente (subido; su referencia, cuando haya turno)
+  // estado: prepara · hevc · sube · espera (sin red) · apunta · fallo · pendiente (subido; su referencia, cuando haya turno) · pone (el
+  // iPhone: subido, su operación se está guardando)
   const SUBIDAS = new Map();
   const activa = u => !!u && /^(prepara|hevc|sube|espera|apunta)$/.test(u.estado);
   const SS = 'mesa-video-sube';
@@ -182,8 +184,9 @@
   async function pedir(u, url, op) {
     const ctl = new AbortController(); u.req = ctl;
     const t = setTimeout(() => ctl.abort(), ESPERA_RED);
+    u.desde = Date.now();
     try { return await red(url, { ...op, signal: ctl.signal }); }
-    catch (e) { throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
+    catch (e) { if (ctl.signal.reason === 'vuelta') throw new Corte('de vuelta', { vuelta: true }); throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
     finally { clearTimeout(t); if (u.req === ctl) u.req = null; }
   }
   const textoDe = async r => { try { const t = await r.text(); try { const j = JSON.parse(t); return j.message || j.error || t; } catch (e) { return t; } } catch (e) { return ''; } };
@@ -241,6 +244,7 @@
         if (u.estado !== 'sube' && u.estado !== 'espera') return;   // cancelada
         if (e && e.name === 'NotReadableError') { fallo(u, 'no se pudo leer el archivo: ¿se desconectó el disco?'); return; }
         if (e && e.existe && u.empezada) { u.enviado = u.peso; break; }   // rehecha tras una que ya acabó (su última respuesta no llegó): el archivo está entero
+        if (e && e.vuelta) { u.dudoso = !!u.donde; continue; }   // de vuelta de segundo plano (el iPhone, D-605): por dónde iba y sigue, sin esperar
         if (e && e.sesion && ++sesion < 2) { u.dudoso = !!u.donde; continue; }
         if (!(e instanceof Corte) || e.fatal) { fallo(u, mal(e)); return; }
         if (e.caducada) {   // el servidor la olvidó: otra vez desde el principio, con una espera y no más de dos veces
@@ -273,6 +277,7 @@
       }
     }
     const ref = V.fila({ ruta: u.ruta, peso: u.peso, tipo: u.tipo, ...u.meta });
+    if (MOVIL) return ponerMovil(u, ref);
     pendPoner({ key: u.key, slot: u.slot, nombre: u.nombre, mes: u.mes, ref, at: Date.now() });
     ssQuitar(u.slot);
     u.estado = 'pendiente'; u.fase = null; u.file = null; u.blob = null;
@@ -281,12 +286,24 @@
     aplicar();
   }
   function fallo(u, m) { u.estado = 'fallo'; u.error = m; ssQuitar(u.slot); pintarFila(u.slot); }
+  // el iPhone (D-605): subido y apuntado, su referencia la pone su operación (la de su cara, u.poner: apuntar y guardar como cualquier
+  // cambio, con lo visto al empezar); sin turno ni lista pendiente. Lo que no llegue queda en «sin subir», como los demás cambios
+  async function ponerMovil(u, ref) {
+    ssQuitar(u.slot);
+    u.estado = 'pone'; u.fase = null; u.file = null; u.blob = null; u.ref = ref;
+    pintarFila(u.slot);
+    try { if (u.poner) await u.poner(ref, u); } catch (e) { /* lo dice su cara */ }
+    if (SUBIDAS.get(u.slot) === u) { SUBIDAS.delete(u.slot); pintarFila(u.slot); }
+  }
 
   // ---------- empezar, seguir y dejarlo ----------
-  async function subir(id, file) {
-    const r = V.abierto(id); if (!r) return false;
+  // o (el iPhone, D-605): {key, visto, poner}: el tablero de su página, el vídeo que vio y cómo se pone (su operación); sin turno
+  async function subir(id, file, o) {
+    o = o || {};
+    const r = V.abierto(id, MOVIL ? o.key : undefined); if (!r) { if (MOVIL) toast('Ese reel ya no está en el mes.'); return false; }
     const s = r.s;
-    if (X.locked) { toast('Esta ventana solo mira: pulsa «Usar aquí» para subir el vídeo.'); return false; }
+    if (MOVIL && typeof o.poner !== 'function') return false;
+    if (X.locked && !MOVIL) { toast('Esta ventana solo mira: pulsa «Usar aquí» para subir el vídeo.'); return false; }
     if (!X.isReel(s.type)) { toast('Un vídeo solo va en un reel.'); return false; }
     if (X.estadoDe(s) === 'publicado') { toast(V.PUB, { key: 'video-publicada' }); return false; }
     if (activa(SUBIDAS.get(id))) { toast('Ya se está subiendo un vídeo para este reel.'); return false; }
@@ -295,7 +312,7 @@
     if (!file || !tipoDe(file)) { toast('Solo MP4 o MOV.'); return false; }
     if (!file.size) { toast('Ese archivo está vacío.'); return false; }
     const S = sb(); if (!S || !proy() || !S.usuario()) { toast('Para subir un vídeo, entra en la Mesa con tu cuenta.'); return false; }
-    const u = { slot: id, key: r.key, cliente: r.client, pub: s.id, mes, nombre: s.name || 'el reel', file, estado: 'prepara', enviado: 0, peso: file.size };
+    const u = { slot: id, key: r.key, cliente: r.client, pub: s.id, mes, nombre: s.name || 'el reel', file, estado: 'prepara', enviado: 0, peso: file.size, ...(MOVIL ? { poner: o.poner, visto: o.visto === undefined ? V.fila(s.video) : o.visto } : {}) };
     SUBIDAS.set(id, u); pintarFila(id);
     let p;
     try { p = await preparar(file); }
@@ -323,7 +340,7 @@
     bucle(u).catch(e => fallo(u, mal(e)));
   }
   function cancelar(id) {
-    const u = SUBIDAS.get(id); if (!u) return;
+    const u = SUBIDAS.get(id); if (!u || u.estado === 'pone') return;   // subido: ya es su operación (D-605)
     const iba = u.estado; u.estado = 'cancelada';
     if (u.req) { try { u.req.abort(); } catch (e) { /* */ } }
     despertar(u);
@@ -353,15 +370,21 @@
   // una referencia que lleva rato esperando (otro navegador pudo dar su vídeo por quitado y el servidor borrarlo a los dos días):
   // antes de ponerla, su registro; si ya se borró, se dice; si está quitado, vuelve; si no se ve (sin permiso, otra sesión), se pone
   const VIEJA = 9 * 60000, COMPRUEBA = new Set();
+  // su registro (D-600, D-605): 'borrado' si el servidor ya lo borró; 'ok' si sigue (uno «quitado» vuelve); null si no se pudo ver
+  async function vigente(ruta) {
+    const S = sb(); if (!S || !proy() || !S.usuario()) return null;
+    const filas = await S.leer('videos?select=ruta,quitado,borrado&ruta=eq.' + encodeURIComponent(ruta));
+    if (!Array.isArray(filas)) return null;
+    const f = filas.find(x => x && x.ruta === ruta);
+    if (f && f.borrado) return 'borrado';
+    if (f && f.quitado) await S.actualizar('videos?ruta=eq.' + encodeURIComponent(ruta) + '&borrado=is.null', { quitado: null });
+    return 'ok';
+  }
   async function comprobarVieja(p) {
     const ruta = p.ref.ruta; if (COMPRUEBA.has(ruta)) return; COMPRUEBA.add(ruta);
     try {
-      const S = sb(); if (!S || !proy() || !S.usuario()) return;
-      const filas = await S.leer('videos?select=ruta,quitado,borrado&ruta=eq.' + encodeURIComponent(ruta));
-      if (!Array.isArray(filas)) return;
-      const f = filas.find(x => x && x.ruta === ruta);
-      if (f && f.borrado) { pendQuitar([ruta]); limpiarHechas(); toast(`El vídeo de «${p.nombre}» ya no está en el servidor: súbelo otra vez.`, { key: 'video-viejo' }); return; }
-      if (f && f.quitado) await S.actualizar('videos?ruta=eq.' + encodeURIComponent(ruta) + '&borrado=is.null', { quitado: null });
+      const v = await vigente(ruta); if (!v) return;
+      if (v === 'borrado') { pendQuitar([ruta]); limpiarHechas(); toast(`El vídeo de «${p.nombre}» ya no está en el servidor: súbelo otra vez.`, { key: 'video-viejo' }); return; }
       pendEscribir(pendLeer().map(x => x.ref.ruta === ruta ? { ...x, visto: Date.now() } : x));
       aplicar();
     } catch (e) { /* otra vez en la siguiente vuelta */ }
@@ -474,7 +497,9 @@
   const escena = (s, B) => (s ? boton(s.id, V.de(s, B), s.name) : '');
   // un reel sin portada con vídeo: su caja oscura con el ▶
   const caja = s => (V.de(s) ? `<div class="vd-caja">${escena(s)}</div>` : '');
+  const OIR = new Set();   // quien dibuja la fila en otra cara (el iPhone, D-605): oye cada cambio de una subida
   function pintarFila(id) {
+    OIR.forEach(f => { try { f(id); } catch (e) { /* su cara */ } });
     const r0 = raiz(), el = r0 && r0.querySelector(`.detail .vd-fila[data-vd-slot="${cssq(id)}"]`); if (!el) return;
     const ab = V.abierto(id); if (!ab) return;
     const html = fila(ab.s); if (!html) { el.remove(); return; }
@@ -591,6 +616,20 @@
   }, MOVIL ? 60000 : 5000);
   setInterval(() => repasarLuego(0), 10 * 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { aplicar(); repasarLuego(8000); } });
+  // de vuelta de segundo plano (el iPhone para la subida al irse, D-605): lo que esperaba sigue ya, y una petición que salió antes de
+  // irse (iOS la congela y no siempre la corta) se deja y se pregunta por dónde iba
+  let oculto = 0;
+  function deVuelta() {
+    const desde = oculto; oculto = 0; if (!desde) return;
+    SUBIDAS.forEach(u => {
+      if (!activa(u)) return;
+      if (u.req && u.desde && u.desde <= desde && Date.now() - desde > (T.vuelta != null ? T.vuelta : 3000)) { try { u.req.abort('vuelta'); } catch (e) { /* */ } }
+      despertar(u);
+    });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!oculto) oculto = Date.now(); } else deVuelta(); });
+  window.addEventListener('pagehide', () => { if (!oculto) oculto = Date.now(); });
+  window.addEventListener('pageshow', () => deVuelta());
   function alAbrir() { aplicar(); repasarLuego(20000); }
 
   // ---------- al recargar se pierde (8.2): se dice al volver ----------
@@ -625,10 +664,13 @@
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
 
   M.video = {
-    version: VERSION, preparar, subir: (id, file) => subir(id, file), cancelar, quitar, firmar, repasar, aplicar,
+    version: VERSION, preparar, subir: (id, file, o) => subir(id, file, o), cancelar, quitar, firmar, repasar, aplicar,
     fila, escena, boton, caja, pintar, cerrado, soltar, alAbrir,
-    estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido } : null; },
+    estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido, nombre: u.nombre, key: u.key, ref: u.ref || null } : null; },
     pendientes: () => pendLeer(),
+    // el iPhone (D-605): su cara oye los cambios (oir), sigue lo que pidió (reintentar, igual: «Subir igualmente») y dice lo mismo (datos, mb)
+    oir: f => { OIR.add(f); return () => OIR.delete(f); }, reintentar, igual: id => { const u = SUBIDAS.get(id); if (u && u.estado === 'hevc') { arrancar(u); return true; } return false; },
+    vigente, datos, mb: mbTxt, ACEPTA,
     _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila

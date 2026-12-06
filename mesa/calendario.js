@@ -960,6 +960,8 @@
 /* the two folded (D-148): its tab as always, «Calendario» alone, pressed whole */
 #mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .kvt:not([data-t="cal"]){display:none}
 #mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .kvt[data-t="cal"]{padding:0;background:none;color:var(--ink);font-size:17px;font-weight:800;letter-spacing:-.025em;cursor:pointer}
+#mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .cfold.kvf{padding:3px 0 3px 6px}
+#mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .kv-tabs{margin:0 10px 0 -3px}
 /* the right column fills the screen as the portal's (D-293): «Tus pagos» on top, 1/3, and «Cómo fue» 2/3, each one scrolls inside; one alone fills it */
 #mesa .vc-lado{flex:0 0 360px;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,2fr);gap:12px;overflow:hidden}
 #mesa .vc-parte{min-height:0;overflow-y:auto;background:var(--panel);border-radius:var(--r-lg);padding:18px 20px 20px;color:var(--ink)}

@@ -41420,7 +41420,7 @@
             await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 6000, '«Subiendo»');
             ok(giFila() === f0, 'de «Preparando» a «Subiendo» rehízo la fila');
             ok(!giFila().hasAttribute('aria-disabled') && !giFila().disabled, 'subiendo: ' + giFila().outerHTML.slice(0, 240));
-            await hasta(() => (M.video.estado('r4') || {}).parada === 'trozo' && /Esperando a la red · \d+ %/.test(mvTxt(giFila())), 5000, '«Esperando a la red» en la fila: ' + mvTxt(giFila() || W.document.body));
+            await hasta(() => (M.video.estado('r4') || {}).parada === 'trozo' && /Esperando a la red\s+\d+ % · \S+ de \S+ MB/.test(mvTxt(giFila())), 5000, '«Esperando a la red» en la fila: ' + mvTxt(giFila() || W.document.body));
             ok(giFila() === f0, 'parada, rehízo la fila');
             clicCara('#movil .campo.mv-vd'); const h2 = await hojaCara('[data-vh="reintentar"]', '«Reintentar» en la hoja');
             ok(/esperando a la red/.test(h2.textContent) && h2.querySelector('[data-vh="cancelar"]'), 'la hoja parada: ' + h2.textContent);
@@ -41467,6 +41467,25 @@
         } finally { await C.fin(); }
       });
     } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+  prueba('HB14', 'Esc con el vídeo abierto vuelve a la portada aunque el foco no esté en él (D-616, prueba de ratón real): tras un clic en «Quitar portada» apagado (el foco, en ninguna parte) o con el foco en la columna de la foto, Esc cierra el vídeo y la ventana sigue; con el foco en un campo de la otra columna, Esc cierra la ventana como siempre', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb14.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      const esc = el => el.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      for (const donde of ['nada', 'columna']) {
+        M._in.openDetail('r1', 0); await hasta(() => q('.detail .stage .vd-play'), 3000, 'el ▶');
+        q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+        if (donde === 'nada') { W.document.activeElement.blur(); esc(W.document.body); }
+        else { const z = q('.detail .pleft .zoomr'); ok(z && z.disabled, 'el zoom no está apagado'); const f = z.closest('.ptools'); f.setAttribute('tabindex', '-1'); f.focus(); igual(W.document.activeElement, f, 'el foco en la columna'); esc(f); f.removeAttribute('tabindex'); }
+        await hasta(() => q('.detail .stage .vd-play'), 3000, 'Esc no volvió a la portada (' + donde + ')');
+        ok(q('.detail') && !q('.detail').hidden, 'Esc cerró la ventana (' + donde + ')');
+      }
+      q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+      const campo = q('.detail textarea'); campo.focus(); esc(campo);
+      await hasta(() => !q('.detail') || q('.detail').hidden, 3000, 'Esc en un campo de la otra columna no cerró la ventana');
+    });
   });
   // ---- /mesa-80 · lote 2 ----
 

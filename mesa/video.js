@@ -634,8 +634,13 @@
   function pedirSubir(id, f) { subir(id, f).catch(e => { toast('No se pudo subir el vídeo: ' + mal(e)); const u = SUBIDAS.get(id); if (u && u.estado === 'prepara') { SUBIDAS.delete(id); pintarFila(id); } }); }
 
   // ---------- gestos ----------
-  // Esc con el foco en el vídeo: vuelve a la portada (la × lo dice), no cierra la ventana
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && viendo && e.target && e.target.closest && e.target.closest('.vd-ver')) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); } }, true);
+  // Esc con el vídeo abierto: vuelve a la portada (la × lo dice), no cierra la ventana. Con el foco en el vídeo, en la columna de la foto
+  // (un clic en un botón apagado deja el foco en ninguna parte) o en ninguna parte (D-616); en un campo de la otra columna, como siempre
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !viendo || !e.target) return;
+    const t = e.target, pl = viendo.nodo && viendo.nodo.isConnected && viendo.nodo.closest('.pleft');
+    if ((t.closest && t.closest('.vd-ver')) || t === document.body || t === document.documentElement || (pl && pl.contains(t))) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); }
+  }, true);
   // recargar o cerrar con una subida a medias: el navegador pregunta antes (la subida se corta, D-600); no en una ventana que mira o
   // en pausa, cuyas recargas las lanza la Mesa («Usar aquí», la nube), como el editor (D-099)
   window.addEventListener('beforeunload', e => { if (!X.locked && [...SUBIDAS.values()].some(u => ['prepara', 'hevc', 'sube', 'espera', 'apunta'].includes(u.estado))) { e.preventDefault(); e.returnValue = ''; } });

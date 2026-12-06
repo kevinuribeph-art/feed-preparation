@@ -1899,8 +1899,8 @@
   function vdEnSitio(b, u, ya) {
     const e = u && u.estado; if (!b || (e !== 'sube' && e !== 'espera') || b.dataset.vdCara.replace(/-q$/, '') !== e) return false;
     const pc = vdPc(u), t = b.querySelector('.v'), i = b.querySelector('.mv-vd-barra i');
-    if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? (u.parada ? 'Esperando a la red' : 'Subiendo') : 'Sin conexión') + ` · ${pc} %`;   // D-619
-    const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = vdSube(u);
+    if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = e === 'sube' && u.parada ? 'Esperando a la red' : (e === 'sube' ? 'Subiendo' : 'Sin conexión') + ` · ${pc} %`;   // parada: el % pasa abajo (D-619)
+    const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = u.parada ? `${pc} % · ${vdSube(u)}` : vdSube(u);
     if (i && ya) { i.style.transition = 'none'; i.style.width = pc + '%'; void i.offsetWidth; i.style.transition = ''; }   // a row just drawn: no growing from the % of its html (D-605)
     else if (i) i.style.width = pc + '%';
     return true;
@@ -1915,7 +1915,7 @@
     if (e !== 'sube' && e !== 'espera') VD_FOTO.delete(p.id); else if (!f || f.e !== e) VD_FOTO.set(p.id, f = { e, pc: vdPc(u), sube: vdSube(u) });
     const pc = f && (e === 'sube' || e === 'espera') ? f.pc : 0;
     let val, gira = false, dis = false;
-    if (e === 'sube') val = dos(`${u.parada ? 'Esperando a la red' : 'Subiendo'} · ${pc} %`, f.sube);
+    if (e === 'sube') val = u.parada ? dos('Esperando a la red', `${pc} % · ${f.sube}`) : dos(`Subiendo · ${pc} %`, f.sube);   // parada (D-619): el % abajo, para que no se parta a 375
     else if (e === 'espera') val = dos(`Sin conexión · ${pc} %`, 'Sigue al volver');
     else if (e === 'hevc') val = dos('En HEVC', 'Falta tu respuesta');
     else if (e === 'fallo') val = `<span class="v dos"><span class="mv-vd-mal">No se pudo subir</span><span class="por">${esc(u.error || '')}</span></span>`;

@@ -40717,6 +40717,21 @@
           ok(r && r.ok, 'quitar: ' + json(r)); igual(SF.F.upd.length, n0, 'quitarlo miró el registro');
           r = await MV.aplicar({ key, slot: 'r4', campo: 'videoPoner', valor: rb, visto: null, at: Date.now() });
           ok(r && r.ok, 'uno reciente miró su registro: ' + json(r));
+          // sin poder verlo (sin red): no se pone a ciegas, espera (un error pasajero, «no se pudo…»)
+          const rn = giRef(4, { ruta: `${CLIENTE}/r4/vgi2n.mp4` }), leer0 = SF.api.leer;
+          SF.api.leer = async () => { throw new TypeError('Failed to fetch'); };
+          r = await MV.aplicar({ key, slot: 'r4', campo: 'videoPoner', valor: rn, visto: M._in.video.fila(rb), at: viejo });
+          SF.api.leer = leer0;
+          ok(r && /^no se pudo/.test(r.error || ''), 'sin poder ver su registro, se puso: ' + json(r));
+          igual((await giVideo(key, 'r4')).ruta, rb.ruta, 'sin poder ver su registro, cambió el vídeo');
+          // una que sus reglas rechazan (una Publicada) no mira ni revive su registro
+          const rp = giRef(4, { ruta: `${CLIENTE}/r4/vgi2p.mp4` });
+          SF.F.reg.push({ ruta: rp.ruta, borrado: null, quitado: new W.Date().toISOString() });
+          const e = await MV.operar({ key, slot: 'r4', campo: 'estado', valor: { v: 'publicado' } }); ok(e && e.ok, 'no se publicó: ' + json(e));
+          const n1 = SF.F.upd.length;
+          r = await MV.aplicar({ key, slot: 'r4', campo: 'videoPoner', valor: rp, visto: M._in.video.fila(rb), at: viejo });
+          ok(r && /Ya está publicada/.test(r.error || ''), 'una Publicada: ' + json(r));
+          igual(SF.F.upd.length, n1, 'una rechazada revivió su registro');
         } finally { MV.turno(false); }
       });
     });
@@ -40751,6 +40766,7 @@
             const arriba = C.sv.reg.get('boards|' + key);
             ok(arriba && (arriba.valor.slots.find(s => s.id === 'r4').video || {}).ruta === v.ruta, 'no subió a la nube');
             // quitarlo, con «Deshacer»
+            await hasta(() => giFila() && giFila().dataset.vdCara === 'video' && !giFila().disabled, 6000, 'la fila con su vídeo (no «guardando»)');
             clicCara('#movil .campo.mv-vd'); const h2 = await hojaCara('[data-vh="quitar"]', 'la hoja con el vídeo');
             ok(/Cambiar vídeo/.test(h2.textContent) && /1:18/.test(h2.textContent), 'la hoja con el vídeo: ' + h2.textContent);
             clicCara('#movil .hoja [data-vh="quitar"]');
@@ -40806,7 +40822,7 @@
             clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja con vídeo'); clicCara('#movil .hoja [data-vh="subir"]');
             giElegir(new W.File([mp4Hecho().bytes], 'gi4f.mp4', { type: 'video/mp4' }));
             await hasta(() => /No se pudo subir el vídeo de/.test(avisoCara()), 6000, 'el aviso del fallo');
-            await hasta(() => giFila() && giFila().dataset.vdCara === 'fallo', 3000, 'la fila del fallo');
+            await hasta(() => giFila() && giFila().dataset.vdCara === 'fallo', 3000, 'la fila del fallo: ' + ((giFila() || {}).dataset || {}).vdCara + ' · ' + json(M.video.estado('r4')));
             ok(/No se pudo subir/.test(mvTxt(giFila())), 'la fila: ' + mvTxt(giFila()));
             clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="reintentar"]', '«Reintentar»');
             clicCara('#movil .hoja [data-vh="cancelar"]'); await hasta(() => giFila() && giFila().dataset.vdCara === 'video', 3000, 'cancelar el fallo');
@@ -40816,25 +40832,45 @@
     } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
   });
 
-  prueba('GI5', 'Una subida que se va a segundo plano sigue al volver (D-605): una petición que salió antes de irse se deja y se pregunta por dónde iba; el archivo llega entero', async () => {
+  prueba('GI5', 'Una subida que se va a segundo plano en el iPhone sigue al volver (D-605): una petición que salió antes de irse se deja y se pregunta por dónde iba; el archivo llega entero y su operación se pide; en el Mac (la red no se congela) no se corta', async () => {
+    const vis = () => { let estado = 'visible'; Object.defineProperty(W.document, 'visibilityState', { configurable: true, get: () => estado }); return v => { estado = v; W.document.dispatchEvent(new W.Event('visibilitychange')); }; };
+    const heads = SF => SF.S.reqs.filter(x => x === 'HEAD').length;
+    // el Mac: irse y volver no corta lo que va
     await tablero([pub(1, 'Reel')]);
-    let estado = 'visible';
-    Object.defineProperty(W.document, 'visibilityState', { configurable: true, get: () => estado });
+    let pon = vis();
     try {
-      await conServidorFalso({ trozo: 1000, lento: 400 }, async SF => {
+      await conServidorFalso({ trozo: 1000, lento: 300 }, async SF => {
         M.video._test.T.vuelta = 100;
-        const file = new W.File([mp4Hecho({ n: 4800 }).bytes], 'gi5.mp4', { type: 'video/mp4' });
-        ok(await M.video.subir('r1', file), 'no empezó');
+        ok(await M.video.subir('r1', new W.File([mp4Hecho({ n: 3000 }).bytes], 'gi5m.mp4', { type: 'video/mp4' })), 'no empezó en el Mac: ' + [...W.document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ') + ' · ' + json({ locked: M.status().locked, est: M.video.estado('r1') }));
         await hasta(() => SF.S.patch >= 1, 3000, 'mandando');
-        estado = 'hidden'; W.document.dispatchEvent(new W.Event('visibilitychange'));
-        await espera(200); const heads0 = SF.S.reqs.filter(x => x === 'HEAD').length;
-        estado = 'visible'; W.document.dispatchEvent(new W.Event('visibilitychange'));
-        await hasta(() => SF.S.reqs.filter(x => x === 'HEAD').length > heads0, 3000, 'al volver no preguntó por dónde iba');
-        await hasta(() => slot('r1').video, 15000, 'no acabó');
-        const esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer());
-        ok(SF.subido().length === esperado.length && SF.subido().every((x, i) => x === esperado[i]), 'lo subido no es el archivo');
+        pon('hidden'); await espera(200); pon('visible');
+        await hasta(() => slot('r1').video, 15000, 'no acabó en el Mac');
+        igual(heads(SF), 0, 'en el Mac, volver cortó una petición');
       });
     } finally { delete W.document.visibilityState; }
+    // el iPhone
+    const key = await tableroMovil();
+    await enMovilPagina(async () => {
+      await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+      pon = vis();
+      try {
+        await conServidorFalso({ trozo: 1000, lento: 400 }, async SF => {
+          M.video._test.T.vuelta = 100;
+          await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');   // su página: el tablero abierto en el núcleo
+          let puesto = null;
+          const file = new W.File([mp4Hecho({ n: 4800 }).bytes], 'gi5.mp4', { type: 'video/mp4' });
+          ok(await M.video.subir('r4', file, { key, visto: null, poner: async ref => { puesto = ref; } }), 'no empezó');
+          await hasta(() => SF.S.patch >= 1, 3000, 'mandando');
+          pon('hidden'); await espera(200); const h0 = heads(SF);
+          pon('visible');
+          await hasta(() => heads(SF) > h0, 3000, 'al volver no preguntó por dónde iba');
+          await hasta(() => puesto, 15000, 'no acabó');
+          const esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer());
+          ok(SF.subido().length === esperado.length && SF.subido().every((x, i) => x === esperado[i]), 'lo subido no es el archivo');
+          igual(puesto.ruta, SF.F.ins[0][1][0].ruta, 'su operación no lleva su vídeo');
+        });
+      } finally { delete W.document.visibilityState; }
+    });
   });
 
   prueba('GI6', 'El vídeo que no llega a la Mesa espera en su propia cola (D-605): sin red al acabar la subida, su operación queda en «sin subir» en mesa-movil-ops9, que una Mesa 5.00 no lee, con lo visto y su vídeo; no se pone sola', async () => {
@@ -40862,6 +40898,103 @@
         } finally { W.dispatchEvent(new W.Event('online')); await C.fin(); }
       });
     } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+  prueba('GI7', 'Lo que vio la revisión en la cara (D-605): la hoja que sigue a la subida es la misma hasta «Terminando» (solo cambia su texto) y entonces ya no se cancela; cancelar en ese momento no pone el vídeo; releer no rehace la página por el porcentaje; «Cerrar» devuelve el foco a la fila; en HEVC la pregunta nombra el reel y espera a que no se escriba; tras un fallo, «Descartar» y el aviso en minúscula; con la hoja abierta de una ya publicada no se sube', async () => {
+    const key = await tableroMovil();
+    await poner('r4', [await foto('gi7.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        await conServidorFalso({ trozo: 600, lento: 250, cae: [9] }, async SF => {
+          const ins0 = SF.api.insertar; let suelta = null; SF.api.insertar = (t, f) => new Promise(r => { suelta = () => r(ins0(t, f)); });
+          await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+          clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+          giElegir(new W.File([mp4Hecho({ n: 6000 }).bytes], 'gi7.mp4', { type: 'video/mp4' }));
+          await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 4000, '«Subiendo»');
+          await espera(800);   // la hoja de antes, fuera, y su repintado
+          // releer no rehace la página (el porcentaje no está en su html), aunque haya avanzado
+          const main0 = W.document.querySelector('#movil main'), f0 = giFila(), t0 = mvTxt(f0);
+          await hasta(() => mvTxt(giFila()) !== t0, 3000, 'el porcentaje no avanza');
+          M.movil.pintar(); await espera(250);
+          ok(W.document.querySelector('#movil main') === main0 && giFila() === f0, 'releer rehizo la página durante la subida');
+          // «Cerrar» devuelve el foco a la fila
+          f0.focus(); clicCara('#movil .campo.mv-vd'); const h = await hojaCara('[data-vh="cancelar"]', 'la hoja subiendo');
+          clicCara('#movil .hoja [data-vh="cerrar"]'); await espera(450);
+          ok(W.document.activeElement && W.document.activeElement.matches('.campo.mv-vd'), '«Cerrar» no devolvió el foco a la fila: ' + (W.document.activeElement || {}).className + ' · ' + ((giFila() || {}).dataset || {}).vdCara);
+          // la misma hoja hasta «Terminando» (también tras «Sin conexión»); entonces «Cancelar la subida», apagado
+          clicCara('#movil .campo.mv-vd'); const h1 = await hojaCara('[data-vh="cancelar"]', 'la hoja otra vez');
+          await hasta(() => M.video.estado('r4') && M.video.estado('r4').estado === 'apunta', 15000, '«Terminando»');
+          await espera(80);
+          ok(W.document.querySelector('#movil .hoja.on') === h1 && h1.isConnected, 'la hoja se rehízo entre «Subiendo» y «Terminando»');
+          ok(/terminando la subida/.test(h1.querySelector('[data-vh-ex]').textContent) && h1.querySelector('[data-vh="cancelar"]').disabled, 'en «Terminando» se puede cancelar: ' + h1.textContent);
+          ok(SF.S.patch >= 4, 'no se cortó la red a mitad');
+          // cancelar en ese momento (por código: la hoja ya no deja): no se pone
+          M.video.cancelar('r4'); suelta(); await espera(600);
+          igual([await giVideo(key, 'r4'), giCola('mesa-movil-ops9').length], [null, 0], 'cancelada en «Terminando», se puso');
+          ok(!/guardado/i.test(avisoCara()), 'cancelada en «Terminando», dijo «guardado»: ' + avisoCara());
+          if (W.document.querySelector('#movil .hoja.on')) { W.document.querySelector('#movil .hoja.on').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(400); }
+        });
+        // HEVC: nombra el reel y no sale con un campo en uso
+        await conServidorFalso({}, async () => {
+          await hasta(() => giFila() && giFila().dataset.vdCara === 'nada', 4000, 'la fila sin vídeo');
+          clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]'); await espera(450);
+          const i = W.document.createElement('input'); W.document.querySelector('#movil main').appendChild(i); i.focus();
+          giElegir(new W.File([mp4Hecho({ fcc: 'hvc1' }).bytes], 'gi7h.mp4', { type: 'video/mp4' }));
+          await hasta(() => M.video.estado('r4') && M.video.estado('r4').estado === 'hevc', 4000, '«En HEVC»');
+          await espera(700);
+          ok(!W.document.querySelector('#movil .hoja.on'), 'la pregunta salió con un campo en uso');
+          i.blur(); i.remove();
+          const h = await hojaCara('[data-vh="igual"]', 'la pregunta al soltar el campo');
+          ok(/Reel 1\.4 · puede no verse/.test(h.textContent), 'la pregunta no nombra el reel: ' + h.textContent);
+          clicCara('#movil .hoja [data-vh="cancelar"]'); await espera(450);
+        });
+        // tras un fallo, «Descartar» y el aviso en minúscula
+        await conServidorFalso({ crear404: true }, async () => {
+          clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]'); await espera(450);
+          giElegir(new W.File([mp4Hecho().bytes], 'gi7f.mp4', { type: 'video/mp4' }));
+          await hasta(() => /No se pudo subir el vídeo de/.test(avisoCara()), 6000, 'el aviso del fallo');
+          ok(/: el servidor no tiene dónde/.test(avisoCara()), 'el aviso, en mayúscula tras los dos puntos: ' + avisoCara());
+          await hasta(() => giFila() && giFila().dataset.vdCara === 'fallo', 3000, 'la fila del fallo');
+          giFila().focus(); clicCara('#movil .campo.mv-vd'); const h = await hojaCara('[data-vh="reintentar"]', '«Reintentar»');
+          ok(/Descartar/.test(h.textContent) && !/Cancelar/.test(h.textContent), 'tras un fallo: ' + h.textContent);
+          clicCara('#movil .hoja [data-vh="cancelar"]');
+          await hasta(() => giFila() && giFila().dataset.vdCara === 'nada', 3000, '«Descartar»');
+          await espera(500);
+          ok(W.document.activeElement && W.document.activeElement.matches('.campo.mv-vd'), '«Descartar» no devolvió el foco a la fila (rehecha)');
+        });
+        // la hoja abierta de una que ya está publicada: no sube
+        clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja');
+        M.movil._L.vista.posts.find(p => p.id === 'r4').publicada = true;
+        clicCara('#movil .hoja [data-vh="subir"]'); await espera(450);
+        ok(/Ya está publicada: no se cambia su vídeo/.test(avisoCara()), 'subió en una publicada: ' + avisoCara());
+        giElegir(new W.File([mp4Hecho().bytes], 'gi7p.mp4', { type: 'video/mp4' })); await espera(300);
+        ok(!M.video.estado('r4'), 'el selector siguió abierto para una publicada');
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+
+  prueba('GI8', 'El vídeo que el Mac sube sin poder ponerlo no pisa uno más nuevo (D-605): su referencia pendiente lleva lo que vio al empezar; si el reel cambió de vídeo mientras tanto (desde el iPhone), se queda ese y se dice; si no, se pone; una pendiente de la 5.00 (sin lo visto), como antes', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    const key = M.status().key, F = r => M._in.video.fila(r), T = () => M.video._test;
+    const ra = giRef(1, { ruta: `${CLIENTE}/r1/vgi8a.mp4` }), rb = giRef(1, { ruta: `${CLIENTE}/r1/vgi8b.mp4` }), rc = giRef(1, { ruta: `${CLIENTE}/r1/vgi8c.mp4` });
+    ok(M._in.video.poner('r1', ra), 'poner'); await M.flush();
+    await conServidorFalso({ trozo: 1000, lento: 150 }, async () => {
+      // de verdad: sube con «a»; mientras, el reel pasa a «b» (lo que haría la operación del iPhone)
+      ok(await M.video.subir('r1', new W.File([mp4Hecho({ n: 3000 }).bytes], 'gi8.mp4', { type: 'video/mp4' })), 'no empezó');
+      await espera(200);
+      ok(M._in.video.poner('r1', rb), 'el iPhone no pudo poner el suyo');
+      await hasta(() => !M.video.estado('r1') || M.video.estado('r1').estado !== 'sube', 15000, 'no acabó');
+      await espera(300);
+      igual(slot('r1').video.ruta, rb.ruta, 'el del Mac pisó al del iPhone');
+      ok([...W.document.querySelectorAll('.toast')].some(t => /cambió en otro sitio mientras se subía/.test(t.textContent)), 'no lo dijo');
+      igual(T().pendLeer().length, 0, 'quedó en la lista pendiente');
+      // sin cambios: se pone
+      T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: rc, at: Date.now(), antes: F(rb) }]); T().aplicar();
+      igual(slot('r1').video.ruta, rc.ruta, 'sin cambios, no se puso');
+      // una de la 5.00 (sin «antes»): se pone, como antes
+      T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: ra, at: Date.now() }]); T().aplicar();
+      igual(slot('r1').video.ruta, ra.ruta, 'una pendiente sin lo visto no se puso');
+    });
   });
   // ---- /mesa-70 · lote 9 ----
 

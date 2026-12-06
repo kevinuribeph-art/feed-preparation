@@ -3057,11 +3057,11 @@
   // a reel's video from the iPhone (D-605), one operation (videoPoner, its own queue mesa-movil-ops9) with the rules of the Mac's row
   // (D-599, D-600): only a reel and a reference well made, never a Publicada (nor one whose moment came, D-120), only while its month
   // is kept (taking it away, always). Its value, the reference as the server's column takes it (or null)
-  function videoMovilMal(s, ref) {
+  function videoMovilMal(s, ref, B) {
     if (ref && !videoRef(ref)) return 'Ese vídeo no vale.';
     if (estadoDe(s) === 'publicado' || publicaSola(s, ahora())) return VIDEO_PUB;
     if (ref && !isReel(s.type)) return `«${s.name || 'Esta publicación'}» ya no es un reel: su vídeo no se pone.`;
-    if (ref && !videoVale(videoMes(s, S))) return 'Ese reel es de un mes que ya no guarda vídeos (se borran a los dos meses).';
+    if (ref && !videoVale(videoMes(s, B || S))) return 'Ese reel es de un mes que ya no guarda vídeos (se borran a los dos meses).';
     return '';
   }
   // the server's record of the videos is kept in step (quitado, its month: video.js) only by the window with the turn and its
@@ -10994,8 +10994,14 @@ ${TK_FUENTES}
       return r ? { ok: true, id: r.id, avisos: [] } : { error: locked ? 'sin turno' : String(o.txt || '').trim() ? 'no se pudo crear' : 'una tarea necesita un texto' };
     }
     // a video waiting long in «sin subir» (D-605): its record first, as the Mac's pending one (D-600): «quitado» comes back; deleted, said
+    // only one its rules would let in (a rejected one doesn't revive its record); not seen (no network), it waits in «sin subir»
     if (op && op.campo === 'videoPoner' && videoRef(op.valor) && Date.now() - (op.at || 0) > VIDEO_VIEJA && M.video && M.video.vigente) {
-      if ((await M.video.vigente(op.valor.ruta).catch(() => null)) === 'borrado') return { error: 'El vídeo ya no está en el servidor: súbelo otra vez.' };
+      const B0 = await idbGet('boards', op.key).catch(() => null), s0 = B0 && (B0.slots || []).find(x => x.id === op.slot);
+      if (s0 && !videoMovilMal(s0, op.valor, B0)) {
+        const vg = await M.video.vigente(op.valor.ruta).catch(() => null);
+        if (vg === 'borrado') return { error: 'El vídeo ya no está en el servidor: súbelo otra vez.' };
+        if (!vg) return { error: 'no se pudo ver su vídeo en el servidor' };
+      }
     }
     const v0 = await mirarMovil(op && op.key); if (!v0 || v0.error) return v0 && v0.error ? v0 : { error: 'no existe' };   // always from what is stored now
     const s = S.slots.find(x => x.id === op.slot); if (!s) return { error: 'no existe' };

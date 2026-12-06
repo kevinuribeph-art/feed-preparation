@@ -184,7 +184,7 @@
   async function pedir(u, url, op) {
     const ctl = new AbortController(); u.req = ctl;
     const t = setTimeout(() => ctl.abort(), ESPERA_RED);
-    u.desde = Date.now();
+    u.desde = Date.now(); u.metodo = op && op.method;
     try { return await red(url, { ...op, signal: ctl.signal }); }
     catch (e) { if (ctl.signal.reason === 'vuelta') throw new Corte('de vuelta', { vuelta: true }); throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
     finally { clearTimeout(t); if (u.req === ctl) u.req = null; }
@@ -242,7 +242,7 @@
         pintarFila(u.slot);
       } catch (e) {
         if (u.estado !== 'sube' && u.estado !== 'espera') return;   // cancelada
-        if (e && e.name === 'NotReadableError') { fallo(u, 'no se pudo leer el archivo: ¿se desconectó el disco?'); return; }
+        if (e && e.name === 'NotReadableError') { fallo(u, MOVIL ? 'no se pudo leer el archivo: vuelve a elegirlo' : 'no se pudo leer el archivo: ¿se desconectó el disco?'); return; }
         if (e && e.existe && u.empezada) { u.enviado = u.peso; break; }   // rehecha tras una que ya acabó (su última respuesta no llegó): el archivo está entero
         if (e && e.vuelta) { u.dudoso = !!u.donde; continue; }   // de vuelta de segundo plano (el iPhone, D-605): por dónde iba y sigue, sin esperar
         if (e && e.sesion && ++sesion < 2) { u.dudoso = !!u.donde; continue; }
@@ -276,9 +276,10 @@
         await esperar(u, Math.min(30000, 1000 * 2 ** (n + 1)));
       }
     }
+    if (u.estado !== 'apunta') return;   // cancelada mientras se apuntaba: no se pone (su registro sin referencia lo quita repasar)
     const ref = V.fila({ ruta: u.ruta, peso: u.peso, tipo: u.tipo, ...u.meta });
     if (MOVIL) return ponerMovil(u, ref);
-    pendPoner({ key: u.key, slot: u.slot, nombre: u.nombre, mes: u.mes, ref, at: Date.now() });
+    pendPoner({ key: u.key, slot: u.slot, nombre: u.nombre, mes: u.mes, ref, at: Date.now(), antes: u.visto || null });   // lo que vio al empezar (D-605)
     ssQuitar(u.slot);
     u.estado = 'pendiente'; u.fase = null; u.file = null; u.blob = null;
     pintarFila(u.slot);
@@ -312,7 +313,7 @@
     if (!file || !tipoDe(file)) { toast('Solo MP4 o MOV.'); return false; }
     if (!file.size) { toast('Ese archivo está vacío.'); return false; }
     const S = sb(); if (!S || !proy() || !S.usuario()) { toast('Para subir un vídeo, entra en la Mesa con tu cuenta.'); return false; }
-    const u = { slot: id, key: r.key, cliente: r.client, pub: s.id, mes, nombre: s.name || 'el reel', file, estado: 'prepara', enviado: 0, peso: file.size, ...(MOVIL ? { poner: o.poner, visto: o.visto === undefined ? V.fila(s.video) : o.visto } : {}) };
+    const u = { slot: id, key: r.key, cliente: r.client, pub: s.id, mes, nombre: s.name || 'el reel', file, estado: 'prepara', enviado: 0, peso: file.size, visto: o.visto === undefined ? V.fila(s.video) : o.visto, ...(MOVIL ? { poner: o.poner } : {}) };
     SUBIDAS.set(id, u); pintarFila(id);
     let p;
     try { p = await preparar(file); }
@@ -408,6 +409,8 @@
       if (u && u.ruta === p.ref.ruta) SUBIDAS.delete(p.slot);
       if (!r) { toast(`«${p.nombre}» ya no está en el mes: su vídeo no se pone (lo borra el servidor).`); continue; }
       if (!X.isReel(r.s.type)) { toast(`«${p.nombre}» ya no es un reel: su vídeo no se pone (lo borra el servidor).`); continue; }
+      const ya = JSON.stringify(V.fila(r.s.video));   // otro vídeo puesto mientras esperaba (el iPhone, D-605): se queda ese, como un choque que gana la Mesa
+      if ('antes' in p && ya !== JSON.stringify(p.antes || null) && ya !== JSON.stringify(V.fila(p.ref))) { toast(`El vídeo de «${p.nombre}» cambió en otro sitio mientras se subía este: se queda el de allí (este lo borra el servidor).`, { key: 'video-otro' }); pintarFila(p.slot); continue; }
       if (V.poner(p.slot, p.ref)) n++;
       pintarFila(p.slot);
     }
@@ -623,7 +626,7 @@
     const desde = oculto; oculto = 0; if (!desde) return;
     SUBIDAS.forEach(u => {
       if (!activa(u)) return;
-      if (u.req && u.desde && u.desde <= desde && Date.now() - desde > (T.vuelta != null ? T.vuelta : 3000)) { try { u.req.abort('vuelta'); } catch (e) { /* */ } }
+      if (MOVIL && u.req && u.metodo !== 'POST' && u.desde && u.desde <= desde && Date.now() - desde > (T.vuelta != null ? T.vuelta : 3000)) { try { u.req.abort('vuelta'); } catch (e) { /* */ } }
       despertar(u);
     });
   }
@@ -642,7 +645,8 @@
     setTimeout(() => {
       if (oir) canal.removeEventListener('message', oir);
       const cortadas = cortadas0.filter(x => !siguen.has(x.slot)); if (!cortadas.length) return;
-      toast(cortadas.length === 1 ? `Se cortó la subida del vídeo de «${cortadas[0].nombre}» al recargar: vuelve a subirlo.` : `Se cortaron ${cortadas.length} subidas de vídeo al recargar: vuelve a subirlos.`, { ms: 12000, key: 'video-cortada' });
+      const al = MOVIL ? '' : ' al recargar';   // en el iPhone, lo normal es que iOS cerrara la página en segundo plano
+      toast(cortadas.length === 1 ? `Se cortó la subida del vídeo de «${cortadas[0].nombre}»${al}: vuelve a subirlo.` : `Se cortaron ${cortadas.length} subidas de vídeo${al}: vuelve a subirlos.`, { ms: 12000, key: 'video-cortada' });
     }, 1500);
   }
 

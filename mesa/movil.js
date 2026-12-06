@@ -1892,13 +1892,28 @@
   const vdSube = u => `${M.video.mb(u.enviado)} de ${M.video.mb(u.peso)} MB`;
   // la cara de una subida: su estado, o «guarda» (subida, su operación guardándose), «video» o «nada»
   const vdCara = (d, quieta) => (d.u && d.u.estado !== 'pone' ? d.u.estado : d.op || d.u ? 'guarda' : d.ver ? 'video' : 'nada') + (quieta ? '-q' : '');
+  // lo que dice la fila mientras sube sale en el html tal como estaba al cambiar de cara: así una relectura no rehace la página entera
+  // por un porcentaje (se perdía el foco de VoiceOver); lo de ahora lo pone vdEnSitio, al oírlo y tras cada dibujo
+  const VD_FOTO = new Map();
+  function vdEnSitio(b, u) {
+    const e = u && u.estado; if (!b || (e !== 'sube' && e !== 'espera') || b.dataset.vdCara.replace(/-q$/, '') !== e) return false;
+    const pc = vdPc(u), t = b.querySelector('.v'), i = b.querySelector('.mv-vd-barra i');
+    if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? 'Subiendo' : 'Sin conexión') + ` · ${pc} %`;
+    const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = vdSube(u);
+    if (i) i.style.width = pc + '%';
+    return true;
+  }
+  function vdAlDia() { const b = raiz.querySelector('.campo.mv-vd[data-a="video"]'), p = pAhora(); if (b && p && M.video) vdEnSitio(b, M.video.estado(p.id)); }
   function vdFila(v, p, off) {
     if (!M.video || !M.video.subir || !p.tipo.reel) return '';
     const d = vdDe(v.key, p.id, p), quieta = !!(p.publicada || p.tocaria);
     if (!d.u && !d.op && !d.ver && (!p.videoVale || quieta)) return '';   // ni un mes que ya no guarda vídeos ni una Publicada sin él (D-600)
-    const cara = vdCara(d, quieta), e = cara.replace(/-q$/, ''), u = d.u, pc = vdPc(u), dos = (a, b) => `<span class="v dos">${esc(a)}<span class="por">${esc(b)}</span></span>`;
+    const cara = vdCara(d, quieta), e = cara.replace(/-q$/, ''), u = d.u, dos = (a, b) => `<span class="v dos">${esc(a)}<span class="por">${esc(b)}</span></span>`;
+    let f = VD_FOTO.get(p.id);
+    if (e !== 'sube' && e !== 'espera') VD_FOTO.delete(p.id); else if (!f || f.e !== e) VD_FOTO.set(p.id, f = { e, pc: vdPc(u), sube: vdSube(u) });
+    const pc = f && (e === 'sube' || e === 'espera') ? f.pc : 0;
     let val, gira = false, dis = false;
-    if (e === 'sube') val = dos(`Subiendo · ${pc} %`, vdSube(u));
+    if (e === 'sube') val = dos(`Subiendo · ${pc} %`, f.sube);
     else if (e === 'espera') val = dos(`Sin conexión · ${pc} %`, 'Sigue al volver');
     else if (e === 'hevc') val = dos('En HEVC', 'Falta tu respuesta');
     else if (e === 'fallo') val = `<span class="v dos"><span class="mv-vd-mal">No se pudo subir</span><span class="por">${esc(u.error || '')}</span></span>`;
@@ -1907,21 +1922,25 @@
     else if (e === 'video') { val = quieta ? `<span class="v num dos">${esc(M.video.datos(d.ver) || 'Vídeo')}<span class="por">Ya está publicada: no se cambia su vídeo.</span></span>` : `<span class="v num">${esc(M.video.datos(d.ver) || 'Vídeo')}</span>`; dis = quieta || off; }
     else { val = '<span class="v mv-vd-sin">Sin vídeo</span>'; dis = off; }
     const bar = e === 'sube' || e === 'espera' ? `<span class="mv-vd-barra" aria-hidden="true"><i style="width:${pc}%"></i></span>` : '';
-    return `<button type="button" class="campo mv-vd" data-a="video" data-vd-cara="${cara}"${dis || gira ? ' disabled' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? GIRA : `<span class="chev">${ic('der')}</span>`}${bar}</button>`;
+    const aro = e === 'guarda' ? GIRA : GIRA.replace('aria-label="Guardando"', `aria-label="${e === 'prepara' ? 'Preparando' : 'Terminando'}"`);
+    return `<button type="button" class="campo mv-vd" data-a="video" data-vd-cara="${cara}"${dis || gira ? ' disabled' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? aro : `<span class="chev">${ic('der')}</span>`}${bar}</button>`;
   }
   // su hoja: lo que se puede hacer en cada momento (sin vídeo, con él, subiendo, en HEVC, si falló); la misma hoja sigue a la subida
   function vdHojaHTML(key, slot) {
     const v = L.vista, p = v && v.key === key ? v.posts.find(x => x.id === slot) : null, d = vdDe(key, slot, p), u = d.u, off = sinRed();
     const nombre = (p && p.nombre) || (u && u.nombre) || '', e = vdCara(d, false), pc = vdPc(u);
+    if (p && (p.publicada || p.tocaria) && (e === 'video' || e === 'nada')) return null;   // ya publicada (o le toca): su vídeo no cambia
     const b = (k, t, cl = 'sua', x = '') => `<button type="button" class="btn ${cl}" data-vh="${k}"${x}>${t}</button>`, apag = off ? ' disabled' : '';
     const cuerpo = (t, ex, bots) => ({ e, html: `<div class="asa" aria-hidden="true"></div><h2>${t}</h2><p class="ex" data-vh-ex>${esc(ex)}</p><div class="pie"><div class="botones">${bots}</div></div>` });
-    if (e === 'sube' || e === 'espera' || e === 'prepara' || e === 'apunta') return cuerpo('Subiendo el vídeo', e === 'sube' ? `${nombre} · ${pc} % · ${vdSube(u)}` : e === 'espera' ? `${nombre} · sin conexión: sigue al volver · ${pc} %` : e === 'prepara' ? `${nombre} · preparando el vídeo…` : `${nombre} · terminando la subida…`, b('cancelar', 'Cancelar la subida') + b('cerrar', 'Cerrar', 'pri'));
-    if (e === 'hevc') return cuerpo('En HEVC', 'Puede no verse en Chrome o Firefox de Windows y Android.', b('cancelar', 'Cancelar') + b('igual', 'Subir igualmente', 'pri'));
-    if (e === 'fallo') return cuerpo('No se pudo subir el vídeo', `${nombre} · ${u.error || 'error'}`, b('cancelar', 'Cancelar') + b('reintentar', 'Reintentar', 'pri'));
+    if (VD_SUBE.test(e)) return cuerpo('Subiendo el vídeo', vdExSube(e, nombre, u, pc), b('cancelar', 'Cancelar la subida', 'sua', e === 'apunta' ? ' disabled' : '') + b('cerrar', 'Cerrar'));   // «Terminando»: subido, ya no se cancela
+    if (e === 'hevc') return cuerpo('En HEVC', `${nombre ? nombre + ' · p' : 'P'}uede no verse en Chrome o Firefox de Windows y Android.`, b('cancelar', 'Cancelar') + b('igual', 'Subir igualmente', 'pri'));
+    if (e === 'fallo') return cuerpo('No se pudo subir el vídeo', `${nombre} · ${u.error || 'error'}`, b('cancelar', 'Descartar') + b('reintentar', 'Reintentar', 'pri'));
     if (e === 'video') return cuerpo('Vídeo', `${nombre} · ${M.video.datos(d.ver) || 'vídeo'}`, b('quitar', 'Quitar vídeo', 'sua', apag) + b('subir', 'Cambiar vídeo', 'pri', apag));
     if (e === 'nada') return cuerpo('Vídeo', `${nombre} · MP4 o MOV, hasta 500 MB`, b('subir', 'Subir vídeo', 'pri ancho', apag));
     return null;   // guardándose: nada que hacer aquí
   }
+  const VD_SUBE = /^(sube|espera|prepara|apunta)$/;   // las caras de «Subiendo el vídeo»: la misma hoja, solo cambia su texto
+  const vdExSube = (e, nombre, u, pc) => (e === 'sube' ? `${nombre} · ${pc} % · ${vdSube(u)}` : e === 'espera' ? `${nombre} · sin conexión: sigue al volver · ${pc} %` : e === 'prepara' ? `${nombre} · preparando el vídeo…` : `${nombre} · terminando la subida…`);
   function vdHoja(key, slot, o = {}) {
     const c = vdHojaHTML(key, slot); if (!c) return null;
     const h = hoja(c.html.replace('<div class="asa" aria-hidden="true"></div>', ''), { etiqueta: c.e === 'hevc' ? 'En HEVC' : 'Vídeo', ...(c.e === 'hevc' ? { pregunta: true } : {}), ...o });
@@ -1929,13 +1948,15 @@
     h.addEventListener('click', ev => {
       if (!h.isConnected || !h.classList.contains('on')) return;
       const t = ev.target.closest('[data-vh]'); if (!t || t.disabled || t === h) return;
-      const k = t.dataset.vh;
-      if (k === 'subir') { vdElegir(key, slot); return cerrarHojas(true); }   // el selector, en el mismo toque (iOS)
-      cerrarHojas(true);
-      if (k === 'quitar') return vdQuitar(key, slot);
-      if (k === 'cancelar') { M.video.cancelar(slot); return pintarSiQuieto(); }
-      if (k === 'reintentar') return M.video.reintentar(slot);
-      if (k === 'igual') return M.video.igual(slot);
+      const k = t.dataset.vh, p0 = L.vista && L.vista.key === key ? L.vista.posts.find(x => x.id === slot) : null;
+      if ((k === 'subir' || k === 'quitar') && p0 && (p0.publicada || p0.tocaria)) { cerrarHojas(); return aviso('Ya está publicada: no se cambia su vídeo.', { error: true, ms: 6000 }); }
+      if (k === 'subir') { vdElegir(key, slot); return cerrarHojas(); }   // el selector, en el mismo toque (iOS)
+      h._cerrando = true;   // lo que hace se oye ya (video.js): esta hoja no se rehace, se va; la fila se repinta al irse (cerrarHojas)
+      if (k === 'cancelar') M.video.cancelar(slot);
+      else if (k === 'reintentar') M.video.reintentar(slot);
+      else if (k === 'igual') M.video.igual(slot);
+      cerrarHojas();
+      if (k === 'quitar') vdQuitar(key, slot);
     });
     return h;
   }
@@ -1963,7 +1984,7 @@
     if (!a.v) return pintarSiQuieto();
     const antes = a.v, p = L.vista && L.vista.key === key ? L.vista.posts.find(x => x.id === slot) : null, nombre = (p && p.nombre) || '';
     if (await guardar({ key, slot, campo: 'videoPoner', valor: null, visto: antes, nombre }, { estricto: true }))
-      aviso('Vídeo quitado: lo borra el servidor en dos días.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ key, slot, campo: 'videoPoner', valor: antes, visto: null, nombre }) });
+      aviso('Vídeo quitado.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ key, slot, campo: 'videoPoner', valor: antes, visto: null, nombre }) });
   }
   // lo que oye de video.js: su fila y su hoja al día (el porcentaje en su sitio; otra cara, la página o la hoja de nuevo); «En HEVC»
   // pregunta al momento, aunque se esté en otra pantalla (cuando no hay otra hoja abierta); un fallo se dice
@@ -1972,23 +1993,25 @@
     const u = M.video.estado(slot), e = u && u.estado !== 'cancelada' ? u.estado : '', antes = VD_VISTO.get(slot) || '';
     if (e) VD_VISTO.set(slot, e); else VD_VISTO.delete(slot);
     const p = pAhora(), b = p && p.id === slot ? raiz.querySelector('.campo.mv-vd[data-a="video"]') : null;
-    if (b) {
-      if ((e === 'sube' || e === 'espera') && b.dataset.vdCara === e) {
-        const pc = vdPc(u), t = b.querySelector('.v'), i = b.querySelector('.mv-vd-barra i');
-        if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? 'Subiendo' : 'Sin conexión') + ` · ${pc} %`;
-        const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = vdSube(u);
-        if (i) i.style.width = pc + '%';
-      } else if (e !== antes) pintarSiQuieto();
-    }
+    if (b && !vdEnSitio(b, u) && (e !== antes || b.dataset.vdCara.replace(/-q$/, '') !== (e === 'pone' ? 'guarda' : e || b.dataset.vdCara.replace(/-q$/, '')))) pintarSiQuieto();   // otra cara (también una que se quedó atrás con una hoja yéndose)
     const h = capas.querySelector(`.hoja.on[data-vh="${CSS.escape(slot)}"]`);
-    if (h) {
+    if (h && !h._cerrando) {
       const c = vdHojaHTML(h.dataset.vhKey, slot);
-      if (!c) cerrarHojas(true);
-      else if (c.e !== h.dataset.vhCara) { rehacerHoja(h, c.html); h.dataset.vhCara = c.e; }
-      else { const ex = h.querySelector('[data-vh-ex]'), t0 = new DOMParser().parseFromString(c.html, 'text/html').querySelector('[data-vh-ex]'); if (ex && t0 && ex.textContent !== t0.textContent) ex.textContent = t0.textContent; }
+      if (!c) cerrarHojas();
+      else if (c.e !== h.dataset.vhCara && !(VD_SUBE.test(c.e) && VD_SUBE.test(h.dataset.vhCara))) {   // otra hoja: su título recibe el foco (como Estado)
+        rehacerHoja(h, c.html); h.dataset.vhCara = c.e;
+        const t = h.querySelector('h2'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+      } else {   // la misma: solo su texto (y «Cancelar la subida», que en «Terminando» ya no se puede)
+        h.dataset.vhCara = c.e;
+        const ex = h.querySelector('[data-vh-ex]'), d0 = new DOMParser().parseFromString(c.html, 'text/html'), t0 = d0.querySelector('[data-vh-ex]'), k0 = d0.querySelector('[data-vh="cancelar"]'), k = h.querySelector('[data-vh="cancelar"]');
+        if (ex && t0 && ex.textContent !== t0.textContent) ex.textContent = t0.textContent;
+        if (k && k0 && k.disabled !== k0.disabled) k.disabled = k0.disabled;
+      }
     }
-    if (e === 'hevc' && antes !== 'hevc' && !h) sinHoja().then(() => { const u2 = M.video.estado(slot); if (u2 && u2.estado === 'hevc' && !capas.querySelector(`.hoja.on[data-vh="${CSS.escape(slot)}"]`)) vdHoja(u2.key, slot); });
-    if (e === 'fallo' && antes !== 'fallo') aviso(`No se pudo subir el vídeo de «${u.nombre}»: ${String(u.error || 'error').replace(/\.$/, '')}.`, { error: true, ms: 9000 });
+    // «En HEVC» pregunta sola, pero nunca encima de otra hoja ni con un campo en uso (no se roba el foco ni se baja el teclado)
+    const libre = async () => { for (let i = 0; i < 2400; i++) { await sinHoja(); const a = D.activeElement; if (!(a && raiz.contains(a) && esCampo(a))) return; await new Promise(r => setTimeout(r, 250)); } };
+    if (e === 'hevc' && antes !== 'hevc' && !h) libre().then(() => { const u2 = M.video.estado(slot); if (u2 && u2.estado === 'hevc' && !capas.querySelector(`.hoja.on[data-vh="${CSS.escape(slot)}"]`)) vdHoja(u2.key, slot); });
+    if (e === 'fallo' && antes !== 'fallo') { const m = String(u.error || 'error').replace(/\.$/, ''); aviso(`No se pudo subir el vídeo de «${u.nombre}»: ${m.charAt(0).toLowerCase() + m.slice(1)}.`, { error: true, ms: 9000 }); }
   });
 
   // ---------- captions (para leer; elegir y retocar, lote 4) ----------
@@ -2285,6 +2308,7 @@
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
     const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
+    const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
     [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
@@ -2293,6 +2317,8 @@
     ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     if (M.video && M.video.pintar) M.video.pintar(raiz);   // the video being watched stays where it was, playing (D-601)
+    vdAlDia();   // a reel's upload: its row with what it is now (its html keeps what it was when its face changed, D-605)
+    if (fv) { const n = raiz.querySelector('.campo.mv-vd'); if (n && !n.disabled) n.focus({ preventScroll: true }); }
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
   }
   // el carrusel: deslizar con el dedo (desplazamiento nativo con imán, la inercia del iPhone), el contador y los puntos al día
@@ -2393,7 +2419,7 @@
     const antes = [...capas.querySelectorAll('.hoja:not([data-permanente])')];
     antes.forEach(apagarCampos);
     if (!ya) setTimeout(() => antes.forEach(devolverFoco), 0);
-    capas.querySelectorAll('.hoja:not([data-permanente]),.velo:not([data-permanente])').forEach(x => { if (x._alCerrar) { const f = x._alCerrar; x._alCerrar = null; try { f(); } catch (e) { /* */ } } if (ya || POCO.matches) x.remove(); else { x.classList.remove('on'); setTimeout(() => x.remove(), 340); } });
+    capas.querySelectorAll('.hoja:not([data-permanente]),.velo:not([data-permanente])').forEach(x => { if (x._alCerrar) { const f = x._alCerrar; x._alCerrar = null; try { f(); } catch (e) { /* */ } } if (ya || POCO.matches) x.remove(); else { x.classList.remove('on'); setTimeout(() => { x.remove(); if (PEND_PINTAR && !capas.querySelector('.hoja')) pintarSiQuieto(); }, 340); } });   // a repaint asked for while it was leaving (D-605: a quick upload) is not lost
     pagina();
     if (PEND_PINTAR) setTimeout(pintarSiQuieto, ya ? 0 : 360);
   }

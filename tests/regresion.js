@@ -36565,7 +36565,7 @@
     return kd;
   }
   // lo que se ve de la Mesa sin el aviso de abajo: un clic frenado no cambia nada más
-  const vaFoto = () => { const c = q('#mesa').cloneNode(true); const t = c.querySelector('.toasts'); if (t) t.textContent = ''; return c.innerHTML; };
+  const vaFoto = () => { const c = q('#mesa').cloneNode(true); const t = c.querySelector('.toasts'); if (t) { t.textContent = ''; t.removeAttribute('style'); } return c.innerHTML; };   // the notices aren't what is seen: neither their text nor where they go (D-616: over a post's buttons)
   function vaArrastre(de, a, o = {}) {
     const r0 = de.getBoundingClientRect(), r1 = a.getBoundingClientRect(), x0 = r0.left + Math.min(r0.width / 2, 20), y0 = r0.top + Math.min(r0.height / 2, 20), x1 = r1.left + r1.width / 2, y1 = r1.top + r1.height / 2;
     const P = (ty, el, x, y, bs) => el.dispatchEvent(new W.PointerEvent(ty, { bubbles: true, cancelable: true, composed: true, view: W, clientX: x, clientY: y, button: 0, buttons: bs, pointerId: 7, pointerType: 'mouse', isPrimary: true }));
@@ -40236,7 +40236,7 @@
     ok((await P(roto)).blob === roto, 'uno cortado no va tal cual');
     igual(['a.mp4|video/mp4', 'a.MOV|', 'a.m4v|', 'a.webm|video/webm', 'a.mp4|image/jpeg', 'a.txt|'].map(x => { const [n, t] = x.split('|'); return M.video._test.tipoDe({ name: n, type: t }); }),
       ['video/mp4', 'video/quicktime', 'video/mp4', null, null, null], 'los tipos que se aceptan');
-    igual([M.video._test.durTxt(78.4), M.video._test.durTxt(3723), M.video._test.mbTxt(296747008), M.video._test.mbTxt(3355443)], ['1:18', '1:02:03', '283', '3,2'], 'lo que se dice');
+    igual([M.video._test.durTxt(78.4), M.video._test.durTxt(3723), M.video._test.mbTxt(296747008), M.video._test.mbTxt(3355443)], ['1:18', '1:02:03', '297', '3,4'], 'lo que se dice');   // base 1 000 000 since D-617
   });
 
   prueba('GH4', 'Subir un vídeo por partes (D-600): «Subir vídeo» en la ventana de un reel; TUS al host del proyecto, un token en cada parte; la red se corta y sigue donde iba (también si la respuesta no llegó); al acabar, su registro y su referencia; la fila dice el vídeo y sale el ▶', async () => {
@@ -40279,7 +40279,7 @@
       ok(!(await M.video.subir('r1', new W.File(['x'], 'a.webm', { type: 'video/webm' }))), 'un webm'); await aviso(/Solo MP4 o MOV/, 'el aviso del tipo');
       ok(!(await M.video.subir('r1', new W.File([], 'a.mp4', { type: 'video/mp4' }))), 'uno vacío'); await aviso(/está vacío/, 'el aviso de vacío');
       const TOPE = M._in.video.TOPE, falso = n => ({ name: 'grande.mp4', type: 'video/mp4', size: n, slice: (a, b) => new W.Blob([new Uint8Array(Math.max(0, Math.min(b == null ? n : b, n, 64) - a))]) });
-      ok(!(await M.video.subir('r1', falso(TOPE + 1))), 'uno de más'); await aviso(/Pesa 501 MB: el tope es 500 MB\./, 'el aviso del tope');
+      ok(!(await M.video.subir('r1', falso(TOPE + 1))), 'uno de más'); await aviso(/Pesa 524 MB: el tope es 500 MB\./, 'el aviso del tope');   // what it weighs in base 1 000 000, the cap with its figure (D-617)
       igual(M.video.estado('r1'), null, 'quedó algo tras el tope');
       ok(await M.video.subir('r1', falso(TOPE)), 'uno de 500 MB justos no empezó');
       await hasta(() => SF.S.patch >= 1, 3000, 'que empiece'); igual(M.video.estado('r1').peso, TOPE, 'su peso');
@@ -40524,11 +40524,14 @@
       M._in.openDetail('r1', 0); const qb = await hasta(() => q('.detail .vd-fila [data-vd="quitar"]'), 3000, '«Quitar vídeo»');
       qb.focus(); qb.click(); await espera(60);
       ok(W.document.activeElement === q('.detail .vd-fila [data-vd="subir"]'), 'tras quitar, el foco no está en «Subir vídeo»: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
-      // no buttons in the row (preparing): the focus on the row, not outside the dialog
+      // preparing has «Cancelar» since D-616: the focus goes to it; no buttons (finishing): the focus on the row, not outside the dialog
       const L = M.video._test.SUBIDAS; q('.detail .vd-fila [data-vd="subir"]').focus();
       L.set('r1', { estado: 'prepara', enviado: 0, peso: 1000, nombre: 'Reel 1.1' });
       M.video._test.pintarFila('r1'); await espera(20);
-      ok(W.document.activeElement === q('.detail .vd-fila'), 'preparando, el foco salió de la fila');
+      ok(W.document.activeElement === q('.detail .vd-fila [data-vd="cancelar"]'), 'preparando, el foco no está en «Cancelar»');
+      L.set('r1', { estado: 'apunta', enviado: 1000, peso: 1000, nombre: 'Reel 1.1' });
+      M.video._test.pintarFila('r1'); await espera(20);
+      ok(W.document.activeElement === q('.detail .vd-fila'), 'terminando, el foco salió de la fila');
       // a reload with an upload half-way asks first; without one, it doesn't
       L.set('r1', { estado: 'sube', enviado: 500, peso: 1000, nombre: 'Reel 1.1' });
       const bu = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(bu); ok(bu.defaultPrevented, 'recargar a mitad de una subida no pregunta');
@@ -40610,8 +40613,10 @@
         // el foco: de «Preparando…» a «Terminando…» (ninguna con botones), en la fila; al fallar, en sus botones
         M._in.openDetail('r1', 0); (await hasta(() => vdFila() && vdFila().querySelector('[data-vd="subir"]'), 3000, '«Subir vídeo»')).focus();
         const u = { slot: 'r1', estado: 'prepara', peso: 1000, enviado: 0, nombre: 'Reel 1' }; T().SUBIDAS.set('r1', u);
-        T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'preparando, el foco salió de la fila');
+        // since D-616 «Preparando…» has «Cancelar»: the focus on it; from there to «Terminando…» (no buttons) and one more redraw, on the row
+        T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila().querySelector('[data-vd="cancelar"]'), 'preparando, el foco no está en «Cancelar»');
         u.estado = 'apunta'; T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'de preparando a terminando, el foco se fue a ' + (D.activeElement && D.activeElement.tagName));
+        T().pintarFila('r1'); await espera(20); ok(D.activeElement === vdFila(), 'de un redibujo sin botones al siguiente, el foco se fue a ' + (D.activeElement && D.activeElement.tagName));
         u.estado = 'fallo'; u.error = 'de prueba'; T().pintarFila('r1'); await espera(20);
         ok(vdFila().contains(D.activeElement) && D.activeElement.tagName === 'BUTTON', 'al fallar, el foco fuera de sus botones');
         // una ventana que mira (sus recargas las lanza la Mesa): no pregunta
@@ -41267,6 +41272,585 @@
     } finally { if (M.personal._p.cerrarCard) M.personal._p.cerrarCard(true); paginaCerrada(); }
   });
   // ---- /mesa-80 · lote 1 ----
+  // ---- mesa-80 · lote 2 ----
+  // 2.1 · la ventana de un reel en el Mac (D-616): los avisos sobre su fila de botones, «Quitar portada» junto al vídeo, la portada
+  // apagada mientras se ve el vídeo y «Cancelar» mientras se prepara
+  const m8bRect = e => e.getBoundingClientRect();
+  const m8bSolapa = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const m8bAvisosFuera = () => qa('.toasts .toast').forEach(t => t.remove());
+  prueba('HB1', 'Los avisos de abajo no tapan los botones de una publicación abierta (D-616): con la ventana de un reel o de una foto, uno o dos avisos van por encima de su fila de botones; sin la ventana, donde siempre', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Foto')]);
+    await poner('r1', [await foto('portada-hb1.jpg', 1080, 1920)]);
+    await poner('r2', [await foto('foto-hb1.jpg', 1080, 1350)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner el vídeo'); await M.flush();
+      try {
+        for (const [id, n] of [['r1', 2], ['r2', 1], ['r1', 1]]) {
+          M._in.closeDetail(); m8bAvisosFuera(); M._in.openDetail(id, 0);
+          await hasta(() => q('.detail .pleft .pacts'), 3000, 'su fila');
+          await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+          for (let k = 0; k < n; k++) M._in.toast(`Aviso de prueba ${k + 1} de la ventana ${id}: un texto largo para que ocupe su sitio de verdad.`, { ms: 20000, key: 'hb1-' + k });
+          await espera(60);
+          const av = qa('.toasts .toast'), filas = qa('.detail .pleft :is(.pacts, .pe-acts)').filter(e => m8bRect(e).height);   // la de un reel, .pe-acts (su .pacts no tiene caja)
+          igual(av.length, n, 'los avisos');
+          ok(filas.length >= 1, 'sin fila de botones');
+          const malos = [];
+          for (const t of av) for (const f of filas) for (const b of [f, ...f.querySelectorAll('button')]) if (m8bSolapa(m8bRect(t), m8bRect(b))) malos.push((b.textContent || b.className).trim().slice(0, 30));
+          ok(!malos.length, `${id} con ${n}: un aviso tapa ${json([...new Set(malos)])}`);
+          ok(Math.max(...av.map(t => m8bRect(t).bottom)) <= Math.min(...filas.map(f => m8bRect(f).top)), `${id}: los avisos no van por encima de su fila`);
+        }
+        M._in.closeDetail(); await espera(30);
+        const box = q('.toasts'), R = m8bRect(M._in.root()), t0 = q('.toasts .toast');
+        ok(t0 && box.style.bottom === '' && Math.abs(R.bottom - m8bRect(box).bottom - 18) < 2, 'sin la ventana, no vuelve a su sitio: ' + json({ b: box.style.bottom, d: R.bottom - m8bRect(box).bottom }));
+      } finally { m8bAvisosFuera(); M._in.closeDetail(); }
+    });
+  });
+
+  prueba('HB2', '«Quitar portada» en un reel, en la misma fila que su vídeo (D-616): un reel dice «Quitar portada» y sus cuatro botones van en una fila cuando caben; una foto y un carrusel siguen con «Quitar»; estrecha, se parte sin salirse', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Foto'), pub(3, 'Carrusel')]);
+    await poner('r1', [await foto('portada-hb2.jpg', 1080, 1920)]);
+    await poner('r2', [await foto('foto-hb2.jpg', 1080, 1350)]);
+    await poner('r3', [await foto('car1-hb2.jpg', 1080, 1350), await foto('car2-hb2.jpg', 1080, 1350)]);
+    const fr = $('mesa'), w0 = fr.style.width;
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner el vídeo'); await M.flush();
+      try {
+        M._in.openDetail('r1', 0);
+        const fila = await hasta(() => q('.detail .pleft .pe-acts'), 3000, 'la fila de un reel');
+        const quitar = fila.querySelector('[data-act="unpick"]');
+        igual(quitar && quitar.textContent.trim(), 'Quitar portada', 'el botón de la portada');
+        const bs = ['[data-act="pickcover"]', '[data-act="unpick"]', '[data-vd="cambiar"]', '[data-vd="quitar"]'].map(s => fila.querySelector(s));
+        ok(bs.every(Boolean), 'faltan botones: ' + json(bs.map(b => !!b)));
+        const tops = bs.map(b => Math.round(m8bRect(b).top));
+        ok(Math.max(...tops) - Math.min(...tops) < 2, 'los cuatro no van en una fila: ' + json(tops));
+        ok(qa('.detail .pleft .vd-fila').length === 1 && fila.contains(q('.detail .pleft .vd-fila')), 'la fila del vídeo, fuera de la de la portada');
+        for (const id of ['r2', 'r3']) {
+          M._in.openDetail(id, 0); await espera(30);
+          const u = await hasta(() => q('.detail [data-act="unpick"]'), 3000, 'su «Quitar»');
+          igual(u.textContent.trim(), 'Quitar', id + ' cambió de texto');
+          ok(!q('.detail .pe-acts'), id + ' con la fila de un reel');
+        }
+        // estrecha (a 720 el marco de la mesa es la ventana): se parte en dos filas, sin salirse de su columna
+        fr.style.width = '720px'; await espera(120);
+        M._in.openDetail('r1', 0); await espera(60);
+        const f2 = q('.detail .pleft .pe-acts'), col = m8bRect(q('.detail .pleft'));
+        ok(f2 && [...f2.querySelectorAll('button')].every(b => { const r = m8bRect(b); return r.left >= col.left - 1 && r.right <= col.right + 1; }), 'a 720 un botón se sale de su columna');
+      } finally { fr.style.width = w0; await espera(80); M._in.closeDetail(); }
+    });
+  });
+
+  prueba('HB3', 'Mientras se ve el vídeo, la portada no se toca (D-616): su zoom, «Cambiar portada» y «Quitar portada» apagados en su sitio (también tras redibujar y con el doble clic del zoom); «Quitar vídeo» sigue; vuelven al cerrarlo (× o Esc); una Publicada sigue apagada', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Reel')]);
+    await poner('r1', [await foto('portada-hb3.jpg', 1080, 1920)]);
+    await poner('r2', [await foto('portada2-hb3.jpg', 1080, 1920)]);
+    const apagado = () => { const z = q('.detail .ptools .zoom'), r = q('.detail .ptools .zoomr'), pc = q('.detail [data-act="pickcover"]'), up = q('.detail [data-act="unpick"]'); return { zoom: !!z && z.getAttribute('aria-disabled') === 'true' && r.disabled, cambiar: !!pc && pc.disabled, quitar: !!up && up.disabled, video: !!q('.detail [data-vd="quitar"]') && !q('.detail [data-vd="quitar"]').disabled && q('.detail [data-vd="quitar"]').getAttribute('aria-disabled') !== 'true' }; };
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); ok(M._in.video.poner('r2', ghRef(2)), 'poner 2'); await M.flush();
+      try {
+        M._in.openDetail('r1', 0);
+        await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+        igual(apagado(), { zoom: false, cambiar: false, quitar: false, video: true }, 'antes de verlo');
+        const zs = M._test.cropSig('r1');
+        const zr = q('.detail .ptools .zoomr'); zr.value = '2'; zr.dispatchEvent(new W.Event('input', { bubbles: true })); zr.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(30);
+        ok(M._test.cropSig('r1') !== zs, 'el zoom no cambió el encuadre (lo de después no mediría nada)');
+        q('.detail .stage .vd-play').click();
+        await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+        igual(apagado(), { zoom: true, cambiar: true, quitar: true, video: true }, 'viéndolo');
+        const z0 = M._test.cropSig('r1');
+        const lab = q('.detail .ptools .zoom'), r = m8bRect(lab);
+        lab.dispatchEvent(new W.MouseEvent('pointerdown', { bubbles: true, clientX: r.left + 4, clientY: r.top + 4 }));
+        lab.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, clientX: r.left + 4, clientY: r.top + 4 }));
+        await espera(30);
+        igual(M._test.cropSig('r1'), z0, 'el doble clic del zoom centró la portada');
+        M._in.refreshDetail(); await espera(40);
+        ok(q('.detail video.vd-v'), 'redibujar quitó el vídeo');
+        igual(apagado(), { zoom: true, cambiar: true, quitar: true, video: true }, 'tras redibujar');
+        q('.detail .vd-cerrar').click();
+        await hasta(() => q('.detail .stage .vd-play'), 3000, '«Volver a la portada»');
+        igual(apagado(), { zoom: false, cambiar: false, quitar: false, video: true }, 'al cerrarlo con la ×');
+        q('.detail .stage .vd-play').click(); const v = await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo otra vez');
+        v.focus(); v.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await hasta(() => q('.detail .stage .vd-play'), 3000, 'Esc');
+        igual(apagado(), { zoom: false, cambiar: false, quitar: false, video: true }, 'al cerrarlo con Esc');
+        // una Publicada: su zoom y sus botones ya iban apagados con su porqué; al cerrar el vídeo, siguen
+        M.setEstado('r2', 'publicado'); M._in.openDetail('r2', 0); await espera(40);
+        const zp = () => { const z = q('.detail .ptools .zoom'); return !!z && z.getAttribute('aria-disabled') === 'true' && q('.detail .ptools .zoomr').disabled; };
+        ok(zp(), 'una Publicada con su zoom encendido');
+        q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo de la Publicada');
+        q('.detail .vd-cerrar').click(); await hasta(() => q('.detail .stage .vd-play'), 3000, 'cerrar');
+        ok(zp(), 'cerrar el vídeo encendió el zoom de una Publicada');
+        const cp = q('.detail [data-act="pickcover"]'); ok(cp && !cp.disabled && cp.getAttribute('aria-disabled') === 'true', '«Cambiar portada» de una Publicada no sigue con su porqué');
+      } finally { M._in.closeDetail(); }
+    });
+  });
+
+  prueba('HB4', '«Preparando» en el Mac se puede cancelar (D-616): mientras prepara, la fila lleva «Cancelar»; cancelar no sube nada y la fila vuelve a lo que tenía', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb4.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async SF => {
+      M._in.openDetail('r1', 0);
+      await hasta(() => q('.detail .vd-fila [data-vd="subir"]'), 3000, '«Subir vídeo»');
+      const pr = M.video.subir('r1', new W.File([mp4Hecho({ n: 4000 }).bytes], 'hb4.mp4', { type: 'video/mp4' }));
+      const c = await hasta(() => q('.detail .vd-fila[data-vd-estado="prepara"] [data-vd="cancelar"]'), 2000, '«Cancelar» mientras prepara');
+      c.click();
+      igual(await pr, false, 'subir siguió');
+      await espera(100);
+      ok(!M.video.estado('r1'), 'la subida sigue: ' + json(M.video.estado('r1')));
+      ok(q('.detail .vd-fila [data-vd="subir"]'), 'la fila no volvió a «Subir vídeo»');
+      igual(SF.S.reqs.length, 0, 'se pidió algo al servidor');
+      M._in.closeDetail();
+    });
+  });
+  prueba('HB5', 'Un solo formato de peso (D-617): base 1 000 000 como el Finder, una cifra decimal por debajo de 10 MB, GB desde 1 000 MB; los topes dicen su cifra de siempre; el vídeo, la descarga, la exportación y el iPhone lo usan; el campo mb de MESA.plan() no cambia', async () => {
+    const P = M._in.pesoTxt;
+    igual([P(0), P(30000), P(300000), P(7300000), P(9960000), P(283400000), P(999600000), P(1400000000), P(1400000000, { solo: true }), P(296747008, { solo: true })],
+      ['0 MB', '0,1 MB', '0,3 MB', '7,3 MB', '10 MB', '283 MB', '1 GB', '1,4 GB', '1400', '297'], 'los pesos');
+    igual(P(M._in.MARGEN_SUBIDA), '20 GB', 'el margen que deja libre una subida (carpetas.js) no dice su cifra de siempre');
+    igual(M.video.subido({ ruta: `${CLIENTE}/r1/v${Date.UTC(2026, 8, 15, 14, 5).toString(36)}ab12cd.mp4` }), 'subido el 15 sep a las 16:05', 'septiembre, como el resto de la Mesa');
+    igual([P(200 * 1048576), P(M._test.limiteArchivo()), P(8000000), P(10 * 1024 * 1024), P(20 * 1024 * 1024 - 256 * 1024)], ['200 MB', '200 MB', '8 MB', '10 MB', '20 MB'], 'los topes con su cifra');
+    igual([M.video.datos({ duracion: 78.4, peso: 296747008 }), M.video._test.mbTxt(3355443)], ['1:18 · 297 MB', '3,4'], 'lo que dice el vídeo');
+    const fuente = async f => (await W.fetch('../mesa/' + f + '?hb5=' + Date.now())).text();
+    const [vsrc, dsrc, msrc, ksrc] = await Promise.all(['video.js', 'descargar.js', 'movil.js', 'mesa.js'].map(fuente));
+    ok(/Pesa \$\{X\.pesoTxt\(p\.peso\)\}: el tope es 500 MB/.test(vsrc) && !/Math\.ceil\(p\.peso/.test(vsrc), 'el aviso del tope del vídeo no dice su peso con pesoTxt');
+    ok(!/1048576/.test(dsrc) && (dsrc.match(/\$\{I\(\)\.pesoTxt\(blob\.size\)\}/g) || []).length === 2, 'descargar no dice el peso con pesoTxt');
+    ok(/X\(\)\.pesoTxt\(u\.enviado, \{ solo: true \}\)\} de \$\{X\(\)\.pesoTxt\(u\.peso\)\}/.test(msrc), 'el iPhone no dice la subida con pesoTxt');
+    ok(/fotos'\)\} \(\$\{pesoTxt\(blob\.size\)\}\)/.test(ksrc) && !/incluso (recomprimida|recortada)`/.test(ksrc.replace(/supera \$\{pesoTxt\(max\)\} incluso (recomprimida|recortada)`/g, '')), 'la exportación o la recompresión no dicen el peso con pesoTxt');
+    // MESA.plan(): its mb field is data of window.MESA, still MiB with one decimal
+    await tablero([pub(1, 'Foto')]); const [f] = await M.addFiles([await foto('hb5.jpg', 1080, 1350)]); M._test.place('r1', f); await M.flush();
+    const fx = (M.plan() || []).find(x => x.slotId === 'r1'), arch = fx && fx.files[0];
+    ok(arch && arch.mb === +((M.files[f].size || 0) / 1048576).toFixed(1), 'el campo mb de MESA.plan() cambió: ' + json(arch));
+  });
+  // the colour of an element, as [r, g, b] in 0–255 (Chrome gives color-mix as «color(srgb …)»)
+  const m8bColor = c => { const m = String(c).match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); if (m) return [1, 2, 3].map(i => +m[i] * 255); const n = String(c).match(/[\d.]+/g).map(Number); return n.slice(0, 3); };
+  const m8bLum = rgb => { const [r, g, b] = rgb.map(v => v / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const m8bContraste = (a, b) => { const [x, y] = [m8bLum(a), m8bLum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  prueba('HB6', 'Tres tareas seguidas con Intro (D-618, resto 16): crear no rehace el campo de la barra (Safari bajaría el teclado): el mismo campo, en su sitio, con el foco, vacío y con sus tipos a la vista; la lista ya enseña cada una', async () => {
+    await gdEnCara(async () => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      const in0 = gdFoco(), padre = in0.parentNode;
+      for (const t of ['HB6 una', 'HB6 dos', 'HB6 tres']) {
+        gdEscribe(t); gdIntro(); await hasta(async () => (await tareaDe(t)).length, 15000, 'la tarea ' + t);
+        await hasta(() => /HB6/.test(mvTxt(W.document.querySelector('#movil main'))) && mvTxt(W.document.querySelector('#movil main')).includes(t), 4000, 'la lista con ' + t);
+        ok(gdIn() === in0 && in0.isConnected && in0.parentNode === padre, 'tras crear «' + t + '», el campo es otro o se movió (Safari baja el teclado)');
+        igual([W.document.activeElement === in0, in0.value], [true, ''], 'tras crear «' + t + '», sin el foco o sin vaciar');
+        ok(gdVe(), 'tras crear «' + t + '», los tipos se plegaron con el campo en uso');
+      }
+      igual((await M._in.idbAll('tareas')).filter(x => /^HB6 /.test(x.txt)).length, 3, 'no están las tres');
+    });
+  });
+  prueba('HB7', 'El segmentado del iPhone en oscuro (D-618, resto 17): la opción elegida se distingue (contraste con su fondo ≥ 1,5 y su texto ≥ 4,5); en claro, como siempre; --panel-2 y --bg-2 no cambian', async () => {
+    await gdEnCara(async () => {
+      await irMovil('#tareas', '#movil .seg button.on');
+      const html = W.document.documentElement, t0 = html.getAttribute('data-theme');
+      const mide = () => { const on = W.document.querySelector('#movil .seg button.on'), seg = on.parentNode, cs = W.getComputedStyle(on);
+        return { on: m8bColor(cs.backgroundColor), seg: m8bColor(W.getComputedStyle(seg).backgroundColor), txt: m8bColor(cs.color), p2: W.getComputedStyle(on).getPropertyValue('--panel-2').trim().toUpperCase(), b2: W.getComputedStyle(on).getPropertyValue('--bg-2').trim().toUpperCase() }; };
+      try {
+        html.setAttribute('data-theme', 'light'); await espera(30); const c = mide();
+        igual([c.on.map(Math.round).join(','), c.p2], ['255,255,255', '#FFFFFF'], 'en claro cambió la opción elegida');
+        html.setAttribute('data-theme', 'dark'); await espera(30); const d = mide();
+        igual([d.p2, d.b2], ['#2F2822', '#29221D'], 'en oscuro cambiaron --panel-2 o --bg-2 (son de toda la Mesa)');
+        const c1 = m8bContraste(d.on, d.seg), c2 = m8bContraste(d.txt, d.on);
+        ok(c1 >= 1.5 && c2 >= 4.5, `en oscuro: la elegida frente a su fondo ${c1.toFixed(2)} (≥ 1,5), su texto ${c2.toFixed(2)} (≥ 4,5)`);
+      } finally { if (t0 == null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', t0); }
+    });
+  });
+  prueba('HB8', '«Hasta» en el iPhone (D-618, restos 19, 20 y 21): en la hoja de una tarea, el interruptor junto a su nombre, el día bajo los de las otras filas y su flecha la última, donde la de «Fecha»; apagado, el interruptor en el mismo sitio; una sesión de varios días dice «Hasta el …» (no «Termina el»); el icono de un aviso de error mide 20 px', async () => {
+    await gdEnCara(async C => {
+      const id = 'tkhb8hasta', ahora = new W.Date().toISOString(), T0 = { id, tipo: 'tarea', txt: 'Hasta HB8', fecha: '2026-11-05', fin: { fecha: '2026-11-07' }, creada: ahora, at: ahora };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(T0, id)); C.sv.escribirMac('tareas', id, T0); await M.movil.releer();
+      await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id}"]`);
+      clicCara(`#movil [data-a="tver"][data-id="${id}"]`); const h = await hojaCara('.mv-hasta', 'la hoja');
+      const R = e => e.getBoundingClientRect(), fila = h.querySelector('.mv-hasta'), sw = fila.querySelector('.mv-sw'), dia = fila.querySelector('.mv-hasta-f'), fl = dia && dia.querySelector('.chev');
+      const fFecha = h.querySelector('[data-ed-abre="fecha"]'), flF = fFecha && fFecha.querySelector('.chev'), vF = fFecha && (fFecha.querySelector('.v') || fFecha);
+      ok(sw && dia && fl && flF, 'falta el interruptor, el día o una flecha');
+      ok(Math.abs(R(fl).right - R(flF).right) <= 1, `la flecha de «Hasta» no está donde la de «Fecha»: ${R(fl).right} / ${R(flF).right}`);
+      ok(R(sw).right <= R(dia).left + 1 && R(sw).left > R(fila.querySelector('.k')).right, 'el interruptor no va entre su nombre y el día');
+      const tF = [...fFecha.querySelectorAll('*')].find(n => /\d/.test(n.textContent) && !n.children.length) || vF;
+      ok(Math.abs(R(dia).left - R(fFecha.querySelector('.v') || tF).left) <= 1, `el día de «Hasta» no empieza donde el de «Fecha»: ${R(dia).left} / ${R(fFecha.querySelector('.v') || tF).left}`);
+      const x0 = R(sw).left; clicCara('#movil .hoja [data-ed-hasta]'); await espera(80);
+      const sw2 = W.document.querySelector('#movil .hoja .mv-hasta .mv-sw'); igual([sw2.getAttribute('aria-checked'), Math.round(R(sw2).left)], ['false', Math.round(x0)], 'apagado, el interruptor se movió');
+      clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(80); const dsc = W.document.querySelector('#movil .hoja [data-desc="si"]'); if (dsc) dsc.click();
+      await hasta(() => !W.document.querySelector('#movil .hoja'), 3000, 'cerrar la hoja');
+      // la sesión de varios días
+      const sid = 'sshb8dosdias', S0 = { id: sid, tipo: 'sesion', txt: 'Sesión HB8', fecha: '2026-11-05', hora: '10:00', fin: { fecha: '2026-11-06', hora: '14:00' }, cliente: M._in.CL[0].id, clientes: [M._in.CL[0].id], creada: ahora, at: ahora, fotos: [], sesion: { clase: 'foto', visible: true, plantilla: 1, apartados: [] } };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(S0, sid)); C.sv.escribirMac('tareas', sid, S0); await M.movil.releer(); await irMovil('#ses/' + sid, '#movil [data-a="sesfecha"]');
+      const por = mvTxt(W.document.querySelector('#movil main .por'));
+      ok(/^Hasta el 6 nov a las 14:00$/.test(por) && !/Termina el/.test(mvTxt(W.document.querySelector('#movil main'))), 'la sesión no dice «Hasta el …»: ' + por);
+      // cada mal(): su icono, 20 × 20
+      const m = W.document.createElement('div'); m.className = 'mal'; m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>HB8</span>'; W.document.querySelector('#movil main').append(m);
+      const r = R(m.querySelector('svg')); m.remove(); igual([Math.round(r.width), Math.round(r.height)], [20, 20], 'el icono de mal() sin su tamaño');
+    });
+  });
+  prueba('HB9', 'Vigila el resto 18 (D-618: no se reproduce, el código no cambia): en Hoy, al cambiar el fin de una tarea, la fila nunca vuelve a enseñar los días de antes, con el servidor lento y con dos cambios seguidos', async () => {
+    const res = [];
+    for (const modo of ['lento', 'dos']) await gdEnCara(async C => {
+      relojEn('2026-11-05T09:00:00+01:00');
+      const id = 'tkhb9fin' + modo, ahora = new W.Date().toISOString(), T0 = { id, tipo: 'tarea', txt: 'Fin HB9', fecha: '2026-11-05', fin: { fecha: '2026-11-08' }, creada: ahora, at: ahora };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(T0, id)); C.sv.escribirMac('tareas', id, T0);
+      await irMovil('#hoy', '#movil [data-a="avt"]'); await M.movil.releer();
+      if (W.document.querySelector('#movil [data-a="avt"]').getAttribute('aria-checked') !== 'true') clicCara('#movil [data-a="avt"]');
+      await hasta(() => W.document.querySelector(`#movil main [data-a="tver"][data-id="${id}"]`), 6000, 'la tarea en Hoy');
+      const vistas = [], mira = () => { const f = W.document.querySelector(`#movil main [data-a="tver"][data-id="${id}"]`); const t = f ? mvTxt(f).replace('Fin HB9 Tarea · ', '') : '(sin fila)'; if (vistas[vistas.length - 1] !== t) vistas.push(t); };
+      const mo = new W.MutationObserver(mira); mo.observe(W.document.querySelector('#movil'), { subtree: true, childList: true, characterData: true, attributes: true });
+      let raf = true; const bucle = () => { if (!raf) return; mira(); W.requestAnimationFrame(bucle); }; bucle();
+      if (modo === 'lento') C.corte.demora = 900;
+      const cambia = async dia => {
+        await hasta(() => W.document.querySelector(`#movil main [data-a="tver"][data-id="${id}"]`), 6000, 'la fila');
+        clicCara(`#movil [data-a="tver"][data-id="${id}"]`); await hojaCara('.mv-hasta', 'la hoja');
+        clicCara('#movil .hoja [data-ed-abre="hasta"]'); await hojaCara('.mv-hasta + .mv-desp .selcal', 'su calendario');
+        clicCara(`#movil .hoja .mv-hasta + .mv-desp [data-dia="${dia}"]`); await espera(60);
+        vistas.push('— GUARDAR ' + dia + ' —'); clicCara('#movil .hoja [data-ed-a="guardar"]');
+        await hasta(() => !W.document.querySelector('#movil .hoja'), 8000, 'cerrar');
+      };
+      try {
+        await cambia('2026-11-06');
+        if (modo === 'dos') await cambia('2026-11-07');
+        await hasta(() => !M.movil._ST.guardando, 15000, 'acabar'); await espera(2500); await M.movil.releer(); await espera(800);
+      } finally { raf = false; mo.disconnect(); C.corte.demora = 0; }
+      const ult = modo === 'dos' ? '7 nov' : '6 nov', k = vistas.findIndex(t => /GUARDAR/.test(t)), tras = vistas.slice(k + 1).filter(t => !/GUARDAR/.test(t));
+      const nueva = tras.findIndex(t => /6 nov|7 nov/.test(t)), vuelve = nueva < 0 || tras.slice(nueva).some(t => /8 nov/.test(t));
+      const vuelve2 = modo === 'dos' && tras.slice(tras.findIndex(t => /7 nov/.test(t))).some(t => /6 nov/.test(t));
+      if (vuelve || vuelve2 || !vistas[vistas.length - 1].includes(ult)) res.push(modo + ': ' + json(vistas));
+    });
+    igual(res, [], 'enseñó los días de antes');
+  });
+  // ---- 2.4 (D-619): el vídeo desde el iPhone ----
+  // una petición que se queda colgada (la red que no contesta): la n-ésima de ese método espera hasta que se corta
+  const m8bColgar = (SF, metodo, n = 1) => {
+    const c = { cortada: false, n: 0 };
+    M.video._test.T.red = (url, op = {}) => (op.method === metodo && ++c.n === n)
+      ? new Promise((_, no) => { if (op.signal) op.signal.addEventListener('abort', () => { c.cortada = true; no(new DOMException('cortado', 'AbortError')); }); })
+      : SF.red(url, op);
+    return c;
+  };
+  // la pantalla encendida, de mentira: lo que se pidió, si se soltó y su «release» (el que manda iOS al esconderse la página)
+  const m8bVela = () => {
+    const WL = { tipos: [], vivas: [], falla: false };
+    WL.request = async tipo => { WL.tipos.push(tipo); if (WL.falla) throw new Error('no la da'); const s = { soltada: false, l: [], release: async () => { s.soltada = true; }, addEventListener: (e, f) => { if (e === 'release') s.l.push(f); } }; WL.vivas.push(s); return s; };
+    WL.ios = () => WL.vivas.filter(s => !s.soltada).forEach(s => { s.soltada = true; s.l.forEach(f => f()); });
+    return WL;
+  };
+
+  prueba('HB10', 'Una subida que no avanza lo dice (D-619, resto 27): un trozo sin respuesta pasa a «Esperando a la red · N %» con «Reintentar», que pregunta por dónde iba y sigue hasta el final; el envío que crea la subida dice lo mismo sin «Reintentar» y nunca se corta; en el Mac la pantalla no se pide encendida', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb10.jpg', 1080, 1920)]);
+    const WL = m8bVela();
+    await conServidorFalso({ trozo: 1000, lento: 200 }, async SF => {   // lento: lo que mira el foco tras «Reintentar» llega antes de acabar (acabar rehace la ventana)
+      const T = M.video._test.T; T.parada = 150; T.wakeLock = WL; m8bColgar(SF, 'PATCH', 2);
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      const file = new W.File([mp4Hecho({ n: 4800 }).bytes], 'hb10.mp4', { type: 'video/mp4' });
+      ok(await M.video.subir('r1', file), 'no empezó');
+      const f = await hasta(() => q('.detail .vd-fila[data-vd-estado="sube-trozo"]'), 4000, '«Esperando a la red» tras un trozo sin respuesta');
+      ok(/^Esperando a la red · \d+ % · \S+ de \S+ MB$/.test(f.querySelector('.vd-dato').textContent) && f.querySelector('.vd-dato.vd-aviso'), 'lo que dice: ' + f.textContent);
+      ok(f.querySelector('[data-vd="reintentar"]') && f.querySelector('[data-vd="cancelar"]'), 'sin «Reintentar» o «Cancelar»: ' + f.textContent);
+      igual(M.video.estado('r1').parada, 'trozo', 'el estado');
+      const heads = SF.S.reqs.filter(m => m === 'HEAD').length;
+      const rb = f.querySelector('[data-vd="reintentar"]'); rb.focus(); rb.click();
+      await hasta(() => !q('.detail [data-vd="reintentar"]'), 4000, '«Reintentar» no se fue');
+      const ae = W.document.activeElement;
+      ok(ae && !(ae.dataset && ae.dataset.vd === 'cancelar') && (!q('.detail .vd-fila') || q('.detail .vd-fila').contains(ae)), 'tras «Reintentar» el foco va a «Cancelar» (otro Intro cancelaría) o se sale de la fila: ' + (ae && ae.outerHTML.slice(0, 120)));
+      await hasta(() => slot('r1').video, 30000, 'no siguió tras «Reintentar»');   // con el servidor lento, unos segundos (más con la máquina cargada)
+      ok(SF.S.reqs.filter(m => m === 'HEAD').length > heads, 'no preguntó por dónde iba');
+      const esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer()), subido = SF.subido();
+      ok(subido.length === esperado.length && subido.every((x, i) => x === esperado[i]), 'lo subido no es el archivo entero');
+      igual(WL.tipos, [], 'el Mac pidió la pantalla encendida');
+    });
+    await conServidorFalso({ trozo: 1000 }, async SF => {   // el envío que crea la subida: nunca se corta (D-605)
+      const T = M.video._test.T; T.parada = 150; const c = m8bColgar(SF, 'POST', 1);
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      ok(await M.video.subir('r1', new W.File([mp4Hecho({ n: 2000 }).bytes], 'hb10b.mp4', { type: 'video/mp4' })), 'no empezó la segunda');
+      const f = await hasta(() => q('.detail .vd-fila[data-vd-estado="sube-crear"]'), 4000, '«Esperando a la red» al crear');
+      ok(/^Esperando a la red · 0 % · \S+ de \S+ MB$/.test(f.querySelector('.vd-dato').textContent) && !f.querySelector('[data-vd="reintentar"]') && f.querySelector('[data-vd="cancelar"]'), 'al crear: ' + f.textContent);
+      M.video.reintentar('r1'); await espera(80);
+      igual([c.cortada, M.video.estado('r1').estado, M.video.estado('r1').parada], [false, 'sube', 'crear'], 'cortó el envío que crea la subida');
+      f.querySelector('[data-vd="cancelar"]').click();
+      await hasta(() => !M.video.estado('r1'), 3000, 'cancelar');
+    });
+    M._in.closeDetail();
+  });
+
+  prueba('HB11', 'La pantalla del iPhone encendida mientras sube un vídeo (D-619, resto 24): se pide al empezar; si iOS la suelta, se pide otra vez al volver a la página; se suelta al acabar; si el iPhone no la da, sube igual, no se dice nada y no se pide en cada avance', async () => {
+    const key = await tableroMovil();
+    await poner('r4', [await foto('hb11.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        const C = await nubeCara(key);
+        try {
+          for (const falla of [false, true]) {
+            const WL = m8bVela(); WL.falla = falla;
+            await conServidorFalso({ trozo: 600, lento: 150 }, async () => {
+              M.video._test.T.wakeLock = WL;
+              await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+              await hasta(() => giFila() && /^(nada|video)$/.test(giFila().dataset.vdCara), 8000, 'la fila quieta');
+              clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+              giElegir(new W.File([mp4Hecho({ n: 9000 }).bytes], `hb11${falla ? 'b' : ''}.mp4`, { type: 'video/mp4' }));
+              await hasta(() => WL.tipos.length, 4000, 'no pidió la pantalla encendida');
+              igual(WL.tipos[0], 'screen', 'pidió otra cosa');
+              if (!falla) {
+                await hasta(() => M.video._test.vela(), 2000, 'no la guardó');
+                WL.ios(); await hasta(() => !M.video._test.vela() || WL.tipos.length > 1, 1000, 'no oyó que iOS la soltó');
+                W.document.dispatchEvent(new W.Event('visibilitychange'));
+                await hasta(() => M.video._test.vela() && WL.tipos.length >= 2, 2000, 'al volver no la pidió otra vez');
+              }
+              await hasta(() => !M.movil._ST.guardando && giFila() && giFila().dataset.vdCara === 'video' && !M.video._test.vela(), 15000, 'acabar');
+              ok(WL.vivas.every(s => s.soltada), 'no la soltó al acabar');
+              if (falla) { igual(WL.tipos.length, 1, 'la pidió en cada avance'); ok(!/pantalla|encendid/i.test(avisoCara()), 'dijo algo: ' + avisoCara()); }
+            });
+          }
+          const WH = m8bVela(); M.video._test.T.wakeLock = WH;   // esperando la respuesta de HEVC no sube nada: la pantalla, como siempre
+          M.video._test.SUBIDAS.set('hb11-hevc', { slot: 'hb11-hevc', key, estado: 'hevc', enviado: 0, peso: 1e8 });
+          try { await M.video._test.velar(true); igual(WH.tipos.length, 0, 'pidió la pantalla encendida esperando la respuesta de HEVC'); }
+          finally { M.video._test.SUBIDAS.delete('hb11-hevc'); await M.video._test.velar(); }
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+
+  prueba('HB12', 'La fila «Vídeo» del iPhone (D-619, restos 22, 25 y 26): preparando no está apagada (aria-busy) y abre su hoja con «Cancelar la subida»; de «Preparando» a «Subiendo» sigue el mismo nodo; parada dice «Esperando a la red» y su hoja da «Reintentar»; guardando, aria-disabled y no abre nada; cuándo se subió un vídeo sale del nombre de su archivo', async () => {
+    await hasta(() => M.video, 8000, 'video.js');
+    const t = Date.UTC(2026, 6, 15, 14, 5), r = x => ({ ruta: `${CLIENTE}/r1/${x}` });
+    igual([r('v' + t.toString(36) + 'ab12cd.mp4'), r('vgi1a.mp4'), r('v' + Date.UTC(2025, 11, 31).toString(36) + 'ab12cd.mp4'), r('v' + (Date.now() + 3 * 86400000).toString(36) + 'ab12cd.mp4'), r('v' + t.toString(36) + 'ab12cd.webm'), null].map(v => M.video.subido(v)),
+      ['subido el 15 jul a las 16:05', '', '', '', '', ''], 'cuándo se subió');
+    const key = await tableroMovil();
+    await poner('r4', [await foto('hb12.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        const C = await nubeCara(key);
+        try {
+          await conServidorFalso({ trozo: 600, lento: 100 }, async SF => {
+            M.video._test.T.parada = 250; m8bColgar(SF, 'PATCH', 3);
+            await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+            clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+            const ab = W.Blob.prototype.arrayBuffer; let abrir; const puerta = new Promise(res => { abrir = res; });
+            W.Blob.prototype.arrayBuffer = async function () { await puerta; return ab.call(this); };   // preparar, en espera
+            let f0;
+            try {
+              giElegir(new W.File([mp4Hecho({ n: 9000 }).bytes], 'hb12.mp4', { type: 'video/mp4' }));
+              f0 = await hasta(() => giFila() && giFila().dataset.vdCara === 'prepara' && giFila(), 4000, '«Preparando»');
+              ok(!f0.disabled && !f0.hasAttribute('aria-disabled') && f0.getAttribute('aria-busy') === 'true', 'preparando: ' + f0.outerHTML.slice(0, 240));
+              ok(f0.querySelector('.mv-gira') && f0.querySelector('.chev') && +W.getComputedStyle(f0.querySelector('.chev')).opacity > 0.5, 'preparando, sin el aro y su flecha (se toca): ' + f0.innerHTML.slice(-260));
+              { const tv = f0.querySelector('.v'); ok(tv.scrollWidth <= tv.clientWidth + 1, 'preparando, su texto se corta con el aro y la flecha: ' + tv.textContent); }
+              clicCara('#movil .campo.mv-vd'); const h = await hojaCara('[data-vh="cancelar"]', 'la hoja preparando');
+              ok(/Subiendo el vídeo/.test(h.textContent) && /preparando el vídeo/.test(h.textContent) && !h.querySelector('[data-vh="cancelar"]').disabled, 'la hoja preparando: ' + h.textContent);
+              clicCara('#movil .hoja [data-vh="cerrar"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'cerrar la hoja');
+            } finally { W.Blob.prototype.arrayBuffer = ab; abrir(); }
+            await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 6000, '«Subiendo»');
+            ok(giFila() === f0, 'de «Preparando» a «Subiendo» rehízo la fila');
+            ok(!giFila().hasAttribute('aria-disabled') && !giFila().disabled, 'subiendo: ' + giFila().outerHTML.slice(0, 240));
+            await hasta(() => (M.video.estado('r4') || {}).parada === 'trozo' && /Esperando a la red\s+\d+ % · \S+ de \S+ MB/.test(mvTxt(giFila())), 5000, '«Esperando a la red» en la fila: ' + mvTxt(giFila() || W.document.body));
+            ok(giFila() === f0, 'parada, rehízo la fila');
+            { const fb = giFila(), v = fb.querySelector('.v'), br = fb.querySelector('.mv-vd-barra'); const sobra = m8bRect(br).top - m8bRect(v).bottom, abajo = m8bRect(fb).bottom - m8bRect(br).bottom; ok(sobra >= 6 && abajo >= 5, 'la barra, apretada contra su texto o el borde: ' + json([sobra, abajo])); }
+            clicCara('#movil .campo.mv-vd'); const h2 = await hojaCara('[data-vh="reintentar"]', '«Reintentar» en la hoja');
+            ok(/esperando a la red/.test(h2.textContent) && h2.querySelector('[data-vh="cancelar"]'), 'la hoja parada: ' + h2.textContent);
+            C.corte.demora = 1200;
+            try {
+              clicCara('#movil .hoja [data-vh="reintentar"]');
+              await hasta(() => giFila() && giFila().dataset.vdCara === 'guarda', 15000, '«Guardando»');
+              await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja de la subida no se cerró');
+              const g = giFila();
+              ok(g.getAttribute('aria-disabled') === 'true' && !g.disabled, 'guardando: ' + g.outerHTML.slice(0, 240));
+              clicCara('#movil .campo.mv-vd'); await espera(150);
+              ok(!W.document.querySelector('#movil .hoja.on'), 'guardando abrió una hoja');
+            } finally { C.corte.demora = 0; }
+            await hasta(async () => (await giVideo(key, 'r4')) && !M.movil._ST.guardando && giFila() && giFila().dataset.vdCara === 'video', 15000, 'acabar');
+          });
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+  prueba('HB13', 'Dos vídeos que chocan (D-619, resto 25): si el Mac le pone otro vídeo al reel mientras el iPhone sube el suyo, la hoja del choque da de cada uno su duración y peso, sus medidas y cuándo se subió (del nombre de su archivo)', async () => {
+    const key = await tableroMovil();
+    await poner('r4', [await foto('hb13.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        const C = await nubeCara(key);
+        try {
+          await conServidorFalso({ trozo: 600, lento: 120 }, async () => {
+            await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+            clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+            giElegir(new W.File([mp4Hecho({ n: 9000 }).bytes], 'hb13.mp4', { type: 'video/mp4' }));
+            await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 6000, '«Subiendo»');
+            const t = Date.UTC(2026, 10, 20, 9, 30), otro = giRef(4, { ruta: `${CLIENTE}/r4/v${t.toString(36)}zz99yy.mp4`, ancho: 720, alto: 1280 });   // el Mac, entretanto
+            const rec = await M._in.idbGet('boards', key); rec.slots.find(s => s.id === 'r4').video = M._in.video.fila(otro); C.sv.escribirMac('boards', key, rec);
+            await hasta(() => W.document.querySelector('#movil .hoja [data-r="mio"]'), 20000, 'la hoja del choque');
+            const h = await hojaCara('[data-r="mio"]', 'la hoja del choque'), tx = h.innerText.replace(/\s+/g, ' ');
+            ok(/Lo tuyo/.test(tx) && /En la Mesa/.test(tx), 'la hoja: ' + tx);
+            ok(/1080 × 1920/.test(tx) && /720 × 1280/.test(tx), 'sin sus medidas: ' + tx);
+            ok(/subido el 20 nov a las 10:30/.test(tx) && (tx.match(/subido el \d{1,2} \S+ a las \d\d:\d\d/g) || []).length === 2, 'sin cuándo se subió cada uno: ' + tx);
+            clicCara('#movil .hoja [data-r="mesa"]');
+            await hasta(() => !M.movil._ST.guardando && !W.document.querySelector('#movil .hoja.on'), 15000, 'acabar');
+            igual(((await giVideo(key, 'r4')) || {}).ruta, otro.ruta, '«Dejar lo de la Mesa» no lo dejó');
+          });
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+  prueba('HB14', 'Esc con el vídeo abierto vuelve a la portada aunque el foco no esté en él (D-616; lo encontró la prueba con ratón real): tras un clic en «Quitar portada» apagado (el foco, en ninguna parte) o con el foco en la columna de la foto, Esc cierra el vídeo y la ventana sigue; con el foco en un campo de la otra columna, Esc cierra la ventana como siempre', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb14.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      const esc = el => el.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      for (const donde of ['nada', 'columna']) {
+        M._in.openDetail('r1', 0); await hasta(() => q('.detail .stage .vd-play'), 3000, 'el ▶');
+        q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+        if (donde === 'nada') { W.document.activeElement.blur(); esc(W.document.body); }
+        else { const z = q('.detail .pleft .zoomr'); ok(z && z.disabled, 'el zoom no está apagado'); const f = z.closest('.ptools'); f.setAttribute('tabindex', '-1'); f.focus(); igual(W.document.activeElement, f, 'el foco en la columna'); esc(f); f.removeAttribute('tabindex'); }
+        await hasta(() => q('.detail .stage .vd-play'), 3000, 'Esc no volvió a la portada (' + donde + ')');
+        ok(q('.detail') && !q('.detail').hidden, 'Esc cerró la ventana (' + donde + ')');
+      }
+      q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+      const campo = q('.detail textarea'); campo.focus(); esc(campo);
+      await hasta(() => !q('.detail') || q('.detail').hidden, 3000, 'Esc en un campo de la otra columna no cerró la ventana');
+    });
+  });
+  // de la revisión estética del lote: lo que tapaban los avisos, el salto de la ventana, los bordes de las dos filas y el iPhone
+  const m8bSube = (id, mas = {}) => { const T = M.video._test; T.SUBIDAS.set(id, Object.assign({ slot: id, key: M._in.S.key, cliente: CLIENTE, pub: id, mes: M._in.S.month, nombre: 'Reel', estado: 'sube', enviado: 63000000, peso: 210000000, req: { abort() {} }, desde: Date.now(), metodo: 'PATCH' }, mas)); T.pintarFila(id); };
+  const m8bSinSube = id => { const T = M.video._test; T.SUBIDAS.delete(id); T.pintarFila(id); };
+  prueba('HB15', 'Los avisos, por encima de todos los controles de la foto y en su columna (D-616): con la ventana de un reel o de una foto, no tapan la fila del zoom («Zoom», su barra, su pista) ni los formatos, van centrados en la columna de la foto y no cruzan a la de los captions', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Foto')]);
+    await poner('r1', [await foto('portada-hb15.jpg', 1080, 1920)]);
+    await poner('r2', [await foto('foto-hb15.jpg', 1080, 1350)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner el vídeo'); await M.flush();
+      try {
+        for (const id of ['r1', 'r2']) {
+          M._in.closeDetail(); m8bAvisosFuera(); M._in.openDetail(id, 0);
+          await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+          for (let k = 0; k < 2; k++) M._in.toast(`Aviso de prueba ${k + 1} de la ventana ${id}: un texto largo, como «Vídeo quitado: lo borra el servidor en dos días».`, { ms: 20000, key: 'hb15-' + k });
+          await espera(60);
+          const av = qa('.toasts .toast'), pl = m8bRect(q('.detail .pleft')), tools = q('.detail .pleft .ptools');
+          ok(tools && m8bRect(tools).height, id + ': sin la fila del zoom');
+          const malos = [];
+          for (const t of av) for (const e of [tools, ...tools.querySelectorAll('label, input, button, span')]) if (m8bRect(e).width && m8bSolapa(m8bRect(t), m8bRect(e))) malos.push((e.textContent || e.className || e.tagName).trim().slice(0, 30));
+          ok(!malos.length, id + ': un aviso tapa la fila del zoom: ' + json([...new Set(malos)]));
+          for (const t of av) {
+            const r = m8bRect(t);
+            ok(Math.abs((r.left + r.right) / 2 - (pl.left + pl.right) / 2) < 2, id + ': el aviso no va centrado en la columna de la foto: ' + json({ av: [r.left, r.right], col: [pl.left, pl.right] }));
+            ok(r.left >= pl.left - 1 && r.right <= pl.right + 1, id + ': el aviso cruza a la otra columna');
+          }
+        }
+        M._in.closeDetail(); await espera(30);
+        const box = q('.toasts');
+        igual([box.style.left, box.style.maxWidth], ['', ''], 'sin la ventana, no vuelve al centro');
+      } finally { m8bAvisosFuera(); M._in.closeDetail(); }
+    });
+  });
+  prueba('HB16', 'La ventana no salta (D-616): al empezar o acabar una subida (la parte del vídeo baja a su línea) la ventana crece hacia abajo y su borde de arriba no se mueve, y un aviso a la vista sigue sin tapar la fila (crece por debajo); otra publicación, cerrar o cambiar el tamaño la centran como siempre', async () => {
+    await tablero([pub(1, 'Reel'), pub(2, 'Foto')]);
+    await poner('r1', [await foto('portada-hb16.jpg', 1080, 1920)]);
+    await poner('r2', [await foto('foto-hb16.jpg', 1080, 1350)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner el vídeo'); await M.flush();
+      const card = () => q('.detail .card.post'), centro = () => { const d = q('.detail'), c = card(); return Math.abs(c.offsetTop - (d.clientHeight - c.offsetHeight) / 2); };
+      try {
+        M._in.openDetail('r1', 0);
+        await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+        await espera(60);
+        const t0 = m8bRect(card()).top, h0 = card().offsetHeight;
+        ok(centro() < 2, 'al abrirla no va centrada');
+        M._in.toast('Aviso de prueba de la subida: un texto largo para que ocupe su sitio.', { ms: 20000, key: 'hb16' });
+        await espera(40);
+        m8bSube('r1'); await espera(120);
+        ok(card().offsetHeight > h0 + 10, 'la subida no partió la fila (la prueba no mide nada): ' + json([h0, card().offsetHeight]));
+        ok(Math.abs(m8bRect(card()).top - t0) < 1.5, 'subiendo, la ventana saltó: ' + json([t0, m8bRect(card()).top]));
+        const filas = qa('.detail .pleft :is(.pacts, .pe-acts)').filter(e => m8bRect(e).height), av = q('.toasts .toast');
+        ok(av && filas.every(f => [f, ...f.querySelectorAll('button')].every(b => !m8bSolapa(m8bRect(av), m8bRect(b)))), 'con la fila más alta, el aviso tapa un botón');
+        M._in.refreshDetail(); await espera(120);
+        ok(Math.abs(m8bRect(card()).top - t0) < 1.5, 'redibujada subiendo, la ventana saltó: ' + json([t0, m8bRect(card()).top]));
+        m8bSinSube('r1'); await espera(120);
+        ok(Math.abs(m8bRect(card()).top - t0) < 1.5, 'al acabar, la ventana saltó: ' + json([t0, m8bRect(card()).top]));
+        M._in.openDetail('r2', 0); await espera(120);
+        ok(centro() < 2, 'otra publicación no va centrada');
+        M._in.openDetail('r1', 0); await espera(60); m8bSube('r1'); await espera(120);
+        M._onResize(); await espera(120);
+        ok(centro() < 2, 'tras cambiar el tamaño no va centrada');
+        m8bSinSube('r1'); await espera(60);
+        M._in.closeDetail(); M._in.openDetail('r1', 0); await espera(120);
+        ok(centro() < 2, 'cerrada y abierta otra vez no va centrada');
+      } finally { try { m8bSinSube('r1'); } catch (e) { /* */ } m8bAvisosFuera(); M._in.closeDetail(); }
+    });
+  });
+  prueba('HB17', 'Las dos filas de un reel acaban en el mismo borde y la pista del zoom se apaga con él (D-616): cuando la parte del vídeo baja a su línea, «Quitar portada» acaba donde acaba la fila del vídeo; viendo el vídeo, «Se ve entera…» va atenuada como el zoom y vuelve al cerrarlo; la subida parada dice cuánto lleva; tras «Subir igualmente» o desde la fila, el foco nunca pasa a «Cancelar»', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb17.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner el vídeo'); await M.flush();
+      try {
+        M._in.openDetail('r1', 0);
+        await hasta(() => { const i = q('.detail .stage img.big'); return i && i.complete && i.naturalWidth; }, 4000, 'la portada');
+        m8bSube('r1', { desde: Date.now() - 30000 }); await espera(80);
+        const up = q('.detail [data-act="unpick"]'), ult = [...q('.detail .vd-fila').querySelectorAll('button')].pop();
+        ok(m8bRect(ult).top > m8bRect(up).bottom, 'la parte del vídeo no bajó a su línea (la prueba no mide nada)');
+        ok(Math.abs(m8bRect(up).right - m8bRect(ult).right) < 1, 'las dos filas no acaban en el mismo borde: ' + json([m8bRect(up).right, m8bRect(ult).right]));
+        ok(/^Esperando a la red · \d+ % · \S+ de \S+ MB$/.test(q('.detail .vd-fila .vd-dato').textContent), 'parada, no dice cuánto lleva: ' + q('.detail .vd-fila .vd-dato').textContent);
+        m8bSinSube('r1'); await espera(40);
+        // tras «Subir igualmente» (HEVC), y luego desde la fila, el foco nunca pasa a «Cancelar» (otro Intro cancelaría la subida)
+        m8bSube('r1', { estado: 'hevc', req: null }); await espera(20);
+        const ig = q('.detail .vd-fila [data-vd="igual"]'); ok(ig, 'sin «Subir igualmente»'); ig.focus();
+        m8bSube('r1', { estado: 'sube', enviado: 10, peso: 1000 }); await espera(20);
+        let ae = W.document.activeElement;
+        ok(ae && ae.dataset.vd !== 'cancelar' && q('.detail .vd-fila').contains(ae), 'tras «Subir igualmente» el foco va a «Cancelar» o sale de la fila: ' + (ae && ae.outerHTML.slice(0, 100)));
+        m8bSube('r1', { estado: 'espera', enviado: 10, peso: 1000 }); await espera(20);
+        ae = W.document.activeElement;
+        ok(ae && ae.dataset.vd !== 'cancelar' && q('.detail .vd-fila').contains(ae), 'desde la fila, el siguiente cambio lleva el foco a «Cancelar»: ' + (ae && ae.outerHTML.slice(0, 100)));
+        m8bSinSube('r1'); await espera(40);
+        const pista = () => q('.detail .ptools .phint'), op = () => +W.getComputedStyle(pista()).opacity;
+        await hasta(() => pista() && pista().textContent.trim(), 2000, 'la pista del zoom');
+        igual(op(), 1, 'la pista, apagada antes de ver el vídeo');
+        q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+        ok(op() < 0.5 && op() === +W.getComputedStyle(q('.detail .ptools .zoom')).opacity, 'viendo el vídeo, la pista no se apaga como el zoom: ' + op());
+        q('.detail .vd-cerrar').click(); await hasta(() => q('.detail .stage .vd-play'), 3000, 'cerrar el vídeo');
+        igual(op(), 1, 'al cerrar el vídeo, la pista sigue apagada');
+      } finally { try { m8bSinSube('r1'); } catch (e) { /* */ } M._in.closeDetail(); }
+    });
+  });
+  prueba('HB18', 'El aviso del iPhone, encima del teclado (D-618): con el teclado abierto (se queda tras crear) el aviso de abajo va sobre él; sin teclado, donde siempre', async () => {
+    await enMovilPagina(async () => {
+      await irMovil('#tareas', '#movil .mv-nb [data-nueva]');
+      const mv = W.document.getElementById('movil'), alto = W.innerHeight;
+      try {
+        mv.style.setProperty('--kb', '300px'); mv.classList.add('teclado');
+        M._in.movil.alAviso('HB18 con el teclado', { ms: 3000 }); await espera(450);
+        const t = W.document.querySelector('#movil .toast.on'); ok(t, 'sin aviso');
+        ok(m8bRect(t).bottom <= alto - 300 - 8, 'el aviso queda detrás del teclado: ' + json([m8bRect(t).bottom, alto - 300]));
+        mv.classList.remove('teclado'); mv.style.removeProperty('--kb'); await espera(60);
+        ok(m8bRect(t).bottom > alto - 300, 'sin teclado no vuelve a su sitio: ' + json([m8bRect(t).bottom, alto]));
+      } finally { mv.classList.remove('teclado'); mv.style.removeProperty('--kb'); }
+    });
+  });
+  prueba('HB19', 'Con el vídeo delante la portada no se cambia ni por la tira ya abierta (D-616): ▶ cierra la tira de «Cambiar portada» y una miniatura no cambia la portada; Esc, si la ventana se rehízo sin el vídeo, hace lo de siempre', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb19.jpg', 1080, 1920)]);
+    await M.addFiles([await foto('otra-hb19.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      const portada = () => json(slot('r1').photos);
+      try {
+        M._in.openDetail('r1', 0); await hasta(() => q('.detail .stage .vd-play'), 3000, 'el ▶');
+        q('.detail [data-act="pickcover"]').click();
+        await hasta(() => q('.detail .cpick .strip .th'), 3000, 'la tira de «Cambiar portada»');
+        const p0 = portada();
+        q('.detail .stage .vd-play').click(); await hasta(() => q('.detail .stage .vd-ver video.vd-v'), 3000, 'el vídeo');
+        ok(!q('.detail .cpick'), 'con el vídeo delante, la tira sigue abierta');
+        const b = W.document.createElement('button'); b.dataset.act = 'setcover'; b.dataset.slot = 'r1'; b.dataset.f = M._in.S.tray.find(f => M.files[f]) || ''; q('.detail .pleft').append(b);
+        b.click(); await espera(200);
+        igual(portada(), p0, 'una miniatura cambió la portada con el vídeo delante');
+        ok(q('.detail .stage .vd-ver video.vd-v'), 'el vídeo se fue');
+        b.remove();
+        // la ventana se rehace sin él (otro diálogo en su sitio): Esc no se lo come
+        q('.detail .vd-ver').remove();
+        const e = new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        W.document.body.dispatchEvent(e); await espera(60);
+        ok(!M.video.viendoEn('r1'), 'sigue apuntado como visto');
+        ok(!q('.detail') || q('.detail').hidden, 'Esc no hizo lo de siempre (cerrar la ventana): se lo comió el vídeo que ya no estaba');
+      } finally { M._in.closeDetail(); }
+    });
+  });
+  // ---- /mesa-80 · lote 2 ----
 
 
   window.pasarBateria = pasar;

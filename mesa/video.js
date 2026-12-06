@@ -7,11 +7,12 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M._in || !M._in.video) return;
-  const VERSION = '1.1';   // 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
+  const VERSION = '1.2';   // 1.2: «Cancelar» mientras prepara (D-616); pesos con pesoTxt (D-617); «Esperando a la red» a los 20 s sin avanzar, con «Reintentar» si es un trozo; la pantalla del iPhone encendida mientras sube; subido(): cuándo se subió, por el nombre de su archivo (D-619). 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
   const X = M._in, V = X.video;
   const T = {};                                  // las pruebas: red (fetch), proyecto, espera, trozo
   const TROZO = 6 * 1024 * 1024, MB = 1048576, MOOV_TOPE = 64 * MB;
   const ESPERA_RED = 180000;                     // un trozo de 6 MB con una subida lenta
+  const PARADA = 20000;                          // sin avanzar tanto, la fila dice «Esperando a la red» (D-619; solo lo que se ve)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const cssq = v => (window.CSS && window.CSS.escape) ? window.CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&');
   const red = (u, o) => (T.red || window.fetch).call(window, u, o);
@@ -22,13 +23,25 @@
   const MOVIL = document.documentElement.hasAttribute('data-movil');
 
   // ---------- lo que se dice ----------
-  const mbTxt = p => { const m = p / MB; return m < 10 ? m.toFixed(1).replace('.', ',').replace(/,0$/, '') : String(Math.round(m)); };
+  const mbTxt = p => X.pesoTxt(p, { solo: true });   // el peso de la Mesa, en base 1 000 000 (D-617)
   function durTxt(d) {
     if (typeof d !== 'number' || !isFinite(d) || d <= 0) return '';
     const t = Math.round(d), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p2 = n => String(n).padStart(2, '0');
     return h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`;
   }
-  const datos = v => [durTxt(v.duracion), v.peso ? mbTxt(v.peso) + ' MB' : ''].filter(Boolean).join(' · ');
+  const datos = v => [durTxt(v.duracion), v.peso ? X.pesoTxt(v.peso) : ''].filter(Boolean).join(' · ');
+  // cuándo se subió (D-619): no es un campo ni se pide al servidor; sale del nombre de su archivo («v», la hora en base 36 y seis letras al
+  // azar, rutaDe). Un nombre de otra forma, o una hora que no puede ser, no dice nada: nunca una fecha inventada
+  const HORA_SUB = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function cuando(v) {
+    const m = /\/v([0-9a-z]{7,10})[0-9a-z]{6}\.(mp4|mov)$/.exec(String((v && v.ruta) || '')); if (!m) return null;
+    const t = parseInt(m[1], 36); return t >= Date.UTC(2026, 0, 1) && t <= Date.now() + 86400000 ? t : null;
+  }
+  function subido(v) {
+    const t = cuando(v); if (t == null) return '';
+    const p = Object.fromEntries(HORA_SUB.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    return `subido el ${p.day} ${String(p.month).replace('.', '').replace(/^sept$/, 'sep')} a las ${p.hour}:${p.minute}`;   // «sep», como el resto de la Mesa
+  }
   const mal = e => { const m = String((e && e.message) || e || 'error').replace(/\s+/g, ' ').trim().slice(0, 160); return m.charAt(0).toUpperCase() + m.slice(1); };
 
   // ---------- preparar el archivo (8.2): su tipo, su índice y sus medidas ----------
@@ -146,6 +159,9 @@
   // iPhone: subido, su operación se está guardando)
   const SUBIDAS = new Map();
   const activa = u => !!u && /^(prepara|hevc|sube|espera|apunta)$/.test(u.estado);
+  // subiendo y sin avanzar (D-619): 'crear', el envío que crea la subida (nunca se corta: lo corta su espera de tres minutos, D-605), o
+  // 'trozo' (se puede volver a pedir); '' si avanza. Solo dice lo que se ve: ni la red ni su espera cambian
+  const parada = u => (u && u.estado === 'sube' && u.req && u.desde && Date.now() - u.desde >= (T.parada != null ? T.parada : PARADA) ? (u.metodo === 'POST' ? 'crear' : 'trozo') : '');
   const SS = 'mesa-video-sube';
   const ssLeer = () => { try { const l = JSON.parse(sessionStorage.getItem(SS) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const ssPoner = l => { try { if (l.length) sessionStorage.setItem(SS, JSON.stringify(l)); else sessionStorage.removeItem(SS); } catch (e) { /* sin almacenamiento */ } };
@@ -184,10 +200,11 @@
   async function pedir(u, url, op) {
     const ctl = new AbortController(); u.req = ctl;
     const t = setTimeout(() => ctl.abort(), ESPERA_RED);
-    u.desde = Date.now(); u.metodo = op && op.method;
+    u.desde = Date.now(); u.metodo = op && op.method;   // antes del temporizador: al saltar, ya cuenta como parada
+    let paro = false; const tp = setTimeout(() => { if (u.req === ctl) { paro = true; pintarFila(u.slot); } }, (T.parada != null ? T.parada : PARADA) + 5);   // «Esperando a la red» (D-619)
     try { return await red(url, { ...op, signal: ctl.signal }); }
     catch (e) { if (ctl.signal.reason === 'vuelta') throw new Corte('de vuelta', { vuelta: true }); throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
-    finally { clearTimeout(t); if (u.req === ctl) u.req = null; }
+    finally { clearTimeout(t); clearTimeout(tp); if (u.req === ctl) u.req = null; if (paro) Promise.resolve().then(() => pintarFila(u.slot)); }
   }
   const textoDe = async r => { try { const t = await r.text(); try { const j = JSON.parse(t); return j.message || j.error || t; } catch (e) { return t; } } catch (e) { return ''; } };
   async function corteDe(r, que) {
@@ -319,7 +336,7 @@
     try { p = await preparar(file); }
     catch (e) { if (u.estado === 'prepara') { SUBIDAS.delete(id); pintarFila(id); toast('No se pudo leer el archivo.'); } return false; }
     if (u.estado !== 'prepara') return false;                      // cancelado mientras se preparaba
-    if (p.peso > V.TOPE) { SUBIDAS.delete(id); pintarFila(id); toast(`Pesa ${Math.ceil(p.peso / MB)} MB: el tope es 500 MB.`); return false; }
+    if (p.peso > V.TOPE) { SUBIDAS.delete(id); pintarFila(id); toast(`Pesa ${X.pesoTxt(p.peso)}: el tope es 500 MB.`); return false; }
     Object.assign(u, { blob: p.blob, peso: p.peso, tipo: p.tipo, movido: p.movido, meta: { duracion: p.duracion, ancho: p.ancho, alto: p.alto } });
     if (p.hevc) { u.estado = 'hevc'; pintarFila(id); return true; }   // «Subir igualmente» (8.0 b)
     return arrancar(u);
@@ -333,7 +350,9 @@
     return true;
   }
   function reintentar(id) {
-    const u = SUBIDAS.get(id); if (!u || u.estado !== 'fallo') return;
+    const u = SUBIDAS.get(id); if (!u) return;
+    if (parada(u) === 'trozo') { try { u.req.abort('vuelta'); } catch (e) { /* */ } return; }   // un trozo parado: el reintento de volver de segundo plano (por dónde iba y sigue, D-619)
+    if (u.estado !== 'fallo') return;
     if (u.fase === 'apunta') { apuntar(u).catch(e => fallo(u, mal(e))); return; }
     if (!u.blob) { SUBIDAS.delete(id); pintarFila(id); return; }
     if (!u.ruta || !u.donde) { arrancar(u); return; }
@@ -476,9 +495,9 @@
       const pc = u.peso ? Math.floor(u.enviado / u.peso * 100) : 0;
       const barra = `<span class="vd-barra" aria-hidden="true"><i style="width:${pc}%"></i></span>`;
       switch (u.estado) {
-        case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>`;
+        case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>${b('cancelar', 'Cancelar')}`;   // como durante la subida (D-616)
         case 'hevc': return `<span class="vd-dato vd-aviso" role="status">En HEVC: puede no verse en Chrome o Firefox de Windows y Android.</span>${b('igual', 'Subir igualmente')}${b('cancelar', 'Cancelar')}`;
-        case 'sube': return `<span class="vd-dato">Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB</span>${b('cancelar', 'Cancelar')}${barra}`;
+        case 'sube': { const pa = parada(u); return `<span class="vd-dato${pa ? ' vd-aviso' : ''}">${pa ? `Esperando a la red · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB` : `Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB`}</span>${pa === 'trozo' ? b('reintentar', 'Reintentar') : ''}${b('cancelar', 'Cancelar')}${barra}`; }   // D-619
         case 'espera': return `<span class="vd-dato vd-aviso">Sin conexión: sigue al volver · ${pc} %</span>${b('cancelar', 'Cancelar')}${barra}`;
         case 'apunta': return `<span class="vd-dato" role="status">Terminando la subida…</span>${barra.replace(/width:\d+%/, 'width:100%')}`;
         case 'fallo': return `<span class="vd-dato vd-mal" role="alert">No se pudo subir el vídeo: ${esc(u.error || 'error')}</span>${b('reintentar', 'Reintentar')}${b('cancelar', 'Cancelar')}`;
@@ -493,7 +512,7 @@
     if (!s || !X.isReel(s.type) || MOVIL) return '';
     const u = SUBIDAS.get(s.id), v = V.de(s);
     if (!u && !v && (!V.vale(V.mes(s)) || X.estadoDe(s) === 'publicado')) return '';   // nada que hacer: ni un mes que ya no guarda vídeos ni una Publicada sin él
-    return `<div class="pacts vd-fila" data-vd-slot="${esc(s.id)}" data-vd-estado="${u ? u.estado : v ? 'video' : 'nada'}">${cuerpo(s, u, v, X.estadoDe(s) === 'publicado')}</div>`;
+    return `<div class="pacts vd-fila" data-vd-slot="${esc(s.id)}" data-vd-estado="${u ? u.estado + (parada(u) ? '-' + parada(u) : '') : v ? 'video' : 'nada'}">${cuerpo(s, u, v, X.estadoDe(s) === 'publicado')}</div>`;
   }
   // el ▶ en el sitio de la portada (8.3): con la referencia ya a la vista (la del Mac, la del iPhone)
   const boton = (id, v, nombre) => !v || !V.ref(v) ? '' : `<button type="button" class="vd-play" data-vd="ver" data-slot="${esc(id)}" data-ruta="${esc(v.ruta)}" data-nombre="${esc(nombre || '')}" aria-label="Ver el vídeo${datos(v) ? ' (' + esc(datos(v)) + ')' : ''}">${PLAY}</button>`;
@@ -501,12 +520,30 @@
   // un reel sin portada con vídeo: su caja oscura con el ▶
   const caja = s => (V.de(s) ? `<div class="vd-caja">${escena(s)}</div>` : '');
   const OIR = new Set();   // quien dibuja la fila en otra cara (el iPhone, D-605): oye cada cambio de una subida
+  // la pantalla del iPhone encendida mientras sube (D-619): se pide al empezar, se suelta al acabar, fallar o cancelar y se pide otra vez al
+  // volver a la página (iOS la suelta al esconderse); si el iPhone no la da, no pasa nada, no se dice y no se pide en cada avance: otra vez
+  // solo al volver a la página o en otra subida
+  let vela = null, velaPide = false, velaNo = false;
+  async function velar(otraVez) {
+    if (!MOVIL) return;
+    const sube = u => activa(u) && u.estado !== 'hevc', hay = [...SUBIDAS.values()].some(sube), wl = T.wakeLock || navigator.wakeLock;   // esperando la respuesta de HEVC, apagada
+    if (!hay) { velaNo = false; if (vela) { const v = vela; vela = null; v.release().catch(() => null); } return; }
+    if (otraVez) velaNo = false;
+    if (vela || velaPide || velaNo || document.visibilityState !== 'visible' || !wl || !wl.request) return;
+    velaPide = true;
+    try {
+      const v = await wl.request('screen');
+      if ([...SUBIDAS.values()].some(sube)) { vela = v; if (v.addEventListener) v.addEventListener('release', () => { if (vela === v) vela = null; }); }
+      else v.release().catch(() => null);
+    } catch (e) { velaNo = true; /* no la da: sin aviso */ } finally { velaPide = false; }
+  }
   function pintarFila(id) {
+    velar();
     OIR.forEach(f => { try { f(id); } catch (e) { /* su cara */ } });
     const r0 = raiz(), el = r0 && r0.querySelector(`.detail .vd-fila[data-vd-slot="${cssq(id)}"]`); if (!el) return;
     const ab = V.abierto(id); if (!ab) return;
     const html = fila(ab.s); if (!html) { el.remove(); return; }
-    const u = SUBIDAS.get(id), est = u ? u.estado : V.de(ab.s) ? 'video' : 'nada';
+    const u = SUBIDAS.get(id), est = u ? u.estado + (parada(u) ? '-' + parada(u) : '') : V.de(ab.s) ? 'video' : 'nada';
     if (el.dataset.vdEstado === est && (est === 'sube' || est === 'espera')) {   // la misma cara: solo su texto y su barra
       const pc = u.peso ? Math.floor(u.enviado / u.peso * 100) : 0, t = el.querySelector('.vd-dato'), i = el.querySelector('.vd-barra i');
       if (t) t.textContent = est === 'sube' ? `Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB` : `Sin conexión: sigue al volver · ${pc} %`;
@@ -516,10 +553,22 @@
     const ae = document.activeElement, foco = ae && el.contains(ae) ? (ae.dataset.vd || '') : null;   // '' : la fila misma (sin botones)
     const t = document.createElement('div'); t.innerHTML = html; const nuevo = t.firstElementChild;
     el.replaceWith(nuevo);
-    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || nuevo.querySelector('button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando): la fila, no fuera del diálogo
+    const sinCancelar = foco === '' || foco === 'reintentar' || foco === 'igual';   // tras confirmar algo, o desde la fila: otro Intro no cancela la subida
+    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || nuevo.querySelector(sinCancelar ? 'button[data-vd]:not([data-vd="cancelar"])' : 'button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (terminando), o tras «Reintentar» o «Subir igualmente» sin otro botón que «Cancelar»: la fila, no fuera del diálogo
   }
 
   // ---------- verlo ----------
+  // mientras se ve en el sitio de la portada (el Mac), su zoom, «Cambiar portada» y «Quitar portada», apagados y en su sitio (nada salta);
+  // vuelven al cerrarlo. Solo se enciende lo que se apagó aquí: lo de una Publicada sigue apagado (D-616)
+  function portadaApagada(caja, on) {
+    const pl = caja && caja.closest && caja.closest('.pleft'); if (!pl || MOVIL) return;
+    const els = [...pl.querySelectorAll('.ptools .zoom, .ptools .zoomr, .ptools .phint, .pacts button[data-act="pickcover"], .pacts button[data-act="unpick"]')];
+    for (const e of els) {
+      const txt = e.matches('.phint');   // la pista del zoom («Se ve entera…»): solo atenuada, como el zoom
+      if (on) { if (e.dataset.vdApaga) continue; if (txt) { /* nada que apagar */ } else if (e.matches('label')) { if (e.getAttribute('aria-disabled') === 'true') continue; e.setAttribute('aria-disabled', 'true'); } else { if (e.disabled) continue; e.disabled = true; } e.dataset.vdApaga = '1'; }
+      else if (e.dataset.vdApaga) { delete e.dataset.vdApaga; if (txt) { /* */ } else if (e.matches('label')) e.removeAttribute('aria-disabled'); else e.disabled = false; }
+    }
+  }
   let viendo = null;   // {slot, ruta, nodo, el, otra}
   function soltarViendo() {
     if (!viendo) return;
@@ -530,7 +579,7 @@
     if (!viendo) return;
     const { nodo, boton: b0 } = viendo;
     soltarViendo();
-    if (nodo.isConnected) { b0.removeAttribute('aria-busy'); nodo.replaceWith(b0); b0.focus({ preventScroll: true }); }
+    if (nodo.isConnected) { portadaApagada(nodo, false); b0.removeAttribute('aria-busy'); nodo.replaceWith(b0); b0.focus({ preventScroll: true }); }
   }
   async function ver(btn) {
     const id = btn.dataset.slot, ruta = btn.dataset.ruta; if (!ruta || btn.getAttribute('aria-busy') === 'true') return;
@@ -560,6 +609,8 @@
     });
     el.src = url;
     b.replaceWith(nodo);
+    if (!MOVIL && nodo.closest('.pleft') && nodo.closest('.pleft').querySelector('.cpick') && X.refreshDetail) X.refreshDetail();   // la tira de «Cambiar portada» abierta se cierra al redibujar (la cierra el núcleo: con el vídeo delante, la portada no se cambia, D-616); el vídeo vuelve a su sitio sin pararse
+    portadaApagada(nodo, true);
     el.focus({ preventScroll: true });
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* lo empieza con sus controles */ });
   }
@@ -569,7 +620,7 @@
     if (d && d.querySelectorAll) d.querySelectorAll('.vd-play[data-ruta]').forEach(b => { if (Date.now() - (NOFIRMA.get(b.dataset.ruta) || 0) > 60000) firmar(b.dataset.ruta).catch(() => null); });   // firmado antes del toque (una hora); si falló, no en cada dibujo
     if (!viendo || !d) return;
     const b = d.querySelector(`.vd-play[data-slot="${cssq(viendo.slot)}"][data-ruta="${cssq(viendo.ruta)}"]`);
-    if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); } else soltarViendo();
+    if (b) { viendo.boton = b; b.replaceWith(viendo.nodo); portadaApagada(viendo.nodo, true); } else soltarViendo();
   }
   const cerrado = () => soltarViendo();
 
@@ -586,8 +637,14 @@
   function pedirSubir(id, f) { subir(id, f).catch(e => { toast('No se pudo subir el vídeo: ' + mal(e)); const u = SUBIDAS.get(id); if (u && u.estado === 'prepara') { SUBIDAS.delete(id); pintarFila(id); } }); }
 
   // ---------- gestos ----------
-  // Esc con el foco en el vídeo: vuelve a la portada (la × lo dice), no cierra la ventana
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && viendo && e.target && e.target.closest && e.target.closest('.vd-ver')) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); } }, true);
+  // Esc con el vídeo abierto: vuelve a la portada (la × lo dice), no cierra la ventana. Con el foco en el vídeo, en la columna de la foto
+  // (un clic en un botón apagado deja el foco en ninguna parte) o en ninguna parte (D-616); en un campo de la otra columna, como siempre
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !viendo || !e.target) return;
+    if (!viendo.nodo || !viendo.nodo.isConnected) { soltarViendo(); return; }   // la ventana se rehízo sin él (otro diálogo): Esc, como siempre
+    const t = e.target, pl = viendo.nodo && viendo.nodo.isConnected && viendo.nodo.closest('.pleft');
+    if ((t.closest && t.closest('.vd-ver')) || t === document.body || t === document.documentElement || (pl && pl.contains(t))) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); }
+  }, true);
   // recargar o cerrar con una subida a medias: el navegador pregunta antes (la subida se corta, D-600); no en una ventana que mira o
   // en pausa, cuyas recargas las lanza la Mesa («Usar aquí», la nube), como el editor (D-099)
   window.addEventListener('beforeunload', e => { if (!X.locked && [...SUBIDAS.values()].some(u => ['prepara', 'hevc', 'sube', 'espera', 'apunta'].includes(u.estado))) { e.preventDefault(); e.returnValue = ''; } });
@@ -630,7 +687,7 @@
       despertar(u);
     });
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!oculto) oculto = Date.now(); } else deVuelta(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!oculto) oculto = Date.now(); } else { deVuelta(); velar(true); } });
   window.addEventListener('pagehide', () => { if (!oculto) oculto = Date.now(); });
   window.addEventListener('pageshow', () => deVuelta());
   function alAbrir() { aplicar(); repasarLuego(20000); }
@@ -670,12 +727,12 @@
   M.video = {
     version: VERSION, preparar, subir: (id, file, o) => subir(id, file, o), cancelar, quitar, firmar, repasar, aplicar,
     fila, escena, boton, caja, pintar, cerrado, soltar, alAbrir,
-    estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido, nombre: u.nombre, key: u.key, ref: u.ref || null } : null; },
+    estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido, nombre: u.nombre, key: u.key, ref: u.ref || null, parada: parada(u) } : null; },
     pendientes: () => pendLeer(),
     // el iPhone (D-605): su cara oye los cambios (oir), sigue lo que pidió (reintentar, igual: «Subir igualmente») y dice lo mismo (datos, mb)
     oir: f => { OIR.add(f); return () => OIR.delete(f); }, reintentar, igual: id => { const u = SUBIDAS.get(id); if (u && u.estado === 'hevc') { arrancar(u); return true; } return false; },
-    vigente, datos, mb: mbTxt, ACEPTA,
-    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
+    vigente, datos, subido, mb: mbTxt, ACEPTA, viendoEn: id => !!(viendo && viendo.slot === id && viendo.nodo && viendo.nodo.isConnected), viendo: () => (viendo ? viendo.slot : null),
+    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, cuando, parada, vela: () => vela, velar, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila
   (window.MESA_CARGA = window.MESA_CARGA || {}).video = 'ok';   // D-115 (B2)

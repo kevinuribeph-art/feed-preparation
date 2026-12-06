@@ -132,11 +132,13 @@
   // record (it isn't in CL; never a partner). A reading that fails isn't a verdict: it doesn't go and it says so (M7-6)
   async function mensajeMal(cli, texto, pub = null) {
     if (AGENCIA.includes(cli)) return '';
-    let tareas; try { tareas = await I().idbAll('tareas'); } catch (e) { return 'No se pudo comprobar lo que escribes: inténtalo otra vez.'; }
-    const E = (tareas || []).find(t => t && t.id === cli && t.tipo === 'esporadico' && !t.pasado);
-    const esps = (tareas || []).filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
-    const l = await sinOtros(cli, [['No se envió', texto, pub && !E ? { pub } : null]], esps, E ? { id: cli, name: E.txt } : null, !!pub && !E);
-    return !l.length ? '' : l.sinLeer ? 'No se envió: no se pudo comprobar con quién es la colaboración; inténtalo otra vez.' : l[0];
+    try {   // never throws: a check that fails stops the message and says so (its button doesn't stay off without a why)
+      const tareas = await I().idbAll('tareas');
+      const E = (tareas || []).find(t => t && t.id === cli && t.tipo === 'esporadico' && !t.pasado);
+      const esps = (tareas || []).filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
+      const l = await sinOtros(cli, [['No se envió', texto, pub && !E ? { pub } : null]], esps, E ? { id: cli, name: E.txt } : null, !!pub && !E);
+      return !l.length ? '' : l.sinLeer ? l[0] + '. Si es su socio en esta colaboración, no se pudo comprobar: inténtalo otra vez.' : l[0];   // the name's why first: it may not be a collab
+    } catch (e) { return 'No se pudo comprobar lo que escribes: inténtalo otra vez.'; }
   }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027

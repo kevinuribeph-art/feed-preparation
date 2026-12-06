@@ -2246,7 +2246,7 @@
     lista: async () => { await cargarTK(); return listaMovil(); },
     notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
     hechasHoy: async () => { await cargarTK(); return hechasHoyMovil(); },   // D-411
-    alcances: { opciones: ALC.map(a => ({ a, corto: RANGO[a][1], largo: RANGO[a][0] })), leer: alcLeer },   // the scopes of «Más adelante» in the iPhone (D-625)
+    alcances: { opciones: ALC.map(a => ({ a, corto: RANGO[a][1], largo: RANGO[a][0] })), leer: alcLeer, ve: (fecha, a) => { const hoy = I().hoy(); return alcEntra({ fecha }, hoy, alcance(hoy, alcLeer(a)), false); } },   // the scopes of «Más adelante» in the iPhone (D-625); ve: whether something new on that day is seen with that scope (its notice when made)
     arrastre: { zonas, vale: zonaVale, soltar: soltarZona },   // dragging in the Lista (calendario.js, D-412)
     esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
     esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)

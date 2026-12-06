@@ -2043,8 +2043,10 @@
   // ---------- Tareas ----------
   let FILTRO_T = '';
   // «Más adelante» hasta 1S · 1M · 3M (D-625): lo recuerda este aparato (empieza en 1M); qué entra con cada uno, del núcleo (`alc`)
-  const K_ALC = 'mesa-movil-alcance', alcT = () => (M.personal.alcances ? M.personal.alcances.leer(lsG(K_ALC)) : null);
-  const segAlc = a => `<div class="seg mv-alc" role="group" aria-label="Hasta dónde">${M.personal.alcances.opciones.map(o => `<button type="button" class="${o.a === a ? 'on' : ''}" data-a="talc" data-r="${esc(o.a)}" aria-pressed="${o.a === a}" aria-label="${esc(o.largo)}">${esc(o.corto)}</button>`).join('')}</div>`;
+  // (ALC_M: the one chosen in this page when this browser couldn't keep it; while it keeps it, what it keeps)
+  let ALC_M = '';
+  const K_ALC = 'mesa-movil-alcance', alcT = () => (M.personal.alcances ? M.personal.alcances.leer(ALC_M || lsG(K_ALC)) : null);
+  const segAlc = a => `<div class="seg mv-alc" role="group" aria-label="Hasta dónde">${M.personal.alcances.opciones.map(o => `<button type="button" class="${o.a === a ? 'on' : ''}" data-a="talc" data-r="${esc(o.a)}" aria-pressed="${o.a === a}" aria-label="${esc(o.corto + ', ' + o.largo)}">${esc(o.corto)}</button>`).join('')}</div>`;   // its name starts with what is seen (Voice Control: «1S»)
   // «Tareas N · Notas N» (D-387): dos vistas de la misma pestaña, como «Mensuales · Esporádicos»; se entra en Tareas (#tareas) y
   // Notas es #tareas/notas, sin apilar. Las notas, con su cliente, y al final «Hechas · N» plegado (D-385). Lo cuenta el núcleo
   let NOT_H = false, HH_T = false;   // «Hechas · N» de Notas y «Hechas hoy · N» de Tareas (D-411): plegados al entrar
@@ -2070,8 +2072,8 @@
     }
     const G = [['pasado', 'Se ha pasado'], ['hoy', 'Hoy'], ['man', 'Mañana'], ['despues', 'Más adelante'], ['sinfecha', 'Sin fecha']];
     let alguno = false;
-    const aT = alcT();   // «Más adelante», recortado; vacío por el recorte, su cabecera se queda para poder ampliar (D-625)
-    G.forEach(([k, t], i) => { const g0 = l.filter(x => x.grupo === k); if (!g0.length) return; alguno = true; const corta = k === 'despues' && aT, g = corta ? g0.filter(x => !x.alc || x.alc[aT]) : g0;
+    const aT = alcT();   // «Más adelante», recortado; vacío por el recorte, su cabecera se queda para poder ampliar; sin nada que entre en ningún alcance, no hay grupo (D-625)
+    G.forEach(([k, t], i) => { const g0 = l.filter(x => x.grupo === k); if (!g0.length || (k === 'despues' && aT && !g0.some(x => !x.alc || Object.values(x.alc).some(Boolean)))) return; alguno = true; const corta = k === 'despues' && aT, g = corta ? g0.filter(x => !x.alc || x.alc[aT]) : g0;
       html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}${corta ? ' data-sec="despues"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}${corta ? ' mv-alch' : ''}"><h2>${t}</h2>${corta ? segAlc(aT) : ''}</div>${g.length ? `<div class="lista">${g.map(tareaHTML).join('')}</div>` : ''}</section>`; });
     if (!alguno) html += vacio('Nada en tareas', FILTRO_T ? 'Este cliente no tiene tareas.' : 'Escribe una arriba.');
     html += hhoyHTML(HH.filter(conF), HH_T, 'hhoy', tareaHTML);
@@ -3217,7 +3219,7 @@
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
       case 'tcli': FILTRO_T = b.dataset.c || ''; return pintar();
-      case 'talc': { const v = alcT() && M.personal.alcances.leer(b.dataset.r); if (!v || v === alcT()) return; lsS(K_ALC, v); pintar(); const t = raiz.querySelector(`[data-a="talc"][data-r="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
+      case 'talc': { const v = alcT() && M.personal.alcances.leer(b.dataset.r); if (!v || v === alcT()) return; lsS(K_ALC, v); ALC_M = lsG(K_ALC) === v ? '' : v; pintar(); const t = raiz.querySelector(`[data-a="talc"][data-r="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'cvista': { const v = b.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)
       case 'nothechas': NOT_H = !NOT_H; pintar(); { const t = raiz.querySelector('[data-a="nothechas"]'); if (t) t.focus({ preventScroll: true }); } return;
@@ -3908,6 +3910,8 @@
     const en = tipo === 'nota' ? 'nota' : 'tarea';
     if (en !== x.def) return en === 'nota' ? 'Guardado en Notas.' : 'Guardado en Tareas.';
     if (FILTRO_T && cliente !== FILTRO_T) return `Guardado: no sale con el filtro de ${nombreCli(FILTRO_T)}.`;
+    const a = en === 'tarea' && alcT(), o = a && fecha && M.personal.alcances.ve && !M.personal.alcances.ve(fecha, a) ? M.personal.alcances.opciones.find(z => z.a === a) : null;   // beyond «Más adelante»'s scope (D-625)
+    if (o) return `Guardado para el ${DS[dow(fecha)]} ${corto(fecha)}: más allá de ${o.largo}; amplía «Más adelante» para verlo.`;
     return '';
   }
   async function crearTarea(k) {

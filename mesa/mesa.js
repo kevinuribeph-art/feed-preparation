@@ -9712,13 +9712,14 @@ ${TK_FUENTES}
   // clients), mes: Map('AAAA-MM' → Set of clients) }, the month of its board's cycle that has the publication's day (Madrid),
   // else its board's; a cancelled collab gives its month nothing (the client doesn't see it)
   // the saved boards it reads, remembered until a board is written (resto 15, D-624): here (txCon: also what the cloud and the
-  // iPhone bring) or in another window (its pieces, pzLlega); a reading during a write, or one that fails, isn't remembered. The
+  // iPhone bring) or in another window (its pieces, pzLlega); a reading during a write, or one that fails, isn't remembered (nor an
+  // opening's shared one, tablerosP: it can be from before another window's write). The
   // open board is never taken from here: it's in memory, maybe unsaved (S), as before
   const SOC = { gen: 0, l: null };
   function socOlvidar() { SOC.gen++; SOC.l = null; }
   async function socTableros() {
     if (SOC.l) return SOC.l;
-    const g = SOC.gen, l = (await idbAll('boards')) || [];
+    const g = SOC.gen, l = (await tx('boards', 'readonly', st => st.getAll())) || [];   // its own reading: never an opening's shared one, maybe from before another window wrote
     if (g === SOC.gen) SOC.l = l;
     return l;
   }

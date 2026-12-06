@@ -41851,6 +41851,119 @@
     });
   });
   // ---- /mesa-80 · lote 2 ----
+  // ---- mesa-80 · lote 3 ----
+  // lo que Kevin escribe al cliente pasa la regla de nombres (D-623); el socio de una collab, recordado (D-624); el alcance (D-625)
+  const hcOtro = async () => { if (!(await M.clients()).some(c => c.id === CLIENTE2)) await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); };
+  const hcEscribe = (sec, t) => { const ta = sec.querySelector('.webta'); ta.focus(); ta.value = t; ta.dispatchEvent(new W.Event('input', { bubbles: true })); return ta; };
+  const hcErr = sec => hasta(() => { const e = sec.querySelector('.ferr'); return e && !e.hidden && e.textContent && e; }, 3000, 'el porqué bajo el campo');
+  prueba('HC1', 'Lo que Kevin escribe al cliente en «Del cliente» de una publicación pasa la regla de nombres (D-623, resto 13): con el nombre, el id o el @ de otro cliente no se envía, lo dice bajo el campo y lo escrito se queda; sin él, se envía', async () => {
+    await tablero([pub(5)]); await hcOtro();
+    await porAprobar(['r5'], 'hc1');
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      await M.web.leer(); await espera(40);
+      M._in.openDetail('r5'); await espera(80);
+      gbSec().querySelector('.webabrir').click(); await espera(40);
+      const n0 = sv.db.comentarios.length;
+      for (const T of [`Como en ${NOMBRE2}, la luz de la mañana.`, `Con @${CLIENTE2} el sábado.`, `La de ${CLIENTE2} os gustó.`]) {
+        hcEscribe(gbSec(), T);
+        gbSec().querySelector('.webenv').click();
+        const err = await hcErr(gbSec());
+        ok(/^No se envió: nombra a otro cliente \(«/.test(err.textContent) && err.textContent.includes(NOMBRE2), `«${T}»: no dice por qué: ` + err.textContent);
+        await espera(60);
+        igual(sv.db.comentarios.length, n0, `«${T}» se envió`);
+        igual(gbSec().querySelector('.webta').value, T, 'lo escrito se perdió');
+        ok(!gbSec().querySelector('.webenv').disabled, 'el botón se quedó apagado');
+        err.hidden = true;
+      }
+      hcEscribe(gbSec(), 'HC1, sin nombres de nadie'); gbSec().querySelector('.webenv').click();
+      await hasta(() => sv.db.comentarios.some(x => x.de_kevin && x.texto === 'HC1, sin nombres de nadie'), 3000, 'lo que no nombra a nadie');
+      M._in.closeDetail();
+    });
+  });
+  prueba('HC2', 'Una collab puede nombrar a su socio en su conversación (D-623, D-575): en el Mac y desde el iPhone (`contestar`) se envía; en otra publicación, no; si sus socios no se pueden leer, no se envía, lo dice y lo escrito se queda', async () => {
+    await gbCollab('col-hc2');
+    await porAprobar(['col-hc2', 'r1'], 'hc2');
+    const soc0 = M._in.socios, T = `A cuatro manos con ${NOMBRE2}.`, sinLeer = async () => { throw new Error('sin leer'); };
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      await M.web.leer(); await espera(40);
+      try {
+        M._in.openDetail('col-hc2'); await espera(80);
+        gbSec().querySelector('.webabrir').click(); await espera(40);
+        M._in.socios = sinLeer;
+        hcEscribe(gbSec(), T); gbSec().querySelector('.webenv').click();
+        const err = await hcErr(gbSec());
+        ok(/no se pudo comprobar con quién es la colaboración/.test(err.textContent), 'sin leer sus socios no lo dice: ' + err.textContent);
+        await espera(60);
+        ok(!sv.db.comentarios.some(x => x.texto === T), 'se envió sin poder leer sus socios');
+        igual(gbSec().querySelector('.webta').value, T, 'lo escrito se perdió');
+        M._in.socios = soc0;
+        gbSec().querySelector('.webenv').click();
+        await hasta(() => sv.db.comentarios.some(x => x.de_kevin && x.texto === T), 3000, 'la collab nombrando a su socio');
+        M._in.closeDetail(); await espera(40);
+        // desde el iPhone (contestar): en otra publicación no; en su collab sí; sin leer sus socios, no
+        const r = await M.web.contestar(M._in.S, 'r1', T);
+        ok(r && /^No se envió: nombra a otro cliente/.test(r.error || ''), 'contestar en otra publicación nombrando a otro cliente: ' + json(r));
+        igual(await M.web.contestar(M._in.S, 'col-hc2', 'Desde el iPhone, con ' + NOMBRE2 + '.'), { ok: true }, 'contestar en su collab nombrando a su socio');
+        M._in.socios = sinLeer;
+        const r2 = await M.web.contestar(M._in.S, 'col-hc2', 'Otra vez con ' + NOMBRE2 + '.');
+        ok(r2 && /no se pudo comprobar con quién es la colaboración/.test(r2.error || ''), 'contestar sin leer sus socios: ' + json(r2));
+        ok(!sv.db.comentarios.some(x => x.texto === 'Otra vez con ' + NOMBRE2 + '.'), 'se envió sin leer sus socios');
+        igual(sv.db.comentarios.filter(x => x.texto === T).length, 1, 'el texto de la collab llegó también a otra publicación');
+      } finally { M._in.socios = soc0; M._in.closeDetail(); }
+    });
+  });
+  prueba('HC3', 'La respuesta del iPhone que no se envía (D-623): su porqué bajo el campo y lo escrito sigue en el campo y en su borrador', async () => {
+    const key = await tableroMovil(), K = 'mesa-movil-resp:p-hc3', T = 'Con el nombre de otro cliente';
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      M.web.conversacion = async () => ({ porSlot: { r2: { pid: 'p-hc3', version: 1, decision: null, sinLeer: 0, ultima: '2026-11-02T10:00:00Z', puedeEscribir: true, caja: true,
+        items: [{ id: 'c1', de: 'cliente', autor: 'Ana', hora: '2026-11-02T10:00:00Z', texto: '¿Cambiamos la segunda?', diapositiva: null, vieja: false, resuelto: false, pidioCambios: false }] } } });
+      M.web.leido = () => {}; M.web.contestar = async () => ({ error: 'No se envió: nombra a otro cliente («Otro cliente de prueba»); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)' });
+      try {
+        await irMovil(`#pub/${key}/r2`, '#movil [data-resp]');
+        const t = W.document.querySelector('#movil [data-resp]'); t.value = T; t.dispatchEvent(new W.Event('input', { bubbles: true }));
+        await hasta(() => !W.document.querySelector('#movil [data-a="contestar"]').disabled, 3000, '«Enviar»');
+        clicCara('#movil [data-a="contestar"]');
+        const e = await hasta(() => { const x = W.document.querySelector('#movil [data-resp-err]'); return x && !x.hidden && x.textContent && x; }, 4000, 'el porqué');
+        ok(/^No se envió: nombra a otro cliente/.test(e.textContent), 'no dice por qué: ' + e.textContent);
+        igual([W.document.querySelector('#movil [data-resp]').value, W.localStorage.getItem(K)], [T, T], 'lo escrito o su borrador se perdió');
+      } finally { W.localStorage.removeItem(K); await C.fin(); }
+    });
+  });
+  prueba('HC4', 'Lo que Kevin escribe en la conversación de la sesión de un esporádico pasa la regla de nombres (D-623): con el nombre de otro cliente no se envía y lo escrito se queda; su propio nombre sí se envía', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e, s1 } = await epCliente('hc4esp', 'Esporádico HC4');
+      await epAbre(e.id);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60);
+        ok((await M.web.enviar()).ok, 'no se envió');
+        sv.db.comentarios_sesion.push({ id: 'cshc4', cliente_id: e.id, sesion: s1.id, texto: 'COMENTARIO-HC4', autor_nombre: 'Ana', de_kevin: false, hora: new Date().toISOString(), resuelto: null });
+        await M.web.leerSes(e.id); await M.personal.render(); await espera(80);
+        const pil = await hasta(() => q('.pp-ep .cal .cvenc'), 3000, 'la pastilla en su página');
+        pil.click(); const d = await hasta(() => q('.detail:not([hidden])[data-dlg="venc"]'), 3000, 'su lista');
+        d.querySelector(`[data-cal="av-ses"][data-id="${s1.id}"]`).click();
+        const sec = await hasta(() => q(`.pp-ov .webdel[data-web-ses="${s1.id}"]`), 3000, '«Del cliente» en su hoja');
+        await hasta(() => /COMENTARIO-HC4/.test(sec.textContent) && sec.querySelector('.webta'), 3000, 'su comentario y el campo');
+        const T = `Como hicimos con ${NOMBRE}.`;
+        hcEscribe(sec, T); sec.querySelector('.webenv').click();
+        const err = await hcErr(sec);
+        ok(/^No se envió: nombra a otro cliente/.test(err.textContent) && err.textContent.includes(NOMBRE), 'no dice por qué: ' + err.textContent);
+        await espera(60);
+        ok(!sv.db.comentarios_sesion.some(x => x.texto === T), 'se envió el mensaje que nombra a otro cliente');
+        igual(sec.querySelector('.webta').value, T, 'lo escrito se perdió');
+        hcEscribe(sec, 'Gracias, Esporádico HC4: el lunes lo tienes.'); sec.querySelector('.webenv').click();
+        await hasta(() => sv.db.comentarios_sesion.some(x => x.texto === 'Gracias, Esporádico HC4: el lunes lo tienes.'), 3000, 'su propio nombre');
+        M.personal._p.cerrarCard(true);
+      });
+    } finally { await epFin(); }
+  });
+  // ---- /mesa-80 · lote 3 ----
 
 
   window.pasarBateria = pasar;

@@ -127,6 +127,17 @@
     if (!soc) l.sinLeer = true;   // its partners couldn't be read: stopped as before, but it isn't known that it names another
     return soc ? mira(soc) : l;
   }
+  // what Kevin writes to the client (D-623): the same rule as what goes to its web (D-379, D-575), before it goes. '' when it may
+  // go, else why not. pub: the post the conversation is about (a collab's partner may be named there); a sporadic is read from its
+  // record (it isn't in CL; never a partner). A reading that fails isn't a verdict: it doesn't go and it says so (M7-6)
+  async function mensajeMal(cli, texto, pub = null) {
+    if (AGENCIA.includes(cli)) return '';
+    let tareas; try { tareas = await I().idbAll('tareas'); } catch (e) { return 'No se pudo comprobar lo que escribes: inténtalo otra vez.'; }
+    const E = (tareas || []).find(t => t && t.id === cli && t.tipo === 'esporadico' && !t.pasado);
+    const esps = (tareas || []).filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
+    const l = await sinOtros(cli, [['No se envió', texto, pub && !E ? { pub } : null]], esps, E ? { id: cli, name: E.txt } : null, !!pub && !E);
+    return !l.length ? '' : l.sinLeer ? 'No se envió: no se pudo comprobar con quién es la colaboración; inténtalo otra vez.' : l[0];
+  }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
     return q && Array.isArray(res.posts) && res.posts.some(p => q(p) !== (p && p.nombre)) ? { ...res, posts: res.posts.map(p => (q(p) !== p.nombre ? { ...p, nombre: q(p) } : p)) } : res; };
@@ -1193,6 +1204,8 @@
       ta.addEventListener('input', () => { borradores.set(k, ta.value); env.disabled = !ta.value.trim(); });
       env.addEventListener('click', async () => {
         const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
+        const mal = await mensajeMal(cli, t);   // another client's name: not sent, what was written stays (D-623)
+        if (mal) { err.textContent = mal; err.hidden = false; env.disabled = !ta.value.trim(); return; }
         try { await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]); borradores.delete(k); ta.value = ''; await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true }); }
         catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
       });
@@ -1255,6 +1268,8 @@
     ta.addEventListener('blur', e => { if (e.relatedTarget) foco = null; });
     env.addEventListener('click', async () => {
       const t = ta.value.trim(); if (!t || !serv) return; env.disabled = true; err.hidden = true;
+      const mal = await mensajeMal(B.client, t, id);   // another client's name: not sent, what was written stays (D-623)
+      if (mal) { err.textContent = mal; err.hidden = false; env.disabled = !ta.value.trim(); return; }
       try {
         await sb().insertar('comentarios', [{ cliente_id: B.client, pid, version: serv.version, texto: t }]);
         borradores.delete(pid); ta.value = ''; foco = pid;
@@ -1353,6 +1368,7 @@
     if (!B || !c || !c.usuario()) return { error: 'Sin sesión: entra otra vez.' };
     if (!(await esDueno(c))) return { error: 'Esta cuenta no es la de la Mesa.' };
     if (!B.slots.some(x => x.id === slotId)) return { error: 'Esa publicación ya no está.' };
+    const mal = await mensajeMal(B.client, t, slotId); if (mal) return { error: mal };   // another client's name (D-623)
     try {
       const pid = await pidDe(B.client, slotId), sv = ((await leerServidor(B.client, B)) || new Map()).get(pid);
       if (!sv) return { error: 'Envía esta publicación a la web desde el escritorio para poder escribir aquí.' };

@@ -40996,6 +40996,69 @@
       igual(slot('r1').video.ruta, ra.ruta, 'una pendiente sin lo visto no se puso');
     });
   });
+  prueba('GI9', 'Una hoja que se va sola (D-605, segunda revisión: «no contesta» con «Ahora no») no pierde el repintado que llega mientras se va: la página no se queda guardando', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key, { ceder: false }); C.sv.callar(true);
+      try {
+        await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
+        clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60); clicCara('#movil .hoja [data-a2="guardar"]');
+        await hojaCara('[data-r="no"]', '«no contesta»');
+        clicCara('#movil .hoja [data-r="no"]');
+        await hasta(() => !M.movil._ST.guardando, 6000, 'que «Guardar» acabe');
+        await espera(900);
+        igual([...W.document.querySelectorAll('#movil main .mv-gira')].map(g => mvTxt(g.closest('button,.campo,.tarea') || g)), [], 'la página se quedó guardando tras «Ahora no»');
+        const cola = JSON.parse(W.localStorage.getItem('mesa-movil-ops') || '[]');
+        ok(cola.length === 1 && cola[0].estado === 'quedo', 'la fecha no quedó en «sin subir»: ' + json(cola));
+      } finally { await C.fin(); }
+    });
+    await sinTareas();
+  });
+
+  prueba('GI10', 'El vídeo que el Mac sube cuando el reel se queda sin vídeo mientras tanto (D-605, segunda revisión): no se pone y el aviso dice que se quitó en otro sitio, no «se queda el de allí»', async () => {
+    await tablero([pub(1, 'Reel')]);
+    const key = M.status().key, F = r => M._in.video.fila(r), T = () => M.video._test;
+    const ra = giRef(1, { ruta: `${CLIENTE}/r1/vgi10a.mp4` }), rb = giRef(1, { ruta: `${CLIENTE}/r1/vgi10b.mp4` });
+    ok(M._in.video.poner('r1', ra), 'poner'); ok(M._in.video.poner('r1', null), 'quitar'); await M.flush();
+    W.document.querySelectorAll('.toast').forEach(t => t.remove());
+    T().pendEscribir([{ key, slot: 'r1', nombre: 'Reel 1', mes: MES, ref: rb, at: Date.now(), antes: F(ra) }]); T().aplicar();
+    igual(slot('r1').video || null, null, 'se puso sobre un reel al que le quitaron el vídeo');
+    const t = [...W.document.querySelectorAll('.toast')].map(x => x.textContent).join(' · ');
+    ok(/se quitó en otro sitio mientras se subía/.test(t) && !/se queda el de allí/.test(t), 'el aviso no dice que se quitó: ' + t);
+    igual(T().pendLeer().length, 0, 'quedó en la lista pendiente');
+  });
+
+  prueba('GI11', 'La barra de la subida no salta hacia atrás al redibujar la página (D-605, segunda revisión): la fila nueva nace con el porcentaje de ahora, sin animar desde el de cuando empezó', async () => {
+    const key = await tableroMovil();
+    await poner('r4', [await foto('gi11.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        await conServidorFalso({ trozo: 600, lento: 250 }, async () => {
+          await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+          clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+          giElegir(new W.File([mp4Hecho({ n: 6000 }).bytes], 'gi11.mp4', { type: 'video/mp4' }));
+          await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 4000, '«Subiendo»');
+          await hasta(() => { const m = /(\d+) %/.exec(mvTxt(giFila())); return m && +m[1] >= 30; }, 15000, 'que pase del 30 %');
+          const vistas = [], visto = new W.WeakSet(), mo = new W.MutationObserver(() => {
+            const i = W.document.querySelector('#movil .campo.mv-vd .mv-vd-barra i'); if (!i || visto.has(i)) return; visto.add(i);
+            const caja = i.parentElement.getBoundingClientRect().width, quiere = parseFloat(i.style.width) / 100 * caja;
+            vistas.push({ calc: parseFloat(W.getComputedStyle(i).width), quiere, pc: i.style.width });
+          });
+          mo.observe(W.document.getElementById('movil'), { childList: true, subtree: true });
+          try {
+            await irMovil('#hoy', '#movil .titulo h1'); await espera(200);
+            await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd'); await espera(100);
+          } finally { mo.disconnect(); }
+          ok(vistas.length >= 1 && parseFloat(vistas[vistas.length - 1].pc) >= 30, 'no se vio la fila nueva con la subida: ' + json(vistas));
+          const v = vistas[vistas.length - 1];
+          ok(Math.abs(v.calc - v.quiere) < 1.5, 'la barra nueva arrancó en otro porcentaje y se anima: ' + json(v));
+          M.video.cancelar('r4'); await espera(300);
+        });
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
   // ---- /mesa-70 · lote 9 ----
 
 

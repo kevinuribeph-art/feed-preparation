@@ -410,7 +410,7 @@
       if (!r) { toast(`«${p.nombre}» ya no está en el mes: su vídeo no se pone (lo borra el servidor).`); continue; }
       if (!X.isReel(r.s.type)) { toast(`«${p.nombre}» ya no es un reel: su vídeo no se pone (lo borra el servidor).`); continue; }
       const ya = JSON.stringify(V.fila(r.s.video));   // otro vídeo puesto mientras esperaba (el iPhone, D-605): se queda ese, como un choque que gana la Mesa
-      if ('antes' in p && ya !== JSON.stringify(p.antes || null) && ya !== JSON.stringify(V.fila(p.ref))) { toast(`El vídeo de «${p.nombre}» cambió en otro sitio mientras se subía este: se queda el de allí (este lo borra el servidor).`, { key: 'video-otro' }); pintarFila(p.slot); continue; }
+      if ('antes' in p && ya !== JSON.stringify(p.antes || null) && ya !== JSON.stringify(V.fila(p.ref))) { toast(ya === 'null' ? `El vídeo de «${p.nombre}» se quitó en otro sitio mientras se subía este: no se pone (este lo borra el servidor).` : `El vídeo de «${p.nombre}» cambió en otro sitio mientras se subía este: se queda el de allí (este lo borra el servidor).`, { key: 'video-otro' }); pintarFila(p.slot); continue; }
       if (V.poner(p.slot, p.ref)) n++;
       pintarFila(p.slot);
     }

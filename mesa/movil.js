@@ -1895,15 +1895,16 @@
   // lo que dice la fila mientras sube sale en el html tal como estaba al cambiar de cara: así una relectura no rehace la página entera
   // por un porcentaje (se perdía el foco de VoiceOver); lo de ahora lo pone vdEnSitio, al oírlo y tras cada dibujo
   const VD_FOTO = new Map();
-  function vdEnSitio(b, u) {
+  function vdEnSitio(b, u, ya) {
     const e = u && u.estado; if (!b || (e !== 'sube' && e !== 'espera') || b.dataset.vdCara.replace(/-q$/, '') !== e) return false;
     const pc = vdPc(u), t = b.querySelector('.v'), i = b.querySelector('.mv-vd-barra i');
     if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? 'Subiendo' : 'Sin conexión') + ` · ${pc} %`;
     const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = vdSube(u);
-    if (i) i.style.width = pc + '%';
+    if (i && ya) { i.style.transition = 'none'; i.style.width = pc + '%'; void i.offsetWidth; i.style.transition = ''; }   // a row just drawn: no growing from the % of its html (D-605)
+    else if (i) i.style.width = pc + '%';
     return true;
   }
-  function vdAlDia() { const b = raiz.querySelector('.campo.mv-vd[data-a="video"]'), p = pAhora(); if (b && p && M.video) vdEnSitio(b, M.video.estado(p.id)); }
+  function vdAlDia() { const b = raiz.querySelector('.campo.mv-vd[data-a="video"]'), p = pAhora(); if (b && p && M.video) vdEnSitio(b, M.video.estado(p.id), true); }
   function vdFila(v, p, off) {
     if (!M.video || !M.video.subir || !p.tipo.reel) return '';
     const d = vdDe(v.key, p.id, p), quieta = !!(p.publicada || p.tocaria);
@@ -2412,8 +2413,9 @@
     if (!h || !h.isConnected) return;
     apagarCampos(h);
     setTimeout(() => devolverFoco(h), 0);
-    for (const x of [h, h._velo]) { if (!x) continue; if (POCO.matches) x.remove(); else { x.classList.remove('on'); setTimeout(() => x.remove(), 340); } }
+    for (const x of [h, h._velo]) { if (!x) continue; if (POCO.matches) x.remove(); else { x.classList.remove('on'); setTimeout(() => { x.remove(); if (PEND_PINTAR && !capas.querySelector('.hoja')) pintarSiQuieto(); }, 340); } }
     pagina();
+    if (PEND_PINTAR) setTimeout(pintarSiQuieto, POCO.matches ? 0 : 360);   // lo que pidió pintar mientras estaba abierta o se iba (D-605: «Ahora no» de «no contesta»)
   }
   function cerrarHojas(ya) {
     const antes = [...capas.querySelectorAll('.hoja:not([data-permanente])')];

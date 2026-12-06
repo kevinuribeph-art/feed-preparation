@@ -41085,7 +41085,8 @@
         // dentro del relleno de los lados y con sus esquinas de abajo redondas: no pinta sobre las del panel
         ok(a.marginLeft === '0px' && a.marginRight === '0px' && parseFloat(a.borderBottomRightRadius) > 0 && parseFloat(a.borderBottomLeftRadius) > 0, 'el degradado pinta sobre las esquinas del panel: ' + json([a.marginLeft, a.marginRight, a.borderBottomLeftRadius, a.borderBottomRightRadius]));
         await hasta(() => W.getComputedStyle(haCuerpo(), '::after').opacity === '1', 1500, 'el degradado a la vista');
-        M._in.render(); await new Promise(r => W.requestAnimationFrame(r));
+        // (sin requestAnimationFrame: en una ventana que no se ve, WebKit no da fotogramas) leer el estilo tras dibujar es lo que pinta
+        M._in.render(); W.getComputedStyle(haCuerpo(), '::after').opacity; await espera(40);
         { const bn = haCuerpo(), tr = bn.getAnimations({ subtree: true }).filter(x => x.transitionProperty === 'opacity');
           ok(bn.classList.contains('cb-sigue') && !tr.length && W.getComputedStyle(bn, '::after').opacity === '1', 'un redibujo apaga y vuelve a encender el degradado: ' + json([bn.className, tr.length, W.getComputedStyle(bn, '::after').opacity])); }
         const b1 = haCuerpo(), sh1 = b1.scrollHeight, st0 = D.createElement('style'); st0.textContent = '#mesa .calbody::after{display:none !important}'; D.head.appendChild(st0); const sh0 = b1.scrollHeight; st0.remove();

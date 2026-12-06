@@ -17210,7 +17210,7 @@
       V.quitar('pestana', 'av9x'); V.quitar('lado', 'av9y');
       q('.side > .cal .vcp-tab[data-t="cal"]').click(); await espera(40); ok(q('.side > .cal .cgrid'), 'no vuelve al calendario');
       // my view: nothing of it
-      await vistaCliente(false); ok(!q('.side > .cal .vcp-tab') && q('.side > .cal .cfold') && (!q('.main > .vc-lado') || !q('.main > .vc-lado').getClientRects().length), 'sale en mi vista');
+      await vistaCliente(false); ok(!q('.side > .cal .vcp-tab:not(.kvt)') && q('.side > .cal .cfold') && (!q('.main > .vc-lado') || !q('.main > .vc-lado').getClientRects().length), 'sale en mi vista');   // (since D-628, Kevin's own tabs have its look: .kvt)
       await vistaCliente(true);
       // 720: one column, the page scrolls, the calendar not folded
       fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(300); M._in.render(); await espera(100);
@@ -38838,17 +38838,20 @@
       await gcAbre('cal');
     } finally { await gcFin(); await M._test.camposBorrar([CLIENTE]); }
   });
-  prueba('GC6', 'A 1440, a 720 y entre medias (D-628): la cabecera del calendario cabe en una fila, sin partirse ni salirse (el pliegue, las tres pestañas con su punto, «‹ mes ›»), con «Calendario» y con «Pagos» abierta', async () => {
+  prueba('GC6', 'A 1440, a 720 y entre medias (D-628): la cabecera del calendario cabe en una fila, sin partirse ni salirse (el pliegue, las tres pestañas con su punto, «‹ mes ›»), con «Calendario» y con «Pagos» abierta; con la columna estrecha (de ~1040 a 721 px de ventana), el pliegue y las pestañas siguen juntos en la primera y «‹ mes ›» baja, a la derecha, como ya hacía por debajo de ~900', async () => {
     await gcBase();
     try {
       await hasta(() => gcPunto(), 3000, 'el punto');
       const mid = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-      for (const w of [1440, 1100, 900, 760, 721, 720]) await fgAncho(w, async () => {
+      for (const w of [1440, 1280, 1100, 1000, 860, 760, 721, 720, 600]) await fgAncho(w, async () => {
+        const estrecha = w <= 1040 && w > 720;
         for (const t of ['cal', 'pagos']) {
           await gcAbre(t); await espera(60);
-          const h = q('.main .side > .cal > .calhead'), kids = [...h.children].filter(seVe);
-          ok(kids.length >= 3 && seVe(h.querySelector('.cnav')) && seVe(h.querySelector('.cfold.kvf')), `${w}, ${t}: la fila: ${kids.map(k => k.className).join(' | ')}`);
-          for (const k of kids) cerca(mid(k), mid(kids[0]), 2, `${w}, ${t}: ${k.className} fuera de la fila`);
+          const h = q('.main .side > .cal > .calhead'), kids = [...h.children].filter(seVe), nav = h.querySelector('.cnav');
+          ok(kids.length >= 3 && seVe(nav) && seVe(h.querySelector('.cfold.kvf')), `${w}, ${t}: la fila: ${kids.map(k => k.className).join(' | ')}`);
+          const primera = estrecha ? [h.querySelector('.cfold.kvf'), h.querySelector('.kv-tabs')] : kids;   // narrow: the fold and its tabs in the first row; its web's indicator and «‹ mes ›» may go under them
+          for (const k of primera) cerca(mid(k), mid(kids[0]), 2, `${w}, ${t}: ${k.className} fuera de la fila`);
+          if (estrecha && mid(nav) > mid(kids[0]) + 2) { const r = nav.getBoundingClientRect(), hr = h.getBoundingClientRect(); ok(r.top >= kids[0].getBoundingClientRect().bottom - 1 && hr.right - r.right < 24, `${w}, ${t}: «‹ mes ›» abajo, pero no en su fila a la derecha`); }
           const tt = [...h.querySelectorAll('.kvt')]; ok(tt.length === 3 && tt.every(x => Math.abs(mid(x) - mid(tt[0])) < 1 && x.scrollWidth <= x.clientWidth + 1), `${w}, ${t}: las pestañas se parten o se cortan`);
           ok(h.scrollWidth <= h.clientWidth + 1, `${w}, ${t}: la fila se sale (${h.scrollWidth} frente a ${h.clientWidth})`);
           const cm = h.querySelector('.cmes'); ok(cm.scrollWidth <= cm.clientWidth + 1, `${w}, ${t}: el mes se corta`);
@@ -41850,7 +41853,7 @@
       igual(n.total, 0, 'escribe: ' + n.de.join(', '));
     } finally { await gcFin(); }
   });
-  prueba('HD2', 'Con los dos plegados (D-148, D-628): la del calendario es una sola barra, como hoy, sin «Por qué» ni «Pagos»; pulsarla entera la abre en el calendario aunque se viera «Pagos»', async () => {
+  prueba('HD2', 'Con los dos plegados (D-148, D-628): la del calendario es una sola barra, como hoy, sin «Por qué» ni «Pagos»; pulsarla entera, o su flecha, la abre en el calendario aunque se viera «Pagos»', async () => {
     await gcBase();
     try {
       await gcAbre('pagos');
@@ -41861,6 +41864,11 @@
       const h = q('.main .side > .cal > .calhead'); h.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })); await espera(700);
       ok(!q('.main .side > .cal').classList.contains('fold'), 'pulsar la barra no la abre');
       ok(!gcPanel() && seVe(q('.main .side > .cal > .calbody')) && gcTab('cal').classList.contains('on'), 'no abre en el calendario');
+      // its arrow, the same (from the review: it opened on «Pagos»)
+      await gcAbre('pagos'); q('.main .side > .cal .cfold.kvf').click(); await espera(700);
+      ok(q('.main .side > .cal').classList.contains('fold') && q('.main .side > .tray').classList.contains('fold'), 'los dos no vuelven a plegarse');
+      q('.main .side > .cal .cfold.kvf').click(); await espera(700);
+      ok(!q('.main .side > .cal').classList.contains('fold') && !gcPanel() && gcTab('cal').classList.contains('on'), 'su flecha no abre en el calendario: ' + (gcPanel() && gcPanel().dataset.t));
     } finally { await gcFin(); }
   });
   prueba('HD3', 'Las pestañas siguen al mes del calendario (D-629, D-630): con «Por qué» o «Pagos» abierta, «‹ mes ›» sigue en la fila y cambia lo de dentro (octubre: sin porqué, sus pagos de agosto a octubre, octubre en negrita); vuelve con ›; nada escribe', async () => {
@@ -41883,24 +41891,27 @@
   });
   prueba('HD4', 'La zona de Kevin en el registro (D-627): «Por qué» y «Pagos» en `kevin`, nunca en las listas de «Vista cliente»; una parte que falla no sale y quitarla la quita; otro cliente vuelve a «Calendario»', async () => {
     await gcBase();
-    const V = M._in.vc, OTRO = 'hd4-otro';
+    const V = M._in.vc, OTRO = CLIENTE2;
     try {
       igual(V.kevin.map(p => p.id), ['porque', 'pagos'], 'la zona de Kevin');
-      ok(!V.pestanas.some(p => p.id === 'pagos') && !V.lado.some(p => p.id === 'pagos'), '«Pagos» en «Vista cliente»');
+      ok(!V.kevin.some(k => V.pestanas.includes(k) || V.lado.includes(k)), '«Por qué» o «Pagos» de Kevin en las listas de «Vista cliente»');   // its own «Tus pagos» is also 'pagos', in `lado`
       ok(V.zona('kevin') === V.kevin && V.zona('lado') === V.lado && V.zona('pestana') === V.pestanas, 'sus zonas');
-      V.poner('kevin', { id: 'hd4', orden: 30, titulo: 'HD4', html: () => '<p class="hd4">hd4</p>' });
+      V.poner('kevin', { id: 'hd4', orden: 30, titulo: 'HD4', html: () => '<p class="hd4">hd4 <a href="#hd4" class="hd4a">un enlace</a></p>' });
       await hasta(() => gcTabs().join() === 'cal,porque,pagos,hd4', 2000, 'una pestaña más: ' + gcTabs().join());
       ok(/hd4/.test((await gcAbre('hd4')).textContent), 'su panel');
+      // the focus on a link of its panel stays there when the calendar is drawn again (from the review: it went to the panel)
+      const en = gcPanel().querySelector('.hd4a'); en.focus(); ok(D.activeElement === en, 'el foco en el enlace');
+      M._in.render(); await espera(60); ok(D.activeElement === en && en.isConnected, 'al redibujar, el foco se va del enlace: ' + (D.activeElement && D.activeElement.className));
       V.poner('kevin', { id: 'hd4', orden: 30, titulo: 'HD4', sale: () => { throw new Error('hd4'); }, html: () => '' });
       await hasta(() => gcTabs().join() === 'cal,porque,pagos' && gcTab('cal').classList.contains('on'), 2000, 'la que falla sigue o no vuelve a «Calendario»: ' + gcTabs().join());
       V.quitar('kevin', 'hd4'); igual(V.kevin.map(p => p.id), ['porque', 'pagos'], 'quitarla');
       // another client: «Calendario»
       await gcAbre('pagos');
-      const r = await M.init({ client: OTRO, clientName: 'Otro HD4', month: MES, slots: [pub(1)], past: [], force: true }); ok(r && r.key, json(r)); await espera(150);
+      const r = await M.init({ client: OTRO, clientName: NOMBRE2, month: MES, slots: [pub(1)], past: [], force: true }); ok(r && r.key, json(r)); await espera(150);
       ok(gcTab('cal') && gcTab('cal').classList.contains('on') && !gcPanel(), 'otro cliente no abre en «Calendario»');
       await M.open(`${CLIENTE}-${MES}`); await espera(150);
       ok(gcTab('cal').classList.contains('on') && !gcPanel(), 'de vuelta, no en «Calendario»');
-    } finally { V.quitar('kevin', 'hd4'); if ((await M.clients()).some(c => c.id === OTRO)) igual(await M.removeClient(OTRO), true, 'no se borró el otro'); await gcFin(); }
+    } finally { V.quitar('kevin', 'hd4'); await M.open(`${CLIENTE}-${MES}`); for (const b of await M.boards()) if (b.client === OTRO) await M.purge(b.key); if ((await M.clients()).some(c => c.id === OTRO)) igual(await M.removeClient(OTRO), true, 'no se borró el otro'); await gcFin(); }
   });
   prueba('HD5', 'Teclado y foco (D-628): las flechas recorren «Calendario · Por qué · Pagos» (Inicio y Fin también), una sola en el orden de Tab, y el foco las sigue; sin cambios no se dibuja nada; un pago que cambia con el foco en una pestaña lo deja ahí', async () => {
     await gcBase();
@@ -41910,6 +41921,12 @@
       const tk = async (k, t) => { tecla(k, { en: D.activeElement }); await espera(80); ok(gcTab(t).classList.contains('on') && D.activeElement === gcTab(t), `${k}: no va a ${t}: ${D.activeElement && (D.activeElement.dataset.t || D.activeElement.className)}`); };
       await tk('ArrowRight', 'porque'); await tk('ArrowRight', 'pagos'); await tk('ArrowRight', 'cal'); await tk('ArrowLeft', 'pagos'); await tk('Home', 'cal'); await tk('End', 'pagos');
       igual(qa('.main .side > .cal .kvt').map(b => b.tabIndex), [-1, -1, 0], 'una sola en el orden de Tab');
+      // folded, the arrows only move along its bar (from the review: they opened it); a click opens it there
+      await gcAbre('cal'); q('.main .side > .cal .cfold.kvf').click(); await espera(700); ok(q('.main .side > .cal').classList.contains('fold'), 'no se plegó');
+      gcTab('cal').focus(); tecla('ArrowRight', { en: D.activeElement }); await espera(120);
+      ok(q('.main .side > .cal').classList.contains('fold') && D.activeElement === gcTab('porque') && gcTab('cal').classList.contains('on'), 'plegado, → lo abre o no pasa a «Por qué»: ' + (D.activeElement && D.activeElement.dataset.t));
+      tecla('End', { en: D.activeElement }); await espera(60); ok(D.activeElement === gcTab('pagos') && q('.main .side > .cal').classList.contains('fold'), 'plegado, Fin');
+      gcTab('pagos').click(); await espera(700); ok(!q('.main .side > .cal').classList.contains('fold') && gcPanel() && gcPanel().dataset.t === 'pagos', 'plegado, pulsar «Pagos» no lo abre en ella');
       const h0 = q('.main .side > .cal > .calhead'), p0 = gcPanel();
       for (let i = 0; i < 3; i++) M.calendario.kvAlDia(); await espera(60);
       ok(q('.main .side > .cal > .calhead') === h0 && gcPanel() === p0, 'sin cambios, se dibuja otra vez');

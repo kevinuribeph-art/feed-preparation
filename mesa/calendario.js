@@ -206,14 +206,15 @@
     const V = X.vc; if (!V || !V.kevin || !V.kevin.length || !cli) return [];
     if (kvCli !== cli) { kvCli = cli; kvTab = 'cal'; }
     const ctx = { cliente: cli, mes: m, S: X.S || null, cont: !!cont };
-    const de = (p, k, d) => { try { return typeof p[k] === 'function' ? p[k](ctx) : p[k] == null ? d : p[k]; } catch (e) { return d; } };   // one that fails doesn't show
-    return V.kevin.filter(p => de(p, 'sale', true)).map(p => ({ id: p.id, titulo: String(de(p, 'titulo', '') || ''), punto: de(p, 'punto', '') || null, html: () => String(de(p, 'html', '') || '') })).filter(p => p.titulo);
+    const de = (p, k, d) => { try { return typeof p[k] === 'function' ? p[k](ctx) : p[k] == null ? d : p[k]; } catch (e) { return d; } };
+    const sale = p => { try { return typeof p.sale === 'function' ? !!p.sale(ctx) : p.sale !== false; } catch (e) { return false; } };   // one that fails doesn't show
+    return V.kevin.filter(sale).map(p => ({ id: p.id, titulo: String(de(p, 'titulo', '') || ''), punto: de(p, 'punto', '') || null, html: () => String(de(p, 'html', '') || '') })).filter(p => p.titulo);
   }
   const KV_DOT = { pend: 'kvt-pend', tarde: 'kvt-tarde' };
   function kvTabsHTML(tabs, cual) {              // the vista cliente's look (.vcp-tab), with ids of its own
     return `<div class="vcp-tabs kv-tabs" role="tablist" aria-label="Este mes">${tabs.map(t => {
       const on = t.id === cual, pt = t.punto && KV_DOT[t.punto.k] ? t.punto : null;
-      return `<button type="button" class="vcp-tab kvt${on ? ' on' : ''}" role="tab" id="kvt-${esc(t.id)}" data-cal="kvtab" data-t="${esc(t.id)}" aria-selected="${on}" aria-controls="kvp" tabindex="${on ? 0 : -1}"${pt ? ` title="${esc(pt.t)}" aria-label="${esc(t.titulo + ' · ' + pt.t)}"` : ''}>${esc(t.titulo)}${pt ? `<i class="kvt-d ${KV_DOT[pt.k]}" aria-hidden="true"></i>` : ''}</button>`;
+      return `<button type="button" class="vcp-tab kvt${on ? ' on' : ''}" role="tab" id="kvt-${esc(t.id)}" data-cal="kvtab" data-t="${esc(t.id)}" aria-selected="${on}" aria-controls="kvp" tabindex="${on ? 0 : -1}"${pt ? ` title="${esc(pt.t)}" aria-label="${esc(t.titulo + ' · ' + pt.t)}"` : ''}><span class="kvt-t" data-l="${esc(t.titulo)}">${esc(t.titulo)}</span>${pt ? `<i class="kvt-d ${KV_DOT[pt.k]}" aria-hidden="true"></i>` : ''}</button>`;
     }).join('')}</div>`;
   }
   // what its tabs said when drawn (which ones, their dots, the open one's panel): kvAlDia draws the calendar again only when that
@@ -232,12 +233,17 @@
     if (mismo) { const t = old.scrollTop; ph.replaceWith(old); if (t) old.scrollTop = t; } else { ph.innerHTML = panel.h; ph._h = panel.h; sec._kvp = ph; }
   }
   // the focus on one of its tabs, the fold or the open panel stays there when the calendar is drawn again (a payment changes, a minute)
+  // (a link inside the panel, when the same panel stays, keeps it; if the panel changed, the panel)
   function kvFoco(sec) {
     const a = document.activeElement; if (!a || !sec.contains(a)) return null;
     if (a.matches('.calhead .kvt')) return `.kvt[data-t="${cssq(a.dataset.t)}"]`;
-    return a.matches('.calhead .cfold.kvf') ? '.cfold.kvf' : a.closest('.vcp-panel.kvp') ? ':scope > .vcp-panel.kvp' : null;
+    if (a.matches('.calhead .cfold.kvf')) return '.cfold.kvf';
+    return a.closest('.vcp-panel.kvp') ? { el: a, q: ':scope > .vcp-panel.kvp' } : null;
   }
-  function kvFocoVuelve(sec, q) { const b = q && sec.querySelector(q); if (b && b.getClientRects().length) { try { b.focus({ preventScroll: true }); } catch (e) { /* */ } } }
+  function kvFocoVuelve(sec, f) {
+    const el = f && f.el && f.el.isConnected && sec.contains(f.el) ? f.el : null, b = el || (f && sec.querySelector(f.q || f));
+    if (b && b.getClientRects().length && document.activeElement !== b) { try { b.focus({ preventScroll: true }); } catch (e) { /* */ } }
+  }
   let VE = { key: null, m: null };   // the month of a sporadic client's page, apart from the board's and «Solo contenido»'s (D-377)
   const espSec = sec => !!(sec && sec.dataset && sec.dataset.cli && sec.closest('.pp'));   // the calendar of a sporadic client's page (D-377)
   function render() { renderCal(); if (DV.el && !DV.tras) dvPintar(); }   // its day's window open: its list drawn again in its place (D-584)
@@ -341,11 +347,11 @@
     sec.innerHTML = cab + (panel ? `<div class="vcp-panel" id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-${esc(panel.id)}" data-t="${esc(panel.id)}" tabindex="0"></div>`
       : kPanel ? `<div class="vcp-panel kvp" id="kvp" role="tabpanel" aria-labelledby="kvt-${esc(kPanel.id)}" data-t="${esc(kPanel.id)}" tabindex="0"></div>`
       : `${leg}<div class="calbody"${conTabs ? ' id="vcp-p" role="tabpanel" aria-labelledby="vcp-t-cal"' : kTabs.length ? ' id="kvp" role="tabpanel" aria-labelledby="kvt-cal"' : ''}><div class="cgrid" style="grid-template-rows:24px repeat(${rows},minmax(58px,auto))${client || cont ? '' : ' min-content'}">${body}</div></div>`);
+    { const nb = sec.querySelector('.calbody'); if (nb) { nb.classList.toggle('cb-sigue', sig); if (top) nb.scrollTop = top; } }   // before anything measures (the focus going back): its fade goes on, it doesn't fade in again (D-612)
     if (panel) { const ph = sec.querySelector(':scope > .vcp-panel'); if (mismo) { ph.replaceWith(panelEl); if (pTop) panelEl.scrollTop = pTop; } else { ph.innerHTML = panel.html; ph._h = panel.html; } }   // the same panel stays as it is: nothing jumps
     if (kPanel) kvPanel(sec, kPanel); else sec._kvp = null;
     kvFocoVuelve(sec, kf);
     vcLado(X, root, vc.lado);
-    const nb = sec.querySelector('.calbody'); if (nb) { nb.classList.toggle('cb-sigue', sig); if (top) nb.scrollTop = top; }
     light();
     vencPintar(true);                            // the vencidas' window, if it is open (a ⌘Z, a change from elsewhere)
     sigueTodos();                                // its fade, if the month goes on below (D-612)
@@ -447,7 +453,7 @@
       const a = b.dataset.cal;
       if (a === 'paso') { if (!client) abrirPaso(b.dataset.paso, b.dataset.mes); return; }
       if (a === 'venc') { if (!client) abrirVencidas(); return; }
-      if (a === 'fold') { plegar(X, sec); return; }
+      if (a === 'fold') { if (!client && sec.classList.contains('fold') && sec.parentNode.querySelector(':scope > .tray.fold')) kvTab = 'cal'; plegar(X, sec); return; }   // both folded: on «Calendario», as its bar (D-628)
       if (a === 'vcir') { const t = vcPartes(X, view.m).tabs.find(x => x.id === b.dataset.t); if (t && t.abrir) t.abrir(); return; }   // its campaign's page (D-393)
       // Kevin's tabs (D-628): folded, pressing one opens the calendar in it; open, it shows in the calendar's place
       if (a === 'kvtab') { const t = b.dataset.t, cerrado = sec.classList.contains('fold'); if (b.classList.contains('on') && !cerrado) return; kvTab = t; if (cerrado) plegar(X, sec); else render(); kvFocoVuelve(sec, `.kvt[data-t="${cssq(t)}"]`); return; }
@@ -686,7 +692,9 @@
     const t = e.target; if (!t || !t.matches) return;
     if (t.matches('#mesa .cal .vcp-tab') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {   // the vista cliente's tabs, as a tab list (D-230)
       const ts = [...t.parentNode.querySelectorAll('.vcp-tab')].filter(x => x.getClientRects().length), i = ts.indexOf(t), k = e.key, n = k === 'Home' ? 0 : k === 'End' ? ts.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + ts.length) % ts.length;
-      e.preventDefault(); if (ts[n] && ts[n] !== t) ts[n].click(); return;
+      e.preventDefault(); if (!ts[n] || ts[n] === t) return;
+      if (t.matches('.kvt') && t.closest('.cal.fold')) { ts[n].focus(); return; }   // Kevin's, folded: the arrows only move along its bar; Enter or a click opens it (D-628)
+      ts[n].click(); return;
     }
     if (!t.matches('#mesa .detail[data-dlg="venc"] .vform input')) return;
     if (e.key === 'Enter') { e.preventDefault(); const b = t.closest('.vform').querySelector('[data-cal="v-rep-ok"], [data-cal="v-can-ok"]'); if (b) b.click(); }
@@ -951,6 +959,10 @@
 #mesa .kv-tabs{gap:2px}
 #mesa .calhead .kvt{display:inline-flex;align-items:center;gap:6px;padding:4px 11px}
 #mesa .kvt-d{width:7px;height:7px;flex:none;border-radius:50%}
+#mesa .kvt.on .kvt-d{box-shadow:0 0 0 1.5px currentColor}   /* on the chosen one's pill (cream in dark) the dot keeps its edge */
+#mesa .kvt-t{display:inline-flex;flex-direction:column}#mesa .kvt-t::after{content:attr(data-l);height:0;overflow:hidden;visibility:hidden;font-weight:600;pointer-events:none}   /* the bold one's width kept: nothing moves when choosing */
+#mesa .calhead.kvh>.kv-tabs{margin-right:8px}   /* its web's «● 7» apart from «Pagos ●» */
+#mesa .side>.cal.fold .kvt.on{background:none;color:var(--ink)}   /* folded, nothing shows open */
 #mesa .kvt-pend{background:var(--chg)}
 #mesa .kvt-tarde{background:var(--red)}
 #mesa .vcp-panel.kvp{padding:6px 16px 16px}
@@ -962,6 +974,7 @@
 #mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .kvt[data-t="cal"]{padding:0;background:none;color:var(--ink);font-size:17px;font-weight:800;letter-spacing:-.025em;cursor:pointer}
 #mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .cfold.kvf{padding:3px 0 3px 6px}
 #mesa:not(.client) .side:has(>.tray.fold):has(>.cal.fold:not([hidden]))>.cal .kv-tabs{margin:0 10px 0 -3px}
+@media (min-width:721px) and (max-width:820px){#mesa .calhead.kvh{gap:6px}#mesa .cfold.kvf{padding:3px}#mesa .calhead .kvt{padding:4px 8px;font-size:13px}#mesa .calhead.kvh>.kv-tabs{margin-right:0}}   /* a narrow column: the fold and its tabs in one row, «‹ mes ›» under them */
 /* the right column fills the screen as the portal's (D-293): «Tus pagos» on top, 1/3, and «Cómo fue» 2/3, each one scrolls inside; one alone fills it */
 #mesa .vc-lado{flex:0 0 360px;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,2fr);gap:12px;overflow:hidden}
 #mesa .vc-parte{min-height:0;overflow-y:auto;background:var(--panel);border-radius:var(--r-lg);padding:18px 20px 20px;color:var(--ink)}

@@ -160,7 +160,7 @@
       if (!l.length) { filas.push(`<span class="ifp-m${cl}${gr}">${esc(mesCorto(mm))}</span><span class="ifp-e${cl}${gr}">Sin factura</span><span class="ifp-i${gr}"></span>`); continue; }
       l.forEach((f, i) => {   // «Cobrada · 3 sep», «Pendiente · vence el 16 nov», «Retrasada 8 días · venció el 4 nov»; red only when late
         const g = i ? '' : gr;
-        filas.push(`<span class="ifp-m${cl}${g}">${i ? '' : esc(mesCorto(mm))}</span><span class="ifp-e${f.cls === 'tarde' ? ' ifp-tarde' : ''}${cl}${g}">${esc(f.t + (f.f ? ' · ' + f.f : ''))}</span><span class="ifp-i${f.otro ? ' ifp-otro' : ''}${g}">${esc(f.imp || '')}</span>${f.que ? `<span class="ifp-q">${esc(f.que)}</span>` : ''}`);
+        filas.push(`<span class="ifp-m${cl}${g}">${i ? '' : esc(mesCorto(mm))}</span><span class="ifp-e${f.cls === 'tarde' ? ' ifp-tarde' : ''}${cl}${g}">${esc(f.t + (f.f ? ' · ' + f.f : ''))}</span><span class="ifp-i${f.otro ? ' ifp-otro' : ''}${cl}${g}">${esc(f.imp || '')}</span>${f.que ? `<span class="ifp-q">${esc(f.que)}</span>` : ''}`);
       });
     }
     return `<div class="ifp-pg">${filas.join('')}</div>`;
@@ -247,11 +247,11 @@
 /* Kevin's tabs (D-628 to D-630): «Por qué» with «Cómo fue» under it, and «Pagos»; their panel is the calendar's (calendario.js) */
 #mesa .if-kv>.if-cf{margin-top:28px;max-width:440px}
 #mesa .if-kv-nada{margin:0;color:var(--mute);text-wrap:pretty}
-#mesa .ifp-pg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;max-width:440px}
+#mesa .ifp-pg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;max-width:380px}
 #mesa .ifp-m{grid-column:1;color:var(--mute)}
 #mesa .ifp-e{grid-column:2;color:var(--ink-2);min-width:0}
 #mesa .ifp-i{grid-column:3;color:var(--ink-2);text-align:right;white-space:nowrap}
-#mesa .ifp-i.ifp-otro{color:var(--mute)}
+#mesa .ifp-i.ifp-hoy{font-weight:600;color:var(--ink)}#mesa .ifp-i.ifp-otro{font-weight:400;color:var(--mute)}
 #mesa .ifp-pg .ifp-g{margin-top:8px}
 #mesa .ifp-q{grid-column:2 / 4;margin:-4px 0 2px;color:var(--mute);font-size:13px;text-wrap:pretty}
 #mesa .ifp-e.ifp-tarde{color:var(--red)}

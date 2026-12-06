@@ -41213,6 +41213,96 @@
   const m8bColor = c => { const m = String(c).match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); if (m) return [1, 2, 3].map(i => +m[i] * 255); const n = String(c).match(/[\d.]+/g).map(Number); return n.slice(0, 3); };
   const m8bLum = rgb => { const [r, g, b] = rgb.map(v => v / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const m8bContraste = (a, b) => { const [x, y] = [m8bLum(a), m8bLum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  prueba('HB6', 'Tres tareas seguidas con Intro (D-618, resto 16): crear no rehace el campo de la barra (Safari bajaría el teclado): el mismo campo, en su sitio, con el foco, vacío y con sus tipos a la vista; la lista ya enseña cada una', async () => {
+    await gdEnCara(async () => {
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      const in0 = gdFoco(), padre = in0.parentNode;
+      for (const t of ['HB6 una', 'HB6 dos', 'HB6 tres']) {
+        gdEscribe(t); gdIntro(); await hasta(async () => (await tareaDe(t)).length, 15000, 'la tarea ' + t);
+        await hasta(() => /HB6/.test(mvTxt(W.document.querySelector('#movil main'))) && mvTxt(W.document.querySelector('#movil main')).includes(t), 4000, 'la lista con ' + t);
+        ok(gdIn() === in0 && in0.isConnected && in0.parentNode === padre, 'tras crear «' + t + '», el campo es otro o se movió (Safari baja el teclado)');
+        igual([W.document.activeElement === in0, in0.value], [true, ''], 'tras crear «' + t + '», sin el foco o sin vaciar');
+        ok(gdVe(), 'tras crear «' + t + '», los tipos se plegaron con el campo en uso');
+      }
+      igual((await M._in.idbAll('tareas')).filter(x => /^HB6 /.test(x.txt)).length, 3, 'no están las tres');
+    });
+  });
+  prueba('HB7', 'El segmentado del iPhone en oscuro (D-618, resto 17): la opción elegida se distingue (contraste con su fondo ≥ 1,5 y su texto ≥ 4,5); en claro, como siempre; --panel-2 y --bg-2 no cambian', async () => {
+    await gdEnCara(async () => {
+      await irMovil('#tareas', '#movil .seg button.on');
+      const html = W.document.documentElement, t0 = html.getAttribute('data-theme');
+      const mide = () => { const on = W.document.querySelector('#movil .seg button.on'), seg = on.parentNode, cs = W.getComputedStyle(on);
+        return { on: m8bColor(cs.backgroundColor), seg: m8bColor(W.getComputedStyle(seg).backgroundColor), txt: m8bColor(cs.color), p2: W.getComputedStyle(on).getPropertyValue('--panel-2').trim().toUpperCase(), b2: W.getComputedStyle(on).getPropertyValue('--bg-2').trim().toUpperCase() }; };
+      try {
+        html.setAttribute('data-theme', 'light'); await espera(30); const c = mide();
+        igual([c.on.map(Math.round).join(','), c.p2], ['255,255,255', '#FFFFFF'], 'en claro cambió la opción elegida');
+        html.setAttribute('data-theme', 'dark'); await espera(30); const d = mide();
+        igual([d.p2, d.b2], ['#2F2822', '#29221D'], 'en oscuro cambiaron --panel-2 o --bg-2 (son de toda la Mesa)');
+        const c1 = m8bContraste(d.on, d.seg), c2 = m8bContraste(d.txt, d.on);
+        ok(c1 >= 1.5 && c2 >= 4.5, `en oscuro: la elegida frente a su fondo ${c1.toFixed(2)} (≥ 1,5), su texto ${c2.toFixed(2)} (≥ 4,5)`);
+      } finally { if (t0 == null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', t0); }
+    });
+  });
+  prueba('HB8', '«Hasta» en el iPhone (D-618, restos 19, 20 y 21): en la hoja de una tarea, el interruptor junto a su nombre, el día bajo los de las otras filas y su flecha la última, donde la de «Fecha»; apagado, el interruptor en el mismo sitio; una sesión de varios días dice «Hasta el …» (no «Termina el»); el icono de un aviso de error mide 20 px', async () => {
+    await gdEnCara(async C => {
+      const id = 'tkhb8hasta', ahora = new W.Date().toISOString(), T0 = { id, tipo: 'tarea', txt: 'Hasta HB8', fecha: '2026-11-05', fin: { fecha: '2026-11-07' }, creada: ahora, at: ahora };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(T0, id)); C.sv.escribirMac('tareas', id, T0); await M.movil.releer();
+      await irMovil('#tareas', `#movil [data-a="tver"][data-id="${id}"]`);
+      clicCara(`#movil [data-a="tver"][data-id="${id}"]`); const h = await hojaCara('.mv-hasta', 'la hoja');
+      const R = e => e.getBoundingClientRect(), fila = h.querySelector('.mv-hasta'), sw = fila.querySelector('.mv-sw'), dia = fila.querySelector('.mv-hasta-f'), fl = dia && dia.querySelector('.chev');
+      const fFecha = h.querySelector('[data-ed-abre="fecha"]'), flF = fFecha && fFecha.querySelector('.chev'), vF = fFecha && (fFecha.querySelector('.v') || fFecha);
+      ok(sw && dia && fl && flF, 'falta el interruptor, el día o una flecha');
+      ok(Math.abs(R(fl).right - R(flF).right) <= 1, `la flecha de «Hasta» no está donde la de «Fecha»: ${R(fl).right} / ${R(flF).right}`);
+      ok(R(sw).right <= R(dia).left + 1 && R(sw).left > R(fila.querySelector('.k')).right, 'el interruptor no va entre su nombre y el día');
+      const tF = [...fFecha.querySelectorAll('*')].find(n => /\d/.test(n.textContent) && !n.children.length) || vF;
+      ok(Math.abs(R(dia).left - R(fFecha.querySelector('.v') || tF).left) <= 1, `el día de «Hasta» no empieza donde el de «Fecha»: ${R(dia).left} / ${R(fFecha.querySelector('.v') || tF).left}`);
+      const x0 = R(sw).left; clicCara('#movil .hoja [data-ed-hasta]'); await espera(80);
+      const sw2 = W.document.querySelector('#movil .hoja .mv-hasta .mv-sw'); igual([sw2.getAttribute('aria-checked'), Math.round(R(sw2).left)], ['false', Math.round(x0)], 'apagado, el interruptor se movió');
+      clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(80); const dsc = W.document.querySelector('#movil .hoja [data-desc="si"]'); if (dsc) dsc.click();
+      await hasta(() => !W.document.querySelector('#movil .hoja'), 3000, 'cerrar la hoja');
+      // la sesión de varios días
+      const sid = 'sshb8dosdias', S0 = { id: sid, tipo: 'sesion', txt: 'Sesión HB8', fecha: '2026-11-05', hora: '10:00', fin: { fecha: '2026-11-06', hora: '14:00' }, cliente: M._in.CL[0].id, clientes: [M._in.CL[0].id], creada: ahora, at: ahora, fotos: [], sesion: { clase: 'foto', visible: true, plantilla: 1, apartados: [] } };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(S0, sid)); C.sv.escribirMac('tareas', sid, S0); await M.movil.releer(); await irMovil('#ses/' + sid, '#movil [data-a="sesfecha"]');
+      const por = mvTxt(W.document.querySelector('#movil main .por'));
+      ok(/^Hasta el 6 nov a las 14:00$/.test(por) && !/Termina el/.test(mvTxt(W.document.querySelector('#movil main'))), 'la sesión no dice «Hasta el …»: ' + por);
+      // cada mal(): su icono, 20 × 20
+      const m = W.document.createElement('div'); m.className = 'mal'; m.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"></svg><span>HB8</span>'; W.document.querySelector('#movil main').append(m);
+      const r = R(m.querySelector('svg')); m.remove(); igual([Math.round(r.width), Math.round(r.height)], [20, 20], 'el icono de mal() sin su tamaño');
+    });
+  });
+  prueba('HB9', 'Vigila el resto 18 (D-618: no se reproduce, el código no cambia): en Hoy, al cambiar el fin de una tarea, la fila nunca vuelve a enseñar los días de antes, con el servidor lento y con dos cambios seguidos', async () => {
+    const res = [];
+    for (const modo of ['lento', 'dos']) await gdEnCara(async C => {
+      relojEn('2026-11-05T09:00:00+01:00');
+      const id = 'tkhb9fin' + modo, ahora = new W.Date().toISOString(), T0 = { id, tipo: 'tarea', txt: 'Fin HB9', fecha: '2026-11-05', fin: { fecha: '2026-11-08' }, creada: ahora, at: ahora };
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(T0, id)); C.sv.escribirMac('tareas', id, T0);
+      await irMovil('#hoy', '#movil [data-a="avt"]'); await M.movil.releer();
+      if (W.document.querySelector('#movil [data-a="avt"]').getAttribute('aria-checked') !== 'true') clicCara('#movil [data-a="avt"]');
+      await hasta(() => W.document.querySelector(`#movil main [data-a="tver"][data-id="${id}"]`), 6000, 'la tarea en Hoy');
+      const vistas = [], mira = () => { const f = W.document.querySelector(`#movil main [data-a="tver"][data-id="${id}"]`); const t = f ? mvTxt(f).replace('Fin HB9 Tarea · ', '') : '(sin fila)'; if (vistas[vistas.length - 1] !== t) vistas.push(t); };
+      const mo = new W.MutationObserver(mira); mo.observe(W.document.querySelector('#movil'), { subtree: true, childList: true, characterData: true, attributes: true });
+      let raf = true; const bucle = () => { if (!raf) return; mira(); W.requestAnimationFrame(bucle); }; bucle();
+      if (modo === 'lento') C.corte.demora = 900;
+      const cambia = async dia => {
+        await hasta(() => W.document.querySelector(`#movil main [data-a="tver"][data-id="${id}"]`), 6000, 'la fila');
+        clicCara(`#movil [data-a="tver"][data-id="${id}"]`); await hojaCara('.mv-hasta', 'la hoja');
+        clicCara('#movil .hoja [data-ed-abre="hasta"]'); await hojaCara('.mv-hasta + .mv-desp .selcal', 'su calendario');
+        clicCara(`#movil .hoja .mv-hasta + .mv-desp [data-dia="${dia}"]`); await espera(60);
+        vistas.push('— GUARDAR ' + dia + ' —'); clicCara('#movil .hoja [data-ed-a="guardar"]');
+        await hasta(() => !W.document.querySelector('#movil .hoja'), 8000, 'cerrar');
+      };
+      try {
+        await cambia('2026-11-06');
+        if (modo === 'dos') await cambia('2026-11-07');
+        await hasta(() => !M.movil._ST.guardando, 15000, 'acabar'); await espera(2500); await M.movil.releer(); await espera(800);
+      } finally { raf = false; mo.disconnect(); C.corte.demora = 0; }
+      const ult = modo === 'dos' ? '7 nov' : '6 nov', k = vistas.findIndex(t => /GUARDAR/.test(t)), tras = vistas.slice(k + 1).filter(t => !/GUARDAR/.test(t));
+      const nueva = tras.findIndex(t => /6 nov|7 nov/.test(t)), vuelve = nueva < 0 || tras.slice(nueva).some(t => /8 nov/.test(t));
+      const vuelve2 = modo === 'dos' && tras.slice(tras.findIndex(t => /7 nov/.test(t))).some(t => /6 nov/.test(t));
+      if (vuelve || vuelve2 || !vistas[vistas.length - 1].includes(ult)) res.push(modo + ': ' + json(vistas));
+    });
+    igual(res, [], 'enseñó los días de antes');
+  });
   // ---- /mesa-80 · lote 2 ----
 
 

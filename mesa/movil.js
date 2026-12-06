@@ -195,6 +195,7 @@
 #movil .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:14px var(--pad) 0;padding:3px;border-radius:12px;background:var(--bg-2)}
 #movil .seg button{height:36px;border-radius:9px;font-size:15px;font-weight:500;color:var(--ink-2)}
 #movil .seg button.on{background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
+:root[data-theme="dark"] #movil .seg button.on,#movil[data-theme="dark"] .seg button.on{background:color-mix(in srgb,var(--panel-2) 86%,var(--ink))}
 #movil .mesnav{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 0 var(--pad)}
 #movil .mesnav h1{margin:0;font-weight:800;font-size:32px;line-height:1.08;letter-spacing:-.025em}
 #movil .mesnav .flechas{display:flex}
@@ -560,7 +561,7 @@
 #movil .vacio{margin:18px var(--pad) 0;padding:22px 18px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);color:var(--mute);font-size:15px;text-align:center}
 #movil .vacio b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 #movil .mal{margin:18px var(--pad) 0;padding:16px;border-radius:16px;background:var(--red-soft);color:var(--red);font-size:15px;display:flex;align-items:center;gap:12px}
-#movil .mal span{flex:1}
+#movil .mal span{flex:1}#movil .mal svg{flex:none;width:20px;height:20px}   /* cada mal() (resto 21, D-618): su icono iba sin tamaño */
 #movil .mal button{flex:none;height:var(--tap);padding:0 14px;border-radius:12px;background:var(--panel-2);color:var(--ink);font-weight:600}
 #movil .cifra:disabled{opacity:1}
 #movil .cifra:disabled .v,#movil .cifra:disabled .k{color:var(--faint)}
@@ -592,7 +593,7 @@
 #movil .campo:disabled .v{color:var(--mute)}
 #movil .campo:disabled .chev{opacity:0}
 #movil .campo .por{display:block;font-size:13px;color:var(--mute);font-weight:400}
-#movil .campo .v.dos{display:block;white-space:normal}#movil .campo:has(.v.dos){padding-top:8px;padding-bottom:8px}   /* un valor con su nota debajo (la fecha y «Ya está publicada…» o «Termina el…»): dos líneas, a la izquierda (D-452) */
+#movil .campo .v.dos{display:block;white-space:normal}#movil .campo:has(.v.dos){padding-top:8px;padding-bottom:8px}   /* un valor con su nota debajo (la fecha y «Ya está publicada…» o «Hasta el…», D-618): dos líneas, a la izquierda (D-452) */
 #movil .campo.pl .v.vista{white-space:nowrap}
 #movil .campo.pl.abierto{align-items:flex-start;padding-top:15px;padding-bottom:15px}
 #movil .campo.pl.abierto .v.vista{white-space:pre-line;overflow:visible;text-overflow:clip;color:var(--ink-2);display:block}
@@ -935,7 +936,7 @@
 #movil .campo.mv-av-pr{justify-content:center;color:var(--acc-ink);font-size:16px;font-weight:600}#movil .campo.mv-av-pr:disabled{color:var(--mute)}
 #movil .campo.mv-av-no .v{color:var(--mute);font-size:15px;font-weight:400}
 #movil .campo.mv-av-sw .mv-sw{padding:0}
-#movil .campo.mv-hasta .mv-sw{padding:0}#movil .campo.mv-hasta .mv-hasta-f{align-self:stretch;min-height:var(--tap)}#movil .campo.mv-hasta .mv-hasta-f:disabled{color:var(--mute)}#movil .campo.mv-hasta .mv-hasta-f .chev{margin-left:auto}   /* «Hasta» de una tarea (D-592): su último día, que abre su calendario, y el interruptor */
+#movil .campo.mv-hasta{display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:12px}#movil .campo.mv-hasta .k{width:auto;justify-self:start}#movil .campo.mv-hasta .k,#movil .campo.mv-hasta .mv-sw{grid-row:1;grid-column:1}#movil .campo.mv-hasta>.v{grid-row:1;grid-column:2}#movil .campo.mv-hasta .mv-sw{padding:0;justify-self:end}   /* el interruptor en la columna de la etiqueta, el día bajo los demás y su flecha al final (resto 19, D-618) */#movil .campo.mv-hasta .mv-hasta-f{align-self:stretch;min-height:var(--tap)}#movil .campo.mv-hasta .mv-hasta-f:disabled{color:var(--mute)}#movil .campo.mv-hasta .mv-hasta-f .chev{margin-left:auto}   /* «Hasta» de una tarea (D-592): su último día, que abre su calendario, y el interruptor */
 #movil .mv-av-rd{flex:none;width:22px;height:22px;color:var(--acc-ink)}#movil .mv-av-rd svg{width:22px;height:22px;display:block}
 #movil .hoja .grupo.mv-av-g1{margin-top:14px}#movil .hoja .mv-av-max{margin:8px 0 0}#movil .hoja .mv-av-off{margin:12px 0 0}
 #movil .mv-av-pz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 12px 14px 52px;font-size:16px;color:var(--mute)}
@@ -2302,6 +2303,30 @@
   // lo mismo que ya se ve no se toca (las fotos, el carrusel y su inercia siguen); otro dibujo de la misma pantalla conserva la foto
   // del carrusel en la que estaba (D-271, punto 5)
   let ULT = '', ULT_H = '';
+  // cambiar lo que hay alrededor de un nodo sin sacarlo del documento (Safari baja el teclado y VoiceOver pierde su cursor si lo que tiene
+  // el foco sale, aunque sea un momento, M7-17). quedan: nodo nuevo → nodo viejo que se queda; fin: el viejo ante el que van los nuevos (nunca se mueve)
+  const rodear = (viejo, nuevo, quedan, fin = null) => {
+    const sigue = new Set(quedan.values()); [...viejo.childNodes].forEach(n => { if (!sigue.has(n) && n !== fin) n.remove(); });
+    const orden = [...nuevo.childNodes].filter(n => quedan.has(n)).map(n => quedan.get(n)); let j = 0;
+    for (const n of [...nuevo.childNodes]) { if (quedan.has(n)) { j++; continue; } viejo.insertBefore(n, orden[j] || fin); }
+  };
+  const igualar = (v, n) => {   // el nodo viejo con los atributos del nuevo (su valor, nunca: es lo que se escribía)
+    for (const a of [...v.attributes]) if (a.name !== 'value' && !n.hasAttribute(a.name)) v.removeAttribute(a.name);
+    for (const a of [...n.attributes]) if (a.name !== 'value' && v.getAttribute(a.name) !== a.value) v.setAttribute(a.name, a.value);
+  };
+  // el campo de una barra «nueva» en el que se escribe conserva su nodo y los de encima: lo nuevo se dibuja alrededor (resto 16, D-618: Intro
+  // crea y el teclado se queda, tres tareas seguidas). false si lo nuevo no tiene esa barra o no está en el mismo sitio
+  function alrededor(i, frag) {
+    const nb = i.closest('.mv-nb[data-nb]'), nv = nb && frag.querySelector(`.mv-nb[data-nb="${nb.dataset.nb}"]`), ni = nv && nv.querySelector('[data-nueva]');
+    if (!ni) return false;
+    const vs = [], ns = []; for (let a = i; a && a !== raiz; a = a.parentNode) vs.push(a); for (let a = ni; a && a !== frag; a = a.parentNode) ns.push(a);
+    if (vs.length !== ns.length || vs.some((a, j) => a.tagName !== ns[j].tagName || a.parentNode === capas)) return false;
+    vs.forEach((a, j) => igualar(a, ns[j]));
+    for (let j = 1; j < vs.length; j++) rodear(vs[j], ns[j], new Map([[ns[j - 1], vs[j - 1]]]));
+    rodear(raiz, frag, new Map([[ns[ns.length - 1], vs[vs.length - 1]]]), capas.parentNode === raiz ? capas : null);
+    if (capas.parentNode !== raiz) raiz.appendChild(capas);
+    return true;
+  }
   function dibujar(html) {
     PEND_PINTAR = false;
     // a row that went (dzSalir) and whose save didn't take it away (no cloud, a failure, «se queda lo de la Mesa») is drawn again, even
@@ -2312,8 +2337,10 @@
     const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
-    [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
-    if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
+    if (!(fa && raiz.contains(fa) && fa.matches && fa.matches('[data-nueva]') && alrededor(fa, t.content))) {
+      [...raiz.childNodes].forEach(n => { if (n !== capas) n.remove(); });
+      if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
+    }
     ULT = html; ULT_H = location.hash;
     ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
@@ -2553,7 +2580,7 @@
     const tira = fotos.length ? `<span class="lbl">Fotos</span><div class="mv-tira" role="list">${fotos.map((f, i) => { const q = f.w > 0 && f.h > 0 ? f.w / f.h : 4 / 5; return `<span class="mv-tf" role="listitem" aria-label="Foto ${i + 1} de ${fotos.length}" style="--r:${q.toFixed(4)}">${fotoArch('tareas', x.id, `el valor.fotos[${i}].blob`, 140 * q)}</span>`; }).join('')}</div>` : '';
     // «Hasta» (D-592): apagada de serie; al encenderla, el día siguiente y su calendario abierto (desde el día siguiente al de inicio);
     // su fecha abre el calendario; apagarla quita el fin. Mover la fecha mueve el fin con ella (la regla del núcleo, moverInicio)
-    const hastaHTML = () => `<div class="campo mv-hasta${ed.fin ? ' on' : ''}"><span class="k" id="mv-hasta-k">Hasta</span>${ed.fin ? `<button type="button" class="v mv-hasta-f" data-ed-abre="hasta" aria-expanded="${abre === 'hasta'}" aria-label="${esc('Último día: ' + cap1(DL[dow(ed.fin)]) + ' ' + corto(ed.fin))}"${off ? ' disabled' : ''}>${esc(cap1(DS[dow(ed.fin)]) + ' ' + corto(ed.fin))}<span class="chev">${ic(abre === 'hasta' ? 'arriba' : 'abajo')}</span></button>` : '<span class="v"></span>'}<button type="button" class="mv-sw" role="switch" aria-checked="${!!ed.fin}" aria-labelledby="mv-hasta-k" data-ed-hasta${off ? ' disabled' : ''}><i aria-hidden="true"></i></button></div>`
+    const hastaHTML = () => `<div class="campo mv-hasta${ed.fin ? ' on' : ''}"><span class="k" id="mv-hasta-k">Hasta</span><button type="button" class="mv-sw" role="switch" aria-checked="${!!ed.fin}" aria-labelledby="mv-hasta-k" data-ed-hasta${off ? ' disabled' : ''}><i aria-hidden="true"></i></button>${ed.fin ? `<button type="button" class="v mv-hasta-f" data-ed-abre="hasta" aria-expanded="${abre === 'hasta'}" aria-label="${esc('Último día: ' + cap1(DL[dow(ed.fin)]) + ' ' + corto(ed.fin))}"${off ? ' disabled' : ''}>${esc(cap1(DS[dow(ed.fin)]) + ' ' + corto(ed.fin))}<span class="chev">${ic(abre === 'hasta' ? 'arriba' : 'abajo')}</span></button>` : '<span class="v"></span>'}</div>`
       + (abre === 'hasta' && ed.fin ? `<div class="mv-desp">${calendarioHTML(ed.fin, mesH || ed.fin.slice(0, 7), { desde: addD(ed.fecha, 1), hasta: '9999-12-31' }, { pie: `<button type="button" class="lnk" data-ed-sinfin>Sin fin</button>` })}</div>` : '');
     const pinta = () => {
       const vivas = ed.subs.filter(y => !y.quitada), h = vivas.filter(y => y.hecha).length;
@@ -2668,7 +2695,7 @@
     const off = sinRed(), dis = off ? ' disabled' : '', iop = sesCurso('sesInicio'), cop = sesCurso('sesClientes'), nop = sesCurso('sesNombre');
     const ini = iop ? { fecha: iop.valor.fecha, hora: iop.valor.hora } : { fecha: v.fecha, hora: v.hora }, clis = cop ? cop.valor : v.clientes, nombre = nop ? nop.valor : v.nombre;
     const cuando = ini.fecha ? `${campoFecha({ dia: ini.fecha, hora: ini.hora })}${!iop && v.fin && v.fin.hora && v.fin.fecha === v.fecha ? '\u00a0–\u00a0' + v.fin.hora : ''}` : 'Sin fecha';
-    const fin = !iop && v.fin && v.fin.fecha && v.fin.fecha !== v.fecha ? `<span class="por">Termina el ${esc(corto(v.fin.fecha))}${v.fin.hora ? ' a las ' + esc(v.fin.hora) : ''}</span>` : '';
+    const fin = !iop && v.fin && v.fin.fecha && v.fin.fecha !== v.fecha ? `<span class="por">Hasta el ${esc(corto(v.fin.fecha))}${v.fin.hora ? ' a las ' + esc(v.fin.hora) : ''}</span>` : '';
     const fotoMap = new Map(v.fotos.map(f => [f.id, f]));
     const q = id => { const f = fotoMap.get(id); return f && f.w && f.h ? f.w / f.h : 1; };
     const apHTML = a => {
@@ -3866,7 +3893,9 @@
     // nada (no llegaría: su campana ni se ve)
     if (tipo === 'tarea' && fecha && Array.isArray(st.aviso) && !M.avisos.paso(fecha)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando: st.aviso }, visto: { cuando: null }, nombre: txt, tras: opT });
     const g = guardar(ops);   // ya apuntada: la barra se vacía al momento y se guarda de fondo
-    nbVaciar(k); pintar();
+    const i0 = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`), sigue = !!i0 && D.activeElement === i0;
+    nbVaciar(k); if (sigue) nbDe(k).abierta = true;   // su campo conserva el foco (y el teclado): sus tipos se quedan, para la siguiente (D-618)
+    pintar();
     await g;
   }
   raiz.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-nueva]')) { e.preventDefault(); const b = e.target.closest('[data-nb]'); crearTarea(b ? b.dataset.nb : 't'); } });
@@ -3899,11 +3928,6 @@
     i.toggleAttribute('data-nota', ni.hasAttribute('data-nota'));
     // el campo, su caja y los botones de tipo no se mueven (sacar del documento, aunque sea un momento, lo que tiene el foco lo desenfoca y
     // VoiceOver pierde su cursor): cambia lo que tienen alrededor, y los tipos, en su sitio. quedan: lo nuevo → lo de antes que se queda
-    const rodear = (viejo, nuevo, quedan) => {
-      const sigue = new Set(quedan.values()); [...viejo.childNodes].forEach(n => { if (!sigue.has(n)) n.remove(); });
-      const orden = [...nuevo.childNodes].filter(n => quedan.has(n)).map(n => quedan.get(n)); let j = 0;
-      for (const n of [...nuevo.childNodes]) { if (quedan.has(n)) { j++; continue; } viejo.insertBefore(n, orden[j] || null); }
-    };
     const sv = [...nb.children].find(n => n.matches('.seg.mv-nb-tipos')), sn = [...nv.children].find(n => n.matches('.seg.mv-nb-tipos')), q = new Map([[nc, oc]]);
     if (sv && sn && sv.children.length === sn.children.length && [...sv.children].every((b0, j) => b0.dataset.ntipo === sn.children[j].dataset.ntipo)) {
       sv.hidden = sn.hidden; [...sn.children].forEach((b1, j) => { const b0 = sv.children[j]; b0.className = b1.className; b0.setAttribute('aria-checked', b1.getAttribute('aria-checked')); b0.disabled = b1.disabled; });

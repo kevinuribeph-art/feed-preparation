@@ -12852,7 +12852,7 @@
     } finally { relojVuelve(); }
   });
 
-  prueba('PP5', 'Tareas: con Enter, hechas tachadas hasta mañana, vencidas siempre y en rojo, «Todas», el alcance 1S · 1M · 2M · 3M recordado, «Sin fecha» a la derecha, Semana y Mes naturales; ⌘Z propio sin tocar el del tablero; el interruptor «Tareas» de Avisos (D-180)', async () => {
+  prueba('PP5', 'Tareas: con Enter, hechas tachadas hasta mañana, vencidas siempre y en rojo, «Todas», el alcance 1S · 1M · 3M recordado (al día a propósito, D-625: sin «2M»), «Sin fecha» a la derecha, Semana y Mes naturales; ⌘Z propio sin tocar el del tablero; el interruptor «Tareas» de Avisos (D-180)', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
@@ -42000,6 +42000,79 @@
       const sl0 = M._in.S.slots; M._in.S.slots = sl0.filter(s => s.id !== 'col-hc5');
       try { igual(await socio(), [], 'el tablero abierto, sin guardar, no cuenta como está'); } finally { M._in.S.slots = sl0; }
     } finally { P.getAll = ga0; }
+  });
+  prueba('HC6', 'El alcance de la Lista del Mac, 1S · 1M · 3M (D-625): sin «2M»; un «2m» guardado abre en 3M sin escribir nada; la regla es una, la que lee también el iPhone', async () => {
+    await M.flush();
+    W.localStorage.setItem('mesa-pp-alcance', '2m');
+    try {
+      await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada');
+      await hasta(() => M.personal && M.personal._p, 15000, 'personal.js');
+      igual(M.personal.alcances && M.personal.alcances.opciones.map(o => o.corto), ['1S', '1M', '3M'], 'las opciones');
+      igual(['2m', '3m', 'sem', '1m', 'otro', null].map(v => M.personal.alcances.leer(v)), ['3m', '3m', 'sem', '1m', '1m', '1m'], 'cómo se lee lo guardado');
+      await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'lista' }); await M.personal.render();
+      const bs = qa('.pp-rg [data-r]');
+      igual(bs.map(b => b.textContent), ['1S', '1M', '3M'], 'el segmentado del Mac');
+      igual(bs.filter(b => b.classList.contains('on')).map(b => b.dataset.r), ['3m'], 'un «2m» guardado no abre en 3M');
+      igual(W.localStorage.getItem('mesa-pp-alcance'), '2m', 'abrir escribió el alcance');
+    } finally { W.localStorage.removeItem('mesa-pp-alcance'); paginaCerrada(); }
+  });
+  prueba('HC7', '«Más adelante» del iPhone, hasta 1S · 1M · 3M (D-625): el segmentado en su cabecera, pequeño y a 44 px de toque; empieza en 1M; solo recorta «Más adelante» (lo vencido, hoy, mañana, lo de varios días que dura y «Sin fecha», siempre), tareas, sesiones y reuniones por igual, con la regla del Mac; lo recuerda su aparato (no el del Mac); vacío por el recorte, su cabecera se queda; Notas no lo lleva', async () => {
+    const key = await tableroMovil(); await sinTareas(); await seListo();
+    const ahora = '2026-11-01T09:00:00.000Z', t = (id, txt, fecha, mas = {}) => ({ id, tipo: 'tarea', txt, ...(fecha ? { fecha } : {}), creada: ahora, at: ahora, ...mas });
+    const R = [t('tkhc7pasad01', 'HC7 vencida', '2026-11-01'), t('tkhc7hoy0001', 'HC7 hoy', '2026-11-05'), t('tkhc7man0001', 'HC7 mañana', '2026-11-06'),
+      t('tkhc7dura001', 'HC7 dura', '2026-11-03', { fin: { fecha: '2026-11-09' } }), t('tkhc7d4s0001', 'HC7 en una semana', '2026-11-09'), t('tkhc7d20m001', 'HC7 en un mes', '2026-11-25'),
+      t('tkhc7d120001', 'HC7 en cuatro meses', '2027-03-05'), t('tkhc7sinf001', 'HC7 sin fecha', ''), { id: 'nthc7nota001', tipo: 'nota', txt: 'HC7 nota', creada: ahora, at: ahora }];
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
+    const s1 = await M.sesiones._test.crear({ txt: 'HC7 sesión en dos meses', clase: 'foto', fecha: '2026-12-25', hora: '10:00', cliente: CLIENTE });
+    const s2 = await M.sesiones._test.crear({ txt: 'HC7 reunión en tres meses', clase: 'reunion', fecha: '2027-01-24', hora: '17:00', cliente: CLIENTE, visible: false });
+    ok(s1 && s2, 'sin las sesiones');
+    W.localStorage.removeItem('mesa-movil-alcance'); W.localStorage.setItem('mesa-pp-alcance', '3m');
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
+          await irMovil('#tareas', '#movil [data-a="tvista"]');
+          const sec = g => W.document.querySelector(`#movil main .sec${g === 'despues' ? '[data-sec="despues"]' : ''}`);
+          const filas = () => [...W.document.querySelectorAll('#movil main .sec .tarea .tt')].map(x => x.textContent.trim()).filter(x => /^HC7/.test(x));
+          const enDesp = () => [...W.document.querySelectorAll('#movil main .sec[data-sec="despues"] .tarea .tt')].map(x => x.textContent.trim());
+          const siempre = ['HC7 vencida', 'HC7 hoy', 'HC7 dura', 'HC7 mañana', 'HC7 sin fecha'];
+          const seg = () => [...W.document.querySelectorAll('#movil [data-a="talc"]')];
+          ok(sec('despues') && sec('despues').querySelector('.sec-h .seg.mv-alc'), 'sin el segmentado en la cabecera de «Más adelante»');
+          igual(seg().map(b => [b.textContent, b.getAttribute('aria-pressed')]), [['1S', 'false'], ['1M', 'true'], ['3M', 'false']], 'empieza en 1M');
+          const malos = seg().filter(b => { const d = diana(b); return d.h < 43.5 || d.w < 43.5 || b.getBoundingClientRect().height > 34 || b.scrollWidth > b.clientWidth + 1; }).map(b => `${b.textContent} ${Math.round(diana(b).h)}/${Math.round(b.getBoundingClientRect().height)}/${b.scrollWidth}>${b.clientWidth}`);
+          ok(!malos.length, 'un botón sin sus 44 px de toque, grande o cortado: ' + malos.join(', '));
+          ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
+          igual(enDesp(), ['HC7 en una semana', 'HC7 en un mes'], '«Más adelante» con 1M');
+          ok(siempre.every(x => filas().includes(x)), 'con 1M falta lo que sale siempre: ' + filas().join(', '));
+          const esc = contarEscrituras();
+          clicCara('#movil [data-a="talc"][data-r="sem"]'); await espera(80);
+          igual(enDesp(), ['HC7 en una semana'], '«Más adelante» con 1S');
+          ok(siempre.every(x => filas().includes(x)), 'con 1S falta lo que sale siempre: ' + filas().join(', '));
+          igual([W.localStorage.getItem('mesa-movil-alcance'), W.localStorage.getItem('mesa-pp-alcance')], ['sem', '3m'], 'lo recuerda su aparato (no el del Mac)');
+          igual(esc.total, 0, 'elegir escribió en la Mesa');
+          ok(W.document.activeElement && W.document.activeElement.matches('[data-a="talc"][data-r="sem"]'), 'el foco no sigue en lo elegido');
+          clicCara('#movil [data-a="talc"][data-r="3m"]'); await espera(80);
+          igual(enDesp(), ['HC7 en una semana', 'HC7 en un mes', 'HC7 sesión en dos meses', 'HC7 reunión en tres meses'], '«Más adelante» con 3M');
+          // la regla, la del Mac: lo de «Más adelante» en cada alcance, lo que entra en la Lista del Mac
+          const L0 = await M.personal.lista();
+          for (const a of ['sem', '1m', '3m']) {
+            const ids = L0.filter(x => x.grupo === 'despues' && x.alc && x.alc[a]).map(x => x.txt);
+            ok(ids.length && ids.every(x => !/cuatro meses/.test(x)), `la regla con ${a}: ` + ids.join(', '));
+          }
+          // recargando, lo elegido sigue
+          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="talc"]');
+          igual(seg().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.r), ['3m'], 'tras volver, lo elegido no sigue');
+          // todo lo de «Más adelante» fuera del recorte: su cabecera se queda, sin nada debajo
+          await M._in.diario.sinDiario('tareas', 'readwrite', st => ['tkhc7d4s0001', 'tkhc7d20m001'].forEach(id => st.delete(id)));
+          W.localStorage.setItem('mesa-movil-alcance', 'sem'); await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
+          ok(sec('despues') && sec('despues').querySelector('[data-a="talc"]') && !sec('despues').querySelector('.lista'), '«Más adelante» vacío por el recorte: sin su cabecera o con lista');
+          // Notas, sin el segmentado
+          clicCara('#movil [data-a="tvista"][data-v="notas"]'); await hasta(() => W.location.hash === '#tareas/notas', 3000, 'Notas');
+          await espera(80); ok(!W.document.querySelector('#movil [data-a="talc"]'), 'Notas lleva el segmentado');
+        } finally { await C.fin(); }
+      }, { w: 375, h: 812 });
+    } finally { W.localStorage.removeItem('mesa-movil-alcance'); W.localStorage.removeItem('mesa-pp-alcance'); await sinTareas(); }
   });
   // ---- /mesa-80 · lote 3 ----
 

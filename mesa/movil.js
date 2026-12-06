@@ -133,6 +133,10 @@
 #movil .mv-escli{padding:0 var(--pad);margin-top:14px}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center;padding:0}
 #movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center}
 #movil .sec-h.roja h2{color:var(--red)}
+#movil .sec-h.mv-alch{align-items:center}
+#movil .seg.mv-alc{margin:0;padding:2px;border-radius:10px;grid-auto-columns:auto}
+#movil .seg.mv-alc button{position:relative;height:30px;min-height:30px;min-width:44px;padding:0 11px;border-radius:8px;font-size:13px}
+#movil .seg.mv-alc button::after{content:'';position:absolute;inset:-7px 0}
 #movil .cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px var(--pad) 0}
 #movil .cifra{position:relative;text-align:left;min-height:84px;padding:12px 14px 12px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .cifra .v{display:block;font-weight:800;font-size:30px;line-height:1;letter-spacing:-.03em}
@@ -2038,6 +2042,9 @@
 
   // ---------- Tareas ----------
   let FILTRO_T = '';
+  // «Más adelante» hasta 1S · 1M · 3M (D-625): lo recuerda este aparato (empieza en 1M); qué entra con cada uno, del núcleo (`alc`)
+  const K_ALC = 'mesa-movil-alcance', alcT = () => (M.personal.alcances ? M.personal.alcances.leer(lsG(K_ALC)) : null);
+  const segAlc = a => `<div class="seg mv-alc" role="group" aria-label="Hasta dónde">${M.personal.alcances.opciones.map(o => `<button type="button" class="${o.a === a ? 'on' : ''}" data-a="talc" data-r="${esc(o.a)}" aria-pressed="${o.a === a}" aria-label="${esc(o.largo)}">${esc(o.corto)}</button>`).join('')}</div>`;
   // «Tareas N · Notas N» (D-387): dos vistas de la misma pestaña, como «Mensuales · Esporádicos»; se entra en Tareas (#tareas) y
   // Notas es #tareas/notas, sin apilar. Las notas, con su cliente, y al final «Hechas · N» plegado (D-385). Lo cuenta el núcleo
   let NOT_H = false, HH_T = false;   // «Hechas · N» de Notas y «Hechas hoy · N» de Tareas (D-411): plegados al entrar
@@ -2063,7 +2070,9 @@
     }
     const G = [['pasado', 'Se ha pasado'], ['hoy', 'Hoy'], ['man', 'Mañana'], ['despues', 'Más adelante'], ['sinfecha', 'Sin fecha']];
     let alguno = false;
-    G.forEach(([k, t], i) => { const g = l.filter(x => x.grupo === k); if (!g.length) return; alguno = true; html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}"><h2>${t}</h2></div><div class="lista">${g.map(tareaHTML).join('')}</div></section>`; });
+    const aT = alcT();   // «Más adelante», recortado; vacío por el recorte, su cabecera se queda para poder ampliar (D-625)
+    G.forEach(([k, t], i) => { const g0 = l.filter(x => x.grupo === k); if (!g0.length) return; alguno = true; const corta = k === 'despues' && aT, g = corta ? g0.filter(x => !x.alc || x.alc[aT]) : g0;
+      html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}${corta ? ' data-sec="despues"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}${corta ? ' mv-alch' : ''}"><h2>${t}</h2>${corta ? segAlc(aT) : ''}</div>${g.length ? `<div class="lista">${g.map(tareaHTML).join('')}</div>` : ''}</section>`; });
     if (!alguno) html += vacio('Nada en tareas', FILTRO_T ? 'Este cliente no tiene tareas.' : 'Escribe una arriba.');
     html += hhoyHTML(HH.filter(conF), HH_T, 'hhoy', tareaHTML);
     return html + '</main>' + tabs('tareas');
@@ -3208,6 +3217,7 @@
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
       case 'tcli': FILTRO_T = b.dataset.c || ''; return pintar();
+      case 'talc': { const v = alcT() && M.personal.alcances.leer(b.dataset.r); if (!v || v === alcT()) return; lsS(K_ALC, v); pintar(); const t = raiz.querySelector(`[data-a="talc"][data-r="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'cvista': { const v = b.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)
       case 'nothechas': NOT_H = !NOT_H; pintar(); { const t = raiz.querySelector('[data-a="nothechas"]'); if (t) t.focus({ preventScroll: true }); } return;

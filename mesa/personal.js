@@ -18,6 +18,9 @@
   const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const INI = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const LS_FILA = 'mesa-pp-fila', LS_ALC = 'mesa-pp-alcance', LS_VISTA = 'mesa-pp-vista';   // remembered in this browser
+  // the scope of the Lista, 1S · 1M · 3M (D-625; «2M» went): a «2m» saved before reads as 3M (nothing seen before hides); anything
+  // else, as 1M. The iPhone's has its own key (mesa-movil-alcance) and reads it with this one
+  const ALC = ['sem', '1m', '3m'], alcLeer = v => (v === '2m' ? '3m' : ALC.includes(v) ? v : '1m');
   const SS_CLI = 'mesa-pp-cliente';            // this tab left the page for a client: a reload stays there
   const SS_CV = 'mesa-pp-cvista', SS_ESP = 'mesa-pp-esp', SS_CAMP = 'mesa-pp-camp';   // «Mensuales · Esporádicos» as this tab left it, and a sporadic client's page open in it (lote 5 de la 4.55, D-377)
   const SS_TAREAS = 'mesa-pp-tareas';          // Tareas folded ('1') or open ('0') as this tab left it (D-225); a new tab, folded
@@ -88,7 +91,7 @@
     on: false, filtro: null, modo: 'semana', desp: 0, abiertos: new Set(), plg: { ...PLG0 }, avTareas: false,
     tcli: null, tsem: 0, tmes: 0, ttodas: false, hh: null, arr: null, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
     fila: [1, 2, 5].includes(+lsGet(LS_FILA)) ? +lsGet(LS_FILA) : 2,
-    alcance: ['sem', '1m', '2m', '3m'].includes(lsGet(LS_ALC)) ? lsGet(LS_ALC) : '1m',
+    alcance: alcLeer(lsGet(LS_ALC)),
     vista: ['lista', 'semana', 'mes'].includes(lsGet(LS_VISTA)) ? lsGet(LS_VISTA) : 'lista'
   };
   let D = null;                                // what was read: {CL, boards, S}
@@ -532,13 +535,17 @@
   const SALE = new Map(), SALE_MS = 1000;   // id → {t: its timer, g: the group it was checked in, where it stays meanwhile}
   const sigueHoy = (k, hoy) => !hechaHoy(k, hoy) || SALE.has(k.id);   // still in its row: not done today, or just checked
   const hechasHoy = (hoy, cli) => enLista().filter(k => hechaHoy(k, hoy) && (!cli || conCli(k, cli))).sort((a, b) => String(b.hecha).localeCompare(String(a.hecha)));
-  const RANGO = { sem: ['1 semana', '1S'], '1m': ['1 mes', '1M'], '2m': ['2 meses', '2M'], '3m': ['3 meses', '3M'] };
-  function alcance(hoy) {                      // back and ahead from today
-    if (st.alcance === 'sem') return [addD(hoy, -7), addD(hoy, 7)];
-    const n = +st.alcance.charAt(0), dd = hoy.slice(7);
+  const RANGO = { sem: ['1 semana', '1S'], '1m': ['1 mes', '1M'], '3m': ['3 meses', '3M'] };
+  function alcance(hoy, a = st.alcance) {      // back and ahead from today; a: the scope (the iPhone passes its own, D-625)
+    if (a === 'sem') return [addD(hoy, -7), addD(hoy, 7)];
+    const n = +a.charAt(0), dd = hoy.slice(7);
     const lim = (m, d) => { const f = finMes(m); return (m + d) > f ? f : m + d; };
     return [lim(I().addMonths(hoy.slice(0, 7), -n), dd), lim(I().addMonths(hoy.slice(0, 7), n), dd)];
   }
+  // what of the dated ones enters the Lista (D-180, D-411; one rule for the Mac and the iPhone, D-625): the overdue, always; off,
+  // what is left to do up to the scope and still going, and what was just checked a moment; with «Todas», what falls in the scope
+  const alcEntra = (k, hoy, [r0, r1], todas) => !!k.fecha && ((!k.hecha && ultDia(k) < hoy) || (todas ? ((k.fecha >= r0 && k.fecha <= r1) || (k.fecha < r0 && ultDia(k) >= r0))
+    : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))));
   const barraPg = (h, n) => `<span class="pp-pb" aria-hidden="true"><i style="width:${(h / n * 100).toFixed(1)}%"></i></span>`;
   const fotosURL = f => { if (!f || !(f.mini instanceof Blob)) return ''; let u = MINI.get(f.id); if (!u) { u = URL.createObjectURL(f.mini); MINI.set(f.id, u); } return u; };
   // pg: {cli}, the list of a sporadic client's page (D-377): only its tasks (its sessions go in its agenda), all those ahead, without
@@ -599,7 +606,7 @@
       const [r0, r1] = pg ? ['0000-01-01', '9999-12-31'] : alcance(hoy), en = d => d >= r0 && d <= r1;
       // apagado: what is left to do up to the scope (what was done today goes to «Hechas hoy · N», D-411; just checked, struck out
       // a moment); encendido: also what was done, within the scope. The overdue ones, always (D-180)
-      const lf = l.filter(k => k.fecha && (venc(k) || (ttodas ? (en(k.fecha) || (k.fecha < r0 && ultDia(k) >= r0)) : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))))).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
+      const lf = l.filter(k => alcEntra(k, hoy, [r0, r1], ttodas)).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
       barra = `<span class="pp-tsw"><div class="seg pp-rg" role="group" aria-label="Hasta dónde">${Object.keys(RANGO).map(k => `<button type="button" class="${st.alcance === k ? 'on' : ''}" data-pp="alcance" data-r="${k}" aria-pressed="${st.alcance === k}" title="${RANGO[k][0]} atrás y adelante">${RANGO[k][1]}</button>`).join('')}</div>${sw}</span>`;
       // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante» up to the
       // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
@@ -905,7 +912,8 @@
     const venc = !k.hecha && !!k.fecha && ultDia(k) < hoy, g = grupoT(k, hoy), n = (k.subtareas || []).length;
     return { id: k.id, tipo: k.tipo, reunion: k.tipo === 'sesion' && esReunion(k), txt: String(k.txt || ''), fecha: k.fecha || null, hora: (k.tipo === 'sesion' || k.tipo === 'tarea') && k.fecha ? k.hora || '' : '', fin: k.fecha ? ultDia(k) : null,   // reunion: a meeting, its own drawing in the phone's Tareas too (D-382)
       clientes: clis(k).filter(cliOk), hecha: k.hecha || null, venc, grupo: g, marca: marcaT(k, hoy), detalles: String(k.detalles || ''), subtareas: n ? { n, hechas: k.subtareas.filter(x => x.hecha).length } : null,
-      fotos: k.tipo === 'nota' ? 0 : (k.fotos || []).length, creada: k.creada || null, rango: rangoT(k) };   // a note keeps a task's photos without showing them (D-413); rango: a task's days, «4 – 6 dic» (D-590)
+      fotos: k.tipo === 'nota' ? 0 : (k.fotos || []).length, creada: k.creada || null, rango: rangoT(k),
+      alc: k.fecha && k.tipo !== 'nota' ? Object.fromEntries(ALC.map(a => [a, alcEntra(k, hoy, alcance(hoy, a), false)])) : null };   // with each scope, whether it's seen (the Mac's rule: the iPhone's «Más adelante», D-625)   // a note keeps a task's photos without showing them (D-413); rango: a task's days, «4 – 6 dic» (D-590)
   }
   const ORD_MV = { pasado: 0, hoy: 1, man: 2, despues: 3, sinfecha: 4 };
   const ordenMovil = (a, b) => ORD_MV[a.grupo] - ORD_MV[b.grupo] || String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora).localeCompare(String(b.hora)) || (a.tipo === 'nota') - (b.tipo === 'nota') || String(a.creada || '').localeCompare(String(b.creada || ''));
@@ -2238,6 +2246,7 @@
     lista: async () => { await cargarTK(); return listaMovil(); },
     notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
     hechasHoy: async () => { await cargarTK(); return hechasHoyMovil(); },   // D-411
+    alcances: { opciones: ALC.map(a => ({ a, corto: RANGO[a][1], largo: RANGO[a][0] })), leer: alcLeer },   // the scopes of «Más adelante» in the iPhone (D-625)
     arrastre: { zonas, vale: zonaVale, soltar: soltarZona },   // dragging in the Lista (calendario.js, D-412)
     esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
     esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)

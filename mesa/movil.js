@@ -653,7 +653,7 @@
 #movil .estado-op .porque{display:block;font-size:13px;color:var(--red);font-weight:400}
 #movil .toast{transform:translateY(12px);opacity:0;transition:transform .3s var(--ease),opacity .3s var(--ease);pointer-events:none}
 #movil .toast.on{transform:none;opacity:1}
-#movil .toast.sin-tabs{bottom:calc(20px + var(--sa-b))}
+#movil .toast.sin-tabs{bottom:calc(20px + var(--sa-b))}#movil.teclado .toast,#movil.teclado .toast.sin-tabs{bottom:calc(var(--kb,0px) + 12px)}   /* con el teclado abierto (se queda tras crear, D-618), el aviso encima de él */
 #movil .ver{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;touch-action:pan-y}
 #movil .ver .lam{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 #movil .ver img{max-width:100%;max-height:100%;object-fit:contain}
@@ -953,7 +953,7 @@
 #movil .mv-av-cb{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);margin:2px 0 -8px;text-align:left;font-size:15px;color:var(--ink)}#movil .mv-av-cb .k{color:var(--mute)}#movil .mv-av-cb svg{flex:none;width:16px;height:16px;color:var(--mute)}#movil .mv-av-cb:disabled{color:var(--mute)}
 #movil .ver .vpie .mv-av-hb{display:flex;align-items:center;gap:8px;max-width:100%;min-height:var(--tap);margin-top:6px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:600;text-align:left}
 #movil .campo.mv-vd .v.mv-vd-sin{font-weight:400;color:var(--mute)}#movil .campo.mv-vd .mv-vd-mal{display:block;color:var(--red)}   /* D-605: el vídeo de un reel */
-#movil .campo.mv-vd .mv-vd-barra{position:absolute;left:14px;right:12px;bottom:5px;height:3px;border-radius:2px;background:var(--line2);overflow:hidden}
+#movil .campo.mv-vd .mv-vd-barra{position:absolute;left:14px;right:12px;bottom:6px;height:3px;border-radius:2px;background:var(--line2);overflow:hidden}#movil .campo.mv-vd.con-barra{padding-bottom:16px}   /* la barra con aire bajo sus dos líneas y sobre el borde (D-619) */
 #movil .campo.mv-vd .mv-vd-barra i{display:block;height:100%;background:var(--acc);transition:width .3s ease-out}
 @media (prefers-reduced-motion:reduce){#movil .campo.mv-vd .mv-vd-barra i{transition:none}}
 .mv-vd-in{position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -1928,7 +1928,8 @@
     // preparando y terminando abre igual su hoja («Cancelar la subida»); guardando, o sin vídeo y sin red, nada que hacer allí:
     // aria-disabled, nunca disabled (la fila conserva el foco de VoiceOver cuando cambia de cara, D-619)
     const nada = dis || e === 'guarda';
-    return `<button type="button" class="campo mv-vd" data-a="video" data-vd-cara="${cara}"${nada ? ' aria-disabled="true"' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? aro : `<span class="chev">${ic('der')}</span>`}${bar}</button>`;
+    const chev = `<span class="chev">${ic('der')}</span>`;   // preparando y terminando, el aro y la flecha: se toca (D-619); guardando, el aro solo
+    return `<button type="button" class="campo mv-vd${bar ? ' con-barra' : ''}" data-a="video" data-vd-cara="${cara}"${nada ? ' aria-disabled="true"' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? aro + (nada ? '' : chev) : chev}${bar}</button>`;
   }
   // su hoja: lo que se puede hacer en cada momento (sin vídeo, con él, subiendo, en HEVC, si falló); la misma hoja sigue a la subida
   function vdHojaHTML(key, slot) {
@@ -2333,7 +2334,7 @@
   }
   // la fila «Vídeo» de un reel que cambia de cara (preparando, subiendo, terminando, guardado) y nada más: la fila en su sitio, el mismo nodo
   // (VoiceOver no pierde su sitio; antes se dibujaba la página entera en cada paso, resto 26, D-619)
-  const VD_RE = /<button type="button" class="campo mv-vd"[\s\S]*?<\/button>/;
+  const VD_RE = /<button type="button" class="campo mv-vd[^"]*"[\s\S]*?<\/button>/;
   function vdSolo(html) {
     const a = html.match(VD_RE), b = ULT && ULT.match(VD_RE), el = raiz.querySelector('.campo.mv-vd[data-a="video"]');
     if (!a || !b || !el || a[0] === b[0] || html.replace(VD_RE, '') !== ULT.replace(VD_RE, '')) return false;

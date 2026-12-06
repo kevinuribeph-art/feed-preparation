@@ -40,7 +40,7 @@
   function subido(v) {
     const t = cuando(v); if (t == null) return '';
     const p = Object.fromEntries(HORA_SUB.formatToParts(new Date(t)).map(x => [x.type, x.value]));
-    return `subido el ${p.day} ${String(p.month).replace('.', '')} a las ${p.hour}:${p.minute}`;
+    return `subido el ${p.day} ${String(p.month).replace('.', '').replace(/^sept$/, 'sep')} a las ${p.hour}:${p.minute}`;   // «sep», como el resto de la Mesa
   }
   const mal = e => { const m = String((e && e.message) || e || 'error').replace(/\s+/g, ' ').trim().slice(0, 160); return m.charAt(0).toUpperCase() + m.slice(1); };
 
@@ -200,8 +200,8 @@
   async function pedir(u, url, op) {
     const ctl = new AbortController(); u.req = ctl;
     const t = setTimeout(() => ctl.abort(), ESPERA_RED);
-    let paro = false; const tp = setTimeout(() => { if (u.req === ctl) { paro = true; pintarFila(u.slot); } }, T.parada != null ? T.parada : PARADA);   // «Esperando a la red» (D-619)
-    u.desde = Date.now(); u.metodo = op && op.method;
+    u.desde = Date.now(); u.metodo = op && op.method;   // antes del temporizador: al saltar, ya cuenta como parada
+    let paro = false; const tp = setTimeout(() => { if (u.req === ctl) { paro = true; pintarFila(u.slot); } }, (T.parada != null ? T.parada : PARADA) + 5);   // «Esperando a la red» (D-619)
     try { return await red(url, { ...op, signal: ctl.signal }); }
     catch (e) { if (ctl.signal.reason === 'vuelta') throw new Corte('de vuelta', { vuelta: true }); throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
     finally { clearTimeout(t); clearTimeout(tp); if (u.req === ctl) u.req = null; if (paro) Promise.resolve().then(() => pintarFila(u.slot)); }
@@ -497,7 +497,7 @@
       switch (u.estado) {
         case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>${b('cancelar', 'Cancelar')}`;   // como durante la subida (D-616)
         case 'hevc': return `<span class="vd-dato vd-aviso" role="status">En HEVC: puede no verse en Chrome o Firefox de Windows y Android.</span>${b('igual', 'Subir igualmente')}${b('cancelar', 'Cancelar')}`;
-        case 'sube': { const pa = parada(u); return `<span class="vd-dato${pa ? ' vd-aviso' : ''}">${pa ? `Esperando a la red · ${pc} %` : `Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB`}</span>${pa === 'trozo' ? b('reintentar', 'Reintentar') : ''}${b('cancelar', 'Cancelar')}${barra}`; }   // D-619
+        case 'sube': { const pa = parada(u); return `<span class="vd-dato${pa ? ' vd-aviso' : ''}">${pa ? `Esperando a la red · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB` : `Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB`}</span>${pa === 'trozo' ? b('reintentar', 'Reintentar') : ''}${b('cancelar', 'Cancelar')}${barra}`; }   // D-619
         case 'espera': return `<span class="vd-dato vd-aviso">Sin conexión: sigue al volver · ${pc} %</span>${b('cancelar', 'Cancelar')}${barra}`;
         case 'apunta': return `<span class="vd-dato" role="status">Terminando la subida…</span>${barra.replace(/width:\d+%/, 'width:100%')}`;
         case 'fallo': return `<span class="vd-dato vd-mal" role="alert">No se pudo subir el vídeo: ${esc(u.error || 'error')}</span>${b('reintentar', 'Reintentar')}${b('cancelar', 'Cancelar')}`;
@@ -526,14 +526,14 @@
   let vela = null, velaPide = false, velaNo = false;
   async function velar(otraVez) {
     if (!MOVIL) return;
-    const hay = [...SUBIDAS.values()].some(activa), wl = T.wakeLock || navigator.wakeLock;
+    const sube = u => activa(u) && u.estado !== 'hevc', hay = [...SUBIDAS.values()].some(sube), wl = T.wakeLock || navigator.wakeLock;   // esperando la respuesta de HEVC, apagada
     if (!hay) { velaNo = false; if (vela) { const v = vela; vela = null; v.release().catch(() => null); } return; }
     if (otraVez) velaNo = false;
     if (vela || velaPide || velaNo || document.visibilityState !== 'visible' || !wl || !wl.request) return;
     velaPide = true;
     try {
       const v = await wl.request('screen');
-      if ([...SUBIDAS.values()].some(activa)) { vela = v; if (v.addEventListener) v.addEventListener('release', () => { if (vela === v) vela = null; }); }
+      if ([...SUBIDAS.values()].some(sube)) { vela = v; if (v.addEventListener) v.addEventListener('release', () => { if (vela === v) vela = null; }); }
       else v.release().catch(() => null);
     } catch (e) { velaNo = true; /* no la da: sin aviso */ } finally { velaPide = false; }
   }
@@ -553,7 +553,7 @@
     const ae = document.activeElement, foco = ae && el.contains(ae) ? (ae.dataset.vd || '') : null;   // '' : la fila misma (sin botones)
     const t = document.createElement('div'); t.innerHTML = html; const nuevo = t.firstElementChild;
     el.replaceWith(nuevo);
-    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || nuevo.querySelector('button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando): la fila, no fuera del diálogo
+    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || (foco !== 'reintentar' && nuevo.querySelector('button[data-vd]')); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando), o tras «Reintentar» (nunca «Cancelar»: otro Intro cancelaría la subida): la fila, no fuera del diálogo
   }
 
   // ---------- verlo ----------
@@ -561,10 +561,11 @@
   // vuelven al cerrarlo. Solo se enciende lo que se apagó aquí: lo de una Publicada sigue apagado (D-616)
   function portadaApagada(caja, on) {
     const pl = caja && caja.closest && caja.closest('.pleft'); if (!pl || MOVIL) return;
-    const els = [...pl.querySelectorAll('.ptools .zoom, .ptools .zoomr, .pacts button[data-act="pickcover"], .pacts button[data-act="unpick"]')];
+    const els = [...pl.querySelectorAll('.ptools .zoom, .ptools .zoomr, .ptools .phint, .pacts button[data-act="pickcover"], .pacts button[data-act="unpick"]')];
     for (const e of els) {
-      if (on) { if (e.dataset.vdApaga) continue; if (e.matches('label')) { if (e.getAttribute('aria-disabled') === 'true') continue; e.setAttribute('aria-disabled', 'true'); } else { if (e.disabled) continue; e.disabled = true; } e.dataset.vdApaga = '1'; }
-      else if (e.dataset.vdApaga) { delete e.dataset.vdApaga; if (e.matches('label')) e.removeAttribute('aria-disabled'); else e.disabled = false; }
+      const txt = e.matches('.phint');   // la pista del zoom («Se ve entera…»): solo atenuada, como el zoom
+      if (on) { if (e.dataset.vdApaga) continue; if (txt) { /* nada que apagar */ } else if (e.matches('label')) { if (e.getAttribute('aria-disabled') === 'true') continue; e.setAttribute('aria-disabled', 'true'); } else { if (e.disabled) continue; e.disabled = true; } e.dataset.vdApaga = '1'; }
+      else if (e.dataset.vdApaga) { delete e.dataset.vdApaga; if (txt) { /* */ } else if (e.matches('label')) e.removeAttribute('aria-disabled'); else e.disabled = false; }
     }
   }
   let viendo = null;   // {slot, ruta, nodo, el, otra}
@@ -607,6 +608,8 @@
     });
     el.src = url;
     b.replaceWith(nodo);
+    const pk = !MOVIL && nodo.closest('.pleft') && nodo.closest('.pleft').querySelector('.cpick') && nodo.closest('.pleft').querySelector('[data-act="pickcover"]');
+    if (pk && !pk.disabled) pk.click();   // la tira de «Cambiar portada» abierta se cierra: con el vídeo delante, la portada no se cambia (D-616); la ventana se rehace con el vídeo en su sitio
     portadaApagada(nodo, true);
     el.focus({ preventScroll: true });
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* lo empieza con sus controles */ });
@@ -638,6 +641,7 @@
   // (un clic en un botón apagado deja el foco en ninguna parte) o en ninguna parte (D-616); en un campo de la otra columna, como siempre
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !viendo || !e.target) return;
+    if (!viendo.nodo || !viendo.nodo.isConnected) { soltarViendo(); return; }   // la ventana se rehízo sin él (otro diálogo): Esc, como siempre
     const t = e.target, pl = viendo.nodo && viendo.nodo.isConnected && viendo.nodo.closest('.pleft');
     if ((t.closest && t.closest('.vd-ver')) || t === document.body || t === document.documentElement || (pl && pl.contains(t))) { e.preventDefault(); e.stopImmediatePropagation(); cerrarVer(); }
   }, true);
@@ -727,7 +731,7 @@
     pendientes: () => pendLeer(),
     // el iPhone (D-605): su cara oye los cambios (oir), sigue lo que pidió (reintentar, igual: «Subir igualmente») y dice lo mismo (datos, mb)
     oir: f => { OIR.add(f); return () => OIR.delete(f); }, reintentar, igual: id => { const u = SUBIDAS.get(id); if (u && u.estado === 'hevc') { arrancar(u); return true; } return false; },
-    vigente, datos, subido, mb: mbTxt, ACEPTA,
+    vigente, datos, subido, mb: mbTxt, ACEPTA, viendoEn: id => !!(viendo && viendo.slot === id && viendo.nodo && viendo.nodo.isConnected),
     _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, cuando, parada, vela: () => vela, velar, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila

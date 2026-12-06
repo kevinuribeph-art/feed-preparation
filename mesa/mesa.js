@@ -4482,9 +4482,9 @@ ${TK_FUENTES}
 #mesa .card h3,#mesa .phead h3,#mesa .ecard h3,#mesa .lb-ttl h3{text-wrap-style:balance}#mesa .card p,#mesa .cpnota,#mesa .toast{text-wrap-style:pretty}
 /* every button shrinks a little when pressed, like .btn (D-171) */
 #mesa .mchip:active:not(:disabled),#mesa .ibtn:not(.tema):active:not(:disabled),#mesa .lb-help:active:not(:disabled),#mesa .hv-add:active:not(:disabled),#mesa .dz-more:active:not(:disabled),#mesa .cpvolver:active:not(:disabled),#mesa .lb-trv:active:not(:disabled),#mesa .lb-trb:active:not(:disabled),#mesa .seg button:active:not(:disabled),#mesa button.cpaso:active:not(:disabled),#mesa .x:active:not(:disabled),#mesa .hx:active:not(:disabled),#mesa .cpx:active:not(:disabled){transform:scale(.97)}
-#mesa .pacts button:disabled,#mesa .pacts button[aria-disabled="true"],#mesa .pe-ed[aria-disabled="true"],#mesa .pvacts button[aria-disabled="true"]{opacity:.4;cursor:default}#mesa .seg[aria-disabled="true"] button:not(.on),#mesa .zoom[aria-disabled="true"]{opacity:.4}#mesa .seg[aria-disabled="true"] button{cursor:default}#mesa .seg[aria-disabled="true"] button:not(.on):hover{color:var(--mute)}#mesa .seg[aria-disabled="true"] button:active,#mesa .pvacts button[aria-disabled="true"]:active{transform:none}#mesa .pvacts .btn2[aria-disabled="true"]:hover:not(.on){border-color:var(--line);background:var(--panel-2)}#mesa .zoom input:disabled{cursor:default}#mesa .pacts button[aria-disabled="true"]:hover{border-color:var(--line);background:var(--panel-2)}#mesa .pe-ed[aria-disabled="true"]:hover,#mesa .pe-ed[aria-disabled="true"]:active{background:var(--acc);transform:none}   /* a Publicada's photo controls (D-339) */
+#mesa .pacts button:disabled,#mesa .pacts button[aria-disabled="true"],#mesa .pe-ed[aria-disabled="true"],#mesa .pvacts button[aria-disabled="true"]{opacity:.4;cursor:default}#mesa .seg[aria-disabled="true"] button:not(.on),#mesa .zoom[aria-disabled="true"],#mesa .ptools .phint[data-vd-apaga]{opacity:.4}#mesa .seg[aria-disabled="true"] button{cursor:default}#mesa .seg[aria-disabled="true"] button:not(.on):hover{color:var(--mute)}#mesa .seg[aria-disabled="true"] button:active,#mesa .pvacts button[aria-disabled="true"]:active{transform:none}#mesa .pvacts .btn2[aria-disabled="true"]:hover:not(.on){border-color:var(--line);background:var(--panel-2)}#mesa .zoom input:disabled{cursor:default}#mesa .pacts button[aria-disabled="true"]:hover{border-color:var(--line);background:var(--panel-2)}#mesa .pe-ed[aria-disabled="true"]:hover,#mesa .pe-ed[aria-disabled="true"]:active{background:var(--acc);transform:none}   /* a Publicada's photo controls (D-339) */
 #mesa .pacts .fname{color:var(--mute);font-size:11.5px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
-#mesa .pe-acts{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}#mesa .pe-acts>.pacts:not(.vd-fila){display:contents}#mesa .pe-acts .fname{flex:1000 1 0;min-width:4em;max-width:none;margin-right:0}#mesa .pe-acts>.pacts:not(.vd-fila)>button:last-of-type{margin-right:4px}#mesa .pe-acts>.vd-fila{width:auto;flex:1 0 auto;max-width:100%;margin:0;min-width:0}   /* a reel: the cover's and the video's buttons in one row; the cover's name gives way first («…») and takes the free space in a shared line; when the video's part doesn't fit beside it, it goes whole to its own line and fills it (D-616) */
+#mesa .pe-acts{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}#mesa .pe-acts>.pacts:not(.vd-fila){display:contents}#mesa .pe-acts .fname{flex:1000 1 0;min-width:4em;max-width:none;margin-right:0}#mesa .pe-acts>.vd-fila{width:auto;flex:1 0 auto;max-width:100%;margin:0;min-width:0}   /* a reel: the cover's and the video's buttons in one row; the cover's name gives way first («…») and takes the free space in a shared line; when the video's part doesn't fit beside it, it goes whole to its own line and fills it (D-616) */
 #mesa .pright{grid-area:col;padding:18px 20px;display:flex;flex-direction:column;min-width:0}
 #mesa .avrow{display:flex;align-items:center;gap:10px}
 #mesa .ecnot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 4px;font-size:13px}#mesa .ecnot b{font-weight:600}#mesa .form .ecnot label.sw{display:flex;align-items:center;gap:8px;margin:0;font-weight:400}#mesa .ecnot .ecnot-e,#mesa .ecnot .ecnot-e>span{font-size:12.5px;line-height:19px;font-weight:400;color:var(--ink-2)}#mesa .ecnot .sw:has(input:checked) .ecnot-no,#mesa .ecnot .sw:has(input:not(:checked)) .ecnot-si{display:none}#mesa .ecnot .sw:has(input:not(:checked)) .ecnot-e>span{color:var(--mute)}#mesa .avprev{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--on-ink);font-weight:800;font-size:13px}#mesa .avprev img{width:100%;height:100%;object-fit:cover}
@@ -6416,6 +6416,7 @@ ${TK_FUENTES}
     if (colTop) ['.pright.hascap', '.pbody'].forEach((q, k) => { d.querySelector(q).scrollTop = colTop[k]; });   // after the stage has its size, or a tall column would clamp
     if (live && M.diseno && M.diseno.vista) M.diseno.vista(d.querySelector('.stage canvas.dzv'), id, idx);   // ready for a reframe
     markReframe();
+    arribaFija(!same);   // the same post drawn again: its top where it was (D-616)
     toastSitio();   // the notices over its buttons (D-616)
   }
   // the post view's «Captions» block: under the Contexto and the Nota, each caption whole; the column scrolls as one (D-068).
@@ -6648,6 +6649,7 @@ ${TK_FUENTES}
     if (d.dataset.dlg === 'editclient') { edCid = null; if (M.cobrosUI && M.cobrosUI.cerrado) M.cobrosUI.cerrado(); solasPedir(); }   // its agreement typed whole: the invoice of its month, if it's due (D-533)
     d.hidden = true; d.innerHTML = ''; delete d.dataset.slot; delete d.dataset.dlg; delete d.dataset.prev; delete d.dataset.file; pickOpen = null; ig = null;
     if (M.video && M.video.cerrado) M.video.cerrado();   // the video being watched goes with its window (D-601)
+    arribaFija(true);
     toastSitio();   // the notices back where always (D-616)
     if (wasPrev && prevOnce) { prevOnce = false; renderFeed(); }
   }
@@ -6990,19 +6992,44 @@ ${TK_FUENTES}
     toastSitio();
     if (!(opt && opt.fija)) setTimeout(() => t.remove(), (opt && opt.ms) || 4200);
   }
-  // with a post's window open, the notices go up over its buttons (they covered «Cambiar portada», «Quitar»…); without it, where
-  // always; at 720 px or less they're at the top and nothing changes (D-616)
+  // with a post's window open, the notices go up over the controls of its photo (the zoom's row and the buttons: they covered «Cambiar
+  // portada», «Quitar»…), centred on that column; without it, where always; at 720 px or less they're at the top and nothing changes (D-616)
   const ANCHO_TOAST = window.matchMedia ? window.matchMedia('(max-width:720px)') : null;
   function toastSitio() {
     if (!shellReady()) return;
     const box = root.querySelector('.toasts'), d = root.querySelector('.detail'); if (!box) return;
-    let alto = '';
+    let alto = '', izq = '', ancho = '';
     if (d && !d.hidden && !(ANCHO_TOAST && ANCHO_TOAST.matches) && box.children.length) {
-      const R = root.getBoundingClientRect(), tops = [...d.querySelectorAll('.card.post .pleft :is(.pacts, .pe-acts)')].map(e => e.getBoundingClientRect()).filter(r => r.height).map(r => r.top);
+      const R = root.getBoundingClientRect(), pl = d.querySelector('.card.post .pleft');
+      const tops = pl ? [...pl.querySelectorAll(':is(.ptools, .pacts, .pe-acts)')].map(e => e.getBoundingClientRect()).filter(r => r.height).map(r => r.top) : [];
       const top = tops.length ? Math.min(...tops) : null;
-      if (top != null && top > R.top + 80 && top < R.bottom) alto = Math.max(18, Math.round(R.bottom - top + 10)) + 'px';
+      if (top != null && top > R.top + 80 && top < R.bottom) {
+        const P = pl.getBoundingClientRect();
+        alto = Math.max(18, Math.round(R.bottom - top + 10)) + 'px'; izq = Math.round(P.left + P.width / 2 - R.left) + 'px'; ancho = Math.max(240, Math.round(P.width - 24)) + 'px';
+      }
     }
     if (box.style.bottom !== alto) box.style.bottom = alto;
+    if (box.style.left !== izq) box.style.left = izq;
+    if (box.style.maxWidth !== ancho) box.style.maxWidth = ancho;
+  }
+  // a post's window keeps its top while it stays open on the same post: a row that wraps (an upload starting or ending, the video back
+  // with ⌘Z) makes it taller downwards and the window doesn't jump (it moved 24 px); another post, closing it or a resize centre it
+  // again. The notices follow that row while they are on screen (D-616)
+  let arriba = null;   // {slot, top}: where its top was, from the top of the dark layer
+  const ventRO = window.ResizeObserver ? new ResizeObserver(() => { arribaPon(); toastSitio(); }) : null;
+  function arribaPon() {
+    const d = root && root.querySelector('.detail'), c = d && !d.hidden && arriba && arriba.slot === d.dataset.slot ? d.querySelector('.card.post') : null; if (!c) return;
+    const pad = parseFloat(getComputedStyle(d).paddingTop) || 0, m = Math.max(0, Math.min(arriba.top - pad, d.clientHeight - 2 * pad - c.offsetHeight)) + 'px';
+    if (c.style.alignSelf !== 'flex-start') c.style.alignSelf = 'flex-start';
+    if (c.style.marginTop !== m) c.style.marginTop = m;
+  }
+  function arribaFija(nueva) {
+    if (ventRO) ventRO.disconnect();
+    const d = root && root.querySelector('.detail'), c = d && !d.hidden ? d.querySelector('.card.post') : null;
+    if (!c) { arriba = null; return; }
+    if (nueva || !arriba || arriba.slot !== d.dataset.slot) { c.style.alignSelf = ''; c.style.marginTop = ''; arriba = { slot: d.dataset.slot, top: c.offsetTop }; }   // centred, as always; offsetTop: without its entrance's transform
+    else arribaPon();
+    if (ventRO) { ventRO.observe(c); const pl = c.querySelector('.pleft'); if (pl) ventRO.observe(pl); }   // its photo's column: a row that wraps there moves the notices even if the window keeps its height
   }
   function setBusy(kind, msg) {
     busyText[kind] = msg || null;
@@ -7629,7 +7656,7 @@ ${TK_FUENTES}
     M._mq = NARROW; M._onMq = () => { if (shellReady()) { renderTabs(); tamAplicar(); tamColocar(); } };
     try { NARROW.addEventListener('change', M._onMq); } catch (e) { /* old engines */ }
     if (M._onResize) window.removeEventListener('resize', M._onResize);
-    M._onResize = () => { layoutStage(); fitCaps(root.querySelector('.detail')); if (ig) openIG(ig.id, ig.idx); toastSitio(); };
+    M._onResize = () => { layoutStage(); fitCaps(root.querySelector('.detail')); if (ig) openIG(ig.id, ig.idx); arribaFija(true); toastSitio(); };
     window.addEventListener('resize', M._onResize);
     if (M._onHide) { document.removeEventListener('visibilitychange', M._onHide); window.removeEventListener('pagehide', M._onHide); }
     M._onHide = e => {
@@ -7666,6 +7693,7 @@ ${TK_FUENTES}
     else if (act === 'caporig') capRevert(a.dataset.slot, +a.dataset.k);
     else if (act === 'pickcover' && publicadaNo(slot(a.dataset.slot))) { /* its notice (D-339) */ }
     else if (act === 'pickcover') { pickOpen = pickOpen === a.dataset.slot ? null : a.dataset.slot; openDetail(a.dataset.slot, cur.idx); }
+    else if (act === 'setcover' && M.video && M.video.viendoEn && M.video.viendoEn(a.dataset.slot)) { /* with its video in front, the cover doesn't change (D-616) */ }
     else if (act === 'setcover') { const id = a.dataset.slot, f = a.dataset.f; pickOpen = null; if (!M.files[f]) return; repetidas([{ name: M.files[f].name, size: M.files[f].size }], { slot: id }).then(r => { if (r) changeCover(id, f); openDetail(id, 0); }); }
     else if (act === 'prev') openDetail(cur.slot, cur.idx - 1);
     else if (act === 'next') openDetail(cur.slot, cur.idx + 1);
@@ -12537,10 +12565,10 @@ ${TK_FUENTES}
   let persistida = null;               // what the browser said to keeping this site's data under disk pressure
   // a weight as the Finder says it, base 1 000 000 (D-617): «0,3 MB», «7,3 MB», «283 MB», «1,4 GB»; {solo: true}, the MB figure alone and never
   // GB («120 de 283 MB»). A cap keeps the figure it always said (its bytes don't change): it isn't a weight, it's a name.
-  const TOPE_TXT = () => new Map([[LIMITE_DE_SIEMPRE, '200 MB'], [MAX_UPLOAD, '20 MB'], [ZERNIO_MAX, '8 MB'], [COB_PDF_MAX, '10 MB']]);
+  const TOPE_TXT = () => new Map([[LIMITE_DE_SIEMPRE, '200 MB'], [MAX_UPLOAD, '20 MB'], [ZERNIO_MAX, '8 MB'], [COB_PDF_MAX, '10 MB'], [MARGEN_SUBIDA, '20 GB']]);
   const pesoTxt = (n, o) => {
     n = +n || 0; const solo = !!(o && o.solo), tope = !solo && TOPE_TXT().get(n); if (tope) return tope;
-    if (!solo && n >= 1e9) return `${(n / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB`;
+    if (!solo && n >= 999.5e6) return `${(n / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB`;   // lo que se diría «1000 MB», ya «1 GB»
     const m = n / 1e6, t = n > 0 && m < 0.1 ? '0,1' : m < 10 ? m.toFixed(1).replace('.', ',').replace(/,0$/, '') : Math.round(m).toLocaleString('es-ES');
     return solo ? t : t + ' MB';
   };

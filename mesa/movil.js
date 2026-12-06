@@ -590,8 +590,8 @@
 #movil .car .cnt{z-index:2;pointer-events:none}
 #movil .puntos i{transition:width var(--d2) var(--ease),background var(--d2) var(--ease)}
 #movil .pub-h .es.toca{color:var(--mute)}
-#movil .campo:disabled .v{color:var(--mute)}
-#movil .campo:disabled .chev{opacity:0}
+#movil .campo:disabled .v,#movil .campo.mv-vd[aria-disabled="true"] .v{color:var(--mute)}
+#movil .campo:disabled .chev,#movil .campo.mv-vd[aria-disabled="true"] .chev{opacity:0}
 #movil .campo .por{display:block;font-size:13px;color:var(--mute);font-weight:400}
 #movil .campo .v.dos{display:block;white-space:normal}#movil .campo:has(.v.dos){padding-top:8px;padding-bottom:8px}   /* un valor con su nota debajo (la fecha y «Ya está publicada…» o «Hasta el…», D-618): dos líneas, a la izquierda (D-452) */
 #movil .campo.pl .v.vista{white-space:nowrap}
@@ -1899,7 +1899,7 @@
   function vdEnSitio(b, u, ya) {
     const e = u && u.estado; if (!b || (e !== 'sube' && e !== 'espera') || b.dataset.vdCara.replace(/-q$/, '') !== e) return false;
     const pc = vdPc(u), t = b.querySelector('.v'), i = b.querySelector('.mv-vd-barra i');
-    if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? 'Subiendo' : 'Sin conexión') + ` · ${pc} %`;
+    if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? (u.parada ? 'Esperando a la red' : 'Subiendo') : 'Sin conexión') + ` · ${pc} %`;   // D-619
     const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = vdSube(u);
     if (i && ya) { i.style.transition = 'none'; i.style.width = pc + '%'; void i.offsetWidth; i.style.transition = ''; }   // a row just drawn: no growing from the % of its html (D-605)
     else if (i) i.style.width = pc + '%';
@@ -1915,7 +1915,7 @@
     if (e !== 'sube' && e !== 'espera') VD_FOTO.delete(p.id); else if (!f || f.e !== e) VD_FOTO.set(p.id, f = { e, pc: vdPc(u), sube: vdSube(u) });
     const pc = f && (e === 'sube' || e === 'espera') ? f.pc : 0;
     let val, gira = false, dis = false;
-    if (e === 'sube') val = dos(`Subiendo · ${pc} %`, f.sube);
+    if (e === 'sube') val = dos(`${u.parada ? 'Esperando a la red' : 'Subiendo'} · ${pc} %`, f.sube);
     else if (e === 'espera') val = dos(`Sin conexión · ${pc} %`, 'Sigue al volver');
     else if (e === 'hevc') val = dos('En HEVC', 'Falta tu respuesta');
     else if (e === 'fallo') val = `<span class="v dos"><span class="mv-vd-mal">No se pudo subir</span><span class="por">${esc(u.error || '')}</span></span>`;
@@ -1925,15 +1925,19 @@
     else { val = '<span class="v mv-vd-sin">Sin vídeo</span>'; dis = off; }
     const bar = e === 'sube' || e === 'espera' ? `<span class="mv-vd-barra" aria-hidden="true"><i style="width:${pc}%"></i></span>` : '';
     const aro = e === 'guarda' ? GIRA : GIRA.replace('aria-label="Guardando"', `aria-label="${e === 'prepara' ? 'Preparando' : 'Terminando'}"`);
-    return `<button type="button" class="campo mv-vd" data-a="video" data-vd-cara="${cara}"${dis || gira ? ' disabled' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? aro : `<span class="chev">${ic('der')}</span>`}${bar}</button>`;
+    // preparando y terminando abre igual su hoja («Cancelar la subida»); guardando, o sin vídeo y sin red, nada que hacer allí:
+    // aria-disabled, nunca disabled (la fila conserva el foco de VoiceOver cuando cambia de cara, D-619)
+    const nada = dis || e === 'guarda';
+    return `<button type="button" class="campo mv-vd" data-a="video" data-vd-cara="${cara}"${nada ? ' aria-disabled="true"' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? aro : `<span class="chev">${ic('der')}</span>`}${bar}</button>`;
   }
   // su hoja: lo que se puede hacer en cada momento (sin vídeo, con él, subiendo, en HEVC, si falló); la misma hoja sigue a la subida
   function vdHojaHTML(key, slot) {
     const v = L.vista, p = v && v.key === key ? v.posts.find(x => x.id === slot) : null, d = vdDe(key, slot, p), u = d.u, off = sinRed();
-    const nombre = (p && p.nombre) || (u && u.nombre) || '', e = vdCara(d, false), pc = vdPc(u);
+    const nombre = (p && p.nombre) || (u && u.nombre) || '', e0 = vdCara(d, false), pc = vdPc(u), e = e0 === 'sube' && u.parada === 'trozo' ? 'sube-trozo' : e0;   // un trozo parado: «Reintentar» (D-619)
     if (p && (p.publicada || p.tocaria) && (e === 'video' || e === 'nada')) return null;   // ya publicada (o le toca): su vídeo no cambia
     const b = (k, t, cl = 'sua', x = '') => `<button type="button" class="btn ${cl}" data-vh="${k}"${x}>${t}</button>`, apag = off ? ' disabled' : '';
     const cuerpo = (t, ex, bots) => ({ e, html: `<div class="asa" aria-hidden="true"></div><h2>${t}</h2><p class="ex" data-vh-ex>${esc(ex)}</p><div class="pie"><div class="botones">${bots}</div></div>` });
+    if (e === 'sube-trozo') return cuerpo('Subiendo el vídeo', vdExSube('sube', nombre, u, pc), b('cancelar', 'Cancelar la subida') + b('reintentar', 'Reintentar', 'pri'));
     if (VD_SUBE.test(e)) return cuerpo('Subiendo el vídeo', vdExSube(e, nombre, u, pc), b('cancelar', 'Cancelar la subida', 'sua', e === 'apunta' ? ' disabled' : '') + b('cerrar', 'Cerrar'));   // «Terminando»: subido, ya no se cancela
     if (e === 'hevc') return cuerpo('En HEVC', `${nombre ? nombre + ' · p' : 'P'}uede no verse en Chrome o Firefox de Windows y Android.`, b('cancelar', 'Cancelar') + b('igual', 'Subir igualmente', 'pri'));
     if (e === 'fallo') return cuerpo('No se pudo subir el vídeo', `${nombre} · ${u.error || 'error'}`, b('cancelar', 'Descartar') + b('reintentar', 'Reintentar', 'pri'));
@@ -1942,7 +1946,7 @@
     return null;   // guardándose: nada que hacer aquí
   }
   const VD_SUBE = /^(sube|espera|prepara|apunta)$/;   // las caras de «Subiendo el vídeo»: la misma hoja, solo cambia su texto
-  const vdExSube = (e, nombre, u, pc) => (e === 'sube' ? `${nombre} · ${pc} % · ${vdSube(u)}` : e === 'espera' ? `${nombre} · sin conexión: sigue al volver · ${pc} %` : e === 'prepara' ? `${nombre} · preparando el vídeo…` : `${nombre} · terminando la subida…`);
+  const vdExSube = (e, nombre, u, pc) => (e === 'sube' ? (u.parada ? `${nombre} · esperando a la red · ${pc} %` : `${nombre} · ${pc} % · ${vdSube(u)}`) : e === 'espera' ? `${nombre} · sin conexión: sigue al volver · ${pc} %` : e === 'prepara' ? `${nombre} · preparando el vídeo…` : `${nombre} · terminando la subida…`);
   function vdHoja(key, slot, o = {}) {
     const c = vdHojaHTML(key, slot); if (!c) return null;
     const h = hoja(c.html.replace('<div class="asa" aria-hidden="true"></div>', ''), { etiqueta: c.e === 'hevc' ? 'En HEVC' : 'Vídeo', ...(c.e === 'hevc' ? { pregunta: true } : {}), ...o });
@@ -2327,11 +2331,22 @@
     if (capas.parentNode !== raiz) raiz.appendChild(capas);
     return true;
   }
+  // la fila «Vídeo» de un reel que cambia de cara (preparando, subiendo, terminando, guardado) y nada más: la fila en su sitio, el mismo nodo
+  // (VoiceOver no pierde su sitio; antes se dibujaba la página entera en cada paso, resto 26, D-619)
+  const VD_RE = /<button type="button" class="campo mv-vd"[\s\S]*?<\/button>/;
+  function vdSolo(html) {
+    const a = html.match(VD_RE), b = ULT && ULT.match(VD_RE), el = raiz.querySelector('.campo.mv-vd[data-a="video"]');
+    if (!a || !b || !el || a[0] === b[0] || html.replace(VD_RE, '') !== ULT.replace(VD_RE, '')) return false;
+    const t = D.createElement('template'); t.innerHTML = a[0]; const nv = t.content.firstElementChild; if (!nv) return false;
+    igualar(el, nv); el.replaceChildren(...nv.childNodes); ULT = html; vdAlDia();
+    return true;
+  }
   function dibujar(html) {
     PEND_PINTAR = false;
     // a row that went (dzSalir) and whose save didn't take it away (no cloud, a failure, «se queda lo de la Mesa») is drawn again, even
     // with the same html: skipped, it stayed folded and invisible (D-507); while a row is still leaving, nothing changes
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
+    if (location.hash === ULT_H && vdSolo(html)) return;   // solo cambió la fila «Vídeo» de un reel: en su sitio (D-619)
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
     const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
@@ -2679,7 +2694,7 @@
   });
   raiz.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } if (e.key === 'Escape' && capas.querySelector('.hoja')) pedirCerrar(); });
   const C = {};   // cambiar (lote 4): se llena más abajo
-  C.video = () => { const p = pAhora(), v = L.vista; if (p && v && M.video) vdHoja(v.key, p.id); };   // la fila «Vídeo» de un reel: su hoja (D-605)
+  C.video = b => { if (b && b.getAttribute && b.getAttribute('aria-disabled') === 'true') return; const p = pAhora(), v = L.vista; if (p && v && M.video) vdHoja(v.key, p.id); };   // la fila «Vídeo» de un reel: su hoja (D-605)
   // ---------- una sesión entera (D-275): en una columna, como en el Mac; cada apartado plegable (todos plegados al entrar, varios abiertos
   // a la vez, como pidió Kevin); se cambian la fecha y la hora de inicio, los clientes, el material, el nombre y el texto de cada apartado
   const SES = { abiertos: new Set() };
@@ -3437,9 +3452,11 @@
     return new Promise(res => {
       const otraTanda = op.campo === 'capElegir' && (ch.visto || {}).at !== (ch.ahora || {}).at;
       const fila = (k, v) => `<div class="campo" style="cursor:default"><span class="k">${k}</span><span class="v" style="white-space:normal">${esc(v)}</span></div>`;
+      // dos vídeos: también sus medidas y cuándo se subió cada uno, por el nombre de su archivo (D-619); sin ellos, lo que haya
+      const txt = v => op.campo !== 'videoPoner' || !v || !M.video ? opTexto(op, v) : [opTexto(op, v), v.ancho && v.alto ? `${v.ancho} × ${v.alto}` : '', M.video.subido ? M.video.subido(v) : ''].filter(Boolean).join(' · ');
       const cuerpo = otraTanda
         ? `<p class="ex">Llegó otra tanda de captions desde que la viste: lo que elegiste era de la anterior. Vuelve a elegir en «Captions».</p><div class="botones" style="grid-template-columns:1fr"><button type="button" class="btn pri" data-r="mesa" data-foco>Entendido</button></div>`
-        : `<p class="ex">${esc(opQue(op))}${op.nombre ? ` de <b>${esc(op.nombre)}</b>` : ''}: ${esc(porQueChoque(op, ch))}</p><div class="grupo">${fila('Lo tuyo', opTexto(op, op.valor))}${fila('En la Mesa', opTexto(op, ch.ahora))}</div><div class="botones"><button type="button" class="btn sua" data-r="mesa">Dejar lo de la Mesa</button><button type="button" class="btn pri" data-r="mio" data-foco>Usar lo mío</button></div>`;
+        : `<p class="ex">${esc(opQue(op))}${op.nombre ? ` de <b>${esc(op.nombre)}</b>` : ''}: ${esc(porQueChoque(op, ch))}</p><div class="grupo">${fila('Lo tuyo', txt(op.valor))}${fila('En la Mesa', txt(ch.ahora))}</div><div class="botones"><button type="button" class="btn sua" data-r="mesa">Dejar lo de la Mesa</button><button type="button" class="btn pri" data-r="mio" data-foco>Usar lo mío</button></div>`;
       const el = hoja(`<h2>${otraTanda ? 'Otra tanda de captions' : 'Cambió en la Mesa'}</h2>${cuerpo}`, { pregunta: true, etiqueta: 'Cambió en la Mesa', alCerrar: () => res('cerrar') });
       el.addEventListener('click', ev => { if (!el.isConnected) return; const b = ev.target.closest('[data-r]'); if (b) { res(b.dataset.r); cerrarEsta(el); } });
     });

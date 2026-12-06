@@ -12,6 +12,7 @@
   const T = {};                                  // las pruebas: red (fetch), proyecto, espera, trozo
   const TROZO = 6 * 1024 * 1024, MB = 1048576, MOOV_TOPE = 64 * MB;
   const ESPERA_RED = 180000;                     // un trozo de 6 MB con una subida lenta
+  const PARADA = 20000;                          // sin avanzar tanto, la fila dice «Esperando a la red» (D-619; solo lo que se ve)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const cssq = v => (window.CSS && window.CSS.escape) ? window.CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&');
   const red = (u, o) => (T.red || window.fetch).call(window, u, o);
@@ -29,6 +30,18 @@
     return h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`;
   }
   const datos = v => [durTxt(v.duracion), v.peso ? X.pesoTxt(v.peso) : ''].filter(Boolean).join(' · ');
+  // cuándo se subió (D-619): no es un campo ni se pide al servidor; sale del nombre de su archivo («v», la hora en base 36 y seis letras al
+  // azar, rutaDe). Un nombre de otra forma, o una hora que no puede ser, no dice nada: nunca una fecha inventada
+  const HORA_SUB = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function cuando(v) {
+    const m = /\/v([0-9a-z]{7,10})[0-9a-z]{6}\.(mp4|mov)$/.exec(String((v && v.ruta) || '')); if (!m) return null;
+    const t = parseInt(m[1], 36); return t >= Date.UTC(2026, 0, 1) && t <= Date.now() + 86400000 ? t : null;
+  }
+  function subido(v) {
+    const t = cuando(v); if (t == null) return '';
+    const p = Object.fromEntries(HORA_SUB.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    return `subido el ${p.day} ${String(p.month).replace('.', '')} a las ${p.hour}:${p.minute}`;
+  }
   const mal = e => { const m = String((e && e.message) || e || 'error').replace(/\s+/g, ' ').trim().slice(0, 160); return m.charAt(0).toUpperCase() + m.slice(1); };
 
   // ---------- preparar el archivo (8.2): su tipo, su índice y sus medidas ----------
@@ -146,6 +159,9 @@
   // iPhone: subido, su operación se está guardando)
   const SUBIDAS = new Map();
   const activa = u => !!u && /^(prepara|hevc|sube|espera|apunta)$/.test(u.estado);
+  // subiendo y sin avanzar (D-619): 'crear', el envío que crea la subida (nunca se corta: lo corta su espera de tres minutos, D-605), o
+  // 'trozo' (se puede volver a pedir); '' si avanza. Solo dice lo que se ve: ni la red ni su espera cambian
+  const parada = u => (u && u.estado === 'sube' && u.req && u.desde && Date.now() - u.desde >= (T.parada != null ? T.parada : PARADA) ? (u.metodo === 'POST' ? 'crear' : 'trozo') : '');
   const SS = 'mesa-video-sube';
   const ssLeer = () => { try { const l = JSON.parse(sessionStorage.getItem(SS) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const ssPoner = l => { try { if (l.length) sessionStorage.setItem(SS, JSON.stringify(l)); else sessionStorage.removeItem(SS); } catch (e) { /* sin almacenamiento */ } };
@@ -184,10 +200,11 @@
   async function pedir(u, url, op) {
     const ctl = new AbortController(); u.req = ctl;
     const t = setTimeout(() => ctl.abort(), ESPERA_RED);
+    let paro = false; const tp = setTimeout(() => { if (u.req === ctl) { paro = true; pintarFila(u.slot); } }, T.parada != null ? T.parada : PARADA);   // «Esperando a la red» (D-619)
     u.desde = Date.now(); u.metodo = op && op.method;
     try { return await red(url, { ...op, signal: ctl.signal }); }
     catch (e) { if (ctl.signal.reason === 'vuelta') throw new Corte('de vuelta', { vuelta: true }); throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
-    finally { clearTimeout(t); if (u.req === ctl) u.req = null; }
+    finally { clearTimeout(t); clearTimeout(tp); if (u.req === ctl) u.req = null; if (paro) Promise.resolve().then(() => pintarFila(u.slot)); }
   }
   const textoDe = async r => { try { const t = await r.text(); try { const j = JSON.parse(t); return j.message || j.error || t; } catch (e) { return t; } } catch (e) { return ''; } };
   async function corteDe(r, que) {
@@ -333,7 +350,9 @@
     return true;
   }
   function reintentar(id) {
-    const u = SUBIDAS.get(id); if (!u || u.estado !== 'fallo') return;
+    const u = SUBIDAS.get(id); if (!u) return;
+    if (parada(u) === 'trozo') { try { u.req.abort('vuelta'); } catch (e) { /* */ } return; }   // un trozo parado: el reintento de volver de segundo plano (por dónde iba y sigue, D-619)
+    if (u.estado !== 'fallo') return;
     if (u.fase === 'apunta') { apuntar(u).catch(e => fallo(u, mal(e))); return; }
     if (!u.blob) { SUBIDAS.delete(id); pintarFila(id); return; }
     if (!u.ruta || !u.donde) { arrancar(u); return; }
@@ -478,7 +497,7 @@
       switch (u.estado) {
         case 'prepara': return `<span class="vd-dato" role="status">Preparando el vídeo…</span>${b('cancelar', 'Cancelar')}`;   // como durante la subida (D-616)
         case 'hevc': return `<span class="vd-dato vd-aviso" role="status">En HEVC: puede no verse en Chrome o Firefox de Windows y Android.</span>${b('igual', 'Subir igualmente')}${b('cancelar', 'Cancelar')}`;
-        case 'sube': return `<span class="vd-dato">Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB</span>${b('cancelar', 'Cancelar')}${barra}`;
+        case 'sube': { const pa = parada(u); return `<span class="vd-dato${pa ? ' vd-aviso' : ''}">${pa ? `Esperando a la red · ${pc} %` : `Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB`}</span>${pa === 'trozo' ? b('reintentar', 'Reintentar') : ''}${b('cancelar', 'Cancelar')}${barra}`; }   // D-619
         case 'espera': return `<span class="vd-dato vd-aviso">Sin conexión: sigue al volver · ${pc} %</span>${b('cancelar', 'Cancelar')}${barra}`;
         case 'apunta': return `<span class="vd-dato" role="status">Terminando la subida…</span>${barra.replace(/width:\d+%/, 'width:100%')}`;
         case 'fallo': return `<span class="vd-dato vd-mal" role="alert">No se pudo subir el vídeo: ${esc(u.error || 'error')}</span>${b('reintentar', 'Reintentar')}${b('cancelar', 'Cancelar')}`;
@@ -493,7 +512,7 @@
     if (!s || !X.isReel(s.type) || MOVIL) return '';
     const u = SUBIDAS.get(s.id), v = V.de(s);
     if (!u && !v && (!V.vale(V.mes(s)) || X.estadoDe(s) === 'publicado')) return '';   // nada que hacer: ni un mes que ya no guarda vídeos ni una Publicada sin él
-    return `<div class="pacts vd-fila" data-vd-slot="${esc(s.id)}" data-vd-estado="${u ? u.estado : v ? 'video' : 'nada'}">${cuerpo(s, u, v, X.estadoDe(s) === 'publicado')}</div>`;
+    return `<div class="pacts vd-fila" data-vd-slot="${esc(s.id)}" data-vd-estado="${u ? u.estado + (parada(u) ? '-' + parada(u) : '') : v ? 'video' : 'nada'}">${cuerpo(s, u, v, X.estadoDe(s) === 'publicado')}</div>`;
   }
   // el ▶ en el sitio de la portada (8.3): con la referencia ya a la vista (la del Mac, la del iPhone)
   const boton = (id, v, nombre) => !v || !V.ref(v) ? '' : `<button type="button" class="vd-play" data-vd="ver" data-slot="${esc(id)}" data-ruta="${esc(v.ruta)}" data-nombre="${esc(nombre || '')}" aria-label="Ver el vídeo${datos(v) ? ' (' + esc(datos(v)) + ')' : ''}">${PLAY}</button>`;
@@ -501,12 +520,30 @@
   // un reel sin portada con vídeo: su caja oscura con el ▶
   const caja = s => (V.de(s) ? `<div class="vd-caja">${escena(s)}</div>` : '');
   const OIR = new Set();   // quien dibuja la fila en otra cara (el iPhone, D-605): oye cada cambio de una subida
+  // la pantalla del iPhone encendida mientras sube (D-619): se pide al empezar, se suelta al acabar, fallar o cancelar y se pide otra vez al
+  // volver a la página (iOS la suelta al esconderse); si el iPhone no la da, no pasa nada, no se dice y no se pide en cada avance: otra vez
+  // solo al volver a la página o en otra subida
+  let vela = null, velaPide = false, velaNo = false;
+  async function velar(otraVez) {
+    if (!MOVIL) return;
+    const hay = [...SUBIDAS.values()].some(activa), wl = T.wakeLock || navigator.wakeLock;
+    if (!hay) { velaNo = false; if (vela) { const v = vela; vela = null; v.release().catch(() => null); } return; }
+    if (otraVez) velaNo = false;
+    if (vela || velaPide || velaNo || document.visibilityState !== 'visible' || !wl || !wl.request) return;
+    velaPide = true;
+    try {
+      const v = await wl.request('screen');
+      if ([...SUBIDAS.values()].some(activa)) { vela = v; if (v.addEventListener) v.addEventListener('release', () => { if (vela === v) vela = null; }); }
+      else v.release().catch(() => null);
+    } catch (e) { velaNo = true; /* no la da: sin aviso */ } finally { velaPide = false; }
+  }
   function pintarFila(id) {
+    velar();
     OIR.forEach(f => { try { f(id); } catch (e) { /* su cara */ } });
     const r0 = raiz(), el = r0 && r0.querySelector(`.detail .vd-fila[data-vd-slot="${cssq(id)}"]`); if (!el) return;
     const ab = V.abierto(id); if (!ab) return;
     const html = fila(ab.s); if (!html) { el.remove(); return; }
-    const u = SUBIDAS.get(id), est = u ? u.estado : V.de(ab.s) ? 'video' : 'nada';
+    const u = SUBIDAS.get(id), est = u ? u.estado + (parada(u) ? '-' + parada(u) : '') : V.de(ab.s) ? 'video' : 'nada';
     if (el.dataset.vdEstado === est && (est === 'sube' || est === 'espera')) {   // la misma cara: solo su texto y su barra
       const pc = u.peso ? Math.floor(u.enviado / u.peso * 100) : 0, t = el.querySelector('.vd-dato'), i = el.querySelector('.vd-barra i');
       if (t) t.textContent = est === 'sube' ? `Subiendo el vídeo · ${pc} % · ${mbTxt(u.enviado)} de ${mbTxt(u.peso)} MB` : `Sin conexión: sigue al volver · ${pc} %`;
@@ -641,7 +678,7 @@
       despertar(u);
     });
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!oculto) oculto = Date.now(); } else deVuelta(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!oculto) oculto = Date.now(); } else { deVuelta(); velar(true); } });
   window.addEventListener('pagehide', () => { if (!oculto) oculto = Date.now(); });
   window.addEventListener('pageshow', () => deVuelta());
   function alAbrir() { aplicar(); repasarLuego(20000); }
@@ -681,12 +718,12 @@
   M.video = {
     version: VERSION, preparar, subir: (id, file, o) => subir(id, file, o), cancelar, quitar, firmar, repasar, aplicar,
     fila, escena, boton, caja, pintar, cerrado, soltar, alAbrir,
-    estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido, nombre: u.nombre, key: u.key, ref: u.ref || null } : null; },
+    estado: id => { const u = SUBIDAS.get(id); return u ? { estado: u.estado, enviado: u.enviado, peso: u.peso, ruta: u.ruta || null, error: u.error || null, movido: !!u.movido, nombre: u.nombre, key: u.key, ref: u.ref || null, parada: parada(u) } : null; },
     pendientes: () => pendLeer(),
     // el iPhone (D-605): su cara oye los cambios (oir), sigue lo que pidió (reintentar, igual: «Subir igualmente») y dice lo mismo (datos, mb)
     oir: f => { OIR.add(f); return () => OIR.delete(f); }, reintentar, igual: id => { const u = SUBIDAS.get(id); if (u && u.estado === 'hevc') { arrancar(u); return true; } return false; },
-    vigente, datos, mb: mbTxt, ACEPTA,
-    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
+    vigente, datos, subido, mb: mbTxt, ACEPTA,
+    _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, cuando, parada, vela: () => vela, velar, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila
   (window.MESA_CARGA = window.MESA_CARGA || {}).video = 'ok';   // D-115 (B2)

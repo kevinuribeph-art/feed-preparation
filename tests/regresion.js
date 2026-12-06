@@ -41065,6 +41065,7 @@
     } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
   });
   // ---- /mesa-70 · lote 9 ----
+
   // ---- mesa-80 · lote 2 ----
   // 2.1 · la ventana de un reel en el Mac (D-616): los avisos sobre su fila de botones, «Quitar portada» junto al vídeo, la portada
   // apagada mientras se ve el vídeo y «Cancelar» mientras se prepara
@@ -41302,6 +41303,170 @@
       if (vuelve || vuelve2 || !vistas[vistas.length - 1].includes(ult)) res.push(modo + ': ' + json(vistas));
     });
     igual(res, [], 'enseñó los días de antes');
+  });
+  // ---- 2.4 (D-619): el vídeo desde el iPhone ----
+  // una petición que se queda colgada (la red que no contesta): la n-ésima de ese método espera hasta que se corta
+  const m8bColgar = (SF, metodo, n = 1) => {
+    const c = { cortada: false, n: 0 };
+    M.video._test.T.red = (url, op = {}) => (op.method === metodo && ++c.n === n)
+      ? new Promise((_, no) => { if (op.signal) op.signal.addEventListener('abort', () => { c.cortada = true; no(new DOMException('cortado', 'AbortError')); }); })
+      : SF.red(url, op);
+    return c;
+  };
+  // la pantalla encendida, de mentira: lo que se pidió, si se soltó y su «release» (el que manda iOS al esconderse la página)
+  const m8bVela = () => {
+    const WL = { tipos: [], vivas: [], falla: false };
+    WL.request = async tipo => { WL.tipos.push(tipo); if (WL.falla) throw new Error('no la da'); const s = { soltada: false, l: [], release: async () => { s.soltada = true; }, addEventListener: (e, f) => { if (e === 'release') s.l.push(f); } }; WL.vivas.push(s); return s; };
+    WL.ios = () => WL.vivas.filter(s => !s.soltada).forEach(s => { s.soltada = true; s.l.forEach(f => f()); });
+    return WL;
+  };
+
+  prueba('HB10', 'Una subida que no avanza lo dice (D-619, resto 27): un trozo sin respuesta pasa a «Esperando a la red · N %» con «Reintentar», que pregunta por dónde iba y sigue hasta el final; el envío que crea la subida dice lo mismo sin «Reintentar» y nunca se corta; en el Mac la pantalla no se pide encendida', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-hb10.jpg', 1080, 1920)]);
+    const WL = m8bVela();
+    await conServidorFalso({ trozo: 1000 }, async SF => {
+      const T = M.video._test.T; T.parada = 150; T.wakeLock = WL; m8bColgar(SF, 'PATCH', 2);
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      const file = new W.File([mp4Hecho({ n: 4800 }).bytes], 'hb10.mp4', { type: 'video/mp4' });
+      ok(await M.video.subir('r1', file), 'no empezó');
+      const f = await hasta(() => q('.detail .vd-fila[data-vd-estado="sube-trozo"]'), 4000, '«Esperando a la red» tras un trozo sin respuesta');
+      ok(/^Esperando a la red · \d+ %$/.test(f.querySelector('.vd-dato').textContent) && f.querySelector('.vd-dato.vd-aviso'), 'lo que dice: ' + f.textContent);
+      ok(f.querySelector('[data-vd="reintentar"]') && f.querySelector('[data-vd="cancelar"]'), 'sin «Reintentar» o «Cancelar»: ' + f.textContent);
+      igual(M.video.estado('r1').parada, 'trozo', 'el estado');
+      const heads = SF.S.reqs.filter(m => m === 'HEAD').length;
+      f.querySelector('[data-vd="reintentar"]').click();
+      await hasta(() => slot('r1').video, 8000, 'no siguió tras «Reintentar»');
+      ok(SF.S.reqs.filter(m => m === 'HEAD').length > heads, 'no preguntó por dónde iba');
+      const esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer()), subido = SF.subido();
+      ok(subido.length === esperado.length && subido.every((x, i) => x === esperado[i]), 'lo subido no es el archivo entero');
+      igual(WL.tipos, [], 'el Mac pidió la pantalla encendida');
+    });
+    await conServidorFalso({ trozo: 1000 }, async SF => {   // el envío que crea la subida: nunca se corta (D-605)
+      const T = M.video._test.T; T.parada = 150; const c = m8bColgar(SF, 'POST', 1);
+      M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
+      ok(await M.video.subir('r1', new W.File([mp4Hecho({ n: 2000 }).bytes], 'hb10b.mp4', { type: 'video/mp4' })), 'no empezó la segunda');
+      const f = await hasta(() => q('.detail .vd-fila[data-vd-estado="sube-crear"]'), 4000, '«Esperando a la red» al crear');
+      ok(/^Esperando a la red · 0 %$/.test(f.querySelector('.vd-dato').textContent) && !f.querySelector('[data-vd="reintentar"]') && f.querySelector('[data-vd="cancelar"]'), 'al crear: ' + f.textContent);
+      M.video.reintentar('r1'); await espera(80);
+      igual([c.cortada, M.video.estado('r1').estado, M.video.estado('r1').parada], [false, 'sube', 'crear'], 'cortó el envío que crea la subida');
+      f.querySelector('[data-vd="cancelar"]').click();
+      await hasta(() => !M.video.estado('r1'), 3000, 'cancelar');
+    });
+    M._in.closeDetail();
+  });
+
+  prueba('HB11', 'La pantalla del iPhone encendida mientras sube un vídeo (D-619, resto 24): se pide al empezar; si iOS la suelta, se pide otra vez al volver a la página; se suelta al acabar; si el iPhone no la da, sube igual, no se dice nada y no se pide en cada avance', async () => {
+    const key = await tableroMovil();
+    await poner('r4', [await foto('hb11.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        const C = await nubeCara(key);
+        try {
+          for (const falla of [false, true]) {
+            const WL = m8bVela(); WL.falla = falla;
+            await conServidorFalso({ trozo: 600, lento: 150 }, async () => {
+              M.video._test.T.wakeLock = WL;
+              await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+              await hasta(() => giFila() && /^(nada|video)$/.test(giFila().dataset.vdCara), 8000, 'la fila quieta');
+              clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+              giElegir(new W.File([mp4Hecho({ n: 9000 }).bytes], `hb11${falla ? 'b' : ''}.mp4`, { type: 'video/mp4' }));
+              await hasta(() => WL.tipos.length, 4000, 'no pidió la pantalla encendida');
+              igual(WL.tipos[0], 'screen', 'pidió otra cosa');
+              if (!falla) {
+                await hasta(() => M.video._test.vela(), 2000, 'no la guardó');
+                WL.ios(); await hasta(() => !M.video._test.vela() || WL.tipos.length > 1, 1000, 'no oyó que iOS la soltó');
+                W.document.dispatchEvent(new W.Event('visibilitychange'));
+                await hasta(() => M.video._test.vela() && WL.tipos.length >= 2, 2000, 'al volver no la pidió otra vez');
+              }
+              await hasta(() => !M.movil._ST.guardando && giFila() && giFila().dataset.vdCara === 'video' && !M.video._test.vela(), 15000, 'acabar');
+              ok(WL.vivas.every(s => s.soltada), 'no la soltó al acabar');
+              if (falla) { igual(WL.tipos.length, 1, 'la pidió en cada avance'); ok(!/pantalla|encendid/i.test(avisoCara()), 'dijo algo: ' + avisoCara()); }
+            });
+          }
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+
+  prueba('HB12', 'La fila «Vídeo» del iPhone (D-619, restos 22, 25 y 26): preparando no está apagada (aria-busy) y abre su hoja con «Cancelar la subida»; de «Preparando» a «Subiendo» sigue el mismo nodo; parada dice «Esperando a la red» y su hoja da «Reintentar»; guardando, aria-disabled y no abre nada; cuándo se subió un vídeo sale del nombre de su archivo', async () => {
+    await hasta(() => M.video, 8000, 'video.js');
+    const t = Date.UTC(2026, 6, 15, 14, 5), r = x => ({ ruta: `${CLIENTE}/r1/${x}` });
+    igual([r('v' + t.toString(36) + 'ab12cd.mp4'), r('vgi1a.mp4'), r('v' + Date.UTC(2025, 11, 31).toString(36) + 'ab12cd.mp4'), r('v' + (Date.now() + 3 * 86400000).toString(36) + 'ab12cd.mp4'), r('v' + t.toString(36) + 'ab12cd.webm'), null].map(v => M.video.subido(v)),
+      ['subido el 15 jul a las 16:05', '', '', '', '', ''], 'cuándo se subió');
+    const key = await tableroMovil();
+    await poner('r4', [await foto('hb12.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        const C = await nubeCara(key);
+        try {
+          await conServidorFalso({ trozo: 600, lento: 100 }, async SF => {
+            M.video._test.T.parada = 250; m8bColgar(SF, 'PATCH', 3);
+            await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+            clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+            const ab = W.Blob.prototype.arrayBuffer; let abrir; const puerta = new Promise(res => { abrir = res; });
+            W.Blob.prototype.arrayBuffer = async function () { await puerta; return ab.call(this); };   // preparar, en espera
+            let f0;
+            try {
+              giElegir(new W.File([mp4Hecho({ n: 9000 }).bytes], 'hb12.mp4', { type: 'video/mp4' }));
+              f0 = await hasta(() => giFila() && giFila().dataset.vdCara === 'prepara' && giFila(), 4000, '«Preparando»');
+              ok(!f0.disabled && !f0.hasAttribute('aria-disabled') && f0.getAttribute('aria-busy') === 'true', 'preparando: ' + f0.outerHTML.slice(0, 240));
+              clicCara('#movil .campo.mv-vd'); const h = await hojaCara('[data-vh="cancelar"]', 'la hoja preparando');
+              ok(/Subiendo el vídeo/.test(h.textContent) && /preparando el vídeo/.test(h.textContent) && !h.querySelector('[data-vh="cancelar"]').disabled, 'la hoja preparando: ' + h.textContent);
+              clicCara('#movil .hoja [data-vh="cerrar"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'cerrar la hoja');
+            } finally { W.Blob.prototype.arrayBuffer = ab; abrir(); }
+            await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 6000, '«Subiendo»');
+            ok(giFila() === f0, 'de «Preparando» a «Subiendo» rehízo la fila');
+            ok(!giFila().hasAttribute('aria-disabled') && !giFila().disabled, 'subiendo: ' + giFila().outerHTML.slice(0, 240));
+            await hasta(() => (M.video.estado('r4') || {}).parada === 'trozo' && /Esperando a la red · \d+ %/.test(mvTxt(giFila())), 5000, '«Esperando a la red» en la fila: ' + mvTxt(giFila() || W.document.body));
+            ok(giFila() === f0, 'parada, rehízo la fila');
+            clicCara('#movil .campo.mv-vd'); const h2 = await hojaCara('[data-vh="reintentar"]', '«Reintentar» en la hoja');
+            ok(/esperando a la red/.test(h2.textContent) && h2.querySelector('[data-vh="cancelar"]'), 'la hoja parada: ' + h2.textContent);
+            C.corte.demora = 1200;
+            try {
+              clicCara('#movil .hoja [data-vh="reintentar"]');
+              await hasta(() => giFila() && giFila().dataset.vdCara === 'guarda', 15000, '«Guardando»');
+              await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja de la subida no se cerró');
+              const g = giFila();
+              ok(g.getAttribute('aria-disabled') === 'true' && !g.disabled, 'guardando: ' + g.outerHTML.slice(0, 240));
+              clicCara('#movil .campo.mv-vd'); await espera(150);
+              ok(!W.document.querySelector('#movil .hoja.on'), 'guardando abrió una hoja');
+            } finally { C.corte.demora = 0; }
+            await hasta(async () => (await giVideo(key, 'r4')) && !M.movil._ST.guardando && giFila() && giFila().dataset.vdCara === 'video', 15000, 'acabar');
+          });
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
+  });
+  prueba('HB13', 'Dos vídeos que chocan (D-619, resto 25): si el Mac le pone otro vídeo al reel mientras el iPhone sube el suyo, la hoja del choque da de cada uno su duración y peso, sus medidas y cuándo se subió (del nombre de su archivo)', async () => {
+    const key = await tableroMovil();
+    await poner('r4', [await foto('hb13.jpg', 1080, 1920)]); await M.flush();
+    try {
+      await enMovilPagina(async () => {
+        await hasta(() => W.MESA.video, 6000, 'video.js en el iPhone');
+        const C = await nubeCara(key);
+        try {
+          await conServidorFalso({ trozo: 600, lento: 120 }, async () => {
+            await irMovil(`#pub/${key}/r4`, '#movil .campo.mv-vd');
+            clicCara('#movil .campo.mv-vd'); await hojaCara('[data-vh="subir"]', 'la hoja'); clicCara('#movil .hoja [data-vh="subir"]');
+            giElegir(new W.File([mp4Hecho({ n: 9000 }).bytes], 'hb13.mp4', { type: 'video/mp4' }));
+            await hasta(() => giFila() && giFila().dataset.vdCara === 'sube', 6000, '«Subiendo»');
+            const t = Date.UTC(2026, 10, 20, 9, 30), otro = giRef(4, { ruta: `${CLIENTE}/r4/v${t.toString(36)}zz99yy.mp4`, ancho: 720, alto: 1280 });   // el Mac, entretanto
+            const rec = await M._in.idbGet('boards', key); rec.slots.find(s => s.id === 'r4').video = M._in.video.fila(otro); C.sv.escribirMac('boards', key, rec);
+            await hasta(() => W.document.querySelector('#movil .hoja [data-r="mio"]'), 20000, 'la hoja del choque');
+            const h = await hojaCara('[data-r="mio"]', 'la hoja del choque'), tx = h.innerText.replace(/\s+/g, ' ');
+            ok(/Lo tuyo/.test(tx) && /En la Mesa/.test(tx), 'la hoja: ' + tx);
+            ok(/1080 × 1920/.test(tx) && /720 × 1280/.test(tx), 'sin sus medidas: ' + tx);
+            ok(/subido el 20 nov a las 10:30/.test(tx) && (tx.match(/subido el \d{1,2} \S+ a las \d\d:\d\d/g) || []).length === 2, 'sin cuándo se subió cada uno: ' + tx);
+            clicCara('#movil .hoja [data-r="mesa"]');
+            await hasta(() => !M.movil._ST.guardando && !W.document.querySelector('#movil .hoja.on'), 15000, 'acabar');
+            igual(((await giVideo(key, 'r4')) || {}).ruta, otro.ruta, '«Dejar lo de la Mesa» no lo dejó');
+          });
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops9'); }
   });
   // ---- /mesa-80 · lote 2 ----
 

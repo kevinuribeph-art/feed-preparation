@@ -796,7 +796,7 @@
 #mesa .calbody{flex:1;min-height:0;overflow:auto;padding:0 10px 10px}
 /* the month goes on below (D-612): while there is more under the bottom edge, a thin fade into the panel says so; it takes no room
    (its own height given back with its margin) nor clicks, and goes at the end. Sticky to the body's visible bottom edge */
-#mesa .calbody.cb-sigue::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px -10px 0;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none}
+#mesa .calbody::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px 0 0;border-radius:0 0 6px 6px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none;opacity:0;transition:opacity var(--d2) var(--ease)}#mesa .calbody.cb-sigue::after{opacity:1}
 #mesa .cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap);min-height:100%}
 #mesa .cdow{padding:3px 6px;font-size:10.5px;font-weight:600;color:var(--cx-wk-c)}
 #mesa .cday{position:relative;min-width:0;display:flex;flex-direction:column;gap:2px;padding:2px 3px 4px;border-radius:var(--cx-r);background:var(--cx-casilla)}
@@ -858,7 +858,7 @@
 #mesa .dv-l[hidden]+.dv-cr{border-top:0;padding-top:0}
 #mesa .dv-in{box-sizing:border-box;width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
 #mesa .dv-in::placeholder{color:var(--mute)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus,#mesa .dv-in:focus-visible{border-color:var(--pp-escr,var(--ink));box-shadow:none;outline:0}   /* as the field of Tareas: its thin line while written (D-213) */
-#mesa .dv-in.dv-tab:focus{outline:2px solid var(--focus);outline-offset:2px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
+#mesa .dv-in.dv-tab:focus{outline:2px solid var(--focus);outline-offset:-1px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
 #mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px;margin:0 -5px}
 #mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
 #mesa .dv-b svg{width:15px;height:15px;flex:none;stroke-width:var(--i-trazo,1.33)}#mesa .dv-b svg path{vector-effect:non-scaling-stroke}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -1061,6 +1061,7 @@
   const parar = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   function dvFuera(e) {
     if (!DV.el) return;
+    DV.el.querySelectorAll('.dv-tab').forEach(x => x.classList.remove('dv-tab'));   // the pointer, anywhere: its field's ring was only for the keyboard (D-614)
     if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { if (!DV.tras && !DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click (also ctrl + click): its menu, without the window over it; behind what it opened, it stays
     if (e.button > 0 || DV.el.contains(e.target)) return;
     if (!DV.tras && Date.now() - DV.t < 450 && DV.o && DV.o.ancla && DV.o.ancla.contains(e.target)) { parar(e); dvTrag = Date.now(); return; }   // the second click of a double click on its day
@@ -1114,10 +1115,10 @@
   // is more under its bottom edge: its scroll, its size and its content's (a ResizeObserver, renewed with each drawing so a body
   // drawn over is let go). Folded (no body to see) or all in sight, nothing
   const sigueRO = window.ResizeObserver ? new ResizeObserver(l => l.forEach(e => sigue(e.target.closest && e.target.closest('.calbody')))) : null;
-  function sigue(b) { if (!b || !b.isConnected) return; const v = b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 1; if (b.classList.contains('cb-sigue') !== v) b.classList.toggle('cb-sigue', v); }
+  function sigue(b) { if (!b || !b.isConnected) return; const v = b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > (parseFloat(getComputedStyle(b).paddingBottom) || 0) + 1; if (b.classList.contains('cb-sigue') !== v) b.classList.toggle('cb-sigue', v); }
   function sigueTodos() {
     if (sigueRO) sigueRO.disconnect();
-    document.querySelectorAll('#mesa .calbody').forEach(b => { if (sigueRO) { sigueRO.observe(b); if (b.firstElementChild) sigueRO.observe(b.firstElementChild); } sigue(b); });
+    document.querySelectorAll('#mesa .calbody').forEach(b => { if (sigueRO) { sigueRO.observe(b); if (b.firstElementChild) sigueRO.observe(b.firstElementChild); } else sigue(b); });   // the observer tells the first time, after the layout and before painting: no layout forced on each drawing
   }
   const sigueScroll = e => { const b = e.target; if (b && b.classList && b.classList.contains('calbody')) sigue(b); };
   const ON = [['pointerover', onOver], ['click', onClick, false], ['dblclick', onDbl, false], ['contextmenu', onCtx, false], ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', end], ['pointercancel', onCancel], ['keydown', onKey]];

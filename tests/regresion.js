@@ -41068,7 +41068,8 @@
   // del clic derecho de un día; el aro de foco de «Nueva tarea» al llegar con Tab; «– Fin» sin sitio guardado en una tarea
   const haCuerpo = () => q('.main .side > .cal .calbody');
   const haFalta = b => b.scrollHeight - b.clientHeight;
-  const haSigueBien = b => b.classList.contains('cb-sigue') === (b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 1);
+  const haPb = b => parseFloat(W.getComputedStyle(b).paddingBottom) || 0;   // solo su margen de abajo escondido: el mes se ve entero
+  const haSigueBien = b => b.classList.contains('cb-sigue') === (b.clientHeight > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > haPb(b) + 1);
   const haReglas = () => [...D.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } });
   const haRegla = sel => haReglas().find(r => (r.selectorText || '').split(',').map(x => x.trim()).includes(sel));
 
@@ -41081,8 +41082,15 @@
         await hasta(() => haCuerpo().classList.contains('cb-sigue'), 1500, 'el degradado con más mes por debajo');
         const a = W.getComputedStyle(haCuerpo(), '::after');
         ok(/linear-gradient/.test(a.backgroundImage) && a.pointerEvents === 'none' && a.position === 'sticky' && parseFloat(a.height) <= 24, 'el degradado: ' + json([a.backgroundImage, a.pointerEvents, a.position, a.height]));
-        const b1 = haCuerpo(), sh1 = b1.scrollHeight; b1.classList.remove('cb-sigue'); const sh0 = b1.scrollHeight; b1.classList.add('cb-sigue');
+        // dentro del relleno de los lados y con sus esquinas de abajo redondas: no pinta sobre las del panel
+        ok(a.marginLeft === '0px' && a.marginRight === '0px' && parseFloat(a.borderBottomRightRadius) > 0 && parseFloat(a.borderBottomLeftRadius) > 0, 'el degradado pinta sobre las esquinas del panel: ' + json([a.marginLeft, a.marginRight, a.borderBottomLeftRadius, a.borderBottomRightRadius]));
+        await hasta(() => W.getComputedStyle(haCuerpo(), '::after').opacity === '1', 1500, 'el degradado a la vista');
+        const b1 = haCuerpo(), sh1 = b1.scrollHeight, st0 = D.createElement('style'); st0.textContent = '#mesa .calbody::after{display:none !important}'; D.head.appendChild(st0); const sh0 = b1.scrollHeight; st0.remove();
         igual(sh1, sh0, 'el degradado ocupa sitio');
+        // solo el margen de abajo escondido: nada que decir
+        b1.scrollTop = b1.scrollHeight - b1.clientHeight - Math.max(1, haPb(b1) - 3); await espera(120);
+        ok(!b1.classList.contains('cb-sigue') && haSigueBien(b1), 'con solo su margen de abajo escondido sale el degradado: ' + json([haPb(b1), b1.scrollHeight - b1.scrollTop - b1.clientHeight]));
+        b1.scrollTop = 0; await espera(120);
         { const r = b1.getBoundingClientRect(), el = D.elementFromPoint(r.left + r.width / 2, r.bottom - 14); ok(el && el !== b1 && b1.contains(el) && el.closest('.cgrid'), 'el degradado se lleva el clic de lo de debajo: ' + (el && el.className)); }
         b1.scrollTop = b1.scrollHeight; await espera(120);
         ok(!b1.classList.contains('cb-sigue'), 'al llegar al final sigue el degradado');
@@ -41095,20 +41103,23 @@
         ok(haCuerpo().classList.contains('cb-sigue'), 'al volver a abrir la bandeja no vuelve el degradado');
         // el calendario plegado: no existe
         q('.main .side > .cal [data-cal="fold"]').click(); await espera(700);
-        igual(qa('.main .side > .cal .calbody.cb-sigue').filter(x => W.getComputedStyle(x).display !== 'none').length, 0, 'con el calendario plegado queda el degradado');
+        { const bp = haCuerpo(); ok(!bp || W.getComputedStyle(bp).display === 'none', 'con el calendario plegado queda su cuerpo'); }
         q('.main .side > .cal [data-cal="fold"]').click(); await espera(700);
+        await hasta(() => haCuerpo() && haCuerpo().classList.contains('cb-sigue') && haSigueBien(haCuerpo()), 1500, 'al abrir el calendario, el degradado no dice lo que hay');
         // «Vista cliente», con el marco bajo: su calendario solo, que tampoco cabe
         fr.style.height = '480px'; await espera(200);
         const c = q('.clientToggle'); c.checked = true; c.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(500);
         const bv = await hasta(() => q('.main .side > .cal .calbody'), 2000, 'su calendario');
-        ok(haFalta(bv) > 1 && bv.classList.contains('cb-sigue'), 'en «Vista cliente» no sale: ' + json([haFalta(bv), bv.className]));
+        ok(haFalta(bv) > haPb(bv) + 1, 'en «Vista cliente» el mes cabe en el marco: ' + haFalta(bv));
+        await hasta(() => bv.classList.contains('cb-sigue'), 1500, 'en «Vista cliente», el degradado');
       });
       // «Solo contenido»: el mismo cuerpo
-      fr.style.height = '600px'; await espera(150);
+      fr.style.height = '420px'; await espera(150);
       await tableroContenido(); await espera(300);
       const bc = await hasta(() => q('.main > .cont .cal .calbody'), 4000, 'el calendario de «Solo contenido»');
-      ok(haSigueBien(bc), 'en «Solo contenido» el degradado no dice lo que hay: ' + json([haFalta(bc), bc.scrollTop, bc.className]));
-      if (haFalta(bc) > 1) { bc.scrollTop = bc.scrollHeight; await espera(120); ok(haSigueBien(bc) && !bc.classList.contains('cb-sigue'), 'en «Solo contenido», al final, sigue'); }
+      ok(haFalta(bc) > haPb(bc) + 1, 'con el marco bajo, el mes de «Solo contenido» cabe: ' + haFalta(bc));
+      await hasta(() => haSigueBien(bc) && bc.classList.contains('cb-sigue'), 1500, 'en «Solo contenido», el degradado: ' + json([haFalta(bc), bc.scrollTop, bc.className]));
+      bc.scrollTop = bc.scrollHeight; await espera(120); ok(haSigueBien(bc) && !bc.classList.contains('cb-sigue'), 'en «Solo contenido», al final, sigue');
     } finally { fr.style.height = h0; await espera(150); }
   });
 
@@ -41128,6 +41139,9 @@
         dblCol(sep()); await espera(650);
         ok(mitad(), 'con el mes entero, el doble clic no vuelve a mitad y mitad: ' + altoDe(tray()) + ' / ' + altoDe(cal()));
         igual(W.localStorage.getItem('mesa-columna-reparto'), null, 'el reparto guardado tras volver a mitad y mitad');
+        // dos dobles clics seguidos, el segundo mientras aún se mueve: alternan (mitad y mitad)
+        dblCol(sep()); await espera(120); dblCol(sep()); await espera(650);
+        ok(mitad() && W.localStorage.getItem('mesa-columna-reparto') == null, 'dos dobles clics seguidos no alternan: ' + json([altoDe(tray()), altoDe(cal()), W.localStorage.getItem('mesa-columna-reparto')]));
         // el doble clic en «Bandeja» sigue: mitad y mitad
         dblCol(sep()); await espera(650); ok(!mitad(), 'el doble clic no dio el mes entero');
         dblCol(q('.main .side > .tray > .trayhead > b')); await espera(650);
@@ -41147,7 +41161,7 @@
       await hasta(() => qa('.main .side > .cal .cday').length === 35, 3000, 'un mes de cinco semanas');
       W.localStorage.removeItem('mesa-columna-reparto'); M._in.render(); await espera(150);
       const f5 = haFalta(haCuerpo()), q5 = altoDe(cal()) + f5;
-      if (f5 > 1) {
+      if (f5 > haPb(haCuerpo()) + 1) {
         dblCol(sep()); await espera(650);
         ok(haFalta(haCuerpo()) <= 1 && Math.abs(altoDe(cal()) - q5) <= 2, 'cinco semanas: no da justo su mes: ' + json([altoDe(cal()), q5]));
       } else { dblCol(sep()); await espera(650); ok(mitad(), 'cinco semanas que ya caben: no se queda en mitad y mitad'); }
@@ -41176,8 +41190,8 @@
     try {
       // las reglas (en el marco de la batería «:focus» no se aplica; con teclado real, el guion de ratón)
       const rn = haRegla('#mesa .pp-nueva.pp-ntab:focus-within'), rd = haRegla('#mesa .dv-in.dv-tab:focus');
-      ok(rn && rn.style.outline === '2px solid var(--focus)' && rn.style.outlineOffset === '2px', 'Tareas: sin el aro de la Mesa: ' + (rn && rn.cssText));
-      ok(rd && rd.style.outline === '2px solid var(--focus)' && rd.style.outlineOffset === '2px', 'la ventana del día: sin el aro de la Mesa: ' + (rd && rd.cssText));
+      ok(rn && rn.style.outline === '2px solid var(--focus)' && rn.style.outlineOffset === '-1px', 'Tareas: sin el aro de la Mesa, pegado a su borde: ' + (rn && rn.cssText));
+      ok(rd && rd.style.outline === '2px solid var(--focus)' && rd.style.outlineOffset === '-1px', 'la ventana del día: sin el aro de la Mesa, pegado a su borde: ' + (rd && rd.cssText));
       const nv = haRegla('#mesa .pp-nueva:focus-within'); ok(nv && nv.style.borderColor === 'var(--pp-escr)' && nv.style.boxShadow === 'none', 'la línea fina de D-213 cambió: ' + (nv && nv.cssText));
       // Tareas
       await paginaAbierta(); await M.personal.set({ plg: { ...M.personal.estado().plg, tareas: false } }); await M.personal.render(); await espera(80);
@@ -41185,7 +41199,8 @@
       foco(inp); ok(!cont().classList.contains('pp-ntab'), 'sin Tab, el aro');
       inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
       tab(); foco(inp); ok(cont().classList.contains('pp-ntab'), 'llegando con Tab, sin el aro');
-      await M.personal.render(); ok(cont().classList.contains('pp-ntab'), 'un redibujo con el campo en uso se lleva el aro');
+      await M.personal.tarea({ txt: 'Tarea HA4', cliente: CLIENTE }); await M.personal.render(); await espera(60);
+      ok(q('.pp-nin') === inp && W.document.activeElement === inp && cont().classList.contains('pp-ntab'), 'un redibujo con datos nuevos y el campo en uso se lleva el aro: ' + json([q('.pp-nin') === inp, W.document.activeElement === inp, cont().className]));
       W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Shift', bubbles: true })); ok(cont().classList.contains('pp-ntab'), 'Mayúsculas sola quita el aro');
       W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'a', bubbles: true })); ok(!cont().classList.contains('pp-ntab'), 'la primera tecla no quita el aro');
       inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
@@ -41208,6 +41223,9 @@
       tk('a'); ok(!di.classList.contains('dv-tab'), 'la primera tecla no quita el aro');
       tk('Tab'); tk('Tab', { shiftKey: true }); ok(di.classList.contains('dv-tab'), 'otra vez con Tab, sin el aro');
       geClic(di); ok(!di.classList.contains('dv-tab'), 'un clic en el campo no quita el aro');
+      tk('Tab'); tk('Tab', { shiftKey: true }); ok(di.classList.contains('dv-tab'), 'otra vez con Tab, sin el aro (antes del ratón)');
+      const bo = q('.dv .dv-cr button'); bo.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+      ok(!di.classList.contains('dv-tab'), 'el ratón en la ventana del día no quita el aro');
     } finally { if (M.diaVentana) M.diaVentana.cerrar(); paginaCerrada(); }
   });
 
@@ -41219,15 +41237,23 @@
       M.personal._p.abrirCard(t.id, { ed: true }); await hasta(() => q('.pp-card.ed .pp-cfh'), 2000, 'la tarjeta escribiendo');
       const z = q('.pp-card .pp-cfz'), fin = z.querySelector('.pp-hj-fin');
       ok(fin, 'sin «– Fin» una tarea con fecha');
-      igual([W.getComputedStyle(z).display, z.getBoundingClientRect().width], ['none', 0], '«– Fin» guarda su sitio en la tarjeta');
+      // en la fila (se llega con Mayús+Tab desde el cliente), sin ancho y sin el hueco de su lado: el cliente, donde estaría sin él
+      const cli = () => { const c = q('.pp-card .pp-cm .pp-ccli'), g = c && (c.nextElementSibling && c.nextElementSibling.getClientRects().length ? c.nextElementSibling : c); return g ? g.getBoundingClientRect().left : null; };
+      await espera(300); const x0 = cli(); z.style.display = 'none'; const xs = cli(); z.style.display = '';
+      ok(W.getComputedStyle(z).display !== 'none' && fin.getBoundingClientRect().width < 0.5 && Math.abs(x0 - xs) < 0.5, '«– Fin» guarda su sitio en la tarjeta: ' + json([W.getComputedStyle(z).display, fin.getBoundingClientRect().width, x0, xs]));
       // al pasar o con el foco (sus reglas: en el marco «:hover» y «:focus-within» no se dan; el guion de ratón lo mira de verdad)
-      const r = haReglas().find(x => /\.pp-cfh:is\(:hover,\s*:focus-within\)\s+\.pp-cfz:has\(>\s*\.pp-hj-fin\)/.test(x.selectorText || ''));
-      ok(r && r.style.display === 'inline-flex', 'sin la regla que lo enseña: ' + (r && r.cssText));
+      const r = haReglas().find(x => /\.pp-cfh:is\(:hover,\s*:focus-within\)\s+\.pp-hj-fin/.test(x.selectorText || ''));
+      ok(r && parseFloat(r.style.maxWidth) > 0 && r.style.paddingInline === '9px', 'sin la regla que lo enseña: ' + (r && r.cssText));
+      const rz = haReglas().find(x => /\.pp-cfh:is\(:hover,\s*:focus-within\)\s+\.pp-cfz:has\(>\s*\.pp-hj-fin\)/.test(x.selectorText || ''));
+      ok(rz && rz.style.marginLeft === '0px', 'sin la regla que le devuelve su hueco: ' + (rz && rz.cssText));
       ok(haRegla('#mesa .pp-cfh:hover .pp-hj-fin'), 'sin la regla de su opacidad');
       // con fin, su pieza sigue en la fila
       await M.personal.editar(t.id, 'fin', '2026-11-22'); M.personal._p.cerrarCard(true); await espera(250);
       M.personal._p.abrirCard(t.id, { ed: true }); await hasta(() => q('.pp-card.ed .pp-cfz .pp-hj-finx'), 2000, 'la tarjeta con su fin');
       ok(W.getComputedStyle(q('.pp-card .pp-cfz')).display !== 'none' && q('.pp-card .pp-cfz').getBoundingClientRect().width > 40, 'con fin, su pieza no se ve');
+      { const x = q('.pp-card [data-pp="fin-x"]'); x.focus(); x.click();
+        await hasta(() => { const a = W.document.activeElement; return a && a.matches && a.matches('.pp-card [data-pp="fin"]'); }, 2000, 'al quitar el fin con la × enfocada, el foco sale de la tarjeta: ' + ((W.document.activeElement || {}).className || (W.document.activeElement || {}).tagName)); }
+      await M.personal.editar(t.id, 'fin', '2026-11-22');
       M.personal._p.cerrarCard(true); await espera(250);
       // la hoja de una sesión: guarda su sitio (D-231 a)
       const s = await M.sesiones._test.crear({ txt: 'Sesión HA5', clase: 'foto', fecha: '2026-11-20', cliente: CLIENTE });

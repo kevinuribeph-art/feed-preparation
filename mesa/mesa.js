@@ -6142,12 +6142,13 @@ ${TK_FUENTES}
   function repMes() {
     const side = colSide(), tray = side && side.querySelector(':scope > .tray'), cal = side && side.querySelector(':scope > .cal');
     const b = cal && !cal.hidden && !cal.classList.contains('fold') && cal.querySelector(':scope > .calbody');
-    if (!tray || !b || !b.clientHeight) { repMitad(); return; }   // no month to see (another tab of the calendar, lot 4): half and half
-    const falta = b.scrollHeight - b.clientHeight; if (falta <= 1) { repMitad(); return; }
+    if (side && side._repMes && Date.now() - side._repMes < 450) { side._repMes = 0; repMitad(); return; }   // a second double click while it still moves: half and half
+    if (!tray || !b || !b.clientHeight) { repMitad(); return; }   // no month to see (another tab in the calendar's place, lot 4): half and half
+    const falta = b.scrollHeight - b.clientHeight; if (falta <= (parseFloat(getComputedStyle(b).paddingBottom) || 0) + 1) { repMitad(); return; }   // only its bottom padding hidden: the month is whole
     colMin(); const t = tray.getBoundingClientRect().height, c = cal.getBoundingClientRect().height, tot = t + c; if (!(tot > 0)) { repMitad(); return; }
     const h = Math.min(c + falta, tot - (parseFloat(getComputedStyle(tray).minHeight) || 0)); if (h - c < 2) { repMitad(); return; }
     const r = Math.max(0.02, Math.min(0.98, h / tot)); lsSet(LS_REP, r.toFixed(4));
-    side.classList.add('col-vuelve'); repAplicar(side, r);
+    side.classList.add('col-vuelve'); repAplicar(side, r); side._repMes = Date.now();
     clearTimeout(side._vuelve); side._vuelve = setTimeout(() => side.classList.remove('col-vuelve'), 450);
   }
   function trayFold() {

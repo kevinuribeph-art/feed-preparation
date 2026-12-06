@@ -858,6 +858,7 @@
 #mesa .dv-l[hidden]+.dv-cr{border-top:0;padding-top:0}
 #mesa .dv-in{box-sizing:border-box;width:100%;height:32px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:400 13px var(--font);outline:0;transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
 #mesa .dv-in::placeholder{color:var(--mute)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus,#mesa .dv-in:focus-visible{border-color:var(--pp-escr,var(--ink));box-shadow:none;outline:0}   /* as the field of Tareas: its thin line while written (D-213) */
+#mesa .dv-in.dv-tab:focus{outline:2px solid var(--focus);outline-offset:2px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
 #mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px;margin:0 -5px}
 #mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
 #mesa .dv-b svg{width:15px;height:15px;flex:none;stroke-width:var(--i-trazo,1.33)}#mesa .dv-b svg path{vector-effect:non-scaling-stroke}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -1046,8 +1047,10 @@
       const p = [f[i] || f[0], DV.el.querySelector('.dv-in'), ...DV.el.querySelectorAll('.dv-b:not(:disabled)')].filter(Boolean); if (!p.length) return;
       const k = enIn || enB ? p.indexOf(a) : 0, n = p[((k < 0 ? 0 : k) + (e.shiftKey ? -1 : 1) + p.length) % p.length];
       if (n.classList.contains('dv-f')) dvFoco(f.indexOf(n)); else n.focus({ preventScroll: true });
+      DV.el.querySelectorAll('.dv-tab').forEach(x => x.classList.remove('dv-tab')); if (n.classList.contains('dv-in')) n.classList.add('dv-tab');   // its field reached with Tab: the Mesa's ring, until its first key (D-614)
       return;
     }
+    if (enIn && !/^(Shift|Meta|Alt|Control|CapsLock)$/.test(e.key)) a.classList.remove('dv-tab');
     if (enIn) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); dvTarea(); } return; }   // its field: the rest is its typing
     if (enB) return;   // a button: its own Enter and space (its click, dvClic)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!f.length) return; e.preventDefault(); e.stopPropagation(); DV.el.classList.add('tecl'); dvFoco(i + (e.key === 'ArrowDown' ? 1 : -1)); return; }
@@ -1067,7 +1070,7 @@
   function dvClic(e) {
     if (dvTrag && Date.now() - dvTrag < 500) { dvTrag = 0; parar(e); return; }   // the click of that press
     if (!DV.el || DV.tras || !DV.el.contains(e.target)) return;
-    if (e.target.closest('.dv-in')) return;   // its field: a click puts the caret, as always (D-584)
+    if (e.target.closest('.dv-in')) { e.target.closest('.dv-in').classList.remove('dv-tab'); return; }   // its field: a click puts the caret, as always (D-584); with the pointer, no ring (D-614)
     const b = e.target.closest('.dv-b'); if (b) { parar(e); dvCrear(+b.dataset.dvc); return; }
     const f = e.target.closest('.dv-f'); parar(e); if (f) dvElegir(+f.dataset.dv);
   }

@@ -743,6 +743,12 @@
 
   // ---------- drawing: from what was read (sync), and reading again (async) ----------
   let R = null, ultimo = '';
+  // «Nueva tarea» reached with Tab (D-614): the Mesa's focus ring on its field until its first key; with the pointer, and while
+  // writing, its thin line as always (D-213). The ring is a class of its own (a text field matches :focus-visible with the pointer
+  // too), put back after a drawing that keeps the field (morfar copies the classes of the markup)
+  let ntab = false, ntabT = 0;
+  function ntabQuitar() { if (!ntab) return; ntab = false; document.querySelectorAll('#mesa .pp-nueva.pp-ntab').forEach(n => n.classList.remove('pp-ntab')); }
+  function ntabPoner() { if (!ntab) return; const a = document.activeElement, n = a && a.classList && a.classList.contains('pp-nin') && a.closest('.pp-nueva'); if (n) n.classList.add('pp-ntab'); else ntabQuitar(); }
   function pintar(R0) {
     if (!st.on || !page || !D) { if (CARD && CARD.tablero) pintarCard(); return; }   // a session's sheet over the board (D-219)
     R = R0 || calcular(D);
@@ -771,6 +777,7 @@
     if (n && ES() && ES().enCampo) ES().enCampo(n, { comandos: () => (EXT.sesion && EXT.sesion.nueva ? ['sesion', 'reunion'] : []), alComando: (k, ctx) => comando(k, ctx, 'nueva') });   // «Reunión» too (D-587)
     if (clave) { const b = page.querySelector(clave); if (b) { b.focus({ preventScroll: true }); if (sel && b === n) b.setSelectionRange(sel[0], sel[1]); } }
     page.scrollTop = y;
+    ntabPoner();   // its ring, if it was reached with Tab (D-614)
     hhColocar();   // «Hechas hoy», under its count (D-411)
     pintarCard();
     if (M.diaVentana && M.diaVentana.alDia) M.diaVentana.alDia();   // a day's window open: its list as the page is now (D-584)
@@ -2132,6 +2139,10 @@
     on(document, 'dblclick', alDobleClic);
     on(document, 'change', alCambiar); on(document, 'mx-hora', alHora);
     on(window, 'keydown', alTeclear, true);
+    on(window, 'keydown', e => { if (e.key === 'Tab') ntabT = Date.now(); else if (!/^(Shift|Meta|Alt|Control|CapsLock)$/.test(e.key)) { ntabT = 0; ntabQuitar(); } }, true);   // its first key: no ring (D-614)
+    on(document, 'focusin', e => { const t = e.target; if (!t.classList || !t.classList.contains('pp-nin') || Date.now() - ntabT > 400) return; ntab = true; ntabPoner(); });   // reached with Tab
+    on(document, 'focusout', e => { if (e.target.classList && e.target.classList.contains('pp-nin')) ntabQuitar(); });
+    on(window, 'pointerdown', () => { ntabT = 0; ntabQuitar(); }, true);   // the pointer: no ring, also for a focus that comes right after a Tab
     on(document, 'input', alEscribir);
     on(document, 'compositionstart', e => { if (page && page.contains(e.target)) componiendo = true; });
     on(document, 'compositionend', () => { componiendo = false; retomar(); });
@@ -2416,6 +2427,7 @@
 #mesa .pp-ncampo{margin:0 2px}#mesa .pp-ncampo :is(.mx-sel,.mx-f){min-height:26px;height:26px;border-color:transparent;background:var(--bg-2);border-radius:var(--r-pill)}
 #mesa .pp-ncampo :is(.mx-sel,.mx-f):hover{border-color:var(--line-strong)}
 #mesa .pp .pp-nin:focus-visible{outline:0}
+#mesa .pp-nueva.pp-ntab:focus-within{outline:2px solid var(--focus);outline-offset:2px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
 #mesa .pp-tcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #mesa .pp-tc{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0;border:0;border-radius:var(--r-pill);background:none;font:inherit;cursor:pointer;transition:box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
 #mesa .pp-tc.todos{padding:0 12px;font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--bg-3)}

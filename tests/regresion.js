@@ -41169,6 +41169,48 @@
     } finally { if (M.diaVentana) M.diaVentana.cerrar(); if (a43Menu()) W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); paginaCerrada(); }
   });
 
+  prueba('HA4', 'El aro de foco de «Nueva tarea» al llegar con Tab (D-614, sustituye en parte D-213): en Tareas y en la ventana del día, el aro de la Mesa hasta la primera tecla; con el ratón o sin Tab, la línea fina de siempre', async () => {
+    await tablero([pub(1, 'Foto', 10)]); await sinTareas();
+    const tab = (o = {}) => W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true, ...o }));
+    const foco = el => { el.focus(); el.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); };
+    try {
+      // las reglas (en el marco de la batería «:focus» no se aplica; con teclado real, el guion de ratón)
+      const rn = haRegla('#mesa .pp-nueva.pp-ntab:focus-within'), rd = haRegla('#mesa .dv-in.dv-tab:focus');
+      ok(rn && rn.style.outline === '2px solid var(--focus)' && rn.style.outlineOffset === '2px', 'Tareas: sin el aro de la Mesa: ' + (rn && rn.cssText));
+      ok(rd && rd.style.outline === '2px solid var(--focus)' && rd.style.outlineOffset === '2px', 'la ventana del día: sin el aro de la Mesa: ' + (rd && rd.cssText));
+      const nv = haRegla('#mesa .pp-nueva:focus-within'); ok(nv && nv.style.borderColor === 'var(--pp-escr)' && nv.style.boxShadow === 'none', 'la línea fina de D-213 cambió: ' + (nv && nv.cssText));
+      // Tareas
+      await paginaAbierta(); await M.personal.set({ plg: { ...M.personal.estado().plg, tareas: false } }); await M.personal.render(); await espera(80);
+      const inp = await hasta(() => q('.pp-nin'), 2000, 'el campo de Tareas'), cont = () => q('.pp-nueva');
+      foco(inp); ok(!cont().classList.contains('pp-ntab'), 'sin Tab, el aro');
+      inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
+      tab(); foco(inp); ok(cont().classList.contains('pp-ntab'), 'llegando con Tab, sin el aro');
+      await M.personal.render(); ok(cont().classList.contains('pp-ntab'), 'un redibujo con el campo en uso se lleva el aro');
+      W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Shift', bubbles: true })); ok(cont().classList.contains('pp-ntab'), 'Mayúsculas sola quita el aro');
+      W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'a', bubbles: true })); ok(!cont().classList.contains('pp-ntab'), 'la primera tecla no quita el aro');
+      inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
+      tab(); foco(inp); ok(cont().classList.contains('pp-ntab'), 'otra vez con Tab, sin el aro');
+      inp.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); ok(!cont().classList.contains('pp-ntab'), 'con el ratón sigue el aro');
+      tab(); foco(inp); inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true })); ok(!cont().classList.contains('pp-ntab'), 'al salir del campo sigue el aro');
+      inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
+      tab(); inp.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); foco(inp); ok(!cont().classList.contains('pp-ntab'), 'un clic justo después de un Tab pone el aro');
+      inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
+      tab(); W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'b', bubbles: true })); foco(inp); ok(!cont().classList.contains('pp-ntab'), 'una tecla entre el Tab y el foco pone el aro');
+      paginaCerrada(); await espera(150);
+      // la ventana del día: su Tab propio da la vuelta lista · campo · botones (D-584)
+      const dia = await hasta(() => q('.side > .cal .cday[data-day="2026-11-14"]'), 3000, 'el día 14'); await espera(450);
+      await geAbre(dia); const di = geIn();
+      ok(W.document.activeElement === di && !di.classList.contains('dv-tab'), 'al abrir un día vacío, el foco en el campo ya con el aro');
+      const tk = (key, o = {}) => W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+      tk('Tab'); ok(W.document.activeElement !== di && !di.classList.contains('dv-tab'), 'Tab no sale del campo');
+      tk('Tab', { shiftKey: true }); ok(W.document.activeElement === di && di.classList.contains('dv-tab'), 'vuelto con Tab al campo, sin el aro: ' + di.className);
+      tk('Shift'); ok(di.classList.contains('dv-tab'), 'Mayúsculas sola quita el aro');
+      tk('a'); ok(!di.classList.contains('dv-tab'), 'la primera tecla no quita el aro');
+      tk('Tab'); tk('Tab', { shiftKey: true }); ok(di.classList.contains('dv-tab'), 'otra vez con Tab, sin el aro');
+      geClic(di); ok(!di.classList.contains('dv-tab'), 'un clic en el campo no quita el aro');
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); paginaCerrada(); }
+  });
+
   // ---- /mesa-80 · lote 1 ----
 
 

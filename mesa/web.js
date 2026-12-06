@@ -121,7 +121,7 @@
   // ({pub: id}, {mes: 'AAAA-MM'}) and, only if something is refused, its partners are read (socios) and it is looked at again. A
   // reading that fails gives none: it refuses, as before
   async function sinOtros(cli, textos, esporadicos, yo0, conSocios) {
-    const X = I(), mira = soc => { const l = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), m => l.push(m), esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };
+    const X = I(), mira = soc => { const l = []; l.quien = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), (m, q) => { l.push(m); l.quien.push(q || null); }, esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };   // quien: who each one names
     const l = mira(null); if (!l.length || !conSocios || !X.socios) return l;
     const soc = await X.socios(cli).catch(() => null);
     if (!soc) l.sinLeer = true;   // its partners couldn't be read: stopped as before, but it isn't known that it names another
@@ -137,8 +137,11 @@
       const E = (tareas || []).find(t => t && t.id === cli && t.tipo === 'esporadico' && !t.pasado);
       const esps = (tareas || []).filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
       const l = await sinOtros(cli, [['No se envió', texto, pub && !E ? { pub } : null]], esps, E ? { id: cli, name: E.txt } : null, !!pub && !E);
-      return !l.length ? '' : l.sinLeer ? l[0] + '. Si es su socio en esta colaboración, no se pudo comprobar: inténtalo otra vez.' : l[0];   // the name's why first: it may not be a collab
-    } catch (e) { return 'No se pudo comprobar lo que escribes: inténtalo otra vez.'; }
+      if (!l.length) return '';
+      const q = l.quien && l.quien[0], quien = q ? `«${q.c}»${q.x ? ` (por «${q.x}»)` : ''}` : '';   // a message's own why, short (the web's stays as it is)
+      const por = quien ? `No se envió: nombras a ${quien}, otro cliente.` : l[0] + '.';
+      return l.sinLeer && !(q && !q.id) ? `${por} Si es su socio en esta colaboración, no se pudo comprobar: inténtalo otra vez.` : `${por} Escríbelo sin su nombre.`;   // a sporadic is never a partner   // without its partners read, the name's why first: it may not be a collab
+    } catch (e) { try { console.warn('[web] mensajeMal:', e); } catch (e2) { /* */ } return 'No se pudo comprobar lo que escribes: inténtalo otra vez.'; }
   }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
@@ -1202,14 +1205,21 @@
       const ta = nodo('textarea', { class: 'webta', rows: '2', placeholder: coms.length ? 'Responder al cliente…' : 'Escribe al cliente…', 'aria-label': coms.length ? 'Responder al cliente' : 'Escribir al cliente', maxlength: '2000' });
       ta.value = borradores.get(k) || '';
       const env = nodo('button', { type: 'button', class: 'btn2 webenv', text: coms.length ? 'Responder' : 'Enviar', disabled: !ta.value.trim() });
-      const err = nodo('p', { class: 'ferr', hidden: true });
-      ta.addEventListener('input', () => { borradores.set(k, ta.value); env.disabled = !ta.value.trim(); });
+      const err = nodo('p', { class: 'ferr', role: 'alert', hidden: true });
+      let enviando = false;   // while it checks and sends, writing doesn't light the button again (one message, D-623)
+      ta.addEventListener('input', () => { borradores.set(k, ta.value); env.disabled = enviando || !ta.value.trim(); err.hidden = true; });
       env.addEventListener('click', async () => {
-        const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
-        const mal = await mensajeMal(cli, t);   // another client's name: not sent, what was written stays (D-623)
-        if (mal) { err.textContent = mal; err.hidden = false; env.disabled = !ta.value.trim(); return; }
-        try { await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]); borradores.delete(k); ta.value = ''; await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true }); }
-        catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
+        const t = ta.value.trim(); if (!t || enviando) return; enviando = true; env.disabled = true;
+        try {
+          const mal = await mensajeMal(cli, t);
+          if (ta.value.trim() !== t) return;   // written over while checking: what is written now rules, the next click checks it
+          if (mal) { err.textContent = mal; err.hidden = false; return; }   // another client's name: not sent, what was written stays (D-623)
+          err.hidden = true;
+          await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]);
+          if (ta.value.trim() === t) { borradores.delete(k); ta.value = ''; }   // what was written meanwhile stays
+          await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true });
+        } catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; }
+        finally { enviando = false; env.disabled = !ta.value.trim(); }
       });
       sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : null),
         coms.length ? lista : null, nodo('div', { class: 'webesc' }, ta, env), err].filter(Boolean));
@@ -1264,19 +1274,24 @@
     const ta = nodo('textarea', { class: 'webta', rows: '2', placeholder: empieza ? 'Escribe al cliente…' : 'Responder al cliente…', 'aria-label': empieza ? 'Escribir al cliente' : 'Responder al cliente', maxlength: '2000' });
     ta.value = borradores.get(pid) || '';
     const env = nodo('button', { type: 'button', class: 'btn2 webenv', text: empieza ? 'Enviar' : 'Responder', disabled: !ta.value.trim() });
-    const err = nodo('p', { class: 'ferr', hidden: true });
-    ta.addEventListener('input', () => { borradores.set(pid, ta.value); env.disabled = !ta.value.trim(); });
+    const err = nodo('p', { class: 'ferr', role: 'alert', hidden: true });
+    let enviando = false;   // while it checks and sends, writing doesn't light the button again (one message, D-623)
+    ta.addEventListener('input', () => { borradores.set(pid, ta.value); env.disabled = enviando || !ta.value.trim(); err.hidden = true; });
     ta.addEventListener('focus', () => { foco = pid; });
     ta.addEventListener('blur', e => { if (e.relatedTarget) foco = null; });
     env.addEventListener('click', async () => {
-      const t = ta.value.trim(); if (!t || !serv) return; env.disabled = true; err.hidden = true;
-      const mal = await mensajeMal(B.client, t, id);   // another client's name: not sent, what was written stays (D-623)
-      if (mal) { err.textContent = mal; err.hidden = false; env.disabled = !ta.value.trim(); return; }
+      const t = ta.value.trim(); if (!t || !serv || enviando) return; enviando = true; env.disabled = true;
       try {
+        const mal = await mensajeMal(B.client, t, id);
+        if (ta.value.trim() !== t) return;   // written over while checking: what is written now rules, the next click checks it
+        if (mal) { err.textContent = mal; err.hidden = false; return; }   // another client's name: not sent, what was written stays (D-623)
+        err.hidden = true;
         await sb().insertar('comentarios', [{ cliente_id: B.client, pid, version: serv.version, texto: t }]);
-        borradores.delete(pid); ta.value = ''; foco = pid;
+        if (ta.value.trim() === t) { borradores.delete(pid); ta.value = ''; }   // what was written meanwhile stays
+        foco = pid;
         await leerConversacion(false); pintarDetalle(d);   // su respuesta a la vista enseguida, con el foco en el campo
-      } catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
+      } catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; }
+      finally { enviando = false; env.disabled = !ta.value.trim(); }
     });
     // la última decisión arriba, salvo «pidió cambios», que ya va en la lista con su motivo
     const estado = ult && ult.decision !== 'cambios' ? nodo('p', { class: 'webp' }, nodo('b', { text: ult.autor_nombre }), ' ' + ({ aprobada: 'la aprobó', retirada: 'retiró su decisión' }[ult.decision]) + ' · ' + cuando(ult.hora) + (ult.version !== vAhora ? ' · era una versión anterior' : '')) : null;
@@ -1363,14 +1378,16 @@
     }
     return { porSlot };
   }
-  async function contestar(B, slotId, texto) {   // to the client's web, with Kevin's session; the Mesa isn't taken (D-267)
+  async function contestar(B, slotId, texto, sigue) {   // to the client's web, with Kevin's session; the Mesa isn't taken (D-267). sigue(): false if it was written over while checking: nothing goes ({ cambiado }, D-623)
     const c = sb(), t = String(texto || '').trim();
     if (!t) return { error: 'Escribe algo para el cliente.' };
     if (t.length > 2000) return { error: 'Como mucho 2.000 caracteres.' };
     if (!B || !c || !c.usuario()) return { error: 'Sin sesión: entra otra vez.' };
     if (!(await esDueno(c))) return { error: 'Esta cuenta no es la de la Mesa.' };
     if (!B.slots.some(x => x.id === slotId)) return { error: 'Esa publicación ya no está.' };
-    const mal = await mensajeMal(B.client, t, slotId); if (mal) return { error: mal };   // another client's name (D-623)
+    const mal = await mensajeMal(B.client, t, slotId);
+    if (sigue && !sigue()) return { cambiado: true };   // written over while checking: what is written now rules, the next tap checks it
+    if (mal) return { error: mal };   // another client's name (D-623)
     try {
       const pid = await pidDe(B.client, slotId), sv = ((await leerServidor(B.client, B)) || new Map()).get(pid);
       if (!sv) return { error: 'Envía esta publicación a la web desde el escritorio para poder escribir aquí.' };
@@ -1445,6 +1462,7 @@
 /* nothing to read (D-574): only its line, in the box's place; not in its web yet, nothing */
 #mesa .webdel.weblinea,#mesa .webdel.webespera{background:none;padding:0;border-radius:0;flex-direction:row}
 #mesa .webdel.webnada{display:none}
+#mesa .webdel .ferr{margin:0}
 #mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:600;min-height:32px;padding:4px 6px;margin:-4px -6px}
 #mesa .webdel.webespera{visibility:hidden}
 #mesa .pp-hj-del .webabrir{white-space:normal;text-align:left;padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}

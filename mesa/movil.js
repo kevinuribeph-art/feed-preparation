@@ -134,9 +134,10 @@
 #movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center}
 #movil .sec-h.roja h2{color:var(--red)}
 #movil .sec-h.mv-alch{align-items:center}
-#movil .seg.mv-alc{margin:0;padding:2px;border-radius:10px;grid-auto-columns:auto}
+#movil .seg.mv-alc{margin:-4px 0;padding:2px;border-radius:10px;grid-auto-columns:auto}
 #movil .seg.mv-alc button{position:relative;height:30px;min-height:30px;min-width:44px;padding:0 11px;border-radius:8px;font-size:13px}
 #movil .seg.mv-alc button::after{content:'';position:absolute;inset:-7px 0}
+#movil .seg.mv-alc button:focus-visible{outline-offset:-2px;border-radius:8px}
 #movil .cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px var(--pad) 0}
 #movil .cifra{position:relative;text-align:left;min-height:84px;padding:12px 14px 12px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .cifra .v{display:block;font-weight:800;font-size:30px;line-height:1;letter-spacing:-.03em}
@@ -1883,7 +1884,7 @@
     if (c.caja === false && !C0.deAntes && !borr && !ESCRIBIR.has(c.pid)) return c.puedeEscribir ? `<section class="sec mv-escli"><button type="button" class="lnk" data-a="escribircli" data-k="${esc(c.pid)}">Escribir al cliente</button></section>` : '';
     const resp = c.puedeEscribir ? `<div class="resp"><textarea rows="1" data-resp="${esc(p.id)}" aria-label="${autor ? 'Contestar a ' + esc(autor) : 'Escribir al cliente'}" placeholder="${autor ? 'Contestar a ' + esc(autor) : 'Escribir al cliente'}" maxlength="2000"${sinRed() ? ' disabled' : ''}>${esc(borr)}</textarea><button type="button" class="enviar" data-a="contestar" aria-label="Enviar"${sinRed() || !borr.trim() ? ' disabled' : ''}>${ic('subir', 2.25)}</button></div>` : `<p class="solo-mac">Envía esta publicación a la web desde el escritorio para poder escribir aquí.</p>`;
     if (!items && !dec && !c.puedeEscribir) return '';
-    return `<section class="sec"><div class="sec-h"><h2>Del cliente${c.sinLeer ? ` <span class="n acc">${c.sinLeer} sin leer</span>` : ''}</h2>${C0.deAntes ? '<button type="button" class="lnk" data-a="reconv">Reintentar</button>' : ''}</div>${C0.deAntes ? '<p class="resp-err antes">No se pudo releer: esto es de antes.</p>' : ''}${dec}${items ? `<div class="hilo">${items}</div>` : ''}${resp}<p class="resp-err" data-resp-err hidden></p></section>`;
+    return `<section class="sec"><div class="sec-h"><h2>Del cliente${c.sinLeer ? ` <span class="n acc">${c.sinLeer} sin leer</span>` : ''}</h2>${C0.deAntes ? '<button type="button" class="lnk" data-a="reconv">Reintentar</button>' : ''}</div>${C0.deAntes ? '<p class="resp-err antes">No se pudo releer: esto es de antes.</p>' : ''}${dec}${items ? `<div class="hilo">${items}</div>` : ''}${resp}<p class="resp-err" data-resp-err role="alert" hidden></p></section>`;
   }
 
   // ---------- el vídeo de un reel (D-605): su fila, junto a la fecha y el estado, abre su hoja ----------
@@ -2075,7 +2076,7 @@
     const aT = alcT();   // «Más adelante», recortado; vacío por el recorte, su cabecera se queda para poder ampliar; sin nada que entre en ningún alcance, no hay grupo (D-625)
     G.forEach(([k, t], i) => { const g0 = l.filter(x => x.grupo === k); if (!g0.length || (k === 'despues' && aT && !g0.some(x => !x.alc || Object.values(x.alc).some(Boolean)))) return; alguno = true; const corta = k === 'despues' && aT, g = corta ? g0.filter(x => !x.alc || x.alc[aT]) : g0;
       html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}${corta ? ' data-sec="despues"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}${corta ? ' mv-alch' : ''}"><h2>${t}</h2>${corta ? segAlc(aT) : ''}</div>${g.length ? `<div class="lista">${g.map(tareaHTML).join('')}</div>` : ''}</section>`; });
-    if (!alguno) html += vacio('Nada en tareas', FILTRO_T ? 'Este cliente no tiene tareas.' : 'Escribe una arriba.');
+    if (!alguno) html += l.some(x => x.grupo === 'despues') ? vacio('Nada en los próximos 3 meses', 'Lo que hay va más allá: se verá con 3M cuando falten 3 meses.') : vacio('Nada en tareas', FILTRO_T ? 'Este cliente no tiene tareas.' : 'Escribe una arriba.');   // only beyond 3M: it isn't nothing (D-625)
     html += hhoyHTML(HH.filter(conF), HH_T, 'hhoy', tareaHTML);
     return html + '</main>' + tabs('tareas');
   }
@@ -3267,7 +3268,7 @@
   // la respuesta al cliente: su borrador sobrevive a que iOS cierre la app
   raiz.addEventListener('input', e => {
     const t = e.target;
-    if (t.matches('[data-resp]')) { const c = comentariosDe(t.dataset.resp); if (c) lsS('mesa-movil-resp:' + c.pid, t.value || null); const env = t.parentNode.querySelector('.enviar'); if (env) env.disabled = !t.value.trim() || sinRed(); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
+    if (t.matches('[data-resp]')) { const c = comentariosDe(t.dataset.resp); if (c) lsS('mesa-movil-resp:' + c.pid, t.value || null); const env = t.parentNode.querySelector('.enviar'); if (env) env.disabled = RESP_VA || !t.value.trim() || sinRed(); const e = raiz.querySelector('[data-resp-err]'); if (e) e.hidden = true; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
     if (t.matches('[data-nueva]')) { const nb = t.closest('[data-nb]'); nbDe(nb ? nb.dataset.nb : 't').txt = t.value; }   // cada barra, lo suyo (la del día, D-582)
     if (C.alEscribir) C.alEscribir(e);
   });
@@ -3600,7 +3601,7 @@
     else if (res.quedan) { const n = plural(res.quedan, 'cambio espera', 'cambios esperan'); aviso(res.por.turno ? `La Mesa se soltó a mitad: ${n} en «sin subir».` : res.por.fallo ? `No se pudo guardar en este iPhone: ${n} en «sin subir».` : `Sin decidir: ${n} en «sin subir».`, { error: true, ms: 8000 }); }
     else if (s && s.error === 'sin_conexion') aviso('Guardado en este iPhone; sube en cuanto vuelva la red.', { ms: 8000 });
     else if (s && s.error) aviso('Guardado en este iPhone; aún no ha subido: lo intenta otra vez solo.', { ms: 8000 });
-    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisos.length ? res.avisos[0] : donde, { ok: true, ms: res.avisos.length ? 8000 : 4200 }); }   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
+    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisos.length ? res.avisos[0] : donde, { ok: true, ms: res.avisos.length ? 8000 : donde.length > 50 ? 6000 : 4200 }); }   // a long «where» stays longer   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
     else if (res.dejados) aviso('Se queda lo de la Mesa.', { ms: 4200 });
     await releerTodo();
   }
@@ -3789,13 +3790,16 @@
   };
 
   // ---------- contestar al cliente (va a su web con tu sesión, sin coger la Mesa: D-244, R2) ----------
+  let RESP_VA = false;   // while it checks and sends, writing doesn't light «Enviar» again (one message, D-623)
   C.contestar = async b => {
-    const p = pAhora(), t = raiz.querySelector('[data-resp]'); if (!p || !t || !t.value.trim()) return;
-    b.disabled = true; const err = raiz.querySelector('[data-resp-err]');
-    const c = comentariosDe(p.id), suyo = c && c.pid;   // whose draft, taken before sending: in a colab the other client's post has the same id
-    const B = await aqui(); const r = B ? await M.web.contestar(B, p.id, t.value) : { error: 'Abre la publicación otra vez.' };
-    if (r && r.ok) { if (suyo) lsS('mesa-movil-resp:' + suyo, null); t.value = ''; await leerConv(L.vista.key); pintar(); aviso('Enviado a su web.', { ok: true }); }
-    else { b.disabled = false; if (err) { err.hidden = false; err.textContent = (r && r.error) || 'No se pudo enviar.'; } }
+    const p = pAhora(), t = raiz.querySelector('[data-resp]'); if (!p || !t || !t.value.trim() || RESP_VA) return;
+    RESP_VA = true; b.disabled = true; const err = raiz.querySelector('[data-resp-err]'), v = t.value.trim();
+    try {
+      const c = comentariosDe(p.id), suyo = c && c.pid;   // whose draft, taken before sending: in a colab the other client's post has the same id
+      const B = await aqui(); const r = B ? await M.web.contestar(B, p.id, v, () => t.value.trim() === v) : { error: 'Abre la publicación otra vez.' };
+      if (r && r.ok) { if (t.value.trim() === v) { if (suyo) lsS('mesa-movil-resp:' + suyo, null); t.value = ''; } await leerConv(L.vista.key); pintar(); aviso('Enviado a su web.', { ok: true }); }   // what was written meanwhile stays
+      else if (!(r && r.cambiado) && err) { err.hidden = false; err.textContent = (r && r.error) || 'No se pudo enviar.'; }   // written over while checking: nothing to say, the next tap checks it
+    } finally { RESP_VA = false; if (b.isConnected) b.disabled = !t.value.trim() || sinRed(); }
   };
 
   // ---------- tareas y notas ----------
@@ -3906,13 +3910,14 @@
   // lo que no se verá donde estás (desde el día de un cliente, una nota desde Tareas o al revés, una sesión desde Notas, o fuera del filtro de
   // un cliente): su aviso al guardarla dice dónde está (D-580, D-582)
   function nbDonde(x, tipo, fecha, cliente) {
-    if (x.fijo) return fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.';
-    const en = tipo === 'nota' ? 'nota' : 'tarea';
-    if (en !== x.def) return en === 'nota' ? 'Guardado en Notas.' : 'Guardado en Tareas.';
+    const en = tipo === 'nota' ? 'nota' : 'tarea', A = M.personal.alcances, a = en === 'tarea' && alcT();
+    // beyond «Más adelante»'s scope here (D-625): which one shows it, or none yet
+    const z = a && fecha && A.ve && !A.ve(fecha, a) ? A.opciones.find(o => A.ve(fecha, o.a)) || 'no' : null;
+    const mas = !z ? '' : z === 'no' ? ' Se verá con 3M en «Más adelante» cuando falten 3 meses.' : ` Para verlo, elige ${z.corto} en «Más adelante».`;
+    if (x.fijo) return (fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.') + mas;
+    if (en !== x.def) return en === 'nota' ? 'Guardado en Notas.' : 'Guardado en Tareas.' + mas;
     if (FILTRO_T && cliente !== FILTRO_T) return `Guardado: no sale con el filtro de ${nombreCli(FILTRO_T)}.`;
-    const a = en === 'tarea' && alcT(), o = a && fecha && M.personal.alcances.ve && !M.personal.alcances.ve(fecha, a) ? M.personal.alcances.opciones.find(z => z.a === a) : null;   // beyond «Más adelante»'s scope (D-625)
-    if (o) return `Guardado para el ${DS[dow(fecha)]} ${corto(fecha)}: más allá de ${o.largo}; amplía «Más adelante» para verlo.`;
-    return '';
+    return mas ? `Guardado para el ${DS[dow(fecha)]} ${corto(fecha)}.` + mas : '';
   }
   async function crearTarea(k) {
     const st = nbDe(k), x = nbCtx(k), tipo = st.tipo || x.def, fecha = x.fijo ? x.dia : st.fecha, cliente = x.fijo ? x.cliente : st.cliente;

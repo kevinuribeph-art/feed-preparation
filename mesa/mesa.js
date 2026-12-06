@@ -9704,7 +9704,7 @@ ${TK_FUENTES}
         if (n.mio || (ok && n.id && ok.has(n.id))) { let m; while ((m = n.re.exec(v))) { const i = m.index + m[1].length, f = m.index + m[0].length; v = v.slice(0, i) + ' '.repeat(f - i) + v.slice(f); n.re.lastIndex = Math.max(f - 1, m.index + 1); } }   // the next one may start right after it
         else if (n.re.test(v)) { o = n; break; }
       }
-      if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesNombre(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`);
+      if (o) mal(`${donde}: nombra a otro cliente («${o.c}»${o.x !== mesNombre(o.c) ? `, por «${o.x}»` : ''}); el cliente lo ve: dilo sin su nombre (p. ej. «una colaboración»)`, { c: o.c, x: o.x !== mesNombre(o.c) ? o.x : '', id: o.id });   // and who it names (a message's own why, D-623; id: null for a sporadic)
     }
   }
   // a collab's partner (D-575): the other clients with the same publication (same id, D-008) in their boards, read from every

@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.34';   // 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.35';   // 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -951,6 +951,11 @@
 #movil .campo .por[hidden]{display:none}#movil .hoja .resp-err.mv-av-err{margin:10px 0 0}
 #movil .mv-av-cb{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);margin:2px 0 -8px;text-align:left;font-size:15px;color:var(--ink)}#movil .mv-av-cb .k{color:var(--mute)}#movil .mv-av-cb svg{flex:none;width:16px;height:16px;color:var(--mute)}#movil .mv-av-cb:disabled{color:var(--mute)}
 #movil .ver .vpie .mv-av-hb{display:flex;align-items:center;gap:8px;max-width:100%;min-height:var(--tap);margin-top:6px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:600;text-align:left}
+#movil .campo.mv-vd .v.mv-vd-sin{font-weight:400;color:var(--mute)}#movil .campo.mv-vd .mv-vd-mal{display:block;color:var(--red)}   /* D-605: el vídeo de un reel */
+#movil .campo.mv-vd .mv-vd-barra{position:absolute;left:14px;right:12px;bottom:5px;height:3px;border-radius:2px;background:var(--line2);overflow:hidden}
+#movil .campo.mv-vd .mv-vd-barra i{display:block;height:100%;background:var(--acc);transition:width .3s ease-out}
+@media (prefers-reduced-motion:reduce){#movil .campo.mv-vd .mv-vd-barra i{transition:none}}
+.mv-vd-in{position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
 #movil .ver .vpie .mv-av-hb svg{flex:none;width:18px;height:18px}#movil .ver .vpie .mv-av-hb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .ver .vpie .mv-av-hb:disabled{opacity:.6}
 `;
   const estilo = (id, css) => { let s = D.getElementById(id); if (!s) { s = D.createElement('style'); s.id = id; D.head.appendChild(s); } s.textContent = css; };
@@ -1845,6 +1850,7 @@
       <button type="button" class="campo" data-a="fecha"${p.publicada || offline || fop ? ' disabled' : ''}${fop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num${p.publicada ? ' dos' : ''}">${esc(campoFecha(fVer))}${p.publicada ? '<span class="por">Ya está publicada: no se mueve.</span>' : ''}</span>${fop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
       ${pubQuieta(p) ? '' : filaAviso({ ref: `pub|${v.key}|${p.id}`, tipo: 'pub', nombre: p.nombre, fecha: fop ? (fop.valor.hora ? X().madridISO(fop.valor.dia, fop.valor.hora) : fop.valor.dia) : p.fecha.iso, fechaTxt: minus1(campoFecha(fVer)) })}
       <button type="button" class="campo" data-a="estado"${offline || eop ? ' disabled' : ''}${eop ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${est(eVer)}</span>${eop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
+      ${vdFila(v, p, !!offline)}
     </div>`;
     if (offline) html += `<p class="solo-mac">${NO_RED} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
     const c = p.captions, cop = c && enCurso(v.key, p.id, 'capElegir'), kPick = cop ? cop.valor : c && c.pick, k0 = c && kPick != null ? c.opciones.find(o => o.k === kPick) : null, top0 = k0 && enCurso(v.key, p.id, 'capTexto', k0.k), k = top0 ? { ...k0, texto: top0.valor.texto, editada: true } : k0;
@@ -1874,6 +1880,116 @@
     if (!items && !dec && !c.puedeEscribir) return '';
     return `<section class="sec"><div class="sec-h"><h2>Del cliente${c.sinLeer ? ` <span class="n acc">${c.sinLeer} sin leer</span>` : ''}</h2>${C0.deAntes ? '<button type="button" class="lnk" data-a="reconv">Reintentar</button>' : ''}</div>${C0.deAntes ? '<p class="resp-err antes">No se pudo releer: esto es de antes.</p>' : ''}${dec}${items ? `<div class="hilo">${items}</div>` : ''}${resp}<p class="resp-err" data-resp-err hidden></p></section>`;
   }
+
+  // ---------- el vídeo de un reel (D-605): su fila, junto a la fecha y el estado, abre su hoja ----------
+  // Subir, cambiar y quitar: la subida es la del Mac (video.js) y la referencia la pone su operación (videoPoner, cola mesa-movil-ops9),
+  // con lo visto, como cualquier cambio (D-270); sus reglas, del núcleo. Lo que dice cada momento de una subida, de video.js (estado)
+  function vdDe(key, slot, p) {   // la subida en marcha, lo que se está guardando y lo guardado
+    const u = M.video && M.video.estado(slot), op = enCurso(key, slot, 'videoPoner');
+    return { u: u && u.estado !== 'cancelada' ? u : null, op, ver: op ? op.valor : p ? p.video : null };
+  }
+  const vdPc = u => (u && u.peso ? Math.floor(u.enviado / u.peso * 100) : 0);
+  const vdSube = u => `${M.video.mb(u.enviado)} de ${M.video.mb(u.peso)} MB`;
+  // la cara de una subida: su estado, o «guarda» (subida, su operación guardándose), «video» o «nada»
+  const vdCara = (d, quieta) => (d.u && d.u.estado !== 'pone' ? d.u.estado : d.op || d.u ? 'guarda' : d.ver ? 'video' : 'nada') + (quieta ? '-q' : '');
+  function vdFila(v, p, off) {
+    if (!M.video || !M.video.subir || !p.tipo.reel) return '';
+    const d = vdDe(v.key, p.id, p), quieta = !!(p.publicada || p.tocaria);
+    if (!d.u && !d.op && !d.ver && (!p.videoVale || quieta)) return '';   // ni un mes que ya no guarda vídeos ni una Publicada sin él (D-600)
+    const cara = vdCara(d, quieta), e = cara.replace(/-q$/, ''), u = d.u, pc = vdPc(u), dos = (a, b) => `<span class="v dos">${esc(a)}<span class="por">${esc(b)}</span></span>`;
+    let val, gira = false, dis = false;
+    if (e === 'sube') val = dos(`Subiendo · ${pc} %`, vdSube(u));
+    else if (e === 'espera') val = dos(`Sin conexión · ${pc} %`, 'Sigue al volver');
+    else if (e === 'hevc') val = dos('En HEVC', 'Falta tu respuesta');
+    else if (e === 'fallo') val = `<span class="v dos"><span class="mv-vd-mal">No se pudo subir</span><span class="por">${esc(u.error || '')}</span></span>`;
+    else if (e === 'prepara' || e === 'apunta') { val = `<span class="v">${e === 'prepara' ? 'Preparando el vídeo…' : 'Terminando la subida…'}</span>`; gira = true; }
+    else if (e === 'guarda') { const r = d.op ? d.op.valor : u.ref; val = `<span class="v num">${esc(r ? M.video.datos(r) || 'Vídeo' : 'Sin vídeo')}</span>`; gira = true; }
+    else if (e === 'video') { val = quieta ? `<span class="v num dos">${esc(M.video.datos(d.ver) || 'Vídeo')}<span class="por">Ya está publicada: no se cambia su vídeo.</span></span>` : `<span class="v num">${esc(M.video.datos(d.ver) || 'Vídeo')}</span>`; dis = quieta || off; }
+    else { val = '<span class="v mv-vd-sin">Sin vídeo</span>'; dis = off; }
+    const bar = e === 'sube' || e === 'espera' ? `<span class="mv-vd-barra" aria-hidden="true"><i style="width:${pc}%"></i></span>` : '';
+    return `<button type="button" class="campo mv-vd" data-a="video" data-vd-cara="${cara}"${dis || gira ? ' disabled' : ''}${gira ? ' aria-busy="true"' : ''}><span class="k">Vídeo</span>${val}${gira ? GIRA : `<span class="chev">${ic('der')}</span>`}${bar}</button>`;
+  }
+  // su hoja: lo que se puede hacer en cada momento (sin vídeo, con él, subiendo, en HEVC, si falló); la misma hoja sigue a la subida
+  function vdHojaHTML(key, slot) {
+    const v = L.vista, p = v && v.key === key ? v.posts.find(x => x.id === slot) : null, d = vdDe(key, slot, p), u = d.u, off = sinRed();
+    const nombre = (p && p.nombre) || (u && u.nombre) || '', e = vdCara(d, false), pc = vdPc(u);
+    const b = (k, t, cl = 'sua', x = '') => `<button type="button" class="btn ${cl}" data-vh="${k}"${x}>${t}</button>`, apag = off ? ' disabled' : '';
+    const cuerpo = (t, ex, bots) => ({ e, html: `<div class="asa" aria-hidden="true"></div><h2>${t}</h2><p class="ex" data-vh-ex>${esc(ex)}</p><div class="pie"><div class="botones">${bots}</div></div>` });
+    if (e === 'sube' || e === 'espera' || e === 'prepara' || e === 'apunta') return cuerpo('Subiendo el vídeo', e === 'sube' ? `${nombre} · ${pc} % · ${vdSube(u)}` : e === 'espera' ? `${nombre} · sin conexión: sigue al volver · ${pc} %` : e === 'prepara' ? `${nombre} · preparando el vídeo…` : `${nombre} · terminando la subida…`, b('cancelar', 'Cancelar la subida') + b('cerrar', 'Cerrar', 'pri'));
+    if (e === 'hevc') return cuerpo('En HEVC', 'Puede no verse en Chrome o Firefox de Windows y Android.', b('cancelar', 'Cancelar') + b('igual', 'Subir igualmente', 'pri'));
+    if (e === 'fallo') return cuerpo('No se pudo subir el vídeo', `${nombre} · ${u.error || 'error'}`, b('cancelar', 'Cancelar') + b('reintentar', 'Reintentar', 'pri'));
+    if (e === 'video') return cuerpo('Vídeo', `${nombre} · ${M.video.datos(d.ver) || 'vídeo'}`, b('quitar', 'Quitar vídeo', 'sua', apag) + b('subir', 'Cambiar vídeo', 'pri', apag));
+    if (e === 'nada') return cuerpo('Vídeo', `${nombre} · MP4 o MOV, hasta 500 MB`, b('subir', 'Subir vídeo', 'pri ancho', apag));
+    return null;   // guardándose: nada que hacer aquí
+  }
+  function vdHoja(key, slot, o = {}) {
+    const c = vdHojaHTML(key, slot); if (!c) return null;
+    const h = hoja(c.html.replace('<div class="asa" aria-hidden="true"></div>', ''), { etiqueta: c.e === 'hevc' ? 'En HEVC' : 'Vídeo', ...(c.e === 'hevc' ? { pregunta: true } : {}), ...o });
+    h.dataset.vh = slot; h.dataset.vhKey = key; h.dataset.vhCara = c.e;
+    h.addEventListener('click', ev => {
+      if (!h.isConnected || !h.classList.contains('on')) return;
+      const t = ev.target.closest('[data-vh]'); if (!t || t.disabled || t === h) return;
+      const k = t.dataset.vh;
+      if (k === 'subir') { vdElegir(key, slot); return cerrarHojas(true); }   // el selector, en el mismo toque (iOS)
+      cerrarHojas(true);
+      if (k === 'quitar') return vdQuitar(key, slot);
+      if (k === 'cancelar') { M.video.cancelar(slot); return pintarSiQuieto(); }
+      if (k === 'reintentar') return M.video.reintentar(slot);
+      if (k === 'igual') return M.video.igual(slot);
+    });
+    return h;
+  }
+  // el selector de archivos: uno para toda la cara, fuera de lo que se redibuja; recuerda para qué reel se abrió
+  let VD_IN = null, VD_PARA = null;
+  function vdElegir(key, slot) {
+    if (!VD_IN) {
+      VD_IN = D.createElement('input'); VD_IN.type = 'file'; VD_IN.accept = M.video.ACEPTA; VD_IN.className = 'mv-vd-in'; VD_IN.tabIndex = -1; VD_IN.setAttribute('aria-hidden', 'true');
+      VD_IN.addEventListener('change', () => { const f = VD_IN.files && VD_IN.files[0], para = VD_PARA; VD_IN.value = ''; VD_PARA = null; if (f && para) vdSubir(para.key, para.slot, f); });
+      D.body.appendChild(VD_IN);
+    }
+    VD_PARA = { key, slot }; VD_IN.value = ''; VD_IN.click();
+  }
+  // subir (o cambiar): lo visto, del núcleo; al acabar, su operación (con «sin subir» si no llega, como los demás cambios)
+  async function vdSubir(key, slot, f) {
+    const a = await MV().valor({ key, slot, campo: 'videoPoner' }).catch(() => null);
+    if (!a || a.error) return aviso(errorTexto(a && a.error), { error: true, ms: 7000 });
+    const p = L.vista && L.vista.key === key ? L.vista.posts.find(x => x.id === slot) : null, nombre = (p && p.nombre) || '';
+    await M.video.subir(slot, f, { key, visto: a.v, poner: ref => guardar({ key, slot, campo: 'videoPoner', valor: ref, visto: a.v, nombre, okTexto: `Vídeo de «${nombre}» guardado.` }) });
+  }
+  // quitar, con «Deshacer» (la otra operación: el de antes); lo borra el servidor a los dos días (D-597)
+  async function vdQuitar(key, slot) {
+    const a = await MV().valor({ key, slot, campo: 'videoPoner' }).catch(() => null);
+    if (!a || a.error) return aviso(errorTexto(a && a.error), { error: true, ms: 7000 });
+    if (!a.v) return pintarSiQuieto();
+    const antes = a.v, p = L.vista && L.vista.key === key ? L.vista.posts.find(x => x.id === slot) : null, nombre = (p && p.nombre) || '';
+    if (await guardar({ key, slot, campo: 'videoPoner', valor: null, visto: antes, nombre }, { estricto: true }))
+      aviso('Vídeo quitado: lo borra el servidor en dos días.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ key, slot, campo: 'videoPoner', valor: antes, visto: null, nombre }) });
+  }
+  // lo que oye de video.js: su fila y su hoja al día (el porcentaje en su sitio; otra cara, la página o la hoja de nuevo); «En HEVC»
+  // pregunta al momento, aunque se esté en otra pantalla (cuando no hay otra hoja abierta); un fallo se dice
+  const VD_VISTO = new Map();
+  if (M.video && M.video.oir) M.video.oir(slot => {
+    const u = M.video.estado(slot), e = u && u.estado !== 'cancelada' ? u.estado : '', antes = VD_VISTO.get(slot) || '';
+    if (e) VD_VISTO.set(slot, e); else VD_VISTO.delete(slot);
+    const p = pAhora(), b = p && p.id === slot ? raiz.querySelector('.campo.mv-vd[data-a="video"]') : null;
+    if (b) {
+      if ((e === 'sube' || e === 'espera') && b.dataset.vdCara === e) {
+        const pc = vdPc(u), t = b.querySelector('.v'), i = b.querySelector('.mv-vd-barra i');
+        if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = (e === 'sube' ? 'Subiendo' : 'Sin conexión') + ` · ${pc} %`;
+        const por = t && t.querySelector('.por'); if (por && e === 'sube') por.textContent = vdSube(u);
+        if (i) i.style.width = pc + '%';
+      } else if (e !== antes) pintarSiQuieto();
+    }
+    const h = capas.querySelector(`.hoja.on[data-vh="${CSS.escape(slot)}"]`);
+    if (h) {
+      const c = vdHojaHTML(h.dataset.vhKey, slot);
+      if (!c) cerrarHojas(true);
+      else if (c.e !== h.dataset.vhCara) { rehacerHoja(h, c.html); h.dataset.vhCara = c.e; }
+      else { const ex = h.querySelector('[data-vh-ex]'), t0 = new DOMParser().parseFromString(c.html, 'text/html').querySelector('[data-vh-ex]'); if (ex && t0 && ex.textContent !== t0.textContent) ex.textContent = t0.textContent; }
+    }
+    if (e === 'hevc' && antes !== 'hevc' && !h) sinHoja().then(() => { const u2 = M.video.estado(slot); if (u2 && u2.estado === 'hevc' && !capas.querySelector(`.hoja.on[data-vh="${CSS.escape(slot)}"]`)) vdHoja(u2.key, slot); });
+    if (e === 'fallo' && antes !== 'fallo') aviso(`No se pudo subir el vídeo de «${u.nombre}»: ${String(u.error || 'error').replace(/\.$/, '')}.`, { error: true, ms: 9000 });
+  });
 
   // ---------- captions (para leer; elegir y retocar, lote 4) ----------
   function pantCaptions() {
@@ -2508,6 +2624,7 @@
   });
   raiz.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } if (e.key === 'Escape' && capas.querySelector('.hoja')) pedirCerrar(); });
   const C = {};   // cambiar (lote 4): se llena más abajo
+  C.video = () => { const p = pAhora(), v = L.vista; if (p && v && M.video) vdHoja(v.key, p.id); };   // la fila «Vídeo» de un reel: su hoja (D-605)
   // ---------- una sesión entera (D-275): en una columna, como en el Mac; cada apartado plegable (todos plegados al entrar, varios abiertos
   // a la vez, como pidió Kevin); se cambian la fecha y la hora de inicio, los clientes, el material, el nombre y el texto de cada apartado
   const SES = { abiertos: new Set() };
@@ -3176,9 +3293,11 @@
   const K_OPS7 = 'mesa-movil-ops7', NUEVOS7 = /^(ent(Fecha|Eliminar|Devolver)|cobVence|acuRenegociar)$/;
   // la cola del lote 6 de «Mesa 7.0» (D-592): el fin de una tarea de varios días. Una Mesa 4.98 o anterior no la lee (la siguiente, -ops9)
   const K_OPS8 = 'mesa-movil-ops8', NUEVOS8 = /^tareaFin$/;
+  // la del lote 9 (D-605): el vídeo de un reel. Una Mesa 5.00 o anterior no la lee (la siguiente, -ops10)
+  const K_OPS9 = 'mesa-movil-ops9', NUEVOS9 = /^videoPoner$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = l0000 => { const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l0000.filter(x => x.estado !== 'nueva' && !opHijo(x, l0000)).length; pintarChip(); };
+  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8), ...leerK(K_OPS9)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  const opsGuardar = l00000 => { const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l00000.filter(x => x.estado !== 'nueva' && !opHijo(x, l00000)).length; pintarChip(); };
   // una operación atada a otra (tras: el aviso de una tarea o una sesión nueva, D-581) va con ella: se aplica detrás, cuenta y se enseña
   // como una en «sin subir», sube y se descarta con ella; si la suya no entra, ella tampoco
   const opHijo = (x, l) => !!x.tras && l.some(y => y.id === x.tras && y.estado !== 'nueva');
@@ -3230,6 +3349,7 @@
     if (op.campo === 'tareaTexto' || op.campo === 'tareaDetalles') return String(v || '').slice(0, 140) || 'Vacío';
     if (op.campo === 'tareaFecha') return v ? cap1(DS[dow(v)]) + ' ' + corto(v) : 'Sin fecha';
     if (op.campo === 'tareaFin') return v ? 'Hasta el ' + cap1(DS[dow(v)]) + ' ' + corto(v) : 'Sin fin';   // D-592
+    if (op.campo === 'videoPoner') return v ? (M.video && M.video.datos(v)) || 'Vídeo' : 'Sin vídeo';   // D-605
     if (op.campo === 'tareaCliente') return v ? nombreCli(v) : 'Sin cliente';
     if (op.campo === 'sesNombre') return String(v || '');
     if (op.campo === 'sesInicio') { const o = v || {}; return o.fecha ? campoFecha({ dia: o.fecha, hora: o.hora || '' }) : 'Sin fecha'; }
@@ -3240,7 +3360,7 @@
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaFin: 'Hasta', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', entFecha: 'Fecha límite', entEliminar: 'Eliminar', entDevolver: 'Deshacer', cobVence: 'Vence', acuRenegociar: 'Renegociar el', citaNueva: 'Nueva', citaEliminar: 'Eliminar', avisoTipo: 'Avisos', avisoAuto: 'Avisos', avisoCosa: 'Aviso' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaFin: 'Hasta', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', entFecha: 'Fecha límite', entEliminar: 'Eliminar', entDevolver: 'Deshacer', cobVence: 'Vence', acuRenegociar: 'Renegociar el', videoPoner: 'Vídeo', citaNueva: 'Nueva', citaEliminar: 'Eliminar', avisoTipo: 'Avisos', avisoAuto: 'Avisos', avisoCosa: 'Aviso' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha

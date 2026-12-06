@@ -44,7 +44,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   Publicada), en el núcleo: `M._in.video`). La mesa nunca espera a los async; `portal/supa.js` y `nube.js` van sin async porque la nube baja antes de dibujar (D-253).
 - La Mesa en el iPhone (D-267 a D-270): `movil.html` (`<html data-movil>`, la misma CSP que `index.html`) carga, sin async, `tema.js`,
   `vigia.js`, `mesa.js`, `portal/supa.js`, `entrada.js`, `nube.js`, `personal.js`, `web.js`, `escritura.js`, `sesiones.js`, `campanas.js`
-  (solo su lectura, `M.campanasUI.movil`, D-394), `video.js` (solo ver el vídeo de un reel, D-601; el lote 9 añade subirlo) y su cara, `movil.js` (Hoy con el engranaje de «Ajustes» (`#ajustes`: Apariencia, Avisos, Sincronización, Versión y Cuenta, D-520 a D-523), Clientes con «Mensuales · Esporádicos» y la página de cada esporádico, Tareas con «Tareas · Notas» y «Hechas hoy · N» (D-411) y su barra, que crea una tarea, una nota, una sesión o una reunión (sin «+ Nuevo»), con la campana de una tarea con fecha (D-580, D-581), el calendario del mes de un cliente con la barra de su día (D-582), el mes, la publicación, captions, historias y sesiones, la página de un cliente de solo contenido, con la casilla de cada entrega (D-426), y la de una campaña, donde se cambia casi todo: un «+» en cada
+  (solo su lectura, `M.campanasUI.movil`, D-394), `video.js` (ver el vídeo de un reel, D-601, y subirlo, cambiarlo o quitarlo desde la página de su publicación, D-605) y su cara, `movil.js` (Hoy con el engranaje de «Ajustes» (`#ajustes`: Apariencia, Avisos, Sincronización, Versión y Cuenta, D-520 a D-523), Clientes con «Mensuales · Esporádicos» y la página de cada esporádico, Tareas con «Tareas · Notas» y «Hechas hoy · N» (D-411) y su barra, que crea una tarea, una nota, una sesión o una reunión (sin «+ Nuevo»), con la campana de una tarea con fecha (D-580, D-581), el calendario del mes de un cliente con la barra de su día (D-582), el mes, la publicación, captions, historias y sesiones, la página de un cliente de solo contenido, con la casilla de cada entrega (D-426), y la de una campaña, donde se cambia casi todo: un «+» en cada
   apartado, sus hojas, deslizar para quitar y el ojo de cada apartado, D-394, D-423; cambiar fecha y hora, estado, captions,
   tareas y sesiones, crear una sesión o una reunión (D-425; en Tareas, desde su barra, D-580), eliminarla con su pregunta, que la quita al momento de su web (D-460), «Marcar cobrada» desde la línea de cobro de «Clientes» (D-424), deslizar una tarea o una
   nota («Hecha», «Eliminar» en terracota con «Deshacer», D-427), una sesión o una reunión («Fecha» · «Eliminar») y una publicación («Fecha» · «Cancelar»), con la
@@ -57,7 +57,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   «Probar aviso», y la fila «Aviso» de cada cosa), en `mesa-movil-ops6`, y la fecha límite de una entrega, eliminarla y devolverla, el vencimiento
   de una factura y la fecha de renegociar de un acuerdo (D-508: `entFecha`, `entEliminar`, `entDevolver`, `cobVence`, `acuRenegociar`, con su
   regla en el núcleo), en `mesa-movil-ops7`, y el fin de una tarea de varios días (D-592: «Hasta» en su hoja, `tareaFin`), en
-  `mesa-movil-ops8`: cada una, una cola que una Mesa anterior no lee (la siguiente, `-ops9`). El
+  `mesa-movil-ops8`, y el vídeo de un reel (D-605: `videoPoner`, la referencia que deja la subida o `null`), en `mesa-movil-ops9`: cada una,
+  una cola que una Mesa anterior no lee (la siguiente, `-ops10`). El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la
   dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo.
@@ -115,7 +116,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `servidor/videos-pruebas.sql`, solo en pruebas (deja mover el «hoy» de una pasada). Órdenes: `node tools/web.mjs videos <p>
   [ver|probar|quitar] [--si]` (también sube el tope global de archivos del proyecto, `config/storage`, si es menor: hace falta el
   plan Pro) y `videos-tarea <p> si|no [--si]`.
-  La Mesa sube y ve los vídeos con `mesa/video.js` (D-600 a D-603): `portal/supa.js` da a la Mesa `token()` (uno vivo en cada parte) y
+  La Mesa sube y ve los vídeos con `mesa/video.js` (D-600 a D-603; el iPhone también sube, D-605): `portal/supa.js` da a la Mesa `token()` (uno vivo en cada parte) y
   `firmarSesion` (Kevin firma con su sesión); su web envía la referencia con la publicación (`publicaciones.video`) y el portal la
   lee con `leerCon` y la firma con `firmar`; las CSP llevan `media-src` (el proyecto) en los seis sitios.
 - Las copias (D-484): `tools/huellas.mjs <.tar>…` comprueba un «Exportar todo»; `tools/copia-fuera.mjs` (restic, cifrado aquí antes

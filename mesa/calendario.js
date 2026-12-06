@@ -1084,10 +1084,11 @@
     if (c.donde === 'campana') l.push({ k: 'entregable', t: 'Entregable', m: 'Nuevo entregable', off: !(M.campanasUI && M.campanasUI.nuevoEntregable), hacer: () => M.campanasUI.nuevoEntregable(c.campana, d) });
     return l;
   }
-  // its right click: the same, and «Nueva tarea» (with them, in big: made only with a title, D-204); de, the day to go back to
+  // its right click: the same, and «Nueva tarea» (with them, in big: made only with a title, D-204), first, as in its window (D-613);
+  // de, the day to go back to
   function menuDia(c, d, de) {
     const X = I(), P = M.personal, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, l = crearDe(c, d), e = x => ({ t: x.m, kb, off: x.off, hacer: x.hacer });
-    const m = [...l.slice(0, 2).map(e), { t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }];
+    const m = [{ t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }, ...l.slice(0, 2).map(e)];
     if (l.length > 2) m.push('-', ...l.slice(2).map(e));
     return m;
   }

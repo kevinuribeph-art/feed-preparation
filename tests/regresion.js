@@ -24024,7 +24024,7 @@
     try {
       await hasta(() => dia('2026-11-25'), 4000, 'el calendario de noviembre');
       ok(a43Ctx(dia('2026-11-25')), 'el clic derecho en un día es el del navegador');
-      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nueva historia'], 'lo que ofrece un día del tablero');   // «Nueva reunión» desde la 4.47 (D-291)
+      igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión', 'Nueva historia'], 'lo que ofrece un día del tablero');   // «Nueva reunión» desde la 4.47 (D-291); «Nueva tarea» primera desde la 5.02 (D-613)
       igual(a43Btns().map(b => (b.querySelector('.kb') || {}).textContent), ['25 nov', '25 nov', '25 nov', '25 nov'], 'la fecha de cada una');
       // una historia por diseñar ese día, y la vista de historias en él
       const n0 = M.hs.lista().length; a43Elige('Nueva historia'); await espera(80);
@@ -39461,7 +39461,7 @@
       await M.personal.set({ vista: 'semana', tsem: 0, tcli: null, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
       const sd = await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5 en Semana');
       ok(a43Ctx(sd), 'el clic derecho de un día de Semana es el del navegador');
-      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea'], 'lo que ofrece un día de Semana');
+      igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión'], 'lo que ofrece un día de Semana');   // «Nueva tarea» primera (D-613)
       igual(a43Btns().map(b => (b.querySelector('.kb') || {}).textContent), ['5 nov', '5 nov', '5 nov'], 'la fecha de cada una');
       a43Elige('Nueva reunión'); const d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', '2026-11-05'], '«Nueva reunión» de Semana'); M._in.closeDetail(); await espera(80);
       a43Ctx(q('.pp-sd[data-day="2026-11-05"]')); a43Elige('Nueva tarea'); await hasta(() => ppCard(), 2000, '«Nueva tarea» no abre la tarea en grande');
@@ -39469,14 +39469,14 @@
       await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(120);
       const md = await hasta(() => q('.pp-md[data-day="2026-11-21"]'), 2000, 'el día 21 en Mes');
       ok(a43Ctx(md), 'el clic derecho de un día de Mes es el del navegador');
-      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea'], 'lo que ofrece un día de Mes');
+      igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión'], 'lo que ofrece un día de Mes');
       tecla('Escape'); await espera(40); await M.personal.set({ vista: 'lista' }); paginaCerrada();
       // «Solo contenido»
       await tableroContenido(); relojEn('2026-11-03T10:00:00+01:00');
       q('.side > .cal .cmes').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
       const cd = await hasta(() => q('.main > .cont .side > .cal .cday[data-day="2026-11-18"]'), 4000, 'su calendario');
       ok(a43Ctx(cd), 'el clic derecho en «Solo contenido» es el del navegador');
-      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nueva entrega'], 'lo que ofrece un día de «Solo contenido»');
+      igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión', 'Nueva entrega'], 'lo que ofrece un día de «Solo contenido»');
       a43Elige('Nueva entrega'); await hasta(() => M._in.ent.vivas(CLIENTE).some(e => e.fecha === '2026-11-18'), 3000, '«Nueva entrega» no la crea con su día');
       // la campaña
       await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
@@ -39484,7 +39484,7 @@
       const id = await cnCamp(); const ep = await cnAbre(id);
       const dd = await hasta(() => ep.querySelector('[data-ap="calendario"] .cmp-dd[data-day="2027-01-20"]'), 3000, 'el día 20 de su calendario');
       ok(a43Ctx(dd), 'el clic derecho de un día de la campaña es el del navegador');
-      igual(a43Items(), ['Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nuevo entregable'], 'lo que ofrece un día de la campaña');
+      igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión', 'Nuevo entregable'], 'lo que ofrece un día de la campaña');
       a43Elige('Nuevo entregable'); const de = await hasta(() => dialogo() && dialogo().dataset.dlg === 'cmp-ent' && dialogo(), 3000, '«Nuevo entregable» no abre su ventana');
       igual(de.querySelector('#ce-f').value, '2027-01-20', 'su fecha no es la del día'); M._in.closeDetail(); await espera(80);
       // su «Vista cliente»: nada
@@ -41153,6 +41153,20 @@
       } else { dblCol(sep()); await espera(650); ok(mitad(), 'cinco semanas que ya caben: no se queda en mitad y mitad'); }
       dblCol(sep()); await espera(650); ok(mitad(), 'cinco semanas: el segundo doble clic no vuelve a mitad y mitad');
     } finally { fr.style.height = h0; W.localStorage.removeItem('mesa-columna-reparto'); await espera(150); }
+  });
+
+  prueba('HA3', '«Nueva tarea», la primera del clic derecho de un día (D-613, sustituye en parte D-585): delante de sesión y reunión, lo demás en su orden; en la ventana del día su campo sigue el primero', async () => {
+    paginaCerrada(); await tablero([pub(1, 'Foto', 10)]); await sinTareas();
+    const dia = d => q(`.side > .cal .cday[data-day="${d}"]`);
+    try {
+      await hasta(() => M.diaVentana && M.personal && dia('2026-11-25'), 8000, 'el calendario y la ventana del día'); await espera(450);
+      ok(a43Ctx(dia('2026-11-25')), 'el clic derecho en un día es el del navegador');
+      igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión', 'Nueva historia'], 'el orden del menú de un día');
+      a43Elige('Nueva tarea'); await hasta(() => ppCard(), 2000, '«Nueva tarea» no abre la tarea en grande');
+      ppTecla('Escape'); await espera(250);
+      await geAbre(dia('2026-11-14')); ok(q('.dv .dv-cr').firstElementChild === geIn(), 'en la ventana del día el campo no va primero');
+      igual(geBtns(), ['Sesión', 'Reunión', 'Historia'], 'los botones de la ventana del día');
+    } finally { if (M.diaVentana) M.diaVentana.cerrar(); if (a43Menu()) W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); paginaCerrada(); }
   });
 
   // ---- /mesa-80 · lote 1 ----

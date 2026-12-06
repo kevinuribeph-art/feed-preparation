@@ -23,7 +23,7 @@
   const MOVIL = document.documentElement.hasAttribute('data-movil');
 
   // ---------- lo que se dice ----------
-  const mbTxt = p => X.pesoTxt(p, { solo: true });   // the Mesa's own weight, base 1 000 000 (D-617)
+  const mbTxt = p => X.pesoTxt(p, { solo: true });   // el peso de la Mesa, en base 1 000 000 (D-617)
   function durTxt(d) {
     if (typeof d !== 'number' || !isFinite(d) || d <= 0) return '';
     const t = Math.round(d), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p2 = n => String(n).padStart(2, '0');
@@ -553,7 +553,8 @@
     const ae = document.activeElement, foco = ae && el.contains(ae) ? (ae.dataset.vd || '') : null;   // '' : la fila misma (sin botones)
     const t = document.createElement('div'); t.innerHTML = html; const nuevo = t.firstElementChild;
     el.replaceWith(nuevo);
-    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || (foco !== 'reintentar' && nuevo.querySelector('button[data-vd]')); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (preparando, terminando), o tras «Reintentar» (nunca «Cancelar»: otro Intro cancelaría la subida): la fila, no fuera del diálogo
+    const sinCancelar = foco === '' || foco === 'reintentar' || foco === 'igual';   // tras confirmar algo, o desde la fila: otro Intro no cancela la subida
+    if (foco !== null) { const b = (foco && nuevo.querySelector(`[data-vd="${foco}"]`)) || nuevo.querySelector(sinCancelar ? 'button[data-vd]:not([data-vd="cancelar"])' : 'button[data-vd]'); if (b) b.focus({ preventScroll: true }); else { nuevo.tabIndex = -1; nuevo.focus({ preventScroll: true }); } }   // sin botones (terminando), o tras «Reintentar» o «Subir igualmente» sin otro botón que «Cancelar»: la fila, no fuera del diálogo
   }
 
   // ---------- verlo ----------
@@ -608,8 +609,7 @@
     });
     el.src = url;
     b.replaceWith(nodo);
-    const pk = !MOVIL && nodo.closest('.pleft') && nodo.closest('.pleft').querySelector('.cpick') && nodo.closest('.pleft').querySelector('[data-act="pickcover"]');
-    if (pk && !pk.disabled) pk.click();   // la tira de «Cambiar portada» abierta se cierra: con el vídeo delante, la portada no se cambia (D-616); la ventana se rehace con el vídeo en su sitio
+    if (!MOVIL && nodo.closest('.pleft') && nodo.closest('.pleft').querySelector('.cpick') && X.refreshDetail) X.refreshDetail();   // la tira de «Cambiar portada» abierta se cierra al redibujar (la cierra el núcleo: con el vídeo delante, la portada no se cambia, D-616); el vídeo vuelve a su sitio sin pararse
     portadaApagada(nodo, true);
     el.focus({ preventScroll: true });
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* lo empieza con sus controles */ });
@@ -731,7 +731,7 @@
     pendientes: () => pendLeer(),
     // el iPhone (D-605): su cara oye los cambios (oir), sigue lo que pidió (reintentar, igual: «Subir igualmente») y dice lo mismo (datos, mb)
     oir: f => { OIR.add(f); return () => OIR.delete(f); }, reintentar, igual: id => { const u = SUBIDAS.get(id); if (u && u.estado === 'hevc') { arrancar(u); return true; } return false; },
-    vigente, datos, subido, mb: mbTxt, ACEPTA, viendoEn: id => !!(viendo && viendo.slot === id && viendo.nodo && viendo.nodo.isConnected),
+    vigente, datos, subido, mb: mbTxt, ACEPTA, viendoEn: id => !!(viendo && viendo.slot === id && viendo.nodo && viendo.nodo.isConnected), viendo: () => (viendo ? viendo.slot : null),
     _test: { T, SUBIDAS, pintarFila, limpiarHechas, aplicar, tipoDe, rutaDe, pendLeer, pendEscribir, ssLeer, ssPoner, durTxt, mbTxt, TROZO, cuando, parada, vela: () => vela, velar, vaciar: () => { SUBIDAS.forEach(u => { u.estado = 'cancelada'; despertar(u); if (u.req) try { u.req.abort(); } catch (e) { /* */ } }); SUBIDAS.clear(); pendEscribir([]); ssPoner([]); FIRMAS.clear(); VUELO.clear(); NOFIRMA.clear(); soltarViendo(); } }
   };
   if (X.refreshDetail && !MOVIL) { const d = raiz() && raiz().querySelector('.detail'); if (d && !d.hidden && d.dataset.slot) X.refreshDetail(); }   // un reel ya abierto: su fila

@@ -6333,6 +6333,7 @@ ${TK_FUENTES}
     const s = slot(id); if (!s || !shellReady()) return;
     repeCancel();
     if (pickOpen && pickOpen !== id) pickOpen = null;
+    if (pickOpen === id && M.video && M.video.viendo && M.video.viendo() === id) pickOpen = null;   // with its video in front, the cover's strip closes: the cover doesn't change (D-616)
     if (isPrev(s)) return openPast(id);
     const d = root.querySelector('.detail');
     if (idx == null) idx = cur.slot === id ? cur.idx : 0;
@@ -7029,7 +7030,7 @@ ${TK_FUENTES}
     if (!c) { arriba = null; return; }
     if (nueva || !arriba || arriba.slot !== d.dataset.slot) { c.style.alignSelf = ''; c.style.marginTop = ''; arriba = { slot: d.dataset.slot, top: c.offsetTop }; }   // centred, as always; offsetTop: without its entrance's transform
     else arribaPon();
-    if (ventRO) { ventRO.observe(c); const pl = c.querySelector('.pleft'); if (pl) ventRO.observe(pl); }   // its photo's column: a row that wraps there moves the notices even if the window keeps its height
+    if (ventRO) ventRO.observe(c);
   }
   function setBusy(kind, msg) {
     busyText[kind] = msg || null;
@@ -12568,7 +12569,7 @@ ${TK_FUENTES}
   const TOPE_TXT = () => new Map([[LIMITE_DE_SIEMPRE, '200 MB'], [MAX_UPLOAD, '20 MB'], [ZERNIO_MAX, '8 MB'], [COB_PDF_MAX, '10 MB'], [MARGEN_SUBIDA, '20 GB']]);
   const pesoTxt = (n, o) => {
     n = +n || 0; const solo = !!(o && o.solo), tope = !solo && TOPE_TXT().get(n); if (tope) return tope;
-    if (!solo && n >= 999.5e6) return `${(n / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB`;   // lo que se diría «1000 MB», ya «1 GB»
+    if (!solo && n >= 999.5e6) return `${(n / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 })} GB`;   // what would read «1000 MB» is already «1 GB»
     const m = n / 1e6, t = n > 0 && m < 0.1 ? '0,1' : m < 10 ? m.toFixed(1).replace('.', ',').replace(/,0$/, '') : Math.round(m).toLocaleString('es-ES');
     return solo ? t : t + ' MB';
   };

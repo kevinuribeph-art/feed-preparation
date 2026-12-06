@@ -1890,7 +1890,7 @@
     return { u: u && u.estado !== 'cancelada' ? u : null, op, ver: op ? op.valor : p ? p.video : null };
   }
   const vdPc = u => (u && u.peso ? Math.floor(u.enviado / u.peso * 100) : 0);
-  const vdSube = u => `${X().pesoTxt(u.enviado, { solo: true })} de ${X().pesoTxt(u.peso)}`;   // the Mesa's own weight (D-617)
+  const vdSube = u => `${X().pesoTxt(u.enviado, { solo: true })} de ${X().pesoTxt(u.peso)}`;   // el peso de la Mesa (D-617)
   // la cara de una subida: su estado, o «guarda» (subida, su operación guardándose), «video» o «nada»
   const vdCara = (d, quieta) => (d.u && d.u.estado !== 'pone' ? d.u.estado : d.op || d.u ? 'guarda' : d.ver ? 'video' : 'nada') + (quieta ? '-q' : '');
   // lo que dice la fila mientras sube sale en el html tal como estaba al cambiar de cara: así una relectura no rehace la página entera
@@ -1919,7 +1919,7 @@
     else if (e === 'espera') val = dos(`Sin conexión · ${pc} %`, 'Sigue al volver');
     else if (e === 'hevc') val = dos('En HEVC', 'Falta tu respuesta');
     else if (e === 'fallo') val = `<span class="v dos"><span class="mv-vd-mal">No se pudo subir</span><span class="por">${esc(u.error || '')}</span></span>`;
-    else if (e === 'prepara' || e === 'apunta') { val = `<span class="v">${e === 'prepara' ? 'Preparando el vídeo…' : 'Terminando la subida…'}</span>`; gira = true; }
+    else if (e === 'prepara' || e === 'apunta') { val = `<span class="v">${e === 'prepara' ? 'Preparando…' : 'Terminando…'}</span>`; gira = true; }   // corto: la fila ya dice «Vídeo», y el aro y la flecha caben a 375 sin cortarlo
     else if (e === 'guarda') { const r = d.op ? d.op.valor : u.ref; val = `<span class="v num">${esc(r ? M.video.datos(r) || 'Vídeo' : 'Sin vídeo')}</span>`; gira = true; }
     else if (e === 'video') { val = quieta ? `<span class="v num dos">${esc(M.video.datos(d.ver) || 'Vídeo')}<span class="por">Ya está publicada: no se cambia su vídeo.</span></span>` : `<span class="v num">${esc(M.video.datos(d.ver) || 'Vídeo')}</span>`; dis = quieta || off; }
     else { val = '<span class="v mv-vd-sin">Sin vídeo</span>'; dis = off; }

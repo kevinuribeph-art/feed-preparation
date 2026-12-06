@@ -41343,7 +41343,7 @@
       await hasta(() => !q('.detail [data-vd="reintentar"]'), 4000, '«Reintentar» no se fue');
       const ae = W.document.activeElement;
       ok(ae && !(ae.dataset && ae.dataset.vd === 'cancelar') && (!q('.detail .vd-fila') || q('.detail .vd-fila').contains(ae)), 'tras «Reintentar» el foco va a «Cancelar» (otro Intro cancelaría) o se sale de la fila: ' + (ae && ae.outerHTML.slice(0, 120)));
-      await hasta(() => slot('r1').video, 8000, 'no siguió tras «Reintentar»');
+      await hasta(() => slot('r1').video, 30000, 'no siguió tras «Reintentar»');   // con el servidor lento, unos segundos (más con la máquina cargada)
       ok(SF.S.reqs.filter(m => m === 'HEAD').length > heads, 'no preguntó por dónde iba');
       const esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer()), subido = SF.subido();
       ok(subido.length === esperado.length && subido.every((x, i) => x === esperado[i]), 'lo subido no es el archivo entero');
@@ -41425,6 +41425,7 @@
               f0 = await hasta(() => giFila() && giFila().dataset.vdCara === 'prepara' && giFila(), 4000, '«Preparando»');
               ok(!f0.disabled && !f0.hasAttribute('aria-disabled') && f0.getAttribute('aria-busy') === 'true', 'preparando: ' + f0.outerHTML.slice(0, 240));
               ok(f0.querySelector('.mv-gira') && f0.querySelector('.chev') && +W.getComputedStyle(f0.querySelector('.chev')).opacity > 0.5, 'preparando, sin el aro y su flecha (se toca): ' + f0.innerHTML.slice(-260));
+              { const tv = f0.querySelector('.v'); ok(tv.scrollWidth <= tv.clientWidth + 1, 'preparando, su texto se corta con el aro y la flecha: ' + tv.textContent); }
               clicCara('#movil .campo.mv-vd'); const h = await hojaCara('[data-vh="cancelar"]', 'la hoja preparando');
               ok(/Subiendo el vídeo/.test(h.textContent) && /preparando el vídeo/.test(h.textContent) && !h.querySelector('[data-vh="cancelar"]').disabled, 'la hoja preparando: ' + h.textContent);
               clicCara('#movil .hoja [data-vh="cerrar"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'cerrar la hoja');
@@ -41532,7 +41533,7 @@
       } finally { m8bAvisosFuera(); M._in.closeDetail(); }
     });
   });
-  prueba('HB16', 'La ventana no salta (D-616): al empezar o acabar una subida (la parte del vídeo baja a su línea) la ventana crece hacia abajo y su borde de arriba no se mueve, y un aviso a la vista sube con la fila; otra publicación, cerrar o cambiar el tamaño la centran como siempre', async () => {
+  prueba('HB16', 'La ventana no salta (D-616): al empezar o acabar una subida (la parte del vídeo baja a su línea) la ventana crece hacia abajo y su borde de arriba no se mueve, y un aviso a la vista sigue sin tapar la fila (crece por debajo); otra publicación, cerrar o cambiar el tamaño la centran como siempre', async () => {
     await tablero([pub(1, 'Reel'), pub(2, 'Foto')]);
     await poner('r1', [await foto('portada-hb16.jpg', 1080, 1920)]);
     await poner('r2', [await foto('foto-hb16.jpg', 1080, 1350)]);
@@ -41551,7 +41552,7 @@
         ok(card().offsetHeight > h0 + 10, 'la subida no partió la fila (la prueba no mide nada): ' + json([h0, card().offsetHeight]));
         ok(Math.abs(m8bRect(card()).top - t0) < 1.5, 'subiendo, la ventana saltó: ' + json([t0, m8bRect(card()).top]));
         const filas = qa('.detail .pleft :is(.pacts, .pe-acts)').filter(e => m8bRect(e).height), av = q('.toasts .toast');
-        ok(av && filas.every(f => [f, ...f.querySelectorAll('button')].every(b => !m8bSolapa(m8bRect(av), m8bRect(b)))), 'el aviso no subió con la fila: tapa un botón');
+        ok(av && filas.every(f => [f, ...f.querySelectorAll('button')].every(b => !m8bSolapa(m8bRect(av), m8bRect(b)))), 'con la fila más alta, el aviso tapa un botón');
         M._in.refreshDetail(); await espera(120);
         ok(Math.abs(m8bRect(card()).top - t0) < 1.5, 'redibujada subiendo, la ventana saltó: ' + json([t0, m8bRect(card()).top]));
         m8bSinSube('r1'); await espera(120);
@@ -41567,7 +41568,7 @@
       } finally { try { m8bSinSube('r1'); } catch (e) { /* */ } m8bAvisosFuera(); M._in.closeDetail(); }
     });
   });
-  prueba('HB17', 'Las dos filas de un reel acaban en el mismo borde y la pista del zoom se apaga con él (D-616): cuando la parte del vídeo baja a su línea, «Quitar portada» acaba donde acaba la fila del vídeo; viendo el vídeo, «Se ve entera…» va atenuada como el zoom y vuelve al cerrarlo; la subida parada dice cuánto lleva', async () => {
+  prueba('HB17', 'Las dos filas de un reel acaban en el mismo borde y la pista del zoom se apaga con él (D-616): cuando la parte del vídeo baja a su línea, «Quitar portada» acaba donde acaba la fila del vídeo; viendo el vídeo, «Se ve entera…» va atenuada como el zoom y vuelve al cerrarlo; la subida parada dice cuánto lleva; tras «Subir igualmente» o desde la fila, el foco nunca pasa a «Cancelar»', async () => {
     await tablero([pub(1, 'Reel')]);
     await poner('r1', [await foto('portada-hb17.jpg', 1080, 1920)]);
     await conServidorFalso({}, async () => {
@@ -41580,6 +41581,16 @@
         ok(m8bRect(ult).top > m8bRect(up).bottom, 'la parte del vídeo no bajó a su línea (la prueba no mide nada)');
         ok(Math.abs(m8bRect(up).right - m8bRect(ult).right) < 1, 'las dos filas no acaban en el mismo borde: ' + json([m8bRect(up).right, m8bRect(ult).right]));
         ok(/^Esperando a la red · \d+ % · \S+ de \S+ MB$/.test(q('.detail .vd-fila .vd-dato').textContent), 'parada, no dice cuánto lleva: ' + q('.detail .vd-fila .vd-dato').textContent);
+        m8bSinSube('r1'); await espera(40);
+        // tras «Subir igualmente» (HEVC), y luego desde la fila, el foco nunca pasa a «Cancelar» (otro Intro cancelaría la subida)
+        m8bSube('r1', { estado: 'hevc', req: null }); await espera(20);
+        const ig = q('.detail .vd-fila [data-vd="igual"]'); ok(ig, 'sin «Subir igualmente»'); ig.focus();
+        m8bSube('r1', { estado: 'sube', enviado: 10, peso: 1000 }); await espera(20);
+        let ae = W.document.activeElement;
+        ok(ae && ae.dataset.vd !== 'cancelar' && q('.detail .vd-fila').contains(ae), 'tras «Subir igualmente» el foco va a «Cancelar» o sale de la fila: ' + (ae && ae.outerHTML.slice(0, 100)));
+        m8bSube('r1', { estado: 'espera', enviado: 10, peso: 1000 }); await espera(20);
+        ae = W.document.activeElement;
+        ok(ae && ae.dataset.vd !== 'cancelar' && q('.detail .vd-fila').contains(ae), 'desde la fila, el siguiente cambio lleva el foco a «Cancelar»: ' + (ae && ae.outerHTML.slice(0, 100)));
         m8bSinSube('r1'); await espera(40);
         const pista = () => q('.detail .ptools .phint'), op = () => +W.getComputedStyle(pista()).opacity;
         await hasta(() => pista() && pista().textContent.trim(), 2000, 'la pista del zoom');

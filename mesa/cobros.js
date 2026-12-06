@@ -795,7 +795,7 @@
   // ---------- mounting ----------
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().cob && I().vc && I().estilo) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('mesa.js sin cobros')); } }, 50); }));
-  // ---------- the month bar's payment (D-577): what its pill and its globo say (informe.js draws them), in Kevin's words ----------
+  // ---------- a month's payment (D-577, D-630): what the tab «Pagos» of the calendar says and its dot (informe.js draws them), in Kevin's words ----------
   // delMes(cli, 'AAAA-MM'): {filas, pastilla, algo} — each payment of that month (the rule, cob.pagosMes in the core) with its state
   // and date as «Cobros» says them (estK); the pill, the most urgent, with its date short; algo: the client has an agreement or an
   // invoice at all. null while they aren't read; {mal: true} if they couldn't be (never «no payments»)
@@ -812,7 +812,7 @@
       const c = s.k === 'cobrada' ? corto(r.cobrada, h) : s.k === 'retrasada' ? '' : s.k === 'pendiente' ? corto(r.vence || r.emitida, h) : r.virtual && r.tarde ? 'con retraso' : corto(r.emitida, h);
       const uno = X.MES.test(r.periodo || '') && X.hasta(r) === r.periodo;   // the invoice of just that month: its name says nothing more
       // otro: an invoice (or a stretch) of several months, in a month that isn't its first: its amount is the whole invoice's,
-      // already said in that month, so the globo says it in grey and it never reads as a sum (D-611)
+      // already said in that month, so «Pagos» says it in grey and it never reads as a sum (D-611)
       return { k: s.k, cls: s.cls, t: s.t, f, corto: c, que: uno ? '' : X.nombre(r, h), imp: X.impTxt(r), otro: X.MES.test(r.periodo || '') && r.periodo !== m };
     });
     const p = filas[0], algo = X.vivos(cli).length > 0 || X.acuerdos(cli).length > 0;
@@ -829,7 +829,7 @@
     _off: () => { OFF.splice(0).forEach(f => f()); if (I() && I().vc) I().vc.quitar('lado', 'pagos'); }
   };
   listo().then(() => {
-    try { if (M.informeUI && M.informeUI.barraPintar) M.informeUI.barraPintar(); } catch (e) { /* */ }   // loaded after the month bar (D-577): its pill now, not at the next minute
+    try { if (M.calendario && M.calendario.kvAlDia) M.calendario.kvAlDia(); } catch (e) { /* */ }   // loaded after the calendar: its tab «Pagos» now (D-630), not at the next minute
     on(document, 'click', alClic);
     on(document, 'change', alCambiar);
     on(document, 'input', e => { if (e.target && e.target.dataset && e.target.dataset.co === 'con') conV(e.target); });

@@ -4671,15 +4671,8 @@ ${TK_FUENTES}
     // a client of «Solo contenido» has one page, without months (D-312, replaces D-290's chips): «Web del cliente» and «Vista
     // cliente» alone; its old boards stay kept, unseen
     // its web's notices go in the one indicator, where «Web del cliente» was (D-372)
-    // «Por qué» and the month's payment (D-577, informe.js): their own node, kept as the months' header (its globo is outside the bar)
-    const ifb = M.informeUI && M.informeUI.barraNodo ? M.informeUI.barraNodo() : null;
-    if (esContenido(c.id)) {
-      for (const ch of [...bar.childNodes]) if (ch !== ifb) ch.remove();
-      if (ifb && bar.firstChild !== ifb) bar.prepend(ifb);   // without months, at the start of its bar (D-579)
-      bar.insertAdjacentHTML('beforeend', `<div class="spacer"></div>${M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : ''}<label class="sw"><input type="checkbox" class="clientToggle"${root.classList.contains('client') ? ' checked' : ''}> Vista cliente</label>`);
-      if (ifb) M.informeUI.barraPintar();
-      return;
-    }
+    // «Por qué» and the month's payment are no longer in this bar: tabs beside «Calendario» (D-627, informe.js through VC's zone «kevin»)
+    if (esContenido(c.id)) { bar.innerHTML = `<div class="spacer"></div>${M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : ''}<label class="sw"><input type="checkbox" class="clientToggle"${root.classList.contains('client') ? ' checked' : ''}> Vista cliente</label>`; return; }
     // no avatar, name nor @ (D-157: the active tab names the client, «⋯» goes next to it) and no «+ Mes» (D-157:
     // a client without months says how to ask Claude for one)
     // the months' header (D-323, replaces the chips) is its own node: kept in its place, never written again here (a click or an
@@ -4687,8 +4680,7 @@ ${TK_FUENTES}
     const cab = cabNodo();
     const cmp = M.campanasUI && M.campanasUI.barraNodo ? M.campanasUI.barraNodo() : null;   // its campaign's pill (or the way back to it) before the months (D-392): kept, as the header
     if (cmp) { if (bar.firstChild !== cmp) bar.prepend(cmp); if (cmp.nextSibling !== cab) cmp.after(cab); } else if (bar.firstChild !== cab) bar.prepend(cab);
-    if (ifb && cab.nextSibling !== ifb) cab.after(ifb);   // behind the months (D-577)
-    for (const ch of [...bar.childNodes]) if (ch !== cab && ch !== cmp && ch !== ifb) ch.remove();
+    for (const ch of [...bar.childNodes]) if (ch !== cab && ch !== cmp) ch.remove();
     // no «Web: …» nor «N con contexto» (D-372): its web goes in the one indicator beside «Calendario», which follows from here
     bar.insertAdjacentHTML('beforeend', `<div class="spacer"></div>`
       + (S && M.hs && M.hs.barra ? M.hs.barra() : '')
@@ -4746,7 +4738,6 @@ ${TK_FUENTES}
   }
   function cabRender() {
     if (!root) return;
-    if (M.informeUI && M.informeUI.barraPintar) M.informeUI.barraPintar();   // «Por qué» and the payment follow the active month (D-577)
     const n = cabNodo(), cli = root.classList.contains('client'), L = cabMeses();
     n.hidden = !L.length; if (!L.length) { CABSIG = ''; return; }
     const lab = e => feedEtiqueta(e.m, e.cd);
@@ -4812,7 +4803,6 @@ ${TK_FUENTES}
     const tx = CABPX ? `translateX(${CABPX}px)` : '';
     if (inn.style.transform !== tx) inn.style.transform = tx;
     movMedir();                          // the months' points again (pieza 5): the size or the content changed
-    if (M.informeUI && M.informeUI.barraColocar) M.informeUI.barraColocar();   // «Por qué» and the payment, behind the months (D-577)
   }
   function cabTitulos() {               // the titles, out of renderBar (it runs many times): in the next frame, only those that changed
     const cli = root.classList.contains('client'), H = cabHuecos();
@@ -12882,15 +12872,19 @@ ${TK_FUENTES}
   // show; with none, neither tabs nor column: the page as it was. Only in the vista cliente; calendario.js draws them with the
   // calendar (also when its month changes) and pintar() asks for it after a part's data change. «Tus pagos» (lado, orden 10),
   // the porqué (pestana) and the past month (lado, orden 20) give their content here; nothing of it is a name of window.MESA.
+  // Kevin's own tabs beside «Calendario» (D-627, Mesa 8.0 lot 4) go in a zone of their own, 'kevin', never in the vista cliente:
+  // a part is { id, orden, titulo, sale: ctx => bool, punto: ctx => '' | 'pend' | 'tarde', html: ctx => string }, ctx also
+  // with `cont` (a client of «Solo contenido»); its html is asked only for the open tab. calendario.js draws them out of the view.
   const VC = {
-    pestanas: [], lado: [],
+    pestanas: [], lado: [], kevin: [],
+    zona(z) { return z === 'lado' ? VC.lado : z === 'kevin' ? VC.kevin : VC.pestanas; },
     poner(zona, p) {
       if (!p || !p.id || typeof p.html !== 'function') return false;
-      const l = zona === 'lado' ? VC.lado : VC.pestanas, i = l.findIndex(x => x.id === p.id);
+      const l = VC.zona(zona), i = l.findIndex(x => x.id === p.id);
       if (i >= 0) l.splice(i, 1, p); else l.push(p);
       l.sort((a, b) => (a.orden || 0) - (b.orden || 0)); VC.pintar(); return true;
     },
-    quitar(zona, id) { const l = zona === 'lado' ? VC.lado : VC.pestanas, i = l.findIndex(x => x.id === id); if (i >= 0) { l.splice(i, 1); VC.pintar(); } },
+    quitar(zona, id) { const l = VC.zona(zona), i = l.findIndex(x => x.id === id); if (i >= 0) { l.splice(i, 1); VC.pintar(); } },
     pintar() { if (M.calendario && M.calendario.render) M.calendario.render(); }
   };
   // ---------- the cloud's store (lot 3, D-253): what nube.js's core asks of IndexedDB (contract: «Nube (lote 3)») ----------

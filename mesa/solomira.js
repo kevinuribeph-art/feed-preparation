@@ -16,6 +16,8 @@
 // 1.7 (Mesa 7.0, lote 6, D-590): el fin de una tarea en su tarjeta («– Fin», su fecha y su ×), «cambiar».
 // 1.8 (Mesa 7.0, lote 8, D-600, D-601): el vídeo de un reel: subirlo, cambiarlo y quitarlo, «cambiar»; verlo, cerrarlo y cancelar
 // una subida, «ver» (una subida no escribe en la Mesa: su referencia la pone la ventana con el turno).
+// 1.9 (Mesa 8.0, lote 4, D-628): las pestañas de Kevin junto a «Calendario» («Por qué», «Pagos») y su panel, «ver»; fuera la regla
+// de la barra del mes y su globo (ya no están).
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -58,7 +60,7 @@
       mixto: { 'tab': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-ns', { cambiar: '*' }], ['data-ml', { cambiar: '*' }], ['data-pql', { cambiar: '*' }], ['data-pas', { cambiar: '*' }],
-    ['data-cal', { ver: 'prev next fold venc vcir vctab av-abrir av-ses v-abrir v-x', cambiar: 'paso v-pub v-rep v-can v-rep-ok v-can-ok' }],
+    ['data-cal', { ver: 'prev next fold venc vcir vctab kvtab av-abrir av-ses v-abrir v-x', cambiar: 'paso v-pub v-rep v-can v-rep-ok v-can-ok' }],
     ['data-hv', { ver: 'ver ir nav', cambiar: 'add cancelar reactivar borrar' }],
     ['data-hv-c', { cambiar: '*' }],
     ['data-dl', { ver: '*' }], ['data-dlb', { ver: '*' }],
@@ -78,7 +80,6 @@
     // la cabecera y la barra del mes
     ['.appbar .brand', 'ver'],                                     // el símbolo: la página personal
     ['.mescab .mescab-fl, .mescab button[data-mes]', 'ver'],       // los meses
-    ['.ifb button, .ifg button', 'ver'],                          // «Por qué» y el pago del mes, y su globo (D-577, D-578)
     ['input.clientToggle', 'ver'],                                 // «Vista cliente»
     ['[data-tema]', 'ver'],                                        // el tema, en el menú del símbolo
     // el feed, la bandeja y la ventana de una publicación
@@ -99,6 +100,7 @@
     ['.av-fila[data-av-ref], .av-chip', 'cambiar'],                // la fila «Aviso»: su ventana guarda al cerrarse
     // el calendario, las historias y «Descargar»
     ['.cal .chip[data-slot], .cal .chip[data-prev], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-hito], .cal .chip[data-tk]', 'ver'],   // una tarea de un cliente (D-586)
+    ['.side > .cal .vcp-panel', 'ver'],                            // el panel de una pestaña del calendario: «Por qué», «Pagos» (D-628) y los de «Vista cliente»
     ['.cal .cprov', { clic: 'ver', doble: 'cambiar' }],            // «provisional»: el doble clic fija el mes
     ['.dv .dv-f[data-dv], .dv .dv-f[data-dv] *', 'ver'],          // la ventana del día (lo de dentro es un dibujo: abre su fila)
     ['.dv .dv-in, .dv .dv-b, .dv .dv-b *', 'cambiar'],             // lo que crea en ese día: su campo «Nueva tarea» y sus botones (D-584)

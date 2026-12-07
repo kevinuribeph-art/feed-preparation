@@ -1024,7 +1024,7 @@
     f.addEventListener('submit', async ev => {
       ev.preventDefault(); const n = i.value.trim(); if (!n) return;
       if ([...X.CL.map(c => c.name), ...P.esps().map(e => e.txt)].some(x => String(x).toLowerCase() === n.toLowerCase())) { err.textContent = 'Ya hay un cliente con ese nombre.'; err.hidden = false; return; }
-      const now = P.ahoraISO(), e2 = { id: P.nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now };
+      const now = P.ahoraISO(), e2 = { id: P.nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now, estado: 'lead', estadoAt: now };   // born a lead (D-637)
       hecho = true; await P.hacer([{ id: e2.id, despues: e2 }]);
       X.closeDetail(); P.pintar(); if (alCrear) alCrear(e2);
     });
@@ -1187,7 +1187,9 @@
     const nS = P.sesiones().filter(k => P.conCli(k, id)).length, nT = P.tareas().filter(k => k.cliente === id).length, nN = [...P.notas(), ...P.notasHechas()].filter(k => k.cliente === id).length, nC = C ? C.vivos(id).length : 0;
     const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`, cosas = [nS && pl(nS, 'sesión', 'sesiones'), nT && pl(nT, 'tarea', 'tareas'), nN && pl(nN, 'nota', 'notas'), nC && pl(nC, 'cobro', 'cobros')].filter(Boolean);
     const lleva = (cosas.length ? `Se lleva ${cosas.length > 1 ? cosas.slice(0, -1).join(', ') + ' y ' + cosas[cosas.length - 1] : cosas[0]}` : 'Pasa sin sesiones, tareas, notas ni cobros') + (e0.sinIva ? ', y su «Sin IVA»' : '') + '.';
-    const TIP = [['redes', 'Gestión de redes', 'Tendrá su pestaña arriba; sus meses los crea Claude.'], ['contenido', 'Solo contenido', 'Tendrá su pestaña arriba, con su página de entregas.']];
+    // its state goes with it (D-637): a lead becomes active; paused, finished or cancelled, it stays so, without its tab above
+    const E = X.estado, est0 = E ? E.de(e0) : 'activo', est = est0 === 'lead' ? 'activo' : est0, sigue = est !== 'activo' ? `Sigue «${E.nombre(est)}»: sin pestaña arriba; se abre desde tu página` : '';
+    const TIP = [['redes', 'Gestión de redes', sigue ? `${sigue}; sus meses los crea Claude.` : 'Tendrá su pestaña arriba; sus meses los crea Claude.'], ['contenido', 'Solo contenido', sigue ? `${sigue}, con su página de entregas.` : 'Tendrá su pestaña arriba, con su página de entregas.']];
     let tipo = 'redes';
     X.showDialog('pp-pasar', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Pasar «${P.esc(e0.txt)}» a mensual</h3>`
       + `<form class="form pp-pasf" autocomplete="off"><label id="pp-pas-tl">Tipo de cliente</label><div class="pp-ns-tipos pp-pas-t" role="radiogroup" aria-labelledby="pp-pas-tl">${TIP.map(([k, l], i) => `<button type="button" role="radio" class="pp-ns-t${i ? '' : ' on'}" data-k="${k}" aria-checked="${!i}" tabindex="${i ? -1 : 0}">${l}</button>`).join('')}</div>`
@@ -1202,7 +1204,7 @@
       if (X.CL.some(c => String(c.name).trim().toLowerCase() === String(e0.txt).trim().toLowerCase())) { X.closeDetail(); X.toast(`Ya hay un cliente mensual que se llama «${e0.txt}»: cambia antes el nombre del esporádico.`, { ms: 7000 }); return; }
       b.disabled = true;
       // its id stays (D-378): its web (its account, its comments, its invoices) goes with it; the server never changes a client's id
-      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
+      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo, estado: est }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
       let sinIvaMal = false; try { if (e0.sinIva && C && C.ivaPoner) await C.ivaPoner(c.id, true); } catch (err) { sinIvaMal = true; }   // its «Sin IVA» goes with it (D-377); if not, said
       try { if (C) for (const r of C.vivos(e0.id)) await C.parche(r.id, { cliente: c.id }); }   // its payments go with it first (D-234)
       catch (err) { X.toast('No se pudo pasar sus cobros: ' + ((err && err.message) || err), { ms: 8000 }); b.disabled = false; return; }
@@ -1216,7 +1218,7 @@
       if (P.st.tcli === e0.id) P.st.tcli = c.id;
       X.closeDetail(); if (P.CARD && P.CARD.id === e0.id) P.cerrarCard(true);
       P.cvistaPoner('mensuales'); if (P.st.esp === e0.id) P.salirEsp(false); await P.refrescar(); P.pintar();
-      X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido: tiene su pestaña arriba.` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined);
+      X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido${sigue ? '.' : ': tiene su pestaña arriba.'}` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined);
     });
   }
 

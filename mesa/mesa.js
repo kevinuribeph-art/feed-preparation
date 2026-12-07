@@ -644,11 +644,14 @@
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
   // this browser's (D-250)
+  // IndexedDB 39 (5.07, D-637): no new store; each client and each sporadic one may carry its state (estado, estadoAt, motivo),
+  // which a Mesa before doesn't know (it would show them all as active, make their invoices by themselves and lose a state set
+  // over its tab): a tab of the 5.06 or before stops here (D-060).
   // IndexedDB 36 (4.77, D-471): + 'avisos', the avisos of the iPhone (what is on and each thing's own): a tab of the 4.76 or
   // before would drop them from a copy or the cloud: it stops here (D-060). IndexedDB 35 (4.73, D-430): no new store; a month's summary may carry the account's followers, which a Mesa before doesn't
   // know (its checks refuse them): a tab of the 4.72 or before stops here (D-060). IndexedDB 34 (4.68, D-415): a post's name may end in
   // its month («… 1.1 ENE»), which a Mesa before can't renumber
-  const IDB_V = 38, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
+  const IDB_V = 39, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -7769,7 +7772,7 @@ ${TK_FUENTES}
   M.clients = async () => {
     await loadClients();
     const boards = (await idbAll('boards')) || [];
-    return CL.map(c => ({ ...c, servicio: servicioDe(c), months: servicioDe(c) === 'contenido' ? [] : boards.filter(b => b.client === c.id).map(b => b.month).sort() }));   // servicio: 'redes' unless it's only content (D-289), which has no months (D-312: its old boards stay kept, unseen)
+    return CL.map(c => ({ ...c, servicio: servicioDe(c), estado: cliEstDe(c), months: servicioDe(c) === 'contenido' ? [] : boards.filter(b => b.client === c.id).map(b => b.month).sort() }));   // servicio: 'redes' unless it's only content (D-289), which has no months (D-312: its old boards stay kept, unseen)
   };
   // ---------- locations: Claude's API (D-124) ----------
   // cargar(clientId, [{nombre, locationId}]) makes the client's list exactly that one (it's closed: it isn't edited in the
@@ -8886,7 +8889,40 @@ ${TK_FUENTES}
   // management, as every client before). entregasDia (1-28): the day of the month its deliveries are due by («antes del día 5»).
   // metricas: the link of its metrics in Zernio (https, D-292). Each with its own date (…At), to join on an import.
   const SERVICIOS = ['redes', 'contenido'];
-  const CAMPOS_CLI = [['servicio', 'servicioAt'], ['entregasDia', 'entregasDiaAt'], ['metricas', 'metricasAt'], ['sinIva', 'sinIvaAt']];   // sinIva: D-374
+  const CAMPOS_CLI = [['servicio', 'servicioAt'], ['entregasDia', 'entregasDiaAt'], ['metricas', 'metricasAt'], ['sinIva', 'sinIvaAt'], ['estado', 'estadoAt', ['motivo']]];   // sinIva: D-374; estado (with its motivo): D-637
+  // ---------- a client's state (D-637 to D-639, «Mesa 8.0» lot 6): Lead · Activo · En pausa · Terminado · Cancelado ----------
+  // One field in its record (a monthly client's in 'clients', a sporadic one's in its 'tareas' record): `estado` with its
+  // `estadoAt` (and, cancelled, its `motivo`, optional, up to 200). Without it, «activo»: every client of before, nothing
+  // rewritten. A new monthly client is born active; a new sporadic one, a lead. What each one shows (D-638): an active one,
+  // everything; a lead, its tasks, sessions and meetings; paused, finished or cancelled, its payments pending or late. The rule
+  // lives here, once: the Mac (personal.js), the iPhone (movil.js), avLista and the invoices by themselves read it
+  const CLI_EST = { lead: ['Lead', 'Leads'], activo: ['Activo', 'Activos'], pausa: ['En pausa', 'En pausa'], terminado: ['Terminado', 'Terminados'], cancelado: ['Cancelado', 'Cancelados'] };
+  const CLI_EST_CICLO = ['lead', 'activo', 'pausa', 'terminado', 'cancelado'];     // the menu and the sheet, as Kevin saw them
+  const CLI_EST_FILTRO = ['activo', 'lead', 'pausa', 'terminado', 'cancelado'];    // the dropdown, and where it goes when its own empties
+  const CLI_MOTIVO_MAX = 200;
+  const cliEstOk = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(CLI_EST, v);
+  const cliEstDe = r => r && cliEstOk(r.estado) ? r.estado : 'activo';
+  // a record's state as it may come in a file: none, or a known one; its motivo, a short text
+  const cliEstBien = r => (r.estado == null || cliEstOk(r.estado)) && (r.motivo == null || (typeof r.motivo === 'string' && r.motivo.length <= CLI_MOTIVO_MAX));
+  // what a state shows (D-638), by where it comes from: 'pub' (posts, stories and reels, «Esperando al cliente», «Falta programar»),
+  // 'tarea' (tasks, sessions and meetings), 'cobro' (an invoice pending or late), 'entrega', 'campana', 'acuerdo' («Renegociar
+  // el»), 'informe' (the «Cómo fue» missing), 'solas' (the invoice of the month by itself, D-533)
+  const CLI_VE = { activo: null, lead: ['tarea'], pausa: ['cobro'], terminado: ['cobro'], cancelado: ['cobro'] };
+  const cliVe = (est, fuente) => { const l = CLI_VE[cliEstOk(est) ? est : 'activo']; return !l || l.includes(fuente); };
+  // a client id's state: a monthly one from CL, a sporadic one from esp (a Map id → its 'tareas' record, or a function); unknown: active
+  const cliEstId = (id, esp) => { const c = CL.find(x => x.id === id); if (c) return cliEstDe(c); const e = typeof esp === 'function' ? esp(id) : esp && esp.get ? esp.get(id) : null; return e && e.tipo === 'esporadico' ? cliEstDe(e) : 'activo'; };
+  // something of several clients (a task, a session): shown if one of them sees it, or if it has none
+  const cliVeAlguno = (ids, fuente, esp) => { const l = (ids || []).filter(Boolean); return !l.length || l.some(id => cliVe(cliEstId(id, esp), fuente)); };
+  // the dropdown (Mac and iPhone, D-640): each state with someone, in its order, with its count; and the one chosen, or, if it
+  // emptied, the first with someone
+  const cliEstCuentas = ests => CLI_EST_FILTRO.map(k => ({ k, t: CLI_EST[k][1], n: ests.filter(e => e === k).length })).filter(x => x.n);
+  const cliEstElige = (ests, pedido) => { const l = cliEstCuentas(ests); return l.some(x => x.k === pedido) ? pedido : l.length ? l[0].k : 'activo'; };
+  // the posts «Programado» from today on of a client (in its boards; never touched: they stay in Zernio, D-639)
+  async function cliProgramadas(id) {
+    const hoy = madParts(ahora()).day, bs = ((await idbAll('boards')) || []).map(b => (S && b && b.key === S.key ? S : b)).filter(b => b && b.client === id);
+    let n = 0; for (const B of bs) for (const s of B.slots || []) if (s && s.date && estadoDe(s, B) === 'programado' && localDay(s.date) >= hoy) n++;
+    return n;
+  }
   const servicioDe = c => c && c.servicio === 'contenido' ? 'contenido' : 'redes';
   const esContenido = cid => servicioDe(CL.find(c => c.id === (cid === undefined ? curClient : cid))) === 'contenido';
   // the client whose page is open (D-312): a client of «Solo contenido» has no months, its tab opens one page with no board
@@ -9967,7 +10003,7 @@ ${TK_FUENTES}
   // cycleDay: the day of the month its work cycle starts (1-28, default 1 = calendar month). servicio (optional, D-289):
   // 'redes' (social media management, by default) or 'contenido' (only content: no feed, states nor Zernio); pago (optional): how
   // often it pays, the agreement's first field (D-288); entregasDia (optional): the day its deliveries are due by (D-290)
-  M.addClient = async ({ id, name, handle, cycleDay, servicio, pago, entregasDia } = {}) => {
+  M.addClient = async ({ id, name, handle, cycleDay, servicio, pago, entregasDia, estado } = {}) => {
     if (!okCd(cycleDay)) throw new Error('cycleDay debe ser un día del 1 al 28');
     if (servicio != null && !SERVICIOS.includes(servicio)) throw new Error("servicio debe ser 'redes' o 'contenido'");
     if (pago != null && !ACU_PAGO.has(pago)) throw new Error('pago debe ser ' + ACU_PAGOS.map(x => x[0]).join(', '));
@@ -9986,6 +10022,7 @@ ${TK_FUENTES}
     if (servicio === 'contenido') { c.servicio = 'contenido'; c.servicioAt = now; }
     if (pago) { c.acuerdo = { pago }; c.acuerdoAt = now; }
     if (entregasDia != null && entregasDia !== '') { c.entregasDia = +entregasDia; c.entregasDiaAt = now; }
+    if (cliEstOk(estado) && estado !== 'activo') { c.estado = estado; c.estadoAt = now; }   // born active; a sporadic one passed keeps its own (D-637)
     await idbPut('clients', cid, c);
     await loadClients();
     if (!curClient && !S) curClient = cid;
@@ -10017,6 +10054,27 @@ ${TK_FUENTES}
     // client of «Solo contenido» left open
     if (patch.servicio !== undefined && !MOVIL && curClient === id && (S ? esContenido(S.client) : !esContenido(id))) await M.openClient(id);
     return c;
+  };
+  // a client's state (D-637): estadoCliente(id, estado, {motivo}) for a monthly client or a sporadic one; the interface's and the
+  // skills'. Nothing else changes: its boards, photos, payments, style and web stay (D-639). A motivo only for «cancelado»
+  M.estadoCliente = async (id, estado, o = {}) => {
+    if (!cliEstOk(estado)) return { error: `estado no válido: ${CLI_EST_CICLO.join(', ')}` };
+    if (locked) return { error: 'locked: la mesa está abierta en otra pestaña; pulsa «Usar aquí» o vuelve a abrirla' };
+    const motivo = estado === 'cancelado' ? String((o && o.motivo) || '').trim().slice(0, CLI_MOTIVO_MAX) : '';
+    await loadClients();
+    if (CL.some(c => c.id === id)) {
+      let antes = null;
+      const n = await editarCliente(id, c => { antes = cliEstDe(c); if (antes === estado && (c.motivo || '') === motivo && c.estadoAt) return null;
+        const x = { ...c, estado, estadoAt: new Date(ahora()).toISOString() }; if (motivo) x.motivo = motivo; else delete x.motivo; return x; });
+      await loadClients();
+      if (n && !MOVIL && shellReady()) { render(); if (M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render(); }
+      return { ok: true, id, estado, antes, ...(n ? {} : { igual: true }) };
+    }
+    if (!M.personal || !M.personal._p || !M.personal._p.estadoEsp) return { error: 'sin la página personal' };
+    const r = await M.personal._p.estadoEsp(id, estado, motivo);
+    if (r === null) return { error: `cliente desconocido «${id}» (los ids, en MESA.clients() y MESA.personal.esporadicos())` };
+    if (r === false) return { error: 'no se pudo guardar' };
+    return { ok: true, id, estado, antes: r.antes, ...(r.igual ? { igual: true } : {}) };
   };
   // A client's kit files (D-104, replaces that part of D-071): its logos (kit-<id>-logo-…, also those taken out of its list)
   // and its final photo (kit-<id>-final) go with it, unless another client, a board, a tray or a step of ⌘Z uses them.
@@ -11738,7 +11796,7 @@ ${TK_FUENTES}
       }
       const avisos = ((await idbAll('avisos')) || []).filter(r => r && typeof r.id === 'string');   // D-471: the avisos, never per client
       // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":33,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v33: a reel's video reference (D-599); v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+      const parts = ['{"format":"mesa-feed","v":34,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v34: a client's state (D-637); v33: a reel's video reference (D-599); v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
         + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"avisos":' + JSON.stringify(avisos) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
@@ -11817,7 +11875,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33].includes(d.v)) return +d.v > 33 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34].includes(d.v)) return +d.v > 34 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -11845,7 +11903,8 @@ ${TK_FUENTES}
     // its date; an invoice's last month; the deliveries (a tombstone, its id, client and date)
     const atOk = v => v == null || (typeof v === 'string' && !isNaN(Date.parse(v)));
     if (d.clients.some(c => (c.acuerdo != null && !acuValido(c.acuerdo)) || (c.servicio != null && !SERVICIOS.includes(c.servicio)) || (c.entregasDia != null && !(Number.isInteger(c.entregasDia) && c.entregasDia >= 1 && c.entregasDia <= 28))
-      || (c.metricas != null && !metricasOk(c.metricas)) || (c.sinIva != null && c.sinIva !== true) || ['acuerdoAt', 'servicioAt', 'entregasDiaAt', 'metricasAt', 'cuotaAt', 'sinIvaAt'].some(k => !atOk(c[k])))) return bad;   // v24: «Sin IVA» (D-374)
+      || (c.metricas != null && !metricasOk(c.metricas)) || (c.sinIva != null && c.sinIva !== true) || !cliEstBien(c) || ['acuerdoAt', 'servicioAt', 'entregasDiaAt', 'metricasAt', 'cuotaAt', 'sinIvaAt', 'estadoAt'].some(k => !atOk(c[k])))) return bad;   // v24: «Sin IVA» (D-374); v34: its state (D-637)
+    if (d.tareas != null && Array.isArray(d.tareas) && d.tareas.some(t => t && t.tipo === 'esporadico' && (!cliEstBien(t) || !atOk(t.estadoAt)))) return bad;   // a sporadic one's state (D-637)
     if (d.cobros != null && d.cobros.some(r => r && r.hasta != null && r.hasta !== '' && (!COB_MES.test(r.hasta) || !COB_MES.test(r.periodo || '') || r.hasta < r.periodo))) return bad;
     if (d.entregas != null && (!Array.isArray(d.entregas) || d.entregas.some(r => !entValida(r)))) return bad;
     // v28: the campaigns (a tombstone, its id, client and date) and a payment's campaign (D-391)
@@ -11904,7 +11963,7 @@ ${TK_FUENTES}
     const acuAt = c => String((c && (c.acuerdoAt || c.cuotaAt)) || '');
     P.cuotaUpd = d.clients.filter(c => cids.has(c.id) && acuAt(c) && acuAt(c) > acuAt(clients.find(x => x.id === c.id)));
     // its service, the day of its deliveries and the link of its metrics (D-289, D-290, D-292): each one newer there, with its date
-    P.cliCampos = CAMPOS_CLI.map(([k, kAt]) => d.clients.filter(c => cids.has(c.id) && c[kAt] && String(c[kAt]) > String((clients.find(x => x.id === c.id) || {})[kAt] || '')).map(c => ({ id: c.id, k, kAt, v: c[k], at: c[kAt] }))).flat();
+    P.cliCampos = CAMPOS_CLI.map(([k, kAt, con]) => d.clients.filter(c => cids.has(c.id) && c[kAt] && String(c[kAt]) > String((clients.find(x => x.id === c.id) || {})[kAt] || '') && (k !== 'estado' || c[k] == null || cliEstOk(c[k]))).map(c => ({ id: c.id, k, kAt, v: c[k], at: c[kAt], ...(con ? { con: Object.fromEntries(con.map(f => [f, c[f]])) } : {}) }))).flat();   // a state goes with its motivo (D-637); an unknown state doesn't come in
     // the deliveries (D-290): one new here, or changed later on the other Mac (a tombstone too)
     const entAqui = Object.fromEntries(((await idbAll('entregas').catch(() => [])) || []).filter(r => r && r.id).map(r => [r.id, r]));
     P.entPut = (d.entregas || []).map(r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() })).filter(r => !entAqui[r.id] || String(r.at) > String(entAqui[r.id].at || ''));
@@ -12361,7 +12420,7 @@ ${TK_FUENTES}
         if (c.acuerdoAt && (!c.cuotaAt || String(c.acuerdoAt) >= String(c.cuotaAt))) { n.acuerdoAt = c.acuerdoAt; if (c.acuerdo) n.acuerdo = acuLimpio(c.acuerdo); }
         else { n.cuotaAt = c.cuotaAt; if (c.cuota && typeof c.cuota === 'object') n.cuota = c.cuota; }
         return n; });
-      for (const x of P.cliCampos || []) await editarCliente(x.id, o => { const n = { ...o, [x.kAt]: x.at }; if (x.v == null || x.v === '') delete n[x.k]; else n[x.k] = x.v; return n; });   // D-289, D-290, D-292
+      for (const x of P.cliCampos || []) await editarCliente(x.id, o => { const n = { ...o, [x.kAt]: x.at }; if (x.v == null || x.v === '') delete n[x.k]; else n[x.k] = x.v; for (const [f, v] of Object.entries(x.con || {})) { if (v == null || v === '') delete n[f]; else n[f] = v; } return n; });   // D-289, D-290, D-292; with what goes with it (the motivo of a state, D-637)
       if (Object.keys(gotCamp).length) await tx('tfotos', 'readwrite', st => Object.values(gotCamp).forEach(f => st.put(f, f.id)));   // D-391: first the photos, then their campaigns
       if ((P.campPut || []).length) { await tx('campanas', 'readwrite', st => P.campPut.forEach(r => st.put(r.borrado ? { id: r.id, cliente: r.cliente, borrado: true, at: r.at } : { ...campLimpia(r), at: r.at }, r.id))); res.campanas = P.campPut.length; }
       if ((P.avPut || []).length) { await tx('avisos', 'readwrite', st => P.avPut.forEach(r => st.put({ ...avLimpia(r), at: r.at }, r.id))); res.avisos = P.avPut.length; }   // D-471
@@ -13074,6 +13133,8 @@ ${TK_FUENTES}
     },
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
+    // a client's state (D-637 to D-640): its names, what each shows, its counts for the dropdown and the posts programmed of one
+    estado: { ciclo: CLI_EST_CICLO, filtro: CLI_EST_FILTRO, nombre: k => (CLI_EST[k] || CLI_EST.activo)[0], plural: k => (CLI_EST[k] || CLI_EST.activo)[1], ok: cliEstOk, de: cliEstDe, ve: cliVe, deId: cliEstId, veAlguno: cliVeAlguno, cuentas: cliEstCuentas, elige: cliEstElige, programadas: cliProgramadas, MOTIVO_MAX: CLI_MOTIVO_MAX },
     cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, deTramo: cobDeTramo, solaId, esSola, solasDe, solasPasar, solasPuede,   // D-533
       RENEG_DIAS, RENEG_CORTE, renegFines, renegDe, renegSig, renegInfo, renegPend, renegAvisa,   // D-535 to D-538
       cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, pagosMes: cobPagosMes, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,
@@ -13148,7 +13209,7 @@ ${TK_FUENTES}
     entOlvidar: () => { ENT = null; }, cobOlvidar: () => { COB = null; },   // the same for the deliveries and the invoices (ZC1)
     cobBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); cobGen++; acuGen++; await tx(['cobros', 'cfacturas', 'acuerdos', 'paquetes'], 'readwrite', o => { o.cobros.clear(); o.cfacturas.clear(); o.acuerdos.clear(); o.paquetes.clear(); }); COB = new Map(); ACU = new Map(); PAQ = new Map(); for (const c of CL) if (c.cuota || c.cuotaAt || c.acuerdo || c.acuerdoAt) await editarCliente(c.id, x => { delete x.cuota; delete x.cuotaAt; delete x.acuerdo; delete x.acuerdoAt; return x; }); await loadClients(); cobAvisar(false); },   // the battery's invoices, fees and agreements go (D-232, D-288)
     // the battery's clients as made: no service, day of deliveries nor link of metrics (D-289, D-290, D-292)
-    camposBorrar: async ids => { for (const id of ids) { const c = CL.find(x => x.id === id); if (c && CAMPOS_CLI.some(([k, kAt]) => k in c || kAt in c)) await editarCliente(id, x => { CAMPOS_CLI.forEach(([k, kAt]) => { delete x[k]; delete x[kAt]; }); return x; }); } await loadClients(); },
+    camposBorrar: async ids => { for (const id of ids) { const c = CL.find(x => x.id === id); if (c && CAMPOS_CLI.some(([k, kAt]) => k in c || kAt in c)) await editarCliente(id, x => { CAMPOS_CLI.forEach(([k, kAt, con]) => { delete x[k]; delete x[kAt]; (con || []).forEach(f => { delete x[f]; }); }); return x; }); } await loadClients(); },
     reloj: t => { RELOJ = t == null ? null : +t; }, solas: v => { clearTimeout(solasT); try { if (v === false) sessionStorage.setItem('mesa-solas-prueba', 'no'); else sessionStorage.removeItem('mesa-solas-prueba'); } catch (e) { /* */ } return !solasPrueba(); },   // D-533: the battery keeps the invoices the Mesa makes off (a reload of the frame too), its tests turn them on
     vencRevisar: abrir => vencRevisar(!!abrir), avisadas: () => new Set(), fueraListo: () => fueraQ, fueraTapon: p => { fueraQ = fueraQ.then(() => p).catch(() => null); return fueraQ; },   // the battery: a write of another month that hasn't finished (D-337)   // a fixed clock for the battery (D-120)
     place, swap, unassign, move, movePhoto, setType, removeFile, setCover, setNote, setMemo, setMotivo, pastList, addToSlot, setPreview, refreshDetail,

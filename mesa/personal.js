@@ -1011,6 +1011,19 @@
   }
   function soltarFotos(r) { for (const f of (r && r.fotos) || []) { const u = MINI.get(f.id); if (u && ![...TK.values()].some(k => k !== r && (k.fotos || []).some(g => g.id === f.id))) { URL.revokeObjectURL(u); MINI.delete(f.id); } } }
   function puede() { const X = I(); return !!X && !X.locked; }
+  // a sporadic client's state (D-637): written at once, without a step of ⌘Z (the clients' isn't either: changed again in the same
+  // menu); with its date and, cancelled, its motivo. null: no such sporadic client; false: not saved; {antes, igual?}
+  async function estadoEsp(id, est, motivo) {
+    if (!TK.size) await cargarTK();
+    const r = TK.get(id); if (!r || r.tipo !== 'esporadico' || r.pasado) return null;
+    const X = I(), antes = X.estado ? X.estado.de(r) : (r.estado || 'activo'), m = est === 'cancelado' ? String(motivo || '').trim() : '';
+    if (antes === est && (r.motivo || '') === m && r.estadoAt) return { antes, igual: true };
+    if (!puede()) return false;
+    const n = copia(r), now = ahoraISO(); n.estado = est; n.estadoAt = now; n.at = now; if (m) n.motivo = m; else delete n.motivo;
+    if (!(await escribir([{ id, despues: n }]))) return false;
+    if (st.on && page) { if (ocupada()) pendiente = true; else pintar(); }
+    return { antes };
+  }
   async function hacer(cambios, junta, cli) {   // cli: where it was done (the board's ⌘Z reaches it there, D-373): given, or a sheet's over a board       // cambios: [{id, despues}]; antes are taken here
     if (!puede() || !cambios.length) return false;
     const paso = cambios.map(c => ({ id: c.id, antes: copia(TK.get(c.id) || null), despues: c.despues ? copia(c.despues) : null }));
@@ -2237,7 +2250,7 @@
     seguir: async f => { quedarse++; try { return await f(); } finally { quedarse--; if (st.on) refrescar(); } },   // opened again with the page open, it stays (as «Usar aquí» of before): varias ventanas, lot 4 (D-562)
     pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
     quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
-    pintar, refrescar, cargarTK, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
+    pintar, refrescar, cargarTK, estadoEsp, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
     cardT: { quitar: () => { clearTimeout(cardT); cardT = null; }, poner: f => { clearTimeout(cardT); cardT = setTimeout(f, 400); } }
@@ -2261,7 +2274,7 @@
       await cargarTK();
       if ([...(I().CL || []).map(c => c.name), ...esps().map(e => e.txt)].some(x => String(x).toLowerCase() === n.toLowerCase())) return { error: 'Ya hay un cliente con ese nombre.' };
       if (!puede()) return { error: 'La mesa está abierta en otra pestaña: pulsa «Usar aquí».' };
-      const now = ahoraISO(), e2 = { id: nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now };
+      const now = ahoraISO(), e2 = { id: nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now, estado: 'lead', estadoAt: now };   // born a lead (D-637)
       if (!(await hacer([{ id: e2.id, despues: e2 }]))) return { error: 'No se pudo guardar.' };
       abrirEsp(e2.id);                           // its page (D-377)
       return { ok: true, id: e2.id };

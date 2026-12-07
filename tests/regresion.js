@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 33, V_IDB = 38;   // IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 34, V_IDB = 39;   // IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -16559,7 +16559,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [38, 38, 33], 'las versiones');   // 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [39, 39, 34], 'las versiones');   // 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -30435,7 +30435,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [33, 38], 'las versiones');   // al día a propósito: v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [34, 39], 'las versiones');   // al día a propósito: v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -31418,7 +31418,7 @@
     const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
     await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
     const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
-    igual(d.v, 33, 'la versión del archivo');   // al día a propósito: v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
+    igual(d.v, 34, 'la versión del archivo');   // al día a propósito: v34 desde la 5.07 (D-637); v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
     igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
     await M._test.mesBorrarTodo();
     let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));
@@ -42626,6 +42626,97 @@
     } finally { if (M.controles) M.controles.abierto = C0; fr.style.width = w0; paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
   // ---- /mesa-80 · lote 5 ----
+
+  // ---- mesa-80 · lote 6 ----
+  // estados de cliente (D-637 a D-644): Lead · Activo · En pausa · Terminado · Cancelado, en un mensual y en un esporádico
+  const hfE = () => M._in.estado;
+  const hfPersonal = () => hasta(() => M.personal && M.personal._p && M.personal._p.estadoEsp && M.personal.nuevoEsporadico, 8000, 'personal.js con los estados');
+  const hfEsp = async nombre => { const e = await M.personal.nuevoEsporadico(nombre); ok(e && e.ok, 'nuevoEsporadico: ' + json(e)); return e.id; };
+  const hfCli2 = async (o = {}) => { if (!(await M.clients()).some(c => c.id === CLIENTE2)) await M.addClient({ id: CLIENTE2, name: NOMBRE2, ...o }); return CLIENTE2; };
+  const hfQuitar2 = async () => { if ((await M.clients()).some(c => c.id === CLIENTE2)) { for (const b of await M.boards()) if (b.client === CLIENTE2) await M.purge(b.key); await M._test.borrarBandeja(CLIENTE2); await M.removeClient(CLIENTE2).catch(() => {}); } };
+
+  prueba('HF1', 'Estados de cliente, la regla (D-637, D-638): cinco con sus nombres, en el orden del menú y en el del desplegable; sin campo (o uno desconocido) es «Activo»; qué ve cada uno; las cuentas del desplegable (solo los que tienen a alguien, en su orden) y a cuál pasa si el elegido se vacía; algo de varios clientes se ve si uno de ellos lo ve', async () => {
+    const E = hfE(); ok(E && typeof E.ve === 'function' && typeof E.cuentas === 'function', 'sin M._in.estado');
+    igual(E.ciclo, ['lead', 'activo', 'pausa', 'terminado', 'cancelado'], 'los cinco, en el orden del menú');
+    igual(E.ciclo.map(E.nombre), ['Lead', 'Activo', 'En pausa', 'Terminado', 'Cancelado'], 'sus nombres');
+    igual(E.filtro.map(E.plural), ['Activos', 'Leads', 'En pausa', 'Terminados', 'Cancelados'], 'en el desplegable, por su orden');
+    igual([E.de({}), E.de({ estado: 'pausa' }), E.de({ estado: 'archivado' }), E.de(null)], ['activo', 'pausa', 'activo', 'activo'], 'sin campo, o uno desconocido: activo');
+    const F = ['pub', 'tarea', 'cobro', 'entrega', 'campana', 'acuerdo', 'informe', 'solas'];
+    igual(F.filter(f => E.ve('activo', f)), F, 'un activo lo ve todo');
+    igual(F.filter(f => E.ve('lead', f)), ['tarea'], 'un lead, solo sus tareas, sesiones y reuniones');
+    for (const k of ['pausa', 'terminado', 'cancelado']) igual(F.filter(f => E.ve(k, f)), ['cobro'], k + ': solo sus cobros');
+    igual(E.cuentas(['activo', 'pausa', 'activo', 'cancelado']), [{ k: 'activo', t: 'Activos', n: 2 }, { k: 'pausa', t: 'En pausa', n: 1 }, { k: 'cancelado', t: 'Cancelados', n: 1 }], 'las cuentas: solo con alguien, en su orden');
+    igual([E.elige(['activo', 'lead'], 'lead'), E.elige(['activo'], 'pausa'), E.elige(['lead', 'pausa'], 'activo'), E.elige([], 'pausa')], ['lead', 'activo', 'lead', 'activo'], 'el elegido; si se vacía, el primero con alguien');
+    const esp = new Map([['xa', { tipo: 'esporadico', estado: 'pausa' }], ['xb', { tipo: 'esporadico', estado: 'lead' }]]);
+    igual([E.veAlguno([], 'pub', esp), E.veAlguno(['xa', 'xb'], 'pub', esp), E.veAlguno(['xa', 'xb'], 'tarea', esp), E.veAlguno(['xa'], 'cobro', esp)], [true, false, true, true], 'algo de varios clientes: si uno lo ve; sin cliente, sí');
+  });
+
+  prueba('HF2', 'Cambiar el estado (D-637): MESA.estadoCliente(id, estado, {motivo}) en un mensual y en un esporádico; MESA.clients() da el estado (sin campo, «activo», y abrir no lo escribe); el motivo solo en «Cancelado»; un estado o un cliente desconocido, error; un cliente nuevo nace activo y un esporádico nuevo, lead; mirando, no se cambia', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await hfPersonal();
+      igual((await M.clients()).find(c => c.id === CLIENTE).estado, 'activo', 'sin campo, activo');
+      ok(!('estado' in (await M._in.idbGet('clients', CLIENTE))), 'abrir escribe el estado');
+      ok((await M.estadoCliente(CLIENTE, 'archivado')).error, 'un estado desconocido entra');
+      ok((await M.estadoCliente('nadie-hf2', 'pausa')).error, 'un cliente desconocido entra');
+      let r = await M.estadoCliente(CLIENTE, 'pausa', { motivo: 'no va' }); ok(r && r.ok && r.antes === 'activo', 'a «En pausa»: ' + json(r));
+      let c = await M._in.idbGet('clients', CLIENTE); ok(c.estado === 'pausa' && c.estadoAt && !('motivo' in c), '«En pausa» guarda un motivo: ' + json(c));
+      igual((await M.clients()).find(x => x.id === CLIENTE).estado, 'pausa', 'MESA.clients() no da el estado');
+      r = await M.estadoCliente(CLIENTE, 'cancelado', { motivo: '  Cerró la tienda  ' }); c = await M._in.idbGet('clients', CLIENTE);
+      ok(r.ok && c.estado === 'cancelado' && c.motivo === 'Cerró la tienda', '«Cancelado» sin su motivo: ' + json(c));
+      r = await M.estadoCliente(CLIENTE, 'activo'); c = await M._in.idbGet('clients', CLIENTE); ok(r.ok && c.estado === 'activo' && !('motivo' in c), 'de vuelta a «Activo» sigue el motivo: ' + json(c));
+      await hfCli2(); ok(!('estado' in (await M._in.idbGet('clients', CLIENTE2))) && (await M.clients()).find(x => x.id === CLIENTE2).estado === 'activo', 'un cliente nuevo no nace activo');
+      const e = await hfEsp('Esporádico HF2'); let t = await M._in.idbGet('tareas', e); ok(t.estado === 'lead' && t.estadoAt, 'un esporádico nuevo no nace lead: ' + json(t));
+      r = await M.estadoCliente(e, 'terminado'); t = await M._in.idbGet('tareas', e); ok(r.ok && r.antes === 'lead' && t.estado === 'terminado' && t.at === t.estadoAt, 'el esporádico: ' + json([r, t]));
+      await vvOtra();
+      try { r = await M.estadoCliente(CLIENTE, 'lead'); ok(r.error && (await M._in.idbGet('clients', CLIENTE)).estado === 'activo', 'mirando se cambia: ' + json(r)); } finally { await vvUsar(); }
+    } finally { paginaCerrada(); await sinTareas(); await hfQuitar2(); }
+  });
+
+  prueba('HF3', 'El estado viaja (D-637): «Exportar» (v34) lo lleva con su fecha y su motivo; importar sobre un cliente que ya existe funde el estado: el más nuevo gana en los dos sentidos, con su motivo (o sin él); un esporádico, por su registro; un estado o un motivo mal formado no entra; un archivo v35 es de una versión más nueva', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await hfPersonal();
+      relojEn('2026-10-01T10:00:00+02:00'); await M.estadoCliente(CLIENTE, 'cancelado', { motivo: 'Se fue' });
+      const e = await hfEsp('Esporádico HF3'); await M.estadoCliente(e, 'pausa');
+      const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
+      igual(d.v, V_ARCHIVO, 'la versión del archivo');
+      const cd = d.clients.find(c => c.id === CLIENTE); ok(cd.estado === 'cancelado' && cd.motivo === 'Se fue' && cd.estadoAt, 'el archivo sin el estado del cliente: ' + json(cd));
+      ok(d.tareas.find(t => t.id === e).estado === 'pausa', 'el archivo sin el del esporádico');
+      relojEn('2026-10-02T10:00:00+02:00'); await M.estadoCliente(CLIENTE, 'activo');
+      let x = await M.importData(d, { confirm: false }); ok(x && x.ok, 'importar: ' + json(x));
+      let c = await M._in.idbGet('clients', CLIENTE); ok(c.estado === 'activo' && !('motivo' in c), 'lo más viejo pisa: ' + json(c));
+      const n = JSON.parse(json(d)); n.clients.find(z => z.id === CLIENTE).estadoAt = '2026-10-03T08:00:00.000Z';
+      x = await M.importData(n, { confirm: false }); c = await M._in.idbGet('clients', CLIENTE); ok(x.ok && c.estado === 'cancelado' && c.motivo === 'Se fue', 'lo más nuevo no gana, o sin su motivo: ' + json(c));
+      const n2 = JSON.parse(json(d)), c2 = n2.clients.find(z => z.id === CLIENTE); c2.estado = 'activo'; delete c2.motivo; c2.estadoAt = '2026-10-04T08:00:00.000Z';
+      x = await M.importData(n2, { confirm: false }); c = await M._in.idbGet('clients', CLIENTE); ok(x.ok && c.estado === 'activo' && !('motivo' in c), 'al revés, el motivo se queda: ' + json(c));
+      const n3 = JSON.parse(json(d)), t3 = n3.tareas.find(t => t.id === e); t3.estado = 'lead'; t3.estadoAt = t3.at = '2026-10-05T08:00:00.000Z';
+      x = await M.importData(n3, { confirm: false }); ok(x.ok && (await M._in.idbGet('tareas', e)).estado === 'lead', 'el esporádico más nuevo no entra');
+      for (const [i, f] of [m => { m.clients.find(z => z.id === CLIENTE).estado = 'archivado'; }, m => { m.clients.find(z => z.id === CLIENTE).motivo = 'x'.repeat(201); }, m => { m.clients.find(z => z.id === CLIENTE).estadoAt = 'ayer'; }, m => { m.tareas.find(t => t.id === e).estado = 'archivado'; }].entries()) {
+        const m = JSON.parse(json(d)); f(m); ok((await M.importData(m, { confirm: false })).error, `entra un estado mal formado (${i})`);
+      }
+      const v = await M.importData({ ...d, v: V_ARCHIVO + 1 }, { confirm: false }); ok(v && v.error && /versión/.test(v.error), 'un v35 entra: ' + json(v));
+    } finally { relojVuelve(); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('HF4', '«Pasar a mensual…» (D-637): el cliente mensual nace con el estado del esporádico, y un lead pasa a «Activo»; uno en pausa no tiene pestaña arriba y la ventana lo dice', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    let nuevos = [];
+    try {
+      await hfPersonal(); const P = M.personal._p;
+      for (const [nombre, est, sale] of [['Lead HF4', 'lead', 'activo'], ['Pausa HF4', 'pausa', 'pausa']]) {
+        const e = await hfEsp(nombre); if (est !== 'lead') await M.estadoCliente(e, est);
+        P.abrirCard(e); await espera(80); q('[data-pp="ep-mas"]').click(); await espera(40); q('.pp-menu button[data-a="pasar"]').click(); await espera(60);
+        const txt = (q('.pp-pasf') || {}).textContent || '';
+        ok(est === 'lead' ? /pestaña arriba/.test(txt) && !/Sigue/.test(txt) : /Sigue «En pausa»: sin pestaña arriba/.test(txt), 'la ventana de «Pasar a mensual»: ' + txt);
+        q('[data-pp-pasar]').click();
+        await hasta(() => M._in.CL.some(c => c.name === nombre), 4000, 'el cliente nuevo');
+        const c = M._in.CL.find(x => x.name === nombre); nuevos.push(c.id); await espera(200);
+        igual(hfE().de(c), sale, `«${nombre}» como mensual`);
+      }
+    } finally { paginaCerrada(); await sinTareas(); for (const id of nuevos) await M.removeClient(id).catch(() => {}); }
+  });
+  // ---- /mesa-80 · lote 6 ----
 
 
   window.pasarBateria = pasar;

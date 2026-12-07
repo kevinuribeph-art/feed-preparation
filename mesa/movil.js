@@ -2734,7 +2734,7 @@
   // «Activos 4 ⌄» (D-640): the states with someone in the list shown, their count and ✓; choosing one shows only those
   C.cest = () => {
     const Q = cestLista(), E = X().estado; if (!Q || !E) return;
-    const h = hoja(`<h2>${Q.kind === 'esporadicos' ? 'Esporádicos' : 'Mensuales'}</h2><div class="estados">${Q.ce.l.map(x => { const on = x.k === Q.ce.k; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-cest="${x.k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(x.t)}</span><span class="num mv-cest-n">${x.n}</span>${on ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`; }).join('')}</div>`, { etiqueta: 'Estado de los clientes que se ven' });
+    const h = hoja(`<h2>${Q.kind === 'esporadicos' ? 'Esporádicos' : 'Mensuales'}</h2><div class="estados">${Q.ce.l.map(x => { const on = x.k === Q.ce.k; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-cest="${x.k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(x.t)}</span><span class="num mv-cest-n">${x.n}</span><span class="ck"${on ? '' : ' aria-hidden="true"'}>${on ? ic('check', 2.25) : ''}</span></button>`; }).join('')}</div>`, { etiqueta: 'Estado de los clientes que se ven' });   // the ✓'s place in every row: the counts line up
     h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-cest]'); if (!b) return; cestPoner(Q.kind, b.dataset.cest); cerrarHojas(true); pintar(); const t = raiz.querySelector('[data-a="cest"]'); if (t) t.focus({ preventScroll: true }); });
   };
   C.cliest = async b => {

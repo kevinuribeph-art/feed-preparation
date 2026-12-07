@@ -921,7 +921,7 @@
   const pzOrden = (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, q) => { o[q] = x[q]; return o; }, {}) : x);
   const pzIgual = (a, b) => JSON.stringify(a, pzOrden) === JSON.stringify(b, pzOrden);
   const pzCuerpo = B => { const { tray: _t, carpetas: _c, ...b } = B; return JSON.stringify(JSON.parse(boardBody(b)), pzOrden); };   // a board without its stamps nor the client's tray, whatever the order of its fields
-  const pzTabsF = () => curClient + '\u0001' + CL.map(c => c.id + '\u0002' + c.name).join('\u0001');
+  const pzTabsF = () => curClient + '\u0001' + CL.map(c => c.id + '\u0002' + c.name + '\u0002' + cliEstDe(c)).join('\u0001');   // its state too: the row is the active ones (D-638)
   // what the month bar draws after the months' header: made again only when this changes (a button under the pointer keeps its click)
   const pzBarF = () => { const c = CL.find(x => x.id === curClient); if (!c) return ''; const cont = esContenido(c.id); return [cont, !!S, cont && M.calendario && M.calendario.pastilla ? M.calendario.pastilla() : '', S && M.hs && M.hs.barra ? M.hs.barra() : '', S && M.descargar && M.descargar.barra ? M.descargar.barra() : ''].join('\u0001'); };
   // the post whose window is open, with all its window shows of it
@@ -4042,7 +4042,7 @@ ${TK_FUENTES}
 #mesa .tabs::-webkit-scrollbar{display:none}
 #mesa .tab{position:relative;flex:none;border:0;background:none;padding:0 13px;font-size:13px;color:var(--mute);white-space:nowrap;border-bottom:2px solid transparent;transition:color var(--d1) ease-out}
 #mesa .tab:hover{color:var(--ink)}
-#mesa .tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--acc)}
+#mesa .tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--acc)}#mesa.pp-on .tabs .tab.fuera{display:none}
 #mesa .tabs .tedit{align-self:stretch;height:auto;width:28px;border-radius:0;border-bottom:2px solid var(--acc)}
 #mesa .tab.on.hasedit{padding-right:3px}
 #mesa .xtodo{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}#mesa .xtodo p{margin:0 0 10px}#mesa .xtodo b{font-weight:600;color:var(--ink)}
@@ -4660,8 +4660,9 @@ ${TK_FUENTES}
   const NARROW = window.matchMedia ? window.matchMedia('(max-width:720px)') : { matches: false };
   function renderTabs() {
     const nav = root.querySelector('.tabs'), ed = true;
-    nav.innerHTML = CL.map(c => c.id === curClient
-      ? `<button class="tab on${ed ? ' hasedit' : ''}" data-act="client" data-id="${esc(c.id)}" aria-current="page">${esc(c.name)}</button>` + (ed ? '<button class="ibtn tedit" data-act="editclient" title="Editar cliente" aria-label="Editar cliente">⋯</button>' : '')
+    // the active clients (D-638); any other only while it is open (on the personal page, not even then: .fuera)
+    nav.innerHTML = CL.filter(c => cliEstDe(c) === 'activo' || c.id === curClient).map(c => c.id === curClient
+      ? `<button class="tab on${ed ? ' hasedit' : ''}${cliEstDe(c) === 'activo' ? '' : ' fuera'}" data-act="client" data-id="${esc(c.id)}" aria-current="page">${esc(c.name)}</button>` + (ed ? '<button class="ibtn tedit" data-act="editclient" title="Editar cliente" aria-label="Editar cliente">⋯</button>' : '')
       : `<button class="tab" data-act="client" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('');
     const on = nav.querySelector('.tab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
@@ -8112,6 +8113,7 @@ ${TK_FUENTES}
   function renegPend() {
     const out = []; if (!ACU) return out;
     for (const c of CL) for (const a of acuerdosDe(c.id, c)) {
+      if (!cliVe(cliEstDe(c), 'solas')) break;   // as the invoices by themselves (D-638)
       if (cobDia(a.renegociar) || !renegPuede(a) || !(String(a.at || '') < RENEG_CORTE)) continue;
       const v = renegDe(a); if (v) out.push({ cli: c.id, id: a.id, v });
     }
@@ -8456,6 +8458,7 @@ ${TK_FUENTES}
     const mes = hoy.slice(0, 7), out = [];
     if (!COB || !ACU) return out;
     for (const c of CL) {
+      if (!cliVe(cliEstDe(c), 'solas')) continue;   // only an active client's (D-638): one paused never gets them, not even later
       const l = cobVivos(c.id);
       for (const m of [mes, addMonths(mes, 1)]) {
         const q = cuotaDe(c, m); if (!q || q.pago !== 'mensual' || (m !== mes && !q.adelanto) || cobCubre(l, m)) continue;
@@ -9356,6 +9359,7 @@ ${TK_FUENTES}
     if (entMal || campMal || cobMal || acuMal) throw new Error('no se pudo leer todo');   // its agreements too (D-538)
     const A = avAjustes(), out = [], pubs = [], hoy = madParts(t0).day, max = t0 + 400 * 864e5;
     const TAREAS = (await idbAll('tareas')) || [], ESP = new Map(TAREAS.filter(t => t && t.tipo === 'esporadico' && t.txt).map(t => [t.id, String(t.txt)]));
+    const ESPR = new Map(TAREAS.filter(t => t && t.tipo === 'esporadico').map(t => [t.id, t])), ve = (ids, f) => cliVeAlguno(ids, f, ESPR);   // a client's state (D-638): what each one shows
     const nomCli = id => ((CL.find(c => c.id === id) || {}).name) || ESP.get(id) || id || '';   // a sporadic one too (revisión funcional, M7)
     const yaPub = new Map();   // a collab is in both clients' boards: one aviso (revisión funcional, M6), the copy with its own if one has (segunda ronda, M3)
     const poner = (ref, tipo, fecha, titulo, cuerpo, abrir) => {
@@ -9370,11 +9374,11 @@ ${TK_FUENTES}
         const e = estadoDe(s, B), nom = String(s.name || 'Publicación'), d = localDay(s.date);
         if (e === 'cancelado') continue;
         if (d >= diaMas(hoy, -2) && d <= diaMas(hoy, 40) && pubs.length < 1000) pubs.push({ tablero: B.key, id: s.id, pid: (await avSha(B.client + '|' + s.id)).slice(0, 16), t: new Date(dOnly(s.date) ? Date.parse(madridISO(d, AV_SIN_HORA)) : ts(s.date)).toISOString(), cliente: avCorte(cli, 80), nombre: avCorte(nom, 120), tipo: s.type || '', estado: e, firma: await avFirma(s) });   // the server's sizes (A2)
-        if (e === 'publicado') continue;
+        if (e === 'publicado' || !ve([B.client], 'pub')) continue;   // what the server crosses with Zernio (pubs) keeps them all (D-639)
         const uno = s.id + '|' + s.date, ya = yaPub.get(uno), ref = `pub|${B.key}|${s.id}`;
         if (!ya || (avPropio(ref) && !avPropio(ya.ref))) yaPub.set(uno, { ref, B, s, nom, cli });
       }
-      for (const h of hsDe(B) || []) if (h && h.id && h.date && !h.cancelada) poner(`his|${B.key}|${h.id}`, 'his', h.date, t => `${avCuando(t, h.date)} · Historia${h.name ? ': ' + h.name : ''}`, cli, `his/${B.key}/${h.id}`);
+      if (ve([B.client], 'pub')) for (const h of hsDe(B) || []) if (h && h.id && h.date && !h.cancelada) poner(`his|${B.key}|${h.id}`, 'his', h.date, t => `${avCuando(t, h.date)} · Historia${h.name ? ': ' + h.name : ''}`, cli, `his/${B.key}/${h.id}`);
     }
     for (const { ref, B, s, nom, cli } of yaPub.values()) {
       poner(ref, 'pub', s.date, t => `${avCuando(t, s.date)} · ${nom}`, cli, `pub/${B.key}/${s.id}`);
@@ -9382,19 +9386,20 @@ ${TK_FUENTES}
     }
     for (const r of TAREAS) {
       if (!r || !r.id || !cobDia(r.fecha) || (r.tipo !== 'sesion' && r.tipo !== 'tarea') || r.hecha) continue;   // a session «Hecha» doesn't either (B3)
+      if (!ve([].concat(r.clientes || [], r.cliente || []), 'tarea')) continue;
       const fecha = avHora(r.hora) ? madridISO(r.fecha, r.hora) : r.fecha, clis = [...new Set([].concat(r.clientes || [], r.cliente || []))].filter(Boolean).map(nomCli).join(' · ');
       const txt = String(r.txt || (r.tipo === 'sesion' ? 'Sesión' : 'Tarea')).split('\n')[0];
       poner('tar|' + r.id, r.tipo === 'sesion' ? 'ses' : 'tar', fecha, t => `${avCuando(t, fecha)} · ${txt}`, clis, r.tipo === 'sesion' ? `ses/${r.id}` : 'tareas');
     }
-    for (const r of (ENT ? ENT.values() : [])) if (r && !r.borrado && cobDia(r.fecha) && !cobDia(r.entregada)) poner('ent|' + r.id, 'ent', r.fecha, t => `${avCuando(t, r.fecha)} · Entrega${r.que ? ': ' + r.que : ''}`, nomCli(r.cliente), `cli/${r.cliente}`);
+    for (const r of (ENT ? ENT.values() : [])) if (r && !r.borrado && cobDia(r.fecha) && !cobDia(r.entregada) && ve([r.cliente], 'entrega')) poner('ent|' + r.id, 'ent', r.fecha, t => `${avCuando(t, r.fecha)} · Entrega${r.que ? ': ' + r.que : ''}`, nomCli(r.cliente), `cli/${r.cliente}`);
     for (const c of (CAMP ? CAMP.values() : [])) {
-      if (!c || c.borrado) continue;
+      if (!c || c.borrado || !ve([c.cliente], 'campana')) continue;
       for (const x of [...(c.hitos || []), ...(c.entregables || []).filter(e => e.estado !== 'hecho' && e.estado !== 'no')]) { const f = campFecha(c, x); if (f && x.id) poner(`cmp|${c.id}|${x.id}`, 'cmp', f, t => `${avCuando(t, f)} · ${c.nombre || 'Campaña'}: ${x.nombre || ''}`, nomCli(c.cliente), `cmp/${c.id}`); }
     }
-    for (const r of (COB ? COB.values() : [])) if (r && !r.borrado && cobDia(r.vence) && !cobDia(r.cobrada)) poner('cob|' + r.id, 'cob', r.vence, t => `Vence ${avCuando(t, r.vence).toLowerCase()} · ${r.factura ? 'Factura ' + r.factura : r.concepto || 'Factura'}`, nomCli(r.cliente), 'clientes');   // no amount: the lock screen shows it (revisión de seguridad del lote 5, M2)
+    for (const r of (COB ? COB.values() : [])) if (r && !r.borrado && cobDia(r.vence) && !cobDia(r.cobrada) && ve([r.cliente], 'cobro')) poner('cob|' + r.id, 'cob', r.vence, t => `Vence ${avCuando(t, r.vence).toLowerCase()} · ${r.factura ? 'Factura ' + r.factura : r.concepto || 'Factura'}`, nomCli(r.cliente), 'clientes');   // no amount: the lock screen shows it (revisión de seguridad del lote 5, M2)
     // an agreement to renegotiate (D-538): two, fixed, 30 and 7 days before at 09:00, with «Cobros» on (never its «cuándo» nor an
     // «Aviso» row of its own); no amounts (the lock screen)
-    if (A.tipos.cob && A.tipos.cob.on) for (const c of CL) { const L = acuerdosDe(c.id, c); for (const a of L) {
+    if (A.tipos.cob && A.tipos.cob.on) for (const c of CL) { if (!ve([c.id], 'acuerdo')) continue; const L = acuerdosDe(c.id, c); for (const a of L) {
       const f = cobDia(a.renegociar); if (!f) continue;
       const inf = renegInfo(a), que = inf ? `${inf.nombre.replace(/^su /, 'Su ').replace(/^lo /, 'Lo ')} se ${inf.nombre === 'lo que cubre' ? 'acaba' : 'cumple'}` : 'Renegociar el acuerdo';
       for (const n of [30, 7]) for (const t of avMomentos(f, [{ n, u: 'd', h: AV_SIN_HORA }])) if (t > t0 && t <= max && (acuerdoEn(L, madParts(t).day.slice(0, 7)) || {}).id === a.id) {   // the one the Mac would show then (revisión)
@@ -10068,7 +10073,9 @@ ${TK_FUENTES}
         const x = { ...c, estado, estadoAt: new Date(ahora()).toISOString() }; if (motivo) x.motivo = motivo; else delete x.motivo; return x; });
       await loadClients();
       if (n && !MOVIL && shellReady()) { render(); if (M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render(); }
-      return { ok: true, id, estado, antes, ...(n ? {} : { igual: true }) };
+      // to Terminado or Cancelado: how many «Programado» from today on it has (they stay in Zernio; the Mesa doesn't touch them, D-638)
+      const fin = n && (estado === 'terminado' || estado === 'cancelado') ? await cliProgramadas(id) : 0;
+      return { ok: true, id, estado, antes, ...(n ? {} : { igual: true }), ...(fin ? { programadas: fin } : {}) };
     }
     if (!M.personal || !M.personal._p || !M.personal._p.estadoEsp) return { error: 'sin la página personal' };
     const r = await M.personal._p.estadoEsp(id, estado, motivo);
@@ -10126,7 +10133,8 @@ ${TK_FUENTES}
     await loadClients();
     if (curClient === id) {
       curClient = null;
-      if (CL[0]) { await M.openClient(CL[0].id); return true; }
+      const sig = CL.find(c => cliEstDe(c) === 'activo') || CL[0];   // an active one first (D-638)
+      if (sig) { await M.openClient(sig.id); return true; }
       mainMode = null;
     }
     render();
@@ -10649,7 +10657,7 @@ ${TK_FUENTES}
     if (last && (await idbGet('boards', last))) return M.open(last, uiB());
     const lc = lsGet('mesa-lastClient');
     if (lc && CL.find(c => c.id === lc)) return M.openClient(lc, uiB());
-    if (CL.length) return M.openClient(CL[0].id, uiB());
+    if (CL.length) return M.openClient((CL.find(c => cliEstDe(c) === 'activo') || CL[0]).id, uiB());   // an active one first (D-638)
     const all = (await idbAll('boards')) || [];
     if (all.length) return M.open([...all].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0].key, uiB());
     if (!shellReady()) buildShell();

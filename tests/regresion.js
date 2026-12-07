@@ -42716,6 +42716,106 @@
       }
     } finally { paginaCerrada(); await sinTareas(); for (const id of nuevos) await M.removeClient(id).catch(() => {}); }
   });
+
+  prueba('HF5', 'La fila de pestañas son los activos (D-638): uno lead, en pausa, terminado o cancelado no tiene pestaña; el cliente abierto que deja de ser activo la conserva mientras está abierto (en la página personal, ni eso); al abrir otro se va; ninguno activo, solo el abierto; un cambio que llega de otra ventana pone la fila al día', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const tabs = () => qa('.tabs .tab[data-act="client"]').map(b => b.dataset.id);
+    try {
+      await hfPersonal(); await hfCli2(); M._in.render(); await espera(30);
+      ok(tabs().includes(CLIENTE) && tabs().includes(CLIENTE2), 'las dos pestañas: ' + json(tabs()));
+      for (const k of ['lead', 'pausa', 'terminado', 'cancelado']) { await M.estadoCliente(CLIENTE2, k); await espera(20); ok(!tabs().includes(CLIENTE2), k + ': tiene pestaña'); }
+      await M.estadoCliente(CLIENTE2, 'activo'); await espera(20); ok(tabs().includes(CLIENTE2), 'de vuelta a «Activo», sin pestaña');
+      // el abierto deja de ser activo: la conserva mientras está abierto, «fuera»
+      await M.estadoCliente(CLIENTE, 'pausa'); await espera(20);
+      const t = q(`.tabs .tab[data-id="${CLIENTE}"]`); ok(t && t.classList.contains('on') && t.classList.contains('fuera'), 'el abierto sin su pestaña: ' + (t ? t.className : 'ninguna'));
+      igual(W.getComputedStyle(t).display !== 'none', true, 'fuera de la página personal no se ve');
+      await paginaAbierta(); igual(W.getComputedStyle(q(`.tabs .tab[data-id="${CLIENTE}"]`)).display, 'none', 'en la página personal se ve la pestaña de uno en pausa');
+      paginaCerrada();
+      await M.openClient(CLIENTE2); await hasta(() => M._in.curClient === CLIENTE2 && !M._in.switching(), 4000, 'abrir el otro');
+      ok(!tabs().includes(CLIENTE), 'abierto otro, sigue la pestaña del que está en pausa');
+      await M.estadoCliente(CLIENTE2, 'terminado'); await espera(20);
+      ok(tabs().includes(CLIENTE2) && !tabs().includes(CLIENTE), 'ninguno de prueba activo: solo el abierto ' + json(tabs()));
+      await M.openClient(CLIENTE); await hasta(() => M._in.curClient === CLIENTE && !M._in.switching(), 4000, 'volver');
+      // de otra ventana: su registro cambia y llega como pieza
+      await M.estadoCliente(CLIENTE2, 'activo'); await espera(20); ok(tabs().includes(CLIENTE2), 'activo otra vez');
+      const r = await M._in.idbGet('clients', CLIENTE2); await M._in.idbPut('clients', CLIENTE2, { ...r, estado: 'pausa', estadoAt: '2026-10-01T09:00:00.000Z' });
+      await M._test.piezas.pintar([['clients', CLIENTE2]]); await espera(30);
+      ok(!tabs().includes(CLIENTE2), 'lo que llega de otra ventana no pone la fila al día: ' + json(tabs()));
+    } finally { paginaCerrada(); await sinTareas(); await hfQuitar2(); }
+  });
+
+  prueba('HF6', 'Hoy y Avisos de cada estado (D-638): activo, todo; lead, solo sus tareas y sesiones; en pausa, terminado o cancelado, solo sus cobros con retraso; las cifras cuentan lo mismo; los avisos al iPhone (avLista) igual, y su lista para Zernio (pubs) sigue con todas sus publicaciones', async () => {
+    relojEn('2026-11-10T10:00:00+01:00');
+    await tablero([pub(1, 'Foto', 8), pub(2, 'Foto', 10), pub(3, 'Foto', 11), pub(4, 'Foto', 20)]); await sinTareas();
+    try {
+      await hfPersonal();
+      await M.personal.tarea({ txt: 'Tarea HF6', fecha: '2026-11-10', cliente: CLIENTE });
+      await M.personal.tarea({ txt: 'Tarea HF6 luego', fecha: '2026-11-21', cliente: CLIENTE });
+      const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE, periodo: '2026-11', importe: 100, emitida: '2026-11-01', vence: '2026-11-25' }]);
+      ok(c && c.ok, 'los cobros: ' + json(c));
+      for (const k of ['pub', 'tar', 'cob']) ok((await M.avisos.tipo(k, { on: true })).ok, 'no se encendió ' + k);
+      const tipos = async () => [...new Set((await M.personal.datos({ avTareas: true })).items.filter(x => (x.clientes || []).includes(CLIENTE)).map(x => x.tipo))].sort();
+      const av = async () => { const L = await M.avisos.lista(); return { t: [...new Set(L.avisos.filter(a => a.cuerpo === NOMBRE || (a.abrir || '').includes(CLIENTE)).map(a => a.tipo))].sort(), pubs: L.pubs.map(p => p.id).sort() }; };
+      const todas = ['r1', 'r2', 'r3', 'r4'];
+      const esperado = { activo: [['cobro', 'post', 'tarea'], ['cob', 'pub', 'tar']], lead: [['tarea'], ['tar']], pausa: [['cobro'], ['cob']], terminado: [['cobro'], ['cob']], cancelado: [['cobro'], ['cob']] };
+      for (const [k, [hoy, iph]] of Object.entries(esperado)) {
+        await M.estadoCliente(CLIENTE, k);
+        igual(await tipos(), hoy, k + ': Hoy y Avisos');
+        const a = await av(); igual(a.t, iph, k + ': los avisos al iPhone'); igual(a.pubs, todas, k + ': la lista para Zernio');
+      }
+      await M.estadoCliente(CLIENTE, 'pausa'); await paginaAbierta(); await M.personal.set({ avTareas: true }); await M.personal.render();
+      const f = ppCifras(); igual([f.pasado, f.hoy, f.man], [1, 0, 0], 'en pausa, las cifras');
+      await M.estadoCliente(CLIENTE, 'activo'); await M.personal.render(); await espera(30);
+      const g = ppCifras(); ok(g.pasado >= 2 && g.hoy >= 2 && g.man >= 1, 'activo otra vez, las cifras: ' + json(g));
+    } finally { relojVuelve(); paginaCerrada(); await sinTareas(); await M._test.avBorrarTodo(); await M._test.cobBorrarTodo(); }
+  });
+
+  prueba('HF7', 'Las facturas solas y «Renegociar el» solo de los activos (D-638): en pausa no se crea la de su mes, ni al pasar su día; al volver a «Activo» se crea la del mes en curso, con la fecha de su día aunque ya haya pasado, y nunca las de los meses que estuvo parado; un acuerdo por tramos de antes no recibe su fecha hasta volver', async () => {
+    await jeBase({ reloj: '2026-12-04T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
+    try {
+      for (const k of ['lead', 'pausa', 'terminado', 'cancelado']) {
+        await M.estadoCliente(CLIENTE, k); relojEn('2026-12-06T10:00:00+01:00');
+        igual((await M.cobros.solas()).facturas, [], k + ': MESA.cobros.solas'); igual(await jePasar(), [], k + ': la creó'); relojEn('2026-12-04T10:00:00+01:00');
+      }
+      await M.estadoCliente(CLIENTE, 'pausa'); relojEn('2027-01-08T10:00:00+01:00');
+      igual(await jePasar(), [], 'en pausa, en enero');
+      await M.estadoCliente(CLIENTE, 'activo');
+      igual((await jePasar()).map(r => [r.periodo, r.emitida]), [['2027-01', '2027-01-05']], 'al volver, la de su mes con la fecha de su día');
+      ok(!(await jeRec('2026-12')), 'la de diciembre, que estuvo parado');
+    } finally { await jeFin(); }
+    await jeBase({ acu: null }); jeOn(false);
+    try {
+      await jeAcus([{ id: 'je-acu-a', cliente: CLIENTE, ...JE_SEM, at: JE_VIEJO }]);
+      await M.estadoCliente(CLIENTE, 'pausa'); jeOn(true);
+      igual((await M.cobros.solas()).renegociar, [], 'en pausa, MESA.cobros.solas'); await jePasar();
+      ok(!(await M._in.idbGet('acuerdos', 'je-acu-a')).renegociar, 'en pausa recibió «Renegociar el»');
+      await M.estadoCliente(CLIENTE, 'activo'); await jePasar();
+      igual((await M._in.idbGet('acuerdos', 'je-acu-a')).renegociar, '2027-05-31', 'activo otra vez, sin su fecha');
+    } finally { await jeFin(); }
+  });
+
+  prueba('HF8', 'El aviso del «Cómo fue» solo de los activos (D-638): un cliente en pausa que publicó el mes pasado no sale; activo otra vez, sí', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    try {
+      ok(!M.setEstado(['r1'], 'publicado')[0].error, 'no se marcó publicada'); await M.flush();
+      relojEn('2026-12-03T10:00:00+01:00');
+      const inf = async () => (await M.personal.datos()).items.filter(x => x.tipo === 'informe' && x.clientes.includes(CLIENTE));
+      igual((await inf()).length, 1, 'activo, sin aviso');
+      for (const k of ['lead', 'pausa', 'terminado', 'cancelado']) { await M.estadoCliente(CLIENTE, k); igual((await inf()).length, 0, k + ': con aviso'); }
+      await M.estadoCliente(CLIENTE, 'activo'); igual((await inf()).length, 1, 'activo otra vez, sin aviso');
+    } finally { relojVuelve(); paginaCerrada(); await limpiar(); }
+  });
+  prueba('HF9', 'A «Terminado» o «Cancelado» con publicaciones «Programado» de hoy en adelante (D-638): MESA.estadoCliente dice cuántas y no las toca (siguen en Zernio); las pasadas no cuentan; a «En pausa» no lo dice', async () => {
+    await tablero([pub(1), pub(2), pub(3)]);
+    try {
+      ok(!M.setEstado(['r1', 'r2'], 'programado')[0].error, 'no se programaron'); await M.flush();
+      let r = await M.estadoCliente(CLIENTE, 'pausa'); ok(r.ok && !('programadas' in r), 'a «En pausa» lo dice: ' + json(r));
+      r = await M.estadoCliente(CLIENTE, 'terminado'); igual(r.programadas, 2, 'a «Terminado»: ' + json(r));
+      igual(['r1', 'r2', 'r3'].map(id => M._in.estadoDe(slot(id), M.board())), ['programado', 'programado', 'empezar'], 'tocó las publicaciones');
+      relojEn('2026-11-04T10:00:00+01:00'); r = await M.estadoCliente(CLIENTE, 'cancelado'); igual(r.programadas, 1, 'la pasada cuenta: ' + json(r));
+      igual(await hfE().programadas(CLIENTE), 1, 'M._in.estado.programadas');
+    } finally { relojVuelve(); await limpiar(); }
+  });
   // ---- /mesa-80 · lote 6 ----
 
 

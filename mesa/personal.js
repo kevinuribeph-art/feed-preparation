@@ -209,8 +209,10 @@
     const X = I(), t = X.ahora(), hoy = X.hoy(), man = addD(hoy, 1), V = ventana();
     const enV = d => d && d >= V.a0 && d <= V.a1;
     const items = [], Q = prep(D), P = Q.P;
+    // a client's state (D-638): what each one shows, the core's rule (something of several clients, if one of them sees it)
+    const ve = (ids, f) => !X.estado || X.estado.veAlguno(ids, f, id => TK.get(id));
     for (const o of P) {
-      const { s, B, e0, dia, hora, reel } = o; if (e0 === 'cancelado' || !s.date) continue;
+      const { s, B, e0, dia, hora, reel } = o; if (e0 === 'cancelado' || !s.date || !ve(o.clientes, 'pub')) continue;
       const ya = paso_(o, t, hoy), e = e0 === 'publicado' && X.zFalloSola && X.zFalloSola(s, B) ? 'programado' : e0 === 'programado' && ya && X.programadaAlDia(s) && !(s.estado && s.estado.tarde) && !(X.zFallo && X.zFallo(s, B)) ? 'publicado' : e0;   // also one that passed on its own and then failed, any client (revisión funcional, M2)   // D-120: one that passes on its own counts as published; not if Zernio said it failed (D-472)
       if (e === 'publicado') continue;
       const base = { tipo: 'post', s, B, clientes: o.clientes, e, dia, hora, reel, ts: o.ts };
@@ -229,13 +231,13 @@
       g.n++; if (!h.prog) g.sin++; hist.set(k, g);
     }
     for (const g of hist.values()) {
-      if (!g.sin) continue;
+      if (!g.sin || !ve([g.client], 'pub')) continue;
       const it = { tipo: 'historias', clientes: [g.client], B: g.B, dia: g.dia, n: g.n, sin: g.sin, ts: utc(g.dia) };
       if (g.dia === hoy || g.dia === man) items.push({ ...it, cat: g.dia === hoy ? 'hoy' : 'man' });
       else if (enV(g.dia)) items.push({ ...it, cat: 'falta' });
     }
     if (st.avTareas) for (const k of vivos()) {   // the tasks and the sessions, only with the switch of Avisos (D-180, D-206)
-      if ((k.tipo !== 'tarea' && k.tipo !== 'sesion') || !k.fecha) continue;
+      if ((k.tipo !== 'tarea' && k.tipo !== 'sesion') || !k.fecha || !ve(clis(k), 'tarea')) continue;
       if (k.hecha && (X.localDay(k.hecha) < hoy || !SALE.has(k.id))) continue;   // done before today, or today (to «Hechas hoy», D-411; just checked, a moment)
       const ses = k.tipo === 'sesion', conH = /^\d{2}:\d{2}$/.test(k.hora || '');   // a task's hour too (D-384)
       const it = { tipo: ses ? 'sesion' : 'tarea', k, clientes: clis(k).filter(cliOk), dia: k.fecha, hora: conH ? k.hora : '', ts: conH ? X.ts(X.madridISO(k.fecha, k.hora)) : utc(k.fecha), hecha: !!k.hecha };   // its time is Madrid's, as the posts'
@@ -247,13 +249,13 @@
     const CB = X.cob;                           // an invoice not paid after it was due: in «Se ha pasado», with or without «Tareas» (D-236)
     if (CB) for (const r of CB.vivos()) {
       const e = CB.estado(r, hoy); if (e.k !== 'retrasada') continue;
-      const c = cliDe(r.cliente); if (!c) continue;
+      const c = cliDe(r.cliente); if (!c || !ve([r.cliente], 'cobro')) continue;
       items.push({ tipo: 'cobro', r, dias: e.dias, clientes: [r.cliente], dia: r.vence, ts: utc(r.vence), cat: 'pasado' });
     }
     // a delivery of a «Solo contenido» client gone past without delivering (D-290): in «Se ha pasado», as a late invoice
     const EN = X.ent;
     if (EN && X.esContenido) for (const c of D.CL) {
-      if (!X.esContenido(c.id)) continue;
+      if (!X.esContenido(c.id) || !ve([c.id], 'entrega')) continue;
       for (const r of EN.vivas(c.id)) {
         if (EN.estado(r, hoy) !== 'pasada') continue;
         items.push({ tipo: 'entrega', r, B: null, clientes: [c.id], dia: r.fecha, ts: utc(r.fecha), cat: 'pasado' });   // it opens the client's page, with it open (D-312): no board
@@ -263,7 +265,7 @@
     // one waiting for the client, in «Esperando al cliente» once its date is in sight or gone
     const KC = X.camp;
     if (KC && KC.listo()) for (const c of KC.vivas()) {
-      if (!cliOk(c.cliente)) continue;
+      if (!cliOk(c.cliente) || !ve([c.cliente], 'campana')) continue;
       for (const e of c.entregables || []) {
         const f = KC.fecha(c, e); if (!f || e.estado === 'hecho' || e.estado === 'aprobado') continue;
         const it = { tipo: 'centrega', c, e, clientes: [c.cliente], dia: f, ts: utc(f) };
@@ -273,6 +275,7 @@
     }
     // an agreement to renegotiate (D-288): 30 days before (D-538), in «Acuerdos»; its day gone, in «Se ha pasado»; no figure of its own
     if (CB && CB.acuerdo) for (const c of D.CL) {
+      if (!ve([c.id], 'acuerdo')) continue;
       const a = CB.acuerdo(c); if (!a || !a.renegociar) continue;
       const n = difD(hoy, a.renegociar); if (CB.renegAvisa ? !CB.renegAvisa(a.renegociar, hoy) : n > 30) continue;   // the core says when (D-538)
       items.push({ tipo: 'acuerdo', c, a, n, clientes: [c.id], dia: a.renegociar, ts: utc(a.renegociar), cat: n < 0 ? 'pasado' : 'acuerdos' });
@@ -283,7 +286,7 @@
     const MS = X.mes;
     if (MS && MS.listo && MS.listo() && !(MS.mal && MS.mal()) && +hoy.slice(8, 10) >= 3) {   // a failed reading of «meses»: no notice (it would name everyone)
       const pm = X.addMonths(hoy.slice(0, 7), -1);
-      const faltan = D.CL.filter(c => !(X.esContenido && X.esContenido(c.id)) && !(MS.get(c.id, pm) || {}).resumen
+      const faltan = D.CL.filter(c => ve([c.id], 'informe') && !(X.esContenido && X.esContenido(c.id)) && !(MS.get(c.id, pm) || {}).resumen
         && (Q.porCli.get(c.id) || []).some(o => (o.e0 === 'publicado' || o.e0 === 'programado') && o.dia && o.dia.slice(0, 7) === pm)).map(c => c.id);   // what went out (or was scheduled to)
       if (faltan.length) items.push({ tipo: 'informe', mes: pm, clientes: faltan, dia: hoy, ts: utc(hoy), cat: 'hoy' });
     }

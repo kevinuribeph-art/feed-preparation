@@ -1816,7 +1816,7 @@
     const dia = st.on && page && page.contains(e.target) && e.target.closest('.pp-sd[data-day], .pp-md[data-day]');
     if (dia && !e.target.closest('[data-pp], input, button, a')) {
       const d = dia.dataset.day;
-      if (M.diaVentana) M.diaVentana.abrir({ dia: d, ancla: dia, crear: diaCrear(), items: () => (DIA_V.get(d) || []).map(x => ({ ...x, abrir: () => abrirCard(x.id, { de: `.pp-tareas [data-day="${CSS.escape(d)}"] [data-tid="${CSS.escape(x.id)}"]` }) })) });
+      if (M.diaVentana) M.diaVentana.abrir({ dia: d, ancla: dia, crear: diaCrear(), items: () => (DIA_V.get(d) || []).map(x => ({ ...x, abrir: () => abrirCard(x.id, { de: `.pp-tareas [data-day="${CSS.escape(d)}"] [data-tid="${CSS.escape(x.id)}"], .pp-tareas [data-tid="${CSS.escape(x.id)}"][data-dias*="${CSS.escape(d)}"]` }) })) });   // a bar is the grid's, not the day's (D-632)
       return;
     }
     const a = e.target.closest('[data-pp]'); if (!a) return;
@@ -2536,10 +2536,10 @@
 #mesa .pp-mt img{width:14px;height:14px;border-radius:3px;object-fit:cover;vertical-align:-3px;margin-right:4px}
 /* something of several days, one bar over its days, in its own lane (D-632, D-633): each lane's room kept in every day of its week
    (.pp-car, under the day's number), the bar laid over it from its grid's own place. Its top is the day's padding, its number's line
-   and the gaps: Semana 6 + 14.7 + 2 + 4, Mes 4 + 12.6 + 2 (HE vigila que la barra caiga sobre su sitio) */
+   and the gap: Semana 6 + 14.7 + 4, Mes 4 + 12.6 + 2 (HE2 to HE4 watch that the bar falls on its room) */
 #mesa .pp-sem,#mesa .pp-mgrid{position:relative}
 #mesa .pp-car{flex:none;height:calc(var(--pn) * 32px - 4px)}#mesa .pp-mcar{height:calc(var(--pn) * 21px - 2px)}
-#mesa .pp-fi.pp-fb{position:absolute;top:calc(26.7px + var(--pr) * 32px);left:6px;right:6px;height:28px;align-items:center;padding:0 6px;min-width:0}
+#mesa .pp-fi.pp-fb{position:absolute;top:calc(24.7px + var(--pr) * 32px);left:6px;right:6px;height:28px;align-items:center;padding:0 6px;min-width:0}
 #mesa .pp-fb .pp-tt{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mesa .pp-fb .pp-ck{margin-top:0}
 #mesa .pp-mt.pp-mb{position:absolute;top:calc(18.6px + var(--pr) * 21px);left:4px;right:4px;height:19px;line-height:15px}
 #mesa .pp-fb.sigue-i,#mesa .pp-mb.sigue-i{left:0}#mesa .pp-fb.sigue-d,#mesa .pp-mb.sigue-d{right:0}

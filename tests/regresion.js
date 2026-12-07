@@ -16056,7 +16056,7 @@
     } finally { paginaCerrada(); await sinTareas(); if (nuevo) await M.removeClient(nuevo).catch(() => {}); }
   });
 
-  prueba('DS2', 'Fecha de fin (D-218): sin fin, la pieza como hoy y «– Fin» tras la hora al pasar; con hora, el fin es una hora después; sin hora, el día siguiente; la fecha de fin solo si es otro día; un fin antes del inicio no se acepta; mover el inicio (fecha, hora, «Reprogramar») conserva la duración; sin fecha no hay fin; la × lo quita; cada cambio, un paso de ⌘Z; con fin, «Mañana» el día antes, «Hoy» cada día y «Se ha pasado» desde el día siguiente al fin; en Semana y Mes en cada día y en la Lista una vez con el intervalo; «Nueva sesión» lo pide bajo «Fecha y hora»', async () => {
+  prueba('DS2', 'Fecha de fin (D-218): sin fin, la pieza como hoy y «– Fin» tras la hora al pasar; con hora, el fin es una hora después; sin hora, el día siguiente; la fecha de fin solo si es otro día; un fin antes del inicio no se acepta; mover el inicio (fecha, hora, «Reprogramar») conserva la duración; sin fecha no hay fin; la × lo quita; cada cambio, un paso de ⌘Z; con fin, «Mañana» el día antes, «Hoy» cada día y «Se ha pasado» desde el día siguiente al fin; en Semana y Mes una barra por sus días (D-632; hasta la 5.05, una ficha cada día) y en la Lista una vez con el intervalo; «Nueva sesión» lo pide bajo «Fecha y hora»', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       relojEn('2026-10-01T09:00:00+02:00');
@@ -16104,8 +16104,8 @@
       igual([(await seRec(s.id)).fecha, (await seRec(s.id)).fin], ['2026-10-12', { fecha: '2026-10-13', hora: '11:30' }], '«Reprogramar» no conserva la duración');
       // Semana y Mes, en cada día; la Lista, una vez con el intervalo
       relojEn('2026-10-12T09:00:00+02:00'); await M.personal.set({ avTareas: false, plg: { tareas: false, clientes: true, avisos: false }, vista: 'semana', tsem: 0 }); await espera(60);
-      igual(qa(`.pp-fi[data-tid="${s.id}"]`).length, 2, 'Semana: no sale en cada día');
-      await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(60); igual(qa(`.pp-mt[data-tid="${s.id}"]`).length, 2, 'Mes: no sale en cada día');
+      igual(qa(`.pp-fi[data-tid="${s.id}"]`).map(b => b.dataset.dias), ['2026-10-12,2026-10-13'], 'Semana: no es una barra por sus dos días (D-632, al día a propósito)');
+      await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(60); igual(qa(`.pp-mt[data-tid="${s.id}"]`).map(b => b.dataset.dias), ['2026-10-12,2026-10-13'], 'Mes: no es una barra por sus dos días (D-632, al día a propósito)');
       await M.personal.set({ vista: 'lista' }); await espera(60); const li = qa(`.pp-tk[data-tid="${s.id}"]`);
       ok(li.length === 1 && li[0].querySelector('.pp-tf').textContent.trim() === '10:30' && /10:30 – .+\s·\s11:30/.test(li[0].title), 'Lista: no sale una vez, con su hora y el intervalo en su título (D-371; al día a propósito: cada extremo con espacios duros, D-429): ' + (li[0] && li[0].textContent));
       // «Nueva sesión»: bajo «Fecha y hora»
@@ -16119,7 +16119,7 @@
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('DS3', 'La sesión en el calendario (D-219): en el tablero de cada cliente mensual de la sesión, un chip por día que dura (claqueta, nombre, la hora el primer día, azul pizarra, sin punto de estado); sin fecha, sin cliente o solo con esporádicos, en ninguno; no cuenta en el total (sin Σ desde D-229) ni se arrastra; en «Vista cliente» solo con el ojo abierto; su clic abre la hoja encima del tablero sin la página personal y al cerrarla se vuelve al chip; en «Vista cliente» la hoja, fija en «Ver como el cliente», sin «⋯» y con solo el cliente de ese tablero; el calendario se pone al día al cambiar una sesión', async () => {
+  prueba('DS3', 'La sesión en el calendario (D-219): en el tablero de cada cliente mensual de la sesión, una barra por los días que dura (D-632; hasta la 5.05, un chip por día) (claqueta, nombre, la hora al principio, azul pizarra, sin punto de estado); sin fecha, sin cliente o solo con esporádicos, en ninguno; no cuenta en el total (sin Σ desde D-229) ni se arrastra; en «Vista cliente» solo con el ojo abierto; su clic abre la hoja encima del tablero sin la página personal y al cerrarla se vuelve al chip; en «Vista cliente» la hoja, fija en «Ver como el cliente», sin «⋯» y con solo el cliente de ese tablero; el calendario se pone al día al cambiar una sesión', async () => {
     await tablero([pub(1), pub(2, 'Reel', 9)]); await sinTareas();
     const raiz = M._in.root();
     try {
@@ -16133,13 +16133,13 @@
       const s4 = await M.sesiones._test.crear({ txt: 'Solo esporádico', clase: 'foto', fecha: MES + '-13', clientes: [e.id] });
       const s5 = await M.sesiones._test.crear({ txt: 'Sin cliente', clase: 'foto', fecha: MES + '-14' });
       paginaCerrada(); M._in.render(); await espera(60);
-      await hasta(() => qa('.side > .cal .chip[data-ses]').length >= 3, 4000, 'los chips de las sesiones');
+      await hasta(() => qa('.side > .cal .chip[data-ses]').length >= 2, 4000, 'los chips de las sesiones');
       const cs = id => qa(`.side > .cal .chip[data-ses="${id}"]`);
-      igual([cs(s1.id).length, cs(s2.id).length, cs(s3.id).length, cs(s4.id).length, cs(s5.id).length], [2, 1, 0, 0, 0], 'los chips de cada sesión');
-      igual(cs(s1.id).map(c => c.closest('.cday').dataset.day), [d1, d2], 'no sale en cada día que dura');
+      igual([cs(s1.id).length, cs(s2.id).length, cs(s3.id).length, cs(s4.id).length, cs(s5.id).length], [1, 1, 0, 0, 0], 'los chips de cada sesión');
+      igual(cs(s1.id).map(c => c.classList.contains('cbar') && c.dataset.dias), [d1 + ',' + d2], 'no es una barra por los días que dura (D-632, al día a propósito)');
       const c1 = cs(s1.id)[0];
       ok(c1.classList.contains('ty-ses') && c1.querySelector('svg.cses') && !c1.querySelector('.edot, .eico, .cmk') && /Rodaje largo/.test(c1.textContent), 'el chip sin claqueta, nombre o con punto de estado');
-      igual([c1.querySelector('.ct') && c1.querySelector('.ct').textContent, !!cs(s1.id)[1].querySelector('.ct')], ['10:30', false], 'la hora, solo el primer día');
+      igual([c1.querySelector('.ct') && c1.querySelector('.ct').textContent, c1.querySelectorAll('.ct').length], ['10:30', 1], 'la hora, una vez, al principio');
       const bg = getComputedStyle(c1).backgroundColor; ok(bg !== getComputedStyle(q('.side > .cal .chip[data-slot]')).backgroundColor && /220, 228, 238|39, 50, 63/.test(bg), 'el chip sin su azul pizarra: ' + bg);
       // no cuenta: el total solo las publicaciones (sin Σ, D-229); no se arrastra
       igual(q('.side > .cal .ctot b').textContent, '2', 'el total cuenta las sesiones');   // sin Σ (D-229)
@@ -16329,7 +16329,7 @@
       // Semana: una sesión de varios días vencida, en sus días y no otra vez hoy
       const v = await M.sesiones._test.crear({ txt: 'Vencida larga', clase: 'foto', fecha: '2026-09-28', fin: { fecha: '2026-09-29' }, clientes: [CLIENTE] });
       await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: false }, vista: 'semana', tsem: 0 }); await espera(80);
-      igual(qa(`.pp-fi[data-tid="${v.id}"]`).map(f => f.closest('.pp-sd').querySelector('.pp-sh b').textContent), ['28', '29'], 'la vencida de varios días sale otra vez hoy');
+      igual(qa(`.pp-fi[data-tid="${v.id}"]`).map(f => f.dataset.dias), ['2026-09-28,2026-09-29'], 'la vencida de varios días sale otra vez hoy (en sus días, su barra: D-632, al día a propósito)');
     } finally { M.personal._p.cerrarCard(true); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -16687,7 +16687,8 @@
     const ch = await hasta(() => q(sel), 3000, sel), d = await hasta(() => q(celda), 3000, celda);
     d.scrollIntoView({ block: 'center' }); await espera(30);
     const r = ch.getBoundingClientRect(), rd = d.getBoundingClientRect(), x = rd.left + rd.width / 2, y = rd.top + rd.height / 2 + (o.dy || 0);
-    puntero('pointerdown', ch, r.left + 4, r.top + 4); puntero('pointermove', D, (r.left + x) / 2, (r.top + y) / 2); puntero('pointermove', D, x, y);
+    const gx = o.coger ? (cc => cc.left + cc.width / 2)(q(o.coger).getBoundingClientRect()) : r.left + 4;   // a bar, grabbed by one of its days (D-635)
+    puntero('pointerdown', ch, gx, r.top + 4); puntero('pointermove', D, (gx + x) / 2, (r.top + y) / 2); puntero('pointermove', D, x, y);
     const marca = d.className, g = q('.cghost');
     caArrastra.ult = { op: W.getComputedStyle(ch).opacity, sombra: g ? W.getComputedStyle(g).boxShadow : '' };   // mid-drag: the original dimmed, the copy lifted
     if (o.esc) tecla('Escape');
@@ -16698,18 +16699,18 @@
   const caRec = id => M._in.idbGet('tareas', id);
   const caCal = async () => { M._in.render(); await espera(60); if (q('.side > .cal.fold')) { q('.side > .cal [data-cal="fold"]').click(); await espera(80); } };
 
-  prueba('CA1', 'Arrastrar una sesión en el calendario del tablero (D-373): su chip en una línea (nombre a la izquierda, hora a la derecha) y con el aro de una publicación al pasar; se arrastra como una publicación, conserva su hora, una de varios días se mueve entera cogida por cualquier día y puede ir al pasado; ⌘Z la devuelve desde el tablero, en un solo orden con lo del tablero; Esc lo cancela y soltar fuera no deja nada', async () => {
+  prueba('CA1', 'Arrastrar una sesión en el calendario del tablero (D-373): su barra en una línea (nombre a la izquierda, hora a la derecha) y con el aro de una publicación al pasar; se arrastra como una publicación, conserva su hora, una de varios días (una barra, D-632) se mueve entera cogida por cualquiera de sus días y puede ir al pasado; ⌘Z la devuelve desde el tablero, en un solo orden con lo del tablero; Esc lo cancela y soltar fuera no deja nada', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20), pub(2, 'Foto', 24)]); await sinTareas();
       await taSes('ss-ca1', { txt: 'Sesión larga de otoño en el estudio', fecha: '2026-11-12', hora: '10:30', fin: { fecha: '2026-11-13', hora: '12:00' }, clientes: [CLIENTE] });
       W.document.dispatchEvent(new W.CustomEvent('mesa-tareas')); await espera(120); await caCal();
-      const ch = await hasta(() => q('.side > .cal .cday[data-day="2026-11-12"] .chip[data-ses="ss-ca1"]'), 3000, 'el chip de la sesión');
+      const ch = await hasta(() => q('.side > .cal .chip.cbar[data-ses="ss-ca1"]'), 3000, 'la barra de la sesión'); igual(ch.dataset.dias, '2026-11-12,2026-11-13', 'no es una barra por sus dos días (D-632, al día a propósito)');
       const cs = W.getComputedStyle(ch), cn = ch.querySelector('.cn').getBoundingClientRect(), ct = ch.querySelector('.ct').getBoundingClientRect();
       ok(Math.abs(cn.top - ct.top) < 4 && ct.left > cn.left, 'el chip de la sesión no va en una línea');
       const aro = deRegla(/\.chip\[data-ses\]:hover/, 'box-shadow', ch.parentNode); ok(aro && /2px/.test(aro), 'sin el aro al pasar: ' + aro);
       // grabbed by its second day, to the 20th: it moves whole, its time kept
-      const marca = await caArrastra('.side > .cal .cday[data-day="2026-11-13"] .chip[data-ses="ss-ca1"]', '.side > .cal .cday[data-day="2026-11-20"]');
+      const marca = await caArrastra('.side > .cal .chip[data-ses="ss-ca1"]', '.side > .cal .cday[data-day="2026-11-20"]', { coger: '.side > .cal .cday[data-day="2026-11-13"]' });
       ok(/\bcover\b/.test(marca), 'el día no se marcó para soltar: ' + marca);
       let r = await caRec('ss-ca1'); igual([r.fecha, r.hora, r.fin], ['2026-11-19', '10:30', { fecha: '2026-11-20', hora: '12:00' }], 'no se movió entera con su hora');
       // to the past
@@ -16763,7 +16764,7 @@
       const sd = W.getComputedStyle(q('#mesa')).getPropertyValue('--shadow-drag').trim(); ok(sd && caArrastra.ult.sombra && caArrastra.ult.sombra !== W.getComputedStyle(q('.pp-fi')).boxShadow, 'la copia que se arrastra sale plana: ' + caArrastra.ult.sombra);
       const dr = taRegla(/\.pp-tareas \.pp-sd\.pp-dropd/, q('.pp-tareas')); ok(dr && rgbDe(dr).join() === rgbDe(W.getComputedStyle(q('#mesa')).getPropertyValue('--acc-soft').trim()).join(), 'el día donde cae no gana al día al pasar: ' + dr);
       igual((await caRec(t.id)).fecha, '2026-11-14', 'Semana: la tarea no se movió');
-      await caArrastra('.pp-sd[data-day="2026-11-13"] .pp-fi[data-tid="ss-ca3"]', '.pp-sd[data-day="2026-11-09"]');
+      await caArrastra('.pp-fi[data-tid="ss-ca3"]', '.pp-sd[data-day="2026-11-09"]', { coger: '.pp-sd[data-day="2026-11-13"]' });   // a bar (D-632), by its second day
       let r = await caRec('ss-ca3'); igual([r.fecha, r.hora, r.fin], ['2026-11-08', '09:00', { fecha: '2026-11-09', hora: '18:00' }], 'Semana: la sesión no se movió entera');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render(); await espera(40);
       await caArrastra(`.pp-md[data-day="2026-11-14"] .pp-mt[data-tid="${t.id}"]`, '.pp-md[data-day="2026-11-27"]');
@@ -17226,7 +17227,7 @@
     } finally { fr.style.width = w0; for (const [z, i] of [['pestana', 'av9p'], ['lado', 'av9a'], ['lado', 'av9b'], ['pestana', 'av9x'], ['lado', 'av9y']]) V.quitar(z, i); await vistaCliente(false); }
   });
 
-  prueba('AV10', 'Pendientes de las revisiones (D-231): b) con el fin el mismo día, el icono de su calendario solo al pasar o con foco y guarda su sitio; c) esquinas rectas donde continúa una sesión de varios días, por sus días reales, en el calendario y en Semana y Mes; d) texto que se lee en --mute y lo desactivado en --faint; e) «Fecha» y «Cliente» vacíos solo al pasar, con su sitio; f) ampliar y reducir con una transición de 0,2 s hecha con transformaciones, sin redibujar, y sin ella con «reducir movimiento»', async () => {
+  prueba('AV10', 'Pendientes de las revisiones (D-231): b) con el fin el mismo día, el icono de su calendario solo al pasar o con foco y guarda su sitio; c) esquinas rectas donde continúa una sesión de varios días, por sus días reales, en el calendario y en Semana y Mes (desde D-632, una barra: redonda en sus extremos, recta donde la corta la semana o lo que se ve); d) texto que se lee en --mute y lo desactivado en --faint; e) «Fecha» y «Cliente» vacíos solo al pasar, con su sitio; f) ampliar y reducir con una transición de 0,2 s hecha con transformaciones, sin redibujar, y sin ella con «reducir movimiento»', async () => {
     await tablero([pub(1)]); await sinTareas();
     relojEn('2026-11-03T10:00:00+01:00');
     const cs = e => W.getComputedStyle(e), tok = n => rgbDe(cs(q('#mesa')).getPropertyValue(n).trim()).join(), col = e => rgbDe(cs(e).color).join();
@@ -17248,13 +17249,13 @@
       const s2 = await M.sesiones._test.crear({ txt: 'Tres días', clase: 'foto', fecha: '2026-11-10', hora: '09:00', fin: { fecha: '2026-11-12' }, clientes: [CLIENTE] });
       const s3 = await M.sesiones._test.crear({ txt: 'Desde octubre', clase: 'foto', fecha: '2026-10-31', fin: { fecha: '2026-11-02' }, clientes: [CLIENTE] });
       const esq = e => [cs(e).borderTopLeftRadius === '0px', cs(e).borderTopRightRadius === '0px'];
-      paginaCerrada(); M._in.render(); await hasta(() => qa(`.side > .cal .chip[data-ses="${s2.id}"]`).length === 3 && qa(`.side > .cal .chip[data-ses="${s3.id}"]`).length === 2, 4000, 'los chips de las sesiones de varios días');
-      igual(qa(`.side > .cal .chip[data-ses="${s2.id}"]`).map(esq), [[false, true], [true, true], [true, false]], 'las esquinas del calendario (primero, medio, último)');
+      paginaCerrada(); M._in.render(); await hasta(() => qa(`.side > .cal .chip[data-ses="${s2.id}"]`).length === 1 && qa(`.side > .cal .chip[data-ses="${s3.id}"]`).length === 2, 4000, 'las barras de las sesiones de varios días');
+      igual(qa(`.side > .cal .chip[data-ses="${s2.id}"]`).map(esq), [[false, false]], 'las esquinas del calendario (una barra dentro de una semana: D-632, al día a propósito)');
       igual(qa(`.side > .cal .chip[data-ses="${s3.id}"]`).map(esq), [[true, true], [true, false]], 'las esquinas de una sesión que empezó antes de lo que se ve');
       await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'semana', tsem: 1 }); await M.personal.render();
-      igual(qa(`.pp-fi[data-tid="${s2.id}"]`).map(esq), [[false, true], [true, true], [true, false]], 'las esquinas en Semana');
+      igual(qa(`.pp-fi[data-tid="${s2.id}"]`).map(esq), [[false, false]], 'las esquinas en Semana (una barra: D-632, al día a propósito)');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render();
-      igual(qa(`.pp-mt[data-tid="${s2.id}"]`).map(esq), [[false, true], [true, true], [true, false]], 'las esquinas en Mes');
+      igual(qa(`.pp-mt[data-tid="${s2.id}"]`).map(esq), [[false, false]], 'las esquinas en Mes (una barra: D-632, al día a propósito)');
       // d) and e) a task without date nor client
       await M.personal.set({ vista: 'lista' }); await M.personal.render();
       const tk = await M.personal.tarea({ txt: 'Sin fecha ni cliente' });
@@ -39743,7 +39744,7 @@
     } finally { relojVuelve(); await sinTareas(); }
   });
 
-  prueba('GF2', 'Una tarea de varios días en la página personal del Mac (D-591): en la Lista, una fila con sus días («11 – 14 nov», «28 nov – 3 dic»), en rojo pasado su último día; en Avisos con «Tareas», en «Hoy y mañana» cada día que dura (su hora solo el primero) y en «Se ha pasado» desde el día siguiente al último; en Semana y Mes, una ficha cada día con las esquinas rectas donde sigue, también al cruzar de semana y de mes', async () => {
+  prueba('GF2', 'Una tarea de varios días en la página personal del Mac (D-591): en la Lista, una fila con sus días («11 – 14 nov», «28 nov – 3 dic»), en rojo pasado su último día; en Avisos con «Tareas», en «Hoy y mañana» cada día que dura (su hora solo el primero) y en «Se ha pasado» desde el día siguiente al último; en Semana y Mes, una barra por sus días (D-632; hasta la 5.05, una ficha cada día), recta donde la cortan la semana o el mes; «hoy» es la columna, no la barra', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-13T10:00:00+01:00');
     try {
       await paginaAbierta();
@@ -39768,27 +39769,26 @@
       relojEn('2026-11-14T10:00:00+01:00'); await M.personal.render(); ok(ppLineas('hoy').includes(a.id), 'su último día, fuera de «Hoy y mañana»');
       relojEn('2026-11-15T10:00:00+01:00'); await M.personal.render(); ok(ppLineas('pasado').includes(a.id) && !ppLineas('hoy').includes(a.id), 'el día siguiente al último, fuera de «Se ha pasado»');
       relojEn('2026-11-13T10:00:00+01:00');
-      // Semana: one card each day, square where it goes on
+      // Semana: one bar over its days (D-632, al día a propósito: hasta la 5.05, una ficha cada día)
       await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); await espera(60);
       const fichas = id => qa(`.pp-fi[data-tid="${id}"]`);
-      igual(fichas(a.id).length, 4, 'una ficha cada día en la Semana');
-      const cl = fichas(a.id).map(e => [e.classList.contains('sigue-i'), e.classList.contains('sigue-d')]);
-      igual(cl, [[false, true], [true, true], [true, true], [true, false]], 'sus esquinas en la Semana');
-      ok(/09:30/.test(fichas(a.id)[0].textContent) && !/09:30/.test(fichas(a.id)[1].textContent), 'su hora, solo el primer día');
-      igual(fichas(a.id).map(f => f.classList.contains('pp-mk-hoy')), [false, false, true, false], '«hoy» solo en la ficha de hoy');
-      const orden = dd => [...q(`.pp-sd[data-day="${dd}"]`).querySelectorAll('.pp-fi')].map(f => f.dataset.tid);
-      ok(orden('2026-11-11').indexOf(a.id) < orden('2026-11-11').indexOf(d2.id), 'la de varios días, primero también su primer día (antes que una de las 08:00): ' + json(orden('2026-11-11')));
-      ok(fichas(c.id).length === 1 && !fichas(c.id)[0].querySelector('i'), 'pasada, en su último día sin la etiqueta de su inicio: ' + (fichas(c.id)[0] && fichas(c.id)[0].textContent));
+      igual(fichas(a.id).map(f => f.dataset.dias), ['2026-11-11,2026-11-12,2026-11-13,2026-11-14'], 'una barra por sus días en la Semana');
+      igual(fichas(a.id).map(e => [e.classList.contains('sigue-i'), e.classList.contains('sigue-d')]), [[false, false]], 'sus esquinas en la Semana (redondas: empieza y acaba en ella)');
+      ok(/09:30/.test(fichas(a.id)[0].textContent) && fichas(a.id)[0].querySelector('.pp-ck'), 'su hora y su casilla, al principio');
+      ok(!fichas(a.id)[0].classList.contains('pp-mk-hoy'), '«hoy» es la columna, no la barra (D-632)');
+      const fd2 = q(`.pp-sd[data-day="2026-11-11"] .pp-fi[data-tid="${d2.id}"]`);
+      ok(fd2 && fichas(a.id)[0].getBoundingClientRect().bottom <= fd2.getBoundingClientRect().top + 1, 'la de varios días, encima también de una de las 08:00 de su primer día');
+      ok(fichas(c.id).length === 1 && fichas(c.id)[0].dataset.dias === '2026-11-09' && fichas(c.id)[0].classList.contains('sigue-i') && !fichas(c.id)[0].querySelector('i'), 'pasada, en su último día, cortada a su izquierda y sin la etiqueta de su inicio: ' + (fichas(c.id)[0] && fichas(c.id)[0].outerHTML.slice(0, 200)));
       // the week of 30 nov: b crosses from the previous week and from November
       await M.personal.set({ tsem: 3 }); await M.personal.render(); await espera(60);
-      const fb = fichas(b.id); ok(fb.length === 3 && fb[0].classList.contains('sigue-i') && !fb[2].classList.contains('sigue-d'), 'al cruzar de semana: ' + fb.map(e => e.className).join(' | '));
+      const fb = fichas(b.id); ok(fb.length === 1 && fb[0].dataset.dias === '2026-11-30,2026-12-01,2026-12-02' && fb[0].classList.contains('sigue-i') && !fb[0].classList.contains('sigue-d'), 'al cruzar de semana: ' + fb.map(e => e.className + ' ' + e.dataset.dias).join(' | '));
       // Mes
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render(); await espera(60);
       const pm = id => qa(`.pp-mt[data-tid="${id}"]`);
-      igual(pm(a.id).length, 4, 'una pastilla cada día en el Mes');
-      igual(pm(a.id).map(f => f.classList.contains('pp-mk-hoy')), [false, false, true, false], '«hoy» solo en la pastilla de hoy');
-      ok(pm(b.id).length >= 3 && pm(b.id).every(e => e.classList.contains('sigue-i') || e.closest('[data-day="2026-11-28"]')), 'al cruzar de mes: ' + pm(b.id).map(e => e.closest('[data-day]').dataset.day).join(','));
-      ok(/11 nov – 14 nov|mié 11 nov|11 nov/.test(pm(a.id)[0].title) || /14/.test(pm(a.id)[0].title), 'su título sin sus días: ' + pm(a.id)[0].title);
+      igual(pm(a.id).map(f => f.dataset.dias), ['2026-11-11,2026-11-12,2026-11-13,2026-11-14'], 'una barra por sus días en el Mes');
+      ok(!pm(a.id)[0].classList.contains('pp-mk-hoy'), '«hoy» es la columna, no la barra, en el Mes');
+      igual(pm(b.id).map(e => [e.dataset.dias, e.classList.contains('sigue-i'), e.classList.contains('sigue-d')]), [['2026-11-28,2026-11-29', false, true], ['2026-11-30', true, true]], 'al cruzar de semana y de mes');
+      ok(/11 nov – 14 nov|mié 11 nov|11 nov/.test(pm(a.id)[0].title) || /14/.test(pm(a.id)[0].title), 'su título sin sus días: ' + pm(a.id)[0].title);
     } finally { await M.personal.set({ vista: 'lista', tsem: 0, tmes: 0 }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -39836,40 +39836,39 @@
     } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('GF4', 'Una tarea de varios días en los calendarios del Mac (D-591): en el del tablero, su chip cada día que dura, con las esquinas rectas donde sigue y su hora solo el primero; marcada «hoy» mientras dura y «se ha pasado» tras su último día; arrastrada desde cualquiera de sus días mueve todo el tramo y ⌘Z la devuelve en un paso', async () => {
+  prueba('GF4', 'Una tarea de varios días en los calendarios del Mac (D-591): en el del tablero, una barra por los días que dura (D-632; hasta la 5.05, su chip cada día), recta donde la corta la semana, con su hora al principio; «hoy» es la columna, no la barra; «se ha pasado» tras su último día; arrastrada desde cualquiera de sus días mueve todo el tramo y ⌘Z la devuelve en un paso', async () => {
     paginaCerrada(); await tablero([pub(1, 'Foto', 10)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
     const chip = (id, d) => q(`.side > .cal ${d ? `.cday[data-day="${d}"] ` : ''}.chip[data-tk="${id}"]`);
     try {
       await hasta(() => M.personal && M.calendario, 8000, 'personal.js y calendario.js');
       const t = await M.personal.tarea({ txt: 'Editar el vídeo GF4', fecha: '2026-11-11', hora: '10:00', cliente: CLIENTE }); await M.personal.editar(t.id, 'fin', '2026-11-14');
       W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
-      await hasta(() => chip(t.id, '2026-11-14'), 3000, 'su chip en su último día');
+      const barra = id => q(`.side > .cal .chip.cbar[data-tk="${id}"]`), caja = el => el.getBoundingClientRect(), dia = d => q(`.side > .cal .cday[data-day="${d}"]`);
+      await hasta(() => barra(t.id), 3000, 'su barra');
       const ds = ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14'];
-      igual(ds.map(d => !!chip(t.id, d)), [true, true, true, true], 'un chip cada día');
-      ok(!chip(t.id, '2026-11-10') && !chip(t.id, '2026-11-15'), 'fuera de sus días');
-      igual(ds.map(d => [chip(t.id, d).classList.contains('sigue-i'), chip(t.id, d).classList.contains('sigue-d')]), [[false, true], [true, true], [true, true], [true, false]], 'sus esquinas');
-      ok(/10:00/.test(chip(t.id, ds[0]).textContent) && !/10:00/.test(chip(t.id, ds[1]).textContent), 'su hora, solo el primer día');
-      igual(ds.map(d => chip(t.id, d).classList.contains('hoy')), [false, true, false, false], '«hoy» solo en el chip de hoy');
+      igual(qa(`.side > .cal .chip[data-tk="${t.id}"]`).map(b => b.dataset.dias), [ds.join(',')], 'una barra por sus días (D-632, al día a propósito)');
+      ok(Math.abs(caja(barra(t.id)).left - caja(dia(ds[0])).left) < 6 && Math.abs(caja(barra(t.id)).right - caja(dia(ds[3])).right) < 6, 'la barra no va de su primer día a su último');
+      igual([barra(t.id).classList.contains('sigue-i'), barra(t.id).classList.contains('sigue-d')], [false, false], 'sus esquinas (redondas: empieza y acaba en la semana)');
+      ok(/10:00/.test(barra(t.id).textContent), 'su hora, al principio');
+      ok(!barra(t.id).classList.contains('hoy'), '«hoy» es la columna, no la barra (D-632)');
       const t2 = await M.personal.tarea({ txt: 'Temprano GF4', fecha: '2026-11-11', hora: '08:00', cliente: CLIENTE }); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
       await hasta(() => chip(t2.id, '2026-11-11'), 3000, 'el chip de la de las 08:00');
-      const enOrden = [...q('.side > .cal .cday[data-day="2026-11-11"]').querySelectorAll('.chip[data-tk]')].map(x => x.dataset.tk);
-      ok(enOrden.indexOf(t.id) < enOrden.indexOf(t2.id), 'la de varios días, primero también su primer día: ' + json(enOrden));
+      ok(caja(barra(t.id)).bottom <= caja(chip(t2.id, '2026-11-11')).top + 1, 'la de varios días, encima también de lo de un día de su primer día');
       await M.personal.eliminar(t2.id); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
       await hasta(() => !chip(t2.id, '2026-11-11'), 3000, 'sin la de las 08:00');
-      // a session of several days that starts in the middle of the stretch: below it, as in Semana (by their first day)
+      // a session of several days that starts in the middle of the stretch: below it, in its own lane (D-633)
       const se = await M.sesiones._test.crear({ txt: 'Sesión GF4', clase: 'foto', fecha: '2026-11-12', cliente: CLIENTE, fin: { fecha: '2026-11-13' } }); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
-      await hasta(() => q(`.side > .cal .cday[data-day="2026-11-12"] .chip[data-ses]`), 3000, 'el chip de la sesión');
-      const del12 = [...q('.side > .cal .cday[data-day="2026-11-12"]').querySelectorAll('.chip[data-tk], .chip[data-ses]')].map(x => x.dataset.tk || 'ses');
-      ok(del12.indexOf(t.id) === 0 && del12.indexOf('ses') === 1, 'la tarea que empezó antes sigue arriba: ' + json(del12));
+      const bs = await hasta(() => q('.side > .cal .chip.cbar[data-ses]'), 3000, 'la barra de la sesión');
+      ok(caja(barra(t.id)).bottom <= caja(bs).top + 1, 'la tarea que empezó antes no sigue arriba');
       await M.personal.eliminar(se.id); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
-      await hasta(() => !q(`.side > .cal .cday[data-day="2026-11-12"] .chip[data-ses]`), 3000, 'sin la sesión'); await espera(400);   // el calendario ya redibujado: si no, corta el arrastre
-      // dragged from a middle day: the whole stretch moves
-      await caArrastra(`.side > .cal .cday[data-day="2026-11-13"] .chip[data-tk="${t.id}"]`, '.side > .cal .cday[data-day="2026-11-20"]');
+      await hasta(() => !q('.side > .cal .chip[data-ses]'), 3000, 'sin la sesión'); await espera(400);   // el calendario ya redibujado: si no, corta el arrastre
+      // dragged by a middle day: the whole stretch moves
+      await caArrastra(`.side > .cal .chip[data-tk="${t.id}"]`, '.side > .cal .cday[data-day="2026-11-20"]', { coger: '.side > .cal .cday[data-day="2026-11-13"]' });
       let r = await caRec(t.id); igual([r.fecha, r.hora, r.fin && r.fin.fecha], ['2026-11-18', '10:00', '2026-11-21'], 'arrastrada desde un día de en medio');
-      await hasta(() => chip(t.id, '2026-11-21') && !chip(t.id, '2026-11-14'), 3000, 'sus chips en sus días nuevos');
+      await hasta(() => barra(t.id) && barra(t.id).dataset.dias === '2026-11-18,2026-11-19,2026-11-20,2026-11-21', 3000, 'su barra en sus días nuevos');
       tecla('z', { meta: true }); await hasta(async () => { const x = await caRec(t.id); return x.fecha === '2026-11-11' && x.fin && x.fin.fecha === '2026-11-14'; }, 3000, '⌘Z no la devuelve entera');
       relojEn('2026-11-15T10:00:00+01:00'); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
-      await hasta(() => chip(t.id, '2026-11-14') && chip(t.id, '2026-11-14').classList.contains('venc'), 3000, 'pasado su último día, sin «se ha pasado»');
+      await hasta(() => barra(t.id) && barra(t.id).dataset.dias === ds.join(',') && barra(t.id).classList.contains('venc'), 3000, 'pasado su último día, sin «se ha pasado»');
     } finally { relojVuelve(); await sinTareas(); }
   });
 
@@ -42350,6 +42349,202 @@
     } finally { await gcFin(); }
   });
   // ---- /mesa-80 · lote 4 ----
+
+  // ---- mesa-80 · lote 5 ----
+  // lo de varios días, una barra con carriles (D-632 a D-635): las barras son de la rejilla (no de un día) y llevan sus días en data-dias
+  const heCaja = el => el.getBoundingClientRect();
+  const heDias = sel => qa(sel).map(b => b.dataset.dias);
+  const heCarril = el => el.style.getPropertyValue('--pr') || el.style.getPropertyValue('--cr');
+  // cada barra dentro del hueco de carriles de cada uno de sus días (lo que se dibuja debajo empieza tras él)
+  const heEnSuHueco = (bar, cel, car) => bar.dataset.dias.split(',').every(d => { const h = cel(d) && cel(d).querySelector(car); if (!h) return false; const b = heCaja(bar), r = heCaja(h); return b.top >= r.top - 1.5 && b.bottom <= r.bottom + 1.5; });
+  const heClic = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); el.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); el.click(); };
+  const heTarea = async (txt, fecha, fin, o = {}) => { const t = await M.personal.tarea({ txt, fecha, ...(o.hora ? { hora: o.hora } : {}), ...(o.cliente === undefined ? { cliente: CLIENTE } : o.cliente ? { cliente: o.cliente } : {}) }); if (fin) await M.personal.editar(t.id, 'fin', fin); return t; };
+
+  prueba('HE1', 'Lo de varios días, una barra (D-632, D-633): la regla del núcleo. Cada fila, una pieza de cada cosa de su primer día a la vista a su último, cortada (ci, cd) donde sigue y solo en los días que valen; los carriles por el primer día, después la más larga, después el id; dos que se cruzan nunca en el mismo y una que acaba deja el suyo; en otra fila la misma pareja guarda su orden; alto(d), el sitio de los carriles que pasan por ese día', async () => {
+    const X = M._in; ok(typeof X.barras === 'function' && typeof X.carriles === 'function', 'sin M._in.barras o M._in.carriles');
+    const sem = d0 => Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, d0 + i)).toISOString().slice(0, 10));
+    const it = [{ id: 'a', f: '2026-12-09', u: '2026-12-12' }, { id: 'z', f: '2026-12-08', u: '2026-12-10' }, { id: 'o', f: '2026-12-08', u: '2026-12-10' }, { id: 'b', f: '2026-12-10', u: '2026-12-11' }, { id: 'c', f: '2026-12-13', u: '2026-12-15' }, { id: 'l', f: '2026-12-07', u: '2026-12-16' }];
+    const B = X.barras([sem(7), sem(14)], it), de = (r, id) => B[r].l.find(p => p.id === id);
+    igual(['l', 'o', 'z', 'a', 'b', 'c'].map(id => de(0, id).carril), [0, 1, 2, 3, 4, 1], 'los carriles de la primera semana (por el primer día, la más larga, el id; c reusa el de o)');
+    igual(B[0].n, 5, 'cuántos carriles tiene la primera semana');
+    igual([de(0, 'a').a, de(0, 'a').b, de(0, 'a').ci, de(0, 'a').cd, de(0, 'a').dias.join()], [2, 5, false, false, '2026-12-09,2026-12-10,2026-12-11,2026-12-12'], 'la pieza de una que empieza y acaba en la semana');
+    igual([de(0, 'c').dias.join(), de(0, 'c').cd, de(1, 'c').dias.join(), de(1, 'c').ci, de(1, 'c').cd], ['2026-12-13', true, '2026-12-14,2026-12-15', true, false], 'la que cruza de semana: cortada donde sigue');
+    igual([de(1, 'l').carril, de(1, 'c').carril], [0, 1], 'en la otra semana la misma pareja no guarda su orden');
+    igual(['2026-12-07', '2026-12-10', '2026-12-12', '2026-12-13'].map(B[0].alto), [1, 5, 4, 2], 'alto(d): el sitio de los carriles que pasan por cada día');
+    igual(B[1].alto('2026-12-20'), 0, 'un día sin barras guarda sitio');
+    const V = X.barras([sem(7)], it, d => d >= '2026-12-09');
+    igual([V[0].l.find(p => p.id === 'o').dias.join(), V[0].l.find(p => p.id === 'o').ci, V[0].l.find(p => p.id === 'l').a], ['2026-12-09,2026-12-10', true, 2], 'solo en los días que valen, cortada donde empieza antes');
+  });
+
+  prueba('HE2', 'Semana (D-632, D-633): lo de varios días, una barra de su primer día a su último en su carril, sin tapar nada; cada día guarda el sitio de los carriles que pasan por él (un día sin barras, ninguno) y lo de un día va debajo; la casilla al principio marca la tarea entera; una sesión, con su hora al principio; «hoy» es la columna, no la barra', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      await hasta(() => M.personal && M.sesiones && M.sesiones._test, 8000, 'personal.js y sesiones.js');
+      const b = await heTarea('Ordenar HE2', '2026-11-09', '2026-11-11', { cliente: '' }), a = await heTarea('Editar HE2', '2026-11-10', '2026-11-13');
+      const s = await M.sesiones._test.crear({ txt: 'Rodaje HE2', clase: 'foto', fecha: '2026-11-11', hora: '10:00', fin: { fecha: '2026-11-12' }, clientes: [CLIENTE] });
+      const u = await heTarea('Llamar HE2', '2026-11-12'), w = await heTarea('Domingo HE2', '2026-11-15');
+      await taAbrir({ vista: 'semana', tsem: 0 });
+      const bar = id => q(`.pp-sem > .pp-fi.pp-fb[data-tid="${id}"]`), cel = d => q(`.pp-sd[data-day="${d}"]`);
+      await hasta(() => bar(a.id), 3000, 'la barra');
+      igual([b, a, s].map(x => heDias(`.pp-fi[data-tid="${x.id}"]`)), [['2026-11-09,2026-11-10,2026-11-11'], ['2026-11-10,2026-11-11,2026-11-12,2026-11-13'], ['2026-11-11,2026-11-12']], 'una barra por cada una, con sus días');
+      igual([b, a, s].map(x => heCarril(bar(x.id))), ['0', '1', '2'], 'sus carriles');
+      ok(Math.abs(heCaja(bar(a.id)).left - (heCaja(cel('2026-11-10')).left + 6)) < 3 && Math.abs(heCaja(bar(a.id)).right - (heCaja(cel('2026-11-13')).right - 6)) < 3, 'la barra no va de su primer día a su último');
+      ok([b, a, s].every(x => heEnSuHueco(bar(x.id), cel, '.pp-car')), 'una barra fuera del hueco de sus días (se monta sobre lo de debajo)');
+      igual(['2026-11-09', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'].map(d => { const c = cel(d).querySelector('.pp-car'); return c ? c.style.getPropertyValue('--pn') : '0'; }), ['1', '3', '2', '0', '0'], 'el sitio que guarda cada día');
+      const fu = cel('2026-11-12').querySelector(`.pp-fi[data-tid="${u.id}"]`), fw = cel('2026-11-15').querySelector(`.pp-fi[data-tid="${w.id}"]`);
+      ok(fu && heCaja(fu).top >= heCaja(bar(s.id)).bottom, 'lo de un día no va debajo de las barras');
+      ok(fw && heCaja(fw).top - heCaja(cel('2026-11-15').querySelector('.pp-sh')).bottom < 10, 'un día sin barras guarda sitio arriba');
+      const hs = bar(s.id).querySelector('.pp-tt em'); ok(bar(a.id).querySelector('.pp-ck') && hs && hs.textContent === '10:00', 'la casilla o la hora, no al principio');
+      ok(cel('2026-11-12').classList.contains('hoy') && !bar(a.id).classList.contains('pp-mk-hoy'), '«hoy»: la columna, no la barra');
+      bar(a.id).querySelector('.pp-ck').click();
+      await hasta(async () => (await caRec(a.id)).hecha && bar(a.id) && bar(a.id).classList.contains('hecha'), 3000, 'la casilla no marcó la tarea entera');
+      igual(heDias(`.pp-fi[data-tid="${a.id}"]`), ['2026-11-10,2026-11-11,2026-11-12,2026-11-13'], 'hecha, no sigue siendo una barra');
+      await M.personal.deshacer(); await hasta(async () => !(await caRec(a.id)).hecha, 3000, '⌘Z no la desmarcó');
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('HE3', 'Semana a 720 px o menos (D-634): cada fila de cuatro días es una semana para las barras: la que cruza de fila se corta en cuadrado y sigue en la otra, en su carril de esa fila; al ensanchar vuelve a ser una, sin recargar', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    const fr = $('mesa'), w0 = fr.style.width;
+    try {
+      await hasta(() => M.personal, 8000, 'personal.js');
+      const b = await heTarea('Ordenar HE3', '2026-11-09', '2026-11-11'), a = await heTarea('Editar HE3', '2026-11-10', '2026-11-13');
+      await taAbrir({ vista: 'semana', tsem: 0 });
+      await hasta(() => heDias(`.pp-fi[data-tid="${a.id}"]`).length === 1, 3000, 'una barra a lo ancho');
+      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha');
+      await hasta(() => heDias(`.pp-fi[data-tid="${a.id}"]`).length === 2, 3000, 'al estrechar, sin cortarse en dos filas (sin recargar)');
+      const pz = qa(`.pp-fi[data-tid="${a.id}"]`);
+      igual(pz.map(p => [p.dataset.dias, p.style.gridRow.split(' ')[0], p.classList.contains('sigue-i'), p.classList.contains('sigue-d'), heCarril(p)]), [['2026-11-10,2026-11-11,2026-11-12', '1', false, true, '1'], ['2026-11-13', '2', true, false, '0']], 'sus dos piezas: fila, cortes y carril');
+      ok(heCaja(pz[1]).left <= heCaja(q('.pp-sd[data-day="2026-11-13"]')).left + 1 && heCaja(pz[1]).top > heCaja(pz[0]).bottom, 'la segunda pieza no va al principio de la otra fila');
+      ok(heEnSuHueco(pz[0], d => q(`.pp-sd[data-day="${d}"]`), '.pp-car') && heEnSuHueco(pz[1], d => q(`.pp-sd[data-day="${d}"]`), '.pp-car'), 'una pieza fuera del hueco de sus días');
+      ok(q(`.pp-fi[data-tid="${b.id}"]`) && heCarril(q(`.pp-fi[data-tid="${b.id}"]`)) === '0', 'la que empieza antes, no en el primer carril');
+      fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha');
+      await hasta(() => heDias(`.pp-fi[data-tid="${a.id}"]`).length === 1, 3000, 'al ensanchar no vuelve a ser una');
+    } finally { fr.style.width = w0; paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('HE4', 'Mes (D-634): sin casilla, dos carriles como mucho; la barra que no cabe y lo que pasa de dos cosas en un día van en «N más» de cada uno de sus días; un día guarda solo el sitio de las barras que pasan por él; la ventana del día lista todo, también las barras que pasan por él', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      await hasta(() => M.personal && M.diaVentana, 8000, 'personal.js y la ventana del día');
+      const x1 = await heTarea('Uno HE4', '2026-11-09', '2026-11-12'), x2 = await heTarea('Dos HE4', '2026-11-10', '2026-11-13'), x3 = await heTarea('Tres HE4', '2026-11-11', '2026-11-12');
+      const y = await heTarea('Suelta HE4', '2026-11-11'), z = await heTarea('Lunes HE4', '2026-11-09');
+      await taAbrir({ vista: 'mes', tmes: 0 });
+      const dia = d => q(`.pp-md[data-day="${d}"]`), mas = d => (dia(d).querySelector('.pp-mm') || { textContent: '' }).textContent.trim();
+      await hasta(() => q(`.pp-mgrid > .pp-mt.pp-mb[data-tid="${x1.id}"]`), 3000, 'las barras del Mes');
+      igual([x1, x2, x3].map(x => heDias(`.pp-mt[data-tid="${x.id}"]`)), [['2026-11-09,2026-11-10,2026-11-11,2026-11-12'], ['2026-11-10,2026-11-11,2026-11-12,2026-11-13'], []], 'dos carriles: la tercera no se dibuja');
+      ok(!q(`.pp-mt.pp-mb .pp-ck`), 'el Mes con casilla');
+      igual(['2026-11-09', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14'].map(mas), ['', '2 más', '1 más', '', ''], '«N más» de cada día');
+      ok(dia('2026-11-09').querySelector(`.pp-mt[data-tid="${z.id}"]`), 'un día con una barra no enseña lo suyo en el sitio que le queda');
+      ok(heEnSuHueco(q(`.pp-mt[data-tid="${x2.id}"]`), dia, '.pp-mcar'), 'una barra fuera del hueco de sus días');
+      heClic(dia('2026-11-11')); await hasta(() => dvVentana(), 2000, 'la ventana del día');
+      const f = dvFilas().join(' | '); ok(['Uno HE4', 'Dos HE4', 'Tres HE4', 'Suelta HE4'].every(t => f.includes(t)) && /4 cosas/.test(q('.dv .dv-cab span').textContent), 'la ventana no lo lista todo: ' + f);
+      dvTecla('Escape'); await espera(250);
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('HE5', 'El calendario del tablero (D-632, D-633): una barra por lo que se ve de cada una, cortada en cuadrado donde la corta la semana o lo que se ve (una que empezó antes de lo que se ve, cortada al principio); apagada si cae entera en otro mes del tablero; cada día guarda el sitio de las barras que pasan por él y lo de un día va debajo; la ventana del día la lista en cada uno de sus días; un clic la abre; «Vista cliente», un chip cada día, como antes', async () => {
+    await limpiar(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      const r = await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, months: 2, slots: [pub(1), pub(2, 'Foto', 5, DIC)], force: true }); ok(r && r.key, 'no se abrió el tablero de dos meses');
+      await hasta(() => M.personal && M.sesiones && M.sesiones._test && M.calendario && M.diaVentana, 8000, 'los módulos'); await caCal();
+      const t1 = await heTarea('Cruza HE5', '2026-11-27', '2026-12-02'), t2 = await heTarea('Diciembre HE5', '2026-12-02', '2026-12-04');
+      const s = await M.sesiones._test.crear({ txt: 'Sesión HE5', clase: 'foto', fecha: '2026-10-30', fin: { fecha: '2026-11-03' }, clientes: [CLIENTE] });
+      W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      const dia = d => q(`.side > .cal .cday[data-day="${d}"]`), pz = sel => qa(`.side > .cal .cgrid > .chip.cbar${sel}`);
+      await hasta(() => pz(`[data-tk="${t2.id}"]`).length && pz(`[data-ses="${s.id}"]`).length, 4000, 'las barras del calendario');
+      const de = sel => pz(sel).map(p => [p.dataset.dias, p.classList.contains('sigue-i'), p.classList.contains('sigue-d'), p.classList.contains('cb-otro')]);
+      igual(de(`[data-tk="${t1.id}"]`), [['2026-11-27,2026-11-28,2026-11-29', false, true, false], ['2026-11-30,2026-12-01,2026-12-02', true, false, false]], 'la que cruza de semana y de mes');
+      igual(de(`[data-tk="${t2.id}"]`), [['2026-12-02,2026-12-03,2026-12-04', false, false, true]], 'la que cae entera en diciembre (apagada en noviembre)');
+      igual(de(`[data-ses="${s.id}"]`), [['2026-11-01', true, true, false], ['2026-11-02,2026-11-03', true, false, false]], 'la que empezó antes de lo que se ve');
+      igual(pz(`[data-tk="${t2.id}"]`).map(heCarril), ['1'], 'la de diciembre, bajo la que ya estaba');
+      ok(W.getComputedStyle(pz(`[data-tk="${t2.id}"]`)[0]).backgroundColor !== W.getComputedStyle(pz(`[data-tk="${t1.id}"]`)[1]).backgroundColor, 'la de otro mes no va apagada');
+      ok(pz('').every(p => heEnSuHueco(p, dia, '.ccar')), 'una barra fuera del hueco de sus días');
+      ok(!dia('2026-11-10').querySelector('.ccar') && dia('2026-12-02').querySelector('.ccar').style.getPropertyValue('--cn') === '2', 'el sitio que guarda cada día');
+      const p3 = dia('2026-11-03').querySelector('.chip[data-slot]'); ok(p3 && heCaja(p3).top >= heCaja(pz(`[data-ses="${s.id}"]`)[1]).bottom, 'la publicación no va debajo de la barra');
+      ok(!qa('.side > .cal .cday .chip[data-tk], .side > .cal .cday .chip[data-ses]').length, 'lo de varios días sigue también como chip de un día');
+      heClic(dia('2026-11-28')); await hasta(() => dvVentana(), 2000, 'la ventana del día');
+      ok(dvFilas().some(f => /Cruza HE5/.test(f)), 'la ventana de un día de en medio no la lista: ' + dvFilas().join(' | '));
+      dvTecla('Escape'); await espera(250);
+      pz(`[data-tk="${t1.id}"]`)[1].click(); await hasta(() => q('.pp-ov .pp-card'), 3000, 'un clic en la barra no abre la tarea');
+      M.personal._p.cerrarCard(true); await espera(120);
+      q('.clientToggle').click(); await espera(200);
+      ok(!q('.side > .cal .cbar') && qa(`.side > .cal .cday .chip[data-ses="${s.id}"]`).length >= 2, 'en «Vista cliente» no sale un chip cada día');
+      q('.clientToggle').click(); await espera(150);
+    } finally { if (M._in.root().classList.contains('client')) q('.clientToggle').click(); M.personal._p.cerrarCard(true); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('HE6', 'Los calendarios de «Solo contenido» y de un esporádico (D-632): sus sesiones y tareas de varios días, una barra cortada por la semana; la «Vista cliente» del esporádico, un chip cada día, como antes', async () => {
+    await tableroContenido(); relojEn('2026-11-10T10:00:00+01:00');
+    try {
+      q('.side > .cal .cmes').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true })); await espera(80);
+      await hasta(() => M.personal && M.sesiones && M.sesiones._test, 8000, 'personal.js y sesiones.js');
+      const ss = await M.sesiones._test.crear({ txt: 'Catálogo HE6', clase: 'foto', fecha: '2026-11-16', fin: { fecha: '2026-11-18' }, clientes: [CLIENTE] });
+      const tk = await heTarea('Entrega HE6', '2026-11-22', '2026-11-24');
+      W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      await hasta(() => q(`.side > .cal .cbar[data-tk="${tk.id}"]`), 4000, 'las barras de «Solo contenido»');
+      igual([heDias(`.side > .cal .chip[data-ses="${ss.id}"]`), heDias(`.side > .cal .chip[data-tk="${tk.id}"]`)], [['2026-11-16,2026-11-17,2026-11-18'], ['2026-11-22', '2026-11-23,2026-11-24']], '«Solo contenido»: sus barras');
+      ok(qa('.side > .cal .cbar').every(p => heEnSuHueco(p, d => q(`.side > .cal .cday[data-day="${d}"]`), '.ccar')), '«Solo contenido»: una barra fuera de su hueco');
+      // un esporádico
+      const P = M.personal._p, now = new Date(M._in.ahora()).toISOString(), e = { id: 'eshe6', tipo: 'esporadico', txt: 'Villa HE6', creada: now, at: now };
+      await paginaAbierta(); await P.hacer([{ id: e.id, despues: e }]);
+      const bo = await M.sesiones._test.crear({ txt: 'Boda HE6', clase: 'foto', fecha: '2026-11-18', hora: '12:00', fin: { fecha: '2026-11-19' }, clientes: [e.id] });
+      await epAbre(e.id);
+      const sel = `.pp-ep .cal .chip[data-ses="${bo.id}"]`;
+      await hasta(() => q(sel), 4000, 'la sesión en su calendario');
+      igual(qa(sel).map(p => p.classList.contains('cbar') && p.dataset.dias), ['2026-11-18,2026-11-19'], 'el esporádico: su barra');
+      ok(/12:00/.test(q(sel).textContent), 'su hora, al principio');
+      const vc = q('[data-pp="ep-vc"]'); ok(vc, 'sin su «Vista cliente»'); vc.click();
+      await hasta(() => qa(`.pp-ep .cal .cday .chip[data-ses="${bo.id}"]`).length === 2, 3000, 'su «Vista cliente», un chip cada día');
+      ok(!q('.pp-ep .cal .cbar'), 'su «Vista cliente» con barras');
+      const vc2 = q('[data-pp="ep-vc"]'); if (vc2 && vc2.checked) vc2.click();
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('HE7', 'Arrastrar una barra (D-635): cogida por cualquiera de sus días, el día bajo el puntero la lleva entera; mientras se arrastra se apagan todas sus piezas; ⌘Z la devuelve en un paso; Esc lo cancela sin dejar nada a medias. En Mes y en el calendario del tablero', async () => {
+    await tablero([pub(1, 'Foto', 20)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      await hasta(() => M.personal && M.calendario, 8000, 'personal.js y calendario.js');
+      const a = await heTarea('Mover HE7', '2026-11-13', '2026-11-17');
+      // Mes: cogida por su tercer día (el 15), al 25: del 23 al 27
+      await taAbrir({ vista: 'mes', tmes: 0 });
+      await caArrastra(`.pp-mgrid > .pp-mt[data-tid="${a.id}"]`, '.pp-md[data-day="2026-11-25"]', { coger: '.pp-md[data-day="2026-11-15"]' });
+      let r = await caRec(a.id); igual([r.fecha, r.fin && r.fin.fecha], ['2026-11-23', '2026-11-27'], 'Mes: no se movió entera por el día cogido');
+      ppTecla('z', { metaKey: true }); await hasta(async () => (await caRec(a.id)).fecha === '2026-11-13', 3000, 'Mes: ⌘Z no la devolvió');
+      paginaCerrada(); M._in.render(); await caCal(); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      // el tablero: sus dos piezas (13–15 y 16–17) se apagan las dos mientras se arrastra; Esc lo cancela
+      const pz = () => qa(`.side > .cal .cgrid > .chip.cbar[data-tk="${a.id}"]`);
+      await hasta(() => pz().length === 2, 4000, 'sus dos piezas');
+      const p2 = pz()[1], rp = heCaja(p2), d = q('.side > .cal .cday[data-day="2026-11-24"]'), rd = heCaja(d);
+      puntero('pointerdown', p2, rp.left + 4, rp.top + 4); puntero('pointermove', D, (rp.left + rd.left) / 2, (rp.top + rd.top) / 2); puntero('pointermove', D, rd.left + rd.width / 2, rd.top + rd.height / 2);
+      ok(pz().every(p => p.classList.contains('cmoving')), 'no se apagan todas sus piezas');
+      tecla('Escape'); puntero('pointerup', D, rd.left + rd.width / 2, rd.top + rd.height / 2); await espera(200);
+      ok(!q('.cghost') && !q('.side > .cal .cmoving') && !q('#mesa.calmv'), 'Esc dejó el arrastre a medias');
+      igual((await caRec(a.id)).fecha, '2026-11-13', 'Esc no lo canceló');
+      // cogida por el 16 (su segunda pieza), al 24: del 21 al 25
+      await caArrastra(`.side > .cal .chip[data-tk="${a.id}"][data-dias*="2026-11-16"]`, '.side > .cal .cday[data-day="2026-11-24"]', { coger: '.side > .cal .cday[data-day="2026-11-16"]' });
+      r = await caRec(a.id); igual([r.fecha, r.fin && r.fin.fecha], ['2026-11-21', '2026-11-25'], 'el tablero: no se movió entera por el día cogido');
+      tecla('z', { meta: true }); await hasta(async () => (await caRec(a.id)).fecha === '2026-11-13', 3000, 'el tablero: ⌘Z no la devolvió');
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+
+  prueba('HE8', 'Una ventana que mira (D-542, D-559) con barras: arrastrar una no empieza (sin fantasma, nada cambia, el aviso de siempre); con el modo apagado sí', async () => {
+    await tablero([pub(1, 'Foto', 20)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      await hasta(() => M.personal && M.calendario, 8000, 'personal.js y calendario.js');
+      const a = await heTarea('Mirar HE8', '2026-11-13', '2026-11-14'); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas')); await caCal();
+      const bar = () => q(`.side > .cal .chip.cbar[data-tk="${a.id}"]`);
+      await hasta(() => bar(), 4000, 'la barra');
+      vaOn(); vaSinAviso();
+      vaArrastre(bar(), q('.side > .cal .cday[data-day="2026-11-24"]')); await espera(200);
+      ok(vaAviso(), 'sin aviso'); ok(vaQuieto(), 'un arrastre a medias');
+      igual((await caRec(a.id)).fecha, '2026-11-13', 'mirando, la barra se movió');
+      vaOff(); await espera(100); await hasta(() => bar(), 3000, 'la barra otra vez');
+      vaArrastre(bar(), q('.side > .cal .cday[data-day="2026-11-24"]')); await espera(250);
+      ok((await caRec(a.id)).fecha !== '2026-11-13', 'apagado, no se movió');
+    } finally { vaOff(); relojVuelve(); await sinTareas(); }
+  });
+  // ---- /mesa-80 · lote 5 ----
 
 
   window.pasarBateria = pasar;

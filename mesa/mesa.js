@@ -13189,6 +13189,31 @@ ${TK_FUENTES}
   M._in.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista };   // varias ventanas (lot 2, D-547 to D-550): what the window that only looks calls (lot 4, D-559)
   { const f = M.boot; M.boot = async (...a) => { if (!MOVIL && locking && !vvOcupada()) await new Promise(r => VV.fin.push(r)); VV.boot++; try { return await f(...a); } finally { VV.boot--; } }; }   // losing the turn waits for a boot in flight (lot 4, review 1)
   M._in.arrancar = arrancar; M._in.avisoTurno = avisoTurno;   // varias ventanas, lot 4 (D-558, D-559): what arranque.js opens with; the notice of the modules
+  // ---- mesa-80 · lote 5 ----
+  // Something of several days, one bar (D-632, D-633): the rule of every calendar of the Mac (Semana and Mes of Tareas, the board's,
+  // «Solo contenido» and a sporadic client's). `filas`: each row of the grid as its days, in order (a week; at 720 px in Semana, each
+  // row of four); `items`: {id, f, u, …} with its first and last day; `vale(d)`: a day the bar can be drawn on (the board's days, the
+  // month's). A row gets a piece of each one from its first day in sight to its last, cut square (ci, cd) where it goes on beyond it.
+  // Its lanes: first the one that starts earlier, then the longer, then by id; two that cross never share one and one that ends leaves
+  // its own free (carriles). The same in every view, so two that cross keep their order when the week or the view changes
+  M._in.carriles = l => {
+    const o = l.slice().sort((x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : 0) || (x.u > y.u ? -1 : x.u < y.u ? 1 : 0) || String(x.id).localeCompare(String(y.id)));
+    const fin = [];   // the last column each lane is busy up to
+    for (const x of o) { let i = fin.findIndex(c => c < x.a); if (i < 0) { i = fin.length; fin.push(x.b); } else fin[i] = x.b; x.carril = i; }
+    return fin.length;
+  };
+  M._in.barras = (filas, items, vale = () => true) => filas.map(dias => {
+    const l = [];
+    for (const x of items) {
+      let a = -1, b = -1;
+      dias.forEach((d, i) => { if (d >= x.f && d <= x.u && vale(d)) { if (a < 0) a = i; b = i; } });
+      if (a >= 0) l.push({ ...x, a, b, ci: dias[a] > x.f, cd: dias[b] < x.u, dias: dias.slice(a, b + 1) });
+    }
+    // alto(d): the lanes a day of the row keeps room for, up to the highest of a bar over it (a day without bars keeps none: what is
+    // only its own goes up to its number)
+    return { l, n: M._in.carriles(l), alto: d => l.reduce((h, p) => p.dias.includes(d) ? Math.max(h, p.carril + 1) : h, 0) };
+  });
+  // ---- /mesa-80 · lote 5 ----
   Object.assign(M._in, { bajaAqui, nubeMira, nubeCerrar, nubeQuien, nubeCapa, vvGuardarVista });   // varias ventanas, lot 5 (D-565 to D-567): for nube.js
   M._test.vv = { perder: () => lockHere(), usar: () => usarAqui(), estado: () => ({ mira, locked, quien: VV.quien, nube: VV.nube, pausa: !!NUBE.pausa, baja: bajaAqui(), oye: !!VV.oir, debe: VV.debe, usando: VV.usando, txv: TXV }), trasRecargar: () => vvTrasRecargar(), nubeAbrir: () => nubeAbrir(), nubeFuera: () => { NUBE.pausa = false; NUBE.pausaHtml = ''; VV.nube = ''; nubeCapa(null); }, quien: q => vvQuien(q), alDia: () => vvAlDia(), vista: () => vvVista() };   // the battery's hooks (VE)
   M._test.piezas = { oir: pzOir, pintar: pzPintar, aLaVista: pzALaVista, llega: pzLlega, canal: () => ({ ...PZ_CANAL }), debe: () => pzLista(pzDebe), enMemoria: k => MEM.tab.has(k), tope: PZ_TOPE, calma: PZ_CALMA, max: PZ_MAX };   // the battery's hook: the only caller of pintar and aLaVista while they are off

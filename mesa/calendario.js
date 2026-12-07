@@ -134,17 +134,31 @@
   // a day's order: by time; things of several days first (before deliveries and hitos too), by their first day and then their id, as
   // Semana and Mes (personal.js), so that each keeps its row
   const enOrden = (u, v) => u.t - v.t || (u.t === -9 ? (u.f < v.f ? -1 : u.f > v.f ? 1 : String(u.i).localeCompare(String(v.i))) : 0);
-  function tkHTML(X, x, today, d) {
-    const m = x.fin < today ? ' venc' : (d ? d === today : x.fecha <= today) ? ' hoy' : '', t = (!d || x.fecha === d) ? x.hora : '';   // «hoy» only on today's chip
-    const sg = d && x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';
+  // b: a piece of its bar (D-632): over its days in its lane, square where it goes on beyond them; its circle and its time only on the
+  // piece of its first day; «hoy» is the day's, not the bar's; gone past, as an overdue chip
+  const barAt = (b, m) => b ? ` cbar${b.ci ? ' sigue-i' : ''}${b.cd ? ' sigue-d' : ''}${b.dias.every(d => d.slice(0, 7) !== m) ? ' cb-otro' : ''}" data-dias="${b.dias.join(',')}" style="grid-row:${b.r + 2};grid-column:${b.a + 1} / span ${b.b - b.a + 1};--cr:${b.carril}` : '';
+  function tkHTML(X, x, today, d, b) {
+    const m = x.fin < today ? ' venc' : b ? '' : (d ? d === today : x.fecha <= today) ? ' hoy' : '', t = b ? (b.ci ? '' : x.hora) : (!d || x.fecha === d) ? x.hora : '';   // «hoy» only on today's chip
+    const sg = !b && d && x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';
     const P = M.personal && M.personal._p, cu = x.fin > x.fecha && P && P.tramo ? ' · ' + P.tramo({ fecha: x.fecha, hora: x.hora, fin: { fecha: x.fin } }) : x.hora ? ' · ' + x.hora : '';
-    return `<button type="button" class="chip ty-tk${m}${sg}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${cu}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${CIRC}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
+    return `<button type="button" class="chip ty-tk${m}${sg}${barAt(b, b && b.mes)}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${cu}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${b && b.ci ? '' : CIRC}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
   }
-  function sesHTML(X, x, d) {
-    const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = x.fecha === d ? x.hora : '';
-    const sg = x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';   // square where it goes on, by its real days (D-231)
+  function sesHTML(X, x, d, b) {
+    const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = b ? (b.ci ? '' : x.hora) : x.fecha === d ? x.hora : '';
+    const sg = !b && x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';   // square where it goes on, by its real days (D-231)
     const reu = x.t && x.t.sesion && x.t.sesion.clase === 'reunion';   // a meeting (D-291): its own word and drawing
-    return `<button type="button" class="chip ty-ses${sg}" data-ses="${esc(x.id)}" title="${esc(`${X.sesQueCli ? X.sesQueCli(x.t) : `${reu ? 'Reunión' : 'Sesión'} · ${x.txt}`} · ${cu}`)}"><span class="cl">${reu ? REU : CLAQ}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
+    return `<button type="button" class="chip ty-ses${sg}${barAt(b, b && b.mes)}" data-ses="${esc(x.id)}" title="${esc(`${X.sesQueCli ? X.sesQueCli(x.t) : `${reu ? 'Reunión' : 'Sesión'} · ${x.txt}`} · ${cu}`)}"><span class="cl">${reu ? REU : CLAQ}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
+  }
+  // the bars of a grid of weeks in Kevin's view (D-632, D-633): `largas` {x, s (a session) | k (a task)}, cut to the days `vale`
+  // allows (the board's); what each row's days hold (their lanes' room) and the bars, after the days. Each one kept for the day's
+  // window, which lists it on each of its days as a day's chip (BARX)
+  const BARX = new Map();
+  function barrasDe(X, start, rows, largas, vale, today, m) {
+    const filas = Array.from({ length: rows }, (_, r) => Array.from({ length: 7 }, (_, c) => addDays(start, r * 7 + c)));
+    const B = X.barras(filas, largas.map(o => ({ id: (o.x || o.k).id, f: (o.x || o.k).fecha, u: (o.x || o.k).fin, o })), vale);
+    BARX.clear(); largas.forEach(o => BARX.set(o.x ? 's:' + o.x.id : 't:' + o.k.id, o));
+    return { car: (r, d) => { const h = B[r].alto(d); return h ? `<div class="ccar" style="--cn:${h}" aria-hidden="true"></div>` : ''; },
+      html: B.map((f, r) => f.l.map(p => { const b = { ...p, r, mes: m }; return p.o.x ? sesHTML(X, p.o.x, null, b) : tkHTML(X, p.o.k, today, null, b); }).join('')).join('') };
   }
 
   // a campaign's hito (D-392): in the sessions' blue with a flag, each day it lasts; a click opens its campaign; never dragged
@@ -278,12 +292,15 @@
     X.pastList(false).forEach(p => { const d = X.localDay(p.date); if (d && !S.slots.some(s => s.id === p.id)) (by[d] = by[d] || []).push({ p, t: when(X, p.date) }); });
     Object.values(by).forEach(a => a.sort((u, v) => u.t - v.t));
     // the sessions of this board's client, a chip each day they last on the board's days; in the vista cliente, those it sees
-    const sd = {};
+    // in my view something of several days is one bar over its days (D-632): it goes to `largas`, not to its days; the vista cliente
+    // keeps a chip each day (D-634)
+    const sd = {}, largas = [];
     if (SES && S.client) for (const x of SES) {
       if (!x.clientes.includes(S.client) || (client && !x.visible)) continue;
+      if (!client && x.fin > x.fecha) { if (x.fin >= sp.lo && x.fecha <= sp.hi) largas.push({ x }); continue; }
       for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });
     }
-    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client) for (let d = x.fecha < sp.lo ? sp.lo : x.fecha, i = 0; d <= x.fin && d <= sp.hi && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });   // its tasks (D-586), each day of one of several (D-590)
+    if (S.client && !client) for (const x of TAR) if (x.cliente === S.client) { if (x.fin > x.fecha) { if (x.fin >= sp.lo && x.fecha <= sp.hi) largas.push({ k: x }); continue; } if (x.fecha >= sp.lo && x.fecha <= sp.hi) (sd[x.fecha] = sd[x.fecha] || []).push({ k: x, t: x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id }); }   // its tasks (D-586); of several days (D-590), a bar
     // a client of «Solo contenido» (D-290): its deliveries, a chip each on its deadline (✓ once delivered), no posts, steps nor Notion
     const cont = !!(X.esContenido && X.esContenido(S.client));
     if (cont && X.ent) for (const r of X.ent.vivas(S.client)) { if (r.fecha >= sp.plo && r.fecha <= sp.hi || r.fecha.slice(0, 7) === m) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 }); }
@@ -291,6 +308,7 @@
     const live = it => it.p || X.estadoDe(it.s) !== 'cancelado';       // what counts (and what the vista cliente shows)
     const first = `${m}-01`, start = addDays(first, -dow(first)), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const rows = Math.ceil((dow(first) + dim) / 7);
+    const BR = client ? null : barrasDe(X, start, rows, largas, d => d >= sp.lo && d <= sp.hi, today, m);
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
     let total = 0;
     for (let r = 0; r < rows; r++) {
@@ -301,11 +319,12 @@
         // out of the board (off), its previous cycle (prevc) or another month of the board that shows here (otromes, D-153)
         const cls = `cday${inM ? '' : ' out'}${d < sp.plo || d > sp.hi ? ' off' : d < sp.lo ? ' prevc' : inM ? '' : ' otromes'}${d === today ? ' today' : ''}`;
         const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
-        body += `<div class="${cls}" data-day="${d}"><div class="dh"><span class="dn">${num}</span>${k > 1 && !client ? `<span class="dmany" title="${k} publicaciones este día">${k}</span>` : ''}</div>`
+        body += `<div class="${cls}" data-day="${d}"><div class="dh"><span class="dn">${num}</span>${k > 1 && !client ? `<span class="dmany" title="${k} publicaciones este día">${k}</span>` : ''}</div>${BR ? BR.car(r, d) : ''}`
           + (sd[d] ? [...items, ...sd[d]].sort(enOrden) : items).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, client) : it.x ? sesHTML(X, it.x, d) : it.k ? tkHTML(X, it.k, today, d) : it.p ? pastHTML(X, it.p) : chipHTML(X, it.s, client)).join('') + '</div>';
       }
       total += n;
     }
+    if (BR) body += BR.html;
     // no weekly count (Σ) anywhere; the month's total, always in my view, under the grid (D-229), and never in the vista cliente (D-228)
     if (!client && !cont) body += `<div class="ctot" title="${total} publicaci${total === 1 ? 'ón' : 'ones'} en ${X.MONTHS[mo - 1]}">Total de ${X.MONTHS[mo - 1]} <b>${total}</b></div>`;
     const fo = folded(), aPrev = flechas && destino(X, sp, m, -1, ploOk), aNext = flechas && destino(X, sp, m, 1, ploOk);
@@ -370,20 +389,24 @@
     if (!SES && !sesLee) leerSes();
     const m = view.m, [y, mo] = m.split('-').map(Number), first = `${m}-01`, start = addDays(first, -dow(first)), dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     const rows = Math.ceil((dow(first) + dim) / 7), fin = addDays(start, rows * 7 - 1), sd = {};
+    const largas = [];   // in my view, something of several days is one bar (D-632); in its «Vista cliente», a chip each day (D-634)
     if (SES) for (const x of SES) {
       if (!x.clientes.includes(cli) || x.fin < start || x.fecha > fin || (vc && !x.visible)) continue;
+      if (!vc && x.fin > x.fecha) { largas.push({ x }); continue; }
       for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });
     }
-    if (!vc) for (const x of TAR) if (x.cliente === cli) for (let d = x.fecha < start ? start : x.fecha, i = 0; d <= x.fin && d <= fin && i < 400; d = addDays(d, 1), i++) (sd[d] = sd[d] || []).push({ k: x, t: x.fin > x.fecha ? -9 : x.fecha === d && x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id });   // its tasks (D-586), each day of one of several (D-590)
+    if (!vc) for (const x of TAR) if (x.cliente === cli && x.fin >= start && x.fecha <= fin) { if (x.fin > x.fecha) { largas.push({ k: x }); continue; } (sd[x.fecha] = sd[x.fecha] || []).push({ k: x, t: x.hora ? +x.hora.replace(':', '') : -1, f: x.fecha, i: x.id }); }   // its tasks (D-586); of several days (D-590), a bar
+    const BR = vc ? null : barrasDe(X, start, rows, largas, () => true, today, m);
     if (X.ent && !esp) for (const r of X.ent.vivas(cli)) if (r.fecha >= start && r.fecha <= fin) (sd[r.fecha] = sd[r.fecha] || []).push({ e: r, t: -2 });
     hitosEn(X, cli, start, fin, sd);   // its campaigns' hitos (D-392), also in its «Vista cliente» (D-393)
     let body = DOW.map(d => `<div class="cdow">${d}</div>`).join('');
     for (let i = 0; i < rows * 7; i++) {
       const d = addDays(start, i), inM = d.slice(0, 7) === m;
       const num = +d.slice(8) === 1 ? `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}` : String(+d.slice(8));
-      body += `<div class="cday${inM ? '' : ' out otromes'}${d === today ? ' today' : ''}" data-day="${d}"><div class="dh"><span class="dn">${num}</span></div>`
+      body += `<div class="cday${inM ? '' : ' out otromes'}${d === today ? ' today' : ''}" data-day="${d}"><div class="dh"><span class="dn">${num}</span></div>${BR ? BR.car(Math.floor(i / 7), d) : ''}`
         + (sd[d] || []).sort(enOrden).map(it => it.h ? hitoHTML(it.h) : it.e ? entHTML(X, it.e, today, false) : it.k ? tkHTML(X, it.k, today, d) : sesHTML(X, it.x, d)).join('') + '</div>';
     }
+    if (BR) body += BR.html;
     const mesNom = `${cap(X.MONTHS[mo - 1])} ${y}`, mesTit = `${mesNom} · doble clic: el mes de hoy`;
     const nav = `<span class="cnav"><button type="button" data-cal="prev" aria-label="Mes anterior">‹</button><span class="cmes" title="${esc(mesTit)}">${esc(mesNom)}</span><button type="button" data-cal="next" aria-label="Mes siguiente">›</button></span>`;
     // a client of «Solo contenido» (D-631): «Por qué» beside «Calendario» only when that month has one; no «Pagos» (its page has
@@ -711,13 +734,17 @@
   let mv = null, later = false, noClick = 0, scr = 0;
   const CAL_D = '#mesa .side > .cal .cday[data-day]', PP_D = '#mesa .pp-sd[data-day], #mesa .pp-md[data-day]';
   const PP_Z = '#mesa .pp-tareas [data-dz]';
+  // the day of a bar under the pointer (D-635): it lies over its days, it is in none of them; of its own days, the column at x
+  const diaBarra = (b, x) => { const ds = (b.dataset.dias || '').split(','), g = b.parentElement; let mej = ds[0], dm = Infinity;
+    for (const d of ds) { const c = g && g.querySelector(`:scope > [data-day="${cssq(d)}"]`); if (!c) continue; const r = c.getBoundingClientRect(), k = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (k < dm) { dm = k; mej = d; } }
+    return mej; };
   const dayUnder = (x, y, m) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(m && m.lista ? PP_Z : m && m.pp ? PP_D : CAL_D) : null; };
   function onDown(e) {
     if (e.button !== 0 || e.pointerType === 'touch' || mv) return;
     const X = I(), t = e.target && e.target.closest ? e.target : null; if (!t || !X || X.locked || X.root().classList.contains('client') || t.closest('.cal[data-vc]')) return;   // nothing moves in its «Vista cliente» (D-378)
     const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .side > .cal .chip[data-tk], #mesa .pp-fi[data-tid], #mesa .pp-mt[data-tid], #mesa .pp-tareas .pp-tv .pp-tk.pp-tg[data-tid], #mesa .pp-tareas .pp-pn > .pp-pt[data-nid]:not(.hecha)');
     if (!ch || ch.classList.contains('cx') || (t !== ch && t.closest('input, button, a') !== ch.closest('input, button, a'))) return;   // its checkbox or its photo: their own click
-    const dia = ch.closest('[data-day]'), b = { el: ch, x: e.clientX, y: e.clientY, on: false, over: null, desde: dia && dia.dataset.day, esp: espSec(ch.closest('.cal')) };   // esp: in a sporadic client's page (D-377)
+    const dia = ch.closest('[data-day]'), b = { el: ch, x: e.clientX, y: e.clientY, on: false, over: null, desde: ch.dataset.dias ? diaBarra(ch, e.clientX) : dia && dia.dataset.day, esp: espSec(ch.closest('.cal')) };   // esp: in a sporadic client's page (D-377); a bar, by the day under the pointer (D-635)
     if (ch.matches('.pp-tk, .pp-pt')) {        // a row or a note of the Lista (D-412)
       const id = ch.dataset.tid || ch.dataset.nid; if (!M.personal || !M.personal.arrastre || !id) return;
       mv = { ...b, k: 'lista', pp: true, lista: true, id, sel: ch.dataset.tid ? `.pp-tareas .pp-tv .pp-tk[data-tid="${cssq(id)}"]` : `.pp-tareas .pp-pn > .pp-pt[data-nid="${cssq(id)}"]` }; return;
@@ -749,6 +776,7 @@
       if (pg && mv.el.isConnected) { const s0 = pg.scrollTop; pg.scrollTop += mv.el.getBoundingClientRect().top - y0; mv.dS = pg.scrollTop - s0; mv.pg = pg; }
     }
     mv.el.classList.add('cmoving'); root.classList.add('calmv');
+    if (mv.el.dataset.dias) root.querySelectorAll(mv.sel).forEach(x => x.classList.add('cmoving'));   // a bar: all its pieces (D-635)
     const sel = getSelection(), ae = document.activeElement;   // the text the press itself began to select goes (D-412)
     if (sel && sel.rangeCount && !sel.isCollapsed && root.contains(sel.anchorNode) && !(ae && ae.matches && ae.matches('input, textarea, [contenteditable]'))) sel.removeAllRanges();
     return true;
@@ -784,6 +812,7 @@
     const day = e && e.type === 'pointerup' ? dayUnder(e.clientX, e.clientY, m) : null;   // only where it is let go: outside a day, nothing
     if (m.over) m.over.classList.remove('cover', 'cno', 'pp-dropd');
     m.ghost.remove(); m.el.classList.remove('cmoving'); I().root().classList.remove('calmv');
+    if (m.el.dataset.dias) I().root().querySelectorAll(m.sel).forEach(x => x.classList.remove('cmoving'));
     noClick = Date.now();
     if (m.lista) {                             // the empty groups go; then what it does, where it was let go (D-412)
       const dz = day && day.dataset.dz, pt = e ? { x: e.clientX, y: e.clientY } : null;
@@ -900,6 +929,13 @@
 #mesa .chip.ty-ent{--cb:var(--acc-soft);--ci:var(--acc-ink)}#mesa .chip.ty-ent.entregada{--cb:var(--ok-soft);--ci:var(--ok)}#mesa .chip.ty-ent.pasada{--cb:var(--red-soft);--ci:var(--red)}
 #mesa .chip .cent{flex:none;width:11px;height:11px;margin-right:3px}
 #mesa .side>.cal.cont .calhead .ctit{font-size:17px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}#mesa .chip.sigue-i{border-top-left-radius:0;border-bottom-left-radius:0}#mesa .chip.sigue-d{border-top-right-radius:0;border-bottom-right-radius:0}#mesa .chip .cses{flex:none;width:11px;height:11px}
+/* something of several days, one bar over its days in its own lane (D-632, D-633): each lane's room kept in every day of its week
+   (.ccar, under its number), the bar laid over it from the grid's own place: the day's padding (2), its number's line (18) and the
+   gap (2); 19 px each, 2 apart. Over days of another month of the board only, muted as their chips (D-153) */
+#mesa .cgrid{position:relative}#mesa .ccar{flex:none;height:calc(var(--cn) * 21px - 2px)}
+#mesa .chip.cbar{position:absolute;top:calc(22px + var(--cr) * 21px);left:3px;right:3px;width:auto;height:19px;flex-wrap:nowrap}#mesa .chip.cbar .cl{flex:1 1 auto}
+#mesa .chip.cbar.sigue-i{left:0}#mesa .chip.cbar.sigue-d{right:0}
+#mesa .chip.cbar.cb-otro:not(:hover):not(:focus-visible){background:color-mix(in srgb,var(--cb) 45%,transparent);color:color-mix(in srgb,var(--ci) 55%,transparent)}
 #mesa .cday.otromes .chip:not(.cx):not(.past):not(:hover):not(:focus-visible):not(.calhi){background:color-mix(in srgb,var(--cb) 45%,transparent);color:color-mix(in srgb,var(--ci) 55%,transparent)}
 #mesa .chip.past{background:var(--ty-past);color:var(--faint);cursor:pointer}
 #mesa .chip.cx{background:var(--ty-past);color:var(--faint)}#mesa .chip.cx .cn{text-decoration:line-through}
@@ -907,6 +943,8 @@
 #mesa .chip .cmk{display:inline-flex;flex:none;width:9px;height:9px;margin:0 0 0 1px}#mesa .chip .cmk svg{width:100%;height:100%}
 #mesa .side>.cal{user-select:none;-webkit-user-select:none}
 #mesa .chip.cmoving,#mesa .pp-fi.cmoving,#mesa .pp-mt.cmoving{opacity:.35}
+#mesa.calmv .cbar,#mesa.calmv .pp-fb,#mesa.calmv .pp-mb{pointer-events:none}   /* a bar lies over its days: while something moves, the day under it is where it lands (D-635) */
+#mesa .cbar.cghost,#mesa .pp-fb.cghost,#mesa .pp-mb.cghost{position:fixed;left:0;top:0;right:auto}
 #mesa .cghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:var(--shadow-drag);opacity:.95}#mesa.calmv .cghost{box-shadow:var(--shadow-drag)}   /* over a card's own shadow too (D-373) */
 #mesa.calmv,#mesa.calmv *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}   /* nothing is selected while it moves (D-412) */
 #mesa .cday.cover{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc)}
@@ -1209,7 +1247,13 @@
   function dvDeCday(cd) {
     const sel = c => c.dataset.slot ? `[data-slot="${cssq(c.dataset.slot)}"]` : c.dataset.prev ? `[data-prev="${cssq(c.dataset.prev)}"]` : c.dataset.ses ? `[data-ses="${cssq(c.dataset.ses)}"]` : c.dataset.ent ? `[data-ent="${cssq(c.dataset.ent)}"]` : c.dataset.tk ? `[data-tk="${cssq(c.dataset.tk)}"]` : c.dataset.hid ? `[data-hid="${cssq(c.dataset.hid)}"]` : null;   // a hito too (D-392)
     const d = cd.dataset.day, q = `#mesa .side > .cal .cday[data-day="${cssq(d)}"]`;
-    return () => { const c0 = document.querySelector(q) || cd; return [...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; }); };
+    // a bar over this day (D-632): listed as that day's chip, its time on its first day; first, as before (things of several days)
+    const deBarra = c0 => { const X = I(), g = c0.parentElement; return !X || !g ? [] : [...g.querySelectorAll(':scope > .cbar')].filter(c => (c.dataset.dias || '').split(',').includes(d)).map(c => {
+      const o = BARX.get(c.dataset.ses ? 's:' + c.dataset.ses : 't:' + c.dataset.tk), k = sel(c); if (!o) return null;
+      const html = o.x ? sesHTML(X, o.x, d) : tkHTML(X, o.k, X.hoy(), d), x = o.x || o.k;
+      return { html, hora: x.fecha === d ? x.hora || '' : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector('#mesa .side > .cal .cgrid > .cbar' + k); if (n) n.click(); } };
+    }).filter(Boolean); };
+    return () => { const c0 = document.querySelector(q) || cd; return [...deBarra(c0), ...[...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; })]; };
   }
 
   // ---------- the month goes on below (D-612) ----------

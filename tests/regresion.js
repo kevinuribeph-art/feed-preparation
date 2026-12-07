@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 33, V_IDB = 38;   // IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 34, V_IDB = 39;   // IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -12692,7 +12692,7 @@
   // =====================================================================================================
   async function paginaAbierta() {
     await hasta(() => M.personal, 8000, 'personal.js');
-    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp']) W.sessionStorage.removeItem(k); } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
+    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp', 'mesa-pp-cest']) W.sessionStorage.removeItem(k); } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
     ok(M.personal.abrir() !== false || M.personal.abierta(), 'no se abrió la página personal');
     await M.personal.render(); await espera(30);
   }
@@ -16559,7 +16559,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [38, 38, 33], 'las versiones');   // 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [39, 39, 34], 'las versiones');   // 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -21363,7 +21363,7 @@
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
-    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); W.localStorage.removeItem('mesa-movil-ops8'); W.localStorage.removeItem('mesa-movil-ops9'); } catch (e) { /* */ } } } };
+    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); W.localStorage.removeItem('mesa-movil-ops8'); W.localStorage.removeItem('mesa-movil-ops9'); W.localStorage.removeItem('mesa-movil-ops10'); } catch (e) { /* */ } } } };
   }
   const avisoCara = () => { const t = W.document.querySelector('#movil .toast.on'); return t ? t.textContent : ''; };
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
@@ -30435,7 +30435,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [33, 38], 'las versiones');   // al día a propósito: v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [34, 39], 'las versiones');   // al día a propósito: v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -31418,7 +31418,7 @@
     const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
     await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
     const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
-    igual(d.v, 33, 'la versión del archivo');   // al día a propósito: v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
+    igual(d.v, 34, 'la versión del archivo');   // al día a propósito: v34 desde la 5.07 (D-637); v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
     igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
     await M._test.mesBorrarTodo();
     let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));
@@ -42626,6 +42626,554 @@
     } finally { if (M.controles) M.controles.abierto = C0; fr.style.width = w0; paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
   // ---- /mesa-80 · lote 5 ----
+
+  // ---- mesa-80 · lote 6 ----
+  // estados de cliente (D-637 a D-644): Lead · Activo · En pausa · Terminado · Cancelado, en un mensual y en un esporádico
+  const hfE = () => M._in.estado;
+  const hfPersonal = () => hasta(() => M.personal && M.personal._p && M.personal._p.estadoEsp && M.personal.nuevoEsporadico, 8000, 'personal.js con los estados');
+  const hfEsp = async nombre => { const e = await M.personal.nuevoEsporadico(nombre); ok(e && e.ok, 'nuevoEsporadico: ' + json(e)); return e.id; };
+  const hfCli2 = async (o = {}) => { if (!(await M.clients()).some(c => c.id === CLIENTE2)) await M.addClient({ id: CLIENTE2, name: NOMBRE2, ...o }); return CLIENTE2; };
+  const hfQuitar2 = async () => { if ((await M.clients()).some(c => c.id === CLIENTE2)) { for (const b of await M.boards()) if (b.client === CLIENTE2) await M.purge(b.key); await M._test.borrarBandeja(CLIENTE2); await M.removeClient(CLIENTE2).catch(() => {}); } };
+
+  prueba('HF1', 'Estados de cliente, la regla (D-637, D-638): cinco con sus nombres, en el orden del menú y en el del desplegable; sin campo (o uno desconocido) es «Activo»; qué ve cada uno; las cuentas del desplegable (solo los que tienen a alguien, en su orden) y a cuál pasa si el elegido se vacía; algo de varios clientes se ve si uno de ellos lo ve', async () => {
+    const E = hfE(); ok(E && typeof E.ve === 'function' && typeof E.cuentas === 'function', 'sin M._in.estado');
+    igual(E.ciclo, ['lead', 'activo', 'pausa', 'terminado', 'cancelado'], 'los cinco, en el orden del menú');
+    igual(E.ciclo.map(E.nombre), ['Lead', 'Activo', 'En pausa', 'Terminado', 'Cancelado'], 'sus nombres');
+    igual(E.filtro.map(E.plural), ['Activos', 'Leads', 'En pausa', 'Terminados', 'Cancelados'], 'en el desplegable, por su orden');
+    igual([E.de({}), E.de({ estado: 'pausa' }), E.de({ estado: 'archivado' }), E.de(null)], ['activo', 'pausa', 'activo', 'activo'], 'sin campo, o uno desconocido: activo');
+    const F = ['pub', 'tarea', 'cobro', 'entrega', 'campana', 'acuerdo', 'informe', 'solas'];
+    igual(F.filter(f => E.ve('activo', f)), F, 'un activo lo ve todo');
+    igual(F.filter(f => E.ve('lead', f)), ['tarea'], 'un lead, solo sus tareas, sesiones y reuniones');
+    for (const k of ['pausa', 'terminado', 'cancelado']) igual(F.filter(f => E.ve(k, f)), ['cobro'], k + ': solo sus cobros');
+    igual(E.cuentas(['activo', 'pausa', 'activo', 'cancelado']), [{ k: 'activo', t: 'Activos', n: 2 }, { k: 'pausa', t: 'En pausa', n: 1 }, { k: 'cancelado', t: 'Cancelados', n: 1 }], 'las cuentas: solo con alguien, en su orden');
+    igual([E.elige(['activo', 'lead'], 'lead'), E.elige(['activo'], 'pausa'), E.elige(['lead', 'pausa'], 'activo'), E.elige([], 'pausa')], ['lead', 'activo', 'lead', 'activo'], 'el elegido; si se vacía, el primero con alguien');
+    const esp = new Map([['xa', { tipo: 'esporadico', estado: 'pausa' }], ['xb', { tipo: 'esporadico', estado: 'lead' }]]);
+    igual([E.veAlguno([], 'pub', esp), E.veAlguno(['xa', 'xb'], 'pub', esp), E.veAlguno(['xa', 'xb'], 'tarea', esp), E.veAlguno(['xa'], 'cobro', esp)], [true, false, true, true], 'algo de varios clientes: si uno lo ve; sin cliente, sí');
+  });
+
+  prueba('HF2', 'Cambiar el estado (D-637): MESA.estadoCliente(id, estado, {motivo}) en un mensual y en un esporádico; MESA.clients() da el estado (sin campo, «activo», y abrir no lo escribe); el motivo solo en «Cancelado»; un estado o un cliente desconocido, error; un cliente nuevo nace activo y un esporádico nuevo, lead; mirando, no se cambia', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await hfPersonal();
+      igual((await M.clients()).find(c => c.id === CLIENTE).estado, 'activo', 'sin campo, activo');
+      ok(!('estado' in (await M._in.idbGet('clients', CLIENTE))), 'abrir escribe el estado');
+      ok((await M.estadoCliente(CLIENTE, 'archivado')).error, 'un estado desconocido entra');
+      ok((await M.estadoCliente('nadie-hf2', 'pausa')).error, 'un cliente desconocido entra');
+      let r = await M.estadoCliente(CLIENTE, 'pausa', { motivo: 'no va' }); ok(r && r.ok && r.antes === 'activo', 'a «En pausa»: ' + json(r));
+      let c = await M._in.idbGet('clients', CLIENTE); ok(c.estado === 'pausa' && c.estadoAt && !('motivo' in c), '«En pausa» guarda un motivo: ' + json(c));
+      igual((await M.clients()).find(x => x.id === CLIENTE).estado, 'pausa', 'MESA.clients() no da el estado');
+      r = await M.estadoCliente(CLIENTE, 'cancelado', { motivo: '  Cerró la tienda  ' }); c = await M._in.idbGet('clients', CLIENTE);
+      ok(r.ok && c.estado === 'cancelado' && c.motivo === 'Cerró la tienda', '«Cancelado» sin su motivo: ' + json(c));
+      r = await M.estadoCliente(CLIENTE, 'activo'); c = await M._in.idbGet('clients', CLIENTE); ok(r.ok && c.estado === 'activo' && !('motivo' in c), 'de vuelta a «Activo» sigue el motivo: ' + json(c));
+      await hfCli2(); ok(!('estado' in (await M._in.idbGet('clients', CLIENTE2))) && (await M.clients()).find(x => x.id === CLIENTE2).estado === 'activo', 'un cliente nuevo no nace activo');
+      const e = await hfEsp('Esporádico HF2'); let t = await M._in.idbGet('tareas', e); ok(t.estado === 'lead' && t.estadoAt, 'un esporádico nuevo no nace lead: ' + json(t));
+      r = await M.estadoCliente(e, 'terminado'); t = await M._in.idbGet('tareas', e); ok(r.ok && r.antes === 'lead' && t.estado === 'terminado' && t.at === t.estadoAt, 'el esporádico: ' + json([r, t]));
+      await vvOtra();
+      try { r = await M.estadoCliente(CLIENTE, 'lead'); ok(r.error && (await M._in.idbGet('clients', CLIENTE)).estado === 'activo', 'mirando se cambia: ' + json(r)); } finally { await vvUsar(); }
+    } finally { paginaCerrada(); await sinTareas(); await hfQuitar2(); }
+  });
+
+  prueba('HF3', 'El estado viaja (D-637): «Exportar» (v34) lo lleva con su fecha y su motivo; importar sobre un cliente que ya existe funde el estado: el más nuevo gana en los dos sentidos, con su motivo (o sin él); un esporádico, por su registro; un estado o un motivo mal formado no entra; un archivo v35 es de una versión más nueva', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    try {
+      await hfPersonal();
+      relojEn('2026-10-01T10:00:00+02:00'); await M.estadoCliente(CLIENTE, 'cancelado', { motivo: 'Se fue' });
+      const e = await hfEsp('Esporádico HF3'); await M.estadoCliente(e, 'pausa');
+      const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
+      igual(d.v, V_ARCHIVO, 'la versión del archivo');
+      const cd = d.clients.find(c => c.id === CLIENTE); ok(cd.estado === 'cancelado' && cd.motivo === 'Se fue' && cd.estadoAt, 'el archivo sin el estado del cliente: ' + json(cd));
+      ok(d.tareas.find(t => t.id === e).estado === 'pausa', 'el archivo sin el del esporádico');
+      relojEn('2026-10-02T10:00:00+02:00'); await M.estadoCliente(CLIENTE, 'activo');
+      let x = await M.importData(d, { confirm: false }); ok(x && x.ok, 'importar: ' + json(x));
+      let c = await M._in.idbGet('clients', CLIENTE); ok(c.estado === 'activo' && !('motivo' in c), 'lo más viejo pisa: ' + json(c));
+      const n = JSON.parse(json(d)); n.clients.find(z => z.id === CLIENTE).estadoAt = '2026-10-03T08:00:00.000Z';
+      x = await M.importData(n, { confirm: false }); c = await M._in.idbGet('clients', CLIENTE); ok(x.ok && c.estado === 'cancelado' && c.motivo === 'Se fue', 'lo más nuevo no gana, o sin su motivo: ' + json(c));
+      const n2 = JSON.parse(json(d)), c2 = n2.clients.find(z => z.id === CLIENTE); c2.estado = 'activo'; delete c2.motivo; c2.estadoAt = '2026-10-04T08:00:00.000Z';
+      x = await M.importData(n2, { confirm: false }); c = await M._in.idbGet('clients', CLIENTE); ok(x.ok && c.estado === 'activo' && !('motivo' in c), 'al revés, el motivo se queda: ' + json(c));
+      const n3 = JSON.parse(json(d)), t3 = n3.tareas.find(t => t.id === e); t3.estado = 'lead'; t3.estadoAt = t3.at = '2026-10-05T08:00:00.000Z';
+      x = await M.importData(n3, { confirm: false }); ok(x.ok && (await M._in.idbGet('tareas', e)).estado === 'lead', 'el esporádico más nuevo no entra');
+      for (const [i, f] of [m => { m.clients.find(z => z.id === CLIENTE).estado = 'archivado'; }, m => { m.clients.find(z => z.id === CLIENTE).motivo = 'x'.repeat(201); }, m => { m.clients.find(z => z.id === CLIENTE).estadoAt = 'ayer'; }, m => { m.tareas.find(t => t.id === e).estado = 'archivado'; }].entries()) {
+        const m = JSON.parse(json(d)); f(m); ok((await M.importData(m, { confirm: false })).error, `entra un estado mal formado (${i})`);
+      }
+      const v = await M.importData({ ...d, v: V_ARCHIVO + 1 }, { confirm: false }); ok(v && v.error && /versión/.test(v.error), 'un v35 entra: ' + json(v));
+    } finally { relojVuelve(); paginaCerrada(); await sinTareas(); }
+  });
+
+  prueba('HF4', '«Pasar a mensual…» (D-637): el cliente mensual nace con el estado del esporádico, y un lead pasa a «Activo»; uno en pausa no tiene pestaña arriba y la ventana lo dice', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    let nuevos = [];
+    try {
+      await hfPersonal(); const P = M.personal._p;
+      for (const [nombre, est, sale] of [['Lead HF4', 'lead', 'activo'], ['Pausa HF4', 'pausa', 'pausa']]) {
+        const e = await hfEsp(nombre); if (est !== 'lead') await M.estadoCliente(e, est);
+        P.abrirCard(e); await espera(80); q('[data-pp="ep-mas"]').click(); await espera(40); q('.pp-menu button[data-a="pasar"]').click(); await espera(60);
+        const txt = (q('.pp-pasf') || {}).textContent || '';
+        ok(est === 'lead' ? /pestaña arriba/.test(txt) && !/Sigue/.test(txt) : /Sigue «En pausa»: sin pestaña arriba/.test(txt), 'la ventana de «Pasar a mensual»: ' + txt);
+        q('[data-pp-pasar]').click();
+        await hasta(() => M._in.CL.some(c => c.name === nombre), 4000, 'el cliente nuevo');
+        const c = M._in.CL.find(x => x.name === nombre); nuevos.push(c.id); await espera(200);
+        igual(hfE().de(c), sale, `«${nombre}» como mensual`);
+      }
+    } finally { paginaCerrada(); await sinTareas(); for (const id of nuevos) await M.removeClient(id).catch(() => {}); }
+  });
+
+  prueba('HF5', 'La fila de pestañas son los activos (D-638): uno lead, en pausa, terminado o cancelado no tiene pestaña; el cliente abierto que deja de ser activo la conserva mientras está abierto (en la página personal, ni eso); al abrir otro se va; ninguno activo, solo el abierto; un cambio que llega de otra ventana pone la fila al día', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const tabs = () => qa('.tabs .tab[data-act="client"]').map(b => b.dataset.id);
+    try {
+      await hfPersonal(); await hfCli2(); M._in.render(); await espera(30);
+      ok(tabs().includes(CLIENTE) && tabs().includes(CLIENTE2), 'las dos pestañas: ' + json(tabs()));
+      for (const k of ['lead', 'pausa', 'terminado', 'cancelado']) { await M.estadoCliente(CLIENTE2, k); await espera(20); ok(!tabs().includes(CLIENTE2), k + ': tiene pestaña'); }
+      await M.estadoCliente(CLIENTE2, 'activo'); await espera(20); ok(tabs().includes(CLIENTE2), 'de vuelta a «Activo», sin pestaña');
+      // el abierto deja de ser activo: la conserva mientras está abierto, «fuera»
+      await M.estadoCliente(CLIENTE, 'pausa'); await espera(20);
+      const t = q(`.tabs .tab[data-id="${CLIENTE}"]`); ok(t && t.classList.contains('on') && t.classList.contains('fuera'), 'el abierto sin su pestaña: ' + (t ? t.className : 'ninguna'));
+      igual(W.getComputedStyle(t).display !== 'none', true, 'fuera de la página personal no se ve');
+      await paginaAbierta(); igual(W.getComputedStyle(q(`.tabs .tab[data-id="${CLIENTE}"]`)).display, 'none', 'en la página personal se ve la pestaña de uno en pausa');
+      paginaCerrada();
+      await M.openClient(CLIENTE2); await hasta(() => M._in.curClient === CLIENTE2 && !M._in.switching(), 4000, 'abrir el otro');
+      ok(!tabs().includes(CLIENTE), 'abierto otro, sigue la pestaña del que está en pausa');
+      await M.estadoCliente(CLIENTE2, 'terminado'); await espera(20);
+      ok(tabs().includes(CLIENTE2) && !tabs().includes(CLIENTE), 'ninguno de prueba activo: solo el abierto ' + json(tabs()));
+      await M.openClient(CLIENTE); await hasta(() => M._in.curClient === CLIENTE && !M._in.switching(), 4000, 'volver');
+      // de otra ventana: su registro cambia y llega como pieza
+      await M.estadoCliente(CLIENTE2, 'activo'); await espera(20); ok(tabs().includes(CLIENTE2), 'activo otra vez');
+      const r = await M._in.idbGet('clients', CLIENTE2); await M._in.idbPut('clients', CLIENTE2, { ...r, estado: 'pausa', estadoAt: '2026-10-01T09:00:00.000Z' });
+      await M._test.piezas.pintar([['clients', CLIENTE2]]); await espera(30);
+      ok(!tabs().includes(CLIENTE2), 'lo que llega de otra ventana no pone la fila al día: ' + json(tabs()));
+    } finally { paginaCerrada(); await sinTareas(); await hfQuitar2(); }
+  });
+
+  prueba('HF6', 'Hoy y Avisos de cada estado (D-638): activo, todo; lead, solo sus tareas y sesiones; en pausa, terminado o cancelado, solo sus cobros con retraso; las cifras cuentan lo mismo; los avisos al iPhone (avLista) igual, y su lista para Zernio (pubs) sigue con todas sus publicaciones', async () => {
+    relojEn('2026-11-10T10:00:00+01:00');
+    await tablero([pub(1, 'Foto', 8), pub(2, 'Foto', 10), pub(3, 'Foto', 11), pub(4, 'Foto', 20)]); await sinTareas();
+    try {
+      await hfPersonal();
+      await M.personal.tarea({ txt: 'Tarea HF6', fecha: '2026-11-10', cliente: CLIENTE });
+      await M.personal.tarea({ txt: 'Tarea HF6 luego', fecha: '2026-11-21', cliente: CLIENTE });
+      const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE, periodo: '2026-11', importe: 100, emitida: '2026-11-01', vence: '2026-11-25' }]);
+      ok(c && c.ok, 'los cobros: ' + json(c));
+      for (const k of ['pub', 'tar', 'cob']) ok((await M.avisos.tipo(k, { on: true })).ok, 'no se encendió ' + k);
+      const tipos = async () => [...new Set((await M.personal.datos({ avTareas: true })).items.filter(x => (x.clientes || []).includes(CLIENTE)).map(x => x.tipo))].sort();
+      const av = async () => { const L = await M.avisos.lista(); return { t: [...new Set(L.avisos.filter(a => a.cuerpo === NOMBRE || (a.abrir || '').includes(CLIENTE)).map(a => a.tipo))].sort(), pubs: L.pubs.map(p => p.id).sort() }; };
+      const todas = ['r1', 'r2', 'r3', 'r4'];
+      const esperado = { activo: [['cobro', 'post', 'tarea'], ['cob', 'pub', 'tar']], lead: [['tarea'], ['tar']], pausa: [['cobro'], ['cob']], terminado: [['cobro'], ['cob']], cancelado: [['cobro'], ['cob']] };
+      for (const [k, [hoy, iph]] of Object.entries(esperado)) {
+        await M.estadoCliente(CLIENTE, k);
+        igual(await tipos(), hoy, k + ': Hoy y Avisos');
+        const a = await av(); igual(a.t, iph, k + ': los avisos al iPhone'); igual(a.pubs, todas, k + ': la lista para Zernio');
+      }
+      await M.estadoCliente(CLIENTE, 'pausa'); await paginaAbierta(); await M.personal.set({ avTareas: true }); await M.personal.render();
+      const f = ppCifras(); igual([f.pasado, f.hoy, f.man], [1, 0, 0], 'en pausa, las cifras');
+      await M.estadoCliente(CLIENTE, 'activo'); await M.personal.render(); await espera(30);
+      const g = ppCifras(); ok(g.pasado >= 2 && g.hoy >= 2 && g.man >= 1, 'activo otra vez, las cifras: ' + json(g));
+    } finally { relojVuelve(); paginaCerrada(); await sinTareas(); await M._test.avBorrarTodo(); await M._test.cobBorrarTodo(); }
+  });
+
+  prueba('HF7', 'Las facturas solas y «Renegociar el» solo de los activos (D-638): en pausa no se crea la de su mes, ni al pasar su día; al volver a «Activo» se crea la del mes en curso, con la fecha de su día aunque ya haya pasado, y nunca las de los meses que estuvo parado; un acuerdo por tramos de antes no recibe su fecha hasta volver', async () => {
+    await jeBase({ reloj: '2026-12-04T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
+    try {
+      for (const k of ['lead', 'pausa', 'terminado', 'cancelado']) {
+        await M.estadoCliente(CLIENTE, k); relojEn('2026-12-06T10:00:00+01:00');
+        igual((await M.cobros.solas()).facturas, [], k + ': MESA.cobros.solas'); igual(await jePasar(), [], k + ': la creó'); relojEn('2026-12-04T10:00:00+01:00');
+      }
+      await M.estadoCliente(CLIENTE, 'pausa'); relojEn('2027-01-08T10:00:00+01:00');
+      igual(await jePasar(), [], 'en pausa, en enero');
+      await M.estadoCliente(CLIENTE, 'activo');
+      igual((await jePasar()).map(r => [r.periodo, r.emitida]), [['2027-01', '2027-01-05']], 'al volver, la de su mes con la fecha de su día');
+      ok(!(await jeRec('2026-12')), 'la de diciembre, que estuvo parado');
+    } finally { await jeFin(); }
+    await jeBase({ acu: null }); jeOn(false);
+    try {
+      await jeAcus([{ id: 'je-acu-a', cliente: CLIENTE, ...JE_SEM, at: JE_VIEJO }]);
+      await M.estadoCliente(CLIENTE, 'pausa'); jeOn(true);
+      igual((await M.cobros.solas()).renegociar, [], 'en pausa, MESA.cobros.solas'); await jePasar();
+      ok(!(await M._in.idbGet('acuerdos', 'je-acu-a')).renegociar, 'en pausa recibió «Renegociar el»');
+      await M.estadoCliente(CLIENTE, 'activo'); await jePasar();
+      igual((await M._in.idbGet('acuerdos', 'je-acu-a')).renegociar, '2027-05-31', 'activo otra vez, sin su fecha');
+    } finally { await jeFin(); }
+  });
+
+  prueba('HF8', 'El aviso del «Cómo fue» solo de los activos (D-638): un cliente en pausa que publicó el mes pasado no sale; activo otra vez, sí', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    try {
+      ok(!M.setEstado(['r1'], 'publicado')[0].error, 'no se marcó publicada'); await M.flush();
+      relojEn('2026-12-03T10:00:00+01:00');
+      const inf = async () => (await M.personal.datos()).items.filter(x => x.tipo === 'informe' && x.clientes.includes(CLIENTE));
+      igual((await inf()).length, 1, 'activo, sin aviso');
+      for (const k of ['lead', 'pausa', 'terminado', 'cancelado']) { await M.estadoCliente(CLIENTE, k); igual((await inf()).length, 0, k + ': con aviso'); }
+      await M.estadoCliente(CLIENTE, 'activo'); igual((await inf()).length, 1, 'activo otra vez, sin aviso');
+    } finally { relojVuelve(); paginaCerrada(); await limpiar(); }
+  });
+  prueba('HF9', 'A «Terminado» o «Cancelado» con publicaciones «Programado» de hoy en adelante (D-638): MESA.estadoCliente dice cuántas y no las toca (siguen en Zernio); las pasadas no cuentan; a «En pausa» no lo dice', async () => {
+    await tablero([pub(1), pub(2), pub(3)]);
+    try {
+      ok(!M.setEstado(['r1', 'r2'], 'programado')[0].error, 'no se programaron'); await M.flush();
+      let r = await M.estadoCliente(CLIENTE, 'pausa'); ok(r.ok && !('programadas' in r), 'a «En pausa» lo dice: ' + json(r));
+      r = await M.estadoCliente(CLIENTE, 'terminado'); igual(r.programadas, 2, 'a «Terminado»: ' + json(r));
+      igual(['r1', 'r2', 'r3'].map(id => M._in.estadoDe(slot(id), M.board())), ['programado', 'programado', 'empezar'], 'tocó las publicaciones');
+      relojEn('2026-11-04T10:00:00+01:00'); r = await M.estadoCliente(CLIENTE, 'cancelado'); igual(r.programadas, 1, 'la pasada cuenta: ' + json(r));
+      igual(await hfE().programadas(CLIENTE), 1, 'M._in.estado.programadas');
+    } finally { relojVuelve(); await limpiar(); }
+  });
+  prueba('HF10', '«Activos 4 ⌄» en «Clientes» (D-640): con todos activos no sale; con alguno que no lo está, el desplegable de la Mesa con cada estado que tiene a alguien, su cuenta y ✓; enseña solo los de su estado, y los totales en € cuentan solo esos; uno por lista (Mensuales y Esporádicos), recordado en la pestaña; si el elegido se queda sin nadie, el primero con alguien; ninguno activo; al crear, el filtro pasa a su estado', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const blq = () => qa('.pp-clientes .pp-bw[data-c]').map(b => b.dataset.c).filter(DE_PRUEBA_O_ESP);
+    const esps0 = new Set(); const DE_PRUEBA_O_ESP = id => DE_PRUEBA(id) || esps0.has(id);
+    const sel = () => q('.pp-clientes [data-pp="cest"]');
+    const elegir = async v => { const s = sel(); ok(s, 'sin desplegable'); s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); await M.personal.render(); await espera(30); };
+    try {
+      await hfPersonal(); await hfCli2();
+      ok(M._in.CL.every(c => hfE().de(c) === 'activo'), 'la batería empieza con algún cliente que no está activo');
+      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
+      ok(!sel() && !q('.pp-clientes .pp-cest'), 'con todos activos sale el desplegable');
+      const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 200, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE2, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }]); ok(c && c.ok, 'los cobros');
+      await M.personal.render(); ok(/300/.test(q('.pp-ing').textContent), 'los totales con los dos: ' + q('.pp-ing').textContent);
+      await M.estadoCliente(CLIENTE2, 'pausa'); await M.personal.render(); await espera(30);
+      const s = sel(); ok(s && s.hasAttribute('data-cuenta'), 'sin desplegable con uno en pausa');
+      igual([...s.options].map(o => [o.value, o.textContent, o.dataset.nota]), [['activo', 'Activos', String(M._in.CL.filter(x => hfE().de(x) === 'activo').length)], ['pausa', 'En pausa', '1']], 'sus estados y cuentas');
+      igual(s.value, 'activo', 'empieza en «Activos»');
+      const g = s.nextElementSibling; ok(g && g.classList.contains('mx-sel') && /^Activos/.test(g.querySelector('.mx-t').textContent) && g.querySelector('.mx-t .mx-n'), 'el desplegable de la Mesa con su cuenta: ' + (g && g.outerHTML.slice(0, 200)));
+      ok(blq().includes(CLIENTE) && !blq().includes(CLIENTE2), 'los bloques de «Activos»: ' + json(blq()));
+      ok(/200/.test(q('.pp-ing').textContent) && !/300/.test(q('.pp-ing').textContent), 'los totales cuentan lo que no se ve: ' + q('.pp-ing').textContent);
+      // su lista: cada estado con su cuenta a la derecha y ✓ en el elegido
+      g.click(); await espera(60);
+      const pop = q('.mx-pop.mx-cuentas') || D.querySelector('.mx-pop.mx-cuentas'); ok(pop, 'la lista no lleva sus cuentas');
+      igual([...pop.querySelectorAll('.mx-o')].map(o => [o.firstChild.textContent.trim(), o.querySelector('.mx-precio').textContent, o.getAttribute('aria-selected')]), [['Activos', s.options[0].dataset.nota, 'true'], ['En pausa', '1', 'false']], 'la lista');
+      pop.querySelectorAll('.mx-o')[1].click(); await M.personal.render(); await espera(30);
+      igual(blq(), [CLIENTE2], 'los de «En pausa»'); ok(/100/.test(q('.pp-ing').textContent), 'los totales de «En pausa»: ' + q('.pp-ing').textContent);
+      igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-cest')).mensuales, 'pausa', 'la pestaña lo recuerda');
+      // Esporádicos, el suyo: uno nuevo nace lead y el filtro pasa a «Leads»
+      M.personal._p.cvistaPoner('esporadicos'); await M.personal.render();
+      const e = await hfEsp('Esporádico HF10'); esps0.add(e); M.personal._p.salirEsp(); await M.personal.render(); await espera(30);
+      igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-cest')).esporadicos, 'lead', 'al crear un esporádico el filtro no pasa a «Leads»');
+      ok(q(`.pp-clientes .pp-bw[data-c="${e}"]`), 'el esporádico recién creado no se ve');
+      M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); igual(sel().value, 'pausa', 'cada lista el suyo');
+      // el elegido se queda sin nadie: el primero con alguien; todos activos otra vez: sin desplegable
+      await M.estadoCliente(CLIENTE2, 'activo'); await M.personal.render(); await espera(30);
+      ok(!sel() && blq().includes(CLIENTE2) && blq().includes(CLIENTE), 'vacío «En pausa», no pasó a «Activos» ni se fue el desplegable');
+      // ninguno activo
+      if (M._in.CL.length === 2) {
+        await M.estadoCliente(CLIENTE, 'terminado'); await M.estadoCliente(CLIENTE2, 'lead'); await M.personal.render(); await espera(30);
+        igual([...sel().options].map(o => o.value), ['lead', 'terminado'], 'ninguno activo: sus estados'); igual(sel().value, 'lead', 'ninguno activo: el primero con alguien');
+        igual(blq(), [CLIENTE2], 'ninguno activo: los leads');
+        await M.estadoCliente(CLIENTE, 'activo'); await M.estadoCliente(CLIENTE2, 'activo');
+      }
+      // un cliente nuevo: el filtro pasa al suyo
+      await M.estadoCliente(CLIENTE2, 'cancelado'); await M.personal.render(); await elegir('cancelado');
+      await M._test.cobBorrarTodo(); await hfQuitar2(); ok(!M._in.CL.some(x => x.id === CLIENTE2), 'no se quitó el segundo cliente');
+      await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); await M.personal.render(); await espera(30);
+      ok(!sel() || sel().value === 'activo', 'al crear un mensual el filtro no pasa a «Activos»'); ok(blq().includes(CLIENTE2), 'el recién creado no se ve');
+    } finally { paginaCerrada(); await sinTareas(); await M._test.cobBorrarTodo(); await hfQuitar2(); }
+  });
+  prueba('HF11', 'Cambiar el estado en el Mac (D-641): el clic derecho del bloque de un mensual da «Abrir», «Editar cliente…» y «Estado» (con el suyo); «Estado» cambia el menú, en su sitio, a los cinco con ✓ en el suyo; elegir uno lo cambia y lo dice; «Cancelado» pregunta el motivo (vacío vale); con «Programado» por delante, Terminado lo pregunta diciendo cuántas y «No» lo deja; el menú de un esporádico suma «Estado»; el desplegable de «Editar cliente» y el de la página del esporádico, lo mismo', async () => {
+    await tablero([pub(1), pub(2)]); await sinTareas();
+    const menuTxt = () => qa('.pp-menu button').map(b => b.textContent.trim());
+    const blq = id => q(`.pp-clientes .pp-blq[data-pp="cliente"][data-c="${id}"]`);
+    try {
+      await hfPersonal(); await hfCli2(); await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); await espera(30);
+      clicDerecho(blq(CLIENTE2)); await espera(40);
+      igual(menuTxt(), ['Abrir', 'Editar cliente…', 'EstadoActivo'], 'el menú del bloque');
+      const est = q('.pp-menu [data-a="estado"]'); ok(est.querySelector('.kb') && est.getAttribute('role') === 'menuitem', 'su «Activo» no va como atajo');
+      const pos = q('.pp-menu').getBoundingClientRect(); est.click(); await espera(40);
+      const m = q('.pp-menu.pp-mests'); ok(m, 'no cambió a los cinco');
+      igual(qa('.pp-menu.pp-mests [role="menuitemradio"]').map(b => [b.textContent.trim(), b.getAttribute('aria-checked')]), [['Lead', 'false'], ['Activo', 'true'], ['En pausa', 'false'], ['Terminado', 'false'], ['Cancelado', 'false']], 'los cinco con su ✓');
+      ok(Math.abs(m.getBoundingClientRect().left - pos.left) < 2 && Math.abs(m.getBoundingClientRect().top - pos.top) < 2, 'no se abrió en su sitio');
+      igual(D.activeElement, q('.pp-menu.pp-mests [aria-checked="true"]'), 'el foco en el suyo');
+      q('.pp-menu [data-a="est-pausa"]').click();
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE2)) === 'pausa', 3000, 'a «En pausa»');
+      ok(qa('.toasts .toast').some(t => /pasa a «En pausa»: sin pestaña arriba/.test(t.textContent)), 'no lo dice');
+      // Cancelado: su motivo, en el sitio del menú
+      await M.estadoCliente(CLIENTE2, 'activo'); await M.personal.render(); await espera(30);
+      clicDerecho(blq(CLIENTE2)); await espera(30); q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-cancelado"]').click();
+      const qz = await hasta(() => q('.pp-estq'), 3000, 'la pregunta');
+      ok(/Pasar «Otro cliente de prueba» a «Cancelado»/.test(qz.textContent) && !/Programado/.test(qz.textContent), 'la pregunta: ' + qz.textContent);
+      const inp = qz.querySelector('.pp-estq-m'); igual(D.activeElement, inp, 'el foco en el motivo'); igual(inp.placeholder, 'Motivo (opcional)', 'su campo');
+      inp.value = 'Cerró el local'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE2)) === 'cancelado', 3000, 'a «Cancelado»');
+      igual((await M._in.idbGet('clients', CLIENTE2)).motivo, 'Cerró el local', 'su motivo'); ok(!q('.pp-estq'), 'la pregunta sigue abierta');
+      // Terminado con Programadas por delante: lo dice, y «No» lo deja
+      ok(!M.setEstado(['r1', 'r2'], 'programado')[0].error, 'no se programaron'); await M.flush();
+      clicDerecho(blq(CLIENTE)); await espera(30); q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
+      const qt = await hasta(() => q('.pp-estq'), 3000, 'la pregunta de «Terminado»');
+      ok(/Tiene 2 publicaciones «Programado» de hoy en adelante: siguen en Zernio y la Mesa no las toca\./.test(qt.textContent) && !qt.querySelector('.pp-estq-m'), 'la pregunta de «Terminado»: ' + qt.textContent);
+      qt.querySelector('[data-q="no"]').click(); await espera(60);
+      igual(hfE().de(M._in.CL.find(c => c.id === CLIENTE)), 'activo', '«No» lo cambió'); ok(!q('.pp-estq'), 'sigue la pregunta');
+      clicDerecho(blq(CLIENTE)); await espera(30); q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
+      (await hasta(() => q('.pp-estq [data-q="si"]'), 3000, 'otra vez')).click();
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE)) === 'terminado', 3000, 'a «Terminado»');
+      igual(['r1', 'r2'].map(id => M._in.estadoDe(slot(id), M.board())), ['programado', 'programado'], 'tocó las Programadas');
+      await M.estadoCliente(CLIENTE, 'activo');
+      // el menú de un esporádico
+      const e = await hfEsp('Esporádico HF11'); M.personal._p.salirEsp(); M.personal._p.cvistaPoner('esporadicos'); await M.personal.render(); await espera(30);
+      clicDerecho(q(`.pp-clientes [data-pp="esp"][data-id="${e}"]`)); await espera(30);
+      ok(menuTxt()[0] === 'EstadoLead' && menuTxt().includes('Borrar esporádico'), 'el menú del esporádico: ' + json(menuTxt()));
+      q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
+      await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'terminado', 3000, 'el esporádico a «Terminado»');
+      ok(!q('.pp-estq'), 'un esporádico preguntó sin motivo ni Programadas');
+      // «Editar cliente»: su desplegable en la primera fila
+      paginaCerrada(); await M._in.cob.dlgCliente(CLIENTE2, 'datos');
+      const se = await hasta(() => q('.detail[data-dlg="editclient"] #ec-estado'), 3000, 'el desplegable de «Editar cliente»');
+      igual(se.value, 'cancelado', 'su estado'); ok(se.nextElementSibling && se.nextElementSibling.classList.contains('mx-sel'), 'no es el de la Mesa');
+      ok(se.closest('.ecnom') && se.closest('.ecnom').querySelector('#ec-name'), 'no va junto al nombre');
+      se.value = 'pausa'; se.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE2)) === 'pausa', 3000, 'desde «Editar cliente»'); igual(se.value, 'pausa', 'el desplegable');
+      se.value = 'cancelado'; se.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(() => q('.pp-estq'), 3000, 'la pregunta en «Editar cliente»'); igual(se.value, 'pausa', 'cambió antes de contestar');
+      D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(60);
+      igual([se.value, hfE().de(M._in.CL.find(c => c.id === CLIENTE2))], ['pausa', 'pausa'], 'Esc cambió el estado'); ok(q('.detail[data-dlg="editclient"]:not([hidden])'), 'Esc cerró «Editar cliente»');
+      M._in.closeDetail();
+      // la página del esporádico: su desplegable
+      await paginaAbierta(); M.personal._p.abrirEsp(e); await M.personal.render(); await espera(60);
+      const sp = await hasta(() => q('.pp-ep [data-pp="ep-est"]'), 3000, 'el desplegable de la página');
+      igual(sp.value, 'terminado', 'el suyo'); sp.value = 'lead'; sp.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'lead', 3000, 'desde su página');
+      await M.personal.render(); igual(q('.pp-ep [data-pp="ep-est"]').value, 'lead', 'la página no lo enseña');
+    } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); await hfQuitar2(); await limpiar(); }
+  });
+  prueba('HF12', 'El estado desde el iPhone, en el núcleo (D-642): cliEstado; lo visto es su estado y su motivo (el de un cancelado); aplica la regla de MESA.estadoCliente en un mensual y en un esporádico; lo mismo otra vez, ya; cambiado en el Mac, choque, salvo si el Mac hizo lo mismo; con «Programado» por delante lo dice; un estado no válido o un cliente que no está, error', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    let e = null;
+    try {
+      await hfPersonal(); e = await hfEsp('Esporádico HF12');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          const val = op => M._in.movil.valor(op), cli = () => M._in.idbGet('clients', CLIENTE);
+          igual(await val({ slot: CLIENTE, campo: 'cliEstado' }), { v: { estado: 'activo', motivo: '' } }, 'lo visto de un mensual');
+          igual(await val({ slot: e, campo: 'cliEstado' }), { v: { estado: 'lead', motivo: '' } }, 'lo visto de un esporádico');
+          let y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo', motivo: '' } }); ok(y.ok && !y.ya, 'a «En pausa»: ' + json(y));
+          igual((await cli()).estado, 'pausa', 'no cambió');
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo', motivo: '' } }); ok(y.ok && y.ya, 'lo mismo otra vez: ' + json(y));
+          await M._in.idbPut('clients', CLIENTE, { ...(await cli()), estado: 'terminado', estadoAt: new Date(Date.now() + 1000).toISOString() }); await M._in.loadClients();   // cambiado en el Mac
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'lead' }, visto: { estado: 'pausa', motivo: '' } });
+          igual(y.choque && y.choque.ahora, { estado: 'terminado', motivo: '' }, 'lo del Mac no es un choque: ' + json(y)); igual((await cli()).estado, 'terminado', 'pisó lo del Mac');
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'terminado' }, visto: { estado: 'pausa', motivo: '' } }); ok(y.ok && y.ya, 'el Mac hizo lo mismo: ' + json(y));
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'cancelado', motivo: 'Cerró la tienda' }, visto: { estado: 'terminado', motivo: '' } });
+          ok(y.ok && /1 publicación «Programado»: sigue en Zernio/.test((y.avisos || [])[0] || ''), 'sus Programadas: ' + json(y));
+          igual([(await cli()).estado, (await cli()).motivo], ['cancelado', 'Cerró la tienda'], 'cancelado con su motivo');
+          igual(await val({ slot: CLIENTE, campo: 'cliEstado' }), { v: { estado: 'cancelado', motivo: 'Cerró la tienda' } }, 'lo visto de un cancelado');
+          { const B = await M._in.idbGet('boards', key); igual(M._in.estadoDe(B.slots.find(x => x.id === 'r3'), B), 'programado', 'tocó la Programada'); }
+          y = await xfAplica({ slot: e, campo: 'cliEstado', valor: { estado: 'terminado' }, visto: { estado: 'lead', motivo: '' } }); ok(y.ok, 'el esporádico: ' + json(y));
+          igual((await M._in.idbGet('tareas', e)).estado, 'terminado', 'el esporádico no cambió');
+          igual((await xfAplica({ slot: e, campo: 'cliEstado', valor: { estado: 'archivado' }, visto: { estado: 'terminado', motivo: '' } })).error, 'estado no válido', 'un estado que no existe');
+          igual((await xfAplica({ slot: 'nadie-hf12', campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo', motivo: '' } })).error, 'no existe', 'un cliente que no está');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); await limpiar(); }
+  });
+
+  prueba('HF13', 'El estado en el iPhone (D-640, D-642): en «Clientes», sin píldora con todos activos; con alguno que no, «Activos N ⌄» junto al título, con su hoja (sus estados, su cuenta y ✓) que enseña solo los de su estado, recordado en la pestaña; la página de un esporádico (y la de uno de solo contenido) con su fila «Estado» y su hoja de cinco; «Cancelado», su pregunta con el motivo; se guarda en su cola, mesa-movil-ops10 (nunca en una de antes), y el núcleo lo aplica', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const cola = n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]');
+    try {
+      await hfPersonal(); await hfCli2(); const e = await hfEsp('Esporádico HF13');
+      for (const k of ['mesa-movil-cest']) W.sessionStorage.removeItem(k); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await M.movil.releer(); W.location.hash = '#clientes'; await hasta(() => W.document.querySelector('#movil .clis'), 6000, 'Clientes: ' + mvTxt(W.document.getElementById('movil')).slice(0, 300) + ' · ' + json((W.MESA_ERRORES || []).slice(0, 3)));
+          const cn = () => [...W.document.querySelectorAll('#movil .clis .cli')].map(b => mvTxt(b));
+          ok(!W.document.querySelector('#movil [data-a="cest"]'), 'con todos activos sale la píldora');
+          C.sv.escribirMac('clients', CLIENTE2, { ...(await M._in.idbGet('clients', CLIENTE2)), estado: 'pausa', estadoAt: new Date().toISOString() });   // el Mac lo pone en pausa
+          const mm = await C.n.mirar(); ok(mm && mm.nuevos >= 1, 'no bajó lo del Mac: ' + json(mm));
+          await hasta(() => W.document.querySelector('#movil [data-a="cest"]'), 6000, 'la píldora con lo bajado del Mac');
+          const p = W.document.querySelector('#movil [data-a="cest"]'); ok(p.closest('.mv-cest-h') && p.closest('.mv-cest-h').querySelector('h1'), 'la píldora no va junto al título');
+          ok(/^Activos \d+$/.test(mvTxt(p)), 'la píldora: ' + mvTxt(p));
+          ok(cn().some(t => t.includes(NOMBRE)) && !cn().some(t => t.includes(NOMBRE2)), 'enseña uno en pausa: ' + json(cn()));
+          clicCara('#movil [data-a="cest"]'); let h = await hojaCara('[data-cest]', 'su hoja');
+          igual([...h.querySelectorAll('[data-cest]')].map(b => [b.dataset.cest, mvTxt(b.querySelector('.mv-cest-n')), !!b.querySelector('.ck svg')]), [['activo', String(M._in.CL.filter(c => M._in.estado.de(c) === 'activo').length), true], ['pausa', '1', false]], 'su hoja');
+          clicCara('#movil .hoja [data-cest="pausa"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre');
+          await hasta(() => cn().some(t => t.includes(NOMBRE2)), 3000, 'los de «En pausa»'); ok(!cn().some(t => t.includes(NOMBRE)), 'sigue el activo');
+          igual(JSON.parse(W.sessionStorage.getItem('mesa-movil-cest')).mensuales, 'pausa', 'la pestaña no lo recuerda');
+          // Esporádicos: el suyo
+          clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await espera(120);
+          igual(mvTxt(W.document.querySelector('#movil [data-a="cest"]')), 'Leads 1', 'la píldora de los esporádicos');
+          // la página del esporádico: su fila «Estado» y su hoja
+          await irMovil('#esp/' + e, '#movil .mv-estg [data-a="cliest"]');
+          const f = W.document.querySelector('#movil .mv-estg [data-a="cliest"]'); igual(mvTxt(f), 'Estado Lead', 'su fila');
+          clicCara('#movil .mv-estg [data-a="cliest"]'); h = await hojaCara('[data-est]', 'su hoja «Estado»');
+          igual([...h.querySelectorAll('[data-est]')].map(b => [b.dataset.est, !!b.querySelector('.ck')]), [['lead', true], ['activo', false], ['pausa', false], ['terminado', false], ['cancelado', false]], 'los cinco');
+          clicCara('#movil .hoja [data-est="cancelado"]'); h = await hojaCara('[data-mot]', 'la pregunta de «Cancelado»');
+          ok(/¿Pasar «Esporádico HF13» a «Cancelado»\?/.test(mvTxt(h)) && !/Programado/.test(mvTxt(h)), 'la pregunta: ' + mvTxt(h));
+          h.querySelector('[data-mot]').value = 'No siguió';
+          C.corte.demora = 1500; clicCara('#movil .hoja [data-a2="si"]'); await espera(80);
+          igual(cola(10).map(o => [o.campo, o.slot, o.valor, o.visto]), [['cliEstado', e, { estado: 'cancelado', motivo: 'No siguió' }, { estado: 'lead', motivo: '' }]], 'en su cola');
+          ok(!['', '2', '3', '4', '5', '6', '7', '8', '9'].some(n => cola(n).some(o => o.campo === 'cliEstado')), 'en una cola que lee una Mesa anterior');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'cancelado', 15000, 'el núcleo no lo aplicó');
+          igual((await M._in.idbGet('tareas', e)).motivo, 'No siguió', 'su motivo'); await hasta(() => !cola(10).length, 8000, 'quedó en la cola');
+          // un cliente de solo contenido: su fila también
+          await M._in.editarCliente(CLIENTE2, o => ({ ...o, servicio: 'contenido', servicioAt: new Date().toISOString() })); await M._in.loadClients(); await M.movil.releer();
+          await irMovil('#cli/' + CLIENTE2, '#movil .mv-estg [data-a="cliest"]');
+          igual(mvTxt(W.document.querySelector('#movil .mv-estg [data-a="cliest"]')), 'Estado En pausa', 'la fila de solo contenido');
+        } finally { await C.fin(); }
+      });
+    } finally { W.sessionStorage.removeItem('mesa-movil-cest'); await sinTareas(); await hfQuitar2(); await limpiar(); }
+  });
+  prueba('HF14', 'Arreglos de la revisión del lote 6 (D-638, D-640 a D-642): un cliente que no está activo no tiene «Factura sin emitir» en lo urgente (su línea) y su acuerdo dice «no se crea sola mientras esté …»; «Pagos» dice lo que dice su acuerdo; «+ Esporádico» lleva la lista a «Leads»; «Pasar a mensual…» conserva el motivo y la fecha; un motivo largo del iPhone se recorta; en «Vista cliente» de un esporádico el interruptor no se mueve', async () => {
+    // 1 · las facturas sin emitir de un cliente parado
+    await jeBase({ reloj: '2026-12-06T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
+    try {
+      const C0 = M._in.cob, lin = () => (C0.linea(CLIENTE) || {}).k, pill = () => (C0.pagosMes(CLIENTE, '2026-12') || []).map(x => x.e.k), acu = () => C0.resumen(M._in.CL.find(c => c.id === CLIENTE));
+      igual([lin(), pill().includes('sinemitir')], ['sin', true], 'activo: su factura de diciembre, sin emitir');
+      ok(C0.urgente(CLIENTE) && C0.urgente(CLIENTE).e.k === 'sinemitir', 'activo: lo urgente, su factura sin emitir');
+      ok(/se crea sola el día/.test(acu()), 'activo, su acuerdo: ' + acu());
+      await M.estadoCliente(CLIENTE, 'pausa');
+      ok(lin() !== 'sin', 'en pausa, su línea dice «Factura sin emitir»');
+      ok(!(C0.urgente(CLIENTE) && C0.urgente(CLIENTE).e.k === 'sinemitir'), 'en pausa, lo urgente es su factura sin emitir');
+      ok(pill().includes('sinemitir'), '«Pagos» dice lo que dice su acuerdo, también en pausa: ' + json(pill()));
+      ok(/no se crea sola mientras esté «En pausa»/.test(acu()) && !/se crea sola el día/.test(acu()), 'en pausa, su acuerdo: ' + acu());
+      ok(!(C0.pagosMes(CLIENTE, '2026-11') || []).some(x => x.e.k === 'sinemitir'), 'noviembre, cobrada');
+      await M.estadoCliente(CLIENTE, 'activo');
+      igual(lin(), 'sin', 'activo otra vez, su línea');
+    } finally { await jeFin(); }
+    await tablero([pub(1)]); await sinTareas();
+    const nuevos = [];
+    try {
+      await hfPersonal(); const P = M.personal._p;
+      // 2 · «+ Esporádico» (su diálogo) lleva la lista a «Leads»
+      const a = await hfEsp('Activo HF14'), b = await hfEsp('Pausa HF14'); await M.estadoCliente(a, 'activo'); await M.estadoCliente(b, 'pausa');
+      await paginaAbierta(); P.cvistaPoner('esporadicos'); await M.personal.render(); await espera(30);
+      const sel = () => q('.pp-clientes [data-pp="cest"]');
+      igual(sel() && sel().value, 'activo', 'la lista empieza en «Activos»');
+      q('[data-pp="esp-nuevo"]').click(); await hasta(() => q('#pp-esp-n'), 3000, 'su diálogo');
+      q('#pp-esp-n').value = 'Nuevo HF14'; q('.pp-espf').requestSubmit();
+      await hasta(() => P.esps().some(e => e.txt === 'Nuevo HF14'), 4000, 'el esporádico nuevo'); await espera(150);
+      const n = P.esps().find(e => e.txt === 'Nuevo HF14'); nuevos.push(n.id);
+      if (P.salirEsp) P.salirEsp(); await M.personal.render(); await espera(40);
+      igual(sel() && sel().value, 'lead', 'la lista no pasó a «Leads»');
+      ok(qa('.pp-clientes .pp-bw[data-c]').some(x => x.dataset.c === n.id), 'el nuevo no se ve');
+      // 3 · «Pasar a mensual…» de un cancelado: su motivo y su fecha
+      await M.estadoCliente(b, 'cancelado', { motivo: 'Cerró el local' }); const at0 = (await M._in.idbGet('tareas', b)).estadoAt;
+      P.abrirCard(b); await espera(80); q('[data-pp="ep-mas"]').click(); await espera(40); q('.pp-menu button[data-a="pasar"]').click(); await espera(60);
+      q('[data-pp-pasar]').click();
+      await hasta(() => M._in.CL.some(c => c.name === 'Pausa HF14'), 4000, 'el mensual nuevo');
+      const c = M._in.CL.find(x => x.name === 'Pausa HF14'); nuevos.push(c.id);
+      igual([c.estado, c.motivo, c.estadoAt], ['cancelado', 'Cerró el local', at0], 'el mensual de un cancelado');
+      for (const [i, at] of [['hf14-f', '2099-01-01T00:00:00.000Z'], ['hf14-r', '1']]) { await M.addClient({ id: i, name: 'Fecha ' + i, estado: 'pausa', estadoAt: at }); nuevos.push(i); const x = M._in.CL.find(y => y.id === i); ok(Date.parse(x.estadoAt) <= Date.now() && Date.parse(x.estadoAt) > Date.now() - 60000, `addClient con estadoAt «${at}»: ${x.estadoAt}`); }
+      if (P.salirEsp) P.salirEsp(); paginaCerrada();
+      // 5 · «Vista cliente» de un esporádico: el interruptor no se mueve con su desplegable de estado
+      await paginaAbierta(); P.abrirEsp(a); await hasta(() => q('.pp-ep [data-pp="ep-vc"]'), 3000, 'su página');
+      await espera(60); const x0 = q('.pp-ep-vcs').getBoundingClientRect();
+      ok(q('.pp-ep-est .mx-sel'), 'su desplegable de estado');
+      q('[data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»'); await espera(60);
+      const x1 = q('.pp-ep-vcs').getBoundingClientRect();
+      igual([Math.round(x1.left), Math.round(x1.top)], [Math.round(x0.left), Math.round(x0.top)], 'el interruptor se mueve');
+      ok(!q('.pp-ep.vc [data-pp="ep-est"]'), 'en «Vista cliente», un desplegable de estado que responde');
+      q('[data-pp="ep-vc"]').click(); await espera(60);
+    } finally { if (M.personal._p.salirEsp) M.personal._p.salirEsp(); paginaCerrada(); await sinTareas(); for (const id of nuevos) await M.removeClient(id).catch(() => {}); }
+    // 4 · un motivo de más de 200 del iPhone se recorta (como en el Mac); en «sin subir», «Estado del cliente» una vez
+    const key = await tableroMovil(); await sinTareas();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          const largo = 'x'.repeat(260);
+          const y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'cancelado', motivo: largo }, visto: { estado: 'activo', motivo: '' } }); ok(y.ok, 'un motivo largo: ' + json(y));
+          igual(((await M._in.idbGet('clients', CLIENTE)).motivo || '').length, 200, 'su motivo, recortado');
+        } finally { await C.fin(); }
+      });
+      const src = await (await W.fetch('../mesa/movil.js', { cache: 'no-store' })).text();
+      ok(!/campo: 'cliEstado'[^\n]*etq: 'Estado'/.test(src), '«Estado del cliente · Estado» en «sin subir»');
+    } finally { await sinTareas(); await limpiar(); }
+  });
+
+  prueba('HF15', 'Los estados en una ventana que solo mira (D-640, D-641, solomira 1.10): el desplegable «Activos N ⌄» es «ver» y filtra, y «Estado» del clic derecho, que abre los cinco con el suyo, también; los cinco, su pregunta, el desplegable de «Editar cliente» y el de la página de un esporádico son «cambiar» y se frenan con el aviso, sin cambiar nada', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    let e = null;
+    try {
+      await hfPersonal(); await hfCli2(); await M.estadoCliente(CLIENTE2, 'pausa'); e = await hfEsp('Esporádico HF15');
+      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); await espera(40);
+      const SM = vaSM(), cl = el => SM.clasificar(el, 'clic');
+      const cest = q('.pp-clientes .pp-cest .mx-sel'); ok(cest, 'sin el desplegable');
+      igual(cl(cest), 'ver', 'el desplegable de los estados');
+      // el clic derecho del bloque: «Abrir» y «Editar cliente…», ver; «Estado», cambiar
+      const blq = q(`.pp-clientes .pp-blq[data-pp="cliente"][data-c="${CLIENTE}"]`); ok(blq, 'sin el bloque');
+      vaMenu(blq); await hasta(() => q('.cpmenu [role="menuitem"]'), 2000, 'su menú');
+      const it = t => [...qa('.cpmenu [role="menuitem"]')].find(x => x.textContent.trim().startsWith(t));
+      igual([cl(it('Abrir')), cl(it('Editar cliente')), cl(it('Estado'))], ['ver', 'ver', 'ver'], 'su menú (abrir los cinco es mirar el suyo)');
+      // sus cinco y la pregunta, abiertos antes de mirar
+      it('Estado').click(); await hasta(() => q('.cpmenu.pp-mests'), 2000, 'los cinco');
+      igual([...qa('.cpmenu.pp-mests [role="menuitemradio"]')].map(cl), ['cambiar', 'cambiar', 'cambiar', 'cambiar', 'cambiar'], 'los cinco');
+      [...qa('.cpmenu.pp-mests [role="menuitemradio"]')].find(x => x.textContent.includes('Cancelado')).click();
+      await hasta(() => q('.pp-estq [data-q="si"]'), 3000, 'la pregunta');
+      vaOn(); vaSinAviso();
+      igual([cl(q('.pp-estq .pp-estq-m')), cl(q('.pp-estq [data-q="si"]'))], ['campo', 'cambiar'], 'la pregunta (el motivo, un campo: solo lectura)');
+      vaClic(q('.pp-estq [data-q="si"]')); await espera(120);
+      ok(vaAviso(), 'sin el aviso de abajo'); igual(hfE().de(M._in.CL.find(c => c.id === CLIENTE)), 'activo', 'lo cambió mirando');
+      vaOff(); M.personal._p.cerrarMenu && M.personal._p.cerrarMenu(); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
+      // mirando, el desplegable filtra
+      vaOn(); vaSinAviso();
+      const s = q('.pp-clientes [data-pp="cest"]'); s.value = 'pausa'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
+      ok(qa('.pp-clientes .pp-bw[data-c]').some(b => b.dataset.c === CLIENTE2) && !qa('.pp-clientes .pp-bw[data-c]').some(b => b.dataset.c === CLIENTE), 'mirando, el desplegable no filtra');
+      ok(!vaAviso(), 'filtrar da el aviso');
+      vaOff(); s.value = 'activo'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(60);
+      // la página de un esporádico y «Editar cliente»
+      M.personal._p.abrirEsp(e); await hasta(() => q('.pp-ep-est .mx-sel'), 3000, 'su desplegable');
+      igual(cl(q('.pp-ep-est .mx-sel')), 'cambiar', 'el desplegable del esporádico');
+      M.personal._p.salirEsp(); paginaCerrada();
+      M._in.cob.dlgCliente(CLIENTE, 'datos'); await hasta(() => q('.ecest .mx-sel'), 3000, '«Editar cliente»');
+      igual(cl(q('.ecest .mx-sel')), 'cambiar', 'el desplegable de «Editar cliente»');
+      M._in.closeDetail();
+    } finally { vaOff(); vaSinAviso(); try { M._in.closeDetail(); } catch (x) { /* */ } paginaCerrada(); await sinTareas(); await limpiar(); }
+  });
+  prueba('HF16', 'El estado de un mensual en el iPhone (D-643, la A de Kevin): en «Clientes» su tarjeta se desliza y da «Estado», que abre la hoja de la fila de un esporádico (los cinco, ✓ en el suyo); elegir uno lo guarda en su cola (-ops10) y la tarjeta sale de su lista al momento; mientras se guarda, no se desliza; la de un esporádico, igual; sin red, «Estado» no abre nada', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const cola = n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]');
+    try {
+      await hfPersonal(); await hfCli2(); const e = await hfEsp('Esporádico HF16');
+      W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await M.movil.releer(); W.location.hash = '#clientes'; await hasta(() => W.document.querySelector('#movil .clis'), 6000, 'Clientes');
+          const dz = 'cli|' + CLIENTE2, cn = () => [...W.document.querySelectorAll('#movil .clis .cli')].map(b => mvTxt(b));
+          await hasta(() => zaW(dz), 3000, 'la tarjeta del mensual, sin su envoltorio');
+          ok(zaW(dz).querySelector(':scope > .cli, :scope > .mv-clw'), 'su tarjeta no va dentro');
+          igual(zaBotones(dz), [['Estado', 'gris']], 'su botón');
+          ok(zaW(dz).querySelector('.mv-dzb svg circle'), 'su botón sin su icono');
+          // sin red: «Estado» no abre nada y lo dice
+          zaDesliza(dz, -140); await espera(380); igual(zaDx(dz), -88, 'no se quedó abierta');
+          { const w = zaW(dz); w.classList.add('dz-mueve'); const x = zaX(dz); w.classList.remove('dz-mueve'); ok(Math.abs(x + 88) < 1, 'la tarjeta no va con el dedo: ' + x); }   // su sitio sin la transición: sin depender de los fotogramas (el arnés de WebKit los retrasa)
+          sinAviso(); M.movil._ST.red = false;
+          try { zaToque(zaW(dz).querySelector('.mv-dzb')); await hasta(() => /Sin conexión/.test((W.document.querySelector('#movil .toast') || {}).textContent || ''), 2000, 'sin red no lo dice'); await espera(200); ok(!W.document.querySelector('#movil .hoja.on'), 'sin red abrió su hoja'); }
+          finally { M.movil._ST.red = true; }
+          await hasta(() => zaW(dz) && zaDx(dz) === 0, 3000, 'la tarjeta no se cerró');
+          // con red: su hoja, la de la fila de un esporádico
+          await espera(650); zaDesliza(dz, -140); await espera(380); igual(zaDx(dz), -88, 'no se abrió otra vez');
+          zaToque(zaW(dz).querySelector('.mv-dzb'));
+          let h = await hojaCara('[data-est]', 'su hoja «Estado»');
+          ok(mvTxt(h).includes(NOMBRE2) && /ahora Activo/.test(mvTxt(h)), 'su hoja no dice de quién es: ' + mvTxt(h));
+          igual([...h.querySelectorAll('[data-est]')].map(b => [b.dataset.est, !!b.querySelector('.ck')]), [['lead', false], ['activo', true], ['pausa', false], ['terminado', false], ['cancelado', false]], 'los cinco');
+          ok(!zaW(dz) || zaDx(dz) === 0, 'la tarjeta sigue abierta debajo de la hoja');
+          C.corte.demora = 4000; clicCara('#movil .hoja [data-est="pausa"]'); await espera(80);
+          igual(cola(10).map(o => [o.campo, o.slot, o.valor && o.valor.estado]), [['cliEstado', CLIENTE2, 'pausa']], 'en su cola');
+          await hasta(() => !cn().some(t => t.includes(NOMBRE2)), 3000, 'sigue en «Activos» mientras se guarda');
+          await hasta(() => W.document.querySelector('#movil [data-a="cest"]'), 3000, 'sin la píldora');
+          // mientras se guarda, en «En pausa», su tarjeta no se desliza
+          clicCara('#movil [data-a="cest"]'); await hojaCara('[data-cest="pausa"]', 'la hoja de la píldora'); clicCara('#movil .hoja [data-cest="pausa"]');
+          await hasta(() => cn().some(t => t.includes(NOMBRE2)), 3000, 'no está en «En pausa»');
+          if (cola(10).length) ok(!zaW(dz), 'se desliza mientras se guarda');
+          C.corte.demora = 0;
+          await hasta(async () => M._in.estado.de(await M._in.idbGet('clients', CLIENTE2)) === 'pausa', 15000, 'el núcleo no lo aplicó');
+          await hasta(() => !cola(10).length, 8000, 'quedó en la cola');
+          await M.movil.releer(); await hasta(() => zaW(dz), 4000, 'guardado, no se desliza otra vez');
+          // un esporádico, igual
+          clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await espera(120);
+          const dze = 'cli|' + e; await hasta(() => zaW(dze), 3000, 'la tarjeta del esporádico, sin su envoltorio');
+          igual(zaBotones(dze), [['Estado', 'gris']], 'el botón del esporádico');
+          await espera(650); zaDesliza(dze, -140); await espera(380); zaToque(zaW(dze).querySelector('.mv-dzb'));
+          h = await hojaCara('[data-est]', 'la hoja del esporádico');
+          igual([...h.querySelectorAll('[data-est]')].filter(b => b.querySelector('.ck')).map(b => b.dataset.est), ['lead'], 'el suyo, con ✓');
+          clicCara('#movil .hoja [data-est="lead"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'el suyo no cierra');
+          igual(cola(10).length, 0, 'el suyo guardó algo');
+        } finally { C.corte.demora = 0; await C.fin(); }
+      });
+    } finally { W.sessionStorage.removeItem('mesa-movil-cest'); await sinTareas(); await hfQuitar2(); await limpiar(); }
+  });
+
+  // ---- /mesa-80 · lote 6 ----
 
 
   window.pasarBateria = pasar;

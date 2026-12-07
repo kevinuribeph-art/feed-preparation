@@ -18,6 +18,8 @@
 // una subida, «ver» (una subida no escribe en la Mesa: su referencia la pone la ventana con el turno).
 // 1.9 (Mesa 8.0, lote 4, D-628): las pestañas de Kevin junto a «Calendario» («Por qué», «Pagos») y su panel, «ver»; fuera la regla
 // de la barra del mes y su globo (ya no están).
+// 1.10 (Mesa 8.0, lote 6, D-640, D-641): el desplegable «Activos N ⌄», «ver»; cambiar el estado de un cliente (su «Estado» del
+// clic derecho, su pregunta, «Editar cliente» y la página de un esporádico), «cambiar».
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -50,8 +52,8 @@
       cambiar: 'add del carpeta-borrar repe unpick left right cover caporig setcover fmt center newclient nc-atras editclient avpick avdel delfiller xfer-go editar perquitar aprobar reactivar addmode tvsel pickcover unlock-always prevlock prevhide prevrestore delclient cp-ir cp-todas cp-nueva cp-subir'
     }],
     ['data-pp', {
-      ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
+      ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista cest hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
+      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva ep-est cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {
@@ -117,6 +119,7 @@
     ['.pp-hj-asa, .pp-pl-asa', 'ver'],                             // su menú se abre; arrastrarlas, no (ARRASTRA)
     ['.pp-fo', 'ver'],
     ['.pp-sm, .pp-sm *', 'cambiar'],                               // el menú «/»
+    ['.pp-mests [role="menuitemradio"], .pp-estq input, .pp-estq button', 'cambiar'],   // el estado de un cliente: los cinco y su pregunta (D-641)
     ['[data-vz], [data-cmp-abrir], [data-cmp-vuelta]', 'ver'],
     ['.pp-sd[data-day], .pp-md[data-day], .cmp-dd[data-day]', 'ver'],   // la ventana del día
     ['[data-tid]:not([data-tid="nueva"]), [data-nid]', 'ver'],     // abre su tarjeta para mirar
@@ -128,7 +131,7 @@
   ];
   // Las entradas de los menús (clic derecho, «⋯», ⇧F10) no tienen más identidad que su texto: «ver» las que solo abren o
   // enseñan; «cambiar», las demás que se conocen. Una entrada nueva o con el texto cambiado queda sin clasificar.
-  var MENU_VER = ['Abrir', 'Abrir la campaña', 'Abrir en una pestaña nueva', 'Copiar', 'Abrir todas las notas', 'Cerrar todas las notas'];
+  var MENU_VER = ['Abrir', 'Abrir la campaña', 'Abrir en una pestaña nueva', 'Copiar', 'Abrir todas las notas', 'Cerrar todas las notas', 'Editar cliente…', 'Estado'];   // «Estado» abre los cinco en su sitio (D-641)
   var MENU_VER_RE = [/^Descargar \d+ fotos?$/];
   var MENU_CAMBIAR = ['Nuevo cliente', 'Nueva campaña…', 'Exportar…', 'Importar…', 'Quitar portada', 'Quitar hueco', '+ Hueco', 'Pegar', 'Borrar carpeta…',
     'Nueva carpeta…', 'Subir carpeta…', 'Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nueva historia', 'Hecha', 'Volver a notas', 'Eliminar', 'Hecho',
@@ -510,7 +513,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.9',   // 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
+    version: '1.10',   // 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

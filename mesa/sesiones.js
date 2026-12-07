@@ -15,7 +15,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-275): nothing mounted, only its view and its setters
-  const VERSION = '1.26';   // 1.26: the end's piece (finHTML) and its rules are personal.js's, shared with a task's (D-590); a sporadic client's «Vista cliente» says a task's days (D-593). 1.25: a new session or meeting with an hour given; made from the field of Tareas, the field empties whole (D-587). 1.24: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.23: the cleanup at the start never runs in a window that only looks (varias ventanas, lote 3, D-554). 1.22: Planos opens on its first tab with something (D-517), its tabs ordered (D-518) and its shots up and down (D-519). 1.21: a session's aviso, a chip after its date (D-475). 1.20: a text written in its box made again, for WebKit's marks (D-453). 1.19: as the client sees it, a session's kind as its web says it (D-429). 1.18: a session or a meeting made on the iPhone, with its id (D-425). 1.17: a session's or a part's eye tells its web (D-420). 1.16: a sporadic client's Tareas with «Hechas hoy · N» (D-411). 1.15: a sporadic client's «Vista cliente» keeps the page's header, what the client doesn't see invisible, so its switch never moves (D-400); a «+» on top in Preguntas (D-403). 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
+  const VERSION = '1.27';   // 1.27: a sporadic client's page has its state's dropdown first in its actions (D-641). 1.26: the end's piece (finHTML) and its rules are personal.js's, shared with a task's (D-590); a sporadic client's «Vista cliente» says a task's days (D-593). 1.25: a new session or meeting with an hour given; made from the field of Tareas, the field empties whole (D-587). 1.24: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.23: the cleanup at the start never runs in a window that only looks (varias ventanas, lote 3, D-554). 1.22: Planos opens on its first tab with something (D-517), its tabs ordered (D-518) and its shots up and down (D-519). 1.21: a session's aviso, a chip after its date (D-475). 1.20: a text written in its box made again, for WebKit's marks (D-453). 1.19: as the client sees it, a session's kind as its web says it (D-429). 1.18: a session or a meeting made on the iPhone, with its id (D-425). 1.17: a session's or a part's eye tells its web (D-420). 1.16: a sporadic client's Tareas with «Hechas hoy · N» (D-411). 1.15: a sporadic client's «Vista cliente» keeps the page's header, what the client doesn't see invisible, so its switch never moves (D-400); a «+» on top in Preguntas (D-403). 1.14: a session or meeting of a campaign (campana), its line and «+ Nuevo» on a sporadic client's page, its photos counted by limpiar() (D-391, D-392); its line in the sporadic client's «Vista cliente» (D-393). 1.13: a sporadic client's page reads its agenda, tasks, notes and sums from the core (D-386). 1.12: a session's questions with their answers, the list of questions (MESA.preguntas) and the meeting's template v2 (D-383); a sporadic client's notes «Hechas» (D-385). 1.11: what a sporadic client sees of a session (paraCliente), its conversation in the sheet, its page's «Vista cliente» with its calendar, «Pasar a mensual» keeps its id (D-378).   // 1.10: a sporadic client's page (it was a file): its head, its agenda and calendar, its tasks and notes, its payments and its IVA; «Pasar a mensual…» with its type (D-377). 1.9: 1.9: «Reunión», one kind of session more — «Orden del día · Notas · Acuerdos», no payment, the eye crossed out by default; «Nueva reunión» from the board's calendar (D-291). 1.8: «Nueva sesión» with a day given (the board's calendar, D-285); «/-» a separator in its texts (D-283). 1.7: on the iPhone nothing mounts; M.sesiones.movil (vista, campo, editar) for the whole session (D-275). 1.6: a session's photo that hasn't come down from the server yet (lot 4 of the traspaso) waits instead of breaking the sheet, and is read again when it arrives (D-259). 1.5: with the cloud on, the loose photos are cleaned only once everything came down, and only here (D-256). 1.4: a sporadic client's file has its «Cobros», one per session and client (cobros.js); «Pasar a mensual» takes them (D-234); drawing the file never takes the focus from what is being written in it. 1.3: the sheet changes in place only what changed (D-223); seen as the client, no empty section («Aún sin detalles» if none is left) and the separator still (D-228); the end the same day, its calendar with the pointer over it; --mute for what is read (D-231). 1.2: a chip each client and «+ Cliente» (D-217); «– Fin» (D-218); fixed in «Ver como el cliente» over the board in the vista cliente (D-219); templates of material (D-220); «Duplicar sesión» (D-221). 1.1: a click writes in the sheet and the file (D-209); the sheet widens (D-210); the mood board in columns of a cell of the feed (D-211); the shots' tabs as titles (D-214); the right column 20 px inside (D-216)
   if (M.sesiones && M.sesiones._off) { try { M.sesiones._off(); } catch (e) { /* */ } }
   let P = null;                                // personal.js's own (M.personal._p)
   const OFF = [];
@@ -1024,8 +1024,9 @@
     f.addEventListener('submit', async ev => {
       ev.preventDefault(); const n = i.value.trim(); if (!n) return;
       if ([...X.CL.map(c => c.name), ...P.esps().map(e => e.txt)].some(x => String(x).toLowerCase() === n.toLowerCase())) { err.textContent = 'Ya hay un cliente con ese nombre.'; err.hidden = false; return; }
-      const now = P.ahoraISO(), e2 = { id: P.nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now };
+      const now = P.ahoraISO(), e2 = { id: P.nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now, estado: 'lead', estadoAt: now };   // born a lead (D-637)
       hecho = true; await P.hacer([{ id: e2.id, despues: e2 }]);
+      if (P.cestPoner) P.cestPoner('esporadicos', 'lead');   // its list shows it (D-640)
       X.closeDetail(); P.pintar(); if (alCrear) alCrear(e2);
     });
     const mo = new MutationObserver(() => { if (det.hidden || det.dataset.dlg !== 'pp-esp') { mo.disconnect(); if (!hecho && alCerrar) setTimeout(alCerrar, 0); } });
@@ -1069,7 +1070,7 @@
     return `<div class="pp-ep vc" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol pp-ep-fant" ${F}>${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1>${desde ? `<p class="pp-ep-fant" ${F}>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><button type="button" class="btn pp-ep-fant" ${F}>${svgI('mas')}Nuevo</button>`
+      + `<div class="pp-ep-acc">${estFant(e, F)}<button type="button" class="btn pp-ep-fant" ${F}>${svgI('mas')}Nuevo</button>`
       + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label>`
       + `<button type="button" class="ibtn pp-ep-mas pp-ep-fant" ${F}>${svgI('mas3')}</button></div></div>`
       + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, opened as it sees them (D-393)
@@ -1096,7 +1097,7 @@
     return `<div class="pp-ep" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol" data-pp="ep-volver">${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom" data-pp="ep-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(e.txt)}</h1>${desde ? `<p>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><button type="button" class="btn" data-pp="ep-nuevo" aria-haspopup="menu">${mas}Nuevo</button>`   // one «+ Nuevo» instead of four buttons (D-391)
+      + `<div class="pp-ep-acc">${estSel(e)}<button type="button" class="btn" data-pp="ep-nuevo" aria-haspopup="menu">${mas}Nuevo</button>`   // one «+ Nuevo» instead of four buttons (D-391); its state first (D-641)
       + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc"> Vista cliente</label>`   // what its client sees in its web (D-378)
       + `<button type="button" class="ibtn pp-ep-mas" data-pp="ep-mas" aria-label="Más del esporádico" title="Más">${svgI('mas3')}</button></div></div>`
       + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, one line each (D-391)
@@ -1155,7 +1156,19 @@
     if (k === 'ep-mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.right - 220, q.bottom + 4, [['pasar', 'Pasar a mensual…', () => pasar(e0)], ...P.menuEsp(e0.id)], a); }
   }
   // its IVA (D-377): «Sin IVA» goes to its new payments; a step of ⌘Z, with «Deshacer»
+  // its state, in its first row (D-641): the Mesa's dropdown; changed at once with the question of the menu (its reason, Cancelado)
+  // its place in the «Vista cliente» header (D-400): the same dropdown, invisible and inert, with no data-pp (nothing answers it)
+  const estFant = (e, F) => estSel(e).replace('<span class="pp-ep-est">', `<span class="pp-ep-est pp-ep-fant" ${F}>`).replace(' data-pp="ep-est"', ' tabindex="-1"');
+  const estSel = e => { const E = I().estado; if (!E) return ''; const ya = E.de(e); return `<span class="pp-ep-est"><select data-pp="ep-est" aria-label="Estado del esporádico">${E.ciclo.map(k => `<option value="${k}"${k === ya ? ' selected' : ''}>${P.esc(E.nombre(k))}</option>`).join('')}</select></span>`; };
   function pagCambio(t) {
+    if (t.matches('[data-pp="ep-est"]')) {
+      const e0 = espDePg(), E = I().estado; if (!e0 || !E) return true;
+      const v = t.value, ya = E.de(e0); t.value = ya;   // until it is applied
+      if (!P.puede()) { avisoTurno(); return true; }
+      const g = t.nextElementSibling && t.nextElementSibling.classList.contains('mx-sel') ? t.nextElementSibling : t, r = g.getBoundingClientRect();
+      P.estadoPedir(e0.id, v, { x: r.left, y: r.bottom + 6, foco: g, alFin: ok => { if (ok && t.isConnected) t.value = v; } });
+      return true;
+    }
     if (t.matches('[data-pp="ep-vc"]')) { const e0 = espDePg(); if (e0) { nomVigente(); if (PG.ed) nomFin(true); P.st.espVc = t.checked ? e0.id : null; P.pintar(); } return true; }   // its «Vista cliente» (D-378)
     if (!t.matches('[data-pp="ep-iva"]')) return false;
     const e0 = espDePg(); if (!e0) return true;
@@ -1187,7 +1200,9 @@
     const nS = P.sesiones().filter(k => P.conCli(k, id)).length, nT = P.tareas().filter(k => k.cliente === id).length, nN = [...P.notas(), ...P.notasHechas()].filter(k => k.cliente === id).length, nC = C ? C.vivos(id).length : 0;
     const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`, cosas = [nS && pl(nS, 'sesión', 'sesiones'), nT && pl(nT, 'tarea', 'tareas'), nN && pl(nN, 'nota', 'notas'), nC && pl(nC, 'cobro', 'cobros')].filter(Boolean);
     const lleva = (cosas.length ? `Se lleva ${cosas.length > 1 ? cosas.slice(0, -1).join(', ') + ' y ' + cosas[cosas.length - 1] : cosas[0]}` : 'Pasa sin sesiones, tareas, notas ni cobros') + (e0.sinIva ? ', y su «Sin IVA»' : '') + '.';
-    const TIP = [['redes', 'Gestión de redes', 'Tendrá su pestaña arriba; sus meses los crea Claude.'], ['contenido', 'Solo contenido', 'Tendrá su pestaña arriba, con su página de entregas.']];
+    // its state goes with it (D-637): a lead becomes active; paused, finished or cancelled, it stays so, without its tab above
+    const E = X.estado, est0 = E ? E.de(e0) : 'activo', est = est0 === 'lead' ? 'activo' : est0, sigue = est !== 'activo' ? `Sigue «${E.nombre(est)}»: sin pestaña arriba; se abre desde tu página` : '';
+    const TIP = [['redes', 'Gestión de redes', sigue ? `${sigue}; sus meses los crea Claude.` : 'Tendrá su pestaña arriba; sus meses los crea Claude.'], ['contenido', 'Solo contenido', sigue ? `${sigue}, con su página de entregas.` : 'Tendrá su pestaña arriba, con su página de entregas.']];
     let tipo = 'redes';
     X.showDialog('pp-pasar', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Pasar «${P.esc(e0.txt)}» a mensual</h3>`
       + `<form class="form pp-pasf" autocomplete="off"><label id="pp-pas-tl">Tipo de cliente</label><div class="pp-ns-tipos pp-pas-t" role="radiogroup" aria-labelledby="pp-pas-tl">${TIP.map(([k, l], i) => `<button type="button" role="radio" class="pp-ns-t${i ? '' : ' on'}" data-k="${k}" aria-checked="${!i}" tabindex="${i ? -1 : 0}">${l}</button>`).join('')}</div>`
@@ -1202,7 +1217,7 @@
       if (X.CL.some(c => String(c.name).trim().toLowerCase() === String(e0.txt).trim().toLowerCase())) { X.closeDetail(); X.toast(`Ya hay un cliente mensual que se llama «${e0.txt}»: cambia antes el nombre del esporádico.`, { ms: 7000 }); return; }
       b.disabled = true;
       // its id stays (D-378): its web (its account, its comments, its invoices) goes with it; the server never changes a client's id
-      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
+      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo, estado: est, ...(est === est0 ? { motivo: e0.motivo, estadoAt: e0.estadoAt } : {}) }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
       let sinIvaMal = false; try { if (e0.sinIva && C && C.ivaPoner) await C.ivaPoner(c.id, true); } catch (err) { sinIvaMal = true; }   // its «Sin IVA» goes with it (D-377); if not, said
       try { if (C) for (const r of C.vivos(e0.id)) await C.parche(r.id, { cliente: c.id }); }   // its payments go with it first (D-234)
       catch (err) { X.toast('No se pudo pasar sus cobros: ' + ((err && err.message) || err), { ms: 8000 }); b.disabled = false; return; }
@@ -1216,7 +1231,7 @@
       if (P.st.tcli === e0.id) P.st.tcli = c.id;
       X.closeDetail(); if (P.CARD && P.CARD.id === e0.id) P.cerrarCard(true);
       P.cvistaPoner('mensuales'); if (P.st.esp === e0.id) P.salirEsp(false); await P.refrescar(); P.pintar();
-      X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido: tiene su pestaña arriba.` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined);
+      X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido${sigue ? '.' : ': tiene su pestaña arriba.'}` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined);
     });
   }
 
@@ -1711,7 +1726,7 @@
 #mesa .pp-ep-nom:hover:not(.escribiendo){background:var(--bg-2)}#mesa .pp-ep-nom.escribiendo{background:none;box-shadow:inset 0 0 0 1px var(--pp-escr);outline:none}   /* what is written, D-213 */
 #mesa .pp-ep-t p{margin:1px 0 0;font-size:12.5px;color:var(--mute)}
 #mesa .pp-ep-sp{flex:1}
-#mesa .pp-ep-acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#mesa .pp-ep-acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#mesa .pp-ep-est .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--panel-2)}
 #mesa .pp-ep-acc .pp-ep-vcs{margin:0 2px 0 6px}   /* «Vista cliente» (D-378) */
 #mesa .pp-ep-cab .pp-ep-fant{visibility:hidden}   /* in its «Vista cliente», what the client doesn't see keeps its place: the switch doesn't move (D-400) */
 #mesa .pp-ep-nc{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:1px}

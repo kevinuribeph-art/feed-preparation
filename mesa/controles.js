@@ -15,7 +15,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.12';   // 1.12: cerrar({sinGuardar}) — closing without keeping a typed hour (a window that starts watching, D-541). 1.11: sinTeclear — a date or time field with nothing typed, so ⌘Z after choosing is the page's (D-397). 1.10: a task's hour at the foot of its date's calendar (data-con-hora, D-384). 1.9: an option's data-nota in grey beside it (.mx-precio), before the ✓ (a package's price, D-375). 1.8: a month field (<input type="month">: «may 2026», its calendar of the twelve months with ‹ year ›, «Sin mes» and «Este mes»); a dropdown's option that opens the days of a month (data-accion="rejilla": 1–28 in the calendar's look) or a calendar of months (data-accion="mes", for «Duración · Otra…») (D-304). 1.7: a calendar never narrows by the edge, it moves to the left whole; no compact field in the vencidas (D-301). 1.6: the field's placeholder in --mute, text that is read (D-231). 1.5: an option that acts instead of being chosen (data-accion: «Nuevo esporádico», D-207) fires «mx-accion» on its native and leaves the value as it was. 1.4: «Sin fecha» in the date's calendar where a date can be left empty (data-sin-fecha: a task's, D-188); an option's data-dest in grey after it (D-191). 1.2: the list's text starts where the closed field's does, the ✓ of the chosen one on the right (D-150). 1.1: its calendar's measures are the mesa's --cx-* tokens, shared with the posts' calendar (D-147)
+  const VERSION = '1.13';   // 1.13: data-cuenta — a dropdown with each option's count beside its name and at the right of its row (the clients' states, D-640). 1.12: cerrar({sinGuardar}) — closing without keeping a typed hour (a window that starts watching, D-541). 1.11: sinTeclear — a date or time field with nothing typed, so ⌘Z after choosing is the page's (D-397). 1.10: a task's hour at the foot of its date's calendar (data-con-hora, D-384). 1.9: an option's data-nota in grey beside it (.mx-precio), before the ✓ (a package's price, D-375). 1.8: a month field (<input type="month">: «may 2026», its calendar of the twelve months with ‹ year ›, «Sin mes» and «Este mes»); a dropdown's option that opens the days of a month (data-accion="rejilla": 1–28 in the calendar's look) or a calendar of months (data-accion="mes", for «Duración · Otra…») (D-304). 1.7: a calendar never narrows by the edge, it moves to the left whole; no compact field in the vencidas (D-301). 1.6: the field's placeholder in --mute, text that is read (D-231). 1.5: an option that acts instead of being chosen (data-accion: «Nuevo esporádico», D-207) fires «mx-accion» on its native and leaves the value as it was. 1.4: «Sin fecha» in the date's calendar where a date can be left empty (data-sin-fecha: a task's, D-188); an option's data-dest in grey after it (D-191). 1.2: the list's text starts where the closed field's does, the ✓ of the chosen one on the right (D-150). 1.1: its calendar's measures are the mesa's --cx-* tokens, shared with the posts' calendar (D-147)
   if (M.controles && M.controles._off) { try { M.controles._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const QS = 'select, input[type="date"], input[type="time"], input[type="month"]';
   const FLECHA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';   // Lucide arrow-right (ISC)
@@ -161,9 +161,11 @@
     const dis = !!n.disabled, lab = nombre(n);
     if (g._tipo === 'sel') {
       const o = n.options[PSI.get.call(n)], txt = o ? (o.label || o.textContent) : '';
+      // data-cuenta: its count (an option's data-nota) beside its name, in grey, as «Mensuales 9» (the clients' states, D-640)
+      const cu = n.hasAttribute('data-cuenta'), con = x => cu && x && x.dataset.nota ? `${esc(x.label || x.textContent)}<span class="mx-n">${esc(x.dataset.nota)}</span>` : esc(x ? x.label || x.textContent : '');
       // as wide as its longest option, like a <select>: only the two longest by letters are laid out (cheap), hidden under it
-      const largas = [...n.options].filter(x => !x.hidden).map(x => x.label || x.textContent).sort((a, b) => b.length - a.length).slice(0, 2);
-      const html = `<span class="mx-v"><span class="mx-t">${esc(txt)}</span><span class="mx-z" aria-hidden="true">${largas.map(x => `<span>${esc(x)}</span>`).join('')}</span></span>`;
+      const largas = [...n.options].filter(x => !x.hidden).sort((a, b) => ((b.label || b.textContent) + (cu ? b.dataset.nota || '' : '')).length - ((a.label || a.textContent) + (cu ? a.dataset.nota || '' : '')).length).slice(0, 2);
+      const html = `<span class="mx-v"><span class="mx-t">${o ? con(o) : esc(txt)}</span><span class="mx-z" aria-hidden="true">${largas.map(x => `<span>${con(x)}</span>`).join('')}</span></span>`;
       if (g._html !== html) { g.innerHTML = html; g._html = html; }
       g.disabled = dis;
       if (lab) g.setAttribute('aria-label', lab); else g.removeAttribute('aria-label');
@@ -276,6 +278,7 @@
     cerrar(false);
     const pop = crearPop('mx-list', 'listbox'), lab = b.getAttribute('aria-label');
     if (lab) pop.setAttribute('aria-label', lab);
+    if (n.hasAttribute('data-cuenta')) pop.classList.add('mx-cuentas');   // each count at the right, before its ✓ (D-640)
     const fila = o => o.hidden ? '' : `<div class="mx-o${o.dataset.accion ? ' mx-acc' : ''}${o.dataset.icono === 'no' ? ' mx-sin' : ''}" role="option" id="${pop.id}-${o.index}" data-i="${o.index}" aria-selected="${o.dataset.accion ? 'false' : o.selected}"${o.disabled ? ' aria-disabled="true"' : ''}>${esc(o.label || o.textContent)}${o.dataset.nota ? ` <span class="mx-precio">${esc(o.dataset.nota)}</span>` : ''}${o.dataset.dest ? `<span class="mx-dest">${FLECHA}${esc(o.dataset.dest)}</span>` : ''}</div>`;   // data-dest: where it takes it, in grey (D-191); data-accion: it acts (D-207)
     pop.innerHTML = [...n.children].map(c => c.tagName === 'OPTGROUP' ? `<div role="group" aria-label="${esc(c.label)}"><div class="mx-gl" aria-hidden="true">${esc(c.label)}</div>${[...c.children].map(fila).join('')}</div>` : c.tagName === 'OPTION' ? fila(c) : '').join('');
     pop.style.minWidth = b.offsetWidth + 'px';
@@ -714,7 +717,7 @@
 #mesa .mx-o.mx-acc::before{content:'';position:absolute;left:7px;top:50%;width:14px;height:14px;margin-top:-7px;background:currentColor;-webkit-mask:var(--i-plus) center/contain no-repeat;mask:var(--i-plus) center/contain no-repeat}
 #mesa .mx-o.mx-acc.mx-sin{padding-left:7px}#mesa .mx-o.mx-acc.mx-sin::before{display:none}
 #mesa .mx-o.mx-acc::after{content:'';position:absolute;left:-2px;right:-2px;top:-3px;height:1px;background:var(--line2)}
-#mesa .mx-precio{margin-left:6px;font-weight:400;color:var(--mute)}#mesa .mx-dest{margin-left:8px;font-weight:400;color:var(--mute)}#mesa .mx-dest svg{width:12px;height:12px;margin-right:3px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mesa .mx-precio{margin-left:6px;font-weight:400;color:var(--mute)}#mesa .mx-n{margin-left:5px;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}#mesa .mx-cuentas .mx-o{display:flex;align-items:center}#mesa .mx-cuentas .mx-precio{margin-left:auto;padding-left:18px;font-variant-numeric:tabular-nums}#mesa .mx-dest{margin-left:8px;font-weight:400;color:var(--mute)}#mesa .mx-dest svg{width:12px;height:12px;margin-right:3px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #mesa .mx-gl{padding:8px 12px 4px 5px;font-size:11px;font-weight:600;color:var(--mute)}#mesa [role="group"]+[role="group"] .mx-gl{margin-top:4px;border-top:1px solid var(--line2);padding-top:10px}
 #mesa .mx-tlist{max-height:288px}#mesa .mx-tlist .mx-o{font-variant-numeric:tabular-nums}
 #mesa .mx-calpop{width:280px;padding:12px 12px 8px}

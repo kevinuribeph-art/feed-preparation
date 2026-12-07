@@ -43135,9 +43135,9 @@
           ok(zaW(dz).querySelector('.mv-dzb svg circle'), 'su botón sin su icono');
           // sin red: «Estado» no abre nada y lo dice
           zaDesliza(dz, -140); await espera(380); igual(zaDx(dz), -88, 'no se quedó abierta');
-          ok(Math.abs(zaX(dz) + 88) < 1, 'la tarjeta no se movió con el dedo: ' + zaX(dz));
+          { const w = zaW(dz); w.classList.add('dz-mueve'); const x = zaX(dz); w.classList.remove('dz-mueve'); ok(Math.abs(x + 88) < 1, 'la tarjeta no va con el dedo: ' + x); }   // su sitio sin la transición: sin depender de los fotogramas (el arnés de WebKit los retrasa)
           sinAviso(); M.movil._ST.red = false;
-          try { zaToque(zaW(dz).querySelector('.mv-dzb')); await espera(400); ok(!W.document.querySelector('#movil .hoja.on'), 'sin red abrió su hoja'); ok(/Sin conexión/.test(avisoCara()), 'sin red no lo dice: ' + avisoCara()); }
+          try { zaToque(zaW(dz).querySelector('.mv-dzb')); await hasta(() => /Sin conexión/.test((W.document.querySelector('#movil .toast') || {}).textContent || ''), 2000, 'sin red no lo dice'); await espera(200); ok(!W.document.querySelector('#movil .hoja.on'), 'sin red abrió su hoja'); }
           finally { M.movil._ST.red = true; }
           await hasta(() => zaW(dz) && zaDx(dz) === 0, 3000, 'la tarjeta no se cerró');
           // con red: su hoja, la de la fila de un esporádico

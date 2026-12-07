@@ -8320,8 +8320,7 @@ ${TK_FUENTES}
     const c = CL.find(x => x.id === cli), q = c && cuotaDe(c, m), t = q && acuTramo(q, m);
     // a monthly one without «Cubre desde» (one of before): never before its first invoice of a month, or this month with none
     const ini = q && !q.desde ? rs.reduce((a, r) => COB_MES.test(r.periodo || '') && r.periodo < a ? r.periodo : a, hoy.slice(0, 7)) : '';
-    const parado = c && !cliVe(cliEstDe(c), 'solas') ? String(c.estadoAt || '').slice(0, 7) || '0000-00' : '';   // not active: from the month it stopped, no «sin emitir» (D-638)
-    if (t && !cobCubre(rs, m) && !(ini && m < ini) && !(parado && m >= parado)) {   // the run of the stretch without an invoice that holds this month
+    if (t && !cobCubre(rs, m) && !(ini && m < ini)) {   // the run of the stretch without an invoice that holds this month
       let de = m, ha = m;
       while (de > t.de && !cobCubre(rs, addMonths(de, -1))) de = addMonths(de, -1);
       while (ha < t.hasta && !cobCubre(rs, addMonths(ha, 1))) ha = addMonths(ha, 1);
@@ -10045,7 +10044,8 @@ ${TK_FUENTES}
     if (pago) { c.acuerdo = { pago }; c.acuerdoAt = now; }
     if (entregasDia != null && entregasDia !== '') { c.entregasDia = +entregasDia; c.entregasDiaAt = now; }
     if (cliEstOk(estado) && estado !== 'activo') {   // born active; a sporadic one passed keeps its own, with its date and reason (D-637)
-      c.estado = estado; c.estadoAt = typeof estadoAt === 'string' && !isNaN(Date.parse(estadoAt)) ? new Date(Date.parse(estadoAt)).toISOString() : now;
+      const t = typeof estadoAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(estadoAt) ? Date.parse(estadoAt) : NaN;   // a date of before, never one to come
+      c.estado = estado; c.estadoAt = !isNaN(t) && t <= Date.now() ? new Date(t).toISOString() : now;
       const mot = estado === 'cancelado' ? String(motivo || '').trim().slice(0, CLI_MOTIVO_MAX) : ''; if (mot) c.motivo = mot;
     }
     await idbPut('clients', cid, c);

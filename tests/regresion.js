@@ -43011,16 +43011,18 @@
       });
     } finally { W.sessionStorage.removeItem('mesa-movil-cest'); await sinTareas(); await hfQuitar2(); await limpiar(); }
   });
-  prueba('HF14', 'Arreglos de la revisión del lote 6 (D-638, D-640 a D-642): un cliente que no está activo no tiene «Factura sin emitir» de los meses parado (su línea, la pastilla de su mes y la línea de su acuerdo, «no se crea sola mientras esté …»); «+ Esporádico» lleva la lista a «Leads»; «Pasar a mensual…» conserva el motivo y la fecha; un motivo largo del iPhone se recorta; en «Vista cliente» de un esporádico el interruptor no se mueve', async () => {
+  prueba('HF14', 'Arreglos de la revisión del lote 6 (D-638, D-640 a D-642): un cliente que no está activo no tiene «Factura sin emitir» en lo urgente (su línea) y su acuerdo dice «no se crea sola mientras esté …»; «Pagos» dice lo que dice su acuerdo; «+ Esporádico» lleva la lista a «Leads»; «Pasar a mensual…» conserva el motivo y la fecha; un motivo largo del iPhone se recorta; en «Vista cliente» de un esporádico el interruptor no se mueve', async () => {
     // 1 · las facturas sin emitir de un cliente parado
     await jeBase({ reloj: '2026-12-06T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
     try {
       const C0 = M._in.cob, lin = () => (C0.linea(CLIENTE) || {}).k, pill = () => (C0.pagosMes(CLIENTE, '2026-12') || []).map(x => x.e.k), acu = () => C0.resumen(M._in.CL.find(c => c.id === CLIENTE));
       igual([lin(), pill().includes('sinemitir')], ['sin', true], 'activo: su factura de diciembre, sin emitir');
+      ok(C0.urgente(CLIENTE) && C0.urgente(CLIENTE).e.k === 'sinemitir', 'activo: lo urgente, su factura sin emitir');
       ok(/se crea sola el día/.test(acu()), 'activo, su acuerdo: ' + acu());
       await M.estadoCliente(CLIENTE, 'pausa');
       ok(lin() !== 'sin', 'en pausa, su línea dice «Factura sin emitir»');
-      ok(!pill().includes('sinemitir'), 'en pausa, la pastilla de diciembre: ' + json(pill()));
+      ok(!(C0.urgente(CLIENTE) && C0.urgente(CLIENTE).e.k === 'sinemitir'), 'en pausa, lo urgente es su factura sin emitir');
+      ok(pill().includes('sinemitir'), '«Pagos» dice lo que dice su acuerdo, también en pausa: ' + json(pill()));
       ok(/no se crea sola mientras esté «En pausa»/.test(acu()) && !/se crea sola el día/.test(acu()), 'en pausa, su acuerdo: ' + acu());
       ok(!(C0.pagosMes(CLIENTE, '2026-11') || []).some(x => x.e.k === 'sinemitir'), 'noviembre, cobrada');
       await M.estadoCliente(CLIENTE, 'activo');
@@ -43049,6 +43051,7 @@
       await hasta(() => M._in.CL.some(c => c.name === 'Pausa HF14'), 4000, 'el mensual nuevo');
       const c = M._in.CL.find(x => x.name === 'Pausa HF14'); nuevos.push(c.id);
       igual([c.estado, c.motivo, c.estadoAt], ['cancelado', 'Cerró el local', at0], 'el mensual de un cancelado');
+      for (const [i, at] of [['hf14-f', '2099-01-01T00:00:00.000Z'], ['hf14-r', '1']]) { await M.addClient({ id: i, name: 'Fecha ' + i, estado: 'pausa', estadoAt: at }); nuevos.push(i); const x = M._in.CL.find(y => y.id === i); ok(Date.parse(x.estadoAt) <= Date.now() && Date.parse(x.estadoAt) > Date.now() - 60000, `addClient con estadoAt «${at}»: ${x.estadoAt}`); }
       if (P.salirEsp) P.salirEsp(); paginaCerrada();
       // 5 · «Vista cliente» de un esporádico: el interruptor no se mueve con su desplegable de estado
       await paginaAbierta(); P.abrirEsp(a); await hasta(() => q('.pp-ep [data-pp="ep-vc"]'), 3000, 'su página');

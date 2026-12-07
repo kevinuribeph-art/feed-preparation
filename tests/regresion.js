@@ -42982,7 +42982,7 @@
           ok(/^Activos \d+$/.test(mvTxt(p)), 'la píldora: ' + mvTxt(p));
           ok(cn().some(t => t.includes(NOMBRE)) && !cn().some(t => t.includes(NOMBRE2)), 'enseña uno en pausa: ' + json(cn()));
           clicCara('#movil [data-a="cest"]'); let h = await hojaCara('[data-cest]', 'su hoja');
-          igual([...h.querySelectorAll('[data-cest]')].map(b => [b.dataset.cest, mvTxt(b.querySelector('.mv-cest-n')), !!b.querySelector('.ck')]), [['activo', String(M._in.CL.filter(c => M._in.estado.de(c) === 'activo').length), true], ['pausa', '1', false]], 'su hoja');
+          igual([...h.querySelectorAll('[data-cest]')].map(b => [b.dataset.cest, mvTxt(b.querySelector('.mv-cest-n')), !!b.querySelector('.ck svg')]), [['activo', String(M._in.CL.filter(c => M._in.estado.de(c) === 'activo').length), true], ['pausa', '1', false]], 'su hoja');
           clicCara('#movil .hoja [data-cest="pausa"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre');
           await hasta(() => cn().some(t => t.includes(NOMBRE2)), 3000, 'los de «En pausa»'); ok(!cn().some(t => t.includes(NOMBRE)), 'sigue el activo');
           igual(JSON.parse(W.sessionStorage.getItem('mesa-movil-cest')).mensuales, 'pausa', 'la pestaña no lo recuerda');

@@ -43076,7 +43076,7 @@
     } finally { await sinTareas(); await limpiar(); }
   });
 
-  prueba('HF15', 'Los estados en una ventana que solo mira (D-640, D-641, solomira 1.10): el desplegable «Activos N ⌄» es «ver» y filtra; «Estado» del clic derecho, sus cinco, su pregunta, el desplegable de «Editar cliente» y el de la página de un esporádico son «cambiar» y se frenan con el aviso, sin cambiar nada', async () => {
+  prueba('HF15', 'Los estados en una ventana que solo mira (D-640, D-641, solomira 1.10): el desplegable «Activos N ⌄» es «ver» y filtra, y «Estado» del clic derecho, que abre los cinco con el suyo, también; los cinco, su pregunta, el desplegable de «Editar cliente» y el de la página de un esporádico son «cambiar» y se frenan con el aviso, sin cambiar nada', async () => {
     await tablero([pub(1)]); await sinTareas();
     let e = null;
     try {
@@ -43089,14 +43089,14 @@
       const blq = q(`.pp-clientes .pp-blq[data-pp="cliente"][data-c="${CLIENTE}"]`); ok(blq, 'sin el bloque');
       vaMenu(blq); await hasta(() => q('.cpmenu [role="menuitem"]'), 2000, 'su menú');
       const it = t => [...qa('.cpmenu [role="menuitem"]')].find(x => x.textContent.trim().startsWith(t));
-      igual([cl(it('Abrir')), cl(it('Editar cliente')), cl(it('Estado'))], ['ver', 'ver', 'cambiar'], 'su menú');
+      igual([cl(it('Abrir')), cl(it('Editar cliente')), cl(it('Estado'))], ['ver', 'ver', 'ver'], 'su menú (abrir los cinco es mirar el suyo)');
       // sus cinco y la pregunta, abiertos antes de mirar
       it('Estado').click(); await hasta(() => q('.cpmenu.pp-mests'), 2000, 'los cinco');
       igual([...qa('.cpmenu.pp-mests [role="menuitemradio"]')].map(cl), ['cambiar', 'cambiar', 'cambiar', 'cambiar', 'cambiar'], 'los cinco');
       [...qa('.cpmenu.pp-mests [role="menuitemradio"]')].find(x => x.textContent.includes('Cancelado')).click();
       await hasta(() => q('.pp-estq [data-q="si"]'), 3000, 'la pregunta');
       vaOn(); vaSinAviso();
-      igual([cl(q('.pp-estq .pp-estq-m')), cl(q('.pp-estq [data-q="si"]'))], ['cambiar', 'cambiar'], 'la pregunta');
+      igual([cl(q('.pp-estq .pp-estq-m')), cl(q('.pp-estq [data-q="si"]'))], ['campo', 'cambiar'], 'la pregunta (el motivo, un campo: solo lectura)');
       vaClic(q('.pp-estq [data-q="si"]')); await espera(120);
       ok(vaAviso(), 'sin el aviso de abajo'); igual(hfE().de(M._in.CL.find(c => c.id === CLIENTE)), 'activo', 'lo cambió mirando');
       vaOff(); M.personal._p.cerrarMenu && M.personal._p.cerrarMenu(); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);

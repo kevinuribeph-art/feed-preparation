@@ -21363,7 +21363,7 @@
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
-    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); W.localStorage.removeItem('mesa-movil-ops8'); W.localStorage.removeItem('mesa-movil-ops9'); } catch (e) { /* */ } } } };
+    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); W.localStorage.removeItem('mesa-movil-ops8'); W.localStorage.removeItem('mesa-movil-ops9'); W.localStorage.removeItem('mesa-movil-ops10'); } catch (e) { /* */ } } } };
   }
   const avisoCara = () => { const t = W.document.querySelector('#movil .toast.on'); return t ? t.textContent : ''; };
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
@@ -42930,6 +42930,86 @@
       await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'lead', 3000, 'desde su página');
       await M.personal.render(); igual(q('.pp-ep [data-pp="ep-est"]').value, 'lead', 'la página no lo enseña');
     } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); await hfQuitar2(); await limpiar(); }
+  });
+  prueba('HF12', 'El estado desde el iPhone, en el núcleo (D-642): cliEstado; lo visto es su estado y su motivo (el de un cancelado); aplica la regla de MESA.estadoCliente en un mensual y en un esporádico; lo mismo otra vez, ya; cambiado en el Mac, choque, salvo si el Mac hizo lo mismo; con «Programado» por delante lo dice; un estado no válido o un cliente que no está, error', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    let e = null;
+    try {
+      await hfPersonal(); e = await hfEsp('Esporádico HF12');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          const val = op => M._in.movil.valor(op), cli = () => M._in.idbGet('clients', CLIENTE);
+          igual(await val({ slot: CLIENTE, campo: 'cliEstado' }), { v: { estado: 'activo', motivo: '' } }, 'lo visto de un mensual');
+          igual(await val({ slot: e, campo: 'cliEstado' }), { v: { estado: 'lead', motivo: '' } }, 'lo visto de un esporádico');
+          let y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo', motivo: '' } }); ok(y.ok && !y.ya, 'a «En pausa»: ' + json(y));
+          igual((await cli()).estado, 'pausa', 'no cambió');
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo', motivo: '' } }); ok(y.ok && y.ya, 'lo mismo otra vez: ' + json(y));
+          await M._in.idbPut('clients', CLIENTE, { ...(await cli()), estado: 'terminado', estadoAt: new Date(Date.now() + 1000).toISOString() }); await M._in.loadClients();   // cambiado en el Mac
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'lead' }, visto: { estado: 'pausa', motivo: '' } });
+          igual(y.choque && y.choque.ahora, { estado: 'terminado', motivo: '' }, 'lo del Mac no es un choque: ' + json(y)); igual((await cli()).estado, 'terminado', 'pisó lo del Mac');
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'terminado' }, visto: { estado: 'pausa', motivo: '' } }); ok(y.ok && y.ya, 'el Mac hizo lo mismo: ' + json(y));
+          y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'cancelado', motivo: 'Cerró la tienda' }, visto: { estado: 'terminado', motivo: '' } });
+          ok(y.ok && /1 publicación «Programado»: sigue en Zernio/.test((y.avisos || [])[0] || ''), 'sus Programadas: ' + json(y));
+          igual([(await cli()).estado, (await cli()).motivo], ['cancelado', 'Cerró la tienda'], 'cancelado con su motivo');
+          igual(await val({ slot: CLIENTE, campo: 'cliEstado' }), { v: { estado: 'cancelado', motivo: 'Cerró la tienda' } }, 'lo visto de un cancelado');
+          { const B = await M._in.idbGet('boards', key); igual(M._in.estadoDe(B.slots.find(x => x.id === 'r3'), B), 'programado', 'tocó la Programada'); }
+          y = await xfAplica({ slot: e, campo: 'cliEstado', valor: { estado: 'terminado' }, visto: { estado: 'lead', motivo: '' } }); ok(y.ok, 'el esporádico: ' + json(y));
+          igual((await M._in.idbGet('tareas', e)).estado, 'terminado', 'el esporádico no cambió');
+          igual((await xfAplica({ slot: e, campo: 'cliEstado', valor: { estado: 'archivado' }, visto: { estado: 'terminado', motivo: '' } })).error, 'estado no válido', 'un estado que no existe');
+          igual((await xfAplica({ slot: 'nadie-hf12', campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo', motivo: '' } })).error, 'no existe', 'un cliente que no está');
+        } finally { await C.fin(); }
+      });
+    } finally { await sinTareas(); await limpiar(); }
+  });
+
+  prueba('HF13', 'El estado en el iPhone (D-640, D-642): en «Clientes», sin píldora con todos activos; con alguno que no, «Activos N ⌄» junto al título, con su hoja (sus estados, su cuenta y ✓) que enseña solo los de su estado, recordado en la pestaña; la página de un esporádico (y la de uno de solo contenido) con su fila «Estado» y su hoja de cinco; «Cancelado», su pregunta con el motivo; se guarda en su cola, mesa-movil-ops10 (nunca en una de antes), y el núcleo lo aplica', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const cola = n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]');
+    try {
+      await hfPersonal(); await hfCli2(); const e = await hfEsp('Esporádico HF13');
+      for (const k of ['mesa-movil-cest']) W.sessionStorage.removeItem(k); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await M.movil.releer(); W.location.hash = '#clientes'; await hasta(() => W.document.querySelector('#movil .clis'), 6000, 'Clientes: ' + mvTxt(W.document.getElementById('movil')).slice(0, 300) + ' · ' + json((W.MESA_ERRORES || []).slice(0, 3)));
+          const cn = () => [...W.document.querySelectorAll('#movil .clis .cli')].map(b => mvTxt(b));
+          ok(!W.document.querySelector('#movil [data-a="cest"]'), 'con todos activos sale la píldora');
+          C.sv.escribirMac('clients', CLIENTE2, { ...(await M._in.idbGet('clients', CLIENTE2)), estado: 'pausa', estadoAt: new Date().toISOString() });   // el Mac lo pone en pausa
+          const mm = await C.n.mirar(); ok(mm && mm.nuevos >= 1, 'no bajó lo del Mac: ' + json(mm));
+          await hasta(() => W.document.querySelector('#movil [data-a="cest"]'), 6000, 'la píldora con lo bajado del Mac');
+          const p = W.document.querySelector('#movil [data-a="cest"]'); ok(p.closest('.mv-cest-h') && p.closest('.mv-cest-h').querySelector('h1'), 'la píldora no va junto al título');
+          ok(/^Activos \d+$/.test(mvTxt(p)), 'la píldora: ' + mvTxt(p));
+          ok(cn().some(t => t.includes(NOMBRE)) && !cn().some(t => t.includes(NOMBRE2)), 'enseña uno en pausa: ' + json(cn()));
+          clicCara('#movil [data-a="cest"]'); let h = await hojaCara('[data-cest]', 'su hoja');
+          igual([...h.querySelectorAll('[data-cest]')].map(b => [b.dataset.cest, mvTxt(b.querySelector('.mv-cest-n')), !!b.querySelector('.ck')]), [['activo', String(M._in.CL.filter(c => M._in.estado.de(c) === 'activo').length), true], ['pausa', '1', false]], 'su hoja');
+          clicCara('#movil .hoja [data-cest="pausa"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre');
+          await hasta(() => cn().some(t => t.includes(NOMBRE2)), 3000, 'los de «En pausa»'); ok(!cn().some(t => t.includes(NOMBRE)), 'sigue el activo');
+          igual(JSON.parse(W.sessionStorage.getItem('mesa-movil-cest')).mensuales, 'pausa', 'la pestaña no lo recuerda');
+          // Esporádicos: el suyo
+          clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await espera(120);
+          igual(mvTxt(W.document.querySelector('#movil [data-a="cest"]')), 'Leads 1', 'la píldora de los esporádicos');
+          // la página del esporádico: su fila «Estado» y su hoja
+          await irMovil('#esp/' + e, '#movil .mv-estg [data-a="cliest"]');
+          const f = W.document.querySelector('#movil .mv-estg [data-a="cliest"]'); igual(mvTxt(f), 'Estado Lead', 'su fila');
+          clicCara('#movil .mv-estg [data-a="cliest"]'); h = await hojaCara('[data-est]', 'su hoja «Estado»');
+          igual([...h.querySelectorAll('[data-est]')].map(b => [b.dataset.est, !!b.querySelector('.ck')]), [['lead', true], ['activo', false], ['pausa', false], ['terminado', false], ['cancelado', false]], 'los cinco');
+          clicCara('#movil .hoja [data-est="cancelado"]'); h = await hojaCara('[data-mot]', 'la pregunta de «Cancelado»');
+          ok(/¿Pasar «Esporádico HF13» a «Cancelado»\?/.test(mvTxt(h)) && !/Programado/.test(mvTxt(h)), 'la pregunta: ' + mvTxt(h));
+          h.querySelector('[data-mot]').value = 'No siguió';
+          C.corte.demora = 1500; clicCara('#movil .hoja [data-a2="si"]'); await espera(80);
+          igual(cola(10).map(o => [o.campo, o.slot, o.valor, o.visto]), [['cliEstado', e, { estado: 'cancelado', motivo: 'No siguió' }, { estado: 'lead', motivo: '' }]], 'en su cola');
+          ok(!['', '2', '3', '4', '5', '6', '7', '8', '9'].some(n => cola(n).some(o => o.campo === 'cliEstado')), 'en una cola que lee una Mesa anterior');
+          C.corte.demora = 0;
+          await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'cancelado', 15000, 'el núcleo no lo aplicó');
+          igual((await M._in.idbGet('tareas', e)).motivo, 'No siguió', 'su motivo'); await hasta(() => !cola(10).length, 8000, 'quedó en la cola');
+          // un cliente de solo contenido: su fila también
+          await M._in.editarCliente(CLIENTE2, o => ({ ...o, servicio: 'contenido', servicioAt: new Date().toISOString() })); await M._in.loadClients(); await M.movil.releer();
+          await irMovil('#cli/' + CLIENTE2, '#movil .mv-estg [data-a="cliest"]');
+          igual(mvTxt(W.document.querySelector('#movil .mv-estg [data-a="cliest"]')), 'Estado En pausa', 'la fila de solo contenido');
+        } finally { await C.fin(); }
+      });
+    } finally { W.sessionStorage.removeItem('mesa-movil-cest'); await sinTareas(); await hfQuitar2(); await limpiar(); }
   });
   // ---- /mesa-80 · lote 6 ----
 

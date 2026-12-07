@@ -8931,6 +8931,9 @@ ${TK_FUENTES}
   // emptied, the first with someone
   const cliEstCuentas = ests => CLI_EST_FILTRO.map(k => ({ k, t: CLI_EST[k][1], n: ests.filter(e => e === k).length })).filter(x => x.n);
   const cliEstElige = (ests, pedido) => { const l = cliEstCuentas(ests); return l.some(x => x.k === pedido) ? pedido : l.length ? l[0].k : 'activo'; };
+  // a list's filter by state (D-640, the Mac's and the iPhone's): the one shown, the states with someone and whether its dropdown shows
+  // (not if all are active, or there are none)
+  const cliEstVista = (ests, pedido) => { const l = cliEstCuentas(ests); return { k: cliEstElige(ests, pedido), l, ver: !(l.length <= 1 && (!l.length || l[0].k === 'activo')) }; };
   // the posts «Programado» from today on of a client (in its boards; never touched: they stay in Zernio, D-639)
   async function cliProgramadas(id) {
     const hoy = madParts(ahora()).day, bs = ((await idbAll('boards')) || []).map(b => (S && b && b.key === S.key ? S : b)).filter(b => b && b.client === id);
@@ -11053,8 +11056,25 @@ ${TK_FUENTES}
     }
     return { ok: true, avisos: [txt] };
   }
+  // a client's state from the iPhone (D-642), its own queue (mesa-movil-ops10): MESA.estadoCliente's rule, a monthly or a sporadic one;
+  // what it saw is its state and its reason (a cancelled one's)
+  async function cliEstRec(id) {
+    await loadClients(); const c = CL.find(x => x.id === id); if (c) return c;
+    const r = M.personal && M.personal.valor ? await M.personal.valor(id) : null; return r && r.tipo === 'esporadico' && !r.pasado ? r : null;
+  }
+  const cliEstVer = r => ({ estado: cliEstDe(r), motivo: cliEstDe(r) === 'cancelado' ? String(r.motivo || '') : '' });
+  async function cliEstadoVisto(op) { const r = await cliEstRec(op.slot); return r ? { v: cliEstVer(r) } : { error: 'no existe' }; }
+  async function cliEstadoOperar(op) {
+    const o = op.valor || {}; if (!cliEstOk(o.estado)) return { error: 'estado no válido' };
+    if (o.motivo != null && (typeof o.motivo !== 'string' || o.motivo.length > CLI_MOTIVO_MAX)) return { error: 'motivo no válido' };
+    const r = await cliEstRec(op.slot); if (!r) return { error: 'no existe' };
+    const res = await M.estadoCliente(op.slot, o.estado, { motivo: o.motivo || '' });
+    if (!res || res.error) return { error: locked ? 'sin turno' : (res && res.error) || 'no se pudo guardar' };
+    return { ok: true, ...(res.igual ? { ya: true } : {}), avisos: res.programadas ? [res.programadas === 1 ? 'Tiene 1 publicación «Programado»: sigue en Zernio.' : `Tiene ${res.programadas} publicaciones «Programado»: siguen en Zernio.`] : [] };
+  }
+  const cliEstadoFinal = op => { const o = op.valor || {}; return { estado: o.estado, motivo: o.estado === 'cancelado' ? String(o.motivo || '').trim().slice(0, CLI_MOTIVO_MAX) : '' }; };
   const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar], avisoTipo: [avisoVisto, avisoOperar], avisoAuto: [avisoVisto, avisoOperar], avisoCosa: [avisoVisto, avisoOperar],   // D-474: the avisos
-    entFecha: [entFechaVisto, entFechaOperar], entEliminar: [entEliminarVisto, entEliminarOperar], entDevolver: [entDevolverVisto, entDevolverOperar], cobVence: [cobVenceVisto, cobVenceOperar], acuRenegociar: [acuRenegociarVisto, acuRenegociarOperar] };   // D-508
+    entFecha: [entFechaVisto, entFechaOperar], entEliminar: [entEliminarVisto, entEliminarOperar], entDevolver: [entDevolverVisto, entDevolverOperar], cobVence: [cobVenceVisto, cobVenceOperar], acuRenegociar: [acuRenegociarVisto, acuRenegociarOperar], cliEstado: [cliEstadoVisto, cliEstadoOperar] };   // cliEstado: D-642, mesa-movil-ops10   // D-508
   async function valorAsync(op) {
     if (op && NUEVAS6[op.campo]) return NUEVAS6[op.campo][0](op);   // lot 6 (D-423 to D-426)
     if (op && op.campo === 'campEnt') return campEntVisto(op);   // a campaign's deliverable done or not (D-394)
@@ -11215,6 +11235,7 @@ ${TK_FUENTES}
     if (op.campo === 'entFecha') return { fecha: (op.valor && op.valor.fecha) || '' };
     if (op.campo === 'cobVence') return { vence: (op.valor && op.valor.vence) || '' };
     if (op.campo === 'acuRenegociar') return { renegociar: (op.valor && op.valor.renegociar) || '' };
+    if (op.campo === 'cliEstado') return cliEstadoFinal(op);   // the same state (and reason) chosen on the Mac: done (D-642)
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente' || op.campo === 'tareaFin') return op.valor || '';   // tareaFin: its last day (D-590)
     if (op.campo === 'sesNombre') return String(op.valor ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -13154,7 +13175,7 @@ ${TK_FUENTES}
     // the invoices (D-232, mesa ≥ 4.26): read once per tab, their states, sums and writes; for cobros.js, personal.js and sesiones.js
     mes: { leer: mesLeer, listo: () => !!MES, mal: () => mesMal, get: (c, m) => MES ? MES.get(mesClave(c, m)) || null : null, deCliente: infDe, MESES: COB_MESES },   // D-238 (informe.js); listo once read: while it reads again, what was read stays (nothing jumps)
     // a client's state (D-637 to D-640): its names, what each shows, its counts for the dropdown and the posts programmed of one
-    estado: { ciclo: CLI_EST_CICLO, filtro: CLI_EST_FILTRO, nombre: k => (CLI_EST[k] || CLI_EST.activo)[0], plural: k => (CLI_EST[k] || CLI_EST.activo)[1], ok: cliEstOk, de: cliEstDe, ve: cliVe, deId: cliEstId, veAlguno: cliVeAlguno, cuentas: cliEstCuentas, elige: cliEstElige, programadas: cliProgramadas, MOTIVO_MAX: CLI_MOTIVO_MAX },
+    estado: { ciclo: CLI_EST_CICLO, filtro: CLI_EST_FILTRO, nombre: k => (CLI_EST[k] || CLI_EST.activo)[0], plural: k => (CLI_EST[k] || CLI_EST.activo)[1], ok: cliEstOk, de: cliEstDe, ve: cliVe, deId: cliEstId, veAlguno: cliVeAlguno, cuentas: cliEstCuentas, elige: cliEstElige, vista: cliEstVista, programadas: cliProgramadas, MOTIVO_MAX: CLI_MOTIVO_MAX },
     cob: { leer: cobLeer, vivos: cobVivos, get: id => COB && COB.get(id), estado: cobEstado, deTramo: cobDeTramo, solaId, esSola, solasDe, solasPasar, solasPuede,   // D-533
       RENEG_DIAS, RENEG_CORTE, renegFines, renegDe, renegSig, renegInfo, renegPend, renegAvisa,   // D-535 to D-538
       cuota: cuotaDe, fechas: cobFechas, proxima: cobProxima, urgente: cobUrgente, linea: cobLineaDe, pagosMes: cobPagosMes, porCobrar: cobPorCobrar, totales: cobTotales, pdfCopia: cobPdfCopia,

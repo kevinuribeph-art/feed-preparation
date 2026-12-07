@@ -694,9 +694,9 @@
   function cestPoner(kind, k) { if (st.cest[kind] === k) return; st.cest = { ...st.cest, [kind]: k }; ssSet(SS_CEST, JSON.stringify(st.cest)); }
   function cestDe(kind, lista) {
     const E = estX(); if (!E) return { k: null, l: [], ver: false };
-    const ests = lista.map(E.de), l = E.cuentas(ests), k = E.elige(ests, st.cest[kind] || 'activo');
-    if (k !== st.cest[kind] && lista.length) cestPoner(kind, k);   // left empty: the first with someone, kept
-    return { k, l, ver: !(l.length <= 1 && (!l.length || l[0].k === 'activo')) };
+    const r = E.vista(lista.map(E.de), st.cest[kind] || 'activo');   // the core's rule (the iPhone's too)
+    if (r.k !== st.cest[kind] && lista.length) cestPoner(kind, r.k);   // left empty: the first with someone, kept
+    return r;
   }
   const enCest = (kind, lista) => { const c = cestDe(kind, lista); return c.k ? lista.filter(r => estDe(r) === c.k) : lista; };
   const selCest = (kind, c) => !c.ver ? '' : `<span class="pp-cest"><select data-pp="cest" data-v="${kind}" data-cuenta aria-label="${kind === 'esporadicos' ? 'Esporádicos' : 'Mensuales'} por estado">${c.l.map(x => `<option value="${x.k}" data-nota="${x.n}"${x.k === c.k ? ' selected' : ''}>${esc(x.t)}</option>`).join('')}</select></span>`;
@@ -994,7 +994,7 @@
       const sig = espProxima(e.id, hoy);
       // its counts as its Mac block says them (espHTML): its sessions, its open tasks and its notes (D-424)
       const cuentas = { ses: sesiones().filter(k => conCli(k, e.id)).length, tareas: tareas().filter(k => k.cliente === e.id && !k.hecha).length, notas: notas().filter(k => k.cliente === e.id).length };
-      return { id: e.id, nombre: String(e.txt || ''), cuentas, proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
+      return { id: e.id, nombre: String(e.txt || ''), estado: estDe(e), cuentas, proxima: sig ? { id: sig.id, txt: String(sig.txt || ''), fecha: sig.fecha, hora: sig.hora || '', reunion: esReunion(sig), tramo: tramo(sig) } : null };
     });
   }
   // the same page for the iPhone: plain copies, each appointment with its span written (tramo) and each invoice with its name,
@@ -1002,7 +1002,7 @@
   function espMovil(id) {
     const d = espDatos(id); if (!d) return null;
     const C = I().cob, h = d.hoy, ses = k => ({ id: k.id, txt: String(k.txt || ''), fecha: k.fecha || null, hora: k.hora || '', reunion: esReunion(k), tramo: k.fecha ? tramo(k) : '' });
-    return { id, nombre: String(d.e.txt || ''), desde: d.e.creada || null, desdeTxt: espDesde(d.e), hoy: h,
+    return { id, nombre: String(d.e.txt || ''), estado: estDe(d.e), motivo: estDe(d.e) === 'cancelado' ? String(d.e.motivo || '') : '', desde: d.e.creada || null, desdeTxt: espDesde(d.e), hoy: h,   // its state (D-642)
       agenda: { proximas: d.agenda.proximas.map(ses), sinFecha: d.agenda.sinFecha.map(ses), pasadas: d.agenda.pasadas.map(ses) },
       tareas: d.tareas.filter(k => !hechaHoy(k, h)).map(k => itemMovil(k, h)).sort(ordenMovil), hechasHoy: d.tareas.filter(k => hechaHoy(k, h)).sort((a, b) => String(b.hecha).localeCompare(String(a.hecha))).map(k => itemMovil(k, h)),   // what it did today, apart (D-411)
       notas: d.notas.map(k => itemMovil(k, h)), hechas: d.hechas.map(k => itemMovil(k, h)),

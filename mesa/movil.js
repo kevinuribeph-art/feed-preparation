@@ -430,7 +430,7 @@
 #movil .hoja .txt .pp-el{white-space:normal}
 #movil .estado-op .mv-ico{flex:none;width:24px;height:24px;display:grid;place-items:center;color:var(--ink-2)}
 #movil .estado-op .mv-ico svg{width:22px;height:22px}
-#movil .estado-op .mv-tt{flex:1;min-width:0}
+#movil .estado-op .mv-tt{flex:1;min-width:0}#movil .mv-cest-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#movil .mv-cest{position:relative;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 10px 0 13px;border-radius:999px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;font-weight:600;color:var(--ink);letter-spacing:0}#movil .mv-cest::after{content:'';position:absolute;inset:-5px -2px}#movil .mv-cest .num{font-weight:400;color:var(--mute)}#movil .mv-cest svg{width:15px;height:15px;color:var(--mute)}#movil .estado-op .mv-cest-n{color:var(--mute);font-weight:400}
 #movil .estado-op .mv-tt .sub{display:block}
 #movil .mv-pubs{display:flex;align-items:center;gap:6px;width:calc(100% - 2 * var(--pad));min-height:var(--tap);margin:16px var(--pad) 0;padding:0 2px;text-align:left;font-size:16px}
 #movil .mv-pubs b{font-weight:800}
@@ -1295,6 +1295,19 @@
   // «Mensuales · Esporádicos» de Clientes (D-386): esta pestaña lo recuerda, como el Mac (D-377)
   const K_CV = 'mesa-movil-cvista', ssG = k => { try { return W.sessionStorage.getItem(k); } catch (e) { return null; } }, ssS = (k, v) => { try { W.sessionStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   let CVISTA = ssG(K_CV) === 'esporadicos' ? 'esporadicos' : 'mensuales';
+  // the state shown in each list of Clientes (D-640, the Mac's, with the core's rule): this tab remembers it; a new one, «Activos»
+  const K_CEST = 'mesa-movil-cest';
+  let CEST = (() => { let c = null; try { c = JSON.parse(ssG(K_CEST) || 'null'); } catch (e) { /* */ } return { mensuales: c && typeof c.mensuales === 'string' ? c.mensuales : 'activo', esporadicos: c && typeof c.esporadicos === 'string' ? c.esporadicos : 'activo' }; })();
+  const cestPoner = (kind, k) => { if (CEST[kind] === k) return; CEST = { ...CEST, [kind]: k }; ssS(K_CEST, JSON.stringify(CEST)); };
+  function cestDe(kind, ests) { const E = X().estado; if (!E) return { k: null, l: [], ver: false }; const r = E.vista(ests, CEST[kind]); if (r.k !== CEST[kind] && ests.length) cestPoner(kind, r.k); return r; }
+  // a client's state as it is seen: the one being saved, if any (D-642)
+  const estAhora = (id, est0) => { const o = enCurso(null, id, 'cliEstado'); return o && o.valor ? o.valor.estado : est0; };
+  function cestLista() {   // the list of Clientes shown and its states
+    const C = L.clientes, esp = CVISTA === 'esporadicos', Es = X().estado; if (!C) return null;
+    const filas = C.R.filas, E = C.esps || [], estF = f => estAhora(f.c.id, Es ? Es.de(f.c) : 'activo'), estE = e => estAhora(e.id, e.estado || 'activo');
+    const kind = esp ? 'esporadicos' : 'mensuales', ce = cestDe(kind, esp ? E.map(estE) : filas.map(estF));
+    return { kind, ce, filas: ce.k ? filas.filter(f => estF(f) === ce.k) : filas, esps: ce.k ? E.filter(e => estE(e) === ce.k) : E };
+  }
   let FILTRO = null, VER_TODO = {}, AVT = false;   // AVT: el interruptor «Tareas» de Hoy, apagado al abrir la app (D-271, punto 2; D-180)
   const mkFila = x => `${x.marca ? ' mk-' + x.marca : ''}${x.hecha ? ' hecha' : ''}`;   // la marca del núcleo, como en los Avisos del Mac (D-287, D-300)
   // Hoy se desliza (D-504): lo que sale de Hoy mientras se guarda (eliminada, hecha, cancelada, entregada o cobrada) ya está fuera por su
@@ -1470,14 +1483,24 @@
   }
 
   // ---------- Clientes ----------
+  // a client's state (D-642): its row «Estado» on the page of a client of «Solo contenido» and of a sporadic one, and its sheet, as a
+  // post's; «Cancelado» asks its reason (optional) and, with posts «Programado» from today on, Terminado or Cancelado say how many: its
+  // question, the next step of the same sheet. One operation (cliEstado, its own queue), with the core's rule
+  const EST_SUB = { lead: 'Contacto o propuesta: aún no hay trabajo', activo: 'Trabajando con él: todo, como hoy', pausa: 'Parado un tiempo; solo sus cobros', terminado: 'Trabajo acabado; se guarda todo', cancelado: 'Se fue; con su motivo' };
+  function estFila(id, est0) {
+    const E = X().estado; if (!E) return '';
+    const o = enCurso(null, id, 'cliEstado'), est = o && o.valor ? o.valor.estado : est0, off = sinRed();
+    return `<div class="grupo mv-estg"><button type="button" class="campo" data-a="cliest" data-c="${esc(id)}"${off || o ? ' disabled' : ''}${o ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${esc(E.nombre(est))}</span>${o ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;
+  }
   function pantClientes() {
     const C = L.clientes;
     let html = top() + `<main class="main" id="contenido">`;
     if (!C) return html + `<div class="titulo"><h1>Clientes</h1></div>` + (L.error.clientes ? mal(L.error.clientes) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('clientes');
-    const filas = C.R.filas, m0 = C.R.V.w0.slice(0, 7), E = C.esps || [], esp = CVISTA === 'esporadicos';
-    html += `<div class="titulo"><h1>Clientes</h1><p>${esp ? esc(plural(E.filter(e => e.proxima).length, 'con cita próxima', 'con cita próxima')) : esc(cap1(MES()[+m0.slice(5, 7) - 1]))}</p></div>`;
+    const m0 = C.R.V.w0.slice(0, 7), esp = CVISTA === 'esporadicos', Q = cestLista(), filas = Q.filas, E = Q.esps;   // only the state chosen (D-640)
+    const n0 = (Q.ce.l.find(x => x.k === Q.ce.k) || {}).n || 0, pill = Q.ce.ver ? `<button type="button" class="mv-cest" data-a="cest" aria-haspopup="dialog" aria-label="${esc(`${X().estado.plural(Q.ce.k)}: ${n0}. Cambiar el estado que se ve`)}">${esc(X().estado.plural(Q.ce.k))} <span class="num">${n0}</span>${ic('abajo')}</button>` : '';
+    html += `<div class="titulo"><div class="mv-cest-h"><h1>Clientes</h1>${pill}</div><p>${esp ? esc(plural(E.filter(e => e.proxima).length, 'con cita próxima', 'con cita próxima')) : esc(cap1(MES()[+m0.slice(5, 7) - 1]))}</p></div>`;
     // «Mensuales · Esporádicos», the Mac's piece (D-207): this tab remembers it, without a step back (D-386)
-    html += `<div class="seg" role="tablist" aria-label="Clientes">${[['mensuales', 'Mensuales', filas.length], ['esporadicos', 'Esporádicos', E.length]].map(([k, t, n]) => `<button type="button" role="tab" class="${CVISTA === k ? 'on' : ''}" aria-selected="${CVISTA === k}" data-a="cvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
+    html += `<div class="seg" role="tablist" aria-label="Clientes">${[['mensuales', 'Mensuales', C.R.filas.length], ['esporadicos', 'Esporádicos', (C.esps || []).length]].map(([k, t, n]) => `<button type="button" role="tab" class="${CVISTA === k ? 'on' : ''}" aria-selected="${CVISTA === k}" data-a="cvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
     if (esp) return html + (E.length ? `<div class="clis" style="margin-top:18px">${E.map(espFila).join('')}</div>` : vacio('Sin esporádicos', 'Se dan de alta en el escritorio.')) + '</main>' + tabs('clientes');
     if (!filas.length) return html + vacio('Sin clientes todavía', 'Se dan de alta en el escritorio.') + '</main>' + tabs('clientes');
     html += `<div class="clis" style="margin-top:18px">${filas.map(f => {
@@ -1523,7 +1546,7 @@
     const grupo = (t, l0) => { const l = l0.filter(k => !citaFuera(k.id)); return l.length ? `<p class="mv-esg">${esc(t)} <span class="num">${l.length}</span></p><div class="lista">${l.map(cita).join('')}</div>` : ''; };
     const ag = v.agenda, nCitas = [...ag.proximas, ...ag.sinFecha, ...ag.pasadas].filter(k => !citaFuera(k.id)).length;   // one being eliminated, already gone (D-460)
     const desde = v.desdeTxt ? `Esporádico desde ${v.desdeTxt}` : 'Esporádico';
-    let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>${lineasHTML(lineasDe(v.id))}`;
+    let html = top(vol) + `<main class="main" id="contenido"><div class="titulo mv-et"><div><h1>${esc(v.nombre)}</h1><p>${esc(desde)}</p></div><button type="button" class="lnk mv-nuevo" data-a="espnuevo"${sinRed() ? ' disabled' : ''}>${ic('mas', 2)}Nuevo</button></div>${lineasHTML(lineasDe(v.id))}` + estFila(v.id, v.estado || 'activo');   // its state (D-642)
     html += sec('Agenda', 0, nCitas ? grupo('Próximas', ag.proximas) + grupo('Sin fecha', ag.sinFecha) + grupo('Pasadas', ag.pasadas) : vacio('Sin sesiones ni reuniones', ''));
     const [vn, vh] = notasConOps(v.notas, v.hechas), vt = v.tareas.filter(dzFuera), nT = vt.filter(x => !x.hecha).length;   // lo que se está guardando, ya donde va (D-388)
     const fila2 = x => tareaHTML(x, { sin: v.id, fecha: true });
@@ -1562,6 +1585,7 @@
     const sec = (t, n, cuerpo) => `<section class="sec"><div class="sec-h"><h2>${esc(t)}${n ? ` <span class="n num">${n}</span>` : ''}</h2></div>${cuerpo}</section>`;
     const anio = m => m.slice(0, 4) === v.hoy.slice(0, 4) ? '' : ' ' + m.slice(0, 4);
     let html = top(volverMes()) + `<main class="main" id="contenido"><div class="titulo"><h1>${esc(v.nombre)}</h1><p>${esc(v.linea)}</p></div>${lineasHTML(lineasDe(v.client))}`;
+    { const c = (X().CL || []).find(x => x.id === v.client); if (c && X().estado) html += estFila(v.client, X().estado.de(c)); }   // its state (D-642)
     const entFuera = r => !!enCurso(null, r.id, 'entEliminar'), pend = v.pendientes.filter(r => !entFuera(r));   // being eliminated: out (D-509)
     html += sec('Entregas', pend.length, pend.length ? `<div class="lista">${pend.map(ent).join('')}</div>` : vacio('Nada pendiente', 'Las entregas se apuntan en el escritorio.'));
     const sesP = v.sesiones.proximas.filter(t => !citaFuera(t.id));
@@ -2707,6 +2731,38 @@
   });
   raiz.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-a]')) { e.preventDefault(); e.target.click(); } if (e.key === 'Escape' && capas.querySelector('.hoja')) pedirCerrar(); });
   const C = {};   // cambiar (lote 4): se llena más abajo
+  // «Activos 4 ⌄» (D-640): the states with someone in the list shown, their count and ✓; choosing one shows only those
+  C.cest = () => {
+    const Q = cestLista(), E = X().estado; if (!Q || !E) return;
+    const h = hoja(`<h2>${Q.kind === 'esporadicos' ? 'Esporádicos' : 'Mensuales'}</h2><div class="estados">${Q.ce.l.map(x => { const on = x.k === Q.ce.k; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-cest="${x.k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(x.t)}</span><span class="num mv-cest-n">${x.n}</span>${on ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`; }).join('')}</div>`, { etiqueta: 'Estado de los clientes que se ven' });
+    h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-cest]'); if (!b) return; cestPoner(Q.kind, b.dataset.cest); cerrarHojas(true); pintar(); const t = raiz.querySelector('[data-a="cest"]'); if (t) t.focus({ preventScroll: true }); });
+  };
+  C.cliest = async b => {
+    const id = b.dataset.c, E = X().estado; if (!id || !E) return;
+    const a = await MV().valor({ slot: id, campo: 'cliEstado' }).catch(() => null);
+    if (!a || a.error || !a.v) { aviso('No se pudo leer su estado.', { error: true }); return releer(); }
+    const v = a.v, nombre = nombreCli(id), op = (k, mot) => ({ slot: id, campo: 'cliEstado', valor: { estado: k, ...(k === 'cancelado' ? { motivo: mot || '' } : {}) }, visto: v, nombre, etq: 'Estado' });
+    const h = hoja(`<h2>Estado</h2><p class="ex">${esc(nombre)} · ahora ${esc(E.nombre(v.estado))}</p><div class="estados">${E.ciclo.map(k => { const on = k === v.estado; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-est="${k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(E.nombre(k))}<span class="sub">${esc(EST_SUB[k])}</span></span>${on ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`; }).join('')}</div>`, { etiqueta: 'Estado del cliente' });
+    let pide = false;
+    h.addEventListener('click', async e => {
+      if (!h.isConnected || pide) return;
+      const c = e.target.closest('[data-a2]');
+      if (c && c.dataset.a2 === 'no') return cerrarHojas();
+      if (c && c.dataset.a2 === 'si') { const k = c.dataset.k, mot = (h.querySelector('[data-mot]') || {}).value || ''; cerrarHojas(true); return guardar(op(k, mot)); }
+      const bb = e.target.closest('[data-est]'); if (!bb) return;
+      const k = bb.dataset.est; if (k === v.estado) return cerrarHojas();
+      pide = true;
+      const n = (k === 'terminado' || k === 'cancelado') && (X().CL || []).some(x => x.id === id) ? await E.programadas(id).catch(() => 0) : 0;
+      pide = false; if (!h.isConnected) return;
+      if (k !== 'cancelado' && !n) { cerrarHojas(true); return guardar(op(k)); }
+      const zr = n === 1 ? 'Tiene 1 publicación «Programado» de hoy en adelante: sigue en Zernio y la Mesa no la toca.' : `Tiene ${n} publicaciones «Programado» de hoy en adelante: siguen en Zernio y la Mesa no las toca.`;
+      rehacerHoja(h, `<div class="asa" aria-hidden="true"></div><h2 class="mv-conf-t">¿Pasar «${esc(nombre)}» a «${esc(E.nombre(k))}»?</h2>`
+        + (k === 'cancelado' ? `<div data-motivo><textarea class="mv-conf-mt" rows="2" maxlength="${E.MOTIVO_MAX}" placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" data-mot></textarea></div>` : '')
+        + (n ? `<p class="mv-conf-z">${esc(zr)}</p>` : '')
+        + `<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-a2="si" data-k="${k}">Pasar a ${esc(E.nombre(k))}</button><button type="button" class="btn sua" data-a2="no">No, dejarlo</button></div></div>`);
+      h.setAttribute('aria-label', `Pasar a ${E.nombre(k)}`); const t = h.querySelector('h2'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+    });
+  };
   C.video = b => { if (b && b.getAttribute && b.getAttribute('aria-disabled') === 'true') return; const p = pAhora(), v = L.vista; if (p && v && M.video) vdHoja(v.key, p.id); };   // la fila «Vídeo» de un reel: su hoja (D-605)
   // ---------- una sesión entera (D-275): en una columna, como en el Mac; cada apartado plegable (todos plegados al entrar, varios abiertos
   // a la vez, como pidió Kevin); se cambian la fecha y la hora de inicio, los clientes, el material, el nombre y el texto de cada apartado
@@ -3379,9 +3435,11 @@
   const K_OPS8 = 'mesa-movil-ops8', NUEVOS8 = /^tareaFin$/;
   // la del lote 9 (D-605): el vídeo de un reel. Una Mesa 5.00 o anterior no la lee (la siguiente, -ops10)
   const K_OPS9 = 'mesa-movil-ops9', NUEVOS9 = /^videoPoner$/;
+  // la del lote 6 de «Mesa 8.0» (D-642): el estado de un cliente. Una Mesa 5.06 o anterior no la lee (la siguiente, -ops11)
+  const K_OPS10 = 'mesa-movil-ops10', NUEVOS10 = /^cliEstado$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8), ...leerK(K_OPS9)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = l00000 => { const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l00000.filter(x => x.estado !== 'nueva' && !opHijo(x, l00000)).length; pintarChip(); };
+  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8), ...leerK(K_OPS9), ...leerK(K_OPS10)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  const opsGuardar = l000000 => { const a10 = l000000.filter(x => NUEVOS10.test(x.campo)), l00000 = l000000.filter(x => !NUEVOS10.test(x.campo)); lsS(K_OPS10, a10.length ? JSON.stringify(a10) : null); const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l00000.filter(x => x.estado !== 'nueva' && !opHijo(x, l00000)).length; pintarChip(); };
   // una operación atada a otra (tras: el aviso de una tarea o una sesión nueva, D-581) va con ella: se aplica detrás, cuenta y se enseña
   // como una en «sin subir», sube y se descarta con ella; si la suya no entra, ella tampoco
   const opHijo = (x, l) => !!x.tras && l.some(y => y.id === x.tras && y.estado !== 'nueva');
@@ -3409,6 +3467,7 @@
   function opTexto(op, v) {
     if (op.campo === 'fecha') { const iso = v && typeof v === 'object' ? (v.hora ? X().madridISO(v.dia, v.hora) : v.dia) : v; return iso ? campoFecha({ dia: X().localDay(iso), hora: X().dOnly(iso) ? '' : X().localTime(iso) }) : 'Sin fecha'; }
     if (op.campo === 'estado') { const k = v && v.v; return k ? (X().ESTADOS.find(x => x[0] === k) || [k, k])[1] + (v.motivo ? ' · ' + v.motivo : '') : 'Según sus datos'; }
+    if (op.campo === 'cliEstado') return v && v.estado ? X().estado.nombre(v.estado) + (v.estado === 'cancelado' && v.motivo ? ' · ' + v.motivo : '') : '';   // D-642
     if (op.campo === 'capElegir') return v == null ? 'Sin elegir' : typeof v === 'object' ? (v.pick == null ? 'Sin elegir' : `Caption ${v.pick + 1}`) : `Caption ${v + 1}`;
     if (op.campo === 'capTexto') { const t = v && typeof v === 'object' ? v.texto : v; return String(t || '').slice(0, 140) + (String(t || '').length > 140 ? '…' : ''); }
     if (op.campo === 'tarea') return v && v.hecha ? 'Hecha' : 'Sin hacer';
@@ -3444,7 +3503,7 @@
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaFin: 'Hasta', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', entFecha: 'Fecha límite', entEliminar: 'Eliminar', entDevolver: 'Deshacer', cobVence: 'Vence', acuRenegociar: 'Renegociar el', videoPoner: 'Vídeo', citaNueva: 'Nueva', citaEliminar: 'Eliminar', avisoTipo: 'Avisos', avisoAuto: 'Avisos', avisoCosa: 'Aviso' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', cliEstado: 'Estado del cliente', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaFin: 'Hasta', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', entFecha: 'Fecha límite', entEliminar: 'Eliminar', entDevolver: 'Deshacer', cobVence: 'Vence', acuRenegociar: 'Renegociar el', videoPoner: 'Vídeo', citaNueva: 'Nueva', citaEliminar: 'Eliminar', avisoTipo: 'Avisos', avisoAuto: 'Avisos', avisoCosa: 'Aviso' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha
@@ -3609,6 +3668,7 @@
     if (v && typeof v === 'object' && 'guardado' in v) return JSON.stringify(ahora ?? null) === JSON.stringify(v.guardado ?? null);   // como quedó escrito
     if (op.campo === 'fecha') { const iso = v && typeof v === 'object' ? (v.hora ? X().madridISO(v.dia, v.hora) : v.dia) : v; return !!iso && !!ahora && X().sameDate(iso, ahora); }
     if (op.campo === 'estado') return !!ahora && (ahora.v || null) === ((v && v.v) || null) && String(ahora.motivo || '') === String((v && v.v === 'cancelado' && v.motivo) || '');
+    if (op.campo === 'cliEstado') return !!ahora && ahora.estado === (v && v.estado) && String(ahora.motivo || '') === String((v && v.estado === 'cancelado' && v.motivo) || '').trim();   // D-642
     if (op.campo === 'capElegir') return !!ahora && ahora.pick === v;
     if (op.campo === 'capTexto') return !!ahora && ahora.texto === (v && v.texto);
     if (op.campo === 'tarea') return !!ahora && !!ahora.hecha === !!(v && v.hecha);

@@ -10030,6 +10030,7 @@ ${TK_FUENTES}
     if (cliEstOk(estado) && estado !== 'activo') { c.estado = estado; c.estadoAt = now; }   // born active; a sporadic one passed keeps its own (D-637)
     await idbPut('clients', cid, c);
     await loadClients();
+    if (M.personal && M.personal._p && M.personal._p.cestPoner) M.personal._p.cestPoner('mensuales', cliEstDe(c));   // the list shows it (D-640)
     if (!curClient && !S) curClient = cid;
     if (shellReady()) render();
     return c;

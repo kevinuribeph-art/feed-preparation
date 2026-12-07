@@ -23,7 +23,7 @@
   // else, as 1M. The iPhone's has its own key (mesa-movil-alcance) and reads it with this one
   const ALC = ['sem', '1m', '3m'], alcLeer = v => (v === '2m' ? '3m' : ALC.includes(v) ? v : '1m');
   const SS_CLI = 'mesa-pp-cliente';            // this tab left the page for a client: a reload stays there
-  const SS_CV = 'mesa-pp-cvista', SS_ESP = 'mesa-pp-esp', SS_CAMP = 'mesa-pp-camp';   // «Mensuales · Esporádicos» as this tab left it, and a sporadic client's page open in it (lote 5 de la 4.55, D-377)
+  const SS_CV = 'mesa-pp-cvista', SS_ESP = 'mesa-pp-esp', SS_CAMP = 'mesa-pp-camp', SS_CEST = 'mesa-pp-cest';   // «Mensuales · Esporádicos» as this tab left it, and a sporadic client's page open in it (lote 5 de la 4.55, D-377)
   const SS_TAREAS = 'mesa-pp-tareas';          // Tareas folded ('1') or open ('0') as this tab left it (D-225); a new tab, folded
   const TOPE = 8;                              // lines of a group before «N más»
   const FOTO_PX = 1600, MINI_PX = 160;         // a task's photo, lowered; and the thumbnail drawn
@@ -90,7 +90,7 @@
   const PLG0 = { tareas: true, clientes: false, avisos: false };
   const st = {
     on: false, filtro: null, modo: 'semana', desp: 0, abiertos: new Set(), plg: { ...PLG0 }, avTareas: false,
-    tcli: null, tsem: 0, tmes: 0, ttodas: false, hh: null, arr: null, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', esp: null, camp: null, campDe: null, campVc: null,
+    tcli: null, tsem: 0, tmes: 0, ttodas: false, hh: null, arr: null, nueva: { fecha: '', hora: '', cliente: '', fotos: [] }, cvista: 'mensuales', cest: { mensuales: 'activo', esporadicos: 'activo' }, esp: null, camp: null, campDe: null, campVc: null,
     fila: [1, 2, 5].includes(+lsGet(LS_FILA)) ? +lsGet(LS_FILA) : 2,
     alcance: alcLeer(lsGet(LS_ALC)),
     vista: ['lista', 'semana', 'mes'].includes(lsGet(LS_VISTA)) ? lsGet(LS_VISTA) : 'lista'
@@ -513,9 +513,11 @@
     return `<button type="button" class="pp-cob ${cls}" data-pp="cobro" data-c="${esc(cid)}" title="Cobros de ${esc(nombre)}${L.sep ? ' · ' + esc(L.txt) : ''}">${ico}<span>${esc(L.txt)}</span></button>`;
   }
   const conCob = l => { const C = I().cob; return !!(C && l.some(id => C.urgente(id))); };
-  // Kevin's sums in the header of Clientes, monthly and sporadic whatever the selector says: paid this month, pending of any
+  // Kevin's sums in the header of Clientes, monthly and sporadic whatever the selector says: paid this month, pending of any; of
+  // the clients each list shows, by the state chosen in it (D-640)
   function ingresos() {
-    const C = I().cob, t = C && C.totales(null, id => !!cliDe(id)); if (!t || !t.hay) return '';
+    const C = I().cob, ve = new Set([...enCest('mensuales', (D && D.CL) || []), ...enCest('esporadicos', esps())].map(c => c.id));
+    const t = C && C.totales(null, id => ve.has(id)); if (!t || !t.hay) return '';
     return `<span class="pp-ing" title="Cobrado este mes y pendiente de cobrar">${ICO.euro}<span><b>${esc(C.eur(t.cobrado))}</b> cobrado</span><span><b>${esc(C.eur(t.pendiente))}</b> pendiente</span></span>`;
   }
   const cabPlg = (k, t, n, pl) => `<button type="button" class="pp-fold" data-pp="plegar" data-p="${k}" aria-expanded="${!pl}" title="${pl ? 'Desplegar' : 'Plegar'} ${t.toLowerCase()}"><b>${t}</b>${n ? `<span>${n}</span>` : ''}</button>`;
@@ -683,6 +685,21 @@
     return `<div class="pp-pc">${nueva}<div class="pp-tfila">${filtro}${barra}</div>${pn}<div class="pp-tv${der ? ' dos' : ''}"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
   }
   const segVista = () => `<div class="seg pp-tvs" role="group" aria-label="Vista de las tareas">${[['lista', 'Lista'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button type="button" class="${st.vista === k ? 'on' : ''}" data-pp="tvista" data-v="${k}" aria-pressed="${st.vista === k}">${l}</button>`).join('')}</div>`;
+  // A client's state in «Clientes» (D-640): beside «Mensuales · Esporádicos», the Mesa's dropdown «Activos 4 ⌄» with each state
+  // that has someone in that list, its count and ✓; it shows (and its € sums count) only the clients of the state chosen. All active
+  // (or none), no dropdown: as before. Each list remembers its own while the tab lives; if the one chosen is left empty, the first
+  // with someone (the core's order: Activos · Leads · En pausa · Terminados · Cancelados)
+  const estX = () => I().estado;
+  const estDe = r => estX() ? estX().de(r) : 'activo';
+  function cestPoner(kind, k) { if (st.cest[kind] === k) return; st.cest = { ...st.cest, [kind]: k }; ssSet(SS_CEST, JSON.stringify(st.cest)); }
+  function cestDe(kind, lista) {
+    const E = estX(); if (!E) return { k: null, l: [], ver: false };
+    const ests = lista.map(E.de), l = E.cuentas(ests), k = E.elige(ests, st.cest[kind] || 'activo');
+    if (k !== st.cest[kind] && lista.length) cestPoner(kind, k);   // left empty: the first with someone, kept
+    return { k, l, ver: !(l.length <= 1 && (!l.length || l[0].k === 'activo')) };
+  }
+  const enCest = (kind, lista) => { const c = cestDe(kind, lista); return c.k ? lista.filter(r => estDe(r) === c.k) : lista; };
+  const selCest = (kind, c) => !c.ver ? '' : `<span class="pp-cest"><select data-pp="cest" data-v="${kind}" data-cuenta aria-label="${kind === 'esporadicos' ? 'Esporádicos' : 'Mensuales'} por estado">${c.l.map(x => `<option value="${x.k}" data-nota="${x.n}"${x.k === c.k ? ' selected' : ''}>${esc(x.t)}</option>`).join('')}</select></span>`;
   // «Mensuales · Esporádicos» in the head of «Clientes» (E2, D-207), the same piece as «Lista · Semana · Mes» (D-199)
   const segCli = (nm, ne) => `<div class="seg pp-tvs pp-tcv" role="group" aria-label="Clientes">${[['mensuales', 'Mensuales', nm], ['esporadicos', 'Esporádicos', ne]].map(([k, l, n]) => `<button type="button" class="${st.cvista === k ? 'on' : ''}" data-pp="cvista" data-v="${k}" aria-pressed="${st.cvista === k}">${l} <span>${n}</span></button>`).join('')}</div>`;
   const diaHora = (d, h) => `${DS[dow(d)]} ${+d.slice(8, 10)} ${MES[+d.slice(5, 7) - 1]}${d.slice(0, 4) !== I().hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : ''}${h ? ' · ' + h : ''}`;
@@ -737,7 +754,7 @@
   // a sporadic client's next appointment: its block here and its row in the iPhone (D-386), one rule
   const espProxima = (id, hoy) => sesiones().filter(k => conCli(k, id) && k.fecha && ultDia(k) >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
   function espHTML(cols) {
-    const hoy = I().hoy(), E = esps(), hueco = conCob(E.map(e => e.id));
+    const hoy = I().hoy(), E = enCest('esporadicos', esps()), hueco = conCob(E.map(e => e.id));   // the state chosen (D-640)
     const bl = E.map(e => {
       const ss = sesiones().filter(k => conCli(k, e.id)), ts = tareas().filter(k => k.cliente === e.id && !k.hecha), ns = notas().filter(k => k.cliente === e.id);
       const pas = ss.filter(k => k.fecha && k.fecha <= hoy).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0], sig = espProxima(e.id, hoy);
@@ -760,13 +777,15 @@
   }
   const caben = () => Math.max(1, Math.floor((anchoClientes() + 8) / 188));
   function pagina(R) {
-    const pl = st.plg, cols = Math.max(1, Math.min(st.fila, R.filas.length || 1, caben()));
+    const cM = cestDe('mensuales', R.filas.map(f => f.c)), cE = cestDe('esporadicos', esps());   // the state chosen in each list (D-640)
+    const FL = cM.k ? R.filas.filter(f => estDe(f.c) === cM.k) : R.filas;
+    const pl = st.plg, cols = Math.max(1, Math.min(st.fila, FL.length || 1, caben()));
     const nTar = enLista().filter(k => !k.hecha).length, nAv = R.cifras.pasado + R.cifras.hoy + R.cifras.man + R.cifras.espera + R.cifras.falta + (M.nube && M.nube.avisosN ? M.nube.avisosN() : 0), nE = esps().length;
     const P = [
       { k: 'tareas', t: 'Tareas', n: nTar, cls: 'pp-tareas', extra: () => `<span class="pp-phd">${st.vista === 'lista' ? hhHTML(R.hoy, st.tcli, 'pp') : ''}${segVista()}</span>`, html: () => tareasHTML(R) },   // «Hechas hoy · N» (D-411)
-      { k: 'clientes', t: 'Clientes', n: R.filas.length, sinN: true, cls: 'pp-clientes', extra: segFila, tras: () => segCli(R.filas.length, nE), medio: ingresos,
-        html: () => st.cvista === 'esporadicos' ? espHTML(Math.max(1, Math.min(st.fila, nE || 1, caben())))
-          : R.filas.length ? `<div class="pp-pc"><div class="pp-bcab" style="--cols:${cols}" aria-hidden="true">${Array.from({ length: cols }, () => cabDias(R)).join('')}</div><div class="pp-bgrid${cols > 2 || (anchoClientes() - (cols - 1) * 8) / cols < 380 ? ' estrecha' : ''}" style="--cols:${cols}">${((h, nc) => R.filas.map(f => bloque(f, R, h, nc)).join(''))(conCob(R.filas.map(f => f.c.id)), M.campanasUI && M.campanasUI.enBloque ? Math.max(0, ...R.filas.map(f => M.campanasUI.enBloque(f.c.id))) : 0)}</div></div>` : '<div class="pp-pc"><p class="pp-orden">Sin clientes</p></div>' },
+      { k: 'clientes', t: 'Clientes', n: R.filas.length, sinN: true, cls: 'pp-clientes', extra: segFila, tras: () => segCli(R.filas.length, nE) + selCest(st.cvista, st.cvista === 'esporadicos' ? cE : cM), medio: ingresos,
+        html: () => st.cvista === 'esporadicos' ? espHTML(Math.max(1, Math.min(st.fila, enCest('esporadicos', esps()).length || 1, caben())))
+          : R.filas.length ? `<div class="pp-pc"><div class="pp-bcab" style="--cols:${cols}" aria-hidden="true">${Array.from({ length: cols }, () => cabDias(R)).join('')}</div><div class="pp-bgrid${cols > 2 || (anchoClientes() - (cols - 1) * 8) / cols < 380 ? ' estrecha' : ''}" style="--cols:${cols}">${((h, nc) => FL.map(f => bloque(f, R, h, nc)).join(''))(conCob(FL.map(f => f.c.id)), M.campanasUI && M.campanasUI.enBloque ? Math.max(0, ...FL.map(f => M.campanasUI.enBloque(f.c.id))) : 0)}</div></div>` : '<div class="pp-pc"><p class="pp-orden">Sin clientes</p></div>' },
       { k: 'avisos', t: 'Avisos', n: nAv }
     ];
     const arriba = P.filter(x => pl[x.k]), izq = P.filter(x => !pl[x.k] && x.k !== 'avisos'), rail = !pl.avisos;
@@ -892,6 +911,7 @@
     const tg = ssGet(SS_TAREAS);
     st.plg = { ...PLG0, tareas: tg === '0' ? false : tg === '1' ? true : PLG0.tareas }; st.avTareas = false; st.filtro = null; st.abiertos.clear();
     st.cvista = ssGet(SS_CV) === 'esporadicos' ? 'esporadicos' : 'mensuales';   // as this tab left it, like Tareas (D-377)
+    { let c = null; try { c = JSON.parse(ssGet(SS_CEST) || 'null'); } catch (e) { /* */ } st.cest = { mensuales: c && typeof c.mensuales === 'string' ? c.mensuales : 'activo', esporadicos: c && typeof c.esporadicos === 'string' ? c.esporadicos : 'activo' }; }   // the state chosen in each list, as this tab left it (D-640); a new tab, «Activos»
     st.esp = o.recarga ? ssGet(SS_ESP) || null : null; if (!st.esp) ssSet(SS_ESP, null);   // reloaded with a sporadic client's page open: back to it
     st.camp = null; st.campDe = null; st.campVc = null;   // a campaign open when it was reloaded (D-392): back to it, with where it came from, in Kevin's view (D-393)
     if (o.recarga) { try { const c = JSON.parse(ssGet(SS_CAMP) || 'null'); if (c && typeof c.id === 'string') { st.camp = c.id; st.campDe = c.de && typeof c.de === 'object' ? c.de : null; } } catch (e) { /* */ } }
@@ -1936,6 +1956,7 @@
     if (st.camp && !enCard(t) && EXT.camp && EXT.camp.cambio && EXT.camp.cambio(t)) return;   // a campaign's page (D-392)
     if (st.esp && !enCard(t) && EXT.ficha && EXT.ficha.pagCambio && EXT.ficha.pagCambio(t)) return;   // its page (D-377)
     if (CARD && CARD.ext && enCard(t) && CARD.ext.cambio && CARD.ext.cambio(e)) return;   // a session's sheet, a sporadic client's file (sesiones.js)
+    if (t.matches('[data-pp="cest"]')) { const E = estX(); if (E && E.ok(t.value)) { cestPoner(t.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales', t.value); pintar(); } return; }   // the state shown (D-640)
     // the card's date and client (D-182): saved at once, the card stays as it is (its control is finishing its gesture)
     if (t.matches('.pp-cfecha')) { const v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : '', h = v && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; if (!v) delete t.dataset.hora; horaSuf(t, h); cambiar(t.dataset.id, x => { if (v) moverInicio(x, v, h); else moverInicio(x, '', ''); return x; }).then(() => { pintar(); finCard(t.dataset.id); }); return; }   // its hour with it (D-384); its end moves with it (D-590)
     if (t.matches('[data-pp="fin-fecha"]') && CARD && enCard(t)) {   // a task's last day (D-590): never before its date; its own date is no end
@@ -2253,7 +2274,7 @@
     seguir: async f => { quedarse++; try { return await f(); } finally { quedarse--; if (st.on) refrescar(); } },   // opened again with the page open, it stays (as «Usar aquí» of before): varias ventanas, lot 4 (D-562)
     pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
     quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
-    pintar, refrescar, cargarTK, estadoEsp, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
+    pintar, refrescar, cargarTK, estadoEsp, cestPoner, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
     cardT: { quitar: () => { clearTimeout(cardT); cardT = null; }, poner: f => { clearTimeout(cardT); cardT = setTimeout(f, 400); } }
@@ -2279,6 +2300,7 @@
       if (!puede()) return { error: 'La mesa está abierta en otra pestaña: pulsa «Usar aquí».' };
       const now = ahoraISO(), e2 = { id: nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now, estado: 'lead', estadoAt: now };   // born a lead (D-637)
       if (!(await hacer([{ id: e2.id, despues: e2 }]))) return { error: 'No se pudo guardar.' };
+      cestPoner('esporadicos', 'lead');   // the list shows what was just made (D-640)
       abrirEsp(e2.id);                           // its page (D-377)
       return { ok: true, id: e2.id };
     },
@@ -2618,6 +2640,7 @@
 /* the sporadic clients (E2, D-207): «Mensuales · Esporádicos» next to the title, their blocks, «+ Esporádico» */
 #mesa .pp-phl{display:inline-flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
 #mesa .pp-tcv button span{font-weight:400;color:var(--mute);margin-left:3px}#mesa .pp-tcv button.on span{color:var(--ink-2)}
+#mesa .pp-cest{display:inline-flex;margin-left:8px;vertical-align:middle}#mesa .pp-cest .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--panel-2)}
 #mesa .pp-esb{gap:10px}
 #mesa .pp-esf{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-radius:var(--r-sm);background:var(--bg-2);font-size:12.5px}
 #mesa .pp-esf svg{flex:none;width:14px;height:14px;color:var(--mute)}

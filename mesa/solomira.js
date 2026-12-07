@@ -18,6 +18,8 @@
 // una subida, «ver» (una subida no escribe en la Mesa: su referencia la pone la ventana con el turno).
 // 1.9 (Mesa 8.0, lote 4, D-628): las pestañas de Kevin junto a «Calendario» («Por qué», «Pagos») y su panel, «ver»; fuera la regla
 // de la barra del mes y su globo (ya no están).
+// 1.10 (Mesa 8.0, lote 6, D-640, D-641): el desplegable «Activos N ⌄», «ver»; cambiar el estado de un cliente (su «Estado» del
+// clic derecho, su pregunta, «Editar cliente» y la página de un esporádico), «cambiar».
 // Va sin `async`, justo detrás de mesa.js: en window, en captura, mandan por orden de registro, y varios módulos `async`
 // se registran ahí al cargar. Apagado, cada oyente vuelve en su primera línea y no hay ni un nodo ni un estilo suyo.
 (function () {
@@ -511,7 +513,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.9',   // 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
+    version: '1.10',   // 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

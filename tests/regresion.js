@@ -42866,6 +42866,71 @@
       ok(!sel() || sel().value === 'activo', 'al crear un mensual el filtro no pasa a «Activos»'); ok(blq().includes(CLIENTE2), 'el recién creado no se ve');
     } finally { paginaCerrada(); await sinTareas(); await M._test.cobBorrarTodo(); await hfQuitar2(); }
   });
+  prueba('HF11', 'Cambiar el estado en el Mac (D-641): el clic derecho del bloque de un mensual da «Abrir», «Editar cliente…» y «Estado» (con el suyo); «Estado» cambia el menú, en su sitio, a los cinco con ✓ en el suyo; elegir uno lo cambia y lo dice; «Cancelado» pregunta el motivo (vacío vale); con «Programado» por delante, Terminado lo pregunta diciendo cuántas y «No» lo deja; el menú de un esporádico suma «Estado»; el desplegable de «Editar cliente» y el de la página del esporádico, lo mismo', async () => {
+    await tablero([pub(1), pub(2)]); await sinTareas();
+    const menuTxt = () => qa('.pp-menu button').map(b => b.textContent.trim());
+    const blq = id => q(`.pp-clientes .pp-blq[data-pp="cliente"][data-c="${id}"]`);
+    try {
+      await hfPersonal(); await hfCli2(); await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); await espera(30);
+      clicDerecho(blq(CLIENTE2)); await espera(40);
+      igual(menuTxt(), ['Abrir', 'Editar cliente…', 'EstadoActivo'], 'el menú del bloque');
+      const est = q('.pp-menu [data-a="estado"]'); ok(est.querySelector('.kb') && est.getAttribute('role') === 'menuitem', 'su «Activo» no va como atajo');
+      const pos = q('.pp-menu').getBoundingClientRect(); est.click(); await espera(40);
+      const m = q('.pp-menu.pp-mests'); ok(m, 'no cambió a los cinco');
+      igual(qa('.pp-menu.pp-mests [role="menuitemradio"]').map(b => [b.textContent.trim(), b.getAttribute('aria-checked')]), [['Lead', 'false'], ['Activo', 'true'], ['En pausa', 'false'], ['Terminado', 'false'], ['Cancelado', 'false']], 'los cinco con su ✓');
+      ok(Math.abs(m.getBoundingClientRect().left - pos.left) < 2 && Math.abs(m.getBoundingClientRect().top - pos.top) < 2, 'no se abrió en su sitio');
+      igual(D.activeElement, q('.pp-menu.pp-mests [aria-checked="true"]'), 'el foco en el suyo');
+      q('.pp-menu [data-a="est-pausa"]').click();
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE2)) === 'pausa', 3000, 'a «En pausa»');
+      ok(qa('.toasts .toast').some(t => /pasa a «En pausa»: sin pestaña arriba/.test(t.textContent)), 'no lo dice');
+      // Cancelado: su motivo, en el sitio del menú
+      await M.estadoCliente(CLIENTE2, 'activo'); await M.personal.render(); await espera(30);
+      clicDerecho(blq(CLIENTE2)); await espera(30); q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-cancelado"]').click();
+      const qz = await hasta(() => q('.pp-estq'), 3000, 'la pregunta');
+      ok(/Pasar «Otro cliente de prueba» a «Cancelado»/.test(qz.textContent) && !/Programado/.test(qz.textContent), 'la pregunta: ' + qz.textContent);
+      const inp = qz.querySelector('.pp-estq-m'); igual(D.activeElement, inp, 'el foco en el motivo'); igual(inp.placeholder, 'Motivo (opcional)', 'su campo');
+      inp.value = 'Cerró el local'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE2)) === 'cancelado', 3000, 'a «Cancelado»');
+      igual((await M._in.idbGet('clients', CLIENTE2)).motivo, 'Cerró el local', 'su motivo'); ok(!q('.pp-estq'), 'la pregunta sigue abierta');
+      // Terminado con Programadas por delante: lo dice, y «No» lo deja
+      ok(!M.setEstado(['r1', 'r2'], 'programado')[0].error, 'no se programaron'); await M.flush();
+      clicDerecho(blq(CLIENTE)); await espera(30); q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
+      const qt = await hasta(() => q('.pp-estq'), 3000, 'la pregunta de «Terminado»');
+      ok(/Tiene 2 publicaciones «Programado» de hoy en adelante: siguen en Zernio y la Mesa no las toca\./.test(qt.textContent) && !qt.querySelector('.pp-estq-m'), 'la pregunta de «Terminado»: ' + qt.textContent);
+      qt.querySelector('[data-q="no"]').click(); await espera(60);
+      igual(hfE().de(M._in.CL.find(c => c.id === CLIENTE)), 'activo', '«No» lo cambió'); ok(!q('.pp-estq'), 'sigue la pregunta');
+      clicDerecho(blq(CLIENTE)); await espera(30); q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
+      (await hasta(() => q('.pp-estq [data-q="si"]'), 3000, 'otra vez')).click();
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE)) === 'terminado', 3000, 'a «Terminado»');
+      igual(['r1', 'r2'].map(id => M._in.estadoDe(slot(id), M.board())), ['programado', 'programado'], 'tocó las Programadas');
+      await M.estadoCliente(CLIENTE, 'activo');
+      // el menú de un esporádico
+      const e = await hfEsp('Esporádico HF11'); M.personal._p.salirEsp(); M.personal._p.cvistaPoner('esporadicos'); await M.personal.render(); await espera(30);
+      clicDerecho(q(`.pp-clientes [data-pp="esp"][data-id="${e}"]`)); await espera(30);
+      ok(menuTxt()[0] === 'EstadoLead' && menuTxt().includes('Borrar esporádico'), 'el menú del esporádico: ' + json(menuTxt()));
+      q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
+      await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'terminado', 3000, 'el esporádico a «Terminado»');
+      ok(!q('.pp-estq'), 'un esporádico preguntó sin motivo ni Programadas');
+      // «Editar cliente»: su desplegable en la primera fila
+      paginaCerrada(); await M._in.cob.dlgCliente(CLIENTE2, 'datos');
+      const se = await hasta(() => q('.detail[data-dlg="editclient"] #ec-estado'), 3000, 'el desplegable de «Editar cliente»');
+      igual(se.value, 'cancelado', 'su estado'); ok(se.nextElementSibling && se.nextElementSibling.classList.contains('mx-sel'), 'no es el de la Mesa');
+      ok(se.closest('.ecnom') && se.closest('.ecnom').querySelector('#ec-name'), 'no va junto al nombre');
+      se.value = 'pausa'; se.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(() => hfE().de(M._in.CL.find(c => c.id === CLIENTE2)) === 'pausa', 3000, 'desde «Editar cliente»'); igual(se.value, 'pausa', 'el desplegable');
+      se.value = 'cancelado'; se.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(() => q('.pp-estq'), 3000, 'la pregunta en «Editar cliente»'); igual(se.value, 'pausa', 'cambió antes de contestar');
+      D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(60);
+      igual([se.value, hfE().de(M._in.CL.find(c => c.id === CLIENTE2))], ['pausa', 'pausa'], 'Esc cambió el estado'); ok(q('.detail[data-dlg="editclient"]:not([hidden])'), 'Esc cerró «Editar cliente»');
+      M._in.closeDetail();
+      // la página del esporádico: su desplegable
+      await paginaAbierta(); M.personal._p.abrirEsp(e); await M.personal.render(); await espera(60);
+      const sp = await hasta(() => q('.pp-ep [data-pp="ep-est"]'), 3000, 'el desplegable de la página');
+      igual(sp.value, 'terminado', 'el suyo'); sp.value = 'lead'; sp.dispatchEvent(new W.Event('change', { bubbles: true }));
+      await hasta(async () => (await M._in.idbGet('tareas', e)).estado === 'lead', 3000, 'desde su página');
+      await M.personal.render(); igual(q('.pp-ep [data-pp="ep-est"]').value, 'lead', 'la página no lo enseña');
+    } finally { M._in.closeDetail(); paginaCerrada(); await sinTareas(); await hfQuitar2(); await limpiar(); }
+  });
   // ---- /mesa-80 · lote 6 ----
 
 

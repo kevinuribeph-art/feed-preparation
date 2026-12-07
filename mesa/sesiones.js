@@ -1096,7 +1096,7 @@
     return `<div class="pp-ep" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol" data-pp="ep-volver">${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom" data-pp="ep-nom" tabindex="-1" title="Clic: cambiar el nombre">${esc(e.txt)}</h1>${desde ? `<p>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><button type="button" class="btn" data-pp="ep-nuevo" aria-haspopup="menu">${mas}Nuevo</button>`   // one «+ Nuevo» instead of four buttons (D-391)
+      + `<div class="pp-ep-acc">${estSel(e)}<button type="button" class="btn" data-pp="ep-nuevo" aria-haspopup="menu">${mas}Nuevo</button>`   // one «+ Nuevo» instead of four buttons (D-391); its state first (D-641)
       + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc"> Vista cliente</label>`   // what its client sees in its web (D-378)
       + `<button type="button" class="ibtn pp-ep-mas" data-pp="ep-mas" aria-label="Más del esporádico" title="Más">${svgI('mas3')}</button></div></div>`
       + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, one line each (D-391)
@@ -1155,7 +1155,17 @@
     if (k === 'ep-mas') { const q = a.getBoundingClientRect(); P.abrirMenu(q.right - 220, q.bottom + 4, [['pasar', 'Pasar a mensual…', () => pasar(e0)], ...P.menuEsp(e0.id)], a); }
   }
   // its IVA (D-377): «Sin IVA» goes to its new payments; a step of ⌘Z, with «Deshacer»
+  // its state, in its first row (D-641): the Mesa's dropdown; changed at once with the question of the menu (its reason, Cancelado)
+  const estSel = e => { const E = I().estado; if (!E) return ''; const ya = E.de(e); return `<span class="pp-ep-est"><select data-pp="ep-est" aria-label="Estado del esporádico">${E.ciclo.map(k => `<option value="${k}"${k === ya ? ' selected' : ''}>${P.esc(E.nombre(k))}</option>`).join('')}</select></span>`; };
   function pagCambio(t) {
+    if (t.matches('[data-pp="ep-est"]')) {
+      const e0 = espDePg(), E = I().estado; if (!e0 || !E) return true;
+      const v = t.value, ya = E.de(e0); t.value = ya;   // until it is applied
+      if (!P.puede()) { avisoTurno(); return true; }
+      const g = t.nextElementSibling && t.nextElementSibling.classList.contains('mx-sel') ? t.nextElementSibling : t, r = g.getBoundingClientRect();
+      P.estadoPedir(e0.id, v, { x: r.left, y: r.bottom + 6, foco: g, alFin: ok => { if (ok && t.isConnected) t.value = v; } });
+      return true;
+    }
     if (t.matches('[data-pp="ep-vc"]')) { const e0 = espDePg(); if (e0) { nomVigente(); if (PG.ed) nomFin(true); P.st.espVc = t.checked ? e0.id : null; P.pintar(); } return true; }   // its «Vista cliente» (D-378)
     if (!t.matches('[data-pp="ep-iva"]')) return false;
     const e0 = espDePg(); if (!e0) return true;
@@ -1713,7 +1723,7 @@
 #mesa .pp-ep-nom:hover:not(.escribiendo){background:var(--bg-2)}#mesa .pp-ep-nom.escribiendo{background:none;box-shadow:inset 0 0 0 1px var(--pp-escr);outline:none}   /* what is written, D-213 */
 #mesa .pp-ep-t p{margin:1px 0 0;font-size:12.5px;color:var(--mute)}
 #mesa .pp-ep-sp{flex:1}
-#mesa .pp-ep-acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#mesa .pp-ep-acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#mesa .pp-ep-est .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--panel-2)}
 #mesa .pp-ep-acc .pp-ep-vcs{margin:0 2px 0 6px}   /* «Vista cliente» (D-378) */
 #mesa .pp-ep-cab .pp-ep-fant{visibility:hidden}   /* in its «Vista cliente», what the client doesn't see keeps its place: the switch doesn't move (D-400) */
 #mesa .pp-ep-nc{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:1px}

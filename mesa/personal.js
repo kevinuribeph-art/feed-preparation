@@ -1770,7 +1770,7 @@
   function abrirMenu(x, y, items, foco) {     // foco: where the focus goes back when it closes (a «⋯» opened from the keyboard)
     cerrarMenu();
     const root = I().root(), el = document.createElement('div'); el.className = 'cpmenu pp-menu'; el.setAttribute('role', 'menu');
-    el.innerHTML = items.map(x => x === '-' ? '<hr>' : `<button type="button" role="menuitem" data-a="${x[0]}"${x[3] ? ' disabled' : ''}${x[4] ? ` title="${esc(x[4])}"` : ''}>${x[1]}</button>`).join('');   // [action, text, do, off, title]; '-' a line
+    el.innerHTML = items.map(x => x === '-' ? '<hr>' : `<button type="button" role="${x[5] == null ? 'menuitem' : 'menuitemradio'}" data-a="${x[0]}"${x[5] == null ? '' : ` aria-checked="${!!x[5]}"`}${x[3] ? ' disabled' : ''}${x[4] ? ` title="${esc(x[4])}"` : ''}>${x[1]}</button>`).join('');   // [action, text, do, off, title, checked]; '-' a line; checked (true/false): one of a choice, ✓ on its own (a client's states, D-641)
     el.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return; const it = items.find(i => i[0] === b.dataset.a), f = menu && menu.foco; cerrarMenu(); if (it) it[2](); if (f && f.isConnected && (!document.activeElement || document.activeElement === document.body)) f.focus({ preventScroll: true }); });
     root.append(el);
     const r = el.getBoundingClientRect();
@@ -2139,7 +2139,9 @@
     const ab = e.target.closest('[data-acu]');
     if (ab && ab.dataset.acu) { e.preventDefault(); if (puede()) abrirMenu(e.clientX, e.clientY, menuAcu(ab)); return; }   // D-537; in pause, nothing to offer
     const eb = e.target.closest('[data-pp="esp"]');
-    if (eb && TK.has(eb.dataset.id)) { e.preventDefault(); const id = eb.dataset.id; abrirMenu(e.clientX, e.clientY, menuEsp(id)); return; }
+    if (eb && TK.has(eb.dataset.id)) { e.preventDefault(); const id = eb.dataset.id; abrirMenu(e.clientX, e.clientY, menuEsp(id, e.clientX, e.clientY, eb), eb); return; }
+    const mb = e.target.closest('.pp-blq[data-pp="cliente"]');   // a monthly client's block (D-641): «Abrir», «Editar cliente…» and «Estado»
+    if (mb && (I().CL || []).some(c => c.id === mb.dataset.c)) { e.preventDefault(); abrirMenu(e.clientX, e.clientY, menuCli(mb, e.clientX, e.clientY), mb); return; }
     if (!t) {   // a day of Semana or Mes: what its window makes (D-585)
       const dia = e.target.closest('.pp-sd[data-day], .pp-md[data-day]'), c = dia && diaCrear();
       if (c && M.diaVentana && M.diaVentana.menu && M.diaVentana.menu(e.clientX, e.clientY, c, dia.dataset.day, `.pp-tareas [data-day="${CSS.escape(dia.dataset.day)}"]`)) e.preventDefault();
@@ -2163,12 +2165,85 @@
     return l;
   }
   // a sporadic client's: «Borrar esporádico», off while it has sessions, tasks or notes (D-201, D-207)
-  function menuEsp(id) {
+  // its block's right click adds «Estado» (x, y: where it opens, D-641); its page's «⋯» doesn't: its first row has the dropdown
+  function menuEsp(id, x, y, foco) {
     const tiene = vivos().some(k => conCli(k, id) && k.tipo !== 'esporadico') || !!(I().cob && I().cob.vivos(id).length) || !!(I().camp && I().camp.vivas(id).length);   // a session shared with others too (D-217); its payments (D-234); its campaigns (D-391)
     // with its web sent from here (its print in 'enviados'), its web stays: said, the server is cleaned with tools/web.mjs (D-378)
     const web = M.web && M.web._sb ? M.web._sb() : null, X = I(), conWeb = !!(web && X.envHuella && X.envHuella({ key: 'cliente:' + id, client: id }, web._url));
-    return [['borrar', 'Borrar esporádico', async () => { if (CARD && CARD.id === id) cerrarCard(true); await borrar(id); pintar(); if (conWeb) X.toast('Borrado. Su web sigue con lo último que enviaste: pídele a Claude que la borre.', { ms: 9000 }); }, tiene, tiene ? 'Tiene sesiones, tareas, notas, cobros o campañas' : '']];
+    return [...(x != null ? [estItem(id, x, y, foco), '-'] : []), ['borrar', 'Borrar esporádico', async () => { if (CARD && CARD.id === id) cerrarCard(true); await borrar(id); pintar(); if (conWeb) X.toast('Borrado. Su web sigue con lo último que enviaste: pídele a Claude que la borre.', { ms: 9000 }); }, tiene, tiene ? 'Tiene sesiones, tareas, notas, cobros o campañas' : '']];
+  }  // ---------- a client's state, changed on the Mac (D-641) ----------
+  // A monthly client's block gets its menu: «Abrir», «Editar cliente…» and «Estado»; a sporadic one's adds «Estado» to its own.
+  // «Estado» changes this same menu, in its place, to the five states with ✓ in its own. «Cancelado» asks its reason (it may
+  // stay empty) and, with posts «Programado» from today on, Terminado or Cancelado say how many and that they stay in Zernio:
+  // one more step of the same menu, in its place. No ⌘Z: it is changed again in the same menu
+  // its record: a monthly one's (the core's, always fresh) or a sporadic one's (estado lives in it)
+  const estRec = id => (I().CL || []).find(c => c.id === id) || (k => k && k.tipo === 'esporadico' && !k.pasado ? k : null)(TK.get(id));
+  const CHEV = svg('<path d="m9 18 6-6-6-6"/>');   // Lucide chevron-right (ISC)
+  function estItem(id, x, y, foco) {
+    const E = I().estado, r = estRec(id);
+    return ['estado', `Estado<span class="kb pp-mest">${E && r ? esc(E.nombre(E.de(r))) : ''}${CHEV}</span>`, () => menuEstados(id, x, y, foco), !E || !r];
   }
+  function menuCli(b, x, y) {
+    const id = b.dataset.c;
+    return [['abrir', 'Abrir', () => abrirCliente(id, b.dataset.key)], ['editar', 'Editar cliente…', () => { const C = I().cob; if (C && C.dlgCliente) C.dlgCliente(id, 'datos'); }], '-', estItem(id, x, y, b)];
+  }
+  function menuEstados(id, x, y, foco) {
+    const E = I().estado, r = estRec(id); if (!E || !r) return;
+    const ya = E.de(r);
+    abrirMenu(x, y, E.ciclo.map(k => ['est-' + k, `${esc(E.nombre(k))}<span class="pp-mck" aria-hidden="true"></span>`, () => estadoPedir(id, k, { x, y, foco }), false, '', k === ya]), foco);
+    if (menu && menu.el) { menu.el.classList.add('pp-mests'); const on = menu.el.querySelector('[aria-checked="true"]'); if (on) on.focus(); }
+  }
+  // what changing it asks (o: {x, y} where the question opens, foco: where the focus goes back, alFin(hecho): a dropdown's value)
+  async function estadoPedir(id, est, o = {}) {
+    const X = I(), E = X.estado, r = estRec(id); if (!E || !r || !E.ok(est)) { if (o.alFin) o.alFin(false); return; }
+    if (E.de(r) === est) { if (o.alFin) o.alFin(false); return; }
+    const mens = (X.CL || []).some(c => c.id === id);
+    const n = mens && (est === 'terminado' || est === 'cancelado') ? await E.programadas(id).catch(() => 0) : 0;
+    if (est !== 'cancelado' && !n) { const ok = await estadoAplicar(id, est, ''); if (o.alFin) o.alFin(ok); return; }
+    estadoPregunta(id, est, n, o);
+  }
+  async function estadoAplicar(id, est, motivo) {
+    const X = I(), E = X.estado, r = estRec(id), antes = r ? E.de(r) : null, nombre = r ? r.name || r.txt : '';
+    const res = await M.estadoCliente(id, est, { motivo });
+    if (!res || res.error) { X.toast('No se pudo cambiar el estado: ' + ((res && res.error) || 'error'), { ms: 7000 }); return false; }
+    const mens = (X.CL || []).some(c => c.id === id);
+    const tab = mens && antes === 'activo' && est !== 'activo' ? ': sin pestaña arriba' : mens && est === 'activo' && antes !== 'activo' ? ': con su pestaña arriba' : '';
+    X.toast(`«${nombre}» pasa a «${E.nombre(est)}»${tab}.`, { key: 'estado-cli' });
+    if (st.on && page) pintar();
+    return true;
+  }
+  // the question, in the place of the menu: its reason (Cancelado) and how many «Programado» stay in Zernio
+  function estadoPregunta(id, est, n, o) {
+    cerrarMenu();
+    const X = I(), E = X.estado, r = estRec(id), root = X.root(), el = document.createElement('div');
+    el.className = 'cpmenu pp-menu pp-estq'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `Pasar a ${E.nombre(est)}`);
+    const pl = n === 1 ? 'Tiene 1 publicación «Programado» de hoy en adelante: sigue en Zernio y la Mesa no la toca.' : `Tiene ${n} publicaciones «Programado» de hoy en adelante: siguen en Zernio y la Mesa no las toca.`;
+    el.innerHTML = `<p class="pp-estq-t">Pasar «${esc(r.name || r.txt)}» a «${esc(E.nombre(est))}»</p>`
+      + (est === 'cancelado' ? `<input type="text" class="pp-estq-m" maxlength="${E.MOTIVO_MAX}" placeholder="Motivo (opcional)" aria-label="Motivo (opcional)" autocomplete="off">` : '')
+      + (n ? `<p class="pp-estq-p">${pl}</p>` : '')
+      + `<div class="pp-estq-b"><button type="button" class="btn2" data-q="no">No</button><button type="button" class="btn" data-q="si">Pasar a ${esc(E.nombre(est))}</button></div>`;
+    root.append(el);
+    const rc = el.getBoundingClientRect(), x = o.x != null ? o.x : innerWidth / 2 - rc.width / 2, y = o.y != null ? o.y : innerHeight / 3;
+    el.style.left = `${Math.max(8, Math.min(x, innerWidth - rc.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - rc.height - 8))}px`;
+    let hecho = false;
+    const fin = async si => {
+      if (hecho) return; hecho = true;
+      const mot = si && est === 'cancelado' ? (el.querySelector('.pp-estq-m') || {}).value || '' : '';
+      const f = m.foco; cerrarMenu();
+      const ok = si ? await estadoAplicar(id, est, mot) : false;
+      if (o.alFin) o.alFin(ok);
+      if (f && f.isConnected) f.focus({ preventScroll: true });
+    };
+    const m = menu = { el, foco: o.foco, fuera: e => { if (!el.contains(e.target)) fin(false); }, tecla: e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); return; }
+      if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pp-estq-m') && !e.isComposing) { e.preventDefault(); e.stopPropagation(); fin(true); }
+    } };
+    el.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) fin(b.dataset.q === 'si'); });
+    document.addEventListener('pointerdown', m.fuera, true); document.addEventListener('keydown', m.tecla, true);
+    window.addEventListener('blur', cerrarMenu); window.addEventListener('resize', cerrarMenu);
+    (el.querySelector('.pp-estq-m') || el.querySelector('[data-q="si"]')).focus();
+  }
+
   // «Reprogramar» of a session gone past: the mesa's calendar under the button; the new day, a step of ⌘Z (D-206)
   function reprogramar(id, b) {
     const r = TK.get(id); if (!r) return;
@@ -2274,7 +2349,7 @@
     seguir: async f => { quedarse++; try { return await f(); } finally { quedarse--; if (st.on) refrescar(); } },   // opened again with the page open, it stays (as «Usar aquí» of before): varias ventanas, lot 4 (D-562)
     pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
     quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
-    pintar, refrescar, cargarTK, estadoEsp, cestPoner, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
+    pintar, refrescar, cargarTK, estadoEsp, cestPoner, estadoPedir, menuEstados, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
     cardT: { quitar: () => { clearTimeout(cardT); cardT = null; }, poner: f => { clearTimeout(cardT); cardT = setTimeout(f, 400); } }
@@ -2640,7 +2715,7 @@
 /* the sporadic clients (E2, D-207): «Mensuales · Esporádicos» next to the title, their blocks, «+ Esporádico» */
 #mesa .pp-phl{display:inline-flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
 #mesa .pp-tcv button span{font-weight:400;color:var(--mute);margin-left:3px}#mesa .pp-tcv button.on span{color:var(--ink-2)}
-#mesa .pp-cest{display:inline-flex;margin-left:8px;vertical-align:middle}#mesa .pp-cest .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--panel-2)}
+#mesa .cpmenu .pp-mest{display:inline-flex;align-items:center;gap:2px}#mesa .cpmenu .pp-mest svg{width:14px;height:14px;margin-right:-4px}#mesa .cpmenu.pp-mests button{padding-right:32px;position:relative}#mesa .cpmenu.pp-mests button[aria-checked="true"]{font-weight:600}#mesa .cpmenu.pp-mests button[aria-checked="true"] .pp-mck{position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--acc-ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}#mesa .cpmenu.pp-estq{width:292px;min-width:0;padding:14px;gap:10px}#mesa .pp-estq-t{margin:0;font-size:13px;font-weight:600;color:var(--ink)}#mesa .pp-estq-p{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-2)}#mesa .pp-estq-m{width:100%;box-sizing:border-box;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);font:400 13px var(--font);color:var(--ink)}#mesa .pp-estq-m:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}#mesa .pp-estq-b{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}#mesa .cpmenu.pp-estq .pp-estq-b button{justify-content:center;min-height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 14px}#mesa .cpmenu.pp-estq .pp-estq-b .btn{background:var(--acc);color:var(--on-acc)}#mesa .cpmenu.pp-estq .pp-estq-b .btn:hover{background:var(--acc-hover)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2{border:1px solid var(--line);background:var(--panel-2)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2:hover{border-color:var(--line-strong);background:var(--bg)}#mesa .pp-cest{display:inline-flex;margin-left:8px;vertical-align:middle}#mesa .pp-cest .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--panel-2)}
 #mesa .pp-esb{gap:10px}
 #mesa .pp-esf{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-radius:var(--r-sm);background:var(--bg-2);font-size:12.5px}
 #mesa .pp-esf svg{flex:none;width:14px;height:14px;color:var(--mute)}

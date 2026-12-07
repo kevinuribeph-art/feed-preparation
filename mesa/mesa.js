@@ -4335,7 +4335,7 @@ ${TK_FUENTES}
 #mesa .card .x:hover{background:var(--bg-2);color:var(--ink)}
 #mesa .card.dlg{max-width:440px}#mesa .card.dlg.ec2{max-width:784px;width:min(784px,100%)}#mesa .detail[data-dlg="editclient"]{align-items:flex-start;padding-top:clamp(16px,10vh,96px)}
 #mesa .repl{list-style:none;margin:8px 0 0;padding:0;max-height:min(50vh,320px);overflow:auto;font-size:13px}#mesa .repl li{display:flex;flex-direction:column;gap:1px;padding:8px 0;border-top:1px solid var(--line2)}#mesa .repl li span{color:var(--mute);font-size:12.5px}
-#mesa .form label{display:block;font-size:12.5px;font-weight:600;margin:14px 0 6px}#mesa .form label span{font-weight:400;color:var(--mute)}
+#mesa .form label{display:block;font-size:12.5px;font-weight:600;margin:14px 0 6px}#mesa .form label span{font-weight:400;color:var(--mute)}#mesa .ecnom{display:flex;gap:12px;align-items:flex-end}#mesa .ecnom>div:first-child{flex:1;min-width:0}#mesa .ecnom>div:first-child input{width:100%}#mesa .ecest{flex:none}#mesa .ecest .mx-sel{min-width:132px}
 #mesa .form input[type=text],#mesa .form input[type=number]{width:100%;box-sizing:border-box;height:32px;min-height:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);padding:0 12px;font:13px var(--font);color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
 #mesa .form input[type=text]:hover,#mesa .form input[type=number]:hover{border-color:var(--line-strong)}
 #mesa .form input[type=text]:focus,#mesa .form input[type=number]:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
@@ -6902,7 +6902,7 @@ ${TK_FUENTES}
     const E = U && M.estiloUI && M.estiloUI.pane && !esContenido(cid) ? M.estiloUI : null, es = E && tab === 'estilo';   // its style (D-356): only Kevin's, never the web's
     const tabs = U ? `<div class="ectabs" role="tablist" aria-label="Editar cliente"><button type="button" role="tab" class="ectab${co || es ? '' : ' on'}" id="ect-datos" data-co="tab" data-t="datos" aria-selected="${!co && !es}" aria-controls="ecp-datos" tabindex="${co || es ? -1 : 0}">Datos</button><button type="button" role="tab" class="ectab${co ? ' on' : ''}" id="ect-cobros" data-co="tab" data-t="cobros" aria-selected="${co}" aria-controls="ecp-cobros" tabindex="${co ? 0 : -1}">Cobros</button>${E ? `<button type="button" role="tab" class="ectab${es ? ' on' : ''}" id="ect-estilo" data-co="tab" data-t="estilo" aria-selected="${!!es}" aria-controls="ecp-estilo" tabindex="${es ? 0 : -1}" title="Solo para ti y para Claude: nunca va a la web del cliente">Estilo</button>` : ''}</div>` : '';
     showDialog('editclient', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Editar cliente</h3>${tabs}
-      <form class="form" data-form="editclient" autocomplete="off"${U ? ` id="ecp-datos" role="tabpanel" aria-labelledby="ect-datos"${co || es ? ' hidden' : ''}` : ''}><label for="ec-name">Nombre</label><input id="ec-name" name="name" type="text" maxlength="60" value="${esc(c.name)}" required>
+      <form class="form" data-form="editclient" autocomplete="off"${U ? ` id="ecp-datos" role="tabpanel" aria-labelledby="ect-datos"${co || es ? ' hidden' : ''}` : ''}><div class="ecnom"><div><label for="ec-name">Nombre</label><input id="ec-name" name="name" type="text" maxlength="60" value="${esc(c.name)}" required></div><div class="ecest"><label for="ec-estado">Estado</label><select id="ec-estado" data-ec="estado" aria-label="Estado del cliente">${CLI_EST_CICLO.map(k => `<option value="${k}"${cliEstDe(c) === k ? ' selected' : ''}>${CLI_EST[k][0]}</option>`).join('')}</select></div></div>
       <label for="ec-handle">Usuario de Instagram</label><input id="ec-handle" name="handle" type="text" maxlength="120" value="${esc(c.handle || '')}" placeholder="@usuario">
       <label for="ec-metricas">Enlace de métricas (Zernio) <span>(opcional)</span></label><input id="ec-metricas" name="metricas" type="text" inputmode="url" maxlength="500" value="${esc(c.metricas || '')}" placeholder="https://" autocomplete="off" spellcheck="false">
       ${esContenido(cid) ? `<label for="ec-entregas">Entregas antes del día <span>(opcional)</span></label><div class="ecdia">${diaSel('id="ec-entregas" name="entregasDia"', okCd(c.entregasDia) ? c.entregasDia || '' : '', true)}</div>` : ''}
@@ -6911,6 +6911,17 @@ ${TK_FUENTES}
       <p class="ferr" hidden></p>
       <div class="row">${nm && cont ? `<span class="left muted">${nm === 1 ? 'Un tablero viejo suyo lleva' : `${nm} tableros viejos suyos llevan`} publicaciones o fotos: no se puede eliminar.</span>` : nm ? `<span class="left muted">Tiene ${nm} mes${nm === 1 ? '' : 'es'} guardado${nm === 1 ? '' : 's'}: no se puede eliminar.</span>` : nf ? `<span class="left muted">Tiene ${nf} factura${nf === 1 ? '' : 's'}: no se puede eliminar.</span>` : '<button type="button" class="btn2 danger left" data-act="delclient">Eliminar cliente</button>'}<button type="submit" class="btn">Guardar</button></div></form>${U ? `<div class="co-pane" id="ecp-cobros" role="tabpanel" aria-labelledby="ect-cobros" data-co-cli="${esc(cid)}"${co ? '' : ' hidden'}>${U.pane(cid)}</div>` : ''}${E ? `<div class="est" id="ecp-estilo" role="tabpanel" aria-labelledby="ect-estilo" data-est-cli="${esc(cid)}"${es ? '' : ' hidden'}>${E.pane(cid)}</div>` : ''}`);
     const card = root.querySelector('.detail .card.dlg'); if (U && card) card.classList.add('ec2');
+    // its state (D-641): changed at once, out of «Guardar» (Cancelado asks its reason; with «Programado» ahead, Terminado and
+    // Cancelado say how many): the same question as the menu of its block, under the dropdown; not applied, the dropdown goes back
+    const se = root.querySelector('#ec-estado');
+    if (se) se.addEventListener('change', () => {
+      const P = M.personal && M.personal._p, v = se.value, c0 = CL.find(x => x.id === cid), ya = cliEstDe(c0);
+      const volver = ok => { const c1 = CL.find(x => x.id === cid); if (!ok && se.isConnected) se.value = cliEstDe(c1 || c0); };
+      if (!P || !P.estadoPedir) { M.estadoCliente(cid, v).then(r => { if (r.error) { toast('No se pudo cambiar el estado: ' + r.error); volver(false); } }); return; }
+      se.value = ya;   // until it is applied
+      const g = se.nextElementSibling && se.nextElementSibling.classList.contains('mx-sel') ? se.nextElementSibling : se, r = g.getBoundingClientRect();
+      P.estadoPedir(cid, v, { x: r.left, y: r.bottom + 6, foco: g, alFin: ok => { if (ok && se.isConnected) se.value = v; else volver(false); } });
+    });
     if (co || es) { const t = root.querySelector(co ? '#ect-cobros' : '#ect-estilo'); if (t) t.focus(); }
     if (U && U.abierto) U.abierto(cid);
   }

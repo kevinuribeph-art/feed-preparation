@@ -51,7 +51,7 @@
     }],
     ['data-pp', {
       ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista cest hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
+      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva ep-est cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {
@@ -117,6 +117,7 @@
     ['.pp-hj-asa, .pp-pl-asa', 'ver'],                             // su menú se abre; arrastrarlas, no (ARRASTRA)
     ['.pp-fo', 'ver'],
     ['.pp-sm, .pp-sm *', 'cambiar'],                               // el menú «/»
+    ['.pp-mests [role="menuitemradio"], .pp-estq input, .pp-estq button', 'cambiar'],   // el estado de un cliente: los cinco y su pregunta (D-641)
     ['[data-vz], [data-cmp-abrir], [data-cmp-vuelta]', 'ver'],
     ['.pp-sd[data-day], .pp-md[data-day], .cmp-dd[data-day]', 'ver'],   // la ventana del día
     ['[data-tid]:not([data-tid="nueva"]), [data-nid]', 'ver'],     // abre su tarjeta para mirar
@@ -128,7 +129,7 @@
   ];
   // Las entradas de los menús (clic derecho, «⋯», ⇧F10) no tienen más identidad que su texto: «ver» las que solo abren o
   // enseñan; «cambiar», las demás que se conocen. Una entrada nueva o con el texto cambiado queda sin clasificar.
-  var MENU_VER = ['Abrir', 'Abrir la campaña', 'Abrir en una pestaña nueva', 'Copiar', 'Abrir todas las notas', 'Cerrar todas las notas'];
+  var MENU_VER = ['Abrir', 'Abrir la campaña', 'Abrir en una pestaña nueva', 'Copiar', 'Abrir todas las notas', 'Cerrar todas las notas', 'Editar cliente…', 'Estado'];   // «Estado» abre los cinco en su sitio (D-641)
   var MENU_VER_RE = [/^Descargar \d+ fotos?$/];
   var MENU_CAMBIAR = ['Nuevo cliente', 'Nueva campaña…', 'Exportar…', 'Importar…', 'Quitar portada', 'Quitar hueco', '+ Hueco', 'Pegar', 'Borrar carpeta…',
     'Nueva carpeta…', 'Subir carpeta…', 'Nueva sesión', 'Nueva reunión', 'Nueva tarea', 'Nueva historia', 'Hecha', 'Volver a notas', 'Eliminar', 'Hecho',

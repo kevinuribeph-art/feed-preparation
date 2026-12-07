@@ -669,7 +669,7 @@
           const fil = []; let j = 0;   // its two rows: a bar over it keeps its room; a free one, the day's own (D-634)
           for (let c = 0; c < 2; c++) fil.push(cub.includes(c) || (j >= sol.length && cub.some(x => x > c)) ? null : j < sol.length ? sol[j++] : undefined);
           const mas = B[r].l.filter(p => p.carril >= 2 && p.dias.includes(d)).length + sol.length - j;
-          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${fil.filter(k => k !== undefined).map(k => k === null ? '<div class="pp-car pp-mcar" style="--pn:1" aria-hidden="true"></div>' : `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaD(k, d))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${mas > 0 ? `<span class="pp-mm">${mas} más</span>` : ''}</div>`; }).join('')).join('')}${B.map((f, r) => f.l.filter(p => p.carril < 2).map(p => barraV(p, r, true)).join('')).join('')}</div></div>`;
+          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${fil.filter(k => k !== undefined).map(k => k === null ? '<div class="pp-car pp-mcar" style="--pn:1" aria-hidden="true"></div>' : `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaD(k, d))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${mas > 0 ? `<span class="pp-mm">${mas} más</span>` : ''}</div>`; }).join('')).join('')}${(() => { const v = new Set(); return B.map((f, r) => f.l.filter(p => p.carril < 2).map(p => { const pri = !v.has(p.id); v.add(p.id); return barraV({ ...p, pri }, r, true); }).join('')).join(''); })()}</div></div>`;
       }
     }
     if (pg) return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
@@ -2194,7 +2194,8 @@
     // up to date on its own: every minute (D-120's sweep), on coming back to the tab and with another tab's tasks
     tic = setInterval(() => { if (st.on && document.visibilityState === 'visible') refrescar(); }, 60000);
     on(document, 'visibilitychange', () => { if (st.on && document.visibilityState === 'visible') refrescar(); });
-    if (N720.addEventListener) on(N720, 'change', () => { if (!st.on || st.vista !== 'semana') return; if (ocupada()) pendiente = true; else pintar(); });   // its bars cut by the new rows at once, not after the resize's wait (D-634)
+    let a720T = 0; const a720 = () => { clearTimeout(a720T); if (!st.on || st.vista !== 'semana') return; if (ocupada()) { pendiente = true; a720T = setTimeout(a720, 400); } else { pendiente = false; pintar(); } };   // busy (a date's calendar, the «/» menu…): again when it frees, they don't all call retomar
+    if (N720.addEventListener) on(N720, 'change', a720);   // its bars cut by the new rows at once, not after the resize's wait (D-634)
     let rT = 0; on(window, 'resize', () => { if (CARD && CARD.amplia) colocarAmplia(); clearTimeout(rT); rT = setTimeout(() => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); }, 120); });   // fewer clients a row when they don't fit
     on(document, 'mesa-cobros', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // the invoices changed (D-235)
     on(document, 'mesa-entregas', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // the deliveries changed (D-290)
@@ -2550,7 +2551,7 @@
 #mesa .pp-fb.sigue-i{padding-left:12px}#mesa .pp-fb.sigue-d{padding-right:12px}#mesa .pp-mb.sigue-i{padding-left:9px}#mesa .pp-mb.sigue-d{padding-right:9px}
 #mesa .pp-md > .pp-mt{height:19px;line-height:15px}
 /* today's ring over the bars that cross it (they are the grid's, drawn after its days) */
-#mesa .pp-sd.hoy,#mesa .pp-md.hoy{position:relative}
+#mesa .pp-sd.hoy,#mesa .pp-md.hoy{position:relative}#mesa .pp-sd.hoy.pp-dropd::after,#mesa .pp-md.hoy.pp-dropd::after{display:none}   /* letting go on today: its own ring, not today's over it */
 #mesa .pp-sd.hoy::after,#mesa .pp-md.hoy::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:var(--cx-hoy);pointer-events:none;z-index:1}
 #mesa .pp-mt.venc{color:var(--red)}#mesa .pp-mt.pp-mk-hoy{background:var(--chg-soft)}#mesa .pp-mt.pp-mk-pasado{background:var(--red-soft)}#mesa .pp-mt.hecha{text-decoration:line-through;color:var(--mute)}
 #mesa .pp-mm{font-size:10.5px;color:var(--mute);padding:0 4px}

@@ -935,7 +935,8 @@
 #mesa .cgrid{position:relative}#mesa .ccar{flex:none;height:calc(var(--cn) * 21px - 2px)}
 #mesa .chip.cbar{position:absolute;top:calc(22px + var(--cr) * 21px);left:3px;right:3px;width:auto;height:19px;flex-wrap:nowrap}#mesa .chip.cbar .cl{flex:1 1 auto}
 #mesa .chip.cbar.sigue-i{left:0;padding-left:9px}#mesa .chip.cbar.sigue-d{right:0;padding-right:9px}
-#mesa .cday.today::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:var(--cx-hoy);pointer-events:none;z-index:1}
+#mesa:not(.client) .cal:not([data-vc]) .cday.today::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:var(--cx-hoy);pointer-events:none;z-index:1}   /* only in Kevin's view, where bars cross it: the «Vista cliente» draws it as before */
+#mesa:not(.client) .cal:not([data-vc]) .cday.today:is(.cover,.cno)::after{display:none}#mesa .calbody::after{z-index:2}   /* letting go on today, its own ring; the fade at the bottom over today's ring */
 #mesa .chip.cbar.cb-otro:not(:hover):not(:focus-visible){background:color-mix(in srgb,var(--cb) 45%,transparent);color:color-mix(in srgb,var(--ci) 55%,transparent)}
 #mesa .cday.otromes .chip:not(.cx):not(.past):not(:hover):not(:focus-visible):not(.calhi){background:color-mix(in srgb,var(--cb) 45%,transparent);color:color-mix(in srgb,var(--ci) 55%,transparent)}
 #mesa .chip.past{background:var(--ty-past);color:var(--faint);cursor:pointer}

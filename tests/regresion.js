@@ -42472,6 +42472,7 @@
       M.personal._p.cerrarCard(true); await espera(120);
       q('.clientToggle').click(); await espera(200);
       ok(!q('.side > .cal .cbar') && qa(`.side > .cal .cday .chip[data-ses="${s.id}"]`).length >= 2, 'en «Vista cliente» no sale un chip cada día');
+      { const hv = q('.side > .cal .cday.today'); ok(hv && W.getComputedStyle(hv, '::after').content === 'none' && W.getComputedStyle(hv).boxShadow !== 'none', 'en «Vista cliente» el marco de hoy no es el de antes (lleva el de encima de las barras)'); }
       q('.clientToggle').click(); await espera(150);
     } finally { if (M._in.root().classList.contains('client')) q('.clientToggle').click(); M.personal._p.cerrarCard(true); relojVuelve(); await sinTareas(); }
   });
@@ -42499,6 +42500,7 @@
       const vc = q('[data-pp="ep-vc"]'); ok(vc, 'sin su «Vista cliente»'); vc.click();
       await hasta(() => qa(`.pp-ep .cal .cday .chip[data-ses="${bo.id}"]`).length === 2, 3000, 'su «Vista cliente», un chip cada día');
       ok(!q('.pp-ep .cal .cbar'), 'su «Vista cliente» con barras');
+      { const hv = q('.pp-ep .cal .cday.today'); ok(!hv || W.getComputedStyle(hv, '::after').content === 'none', 'en su «Vista cliente» el marco de hoy lleva el de encima de las barras'); }
       const vc2 = q('[data-pp="ep-vc"]'); if (vc2 && vc2.checked) vc2.click();
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
@@ -42587,6 +42589,41 @@
       ok(Math.abs(dx - 9) < 1.5, 'el texto de la pieza cortada no empieza donde el de un chip de su día: ' + dx);
       ok(W.getComputedStyle(dia('2026-11-12'), '::after').zIndex === '1', 'el marco de hoy del tablero no va por encima de las barras');
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+  });
+  prueba('HE10', 'Arreglos de la segunda ronda (D-632 a D-634): en Mes, la miniatura en la primera pieza que se dibuja (también si la primera que se ve iba en un tercer carril); con algo abierto que retiene el redibujo (el calendario de una fecha), cruzar los 720 px corta las barras en cuanto se cierra; soltar sobre hoy enseña su aro y no el marco de hoy; el degradado de abajo del calendario, por encima del marco de hoy', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    const fr = $('mesa'), w0 = fr.style.width, C0 = M.controles && M.controles.abierto;
+    try {
+      await hasta(() => M.personal && M.calendario && M.controles, 8000, 'personal.js, calendario.js y controles.js');
+      // Mes: the third starts later, in a third lane that week (not drawn), and goes on the next, in the first
+      const a = await heTarea('Larga HE10', '2026-11-09', '2026-11-12'), b = await heTarea('Corta HE10', '2026-11-09', '2026-11-11'), c = await heTarea('Con foto HE10', '2026-11-10', '2026-11-17');
+      const g = await M.personal._test.rebajar(await foto('he10.jpg', 400, 300));
+      await M.personal._p.cambiar(c.id, x => { x.fotos = [g]; return x; });
+      await taAbrir({ vista: 'mes', tmes: 0 });
+      await hasta(() => q(`.pp-mgrid > .pp-mb[data-tid="${c.id}"]`), 3000, 'su barra de la semana siguiente');
+      igual(heDias(`.pp-mgrid > .pp-mb[data-tid="${c.id}"]`), ['2026-11-16,2026-11-17'], 'solo se dibuja su pieza de la semana siguiente');
+      ok(q(`.pp-mgrid > .pp-mb[data-tid="${c.id}"] img`), 'la primera pieza que se dibuja, sin su miniatura');
+      ok(q(`.pp-mgrid > .pp-mb[data-tid="${a.id}"]`) && q(`.pp-mgrid > .pp-mb[data-tid="${b.id}"]`), 'las otras dos, sin dibujar');
+      // Semana: across 720 px with a date's calendar open over the page, the bars cut when it closes («Con foto», 10–15 this week, crosses the row of four)
+      await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); await espera(60);
+      await hasta(() => heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length === 1, 3000, 'una barra a lo ancho');
+      M.controles.abierto = () => ({ de: q('.pp-tareas') });   // what the calendar of a date says while it is open over the page
+      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(150);
+      igual(heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length, 1, 'con el calendario abierto, se redibujó (lo cerraría)');
+      M.controles.abierto = C0;
+      await hasta(() => heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length === 2, 2000, 'al cerrarse, las barras no se cortan por las filas de cuatro');
+      fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha'); await hasta(() => heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length === 1, 3000, 'al ensanchar');
+      // letting go on today: its own ring
+      const hoyS = q('.pp-sd[data-day="2026-11-12"]'); hoyS.classList.add('pp-dropd');
+      igual(W.getComputedStyle(hoyS, '::after').display, 'none', 'soltando sobre hoy, el marco de hoy encima de su aro');
+      hoyS.classList.remove('pp-dropd');
+      // the board: the same on its calendar, and its fade over today's ring
+      paginaCerrada(); M._in.render(); await caCal();
+      const hoyC = await hasta(() => q('.side > .cal .cday.today'), 3000, 'hoy en el calendario del tablero');
+      for (const k of ['cover', 'cno']) { hoyC.classList.add(k); igual(W.getComputedStyle(hoyC, '::after').display, 'none', `soltando sobre hoy (${k}), el marco de hoy encima`); hoyC.classList.remove(k); }
+      ok(W.getComputedStyle(hoyC, '::after').display !== 'none', 'sin soltar, hoy sin su marco');
+      igual(W.getComputedStyle(q('.side > .cal .calbody'), '::after').zIndex, '2', 'el degradado de abajo, por debajo del marco de hoy');
+    } finally { if (M.controles) M.controles.abierto = C0; fr.style.width = w0; paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
   // ---- /mesa-80 · lote 5 ----
 

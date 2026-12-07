@@ -8224,7 +8224,8 @@ ${TK_FUENTES}
       else out.push(cobImpTxt(a, null, ' ' + (a.pago === 'mensual' ? 'al mes' : (ACU_PAGOS.find(x => x[0] === a.pago) || [, ''])[1].toLowerCase())));
     }
     // a complete one that pays each month and isn't over: the Mesa creates its invoice alone on its day (D-533)
-    if (a.dia != null && a.pago === 'mensual' && acuCompleto(a) && !(fin && fin < hoyM)) out.push(`se crea sola el día ${a.dia}${a.adelanto ? ' del mes anterior' : ''}`);
+    const parada = a.cliente ? cliEstId(a.cliente) : 'activo';   // a client that isn't active: not by itself while it lasts (D-638)
+    if (a.dia != null && a.pago === 'mensual' && acuCompleto(a) && !(fin && fin < hoyM)) out.push(cliVe(parada, 'solas') ? `se crea sola el día ${a.dia}${a.adelanto ? ' del mes anterior' : ''}` : `no se crea sola mientras esté «${CLI_EST[parada][0]}»`);
     else if (a.dia != null) { const una = a.pago === 'unico' || (fin && a.meses && mm <= n); out.push(`${una ? 'se factura' : 'se facturan'} el día ${a.dia} ${a.adelanto ? 'del mes anterior' : a.pago === 'mensual' ? 'de cada mes' : una ? 'de su primer mes' : 'del primer mes de cada pago'}`); }   // D-309
     if (fin && a.pago !== 'unico' && (!a.renueva || a.cubreHasta === fin)) out.push(`acaba en ${acuMes(fin)}`);
     return out.join(' · ');
@@ -8293,7 +8294,8 @@ ${TK_FUENTES}
     const c = CL.find(x => x.id === cli), mes = hoy.slice(0, 7), sig = addMonths(mes, 1), rs = l.map(x => x.r), qM = cuotaDe(c, mes), qS = cuotaDe(c, sig);
     const virt = (q, tr, m) => { const fa = tr && !cobCubre(rs, m) ? acuFalta(rs, tr) : null; if (!fa) return null; const r = { cliente: cli, periodo: fa.de, ...(fa.hasta !== fa.de ? { hasta: fa.hasta } : {}), ...acuParte(q, fa), ...cobFechas(fa.de, q), virtual: true, acuerdo: q.id }; if (r.emitida < hoy) r.tarde = true; return { r, e: { k: 'sinemitir' } }; };
     const trS = qS && qS.adelanto && acuTramo(qS, sig);
-    const v = (qM && virt(qM, acuTramo(qM, mes), mes)) || (trS && trS.de === sig ? virt(qS, trS, sig) : null);
+    // a client that isn't active: its invoices don't come by themselves (D-638), so no stretch is «sin emitir» while it lasts
+    const v = c && !cliVe(cliEstDe(c), 'solas') ? null : (qM && virt(qM, acuTramo(qM, mes), mes)) || (trS && trS.de === sig ? virt(qS, trS, sig) : null);
     // «sin emitir» whose day passed goes right after «retrasada» and before «pendiente»: the order of the month bar's pill
     // (cobPagosMes, D-577), so the line and the pill never say two things of one month (D-611)
     if (v && v.r.tarde) return v;
@@ -8318,7 +8320,8 @@ ${TK_FUENTES}
     const c = CL.find(x => x.id === cli), q = c && cuotaDe(c, m), t = q && acuTramo(q, m);
     // a monthly one without «Cubre desde» (one of before): never before its first invoice of a month, or this month with none
     const ini = q && !q.desde ? rs.reduce((a, r) => COB_MES.test(r.periodo || '') && r.periodo < a ? r.periodo : a, hoy.slice(0, 7)) : '';
-    if (t && !cobCubre(rs, m) && !(ini && m < ini)) {   // the run of the stretch without an invoice that holds this month
+    const parado = c && !cliVe(cliEstDe(c), 'solas') ? String(c.estadoAt || '').slice(0, 7) || '0000-00' : '';   // not active: from the month it stopped, no «sin emitir» (D-638)
+    if (t && !cobCubre(rs, m) && !(ini && m < ini) && !(parado && m >= parado)) {   // the run of the stretch without an invoice that holds this month
       let de = m, ha = m;
       while (de > t.de && !cobCubre(rs, addMonths(de, -1))) de = addMonths(de, -1);
       while (ha < t.hasta && !cobCubre(rs, addMonths(ha, 1))) ha = addMonths(ha, 1);
@@ -10022,7 +10025,7 @@ ${TK_FUENTES}
   // cycleDay: the day of the month its work cycle starts (1-28, default 1 = calendar month). servicio (optional, D-289):
   // 'redes' (social media management, by default) or 'contenido' (only content: no feed, states nor Zernio); pago (optional): how
   // often it pays, the agreement's first field (D-288); entregasDia (optional): the day its deliveries are due by (D-290)
-  M.addClient = async ({ id, name, handle, cycleDay, servicio, pago, entregasDia, estado } = {}) => {
+  M.addClient = async ({ id, name, handle, cycleDay, servicio, pago, entregasDia, estado, motivo, estadoAt } = {}) => {
     if (!okCd(cycleDay)) throw new Error('cycleDay debe ser un día del 1 al 28');
     if (servicio != null && !SERVICIOS.includes(servicio)) throw new Error("servicio debe ser 'redes' o 'contenido'");
     if (pago != null && !ACU_PAGO.has(pago)) throw new Error('pago debe ser ' + ACU_PAGOS.map(x => x[0]).join(', '));
@@ -10041,7 +10044,10 @@ ${TK_FUENTES}
     if (servicio === 'contenido') { c.servicio = 'contenido'; c.servicioAt = now; }
     if (pago) { c.acuerdo = { pago }; c.acuerdoAt = now; }
     if (entregasDia != null && entregasDia !== '') { c.entregasDia = +entregasDia; c.entregasDiaAt = now; }
-    if (cliEstOk(estado) && estado !== 'activo') { c.estado = estado; c.estadoAt = now; }   // born active; a sporadic one passed keeps its own (D-637)
+    if (cliEstOk(estado) && estado !== 'activo') {   // born active; a sporadic one passed keeps its own, with its date and reason (D-637)
+      c.estado = estado; c.estadoAt = typeof estadoAt === 'string' && !isNaN(Date.parse(estadoAt)) ? new Date(Date.parse(estadoAt)).toISOString() : now;
+      const mot = estado === 'cancelado' ? String(motivo || '').trim().slice(0, CLI_MOTIVO_MAX) : ''; if (mot) c.motivo = mot;
+    }
     await idbPut('clients', cid, c);
     await loadClients();
     if (M.personal && M.personal._p && M.personal._p.cestPoner) M.personal._p.cestPoner('mensuales', cliEstDe(c));   // the list shows it (D-640)
@@ -11066,7 +11072,7 @@ ${TK_FUENTES}
   async function cliEstadoVisto(op) { const r = await cliEstRec(op.slot); return r ? { v: cliEstVer(r) } : { error: 'no existe' }; }
   async function cliEstadoOperar(op) {
     const o = op.valor || {}; if (!cliEstOk(o.estado)) return { error: 'estado no válido' };
-    if (o.motivo != null && (typeof o.motivo !== 'string' || o.motivo.length > CLI_MOTIVO_MAX)) return { error: 'motivo no válido' };
+    if (o.motivo != null && typeof o.motivo !== 'string') return { error: 'motivo no válido' };   // a long one is cut, as on the Mac (estadoCliente)
     const r = await cliEstRec(op.slot); if (!r) return { error: 'no existe' };
     const res = await M.estadoCliente(op.slot, o.estado, { motivo: o.motivo || '' });
     if (!res || res.error) return { error: locked ? 'sin turno' : (res && res.error) || 'no se pudo guardar' };

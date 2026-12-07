@@ -43011,6 +43011,111 @@
       });
     } finally { W.sessionStorage.removeItem('mesa-movil-cest'); await sinTareas(); await hfQuitar2(); await limpiar(); }
   });
+  prueba('HF14', 'Arreglos de la revisión del lote 6 (D-638, D-640 a D-642): un cliente que no está activo no tiene «Factura sin emitir» de los meses parado (su línea, la pastilla de su mes y la línea de su acuerdo, «no se crea sola mientras esté …»); «+ Esporádico» lleva la lista a «Leads»; «Pasar a mensual…» conserva el motivo y la fecha; un motivo largo del iPhone se recorta; en «Vista cliente» de un esporádico el interruptor no se mueve', async () => {
+    // 1 · las facturas sin emitir de un cliente parado
+    await jeBase({ reloj: '2026-12-06T10:00:00+01:00', cobros: [jeHecha('2026-10'), jeHecha('2026-11')] });
+    try {
+      const C0 = M._in.cob, lin = () => (C0.linea(CLIENTE) || {}).k, pill = () => (C0.pagosMes(CLIENTE, '2026-12') || []).map(x => x.e.k), acu = () => C0.resumen(M._in.CL.find(c => c.id === CLIENTE));
+      igual([lin(), pill().includes('sinemitir')], ['sin', true], 'activo: su factura de diciembre, sin emitir');
+      ok(/se crea sola el día/.test(acu()), 'activo, su acuerdo: ' + acu());
+      await M.estadoCliente(CLIENTE, 'pausa');
+      ok(lin() !== 'sin', 'en pausa, su línea dice «Factura sin emitir»');
+      ok(!pill().includes('sinemitir'), 'en pausa, la pastilla de diciembre: ' + json(pill()));
+      ok(/no se crea sola mientras esté «En pausa»/.test(acu()) && !/se crea sola el día/.test(acu()), 'en pausa, su acuerdo: ' + acu());
+      ok(!(C0.pagosMes(CLIENTE, '2026-11') || []).some(x => x.e.k === 'sinemitir'), 'noviembre, cobrada');
+      await M.estadoCliente(CLIENTE, 'activo');
+      igual(lin(), 'sin', 'activo otra vez, su línea');
+    } finally { await jeFin(); }
+    await tablero([pub(1)]); await sinTareas();
+    const nuevos = [];
+    try {
+      await hfPersonal(); const P = M.personal._p;
+      // 2 · «+ Esporádico» (su diálogo) lleva la lista a «Leads»
+      const a = await hfEsp('Activo HF14'), b = await hfEsp('Pausa HF14'); await M.estadoCliente(a, 'activo'); await M.estadoCliente(b, 'pausa');
+      await paginaAbierta(); P.cvistaPoner('esporadicos'); await M.personal.render(); await espera(30);
+      const sel = () => q('.pp-clientes [data-pp="cest"]');
+      igual(sel() && sel().value, 'activo', 'la lista empieza en «Activos»');
+      q('[data-pp="esp-nuevo"]').click(); await hasta(() => q('#pp-esp-n'), 3000, 'su diálogo');
+      q('#pp-esp-n').value = 'Nuevo HF14'; q('.pp-espf').requestSubmit();
+      await hasta(() => P.esps().some(e => e.txt === 'Nuevo HF14'), 4000, 'el esporádico nuevo'); await espera(150);
+      const n = P.esps().find(e => e.txt === 'Nuevo HF14'); nuevos.push(n.id);
+      if (P.salirEsp) P.salirEsp(); await M.personal.render(); await espera(40);
+      igual(sel() && sel().value, 'lead', 'la lista no pasó a «Leads»');
+      ok(qa('.pp-clientes .pp-bw[data-c]').some(x => x.dataset.c === n.id), 'el nuevo no se ve');
+      // 3 · «Pasar a mensual…» de un cancelado: su motivo y su fecha
+      await M.estadoCliente(b, 'cancelado', { motivo: 'Cerró el local' }); const at0 = (await M._in.idbGet('tareas', b)).estadoAt;
+      P.abrirCard(b); await espera(80); q('[data-pp="ep-mas"]').click(); await espera(40); q('.pp-menu button[data-a="pasar"]').click(); await espera(60);
+      q('[data-pp-pasar]').click();
+      await hasta(() => M._in.CL.some(c => c.name === 'Pausa HF14'), 4000, 'el mensual nuevo');
+      const c = M._in.CL.find(x => x.name === 'Pausa HF14'); nuevos.push(c.id);
+      igual([c.estado, c.motivo, c.estadoAt], ['cancelado', 'Cerró el local', at0], 'el mensual de un cancelado');
+      if (P.salirEsp) P.salirEsp(); paginaCerrada();
+      // 5 · «Vista cliente» de un esporádico: el interruptor no se mueve con su desplegable de estado
+      await paginaAbierta(); P.abrirEsp(a); await hasta(() => q('.pp-ep [data-pp="ep-vc"]'), 3000, 'su página');
+      await espera(60); const x0 = q('.pp-ep-vcs').getBoundingClientRect();
+      ok(q('.pp-ep-est .mx-sel'), 'su desplegable de estado');
+      q('[data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»'); await espera(60);
+      const x1 = q('.pp-ep-vcs').getBoundingClientRect();
+      igual([Math.round(x1.left), Math.round(x1.top)], [Math.round(x0.left), Math.round(x0.top)], 'el interruptor se mueve');
+      ok(!q('.pp-ep.vc [data-pp="ep-est"]'), 'en «Vista cliente», un desplegable de estado que responde');
+      q('[data-pp="ep-vc"]').click(); await espera(60);
+    } finally { if (M.personal._p.salirEsp) M.personal._p.salirEsp(); paginaCerrada(); await sinTareas(); for (const id of nuevos) await M.removeClient(id).catch(() => {}); }
+    // 4 · un motivo de más de 200 del iPhone se recorta (como en el Mac); en «sin subir», «Estado del cliente» una vez
+    const key = await tableroMovil(); await sinTareas();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          const largo = 'x'.repeat(260);
+          const y = await xfAplica({ slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'cancelado', motivo: largo }, visto: { estado: 'activo', motivo: '' } }); ok(y.ok, 'un motivo largo: ' + json(y));
+          igual(((await M._in.idbGet('clients', CLIENTE)).motivo || '').length, 200, 'su motivo, recortado');
+        } finally { await C.fin(); }
+      });
+      const src = await (await W.fetch('../mesa/movil.js', { cache: 'no-store' })).text();
+      ok(!/campo: 'cliEstado'[^\n]*etq: 'Estado'/.test(src), '«Estado del cliente · Estado» en «sin subir»');
+    } finally { await sinTareas(); await limpiar(); }
+  });
+
+  prueba('HF15', 'Los estados en una ventana que solo mira (D-640, D-641, solomira 1.10): el desplegable «Activos N ⌄» es «ver» y filtra; «Estado» del clic derecho, sus cinco, su pregunta, el desplegable de «Editar cliente» y el de la página de un esporádico son «cambiar» y se frenan con el aviso, sin cambiar nada', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    let e = null;
+    try {
+      await hfPersonal(); await hfCli2(); await M.estadoCliente(CLIENTE2, 'pausa'); e = await hfEsp('Esporádico HF15');
+      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); await espera(40);
+      const SM = vaSM(), cl = el => SM.clasificar(el, 'clic');
+      const cest = q('.pp-clientes .pp-cest .mx-sel'); ok(cest, 'sin el desplegable');
+      igual(cl(cest), 'ver', 'el desplegable de los estados');
+      // el clic derecho del bloque: «Abrir» y «Editar cliente…», ver; «Estado», cambiar
+      const blq = q(`.pp-clientes .pp-blq[data-pp="cliente"][data-c="${CLIENTE}"]`); ok(blq, 'sin el bloque');
+      vaMenu(blq); await hasta(() => q('.cpmenu [role="menuitem"]'), 2000, 'su menú');
+      const it = t => [...qa('.cpmenu [role="menuitem"]')].find(x => x.textContent.trim().startsWith(t));
+      igual([cl(it('Abrir')), cl(it('Editar cliente')), cl(it('Estado'))], ['ver', 'ver', 'cambiar'], 'su menú');
+      // sus cinco y la pregunta, abiertos antes de mirar
+      it('Estado').click(); await hasta(() => q('.cpmenu.pp-mests'), 2000, 'los cinco');
+      igual([...qa('.cpmenu.pp-mests [role="menuitemradio"]')].map(cl), ['cambiar', 'cambiar', 'cambiar', 'cambiar', 'cambiar'], 'los cinco');
+      [...qa('.cpmenu.pp-mests [role="menuitemradio"]')].find(x => x.textContent.includes('Cancelado')).click();
+      await hasta(() => q('.pp-estq [data-q="si"]'), 3000, 'la pregunta');
+      vaOn(); vaSinAviso();
+      igual([cl(q('.pp-estq .pp-estq-m')), cl(q('.pp-estq [data-q="si"]'))], ['cambiar', 'cambiar'], 'la pregunta');
+      vaClic(q('.pp-estq [data-q="si"]')); await espera(120);
+      ok(vaAviso(), 'sin el aviso de abajo'); igual(hfE().de(M._in.CL.find(c => c.id === CLIENTE)), 'activo', 'lo cambió mirando');
+      vaOff(); M.personal._p.cerrarMenu && M.personal._p.cerrarMenu(); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
+      // mirando, el desplegable filtra
+      vaOn(); vaSinAviso();
+      const s = q('.pp-clientes [data-pp="cest"]'); s.value = 'pausa'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
+      ok(qa('.pp-clientes .pp-bw[data-c]').some(b => b.dataset.c === CLIENTE2) && !qa('.pp-clientes .pp-bw[data-c]').some(b => b.dataset.c === CLIENTE), 'mirando, el desplegable no filtra');
+      ok(!vaAviso(), 'filtrar da el aviso');
+      vaOff(); s.value = 'activo'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(60);
+      // la página de un esporádico y «Editar cliente»
+      M.personal._p.abrirEsp(e); await hasta(() => q('.pp-ep-est .mx-sel'), 3000, 'su desplegable');
+      igual(cl(q('.pp-ep-est .mx-sel')), 'cambiar', 'el desplegable del esporádico');
+      M.personal._p.salirEsp(); paginaCerrada();
+      M._in.cob.dlgCliente(CLIENTE, 'datos'); await hasta(() => q('.ecest .mx-sel'), 3000, '«Editar cliente»');
+      igual(cl(q('.ecest .mx-sel')), 'cambiar', 'el desplegable de «Editar cliente»');
+      M._in.closeDetail();
+    } finally { vaOff(); vaSinAviso(); try { M._in.closeDetail(); } catch (x) { /* */ } paginaCerrada(); await sinTareas(); await limpiar(); }
+  });
+
   // ---- /mesa-80 · lote 6 ----
 
 

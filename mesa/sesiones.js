@@ -1026,6 +1026,7 @@
       if ([...X.CL.map(c => c.name), ...P.esps().map(e => e.txt)].some(x => String(x).toLowerCase() === n.toLowerCase())) { err.textContent = 'Ya hay un cliente con ese nombre.'; err.hidden = false; return; }
       const now = P.ahoraISO(), e2 = { id: P.nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now, estado: 'lead', estadoAt: now };   // born a lead (D-637)
       hecho = true; await P.hacer([{ id: e2.id, despues: e2 }]);
+      if (P.cestPoner) P.cestPoner('esporadicos', 'lead');   // its list shows it (D-640)
       X.closeDetail(); P.pintar(); if (alCrear) alCrear(e2);
     });
     const mo = new MutationObserver(() => { if (det.hidden || det.dataset.dlg !== 'pp-esp') { mo.disconnect(); if (!hecho && alCerrar) setTimeout(alCerrar, 0); } });
@@ -1069,7 +1070,7 @@
     return `<div class="pp-ep vc" data-esp="${esc(id)}">`
       + `<div class="pp-ep-cab"><button type="button" class="pp-ep-vol pp-ep-fant" ${F}>${ATRAS}Esporádicos</button>`
       + `<div class="pp-ep-id">${P.avatar(id, 'lg')}<div class="pp-ep-t"><h1 class="pp-ep-nom">${esc(e.txt)}</h1>${desde ? `<p class="pp-ep-fant" ${F}>Esporádico desde ${desde}</p>` : ''}</div></div><span class="pp-ep-sp"></span>`
-      + `<div class="pp-ep-acc"><button type="button" class="btn pp-ep-fant" ${F}>${svgI('mas')}Nuevo</button>`
+      + `<div class="pp-ep-acc">${estFant(e, F)}<button type="button" class="btn pp-ep-fant" ${F}>${svgI('mas')}Nuevo</button>`
       + `<label class="sw pp-ep-vcs"><input type="checkbox" data-pp="ep-vc" checked> Vista cliente</label>`
       + `<button type="button" class="ibtn pp-ep-mas pp-ep-fant" ${F}>${svgI('mas3')}</button></div></div>`
       + (M.campanasUI && M.campanasUI.lineasHTML ? M.campanasUI.lineasHTML(id) : '')   // its campaigns, opened as it sees them (D-393)
@@ -1156,6 +1157,8 @@
   }
   // its IVA (D-377): «Sin IVA» goes to its new payments; a step of ⌘Z, with «Deshacer»
   // its state, in its first row (D-641): the Mesa's dropdown; changed at once with the question of the menu (its reason, Cancelado)
+  // its place in the «Vista cliente» header (D-400): the same dropdown, invisible and inert, with no data-pp (nothing answers it)
+  const estFant = (e, F) => estSel(e).replace('<span class="pp-ep-est">', `<span class="pp-ep-est pp-ep-fant" ${F}>`).replace(' data-pp="ep-est"', ' tabindex="-1"');
   const estSel = e => { const E = I().estado; if (!E) return ''; const ya = E.de(e); return `<span class="pp-ep-est"><select data-pp="ep-est" aria-label="Estado del esporádico">${E.ciclo.map(k => `<option value="${k}"${k === ya ? ' selected' : ''}>${P.esc(E.nombre(k))}</option>`).join('')}</select></span>`; };
   function pagCambio(t) {
     if (t.matches('[data-pp="ep-est"]')) {
@@ -1214,7 +1217,7 @@
       if (X.CL.some(c => String(c.name).trim().toLowerCase() === String(e0.txt).trim().toLowerCase())) { X.closeDetail(); X.toast(`Ya hay un cliente mensual que se llama «${e0.txt}»: cambia antes el nombre del esporádico.`, { ms: 7000 }); return; }
       b.disabled = true;
       // its id stays (D-378): its web (its account, its comments, its invoices) goes with it; the server never changes a client's id
-      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo, estado: est }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
+      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo, estado: est, ...(est === est0 ? { motivo: e0.motivo, estadoAt: e0.estadoAt } : {}) }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
       let sinIvaMal = false; try { if (e0.sinIva && C && C.ivaPoner) await C.ivaPoner(c.id, true); } catch (err) { sinIvaMal = true; }   // its «Sin IVA» goes with it (D-377); if not, said
       try { if (C) for (const r of C.vivos(e0.id)) await C.parche(r.id, { cliente: c.id }); }   // its payments go with it first (D-234)
       catch (err) { X.toast('No se pudo pasar sus cobros: ' + ((err && err.message) || err), { ms: 8000 }); b.disabled = false; return; }

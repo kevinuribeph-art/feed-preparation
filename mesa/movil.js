@@ -2741,7 +2741,7 @@
     const id = b.dataset.c, E = X().estado; if (!id || !E) return;
     const a = await MV().valor({ slot: id, campo: 'cliEstado' }).catch(() => null);
     if (!a || a.error || !a.v) { aviso('No se pudo leer su estado.', { error: true }); return releer(); }
-    const v = a.v, nombre = nombreCli(id), op = (k, mot) => ({ slot: id, campo: 'cliEstado', valor: { estado: k, ...(k === 'cancelado' ? { motivo: mot || '' } : {}) }, visto: v, nombre, etq: 'Estado' });
+    const v = a.v, nombre = nombreCli(id), op = (k, mot) => ({ slot: id, campo: 'cliEstado', valor: { estado: k, ...(k === 'cancelado' ? { motivo: mot || '' } : {}) }, visto: v, nombre });
     const h = hoja(`<h2>Estado</h2><p class="ex">${esc(nombre)} · ahora ${esc(E.nombre(v.estado))}</p><div class="estados">${E.ciclo.map(k => { const on = k === v.estado; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-est="${k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(E.nombre(k))}<span class="sub">${esc(EST_SUB[k])}</span></span>${on ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`; }).join('')}</div>`, { etiqueta: 'Estado del cliente' });
     let pide = false;
     h.addEventListener('click', async e => {

@@ -60,7 +60,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   de una factura y la fecha de renegociar de un acuerdo (D-508: `entFecha`, `entEliminar`, `entDevolver`, `cobVence`, `acuRenegociar`, con su
   regla en el núcleo), en `mesa-movil-ops7`, y el fin de una tarea de varios días (D-592: «Hasta» en su hoja, `tareaFin`), en
   `mesa-movil-ops8`, y el vídeo de un reel (D-605: `videoPoner`, la referencia que deja la subida o `null`), en `mesa-movil-ops9`, y el estado de un
-  cliente (D-642: `cliEstado`, `{estado, motivo}`, con su regla en el núcleo), en `mesa-movil-ops10`: cada una, una cola que una Mesa anterior
+  cliente (D-642: `cliEstado`, `{estado, motivo}`, con su regla en el núcleo; en «Clientes», deslizando su tarjeta, «Estado», D-643), en `mesa-movil-ops10`: cada una, una cola que una Mesa anterior
   no lee (la siguiente, `-ops11`). El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la

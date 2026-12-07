@@ -27,6 +27,7 @@
 
   // ---------- iconos (Lucide, ISC; un trazo) ----------
   const P = {
+    estado: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',   // Lucide circle-dot: el estado de un cliente, al deslizar su tarjeta (D-643)
     campana: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',   // Lucide bell: los avisos (D-474)
     engranaje: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',   // Lucide «settings»: «Ajustes», en la cabecera de Hoy (D-522)
     menos: '<path d="M5 12h14"/>',   // Lucide «minus»: the steppers of a campaign's sheets (D-423)
@@ -867,6 +868,12 @@
 #movil .mv-cxld{text-align:center}
 #movil .hoja .lnk.mv-cxdel{display:flex;margin:14px auto 0;padding:0 12px;color:var(--acc-ink);font-weight:600}#movil .hoja .lnk.mv-cxdel:disabled{color:var(--mute)}
 #movil .mv-clw{border-radius:18px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
+/* a client's card in «Clientes» slides (D-643): its button in the card's corners; open, the card meets it square */
+#movil .mv-dzw.mv-dzc{border-radius:18px}#movil .mv-dzc>.cli:focus-visible{outline-offset:-2px}#movil .clis>.mv-dzw.mv-dzc::before{display:none}
+#movil .mv-dzw.mv-dzc>.cli,#movil .mv-dzw.mv-dzc>.mv-clw{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}
+#movil .mv-dzw.mv-dzc.dz-mueve>.cli,#movil .mv-dzw.mv-dzc.dz-mueve>.mv-clw{transition:none}
+#movil .mv-dzw.mv-dzc.dz-on>.cli,#movil .mv-dzw.mv-dzc.dz-on>.mv-clw{border-top-right-radius:0;border-bottom-right-radius:0}
+@media (prefers-reduced-motion:reduce){#movil .mv-dzw.mv-dzc>.cli,#movil .mv-dzw.mv-dzc>.mv-clw{transition:none}}
 #movil .mv-clw>.cli{background:none;box-shadow:none;border-radius:0}#movil .mv-clw :focus-visible{outline-offset:-2px}
 #movil .mv-clx{display:grid;grid-template-columns:minmax(0,1fr);margin:0 14px;border-top:1px solid var(--sep)}   /* a long name is cut, never out of its block */
 #movil .mv-clc,#movil .mv-clo{display:flex;align-items:center;gap:8px;min-height:var(--tap);text-align:left;font-size:14px;color:var(--mute);touch-action:manipulation}
@@ -1505,11 +1512,11 @@
     if (!filas.length) return html + vacio('Sin clientes todavía', 'Se dan de alta en el escritorio.') + '</main>' + tabs('clientes');
     html += `<div class="clis" style="margin-top:18px">${filas.map(f => {
       const m = f.meses[0], B = m && m.B, key = B ? B.key : ((C.boards.filter(b => b.client === f.c.id).sort((a, b) => String(b.month).localeCompare(String(a.month)))[0]) || {}).key;
-      return conLineas(f.c.id, `<button type="button" class="cli"${f.cont ? ` data-ir="cli/${esc(f.c.id)}"` : key ? ` data-ir="mes/${esc(key)}/lista/${esc(m && B ? m.m : '')}"` : ' disabled'}>
+      return dzCli(f.c.id, f.c.name, conLineas(f.c.id, `<button type="button" class="cli"${f.cont ? ` data-ir="cli/${esc(f.c.id)}"` : key ? ` data-ir="mes/${esc(key)}/lista/${esc(m && B ? m.m : '')}"` : ' disabled'}>
       ${f.cont ? cliCont(f, m, B) : `<span class="cli-h" style="display:flex">${av(f.c.id, true)}<span class="nm"><b>${esc(f.c.name)}</b><span>${esc(plural(f.pubs, 'publicación', 'publicaciones'))} · ${esc(plural(f.hs, 'historia', 'historias'))}</span></span><span class="chev">${ic('der')}</span></span>
       ${B ? tramos(m.paso) : `<div class="tramos" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`}
       <span class="cli-p" style="display:flex"><span>${B ? `<b>${esc(pasoTxt(m.paso))}</b>` : 'Sin tablero este mes'}</span>${f.pubSin ? `<span class="acc num">${esc(plural(f.pubSin, 'sin programar', 'sin programar'))}</span>` : B ? '<span>Todo programado</span>' : ''}</span>`}
-    </button>`); }).join('')}</div>`;
+    </button>`)); }).join('')}</div>`;
     return html + '</main>' + tabs('clientes');
   }
 
@@ -1527,7 +1534,7 @@
   // its sessions, open tasks and notes, as its Mac block counts them (personal.js)
   const cuentasTxt = q => { if (!q) return ''; const c = (n, a, b) => n ? `<b class="num">${+n}</b> ${n === 1 ? a : b}` : ''; return [c(q.ses, 'sesión', 'sesiones'), c(q.tareas, 'tarea', 'tareas'), c(q.notas, 'nota', 'notas')].filter(Boolean).join(' · ') || 'Sin sesiones, tareas ni notas'; };   // its figures in ink (the drawing)
   // un esporádico en «Clientes» (D-386): su nombre y su próxima cita, como su bloque del Mac; sus cuentas, su campaña y su cobro (D-424)
-  const espFila = e => conLineas(e.id, `<button type="button" class="cli" data-ir="esp/${esc(e.id)}"><span class="cli-h" style="display:flex">${av(e.id, true)}<span class="nm"><b>${esc(e.nombre)}</b><span>${e.proxima ? `${e.proxima.reunion ? 'Reunión' : 'Sesión'} · ${esc(e.proxima.tramo)}` : 'Sin citas próximas'}</span></span><span class="chev">${ic('der')}</span></span>${e.cuentas ? `<span class="mv-clq">${cuentasTxt(e.cuentas)}</span>` : ''}</button>`);
+  const espFila = e => dzCli(e.id, e.nombre, conLineas(e.id, `<button type="button" class="cli" data-ir="esp/${esc(e.id)}"><span class="cli-h" style="display:flex">${av(e.id, true)}<span class="nm"><b>${esc(e.nombre)}</b><span>${e.proxima ? `${e.proxima.reunion ? 'Reunión' : 'Sesión'} · ${esc(e.proxima.tramo)}` : 'Sin citas próximas'}</span></span><span class="chev">${ic('der')}</span></span>${e.cuentas ? `<span class="mv-clq">${cuentasTxt(e.cuentas)}</span>` : ''}</button>`));
   // ---------- un esporádico (D-386): su página en una columna, como la del Mac (D-377) y de lo mismo (el núcleo) ----------
   // Agenda (Próximas · Sin fecha · Pasadas) · Tareas · Notas, con «Hechas» plegado · Cobros, solo para leer. «+ Nuevo» crea una
   // tarea o una nota suya; cada cita se abre en su hoja de siempre (D-275). Arriba, el sitio de la línea de su campaña (lote 4)
@@ -2202,6 +2209,9 @@
   // la página de un esporádico y en la de un cliente de solo contenido, una fila() (dzSes)
   const dzSesB = (id, titulo) => dzB('dzsesfecha', 'gris', 'cal', 'Fecha', titulo, `data-id="${esc(id)}"`) + dzB('dzseselim', 'elim', 'basura', 'Eliminar', titulo, `data-id="${esc(id)}"`);
   const dzSes = (id, titulo, fila) => dzEnv(id, fila, dzSesB(id, titulo), true);
+  // the card of a client in «Clientes», monthly or sporadic, slides too (D-643, Kevin's A for 6.0): «Estado», the sheet of the row of its
+  // page (cliest). While its state is being saved, it doesn't slide (its page turns the row off); its key, «cli|» and its id
+  const dzCli = (id, nombre, card) => !X().estado || enCurso(null, id, 'cliEstado') ? card : `<div class="mv-dzw mv-dzc" data-dz="${esc('cli|' + id)}">${card}<div class="mv-dza" aria-hidden="true">${dzB('dzcliest', 'gris', 'estado', 'Estado', nombre, `data-c="${esc(id)}"`)}</div></div>`;
   // su inicio mientras se guarda otro (sesInicio): el nuevo, ya a la vista en su fila (con «Sin fecha», su hora se queda en su
   // registro: cada lista enseña lo que su núcleo dará al releer, Tareas sin hora y la página de su cliente con ella). Mientras se guarda, su fila
   // no se desliza (como su página, que apaga el campo): sus botones abrirían la hoja con el dato de antes (D-503)
@@ -2737,9 +2747,10 @@
     const h = hoja(`<h2>${Q.kind === 'esporadicos' ? 'Esporádicos' : 'Mensuales'}</h2><div class="estados">${Q.ce.l.map(x => { const on = x.k === Q.ce.k; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-cest="${x.k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(x.t)}</span><span class="num mv-cest-n">${x.n}</span><span class="ck"${on ? '' : ' aria-hidden="true"'}>${on ? ic('check', 2.25) : ''}</span></button>`; }).join('')}</div>`, { etiqueta: 'Estado de los clientes que se ven' });   // the ✓'s place in every row: the counts line up
     h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-cest]'); if (!b) return; cestPoner(Q.kind, b.dataset.cest); cerrarHojas(true); pintar(); const t = raiz.querySelector('[data-a="cest"]'); if (t) t.focus({ preventScroll: true }); });
   };
-  C.cliest = async b => {
+  C.cliest = async (b, sigue) => {
     const id = b.dataset.c, E = X().estado; if (!id || !E) return;
     const a = await MV().valor({ slot: id, campo: 'cliEstado' }).catch(() => null);
+    if (typeof sigue === 'function' && !sigue()) return;   // from a slid card: the screen changed or its card was closed meanwhile (dzAbre); from its row, the click's event
     if (!a || a.error || !a.v) { aviso('No se pudo leer su estado.', { error: true }); return releer(); }
     const v = a.v, nombre = nombreCli(id), op = (k, mot) => ({ slot: id, campo: 'cliEstado', valor: { estado: k, ...(k === 'cancelado' ? { motivo: mot || '' } : {}) }, visto: v, nombre });
     const h = hoja(`<h2>Estado</h2><p class="ex">${esc(nombre)} · ahora ${esc(E.nombre(v.estado))}</p><div class="estados">${E.ciclo.map(k => { const on = k === v.estado; return `<button type="button" class="estado-op${on ? ' on' : ''}" data-est="${k}"${on ? ' aria-current="true"' : ''}><span class="mv-tt">${esc(E.nombre(k))}<span class="sub">${esc(EST_SUB[k])}</span></span>${on ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`; }).join('')}</div>`, { etiqueta: 'Estado del cliente' });
@@ -3909,6 +3920,7 @@
     return r.v;
   }
   const dzDe = clave => raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(clave)}"]`);
+  C.dzcliest = b => dzAbre(b, sigue => C.cliest(b, sigue));   // a client's card slid in «Clientes» (D-643)
   C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id, sigue); if (!v) return; if (sinRed()) return aviso(NO_RED, { error: true }); hojaSesFecha(v); });
   C.dzseselim = b => dzAbre(b, async sigue => {
     const id = b.dataset.id;

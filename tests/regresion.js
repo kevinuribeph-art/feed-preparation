@@ -43118,6 +43118,60 @@
       M._in.closeDetail();
     } finally { vaOff(); vaSinAviso(); try { M._in.closeDetail(); } catch (x) { /* */ } paginaCerrada(); await sinTareas(); await limpiar(); }
   });
+  prueba('HF16', 'El estado de un mensual en el iPhone (D-643, la A de Kevin): en «Clientes» su tarjeta se desliza y da «Estado», que abre la hoja de la fila de un esporádico (los cinco, ✓ en el suyo); elegir uno lo guarda en su cola (-ops10) y la tarjeta sale de su lista al momento; mientras se guarda, no se desliza; la de un esporádico, igual; sin red, «Estado» no abre nada', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const cola = n => JSON.parse(W.localStorage.getItem('mesa-movil-ops' + n) || '[]');
+    try {
+      await hfPersonal(); await hfCli2(); const e = await hfEsp('Esporádico HF16');
+      W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          await M.movil.releer(); W.location.hash = '#clientes'; await hasta(() => W.document.querySelector('#movil .clis'), 6000, 'Clientes');
+          const dz = 'cli|' + CLIENTE2, cn = () => [...W.document.querySelectorAll('#movil .clis .cli')].map(b => mvTxt(b));
+          await hasta(() => zaW(dz), 3000, 'la tarjeta del mensual, sin su envoltorio');
+          ok(zaW(dz).querySelector(':scope > .cli, :scope > .mv-clw'), 'su tarjeta no va dentro');
+          igual(zaBotones(dz), [['Estado', 'gris']], 'su botón');
+          ok(zaW(dz).querySelector('.mv-dzb svg circle'), 'su botón sin su icono');
+          // sin red: «Estado» no abre nada y lo dice
+          zaDesliza(dz, -140); await espera(380); igual(zaDx(dz), -88, 'no se quedó abierta');
+          ok(Math.abs(zaX(dz) + 88) < 1, 'la tarjeta no se movió con el dedo: ' + zaX(dz));
+          sinAviso(); M.movil._ST.red = false;
+          try { zaToque(zaW(dz).querySelector('.mv-dzb')); await espera(400); ok(!W.document.querySelector('#movil .hoja.on'), 'sin red abrió su hoja'); ok(/Sin conexión/.test(avisoCara()), 'sin red no lo dice: ' + avisoCara()); }
+          finally { M.movil._ST.red = true; }
+          await hasta(() => zaW(dz) && zaDx(dz) === 0, 3000, 'la tarjeta no se cerró');
+          // con red: su hoja, la de la fila de un esporádico
+          await espera(650); zaDesliza(dz, -140); await espera(380); igual(zaDx(dz), -88, 'no se abrió otra vez');
+          zaToque(zaW(dz).querySelector('.mv-dzb'));
+          let h = await hojaCara('[data-est]', 'su hoja «Estado»');
+          ok(mvTxt(h).includes(NOMBRE2) && /ahora Activo/.test(mvTxt(h)), 'su hoja no dice de quién es: ' + mvTxt(h));
+          igual([...h.querySelectorAll('[data-est]')].map(b => [b.dataset.est, !!b.querySelector('.ck')]), [['lead', false], ['activo', true], ['pausa', false], ['terminado', false], ['cancelado', false]], 'los cinco');
+          ok(!zaW(dz) || zaDx(dz) === 0, 'la tarjeta sigue abierta debajo de la hoja');
+          C.corte.demora = 4000; clicCara('#movil .hoja [data-est="pausa"]'); await espera(80);
+          igual(cola(10).map(o => [o.campo, o.slot, o.valor && o.valor.estado]), [['cliEstado', CLIENTE2, 'pausa']], 'en su cola');
+          await hasta(() => !cn().some(t => t.includes(NOMBRE2)), 3000, 'sigue en «Activos» mientras se guarda');
+          await hasta(() => W.document.querySelector('#movil [data-a="cest"]'), 3000, 'sin la píldora');
+          // mientras se guarda, en «En pausa», su tarjeta no se desliza
+          clicCara('#movil [data-a="cest"]'); await hojaCara('[data-cest="pausa"]', 'la hoja de la píldora'); clicCara('#movil .hoja [data-cest="pausa"]');
+          await hasta(() => cn().some(t => t.includes(NOMBRE2)), 3000, 'no está en «En pausa»');
+          if (cola(10).length) ok(!zaW(dz), 'se desliza mientras se guarda');
+          C.corte.demora = 0;
+          await hasta(async () => M._in.estado.de(await M._in.idbGet('clients', CLIENTE2)) === 'pausa', 15000, 'el núcleo no lo aplicó');
+          await hasta(() => !cola(10).length, 8000, 'quedó en la cola');
+          await M.movil.releer(); await hasta(() => zaW(dz), 4000, 'guardado, no se desliza otra vez');
+          // un esporádico, igual
+          clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await espera(120);
+          const dze = 'cli|' + e; await hasta(() => zaW(dze), 3000, 'la tarjeta del esporádico, sin su envoltorio');
+          igual(zaBotones(dze), [['Estado', 'gris']], 'el botón del esporádico');
+          await espera(650); zaDesliza(dze, -140); await espera(380); zaToque(zaW(dze).querySelector('.mv-dzb'));
+          h = await hojaCara('[data-est]', 'la hoja del esporádico');
+          igual([...h.querySelectorAll('[data-est]')].filter(b => b.querySelector('.ck')).map(b => b.dataset.est), ['lead'], 'el suyo, con ✓');
+          clicCara('#movil .hoja [data-est="lead"]'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'el suyo no cierra');
+          igual(cola(10).length, 0, 'el suyo guardó algo');
+        } finally { C.corte.demora = 0; await C.fin(); }
+      });
+    } finally { W.sessionStorage.removeItem('mesa-movil-cest'); await sinTareas(); await hfQuitar2(); await limpiar(); }
+  });
 
   // ---- /mesa-80 · lote 6 ----
 

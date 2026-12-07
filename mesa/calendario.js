@@ -134,14 +134,14 @@
   // a day's order: by time; things of several days first (before deliveries and hitos too), by their first day and then their id, as
   // Semana and Mes (personal.js), so that each keeps its row
   const enOrden = (u, v) => u.t - v.t || (u.t === -9 ? (u.f < v.f ? -1 : u.f > v.f ? 1 : String(u.i).localeCompare(String(v.i))) : 0);
-  // b: a piece of its bar (D-632): over its days in its lane, square where it goes on beyond them; its circle and its time only on the
-  // piece of its first day; «hoy» is the day's, not the bar's; gone past, as an overdue chip
+  // b: a piece of its bar (D-632): over its days in its lane, square where it goes on beyond them; its circle on the first piece seen
+  // and its time on the piece of its first day; «hoy» is the day's, not the bar's; gone past, as an overdue chip
   const barAt = (b, m) => b ? ` cbar${b.ci ? ' sigue-i' : ''}${b.cd ? ' sigue-d' : ''}${b.dias.every(d => d.slice(0, 7) !== m) ? ' cb-otro' : ''}" data-dias="${b.dias.join(',')}" style="grid-row:${b.r + 2};grid-column:${b.a + 1} / span ${b.b - b.a + 1};--cr:${b.carril}` : '';
   function tkHTML(X, x, today, d, b) {
     const m = x.fin < today ? ' venc' : b ? '' : (d ? d === today : x.fecha <= today) ? ' hoy' : '', t = b ? (b.ci ? '' : x.hora) : (!d || x.fecha === d) ? x.hora : '';   // «hoy» only on today's chip
     const sg = !b && d && x.fin > x.fecha ? `${x.fecha < d ? ' sigue-i' : ''}${d < x.fin ? ' sigue-d' : ''}` : '';
     const P = M.personal && M.personal._p, cu = x.fin > x.fecha && P && P.tramo ? ' · ' + P.tramo({ fecha: x.fecha, hora: x.hora, fin: { fecha: x.fin } }) : x.hora ? ' · ' + x.hora : '';
-    return `<button type="button" class="chip ty-tk${m}${sg}${barAt(b, b && b.mes)}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${cu}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${b && b.ci ? '' : CIRC}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
+    return `<button type="button" class="chip ty-tk${m}${sg}${barAt(b, b && b.mes)}" data-tk="${esc(x.id)}" title="${esc(`Tarea · ${x.txt}${cu}${m === ' venc' ? ' · se ha pasado' : ''}`)}"><span class="cl">${b && !b.pri ? '' : CIRC}<span class="cn">${esc(x.txt)}</span></span>${t ? `<span class="ct">${esc(t)}</span>` : ''}</button>`;
   }
   function sesHTML(X, x, d, b) {
     const P = M.personal && M.personal._p, cu = P && P.tramo ? P.tramo(x.t) : x.fecha + (x.hora ? ' ' + x.hora : ''), t = b ? (b.ci ? '' : x.hora) : x.fecha === d ? x.hora : '';
@@ -934,7 +934,8 @@
    gap (2); 19 px each, 2 apart. Over days of another month of the board only, muted as their chips (D-153) */
 #mesa .cgrid{position:relative}#mesa .ccar{flex:none;height:calc(var(--cn) * 21px - 2px)}
 #mesa .chip.cbar{position:absolute;top:calc(22px + var(--cr) * 21px);left:3px;right:3px;width:auto;height:19px;flex-wrap:nowrap}#mesa .chip.cbar .cl{flex:1 1 auto}
-#mesa .chip.cbar.sigue-i{left:0}#mesa .chip.cbar.sigue-d{right:0}
+#mesa .chip.cbar.sigue-i{left:0;padding-left:9px}#mesa .chip.cbar.sigue-d{right:0;padding-right:9px}
+#mesa .cday.today::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:var(--cx-hoy);pointer-events:none;z-index:1}
 #mesa .chip.cbar.cb-otro:not(:hover):not(:focus-visible){background:color-mix(in srgb,var(--cb) 45%,transparent);color:color-mix(in srgb,var(--ci) 55%,transparent)}
 #mesa .cday.otromes .chip:not(.cx):not(.past):not(:hover):not(:focus-visible):not(.calhi){background:color-mix(in srgb,var(--cb) 45%,transparent);color:color-mix(in srgb,var(--ci) 55%,transparent)}
 #mesa .chip.past{background:var(--ty-past);color:var(--faint);cursor:pointer}
@@ -944,7 +945,7 @@
 #mesa .side>.cal{user-select:none;-webkit-user-select:none}
 #mesa .chip.cmoving,#mesa .pp-fi.cmoving,#mesa .pp-mt.cmoving{opacity:.35}
 #mesa.calmv .cbar,#mesa.calmv .pp-fb,#mesa.calmv .pp-mb{pointer-events:none}   /* a bar lies over its days: while something moves, the day under it is where it lands (D-635) */
-#mesa .cbar.cghost,#mesa .pp-fb.cghost,#mesa .pp-mb.cghost{position:fixed;left:0;top:0;right:auto}
+#mesa .chip.cbar.cghost,#mesa .pp-fi.pp-fb.cghost,#mesa .pp-mt.pp-mb.cghost{position:fixed;left:0;top:0;right:auto}   /* over the bar's own place, whichever sheet comes last */
 #mesa .cghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:var(--shadow-drag);opacity:.95}#mesa.calmv .cghost{box-shadow:var(--shadow-drag)}   /* over a card's own shadow too (D-373) */
 #mesa.calmv,#mesa.calmv *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}   /* nothing is selected while it moves (D-412) */
 #mesa .cday.cover{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc)}
@@ -1251,8 +1252,8 @@
     const deBarra = c0 => { const X = I(), g = c0.parentElement; return !X || !g ? [] : [...g.querySelectorAll(':scope > .cbar')].filter(c => (c.dataset.dias || '').split(',').includes(d)).map(c => {
       const o = BARX.get(c.dataset.ses ? 's:' + c.dataset.ses : 't:' + c.dataset.tk), k = sel(c); if (!o) return null;
       const html = o.x ? sesHTML(X, o.x, d) : tkHTML(X, o.k, X.hoy(), d), x = o.x || o.k;
-      return { html, hora: x.fecha === d ? x.hora || '' : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector('#mesa .side > .cal .cgrid > .cbar' + k); if (n) n.click(); } };
-    }).filter(Boolean); };
+      return { html, hora: x.fecha === d ? x.hora || '' : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector('#mesa .side > .cal .cgrid > .cbar' + k); if (n) n.click(); }, _o: [x.fecha, String(x.id)] };
+    }).filter(Boolean).sort((a, b) => (a._o[0] < b._o[0] ? -1 : a._o[0] > b._o[0] ? 1 : a._o[1].localeCompare(b._o[1]))); };   // by its first day, as the chips were (enOrden)
     return () => { const c0 = document.querySelector(q) || cd; return [...deBarra(c0), ...[...c0.querySelectorAll(':scope > .chip')].map(c => { const k = sel(c), t = c.querySelector('.ct'); return { html: c.outerHTML, hora: t ? t.textContent.trim() : '', titulo: c.title || c.textContent.trim(), abrir: () => { const n = k && document.querySelector(q + ' > .chip' + k); if (n) n.click(); } }; })]; };
   }
 

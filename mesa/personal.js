@@ -592,14 +592,15 @@
     const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${sigue(k, celda)}${mkCls(marcaD(k, celda))}" data-tid="${esc(k.id)}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${venc(k) && !(celda && enTramo(k, celda)) ? ` <i>${esc(rangoT(k) || corto(k.fecha))}</i>` : ''}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
     // something of several days, one bar over its days (D-632): in Semana its checkbox at its start (marking it closes it whole),
     // its clapperboard, its time on its first day, its name once and its client's initials; in Mes the chip of a day, no checkbox.
-    // The piece of the next week (or of the next row of four, at 720 px) repeats its name without the checkbox; a cut end is square.
+    // The piece of the next week (or of the next row of four, at 720 px) repeats its name; its checkbox goes on the first piece seen
+    // (also when it started before the week shown: there it is marked); a cut end is square.
     // Its lane in its row (M._in.barras, D-633); gone past, the mark of an overdue card; «hoy» is the day's column, not the bar's
     const barraV = (p, r, mes) => {
       const k = p.k, prim = !p.ci, n = (k.subtareas || []).length, sub = n ? ` · ${k.subtareas.filter(x => x.hecha).length}/${n}` : '';
       const cls = `${mes ? 'pp-mt pp-mb' : 'pp-fi pp-fb'}${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${p.ci ? ' sigue-i' : ''}${p.cd ? ' sigue-d' : ''}${mkCls(venc(k) ? marcaT(k, hoy) : '')}`;
       const a = `class="${cls}" data-tid="${esc(k.id)}" data-dias="${p.dias.join(',')}" style="grid-row:${r + 1};grid-column:${p.a + 1} / span ${p.b - p.a + 1};--pr:${p.carril}" title="${k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión: ' : 'Sesión: ') : ''}${esc(k.txt)} · ${esc(tramo(k))}"`;
-      if (mes) return `<span ${a}>${k.tipo === 'sesion' ? ICO.sesion + (prim && k.hora ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : prim && (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${sub}</span>`;
-      return `<div ${a}>${prim ? ck(k) : ''}${ses(k)}<span class="pp-tt" ${ver(k)}>${prim && horaK(k) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${sub}</span>${av(k)}</div>`;
+      if (mes) return `<span ${a}>${k.tipo === 'sesion' ? ICO.sesion + (prim && k.hora ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : p.pri && (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${sub}</span>`;
+      return `<div ${a}>${p.pri ? ck(k) : ''}${ses(k)}<span class="pp-tt" ${ver(k)}>${prim && horaK(k) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}${sub}</span>${av(k)}</div>`;
     };
     // a day's things for its window (D-390): each drawn as in Semana, with its time on its own day
     const diaV = (d, ks) => { const c0 = celda; celda = d; const l = ks.map(k => ({ id: k.id, html: ficha(k), hora: k.fecha === d ? horaK(k) : '', titulo: (k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión · ' : 'Sesión · ') : k.tipo === 'nota' ? 'Nota · ' : 'Tarea · ') + String(k.txt || '') })); celda = c0; DIA_V.set(d, l); return l; };
@@ -658,15 +659,17 @@
         const m = X.addMonths(hoy.slice(0, 7), st.tmes), d0 = m + '-01', ini = lunes(d0), fm = finMes(m), n = Math.ceil((difD(ini, fm) + 1) / 7) * 7;
         const t = MESL[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
         barra = `<span class="pp-tsw">${nav(t, 'Mes anterior', 'Mes siguiente', 'este mes')}${sw}</span>`;
-        // something of several days, one bar (D-632): two lanes at most each week; a bar that doesn't fit, and what goes beyond two
-        // things a day, counts in each of its days' «N más», which opens its window (D-634)
+        // something of several days, one bar (D-632): two lanes at most each week; a day's own goes in a row its bars leave free; a
+        // bar that doesn't fit, and what goes beyond two things a day, counts in each of its days' «N más», which opens its window (D-634)
         const sems = []; for (let i = 0; i < n; i += 7) sems.push(Array.from({ length: 7 }, (_, j) => addD(ini, i + j)));
         const B = X.barras(sems, l.filter(k => larga(k) && ver(k)).map(k => ({ id: k.id, f: k.fecha, u: ultDia(k), k })), d => d.slice(0, 7) === m);
         izq = `<div class="pp-mesg"><div class="pp-mcab" aria-hidden="true">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="pp-mgrid">${sems.map((sem, r) => sem.map(d => {
           const fuera = d.slice(0, 7) !== m, ks = fuera ? [] : enDia(d, d === hoy ? d0 : null); diaV(d, ks);
-          const L = Math.min(2, B[r].alto(d)), sol = ks.filter(k => !(larga(k) && enTramo(k, d))), vis = sol.slice(0, Math.max(0, 2 - L));
-          const mas = B[r].l.filter(p => p.carril >= 2 && p.dias.includes(d)).length + sol.length - vis.length;
-          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${L ? `<div class="pp-car pp-mcar" style="--pn:${L}" aria-hidden="true"></div>` : ''}${vis.map(k => `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaD(k, d))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${mas > 0 ? `<span class="pp-mm">${mas} más</span>` : ''}</div>`; }).join('')).join('')}${B.map((f, r) => f.l.filter(p => p.carril < 2).map(p => barraV(p, r, true)).join('')).join('')}</div></div>`;
+          const sol = ks.filter(k => !(larga(k) && enTramo(k, d))), cub = B[r].l.filter(p => p.carril < 2 && p.dias.includes(d)).map(p => p.carril);
+          const fil = []; let j = 0;   // its two rows: a bar over it keeps its room; a free one, the day's own (D-634)
+          for (let c = 0; c < 2; c++) fil.push(cub.includes(c) || (j >= sol.length && cub.some(x => x > c)) ? null : j < sol.length ? sol[j++] : undefined);
+          const mas = B[r].l.filter(p => p.carril >= 2 && p.dias.includes(d)).length + sol.length - j;
+          return `<div class="pp-md${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}" data-day="${d}"><span class="pp-mn">${+d.slice(8, 10)}</span>${fil.filter(k => k !== undefined).map(k => k === null ? '<div class="pp-car pp-mcar" style="--pn:1" aria-hidden="true"></div>' : `<span class="pp-mt${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaD(k, d))}" data-tid="${esc(k.id)}" ${ver(k)} title="${k.tipo === 'sesion' ? 'Sesión: ' : ''}${esc(k.txt)}${conFin(k) && k.fin ? ' · ' + esc(tramo(k)) : k.hora ? ' · ' + esc(k.hora) : ''}${venc(k) ? ' · ' + esc(corto(k.fecha)) : ''}">${k.tipo === 'sesion' ? ICO.sesion + (k.hora && k.fecha === d ? `<span class="pp-mh">${esc(k.hora)}</span> ` : '') : (k.fotos || []).length ? `<img src="${fotosURL(k.fotos[0])}" alt="">` : ''}${esc(k.txt)}${(k.subtareas || []).length ? ` · ${k.subtareas.filter(x => x.hecha).length}/${k.subtareas.length}` : ''}</span>`).join('')}${mas > 0 ? `<span class="pp-mm">${mas} más</span>` : ''}</div>`; }).join('')).join('')}${B.map((f, r) => f.l.filter(p => p.carril < 2).map(p => barraV(p, r, true)).join('')).join('')}</div></div>`;
       }
     }
     if (pg) return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
@@ -2191,8 +2194,8 @@
     // up to date on its own: every minute (D-120's sweep), on coming back to the tab and with another tab's tasks
     tic = setInterval(() => { if (st.on && document.visibilityState === 'visible') refrescar(); }, 60000);
     on(document, 'visibilitychange', () => { if (st.on && document.visibilityState === 'visible') refrescar(); });
-    if (N720.addEventListener) on(N720, 'change', () => { if (st.on && st.vista === 'semana' && !ocupada()) pintar(); });   // its bars cut by the new rows at once, not after the resize's wait (D-634)
-    let rT = 0; on(window, 'resize', () => { if (CARD && CARD.amplia) colocarAmplia(); clearTimeout(rT); rT = setTimeout(() => { if (st.on && !ocupada()) pintar(); }, 120); });   // fewer clients a row when they don't fit
+    if (N720.addEventListener) on(N720, 'change', () => { if (!st.on || st.vista !== 'semana') return; if (ocupada()) pendiente = true; else pintar(); });   // its bars cut by the new rows at once, not after the resize's wait (D-634)
+    let rT = 0; on(window, 'resize', () => { if (CARD && CARD.amplia) colocarAmplia(); clearTimeout(rT); rT = setTimeout(() => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); }, 120); });   // fewer clients a row when they don't fit
     on(document, 'mesa-cobros', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // the invoices changed (D-235)
     on(document, 'mesa-entregas', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // the deliveries changed (D-290)
     on(document, 'mesa-meses', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // a month's «Cómo fue» came in (D-362)
@@ -2536,13 +2539,19 @@
 #mesa .pp-mt img{width:14px;height:14px;border-radius:3px;object-fit:cover;vertical-align:-3px;margin-right:4px}
 /* something of several days, one bar over its days, in its own lane (D-632, D-633): each lane's room kept in every day of its week
    (.pp-car, under the day's number), the bar laid over it from its grid's own place. Its top is the day's padding, its number's line
-   and the gap: Semana 6 + 14.7 + 4, Mes 4 + 12.6 + 2 (HE2 to HE4 watch that the bar falls on its room) */
+   and the gap: Semana 6 + 15 + 4, Mes 4 + 13 + 2; the number's line fixed in px (HE2 to HE4 watch that the bar falls on its room) */
 #mesa .pp-sem,#mesa .pp-mgrid{position:relative}
 #mesa .pp-car{flex:none;height:calc(var(--pn) * 32px - 4px)}#mesa .pp-mcar{height:calc(var(--pn) * 21px - 2px)}
-#mesa .pp-fi.pp-fb{position:absolute;top:calc(24.7px + var(--pr) * 32px);left:6px;right:6px;height:28px;align-items:center;padding:0 6px;min-width:0}
-#mesa .pp-fb .pp-tt{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mesa .pp-fb .pp-ck{margin-top:0}
-#mesa .pp-mt.pp-mb{position:absolute;top:calc(18.6px + var(--pr) * 21px);left:4px;right:4px;height:19px;line-height:15px}
+#mesa .pp-sd > .pp-sh{height:15px;line-height:15px}#mesa .pp-md > .pp-mn{height:13px;line-height:13px}
+#mesa .pp-fi.pp-fb{position:absolute;top:calc(25px + var(--pr) * 32px);left:6px;right:6px;height:28px;align-items:center;padding:0 6px;min-width:0}
+#mesa .pp-fb .pp-ava.xs,#mesa .pp-fb .pp-avn{margin-left:2px}#mesa .pp-fb .pp-tt{display:block;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mesa .pp-fb .pp-ck{margin-top:0}
+#mesa .pp-mt.pp-mb{position:absolute;top:calc(19px + var(--pr) * 21px);left:4px;right:4px;height:19px;line-height:15px}
 #mesa .pp-fb.sigue-i,#mesa .pp-mb.sigue-i{left:0}#mesa .pp-fb.sigue-d,#mesa .pp-mb.sigue-d{right:0}
+#mesa .pp-fb.sigue-i{padding-left:12px}#mesa .pp-fb.sigue-d{padding-right:12px}#mesa .pp-mb.sigue-i{padding-left:9px}#mesa .pp-mb.sigue-d{padding-right:9px}
+#mesa .pp-md > .pp-mt{height:19px;line-height:15px}
+/* today's ring over the bars that cross it (they are the grid's, drawn after its days) */
+#mesa .pp-sd.hoy,#mesa .pp-md.hoy{position:relative}
+#mesa .pp-sd.hoy::after,#mesa .pp-md.hoy::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:var(--cx-hoy);pointer-events:none;z-index:1}
 #mesa .pp-mt.venc{color:var(--red)}#mesa .pp-mt.pp-mk-hoy{background:var(--chg-soft)}#mesa .pp-mt.pp-mk-pasado{background:var(--red-soft)}#mesa .pp-mt.hecha{text-decoration:line-through;color:var(--mute)}
 #mesa .pp-mm{font-size:10.5px;color:var(--mute);padding:0 4px}
 /* the notes: small post-its in a row above the list */

@@ -42356,7 +42356,7 @@
   const heDias = sel => qa(sel).map(b => b.dataset.dias);
   const heCarril = el => el.style.getPropertyValue('--pr') || el.style.getPropertyValue('--cr');
   // cada barra dentro del hueco de carriles de cada uno de sus días (lo que se dibuja debajo empieza tras él)
-  const heEnSuHueco = (bar, cel, car) => bar.dataset.dias.split(',').every(d => { const h = cel(d) && cel(d).querySelector(car); if (!h) return false; const b = heCaja(bar), r = heCaja(h); return b.top >= r.top - 1.5 && b.bottom <= r.bottom + 1.5; });
+  const heEnSuHueco = (bar, cel, car) => bar.dataset.dias.split(',').every(d => { const b = heCaja(bar); return !!cel(d) && [...cel(d).querySelectorAll(car)].some(h => { const r = heCaja(h); return b.top >= r.top - 1.5 && b.bottom <= r.bottom + 1.5; }); });
   const heClic = el => { el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); el.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); el.click(); };
   const heTarea = async (txt, fecha, fin, o = {}) => { const t = await M.personal.tarea({ txt, fecha, ...(o.hora ? { hora: o.hora } : {}), ...(o.cliente === undefined ? { cliente: CLIENTE } : o.cliente ? { cliente: o.cliente } : {}) }); if (fin) await M.personal.editar(t.id, 'fin', fin); return t; };
 
@@ -42423,12 +42423,12 @@
     } finally { fr.style.width = w0; paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('HE4', 'Mes (D-634): sin casilla, dos carriles como mucho; la barra que no cabe y lo que pasa de dos cosas en un día van en «N más» de cada uno de sus días; un día guarda solo el sitio de las barras que pasan por él; la ventana del día lista todo, también las barras que pasan por él', async () => {
+  prueba('HE4', 'Mes (D-634): sin casilla, dos carriles como mucho; lo de un día va en la fila que sus barras le dejan libre (también encima de una barra del segundo carril); la barra que no cabe y lo que pasa de dos cosas en un día van en «N más» de cada uno de sus días; la ventana del día lista todo, también las barras que pasan por él', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
     try {
       await hasta(() => M.personal && M.diaVentana, 8000, 'personal.js y la ventana del día');
       const x1 = await heTarea('Uno HE4', '2026-11-09', '2026-11-12'), x2 = await heTarea('Dos HE4', '2026-11-10', '2026-11-13'), x3 = await heTarea('Tres HE4', '2026-11-11', '2026-11-12');
-      const y = await heTarea('Suelta HE4', '2026-11-11'), z = await heTarea('Lunes HE4', '2026-11-09');
+      const y = await heTarea('Suelta HE4', '2026-11-11'), z = await heTarea('Lunes HE4', '2026-11-09'), t13 = await heTarea('Trece HE4', '2026-11-13');
       await taAbrir({ vista: 'mes', tmes: 0 });
       const dia = d => q(`.pp-md[data-day="${d}"]`), mas = d => (dia(d).querySelector('.pp-mm') || { textContent: '' }).textContent.trim();
       await hasta(() => q(`.pp-mgrid > .pp-mt.pp-mb[data-tid="${x1.id}"]`), 3000, 'las barras del Mes');
@@ -42436,7 +42436,9 @@
       ok(!q(`.pp-mt.pp-mb .pp-ck`), 'el Mes con casilla');
       igual(['2026-11-09', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14'].map(mas), ['', '2 más', '1 más', '', ''], '«N más» de cada día');
       ok(dia('2026-11-09').querySelector(`.pp-mt[data-tid="${z.id}"]`), 'un día con una barra no enseña lo suyo en el sitio que le queda');
-      ok(heEnSuHueco(q(`.pp-mt[data-tid="${x2.id}"]`), dia, '.pp-mcar'), 'una barra fuera del hueco de sus días');
+      ok(heEnSuHueco(q(`.pp-mt[data-tid="${x1.id}"]`), dia, '.pp-mcar') && heEnSuHueco(q(`.pp-mt[data-tid="${x2.id}"]`), dia, '.pp-mcar'), 'una barra fuera del hueco de sus días');
+      const f13 = dia('2026-11-13').querySelector(`.pp-mt[data-tid="${t13.id}"]`), b2 = q(`.pp-mgrid > .pp-mt[data-tid="${x2.id}"]`);
+      ok(f13 && heCaja(f13).bottom <= heCaja(b2).top + 1 && heCaja(f13).top >= heCaja(dia('2026-11-13').querySelector('.pp-mn')).bottom, 'lo de un día no va en la fila que deja libre la barra del segundo carril');
       heClic(dia('2026-11-11')); await hasta(() => dvVentana(), 2000, 'la ventana del día');
       const f = dvFilas().join(' | '); ok(['Uno HE4', 'Dos HE4', 'Tres HE4', 'Suelta HE4'].every(t => f.includes(t)) && /4 cosas/.test(q('.dv .dv-cab span').textContent), 'la ventana no lo lista todo: ' + f);
       dvTecla('Escape'); await espera(250);
@@ -42501,11 +42503,19 @@
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('HE7', 'Arrastrar una barra (D-635): cogida por cualquiera de sus días, el día bajo el puntero la lleva entera; mientras se arrastra se apagan todas sus piezas; ⌘Z la devuelve en un paso; Esc lo cancela sin dejar nada a medias. En Mes y en el calendario del tablero', async () => {
+  prueba('HE7', 'Arrastrar una barra (D-635): cogida por cualquiera de sus días, el día bajo el puntero la lleva entera; su fantasma va con el puntero; mientras se arrastra se apagan todas sus piezas; ⌘Z la devuelve en un paso; Esc lo cancela sin dejar nada a medias. En Mes y en el calendario del tablero', async () => {
     await tablero([pub(1, 'Foto', 20)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
     try {
       await hasta(() => M.personal && M.calendario, 8000, 'personal.js y calendario.js');
       const a = await heTarea('Mover HE7', '2026-11-13', '2026-11-17');
+      // Semana: el fantasma va con el puntero (fijo, por encima del sitio de la barra); Esc lo cancela
+      await taAbrir({ vista: 'semana', tsem: 0 });
+      const fb = await hasta(() => q(`.pp-sem > .pp-fb[data-tid="${a.id}"]`), 3000, 'su barra en la Semana'), rb = heCaja(fb), rs = heCaja(q('.pp-sd[data-day="2026-11-10"]'));
+      puntero('pointerdown', fb, rb.left + 10, rb.top + 10); puntero('pointermove', D, rb.left - 40, rb.top + 30); puntero('pointermove', D, rs.left + rs.width / 2, rs.top + 40);
+      const g = q('.cghost'), gs = g && W.getComputedStyle(g), gr = g && heCaja(g);
+      ok(g && gs.position === 'fixed' && Math.abs(gr.top - (rs.top + 30)) < 12, 'el fantasma no va con el puntero: ' + (g ? gs.position + ' ' + Math.round(gr.top) + ' frente a ' + Math.round(rs.top + 30) : 'sin fantasma'));
+      tecla('Escape'); puntero('pointerup', D, rs.left + rs.width / 2, rs.top + 40); await espera(200);
+      igual((await caRec(a.id)).fecha, '2026-11-13', 'Esc no canceló el arrastre de la Semana');
       // Mes: cogida por su tercer día (el 15), al 25: del 23 al 27
       await taAbrir({ vista: 'mes', tmes: 0 });
       await caArrastra(`.pp-mgrid > .pp-mt[data-tid="${a.id}"]`, '.pp-md[data-day="2026-11-25"]', { coger: '.pp-md[data-day="2026-11-15"]' });
@@ -42543,6 +42553,40 @@
       vaArrastre(bar(), q('.side > .cal .cday[data-day="2026-11-24"]')); await espera(250);
       ok((await caRec(a.id)).fecha !== '2026-11-13', 'apagado, no se movió');
     } finally { vaOff(); relojVuelve(); await sinTareas(); }
+  });
+  prueba('HE9', 'Arreglos de la revisión (D-632 a D-634): la casilla de una barra en su primera pieza que se ve, también si empezó antes de la semana (y marca la tarea entera), y en el calendario del tablero su círculo; el texto de una pieza cortada empieza donde el de las fichas de su día; las iniciales del cliente, junto al nombre; el marco de hoy, por encima de las barras que lo cruzan', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+    try {
+      await hasta(() => M.personal && M.calendario, 8000, 'personal.js y calendario.js');
+      const v = await heTarea('Desde antes HE9', '2026-11-06', '2026-11-10'), x = await heTarea('Cruza HE9', '2026-11-10', '2026-11-13'), u = await heTarea('Suelta HE9', '2026-11-09');
+      const o = await heTarea('Octubre HE9', '2026-10-29', '2026-11-03');
+      await taAbrir({ vista: 'semana', tsem: 0 });
+      const bar = id => q(`.pp-sem > .pp-fb[data-tid="${id}"]`), cel = d => q(`.pp-sd[data-day="${d}"]`);
+      await hasta(() => bar(v.id) && bar(x.id), 3000, 'las barras');
+      ok(bar(v.id).classList.contains('sigue-i') && bar(v.id).querySelector('.pp-ck'), 'la que empezó antes de la semana, sin casilla en su primera pieza que se ve');
+      const ck = heCaja(bar(v.id).querySelector('.pp-ck')), cu = heCaja(cel('2026-11-09').querySelector(`.pp-fi[data-tid="${u.id}"] .pp-ck`));
+      ok(Math.abs(ck.left - cu.left) < 1.5, `la casilla de la pieza cortada no va donde la de las fichas de su día: ${ck.left} frente a ${cu.left}`);
+      const avx = bar(x.id).querySelector('.pp-ava'), tx = bar(x.id).querySelector('.pp-tt');
+      ok(avx && heCaja(avx).left - heCaja(tx).right < 10 && heCaja(avx).right < heCaja(bar(x.id)).left + heCaja(bar(x.id)).width / 2, 'las iniciales no van junto al nombre');
+      const hoyS = W.getComputedStyle(cel('2026-11-12'), '::after');
+      ok(hoyS.boxShadow !== 'none' && hoyS.zIndex === '1' && hoyS.pointerEvents === 'none', 'el marco de hoy no va por encima de las barras: ' + hoyS.boxShadow);
+      bar(v.id).querySelector('.pp-ck').click();
+      await hasta(async () => (await caRec(v.id)).hecha, 3000, 'la casilla de la pieza cortada no marca la tarea');
+      await M.personal.deshacer(); await hasta(async () => !(await caRec(v.id)).hecha, 3000, '⌘Z no la desmarcó');
+      // Mes: no checkbox, also on the first piece seen
+      await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render(); await espera(60);
+      ok(!q('.pp-mgrid > .pp-mb .pp-ck'), 'el Mes con casilla');
+      ok(W.getComputedStyle(q('.pp-md[data-day="2026-11-12"]'), '::after').zIndex === '1', 'el marco de hoy del Mes no va por encima de las barras');
+      // the board: the circle on the first piece seen; the cut piece's text where a chip's
+      paginaCerrada(); M._in.render(); await caCal(); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
+      const pz = id => qa(`.side > .cal .cgrid > .chip.cbar[data-tk="${id}"]`), dia = d => q(`.side > .cal .cday[data-day="${d}"]`);
+      await hasta(() => pz(o.id).length === 2 && pz(v.id).length === 2, 4000, 'las barras del tablero');
+      igual(pz(o.id).map(p => [p.dataset.dias, !!p.querySelector('svg.cses')]), [['2026-11-01', true], ['2026-11-02,2026-11-03', false]], 'el círculo, solo en la primera pieza que se ve');
+      igual(pz(v.id).map(p => !!p.querySelector('svg.cses')), [true, false], 'el círculo de una que empieza en lo que se ve');
+      const dx = heCaja(pz(o.id)[1].querySelector('.cn')).left - heCaja(dia('2026-11-02')).left;
+      ok(Math.abs(dx - 9) < 1.5, 'el texto de la pieza cortada no empieza donde el de un chip de su día: ' + dx);
+      ok(W.getComputedStyle(dia('2026-11-12'), '::after').zIndex === '1', 'el marco de hoy del tablero no va por encima de las barras');
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
   // ---- /mesa-80 · lote 5 ----
 

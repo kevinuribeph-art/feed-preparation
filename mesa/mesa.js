@@ -13202,17 +13202,18 @@ ${TK_FUENTES}
     for (const x of o) { let i = fin.findIndex(c => c < x.a); if (i < 0) { i = fin.length; fin.push(x.b); } else fin[i] = x.b; x.carril = i; }
     return fin.length;
   };
-  M._in.barras = (filas, items, vale = () => true) => filas.map(dias => {
+  // pri: the first piece of each one that is seen (its checkbox or circle goes there, also when it started before what is seen)
+  M._in.barras = (filas, items, vale = () => true) => { const visto = new Set(); return filas.map(dias => {
     const l = [];
     for (const x of items) {
       let a = -1, b = -1;
       dias.forEach((d, i) => { if (d >= x.f && d <= x.u && vale(d)) { if (a < 0) a = i; b = i; } });
-      if (a >= 0) l.push({ ...x, a, b, ci: dias[a] > x.f, cd: dias[b] < x.u, dias: dias.slice(a, b + 1) });
+      if (a >= 0) { l.push({ ...x, a, b, ci: dias[a] > x.f, cd: dias[b] < x.u, dias: dias.slice(a, b + 1), pri: !visto.has(x.id) }); visto.add(x.id); }
     }
     // alto(d): the lanes a day of the row keeps room for, up to the highest of a bar over it (a day without bars keeps none: what is
     // only its own goes up to its number)
     return { l, n: M._in.carriles(l), alto: d => l.reduce((h, p) => p.dias.includes(d) ? Math.max(h, p.carril + 1) : h, 0) };
-  });
+  }); };
   // ---- /mesa-80 · lote 5 ----
   Object.assign(M._in, { bajaAqui, nubeMira, nubeCerrar, nubeQuien, nubeCapa, vvGuardarVista });   // varias ventanas, lot 5 (D-565 to D-567): for nube.js
   M._test.vv = { perder: () => lockHere(), usar: () => usarAqui(), estado: () => ({ mira, locked, quien: VV.quien, nube: VV.nube, pausa: !!NUBE.pausa, baja: bajaAqui(), oye: !!VV.oir, debe: VV.debe, usando: VV.usando, txv: TXV }), trasRecargar: () => vvTrasRecargar(), nubeAbrir: () => nubeAbrir(), nubeFuera: () => { NUBE.pausa = false; NUBE.pausaHtml = ''; VV.nube = ''; nubeCapa(null); }, quien: q => vvQuien(q), alDia: () => vvAlDia(), vista: () => vvVista() };   // the battery's hooks (VE)

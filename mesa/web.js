@@ -5,7 +5,7 @@
 (function webBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.26';   // 1.26: a reel's video goes with its post, in every row (null if none, or once its month is no longer kept); it enters the approved version as a photo, only when the reel has one, so the others keep their print (D-602). 1.25: a sporadic client's task of several days sends its last day, `fin`, only when it has one; every row sent carries it (null if none) (D-593). 1.24: «Del cliente» only with something to read, else the line «Escribir al cliente» in its place, also in a sporadic client's session sheet; `caja` in conversacion() for the iPhone (D-574); a collab names its partner (sinOtros, D-575). 1.23: a window that loses the turn sends at once the eye's change still waiting (ojoYa); in a window that looks, «Esta pestaña está en pausa…» of the eye and of «Enviar» goes to its one notice, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
+  const VERSION = '1.27';   // 1.27: what Kevin writes to the client passes the rule of other clients' names before it goes (mensajeMal; D-623); 1.26: a reel's video goes with its post, in every row (null if none, or once its month is no longer kept); it enters the approved version as a photo, only when the reel has one, so the others keep their print (D-602). 1.25: a sporadic client's task of several days sends its last day, `fin`, only when it has one; every row sent carries it (null if none) (D-593). 1.24: «Del cliente» only with something to read, else the line «Escribir al cliente» in its place, also in a sporadic client's session sheet; `caja` in conversacion() for the iPhone (D-574); a collab names its partner (sinOtros, D-575). 1.23: a window that loses the turn sends at once the eye's change still waiting (ojoYa); in a window that looks, «Esta pestaña está en pausa…» of the eye and of «Enviar» goes to its one notice, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
   const I = () => M._in;
   if (M.web && M.web._off) { try { M.web._off(); } catch (e) { /* una versión anterior ya no está */ } }
   const OFF = [];
@@ -121,11 +121,27 @@
   // ({pub: id}, {mes: 'AAAA-MM'}) and, only if something is refused, its partners are read (socios) and it is looked at again. A
   // reading that fails gives none: it refuses, as before
   async function sinOtros(cli, textos, esporadicos, yo0, conSocios) {
-    const X = I(), mira = soc => { const l = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), m => l.push(m), esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };
+    const X = I(), mira = soc => { const l = []; l.quien = []; X.mesOtros(cli, textos.map(([d, t, k]) => [d, t, soc && k ? (k.pub ? soc.pub.get(k.pub) : soc.mes.get(k.mes)) || null : null]), (m, q) => { l.push(m); l.quien.push(q || null); }, esporadicos, AGENCIA.filter(a => a !== cli), yo0); return l; };   // quien: who each one names
     const l = mira(null); if (!l.length || !conSocios || !X.socios) return l;
     const soc = await X.socios(cli).catch(() => null);
     if (!soc) l.sinLeer = true;   // its partners couldn't be read: stopped as before, but it isn't known that it names another
     return soc ? mira(soc) : l;
+  }
+  // what Kevin writes to the client (D-623): the same rule as what goes to its web (D-379, D-575), before it goes. '' when it may
+  // go, else why not. pub: the post the conversation is about (a collab's partner may be named there); a sporadic is read from its
+  // record (it isn't in CL; never a partner). A reading that fails isn't a verdict: it doesn't go and it says so (M7-6)
+  async function mensajeMal(cli, texto, pub = null) {
+    if (AGENCIA.includes(cli)) return '';
+    try {   // never throws: a check that fails stops the message and says so (its button doesn't stay off without a why)
+      const tareas = await I().idbAll('tareas');
+      const E = (tareas || []).find(t => t && t.id === cli && t.tipo === 'esporadico' && !t.pasado);
+      const esps = (tareas || []).filter(t => t && t.tipo === 'esporadico' && !t.pasado && t.txt && t.id !== cli).map(t => String(t.txt));
+      const l = await sinOtros(cli, [['No se envió', texto, pub && !E ? { pub } : null]], esps, E ? { id: cli, name: E.txt } : null, !!pub && !E);
+      if (!l.length) return '';
+      const q = l.quien && l.quien[0], quien = q ? `«${q.c}»${q.x ? ` (por «${q.x}»)` : ''}` : '';   // a message's own why, short (the web's stays as it is)
+      const por = quien ? `No se envió: nombras a ${quien}, otro cliente.` : l[0] + '.';
+      return l.sinLeer && !(q && !q.id) ? `${por} Si es su socio en esta colaboración, no se pudo comprobar: inténtalo otra vez.` : `${por} Escríbelo sin su nombre.`;   // a sporadic is never a partner   // without its partners read, the name's why first: it may not be a collab
+    } catch (e) { try { console.warn('[web] mensajeMal:', e); } catch (e2) { /* */ } return 'No se pudo comprobar lo que escribes: inténtalo otra vez.'; }
   }
   // the summary of «Cómo fue» as the client sees it: its posts' names without their month (D-415); the same object if none has it
   const sinMesRes = (res, mes) => { const X = I(), f = mes >= '2027-01' ? X.sinMesMano : X.sinMes, q = f ? p => (p && typeof p.nombre === 'string' ? f(p.nombre) : p && p.nombre) : null;   // one by hand too, from 2027
@@ -1189,12 +1205,21 @@
       const ta = nodo('textarea', { class: 'webta', rows: '2', placeholder: coms.length ? 'Responder al cliente…' : 'Escribe al cliente…', 'aria-label': coms.length ? 'Responder al cliente' : 'Escribir al cliente', maxlength: '2000' });
       ta.value = borradores.get(k) || '';
       const env = nodo('button', { type: 'button', class: 'btn2 webenv', text: coms.length ? 'Responder' : 'Enviar', disabled: !ta.value.trim() });
-      const err = nodo('p', { class: 'ferr', hidden: true });
-      ta.addEventListener('input', () => { borradores.set(k, ta.value); env.disabled = !ta.value.trim(); });
+      const err = nodo('p', { class: 'ferr', role: 'alert', hidden: true });
+      let enviando = false;   // while it checks and sends, writing doesn't light the button again (one message, D-623)
+      ta.addEventListener('input', () => { borradores.set(k, ta.value); env.disabled = enviando || !ta.value.trim(); err.hidden = true; });
       env.addEventListener('click', async () => {
-        const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
-        try { await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]); borradores.delete(k); ta.value = ''; await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true }); }
-        catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
+        const t = ta.value.trim(); if (!t || enviando) return; enviando = true; env.disabled = true;
+        try {
+          const mal = await mensajeMal(cli, t);
+          if (ta.value.trim() !== t) return;   // written over while checking: what is written now rules, the next click checks it
+          if (mal) { err.textContent = mal; err.hidden = false; return; }   // another client's name: not sent, what was written stays (D-623)
+          err.hidden = true;
+          await sb().insertar('comentarios_sesion', [{ cliente_id: cli, sesion: sid, texto: t }]);
+          if (ta.value.trim() === t) { borradores.delete(k); ta.value = ''; }   // what was written meanwhile stays
+          await leerSes(cli); const a = document.activeElement, n = sec.isConnected && sec.querySelector('.webta'); if (n && (!a || a === document.body || sec.contains(a))) n.focus({ preventScroll: true });
+        } catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; }
+        finally { enviando = false; env.disabled = !ta.value.trim(); }
       });
       sec.replaceChildren(...[nodo('h4', { class: 'webh' }, 'Del cliente', sinL ? nodo('span', { class: 'webn', text: sinL === 1 ? '1 nueva' : sinL + ' nuevas' }) : null),
         coms.length ? lista : null, nodo('div', { class: 'webesc' }, ta, env), err].filter(Boolean));
@@ -1249,17 +1274,24 @@
     const ta = nodo('textarea', { class: 'webta', rows: '2', placeholder: empieza ? 'Escribe al cliente…' : 'Responder al cliente…', 'aria-label': empieza ? 'Escribir al cliente' : 'Responder al cliente', maxlength: '2000' });
     ta.value = borradores.get(pid) || '';
     const env = nodo('button', { type: 'button', class: 'btn2 webenv', text: empieza ? 'Enviar' : 'Responder', disabled: !ta.value.trim() });
-    const err = nodo('p', { class: 'ferr', hidden: true });
-    ta.addEventListener('input', () => { borradores.set(pid, ta.value); env.disabled = !ta.value.trim(); });
+    const err = nodo('p', { class: 'ferr', role: 'alert', hidden: true });
+    let enviando = false;   // while it checks and sends, writing doesn't light the button again (one message, D-623)
+    ta.addEventListener('input', () => { borradores.set(pid, ta.value); env.disabled = enviando || !ta.value.trim(); err.hidden = true; });
     ta.addEventListener('focus', () => { foco = pid; });
     ta.addEventListener('blur', e => { if (e.relatedTarget) foco = null; });
     env.addEventListener('click', async () => {
-      const t = ta.value.trim(); if (!t || !serv) return; env.disabled = true; err.hidden = true;
+      const t = ta.value.trim(); if (!t || !serv || enviando) return; enviando = true; env.disabled = true;
       try {
+        const mal = await mensajeMal(B.client, t, id);
+        if (ta.value.trim() !== t) return;   // written over while checking: what is written now rules, the next click checks it
+        if (mal) { err.textContent = mal; err.hidden = false; return; }   // another client's name: not sent, what was written stays (D-623)
+        err.hidden = true;
         await sb().insertar('comentarios', [{ cliente_id: B.client, pid, version: serv.version, texto: t }]);
-        borradores.delete(pid); ta.value = ''; foco = pid;
+        if (ta.value.trim() === t) { borradores.delete(pid); ta.value = ''; }   // what was written meanwhile stays
+        foco = pid;
         await leerConversacion(false); pintarDetalle(d);   // su respuesta a la vista enseguida, con el foco en el campo
-      } catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; env.disabled = false; }
+      } catch (e) { err.textContent = 'No se pudo enviar: ' + (e.message || e); err.hidden = false; }
+      finally { enviando = false; env.disabled = !ta.value.trim(); }
     });
     // la última decisión arriba, salvo «pidió cambios», que ya va en la lista con su motivo
     const estado = ult && ult.decision !== 'cambios' ? nodo('p', { class: 'webp' }, nodo('b', { text: ult.autor_nombre }), ' ' + ({ aprobada: 'la aprobó', retirada: 'retiró su decisión' }[ult.decision]) + ' · ' + cuando(ult.hora) + (ult.version !== vAhora ? ' · era una versión anterior' : '')) : null;
@@ -1346,13 +1378,16 @@
     }
     return { porSlot };
   }
-  async function contestar(B, slotId, texto) {   // to the client's web, with Kevin's session; the Mesa isn't taken (D-267)
+  async function contestar(B, slotId, texto, sigue) {   // to the client's web, with Kevin's session; the Mesa isn't taken (D-267). sigue(): false if it was written over while checking: nothing goes ({ cambiado }, D-623)
     const c = sb(), t = String(texto || '').trim();
     if (!t) return { error: 'Escribe algo para el cliente.' };
     if (t.length > 2000) return { error: 'Como mucho 2.000 caracteres.' };
     if (!B || !c || !c.usuario()) return { error: 'Sin sesión: entra otra vez.' };
     if (!(await esDueno(c))) return { error: 'Esta cuenta no es la de la Mesa.' };
     if (!B.slots.some(x => x.id === slotId)) return { error: 'Esa publicación ya no está.' };
+    const mal = await mensajeMal(B.client, t, slotId);
+    if (sigue && !sigue()) return { cambiado: true };   // written over while checking: what is written now rules, the next tap checks it
+    if (mal) return { error: mal };   // another client's name (D-623)
     try {
       const pid = await pidDe(B.client, slotId), sv = ((await leerServidor(B.client, B)) || new Map()).get(pid);
       if (!sv) return { error: 'Envía esta publicación a la web desde el escritorio para poder escribir aquí.' };
@@ -1427,6 +1462,7 @@
 /* nothing to read (D-574): only its line, in the box's place; not in its web yet, nothing */
 #mesa .webdel.weblinea,#mesa .webdel.webespera{background:none;padding:0;border-radius:0;flex-direction:row}
 #mesa .webdel.webnada{display:none}
+#mesa .webdel .ferr{margin:0}
 #mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:600;min-height:32px;padding:4px 6px;margin:-4px -6px}
 #mesa .webdel.webespera{visibility:hidden}
 #mesa .pp-hj-del .webabrir{white-space:normal;text-align:left;padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}

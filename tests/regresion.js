@@ -12852,7 +12852,7 @@
     } finally { relojVuelve(); }
   });
 
-  prueba('PP5', 'Tareas: con Enter, hechas tachadas hasta mañana, vencidas siempre y en rojo, «Todas», el alcance 1S · 1M · 2M · 3M recordado, «Sin fecha» a la derecha, Semana y Mes naturales; ⌘Z propio sin tocar el del tablero; el interruptor «Tareas» de Avisos (D-180)', async () => {
+  prueba('PP5', 'Tareas: con Enter, hechas tachadas hasta mañana, vencidas siempre y en rojo, «Todas», el alcance 1S · 1M · 3M recordado (al día a propósito, D-625: sin «2M»), «Sin fecha» a la derecha, Semana y Mes naturales; ⌘Z propio sin tocar el del tablero; el interruptor «Tareas» de Avisos (D-180)', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
@@ -20835,6 +20835,7 @@
   // un tablero con lo que el Mac haría solo al abrirlo: una Programada cuya hora pasó, un diseño vacío sin aplicar (D-090), una
   // Aprobada con una foto horizontal sin recorte guardado (su firma depende de las medidas) y una con su caption elegido
   async function tableroMovil() {
+    W.localStorage.setItem('mesa-movil-alcance', '3m');   // al día a propósito (D-625): su reloj es el 1 oct y sus tareas, de noviembre: «Más adelante» hasta 3M (HC7 y HC8 eligen el suyo)
     await tablero([pub(1), pub(2, 'Carrusel'), pub(3), pub(4, 'Reel')]);
     await poner('r1', [await foto('mv-h.jpg', 1600, 1000, '#7a4a3c')]);
     await poner('r3', [await foto('mv-v.jpg', 1200, 1500, '#3c6a7a')]);
@@ -41827,6 +41828,364 @@
     });
   });
   // ---- /mesa-80 · lote 2 ----
+  // ---- mesa-80 · lote 3 ----
+  // lo que Kevin escribe al cliente pasa la regla de nombres (D-623); el socio de una collab, recordado (D-624); el alcance (D-625)
+  const hcOtro = async () => { if (!(await M.clients()).some(c => c.id === CLIENTE2)) await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); };
+  const hcEscribe = (sec, t) => { const ta = sec.querySelector('.webta'); ta.focus(); ta.value = t; ta.dispatchEvent(new W.Event('input', { bubbles: true })); return ta; };
+  const hcErr = sec => hasta(() => { const e = sec.querySelector('.ferr'); return e && !e.hidden && e.textContent && e; }, 3000, 'el porqué bajo el campo');
+  prueba('HC1', 'Lo que Kevin escribe al cliente en «Del cliente» de una publicación pasa la regla de nombres (D-623, resto 13): con el nombre, el id o el @ de otro cliente no se envía, lo dice bajo el campo y lo escrito se queda; sin él, se envía', async () => {
+    await tablero([pub(5)]); await hcOtro();
+    await porAprobar(['r5'], 'hc1');
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      await M.web.leer(); await espera(40);
+      M._in.openDetail('r5'); await espera(80);
+      gbSec().querySelector('.webabrir').click(); await espera(40);
+      const n0 = sv.db.comentarios.length;
+      for (const T of [`Como en ${NOMBRE2}, la luz de la mañana.`, `Con @${CLIENTE2} el sábado.`, `La de ${CLIENTE2} os gustó.`]) {
+        hcEscribe(gbSec(), T);
+        gbSec().querySelector('.webenv').click();
+        const err = await hcErr(gbSec());
+        ok(/^No se envió: nombras a «[^»]+»( \(por «[^»]+»\))?, otro cliente\. Escríbelo sin su nombre\.$/.test(err.textContent) && err.textContent.includes(NOMBRE2), `«${T}»: no dice por qué: ` + err.textContent);
+        igual(err.getAttribute('role'), 'alert', 'el porqué no se anuncia');
+        gbSec().querySelector('.webenv').click(); ok(!err.hidden, 'al volver a pulsar, el porqué parpadea');   // se cambia solo al llegar el resultado
+        await hasta(() => !gbSec().querySelector('.webenv').disabled, 3000, 'el botón tras volver a comprobar');
+        igual(sv.db.comentarios.length, n0, `«${T}» se envió`);
+        igual(gbSec().querySelector('.webta').value, T, 'lo escrito se perdió');
+        ok(!gbSec().querySelector('.webenv').disabled, 'el botón se quedó apagado');
+        hcEscribe(gbSec(), T + ' '); ok(err.hidden, 'al escribir, el porqué sigue');
+      }
+      hcEscribe(gbSec(), 'HC1, sin nombres de nadie'); gbSec().querySelector('.webenv').click();
+      await hasta(() => sv.db.comentarios.some(x => x.de_kevin && x.texto === 'HC1, sin nombres de nadie'), 3000, 'lo que no nombra a nadie');
+      // escribir mientras comprueba (ronda 2b, M1): el botón no se enciende, no sale el porqué de lo que ya no está escrito,
+      // no se envía lo de antes ni dos veces, y lo escrito se queda; el siguiente clic envía lo nuevo, una vez
+      for (const [T0, T1] of [[`Como en ${NOMBRE2}, otra vez.`, 'HC1, corregido mientras comprueba'], ['HC1, bien escrito', 'HC1, bien escrito y con más']]) {
+        await hasta(() => !gbSec().querySelector('.webenv').disabled || !gbSec().querySelector('.webta').value, 3000, 'la caja quieta');
+        const ia0 = M._in.idbAll; let suelta; const freno = new Promise(r => { suelta = r; }); let n = 0;
+        M._in.idbAll = async (...a) => { if (a[0] === 'tareas') { n++; await freno; } return ia0.apply(M._in, a); };
+        try {
+          hcEscribe(gbSec(), T0); gbSec().querySelector('.webenv').click(); await hasta(() => n > 0, 2000, 'la comprobación');
+          hcEscribe(gbSec(), T1);
+          ok(gbSec().querySelector('.webenv').disabled, `«${T1}»: al escribir mientras comprueba, el botón se enciende`);
+          gbSec().querySelector('.webenv').click();
+        } finally { M._in.idbAll = ia0; suelta(); }
+        await hasta(() => !gbSec().querySelector('.webenv').disabled, 3000, 'el botón tras comprobar');
+        await espera(60);
+        const e = gbSec().querySelector('.ferr');
+        ok(!e || e.hidden, `«${T1}»: sale el porqué de lo que ya no está escrito: ` + (e && e.textContent));
+        igual(gbSec().querySelector('.webta').value, T1, 'lo escrito mientras comprobaba se perdió');
+        ok(!sv.db.comentarios.some(x => x.texto === T0 || x.texto === T1), `«${T0}» se envió mientras se escribía`);
+        igual(n, 1, 'se comprobó dos veces (dos clics)');
+        if (!T0.includes(NOMBRE2)) {   // lo nuevo, con el siguiente clic, una sola vez
+          gbSec().querySelector('.webenv').click();
+          await hasta(() => sv.db.comentarios.some(x => x.texto === T1), 3000, 'lo escrito mientras comprobaba, al pulsar otra vez');
+          await espera(60); igual(sv.db.comentarios.filter(x => x.texto === T1).length, 1, 'salió dos veces');
+        }
+      }
+      // una comprobación que falla de forma inesperada: no se envía, lo dice y el botón no se queda apagado (también contestar)
+      const mo0 = M._in.mesOtros; M._in.mesOtros = () => { throw new Error('HC1 rota'); };
+      try {
+        await espera(60); hcEscribe(gbSec(), 'HC1, con la comprobación rota'); gbSec().querySelector('.webenv').click();
+        const err = await hcErr(gbSec());
+        igual(err.textContent, 'No se pudo comprobar lo que escribes: inténtalo otra vez.', 'una comprobación rota no lo dice');
+        ok(!gbSec().querySelector('.webenv').disabled, 'con la comprobación rota el botón se quedó apagado');
+        igual(gbSec().querySelector('.webta').value, 'HC1, con la comprobación rota', 'lo escrito se perdió');
+        igual(await M.web.contestar(M._in.S, 'r5', 'HC1, contestar con la comprobación rota'), { error: 'No se pudo comprobar lo que escribes: inténtalo otra vez.' }, 'contestar con la comprobación rota');
+        ok(!sv.db.comentarios.some(x => /comprobación rota/.test(x.texto || '')), 'se envió con la comprobación rota');
+      } finally { M._in.mesOtros = mo0; }
+      M._in.closeDetail();
+    });
+  });
+  prueba('HC2', 'Una collab puede nombrar a su socio en su conversación (D-623, D-575): en el Mac y desde el iPhone (`contestar`) se envía; en otra publicación, no; si sus socios no se pueden leer, no se envía, lo dice y lo escrito se queda', async () => {
+    await gbCollab('col-hc2');
+    await porAprobar(['col-hc2', 'r1'], 'hc2');
+    const soc0 = M._in.socios, T = `A cuatro manos con ${NOMBRE2}.`, sinLeer = async () => { throw new Error('sin leer'); };
+    await conWeb(async sv => {
+      wbSesion();
+      ok((await M.web.enviar()).ok, 'no se envió');
+      await M.web.leer(); await espera(40);
+      try {
+        M._in.openDetail('col-hc2'); await espera(80);
+        gbSec().querySelector('.webabrir').click(); await espera(40);
+        M._in.socios = sinLeer;
+        hcEscribe(gbSec(), T); gbSec().querySelector('.webenv').click();
+        const err = await hcErr(gbSec());
+        ok(/^No se envió: nombras a «[^»]+»( \(por «[^»]+»\))?, otro cliente\. Si es su socio en esta colaboración, no se pudo comprobar: inténtalo otra vez\.$/.test(err.textContent), 'sin leer sus socios no dice el nombre y que no se pudo comprobar: ' + err.textContent);
+        await espera(60);
+        ok(!sv.db.comentarios.some(x => x.texto === T), 'se envió sin poder leer sus socios');
+        igual(gbSec().querySelector('.webta').value, T, 'lo escrito se perdió');
+        M._in.socios = soc0;
+        gbSec().querySelector('.webenv').click();
+        await hasta(() => sv.db.comentarios.some(x => x.de_kevin && x.texto === T), 3000, 'la collab nombrando a su socio');
+        M._in.closeDetail(); await espera(40);
+        // desde el iPhone (contestar): en otra publicación no; en su collab sí; sin leer sus socios, no
+        const r = await M.web.contestar(M._in.S, 'r1', T);
+        ok(r && /^No se envió: nombras a «[^»]+»( \(por «[^»]+»\))?, otro cliente\. Escríbelo sin su nombre\.$/.test(r.error || ''), 'contestar en otra publicación nombrando a otro cliente: ' + json(r));
+        igual(await M.web.contestar(M._in.S, 'col-hc2', 'Desde el iPhone, con ' + NOMBRE2 + '.'), { ok: true }, 'contestar en su collab nombrando a su socio');
+        M._in.socios = sinLeer;
+        const r2 = await M.web.contestar(M._in.S, 'col-hc2', 'Otra vez con ' + NOMBRE2 + '.');
+        ok(r2 && /^No se envió: nombras a «[^»]+»( \(por «[^»]+»\))?, otro cliente\. Si es su socio en esta colaboración, no se pudo comprobar/.test(r2.error || ''), 'contestar sin leer sus socios: ' + json(r2));
+        ok(!sv.db.comentarios.some(x => x.texto === 'Otra vez con ' + NOMBRE2 + '.'), 'se envió sin leer sus socios');
+        // un esporádico nunca es socio: sin leer los socios, su porqué es el de siempre
+        await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put({ id: 'eshc2esporadico', tipo: 'esporadico', txt: 'Lucía Prueba HC', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z' }, 'eshc2esporadico'));
+        try {
+          const r3 = await M.web.contestar(M._in.S, 'col-hc2', 'Con Lucía Prueba HC, el sábado.');
+          igual(r3, { error: 'No se envió: nombras a «Lucía Prueba HC», otro cliente. Escríbelo sin su nombre.' }, 'un esporádico, sin leer los socios');
+        } finally { await M._in.diario.sinDiario('tareas', 'readwrite', st => st.delete('eshc2esporadico')); }
+        igual(sv.db.comentarios.filter(x => x.texto === T).length, 1, 'el texto de la collab llegó también a otra publicación');
+      } finally { M._in.socios = soc0; M._in.closeDetail(); }
+    });
+  });
+  prueba('HC3', 'La respuesta del iPhone que no se envía (D-623): su porqué bajo el campo y lo escrito sigue en el campo y en su borrador', async () => {
+    const key = await tableroMovil(), K = 'mesa-movil-resp:p-hc3', T = 'Con el nombre de otro cliente';
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      M.web.conversacion = async () => ({ porSlot: { r2: { pid: 'p-hc3', version: 1, decision: null, sinLeer: 0, ultima: '2026-11-02T10:00:00Z', puedeEscribir: true, caja: true,
+        items: [{ id: 'c1', de: 'cliente', autor: 'Ana', hora: '2026-11-02T10:00:00Z', texto: '¿Cambiamos la segunda?', diapositiva: null, vieja: false, resuelto: false, pidioCambios: false }] } } });
+      M.web.leido = () => {}; M.web.contestar = async () => ({ error: 'No se envió: nombras a «Otro cliente de prueba», otro cliente. Escríbelo sin su nombre.' });
+      try {
+        await irMovil(`#pub/${key}/r2`, '#movil [data-resp]');
+        const t = W.document.querySelector('#movil [data-resp]'); t.value = T; t.dispatchEvent(new W.Event('input', { bubbles: true }));
+        await hasta(() => !W.document.querySelector('#movil [data-a="contestar"]').disabled, 3000, '«Enviar»');
+        clicCara('#movil [data-a="contestar"]');
+        const e = await hasta(() => { const x = W.document.querySelector('#movil [data-resp-err]'); return x && !x.hidden && x.textContent && x; }, 4000, 'el porqué');
+        ok(/^No se envió: nombras a «/.test(e.textContent), 'no dice por qué: ' + e.textContent);
+        igual(e.getAttribute('role'), 'alert', 'el porqué del iPhone no se anuncia');
+        igual([W.document.querySelector('#movil [data-resp]').value, W.localStorage.getItem(K)], [T, T], 'lo escrito o su borrador se perdió');
+        const tq = W.document.querySelector('#movil [data-resp]'); tq.value = T + '.'; tq.dispatchEvent(new W.Event('input', { bubbles: true }));
+        ok(W.document.querySelector('#movil [data-resp-err]').hidden, 'en el iPhone, al escribir, el porqué sigue');   // ronda 2b, B2
+        // escribir mientras comprueba (ronda 2b, M1): «Enviar» no se enciende, una sola llamada, nada que decir y lo escrito se queda
+        let suelta, n = 0; const freno = new Promise(r => { suelta = r; });
+        M.web.contestar = async (B, s, tx, sigue) => { n++; await freno; return sigue && !sigue() ? { cambiado: true } : { error: 'HC3, no debía llegar' }; };
+        clicCara('#movil [data-a="contestar"]'); await hasta(() => n > 0, 2000, 'contestar');
+        const t2 = W.document.querySelector('#movil [data-resp]'); t2.value = 'HC3, escrito mientras va'; t2.dispatchEvent(new W.Event('input', { bubbles: true }));
+        ok(W.document.querySelector('#movil [data-a="contestar"]').disabled, 'al escribir mientras va, «Enviar» se enciende');
+        clicCara('#movil [data-a="contestar"]');
+        suelta(); await hasta(() => !W.document.querySelector('#movil [data-a="contestar"]').disabled, 3000, '«Enviar» tras comprobar');
+        await espera(60);
+        igual(n, 1, 'se llamó dos veces a contestar');
+        ok(W.document.querySelector('#movil [data-resp-err]').hidden, 'sale un porqué de lo que ya no está escrito');
+        igual([W.document.querySelector('#movil [data-resp]').value, W.localStorage.getItem(K)], ['HC3, escrito mientras va', 'HC3, escrito mientras va'], 'lo escrito mientras iba se perdió');
+      } finally { W.localStorage.removeItem(K); await C.fin(); }
+    });
+  });
+  prueba('HC4', 'Lo que Kevin escribe en la conversación de la sesión de un esporádico pasa la regla de nombres (D-623): con el nombre de otro cliente no se envía y lo escrito se queda; su propio nombre sí se envía', async () => {
+    await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
+    try {
+      await epListo();
+      const { e, s1 } = await epCliente('hc4esp', 'Esporádico HC4');
+      await epAbre(e.id);
+      await conWeb(async sv => {
+        wbSesion(); await espera(60);
+        ok((await M.web.enviar()).ok, 'no se envió');
+        sv.db.comentarios_sesion.push({ id: 'cshc4', cliente_id: e.id, sesion: s1.id, texto: 'COMENTARIO-HC4', autor_nombre: 'Ana', de_kevin: false, hora: new Date().toISOString(), resuelto: null });
+        await M.web.leerSes(e.id); await M.personal.render(); await espera(80);
+        const pil = await hasta(() => q('.pp-ep .cal .cvenc'), 3000, 'la pastilla en su página');
+        pil.click(); const d = await hasta(() => q('.detail:not([hidden])[data-dlg="venc"]'), 3000, 'su lista');
+        d.querySelector(`[data-cal="av-ses"][data-id="${s1.id}"]`).click();
+        const sec = await hasta(() => q(`.pp-ov .webdel[data-web-ses="${s1.id}"]`), 3000, '«Del cliente» en su hoja');
+        await hasta(() => /COMENTARIO-HC4/.test(sec.textContent) && sec.querySelector('.webta'), 3000, 'su comentario y el campo');
+        const T = `Como hicimos con ${NOMBRE}.`;
+        hcEscribe(sec, T); sec.querySelector('.webenv').click();
+        const err = await hcErr(sec);
+        ok(/^No se envió: nombras a «[^»]+»( \(por «[^»]+»\))?, otro cliente\. Escríbelo sin su nombre\.$/.test(err.textContent) && err.textContent.includes(NOMBRE), 'no dice por qué: ' + err.textContent);
+        igual(err.getAttribute('role'), 'alert', 'el porqué de la sesión no se anuncia');
+        await espera(60);
+        ok(!sv.db.comentarios_sesion.some(x => x.texto === T), 'se envió el mensaje que nombra a otro cliente');
+        igual(sec.querySelector('.webta').value, T, 'lo escrito se perdió');
+        hcEscribe(sec, 'Gracias, Esporádico HC4: el lunes lo tienes.'); sec.querySelector('.webenv').click();
+        await hasta(() => sv.db.comentarios_sesion.some(x => x.texto === 'Gracias, Esporádico HC4: el lunes lo tienes.'), 3000, 'su propio nombre');
+        M.personal._p.cerrarCard(true);
+      });
+    } finally { await epFin(); }
+  });
+  prueba('HC5', 'Los tableros del socio de una collab no se releen cada vez (D-624, resto 15): se recuerdan hasta que se escribe un tablero, aquí o en otra ventana; el tablero abierto, tal como está en memoria; una lectura fallida no se recuerda', async () => {
+    await gbCollab('col-hc5');
+    const P = W.IDBObjectStore.prototype, ga0 = P.getAll; let n = 0, falla = false;
+    P.getAll = function (...a) { if (this.name === 'boards') { n++; if (falla) throw new W.DOMException('falla HC5', 'UnknownError'); } return ga0.apply(this, a); };
+    const socio = async () => [...((await M._in.socios(CLIENTE)).pub.get('col-hc5') || [])];
+    await espera(200);   // lo que la apertura aún lea, antes de contar
+    const k2 = `${CLIENTE2}-${MES}`;
+    const otraVentana = async fn => {   // otra ventana: su propia conexión (vbCruda) y su aviso por piezas (D-546)
+      await vbPon('boards', k2, fn(await M._in.idbGet('boards', k2)));
+      const bc = new W.BroadcastChannel('mesa-feed'); bc.postMessage({ t: 'piezas', id: 'otra-hc5', p: [['boards', k2]] }); bc.close(); await espera(80);
+    };
+    let quitada = null;
+    try {
+      igual(await socio(), [CLIENTE2], 'el socio');
+      const n1 = n; ok(n1 >= 1, 'no leyó los tableros');
+      igual(await socio(), [CLIENTE2], 'el socio, otra vez'); igual(await socio(), [CLIENTE2], 'el socio, otra más');
+      igual(n, n1, 'releyó todos los tableros en cada llamada');
+      // otra ventana quita la collab del tablero del socio: la respuesta cambia
+      await otraVentana(b => { quitada = b.slots.find(s => s.id === 'col-hc5'); return { ...b, slots: b.slots.filter(s => s.id !== 'col-hc5') }; });
+      igual(await socio(), [], 'tras cambiar la collab en otra ventana, sigue el socio de antes');
+      ok(n > n1, 'no volvió a leer tras el aviso de otra ventana');
+      // otra ventana la devuelve
+      await otraVentana(b => ({ ...b, slots: [...b.slots, quitada] }));
+      igual(await socio(), [CLIENTE2], 'la collab devuelta');
+      // aquí, por txCon, con el tablero del cliente abierto (el del socio no está en memoria: S no lo tapa)
+      await M.open(`${CLIENTE}-${MES}`); await espera(40);
+      igual(await socio(), [CLIENTE2], 'con el tablero del cliente abierto');
+      const aqui = fn => M._in.diario.sinDiario('boards', 'readwrite', st => { const g = st.get(k2); g.onsuccess = () => st.put(fn(g.result), k2); });
+      await aqui(b => ({ ...b, slots: b.slots.filter(s => s.id !== 'col-hc5') }));
+      igual(await socio(), [], 'tras escribir aquí el tablero del socio, con otro abierto, sigue el de antes');
+      await aqui(b => ({ ...b, slots: [...b.slots, quitada] }));
+      igual(await socio(), [CLIENTE2], 'la collab devuelta aquí');
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(3)], past: [], force: true }); await M.flush();   // se escribe aquí: sin la collab
+      igual(await socio(), [], 'tras escribir el tablero del socio aquí, sigue el de antes');
+      // una lectura que falla no se recuerda
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'col-hc5', name: 'COLLAB Foto 1', type: 'Foto', date: `${MES}-05T12:00:00.000+01:00` }], past: [], force: true }); await M.flush();
+      falla = true; let fallo = false; try { await M._in.socios(CLIENTE); } catch (e) { fallo = true; } falla = false;
+      ok(fallo, 'la lectura no falló');
+      const n2 = n; igual(await socio(), [CLIENTE2], 'tras una lectura fallida'); ok(n > n2, 'recordó una lectura fallida');
+      // el tablero abierto: lo que tiene en memoria, sin guardar
+      await M.open(k2); await espera(40);
+      igual(await socio(), [CLIENTE2], 'con el tablero del socio abierto');
+      const sl0 = M._in.S.slots; M._in.S.slots = sl0.filter(s => s.id !== 'col-hc5');
+      try { igual(await socio(), [], 'el tablero abierto, sin guardar, no cuenta como está'); } finally { M._in.S.slots = sl0; }
+    } finally { P.getAll = ga0; }
+  });
+  prueba('HC6', 'El alcance de la Lista del Mac, 1S · 1M · 3M (D-625): sin «2M»; un «2m» guardado abre en 3M sin escribir nada; la regla es una, la que lee también el iPhone', async () => {
+    await M.flush();
+    W.localStorage.setItem('mesa-pp-alcance', '2m');
+    try {
+      await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada');
+      await hasta(() => M.personal && M.personal._p, 15000, 'personal.js');
+      igual(M.personal.alcances && M.personal.alcances.opciones.map(o => o.corto), ['1S', '1M', '3M'], 'las opciones');
+      igual(['2m', '3m', 'sem', '1m', 'otro', null].map(v => M.personal.alcances.leer(v)), ['3m', '3m', 'sem', '1m', '1m', '1m'], 'cómo se lee lo guardado');
+      await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'lista' }); await M.personal.render();
+      const bs = qa('.pp-rg [data-r]');
+      igual(bs.map(b => b.textContent), ['1S', '1M', '3M'], 'el segmentado del Mac');
+      igual(bs.filter(b => b.classList.contains('on')).map(b => b.dataset.r), ['3m'], 'un «2m» guardado no abre en 3M');
+      igual(W.localStorage.getItem('mesa-pp-alcance'), '2m', 'abrir escribió el alcance');
+    } finally { W.localStorage.removeItem('mesa-pp-alcance'); paginaCerrada(); }
+  });
+  prueba('HC7', '«Más adelante» del iPhone, hasta 1S · 1M · 3M (D-625): el segmentado en su cabecera, pequeño y a 44 px de toque; empieza en 1M; solo recorta «Más adelante» (lo vencido, hoy, mañana, lo de varios días que dura y «Sin fecha», siempre), tareas, sesiones y reuniones por igual, con la regla del Mac; lo recuerda su aparato (no el del Mac); vacío por el recorte, su cabecera se queda; Notas no lo lleva', async () => {
+    const key = await tableroMovil(); await sinTareas(); await seListo();
+    const ahora = '2026-11-01T09:00:00.000Z', t = (id, txt, fecha, mas = {}) => ({ id, tipo: 'tarea', txt, ...(fecha ? { fecha } : {}), creada: ahora, at: ahora, ...mas });
+    const R = [t('tkhc7pasad01', 'HC7 vencida', '2026-11-01'), t('tkhc7hoy0001', 'HC7 hoy', '2026-11-05'), t('tkhc7man0001', 'HC7 mañana', '2026-11-06'),
+      t('tkhc7dura001', 'HC7 dura', '2026-11-03', { fin: { fecha: '2026-11-09' } }), t('tkhc7d4s0001', 'HC7 en una semana', '2026-11-09'), t('tkhc7d20m001', 'HC7 en un mes', '2026-11-25'),
+      t('tkhc7d120001', 'HC7 en cuatro meses', '2027-03-05'), t('tkhc7sinf001', 'HC7 sin fecha', ''), { id: 'nthc7nota001', tipo: 'nota', txt: 'HC7 nota', creada: ahora, at: ahora }];
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
+    const s1 = await M.sesiones._test.crear({ txt: 'HC7 sesión en dos meses', clase: 'foto', fecha: '2026-12-25', hora: '10:00', cliente: CLIENTE });
+    const s2 = await M.sesiones._test.crear({ txt: 'HC7 reunión en tres meses', clase: 'reunion', fecha: '2027-01-24', hora: '17:00', cliente: CLIENTE, visible: false });
+    ok(s1 && s2, 'sin las sesiones');
+    W.localStorage.removeItem('mesa-movil-alcance'); W.localStorage.setItem('mesa-pp-alcance', '3m');
+    try {
+      // la regla, la del Mac: lo que su Lista enseña en «Más adelante» con cada alcance, el mismo día (sin «Todas»)
+      relojEn('2026-11-05T09:00:00+01:00');
+      const mac = {};
+      await paginaAbierta();
+      try {
+        for (const a of ['sem', '1m', '3m']) {
+          await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'lista', alcance: a, tcli: null, ttodas: false }); await M.personal.render();
+          mac[a] = qa('section[data-tg="despues"] .pp-tt').map(x => x.textContent.trim()).filter(x => /^HC7/.test(x));
+        }
+      } finally { paginaCerrada(); relojVuelve(); }
+      igual(mac.sem, ['HC7 en una semana'], 'la Lista del Mac con 1S');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
+          await irMovil('#tareas', '#movil [data-a="tvista"]');
+          const sec = g => W.document.querySelector(`#movil main .sec${g === 'despues' ? '[data-sec="despues"]' : ''}`);
+          const filas = () => [...W.document.querySelectorAll('#movil main .sec .tarea .tt')].map(x => x.textContent.trim()).filter(x => /^HC7/.test(x));
+          const enDesp = () => [...W.document.querySelectorAll('#movil main .sec[data-sec="despues"] .tarea .tt')].map(x => x.textContent.trim());
+          const siempre = ['HC7 vencida', 'HC7 hoy', 'HC7 dura', 'HC7 mañana', 'HC7 sin fecha'];
+          const seg = () => [...W.document.querySelectorAll('#movil [data-a="talc"]')];
+          ok(sec('despues') && sec('despues').querySelector('.sec-h .seg.mv-alc'), 'sin el segmentado en la cabecera de «Más adelante»');
+          igual(seg().map(b => [b.textContent, b.getAttribute('aria-pressed')]), [['1S', 'false'], ['1M', 'true'], ['3M', 'false']], 'empieza en 1M');
+          ok(seg().every(b => (b.getAttribute('aria-label') || b.textContent).startsWith(b.textContent)), 'su nombre accesible no empieza por lo que se ve: ' + seg().map(b => b.getAttribute('aria-label')).join(', '));
+          const malos = seg().filter(b => { const d = diana(b); return d.h < 43.5 || d.w < 43.5 || b.getBoundingClientRect().height > 34 || b.scrollWidth > b.clientWidth + 1; }).map(b => `${b.textContent} ${Math.round(diana(b).h)}/${Math.round(b.getBoundingClientRect().height)}/${b.scrollWidth}>${b.clientWidth}`);
+          ok(!malos.length, 'un botón sin sus 44 px de toque, grande o cortado: ' + malos.join(', '));
+          ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
+          { const alto = el => el.getBoundingClientRect().height, hs = [...W.document.querySelectorAll('#movil main .sec > .sec-h')];
+            const otra = hs.find(h => !h.classList.contains('mv-alch')), suya = sec('despues').querySelector('.sec-h');
+            ok(otra && Math.abs(alto(suya) - alto(otra)) <= 1, `la cabecera de «Más adelante» más alta que las demás: ${alto(suya)} frente a ${otra && alto(otra)}`); }
+          igual(enDesp(), ['HC7 en una semana', 'HC7 en un mes'], '«Más adelante» con 1M');
+          igual(enDesp(), mac['1m'], 'con 1M, no lo de la Lista del Mac');
+          ok(siempre.every(x => filas().includes(x)), 'con 1M falta lo que sale siempre: ' + filas().join(', '));
+          const esc = contarEscrituras();
+          clicCara('#movil [data-a="talc"][data-r="sem"]'); await espera(80);
+          igual(enDesp(), ['HC7 en una semana'], '«Más adelante» con 1S');
+          igual(enDesp(), mac.sem, 'con 1S, no lo de la Lista del Mac');
+          ok(siempre.every(x => filas().includes(x)), 'con 1S falta lo que sale siempre: ' + filas().join(', '));
+          igual([W.localStorage.getItem('mesa-movil-alcance'), W.localStorage.getItem('mesa-pp-alcance')], ['sem', '3m'], 'lo recuerda su aparato (no el del Mac)');
+          igual(esc.total, 0, 'elegir escribió en la Mesa');
+          ok(W.document.activeElement && W.document.activeElement.matches('[data-a="talc"][data-r="sem"]'), 'el foco no sigue en lo elegido');
+          clicCara('#movil [data-a="talc"][data-r="3m"]'); await espera(80);
+          igual(enDesp(), ['HC7 en una semana', 'HC7 en un mes', 'HC7 sesión en dos meses', 'HC7 reunión en tres meses'], '«Más adelante» con 3M');
+          igual(enDesp(), mac['3m'], 'con 3M, no lo de la Lista del Mac');
+          // sin poder guardarlo en el aparato, elegir sigue funcionando en la página
+          const si0 = W.Storage.prototype.setItem; W.Storage.prototype.setItem = function (k, v) { if (k === 'mesa-movil-alcance') throw new W.DOMException('lleno', 'QuotaExceededError'); return si0.call(this, k, v); };
+          try {
+            clicCara('#movil [data-a="talc"][data-r="sem"]'); await espera(80);
+            igual([enDesp(), seg().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.r)], [['HC7 en una semana'], ['sem']], 'sin poder guardarlo, tocar 1S no hace nada');
+          } finally { W.Storage.prototype.setItem = si0; }
+          clicCara('#movil [data-a="talc"][data-r="1m"]'); await espera(80);
+          igual([W.localStorage.getItem('mesa-movil-alcance'), enDesp()], ['1m', ['HC7 en una semana', 'HC7 en un mes']], 'pudiendo guardarlo otra vez, 1M no se guarda o no se ve');
+          clicCara('#movil [data-a="talc"][data-r="3m"]'); await espera(80);
+          // recargando, lo elegido sigue
+          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="talc"]');
+          igual(seg().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.r), ['3m'], 'tras volver, lo elegido no sigue');
+          // todo lo de «Más adelante» fuera del recorte: su cabecera se queda, sin nada debajo
+          await M._in.diario.sinDiario('tareas', 'readwrite', st => ['tkhc7d4s0001', 'tkhc7d20m001'].forEach(id => st.delete(id)));
+          W.localStorage.setItem('mesa-movil-alcance', 'sem'); await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
+          ok(sec('despues') && sec('despues').querySelector('[data-a="talc"]') && !sec('despues').querySelector('.lista'), '«Más adelante» vacío por el recorte: sin su cabecera o con lista');
+          // solo queda lo que va más allá de 3M: con ningún alcance se ve, así que no hay grupo
+          await M._in.diario.sinDiario('tareas', 'readwrite', st => [s1.id, s2.id].forEach(id => st.delete(id)));
+          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
+          ok(!sec('despues') && !W.document.querySelector('#movil [data-a="talc"]'), 'solo con algo más allá de 3M, sale «Más adelante» (vacío en todo alcance)');
+          await M._in.diario.sinDiario('tareas', 'readwrite', st => ['tkhc7pasad01', 'tkhc7hoy0001', 'tkhc7man0001', 'tkhc7dura001', 'tkhc7sinf001'].forEach(id => st.delete(id)));
+          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
+          ok(/Nada en los próximos 3 meses.*se verá con 3M cuando falten 3 meses/.test(W.document.querySelector('#movil main').textContent) && !/Nada en tareas/.test(W.document.querySelector('#movil main').textContent), 'solo con lo de más allá de 3M dice «Nada en tareas»');
+          // Notas, sin el segmentado
+          clicCara('#movil [data-a="tvista"][data-v="notas"]'); await hasta(() => W.location.hash === '#tareas/notas', 3000, 'Notas');
+          await espera(80); ok(!W.document.querySelector('#movil [data-a="talc"]'), 'Notas lleva el segmentado');
+        } finally { await C.fin(); }
+      }, { w: 375, h: 812 });
+    } finally { W.localStorage.removeItem('mesa-movil-alcance'); W.localStorage.removeItem('mesa-pp-alcance'); await sinTareas(); }
+  });
+  prueba('HC8', 'Lo que se crea desde la barra de Tareas del iPhone más allá del alcance de «Más adelante» lo dice al crearlo (D-625, D-580): con 1S, una tarea a dos semanas avisa con su día y cómo verla y no sale; dentro del alcance, sin ese aviso, y sale; una sesión desde su hoja, igual', async () => {
+    try {
+      await gdEnCara(async () => {
+        W.localStorage.setItem('mesa-movil-alcance', 'sem');
+        await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+        const enDesp = () => [...W.document.querySelectorAll('#movil main .sec[data-sec="despues"] .tarea .tt')].map(x => x.textContent.trim());
+        gdEscribe('HC8 lejos'); await gdFecha('2026-11-20'); gdIntro();
+        await hasta(async () => (await tareaDe('HC8 lejos')).length && /Para verlo/.test(avisoCara()), 15000, 'el aviso de lo que va más allá');
+        ok(avisoCara().includes('Guardado para el vie 20 nov. Para verlo, elige 1M en «Más adelante».'), 'el aviso: ' + avisoCara());
+        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(80);
+        gdEscribe('HC8 cerca'); await gdFecha('2026-11-10'); gdIntro();
+        await hasta(async () => (await tareaDe('HC8 cerca')).length && !M.movil._ST.guardando, 15000, 'la tarea cerca'); await espera(120);
+        ok(avisoCara().includes('Guardado.') && !/Para verlo|Se verá/.test(avisoCara()), 'dentro del alcance, el aviso no es «Guardado.»: ' + avisoCara());
+        ok(enDesp().includes('HC8 cerca'), 'lo de dentro del alcance no sale: ' + enDesp().join(', '));
+        ok(!enDesp().includes('HC8 lejos'), 'con 1S sale lo de dentro de dos semanas');
+        // una sesión, desde su hoja (el cliente de la barra)
+        gdEscribe('HC8 sesión lejos'); await gdFecha('2026-11-24'); await gdCliente(CLIENTE); gdTipo('sesion'); await espera(30); gdIntro();
+        const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
+        h.querySelector('[data-ct-a="si"]').click();
+        await hasta(async () => (await tareaDe('HC8 sesión lejos')).length && /Para verlo/.test(avisoCara()), 15000, 'el aviso de la sesión');
+        ok(avisoCara().includes('Guardado para el mar 24 nov. Para verlo, elige 1M en «Más adelante».'), 'el aviso de la sesión: ' + avisoCara());
+        // más allá de lo que enseña cualquier alcance: cuándo saldrá
+        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(80);
+        const ve0 = M.personal.alcances.ve; M.personal.alcances.ve = () => false;
+        try {
+          gdEscribe('HC8 muy lejos'); await gdFecha('2026-11-27'); gdIntro();
+          await hasta(async () => (await tareaDe('HC8 muy lejos')).length && /Se verá con 3M/.test(avisoCara()), 15000, 'el aviso de lo que no sale con ningún alcance');
+          ok(avisoCara().includes('Guardado para el vie 27 nov. Se verá con 3M en «Más adelante» cuando falten 3 meses.'), 'el aviso sin alcance: ' + avisoCara());
+        } finally { M.personal.alcances.ve = ve0; }
+        // desde Notas, una tarea: dónde queda y cómo verla
+        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(80);
+        clicCara('#movil [data-a="tvista"][data-v="notas"]'); await hasta(() => W.location.hash === '#tareas/notas', 3000, 'Notas'); await espera(80);
+        gdFoco(); gdTipo('tarea'); await espera(30); gdEscribe('HC8 desde Notas'); await gdFecha('2026-11-21'); gdIntro();
+        await hasta(async () => (await tareaDe('HC8 desde Notas')).length && /Guardado en Tareas/.test(avisoCara()), 15000, 'el aviso desde Notas');
+        ok(avisoCara().includes('Guardado en Tareas. Para verlo, elige 1M en «Más adelante».'), 'el aviso desde Notas: ' + avisoCara());
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-alcance'); }
+  });
+  // ---- /mesa-80 · lote 3 ----
   // ---- mesa-80 · lote 4 ----
   // «Por qué» y «Pagos», pestañas junto a «Calendario» (D-627 a D-631): la zona de Kevin en el registro, plegado, los dos plegados,
   // «‹ mes ›», el cuerpo del calendario, el teclado, claro y oscuro (los ayudantes gc… son los del lote 3 de la 7.0, al día)

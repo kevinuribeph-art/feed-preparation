@@ -7,9 +7,9 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.2';   // 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.3';   // 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
-  const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'los cobros' };
+  const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'las facturas' };   // as the iPhone's pages (D-646)
   const OPC = [['1h', '1 h antes'], ['3h', '3 h antes'], ['1d', '1 día antes'], ['1s', '1 semana antes'], ['1m', '1 mes antes']];
   const UNI = [['m', 'minutos'], ['h', 'horas'], ['d', 'días'], ['s', 'semanas']];
   const CAMPANA = '<svg class="av-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
@@ -17,22 +17,27 @@
   const raiz = () => (M._in && M._in.root && M._in.root()) || document.getElementById('mesa');
   const MADF = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const momento = t => { const p = Object.fromEntries(MADF.formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${p.weekday.replace('.', '')} ${p.day} ${p.month.replace('.', '')} · ${p.hour}:${p.minute}`.replace(/^./, c => c.toUpperCase()); };
+  // a post and a story (D-645, D-647): what would reach this one by its kind, «falta programar» while it isn't scheduled, «al publicarse»
+  // once it is, from the core (M.avisos.como, programada); never «N antes»
+  const ph = (tipo, ref) => ((tipo === 'pub' || tipo === 'his') && A().como ? A().como(tipo, !!(ref && A().programada(ref)), { ref }) : null);   // a reel, by its ref (revisión estética, M1)
   // what the row says: its own, or its kind's (on or off)
-  function valorP(p, tipo) {
+  function valorP(p, tipo, ref) {
     if (p) return A().texto(p);
+    const c = ph(tipo, ref); if (c) return `Como ${TIPO[tipo]} · ${c.texto}`;
     const t = A().ajustes().tipos[tipo]; return `Como ${TIPO[tipo] || 'su tipo'} · ${t && t.on ? A().texto(t.cuando) : 'apagado'}`;
   }
   // the chip's, short (revisión estética, M3): «El día antes, 18:00 +1», «Sin aviso»; the whole of it, in its title
-  function cortoP(p, tipo) {
+  function cortoP(p, tipo, ref) {
     if (p) return p.length ? A().corto(p) : 'Sin aviso';
+    const c = ph(tipo, ref); if (c) return c.on ? c.corto : 'Sin aviso';
     const t = A().ajustes().tipos[tipo]; return t && t.on && t.cuando.length ? A().corto(t.cuando) : 'Sin aviso';
   }
-  const valor = (ref, tipo) => valorP(A().propio(ref), tipo), corto = (ref, tipo) => cortoP(A().propio(ref), tipo);
+  const valor = (ref, tipo) => valorP(A().propio(ref), tipo, ref), corto = (ref, tipo) => cortoP(A().propio(ref), tipo, ref);
   // a bell of something not made yet (D-588): what its host keeps, by its name ({lista: () => its own list or nothing, poner: l => …})
   const ELIGE = new Map();
   const elige = b => (b && b.dataset.avElegir ? ELIGE.get(b.dataset.avElegir) || null : null);
   const propioDe = b => { const e = elige(b); if (!b.dataset.avElegir) return A().propio(b.dataset.avRef); const l = e && e.lista(); return Array.isArray(l) ? l : null; };
-  const texto = b => b.classList.contains('av-chip') ? cortoP(propioDe(b), b.dataset.avTipo) : valorP(propioDe(b), b.dataset.avTipo);
+  const texto = b => b.classList.contains('av-chip') ? cortoP(propioDe(b), b.dataset.avTipo, b.dataset.avRef) : valorP(propioDe(b), b.dataset.avTipo, b.dataset.avRef);
   // the row, for a host to put under its date (its text stays up to date by itself)
   function fila(ref, tipo, fecha, o = {}) {
     if (!ref || !TIPO[tipo] || (fecha && A().paso(fecha))) return '';   // what already passed: its aviso can't arrive (revisión estética, M5)
@@ -51,7 +56,7 @@
   }
   function alDia() { if (G && !(G.de && G.de.isConnected)) salir();   // what it hung from was drawn again (B6): closes keeping what changed (segunda ronda, B6)
     document.querySelectorAll('#mesa .av-fila[data-av-ref], #mesa .av-fila[data-av-elegir]').forEach(b => {
-      const p = propioDe(b), v = b.querySelector('.av-v'), t = texto(b), w = 'Aviso: ' + valorP(p, b.dataset.avTipo);
+      const p = propioDe(b), v = b.querySelector('.av-v'), t = texto(b), w = 'Aviso: ' + valorP(p, b.dataset.avTipo, b.dataset.avRef);
       if (v && v.textContent !== t) v.textContent = t; if (b.title !== w) b.title = w; if (b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== w) b.setAttribute('aria-label', w);
       if (b.dataset.avElegir) b.classList.toggle('av-de-tipo', !p);
     }); }
@@ -83,7 +88,8 @@
   const pzDe = l => (l || []).find(c => typeof c === 'object') || null;
   function dibujar() {
     const g = G; if (!g) return;
-    const t = A().ajustes().tipos[g.tipo], tipoTxt = t && t.on ? A().texto(t.cuando) : 'apagado', pz = g.pz;
+    const t = A().ajustes().tipos[g.tipo], c = ph(g.tipo, g.ref), pz = g.pz;
+    const tipoTxt = c ? (c.on ? c.largo : 'apagado') : t && t.on ? A().texto(t.cuando) : 'apagado';   // «Falta programar: 2 días y 2 h antes», in its own line as the others' «El día antes…» (D-647; revisión estética, B5)
     const marca = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     const cuandoDe = c => { if (!g.fecha) return ''; const m = A().momentos(g.fecha, [c])[0]; return Number.isFinite(m) ? `<span class="av-cu">${esc(momento(m))}</span>` : ''; };
     const op = (k, txt) => { const on = g.l.includes(k); return `<button type="button" class="av-op" role="checkbox" aria-checked="${on}" data-av-op="${k}"><span class="av-ck">${marca}</span><span class="av-ot">${esc(txt)}${on ? cuandoDe(k) : ''}</span></button>`; };
@@ -192,7 +198,7 @@
 #mesa .av-pop .av-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}#mesa .av-pop .av-sol{color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){#mesa .av-pop{transition:none}}`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  M.avisosUI = { version: VERSION, fila, valor, campana, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G };
+  M.avisosUI = { version: VERSION, fila, valor, campana, alDia, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G };   // alDia: the core asks for it when a post changes under its row (revisión funcional, M3)
   alDia();
   (window.MESA_CARGA = window.MESA_CARGA || {}).avisos = 'ok';   // D-115 (B2)
 })();

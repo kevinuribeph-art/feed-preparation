@@ -69,8 +69,8 @@
 //                                                     pg_net, la dirección y la llave AVISOS_TIC en Vault (nunca la clave secreta del
 //                                                     proyecto) y la tarea `mesa-avisos`; «no» la quita. En el real, sin --si solo dice
 //                                                     lo que haría. Antes, `avisos`
-//   node tools/web.mjs avisos-zernio <pruebas|real> si|no [--si]   el aviso automático de Zernio a la función (post.failed y
-//                                                     post.partial, firmado con AVISOS_ZERNIO_SECRETO): lo da de alta o de baja por su
+//   node tools/web.mjs avisos-zernio <pruebas|real> si|no [--si]   el aviso automático de Zernio a la función (post.failed,
+//                                                     post.partial y post.published, D-648; firmado con AVISOS_ZERNIO_SECRETO): lo da de alta o de baja por su
 //                                                     nombre, `mesa-avisos`. En pruebas, contra el Zernio simulado y la clave inventada
 //                                                     ZERNIO_PRUEBAS_CLAVE (la de `zernio pruebas`), nunca Zernio de verdad. En el real,
 //                                                     sin --si solo dice lo que haría. Antes, `avisos`
@@ -776,7 +776,7 @@ const ORDENES = {
     const P = proyecto(cual), que = op.find(x => x === 'si' || x === 'no');
     if (!que || op.some(x => x !== que && x !== '--si')) throw new Fallo('di «si» o «no»');
     const pre = preAvisos(cual), secreto = clave(pre + 'ZERNIO_SECRETO'), url = `${P.url}/functions/v1/avisos/zernio`;
-    const EVENTOS = ['post.failed', 'post.partial'];
+    const EVENTOS = ['post.failed', 'post.partial', 'post.published'];   // D-648: también lo publicado («Publicado · <nombre>»)
     if (que === 'si' && !LLAVE.test(secreto)) throw new Fallo(`falta ${pre}ZERNIO_SECRETO en .env: antes, node tools/web.mjs avisos ${cual}`);
     let k, base;
     if (cual === 'real') {
@@ -813,7 +813,7 @@ const ORDENES = {
       const a = await z('POST', '/webhooks/settings', { name: AVISOS_WEBHOOK, url, events: EVENTOS, secret: secreto });
       if (!a.ok) throw new Fallo(sin(`Zernio no lo dio de alta (${a.status}): ${a.text}`));
       // in the real one, Zernio's own test event: it reaches the function only if the signature is right (2xx), else «falló»
-      if (cual === 'real') { const wid = a.json && a.json.webhook && a.json.webhook._id; const t = wid ? await z('POST', '/webhooks/test', { webhookId: String(wid) }) : null; prueba = !t ? 'sin id del aviso: no se probó' : t.ok ? 'Zernio aceptó mandar su prueba: si llegó con la firma buena se ve en su registro de entregas (la función solo guarda post.failed y post.partial)' : `falló (${t.status}): mira la firma y la función`; }   // t.ok is Zernio taking the request, not the function's 2xx (segunda ronda, B1)
+      if (cual === 'real') { const wid = a.json && a.json.webhook && a.json.webhook._id; const t = wid ? await z('POST', '/webhooks/test', { webhookId: String(wid) }) : null; prueba = !t ? 'sin id del aviso: no se probó' : t.ok ? 'Zernio aceptó mandar su prueba: si llegó con la firma buena se ve en su registro de entregas (la función guarda post.failed, post.partial y post.published)' : `falló (${t.status}): mira la firma y la función`; }   // t.ok is Zernio taking the request, not the function's 2xx (segunda ronda, B1)
     }
     return { proyecto: P.ref, zernio: cual === 'real' ? ZERNIO_REAL : 'el simulado (zernio-falso)', quitados: mios.length, ...(prueba ? { prueba } : {}),
       alta: que === 'si' ? { nombre: AVISOS_WEBHOOK, url, eventos: EVENTOS, firma: `${pre}ZERNIO_SECRETO (no se enseña)` } : 'ninguna' };

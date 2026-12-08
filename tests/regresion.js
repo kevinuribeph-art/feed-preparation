@@ -43360,6 +43360,26 @@
       });
     } finally { try { W.localStorage.removeItem('mesa-movil-ops10'); } catch (e) { /* */ } await yeFin(); }
   });
+  prueba('HG7', 'La fila «Aviso» del Mac (D-647): «Como las publicaciones» dice lo que le llegaría a esa: sin programar, «falta programar» (en su globo, «2 días y 2 h antes»); programada, «al publicarse» o «apagado»; se pone al día sola al encender; «las facturas» y «las campañas», como las páginas del iPhone; su propio aviso, igual que antes', async () => {
+    await tablero([pub(1), pub(2)]); await M._test.avBorrarTodo();
+    const q = sel => W.document.querySelector(sel), v = () => mvTxt(q('.detail .av-fila[data-av-ref] .av-v'));
+    try {
+      ok((await M.avisos.ajuste('pfalta', true)).ok, 'no se encendió «Falta programar»');
+      M._in.openDetail('r1', 0); await hasta(() => q('.detail .av-fila[data-av-ref]'), 3000, 'su fila en la ventana');
+      igual(v(), 'Como las publicaciones · falta programar', 'sin programar');
+      q('.detail .av-fila[data-av-ref]').click(); await hasta(() => q('.av-pop'), 2000, 'su globo');
+      igual(mvTxt(q('.av-pop [data-av-modo="tipo"] .av-cu')), 'falta programar: 2 días y 2 h antes', 'en su globo');
+      M.avisosUI.cerrar(); await espera(60);
+      ok(!M.setEstado('r1', 'programado')[0].error, 'no se programó'); await M.flush();
+      M._in.openDetail('r1', 0); await hasta(() => v() === 'Como las publicaciones · apagado', 3000, 'programada, sin «Al publicarse»: ' + v());
+      ok((await M.avisos.ajuste('ppub', true)).ok, 'no se encendió «Al publicarse»');
+      await hasta(() => v() === 'Como las publicaciones · al publicarse', 3000, 'al encender, sola: ' + v());
+      igual(M.avisosUI.valor('cob|hg7', 'cob'), 'Como las facturas · apagado', 'las facturas');
+      igual(M.avisosUI.valor(`cmp|c|hg7`, 'cmp'), 'Como las campañas · apagado', 'las campañas');
+      ok((await M.avisos.cosa(`pub|${M.status().key}|r2`, ['1h'])).ok, 'su propio aviso');
+      igual(M.avisosUI.valor(`pub|${M.status().key}|r2`, 'pub'), '1 h antes', 'su propio aviso, como antes');
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); await M._test.avBorrarTodo(); }
+  });
   // ---- /mesa-80 · lote 7b ----
 
 

@@ -796,12 +796,13 @@ async function main() {
   // reenvió tarde (llega después de la publicada, con su hora de antes): tampoco cuentan, como en la Mesa (segunda ronda, 2)
   r = await zernio(evento('pu15')); r = await zernio(pubEv('pu16'));
   r = await zernio(pubEv('pu17')); r = await zernio(evento('pu18', { timestamp: new Date(Date.now() - 10 * 60e3).toISOString() }, { _id: 'ppu17' + RUN }));
+  r = await zernio(evento('pu19', {}, { content: CAP2, scheduledFor: PUBS[1].t, metadata: { mesaSlot: SL('s2'), mesaClient: AUR.id } }));   // el control: otra publicación, sin publicar
   const zdia2 = ((await sql(`select public.mesa_avisos_tic('${M(720)}') -> 'zernio_dia' as z`))[0].z || []).map(x => x.id);
   await sql(`update mesa.avisos_cursor set tic_hasta = null where id`);
-  ok(!zdia2.includes(`evt-${RUN}-pu15`) && !zdia2.includes(`evt-${RUN}-pu18`) && zdia2.includes(`evt-${RUN}-pu10`), 'el resumen del día: sin el fallo de un post rehecho que se publicó ni el reenviado tarde; con el que no', JSON.stringify(zdia2));
+  ok(!zdia2.includes(`evt-${RUN}-pu15`) && !zdia2.includes(`evt-${RUN}-pu18`) && !zdia2.includes(`evt-${RUN}-pu10`) && zdia2.includes(`evt-${RUN}-pu19`), 'el resumen del día: sin el fallo de un post rehecho que se publicó, ni el reenviado tarde, ni uno de su misma publicación que después se publicó; con el de otra', JSON.stringify(zdia2));
   fila = await estado('pu18');
   ok(fila && fila.omitido, 'y el reenviado tarde no avisa al llegar (con «Si no se publica» encendido)', JSON.stringify(fila));
-  await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id in ('evt-${RUN}-pu15', 'evt-${RUN}-pu16', 'evt-${RUN}-pu17', 'evt-${RUN}-pu18')`);
+  await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id in ('evt-${RUN}-pu15', 'evt-${RUN}-pu16', 'evt-${RUN}-pu17', 'evt-${RUN}-pu18', 'evt-${RUN}-pu19')`);
   // lo que no se avisa de una publicada (revisión de seguridad): sin su hora (B1), de hace horas aunque el envío sea de ahora (B1), sin su cliente (B3)
   await poner(lista({ auto: { fallo: true, ppub: true } }));
   r = await zernio(pubEv('pu11', { timestamp: undefined })); fila = await estado('pu11');

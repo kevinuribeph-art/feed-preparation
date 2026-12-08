@@ -1553,16 +1553,19 @@ begin
    where z.programada between v_ahora - interval '2 days' and v_ahora + interval '2 days'
      and to_char(z.programada at time zone v_tz, 'YYYY-MM-DD') = v_dia
      and z.evento in ('post.failed', 'post.partial')   -- los fallos del día, para el resumen (esquema 11: nunca una publicada)
-     and not exists (select 1 from mesa.zernio_eventos p where p.evento = 'post.published' and p.post is not null
-                       and p.post = z.post and p.n > z.n);   -- ni uno que Zernio publicó después (un reintento: revisión funcional, M2)
+     and not exists (select 1 from mesa.zernio_eventos p where p.evento = 'post.published'
+                       and ((p.post is not null and p.post = z.post) or (p.mesa is not null and p.mesa = z.mesa))
+                       and (p.n > z.n or p.hora > z.hora));   -- ni uno que Zernio publicó después (un reintento: revisión funcional, M2), por
+                       -- su post o su publicación de la Mesa (rehecho con «programa») y por llegada o por hora (un fallo reenviado tarde), como la Mesa
   -- Los fallos sin avisar (esquema 11: solo fallos, filtrados dentro de su `limit`; `es_historia`, para «Si una historia no se
   -- publica», D-648) y, aparte y con su propio `limit`, las publicadas sin avisar (`publicadas`, que solo lee la función nueva).
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'categoria', z.categoria,
            'programada', z.programada, 'es_historia', coalesce(z.metadata ? 'mesaStory', false)) || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.n), '[]'::jsonb) into v_zer
     from (select * from mesa.zernio_eventos x where x.avisado is null and x.recibido <= now() - interval '30 seconds'
              and x.evento in ('post.failed', 'post.partial')
-             and not exists (select 1 from mesa.zernio_eventos p where p.evento = 'post.published' and p.post is not null
-                               and p.post = x.post and p.n > x.n)   -- ni uno que Zernio publicó después (revisión de seguridad, F1)
+             and not exists (select 1 from mesa.zernio_eventos p where p.evento = 'post.published'
+                               and ((p.post is not null and p.post = x.post) or (p.mesa is not null and p.mesa = x.mesa))
+                               and (p.n > x.n or p.hora > x.hora))   -- ni uno que Zernio publicó después (revisión de seguridad, F1; segunda ronda, 2)
            order by x.n limit 50) z;
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'programada', z.programada,
            'es_historia', coalesce(z.metadata ? 'mesaStory', false)) || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.n), '[]'::jsonb) into v_zpub
@@ -1739,6 +1742,12 @@ begin
     v_avisar := coalesce(v_l -> 'auto' -> 'hfallo' = 'true'::jsonb, false);
   else
     v_avisar := coalesce(v_l -> 'auto' -> 'fallo' = 'true'::jsonb, false);
+  end if;
+  -- un fallo que llega cuando Zernio ya dijo publicado algo posterior de la misma publicación (un envío repetido tarde): sin avisar,
+  -- como la pasada y el resumen; uno de después de la publicada, sí (segunda ronda, 2)
+  if v_avisar and v_ev <> 'post.published' and exists (select 1 from mesa.zernio_eventos p where p.evento = 'post.published' and p.id <> v_id
+       and ((p.post is not null and p.post = e ->> 'post') or (p.mesa is not null and p.mesa = v_mesa)) and p.hora > v_hora) then
+    v_avisar := false;
   end if;
   update mesa.zernio_eventos z
      set mesa = v_mesa, avisado = case when v_avisar then null else now() end, omitido = not v_avisar

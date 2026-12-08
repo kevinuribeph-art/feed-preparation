@@ -440,6 +440,7 @@ async function main() {
     }
   }
   ANTES = await nombres();
+  const CK0 = await sql(`select oid::text as o, pg_get_constraintdef(oid) as d from pg_constraint where conrelid = to_regclass('mesa.zernio_eventos') and conname = 'zernio_eventos_evento_check'`);   // para ver que aplicarlo otra vez no lo toca (segunda ronda, 7)
   let w = web(['mesa']);
   ok(w.ok && /"ahora": ([7-9]|[1-9]\d)\b/.test(w.out), 'tools/web.mjs mesa pruebas aplica mesa.sql con el esquema 7 o posterior (8: la guardia, D-481; 9: el editor del otro aparato, D-567)', w.out);
   if (!w.ok) throw new Fallo('sin mesa.sql no hay nada que probar');
@@ -791,6 +792,16 @@ async function main() {
   await sql(`update mesa.avisos_cursor set tic_hasta = null where id`);
   ok(!zer.includes(`evt-${RUN}-pu8`) && zer.includes(`evt-${RUN}-pu10`), 'la pasada: sin el fallo que después se publicó; con el que no', JSON.stringify(zer));
   await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id in ('evt-${RUN}-pu8', 'evt-${RUN}-pu10')`);
+  // un fallo de un post rehecho con «programa» (otro post, la misma publicación de la Mesa) que después se publicó, y uno que Zernio
+  // reenvió tarde (llega después de la publicada, con su hora de antes): tampoco cuentan, como en la Mesa (segunda ronda, 2)
+  r = await zernio(evento('pu15')); r = await zernio(pubEv('pu16'));
+  r = await zernio(pubEv('pu17')); r = await zernio(evento('pu18', { timestamp: new Date(Date.now() - 10 * 60e3).toISOString() }, { _id: 'ppu17' + RUN }));
+  const zdia2 = ((await sql(`select public.mesa_avisos_tic('${M(720)}') -> 'zernio_dia' as z`))[0].z || []).map(x => x.id);
+  await sql(`update mesa.avisos_cursor set tic_hasta = null where id`);
+  ok(!zdia2.includes(`evt-${RUN}-pu15`) && !zdia2.includes(`evt-${RUN}-pu18`) && zdia2.includes(`evt-${RUN}-pu10`), 'el resumen del día: sin el fallo de un post rehecho que se publicó ni el reenviado tarde; con el que no', JSON.stringify(zdia2));
+  fila = await estado('pu18');
+  ok(fila && fila.omitido, 'y el reenviado tarde no avisa al llegar (con «Si no se publica» encendido)', JSON.stringify(fila));
+  await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id in ('evt-${RUN}-pu15', 'evt-${RUN}-pu16', 'evt-${RUN}-pu17', 'evt-${RUN}-pu18')`);
   // lo que no se avisa de una publicada (revisión de seguridad): sin su hora (B1), de hace horas aunque el envío sea de ahora (B1), sin su cliente (B3)
   await poner(lista({ auto: { fallo: true, ppub: true } }));
   r = await zernio(pubEv('pu11', { timestamp: undefined })); fila = await estado('pu11');
@@ -802,8 +813,10 @@ async function main() {
   const g = (await sql(`select public.mesa_zernio_guardar('${JSON.stringify({ id: `evt-${RUN}-pu14`, evento: 'post.published', post: 'ppu14' + RUN, metadata: { mesaSlot: SL('s1'), mesaClient: AUR.id }, programada: PUBS[0].t, hora: new Date().toISOString() }).replace(/'/g, "''")}'::jsonb) as r`))[0].r;
   ok(g && g.avisar === true && Array.isArray(g.aparatos) && g.aparatos.length === 0, 'una publicada que se avisará: sin las claves de los aparatos en su respuesta (B5)', JSON.stringify({ avisar: g && g.avisar, aparatos: g && g.aparatos && g.aparatos.length }));
   await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id = 'evt-${RUN}-pu14'`);
-  const ck = await sql(`select pg_get_constraintdef(oid) as d from pg_constraint where conrelid = 'mesa.zernio_eventos'::regclass and conname = 'zernio_eventos_evento_check'`);
-  ok(ck.length === 1 && /post\.published/.test(ck[0].d), 'el CHECK de los eventos, uno y con los tres (aplicado otra vez, no se toca: B4)', JSON.stringify(ck));
+  const ck = await sql(`select oid::text as o, pg_get_constraintdef(oid) as d from pg_constraint where conrelid = 'mesa.zernio_eventos'::regclass and conname = 'zernio_eventos_evento_check'`);
+  ok(ck.length === 1 && /post\.published/.test(ck[0].d), 'el CHECK de los eventos, uno y con los tres', JSON.stringify(ck));
+  if (CK0.length && /post\.published/.test(CK0[0].d)) ok(ck[0].o === CK0[0].o, 'aplicado otra vez, el CHECK que ya admitía los tres no se toca (el mismo, B4)', JSON.stringify([CK0, ck]));
+  else console.log('  (el CHECK no admitía aún los tres antes de aplicar mesa.sql: la comprobación de «no se toca» va en la pasada siguiente)');
 
   console.log('avisos-zernio contra el Zernio simulado');
   w = web(['zernio'], { ZERNIO_PRUEBAS_CLAVE: CZ });

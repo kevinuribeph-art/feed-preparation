@@ -5147,7 +5147,10 @@ ${TK_FUENTES}
     let a, b; try { a = JSON.parse(f); b = JSON.parse(ya); a = [a[0], JSON.parse(a[1])]; b = [b[0], JSON.parse(b[1])]; } catch (e) { return false; }
     const l = b[0]; if (!Array.isArray(a[0]) || JSON.stringify(a[0]) !== JSON.stringify(l) || !Array.isArray(a[1]) || a[1].length !== b[1].length) return false;
     const aMano = fid => isReel(s.type) || s.type === 'Historia' || (isCarousel(s.type) ? !!(s.fmt || (B && B.crops && s.photos[0] && B.crops[s.photos[0]] && B.crops[s.photos[0]].fmt)) : !!(B && B.crops && B.crops[fid] && B.crops[fid].fmt));
-    return b[1].every((x, i) => { const y = a[1][i]; return Array.isArray(y) && x[1] === y[1] && x[2] === y[2] && x[3] === y[3] && (!aMano(l[i]) || x[0] === y[0]); });
+    // the format: always if chosen by hand now; if not, only when both could be the default one (h or v45, from the photo's size, which
+    // is known only with its thumbnail read): one chosen by hand when programmed and lost after (its crop dropped) is a change (segunda ronda, 4)
+    const DEF = v => v === 'h' || v === 'v45';
+    return b[1].every((x, i) => { const y = a[1][i]; return Array.isArray(y) && x[1] === y[1] && x[2] === y[2] && x[3] === y[3] && (x[0] === y[0] || (!aMano(l[i]) && DEF(x[0]) && DEF(y[0]))); });
   }
   // since 4.58 (D-372) it keeps also its location, tags and collaborators; one signed before, without them, didn't change them
   const progPer = l => (Array.isArray(l) ? l : []).join(',');
@@ -6691,8 +6694,8 @@ ${TK_FUENTES}
     const d = root && root.querySelector('.detail'), s = slot(id); if (!d || d.hidden || d.dataset.slot !== id || !s || isPrev(s)) return;
     const p = d.querySelector('.phead p'); if (!p) return;
     const pn = d.querySelector('.phead .pnot'), ph = pnotHTML(s); if (pn && pn.outerHTML !== ph) pn.outerHTML = ph;   // its web's line follows (D-355)
-    const pe = p.querySelector('.pest'), eh = estadoHTML(s); if (pe && pe.outerHTML !== eh && !pe.querySelector('.esmot:focus')) pe.outerHTML = eh;
-    if (M.avisosUI && M.avisosUI.alDia) M.avisosUI.alDia();   // its «Aviso» row too: a caption or a photo changed after programming it is «falta programar» again (revisión funcional, M3)   // its state follows too (not under a reason being typed)
+    const pe = p.querySelector('.pest'), eh = estadoHTML(s); if (pe && pe.outerHTML !== eh && !pe.querySelector('.esmot:focus')) pe.outerHTML = eh;   // its state follows too (not under a reason being typed)
+    if (M.avisosUI && M.avisosUI.alDia) M.avisosUI.alDia();   // its «Aviso» row too: a caption or a photo changed after programming it is «falta programar» again (revisión funcional, M3)
   }
   let refreshLater = false;   // a refresh asked for while a photo is being dragged in the post view: done when it is let go
   // A field of the window being typed in is never rebuilt (D-112): a change from outside (Claude, a collab, the calendar) updates
@@ -9411,13 +9414,14 @@ ${TK_FUENTES}
     return avHisProg(hsDe(S).find(x => x && x.id === m[3]));
   }
   // a reel, by its ref in the board open here: Kevin publishes it by hand (D-087), so Zernio never says «published» of it
-  const avReelRef = ref => { const m = /^pub\|([^|]+)\|(.+)$/.exec(String(ref || '')); if (!m || !S || m[1] !== S.key) return false; const s = (S.slots || []).find(x => x && x.id === m[2]); return !!s && isReel(s.type); };
+  const avReelRef = ref => { const m = /^pub\|([^|]+)\|(.+)$/.exec(String(ref || '')); if (!m || !S || m[1] !== S.key) return null; const s = (S.slots || []).find(x => x && x.id === m[2]); return s && isReel(s.type) ? s : null; };
   // what «como su tipo» gives a thing (D-647): its kind's «cuándo»; a post or a story, never «N antes»: «Falta programar» while it isn't
   // scheduled, «Al publicarse» once it is. o.auto and o.tipo: what the iPhone shows (what is saved with what it is saving on top). A reel
   // (o.ref): «Falta programar» until Kevin marks it and «A su hora» («Reel para publicar»), never «Al publicarse» (revisión estética, M1)
   function avComo(tipo, prog, o = {}) {
-    if (tipo === 'pub' && o.ref && avReelRef(o.ref)) {
-      const au = o.auto || avAjustes().auto, f = !prog && au.pfalta === true, r = au.reel === true;
+    const rs = tipo === 'pub' && o.ref ? avReelRef(o.ref) : null;
+    if (rs) {   // «a su hora» only with its hour: avLista sends «Reel para publicar» only then (segunda ronda, 5)
+      const au = o.auto || avAjustes().auto, f = !prog && au.pfalta === true, r = au.reel === true && !dOnly(rs.date);
       const p = [f && 'falta programar', r && 'a su hora'].filter(Boolean), l = [f && 'Falta programar: 2 días y 2 h antes', r && 'A su hora'].filter(Boolean);
       return { on: !!p.length, texto: p.length ? p.join(' · ') : 'apagado', corto: f ? 'Falta programar' : r ? 'A su hora' : '', largo: l.length ? l.join(' · ') : 'apagado' };
     }
@@ -9443,7 +9447,7 @@ ${TK_FUENTES}
     const yaPub = new Map();   // a collab is in both clients' boards: one aviso (revisión funcional, M6), the copy with its own if one has (segunda ronda, M3)
     // «Falta programar» (D-645): 2 days and 2 h before its hour (without one, from 09:00), while it isn't scheduled (a collab: none of its
     // copies is); what already passed doesn't come (made 30 h before, only the one of 2 h) and «Ninguno» in its own row takes it away
-    // too. Within three weeks: the list goes up at each opening and each change, and so never near its 2000 (revisión del plan, 20)
+    // too. Within 40 days: the list goes up at each opening and each change, and so never near its 2000 (revisión del plan, 20)
     const PROG = new Map(), F2 = [{ n: 2, u: 'd' }, { n: 2, u: 'h' }], maxF = t0 + 40 * 864e5;   // 40 days, as `pubs`: the Mesa may not be opened for days (revisión funcional, B1)
     const faltan = (ref, fecha, k0, tipo, titulo, cuerpo, abrir) => {
       const p = avPropio(ref), ts = []; if (p && !p.length) return ts;
@@ -9463,8 +9467,9 @@ ${TK_FUENTES}
         if (e === 'cancelado') continue;
         if (d >= diaMas(hoy, -2) && d <= diaMas(hoy, 40) && pubs.length < 1000) pubs.push({ tablero: B.key, id: s.id, pid: (await avSha(B.client + '|' + s.id)).slice(0, 16), t: new Date(dOnly(s.date) ? Date.parse(madridISO(d, AV_SIN_HORA)) : ts(s.date)).toISOString(), cliente: avCorte(cli, 80), nombre: avCorte(nom, 120), tipo: s.type || '', estado: e, firma: await avFirma(s) });   // the server's sizes (A2)
         const uno = s.id + '|' + s.date;
-        if (e === 'publicado') PROG.set(uno, true);   // a collab published in one board: its copy has nothing left to program (revisión funcional, B3)
-        if (e === 'publicado' || !ve([B.client], 'pub')) continue;   // what the server crosses with Zernio (pubs) keeps them all (D-639)
+        // a collab published in one board, or programmed in the board of a client that isn't active: its copy has nothing left to
+        // program (revisión funcional, B3; segunda ronda, 3)
+        if (e === 'publicado' || !ve([B.client], 'pub')) { PROG.set(uno, PROG.get(uno) || e === 'publicado' || avProgUno(s, B)); continue; }   // what the server crosses with Zernio (pubs) keeps them all (D-639)
         const ya = yaPub.get(uno), ref = `pub|${B.key}|${s.id}`;
         PROG.set(uno, PROG.get(uno) || avProgUno(s, B));
         if (!ya || (avPropio(ref) && !avPropio(ya.ref))) yaPub.set(uno, { ref, B, s, nom, cli, uno });

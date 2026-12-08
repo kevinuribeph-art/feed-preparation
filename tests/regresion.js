@@ -43250,7 +43250,8 @@
         [`falta|r1|2026-11-10T11:00:00.000Z`, 'Falta programar · Foto 1.1', `Sale el jueves a las 12:00 · ${NOMBRE}`, `pub/${CLIENTE}-${MES}/r1`],
         [`falta|r1|2026-11-12T09:00:00.000Z`, 'Falta programar · Foto 1.1', `Sale hoy a las 12:00 · ${NOMBRE}`, `pub/${CLIENTE}-${MES}/r1`]], 'sus dos avisos');
       igual((await fa('r2')).length, 2, 'un reel sin marcar no recibe los suyos');
-      igual((await fa('r4')).length, 0, 'más allá de tres semanas');
+      igual((await fa('r4')).length, 2, 'a 25 días, dentro de los 40 (segunda ronda, 1)');
+      relojEn('2026-10-15T09:00:00+01:00'); igual((await fa('r4')).length, 0, 'más allá de 40 días'); relojEn('2026-11-05T09:00:00+01:00');
       const s1 = M._in.S.slots.find(x => x.id === 'r1');
       s1.caption = { orig: ['A', 'B', 'C'], text: ['A', 'B', 'C'], pick: 0 };
       M.setEstado('r1', 'programado'); M.setEstado('r2', 'programado');
@@ -43483,10 +43484,54 @@
       // la collab: la misma publicación en el tablero del otro cliente, publicada allí
       await hfCli2(); const key = M.status().key, s2 = slot('r2');
       await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'r2', name: s2.name, type: s2.type, date: s2.date }], force: true });
+      relojEn('2026-10-30T09:00:00+01:00');   // r2 sale el 4 nov: sus dos «Falta programar», por delante
+      ok((await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r2')), 'control: sin publicar en ninguno, la collab tiene su «Falta programar» (segunda ronda, 8)');
       ok(!M.setEstado('r2', 'publicado')[0].error, 'no se publicó en el otro'); await M.flush();
       await M.open(key);
       ok(!(await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r2')), 'la copia de una collab publicada, con «Falta programar»');
-    } finally { if (guardado) M.files[fid] = guardado; await hfQuitar2(); await M._test.avBorrarTodo(); }
+    } finally { relojVuelve(); if (guardado) M.files[fid] = guardado; await hfQuitar2(); await M._test.avBorrarTodo(); }
+  });
+  prueba('HG12', 'Tras la segunda ronda: un reel sin hora no dice «a su hora», como la lista, que solo manda «Reel para publicar» con su hora (D-647)', async () => {
+    await tablero([pub(1, 'Reel')]); await M._test.avBorrarTodo();
+    relojEn('2026-10-30T09:00:00+01:00');   // r1 sale el 3 nov
+    try {
+      for (const k of ['pfalta', 'ppub', 'reel']) ok((await M.avisos.ajuste(k, true)).ok, 'no se encendió ' + k);
+      igual(M.avisos.como('pub', false, { ref: hgRef('r1') }).texto, 'falta programar · a su hora', 'control: un reel con hora');
+      M._test.setSlot('r1', { date: '2026-11-03' });
+      igual(M.avisos.como('pub', false, { ref: hgRef('r1') }).texto, 'falta programar', 'un reel sin hora, con «a su hora»');
+      ok(!(await M.avisos.lista()).avisos.some(a => a.tipo === 'reel'), 'y la lista no lleva su «Reel para publicar»');
+    } finally { relojVuelve(); await M._test.avBorrarTodo(); }
+  });
+  prueba('HG13', 'Tras la segunda ronda: un formato elegido a mano (1:1) al programarla que después se pierde cuenta como cambio, aunque el de ahora sea el de por defecto; de vuelta, no (D-645)', async () => {
+    await tablero([pub(1), pub(2)]); await M._test.avBorrarTodo();
+    try {
+      for (const k of ['pfalta', 'ppub']) ok((await M.avisos.ajuste(k, true)).ok, 'no se encendió ' + k);
+      const [fid] = await poner('r2', [await foto('hg13-v.jpg', 1000, 1600, '#3c4a7a')]);
+      M.loadCaptions([{ slotId: 'r2', options: [{ tone: 'Cercano', text: 'uno' }, { tone: 'Profesional', text: 'dos' }, { tone: 'Poético', text: 'tres' }] }]);
+      M._test.setSlot('r2', { caption: { ...slot('r2').caption, pick: 0 }, fmt: 'q11' }); await M.flush();
+      await hasta(() => M.files[fid], 3000, 'su foto, leída');
+      ok(!M.setEstado('r2', 'programado')[0].error, 'no se programó'); await M.flush();
+      ok(/q11/.test(M._in.S.slots.find(x => x.id === 'r2').estado.firma.foto), 'programada con su 1:1: ' + M._in.S.slots.find(x => x.id === 'r2').estado.firma.foto);
+      ok(M.avisos.programada(hgRef('r2')), 'control: recién programada, no cuenta');
+      M._in.S.slots.find(x => x.id === 'r2').fmt = null;   // su 1:1, perdido: el formato vuelve al de por defecto (4:5, la foto es vertical)
+      ok(!M.avisos.programada(hgRef('r2')), 'sin su 1:1 elegido a mano, sigue contando como programada');
+      M._in.S.slots.find(x => x.id === 'r2').fmt = 'q11'; ok(M.avisos.programada(hgRef('r2')), 'con su 1:1 de vuelta, no cuenta');
+    } finally { await M._test.avBorrarTodo(); }
+  });
+  prueba('HG14', 'Tras la segunda ronda: la copia de una collab programada en el tablero de un cliente en pausa deja a la otra sin «Falta programar» (D-645)', async () => {
+    await tablero([pub(1), pub(2)]); await M._test.avBorrarTodo();
+    relojEn('2026-10-30T09:00:00+01:00');   // r2 sale el 4 nov: sus «Falta programar», por delante
+    try {
+      ok((await M.avisos.ajuste('pfalta', true)).ok, 'no se encendió');
+      await hfCli2(); const key = M.status().key, s2 = slot('r2');
+      ok((await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r2')), 'control: sin programar en ninguno, su «Falta programar»');
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'r2', name: s2.name, type: s2.type, date: s2.date }], force: true });
+      ok(!M.setEstado('r2', 'programado')[0].error, 'no se programó en el otro'); await M.flush();
+      ok(!(await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r2')), 'control: programada en el otro (activo), sin «Falta programar»');
+      const e = await M.estadoCliente(CLIENTE2, 'pausa'); ok(e && e.ok, 'no pasó a «En pausa»: ' + JSON.stringify(e));
+      await M.open(key);
+      ok(!(await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r2')), 'programada en el tablero de un cliente en pausa: la otra copia, con «Falta programar»');
+    } finally { relojVuelve(); await hfQuitar2(); await M._test.avBorrarTodo(); }
   });
   // ---- /mesa-80 · lote 7b ----
 

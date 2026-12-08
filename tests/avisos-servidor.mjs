@@ -216,6 +216,9 @@ async function pruebaFuncionSinRed() {
   const f = await A.normalizar(ev, new TextEncoder().encode(JSON.stringify(ev)));
   ok(f && f.evento === 'post.published' && f.error === null && f.categoria === null && f.post === 'p1', 'normalizar: post.published, sin error ni categoría', JSON.stringify(f));
   ok((await A.normalizar({ event: 'webhook.test', test: true }, new Uint8Array())) === null, 'normalizar: el de prueba de Zernio, ignorado');
+  ok((await A.normalizar({ event: 'post.published', test: true, id: 'evt-t', post: { _id: 'p1', metadata: { mesaSlot: 's1', mesaClient: 'aurora' } } }, new Uint8Array())) === null, 'normalizar: una prueba de Zernio con un evento de verdad, ignorada (revisión de seguridad, B2)');
+  const f2 = await A.normalizar({ event: 'post.published', id: 'evt-h', timestamp: '2031-01-15T12:00:00.000Z', post: { _id: 'p1', publishedAt: '2031-01-15T10:00:00.000Z' } }, new Uint8Array());
+  ok(f2 && f2.hora === '2031-01-15T10:00:00.000Z', 'normalizar: la hora de una publicada, cuando salió (publishedAt), no la del envío (B1)', JSON.stringify(f2));
   const base = { ahora: '2031-01-15T10:01:00Z', enviados: [], aparatos: [], avisos: [], local: { dia: '2031-01-15', h: 10, m: 1 } };
   const publ = { id: 'z1', evento: 'post.published', es_historia: false, tablero: 'aurora-2031-01', slot: 's1', nombre: 'Carta de invierno', cliente: 'Aurora Estudio' };
   const his = { id: 'z2', evento: 'post.published', es_historia: true, cliente: 'Aurora Estudio', nombre: 'Historia' };
@@ -776,6 +779,31 @@ async function main() {
   ok(al(await llegados(), 'ok').some(x => x.titulo === 'No se publicó: Aurora Estudio · Carta de invierno'), 'un fallo después de publicada: avisa', titulos(await llegados()));
   r = await K('mesa_zernio_eventos', { dispositivo: DK, app: APP, desde: 0, limite: 500 });
   ok(bien(r) && r.json.eventos.some(x => x.id === `evt-${RUN}-pu1` && x.evento === 'post.published'), 'la Mesa lee también lo publicado');
+  // un fallo que Zernio publicó después (un reintento): no cuenta en el resumen de las 21:00 como «no se publicó»; uno solo, sí (revisión funcional, M2)
+  r = await zernio(evento('pu8')); r = await zernio(pubEv('pu9', {}, { _id: 'ppu8' + RUN })); r = await zernio(evento('pu10'));
+  const zdia = (await sql(`select public.mesa_avisos_tic('${M(720)}') -> 'zernio_dia' as z`))[0].z || [];
+  await sql(`update mesa.avisos_cursor set tic_hasta = null where id`);   // la pasada que se abrió para leer, suelta
+  const zid = zdia.map(x => x.id);
+  ok(!zid.includes(`evt-${RUN}-pu8`) && zid.includes(`evt-${RUN}-pu10`), 'el resumen del día: sin el fallo que después se publicó; con el que no', JSON.stringify(zid));
+  // la pasada tampoco avisa de un fallo que después se publicó (revisión de seguridad, F1)
+  await sql(`update mesa.zernio_eventos set avisado = null, omitido = false, recibido = now() - interval '1 minute' where id in ('evt-${RUN}-pu8', 'evt-${RUN}-pu10')`);
+  const zer = ((await sql(`select public.mesa_avisos_tic('${M(720)}') -> 'zernio' as z`))[0].z || []).map(x => x.id);
+  await sql(`update mesa.avisos_cursor set tic_hasta = null where id`);
+  ok(!zer.includes(`evt-${RUN}-pu8`) && zer.includes(`evt-${RUN}-pu10`), 'la pasada: sin el fallo que después se publicó; con el que no', JSON.stringify(zer));
+  await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id in ('evt-${RUN}-pu8', 'evt-${RUN}-pu10')`);
+  // lo que no se avisa de una publicada (revisión de seguridad): sin su hora (B1), de hace horas aunque el envío sea de ahora (B1), sin su cliente (B3)
+  await poner(lista({ auto: { fallo: true, ppub: true } }));
+  r = await zernio(pubEv('pu11', { timestamp: undefined })); fila = await estado('pu11');
+  ok(fila && fila.mesa && fila.omitido, 'una publicada sin hora: guardada, sin avisar', JSON.stringify(fila));
+  r = await zernio(pubEv('pu12', {}, { publishedAt: new Date(Date.now() - 2 * 3600e3).toISOString() })); fila = await estado('pu12');
+  ok(fila && fila.omitido, 'una publicada hace dos horas que llega ahora: sin avisar', JSON.stringify(fila));
+  r = await zernio(pubEv('pu13', {}, { metadata: { mesaSlot: SL('s1') }, content: 'Otro caption' })); fila = await estado('pu13');
+  ok(fila && fila.mesa === null && fila.omitido, 'una publicada con su publicación y sin su cliente (y otro caption): sin casar y sin avisar', JSON.stringify(fila));
+  const g = (await sql(`select public.mesa_zernio_guardar('${JSON.stringify({ id: `evt-${RUN}-pu14`, evento: 'post.published', post: 'ppu14' + RUN, metadata: { mesaSlot: SL('s1'), mesaClient: AUR.id }, programada: PUBS[0].t, hora: new Date().toISOString() }).replace(/'/g, "''")}'::jsonb) as r`))[0].r;
+  ok(g && g.avisar === true && Array.isArray(g.aparatos) && g.aparatos.length === 0, 'una publicada que se avisará: sin las claves de los aparatos en su respuesta (B5)', JSON.stringify({ avisar: g && g.avisar, aparatos: g && g.aparatos && g.aparatos.length }));
+  await sql(`update mesa.zernio_eventos set avisado = now(), omitido = true where id = 'evt-${RUN}-pu14'`);
+  const ck = await sql(`select pg_get_constraintdef(oid) as d from pg_constraint where conrelid = 'mesa.zernio_eventos'::regclass and conname = 'zernio_eventos_evento_check'`);
+  ok(ck.length === 1 && /post\.published/.test(ck[0].d), 'el CHECK de los eventos, uno y con los tres (aplicado otra vez, no se toca: B4)', JSON.stringify(ck));
 
   console.log('avisos-zernio contra el Zernio simulado');
   w = web(['zernio'], { ZERNIO_PRUEBAS_CLAVE: CZ });

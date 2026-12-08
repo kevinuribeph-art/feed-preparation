@@ -19,7 +19,7 @@
   const momento = t => { const p = Object.fromEntries(MADF.formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${p.weekday.replace('.', '')} ${p.day} ${p.month.replace('.', '')} · ${p.hour}:${p.minute}`.replace(/^./, c => c.toUpperCase()); };
   // a post and a story (D-645, D-647): what would reach this one by its kind, «falta programar» while it isn't scheduled, «al publicarse»
   // once it is, from the core (M.avisos.como, programada); never «N antes»
-  const ph = (tipo, ref) => ((tipo === 'pub' || tipo === 'his') && A().como ? A().como(tipo, !!(ref && A().programada(ref))) : null);
+  const ph = (tipo, ref) => ((tipo === 'pub' || tipo === 'his') && A().como ? A().como(tipo, !!(ref && A().programada(ref)), { ref }) : null);   // a reel, by its ref (revisión estética, M1)
   // what the row says: its own, or its kind's (on or off)
   function valorP(p, tipo, ref) {
     if (p) return A().texto(p);
@@ -89,7 +89,7 @@
   function dibujar() {
     const g = G; if (!g) return;
     const t = A().ajustes().tipos[g.tipo], c = ph(g.tipo, g.ref), pz = g.pz;
-    const tipoTxt = c ? (c.on ? c.largo.charAt(0).toLowerCase() + c.largo.slice(1) : 'apagado') : t && t.on ? A().texto(t.cuando) : 'apagado';   // «falta programar: 2 días y 2 h antes» (D-647)
+    const tipoTxt = c ? (c.on ? c.largo : 'apagado') : t && t.on ? A().texto(t.cuando) : 'apagado';   // «Falta programar: 2 días y 2 h antes», in its own line as the others' «El día antes…» (D-647; revisión estética, B5)
     const marca = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     const cuandoDe = c => { if (!g.fecha) return ''; const m = A().momentos(g.fecha, [c])[0]; return Number.isFinite(m) ? `<span class="av-cu">${esc(momento(m))}</span>` : ''; };
     const op = (k, txt) => { const on = g.l.includes(k); return `<button type="button" class="av-op" role="checkbox" aria-checked="${on}" data-av-op="${k}"><span class="av-ck">${marca}</span><span class="av-ot">${esc(txt)}${on ? cuandoDe(k) : ''}</span></button>`; };
@@ -198,7 +198,7 @@
 #mesa .av-pop .av-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}#mesa .av-pop .av-sol{color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){#mesa .av-pop{transition:none}}`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  M.avisosUI = { version: VERSION, fila, valor, campana, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G };
+  M.avisosUI = { version: VERSION, fila, valor, campana, alDia, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G };   // alDia: the core asks for it when a post changes under its row (revisión funcional, M3)
   alDia();
   (window.MESA_CARGA = window.MESA_CARGA || {}).avisos = 'ok';   // D-115 (B2)
 })();

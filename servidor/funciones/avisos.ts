@@ -270,6 +270,7 @@ export async function normalizar(js: any, crudo: Uint8Array): Promise<Fila | nul
   if (!objeto(js)) return null;
   const evento = str(js.event) || str(js.type);
   if (evento !== 'post.failed' && evento !== 'post.partial' && evento !== 'post.published') return null;
+  if (js.test === true) return null;   // a test send of Zernio, never as if it were real (revisión de seguridad, B2)
   const data = objeto(js.data) ? js.data : {};
   const post = objeto(js.post) ? js.post : objeto(data.post) ? data.post : (data._id || data.id ? data : {});
   let id = str(js.id) || str(js.eventId) || str(data.eventId);
@@ -292,7 +293,7 @@ export async function normalizar(js: any, crudo: Uint8Array): Promise<Fila | nul
     programada: ISO.test(str(post.scheduledFor)) ? str(post.scheduledFor) : null,
     error: error ? corta(error, 500) : null,
     categoria: /^[a-z_]{1,60}$/.test(categoria) ? categoria : null,
-    hora: [str(js.timestamp), str(js.createdAt), str(js.occurredAt)].find((t) => ISO.test(t)) ?? null,
+    hora: [pub ? str(post.publishedAt) : '', str(js.timestamp), str(js.createdAt), str(js.occurredAt)].find((t) => ISO.test(t)) ?? null,   // a published one, when it went out (revisión de seguridad, B1)
     firma: contenido ? await firmaDe(contenido) : null,
   };
 }

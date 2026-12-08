@@ -43368,7 +43368,7 @@
       M._in.openDetail('r1', 0); await hasta(() => q('.detail .av-fila[data-av-ref]'), 3000, 'su fila en la ventana');
       igual(v(), 'Como las publicaciones · falta programar', 'sin programar');
       q('.detail .av-fila[data-av-ref]').click(); await hasta(() => q('.av-pop'), 2000, 'su globo');
-      igual(mvTxt(q('.av-pop [data-av-modo="tipo"] .av-cu')), 'falta programar: 2 días y 2 h antes', 'en su globo');
+      igual(mvTxt(q('.av-pop [data-av-modo="tipo"] .av-cu')), 'Falta programar: 2 días y 2 h antes', 'en su globo');   // al día a propósito: en mayúscula, como los demás (revisión estética, B5)
       M.avisosUI.cerrar(); await espera(60);
       ok(!M.setEstado('r1', 'programado')[0].error, 'no se programó'); await M.flush();
       M._in.openDetail('r1', 0); await hasta(() => v() === 'Como las publicaciones · apagado', 3000, 'programada, sin «Al publicarse»: ' + v());
@@ -43403,6 +43403,90 @@
       await M.avisos.leer();
       igual([M.avisos.ajustes().auto.pfalta, M.avisos.ajustes().auto.hfallo], [false, false], 'lo que dejó una 5.07');
     } finally { await M._test.avBorrarTodo(); }
+  });
+  prueba('HG9', 'Un reel en la fila «Aviso» (revisión estética, M1): sin marcar, «falta programar» y, con «Reels a su hora», «a su hora»; marcado, solo «a su hora» o «apagado», nunca «al publicarse» (se publica a mano, Zernio no lo confirma); el globo del Mac dice lo de su tipo en mayúscula, como los demás (B5)', async () => {
+    await tablero([pub(1, 'Reel'), pub(2)]); await M._test.avBorrarTodo();
+    const q = sel => W.document.querySelector(sel), v = () => mvTxt(q('.detail .av-fila[data-av-ref] .av-v')), ref = hgRef('r1');
+    try {
+      for (const k of ['pfalta', 'ppub', 'reel']) ok((await M.avisos.ajuste(k, true)).ok, 'no se encendió ' + k);
+      igual(M.avisos.como('pub', false, { ref }).texto, 'falta programar · a su hora', 'sin marcar');
+      igual(M.avisos.como('pub', false, { ref: hgRef('r2') }).texto, 'falta programar', 'una foto, como antes');
+      igual(M.avisos.como('pub', true, { ref: hgRef('r2') }).texto, 'al publicarse', 'una foto programada, como antes');
+      M._in.openDetail('r1', 0); await hasta(() => q('.detail .av-fila[data-av-ref]'), 3000, 'su fila en la ventana');
+      igual(v(), 'Como las publicaciones · falta programar · a su hora', 'la fila del Mac, sin marcar');
+      q('.detail .av-fila[data-av-ref]').click(); await hasta(() => q('.av-pop'), 2000, 'su globo');
+      igual(mvTxt(q('.av-pop [data-av-modo="tipo"] .av-cu')), 'Falta programar: 2 días y 2 h antes · A su hora', 'en su globo, en mayúscula');
+      M.avisosUI.cerrar(); await espera(60);
+      ok(!M.setEstado('r1', 'programado')[0].error, 'no se marcó'); await M.flush();
+      ok(M.avisos.programada(ref), 'marcado, no cuenta como programado');
+      igual(M.avisos.como('pub', true, { ref }).texto, 'a su hora', 'marcado: nunca «al publicarse»');
+      M._in.openDetail('r1', 0); await hasta(() => v() === 'Como las publicaciones · a su hora', 3000, 'la fila del Mac, marcado: ' + v());
+      ok((await M.avisos.ajuste('reel', false)).ok, 'no se apagó «Reels a su hora»');
+      await hasta(() => v() === 'Como las publicaciones · apagado', 3000, 'sin «Reels a su hora», apagado: ' + v());
+      igual(M.avisos.como('pub', true, { ref }).on, false, 'apagado, sin encender');
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); await M._test.avBorrarTodo(); }
+  });
+  prueba('HG10', '«Avisos» del iPhone tras la revisión estética: un reel marcado dice «A su hora» y su hoja «Ahora: a su hora» (M1); el resumen de un tipo, tres «cuándo» y «+N», sin «·» al principio de línea (M2); el botón del «cuándo» se llama como se ve (M3); guardando el sí o no de un tipo, el aro (B4)', async () => {
+    const key = await tableroMovil(); await M._test.avBorrarTodo();
+    for (const k of ['pfalta', 'ppub', 'reel']) ok((await M.avisos.ajuste(k, true)).ok, 'no se encendió ' + k);
+    ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h', '3h', '1d', '1s'] })).ok, 'no se pusieron los cuatro');
+    try {
+      await enMovilPagina(async () => {
+        relojEn('2026-11-01T10:00:00+01:00'); await M.movil.releer();
+        await irMovil(`#pub/${key}/r4`, '#movil [data-a="avcosa"]'); await espera(150);
+        igual(mvTxt(W.document.querySelector('#movil [data-a="avcosa"] .v')), 'Falta programar Como las publicaciones', 'sin marcar, corto');
+        W.document.querySelector('#movil [data-a="avcosa"]').click(); let h = await hojaCara('[data-av-m]', 'su hoja');
+        igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las publicaciones Ahora: falta programar, 2 días y 2 h antes · a su hora', 'su hoja, sin marcar');
+      });
+      ok(!M.setEstado('r4', 'programado')[0].error, 'no se marcó'); await M.flush();
+      await enMovilPagina(async () => {
+        relojEn('2026-11-01T10:00:00+01:00'); await M.movil.releer();
+        await irMovil(`#pub/${key}/r4`, '#movil [data-a="avcosa"]'); await espera(150);
+        igual(mvTxt(W.document.querySelector('#movil [data-a="avcosa"] .v')), 'A su hora Como las publicaciones', 'marcado, nunca «Al publicarse»');
+        W.document.querySelector('#movil [data-a="avcosa"]').click(); const h = await hojaCara('[data-av-m]', 'su hoja');
+        igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las publicaciones Ahora: a su hora', 'su hoja, marcado');
+        W.history.back(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja cerrada');
+        await irMovil('#avisos', '#movil [data-ir="avisos/tar"]');
+        const res = W.document.querySelector('#movil [data-ir="avisos/tar"]').textContent;
+        ok(/ \+1/.test(res) && !/ ·/.test(res) && (res.match(/·/g) || []).length === 2, 'el resumen de Tareas: tres, «+1» y «·» pegado a lo de antes: ' + JSON.stringify(res));
+        await irMovil('#avisos/tar', '#movil .mv-av-tb[data-k="tar"]');
+        const tb = W.document.querySelector('#movil .mv-av-tb[data-k="tar"]');
+        ok(tb.getAttribute('aria-label').startsWith(mvTxt(tb.querySelector('.v')).split(' ')[0] + ' ') && tb.getAttribute('aria-label').startsWith('Antes de su hora: '), 'el botón del «cuándo» sin el nombre que se ve: ' + tb.getAttribute('aria-label'));
+        W.localStorage.setItem('mesa-movil-ops11', JSON.stringify([{ id: 'ophg10', at: Date.now(), estado: 'nueva', slot: 'tar', campo: 'avAjuste', valor: { on: false }, visto: { on: true }, nombre: 'Tareas' }]));
+        M.movil.pintar(); await espera(60);
+        ok(W.document.querySelector('#movil .mv-av-tb[data-k="tar"] .mv-gira'), 'guardando su sí o no, sin el aro en su «cuándo»');
+      });
+    } finally { await yeFin(); }
+  });
+  prueba('HG11', 'Tras la revisión funcional: una Programada con foto horizontal sigue programada aunque su foto no esté leída aquí (otro cliente, el iPhone): cuentan las fotos y el encuadre elegido, no lo que sale de su tamaño (A1); un encuadre cambiado, sí cuenta; la fila «Aviso» del Mac cambia sola al cambiar su caption (M3); la copia de una collab publicada en el otro tablero no recibe «Falta programar» (B3)', async () => {
+    await tablero([pub(1), pub(2)]); await M._test.avBorrarTodo();
+    const ref = hgRef('r1'), q = sel => W.document.querySelector(sel), v = () => mvTxt(q('.detail .av-fila[data-av-ref] .av-v'));
+    const [fid] = await poner('r1', [await foto('hg11-h.jpg', 1600, 1000, '#7a4a3c')]);
+    M.loadCaptions([{ slotId: 'r1', options: [{ tone: 'Cercano', text: 'uno' }, { tone: 'Profesional', text: 'dos' }, { tone: 'Poético', text: 'tres' }] }]);
+    M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 0 } });
+    let guardado = null;
+    try {
+      for (const k of ['pfalta', 'ppub']) ok((await M.avisos.ajuste(k, true)).ok, 'no se encendió ' + k);
+      await hasta(() => M.files[fid], 3000, 'su foto, leída'); ok(M.files[fid].w > M.files[fid].h, 'su foto, horizontal: ' + JSON.stringify([M.files[fid].w, M.files[fid].h]));
+      ok(!M.setEstado('r1', 'programado')[0].error, 'no se programó'); await M.flush();
+      ok(M.avisos.programada(ref), 'recién programada, no cuenta');
+      guardado = M.files[fid]; delete M.files[fid];   // como en el tablero de otro cliente o en el iPhone: su foto sin leer
+      ok(M.avisos.programada(ref), 'sin su foto leída aquí, deja de contar como programada');
+      ok(!(await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r1')), 'sin su foto leída aquí, «Falta programar» en la lista');
+      M.files[fid] = guardado; guardado = null;
+      const S0 = M._in.S; S0.crops = S0.crops || {}; S0.crops[fid] = { fmt: 'h', cx: 0.3, cy: 0.5, z: 1 };
+      ok(!M.avisos.programada(ref), 'con otro encuadre, sigue programada');
+      delete S0.crops[fid]; ok(M.avisos.programada(ref), 'con su encuadre de vuelta, no cuenta');
+      M._in.openDetail('r1', 0); await hasta(() => v() === 'Como las publicaciones · al publicarse', 3000, 'programada: ' + v());
+      q('.detail .cappick[data-k="1"]').click();
+      await hasta(() => v() === 'Como las publicaciones · falta programar', 3000, 'otro caption: la fila no se puso al día: ' + v());
+      // la collab: la misma publicación en el tablero del otro cliente, publicada allí
+      await hfCli2(); const key = M.status().key, s2 = slot('r2');
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'r2', name: s2.name, type: s2.type, date: s2.date }], force: true });
+      ok(!M.setEstado('r2', 'publicado')[0].error, 'no se publicó en el otro'); await M.flush();
+      await M.open(key);
+      ok(!(await M.avisos.lista()).avisos.some(a => a.k.startsWith('falta|r2')), 'la copia de una collab publicada, con «Falta programar»');
+    } finally { if (guardado) M.files[fid] = guardado; await hfQuitar2(); await M._test.avBorrarTodo(); }
   });
   // ---- /mesa-80 · lote 7b ----
 

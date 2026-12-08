@@ -4092,14 +4092,14 @@
   // «Avisos» por lo que son (D-646): una fila por cosa y su página; cada casilla, su clave (las de `auto` y el sí o no de cada tipo)
   // y, la de un tipo, su «cuándo» al lado. Lo que dice cada una, el dibujo que vio Kevin en el punto de control 7a
   const AV_PAG = {
-    pub: { t: 'Publicaciones', p: 'Fotos, carruseles y reels', s: [['Mientras falte programarla', [['pfalta', 'Falta programar', '2 días antes y 2 h antes']]], ['Cuando ya está programada', [['ppub', 'Al publicarse', 'Lo confirma Zernio'], ['fallo', 'Si no se publica o sale a medias', 'Lo dice Zernio']]], ['Reels, que publicas a mano', [['reel', 'A su hora', '«Reel para publicar»']]], ['Resumen', [['resumen', 'Lo publicado hoy', 'A las 21:00']]]], pie: 'Un reel cuenta como programado cuando lo marcas tú; hasta entonces recibe los mismos «Falta programar».' },
+    pub: { t: 'Publicaciones', p: 'Fotos, carruseles y reels', s: [['Mientras falte programarla', [['pfalta', 'Falta programar', '2 días antes y 2 h antes']]], ['Cuando ya está programada', [['ppub', 'Al publicarse', 'Lo confirma Zernio'], ['fallo', 'Si no se publica o sale a medias', 'Lo dice Zernio']]], ['Reels, que publicas a mano', [['reel', 'A su hora', '«Reel para publicar»']]], ['Resumen', [['resumen', 'Lo publicado hoy', 'A las 21:00']]]], pie: 'Un reel cuenta como programado cuando lo marcas tú; hasta entonces recibe los mismos «Falta\u00a0programar».' },
     his: { t: 'Historias', p: 'Las mismas reglas que las publicaciones', s: [['Mientras falte programarla', [['hfalta', 'Falta programar', '2 días antes y 2 h antes']]], ['Cuando ya está programada', [['hpub', 'Al publicarse', 'Lo confirma Zernio'], ['hfallo', 'Si no se publica o sale a medias', 'Lo dice Zernio']]]] },
     tar: { t: 'Tareas', p: 'La que no tiene hora cuenta a las 09:00.', s: [['', [['tar', 'Antes de su hora']]]] },
     ses: { t: 'Sesiones y reuniones', p: '', s: [['', [['ses', 'Antes de que empiece']]]] },
     ent: { t: 'Entregas', p: 'Su día cuenta a las 09:00.', s: [['', [['ent', 'Antes de su día']]]] },
     cmp: { t: 'Campañas', p: 'Cada fecha cuenta a las 09:00.', s: [['', [['cmp', 'Antes de cada fecha']]]] },
     fac: { t: 'Facturas', p: 'Su día cuenta a las 09:00.', s: [['', [['cob', 'Antes de que venza'], ['reneg', 'Acuerdo por renegociar', '30 y 7 días antes, a las 09:00']]]] },
-    cli: { t: 'Clientes', p: 'Lo que hacen en su web', s: [['', [['cliente', 'Cuando aprueban, piden cambios o comentan', '']]]] },
+    cli: { t: 'Clientes', p: 'Lo que hacen en su web', s: [['', [['cliente', 'Cuando aprueban, piden cambios o\u00a0comentan', '']]]] },
     mesa: { t: 'La Mesa', p: '', s: [['', [['laliga', 'Bloqueo de LaLiga', 'Lo mira el servidor cada 30 min'], ['caduca', 'Algo caduca', '14 y 3 días antes, y la copia del mes']]]] },
   };
   const AV_FILAS = ['pub', 'his', 'tar', 'ses', 'ent', 'cmp', 'fac', 'cli', 'mesa'];
@@ -4117,7 +4117,7 @@
   // una casilla de «Avisos», la de un tipo o la de `auto` (D-646)
   const avOnVer = k => { if (M.avisos.AJ_TIPOS.includes(k)) { const v = avTipoVer(k); return { on: v.on, pend: v.pendOn }; } return avAutoVer(k); };
   // lo que le llegaría a una publicación o a una historia «como su tipo» (D-645): del núcleo, con lo que se guarda encima
-  const avPH = (tipo, ref) => { const au = {}; for (const k of ['pfalta', 'ppub', 'hfalta', 'hpub']) au[k] = avOnVer(k).on; const prog = !!(ref && M.avisos.programada(ref)); return { ...M.avisos.como(tipo, prog, { auto: au }), prog }; };
+  const avPH = (tipo, ref) => { const au = {}; for (const k of ['pfalta', 'ppub', 'hfalta', 'hpub', 'reel']) au[k] = avOnVer(k).on; const prog = !!(ref && M.avisos.programada(ref)); return { ...M.avisos.como(tipo, prog, { auto: au, ref }), prog }; };   // a reel: «A su hora», never «Al publicarse» (revisión estética, M1)
   const avPropioVer = ref => { const o = enCurso(null, ref, 'avisoCosa'); return { v: o ? ((o.valor || {}).cuando ?? null) : M.avisos.propio(ref), pend: !!o }; };
   const avTxtTipo = (k, l) => { const t = M.avisos.texto(l); return k === 'tar' && t !== 'Ninguno' ? `${t} · sin hora, a las ${M.avisos.SIN_HORA || '09:00'}` : k === 'cob' && / antes$/.test(t) ? t + ' de que venza' : t; };
   // «Como las sesiones · apagado», «Como las sesiones · El día antes, a las 18:00 · 30 min antes», su propio aviso o «Ninguno»
@@ -4192,7 +4192,7 @@
   // ----- la hoja «Aviso» de una cosa (D-475): «Como <su tipo>» o «Su propio aviso»; «Listo», su operación (avisoCosa) -----
   function avRadios(modo, tipo, como, off, ref) {
     const t = avTipoVer(tipo), ph = AV_PH[tipo] ? avPH(tipo, ref) : null, rad = (m, txt, sub) => `<button type="button" class="campo mv-av-r" role="radio" aria-checked="${modo === m}" data-av-m="${m}"${off ? ' disabled' : ''}><span class="v dos">${esc(txt)}${sub ? `<span class="por">${esc(sub)}</span>` : ''}</span>${modo === m ? `<span class="mv-av-rd">${ic('check', 2.25)}</span>` : ''}</button>`;
-    return `<div class="grupo" role="radiogroup" aria-label="Aviso">${rad('tipo', como || AV_COMO[tipo], ph ? (ph.on ? 'Ahora: ' + ph.texto + (ph.prog ? '' : ', 2 días y 2 h antes') : 'Ahora, apagado') : t.on ? 'Ahora: ' + M.avisos.texto(t.cuando) : 'Ahora, apagado')}${rad('propio', 'Su propio aviso', '')}</div>`;
+    return `<div class="grupo" role="radiogroup" aria-label="Aviso">${rad('tipo', como || AV_COMO[tipo], ph ? (ph.on ? 'Ahora: ' + ph.texto.replace('falta programar', 'falta programar, 2 días y 2 h antes') : 'Ahora, apagado') : t.on ? 'Ahora: ' + M.avisos.texto(t.cuando) : 'Ahora, apagado')}${rad('propio', 'Su propio aviso', '')}</div>`;
   }
   // o.elegir { valor, alListo }: para algo que aún no existe (la campana de una barra, D-581): empieza en valor y «Listo» devuelve lo elegido
   // a alListo, sin escribir nada
@@ -4262,9 +4262,9 @@
   const avEncendidos = () => AV_CASILLAS.filter(k => avOnVer(k).on).length;   // lo que cuentan «Todo empieza apagado» y la fila «Avisos» de «Ajustes» (D-520, D-646)
   const algoEncendido = () => avEncendidos() > 0;
   // el resumen de cada fila (D-646): lo encendido, en minúscula tras la primera, como mucho tres y «+N»; nada, «Apagado»
-  const avRes = l => { const v = l.filter(Boolean); if (!v.length) return 'Apagado'; const t = v.slice(0, 3).join(' · ') + (v.length > 3 ? ` +${v.length - 3}` : ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const avRes = l => { const v = l.filter(Boolean); if (!v.length) return 'Apagado'; const t = v.slice(0, 3).join('\u00a0· ') + (v.length > 3 ? `\u00a0+${v.length - 3}` : ''); return t.charAt(0).toUpperCase() + t.slice(1); };   // «·» never starts a line (revisión estética, M2)
   function avResumen(k) {
-    const on = x => avOnVer(x).on, cu = x => { const v = avTipoVer(x); return v.on ? M.avisos.texto(v.cuando) : ''; };
+    const on = x => avOnVer(x).on, cu = x => { const v = avTipoVer(x); if (!v.on) return ''; const p = M.avisos.texto(v.cuando).split(' · '); return p.slice(0, 3).join('\u00a0· ') + (p.length > 3 ? `\u00a0+${p.length - 3}` : ''); };   // as the others: three and «+N» (revisión estética, M2)
     if (k === 'pub') return avRes([on('pfalta') && 'falta programar', on('ppub') && 'al publicarse', on('fallo') && 'si falla', on('reel') && 'reels a su hora', on('resumen') && 'resumen']);
     if (k === 'his') return avRes([on('hfalta') && 'falta programar', on('hpub') && 'al publicarse', on('hfallo') && 'si falla']);
     if (k === 'fac') { const c = cu('cob'); return avRes([c && (/ antes$/.test(c) ? c + ' de que venza' : c), on('reneg') && 'renegociar']); }
@@ -4277,7 +4277,7 @@
     const v = avOnVer(k), b = dis || (v.pend ? ' disabled' : ''), busy = v.pend ? ' aria-busy="true"' : '';
     if (!M.avisos.AJ_TIPOS.includes(k)) return `<button type="button" class="campo mv-av-f" role="checkbox" aria-checked="${v.on}" data-a="avaj" data-k="${k}"${b}${busy}><span class="casilla" aria-hidden="true">${ic('check', 2.5)}</span><span class="v dos">${esc(n)}${sub ? `<span class="por">${esc(sub)}</span>` : ''}</span>${v.pend ? GIRA : ''}</button>`;
     const t = avTipoVer(k), cu = M.avisos.texto(t.cuando);
-    return `<div class="campo mv-av-f mv-av-tp"><button type="button" class="casilla" role="checkbox" aria-checked="${v.on}" aria-label="${esc(n)}" data-a="avaj" data-k="${k}"${b}${busy}>${ic('check', 2.5)}</button><button type="button" class="mv-av-tb" data-a="avcuando" data-k="${k}" aria-label="${esc(`Cuándo avisa: ${cu}`)}"${dis || (t.pendCuando ? ' disabled' : '')}${t.pendCuando ? ' aria-busy="true"' : ''}><span class="v dos">${esc(n)}<span class="por">${esc(cu)}</span></span>${t.pendCuando ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;
+    return `<div class="campo mv-av-f mv-av-tp"><button type="button" class="casilla" role="checkbox" aria-checked="${v.on}" aria-label="${esc(n)}" data-a="avaj" data-k="${k}"${b}${busy}>${ic('check', 2.5)}</button><button type="button" class="mv-av-tb" data-a="avcuando" data-k="${k}" aria-label="${esc(`${n}: ${cu}`)}"${dis || (t.pendCuando || v.pend ? ' disabled' : '')}${t.pendCuando || v.pend ? ' aria-busy="true"' : ''}><span class="v dos">${esc(n)}<span class="por">${esc(cu)}</span></span>${t.pendCuando || v.pend ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;   // saving its yes or no, the ring too, as the boxes beside it (revisión estética, B4)
   }
   const avPagina = () => (AV_PAG[RUTA.a] ? RUTA.a : '');   // #avisos/<cosa>; otra cosa, la página de todas
   C.pantAvisos = () => {
@@ -4296,7 +4296,7 @@
     html += sec('', AV_FILAS.map(k => ajFila('av-' + k, AV_PAG[k].t, '', { act: `data-ir="avisos/${k}"`, nota: avResumen(k) })).join(''));
     const nunca = e && (!e.puede || !deInicio() || e.permiso === 'denied');   // aquí no podrá funcionar nunca: sin el botón (revisión estética, B4)
     html += sec('Este iPhone', apHTML(off) + (nunca ? '' : `<button type="button" class="campo mv-av-pr" data-a="avprobar"${off || AP.ocupado || !(e && e.suscrito && e.puede && deInicio()) ? ' disabled' : ''}>Probar aviso</button>`));   // abajo (Kevin, 7a: «5 A»)
-    return html + '<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila «Aviso».</p>' + pieOff + '</main>';
+    return html + '<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila\u00a0«Aviso».</p>' + pieOff + '</main>';
   };
   // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio; el engranaje de Hoy lleva aquí -----
   // Nada nuevo: «Apariencia» es su hoja de siempre (C.tema), «Avisos» su página, «Sincronización» el aviso de la nube (chipDe),

@@ -5138,10 +5138,21 @@ ${TK_FUENTES}
   // what a Programada keeps of itself (D-184): its photos with their crops and its caption (its date is estado.fecha, D-120);
   // marked Programado again, it keeps them again. For a client without Notion, what changed since is its mark of changes
   const progFoto = (s, B = S) => JSON.stringify([publishList(s), cropSig(s, B)]);
+  // Its photo as when it was programmed (D-645): the same photos and the same reframe. A format chosen by default and the ratio come
+  // from the photo's size, which is only here once its thumbnail was read (dims: 3×4 if not): another client's board, the iPhone, a
+  // board just opened. So only what Kevin chooses counts: the photos, their centre and zoom, and a format chosen by hand (the
+  // reel's and the story's, always 9:16) (revisión funcional, A1). A firma from any Mesa compares this way.
+  function progFotoIgual(f, s, B = S) {
+    const ya = progFoto(s, B); if (f === ya) return true;
+    let a, b; try { a = JSON.parse(f); b = JSON.parse(ya); a = [a[0], JSON.parse(a[1])]; b = [b[0], JSON.parse(b[1])]; } catch (e) { return false; }
+    const l = b[0]; if (!Array.isArray(a[0]) || JSON.stringify(a[0]) !== JSON.stringify(l) || !Array.isArray(a[1]) || a[1].length !== b[1].length) return false;
+    const aMano = fid => isReel(s.type) || s.type === 'Historia' || (isCarousel(s.type) ? !!(s.fmt || (B && B.crops && s.photos[0] && B.crops[s.photos[0]] && B.crops[s.photos[0]].fmt)) : !!(B && B.crops && B.crops[fid] && B.crops[fid].fmt));
+    return b[1].every((x, i) => { const y = a[1][i]; return Array.isArray(y) && x[1] === y[1] && x[2] === y[2] && x[3] === y[3] && (!aMano(l[i]) || x[0] === y[0]); });
+  }
   // since 4.58 (D-372) it keeps also its location, tags and collaborators; one signed before, without them, didn't change them
   const progPer = l => (Array.isArray(l) ? l : []).join(',');
   const progSig = s => ({ foto: progFoto(s), cap: capFinal(s), ubi: s.ubicacion || null, etq: progPer(s.etiquetas), col: progPer(s.colaboradores) });
-  const CAMBIOS_PROG = [['caption', (s, f) => (f.cap ?? null) !== capFinal(s)], ['foto o encuadre', (s, f, B) => f.foto !== progFoto(s, B)], ['fecha u hora', s => !programadaAlDia(s)],
+  const CAMBIOS_PROG = [['caption', (s, f) => (f.cap ?? null) !== capFinal(s)], ['foto o encuadre', (s, f, B) => !progFotoIgual(f.foto, s, B)], ['fecha u hora', s => !programadaAlDia(s)],
     ['ubicación', (s, f) => 'ubi' in f && (f.ubi ?? null) !== (s.ubicacion || null)], ['etiquetas', (s, f) => 'etq' in f && f.etq !== progPer(s.etiquetas)], ['colaboradores', (s, f) => 'col' in f && f.col !== progPer(s.colaboradores)]];
   const cambiosProg = (s, B = S) => { const e = s.estado; if (!e || e.v !== 'programado' || !e.firma || estadoDe(s, B) !== 'programado') return []; return CAMBIOS_PROG.filter(([, f]) => f(s, e.firma, B)).map(([l]) => l); };
   const listaY = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0] || '';
@@ -6680,7 +6691,8 @@ ${TK_FUENTES}
     const d = root && root.querySelector('.detail'), s = slot(id); if (!d || d.hidden || d.dataset.slot !== id || !s || isPrev(s)) return;
     const p = d.querySelector('.phead p'); if (!p) return;
     const pn = d.querySelector('.phead .pnot'), ph = pnotHTML(s); if (pn && pn.outerHTML !== ph) pn.outerHTML = ph;   // its web's line follows (D-355)
-    const pe = p.querySelector('.pest'), eh = estadoHTML(s); if (pe && pe.outerHTML !== eh && !pe.querySelector('.esmot:focus')) pe.outerHTML = eh;   // its state follows too (not under a reason being typed)
+    const pe = p.querySelector('.pest'), eh = estadoHTML(s); if (pe && pe.outerHTML !== eh && !pe.querySelector('.esmot:focus')) pe.outerHTML = eh;
+    if (M.avisosUI && M.avisosUI.alDia) M.avisosUI.alDia();   // its «Aviso» row too: a caption or a photo changed after programming it is «falta programar» again (revisión funcional, M3)   // its state follows too (not under a reason being typed)
   }
   let refreshLater = false;   // a refresh asked for while a photo is being dragged in the post view: done when it is let go
   // A field of the window being typed in is never rebuilt (D-112): a change from outside (Claude, a collab, the calendar) updates
@@ -9388,7 +9400,7 @@ ${TK_FUENTES}
     const e = estadoDe(s, B);
     if (e === 'publicado' || zPublicada(s, B)) return true;
     if (e !== 'programado' || !programadaAlDia(s)) return false;
-    const f = s.estado.firma; return !f || ((f.cap ?? null) === capFinal(s) && f.foto === progFoto(s, B));
+    const f = s.estado.firma; return !f || ((f.cap ?? null) === capFinal(s) && progFotoIgual(f.foto, s, B));   // its photo, without what depends on its size (revisión funcional, A1)
   }
   // a story, programmed with Zernio and not moved nor given another image since (historias.js, cambiosDe)
   const avHisProg = h => !!(h && h.zernio && sameDate(h.date, h.zernio.date) && (!('file' in h.zernio) || (h.photos || [])[0] === h.zernio.file));
@@ -9398,9 +9410,17 @@ ${TK_FUENTES}
     if (m[1] === 'pub') { const s = (S.slots || []).find(x => x && x.id === m[3]); return !!s && avProgUno(s, S); }
     return avHisProg(hsDe(S).find(x => x && x.id === m[3]));
   }
+  // a reel, by its ref in the board open here: Kevin publishes it by hand (D-087), so Zernio never says «published» of it
+  const avReelRef = ref => { const m = /^pub\|([^|]+)\|(.+)$/.exec(String(ref || '')); if (!m || !S || m[1] !== S.key) return false; const s = (S.slots || []).find(x => x && x.id === m[2]); return !!s && isReel(s.type); };
   // what «como su tipo» gives a thing (D-647): its kind's «cuándo»; a post or a story, never «N antes»: «Falta programar» while it isn't
-  // scheduled, «Al publicarse» once it is. o.auto and o.tipo: what the iPhone shows (what is saved with what it is saving on top)
+  // scheduled, «Al publicarse» once it is. o.auto and o.tipo: what the iPhone shows (what is saved with what it is saving on top). A reel
+  // (o.ref): «Falta programar» until Kevin marks it and «A su hora» («Reel para publicar»), never «Al publicarse» (revisión estética, M1)
   function avComo(tipo, prog, o = {}) {
+    if (tipo === 'pub' && o.ref && avReelRef(o.ref)) {
+      const au = o.auto || avAjustes().auto, f = !prog && au.pfalta === true, r = au.reel === true;
+      const p = [f && 'falta programar', r && 'a su hora'].filter(Boolean), l = [f && 'Falta programar: 2 días y 2 h antes', r && 'A su hora'].filter(Boolean);
+      return { on: !!p.length, texto: p.length ? p.join(' · ') : 'apagado', corto: f ? 'Falta programar' : r ? 'A su hora' : '', largo: l.length ? l.join(' · ') : 'apagado' };
+    }
     if (tipo === 'pub' || tipo === 'his') {
       const au = o.auto || avAjustes().auto, on = au[(tipo === 'pub' ? 'p' : 'h') + (prog ? 'pub' : 'falta')] === true;
       return { on, texto: on ? (prog ? 'al publicarse' : 'falta programar') : 'apagado', corto: on ? (prog ? 'Al publicarse' : 'Falta programar') : '', largo: on ? (prog ? 'Al publicarse' : 'Falta programar: 2 días y 2 h antes') : 'apagado' };
@@ -9424,7 +9444,7 @@ ${TK_FUENTES}
     // «Falta programar» (D-645): 2 days and 2 h before its hour (without one, from 09:00), while it isn't scheduled (a collab: none of its
     // copies is); what already passed doesn't come (made 30 h before, only the one of 2 h) and «Ninguno» in its own row takes it away
     // too. Within three weeks: the list goes up at each opening and each change, and so never near its 2000 (revisión del plan, 20)
-    const PROG = new Map(), F2 = [{ n: 2, u: 'd' }, { n: 2, u: 'h' }], maxF = t0 + 21 * 864e5;
+    const PROG = new Map(), F2 = [{ n: 2, u: 'd' }, { n: 2, u: 'h' }], maxF = t0 + 40 * 864e5;   // 40 days, as `pubs`: the Mesa may not be opened for days (revisión funcional, B1)
     const faltan = (ref, fecha, k0, tipo, titulo, cuerpo, abrir) => {
       const p = avPropio(ref), ts = []; if (p && !p.length) return ts;
       for (const t of avMomentos(fecha, F2)) if (t > t0 && t <= maxF) { const iso = new Date(t).toISOString(); out.push({ k: k0 + '|' + iso, t: iso, tipo, titulo: avCorte(titulo, 120), cuerpo: avCorte(`Sale ${avSale(t, fecha)} · ${cuerpo}`, 160), abrir }); ts.push(iso); }
@@ -9442,8 +9462,10 @@ ${TK_FUENTES}
         const e = estadoDe(s, B), nom = String(s.name || 'Publicación'), d = localDay(s.date);
         if (e === 'cancelado') continue;
         if (d >= diaMas(hoy, -2) && d <= diaMas(hoy, 40) && pubs.length < 1000) pubs.push({ tablero: B.key, id: s.id, pid: (await avSha(B.client + '|' + s.id)).slice(0, 16), t: new Date(dOnly(s.date) ? Date.parse(madridISO(d, AV_SIN_HORA)) : ts(s.date)).toISOString(), cliente: avCorte(cli, 80), nombre: avCorte(nom, 120), tipo: s.type || '', estado: e, firma: await avFirma(s) });   // the server's sizes (A2)
+        const uno = s.id + '|' + s.date;
+        if (e === 'publicado') PROG.set(uno, true);   // a collab published in one board: its copy has nothing left to program (revisión funcional, B3)
         if (e === 'publicado' || !ve([B.client], 'pub')) continue;   // what the server crosses with Zernio (pubs) keeps them all (D-639)
-        const uno = s.id + '|' + s.date, ya = yaPub.get(uno), ref = `pub|${B.key}|${s.id}`;
+        const ya = yaPub.get(uno), ref = `pub|${B.key}|${s.id}`;
         PROG.set(uno, PROG.get(uno) || avProgUno(s, B));
         if (!ya || (avPropio(ref) && !avPropio(ya.ref))) yaPub.set(uno, { ref, B, s, nom, cli, uno });
       }

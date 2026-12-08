@@ -3448,9 +3448,12 @@
   const K_OPS9 = 'mesa-movil-ops9', NUEVOS9 = /^videoPoner$/;
   // la del lote 6 de «Mesa 8.0» (D-642): el estado de un cliente. Una Mesa 5.06 o anterior no la lee (la siguiente, -ops11)
   const K_OPS10 = 'mesa-movil-ops10', NUEVOS10 = /^cliEstado$/;
+  // la del lote 7b de «Mesa 8.0» (D-646): cada casilla de «Avisos». Una Mesa 5.07 o anterior no la lee (la siguiente, -ops12); se mira
+  // la primera: empieza por «av» y no por «aviso» + mayúscula, que recoge la sexta
+  const K_OPS11 = 'mesa-movil-ops11', NUEVOS11 = /^avAjuste$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
-  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8), ...leerK(K_OPS9), ...leerK(K_OPS10)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = l000000 => { const a10 = l000000.filter(x => NUEVOS10.test(x.campo)), l00000 = l000000.filter(x => !NUEVOS10.test(x.campo)); lsS(K_OPS10, a10.length ? JSON.stringify(a10) : null); const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = l00000.filter(x => x.estado !== 'nueva' && !opHijo(x, l00000)).length; pintarChip(); };
+  const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8), ...leerK(K_OPS9), ...leerK(K_OPS10), ...leerK(K_OPS11)].sort((a, b) => (a.at || 0) - (b.at || 0));
+  const opsGuardar = todas => { const a11 = todas.filter(x => NUEVOS11.test(x.campo)), l000000 = todas.filter(x => !NUEVOS11.test(x.campo)); lsS(K_OPS11, a11.length ? JSON.stringify(a11) : null); const a10 = l000000.filter(x => NUEVOS10.test(x.campo)), l00000 = l000000.filter(x => !NUEVOS10.test(x.campo)); lsS(K_OPS10, a10.length ? JSON.stringify(a10) : null); const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = todas.filter(x => x.estado !== 'nueva' && !opHijo(x, todas)).length; pintarChip(); };
   // una operación atada a otra (tras: el aviso de una tarea o una sesión nueva, D-581) va con ella: se aplica detrás, cuenta y se enseña
   // como una en «sin subir», sube y se descarta con ella; si la suya no entra, ella tampoco
   const opHijo = (x, l) => !!x.tras && l.some(y => y.id === x.tras && y.estado !== 'nueva');
@@ -3495,7 +3498,7 @@
     if (op.campo === 'acuRenegociar') { const x = v || {}; return x.renegociar ? 'Renegociar el ' + corto(x.renegociar) : 'Sin fecha'; }
     if (op.campo === 'citaNueva') return ((v && v.clase === 'reunion') ? 'Reunión' : 'Sesión') + (v && v.txt ? ': ' + v.txt : '');   // D-425
     if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar') return 'Eliminar';   // D-388, D-460
-    if (op.campo === 'avisoAuto') return v && v.on ? 'Encendido' : 'Apagado';   // D-474
+    if (op.campo === 'avisoAuto' || op.campo === 'avAjuste') return v && v.on ? 'Encendido' : 'Apagado';   // D-474, D-646
     if (op.campo === 'avisoTipo') return 'on' in (op.valor || {}) ? (v && v.on ? 'Encendido' : 'Apagado') : hayAv() ? M.avisos.texto((v && v.cuando) || []) : '';
     if (op.campo === 'avisoCosa') return !v || v.cuando == null ? 'Como su tipo' : hayAv() ? M.avisos.texto(v.cuando) : '';   // D-475
     if (op.campo === 'tareaDevolver') return 'Devolverla';
@@ -3514,7 +3517,7 @@
     if (op.campo === 'subtarea') { const o = op.valor || {}; if (v === op.valor) return o.accion === 'quitar' ? 'Quitarla' : o.accion === 'hecha' ? (o.hecha ? 'Hecha' : 'Sin hacer') : String(o.txt || ''); return v == null ? 'No está' : v.txt != null ? v.txt : v.hecha != null ? (v.hecha ? 'Hecha' : 'Sin hacer') : 'Está'; }
     return '';
   }
-  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', cliEstado: 'Estado del cliente', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaFin: 'Hasta', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', entFecha: 'Fecha límite', entEliminar: 'Eliminar', entDevolver: 'Deshacer', cobVence: 'Vence', acuRenegociar: 'Renegociar el', videoPoner: 'Vídeo', citaNueva: 'Nueva', citaEliminar: 'Eliminar', avisoTipo: 'Avisos', avisoAuto: 'Avisos', avisoCosa: 'Aviso' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
+  const opQue = op => (({ fecha: 'Fecha y hora', estado: 'Estado', cliEstado: 'Estado del cliente', capElegir: 'Caption elegido', capTexto: 'Caption retocado', tarea: 'Tarea', tareaNueva: 'Nueva', tareaTexto: 'Texto', tareaFecha: 'Fecha', tareaFin: 'Hasta', tareaCliente: 'Cliente', tareaDetalles: 'Detalles', notaHecha: 'Nota hecha', tareaEliminar: 'Eliminar', tareaDevolver: 'Deshacer', subtarea: 'Subtarea', sesNombre: 'Nombre', sesInicio: 'Fecha y hora', sesClientes: 'Clientes', sesMaterial: 'Material', sesTexto: 'Texto', sesPregunta: 'Pregunta', campEnt: 'Entregable', cobCobrada: 'Factura', entHecha: 'Entrega', entFecha: 'Fecha límite', entEliminar: 'Eliminar', entDevolver: 'Deshacer', cobVence: 'Vence', acuRenegociar: 'Renegociar el', videoPoner: 'Vídeo', citaNueva: 'Nueva', citaEliminar: 'Eliminar', avisoTipo: 'Avisos', avisoAuto: 'Avisos', avAjuste: 'Avisos', avisoCosa: 'Aviso' })[op.campo] || (op.campo === 'cmpItem' ? CMP_K[(op.valor || {}).k] : op.campo === 'cmpDato' ? CMP_D[(op.valor || {}).k] : '') || op.campo) + (op.etq ? ' · ' + op.etq : '');   // op.etq: la subtarea, la cosa del material o el apartado (revisión del lote B)
   // guardar de fondo (D-271, punto 9): sin hoja que tape la pantalla; sus pasos (coger, aplicar, subir, soltar) llenan el monograma
   const alPaso = n => { TRAB.guardar = [0, 0.25, 0.5, 1][n] ?? 1; trabajo(); };   // el monograma, un cuarto por paso
   // lo que se está guardando: la pantalla enseña ya el valor nuevo, con un aro en el sitio de su flecha
@@ -4083,30 +4086,49 @@
   // escribe nada; cada casilla, cada «cuándo» y cada «Aviso» es una operación de su cola (mesa-movil-ops6) que el núcleo aplica con la
   // Mesa cogida. Este iPhone (recibir aquí, probar) habla con el servidor por el núcleo, sin la Mesa.
   const hayAv = () => !!(M.avisos && M.avisos.ajustes && M.avisos.texto);
-  const AV_TIPO = { pub: 'Publicaciones', his: 'Historias', ses: 'Sesiones y reuniones', tar: 'Tareas', ent: 'Entregas', cmp: 'Fechas de una campaña', cob: 'Cobros' };
-  const AV_COMO = { pub: 'Como las publicaciones', his: 'Como las historias', ses: 'Como las sesiones', tar: 'Como las tareas', ent: 'Como las entregas', cmp: 'Como las fechas de campaña', cob: 'Como los cobros' };
+  const AV_TIPO = { pub: 'Publicaciones', his: 'Historias', ses: 'Sesiones y reuniones', tar: 'Tareas', ent: 'Entregas', cmp: 'Campañas', cob: 'Facturas' };
+  const AV_COMO = { pub: 'Como las publicaciones', his: 'Como las historias', ses: 'Como las sesiones', tar: 'Como las tareas', ent: 'Como las entregas', cmp: 'Como las campañas', cob: 'Como las facturas' };
   const AV_EX = { pub: 'Antes de la hora de cada publicación.', his: 'Antes de la hora de cada historia.', ses: 'Antes de que empiece cada sesión o reunión.', tar: 'Antes de la hora de cada tarea; la que no tiene hora cuenta a las 09:00.', ent: 'Antes del día de cada entrega, que cuenta a las 09:00.', cmp: 'Antes de cada fecha de una campaña, que cuenta a las 09:00.', cob: 'Antes de que venza cada factura; su día cuenta a las 09:00.' };
-  const AV_AUTOS = [['Al momento', [['fallo', 'No se publicó o salió a medias', 'Lo dice Zernio'], ['cliente', 'El cliente aprueba, pide cambios o comenta', ''], ['laliga', 'Bloqueo de LaLiga', 'Lo mira el servidor cada 30 min'], ['caduca', 'Algo caduca', '14 y 3 días antes, y la copia del mes']]], ['A su hora', [['reel', 'Reel para publicar a mano', ''], ['resumen', 'Resumen de lo publicado hoy', 'A las 21:00']]]];
-  const AV_AUTO_N = Object.fromEntries(AV_AUTOS.flatMap(([, l]) => l.map(([k, n]) => [k, n])));
+  // «Avisos» por lo que son (D-646): una fila por cosa y su página; cada casilla, su clave (las de `auto` y el sí o no de cada tipo)
+  // y, la de un tipo, su «cuándo» al lado. Lo que dice cada una, el dibujo que vio Kevin en el punto de control 7a
+  const AV_PAG = {
+    pub: { t: 'Publicaciones', p: 'Fotos, carruseles y reels', s: [['Mientras falte programarla', [['pfalta', 'Falta programar', '2 días antes y 2 h antes']]], ['Cuando ya está programada', [['ppub', 'Al publicarse', 'Lo confirma Zernio'], ['fallo', 'Si no se publica o sale a medias', 'Lo dice Zernio']]], ['Reels, que publicas a mano', [['reel', 'A su hora', '«Reel para publicar»']]], ['Resumen', [['resumen', 'Lo publicado hoy', 'A las 21:00']]]], pie: 'Un reel cuenta como programado cuando lo marcas tú; hasta entonces recibe los mismos «Falta programar».' },
+    his: { t: 'Historias', p: 'Las mismas reglas que las publicaciones', s: [['Mientras falte programarla', [['hfalta', 'Falta programar', '2 días antes y 2 h antes']]], ['Cuando ya está programada', [['hpub', 'Al publicarse', 'Lo confirma Zernio'], ['hfallo', 'Si no se publica o sale a medias', 'Lo dice Zernio']]]] },
+    tar: { t: 'Tareas', p: 'La que no tiene hora cuenta a las 09:00.', s: [['', [['tar', 'Antes de su hora']]]] },
+    ses: { t: 'Sesiones y reuniones', p: '', s: [['', [['ses', 'Antes de que empiece']]]] },
+    ent: { t: 'Entregas', p: 'Su día cuenta a las 09:00.', s: [['', [['ent', 'Antes de su día']]]] },
+    cmp: { t: 'Campañas', p: 'Cada fecha cuenta a las 09:00.', s: [['', [['cmp', 'Antes de cada fecha']]]] },
+    fac: { t: 'Facturas', p: 'Su día cuenta a las 09:00.', s: [['', [['cob', 'Antes de que venza'], ['reneg', 'Acuerdo por renegociar', '30 y 7 días antes, a las 09:00']]]] },
+    cli: { t: 'Clientes', p: 'Lo que hacen en su web', s: [['', [['cliente', 'Cuando aprueban, piden cambios o comentan', '']]]] },
+    mesa: { t: 'La Mesa', p: '', s: [['', [['laliga', 'Bloqueo de LaLiga', 'Lo mira el servidor cada 30 min'], ['caduca', 'Algo caduca', '14 y 3 días antes, y la copia del mes']]]] },
+  };
+  const AV_FILAS = ['pub', 'his', 'tar', 'ses', 'ent', 'cmp', 'fac', 'cli', 'mesa'];
+  // el nombre de cada casilla para «sin subir» y los avisos de abajo: el de su página y, si se repite, de qué es
+  const AV_NOM = { pfalta: 'Falta programar · publicaciones', ppub: 'Al publicarse · publicaciones', fallo: 'Si no se publica · publicaciones', reel: 'Reel a su hora', resumen: 'Resumen de lo publicado hoy', hfalta: 'Falta programar · historias', hpub: 'Al publicarse · historias', hfallo: 'Si no se publica · historias', reneg: 'Acuerdo por renegociar', cliente: 'Lo que hacen los clientes', laliga: 'Bloqueo de LaLiga', caduca: 'Algo caduca', ...AV_TIPO };
+  const AV_PH = { pub: true, his: true };   // a post and a story: «como su tipo» is «Falta programar» or «Al publicarse» (D-645), never «N antes»
   // lo que se ve: lo guardado con lo que se está guardando encima (como cada campo, D-271 punto 9)
   function avTipoVer(k) {
-    const t = M.avisos.ajustes().tipos[k] || { on: false, cuando: [] }, l = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'avisoTipo' && o.slot === k);
+    const t = M.avisos.ajustes().tipos[k] || { on: false, cuando: [] }, l = opsLeer().filter(o => o.estado === 'nueva' && (o.campo === 'avisoTipo' || o.campo === 'avAjuste') && o.slot === k);
     let on = !!t.on, cuando = t.cuando;
     for (const o of l) { const v = o.valor || {}; if ('on' in v) on = !!v.on; if (Array.isArray(v.cuando) && v.cuando.length) cuando = v.cuando; }
     return { on, cuando, pendOn: l.some(o => 'on' in (o.valor || {})), pendCuando: l.some(o => Array.isArray((o.valor || {}).cuando)) };
   }
-  const avAutoVer = k => { const o = enCurso(null, k, 'avisoAuto'); return { on: o ? !!(o.valor || {}).on : !!M.avisos.ajustes().auto[k], pend: !!o }; };
+  const avAutoVer = k => { const l = opsLeer().filter(o => o.estado === 'nueva' && o.slot === k && (o.campo === 'avAjuste' || o.campo === 'avisoAuto')), o = l[l.length - 1]; return { on: o ? !!(o.valor || {}).on : M.avisos.ajustes().auto[k] === true, pend: !!o }; };
+  // una casilla de «Avisos», la de un tipo o la de `auto` (D-646)
+  const avOnVer = k => { if (M.avisos.AJ_TIPOS.includes(k)) { const v = avTipoVer(k); return { on: v.on, pend: v.pendOn }; } return avAutoVer(k); };
+  // lo que le llegaría a una publicación o a una historia «como su tipo» (D-645): del núcleo, con lo que se guarda encima
+  const avPH = (tipo, ref) => { const au = {}; for (const k of ['pfalta', 'ppub', 'hfalta', 'hpub']) au[k] = avOnVer(k).on; const prog = !!(ref && M.avisos.programada(ref)); return { ...M.avisos.como(tipo, prog, { auto: au }), prog }; };
   const avPropioVer = ref => { const o = enCurso(null, ref, 'avisoCosa'); return { v: o ? ((o.valor || {}).cuando ?? null) : M.avisos.propio(ref), pend: !!o }; };
   const avTxtTipo = (k, l) => { const t = M.avisos.texto(l); return k === 'tar' && t !== 'Ninguno' ? `${t} · sin hora, a las ${M.avisos.SIN_HORA || '09:00'}` : k === 'cob' && / antes$/.test(t) ? t + ' de que venza' : t; };
   // «Como las sesiones · apagado», «Como las sesiones · El día antes, a las 18:00 · 30 min antes», su propio aviso o «Ninguno»
-  const avComoTxt = (tipo, como) => { const t = avTipoVer(tipo); return `${como || AV_COMO[tipo]}\u00a0· ${t.on ? M.avisos.texto(t.cuando) : 'apagado'}`; };   // «·» con lo de antes: partida, la línea siguiente no empieza por él
-  function avValor(ref, tipo, como) { const p = avPropioVer(ref).v; return p != null ? M.avisos.texto(p) : avComoTxt(tipo, como); }
+  const avComoTxt = (tipo, como, ref) => { if (AV_PH[tipo]) return `${como || AV_COMO[tipo]}\u00a0· ${avPH(tipo, ref).texto}`; const t = avTipoVer(tipo); return `${como || AV_COMO[tipo]}\u00a0· ${t.on ? M.avisos.texto(t.cuando) : 'apagado'}`; };   // «·» con lo de antes: partida, la línea siguiente no empieza por él
+  function avValor(ref, tipo, como) { const p = avPropioVer(ref).v; return p != null ? M.avisos.texto(p) : avComoTxt(tipo, como, ref); }
   // la fila en dos niveles, como la fecha con su nota (D-452; revisión estética, M2): arriba lo que llega, corto («El día antes, 18:00 +1»,
   // «Apagado»), y debajo, en gris, de dónde sale; el texto entero, en su aria-label y en su hoja
-  const avTipoCorto = tipo => { const t = avTipoVer(tipo); return t.on ? M.avisos.corto(t.cuando) : 'Apagado'; };
+  const avTipoCorto = (tipo, ref) => { if (AV_PH[tipo]) { const c = avPH(tipo, ref); return c.on ? c.corto : 'Apagado'; } const t = avTipoVer(tipo); return t.on ? M.avisos.corto(t.cuando) : 'Apagado'; };
   const avDosHTML = (cuando, origen) => `${esc(cuando)}<span class="por">${esc(origen)}</span>`;
-  function avDos(ref, tipo, como) { const p = avPropioVer(ref).v; return p != null ? avDosHTML(M.avisos.corto(p), 'Su propio aviso') : avDosHTML(avTipoCorto(tipo), como || AV_COMO[tipo]); }
-  function avCorto(ref, tipo) { const p = avPropioVer(ref).v; return p != null ? M.avisos.corto(p) : avTipoCorto(tipo); }
+  function avDos(ref, tipo, como) { const p = avPropioVer(ref).v; return p != null ? avDosHTML(M.avisos.corto(p), 'Su propio aviso') : avDosHTML(avTipoCorto(tipo, ref), como || AV_COMO[tipo]); }
+  function avCorto(ref, tipo) { const p = avPropioVer(ref).v; return p != null ? M.avisos.corto(p) : avTipoCorto(tipo, ref); }
   // la fila «Aviso» de una cosa, bajo su fecha (D-475); lo que su hoja necesita saber, en AV_CTX
   const AV_CTX = new Map();
   function filaAviso(c) {
@@ -4168,9 +4190,9 @@
   }
   const avEdMal = st => (st.pz.on && avPzC(st) == null ? 'Pon un número del 1 al 999 en «Personalizado».' : '');
   // ----- la hoja «Aviso» de una cosa (D-475): «Como <su tipo>» o «Su propio aviso»; «Listo», su operación (avisoCosa) -----
-  function avRadios(modo, tipo, como, off) {
-    const t = avTipoVer(tipo), rad = (m, txt, sub) => `<button type="button" class="campo mv-av-r" role="radio" aria-checked="${modo === m}" data-av-m="${m}"${off ? ' disabled' : ''}><span class="v dos">${esc(txt)}${sub ? `<span class="por">${esc(sub)}</span>` : ''}</span>${modo === m ? `<span class="mv-av-rd">${ic('check', 2.25)}</span>` : ''}</button>`;
-    return `<div class="grupo" role="radiogroup" aria-label="Aviso">${rad('tipo', como || AV_COMO[tipo], t.on ? 'Ahora: ' + M.avisos.texto(t.cuando) : 'Ahora, apagado')}${rad('propio', 'Su propio aviso', '')}</div>`;
+  function avRadios(modo, tipo, como, off, ref) {
+    const t = avTipoVer(tipo), ph = AV_PH[tipo] ? avPH(tipo, ref) : null, rad = (m, txt, sub) => `<button type="button" class="campo mv-av-r" role="radio" aria-checked="${modo === m}" data-av-m="${m}"${off ? ' disabled' : ''}><span class="v dos">${esc(txt)}${sub ? `<span class="por">${esc(sub)}</span>` : ''}</span>${modo === m ? `<span class="mv-av-rd">${ic('check', 2.25)}</span>` : ''}</button>`;
+    return `<div class="grupo" role="radiogroup" aria-label="Aviso">${rad('tipo', como || AV_COMO[tipo], ph ? (ph.on ? 'Ahora: ' + ph.texto + (ph.prog ? '' : ', 2 días y 2 h antes') : 'Ahora, apagado') : t.on ? 'Ahora: ' + M.avisos.texto(t.cuando) : 'Ahora, apagado')}${rad('propio', 'Su propio aviso', '')}</div>`;
   }
   // o.elegir { valor, alListo }: para algo que aún no existe (la campana de una barra, D-581): empieza en valor y «Listo» devuelve lo elegido
   // a alListo, sin escribir nada
@@ -4178,8 +4200,8 @@
     if (!hayAv() || !c) return null;
     const el = o.elegir, guardado = el ? null : M.avisos.propio(c.ref), p0 = el ? (Array.isArray(el.valor) ? el.valor : null) : avPropioVer(c.ref).v, off = sinRed();
     let modo = p0 == null ? 'tipo' : 'propio';
-    const st = avEd(p0 == null ? avTipoVer(c.tipo).cuando : p0), firma = () => JSON.stringify([modo, modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
-    const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const st = avEd(p0 == null ? (AV_PH[c.tipo] ? [] : avTipoVer(c.tipo).cuando) : p0), firma = () => JSON.stringify([modo, modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
+    const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off, c.ref)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Aviso', cambios: () => firma() !== f0, alCerrar: o.alCerrar });
     if (o.sobre && h._velo) { h.classList.add('mv-av-sobre'); h._velo.classList.add('mv-av-sobre'); }   // sobre las historias a pantalla completa
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
@@ -4204,12 +4226,12 @@
   // ----- dentro de otra hoja (una tarea, una fecha de una campaña): «Aviso» se despliega en ella y se guarda con su «Guardar» -----
   function avDentro(c) {
     const guardado = M.avisos.propio(c.ref), p0 = avPropioVer(c.ref).v, X0 = { modo: p0 == null ? 'tipo' : 'propio' };
-    const st = avEd(p0 == null ? avTipoVer(c.tipo).cuando : p0), firma = () => JSON.stringify([X0.modo, X0.modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
+    const st = avEd(p0 == null ? (AV_PH[c.tipo] ? [] : avTipoVer(c.tipo).cuando) : p0), firma = () => JSON.stringify([X0.modo, X0.modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
     return {
       st, cambia: () => firma() !== f0,
-      txt: () => (X0.modo === 'tipo' ? avComoTxt(c.tipo, c.como) : M.avisos.texto(avEdLista(st))),
-      dos: () => (X0.modo === 'tipo' ? avDosHTML(avTipoCorto(c.tipo), c.como || AV_COMO[c.tipo]) : avDosHTML(M.avisos.corto(avEdLista(st)), 'Su propio aviso')),
-      html: (fecha, off) => `<div class="mv-desp mv-av-in">${avRadios(X0.modo, c.tipo, c.como, off)}${X0.modo === 'propio' ? avEdHTML(st, fecha, off) : ''}</div>`,
+      txt: () => (X0.modo === 'tipo' ? avComoTxt(c.tipo, c.como, c.ref) : M.avisos.texto(avEdLista(st))),
+      dos: () => (X0.modo === 'tipo' ? avDosHTML(avTipoCorto(c.tipo, c.ref), c.como || AV_COMO[c.tipo]) : avDosHTML(M.avisos.corto(avEdLista(st)), 'Su propio aviso')),
+      html: (fecha, off) => `<div class="mv-desp mv-av-in">${avRadios(X0.modo, c.tipo, c.como, off, c.ref)}${X0.modo === 'propio' ? avEdHTML(st, fecha, off) : ''}</div>`,
       clic: (t, root) => { avEdRuedas(st, root); const m = t.closest('[data-av-m]'); if (m && !m.disabled && root.contains(m)) { X0.modo = m.dataset.avM; st.err = ''; return true; } return X0.modo === 'propio' && avEdClic(t, st, root); },
       mal: () => (X0.modo === 'propio' ? avEdMal(st) : ''),
       op: nombre => { if (firma() === f0) return null; const valor = X0.modo === 'tipo' ? null : avEdLista(st); if (JSON.stringify(valor) === JSON.stringify(p0)) return null; return { slot: c.ref, campo: 'avisoCosa', valor: { cuando: valor }, visto: { cuando: guardado }, nombre }; },
@@ -4236,23 +4258,45 @@
     const listo = e.suscrito || AP.clave === true;
     return `<button type="button" class="campo mv-av-sw" role="switch" aria-checked="${!!e.suscrito}" data-a="avap"${off || AP.ocupado || !listo ? ' disabled' : ''}${AP.ocupado ? ' aria-busy="true"' : ''}><span class="v">Recibir avisos aquí</span>${AP.ocupado ? GIRA : `<span class="mv-sw" aria-hidden="true" aria-checked="${!!e.suscrito}"><i></i></span>`}</button>${AP.clave === false && !e.suscrito ? `<div class="campo mv-av-no"><span class="v dos">${esc(AP_ERR['sin clave'])}</span></div>` : ''}`;
   }
-  const avEncendidos = () => M.avisos.TIPOS.filter(k => avTipoVer(k).on).length + AV_AUTOS.reduce((n, [, l]) => n + l.filter(([k]) => avAutoVer(k).on).length, 0);   // lo que cuentan «Todo empieza apagado» y la fila «Avisos» de «Ajustes» (D-520)
+  const AV_CASILLAS = [...new Set(Object.values(AV_PAG).flatMap(g => g.s.flatMap(([, l]) => l.map(([k]) => k))))];   // las 17 (D-646)
+  const avEncendidos = () => AV_CASILLAS.filter(k => avOnVer(k).on).length;   // lo que cuentan «Todo empieza apagado» y la fila «Avisos» de «Ajustes» (D-520, D-646)
   const algoEncendido = () => avEncendidos() > 0;
+  // el resumen de cada fila (D-646): lo encendido, en minúscula tras la primera, como mucho tres y «+N»; nada, «Apagado»
+  const avRes = l => { const v = l.filter(Boolean); if (!v.length) return 'Apagado'; const t = v.slice(0, 3).join(' · ') + (v.length > 3 ? ` +${v.length - 3}` : ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  function avResumen(k) {
+    const on = x => avOnVer(x).on, cu = x => { const v = avTipoVer(x); return v.on ? M.avisos.texto(v.cuando) : ''; };
+    if (k === 'pub') return avRes([on('pfalta') && 'falta programar', on('ppub') && 'al publicarse', on('fallo') && 'si falla', on('reel') && 'reels a su hora', on('resumen') && 'resumen']);
+    if (k === 'his') return avRes([on('hfalta') && 'falta programar', on('hpub') && 'al publicarse', on('hfallo') && 'si falla']);
+    if (k === 'fac') { const c = cu('cob'); return avRes([c && (/ antes$/.test(c) ? c + ' de que venza' : c), on('reneg') && 'renegociar']); }
+    if (k === 'cli') return on('cliente') ? 'Aprueban, piden cambios o comentan' : 'Apagado';
+    if (k === 'mesa') return avRes([on('laliga') && 'bloqueo de LaLiga', on('caduca') && 'algo caduca']);
+    return cu(k) || 'Apagado';
+  }
+  // una casilla de su página: la de `auto` sola; la de un tipo, con su «cuándo» al lado (su hoja, C.avcuando)
+  function avCasilla(k, n, sub, dis) {
+    const v = avOnVer(k), b = dis || (v.pend ? ' disabled' : ''), busy = v.pend ? ' aria-busy="true"' : '';
+    if (!M.avisos.AJ_TIPOS.includes(k)) return `<button type="button" class="campo mv-av-f" role="checkbox" aria-checked="${v.on}" data-a="avaj" data-k="${k}"${b}${busy}><span class="casilla" aria-hidden="true">${ic('check', 2.5)}</span><span class="v dos">${esc(n)}${sub ? `<span class="por">${esc(sub)}</span>` : ''}</span>${v.pend ? GIRA : ''}</button>`;
+    const t = avTipoVer(k), cu = M.avisos.texto(t.cuando);
+    return `<div class="campo mv-av-f mv-av-tp"><button type="button" class="casilla" role="checkbox" aria-checked="${v.on}" aria-label="${esc(n)}" data-a="avaj" data-k="${k}"${b}${busy}>${ic('check', 2.5)}</button><button type="button" class="mv-av-tb" data-a="avcuando" data-k="${k}" aria-label="${esc(`Cuándo avisa: ${cu}`)}"${dis || (t.pendCuando ? ' disabled' : '')}${t.pendCuando ? ' aria-busy="true"' : ''}><span class="v dos">${esc(n)}<span class="por">${esc(cu)}</span></span>${t.pendCuando ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;
+  }
+  const avPagina = () => (AV_PAG[RUTA.a] ? RUTA.a : '');   // #avisos/<cosa>; otra cosa, la página de todas
   C.pantAvisos = () => {
-    let html = top({ atras: 'Ajustes', destino: 'ajustes' }) + `<main class="main sin-tabs" id="contenido"><div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
+    const pg = avPagina(), G = AV_PAG[pg];
+    const titulo = G ? `<div class="titulo"><h1>${esc(G.t)}</h1>${G.p ? `<p>${esc(G.p)}</p>` : ''}</div>` : `<div class="titulo"><h1>Avisos</h1>${!hayAv() || !algoEncendido() ? '<p>Todo empieza apagado: marca lo que quieras recibir.</p>' : ''}</div>`;   // la línea, mientras no haya nada encendido (revisión estética, B5)
+    let html = top(G ? { atras: 'Avisos', destino: 'avisos' } : { atras: 'Ajustes', destino: 'ajustes' }) + `<main class="main sin-tabs" id="contenido">${titulo}`;
     if (!hayAv()) return html + mal('No se pudo leer los avisos: recarga la Mesa.', 'recargar') + '</main>';
     if (!L.av) return html + (L.error.av ? mal(L.error.av) : '<div class="lugar">Leyendo…</div>') + '</main>';
     const off = sinRed(), dis = off ? ' disabled' : '', e = AP.estado;
-    const sec = (t, cuerpo) => `<section class="sec mv-av-s"><div class="sec-h"><h2>${esc(t)}</h2></div><div class="lista">${cuerpo}</div></section>`;
+    const sec = (t, cuerpo) => `<section class="sec mv-av-s">${t ? `<div class="sec-h"><h2>${esc(t)}</h2></div>` : ''}<div class="lista">${cuerpo}</div></section>`;
+    const pieOff = off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : '';
+    if (G) {
+      for (const [t, l] of G.s) html += sec(t, l.map(([k, n, sub]) => avCasilla(k, n, sub, dis)).join(''));
+      return html + (G.pie ? `<p class="solo-mac">${esc(G.pie)}</p>` : '') + pieOff + '</main>';
+    }
+    html += sec('', AV_FILAS.map(k => ajFila('av-' + k, AV_PAG[k].t, '', { act: `data-ir="avisos/${k}"`, nota: avResumen(k) })).join(''));
     const nunca = e && (!e.puede || !deInicio() || e.permiso === 'denied');   // aquí no podrá funcionar nunca: sin el botón (revisión estética, B4)
-    html += sec('Este iPhone', apHTML(off) + (nunca ? '' : `<button type="button" class="campo mv-av-pr" data-a="avprobar"${off || AP.ocupado || !(e && e.suscrito && e.puede && deInicio()) ? ' disabled' : ''}>Probar aviso</button>`));
-    for (const [t, l] of AV_AUTOS) html += sec(t, l.map(([k, n, s]) => { const v = avAutoVer(k); return `<button type="button" class="campo mv-av-f" role="checkbox" aria-checked="${v.on}" data-a="avauto" data-k="${k}"${off || v.pend ? ' disabled' : ''}${v.pend ? ' aria-busy="true"' : ''}><span class="casilla" aria-hidden="true">${ic('check', 2.5)}</span><span class="v dos">${esc(n)}${s ? `<span class="por">${esc(s)}</span>` : ''}</span>${v.pend ? GIRA : ''}</button>`; }).join(''));
-    html += sec('Antes de cada cosa', M.avisos.TIPOS.map(k => {
-      const v = avTipoVer(k), sub = avTxtTipo(k, v.cuando);
-      return `<div class="campo mv-av-f mv-av-tp"><button type="button" class="casilla" role="checkbox" aria-checked="${v.on}" aria-label="${esc(AV_TIPO[k])}" data-a="avtipo" data-k="${k}"${dis || (v.pendOn ? ' disabled' : '')}${v.pendOn ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button><button type="button" class="mv-av-tb" data-a="avcuando" data-k="${k}" aria-label="${esc(`Cuándo avisa de ${AV_TIPO[k].toLowerCase()}: ${sub}`)}"${dis || (v.pendCuando ? ' disabled' : '')}${v.pendCuando ? ' aria-busy="true"' : ''}><span class="v dos">${esc(AV_TIPO[k])}<span class="por">${esc(sub)}</span></span>${v.pendCuando ? GIRA : `<span class="chev">${ic('der')}</span>`}</button></div>`;
-    }).join(''));
-    html += `<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila «Aviso».</p>${off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : ''}`;
-    return html + '</main>';
+    html += sec('Este iPhone', apHTML(off) + (nunca ? '' : `<button type="button" class="campo mv-av-pr" data-a="avprobar"${off || AP.ocupado || !(e && e.suscrito && e.puede && deInicio()) ? ' disabled' : ''}>Probar aviso</button>`));   // abajo (Kevin, 7a: «5 A»)
+    return html + '<p class="solo-mac">Cada cosa puede llevar su propio aviso en su fila «Aviso».</p>' + pieOff + '</main>';
   };
   // ----- «Ajustes» (D-520, D-521): lo de este iPhone en un sitio; el engranaje de Hoy lleva aquí -----
   // Nada nuevo: «Apariencia» es su hoja de siempre (C.tema), «Avisos» su página, «Sincronización» el aviso de la nube (chipDe),
@@ -4385,8 +4429,7 @@
     return html + '</main>';
   };
   // cada casilla es su operación: lo visto, lo guardado (el núcleo lo compara: cambiado en el Mac, un choque)
-  C.avauto = b => { const k = b.dataset.k, v = avAutoVer(k); if (v.pend || !(k in AV_AUTO_N)) return; guardar({ slot: k, campo: 'avisoAuto', valor: { on: !v.on }, visto: { on: !!M.avisos.ajustes().auto[k] }, nombre: AV_AUTO_N[k] }); };
-  C.avtipo = b => { const k = b.dataset.k, v = avTipoVer(k); if (v.pendOn || !AV_TIPO[k]) return; guardar({ slot: k, campo: 'avisoTipo', valor: { on: !v.on }, visto: M.avisos.ajustes().tipos[k], nombre: AV_TIPO[k] }); };
+  C.avaj = b => { const k = b.dataset.k, v = avOnVer(k); if (v.pend || !AV_CASILLAS.includes(k)) return; const A = M.avisos.ajustes(), g = M.avisos.AJ_TIPOS.includes(k) ? !!(A.tipos[k] || {}).on : A.auto[k] === true; guardar({ slot: k, campo: 'avAjuste', valor: { on: !v.on }, visto: { on: g }, nombre: AV_NOM[k] || k }); };
   // el «cuándo» de un tipo: las seis, varias a la vez; «Listo», su operación (avisoTipo)
   C.avcuando = b => {
     const k = b.dataset.k; if (!AV_TIPO[k]) return;

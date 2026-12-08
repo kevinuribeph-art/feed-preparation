@@ -11338,6 +11338,7 @@ ${TK_FUENTES}
     if (op.campo === 'cobVence') return { vence: (op.valor && op.valor.vence) || '' };
     if (op.campo === 'acuRenegociar') return { renegociar: (op.valor && op.valor.renegociar) || '' };
     if (op.campo === 'cliEstado') return cliEstadoFinal(op);   // the same state (and reason) chosen on the Mac: done (D-642)
+    if (op.campo === 'avAjuste') return { on: !!(op.valor || {}).on };   // the same box on the Mac: done (D-646)
     if (op.campo === 'tareaDevolver') return { existe: true };
     if (op.campo === 'tareaFecha' || op.campo === 'tareaCliente' || op.campo === 'tareaFin') return op.valor || '';   // tareaFin: its last day (D-590)
     if (op.campo === 'sesNombre') return String(op.valor ?? '').replace(/\s*\n\s*/g, ' ').trim();

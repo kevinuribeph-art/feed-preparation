@@ -191,8 +191,8 @@ function pruebaSinRed() {
     const alta = zr.find(x => x.metodo === 'POST');
     ok(o.codigo === 0 && zr.every(x => x.url.startsWith(`https://${FREF.pruebas}.supabase.co/functions/v1/zernio-falso/`) && x.auth === 'Bearer ' + FALSA)
       && zr.map(x => x.metodo).join() === 'GET,DELETE,POST' && /[?&]webhookId=a{24}$/.test(zr[1].url), 'avisos-zernio pruebas si: contra el simulado, quita el suyo de antes (no el otro) y da de alta uno', o.out);
-    ok(alta && alta.cuerpo.name === 'mesa-avisos' && alta.cuerpo.url === `https://${FREF.pruebas}.supabase.co/functions/v1/avisos/zernio` && alta.cuerpo.events.join() === 'post.failed,post.partial'
-      && alta.cuerpo.secret === e.AVISOS_PRUEBAS_ZERNIO_SECRETO, 'con la dirección de la función, post.failed y post.partial y el secreto de .env', JSON.stringify(alta && { ...alta.cuerpo, secret: '…' }));
+    ok(alta && alta.cuerpo.name === 'mesa-avisos' && alta.cuerpo.url === `https://${FREF.pruebas}.supabase.co/functions/v1/avisos/zernio` && alta.cuerpo.events.join() === 'post.failed,post.partial,post.published'
+      && alta.cuerpo.secret === e.AVISOS_PRUEBAS_ZERNIO_SECRETO, 'con la dirección de la función, post.failed, post.partial y post.published (D-648) y el secreto de .env', JSON.stringify(alta && { ...alta.cuerpo, secret: '…' }));
     ok(!fuga(o, e), 'y no enseña ni la clave ni el secreto');
     o = orden(['avisos-zernio', 'pruebas', 'no'], { ZERNIO_PRUEBAS_CLAVE: FALSA });
     ok(o.codigo === 0 && (o.reg || []).map(x => x.metodo).join() === 'GET,DELETE', 'avisos-zernio pruebas no: solo lo quita', o.out);
@@ -208,8 +208,34 @@ function pruebaSinRed() {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+// Lo publicado en la función (esquema 11, D-648), sin red: normalizar y decidir
+async function pruebaFuncionSinRed() {
+  console.log('Lo publicado, en la función (sin red)');
+  const A = await import('../servidor/funciones/avisos.ts');
+  const ev = { id: 'e1', event: 'post.published', timestamp: '2031-01-15T10:00:40.000Z', post: { _id: 'p1', scheduledFor: '2031-01-15T10:00:00.000Z', metadata: { mesaSlot: 's1', mesaClient: 'aurora' }, platforms: [{ platform: 'instagram', status: 'published' }] } };
+  const f = await A.normalizar(ev, new TextEncoder().encode(JSON.stringify(ev)));
+  ok(f && f.evento === 'post.published' && f.error === null && f.categoria === null && f.post === 'p1', 'normalizar: post.published, sin error ni categoría', JSON.stringify(f));
+  ok((await A.normalizar({ event: 'webhook.test', test: true }, new Uint8Array())) === null, 'normalizar: el de prueba de Zernio, ignorado');
+  const base = { ahora: '2031-01-15T10:01:00Z', enviados: [], aparatos: [], avisos: [], local: { dia: '2031-01-15', h: 10, m: 1 } };
+  const publ = { id: 'z1', evento: 'post.published', es_historia: false, tablero: 'aurora-2031-01', slot: 's1', nombre: 'Carta de invierno', cliente: 'Aurora Estudio' };
+  const his = { id: 'z2', evento: 'post.published', es_historia: true, cliente: 'Aurora Estudio', nombre: 'Historia' };
+  let d = A.decidir({ ...base, auto: { ppub: true, hpub: false }, publicadas: [publ, his], zernio: [] });
+  ok(d.envios.length === 1 && d.envios[0].titulo === 'Publicado · Carta de invierno' && d.envios[0].cuerpo === 'Aurora Estudio' && d.envios[0].abrir === 'pub/aurora-2031-01/s1' && d.envios[0].urgente === false && d.zernio.join() === 'z1,z2',
+    'decidir: «Publicado · <nombre>» con «Al publicarse»; la historia, sin el suyo; las dos quedan avisadas', JSON.stringify(d));
+  d = A.decidir({ ...base, auto: { ppub: false, hpub: true }, publicadas: [publ, his] });
+  ok(d.envios.length === 1 && d.envios[0].titulo === 'Publicada · Historia' && d.envios[0].abrir === 'hoy', 'decidir: «Publicada · Historia», a Hoy', JSON.stringify(d.envios));
+  d = A.decidir({ ...base, auto: { fallo: true }, zernio: [{ ...publ, id: 'z3' }] });
+  ok(!d.envios.length && d.zernio.join() === 'z3', 'decidir: una publicada en `zernio` nunca como fallo', JSON.stringify(d.envios));
+  const fh = { id: 'z4', evento: 'post.failed', es_historia: true, cliente: 'Aurora Estudio', nombre: 'Historia' };
+  ok(!A.decidir({ ...base, auto: { fallo: true, hfallo: false }, zernio: [fh] }).envios.length, 'decidir: el fallo de una historia con «hfallo» apagado, sin aviso');
+  ok(A.decidir({ ...base, auto: { fallo: true }, zernio: [fh] }).envios.length === 1, 'decidir: una lista de antes (sin «hfallo»), con «fallo»');
+  ok(A.decidir({ ...base, auto: { fallo: false, hfallo: true }, zernio: [fh] }).envios.length === 1, 'decidir: con «hfallo», aunque «fallo» esté apagado');
+  d = A.decidir({ ...base, auto: { resumen: true }, local: { dia: '2031-01-15', h: 21, m: 0 }, pubs: [{ tablero: 'a', id: 's1', estado: 'programado', t: '2031-01-15T10:00:00Z', nombre: 'Carta', cliente: 'Aurora' }], zernio_dia: [{ ...publ, mesa: 'a|s1' }] });
+  ok(d.envios.length === 1 && d.envios[0].titulo === 'Hoy: 1 publicada', 'decidir: el resumen no cuenta una publicada como fallo', JSON.stringify(d.envios));
+}
+
 if (SIN_RED) {
-  try { pruebaSinRed(); } catch (e) { fallos++; console.error(ver(e.stack || e)); }
+  try { pruebaSinRed(); await pruebaFuncionSinRed(); } catch (e) { fallos++; console.error(ver(e.stack || e)); }
   console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`);
   process.exit(fallos ? 1 : 0);
 }
@@ -650,12 +676,15 @@ async function main() {
       platforms: [{ platform: 'instagram', status: 'failed', errorMessage: 'Token expired', errorCategory: 'auth_expired' }], ...post }, ...extra });
   await poner(lista({ auto: { fallo: true } }));
   const cuantos = async id => +(await sql(`select count(*) as n from mesa.zernio_eventos where id = 'evt-${RUN}-${id}'`))[0].n;
+  let fila;
   r = await zernio(evento('sin'), {});
   ok(r.status === 401 && !(await cuantos('sin')), 'sin X-Zernio-Signature: 401, nada guardado', r.text);
   r = await zernio(evento('mala'), { 'X-Zernio-Signature': firmar('otro cuerpo') });
   ok(r.status === 400 && !(await cuantos('mala')), 'con la firma mal: 400, nada guardado', r.text);
   r = await zernio(evento('pub', { event: 'post.published' }));
-  ok(r.status === 200 && r.json && r.json.ignorado && !(await cuantos('pub')), 'post.published: 200 e ignorado', r.text);
+  fila = (await sql(`select omitido, avisado is not null as avisado, error, categoria from mesa.zernio_eventos where id = 'evt-${RUN}-pub'`))[0];
+  ok(r.status === 200 && r.json && !r.json.ignorado && (await cuantos('pub')) === 1 && fila.omitido && fila.avisado && fila.error === null && fila.categoria === null,
+    'post.published (esquema 11, D-648): 200 y guardado; sin «Al publicarse», sin avisar (omitido), sin error ni categoría', r.text + ' · ' + JSON.stringify(fila));
   await marcar();
   let t0 = Date.now();
   r = await zernio(evento('e1'));
@@ -663,7 +692,7 @@ async function main() {
   l = al(await llegados(), 'ok');
   ok(l.length === 1 && l[0].titulo === 'No se publicó: Aurora Estudio · Carta de invierno' && l[0].aviso.notification.body === 'Zernio: la cuenta pidió volver a conectarse.'
     && l[0].aviso.notification.navigate === `${BASE}#pub/${TAB}/${SL('s1')}` && l[0].h.urgency === 'high' && l[0].h.ttl === '86400', 'avisa al momento: título, categoría en español, a su publicación, high, TTL 86400', JSON.stringify(l.map(x => [x.aviso, x.h.urgency, x.h.ttl])));
-  let fila = (await sql(`select mesa, avisado is not null as avisado, categoria, error from mesa.zernio_eventos where id = 'evt-${RUN}-e1'`))[0];
+  fila = (await sql(`select mesa, avisado is not null as avisado, categoria, error from mesa.zernio_eventos where id = 'evt-${RUN}-e1'`))[0];
   ok(fila && fila.mesa === `${TAB}|${SL('s1')}` && fila.avisado && fila.categoria === 'auth_expired' && fila.error === 'Token expired', 'casado por mesaSlot y mesaClient (el de enero: el de hora más cercana) y apuntado como avisado', JSON.stringify(fila));
   await marcar();
   r = await zernio(evento('e1'));
@@ -710,6 +739,44 @@ async function main() {
   r = await K('mesa_zernio_eventos', { dispositivo: DK, app: APP, desde: e1 ? e1.n : 0 });
   ok(bien(r) && !r.json.eventos.some(x => x.id === e1.id), 'desde un número: solo lo de después');
 
+  console.log('Lo que Zernio publicó (esquema 11, D-648)');
+  const atras = async (...ids) => sql(`update mesa.zernio_eventos set recibido = now() - interval '1 minute' where id in (${ids.map(i => `'evt-${RUN}-${i}'`).join(', ')})`);
+  const pubEv = (id, extra = {}, post = {}) => evento(id, { event: 'post.published', timestamp: new Date().toISOString(), ...extra }, { platforms: [{ platform: 'instagram', status: 'published' }], ...post });
+  const estado = async id => (await sql(`select mesa, omitido, avisado is not null as avisado from mesa.zernio_eventos where id = 'evt-${RUN}-${id}'`))[0];
+  await poner(lista({ auto: { fallo: true, ppub: true, hpub: true, hfallo: false } }));
+  await marcar(); t0 = Date.now();
+  r = await zernio(pubEv('pu1'));
+  ok(r.status === 200 && Date.now() - t0 < 5000 && !(await llegados()).length, `uno publicado: 200 (${Date.now() - t0} ms) y no avisa al momento (lo avisa la pasada)`, r.text + ' · ' + titulos(await llegados()));
+  fila = await estado('pu1');
+  ok(fila && fila.mesa === `${TAB}|${SL('s1')}` && !fila.avisado && !fila.omitido, 'casado y por avisar', JSON.stringify(fila));
+  r = await zernio(pubEv('pu2', {}, { metadata: undefined, content: 'Otro caption' }));
+  fila = await estado('pu2');
+  ok(fila && fila.mesa === null && fila.avisado && fila.omitido, 'sin casar (también una cancelada en la Mesa): guardado, sin avisar', JSON.stringify(fila));
+  r = await zernio(pubEv('pu3', { timestamp: new Date(Date.now() - 20 * 60000).toISOString() }));
+  fila = await estado('pu3');
+  ok(fila && fila.avisado && fila.omitido, 'uno de hace más de 15 min (un reintento de Zernio): nunca un «Publicado» atrasado', JSON.stringify(fila));
+  r = await zernio(pubEv('pu4', {}, { metadata: { mesaStory: 'h-' + RUN, mesaClient: AUR.id }, content: undefined }));
+  fila = await estado('pu4');
+  ok(fila && fila.mesa === null && !fila.avisado, 'una historia, con su cliente: por avisar', JSON.stringify(fila));
+  r = await zernio(evento('pu5', {}, { metadata: { mesaStory: 'h2-' + RUN, mesaClient: AUR.id }, content: undefined }));
+  fila = await estado('pu5');
+  ok(fila && fila.avisado && fila.omitido && !(await llegados()).length, 'el fallo de una historia con «hfallo» apagado: sin avisar, aunque «fallo» esté encendido', JSON.stringify(fila));
+  await atras('pu1', 'pu4'); await marcar(); await tic(M(300)); l = al(await llegados(), 'ok');
+  const pu1 = l.find(x => x.titulo === 'Publicado · Carta de invierno'), pu4 = l.find(x => x.titulo === 'Publicada · Historia');
+  ok(l.length === 2 && pu1 && pu1.aviso.notification.body === 'Aurora Estudio' && pu1.aviso.notification.navigate === `${BASE}#pub/${TAB}/${SL('s1')}` && pu1.h.urgency !== 'high'
+    && pu4 && pu4.aviso.notification.navigate === `${BASE}#hoy`, 'la pasada: «Publicado · <nombre>» a su publicación y «Publicada · Historia» a Hoy, sin prisa', titulos(l) + ' · ' + JSON.stringify(l.map(x => [x.aviso && x.aviso.notification, x.h.urgency])));
+  ok((await estado('pu1')).avisado && (await estado('pu4')).avisado, 'y quedan avisadas');
+  await marcar(); await tic(M(301));
+  ok(!al(await llegados(), 'ok').length, 'y no las repite');
+  // con «Al publicarse» apagado al llegar, no; un fallo después de publicada, sí (el plan B: Zernio dice publicado y luego falla)
+  await poner(lista({ auto: { fallo: true, ppub: false } }));
+  r = await zernio(pubEv('pu6')); fila = await estado('pu6');
+  ok(fila && fila.omitido, 'sin «Al publicarse»: sin avisar', JSON.stringify(fila));
+  await marcar(); r = await zernio(evento('pu7'));
+  ok(al(await llegados(), 'ok').some(x => x.titulo === 'No se publicó: Aurora Estudio · Carta de invierno'), 'un fallo después de publicada: avisa', titulos(await llegados()));
+  r = await K('mesa_zernio_eventos', { dispositivo: DK, app: APP, desde: 0, limite: 500 });
+  ok(bien(r) && r.json.eventos.some(x => x.id === `evt-${RUN}-pu1` && x.evento === 'post.published'), 'la Mesa lee también lo publicado');
+
   console.log('avisos-zernio contra el Zernio simulado');
   w = web(['zernio'], { ZERNIO_PRUEBAS_CLAVE: CZ });
   ok(w.ok && /zernio-falso desplegada/.test(w.out), 'tools/web.mjs zernio pruebas, con una clave inventada', w.out);
@@ -718,8 +785,8 @@ async function main() {
   w = web(['avisos-zernio', 'si'], { ZERNIO_PRUEBAS_CLAVE: CZ });
   w = web(['avisos-zernio', 'si'], { ZERNIO_PRUEBAS_CLAVE: CZ });
   let wh = await sql(`select nombre, url, eventos, secreto = '${ZSEC}' as coincide from mesa.zernio_falso_webhooks where nombre = 'mesa-avisos'`);   // un nombre con «secret» saldría tapado
-  ok(w.ok && wh.length === 1 && wh[0].url === `${FN}/zernio` && JSON.stringify(wh[0].eventos) === '["post.failed","post.partial"]' && wh[0].coincide === true && !w.out.includes(ZSEC) && !w.out.includes(CZ),
-    'avisos-zernio pruebas si (dos veces): uno solo, con la dirección de la función, sus dos eventos y el secreto de .env, sin enseñarlo', w.out + ' · ' + JSON.stringify(wh.map(x => ({ ...x }))));
+  ok(w.ok && wh.length === 1 && wh[0].url === `${FN}/zernio` && JSON.stringify(wh[0].eventos) === '["post.failed","post.partial","post.published"]' && wh[0].coincide === true && !w.out.includes(ZSEC) && !w.out.includes(CZ),
+    'avisos-zernio pruebas si (dos veces): uno solo, con la dirección de la función, sus tres eventos (D-648) y el secreto de .env, sin enseñarlo', w.out + ' · ' + JSON.stringify(wh.map(x => ({ ...x }))));
   w = web(['avisos-zernio', 'no'], { ZERNIO_PRUEBAS_CLAVE: CZ });
   wh = await sql(`select 1 from mesa.zernio_falso_webhooks where nombre = 'mesa-avisos'`);
   ok(w.ok && !wh.length, 'avisos-zernio pruebas no: lo quita', w.out);

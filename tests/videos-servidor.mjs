@@ -164,9 +164,9 @@ async function sinRed() {
   ok(!/delete\s+from\s+storage\.objects/i.test(esq + msql + vid + tar + leerArchivo('tools/web.mjs')), 'GG7 nunca se borra un archivo con SQL (no borraría el archivo): solo por la API de Storage');
   ok(/videos: 3600/.test(fir) && /RUTA_VIDEO/.test(fir) && /publicaciones\?select=video&visible=is\.true/.test(fir) && /PERMITIDO = \(o: string \| null\) => !!o && \(o === 'https:\/\/clientes\.uribevisuals\.studio'/.test(fir),
     'GG7 firmar: los vídeos una hora, su ruta de tres partes, solo lo de una fila visible, y solo para el portal (Kevin firma con su sesión)');
-  ok(/v_archivo constant integer := 10;/.test(msql) && /grant execute on function public\.mesa_videos_pendientes\(jsonb\), public\.mesa_videos_hecho\(jsonb\) to service_role;/.test(msql)
+  ok(/v_archivo constant integer := (1[0-9]|[2-9][0-9]);/.test(msql) && /grant execute on function public\.mesa_videos_pendientes\(jsonb\), public\.mesa_videos_hecho\(jsonb\) to service_role;/.test(msql)
     && /revoke all on function public\.mesa_videos_pendientes\(jsonb\), public\.mesa_videos_hecho\(jsonb\) from public, anon, authenticated, service_role;/.test(msql),
-    'GG7 mesa.sql esquema 10: las dos funciones del borrado, solo para la función (service_role)');
+    'GG7 mesa.sql esquema 10 o posterior (11 desde D-648): las dos funciones del borrado, solo para la función (service_role)');
   ok(!/x-videos-llave', '[A-Za-z0-9_-]{32}/.test(tar) && /vault\.decrypted_secrets/.test(tar) && /'0 2,3 \* \* \*'/.test(tar), 'GG7 la tarea: a las 02:00 y 03:00 UTC, la llave leída de Vault (nunca en la orden)');
   ordenesSinRed();
 }

@@ -6,12 +6,14 @@
 //   POST /functions/v1/avisos/tic     la pasada de cada minuto (la tarea de `tools/web.mjs avisos-tarea`, o `mesa_avisos_probar`):
 //                                     cabecera `x-avisos-tic` = AVISOS_TIC (una llave propia, en Vault). Manda lo que toca con `t`
 //                                     en (ahora − 15 min, ahora] y aún no enviado, lo nuevo del portal (`auto.cliente`), el resumen
-//                                     de las 21:00 (`auto.resumen`), los fallos de Zernio que no salieron al momento y los «Probar
+//                                     de las 21:00 (`auto.resumen`), los fallos de Zernio que no salieron al momento, lo que Zernio
+//                                     publicó (`publicadas`, con `ppub` o `hpub`: «Publicado · <nombre>», D-648) y los «Probar
 //                                     aviso» en cola. Más de 3 en una pasada: uno solo, «N avisos». En pruebas (AVISOS_PRUEBAS=1),
 //                                     `{ "ahora": ISO }` en el cuerpo fija la hora; en el real, nunca.
 //   POST /functions/v1/avisos/zernio  el aviso automático de Zernio: `X-Zernio-Signature` = HMAC-SHA256 en hex del cuerpo crudo con
-//                                     AVISOS_ZERNIO_SECRETO (sin cabecera o sin secreto: 401; no coincide: 400). Solo `post.failed` y
-//                                     `post.partial` (lo demás, 200 y nada); cada evento una vez; con `auto.fallo`, avisa al momento.
+//                                     AVISOS_ZERNIO_SECRETO (sin cabecera o sin secreto: 401; no coincide: 400). Solo `post.failed`,
+//                                     `post.partial` y `post.published` (D-648; lo demás, 200 y nada); cada evento una vez; un fallo,
+//                                     con su casilla, avisa al momento; una publicada solo se guarda (la avisa la pasada).
 //                                     Contesta en menos de 5 s (los avisos al servicio, como mucho 2,5 s; si no, salen en la pasada).
 // Se despliega sin JWT (`verify_jwt` false): a `tic` lo llama pg_net con su llave y a `zernio`, Zernio con su firma. Ni la clave
 // pública de la Mesa ni una sesión abren nada aquí; la Mesa habla con el servidor por sus funciones `mesa_avisos_*`.
@@ -155,6 +157,17 @@ export function avisoFallo(z: Fila): Aviso {
   return { titulo: de ? `${que}: ${de}` : `${que} una publicación`, cuerpo: cat ? `Zernio: ${cat}.` : 'Zernio no dijo por qué.', abrir, urgente: true, ttl: 86400 };
 }
 
+// Lo que Zernio publicó (D-648): «Publicado · F.A 2.1», debajo su cliente, abre la publicación; una historia, «Publicada · Historia»
+// (en el servidor no se casa con su tablero: abre Hoy). Sin prisa: la pasada lo agrupa con lo demás (D-476).
+export function avisoPublicado(z: Fila): Aviso {
+  const cli = str(z.cliente);
+  if (z.es_historia === true) return { titulo: 'Publicada · Historia', cuerpo: cli, abrir: 'hoy', urgente: false, ttl: 3600 };
+  return { titulo: `Publicado · ${str(z.nombre) || 'una publicación'}`, cuerpo: cli, abrir: z.slot ? ruta('pub', str(z.tablero), str(z.slot)) : 'hoy', urgente: false, ttl: 3600 };
+}
+// Un fallo de una historia avisa con su casilla, `hfallo`; una lista de antes, sin ella, con la de las publicaciones (D-648)
+const falloOn = (auto: Fila, z: Fila): boolean => (z.es_historia === true && typeof auto.hfallo === 'boolean' ? auto.hfallo : auto.fallo === true);
+const FALLOS = new Set(['post.failed', 'post.partial']);
+
 // Lo del portal, uno por cliente y pasada: «Aurora aprobó Carta de invierno», «… pidió cambios en …», «… comentó …»; varios del
 // mismo cliente, «Aurora: 3 respuestas». Nada de lo que escribió Kevin ni las retiradas.
 export function avisosPortal(p: { aprobaciones?: Fila[]; comentarios?: Fila[]; comentarios_sesion?: Fila[] }): Aviso[] {
@@ -228,13 +241,18 @@ export function decidir(d: any): { envios: Aviso[]; claves: string[]; zernio: st
   const kr = 'resumen|' + str(loc.dia);
   if (auto.resumen === true && loc.dia && loc.h === 21 && typeof loc.m === 'number' && loc.m < 15 && !ya.has(kr)) {
     claves.push(kr);
-    const r = avisoResumen(Array.isArray(d.pubs) ? d.pubs : [], Array.isArray(d.zernio_dia) ? d.zernio_dia : [], ahora);
+    const r = avisoResumen(Array.isArray(d.pubs) ? d.pubs : [], (Array.isArray(d.zernio_dia) ? d.zernio_dia : []).filter((z: Fila) => FALLOS.has(str(z.evento))), ahora);   // only failures (D-648)
     if (r) items.push(r);
   }
   if (auto.cliente === true) items.push(...avisosPortal(objeto(d.portal) ? d.portal : {}));
   for (const z of Array.isArray(d.zernio) ? d.zernio : []) {
     zernio.push(str(z.id));
-    if (auto.fallo === true) items.push(avisoFallo(z));
+    if (!FALLOS.has(str(z.evento))) continue;   // a published one never as a failure (D-648)
+    if (falloOn(auto, z)) items.push(avisoFallo(z));
+  }
+  for (const z of Array.isArray(d.publicadas) ? d.publicadas : []) {
+    zernio.push(str(z.id));
+    if (str(z.evento) === 'post.published' && (z.es_historia === true ? auto.hpub : auto.ppub) === true) items.push(avisoPublicado(z));
   }
   const envios = items.length > 3
     ? [{ titulo: `${items.length} avisos`, cuerpo: items.map((x) => x.titulo).join(' · '), abrir: 'hoy', urgente: items.some((x) => x.urgente), ttl: Math.max(...items.map((x) => x.ttl)) }]
@@ -245,12 +263,13 @@ export function decidir(d: any): { envios: Aviso[]; claves: string[]; zernio: st
 
 // Un evento de Zernio, en la forma que guarda `mesa_zernio_guardar`. Se lee con holgura (`event` o `type`; el post en `post`,
 // `data.post` o `data`; el error y su categoría en la plataforma que falló o en el post). Sin id, uno de su contenido (sus
-// reintentos son el mismo cuerpo). Null: un evento que no es un fallo (se ignora).
+// reintentos son el mismo cuerpo). Null: un evento que no es un fallo ni una publicada (se ignora; también el de prueba de Zernio,
+// `webhook.test`).
 // deno-lint-ignore no-explicit-any
 export async function normalizar(js: any, crudo: Uint8Array): Promise<Fila | null> {
   if (!objeto(js)) return null;
   const evento = str(js.event) || str(js.type);
-  if (evento !== 'post.failed' && evento !== 'post.partial') return null;
+  if (evento !== 'post.failed' && evento !== 'post.partial' && evento !== 'post.published') return null;
   const data = objeto(js.data) ? js.data : {};
   const post = objeto(js.post) ? js.post : objeto(data.post) ? data.post : (data._id || data.id ? data : {});
   let id = str(js.id) || str(js.eventId) || str(data.eventId);
@@ -262,8 +281,9 @@ export async function normalizar(js: any, crudo: Uint8Array): Promise<Fila | nul
   const mala = plats.find((p: Fila) => p.status === 'failed' || p.errorMessage || p.error) || {};
   const textoDe = (v: unknown) => (typeof v === 'string' ? v : objeto(v) ? str(v.message) : '');
   const catDe = (v: unknown) => (objeto(v) ? str(v.category) || str(v.errorCategory) : '');
-  const error = textoDe(mala.errorMessage) || textoDe(mala.error) || textoDe(post.errorMessage) || textoDe(post.error) || textoDe(js.error);
-  const categoria = (str(mala.errorCategory) || catDe(mala.error) || str(post.errorCategory) || catDe(post.error) || str(js.errorCategory) || catDe(js.error)).toLowerCase();
+  const pub = evento === 'post.published';   // a published one: no error to read (D-648)
+  const error = pub ? '' : textoDe(mala.errorMessage) || textoDe(mala.error) || textoDe(post.errorMessage) || textoDe(post.error) || textoDe(js.error);
+  const categoria = pub ? '' : (str(mala.errorCategory) || catDe(mala.error) || str(post.errorCategory) || catDe(post.error) || str(js.errorCategory) || catDe(js.error)).toLowerCase();
   const contenido = typeof post.content === 'string' && post.content.trim() ? post.content : null;
   return {
     id, evento,
@@ -371,7 +391,7 @@ async function zernio(req: Request, cfg: Cfg): Promise<Response> {
   if (!ev) return json({ ok: true, ignorado: true });
   const g = await rpc(cfg, 'mesa_zernio_guardar', { evento: ev });
   if (!g || g.ok !== true) return mal('servidor', 500, 'no se guardó');
-  if (g.nuevo && g.avisar) {
+  if (g.nuevo && g.avisar && FALLOS.has(str(ev.evento))) {   // a published one, by the pass (D-648)
     // Al momento, con poco margen: lo que no salga aquí, lo recoge la pasada (lo que lleva más de 30 s sin avisar).
     const aps: Aparato[] = Array.isArray(g.aparatos) ? g.aparatos : [];
     const a = avisoFallo(g);

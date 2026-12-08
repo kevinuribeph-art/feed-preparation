@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 10;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597)
+  v_archivo constant integer := 11;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -1085,7 +1085,7 @@ create index if not exists avisos_enviados_hora on mesa.avisos_enviados (enviado
 create table if not exists mesa.zernio_eventos (
   id         text primary key check (id ~ '^[A-Za-z0-9_.:-]{1,100}$'),      -- el del evento de Zernio: sus reintentos no repiten
   n          bigint generated always as identity unique,                    -- el orden en que llegaron (mesa_zernio_eventos desde n)
-  evento     text not null check (evento in ('post.failed', 'post.partial')),
+  evento     text not null constraint zernio_eventos_evento_check check (evento in ('post.failed', 'post.partial', 'post.published')),
   post       text check (post is null or post ~ '^[A-Za-z0-9_-]{1,64}$'),  -- el id del post en Zernio
   metadata   jsonb check (metadata is null or (jsonb_typeof(metadata) = 'object' and octet_length(metadata::text) <= 2048)),
   programada timestamptz,                                                   -- su scheduledFor
@@ -1098,6 +1098,17 @@ create table if not exists mesa.zernio_eventos (
   avisado    timestamptz,                                                   -- ya se avisó (o se decidió no avisar)
   omitido    boolean not null default false                                 -- no se avisó: «fallo» apagado o llegó tarde
 );
+-- La que ya existe (esquema 7 a 10) lleva el CHECK de antes, sin nombre: se quita cualquier CHECK de su columna `evento`, buscado en
+-- `pg_constraint`, y se pone el nuevo con su nombre (esquema 11, D-648: también `post.published`). Vale aplicarlo otra vez.
+do $$
+declare r record;
+begin
+  for r in select c.conname from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+            where c.conrelid = 'mesa.zernio_eventos'::regclass and c.contype = 'c' and a.attname = 'evento' loop
+    execute format('alter table mesa.zernio_eventos drop constraint %I', r.conname);
+  end loop;
+  alter table mesa.zernio_eventos add constraint zernio_eventos_evento_check check (evento in ('post.failed', 'post.partial', 'post.published'));
+end $$;
 create index if not exists zernio_eventos_recibido on mesa.zernio_eventos (recibido);
 create index if not exists zernio_eventos_programada on mesa.zernio_eventos (programada);
 create table if not exists mesa.avisos_cursor (
@@ -1483,7 +1494,7 @@ declare
   v_tz text;
   v_loc timestamp;
   v_dia text;
-  v_avisos jsonb; v_env jsonb; v_pubs jsonb; v_zdia jsonb; v_zer jsonb;
+  v_avisos jsonb; v_env jsonb; v_pubs jsonb; v_zdia jsonb; v_zer jsonb; v_zpub jsonb;
   v_apr jsonb; v_com jsonb; v_cse jsonb;
   v_c_apr timestamptz; v_c_com timestamptz; v_c_cse timestamptz;
 begin
@@ -1537,10 +1548,19 @@ begin
            || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.programada, z.n), '[]'::jsonb) into v_zdia
     from mesa.zernio_eventos z
    where z.programada between v_ahora - interval '2 days' and v_ahora + interval '2 days'
-     and to_char(z.programada at time zone v_tz, 'YYYY-MM-DD') = v_dia;
+     and to_char(z.programada at time zone v_tz, 'YYYY-MM-DD') = v_dia
+     and z.evento in ('post.failed', 'post.partial');   -- los fallos del día, para el resumen (esquema 11: nunca una publicada)
+  -- Los fallos sin avisar (esquema 11: solo fallos, filtrados dentro de su `limit`; `es_historia`, para «Si una historia no se
+  -- publica», D-648) y, aparte y con su propio `limit`, las publicadas sin avisar (`publicadas`, que solo lee la función nueva).
   select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'categoria', z.categoria,
-           'programada', z.programada) || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.n), '[]'::jsonb) into v_zer
+           'programada', z.programada, 'es_historia', coalesce(z.metadata ? 'mesaStory', false)) || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.n), '[]'::jsonb) into v_zer
     from (select * from mesa.zernio_eventos x where x.avisado is null and x.recibido <= now() - interval '30 seconds'
+             and x.evento in ('post.failed', 'post.partial')
+           order by x.n limit 50) z;
+  select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'evento', z.evento, 'mesa', z.mesa, 'programada', z.programada,
+           'es_historia', coalesce(z.metadata ? 'mesaStory', false)) || mesa.avisos_nombre(v_l, z.mesa, z.metadata) order by z.n), '[]'::jsonb) into v_zpub
+    from (select * from mesa.zernio_eventos x where x.avisado is null and x.recibido <= now() - interval '30 seconds'
+             and x.evento = 'post.published'
            order by x.n limit 50) z;
 
   -- Lo nuevo del portal: sus filas solo se leen. `kevin`: lo escribió Kevin (no se avisa, pero el cursor pasa).
@@ -1592,7 +1612,7 @@ begin
     'portal', jsonb_build_object('aprobaciones', v_apr, 'comentarios', v_com, 'comentarios_sesion', v_cse),
     'cursor', jsonb_build_object('aprobaciones', coalesce(v_c_apr, c.aprobaciones), 'comentarios', coalesce(v_c_com, c.comentarios),
                                  'comentarios_sesion', coalesce(v_c_cse, c.comentarios_sesion)),
-    'zernio', v_zer, 'zernio_dia', v_zdia);
+    'zernio', v_zer, 'zernio_dia', v_zdia, 'publicadas', v_zpub);
 end $$;
 
 -- Lo hecho en una pasada o al llegar un evento de Zernio (solo la función): las claves enviadas, los eventos de Zernio ya
@@ -1643,7 +1663,10 @@ end $$;
 -- historia (`mesaStory`) no se casa (`mesa` null: se avisa con «Historia» y su cliente). Sin metadata (o sin casar), por la hora
 -- (`programada` igual a la `t` de una de `pubs`, ±60 s) y la `firma` del caption (sin caption, no). Con `auto.fallo` apagado
 -- (o sin lista) queda como avisado sin avisar (`omitido`): encenderlo después no trae los de antes. Devuelve con quién se casó,
--- cómo se llama y, si hay que avisar, los aparatos.
+-- cómo se llama y, si hay que avisar, los aparatos. Esquema 11 (D-648): también `post.published`. Un fallo de una historia avisa
+-- con `hfallo` (una lista de antes, sin él: con `fallo`, como siempre); una publicada, con `ppub` (o `hpub`, una historia), solo
+-- si se casó (una historia, con su cliente) y si Zernio dice que fue hace menos de 15 min (sus reintentos llegan hasta ~51 h):
+-- nunca un «Publicado» atrasado. La avisa la pasada, no la ruta de Zernio (así se agrupa con lo demás, D-476).
 create or replace function public.mesa_zernio_guardar(evento jsonb) returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -1659,12 +1682,14 @@ declare
   v_cli text;
   v_l jsonb;
   v_avisar boolean;
+  v_hist boolean;
+  v_hora timestamptz;
 begin
   if jsonb_typeof(e) is distinct from 'object' then return mesa.rechazo('forma', 400, 'evento: un objeto'); end if;
   v_id := e ->> 'id';
   v_ev := e ->> 'evento';
   if coalesce(v_id, '') !~ '^[A-Za-z0-9_.:-]{1,100}$' then return mesa.rechazo('forma', 400, 'evento.id: de 1 a 100 letras, cifras, _ . : o -'); end if;
-  if coalesce(v_ev, '') not in ('post.failed', 'post.partial') then return mesa.rechazo('forma', 400, 'evento.evento: post.failed o post.partial'); end if;
+  if coalesce(v_ev, '') not in ('post.failed', 'post.partial', 'post.published') then return mesa.rechazo('forma', 400, 'evento.evento: post.failed, post.partial o post.published'); end if;
   if jsonb_typeof(e -> 'metadata') = 'object' and octet_length((e -> 'metadata')::text) <= 2048 then v_meta := e -> 'metadata'; end if;
   v_prog := mesa.hora_ok(e ->> 'programada');
   if coalesce(e ->> 'firma', '') ~ '^[0-9a-f]{12}$' then v_firma := e ->> 'firma'; end if;
@@ -1674,7 +1699,8 @@ begin
   values (v_id, v_ev, case when coalesce(e ->> 'post', '') ~ '^[A-Za-z0-9_-]{1,64}$' then e ->> 'post' end, v_meta, v_prog,
           left(e ->> 'error', 500), case when coalesce(e ->> 'categoria', '') ~ '^[a-z_]{1,60}$' then e ->> 'categoria' end,
           coalesce(mesa.hora_ok(e ->> 'hora'), now()), v_firma)
-  on conflict (id) do nothing;
+  on conflict (id) do nothing
+  returning hora into v_hora;
   if not found then return jsonb_build_object('ok', true, 'nuevo', false, 'id', v_id); end if;
 
   select x.valor into v_l from mesa.avisos_lista x where x.id;
@@ -1696,11 +1722,20 @@ begin
      order by abs(extract(epoch from (p ->> 't')::timestamptz - v_prog)), p ->> 'tablero', p ->> 'id'
      limit 1;
   end if;
-  v_avisar := coalesce(v_l -> 'auto' -> 'fallo' = 'true'::jsonb, false);
+  v_hist := coalesce(v_meta ? 'mesaStory', false);
+  if v_ev = 'post.published' then
+    v_avisar := coalesce(v_l -> 'auto' -> (case when v_hist then 'hpub' else 'ppub' end) = 'true'::jsonb, false)
+                and (v_mesa is not null or (v_hist and v_cli is not null))
+                and v_hora > now() - interval '15 minutes';
+  elsif v_hist and v_l -> 'auto' ? 'hfallo' then
+    v_avisar := coalesce(v_l -> 'auto' -> 'hfallo' = 'true'::jsonb, false);
+  else
+    v_avisar := coalesce(v_l -> 'auto' -> 'fallo' = 'true'::jsonb, false);
+  end if;
   update mesa.zernio_eventos z
      set mesa = v_mesa, avisado = case when v_avisar then null else now() end, omitido = not v_avisar
    where z.id = v_id;
-  return jsonb_build_object('ok', true, 'nuevo', true, 'avisar', v_avisar, 'id', v_id, 'evento', v_ev, 'mesa', v_mesa,
+  return jsonb_build_object('ok', true, 'nuevo', true, 'avisar', v_avisar, 'id', v_id, 'evento', v_ev, 'mesa', v_mesa, 'es_historia', v_hist,
            'categoria', case when coalesce(e ->> 'categoria', '') ~ '^[a-z_]{1,60}$' then e ->> 'categoria' end)
     || mesa.avisos_nombre(v_l, v_mesa, v_meta)
     || jsonb_build_object('aparatos', case when v_avisar then mesa.avisos_destinos() else '[]'::jsonb end);

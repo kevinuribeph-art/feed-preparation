@@ -60,8 +60,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   de una factura y la fecha de renegociar de un acuerdo (D-508: `entFecha`, `entEliminar`, `entDevolver`, `cobVence`, `acuRenegociar`, con su
   regla en el núcleo), en `mesa-movil-ops7`, y el fin de una tarea de varios días (D-592: «Hasta» en su hoja, `tareaFin`), en
   `mesa-movil-ops8`, y el vídeo de un reel (D-605: `videoPoner`, la referencia que deja la subida o `null`), en `mesa-movil-ops9`, y el estado de un
-  cliente (D-642: `cliEstado`, `{estado, motivo}`, con su regla en el núcleo; en «Clientes», deslizando su tarjeta, «Estado», D-643), en `mesa-movil-ops10`: cada una, una cola que una Mesa anterior
-  no lee (la siguiente, `-ops11`). El
+  cliente (D-642: `cliEstado`, `{estado, motivo}`, con su regla en el núcleo; en «Clientes», deslizando su tarjeta, «Estado», D-643), en `mesa-movil-ops10`, y cada casilla de «Avisos», que va por cosas con una página cada una (D-645, D-646: `avAjuste`, su clave y `{on}`; el «cuándo» de un tipo sigue en la sexta), en `mesa-movil-ops11`: cada una, una cola que una Mesa anterior
+  no lee (la siguiente, `-ops12`). El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la
   dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo.
@@ -92,7 +92,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   lote 7 de «Mesa 6.0» las skills programan por ella desde la Mesa: `MESA.zernio.{subir, programar, posts, post, cambiar, borrar,
   cuentas}` (en `mesa.js`, con `funcion()` de `portal/supa.js`, D-488); `MESA.startZernio` y `tools/zernio.mjs`, de reserva.
   `zernio-falso.ts`, su Zernio simulado, y `servidor/zernio-pruebas.sql`, lo que guarda de lo subido, solo en el proyecto de pruebas.
-- Los avisos del iPhone (D-471, D-472, esquema `mesa` 7): la lista que sube la Mesa (`mesa_avisos_poner`, con el turno), los aparatos
+- Los avisos del iPhone (D-471, D-472, esquema `mesa` 7; por lo que son, D-645 a D-648, esquema `mesa` 11: «Falta programar» lo pone la Mesa en su lista; «Publicado», `post.published` de Zernio, lo avisa la pasada): la lista que sube la Mesa (`mesa_avisos_poner`, con el turno), los aparatos
   (`mesa_avisos_aparato`, `mesa_avisos_clave`, `mesa_avisos_probar`) y lo que dijo Zernio (`mesa_zernio_eventos`), todo por RPC.
   `servidor/funciones/avisos.ts` (sin JWT: `tic`, con su llave propia `AVISOS_TIC`, y `zernio`, con su firma) manda el Web Push
   declarativo de iOS 18.4 (VAPID y `aes128gcm` sin librerías) solo a `*.push.apple.com`; la tarea de cada minuto (pg_cron + pg_net, en

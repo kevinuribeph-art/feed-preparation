@@ -16559,7 +16559,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [39, 39, 34], 'las versiones');   // 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [40, 40, 35], 'las versiones');   // 40 y v35 desde la 5.08 (D-645), a propósito; 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -30435,7 +30435,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [34, 39], 'las versiones');   // al día a propósito: v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [35, 40], 'las versiones');   // al día a propósito: v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -31418,7 +31418,7 @@
     const at0 = '2026-11-03T10:00:00.000Z', res = IF_RES('2026-10', 2); res.cifras.seguidores = { valor: 2431, anterior: null };
     await infPoner({ cliente: CLIENTE, mes: '2026-10', porque: null, resumen: res, resumenAt: at0, at: at0 });
     const blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text());
-    igual(d.v, 34, 'la versión del archivo');   // al día a propósito: v34 desde la 5.07 (D-637); v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
+    igual(d.v, 35, 'la versión del archivo');   // al día a propósito: v35 desde la 5.08 (D-645); v34 desde la 5.07 (D-637); v33 desde la 5.00 (D-599); v32 desde la 4.99 (D-590); v31 desde la 4.77 (D-471)
     igual((d.meses || []).find(x => x.cliente === CLIENTE && x.mes === '2026-10').resumen.cifras.seguidores, { valor: 2431, anterior: null }, 'el archivo no lleva los seguidores');
     await M._test.mesBorrarTodo();
     let x = await M.importData(blob, { confirm: false }); ok(x && x.ok && x.meses === 1, 'no se importa: ' + json(x));

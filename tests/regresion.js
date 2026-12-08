@@ -43380,6 +43380,30 @@
       igual(M.avisosUI.valor(`pub|${M.status().key}|r2`, 'pub'), '1 h antes', 'su propio aviso, como antes');
     } finally { if (M.avisosUI) M.avisosUI.cerrar(); await M._test.avBorrarTodo(); }
   });
+  prueba('HG8', 'Las seis casillas viajan (D-645; archivo v35): exportar las lleva y importar las trae; un archivo de antes (v34, sin ellas) se lee con su sentido nuevo, como lo de este navegador; una Mesa anterior que reescribe el registro sin ellas deja leer lo de antes otra vez, nunca las apaga a ciegas', async () => {
+    await tablero([pub(1)]); await M._test.avBorrarTodo();
+    try {
+      ok((await M.avisos.ajuste('ppub', true)).ok && (await M.avisos.ajuste('hfalta', true)).ok, 'no se encendieron');
+      await M.flush();
+      const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
+      igual(d.v, V_ARCHIVO, 'la versión del archivo');
+      const aj = (d.avisos || []).find(r => r.id === 'ajustes'); ok(aj, 'sin sus ajustes');
+      igual(['pfalta', 'ppub', 'hfalta', 'hpub', 'hfallo', 'reneg'].map(k => aj.auto[k]), [false, true, true, false, false, false], 'las seis en el archivo');
+      await M._test.avBorrarTodo();
+      ok(!(await M.importData(d, { confirm: false })).error, 'no se importa');
+      igual([M.avisos.ajustes().auto.ppub, M.avisos.ajustes().auto.hfalta], [true, true], 'lo importado');
+      // un v34: su registro, sin las seis
+      await M._test.avBorrarTodo();
+      const v34 = { ...d, v: 34, avisos: [{ id: 'ajustes', auto: { fallo: true, cliente: false, reel: false, resumen: false, laliga: false, caduca: false }, tipos: { ...aj.tipos, pub: { on: true, cuando: ['1h'] }, cob: { on: true, cuando: ['1d'] } }, at: new Date().toISOString() }] };
+      ok(!(await M.importData(v34, { confirm: false })).error, 'un v34 no se importa');
+      const A = M.avisos.ajustes().auto;
+      igual([A.pfalta, A.hfallo, A.reneg, A.ppub], [true, true, true, false], 'un v34, con su sentido nuevo');
+      // una 5.07 lo reescribe sin ellas: se vuelve a leer lo de antes
+      await M._in.idbPut('avisos', 'ajustes', { id: 'ajustes', auto: { fallo: false }, tipos: { ...aj.tipos, pub: { on: false, cuando: ['1h'] } }, at: new Date().toISOString() });
+      await M.avisos.leer();
+      igual([M.avisos.ajustes().auto.pfalta, M.avisos.ajustes().auto.hfallo], [false, false], 'lo que dejó una 5.07');
+    } finally { await M._test.avBorrarTodo(); }
+  });
   // ---- /mesa-80 · lote 7b ----
 
 

@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 34, V_IDB = 39;   // IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 35, V_IDB = 40;   // IndexedDB 40 y v35 desde la 5.08 (seis claves más en los avisos, D-645); IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -32364,16 +32364,16 @@
     } finally { await yeFin(); }
   });
 
-  prueba('YE13', 'El «cuándo» de un tipo (D-474): su flecha abre las seis, varias a la vez, con las de ahora marcadas; sin ninguna, o con «Personalizado» sin número, lo dice y no apunta nada; «Personalizado» con su número y su unidad (con días, su hora); «Listo» es su operación y la fila dice lo nuevo, sin encenderlo', async () => {
+  prueba('YE13', 'El «cuándo» de un tipo (D-474; con las tareas desde D-645, que quita el de las publicaciones): su flecha abre las seis, varias a la vez, con las de ahora marcadas; sin ninguna, o con «Personalizado» sin número, lo dice y no apunta nada; «Personalizado» con su número y su unidad (con días, su hora); «Listo» es su operación y la fila dice lo nuevo, sin encenderlo', async () => {
     const key = await tableroMovil(); await M._test.avBorrarTodo();
     try {
       await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
-          await irMovil('#avisos', '#movil [data-a="avcuando"][data-k="pub"]'); sinAviso();
-          W.document.querySelector('#movil [data-a="avcuando"][data-k="pub"]').click();
+          await irMovil('#avisos', '#movil [data-a="avcuando"][data-k="tar"]'); sinAviso();
+          W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]').click();
           let h = await hojaCara('.mv-av-g1', 'la hoja del «cuándo»');
-          igual(mvTxt(h.querySelector('h2')), 'Publicaciones', 'su título');
+          igual(mvTxt(h.querySelector('h2')), 'Tareas', 'su título');
           igual([...h.querySelectorAll('.mv-av-g1 [role="checkbox"]')].map(x => [mvTxt(x), x.getAttribute('aria-checked')]), [['1 h antes', 'true'], ['3 h antes', 'false'], ['1 día antes', 'false'], ['1 semana antes', 'false'], ['1 mes antes', 'false'], ['Personalizado', 'false']], 'las seis');
           h.querySelector('[data-av-f="1h"]').click(); await espera(40);
           h.querySelector('[data-av-a="listo"]').click(); await espera(60);
@@ -32395,12 +32395,12 @@
           igual(mvTxt(h.querySelector('.mv-av-pz')), 'horas antes', 'en horas');
           C.corte.demora = 300;
           h.querySelector('[data-av-a="listo"]').click(); await espera(60);
-          igual(yeOps6().map(o => [o.campo, o.slot, o.valor, o.visto]), [['avisoTipo', 'pub', { cuando: ['3h', { n: 2, u: 'h' }] }, { on: false, cuando: ['1h'] }]], 'la operación');
-          const f = W.document.querySelector('#movil [data-a="avcuando"][data-k="pub"]'); ok(f.disabled && f.getAttribute('aria-busy') === 'true' && /3 h antes · 2 h antes/.test(mvTxt(f)), 'no se ve al momento: ' + mvTxt(f));
+          igual(yeOps6().map(o => [o.campo, o.slot, o.valor, o.visto]), [['avisoTipo', 'tar', { cuando: ['3h', { n: 2, u: 'h' }] }, { on: false, cuando: ['1h'] }]], 'la operación');
+          const f = W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]'); ok(f.disabled && f.getAttribute('aria-busy') === 'true' && /3 h antes · 2 h antes/.test(mvTxt(f)), 'no se ve al momento: ' + mvTxt(f));
           C.corte.demora = 0; await yeGuardado('«Guardado»');
-          igual(M.avisos.ajustes().tipos.pub, { on: false, cuando: ['3h', { n: 2, u: 'h' }] }, 'lo guardado');
-          await hasta(() => mvTxt(W.document.querySelector('#movil [data-a="avcuando"][data-k="pub"]')) === 'Publicaciones 3 h antes · 2 h antes', 4000, 'la fila con lo nuevo');
-          igual(W.document.querySelector('#movil [data-a="avtipo"][data-k="pub"]').getAttribute('aria-checked'), 'false', 'se encendió');
+          igual(M.avisos.ajustes().tipos.tar, { on: false, cuando: ['3h', { n: 2, u: 'h' }] }, 'lo guardado');
+          await hasta(() => mvTxt(W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]')) === 'Tareas 3 h antes · 2 h antes · sin hora, a las 09:00', 4000, 'la fila con lo nuevo');
+          igual(W.document.querySelector('#movil [data-a="avtipo"][data-k="tar"]').getAttribute('aria-checked'), 'false', 'se encendió');
         } finally { await C.fin(); }
       });
     } finally { await yeFin(); }
@@ -35828,7 +35828,7 @@
       });
     } finally { await jeFin(); }
   });
-  prueba('JE14', 'Los avisos del iPhone (D-538): con «Cobros» encendido, dos fijos por acuerdo, 30 y 7 días antes a las 09:00, sin importes; apagado, ninguno; una lectura fallida de los acuerdos no da lista; cambiar un acuerdo vuelve a subirla', async () => {
+  prueba('JE14', 'Los avisos del iPhone (D-538; al día a propósito con D-645: su casilla es «Acuerdo por renegociar», reneg): encendida, dos fijos por acuerdo, 30 y 7 días antes a las 09:00, sin importes; apagado, ninguno; una lectura fallida de los acuerdos no da lista; cambiar un acuerdo vuelve a subirla', async () => {
     await jeBase({ acu: null }); jeOn(false); await M._test.avBorrarTodo();
     const P0 = W.IDBObjectStore.prototype.getAll, T0 = W.setTimeout;
     try {
@@ -35836,6 +35836,8 @@
       const acus = async () => (await M.avisos.lista()).avisos.filter(a => /^acu\|/.test(a.k));
       igual(await acus(), [], 'con «Cobros» apagado');
       ok((await M.avisos.tipo('cob', { on: true })).ok, '«Cobros» no se encendió');
+      igual(await acus(), [], '«Cobros» encendido sin su casilla da los del acuerdo (D-645)');
+      ok((await M.avisos.ajuste('reneg', true)).ok, '«Acuerdo por renegociar» no se encendió');
       const id = CB().acuerdos(CLIENTE)[0].id, L = await acus();
       igual(L.map(a => [a.k, a.t, a.tipo, a.titulo, a.cuerpo, a.abrir]), [
         [`acu|${id}|2027-05-01T07:00:00.000Z`, '2027-05-01T07:00:00.000Z', 'cob', 'Su semestre se cumple en 30 días (31 may)', NOMBRE, 'clientes'],
@@ -42744,7 +42746,7 @@
     } finally { paginaCerrada(); await sinTareas(); await hfQuitar2(); }
   });
 
-  prueba('HF6', 'Hoy y Avisos de cada estado (D-638): activo, todo; lead, solo sus tareas y sesiones; en pausa, terminado o cancelado, solo sus cobros con retraso; las cifras cuentan lo mismo; los avisos al iPhone (avLista) igual, y su lista para Zernio (pubs) sigue con todas sus publicaciones', async () => {
+  prueba('HF6', 'Hoy y Avisos de cada estado (D-638): activo, todo; lead, solo sus tareas y sesiones; en pausa, terminado o cancelado, solo sus cobros con retraso; las cifras cuentan lo mismo; los avisos al iPhone (avLista) igual, y su lista para Zernio (pubs) sigue con todas sus publicaciones (al día a propósito con D-645: una publicación avisa con «Falta programar»)', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     await tablero([pub(1, 'Foto', 8), pub(2, 'Foto', 10), pub(3, 'Foto', 11), pub(4, 'Foto', 20)]); await sinTareas();
     try {
@@ -42754,10 +42756,11 @@
       const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE, periodo: '2026-11', importe: 100, emitida: '2026-11-01', vence: '2026-11-25' }]);
       ok(c && c.ok, 'los cobros: ' + json(c));
       for (const k of ['pub', 'tar', 'cob']) ok((await M.avisos.tipo(k, { on: true })).ok, 'no se encendió ' + k);
+      ok((await M.avisos.ajuste('pfalta', true)).ok, 'no se encendió «Falta programar»');
       const tipos = async () => [...new Set((await M.personal.datos({ avTareas: true })).items.filter(x => (x.clientes || []).includes(CLIENTE)).map(x => x.tipo))].sort();
       const av = async () => { const L = await M.avisos.lista(); return { t: [...new Set(L.avisos.filter(a => a.cuerpo === NOMBRE || (a.abrir || '').includes(CLIENTE)).map(a => a.tipo))].sort(), pubs: L.pubs.map(p => p.id).sort() }; };
       const todas = ['r1', 'r2', 'r3', 'r4'];
-      const esperado = { activo: [['cobro', 'post', 'tarea'], ['cob', 'pub', 'tar']], lead: [['tarea'], ['tar']], pausa: [['cobro'], ['cob']], terminado: [['cobro'], ['cob']], cancelado: [['cobro'], ['cob']] };
+      const esperado = { activo: [['cobro', 'post', 'tarea'], ['cob', 'falta', 'tar']], lead: [['tarea'], ['tar']], pausa: [['cobro'], ['cob']], terminado: [['cobro'], ['cob']], cancelado: [['cobro'], ['cob']] };
       for (const [k, [hoy, iph]] of Object.entries(esperado)) {
         await M.estadoCliente(CLIENTE, k);
         igual(await tipos(), hoy, k + ': Hoy y Avisos');
@@ -43174,6 +43177,105 @@
   });
 
   // ---- /mesa-80 · lote 6 ----
+
+  // ---- mesa-80 · lote 7b ----
+  // Avisos por lo que son (D-645 a D-648): seis claves más en `ajustes.auto`, «Falta programar», «Publicado» de Zernio
+  const hgRef = (id, t = 'pub') => `${t}|${CLIENTE}-${MES}|${id}`;
+  const hgAuto = async () => ((await M._in.idbAll('avisos')).find(r => r.id === 'ajustes') || {}).auto || null;
+  prueba('HG1', 'Lo de antes se lee con su sentido nuevo sin escribir nada: «N antes» de publicaciones e historias es su «Falta programar», «No se publicó» también el de las historias y «Cobros» el acuerdo; la primera escritura fija las seis y ya no siguen a las de antes (D-645)', async () => {
+    await tablero([pub(1)]); await M._test.avBorrarTodo();
+    try {
+      await M._in.idbPut('avisos', 'ajustes', { id: 'ajustes', auto: { fallo: true, cliente: false }, tipos: { pub: { on: true, cuando: ['3h'] }, his: { on: true }, cob: { on: true } }, at: '2026-10-01T08:00:00.000Z' });
+      await M.avisos.leer();
+      const A = () => M.avisos.ajustes().auto, seis = () => ['pfalta', 'ppub', 'hfalta', 'hpub', 'hfallo', 'reneg'].map(k => A()[k]);
+      igual(seis(), [true, false, true, false, true, true], 'lo leído de antes');
+      igual(M.avisos.NUEVAS, ['pfalta', 'ppub', 'hfalta', 'hpub', 'hfallo', 'reneg'], 'las seis');
+      igual(Object.keys(await hgAuto()).sort(), ['cliente', 'fallo'], 'leer escribió algo');
+      ok((await M.avisos.ajuste('cliente', true)).ok, 'no se encendió «cliente»');
+      igual(await hgAuto(), { fallo: true, cliente: true, pfalta: true, ppub: false, hfalta: true, hpub: false, hfallo: true, reneg: true }, 'la primera escritura no fijó las seis');
+      ok((await M.avisos.tipo('pub', { on: false })).ok && (await M.avisos.auto('fallo', false)).ok && (await M.avisos.tipo('cob', { on: false })).ok, 'no se cambiaron las de antes');
+      igual(seis(), [true, false, true, false, true, true], 'siguen a las de antes');
+      ok((await M.avisos.ajuste('pfalta', false)).ok && (await M.avisos.ajuste('ses', true)).ok, 'avAjuste no cambió');
+      igual([A().pfalta, M.avisos.ajustes().tipos.ses.on], [false, true], 'lo cambiado');
+      ok((await M.avisos.ajuste('pub', true)).error, '«pub» no es una casilla de hoy');
+    } finally { await M._test.avBorrarTodo(); }
+  });
+  prueba('HG2', '«Falta programar» de una publicación: 2 días y 2 h antes mientras no está programada; programada, ninguno; cambiada después (hora o caption), otra vez a su hora nueva; lo pasado no llega; «Ninguno» lo quita; publicada o cancelada, nada; un reel cuenta al marcarlo; su tipo ya no da «N antes» (D-645)', async () => {
+    await tablero([pub(1, 'Foto', 12), pub(2, 'Reel', 13), pub(3, 'Foto', 14), pub(4, 'Foto', 30)]); await M._test.avBorrarTodo();
+    relojEn('2026-11-05T09:00:00+01:00');
+    try {
+      const L = async () => (await M.avisos.lista()).avisos, fa = async id => (await L()).filter(a => a.tipo === 'falta' && a.k.startsWith(`falta|${id}|`));
+      ok((await M.avisos.tipo('pub', { on: true, cuando: ['1h'] })).ok, 'no se encendió');
+      igual((await L()).length, 0, 'su tipo encendido da «N antes» o «Falta programar» sin pfalta');
+      ok((await M.avisos.ajuste('pfalta', true)).ok, 'no se encendió');
+      let F = await fa('r1');
+      igual(F.map(a => [a.k, a.titulo, a.cuerpo, a.abrir]), [
+        [`falta|r1|2026-11-10T11:00:00.000Z`, 'Falta programar · Foto 1.1', `Sale el jueves a las 12:00 · ${NOMBRE}`, `pub/${CLIENTE}-${MES}/r1`],
+        [`falta|r1|2026-11-12T09:00:00.000Z`, 'Falta programar · Foto 1.1', `Sale hoy a las 12:00 · ${NOMBRE}`, `pub/${CLIENTE}-${MES}/r1`]], 'sus dos avisos');
+      igual((await fa('r2')).length, 2, 'un reel sin marcar no recibe los suyos');
+      igual((await fa('r4')).length, 0, 'más allá de tres semanas');
+      const s1 = M._in.S.slots.find(x => x.id === 'r1');
+      s1.caption = { orig: ['A', 'B', 'C'], text: ['A', 'B', 'C'], pick: 0 };
+      M.setEstado('r1', 'programado'); M.setEstado('r2', 'programado');
+      igual([(await fa('r1')).length, (await fa('r2')).length], [0, 0], 'programada avisa');
+      s1.caption.text[0] = 'A retocado';
+      igual((await fa('r1')).length, 2, 'con otro caption tras programarla no vuelve');
+      s1.caption.text[0] = 'A'; igual((await fa('r1')).length, 0, 'con su caption de vuelta sigue avisando');
+      s1.date = `${MES}-12T18:00:00.000+01:00`;
+      igual((await fa('r1')).map(a => a.t), ['2026-11-10T17:00:00.000Z', '2026-11-12T15:00:00.000Z'], 'movida tras programarla, a su hora nueva');
+      // «Ninguno» in its own row; its own at the same moment: one
+      ok((await M.avisos.cosa(hgRef('r3'), [])).ok, 'sin «Ninguno»'); igual((await fa('r3')).length, 0, '«Ninguno» no quita «Falta programar»');
+      ok((await M.avisos.cosa(hgRef('r3'), [{ n: 2, u: 'h' }, '1d'])).ok, 'sin su aviso');
+      const r3 = (await L()).filter(a => a.abrir === `pub/${CLIENTE}-${MES}/r3`);
+      igual(r3.map(a => a.tipo + ' ' + a.t), ['falta 2026-11-12T11:00:00.000Z', 'pub 2026-11-13T11:00:00.000Z', 'falta 2026-11-14T09:00:00.000Z'], 'su aviso y «Falta programar» a la vez, uno');
+      M.setEstado('r3', 'publicado'); igual((await fa('r3')).length, 0, 'publicada avisa');
+      M.setEstado('r3', null); M.setEstado('r3', 'cancelado'); igual((await fa('r3')).length, 0, 'cancelada avisa');
+      // made with less than 2 days: only the one of 2 h
+      M.setEstado('r2', null); relojEn('2026-11-11T13:00:00+01:00');
+      igual((await fa('r2')).map(a => a.t), ['2026-11-13T09:00:00.000Z'], 'lo ya pasado llega');
+    } finally { relojVuelve(); await M._test.avBorrarTodo(); }
+  });
+  prueba('HG3', '«Falta programar» de una historia: 2 días y 2 h antes mientras no está en Zernio; programada, ninguno; movida o con otra imagen, otra vez; cancelada, nada; «Al publicarse» solo con hfalta no (D-645)', async () => {
+    await tablero([pub(1)]); await M._test.avBorrarTodo();
+    relojEn('2026-11-05T09:00:00+01:00');
+    try {
+      const B = M._in.S; B.historias = [{ id: 'hg3a', date: '2026-11-12T18:00:00.000Z', name: 'Uno', photos: ['hg3f'] }];
+      const fh = async () => (await M.avisos.lista()).avisos.filter(a => a.tipo === 'faltah');
+      igual((await fh()).length, 0, 'apagado avisa');
+      ok((await M.avisos.ajuste('hfalta', true)).ok, 'no se encendió');
+      igual((await fh()).map(a => [a.k, a.titulo, a.cuerpo, a.abrir]), [
+        ['faltah|hg3a|2026-11-10T18:00:00.000Z', 'Falta programar · Historia: Uno', `Sale el jueves a las 19:00 · ${NOMBRE}`, `his/${CLIENTE}-${MES}/hg3a`],
+        ['faltah|hg3a|2026-11-12T16:00:00.000Z', 'Falta programar · Historia: Uno', `Sale hoy a las 19:00 · ${NOMBRE}`, `his/${CLIENTE}-${MES}/hg3a`]], 'sus dos avisos');
+      const h = B.historias[0]; h.zernio = { id: 'z1', date: h.date, file: 'hg3f' };
+      igual((await fh()).length, 0, 'programada avisa'); ok(M.avisos.programada(hgRef('hg3a', 'his')), 'no cuenta como programada');
+      h.photos = ['otra']; igual((await fh()).length, 2, 'con otra imagen no vuelve'); h.photos = ['hg3f'];
+      h.date = '2026-11-12T19:00:00.000Z'; igual((await fh()).length, 2, 'movida no vuelve');
+      h.cancelada = true; igual((await fh()).length, 0, 'cancelada avisa');
+    } finally { relojVuelve(); if (M._in.S) M._in.S.historias = []; await M._test.avBorrarTodo(); }
+  });
+  prueba('HG4', 'Zernio dice que la publicó (D-648): cuenta como hecha (ningún «Falta programar» aunque se moviera), quita el fallo de antes; un fallo después vuelve a contar; lo que lee la Mesa de Zernio admite «published»', async () => {
+    await tablero([pub(1, 'Foto', 12)]); await M._test.avBorrarTodo();
+    relojEn('2026-11-05T09:00:00+01:00');
+    try {
+      ok((await M.avisos.ajuste('pfalta', true)).ok, 'no se encendió');
+      const fa = async () => (await M.avisos.lista()).avisos.filter(a => a.tipo === 'falta').length, s1 = M._in.S.slots.find(x => x.id === 'r1');
+      M.setEstado('r1', 'programado'); s1.date = `${MES}-12T18:00:00.000+01:00`;
+      igual(await fa(), 2, 'movida tras programarla no avisa');
+      const ev = (evento, hora) => ({ mesa: `${CLIENTE}-${MES}|r1`, evento, categoria: 'auth_expired', programada: '2026-11-12T11:00:00.000Z', hora });
+      igual(M._test.zfTomar([ev('post.failed', '2026-11-12T11:01:00.000Z'), ev('post.published', '2026-11-12T11:05:00.000Z'), { mesa: 'x', evento: 'post.scheduled', hora: '2026-11-12T11:06:00.000Z' }]), [true, true, false], 'lo que se toma de Zernio');
+      igual(await fa(), 0, 'publicada por Zernio sigue pidiendo «Falta programar»');
+      ok(M.avisos.programada(hgRef('r1')), 'publicada por Zernio no cuenta');
+      s1.date = `${MES}-12T12:00:00.000+01:00`;
+      ok(!M.avisos.fallo(`${CLIENTE}-${MES}`, 'r1'), 'el fallo de antes sigue contando');
+      M._test.zfTomar([ev('post.partial', '2026-11-12T11:00:00.000Z')]);
+      ok(!M.avisos.fallo(`${CLIENTE}-${MES}`, 'r1'), 'uno más viejo pisó al publicado');
+      M._test.zfTomar([ev('post.failed', '2026-11-13T11:00:00.000Z')]);
+      ok(M.avisos.fallo(`${CLIENTE}-${MES}`, 'r1'), 'un fallo después no cuenta');
+      M._test.zfPoner([{ mesa: 'otro-tablero|r9', evento: 'post.published', hora: '2026-11-12T11:05:00.000Z' }]);
+      igual(M.avisos.fallo('otro-tablero', 'r9'), null, 'de otro tablero da lo publicado como fallo');
+    } finally { relojVuelve(); M._test.zfPoner([]); await M._test.avBorrarTodo(); }
+  });
+  // ---- /mesa-80 · lote 7b ----
 
 
   window.pasarBateria = pasar;

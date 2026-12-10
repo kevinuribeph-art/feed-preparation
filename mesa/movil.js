@@ -688,6 +688,19 @@
 #movil .rueda-in span{height:32px;display:grid;place-items:center;font-size:21px;font-weight:500;color:var(--ink);scroll-snap-align:center;opacity:calc(1 - var(--d,0) * .32);transform:scale(calc(1 - var(--d,0) * .08));font-variant-numeric:tabular-nums}
 #movil .rueda-in span.sel{font-weight:800;font-size:23px}
 #movil .ruedas .banda{pointer-events:none}
+/* D-650: each wheel takes its half, up to the box's edge: what slides (.rueda-in) is as wide as its half, so a finger anywhere on the
+   left moves the hours and on the right the minutes (it was only as wide as the digits, 29 px). The numbers stay where they were: each
+   keeps its 84 px column at the inner edge of its half (the 4 px gap, now inside), and the focus ring still goes round that column */
+#movil .ruedas{gap:0}
+#movil .ruedas .rueda{flex:1 1 0;width:auto;min-width:0}
+#movil .ruedas .rueda-in{align-self:stretch}
+#movil .ruedas .rueda-in span{width:84px}
+#movil .ruedas .rueda[data-rueda="h"] .rueda-in span{margin:0 4px 0 auto}
+#movil .ruedas .rueda[data-rueda="m"] .rueda-in span{margin:0 auto 0 4px}
+#movil .ruedas .rueda:focus-visible{box-shadow:none;border-radius:0}
+#movil .ruedas .rueda:focus-visible::after{content:'';position:absolute;top:-2px;bottom:-2px;width:88px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--focus);pointer-events:none}
+#movil .ruedas .rueda[data-rueda="h"]:focus-visible::after{right:2px}
+#movil .ruedas .rueda[data-rueda="m"]:focus-visible::after{left:2px}
 #movil .sd{touch-action:manipulation;position:relative}
 #movil .sd::after{content:'';position:absolute;inset:-2px}
 #movil .sd:disabled{color:var(--line-strong);cursor:default}

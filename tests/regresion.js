@@ -43591,6 +43591,37 @@
       });
     } finally { await sinTareas(); await jfQuitar(); }
   });
+
+  prueba('JF2', 'Las ruedas de la hora, cada una en su mitad (D-650): lo que se desliza ocupa su mitad hasta el borde de la caja (era solo lo que miden los números): a 20 px del borde izquierdo el dedo cae en las horas y del derecho en los minutos; los números, los dos puntos y la banda no se mueven; un toque en el lado vacío no cambia la hora; el aro del foco sigue rodeando la columna de los números', async () => {
+    const key = await tableroMovil();
+    M._test.setSlot('r1', { date: '2026-11-03T19:35:00.000+01:00' }); await M.flush();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key);
+      try {
+        await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
+        clicCara('#movil [data-a="fecha"]'); await hojaCara('[data-rueda="m"]', 'las ruedas'); await espera(250);
+        const R = W.document.querySelector('#movil .hoja .ruedas'), a = R.getBoundingClientRect(), dos = R.querySelector('.dos').getBoundingClientRect();
+        const de = (x, y) => { const e = W.document.elementFromPoint(x, y), r = e && e.closest('.rueda-in'); return r ? r.closest('.rueda').dataset.rueda : (e ? e.className || e.tagName : '-'); };
+        for (const y of [a.top + 20, a.top + a.height / 2, a.bottom - 20]) igual([de(a.left + 20, y), de(a.right - 20, y)], ['h', 'm'], 'a 20 px de los bordes, a ' + Math.round(y - a.top) + ' px');
+        // los números, donde estaban: la columna de 84 px de cada rueda, a 4 px de los dos puntos
+        const sel = n => R.querySelector(`[data-rueda="${n}"] .rueda-in span.sel`).getBoundingClientRect(), mid = r => r.left + r.width / 2;
+        ok(Math.abs(mid(sel('h')) - (dos.left - 4 - 42)) < 0.6 && Math.abs(mid(sel('m')) - (dos.right + 4 + 42)) < 0.6, 'los números se movieron: ' + json({ h: mid(sel('h')), m: mid(sel('m')), dos: [dos.left, dos.right] }));
+        // un toque en el lado vacío no cambia nada; en un número, va a él
+        const h = R.querySelector('[data-rueda="h"]'), v0 = h.getAttribute('aria-valuetext');
+        const tocar = (x, y) => { const e = W.document.elementFromPoint(x, y); e.dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: x, clientY: y })); };
+        tocar(a.left + 12, a.top + a.height / 2 + 32); await espera(700);
+        igual(h.getAttribute('aria-valuetext'), v0, 'un toque en el lado vacío cambió la hora');
+        const otro = h.querySelector(`.rueda-in span[data-v="${String(+v0 + 1).padStart(2, '0')}"]`).getBoundingClientRect();
+        tocar(otro.left + otro.width / 2, otro.top + otro.height / 2);
+        await hasta(() => h.getAttribute('aria-valuetext') === String(+v0 + 1).padStart(2, '0'), 3000, 'tocar un número no va a él');
+        // el aro del foco: alrededor de la columna (88 px) y no de la mitad
+        h.focus(); const aro = W.getComputedStyle(h, '::after');
+        ok(W.getComputedStyle(h).boxShadow === 'none' || !h.matches(':focus-visible'), 'el aro rodea la mitad entera');
+        if (h.matches(':focus-visible')) igual([aro.width, aro.right], ['88px', '2px'], 'el aro no rodea la columna');
+        h.blur();
+      } finally { await C.fin(); }
+    });
+  });
   // ---- /mesa-90 · lote 1 ----
 
 

@@ -43539,17 +43539,19 @@
   // ---- mesa-90 · lote 1 ----
   // :active no se enciende desde la página: las reglas `:active` de #movil se copian con `.jf-act` en su lugar (las mismas reglas, con su
   // peso) y la fila «tocada» lleva esa clase. Devuelve con qué quitarlas
-  function jfToque() {   // cada copia, justo detrás de su original: con el mismo peso, gana lo mismo que la de verdad (al final, ganaba los empates)
-    const puestas = [];
-    for (const sh of W.document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; }
-      for (let i = rs.length - 1; i >= 0; i--) { const r = rs[i]; if (r.selectorText && /#movil/.test(r.selectorText) && /:active/.test(r.selectorText)) { sh.insertRule(r.cssText.replace(/:active/g, '.jf-act'), i + 1); puestas.push([sh, sh.cssRules[i + 1]]); } } }
-    return () => { for (const [sh, r] of puestas) { const i = [...sh.cssRules].indexOf(r); if (i >= 0) sh.deleteRule(i); } };
+  function jfToque(pseudo = ':active', clase = '.jf-act') {   // cada copia, justo detrás de su original: con el mismo peso, gana lo mismo que la de verdad (al final, ganaba los empates)
+    const puestas = [], re = new RegExp(pseudo, 'g'), quitar = () => { for (const [sh, r] of puestas) { const i = [...sh.cssRules].indexOf(r); if (i >= 0) sh.deleteRule(i); } };
+    try {
+      for (const sh of W.document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; }
+        for (let i = rs.length - 1; i >= 0; i--) { const r = rs[i]; if (r.selectorText && /#movil/.test(r.selectorText) && r.selectorText.includes(pseudo)) { sh.insertRule(r.cssText.replace(re, clase), i + 1); puestas.push([sh, sh.cssRules[i + 1]]); } } }
+    } catch (e) { quitar(); throw e; }
+    return quitar;
   }
   const jfClis = ['jf-ana', 'jf-bea', 'jf-coro', 'jf-dalia', 'jf-elsa', 'jf-flor', 'jf-gala', 'jf-hebe'];
   const jfQuitar = async () => { for (const c of jfClis) if ((await M.clients()).some(x => x.id === c)) { for (const b of await M.boards()) if (b.client === c) await M.purge(b.key); await M._test.borrarBandeja(c).catch(() => {}); await M.removeClient(c).catch(() => {}); } };
 
   prueba('JF1', 'La tira de clientes de Tareas del iPhone, solo de lado (D-649): con los clientes dentro no desborda en vertical (era 54 frente a 52: iOS la dejaba moverse y rebotar), y ninguna tira horizontal del iPhone desborda; lo que se ve no se mueve; tocar un cliente lo lleva al centro (sin pasarse de los topes) y «Todos», al principio; sus bordes se desvanecen solo donde quedan clientes por ver; filtra como antes y la barra de crear conserva el foco y lo escrito', async () => {
-    await tableroMovil(); const h = M._in.hoy();
+    await tableroMovil(); const h = M._in.hoy(), alc0 = W.localStorage.getItem('mesa-movil-alcance');
     try {
       for (const [i, c] of jfClis.entries()) { await M.addClient({ id: c, name: 'Cliente ' + c.slice(3) + ' de prueba' }); if (i < 2) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c }); }
       const tira = () => W.document.querySelector('#movil .filtro'), v = n => tira().style.getPropertyValue(n).trim() || '0px';
@@ -43585,13 +43587,19 @@
         await espera(800); tira().scrollLeft = 0; ok(otro(), 'sin «1S · 1M · 3M» en Tareas');
         { const t4 = tira(); otro().click(); await hasta(() => tira() !== t4, 3000, 'el redibujo'); igual(Math.round(tira().scrollLeft), 0, 'al redibujar, la tira se movió sola'); }
         chip(jfClis[4]).click(); await hasta(() => centrado() <= 2, 3000, 'tocar otra vez el elegido no lo centra (va a ' + Math.round(centrado()) + ' px)');
-        chip(jfClis[5]).focus(); chip(jfClis[5]).click(); await hasta(() => chip(jfClis[5]) && chip(jfClis[5]).classList.contains('on'), 3000, 'el sexto');
-        ok(W.document.activeElement === chip(jfClis[5]), 'el foco no vuelve al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
-        chip(jfClis[5]).blur(); await espera(800);
+        chip(jfClis[3]).focus(); chip(jfClis[3]).click(); await hasta(() => chip(jfClis[3]) && chip(jfClis[3]).classList.contains('on'), 3000, 'el cuarto');
+        ok(W.document.activeElement === chip(jfClis[3]), 'el foco no vuelve al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
+        { const c3 = chip(jfClis[3]); W.localStorage.setItem('mesa-movil-alcance', M.personal.alcances.leer(otro().dataset.r)); await M.movil.pintar(); await hasta(() => tira() && chip(jfClis[3]) !== c3, 3000, 'el redibujo con el foco en la tira');   // otro alcance guardado: cambia el HTML sin tocar el foco (el segmentado se lo lleva)
+          ok(W.document.activeElement === chip(jfClis[3]), 'un redibujo después quita el foco al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80))); }
+        chip(jfClis[3]).blur(); await espera(800);
         // un redibujo a mitad del viaje al centro lo sigue hasta allí
-        chip(jfClis[3]).click(); await hasta(() => chip(jfClis[3]) && chip(jfClis[3]).classList.contains('on'), 3000, 'el cuarto');
-        { const t3 = tira(); t3.scrollLeft = 0; otro().click(); await hasta(() => tira() !== t3, 3000, 'el redibujo');
+        chip(jfClis[4]).click(); await hasta(() => chip(jfClis[4]) && chip(jfClis[4]).classList.contains('on'), 3000, 'el quinto otra vez');
+        { const t4 = tira(); t4.scrollLeft = 0; otro().click(); await hasta(() => tira() !== t4, 3000, 'el redibujo');
           await hasta(() => centrado() <= 2, 3000, 'un redibujo a mitad del viaje lo deja a medias (va a ' + Math.round(centrado()) + ' px)'); } await espera(800);
+        // movida a mano justo después de tocar: un redibujo la deja donde la puso el dedo
+        ok(tira().scrollLeft > 20, 'el quinto, centrado, sin desplazar la tira'); chip(jfClis[4]).click(); await espera(60);
+        { const t3 = tira(); t3.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); t3.scrollLeft = 0; otro().click(); await hasta(() => tira() !== t3, 3000, 'el redibujo');
+          await espera(900); igual(Math.round(tira().scrollLeft), 0, 'movida a mano, un redibujo la vuelve a centrar'); }
         // al girar el iPhone (la tira cabe o deja de caber), los bordes al día
         { const t2 = tira(); t2.style.width = '6000px'; W.dispatchEvent(new W.Event('resize'));
           try { ok(!t2.classList.contains('fi'), 'al girar, la tira cabe y sigue desvanecida'); } finally { t2.style.width = ''; W.dispatchEvent(new W.Event('resize')); }
@@ -43612,7 +43620,7 @@
         ok(i1 === i0 && W.document.activeElement === i0 && i0.value === 'JF1 a medias', 'la barra de crear perdió el foco o lo escrito');
         i0.value = ''; i0.dispatchEvent(new W.Event('input', { bubbles: true })); i0.blur();
       });
-    } finally { await sinTareas(); await jfQuitar(); }
+    } finally { if (alc0 == null) W.localStorage.removeItem('mesa-movil-alcance'); else W.localStorage.setItem('mesa-movil-alcance', alc0); await sinTareas(); await jfQuitar(); }
   });
 
   prueba('JF2', 'Las ruedas de la hora, cada una en su mitad (D-650): lo que se desliza ocupa su mitad hasta el borde de la caja (era solo lo que miden los números): a 20 px del borde izquierdo el dedo cae en las horas y del derecho en los minutos; los números, los dos puntos y la banda no se mueven; un toque en el lado vacío no cambia la hora; el aro del foco sigue rodeando la columna de los números', async () => {
@@ -43638,12 +43646,10 @@
         tocar(otro.left + otro.width / 2, otro.top + otro.height / 2);
         await hasta(() => h.getAttribute('aria-valuetext') === String(+v0 + 1).padStart(2, '0'), 3000, 'tocar un número no va a él');
         // el aro del foco: alrededor de la columna (88 px) y no de la mitad
-        { const st = W.document.createElement('style'); st.textContent = [...W.document.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } })
-            .filter(r => r.selectorText && /#movil/.test(r.selectorText) && /:focus-visible/.test(r.selectorText)).map(r => r.cssText.replace(/:focus-visible/g, '.jf-fv')).join('\n');
-          W.document.head.appendChild(st); h.classList.add('jf-fv');
+        { const quitarFv = jfToque(':focus-visible', '.jf-fv'); h.classList.add('jf-fv');
           try { const aro = W.getComputedStyle(h, '::after');
             igual([W.getComputedStyle(h).boxShadow, aro.content !== 'none', aro.width, aro.right, aro.top, aro.bottom], ['none', true, '88px', '2px', '0px', '0px'], 'el aro rodea la mitad entera, no los números, o se corta arriba y abajo');
-          } finally { h.classList.remove('jf-fv'); st.remove(); } }
+          } finally { h.classList.remove('jf-fv'); quitarFv(); } }
         h.blur();
       } finally { await C.fin(); }
     });
@@ -43651,6 +43657,7 @@
 
   prueba('JF3', 'La fila tocada del iPhone (D-651): una marcada oscurece su tinte (una décima de su color) y no lleva contorno; una sin color se rellena; en las dos se esconden su raya de arriba y la de la fila de debajo, en la primera, la del medio, la última y la única; la hora, el estado y la línea de debajo del nombre no bajan de 4,5:1; abierta con sus botones (dz-on) o una que no hace nada (inf), no cambia; la franja sigue', async () => {
     const key = await tableroMovil(), h = M._in.hoy(), d = n => new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + n)).toISOString().slice(0, 10);
+    const raiz0 = W.document.documentElement, tema0 = raiz0.dataset.theme; raiz0.dataset.theme = 'light';   // en claro, sea cual sea el tema del Mac; el oscuro, aparte
     try {
       for (const n of [1, 2, 3]) await M.personal.tarea({ txt: 'JF3 de hoy ' + n, fecha: d(0), cliente: CLIENTE });
       await M.personal.tarea({ txt: 'JF3 pasada', fecha: d(-2), cliente: CLIENTE });
@@ -43716,7 +43723,7 @@
         } finally { quitar(); }
         // sin color: la lista del mes (primera, del medio y última)
         await irMovil(`#mes/${key}/lista`, '#movil .lista .fila');
-        const q2 = jfToque();
+        const q2 = jfToque(), raizM = W.document.documentElement, tM = raizM.dataset.theme; raizM.dataset.theme = 'light';   // el Mac puede estar en oscuro
         try {
           const fs = [...W.document.querySelectorAll('#movil main .lista .fila')].filter(f => !/mk-/.test(f.className) && !f.classList.contains('inf'));
           ok(fs.length >= 3, 'la lista del mes con menos de tres sin color');
@@ -43730,14 +43737,21 @@
               if (ab) igual(raya(k.nextElementSibling), 'rgba(0, 0, 0, 0)', 'sin color, ' + que + ': la raya de abajo sigue');
             } finally { f.classList.remove('jf-act'); }
           }
+          // en oscuro, la sin color se aclara hacia la tinta (con --bg-2 apenas se veía: 1,08:1)
+          { const raizH = W.document.documentElement, mv = W.document.getElementById('movil'), f = fs[1]; raizH.dataset.theme = 'dark';
+            try { const tk = n => cs(mv).getPropertyValue(n).trim(), lista = cs(f.closest('.lista')).backgroundColor; f.classList.add('jf-act');
+              try { const bg = cs(f).backgroundColor, esp = rgbDe(tk('--panel-2')).map((x, i) => Math.round(x * 0.9 + rgbDe(tk('--ink'))[i] * 0.1));
+                ok(rgbDe(bg).every((x, i) => Math.abs(x - esp[i]) <= 2), 'oscuro, sin color: el toque: ' + bg + ' (esperado ' + esp + ')');
+                ok(contraste(bg, lista) >= 1.15, 'oscuro, sin color: el toque casi no se ve: ' + contraste(bg, lista).toFixed(2)); } finally { f.classList.remove('jf-act'); }
+            } finally { raizH.dataset.theme = 'light'; } }
           // una sin envoltorio (la publicada no se desliza) justo detrás de una que sí: su raya también se esconde (pesa como la de .mv-dzw.mv-dzf+.fila)
           const sola = [...W.document.querySelectorAll('#movil main .lista > .fila')].find(f => !f.classList.contains('inf') && f.previousElementSibling && f.previousElementSibling.matches('.mv-dzw.mv-dzf'));
           ok(sola, 'sin una fila sin envoltorio detrás de una que se desliza: ' + [...W.document.querySelectorAll('#movil main .lista')].map(l => [...l.children].map(c => c.className + (c.firstElementChild ? '>' + c.firstElementChild.className : '')).join(' / ')).join(' || '));
           if (sola) { ok(raya(sola) && raya(sola) !== 'rgba(0, 0, 0, 0)', 'en reposo, sin su raya'); sola.classList.add('jf-act');
             try { igual(raya(sola), 'rgba(0, 0, 0, 0)', 'una fila sin envoltorio detrás de una que se desliza: su raya sigue al tocarla'); } finally { sola.classList.remove('jf-act'); } }
-        } finally { q2(); }
+        } finally { q2(); if (tM) raizM.dataset.theme = tM; else delete raizM.dataset.theme; }
       });
-    } finally { await sinTareas(); }
+    } finally { if (tema0) raiz0.dataset.theme = tema0; else delete raiz0.dataset.theme; await sinTareas(); }
   });
 
   prueba('JF4', 'El play de un reel (D-652): un círculo de 44 × 44 en el Mac, en «Vista cliente» y en el iPhone (eran 56 y 64), con su triángulo de 32 px sin margen, centrado en el círculo, y el dibujo de Kevin', async () => {

@@ -578,6 +578,11 @@
 #movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active .t2{color:color-mix(in srgb,var(--mute) 85%,var(--ink))}
 #movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active .t2 .acc{color:color-mix(in srgb,var(--acc-ink) 85%,var(--ink))}
 #movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active :is(.t2 .roja,.hr.roja){color:color-mix(in srgb,var(--red) 85%,var(--ink))}
+/* dark: a plain row, a choice of a sheet and an Ajustes row lighten towards the ink, like a marked one does, instead of --bg-2, which there
+   is barely darker than the list (1.08:1, and it cut the list's border along the row); the same recipe as the dark segmented control */
+:root[data-theme="dark"] #movil :not(.dz-on)>.fila:not(.inf,.mk-hoy,.mk-pasado):active,#movil[data-theme="dark"] :not(.dz-on)>.fila:not(.inf,.mk-hoy,.mk-pasado):active,
+:root[data-theme="dark"] #movil .campo.mv-selim:active:not(:disabled),#movil[data-theme="dark"] .campo.mv-selim:active:not(:disabled),
+:root[data-theme="dark"] #movil button.campo.mv-aj-f:active:not(:disabled),#movil[data-theme="dark"] button.campo.mv-aj-f:active:not(:disabled){background:color-mix(in srgb,var(--panel-2) 90%,var(--ink))}
 #movil :is(.fila,.mv-dzw,.tarea)+.fila:not(.inf):active::before,#movil .fila:not(.inf):active+:is(.fila,.mv-dzw,.tarea)::before,
 #movil .mv-dzw:not(.dz-on):has(>.fila:not(.inf):active)::before,#movil .mv-dzw:not(.dz-on):has(>.fila:not(.inf):active)+:is(.fila,.mv-dzw,.tarea)::before,
 #movil .campo.mv-selim:active:not(:disabled)::before,#movil .campo.mv-selim:active:not(:disabled)+.campo::before,
@@ -2430,6 +2435,7 @@
     const f0 = location.hash === ULT_H && raiz.querySelector('.filtro'), fx = f0 ? f0.scrollLeft : null;   // the client strip, where it was (D-649)
     const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
+    const fc = fa && raiz.contains(fa) && fa.matches && fa.matches('.filtro [data-a="tcli"]') ? (fa.dataset.c || '') : null;   // and a client of the strip (D-649)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
     if (!(fa && raiz.contains(fa) && fa.matches && fa.matches('[data-nueva]') && alrededor(fa, t.content))) {
@@ -2437,7 +2443,8 @@
       if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
     }
     ULT = html; ULT_H = location.hash;
-    ajSync(); if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
+    ajSync(); if (fc != null) { const f = [...raiz.querySelectorAll('.filtro [data-a="tcli"]')].find(x => (x.dataset.c || '') === fc); if (f) f.focus({ preventScroll: true }); }
+    if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     if (M.video && M.video.pintar) M.video.pintar(raiz);   // the video being watched stays where it was, playing (D-601)
     vdAlDia();   // a reel's upload: its row with what it is now (its html keeps what it was when its face changed, D-605)
@@ -2455,7 +2462,8 @@
     const on = t.querySelector('.chip.on'), a = t.getBoundingClientRect(), r = on ? on.getBoundingClientRect() : null;
     const fin = r ? Math.round(Math.max(0, Math.min(t.scrollWidth - t.clientWidth, r.left - a.left + t.scrollLeft + r.width / 2 - t.clientWidth / 2))) : 0;
     t.scrollLeft = fx == null ? fin : fx; bordes(); t._bordes = bordes;
-    if (!t._fi) { t._fi = 1; let raf = 0; t.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (t.isConnected) bordes(); }); }, { passive: true }); }
+    if (!t._fi) { t._fi = 1; let raf = 0; t.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (t.isConnected) bordes(); }); }, { passive: true });
+    for (const n of ['pointerdown', 'touchstart', 'wheel']) t.addEventListener(n, () => { TIRA_T = 0; }, { passive: true }); }   // moved by hand: a redraw leaves it there
     if (ir && fx != null && fin !== t.scrollLeft) t.scrollTo({ left: fin, behavior: POCO.matches ? 'auto' : 'smooth' });
   }
   // el carrusel: deslizar con el dedo (desplazamiento nativo con imán, la inercia del iPhone), el contador y los puntos al día
@@ -3333,7 +3341,7 @@
       case 'dia': DIA_CAL = b.dataset.d; return pintar();
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
-      case 'tcli': { const c = b.dataset.c || '', f = raiz.querySelector('.filtro'), foco = D.activeElement === b; TIRA_IR = true; if (c === FILTRO_T) return tiraCli(f ? f.scrollLeft : null); FILTRO_T = c; pintar(); const n = foco && raiz.querySelector(`.filtro [data-a="tcli"][data-c="${CSS.escape(c)}"]`); if (n) n.focus({ preventScroll: true }); return; }   // the chosen one then goes to the centre, also tapped again (D-649)
+      case 'tcli': { const c = b.dataset.c || '', f = raiz.querySelector('.filtro'); TIRA_IR = true; if (c === FILTRO_T) return tiraCli(f ? f.scrollLeft : null); FILTRO_T = c; return pintar(); }   // the focus, kept by dibujar   // the chosen one then goes to the centre, also tapped again (D-649)
       case 'talc': { const v = alcT() && M.personal.alcances.leer(b.dataset.r); if (!v || v === alcT()) return; lsS(K_ALC, v); ALC_M = lsG(K_ALC) === v ? '' : v; pintar(); const t = raiz.querySelector(`[data-a="talc"][data-r="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'cvista': { const v = b.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)
@@ -3390,7 +3398,7 @@
 
   // ---------- el teclado del iPhone: lo que se escribe queda a la vista (visualViewport, como el portal) ----------
   if (D.fonts && D.fonts.ready) D.fonts.ready.then(() => ajustarTitulo(), () => {});   // con la letra cargada, el título se vuelve a medir
-  W.addEventListener('orientationchange', () => setTimeout(ajustarTitulo, 120));
+  W.addEventListener('orientationchange', () => setTimeout(() => { ajustarTitulo(); const t = raiz.querySelector('.filtro'); if (t && t._bordes) t._bordes(); }, 120));
   W.addEventListener('resize', () => { const t = raiz.querySelector('.filtro'); if (t && t._bordes) t._bordes(); }, { passive: true });   // al girar, la tira cabe o no (D-649)
   // La hoja sigue al visualViewport cuando cambia de tamaño (sale o se va el teclado) y también cuando iOS lo desplaza sin cambiarlo (al
   // enfocar un campo: antes la hoja quedaba cortada y sus botones a media pantalla; D-286): --vvh su alto y --kb lo que tapa el teclado

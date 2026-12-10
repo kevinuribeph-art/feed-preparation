@@ -43625,6 +43625,18 @@
     });
   });
 
+  prueba('JG5', 'Los puntos del carrusel en el móvil, los de la app (D-655): de 6 px en --line-strong, separados 6 px; el de la foto que se ve, una píldora de 18 × 6 con 3 px de radio en --ink (ya no azul), que sigue a la foto al deslizar; su fila, del mismo alto', async () => {
+    await jgPortal({ w: 390, h: 664, pub: {} }, async (V, d) => {
+      await jgAbrir(V, d); const cs = e => V.getComputedStyle(e), dots = d.querySelector('.hoja .ig-dots'), ps = [...dots.children], r = ps.map(p => p.getBoundingClientRect());
+      igual(ps.length, 3, 'tres puntos'); igual(Math.round(dots.getBoundingClientRect().height), 26, 'el alto de la fila');
+      igual([Math.round(r[0].width), Math.round(r[0].height), cs(ps[0]).borderRadius, cs(ps[0]).backgroundColor], [18, 6, '3px', jgColor(d, '--ink')], 'el punto de la foto que se ve');
+      igual([Math.round(r[1].width), Math.round(r[1].height), cs(ps[1]).backgroundColor], [6, 6, jgColor(d, '--line-strong')], 'un punto de otra foto');
+      igual([Math.round(r[1].left - r[0].right), Math.round(r[2].left - r[1].right)], [6, 6], 'la separación');
+      const l = d.querySelector('.hoja .car-l'); l.scrollLeft = l.clientWidth; await hasta(() => ps[1].classList.contains('on'), 2000, 'que siga a la foto'); await espera(400);
+      igual([Math.round(ps[0].getBoundingClientRect().width), Math.round(ps[1].getBoundingClientRect().width)], [6, 18], 'la píldora no sigue a la foto');
+    });
+  });
+
   // ---- /mesa-90 · lote 2 ----
 
 

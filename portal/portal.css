@@ -385,8 +385,8 @@ svg.i *{vector-effect:non-scaling-stroke}
   .ig .car-l>div{background:var(--bg-3);height:min(60vh,calc(100vw / var(--r,.8)));height:min(60dvh,calc(100vw / var(--r,.8)))}   /* su caja antes de cargar: nada salta */
   .car-l img{object-fit:contain}
   .car-b.ant{left:calc(12px + var(--sa-l))}.car-b.sig{right:calc(12px + var(--sa-r))}.ig-n{right:calc(10px + var(--sa-r))}   /* la foto, a sangre; lo que se toca, dentro */
-  .ig-dots{position:static;padding:10px;min-height:26px}
-  .ig-dots i{background:var(--line-strong)}.ig-dots i.on{background:#0095F6}
+  .ig-dots{position:static;padding:10px;min-height:26px;gap:6px}   /* los puntos de la app (D-655, #movil .puntos): el de la foto que se ve, una píldora */
+  .ig-dots i{background:var(--line-strong);transition:width var(--d2) var(--ease),background-color var(--d2) var(--ease)}.ig-dots i.on{width:18px;border-radius:3px;background:var(--ink)}
   .hoja-x{display:none}
   .bk{display:flex}
   .dl-h{padding:16px calc(16px + var(--sa-r)) 8px calc(16px + var(--sa-l))}
@@ -408,6 +408,7 @@ svg.i *{vector-effect:non-scaling-stroke}
    formato de la primera (--r), recortadas al centro, como Instagram; la imagen, fuera del flujo: su caja no cambia al llegar.
    Con el vídeo de un reel abierto, su caja se ciñe a lo que se ve encima de la barra de aprobar (--vd-alto, portal.js) */
 @media (max-width:559px) and (orientation:portrait){
+  .hoja>.ig{background:var(--panel)}   /* debajo de la foto, los puntos sobre la hoja, como en la app: sin franja (D-655) */
   .ig .car-l>div{position:relative;height:auto;aspect-ratio:var(--r,.8)}
   .ig .car-l img{position:absolute;inset:0;object-fit:cover}
   .ig .car.vd-cenido .car-l>div{aspect-ratio:auto;height:var(--vd-alto)}

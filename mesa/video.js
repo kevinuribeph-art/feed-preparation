@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M._in || !M._in.video) return;
-  const VERSION = '1.2';   // 1.2: «Cancelar» mientras prepara (D-616); pesos con pesoTxt (D-617); «Esperando a la red» a los 20 s sin avanzar, con «Reintentar» si es un trozo; la pantalla del iPhone encendida mientras sube; subido(): cuándo se subió, por el nombre de su archivo (D-619). 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
+  const VERSION = '1.3';   // 1.3: the ▶ of a reel, 44 px with a 32 px triangle with rounded corners, centred by its weight, the same in the Mac, «Vista cliente» and the iPhone (D-652)
   const X = M._in, V = X.video;
   const T = {};                                  // las pruebas: red (fetch), proyecto, espera, trozo
   const TROZO = 6 * 1024 * 1024, MB = 1048576, MOOV_TOPE = 64 * MB;

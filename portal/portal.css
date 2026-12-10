@@ -413,6 +413,13 @@ svg.i *{vector-effect:non-scaling-stroke}
   .ig .car-l img{position:absolute;inset:0;object-fit:cover}
   .ig .car.vd-cenido .car-l>div{aspect-ratio:auto;height:var(--vd-alto)}
 }
+/* con el dedo (D-656): sin flechas en el carrusel, como en la app; se pasa de foto deslizando, parando en cada una y sin
+   arrastrar la página de lado. Para el teclado y el lector de pantalla siguen ahí, recortadas a nada (y con el foco, a la vista) */
+@media (hover:none) and (pointer:coarse){
+  .car-b:not(:focus-visible){clip-path:inset(50%)}
+  .car-l{overscroll-behavior-x:contain}
+  .car-l>div{scroll-snap-stop:always}
+}
 /* en un teléfono tumbado, el campo y el margen de abajo, más bajos: con el teclado queda sitio para lo que se escribe */
 @media (max-height:599px) and (orientation:landscape){.dlg textarea{min-height:72px}.dlg .fila{padding-bottom:calc(12px + env(safe-area-inset-bottom))}.dlg{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.car-l{scroll-behavior:auto}}

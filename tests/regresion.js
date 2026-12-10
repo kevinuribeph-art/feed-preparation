@@ -43637,6 +43637,21 @@
     });
   });
 
+  prueba('JG6', 'Sin flechas en el carrusel donde se usa el dedo (D-656): la regla que las esconde vive solo en una pantalla táctil, las deja para el lector de pantalla y el teclado (ni display:none ni aria-hidden) y se ven con el foco; allí el carrusel para en cada foto; con ratón, como antes', async () => {
+    const css = await (await fetch('../portal/portal.css', { cache: 'no-store' })).text(), sh = new CSSStyleSheet(); sh.replaceSync(css);
+    const todas = (rs, dentro) => [...rs].flatMap(r => r instanceof CSSMediaRule ? todas(r.cssRules, [...dentro, r.conditionText]) : [{ r, dentro }]);
+    const R = todas(sh.cssRules, []), tactil = x => x.dentro.some(c => /hover:\s*none/.test(c) && /pointer:\s*coarse/.test(c));
+    const esconde = R.filter(x => /\.car-b/.test(x.r.selectorText || '') && /clip-path|opacity:\s*0|display:\s*none|visibility/.test(x.r.style ? x.r.style.cssText : ''));
+    const suya = esconde.filter(tactil); ok(suya.length, 'no hay regla que esconda las flechas en una pantalla táctil');
+    ok(esconde.every(x => tactil(x) || /\[hidden\]/.test(x.r.selectorText)), 'una regla esconde las flechas fuera de la pantalla táctil: ' + esconde.filter(x => !tactil(x)).map(x => x.r.selectorText).join(' · '));
+    for (const x of suya) { ok(/:not\(:focus-visible\)/.test(x.r.selectorText), 'con el foco del teclado, la flecha no se vería'); ok(!/display:\s*none|visibility:\s*hidden/.test(x.r.style.cssText), 'la regla las quita también al lector de pantalla'); }
+    ok(R.some(x => tactil(x) && /\.car-l\s*>\s*div/.test(x.r.selectorText || '') && /scroll-snap-stop:\s*always/.test(x.r.style.cssText)), 'con el dedo, el carrusel no para en cada foto');
+    await jgPortal({ w: 1200, h: 900, pub: {} }, async (V, d) => {
+      await jgAbrir(V, d); const b = d.querySelector('.hoja .car-b.sig');
+      ok(Math.round(b.getBoundingClientRect().width) === 30 && V.getComputedStyle(b).clipPath === 'none' && !b.closest('[aria-hidden="true"]') && b.getAttribute('aria-label') === 'Imagen siguiente', 'con ratón, la flecha cambió');
+    });
+  });
+
   // ---- /mesa-90 · lote 2 ----
 
 

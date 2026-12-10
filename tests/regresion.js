@@ -44161,6 +44161,33 @@
       ok(/^Aprobada · Kevin · Uribe Visuals/.test(jhPill(d)) && /Kevin · Uribe Visuals/.test(d.querySelector('.hoja .hilo').innerText), 'el autor de lo ensayado: ' + jhPill(d));
     });
   });
+
+  prueba('JH7', 'La barra de clientes (D-660): con más de dos, una sola línea que se desliza de lado, sin desbordar en vertical, con «Salir» en la misma fila, el elegido a la vista (también el último) y sitio para el aro del foco; en el ordenador, si caben, todos sin deslizar; con uno o dos, como siempre', async () => {
+    const T8 = () => { const T = jhFx(); ['Hotel Salinas Playa Resort', 'Estudio Norte', 'Villa Brisa', 'Club Pádel Sur', 'Mar y Sal'].forEach((n, i) => T.clientes.push({ id: 'jh' + (i + 4), nombre: n + ' JH', handle: 'x' + i, foto: null, cuota_cent: 0, proxima_emision: null }));
+      T.miembros = T.clientes.map(c => ({ cliente_id: c.id, nombre: 'Bruno', observa: true, user_id: 'u-bruno' })); return T; };
+    const R = e => e.getBoundingClientRect();
+    await jhPortal({ w: 390, h: 844, srv: jhServidor(T8()) }, async (V, d) => {
+      const nav = d.querySelector('.pv-clis'), bs = [...nav.querySelectorAll('.pv-cli')];
+      ok(nav.classList.contains('desliza') && bs.length === 8, 'la barra de ocho no se desliza');
+      ok(bs.every(b => Math.abs(R(b).top - R(bs[0]).top) < 0.5 && Math.abs(R(b).height - R(bs[0]).height) < 0.5), 'la barra se parte en varias filas o un nombre en dos líneas');
+      igual([nav.scrollHeight, nav.scrollWidth > nav.clientWidth], [nav.clientHeight, true], 'la barra desborda en vertical o no se desliza');
+      const sal = R(d.querySelector('.pv-salir')); ok(sal.top < R(nav).bottom && sal.bottom > R(nav).top, '«Salir» va en otra fila');
+      ok(R(bs[0]).top - R(nav).top >= 3.5 && R(nav).bottom - R(bs[0]).bottom >= 3.5 && R(bs[0]).left - R(nav).left >= 3.5, 'sin sitio para el aro del foco');
+      const ult = bs[bs.length - 1], nombre = ult.textContent; ult.click();
+      await hasta(() => ((d.querySelector('.pv-cli.on') || {}).textContent || '') === nombre && d.querySelector('.pv .cols'), 4000, 'el último cliente'); await espera(250);
+      const n2 = d.querySelector('.pv-clis'), on = d.querySelector('.pv-cli.on');
+      ok(R(on).left >= R(n2).left - 0.5 && R(on).right <= R(n2).right + 0.5, `el elegido no se ve: ${Math.round(R(on).left)}–${Math.round(R(on).right)} en ${Math.round(R(n2).left)}–${Math.round(R(n2).right)}`);
+      igual(n2.scrollHeight, n2.clientHeight, 'tras elegir, la barra desborda en vertical');
+    });
+    await jhPortal({ w: 1440, h: 900, srv: jhServidor(T8()) }, async (V, d) => {
+      const nav = d.querySelector('.pv-clis'); igual([nav.scrollWidth, nav.scrollHeight], [nav.clientWidth, nav.clientHeight], 'a 1440, la barra de ocho no cabe');
+    });
+    const T2 = jhFx(); T2.clientes.length = 2; T2.miembros = jhMiembros(['u-ana', 'jh1', false], ['u-ana', 'jh2', false]);
+    await jhPortal({ w: 390, h: 844, srv: jhServidor(T2, { yo: 'u-ana' }) }, async (V, d) => {
+      const nav = d.querySelector('.pv-clis'), cs = V.getComputedStyle(nav);
+      igual([nav.classList.contains('desliza'), cs.flexWrap, cs.overflowX, cs.marginRight !== '0px'], [false, 'wrap', 'visible', true], 'con dos clientes, la barra cambia');
+    });
+  });
   // ---- /mesa-90 · lote 3 ----
 
 

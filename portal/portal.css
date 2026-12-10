@@ -67,6 +67,11 @@ svg.i *{vector-effect:non-scaling-stroke}
 .pv-top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:0 4px 0 8px}
 .pv-marca{flex:none;align-self:center;display:block;width:24px;height:24px;margin-right:10px}   /* la marca, sin pulsar: a 22 px del nombre (D-264) */
 .pv-clis{display:flex;gap:4px;margin-right:auto;flex-wrap:wrap}
+/* con más de dos clientes (D-660), una sola línea que se desliza de lado, sin barra de desplazamiento; el relleno (devuelto con el
+   margen) deja ver el aro del foco. Con uno o dos, como siempre */
+.pv-clis.desliza{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;padding:4px;margin:-4px}
+.pv-clis.desliza::-webkit-scrollbar{display:none}
+.pv-clis.desliza>.pv-cli{flex:none;white-space:nowrap}
 /* la cuenta que solo mira (D-266): una tira encima, «Ver como» cada cliente; en la hoja, lo que no puede hacer, apagado en su sitio */
 .pv-cli{border:0;background:none;font-size:13px;font-weight:600;padding:8px 13px 10px;border-bottom:2px solid transparent;color:var(--mute);min-height:44px}
 .pv-cli.on{border-bottom-color:var(--acc);color:var(--ink)}

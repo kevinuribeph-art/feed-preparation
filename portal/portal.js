@@ -308,7 +308,7 @@
     // ve (el navegador lo hace solo donde sabe; Safari no) y el motor lo sabe (su ancla se mueve con él)
     const F0 = !cont && st.feed && st.feed.mov && st.feed.movModo === 'win' ? st.feed : null, y0 = scrollY, g0 = F0 ? F0.grid.getBoundingClientRect().top + y0 : 0;
     const top = pintarTop(cli, cont);
-    if (top.sig !== st.sigTop) { pv.querySelector(':scope > .pv-top').replaceWith(top.nodo); st.sigTop = top.sig; }
+    if (top.sig !== st.sigTop) { pv.querySelector(':scope > .pv-top').replaceWith(top.nodo); st.sigTop = top.sig; colocarClis(); }
     const av = pintarAviso(), avV = pv.querySelector(':scope > .aviso');
     if (av.sig !== st.sigAviso) { if (avV) avV.remove(); if (av.nodo) pv.querySelector(':scope > .pv-top').after(av.nodo); st.sigAviso = av.sig; }
     if (F0 && F0 === st.feed) { const d = F0.grid.getBoundingClientRect().top + scrollY - g0; if (Math.abs(d) >= 1) F0.mov.corregir(Math.max(0, y0 + d), d); }
@@ -349,9 +349,15 @@
     const sig = [st.cli, st.clientes.map(c => c.id + c.nombre).join(',')].join('|');
     return { sig, nodo: h('header', { class: 'pv-top' },
       h('img', { class: 'pv-marca', src: 'marca/monograma.svg', alt: 'Uribe Visuals', width: '24', height: '24' }),   // la marca, sin pulsar (D-264)
-      h('nav', { class: 'pv-clis', 'aria-label': 'Tus cuentas' }, st.clientes.map(c => h('button', { type: 'button', class: 'pv-cli' + (c.id === st.cli ? ' on' : ''), 'aria-current': c.id === st.cli ? 'page' : null, text: c.nombre,
+      h('nav', { class: 'pv-clis' + (st.clientes.length > 2 ? ' desliza' : ''), 'aria-label': 'Tus cuentas' }, st.clientes.map(c => h('button', { type: 'button', class: 'pv-cli' + (c.id === st.cli ? ' on' : ''), 'aria-current': c.id === st.cli ? 'page' : null, text: c.nombre,
         onclick: () => irA(c.id) }))),
       h('button', { type: 'button', class: 'pv-salir', onclick: salir, 'aria-label': 'Salir' }, ico('out'), h('span', { class: 'tx', text: 'Salir' }))) };
+  }
+  // con más de dos clientes, la barra va en una línea que se desliza (D-660): el elegido, a la vista y, si se puede, en el centro
+  function colocarClis() {
+    const nav = app.querySelector('.pv-clis.desliza'), on = nav && nav.querySelector('.pv-cli.on'); if (!on || nav.scrollWidth <= nav.clientWidth) return;
+    const rn = nav.getBoundingClientRect(), ro = on.getBoundingClientRect();
+    nav.scrollLeft = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, nav.scrollLeft + ro.left - rn.left - (rn.width - ro.width) / 2));
   }
   // la página entera: al entrar, al cambiar de cliente o si pasa a ser (o deja de ser) de solo contenido
   function pintarTodo() {
@@ -367,7 +373,7 @@
     const y = window.scrollY, k = st.cli + '|' + st.mes;
     if (st.colsDe !== k) st.ys = new Map(); else scrollCols();   // otro cliente u otro mes: arriba
     app.replaceChildren(h('div', { class: 'pv' }, top.nodo, av.nodo, cols, pie));
-    st.sigTop = top.sig; st.sigAviso = av.sig; st.pvDe = st.cli + '|' + cont;
+    st.sigTop = top.sig; st.sigAviso = av.sig; st.pvDe = st.cli + '|' + cont; colocarClis();
     window.scrollTo(0, y);
     lleno();
     scrollCols(true);
@@ -393,11 +399,11 @@
     if (!volver) { l.forEach(e => st.ys.set(claveCol(e), e.scrollTop)); return; }
     l.forEach(e => { const v = st.ys.get(claveCol(e)); if (v) e.scrollTop = v; });
   }
-  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => lleno());   // la cabecera, con cada letra que llega (600 y 800 se piden al pintar)
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { lleno(); colocarClis(); });   // la cabecera, con cada letra que llega (600 y 800 se piden al pintar)
   let llenoRaf = 0;
   // una vez por cuadro (lección 113); y los puntos de los meses otra vez: el alto de la pantalla cambió (sin esto, al bajar el alto de la
   // ventana los puntos se quedaban en los de antes hasta otro cambio de tamaño del contenido; D-P12)
-  window.addEventListener('resize', () => { cancelAnimationFrame(llenoRaf); llenoRaf = requestAnimationFrame(() => { lleno(); seguro(cabColocar); }); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(llenoRaf); llenoRaf = requestAnimationFrame(() => { lleno(); seguro(cabColocar); colocarClis(); }); });
 
   async function irA(id) {
     if (id === st.cli) return;

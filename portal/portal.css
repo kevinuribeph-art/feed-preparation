@@ -403,6 +403,15 @@ svg.i *{vector-effect:non-scaling-stroke}
   body.con-hoja .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
   .dlg.plan{width:100%}.dlg.plan .plan-x{display:none}.dlg.plan .fila{display:flex;box-shadow:0 -1px 0 var(--sep)}.dlg.plan .fila .btn{flex:1}.dlg.plan h2{margin-right:0}   /* «Tu plan»: hoja desde abajo, con «Cerrar» (D-376) */
 }
+/* el móvil de pie (D-654): la foto a todo el ancho y a su proporción, sin tope, como la app (#movil .car .lam): en Safari un
+   iPhone cumple también otras ramas del bloque de arriba, así que esta regla va aparte y detrás. En un carrusel, todas con el
+   formato de la primera (--r), recortadas al centro, como Instagram; la imagen, fuera del flujo: su caja no cambia al llegar.
+   Con el vídeo de un reel abierto, su caja se ciñe a lo que se ve encima de la barra de aprobar (--vd-alto, portal.js) */
+@media (max-width:559px) and (orientation:portrait){
+  .ig .car-l>div{position:relative;height:auto;aspect-ratio:var(--r,.8)}
+  .ig .car-l img{position:absolute;inset:0;object-fit:cover}
+  .ig .car.vd-cenido .car-l>div{aspect-ratio:auto;height:var(--vd-alto)}
+}
 /* en un teléfono tumbado, el campo y el margen de abajo, más bajos: con el teclado queda sitio para lo que se escribe */
 @media (max-height:599px) and (orientation:landscape){.dlg textarea{min-height:72px}.dlg .fila{padding-bottom:calc(12px + env(safe-area-inset-bottom))}.dlg{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.car-l{scroll-behavior:auto}}

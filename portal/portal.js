@@ -1044,10 +1044,26 @@
       st.urls.delete(v.ruta); const t = el.currentTime || 0;   // its address expired: signed again, once
       try { const m = await urls([v.ruta], 'videos'); if (m[v.ruta] && el.isConnected) { el.src = m[v.ruta]; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); } } catch (e) { toast('El vídeo no se puede ver ahora.'); }
     });
-    x.addEventListener('click', () => { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* */ } if (caja.isConnected) { caja.replaceWith(btn); btn.focus(); } });
-    el.src = u; btn.replaceWith(caja); el.focus();
+    x.addEventListener('click', () => { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* */ } if (caja.isConnected) { cenirVideo(car, false); caja.replaceWith(btn); btn.focus(); } });
+    el.src = u; btn.replaceWith(caja); cenirVideo(car, true); el.focus();
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* its controls start it */ });
   }
+  // de pie en el móvil la portada de un reel llena el ancho (D-654): con su vídeo abierto, la caja se ciñe a lo que se ve encima
+  // de la barra de aprobar (o del pie de la pantalla), con la portada arriba, así sus controles se ven enteros; al volver, se suelta
+  const DE_PIE = matchMedia('(max-width:559px) and (orientation:portrait)');
+  function cenirVideo(car, abierto, sinMover) {
+    if (!car) return;
+    car.classList.remove('vd-cenido'); car.style.removeProperty('--vd-alto');
+    const hoja = car.closest('.hoja'), caja = car.querySelector('.car-l>div');
+    if (!abierto || !DE_PIE.matches || !hoja || !caja) return;
+    const rh = hoja.getBoundingClientRect(), acc = hoja.querySelector('.acc');
+    let arriba = car.getBoundingClientRect().top;
+    if (arriba < rh.top && !sinMover) { hoja.scrollTop -= rh.top - arriba; arriba = car.getBoundingClientRect().top; }
+    const abajo = acc && getComputedStyle(acc).position === 'sticky' ? acc.getBoundingClientRect().top : Math.min(innerHeight, rh.bottom);
+    const alto = Math.floor(abajo - Math.max(arriba, rh.top));
+    if (alto > 120 && alto < caja.getBoundingClientRect().height) { car.style.setProperty('--vd-alto', alto + 'px'); car.classList.add('vd-cenido'); }
+  }
+  DE_PIE.addEventListener('change', () => { const v = document.querySelector('.hoja .vd-ver'); if (v) cenirVideo(v.closest('.car'), true, true); });
   async function mostrarImagenes(p) {
     const imgs = [...document.querySelectorAll('.hoja img[data-grande]')]; if (!imgs.length) return;
     try { const m = await urls(imgs.map(i => i.dataset.grande)); for (const i of imgs) if (m[i.dataset.grande] && i.isConnected) { i.src = m[i.dataset.grande]; i.addEventListener('error', otraVez, { once: true }); } }

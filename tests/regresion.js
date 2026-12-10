@@ -43535,6 +43535,99 @@
   });
   // ---- /mesa-80 · lote 7b ----
 
+  // ---- mesa-90 · lote 2 ----
+  // la web del cliente con su código y un servidor falso, como portalFalso, pero cada foto con el tamaño que dice su imagen
+  // (portalFalso las da todas de 8 × 10) y el vídeo de un reel; `pub` cambia la publicación de fxPortal
+  const jgImg = (n, an, al) => ({ ruta: `c1/jg${n}.jpg`, mini: `c1/jg${n}-m.jpg`, an, al });
+  async function jgPortal({ w, h, pub = {} }, fn) {
+    const html = await (await fetch('../portal/index.html', { cache: 'no-store' })).text();
+    const cuerpo = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
+    const f = document.createElement('iframe'); f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;border:0;z-index:9999;background:#fff`;
+    const x = Date.now(), previas = Object.keys(localStorage).filter(k => k.startsWith('portal-'));
+    f.srcdoc = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="stylesheet" href="../portal/portal.css?fx=${x}"><link rel="stylesheet" href="../portal/feed-mov.css?fx=${x}"><body>${cuerpo}</body></html>`;
+    await new Promise(r => { f.onload = r; document.body.append(f); });
+    const V = f.contentWindow, d = V.document, T = fxPortal(); T.publicaciones = [{ ...T.publicaciones[0], ...pub }];
+    const tam = new Map(T.publicaciones[0].imagenes.map(im => [im.ruta, [im.an, im.al]]));
+    const foto = r => { const [an, al] = tam.get(r) || [8, 10]; return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${an}" height="${al}"><rect width="${an}" height="${al}" fill="#6B8F71"/></svg>`); };
+    V.PORTAL_CONFIG = { url: 'https://portal.invalid', publica: 'publica-de-prueba' };
+    V.Supa = { crear: () => ({ usuario: () => ({ id: 'u-fx', email: 'ana@prueba.test' }), leer: async ruta => (T[ruta.split('?')[0]] || []).map(r => ({ ...r })), firmar: async (b, rs) => Object.fromEntries(rs.map(r => [r, b === 'videos' ? 'data:video/mp4;base64,AAAA' : foto(r)])), insertar: async () => {}, alCambiar: () => {}, pedirCodigo: async () => {}, verificarCodigo: async () => {}, salir: async () => {} }) };
+    try {
+      for (const src of ['../portal/feed-mov.js', '../portal/portal.js']) await new Promise((res, rej) => { const sc = d.createElement('script'); sc.src = `${src}?fx=${x}`; sc.async = false; sc.onload = res; sc.onerror = () => rej(new Error('no carga ' + src)); d.body.append(sc); });
+      await hasta(() => d.querySelector('.pv .cols'), 8000, 'el portal pintado');
+      await espera(200);
+      return await fn(V, d);
+    } finally { f.remove(); Object.keys(localStorage).filter(k => k.startsWith('portal-') && !previas.includes(k)).forEach(k => localStorage.removeItem(k)); }
+  }
+  // abre la publicación; da el tamaño de la caja de su foto antes de que llegue la imagen
+  async function jgAbrir(V, d) {
+    d.querySelector('.feed button').click();
+    const c0 = await hasta(() => d.querySelector('.hoja .car-l>div'), 4000, 'la ficha'), r0 = c0.getBoundingClientRect();
+    await hasta(() => [...d.querySelectorAll('.hoja .car-l img')].every(i => i.complete && i.naturalWidth > 0), 4000, 'las imágenes'); await espera(150);
+    return [r0.width, r0.height];
+  }
+  // lo que se ve de la foto: con «contain», la imagen dentro de su caja; con «cover», la caja entera
+  const jgPintada = (V, img) => { const r = img.getBoundingClientRect(), ar = img.naturalWidth / img.naturalHeight; if (V.getComputedStyle(img).objectFit !== 'contain') return [r.width, r.height]; const w = Math.min(r.width, r.height * ar); return [w, w / ar]; };
+  const jgColor = (d, v) => { const e = d.createElement('i'); e.style.color = `var(${v})`; d.body.append(e); const c = d.defaultView.getComputedStyle(e).color; e.remove(); return c; };
+
+  prueba('JG1', 'La web del cliente en el móvil de pie (D-654): la foto a todo el ancho y a su proporción, sin el tope del 60 % (una 4:5, la portada de un reel y una horizontal), en un iPhone pequeño y en uno grande, también con el alto que deja Safari; su caja no cambia al llegar la imagen', async () => {
+    const CASOS = [['una 4:5', { tipo: 'foto', imagenes: [jgImg(1, 1080, 1350)] }], ['un reel', { tipo: 'reel', imagenes: [jgImg(1, 1080, 1920)] }], ['una horizontal', { tipo: 'foto', imagenes: [jgImg(1, 1080, 566)] }]];
+    for (const [w, h] of [[375, 550], [390, 664], [390, 844], [440, 956]]) for (const [n, pub] of CASOS) await jgPortal({ w, h, pub }, async (V, d) => {
+      const [w0, h0] = await jgAbrir(V, d), W = d.querySelector('.hoja').clientWidth, im = pub.imagenes[0], r = Math.min(1.91, Math.max(0.5625, im.an / im.al)), donde = `${n} a ${w} × ${h}`;
+      const caja = d.querySelector('.hoja .car-l>div').getBoundingClientRect(), [pw, ph] = jgPintada(V, d.querySelector('.hoja .car-l img'));
+      ok(Math.abs(caja.width - W) < 0.6 && Math.abs(caja.height - W / r) < 1.1, `${donde}: la caja mide ${Math.round(caja.width)} × ${Math.round(caja.height)}, no ${W} × ${Math.round(W / r)}`);
+      ok(Math.abs(pw - W) < 0.6 && Math.abs(ph - W / r) < 1.1, `${donde}: la foto pintada mide ${Math.round(pw)} × ${Math.round(ph)}: deja bandas`);
+      ok(Math.abs(w0 - caja.width) < 0.6 && Math.abs(h0 - caja.height) < 0.6, `${donde}: la caja cambió al llegar la imagen (${Math.round(h0)} → ${Math.round(caja.height)})`);
+    });
+  });
+
+  prueba('JG2', 'Un carrusel en el móvil de pie (D-654, decisión de Kevin): todas las fotos con el formato de la primera, recortadas al centro como en Instagram (una horizontal detrás de una 4:5, y una un píxel más baja), sin bandas y sin deformarse; tumbado, cada foto sigue entera', async () => {
+    for (const [w, h] of [[390, 664], [440, 956]]) for (const [n, segunda] of [['una horizontal', jgImg(2, 1080, 566)], ['una un píxel más baja', jgImg(2, 1080, 1349)]]) await jgPortal({ w, h, pub: { imagenes: [jgImg(1, 1080, 1350), segunda] } }, async (V, d) => {
+      await jgAbrir(V, d); const W = d.querySelector('.hoja').clientWidth, donde = `${n} a ${w} × ${h}`;
+      const cajas = [...d.querySelectorAll('.hoja .car-l>div')].map(c => c.getBoundingClientRect()); igual(cajas.length, 2, 'las dos cajas');
+      for (const c of cajas) ok(Math.abs(c.width - W) < 0.6 && Math.abs(c.height - W / 0.8) < 1.1, `${donde}: una caja mide ${Math.round(c.width)} × ${Math.round(c.height)}, no ${W} × ${Math.round(W / 0.8)}`);
+      for (const img of d.querySelectorAll('.hoja .car-l img')) {
+        const fit = V.getComputedStyle(img).objectFit, [pw, ph] = jgPintada(V, img);
+        ok(fit === 'cover', `${donde}: «${fit}» deforma o deja bandas`); ok(Math.abs(pw - W) < 0.6 && Math.abs(ph - W / 0.8) < 1.1, `${donde}: la imagen pintada mide ${Math.round(pw)} × ${Math.round(ph)}`);
+      }
+    });
+    await jgPortal({ w: 844, h: 390, pub: { imagenes: [jgImg(1, 1080, 1350), jgImg(2, 1080, 566)] } }, async (V, d) => {
+      await jgAbrir(V, d); igual(V.getComputedStyle(d.querySelectorAll('.hoja .car-l img')[1]).objectFit, 'contain', 'tumbado, la segunda se recorta');
+    });
+  });
+
+  prueba('JG3', 'Lo que no cambia (vigila, pasa antes y después de D-654 a D-657): tumbado sigue el tope del 60 %; en el ordenador, la ventana de dos columnas con los puntos blancos sobre la foto, las flechas de 30 px y el contador; de pie, la barra de aprobar sigue pegada abajo', async () => {
+    await jgPortal({ w: 844, h: 390, pub: { tipo: 'foto', imagenes: [jgImg(1, 1080, 1350)] } }, async (V, d) => {
+      await jgAbrir(V, d); const c = d.querySelector('.hoja .car-l>div').getBoundingClientRect();
+      ok(Math.abs(c.height - 0.6 * V.innerHeight) < 1.1, `tumbado, la caja mide ${Math.round(c.height)} de alto, no el 60 % (${Math.round(0.6 * V.innerHeight)})`);
+    });
+    for (const [w, h] of [[1200, 900], [1440, 900]]) await jgPortal({ w, h, pub: {} }, async (V, d) => {
+      await jgAbrir(V, d); const cs = e => V.getComputedStyle(e), hoja = d.querySelector('.hoja'), dots = d.querySelector('.hoja .ig-dots'), on = dots.querySelector('i.on'), sig = d.querySelector('.hoja .car-b.sig'), n = d.querySelector('.hoja .ig-n');
+      igual([cs(hoja).display, cs(dots).position, cs(on).backgroundColor, Math.round(on.getBoundingClientRect().width)], ['grid', 'absolute', 'rgb(255, 255, 255)', 6], `a ${w}: la ventana o sus puntos`);
+      const r = sig.getBoundingClientRect(); ok(Math.round(r.width) === 30 && cs(sig).display !== 'none' && cs(sig).clipPath === 'none', `a ${w}: la flecha mide ${Math.round(r.width)} o no se ve`);
+      ok(n.getBoundingClientRect().width > 0, `a ${w}: sin contador`);
+    });
+    await jgPortal({ w: 390, h: 844, pub: {} }, async (V, d) => {
+      await jgAbrir(V, d); const acc = d.querySelector('.hoja .acc'); igual(V.getComputedStyle(acc).position, 'sticky', 'la barra de aprobar no va pegada');
+      ok(Math.abs(acc.getBoundingClientRect().bottom - V.innerHeight) < 1, 'la barra de aprobar no está abajo');
+    });
+  });
+
+  prueba('JG4', 'Un reel por aprobar con su vídeo en el móvil de pie (D-654): la portada llena el ancho; con el vídeo abierto, su caja se ciñe a lo que se ve encima de la barra de aprobar y sus controles quedan a la vista; al volver, la portada llena otra vez', async () => {
+    for (const [w, h] of [[375, 550], [440, 830]]) await jgPortal({ w, h, pub: { tipo: 'reel', nombre: 'Reel 3.1', imagenes: [jgImg(1, 1080, 1920)], video: { ruta: 'c1/p1/jg.mp4', duracion: 18 } } }, async (V, d) => {
+      await jgAbrir(V, d); const W = d.querySelector('.hoja').clientWidth, alto0 = d.querySelector('.hoja .car-l>div').getBoundingClientRect().height;
+      ok(Math.abs(alto0 - W / 0.5625) < 1.1, `${w} × ${h}: la portada mide ${Math.round(alto0)} de alto, no ${Math.round(W / 0.5625)}`);
+      d.querySelector('.hoja .vd-play').click(); const v = await hasta(() => d.querySelector('.hoja .vd-ver video'), 3000, 'el vídeo'); await espera(150);
+      const caja = d.querySelector('.hoja .vd-ver').getBoundingClientRect(), acc = d.querySelector('.hoja .acc').getBoundingClientRect(), hoja = d.querySelector('.hoja').getBoundingClientRect(), vr = v.getBoundingClientRect();
+      ok(caja.top >= hoja.top - 0.5 && caja.bottom <= acc.top + 0.5, `${w} × ${h}: el vídeo va de ${Math.round(caja.top)} a ${Math.round(caja.bottom)} y la barra empieza en ${Math.round(acc.top)}`);
+      ok(caja.height > 200 && Math.abs(vr.bottom - caja.bottom) < 0.6 && Math.abs(vr.width - W) < 0.6, `${w} × ${h}: el vídeo no ocupa su caja`);
+      d.querySelector('.hoja .vd-cerrar').click(); await hasta(() => d.querySelector('.hoja .vd-play'), 3000, 'la portada');
+      ok(Math.abs(d.querySelector('.hoja .car-l>div').getBoundingClientRect().height - alto0) < 0.6, `${w} × ${h}: al volver, la portada no llena otra vez`);
+    });
+  });
+
+  // ---- /mesa-90 · lote 2 ----
+
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

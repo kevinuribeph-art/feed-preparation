@@ -44088,8 +44088,9 @@
     });
   });
 
-  prueba('JH4', 'Lo ensayado dura lo que debe (D-659): releer (también forzado) lo conserva sin repetirlo y sin repintar si nada cambió; cambiar de cliente y volver, también; lo que decide de verdad el cliente después gana; otra versión de Kevin lo deja sin efecto; recargar lo borra', async () => {
+  prueba('JH4', 'Lo ensayado dura lo que debe (D-659): releer (también forzado) lo conserva sin repetirlo y sin repintar si nada cambió (también con decisiones de verdad en otras publicaciones); cambiar de cliente y volver, también; lo que decide de verdad el cliente después gana; otra versión de Kevin lo deja sin efecto; recargar lo borra', async () => {
     const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
+    T.aprobaciones.push({ id: 'srv-p2', cliente_id: 'jh1', pid: 'p2', version: 'v1', decision: 'aprobada', motivo: null, diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() - 5 * 864e5).toISOString() });
     await jhPortal({ srv }, async (V, d) => {
       const ens = () => V.PORTAL._st.d.aprs.filter(a => String(a.id).startsWith('ensayo-')).length;
       await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada/.test(jhPill(d)), 2000, 'aprobada');
@@ -44106,7 +44107,7 @@
       T.publicaciones[0].estado = 'cambios';
       await V.PORTAL.refrescar(true); await espera(150);
       ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'la decisión de verdad no gana: ' + jhPill(d));
-      igual(V.PORTAL._st.d.aprs.map(a => a.id.startsWith('ensayo-') ? 'ensayo' : a.id), ['ensayo', 'srv-c'], 'el orden');
+      igual(V.PORTAL._st.d.aprs.map(a => a.id.startsWith('ensayo-') ? 'ensayo' : a.id), ['ensayo', 'srv-p2', 'srv-c'], 'el orden');
       // Kevin la cambia (otra versión): lo ensayado deja de contar
       T.aprobaciones.length = 0; T.publicaciones[0].estado = 'por_aprobar'; await V.PORTAL.refrescar(true); await espera(150);
       ok(/^Aprobada/.test(jhPill(d)), 'sin la de verdad, vuelve la de ensayo');
@@ -44193,9 +44194,12 @@
   prueba('JH8', 'Quién ensaya se vuelve a mirar en cada repaso (D-659, caso límite 6): la cuenta pasa a decidir con la página abierta y lo ensayado deja de verse, sus borradores de ensayo se van y lo siguiente se envía de verdad; si esa lectura falla, sigue como estaba (nada sale); los borradores de ensayo, nunca en el navegador', async () => {
     const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
     await jhPortal({ srv }, async (V, d) => {
-      await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
+      await jhAbrir(d, 'p1');
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Pedir cambios').click(); const dlg = await hasta(() => d.querySelector('.dlg'), 2000, '«¿Qué cambiarías?»');
+      jhEscribe(V, dlg.querySelector('textarea'), 'Un motivo a medias'); jhBoton(d, dlg, 'Cancelar').click(); await espera(150);
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
       jhEscribe(V, d.querySelector('.hoja .escr textarea'), 'A medias, de ensayo');
-      ok(!Object.keys(V.localStorage).some(k => /^portal-(borrador|motivo)-/.test(k)), 'un borrador de ensayo va al navegador');
+      ok(!Object.keys(V.localStorage).some(k => /^portal-(borrador|motivo)-/.test(k)), 'un borrador de ensayo (el comentario o el motivo) va al navegador');
       // la lectura de `miembros` falla en el repaso: sigue ensayando
       srv.falla = /^miembros/; await V.PORTAL.refrescar(true); await espera(150); srv.falla = null;
       ok(/^Aprobada · Bruno/.test(jhPill(d)) && 'jh1' in jhEns(V), 'una lectura fallida de quién ensaya cambia el ensayo');
@@ -44225,39 +44229,52 @@
     });
   });
 
-  prueba('JH10', 'Lo ensayado no depende de la hora del aparato (D-659, lección 17): una decisión de ensayo sobre una de verdad con la hora del servidor por delante sigue contando al releer; otra de verdad después (aunque el aparato vaya por delante) gana; el comentario ensayado del dueño es «de Kevin», como lo pondría el servidor', async () => {
-    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
-    T.publicaciones[0].estado = 'cambios';
-    T.aprobaciones.push({ id: 'srv-a', cliente_id: 'jh1', pid: 'p1', version: 'v1', decision: 'cambios', motivo: 'Antes', diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() + 90e3).toISOString() });
+  prueba('JH10', 'Lo ensayado no depende de la hora del aparato (D-659, lección 17): con el servidor por delante, una decisión de ensayo sobre una de verdad sigue contando al releer y nombra a quien la tomó; con el aparato por delante, una de verdad tomada después gana aunque su hora sea anterior a la del aparato', async () => {
+    const pAnt = (id, s) => ({ id, cliente_id: 'jh1', pid: 'p1', version: 'v1', decision: 'cambios', motivo: id, diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() + s * 1000).toISOString() });
+    // el servidor por delante: la de verdad, «dentro de» 90 s
+    let T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); let srv = jhServidor(T);
+    T.publicaciones[0].estado = 'cambios'; T.aprobaciones.push(pAnt('srv-a', 90));
     await jhPortal({ srv }, async (V, d) => {
       await jhAbrir(d, 'p1'); ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'de partida: ' + jhPill(d));
       jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
       await V.PORTAL.refrescar(true); await espera(150);
       ok(/^Aprobada · Bruno/.test(jhPill(d)), 'con el servidor por delante, lo ensayado se deshace solo al releer o nombra a otro: ' + jhPill(d));
       igual(V.PORTAL._st.d.aprs.map(a => a.id.startsWith('ensayo-') ? 'ensayo' : a.id), ['srv-a', 'ensayo'], 'el orden de las decisiones');
-      T.aprobaciones.push({ id: 'srv-b', cliente_id: 'jh1', pid: 'p1', version: 'v1', decision: 'cambios', motivo: 'Después', diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() + 100e3).toISOString() });
+    });
+    // el aparato por delante: la de verdad de antes, hace 60 s; la de después llega con la hora del servidor, «hace» 30 s
+    T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); srv = jhServidor(T);
+    T.publicaciones[0].estado = 'cambios'; T.aprobaciones.push(pAnt('srv-a', -60));
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
+      T.aprobaciones.push(pAnt('srv-b', -30));
       await V.PORTAL.refrescar(true); await espera(150);
-      ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'la de verdad de después no gana: ' + jhPill(d));
+      ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'con el aparato por delante, la de verdad de después no gana: ' + jhPill(d));
       igual(srv.escrito.length, 0, 'salió al servidor');
     });
   });
 
-  prueba('JH11', 'La hoja de una sesión de un esporádico con la lectura de su conversación fallida (D-659, lección 2): lo ensayado no se queda solo como si fuera toda la conversación; con lo de antes, sale una vez. En el móvil, el aviso de ensayo va arriba con la hoja de una sesión y no tapa lo que se acaba de escribir', async () => {
+  prueba('JH11', 'La hoja de una sesión de un esporádico (D-659, lección 2): con la lectura de su conversación fallida lo dice («No se pudo leer la conversación…», no «Aún sin comentarios.») y lo ensayado sigue debajo, una vez; con lo de antes, sale una vez. Su borrador de ensayo, nunca en el navegador. En el móvil, el aviso de ensayo va arriba con la hoja de una sesión y no tapa lo que se acaba de escribir', async () => {
     const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
     await jhPortal({ w: 390, h: 664, srv }, async (V, d) => {
       await jhCli(d, 'Cala JH'); let s = await jhSesion(d);
-      jhEscribe(V, s.querySelector('textarea'), 'Hola de ensayo'); s.querySelector('.env').click(); await espera(250);
+      jhEscribe(V, s.querySelector('textarea'), 'Hola de ensayo');
+      ok(!Object.keys(V.localStorage).some(k => /^portal-borrador-s-/.test(k)), 'el borrador de ensayo de la sesión va al navegador');
+      s.querySelector('.env').click(); await espera(250);
       const t = d.querySelector('.toast'), li = [...s.querySelectorAll('.es-hilo li')].find(x => /Hola de ensayo/.test(x.textContent));
       ok(t && li && t.getBoundingClientRect().bottom <= s.getBoundingClientRect().top + 1, 'el aviso tapa la hoja de la sesión: ' + (t && Math.round(t.getBoundingClientRect().bottom)) + ' / ' + Math.round(s.getBoundingClientRect().top));
       s.querySelector('.plan-x').click(); await espera(150);
       // con lo de antes (el repaso): una vez
       srv.falla = /^comentarios_sesion/; await V.PORTAL.refrescar(true); await espera(150);
       igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Una de antes', 'Hola de ensayo'], 'con lo de antes, lo ensayado se pierde o se repite');
-      // sin lo de antes (otro cliente y volver): no se queda solo
-      srv.falla = null; await jhCli(d, 'Aire JH'); srv.falla = /^comentarios_sesion/; await jhCli(d, 'Cala JH'); srv.falla = null;
-      ok(!V.PORTAL._st.d.cses.some(c => c.texto === 'Hola de ensayo'), 'con la lectura fallida, lo ensayado se queda solo en la conversación');
+      // sin lo de antes (otro cliente y volver): lo dice, y lo ensayado sigue, una vez, también en el repaso siguiente
+      srv.falla = null; await jhCli(d, 'Aire JH'); srv.falla = /^comentarios_sesion/; await jhCli(d, 'Cala JH');
+      await V.PORTAL.refrescar(true); await espera(150); srv.falla = null;
+      s = await jhSesion(d); const txt = s.querySelector('.es-hilo').innerText;
+      ok(/No se pudo leer la conversación/.test(txt) && !/Aún sin comentarios/.test(txt), 'con la lectura fallida, la hoja no lo dice: ' + txt);
+      igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Hola de ensayo'], 'con la lectura fallida, lo ensayado se pierde o se repite');
+      s.querySelector('.plan-x').click(); await espera(150);
       await V.PORTAL.refrescar(true); await espera(150);
-      igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Una de antes', 'Hola de ensayo'], 'al leer bien, lo ensayado vuelve');
+      igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Una de antes', 'Hola de ensayo'], 'al leer bien, la conversación entera y lo ensayado');
       igual(srv.escrito.length, 0, 'salió al servidor');
     });
   });
@@ -44282,24 +44299,39 @@
       nav().scrollLeft = 0; await espera(120); await jhCli(d, 'Villa Brisa JH'); ok(visto(), 'con otro cliente, el elegido no está a la vista');
     });
   });
-  prueba('JH13', 'Los huecos de cargar (D-659): mientras se vuelve a cargar (otra cuenta, «Reintentar»), el repaso no pinta lo de antes ni se puede escribir con él; mientras se cambia de cliente, lo que aún se ve del anterior no escribe con el nuevo (ni de verdad ni en ensayo)', async () => {
+  prueba('JH13', 'Los huecos de cargar (D-659): mientras se vuelve a cargar con otra cuenta (otra pestaña), el repaso no pinta lo de antes; si otra cuenta entra mientras tanto, la carga vieja no pisa a la nueva; mientras se cambia de cliente, lo que aún se ve del anterior no escribe con el nuevo, en ningún sentido (de verdad ni en ensayo); la entrada no se repinta con el repaso', async () => {
     const T = jhFx(); T.miembros = jhMiembros(['u-bruno', 'jh1', false], ['u-bruno', 'jh2', true], ['u-bruno', 'jh3', true]); const srv = jhServidor(T);
     await jhPortal({ srv }, async (V, d) => {
-      // cambiando de cliente: la hoja de una del anterior (jh1, decide) con el cliente nuevo puesto (jh2, ensaya)
+      const cerrarHoja = async () => { const hx = d.querySelector('.hoja-x'); if (hx) hx.click(); await espera(150); };
+      // la hoja de una del anterior (jh1, decide) con el cliente nuevo puesto (jh2, ensaya)
       await jhAbrir(d, 'p1'); V.PORTAL._st.cli = 'jh2';
       jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
-      igual([srv.escrito.length, V.PORTAL._st.ens.size], [0, 0], 'lo del cliente anterior escribe con el nuevo');
-      ok(!/^Ensayo/.test(jhToast(d)), 'sale el aviso de ensayo'); V.PORTAL._st.cli = 'jh1'; const hx = d.querySelector('.hoja-x'); if (hx) hx.click(); await espera(150);
-      // otra cuenta entra en otra pestaña y su lectura de `miembros` tarda: el repaso no pinta lo de antes
-      let suelta; const lenta = new Promise(r => { suelta = r; }), leer0 = srv.api.leer;
-      srv.api.leer = async ruta => { if (ruta.startsWith('miembros')) await lenta; return leer0(ruta); };
-      srv.yo = 'u-bruno2'; T.miembros.push(...jhMiembros(['u-bruno2', null, true]).map(m => ({ ...m, nombre: 'Bruno 2' })));
-      srv.alCambiar({ id: 'u-bruno2', email: 'otra@prueba.test' }); await espera(100);
+      igual([srv.escrito.length, V.PORTAL._st.ens.size], [0, 0], 'lo del cliente que decide escribe con el que ensaya');
+      ok(!/^Ensayo/.test(jhToast(d)), 'sale el aviso de ensayo'); V.PORTAL._st.cli = 'jh1'; await cerrarHoja();
+      // al revés: la de uno que ensaya (jh2) con el cliente nuevo que decide (jh1) puesto
+      await jhCli(d, 'Brisa JH'); await jhAbrir(d, 'q1'); V.PORTAL._st.cli = 'jh1';
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual([srv.escrito.length, V.PORTAL._st.ens.size], [0, 0], 'lo del cliente que ensaya escribe de verdad con el que decide');
+      V.PORTAL._st.cli = 'jh2'; await cerrarHoja();
+      // otra cuenta entra (u-bruno2, ensaya) y su lectura de `miembros` tarda; mientras, otra más (u-ana, decide), que lee rápido
+      const puertas = {}, leer0 = srv.api.leer;
+      srv.api.leer = async ruta => { if (ruta.startsWith('miembros') && puertas[srv.yo]) await puertas[srv.yo].p; return leer0(ruta); };
+      const puerta = () => { let r; const p = new Promise(x => { r = x; }); return { p, r }; };
+      T.miembros.push(...jhMiembros(['u-bruno2', null, true]).map(m => ({ ...m, nombre: 'Bruno 2' })), ...jhMiembros(['u-ana', 'jh1', false], ['u-ana', 'jh2', true], ['u-ana', 'jh3', true]));
+      puertas['u-bruno2'] = puerta(); srv.yo = 'u-bruno2'; srv.alCambiar({ id: 'u-bruno2', email: 'otra@prueba.test' }); await espera(100);
       await V.PORTAL.refrescar(true); await espera(150);
       ok(!d.querySelector('.pv .cols') && V.PORTAL._st.d === null, 'mientras se carga, el repaso pinta lo de antes');
-      suelta(); await hasta(() => d.querySelector('.pv .cols'), 4000, 'la web de la otra cuenta'); await espera(200);
-      igual(jhEns(V), { jh1: 'Bruno 2', jh2: 'Bruno 2', jh3: 'Bruno 2' }, 'quién ensaya con la otra cuenta');
-      igual(srv.escrito.length, 0, 'salió al servidor');
+      // la tercera cuenta entra y carga; la lectura vieja (de u-bruno2) llega después, leída ya con la sesión de u-ana
+      srv.yo = 'u-ana'; srv.alCambiar({ id: 'u-ana', email: 'ana@prueba.test' });
+      await hasta(() => V.PORTAL._st.uid === 'u-ana' && d.querySelector('.pv .cols'), 4000, 'la web de la tercera cuenta'); await espera(150);
+      puertas['u-bruno2'].r(); await espera(400);
+      igual([V.PORTAL._st.uid, jhEns(V)], ['u-ana', { jh2: 'Ana', jh3: 'Ana' }], 'la carga vieja pisa a la nueva');
+      await jhCli(d, 'Aire JH'); await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual(srv.escrito.map(e => e.tabla), ['aprobaciones'], 'la que decide no escribe de verdad'); await cerrarHoja();
+      // la entrada: el repaso no la repinta ni pinta lo de antes encima
+      srv.alCambiar(null); const f = await hasta(() => d.querySelector('form.ent-c input[type=email]'), 3000, 'la entrada');
+      f.value = 'a-medias@prueba'; await V.PORTAL.refrescar(true); await espera(200);
+      ok(d.querySelector('form.ent-c input[type=email]') === f && f.value === 'a-medias@prueba' && !d.querySelector('.pv .cols'), 'el repaso repinta la entrada o pinta lo de antes encima');
     });
   });
   // ---- /mesa-90 · lote 3 ----

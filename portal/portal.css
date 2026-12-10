@@ -391,7 +391,8 @@ svg.i *{vector-effect:non-scaling-stroke}
   .dlg .fila .btn{flex:1}
   .velo.alto{display:block}
   .toast{bottom:calc(88px + var(--kb,0px) + env(safe-area-inset-bottom))}
-  body.con-hoja .toast,body:has(>.dlg.es-hoja) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}   /* con la hoja de una sesión, arriba también: abajo tapaba el comentario recién escrito */
+  body.con-hoja .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+  body:has(>.dlg.es-hoja) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}   /* con la hoja de una sesión, arriba también: abajo tapaba el comentario recién escrito (regla aparte: sin `:has`, la de arriba sigue) */
   .dlg.plan{width:100%}.dlg.plan .plan-x{display:none}.dlg.plan .fila{display:flex;box-shadow:0 -1px 0 var(--sep)}.dlg.plan .fila .btn{flex:1}.dlg.plan h2{margin-right:0}   /* «Tu plan»: hoja desde abajo, con «Cerrar» (D-376) */
 }
 /* el móvil de pie (D-654): la foto a todo el ancho y a su proporción, sin tope, como la app (#movil .car .lam): en Safari un

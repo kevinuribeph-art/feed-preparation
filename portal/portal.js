@@ -76,19 +76,19 @@
   try { S = window.Supa.crear({ url: CFG.url, publica: CFG.publica, clave: 'portal-sesion' }); } catch (e) { S = null; }
   const ENSAYO = 'Ensayo: no se ha enviado.';   // la única señal del ensayo, al actuar (D-659)
   const casilla = () => h('span', { class: 'tog-c', 'aria-hidden': 'true' }, ico('check'));   // «Sobre la diapositiva N»: vacía apagado, con su visto encendido (D-450)
-  const st = { ensayo: new Map(), ens: new Map(), bor: new Map(), uid: null, clisPos: null, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
+  const st = { ensayo: new Map(), ens: new Map(), bor: new Map(), uid: null, clisPos: null, arranque: 0, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
 
   // sus filas de `miembros` y en qué clientes ensaya. `observa` (D-266): una cuenta que solo mira, que aquí ensaya (D-658); un
   // servidor que aún no la tiene contesta 400 y se lee como siempre, sin ensayo
-  async function leerMios() {
+  async function leerMios(repaso) {
     const yo = S.usuario() && S.usuario().id;   // la cuenta con la que se lee: si cambia mientras tanto, lo leído no es suyo
     try { const l = (await S.leer('miembros?select=cliente_id,nombre,observa,user_id')) || []; return { mios: l, ensayo: ensayaEn(l, true, yo) }; }
-    catch (e) { if (e.status !== 400) throw e; return { mios: (await S.leer('miembros?select=cliente_id,nombre')) || [], ensayo: new Map() }; }
+    catch (e) { if (e.status !== 400) throw e; if (repaso) return { ensayo: null }; return { mios: (await S.leer('miembros?select=cliente_id,nombre')) || [], ensayo: new Map() }; }
   }
   async function cargarClientes() {
-    const { mios, ensayo } = await leerMios(); st.ensayo = ensayo;
+    const { mios, ensayo } = await leerMios();
     const ids = [...new Set((mios || []).map(m => m.cliente_id))];
-    if (!ids.length) return [];
+    if (!ids.length) return { clientes: [], ensayo };
     // `metricas` (D-294), el acuerdo y el servicio (D-297) y el acuerdo de cuándo a cuándo con su paquete (D-308): un servidor que
     // aún no los tiene contesta 400 y se lee como antes, un escalón cada vez
     // «Tu plan» (D-376): lo del mes sin IVA, su IVA, lo que no incluye y sus condiciones, otro escalón
@@ -97,7 +97,7 @@
     for (const cols of [`${C0},${C1},${C2},${C3}`, `${C0},${C1},${C2}`, `${C0},${C1}`, C0]) {
       try { l = await S.leer(`clientes?select=${cols}&id=in.(${en})`); break; } catch (e) { if (e.status !== 400 || cols === C0) throw e; }
     }
-    return (l || []).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return { clientes: (l || []).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), ensayo };
   }
   // Quién ensaya, cliente a cliente (D-658): lo decide la fila propia de `miembros` (la sesión, por su `user_id`), nunca las de
   // otros (el dueño las lee todas). Propia con `observa`: ensaya, con su nombre de autor. Propia sin `observa`: decide y escribe de
@@ -141,7 +141,7 @@
     const v = (i, k) => (r[i].status === 'fulfilled' ? r[i].value || [] : prev[k] || []);   // un panel que falla se queda como estaba
     return conEnsayo(cli, { cli, pubs: v(0, 'pubs').map(visto), aprs: v(1, 'aprs'), coms: v(2, 'coms'), ses: v(3, 'ses'), meses: v(4, 'meses'), pagos: v(5, 'pagos'), ents: v(6, 'ents'), tn: v(7, 'tn'), cses: v(8, 'cses'),
       entsMal: r[6].status === 'rejected' && (!prev.ents || !!prev.entsMal),   // una lectura fallida no es «sin entregas» (lección 94)
-      csesMal: r[8].status === 'rejected' && (!prev.cses || !!prev.csesMal) });   // ni «sin comentarios»: lo ensayado no se queda solo
+      csesMal: r[8].status === 'rejected' && (!prev.cses || !!prev.csesMal) });   // ni «sin comentarios» (lección 2): la hoja de la sesión lo dice
   }
   // ---------- el ensayo (D-659) ----------
   // En un cliente en ensayo (D-658) nada se envía: aprobar, pedir cambios, deshacer y comentar crean aquí la fila que devolvería el
@@ -155,6 +155,9 @@
   function vaciarEnsayo() { st.ens.clear(); st.bor.clear(); st.ensayo = new Map(); }
   // La última decisión de verdad de una publicación: una de ensayo cuenta mientras siga siendo la que había al tomarla (`tras`).
   // Así no se compara la hora del aparato con la del servidor (lección 17): lo que decide después el cliente de verdad gana.
+  // una decisión de ensayo va justo detrás de la de verdad que había al tomarla (`tras`), no por la hora del aparato: la última de
+  // la lista (la que nombra el estado, `ultimaMia`) es la que manda. Igual al decidir que al releer: no repinta al minuto
+  const juntaAprs = (l, m) => { const r = [...l]; for (const a of m) { let j = a.tras ? r.findIndex(x => !deEnsayo(x) && String(x.id) === a.tras) + 1 : 0; while (j < r.length && deEnsayo(r[j])) j++; r.splice(j, 0, a); } return r; };
   const ultimaReal = (l, pid) => { const r = l.filter(a => a.pid === pid && !deEnsayo(a)).reduce((m, a) => (!m || tarde(a) >= tarde(m) ? a : m), null); return r ? String(r.id) : ''; };
   // En cada repaso se vuelve a mirar quién ensaya (D-659): un cliente que deja de ensayar (o cambia de nombre de autor) pierde lo
   // ensayado y sus borradores de ensayo; uno que empieza, empieza vacío.
@@ -173,10 +176,7 @@
     d.aprs = sin(d.aprs); d.coms = sin(d.coms); d.cses = sin(d.cses);
     const e = st.ensayo.has(cli) && st.ens.get(ensClave(cli)); if (!e) return d;
     const junta = (l, m) => m.length ? [...l, ...m].sort((a, b) => tarde(a) - tarde(b)) : l;
-    // una decisión de ensayo va justo detrás de la de verdad que había al tomarla (`tras`), no por la hora del aparato: la última de
-    // la lista (la que nombra el estado, `ultimaMia`) es la que manda
-    const juntaAprs = (l, m) => { const r = [...l]; for (const a of m) { let j = a.tras ? r.findIndex(x => !deEnsayo(x) && String(x.id) === a.tras) + 1 : 0; while (j < r.length && deEnsayo(r[j])) j++; r.splice(j, 0, a); } return r; };
-    d.aprs = juntaAprs(d.aprs, e.aprobaciones); d.coms = junta(d.coms, e.comentarios); if (!d.csesMal) d.cses = junta(d.cses, e.comentarios_sesion);
+    d.aprs = juntaAprs(d.aprs, e.aprobaciones); d.coms = junta(d.coms, e.comentarios); d.cses = junta(d.cses, e.comentarios_sesion);
     // el estado, con la regla del servidor (`comprobar_aprobacion`, `aplicar_aprobacion`): una decisión de ensayo cuenta si es de
     // la versión que se ve, sigue sin otra de verdad después (`tras`) y la publicación admite esa decisión; lo programado y lo
     // publicado no
@@ -193,7 +193,7 @@
   // Lo que escribe la web: al servidor o, en ensayo, aquí. Las comprobaciones son las del servidor, con lo leído.
   async function escribir(tabla, cols, fila) {
     const cli = fila.cliente_id;
-    if (!st.d || st.d.cli !== cli) throw rechazo(409, 'la publicación ha cambiado: vuelve a mirarla');   // lo que se ve aún es de otro cliente (cambiando de cliente)
+    if (!st.d || st.d.cli !== cli) throw rechazo(409, tabla === 'comentarios_sesion' ? 'la sesión ha cambiado: vuelve a abrirla' : 'la publicación ha cambiado: vuelve a mirarla');   // lo que se ve aún es de otro cliente (cambiando de cliente)
     if (!st.ensayo.has(cli)) return S.insertar(`${tabla}?select=${cols}`, [fila], { devolver: true });
     const p = fila.pid && st.d && st.d.pubs.find(x => x.pid === fila.pid);
     if (tabla === 'comentarios_sesion') { if (!(st.d && st.d.ses.some(x => x.id === fila.sesion))) throw rechazo(404, 'sesión no encontrada'); }
@@ -210,9 +210,10 @@
     e[tabla].push(x);
     return [{ ...x }];
   }
-  // el aviso: en ensayo, su marca primero y detrás, entero, el que vería el cliente (D-659)
-  function avisar(cli, t) {
-    if (!st.ensayo.has(cli)) { if (t) toast(t); return; }
+  // el aviso: en ensayo, su marca primero y debajo, entero, el que vería el cliente (D-659). Lo dice lo que devolvió `escribir`
+  // (una fila de ensayo), no quién ensaya ahora: un repaso pudo cambiarlo mientras se escribía
+  function avisar(fila, t) {
+    if (!(fila || []).some(deEnsayo)) { if (t) toast(t); return; }
     toast(t ? [h('span', { class: 'toast-e', text: ENSAYO }), ' ', h('span', { class: 'toast-t', text: t })] : ENSAYO, t ? 6000 : 4000);
   }
   // URL firmadas (10 minutos): se piden juntas y se guardan hasta un minuto antes de caducar.
@@ -232,7 +233,7 @@
   const legal = () => h('footer', { class: 'legal' }, h('a', { href: 'privacidad.html', text: 'Privacidad' }), h('a', { href: 'aviso-legal.html', text: 'Aviso legal' }));
   const entrada = c => h('div', { class: 'ent' }, c, legal());
   function pintarEntrada(paso, correo, error, tecleado) {
-    vaciarEnsayo(); st.uid = null; st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
+    vaciarEnsayo(); st.uid = null; st.cli = null; st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
     document.querySelectorAll('.dlg,.velo,.toast').forEach(x => x.remove());
     const err = error ? h('p', { class: 'err', id: 'ent-err' }, ico('alert'), error) : null;
     if (paso !== 'codigo') {
@@ -292,16 +293,19 @@
     if (!S.usuario()) return pintarEntrada('correo', lsGet('portal-correo') || '');
     app.replaceChildren(h('p', { class: 'cargando', text: 'Cargando tu calendario…' }));
     vaciarEnsayo(); st.uid = S.usuario().id || null;   // otra cuenta pudo entrar sin recargar (D-659)
-    st.cli = null; st.d = null; st.carga++;   // y un repaso en vuelo no pinta lo de antes mientras se lee (sin ensayo: escribiría)
+    st.cli = null; st.d = null;   // y un repaso en vuelo no pinta lo de antes mientras se lee (sin ensayo: escribiría)
+    const g = ++st.arranque; st.carga++;   // si arranca otra vez mientras tanto (otra cuenta en otra pestaña), esta no toca nada
     try {
-      st.clientes = await cargarClientes();
+      const { clientes, ensayo } = await cargarClientes(); if (g !== st.arranque) return;
+      st.clientes = clientes; st.ensayo = ensayo;
       if (!st.clientes.length) { pintarSinCliente(); return; }
       const pref = lsGet('portal-cliente');
-      st.cli = (st.clientes.find(c => c.id === pref) || st.clientes[0]).id;
-      const n = ++st.carga, d = await cargarDatos(st.cli); if (n !== st.carga) return;
+      const cli = (st.clientes.find(c => c.id === pref) || st.clientes[0]).id; st.cli = cli;
+      const n = ++st.carga, d = await cargarDatos(cli); if (n !== st.carga || g !== st.arranque) return;
       st.d = d; st.mes = mesAbrir(); st.error = '';
       pintar();
     } catch (e) {
+      if (g !== st.arranque) return;
       if (e.status === 401 || e.codigo === 'sesion') return pintarEntrada('correo', lsGet('portal-correo') || '', 'Tu sesión ha caducado: vuelve a entrar.');
       pintarError(msgError(e));
     }
@@ -704,7 +708,7 @@
       // the questions (D-383), as the «Vista cliente» draws them: a text from before above, then each group with its questions and their answers
       : a.tipo === 'preguntas' ? [a.texto ? texto(a.texto) : null, ...(a.grupos || []).map(g => h('div', { class: 'es-g' }, h('p', { class: 'es-pt es-pqg', text: g.nombre }), (g.items || []).map(i => h('div', { class: 'es-it es-pq' }, h('b', { text: i.p }), String(i.r || '').trim() ? texto(i.r) : null))))]
       : texto(a.texto));
-    const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id); return l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
+    const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id), lista = l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : null; return st.d.csesMal ? [h('p', { class: 'vacio', text: 'No se pudo leer la conversación: vuelve a abrirla en un momento.' }), lista].filter(Boolean) : lista || h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
     const caja = h('div', { class: 'es-hilo' }, hilo());
     const k = 'portal-borrador-s-' + id, bc = st.cli;
     const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
@@ -717,8 +721,9 @@
       try {
         st.gen++;
         const cli = st.cli, fila = await escribir('comentarios_sesion', C_CS, { cliente_id: cli, sesion: id, texto: t });
-        st.gen++; st.d.cses = [...(st.d.cses || []), ...(fila || [])]; ta.value = ''; borSet(bc, k, null); ta.style.height = '';
-        caja.replaceChildren(hilo()); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true; avisar(cli, '');
+        st.gen++; if (!st.d || st.d.cli !== cli) return;   // mientras se escribía, otra cuenta u otro cliente
+        st.d.cses = [...(st.d.cses || []), ...(fila || [])]; ta.value = ''; borSet(bc, k, null); ta.style.height = '';
+        caja.replaceChildren(...[].concat(hilo())); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true; avisar(fila, '');
       } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; }
     });
     const cont = x.contenido || [];
@@ -993,8 +998,9 @@
           const dia = tog.hidden || tog.getAttribute('aria-pressed') !== 'true' ? null : st.abierta.slide;
           st.gen++;
           const cli = st.cli, fila = await escribir('comentarios', C_COM, { cliente_id: cli, pid: p.pid, version: (st.abierta && st.abierta.version) || p.version, diapositiva: dia, texto: t });
-          st.gen++; st.d.coms.push(...(fila || [])); ta.value = ''; borSet(bc, 'portal-borrador-' + p.pid, null); ta.style.height = '';
-          pintarHoja(); pintar(); avisar(cli, '');
+          st.gen++; if (!st.d || st.d.cli !== cli) return;   // mientras se escribía, otra cuenta u otro cliente
+          st.d.coms.push(...(fila || [])); ta.value = ''; borSet(bc, 'portal-borrador-' + p.pid, null); ta.style.height = '';
+          pintarHoja(); pintar(); avisar(fila, '');
         } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; if (e.status === 409) await refrescar(true); }
       });
       escr = h('div', { class: 'escr' }, tog, h('div', { class: 'fila' }, ta, env), err);
@@ -1050,10 +1056,11 @@
       st.gen++;
       const cli = st.cli, fila = await escribir('aprobaciones', C_APR, { cliente_id: cli, pid, version, decision, motivo, diapositiva });
       st.gen++;
-      st.d.aprs.push(...(fila || []));
+      if (!st.d || st.d.cli !== cli) return false;   // mientras se escribía, otra cuenta u otro cliente: lo de ahora ya no es esto
+      st.d.aprs = (fila || []).some(deEnsayo) ? juntaAprs(st.d.aprs, fila) : [...st.d.aprs, ...(fila || [])];
       const p = st.d.pubs.find(x => x.pid === pid);   // un repaso pudo traer otra lista mientras tanto (lección 97)
       if (p) p.estado = decision === 'aprobada' ? 'aprobada' : decision === 'cambios' ? 'cambios' : 'por_aprobar';
-      avisar(cli, decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');
+      avisar(fila, decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');
       pintar(); pintarHoja();
       return true;
     } catch (e) {
@@ -1174,7 +1181,7 @@
     try {
       // quién ensaya, otra vez (D-659): una cuenta que pasa a decidir deja de ensayar y lo ensayado deja de verse. Si no se puede
       // leer, sigue lo de antes (se decidió con lo leído al entrar)
-      const ens = await leerMios().then(x => x.ensayo, e => { if (e.status === 401 || e.codigo === 'sesion') throw e; return null; });
+      const ens = await leerMios(true).then(x => x.ensayo, e => { if (e.status === 401 || e.codigo === 'sesion') throw e; return null; });
       if (n !== st.carga || cli !== st.cli || uid !== st.uid) return;
       if (ens) ponerEnsayo(ens);
       const d = await cargarDatos(cli, st.d);
@@ -1205,7 +1212,7 @@
   });
   if (S) S.alCambiar(u => {
     if (!u && st.d) pintarEntrada('correo', lsGet('portal-correo') || '');
-    else if (u && st.uid && u.id !== st.uid) { cerrar(true); arrancar(); }   // otra pestaña entró con otra cuenta: esta, de cero, con la suya (D-659)
+    else if (u && st.uid && u.id !== st.uid) { cerrar(true); limpiarFeed(); st.urls.clear(); st.pvDe = ''; st.clisPos = null; arrancar(); }   // otra pestaña entró con otra cuenta: esta, de cero, con la suya (D-659)
   });
   // el teclado: su alto en --kb. Cuando cambia con un diálogo abierto, lo que se escribe se pone a la vista, sobre los botones
   if (window.visualViewport) {

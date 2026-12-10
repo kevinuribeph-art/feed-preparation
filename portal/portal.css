@@ -68,13 +68,6 @@ svg.i *{vector-effect:non-scaling-stroke}
 .pv-marca{flex:none;align-self:center;display:block;width:24px;height:24px;margin-right:10px}   /* la marca, sin pulsar: a 22 px del nombre (D-264) */
 .pv-clis{display:flex;gap:4px;margin-right:auto;flex-wrap:wrap}
 /* la cuenta que solo mira (D-266): una tira encima, «Ver como» cada cliente; en la hoja, lo que no puede hacer, apagado en su sitio */
-.pv-obs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:1440px;margin:0 auto;padding:8px calc(20px + var(--sa-r)) 8px calc(20px + var(--sa-l));border-bottom:1px solid var(--line2);background:var(--bg-2);font-size:13px;color:var(--ink-2)}
-.pv-obs-t{margin-right:auto}.pv-obs-t b{color:var(--ink);font-weight:600}
-.pv-obs-l{color:var(--mute);font-size:12px}
-.pv-obs-c{border:1px solid var(--line-strong);background:var(--panel-2);border-radius:var(--r-pill);padding:4px 12px;min-height:30px;font-size:13px;color:var(--ink)}
-.pv-obs-c.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
-@media (pointer:coarse){.pv-obs-c{min-height:44px}}
-.acc .por{flex-basis:100%;margin:0;font-size:12.5px;color:var(--mute);text-align:center}
 .pv-cli{border:0;background:none;font-size:13px;font-weight:600;padding:8px 13px 10px;border-bottom:2px solid transparent;color:var(--mute);min-height:44px}
 .pv-cli.on{border-bottom-color:var(--acc);color:var(--ink)}
 .pv-salir{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink-2);font-size:13px;min-height:44px;padding:0 10px;border-radius:var(--r-sm)}
@@ -308,11 +301,6 @@ svg.i *{vector-effect:non-scaling-stroke}
 .tog[aria-pressed="true"]{border-color:var(--acc-ink)}
 .tog[aria-pressed="true"] .tog-c{background:var(--acc);box-shadow:none}
 .tog[aria-pressed="true"] .tog-c svg{opacity:1}
-/* la cuenta que solo mira (D-450): en vez de la caja de comentar, una línea */
-.escr .mira,.es-pie .mira{margin:0;font-size:14px;color:var(--mute)}
-.dl-pie>.escr[hidden]+.acc,.dl-pie>.escr:not([hidden]):has(>.mira)+.acc.quieta{margin-top:0;border-top:0}
-.dl-pie>.escr:not([hidden]):has(>.mira)+.acc.quieta{box-shadow:none}   /* el móvil dibuja esa raya con una sombra */
-.dl-pie:has(>.escr[hidden]){padding-top:0}
 .err-p{color:var(--red);font-size:13px;margin:0}
 .acc{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--sep);background:var(--panel);margin-top:10px;align-items:center;flex-wrap:wrap}
 .acc .btn{flex:1}
@@ -331,6 +319,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .dlg .fila{display:flex;gap:10px;justify-content:flex-end}
 .velo.alto{z-index:30}
 .toast{pointer-events:none;position:fixed;left:calc(50% + (var(--sa-l) - var(--sa-r)) / 2);bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--acc);color:var(--on-acc);border-radius:var(--r-md);padding:12px 16px;font-size:14px;box-shadow:var(--shadow-lg);width:max-content;max-width:calc(100vw - 32px - var(--sa-l) - var(--sa-r));animation:aparece var(--d2) var(--ease)}
+.toast-t{display:inline-block}   /* en ensayo (D-659), lo que vería el cliente va detrás de su marca, entero: en su línea o en la siguiente */
 
 /* 720 */
 @container app (max-width: 1099px){
@@ -338,7 +327,6 @@ svg.i *{vector-effect:non-scaling-stroke}
   .pv-top{padding:0 2px 0 6px}
   .pv-marca{margin-right:8px}
   .lado .card{padding:18px 16px 20px}
-  .pv-obs{padding:8px calc(12px + var(--sa-r)) 8px calc(12px + var(--sa-l))}
   .cols,.cols.con-lado,.cols.cont.con-lado{grid-template-columns:1fr}
   .feedw .feed{max-width:420px;margin:0 auto}   /* el panel a todo el ancho, la cuadrícula ceñida (D-264) */
 }
@@ -358,8 +346,6 @@ svg.i *{vector-effect:non-scaling-stroke}
   .pv-top{gap:8px;padding:0}
   .pv-marca{margin-right:2px}
   .feedw .feed{max-width:none}
-  .pv-obs{padding:8px calc(16px + var(--sa-r)) 8px calc(16px + var(--sa-l))}
-  .pv-obs-t{flex-basis:100%}
   .pv-cli{padding:8px 4px 10px}
   .pv-salir .tx{display:none}
   .pv-salir{width:44px;justify-content:center}

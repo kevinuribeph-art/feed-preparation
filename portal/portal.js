@@ -67,17 +67,16 @@
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   let toastT = 0;
-  function toast(t) { clearTimeout(toastT); document.querySelectorAll('.toast').forEach(x => x.remove()); const el = h('div', { class: 'toast', role: 'status', text: t }); document.body.append(el); toastT = setTimeout(() => el.remove(), 4000); }
+  function toast(t, ms = 4000) { clearTimeout(toastT); document.querySelectorAll('.toast').forEach(x => x.remove()); const el = h('div', { class: 'toast', role: 'status' }, t); document.body.append(el); toastT = setTimeout(() => el.remove(), ms); }
   const frase = t => { t = String(t || '').trim(); if (!t) return 'No se pudo.'; t = t[0].toUpperCase() + t.slice(1); return /[.!?]$/.test(t) ? t : t + '.'; };
   const msgError = e => !e ? 'No se pudo.' : e.codigo === 'red' ? 'Sin conexión: inténtalo otra vez.' : e.codigo === 'codigo' ? 'Ese código no vale o ha caducado. Pide otro.' : e.status === 409 ? frase(e.message || 'Ha cambiado: vuelve a mirarla') : e.status === 429 ? frase(e.message || 'Demasiados intentos: espera unos minutos y vuelve a probar') : e.status === 401 ? 'Tu sesión ha caducado: vuelve a entrar.' : frase(e.message);
 
   // ---------- servidor ----------
   let S = null;
   try { S = window.Supa.crear({ url: CFG.url, publica: CFG.publica, clave: 'portal-sesion' }); } catch (e) { S = null; }
-  const POR = 'Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.';   // D-266
-  const SOLO = 'Solo puedes mirar.';   // donde no hay botones apagados con su línea (D-450)
+  const ENSAYO = 'Ensayo: no se ha enviado.';   // la única señal del ensayo, al actuar (D-659)
   const casilla = () => h('span', { class: 'tog-c', 'aria-hidden': 'true' }, ico('check'));   // «Sobre la diapositiva N»: vacía apagado, con su visto encendido (D-450)
-  const st = { ensayo: new Map(), todoMira: false, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
+  const st = { ensayo: new Map(), ens: new Map(), clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
 
   async function cargarClientes() {
     // `observa` (D-266): una cuenta que solo mira, que aquí ensaya (D-658); un servidor que aún no la tiene contesta 400 y se lee
@@ -86,7 +85,6 @@
     try { mios = await S.leer('miembros?select=cliente_id,nombre,observa,user_id'); }
     catch (e) { if (e.status !== 400) throw e; conObserva = false; mios = await S.leer('miembros?select=cliente_id,nombre'); }
     st.ensayo = ensayaEn(mios || [], conObserva);
-    st.todoMira = !!(mios || []).length && (mios || []).every(m => st.ensayo.has(m.cliente_id));
     const ids = [...new Set((mios || []).map(m => m.cliente_id))];
     if (!ids.length) return [];
     // `metricas` (D-294), el acuerdo y el servicio (D-297) y el acuerdo de cuándo a cuándo con su paquete (D-308): un servidor que
@@ -138,8 +136,60 @@
     if (mal && (mal.reason.status === 401 || mal.reason.codigo === 'sesion')) throw mal.reason;
     if (r.slice(0, 3).some(x => x.status === 'rejected')) throw r.slice(0, 3).find(x => x.status === 'rejected').reason;   // sin publicaciones ni conversación, no se pinta
     const v = (i, k) => (r[i].status === 'fulfilled' ? r[i].value || [] : prev[k] || []);   // un panel que falla se queda como estaba
-    return { pubs: v(0, 'pubs').map(visto), aprs: v(1, 'aprs'), coms: v(2, 'coms'), ses: v(3, 'ses'), meses: v(4, 'meses'), pagos: v(5, 'pagos'), ents: v(6, 'ents'), tn: v(7, 'tn'), cses: v(8, 'cses'),
-      entsMal: r[6].status === 'rejected' && (!prev.ents || !!prev.entsMal) };   // una lectura fallida no es «sin entregas» (lección 94)
+    return conEnsayo(cli, { pubs: v(0, 'pubs').map(visto), aprs: v(1, 'aprs'), coms: v(2, 'coms'), ses: v(3, 'ses'), meses: v(4, 'meses'), pagos: v(5, 'pagos'), ents: v(6, 'ents'), tn: v(7, 'tn'), cses: v(8, 'cses'),
+      entsMal: r[6].status === 'rejected' && (!prev.ents || !!prev.entsMal) });   // una lectura fallida no es «sin entregas» (lección 94)
+  }
+  // ---------- el ensayo (D-659) ----------
+  // En un cliente en ensayo (D-658) nada se envía: aprobar, pedir cambios, deshacer y comentar crean aquí la fila que devolvería el
+  // servidor y la pantalla sigue por el mismo camino. Vive solo en memoria, por cuenta y cliente: dura hasta recargar y se vacía al
+  // cambiar de cuenta. Se pone encima de lo leído al final de `cargarDatos` (antes de que `refrescar` compare), y solo si ese
+  // cliente ensaya en ese momento. Un id propio, que no choca con uno del servidor (uuid).
+  let ensN = 0;
+  const ensClave = cli => ((S && S.usuario() && S.usuario().id) || '') + '|' + cli;
+  const deEnsayo = x => typeof (x && x.id) === 'string' && x.id.startsWith('ensayo-');
+  const tarde = x => Date.parse(x.hora) || 0;
+  function vaciarEnsayo() { st.ens.clear(); st.ensayo = new Map(); }
+  function conEnsayo(cli, d) {
+    const sin = l => l.filter(x => !deEnsayo(x));   // lo de antes que devuelve un panel que falla ya lo llevaba: sin repetir
+    d.aprs = sin(d.aprs); d.coms = sin(d.coms); d.cses = sin(d.cses);
+    const e = st.ensayo.has(cli) && st.ens.get(ensClave(cli)); if (!e) return d;
+    const junta = (l, m) => m.length ? [...l, ...m].sort((a, b) => tarde(a) - tarde(b)) : l;
+    d.aprs = junta(d.aprs, e.aprobaciones); d.coms = junta(d.coms, e.comentarios); d.cses = junta(d.cses, e.comentarios_sesion);
+    // el estado, con la regla del servidor (`comprobar_aprobacion`, `aplicar_aprobacion`): una decisión de ensayo cuenta si es de
+    // la versión que se ve, posterior a la última de verdad y la publicación admite esa decisión; lo programado y lo publicado no
+    if (e.aprobaciones.length) d.pubs = d.pubs.map(p => {
+      const l = d.aprs.filter(a => a.pid === p.pid); if (!l.some(deEnsayo)) return p;
+      const real = Math.max(0, ...l.filter(a => !deEnsayo(a)).map(tarde)); let estado = p.estado;
+      for (const a of l) if (deEnsayo(a) && a.version === p.version && p.visible && tarde(a) > real && (a.decision === 'retirada' ? ['aprobada', 'cambios'] : ['por_aprobar', 'aprobada', 'cambios']).includes(estado))
+        estado = a.decision === 'retirada' ? 'por_aprobar' : a.decision;
+      return estado === p.estado ? p : { ...p, estado };
+    });
+    return d;
+  }
+  const rechazo = (status, message) => Object.assign(new Error(message), { status, message });
+  // Lo que escribe la web: al servidor o, en ensayo, aquí. Las comprobaciones son las del servidor, con lo leído.
+  async function escribir(tabla, cols, fila) {
+    const cli = fila.cliente_id;
+    if (!st.ensayo.has(cli)) return S.insertar(`${tabla}?select=${cols}`, [fila], { devolver: true });
+    const p = fila.pid && st.d && st.d.pubs.find(x => x.pid === fila.pid);
+    if (tabla === 'comentarios_sesion') { if (!(st.d && st.d.ses.some(x => x.id === fila.sesion))) throw rechazo(404, 'sesión no encontrada'); }
+    else {
+      if (!p || !p.visible) throw rechazo(404, 'publicación no encontrada');
+      if (p.version !== fila.version) throw rechazo(409, 'la publicación ha cambiado: vuelve a mirarla');
+      if (tabla === 'aprobaciones' && fila.decision === 'retirada' && !['aprobada', 'cambios'].includes(p.estado)) throw rechazo(409, 'no hay ninguna decisión que retirar');
+      if (tabla === 'aprobaciones' && fila.decision !== 'retirada' && !['por_aprobar', 'aprobada', 'cambios'].includes(p.estado)) throw rechazo(409, 'esta publicación no espera tu decisión');
+    }
+    const k = ensClave(cli), e = st.ens.get(k) || { aprobaciones: [], comentarios: [], comentarios_sesion: [] }; st.ens.set(k, e);
+    const x = { ...fila, id: 'ensayo-' + (++ensN) + '-' + Date.now().toString(36), autor_nombre: st.ensayo.get(cli), hora: new Date().toISOString() };
+    if (tabla === 'aprobaciones') { if (x.decision !== 'cambios') x.motivo = null; }
+    else { x.de_kevin = false; x.resuelto = null; }
+    e[tabla].push(x);
+    return [{ ...x }];
+  }
+  // el aviso: en ensayo, su marca primero y detrás, entero, el que vería el cliente (D-659)
+  function avisar(cli, t) {
+    if (!st.ensayo.has(cli)) { if (t) toast(t); return; }
+    toast(t ? [h('span', { class: 'toast-e', text: ENSAYO }), ' ', h('span', { class: 'toast-t', text: t })] : ENSAYO, t ? 6000 : 4000);
   }
   // URL firmadas (10 minutos): se piden juntas y se guardan hasta un minuto antes de caducar.
   async function urls(rutas, bucket = 'fotos') {
@@ -158,7 +208,7 @@
   const legal = () => h('footer', { class: 'legal' }, h('a', { href: 'privacidad.html', text: 'Privacidad' }), h('a', { href: 'aviso-legal.html', text: 'Aviso legal' }));
   const entrada = c => h('div', { class: 'ent' }, c, legal());
   function pintarEntrada(paso, correo, error, tecleado) {
-    st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
+    vaciarEnsayo(); st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
     document.querySelectorAll('.dlg,.velo,.toast').forEach(x => x.remove());
     const err = error ? h('p', { class: 'err', id: 'ent-err' }, ico('alert'), error) : null;
     if (paso !== 'codigo') {
@@ -217,6 +267,7 @@
     if (!S) { app.replaceChildren(h('p', { class: 'cargando', text: 'El portal aún no está configurado.' })); return; }
     if (!S.usuario()) return pintarEntrada('correo', lsGet('portal-correo') || '');
     app.replaceChildren(h('p', { class: 'cargando', text: 'Cargando tu calendario…' }));
+    vaciarEnsayo();   // otra cuenta pudo entrar sin recargar (D-659)
     try {
       st.clientes = await cargarClientes();
       if (!st.clientes.length) { pintarSinCliente(); return; }
@@ -242,7 +293,7 @@
   }
   async function salir() {
     try { Object.keys(localStorage).filter(k => /^portal-(borrador|motivo)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* sin almacenamiento */ }
-    await S.salir(); st.urls.clear(); st.d = null; lsSet('portal-cliente', null); pintarEntrada('correo', lsGet('portal-correo') || '');
+    vaciarEnsayo(); await S.salir(); st.urls.clear(); st.d = null; lsSet('portal-cliente', null); pintarEntrada('correo', lsGet('portal-correo') || '');
   }
 
   // Pintar en su sitio (feed continuo): la primera vez de un cliente, la página entera (`pintarTodo`); después, solo lo que
@@ -256,9 +307,8 @@
     // con la página como el que desliza, lo de encima del feed (el aviso, la barra) puede cambiar de alto: el feed se queda donde se
     // ve (el navegador lo hace solo donde sabe; Safari no) y el motor lo sabe (su ancla se mueve con él)
     const F0 = !cont && st.feed && st.feed.mov && st.feed.movModo === 'win' ? st.feed : null, y0 = scrollY, g0 = F0 ? F0.grid.getBoundingClientRect().top + y0 : 0;
-    const top = pintarTop(cli, cont), tira = pintarTira();
+    const top = pintarTop(cli, cont);
     if (top.sig !== st.sigTop) { pv.querySelector(':scope > .pv-top').replaceWith(top.nodo); st.sigTop = top.sig; }
-    if (tira.sig !== st.sigTira) { app.querySelector(':scope > .pv-obs')?.remove(); if (tira.nodo) app.prepend(tira.nodo); st.sigTira = tira.sig; }
     const av = pintarAviso(), avV = pv.querySelector(':scope > .aviso');
     if (av.sig !== st.sigAviso) { if (avV) avV.remove(); if (av.nodo) pv.querySelector(':scope > .pv-top').after(av.nodo); st.sigAviso = av.sig; }
     if (F0 && F0 === st.feed) { const d = F0.grid.getBoundingClientRect().top + scrollY - g0; if (Math.abs(d) >= 1) F0.mov.corregir(Math.max(0, y0 + d), d); }
@@ -294,20 +344,12 @@
         h('span', { text: 'Ábrelas una a una: puedes aprobar o pedir cambios.' })),
       h('button', { type: 'button', class: 'btn p', text: pend.length === 1 ? 'Revisarla' : 'Revisarlas', onclick: () => { const p = pendientes()[0]; if (p) abrir(p.pid, true); } })) : null };
   }
-  function pintarTira() {
-    const sig = st.todoMira ? st.cli + '|' + st.clientes.map(c => c.id + c.nombre).join(',') : '';
-    return { sig, nodo: st.todoMira ? h('div', { class: 'pv-obs', role: 'region', 'aria-label': 'Cuenta que solo mira' },
-      h('span', { class: 'pv-obs-t' }, h('b', { text: 'Solo mirar' }), ' · ves cada calendario como lo ve su cliente'),
-      st.clientes.length > 1 ? h('span', { class: 'pv-obs-l', text: 'Ver como' }) : null,
-      st.clientes.length > 1 ? st.clientes.map(c => h('button', { type: 'button', class: 'pv-obs-c' + (c.id === st.cli ? ' on' : ''), 'aria-pressed': String(c.id === st.cli), text: c.nombre, onclick: () => irA(c.id) })) : null) : null };
-  }
   function pintarTop(cli, cont) {
     // los meses ya no van aquí: la cabecera de meses va arriba del feed (feed continuo)
-    const sig = [st.cli, st.todoMira, st.clientes.map(c => c.id + c.nombre).join(',')].join('|');
+    const sig = [st.cli, st.clientes.map(c => c.id + c.nombre).join(',')].join('|');
     return { sig, nodo: h('header', { class: 'pv-top' },
       h('img', { class: 'pv-marca', src: 'marca/monograma.svg', alt: 'Uribe Visuals', width: '24', height: '24' }),   // la marca, sin pulsar (D-264)
-      // la cuenta que solo mira ve, como el cliente, solo su nombre; cambia de cliente en la tira (D-266)
-      h('nav', { class: 'pv-clis', 'aria-label': 'Tus cuentas' }, (st.todoMira ? st.clientes.filter(c => c.id === st.cli) : st.clientes).map(c => h('button', { type: 'button', class: 'pv-cli' + (c.id === st.cli ? ' on' : ''), 'aria-current': c.id === st.cli ? 'page' : null, text: c.nombre,
+      h('nav', { class: 'pv-clis', 'aria-label': 'Tus cuentas' }, st.clientes.map(c => h('button', { type: 'button', class: 'pv-cli' + (c.id === st.cli ? ' on' : ''), 'aria-current': c.id === st.cli ? 'page' : null, text: c.nombre,
         onclick: () => irA(c.id) }))),
       h('button', { type: 'button', class: 'pv-salir', onclick: salir, 'aria-label': 'Salir' }, ico('out'), h('span', { class: 'tx', text: 'Salir' }))) };
   }
@@ -315,7 +357,7 @@
   function pintarTodo() {
     const cli = st.clientes.find(c => c.id === st.cli), esp = !!(cli && cli.servicio === 'sesiones'), cont = !!(cli && cli.servicio === 'contenido') || esp;   // un esporádico, sin meses ni feed (D-378)
     if (cont) limpiarFeed();
-    const top = pintarTop(cli, cont), tira = pintarTira(), av = pintarAviso();
+    const top = pintarTop(cli, cont), av = pintarAviso();
     // la columna derecha solo si tiene algo; sin ella, el calendario ocupa su sitio (como la «Vista cliente» de la Mesa, D-230, D-246)
     const lado = pintarLado(cli);
     // de solo contenido (D-312): su lista entera, sin calendario ni meses, y «Tus pagos» a la derecha, como la «Vista cliente»
@@ -324,8 +366,8 @@
     const pie = h('footer', { class: 'pie' }, h('a', { href: 'privacidad.html', text: 'Privacidad' }), h('a', { href: 'aviso-legal.html', text: 'Aviso legal' }), h('span', { text: 'Uribe Visuals' }));
     const y = window.scrollY, k = st.cli + '|' + st.mes;
     if (st.colsDe !== k) st.ys = new Map(); else scrollCols();   // otro cliente u otro mes: arriba
-    app.replaceChildren(...[tira.nodo, h('div', { class: 'pv' }, top.nodo, av.nodo, cols, pie)].filter(Boolean));
-    st.sigTop = top.sig; st.sigTira = tira.sig; st.sigAviso = av.sig; st.pvDe = st.cli + '|' + cont;
+    app.replaceChildren(h('div', { class: 'pv' }, top.nodo, av.nodo, cols, pie));
+    st.sigTop = top.sig; st.sigAviso = av.sig; st.pvDe = st.cli + '|' + cont;
     window.scrollTo(0, y);
     lleno();
     scrollCols(true);
@@ -364,7 +406,6 @@
     const d = await cargarDatos(id).catch(e => { if (n === st.carga) pintarError(msgError(e)); return null; });
     if (d && n === st.carga) { st.d = d; const m = st.mesDe.get(id); st.mes = m && mesesDisponibles().includes(m) ? (st.abrirArriba = false, m) : mesAbrir(); pintar(); }
   }
-  const soloMira = () => st.ensayo.has(st.cli);   // D-266; desde D-658, una cuenta en ensayo
   function seguro(f) { try { return f(); } catch (e) { if (window.console) console.error(e); return null; } }
   // ---------- el feed ----------
   // Un nodo que se conserva por cliente (st.feed): `pintar()` no lo rehace; solo cambia las casillas cuya firma cambió (foto, estado,
@@ -623,19 +664,19 @@
       : texto(a.texto));
     const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id); return l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
     const caja = h('div', { class: 'es-hilo' }, hilo());
-    const mira = soloMira(), k = 'portal-borrador-s-' + id;   // la cuenta que solo mira: ni la caja ni su botón, una línea (D-450)
+    const k = 'portal-borrador-s-' + id;
     const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
-    if (!mira) ta.value = lsGet(k) || '';
+    ta.value = lsGet(k) || '';
     const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
     const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
-    ta.addEventListener('input', () => { if (mira) return; lsSet(k, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+    ta.addEventListener('input', () => { lsSet(k, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
     env.addEventListener('click', async () => {
-      const t = ta.value.trim(); if (!t || soloMira()) return; env.disabled = true; err.hidden = true;
+      const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
       try {
         st.gen++;
-        const fila = await S.insertar(`comentarios_sesion?select=${C_CS}`, [{ cliente_id: st.cli, sesion: id, texto: t }], { devolver: true });
+        const cli = st.cli, fila = await escribir('comentarios_sesion', C_CS, { cliente_id: cli, sesion: id, texto: t });
         st.gen++; st.d.cses = [...(st.d.cses || []), ...(fila || [])]; ta.value = ''; lsSet(k, null); ta.style.height = '';
-        caja.replaceChildren(hilo()); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true;
+        caja.replaceChildren(hilo()); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true; avisar(cli, '');
       } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; }
     });
     const cont = x.contenido || [];
@@ -643,7 +684,7 @@
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
       h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x) !== String(x.nombre || '').trim() ? nomSes(x) : '', tramoSes(x)].filter(Boolean).join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
-      h('div', { class: 'es-pie' }, mira ? h('p', { class: 'mira', text: SOLO }) : [h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err]));
+      h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
     document.body.append(velo, dlg);
     const xb = dlg.querySelector('.plan-x'); (xb.offsetParent ? xb : dlg.querySelector('#h-hs')).focus({ preventScroll: true });
@@ -895,23 +936,22 @@
       ...aprs.filter(a => a.decision === 'cambios').map(a => ({ t: a.hora, el: h('li', { class: 'cm dec' }, h('span', { class: 'q' }, h('b', { text: a.autor_nombre }), cuando(a.hora) + ' · pidió cambios' + (a.version !== p.version ? ' · de una versión anterior' : '')),
         a.diapositiva ? h('span', { class: 'sl', text: 'Diapositiva ' + a.diapositiva }) : null, h('p', { text: a.motivo })) })),
     ].sort((x, y) => x.t.localeCompare(y.t)).map(x => x.el));
-    if (!escr && soloMira()) escr = h('div', { class: 'escr' }, h('p', { class: 'mira', text: SOLO }));   // ni la caja, ni su botón, ni «Sobre la diapositiva»: una línea (D-450)
     if (!escr) {
       const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
       ta.value = borrador(p.pid);
       const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
       const tog = h('button', { type: 'button', class: 'tog', 'aria-pressed': 'false', hidden: true }, casilla(), h('span'));
       const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
-      ta.addEventListener('input', () => { if (soloMira()) return; lsSet('portal-borrador-' + p.pid, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+      ta.addEventListener('input', () => { lsSet('portal-borrador-' + p.pid, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
       tog.addEventListener('click', () => { const v = tog.getAttribute('aria-pressed') !== 'true'; tog.setAttribute('aria-pressed', String(v)); if (st.abierta) st.abierta.tog = v; });
       env.addEventListener('click', async () => {
-        const t = ta.value.trim(); if (!t || soloMira()) return; env.disabled = true; err.hidden = true;
+        const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
         try {
           const dia = tog.hidden || tog.getAttribute('aria-pressed') !== 'true' ? null : st.abierta.slide;
           st.gen++;
-          const fila = await S.insertar(`comentarios?select=${C_COM}`, [{ cliente_id: st.cli, pid: p.pid, version: (st.abierta && st.abierta.version) || p.version, diapositiva: dia, texto: t }], { devolver: true });
+          const cli = st.cli, fila = await escribir('comentarios', C_COM, { cliente_id: cli, pid: p.pid, version: (st.abierta && st.abierta.version) || p.version, diapositiva: dia, texto: t });
           st.gen++; st.d.coms.push(...(fila || [])); ta.value = ''; lsSet('portal-borrador-' + p.pid, null); ta.style.height = '';
-          pintarHoja(); pintar();
+          pintarHoja(); pintar(); avisar(cli, '');
         } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; if (e.status === 409) await refrescar(true); }
       });
       escr = h('div', { class: 'escr' }, tog, h('div', { class: 'fila' }, ta, env), err);
@@ -922,9 +962,8 @@
     const cab = h('div', { class: 'dl-h' }, h('h2', { id: 'h-pub', text: p.nombre }), h('p', { text: fechaPub(p) }), pildora(p, ultimaMia));
     const aviso = otraVersion ? h('p', { class: 'cambio', role: 'status' }, ico('hist'), 'Kevin acaba de cambiarla: esto es lo nuevo.')
       : cambiado ? h('p', { class: 'cambio' }, ico('hist'), 'Ha cambiado después de tu última decisión: míralo otra vez.') : null;
-    const lista = coms.length || aprs.some(a => a.decision === 'cambios') ? hilo : h('p', { class: 'vacio', text: soloMira() ? 'Aún no hay comentarios.' : 'Aún no hay comentarios. Si algo no te encaja, dilo aquí.' });
-    const acc = acciones(p, ultimaMia), dl0 = hoja.querySelector('.dl');
-    escr.hidden = !!acc.querySelector('.por');   // una sola frase de «solo mirar»: la de los botones apagados (D-266), si la hay (D-450)
+    const lista = coms.length || aprs.some(a => a.decision === 'cambios') ? hilo : h('p', { class: 'vacio', text: 'Aún no hay comentarios. Si algo no te encaja, dilo aquí.' });
+    const acc = accionesDe(p, ultimaMia), dl0 = hoja.querySelector('.dl');
     A.version = p.version;
     // la proporción de la foto (la de la primera, entre 9:16 y 1,91:1, como Instagram): la ventana la sigue (portal.css)
     const im0 = p.imagenes[0], prop = im0 && im0.an > 0 && im0.al > 0 ? Math.min(1.91, Math.max(0.5625, im0.an / im0.al)) : 0.8;
@@ -949,15 +988,6 @@
     return h('span', { class: 'est ' + k }, k === 'ap' ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : k === 'cb' ? ico('pen') : k === 'ok' ? ico('check') : null, t + extra);
   }
   function siguientePendiente(pid) { const l = pendientes().filter(x => x.pid !== pid); return l[0] || null; }
-  function acciones(p, ultima) {
-    const a = accionesDe(p, ultima);
-    if (soloMira()) {   // D-266: los botones en su sitio, apagados, y una línea que dice por qué (el «Siguiente por aprobar» sigue)
-      const bs = [...a.querySelectorAll('.btn')];
-      bs.forEach(b => { b.disabled = true; b.title = POR; });
-      if (bs.length) a.append(h('p', { class: 'por', text: POR }));
-    }
-    return a;
-  }
   function accionesDe(p, ultima) {
     const sig = siguientePendiente(p.pid), sigBtn = sig ? h('button', { type: 'button', class: 'lnk sig', onclick: () => abrir(sig.pid, true) }, 'Siguiente por aprobar', ico('right')) : null;
     if (p.estado === 'por_aprobar') return h('div', { class: 'acc' },
@@ -975,12 +1005,12 @@
     const pid = p0.pid, A = st.abierta, version = A && A.pid === pid && A.version ? A.version : p0.version;   // lo que tiene delante
     try {
       st.gen++;
-      const fila = await S.insertar(`aprobaciones?select=${C_APR}`, [{ cliente_id: st.cli, pid, version, decision, motivo, diapositiva }], { devolver: true });
+      const cli = st.cli, fila = await escribir('aprobaciones', C_APR, { cliente_id: cli, pid, version, decision, motivo, diapositiva });
       st.gen++;
       st.d.aprs.push(...(fila || []));
       const p = st.d.pubs.find(x => x.pid === pid);   // un repaso pudo traer otra lista mientras tanto (lección 97)
       if (p) p.estado = decision === 'aprobada' ? 'aprobada' : decision === 'cambios' ? 'cambios' : 'por_aprobar';
-      toast(decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');
+      avisar(cli, decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');
       pintar(); pintarHoja();
       return true;
     } catch (e) {

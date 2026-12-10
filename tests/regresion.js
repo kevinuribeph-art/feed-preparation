@@ -25474,9 +25474,10 @@
         ok(franja(fh) && franja(fp), 'Hoy: sin franja');
         ok(!fx, 'Hoy: la hecha de hoy sigue en Hoy');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
         const ico = fh.querySelector('.ft.ico'); ok(!ico || cs(ico).backgroundColor === 'rgba(0, 0, 0, 0)', 'Hoy: la baldosa del icono con fondo sobre el tinte');
-        // al día a propósito (D-504, D-507): las reglas de una fila marcada que se desliza solo mueven su franja y su contorno, sin tocar su fondo
-        const act = reglasDe(/\.fila\.mk-(hoy|pasado):active/), fondo = r => r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'), conFondo = act.filter(fondo);
-        ok(conFondo.length === 2 && conFondo.every(r => /--(chg|red)-soft/.test(fondo(r))) && act.every(r => fondo(r) || /\.mv-dzw/.test(r.selectorText)), 'al tocar, la fila pierde su tinte: ' + act.map(r => r.cssText).join(' | '));
+        // al día a propósito (D-651, sustituye en parte D-300): al tocar, una fila marcada conserva su tinte, más oscuro (una décima de su color),
+        // y no lleva contorno (el de 1 px se cortaba en las esquinas de la lista); abierta con sus botones (dz-on), su tinte de siempre (JF3 lo mide)
+        const act = reglasDe(/\.fila(\.mk-(hoy|pasado)|:is\(\.mk-hoy,\s*\.mk-pasado\)):active/), fondo = r => r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'), conFondo = act.filter(fondo);
+        ok(conFondo.length === 4 && conFondo.every(r => /--(chg|red)-soft/.test(fondo(r))) && act.every(r => !/1px/.test(r.style.getPropertyValue('box-shadow'))), 'al tocar, la fila pierde su tinte o lleva contorno: ' + act.map(r => r.cssText).join(' | '));
         ok(reglasDe(/\.fila:is\(\.mk-hoy,\s*\.mk-man\) \.hr/).some(r => /--chg/.test(r.style.color)), 'la hora de mañana no va en --chg, como en el Mac');
         const P = M.personal._p, h0 = M._in.hoy(); igual(P && P.marcaT ? [d(0), d(1), d(-2)].map(f => P.marcaT({ tipo: 'tarea', fecha: f }, h0)) : null, ['hoy', 'man', 'pasado'], 'el iPhone no tiene la marca del núcleo para una fecha cambiada a medio guardar');
         await irMovil('#tareas', '#movil .tarea');
@@ -43621,6 +43622,76 @@
         h.blur();
       } finally { await C.fin(); }
     });
+  });
+
+  prueba('JF3', 'La fila tocada del iPhone (D-651): una marcada oscurece su tinte (una décima de su color) y no lleva contorno; una sin color se rellena; en las dos se esconden su raya de arriba y la de la fila de debajo, en la primera, la del medio, la última y la única; la hora, el estado y la línea de debajo del nombre no bajan de 4,5:1; abierta con sus botones (dz-on) o una que no hace nada (inf), no cambia; la franja sigue', async () => {
+    const key = await tableroMovil(), h = M._in.hoy(), d = n => new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + n)).toISOString().slice(0, 10);
+    try {
+      for (const n of [1, 2, 3]) await M.personal.tarea({ txt: 'JF3 de hoy ' + n, fecha: d(0), cliente: CLIENTE });
+      await M.personal.tarea({ txt: 'JF3 pasada', fecha: d(-2), cliente: CLIENTE });
+      await enMovilPagina(async () => {
+        await M.movil.releer();
+        const sw = () => W.document.querySelector('#movil [data-a="avt"]');
+        await hasta(() => sw() && W.document.querySelector('#movil .cifras'), 6000, 'Hoy'); sw().click();
+        await hasta(() => W.document.getElementById('movil').innerText.includes('JF3 de hoy 3'), 4000, 'las tareas en Hoy');
+        const quitar = jfToque();
+        try {
+          const cs = (e, p) => W.getComputedStyle(e, p), tok = n => cs(W.document.getElementById('movil')).getPropertyValue(n).trim();
+          const caja = f => f.parentElement.matches('.mv-dzw') ? f.parentElement : f, raya = e => e && cs(e, '::before').content !== 'none' ? cs(e, '::before').backgroundColor : null, nada = 'rgba(0, 0, 0, 0)';
+          const mezcla = (a, b) => rgbDe(a).map((x, i) => Math.round(x * 0.9 + rgbDe(b)[i] * 0.1));
+          const toca = (f, que, { marca } = {}) => {
+            const k = caja(f), arriba = k.previousElementSibling ? raya(k) : null, abajo = raya(k.nextElementSibling), bg0 = cs(f).backgroundColor;
+            f.classList.add('jf-act');
+            try {
+              const bg = cs(f).backgroundColor;
+              ok(!/0px 0px 0px 1px/.test(cs(f).boxShadow), que + ': lleva contorno: ' + cs(f).boxShadow);
+              if (arriba && arriba !== nada) igual(raya(k), nada, que + ': su raya de arriba sigue');
+              if (abajo && abajo !== nada) igual(raya(k.nextElementSibling), nada, que + ': la raya de abajo sigue');
+              if (marca) {
+                const esp = mezcla(tok(marca === 'pasado' ? '--red-soft' : '--chg-soft'), tok(marca === 'pasado' ? '--red' : '--chg'));
+                ok(rgbDe(bg).every((x, i) => Math.abs(x - esp[i]) <= 2), que + ': el tinte tocado: ' + bg + ' (esperado ' + esp + ', en reposo ' + bg0 + ')');
+                for (const e of f.querySelectorAll('.hr, .t2, .t2 .acc, .t2 .roja')) if (e.textContent.trim()) ok(contraste(cs(e).color, bg) >= 4.5, que + ': «' + e.textContent.trim().slice(0, 20) + '» a ' + contraste(cs(e).color, bg).toFixed(2));
+              } else igual(rgbDe(bg).join(), rgbDe(tok('--bg-2')).join(), que + ': sin color no se rellena con --bg-2');
+              if (k !== f && cs(k, '::after').content !== 'none') igual(cs(k, '::after').width, '3px', que + ': la franja se fue');
+            } finally { f.classList.remove('jf-act'); }
+          };
+          const fila = txt => [...W.document.querySelectorAll('#movil .fila')].find(f => f.textContent.includes(txt));
+          const hoyL = [1, 2, 3].map(n => fila('JF3 de hoy ' + n)); ok(hoyL.every(Boolean) && hoyL.every(f => f.classList.contains('mk-hoy')), 'las de hoy, sin su marca');
+          const lista = caja(hoyL[0]).parentElement; ok([...lista.children].filter(x => x.matches('.fila, .mv-dzw')).length >= 3, 'la lista de hoy con menos de tres');
+          toca(hoyL[0], 'hoy, la primera', { marca: 'hoy' }); toca(hoyL[1], 'hoy, la del medio', { marca: 'hoy' }); toca(hoyL[2], 'hoy, la última', { marca: 'hoy' });
+          const pas = fila('JF3 pasada'); ok(pas && pas.classList.contains('mk-pasado'), 'la pasada, sin su marca'); toca(pas, 'pasada', { marca: 'pasado' });
+          // abierta con sus botones: ni toque ni rayas escondidas
+          const k1 = caja(hoyL[1]);
+          if (k1 !== hoyL[1]) {
+            const rArr = raya(k1), rAb = raya(k1.nextElementSibling), bg0 = cs(hoyL[1]).backgroundColor;
+            k1.classList.add('dz-on'); hoyL[1].classList.add('jf-act');
+            try { igual([cs(hoyL[1]).backgroundColor, raya(k1), raya(k1.nextElementSibling)], [bg0, rArr, rAb], 'abierta (dz-on), enseña el toque o esconde rayas'); }
+            finally { hoyL[1].classList.remove('jf-act'); k1.classList.remove('dz-on'); }
+          }
+          // una que no hace nada
+          const inf = W.document.createElement('div'); inf.className = 'fila inf'; inf.textContent = 'JF3 informativa';
+          caja(hoyL[2]).after(inf); const bgI = cs(inf).backgroundColor, rI = raya(inf); inf.classList.add('jf-act');
+          igual([cs(inf).backgroundColor, raya(inf)], [bgI, rI], 'una fila que no hace nada cambia al tocarla'); inf.remove();
+        } finally { quitar(); }
+        // sin color: la lista del mes (primera, del medio y última)
+        await irMovil(`#mes/${key}/lista`, '#movil .lista .fila');
+        const q2 = jfToque();
+        try {
+          const fs = [...W.document.querySelectorAll('#movil main .lista .fila')].filter(f => !/mk-/.test(f.className) && !f.classList.contains('inf'));
+          ok(fs.length >= 3, 'la lista del mes con menos de tres sin color');
+          const cs = (e, p) => W.getComputedStyle(e, p), caja = f => f.parentElement.matches('.mv-dzw') ? f.parentElement : f, raya = e => e && cs(e, '::before').content !== 'none' ? cs(e, '::before').backgroundColor : null;
+          for (const [f, que] of [[fs[0], 'la primera'], [fs[1], 'la del medio'], [fs[fs.length - 1], 'la última']]) {
+            const k = caja(f), arr = k.previousElementSibling ? raya(k) : null, ab = raya(k.nextElementSibling);
+            f.classList.add('jf-act');
+            try {
+              igual(rgbDe(cs(f).backgroundColor).join(), rgbDe(cs(W.document.getElementById('movil')).getPropertyValue('--bg-2').trim()).join(), 'sin color, ' + que + ': no se rellena');
+              if (arr) igual(raya(k), 'rgba(0, 0, 0, 0)', 'sin color, ' + que + ': su raya de arriba sigue');
+              if (ab) igual(raya(k.nextElementSibling), 'rgba(0, 0, 0, 0)', 'sin color, ' + que + ': la raya de abajo sigue');
+            } finally { f.classList.remove('jf-act'); }
+          }
+        } finally { q2(); }
+      });
+    } finally { await sinTareas(); }
   });
   // ---- /mesa-90 · lote 1 ----
 

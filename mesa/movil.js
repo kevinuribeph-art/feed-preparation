@@ -566,7 +566,23 @@
 #movil .tarea .tm .cn{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #movil .top-in{grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);column-gap:6px}#movil .top-r{justify-self:end}#movil .top-t{max-width:none;min-width:0}#movil .back{min-width:0;max-width:34vw}#movil .back>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #movil .fila{touch-action:manipulation}
-#movil .fila:active{background:var(--bg-2)}#movil .fila.inf{cursor:default}#movil .fila.inf:active{background:none}#movil .fila.mk-hoy:active{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}#movil .fila.mk-pasado:active{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}#movil .fila.mk-man:active{box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}   /* D-300: a touch keeps the tint, as the Mac's mouse */
+#movil .fila:active{background:var(--bg-2)}#movil .fila.inf{cursor:default}#movil .fila.inf:active{background:none}#movil .fila.mk-hoy:active{background:var(--chg-soft)}#movil .fila.mk-pasado:active{background:var(--red-soft)}
+/* D-651 (sustituye en parte D-300): a row touched is a clean rectangle the list itself rounds at its corners, first, middle, last or
+   only. A marked one darkens its tint (a tenth of its colour) with no outline; a plain one, or tomorrow's (only its bar), fills
+   with --bg-2 and keeps its bar. In both, its own line above and the line of the row below hide while the finger is down. On the
+   darker tint, the hour, the state in colour and the grey line under the name go 15 % towards the ink, so none goes below 4.5:1.
+   A row open or moving with its swipe buttons (dz-on) doesn't show the touch nor hide lines; one that does nothing (inf), neither */
+#movil :not(.dz-on)>.fila.mk-hoy:active{background:color-mix(in srgb,var(--chg-soft) 90%,var(--chg))}
+#movil :not(.dz-on)>.fila.mk-pasado:active{background:color-mix(in srgb,var(--red-soft) 90%,var(--red))}
+#movil :not(.dz-on)>.fila.mk-hoy:active .hr{color:color-mix(in srgb,var(--chg) 85%,var(--ink))}
+#movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):active .t2{color:color-mix(in srgb,var(--mute) 85%,var(--ink))}
+#movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):active .t2 .acc{color:color-mix(in srgb,var(--acc-ink) 85%,var(--ink))}
+#movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):active :is(.t2 .roja,.hr.roja){color:color-mix(in srgb,var(--red) 85%,var(--ink))}
+#movil .fila:not(.inf):active::before,#movil .fila:not(.inf):active+:is(.fila,.mv-dzw,.tarea)::before,
+#movil .mv-dzw:not(.dz-on):has(>.fila:not(.inf):active)::before,#movil .mv-dzw:not(.dz-on):has(>.fila:not(.inf):active)+:is(.fila,.mv-dzw,.tarea)::before,
+#movil .campo.mv-selim:active:not(:disabled)::before,#movil .campo.mv-selim:active:not(:disabled)+.campo::before,
+#movil button.campo.mv-aj-f:active:not(:disabled)::before,#movil button.campo.mv-aj-f:active:not(:disabled)+.campo::before,
+#movil .mv-cmas.mv-che:active::before{background:transparent}
 #movil .fila .hr.roja{color:var(--red)}
 #movil .t1 .ty{vertical-align:1px}
 #movil .mv-pt{display:flex;align-items:center;min-width:0}#movil .mv-pn{display:flex;flex-wrap:wrap;min-width:0;height:20px;overflow:hidden}#movil .mv-pnom{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-pmes{flex:none;white-space:pre}#movil .mv-pt>.ty{margin-left:8px}   /* a post's row (D-415): its month goes first, whole (to a hidden second line; the screen says the month), then its name is cut; never its type */
@@ -925,16 +941,13 @@
 #movil .mv-dzw.dz-mueve>.fila{transition:none}
 #movil .mv-dzw.dz-on>.fila:not(.mk-hoy):not(.mk-pasado):not(.mk-man):active{background:none}
 /* in Hoy a marked row slides too (D-504, D-507): its bar is its group's and stays still, drawn by its wrapper; the row keeps its tint,
-   and while it moves or is open it loses the outline of a touch (DZ-12) */
+   and a touch darkens it with no outline (D-651) */
 #movil .mv-dzw:has(>.fila:is(.mk-hoy,.mk-man,.mk-pasado))::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--chg);z-index:2;pointer-events:none}
 #movil .mv-dzw:has(>.fila.mk-pasado)::after{background:var(--red)}
 #movil .mv-dzw>.fila:is(.mk-hoy,.mk-man,.mk-pasado){box-shadow:none}
 /* a delivery gone past on its client's page, the same (D-509): its red bar stays still while it slides */
 #movil .mv-dzw:has(>.tarea.mv-enr.mk-pasado)::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--red);z-index:2;pointer-events:none}
 #movil .mv-dzw>.tarea.mv-enr.mk-pasado{box-shadow:none}
-#movil .mv-dzw>.fila:is(.mk-hoy,.mk-man):active{box-shadow:inset 0 0 0 1px var(--chg)}
-#movil .mv-dzw>.fila.mk-pasado:active{box-shadow:inset 0 0 0 1px var(--red)}
-#movil .mv-dzw.dz-on>.fila:is(.mk-hoy,.mk-man,.mk-pasado):active{box-shadow:none}
 #movil .mv-dzw.dz-on>.fila.mk-man:active{background:none}
 /* the first row of a list folding away: the line of the next one isn't left on top of the list (D-507) */
 #movil .lista>.mv-dzw.dz-sale:first-child+*::before{display:none}

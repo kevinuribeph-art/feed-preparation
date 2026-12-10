@@ -43693,6 +43693,31 @@
       });
     } finally { await sinTareas(); }
   });
+
+  prueba('JF4', 'El play de un reel (D-652): un círculo de 44 × 44 en el Mac, en «Vista cliente» y en el iPhone (eran 56 y 64), con su triángulo de 32 px sin margen, centrado en el círculo, y el dibujo de Kevin', async () => {
+    await tablero([pub(1, 'Reel')]);
+    await poner('r1', [await foto('portada-jf4.jpg', 1080, 1920)]);
+    await conServidorFalso({}, async () => {
+      ok(M._in.video.poner('r1', ghRef(1)), 'poner'); await M.flush();
+      const mide = (b, que) => {
+        ok(b, que + ': sin el ▶'); const r = b.getBoundingClientRect(), sv = b.querySelector('svg'), s = sv.getBoundingClientRect(), p = sv.querySelector('path'), cs = W.getComputedStyle(sv);
+        igual([Math.round(r.width), Math.round(r.height), Math.round(s.width), Math.round(s.height), cs.marginLeft], [44, 44, 32, 32, '0px'], que + ': las medidas');
+        ok(Math.abs(s.left + s.width / 2 - (r.left + r.width / 2)) < 0.5 && Math.abs(s.top + s.height / 2 - (r.top + r.height / 2)) < 0.5, que + ': el triángulo no va centrado');
+        igual([p.getAttribute('d'), p.getAttribute('stroke-width'), p.getAttribute('stroke-linejoin'), W.getComputedStyle(p).vectorEffect], ['M8.5 5.8 19.3 12 8.5 18.2Z', '2', 'round', 'none'], que + ': el dibujo');
+      };
+      M._in.openDetail('r1', 0);
+      mide(await hasta(() => q('.detail .stage .vd-play[data-vd="ver"]'), 3000, 'el ▶ del Mac'), 'el Mac');
+      M._in.closeDetail();
+      q('.clientToggle').click(); await espera(60); M._in.openDetail('r1', 0);
+      try { mide(await hasta(() => q('.detail .vd-play[data-vd="ver"]'), 3000, 'el ▶ de «Vista cliente»'), '«Vista cliente»'); }
+      finally { M._in.closeDetail(); if (q('.clientToggle').checked) q('.clientToggle').click(); await espera(60); }
+      const key = M.status().key;
+      await enMovilPagina(async () => {
+        await irMovil(`#pub/${key}/r1`, '#movil .vd-play');
+        mide(W.document.querySelector('#movil .vd-play'), 'el iPhone');
+      });
+    });
+  });
   // ---- /mesa-90 · lote 1 ----
 
 

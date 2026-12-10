@@ -485,7 +485,9 @@
   }
 
   // ---------- la ventana del reel en el Mac ----------
-  const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.6v14.8a1.2 1.2 0 0 0 1.8 1l12.2-7.4a1.2 1.2 0 0 0 0-2L8.8 3.6A1.2 1.2 0 0 0 7 4.6Z"/></svg>';
+  // the ▶ (D-652, Kevin's C): a triangle with rounded corners, its centre of gravity at the centre of its box (x = 12.1), drawn at 32 px
+  // in a 44 px circle with no margin: about 17 × 19 px, the same in the Mac, «Vista cliente», the iPhone and the client's web (lot 2)
+  const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M8.5 5.8 19.3 12 8.5 18.2Z"/></svg>';
   const ACEPTA = 'video/mp4,video/quicktime,.mp4,.m4v,.mov';
   function cuerpo(s, u, v, pub) {
     const id = esc(s.id), off = pub ? ` aria-disabled="true" title="${esc(V.PUB)}"` : '';
@@ -712,13 +714,13 @@
 #mesa .vd-fila .vd-aviso{color:var(--ink-2,var(--ink))}#mesa .vd-fila .vd-mal{color:var(--red)}
 #mesa .vd-fila .vd-barra{flex:1 0 100%;height:3px;margin-top:2px;border-radius:2px;background:var(--line2);overflow:hidden}
 #mesa .vd-fila .vd-barra i{display:block;height:100%;background:var(--acc);transition:width .3s ease-out}
-:is(#mesa,#movil) .vd-play{position:absolute;left:50%;top:50%;z-index:4;display:grid;place-items:center;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#16110E;box-shadow:0 2px 14px rgba(0,0,0,.28);cursor:pointer;transition:transform var(--d1,.15s) ease-out,opacity var(--d1,.15s) ease-out}
-:is(#mesa,#movil) .vd-play svg{width:24px;height:24px;margin-left:3px}#mesa .vd-play:hover{transform:scale(1.06)}:is(#mesa,#movil) .vd-play:active{transform:scale(.96)}
+:is(#mesa,#movil) .vd-play{position:absolute;left:50%;top:50%;z-index:4;display:grid;place-items:center;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#16110E;box-shadow:0 2px 14px rgba(0,0,0,.28);cursor:pointer;transition:transform var(--d1,.15s) ease-out,opacity var(--d1,.15s) ease-out}
+:is(#mesa,#movil) .vd-play svg{width:32px;height:32px;margin:0}:is(#mesa,#movil) .vd-play svg path{vector-effect:none}#mesa .vd-play:hover{transform:scale(1.06)}:is(#mesa,#movil) .vd-play:active{transform:scale(.96)}
 :is(#mesa,#movil) .vd-play:focus-visible{outline:2px solid var(--focus);outline-offset:3px}:is(#mesa,#movil) .vd-play[aria-busy="true"]{opacity:.6;cursor:progress}
 :is(#mesa,#movil) .vd-ver{position:absolute;inset:0;z-index:5;background:#000}
 :is(#mesa,#movil) .vd-ver video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
 :is(#mesa,#movil) .vd-cerrar{position:absolute;top:8px;left:50%;margin-left:-16px;z-index:1;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:400 20px/1 var(--font,system-ui);cursor:pointer}
-:is(#mesa,#movil) .vd-cerrar:focus-visible{outline:2px solid #fff;outline-offset:2px}#movil .vd-cerrar{width:44px;height:44px;top:6px;margin-left:-22px}#movil .vd-play{width:64px;height:64px;margin:-32px 0 0 -32px}
+:is(#mesa,#movil) .vd-cerrar:focus-visible{outline:2px solid #fff;outline-offset:2px}#movil .vd-cerrar{width:44px;height:44px;top:6px;margin-left:-22px}
 #mesa .vd-caja{position:relative;width:min(100%,280px);aspect-ratio:9/16;margin:0 auto 8px;overflow:hidden;border-radius:var(--r-sm,6px);background:var(--stage)}
 #mesa.client .vd-fila{display:none}
 @media (prefers-reduced-motion:reduce){:is(#mesa,#movil) .vd-play,#mesa .vd-fila .vd-barra i{transition:none}:is(#mesa,#movil) .vd-play:hover,:is(#mesa,#movil) .vd-play:active{transform:none}}`;

@@ -69,10 +69,9 @@ svg.i *{vector-effect:non-scaling-stroke}
 .pv-clis{display:flex;gap:4px;margin-right:auto;flex-wrap:wrap}
 /* con más de dos clientes (D-660), una sola línea que se desliza de lado, sin barra de desplazamiento; el relleno (devuelto con el
    margen) deja ver el aro del foco. Con uno o dos, como siempre */
-.pv-clis.desliza{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;padding:4px;margin:-4px}
+.pv-clis.desliza{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;padding:4px;margin:-4px;scroll-padding-inline:4px}
 .pv-clis.desliza::-webkit-scrollbar{display:none}
 .pv-clis.desliza>.pv-cli{flex:none;white-space:nowrap}
-/* la cuenta que solo mira (D-266): una tira encima, «Ver como» cada cliente; en la hoja, lo que no puede hacer, apagado en su sitio */
 .pv-cli{border:0;background:none;font-size:13px;font-weight:600;padding:8px 13px 10px;border-bottom:2px solid transparent;color:var(--mute);min-height:44px}
 .pv-cli.on{border-bottom-color:var(--acc);color:var(--ink)}
 .pv-salir{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink-2);font-size:13px;min-height:44px;padding:0 10px;border-radius:var(--r-sm)}
@@ -324,7 +323,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .dlg .fila{display:flex;gap:10px;justify-content:flex-end}
 .velo.alto{z-index:30}
 .toast{pointer-events:none;position:fixed;left:calc(50% + (var(--sa-l) - var(--sa-r)) / 2);bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;background:var(--acc);color:var(--on-acc);border-radius:var(--r-md);padding:12px 16px;font-size:14px;box-shadow:var(--shadow-lg);width:max-content;max-width:calc(100vw - 32px - var(--sa-l) - var(--sa-r));animation:aparece var(--d2) var(--ease)}
-.toast-t{display:inline-block}   /* en ensayo (D-659), lo que vería el cliente va detrás de su marca, entero: en su línea o en la siguiente */
+.toast-t{display:block}   /* en ensayo (D-659), lo que vería el cliente va debajo de su marca, entero, en su línea: se lee como suyo */
 
 /* 720 */
 @container app (max-width: 1099px){
@@ -392,7 +391,7 @@ svg.i *{vector-effect:non-scaling-stroke}
   .dlg .fila .btn{flex:1}
   .velo.alto{display:block}
   .toast{bottom:calc(88px + var(--kb,0px) + env(safe-area-inset-bottom))}
-  body.con-hoja .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+  body.con-hoja .toast,body:has(>.dlg.es-hoja) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}   /* con la hoja de una sesión, arriba también: abajo tapaba el comentario recién escrito */
   .dlg.plan{width:100%}.dlg.plan .plan-x{display:none}.dlg.plan .fila{display:flex;box-shadow:0 -1px 0 var(--sep)}.dlg.plan .fila .btn{flex:1}.dlg.plan h2{margin-right:0}   /* «Tu plan»: hoja desde abajo, con «Cerrar» (D-376) */
 }
 /* el móvil de pie (D-654): la foto a todo el ancho y a su proporción, sin tope, como la app (#movil .car .lam): en Safari un

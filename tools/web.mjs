@@ -19,10 +19,10 @@
 //                                                     En el real, solo con --si
 //   node tools/web.mjs dueno <pruebas|real> <correo>  marca ese usuario como Kevin (lo ve todo)
 //   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…] [--si]   una cuenta de ensayo para Kevin (D-659): en la web ve cada cliente como él y prueba sin enviar nada
-//                                                     (D-266): ve cada cliente, también los que vengan, como lo ve él, sin aprobar,
-//                                                     pedir cambios ni comentar; entra con un código por correo. La crea si no existe
-//                                                     (sin contraseña). «quitar» le quita lo que mira (la cuenta se queda). En el
-//                                                     real, solo con --si. Antes, `esquema` con la columna `observa`
+//                                                     (D-266): cada cliente, también los que vengan; lo que apruebe o comente se ve
+//                                                     solo en su pantalla (el servidor se lo rechaza); entra con un código por correo.
+//                                                     La crea si no existe (sin contraseña). «quitar» le quita lo que mira (la cuenta
+//                                                     se queda). En el real, solo con --si. Antes, `esquema` con la columna `observa`
 //   node tools/web.mjs alta <pruebas|real> <cliente[,cliente…]> <correo> --nombre=… [--reenviar] [--prueba-a=<correo>] [--si]
 //                                                     da de alta una cuenta de cliente que decide (aprueba, pide cambios, comenta) y le
 //                                                     manda la bienvenida (D-273). Antes de nada comprueba que cada cliente ya está en

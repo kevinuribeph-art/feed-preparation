@@ -328,6 +328,12 @@
 #movil .nueva .ib{width:40px;height:40px;color:var(--mute)}
 #movil .nueva .ib svg{width:21px;height:21px}
 #movil .filtro{display:flex;gap:8px;overflow-x:auto;padding:14px var(--pad) 2px;scrollbar-width:none}
+/* D-649: only sideways. Below, room for a chip's touch zone (::after, 4 px) and its focus ring, given back with a negative margin so
+   nothing moves: without it the strip overflowed 2 px and iOS let it move and bounce up and down. Its edges fade where clients are
+   left to see (--fi, --fd: 0 to 24 px, from tiraCli()); with a chip's focus ring in it, no fade (the ring is never cut) */
+#movil .filtro{overflow-y:hidden;overscroll-behavior-x:contain;padding-bottom:6px;margin-bottom:-4px}
+#movil .filtro.fi{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fi,0px),#000 calc(100% - var(--fd,0px)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fi,0px),#000 calc(100% - var(--fd,0px)),transparent 100%)}
+#movil .filtro.fi:has(:focus-visible){-webkit-mask-image:none;mask-image:none}
 #movil .filtro::-webkit-scrollbar{display:none}
 #movil .chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 10px;border-radius:999px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;font-weight:500;white-space:nowrap}
 #movil .chip.on{background:var(--ink);color:var(--on-ink);box-shadow:none}
@@ -2073,7 +2079,7 @@
   }
 
   // ---------- Tareas ----------
-  let FILTRO_T = '';
+  let FILTRO_T = '', TIRA_IR = false;   // TIRA_IR: a client was just tapped; its strip slides it to the centre after drawing (D-649)
   // «Más adelante» hasta 1S · 1M · 3M (D-625): lo recuerda este aparato (empieza en 1M); qué entra con cada uno, del núcleo (`alc`)
   // (ALC_M: the one chosen in this page when this browser couldn't keep it; while it keeps it, what it keeps)
   let ALC_M = '';
@@ -2395,6 +2401,7 @@
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     if (location.hash === ULT_H && vdSolo(html)) return;   // solo cambió la fila «Vídeo» de un reel: en su sitio (D-619)
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
+    const f0 = location.hash === ULT_H && raiz.querySelector('.filtro'), fx = f0 ? f0.scrollLeft : null;   // the client strip, where it was (D-649)
     const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
@@ -2410,6 +2417,19 @@
     vdAlDia();   // a reel's upload: its row with what it is now (its html keeps what it was when its face changed, D-605)
     if (fv) { const n = raiz.querySelector('.campo.mv-vd'); if (n && !n.disabled) n.focus({ preventScroll: true }); }
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
+    tiraCli(fx);
+  }
+  // la tira de clientes de Tareas (D-649): vuelve a donde estaba (redibujar la rehace); un cliente recién tocado se va al centro con
+  // suavidad (sin pasarse de los topes; «Todos», al principio; «reducir movimiento», sin animación); al llegar de otra pantalla ya está
+  // ahí. Sus bordes se desvanecen solo donde quedan clientes por ver, poco a poco (0 a 24 px), y antes del primer dibujo: no parpadea
+  function tiraCli(fx) {
+    const t = raiz.querySelector('.filtro'), ir = TIRA_IR; TIRA_IR = false; if (!t) return;
+    const bordes = () => { const m = t.scrollWidth - t.clientWidth, x = t.scrollLeft; t.classList.toggle('fi', m > 0); t.style.setProperty('--fi', Math.round(Math.max(0, Math.min(24, x))) + 'px'); t.style.setProperty('--fd', Math.round(Math.max(0, Math.min(24, m - x))) + 'px'); };
+    const on = t.querySelector('.chip.on'), a = t.getBoundingClientRect(), r = on ? on.getBoundingClientRect() : null;
+    const fin = r ? Math.round(Math.max(0, Math.min(t.scrollWidth - t.clientWidth, r.left - a.left + t.scrollLeft + r.width / 2 - t.clientWidth / 2))) : 0;
+    t.scrollLeft = fx == null ? fin : fx; bordes();
+    if (!t._fi) { t._fi = 1; let raf = 0; t.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (t.isConnected) bordes(); }); }, { passive: true }); }
+    if (ir && fx != null && fin !== t.scrollLeft) t.scrollTo({ left: fin, behavior: POCO.matches ? 'auto' : 'smooth' });
   }
   // el carrusel: deslizar con el dedo (desplazamiento nativo con imán, la inercia del iPhone), el contador y los puntos al día
   function carrusel() {
@@ -3286,7 +3306,7 @@
       case 'dia': DIA_CAL = b.dataset.d; return pintar();
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
-      case 'tcli': FILTRO_T = b.dataset.c || ''; return pintar();
+      case 'tcli': { const c = b.dataset.c || '', f = raiz.querySelector('.filtro'); TIRA_IR = true; if (c === FILTRO_T) return tiraCli(f ? f.scrollLeft : null); FILTRO_T = c; return pintar(); }   // the chosen one then goes to the centre, also tapped again (D-649)
       case 'talc': { const v = alcT() && M.personal.alcances.leer(b.dataset.r); if (!v || v === alcT()) return; lsS(K_ALC, v); ALC_M = lsG(K_ALC) === v ? '' : v; pintar(); const t = raiz.querySelector(`[data-a="talc"][data-r="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'cvista': { const v = b.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)

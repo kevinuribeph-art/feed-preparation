@@ -43535,6 +43535,64 @@
   });
   // ---- /mesa-80 · lote 7b ----
 
+  // ---- mesa-90 · lote 1 ----
+  // :active no se enciende desde la página: las reglas `:active` de #movil se copian con `.jf-act` en su lugar (las mismas reglas, con su
+  // peso) y la fila «tocada» lleva esa clase. Devuelve con qué quitarlas
+  function jfToque() {
+    const doc = W.document, st = doc.createElement('style'); st.id = 'jf-act';
+    st.textContent = [...doc.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } })
+      .filter(r => r.selectorText && /#movil/.test(r.selectorText) && /:active/.test(r.selectorText)).map(r => r.cssText.replace(/:active/g, '.jf-act')).join('\n');
+    doc.head.appendChild(st); return () => st.remove();
+  }
+  const jfClis = ['jf-ana', 'jf-bea', 'jf-coro', 'jf-dalia', 'jf-elsa', 'jf-flor', 'jf-gala', 'jf-hebe'];
+  const jfQuitar = async () => { for (const c of jfClis) if ((await M.clients()).some(x => x.id === c)) { for (const b of await M.boards()) if (b.client === c) await M.purge(b.key); await M._test.borrarBandeja(c).catch(() => {}); await M.removeClient(c).catch(() => {}); } };
+
+  prueba('JF1', 'La tira de clientes de Tareas del iPhone, solo de lado (D-649): con los clientes dentro no desborda en vertical (era 54 frente a 52: iOS la dejaba moverse y rebotar), y ninguna tira horizontal del iPhone desborda; lo que se ve no se mueve; tocar un cliente lo lleva al centro (sin pasarse de los topes) y «Todos», al principio; sus bordes se desvanecen solo donde quedan clientes por ver; filtra como antes y la barra de crear conserva el foco y lo escrito', async () => {
+    await tableroMovil(); const h = M._in.hoy();
+    try {
+      for (const [i, c] of jfClis.entries()) { await M.addClient({ id: c, name: 'Cliente ' + c.slice(3) + ' de prueba' }); if (i < 2) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c }); }
+      await enMovilPagina(async () => {
+        await M.movil.releer(); await irMovil('#tareas', '#movil .filtro');
+        const tira = () => W.document.querySelector('#movil .filtro'), v = n => tira().style.getPropertyValue(n).trim() || '0px';
+        // dos clientes y «Todos»: caben, sin desvanecer
+        ok(tira().scrollWidth <= tira().clientWidth && !tira().classList.contains('fi'), 'con tres caben y se desvanecen: ' + json({ sw: tira().scrollWidth, cw: tira().clientWidth, c: tira().className }));
+        for (const c of jfClis.slice(2)) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c });
+        await M.movil.releer(); M.movil.pintar(); await hasta(() => tira() && tira().querySelectorAll('.chip').length === 9, 4000, 'los nueve');
+        const t = tira();
+        igual([t.scrollHeight, t.clientHeight].map(Math.round), [Math.round(t.clientHeight), Math.round(t.clientHeight)], 'la tira desborda en vertical');
+        for (const e of W.document.querySelectorAll('#movil *')) { const cs = W.getComputedStyle(e); if (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth) ok(e.scrollHeight <= e.clientHeight, 'una tira horizontal desborda en vertical: ' + e.className + ' ' + e.scrollHeight + '/' + e.clientHeight); }
+        // lo que se ve, en su sitio: los clientes a 14 px por debajo de su borde de arriba y lo de abajo, a 2 + su margen de los clientes
+        const c0 = t.querySelector('.chip').getBoundingClientRect(), a = t.getBoundingClientRect(), sig = t.nextElementSibling.getBoundingClientRect();
+        igual([Math.round(c0.top - a.top), Math.round(a.bottom + parseFloat(W.getComputedStyle(t).marginBottom) - c0.bottom)], [14, 2], 'los clientes o lo de debajo se movieron');
+        ok(sig.top >= c0.bottom, 'lo de debajo se monta en los clientes');
+        // al principio: solo a la derecha
+        igual([t.classList.contains('fi'), v('--fi'), v('--fd')], [true, '0px', '24px'], 'al principio, el desvanecido');
+        // tocar el quinto: va al centro
+        t.querySelectorAll('.chip')[5].click();
+        await hasta(() => tira() && tira() !== t && tira().querySelector('.chip.on') && tira().querySelector('.chip.on').dataset.c === jfClis[4], 3000, 'el filtro del quinto');
+        const centrado = () => { const f = tira(), on = f.querySelector('.chip.on').getBoundingClientRect(), b = f.getBoundingClientRect(); return Math.abs(on.left + on.width / 2 - (b.left + b.width / 2)); };
+        await hasta(() => centrado() <= 2, 3000, 'el elegido al centro (va a ' + Math.round(centrado()) + ' px)');
+        igual([v('--fi'), v('--fd')].map(x => x === '24px'), [true, true], 'en medio, a los dos lados');
+        ok(![...W.document.querySelectorAll('#movil .tarea .tt, #movil .fila .t1')].some(e => /JF1 de jf-(ana|bea)/.test(e.textContent)), 'el filtro no filtra');
+        // el último: hasta el tope, sin pasarse
+        tira().querySelectorAll('.chip')[8].click();
+        await hasta(() => tira().querySelector('.chip.on').dataset.c === jfClis[7] && Math.abs(tira().scrollLeft - (tira().scrollWidth - tira().clientWidth)) <= 1, 3000, 'el último, al final');
+        igual([v('--fi'), v('--fd')], ['24px', '0px'], 'al final, solo a la izquierda');
+        // «Todos»: al principio
+        tira().querySelector('.chip.solo').click();
+        await hasta(() => !tira().querySelector('.chip.on').dataset.c && tira().scrollLeft === 0, 3000, '«Todos», al principio');
+        // la barra de crear: con algo escrito y el foco, cambiar de cliente no los pierde
+        const i0 = W.document.querySelector('#movil .mv-nb [data-nueva]'); ok(i0, 'sin la barra de crear');
+        i0.focus(); i0.value = 'JF1 a medias'; i0.dispatchEvent(new W.Event('input', { bubbles: true }));
+        tira().querySelectorAll('.chip')[3].click(); await hasta(() => tira().querySelector('.chip.on').dataset.c === jfClis[2], 3000, 'el tercero');
+        const i1 = W.document.querySelector('#movil .mv-nb [data-nueva]');
+        ok(i1 === i0 && W.document.activeElement === i0 && i0.value === 'JF1 a medias', 'la barra de crear perdió el foco o lo escrito');
+        i0.value = ''; i0.dispatchEvent(new W.Event('input', { bubbles: true })); i0.blur();
+      });
+    } finally { await sinTareas(); await jfQuitar(); }
+  });
+  // ---- /mesa-90 · lote 1 ----
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

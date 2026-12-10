@@ -924,7 +924,7 @@
       dl0.querySelector('.acc').replaceWith(acc);
     }
     if (nueva || otraVersion) mostrarImagenes(p);
-    const vv = hoja.querySelector('.vd-ver'); if (vv) cenirVideo(vv.closest('.car'), true, true);   // la barra cambió de alto (aprobar, deshacer): el vídeo abierto, otra vez encima (D-654)
+    const vv = hoja.querySelector('.vd-ver'); if (vv) cenirVideo(vv.closest('.car'), true, 'barra');   // la barra cambió de alto (aprobar, deshacer): el vídeo abierto, otra vez encima (D-654)
   }
   function pildora(p, ultima) {
     const [t, k] = ESTADO[p.estado];
@@ -1053,19 +1053,24 @@
   // de la barra de aprobar (o del pie de la pantalla), con la portada arriba, así sus controles se ven enteros; al volver, se suelta
   const DE_PIE = matchMedia('(max-width:559px) and (orientation:portrait)');
   const abajoSeguro = () => { const e = h('div', { 'aria-hidden': 'true' }); e.style.position = 'fixed'; e.style.visibility = 'hidden'; e.style.height = 'env(safe-area-inset-bottom, 0px)'; document.body.append(e); const n = e.getBoundingClientRect().height; e.remove(); return n; };
-  function cenirVideo(car, abierto, sinMover) {
+  const cenidos = new WeakMap();   // de cada vídeo ceñido, su alto y dónde acababa lo de abajo
+  function cenirVideo(car, abierto, modo) {   // modo: nada al abrir (puede subir la hoja), 'medir' al cambiar la ventana, 'barra' al repintar la hoja
     if (!car) return;
+    const antes = cenidos.get(car); cenidos.delete(car);
     car.classList.remove('vd-cenido'); car.style.removeProperty('--vd-alto');
     const hoja = car.closest('.hoja'), caja = car.querySelector('.car-l>div');
     if (!abierto || !DE_PIE.matches || !hoja || !caja) return;
     const rh = hoja.getBoundingClientRect(), acc = hoja.querySelector('.acc');
     let arriba = car.getBoundingClientRect().top;
-    if (arriba < rh.top && !sinMover) { hoja.scrollTop -= rh.top - arriba; arriba = car.getBoundingClientRect().top; }
+    if (arriba < rh.top && !modo) { hoja.scrollTop -= rh.top - arriba; arriba = car.getBoundingClientRect().top; }
     const abajo = acc && getComputedStyle(acc).position === 'sticky' ? acc.getBoundingClientRect().top : Math.min(innerHeight, rh.bottom) - abajoSeguro();   // sin barra, por encima de la del inicio del iPhone
-    const alto = Math.floor(abajo - Math.max(arriba, rh.top));
-    if (alto > 120 && alto < caja.getBoundingClientRect().height) { car.style.setProperty('--vd-alto', alto + 'px'); car.classList.add('vd-cenido'); }
+    // al repintar, el alto de antes menos lo que creció la barra: medido otra vez con la hoja bajada, lo de debajo saltaría
+    const alto = Math.floor(modo === 'barra' && antes ? antes.alto - (antes.abajo - abajo) : abajo - Math.max(arriba, rh.top));
+    if (alto > 120 && alto < caja.getBoundingClientRect().height) { car.style.setProperty('--vd-alto', alto + 'px'); car.classList.add('vd-cenido'); cenidos.set(car, { alto, abajo }); }
   }
-  addEventListener('resize', () => { const v = document.querySelector('.hoja .vd-ver'); if (v) cenirVideo(v.closest('.car'), true, true); });   // también al girar el teléfono
+  // al girar el teléfono o cambiar la ventana, en el fotograma siguiente: WebKit lanza resize antes de poner al día las media queries
+  const reMedir = () => requestAnimationFrame(() => { const v = document.querySelector('.hoja .vd-ver'); if (v) cenirVideo(v.closest('.car'), true, 'medir'); });
+  addEventListener('resize', reMedir); DE_PIE.addEventListener('change', reMedir);
   async function mostrarImagenes(p) {
     const imgs = [...document.querySelectorAll('.hoja img[data-grande]')]; if (!imgs.length) return;
     try { const m = await urls(imgs.map(i => i.dataset.grande)); for (const i of imgs) if (m[i.dataset.grande] && i.isConnected) { i.src = m[i.dataset.grande]; i.addEventListener('error', otraVez, { once: true }); } }

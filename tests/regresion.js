@@ -43625,6 +43625,13 @@
       [...d.querySelectorAll('.hoja .acc .btn')].find(x => /Aprobar/.test(x.textContent)).click(); await hasta(() => d.querySelector('.hoja .acc .hecho'), 3000, '«Aprobada»'); await espera(150);
       const c2 = d.querySelector('.hoja .vd-ver').getBoundingClientRect(), a2 = d.querySelector('.hoja .acc').getBoundingClientRect();
       ok(d.querySelector('.hoja .vd-ver video') === v && c2.bottom <= a2.top + 0.5 && c2.height > 120, `${w} × ${h}: aprobada con el vídeo abierto, el vídeo acaba en ${Math.round(c2.bottom)} y la barra empieza en ${Math.round(a2.top)}`);
+      ok(a2.height > acc.height + 10, `${w} × ${h}: la barra no creció al aprobar (${Math.round(acc.height)} → ${Math.round(a2.height)}): la prueba no mira el arreglo`);
+      // con la hoja bajada, «Deshacer»: el vídeo crece solo lo que encoge la barra, sin saltar lo de debajo (segunda revisión)
+      const H = d.querySelector('.hoja'); H.scrollTop += 100; await espera(100);
+      [...d.querySelectorAll('.hoja .acc .btn')].find(x => /Deshacer/.test(x.textContent)).click(); await hasta(() => !d.querySelector('.hoja .acc .hecho'), 3000, 'deshacer'); await espera(150);
+      const c3 = d.querySelector('.hoja .vd-ver').getBoundingClientRect(), a3 = d.querySelector('.hoja .acc').getBoundingClientRect();
+      ok(Math.abs((c3.height - c2.height) - (a2.height - a3.height)) < 1.5, `${w} × ${h}: con la hoja bajada, al deshacer el vídeo pasa de ${Math.round(c2.height)} a ${Math.round(c3.height)} y la barra de ${Math.round(a2.height)} a ${Math.round(a3.height)}`);
+      H.scrollTop = 0; await espera(100);
       d.querySelector('.hoja .vd-cerrar').click(); await hasta(() => d.querySelector('.hoja .vd-play'), 3000, 'la portada');
       ok(Math.abs(d.querySelector('.hoja .car-l>div').getBoundingClientRect().height - alto0) < 0.6, `${w} × ${h}: al volver, la portada no llena otra vez`);
     });
@@ -43672,7 +43679,7 @@
       igual([rb.width, rb.height, rs.width, rs.height, V.getComputedStyle(s).marginLeft], [44, 44, 32, 32, '0px'], `a ${w}: las medidas del ▶`);
       ok(Math.abs((rs.left + rs.width / 2) - (rb.left + rb.width / 2)) <= 0.5 && Math.abs((rs.top + rs.height / 2) - (rb.top + rb.height / 2)) <= 0.5, `a ${w}: el dibujo no va centrado en el círculo`);
       const p = d.querySelector('#i-play path');
-      ok(!p.matches('svg.i *') && !p.hasAttribute('vector-effect') && u.getAttribute('href') === '#i-play', `a ${w}: al dibujo del ▶ le llegaría el vector-effect de los iconos: su trazo no crecería con él`);
+      ok(!p.matches('svg.i *') && !p.hasAttribute('vector-effect') && V.getComputedStyle(p).vectorEffect === 'none' && u.getAttribute('href') === '#i-play', `a ${w}: al dibujo del ▶ le llegaría un vector-effect (${V.getComputedStyle(p).vectorEffect}): su trazo no crecería con él`);
       igual([p.getAttribute('d'), p.getAttribute('fill'), p.getAttribute('stroke'), p.getAttribute('stroke-width'), p.getAttribute('stroke-linejoin')], ['M8.5 5.8 19.3 12 8.5 18.2Z', 'currentColor', 'currentColor', '2', 'round'], 'el dibujo del ▶');
       igual(b.getAttribute('aria-label'), 'Ver el vídeo (0:18)', 'el nombre del ▶');
     });

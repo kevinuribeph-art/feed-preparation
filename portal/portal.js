@@ -4,7 +4,7 @@
 // hace: aprobar, pedir cambios con motivo y comentar.
 (function portal() {
   'use strict';
-  const V = '1.21';   // 1.21: a reel's video in its post's window, its ▶ in the cover's place, with its controls and the cover behind it; read with `leerCon` (a server without the column paints as before) and signed again if its address expires (D-601). 1.20 went in the ?v= only. 1.19: in «Tus pagos» a pago's amount goes with the last word of its name: a long concept never starts a line with «· 423,50 €» (D-526). 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
+  const V = '1.22';   // 1.22: on a phone held upright, a reel's video keeps to what shows above the approve bar (D-654); 1.21: a reel's video in its post's window, its ▶ in the cover's place, with its controls and the cover behind it; read with `leerCon` (a server without the column paints as before) and signed again if its address expires (D-601). 1.20 went in the ?v= only. 1.19: in «Tus pagos» a pago's amount goes with the last word of its name: a long concept never starts a line with «· 423,50 €» (D-526). 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
   const app = document.getElementById('app');
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* */ }   // el feed se coloca solo en su mes: al recargar, el navegador no lo mueve a donde estaba
   const CFG = window.PORTAL_CONFIG || {};
@@ -924,6 +924,7 @@
       dl0.querySelector('.acc').replaceWith(acc);
     }
     if (nueva || otraVersion) mostrarImagenes(p);
+    const vv = hoja.querySelector('.vd-ver'); if (vv) cenirVideo(vv.closest('.car'), true, 'barra');   // la barra cambió de alto (aprobar, deshacer): el vídeo abierto, otra vez encima (D-654)
   }
   function pildora(p, ultima) {
     const [t, k] = ESTADO[p.estado];
@@ -1044,10 +1045,32 @@
       st.urls.delete(v.ruta); const t = el.currentTime || 0;   // its address expired: signed again, once
       try { const m = await urls([v.ruta], 'videos'); if (m[v.ruta] && el.isConnected) { el.src = m[v.ruta]; if (t) el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch (e) { /* */ } }, { once: true }); } } catch (e) { toast('El vídeo no se puede ver ahora.'); }
     });
-    x.addEventListener('click', () => { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* */ } if (caja.isConnected) { caja.replaceWith(btn); btn.focus(); } });
-    el.src = u; btn.replaceWith(caja); el.focus();
+    x.addEventListener('click', () => { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) { /* */ } if (caja.isConnected) { cenirVideo(car, false); caja.replaceWith(btn); btn.focus(); } });
+    el.src = u; btn.replaceWith(caja); cenirVideo(car, true); el.focus();
     const pr = el.play(); if (pr && pr.catch) pr.catch(() => { /* its controls start it */ });
   }
+  // de pie en el móvil la portada de un reel llena el ancho (D-654): con su vídeo abierto, la caja se ciñe a lo que se ve encima
+  // de la barra de aprobar (o del pie de la pantalla), con la portada arriba, así sus controles se ven enteros; al volver, se suelta
+  const DE_PIE = matchMedia('(max-width:559px) and (orientation:portrait)');
+  const abajoSeguro = () => { const e = h('div', { 'aria-hidden': 'true' }); e.style.position = 'fixed'; e.style.visibility = 'hidden'; e.style.height = 'env(safe-area-inset-bottom, 0px)'; document.body.append(e); const n = e.getBoundingClientRect().height; e.remove(); return n; };
+  const cenidos = new WeakMap();   // de cada vídeo ceñido, su alto y dónde acababa lo de abajo
+  function cenirVideo(car, abierto, modo) {   // modo: nada al abrir (puede subir la hoja), 'medir' al cambiar la ventana, 'barra' al repintar la hoja
+    if (!car) return;
+    const antes = cenidos.get(car); cenidos.delete(car);
+    car.classList.remove('vd-cenido'); car.style.removeProperty('--vd-alto');
+    const hoja = car.closest('.hoja'), caja = car.querySelector('.car-l>div');
+    if (!abierto || !DE_PIE.matches || !hoja || !caja) return;
+    const rh = hoja.getBoundingClientRect(), acc = hoja.querySelector('.acc');
+    let arriba = car.getBoundingClientRect().top;
+    if (arriba < rh.top && !modo) { hoja.scrollTop -= rh.top - arriba; arriba = car.getBoundingClientRect().top; }
+    const abajo = acc && getComputedStyle(acc).position === 'sticky' ? acc.getBoundingClientRect().top : Math.min(innerHeight, rh.bottom) - abajoSeguro();   // sin barra, por encima de la del inicio del iPhone
+    // al repintar, el alto de antes menos lo que creció la barra: medido otra vez con la hoja bajada, lo de debajo saltaría
+    const alto = Math.floor(modo === 'barra' && antes ? antes.alto - (antes.abajo - abajo) : abajo - Math.max(arriba, rh.top));
+    if (alto > 120 && alto < caja.getBoundingClientRect().height) { car.style.setProperty('--vd-alto', alto + 'px'); car.classList.add('vd-cenido'); cenidos.set(car, { alto, abajo }); }
+  }
+  // al girar el teléfono o cambiar la ventana, en el fotograma siguiente: WebKit lanza resize antes de poner al día las media queries
+  const reMedir = () => requestAnimationFrame(() => { const v = document.querySelector('.hoja .vd-ver'); if (v) cenirVideo(v.closest('.car'), true, 'medir'); });
+  addEventListener('resize', reMedir); DE_PIE.addEventListener('change', reMedir);
   async function mostrarImagenes(p) {
     const imgs = [...document.querySelectorAll('.hoja img[data-grande]')]; if (!imgs.length) return;
     try { const m = await urls(imgs.map(i => i.dataset.grande)); for (const i of imgs) if (m[i.dataset.grande] && i.isConnected) { i.src = m[i.dataset.grande]; i.addEventListener('error', otraVez, { once: true }); } }

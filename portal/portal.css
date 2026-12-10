@@ -250,8 +250,9 @@ svg.i *{vector-effect:non-scaling-stroke}
 .bk svg{width:20px;height:20px}
 .car{position:relative}
 .car-l{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:var(--bg-3)}
-.car .vd-play{position:absolute;left:50%;top:50%;z-index:3;display:grid;place-items:center;width:60px;height:60px;margin:-30px 0 0 -30px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#16110E;box-shadow:0 2px 14px rgba(0,0,0,.28);cursor:pointer;transition:transform .15s ease-out,opacity .15s ease-out}
-.car .vd-play .i{width:26px;height:26px;margin-left:3px}.car .vd-play:active{transform:scale(.96)}.car .vd-play[aria-busy="true"]{opacity:.6;cursor:progress}
+.car .vd-play{position:absolute;left:50%;top:50%;z-index:3;display:grid;place-items:center;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#16110E;box-shadow:0 2px 14px rgba(0,0,0,.28);cursor:pointer;transition:transform .15s ease-out,opacity .15s ease-out}
+.car .vd-play .i{width:32px;height:32px}   /* el play de la Mesa (D-657): su triángulo, centrado por su peso, sin margen; su trazo crece con el dibujo (el de #i-play, fuera de svg.i: no le llega su vector-effect) */
+.car .vd-play:active{transform:scale(.96)}.car .vd-play[aria-busy="true"]{opacity:.6;cursor:progress}
 .car .vd-play:focus-visible{outline:2px solid var(--focus,#A0472F);outline-offset:3px}
 @media (hover:hover){.car .vd-play:hover{transform:scale(1.06)}}
 .car .vd-ver{position:absolute;inset:0;z-index:4;background:#000}.car .vd-ver video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
@@ -385,8 +386,8 @@ svg.i *{vector-effect:non-scaling-stroke}
   .ig .car-l>div{background:var(--bg-3);height:min(60vh,calc(100vw / var(--r,.8)));height:min(60dvh,calc(100vw / var(--r,.8)))}   /* su caja antes de cargar: nada salta */
   .car-l img{object-fit:contain}
   .car-b.ant{left:calc(12px + var(--sa-l))}.car-b.sig{right:calc(12px + var(--sa-r))}.ig-n{right:calc(10px + var(--sa-r))}   /* la foto, a sangre; lo que se toca, dentro */
-  .ig-dots{position:static;padding:10px;min-height:26px}
-  .ig-dots i{background:var(--line-strong)}.ig-dots i.on{background:#0095F6}
+  .ig-dots{position:static;padding:10px;min-height:26px;gap:6px}   /* los puntos de la app (D-655, #movil .puntos): el de la foto que se ve, una píldora */
+  .ig-dots i{background:var(--line-strong);transition:width var(--d2) var(--ease),background-color var(--d2) var(--ease)}.ig-dots i.on{width:18px;border-radius:3px;background:var(--ink)}
   .hoja-x{display:none}
   .bk{display:flex}
   .dl-h{padding:16px calc(16px + var(--sa-r)) 8px calc(16px + var(--sa-l))}
@@ -402,6 +403,23 @@ svg.i *{vector-effect:non-scaling-stroke}
   .toast{bottom:calc(88px + var(--kb,0px) + env(safe-area-inset-bottom))}
   body.con-hoja .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
   .dlg.plan{width:100%}.dlg.plan .plan-x{display:none}.dlg.plan .fila{display:flex;box-shadow:0 -1px 0 var(--sep)}.dlg.plan .fila .btn{flex:1}.dlg.plan h2{margin-right:0}   /* «Tu plan»: hoja desde abajo, con «Cerrar» (D-376) */
+}
+/* el móvil de pie (D-654): la foto a todo el ancho y a su proporción, sin tope, como la app (#movil .car .lam): en Safari un
+   iPhone cumple también otras ramas del bloque de arriba, así que esta regla va aparte y detrás. En un carrusel, todas con el
+   formato de la primera (--r), recortadas al centro, como Instagram; la imagen, fuera del flujo: su caja no cambia al llegar.
+   Con el vídeo de un reel abierto, su caja se ciñe a lo que se ve encima de la barra de aprobar (--vd-alto, portal.js) */
+@media (max-width:559px) and (orientation:portrait){
+  .hoja>.ig{background:var(--panel)}   /* debajo de la foto, los puntos sobre la hoja, como en la app: sin franja (D-655) */
+  .ig .car-l>div{position:relative;height:auto;aspect-ratio:var(--r,.8)}
+  .ig .car-l img{position:absolute;inset:0;object-fit:cover}
+  .ig .car.vd-cenido .car-l>div{aspect-ratio:auto;height:var(--vd-alto)}
+}
+/* con el dedo (D-656): sin flechas en el carrusel, como en la app; se pasa de foto deslizando, parando en cada una y sin
+   arrastrar la página de lado. Para el teclado y el lector de pantalla siguen ahí, recortadas a nada (y con el foco, a la vista) */
+@media (hover:none) and (pointer:coarse){
+  .car-b:not(:focus-visible){clip-path:inset(50%)}
+  .car-l{overscroll-behavior-x:contain}
+  .car-l>div{scroll-snap-stop:always}
 }
 /* en un teléfono tumbado, el campo y el margen de abajo, más bajos: con el teclado queda sitio para lo que se escribe */
 @media (max-height:599px) and (orientation:landscape){.dlg textarea{min-height:72px}.dlg .fila{padding-bottom:calc(12px + env(safe-area-inset-bottom))}.dlg{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}}

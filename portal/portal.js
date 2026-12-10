@@ -924,6 +924,7 @@
       dl0.querySelector('.acc').replaceWith(acc);
     }
     if (nueva || otraVersion) mostrarImagenes(p);
+    const vv = hoja.querySelector('.vd-ver'); if (vv) cenirVideo(vv.closest('.car'), true, true);   // la barra cambió de alto (aprobar, deshacer): el vídeo abierto, otra vez encima (D-654)
   }
   function pildora(p, ultima) {
     const [t, k] = ESTADO[p.estado];
@@ -1051,6 +1052,7 @@
   // de pie en el móvil la portada de un reel llena el ancho (D-654): con su vídeo abierto, la caja se ciñe a lo que se ve encima
   // de la barra de aprobar (o del pie de la pantalla), con la portada arriba, así sus controles se ven enteros; al volver, se suelta
   const DE_PIE = matchMedia('(max-width:559px) and (orientation:portrait)');
+  const abajoSeguro = () => { const e = h('div', { 'aria-hidden': 'true' }); e.style.position = 'fixed'; e.style.visibility = 'hidden'; e.style.height = 'env(safe-area-inset-bottom, 0px)'; document.body.append(e); const n = e.getBoundingClientRect().height; e.remove(); return n; };
   function cenirVideo(car, abierto, sinMover) {
     if (!car) return;
     car.classList.remove('vd-cenido'); car.style.removeProperty('--vd-alto');
@@ -1059,11 +1061,11 @@
     const rh = hoja.getBoundingClientRect(), acc = hoja.querySelector('.acc');
     let arriba = car.getBoundingClientRect().top;
     if (arriba < rh.top && !sinMover) { hoja.scrollTop -= rh.top - arriba; arriba = car.getBoundingClientRect().top; }
-    const abajo = acc && getComputedStyle(acc).position === 'sticky' ? acc.getBoundingClientRect().top : Math.min(innerHeight, rh.bottom);
+    const abajo = acc && getComputedStyle(acc).position === 'sticky' ? acc.getBoundingClientRect().top : Math.min(innerHeight, rh.bottom) - abajoSeguro();   // sin barra, por encima de la del inicio del iPhone
     const alto = Math.floor(abajo - Math.max(arriba, rh.top));
     if (alto > 120 && alto < caja.getBoundingClientRect().height) { car.style.setProperty('--vd-alto', alto + 'px'); car.classList.add('vd-cenido'); }
   }
-  DE_PIE.addEventListener('change', () => { const v = document.querySelector('.hoja .vd-ver'); if (v) cenirVideo(v.closest('.car'), true, true); });
+  addEventListener('resize', () => { const v = document.querySelector('.hoja .vd-ver'); if (v) cenirVideo(v.closest('.car'), true, true); });   // también al girar el teléfono
   async function mostrarImagenes(p) {
     const imgs = [...document.querySelectorAll('.hoja img[data-grande]')]; if (!imgs.length) return;
     try { const m = await urls(imgs.map(i => i.dataset.grande)); for (const i of imgs) if (m[i.dataset.grande] && i.isConnected) { i.src = m[i.dataset.grande]; i.addEventListener('error', otraVez, { once: true }); } }

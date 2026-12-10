@@ -43537,16 +43537,16 @@
 
   // ---- mesa-90 · lote 2 ----
   // la web del cliente con su código y un servidor falso, como portalFalso, pero cada foto con el tamaño que dice su imagen
-  // (portalFalso las da todas de 8 × 10) y el vídeo de un reel; `pub` cambia la publicación de fxPortal
+  // (portalFalso las da todas de 8 × 10) y el vídeo de un reel; `pub` cambia la publicación de fxPortal y `mas` añade otras
   const jgImg = (n, an, al) => ({ ruta: `c1/jg${n}.jpg`, mini: `c1/jg${n}-m.jpg`, an, al });
-  async function jgPortal({ w, h, pub = {} }, fn) {
+  async function jgPortal({ w, h, pub = {}, mas = [] }, fn) {
     const html = await (await fetch('../portal/index.html', { cache: 'no-store' })).text();
     const cuerpo = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
     const f = document.createElement('iframe'); f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;border:0;z-index:9999;background:#fff`;
     const x = Date.now(), previas = Object.keys(localStorage).filter(k => k.startsWith('portal-'));
     f.srcdoc = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="stylesheet" href="../portal/portal.css?fx=${x}"><link rel="stylesheet" href="../portal/feed-mov.css?fx=${x}"><body>${cuerpo}</body></html>`;
     await new Promise(r => { f.onload = r; document.body.append(f); });
-    const V = f.contentWindow, d = V.document, T = fxPortal(); T.publicaciones = [{ ...T.publicaciones[0], ...pub }];
+    const V = f.contentWindow, d = V.document, T = fxPortal(); T.publicaciones = [{ ...T.publicaciones[0], ...pub }]; T.publicaciones.push(...mas.map(x => ({ ...T.publicaciones[0], video: undefined, ...x })));
     const tam = new Map(T.publicaciones[0].imagenes.map(im => [im.ruta, [im.an, im.al]]));
     const foto = r => { const [an, al] = tam.get(r) || [8, 10]; return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${an}" height="${al}"><rect width="${an}" height="${al}" fill="#6B8F71"/></svg>`); };
     V.PORTAL_CONFIG = { url: 'https://portal.invalid', publica: 'publica-de-prueba' };
@@ -43560,7 +43560,7 @@
   }
   // abre la publicación; da el tamaño de la caja de su foto antes de que llegue la imagen
   async function jgAbrir(V, d) {
-    d.querySelector('.feed button').click();
+    (d.querySelector('.feed .cel[data-pid="p1"]') || d.querySelector('.feed button')).click();
     const c0 = await hasta(() => d.querySelector('.hoja .car-l>div'), 4000, 'la ficha'), r0 = c0.getBoundingClientRect();
     await hasta(() => [...d.querySelectorAll('.hoja .car-l img')].every(i => i.complete && i.naturalWidth > 0), 4000, 'las imágenes'); await espera(150);
     return [r0.width, r0.height];
@@ -43613,15 +43613,29 @@
   });
 
   prueba('JG4', 'Un reel por aprobar con su vídeo en el móvil de pie (D-654): la portada llena el ancho; con el vídeo abierto, su caja se ciñe a lo que se ve encima de la barra de aprobar y sus controles quedan a la vista; al volver, la portada llena otra vez', async () => {
-    for (const [w, h] of [[375, 550], [440, 830]]) await jgPortal({ w, h, pub: { tipo: 'reel', nombre: 'Reel 3.1', imagenes: [jgImg(1, 1080, 1920)], video: { ruta: 'c1/p1/jg.mp4', duracion: 18 } } }, async (V, d) => {
+    const otra = { pid: 'p2', orden: 2, tipo: 'foto', nombre: 'Foto 2.2', imagenes: [jgImg(9, 1080, 1350)], fecha: new Date(Date.now() + 9 * 864e5).toISOString() };   // con otra por aprobar, la barra crece al aprobar
+    for (const [w, h] of [[375, 550], [440, 830]]) await jgPortal({ w, h, pub: { tipo: 'reel', nombre: 'Reel 3.1', imagenes: [jgImg(1, 1080, 1920)], video: { ruta: 'c1/p1/jg.mp4', duracion: 18 } }, mas: [otra] }, async (V, d) => {
       await jgAbrir(V, d); const W = d.querySelector('.hoja').clientWidth, alto0 = d.querySelector('.hoja .car-l>div').getBoundingClientRect().height;
       ok(Math.abs(alto0 - W / 0.5625) < 1.1, `${w} × ${h}: la portada mide ${Math.round(alto0)} de alto, no ${Math.round(W / 0.5625)}`);
       d.querySelector('.hoja .vd-play').click(); const v = await hasta(() => d.querySelector('.hoja .vd-ver video'), 3000, 'el vídeo'); await espera(150);
       const caja = d.querySelector('.hoja .vd-ver').getBoundingClientRect(), acc = d.querySelector('.hoja .acc').getBoundingClientRect(), hoja = d.querySelector('.hoja').getBoundingClientRect(), vr = v.getBoundingClientRect();
       ok(caja.top >= hoja.top - 0.5 && caja.bottom <= acc.top + 0.5, `${w} × ${h}: el vídeo va de ${Math.round(caja.top)} a ${Math.round(caja.bottom)} y la barra empieza en ${Math.round(acc.top)}`);
       ok(caja.height > 200 && Math.abs(vr.bottom - caja.bottom) < 0.6 && Math.abs(vr.width - W) < 0.6, `${w} × ${h}: el vídeo no ocupa su caja`);
+      // aprobar con el vídeo abierto: la barra crece («Aprobada · Deshacer · Siguiente por aprobar») y el vídeo se vuelve a ceñir (revisión)
+      [...d.querySelectorAll('.hoja .acc .btn')].find(x => /Aprobar/.test(x.textContent)).click(); await hasta(() => d.querySelector('.hoja .acc .hecho'), 3000, '«Aprobada»'); await espera(150);
+      const c2 = d.querySelector('.hoja .vd-ver').getBoundingClientRect(), a2 = d.querySelector('.hoja .acc').getBoundingClientRect();
+      ok(d.querySelector('.hoja .vd-ver video') === v && c2.bottom <= a2.top + 0.5 && c2.height > 120, `${w} × ${h}: aprobada con el vídeo abierto, el vídeo acaba en ${Math.round(c2.bottom)} y la barra empieza en ${Math.round(a2.top)}`);
       d.querySelector('.hoja .vd-cerrar').click(); await hasta(() => d.querySelector('.hoja .vd-play'), 3000, 'la portada');
       ok(Math.abs(d.querySelector('.hoja .car-l>div').getBoundingClientRect().height - alto0) < 0.6, `${w} × ${h}: al volver, la portada no llena otra vez`);
+    });
+    // una publicada (sin nada que decidir, la barra no se pega): el vídeo, hasta el pie de la pantalla; Esc vuelve a la portada, que llena otra vez
+    await jgPortal({ w: 390, h: 664, pub: { tipo: 'reel', estado: 'publicada', nombre: 'Reel 3.2', imagenes: [jgImg(1, 1080, 1920)], video: { ruta: 'c1/p1/jg.mp4', duracion: 18 } } }, async (V, d) => {
+      await jgAbrir(V, d); const alto0 = d.querySelector('.hoja .car-l>div').getBoundingClientRect().height;
+      ok(d.querySelector('.hoja .acc.quieta'), 'una publicada pega su barra');
+      d.querySelector('.hoja .vd-play').click(); const v = await hasta(() => d.querySelector('.hoja .vd-ver video'), 3000, 'el vídeo'); await espera(150);
+      const c = d.querySelector('.hoja .vd-ver').getBoundingClientRect(); ok(c.bottom <= V.innerHeight + 0.5 && c.height > 300, `publicada: el vídeo va de ${Math.round(c.top)} a ${Math.round(c.bottom)} de ${V.innerHeight}`);
+      v.dispatchEvent(new V.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await hasta(() => d.querySelector('.hoja .vd-play'), 3000, 'Esc');
+      ok(Math.abs(d.querySelector('.hoja .car-l>div').getBoundingClientRect().height - alto0) < 0.6 && !d.querySelector('.hoja .car.vd-cenido'), 'tras Esc, la portada no llena otra vez');
     });
   });
 
@@ -43652,13 +43666,13 @@
     });
   });
 
-  prueba('JG7', 'El play de la web (D-657, opción C de Kevin, el mismo que la Mesa): círculo de 44 × 44 con su dibujo de 32 × 32, sin margen y centrado (±0,5 px), de pie y en el ordenador; el triángulo de «El play» (relleno y trazo de 2, esquinas redondeadas), con su trazo creciendo con el dibujo (sin vector-effect)', async () => {
+  prueba('JG7', 'El play de la web (D-657, opción C de Kevin, el mismo que la Mesa): círculo de 44 × 44 con su dibujo de 32 × 32, sin margen y centrado (±0,5 px), de pie y en el ordenador; el triángulo de «El play» (relleno y trazo de 2, esquinas redondeadas), en el sprite, donde no le llega el vector-effect de los iconos (lo pintado, medido aparte por CDP)', async () => {
     for (const [w, h] of [[390, 844], [1200, 900]]) await jgPortal({ w, h, pub: { tipo: 'reel', nombre: 'Reel 3.1', imagenes: [jgImg(1, 1080, 1920)], video: { ruta: 'c1/p1/jg.mp4', duracion: 18 } } }, async (V, d) => {
       await jgAbrir(V, d); const b = await hasta(() => d.querySelector('.hoja .vd-play'), 2000, 'el ▶'), s = b.querySelector('svg'), u = s.querySelector('use'), rb = b.getBoundingClientRect(), rs = s.getBoundingClientRect();
       igual([rb.width, rb.height, rs.width, rs.height, V.getComputedStyle(s).marginLeft], [44, 44, 32, 32, '0px'], `a ${w}: las medidas del ▶`);
       ok(Math.abs((rs.left + rs.width / 2) - (rb.left + rb.width / 2)) <= 0.5 && Math.abs((rs.top + rs.height / 2) - (rb.top + rb.height / 2)) <= 0.5, `a ${w}: el dibujo no va centrado en el círculo`);
-      igual(V.getComputedStyle(u).vectorEffect, 'none', `a ${w}: el trazo del ▶ no crece con el dibujo`);
       const p = d.querySelector('#i-play path');
+      ok(!p.matches('svg.i *') && !p.hasAttribute('vector-effect') && u.getAttribute('href') === '#i-play', `a ${w}: al dibujo del ▶ le llegaría el vector-effect de los iconos: su trazo no crecería con él`);
       igual([p.getAttribute('d'), p.getAttribute('fill'), p.getAttribute('stroke'), p.getAttribute('stroke-width'), p.getAttribute('stroke-linejoin')], ['M8.5 5.8 19.3 12 8.5 18.2Z', 'currentColor', 'currentColor', '2', 'round'], 'el dibujo del ▶');
       igual(b.getAttribute('aria-label'), 'Ver el vídeo (0:18)', 'el nombre del ▶');
     });

@@ -21667,7 +21667,7 @@
   const fxPortal = (o = {}) => {
     const mes = fxDia(0).slice(0, 7), img = n => ({ ruta: `c1/${n}.jpg`, mini: `c1/${n}-m.jpg`, an: 1080, al: 1350 });
     return {
-      miembros: [{ cliente_id: 'c1', nombre: 'Ana', observa: !!o.observa }],
+      miembros: [{ cliente_id: 'c1', nombre: 'Ana', observa: !!o.observa, user_id: 'u-fx' }],   // su `user_id`: el ensayo mira la fila propia (D-658)
       clientes: [{ id: 'c1', nombre: 'Cliente de la prueba', handle: 'cliente.prueba', foto: null, cuota_cent: 10000, proxima_emision: null }],
       publicaciones: [{ cliente_id: 'c1', pid: 'p1', mes, orden: 1, tipo: 'carrusel', nombre: 'Carrusel 1.1', fecha: new Date(Date.now() + 5 * 864e5).toISOString(), sin_hora: false, caption: 'Un caption de prueba con texto suficiente para ocupar un par de líneas en la ficha.', imagenes: [img(1), img(2), img(3)], estado: 'por_aprobar', version: 'v1', visible: true, enviada: new Date().toISOString() }],
       pagos: o.pagos || []
@@ -43930,6 +43930,91 @@
     });
   });
   // ---- /mesa-90 · lote 2 ----
+
+  // ---- mesa-90 · lote 3 ----
+  // El ensayo de la web del cliente (D-658 a D-660). Un doble del servidor propio (`portalFalso` no apunta lo que se le escribe, no
+  // filtra lo que se le lee y no falla: con él, «nada sale» pasaría sin probar nada): apunta cada `insertar` (tabla y filas) y
+  // devuelve la fila como el servidor; filtra `leer` por `cliente_id=eq.` e `id=in.`; cada cuenta lee solo sus filas de `miembros`
+  // (el dueño, todas, como `miembros_ver`); deja hacer fallar la lectura de `miembros` con `observa` (400) y cambiar de usuario.
+  const jhDia = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const jhFx = () => {
+    const mes = jhDia(0).slice(0, 7), img = (c, n) => ({ ruta: `${c}/jh${n}.jpg`, mini: `${c}/jh${n}-m.jpg`, an: 1080, al: 1350 }), antes = new Date(Date.now() - 864e5).toISOString();
+    const pub = (c, pid, o) => ({ cliente_id: c, pid, mes, orden: 1, tipo: 'carrusel', nombre: 'Carrusel 1.1', fecha: new Date(Date.now() + 5 * 864e5).toISOString(), sin_hora: false, caption: 'Un caption de la prueba.', imagenes: [img(c, 1), img(c, 2), img(c, 3)], estado: 'por_aprobar', version: 'v1', visible: true, enviada: antes, ...o });
+    return {
+      miembros: [],
+      clientes: [{ id: 'jh1', nombre: 'Aire JH', handle: 'aire.jh', foto: null, cuota_cent: 10000, proxima_emision: null }, { id: 'jh2', nombre: 'Brisa JH', handle: 'brisa.jh', foto: null, cuota_cent: 10000, proxima_emision: null },
+        { id: 'jh3', nombre: 'Cala JH', handle: 'cala.jh', foto: null, cuota_cent: 10000, proxima_emision: null, servicio: 'sesiones' }],
+      publicaciones: [pub('jh1', 'p1'), pub('jh1', 'p2', { orden: 2, tipo: 'foto', nombre: 'Foto 2.1', imagenes: [img('jh1', 4)], estado: 'publicada', fecha: new Date(Date.now() - 3 * 864e5).toISOString() }), pub('jh2', 'q1')],
+      aprobaciones: [], comentarios: [{ id: 'k1', cliente_id: 'jh1', pid: 'p1', version: 'v1', diapositiva: null, texto: 'Uno de antes', autor_nombre: 'Kevin · Uribe Visuals', de_kevin: true, hora: antes, resuelto: null }],
+      sesiones: [{ cliente_id: 'jh3', id: 'jhs1', mes, nombre: 'Sesión JH', inicio: new Date(Date.now() + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Uno' }], fotos: [] }],
+      comentarios_sesion: [{ id: 'ks1', cliente_id: 'jh3', sesion: 'jhs1', texto: 'Una de antes', autor_nombre: 'Kevin · Uribe Visuals', de_kevin: true, hora: antes, resuelto: null }],
+      meses: [], pagos: [], entregas: [], tareas_notas: []
+    };
+  };
+  // las filas de `miembros`: [usuario, cliente, observa] (los tres clientes si no se dice cuál)
+  const jhMiembros = (...l) => l.flatMap(([u, c, obs, nombre]) => (c ? [c] : ['jh1', 'jh2', 'jh3']).map(x => ({ cliente_id: x, nombre: nombre || (u === 'u-ana' ? 'Ana' : 'Bruno'), observa: !!obs, user_id: u })));
+  function jhServidor(T, { yo = 'u-bruno', dueno = false, sinObserva = false, sinId = false } = {}) {
+    const srv = { T, yo, dueno, escrito: [], lecturas: [], alCambiar: null, siguiente: null };
+    const filtra = ruta => {
+      const [t, q = ''] = ruta.split('?'); let l = (T[t] || []).map(r => ({ ...r }));
+      if (t === 'miembros') { if (sinObserva && /observa/.test(q)) throw Object.assign(new Error('column miembros.observa does not exist'), { status: 400 }); if (!srv.dueno) l = l.filter(r => r.user_id === srv.yo);
+        const cols = (/select=([^&]*)/.exec(q) || [])[1]; if (cols) l = l.map(r => Object.fromEntries(cols.split(',').map(k => [k, r[k]]))); }
+      const m = /cliente_id=eq\.([^&]+)/.exec(q); if (m) l = l.filter(r => r.cliente_id === decodeURIComponent(m[1]));
+      const i = /(?:^|&)id=in\.\(([^)]*)\)/.exec(q); if (i) { const s = decodeURIComponent(i[1]).split(','); l = l.filter(r => s.includes(r.id)); }
+      return l;
+    };
+    srv.api = {
+      usuario: () => (srv.yo ? (sinId ? { email: 'cuenta@prueba.test' } : { id: srv.yo, email: 'cuenta@prueba.test' }) : null),
+      leer: async ruta => { srv.lecturas.push(ruta); return filtra(ruta); },
+      firmar: async (b, rs) => Object.fromEntries(rs.map(r => [r, 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="10"/>'])),
+      insertar: async (ruta, filas) => {
+        const t = ruta.split('?')[0]; srv.escrito.push({ tabla: t, filas: filas.map(f => ({ ...f })) });
+        return filas.map(f => {
+          const mia = (T.miembros || []).find(r => r.user_id === srv.yo && r.cliente_id === f.cliente_id);
+          const x = { id: 'srv-' + srv.escrito.length, ...f, autor_nombre: srv.dueno ? 'Kevin · Uribe Visuals' : (mia || {}).nombre, hora: new Date().toISOString(), ...(t === 'aprobaciones' ? {} : { de_kevin: srv.dueno, resuelto: null }) };
+          if (t === 'aprobaciones') { const p = T.publicaciones.find(q => q.cliente_id === f.cliente_id && q.pid === f.pid && q.version === f.version && ['por_aprobar', 'aprobada', 'cambios'].includes(q.estado)); if (p) p.estado = f.decision === 'retirada' ? 'por_aprobar' : f.decision; }
+          (T[t] = T[t] || []).push(x); return x;
+        });
+      },
+      alCambiar: f => { srv.alCambiar = f; }, pedirCodigo: async () => {}, verificarCodigo: async () => { srv.yo = srv.siguiente; }, salir: async () => { srv.yo = null; }
+    };
+    return srv;
+  }
+  async function jhPortal({ w = 1200, h = 900, srv }, fn) {
+    const html = await (await fetch('../portal/index.html', { cache: 'no-store' })).text();
+    const cuerpo = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
+    const f = document.createElement('iframe'); f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;border:0;z-index:9999;background:#fff`;
+    const x = Date.now(), previas = Object.keys(localStorage).filter(k => k.startsWith('portal-'));
+    f.srcdoc = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="stylesheet" href="../portal/portal.css?fx=${x}"><link rel="stylesheet" href="../portal/feed-mov.css?fx=${x}"><body>${cuerpo}</body></html>`;
+    await new Promise(r => { f.onload = r; document.body.append(f); });
+    const V = f.contentWindow, d = V.document;
+    V.PORTAL_CONFIG = { url: 'https://portal.invalid', publica: 'publica-de-prueba' };
+    V.Supa = { crear: () => srv.api };
+    try {
+      for (const src of ['../portal/feed-mov.js', '../portal/portal.js']) await new Promise((res, rej) => { const sc = d.createElement('script'); sc.src = `${src}?fx=${x}`; sc.async = false; sc.onload = res; sc.onerror = () => rej(new Error('no carga ' + src)); d.body.append(sc); });
+      await hasta(() => d.querySelector('.pv .cols'), 8000, 'el portal pintado'); await espera(200);
+      return await fn(V, d);
+    } finally { f.remove(); Object.keys(localStorage).filter(k => k.startsWith('portal-') && !previas.includes(k)).forEach(k => localStorage.removeItem(k)); }
+  }
+  const jhEns = V => Object.fromEntries([...((V.PORTAL._st.ensayo instanceof V.Map) ? V.PORTAL._st.ensayo : new Map())]);
+
+  prueba('JH1', 'Quién ensaya en la web del cliente (D-658): por su propia fila de `miembros` (la que mira ensaya, con su nombre; la que decide, no; una cuenta que mira unos clientes y decide otros, solo en los que mira); el dueño, sin fila propia, ensaya todo aunque haya filas de otros que miran; sin `observa` en el servidor, sin `id` en la sesión o con una fila sin `user_id`, nadie ensaya', async () => {
+    const caso = async (que, miembros, op, esperado) => {
+      const T = jhFx(); T.miembros = miembros; const srv = jhServidor(T, op);
+      await jhPortal({ srv }, async V => igual(jhEns(V), esperado, que));
+    };
+    await caso('la que mira', jhMiembros(['u-bruno', null, true]), {}, { jh1: 'Bruno', jh2: 'Bruno', jh3: 'Bruno' });
+    await caso('la que decide', jhMiembros(['u-ana', null, false]), { yo: 'u-ana' }, {});
+    await caso('la mixta', jhMiembros(['u-bruno', 'jh1', false], ['u-bruno', 'jh2', true], ['u-bruno', 'jh3', true]), {}, { jh2: 'Bruno', jh3: 'Bruno' });
+    await caso('el dueño, con filas de otros que deciden y miran', jhMiembros(['u-ana', null, false], ['u-bruno', 'jh2', true]), { yo: 'u-kevin', dueno: true }, { jh1: 'Kevin · Uribe Visuals', jh2: 'Kevin · Uribe Visuals', jh3: 'Kevin · Uribe Visuals' });
+    await caso('una que decide en un cliente que otro mira', jhMiembros(['u-ana', null, false]), { yo: 'u-ana' }, {});
+    await caso('un servidor sin `observa`', jhMiembros(['u-bruno', null, true]), { sinObserva: true }, {});
+    await caso('una sesión sin `id`', jhMiembros(['u-bruno', null, true]), { sinId: true }, {});
+    const sinUid = jhMiembros(['u-bruno', null, true]).map(r => { const x = { ...r }; delete x.user_id; return x; });
+    const T = jhFx(); T.miembros = sinUid; const srv = jhServidor(T); srv.api.leer = async ruta => (ruta.startsWith('miembros') ? sinUid.map(r => ({ ...r })) : (T[ruta.split('?')[0]] || []).filter(r => !/cliente_id=eq\./.test(ruta) || r.cliente_id === decodeURIComponent(/cliente_id=eq\.([^&]+)/.exec(ruta)[1])).map(r => ({ ...r })));
+    await jhPortal({ srv }, async V => igual(jhEns(V), {}, 'unas filas sin `user_id`'));
+  });
+  // ---- /mesa-90 · lote 3 ----
 
 
 

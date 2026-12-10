@@ -77,15 +77,16 @@
   const POR = 'Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.';   // D-266
   const SOLO = 'Solo puedes mirar.';   // donde no hay botones apagados con su línea (D-450)
   const casilla = () => h('span', { class: 'tog-c', 'aria-hidden': 'true' }, ico('check'));   // «Sobre la diapositiva N»: vacía apagado, con su visto encendido (D-450)
-  const st = { observa: new Set(), todoMira: false, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
+  const st = { ensayo: new Map(), todoMira: false, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
 
   async function cargarClientes() {
-    // `observa` (D-266): una cuenta que solo mira; un servidor que aún no la tiene contesta 400 y se lee como siempre
-    let mios;
-    try { mios = await S.leer('miembros?select=cliente_id,nombre,observa'); }
-    catch (e) { if (e.status !== 400) throw e; mios = await S.leer('miembros?select=cliente_id,nombre'); }
-    st.observa = new Set((mios || []).filter(m => m.observa === true).map(m => m.cliente_id));
-    st.todoMira = !!(mios || []).length && (mios || []).every(m => m.observa === true);
+    // `observa` (D-266): una cuenta que solo mira, que aquí ensaya (D-658); un servidor que aún no la tiene contesta 400 y se lee
+    // como siempre, sin ensayo
+    let mios, conObserva = true;
+    try { mios = await S.leer('miembros?select=cliente_id,nombre,observa,user_id'); }
+    catch (e) { if (e.status !== 400) throw e; conObserva = false; mios = await S.leer('miembros?select=cliente_id,nombre'); }
+    st.ensayo = ensayaEn(mios || [], conObserva);
+    st.todoMira = !!(mios || []).length && (mios || []).every(m => st.ensayo.has(m.cliente_id));
     const ids = [...new Set((mios || []).map(m => m.cliente_id))];
     if (!ids.length) return [];
     // `metricas` (D-294), el acuerdo y el servicio (D-297) y el acuerdo de cuándo a cuándo con su paquete (D-308): un servidor que
@@ -97,6 +98,22 @@
       try { l = await S.leer(`clientes?select=${cols}&id=in.(${en})`); break; } catch (e) { if (e.status !== 400 || cols === C0) throw e; }
     }
     return (l || []).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+  // Quién ensaya, cliente a cliente (D-658): lo decide la fila propia de `miembros` (la sesión, por su `user_id`), nunca las de
+  // otros (el dueño las lee todas). Propia con `observa`: ensaya, con su nombre de autor. Propia sin `observa`: decide y escribe de
+  // verdad. Sin fila propia (el dueño, que no es miembro): ensaya (D-658: también al comentar, decisión de Kevin del 10/12/2026).
+  // Ante la duda no hay ensayo: sin `observa`, sin `id` de la sesión o con una fila sin `user_id`.
+  function ensayaEn(filas, conObserva) {
+    const yo = S && S.usuario() && S.usuario().id, m = new Map(), por = new Map();
+    if (!conObserva || typeof yo !== 'string' || !yo) return m;
+    for (const f of filas) { if (!por.has(f.cliente_id)) por.set(f.cliente_id, []); por.get(f.cliente_id).push(f); }
+    for (const [c, l] of por) {
+      if (l.some(f => typeof f.user_id !== 'string')) continue;
+      const mia = l.find(f => f.user_id === yo);
+      if (!mia) m.set(c, 'Kevin · Uribe Visuals');   // lo que pondría el servidor a un comentario del dueño
+      else if (mia.observa === true) m.set(c, String(mia.nombre || ''));
+    }
+    return m;
   }
   // una lectura con columnas nuevas (D-297): un servidor que aún no las tiene contesta 400 y se lee sin ellas
   const leerCon = (t, cols, extra, resto) => S.leer(`${t}?select=${cols},${extra}${resto}`).catch(e => { if (e.status !== 400) throw e; return S.leer(`${t}?select=${cols}${resto}`); });
@@ -347,7 +364,7 @@
     const d = await cargarDatos(id).catch(e => { if (n === st.carga) pintarError(msgError(e)); return null; });
     if (d && n === st.carga) { st.d = d; const m = st.mesDe.get(id); st.mes = m && mesesDisponibles().includes(m) ? (st.abrirArriba = false, m) : mesAbrir(); pintar(); }
   }
-  const soloMira = () => st.observa.has(st.cli);   // D-266
+  const soloMira = () => st.ensayo.has(st.cli);   // D-266; desde D-658, una cuenta en ensayo
   function seguro(f) { try { return f(); } catch (e) { if (window.console) console.error(e); return null; } }
   // ---------- el feed ----------
   // Un nodo que se conserva por cliente (st.feed): `pintar()` no lo rehace; solo cambia las casillas cuya firma cambió (foto, estado,

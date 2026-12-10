@@ -25476,7 +25476,7 @@
         const ico = fh.querySelector('.ft.ico'); ok(!ico || cs(ico).backgroundColor === 'rgba(0, 0, 0, 0)', 'Hoy: la baldosa del icono con fondo sobre el tinte');
         // al día a propósito (D-651, sustituye en parte D-300): al tocar, una fila marcada conserva su tinte, más oscuro (una décima de su color),
         // y no lleva contorno (el de 1 px se cortaba en las esquinas de la lista); abierta con sus botones (dz-on), su tinte de siempre (JF3 lo mide)
-        const act = reglasDe(/\.fila(\.mk-(hoy|pasado)|:is\(\.mk-hoy,\s*\.mk-pasado\)):active/), fondo = r => r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'), conFondo = act.filter(fondo);
+        const act = reglasDe(/\.fila(\.mk-(hoy|pasado)|:is\(\.mk-hoy,\s*\.mk-pasado\))(:not\(\.inf\))?:active/), fondo = r => r.style.getPropertyValue('background') || r.style.getPropertyValue('background-color'), conFondo = act.filter(fondo);
         ok(conFondo.length === 4 && conFondo.every(r => /--(chg|red)-soft/.test(fondo(r))) && act.every(r => !/1px/.test(r.style.getPropertyValue('box-shadow'))), 'al tocar, la fila pierde su tinte o lleva contorno: ' + act.map(r => r.cssText).join(' | '));
         ok(reglasDe(/\.fila:is\(\.mk-hoy,\s*\.mk-man\) \.hr/).some(r => /--chg/.test(r.style.color)), 'la hora de mañana no va en --chg, como en el Mac');
         const P = M.personal._p, h0 = M._in.hoy(); igual(P && P.marcaT ? [d(0), d(1), d(-2)].map(f => P.marcaT({ tipo: 'tarea', fecha: f }, h0)) : null, ['hoy', 'man', 'pasado'], 'el iPhone no tiene la marca del núcleo para una fecha cambiada a medio guardar');
@@ -43539,11 +43539,11 @@
   // ---- mesa-90 · lote 1 ----
   // :active no se enciende desde la página: las reglas `:active` de #movil se copian con `.jf-act` en su lugar (las mismas reglas, con su
   // peso) y la fila «tocada» lleva esa clase. Devuelve con qué quitarlas
-  function jfToque() {
-    const doc = W.document, st = doc.createElement('style'); st.id = 'jf-act';
-    st.textContent = [...doc.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } })
-      .filter(r => r.selectorText && /#movil/.test(r.selectorText) && /:active/.test(r.selectorText)).map(r => r.cssText.replace(/:active/g, '.jf-act')).join('\n');
-    doc.head.appendChild(st); return () => st.remove();
+  function jfToque() {   // cada copia, justo detrás de su original: con el mismo peso, gana lo mismo que la de verdad (al final, ganaba los empates)
+    const puestas = [];
+    for (const sh of W.document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; }
+      for (let i = rs.length - 1; i >= 0; i--) { const r = rs[i]; if (r.selectorText && /#movil/.test(r.selectorText) && /:active/.test(r.selectorText)) { sh.insertRule(r.cssText.replace(/:active/g, '.jf-act'), i + 1); puestas.push([sh, sh.cssRules[i + 1]]); } } }
+    return () => { for (const [sh, r] of puestas) { const i = [...sh.cssRules].indexOf(r); if (i >= 0) sh.deleteRule(i); } };
   }
   const jfClis = ['jf-ana', 'jf-bea', 'jf-coro', 'jf-dalia', 'jf-elsa', 'jf-flor', 'jf-gala', 'jf-hebe'];
   const jfQuitar = async () => { for (const c of jfClis) if ((await M.clients()).some(x => x.id === c)) { for (const b of await M.boards()) if (b.client === c) await M.purge(b.key); await M._test.borrarBandeja(c).catch(() => {}); await M.removeClient(c).catch(() => {}); } };
@@ -43552,13 +43552,19 @@
     await tableroMovil(); const h = M._in.hoy();
     try {
       for (const [i, c] of jfClis.entries()) { await M.addClient({ id: c, name: 'Cliente ' + c.slice(3) + ' de prueba' }); if (i < 2) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c }); }
+      const tira = () => W.document.querySelector('#movil .filtro'), v = n => tira().style.getPropertyValue(n).trim() || '0px';
+      const chip = c => tira() && tira().querySelector(`.chip[data-c="${c}"]`), chips = () => tira() ? [...tira().querySelectorAll('.chip')].map(b => b.dataset.c || 'Todos').join(',') : 'sin tira';
+      await enMovilPagina(async () => {   // pocos clientes: caben y no se desvanece (si lo que trae la batería ya no cabe, se desvanece: nunca uno sin el otro)
+        await M.movil.releer(); await irMovil('#tareas', '#movil .filtro');
+        ok(chip(jfClis[0]) && chip(jfClis[1]), 'sin los dos primeros: ' + chips());
+        ok((tira().scrollWidth > tira().clientWidth) === tira().classList.contains('fi'), 'cabe y se desvanece, o no cabe y no: ' + json({ sw: tira().scrollWidth, cw: tira().clientWidth, c: tira().className, chips: chips() }));
+        if (tira().querySelectorAll('.chip').length <= 3) ok(!tira().classList.contains('fi'), 'con tres, desvanecida: ' + chips());
+      });
+      for (const c of jfClis.slice(2)) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c });   // fuera: la página del iPhone no escribe
+      for (const c of [jfClis[3], jfClis[4]]) await M.personal.tarea({ txt: 'JF1 más adelante de ' + c, fecha: new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + 3)).toISOString().slice(0, 10), cliente: c });   // «Más adelante» y su 1S · 1M · 3M en los que se eligen: un redibujo de verdad
       await enMovilPagina(async () => {
         await M.movil.releer(); await irMovil('#tareas', '#movil .filtro');
-        const tira = () => W.document.querySelector('#movil .filtro'), v = n => tira().style.getPropertyValue(n).trim() || '0px';
-        // dos clientes y «Todos»: caben, sin desvanecer
-        ok(tira().scrollWidth <= tira().clientWidth && !tira().classList.contains('fi'), 'con tres caben y se desvanecen: ' + json({ sw: tira().scrollWidth, cw: tira().clientWidth, c: tira().className }));
-        for (const c of jfClis.slice(2)) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c });
-        await M.movil.releer(); M.movil.pintar(); await hasta(() => tira() && tira().querySelectorAll('.chip').length === 9, 4000, 'los nueve');
+        try { await hasta(() => jfClis.every(chip), 4000, 'los ocho'); } catch (e) { throw new Error(e.message + ' · ' + chips()); }
         const t = tira();
         igual([t.scrollHeight, t.clientHeight].map(Math.round), [Math.round(t.clientHeight), Math.round(t.clientHeight)], 'la tira desborda en vertical');
         for (const e of W.document.querySelectorAll('#movil *')) { const cs = W.getComputedStyle(e); if (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth) ok(e.scrollHeight <= e.clientHeight, 'una tira horizontal desborda en vertical: ' + e.className + ' ' + e.scrollHeight + '/' + e.clientHeight); }
@@ -43569,23 +43575,39 @@
         // al principio: solo a la derecha
         igual([t.classList.contains('fi'), v('--fi'), v('--fd')], [true, '0px', '24px'], 'al principio, el desvanecido');
         // tocar el quinto: va al centro
-        t.querySelectorAll('.chip')[5].click();
+        chip(jfClis[4]).click();
         await hasta(() => tira() && tira() !== t && tira().querySelector('.chip.on') && tira().querySelector('.chip.on').dataset.c === jfClis[4], 3000, 'el filtro del quinto');
         const centrado = () => { const f = tira(), on = f.querySelector('.chip.on').getBoundingClientRect(), b = f.getBoundingClientRect(); return Math.abs(on.left + on.width / 2 - (b.left + b.width / 2)); };
         await hasta(() => centrado() <= 2, 3000, 'el elegido al centro (va a ' + Math.round(centrado()) + ' px)');
-        igual([v('--fi'), v('--fd')].map(x => x === '24px'), [true, true], 'en medio, a los dos lados');
+        await hasta(() => v('--fi') === '24px' && v('--fd') === '24px', 1500, 'en medio, a los dos lados');
+        // redibujar deja la tira donde está (pasado su viaje); tocar otra vez el elegido lo vuelve a centrar; el foco sigue en el elegido
+        const otro = () => [...W.document.querySelectorAll('#movil [data-a="talc"]')].find(b => b.getAttribute('aria-pressed') !== 'true');   // cambia el HTML: dibujar no se salta el redibujo
+        await espera(800); tira().scrollLeft = 0; ok(otro(), 'sin «1S · 1M · 3M» en Tareas');
+        { const t4 = tira(); otro().click(); await hasta(() => tira() !== t4, 3000, 'el redibujo'); igual(Math.round(tira().scrollLeft), 0, 'al redibujar, la tira se movió sola'); }
+        chip(jfClis[4]).click(); await hasta(() => centrado() <= 2, 3000, 'tocar otra vez el elegido no lo centra (va a ' + Math.round(centrado()) + ' px)');
+        chip(jfClis[5]).focus(); chip(jfClis[5]).click(); await hasta(() => chip(jfClis[5]) && chip(jfClis[5]).classList.contains('on'), 3000, 'el sexto');
+        ok(W.document.activeElement === chip(jfClis[5]), 'el foco no vuelve al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
+        chip(jfClis[5]).blur(); await espera(800);
+        // un redibujo a mitad del viaje al centro lo sigue hasta allí
+        chip(jfClis[3]).click(); await hasta(() => chip(jfClis[3]) && chip(jfClis[3]).classList.contains('on'), 3000, 'el cuarto');
+        { const t3 = tira(); t3.scrollLeft = 0; otro().click(); await hasta(() => tira() !== t3, 3000, 'el redibujo');
+          await hasta(() => centrado() <= 2, 3000, 'un redibujo a mitad del viaje lo deja a medias (va a ' + Math.round(centrado()) + ' px)'); } await espera(800);
+        // al girar el iPhone (la tira cabe o deja de caber), los bordes al día
+        { const t2 = tira(); t2.style.width = '6000px'; W.dispatchEvent(new W.Event('resize'));
+          try { ok(!t2.classList.contains('fi'), 'al girar, la tira cabe y sigue desvanecida'); } finally { t2.style.width = ''; W.dispatchEvent(new W.Event('resize')); }
+          ok(t2.classList.contains('fi'), 'al volver, no se desvanece'); }
         ok(![...W.document.querySelectorAll('#movil .tarea .tt, #movil .fila .t1')].some(e => /JF1 de jf-(ana|bea)/.test(e.textContent)), 'el filtro no filtra');
         // el último: hasta el tope, sin pasarse
-        tira().querySelectorAll('.chip')[8].click();
-        await hasta(() => tira().querySelector('.chip.on').dataset.c === jfClis[7] && Math.abs(tira().scrollLeft - (tira().scrollWidth - tira().clientWidth)) <= 1, 3000, 'el último, al final');
-        igual([v('--fi'), v('--fd')], ['24px', '0px'], 'al final, solo a la izquierda');
+        const ult = [...tira().querySelectorAll('.chip')].pop(), uc = ult.dataset.c; ult.click();
+        await hasta(() => tira().querySelector('.chip.on').dataset.c === uc && Math.abs(tira().scrollLeft - (tira().scrollWidth - tira().clientWidth)) <= 1, 3000, 'el último, al final');
+        try { await hasta(() => v('--fi') === '24px' && v('--fd') === '0px', 1500, 'al final, solo a la izquierda'); } catch (e) { throw new Error(e.message + ' · ' + json({ fi: v('--fi'), fd: v('--fd'), x: tira().scrollLeft, m: tira().scrollWidth - tira().clientWidth })); }   // el desvanecido sigue al último fotograma
         // «Todos»: al principio
         tira().querySelector('.chip.solo').click();
         await hasta(() => !tira().querySelector('.chip.on').dataset.c && tira().scrollLeft === 0, 3000, '«Todos», al principio');
         // la barra de crear: con algo escrito y el foco, cambiar de cliente no los pierde
         const i0 = W.document.querySelector('#movil .mv-nb [data-nueva]'); ok(i0, 'sin la barra de crear');
         i0.focus(); i0.value = 'JF1 a medias'; i0.dispatchEvent(new W.Event('input', { bubbles: true }));
-        tira().querySelectorAll('.chip')[3].click(); await hasta(() => tira().querySelector('.chip.on').dataset.c === jfClis[2], 3000, 'el tercero');
+        chip(jfClis[2]).click(); await hasta(() => tira().querySelector('.chip.on').dataset.c === jfClis[2], 3000, 'el tercero');
         const i1 = W.document.querySelector('#movil .mv-nb [data-nueva]');
         ok(i1 === i0 && W.document.activeElement === i0 && i0.value === 'JF1 a medias', 'la barra de crear perdió el foco o lo escrito');
         i0.value = ''; i0.dispatchEvent(new W.Event('input', { bubbles: true })); i0.blur();
@@ -43616,9 +43638,12 @@
         tocar(otro.left + otro.width / 2, otro.top + otro.height / 2);
         await hasta(() => h.getAttribute('aria-valuetext') === String(+v0 + 1).padStart(2, '0'), 3000, 'tocar un número no va a él');
         // el aro del foco: alrededor de la columna (88 px) y no de la mitad
-        h.focus(); const aro = W.getComputedStyle(h, '::after');
-        ok(W.getComputedStyle(h).boxShadow === 'none' || !h.matches(':focus-visible'), 'el aro rodea la mitad entera');
-        if (h.matches(':focus-visible')) igual([aro.width, aro.right], ['88px', '2px'], 'el aro no rodea la columna');
+        { const st = W.document.createElement('style'); st.textContent = [...W.document.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } })
+            .filter(r => r.selectorText && /#movil/.test(r.selectorText) && /:focus-visible/.test(r.selectorText)).map(r => r.cssText.replace(/:focus-visible/g, '.jf-fv')).join('\n');
+          W.document.head.appendChild(st); h.classList.add('jf-fv');
+          try { const aro = W.getComputedStyle(h, '::after');
+            igual([W.getComputedStyle(h).boxShadow, aro.content !== 'none', aro.width, aro.right, aro.top, aro.bottom], ['none', true, '88px', '2px', '0px', '0px'], 'el aro rodea la mitad entera, no los números, o se corta arriba y abajo');
+          } finally { h.classList.remove('jf-fv'); st.remove(); } }
         h.blur();
       } finally { await C.fin(); }
     });
@@ -43629,6 +43654,13 @@
     try {
       for (const n of [1, 2, 3]) await M.personal.tarea({ txt: 'JF3 de hoy ' + n, fecha: d(0), cliente: CLIENTE });
       await M.personal.tarea({ txt: 'JF3 pasada', fecha: d(-2), cliente: CLIENTE });
+      // un reel de hoy, aprobado: su hora y «publicar a mano» (los textos que se oscurecen al tocar); una publicada entre dos del mes
+      await poner('r4', [await foto('jf3-r.jpg', 1080, 1920, '#5d7d4f')]); M.loadCaptions([{ slotId: 'r4', options: [{ tone: 'Cercano', text: 'jf3 uno' }, { tone: 'Profesional', text: 'jf3 dos' }, { tone: 'Poético', text: 'jf3 tres' }] }]);
+      M._test.setSlot('r4', { date: d(0) + 'T11:00:00.000+02:00', caption: { ...slot('r4').caption, pick: 0 } });
+      { const e = M.setEstado('r4', 'aprobado'); ok(!(e[0] || {}).error, 'no se aprobó el reel de hoy: ' + json(e)); }
+      const orden = M.board().slots.filter(s => s.date && s.id !== 'r4').sort((a, b) => a.date < b.date ? -1 : 1), enMedio = orden[1];
+      M._test.setSlot(enMedio.id, { date: orden[0].date.slice(0, 11) + '23:30:00.000' + orden[0].date.slice(23) });   // el mismo día que la primera, detrás
+      ok(!(M.setEstado(enMedio.id, 'publicado')[0] || {}).error, 'no se publicó la del medio'); await M.flush();
       await enMovilPagina(async () => {
         await M.movil.releer();
         const sw = () => W.document.querySelector('#movil [data-a="avt"]');
@@ -43660,6 +43692,15 @@
           const lista = caja(hoyL[0]).parentElement; ok([...lista.children].filter(x => x.matches('.fila, .mv-dzw')).length >= 3, 'la lista de hoy con menos de tres');
           toca(hoyL[0], 'hoy, la primera', { marca: 'hoy' }); toca(hoyL[1], 'hoy, la del medio', { marca: 'hoy' }); toca(hoyL[2], 'hoy, la última', { marca: 'hoy' });
           const pas = fila('JF3 pasada'); ok(pas && pas.classList.contains('mk-pasado'), 'la pasada, sin su marca'); toca(pas, 'pasada', { marca: 'pasado' });
+          const reel = [...W.document.querySelectorAll('#movil .fila.mk-hoy')].find(f => f.querySelector('.hr') && f.querySelector('.t2 .acc'));
+          ok(reel, 'sin el reel de hoy con su hora y «publicar a mano»'); if (reel) toca(reel, 'hoy, el reel a mano', { marca: 'hoy' });
+          // en oscuro: el tinte y los textos (la hora, «publicar a mano», el rojo de lo pasado)
+          const raizH = W.document.documentElement, t0 = raizH.dataset.theme;
+          raizH.dataset.theme = 'dark';
+          try {
+            ok(tok('--chg-soft') !== '' && W.getComputedStyle(W.document.getElementById('movil')).colorScheme === 'dark', 'el iPhone no pasa a oscuro: ' + W.getComputedStyle(W.document.getElementById('movil')).colorScheme);
+            toca(hoyL[1], 'oscuro, hoy, la del medio', { marca: 'hoy' }); toca(pas, 'oscuro, pasada', { marca: 'pasado' }); if (reel) toca(reel, 'oscuro, el reel a mano', { marca: 'hoy' });
+          } finally { if (t0) raizH.dataset.theme = t0; else delete raizH.dataset.theme; }
           // abierta con sus botones: ni toque ni rayas escondidas
           const k1 = caja(hoyL[1]);
           if (k1 !== hoyL[1]) {
@@ -43669,7 +43710,7 @@
             finally { hoyL[1].classList.remove('jf-act'); k1.classList.remove('dz-on'); }
           }
           // una que no hace nada
-          const inf = W.document.createElement('div'); inf.className = 'fila inf'; inf.textContent = 'JF3 informativa';
+          const inf = W.document.createElement('div'); inf.className = 'fila inf mk-hoy'; inf.textContent = 'JF3 informativa';   // marcada: tampoco
           caja(hoyL[2]).after(inf); const bgI = cs(inf).backgroundColor, rI = raya(inf); inf.classList.add('jf-act');
           igual([cs(inf).backgroundColor, raya(inf)], [bgI, rI], 'una fila que no hace nada cambia al tocarla'); inf.remove();
         } finally { quitar(); }
@@ -43689,6 +43730,11 @@
               if (ab) igual(raya(k.nextElementSibling), 'rgba(0, 0, 0, 0)', 'sin color, ' + que + ': la raya de abajo sigue');
             } finally { f.classList.remove('jf-act'); }
           }
+          // una sin envoltorio (la publicada no se desliza) justo detrás de una que sí: su raya también se esconde (pesa como la de .mv-dzw.mv-dzf+.fila)
+          const sola = [...W.document.querySelectorAll('#movil main .lista > .fila')].find(f => !f.classList.contains('inf') && f.previousElementSibling && f.previousElementSibling.matches('.mv-dzw.mv-dzf'));
+          ok(sola, 'sin una fila sin envoltorio detrás de una que se desliza: ' + [...W.document.querySelectorAll('#movil main .lista')].map(l => [...l.children].map(c => c.className + (c.firstElementChild ? '>' + c.firstElementChild.className : '')).join(' / ')).join(' || '));
+          if (sola) { ok(raya(sola) && raya(sola) !== 'rgba(0, 0, 0, 0)', 'en reposo, sin su raya'); sola.classList.add('jf-act');
+            try { igual(raya(sola), 'rgba(0, 0, 0, 0)', 'una fila sin envoltorio detrás de una que se desliza: su raya sigue al tocarla'); } finally { sola.classList.remove('jf-act'); } }
         } finally { q2(); }
       });
     } finally { await sinTareas(); }

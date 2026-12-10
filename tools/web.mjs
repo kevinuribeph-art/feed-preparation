@@ -18,7 +18,7 @@
 //                                                     azar que nadie ve; vuelve a entrar con un código por correo y hace el alta.
 //                                                     En el real, solo con --si
 //   node tools/web.mjs dueno <pruebas|real> <correo>  marca ese usuario como Kevin (lo ve todo)
-//   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…] [--si]   una cuenta del portal que solo mira
+//   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…] [--si]   una cuenta de ensayo para Kevin (D-659): en la web ve cada cliente como él y prueba sin enviar nada
 //                                                     (D-266): ve cada cliente, también los que vengan, como lo ve él, sin aprobar,
 //                                                     pedir cambios ni comentar; entra con un código por correo. La crea si no existe
 //                                                     (sin contraseña). «quitar» le quita lo que mira (la cuenta se queda). En el
@@ -524,7 +524,8 @@ const ORDENES = {
     return { proyecto: P.ref, cuenta: correo, dueno: q.dueno ? 'sí' : 'no', factores_quitados: factores.length, factores_quedan: q.factores,
       sesiones_abiertas: q.sesiones, contrasena: 'una al azar que nadie ve', siguiente: 'entrar con un código por correo y hacer el alta' };
   },
-  // Solo mirar (D-266). Una fila de `miembros` con `observa` por cliente; las de los clientes nuevos las pone el servidor.
+  // Una cuenta de ensayo, para Kevin y no para un cliente (D-266, D-659): en la web ve cada cliente como él y prueba sin enviar
+  // nada; el servidor le rechaza escribir. Una fila de `miembros` con `observa` por cliente; las de los clientes nuevos las pone el servidor.
   async observador(cual, correo, ...op) {
     const P = proyecto(cual);
     if (!correo || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) throw new Fallo('falta el correo de la cuenta');
@@ -1236,7 +1237,7 @@ const ORDENES = {
       from auth.users u where u.deleted_at is null and not exists (select 1 from public.miembros m where m.user_id = u.id) order by u.email`);
     const nunca = new Set(cuentas.filter(f => !f.ultima_entrada && !f.bloqueada).map(f => f.correo)).size;   // accounts, not memberships
     return { proyecto: P.ref, clientes: new Set(cuentas.map(f => f.cliente)).size, cuentas, sinCliente, nuncaEntraron: nunca,
-      nota: 'Solo lee. Dar de alta: `alta`; solo mirar: `observador`; el procedimiento, en CLAUDE.local.md.' };
+      nota: 'Solo lee. Dar de alta: `alta`; una cuenta de ensayo (la de Kevin: ve como el cliente y no envía nada): `observador`; el procedimiento, en CLAUDE.local.md.' };
   },
   // Lo que apunta `mesa.actividad`: llamadas de quien no es Kevin, rechazos, choques, ordenadores nuevos y borrados masivos.
   // Las 500 más recientes de esos días, con la hora de Madrid y quién (Kevin, el correo de un cliente o nadie). Nunca valores.

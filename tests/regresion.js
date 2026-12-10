@@ -43652,6 +43652,17 @@
     });
   });
 
+  prueba('JG7', 'El play de la web (D-657, opción C de Kevin, el mismo que la Mesa): círculo de 44 × 44 con su dibujo de 32 × 32, sin margen y centrado (±0,5 px), de pie y en el ordenador; el triángulo de «El play» (relleno y trazo de 2, esquinas redondeadas), con su trazo creciendo con el dibujo (sin vector-effect)', async () => {
+    for (const [w, h] of [[390, 844], [1200, 900]]) await jgPortal({ w, h, pub: { tipo: 'reel', nombre: 'Reel 3.1', imagenes: [jgImg(1, 1080, 1920)], video: { ruta: 'c1/p1/jg.mp4', duracion: 18 } } }, async (V, d) => {
+      await jgAbrir(V, d); const b = await hasta(() => d.querySelector('.hoja .vd-play'), 2000, 'el ▶'), s = b.querySelector('svg'), u = s.querySelector('use'), rb = b.getBoundingClientRect(), rs = s.getBoundingClientRect();
+      igual([rb.width, rb.height, rs.width, rs.height, V.getComputedStyle(s).marginLeft], [44, 44, 32, 32, '0px'], `a ${w}: las medidas del ▶`);
+      ok(Math.abs((rs.left + rs.width / 2) - (rb.left + rb.width / 2)) <= 0.5 && Math.abs((rs.top + rs.height / 2) - (rb.top + rb.height / 2)) <= 0.5, `a ${w}: el dibujo no va centrado en el círculo`);
+      igual(V.getComputedStyle(u).vectorEffect, 'none', `a ${w}: el trazo del ▶ no crece con el dibujo`);
+      const p = d.querySelector('#i-play path');
+      igual([p.getAttribute('d'), p.getAttribute('fill'), p.getAttribute('stroke'), p.getAttribute('stroke-width'), p.getAttribute('stroke-linejoin')], ['M8.5 5.8 19.3 12 8.5 18.2Z', 'currentColor', 'currentColor', '2', 'round'], 'el dibujo del ▶');
+      igual(b.getAttribute('aria-label'), 'Ver el vídeo (0:18)', 'el nombre del ▶');
+    });
+  });
   // ---- /mesa-90 · lote 2 ----
 
 

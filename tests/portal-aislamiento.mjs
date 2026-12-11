@@ -336,7 +336,8 @@ async function main() {
     w = web(CORREO.o, '--nombre=Mira Prueba'); ok(w.ok && w.j.creada === 'ya existía' && w.j.mira === w.j.de && w.j.mira >= 3, '`observador` vuelve a darle todos los clientes', w.t || JSON.stringify(w.j));
     r = await o(`clientes?select=id&id=in.(${A.id},${B.id},${NUEVO})`); ok(r.ok && r.json.length === 3, 'y los ve otra vez', r.text);
     w = web(CORREO.o2); ok(w.ok && w.j.creada === 'sí, sin contraseña', '`observador` crea la cuenta si no existe (sin contraseña)', w.t || JSON.stringify(w.j));
-    const u2 = await usuarioPorCorreo(P, CORREO.o2); r = await servicio(`miembros?user_id=eq.${u2 && u2.id}&select=observa`); ok(r.ok && r.json.length === w.j.mira && r.json.every(x => x.observa), 'con una fila «solo mirar» por cliente', r.text);
+    const u2 = await usuarioPorCorreo(P, CORREO.o2); r = await servicio(`miembros?user_id=eq.${u2 && u2.id}&select=observa,nombre`); ok(r.ok && r.json.length === w.j.mira && r.json.every(x => x.observa), 'con una fila «solo mirar» por cliente', r.text);
+    ok(r.ok && r.json.length > 0 && r.json.every(x => x.nombre === 'Ensayo'), 'sin --nombre, se llama «Ensayo» (D-659)', r.text);
     w = web(CORREO.k); ok(!w.ok && /dueño/.test(w.t), '`observador` no convierte a Kevin', w.t);
     w = web(CORREO.o, '--si', 'x'); ok(!w.ok, 'ni acepta lo que no conoce', w.t);
   }

@@ -18,7 +18,7 @@
 //                                                     azar que nadie ve; vuelve a entrar con un código por correo y hace el alta.
 //                                                     En el real, solo con --si
 //   node tools/web.mjs dueno <pruebas|real> <correo>  marca ese usuario como Kevin (lo ve todo)
-//   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…] [--si]   una cuenta de ensayo para Kevin (D-659): en la web ve cada cliente como él y prueba sin enviar nada
+//   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…, sin él «Ensayo»] [--si]   una cuenta de ensayo para Kevin (D-659): en la web ve cada cliente como él y prueba sin enviar nada
 //                                                     (D-266): cada cliente, también los que vengan; lo que apruebe o comente se ve
 //                                                     solo en su pantalla (el servidor se lo rechaza); entra con un código por correo.
 //                                                     La crea si no existe (sin contraseña). «quitar» le quita lo que mira (la cuenta
@@ -532,7 +532,7 @@ const ORDENES = {
     if (op.some(x => x !== 'quitar' && x !== '--si' && !x.startsWith('--nombre='))) throw new Fallo('di «quitar», «--nombre=…», «--si» o nada');
     if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real, solo con --si (y con el OK de Kevin)');
     if (!P.secreta) throw new Fallo('falta la clave secreta de ese proyecto en .env');
-    const nombre = ((op.find(x => x.startsWith('--nombre=')) || '').slice(9) || 'Solo mirar').trim();
+    const nombre = ((op.find(x => x.startsWith('--nombre=')) || '').slice(9) || 'Ensayo').trim();   // sin --nombre (D-659): la cuenta ensaya; antes, «Solo mirar»
     if (nombre.length < 1 || nombre.length > 60) throw new Fallo('el nombre, de 1 a 60 letras');
     const servicio = (ruta, o = {}) => rest(P, ruta, { ...o, apikey: P.secreta });
     const col = await servicio('miembros?select=observa&limit=1');

@@ -21667,7 +21667,7 @@
   const fxPortal = (o = {}) => {
     const mes = fxDia(0).slice(0, 7), img = n => ({ ruta: `c1/${n}.jpg`, mini: `c1/${n}-m.jpg`, an: 1080, al: 1350 });
     return {
-      miembros: [{ cliente_id: 'c1', nombre: 'Ana', observa: !!o.observa }],
+      miembros: [{ cliente_id: 'c1', nombre: 'Ana', observa: !!o.observa, user_id: 'u-fx' }],   // su `user_id`: el ensayo mira la fila propia (D-658)
       clientes: [{ id: 'c1', nombre: 'Cliente de la prueba', handle: 'cliente.prueba', foto: null, cuota_cent: 10000, proxima_emision: null }],
       publicaciones: [{ cliente_id: 'c1', pid: 'p1', mes, orden: 1, tipo: 'carrusel', nombre: 'Carrusel 1.1', fecha: new Date(Date.now() + 5 * 864e5).toISOString(), sin_hora: false, caption: 'Un caption de prueba con texto suficiente para ocupar un par de líneas en la ficha.', imagenes: [img(1), img(2), img(3)], estado: 'por_aprobar', version: 'v1', visible: true, enviada: new Date().toISOString() }],
       pagos: o.pagos || []
@@ -21682,13 +21682,13 @@
   }
   const fxASangre = (V, d, sel) => { const r = d.querySelector(sel).getBoundingClientRect(); ok(r.left <= 0.5 && r.right >= V.innerWidth - 0.5, `${sel} no llega a los lados: ${Math.round(r.left)}–${Math.round(r.right)} de ${V.innerWidth}`); };
 
-  prueba('FX11', 'Portal en el iPhone apaisado (D-366): la barra, el aviso de la cuenta que solo mira, la ficha (con «volver»), los diálogos, los avisos de abajo y las flechas del feed y del carrusel quedan dentro de la zona segura a izquierda y derecha, sin perder el fondo a sangre; los diálogos, con alto máximo y deslizables', async () => {
+  prueba('FX11', 'Portal en el iPhone apaisado (D-366): la barra, la ficha (con «volver»), los diálogos, los avisos de abajo y las flechas del feed y del carrusel quedan dentro de la zona segura a izquierda y derecha, sin perder el fondo a sangre; los diálogos, con alto máximo y deslizables', async () => {
     const css = await (await fetch('../portal/portal.css', { cache: 'no-store' })).text();
     ok(/--sa-l:env\(safe-area-inset-left,0px\)/.test(css) && /--sa-r:env\(safe-area-inset-right,0px\)/.test(css), 'portal.css no toma la zona segura de los lados del iPhone');
     const zona = d => { d.documentElement.style.setProperty('--sa-l', '59px'); d.documentElement.style.setProperty('--sa-r', '59px'); };
     await portalFalso({ tablas: fxPortal({ observa: true }) }, async (V, d) => {
       zona(d); await espera(150);
-      fxDentro(V, d, '.pv-obs-t'); fxASangre(V, d, '.pv-obs');
+      ok(!d.querySelector('.pv-obs'), 'la franja de «solo mirar» sigue: una cuenta así ensaya y se ve como el cliente (D-659)');
       fxDentro(V, d, '.pv-top'); fxDentro(V, d, '.pv-marca'); fxDentro(V, d, '.cols'); fxDentro(V, d, '.pie');
       for (const b of d.querySelectorAll('.fm-fl')) { const r = b.getBoundingClientRect(); if (r.width) ok(r.left >= 58.5 && r.right <= V.innerWidth - 58.5, 'una flecha de mes bajo la muesca'); }
     });
@@ -31475,32 +31475,30 @@
     });
   });
 
-  prueba('YA2', 'Una cuenta que solo mira, en el portal (D-450, sustituye en parte D-266): ni la caja de comentar, ni su botón, ni «Sobre la diapositiva»; una sola frase de «solo mirar» en cada hoja (la de los botones apagados si la hay; si no, «Solo puedes mirar.»); los comentarios que ya hay se leen; igual en la hoja de una sesión de un esporádico', async () => {
+  prueba('YA2', 'Una cuenta que solo mira, en el portal: desde D-659 ensaya y se ve como su cliente (puesta al día a propósito: antes, D-450, ni la caja de comentar ni su botón y una frase de «solo mirar»): la caja, su botón y «Sobre la diapositiva», los botones encendidos y ninguna frase de «solo mirar»; los comentarios que ya hay se leen; igual en la hoja de una sesión de un esporádico', async () => {
     const solo = (V, d, raiz) => [...raiz.querySelectorAll('p, span, b')].filter(e => e.offsetParent && /^Solo (mirar|puedes mirar)/.test(e.textContent.trim()) && ![...e.children].some(x => /^Solo/.test(x.textContent))).map(e => e.textContent.trim());
-    // por aprobar: los botones apagados y su línea (D-266); nada más
+    // por aprobar: todo encendido, como el cliente (D-659)
     const t = fxPortal({ observa: true }); t.comentarios = [{ cliente_id: 'c1', pid: 'p1', version: 'v1', diapositiva: null, texto: 'Un comentario de antes', autor_nombre: 'Kevin', de_kevin: true, hora: new Date(Date.now() - 864e5).toISOString() }];
     await portalFalso({ w: 1200, h: 900, tablas: t }, async (V, d) => {
       d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
       const hj = d.querySelector('.hoja');
-      ok(!hj.querySelector('textarea, .env, .tog'), 'la caja, el botón o «Sobre la diapositiva» siguen: ' + [...hj.querySelectorAll('textarea, .env, .tog')].map(e => e.className || e.tagName).join());
-      igual(solo(V, d, hj), ['Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.'], 'por aprobar, más de una frase o ninguna');
-      ok([...hj.querySelectorAll('.acc .btn')].every(b => b.disabled), 'los botones de decidir no están apagados');
+      ok(hj.querySelector('textarea:not([disabled])') && hj.querySelector('.env') && hj.querySelector('.tog'), 'falta la caja, su botón o «Sobre la diapositiva»');
+      igual(solo(V, d, hj), [], 'por aprobar, una frase de «solo mirar»');
+      ok([...hj.querySelectorAll('.acc .btn')].length === 2 && [...hj.querySelectorAll('.acc .btn')].every(b => !b.disabled), 'los botones de decidir están apagados');
       ok(/Un comentario de antes/.test(hj.querySelector('.hilo').textContent), 'los comentarios que ya hay no se leen');
-      const pie = hj.querySelector('.dl-pie'); ok(V.getComputedStyle(hj.querySelector('.acc')).borderTopWidth === '0px' || V.getComputedStyle(pie).display === 'contents', 'dos rayas seguidas al pie');
     });
-    // publicada: sin botones; su línea
+    // publicada: la caja, como el cliente
     const t2 = fxPortal({ observa: true }); t2.publicaciones[0].estado = 'publicada';
     await portalFalso({ w: 1200, h: 900, tablas: t2 }, async (V, d) => {
       d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
       const hj = d.querySelector('.hoja');
-      ok(!hj.querySelector('textarea, .env, .tog'), 'publicada, la caja o su botón siguen');
-      igual(solo(V, d, hj), ['Solo puedes mirar.'], 'publicada, sin su frase o con dos');
-      const m = hj.querySelector('.escr .mira'); igual(yaRGB(V.getComputedStyle(m).color), yaRGB(V.getComputedStyle(d.documentElement).getPropertyValue('--mute').trim() && V.getComputedStyle(hj.querySelector('.vacio') || m).color), 'su color no es el de los textos apagados');
+      ok(hj.querySelector('textarea:not([disabled])') && hj.querySelector('.env'), 'publicada, falta la caja o su botón');
+      igual(solo(V, d, hj), [], 'publicada, una frase de «solo mirar»');
     });
     // y quien decide: como siempre
     await portalFalso({ w: 1200, h: 900, tablas: fxPortal() }, async (V, d) => {
       d.querySelector('.feed button').click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha'); await espera(250);
-      const hj = d.querySelector('.hoja'); ok(hj.querySelector('textarea:not([disabled])') && hj.querySelector('.env') && !hj.querySelector('.mira'), 'quien decide pierde la caja de comentar');
+      const hj = d.querySelector('.hoja'); ok(hj.querySelector('textarea:not([disabled])') && hj.querySelector('.env'), 'quien decide pierde la caja de comentar');
       igual(solo(V, d, hj), [], 'quien decide ve una frase de solo mirar');
     });
     // la hoja de una sesión de un esporádico
@@ -31510,8 +31508,8 @@
     await portalFalso({ w: 1200, h: 900, tablas: ts }, async (V, d) => {
       const b = await hasta(() => d.querySelector('[data-ses="ss-ya2"], .es-c'), 4000, 'la sesión en su web'); b.click();
       const dlg = await hasta(() => d.querySelector('.dlg.es-hoja'), 3000, 'la hoja de la sesión'); await espera(150);
-      ok(!dlg.querySelector('textarea, .env'), 'en la sesión, la caja o su botón siguen');
-      igual(solo(V, d, dlg), ['Solo puedes mirar.'], 'en la sesión, sin su frase o con dos');
+      ok(dlg.querySelector('textarea') && dlg.querySelector('.env'), 'en la sesión, falta la caja o su botón');
+      igual(solo(V, d, dlg), [], 'en la sesión, una frase de «solo mirar»');
       ok(/Uno de antes/.test(dlg.querySelector('.es-hilo').textContent), 'en la sesión, los comentarios que ya hay no se leen');
     });
   });
@@ -43930,6 +43928,413 @@
     });
   });
   // ---- /mesa-90 · lote 2 ----
+
+  // ---- mesa-90 · lote 3 ----
+  // El ensayo de la web del cliente (D-658 a D-660). Un doble del servidor propio (`portalFalso` no apunta lo que se le escribe, no
+  // filtra lo que se le lee y no falla: con él, «nada sale» pasaría sin probar nada): apunta cada `insertar` (tabla y filas) y
+  // devuelve la fila como el servidor; filtra `leer` por `cliente_id=eq.` e `id=in.`; cada cuenta lee solo sus filas de `miembros`
+  // (el dueño, todas, como `miembros_ver`); deja hacer fallar la lectura de `miembros` con `observa` (400) y cambiar de usuario.
+  const jhFx = (t0 = Date.now()) => {
+    const mes = new Date(t0).toISOString().slice(0, 10).slice(0, 7), img = (c, n) => ({ ruta: `${c}/jh${n}.jpg`, mini: `${c}/jh${n}-m.jpg`, an: 1080, al: 1350 }), antes = new Date(t0 - 864e5).toISOString();
+    const pub = (c, pid, o) => ({ cliente_id: c, pid, mes, orden: 1, tipo: 'carrusel', nombre: 'Carrusel 1.1', fecha: new Date(t0 + 5 * 864e5).toISOString(), sin_hora: false, caption: 'Un caption de la prueba.', imagenes: [img(c, 1), img(c, 2), img(c, 3)], estado: 'por_aprobar', version: 'v1', visible: true, enviada: antes, ...o });
+    return {
+      miembros: [],
+      clientes: [{ id: 'jh1', nombre: 'Aire JH', handle: 'aire.jh', foto: null, cuota_cent: 10000, proxima_emision: null }, { id: 'jh2', nombre: 'Brisa JH', handle: 'brisa.jh', foto: null, cuota_cent: 10000, proxima_emision: null },
+        { id: 'jh3', nombre: 'Cala JH', handle: 'cala.jh', foto: null, cuota_cent: 10000, proxima_emision: null, servicio: 'sesiones' }],
+      publicaciones: [pub('jh1', 'p1'), pub('jh1', 'p2', { orden: 2, tipo: 'foto', nombre: 'Foto 2.1', imagenes: [img('jh1', 4)], estado: 'publicada', fecha: new Date(t0 - 3 * 864e5).toISOString() }), pub('jh2', 'q1')],
+      aprobaciones: [], comentarios: [{ id: 'k1', cliente_id: 'jh1', pid: 'p1', version: 'v1', diapositiva: null, texto: 'Uno de antes', autor_nombre: 'Kevin · Uribe Visuals', de_kevin: true, hora: antes, resuelto: null }],
+      sesiones: [{ cliente_id: 'jh3', id: 'jhs1', mes, nombre: 'Sesión JH', inicio: new Date(t0 + 3 * 864e5).toISOString(), fin: null, sin_hora: false, clase: 'Sesión de foto', tipo: 'sesion', contenido: [{ tipo: 'texto', nombre: 'Orden', texto: '1. Uno' }], fotos: [] }],
+      comentarios_sesion: [{ id: 'ks1', cliente_id: 'jh3', sesion: 'jhs1', texto: 'Una de antes', autor_nombre: 'Kevin · Uribe Visuals', de_kevin: true, hora: antes, resuelto: null }],
+      meses: [], pagos: [], entregas: [], tareas_notas: []
+    };
+  };
+  // las filas de `miembros`: [usuario, cliente, observa] (los tres clientes si no se dice cuál)
+  const jhMiembros = (...l) => l.flatMap(([u, c, obs, nombre]) => (c ? [c] : ['jh1', 'jh2', 'jh3']).map(x => ({ cliente_id: x, nombre: nombre || (u === 'u-ana' ? 'Ana' : 'Bruno'), observa: !!obs, user_id: u })));
+  function jhServidor(T, { yo = 'u-bruno', dueno = false, sinObserva = false, sinId = false, verTodos = false } = {}) {
+    const srv = { T, yo, dueno, escrito: [], lecturas: [], alCambiar: null, siguiente: null };
+    const filtra = ruta => {
+      const [t, q = ''] = ruta.split('?'); let l = (T[t] || []).map(r => ({ ...r }));
+      if (t === 'miembros') { if (sinObserva && /observa/.test(q)) throw Object.assign(new Error('column miembros.observa does not exist'), { status: 400 }); if (!srv.dueno && !verTodos) l = l.filter(r => r.user_id === srv.yo);
+        const cols = (/select=([^&]*)/.exec(q) || [])[1]; if (cols) l = l.map(r => Object.fromEntries(cols.split(',').map(k => [k, r[k]]))); }
+      const m = /cliente_id=eq\.([^&]+)/.exec(q); if (m) l = l.filter(r => r.cliente_id === decodeURIComponent(m[1]));
+      const i = /(?:^|&)id=in\.\(([^)]*)\)/.exec(q); if (i) { const s = decodeURIComponent(i[1]).split(','); l = l.filter(r => s.includes(r.id)); }
+      return l;
+    };
+    srv.api = {
+      usuario: () => (srv.yo ? (sinId ? { email: 'cuenta@prueba.test' } : { id: srv.yo, email: 'cuenta@prueba.test' }) : null),
+      leer: async ruta => { srv.lecturas.push(ruta); if (srv.falla && srv.falla.test(ruta)) throw Object.assign(new Error('falla la lectura'), { status: 500 }); return filtra(ruta); },
+      firmar: async (b, rs) => Object.fromEntries(rs.map(r => [r, 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="10"/>'])),
+      insertar: async (ruta, filas) => {
+        const t = ruta.split('?')[0]; srv.escrito.push({ tabla: t, filas: filas.map(f => ({ ...f })) });
+        return filas.map(f => {
+          const mia = (T.miembros || []).find(r => r.user_id === srv.yo && r.cliente_id === f.cliente_id);
+          const x = { id: 'srv-' + srv.escrito.length, ...f, autor_nombre: srv.dueno ? 'Kevin · Uribe Visuals' : (mia || {}).nombre, hora: new Date().toISOString(), ...(t === 'aprobaciones' ? {} : { de_kevin: srv.dueno, resuelto: null }) };
+          if (t === 'aprobaciones') { const p = T.publicaciones.find(q => q.cliente_id === f.cliente_id && q.pid === f.pid && q.version === f.version && ['por_aprobar', 'aprobada', 'cambios'].includes(q.estado)); if (p) p.estado = f.decision === 'retirada' ? 'por_aprobar' : f.decision; }
+          (T[t] = T[t] || []).push(x); return x;
+        });
+      },
+      alCambiar: f => { srv.alCambiar = f; }, pedirCodigo: async () => {}, verificarCodigo: async () => { srv.yo = srv.siguiente; }, salir: async () => { srv.yo = null; }
+    };
+    return srv;
+  }
+  async function jhPortal({ w = 1200, h = 900, srv }, fn) {
+    const html = await (await fetch('../portal/index.html', { cache: 'no-store' })).text();
+    const cuerpo = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
+    const f = document.createElement('iframe'); f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;border:0;z-index:9999;background:#fff`;
+    const x = Date.now(), previas = Object.keys(localStorage).filter(k => k.startsWith('portal-'));
+    f.srcdoc = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="stylesheet" href="../portal/portal.css?fx=${x}"><link rel="stylesheet" href="../portal/feed-mov.css?fx=${x}"><body>${cuerpo}</body></html>`;
+    await new Promise(r => { f.onload = r; document.body.append(f); });
+    const V = f.contentWindow, d = V.document;
+    V.PORTAL_CONFIG = { url: 'https://portal.invalid', publica: 'publica-de-prueba' };
+    V.Supa = { crear: () => srv.api };
+    try {
+      for (const src of ['../portal/feed-mov.js', '../portal/portal.js']) await new Promise((res, rej) => { const sc = d.createElement('script'); sc.src = `${src}?fx=${x}`; sc.async = false; sc.onload = res; sc.onerror = () => rej(new Error('no carga ' + src)); d.body.append(sc); });
+      await hasta(() => d.querySelector('.pv .cols'), 8000, 'el portal pintado'); await espera(200);
+      return await fn(V, d);
+    } finally { f.remove(); Object.keys(localStorage).filter(k => k.startsWith('portal-') && !previas.includes(k)).forEach(k => localStorage.removeItem(k)); }
+  }
+  const jhEns = V => Object.fromEntries([...((V.PORTAL._st.ensayo instanceof V.Map) ? V.PORTAL._st.ensayo : new Map())].map(([c, v]) => [c, v && v.nombre]));
+
+  prueba('JH1', 'Quién ensaya en la web del cliente (D-658): por su propia fila de `miembros` (la que mira ensaya, con su nombre; la que decide, no; una cuenta que mira unos clientes y decide otros, solo en los que mira); el dueño, sin fila propia, ensaya todo aunque haya filas de otros que miran; sin `observa` en el servidor, sin `id` en la sesión o con una fila sin `user_id`, nadie ensaya', async () => {
+    const caso = async (que, miembros, op, esperado) => {
+      const T = jhFx(); T.miembros = miembros; const srv = jhServidor(T, op);
+      await jhPortal({ srv }, async V => igual(jhEns(V), esperado, que));
+    };
+    await caso('la que mira', jhMiembros(['u-bruno', null, true]), {}, { jh1: 'Bruno', jh2: 'Bruno', jh3: 'Bruno' });
+    await caso('la que decide', jhMiembros(['u-ana', null, false]), { yo: 'u-ana' }, {});
+    await caso('la mixta', jhMiembros(['u-bruno', 'jh1', false], ['u-bruno', 'jh2', true], ['u-bruno', 'jh3', true]), {}, { jh2: 'Bruno', jh3: 'Bruno' });
+    await caso('el dueño, con filas de otros que deciden y miran', jhMiembros(['u-ana', null, false], ['u-bruno', 'jh2', true]), { yo: 'u-kevin', dueno: true }, { jh1: 'Kevin · Uribe Visuals', jh2: 'Kevin · Uribe Visuals', jh3: 'Kevin · Uribe Visuals' });
+    await caso('una que decide, aunque el servidor le diera también las filas de otra que mira', jhMiembros(['u-ana', null, false], ['u-bruno', null, true]), { yo: 'u-ana', verTodos: true }, {});
+    await caso('un servidor sin `observa`', jhMiembros(['u-bruno', null, true]), { sinObserva: true }, {});
+    await caso('una sesión sin `id`', jhMiembros(['u-bruno', null, true]), { sinId: true }, {});
+    const sinUid = jhMiembros(['u-bruno', null, true]).map(r => { const x = { ...r }; delete x.user_id; return x; });
+    const T = jhFx(); T.miembros = sinUid; const srv = jhServidor(T); srv.api.leer = async ruta => (ruta.startsWith('miembros') ? sinUid.map(r => ({ ...r })) : (T[ruta.split('?')[0]] || []).filter(r => !/cliente_id=eq\./.test(ruta) || r.cliente_id === decodeURIComponent(/cliente_id=eq\.([^&]+)/.exec(ruta)[1])).map(r => ({ ...r })));
+    await jhPortal({ srv }, async V => igual(jhEns(V), {}, 'unas filas sin `user_id`'));
+  });
+  const jhAbrir = async (d, pid) => { const b = await hasta(() => d.querySelector(`.feed [data-pid="${pid}"]`), 4000, 'la casilla ' + pid); b.click(); await hasta(() => d.querySelector('.hoja .acc'), 4000, 'la ficha ' + pid); await espera(200); return d.querySelector('.hoja'); };
+  const jhEscribe = (V, ta, t) => { ta.value = t; ta.dispatchEvent(new V.Event('input', { bubbles: true })); };
+  const jhPill = d => ((d.querySelector('.hoja .dl-h .est') || {}).textContent || '').trim();
+  const jhToast = d => ((d.querySelector('.toast') || {}).textContent || '').trim();
+  const jhBoton = (d, raiz, texto) => [...(raiz || d).querySelectorAll('button')].find(b => b.textContent.trim() === texto && b.offsetParent);
+  async function jhCli(d, nombre) { const b = jhBoton(d, d.querySelector('.pv-clis'), nombre); ok(b, 'no está ' + nombre + ' en la barra'); b.click(); await hasta(() => ((d.querySelector('.pv-cli.on') || {}).textContent || '') === nombre && d.querySelector('.pv .cols'), 4000, nombre); await espera(250); }
+  async function jhSesion(d) { const b = await hasta(() => d.querySelector('[data-ses="jhs1"], .es-c'), 4000, 'la sesión'); b.click(); await hasta(() => d.querySelector('.dlg.es-hoja'), 3000, 'la hoja de la sesión'); await espera(150); return d.querySelector('.dlg.es-hoja'); }
+
+  prueba('JH2', 'El ensayo se ve igual que la cuenta de un cliente (D-659, sustituye en parte D-266 y D-450): la barra, la hoja de una publicación por aprobar (con «Pedir cambios», «Aprobar», el campo de comentar con su botón y «Sobre la diapositiva»), la de una publicada y la de una sesión de un esporádico dicen lo mismo con una cuenta que decide y con una que ensaya; ninguna frase de «solo mirar» en ningún sitio', async () => {
+    const t0 = Date.now(), vista = async (miembros, yo) => {
+      const T = jhFx(t0); T.miembros = miembros; const srv = jhServidor(T, { yo }), r = {};
+      await jhPortal({ srv }, async (V, d) => {
+        const txt = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : null, bots = raiz => [...raiz.querySelectorAll('button, textarea')].filter(b => b.offsetParent).map(b => [b.tagName, b.className, b.textContent.trim(), b.disabled]);
+        r.barra = txt(d.querySelector('.pv-top')); r.obs = !!d.querySelector('.pv-obs');
+        let hj = await jhAbrir(d, 'p1'); r.porAprobar = [txt(hj.querySelector('.dl')), bots(hj.querySelector('.dl'))]; d.querySelector('.hoja-x').click(); await espera(150);
+        hj = await jhAbrir(d, 'p2'); r.publicada = [txt(hj.querySelector('.dl')), bots(hj.querySelector('.dl'))]; d.querySelector('.hoja-x').click(); await espera(150);
+        await jhCli(d, 'Cala JH'); const dlg = await jhSesion(d); r.sesion = [txt(dlg), bots(dlg)];
+        r.solo = /Solo mirar|Solo puedes mirar|solo mira/i.test(d.body.innerText + ' ' + [...d.querySelectorAll('[title],[aria-label]')].map(e => (e.title || '') + (e.getAttribute('aria-label') || '')).join(' '));
+      });
+      return r;
+    };
+    const cliente = await vista(jhMiembros(['u-ana', null, false]), 'u-ana'), ensayo = await vista(jhMiembros(['u-bruno', null, true]), 'u-bruno');
+    ok(cliente.porAprobar[1].some(b => b[2] === 'Aprobar' && !b[3]) && cliente.porAprobar[1].some(b => b[0] === 'TEXTAREA'), 'la cuenta que decide no tiene sus botones: ' + json(cliente.porAprobar[1]));
+    igual(ensayo.obs, false, 'la franja de «solo mirar» sigue');
+    igual(ensayo.solo, false, 'sale una frase de «solo mirar»');
+    igual(ensayo.barra, cliente.barra, 'la barra');
+    igual(ensayo.porAprobar, cliente.porAprobar, 'la hoja de una por aprobar');
+    igual(ensayo.publicada, cliente.publicada, 'la hoja de una publicada');
+    igual(ensayo.sesion, cliente.sesion, 'la hoja de una sesión');
+  });
+
+  prueba('JH3', 'En ensayo nada se envía (D-659): comentar (con su diapositiva), pedir cambios (con su motivo y su diapositiva), aprobar, deshacer y comentar en una sesión no llaman al servidor ni una vez; la pantalla sigue como con una respuesta de verdad (el hilo, el estado, el feed, el borrador) y sale el aviso «Ensayo: no se ha enviado.», con el del cliente detrás; en la web, una sola escritura al servidor', async () => {
+    const src = await (await fetch('../portal/portal.js', { cache: 'no-store' })).text();
+    igual((src.match(/S\.insertar\(/g) || []).length, 1, 'escrituras al servidor fuera de `escribir`');
+    ok(!/S\.(actualizar|borrar|rpc|patch)\(/.test(src), 'otra escritura al servidor');
+    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
+    await jhPortal({ srv }, async (V, d) => {
+      const nada = que => igual(srv.escrito.length, 0, que + ': salió al servidor ' + json(srv.escrito));
+      let hj = await jhAbrir(d, 'p1');
+      // comentar, sobre la diapositiva 1 (su borrador se guarda como el del cliente y se limpia al «enviarlo»)
+      const ta = hj.querySelector('.escr textarea'); jhEscribe(V, ta, 'Un comentario de ensayo');
+      igual([V.localStorage.getItem('portal-borrador-p1'), V.PORTAL._st.bor.get('jh1|portal-borrador-p1')], [null, 'Un comentario de ensayo'], 'el borrador de ensayo: en el navegador o sin guardar (se va al recargar, como lo ensayado)');
+      hj.querySelector('.escr .tog').click(); hj.querySelector('.escr .env').click(); await espera(250);
+      nada('comentar');
+      ok(/Un comentario de ensayo/.test(d.querySelector('.hoja .hilo').innerText) && /Bruno/.test(d.querySelector('.hoja .hilo').innerText) && /Diapositiva 1/.test(d.querySelector('.hoja .hilo').innerText), 'el comentario no sale en el hilo con su autor y su diapositiva');
+      igual(jhToast(d), 'Ensayo: no se ha enviado.', 'el aviso al comentar');
+      igual([V.PORTAL._st.bor.size, d.querySelector('.hoja .escr textarea').value], [0, ''], 'el borrador no se limpia');
+      igual(d.querySelector('.feed [data-pid="p1"] .nc').textContent.trim(), '2 comentarios', 'el feed no cuenta el comentario');
+      // pedir cambios, con su motivo, sobre la diapositiva 1
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Pedir cambios').click(); const dlg = await hasta(() => d.querySelector('.dlg'), 2000, '«¿Qué cambiarías?»');
+      jhEscribe(V, dlg.querySelector('textarea'), 'Otra foto de portada'); if (dlg.querySelector('.tog').getAttribute('aria-pressed') !== 'true') dlg.querySelector('.tog').click();
+      jhBoton(d, dlg, 'Enviar').click(); await hasta(() => !d.querySelector('.dlg'), 2000, 'que se cierre'); await espera(200);
+      nada('pedir cambios');
+      ok(/^Pediste cambios · Bruno/.test(jhPill(d)), 'el estado tras pedir cambios: ' + jhPill(d));
+      ok(/pidió cambios/.test(d.querySelector('.hoja .hilo').innerText) && /Otra foto de portada/.test(d.querySelector('.hoja .hilo').innerText), 'el motivo no sale en el hilo');
+      const a = V.PORTAL._st.d.aprs.slice(-1)[0]; igual([a.decision, a.motivo, a.diapositiva, a.version, a.autor_nombre], ['cambios', 'Otra foto de portada', 1, 'v1', 'Bruno'], 'la decisión de ensayo');
+      igual(jhToast(d), 'Ensayo: no se ha enviado. Enviado: Kevin verá lo que cambiarías.', 'el aviso al pedir cambios');
+      ok(/Pediste cambios/.test(d.querySelector('.feed [data-pid="p1"]').getAttribute('aria-label')), 'el feed no marca «Pediste cambios»');
+      // aprobar y deshacer
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada/.test(jhPill(d)), 2000, 'aprobada'); nada('aprobar');
+      igual(jhToast(d), 'Ensayo: no se ha enviado. Aprobada. Queda lista para programar.', 'el aviso al aprobar');
+      { const e = d.querySelector('.toast .toast-e'), t = d.querySelector('.toast .toast-t'); ok(e && t && t.getBoundingClientRect().top >= e.getBoundingClientRect().bottom - 1, 'lo que vería el cliente no va en su línea, debajo de la marca'); }
+      ok(/Aprobada/.test(d.querySelector('.feed [data-pid="p1"]').getAttribute('aria-label')), 'el feed no marca «Aprobada»');
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Deshacer').click(); await hasta(() => /^Por aprobar/.test(jhPill(d)), 2000, 'deshecha'); nada('deshacer');
+      igual(jhToast(d), 'Ensayo: no se ha enviado. Hecho: vuelve a esperar tu decisión.', 'el aviso al deshacer');
+      d.querySelector('.hoja-x').click(); await espera(150);
+      // comentar en una sesión de un esporádico
+      await jhCli(d, 'Cala JH'); const s = await jhSesion(d);
+      jhEscribe(V, s.querySelector('textarea'), 'Hola desde el ensayo'); s.querySelector('.env').click(); await espera(250);
+      nada('comentar en una sesión');
+      ok(/Hola desde el ensayo/.test(d.querySelector('.dlg.es-hoja .es-hilo').innerText), 'el comentario no sale en la sesión');
+      igual(jhToast(d), 'Ensayo: no se ha enviado.', 'el aviso en una sesión');
+      // el servidor no recibió nada, tampoco por otra puerta
+      igual([T.aprobaciones.length, T.comentarios.length, T.comentarios_sesion.length], [0, 1, 1], 'el servidor tiene filas nuevas');
+    });
+  });
+
+  prueba('JH4', 'Lo ensayado dura lo que debe (D-659): releer (también forzado) lo conserva sin repetirlo y sin repintar si nada cambió (también con decisiones de verdad en otras publicaciones); cambiar de cliente y volver, también; lo que decide de verdad el cliente después gana; otra versión de Kevin lo deja sin efecto; recargar lo borra', async () => {
+    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
+    T.aprobaciones.push({ id: 'srv-p2', cliente_id: 'jh1', pid: 'p2', version: 'v1', decision: 'aprobada', motivo: null, diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() - 5 * 864e5).toISOString() });
+    await jhPortal({ srv }, async (V, d) => {
+      const ens = () => V.PORTAL._st.d.aprs.filter(a => String(a.id).startsWith('ensayo-')).length;
+      await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada/.test(jhPill(d)), 2000, 'aprobada');
+      const cab = d.querySelector('.hoja .dl-h'), ta = d.querySelector('.hoja .escr textarea'); jhEscribe(V, ta, 'a medias'); ta.focus();
+      const l0 = srv.lecturas.length; await V.PORTAL.refrescar(); await espera(100);
+      ok(!d.hidden && srv.lecturas.length > l0, 'releer sin forzar no leyó (la página, oculta)');
+      ok(d.querySelector('.hoja .dl-h') === cab && d.activeElement === ta && ta.value === 'a medias', 'releer sin cambios repinta la hoja o le quita el foco');
+      await V.PORTAL.refrescar(true); await espera(100);
+      igual([ens(), /^Aprobada/.test(jhPill(d))], [1, true], 'releer forzado lo pierde o lo repite');
+      d.querySelector('.hoja-x').click(); await espera(150); await jhCli(d, 'Brisa JH'); await jhCli(d, 'Aire JH'); await jhAbrir(d, 'p1');
+      igual([ens(), /^Aprobada · Bruno/.test(jhPill(d))], [1, true], 'cambiar de cliente y volver lo pierde: ' + jhPill(d));
+      // el cliente de verdad pide cambios después: gana lo suyo, y en el hilo los dos, en su orden
+      T.aprobaciones.push({ id: 'srv-c', cliente_id: 'jh1', pid: 'p1', version: 'v1', decision: 'cambios', motivo: 'De verdad', diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() + 1000).toISOString() });
+      T.publicaciones[0].estado = 'cambios';
+      await V.PORTAL.refrescar(true); await espera(150);
+      ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'la decisión de verdad no gana: ' + jhPill(d));
+      igual(V.PORTAL._st.d.aprs.map(a => a.id.startsWith('ensayo-') ? 'ensayo' : a.id), ['ensayo', 'srv-p2', 'srv-c'], 'el orden');
+      // Kevin la cambia (otra versión): lo ensayado deja de contar
+      T.aprobaciones.length = 0; T.publicaciones[0].estado = 'por_aprobar'; await V.PORTAL.refrescar(true); await espera(150);
+      ok(/^Aprobada/.test(jhPill(d)), 'sin la de verdad, vuelve la de ensayo');
+      T.publicaciones[0].version = 'v2'; await V.PORTAL.refrescar(true); await espera(150);
+      ok(/^Por aprobar/.test(jhPill(d)), 'otra versión: la decisión de ensayo sigue contando: ' + jhPill(d));
+      igual(srv.escrito.length, 0, 'salió al servidor');
+    });
+    T.publicaciones[0].version = 'v1';
+    await jhPortal({ srv }, async (V, d) => {   // recargar
+      await jhAbrir(d, 'p1');
+      igual([V.PORTAL._st.d.aprs.length, V.PORTAL._st.ens.size, /^Por aprobar/.test(jhPill(d))], [0, 0, true], 'recargar no lo borra');
+    });
+  });
+
+  prueba('JH5', 'Nunca al revés (D-658, D-659): una cuenta que decide escribe de verdad y no ve el aviso de ensayo; una que decide en un cliente y mira otro, cada cliente lo suyo; sin `observa` en el servidor, escribe (decide el servidor); ensayar, salir y entrar sin recargar con una que decide: nada de lo ensayado y sus botones escriben', async () => {
+    const aprobar = async (d, pid) => { await jhAbrir(d, pid); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300); d.querySelector('.hoja-x').click(); await espera(150); };
+    let T = jhFx(); T.miembros = jhMiembros(['u-ana', null, false]); let srv = jhServidor(T, { yo: 'u-ana' });
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual(srv.escrito.map(e => e.tabla), ['aprobaciones'], 'la que decide no escribe de verdad'); igual(jhToast(d), 'Aprobada. Queda lista para programar.', 'su aviso');
+    });
+    T = jhFx(); T.miembros = jhMiembros(['u-bruno', 'jh1', false], ['u-bruno', 'jh2', true], ['u-bruno', 'jh3', true]); srv = jhServidor(T);
+    await jhPortal({ srv }, async (V, d) => {
+      await aprobar(d, 'p1'); igual(srv.escrito.length, 1, 'la mixta no escribe donde decide');
+      await jhCli(d, 'Brisa JH'); await aprobar(d, 'q1'); igual(srv.escrito.length, 1, 'la mixta escribe donde mira');
+    });
+    T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); srv = jhServidor(T, { sinObserva: true });
+    await jhPortal({ srv }, async (V, d) => { await aprobar(d, 'p1'); igual(srv.escrito.length, 1, 'sin `observa` en el servidor, ensaya'); });
+    // ensayar, salir y entrar con otra cuenta (la que decide en ese cliente), sin recargar
+    T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true], ['u-ana', 'jh1', false]); srv = jhServidor(T);
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); jhEscribe(V, d.querySelector('.hoja .escr textarea'), 'De ensayo'); d.querySelector('.hoja .escr .env').click(); await espera(200);
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada/.test(jhPill(d)), 2000, 'aprobada'); igual(srv.escrito.length, 0, 'el ensayo salió');
+      d.querySelector('.hoja-x').click(); await espera(100); d.querySelector('.pv-salir').click();
+      const f1 = await hasta(() => d.querySelector('form.ent-c input[type=email]'), 3000, 'la entrada'); igual(V.PORTAL._st.ens.size, 0, 'salir no vacía el ensayo');
+      srv.siguiente = 'u-ana'; f1.value = 'ana@prueba.test'; f1.form.requestSubmit();
+      const f2 = await hasta(() => d.querySelector('form.ent-c input.cod'), 3000, 'el código'); f2.value = '123456'; f2.form.requestSubmit();
+      await hasta(() => d.querySelector('.pv .cols'), 4000, 'la web de la otra cuenta'); await espera(200);
+      igual(jhEns(V), {}, 'la que decide entra en ensayo');
+      const hj = await jhAbrir(d, 'p1');
+      ok(!/De ensayo/.test(hj.innerText) && /^Por aprobar/.test(jhPill(d)), 'la que decide ve lo ensayado por la otra');
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual(srv.escrito.map(e => e.tabla), ['aprobaciones'], 'sus botones no escriben de verdad'); ok(!/^Ensayo/.test(jhToast(d)), 've el aviso de ensayo');
+    });
+  });
+
+  prueba('JH6', 'El dueño ensaya (D-658, decisión de Kevin del 10/12/2026): sin fila propia, aunque las de otros decidan, ni aprueba ni comenta en el servidor; lo ensayado lleva «Kevin · Uribe Visuals»', async () => {
+    const T = jhFx(); T.miembros = jhMiembros(['u-ana', null, false]); const srv = jhServidor(T, { yo: 'u-kevin', dueno: true });
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); jhEscribe(V, d.querySelector('.hoja .escr textarea'), 'Del dueño'); d.querySelector('.hoja .escr .env').click(); await espera(200);
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada/.test(jhPill(d)), 2000, 'aprobada');
+      igual(srv.escrito.length, 0, 'el dueño escribe en el servidor');
+      ok(/^Aprobada · Kevin · Uribe Visuals/.test(jhPill(d)) && /Kevin · Uribe Visuals/.test(d.querySelector('.hoja .hilo').innerText), 'el autor de lo ensayado: ' + jhPill(d));
+      const c = V.PORTAL._st.d.coms.find(x => x.texto === 'Del dueño'); igual([c && c.de_kevin, !!([...d.querySelectorAll('.hoja .hilo li')].find(li => /Del dueño/.test(li.textContent)) || { classList: { contains: () => false } }).classList.contains('kv')], [true, true], 'el comentario del dueño no es «de Kevin», como lo pondría el servidor');
+    });
+  });
+
+  prueba('JH7', 'La barra de clientes (D-660): con más de dos, una sola línea que se desliza de lado, sin desbordar en vertical, con «Salir» en la misma fila, el elegido a la vista (también el último) y sitio para el aro del foco; en el ordenador, si caben, todos sin deslizar; con uno o dos, como siempre', async () => {
+    const T8 = () => { const T = jhFx(); ['Hotel Salinas Playa Resort', 'Estudio Norte', 'Villa Brisa', 'Club Pádel Sur', 'Mar y Sal'].forEach((n, i) => T.clientes.push({ id: 'jh' + (i + 4), nombre: n + ' JH', handle: 'x' + i, foto: null, cuota_cent: 0, proxima_emision: null }));
+      T.miembros = T.clientes.map(c => ({ cliente_id: c.id, nombre: 'Bruno', observa: true, user_id: 'u-bruno' })); return T; };
+    const R = e => e.getBoundingClientRect();
+    await jhPortal({ w: 390, h: 844, srv: jhServidor(T8()) }, async (V, d) => {
+      const nav = d.querySelector('.pv-clis'), bs = [...nav.querySelectorAll('.pv-cli')];
+      ok(nav.classList.contains('desliza') && bs.length === 8, 'la barra de ocho no se desliza');
+      ok(bs.every(b => Math.abs(R(b).top - R(bs[0]).top) < 0.5 && Math.abs(R(b).height - R(bs[0]).height) < 0.5), 'la barra se parte en varias filas o un nombre en dos líneas');
+      igual([nav.scrollHeight, nav.scrollWidth > nav.clientWidth], [nav.clientHeight, true], 'la barra desborda en vertical o no se desliza');
+      const sal = R(d.querySelector('.pv-salir')); ok(sal.top < R(nav).bottom && sal.bottom > R(nav).top, '«Salir» va en otra fila');
+      ok(R(bs[0]).top - R(nav).top >= 3.5 && R(nav).bottom - R(bs[0]).bottom >= 3.5 && R(bs[0]).left - R(nav).left >= 3.5, 'sin sitio para el aro del foco');
+      const ult = bs[bs.length - 1], nombre = ult.textContent; ult.click();
+      await hasta(() => ((d.querySelector('.pv-cli.on') || {}).textContent || '') === nombre && d.querySelector('.pv .cols'), 4000, 'el último cliente'); await espera(250);
+      const n2 = d.querySelector('.pv-clis'), on = d.querySelector('.pv-cli.on');
+      ok(R(on).left >= R(n2).left - 0.5 && R(on).right <= R(n2).right + 0.5, `el elegido no se ve: ${Math.round(R(on).left)}–${Math.round(R(on).right)} en ${Math.round(R(n2).left)}–${Math.round(R(n2).right)}`);
+      igual(n2.scrollHeight, n2.clientHeight, 'tras elegir, la barra desborda en vertical');
+    });
+    await jhPortal({ w: 1440, h: 900, srv: jhServidor(T8()) }, async (V, d) => {
+      const nav = d.querySelector('.pv-clis'); igual([nav.scrollWidth, nav.scrollHeight], [nav.clientWidth, nav.clientHeight], 'a 1440, la barra de ocho no cabe');
+    });
+    const T2 = jhFx(); T2.clientes.length = 2; T2.miembros = jhMiembros(['u-ana', 'jh1', false], ['u-ana', 'jh2', false]);
+    await jhPortal({ w: 390, h: 844, srv: jhServidor(T2, { yo: 'u-ana' }) }, async (V, d) => {
+      const nav = d.querySelector('.pv-clis'), cs = V.getComputedStyle(nav);
+      igual([nav.classList.contains('desliza'), cs.flexWrap, cs.overflowX, cs.marginRight !== '0px'], [false, 'wrap', 'visible', true], 'con dos clientes, la barra cambia');
+    });
+  });
+  prueba('JH8', 'Quién ensaya se vuelve a mirar en cada repaso (D-659, caso límite 6): la cuenta pasa a decidir con la página abierta y lo ensayado deja de verse, sus borradores de ensayo se van y lo siguiente se envía de verdad; si esa lectura falla, sigue como estaba (nada sale); los borradores de ensayo, nunca en el navegador', async () => {
+    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1');
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Pedir cambios').click(); const dlg = await hasta(() => d.querySelector('.dlg'), 2000, '«¿Qué cambiarías?»');
+      jhEscribe(V, dlg.querySelector('textarea'), 'Un motivo a medias'); jhBoton(d, dlg, 'Cancelar').click(); await espera(150);
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
+      jhEscribe(V, d.querySelector('.hoja .escr textarea'), 'A medias, de ensayo');
+      ok(!Object.keys(V.localStorage).some(k => /^portal-(borrador|motivo)-/.test(k)), 'un borrador de ensayo (el comentario o el motivo) va al navegador');
+      // la lectura de `miembros` falla en el repaso: sigue ensayando
+      srv.falla = /^miembros/; await V.PORTAL.refrescar(true); await espera(150); srv.falla = null;
+      ok(/^Aprobada · Bruno/.test(jhPill(d)) && 'jh1' in jhEns(V), 'una lectura fallida de quién ensaya cambia el ensayo');
+      // pasa a decidir en jh1
+      T.miembros.filter(m => m.cliente_id === 'jh1').forEach(m => { m.observa = false; });
+      await V.PORTAL.refrescar(); await espera(200);
+      igual(jhEns(V), { jh2: 'Bruno', jh3: 'Bruno' }, 'quién ensaya tras el repaso');
+      ok(/^Por aprobar/.test(jhPill(d)) && !V.PORTAL._st.d.aprs.length, 'lo ensayado se sigue viendo: ' + jhPill(d));
+      igual(V.PORTAL._st.bor.size, 0, 'su borrador de ensayo se queda');
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual(srv.escrito.map(e => e.tabla), ['aprobaciones'], 'ya decide: lo siguiente no se envía'); ok(!/^Ensayo/.test(jhToast(d)), 'ya decide y ve el aviso de ensayo');
+    });
+  });
+
+  prueba('JH9', 'Otra pestaña entra con otra cuenta sin recargar (D-659): esta empieza de cero con la suya (sin lo ensayado de la anterior y escribiendo de verdad si decide); la misma cuenta (un pase renovado) no la toca', async () => {
+    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true], ['u-ana', 'jh1', false]); const srv = jhServidor(T);
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
+      const n0 = V.PORTAL._st.carga; srv.alCambiar({ id: 'u-bruno', email: 'cuenta@prueba.test' }); await espera(200);
+      ok(V.PORTAL._st.carga === n0 && d.querySelector('.hoja') && /^Aprobada · Bruno/.test(jhPill(d)), 'un pase renovado de la misma cuenta la rehace');
+      srv.yo = 'u-ana'; srv.alCambiar({ id: 'u-ana', email: 'ana@prueba.test' });
+      await hasta(() => V.PORTAL._st.uid === 'u-ana' && d.querySelector('.pv .cols'), 4000, 'la web de la otra cuenta'); await espera(200);
+      igual([jhEns(V), V.PORTAL._st.ens.size, !!d.querySelector('.hoja')], [{}, 0, false], 'la otra cuenta hereda el ensayo o la hoja');
+      await jhAbrir(d, 'p1'); ok(/^Por aprobar/.test(jhPill(d)), 'la otra cuenta ve lo ensayado: ' + jhPill(d));
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual(srv.escrito.map(e => e.tabla), ['aprobaciones'], 'la que decide no escribe de verdad');
+    });
+  });
+
+  prueba('JH10', 'Lo ensayado no depende de la hora del aparato (D-659, lección 17): con el servidor por delante, una decisión de ensayo sobre una de verdad sigue contando al releer y nombra a quien la tomó; con el aparato por delante, una de verdad tomada después gana aunque su hora sea anterior a la del aparato', async () => {
+    const pAnt = (id, s) => ({ id, cliente_id: 'jh1', pid: 'p1', version: 'v1', decision: 'cambios', motivo: id, diapositiva: null, autor_nombre: 'Ana', hora: new Date(Date.now() + s * 1000).toISOString() });
+    // el servidor por delante: la de verdad, «dentro de» 90 s
+    let T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); let srv = jhServidor(T);
+    T.publicaciones[0].estado = 'cambios'; T.aprobaciones.push(pAnt('srv-a', 90));
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'de partida: ' + jhPill(d));
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
+      await V.PORTAL.refrescar(true); await espera(150);
+      ok(/^Aprobada · Bruno/.test(jhPill(d)), 'con el servidor por delante, lo ensayado se deshace solo al releer o nombra a otro: ' + jhPill(d));
+      igual(V.PORTAL._st.d.aprs.map(a => a.id.startsWith('ensayo-') ? 'ensayo' : a.id), ['srv-a', 'ensayo'], 'el orden de las decisiones');
+    });
+    // el aparato por delante: la de verdad de antes, hace 60 s; la de después llega con la hora del servidor, «hace» 30 s
+    T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); srv = jhServidor(T);
+    T.publicaciones[0].estado = 'cambios'; T.aprobaciones.push(pAnt('srv-a', -60));
+    await jhPortal({ srv }, async (V, d) => {
+      await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => /^Aprobada · Bruno/.test(jhPill(d)), 2000, 'aprobada en ensayo');
+      T.aprobaciones.push(pAnt('srv-b', -30));
+      await V.PORTAL.refrescar(true); await espera(150);
+      ok(/^Pediste cambios · Ana/.test(jhPill(d)), 'con el aparato por delante, la de verdad de después no gana: ' + jhPill(d));
+      igual(srv.escrito.length, 0, 'salió al servidor');
+    });
+  });
+
+  prueba('JH11', 'La hoja de una sesión de un esporádico (D-659, lección 2): con la lectura de su conversación fallida lo dice («No se pudo leer la conversación…», no «Aún sin comentarios.») y lo ensayado sigue debajo, una vez; con lo de antes, sale una vez. Su borrador de ensayo, nunca en el navegador. En el móvil, el aviso de ensayo va arriba con la hoja de una sesión y no tapa lo que se acaba de escribir', async () => {
+    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', null, true]); const srv = jhServidor(T);
+    await jhPortal({ w: 390, h: 664, srv }, async (V, d) => {
+      await jhCli(d, 'Cala JH'); let s = await jhSesion(d);
+      jhEscribe(V, s.querySelector('textarea'), 'Hola de ensayo');
+      ok(!Object.keys(V.localStorage).some(k => /^portal-borrador-s-/.test(k)), 'el borrador de ensayo de la sesión va al navegador');
+      s.querySelector('.env').click(); await espera(250);
+      const t = d.querySelector('.toast'), li = [...s.querySelectorAll('.es-hilo li')].find(x => /Hola de ensayo/.test(x.textContent));
+      ok(t && li && t.getBoundingClientRect().bottom <= s.getBoundingClientRect().top + 1, 'el aviso tapa la hoja de la sesión: ' + (t && Math.round(t.getBoundingClientRect().bottom)) + ' / ' + Math.round(s.getBoundingClientRect().top));
+      s.querySelector('.plan-x').click(); await espera(150);
+      // con lo de antes (el repaso): una vez
+      srv.falla = /^comentarios_sesion/; await V.PORTAL.refrescar(true); await espera(150);
+      igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Una de antes', 'Hola de ensayo'], 'con lo de antes, lo ensayado se pierde o se repite');
+      // sin lo de antes (otro cliente y volver): lo dice, y lo ensayado sigue, una vez, también en el repaso siguiente
+      srv.falla = null; await jhCli(d, 'Aire JH'); srv.falla = /^comentarios_sesion/; await jhCli(d, 'Cala JH');
+      await V.PORTAL.refrescar(true); await espera(150); srv.falla = null;
+      s = await jhSesion(d); const txt = s.querySelector('.es-hilo').innerText;
+      ok(/No se pudo leer la conversación/.test(txt) && !/Aún sin comentarios/.test(txt), 'con la lectura fallida, la hoja no lo dice: ' + txt);
+      igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Hola de ensayo'], 'con la lectura fallida, lo ensayado se pierde o se repite');
+      s.querySelector('.plan-x').click(); await espera(150);
+      await V.PORTAL.refrescar(true); await espera(150);
+      igual(V.PORTAL._st.d.cses.map(c => c.texto), ['Una de antes', 'Hola de ensayo'], 'al leer bien, la conversación entera y lo ensayado');
+      igual(srv.escrito.length, 0, 'salió al servidor');
+    });
+  });
+
+  prueba('JH12', 'La barra de clientes movida a mano se queda donde se dejó (D-660): al cambiar solo el alto, con cada letra que llega y al repintar un esporádico cada minuto; con otro cliente o con otro ancho, el elegido vuelve a la vista', async () => {
+    const T = jhFx(); ['Hotel Salinas Playa Resort', 'Estudio Norte', 'Villa Brisa', 'Club Pádel Sur', 'Mar y Sal'].forEach((n, i) => T.clientes.push({ id: 'jh' + (i + 4), nombre: n + ' JH', handle: 'x' + i, foto: null, cuota_cent: 0, proxima_emision: null }));
+    T.clientes.find(c => c.id === 'jh3').nombre = 'Zafiro JH';   // el esporádico, el último de la barra
+    T.miembros = T.clientes.map(c => ({ cliente_id: c.id, nombre: 'Bruno', observa: true, user_id: 'u-bruno' }));
+    const R = e => e.getBoundingClientRect();
+    await jhPortal({ w: 390, h: 844, srv: jhServidor(T) }, async (V, d) => {
+      await jhCli(d, 'Zafiro JH');
+      const nav = () => d.querySelector('.pv-clis.desliza'), visto = () => { const n = nav(), on = n.querySelector('.pv-cli.on'); return R(on).left >= R(n).left - 0.5 && R(on).right <= R(n).right + 0.5; };
+      ok(nav().scrollLeft > 0 && visto(), 'el elegido no está a la vista al elegirlo');
+      nav().scrollLeft = 0; await espera(120); ok(!visto(), 'movida a mano, el elegido sigue a la vista (la prueba no prueba nada)');
+      V.frameElement.style.height = '700px'; await espera(150); V.dispatchEvent(new V.Event('resize')); await espera(150);
+      igual(nav().scrollLeft, 0, 'cambiar solo el alto la vuelve a colocar');
+      V.document.fonts.dispatchEvent(new V.Event('loadingdone')); await espera(80); igual(nav().scrollLeft, 0, 'una letra que llega la vuelve a colocar');
+      const n0 = nav(); await V.PORTAL.refrescar(true); await espera(200);
+      ok(nav() !== n0, 'el esporádico no se repintó entero (la prueba no prueba nada)'); igual(nav().scrollLeft, 0, 'repintar el esporádico la vuelve a colocar');
+      V.frameElement.style.width = '420px'; await espera(150); V.dispatchEvent(new V.Event('resize')); await espera(150);
+      ok(visto(), 'con otro ancho, el elegido no vuelve a la vista');
+      nav().scrollLeft = 0; await espera(120); await jhCli(d, 'Villa Brisa JH'); ok(visto(), 'con otro cliente, el elegido no está a la vista');
+    });
+  });
+  prueba('JH13', 'Los huecos de cargar (D-659): mientras se vuelve a cargar con otra cuenta (otra pestaña), el repaso no pinta lo de antes; si otra cuenta entra mientras tanto, la carga vieja no pisa a la nueva; mientras se cambia de cliente, lo que aún se ve del anterior no escribe con el nuevo, en ningún sentido (de verdad ni en ensayo); la entrada no se repinta con el repaso', async () => {
+    const T = jhFx(); T.miembros = jhMiembros(['u-bruno', 'jh1', false], ['u-bruno', 'jh2', true], ['u-bruno', 'jh3', true]); const srv = jhServidor(T);
+    await jhPortal({ srv }, async (V, d) => {
+      const cerrarHoja = async () => { const hx = d.querySelector('.hoja-x'); if (hx) hx.click(); await espera(150); };
+      // la hoja de una del anterior (jh1, decide) con el cliente nuevo puesto (jh2, ensaya)
+      await jhAbrir(d, 'p1'); V.PORTAL._st.cli = 'jh2';
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual([srv.escrito.length, V.PORTAL._st.ens.size], [0, 0], 'lo del cliente que decide escribe con el que ensaya');
+      ok(!/^Ensayo/.test(jhToast(d)), 'sale el aviso de ensayo'); V.PORTAL._st.cli = 'jh1'; await cerrarHoja();
+      // al revés: la de uno que ensaya (jh2) con el cliente nuevo que decide (jh1) puesto
+      await jhCli(d, 'Brisa JH'); await jhAbrir(d, 'q1'); V.PORTAL._st.cli = 'jh1';
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual([srv.escrito.length, V.PORTAL._st.ens.size], [0, 0], 'lo del cliente que ensaya escribe de verdad con el que decide');
+      V.PORTAL._st.cli = 'jh2'; await cerrarHoja();
+      // otra cuenta entra (u-bruno2, ensaya) y su lectura de `miembros` tarda; mientras, otra más (u-ana, decide), que lee rápido
+      const puertas = {}, leer0 = srv.api.leer;
+      srv.api.leer = async ruta => { if (ruta.startsWith('miembros') && puertas[srv.yo]) await puertas[srv.yo].p; return leer0(ruta); };
+      const puerta = () => { let r; const p = new Promise(x => { r = x; }); return { p, r }; };
+      T.miembros.push(...jhMiembros(['u-bruno2', null, true]).map(m => ({ ...m, nombre: 'Bruno 2' })), ...jhMiembros(['u-ana', 'jh1', false], ['u-ana', 'jh2', true], ['u-ana', 'jh3', true]));
+      puertas['u-bruno2'] = puerta(); srv.yo = 'u-bruno2'; srv.alCambiar({ id: 'u-bruno2', email: 'otra@prueba.test' }); await espera(100);
+      await V.PORTAL.refrescar(true); await espera(150);
+      ok(!d.querySelector('.pv .cols') && V.PORTAL._st.d === null, 'mientras se carga, el repaso pinta lo de antes');
+      // la tercera cuenta entra y carga; la lectura vieja (de u-bruno2) llega después, leída ya con la sesión de u-ana
+      srv.yo = 'u-ana'; srv.alCambiar({ id: 'u-ana', email: 'ana@prueba.test' });
+      await hasta(() => V.PORTAL._st.uid === 'u-ana' && d.querySelector('.pv .cols'), 4000, 'la web de la tercera cuenta'); await espera(150);
+      puertas['u-bruno2'].r(); await espera(400);
+      igual([V.PORTAL._st.uid, jhEns(V)], ['u-ana', { jh2: 'Ana', jh3: 'Ana' }], 'la carga vieja pisa a la nueva');
+      await jhCli(d, 'Aire JH'); await jhAbrir(d, 'p1'); jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await espera(300);
+      igual(srv.escrito.map(e => e.tabla), ['aprobaciones'], 'la que decide no escribe de verdad'); await cerrarHoja();
+      // la entrada: el repaso no la repinta ni pinta lo de antes encima
+      srv.alCambiar(null); const f = await hasta(() => d.querySelector('form.ent-c input[type=email]'), 3000, 'la entrada');
+      f.value = 'a-medias@prueba'; await V.PORTAL.refrescar(true); await espera(200);
+      ok(d.querySelector('form.ent-c input[type=email]') === f && f.value === 'a-medias@prueba' && !d.querySelector('.pv .cols'), 'el repaso repinta la entrada o pinta lo de antes encima');
+    });
+  });
+  // ---- /mesa-90 · lote 3 ----
 
 
 

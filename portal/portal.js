@@ -4,7 +4,7 @@
 // hace: aprobar, pedir cambios con motivo y comentar.
 (function portal() {
   'use strict';
-  const V = '1.22';   // 1.22: on a phone held upright, a reel's video keeps to what shows above the approve bar (D-654); 1.21: a reel's video in its post's window, its ▶ in the cover's place, with its controls and the cover behind it; read with `leerCon` (a server without the column paints as before) and signed again if its address expires (D-601). 1.20 went in the ?v= only. 1.19: in «Tus pagos» a pago's amount goes with the last word of its name: a long concept never starts a line with «· 423,50 €» (D-526). 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
+  const V = '1.23';   // 1.23: a «look only» account rehearses (D-658, D-659): it sees and uses the web as its client, nothing is sent (the row the server would return, in memory until reload) and the bottom notice says «Ensayo: no se ha enviado.»; with more than two clients, the bar scrolls in one line (D-660). 1.22: on a phone held upright, a reel's video keeps to what shows above the approve bar (D-654); 1.21: a reel's video in its post's window, its ▶ in the cover's place, with its controls and the cover behind it; read with `leerCon` (a server without the column paints as before) and signed again if its address expires (D-601). 1.20 went in the ?v= only. 1.19: in «Tus pagos» a pago's amount goes with the last word of its name: a long concept never starts a line with «· 423,50 €» (D-526). 1.18: «Sobre la diapositiva N» with its checkbox and, for an account that only looks, one line instead of the comment box (D-450); an empty list line at the end isn't drawn (D-451). 1.17: a session's kind and its end's time, as its «Vista cliente» (D-429); «Cómo fue» with the followers (D-430). 1.16: a session's questions with their answers, as the «Vista cliente» (D-383). 1.15: a sporadic client (servicio «sesiones»): its sessions with their calendar, its tasks and notes, a session's sheet with its comments (D-378). 1.14: «Tu plan» (D-376).   // 1.13: a pending invoice with only a due date shows, as in «Vista cliente» (D-368); in landscape nothing sits under the notch (portal.css, D-366). 1.12: al parar lejos del punto de un mes, la tira se centra sola en el mes activo (D-P14, como D-338 de la Mesa). 1.11: lo visto simulando el iPhone: girar no aleja la página, los puntos al cambiar el alto, la inercia larga (D-P11 a D-P13). 1.10: con algo por aprobar y la página deslizando, abre arriba, con el aviso a la vista (D-P10). 1.9: el feed seguido, con todos los meses, la cabecera de meses y su movimiento, como la «Vista cliente» (feed continuo; feed-mov.js 1.0). 1.8: un cliente de solo contenido sin meses: su lista entera y sus sesiones que vienen, sin calendario, como la «Vista cliente» (D-312). 1.7: «Tus pagos» con el acuerdo de cuándo a cuándo, lo que incluye su paquete y la siguiente por su fecha (D-308). 1.6: a pantalla completa (D-293), «Ver más en Zernio» (D-294), la ventana de una publicación como Instagram (D-295), las flechas del carrusel (D-296), «Tus pagos» con su tramo, las entregas de un cliente de solo contenido y la reunión (D-297). 1.5: el aviso de demasiados intentos ya no promete un minuto (D-280). 1.4: la cuenta que solo mira: ve cada cliente como lo ve él, sin aprobar, pedir cambios ni comentar (D-266). 1.3: el monograma a la izquierda de la barra, sin pulsar, y la página con las medidas de la «Vista cliente» (D-264)
   const app = document.getElementById('app');
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* */ }   // el feed se coloca solo en su mes: al recargar, el navegador no lo mueve a donde estaba
   const CFG = window.PORTAL_CONFIG || {};
@@ -67,27 +67,28 @@
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
   let toastT = 0;
-  function toast(t) { clearTimeout(toastT); document.querySelectorAll('.toast').forEach(x => x.remove()); const el = h('div', { class: 'toast', role: 'status', text: t }); document.body.append(el); toastT = setTimeout(() => el.remove(), 4000); }
+  function toast(t, ms = 4000) { clearTimeout(toastT); document.querySelectorAll('.toast').forEach(x => x.remove()); const el = h('div', { class: 'toast', role: 'status' }, t); document.body.append(el); toastT = setTimeout(() => el.remove(), ms); }
   const frase = t => { t = String(t || '').trim(); if (!t) return 'No se pudo.'; t = t[0].toUpperCase() + t.slice(1); return /[.!?]$/.test(t) ? t : t + '.'; };
   const msgError = e => !e ? 'No se pudo.' : e.codigo === 'red' ? 'Sin conexión: inténtalo otra vez.' : e.codigo === 'codigo' ? 'Ese código no vale o ha caducado. Pide otro.' : e.status === 409 ? frase(e.message || 'Ha cambiado: vuelve a mirarla') : e.status === 429 ? frase(e.message || 'Demasiados intentos: espera unos minutos y vuelve a probar') : e.status === 401 ? 'Tu sesión ha caducado: vuelve a entrar.' : frase(e.message);
 
   // ---------- servidor ----------
   let S = null;
   try { S = window.Supa.crear({ url: CFG.url, publica: CFG.publica, clave: 'portal-sesion' }); } catch (e) { S = null; }
-  const POR = 'Solo mirar: con esta cuenta no se aprueba, no se piden cambios ni se comenta.';   // D-266
-  const SOLO = 'Solo puedes mirar.';   // donde no hay botones apagados con su línea (D-450)
+  const ENSAYO = 'Ensayo: no se ha enviado.';   // la única señal del ensayo, al actuar (D-659)
   const casilla = () => h('span', { class: 'tog-c', 'aria-hidden': 'true' }, ico('check'));   // «Sobre la diapositiva N»: vacía apagado, con su visto encendido (D-450)
-  const st = { observa: new Set(), todoMira: false, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
+  const st = { ensayo: new Map(), ens: new Map(), bor: new Map(), uid: null, clisPos: null, arranque: 0, clientes: [], cli: null, d: null, mes: null, tab: 'cal', verAnt: null, urls: new Map(), cargando: false, error: '', abierta: null, gen: 0, carga: 0, sucio: false, codigoEn: 0, ys: new Map(), colsDe: '', mesDe: new Map() };
 
+  // sus filas de `miembros` y en qué clientes ensaya. `observa` (D-266): una cuenta que solo mira, que aquí ensaya (D-658); un
+  // servidor que aún no la tiene contesta 400 y se lee como siempre, sin ensayo
+  async function leerMios(repaso) {
+    const yo = S.usuario() && S.usuario().id;   // la cuenta con la que se lee: si cambia mientras tanto, lo leído no es suyo
+    try { const l = (await S.leer('miembros?select=cliente_id,nombre,observa,user_id')) || []; return { mios: l, ensayo: ensayaEn(l, true, yo) }; }
+    catch (e) { if (e.status !== 400) throw e; if (repaso) return { ensayo: null }; return { mios: (await S.leer('miembros?select=cliente_id,nombre')) || [], ensayo: new Map() }; }
+  }
   async function cargarClientes() {
-    // `observa` (D-266): una cuenta que solo mira; un servidor que aún no la tiene contesta 400 y se lee como siempre
-    let mios;
-    try { mios = await S.leer('miembros?select=cliente_id,nombre,observa'); }
-    catch (e) { if (e.status !== 400) throw e; mios = await S.leer('miembros?select=cliente_id,nombre'); }
-    st.observa = new Set((mios || []).filter(m => m.observa === true).map(m => m.cliente_id));
-    st.todoMira = !!(mios || []).length && (mios || []).every(m => m.observa === true);
+    const { mios, ensayo } = await leerMios();
     const ids = [...new Set((mios || []).map(m => m.cliente_id))];
-    if (!ids.length) return [];
+    if (!ids.length) return { clientes: [], ensayo };
     // `metricas` (D-294), el acuerdo y el servicio (D-297) y el acuerdo de cuándo a cuándo con su paquete (D-308): un servidor que
     // aún no los tiene contesta 400 y se lee como antes, un escalón cada vez
     // «Tu plan» (D-376): lo del mes sin IVA, su IVA, lo que no incluye y sus condiciones, otro escalón
@@ -96,7 +97,24 @@
     for (const cols of [`${C0},${C1},${C2},${C3}`, `${C0},${C1},${C2}`, `${C0},${C1}`, C0]) {
       try { l = await S.leer(`clientes?select=${cols}&id=in.(${en})`); break; } catch (e) { if (e.status !== 400 || cols === C0) throw e; }
     }
-    return (l || []).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return { clientes: (l || []).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), ensayo };
+  }
+  // Quién ensaya, cliente a cliente (D-658): lo decide la fila propia de `miembros` (la sesión, por su `user_id`), nunca las de
+  // otros (el dueño las lee todas). Propia con `observa`: ensaya, con su nombre de autor. Propia sin `observa`: decide y escribe de
+  // verdad. Sin fila propia (el dueño, que no es miembro): ensaya (D-658: también al comentar, decisión de Kevin del 10/12/2026).
+  // Ante la duda no hay ensayo: sin `observa`, sin `id` de la sesión o con una fila sin `user_id`. Cada cliente que ensaya, con el
+  // nombre de autor y si es del dueño (lo que pondría el servidor, `firmar`).
+  function ensayaEn(filas, conObserva, yo) {
+    const m = new Map(), por = new Map(), ahora = S && S.usuario() && S.usuario().id;
+    if (!conObserva || typeof yo !== 'string' || !yo || ahora !== yo) return m;
+    for (const f of filas) { if (!por.has(f.cliente_id)) por.set(f.cliente_id, []); por.get(f.cliente_id).push(f); }
+    for (const [c, l] of por) {
+      if (l.some(f => typeof f.user_id !== 'string')) continue;
+      const mia = l.find(f => f.user_id === yo);
+      if (!mia) m.set(c, { nombre: 'Kevin · Uribe Visuals', kevin: true });   // lo que pondría el servidor al dueño
+      else if (mia.observa === true) m.set(c, { nombre: String(mia.nombre || ''), kevin: false });
+    }
+    return m;
   }
   // una lectura con columnas nuevas (D-297): un servidor que aún no las tiene contesta 400 y se lee sin ellas
   const leerCon = (t, cols, extra, resto) => S.leer(`${t}?select=${cols},${extra}${resto}`).catch(e => { if (e.status !== 400) throw e; return S.leer(`${t}?select=${cols}${resto}`); });
@@ -121,8 +139,82 @@
     if (mal && (mal.reason.status === 401 || mal.reason.codigo === 'sesion')) throw mal.reason;
     if (r.slice(0, 3).some(x => x.status === 'rejected')) throw r.slice(0, 3).find(x => x.status === 'rejected').reason;   // sin publicaciones ni conversación, no se pinta
     const v = (i, k) => (r[i].status === 'fulfilled' ? r[i].value || [] : prev[k] || []);   // un panel que falla se queda como estaba
-    return { pubs: v(0, 'pubs').map(visto), aprs: v(1, 'aprs'), coms: v(2, 'coms'), ses: v(3, 'ses'), meses: v(4, 'meses'), pagos: v(5, 'pagos'), ents: v(6, 'ents'), tn: v(7, 'tn'), cses: v(8, 'cses'),
-      entsMal: r[6].status === 'rejected' && (!prev.ents || !!prev.entsMal) };   // una lectura fallida no es «sin entregas» (lección 94)
+    return conEnsayo(cli, { cli, pubs: v(0, 'pubs').map(visto), aprs: v(1, 'aprs'), coms: v(2, 'coms'), ses: v(3, 'ses'), meses: v(4, 'meses'), pagos: v(5, 'pagos'), ents: v(6, 'ents'), tn: v(7, 'tn'), cses: v(8, 'cses'),
+      entsMal: r[6].status === 'rejected' && (!prev.ents || !!prev.entsMal),   // una lectura fallida no es «sin entregas» (lección 94)
+      csesMal: r[8].status === 'rejected' && (!prev.cses || !!prev.csesMal) });   // ni «sin comentarios» (lección 2): la hoja de la sesión lo dice
+  }
+  // ---------- el ensayo (D-659) ----------
+  // En un cliente en ensayo (D-658) nada se envía: aprobar, pedir cambios, deshacer y comentar crean aquí la fila que devolvería el
+  // servidor y la pantalla sigue por el mismo camino. Vive solo en memoria, por cuenta y cliente: dura hasta recargar y se vacía al
+  // cambiar de cuenta. Se pone encima de lo leído al final de `cargarDatos` (antes de que `refrescar` compare), y solo si ese
+  // cliente ensaya en ese momento. Un id propio, que no choca con uno del servidor (uuid).
+  let ensN = 0;
+  const ensClave = cli => ((S && S.usuario() && S.usuario().id) || '') + '|' + cli;
+  const deEnsayo = x => typeof (x && x.id) === 'string' && x.id.startsWith('ensayo-');
+  const tarde = x => Date.parse(x.hora) || 0;
+  function vaciarEnsayo() { st.ens.clear(); st.bor.clear(); st.ensayo = new Map(); }
+  // La última decisión de verdad de una publicación: una de ensayo cuenta mientras siga siendo la que había al tomarla (`tras`).
+  // Así no se compara la hora del aparato con la del servidor (lección 17): lo que decide después el cliente de verdad gana.
+  // una decisión de ensayo va justo detrás de la de verdad que había al tomarla (`tras`), no por la hora del aparato: la última de
+  // la lista (la que nombra el estado, `ultimaMia`) es la que manda. Igual al decidir que al releer: no repinta al minuto
+  const juntaAprs = (l, m) => { const r = [...l]; for (const a of m) { let j = a.tras ? r.findIndex(x => !deEnsayo(x) && String(x.id) === a.tras) + 1 : 0; while (j < r.length && deEnsayo(r[j])) j++; r.splice(j, 0, a); } return r; };
+  const ultimaReal = (l, pid) => { const r = l.filter(a => a.pid === pid && !deEnsayo(a)).reduce((m, a) => (!m || tarde(a) >= tarde(m) ? a : m), null); return r ? String(r.id) : ''; };
+  // En cada repaso se vuelve a mirar quién ensaya (D-659): un cliente que deja de ensayar (o cambia de nombre de autor) pierde lo
+  // ensayado y sus borradores de ensayo; uno que empieza, empieza vacío.
+  function ponerEnsayo(m) {
+    for (const [c, v] of st.ensayo) {
+      const n = m.get(c); if (n && n.nombre === v.nombre && n.kevin === v.kevin) continue;
+      st.ens.delete(ensClave(c)); for (const k of [...st.bor.keys()]) if (k.startsWith(c + '|')) st.bor.delete(k);
+    }
+    st.ensayo = m;
+  }
+  // los borradores: los de un cliente en ensayo, solo en memoria (se van al recargar, como lo ensayado); los demás, en este navegador
+  const borGet = (cli, k) => (st.ensayo.has(cli) ? st.bor.get(cli + '|' + k) : lsGet(k)) || '';
+  const borSet = (cli, k, v) => { if (!st.ensayo.has(cli)) return lsSet(k, v); if (v == null || v === '') st.bor.delete(cli + '|' + k); else st.bor.set(cli + '|' + k, v); };
+  function conEnsayo(cli, d) {
+    const sin = l => l.filter(x => !deEnsayo(x));   // lo de antes que devuelve un panel que falla ya lo llevaba: sin repetir
+    d.aprs = sin(d.aprs); d.coms = sin(d.coms); d.cses = sin(d.cses);
+    const e = st.ensayo.has(cli) && st.ens.get(ensClave(cli)); if (!e) return d;
+    const junta = (l, m) => m.length ? [...l, ...m].sort((a, b) => tarde(a) - tarde(b)) : l;
+    d.aprs = juntaAprs(d.aprs, e.aprobaciones); d.coms = junta(d.coms, e.comentarios); d.cses = junta(d.cses, e.comentarios_sesion);
+    // el estado, con la regla del servidor (`comprobar_aprobacion`, `aplicar_aprobacion`): una decisión de ensayo cuenta si es de
+    // la versión que se ve, sigue sin otra de verdad después (`tras`) y la publicación admite esa decisión; lo programado y lo
+    // publicado no
+    if (e.aprobaciones.length) d.pubs = d.pubs.map(p => {
+      const mias = e.aprobaciones.filter(a => a.pid === p.pid); if (!mias.length) return p;
+      const ult = ultimaReal(d.aprs, p.pid); let estado = p.estado;
+      for (const a of mias) if (a.tras === ult && a.version === p.version && p.visible && (a.decision === 'retirada' ? ['aprobada', 'cambios'] : ['por_aprobar', 'aprobada', 'cambios']).includes(estado))
+        estado = a.decision === 'retirada' ? 'por_aprobar' : a.decision;
+      return estado === p.estado ? p : { ...p, estado };
+    });
+    return d;
+  }
+  const rechazo = (status, message) => Object.assign(new Error(message), { status, message });
+  // Lo que escribe la web: al servidor o, en ensayo, aquí. Las comprobaciones son las del servidor, con lo leído.
+  async function escribir(tabla, cols, fila) {
+    const cli = fila.cliente_id;
+    if (!st.d || st.d.cli !== cli) throw rechazo(409, tabla === 'comentarios_sesion' ? 'la sesión ha cambiado: vuelve a abrirla' : 'la publicación ha cambiado: vuelve a mirarla');   // lo que se ve aún es de otro cliente (cambiando de cliente)
+    if (!st.ensayo.has(cli)) return S.insertar(`${tabla}?select=${cols}`, [fila], { devolver: true });
+    const p = fila.pid && st.d && st.d.pubs.find(x => x.pid === fila.pid);
+    if (tabla === 'comentarios_sesion') { if (!(st.d && st.d.ses.some(x => x.id === fila.sesion))) throw rechazo(404, 'sesión no encontrada'); }
+    else {
+      if (!p || !p.visible) throw rechazo(404, 'publicación no encontrada');
+      if (p.version !== fila.version) throw rechazo(409, 'la publicación ha cambiado: vuelve a mirarla');
+      if (tabla === 'aprobaciones' && fila.decision === 'retirada' && !['aprobada', 'cambios'].includes(p.estado)) throw rechazo(409, 'no hay ninguna decisión que retirar');
+      if (tabla === 'aprobaciones' && fila.decision !== 'retirada' && !['por_aprobar', 'aprobada', 'cambios'].includes(p.estado)) throw rechazo(409, 'esta publicación no espera tu decisión');
+    }
+    const k = ensClave(cli), e = st.ens.get(k) || { aprobaciones: [], comentarios: [], comentarios_sesion: [] }; st.ens.set(k, e);
+    const yo = st.ensayo.get(cli), x = { ...fila, id: 'ensayo-' + (++ensN) + '-' + Date.now().toString(36), autor_nombre: yo.nombre, hora: new Date().toISOString() };
+    if (tabla === 'aprobaciones') { if (x.decision !== 'cambios') x.motivo = null; x.tras = ultimaReal((st.d && st.d.aprs) || [], fila.pid); }
+    else { x.de_kevin = yo.kevin; x.resuelto = null; }
+    e[tabla].push(x);
+    return [{ ...x }];
+  }
+  // el aviso: en ensayo, su marca primero y debajo, entero, el que vería el cliente (D-659). Lo dice lo que devolvió `escribir`
+  // (una fila de ensayo), no quién ensaya ahora: un repaso pudo cambiarlo mientras se escribía
+  function avisar(fila, t) {
+    if (!(fila || []).some(deEnsayo)) { if (t) toast(t); return; }
+    toast(t ? [h('span', { class: 'toast-e', text: ENSAYO }), ' ', h('span', { class: 'toast-t', text: t })] : ENSAYO, t ? 6000 : 4000);
   }
   // URL firmadas (10 minutos): se piden juntas y se guardan hasta un minuto antes de caducar.
   async function urls(rutas, bucket = 'fotos') {
@@ -141,7 +233,7 @@
   const legal = () => h('footer', { class: 'legal' }, h('a', { href: 'privacidad.html', text: 'Privacidad' }), h('a', { href: 'aviso-legal.html', text: 'Aviso legal' }));
   const entrada = c => h('div', { class: 'ent' }, c, legal());
   function pintarEntrada(paso, correo, error, tecleado) {
-    st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
+    vaciarEnsayo(); st.uid = null; st.cli = null; st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
     document.querySelectorAll('.dlg,.velo,.toast').forEach(x => x.remove());
     const err = error ? h('p', { class: 'err', id: 'ent-err' }, ico('alert'), error) : null;
     if (paso !== 'codigo') {
@@ -200,15 +292,20 @@
     if (!S) { app.replaceChildren(h('p', { class: 'cargando', text: 'El portal aún no está configurado.' })); return; }
     if (!S.usuario()) return pintarEntrada('correo', lsGet('portal-correo') || '');
     app.replaceChildren(h('p', { class: 'cargando', text: 'Cargando tu calendario…' }));
+    vaciarEnsayo(); st.uid = S.usuario().id || null;   // otra cuenta pudo entrar sin recargar (D-659)
+    st.cli = null; st.d = null;   // y un repaso en vuelo no pinta lo de antes mientras se lee (sin ensayo: escribiría)
+    const g = ++st.arranque; st.carga++;   // si arranca otra vez mientras tanto (otra cuenta en otra pestaña), esta no toca nada
     try {
-      st.clientes = await cargarClientes();
+      const { clientes, ensayo } = await cargarClientes(); if (g !== st.arranque) return;
+      st.clientes = clientes; st.ensayo = ensayo;
       if (!st.clientes.length) { pintarSinCliente(); return; }
       const pref = lsGet('portal-cliente');
-      st.cli = (st.clientes.find(c => c.id === pref) || st.clientes[0]).id;
-      const n = ++st.carga, d = await cargarDatos(st.cli); if (n !== st.carga) return;
+      const cli = (st.clientes.find(c => c.id === pref) || st.clientes[0]).id; st.cli = cli;
+      const n = ++st.carga, d = await cargarDatos(cli); if (n !== st.carga || g !== st.arranque) return;
       st.d = d; st.mes = mesAbrir(); st.error = '';
       pintar();
     } catch (e) {
+      if (g !== st.arranque) return;
       if (e.status === 401 || e.codigo === 'sesion') return pintarEntrada('correo', lsGet('portal-correo') || '', 'Tu sesión ha caducado: vuelve a entrar.');
       pintarError(msgError(e));
     }
@@ -225,7 +322,7 @@
   }
   async function salir() {
     try { Object.keys(localStorage).filter(k => /^portal-(borrador|motivo)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* sin almacenamiento */ }
-    await S.salir(); st.urls.clear(); st.d = null; lsSet('portal-cliente', null); pintarEntrada('correo', lsGet('portal-correo') || '');
+    vaciarEnsayo(); await S.salir(); st.urls.clear(); st.d = null; lsSet('portal-cliente', null); pintarEntrada('correo', lsGet('portal-correo') || '');
   }
 
   // Pintar en su sitio (feed continuo): la primera vez de un cliente, la página entera (`pintarTodo`); después, solo lo que
@@ -239,9 +336,8 @@
     // con la página como el que desliza, lo de encima del feed (el aviso, la barra) puede cambiar de alto: el feed se queda donde se
     // ve (el navegador lo hace solo donde sabe; Safari no) y el motor lo sabe (su ancla se mueve con él)
     const F0 = !cont && st.feed && st.feed.mov && st.feed.movModo === 'win' ? st.feed : null, y0 = scrollY, g0 = F0 ? F0.grid.getBoundingClientRect().top + y0 : 0;
-    const top = pintarTop(cli, cont), tira = pintarTira();
-    if (top.sig !== st.sigTop) { pv.querySelector(':scope > .pv-top').replaceWith(top.nodo); st.sigTop = top.sig; }
-    if (tira.sig !== st.sigTira) { app.querySelector(':scope > .pv-obs')?.remove(); if (tira.nodo) app.prepend(tira.nodo); st.sigTira = tira.sig; }
+    const top = pintarTop(cli, cont);
+    if (top.sig !== st.sigTop) { pv.querySelector(':scope > .pv-top').replaceWith(top.nodo); st.sigTop = top.sig; colocarClis(); }
     const av = pintarAviso(), avV = pv.querySelector(':scope > .aviso');
     if (av.sig !== st.sigAviso) { if (avV) avV.remove(); if (av.nodo) pv.querySelector(':scope > .pv-top').after(av.nodo); st.sigAviso = av.sig; }
     if (F0 && F0 === st.feed) { const d = F0.grid.getBoundingClientRect().top + scrollY - g0; if (Math.abs(d) >= 1) F0.mov.corregir(Math.max(0, y0 + d), d); }
@@ -277,28 +373,37 @@
         h('span', { text: 'Ábrelas una a una: puedes aprobar o pedir cambios.' })),
       h('button', { type: 'button', class: 'btn p', text: pend.length === 1 ? 'Revisarla' : 'Revisarlas', onclick: () => { const p = pendientes()[0]; if (p) abrir(p.pid, true); } })) : null };
   }
-  function pintarTira() {
-    const sig = st.todoMira ? st.cli + '|' + st.clientes.map(c => c.id + c.nombre).join(',') : '';
-    return { sig, nodo: st.todoMira ? h('div', { class: 'pv-obs', role: 'region', 'aria-label': 'Cuenta que solo mira' },
-      h('span', { class: 'pv-obs-t' }, h('b', { text: 'Solo mirar' }), ' · ves cada calendario como lo ve su cliente'),
-      st.clientes.length > 1 ? h('span', { class: 'pv-obs-l', text: 'Ver como' }) : null,
-      st.clientes.length > 1 ? st.clientes.map(c => h('button', { type: 'button', class: 'pv-obs-c' + (c.id === st.cli ? ' on' : ''), 'aria-pressed': String(c.id === st.cli), text: c.nombre, onclick: () => irA(c.id) })) : null) : null };
-  }
   function pintarTop(cli, cont) {
     // los meses ya no van aquí: la cabecera de meses va arriba del feed (feed continuo)
-    const sig = [st.cli, st.todoMira, st.clientes.map(c => c.id + c.nombre).join(',')].join('|');
+    const sig = [st.cli, st.clientes.map(c => c.id + c.nombre).join(',')].join('|');
     return { sig, nodo: h('header', { class: 'pv-top' },
       h('img', { class: 'pv-marca', src: 'marca/monograma.svg', alt: 'Uribe Visuals', width: '24', height: '24' }),   // la marca, sin pulsar (D-264)
-      // la cuenta que solo mira ve, como el cliente, solo su nombre; cambia de cliente en la tira (D-266)
-      h('nav', { class: 'pv-clis', 'aria-label': 'Tus cuentas' }, (st.todoMira ? st.clientes.filter(c => c.id === st.cli) : st.clientes).map(c => h('button', { type: 'button', class: 'pv-cli' + (c.id === st.cli ? ' on' : ''), 'aria-current': c.id === st.cli ? 'page' : null, text: c.nombre,
+      h('nav', { class: 'pv-clis' + (st.clientes.length > 2 ? ' desliza' : ''), 'aria-label': 'Tus cuentas' }, st.clientes.map(c => h('button', { type: 'button', class: 'pv-cli' + (c.id === st.cli ? ' on' : ''), 'aria-current': c.id === st.cli ? 'page' : null, text: c.nombre,
         onclick: () => irA(c.id) }))),
       h('button', { type: 'button', class: 'pv-salir', onclick: salir, 'aria-label': 'Salir' }, ico('out'), h('span', { class: 'tx', text: 'Salir' }))) };
+  }
+  // con más de dos clientes, la barra va en una línea que se desliza (D-660): el elegido, a la vista y, si se puede, en el centro, al
+  // pintarla con otro cliente o con otro ancho. Movida a mano (el dedo, la rueda, el foco del teclado) se queda donde se dejó: también
+  // si se vuelve a pintar igual (un esporádico se repinta entero cada minuto) o solo cambia el alto (en el iPhone, la barra de
+  // Safari al deslizar la página). `st.clisPos`: el cliente, el ancho, dónde está y si se movió a mano.
+  function colocarClis() {
+    const nav = app.querySelector('.pv-clis.desliza'), on = nav && nav.querySelector('.pv-cli.on'); if (!on) return;
+    const w = nav.clientWidth, P = st.clisPos;
+    if (!nav._oido) {
+      nav._oido = true;
+      nav.addEventListener('scroll', () => { const q = st.clisPos; if (!q || q.nav !== nav) return; if (Math.abs(nav.scrollLeft - q.puesto) > 1) q.mano = true; q.x = nav.scrollLeft; }, { passive: true });
+    }
+    if (P && P.cli === st.cli && P.w === w && P.mano) { P.nav = nav; P.puesto = P.x; if (Math.abs(nav.scrollLeft - P.x) > 1) nav.scrollLeft = P.x; return; }
+    const rn = nav.getBoundingClientRect(), ro = on.getBoundingClientRect();
+    const x = nav.scrollWidth <= nav.clientWidth ? 0 : Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, nav.scrollLeft + ro.left - rn.left - (rn.width - ro.width) / 2));
+    st.clisPos = { cli: st.cli, w, nav, x, puesto: x, mano: false };
+    if (Math.abs(nav.scrollLeft - x) > 1) nav.scrollLeft = x;
   }
   // la página entera: al entrar, al cambiar de cliente o si pasa a ser (o deja de ser) de solo contenido
   function pintarTodo() {
     const cli = st.clientes.find(c => c.id === st.cli), esp = !!(cli && cli.servicio === 'sesiones'), cont = !!(cli && cli.servicio === 'contenido') || esp;   // un esporádico, sin meses ni feed (D-378)
     if (cont) limpiarFeed();
-    const top = pintarTop(cli, cont), tira = pintarTira(), av = pintarAviso();
+    const top = pintarTop(cli, cont), av = pintarAviso();
     // la columna derecha solo si tiene algo; sin ella, el calendario ocupa su sitio (como la «Vista cliente» de la Mesa, D-230, D-246)
     const lado = pintarLado(cli);
     // de solo contenido (D-312): su lista entera, sin calendario ni meses, y «Tus pagos» a la derecha, como la «Vista cliente»
@@ -307,8 +412,8 @@
     const pie = h('footer', { class: 'pie' }, h('a', { href: 'privacidad.html', text: 'Privacidad' }), h('a', { href: 'aviso-legal.html', text: 'Aviso legal' }), h('span', { text: 'Uribe Visuals' }));
     const y = window.scrollY, k = st.cli + '|' + st.mes;
     if (st.colsDe !== k) st.ys = new Map(); else scrollCols();   // otro cliente u otro mes: arriba
-    app.replaceChildren(...[tira.nodo, h('div', { class: 'pv' }, top.nodo, av.nodo, cols, pie)].filter(Boolean));
-    st.sigTop = top.sig; st.sigTira = tira.sig; st.sigAviso = av.sig; st.pvDe = st.cli + '|' + cont;
+    app.replaceChildren(h('div', { class: 'pv' }, top.nodo, av.nodo, cols, pie));
+    st.sigTop = top.sig; st.sigAviso = av.sig; st.pvDe = st.cli + '|' + cont; colocarClis();
     window.scrollTo(0, y);
     lleno();
     scrollCols(true);
@@ -334,11 +439,11 @@
     if (!volver) { l.forEach(e => st.ys.set(claveCol(e), e.scrollTop)); return; }
     l.forEach(e => { const v = st.ys.get(claveCol(e)); if (v) e.scrollTop = v; });
   }
-  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => lleno());   // la cabecera, con cada letra que llega (600 y 800 se piden al pintar)
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { lleno(); colocarClis(); });   // la cabecera, con cada letra que llega (600 y 800 se piden al pintar)
   let llenoRaf = 0;
   // una vez por cuadro (lección 113); y los puntos de los meses otra vez: el alto de la pantalla cambió (sin esto, al bajar el alto de la
   // ventana los puntos se quedaban en los de antes hasta otro cambio de tamaño del contenido; D-P12)
-  window.addEventListener('resize', () => { cancelAnimationFrame(llenoRaf); llenoRaf = requestAnimationFrame(() => { lleno(); seguro(cabColocar); }); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(llenoRaf); llenoRaf = requestAnimationFrame(() => { lleno(); seguro(cabColocar); colocarClis(); }); });
 
   async function irA(id) {
     if (id === st.cli) return;
@@ -347,7 +452,6 @@
     const d = await cargarDatos(id).catch(e => { if (n === st.carga) pintarError(msgError(e)); return null; });
     if (d && n === st.carga) { st.d = d; const m = st.mesDe.get(id); st.mes = m && mesesDisponibles().includes(m) ? (st.abrirArriba = false, m) : mesAbrir(); pintar(); }
   }
-  const soloMira = () => st.observa.has(st.cli);   // D-266
   function seguro(f) { try { return f(); } catch (e) { if (window.console) console.error(e); return null; } }
   // ---------- el feed ----------
   // Un nodo que se conserva por cliente (st.feed): `pintar()` no lo rehace; solo cambia las casillas cuya firma cambió (foto, estado,
@@ -604,21 +708,22 @@
       // the questions (D-383), as the «Vista cliente» draws them: a text from before above, then each group with its questions and their answers
       : a.tipo === 'preguntas' ? [a.texto ? texto(a.texto) : null, ...(a.grupos || []).map(g => h('div', { class: 'es-g' }, h('p', { class: 'es-pt es-pqg', text: g.nombre }), (g.items || []).map(i => h('div', { class: 'es-it es-pq' }, h('b', { text: i.p }), String(i.r || '').trim() ? texto(i.r) : null))))]
       : texto(a.texto));
-    const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id); return l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
+    const hilo = () => { const l = (st.d.cses || []).filter(c => c.sesion === id), lista = l.length ? h('ol', {}, l.map(c => h('li', { class: 'cm' + (c.de_kevin ? ' kv' : '') }, h('span', { class: 'q' }, h('b', { text: c.de_kevin ? 'Uribe Visuals' : c.autor_nombre }), cuando(c.hora)), h('p', { text: c.texto })))) : null; return st.d.csesMal ? [h('p', { class: 'vacio', text: 'No se pudo leer la conversación: vuelve a abrirla en un momento.' }), lista].filter(Boolean) : lista || h('p', { class: 'vacio', text: 'Aún sin comentarios.' }); };
     const caja = h('div', { class: 'es-hilo' }, hilo());
-    const mira = soloMira(), k = 'portal-borrador-s-' + id;   // la cuenta que solo mira: ni la caja ni su botón, una línea (D-450)
+    const k = 'portal-borrador-s-' + id, bc = st.cli;
     const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
-    if (!mira) ta.value = lsGet(k) || '';
+    ta.value = borGet(bc, k);
     const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
     const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
-    ta.addEventListener('input', () => { if (mira) return; lsSet(k, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+    ta.addEventListener('input', () => { borSet(bc, k, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
     env.addEventListener('click', async () => {
-      const t = ta.value.trim(); if (!t || soloMira()) return; env.disabled = true; err.hidden = true;
+      const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
       try {
         st.gen++;
-        const fila = await S.insertar(`comentarios_sesion?select=${C_CS}`, [{ cliente_id: st.cli, sesion: id, texto: t }], { devolver: true });
-        st.gen++; st.d.cses = [...(st.d.cses || []), ...(fila || [])]; ta.value = ''; lsSet(k, null); ta.style.height = '';
-        caja.replaceChildren(hilo()); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true;
+        const cli = st.cli, fila = await escribir('comentarios_sesion', C_CS, { cliente_id: cli, sesion: id, texto: t });
+        st.gen++; if (!st.d || st.d.cli !== cli) return;   // mientras se escribía, otra cuenta u otro cliente
+        st.d.cses = [...(st.d.cses || []), ...(fila || [])]; ta.value = ''; borSet(bc, k, null); ta.style.height = '';
+        caja.replaceChildren(...[].concat(hilo())); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true; avisar(fila, '');
       } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; }
     });
     const cont = x.contenido || [];
@@ -626,7 +731,7 @@
       h('button', { type: 'button', class: 'plan-x', 'aria-label': 'Cerrar', onclick: quitar }, ico('x')),
       h('div', { class: 'es-cab' }, h('h2', { id: 'h-hs', tabindex: '-1', text: x.nombre }), h('p', { text: [nomSes(x) !== String(x.nombre || '').trim() ? nomSes(x) : '', tramoSes(x)].filter(Boolean).join(' · ') })),
       h('div', { class: 'es-cue' }, cont.length ? cont.map(ap) : h('p', { class: 'vacio', text: 'Aún sin detalles.' }), h('div', { class: 'es-com' }, h('h3', { text: 'Comentarios' }), caja)),
-      h('div', { class: 'es-pie' }, mira ? h('p', { class: 'mira', text: SOLO }) : [h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err]));
+      h('div', { class: 'es-pie' }, h('div', { class: 'escr' }, h('div', { class: 'fila' }, ta, env)), err));
     dlg._quitar = quitar; velo.addEventListener('click', quitar);
     document.body.append(velo, dlg);
     const xb = dlg.querySelector('.plan-x'); (xb.offsetParent ? xb : dlg.querySelector('#h-hs')).focus({ preventScroll: true });
@@ -839,7 +944,7 @@
   }
 
   // ---------- una publicación ----------
-  const borrador = pid => lsGet('portal-borrador-' + pid) || '';
+  const borrador = pid => borGet(st.cli, 'portal-borrador-' + pid);
   // abrir una publicación. Tocar una casilla de otro mes lo hace activo, sin mover el feed (como en la Mesa); «Revisarla» y
   // «Siguiente por aprobar» (llevar) lo hacen activo y llevan el feed, con el salto, hasta que su casilla se vea entera
   function abrir(pid, llevar) {
@@ -878,23 +983,24 @@
       ...aprs.filter(a => a.decision === 'cambios').map(a => ({ t: a.hora, el: h('li', { class: 'cm dec' }, h('span', { class: 'q' }, h('b', { text: a.autor_nombre }), cuando(a.hora) + ' · pidió cambios' + (a.version !== p.version ? ' · de una versión anterior' : '')),
         a.diapositiva ? h('span', { class: 'sl', text: 'Diapositiva ' + a.diapositiva }) : null, h('p', { text: a.motivo })) })),
     ].sort((x, y) => x.t.localeCompare(y.t)).map(x => x.el));
-    if (!escr && soloMira()) escr = h('div', { class: 'escr' }, h('p', { class: 'mira', text: SOLO }));   // ni la caja, ni su botón, ni «Sobre la diapositiva»: una línea (D-450)
     if (!escr) {
       const ta = h('textarea', { rows: '1', placeholder: 'Escribe un comentario…', 'aria-label': 'Comentario', maxlength: '2000' });
       ta.value = borrador(p.pid);
       const env = h('button', { type: 'button', class: 'env', 'aria-label': 'Enviar comentario', disabled: !ta.value.trim() }, ico('send'));
       const tog = h('button', { type: 'button', class: 'tog', 'aria-pressed': 'false', hidden: true }, casilla(), h('span'));
       const err = h('p', { class: 'err-p', role: 'alert', hidden: true });
-      ta.addEventListener('input', () => { if (soloMira()) return; lsSet('portal-borrador-' + p.pid, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+      const bc = st.cli;
+      ta.addEventListener('input', () => { borSet(bc, 'portal-borrador-' + p.pid, ta.value); env.disabled = !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
       tog.addEventListener('click', () => { const v = tog.getAttribute('aria-pressed') !== 'true'; tog.setAttribute('aria-pressed', String(v)); if (st.abierta) st.abierta.tog = v; });
       env.addEventListener('click', async () => {
-        const t = ta.value.trim(); if (!t || soloMira()) return; env.disabled = true; err.hidden = true;
+        const t = ta.value.trim(); if (!t) return; env.disabled = true; err.hidden = true;
         try {
           const dia = tog.hidden || tog.getAttribute('aria-pressed') !== 'true' ? null : st.abierta.slide;
           st.gen++;
-          const fila = await S.insertar(`comentarios?select=${C_COM}`, [{ cliente_id: st.cli, pid: p.pid, version: (st.abierta && st.abierta.version) || p.version, diapositiva: dia, texto: t }], { devolver: true });
-          st.gen++; st.d.coms.push(...(fila || [])); ta.value = ''; lsSet('portal-borrador-' + p.pid, null); ta.style.height = '';
-          pintarHoja(); pintar();
+          const cli = st.cli, fila = await escribir('comentarios', C_COM, { cliente_id: cli, pid: p.pid, version: (st.abierta && st.abierta.version) || p.version, diapositiva: dia, texto: t });
+          st.gen++; if (!st.d || st.d.cli !== cli) return;   // mientras se escribía, otra cuenta u otro cliente
+          st.d.coms.push(...(fila || [])); ta.value = ''; borSet(bc, 'portal-borrador-' + p.pid, null); ta.style.height = '';
+          pintarHoja(); pintar(); avisar(fila, '');
         } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; if (e.status === 409) await refrescar(true); }
       });
       escr = h('div', { class: 'escr' }, tog, h('div', { class: 'fila' }, ta, env), err);
@@ -905,9 +1011,8 @@
     const cab = h('div', { class: 'dl-h' }, h('h2', { id: 'h-pub', text: p.nombre }), h('p', { text: fechaPub(p) }), pildora(p, ultimaMia));
     const aviso = otraVersion ? h('p', { class: 'cambio', role: 'status' }, ico('hist'), 'Kevin acaba de cambiarla: esto es lo nuevo.')
       : cambiado ? h('p', { class: 'cambio' }, ico('hist'), 'Ha cambiado después de tu última decisión: míralo otra vez.') : null;
-    const lista = coms.length || aprs.some(a => a.decision === 'cambios') ? hilo : h('p', { class: 'vacio', text: soloMira() ? 'Aún no hay comentarios.' : 'Aún no hay comentarios. Si algo no te encaja, dilo aquí.' });
-    const acc = acciones(p, ultimaMia), dl0 = hoja.querySelector('.dl');
-    escr.hidden = !!acc.querySelector('.por');   // una sola frase de «solo mirar»: la de los botones apagados (D-266), si la hay (D-450)
+    const lista = coms.length || aprs.some(a => a.decision === 'cambios') ? hilo : h('p', { class: 'vacio', text: 'Aún no hay comentarios. Si algo no te encaja, dilo aquí.' });
+    const acc = accionesDe(p, ultimaMia), dl0 = hoja.querySelector('.dl');
     A.version = p.version;
     // la proporción de la foto (la de la primera, entre 9:16 y 1,91:1, como Instagram): la ventana la sigue (portal.css)
     const im0 = p.imagenes[0], prop = im0 && im0.an > 0 && im0.al > 0 ? Math.min(1.91, Math.max(0.5625, im0.an / im0.al)) : 0.8;
@@ -932,15 +1037,6 @@
     return h('span', { class: 'est ' + k }, k === 'ap' ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : k === 'cb' ? ico('pen') : k === 'ok' ? ico('check') : null, t + extra);
   }
   function siguientePendiente(pid) { const l = pendientes().filter(x => x.pid !== pid); return l[0] || null; }
-  function acciones(p, ultima) {
-    const a = accionesDe(p, ultima);
-    if (soloMira()) {   // D-266: los botones en su sitio, apagados, y una línea que dice por qué (el «Siguiente por aprobar» sigue)
-      const bs = [...a.querySelectorAll('.btn')];
-      bs.forEach(b => { b.disabled = true; b.title = POR; });
-      if (bs.length) a.append(h('p', { class: 'por', text: POR }));
-    }
-    return a;
-  }
   function accionesDe(p, ultima) {
     const sig = siguientePendiente(p.pid), sigBtn = sig ? h('button', { type: 'button', class: 'lnk sig', onclick: () => abrir(sig.pid, true) }, 'Siguiente por aprobar', ico('right')) : null;
     if (p.estado === 'por_aprobar') return h('div', { class: 'acc' },
@@ -958,12 +1054,13 @@
     const pid = p0.pid, A = st.abierta, version = A && A.pid === pid && A.version ? A.version : p0.version;   // lo que tiene delante
     try {
       st.gen++;
-      const fila = await S.insertar(`aprobaciones?select=${C_APR}`, [{ cliente_id: st.cli, pid, version, decision, motivo, diapositiva }], { devolver: true });
+      const cli = st.cli, fila = await escribir('aprobaciones', C_APR, { cliente_id: cli, pid, version, decision, motivo, diapositiva });
       st.gen++;
-      st.d.aprs.push(...(fila || []));
+      if (!st.d || st.d.cli !== cli) return false;   // mientras se escribía, otra cuenta u otro cliente: lo de ahora ya no es esto
+      st.d.aprs = (fila || []).some(deEnsayo) ? juntaAprs(st.d.aprs, fila) : [...st.d.aprs, ...(fila || [])];
       const p = st.d.pubs.find(x => x.pid === pid);   // un repaso pudo traer otra lista mientras tanto (lección 97)
       if (p) p.estado = decision === 'aprobada' ? 'aprobada' : decision === 'cambios' ? 'cambios' : 'por_aprobar';
-      toast(decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');
+      avisar(fila, decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');
       pintar(); pintarHoja();
       return true;
     } catch (e) {
@@ -973,12 +1070,12 @@
     }
   }
   function pedirCambios(p) {
-    const clave = 'portal-motivo-' + p.pid, origen = document.activeElement;
+    const clave = 'portal-motivo-' + p.pid, origen = document.activeElement, bc = st.cli;
     const ta = h('textarea', { 'aria-label': 'Qué cambiarías', maxlength: '2000' }), enviar = h('button', { type: 'button', class: 'btn p', text: 'Enviar' });
-    ta.value = lsGet(clave) || ''; enviar.disabled = !ta.value.trim();
+    ta.value = borGet(bc, clave); enviar.disabled = !ta.value.trim();
     const tog = p.imagenes.length > 1 ? h('button', { type: 'button', class: 'tog', 'aria-pressed': String(st.abierta.slide > 1) }, casilla(), 'Sobre la diapositiva ' + st.abierta.slide) : null;
     if (tog) tog.addEventListener('click', () => tog.setAttribute('aria-pressed', String(tog.getAttribute('aria-pressed') !== 'true')));
-    ta.addEventListener('input', () => { enviar.disabled = !ta.value.trim(); lsSet(clave, ta.value); });
+    ta.addEventListener('input', () => { enviar.disabled = !ta.value.trim(); borSet(bc, clave, ta.value); });
     const velo = h('div', { class: 'velo alto' });
     const quitar = () => {
       velo.remove(); dlg.remove();
@@ -991,7 +1088,7 @@
       h('div', { class: 'fila' }, h('button', { type: 'button', class: 'btn q', text: 'Cancelar', onclick: quitar }), enviar));
     dlg._quitar = quitar;
     velo.addEventListener('click', quitar);
-    enviar.addEventListener('click', async () => { const ok = await decidir(p, 'cambios', ta.value.trim(), tog && tog.getAttribute('aria-pressed') === 'true' ? st.abierta.slide : null, enviar); if (ok) { lsSet(clave, null); quitar(); } });
+    enviar.addEventListener('click', async () => { const ok = await decidir(p, 'cambios', ta.value.trim(), tog && tog.getAttribute('aria-pressed') === 'true' ? st.abierta.slide : null, enviar); if (ok) { borSet(bc, clave, null); quitar(); } });
     document.body.append(velo, dlg); ta.focus(); ta.scrollIntoView({ block: 'nearest' });   // también con el teclado ya abierto
   }
   // la cuenta, arriba de la columna de la derecha (en el móvil, arriba del todo, con «Volver») (D-295)
@@ -1080,8 +1177,13 @@
   // ---------- repaso: lo nuevo, sin cerrar ni borrar lo que se escribe ----------
   async function refrescar(forzar) {
     if (!S || !S.usuario() || !st.cli || (document.hidden && !forzar)) return;
-    const gen = st.gen, n = st.carga, cli = st.cli;
+    const gen = st.gen, n = st.carga, cli = st.cli, uid = st.uid;
     try {
+      // quién ensaya, otra vez (D-659): una cuenta que pasa a decidir deja de ensayar y lo ensayado deja de verse. Si no se puede
+      // leer, sigue lo de antes (se decidió con lo leído al entrar)
+      const ens = await leerMios(true).then(x => x.ensayo, e => { if (e.status === 401 || e.codigo === 'sesion') throw e; return null; });
+      if (n !== st.carga || cli !== st.cli || uid !== st.uid) return;
+      if (ens) ponerEnsayo(ens);
       const d = await cargarDatos(cli, st.d);
       if (gen !== st.gen || n !== st.carga || cli !== st.cli) return;   // algo se escribió o se cambió de cuenta mientras se leía: lo leído ya es viejo
       if (!forzar && JSON.stringify(d) === JSON.stringify(st.d)) return;
@@ -1108,7 +1210,10 @@
     const d = document.querySelector('.dlg'); if (d) { if (d._quitar) d._quitar(); else { d.remove(); document.querySelector('.velo.alto')?.remove(); } return; }
     if (st.abierta) cerrar();
   });
-  if (S) S.alCambiar(u => { if (!u && st.d) pintarEntrada('correo', lsGet('portal-correo') || ''); });
+  if (S) S.alCambiar(u => {
+    if (!u && st.d) pintarEntrada('correo', lsGet('portal-correo') || '');
+    else if (u && st.uid && u.id !== st.uid) { cerrar(true); limpiarFeed(); st.urls.clear(); st.pvDe = ''; st.clisPos = null; arrancar(); }   // otra pestaña entró con otra cuenta: esta, de cero, con la suya (D-659)
+  });
   // el teclado: su alto en --kb. Cuando cambia con un diálogo abierto, lo que se escribe se pone a la vista, sobre los botones
   if (window.visualViewport) {
     const vv = window.visualViewport; let antes = 0;

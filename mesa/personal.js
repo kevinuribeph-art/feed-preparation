@@ -2425,7 +2425,7 @@
     mover, moverEnt, ultimo: (re, cli) => { const p = re ? H.r[H.r.length - 1] : H.u[H.u.length - 1]; return p && cli && p.cli === cli ? (re ? p.ut : p.n) || 0 : 0; },
     estado: () => ({ ...st, abiertos: [...st.abiertos], plg: { ...st.plg }, nueva: { ...st.nueva, fotos: st.nueva.fotos.length } }),
     set: o => { Object.assign(st, o); pintar(); return refrescar(); },
-    _test: { rebajar, H: () => ({ u: H.u.length, r: H.r.length }), olvidar: () => { H.u = []; H.r = []; } },
+    _test: { rebajar, H: () => ({ u: H.u.length, r: H.r.length }), olvidar: () => { H.u = []; H.r = []; }, tk: id => copia(TK.get(id) || null) },   // tk: what the screen has, not read again
     _off: () => {
       clearInterval(tic); cerrarMenu(); quitarCard(); EV.forEach(([t, ty, f, o]) => t.removeEventListener(ty, f, o)); EV.length = 0;
       if (bc) { try { bc.close(); } catch (e) { /* */ } }

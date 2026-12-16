@@ -1966,7 +1966,11 @@
   async function reintentarSave(key) {
     const m = SAVE_MAL.get(key); if (!m) return;
     if (!S || S.key !== key || locked || saveTimer) { m.t = setTimeout(() => reintentarSave(key), 5000); return; }   // a save on the way says it itself
-    const B = S; m.B = B;
+    const B = S;
+    if (B !== m.B && B.savedAt && m.B.savedAt && B.savedAt < m.B.savedAt) {   // read again from disk (another client was opened meanwhile): the change isn't here; said, not written over
+      saveBien(key); toast('Tu último cambio de este mes no se pudo guardar y se ha perdido: vuelve a hacerlo.', { fija: true, key: 'save-perdido' }); return;
+    }
+    m.B = B;
     try { stamp(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (SAVE_MAL.get(key) === m) { saveBien(key); if (B === S) setSave('Guardado'); } }
     catch (e) { if (SAVE_MAL.get(key) === m) saveMal(B, e); }
   }

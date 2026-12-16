@@ -44534,7 +44534,7 @@
       const p1 = M.personal.hecha(t.id, false); await espera(30);
       const b2 = await M.personal.editar(t.id, 'txt', 'Tarea JJ5 cambiada'); suelta(); const b1 = await p1;
       ok(!b1 && b2 && b2.ok, 'las dos escrituras: ' + json([b1, b2]));
-      const v = await M.personal.valor(t.id), d = await M._in.idbGet('tareas', t.id);
+      const v = M.personal._test.tk(t.id), d = await M._in.idbGet('tareas', t.id);   // valor() reads the disk again: what the screen has, before
       igual([v.txt, !!v.hecha], [d.txt, !!d.hecha], 'la pantalla no es lo del disco');
       igual(d.txt, 'Tarea JJ5 cambiada', 'la segunda no se guardó');
       igual(M.personal._test.H().u, z2.u + 1, 'en ⌘Z, el paso de la segunda');
@@ -44542,7 +44542,7 @@
     // a new task («/» › «Tarea») whose first save fails keeps its draft: the next keystroke makes it (functional review 3)
     await M.personal.render(); ok(await M.personal.nuevaTarea({}), 'sin la tarjeta nueva'); await espera(200);
     const n0 = (await M.personal.tareas()).length;
-    W.IDBObjectStore.prototype.put = lleno(p0);
+    W.IDBObjectStore.prototype.put = lleno(p0); qa('.toasts .toast').forEach(x => x.remove());
     try {
       const tt = ppCard().querySelector('[data-pp="ct"]'); tt.focus(); tt.textContent = 'Borrador JJ5'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
       await hasta(() => /No se pudo guardar el cambio/.test(toasts()), 4000, 'que el primer guardado falle'); await espera(100);
@@ -44576,9 +44576,7 @@
           await hasta(() => arriba() === 'Sin servidor', 4000, 'el aviso de arriba');
           W.dispatchEvent(new W.Event('online'));   // repainted, as when the cloud notices: what's off says the same (D-683)
           await hasta(() => (W.document.querySelector('#movil [data-nueva]') || {}).placeholder === 'Ahora no se puede crear', 4000, 'el campo de crear dice: ' + (W.document.querySelector('#movil [data-nueva]') || {}).placeholder);
-          M.movil._C.nube(); const h = await hojaCara('.ex', 'la hoja «La nube»');
-          ok(/^El servidor no contesta\. Lo que ves es de las /.test(mvTxt(h.querySelector('.ex'))), 'la hoja: ' + mvTxt(h.querySelector('.ex')));
-          clicCara('#movil .hoja [data-a="cerrarhoja"]');
+          igual(M._in.caida('hoja', '10:00', true), 'El servidor no contesta. Lo que ves es de las 10:00: en cuanto conteste, baja lo nuevo.', 'la hoja «La nube»');   // its sheet opens with nothing in the queue
           await C.fin(); await sinTareas(); await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
           Object.assign(C, await nubeCara(key));
           // the avisos don't go up: once more, then said; with the next change, up
@@ -44649,11 +44647,28 @@
       igual((M._test.saveMal() || { todas: [] }).todas, [key1], 'el abierto no se guardó o el otro se olvidó');
       ok(qa('.toasts .toast').some(x => /No se pudo guardar/.test(x.textContent)) && pide(), 'con uno aún sin guardar, se fue el aviso o la pregunta');
       ok(await disco(key3), 'el mes nuevo no quedó en disco');
+      // another client opened meanwhile: its month comes back from disk, without the change; said, and the disk stays as it was
+      W.IDBObjectStore.prototype.put = lleno;
+      await M.open(key1); M._test.setNote('r1', 'Nota JJ7 perdida'); await hasta(() => M._test.saveMal(), 4000, 'que el tercer guardado falle');
+      W.IDBObjectStore.prototype.put = p0;
+      await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'r9', name: 'Foto 9.1', type: 'Foto', date: `${MES}-11T12:30:00.000+01:00` }], past: [], force: true });
+      const d1 = await disco(key1); await M.open(key1); await M._test.saveReintentar();
+      ok(!M._test.saveMal(), 'sigue esperando un cambio que ya no está');
+      igual(notaDe(M.board(), 'r1'), notaDe(d1, 'r1'), 'no se abrió lo del disco');
+      igual(notaDe(await disco(key1), 'r1'), notaDe(d1, 'r1'), 'escribió encima del disco');
+      ok(qa('.toasts .toast').some(x => /se ha perdido: vuelve a hacerlo/.test(x.textContent)), 'no dice que el cambio se perdió');
+      qa('.toasts .toast').forEach(x => x.remove());
       // a month deleted: its change never comes back
+      W.IDBObjectStore.prototype.put = lleno;
+      M._test.setNote('r1', 'Nota JJ7 borrada'); await hasta(() => M._test.saveMal(), 4000, 'que el cuarto guardado falle');
+      W.IDBObjectStore.prototype.put = p0;
       await M.open(key2); await M.purge(key1);
       ok(!M._test.saveMal(), 'el mes borrado sigue esperando');
       ok(!(await disco(key1)), 'el mes borrado volvió');
-    } finally { W.IDBObjectStore.prototype.put = p0; await M.flush().catch(() => null); }
+    } finally {
+      W.IDBObjectStore.prototype.put = p0; await M.flush().catch(() => null);
+      if ((await M.clients()).some(x => x.id === CLIENTE2)) { for (const b of (await M._in.idbAll('boards')).filter(b => b.client === CLIENTE2)) await M.purge(b.key); await M.removeClient(CLIENTE2).catch(() => null); }
+    }
   });
   // ---- /mesa-100 · lote 2 ----
 

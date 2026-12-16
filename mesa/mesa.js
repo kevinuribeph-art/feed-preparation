@@ -11832,6 +11832,14 @@ ${TK_FUENTES}
     return out;
   }
   const fechaSkill = d => dOnly(d) ? String(d || '') : (p => `${p.day}T${p.time}`)(madParts(ts(d)));   // as crearMes takes it: 'AAAA-MM-DDTHH:MM' of Madrid, or 'AAAA-MM-DD'
+  // ---- mesa-100 · lote 1 ----
+  // what calendar-creator used from MESA._test (D-668), with names of their own: the same functions (those stay as they were).
+  // mover: true or the reason ('no existe', 'fuera de la mesa', 'publicada'…); cambiarTipo: true or the reason; semanaDe: 'YYYY-MM#W'
+  M.mover = (id, iso) => locked ? 'locked: la mesa está abierta en otra pestaña o aparato; pulsa «Usar aquí»' : setDate(id, iso);
+  M.cambiarTipo = (id, tipo) => { const s = S && S.slots.find(x => x.id === id); if (!s) return 'no existe'; setType(id, tipo); return s.type === tipo ? true : locked ? 'locked: la mesa está abierta en otra pestaña o aparato; pulsa «Usar aquí»' : 'no se pudo cambiar'; };
+  M.madridISO = (day, time) => madridISO(day, time);
+  M.semanaDe = (day, cd) => weekOf(day, cdOf(cd));   // the client's cycleDay (1 if not given)
+  // ---- /mesa-100 · lote 1 ----
   M.crearMes = async (cliente, mes, publicaciones, opts = {}) => {
     if (locked) return { error: 'locked: la mesa está abierta en otra pestaña o aparato; pulsa «Usar aquí»' };
     if (MOVIL) return { error: 'los meses se crean en el ordenador' };

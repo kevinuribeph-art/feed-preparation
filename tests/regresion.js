@@ -44418,6 +44418,19 @@
     M._test.redo(); await espera(60); ok(can() && fmt() === 'v45', '⇧⌘Z: primero lo de la skill');
     M._test.redo(); await espera(60); ok(can() && fmt() === 'q11', '⇧⌘Z: después lo del editor');
   });
+  prueba('JI5', 'MESA.mover, MESA.cambiarTipo, MESA.madridISO y MESA.semanaDe hacen lo mismo que las de pruebas que usaba calendar-creator, que siguen como estaban (D-668)', async () => {
+    await tablero([pub(1), pub(2, 'Foto', 4)]);
+    for (const n of ['mover', 'cambiarTipo', 'madridISO', 'semanaDe']) ok(typeof M[n] === 'function', 'falta MESA.' + n);
+    igual(M.madridISO('2026-11-20', '19:30'), M._test.madridISO('2026-11-20', '19:30'), 'madridISO');
+    for (const [d, c] of [['2026-11-08', 1], ['2026-11-30', 1], ['2026-12-01', 15]]) igual(M.semanaDe(d, c), M._test.weekOfCycle(d, c), 'semanaDe ' + d);
+    igual(M.mover('r1', M.madridISO('2026-11-20', '19:30')), true, 'mover');
+    igual(Date.parse(slot('r1').date), Date.parse('2026-11-20T19:30:00+01:00'), 'mover: la fecha');
+    igual(M.mover('r1', M.madridISO('2027-03-02', '12:00')), 'fuera de la mesa', 'mover fuera de la mesa');
+    igual(M.mover('nada', M.madridISO('2026-11-21', '12:00')), 'no existe', 'mover una que no está');
+    igual(M.cambiarTipo('r2', 'Reel'), true, 'cambiarTipo'); igual(slot('r2').type, 'Reel', 'cambiarTipo: el tipo'); igual(M.cambiarTipo('nada', 'Reel'), 'no existe', 'cambiarTipo de una que no está'); ok(/Reel/.test(slot('r2').name), 'el nombre no ganó «Reel»: ' + slot('r2').name);
+    igual(M._test.setDate('r2', M.madridISO('2026-11-21', '12:00')), true, 'MESA._test.setDate dejó de funcionar');
+    M._test.setType('r2', 'Foto'); igual(slot('r2').type, 'Foto', 'MESA._test.setType dejó de funcionar');
+  });
   // ---- /mesa-100 · lote 1 ----
 
 

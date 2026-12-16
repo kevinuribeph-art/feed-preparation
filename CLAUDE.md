@@ -184,6 +184,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   su propio almacén que pasa `tests/regresion.html?auto&solo=…`, con ratón de verdad y capturas (YB3). Safari solo lee
   `-webkit-user-select` (D-456): cada `user-select` lleva su gemelo (YB1). `MESA.fotosRotas()` dice qué foto está en gris y cuál (D-457).
 - `tools/zernio.mjs resumen` tiene su prueba aparte, sin red ni clave de verdad: `node tests/zernio-resumen.mjs`.
+  Desde D-718 prueba también las demás órdenes, por la v2 y por la reserva (JM9 a JM13).
 - El núcleo de la nube (`nube.js`: turno, versiones, páginas, cola, reescanear y reconciliar; las fotos, `subirTodo`, `comprobar`
   y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`. Antes de cada PR que toque `nube.js`, entera en verde.
 - El aviso de los códigos de entrada de `portal/supa.js` y sus archivos (subir solo con el 409, bajar), también sin red: `node tests/portal-supa.mjs`.

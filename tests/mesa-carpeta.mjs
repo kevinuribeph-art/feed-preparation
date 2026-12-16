@@ -131,18 +131,20 @@ export function sube(a, b) {
 // JN3: lo que cambió frente a `base(f)` (el texto o los bytes de otro commit, o null si allí no estaba) sin subir su ?v= en algún sitio.
 // `ancestro(f)`, lo mismo en el punto de partida de la rama: si el archivo sigue como allí, la rama no lo tocó y solo va por detrás.
 function olvidados(d, base, ancestro = base) {
-  const ahora = versiones(f => existsSync(join(d, f)) ? leer(d, f) : null), antes = versiones(f => { const b = base(f); return b == null ? null : String(b); });
+  const txt = lee => f => { const x = lee(f); return x == null ? null : String(x); };
+  const ahora = versiones(f => existsSync(join(d, f)) ? leer(d, f) : null), antes = versiones(txt(base)), deAnc = versiones(txt(ancestro));
   const mal = [];
   if (base('index.html') == null) return ['la base no tiene mesa/index.html'];
   for (const [f, sitios] of Object.entries(ahora)) {
     const b = base(f), a = ancestro(f);
     if (b == null || !existsSync(join(d, f))) continue;
     const cur = readFileSync(join(d, f));
-    if (cur.equals(Buffer.from(b)) || (a != null && cur.equals(Buffer.from(a)))) continue;
+    const tocado = !cur.equals(Buffer.from(b)) && !(a != null && cur.equals(Buffer.from(a)));
     for (const [s, ver] of Object.entries(sitios)) {
       const v0 = (antes[f] || {})[s];
-      if (v0 === ver) mal.push(f + ' cambió y su versión en ' + s + ' sigue en ' + ver);
-      else if (v0 != null && !sube(v0, ver)) mal.push(f + ' cambió y su versión en ' + s + ' baja de ' + v0 + ' a ' + ver);
+      if (tocado && v0 === ver) mal.push(f + ' cambió y su versión en ' + s + ' sigue en ' + ver);
+      // un ?v= que la rama movió (no es el de la base ni el de su punto de partida) nunca baja, cambie o no el archivo
+      else if (v0 != null && v0 !== ver && (tocado || (deAnc[f] || {})[s] !== ver) && !sube(v0, ver)) mal.push(f + (tocado ? ' cambió y su' : ': su') + ' versión en ' + s + ' baja de ' + v0 + ' a ' + ver);
     }
   }
   return mal;
@@ -232,6 +234,10 @@ try {
   for (const p of ['index.html', 'movil.html']) writeFileSync(join(d, p), leer(d, p).replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vb + '"'));
   j = olvidados(d, disco);
   ok(vb !== vv && j.includes('vigia.js cambió y su versión en index.html baja de ' + vv + ' a ' + vb), 'JN4 un .js cambiado con su ?v= a un número más bajo (un revert), JN3 lo dice', j.join(', '));
+  d = copia('baja-sin-cambio');
+  for (const p of ['index.html', 'movil.html']) writeFileSync(join(d, p), leer(d, p).replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vb + '"'));
+  j = olvidados(d, disco);
+  ok(j.includes('vigia.js: su versión en index.html baja de ' + vv + ' a ' + vb), 'JN4 un ?v= bajado sin tocar el archivo, JN3 también lo dice', j.join(', '));
   ok(sube('1.9', '1.10') && !sube('1.10', '1.9') && !sube('5.13', '5.13') && sube('1.0', '1.0.1') && sube('a', 'b'), 'JN4 sube() compara por trozos numéricos (1.9 < 1.10)');
   const adelante = copia('adelante'); writeFileSync(join(adelante, 'vigia.js'), leer(adelante, 'vigia.js') + '\n// de main\n');
   for (const p of ['index.html', 'movil.html']) writeFileSync(join(adelante, p), leer(adelante, p).replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vn + '"'));

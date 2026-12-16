@@ -91,7 +91,7 @@
 
   M.files = M.files || {};             // fileId -> {name,size,type,w,h,thumbUrl}
   M.thumbBlobs = M.thumbBlobs || {};   // fileId -> thumbnail Blob
-  M.blobs = M.blobs || {};             // fileId -> original Blob (lazy; a reference to the Blob on disk, not its bytes; loadBig keeps only the last 6 seen big, unless uploading; deleting, entering again, a failed upload or the cloud let one go too)
+  M.blobs = M.blobs || {};             // fileId -> original Blob (lazy; a reference to the Blob on disk, not its bytes; filled on demand by getBlob; only loadBig trims it, keeping the last 6 seen big unless uploading; deleting a photo, adding the same one again, a failed upload or a cloud reference drop one too)
   M.pastThumbs = M.pastThumbs || {};   // Notion pageId -> object URL
   M.pastBlobs = M.pastBlobs || {};     // Notion pageId -> thumbnail Blob
   M.pastPending = {};

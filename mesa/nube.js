@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.18';   // 1.18: the server that doesn't answer with the network fine, said so (D-683). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.19';   // 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -243,7 +243,9 @@
       const traer = !!op.traer && !op.mirar; traerPend = traer;   // opening only to look never brings it (review 2 of lot 5, A)
       fase('abriendo');
       if (traer) { await A.olvidar(); await A.apuntarSinVersion(); }   // todo lo de aquí, con su nota: nada se pisa sin apartarlo
-      const t0 = R.ahora(), m = await A.meta();
+      let t0 = R.ahora(); const m = await A.meta();
+      EPOCA = !MOVIL && !traer ? epDe(m.epocaAntes) : null; if (traer && m.epocaAntes) await A.ponerMeta({ epocaAntes: null });   // mesa-100 · lote 4 (D-705): the epoch of before left halfway (a reload); «traer» drops it
+      if (EPOCA && !EPOCA.notas) { await epNotasPoner(await epNotas()); t0 = R.ahora(); }   // reloaded while it was getting ready: finish it (outside the cap)
       st.cursor = m.cursor || 0; st.epoca = m.epoca || null; await contarSinSubir(); await contarCola();
       let r;
       try { r = await conTope(llamar('mesa_turno_ver', { dispositivo: D }), TIEMPOS.primera); }
@@ -256,7 +258,7 @@
       if (!MOVIL && op.mirar && !traer && (r.tuyo || r.libre)) return abrirPausada(null);   // opened only to look (mesa.js nubeRelevo): never takes it
       if (MOVIL) { retenido = false; const x = await entrar(r.turno, 0); return x.hecho ? { modo: 'turno' } : abrirLocal({ message: x.error || 'sin conexión' }); }   // still its own (closed with it): up, and let go   // los registros vivos de arriba (esquema 4): el «de N» de la pantalla de carga (D-262)   // arriba no hay Mesa: se sube desde el primer ordenador (la mudanza)
       let otraEpoca = false;
-      if (st.epoca && r.epoca && r.epoca !== st.epoca) { await olvidar(); otraEpoca = true; }   // se restauró una copia del servidor
+      if (st.epoca && r.epoca && r.epoca !== st.epoca) { await epocaNueva(); otraEpoca = true; t0 = R.ahora(); }   // se restauró una copia del servidor   // mesa-100 · lote 4 (D-705): its work, outside the cap
       let orden = 0;
       if (r.tuyo) { st.turno = r.turno; }
       else if (r.libre) {
@@ -319,6 +321,66 @@
       return { modo: 'pausada', tiene: st.tiene };
     }
     async function olvidar() { await A.olvidar(); st.cursor = 0; st.epoca = null; }
+    // ---- mesa-100 · lote 4 (D-705): otra época, como «traer» ----
+    // Tras restaurar una copia del servidor (época nueva, o un cursor que el servidor ya no tiene) se baja todo otra vez. Antes,
+    // como al traer la Mesa a otro ordenador, todo lo de aquí lleva su nota: lo distinto no se pisa sin apartarlo. Lo que aquí era
+    // más nuevo que lo restaurado (una versión conocida mayor, o lo que estaba en cola) va a «Quedó sin subir»; lo que aquí iba
+    // atrasado se pone al día; lo que arriba no está sube como nuevo; y al acabar se quitan las notas de lo que arriba está igual
+    // (solo las puestas aquí: una nota cambiada después es un cambio de Kevin y sube). Las versiones de antes, en memoria: si la
+    // página se recarga a media bajada, lo que falta se aparta entero si difiere (nada se pisa) y lo igual vuelve a subir. El iPhone, como antes.
+    let EPOCA = null;
+    const epK = (a, k) => a + '\u0001' + String(k);
+    async function epNotas() {
+      const m = new Map();
+      for (let despues = null; ;) {
+        const pag = await A.diario({ despues, n: 500 }); if (!pag.length) break;
+        const u = pag[pag.length - 1]; despues = u.k == null ? [u.a] : [u.a, u.k];
+        for (const e of pag) if (e.k != null) m.set(epK(e.a, e.k), { a: e.a, k: e.k, v: e.v });
+      }
+      return m;
+    }
+    // second round: what it knew of the epoch before also goes in the cloud's state (`epocaAntes`), so a reload halfway down
+    // still sets nothing over without putting it aside; abrir takes it from there, and trasEpoca clears it
+    // (it is kept before forgetting, with no notes yet: a reload from there on still has it; `abrir` finishes the notes)
+    const epGuardar = () => A.ponerMeta({ epocaAntes: EPOCA ? { vers: [...EPOCA.vers].map(([k, o]) => [k, +o.v, o.b ? 1 : 0]), cola: [...EPOCA.cola], notas: EPOCA.notas ? [...EPOCA.notas.values()].map(e => [e.a, e.k, e.v]) : null } : null });
+    function epDe(x) {
+      if (!x || !Array.isArray(x.vers) || !Array.isArray(x.cola) || !(x.notas === null || Array.isArray(x.notas))) return null;
+      return { vers: new Map(x.vers.map(([k, v, b]) => [k, { v, b: !!b }])), cola: new Set(x.cola), notas: x.notas ? new Map(x.notas.map(([a, k, v]) => [epK(a, k), { a, k, v }])) : null };
+    }
+    // the notes of the new epoch: what is here, noted to go up; kept with the rest. Left halfway (a reload), every note there is
+    // counts as queued: what differs goes aside, nothing is set over (some behind may go aside too: safe)
+    async function epNotasPoner(antes) {
+      if (antes) for (const k of antes.keys()) EPOCA.cola.add(k);
+      await A.apuntarSinVersion();
+      EPOCA.notas = await epNotas(); await epGuardar();
+    }
+    async function epocaNueva() {
+      if (MOVIL) return olvidar();
+      const antes = await epNotas();
+      let vers, cola;
+      if (EPOCA) {   // the one before had not finished: its versions still hold (these were forgotten); what changed here since, as in the queue
+        vers = EPOCA.vers; cola = new Set(EPOCA.cola);
+        for (const [k, e] of antes) { const n = EPOCA.notas && EPOCA.notas.get(k); if (!n || n.v !== e.v) cola.add(k); }
+      } else {
+        vers = new Map(); cola = new Set(antes.keys());
+        for (const a of await almacenes()) { const c = (await A.conocidas(a)) || {}; for (const k of Object.keys(c)) vers.set(epK(a, k), c[k]); }
+      }
+      EPOCA = { vers, cola, notas: null }; await epGuardar();   // before forgetting
+      await olvidar(); await epNotasPoner();
+    }
+    // behind here only if its note is still the one the new epoch wrote: one changed afterwards (offline, halfway down) is Kevin's
+    function epAtrasado(f, pendiente) { if (!EPOCA || !pendiente) return false; const k = epK(f.almacen, f.clave), o = EPOCA.vers.get(k), n = EPOCA.notas && EPOCA.notas.get(k); return !EPOCA.cola.has(k) && !!o && +o.v < +f.version && !!n && n.v === pendiente.v; }
+    function epBorradoAqui(f) { if (!EPOCA) return false; const o = EPOCA.vers.get(epK(f.almacen, f.clave)); return !!o && !!o.b && +o.v > +f.version; }
+    async function trasEpoca() {
+      const l = [...(EPOCA.notas || new Map()).values()], quitar = [];
+      for (let i = 0; i < l.length; i += 500) {
+        const t = l.slice(i, i + 500), L = await A.leerVarios(t.map(e => [e.a, e.k]));
+        t.forEach((e, j) => { const x = L[j] || {}; if (x.pendiente && x.pendiente.v === e.v && (x.valor === undefined || (x.conocida && !x.conocida.b))) quitar.push(e); });
+      }
+      for (let i = 0; i < quitar.length; i += 500) await A.confirmar({ versiones: [], quitar: quitar.slice(i, i + 500) });
+      EPOCA = null; await epGuardar();
+      await contarSinSubir(); await contarCola();
+    }
     async function bajarTodo(ordenMin, t0, yaOlvidada, tope = TIEMPOS.primera, traer = false, quieto = false) {
       if (!quieto) fase('bajando');   // the phone's look every 10 s doesn't blink «Bajando…» (D-268)
       let desde = st.cursor, primera = true, otraEpoca = !!yaOlvidada, nuevos = 0, sig = null, hechos = 0;
@@ -331,10 +393,10 @@
         sig = null;
         const r = t0 != null && primera && !traer ? await conTope(p, tope - (R.ahora() - t0)) : await p;   // traer: sin tope (no hay Mesa de aquí que abrir)
         if (!r || r.ok !== true) {
-          if (r && r.error && r.error.codigo === 'cursor' && !otraEpoca) { await olvidar(); desde = 0; otraEpoca = true; continue; }
+          if (r && r.error && r.error.codigo === 'cursor' && !otraEpoca) { await (traer ? olvidar() : epocaNueva()); if (t0 != null) t0 = R.ahora(); desde = 0; otraEpoca = true; continue; }   // mesa-100 · lote 4 (D-705)
           throw { rechazo: r };
         }
-        if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await olvidar(); desde = 0; otraEpoca = true; continue; }
+        if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await (traer ? olvidar() : epocaNueva()); if (t0 != null) t0 = R.ahora(); desde = 0; otraEpoca = true; continue; }   // mesa-100 · lote 4 (D-705)
         const fin = !r.mas && (r.hasta >= (ordenMin || 0) || !(r.filas || []).length);
         if (!fin) sig = pedirPag(r.hasta, 500);   // la siguiente se pide mientras esta se escribe (el cursor solo avanza al escribirla)
         nuevos += await aplicarPagina(r.filas || [], r.hasta, r.epoca, traer);
@@ -343,6 +405,7 @@
         if (fin) break;
       }
       if (otraEpoca) await A.apuntarSinVersion();   // lo de aquí que no está arriba, para subirlo como nuevo
+      if (EPOCA && !traer) await trasEpoca();   // mesa-100 · lote 4 (D-705): las notas de lo que arriba está igual, fuera
       bajado = true;
       await contarSinSubir();
       return nuevos;
@@ -362,6 +425,8 @@
         if (pendiente && conocida && f.dispositivo === D && f.version === conocida.v + 1) { saltar.push(ver); return; }
         // una lápida sobre fotos que solo están aquí (hasta el lote 4, arriba no hay bytes): no se borran, se apartan para Kevin
         if (f.borrado && conBlob(local) && !traer) { aparte.push({ a: f.almacen, k: f.clave, valor: local, borrado: false, motivo: 'borrado_arriba', ficha: pendiente ? pendiente.v : null, ultima: f.version, de: f.dispositivo, turnoDe: f.turno }); saltar.push(ver); return; }
+        if (pendiente && !traer && epAtrasado(f, pendiente)) { escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) }); return; }   // mesa-100 · lote 4 (D-705): otra época y aquí iba atrasado: se pone al día sin apartarlo
+        if (!pendiente && !traer && local === undefined && !f.borrado && epBorradoAqui(f)) aparte.push({ a: f.almacen, k: f.clave, valor: undefined, borrado: true, motivo: 'bajada', ficha: null, ultima: f.version, de: f.dispositivo, turnoDe: f.turno });   // … y aquí se borró después de la copia: el borrado, apartado
         if (pendiente) aparte.push({ a: f.almacen, k: f.clave, valor: local, borrado: local === undefined, motivo: traer ? 'antes' : 'bajada', ficha: pendiente.v, ultima: f.version, de: f.dispositivo, turnoDe: f.turno });
         escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) });
       });

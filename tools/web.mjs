@@ -10,13 +10,17 @@
 //   node tools/web.mjs estado <pruebas|real>          comprueba que las claves llegan (sin enseñarlas)
 //   node tools/web.mjs esquema <pruebas|real>         aplica servidor/esquema.sql
 //   node tools/web.mjs entrada <pruebas|real>         solo por invitación, código de 6 cifras que vale 10 min; contraseñas de
-//                                                     20 como mínimo y el código de app (TOTP) activado (D-262)
+//                                                     20 como mínimo y el código de app (TOTP) activado (D-262); 90 días sin entrar
+//                                                     piden el código otra vez (D-708; pide un plan de pago: en pruebas, pendiente)
 //   node tools/web.mjs codigo <pruebas|real> [si|no] [--si]   el interruptor que pide a Kevin el código de su app de los últimos
 //                                                     30 días (D-262); sin si/no, enseña cómo está. En el real, cambiarlo solo con --si
 //   node tools/web.mjs rescate <pruebas|real> <correo> [--si]   perdidos el iPhone y el Mac (o la contraseña y la app): quita los
 //                                                     factores de esa cuenta, cierra todas sus sesiones y le pone una contraseña al
 //                                                     azar que nadie ve; vuelve a entrar con un código por correo y hace el alta.
 //                                                     En el real, solo con --si
+//   node tools/web.mjs quitar <pruebas|real> <correo> [cliente] [--si]   le quita la web a una persona (D-708): borra su acceso
+//                                                     (a ese cliente o a todos) y cierra todas sus sesiones; la cuenta sigue, sin ver
+//                                                     nada, y `alta` se la vuelve a dar. Nunca la de Kevin. En el real, solo con --si
 //   node tools/web.mjs dueno <pruebas|real> <correo>  marca ese usuario como Kevin (lo ve todo)
 //   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…, sin él «Ensayo»] [--si]   una cuenta de ensayo para Kevin (D-659): en la web ve cada cliente como él y prueba sin enviar nada
 //                                                     (D-266): cada cliente, también los que vengan; lo que apruebe o comente se ve
@@ -34,11 +38,13 @@
 //                                                     .eml (--buzon=<carpeta>)
 //   node tools/web.mjs funciones <pruebas|real>       despliega servidor/funciones/firmar.ts (URL firmadas de lo que se puede ver;
 //                                                     desde D-596, también los vídeos de los reels)
-//   node tools/web.mjs borrar-cliente <pruebas|real> <id>   borra sus archivos y todo lo suyo; el id no se vuelve a usar
+//   node tools/web.mjs borrar-cliente <pruebas|real> <id> [--repite=<su nombre>] [--si]   borra sus archivos y todo lo suyo; el id no se vuelve a usar
+//                                                     (en el real, solo con --si y su nombre repetido; queda en la actividad)
 //   node tools/web.mjs mesa <pruebas|real> [--si]     aplica servidor/mesa.sql (la Mesa en el servidor; después de `esquema`).
 //                                                     En el real, solo con --si. Nunca uno más viejo que el aplicado, ni si la
 //                                                     API expone el esquema mesa
-//   node tools/web.mjs mesa-version <pruebas|real> <x.yy>   la versión mínima de la Mesa que puede escribir (4.9 < 4.10)
+//   node tools/web.mjs mesa-version <pruebas|real> <x.yy> [--si]   la versión mínima de la Mesa que puede escribir (4.9 < 4.10)
+//                                                     (en el real, solo con --si; nunca más alta que la Mesa publicada)
 //   node tools/web.mjs mesa-epoca <pruebas|real> [--si]     época nueva, tras restaurar una copia de la base: las Mesas vuelven a
 //                                                     bajar todo desde 0 (en el real, solo con --si)
 //   node tools/web.mjs actividad <pruebas|real> [días]   la actividad de la Mesa en el servidor (7 días si no se dice; hasta 90)
@@ -245,6 +251,30 @@ async function desplegar(P, slug, verifyJwt) {
 const ZERNIO_REAL = 'https://zernio.com/api/v1';           // la de tools/zernio.mjs
 const ZERNIO_REAL_V2 = 'https://api.zernio.com/v2';        // la v2 (D-717), la de tools/zernio.mjs desde el lote 5 de «Mesa 10.0»
 const CLAVE_FALSA = /^falsa-[A-Za-z0-9_-]{16,}$/;          // la única forma de clave que va al proyecto de pruebas
+
+// ---- mesa-100 · lote 4 (D-707) ----
+const INACTIVIDAD_H = 90 * 24;   // D-708: las horas sin entrar tras las que una sesión pide el código otra vez
+// La versión de la Mesa que corre: en el real, la que sirve su dominio (el `?v=` de mesa.js en sus dos páginas, la más baja);
+// en pruebas, la de este repo (`M.version` de mesa/mesa.js). Como la compara el servidor (mesa.version_num): 4.9 < 4.10.
+const MESA_PUBLICADA = 'https://mesa.uribevisuals.studio';
+const versionNum = v => { const [a, b] = String(v).split('.').map(Number); return a * 10000 + b; };
+async function mesaPublicada(cual) {
+  if (cual !== 'real') {
+    let t = ''; try { t = readFileSync(join(AQUI, '..', 'mesa', 'mesa.js'), 'utf8'); } catch (e) { /* below */ }
+    const m = t.match(/M\.version = '([0-9]{1,4}\.[0-9]{1,4})'/);
+    if (!m) throw new Fallo('no encuentro la versión de la Mesa (M.version) en mesa/mesa.js: no se ha cambiado nada');
+    return { version: m[1], donde: 'de este repo' };
+  }
+  const vs = [], tope = AbortSignal.timeout(15000);   // the two pages, 15 s at most: a LaLiga block does not leave it hanging
+  for (const pag of ['/', '/movil.html']) {
+    let r = null, t = '';
+    try { r = await fetch(MESA_PUBLICADA + pag, { headers: { 'Cache-Control': 'no-cache' }, signal: tope }); t = r.ok ? await r.text() : ''; } catch (e) { t = ''; }
+    const m = t.match(/mesa\.js\?v=([0-9]{1,4}\.[0-9]{1,4})/);
+    if (!m) throw new Fallo(`no pude leer la versión publicada en ${MESA_PUBLICADA}${pag} (${r ? r.status : 'sin conexión'}): no se ha cambiado nada; vuelve a probar (un fin de semana de partido, otro día)`);
+    vs.push(m[1]);
+  }
+  return { version: vs.sort((a, b) => versionNum(a) - versionNum(b))[0], donde: 'publicada' };
+}
 
 async function sqlDe(P, query) {
   const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query } });
@@ -481,6 +511,8 @@ const ORDENES = {
       body: { mailer_subjects_magic_link: 'Tu código para entrar', mailer_templates_magic_link_content: plantilla } });
     const correo = t.ok ? 'plantilla con el código puesta'
       : (t.json && t.json.error && t.json.error.code === 'entitlement_required') ? 'plantilla pendiente: necesita el SMTP propio' : `plantilla no entró (${t.status})`;
+    // ---- mesa-100 · lote 4 (D-708): 90 días sin entrar piden el código otra vez (en horas; pide un plan de pago, aparte) ----
+    const ina = await gestion(`projects/${P.ref}/config/auth`, { method: 'PATCH', body: { sessions_inactivity_timeout: INACTIVIDAD_H } });
     // Comprobado después, de la propia configuración (el PATCH puede contestar bien y no guardar un campo).
     const v = await fetch(`https://api.supabase.com/v1/projects/${P.ref}/config/auth`, { headers: { Authorization: 'Bearer ' + tokenDe(P.ref) } })
       .then(r => r.ok ? r.json() : null).catch(() => null);
@@ -488,7 +520,9 @@ const ORDENES = {
     const minimo = v ? v.password_min_length : '?';
     const limites = v ? { codigo_cada_s: v.smtp_max_frequency, correos_hora: v.rate_limit_email_sent, entradas_ip_5min: v.rate_limit_otp,
       verificaciones_ip_5min: v.rate_limit_verify, contrasenas_filtradas: v.password_hibp_enabled === true ? 'rechazadas' : 'no' } : '?';
-    return { proyecto: P.ref, entrada: 'solo por invitación, código de 6 cifras, 10 minutos', correo, codigo_app: app, contrasena_minima: minimo, limites };
+    const inactividad = v && +v.sessions_inactivity_timeout === INACTIVIDAD_H ? '90 días sin entrar piden el código otra vez'
+      : !ina.ok && /entitlement|plan|upgrade/i.test(ina.text) ? 'pendiente: necesita un plan de pago' : `SIN PONER (${ina.status}): míralo`;
+    return { proyecto: P.ref, entrada: 'solo por invitación, código de 6 cifras, 10 minutos', correo, codigo_app: app, contrasena_minima: minimo, limites, inactividad };
   },
   // El interruptor del código de la app (D-262). Apagado al aplicar el esquema; se enciende cuando Kevin ya tiene contraseña y
   // código (si no, se quedaría fuera). Apagarlo es la vuelta atrás: al momento, sin tocar datos.
@@ -527,6 +561,33 @@ const ORDENES = {
       exists (select 1 from public.duenos where user_id = '${u.id}') as dueno;`);
     return { proyecto: P.ref, cuenta: correo, dueno: q.dueno ? 'sí' : 'no', factores_quitados: factores.length, factores_quedan: q.factores,
       sesiones_abiertas: q.sesiones, contrasena: 'una al azar que nadie ve', siguiente: 'entrar con un código por correo y hacer el alta' };
+  },
+  // ---- mesa-100 · lote 4 (D-708): quitarle la web a una persona ----
+  // Borra su acceso (sus filas de `miembros`: a un cliente o a todos) y cierra todas sus sesiones (sus pases dejan de renovarse;
+  // sin la fila, el servidor ya no le enseña nada de ese cliente). La cuenta sigue (`alta` se la vuelve a dar). Nunca la dueña.
+  async quitar(cual, correo, ...op) {
+    const P = proyecto(cual);
+    if (!correo || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) throw new Fallo('falta el correo de la cuenta');
+    const cli = op.filter(x => x !== '--si');
+    if (cli.length > 1 || (cli.length && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(cli[0]))) throw new Fallo('di, como mucho, el id de un cliente y --si');
+    if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real, solo con --si (y con el OK de Kevin)');
+    if (!P.secreta) throw new Fallo('falta la clave secreta de ese proyecto en .env');
+    const u = await usuarioPorCorreo(P, correo);
+    if (!u) throw new Fallo('ese correo no tiene usuario en el proyecto');
+    if (!/^[0-9a-f-]{36}$/.test(u.id)) throw new Fallo('id de usuario raro: paro');
+    const de = `from public.miembros where user_id = '${u.id}'`;
+    const [a] = await sqlDe(P, `select exists (select 1 from public.duenos where user_id = '${u.id}') as dueno,
+      (select coalesce(json_agg(cliente_id order by cliente_id), '[]'::json) ${de}) as clientes`);
+    if (a.dueno) throw new Fallo('esa cuenta es la dueña (Kevin): no se quita (si ha perdido el acceso, `rescate`)');
+    const antes = Array.isArray(a.clientes) ? a.clientes : JSON.parse(a.clientes || '[]');
+    if (cli.length && !antes.includes(cli[0])) throw new Fallo(`esa cuenta no entra en «${cli[0]}»: no se ha quitado nada`);
+    await sqlDe(P, `delete ${de}${cli.length ? ` and cliente_id = '${cli[0]}'` : ''};`);
+    await sqlDe(P, `delete from auth.sessions where user_id = '${u.id}';`);
+    const [q] = await sqlDe(P, `select (select count(*) from auth.sessions where user_id = '${u.id}')::int as sesiones,
+      (select coalesce(json_agg(cliente_id order by cliente_id), '[]'::json) ${de}) as quedan`);
+    const quedan = Array.isArray(q.quedan) ? q.quedan : JSON.parse(q.quedan || '[]');
+    return { proyecto: P.ref, cuenta: correo, quitada_de: cli.length ? cli : antes, sigue_en: quedan, sesiones_abiertas: q.sesiones,
+      siguiente: quedan.length ? 'entra con un código por correo y ve solo los que le quedan' : 'si vuelve a entrar con un código, no ve nada' };
   },
   // Una cuenta de ensayo, para Kevin y no para un cliente (D-266, D-659): en la web ve cada cliente como él y prueba sin enviar
   // nada; el servidor le rechaza escribir. Una fila de `miembros` con `observa` por cliente; las de los clientes nuevos las pone el servidor.
@@ -1135,17 +1196,36 @@ const ORDENES = {
     }
     return { proyecto: P.ref, hecho: que, antes: mostrar(antes), ahora: mostrar(await ver()) };
   },
-  async 'borrar-cliente'(cual, id) {
+  async 'borrar-cliente'(cual, id, ...op) {
     const P = proyecto(cual);
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id || '')) throw new Fallo('falta el id del cliente');
+    // ---- mesa-100 · lote 4 (D-707): en el real, con --si y su nombre repetido; queda en la actividad ----
+    if (op.some(x => x !== '--si' && !x.startsWith('--repite='))) throw new Fallo('di «--repite=<su nombre>», «--si» o nada');
+    if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real solo con --si y --repite=<su nombre> (y con el OK de Kevin): no tiene vuelta atrás');
     if (!P.secreta) throw new Fallo('falta la clave secreta de ese proyecto en .env');
-    let n = 0;
+    const [fc] = await sqlDe(P, `select nombre from public.clientes where id = '${id}'`);
+    if (cual === 'real') {
+      const igual = (a, b) => String(a || '').normalize('NFC').trim().toLocaleLowerCase('es') === String(b || '').normalize('NFC').trim().toLocaleLowerCase('es');
+      const rep = (op.find(x => x.startsWith('--repite=')) || '').slice(9);
+      if (!rep) throw new Fallo(`repite su nombre, como está en el servidor, con --repite="…"${fc ? '' : ` (no hay ningún cliente «${id}» en el servidor: repite su id)`}`);
+      if (!igual(rep, fc ? fc.nombre : id)) throw new Fallo(`ese no es el nombre de «${id}» en el servidor: no se ha borrado nada`);
+    }
+    const [hayAct] = await sqlDe(P, `select to_regprocedure('mesa.apuntar(text,text,jsonb)') is not null as hay`);
+    // what it says: whether it stayed in the activity (the deletion goes on anyway)
+    const apuntar = async det => {
+      if (!(hayAct && hayAct.hay)) return 'sin apuntar: este proyecto no tiene mesa.apuntar';
+      try { await sqlDe(P, `select mesa.apuntar('cliente_borrado', null, '${JSON.stringify({ cliente: id, ...det }).replace(/'/g, "''")}'::jsonb)`); return 'apuntado'; }
+      catch (e) { return 'sin apuntar: ' + String((e && e.message) || e).slice(0, 200); }
+    };
+    let n = 0, hecho = false, empezado = false;   // empezado: something was already being deleted (only then is a failure «a medias»)
+    try {
     const listar = async (b, prefijo) => {
       const l = await pedir(`${P.url}/storage/v1/object/list/${b}`, { method: 'POST', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefix: prefijo, limit: 1000, offset: 0 } });
       if (!l.ok) throw new Fallo(`no se pudo listar ${b} (${l.status}): ${l.text}`);
       return (l.json || []).filter(x => x && x.name);
     };
     const borrar = async (b, rutas) => {
+      empezado = true;
       const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
       if (!d.ok) throw new Fallo(`no se pudieron borrar archivos de ${b} (${d.status}): ${d.text}`);
       n += rutas.length;
@@ -1171,14 +1251,22 @@ const ORDENES = {
       for (let i = 0; i < rutas.length; i += 100) await borrar('videos', rutas.slice(i, i + 100));
     }
     if (hv && hv.registro) {
+      empezado = true;
       const reg = await rest(P, `videos?cliente_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
       if (!reg.ok) throw new Fallo(`no se pudo borrar su registro de vídeos (${reg.status}): ${reg.text}`);
     }
+    empezado = true;
     const lap = await rest(P, 'clientes_borrados?on_conflict=id', { method: 'POST', apikey: P.secreta, body: { id }, prefer: 'resolution=ignore-duplicates' });
     if (!lap.ok) throw new Fallo(`no se pudo apuntar el id (${lap.status}): ${lap.text}`);
     const r = await rest(P, `clientes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
     if (!r.ok) throw new Fallo(`no se pudo borrar el cliente (${r.status}): ${r.text}`);
-    return { proyecto: P.ref, cliente: id, archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true };
+    hecho = true;
+    const actividad = await apuntar({ archivos: n, ...(collab ? { videos_collab: collab } : {}) });
+    return { proyecto: P.ref, cliente: id, ...(fc ? { nombre: fc.nombre } : {}), archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true, actividad };
+    } catch (e) {   // a half-done one is also written down (a failure before deleting anything is not one), and the error says so
+      if (!hecho && empezado) { const a = await apuntar({ archivos: n, a_medias: true }); if (e && typeof e.message === 'string') e.message += a === 'apuntado' ? ' (queda en la actividad, a medias)' : ` (${a})`; }
+      throw e;
+    }
   },
   // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo del almacén `mesa` quepa en el
   // global del proyecto (el global no se cambia desde aquí).
@@ -1219,9 +1307,14 @@ const ORDENES = {
     if (!f) throw new Fallo('no hay mesa.ajustes: aplica antes mesa.sql');
     return { proyecto: P.ref, epoca: { antes: f.antes, ahora: f.ahora } };
   },
-  async 'mesa-version'(cual, v) {
+  async 'mesa-version'(cual, v, ...op) {
     const P = proyecto(cual);
     if (!/^[0-9]{1,4}\.[0-9]{1,4}$/.test(v || '')) throw new Fallo('la versión mínima, como «4.31»');
+    // ---- mesa-100 · lote 4 (D-707): en el real, con --si; nunca más alta que la Mesa publicada ----
+    if (op.some(x => x !== '--si')) throw new Fallo('di «--si» o nada');
+    if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real solo con --si (y con el OK de Kevin)');
+    const pub = await mesaPublicada(cual);
+    if (versionNum(v) > versionNum(pub.version)) throw new Fallo(`${v} es más alta que la Mesa ${pub.donde} (${pub.version}): ninguna Mesa podría bajar ni subir. No se ha cambiado nada`);
     const q = `with a as (select version_minima from mesa.ajustes where id)
       update mesa.ajustes set version_minima = '${v}', cambiada = now() where id
       returning (select version_minima from a) as antes, version_minima as ahora`;

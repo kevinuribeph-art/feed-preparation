@@ -44410,6 +44410,39 @@
       ok(!/jj2-c\.jpg: no se pudo leer/.test(toasts()), 'dice «no se pudo leer»: ' + toasts());
     } finally { W.IDBObjectStore.prototype.put = p0; }
   });
+  prueba('JJ3', 'Con el disco lleno, un cambio que no se guarda lo dice en grande y con qué hacer, no deja cerrar sin preguntar, se copia al ocultar la pestaña y se vuelve a intentar solo, sin un paso de ⌘Z de más; guardado, el aviso se va y queda en disco (D-680)', async () => {
+    await tablero([{ id: 'r1', name: 'Foto 1.1', type: 'Foto', date: '2026-11-10T12:30:00.000+01:00' }]);
+    await M.flush();
+    const p0 = W.IDBObjectStore.prototype.put, key = M.board().key;
+    W.IDBObjectStore.prototype.put = function (v, ...a) { if (this.name === 'boards') throw new W.DOMException('cupo lleno (simulado)', 'QuotaExceededError'); return p0.call(this, v, ...a); };
+    let lleno = true;
+    try {
+      M._test.setNote('r1', 'Nota con el disco lleno JJ3');
+      await hasta(() => M._test.saveMal(), 4000, 'que el guardado falle');
+      const t = await hasta(() => qa('.toasts .toast').find(x => /No se pudo guardar: el navegador no tiene espacio\. Quita fotos que ya no uses o termina y sube un mes\. No cierres esta pestaña: la Mesa lo vuelve a intentar sola\./.test(x.textContent)), 2000, 'el aviso grande');
+      ok(t.dataset.fija === '1', 'el aviso se va solo');
+      ok(/No se pudo guardar/.test((q('.save') || {}).textContent || ''), 'el texto pequeño no lo dice');
+      const ev = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(ev);
+      ok(ev.defaultPrevented, 'deja cerrar sin preguntar');
+      // hidden: copied to mesa-pending, as a pending save
+      W.localStorage.removeItem('mesa-pending');
+      W.dispatchEvent(new W.Event('pagehide'));
+      const pend = JSON.parse(W.localStorage.getItem('mesa-pending') || 'null');
+      ok(pend && pend.key === key && pend.board.slots.find(x => x.id === 'r1').note === 'Nota con el disco lleno JJ3', 'al ocultar no se copió: ' + json(pend && pend.key));
+      W.localStorage.removeItem('mesa-pending');
+      await espera(300);
+      const pasos = M._test.hist().undo;
+      // the disk has room again: the Mesa tries again by itself
+      W.IDBObjectStore.prototype.put = p0; lleno = false;
+      await hasta(() => !M._test.saveMal(), 16000, 'que lo vuelva a intentar');
+      await hasta(() => !qa('.toasts .toast').some(x => /No se pudo guardar/.test(x.textContent)), 2000, 'que se vaya el aviso');
+      igual(M._test.hist().undo, pasos, 'el reintento apuntó un paso de ⌘Z');
+      const ev2 = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(ev2);
+      ok(!ev2.defaultPrevented, 'guardado, sigue preguntando al cerrar');
+      const r = await new Promise((res, rej) => { const o = W.indexedDB.open('mesa-feed'); o.onsuccess = () => { const d = o.result, g = d.transaction('boards').objectStore('boards').get(key); g.onsuccess = () => { d.close(); res(g.result); }; g.onerror = () => { d.close(); rej(g.error); }; }; o.onerror = () => rej(o.error); });
+      igual(r.slots.find(x => x.id === 'r1').note, 'Nota con el disco lleno JJ3', 'no quedó en disco');
+    } finally { if (lleno) { W.IDBObjectStore.prototype.put = p0; await M.flush().catch(() => null); } W.localStorage.removeItem('mesa-pending'); }
+  });
   // ---- /mesa-100 · lote 2 ----
 
 

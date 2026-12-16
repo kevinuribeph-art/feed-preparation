@@ -1927,10 +1927,38 @@
     const B = S;
     saveTimer = setTimeout(async () => {
       saveTimer = null;
+      let mal = false;
       try { marcaEspera(B); stamp(B); edited(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (B === S) setSave('Guardado'); }   // ⌘Z's copy was taken by save() (B14): not a second one
-      catch (e) { setSave('No se pudo guardar', true); }
+      catch (e) { mal = true; saveMal(B, e); }   // D-680
+      if (!mal && SAVE_MAL && SAVE_MAL.B === B) saveBien();
     }, 250);
   }
+  // A save that failed (D-680): the small label alone said neither why nor what to do, and the change stayed only on the screen
+  // (a reload lost it). Now also a big notice like the photos' one, with what to do; the Mesa tries again by itself (5 s, 10 s…
+  // up to a minute, the whole board, with no ⌘Z step), the page asks before closing and, on hiding, it is copied to mesa-pending as
+  // when a save is pending. Whatever saves that board later (a save, a flush, the retry) takes the notice away. A window that only
+  // looks (D-554) isn't a disk problem: there, as before, the label
+  let SAVE_MAL = null;                   // {B, n, t}: the board that couldn't be saved
+  const esCupo = e => !!e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
+  function toastFuera(key) { if (shellReady()) root.querySelectorAll('.toasts .toast').forEach(el => { if (el.dataset.msg === key) el.remove(); }); }
+  function saveMal(B, e) {
+    setSave('No se pudo guardar', true);
+    if (MOVIL || (e && e.name === 'MesaMira')) return;   // the iPhone's operation says its own failure (D-270)
+    const m = SAVE_MAL && SAVE_MAL.B === B ? SAVE_MAL : (SAVE_MAL = { B, n: 0, t: 0 });
+    clearTimeout(m.t);
+    if (!m.n) toast(esCupo(e) ? 'No se pudo guardar: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes. No cierres esta pestaña: la Mesa lo vuelve a intentar sola.'
+      : 'No se pudo guardar tu último cambio. No cierres esta pestaña: la Mesa lo vuelve a intentar sola.', { fija: true, key: 'save-mal' });
+    m.t = setTimeout(reintentarSave, Math.min(60000, 5000 * 2 ** m.n++));
+  }
+  function saveBien() { if (!SAVE_MAL) return; clearTimeout(SAVE_MAL.t); SAVE_MAL = null; toastFuera('save-mal'); }
+  async function reintentarSave() {
+    const m = SAVE_MAL; if (!m) return;
+    if (m.B !== S) { saveBien(); return; }   // that board isn't the open one any more (read again from disk): nothing newer to write
+    if (locked || saveTimer) { m.t = setTimeout(reintentarSave, 5000); return; }   // a save on the way says it itself
+    try { stamp(m.B); m.B.savedAt = new Date().toISOString(); await guardar(m.B); await pushShared(m.B); if (SAVE_MAL === m) { saveBien(); if (m.B === S) setSave('Guardado'); } }
+    catch (e) { if (SAVE_MAL === m) saveMal(m.B, e); }
+  }
+  window.addEventListener('beforeunload', e => { if (!SAVE_MAL || locked) return; e.preventDefault(); e.returnValue = ''; });   // unsaved: the page asks (D-680)
   async function flushNow() {
     const habia = !!(saveTimer || noteTimer || motTimer);
     clearTimeout(saveTimer); saveTimer = null;
@@ -1943,8 +1971,8 @@
     track(B); marcaEspera(B); stamp(B); edited(B);
     if (NUBE.activa && !habia && ESCRITO.get(B.key) === cuerpoNube(B)) { setSave('Guardado'); return B.savedAt; }   // nothing to write (D-253)
     B.savedAt = new Date().toISOString();
-    await guardar(B);
-    await pushShared(B);
+    try { await guardar(B); await pushShared(B); } catch (e) { saveMal(B, e); throw e; }   // D-680
+    if (SAVE_MAL && SAVE_MAL.B === B) saveBien();
     setSave('Guardado');
     return B.savedAt;
   }
@@ -7711,7 +7739,7 @@ ${TK_FUENTES}
     if (M._onHide) { document.removeEventListener('visibilitychange', M._onHide); window.removeEventListener('pagehide', M._onHide); }
     M._onHide = e => {
       if ((e.type === 'pagehide' || document.visibilityState === 'hidden') && M.diseno && M.diseno.volcar) M.diseno.volcar();   // the designer's edit in flight
-      if (!(e.type === 'pagehide' || document.visibilityState === 'hidden') || !S || locked || !(saveTimer || noteTimer || motTimer)) return;
+      if (!(e.type === 'pagehide' || document.visibilityState === 'hidden') || !S || locked || !(saveTimer || noteTimer || motTimer || (SAVE_MAL && SAVE_MAL.B === S))) return;   // a save that failed, too (D-680)
       stamp(S);
       S.savedAt = new Date().toISOString();
       lsSet('mesa-pending', JSON.stringify({ key: S.key, board: S, v: 5, base: BASE_IDB.has(S.key) ? BASE_IDB.get(S.key) : null })); PEND_ESCRITA = S.key;   // sync: survives a reload that kills the async write; base: the copy it started from
@@ -13377,6 +13405,7 @@ ${TK_FUENTES}
   };
   M._test = {
     // forget every thumbnail made (its blob: URL) and read: as a page just loaded (the feed's photos when seen, pieza 3a)
+    saveMal: () => SAVE_MAL ? { key: SAVE_MAL.B && SAVE_MAL.B.key, n: SAVE_MAL.n } : null,   // a save that failed and is tried again (D-680)
     olvidarMinis: () => { for (const id of Object.keys(M.files)) { const f = M.files[id], u = URLS_MINI.get(f); if (u && u !== HUECO_U && /^blob:/.test(u)) URL.revokeObjectURL(u); delete M.files[id]; delete M.thumbBlobs[id]; } memSoltar(); },
     entBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); entGen++; await tx('entregas', 'readwrite', st => st.clear()); ENT = new Map(); entAvisar(false); },   // D-290
     avBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); avGen++; await tx('avisos', 'readwrite', st => st.clear()); AVS = new Map(); avAvisar(false); },   // D-471

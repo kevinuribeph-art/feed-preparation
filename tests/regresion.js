@@ -44336,6 +44336,71 @@
   });
   // ---- /mesa-90 · lote 3 ----
 
+  // ---- mesa-100 · lote 3 ----
+  // La web del cliente (D-690 a D-704). `jkPortal`: el portal de `jhPortal` (lote 3 de «Mesa 9.0») con su reloj puesto (el de la Mesa
+  // en la prueba: los dos dicen «hoy» el mismo día), sin su sessionStorage de antes (el marco lo comparte con esta página) y lo que
+  // haga falta antes de cargar (`antes`); `listo`, lo que espera ver (la vista o la entrada).
+  const jkTxt = e => e ? e.textContent.replace(/\s+/g, ' ').replace(/\s*·\s*/g, ' · ').trim() : null;
+  const jkSs = () => Object.keys(sessionStorage).filter(k => k.startsWith('portal-')).forEach(k => sessionStorage.removeItem(k));
+  async function jkPortal({ w = 1200, h = 900, srv, ahora = null, antes = null, listo = '.pv .cols', limpiar = true }, fn) {
+    const html = await (await fetch('../portal/index.html', { cache: 'no-store' })).text();
+    const cuerpo = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
+    const f = document.createElement('iframe'); f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;border:0;z-index:9999;background:#fff`;
+    const x = Date.now(), previas = Object.keys(localStorage).filter(k => k.startsWith('portal-'));
+    if (limpiar) jkSs();
+    f.srcdoc = `<!doctype html><html lang="es"><meta charset="utf-8"><link rel="stylesheet" href="../portal/portal.css?fx=${x}"><link rel="stylesheet" href="../portal/feed-mov.css?fx=${x}"><body>${cuerpo}</body></html>`;
+    await new Promise(r => { f.onload = r; document.body.append(f); });
+    const V = f.contentWindow, d = V.document;
+    if (ahora != null) {   // su reloj: `new Date()` y `Date.now()` cuentan desde `ahora`
+      const R = V.Date, base = R.now(), D = function (...a) { return a.length ? new R(...a) : new R(ahora + R.now() - base); };
+      D.now = () => ahora + R.now() - base; D.UTC = R.UTC; D.parse = R.parse; D.prototype = R.prototype; V.Date = D;
+    }
+    V.PORTAL_CONFIG = { url: 'https://portal.invalid', publica: 'publica-de-prueba' };
+    V.Supa = { crear: () => srv.api };
+    try {
+      if (antes) await antes(V, d);
+      for (const src of ['../portal/feed-mov.js', '../portal/portal.js']) await new Promise((res, rej) => { const sc = d.createElement('script'); sc.src = `${src}?fx=${x}`; sc.async = false; sc.onload = res; sc.onerror = () => rej(new Error('no carga ' + src)); d.body.append(sc); });
+      await hasta(() => d.querySelector(listo), 8000, 'el portal pintado (' + listo + ')'); await espera(200);
+      return await fn(V, d);
+    } finally { f.remove(); Object.keys(localStorage).filter(k => k.startsWith('portal-') && !previas.includes(k)).forEach(k => localStorage.removeItem(k)); if (limpiar) jkSs(); }
+  }
+  // lo que envió la Mesa (`conWeb`), servido al portal por el doble de `jhServidor`, con Ana que decide
+  const jkSrv = (db, o) => jhServidor({ ...JSON.parse(JSON.stringify(db)), miembros: [{ cliente_id: CLIENTE, nombre: 'Ana', observa: false, user_id: 'u-bruno' }] }, o);
+
+  prueba('JK1', '«Tus pagos» dice en su web lo mismo que en la «Vista cliente» (D-690): sin «Vence», «Emitida el …»; un cobro sin concepto, «Cobro» (no «Factura»); una fecha de otro año, con su año; sin número de factura, en mayúscula; «Próxima factura, en unos días» solo hasta 10 días después de su día, en los dos', async () => {
+    await tablero([pub(1)]);
+    relojEn('2026-11-20T10:00:00+01:00');
+    await hasta(() => M.cobrosUI, 8000, 'cobros.js');
+    await coCliente({ importe: 450, dia: 15, plazo: 10 });
+    const t0 = '2026-11-01T09:00:00.000Z';   // la sesión del cobro (no va a su web: sin ojo)
+    await M._in.idbPut('tareas', 'jk1-sesion', { id: 'jk1-sesion', tipo: 'sesion', txt: 'Sesión JK', creada: t0, at: t0, clientes: [CLIENTE], fecha: '2026-11-10', sesion: { clase: 'foto', visible: false, plantilla: 1, apartados: [] } });
+    try {
+    const r = await M.cobros.cargar([
+      { id: 'jk1-oct', cliente: CLIENTE, periodo: '2026-10', importe: 450, emitida: '2026-10-15' },   // sin «Vence»
+      { id: 'jk1-lib', cliente: CLIENTE, periodo: '', concepto: '', importe: 120, emitida: '2026-11-18', vence: '2026-11-28' },   // suelto, sin concepto
+      { id: 'jk1-ses', cliente: CLIENTE, periodo: 'jk1-sesion', importe: 200, emitida: '2026-11-10', vence: '2026-11-30' },   // de una sesión: su nombre
+      { id: 'jk1-ven', cliente: CLIENTE, periodo: '2025-11', importe: 450, factura: 'U-40', emitida: '2025-11-03', vence: '2025-11-18' },   // vencida, de otro año
+      { id: 'jk1-pag', cliente: CLIENTE, periodo: '2025-12', importe: 450, factura: 'U-41', emitida: '2025-12-03', vence: '2025-12-18', cobrada: '2025-12-20' }]);   // pagada, de otro año
+    ok(r.ok, 'cargar: ' + json(r));
+    const mesa = () => { const v = W.document.createElement('div'); v.innerHTML = M.cobrosUI.pagos({ cliente: CLIENTE });
+      return { pend: jkTxt(v.querySelector('.co-vp')), lin: [...v.querySelectorAll('.co-vl li')].map(li => [jkTxt(li.querySelector('.m')), jkTxt(li.querySelector('.n')).replace(' · ', ' '), jkTxt(li.querySelector('.co-ce'))]), prox: jkTxt(v.querySelector('.co-vprox')) }; };
+    const web = d => { const p = d.querySelector('[data-p="pagos"]');
+      return { pend: jkTxt(p.querySelector('.pend-pago')), lin: [...p.querySelectorAll('.fac')].map(b => [jkTxt(b.querySelector('b')), [...b.querySelectorAll('.m, .m2')].map(jkTxt).join(' '), jkTxt(b.querySelector('.est'))]), prox: jkTxt(p.querySelector('.emite')) }; };
+    const LIN = [['Noviembre 2025 · 450 €', 'Factura U-40 venció el 18 nov 2025', 'Pendiente'], ['Octubre · 450 €', 'Emitida el 15 oct', 'Pendiente'], ['Sesión JK · 200 €', 'Vence el 30 nov', 'Pendiente'],
+      ['Cobro · 120 €', 'Vence el 28 nov', 'Pendiente'], ['Diciembre 2025 · 450 €', 'Factura U-41 pagada el 20 dic 2025', 'Pagada']];
+    let db = null;
+    await conWeb(async sv => { wbSesion(); const e = await M.web.enviar(); ok(e.ok, 'no se envió: ' + json(e)); db = sv.db; });
+    // el 20 nov: la próxima (la de noviembre, del 15) aún «en unos días»
+    const m1 = mesa(); igual(m1.lin, LIN, 'la «Vista cliente», el 20 nov'); igual(m1.prox, 'Próxima factura, en unos días', 'la próxima en la «Vista cliente», el 20 nov');
+    await jkPortal({ srv: jkSrv(db), ahora: Date.parse('2026-11-20T10:00:00+01:00') }, async (V, d) => igual(web(d), m1, 'su web no dice lo mismo que la «Vista cliente» el 20 nov'));
+    // el 28 nov, 13 días después de su día: ninguno de los dos dice nada de la próxima
+    relojEn('2026-11-28T10:00:00+01:00');
+    const m2 = mesa(); igual(m2.prox, null, 'la «Vista cliente» dice la próxima 13 días después de su día'); igual(m2.lin, LIN, 'la «Vista cliente», el 28 nov');
+    await jkPortal({ srv: jkSrv(db), ahora: Date.parse('2026-11-28T10:00:00+01:00') }, async (V, d) => igual(web(d), m2, 'su web no dice lo mismo que la «Vista cliente» el 28 nov'));
+    } finally { await sinTareas(); }
+  });
+  // ---- /mesa-100 · lote 3 ----
+
 
 
   window.pasarBateria = pasar;

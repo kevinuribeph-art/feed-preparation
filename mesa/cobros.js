@@ -640,10 +640,11 @@
     // the agreement from when to when (D-308): a monthly one in its title; one of stretches too, whether it renews, and «Cubre» its
     // stretch of today (D-297); the next one by its date, never its month: it's issued the month before (D-304)
     const rg = q && C().rango ? C().rango(q, h.slice(0, 7)) : null, nb = m => mesC0(m).replace(' ', '\u00a0'), rgT = rg ? (rg.hasta ? (rg.hasta === rg.de ? nb(rg.de) : `${nb(rg.de)} – ${nb(rg.hasta)}`) : `desde ${nb(rg.de)}`) : '';   // one month once, never split (revisión del lote B)
-    const sig = prox ? (prox.emitida >= h ? 'el ' + corto(prox.emitida, h) : 'en unos días') : '';
+    // its day already gone, «en unos días» only up to 10 days after it, as the client's web (D-310, D-690): past that, nothing
+    const sig = prox ? (prox.emitida >= h ? 'el ' + corto(prox.emitida, h) : (Date.parse(h) - Date.parse(prox.emitida)) / 864e5 <= 10 ? 'en unos días' : '') : '';
     const sigue = tramo && q.pago !== 'unico' && prox && prox.emitida >= h ? ` · próxima factura, ${esc(sig)}` : '';   // D-311
     const cubre = tr ? `<p class="co-vcubre">Cubre <b>${esc(tramoTxt(tr.de, tr.hasta))}</b>${sigue}</p>` : '';
-    const px = prox && !tramo ? `<p class="co-vprox">${IC.doc}Próxima factura, ${esc(sig)}</p>` : '';   // with a stretch, it's in «Cubre …»
+    const px = sig && !tramo ? `<p class="co-vprox">${IC.doc}Próxima factura, ${esc(sig)}</p>` : '';   // with a stretch, it's in «Cubre …»
     const inc = q && q.paquete && q.paquete.incluye && q.paquete.incluye.length ? `<p class="co-vinc">Incluye ${esc(q.paquete.incluye.join(' · '))}</p>` : '';   // what its package includes (D-307)
     const sub = q && q.pago === 'mensual' ? `${eur(q.importe)} al mes${rgT ? ' · ' + rgT : ''}` : tramo ? `${PAGO_VC[q.pago] || 'Pago'} · ${eur(q.importe)}${rgT ? ' · ' + rgT + (q.pago !== 'unico' && q.renueva && !q.cubreHasta ? ', se\u00a0renueva' : '') : ''}` : '';
     // «Tu plan» (D-376): an agreement with a package, one line — the title, its name (none with «Personalizado») and «Qué incluye»,

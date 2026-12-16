@@ -822,12 +822,14 @@
   // la pestaña «Calendario / Por qué»: solo esa columna; «Ver las anteriores»: solo «Tus pagos» (sin pintar la página)
   function pintarCentroSolo() { const v = app.querySelector('.cols > .cent'), n = seguro(pintarCentro); if (!v || !n) return pintar(); scrollCols(); v.replaceWith(n); scrollCols(true); }
   function pintarPagosSolo() { const v = app.querySelector('[data-p="pagos"]'), n = seguro(() => pintarPagos(st.clientes.find(c => c.id === st.cli))); if (!v || !n) return pintar(); scrollCols(); v.replaceWith(n); scrollCols(true); }
+  // una fecha de «Tus pagos», con su año si no es el de hoy (D-690: lo que dice la «Vista cliente», `corto` de cobros.js)
+  const diaPago = (d, H) => diaCorto(d) + (d.slice(0, 4) !== H.slice(0, 4) ? ' ' + d.slice(0, 4) : '');
   function estadoPago(r, H) {
-    if (r.cobrada) return ['Pagada', 'ok', 'check', 'pagada el ' + diaCorto(r.cobrada)];
+    if (r.cobrada) return ['Pagada', 'ok', 'check', 'pagada el ' + diaPago(r.cobrada, H)];
     // como la Mesa (cobEstado): sin emisión ni vencimiento, o con la emisión más adelante, sin emitir; con solo «Vence», cuenta como emitida (D-368)
-    if ((!r.emitida && !r.vence) || (r.emitida && r.emitida > H)) return ['Sin emitir', 'sin', 'clock', r.emitida ? 'se emite el ' + diaCorto(r.emitida) : ''];
-    if (r.vence && r.vence < H) return ['Pendiente', 'ven', 'alert', 'venció el ' + diaCorto(r.vence)];
-    return ['Pendiente', 'pen', 'clock', r.vence ? 'vence el ' + diaCorto(r.vence) : ''];
+    if ((!r.emitida && !r.vence) || (r.emitida && r.emitida > H)) return ['Sin emitir', 'sin', 'clock', r.emitida ? 'se emite el ' + diaPago(r.emitida, H) : ''];
+    if (r.vence && r.vence < H) return ['Pendiente', 'ven', 'alert', 'venció el ' + diaPago(r.vence, H)];
+    return ['Pendiente', 'pen', 'clock', r.vence ? 'vence el ' + diaPago(r.vence, H) : 'emitida el ' + diaPago(r.emitida, H)];   // sin «Vence», cuándo se emitió (D-690)
   }
   // «Tus pagos» con su tramo (D-297): con un acuerdo que no es mensual, «Pago semestral · 2700 €» y «Cubre may – oct 2026 · el
   // siguiente, el 1 nov»; cada factura por su tramo («Mayo – octubre»); nunca la fecha de renegociar (no llega). Como la Mesa.
@@ -848,9 +850,11 @@
     if (!(cli && cli.cuota_cent) && !tramo && !deber.length && !pagadas.length && !prox) return null;
     const filas = [...deber, ...pagadas.slice(0, 3), ...(ver ? pagadas.slice(3) : [])], venc = deber.filter(r => r.vence && r.vence < H).length;
     const fila = r => {
-      const [t, k, i, cuando] = estadoPago(r, H), titulo = (r.periodo ? nomFactura(r) : (r.concepto || 'Factura')) + ' · ' + eur(r.importe_cent);
+      // su nombre y su fecha, como la «Vista cliente» (D-690): un cobro suelto sin concepto, «Cobro» (uno de una sesión llega con
+      // el nombre de la sesión); sin número de factura, la fecha empieza en mayúscula
+      const [t, k, i, c0] = estadoPago(r, H), nom = r.periodo ? nomFactura(r) : (r.concepto || 'Cobro'), titulo = nom + ' · ' + eur(r.importe_cent), cuando = r.factura ? c0 : may(c0);
       return h('button', { type: 'button', class: 'fac', disabled: !r.pdf, 'aria-label': r.pdf ? `${titulo}: abrir la factura en PDF` : null, onclick: r.pdf ? () => abrirPdf(r.pdf) : null },
-        h('div', {}, h('b', {}, r.periodo ? nomFactura(r) : (r.concepto || 'Factura'), h('span', { class: 'nw', text: ' · ' + eur(r.importe_cent) })), r.factura ? h('span', { class: 'm' }, r.pdf ? ico('file') : null, 'Factura ' + r.factura) : null, cuando ? h('span', { class: r.factura ? 'm2' : 'm', text: cuando }) : null),
+        h('div', {}, h('b', {}, nom, h('span', { class: 'nw', text: ' · ' + eur(r.importe_cent) })), r.factura ? h('span', { class: 'm' }, r.pdf ? ico('file') : null, 'Factura ' + r.factura) : null, cuando ? h('span', { class: r.factura ? 'm2' : 'm', text: cuando }) : null),
         h('span', { class: 'est ' + k }, ico(i), t));
     };
     // la siguiente por su fecha, sin nombrar el mes: se emite el mes de antes (D-308); el acuerdo, de cuándo a cuándo

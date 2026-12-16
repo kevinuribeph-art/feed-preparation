@@ -271,6 +271,8 @@ async function main() {
   r = await rest(P, 'comentarios', { method: 'POST', token: ka, body: { cliente_id: A.id, pid: PAH, version: VAH, texto: 'hola' } }); ok(es(r, 403, 404), 'ni en una oculta suya', r.text);
   r = await apr({ cliente_id: A.id, pid: PA1, version: VA1, decision: 'aprobada', autor: ub, hora: '2020-01-01T00:00:00Z' }); ok(es(r, 401, 403), 'no se puede poner otro autor ni otra hora', r.text);
   r = await a('comentarios', { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, texto: 'x', de_kevin: true } }); ok(es(r, 401, 403), 'no se puede firmar como Kevin', r.text);
+  // la web reconoce así un esquema sin el permiso de `id` (D-695): una columna sin permiso da este 42501, no el «sin permiso» de firmar
+  ok(/"code":"42501"/.test(r.text) && /permission denied for table comentarios/.test(r.text), 'una columna sin permiso: 42501 «permission denied for table»', r.text);
   r = await apr({ cliente_id: A.id, pid: PA1, version: VA1, decision: 'cambios' }); ok(es(r, 400), '«Pedir cambios» sin motivo no entra', r.text);
   r = await apr({ cliente_id: A.id, pid: PA2, version: VA2, decision: 'aprobada' }); ok(es(r, 409), 'una programada no se aprueba: 409', r.text);
   r = await apr({ cliente_id: A.id, pid: PA3, version: VA3, decision: 'retirada' }); ok(es(r, 409), '«retirar» no abre una que no espera decisión', r.text);

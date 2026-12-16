@@ -1927,10 +1927,10 @@
     const B = S;
     saveTimer = setTimeout(async () => {
       saveTimer = null;
-      let mal = false;
+      let mal = false; const antes = B.savedAt;
       try { marcaEspera(B); stamp(B); edited(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (B === S) setSave('Guardado'); }   // ⌘Z's copy was taken by save() (B14): not a second one
       catch (e) { mal = true; saveMal(B, e); }   // D-680
-      if (!mal) saveBien(B.key);
+      if (!mal) saveBien(B.key, B, antes);
     }, 250);
   }
   // A save that failed (D-680): the small label alone said neither why nor what to do, and the change stayed only on the screen
@@ -1958,7 +1958,12 @@
       : 'No se pudo guardar tu último cambio. Deja esta pestaña abierta: la Mesa lo vuelve a intentar sola.', { fija: true, key: 'save-mal' });
     m.t = setTimeout(() => reintentarSave(B.key), Math.min(60000, 5000 * 2 ** m.n++));
   }
-  function saveBien(key) { const m = SAVE_MAL.get(key); if (!m) return; clearTimeout(m.t); SAVE_MAL.delete(key); if (!SAVE_MAL.size) toastFuera('save-mal'); }
+  // B, antes: the board just saved and its savedAt before. Older than the change that waited: read again from disk (another client was
+  // opened meanwhile), without it: said, never written over
+  function saveBien(key, B, antes) {
+    const m = SAVE_MAL.get(key); if (!m) return; clearTimeout(m.t); SAVE_MAL.delete(key); if (!SAVE_MAL.size) toastFuera('save-mal');
+    if (B && B !== m.B && antes && m.B.savedAt && antes < m.B.savedAt) toast('Tu último cambio de este mes no se pudo guardar y se ha perdido: vuelve a hacerlo.', { fija: true, key: 'save-perdido' });
+  }
   function saveNada() { for (const k of [...SAVE_MAL.keys()]) saveBien(k); }   // what is in memory no longer goes to disk (an import)
   // Only the open board is written, as any save (second review: a board not open could bring back a month deleted or imported since):
   // with another month or client open, its change waits in memory for its month, the notice stays and closing asks; open again
@@ -1966,12 +1971,9 @@
   async function reintentarSave(key) {
     const m = SAVE_MAL.get(key); if (!m) return;
     if (!S || S.key !== key || locked || saveTimer) { m.t = setTimeout(() => reintentarSave(key), 5000); return; }   // a save on the way says it itself
-    const B = S;
-    if (B !== m.B && B.savedAt && m.B.savedAt && B.savedAt < m.B.savedAt) {   // read again from disk (another client was opened meanwhile): the change isn't here; said, not written over
-      saveBien(key); toast('Tu último cambio de este mes no se pudo guardar y se ha perdido: vuelve a hacerlo.', { fija: true, key: 'save-perdido' }); return;
-    }
-    m.B = B;
-    try { stamp(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (SAVE_MAL.get(key) === m) { saveBien(key); if (B === S) setSave('Guardado'); } }
+    const B = S, antes = B.savedAt;
+    if (B !== m.B && antes && m.B.savedAt && antes < m.B.savedAt) { saveBien(key, B, antes); return; }   // read again from disk: nothing to write
+    try { stamp(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (SAVE_MAL.get(key) === m) { saveBien(key, B, antes); if (B === S) setSave('Guardado'); } }
     catch (e) { if (SAVE_MAL.get(key) === m) saveMal(B, e); }
   }
   window.addEventListener('beforeunload', e => { if (!SAVE_MAL.size || locked) return; e.preventDefault(); e.returnValue = ''; });   // unsaved: the page asks (D-680)
@@ -1986,9 +1988,9 @@
     alinearH(B);
     track(B); marcaEspera(B); stamp(B); edited(B);
     if (NUBE.activa && !habia && ESCRITO.get(B.key) === cuerpoNube(B)) { setSave('Guardado'); return B.savedAt; }   // nothing to write (D-253)
-    B.savedAt = new Date().toISOString();
+    const antes = B.savedAt; B.savedAt = new Date().toISOString();
     try { await guardar(B); await pushShared(B); } catch (e) { saveMal(B, e); throw e; }   // D-680
-    saveBien(B.key);
+    saveBien(B.key, B, antes);
     setSave('Guardado');
     return B.savedAt;
   }

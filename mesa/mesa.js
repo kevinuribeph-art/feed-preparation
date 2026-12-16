@@ -757,7 +757,7 @@
   // what the editor has open, for MESA.status().editor: null, or {slot, pendiente} (D-665)
   function edEstado() { try { return M.libre && M.libre.abierto && M.libre.abierto() ? { slot: M.libre.slot ? M.libre.slot() : null, pendiente: !!(M.libre.pendiente && M.libre.pendiente()) } : null; } catch (e) { return null; } }
   // opening or making another month from outside with the editor's changes not applied would close it and lose them: refused (D-665)
-  const ED_ANTES = 'Cierra el editor antes de abrir o crear otro mes: tiene cambios sin aplicar (aplícalos o sal sin aplicar).';
+  const ED_ANTES = 'Cierra el editor antes de abrir o crear un mes: tiene cambios sin aplicar (aplícalos o sal sin aplicar).';
   const edNiega = () => !!S && !mira && !locked && !MOVIL && edPendiente();
   // ---- /mesa-100 · lote 1 ----
   window.addEventListener('beforeunload', e => { if (locked || !edPendiente()) return; e.preventDefault(); e.returnValue = ''; });
@@ -1848,6 +1848,13 @@
   // what only Notion used (D-670): the board's notionAt and each post's uploaded go when it is saved (never all at once). notionName,
   // notionDate and notionType stay: they are the names, dates and types as made, the base of the renaming (renumber, init's merge)
   function sinNotion(B) { if (!B) return; if ('notionAt' in B) delete B.notionAt; for (const s of B.slots || []) if ('uploaded' in s) delete s.uploaded; }
+  // the record as read, without them (a copy, the record untouched): opening a board saved before is no change to write nor upload (D-253)
+  function sinNotionDe(b) {
+    if (!b || !('notionAt' in b || (b.slots || []).some(s => 'uploaded' in s))) return b;
+    const { notionAt: _n, ...r } = b;
+    r.slots = (b.slots || []).map(s => { if (!('uploaded' in s)) return s; const { uploaded: _u, ...x } = s; return x; });
+    return r;
+  }
   // ---- /mesa-100 · lote 1 ----
   function guardar(B) {
     sinNotion(B);
@@ -10215,6 +10222,7 @@ ${TK_FUENTES}
     if (!okCd(patch.cycleDay)) throw new Error('cycleDay debe ser un día del 1 al 28');
     if (patch.entregasDia != null && patch.entregasDia !== '' && !okCd(+patch.entregasDia)) throw new Error('entregasDia debe ser un día del 1 al 28');
     if (patch.metricas && !metricasOk(String(patch.metricas).trim())) throw new Error('el enlace de métricas tiene que empezar por https://');
+    if (patch.servicio !== undefined && !MOVIL && curClient === id && edNiega() && (patch.servicio === 'contenido') !== esContenido(id)) throw new Error('Cierra el editor antes de cambiar el servicio del cliente: tiene cambios sin aplicar (aplícalos o sal sin aplicar).');   // it would reopen the client: never with the editor's changes (mesa-100 · lote 1, D-665)
     if (patch.servicio != null && patch.servicio !== '' && !SERVICIOS.includes(patch.servicio)) throw new Error("servicio debe ser 'redes' o 'contenido'");
     let gone = null;
     const c = await editarCliente(id, c => {
@@ -10393,7 +10401,7 @@ ${TK_FUENTES}
   async function armarTablero(rec, ctx) {
     const { cfg, key, client, month, span, cd, bandeja = [], recCarp = null, todos = [], pend = null, refsBandejas = new Set(), cargar = loadThumbs } = ctx;
     const MIRA = !!ctx.mirar;
-    const old = rec || { slots: [], tray: [] };
+    const old = sinNotionDe(rec) || { slots: [], tray: [] };   // without what only Notion used: no change of its own on the first save (D-670)
     const carp0 = old.carpetas && String(old.savedAt || '') > String((recCarp && recCarp.at) || '') ? old.carpetas : recCarp && recCarp.carpetas;
     const others = todos.filter(b => b.key !== key).map(b => pend && pend.board && pend.key === b.key && String(pend.board.savedAt || '') > String(b.savedAt || '') ? pend.board : b);
     const idx = unirCompartidas(cfg.slots, old, others, new Set([...others.flatMap(b => [...refsOf(b)]), ...refsBandejas]));   // + the clients' trays (D-041)
@@ -10716,7 +10724,7 @@ ${TK_FUENTES}
     const key = cfg.key && client === askedClient ? cfg.key : `${client}-${month}`;
     if (S && !MIRA && !VE) { try { await flushNow(); } catch (e) { /* ignore */ } }
     const bandeja = MIRA || VE ? (((await idbGet('bandejas', client)) || {}).tray || []).slice() : await juntarBandeja(client);   // the client's tray, shared by all its months (D-041); to look, as it is saved
-    const saved = conMesTablero(newest(key, await idbGet('boards', key))), old = saved || { slots: [], tray: [] };   // its names with their month: the month alone is no change (D-415)
+    const saved = sinNotionDe(conMesTablero(newest(key, await idbGet('boards', key)))), old = saved || { slots: [], tray: [] };   // its names with their month: the month alone is no change (D-415); without what only Notion used (D-670)
     const recCarp = await idbGet('bandejas', client);   // its folders; those of the copy a reload left in localStorage, if newer (D-069)
     BASE_IDB.set(key, (saved && saved.savedAt) || null);   // the copy it starts from (with the cloud, always IndexedDB's)
     const cd = hasCd ? cdOf(cfg.cycleDay) : saved ? cdOf(saved.cycleDay) : cdOf(cl0.cycleDay);
@@ -10759,9 +10767,9 @@ ${TK_FUENTES}
     else ESCRITO.delete(key);
     if (MIRA) { await refreshMonths(); return M.status(); }   // to look: nothing saved, swept, published on its own nor told (D-267)
     if (!VE) {
-      await flushNow();
-      try { const pend = pendienteLS(); if (pend && pend.key === key) localStorage.removeItem('mesa-pending'); } catch (e) { /* */ }   // only now that the board is saved
-      delSweep(); sweepDesigns();
+      let escrito = true; try { await flushNow(); } catch (e) { escrito = false; setSave('No se pudo guardar', true); }   // not written (a collab's other copy, D-664): the month opens all the same, and says so
+      if (escrito) try { const pend = pendienteLS(); if (pend && pend.key === key) localStorage.removeItem('mesa-pending'); } catch (e) { /* */ }   // only now that the board is saved
+      if (escrito) { delSweep(); sweepDesigns(); }   // not written: what the saved record still names stays (D-664)
     } else setSave('');               // «mira» (D-553): nothing is saved, so nothing takes «Cargando…» away but this
     await refreshMonths();
     // the month is drawn before waiting for its kits (E5: a slow network kept it blank up to 5 s), and again once they're in:
@@ -11836,7 +11844,7 @@ ${TK_FUENTES}
     }
     return out;
   }
-  const fechaSkill = d => dOnly(d) ? String(d || '') : (p => `${p.day}T${p.time}`)(madParts(ts(d)));   // as crearMes takes it: 'AAAA-MM-DDTHH:MM' of Madrid, or 'AAAA-MM-DD'
+  const fechaSkill = d => !d ? '' : dOnly(d) ? String(d) : !ts(d) ? '' : (p => `${p.day}T${p.time}`)(madParts(ts(d)));   // as crearMes takes it: 'AAAA-MM-DDTHH:MM' of Madrid, or 'AAAA-MM-DD'
   // ---- mesa-100 · lote 1 ----
   // what calendar-creator used from MESA._test (D-668), with names of their own: the same functions (those stay as they were).
   // mover: true or the reason ('no existe', 'fuera de la mesa', 'publicada'…); cambiarTipo: true or the reason; semanaDe: 'YYYY-MM#W'
@@ -11876,9 +11884,9 @@ ${TK_FUENTES}
       if (m && !dentro.includes(cycleOf(m[1], cd))) problemas.push(`[${i}].fecha: ${m[1]} no cae en ${dentro.join(', ')}`);
       const fd = m ? (m[2] ? madridISO(m[1], m[2]) : m[1]) : null;
       const aj = p && p.id != null && !suyas.has(id) && ajenas.get(id);   // an id of another client's post: the same collab, or nothing (D-663)
-      if (aj && m && !(aj.type === p.tipo && sameDate(aj.date, fd))) problemas.push(`[${i}].id: ${id} ya es una publicación de ${aj.cliente} (${aj.type}, ${fechaSkill(aj.date)}): una collab va con el mismo tipo y la misma fecha que allí (léelos de su tablero, no de la propuesta); si no es una collab, sin id`);
+      if (aj && m && !(aj.type === p.tipo && fechaSkill(aj.date) === fechaSkill(fd))) problemas.push(`[${i}].id: «${nom}» lleva el id ${id}, de una publicación de ${aj.cliente} (${aj.type}, ${fechaSkill(aj.date) || 'sin fecha'}); una collab va con ese mismo tipo y fecha${fechaSkill(aj.date) ? '' : ' (pónsela antes allí)'}; si no es una collab, sin id`);   // to the minute, as crearMes takes it
       if (m && nom && hay(nom, fd)) problemas.push(`[${i}]: «${nom}» ya está en ese mes con esa fecha (¿se repitió crearMes?)`);
-      if (m) nuevos.push({ id, name: nom, type: p.tipo, date: fd });
+      if (m) nuevos.push({ id, name: nom, type: p.tipo, date: aj && aj.date ? aj.date : fd });   // a collab keeps the other client's date as it is (its seconds too, D-663)
     });
     if (problemas.length) return { error: 'no se ha creado nada', problemas };
     let r;

@@ -3720,7 +3720,7 @@
   }
   function onKey(e) {
     if (!E) { window.removeEventListener('keydown', onKey, true); return; }
-    if (e.target && e.target._teclas) e.target._teclas();   // the size bar moved with the keys keeps the focus (D-669)
+    if (e.target && e.target._teclas && /^(Arrow|Page)|^(Home|End)$/.test(e.key)) e.target._teclas();   // the size bar moved with its keys keeps the focus (D-669); another key in a drag, no
     e.stopImmediatePropagation();
     if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyP' || String(e.key).toLowerCase() === 'p')) e.preventDefault();   // with the editor open ⌘P never prints
     if (E.busy) { if (!e.metaKey) e.preventDefault(); return; }
@@ -3750,6 +3750,7 @@
       e.preventDefault();
       if (cerrarMenus(null)) return;
       if (typing && t.blur) { t.blur(); E.el.focus({ preventScroll: true }); return; }
+      if (t && t._teclas && t.blur) { t.blur(); E.el.focus({ preventScroll: true }); return; }   // the size bar with the focus: Escape gives the keys back to the editor, as a field does (D-669)
       if (E.trSel.length || (E.trCar || []).length) { E.trSel = []; E.trCar = []; bandeja(); return; }
       if (E.pick) { E.pick = null; panel(); } else if (E.crop) { E.crop = null; panel(); pedir(); } else if (!E.allEl.hidden) verTodas(false); else if (E.sel) { soltar(); panel(); pedir(); } else pedirCerrar();
       return;

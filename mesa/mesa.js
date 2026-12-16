@@ -1961,8 +1961,12 @@
   function saveBien() { if (!SAVE_MAL) return; clearTimeout(SAVE_MAL.t); SAVE_MAL = null; toastFuera('save-mal'); }
   async function reintentarSave() {
     const m = SAVE_MAL; if (!m) return;
-    if (m.B !== S) { saveBien(); return; }   // that board isn't the open one any more (read again from disk): nothing newer to write
-    if (locked || saveTimer) { m.t = setTimeout(reintentarSave, 5000); return; }   // a save on the way says it itself
+    if (m.B !== S && S && S.key === m.B.key) { saveBien(); return; }   // the same month open again, as it is on disk: what is open wins
+    if (locked || (m.B === S && saveTimer)) { m.t = setTimeout(reintentarSave, 5000); return; }   // a save on the way says it itself
+    // another month or client open since: that board is still retried (functional review 2); never over something saved after it
+    const f = await idbGet('boards', m.B.key).catch(() => null);
+    if (SAVE_MAL !== m) return;
+    if (f && f.savedAt && m.B.savedAt && f.savedAt > m.B.savedAt) { saveBien(); return; }
     try { stamp(m.B); m.B.savedAt = new Date().toISOString(); await guardar(m.B); await pushShared(m.B); if (SAVE_MAL === m) { saveBien(); if (m.B === S) setSave('Guardado'); } }
     catch (e) { if (SAVE_MAL === m) saveMal(m.B, e); }
   }
@@ -11304,13 +11308,15 @@ ${TK_FUENTES}
     const r = await operarMovil0(op);
     if (r && r.ok && NUBE.activa && !(op && /^(aviso[A-Z]|avAjuste$)/.test(op.campo || ''))) {   // those of the avisos already put it up (D-646)
       // failing, once more; still failing, said (D-684): its huella isn't kept, so the next change of the iPhone (or the Mac's Mesa) puts it up
+      const mal = a => !(a && a.ok) && !(a && a.error === 'sin nube');
       let a = await avSubir().catch(() => null);
-      if (!(a && a.ok) && !(a && a.error === 'sin nube')) { await new Promise(res => setTimeout(res, AV_REINTENTO)); a = await avSubir().catch(() => null); }
-      if (!(a && a.ok) && !(a && a.error === 'sin nube')) { r.avisos = [...(r.avisos || []), 'Guardado. Los avisos se pondrán al día con tu próximo cambio.']; r.avisoMal = true; }   // said as what went wrong (its icon)
+      if (mal(a) && Date.now() - AV_FALLO > 10000) { await new Promise(res => setTimeout(res, AV_REINTENTO)); a = await avSubir().catch(() => null); }   // once a burst: a long «Subir» doesn't keep the Mesa
+      if (mal(a)) AV_FALLO = Date.now(); else AV_FALLO = 0;
+      if (mal(a)) { r.avisos = [...(r.avisos || []), 'Guardado. Los avisos se pondrán al día con tu próximo cambio.']; r.avisoMal = true; }   // said as what went wrong (its icon)
     }
     return r;
   }
-  let AV_REINTENTO = 1500;   // the battery shortens it
+  let AV_REINTENTO = 1500, AV_FALLO = 0;   // the battery shortens it; AV_FALLO: when it last failed
   async function operarMovil0(op) {
     if (!MOVIL) return { error: 'solo en el móvil' };
     if (locked) return { error: 'sin turno' };
@@ -11336,7 +11342,7 @@ ${TK_FUENTES}
       if (await M.personal.valor(op.slot)) return { ok: true, ya: true, avisos: [] };   // already back (a «Deshacer» half done, then «Subir encima»): done (D-682)
       // its photos' bytes travel only in the iPhone's memory (its queue is JSON, D-682): one that lost them (the app closed before) doesn't
       // come back as an empty object; the task comes back without it and says so
-      const fotos = Array.isArray(rec.fotos) ? rec.fotos : [], buenas = fotos.filter(f => f && f.blob instanceof Blob && (f.mini == null || f.mini instanceof Blob)), sin = fotos.length - buenas.length;
+      const fotos = Array.isArray(rec.fotos) ? rec.fotos : [], va = x => x instanceof Blob || esRefNube(x), buenas = fotos.filter(f => f && va(f.blob) && (f.mini == null || va(f.mini))), sin = fotos.length - buenas.length;   // a cloud's reference is its photo still to come down (D-268)
       const que = rec.tipo === 'nota' ? 'La nota' : 'La tarea', aviso = sin ? [`${que} ha vuelto sin ${sin === 1 ? (fotos.length === 1 ? 'su foto' : 'una de sus fotos') : sin === fotos.length ? 'sus fotos' : sin + ' de sus fotos'}: se ${sin === 1 ? 'perdió' : 'perdieron'} al cerrarse la app.`] : [];
       return (await M.personal.devolver(sin ? { ...rec, fotos: buenas } : rec)) ? { ok: true, avisos: aviso, avisoMal: !!sin } : no('no se pudo devolver');   // a loss: said with its icon
     }
@@ -13429,11 +13435,12 @@ ${TK_FUENTES}
   M._test = {
     // forget every thumbnail made (its blob: URL) and read: as a page just loaded (the feed's photos when seen, pieza 3a)
     saveMal: () => SAVE_MAL ? { key: SAVE_MAL.B && SAVE_MAL.B.key, n: SAVE_MAL.n } : null,   // a save that failed and is tried again (D-680)
+    saveReintentar: () => { if (SAVE_MAL) clearTimeout(SAVE_MAL.t); return reintentarSave(); },   // now, not at its time
     olvidarMinis: () => { for (const id of Object.keys(M.files)) { const f = M.files[id], u = URLS_MINI.get(f); if (u && u !== HUECO_U && /^blob:/.test(u)) URL.revokeObjectURL(u); delete M.files[id]; delete M.thumbBlobs[id]; } memSoltar(); },
     entBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); entGen++; await tx('entregas', 'readwrite', st => st.clear()); ENT = new Map(); entAvisar(false); },   // D-290
     avBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); avGen++; await tx('avisos', 'readwrite', st => st.clear()); AVS = new Map(); avAvisar(false); },   // D-471
     zfPoner: l => { ZF = new Map((l || []).map(e => [e.mesa, e])); }, zfTomar: l => (l || []).map(zfTomar),
-    avPoner: f => { AV_PONER = f || null; avSubida = ''; }, avReintento: ms => { AV_REINTENTO = ms == null ? 1500 : ms; },   // D-684
+    avPoner: f => { AV_PONER = f || null; avSubida = ''; }, avReintento: ms => { AV_REINTENTO = ms == null ? 1500 : ms; AV_FALLO = 0; },   // D-684
     avSubir: o => avSubir(o), avUlt: () => avUlt, avAlDia: () => avAparatoAlDia(), avSesion: f => { avSesion = f || AV_SES0; }, zfDevueltasBorrar: () => { ZFD = null; try { localStorage.removeItem('mesa-zernio-devueltas'); } catch (e) { /* */ } },   // D-471, D-472   // the battery: what Zernio said, without the server (D-472)
     campBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); campGen++; await tx('campanas', 'readwrite', st => st.clear()); CAMP = new Map(); campAvisar(false); },   // D-391
     estBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); estGen++; await tx(['estilos', 'enviados'], 'readwrite', o => { o.estilos.clear(); o.enviados.clear(); }); EST = new Map(); ENV = new Map(); estAvisar(false); },   // the battery's: the styles and what went to the web (D-355, D-356)

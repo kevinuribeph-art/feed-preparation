@@ -1022,14 +1022,19 @@
     for (const c of ents) { try { await X.ent.cambiar(c.id, { fecha: c.despues.fecha }); } catch (e) { X.toast('No se pudo mover la entrega: ' + ((e && e.message) || e)); } }
     for (const c of cps) { try { if (c.despues) await X.camp.devolver(c.despues, c.desde); else await X.camp.borrar(c.id); } catch (e) { X.toast('No se pudo guardar la campaña: ' + ((e && e.message) || e)); } }
     if (!cambios.length) return acBien;
-    gen++;
+    const g = ++gen;
     const antes = new Map(cambios.map(c => [c.id, TK.get(c.id)]));   // what the screen had: back to it if nothing is written (D-681)
     for (const c of cambios) { TOCADA.set(c.id, gen); PEND.set(c.id, c.despues || null); if (c.despues) TK.set(c.id, c.despues); else TK.delete(c.id); }
     let bien = true;
     try { await X.xfer.tx('tareas', 'readwrite', st => { for (const c of cambios) { if (c.despues) st.put(c.despues, c.id); else st.delete(c.id); } }); }   // one transaction: all or nothing (D-681)
     catch (e) {
       bien = false;
-      for (const c of cambios) { const a = antes.get(c.id); if (a) TK.set(c.id, a); else TK.delete(c.id); }   // nothing was written: the screen goes back (D-681)
+      for (const c of cambios) {   // nothing was written: the screen goes back to what is on disk (D-681), unless a later write took it since
+        if (TOCADA.get(c.id) !== g) continue;
+        let d = antes.get(c.id); try { d = await X.idbGet('tareas', c.id); } catch (x) { /* what the screen had */ }
+        if (TOCADA.get(c.id) !== g) continue;
+        if (d) TK.set(c.id, d); else TK.delete(c.id);
+      }
       const cupo = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
       if (!cupo) console.warn('[tareas] no se pudo guardar', e);
       X.toast(cupo ? 'No se pudo guardar el cambio: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar el cambio: vuelve a como estaba.');
@@ -1058,12 +1063,17 @@
   async function hacer(cambios, junta, cli) {   // cli: where it was done (the board's ⌘Z reaches it there, D-373): given, or a sheet's over a board       // cambios: [{id, despues}]; antes are taken here
     if (!puede() || !cambios.length) return false;
     const paso = cambios.map(c => ({ id: c.id, antes: copia(TK.get(c.id) || null), despues: c.despues ? copia(c.despues) : null }));
-    const u = H.u[H.u.length - 1], h0 = { u: H.u.slice(), r: H.r }, u0 = u ? { n: u.length, d: u.map(x => x.despues), t: u.t, nn: u.n } : null;   // ⌘Z as it was (D-681)
-    if (junta && u && u.junta === junta && Date.now() - u.t < 2000) { paso.forEach(p => { const q = u.find(x => x.id === p.id); if (q) q.despues = p.despues; else u.push(p); }); u.t = Date.now(); u.n = zN(); }
-    else { paso.junta = junta || null; paso.t = Date.now(); paso.n = zN(); paso.cli = cli !== undefined ? cli : (CARD && CARD.tablero && CARD.cli) || null; H.u.push(paso); if (H.u.length > 60) H.u.shift(); }
-    H.r = [];
+    const u = H.u[H.u.length - 1], r0 = H.r, u0 = u ? { n: u.length, d: u.map(x => x.despues), t: u.t, nn: u.n } : null;   // ⌘Z as it was (D-681)
+    let junto = false, sacado = null;
+    if (junta && u && u.junta === junta && Date.now() - u.t < 2000) { junto = true; paso.forEach(p => { const q = u.find(x => x.id === p.id); if (q) q.despues = p.despues; else u.push(p); }); u.t = Date.now(); u.n = zN(); }
+    else { paso.junta = junta || null; paso.t = Date.now(); paso.n = zN(); paso.cli = cli !== undefined ? cli : (CARD && CARD.tablero && CARD.cli) || null; H.u.push(paso); if (H.u.length > 60) sacado = H.u.shift(); }
+    H.r = []; const rN = H.r;
     const bien = await escribir(paso.map(p => ({ id: p.id, despues: p.despues })));   // false if IndexedDB failed
-    if (!bien) { H.u = h0.u; H.r = h0.r; if (u0) { u.length = u0.n; u0.d.forEach((d, i) => { u[i].despues = d; }); u.t = u0.t; u.n = u0.nn; } }   // not written: no step of ⌘Z (D-681)
+    if (!bien) {   // not written: no step of ⌘Z (D-681); only its own, a step done meanwhile stays (functional review 4)
+      if (junto) { if (H.u[H.u.length - 1] === u) { u.length = u0.n; u0.d.forEach((d, i) => { u[i].despues = d; }); u.t = u0.t; u.n = u0.nn; } }
+      else { const i = H.u.lastIndexOf(paso); if (i >= 0) { H.u.splice(i, 1); if (sacado) H.u.unshift(sacado); } }
+      if (H.r === rN && !rN.length) H.r = r0;
+    }
     return bien;
   }
   async function deshacer(re, sinCard) {        // sinCard: the card being written in stays as it is (a «/» command undone, D-204)
@@ -1676,7 +1686,7 @@
       if (!n.hecha) cierreSubs({ subtareas: [] }, n);   // all its subtasks marked: made done (D-380); marked by hand, it stays so
       TK.delete(id); CARD.cmdVolver = null;
       ov.querySelectorAll('.pp-csub[data-nueva]').forEach((f, i) => { const s = subs[i]; if (s) { delete f.dataset.nueva; f.dataset.sid = s.id; f.querySelectorAll('[data-sid]').forEach(x => { x.dataset.sid = s.id; }); } });
-      hacer([{ id, despues: n }]).then(() => pintar());
+      hacer([{ id, despues: n }]).then(bien => { if (!bien && !TK.has(id)) TK.set(id, r); pintar(); });   // not made: its draft stays, the next keystroke tries again
       return;
     }
     if (r.tipo !== 'nota') {

@@ -44453,7 +44453,7 @@
     const R = { id: 'tkjj4tarea00001', tipo: 'tarea', txt: 'Tarea con foto JJ4', fecha: hoyD, fotos: [fotoT], creada: ahora, at: ahora };
     await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(R, R.id));
     const ops2 = () => { try { return JSON.parse(W.localStorage.getItem('mesa-movil-ops2') || '[]'); } catch (e) { return []; } };
-    const enCola = (C, id) => { W.localStorage.setItem('mesa-movil-ops2', JSON.stringify([{ id, slot: R.id, campo: 'tareaDevolver', valor: { rec: JSON.parse(JSON.stringify(R)) }, visto: { existe: false }, nombre: R.txt, at: Date.now(), estado: 'quedo' }])); };   // what its queue keeps (JSON: the bytes are {})
+    const enCola = (C, id, rec = R) => { W.localStorage.setItem('mesa-movil-ops2', JSON.stringify([{ id, slot: R.id, campo: 'tareaDevolver', valor: { rec: JSON.parse(JSON.stringify(rec)) }, visto: { existe: false }, nombre: R.txt, at: Date.now(), estado: 'quedo' }])); };   // what its queue keeps (JSON: the bytes are {})
     const F = ftMundo();   // the task's photo goes up to a storage of lies (never the network)
     const deNuevo = async C => { await aMarco('../mesa/movil.html', () => W.MESA && W.MESA.movil && W.document.getElementById('movil') && !W.document.getElementById('movil').hidden, 'la cara otra vez'); await C.fin(true); Object.assign(C, await nubeCara(key, { al: F.al })); };
     const subir = async id => { await irMovil('#tareas', '#movil [data-a="sinsubir"]'); sinAviso(); clicCara('#movil [data-a="sinsubir"]'); await hojaCara(`[data-sub="${id}"]`, 'la hoja «Sin subir»'); clicCara(`#movil .hoja [data-sub="${id}"]`); };
@@ -44482,6 +44482,15 @@
           await hasta(() => !M.movil._ST.guardando && !ops2().some(o => o.id === 'opjj4dev00002'), 15000, 'el «Deshacer» a medias sigue en «sin subir»');
           ok(!/no se pudo/i.test(avisoCara()), 'dice que no se pudo: ' + avisoCara());
           igual((await M._in.idbGet('tareas', R.id)).txt, R.txt, 'la tarea cambió');
+          // a photo still in the cloud (on the iPhone it comes down when seen): its reference survives the queue and comes back as it is (functional review 1)
+          const ref = { __blob: 'tfjj4ref00001', sha256: 'a'.repeat(64), tam: 1000, tipo: 'image/jpeg', ruta: 'pruebas/jj4.jpg' };
+          await M._in.diario.sinDiario('tareas', 'readwrite', st => st.delete(R.id));
+          enCola(C, 'opjj4dev00003', { ...R, fotos: [{ id: 'tfjj4ref00001', w: 600, h: 750, blob: ref, mini: null }] }); await deNuevo(C);
+          await subir('opjj4dev00003');
+          await hasta(() => !M.movil._ST.guardando && !ops2().some(o => o.id === 'opjj4dev00003'), 15000, 'el «Deshacer» con la foto en la nube sigue en «sin subir»');
+          const r3 = await M._in.idbGet('tareas', R.id);
+          ok(r3 && r3.fotos && r3.fotos.length === 1 && r3.fotos[0].blob && r3.fotos[0].blob.__blob === 'tfjj4ref00001', 'la foto de la nube no volvió: ' + json(r3 && r3.fotos));
+          ok(!/sin su foto/.test(avisoCara()), 'dice que vuelve sin su foto: ' + avisoCara());
         } finally { await C.fin(); }
       });
     } finally { W.localStorage.removeItem('mesa-movil-ops2'); await sinTareas(); }
@@ -44517,6 +44526,29 @@
       ok((await M.personal.valor(t.id)).hecha, '⌘Z que no se guardó la cambió en la pantalla');
     } finally { W.IDBObjectStore.prototype.put = p0; }
     ok((await M.material.cargar([{ nombre: 'Cámara JJ5', familia: 'Foto', tipo: 'foto' }])).ok, 'material con sitio');
+    // two writes at once, the first fails and the second goes in: the screen and ⌘Z keep the second (functional review 4)
+    W.IDBObjectStore.prototype.put = function (...a) { if (this.name === 'tareas' && a[0] && a[0].txt !== 'Tarea JJ5 cambiada') throw new W.DOMException('cupo lleno (simulado)', 'QuotaExceededError'); return p0.apply(this, a); };   // the first (its old text) fails
+    try {
+      const z2 = M.personal._test.H();
+      const [b1, b2] = await Promise.all([M.personal.hecha(t.id, false), M.personal.editar(t.id, 'txt', 'Tarea JJ5 cambiada')]);
+      ok(!b1 && b2 && b2.ok, 'las dos escrituras: ' + json([b1, b2]));
+      const v = await M.personal.valor(t.id), d = await M._in.idbGet('tareas', t.id);
+      igual([v.txt, !!v.hecha], [d.txt, !!d.hecha], 'la pantalla no es lo del disco');
+      igual(d.txt, 'Tarea JJ5 cambiada', 'la segunda no se guardó');
+      igual(M.personal._test.H().u, z2.u + 1, 'en ⌘Z, el paso de la segunda');
+    } finally { W.IDBObjectStore.prototype.put = p0; }
+    // a new task («/» › «Tarea») whose first save fails keeps its draft: the next keystroke makes it (functional review 3)
+    await M.personal.render(); ok(await M.personal.nuevaTarea({}), 'sin la tarjeta nueva'); await espera(200);
+    const n0 = (await M.personal.tareas()).length;
+    W.IDBObjectStore.prototype.put = lleno(p0);
+    try {
+      const tt = ppCard().querySelector('[data-pp="ct"]'); tt.focus(); tt.textContent = 'Borrador JJ5'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(700);
+      igual((await M.personal.tareas()).length, n0, 'se hizo sin sitio');
+    } finally { W.IDBObjectStore.prototype.put = p0; }
+    const tt = ppCard() && ppCard().querySelector('[data-pp="ct"]'); ok(tt, 'la tarjeta se cerró');
+    tt.textContent = 'Borrador JJ5 bis'; tt.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+    await hasta(async () => (await M.personal.tareas()).some(x => x.txt === 'Borrador JJ5 bis'), 4000, 'con sitio, el borrador no se hizo');
+    ppTecla('Escape'); ppTecla('Escape'); await espera(250);
     await sinTareas();
   });
   prueba('JJ6', 'En el iPhone, si el servidor no contesta con la red bien, dice «El servidor no contesta», no «Sin conexión» (6.9, D-683); y si tras un cambio la lista de avisos no sube, lo intenta otra vez y, si sigue sin subir, lo dice; con el siguiente cambio sube (6.11, D-684)', async () => {
@@ -44564,6 +44596,49 @@
         } finally { M._test.avPoner(null); M._test.avReintento(null); await C.fin(); }
       });
     } finally { await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+  prueba('JJ7', 'Un cambio del Mac que no se guarda sigue avisando y reintentándose aunque abras otro mes: se guarda en su mes, nunca encima de algo guardado después, y abierto otra vez su mes, manda lo abierto (D-680; revisión funcional 2 y 7)', async () => {
+    const otro = MES === '2026-12' ? '2027-01' : '2026-12';
+    await tablero([{ id: 'r1', name: 'Foto 1.1', type: 'Foto', date: `${MES}-10T12:30:00.000+01:00` }]);
+    const key1 = M.board().key;
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: otro, slots: [{ id: 'r2', name: 'Foto 2.1', type: 'Foto', date: `${otro}-10T12:30:00.000+01:00` }], past: [], force: true });
+    const key2 = M.board().key; ok(key2 !== key1, 'sin el otro mes');
+    await M.open(key1); await M.flush();
+    const p0 = W.IDBObjectStore.prototype.put, lleno = function (v, ...a) { if (this.name === 'boards') throw new W.DOMException('cupo lleno (simulado)', 'QuotaExceededError'); return p0.call(this, v, ...a); };
+    const disco = k => new Promise((res, rej) => { const o = W.indexedDB.open('mesa-feed'); o.onsuccess = () => { const d = o.result, g = d.transaction('boards').objectStore('boards').get(k); g.onsuccess = () => { d.close(); res(g.result); }; g.onerror = () => { d.close(); rej(g.error); }; }; o.onerror = () => rej(o.error); });
+    W.IDBObjectStore.prototype.put = lleno;
+    try {
+      M._test.setNote('r1', 'Nota JJ7 sin sitio');
+      await hasta(() => M._test.saveMal(), 4000, 'que el guardado falle');
+      await M.open(key2).catch(() => null);
+      igual(M.board().key, key2, 'no abrió el otro mes');
+      await M._test.saveReintentar();   // its retry, still without room
+      ok(M._test.saveMal() && M._test.saveMal().key === key1, 'al abrir otro mes se dio por bueno: ' + json(M._test.saveMal()));
+      ok(qa('.toasts .toast').some(x => /No se pudo guardar/.test(x.textContent)), 'se fue el aviso grande');
+      const ev = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(ev); ok(ev.defaultPrevented, 'deja cerrar sin preguntar');
+      // with room again, its retry writes its month, not the open one
+      W.IDBObjectStore.prototype.put = p0;
+      await M._test.saveReintentar();
+      ok(!M._test.saveMal(), 'sigue sin guardar');
+      igual((await disco(key1)).slots.find(x => x.id === 'r1').note, 'Nota JJ7 sin sitio', 'su mes no se guardó');
+      igual(M.board().key, key2, 'cambió el mes abierto');
+      // again, but something saved after it (another tab): never over it
+      await M.open(key1); await M.flush(); W.IDBObjectStore.prototype.put = lleno;
+      M._test.setNote('r1', 'Nota JJ7 vieja'); await hasta(() => M._test.saveMal(), 4000, 'que el segundo guardado falle');
+      await M.open(key2).catch(() => null);
+      W.IDBObjectStore.prototype.put = p0;
+      const f = await disco(key1); f.savedAt = new W.Date(Date.now() + 60000).toISOString(); f.slots.find(x => x.id === 'r1').note = 'Nota JJ7 de otra pestaña';
+      await M._in.diario.sinDiario('boards', 'readwrite', st => st.put(f, key1));
+      await M._test.saveReintentar();
+      ok(!M._test.saveMal(), 'sigue reintentando encima de algo más nuevo');
+      igual((await disco(key1)).slots.find(x => x.id === 'r1').note, 'Nota JJ7 de otra pestaña', 'escribió encima de lo guardado después');
+      // its month open again (as on disk): what is open wins
+      W.IDBObjectStore.prototype.put = lleno;
+      await M.open(key1); M._test.setNote('r1', 'Nota JJ7 abierta'); await hasta(() => M._test.saveMal(), 4000, 'que el tercer guardado falle');
+      await M.open(key2).catch(() => null); W.IDBObjectStore.prototype.put = p0; await M.open(key1);
+      await M._test.saveReintentar();
+      ok(!M._test.saveMal(), 'su mes abierto otra vez, siguió reintentando lo de antes');
+    } finally { W.IDBObjectStore.prototype.put = p0; await M.flush().catch(() => null); }
   });
   // ---- /mesa-100 · lote 2 ----
 

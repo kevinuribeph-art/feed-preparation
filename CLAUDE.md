@@ -9,10 +9,12 @@ está apagado (20/11/2026, D-277): el repo ya no se publica allí.
 rastreados. Las notas privadas van en `CLAUDE.local.md` (ignorado por git).
 
 ## Decisiones
-Antes de cambiar cualquier cosa de la Mesa, lee DECISIONES.md. Si la petición contradice una decisión vigente, para antes
-de tocar código: cita la decisión vigente y la nueva, y pregunta cuál gana. Cuando Kevin conteste, registra la ganadora
-como decisión nueva y marca la otra como sustituida. Toda petición que cambie el comportamiento de la Mesa se registra en
-DECISIONES.md en el mismo PR, choque o no con algo.
+Antes de cambiar cualquier cosa de la Mesa, lee entero DECISIONES.md: las vigentes, una línea cada una (D-722). Si una toca
+lo que vas a cambiar, lee su texto entero en DECISIONES-historial.md (`grep -n '^| D-NNN ' DECISIONES-historial.md`). Si la
+petición contradice una decisión vigente, para antes de tocar código: cita la decisión vigente y la nueva, y pregunta cuál
+gana. Cuando Kevin conteste, registra la ganadora como decisión nueva y marca la otra como sustituida. Toda petición que
+cambie el comportamiento de la Mesa se registra en el mismo PR, choque o no con algo: su fila entera en
+DECISIONES-historial.md y su línea en DECISIONES.md (cómo, en la cabecera de cada uno).
 
 ## Stack
 - HTML + JavaScript sin framework, sin build y sin dependencias: se edita el archivo y se publica tal cual. **Todo lo de la Mesa

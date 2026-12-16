@@ -6,6 +6,7 @@
 //         apunta en la actividad (`cliente_borrado`, también a medias); en pruebas, como antes.
 //   JL10  `mesa-version`: en el real, sin --si no pide nada; nunca más alta que la Mesa publicada (la más baja de sus dos páginas) ni,
 //         si no se puede leer, a ciegas; en pruebas, nunca más alta que la de este repo.
+//   JL12  `quitar` en el real, sin --si no pide nada; `entrada` pone los 90 días sin entrar (D-708) y dice si un plan gratis no los deja.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,6 +42,11 @@ const STUB = `
       if (q.includes('storage.buckets')) return J([{ almacen: false, columna: false, registro: false }]);
       if (q.includes('update mesa.ajustes set version_minima')) return J([{ antes: '5.08', ahora: (q.match(/version_minima = '([0-9.]+)'/) || [])[1] }]);
       return J([]);
+    }
+    if (/\\/config\\/auth$/.test(url)) {
+      if (e.metodo === 'PATCH') return e.cuerpo && 'sessions_inactivity_timeout' in e.cuerpo && R.plan === 'gratis'
+        ? J({ message: 'This feature requires a paid plan', error: { code: 'entitlement_required' } }, 402) : J({});
+      return J({ sessions_inactivity_timeout: R.ina ?? null, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true, password_min_length: 20 });
     }
     if (/\\/storage\\/v1\\/object\\/list\\//.test(url)) return J([]);
     if (/\\/rest\\/v1\\/clientes\\?id=eq\\./.test(url) && e.metodo === 'DELETE') return R.falla === 'clientes' ? J({ message: 'fallo inventado' }, 500) : J([], 200);
@@ -119,7 +125,19 @@ try {
   ok(o.codigo === 0 && cambiaMinima(o) && !(o.reg || []).some(e => e.pagina), 'JL10.8 en pruebas, sin --si y sin mirar el dominio', o.out);
   o = orden(['mesa-version', 'real', '5.09', '--si', '--otra'], { pub: { index: '5.10', movil: '5.10' } });
   ok(o.codigo !== 0 && (o.reg || []).length === 0, 'JL10.9 una opción que no conoce, se niega sin pedir nada', o.out);
-  ok(todas.every(r => Array.isArray(r.reg) && !fuera(r).length), 'JL10.10 ninguna orden pidió nada fuera de lo inventado');
+  console.log('JL12 · quitar y la inactividad de entrada (D-708)');
+  o = orden(['quitar', 'real', 'alguien@prueba.test'], {});
+  ok(o.codigo !== 0 && /solo con --si/.test(o.out) && (o.reg || []).length === 0, 'JL12.1 `quitar` en el real sin --si se niega sin pedir nada', o.out);
+  o = orden(['quitar', 'real', 'alguien@prueba.test', 'cli-a', 'cli-b', '--si'], {});
+  ok(o.codigo !== 0 && /como mucho/.test(o.out) && (o.reg || []).length === 0, 'JL12.2 ni con dos clientes', o.out);
+  const ina = x => (x.reg || []).filter(e => e.metodo === 'PATCH' && /config\/auth$/.test(e.url) && e.cuerpo && 'sessions_inactivity_timeout' in e.cuerpo).map(e => e.cuerpo.sessions_inactivity_timeout);
+  o = orden(['entrada', 'pruebas'], { plan: 'gratis' });
+  ok(o.codigo === 0 && ina(o).join() === '2160' && /"inactividad": "pendiente: necesita un plan de pago"/.test(o.out), 'JL12.3 `entrada` pide 90 días (2160 h); con un plan gratis, «pendiente» y lo demás entra', o.out);
+  o = orden(['entrada', 'real'], { ina: 2160 });
+  ok(o.codigo === 0 && ina(o).join() === '2160' && /"inactividad": "90 días sin entrar piden el código otra vez"/.test(o.out), 'JL12.4 comprobado después en su configuración', o.out);
+  o = orden(['entrada', 'real'], { ina: null });
+  ok(o.codigo === 0 && /"inactividad": "SIN PONER/.test(o.out), 'JL12.5 si contesta bien pero no la guarda, lo dice', o.out);
+  ok(todas.every(r => Array.isArray(r.reg) && !fuera(r).length), 'JL12.6 ninguna orden pidió nada fuera de lo inventado');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 
 console.log(`\n${pasan} pasan, ${fallos} fallan`);

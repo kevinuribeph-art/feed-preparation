@@ -10,13 +10,17 @@
 //   node tools/web.mjs estado <pruebas|real>          comprueba que las claves llegan (sin enseñarlas)
 //   node tools/web.mjs esquema <pruebas|real>         aplica servidor/esquema.sql
 //   node tools/web.mjs entrada <pruebas|real>         solo por invitación, código de 6 cifras que vale 10 min; contraseñas de
-//                                                     20 como mínimo y el código de app (TOTP) activado (D-262)
+//                                                     20 como mínimo y el código de app (TOTP) activado (D-262); 90 días sin entrar
+//                                                     piden el código otra vez (D-708; pide un plan de pago: en pruebas, pendiente)
 //   node tools/web.mjs codigo <pruebas|real> [si|no] [--si]   el interruptor que pide a Kevin el código de su app de los últimos
 //                                                     30 días (D-262); sin si/no, enseña cómo está. En el real, cambiarlo solo con --si
 //   node tools/web.mjs rescate <pruebas|real> <correo> [--si]   perdidos el iPhone y el Mac (o la contraseña y la app): quita los
 //                                                     factores de esa cuenta, cierra todas sus sesiones y le pone una contraseña al
 //                                                     azar que nadie ve; vuelve a entrar con un código por correo y hace el alta.
 //                                                     En el real, solo con --si
+//   node tools/web.mjs quitar <pruebas|real> <correo> [cliente] [--si]   le quita la web a una persona (D-708): borra su acceso
+//                                                     (a ese cliente o a todos) y cierra todas sus sesiones; la cuenta sigue, sin ver
+//                                                     nada, y `alta` se la vuelve a dar. Nunca la de Kevin. En el real, solo con --si
 //   node tools/web.mjs dueno <pruebas|real> <correo>  marca ese usuario como Kevin (lo ve todo)
 //   node tools/web.mjs observador <pruebas|real> <correo> [quitar] [--nombre=…, sin él «Ensayo»] [--si]   una cuenta de ensayo para Kevin (D-659): en la web ve cada cliente como él y prueba sin enviar nada
 //                                                     (D-266): cada cliente, también los que vengan; lo que apruebe o comente se ve
@@ -245,6 +249,7 @@ const ZERNIO_REAL = 'https://zernio.com/api/v1';           // la de tools/zernio
 const CLAVE_FALSA = /^falsa-[A-Za-z0-9_-]{16,}$/;          // la única forma de clave que va al proyecto de pruebas
 
 // ---- mesa-100 · lote 4 (D-707) ----
+const INACTIVIDAD_H = 90 * 24;   // D-708: las horas sin entrar tras las que una sesión pide el código otra vez
 // La versión de la Mesa que corre: en el real, la que sirve su dominio (el `?v=` de mesa.js en sus dos páginas, la más baja);
 // en pruebas, la de este repo (`M.version` de mesa/mesa.js). Como la compara el servidor (mesa.version_num): 4.9 < 4.10.
 const MESA_PUBLICADA = 'https://mesa.uribevisuals.studio';
@@ -502,6 +507,8 @@ const ORDENES = {
       body: { mailer_subjects_magic_link: 'Tu código para entrar', mailer_templates_magic_link_content: plantilla } });
     const correo = t.ok ? 'plantilla con el código puesta'
       : (t.json && t.json.error && t.json.error.code === 'entitlement_required') ? 'plantilla pendiente: necesita el SMTP propio' : `plantilla no entró (${t.status})`;
+    // ---- mesa-100 · lote 4 (D-708): 90 días sin entrar piden el código otra vez (en horas; pide un plan de pago, aparte) ----
+    const ina = await gestion(`projects/${P.ref}/config/auth`, { method: 'PATCH', body: { sessions_inactivity_timeout: INACTIVIDAD_H } });
     // Comprobado después, de la propia configuración (el PATCH puede contestar bien y no guardar un campo).
     const v = await fetch(`https://api.supabase.com/v1/projects/${P.ref}/config/auth`, { headers: { Authorization: 'Bearer ' + tokenDe(P.ref) } })
       .then(r => r.ok ? r.json() : null).catch(() => null);
@@ -509,7 +516,9 @@ const ORDENES = {
     const minimo = v ? v.password_min_length : '?';
     const limites = v ? { codigo_cada_s: v.smtp_max_frequency, correos_hora: v.rate_limit_email_sent, entradas_ip_5min: v.rate_limit_otp,
       verificaciones_ip_5min: v.rate_limit_verify, contrasenas_filtradas: v.password_hibp_enabled === true ? 'rechazadas' : 'no' } : '?';
-    return { proyecto: P.ref, entrada: 'solo por invitación, código de 6 cifras, 10 minutos', correo, codigo_app: app, contrasena_minima: minimo, limites };
+    const inactividad = v && +v.sessions_inactivity_timeout === INACTIVIDAD_H ? '90 días sin entrar piden el código otra vez'
+      : !ina.ok && /entitlement|plan|upgrade/i.test(ina.text) ? 'pendiente: necesita un plan de pago' : `SIN PONER (${ina.status}): míralo`;
+    return { proyecto: P.ref, entrada: 'solo por invitación, código de 6 cifras, 10 minutos', correo, codigo_app: app, contrasena_minima: minimo, limites, inactividad };
   },
   // El interruptor del código de la app (D-262). Apagado al aplicar el esquema; se enciende cuando Kevin ya tiene contraseña y
   // código (si no, se quedaría fuera). Apagarlo es la vuelta atrás: al momento, sin tocar datos.
@@ -548,6 +557,33 @@ const ORDENES = {
       exists (select 1 from public.duenos where user_id = '${u.id}') as dueno;`);
     return { proyecto: P.ref, cuenta: correo, dueno: q.dueno ? 'sí' : 'no', factores_quitados: factores.length, factores_quedan: q.factores,
       sesiones_abiertas: q.sesiones, contrasena: 'una al azar que nadie ve', siguiente: 'entrar con un código por correo y hacer el alta' };
+  },
+  // ---- mesa-100 · lote 4 (D-708): quitarle la web a una persona ----
+  // Borra su acceso (sus filas de `miembros`: a un cliente o a todos) y cierra todas sus sesiones (sus pases dejan de renovarse;
+  // sin la fila, el servidor ya no le enseña nada de ese cliente). La cuenta sigue (`alta` se la vuelve a dar). Nunca la dueña.
+  async quitar(cual, correo, ...op) {
+    const P = proyecto(cual);
+    if (!correo || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) throw new Fallo('falta el correo de la cuenta');
+    const cli = op.filter(x => x !== '--si');
+    if (cli.length > 1 || (cli.length && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(cli[0]))) throw new Fallo('di, como mucho, el id de un cliente y --si');
+    if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real, solo con --si (y con el OK de Kevin)');
+    if (!P.secreta) throw new Fallo('falta la clave secreta de ese proyecto en .env');
+    const u = await usuarioPorCorreo(P, correo);
+    if (!u) throw new Fallo('ese correo no tiene usuario en el proyecto');
+    if (!/^[0-9a-f-]{36}$/.test(u.id)) throw new Fallo('id de usuario raro: paro');
+    const de = `from public.miembros where user_id = '${u.id}'`;
+    const [a] = await sqlDe(P, `select exists (select 1 from public.duenos where user_id = '${u.id}') as dueno,
+      (select coalesce(json_agg(cliente_id order by cliente_id), '[]'::json) ${de}) as clientes`);
+    if (a.dueno) throw new Fallo('esa cuenta es la dueña (Kevin): no se quita (si ha perdido el acceso, `rescate`)');
+    const antes = Array.isArray(a.clientes) ? a.clientes : JSON.parse(a.clientes || '[]');
+    if (cli.length && !antes.includes(cli[0])) throw new Fallo(`esa cuenta no entra en «${cli[0]}»: no se ha quitado nada`);
+    await sqlDe(P, `delete ${de}${cli.length ? ` and cliente_id = '${cli[0]}'` : ''};`);
+    await sqlDe(P, `delete from auth.sessions where user_id = '${u.id}';`);
+    const [q] = await sqlDe(P, `select (select count(*) from auth.sessions where user_id = '${u.id}')::int as sesiones,
+      (select coalesce(json_agg(cliente_id order by cliente_id), '[]'::json) ${de}) as quedan`);
+    const quedan = Array.isArray(q.quedan) ? q.quedan : JSON.parse(q.quedan || '[]');
+    return { proyecto: P.ref, cuenta: correo, quitada_de: cli.length ? cli : antes, sigue_en: quedan, sesiones_abiertas: q.sesiones,
+      siguiente: quedan.length ? 'entra con un código por correo y ve solo los que le quedan' : 'si vuelve a entrar con un código, no ve nada' };
   },
   // Una cuenta de ensayo, para Kevin y no para un cliente (D-266, D-659): en la web ve cada cliente como él y prueba sin enviar
   // nada; el servidor le rechaza escribir. Una fila de `miembros` con `observa` por cliente; las de los clientes nuevos las pone el servidor.

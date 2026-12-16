@@ -2068,7 +2068,7 @@
         let n = otros.length;
         if (!n) go(); else otros.forEach(c => { const g = st.bandejas.get(c); g.onsuccess = () => { if (g.result) trays[c] = g.result; if (--n === 0) go(); }; });
       });
-    } catch (e) { if (sigDe(B) === G) ids.forEach(id => G.dirty.add(id)); return; }
+    } catch (e) { if (sigDe(B) === G) ids.forEach(id => G.dirty.add(id)); throw e; }   // the other client's copy not written: its save says «No se pudo guardar», never «Guardado», and the next one tries again (lot 1 of «Mesa 10.0», D-664)
     if (enS && S && S.key === enS && !locked) {   // what the copy shares, into the open board in memory, as part of the same change (no step of ⌘Z of its own)
       let hit = false;
       for (const id of by[enS]) {
@@ -11791,6 +11791,18 @@ ${TK_FUENTES}
   // 'AAAA-MM-DD', and its id the Mesa's own (mesa-…) or, for a collab already made in the other client, that one's. The board of
   // that month keeps what it has: the posts given are added, all or nothing. opts: {meses (1-3, the board's), provisional}.
   const TIPOS_PUB = ['Foto', 'Carrusel', 'Reel', 'Collab Reel', 'Trial Reel'];
+  // the posts of the other clients' boards by their id, each its newest copy (by its revision, as unirCompartidas takes it): a collab
+  // is made by passing the other client's id (D-008), so an id one of them already has goes in only with its type and date (D-663)
+  function colabAjenas(cid, todos) {
+    const out = new Map();
+    for (const b0 of todos) {
+      const b = b0 && (S && S.key === b0.key ? S : newest(b0.key, b0)); if (!b || boardClient(b) === cid) continue;   // the open board, as it is in memory
+      const cn = (CL.find(x => x.id === boardClient(b)) || {}).name || boardClient(b);
+      for (const s of b.slots || []) { const o = out.get(s.id); if (!o || (s.at || 0) > o.at) out.set(s.id, { type: s.type, date: s.date, at: s.at || 0, cliente: cn }); }
+    }
+    return out;
+  }
+  const fechaSkill = d => dOnly(d) ? String(d || '') : (p => `${p.day}T${p.time}`)(madParts(ts(d)));   // as crearMes takes it: 'AAAA-MM-DDTHH:MM' of Madrid, or 'AAAA-MM-DD'
   M.crearMes = async (cliente, mes, publicaciones, opts = {}) => {
     if (locked) return { error: 'locked: la mesa está abierta en otra pestaña o aparato; pulsa «Usar aquí»' };
     if (MOVIL) return { error: 'los meses se crean en el ordenador' };
@@ -11806,6 +11818,7 @@ ${TK_FUENTES}
     const cd = cdOf(saved ? saved.cycleDay : c.cycleDay), dentro = monthsOf(saved ? saved.month : mes, opts.meses != null ? +opts.meses : saved ? saved.span || 1 : 1);
     const prev = saved ? (saved.slots || []).map(s => ({ id: s.id, name: s.notionName ?? s.name, type: s.notionType ?? s.type, date: s.notionDate ?? s.date })) : [];
     const ya = new Set(prev.map(s => s.id)), problemas = [], nuevos = [];
+    const ajenas = colabAjenas(c.id, (await idbAll('boards')) || []), suyas = new Set(ya);   // D-663
     const hay = (nom, d) => ((saved && saved.slots) || []).some(s => (sinMesMano(s.name) === sinMesMano(nom) || (s.notionName != null && sinMesMano(s.notionName) === sinMesMano(nom))) && (s.date === d || s.notionDate === d));   // with or without its month (D-415)   // a second call with the same posts: refused, not doubled
     if (!Array.isArray(publicaciones) || !publicaciones.length) problemas.push('publicaciones: una lista de {nombre, tipo, fecha}');
     else publicaciones.forEach((p, i) => {
@@ -11819,6 +11832,8 @@ ${TK_FUENTES}
       ya.add(id);
       if (m && !dentro.includes(cycleOf(m[1], cd))) problemas.push(`[${i}].fecha: ${m[1]} no cae en ${dentro.join(', ')}`);
       const fd = m ? (m[2] ? madridISO(m[1], m[2]) : m[1]) : null;
+      const aj = p && p.id != null && !suyas.has(id) && ajenas.get(id);   // an id of another client's post: the same collab, or nothing (D-663)
+      if (aj && m && !(aj.type === p.tipo && sameDate(aj.date, fd))) problemas.push(`[${i}].id: ${id} ya es una publicación de ${aj.cliente} (${aj.type}, ${fechaSkill(aj.date)}): una collab va con el mismo tipo y la misma fecha que allí (léelos de su tablero, no de la propuesta); si no es una collab, sin id`);
       if (m && nom && hay(nom, fd)) problemas.push(`[${i}]: «${nom}» ya está en ese mes con esa fecha (¿se repitió crearMes?)`);
       if (m) nuevos.push({ id, name: nom, type: p.tipo, date: fd });
     });

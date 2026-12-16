@@ -44336,6 +44336,47 @@
   });
   // ---- /mesa-90 · lote 3 ----
 
+  // ---- mesa-100 · lote 1 ----
+  prueba('JI1', 'crearMes no une por error: un id que ya es de otro cliente se rechaza si su tipo o su fecha no son los suyos (el error los dice) y no crea nada; una collab de verdad (mismo id, tipo y fecha) queda unida y su foto va a los dos (D-663)', async () => {
+    await limpiar();
+    const col = { id: 'ji1-col', name: 'Foto 1.1', type: 'Foto', date: `${MES}-10T12:00:00.000+01:00` }, k2 = `${CLIENTE2}-${MES}`;
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true });
+    const [f] = await poner('ji1-col', [await foto('ji1a.jpg')]); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [pub(1)], past: [], force: true });
+    const otra = async () => (await M._in.idbGet('boards', k2)).slots.find(s => s.id === 'ji1-col');
+    for (const [tipo, fecha] of [['Reel', `${MES}-20T19:30`], ['Foto', `${MES}-11T12:00`], ['Carrusel', `${MES}-10T12:00`]]) {   // otro tipo y otra fecha; solo la fecha; solo el tipo
+      const r = await M.crearMes(CLIENTE, MES, [{ id: 'ji1-col', nombre: 'Otra 1.2', tipo, fecha }]);
+      ok(r && r.error && (r.problemas || []).some(p => p.includes('ji1-col') && p.includes('Foto') && p.includes(`${MES}-10T12:00`)), `${tipo} ${fecha}: no se rechazó, o el error no dice el tipo y la fecha que tiene: ` + json(r));
+      ok(!slot('ji1-col'), `${tipo} ${fecha}: entró en el tablero`);
+      const o = await otra(); igual([o.name, o.type, o.date, o.photos], [col.name, col.type, col.date, [f]], `${tipo} ${fecha}: cambió la del otro cliente`);
+    }
+    const r = await M.crearMes(CLIENTE, MES, [{ id: 'ji1-col', nombre: 'Foto 1.1', tipo: 'Foto', fecha: `${MES}-10T12:00` }]);
+    ok(r && r.ok, 'la collab de verdad no se creó: ' + json(r));
+    igual(M._test.shared('ji1-col').length, 1, 'la collab no quedó unida');
+    igual(slot('ji1-col').photos, [f], 'la foto del otro cliente no está en la collab');
+    const [g] = await poner('ji1-col', [await foto('ji1b.jpg')]); await M.flush();
+    await hasta(async () => (await otra()).photos.includes(g), 4000, 'la foto nueva en la copia del otro cliente');
+  });
+  prueba('JI2', 'Una collab no dice «Guardado» si no se pudo escribir la copia del otro cliente: dice «No se pudo guardar», y la copia llega en el guardado siguiente (D-664)', async () => {
+    await limpiar();
+    const col = { id: 'ji2-col', name: 'COLLAB Foto JI2', type: 'Foto', date: `${MES}-12T12:00:00.000+01:00` }, k2 = `${CLIENTE2}-${MES}`;
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true }); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [col], past: [], force: true }); await M.flush();
+    igual(M._test.shared('ji2-col').length, 1, 'la collab no quedó enlazada');
+    const P = W.IDBObjectStore.prototype, put0 = P.put;
+    P.put = function (v, k) { if (this.name === 'boards' && k === k2) throw new W.DOMException('JI2: lleno', 'QuotaExceededError'); return put0.call(this, v, k); };
+    try {
+      M._test.setNote('ji2-col', 'Contexto JI2');
+      await hasta(() => /Guardando/.test(q('.save').textContent), 4000, 'el guardado empieza');   // el «Guardado» de antes no cuenta
+      await hasta(() => /No se pudo guardar|Guardado/.test(q('.save').textContent), 4000, 'el guardado');
+      igual([q('.save').textContent, q('.save').classList.contains('err')], ['No se pudo guardar', true], 'con la copia sin escribir');
+    } finally { P.put = put0; }
+    await M.flush();
+    await hasta(async () => ((await M._in.idbGet('boards', k2)).slots.find(s => s.id === 'ji2-col') || {}).note === 'Contexto JI2', 4000, 'la copia del otro cliente en el guardado siguiente');
+    igual(q('.save').textContent, 'Guardado', 'tras escribir la copia');
+  });
+  // ---- /mesa-100 · lote 1 ----
+
 
 
   window.pasarBateria = pasar;

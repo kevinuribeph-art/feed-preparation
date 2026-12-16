@@ -4235,6 +4235,7 @@
         await borrarSueltas(made);
         throw new LbError('La mesa cambió mientras se aplicaba: vuelve a intentarlo.');
       }
+      const antes = I().histMarca ? I().histMarca() : null;   // the board just before applying: what others changed meanwhile keeps its own step of ⌘Z (D-667)
       const before = refsDe(S, E.historia), lib = {};
       for (const [k, c] of Object.entries(entries(s))) if (!E.photos0.includes(k)) lib[k] = c;   // images of this post that are elsewhere now keep their composition
       E.sl.forEach((x, i) => { if (!isRaw(x)) lib[outs[i]] = x.comp; });
@@ -4256,7 +4257,7 @@
       const viejas = perdidas(S, before, E.historia);   // photos the post no longer uses go back to the tray (never a logo nor a drawn image)
       E.applied = true;
       I().changed();
-      if (I().histJuntar && E.marca) I().histJuntar(E.marca);
+      if (I().histJuntar && E.marca) I().histJuntar(E.marca, antes);
       const i0 = E.i, slotId = E.slotId, fijo = !!E.dz, reel = E.reel, historia = E.historia;
       E.busy = false; APL--; counted = false;
       cerrar(true);
@@ -4279,6 +4280,7 @@
   async function aplicarCapas(s, S, owner) {
     E.busy = true; APL++; head();
     let r;
+    const antes = I().histMarca ? I().histMarca() : null;   // as aplicar (D-667)
     try {
       if (I().setBusy) I().setBusy('dz', `Aplicando el diseño de ${s.name}…`);
       r = await DZ().guardar(s.id, cambiosDz());
@@ -4286,7 +4288,7 @@
     finally { APL--; if (I().setBusy) I().setBusy('dz', null); if (E === owner) { E.busy = false; head(); } }
     if (E !== owner) return;
     E.applied = true;
-    if (I().histJuntar && E.marca) I().histJuntar(E.marca);
+    if (I().histJuntar && E.marca) I().histJuntar(E.marca, antes);
     const i0 = E.i, slotId = E.slotId, reel = E.reel;
     cerrar(true);
     if (I().S === S && I().openDetail) I().openDetail(slotId, Math.min(i0, Math.max(0, s.photos.length - 1)));

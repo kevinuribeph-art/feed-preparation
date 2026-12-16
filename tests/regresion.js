@@ -44401,6 +44401,23 @@
     igual(M.status().editor, null, 'cerrado el editor');
     igual((await M.open(kDic)).key, kDic, 'cerrado el editor, MESA.open no abre el otro mes');
   });
+  prueba('JI4', 'Un ⌘Z tras «Aplicar» deshace solo esa publicación: lo que una skill cambió en otra mientras se editaba se queda, en su propio paso (el siguiente); ⇧⌘Z los rehace en orden (D-667)', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2)]);
+    await poner('r1', [await foto('ji4a.jpg'), await foto('ji4b.jpg')]); await M.flush();
+    const p0 = slot('r1').photos.slice(), can = () => !!(slot('r2').estado && slot('r2').estado.v === 'cancelado');
+    await abrirEditor('r1'); accion('fmt', { v: 'q11' }); await espera(30);
+    M.setEstado('r2', 'cancelado', { motivo: 'JI4' }); await M.flush();   // una skill, con el editor abierto
+    ok(can(), 'la skill no canceló la otra');
+    await aplicarEditor();
+    const fmt = () => slot('r1').fmt || 'v45'; igual(fmt(), 'q11', 'no se aplicó');
+    M._test.undo(); await espera(60);
+    igual([slot('r1').photos, fmt()], [p0, 'v45'], '⌘Z no deshizo lo del editor');
+    ok(can(), '⌘Z deshizo también lo que hizo la skill');
+    M._test.undo(); await espera(60);
+    ok(!can(), 'el segundo ⌘Z no deshizo lo de la skill'); igual(fmt(), 'v45', 'el segundo ⌘Z tocó la del editor');
+    M._test.redo(); await espera(60); ok(can() && fmt() === 'v45', '⇧⌘Z: primero lo de la skill');
+    M._test.redo(); await espera(60); ok(can() && fmt() === 'q11', '⇧⌘Z: después lo del editor');
+  });
   // ---- /mesa-100 · lote 1 ----
 
 

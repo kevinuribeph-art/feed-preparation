@@ -3605,8 +3605,9 @@
   // the designer (B6): an editing session becomes one step of the mesa's ⌘Z — from the state before it opened to the one
   // it leaves (none if it leaves everything as it was)
   function histMarca() { if (!histMio()) return null; track(S); const e = HC.cur.get(S.key); if (!e) return null; return { b: S, n: HC.undo.length, drop: HC.drop, st: e.st, j: e.j, c: HC.curC, redo: HC.redo.slice() }; }
-  function histJuntar(m) {
+  function histJuntar(m, antes) {
     if (!m || !S || m.b !== S || !histMio()) return;
+    if (antes && histJuntarAjenos(m, antes)) return;   // the free editor's «Aplicar», with changes of others meanwhile (lot 1 of «Mesa 10.0», D-667)
     track(S);
     const k = m.n - (HC.drop - m.drop);   // steps dropped from the front meanwhile (more than HMAX)
     if (HC.undo.length < k) return;        // the history started again meanwhile
@@ -3617,6 +3618,26 @@
     HC.tag = null;
     delSweep();
   }
+  // ---- mesa-100 · lote 1 ----
+  // the free editor's «Aplicar» (D-667): what changed while it was open and isn't its own (a skill's estado or date of another post:
+  // a step with a board part) keeps its steps, in their order; the session's own (its tray: no board part) and the apply become one
+  // step on top, back to the board as it was just before applying (a: histMarca() taken then). Nothing of another: as always (B6)
+  function histJuntarAjenos(m, a) {
+    if (!a || a.b !== S) return false;
+    track(S);
+    const k = m.n - (HC.drop - m.drop), ka = a.n - (HC.drop - a.drop);
+    if (k < 0 || ka < k || HC.undo.length < ka) return false;   // dropped from the front, or started again: as always
+    const ses = HC.undo.slice(k, ka), propio = p => p.p.every(x => !x.b && !x.e), ajenos = ses.filter(p => !propio(p));
+    if (!ajenos.length) return false;
+    const e = HC.cur.get(S.key), c1 = HC.curC, pc = ses.find(p => propio(p) && p.c);
+    const c = pc ? pc.c : a.c && c1 && a.c.j !== c1.j ? a.c.st : null;   // the tray as it was before the session first moved it
+    HC.undo.splice(k, HC.undo.length - k, ...ajenos);
+    if (e.j !== a.j || c) HC.undo.push({ n: zN(), p: [{ k: S.key, b: a.st }], ...(c ? { c } : {}) });   // its number: the newest (D-373)
+    HC.redo = []; HC.tag = null;
+    delSweep();
+    return true;
+  }
+  // ---- /mesa-100 · lote 1 ----
   // an automatic re-render (diseno.js) joins the step of the change that caused it: that post's photos and design are
   // brought up to date in the current state, so ⌘Z undoes the change and its re-render together
   function histAmend(slotId) {

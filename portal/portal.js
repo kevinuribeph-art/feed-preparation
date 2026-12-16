@@ -213,10 +213,11 @@
     const fuera = () => { const Q = pendLeer(); if (Q[cosa] && Q[cosa].id === id) { delete Q[cosa]; pendPoner(Q); } };
     const mismo = () => !!(S.usuario() && S.usuario().id === uid && st.uid === uid && !st.ensayo.has(fila.cliente_id));   // la segunda petición, con la cuenta del intento (otra pestaña pudo entrar con otra)
     const sigue = x => !!(x && (x.codigo === 'red' || x.status >= 500));   // pudo guardarse y la respuesta no llegar: el id sigue
-    try { const r = await S.insertar(`${tabla}?select=${cols}`, [sinId ? fila : { id, ...fila }], { devolver: true }); fuera(); return r; }
+    const mandar = conId => S.insertar(`${tabla}?select=${cols}`, [conId ? { id, ...fila } : fila], { devolver: true });   // la única escritura al servidor (JH3)
+    try { const r = await mandar(!sinId); fuera(); return r; }
     catch (e) {
       if (e && e.codigo === '42501' && /permission denied for table/i.test(e.message || '') && !sinId && mismo()) {   // un esquema sin D-695 no deja poner el id (el permiso de la columna): sin él, como antes
-        const r = await S.insertar(`${tabla}?select=${cols}`, [fila], { devolver: true }).catch(x => { if (!sigue(x)) fuera(); throw x; });
+        const r = await mandar(false).catch(x => { if (!sigue(x)) fuera(); throw x; });
         sinId = true; fuera(); return r;
       }
       if (e && !sinId && (e.codigo === '23505' || (otra && e.status === 409))) {   // ¿llegó la de antes? si leerla falla, el id sigue para el siguiente intento

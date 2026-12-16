@@ -44534,15 +44534,17 @@
       jhBoton(d, dlg, 'Enviar').click(); await hasta(() => !dlg.isConnected, 3000, 'el reintento de «Pedir cambios»'); await espera(200);
       igual(T.aprobaciones.filter(a => a.decision === 'cambios').length, 1, 'la petición de cambios llegó dos veces');
       const ia = intentos.filter(x => x[0] === 'aprobaciones'); igual(ia.length === 2 && ia[0][1] === ia[1][1], true, 'el reintento de «Pedir cambios» no llevó el mismo id');
-      // «Pedir cambios» falla (guardado), «Aprobar» sale y otra vez «Pedir cambios» con el mismo motivo: es una petición nueva, no la de antes
+      // «Pedir cambios» falla (guardado), «Aprobar» y «Deshacer» salen y otra vez «Pedir cambios» con el mismo motivo: es una petición nueva
+      const acc = t => jhBoton(d, d.querySelector('.hoja .acc'), t);
+      const decide = async t => { const n = T.aprobaciones.length; acc(t).click(); await hasta(() => T.aprobaciones.length === n + 1, 3000, t); await hasta(() => acc(t === 'Aprobar' ? 'Deshacer' : 'Pedir cambios'), 3000, 'los botones tras ' + t); await espera(150); };
       const pedir = async (motivo, pierdeLa) => {
-        jhBoton(d, d.querySelector('.hoja .acc'), 'Pedir cambios').click(); const g = await hasta(() => d.querySelector('.dlg textarea') && d.querySelector('.dlg'), 2000, 'el diálogo');
+        acc('Pedir cambios').click(); const g = await hasta(() => d.querySelector('.dlg textarea') && d.querySelector('.dlg'), 2000, 'el diálogo');
         jhEscribe(V, g.querySelector('textarea'), motivo); pierde = pierdeLa ? 1 : 0; jhBoton(d, g, 'Enviar').click(); return g; };
+      await decide('Deshacer');   // de «Pediste cambios» a por aprobar
       let g = await pedir('Más contraste', true); await hasta(() => /Sin conexión/.test(jhToast(d)) && g.isConnected, 3000, '«Sin conexión» al pedir');
-      jhBoton(d, g, 'Cancelar').click();
-      await hasta(() => !g.isConnected, 2000, 'cerrar el diálogo');
-      const nA = T.aprobaciones.length; jhBoton(d, d.querySelector('.hoja .acc'), 'Aprobar').click(); await hasta(() => T.aprobaciones.length === nA + 1, 3000, 'aprobar');
-      await espera(300); g = await pedir('Más contraste', false); await hasta(() => !g.isConnected, 3000, 'pedir otra vez'); await espera(200);
+      jhBoton(d, g, 'Cancelar').click(); await hasta(() => !g.isConnected, 2000, 'cerrar el diálogo');
+      await decide('Aprobar'); await decide('Deshacer');
+      g = await pedir('Más contraste', false); await hasta(() => !g.isConnected, 3000, 'pedir otra vez'); await espera(200);
       const ms = T.aprobaciones.filter(a => a.motivo === 'Más contraste');
       igual(ms.length === 2 && ms[0].id !== ms[1].id, true, '«Pedir cambios» otra vez con el mismo motivo tras «Aprobar» se quedó en la de antes: ' + json(ms.map(a => a.id)));
       igual(T.aprobaciones[T.aprobaciones.length - 1].decision, 'cambios', 'lo último en el servidor no es la petición de cambios');
@@ -44555,7 +44557,7 @@
       const ins1 = srv.api.insertar; srv.api.insertar = async (ruta, filas) => { if (cae === 'p503') { cae = null; await ins0(ruta, filas); intentos.push([ruta.split('?')[0], filas[0].id, filas[0].texto]); throw fallo('Bad Gateway', 503); } return ins1(ruta, filas); };
       try {
         await jkPortal({ srv, ahora: JK_HOY, antes: modo === 'bloqueado' ? bloquea : null }, async (V, d) => {
-          const hoja = await jhAbrir(d, 'p1'), ta = hoja.querySelector('.escr textarea'), env = hoja.querySelector('.escr .env'), err = hoja.querySelector('.escr .err');
+          const hoja = await jhAbrir(d, 'p1'), ta = hoja.querySelector('.escr textarea'), env = hoja.querySelector('.escr .env'), err = hoja.querySelector('.escr .err-p');
           jhEscribe(V, ta, t); if (modo !== '503') pierde = 1; env.click(); await hasta(() => !err.hidden, 3000, 'el fallo (' + modo + ')');
           if (modo === 'versión') V.PORTAL._st.abierta.version = 'v2';   // Kevin volvió a enviarla mientras tanto
           env.click(); await hasta(() => !ta.value, 3000, 'el reintento (' + modo + ')'); await espera(200);
@@ -44586,16 +44588,16 @@
       igual(T.comentarios.map(c => c.texto).filter(t => /sin id$/.test(t)), ['Uno sin id', 'Otro sin id'], 'con un esquema de antes no se comenta');
       igual(conId.length, 1, 'con un esquema de antes, la web siguió probando con id: ' + conId.length);
       srv.api.insertar = async () => { throw Object.assign(new Error('new row violates row-level security policy'), { name: 'SupaError', status: 403, codigo: '42501' }); };
-      jhEscribe(V, ta(), 'No es mía'); env().click(); await hasta(() => !hoja.querySelector('.escr .err').hidden, 3000, 'el error'); igual(ta().value, 'No es mía', 'un 42501 de verdad se tragó el texto');
+      jhEscribe(V, ta(), 'No es mía'); env().click(); await hasta(() => !hoja.querySelector('.escr .err-p').hidden, 3000, 'el error'); igual(ta().value, 'No es mía', 'un 42501 de verdad se tragó el texto');
     });
     // otra pestaña entra con la cuenta de Kevin entre la primera petición y la segunda (su aviso arranca esta con la suya): la segunda no sale
     const fallo9 = c => Object.assign(new Error(c === '42501' ? 'permission denied for table comentarios' : 'duplicate key value violates unique constraint "comentarios_pkey"'), { name: 'SupaError', status: c === '42501' ? 403 : 409, codigo: c });
     for (const c of ['42501', '23505']) {
       const T2 = jkFx(), srv2 = jhServidor(T2), ins2 = srv2.api.insertar, leer2 = srv2.api.leer, llamadas = [];
       srv2.api.insertar = async (ruta, filas) => { llamadas.push(ruta); if (llamadas.length === 1) { srv2.yo = 'u-kevin'; srv2.dueno = true; if (srv2.alCambiar) srv2.alCambiar({ id: 'u-kevin' }); await espera(80); throw fallo9(c); } return ins2(ruta, filas); };
-      srv2.api.leer = async ruta => { if (/id=eq\./.test(ruta)) { llamadas.push('leer ' + ruta.split('?')[0]); return []; } return leer2(ruta); };
+      srv2.api.leer = async ruta => { if (/[?&]id=eq\./.test(ruta)) { llamadas.push('leer ' + ruta.split('?')[0]); return []; } return leer2(ruta); };
       await jkPortal({ srv: srv2, ahora: JK_HOY }, async (V, d) => {
-        const hoja = await jhAbrir(d, 'p1'), ta = hoja.querySelector('.escr textarea'), err = hoja.querySelector('.escr .err');
+        const hoja = await jhAbrir(d, 'p1').catch(e => { throw new Error(`(${c}) ${e.message} · ${jkTxt(d.body).slice(0, 160)}`); }), ta = hoja.querySelector('.escr textarea'), err = hoja.querySelector('.escr .err-p');
         jhEscribe(V, ta, 'Con otra cuenta ' + c); hoja.querySelector('.escr .env').click(); await hasta(() => !err.hidden, 3000, 'el error (' + c + ')'); await espera(300);
         igual(llamadas.length, 1, `con otra cuenta en otra pestaña (${c}), la web hizo otra petición: ` + json(llamadas));
         ok(T2.comentarios.every(x => !/^Con otra cuenta/.test(x.texto)), 'se guardó con la cuenta de otra pestaña');
@@ -44603,9 +44605,9 @@
     }
     const T3 = jkFx(), srv3b = jhServidor(T3), ins3 = srv3b.api.insertar;
     await jkPortal({ srv: srv3b, ahora: JK_HOY }, async (V, d) => {
-      const hoja = await jhAbrir(d, 'p1'), ta = () => hoja.querySelector('.escr textarea'), env = () => hoja.querySelector('.escr .env'), err = () => hoja.querySelector('.escr .err');
+      const hoja = await jhAbrir(d, 'p1'), ta = () => hoja.querySelector('.escr textarea'), env = () => hoja.querySelector('.escr .env'), err = () => hoja.querySelector('.escr .err-p');
       // un 23505 cuya fila no es suya (no la ve): «No se pudo guardar», y lo siguiente con otro id
-      const ids = []; srv3b.api.leer0 = srv3b.api.leer; srv3b.api.leer = async ruta => /id=eq\./.test(ruta) ? [] : srv3b.api.leer0(ruta);
+      const ids = []; srv3b.api.leer0 = srv3b.api.leer; srv3b.api.leer = async ruta => /[?&]id=eq\./.test(ruta) ? [] : srv3b.api.leer0(ruta);
       srv3b.api.insertar = async (ruta, filas) => { ids.push(filas[0].id); if (ids.length === 1) throw fallo9('23505'); return ins3(ruta, filas); };
       jhEscribe(V, ta(), 'Clave ajena'); env().click(); await hasta(() => !err().hidden && /guardar|duplicate/.test(jkTxt(err())), 3000, 'el error de la clave');
       igual(jkTxt(err()), 'No se pudo guardar: vuelve a intentarlo.', 'un 23505 ajeno, lo que dice');
@@ -44637,7 +44639,8 @@
     for (const caso of ['llega', 'falla', 'cuelga']) {
       const T = jkFx(); T.publicaciones[0] = { ...T.publicaciones[0], tipo: 'carrusel', nombre: 'Carrusel JK', imagenes: [1, 2, 3, 4, 5].map(n => ({ ruta: `jk/c${n}.jpg`, mini: `jk/c${n}-m.jpg`, an: 1080, al: 1350 })) };
       const srv = jhServidor(T), firmar0 = srv.api.firmar, orden = [], t0 = { v: 0 };
-      if (caso !== 'llega') srv.api.firmar = async (b, rs) => { const m = await firmar0(b, rs); if (m['jk/c1.jpg']) m['jk/c1.jpg'] = caso === 'falla' ? 'data:image/png;base64,no-es-una-imagen' : CUELGA; return m; };
+      const URL1 = { llega: new URL('../portal/marca/monograma.svg?jk8=' + Date.now(), location.href).href, falla: new URL('../portal/no-existe-jk8.png?' + Date.now(), location.href).href, cuelga: CUELGA }[caso];
+      srv.api.firmar = async (b, rs) => { const m = await firmar0(b, rs); if (m['jk/c1.jpg']) m['jk/c1.jpg'] = URL1; return m; };   // la primera, por la red (un data: ya está completo al ponerlo)
       // atascada: su `src` no llega a pedirse (ni `load` ni `error`) y no está completa
       const antes = caso !== 'cuelga' ? null : V => {
         const P = V.HTMLImageElement.prototype, dS = Object.getOwnPropertyDescriptor(P, 'src'), dC = Object.getOwnPropertyDescriptor(P, 'complete'), colg = new WeakSet();
@@ -44659,7 +44662,9 @@
             ok(t2[0] - t0.v >= 1300, 'atascada, las demás no esperaron a los 1,5 s: ' + Math.round(t2[0] - t0.v) + ' ms');
           } else {
             const i1 = orden.indexOf(caso === 'falla' ? 'falla 1' : 'llega 1');
-            ok(i1 > 0 && orden.slice(0, i1).join() === 'pide 1' && orden.slice(i1 + 1).filter(x => x.startsWith('pide')).slice(0, 4).join() === 'pide 2,pide 3,pide 4,pide 5', (caso === 'falla' ? 'con la primera rota: ' : '') + 'el orden: ' + orden.join(' · '));
+            // rota, la primera se pide otra vez una vez con otra firma (`otraVez`, de antes): ese reintento no frena las demás
+            ok(i1 > 0 && orden.slice(0, i1).join() === 'pide 1' && orden.slice(i1 + 1).filter(x => x.startsWith('pide') && x !== 'pide 1').slice(0, 4).join() === 'pide 2,pide 3,pide 4,pide 5', (caso === 'falla' ? 'con la primera rota: ' : '') + 'el orden: ' + orden.join(' · '));
+            ok(orden.filter(x => x === 'pide 1').length <= (caso === 'falla' ? 2 : 1), 'la primera se pidió de más: ' + orden.join(' · '));
           }
         } finally { ob.disconnect(); d.removeEventListener('load', fin, true); d.removeEventListener('error', fin, true); }
       });

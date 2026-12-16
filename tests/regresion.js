@@ -44376,6 +44376,42 @@
     } finally { M._test.reloj(RELOJ_PRUEBAS); await sinTareas(); }
   });
 
+  prueba('JJ2', 'Una foto que entra suelta de la memoria su miniatura (D-679): la Mesa se queda con la que da IndexedDB, en disco, al soltarla en la bandeja y al subirla a una carpeta, y su <img> la enseña; si guardarla falla sin ser por espacio, dice «no se pudo guardar», no «no se pudo leer»', async () => {
+    await tablero([{ id: 'r1', name: 'Foto 1.1', type: 'Foto', date: '2026-11-10T12:30:00.000+01:00' }]);
+    const fa = await foto('jj2-a.jpg'), fb = await foto('jj2-b.jpg', 1200, 1500, '#7a4a3c'), fc = await foto('jj2-c.jpg', 1200, 1500, '#3c7a4a');
+    // the thumbnails the Mesa makes in memory: none of them is what it keeps once stored
+    const hechas = new Set(), tb0 = W.HTMLCanvasElement.prototype.toBlob;
+    W.HTMLCanvasElement.prototype.toBlob = function (cb, ...a) { return tb0.call(this, b => { if (b) hechas.add(b); cb(b); }, ...a); };
+    let ida, idb;
+    try {
+      [ida] = await M.addFiles([fa]);
+      ok(ida && M.thumbBlobs[ida] && M.thumbBlobs[ida].size > 100, 'no entró a la bandeja');
+      ok(hechas.size > 0, 'la prueba no vio hacer la miniatura');
+      ok(!hechas.has(M.thumbBlobs[ida]), 'en la bandeja se queda la miniatura hecha en memoria');
+      M.crearCarpeta('Carpeta JJ2', null); await M.flush();
+      const cp = M.board().carpetas.find(x => x.name === 'Carpeta JJ2'); ok(cp, 'sin carpeta');
+      hechas.clear();
+      await M.carpetasUI.subir([{ path: [], file: fb }], cp.id, { sinAviso: true });
+      idb = await hasta(() => (M.board().carpetas.find(x => x.id === cp.id) || { files: [] }).files[0], 15000, 'la foto en la carpeta');
+      ok(M.thumbBlobs[idb] && hechas.size > 0, 'no entró en la carpeta');
+      ok(!hechas.has(M.thumbBlobs[idb]), 'en la carpeta se queda la miniatura hecha en memoria');
+    } finally { W.HTMLCanvasElement.prototype.toBlob = tb0; }
+    // what is drawn shows the one on disk (each <img> changed in place)
+    await espera(300);
+    const im = q(`.titem[data-file="${ida}"] img`), src = im && im.getAttribute('src');
+    ok(!src || !/^blob:/.test(src) || src === M.files[ida].thumbUrl, 'la bandeja enseña otra miniatura: ' + src);
+    // a write that fails, not for lack of space
+    const p0 = W.IDBObjectStore.prototype.put;
+    W.IDBObjectStore.prototype.put = function (v, ...a) { if (this.name === 'files' && v && v.name === 'jj2-c.jpg') throw new W.DOMException('falla de prueba', 'UnknownError'); return p0.call(this, v, ...a); };
+    try {
+      const r = await M.addFiles([fc]);
+      igual(r, [], 'entró sin guardarse');
+      await hasta(() => /jj2-c\.jpg: no se pudo guardar\./.test(toasts()), 4000, 'el aviso de «no se pudo guardar»');
+      ok(!/jj2-c\.jpg: no se pudo leer/.test(toasts()), 'dice «no se pudo leer»: ' + toasts());
+    } finally { W.IDBObjectStore.prototype.put = p0; }
+  });
+  // ---- /mesa-100 · lote 2 ----
+
 
 
   window.pasarBateria = pasar;

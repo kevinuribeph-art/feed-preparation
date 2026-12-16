@@ -2272,6 +2272,13 @@
     M.pastBlobs[id] = rec.thumb; M.pastThumbs[id] = apuntarUrl(URL.createObjectURL(rec.thumb), id, 'past');
     if (S && (S.past || []).some(p => p.id === id)) { clearTimeout(pastLlego.t); pastLlego.t = setTimeout(() => { try { renderFeed(); } catch (e) { /* */ } }, 300); }
   }
+  // A photo just stored keeps, of its thumbnail, the one IndexedDB gives back (on disk), not the one made in memory, which goes with
+  // its URL (each <img> showing it changes in place, as when a photo comes down): kept in memory all the session, at ~560 MB of them
+  // Chrome could no longer write a photo in IndexedDB (D-679). Its photo (M.blobs) stays as it was: only the thumbnail
+  async function miniDeDisco(id) {
+    try { const r = await idbGet('files', id); if (r && r.thumb instanceof Blob && M.files[id] && !M.files[id].pendiente) fotoLlego(id, { ...r, blob: undefined }); }
+    catch (e) { /* the one in memory stays: it is stored all the same */ }
+  }
   function fotoLlego(id, rec) {
     if (!rec || !M.files[id]) return;
     const antes = URL_HUECO.get(id);
@@ -2746,9 +2753,10 @@
           delete M.blobs[id];
           fresh.push(id);
           got.push(id);
+          await miniDeDisco(id);   // D-679
         } catch (e) {
           if (e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)))) { toast('El navegador no tiene espacio para más fotos. Quita fotos que ya no uses o termina y sube un mes.'); break; }
-          toast(decoded ? `${f.name}: no se pudo leer.` : `${f.name} está dañada o incompleta: vuelve a exportarla.`);   // the image itself can't be decoded
+          toast(decoded ? `${f.name}: no se pudo guardar. Recarga la pestaña y súbela otra vez.` : `${f.name} está dañada o incompleta: vuelve a exportarla.`);   // decoded: it was the writing that failed (D-679); if not, the image itself can't be decoded
         }
       }
     } finally {
@@ -12921,6 +12929,7 @@ ${TK_FUENTES}
       throw e;
     }
     sb.idx.set(k, id);
+    if (nuevo) await miniDeDisco(id);   // its thumbnail from disk (D-679)
     if (viejo) delList(x => x.includes(viejo) ? x : [...x, viejo]);   // deleted on the next open if nothing names it then (D-071): a photo put in a post just now keeps it
     return { id, nuevo: !!nuevo, sustituyo: !!(nuevo && viejo), quedo: !!o.sustituye && !nuevo, bytes: nuevo ? f.size + nuevo.thumb.size : 0 };
   }

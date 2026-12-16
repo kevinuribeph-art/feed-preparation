@@ -44343,6 +44343,7 @@
     await cpSembrar();
     const NA = M._in.nubeAlmacen, abrirExp = async () => { const p = M.copia.exportar(), d = await hasta(() => fxDlg(), 4000, 'la ventana de Exportar'); return { p, avs: [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent) }; };
     const cerrar = async p => { const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r)); M._in.closeDetail(); await espera(60); };
+    const ss = NA.sinSubir; let leidas = 0; NA.sinSubir = (...x) => { leidas++; return ss.apply(NA, x); };   // to count, it does not read them (with their photos)
     try {
       await NA.aparteValor('boards', 'jl7-a', { key: 'jl7-a' }, 'bajada'); await NA.aparteValor('boards', 'jl7-b', { key: 'jl7-b' }, 'antes');
       const a2 = await abrirExp();
@@ -44356,7 +44357,8 @@
       const a0 = await abrirExp();
       ok(!a0.avs.some(t => /sin subir/.test(t)), 'sin cambios sin subir, avisa igual: ' + json(a0.avs));
       await cerrar(a0.p);
-    } finally { try { await NA.quitarSinSubir([['boards', 'jl7-a'], ['boards', 'jl7-b']]); } catch (e) { /* */ } await cpFin(); }
+      ok(leidas === 0, 'para contarlos leyó «Quedó sin subir» entero (' + leidas + ' veces)');
+    } finally { NA.sinSubir = ss; try { await NA.quitarSinSubir([['boards', 'jl7-a'], ['boards', 'jl7-b']]); } catch (e) { /* */ } await cpFin(); }
   });
 
   prueba('JL8', 'Una copia que falla al guardar sus registros, con sus archivos ya dentro, dice que se vuelva a importar la misma copia (un solo aviso abajo); al volver a importarla termina (D-706)', async () => {

@@ -1786,7 +1786,55 @@ await grupo('JL1 otra época: lo de aquí más nuevo que la copia restaurada, ap
     A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 2 });
     await W.abrir(A);
     const g = A.alm.metaYa().epocaAntes;
-    ok(g && Array.isArray(g.vers) && g.vers.length === 6 && g.notas.length === 5 && g.cola.length === 1, 'JL16.1 a medias, el estado de la nube guarda las versiones, las notas y la cola de antes', g);
+    ok(g && Array.isArray(g.vers) && g.vers.length === 6 && g.notas.length === 5 && g.cola.length === 1 && g.vers.some(x => x[0] === 'boards\u0001r4' && x[1] === 5 && x[2] === 1)
+      && g.cola[0] === 'boards\u0001r5' && g.notas.map(x => x[1]).sort().join() === 'r1,r2,r3,r5,r6', 'JL16.1 a medias, el estado de la nube guarda las versiones (r4, borrado en la 5), las notas de hoy y la cola de antes (r5)', g);
+  }
+  { // JL17 (second round, point 1): the page closes while the notes go in (that transaction is lost; the forgetting, not):
+    // when it opens again, everything as if nothing had happened
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const asv = A.alm.apuntarSinVersion; let primera = true;
+    A.alm.apuntarSinVersion = async (...x) => { if (primera) { primera = false; return new Promise(() => {}); } return asv.apply(A.alm, x); };
+    await W.correr(() => A.n.abrir(), { paso: 500, max: 8 });
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar(); A.alm.apuntarSinVersion = asv;
+    ok(A2.alm.metaYa().epocaAntes && A2.alm.metaYa().epocaAntes.notas === null, 'JL17.0 lo de antes quedó guardado antes de olvidar (sin notas aún)', A2.alm.metaYa().epocaAntes);
+    const r2 = await W.abrir(A2);
+    ok(r2 && r2.modo === 'turno', 'JL17.0b vuelve a abrir con el turno', r2);
+    await mirarRestaurado(A2, 'JL17');
+  }
+  { // JL18: the page closes once the notes are in, before keeping them: what differs, aside (some behind too: safe); nothing set over
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const pm = A.alm.ponerMeta; let n = 0;
+    A.alm.ponerMeta = async p => { if (p && 'epocaAntes' in p && ++n === 2) return new Promise(() => {}); return pm.call(A.alm, p); };
+    await W.correr(() => A.n.abrir(), { paso: 500, max: 8 });
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar(); A.alm.ponerMeta = pm;
+    const r2 = await W.abrir(A2), ss = await A2.alm.sinSubir(), por = k => ss.find(e => e.a === 'boards' && e.k === k);
+    ok(r2 && r2.modo === 'turno' && por('r1') && mismo(por('r1').valor, { cap: NUEVO }) && por('r4') && por('r4').borrado === true && por('r5') && !A2.alm.enDiario('boards', 'r2') && A2.alm.enDiario('boards', 'r6'),
+      'JL18.1 cerrada antes de guardar las notas: lo más nuevo y el borrado de aquí, apartados; lo igual, sin nota; lo de solo aquí, en cola', { r2, ss: ss.map(e => [e.k, e.motivo]), d: (await A2.alm.diario({})).map(e => e.k) });
+    ok(A2.alm.metaYa().epocaAntes == null, 'JL18.2 y al acabar, nada guardado', A2.alm.metaYa().epocaAntes);
+  }
+  { // JL19: «traer» never leaves the epoch of before kept: one left over is dropped, and a refused cursor only forgets
+    const W = mundo(), A = W.nodo(DA); await W.abrir(A); A.alm.escribirLocal('boards', 'x', { n: 1 }); await W.vivir(12, A);
+    const B = W.nodo(DB); B.alm.sembrar({ registros: [['boards', 'y', { n: 2 }]], meta: { epocaAntes: { vers: [['boards\u0001y', 9, 1]], cola: [], notas: [] } } });
+    B.cli.fallos.push({ fn: 'mesa_bajar', modo: 'rechazo', codigo: 'cursor' });
+    const r = await W.correr(() => B.n.abrir({ traer: true }), { paso: 500, max: 60, tics: [A] });
+    ok(r && B.alm.metaYa().epocaAntes == null && B.cli.llamadas.some(l => l.fn === 'mesa_bajar' && l.resp && l.resp.ok === false), 'JL19.1 al traer, lo guardado de una época anterior se va, y un cursor rechazado no lo vuelve a poner', { r, g: B.alm.metaYa().epocaAntes });
+  }
+  { // JL20: the cursor refused (restored without a new epoch) and a slow epoch: the first page still gets its 4 s
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: null, cursor: 999 }); W.S.epoca = 'igual-que-antes'; A.alm.sembrar({ meta: { epoca: 'igual-que-antes' } });
+    const asv = A.alm.apuntarSinVersion; A.alm.apuntarSinVersion = async (...x) => { const v = await asv.apply(A.alm, x); W.reloj.t += PRIMERA + 1000; return v; };
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'lento', ms: 1000, saltar: 1 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'turno', 'JL20.1 con el cursor rechazado y la época lenta de preparar, la primera página tiene sus 4 s', { r, A: resumen(A) });
+  }
+  { // JL21: another epoch before the last one came down (a reload, then another restore): what it knew of the first still holds
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 1;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
+    await W.abrir(A);
+    W.S.epoca = 'epoca-tercera';
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar();
+    const r2 = await W.abrir(A2);
+    ok(r2 && r2.modo === 'turno' && A2.alm.metaYa().epoca === 'epoca-tercera', 'JL21.0 abre con la tercera época', { r2, m: A2.alm.metaYa() });
+    await mirarRestaurado(A2, 'JL21');
   }
 });
 console.log('NS0 al final');

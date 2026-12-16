@@ -261,11 +261,11 @@ async function mesaPublicada(cual) {
     if (!m) throw new Fallo('no encuentro la versión de la Mesa (M.version) en mesa/mesa.js: no se ha cambiado nada');
     return { version: m[1], donde: 'de este repo' };
   }
-  const vs = [];
+  const vs = [], tope = AbortSignal.timeout(15000);   // the two pages, 15 s at most: a LaLiga block does not leave it hanging
   for (const pag of ['/', '/movil.html']) {
-    let r;
-    try { r = await fetch(MESA_PUBLICADA + pag, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(15000) }); } catch (e) { r = null; }   // a LaLiga block does not leave it hanging
-    const t = r && r.ok ? await r.text() : '', m = t.match(/mesa\.js\?v=([0-9]{1,4}\.[0-9]{1,4})/);
+    let r = null, t = '';
+    try { r = await fetch(MESA_PUBLICADA + pag, { headers: { 'Cache-Control': 'no-cache' }, signal: tope }); t = r.ok ? await r.text() : ''; } catch (e) { t = ''; }
+    const m = t.match(/mesa\.js\?v=([0-9]{1,4}\.[0-9]{1,4})/);
     if (!m) throw new Fallo(`no pude leer la versión publicada en ${MESA_PUBLICADA}${pag} (${r ? r.status : 'sin conexión'}): no se ha cambiado nada; vuelve a probar (un fin de semana de partido, otro día)`);
     vs.push(m[1]);
   }
@@ -1255,7 +1255,10 @@ const ORDENES = {
     hecho = true;
     const actividad = await apuntar({ archivos: n, ...(collab ? { videos_collab: collab } : {}) });
     return { proyecto: P.ref, cliente: id, ...(fc ? { nombre: fc.nombre } : {}), archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true, actividad };
-    } finally { if (!hecho && empezado) await apuntar({ archivos: n, a_medias: true }); }   // a half-done one is also written down (a failure before deleting anything is not one)
+    } catch (e) {   // a half-done one is also written down (a failure before deleting anything is not one), and the error says so
+      if (!hecho && empezado) { const a = await apuntar({ archivos: n, a_medias: true }); if (e && typeof e.message === 'string') e.message += a === 'apuntado' ? ' (queda en la actividad, a medias)' : ` (${a})`; }
+      throw e;
+    }
   },
   // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo del almacén `mesa` quepa en el
   // global del proyecto (el global no se cambia desde aquí).

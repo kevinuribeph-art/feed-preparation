@@ -245,6 +245,7 @@
       if (traer) { await A.olvidar(); await A.apuntarSinVersion(); }   // todo lo de aquí, con su nota: nada se pisa sin apartarlo
       let t0 = R.ahora(); const m = await A.meta();
       EPOCA = !MOVIL && !traer ? epDe(m.epocaAntes) : null; if (traer && m.epocaAntes) await A.ponerMeta({ epocaAntes: null });   // mesa-100 · lote 4 (D-705): the epoch of before left halfway (a reload); «traer» drops it
+      if (EPOCA && !EPOCA.notas) { await epNotasPoner(await epNotas()); t0 = R.ahora(); }   // reloaded while it was getting ready: finish it (outside the cap)
       st.cursor = m.cursor || 0; st.epoca = m.epoca || null; await contarSinSubir(); await contarCola();
       let r;
       try { r = await conTope(llamar('mesa_turno_ver', { dispositivo: D }), TIEMPOS.primera); }
@@ -340,10 +341,18 @@
     }
     // second round: what it knew of the epoch before also goes in the cloud's state (`epocaAntes`), so a reload halfway down
     // still sets nothing over without putting it aside; abrir takes it from there, and trasEpoca clears it
-    const epGuardar = () => A.ponerMeta({ epocaAntes: EPOCA ? { vers: [...EPOCA.vers].map(([k, o]) => [k, +o.v, o.b ? 1 : 0]), cola: [...EPOCA.cola], notas: [...EPOCA.notas.values()].map(e => [e.a, e.k, e.v]) } : null });
+    // (it is kept before forgetting, with no notes yet: a reload from there on still has it; `abrir` finishes the notes)
+    const epGuardar = () => A.ponerMeta({ epocaAntes: EPOCA ? { vers: [...EPOCA.vers].map(([k, o]) => [k, +o.v, o.b ? 1 : 0]), cola: [...EPOCA.cola], notas: EPOCA.notas ? [...EPOCA.notas.values()].map(e => [e.a, e.k, e.v]) : null } : null });
     function epDe(x) {
-      if (!x || !Array.isArray(x.vers) || !Array.isArray(x.cola) || !Array.isArray(x.notas)) return null;
-      return { vers: new Map(x.vers.map(([k, v, b]) => [k, { v, b: !!b }])), cola: new Set(x.cola), notas: new Map(x.notas.map(([a, k, v]) => [epK(a, k), { a, k, v }])) };
+      if (!x || !Array.isArray(x.vers) || !Array.isArray(x.cola) || !(x.notas === null || Array.isArray(x.notas))) return null;
+      return { vers: new Map(x.vers.map(([k, v, b]) => [k, { v, b: !!b }])), cola: new Set(x.cola), notas: x.notas ? new Map(x.notas.map(([a, k, v]) => [epK(a, k), { a, k, v }])) : null };
+    }
+    // the notes of the new epoch: what is here, noted to go up; kept with the rest. Left halfway (a reload), every note there is
+    // counts as queued: what differs goes aside, nothing is set over (some behind may go aside too: safe)
+    async function epNotasPoner(antes) {
+      if (antes) for (const k of antes.keys()) EPOCA.cola.add(k);
+      await A.apuntarSinVersion();
+      EPOCA.notas = await epNotas(); await epGuardar();
     }
     async function epocaNueva() {
       if (MOVIL) return olvidar();
@@ -351,20 +360,19 @@
       let vers, cola;
       if (EPOCA) {   // the one before had not finished: its versions still hold (these were forgotten); what changed here since, as in the queue
         vers = EPOCA.vers; cola = new Set(EPOCA.cola);
-        for (const [k, e] of antes) { const n = EPOCA.notas.get(k); if (!n || n.v !== e.v) cola.add(k); }
+        for (const [k, e] of antes) { const n = EPOCA.notas && EPOCA.notas.get(k); if (!n || n.v !== e.v) cola.add(k); }
       } else {
         vers = new Map(); cola = new Set(antes.keys());
         for (const a of await almacenes()) { const c = (await A.conocidas(a)) || {}; for (const k of Object.keys(c)) vers.set(epK(a, k), c[k]); }
       }
-      await olvidar(); await A.apuntarSinVersion();
-      EPOCA = { vers, cola, notas: await epNotas() };
-      await epGuardar();
+      EPOCA = { vers, cola, notas: null }; await epGuardar();   // before forgetting
+      await olvidar(); await epNotasPoner();
     }
     // behind here only if its note is still the one the new epoch wrote: one changed afterwards (offline, halfway down) is Kevin's
-    function epAtrasado(f, pendiente) { if (!EPOCA || !pendiente) return false; const k = epK(f.almacen, f.clave), o = EPOCA.vers.get(k), n = EPOCA.notas.get(k); return !EPOCA.cola.has(k) && !!o && +o.v < +f.version && !!n && n.v === pendiente.v; }
+    function epAtrasado(f, pendiente) { if (!EPOCA || !pendiente) return false; const k = epK(f.almacen, f.clave), o = EPOCA.vers.get(k), n = EPOCA.notas && EPOCA.notas.get(k); return !EPOCA.cola.has(k) && !!o && +o.v < +f.version && !!n && n.v === pendiente.v; }
     function epBorradoAqui(f) { if (!EPOCA) return false; const o = EPOCA.vers.get(epK(f.almacen, f.clave)); return !!o && !!o.b && +o.v > +f.version; }
     async function trasEpoca() {
-      const l = [...EPOCA.notas.values()], quitar = [];
+      const l = [...(EPOCA.notas || new Map()).values()], quitar = [];
       for (let i = 0; i < l.length; i += 500) {
         const t = l.slice(i, i + 500), L = await A.leerVarios(t.map(e => [e.a, e.k]));
         t.forEach((e, j) => { const x = L[j] || {}; if (x.pendiente && x.pendiente.v === e.v && (x.valor === undefined || (x.conocida && !x.conocida.b))) quitar.push(e); });

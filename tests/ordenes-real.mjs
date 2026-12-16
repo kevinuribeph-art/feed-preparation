@@ -25,6 +25,7 @@ const STUB = `
       const pag = url.endsWith('/movil.html') ? 'movil' : 'index';
       reg.push({ url, metodo: 'GET', pagina: pag, tope: !!o.signal });
       const v = (R.pub || {})[pag];
+      if (R.cuelga === pag) return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('<!DOCTYPE html>')); const vivo = setInterval(() => {}, 1000); if (o.signal) o.signal.addEventListener('abort', () => { clearInterval(vivo); c.error(o.signal.reason); }); } }), { status: 200 });   // the open socket keeps the process alive
       return v ? H('<!DOCTYPE html><script src="mesa.js?v=' + v + '"></script>') : H('caído', 503);
     }
     if (!/^https:\\/\\/(api\\.supabase\\.com\\/v1\\/projects\\/(${FREF.real}|${FREF.pruebas})\\/|(${FREF.real}|${FREF.pruebas})\\.supabase\\.co\\/)/.test(url)) {
@@ -72,7 +73,7 @@ try {
     let out = '', codigo = 0;
     try {
       out = execFileSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(STUB), join(dir, 'tools', 'web.mjs'), ...args],
-        { encoding: 'utf8', cwd: dir, env: { PATH: process.env.PATH, HOME: dir, ...base, ORDENES_STUB: JSON.stringify(stub) }, stdio: ['ignore', 'pipe', 'pipe'] });
+        { encoding: 'utf8', cwd: dir, timeout: 90000, env: { PATH: process.env.PATH, HOME: dir, ...base, ORDENES_STUB: JSON.stringify(stub) }, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) { out = String(e.stdout || '') + String(e.stderr || ''); codigo = e.status || 1; }
     const m = out.match(/@@REG@@(.*)/), r = { out: out.replace(/\n?@@REG@@.*\n?/, '\n').trim(), codigo, reg: m ? JSON.parse(m[1]) : null };
     todas.push(r); return r;
@@ -95,7 +96,7 @@ try {
   ok(o.codigo === 0 && iDel >= 0 && ap.length === 1 && /"cliente":"cli-prueba"/.test(ap[0]) && !/a_medias/.test(ap[0]) && iAp > iDel, 'JL9.4 con --si y su nombre (sin mayúsculas ni espacios de más) borra y lo apunta después en la actividad', o.out + ' · ' + JSON.stringify(ap));
   ok(/"nombre": "Cliente de Prueba Ñ"/.test(o.out), 'JL9.5 el resultado dice el nombre de lo borrado', o.out);
   o = orden(['borrar-cliente', 'real', 'cli-prueba', '--si', '--repite=' + NOM], { nombre: NOM, falla: 'clientes' });
-  ok(o.codigo !== 0 && apuntes(o).length === 1 && /"a_medias":true/.test(apuntes(o)[0]), 'JL9.6 si falla a medias, también queda en la actividad (a medias)', o.out + ' · ' + JSON.stringify(apuntes(o)));
+  ok(o.codigo !== 0 && apuntes(o).length === 1 && /"a_medias":true/.test(apuntes(o)[0]) && /queda en la actividad, a medias/.test(o.out), 'JL9.6 si falla a medias, también queda en la actividad (a medias)', o.out + ' · ' + JSON.stringify(apuntes(o)));
   o = orden(['borrar-cliente', 'real', 'cli-sin-fila', '--si', '--repite=Lo que sea'], {});
   ok(o.codigo !== 0 && !borra(o).length, 'JL9.7 sin cliente en el servidor, un nombre cualquiera no vale', o.out);
   o = orden(['borrar-cliente', 'real', 'cli-sin-fila', '--si', '--repite=cli-sin-fila'], {});
@@ -119,6 +120,8 @@ try {
   o = orden(['mesa-version', 'real', '5.10', '--si'], { pub: { index: '5.10', movil: '5.10' } });
   ok(o.codigo === 0 && cambiaMinima(o) && /"ahora": "5\.10"/.test(o.out), 'JL10.3 la misma que la publicada, sí', o.out);
   ok((o.reg || []).filter(e => e.pagina).length === 2 && (o.reg || []).filter(e => e.pagina).every(e => e.tope), 'JL10.10 leer la Mesa publicada lleva tope de tiempo (un bloqueo no la deja colgada)', JSON.stringify((o.reg || []).filter(e => e.pagina)));
+  { const t0 = Date.now(); o = orden(['mesa-version', 'real', '5.10', '--si'], { pub: { index: '5.10', movil: '5.10' }, cuelga: 'index' });
+    ok(o.codigo !== 0 && /no pude leer la versión publicada/.test(o.out) && !/TimeoutError|at /.test(o.out) && !cambiaMinima(o) && Date.now() - t0 < 40000, 'JL10.11 una página que se cuelga a medias: a los 15 s dice que no pudo leerla, sin traza y sin cambiar nada', `${o.codigo} · ${Date.now() - t0} ms · ${o.out}`); }
   o = orden(['mesa-version', 'real', '5.9', '--si'], { pub: { index: '5.10', movil: '5.10' } });
   ok(o.codigo === 0 && cambiaMinima(o), 'JL10.4 4.9 < 4.10: «5.9» es más baja que la 5.10', o.out);
   o = orden(['mesa-version', 'real', '5.10', '--si'], { pub: { index: '5.10', movil: '5.09' } });

@@ -6,7 +6,7 @@
 // Necesita en .env: SUPABASE_PRUEBAS_REF, SUPABASE_PRUEBAS_PUBLICA, SUPABASE_PRUEBAS_SECRETA; el esquema y la función
 // aplicados (`node tools/web.mjs esquema pruebas`, `node tools/web.mjs funciones pruebas`). Crea y borra sus propios
 // clientes, usuarios y archivos (también la fila de dueño de su Kevin inventado).
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -271,6 +271,8 @@ async function main() {
   r = await rest(P, 'comentarios', { method: 'POST', token: ka, body: { cliente_id: A.id, pid: PAH, version: VAH, texto: 'hola' } }); ok(es(r, 403, 404), 'ni en una oculta suya', r.text);
   r = await apr({ cliente_id: A.id, pid: PA1, version: VA1, decision: 'aprobada', autor: ub, hora: '2020-01-01T00:00:00Z' }); ok(es(r, 401, 403), 'no se puede poner otro autor ni otra hora', r.text);
   r = await a('comentarios', { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, texto: 'x', de_kevin: true } }); ok(es(r, 401, 403), 'no se puede firmar como Kevin', r.text);
+  // la web reconoce así un esquema sin el permiso de `id` (D-695): una columna sin permiso da este 42501, no el «sin permiso» de firmar
+  ok(/"code":"42501"/.test(r.text) && /permission denied for table comentarios/.test(r.text), 'una columna sin permiso: 42501 «permission denied for table»', r.text);
   r = await apr({ cliente_id: A.id, pid: PA1, version: VA1, decision: 'cambios' }); ok(es(r, 400), '«Pedir cambios» sin motivo no entra', r.text);
   r = await apr({ cliente_id: A.id, pid: PA2, version: VA2, decision: 'aprobada' }); ok(es(r, 409), 'una programada no se aprueba: 409', r.text);
   r = await apr({ cliente_id: A.id, pid: PA3, version: VA3, decision: 'retirada' }); ok(es(r, 409), '«retirar» no abre una que no espera decisión', r.text);
@@ -284,7 +286,10 @@ async function main() {
   ok(r.ok && r.json[0] && r.json[0].estado === 'aprobada', 'un envío de Kevin sin haberla leído no borra la aprobación', r.text);
   r = await apr({ cliente_id: A.id, pid: PA1, version: VA1, decision: 'retirada' }); ok(r.ok, 'Ana retira su decisión', r.text);
   r = await a(`publicaciones?pid=eq.${PA1}&select=estado`); ok(r.ok && r.json[0].estado === 'por_aprobar', 'y vuelve a esperar su decisión', r.text);
-  r = await apr({ cliente_id: A.id, pid: PA1, version: VA1, decision: 'cambios', motivo: 'Cambia la foto, por favor', diapositiva: 1 }); ok(r.ok && r.json[0].motivo, 'Ana pide cambios con motivo', r.text);
+  const idC = randomUUID(), cuC = { id: idC, cliente_id: A.id, pid: PA1, version: VA1, decision: 'cambios', motivo: 'Cambia la foto, por favor', diapositiva: 1 };
+  r = await apr(cuC); ok(r.ok && r.json[0].motivo && r.json[0].id === idC, 'Ana pide cambios con motivo (con el id de la web)', r.text);
+  r = await apr(cuC); ok(es(r, 409) && /23505/.test(r.text), 'la misma petición otra vez (un reintento): 409 (23505), no otra (D-695)', r.text);
+  r = await servicio(`aprobaciones?pid=eq.${PA1}&decision=eq.cambios&select=id`); ok(r.ok && r.json.length === 1, 'una sola petición de cambios', r.text);
   await a(`publicaciones?pid=eq.${PA1}`, { method: 'PATCH', body: { estado: 'publicada' } });
   r = await servicio(`publicaciones?pid=eq.${PA1}&select=estado`); ok(r.ok && r.json[0].estado === 'cambios', 'Ana no cambia una publicación', r.text);
   r = await a(`comentarios?select=${C_COM}`, { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, diapositiva: 2, texto: '¿Podemos cambiar la foto?' }, prefer: 'return=representation' });
@@ -295,6 +300,18 @@ async function main() {
     await a(`comentarios?id=eq.${cm.id}`, { method: 'DELETE' });
     r = await servicio(`comentarios?id=eq.${cm.id}&select=resuelto`); ok(r.ok && r.json.length === 1 && r.json[0].resuelto === null, 'Ana no borra ni marca resuelto un comentario', r.text);
   }
+  // el id lo pone la web (D-695): se queda con el suyo; el mismo otra vez da 409 (23505) y sigue habiendo una; con el id de un
+  // comentario de Bea, 409 y el de Bea sigue igual; una decisión con su id, igual; sin id, el servidor pone uno
+  const idW = randomUUID(), cuW = { id: idW, cliente_id: A.id, pid: PA1, version: VA1, texto: 'Con el id de la web' };
+  r = await a(`comentarios?select=${C_COM}`, { method: 'POST', body: cuW, prefer: 'return=representation' }); ok(r.ok && r.json[0] && r.json[0].id === idW && r.json[0].autor_nombre === 'Ana Norte', 'un comentario con el id de la web se queda con ese id', r.text);
+  r = await a('comentarios', { method: 'POST', body: cuW }); ok(es(r, 409) && /23505/.test(r.text), 'el mismo id otra vez: 409 (23505)', r.text);
+  r = await servicio(`comentarios?id=eq.${idW}&select=id`); ok(r.ok && r.json.length === 1, 'y sigue habiendo uno', r.text);
+  const idB = randomUUID();
+  r = await b(`comentarios?select=${C_COM}`, { method: 'POST', body: { id: idB, cliente_id: B.id, pid: PB1, version: VB1, texto: 'De Bea' }, prefer: 'return=representation' }); ok(r.ok && r.json[0] && r.json[0].id === idB, 'Bea comenta con su id', r.text);
+  r = await a('comentarios', { method: 'POST', body: { id: idB, cliente_id: A.id, pid: PA1, version: VA1, texto: 'Con el id de Bea' } }); ok(es(r, 409), 'Ana con el id de un comentario de Bea: 409', r.text);
+  r = await servicio(`comentarios?id=eq.${idB}&select=cliente_id,texto,autor_nombre`); ok(r.ok && r.json.length === 1 && r.json[0].cliente_id === B.id && r.json[0].texto === 'De Bea', 'y el de Bea sigue igual', r.text);
+  r = await a(`comentarios?select=${C_COM}`, { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, texto: 'Sin id' }, prefer: 'return=representation' }); ok(r.ok && r.json[0] && /^[0-9a-f-]{36}$/.test(r.json[0].id), 'sin id, el servidor pone uno (un portal de antes)', r.text);
+  r = await a('comentarios', { method: 'POST', body: { id: 'no-es-un-uuid', cliente_id: A.id, pid: PA1, version: VA1, texto: 'x' } }); ok(es(r, 400), 'un id que no es un uuid no entra', r.text);
   r = await a('comentarios', { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, texto: 'x'.repeat(2001) } }); ok(es(r, 400), 'un comentario de más de 2.000 caracteres no entra', r.text);
   r = await a('comentarios', { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, texto: ' '.repeat(300000) + 'x' } }); ok(!r.ok, 'ni uno de 300.000 espacios y una letra', String(r.status));
   let tope = null;

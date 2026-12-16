@@ -463,8 +463,9 @@ $$;
 -- Errores (revisión del lote 1): 403 igual para todo lo ajeno, exista o no; PT404, PT409, PT422 y PT429 salen tal cual
 -- (un 40001 hacía que PostgREST reintentara 2 minutos y acabara en 504).
 
--- Lo que escribe un cliente lleva su id, su nombre y la hora del servidor, diga lo que diga la petición (lección 89),
--- con un tope por minuto y autor: 20 comentarios o 10 aprobaciones.
+-- Lo que escribe un cliente lleva su nombre y la hora del servidor, diga lo que diga la petición (lección 89), con un tope
+-- por minuto y autor: 20 comentarios o 10 aprobaciones. El id, el que pone su web (D-695: así un reintento no la guarda dos
+-- veces, la clave no se repite) o, sin él (un portal de antes), uno nuevo.
 create or replace function public.firmar() returns trigger
   language plpgsql security definer set search_path = '' as $$
 declare
@@ -474,7 +475,7 @@ begin
   if yo is null then raise exception 'sin permiso' using errcode = '42501'; end if;
   -- una escritura a la vez por persona: el tope cuenta también lo que entra en paralelo
   perform pg_advisory_xact_lock(hashtextextended(yo::text, 0));
-  new.id := gen_random_uuid();
+  new.id := coalesce(new.id, gen_random_uuid());   -- el id lo pone la web (D-695): un reintento con el mismo choca con la clave
   new.hora := now();
   new.autor := yo;
   if tg_table_name in ('comentarios', 'comentarios_sesion') then   -- las dos tablas de comentarios, un solo tope (D-378)
@@ -724,12 +725,12 @@ grant select, insert (ruta, cliente_id, pub, mes, peso), update (mes, quitado) o
 revoke execute on function public.video_registro() from public, anon, authenticated;
 -- Aprobaciones y comentarios: sin el uuid del autor (basta su nombre).
 grant select (id, cliente_id, pid, version, decision, motivo, diapositiva, autor_nombre, hora) on public.aprobaciones to authenticated;
-grant insert (cliente_id, pid, version, decision, motivo, diapositiva) on public.aprobaciones to authenticated;
+grant insert (id, cliente_id, pid, version, decision, motivo, diapositiva) on public.aprobaciones to authenticated;
 grant select (id, cliente_id, pid, version, diapositiva, texto, autor_nombre, de_kevin, hora, resuelto) on public.comentarios to authenticated;
-grant insert (cliente_id, pid, version, diapositiva, texto) on public.comentarios to authenticated;
+grant insert (id, cliente_id, pid, version, diapositiva, texto) on public.comentarios to authenticated;
 grant update (resuelto) on public.comentarios to authenticated;
 grant select (id, cliente_id, sesion, texto, autor_nombre, de_kevin, hora, resuelto) on public.comentarios_sesion to authenticated;
-grant insert (cliente_id, sesion, texto) on public.comentarios_sesion to authenticated;
+grant insert (id, cliente_id, sesion, texto) on public.comentarios_sesion to authenticated;
 grant update (resuelto) on public.comentarios_sesion to authenticated;
 grant select, insert, update on public.lecturas to authenticated;
 revoke execute on function public.es_dueno(), public.es_miembro(text), public.puede_ver(text, text), public.puede_decidir(text) from public, anon;

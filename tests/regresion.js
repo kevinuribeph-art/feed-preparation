@@ -44339,6 +44339,191 @@
   });
   // ---- /mesa-90 · lote 3 ----
 
+  // ---- mesa-100 · lote 1 ----
+  const JI_DIC = '2026-12';
+  prueba('JI1', 'crearMes no une por error: un id que ya es de otro cliente se rechaza si su tipo o su fecha no son los suyos (el error los dice) y no crea nada; una collab de verdad (mismo id, tipo y fecha) queda unida y su foto va a los dos (D-663)', async () => {
+    await limpiar();
+    const col = { id: 'ji1-col', name: 'Foto 1.1', type: 'Foto', date: `${MES}-10T12:00:00.000+01:00` }, k2 = `${CLIENTE2}-${MES}`;
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true });
+    const [f] = await poner('ji1-col', [await foto('ji1a.jpg')]); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [pub(1)], past: [], force: true });
+    const otra = async () => (await M._in.idbGet('boards', k2)).slots.find(s => s.id === 'ji1-col');
+    for (const [tipo, fecha] of [['Reel', `${MES}-20T19:30`], ['Foto', `${MES}-11T12:00`], ['Carrusel', `${MES}-10T12:00`]]) {   // otro tipo y otra fecha; solo la fecha; solo el tipo
+      const r = await M.crearMes(CLIENTE, MES, [{ id: 'ji1-col', nombre: 'Otra 1.2', tipo, fecha }]);
+      ok(r && r.error && (r.problemas || []).some(p => p.includes('ji1-col') && p.includes('Foto') && p.includes(`${MES}-10T12:00`)), `${tipo} ${fecha}: no se rechazó, o el error no dice el tipo y la fecha que tiene: ` + json(r));
+      ok(!slot('ji1-col'), `${tipo} ${fecha}: entró en el tablero`);
+      const o = await otra(); igual([o.name, o.type, o.date, o.photos], [col.name, col.type, col.date, [f]], `${tipo} ${fecha}: cambió la del otro cliente`);
+    }
+    const r = await M.crearMes(CLIENTE, MES, [{ id: 'ji1-col', nombre: 'Foto 1.1', tipo: 'Foto', fecha: `${MES}-10T12:00` }]);
+    ok(r && r.ok, 'la collab de verdad no se creó: ' + json(r));
+    igual(M._test.shared('ji1-col').length, 1, 'la collab no quedó unida');
+    igual(slot('ji1-col').photos, [f], 'la foto del otro cliente no está en la collab');
+    const [g] = await poner('ji1-col', [await foto('ji1b.jpg')]); await M.flush();
+    await hasta(async () => (await otra()).photos.includes(g), 4000, 'la foto nueva en la copia del otro cliente');
+  });
+  prueba('JI2', 'Una collab no dice «Guardado» si no se pudo escribir la copia del otro cliente: dice «No se pudo guardar», y la copia llega en el guardado siguiente (D-664)', async () => {
+    await limpiar();
+    const col = { id: 'ji2-col', name: 'COLLAB Foto JI2', type: 'Foto', date: `${MES}-12T12:00:00.000+01:00` }, k2 = `${CLIENTE2}-${MES}`;
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [col], past: [], force: true }); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [col], past: [], force: true }); await M.flush();
+    igual(M._test.shared('ji2-col').length, 1, 'la collab no quedó enlazada');
+    const P = W.IDBObjectStore.prototype, put0 = P.put;
+    P.put = function (v, k) { if (this.name === 'boards' && k === k2) throw new W.DOMException('JI2: lleno', 'QuotaExceededError'); return put0.call(this, v, k); };
+    try {
+      M._test.setNote('ji2-col', 'Contexto JI2');
+      await hasta(() => /Guardando/.test(q('.save').textContent), 4000, 'el guardado empieza');   // el «Guardado» de antes no cuenta
+      await hasta(() => /No se pudo guardar|Guardado/.test(q('.save').textContent), 4000, 'el guardado');
+      igual([q('.save').textContent, q('.save').classList.contains('err')], ['No se pudo guardar', true], 'con la copia sin escribir');
+    } finally { P.put = put0; }
+    await M.flush();
+    await hasta(async () => ((await M._in.idbGet('boards', k2)).slots.find(s => s.id === 'ji2-col') || {}).note === 'Contexto JI2', 4000, 'la copia del otro cliente en el guardado siguiente');
+    igual(q('.save').textContent, 'Guardado', 'tras escribir la copia');
+  });
+  prueba('JI3', 'Con cambios sin aplicar en el editor, abrir o crear otro mes desde fuera (MESA.open, crearMes, init, openClient) se niega con «Cierra el editor antes…» y el editor sigue con lo suyo; MESA.status().editor lo dice; MESA.open del mes abierto no lo vuelve a abrir (D-665, D-666)', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2)]);
+    const kNov = `${CLIENTE}-${MES}`, r0 = await M.crearMes(CLIENTE, JI_DIC, [{ nombre: 'Foto 1.1', tipo: 'Foto', fecha: `${JI_DIC}-03T12:00` }]); ok(r0 && r0.ok, json(r0));
+    const kDic = r0.clave;
+    igual((await M.open(kNov)).key, kNov, 'de vuelta a noviembre');
+    await poner('r1', [await foto('ji3a.jpg'), await foto('ji3b.jpg')]);
+    igual(M.status().editor, null, 'sin editor, MESA.status().editor');
+    await abrirEditor('r1');
+    igual(M.status().editor, { slot: 'r1', pendiente: false }, 'el editor abierto sin cambios');
+    const S0 = M._in.S, E0 = ed(), sigue = () => M._in.S === S0 && ed() === E0 && M.libre.abierto() && M.status().key === kNov;
+    igual((await M.open(kNov)).key, kNov, 'MESA.open del mes abierto'); ok(sigue(), 'MESA.open del mes abierto lo volvió a abrir y cerró el editor');
+    accion('fmt', { v: 'q11' }); await espera(30); ok(M.libre.pendiente(), 'el editor sin cambios sin aplicar');
+    igual(M.status().editor, { slot: 'r1', pendiente: true }, 'el editor con cambios');
+    for (const [que, fn] of [['open', () => M.open(kDic)], ['crearMes', () => M.crearMes(CLIENTE, JI_DIC, [{ nombre: 'Foto 1.2', tipo: 'Foto', fecha: `${JI_DIC}-04T12:00` }])],
+      ['init', () => M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [pub(1, 'Carrusel'), pub(2)], past: [] })], ['openClient', () => M.openClient(CLIENTE2)]]) {
+      let r; try { r = await fn(); if (que === 'init') r = { error: 'no lanzó: ' + json(r) }; } catch (e) { r = { error: (que === 'init' ? '' : 'lanzó: ') + String((e && e.message) || e) }; }   // init se niega lanzando, como al importar
+      ok(r && /^Cierra el editor antes/.test(r.error || ''), `${que} no se negó: ` + json(r));
+      ok(sigue() && M.libre.pendiente(), `${que}: cambió el mes o el editor`);
+    }
+    igual((await M._in.idbGet('boards', kDic)).slots.length, 1, 'crearMes creó algo con el editor con cambios');
+    igual((await M.open(kNov)).key, kNov, 'MESA.open del mes abierto con cambios en el editor'); ok(sigue() && M.libre.pendiente(), 'con cambios, MESA.open del mes abierto cerró el editor');
+    M.libre.cerrar(); await espera(30);
+    igual(M.status().editor, null, 'cerrado el editor');
+    igual((await M.open(kDic)).key, kDic, 'cerrado el editor, MESA.open no abre el otro mes');
+  });
+  prueba('JI4', 'Un ⌘Z tras «Aplicar» deshace solo esa publicación: lo que una skill cambió en otra mientras se editaba se queda, en su propio paso (el siguiente); ⇧⌘Z los rehace en orden (D-667)', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2)]);
+    await poner('r1', [await foto('ji4a.jpg'), await foto('ji4b.jpg')]); await M.flush();
+    const p0 = slot('r1').photos.slice(), can = () => !!(slot('r2').estado && slot('r2').estado.v === 'cancelado');
+    await abrirEditor('r1'); accion('fmt', { v: 'q11' }); await espera(30);
+    M.setEstado('r2', 'cancelado', { motivo: 'JI4' }); await M.flush();   // una skill, con el editor abierto
+    ok(can(), 'la skill no canceló la otra');
+    await aplicarEditor();
+    const fmt = () => slot('r1').fmt || 'v45'; igual(fmt(), 'q11', 'no se aplicó');
+    M._test.undo(); await espera(60);
+    igual([slot('r1').photos, fmt()], [p0, 'v45'], '⌘Z no deshizo lo del editor');
+    ok(can(), '⌘Z deshizo también lo que hizo la skill');
+    M._test.undo(); await espera(60);
+    ok(!can(), 'el segundo ⌘Z no deshizo lo de la skill'); igual(fmt(), 'v45', 'el segundo ⌘Z tocó la del editor');
+    M._test.redo(); await espera(60); ok(can() && fmt() === 'v45', '⇧⌘Z: primero lo de la skill');
+    M._test.redo(); await espera(60); ok(can() && fmt() === 'q11', '⇧⌘Z: después lo del editor');
+  });
+  prueba('JI5', 'MESA.mover, MESA.cambiarTipo, MESA.madridISO y MESA.semanaDe hacen lo mismo que las de pruebas que usaba calendar-creator, que siguen como estaban (D-668)', async () => {
+    await tablero([pub(1), pub(2, 'Foto', 4)]);
+    for (const n of ['mover', 'cambiarTipo', 'madridISO', 'semanaDe']) ok(typeof M[n] === 'function', 'falta MESA.' + n);
+    igual(M.madridISO('2026-11-20', '19:30'), M._test.madridISO('2026-11-20', '19:30'), 'madridISO');
+    for (const [d, c] of [['2026-11-08', 1], ['2026-11-30', 1], ['2026-12-01', 15]]) igual(M.semanaDe(d, c), M._test.weekOfCycle(d, c), 'semanaDe ' + d);
+    igual(M.mover('r1', M.madridISO('2026-11-20', '19:30')), true, 'mover');
+    igual(Date.parse(slot('r1').date), Date.parse('2026-11-20T19:30:00+01:00'), 'mover: la fecha');
+    igual(M.mover('r1', M.madridISO('2027-03-02', '12:00')), 'fuera de la mesa', 'mover fuera de la mesa');
+    igual(M.mover('nada', M.madridISO('2026-11-21', '12:00')), 'no existe', 'mover una que no está');
+    igual(M.cambiarTipo('r2', 'Reel'), true, 'cambiarTipo'); igual(slot('r2').type, 'Reel', 'cambiarTipo: el tipo'); igual(M.cambiarTipo('nada', 'Reel'), 'no existe', 'cambiarTipo de una que no está'); ok(/Reel/.test(slot('r2').name), 'el nombre no ganó «Reel»: ' + slot('r2').name);
+    igual(M._test.setDate('r2', M.madridISO('2026-11-21', '12:00')), true, 'MESA._test.setDate dejó de funcionar');
+    M._test.setType('r2', 'Foto'); igual(slot('r2').type, 'Foto', 'MESA._test.setType dejó de funcionar');
+  });
+  prueba('JI6', 'En el editor, la barra de tamaño de la bandeja pinchada sigue con el foco tras cada flecha (la segunda pasaba de diapositiva o movía la capa); movida con el ratón, lo suelta como siempre (D-669, D-091)', async () => {
+    await tablero([pub(1, 'Carrusel')]);
+    await poner('r1', [await foto('ji6a.jpg'), await foto('ji6b.jpg')]);
+    const E = await abrirEditor('r1'), r = await hasta(() => E.el.querySelector('.lb-foot .ttam input'), 3000, 'la barra de tamaño');
+    const v0 = +r.value, i0 = ed().i;
+    const flecha = () => {   // la tecla, donde está el foco; en la barra, lo que hace el navegador con ella (una tecla sintética no la mueve)
+      const t = D.activeElement || D.body, ev = new W.KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true });
+      t.dispatchEvent(ev);
+      if (t === r && !ev.defaultPrevented) { r.value = String(+r.value + 1); r.dispatchEvent(new W.Event('input', { bubbles: true })); r.dispatchEvent(new W.Event('change', { bubbles: true })); }
+    };
+    r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.focus(); ok(D.activeElement === r, 'la barra sin el foco');
+    flecha(); ok(D.activeElement === r, 'tras la primera flecha, la barra soltó el foco');
+    flecha(); ok(D.activeElement === r, 'tras la segunda flecha, la barra soltó el foco');
+    igual([+r.value, ed().i], [v0 + 2, i0], 'el valor de la barra o la diapositiva');
+    r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.value = String(+r.value - 1); r.dispatchEvent(new W.Event('input', { bubbles: true })); r.dispatchEvent(new W.Event('change', { bubbles: true }));
+    ok(D.activeElement !== r, 'movida con el ratón, la barra no soltó el foco (D-091)');
+  });
+  prueba('JI7', 'Un mes exportado con los restos de Notion (notionAt del tablero, uploaded de cada publicación) y vuelto a importar queda igual, sin ellos, al guardar; notionName, notionDate y notionType siguen; crearMes no escribe notionAt (D-670)', async () => {
+    await tablero([pub(1), pub(2, 'Carrusel')]);
+    const key = `${CLIENTE}-${MES}`;
+    await poner('r1', [await foto('ji7a.jpg')]); await poner('r2', [await foto('ji7b.jpg'), await foto('ji7c.jpg')]);
+    M._test.setNote('r1', 'Contexto JI7'); await M.flush();
+    const corte = b => ({ key: b.key, month: b.month, span: b.span || 1, crops: b.crops || {}, slots: b.slots.map(x => ({ id: x.id, name: x.name, type: x.type, date: x.date, notionName: x.notionName, notionDate: x.notionDate, notionType: x.notionType, photos: x.photos, note: x.note || '' })) });
+    const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()), b0 = d.boards.find(b => b.key === key), antes = corte(b0);
+    b0.notionAt = '2026-10-20T10:00:00.000Z'; b0.slots.forEach(x => { x.uploaded = { fileIds: (x.photos || []).slice(), note: '', crop: '[]', at: '2026-10-20T10:00:00.000Z' }; });
+    await sinMes(key);
+    const r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar falló: ' + json(r));
+    await M.open(key); await M.flush();
+    const g = await M._in.idbGet('boards', key);
+    ok(!('notionAt' in g), 'el tablero sigue con notionAt');
+    ok(g.slots.every(x => !('uploaded' in x)), 'una publicación sigue con uploaded');
+    igual(corte(g), antes, 'el mes importado no quedó igual');
+    ok(g.slots.every(x => x.notionName && x.notionDate && x.notionType), 'se perdieron notionName, notionDate o notionType');
+    const c = await M.crearMes(CLIENTE, JI_DIC, [{ nombre: 'Foto 1.1', tipo: 'Foto', fecha: `${JI_DIC}-03T12:00` }]); ok(c && c.ok, json(c));
+    await M.flush(); ok(!('notionAt' in (await M._in.idbGet('boards', c.clave))), 'crearMes escribió notionAt');
+  });
+  prueba('JI8', 'La barra de tamaño del editor: con el foco, Escape devuelve las teclas al editor sin cerrarlo; otra tecla en mitad de un arrastre con el ratón no le deja el foco (D-669, D-091)', async () => {
+    await tablero([pub(1, 'Carrusel')]);
+    await poner('r1', [await foto('ji8a.jpg'), await foto('ji8b.jpg')]);
+    const E = await abrirEditor('r1'), r = await hasta(() => E.el.querySelector('.lb-foot .ttam input'), 3000, 'la barra de tamaño');
+    const tecla = k => { const t = D.activeElement || D.body, ev = new W.KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true }); t.dispatchEvent(ev); return ev; };
+    r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.focus(); tecla('ArrowRight'); ok(D.activeElement === r, 'la barra sin el foco');
+    tecla('Escape'); await espera(30);
+    ok(D.activeElement !== r, 'Escape no soltó la barra'); ok(M.libre.abierto() && ed() === E, 'Escape en la barra cerró el editor');
+    r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.focus(); tecla('Shift');
+    r.value = String(+r.value + 1); r.dispatchEvent(new W.Event('input', { bubbles: true })); r.dispatchEvent(new W.Event('change', { bubbles: true }));
+    ok(D.activeElement !== r, 'con ⇧ en mitad del arrastre, la barra se quedó con el foco');
+  });
+  prueba('JI9', 'Abrir un mes guardado con los restos de Notion no lo cuenta como un cambio: sus publicaciones no cambian de revisión («at») por perderlos (D-670, D-253)', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    const key = `${CLIENTE}-${MES}`, d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()), b0 = d.boards.find(b => b.key === key);
+    b0.notionAt = '2026-10-20T10:00:00.000Z'; b0.slots.forEach(x => { x.uploaded = { fileIds: [], note: '', crop: '[]', at: '2026-10-20T10:00:00.000Z' }; x.at = 1000; });
+    await sinMes(key);
+    const r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar falló: ' + json(r));
+    await M.open(key); await M.flush();
+    const g = await M._in.idbGet('boards', key);
+    igual(g.slots.map(x => x.at), b0.slots.map(() => 1000), 'abrir el mes cambió la revisión de sus publicaciones');
+    ok(g.slots.every(x => !('uploaded' in x)) && !('notionAt' in g), 'los restos de Notion siguen en el mes guardado');
+  });
+  prueba('JI10', 'Si al abrir un mes no se puede guardar, el mes se abre igual y dice «No se pudo guardar» (antes la apertura fallaba a medias; D-664)', async () => {
+    await tablero([pub(1), pub(2)]); await M.flush();
+    const key = `${CLIENTE}-${MES}`, P = W.IDBObjectStore.prototype, put0 = P.put;
+    P.put = function (v, k) { if (this.name === 'boards' && k === key) throw new W.DOMException('JI10: lleno', 'QuotaExceededError'); return put0.call(this, v, k); };
+    let st;
+    try { st = await M.open(key); } catch (e) { st = { error: 'lanzó: ' + String((e && e.message) || e) }; } finally { P.put = put0; }
+    igual(st && st.key, key, 'la apertura falló: ' + json(st));
+    igual([q('.save').textContent, q('.save').classList.contains('err')], ['No se pudo guardar', true], 'el aviso');
+    ok(M.board().slots.length === 2 && q('.feed'), 'el mes no se dibujó');
+    await M.flush(); igual(q('.save').textContent, 'Guardado', 'tras guardar de nuevo');
+  });
+  prueba('JI11', 'crearMes: una collab cuya fecha en el otro cliente lleva segundos se une con la misma hora al minuto (D-663)', async () => {
+    await limpiar();
+    await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'ji11-col', name: 'COLLAB Foto JI11', type: 'Foto', date: `${MES}-10T12:00:30.000+01:00` }], past: [], force: true }); await M.flush();
+    await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [pub(1)], past: [], force: true }); await M.flush();
+    const r = await M.crearMes(CLIENTE, MES, [{ id: 'ji11-col', nombre: 'COLLAB Foto JI11', tipo: 'Foto', fecha: `${MES}-10T12:00` }]);
+    ok(r && r.ok, 'la collab con segundos no se pudo crear: ' + json(r));
+    igual(M._test.shared('ji11-col').length, 1, 'la collab no quedó unida');
+    await M.flush(); igual(Date.parse((await M._in.idbGet('boards', `${CLIENTE2}-${MES}`)).slots.find(x => x.id === 'ji11-col').date), Date.parse(`${MES}-10T12:00:30.000+01:00`), 'la fecha del otro cliente perdió sus segundos');
+  });
+  prueba('JI12', 'Con cambios sin aplicar en el editor, MESA.updateClient que cambia el servicio del cliente abierto se niega con «Cierra el editor antes…» sin cambiar nada (antes lo cambiaba y dejaba abierto el tablero de un cliente de «Solo contenido»; D-665, D-312)', async () => {
+    await tablero([pub(1, 'Carrusel')]);
+    await poner('r1', [await foto('ji12a.jpg'), await foto('ji12b.jpg')]);
+    await abrirEditor('r1'); accion('fmt', { v: 'q11' }); await espera(30); ok(M.libre.pendiente(), 'el editor sin cambios sin aplicar');
+    let r; try { r = await M.updateClient(CLIENTE, { servicio: 'contenido' }); r = { error: 'no lanzó: ' + json(r) }; } catch (e) { r = { error: String((e && e.message) || e) }; }
+    ok(/^Cierra el editor antes/.test(r.error), 'no se negó: ' + json(r));
+    ok((((await M.clients()) || []).find(c => c.id === CLIENTE) || {}).servicio !== 'contenido', 'cambió el servicio');
+    ok(M.libre.abierto() && M.libre.pendiente(), 'el editor perdió lo suyo');
+    const c = await M.updateClient(CLIENTE, { metricas: '' }); ok(c && c.id === CLIENTE, 'otro cambio del cliente se negó: ' + json(c));
+  });
+  // ---- /mesa-100 · lote 1 ----
   // ---- mesa-100 · lote 2 ----
   prueba('JJ1', 'El iPhone abierto de un día para otro (D-678): al volver a la app (visibilitychange) y cada minuto, si cambió el día de Madrid, «Tareas» y «Hoy» se leen y se pintan otra vez; el mismo día no relee, y releer no escribe', async () => {
     const key = await tableroMovil(); await sinTareas();

@@ -262,7 +262,7 @@ const pidDe = (cli, id) => sha(cli + '|' + id).slice(0, 16);   // web.js `pidDe`
 const SES = SL('tk');
 const CZ = 'falsa-' + randomBytes(16).toString('hex');           // la clave de Zernio inventada de esta pasada
 const SLUGS = ['avisos', 'push-falso', 'zernio', 'zernio-falso'];
-const SECRETOS_F = ['AVISOS_VAPID_PUBLICA', 'AVISOS_VAPID_PRIVADA', 'AVISOS_ZERNIO_SECRETO', 'AVISOS_TIC', 'AVISOS_BASE', 'AVISOS_PRUEBAS', 'ZERNIO_API_KEY', 'ZERNIO_BASE', 'ZERNIO_CORS_LOCAL'];
+const SECRETOS_F = ['AVISOS_VAPID_PUBLICA', 'AVISOS_VAPID_PRIVADA', 'AVISOS_ZERNIO_SECRETO', 'AVISOS_TIC', 'AVISOS_BASE', 'AVISOS_PRUEBAS', 'ZERNIO_API_KEY', 'ZERNIO_BASE', 'ZERNIO_CORS_LOCAL', 'ZERNIO_BASE_V2', 'ZERNIO_VERSION'];   // mesa-100 · lote 5: los dos de la v2 (D-717)
 const CAP1 = 'Carta de invierno ' + RUN, CAP2 = 'Detrás de la barra\r\nCafé de olla ' + RUN;
 const PUBS = [
   { tablero: TAB, id: SL('s1'), pid: pidDe(AUR.id, SL('s1')), t: '2031-01-15T10:00:00.000Z', cliente: AUR.nombre, nombre: 'Carta de invierno', tipo: 'Foto', estado: 'programado', firma: firmaDe(CAP1) },

@@ -89,13 +89,13 @@
   }
   async function matGuardar(lista, paso) {
     const now = P.ahoraISO(), m = matRec(), n = { ...(m ? P.copia(m) : { id: MAT_ID, tipo: 'material', txt: MAT_SERIE, creada: now }), lista: matNormal(lista), at: now };
-    if (paso) await P.hacer([{ id: MAT_ID, despues: n }]); else await P.escribir([{ id: MAT_ID, despues: n }]);
-    return n;
+    const bien = paso ? await P.hacer([{ id: MAT_ID, despues: n }]) : await P.escribir([{ id: MAT_ID, despues: n }]);
+    return bien ? n : null;   // null: not saved (D-681)
   }
   M.material = {
     // with the page closed, the template as it is saved (its name, D-220)
     // Claude loads Kevin's list: [{nombre, familia, tipo: 'foto' | 'video' | 'ambas', colgadoDe}]; only new, never a name of the API changed
-    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); const n = await matGuardar(lista, false); P.pintar(); return { ok: true, n: n.lista.length }; },
+    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); const n = await matGuardar(lista, false); P.pintar(); return n ? { ok: true, n: n.lista.length } : { error: I().locked ? 'sin turno' : 'no se pudo guardar' }; },   // D-681
     ver: async () => { await listo(); const m = await I().idbGet('tareas', MAT_ID).catch(() => null); return m && Array.isArray(m.lista) ? P.hondo(m.lista) : []; }
   };
 
@@ -125,8 +125,8 @@
   }
   async function pqGuardar(lista, paso) {
     const now = P.ahoraISO(), m = pqRec(), n = { ...(m ? P.copia(m) : { id: PQ_ID, tipo: 'preguntas', txt: PQ_SERIE, creada: now }), grupos: pqNormal(lista), at: now };
-    if (paso) await P.hacer([{ id: PQ_ID, despues: n }]); else await P.escribir([{ id: PQ_ID, despues: n }]);
-    return n;
+    const bien = paso ? await P.hacer([{ id: PQ_ID, despues: n }]) : await P.escribir([{ id: PQ_ID, despues: n }]);
+    return bien ? n : null;   // null: not saved (D-681)
   }
   // an answer written: marked by itself the first time it has words; emptied, unmarked only if it marked itself
   function pqResponder(it, r) {
@@ -149,7 +149,7 @@
   }
   M.preguntas = {
     // Claude loads Kevin's list: [{grupo, preguntas: [texto]}] (or [{grupo, pregunta}]); the repo is public: never in the code
-    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); if (!pqNormal(lista).length) return { error: 'la lista no tiene preguntas' }; const n = await pqGuardar(lista, false); P.pintar(); return { ok: true, grupos: n.grupos.length, n: pqItems(n).length }; },   // checked before writing: the one saved stays
+    cargar: async lista => { await listo(); if (!Array.isArray(lista) || !lista.length) return { error: 'falta la lista' }; await P.refrescar(); if (!P.st.on) await P.cargarTK(); if (!pqNormal(lista).length) return { error: 'la lista no tiene preguntas' }; const n = await pqGuardar(lista, false); P.pintar(); return n ? { ok: true, grupos: n.grupos.length, n: pqItems(n).length } : { error: I().locked ? 'sin turno' : 'no se pudo guardar' }; },   // D-681   // checked before writing: the one saved stays
     ver: async () => { await listo(); const m = await I().idbGet('tareas', PQ_ID).catch(() => null); return m && m.tipo === 'preguntas' && Array.isArray(m.grupos) ? m.grupos.map(g => ({ grupo: g.nombre, preguntas: (g.items || []).map(i => i.p) })) : []; }
   };
 

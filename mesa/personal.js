@@ -1023,11 +1023,18 @@
     for (const c of cps) { try { if (c.despues) await X.camp.devolver(c.despues, c.desde); else await X.camp.borrar(c.id); } catch (e) { X.toast('No se pudo guardar la campaña: ' + ((e && e.message) || e)); } }
     if (!cambios.length) return acBien;
     gen++;
-    for (const c of cambios) { TOCADA.set(c.id, gen); PEND.set(c.id, c.despues || null); if (c.despues) TK.set(c.id, c.despues); else { soltarFotos(TK.get(c.id)); TK.delete(c.id); } }
+    const antes = new Map(cambios.map(c => [c.id, TK.get(c.id)]));   // what the screen had: back to it if nothing is written (D-681)
+    for (const c of cambios) { TOCADA.set(c.id, gen); PEND.set(c.id, c.despues || null); if (c.despues) TK.set(c.id, c.despues); else TK.delete(c.id); }
     let bien = true;
-    try { for (const c of cambios) { if (c.despues) await X.idbPut('tareas', c.id, c.despues); else await X.idbDel('tareas', c.id); } }
-    catch (e) { bien = false; X.toast('No se pudo guardar la tarea: ' + ((e && e.message) || e)); }
+    try { await X.xfer.tx('tareas', 'readwrite', st => { for (const c of cambios) { if (c.despues) st.put(c.despues, c.id); else st.delete(c.id); } }); }   // one transaction: all or nothing (D-681)
+    catch (e) {
+      bien = false;
+      for (const c of cambios) { const a = antes.get(c.id); if (a) TK.set(c.id, a); else TK.delete(c.id); }   // nothing was written: the screen goes back (D-681)
+      const cupo = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
+      X.toast(cupo ? 'No se pudo guardar la tarea: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar la tarea: ' + ((e && e.message) || e));
+    }
     finally { for (const c of cambios) if (PEND.get(c.id) === (c.despues || null)) PEND.delete(c.id); }
+    if (bien) for (const c of cambios) if (!c.despues) soltarFotos(antes.get(c.id));   // its photos' minis go once it is gone
     if (bc) { try { bc.postMessage({ t: 'tareas' }); } catch (e) { /* */ } }
     avisar();
     return bien;   // the phone needs to know (review of lot 4, point 6); the desk already said it in the toast
@@ -1050,18 +1057,21 @@
   async function hacer(cambios, junta, cli) {   // cli: where it was done (the board's ⌘Z reaches it there, D-373): given, or a sheet's over a board       // cambios: [{id, despues}]; antes are taken here
     if (!puede() || !cambios.length) return false;
     const paso = cambios.map(c => ({ id: c.id, antes: copia(TK.get(c.id) || null), despues: c.despues ? copia(c.despues) : null }));
-    const u = H.u[H.u.length - 1];
+    const u = H.u[H.u.length - 1], h0 = { u: H.u.slice(), r: H.r }, u0 = u ? { n: u.length, d: u.map(x => x.despues), t: u.t, nn: u.n } : null;   // ⌘Z as it was (D-681)
     if (junta && u && u.junta === junta && Date.now() - u.t < 2000) { paso.forEach(p => { const q = u.find(x => x.id === p.id); if (q) q.despues = p.despues; else u.push(p); }); u.t = Date.now(); u.n = zN(); }
     else { paso.junta = junta || null; paso.t = Date.now(); paso.n = zN(); paso.cli = cli !== undefined ? cli : (CARD && CARD.tablero && CARD.cli) || null; H.u.push(paso); if (H.u.length > 60) H.u.shift(); }
     H.r = [];
-    return escribir(paso.map(p => ({ id: p.id, despues: p.despues })));   // false if IndexedDB failed
+    const bien = await escribir(paso.map(p => ({ id: p.id, despues: p.despues })));   // false if IndexedDB failed
+    if (!bien) { H.u = h0.u; H.r = h0.r; if (u0) { u.length = u0.n; u0.d.forEach((d, i) => { u[i].despues = d; }); u.t = u0.t; u.n = u0.nn; } }   // not written: no step of ⌘Z (D-681)
+    return bien;
   }
   async function deshacer(re, sinCard) {        // sinCard: the card being written in stays as it is (a «/» command undone, D-204)
     if (!puede()) return false;
     const de = re ? H.r : H.u, a = re ? H.u : H.r, paso = de.pop(); if (!paso) return false;
+    const n0 = paso.n, ut0 = paso.ut;
     if (re) paso.n = zN(); else paso.ut = zN();   // its place in the order shared with the board's steps (D-373)
     a.push(paso);
-    await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes), ...(p.alm === 'campanas' ? { desde: p[re ? 'antes' : 'despues'] } : {}), ...(p.alm === 'acuerdos' ? { cliente: p.cliente } : {}) })));   // a campaign: only what the step changed (M3 of lot 4's review)
+    if (!(await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes), ...(p.alm === 'campanas' ? { desde: p[re ? 'antes' : 'despues'] } : {}), ...(p.alm === 'acuerdos' ? { cliente: p.cliente } : {}) }))))) { a.pop(); de.push(paso); paso.n = n0; paso.ut = ut0; return false; }   // a campaign: only what the step changed (M3 of lot 4's review); not written, the step stays where it was (D-681)
     pintar(); if (!sinCard) pintarCard(true);
     if (M.web && M.web.tocado) M.web.tocado();   // a session or a delivery back where it was: what its web shows is read again (D-373)
     return true;
@@ -1760,8 +1770,9 @@
   async function enmendar(id, f) {
     const u = H.u[H.u.length - 1], p = u && u.length === 1 && u[0].id === id ? u[0] : null, r = TK.get(id); if (!r) return false;
     if (!p) return cambiar(id, f);
-    const n = f(copia(r)); if (!n) return false; n.at = ahoraISO(); p.despues = copia(n); H.r = [];
-    await escribir([{ id, despues: n }]); return true;
+    const n = f(copia(r)); if (!n) return false; n.at = ahoraISO(); const d0 = p.despues, r0 = H.r; p.despues = copia(n); H.r = [];
+    if (!(await escribir([{ id, despues: n }]))) { p.despues = d0; H.r = r0; return false; }   // not written: its step as it was (D-681)
+    return true;
   }
 
   // ---------- the right-click menu of a task or a note (the mesa's menu, .cpmenu) ----------

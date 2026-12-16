@@ -44482,6 +44482,39 @@
       });
     } finally { W.localStorage.removeItem('mesa-movil-ops2'); await sinTareas(); }
   });
+  prueba('JJ5', 'Una tarea que no se guarda vuelve a como estaba, en la pantalla y en ⌘Z, y lo dice con qué hacer; deshacer que no se guarda deja su paso donde estaba; MESA.material.cargar y MESA.preguntas.cargar no dicen «ok» sin guardar (D-681, hallazgos 5.5 y 5.6)', async () => {
+    await sinTareas();
+    await hasta(() => M.personal && M.material && M.preguntas, 15000, 'personal.js y sesiones.js');
+    const t = await M.personal.tarea({ txt: 'Tarea JJ5', tipo: 'tarea' }); ok(t && t.id, 'sin tarea');
+    const z0 = M.personal._test.H(), p0 = W.IDBObjectStore.prototype.put, d0 = W.IDBObjectStore.prototype.delete;
+    const lleno = function (f) { return function (...a) { if (this.name === 'tareas') throw new W.DOMException('cupo lleno (simulado)', 'QuotaExceededError'); return f.apply(this, a); }; };
+    W.IDBObjectStore.prototype.put = lleno(p0); W.IDBObjectStore.prototype.delete = lleno(d0);
+    try {
+      ok(!(await M.personal.hecha(t.id, true)), '«Hecha» dijo que se guardó');
+      ok(!(await M.personal.valor(t.id)).hecha, 'la tarea sigue hecha en la pantalla');
+      igual(M.personal._test.H(), z0, 'quedó un paso de ⌘Z');
+      await hasta(() => /No se pudo guardar la tarea: el navegador no tiene espacio\. Quita fotos que ya no uses o termina y sube un mes\./.test(toasts()), 3000, 'el aviso con qué hacer');
+      ok(!(await M.personal.borrar(t.id)), '«Eliminar» dijo que se guardó');
+      ok(await M.personal.valor(t.id), 'la tarea se fue de la pantalla');
+      igual(M.personal._test.H(), z0, 'eliminar dejó un paso de ⌘Z');
+      const rm = await M.material.cargar([{ nombre: 'Cámara JJ5', familia: 'Foto', tipo: 'foto' }]);
+      ok(rm && !rm.ok && rm.error === 'no se pudo guardar', 'material: ' + json(rm));
+      const rp = await M.preguntas.cargar([{ grupo: 'Grupo JJ5', preguntas: ['¿Pregunta JJ5?'] }]);
+      ok(rp && !rp.ok && rp.error === 'no se pudo guardar', 'preguntas: ' + json(rp));
+      ok(!(await M.material.ver()).some(x => x.nombre === 'Cámara JJ5'), 'la lista de material cambió sin guardarse');
+    } finally { W.IDBObjectStore.prototype.put = p0; W.IDBObjectStore.prototype.delete = d0; }
+    // with room again: «Hecha» is saved and its ⌘Z, if it isn't written, stays where it was
+    ok(await M.personal.hecha(t.id, true), '«Hecha» con sitio no se guardó');
+    const z1 = M.personal._test.H(); igual(z1.u, z0.u + 1, 'sin su paso de ⌘Z');
+    W.IDBObjectStore.prototype.put = lleno(p0);
+    try {
+      ok(!(await M.personal.deshacer()), '⌘Z dijo que se guardó');
+      igual(M.personal._test.H(), z1, '⌘Z que no se guardó movió su paso');
+      ok((await M.personal.valor(t.id)).hecha, '⌘Z que no se guardó la cambió en la pantalla');
+    } finally { W.IDBObjectStore.prototype.put = p0; }
+    ok((await M.material.cargar([{ nombre: 'Cámara JJ5', familia: 'Foto', tipo: 'foto' }])).ok, 'material con sitio');
+    await sinTareas();
+  });
   // ---- /mesa-100 · lote 2 ----
 
 

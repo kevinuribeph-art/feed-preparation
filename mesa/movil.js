@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.40';   // 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.41';   // 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -1047,6 +1047,8 @@
   // ---------- el estado de la nube, siempre a la vista (D-255, D-268) ----------
   const ST = { fase: 'apagada', vistoA: null, sinSubir: 0, opsN: 0, red: navigator.onLine !== false };
   const sinRed = () => !ST.red || ST.fase === 'sin_conexion';
+  // what's off says why, as the chip (D-683): no network on the iPhone, or the server that doesn't answer
+  const noRed = () => X().caida('cambiar', '', ST.red), noCrear = () => X().caida('crear', '', ST.red);
   // lo que dice el aviso de la nube (su texto, su icono y su acción): el aviso de arriba y la fila «Sincronización» de «Ajustes» salen
   // de aquí (D-520); con todo bien, nada (D-271, punto 8): ni «Al día» ni «Guardado» (basta el aviso breve al guardar); lo que baja o
   // se guarda lo enseña el monograma (punto 10)
@@ -1055,7 +1057,7 @@
     const e = ST, q = sinSubirN();
     const d = (k, ico, t, a) => ({ k, ico, t, a: a || (q ? 'sinsubir' : 'nube'), cola: q, lbl: t + (q ? `, ${q} sin subir` : '') });
     switch (e.fase) {
-      case 'sin_conexion': return d('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // la hora, en la hoja «La nube»
+      case 'sin_conexion': return d('off', 'nubeoff', X().caida(q ? 'chipCola' : 'chip', '', e.red));   // la hora, en la hoja «La nube»; la red o el servidor, del núcleo (D-683)
       case 'sin_sesion': return d('off', 'nubeoff', 'Entra otra vez', 'entrar');
       case 'sin_codigo': return d('off', 'alerta', 'Falta el código', 'codigo');
       case 'otra_cuenta': return d('err', 'alerta', 'Otra cuenta', 'otracuenta');
@@ -1303,7 +1305,7 @@
   const lineasDe = (cli, enMarcha) => L.lin[cli + (enMarcha ? '|m' : '')] || [];
   // una sesión entera (D-275): la vista sale de sesiones.js. Su lectura, aparte: {v} (null si ya no está) o {error}; la usa también
   // su fila deslizada, que lee antes de abrir su hoja (D-501)
-  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_RED = 'Sin conexión: no se puede cambiar.', NO_MES = 'No se pudo abrir este mes.';
+  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_MES = 'No se pudo abrir este mes.';
   async function sesLee(id) {
     if (!(M.sesiones && M.sesiones.movil)) return { error: 'No se pudo leer la sesión: recarga la Mesa.' };
     try { return { v: (await M.sesiones.movil.vista(id)) || null }; } catch (e) { return { error: 'No se pudo leer la sesión.' }; }
@@ -1926,7 +1928,7 @@
       <button type="button" class="campo" data-a="estado"${offline || eop ? ' disabled' : ''}${eop ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${est(eVer)}</span>${eop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
       ${vdFila(v, p, !!offline)}
     </div>`;
-    if (offline) html += `<p class="solo-mac">${NO_RED} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
+    if (offline) html += `<p class="solo-mac">${noRed()} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
     const c = p.captions, cop = c && enCurso(v.key, p.id, 'capElegir'), kPick = cop ? cop.valor : c && c.pick, k0 = c && kPick != null ? c.opciones.find(o => o.k === kPick) : null, top0 = k0 && enCurso(v.key, p.id, 'capTexto', k0.k), k = top0 ? { ...k0, texto: top0.valor.texto, editada: true } : k0;
     html += `<div class="cap"><div class="cap-h"><h2>Caption${cop || top0 ? ' ' + GIRA : ''}</h2>${c ? `<button type="button" class="lnk" data-ir="cap/${esc(v.key)}/${esc(p.id)}">${c.opciones.length} opciones</button>` : ''}</div>`
       + (k ? `<div class="cap-b"><div class="cap-t">${esc(k.texto)}</div><span class="tono">Tono <b>${esc(k.tono)}</b>${k.editada ? ' · retocado' : ''}</span></div>`   // entero, sin plegar (D-271, punto 4)
@@ -2104,7 +2106,7 @@
     const cop = c && enCurso(v.key, p.id, 'capElegir'), pick = cop ? cop.valor : c && c.pick;
     if (c) html += c.opciones.map(o => { const on = o.k === pick; return `<div class="op${on ? ' on' : ''}"><div class="op-h"><b>${esc(o.tono)}</b>${on ? `<span class="elegido">${cop ? GIRA : ic('check', 2.25)}Elegido</span>` : ''}</div><p>${o.texto ? esc(o.texto) : '<span class="vacia">Vacío</span>'}</p>${o.editada ? '<p class="solo-mac" style="margin:8px 0 0">Retocado</p>' : ''}
       <div class="op-a">${on ? `<button type="button" class="btn sua" data-ir="ret/${esc(v.key)}/${esc(p.id)}/${o.k}"${off ? ' disabled' : ''}>Retocar</button>` : `<button type="button" class="btn sua" data-a="elegir" data-k="${o.k}"${off ? ' disabled' : ''}>Elegir esta</button>`}</div></div>`; }).join('');
-    if (off) html += `<p class="solo-mac">Sin conexión: no se puede cambiar.</p>`;
+    if (off) html += `<p class="solo-mac">${noRed()}</p>`;
     html += `<div class="llave" style="margin:16px var(--pad) 0">${ic('chispa')}<span>¿Otras? Pídeselas a Claude: «genera los captions de ${esc(nombreCli(v.client))}».</span></div>`;
     return html + '</main>';
   }
@@ -2208,8 +2210,8 @@
     // la del día, al final de su página: sus tipos, siempre a la vista encima del campo, y su campana, un botón en él: con el teclado abierto
     // (iOS deja a la vista el campo) o bajo las pestañas, nada suyo queda debajo del campo
     const phd = fijo && /^\d{4}-\d\d-\d\d$/.test(o.dia) ? NB_PHD[tipo] + ' ' + diaMin(o.dia) : NB_PH[tipo];
-    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : esc(phd)}" aria-label="${esc(phd)}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() && !M.avisos.paso(o.dia) ? nbCampana(st, true) : ''}</div></div>`;
-    let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
+    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? noCrear() : esc(phd)}" aria-label="${esc(phd)}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() && !M.avisos.paso(o.dia) ? nbCampana(st, true) : ''}</div></div>`;
+    let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? noCrear() : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
       + (tipo === 'nota' ? '' : ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha)) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente) + '</div>';
     h += seg(st.abierta || !nbVacia(st) ? '' : ' hidden');   // sus tipos salen al tocarla (data-nb-pl)
     const chips = [];
@@ -2478,6 +2480,7 @@
   // lo que no se ve se lee al volver
   async function releer() {
     const r = RUTA;
+    try { DIA_LEIDO = hoy(); } catch (e) { /* cualquier relectura lee el día: alDia no la repite (D-678) */ }
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, como bajaron (D-474)
     try {
       if (r.p === 'hoy') await leerHoy(); else if (r.p === 'clientes') await leerClientes();
@@ -2711,7 +2714,7 @@
         <span class="lbl mv-subh"><span>Subtareas</span>${vivas.length ? `<span class="num">${h}/${vivas.length}</span>` : ''}</span>${vivas.length ? `<div class="mv-barra" aria-hidden="true"><i style="width:${(h / vivas.length * 100).toFixed(1)}%"></i></div>` : ''}
         <div class="mv-subs">${vivas.map(y => `<div class="mv-sub${y.hecha ? ' hecha' : ''}"><button type="button" class="casilla" data-ed-ck="${esc(y.sid)}" role="checkbox" aria-checked="${y.hecha}" aria-label="${esc((y.hecha ? 'Hecha: ' : 'Marcar como hecha: ') + y.txt)}"${off ? ' disabled' : ''}>${ic('check', 2.5)}</button><textarea rows="1" data-ed-st="${esc(y.sid)}" aria-label="Subtarea" enterkeyhint="next"${off ? ' disabled' : ''}>${esc(y.txt)}</textarea><button type="button" class="ib mv-subx" data-ed-x="${esc(y.sid)}" aria-label="${esc('Quitar: ' + y.txt)}"${off ? ' disabled' : ''}>${ic('x')}</button></div>`).join('')}</div>
         <button type="button" class="lnk" data-ed-mas${off ? ' disabled' : ''}>${ic('mas')}Subtarea</button>`}
-        ${tira}${err ? `<p class="resp-err" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? '<p class="ex" style="margin-top:12px">Sin conexión: no se puede cambiar.</p>' : ''}
+        ${tira}${err ? `<p class="resp-err" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? `<p class="ex" style="margin-top:12px">${noRed()}</p>` : ''}
         <div class="pie"><div class="botones"><button type="button" class="btn sua" data-ed-a="cancelar">Cancelar</button><button type="button" class="btn pri" data-ed-a="guardar"${off ? ' disabled' : ''}>Guardar</button></div></div>`;
     };
     const firmaEd = e => JSON.stringify([e.txt.trim(), e.fecha, e.fin, e.cliente, e.detalles.trim(), e.subs.filter(y => !(y.nueva && !y.txt.trim())).map(y => [y.sid, y.txt.trim(), !!y.hecha, !!y.quitada])]), f1 = firmaEd(o1);
@@ -2875,7 +2878,7 @@
         <button type="button" class="campo" data-a="sesfecha"${dis || (iop ? ' disabled' : '')}${iop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num dos">${esc(cuando)}${fin}</span>${iop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
         ${filaAviso({ ref: 'tar|' + v.id, tipo: 'ses', como: v.clase === 'Reunión' ? 'Como las reuniones' : 'Como las sesiones', nombre, fecha: ini.fecha ? (ini.hora ? X().madridISO(ini.fecha, ini.hora) : ini.fecha) : '', fechaTxt: ini.fecha ? minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : '' })}
         <button type="button" class="campo" data-a="sesclis"${dis || (cop ? ' disabled' : '')}${cop ? ' aria-busy="true"' : ''}><span class="k">${clis.filter(conocido).length > 1 ? 'Clientes' : 'Cliente'}</span><span class="v mv-scl">${clis.filter(conocido).length ? `<span class="mv-avs">${clis.filter(conocido).slice(0, 3).map(c => av(c)).join('')}</span><span class="nm">${clis.filter(conocido).map(c => esc(nombreCli(c))).join('\u00a0· ')}</span>` : 'Sin cliente'}</span>${cop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
-      </div>${off ? `<p class="solo-mac">${NO_RED}</p>` : ''}
+      </div>${off ? `<p class="solo-mac">${noRed()}</p>` : ''}
       ${v.apartados.map(apHTML).join('')}
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}
       <div class="grupo mv-selim-g"><button type="button" class="campo mv-selim" data-a="seselim"${dis}>${v.clase === 'Reunión' ? 'Eliminar reunión' : 'Eliminar sesión'}</button></div>
@@ -2984,7 +2987,7 @@
       : k === 'acc' ? `${area('txt', 'Ej.: Bono de 10 por 8', '', 200)}<span class="lbl">Estado</span>${chips('estado', est())}${inp('cuando', 'Ej.: en la preventa', 'Cuándo', { max: 40 })}`
       : k === 'cre' ? `${inp('quien', '@ o nombre público', '', { max: 60 })}<p class="ex" style="margin:6px 0 0">Solo su @ o su nombre público: ni correo ni teléfono.</p>${inp('entrega', 'Ej.: 6 historias', 'Entrega', { max: 120 })}${inp('recibe', 'Ej.: un mes gratis', 'Recibe', { max: 120 })}<div class="grupo mv-cxg"><button type="button" class="campo" data-cx-sw role="switch" aria-checked="${!!ed.derechos}"${dis}><span class="k mv-cxk">Firmó los derechos de uso</span><span class="mv-sw" aria-hidden="true" aria-checked="${!!ed.derechos}"><i></i></span></button></div><span class="lbl">Estado</span>${chips('estado', est())}`
       : `${inp('nombre', 'Nombre · ej.: Torneo', '', { max: 60 })}${fecha()}`;
-    const pinta = () => `<h2>${esc(T)}</h2><p class="ex">${esc(v.nombre)}</p>${cuerpo()}${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? '<p class="ex" style="margin-top:12px">Sin conexión: no se puede cambiar.</p>' : ''}${it && !ancla ? `<button type="button" class="lnk mv-cxdel" data-cx-a="del"${dis}>Eliminar</button>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-cx-a="no">Cancelar</button><button type="button" class="btn pri" data-cx-a="si"${dis}>${it ? 'Guardar' : 'Añadir'}</button></div></div>`;   // «Eliminar» by a button too: for what doesn't slide (D-423, revisión en frío)
+    const pinta = () => `<h2>${esc(T)}</h2><p class="ex">${esc(v.nombre)}</p>${cuerpo()}${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? `<p class="ex" style="margin-top:12px">${noRed()}</p>` : ''}${it && !ancla ? `<button type="button" class="lnk mv-cxdel" data-cx-a="del"${dis}>Eliminar</button>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-cx-a="no">Cancelar</button><button type="button" class="btn pri" data-cx-a="si"${dis}>${it ? 'Guardar' : 'Añadir'}</button></div></div>`;   // «Eliminar» by a button too: for what doesn't slide (D-423, revisión en frío)
     const h = hoja(pinta(), { etiqueta: T, grande: k === 'ent' || k === 'cre', cambios: () => JSON.stringify(ed) !== JSON.stringify(o1) || !!(avC && avC.cambia()) });
     const repinta = foco => { const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); if (avC) avEdArmar(avC.st, h); h.scrollTop = y; const f = foco && h.querySelector(foco); if (f) f.focus({ preventScroll: true }); };
     h.addEventListener('input', e => { const t = e.target; if (avC) avEdInput(e, avC.st, h, avFecha()); if (t.dataset && t.dataset.cx) ed[t.dataset.cx] = t.value; });
@@ -3196,7 +3199,7 @@
       if (b.dataset.a2 === 'guardar' && !v) return cerrarHojas();   // nothing chosen (it had no date): nothing to save
       if (v === (o.dia || '')) return cerrarHojas();
       const mal = o.mal ? o.mal(v) : ''; if (mal) return aviso(errorTexto(mal), { error: true });
-      cerrarHojas(true); if (sinRed()) return aviso(NO_RED, { error: true });
+      cerrarHojas(true); if (sinRed()) return aviso(noRed(), { error: true });
       o.alGuardar(v);
     });
     return h;
@@ -3208,7 +3211,7 @@
     const r = await MV().valor({ slot, campo }).catch(() => ({ error: 'no se pudo leer' }));
     if (sigue && !sigue()) return null;
     if (!r || r.error) { aviso(errorTexto(r && r.error), { error: true }); if (r && r.error === 'no existe') releer(); return null; }
-    if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+    if (sinRed()) { aviso(noRed(), { error: true }); return null; }
     return r.v;
   }
   // a delivery: «Fecha» (its deadline, «Fecha límite» on the Mac) and «Eliminar» (its tombstone, as «Borrar entrega»), with «Deshacer»
@@ -3232,7 +3235,7 @@
       aviso('Eliminada · ' + que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false }, nombre, etq: que }) });
   }
   C.dzentfecha = b => dzAbre(b, async sigue => { const r = entDe(b.dataset.id); if (!r) { if (sigue()) aviso(ERR['no existe']); return releer(); } return entFechaHoja(r, sigue); });
-  C.dzentelim = b => { const r = entDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); } return entEliminar(r, w); };
+  C.dzentelim = b => { const r = entDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(noRed(), { error: true }); } return entEliminar(r, w); };
   // tapped without sliding, on its client's page: its sheet with the same buttons (D-509); the rest of it, on the desktop
   C.enthoja = b => {
     const r = entDe(b.dataset.id); if (!r) return;
@@ -3284,7 +3287,7 @@
   C.dzcenthecho = async b => {
     const w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return;
     const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === 'centrega' && y.c.id === b.dataset.c && y.e.id === b.dataset.id); if (!x) { dzCerrar(true); return; }
-    if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    if (sinRed()) { dzCerrar(true); return aviso(noRed(), { error: true }); }
     await dzSalir(w);
     const nombre = x.c.nombre || 'Campaña', etq = x.e.nombre || 'Entregable', op = v => ({ slot: x.c.id, campo: 'campEnt', valor: { ent: x.e.id, hecho: v }, visto: { hecho: !v }, nombre, etq });
     if (await guardar(op(true), { estricto: true })) aviso('Hecho · ' + etq, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(op(false)) });
@@ -3370,7 +3373,7 @@
   function hojaNube() {
     const e = ST, t = e.vistoA ? horaDe(e.vistoA) : '';
     const quien = e.tiene && e.tiene.dispositivo && M.nube.nombreDe ? M.nube.nombreDe(e.tiene.dispositivo) : '';
-    const txt = e.fase === 'sin_conexion' ? `Sin conexión. Lo que ves es de las ${t}: al volver la red, baja lo nuevo.` : `Lo que ves está al día a las ${t}.${quien ? ` La Mesa está abierta en ${quien}; mirar no la coge.` : ' Mirar no coge la Mesa.'}`;
+    const txt = e.fase === 'sin_conexion' ? X().caida('hoja', t, e.red) : `Lo que ves está al día a las ${t}.${quien ? ` La Mesa está abierta en ${quien}; mirar no la coge.` : ' Mirar no coge la Mesa.'}`;
     hoja(`<h2>La nube</h2><p class="ex">${esc(txt)}</p><div class="botones"><button type="button" class="btn sua ancho" data-a="cerrarhoja">Cerrar</button></div>`, { etiqueta: 'La nube' });   // sin «Bajar ahora»: mira cada 10 s (D-271, punto 8)
   }
 
@@ -3449,6 +3452,16 @@
   }
   const red = v => { ST.red = v; pintarChip(); pintarSiQuieto(); };
   W.addEventListener('online', () => red(true)); W.addEventListener('offline', () => red(false));
+  // el día de Madrid (hoy(), del núcleo) con que se leyó la pantalla: al volver a la app y cada minuto, si cambió, se lee y se pinta
+  // otra vez (releer: mirar no escribe y lo que está en uso espera), como la página personal del Mac al volver y cada minuto (D-678)
+  let DIA_LEIDO = '';
+  function alDia() {
+    if (raiz.hidden || D.visibilityState === 'hidden' || ST.guardando) return false;   // un cambio a medias: al tic siguiente
+    let d = ''; try { d = hoy(); } catch (e) { return false; }
+    if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return false; }
+    DIA_LEIDO = d; releer(); return true;
+  }
+  W.setInterval(alDia, 60000); D.addEventListener('visibilitychange', alDia); W.addEventListener('pageshow', alDia);
 
   // ---------- arrancar: la entrada (contraseña, código), la Mesa (mirando) y Hoy ----------
   async function arrancar() {
@@ -3468,9 +3481,10 @@
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, antes de pintar (D-474)
     leerTareas().then(() => { if (RUTA.p !== 'tareas') raiz.querySelectorAll('.tabs').forEach(n => { n.outerHTML = tabs(RUTA.p === 'mes' || RUTA.p === 'cli' ? 'clientes' : RUTA.p); }); });
     await pintar();
+    try { DIA_LEIDO = hoy(); } catch (e) { /* el día de lo pintado (D-678) */ }
     (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'ok';
   }
-  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz) } };
+  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz), alDia } };
 
   // ===== lote 4: cambiar (D-267, D-268, D-270) =====
   // Cada cambio es una operación {key, slot, campo, valor, visto}: se apunta (localStorage, sobrevive a que iOS cierre la app), se
@@ -3509,12 +3523,19 @@
   const K_OPS11 = 'mesa-movil-ops11', NUEVOS11 = /^avAjuste$/;
   const leerK = k => { try { const l = JSON.parse(lsG(k) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const opsLeer = () => [...leerK(K_OPS), ...leerK(K_OPS2), ...leerK(K_OPS3), ...leerK(K_OPS4), ...leerK(K_OPS5), ...leerK(K_OPS6), ...leerK(K_OPS7), ...leerK(K_OPS8), ...leerK(K_OPS9), ...leerK(K_OPS10), ...leerK(K_OPS11)].sort((a, b) => (a.at || 0) - (b.at || 0));
-  const opsGuardar = todas => { const a11 = todas.filter(x => NUEVOS11.test(x.campo)), l000000 = todas.filter(x => !NUEVOS11.test(x.campo)); lsS(K_OPS11, a11.length ? JSON.stringify(a11) : null); const a10 = l000000.filter(x => NUEVOS10.test(x.campo)), l00000 = l000000.filter(x => !NUEVOS10.test(x.campo)); lsS(K_OPS10, a10.length ? JSON.stringify(a10) : null); const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = todas.filter(x => x.estado !== 'nueva' && !opHijo(x, todas)).length; pintarChip(); };
+  const opsGuardar = todas => { const a11 = todas.filter(x => NUEVOS11.test(x.campo)), l000000 = todas.filter(x => !NUEVOS11.test(x.campo)); lsS(K_OPS11, a11.length ? JSON.stringify(a11) : null); const a10 = l000000.filter(x => NUEVOS10.test(x.campo)), l00000 = l000000.filter(x => !NUEVOS10.test(x.campo)); lsS(K_OPS10, a10.length ? JSON.stringify(a10) : null); const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = todas.filter(x => x.estado !== 'nueva' && !opHijo(x, todas)).length; try { for (const k of [...VIVOS.keys()]) if (!todas.some(x => x.id === k)) VIVOS.delete(k); } catch (e) { /* before VIVOS exists */ } pintarChip(); };   // what left the queue (also «Descartar») lets its bytes go (functional review 6)
   // una operación atada a otra (tras: el aviso de una tarea o una sesión nueva, D-581) va con ella: se aplica detrás, cuenta y se enseña
   // como una en «sin subir», sube y se descarta con ella; si la suya no entra, ella tampoco
+  // lo que lleva bytes (la tarea con sus fotos de un «Deshacer», D-682): la cola es JSON y un Blob se vuelve {}; su valor entero se
+  // queda en la memoria de esta página mientras la operación está en la cola, y es el que se aplica. Tras cerrar la app, el núcleo la
+  // devuelve sin lo que perdió sus bytes y lo dice
+  const VIVOS = new Map(), conBytes = v => v instanceof Blob || (!!v && typeof v === 'object' && Object.values(v).some(conBytes));
+  // its bytes copied to memory: WebKit drops from disk a record's Blobs when the record is deleted (functional review 8, lesson 35)
+  const enMemoria = async v => v instanceof Blob ? new Blob([await v.arrayBuffer()], { type: v.type }) : Array.isArray(v) ? Promise.all(v.map(enMemoria))
+    : v && typeof v === 'object' && conBytes(v) ? Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await enMemoria(x)]))) : v;
   const opHijo = (x, l) => !!x.tras && l.some(y => y.id === x.tras && y.estado !== 'nueva');
   const opsHijos = id => opsLeer().filter(x => x.tras === id).map(x => x.id);
-  const opsQuitar = id => opsGuardar(opsLeer().filter(o => o.id !== id));
+  const opsQuitar = id => { VIVOS.delete(id); opsGuardar(opsLeer().filter(o => o.id !== id)); };
   const opsMarcar = (ids, estado) => opsGuardar(opsLeer().map(x => (ids.includes(x.id) ? { ...x, estado } : x)));
   opsGuardar(opsLeer().map(x => ({ ...x, estado: 'quedo' })));
   const nuevoOp = () => 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -3627,7 +3648,7 @@
       }
       if (t && /^(parada|dormida)$/.test(t.error)) throw new Error('La Mesa sigue en otra pestaña de este iPhone: tu cambio espera en «sin subir».');
       if (t && t.error === 'apagada') throw new Error('Sin nube en este iPhone: tu cambio espera en «sin subir».');
-      throw new Error(t && t.error === 'sin_conexion' ? 'Sin conexión: tu cambio espera en «sin subir».' : t && t.error === 'sin_sesion' ? 'Tu sesión se cerró: entra otra vez.' : t && t.error === 'verificacion' ? 'Falta el código de tu app.' : 'No se pudo coger la Mesa' + (t && t.error ? ` (${t.error})` : '') + '.');
+      throw new Error(t && t.error === 'sin_conexion' ? X().caida('espera', '', ST.red) : t && t.error === 'sin_sesion' ? 'Tu sesión se cerró: entra otra vez.' : t && t.error === 'verificacion' ? 'Falta el código de tu app.' : 'No se pudo coger la Mesa' + (t && t.error ? ` (${t.error})` : '') + '.');
     }
   }
   // apuntar: la operación entra en la cola (un doble toque, una vez; otra del mismo campo que aún no se aplicó, sustituida)
@@ -3637,10 +3658,11 @@
       const f = firma(op0);
       if (l.some(x => x.estado === 'nueva' && firma(x) === f) || nuevas.some(x => firma(x) === f)) continue;
       const op = { ...op0, id: op0.id || nuevoOp(), at: Date.now(), estado };
+      if (conBytes(op0.valor)) VIVOS.set(op.id, op0.valor);   // D-682
       // la sustituida se va con lo atado a ella (tras): un fin atado a una fecha que ya no va, no entra suelto (D-592)
       const fuera = new Set(l.filter(x => x.id !== ENVUELO && mismoCampo(x, op)).map(x => x.id));
       for (const x of l) if (x.tras && fuera.has(x.tras) && x.id !== ENVUELO) fuera.add(x.id);
-      for (let i = l.length - 1; i >= 0; i--) if (fuera.has(l[i].id)) l.splice(i, 1);
+      for (let i = l.length - 1; i >= 0; i--) if (fuera.has(l[i].id)) { VIVOS.delete(l[i].id); l.splice(i, 1); }
       nuevas.push(op);
     }
     // una atada (tras) cuya operación no quedó apuntada (era repetida de otra que se guarda) no entra sola: sería el aviso de algo que no existe
@@ -3655,7 +3677,7 @@
     const red = !sinRed(), nube = nubeLista();
     const ids = apuntar(ops, red && nube ? 'nueva' : 'quedo');
     pintarSiQuieto();   // lo que se ve al tocar sale en el acto: el valor nuevo con su aro (D-271, punto 9)
-    if (!red) { aviso('Sin conexión: tu cambio espera en «sin subir».', { error: true, ms: 7000 }); return false; }
+    if (!red) { aviso(X().caida('espera', '', ST.red), { error: true, ms: 7000 }); return false; }   // sin red, o el servidor que no contesta (D-683)
     if (!nube) { aviso('Sin nube en este iPhone: tu cambio espera en «sin subir».', { error: true, ms: 7000 }); return false; }
     for (let i = 0; RUN && !RUN.g && i < 50; i++) { const r0 = RUN; await r0.catch(() => null); if (RUN === r0) break; }   // «Subir encima» o «Descartar» de la nube en marcha: primero acaba (nunca en bucle)
     if (!RUN) {
@@ -3685,7 +3707,8 @@
       vuelta: for (;;) {
         const lista = opsLeer().filter(x => toca(x) && !hechos.has(x.id));
         if (!lista.length) break;
-        for (const op of lista) {
+        for (const op0 of lista) {
+          const op = VIVOS.has(op0.id) ? { ...op0, valor: VIVOS.get(op0.id) } : op0;   // with its bytes, if this page has them (D-682)
           hechos.add(op.id);
           if (!opsLeer().some(x => x.id === op.id)) continue;   // sustituida por otra del mismo campo mientras tanto
           if (op.tras && caido.has(op.tras)) { const m = caido.get(op.tras); if (m === 'fuera') opsQuitar(op.id); else opsMarcar([op.id], 'quedo'); caido.set(op.id, m); continue; }   // atada a una que no entró: va con ella, sin contarse aparte (D-581)
@@ -3702,7 +3725,7 @@
             r = a === 'mio' ? await MV().aplicar({ ...op, forzar: true }) : a === 'mesa' ? { ok: true, dejado: true } : { error: 'sin decidir' };
           }
           ENVUELO = null;
-          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) { res.dejados++; caido.set(op.id, 'fuera'); } else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
+          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) { res.dejados++; caido.set(op.id, 'fuera'); } else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (r.avisoMal && !res.avisoMal) res.avisoMal = r.avisoMal; if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
           else if (r && pasajero(r.error)) {
             queda([op.id], motivoDe(r.error)); caido.set(op.id, motivoDe(r.error));
             if (r.error === 'sin turno') { queda(opsLeer().filter(x => toca(x) && x.estado === 'nueva' && !hechos.has(x.id)).map(x => x.id), 'turno'); break vuelta; }
@@ -3728,9 +3751,9 @@
     if (res.fallos.length) aviso(res.fallos[0] + mas(res.fallos.length), { error: true, ms: 8000 });
     else if (s && s.error === 'perdida') aviso('La Mesa pasó a otro aparato antes de subir: tu cambio está en «sin subir».', { error: true, ms: 8000 });
     else if (res.quedan) { const n = plural(res.quedan, 'cambio espera', 'cambios esperan'); aviso(res.por.turno ? `La Mesa se soltó a mitad: ${n} en «sin subir».` : res.por.fallo ? `No se pudo guardar en este iPhone: ${n} en «sin subir».` : `Sin decidir: ${n} en «sin subir».`, { error: true, ms: 8000 }); }
-    else if (s && s.error === 'sin_conexion') aviso('Guardado en este iPhone; sube en cuanto vuelva la red.', { ms: 8000 });
+    else if (s && s.error === 'sin_conexion') aviso(X().caida('guardado', '', ST.red), { ms: 8000 });   // the network or the server (D-683)
     else if (s && s.error) aviso('Guardado en este iPhone; aún no ha subido: lo intenta otra vez solo.', { ms: 8000 });
-    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisos.length ? res.avisos[0] : donde, { ok: true, ms: res.avisos.length ? 8000 : donde.length > 50 ? 6000 : 4200 }); }   // a long «where» stays longer   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
+    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisoMal || (res.avisos.length ? res.avisos[0] : donde), { ok: !res.avisoMal, error: !!res.avisoMal, ms: res.avisos.length ? 8000 : donde.length > 50 ? 6000 : 4200 }); }   // a long «where» stays longer   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
     else if (res.dejados) aviso('Se queda lo de la Mesa.', { ms: 4200 });
     await releerTodo();
   }
@@ -3767,7 +3790,7 @@
     return r;
   }
   const ERR = { publicada: 'Ya está publicada: no se mueve.', 'fuera de la mesa': 'Esa fecha cae fuera de este mes.', 'no existe': 'Ya no está: se quitó en otro aparato.', 'fecha no válida': 'Esa fecha no vale.', 'sin captions': 'Sin captions todavía.', 'una tarea necesita un texto': 'Una tarea necesita un texto.', 'una nota necesita un texto': 'Una nota necesita un texto.', 'una subtarea necesita un texto': 'Una subtarea necesita un texto.', 'cliente no válido': 'Ese cliente ya no está.', 'una sesión necesita un nombre': 'Una sesión necesita un nombre.', perdida: 'La Mesa se soltó antes de subir: sigue en «sin subir».', sin_conexion: 'Sin conexión: sube en cuanto vuelva la red.', no_subio: 'Aún no ha subido: lo intenta otra vez solo.' };
-  const errorTexto = e => (e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
+  const errorTexto = e => (e === 'sin_conexion' ? X().caida('sube', '', ST.red) : e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
   async function releerTodo() {
     // in Hoy, what is seen stays until it is read again, as releer() does (D-506): emptied, Hoy drew «Leyendo…» and went to the top
     const enHoy = RUTA.p === 'hoy';
@@ -3898,7 +3921,7 @@
     const cambio = b && b.base && (b.base.at !== p.captions.at || b.base.texto !== o.texto);   // cambió en la Mesa desde que empezaste
     return top({ atras: 'Captions', destino: `cap/${v.key}/${p.id}`, t: 'Retocar', r: `<button type="button" class="back" style="padding:0 12px;font-weight:600" data-a="listo"${sinRed() ? ' disabled' : ''}>Listo</button>` }) + `<main class="main sin-tabs" id="contenido">
       <div class="editor"><textarea data-ret aria-label="Caption ${k + 1}, tono ${esc(o.tono)}" maxlength="2200">${esc(txt)}</textarea>
-      <div class="cuenta"><span>Tono ${esc(o.tono)}${o.editada || txt !== o.original ? ' · retocado' : ''}${borr != null && borr !== o.texto ? ' · borrador sin guardar' : ''}</span><span class="num${txt.length > 2200 ? ' sobra' : ''}" data-cuenta>${miles(txt.length)} / 2.200</span></div></div>${cambio ? '<p class="solo-mac">Este caption cambió en la Mesa desde que empezaste a retocarlo: si guardas tu retoque, verás los dos.</p>' : ''}${sinRed() ? '<p class="solo-mac">Sin conexión: no se puede guardar ahora (el borrador se queda).</p>' : ''}</main>`;
+      <div class="cuenta"><span>Tono ${esc(o.tono)}${o.editada || txt !== o.original ? ' · retocado' : ''}${borr != null && borr !== o.texto ? ' · borrador sin guardar' : ''}</span><span class="num${txt.length > 2200 ? ' sobra' : ''}" data-cuenta>${miles(txt.length)} / 2.200</span></div></div>${cambio ? '<p class="solo-mac">Este caption cambió en la Mesa desde que empezaste a retocarlo: si guardas tu retoque, verás los dos.</p>' : ''}${sinRed() ? `<p class="solo-mac">${X().caida('cola', '', ST.red)}: no se puede guardar ahora (el borrador se queda).</p>` : ''}</main>`;
   };
   C.alEscribir = e => {
     const t = e.target;
@@ -3946,7 +3969,7 @@
   C.dzelim = async b => {
     const x = itemDe(b.dataset.id) || hoyK(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || !/^(tarea|nota)$/.test(x.tipo)) { dzCerrar(true); return; }   // from Tareas, or from Hoy (D-504)
     if (w) w.classList.add('dz-sale');   // already leaving: a second tap does nothing (second review)
-    const rec = await M.personal.valor(x.id).catch(() => null); if (!rec) { if (w) w.classList.remove('dz-sale'); dzCerrar(true); aviso(ERR['no existe']); return releer(); }   // ya no estaba: dicho, y su lista se relee (D-504; antes volvía igual)
+    const rec0 = await M.personal.valor(x.id).catch(() => null), rec = rec0 && await enMemoria(rec0).catch(() => rec0); if (!rec) { if (w) w.classList.remove('dz-sale'); dzCerrar(true); aviso(ERR['no existe']); return releer(); }   // ya no estaba: dicho, y su lista se relee (D-504; antes volvía igual)
     await dzSalir(w);
     const nombre = String(x.txt).split('\n')[0], que = x.tipo === 'nota' ? 'Nota eliminada.' : 'Tarea eliminada.';
     if (await guardar({ slot: x.id, campo: 'tareaEliminar', valor: {}, visto: { existe: true }, nombre })) aviso(que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: x.id, campo: 'tareaDevolver', valor: { rec }, visto: { existe: false }, nombre }) });
@@ -3959,7 +3982,7 @@
   // como en su página
   async function dzAbre(b, fn) {
     if (DZ.lee && performance.now() - DZ.lee < 5000) return;
-    if (sinRed()) { DZ.tragar = performance.now(); dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    if (sinRed()) { DZ.tragar = performance.now(); dzCerrar(true); return aviso(noRed(), { error: true }); }
     const w = b.closest('.mv-dzw'), clave = w.dataset.dz, h0 = location.hash, t0 = DZ.lee = performance.now(), n0 = DZ.cierres;
     // su fila, por su clave (un repintado entretanto dibuja otro nodo para la misma fila) y sin haberse cerrado desde entonces
     const hay = () => !!capas.querySelector('.hoja'), suya = () => !!DZ.abierta && DZ.abierta.dataset.dz === clave && DZ.cierres === n0;
@@ -3980,14 +4003,14 @@
   }
   const dzDe = clave => raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(clave)}"]`);
   C.dzcliest = b => dzAbre(b, sigue => C.cliest(b, sigue));   // a client's card slid in «Clientes» (D-643)
-  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id, sigue); if (!v) return; if (sinRed()) return aviso(NO_RED, { error: true }); hojaSesFecha(v); });
+  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id, sigue); if (!v) return; if (sinRed()) return aviso(noRed(), { error: true }); hojaSesFecha(v); });
   C.dzseselim = b => dzAbre(b, async sigue => {
     const id = b.dataset.id;
     // what its web has, read again as when its page opens (D-460), waiting for it a moment at most: late, the question fills it in
     const web = M.web && M.web.enSuWeb ? Promise.race([M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null), new Promise(r => setTimeout(r, 1500))]) : null;
     const v = await sesLeida(id, sigue); if (!v) return;
     await web; if (!sigue()) return;
-    if (sinRed()) return aviso(NO_RED, { error: true });   // the connection went while reading: said, as its page (its button is off there)
+    if (sinRed()) return aviso(noRed(), { error: true });   // the connection went while reading: said, as its page (its button is off there)
     hojaSesElim(v, async op => { await dzSalir(dzDe(id)); guardar(op); });   // the row goes and folds, as a task's (D-388); the list stays
   });
   // ---------- una publicación deslizada (D-502): «Fecha» abre la hoja de su página y «Cancelar», directa, su pregunta (D-461) ----------
@@ -3998,7 +4021,7 @@
     if (RUTA.p === 'hoy') {
       const v = await MV().mirar(b.dataset.k).catch(() => null);
       if (!sigue()) return null;
-      if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+      if (sinRed()) { aviso(noRed(), { error: true }); return null; }
       if (!v || v.error) { aviso(NO_MES, { error: true }); return null; }   // its board could not be read: said, and nothing opens
       const p = v.posts.find(y => y.id === b.dataset.id);
       if (!p) { aviso(ERR['no existe']); releer(); return null; }   // taken out on another device: said, and Hoy read again
@@ -4007,7 +4030,7 @@
     }
     const x = pubDe(b), B = x ? await aqui().catch(() => null) : null;
     if (!sigue()) return null;
-    if (sinRed()) { aviso(NO_RED, { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
+    if (sinRed()) { aviso(noRed(), { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
     if (x && (!B || B.key !== x.v.key)) { aviso(NO_MES, { error: true }); return null; }
     if (!x || !B.slots.some(s => s.id === x.p.id)) { aviso(ERR['no existe']); releer(); return null; }   // it was taken out on another device and this list had not been read again
     return x;
@@ -4257,7 +4280,7 @@
     const el = o.elegir, guardado = el ? null : M.avisos.propio(c.ref), p0 = el ? (Array.isArray(el.valor) ? el.valor : null) : avPropioVer(c.ref).v, off = sinRed();
     let modo = p0 == null ? 'tipo' : 'propio';
     const st = avEd(p0 == null ? (AV_PH[c.tipo] ? [] : avTipoVer(c.tipo).cuando) : p0), firma = () => JSON.stringify([modo, modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
-    const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off, c.ref)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off, c.ref)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Aviso', cambios: () => firma() !== f0, alCerrar: o.alCerrar });
     if (o.sobre && h._velo) { h.classList.add('mv-av-sobre'); h._velo.classList.add('mv-av-sobre'); }   // sobre las historias a pantalla completa
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
@@ -4344,7 +4367,7 @@
     if (!L.av) return html + (L.error.av ? mal(L.error.av) : '<div class="lugar">Leyendo…</div>') + '</main>';
     const off = sinRed(), dis = off ? ' disabled' : '', e = AP.estado;
     const sec = (t, cuerpo) => `<section class="sec mv-av-s">${t ? `<div class="sec-h"><h2>${esc(t)}</h2></div>` : ''}<div class="lista">${cuerpo}</div></section>`;
-    const pieOff = off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : '';
+    const pieOff = off ? `<p class="solo-mac">${noRed()}</p>` : '';
     if (G) {
       for (const [t, l] of G.s) html += sec(t, l.map(([k, n, sub]) => avCasilla(k, n, sub, dis)).join(''));
       return html + (G.pie ? `<p class="solo-mac">${esc(G.pie)}</p>` : '') + pieOff + '</main>';
@@ -4490,7 +4513,7 @@
   C.avcuando = b => {
     const k = b.dataset.k; if (!AV_TIPO[k]) return;
     const guardado = M.avisos.ajustes().tipos[k], l0 = avTipoVer(k).cuando, off = sinRed(), st = avEd(l0), f0 = JSON.stringify(avEdLista(st));
-    const pinta = () => `<h2>${esc(AV_TIPO[k])}</h2><p class="ex">${esc(AV_EX[k])}</p>${avEdHTML(st, '', off)}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const pinta = () => `<h2>${esc(AV_TIPO[k])}</h2><p class="ex">${esc(AV_EX[k])}</p>${avEdHTML(st, '', off)}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Cuándo avisa: ' + AV_TIPO[k], cambios: () => JSON.stringify(avEdLista(st)) !== f0 });
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
     h.addEventListener('input', e => avEdInput(e, st, h, ''));

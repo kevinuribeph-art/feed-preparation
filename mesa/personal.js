@@ -1031,7 +1031,8 @@
       bien = false;
       for (const c of cambios) { const a = antes.get(c.id); if (a) TK.set(c.id, a); else TK.delete(c.id); }   // nothing was written: the screen goes back (D-681)
       const cupo = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
-      X.toast(cupo ? 'No se pudo guardar la tarea: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar la tarea: ' + ((e && e.message) || e));
+      if (!cupo) console.warn('[tareas] no se pudo guardar', e);
+      X.toast(cupo ? 'No se pudo guardar el cambio: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar el cambio: vuelve a como estaba.');
     }
     finally { for (const c of cambios) if (PEND.get(c.id) === (c.despues || null)) PEND.delete(c.id); }
     if (bien) for (const c of cambios) if (!c.despues) soltarFotos(antes.get(c.id));   // its photos' minis go once it is gone

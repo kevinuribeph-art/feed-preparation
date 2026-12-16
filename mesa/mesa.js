@@ -1943,8 +1943,8 @@
   // what a failure to reach the server is (D-683): the network, if the device says it is offline; if not, the server, which doesn't
   // answer (with the wifi fine, «Sin conexión» sent Kevin to look at his wifi). Its words, for the iPhone (movil.js) and the Mac (nube.js)
   const CAIDA = {
-    red: { espera: 'Sin conexión: tu cambio espera en «sin subir».', chip: 'Sin conexión', chipCola: 'Sin red', cola: 'Sin conexión', hoja: 'Sin conexión. Lo que ves es de las {t}: al volver la red, baja lo nuevo.', pedir: 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.', cambiar: 'Sin conexión: no se puede cambiar.', crear: 'Sin conexión: no se puede crear', sube: 'Sin conexión: sube en cuanto vuelva la red.' },
-    servidor: { espera: 'El servidor no contesta: tu cambio espera en «sin subir».', chip: 'Sin servidor', chipCola: 'Sin servidor', cola: 'El servidor no contesta', hoja: 'El servidor no contesta. Lo que ves es de las {t}: en cuanto conteste, baja lo nuevo.', pedir: 'El servidor no contesta: no se ha podido pedir la Mesa. Vuelve a intentarlo.', cambiar: 'El servidor no contesta: no se puede cambiar.', crear: 'Sin servidor: no se puede crear', sube: 'El servidor no contesta: sube en cuanto conteste.' }
+    red: { espera: 'Sin conexión: tu cambio espera en «sin subir».', chip: 'Sin conexión', chipCola: 'Sin red', cola: 'Sin conexión', hoja: 'Sin conexión. Lo que ves es de las {t}: al volver la red, baja lo nuevo.', pedir: 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.', cambiar: 'Sin conexión: no se puede cambiar.', crear: 'Ahora no se puede crear', sube: 'Sin conexión: sube en cuanto vuelva la red.', guardado: 'Guardado en este iPhone; sube en cuanto vuelva la red.' },
+    servidor: { espera: 'El servidor no contesta: tu cambio espera en «sin subir».', chip: 'Sin servidor', chipCola: 'Sin servidor', cola: 'El servidor no contesta', hoja: 'El servidor no contesta. Lo que ves es de las {t}: en cuanto conteste, baja lo nuevo.', pedir: 'El servidor no contesta: no se ha podido pedir la Mesa. Vuelve a intentarlo.', cambiar: 'El servidor no contesta: no se puede cambiar.', crear: 'Ahora no se puede crear', sube: 'El servidor no contesta: sube en cuanto conteste.', guardado: 'Guardado en este iPhone; el servidor no contesta: sube en cuanto conteste.' }
   };
   // enLinea: what the face knows of its network (the iPhone's, from its online and offline events); false, the network
   const caida = (k, t = '', enLinea) => CAIDA[enLinea === false || navigator.onLine === false ? 'red' : 'servidor'][k].replace('{t}', t);
@@ -1954,8 +1954,8 @@
     if (MOVIL || (e && e.name === 'MesaMira')) return;   // the iPhone's operation says its own failure (D-270)
     const m = SAVE_MAL && SAVE_MAL.B === B ? SAVE_MAL : (SAVE_MAL = { B, n: 0, t: 0 });
     clearTimeout(m.t);
-    if (!m.n) toast(esCupo(e) ? 'No se pudo guardar: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes. No cierres esta pestaña: la Mesa lo vuelve a intentar sola.'
-      : 'No se pudo guardar tu último cambio. No cierres esta pestaña: la Mesa lo vuelve a intentar sola.', { fija: true, key: 'save-mal' });
+    if (!m.n) toast(esCupo(e) ? 'No se pudo guardar: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes. Deja esta pestaña abierta: la Mesa lo vuelve a intentar sola.'
+      : 'No se pudo guardar tu último cambio. Deja esta pestaña abierta: la Mesa lo vuelve a intentar sola.', { fija: true, key: 'save-mal' });
     m.t = setTimeout(reintentarSave, Math.min(60000, 5000 * 2 ** m.n++));
   }
   function saveBien() { if (!SAVE_MAL) return; clearTimeout(SAVE_MAL.t); SAVE_MAL = null; toastFuera('save-mal'); }
@@ -11306,7 +11306,7 @@ ${TK_FUENTES}
       // failing, once more; still failing, said (D-684): its huella isn't kept, so the next change of the iPhone (or the Mac's Mesa) puts it up
       let a = await avSubir().catch(() => null);
       if (!(a && a.ok) && !(a && a.error === 'sin nube')) { await new Promise(res => setTimeout(res, AV_REINTENTO)); a = await avSubir().catch(() => null); }
-      if (!(a && a.ok) && !(a && a.error === 'sin nube')) r.avisos = [...(r.avisos || []), 'Guardado, pero los avisos de este iPhone no se pusieron al día: se intenta otra vez con tu próximo cambio.'];
+      if (!(a && a.ok) && !(a && a.error === 'sin nube')) { r.avisos = [...(r.avisos || []), 'Guardado. Los avisos se pondrán al día con tu próximo cambio.']; r.avisoMal = true; }   // said as what went wrong (its icon)
     }
     return r;
   }
@@ -11337,8 +11337,8 @@ ${TK_FUENTES}
       // its photos' bytes travel only in the iPhone's memory (its queue is JSON, D-682): one that lost them (the app closed before) doesn't
       // come back as an empty object; the task comes back without it and says so
       const fotos = Array.isArray(rec.fotos) ? rec.fotos : [], buenas = fotos.filter(f => f && f.blob instanceof Blob && (f.mini == null || f.mini instanceof Blob)), sin = fotos.length - buenas.length;
-      const que = rec.tipo === 'nota' ? 'La nota' : 'La tarea', aviso = sin ? [`${que} vuelve sin ${sin === 1 ? (fotos.length === 1 ? 'su foto' : 'una de sus fotos') : sin === fotos.length ? 'sus fotos' : sin + ' de sus fotos'}: la app se cerró antes de devolverla.`] : [];
-      return (await M.personal.devolver(sin ? { ...rec, fotos: buenas } : rec)) ? { ok: true, avisos: aviso } : no('no se pudo devolver');
+      const que = rec.tipo === 'nota' ? 'La nota' : 'La tarea', aviso = sin ? [`${que} ha vuelto sin ${sin === 1 ? (fotos.length === 1 ? 'su foto' : 'una de sus fotos') : sin === fotos.length ? 'sus fotos' : sin + ' de sus fotos'}: se ${sin === 1 ? 'perdió' : 'perdieron'} al cerrarse la app.`] : [];
+      return (await M.personal.devolver(sin ? { ...rec, fotos: buenas } : rec)) ? { ok: true, avisos: aviso, avisoMal: !!sin } : no('no se pudo devolver');   // a loss: said with its icon
     }
     if (op && (op.campo === 'tarea' || op.campo === 'tareaNueva')) {   // a task or a note (personal.js, D-180): its own store, written at once
       if (!M.personal) return { error: 'sin tareas' };

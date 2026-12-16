@@ -44422,7 +44422,7 @@
     try {
       M._test.setNote('r1', 'Nota con el disco lleno JJ3');
       await hasta(() => M._test.saveMal(), 4000, 'que el guardado falle');
-      const t = await hasta(() => qa('.toasts .toast').find(x => /No se pudo guardar: el navegador no tiene espacio\. Quita fotos que ya no uses o termina y sube un mes\. No cierres esta pestaña: la Mesa lo vuelve a intentar sola\./.test(x.textContent)), 2000, 'el aviso grande');
+      const t = await hasta(() => qa('.toasts .toast').find(x => /No se pudo guardar: el navegador no tiene espacio\. Quita fotos que ya no uses o termina y sube un mes\. Deja esta pestaña abierta: la Mesa lo vuelve a intentar sola\./.test(x.textContent)), 2000, 'el aviso grande');
       ok(t.dataset.fija === '1', 'el aviso se va solo');
       ok(/No se pudo guardar/.test((q('.save') || {}).textContent || ''), 'el texto pequeño no lo dice');
       const ev = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(ev);
@@ -44472,7 +44472,8 @@
           await M._in.diario.sinDiario('tareas', 'readwrite', st => st.delete(R.id));
           enCola(C, 'opjj4dev00001'); await deNuevo(C);
           await subir('opjj4dev00001');
-          await hasta(() => !M.movil._ST.guardando && /La tarea vuelve sin su foto: la app se cerró antes de devolverla\./.test(avisoCara()), 15000, 'el aviso de la foto perdida');
+          await hasta(() => !M.movil._ST.guardando && /La tarea ha vuelto sin su foto: se perdió al cerrarse la app\./.test(avisoCara()), 15000, 'el aviso de la foto perdida');
+          ok(W.document.querySelector('#movil .toast.on.error'), 'el aviso de la foto perdida, con el icono de lo que salió bien');
           const r2 = await M._in.idbGet('tareas', R.id);
           ok(r2 && r2.txt === R.txt && Array.isArray(r2.fotos) && r2.fotos.length === 0, 'volvió con una foto vacía: ' + json(r2 && r2.fotos));
           // half done: the task is back already and its «Deshacer» still in «sin subir»; uploaded, it is done
@@ -44496,7 +44497,7 @@
       ok(!(await M.personal.hecha(t.id, true)), '«Hecha» dijo que se guardó');
       ok(!(await M.personal.valor(t.id)).hecha, 'la tarea sigue hecha en la pantalla');
       igual(M.personal._test.H(), z0, 'quedó un paso de ⌘Z');
-      await hasta(() => /No se pudo guardar la tarea: el navegador no tiene espacio\. Quita fotos que ya no uses o termina y sube un mes\./.test(toasts()), 3000, 'el aviso con qué hacer');
+      await hasta(() => /No se pudo guardar el cambio: el navegador no tiene espacio\. Quita fotos que ya no uses o termina y sube un mes\./.test(toasts()), 3000, 'el aviso con qué hacer');
       ok(!(await M.personal.borrar(t.id)), '«Eliminar» dijo que se guardó');
       ok(await M.personal.valor(t.id), 'la tarea se fue de la pantalla');
       igual(M.personal._test.H(), z0, 'eliminar dejó un paso de ⌘Z');
@@ -44530,6 +44531,8 @@
         try {
           await M.movil.releer(); await irMovil('#tareas', '#movil [data-a="hecha"][data-id="tkjj6tarea00001"]');
           ok(W.navigator.onLine !== false, 'la prueba necesita la red «bien»');
+          igual(M._in.caida('guardado', '', true), 'Guardado en este iPhone; el servidor no contesta: sube en cuanto conteste.', 'guardado y sin subir, con la red bien');
+          igual(M._in.caida('guardado', '', false), 'Guardado en este iPhone; sube en cuanto vuelva la red.', 'guardado y sin subir, sin red');
           // the server doesn't answer, the wifi is fine
           C.corte.red = false; sinAviso(); casilla('tkjj6tarea00001').click();
           await hasta(() => /sin subir/.test(avisoCara()), 15000, 'el aviso');
@@ -44537,7 +44540,7 @@
           jbNube('sin_conexion'); const arriba = () => mvTxt(W.document.querySelector('#movil header .nube .num') || W.document.createElement('i'));   // the cloud's phase when it notices (it looks every 10 s)
           await hasta(() => arriba() === 'Sin servidor', 4000, 'el aviso de arriba');
           W.dispatchEvent(new W.Event('online'));   // repainted, as when the cloud notices: what's off says the same (D-683)
-          await hasta(() => (W.document.querySelector('#movil [data-nueva]') || {}).placeholder === 'Sin servidor: no se puede crear', 4000, 'el campo de crear dice: ' + (W.document.querySelector('#movil [data-nueva]') || {}).placeholder);
+          await hasta(() => (W.document.querySelector('#movil [data-nueva]') || {}).placeholder === 'Ahora no se puede crear', 4000, 'el campo de crear dice: ' + (W.document.querySelector('#movil [data-nueva]') || {}).placeholder);
           M.movil._C.nube(); const h = await hojaCara('.ex', 'la hoja «La nube»');
           ok(/^El servidor no contesta\. Lo que ves es de las /.test(mvTxt(h.querySelector('.ex'))), 'la hoja: ' + mvTxt(h.querySelector('.ex')));
           clicCara('#movil .hoja [data-a="cerrarhoja"]');
@@ -44549,7 +44552,8 @@
           await M.movil.releer(); await irMovil('#tareas', '#movil [data-a="hecha"][data-id="tkjj6tarea00002"]');
           sinAviso(); casilla('tkjj6tarea00002').click();
           await hasta(() => !M.movil._ST.guardando && /avisos/.test(avisoCara()), 15000, 'el aviso de los avisos');
-          igual(avisoCara(), 'Guardado, pero los avisos de este iPhone no se pusieron al día: se intenta otra vez con tu próximo cambio.', 'el aviso');
+          igual(avisoCara(), 'Guardado. Los avisos se pondrán al día con tu próximo cambio.', 'el aviso');
+          ok(W.document.querySelector('#movil .toast.on.error'), 'el aviso, con el icono de lo que salió bien');
           ok((await M._in.idbGet('tareas', 'tkjj6tarea00002')).hecha, 'la tarea no se guardó');
           igual(n, 2, 'los intentos de subir la lista');
           bien = true; await hasta(() => casilla('tkjj6tarea00001') && !casilla('tkjj6tarea00001').disabled, 6000, 'la casilla');

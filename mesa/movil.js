@@ -2480,6 +2480,7 @@
   // lo que no se ve se lee al volver
   async function releer() {
     const r = RUTA;
+    try { DIA_LEIDO = hoy(); } catch (e) { /* cualquier relectura lee el día: alDia no la repite (D-678) */ }
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, como bajaron (D-474)
     try {
       if (r.p === 'hoy') await leerHoy(); else if (r.p === 'clientes') await leerClientes();
@@ -3455,7 +3456,7 @@
   // otra vez (releer: mirar no escribe y lo que está en uso espera), como la página personal del Mac al volver y cada minuto (D-678)
   let DIA_LEIDO = '';
   function alDia() {
-    if (raiz.hidden || D.visibilityState === 'hidden') return false;
+    if (raiz.hidden || D.visibilityState === 'hidden' || ST.guardando) return false;   // un cambio a medias: al tic siguiente
     let d = ''; try { d = hoy(); } catch (e) { return false; }
     if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return false; }
     DIA_LEIDO = d; releer(); return true;

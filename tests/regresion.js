@@ -44560,6 +44560,9 @@
         M._test.reloj(Date.parse('2026-11-05T00:02:00+01:00'));
         ok(M.movil._t.alDia() === true, 'el repaso de cada minuto no vio el jueves');
         await hasta(() => /jueves/i.test(cabecera()) && /5/.test(cabecera()), 6000, 'la cabecera de «Hoy» sigue en el miércoles: ' + cabecera());
+        // a reading of its own (a change, «Usar aquí») takes the day too: the minute's check doesn't read and paint again (JE13 folded)
+        M._test.reloj(Date.parse('2026-11-06T00:03:00+01:00')); await M.movil.releer();
+        ok(M.movil._t.alDia() === false, 'tras releer con el viernes, el repaso volvió a leer');
       });
     } finally { M._test.reloj(RELOJ_PRUEBAS); await sinTareas(); }
   });

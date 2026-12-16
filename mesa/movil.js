@@ -3724,7 +3724,7 @@
             r = a === 'mio' ? await MV().aplicar({ ...op, forzar: true }) : a === 'mesa' ? { ok: true, dejado: true } : { error: 'sin decidir' };
           }
           ENVUELO = null;
-          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) { res.dejados++; caido.set(op.id, 'fuera'); } else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (r.avisoMal) res.avisoMal = true; if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
+          if (r && r.ok) { opsQuitar(op.id); if (r.dejado) { res.dejados++; caido.set(op.id, 'fuera'); } else { res.ok++; if (!op.tras) res.donde.push(op.okTexto || ''); hoyAplicada(op); if (!r.ya) APLICADO.add(op.id); const vv = /^(tareaNueva|citaNueva)$/.test(op.campo) ? null : await MV().valor(op).catch(() => null); escritos.set(campoDe(op), vv && !vv.error ? { guardado: vv.v } : op.valor); } res.avisos.push(...(r.avisos || [])); if (r.avisoMal && !res.avisoMal) res.avisoMal = r.avisoMal; if (op.campo === 'capTexto') lsS(K_BORR(op.key, op.slot, op.valor.k), null); }
           else if (r && pasajero(r.error)) {
             queda([op.id], motivoDe(r.error)); caido.set(op.id, motivoDe(r.error));
             if (r.error === 'sin turno') { queda(opsLeer().filter(x => toca(x) && x.estado === 'nueva' && !hechos.has(x.id)).map(x => x.id), 'turno'); break vuelta; }
@@ -3752,7 +3752,7 @@
     else if (res.quedan) { const n = plural(res.quedan, 'cambio espera', 'cambios esperan'); aviso(res.por.turno ? `La Mesa se soltó a mitad: ${n} en «sin subir».` : res.por.fallo ? `No se pudo guardar en este iPhone: ${n} en «sin subir».` : `Sin decidir: ${n} en «sin subir».`, { error: true, ms: 8000 }); }
     else if (s && s.error === 'sin_conexion') aviso(X().caida('guardado', '', ST.red), { ms: 8000 });   // the network or the server (D-683)
     else if (s && s.error) aviso('Guardado en este iPhone; aún no ha subido: lo intenta otra vez solo.', { ms: 8000 });
-    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisos.length ? res.avisos[0] : donde, { ok: !res.avisoMal, error: !!res.avisoMal, ms: res.avisos.length ? 8000 : donde.length > 50 ? 6000 : 4200 }); }   // a long «where» stays longer   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
+    else if (res.ok) { const dd = [...new Set(res.donde)], donde = dd.length === 1 && dd[0] ? dd[0] : 'Guardado.'; aviso(res.avisoMal || (res.avisos.length ? res.avisos[0] : donde), { ok: !res.avisoMal, error: !!res.avisoMal, ms: res.avisos.length ? 8000 : donde.length > 50 ? 6000 : 4200 }); }   // a long «where» stays longer   // «Guardado en …» si todo lo aplicado lo dice igual (D-580)
     else if (res.dejados) aviso('Se queda lo de la Mesa.', { ms: 4200 });
     await releerTodo();
   }

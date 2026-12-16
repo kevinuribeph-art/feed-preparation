@@ -1029,12 +1029,13 @@
     try { await X.xfer.tx('tareas', 'readwrite', st => { for (const c of cambios) { if (c.despues) st.put(c.despues, c.id); else st.delete(c.id); } }); }   // one transaction: all or nothing (D-681)
     catch (e) {
       bien = false;
-      for (const c of cambios) {   // nothing was written: the screen goes back to what is on disk (D-681), unless a later write took it since
-        if (TOCADA.get(c.id) !== g) continue;
-        let d = antes.get(c.id); try { d = await X.idbGet('tareas', c.id); } catch (x) { /* what the screen had */ }
-        if (TOCADA.get(c.id) !== g) continue;
-        if (d) TK.set(c.id, d); else TK.delete(c.id);
-      }
+      // nothing was written: the screen goes back to what is on disk (D-681), unless a later write took it since; read all, then put back at once
+      const mias = cambios.filter(c => TOCADA.get(c.id) === g), ds = await Promise.all(mias.map(c => X.idbGet('tareas', c.id).then(d => ({ d }), () => null)));
+      mias.forEach((c, i) => {
+        if (TOCADA.get(c.id) !== g) return;
+        const d = ds[i] ? ds[i].d : antes.get(c.id);
+        if (d) TK.set(c.id, d); else if (CARD && CARD.id === c.id && CARD.borr) TK.set(c.id, CARD.borr); else TK.delete(c.id);   // a new task not made: its draft again
+      });
       const cupo = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
       if (!cupo) console.warn('[tareas] no se pudo guardar', e);
       X.toast(cupo ? 'No se pudo guardar el cambio: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar el cambio: vuelve a como estaba.');
@@ -1063,15 +1064,15 @@
   async function hacer(cambios, junta, cli) {   // cli: where it was done (the board's ⌘Z reaches it there, D-373): given, or a sheet's over a board       // cambios: [{id, despues}]; antes are taken here
     if (!puede() || !cambios.length) return false;
     const paso = cambios.map(c => ({ id: c.id, antes: copia(TK.get(c.id) || null), despues: c.despues ? copia(c.despues) : null }));
-    const u = H.u[H.u.length - 1], r0 = H.r, u0 = u ? { n: u.length, d: u.map(x => x.despues), t: u.t, nn: u.n } : null;   // ⌘Z as it was (D-681)
-    let junto = false, sacado = null;
-    if (junta && u && u.junta === junta && Date.now() - u.t < 2000) { junto = true; paso.forEach(p => { const q = u.find(x => x.id === p.id); if (q) q.despues = p.despues; else u.push(p); }); u.t = Date.now(); u.n = zN(); }
-    else { paso.junta = junta || null; paso.t = Date.now(); paso.n = zN(); paso.cli = cli !== undefined ? cli : (CARD && CARD.tablero && CARD.cli) || null; H.u.push(paso); if (H.u.length > 60) sacado = H.u.shift(); }
+    const u = H.u[H.u.length - 1], r0 = H.r, mios = [];   // mios: what this call put in ⌘Z ({x, d, prev?}), to take only that back (D-681)
+    let st = paso, sacado = null;
+    if (junta && u && u.junta === junta && Date.now() - u.t < 2000) { st = u; paso.forEach(p => { const q = u.find(x => x.id === p.id); if (q) { mios.push({ x: q, d: p.despues, prev: q.despues, cambio: true }); q.despues = p.despues; } else { u.push(p); mios.push({ x: p, d: p.despues }); } }); u.t = Date.now(); u.n = zN(); }
+    else { paso.junta = junta || null; paso.t = Date.now(); paso.n = zN(); paso.cli = cli !== undefined ? cli : (CARD && CARD.tablero && CARD.cli) || null; H.u.push(paso); if (H.u.length > 60) sacado = H.u.shift(); paso.forEach(p => mios.push({ x: p, d: p.despues })); }
     H.r = []; const rN = H.r;
     const bien = await escribir(paso.map(p => ({ id: p.id, despues: p.despues })));   // false if IndexedDB failed
-    if (!bien) {   // not written: no step of ⌘Z (D-681); only its own, a step done meanwhile stays (functional review 4)
-      if (junto) { if (H.u[H.u.length - 1] === u) { u.length = u0.n; u0.d.forEach((d, i) => { u[i].despues = d; }); u.t = u0.t; u.n = u0.nn; } }
-      else { const i = H.u.lastIndexOf(paso); if (i >= 0) { H.u.splice(i, 1); if (sacado) H.u.unshift(sacado); } }
+    if (!bien) {   // not written: no step of ⌘Z (D-681); only what it put, unless written over since (reviews 4 and second 7)
+      for (const m of mios) { if (m.x.despues !== m.d) continue; if (m.cambio) m.x.despues = m.prev; else { const i = st.indexOf(m.x); if (i >= 0) st.splice(i, 1); } }
+      if (!st.length) { const i = H.u.lastIndexOf(st); if (i >= 0) { H.u.splice(i, 1); if (sacado && H.u.length < 60) H.u.unshift(sacado); } }
       if (H.r === rN && !rN.length) H.r = r0;
     }
     return bien;
@@ -1684,9 +1685,9 @@
       const cd = ov.querySelector('[data-pp="cd"]'), subs = [...ov.querySelectorAll('.pp-csub')].map(f => { const i = f.querySelector('.pp-cst'), c = f.querySelector('.pp-ck'); return i && i.value.trim() ? { id: nuevoId('st'), txt: i.value.trim(), ...(c.checked ? { hecha: true } : {}) } : null; }).filter(Boolean);
       const n = copia(r); n.txt = txt; n.at = ahoraISO(); const det = cd ? cd.textContent.replace(/^\s*\n|\s+$/g, '') : ''; if (det) n.detalles = det; if (subs.length) n.subtareas = subs;
       if (!n.hecha) cierreSubs({ subtareas: [] }, n);   // all its subtasks marked: made done (D-380); marked by hand, it stays so
-      TK.delete(id); CARD.cmdVolver = null;
+      TK.delete(id); CARD.cmdVolver = null; CARD.borr = r;
       ov.querySelectorAll('.pp-csub[data-nueva]').forEach((f, i) => { const s = subs[i]; if (s) { delete f.dataset.nueva; f.dataset.sid = s.id; f.querySelectorAll('[data-sid]').forEach(x => { x.dataset.sid = s.id; }); } });
-      hacer([{ id, despues: n }]).then(bien => { if (!bien && !TK.has(id)) TK.set(id, r); pintar(); });   // not made: its draft stays, the next keystroke tries again
+      hacer([{ id, despues: n }]).then(bien => { if (!bien && !TK.has(id) && CARD && CARD.id === id) TK.set(id, r); pintar(); });   // not made: its draft stays, the next keystroke tries again
       return;
     }
     if (r.tipo !== 'nota') {

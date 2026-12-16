@@ -3523,9 +3523,13 @@
   const opsGuardar = todas => { const a11 = todas.filter(x => NUEVOS11.test(x.campo)), l000000 = todas.filter(x => !NUEVOS11.test(x.campo)); lsS(K_OPS11, a11.length ? JSON.stringify(a11) : null); const a10 = l000000.filter(x => NUEVOS10.test(x.campo)), l00000 = l000000.filter(x => !NUEVOS10.test(x.campo)); lsS(K_OPS10, a10.length ? JSON.stringify(a10) : null); const a9 = l00000.filter(x => NUEVOS9.test(x.campo)), l0000 = l00000.filter(x => !NUEVOS9.test(x.campo)); lsS(K_OPS9, a9.length ? JSON.stringify(a9) : null); const a8 = l0000.filter(x => NUEVOS8.test(x.campo)), l000 = l0000.filter(x => !NUEVOS8.test(x.campo)); lsS(K_OPS8, a8.length ? JSON.stringify(a8) : null); const a7 = l000.filter(x => NUEVOS7.test(x.campo)), l00 = l000.filter(x => !NUEVOS7.test(x.campo)); lsS(K_OPS7, a7.length ? JSON.stringify(a7) : null); const a6 = l00.filter(x => NUEVOS6.test(x.campo)), l0 = l00.filter(x => !NUEVOS6.test(x.campo)); lsS(K_OPS6, a6.length ? JSON.stringify(a6) : null); const e = l0.filter(x => NUEVOS5.test(x.campo)), l = l0.filter(x => !NUEVOS5.test(x.campo)); lsS(K_OPS5, e.length ? JSON.stringify(e) : null); const q = l.filter(x => NUEVOS4.test(x.campo)), r = l.filter(x => !NUEVOS4.test(x.campo)), c = r.filter(x => NUEVOS3.test(x.campo)), n = r.filter(x => !NUEVOS3.test(x.campo) && NUEVOS.test(x.campo)), v = r.filter(x => !NUEVOS3.test(x.campo) && !NUEVOS.test(x.campo)); lsS(K_OPS, v.length ? JSON.stringify(v) : null); lsS(K_OPS2, n.length ? JSON.stringify(n) : null); lsS(K_OPS3, c.length ? JSON.stringify(c) : null); lsS(K_OPS4, q.length ? JSON.stringify(q) : null); ST.opsN = todas.filter(x => x.estado !== 'nueva' && !opHijo(x, todas)).length; pintarChip(); };
   // una operación atada a otra (tras: el aviso de una tarea o una sesión nueva, D-581) va con ella: se aplica detrás, cuenta y se enseña
   // como una en «sin subir», sube y se descarta con ella; si la suya no entra, ella tampoco
+  // lo que lleva bytes (la tarea con sus fotos de un «Deshacer», D-682): la cola es JSON y un Blob se vuelve {}; su valor entero se
+  // queda en la memoria de esta página mientras la operación está en la cola, y es el que se aplica. Tras cerrar la app, el núcleo la
+  // devuelve sin lo que perdió sus bytes y lo dice
+  const VIVOS = new Map(), conBytes = v => v instanceof Blob || (!!v && typeof v === 'object' && Object.values(v).some(conBytes));
   const opHijo = (x, l) => !!x.tras && l.some(y => y.id === x.tras && y.estado !== 'nueva');
   const opsHijos = id => opsLeer().filter(x => x.tras === id).map(x => x.id);
-  const opsQuitar = id => opsGuardar(opsLeer().filter(o => o.id !== id));
+  const opsQuitar = id => { VIVOS.delete(id); opsGuardar(opsLeer().filter(o => o.id !== id)); };
   const opsMarcar = (ids, estado) => opsGuardar(opsLeer().map(x => (ids.includes(x.id) ? { ...x, estado } : x)));
   opsGuardar(opsLeer().map(x => ({ ...x, estado: 'quedo' })));
   const nuevoOp = () => 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -3648,10 +3652,11 @@
       const f = firma(op0);
       if (l.some(x => x.estado === 'nueva' && firma(x) === f) || nuevas.some(x => firma(x) === f)) continue;
       const op = { ...op0, id: op0.id || nuevoOp(), at: Date.now(), estado };
+      if (conBytes(op0.valor)) VIVOS.set(op.id, op0.valor);   // D-682
       // la sustituida se va con lo atado a ella (tras): un fin atado a una fecha que ya no va, no entra suelto (D-592)
       const fuera = new Set(l.filter(x => x.id !== ENVUELO && mismoCampo(x, op)).map(x => x.id));
       for (const x of l) if (x.tras && fuera.has(x.tras) && x.id !== ENVUELO) fuera.add(x.id);
-      for (let i = l.length - 1; i >= 0; i--) if (fuera.has(l[i].id)) l.splice(i, 1);
+      for (let i = l.length - 1; i >= 0; i--) if (fuera.has(l[i].id)) { VIVOS.delete(l[i].id); l.splice(i, 1); }
       nuevas.push(op);
     }
     // una atada (tras) cuya operación no quedó apuntada (era repetida de otra que se guarda) no entra sola: sería el aviso de algo que no existe
@@ -3696,7 +3701,8 @@
       vuelta: for (;;) {
         const lista = opsLeer().filter(x => toca(x) && !hechos.has(x.id));
         if (!lista.length) break;
-        for (const op of lista) {
+        for (const op0 of lista) {
+          const op = VIVOS.has(op0.id) ? { ...op0, valor: VIVOS.get(op0.id) } : op0;   // with its bytes, if this page has them (D-682)
           hechos.add(op.id);
           if (!opsLeer().some(x => x.id === op.id)) continue;   // sustituida por otra del mismo campo mientras tanto
           if (op.tras && caido.has(op.tras)) { const m = caido.get(op.tras); if (m === 'fuera') opsQuitar(op.id); else opsMarcar([op.id], 'quedo'); caido.set(op.id, m); continue; }   // atada a una que no entró: va con ella, sin contarse aparte (D-581)

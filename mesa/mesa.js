@@ -11315,7 +11315,12 @@ ${TK_FUENTES}
       if (op.campo === 'notaHecha') return (await M.personal.notaHecha(op.slot, !!(op.valor && op.valor.hecha))) ? { ok: true, avisos: [] } : no('no se pudo guardar');
       if (op.campo === 'tareaEliminar') { const r = await M.personal.valor(op.slot); if (!r) return { ok: true, avisos: [] }; if (!/^(tarea|nota)$/.test(r.tipo)) return { error: 'solo una tarea o una nota' }; return (await M.personal.borrar(op.slot)) ? { ok: true, avisos: [] } : no('no se pudo eliminar'); }
       const rec = op.valor && op.valor.rec; if (!rec || rec.id !== op.slot) return { error: 'nada que devolver' };
-      return (await M.personal.devolver(rec)) ? { ok: true, avisos: [] } : no('no se pudo devolver');
+      if (await M.personal.valor(op.slot)) return { ok: true, ya: true, avisos: [] };   // already back (a «Deshacer» half done, then «Subir encima»): done (D-682)
+      // its photos' bytes travel only in the iPhone's memory (its queue is JSON, D-682): one that lost them (the app closed before) doesn't
+      // come back as an empty object; the task comes back without it and says so
+      const fotos = Array.isArray(rec.fotos) ? rec.fotos : [], buenas = fotos.filter(f => f && f.blob instanceof Blob && (f.mini == null || f.mini instanceof Blob)), sin = fotos.length - buenas.length;
+      const que = rec.tipo === 'nota' ? 'La nota' : 'La tarea', aviso = sin ? [`${que} vuelve sin ${sin === 1 ? (fotos.length === 1 ? 'su foto' : 'una de sus fotos') : sin === fotos.length ? 'sus fotos' : sin + ' de sus fotos'}: la app se cerró antes de devolverla.`] : [];
+      return (await M.personal.devolver(sin ? { ...rec, fotos: buenas } : rec)) ? { ok: true, avisos: aviso } : no('no se pudo devolver');
     }
     if (op && (op.campo === 'tarea' || op.campo === 'tareaNueva')) {   // a task or a note (personal.js, D-180): its own store, written at once
       if (!M.personal) return { error: 'sin tareas' };

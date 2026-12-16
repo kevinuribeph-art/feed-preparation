@@ -21359,7 +21359,7 @@
     const srv = { rpc: async (fn, a) => { if (!corte.red) throw new TypeError('Failed to fetch'); if (corte.demora) await espera(corte.demora); return sv.rpc(fn, a); } };   // demora: un servidor lento
     const cero = () => M._in.diario.sinDiario(M._in.xfer.NO_VIAJAN[1], 'readwrite', st => st.clear());   // lo que la nube sabe de otra prueba (cursor, versiones) no vale aquí: cada servidor simulado empieza de cero
     M._in.NUBE.activa = true; await M._in.diario.vaciar(); await cero();
-    const n = M.nube._con(srv), r = await n.abrir();
+    const n = M.nube._con(srv, o.al), r = await n.abrir();   // o.al: un almacén de archivos de mentira (ftMundo), para lo que lleva fotos (lote 2 de «Mesa 10.0»)
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
@@ -44442,6 +44442,45 @@
       const r = await new Promise((res, rej) => { const o = W.indexedDB.open('mesa-feed'); o.onsuccess = () => { const d = o.result, g = d.transaction('boards').objectStore('boards').get(key); g.onsuccess = () => { d.close(); res(g.result); }; g.onerror = () => { d.close(); rej(g.error); }; }; o.onerror = () => rej(o.error); });
       igual(r.slots.find(x => x.id === 'r1').note, 'Nota con el disco lleno JJ3', 'no quedó en disco');
     } finally { if (lleno) { W.IDBObjectStore.prototype.put = p0; await M.flush().catch(() => null); } W.localStorage.removeItem('mesa-pending'); }
+  });
+  prueba('JJ4', 'En el iPhone, «Deshacer» de una tarea con foto la devuelve con su foto (D-682, hallazgo 3.8); si la app se cerró antes de subirlo, vuelve sin ella y lo dice, nunca con un objeto vacío; y un «Deshacer» a medias, con la tarea ya devuelta, no se queda en «sin subir» (6.10)', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), hoyD = M._in.hoy();
+    const fotoT = { id: 'tfjj4foto00001', w: 600, h: 750, blob: new W.Blob([await foto('jj4-g.jpg', 600, 750)], { type: 'image/jpeg' }), mini: new W.Blob([await foto('jj4-m.jpg', 120, 150)], { type: 'image/jpeg' }) };
+    const R = { id: 'tkjj4tarea00001', tipo: 'tarea', txt: 'Tarea con foto JJ4', fecha: hoyD, fotos: [fotoT], creada: ahora, at: ahora };
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(R, R.id));
+    const ops2 = () => { try { return JSON.parse(W.localStorage.getItem('mesa-movil-ops2') || '[]'); } catch (e) { return []; } };
+    const enCola = (C, id) => { W.localStorage.setItem('mesa-movil-ops2', JSON.stringify([{ id, slot: R.id, campo: 'tareaDevolver', valor: { rec: JSON.parse(JSON.stringify(R)) }, visto: { existe: false }, nombre: R.txt, at: Date.now(), estado: 'quedo' }])); };   // what its queue keeps (JSON: the bytes are {})
+    const F = ftMundo();   // the task's photo goes up to a storage of lies (never the network)
+    const deNuevo = async C => { await aMarco('../mesa/movil.html', () => W.MESA && W.MESA.movil && W.document.getElementById('movil') && !W.document.getElementById('movil').hidden, 'la cara otra vez'); await C.fin(true); Object.assign(C, await nubeCara(key, { al: F.al })); };
+    const subir = async id => { await irMovil('#tareas', '#movil [data-a="sinsubir"]'); sinAviso(); clicCara('#movil [data-a="sinsubir"]'); await hojaCara(`[data-sub="${id}"]`, 'la hoja «Sin subir»'); clicCara(`#movil .hoja [data-sub="${id}"]`); };
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key, { al: F.al });
+        try {
+          await M.movil.releer(); await irMovil('#tareas', '#movil .mv-dzw[data-dz="tkjj4tarea00001"]');
+          sinAviso(); W.document.querySelector('#movil .mv-dzw[data-dz="tkjj4tarea00001"] [data-a="dzelim"]').click();
+          await hasta(async () => !(await M._in.idbGet('tareas', R.id)) && /Tarea eliminada/.test(avisoCara()), 15000, 'eliminar');
+          const des = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, 'el «Deshacer»'); des.click();
+          const r = await hasta(() => M._in.idbGet('tareas', R.id), 15000, '«Deshacer» no la devolvió');
+          ok(r.fotos && r.fotos.length === 1 && r.fotos[0].blob instanceof W.Blob && r.fotos[0].mini instanceof W.Blob && r.fotos[0].blob.size === fotoT.blob.size, 'la foto volvió como: ' + json(r.fotos));
+          await hasta(() => !M.movil._ST.guardando, 8000, 'que acabe de guardar');
+          // the app closed before its «Deshacer» went up: back without its photo, said
+          await M._in.diario.sinDiario('tareas', 'readwrite', st => st.delete(R.id));
+          enCola(C, 'opjj4dev00001'); await deNuevo(C);
+          await subir('opjj4dev00001');
+          await hasta(() => !M.movil._ST.guardando && /La tarea vuelve sin su foto: la app se cerró antes de devolverla\./.test(avisoCara()), 15000, 'el aviso de la foto perdida');
+          const r2 = await M._in.idbGet('tareas', R.id);
+          ok(r2 && r2.txt === R.txt && Array.isArray(r2.fotos) && r2.fotos.length === 0, 'volvió con una foto vacía: ' + json(r2 && r2.fotos));
+          // half done: the task is back already and its «Deshacer» still in «sin subir»; uploaded, it is done
+          enCola(C, 'opjj4dev00002'); await deNuevo(C);
+          await subir('opjj4dev00002');
+          await hasta(() => !M.movil._ST.guardando && !ops2().some(o => o.id === 'opjj4dev00002'), 15000, 'el «Deshacer» a medias sigue en «sin subir»');
+          ok(!/no se pudo/i.test(avisoCara()), 'dice que no se pudo: ' + avisoCara());
+          igual((await M._in.idbGet('tareas', R.id)).txt, R.txt, 'la tarea cambió');
+        } finally { await C.fin(); }
+      });
+    } finally { W.localStorage.removeItem('mesa-movil-ops2'); await sinTareas(); }
   });
   // ---- /mesa-100 · lote 2 ----
 

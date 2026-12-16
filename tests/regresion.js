@@ -44428,6 +44428,118 @@
       igual(sv.db.publicaciones.length > 0 && pdfs().every(([, p]) => !!p), true, 'tras bajar, sus PDF');
     });
   });
+
+  // un cliente mensual con una publicación por aprobar en diciembre y otra en enero, lo que lee el portal de `jhServidor`
+  const JK_HOY = Date.parse('2026-12-16T10:00:00+01:00');
+  const jkFx = () => {
+    const pub = (pid, mes, dia) => ({ cliente_id: 'jk', pid, mes, orden: 1, tipo: 'foto', nombre: 'Foto ' + pid, fecha: `${dia}T17:15:00.000Z`, sin_hora: false, caption: 'Un caption de la prueba.',
+      imagenes: [{ ruta: `jk/${pid}.jpg`, mini: `jk/${pid}-m.jpg`, an: 1080, al: 1350 }], estado: 'por_aprobar', version: 'v1', visible: true, enviada: '2026-12-01T10:00:00.000Z' });
+    return { miembros: [{ cliente_id: 'jk', nombre: 'Ana', observa: false, user_id: 'u-bruno' }], clientes: [{ id: 'jk', nombre: 'Estudio JK', handle: 'estudio.jk', foto: null, cuota_cent: null, proxima_emision: null }],
+      publicaciones: [pub('p1', '2026-12', '2026-12-30'), pub('p2', '2027-01', '2027-01-05')], aprobaciones: [], comentarios: [], sesiones: [], comentarios_sesion: [], meses: [], pagos: [], entregas: [], tareas_notas: [] };
+  };
+
+  prueba('JK3', 'Una sesión de varios días sale cada día en el calendario de su web (D-692, como su «Vista cliente», D-634): en la rejilla y en la lista por semanas, también en el mes siguiente; la hora, solo el primer día; la primera de cada día', async () => {
+    const T = jkFx();
+    T.sesiones = [{ cliente_id: 'jk', id: 'jks1', mes: '2026-12', nombre: 'Rodaje JK', inicio: '2026-12-30T08:00:00.000Z', fin: '2027-01-02T17:00:00.000Z', sin_hora: false, clase: 'sesion', tipo: 'foto', contenido: [], fotos: [] },
+      { cliente_id: 'jk', id: 'jks2', mes: '2026-12', nombre: 'Reunión JK', inicio: '2026-12-30T07:00:00.000Z', fin: null, sin_hora: false, clase: 'reunion', tipo: 'reunion', contenido: [], fotos: [] }];
+    await jkPortal({ srv: jhServidor(T), ahora: JK_HOY }, async (V, d) => {
+      const rejilla = () => Object.fromEntries([...d.querySelectorAll('.cent .cal .dia:not(.fuera)')].map(c => [jkTxt(c.querySelector('.n')), [...c.querySelectorAll('.chip.ses')].map(x => [jkTxt(x.querySelector('.cn')), jkTxt(x.querySelector('.ct'))].filter(Boolean).join(' '))]).filter(([, l]) => l.length));
+      const lista = () => [...d.querySelectorAll('.cent .agenda li:not(.sem) .ag')].map(a => [jkTxt(a.querySelector('.d b')), jkTxt(a.querySelector('.c')), jkTxt(a.querySelector('.h'))]);
+      const ir = async (et, cab) => { const b = [...d.querySelectorAll('.fm-tira:not(.fm-tira2) .fm-mes')].find(x => jkTxt(x) === et); ok(b, 'no está el mes ' + et); b.click(); await hasta(() => jkTxt(d.querySelector('.cent .cal-h')) === cab, 3000, cab); await espera(150); };
+      await ir('Dic', 'Diciembre 2026');
+      igual(rejilla(), { 30: ['Rodaje JK 09:00', 'Reunión JK 08:00'], 31: ['Rodaje JK'] }, 'diciembre, en la rejilla');
+      igual(lista(), [['30', 'Rodaje JK', '09:00'], ['30', 'Reunión JK', '08:00'], ['30', 'Foto p1', '18:15'], ['31', 'Rodaje JK', '']], 'diciembre, en la lista');
+      await ir('Ene 27', 'Enero 2027');
+      igual(rejilla(), { '1 ene': ['Rodaje JK'], 2: ['Rodaje JK'] }, 'enero, en la rejilla');
+      igual(lista(), [['1', 'Rodaje JK', ''], ['2', 'Rodaje JK', ''], ['5', 'Foto p2', '18:15']], 'enero, en la lista');
+    });
+  });
+
+  prueba('JK4', '«Cómo fue» de su web dice «Frente a …» solo si alguna cifra tiene la del mes de antes (D-693, como su «Vista cliente»)', async () => {
+    const T = jkFx(), cif = a => ({ alcance: { valor: 12400, anterior: a }, interacciones: { valor: 830, anterior: null }, guardados: { valor: 96, anterior: null }, publicaciones: { valor: 9, anterior: null } });
+    for (const [a, esperado] of [[null, null], [9800, 'Frente a octubre']]) {
+      T.meses = [{ cliente_id: 'jk', mes: '2026-11', porque: null, resumen: { cifras: cif(a), posts: [], tipos: [], frase: 'Una frase de la prueba.' } }];
+      await jkPortal({ srv: jhServidor(T), ahora: JK_HOY }, async (V, d) => {
+        const p = await hasta(() => d.querySelector('[data-p="comofue"]'), 3000, '«Cómo fue»');
+        igual([...p.querySelectorAll('p')].map(jkTxt).find(t => /^Frente a/.test(t)) || null, esperado, a == null ? 'sin cifras de octubre dice «Frente a»' : 'con cifras de octubre');
+      });
+    }
+  });
+
+  prueba('JK5', 'La entrada de su web recuerda el paso del código 10 minutos (D-694): tras pedirlo, si la pestaña se recarga, «Mira tu correo» con su correo y su «Reenviar en …»; pasados 10 minutos, tras «Usar otro correo» o ya dentro, el paso del correo', async () => {
+    const srv = jhServidor(jkFx()); srv.yo = null; srv.siguiente = 'u-bruno';
+    const pedir = async t => jkPortal({ srv, ahora: t, listo: '#e-correo', limpiar: false }, async (V, d) => {
+      d.querySelector('#e-correo').value = 'ana@prueba.test'; d.querySelector('form.ent-c').requestSubmit(); await hasta(() => d.querySelector('#e-cod'), 3000, 'el paso del código'); });
+    const recarga = (t, fn) => jkPortal({ srv, ahora: t, listo: '#e-correo, #e-cod', limpiar: false }, fn);
+    const paso = d => d.querySelector('#e-cod') ? 'código' : d.querySelector('#e-correo') ? 'correo' : '?';
+    jkSs();
+    try {
+      await pedir(JK_HOY);
+      await recarga(JK_HOY + 30000, async (V, d) => {
+        igual(paso(d), 'código', 'tras recargar a los 30 s');
+        ok(/Si ana@prueba\.test está dado de alta/.test(jkTxt(d.querySelector('form.ent-c'))), 'sin su correo');
+        ok(/^Reenviar en 0:(2\d|3[0-2])$/.test(jkTxt([...d.querySelectorAll('.otros button')][0])), 'sin su cuenta atrás: ' + jkTxt(d.querySelector('.otros')));
+        jhBoton(d, null, 'Usar otro correo').click(); await hasta(() => d.querySelector('#e-correo'), 2000, 'el paso del correo');
+      });
+      await recarga(JK_HOY + 40000, async (V, d) => igual(paso(d), 'correo', 'tras «Usar otro correo» y recargar'));
+      await pedir(JK_HOY);
+      await recarga(JK_HOY + 10 * 60000 - 3000, async (V, d) => igual(paso(d), 'código', 'a los 9:57'));
+      await recarga(JK_HOY + 10 * 60000 + 1000, async (V, d) => igual(paso(d), 'correo', 'pasados 10 minutos'));
+      await pedir(JK_HOY);
+      await recarga(JK_HOY + 60000, async (V, d) => {
+        d.querySelector('#e-cod').value = '123456'; d.querySelector('form.ent-c').requestSubmit();
+        await hasta(() => d.querySelector('.pv .cols'), 4000, 'dentro'); igual(sessionStorage.getItem('portal-codigo'), null, 'ya dentro, el paso del código sigue guardado');
+      });
+      srv.yo = null; await recarga(JK_HOY + 90000, async (V, d) => igual(paso(d), 'correo', 'tras entrar y salir'));
+    } finally { jkSs(); }
+  });
+
+  prueba('JK6', 'Con mala red, un comentario o una petición de cambios no llegan dos veces (D-695): cada escritura lleva su id; si se guarda y la respuesta no llega («Sin conexión»), el reintento va con el mismo id, el servidor dice que ya está y la web enseña la guardada, una vez; otro texto, otra escritura', async () => {
+    const T = jkFx(), srv = jhServidor(T), ins0 = srv.api.insertar, leer0 = srv.api.leer, intentos = []; let pierde = 0;
+    const fallo = (m, status, codigo) => Object.assign(new Error(m), { name: 'SupaError', status, codigo });
+    srv.api.insertar = async (ruta, filas) => {   // como el servidor: la clave no se repite; y si se pierde la respuesta, la guarda igual
+      const t = ruta.split('?')[0]; intentos.push([t, filas[0].id, filas[0].texto || filas[0].motivo]);
+      if (filas.some(f => f.id && (T[t] || []).some(x => x.id === f.id))) throw fallo(`duplicate key value violates unique constraint "${t}_pkey"`, 409, '23505');
+      const r = await ins0(ruta, filas); if (pierde > 0) { pierde--; throw fallo('sin conexión', 0, 'red'); } return r;
+    };
+    srv.api.leer = async ruta => { const l = await leer0(ruta), m = /[?&]id=eq\.([^&]+)/.exec(ruta); return m ? l.filter(x => x.id === decodeURIComponent(m[1])) : l; };
+    await jkPortal({ srv, ahora: JK_HOY }, async (V, d) => {
+      const hoja = await jhAbrir(d, 'p1'), ta = () => hoja.querySelector('.escr textarea'), env = () => hoja.querySelector('.escr .env'), veces = t => (jkTxt(d.querySelector('.hoja')).match(new RegExp(t, 'g')) || []).length;
+      jhEscribe(V, ta(), 'Me gusta la segunda'); pierde = 1; env().click();
+      await hasta(() => /Sin conexión/.test(jkTxt(d.querySelector('.hoja .escr'))), 3000, '«Sin conexión»');
+      igual(T.comentarios.filter(c => c.texto === 'Me gusta la segunda').length, 1, 'el servidor no la guardó');
+      env().click(); await hasta(() => !ta().value, 3000, 'el reintento');
+      await espera(200);
+      igual(T.comentarios.filter(c => c.texto === 'Me gusta la segunda').length, 1, 'el reintento la guardó otra vez');
+      const ic = intentos.filter(x => x[0] === 'comentarios'); igual(ic.length === 2 && ic[0][1] && ic[0][1] === ic[1][1], true, 'el reintento no llevó el mismo id: ' + json(ic));
+      igual(veces('Me gusta la segunda'), 1, 'la web no la enseña una vez');
+      // otro texto tras el fallo: es otra escritura, con otro id
+      jhEscribe(V, ta(), 'Uno'); pierde = 1; env().click(); await hasta(() => /Sin conexión/.test(jkTxt(d.querySelector('.hoja .escr'))), 3000, '«Sin conexión» otra vez');
+      jhEscribe(V, ta(), 'Uno más'); env().click(); await hasta(() => !ta().value, 3000, 'el otro texto'); await espera(200);
+      igual(T.comentarios.filter(c => /^Uno/.test(c.texto)).map(c => c.texto).sort(), ['Uno', 'Uno más'], 'otro texto, otra escritura');
+      // «Pedir cambios»: igual
+      jhBoton(d, d.querySelector('.hoja .acc'), 'Pedir cambios').click(); const dlg = await hasta(() => d.querySelector('.dlg textarea') && d.querySelector('.dlg'), 2000, 'el diálogo');
+      jhEscribe(V, dlg.querySelector('textarea'), 'La portada, más luminosa'); pierde = 1; jhBoton(d, dlg, 'Enviar').click();
+      await hasta(() => /Sin conexión/.test(jhToast(d)) && dlg.isConnected, 3000, '«Sin conexión», con el diálogo abierto');
+      jhBoton(d, dlg, 'Enviar').click(); await hasta(() => !dlg.isConnected, 3000, 'el reintento de «Pedir cambios»'); await espera(200);
+      igual(T.aprobaciones.filter(a => a.decision === 'cambios').length, 1, 'la petición de cambios llegó dos veces');
+      const ia = intentos.filter(x => x[0] === 'aprobaciones'); igual(ia.length === 2 && ia[0][1] === ia[1][1], true, 'el reintento de «Pedir cambios» no llevó el mismo id');
+    });
+  });
+
+  prueba('JK7', 'Accesibilidad de su web (D-696): la página ya no es una región viva (solo los avisos, el dato de la gráfica y los errores); el error de la entrada se anuncia; el texto de ejemplo del comentario lleva el color de los textos de ejemplo (--mute), no el gris del navegador', async () => {
+    const srv = jhServidor(jkFx());
+    await jkPortal({ srv, ahora: JK_HOY }, async (V, d) => {
+      igual(d.querySelector('#app').getAttribute('aria-live'), null, 'toda la página es una región viva');
+      const hoja = await jhAbrir(d, 'p1'), ta = hoja.querySelector('.escr textarea');
+      igual(rgbDe(V.getComputedStyle(ta, '::placeholder').color).join(), rgbDe(V.getComputedStyle(d.documentElement).getPropertyValue('--mute').trim()).join(), 'el color del texto de ejemplo');
+    });
+    srv.yo = null;
+    await jkPortal({ srv, listo: '#e-correo' }, async (V, d) => {
+      d.querySelector('#e-correo').value = 'sin-arroba'; d.querySelector('form.ent-c').requestSubmit();
+      const e = await hasta(() => d.querySelector('#ent-err'), 2000, 'el error de la entrada'); igual(e.getAttribute('role'), 'alert', 'el error de la entrada no se anuncia');
+    });
+  });
   // ---- /mesa-100 · lote 3 ----
 
 

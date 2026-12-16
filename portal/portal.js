@@ -190,11 +190,30 @@
     return d;
   }
   const rechazo = (status, message) => Object.assign(new Error(message), { status, message });
+  // Cada escritura lleva su id desde aquí (D-695): si el servidor la guarda y la respuesta no llega («Sin conexión»), al volver a
+  // tocar va con el mismo id y no se guarda dos veces: el servidor contesta que ya está (23505, o el 409 de una decisión que ya
+  // cambió el estado) y se lee la guardada. El id es de lo escrito tal cual: otro texto, otra escritura.
+  const PEND = new Map();
+  const idNuevo = () => { if (crypto.randomUUID) return crypto.randomUUID(); const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const x = [...b].map(v => v.toString(16).padStart(2, '0')).join(''); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`; };
+  async function insertarUna(tabla, cols, fila) {
+    const k = tabla + '|' + JSON.stringify(fila), otra = PEND.has(k), id = PEND.get(k) || idNuevo(); PEND.set(k, id);
+    try { const r = await S.insertar(`${tabla}?select=${cols}`, [{ id, ...fila }], { devolver: true }); PEND.delete(k); return r; }
+    catch (e) {
+      if (e && (e.codigo === '23505' || (otra && e.status === 409))) {   // ¿llegó la de antes? si leerla falla, el id sigue para el siguiente intento
+        const l = await S.leer(`${tabla}?select=${cols}&id=eq.${encodeURIComponent(id)}`);
+        if (l && l.length) { PEND.delete(k); return l; }
+      }
+      if (!(e && e.codigo === 'red')) PEND.delete(k);
+      throw e;
+    }
+  }
+  // lo escrito, a su lista sin repetirlo: el repaso pudo traer ya la guardada (la del primer intento, D-695)
+  const sinRepetir = (l, nuevas) => [...l, ...(nuevas || []).filter(f => !l.some(x => x.id === f.id))];
   // Lo que escribe la web: al servidor o, en ensayo, aquí. Las comprobaciones son las del servidor, con lo leído.
   async function escribir(tabla, cols, fila) {
     const cli = fila.cliente_id;
     if (!st.d || st.d.cli !== cli) throw rechazo(409, tabla === 'comentarios_sesion' ? 'la sesión ha cambiado: vuelve a abrirla' : 'la publicación ha cambiado: vuelve a mirarla');   // lo que se ve aún es de otro cliente (cambiando de cliente)
-    if (!st.ensayo.has(cli)) return S.insertar(`${tabla}?select=${cols}`, [fila], { devolver: true });
+    if (!st.ensayo.has(cli)) return insertarUna(tabla, cols, fila);
     const p = fila.pid && st.d && st.d.pubs.find(x => x.pid === fila.pid);
     if (tabla === 'comentarios_sesion') { if (!(st.d && st.d.ses.some(x => x.id === fila.sesion))) throw rechazo(404, 'sesión no encontrada'); }
     else {
@@ -232,17 +251,29 @@
     h('img', { src: 'marca/logo-ink.svg', alt: 'Uribe Visuals', width: '163', height: '64' })));
   const legal = () => h('footer', { class: 'legal' }, h('a', { href: 'privacidad.html', text: 'Privacidad' }), h('a', { href: 'aviso-legal.html', text: 'Aviso legal' }));
   const entrada = c => h('div', { class: 'ent' }, c, legal());
+  // el paso del código, 10 minutos (D-694): si sale a Mail a por el código y Safari recarga la pestaña, vuelve a ese paso con su
+  // correo y su «Reenviar en …», no al del correo (en sessionStorage: solo esta pestaña)
+  const CODIGO_K = 'portal-codigo', CODIGO_MS = 10 * 60000;
+  const codigoGuardar = correo => { try { if (correo) sessionStorage.setItem(CODIGO_K, JSON.stringify({ correo, en: st.codigoEn })); else sessionStorage.removeItem(CODIGO_K); } catch (e) { /* sin almacenamiento */ } };
+  function codigoVivo() {
+    try {
+      const o = JSON.parse(sessionStorage.getItem(CODIGO_K) || 'null'), t = Date.now();
+      if (o && typeof o.correo === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.correo) && typeof o.en === 'number' && o.en <= t && t - o.en < CODIGO_MS) return o;
+      sessionStorage.removeItem(CODIGO_K);
+    } catch (e) { /* sin almacenamiento o estropeado: el paso del correo */ }
+    return null;
+  }
   function pintarEntrada(paso, correo, error, tecleado) {
     vaciarEnsayo(); st.uid = null; st.cli = null; st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
     document.querySelectorAll('.dlg,.velo,.toast').forEach(x => x.remove());
-    const err = error ? h('p', { class: 'err', id: 'ent-err' }, ico('alert'), error) : null;
+    const err = error ? h('p', { class: 'err', id: 'ent-err', role: 'alert' }, ico('alert'), error) : null;   // se anuncia: la página ya no es una región viva (D-696)
     if (paso !== 'codigo') {
       const inp = h('input', { id: 'e-correo', type: 'email', autocomplete: 'email', inputmode: 'email', required: true, value: correo || '' });
       const form = h('form', { class: 'ent-c', novalidate: true, onsubmit: async e => {
         e.preventDefault(); const v = inp.value.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return pintarEntrada('correo', v, 'Ese correo no parece bien escrito.');
         const b = form.querySelector('button'); b.disabled = true;
-        try { await S.pedirCodigo(v); st.codigoEn = Date.now(); lsSet('portal-correo', v); pintarEntrada('codigo', v); } catch (x) { pintarEntrada('correo', v, msgError(x)); }
+        try { await S.pedirCodigo(v); st.codigoEn = Date.now(); lsSet('portal-correo', v); codigoGuardar(v); pintarEntrada('codigo', v); } catch (x) { pintarEntrada('correo', v, msgError(x)); }
       } },
         logo(), h('h1', { text: 'Tu calendario de Instagram' }),
         h('p', { text: 'Escribe el correo con el que trabajamos y te mandamos un código para entrar.' }),
@@ -252,7 +283,7 @@
     }
     const cod = h('input', { id: 'e-cod', class: 'cod' + (error ? ' mal' : ''), inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '8', required: true, 'aria-describedby': error ? 'ent-err' : null, value: tecleado || '' });
     let quedan = Math.max(0, 60 - Math.floor((Date.now() - st.codigoEn) / 1000));
-    const reenviar = h('button', { class: 'lnk', type: 'button', disabled: quedan > 0, text: quedan > 0 ? `Reenviar en ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, '0')}` : 'Reenviar código', onclick: async () => { try { await S.pedirCodigo(correo); st.codigoEn = Date.now(); pintarEntrada('codigo', correo); } catch (x) { pintarEntrada('codigo', correo, msgError(x)); } } });
+    const reenviar = h('button', { class: 'lnk', type: 'button', disabled: quedan > 0, text: quedan > 0 ? `Reenviar en ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, '0')}` : 'Reenviar código', onclick: async () => { try { await S.pedirCodigo(correo); st.codigoEn = Date.now(); codigoGuardar(correo); pintarEntrada('codigo', correo); } catch (x) { pintarEntrada('codigo', correo, msgError(x)); } } });
     const t = setInterval(() => { if (!reenviar.isConnected) return clearInterval(t); quedan = Math.max(0, 60 - Math.floor((Date.now() - st.codigoEn) / 1000)); if (quedan <= 0) { clearInterval(t); reenviar.disabled = false; reenviar.textContent = 'Reenviar código'; } else reenviar.textContent = `Reenviar en ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, '0')}`; }, 1000);
     const form = h('form', { class: 'ent-c', novalidate: true, onsubmit: async e => {
       e.preventDefault(); const b = form.querySelector('button[type=submit]'); b.disabled = true;
@@ -261,7 +292,7 @@
       logo(), h('h1', { text: 'Mira tu correo' }),
       h('p', { text: `Si ${correo} está dado de alta, te llega un código de 6 cifras. Vale 10 minutos.` }),
       h('label', { for: 'e-cod', text: 'Código' }), cod, err, h('button', { class: 'btn p', type: 'submit', text: 'Entrar' }),
-      h('div', { class: 'otros' }, reenviar, h('button', { class: 'lnk', type: 'button', text: 'Usar otro correo', onclick: () => pintarEntrada('correo', correo) })));
+      h('div', { class: 'otros' }, reenviar, h('button', { class: 'lnk', type: 'button', text: 'Usar otro correo', onclick: () => { codigoGuardar(null); pintarEntrada('correo', correo); } })));
     app.replaceChildren(entrada(form)); cod.focus();
   }
 
@@ -290,7 +321,8 @@
   }
   async function arrancar() {
     if (!S) { app.replaceChildren(h('p', { class: 'cargando', text: 'El portal aún no está configurado.' })); return; }
-    if (!S.usuario()) return pintarEntrada('correo', lsGet('portal-correo') || '');
+    if (!S.usuario()) { const c = codigoVivo(); if (c) { st.codigoEn = c.en; return pintarEntrada('codigo', c.correo); } return pintarEntrada('correo', lsGet('portal-correo') || ''); }
+    codigoGuardar(null);   // ya dentro: el paso del código no vuelve
     app.replaceChildren(h('p', { class: 'cargando', text: 'Cargando tu calendario…' }));
     vaciarEnsayo(); st.uid = S.usuario().id || null;   // otra cuenta pudo entrar sin recargar (D-659)
     st.cli = null; st.d = null;   // y un repaso en vuelo no pinta lo de antes mientras se lee (sin ensayo: escribiría)
@@ -322,7 +354,7 @@
   }
   async function salir() {
     try { Object.keys(localStorage).filter(k => /^portal-(borrador|motivo)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* sin almacenamiento */ }
-    vaciarEnsayo(); await S.salir(); st.urls.clear(); st.d = null; lsSet('portal-cliente', null); pintarEntrada('correo', lsGet('portal-correo') || '');
+    vaciarEnsayo(); await S.salir(); st.urls.clear(); st.d = null; lsSet('portal-cliente', null); codigoGuardar(null); pintarEntrada('correo', lsGet('portal-correo') || '');
   }
 
   // Pintar en su sitio (feed continuo): la primera vez de un cliente, la página entera (`pintarTodo`); después, solo lo que
@@ -722,7 +754,7 @@
         st.gen++;
         const cli = st.cli, fila = await escribir('comentarios_sesion', C_CS, { cliente_id: cli, sesion: id, texto: t });
         st.gen++; if (!st.d || st.d.cli !== cli) return;   // mientras se escribía, otra cuenta u otro cliente
-        st.d.cses = [...(st.d.cses || []), ...(fila || [])]; ta.value = ''; borSet(bc, k, null); ta.style.height = '';
+        st.d.cses = sinRepetir(st.d.cses || [], fila); ta.value = ''; borSet(bc, k, null); ta.style.height = '';
         caja.replaceChildren(...[].concat(hilo())); caja.lastElementChild && caja.scrollIntoView({ block: 'end' }); st.sucio = true; avisar(fila, '');
       } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; }
     });
@@ -773,15 +805,19 @@
   // y lo que se lee de ella (su tipo y su nombre), como su «Vista cliente» (mesa.js: sesSubCli, sesQueCli)
   const subSes = x => { const n = nomSes(x); return [n !== String(x.nombre || '').trim() ? n : '', horasSes(x)].filter(Boolean).join(' · '); };
   const queSes = (x, sep = ': ') => { const n = nomSes(x), t = String(x.nombre || '').trim(); return !t || t === n ? n : n + sep + t; };
-  const chipSes = x => h('span', { class: 'chip ses' + (reu(x) ? ' reu' : '') },
-    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), nomSes(x) !== String(x.nombre || '').trim() ? h('span', { class: 'sr', text: nomSes(x) + ': ' }) : null, h('span', { class: 'cn', text: x.nombre })), x.sin_hora ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
+  // una sesión en su día; la de varios días, cada día, con la hora solo el primero (D-692, como su «Vista cliente» y el esporádico)
+  const chipSes = (x, d) => h('span', { class: 'chip ses' + (reu(x) ? ' reu' : '') },
+    h('span', { class: 'cl' }, ico(reu(x) ? 'users' : 'clap', 'cses'), nomSes(x) !== String(x.nombre || '').trim() ? h('span', { class: 'sr', text: nomSes(x) + ': ' }) : null, h('span', { class: 'cn', text: x.nombre })), x.sin_hora || (d && diaDe(x.inicio) !== d) ? null : h('span', { class: 'ct', text: horaDe(x.inicio) }));
   // una entrega en su día (D-297): entregada, con su ✓; si no, en camino
   const chipEnt = e => h('span', { class: 'chip entg' + (e.entregada ? ' hecha' : '') },
     h('span', { class: 'cl' }, e.entregada ? ico('check', 'cses') : null, h('span', { class: 'sr', text: 'Entrega: ' }), h('span', { class: 'cn', text: e.que }), h('span', { class: 'sr', text: e.entregada ? ', entregada' : ', en camino' })));
   function pintarCalendario() {
     const m = st.mes, [y, mo] = m.split('-').map(Number), d0 = new Date(Date.UTC(y, mo - 1, 1)), dias = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-    const lun = (d0.getUTCDay() + 6) % 7, H = hoy(), pubs = delMes(m).filter(p => p.fecha), ses = st.d.ses.filter(x => x.mes === m), ents = (st.d.ents || []).filter(e => e.fecha.slice(0, 7) === m);
-    const deDia = d => [...pubs.filter(p => diaDe(p.fecha) === d).map(p => [p.fecha, chip(p)]), ...ses.filter(x => diaDe(x.inicio) === d).map(x => [x.inicio, chipSes(x)]), ...ents.filter(e => e.fecha === d).map(e => [e.fecha + 'T23:59', chipEnt(e)])].sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
+    const lun = (d0.getUTCDay() + 6) % 7, H = hoy(), pubs = delMes(m).filter(p => p.fecha), ents = (st.d.ents || []).filter(e => e.fecha.slice(0, 7) === m);
+    // las sesiones que duran algún día de este mes, cada una en todos sus días (D-692): la de varios días, la primera de cada día
+    const ini = m + '-01', fin = `${m}-${String(dias).padStart(2, '0')}`, ses = st.d.ses.filter(x => x.inicio && diaDe(x.inicio) <= fin && ultDiaSes(x) >= ini);
+    const larga = x => ultDiaSes(x) > diaDe(x.inicio), sesDias = x => { const l = []; for (let d = diaDe(x.inicio) < ini ? ini : diaDe(x.inicio), i = 0; d <= ultDiaSes(x) && d <= fin && i < 62; d = new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10), i++) l.push(d); return l; };
+    const deDia = d => [...pubs.filter(p => diaDe(p.fecha) === d).map(p => [p.fecha, chip(p)]), ...ses.filter(x => diaDe(x.inicio) <= d && ultDiaSes(x) >= d).map(x => [larga(x) ? '' : x.inicio, chipSes(x, d)]), ...ents.filter(e => e.fecha === d).map(e => [e.fecha + 'T23:59', chipEnt(e)])].sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
     const celdas = [];
     const diasAntes = new Date(Date.UTC(y, mo - 1, 0)).getUTCDate();
     for (let i = 0; i < lun; i++) celdas.push(h('div', { class: 'dia fuera', 'aria-hidden': 'true' }, h('span', { class: 'n', text: String(diasAntes - lun + 1 + i) })));
@@ -789,14 +825,15 @@
     for (let d = 1; celdas.length % 7; d++) celdas.push(h('div', { class: 'dia fuera', 'aria-hidden': 'true' }, h('span', { class: 'n', text: d === 1 ? `1 ${MESES[mo % 12].slice(0, 3)}` : String(d) })));
     const grid = h('div', { class: 'cal', role: 'grid', 'aria-label': 'Calendario de ' + MESES[mo - 1] }, ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => h('span', { class: 'dn', 'aria-hidden': 'true', text: x })), celdas);
     // lista por semanas (a 390): de lunes a domingo
-    const items = [...pubs.map(p => ({ t: p.fecha, p })), ...ses.map(x => ({ t: x.inicio, x })), ...ents.map(e => ({ t: madrid(e.fecha), e }))].sort((a, b) => a.t.localeCompare(b.t));
+    const items = [...pubs.map(p => ({ t: p.fecha, p })), ...ses.flatMap(x => sesDias(x).map(d => ({ t: larga(x) ? '' : x.inicio, x, d }))), ...ents.map(e => ({ t: madrid(e.fecha), e }))]
+      .sort((a, b) => (a.d || diaDe(a.t)).localeCompare(b.d || diaDe(b.t)) || a.t.localeCompare(b.t));
     const lista = h('ol', { class: 'agenda' }); let semAnt = null;
     for (const it of items) {
-      const dia = diaDe(it.t), dd = new Date(dia + 'T12:00:00Z'), w = (dd.getUTCDay() + 6) % 7, lunes = new Date(dd - w * 864e5).toISOString().slice(0, 10), dom = new Date(dd.getTime() + (6 - w) * 864e5).toISOString().slice(0, 10);
+      const dia = it.d || diaDe(it.t), dd = new Date(dia + 'T12:00:00Z'), w = (dd.getUTCDay() + 6) % 7, lunes = new Date(dd - w * 864e5).toISOString().slice(0, 10), dom = new Date(dd.getTime() + (6 - w) * 864e5).toISOString().slice(0, 10);
       if (lunes !== semAnt) { semAnt = lunes; const n = Math.floor((+dia.slice(8) + lun - 1) / 7) + 1, mismo = lunes.slice(5, 7) === dom.slice(5, 7);
         lista.append(h('li', { class: 'sem', text: `Semana ${n} · ${mismo ? +lunes.slice(8) : diaCorto(lunes)} – ${diaCorto(dom)}` })); }
       const est = it.p ? (it.p.estado === 'por_aprobar' ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : ['aprobada', 'programada', 'publicada'].includes(it.p.estado) ? ico('check', 'ok') : it.p.estado === 'cambios' ? ico('pen', 'cb') : null) : it.e && it.e.entregada ? ico('check', 'ok') : null;
-      const hora = it.p ? (it.p.sin_hora ? '' : horaDe(it.p.fecha)) : it.e ? '' : (it.x.sin_hora ? '' : horaDe(it.x.inicio));
+      const hora = it.p ? (it.p.sin_hora ? '' : horaDe(it.p.fecha)) : it.e ? '' : (it.x.sin_hora || it.d !== diaDe(it.x.inicio) ? '' : horaDe(it.x.inicio));
       const cont = [h('span', { class: 'd' }, h('b', { text: String(+dia.slice(8)) }), h('span', { text: dsem(dia).slice(0, 3) })),
         h('span', { class: 'c ' + (it.p ? it.p.tipo : it.e ? 'entg' + (it.e.entregada ? ' hecha' : '') : 'ses' + (reu(it.x) ? ' reu' : '')), text: it.p ? it.p.nombre : it.e ? it.e.que : it.x.nombre }), h('span', { class: 'h', text: hora }), h('span', { class: 's' }, est)];
       lista.append(h('li', {}, it.p ? h('button', { type: 'button', class: 'ag', 'data-pid': it.p.pid, onclick: () => abrir(it.p.pid), 'aria-label': `${it.p.nombre} · ${fechaPub(it.p)} · ${ESTADO[it.p.estado][0]}` }, cont) : h('div', { class: 'ag' }, cont)));
@@ -941,7 +978,7 @@
     const T = res.tipos || [], maxT = Math.max(1, ...T.map(t => t.alcance));
     return h('section', { class: 'card', 'aria-labelledby': 'h-comofue', 'data-p': 'comofue' },
       h('div', { class: 'ti' }, h('h2', { id: 'h-comofue', text: 'Cómo fue ' + mesNom(p) }), h('span', { text: n === 1 ? '1 publicación' : num(n) + ' publicaciones' })),
-      zernio(cli), h('div', { class: 'cif' }, fichas), h('p', { class: 'sub', text: 'Frente a ' + MESES[+ant.slice(5, 7) - 1] }),
+      zernio(cli), h('div', { class: 'cif' }, fichas), Object.values(c).some(x => x && x.anterior != null) ? h('p', { class: 'sub', text: 'Frente a ' + MESES[+ant.slice(5, 7) - 1] }) : null,   // solo con algo con qué comparar (D-693, como informe.js)
       P.length ? [h('p', { class: 'h3', text: 'Alcance de cada publicación' }), barras, h('div', { class: 'fechas' }, h('span', { text: diaCorto(P[0].fecha) }), P.length > 1 ? h('span', { text: diaCorto(P[P.length - 1].fecha) }) : null), dato] : null,
       T.length ? [h('p', { class: 'h3', text: 'Alcance medio por tipo' }), h('div', { class: 'tp' }, T.map(t => { const b = h('i'); b.style.width = Math.max(t.alcance ? 1 : 0, t.alcance / maxT * 100).toFixed(1) + '%'; return [h('span', { text: t.tipo }), h('span', {}, b), h('em', { text: cifra(t.alcance) })]; }))] : null,
       res.frase ? h('p', { class: 'frase', text: res.frase }) : null);
@@ -1003,7 +1040,7 @@
           st.gen++;
           const cli = st.cli, fila = await escribir('comentarios', C_COM, { cliente_id: cli, pid: p.pid, version: (st.abierta && st.abierta.version) || p.version, diapositiva: dia, texto: t });
           st.gen++; if (!st.d || st.d.cli !== cli) return;   // mientras se escribía, otra cuenta u otro cliente
-          st.d.coms.push(...(fila || [])); ta.value = ''; borSet(bc, 'portal-borrador-' + p.pid, null); ta.style.height = '';
+          st.d.coms = sinRepetir(st.d.coms, fila); ta.value = ''; borSet(bc, 'portal-borrador-' + p.pid, null); ta.style.height = '';
           pintarHoja(); pintar(); avisar(fila, '');
         } catch (e) { err.textContent = msgError(e); err.hidden = false; env.disabled = false; if (e.status === 409) await refrescar(true); }
       });
@@ -1061,7 +1098,7 @@
       const cli = st.cli, fila = await escribir('aprobaciones', C_APR, { cliente_id: cli, pid, version, decision, motivo, diapositiva });
       st.gen++;
       if (!st.d || st.d.cli !== cli) return false;   // mientras se escribía, otra cuenta u otro cliente: lo de ahora ya no es esto
-      st.d.aprs = (fila || []).some(deEnsayo) ? juntaAprs(st.d.aprs, fila) : [...st.d.aprs, ...(fila || [])];
+      st.d.aprs = (fila || []).some(deEnsayo) ? juntaAprs(st.d.aprs, fila) : sinRepetir(st.d.aprs, fila);
       const p = st.d.pubs.find(x => x.pid === pid);   // un repaso pudo traer otra lista mientras tanto (lección 97)
       if (p) p.estado = decision === 'aprobada' ? 'aprobada' : decision === 'cambios' ? 'cambios' : 'por_aprobar';
       avisar(fila, decision === 'aprobada' ? 'Aprobada. Queda lista para programar.' : decision === 'cambios' ? 'Enviado: Kevin verá lo que cambiarías.' : 'Hecho: vuelve a esperar tu decisión.');

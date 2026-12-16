@@ -19728,7 +19728,9 @@
       M._in.NUBE.activa = true;
       M.nube._estado({ fase: 'guardado' }); ok(chip() && !chip().hidden && chip().textContent === 'En la nube', 'al día: ' + (chip() && chip().textContent));
       M.nube._estado({ fase: 'guardado', cola: 4 }); igual(chip().textContent, '4 cambios por subir', 'con cambios esperando la calma, nunca «guardado»');
-      M.nube._estado({ fase: 'sin_conexion', cola: 3 }); igual(chip().textContent, 'Sin conexión · 3 cambios en cola', 'sin conexión');
+      Object.defineProperty(W.navigator, 'onLine', { configurable: true, get: () => false });   // sin red de verdad: con la red bien es el servidor (D-683)
+      try { M.nube._estado({ fase: 'sin_conexion', cola: 3 }); igual(chip().textContent, 'Sin conexión · 3 cambios en cola', 'sin conexión'); } finally { delete W.navigator.onLine; }
+      M.nube._estado({ fase: 'sin_conexion', cola: 3 }); igual(chip().textContent, 'El servidor no contesta · 3 cambios en cola', 'el servidor que no contesta (D-683)');
       M.nube._estado({ fase: 'pausada', tiene: { dispositivo: 'mac-chrome-1a2b3c4d5e6f7a8b' } }); igual(chip().textContent, 'Pausada: abierta en Mac · Chrome (1a2b)', 'pausada');
       M.nube._estado({ fase: 'subiendo', sinSubir: 2 }); igual(chip().textContent, 'Subiendo… · 2 sin subir', 'subiendo con lo que quedó sin subir');
       const be = W.getComputedStyle(chip(), '::before'); ok(/url\(/.test(be.maskImage || be.webkitMaskImage || ''), 'sin su icono');
@@ -34487,8 +34489,9 @@
       igual([mvTxt(jbFila('sync').querySelector('.mv-aj-t')), jbVal('sync'), jbFila('sync').dataset.a], ['Sincronización', 'Sin nube', 'nube'], '«Sin nube»');
       igual(jbFilas(), ['tema', 'avisos', 'sync', 'version', 'buscar'], 'su sitio');
       ok(!W.document.querySelector('#movil header .nube'), 'la cabecera lo dice también');
-      jbNube('sin_conexion', { sinSubir: 2 }); await espera(200);
-      igual([jbVal('sync'), jbFila('sync').dataset.a], ['Sin red · 2 sin subir', 'sinsubir'], 'sin conexión y con dos sin subir');
+      Object.defineProperty(W.navigator, 'onLine', { configurable: true, get: () => false });   // sin red de verdad: con la red bien es el servidor (D-683)
+      try { jbNube('sin_conexion', { sinSubir: 2 }); await espera(200);
+      igual([jbVal('sync'), jbFila('sync').dataset.a], ['Sin red · 2 sin subir', 'sinsubir'], 'sin conexión y con dos sin subir'); } finally { delete W.navigator.onLine; }
       jbNube('otra_cuenta', { sinSubir: 0 }); await espera(200);
       igual([jbVal('sync'), jbFila('sync').dataset.a], ['Otra cuenta', 'otracuenta'], '«Otra cuenta»');
       jbFila('sync').click(); await hojaCara('[data-a="salir"]', 'la hoja de «Otra cuenta»');
@@ -36917,7 +36920,7 @@
       M._in.NUBE.activa = true;
       M.nube._estado({ fase: 'sin_conexion', cola: 1 }); igual(W.getComputedStyle(q('.appbar .vv-est')).fontSize, W.getComputedStyle(nb).fontSize, 'la letra del estado de la nube');
       M.nube._estado({ fase: 'guardado' }); igual(W.getComputedStyle(nb).display, 'none', '«En la nube» sigue a la vista');
-      for (const [x, txt] of [[{ fase: 'guardado', sinSubir: 2 }, 'En la nube'], [{ fase: 'guardado', cola: 3 }, '3 cambios por subir'], [{ fase: 'sin_conexion', cola: 1 }, 'Sin conexión'], [{ fase: 'recargar' }, 'Recarga para bajar lo último'], [{ fase: 'vieja' }, 'Versión vieja'], [{ fase: 'sin_sesion' }, 'Nube: entra']]) {
+      for (const [x, txt] of [[{ fase: 'guardado', sinSubir: 2 }, 'En la nube'], [{ fase: 'guardado', cola: 3 }, '3 cambios por subir'], [{ fase: 'sin_conexion', cola: 1 }, 'El servidor no contesta'], [{ fase: 'recargar' }, 'Recarga para bajar lo último'], [{ fase: 'vieja' }, 'Versión vieja'], [{ fase: 'sin_sesion' }, 'Nube: entra']]) {
         M.nube._estado(x); ok(W.getComputedStyle(nb).display !== 'none' && nb.textContent.startsWith(txt), 'se ocultó «' + nb.textContent + '»');
       }
       M._test.soloMira(false); M.nube._estado({ fase: 'guardado' }); ok(W.getComputedStyle(nb).display !== 'none', 'apagado, «En la nube» no se ve'); vaOn();
@@ -44514,6 +44517,47 @@
     } finally { W.IDBObjectStore.prototype.put = p0; }
     ok((await M.material.cargar([{ nombre: 'Cámara JJ5', familia: 'Foto', tipo: 'foto' }])).ok, 'material con sitio');
     await sinTareas();
+  });
+  prueba('JJ6', 'En el iPhone, si el servidor no contesta con la red bien, dice «El servidor no contesta», no «Sin conexión» (6.9, D-683); y si tras un cambio la lista de avisos no sube, lo intenta otra vez y, si sigue sin subir, lo dice; con el siguiente cambio sube (6.11, D-684)', async () => {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo();
+    const ahora = new W.Date().toISOString(), hoyD = M._in.hoy();
+    const R = [{ id: 'tkjj6tarea00001', tipo: 'tarea', txt: 'Tarea JJ6 uno', fecha: hoyD, creada: ahora, at: ahora }, { id: 'tkjj6tarea00002', tipo: 'tarea', txt: 'Tarea JJ6 dos', fecha: hoyD, creada: ahora, at: ahora }];
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        const casilla = id => W.document.querySelector(`#movil [data-a="hecha"][data-id="${id}"]`);
+        try {
+          await M.movil.releer(); await irMovil('#tareas', '#movil [data-a="hecha"][data-id="tkjj6tarea00001"]');
+          ok(W.navigator.onLine !== false, 'la prueba necesita la red «bien»');
+          // the server doesn't answer, the wifi is fine
+          C.corte.red = false; sinAviso(); casilla('tkjj6tarea00001').click();
+          await hasta(() => /sin subir/.test(avisoCara()), 15000, 'el aviso');
+          igual(avisoCara(), 'El servidor no contesta: tu cambio espera en «sin subir».', 'el aviso');
+          jbNube('sin_conexion'); const arriba = () => mvTxt(W.document.querySelector('#movil header .nube .num') || W.document.createElement('i'));   // the cloud's phase when it notices (it looks every 10 s)
+          await hasta(() => arriba() === 'Sin servidor', 4000, 'el aviso de arriba');
+          M.movil._C.nube(); const h = await hojaCara('.ex', 'la hoja «La nube»');
+          ok(/^El servidor no contesta\. Lo que ves es de las /.test(mvTxt(h.querySelector('.ex'))), 'la hoja: ' + mvTxt(h.querySelector('.ex')));
+          clicCara('#movil .hoja [data-a="cerrarhoja"]');
+          await C.fin(); await sinTareas(); await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
+          Object.assign(C, await nubeCara(key));
+          // the avisos don't go up: once more, then said; with the next change, up
+          let n = 0, bien = false; M._test.avReintento(50);
+          M._test.avPoner(async () => { n++; return bien ? { ok: true } : { ok: false, error: { codigo: 'prueba' } }; });
+          await M.movil.releer(); await irMovil('#tareas', '#movil [data-a="hecha"][data-id="tkjj6tarea00002"]');
+          sinAviso(); casilla('tkjj6tarea00002').click();
+          await hasta(() => !M.movil._ST.guardando && /avisos/.test(avisoCara()), 15000, 'el aviso de los avisos');
+          igual(avisoCara(), 'Guardado, pero los avisos de este iPhone no se pusieron al día: se intenta otra vez con tu próximo cambio.', 'el aviso');
+          ok((await M._in.idbGet('tareas', 'tkjj6tarea00002')).hecha, 'la tarea no se guardó');
+          igual(n, 2, 'los intentos de subir la lista');
+          bien = true; await hasta(() => casilla('tkjj6tarea00001') && !casilla('tkjj6tarea00001').disabled, 6000, 'la casilla');
+          sinAviso(); casilla('tkjj6tarea00001').click();
+          await hasta(() => !M.movil._ST.guardando && (M._test.avUlt() || {}).ok, 15000, 'con el siguiente cambio no subió');
+          igual(n, 3, 'los intentos');
+          ok(!/avisos/.test(avisoCara()), 'sigue diciendo lo de los avisos: ' + avisoCara());
+        } finally { M._test.avPoner(null); M._test.avReintento(null); await C.fin(); }
+      });
+    } finally { await sinTareas(); await M._test.avBorrarTodo(); }
   });
   // ---- /mesa-100 · lote 2 ----
 

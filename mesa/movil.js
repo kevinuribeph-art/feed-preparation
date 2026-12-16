@@ -1055,7 +1055,7 @@
     const e = ST, q = sinSubirN();
     const d = (k, ico, t, a) => ({ k, ico, t, a: a || (q ? 'sinsubir' : 'nube'), cola: q, lbl: t + (q ? `, ${q} sin subir` : '') });
     switch (e.fase) {
-      case 'sin_conexion': return d('off', 'nubeoff', q ? 'Sin red' : 'Sin conexión');   // la hora, en la hoja «La nube»
+      case 'sin_conexion': return d('off', 'nubeoff', X().caida(q ? 'chipCola' : 'chip', '', e.red));   // la hora, en la hoja «La nube»; la red o el servidor, del núcleo (D-683)
       case 'sin_sesion': return d('off', 'nubeoff', 'Entra otra vez', 'entrar');
       case 'sin_codigo': return d('off', 'alerta', 'Falta el código', 'codigo');
       case 'otra_cuenta': return d('err', 'alerta', 'Otra cuenta', 'otracuenta');
@@ -3370,7 +3370,7 @@
   function hojaNube() {
     const e = ST, t = e.vistoA ? horaDe(e.vistoA) : '';
     const quien = e.tiene && e.tiene.dispositivo && M.nube.nombreDe ? M.nube.nombreDe(e.tiene.dispositivo) : '';
-    const txt = e.fase === 'sin_conexion' ? `Sin conexión. Lo que ves es de las ${t}: al volver la red, baja lo nuevo.` : `Lo que ves está al día a las ${t}.${quien ? ` La Mesa está abierta en ${quien}; mirar no la coge.` : ' Mirar no coge la Mesa.'}`;
+    const txt = e.fase === 'sin_conexion' ? X().caida('hoja', t, e.red) : `Lo que ves está al día a las ${t}.${quien ? ` La Mesa está abierta en ${quien}; mirar no la coge.` : ' Mirar no coge la Mesa.'}`;
     hoja(`<h2>La nube</h2><p class="ex">${esc(txt)}</p><div class="botones"><button type="button" class="btn sua ancho" data-a="cerrarhoja">Cerrar</button></div>`, { etiqueta: 'La nube' });   // sin «Bajar ahora»: mira cada 10 s (D-271, punto 8)
   }
 
@@ -3642,7 +3642,7 @@
       }
       if (t && /^(parada|dormida)$/.test(t.error)) throw new Error('La Mesa sigue en otra pestaña de este iPhone: tu cambio espera en «sin subir».');
       if (t && t.error === 'apagada') throw new Error('Sin nube en este iPhone: tu cambio espera en «sin subir».');
-      throw new Error(t && t.error === 'sin_conexion' ? 'Sin conexión: tu cambio espera en «sin subir».' : t && t.error === 'sin_sesion' ? 'Tu sesión se cerró: entra otra vez.' : t && t.error === 'verificacion' ? 'Falta el código de tu app.' : 'No se pudo coger la Mesa' + (t && t.error ? ` (${t.error})` : '') + '.');
+      throw new Error(t && t.error === 'sin_conexion' ? X().caida('espera', '', ST.red) : t && t.error === 'sin_sesion' ? 'Tu sesión se cerró: entra otra vez.' : t && t.error === 'verificacion' ? 'Falta el código de tu app.' : 'No se pudo coger la Mesa' + (t && t.error ? ` (${t.error})` : '') + '.');
     }
   }
   // apuntar: la operación entra en la cola (un doble toque, una vez; otra del mismo campo que aún no se aplicó, sustituida)
@@ -3671,7 +3671,7 @@
     const red = !sinRed(), nube = nubeLista();
     const ids = apuntar(ops, red && nube ? 'nueva' : 'quedo');
     pintarSiQuieto();   // lo que se ve al tocar sale en el acto: el valor nuevo con su aro (D-271, punto 9)
-    if (!red) { aviso('Sin conexión: tu cambio espera en «sin subir».', { error: true, ms: 7000 }); return false; }
+    if (!red) { aviso(X().caida('espera', '', ST.red), { error: true, ms: 7000 }); return false; }   // sin red, o el servidor que no contesta (D-683)
     if (!nube) { aviso('Sin nube en este iPhone: tu cambio espera en «sin subir».', { error: true, ms: 7000 }); return false; }
     for (let i = 0; RUN && !RUN.g && i < 50; i++) { const r0 = RUN; await r0.catch(() => null); if (RUN === r0) break; }   // «Subir encima» o «Descartar» de la nube en marcha: primero acaba (nunca en bucle)
     if (!RUN) {

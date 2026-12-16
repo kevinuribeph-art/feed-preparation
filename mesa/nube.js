@@ -1572,7 +1572,7 @@
         `<button type="button" class="btn2" data-nube="cancelar">Cancelar</button><button type="button" class="btn2" data-nube="esperar">Esperar más</button><button type="button" class="btn" data-nube="forzar" data-visto="${esc(e.turno)}">Usarla aquí</button>`));
     }
     capaFuera();
-    if (r.error !== 'parada' && r.error !== 'cancelado' && r.error !== 'ocupado') X().toast(r.error === 'sin_conexion' ? 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.' : `No se ha podido pedir la Mesa (${r.error}). Vuelve a intentarlo.`, { error: true });
+    if (r.error !== 'parada' && r.error !== 'cancelado' && r.error !== 'ocupado') X().toast(r.error === 'sin_conexion' ? X().caida('pedir') : `No se ha podido pedir la Mesa (${r.error}). Vuelve a intentarlo.`, { error: true });
   }
   async function forzar(visto) {
     if (USANDO) return;
@@ -1596,7 +1596,7 @@
       case 'guardado': return [e.cola || nf ? 'sube' : 'ok', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : e.cola ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} por subir` : 'En la nube', q];   // nunca «guardado» sin estarlo (y no dos «Guardado» en la cabecera)
       case 'subiendo': return ['sube', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : 'Subiendo…', q];   // el mismo texto en las dos fases: no parpadea
       case 'bajando': case 'abriendo': return ['sube', 'Bajando…', ''];
-      case 'sin_conexion': return ['off', `Sin conexión · ${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} en cola`, q];
+      case 'sin_conexion': return ['off', `${X().caida('cola')} · ${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} en cola`, q];   // la red o el servidor (D-683)
       case 'pausada': return X().mira && !MOVIL_G ? (e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : e.mirarMal ? ['aviso', 'No baja lo nuevo', ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
       case 'esperando': return ['sube', `Esperando a ${nombreDe(e.tiene && e.tiene.dispositivo)}…`, ''];
       case 'recargar': return ['aviso', 'Recarga para bajar lo último', q];

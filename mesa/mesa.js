@@ -1940,6 +1940,14 @@
   // looks (D-554) isn't a disk problem: there, as before, the label
   let SAVE_MAL = null;                   // {B, n, t}: the board that couldn't be saved
   const esCupo = e => !!e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
+  // what a failure to reach the server is (D-683): the network, if the device says it is offline; if not, the server, which doesn't
+  // answer (with the wifi fine, «Sin conexión» sent Kevin to look at his wifi). Its words, for the iPhone (movil.js) and the Mac (nube.js)
+  const CAIDA = {
+    red: { espera: 'Sin conexión: tu cambio espera en «sin subir».', chip: 'Sin conexión', chipCola: 'Sin red', cola: 'Sin conexión', hoja: 'Sin conexión. Lo que ves es de las {t}: al volver la red, baja lo nuevo.', pedir: 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.' },
+    servidor: { espera: 'El servidor no contesta: tu cambio espera en «sin subir».', chip: 'Sin servidor', chipCola: 'Sin servidor', cola: 'El servidor no contesta', hoja: 'El servidor no contesta. Lo que ves es de las {t}: en cuanto conteste, baja lo nuevo.', pedir: 'El servidor no contesta: no se ha podido pedir la Mesa. Vuelve a intentarlo.' }
+  };
+  // enLinea: what the face knows of its network (the iPhone's, from its online and offline events); false, the network
+  const caida = (k, t = '', enLinea) => CAIDA[enLinea === false || navigator.onLine === false ? 'red' : 'servidor'][k].replace('{t}', t);
   function toastFuera(key) { if (shellReady()) root.querySelectorAll('.toasts .toast').forEach(el => { if (el.dataset.msg === key) el.remove(); }); }
   function saveMal(B, e) {
     setSave('No se pudo guardar', true);
@@ -11292,7 +11300,17 @@ ${TK_FUENTES}
     return cambia.length + hs.length;
   }
   // every change of the iPhone (D-471): the list of avisos up too, with the Mesa still taken
-  async function operarMovil(op) { const r = await operarMovil0(op); if (r && r.ok && NUBE.activa && !(op && /^(aviso[A-Z]|avAjuste$)/.test(op.campo || ''))) await avSubir().catch(() => null); return r; }   // those of the avisos already put it up (D-646)
+  async function operarMovil(op) {
+    const r = await operarMovil0(op);
+    if (r && r.ok && NUBE.activa && !(op && /^(aviso[A-Z]|avAjuste$)/.test(op.campo || ''))) {   // those of the avisos already put it up (D-646)
+      // failing, once more; still failing, said (D-684): its huella isn't kept, so the next change of the iPhone (or the Mac's Mesa) puts it up
+      let a = await avSubir().catch(() => null);
+      if (!(a && a.ok) && !(a && a.error === 'sin nube')) { await new Promise(res => setTimeout(res, AV_REINTENTO)); a = await avSubir().catch(() => null); }
+      if (!(a && a.ok) && !(a && a.error === 'sin nube')) r.avisos = [...(r.avisos || []), 'Guardado, pero los avisos de este iPhone no se pusieron al día: se intenta otra vez con tu próximo cambio.'];
+    }
+    return r;
+  }
+  let AV_REINTENTO = 1500;   // the battery shortens it
   async function operarMovil0(op) {
     if (!MOVIL) return { error: 'solo en el móvil' };
     if (locked) return { error: 'sin turno' };
@@ -13377,7 +13395,7 @@ ${TK_FUENTES}
     bandejaVista, trayFiltro, trayTodas, paraPoner, trayDeVista,   // the client's tray as the trays show it (D-041)
     trayFiltroV, marcaDe, usoTexto, marcaTitulo,   // its filter and the marks of the used photos (D-122, mesa ≥ 3.93)
     toast, esc, isReel, isCarousel, publishList, same, refsOf, uploadsBusy, rectFor, baseCrop, cropOf, postRect, gridRect, dims, fmtRatio,
-    getBlob, makeThumb, loadThumbs, idbGet, idbPut, idbDel, idbAll, editarCliente, esperar, estilo, soltarArchivo, aBandeja, thumbFromBitmap, refsTodo, cssq, lsGet, lsSet, addMonths, utc, newId, deleteIfUnused, loadClients, FONT, FMT_LABEL,
+    caida, getBlob, makeThumb, loadThumbs, idbGet, idbPut, idbDel, idbAll, editarCliente, esperar, estilo, soltarArchivo, aBandeja, thumbFromBitmap, refsTodo, cssq, lsGet, lsSet, addMonths, utc, newId, deleteIfUnused, loadClients, FONT, FMT_LABEL,
     dName, delList, sweepDesigns, switching: () => switching > 0, setBusy, histAmend, histMarca, histJuntar, clearToasts, igPieces, dibujoHecho, dibujoEspera,
     // for the calendar (calendario.js, mesa ≥ 3.32)
     ESTADOS, estadoDe, zFallo, zFalloSola, zfTexto, pastList, boardMonths, curCd, cycleStart, cycleEnd, cycleOfDay, localDay, localTime, dOnly, fmtDate, shortLabel,
@@ -13415,7 +13433,8 @@ ${TK_FUENTES}
     entBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); entGen++; await tx('entregas', 'readwrite', st => st.clear()); ENT = new Map(); entAvisar(false); },   // D-290
     avBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); avGen++; await tx('avisos', 'readwrite', st => st.clear()); AVS = new Map(); avAvisar(false); },   // D-471
     zfPoner: l => { ZF = new Map((l || []).map(e => [e.mesa, e])); }, zfTomar: l => (l || []).map(zfTomar),
-    avPoner: f => { AV_PONER = f || null; avSubida = ''; }, avSubir: o => avSubir(o), avUlt: () => avUlt, avAlDia: () => avAparatoAlDia(), avSesion: f => { avSesion = f || AV_SES0; }, zfDevueltasBorrar: () => { ZFD = null; try { localStorage.removeItem('mesa-zernio-devueltas'); } catch (e) { /* */ } },   // D-471, D-472   // the battery: what Zernio said, without the server (D-472)
+    avPoner: f => { AV_PONER = f || null; avSubida = ''; }, avReintento: ms => { AV_REINTENTO = ms == null ? 1500 : ms; },   // D-684
+    avSubir: o => avSubir(o), avUlt: () => avUlt, avAlDia: () => avAparatoAlDia(), avSesion: f => { avSesion = f || AV_SES0; }, zfDevueltasBorrar: () => { ZFD = null; try { localStorage.removeItem('mesa-zernio-devueltas'); } catch (e) { /* */ } },   // D-471, D-472   // the battery: what Zernio said, without the server (D-472)
     campBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); campGen++; await tx('campanas', 'readwrite', st => st.clear()); CAMP = new Map(); campAvisar(false); },   // D-391
     estBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); estGen++; await tx(['estilos', 'enviados'], 'readwrite', o => { o.estilos.clear(); o.enviados.clear(); }); EST = new Map(); ENV = new Map(); estAvisar(false); },   // the battery's: the styles and what went to the web (D-355, D-356)
     mesBorrarTodo: async () => { if (NUBE.activa) throw new Error('con la nube encendida no se vacía nada (D-256)'); mesGen++; await tx('meses', 'readwrite', st => st.clear()); MES = new Map(); mesAvisar(false); },   // the battery's months (D-238)

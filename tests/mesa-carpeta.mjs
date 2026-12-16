@@ -11,6 +11,13 @@
 // MC5 las copias de lo que comparte con el portal (supa.js y 5 de marca/) son iguales byte a byte a las de portal/
 // MC7 cada fallo se ve: falta el worker, un icono, algo de movil.html, entra algo ajeno, otra CSP en movil.html, una cabecera de
 //     menos, el comodín de Supabase en una de las dos, sin Permissions-Policy, una copia distinta
+// ---- mesa-100 · lote 7 ---- la caché larga (D-721): lo pedido con ?v= se guarda un año en el navegador
+// JN1 _headers da `Cache-Control: public, max-age=31536000, immutable` justo a lo que se pide con ?v= (los .js de las dos páginas y el
+//     worker de nube.js) y a nada más: las páginas, el manifiesto, los iconos, los kits y las fuentes siguen como los da Pages
+// JN2 nada pide un .js sin ?v= (un <script> de las páginas, el worker, importScripts o import())
+// JN3 un archivo que cambió frente a origin/main (o MESA_BASE) sube su ?v= en cada página que lo pide (el worker, FOTOS_V)
+// JN4 cada fallo se ve: sin la regla, la caché larga para todo, un .js sin ?v=, un archivo cambiado sin subir su ?v= o FOTOS_V
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, cpSync, readdirSync, statSync, unlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -68,6 +75,68 @@ function revisar(d, p) {
   return mal;
 }
 
+// ---- mesa-100 · lote 7 ----
+// Las cabeceras que daría Pages a una ruta con este _headers: cada regla que casa suma las suyas (dos con el mismo nombre se juntan
+// con una coma, como en Pages; `! Nombre` la quita); `*` casa con cualquier cosa y `:nombre` con un trozo sin barra.
+export const LARGA = 'public, max-age=31536000, immutable';
+function reglas(cab) {
+  const out = []; let r = null;
+  for (const l of cab.split('\n')) {
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    if (!/^\s/.test(l)) { r = { patron: l.trim(), h: [] }; out.push(r); continue; }
+    const m = /^\s+(!\s*)?([A-Za-z0-9-]+)\s*(?::\s*(.*))?$/.exec(l);
+    if (r && m) r.h.push({ quita: !!m[1], n: m[2].toLowerCase(), v: (m[3] || '').trim() });
+  }
+  return out;
+}
+const casa = (patron, ruta) => new RegExp('^' + patron.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+  .replace(/:[A-Za-z]\w*/g, '[^/]+') + '$').test(ruta);
+export function cabeceras(cab, ruta) {
+  const h = {};
+  for (const r of reglas(cab)) if (casa(r.patron, ruta)) for (const x of r.h) { if (x.quita) delete h[x.n]; else h[x.n] = h[x.n] ? h[x.n] + ', ' + x.v : x.v; }
+  return h;
+}
+// Lo que se pide con ?v=, con la versión de cada sitio que lo pide: {archivo: {'index.html': '1.3', 'movil.html': '1.3'}}. `lee(f)`
+// da el texto de mesa/f (del disco o de otro commit) o null.
+export function versiones(lee) {
+  const v = {};
+  for (const p of ['index.html', 'movil.html']) for (const m of (lee(p) || '').matchAll(/(?:src|href)="([^"?]+)\?v=([^"]+)"/g)) (v[m[1]] ||= {})[p] = m[2];
+  const nube = lee('nube.js') || '', fv = (/\bFOTOS_V = '([^']+)'/.exec(nube) || [])[1];
+  if (fv && nube.includes("new Worker('nube-fotos.js?v=' + FOTOS_V)")) (v['nube-fotos.js'] ||= {})['FOTOS_V de nube.js'] = fv;
+  return v;
+}
+// JN1 y JN2 sobre una carpeta: una lista vacía es que está bien.
+function revisarCache(d) {
+  const mal = { JN1: [], JN2: [] }, lee = f => existsSync(join(d, f)) ? leer(d, f) : null, v = versiones(lee);
+  const cab = lee('_headers') || '';
+  for (const f of [...todos(d).filter(f => f !== '_headers'), '', 'movil']) {
+    const cc = cabeceras(cab, '/' + f)['cache-control'], larga = !!v[f];
+    if (larga && cc !== LARGA) mal.JN1.push('/' + f + ' sin la caché larga (' + (cc || 'la de Pages') + ')');
+    if (!larga && cc != null) mal.JN1.push('/' + f + ' con Cache-Control «' + cc + '» y se pide sin ?v=');
+  }
+  for (const f of todos(d).filter(f => /\.js$/.test(f))) if (!v[f]) mal.JN2.push(f + ' no se pide con ?v=');
+  for (const p of ['index.html', 'movil.html']) for (const m of (lee(p) || '').matchAll(/(?:src|href)="([^"?]+\.js)"/g)) mal.JN2.push(p + ' pide ' + m[1] + ' sin ?v=');
+  for (const f of todos(d).filter(f => /\.js$/.test(f)))
+    for (const m of leer(d, f).matchAll(/(?:new (?:Shared)?Worker|importScripts|import)\(\s*(['"`])([^'"`]*)\1/g)) if (!m[2].includes('?v=')) mal.JN2.push(f + ' pide ' + m[2] + ' sin ?v=');
+  return mal;
+}
+// JN3: lo que cambió frente a `base(f)` (el texto o los bytes de otro commit, o null si allí no estaba) sin subir su ?v= en algún sitio.
+function olvidados(d, base) {
+  const ahora = versiones(f => existsSync(join(d, f)) ? leer(d, f) : null), antes = versiones(f => { const b = base(f); return b == null ? null : String(b); });
+  const mal = [];
+  for (const [f, sitios] of Object.entries(ahora)) {
+    const b = base(f);
+    if (b == null || !existsSync(join(d, f)) || readFileSync(join(d, f)).equals(Buffer.from(b))) continue;
+    for (const [s, ver] of Object.entries(sitios)) if ((antes[f] || {})[s] === ver) mal.push(f + ' cambió y su versión en ' + s + ' sigue en ' + ver);
+  }
+  return mal;
+}
+const BASE = process.env.MESA_BASE || 'origin/main';
+function baseGit() {
+  try { execFileSync('git', ['-C', RAIZ, 'rev-parse', '--verify', '--quiet', BASE + '^{commit}'], { stdio: 'pipe' }); } catch { return null; }
+  return f => { try { return execFileSync('git', ['-C', RAIZ, 'show', BASE + ':mesa/' + f], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { return null; } };
+}
+
 const tmp = mkdtempSync(join(tmpdir(), 'mesa-carpeta-'));
 try {
   const m = revisar(MESA, RAIZ);
@@ -105,6 +174,41 @@ try {
     d = copia('copia-' + f.replace(/\W/g, '-')); const x = readFileSync(join(d, f)); x[x.length - 1] ^= 1; writeFileSync(join(d, f), x);
     ok(revisar(d, POR).MC5.includes('copia distinta: ' + f), 'MC7 una copia del portal con un byte cambiado (' + f + '), MC5 lo dice');
   }
+
+  // ---- mesa-100 · lote 7 ----
+  const c = revisarCache(MESA), base = baseGit();
+  ok(!c.JN1.length, 'JN1 la caché larga (un año, immutable) justo para lo que se pide con ?v=; las páginas, el manifiesto, los iconos, los kits y las fuentes, sin ella', c.JN1.slice(0, 4).join(', '));
+  ok(!c.JN2.length && Object.keys(versiones(f => existsSync(join(MESA, f)) ? leer(MESA, f) : null)).length >= 30, 'JN2 todo .js se pide con ?v= (las páginas, el worker, importScripts, import())', c.JN2.join(', '));
+  if (!base) ok(false, 'JN3 no hay ' + BASE + ' con el que comparar', 'haz git fetch o pon MESA_BASE=<commit>');
+  else { const o = olvidados(MESA, base); ok(!o.length, 'JN3 lo que cambió frente a ' + BASE + ' sube su ?v= en cada página que lo pide (y FOTOS_V el worker)', o.join(', ')); }
+  // JN4 cada fallo se ve, sobre copias de mesa/ (la base de JN3, la carpeta de ahora)
+  const disco = f => existsSync(join(MESA, f)) ? readFileSync(join(MESA, f)) : null;
+  d = copia('sin-larga'); writeFileSync(join(d, '_headers'), leer(d, '_headers').replace(/^\/\*\.js\n(\s+.*\n?)+/m, ''));
+  ok(revisarCache(d).JN1.includes('/mesa.js sin la caché larga (la de Pages)'), 'JN4 sin la regla de los .js, JN1 lo dice');
+  d = copia('larga-todo'); writeFileSync(join(d, '_headers'), leer(d, '_headers').replace(/^\/\*\n/m, '/*\n  Cache-Control: ' + LARGA + '\n'));
+  let j = revisarCache(d).JN1;
+  ok(j.some(x => x.startsWith('/index.html con Cache-Control')) && j.some(x => x.startsWith('/ con Cache-Control')) && j.some(x => x.startsWith('/mesa.js sin la caché larga')), 'JN4 la caché larga para todo (/*), JN1 lo dice de la página y de los .js', j.slice(0, 3).join(', '));
+  d = copia('js-sin-v'); writeFileSync(join(d, 'movil.html'), leer(d, 'movil.html').replace(/src="movil\.js\?v=[^"]+"/, 'src="movil.js"'));
+  j = revisarCache(d).JN2;
+  ok(j.includes('movil.html pide movil.js sin ?v=') && j.includes('movil.js no se pide con ?v='), 'JN4 un <script> sin ?v=, JN2 lo dice', j.join(', '));
+  d = copia('worker-sin-v'); writeFileSync(join(d, 'nube.js'), leer(d, 'nube.js').replace("new Worker('nube-fotos.js?v=' + FOTOS_V)", "new Worker('nube-fotos.js')"));
+  j = revisarCache(d).JN2;
+  ok(j.includes('nube.js pide nube-fotos.js sin ?v=') && j.includes('nube-fotos.js no se pide con ?v='), 'JN4 el worker sin ?v=, JN2 lo dice', j.join(', '));
+  d = copia('olvido'); writeFileSync(join(d, 'vigia.js'), leer(d, 'vigia.js') + '\n// cambio\n');
+  j = olvidados(d, disco);
+  ok(j.includes('vigia.js cambió y su versión en index.html sigue en ' + versiones(f => leer(MESA, f))['vigia.js']['index.html']) && j.some(x => x.startsWith('vigia.js cambió y su versión en movil.html')), 'JN4 un .js cambiado sin subir su ?v=, JN3 lo dice en las dos páginas', j.join(', '));
+  const vv = versiones(f => leer(MESA, f))['vigia.js']['index.html'], vn = vv + '.1';
+  writeFileSync(join(d, 'index.html'), leer(d, 'index.html').replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vn + '"'));
+  j = olvidados(d, disco);
+  ok(!j.some(x => x.includes('en index.html')) && j.some(x => x.startsWith('vigia.js cambió y su versión en movil.html')), 'JN4 subida en una página y no en la otra, JN3 dice la que falta', j.join(', '));
+  writeFileSync(join(d, 'movil.html'), leer(d, 'movil.html').replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vn + '"'));
+  ok(!olvidados(d, disco).length, 'JN4 cambiado y con su ?v= subido en las dos, JN3 no dice nada');
+  d = copia('fotos-v'); writeFileSync(join(d, 'nube-fotos.js'), leer(d, 'nube-fotos.js') + '\n// cambio\n');
+  j = olvidados(d, disco);
+  ok(j.some(x => x.startsWith('nube-fotos.js cambió y su versión en FOTOS_V de nube.js')), 'JN4 el worker cambiado sin subir FOTOS_V, JN3 lo dice', j.join(', '));
+  writeFileSync(join(d, 'nube.js'), leer(d, 'nube.js').replace(/\bFOTOS_V = '([^']+)'/, (_, x) => "FOTOS_V = '" + x + ".1'"));
+  j = olvidados(d, disco);
+  ok(!j.some(x => x.startsWith('nube-fotos.js')) && j.some(x => x.startsWith('nube.js cambió y su versión en index.html')), 'JN4 con FOTOS_V subido, JN3 pide subir el ?v= de nube.js (FOTOS_V está dentro)', j.join(', '));
 } catch (e) { ok(false, 'la prueba se cortó', (e && (e.stderr ? String(e.stderr) : e.stack)) || e); }
 finally { rmSync(tmp, { recursive: true, force: true }); }
 console.log(fallos ? `${fallos} fallos de ${n}` : `todo bien (${n})`);

@@ -159,6 +159,11 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `index.html` y en `movil.html`, los tres iguales. Si cambias `nube-fotos.js` (el worker de las fotos), sube `FOTOS_V` en `nube.js` y el `?v=` de
   `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `portal/supa.js` o `kits/motor.js`, sube también
   su `?v=` en `index.html` (y en `movil.html` si la carga; `movil.js`, solo allí). Sin esto el navegador sigue sirviendo la versión en caché.
+- **La caché larga (D-721):** `mesa/_headers` guarda un año en el navegador cada `.js` (`/*.js`, `immutable`: todos se piden con `?v=`); las dos
+  páginas, el manifiesto, `kits/*.json`, `kits/fonts/` y `portal/marca/` siguen sin ella. Un archivo cambiado sin subir su `?v=` (el worker,
+  `FOTOS_V`) se quedaría viejo hasta un año: `node tests/mesa-carpeta.mjs` (JN3) lo compara con `origin/main` (al día: `git fetch`) y falla.
+  Un `.js` nuevo, siempre con `?v=` (JN2). Tras publicar, `curl -sI` de un `.js` con `?v=` (la caché larga) y de `/`, `movil.html`, el
+  manifiesto, un kit, una fuente y un icono (sin ella).
 - Si un tablero empieza a guardar algo que el código anterior no conoce, sube también la versión de IndexedDB en `db()`: si no, una pestaña antigua lo pisa (D-060).
 - Si subes la versión de IndexedDB, tras comprobar con curl que Pages sirve la nueva, sube la mínima del servidor a esa versión
   de la Mesa (`node tools/web.mjs mesa-version real <x.yy> --si`, con su OK): una Mesa más vieja deja de bajar y subir y pide recargar (D-060
@@ -196,6 +201,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `alta`, en `tests/portal-aislamiento.mjs` contra pruebas. Antes de cada PR que toque `tools/correo.mjs` o `alta`, las dos en verde.
 - La carpeta que publica el dominio (`mesa/`: lo que lleva, lo que no, sus cabeceras y las del portal, y las copias del portal), sin red:
   `node tests/mesa-carpeta.mjs`. Antes de cada PR que toque `mesa/`, la CSP, `portal/supa.js` o `portal/marca/`.
+- La caché larga (D-721) en `mesa-carpeta`: JN1 (a qué va), JN2 (todo `.js` con `?v=`) y JN3 (lo cambiado frente a `origin/main` sube su
+  `?v=`; con otra base, `MESA_BASE=<commit>`). Antes de cada PR que toque `mesa/`, con `origin/main` al día.
 - El portal en Fly.io (D-468), sin red: `node tests/fly.mjs` (el `Caddyfile` frente a `portal/_headers`, la imagen, `.dockerignore`, la
   Action y `fly.toml`). Con red, `node tests/fly.mjs --sirve <url> [--host clientes.uribevisuals.studio]`: cada respuesta es la que daría
   Pages con estos archivos (contra `https://clientes.uribevisuals.studio` tiene que pasar también: así se sabe que el modelo es el de

@@ -44399,6 +44399,35 @@
     await jkPortal({ srv: jkSrv(db), ahora: Date.parse('2026-11-28T10:00:00+01:00') }, async (V, d) => igual(web(d), m2, 'su web no dice lo mismo que la «Vista cliente» el 28 nov'));
     } finally { await sinTareas(); }
   });
+
+  prueba('JK2', 'El PDF de una factura que aún no ha bajado a este navegador para «Enviar» (D-691): «falta el PDF de la factura … en este navegador: espera a que baje»; no se envía nada, su web sigue con su PDF y el archivo sigue en el almacén; cuando baja, se envía', async () => {
+    await tablero([pub(1)]);
+    let r = await M.cobros.cargar([{ id: 'jk2-c1', cliente: CLIENTE, periodo: '2026-09', importe: 450, factura: 'W-1', emitida: '2026-09-05', vence: '2026-09-20' },
+      { id: 'jk2-c2', cliente: CLIENTE, periodo: '2026-08', importe: 450, emitida: '2026-08-05', vence: '2026-08-20' }]);
+    ok(r.ok, 'no se cargaron los cobros: ' + json(r));
+    const pa = pdfDe('jk2-a', 2000), pb = pdfDe('jk2-b', 2100);
+    ok((await M.cobros.adjuntar('jk2-c1', pa, 'W-1.pdf')).ok && (await M.cobros.adjuntar('jk2-c2', pb, 'ago.pdf')).ok, 'no se adjuntaron los PDF');
+    const ref = id => M._in.cob.get(id).pdf, guardado = {};
+    for (const id of ['jk2-c1', 'jk2-c2']) guardado[id] = await M._in.idbGet('cfacturas', ref(id));
+    const sinBajar = async id => M._in.idbPut('cfacturas', ref(id), { ...guardado[id], blob: { __blob: 'pendiente-' + id } });   // como lo deja la nube antes de bajar sus bytes
+    await conWeb(async sv => {
+      wbSesion();
+      r = await M.web.enviar(); ok(r.ok, 'no se envió: ' + json(r));
+      const ha = await shaDe(pa), hb = await shaDe(pb), pdfs = () => sv.db.pagos.map(x => [x.id, x.pdf]).sort((a, b) => a[0].localeCompare(b[0]));
+      igual(pdfs(), [['jk2-c1', `${CLIENTE}/${ha}.pdf`], ['jk2-c2', `${CLIENTE}/${hb}.pdf`]], 'los PDF enviados');
+      for (const [id, txt] of [['jk2-c1', 'falta el PDF de la factura W-1 en este navegador'], ['jk2-c2', 'falta el PDF de la factura de agosto en este navegador']]) {
+        await sinBajar(id); M.setEstado('r1', 'aprobar');   // y algo más que enviar
+        const n0 = sv.pedidos.length; r = await M.web.enviar();
+        ok(r.error && r.error.startsWith(txt) && /espera a que baje/.test(r.error), `sin el PDF de ${id} no se paró el envío: ` + json(r));
+        igual(sv.pedidos.slice(n0).filter(q => q.met !== 'GET' && !/es_dueno|object\/list/.test(q.ruta)).map(q => q.met + ' ' + q.ruta), [], 'se envió algo sin el PDF');
+        igual(pdfs(), [['jk2-c1', `${CLIENTE}/${ha}.pdf`], ['jk2-c2', `${CLIENTE}/${hb}.pdf`]], 'su web perdió un PDF');
+        ok(sv.archivos.has(`facturas/${CLIENTE}/${ha}.pdf`) && sv.archivos.has(`facturas/${CLIENTE}/${hb}.pdf`), 'se quitó un PDF del almacén');
+        await M._in.idbPut('cfacturas', ref(id), guardado[id]);   // ya bajó
+      }
+      r = await M.web.enviar(); ok(r.ok, 'con los PDF aquí no se envió: ' + json(r));
+      igual(sv.db.publicaciones.length > 0 && pdfs().every(([, p]) => !!p), true, 'tras bajar, sus PDF');
+    });
+  });
   // ---- /mesa-100 · lote 3 ----
 
 

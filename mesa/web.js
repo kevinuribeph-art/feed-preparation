@@ -818,6 +818,14 @@
       const pisa = e => e.B !== B && e.pubs.some(p => !PROTEGE.includes(p.fila.estado) && serv.get(p.pid) && serv.get(p.pid).estado !== p.fila.estado && dec.some(a => a.pid === p.pid && a.version === p.version));
       salen.filter(pisa).forEach(e => fallan.push([titulo(e.B), 'el cliente decidió en su web algo que aún no has visto: ábrelo y vuelve a enviar']));
       const L = salen.filter(e => !pisa(e));
+      // an invoice's PDF not here yet stops the send (D-691, as a session's photos): sent without it, its web lost the PDF and the
+      // store its file, while the indicator said «al día» (D-256: what hasn't come down counts as there)
+      if (L.length) for (const p of L[0].P.pagos || []) {
+        if (!p._pdf) continue;
+        const r = await X.idbGet('cfacturas', p._pdf).catch(() => null); if (r && r.blob instanceof Blob) continue;
+        const rc = X.cob && X.cob.get ? X.cob.get(p.id) : null;
+        throw new Error(`falta el PDF de ${p.factura ? 'la factura ' + p.factura : 'la factura de ' + (rc && X.cob.nombreFrase ? X.cob.nombreFrase(rc) : 'un cobro')} en este navegador: espera a que baje y vuelve a enviar`);
+      }
       st.enviando = { hechos: 0, total: L.reduce((t, e) => t + e.pubs.filter(p => p.fila.visible && (!serv.get(p.pid) || serv.get(p.pid).version !== p.version)).length, 0) }; X.renderBar();
       const sube = subidor(c, cli), antesOk = new Map(Ls.filter(e => e.h).map(e => [e, mesAlDia(e.B, e.h, c._url)]));
       let cliHecho = false;
@@ -946,7 +954,7 @@
         let pdf = null;
         if (_pdf) {
           const r = await X.idbGet('cfacturas', _pdf).catch(() => null);
-          if (r && r.blob instanceof Blob) {   // a PDF that hasn't come down yet (lot 4) goes on the next send
+          if (r && r.blob instanceof Blob) {   // a PDF that hasn't come down yet never gets here: the send stops before (D-691)
             const n = (await sha(await r.blob.arrayBuffer())) + '.pdf';
             if (!yaPdf.has(n)) { await c.subir('facturas', `${cli}/${n}`, r.blob, 'application/pdf'); yaPdf.add(n); }
             pdf = `${cli}/${n}`; usados.add(n);

@@ -223,7 +223,7 @@
       if (M.diseno && M.diseno.volcar) { try { M.diseno.volcar(); } catch (e) { /* */ } }
       try { await flushNow(); } catch (e) { /* */ }
       { const q = fueraQ; await q.catch(() => null); }   // a copy of another month still being written (pieza 8) ends with the turn
-    } finally { tapo = locked; locked = true; if (!tapo) mira = true; locking = false; memSoltar(); }   // a cover came meanwhile (a new version, the cloud's pause): it stays, without «mira» (second review)
+    } finally { tapo = locked; locked = true; if (!tapo) mira = true; locking = false; memSoltar(); saveSoltar(); }   // a cover came meanwhile (a new version, the cloud's pause): it stays, without «mira» (second review)
     if (tapo) { vvTras(); return false; }
     if (held) { held(); held = null; }
     histOlvidar(); ppOlvidar();          // ⌘Z is each window's, and this one changes nothing now (both: the board's and the page's, D-560)
@@ -334,7 +334,7 @@
     try { ed = await vvSoltarTodo(pd, Date.now()); }
     finally {
       cubierta = !!((NUBE.pausa && NUBE.modo === 'vieja') || (root && root.querySelector('.lock:not(.vv-preg)')));   // a newer Mesa came meanwhile: its cover stays (the cloud's pause is a look since lot 5, D-565)
-      locked = true; if (!cubierta) mira = true; memSoltar();   // looking from before the lock goes: the belt of txCon stops what still comes (D-554)
+      locked = true; if (!cubierta) mira = true; memSoltar(); saveSoltar();   // looking from before the lock goes: the belt of txCon stops what still comes (D-554)
     }
     if (held) { held(); held = null; }   // the other window may read now
     try {
@@ -527,7 +527,7 @@
     let ed = false;
     try { ed = await vvSoltarTodo(pd, Date.now()); }
     catch (e) { console.warn('nube: cerrar', e); }   // it looks all the same (review of lot 5, B5)
-    finally { locked = true; NUBE.pausa = true; memSoltar(); locking = false; VV.fin.splice(0).forEach(r => r()); }
+    finally { locked = true; NUBE.pausa = true; memSoltar(); saveSoltar(); locking = false; VV.fin.splice(0).forEach(r => r()); }
     histOlvidar(); ppOlvidar();
     if (ed) toast('El editor tenía cambios sin aplicar: se han perdido.', { error: true, fija: true, key: 'vv-ed' });
     vvTras();
@@ -1927,10 +1927,10 @@
     const B = S;
     saveTimer = setTimeout(async () => {
       saveTimer = null;
-      let mal = false; const antes = B.savedAt;
+      let mal = false; const antes = B.editedAt, g = (SAVE_MAL.get(B.key) || {}).g;   // antes: what it had, before this save (edited)
       try { marcaEspera(B); stamp(B); edited(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (B === S) setSave('Guardado'); }   // ⌘Z's copy was taken by save() (B14): not a second one
       catch (e) { mal = true; saveMal(B, e); }   // D-680
-      if (!mal) saveBien(B.key, B, antes);
+      if (!mal && (SAVE_MAL.get(B.key) || {}).g === g) saveBien(B.key, B, antes);   // a later save that failed meanwhile stays
     }, 250);
   }
   // A save that failed (D-680): the small label alone said neither why nor what to do, and the change stayed only on the screen
@@ -1952,28 +1952,32 @@
   function saveMal(B, e) {
     setSave('No se pudo guardar', true);
     if (MOVIL || (e && e.name === 'MesaMira')) return;   // the iPhone's operation says its own failure (D-270)
-    let m = SAVE_MAL.get(B.key); if (!m) SAVE_MAL.set(B.key, m = { B, n: 0, t: 0 }); m.B = B;
+    let m = SAVE_MAL.get(B.key); if (!m) SAVE_MAL.set(B.key, m = { B, n: 0, t: 0, g: 0 }); m.B = B; m.g++;
     clearTimeout(m.t);
     if (!m.n) toast(esCupo(e) ? 'No se pudo guardar: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes. Deja esta pestaña abierta: la Mesa lo vuelve a intentar sola.'
       : 'No se pudo guardar tu último cambio. Deja esta pestaña abierta: la Mesa lo vuelve a intentar sola.', { fija: true, key: 'save-mal' });
     m.t = setTimeout(() => reintentarSave(B.key), Math.min(60000, 5000 * 2 ** m.n++));
   }
-  // B, antes: the board just saved and its savedAt before. Older than the change that waited: read again from disk (another client was
-  // opened meanwhile), without it: said, never written over
+  // B, antes: the board just saved and its editedAt before (edited() moves it only with a change; hiding the page or a copy in
+  // localStorage keep it). Older than the change that waited: read again from disk (another client was opened meanwhile), without it:
+  // said, never written over. A month linked by a collab can have it moved by its partner's save: then it isn't said (third review)
+  const masViejo = (B, antes, m) => !!B && B !== m.B && !!antes && !!m.B.editedAt && antes < m.B.editedAt;
   function saveBien(key, B, antes) {
     const m = SAVE_MAL.get(key); if (!m) return; clearTimeout(m.t); SAVE_MAL.delete(key); if (!SAVE_MAL.size) toastFuera('save-mal');
-    if (B && B !== m.B && antes && m.B.savedAt && antes < m.B.savedAt) toast('Tu último cambio de este mes no se pudo guardar y se ha perdido: vuelve a hacerlo.', { fija: true, key: 'save-perdido' });
+    if (masViejo(B, antes, m)) toast('Tu último cambio de este mes no se pudo guardar y se ha perdido: vuelve a hacerlo.', { fija: true, key: 'save-perdido' });
   }
   function saveNada() { for (const k of [...SAVE_MAL.keys()]) saveBien(k); }   // what is in memory no longer goes to disk (an import)
+  // the turn goes to another window or device and memory with it: what still waited is lost, and said (third review)
+  function saveSoltar() { if (!SAVE_MAL.size) return; saveNada(); toast('Tu último cambio no se pudo guardar y se ha perdido: vuelve a hacerlo.', { fija: true, key: 'save-perdido' }); }
   // Only the open board is written, as any save (second review: a board not open could bring back a month deleted or imported since):
   // with another month or client open, its change waits in memory for its month, the notice stays and closing asks; open again
   // (from memory, with the change, or read from disk), what is open is what is saved
   async function reintentarSave(key) {
     const m = SAVE_MAL.get(key); if (!m) return;
     if (!S || S.key !== key || locked || saveTimer) { m.t = setTimeout(() => reintentarSave(key), 5000); return; }   // a save on the way says it itself
-    const B = S, antes = B.savedAt;
-    if (B !== m.B && antes && m.B.savedAt && antes < m.B.savedAt) { saveBien(key, B, antes); return; }   // read again from disk: nothing to write
-    try { stamp(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (SAVE_MAL.get(key) === m) { saveBien(key, B, antes); if (B === S) setSave('Guardado'); } }
+    const B = S, antes = B.editedAt, g = m.g;
+    if (masViejo(B, antes, m)) { saveBien(key, B, antes); return; }   // read again from disk: nothing to write
+    try { stamp(B); B.savedAt = new Date().toISOString(); await guardar(B); await pushShared(B); if (SAVE_MAL.get(key) === m && m.g === g) { saveBien(key, B, antes); if (B === S) setSave('Guardado'); } }   // g: a save that failed meanwhile stays (third review)
     catch (e) { if (SAVE_MAL.get(key) === m) saveMal(B, e); }
   }
   window.addEventListener('beforeunload', e => { if (!SAVE_MAL.size || locked) return; e.preventDefault(); e.returnValue = ''; });   // unsaved: the page asks (D-680)
@@ -1986,11 +1990,12 @@
     const B = S;
     if (MOVIL && !habia) return B.savedAt;   // the iPhone writes only what Kevin touched (a change pending), never an opening (D-267)
     alinearH(B);
+    const antes = B.editedAt, g = (SAVE_MAL.get(B.key) || {}).g;
     track(B); marcaEspera(B); stamp(B); edited(B);
     if (NUBE.activa && !habia && ESCRITO.get(B.key) === cuerpoNube(B)) { setSave('Guardado'); return B.savedAt; }   // nothing to write (D-253)
-    const antes = B.savedAt; B.savedAt = new Date().toISOString();
+    B.savedAt = new Date().toISOString();
     try { await guardar(B); await pushShared(B); } catch (e) { saveMal(B, e); throw e; }   // D-680
-    saveBien(B.key, B, antes);
+    if ((SAVE_MAL.get(B.key) || {}).g === g) saveBien(B.key, B, antes);
     setSave('Guardado');
     return B.savedAt;
   }
@@ -7071,7 +7076,7 @@ ${TK_FUENTES}
     const box = root.querySelector('.toasts');
     const key = (opt && opt.key) || msg;   // the same message replaces the previous one, unless it has its own key
     [...box.children].forEach(el => { if (el.dataset.msg === key) el.remove(); });
-    while (box.children.length >= 2) ([...box.children].find(x => !x.dataset.fija) || box.firstElementChild).remove();   // one that stays until closed goes last
+    while (box.children.length >= 2) ([...box.children].find(x => !x.dataset.fija) || [...box.children].find(x => x.dataset.msg !== 'save-mal') || box.firstElementChild).remove();   // a save that failed stays (third review)   // one that stays until closed goes last
     const t = document.createElement('div'); t.className = 'toast'; t.dataset.msg = key; if (opt && opt.queda) t.dataset.queda = '1'; if (opt && opt.fija) t.dataset.fija = t.dataset.queda = '1';
     const span = document.createElement('span'); span.textContent = msg; t.append(span);
     if (opt && opt.action) {
@@ -12851,7 +12856,6 @@ ${TK_FUENTES}
   }) : { version: M.version, client: curClient, board: null, locked, ...(contCli() ? { servicio: 'contenido', sinMeses: true } : {}) };   // its page without months (D-312)
   M.board = () => S && JSON.parse(JSON.stringify(S));
   M.purge = async key => {
-    saveBien(key);   // a change that couldn't be saved of a month deleted: never back (D-680)
     try { const pend = pendienteLS(); if (pend && pend.key === key) localStorage.removeItem('mesa-pending'); } catch (e) { /* */ }
     const boards = await idbAll('boards');
     const b = boards.find(x => x.key === key); if (!b) return 'no existe';
@@ -12874,7 +12878,7 @@ ${TK_FUENTES}
       if (M.pastThumbs[p.id]) URL.revokeObjectURL(M.pastThumbs[p.id]);
       delete M.pastThumbs[p.id]; delete M.pastBlobs[p.id];
     }
-    await idbDel('boards', key);
+    await idbDel('boards', key); saveBien(key);   // a change that couldn't be saved of a month deleted: never back (D-680)
     if ([...HC.undo, ...HC.redo].some(p => p.p.some(x => x.k === key))) { if (S && S.key !== key && histMio()) histReset(); else histOlvidar(); }   // a deleted month's steps can't be undone, nor keep its photos: the client's history starts again (D-317)
     HC.cur.delete(key);
     if (propia && S.key !== key && libresDeCarpetas(S, others)) save();   // a folder's photo that only this month used is free again

@@ -44661,6 +44661,16 @@
       igual(notaDe(await disco(key1), 'r1'), notaDe(d1, 'r1'), 'escribió encima del disco');
       ok(qa('.toasts .toast').some(x => /se ha perdido: vuelve a hacerlo/.test(x.textContent)), 'no dice que el cambio se perdió');
       qa('.toasts .toast').forEach(x => x.remove());
+      // the turn goes to another window: what waited is lost with the memory, and said (third review)
+      W.IDBObjectStore.prototype.put = lleno;
+      M._test.setNote('r1', 'Nota JJ7 sin turno'); await hasta(() => M._test.saveMal(), 4000, 'que el guardado sin turno falle');
+      await M._test.vv.perder();
+      W.IDBObjectStore.prototype.put = p0;
+      ok(!M._test.saveMal(), 'sin el turno, sigue esperando');
+      ok(qa('.toasts .toast').some(x => /se ha perdido: vuelve a hacerlo/.test(x.textContent)), 'sin el turno, no dice que se perdió');
+      ok(!qa('.toasts .toast').some(x => /No se pudo guardar/.test(x.textContent)), 'sin el turno, sigue diciendo que lo vuelve a intentar');
+      qa('.toasts .toast').forEach(x => x.remove());
+      await vvUsar(); await hasta(() => M.board() && M.board().key === key1, 4000, 'el mes tras «Usar aquí»');
       // a month deleted: its change never comes back
       W.IDBObjectStore.prototype.put = lleno;
       M._test.setNote('r1', 'Nota JJ7 borrada'); await hasta(() => M._test.saveMal(), 4000, 'que el cuarto guardado falle');

@@ -1211,8 +1211,12 @@
   addEventListener('resize', reMedir); DE_PIE.addEventListener('change', reMedir);
   async function mostrarImagenes(p) {
     const imgs = [...document.querySelectorAll('.hoja img[data-grande]')]; if (!imgs.length) return;
-    try { const m = await urls(imgs.map(i => i.dataset.grande)); for (const i of imgs) if (m[i.dataset.grande] && i.isConnected) { i.src = m[i.dataset.grande]; i.addEventListener('error', otraVez, { once: true }); } }
-    catch (e) { toast('No se pudieron cargar las imágenes: ' + msgError(e)); }
+    try {
+      const m = await urls(imgs.map(i => i.dataset.grande)), pon = i => { if (m[i.dataset.grande] && i.isConnected) { i.src = m[i.dataset.grande]; i.addEventListener('error', otraVez, { once: true }); } };
+      // la primera primero y las demás cuando llega (D-698): en un móvil con datos, todas a la vez tardaban 1,35 s en enseñar la primera
+      let ya = false; const [a, ...resto] = imgs, luego = () => { if (!ya) { ya = true; resto.forEach(pon); } };   // una vez, aunque la primera falle y se pida otra vez
+      pon(a); if (!a.src || a.complete) luego(); else { a.addEventListener('load', luego, { once: true }); a.addEventListener('error', luego, { once: true }); setTimeout(luego, 1500); }   // atascada, no frena las demás
+    } catch (e) { toast('No se pudieron cargar las imágenes: ' + msgError(e)); }
   }
 
   // ---------- repaso: lo nuevo, sin cerrar ni borrar lo que se escribe ----------

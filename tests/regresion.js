@@ -44540,6 +44540,40 @@
       const e = await hasta(() => d.querySelector('#ent-err'), 2000, 'el error de la entrada'); igual(e.getAttribute('role'), 'alert', 'el error de la entrada no se anuncia');
     });
   });
+  prueba('JK8', 'Al abrir un carrusel en su web, la primera foto grande primero y las demás cuando llega (D-698); si la primera no carga, las demás igual; si se atasca (ni llega ni falla), las demás a los 1,5 s', async () => {
+    const CUELGA = 'https://cuelga.invalid/c1.jpg';
+    for (const caso of ['llega', 'falla', 'cuelga']) {
+      const T = jkFx(); T.publicaciones[0] = { ...T.publicaciones[0], tipo: 'carrusel', nombre: 'Carrusel JK', imagenes: [1, 2, 3, 4, 5].map(n => ({ ruta: `jk/c${n}.jpg`, mini: `jk/c${n}-m.jpg`, an: 1080, al: 1350 })) };
+      const srv = jhServidor(T), firmar0 = srv.api.firmar, orden = [], t0 = { v: 0 };
+      if (caso !== 'llega') srv.api.firmar = async (b, rs) => { const m = await firmar0(b, rs); if (m['jk/c1.jpg']) m['jk/c1.jpg'] = caso === 'falla' ? 'data:image/png;base64,no-es-una-imagen' : CUELGA; return m; };
+      // atascada: su `src` no llega a pedirse (ni `load` ni `error`) y no está completa
+      const antes = caso !== 'cuelga' ? null : V => {
+        const P = V.HTMLImageElement.prototype, dS = Object.getOwnPropertyDescriptor(P, 'src'), dC = Object.getOwnPropertyDescriptor(P, 'complete'), colg = new WeakSet();
+        Object.defineProperty(P, 'src', { configurable: true, get() { return colg.has(this) ? CUELGA : dS.get.call(this); }, set(v) { if (v === CUELGA) { colg.add(this); orden.push('pide 1'); t0.v = performance.now(); } else dS.set.call(this, v); } });
+        Object.defineProperty(P, 'complete', { configurable: true, get() { return colg.has(this) ? false : dC.get.call(this); } });
+      };
+      await jkPortal({ srv, ahora: JK_HOY, antes }, async (V, d) => {
+        const n = i => [...d.querySelectorAll('.hoja img[data-grande]')].indexOf(i) + 1, t2 = [];
+        const ob = new V.MutationObserver(l => l.forEach(x => { if (x.target.matches && x.target.matches('.hoja img[data-grande]') && x.target.getAttribute('src')) { orden.push('pide ' + n(x.target)); t2.push(performance.now()); } }));
+        ob.observe(d, { subtree: true, attributes: true, attributeFilter: ['src'] });
+        const fin = e => { if (e.target.matches && e.target.matches('.hoja img[data-grande]') && n(e.target) === 1) orden.push((e.type === 'load' ? 'llega ' : 'falla ') + 1); };
+        d.addEventListener('load', fin, true); d.addEventListener('error', fin, true);
+        try {
+          await jhAbrir(d, 'p1');
+          await hasta(() => orden.filter(x => x.startsWith('pide')).length >= 5, 4000, 'las cinco fotos (' + caso + ')');
+          const pid = orden.filter(x => x.startsWith('pide'));
+          if (caso === 'cuelga') {
+            ok(pid.join() === 'pide 1,pide 2,pide 3,pide 4,pide 5' && !orden.some(x => /^(llega|falla)/.test(x)), 'atascada, el orden: ' + orden.join(' · '));
+            ok(t2[0] - t0.v >= 1300, 'atascada, las demás no esperaron a los 1,5 s: ' + Math.round(t2[0] - t0.v) + ' ms');
+          } else {
+            const i1 = orden.indexOf(caso === 'falla' ? 'falla 1' : 'llega 1');
+            ok(i1 > 0 && orden.slice(0, i1).join() === 'pide 1' && orden.slice(i1 + 1).filter(x => x.startsWith('pide')).slice(0, 4).join() === 'pide 2,pide 3,pide 4,pide 5', (caso === 'falla' ? 'con la primera rota: ' : '') + 'el orden: ' + orden.join(' · '));
+          }
+        } finally { ob.disconnect(); d.removeEventListener('load', fin, true); d.removeEventListener('error', fin, true); }
+      });
+    }
+  });
+
   // ---- /mesa-100 · lote 3 ----
 
 

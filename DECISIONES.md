@@ -23,24 +23,23 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 
 ## Clientes y meses
 
-- D-006 · 26/10 · Una pestaña por cliente, con opción de crear clientes nuevos: las publicaciones del mes se cargan… → D-358, D-638
+- D-006 · 26/10 · Una pestaña por cliente, con opción de crear clientes nuevos: las publicaciones del mes se cargan… → D-358, D-638, D-723
 - D-007 · 26/10 · Al lanzar la mesa se pregunta cuántos meses preparar
 - D-008 · 26/10 · Las collabs de los dos clientes que comparten publicaciones están enlazadas: cambiar imagen, fecha…
-- D-009 · 26/10 · Cambiar fecha u hora desde la mesa se actualiza en Notion al subir: si cambia de semana, se…
+- D-009 · 26/10 · Cambiar fecha u hora desde la mesa se actualiza en Notion al subir: si cambia de semana, se… → D-361, D-723
 
 ## Publicaciones
 
 - D-010 · 26/10 · Las publicaciones Foto admiten varias fotos para elegir portada: solo se publica la primera
-- D-011 · 26/10 · Cada publicación tiene «Contexto» (sube a Notion para los captions) y «Nota» (privada, no se sube)… → D-081, D-357
-- D-012 · 26/10 · Los captions se escriben en la mesa (3 opciones, una por tono): A Notion sube solo el elegido
+- D-011 · 26/10 · Cada publicación tiene «Contexto» (sube a Notion para los captions) y «Nota» (privada, no se sube)… → D-081, D-357, D-361, D-723
+- D-012 · 26/10 · Los captions se escriben en la mesa (3 opciones, una por tono): A Notion sube solo el elegido → D-361, D-723
 - D-082 · 02/11 · Estado «No aprobado» y motivo de una cancelación: «No aprobado» es el estado de una publicación que… → D-242
 - D-068 · 30/10 · En la ventana de una publicación, toda la columna derecha (Fijar, botones de diseño, Contexto…
 - D-088 · 02/11 · ⌘E en la ventana de una publicación: con la ventana de una publicación abierta, ⌘E hace lo mismo…
 - D-089 · 02/11 · Sin «Diseñar» en la ventana de una publicación: «Editar diapositivas», «Editar foto» o «Editar… → D-123, D-142, D-167, D-193
 - D-090 · 02/11 · Un diseño vacío que nunca se aplicó no es un diseño: el tablero lo quita al abrirse
 - D-123 · 05/11 · Una foto que falta en un diseño, lo que sigue tras D-193: por la API (`aplicar`, `ver`, `abrir(…, {faltaFoto: true})`), igual → D-193
-- D-103 · 04/11 · Mover una publicación Programada o Publicada: una Programada se mueve como siempre, en el… → D-159
-- D-108 · 04/11 · Un tipo cambiado en Notion con el diseñador aún sin cargar: si la mesa abre el mes antes de que…
+- D-103 · 04/11 · Mover una publicación Programada o Publicada: una Programada se mueve como siempre, en el… → D-159, D-361, D-723
 - D-112 · 04/11 · Un campo de la ventana de una publicación en uso no se rehace desde fuera
 - D-124 · 05/11 · Ubicación de las publicaciones: cada Foto, Carrusel y Reel puede llevar una ubicación, elegida en… → D-142
 - D-130 · 06/11 · Etiquetas y colaboradores de las publicaciones: cada Foto, Carrusel y Reel puede etiquetar personas… → D-138
@@ -66,7 +65,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-032 · 28/10 · Clic derecho en el área gris: menú con «Pegar» (⌘V), «Pegar estilo» (⌥⌘V), «Añadir texto» (T) y… → D-163
 - D-033 · 28/10 · «Guardar como plantilla» guarda siempre la diapositiva entera y no pregunta nada (se llama…
 - D-034 · 28/10 · Al aplicar una plantilla se elige «Solo textos», «Solo fotos» o «Todo» (o «Cancelar»)…
-- D-035 · 28/10 · Huecos vacíos: una diapositiva se aplica con huecos de foto vacíos, pero un post con un hueco vacío en lo que se publica nunca sale de la Mesa → D-081, D-361
+- D-035 · 28/10 · Huecos vacíos: una diapositiva se aplica con huecos de foto vacíos, pero un post con un hueco vacío en lo que se publica nunca sale de la Mesa → D-081, D-361, D-723
 - D-036 · 28/10 · Plantilla sobre una diapositiva con hueco: con «Solo fotos» o «Todo», las fotos y huecos de la…
 - D-038 · 28/10 · Numeración automática: un texto puede ser «Numeración», con formato «02 / 7», «2/7» o «02»: el…
 - D-039 · 28/10 · Formas nuevas del editor, con colores solo del kit: Flecha: una punta (al final o al principio) o… → D-164
@@ -109,7 +108,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 
 ## Historias
 
-- D-054 · 30/10 · Las historias de Instagram se preparan en la vista «Historias» de cada mes, junto a la cuadrícula y… → D-064
+- D-054 · 30/10 · Las historias de Instagram se preparan en la vista «Historias» de cada mes, junto a la cuadrícula y… → D-064, D-097
 - D-055 · 30/10 · «Editar historia» es el editor de siempre, sin copia, como la portada de un reel: 9:16 fijo, una…
 - D-056 · 30/10 · No adelantar: una historia no enseña una foto de una publicación del feed no cancelada del mismo…
 - D-057 · 30/10 · Una historia puede ir enlazada a la publicación que apoya, como las collabs
@@ -153,11 +152,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 ## Mesa
 
 - D-017 · 26/10 · La mesa completa se exporta e importa en un archivo para pasarla entre dos Macs, con fotos a 1080 px → D-364
-- D-022 · 27/10 · Una foto ya usada se puede volver a usar: la mesa avisa y pregunta, nunca bloquea (antes se…
+- D-022 · 27/10 · Una foto ya usada se puede volver a usar: la mesa avisa y pregunta, nunca bloquea (antes se… → D-127, D-528
 - D-037 · 28/10 · «⇅ Exportar» con huecos de foto vacíos: nunca se bloquea: Exporta todo tal cual y, al terminar, un…
 - D-040 · 28/10 · «Revisar» antes de subir o programar: el botón «Revisar» de la barra del mes lista, por publicación… → D-572
 - D-041 · 28/10 · Una bandeja por cliente: cada cliente tiene una sola bandeja, compartida por todos sus meses y la… → D-072, D-122
-- D-122 · 04/11 · Marcas de uso en la bandeja: portada o relleno, y cuánto hace: Uso = el de D-022: mismo nombre y… → D-131, D-146
+- D-122 · 04/11 · Marcas de uso en la bandeja: portada o relleno, y cuánto hace: Uso = el de D-022: mismo nombre y… → D-127, D-131, D-146
 - D-127 · 06/11 · Aviso ligero para las fotos ya usadas solo como relleno: Manda la marca de la foto en la bandeja… → D-131
 - D-042 · 29/10 · «Importar» trae los logos del editor de cada cliente, se usen o no en una diapositiva…
 - D-060 · 30/10 · Una pestaña con un código anterior a los datos no puede pisarlos: cuando un tablero empieza a… → D-558
@@ -177,9 +176,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-084 · 02/11 · Pasos del mes en el calendario: la leyenda del calendario es la barra de pasos del mes abierto: Por… → D-085, D-086, D-119, D-120, D-189, D-192
 - D-085 · 02/11 · La barra de pasos del mes arrastra las publicaciones y solo avisa de lo que se queda atrás… → D-086, D-087, D-119, D-120, D-161, D-192
 - D-086 · 02/11 · El contexto no decide el estado: una publicación pasa sola de Por empezar a Captions con solo tener…
-- D-087 · 02/11 · Al pasar el mes a Programado pasa todo lo aprobado menos los reels: las fotos y carruseles en… → D-192
+- D-087 · 02/11 · Al pasar el mes a Programado pasa todo lo aprobado menos los reels: las fotos y carruseles en… → D-192, D-361, D-723
 - D-119 · 04/11 · Un paso por mes: cada mes de un tablero, el ciclo del cliente según su día de ciclo, tiene su… → D-192
-- D-120 · 04/11 · Una Programada pasa sola a Publicado y las vencidas se resuelven desde el calendario… → D-131, D-160, D-180, D-317, D-319, D-472
+- D-120 · 04/11 · Una Programada pasa sola a Publicado y las vencidas se resuelven desde el calendario… → D-131, D-160, D-180, D-317, D-319, D-361, D-472, D-723
 - D-121 · 04/11 · El tablero y el mes de hoy: al abrir un cliente se abre su tablero que contiene hoy (en Madrid); si…
 - D-091 · 03/11 · Tamaño de las fotos de la bandeja: una barra deslizante pequeña, como la del Finder, agranda o… → D-118
 - D-118 · 04/11 · El pellizco del trackpad sobre la bandeja mueve su barra de tamaño: en la mesa (también con…
@@ -275,7 +274,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-249 · 18/11 · «Exportar todo»: la copia completa de la Mesa a su tamaño original: en el menú ⇅, «Exportar todo»… → D-263
 - D-250 · 18/11 · El diario de cambios: un almacén nuevo, `diario`, apunta «este registro de este almacén cambió»…
 - D-251 · 18/11 · El servidor de la Mesa: en el mismo proyecto de Supabase que el portal, con su propio esquema y…
-- D-252 · 18/11 · La CSP de la Mesa: Pages no deja poner cabeceras: va en un `<meta http-equiv="Content-Security-Polic…
+- D-252 · 18/11 · La CSP de la Mesa: Pages no deja poner cabeceras: va en un `<meta http-equiv="Content-Security-Polic… → D-723
 - D-253 · 18/11 · La nube: subir y bajar: la Mesa sigue trabajando sobre IndexedDB, igual de fluida; `nube.js` sube…
 - D-254 · 18/11 · Una sola Mesa a la vez entre ordenadores: el turno se pasa en dos fases → D-565, D-566
 - D-255 · 18/11 · Sin red y «quedó sin subir»: sin red, los cambios esperan en el diario y el estado lo dice («Sin…
@@ -459,7 +458,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-472 · 30/11 · Lo que dice Zernio de una publicación: la Mesa lee del servidor lo que avisó Zernio (`post.failed`…
 - D-473 · 30/11 · Lo que ve el cliente de una publicación que falló: mientras Zernio diga que falló, a su web va…
 - D-475 · 30/11 · La fila «Aviso» de cada cosa con fecha: en el Mac, `mesa/avisos.js` (nuevo, en async): junto a la…
-- D-474 · 30/11 · Los avisos en el iPhone: una campana en la cabecera de «Hoy», a la izquierda de «Apariencia», lleva… → D-646
+- D-474 · 30/11 · Los avisos en el iPhone: una campana en la cabecera de «Hoy», a la izquierda de «Apariencia», lleva… → D-520, D-522, D-645, D-646
 - D-476 · 30/11 · El servidor de los avisos: Esquema `mesa` 7: los aparatos que reciben (como mucho 20; uno nuevo…
 - D-477 · 30/11 · El aviso automático de Zernio: Zernio avisa a `…/functions/v1/avisos/zernio` de `post.failed` y… → D-648
 - D-481 · 01/12 · La guardia de LaLiga: una función del servidor, `guardia` (sin JWT, su llave propia…
@@ -628,6 +627,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-719 · 16/12 · Lo que sigue en la v1: `presign`, el camino de antes (`MESA.startZernio`), en la función y en…
 - D-721 · 16/12 · La caché larga de la Mesa: `mesa/_headers` da `Cache-Control: public, max-age=31536000, immutable`…
 - D-722 · 16/12 · `DECISIONES.md` en dos: el texto entero de todas las decisiones, vigentes y sustituidas, pasa tal…
+- D-723 · 16/12 · Lo que decían de Notion las decisiones vigentes: Notion está apagado desde D-361, y 57 decisiones…
 - D-724 · 16/12 · «Stack» de `CLAUDE.md`, un mapa corto: `CLAUDE.md`, que se carga en cada conversación, lleva en…
 
 ## Sustituidas
@@ -637,10 +637,11 @@ Solo en el historial, con la que las sustituye:
 - D-004 → D-081
 - D-005 → D-361
 - D-015 → D-018
-- D-126 → D-144, D-184, D-355, D-357
+- D-108 → D-361, D-723
+- D-126 → D-357, D-723
 - D-134 → D-381
 - D-144 → D-160, D-184, D-355, D-357
-- D-187 → D-357
+- D-187 → D-357, D-723
 - D-322 → D-361
 - D-551 → D-559
 - D-557 → D-558

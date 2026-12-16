@@ -190,6 +190,8 @@
     if (X().edPendiente && X().edPendiente()) avisos.push('El editor tiene cambios sin aplicar: no van en la copia. Aplícalos y vuelve a exportar si los quieres.');
     // lot 4 (D-259): in a computer that only has working copies (or not even them), this copy can't carry those originals: it says so
     if (I().NUBE && I().NUBE.activa) { try { const l = await I().idbAll('files'), n = l.filter(v => v && (v.copia || (I().esRefNube && I().esRefNube(v.blob)))).length; if (n) { sinOrig = n; avisos.push(`En este ordenador ${n === 1 ? 'una foto solo tiene' : n.toLocaleString('es-ES') + ' fotos solo tienen'} su copia de 2560 px o aún no ha${n === 1 ? '' : 'n'} llegado: esta copia no lleva ${n === 1 ? 'su original' : 'sus originales'}. La copia completa se hace en el Mac que los tiene.`); } } catch (e) { /* */ } }
+    // mesa-100 · lote 4 (D-706): lo de «Quedó sin subir» no va en la copia (vive en el almacén de la nube): lo dice antes de exportar
+    try { const ss = I().nubeAlmacen && I().nubeAlmacen.sinSubir ? await I().nubeAlmacen.sinSubir() : [], n = (ss || []).length; if (n) avisos.push(`Tienes ${n === 1 ? '1 cambio' : n_(n) + ' cambios'} sin subir: decide antes, en «Quedó sin subir» (en el estado de la nube). La copia no ${n === 1 ? 'lo lleva' : 'los lleva'}.`); } catch (e) { /* the copy goes out anyway */ }
     const st = EXP = { parar: false, urls: [], copia: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)), at: new Date(), suelto: false, cache: new WeakMap(), actual: null, avisos, sinOrig };
     const soltar = () => { if (!st.suelto) { st.suelto = true; X().acabar(); } };
     try {
@@ -592,11 +594,19 @@
       // 6. mesa.js merges it (its confirmation, its writing with «Cancelar», its notices). Until its confirmation, this
       // «Cancelar» keeps working: nothing is written yet (D-364)
       soltar();
-      return await M.importData(d, { ...opts, parar: { pedido: () => st.parar, antes: () => { st.cerrado = true; if (st.mo) st.mo.disconnect(); }, parada: () => parada(st) } });
+      return importaAMedias(st, await M.importData(d, { ...opts, parar: { pedido: () => st.parar, antes: () => { st.cerrado = true; if (st.mo) st.mo.disconnect(); }, parada: () => parada(st) } }));   // mesa-100 · lote 4 (D-706)
     } catch (err) {
       const q = err && (err.name === 'NotReadableError' || err.name === 'NotFoundError');
       return fallo(q ? 'No se pudo leer un archivo de la copia: ¿sigue donde estaba (el SSD conectado)?' : `No se pudo leer la copia: ${errTxt(err)}.`);
     } finally { soltar(); if (IMP === st) IMP = null; if (st.viva) { st.viva = false; VIVAS--; } }
+  }
+  // mesa-100 · lote 4 (D-706): un fallo después de la confirmación puede llegar con una parte ya guardada (los archivos van primero):
+  // el aviso dice que se vuelva a importar la misma copia, como «Importación parada». No los que dicen que no se importó nada.
+  function importaAMedias(st, r) {
+    if (!r || !r.error || !st.cerrado || /no se ha importado nada|no hay espacio en el navegador para la copia/i.test(r.error)) return r;
+    const m = String(r.error).replace(/[.\s]*$/, '.') + ' Vuelve a importar la copia para terminar (lo ya guardado no se repite).';
+    I().toast(m, { ms: 12000, key: r.error });
+    return { ...r, error: m };
   }
   const mayor = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] > b[i]) return true; if (a[i] < b[i]) return false; } return false; };
   // two files of different copies with the same record: a full photo over a reduced one (D-017), the newer `at` (as «Importar»),

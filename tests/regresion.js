@@ -44336,6 +44336,52 @@
   });
   // ---- /mesa-90 · lote 3 ----
 
+  // ---- mesa-100 · lote 4 ----
+  // D-706: «Exportar» avisa de lo que espera en «Quedó sin subir» (vive en el almacén de la nube: la copia no lo lleva), y una
+  // importación de una copia que falla después de guardar sus archivos dice que se vuelva a importar la misma copia.
+  prueba('JL7', '«Exportar» avisa de los cambios sin subir («Tienes N cambios sin subir: decide antes…»), dentro de su ventana; en singular con uno; sin ninguno, nada (D-706)', async () => {
+    await cpSembrar();
+    const NA = M._in.nubeAlmacen, abrirExp = async () => { const p = M.copia.exportar(), d = await hasta(() => fxDlg(), 4000, 'la ventana de Exportar'); return { p, avs: [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent) }; };
+    const cerrar = async p => { const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r)); M._in.closeDetail(); await espera(60); };
+    try {
+      await NA.aparteValor('boards', 'jl7-a', { key: 'jl7-a' }, 'bajada'); await NA.aparteValor('boards', 'jl7-b', { key: 'jl7-b' }, 'antes');
+      const a2 = await abrirExp();
+      ok(a2.avs.some(t => /^Tienes 2 cambios sin subir: decide antes, en «Quedó sin subir» \(en el estado de la nube\)\. La copia no los lleva\.$/.test(t)), 'sin el aviso de los cambios sin subir: ' + json(a2.avs));
+      await cerrar(a2.p);
+      await NA.quitarSinSubir([['boards', 'jl7-b']]);
+      const a1 = await abrirExp();
+      ok(a1.avs.some(t => /^Tienes 1 cambio sin subir: .*La copia no lo lleva\.$/.test(t)), 'con uno, no va en singular: ' + json(a1.avs));
+      await cerrar(a1.p);
+      await NA.quitarSinSubir([['boards', 'jl7-a']]);
+      const a0 = await abrirExp();
+      ok(!a0.avs.some(t => /sin subir/.test(t)), 'sin cambios sin subir, avisa igual: ' + json(a0.avs));
+      await cerrar(a0.p);
+    } finally { try { await NA.quitarSinSubir([['boards', 'jl7-a'], ['boards', 'jl7-b']]); } catch (e) { /* */ } await cpFin(); }
+  });
+
+  prueba('JL8', 'Una copia que falla al guardar sus registros, con sus archivos ya dentro, dice que se vuelva a importar la misma copia (un solo aviso abajo); al volver a importarla termina (D-706)', async () => {
+    await cpSembrar();
+    const pr = M.copia._propio;
+    try {
+      const ar = await cpExportar(), meses0 = (await M._in.idbAll('boards')).length;
+      await M._test.vaciarTodo();
+      // falla el registro de un mes (`key` y `client`): se escriben después de todos los archivos; al planear no se leen así
+      M.copia._propio = v => (v && typeof v === 'object' && typeof v.key === 'string' && 'client' in v && !('blob' in v) ? Promise.reject(new Error('fallo inventado al guardar los registros')) : pr(v));
+      const r = await M.importData(cpArchivos(ar), { confirm: false });
+      M.copia._propio = pr;
+      igual(r && r.error, 'No se pudo importar: fallo inventado al guardar los registros. Vuelve a importar la copia para terminar (lo ya guardado no se repite).', 'el fallo no dice qué hacer: ' + JSON.stringify(r).slice(0, 400));
+      const ts = qa('.toasts > *').map(t => t.textContent);
+      ok(ts.some(t => /Vuelve a importar la copia para terminar/.test(t)) && !ts.some(t => /^No se pudo importar: fallo inventado al guardar los registros$/.test(t.trim())), 'el aviso de abajo no lo dice, o salen los dos: ' + json(ts));
+      const n = await M._in.xfer.tx('files', 'readonly', st => st.count());
+      ok(n > 0, 'no había entrado ningún archivo: así no se prueba lo de a medias');
+      igual((await M._in.idbAll('boards')).length, 0, 'entraron los meses: el fallo no fue a medias');
+      const r2 = await M.importData(cpArchivos(ar), { confirm: false });
+      ok(r2 && !r2.error && !r2.cancelled, 'la segunda importación no terminó: ' + json(r2));
+      igual((await M._in.idbAll('boards')).length, meses0, 'tras volver a importar faltan meses');
+    } finally { M.copia._propio = pr; await cpFin(); }
+  });
+  // ---- /mesa-100 · lote 4 ----
+
 
 
   window.pasarBateria = pasar;

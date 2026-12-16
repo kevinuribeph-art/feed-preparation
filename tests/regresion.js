@@ -44336,6 +44336,46 @@
   });
   // ---- /mesa-90 · lote 3 ----
 
+  // ---- mesa-100 · lote 2 ----
+  prueba('JJ1', 'El iPhone abierto de un día para otro (D-678): al volver a la app (visibilitychange) y cada minuto, si cambió el día de Madrid, «Tareas» y «Hoy» se leen y se pintan otra vez; el mismo día no relee, y releer no escribe', async () => {
+    const key = await tableroMovil(); await sinTareas();
+    const ahora = new W.Date().toISOString(), R = [
+      { id: 'tkjj1martes00001', tipo: 'tarea', txt: 'Tarea del martes JJ1', fecha: '2026-11-03', creada: ahora, at: ahora },
+      { id: 'tkjj1miercoles01', tipo: 'tarea', txt: 'Tarea del miércoles JJ1', fecha: '2026-11-04', creada: ahora, at: ahora }
+    ];
+    await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
+    try {
+      await enMovilPagina(async () => {
+        const grupo = id => ((M.movil._L.tareas || []).find(x => x.id === id) || {}).grupo;
+        const seccion = id => { const f = W.document.querySelector(`#movil [data-a="tver"][data-id="${id}"]`), s = f && f.closest('section.sec'); return s ? s.querySelector('.sec-h h2').textContent.trim() : ''; };
+        const cabecera = () => (W.document.querySelector('#movil .titulo p') || {}).textContent || '';
+        // el martes a las 23:58: el primer repaso ve otro día que el del arranque (el reloj de la batería) y lee
+        M._test.reloj(Date.parse('2026-11-03T23:58:00+01:00'));
+        await irMovil('#tareas', '#movil .titulo');
+        ok(M.movil._t.alDia() === true, 'el repaso no vio el día nuevo respecto al del arranque');
+        await hasta(() => grupo('tkjj1martes00001') === 'hoy' && grupo('tkjj1miercoles01') === 'man', 6000, 'las tareas del martes y del miércoles');
+        await hasta(() => seccion('tkjj1miercoles01') === 'Mañana', 4000, 'la del miércoles en «Mañana»');
+        // el mismo día: nada que releer
+        ok(M.movil._t.alDia() === false, 'el mismo día releyó');
+        // las 00:01 del miércoles, de vuelta a la app: «Tareas» con el día nuevo, sin escribir nada
+        M._test.reloj(Date.parse('2026-11-04T00:01:00+01:00'));
+        const n = contarEscrituras(), ls0 = W.localStorage.setItem; let nls = 0; W.localStorage.setItem = function (...a) { nls++; return ls0.apply(this, a); };
+        try {
+          W.document.dispatchEvent(new W.Event('visibilitychange'));
+          await hasta(() => grupo('tkjj1miercoles01') === 'hoy' && grupo('tkjj1martes00001') === 'pasado', 6000, 'al volver a la app, «Tareas» sigue en el martes');
+          await hasta(() => seccion('tkjj1miercoles01') === 'Hoy' && seccion('tkjj1martes00001') === 'Se ha pasado', 4000, 'lo pintado sigue en el martes');
+          await espera(300);
+          igual([n.total, nls], [0, 0], 'releer al cambiar el día escribió: ' + n.de.join(', '));
+        } finally { W.localStorage.setItem = ls0; }
+        // el jueves, en «Hoy», el repaso de cada minuto: la cabecera y su lista con el jueves
+        await irMovil('#hoy', '#movil .titulo p');
+        M._test.reloj(Date.parse('2026-11-05T00:02:00+01:00'));
+        ok(M.movil._t.alDia() === true, 'el repaso de cada minuto no vio el jueves');
+        await hasta(() => /jueves/i.test(cabecera()) && /5/.test(cabecera()), 6000, 'la cabecera de «Hoy» sigue en el miércoles: ' + cabecera());
+      });
+    } finally { M._test.reloj(RELOJ_PRUEBAS); await sinTareas(); }
+  });
+
 
 
   window.pasarBateria = pasar;

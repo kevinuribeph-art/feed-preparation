@@ -3449,6 +3449,16 @@
   }
   const red = v => { ST.red = v; pintarChip(); pintarSiQuieto(); };
   W.addEventListener('online', () => red(true)); W.addEventListener('offline', () => red(false));
+  // el día de Madrid (hoy(), del núcleo) con que se leyó la pantalla: al volver a la app y cada minuto, si cambió, se lee y se pinta
+  // otra vez (releer: mirar no escribe y lo que está en uso espera), como la página personal del Mac al volver y cada minuto (D-678)
+  let DIA_LEIDO = '';
+  function alDia() {
+    if (raiz.hidden || D.visibilityState === 'hidden') return false;
+    let d = ''; try { d = hoy(); } catch (e) { return false; }
+    if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return false; }
+    DIA_LEIDO = d; releer(); return true;
+  }
+  W.setInterval(alDia, 60000); D.addEventListener('visibilitychange', alDia); W.addEventListener('pageshow', alDia);
 
   // ---------- arrancar: la entrada (contraseña, código), la Mesa (mirando) y Hoy ----------
   async function arrancar() {
@@ -3468,9 +3478,10 @@
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, antes de pintar (D-474)
     leerTareas().then(() => { if (RUTA.p !== 'tareas') raiz.querySelectorAll('.tabs').forEach(n => { n.outerHTML = tabs(RUTA.p === 'mes' || RUTA.p === 'cli' ? 'clientes' : RUTA.p); }); });
     await pintar();
+    try { DIA_LEIDO = hoy(); } catch (e) { /* el día de lo pintado (D-678) */ }
     (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'ok';
   }
-  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz) } };
+  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz), alDia } };
 
   // ===== lote 4: cambiar (D-267, D-268, D-270) =====
   // Cada cambio es una operación {key, slot, campo, valor, visto}: se apunta (localStorage, sobrevive a que iOS cierre la app), se

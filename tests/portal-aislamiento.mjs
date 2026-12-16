@@ -392,6 +392,30 @@ async function main() {
     w = alta('pruebas', `${A.id},${A.id}`, CORREO.al, '--nombre=X'); ok(!w.ok && /sin repetir/.test(w.t), 'ni un cliente repetido', w.t);
     w = alta('real', A.id, CORREO.al, '--nombre=X'); ok(!w.ok && /--si/.test(w.t), 'en el real, solo con --si (antes de tocar nada)', w.t);
     ok(emls().length === 3, 'y ninguno de estos manda nada');
+    // ---- mesa-100 · lote 4 (D-708): `quitar` le quita la web a una persona y cierra sus sesiones ----
+    const quitar = (...a) => { try { return { ok: true, j: JSON.parse(execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), '..', 'tools', 'web.mjs'), 'quitar', ...a], { stdio: 'pipe' }).toString()) }; } catch (e) { return { ok: false, t: String(e.stderr || e.message) }; } };
+    const pase = async () => { const x = await pedir(`${P.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { ...cab(P.publica), 'Content-Type': 'application/json' }, body: { email: CORREO.al, password: CLAVE }, dejar: ['access_token', 'refresh_token'] }); if (!x.ok) throw new Fallo('no se pudo entrar como ' + CORREO.al + ': ' + x.text); return x.json; };
+    const renueva = rt => pedir(`${P.url}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { ...cab(P.publica), 'Content-Type': 'application/json' }, body: { refresh_token: rt }, dejar: ['access_token', 'refresh_token'] });
+    const p1 = await pase();
+    w = quitar('real', CORREO.al); ok(!w.ok && /--si/.test(w.t), 'JL11.1 `quitar` en el real, solo con --si (antes de tocar nada)', w.t);
+    w = quitar('pruebas', CORREO.k); ok(!w.ok && /dueña/.test(w.t), 'JL11.2 no quita a Kevin', w.t);
+    w = quitar('pruebas', CORREO.al, 'prueba-no-es-suyo'); ok(!w.ok && /no entra en/.test(w.t), 'JL11.3 un cliente en el que no entra: no quita nada', w.t);
+    w = quitar('pruebas', 'nadie@portal-pruebas.test'); ok(!w.ok && /no tiene usuario/.test(w.t), 'JL11.4 un correo sin cuenta: lo dice', w.t);
+    w = quitar('pruebas', CORREO.al, A.id, B.id); ok(!w.ok && /como mucho/.test(w.t), 'JL11.5 ni acepta dos clientes', w.t);
+    r = await servicio(`miembros?user_id=eq.${ual && ual.id}&select=cliente_id`); ok(r.ok && r.json.length === 2, 'JL11.6 nada de eso le quitó nada', r.text);
+    w = quitar('pruebas', CORREO.al, A.id);
+    ok(w.ok && w.j.quitada_de.join() === A.id && w.j.sigue_en.join() === B.id && w.j.sesiones_abiertas === 0, 'JL11.7 de un cliente: le quita ese, le deja el otro y cierra sus sesiones', w.t || JSON.stringify(w.j));
+    r = await rest(P, 'clientes?select=id', { token: p1.access_token }); ok(r.ok && !r.json.some(x => x.id === A.id), 'JL11.8 con su pase de antes, al momento ya no ve ese cliente', r.text);
+    r = await renueva(p1.refresh_token); ok(!r.ok, 'JL11.9 y su pase ya no se renueva', r.status + ' ' + r.text);
+    const p2 = await pase();
+    r = await rest(P, 'clientes?select=id', { token: p2.access_token }); ok(r.ok && r.json.map(x => x.id).join() === B.id, 'JL11.10 si vuelve a entrar, ve solo el que le queda', r.text);
+    w = quitar('pruebas', CORREO.al);
+    ok(w.ok && w.j.quitada_de.join() === B.id && w.j.sigue_en.length === 0 && w.j.sesiones_abiertas === 0, 'JL11.11 sin cliente: le quita todo', w.t || JSON.stringify(w.j));
+    r = await renueva(p2.refresh_token); ok(!r.ok, 'JL11.12 y tampoco renueva el pase nuevo', r.status + ' ' + r.text);
+    r = await rest(P, 'rpc/puede_decidir', { method: 'POST', token: (await pase()).access_token, body: { c: B.id } }); ok(r.ok && r.json === false, 'JL11.13 si vuelve a entrar, ya no decide por nadie', r.text);
+    ok(!!(await usuarioPorCorreo(P, CORREO.al)), 'JL11.14 la cuenta sigue');
+    w = alta('pruebas', `${A.id},${B.id}`, CORREO.al, '--nombre=Alta Prueba'); ok(w.ok && Array.isArray(w.j.nuevos) && w.j.nuevos.length === 2, 'JL11.15 y `alta` se la vuelve a dar', w.t || JSON.stringify(w.j));
+    // ---- /mesa-100 · lote 4 ----
     rmSync(buzon, { recursive: true, force: true });
   }
 

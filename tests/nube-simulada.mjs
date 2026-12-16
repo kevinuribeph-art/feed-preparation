@@ -337,6 +337,7 @@ function servidorSimulado(reloj) {
           let fallo = null; const i = c.fallos.findIndex(f => f.fn === fn);
           if (i >= 0) { if (c.fallos[i].saltar > 0) c.fallos[i].saltar--; else fallo = c.fallos.splice(i, 1)[0]; }
           if (fallo && fallo.modo === 'red') lanzar(0, 'red', 'sin conexión (simulado)');
+          if (fallo && fallo.modo === 'lento') await reloj.esperar(fallo.ms || 1000);   // mesa-100 · lote 4: a reply that takes its time
           if (fallo && fallo.modo === '5xx') lanzar(503, '57014', 'fallo del servidor (simulado)');
           const malo = textoMalo(args);
           if (malo) lanzar(400, malo, 'texto que jsonb no admite (simulado)');
@@ -416,8 +417,8 @@ function almacenSimulado(reloj) {
     async sinSubir() { return [...sinSubir.values()].map(x => ({ ...x, valor: copia(x.valor) })); },
     async quitarSinSubir(claves = []) { for (const [a, k] of claves) sinSubir.delete(KD(a, k)); },
     async reponer(a, k, valor) { if (valor === undefined) de(a).delete(k); else de(a).set(k, copia(valor)); nota(a, k); queueMicrotask(avisar); },
-    async olvidar() { meta = { ...meta, cursor: 0 }; vers.clear(); },
-    async apuntarSinVersion() { for (const [a, m] of regs) for (const k of m.keys()) if (!vers.has(KD(a, k)) && !diario.has(KD(a, k))) nota(a, k); },
+    async olvidar() { meta = { ...meta, cursor: 0, epoca: null }; vers.clear(); },   // as mesa.js (mesa-100 · lote 4: the epoch too)
+    async apuntarSinVersion() { for (const [a, m] of regs) for (const k of m.keys()) if (!vers.has(KD(a, k))) nota(a, k); },   // as mesa.js: a note already there gets a new one (mesa-100 · lote 4)
     async avisos() { return avisos.map(x => ({ ...x })); },
     async ponerAvisos(filas = []) { for (const f of filas) { const i = avisos.findIndex(x => x.id === f.id); if (i >= 0) avisos[i] = { ...f }; else avisos.push({ ...f }); } },
     async quitarAviso(id) { avisos = avisos.filter(x => x.id !== id); },
@@ -1684,6 +1685,158 @@ await grupo('NS42 segunda revisión del lote 5: mirar nunca la coge, ni a medias
   }
 });
 
+// ---- mesa-100 · lote 4 ----
+// JL1 (D-705): tras restaurar una copia del servidor (época nueva), lo de aquí más nuevo que lo restaurado no se pisa en silencio:
+// va a «Quedó sin subir» (la RM3 de la revisión, parte 3); lo atrasado se pone al día; lo igual no vuelve a subir.
+const VIEJO = 'texto viejo de la copia restaurada', NUEVO = 'texto nuevo que ya subió antes de restaurar';
+function restaurado(W, A, meta) {   // arriba: la copia de anoche; aquí: lo que este navegador ya sabía (versiones de la época de antes)
+  W.srv.sembrar('boards', 'r1', { cap: VIEJO }, { version: 1 }); W.srv.sembrar('boards', 'r2', { cap: 'igual' }, { version: 1 });
+  W.srv.sembrar('boards', 'r3', { cap: 'restaurado' }, { version: 2 }); W.srv.sembrar('boards', 'r4', { cap: 'vuelve de la copia' }, { version: 2 });
+  W.srv.sembrar('boards', 'r5', { cap: 'arriba' }, { version: 4 });
+  A.alm.sembrar({
+    registros: [['boards', 'r1', { cap: NUEVO }], ['boards', 'r2', { cap: 'igual' }], ['boards', 'r3', { cap: 'atrasado de aquí' }], ['boards', 'r5', { cap: 'cambio sin subir' }], ['boards', 'r6', { cap: 'solo aquí, subido tras la copia' }]],
+    versiones: [['boards', 'r1', { v: 3, o: 9 }], ['boards', 'r2', { v: 1, o: 2 }], ['boards', 'r3', { v: 1, o: 3 }], ['boards', 'r4', { v: 5, o: 8, b: true }], ['boards', 'r5', { v: 2, o: 4 }], ['boards', 'r6', { v: 1, o: 7 }]],
+    notas: [['boards', 'r5']], meta });
+}
+async function mirarRestaurado(A, et) {
+  const ss = await A.alm.sinSubir(), por = k => ss.find(e => e.a === 'boards' && e.k === k);
+  ok(por('r1') && por('r1').motivo === 'bajada' && mismo(por('r1').valor, { cap: NUEVO }) && mismo(A.alm.ver('boards', 'r1'), { cap: VIEJO }) && !A.alm.enDiario('boards', 'r1'),
+    et + '.1 (RM3) lo de aquí más nuevo que lo restaurado (versión 3 frente a 1) va a «Quedó sin subir»; la Mesa enseña lo restaurado', { ss, r1: A.alm.ver('boards', 'r1') });
+  ok(!por('r2') && !A.alm.enDiario('boards', 'r2') && A.alm.versionDe('boards', 'r2'), et + '.2 lo igual arriba ni se aparta ni vuelve a subir (su nota, fuera)', { d: await A.alm.diario({}) });
+  ok(!por('r3') && mismo(A.alm.ver('boards', 'r3'), { cap: 'restaurado' }) && !A.alm.enDiario('boards', 'r3'), et + '.3 lo que aquí iba atrasado (versión 1 frente a 2) se pone al día sin apartarlo', { r3: A.alm.ver('boards', 'r3'), ss });
+  ok(por('r4') && por('r4').borrado === true && mismo(A.alm.ver('boards', 'r4'), { cap: 'vuelve de la copia' }), et + '.4 lo que aquí se borró después de la copia: el borrado, en «Quedó sin subir» (lo restaurado vuelve a la Mesa)', { r4: por('r4') });
+  ok(por('r5') && mismo(por('r5').valor, { cap: 'cambio sin subir' }) && mismo(A.alm.ver('boards', 'r5'), { cap: 'arriba' }), et + '.5 lo que estaba en cola, como siempre: apartado', { r5: por('r5') });
+  ok(A.alm.enDiario('boards', 'r6') && !por('r6'), et + '.6 lo que arriba no está (se subió tras la copia) queda en cola para subir como nuevo', { d: await A.alm.diario({}) });
+}
+await grupo('JL1 otra época: lo de aquí más nuevo que la copia restaurada, apartado (D-705)', async () => {
+  { const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'turno' && A.alm.metaYa().epoca === W.S.epoca, 'JL1.0 abre con el turno y la época nueva', { r, A: resumen(A) });
+    await mirarRestaurado(A, 'JL1');
+    await W.vivir(12, A);
+    ok(conClave(A, 'boards', 'r6').length === 1 && !conClave(A, 'boards', 'r2').length && !conClave(A, 'boards', 'r1').length && !conClave(A, 'boards', 'r3').length,
+      'JL1.7 sube solo lo de aquí que arriba no está; lo apartado espera a Kevin y lo igual no se reescribe', escrituras(A).map(l => l.args.cambios.map(c => c.clave)));
+  }
+  { const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: null, cursor: 999 }); W.S.epoca = 'igual-que-antes'; A.alm.sembrar({ meta: { epoca: 'igual-que-antes' } });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'turno' && A.cli.llamadas.some(l => l.fn === 'mesa_bajar' && l.resp && l.resp.ok === false && l.resp.error.codigo === 'cursor'), 'JL2.0 restaurada sin cambiar la época: el servidor rechaza el cursor', resumen(A));
+    await mirarRestaurado(A, 'JL2');
+  }
+  { const W = mundo(), B = W.nodo(DB); await W.abrir(B);
+    const A = W.nodo(DA, { mirando: () => true }); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'pausada', 'JL3.0 con la Mesa en otro ordenador, abre en pausa', r);
+    await W.correr(() => A.n.mirar(), { max: 30 });
+    await mirarRestaurado(A, 'JL3');
+    ok(!escrituras(A).length, 'JL3.7 en pausa no escribe arriba', resumen(A));
+  }
+  { const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 1;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'local', 'JL4.0 la segunda página no llega: abre con lo de aquí', { r, A: resumen(A) });
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar();   // recarga a media bajada: las versiones de antes se pierden; las notas, no
+    const r2 = await W.abrir(A2), ss = await A2.alm.sinSubir(), por = k => ss.find(e => e.a === 'boards' && e.k === k);
+    ok(r2 && r2.modo === 'turno' && por('r1') && mismo(por('r1').valor, { cap: NUEVO }) && por('r5') && A2.alm.enDiario('boards', 'r6'),
+      'JL4.1 recargada a media bajada: nada se pisa sin apartarlo (lo distinto, a «Quedó sin subir»; lo de solo aquí, en cola)', { r2, ss: ss.map(e => e.k), A: resumen(A2) });
+    // the rows after the reload (r2 to r5) still know the epoch before (second round of the lot: it lives in the cloud's state)
+    ok(por('r4') && por('r4').borrado === true && !por('r3') && mismo(A2.alm.ver('boards', 'r3'), { cap: 'restaurado' }) && !A2.alm.enDiario('boards', 'r2') && !por('r2'),
+      'JL4.2 tras recargar, lo de después de la recarga como sin ella: el borrado de aquí, apartado; lo atrasado, al día sin apartarlo; lo igual, sin nota (no vuelve a subir)', { ss: ss.map(e => [e.k, e.motivo, e.borrado]), r3: A2.alm.ver('boards', 'r3'), d: await A2.alm.diario({}) });
+    ok(A2.alm.metaYa().epocaAntes == null, 'JL4.3 acabada la bajada, lo guardado de la época de antes se va', A2.alm.metaYa().epocaAntes);
+  }
+  { const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 2;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
+    const r = await W.abrir(A);
+    A.alm.escribirLocal('boards', 'r2', { cap: 'Kevin lo cambia sin conexión' });
+    await W.hasta(async () => (await A.n.estado()).fase !== 'sin_conexion', { tics: [A], max: 200 });
+    const fase1 = (await A.n.estado()).fase;
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar();   // «Recarga la Mesa»
+    const r2 = await W.abrir(A2); await W.vivir(20, A2);
+    const arriba = k => (W.S.registros.get('boards|' + k) || {}).valor;
+    ok(r && r.modo === 'local' && fase1 === 'recargar' && r2 && r2.modo === 'turno' && mismo(arriba('r2'), { cap: 'Kevin lo cambia sin conexión' }) && mismo(arriba('r6'), { cap: 'solo aquí, subido tras la copia' }) && mismo(arriba('r1'), { cap: VIEJO }),
+      'JL5.1 lo que Kevin cambia sin conexión a media bajada sube al recargar (y lo de solo aquí); lo apartado no sube solo', { r, fase1, r2, r1: arriba('r1'), r2v: arriba('r2'), r6: arriba('r6'), A: resumen(A2) });
+  }
+  { const W = mundo(), M = W.nodo(DM, { movil: true }); restaurado(W, M, { epoca: 'epoca-de-antes', cursor: 9 });
+    await W.abrir(M); await W.correr(() => M.n.mirar(), { max: 30 });
+    const d = await M.alm.diario({});
+    ok(!d.some(e => e.k === 'r2' || e.k === 'r3' || e.k === 'r1'), 'JL6.1 el iPhone, como antes: con otra época no pone notas en su diario', d);
+  }
+  { // JL14 (second round, point 1): the Mac with its own turn, the new epoch, the second page lost: it opens with what is here. Kevin
+    // changes offline a record that came behind and had not come down yet: when the network is back, his change goes aside
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9, turno: 7 });
+    W.S.turno.numero = 7; W.S.turno.dispositivo = DA; W.S.turno.latido = W.reloj.t; W.S.filasPorPagina = 2;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
+    const r = await W.abrir(A);
+    A.alm.escribirLocal('boards', 'r3', { cap: 'Kevin cambia r3 sin conexión' });
+    await W.hasta(async () => (await A.n.estado()).fase !== 'sin_conexion', { tics: [A], max: 400 });
+    await W.vivir(20, A);
+    const ss = await A.alm.sinSubir(), e = ss.find(x => x.a === 'boards' && x.k === 'r3');
+    ok(r && r.modo === 'local' && e && e.motivo === 'bajada' && mismo(e.valor, { cap: 'Kevin cambia r3 sin conexión' }),
+      'JL14.1 lo que Kevin cambia sin conexión a media bajada, aunque aquí fuera atrasado, va a «Quedó sin subir» (no se pisa)', { r, ss: ss.map(x => [x.k, x.motivo, x.valor]), r3: A.alm.ver('boards', 'r3') });
+  }
+  { // JL15 (second round, point 3): getting the new epoch ready takes long (a big Mesa); the claim and the first page still get their 4 s
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const asv = A.alm.apuntarSinVersion; A.alm.apuntarSinVersion = async (...x) => { const v = await asv.apply(A.alm, x); W.reloj.t += PRIMERA + 1000; return v; };
+    A.cli.fallos.push({ fn: 'mesa_turno_reclamar', modo: 'lento', ms: 1000 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'turno', 'JL15.0 con la época nueva lenta de preparar, abre igual con el turno (el tope cuenta después)', { r, A: resumen(A) });
+    await mirarRestaurado(A, 'JL15');
+  }
+  { // JL16: what it keeps of the epoch before is in the cloud's state while it comes down, and goes when it finishes
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 1;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 2 });
+    await W.abrir(A);
+    const g = A.alm.metaYa().epocaAntes;
+    ok(g && Array.isArray(g.vers) && g.vers.length === 6 && g.notas.length === 5 && g.cola.length === 1 && g.vers.some(x => x[0] === 'boards\u0001r4' && x[1] === 5 && x[2] === 1)
+      && g.cola[0] === 'boards\u0001r5' && g.notas.map(x => x[1]).sort().join() === 'r1,r2,r3,r5,r6', 'JL16.1 a medias, el estado de la nube guarda las versiones (r4, borrado en la 5), las notas de hoy y la cola de antes (r5)', g);
+  }
+  { // JL17 (second round, point 1): the page closes while the notes go in (that transaction is lost; the forgetting, not):
+    // when it opens again, everything as if nothing had happened
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const asv = A.alm.apuntarSinVersion; let primera = true;
+    A.alm.apuntarSinVersion = async (...x) => { if (primera) { primera = false; return new Promise(() => {}); } return asv.apply(A.alm, x); };
+    await W.correr(() => A.n.abrir(), { paso: 500, max: 8 });
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar(); A.alm.apuntarSinVersion = asv;
+    ok(A2.alm.metaYa().epocaAntes && A2.alm.metaYa().epocaAntes.notas === null, 'JL17.0 lo de antes quedó guardado antes de olvidar (sin notas aún)', A2.alm.metaYa().epocaAntes);
+    const r2 = await W.abrir(A2);
+    ok(r2 && r2.modo === 'turno', 'JL17.0b vuelve a abrir con el turno', r2);
+    await mirarRestaurado(A2, 'JL17');
+  }
+  { // JL18: the page closes once the notes are in, before keeping them: what differs, aside (some behind too: safe); nothing set over
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const pm = A.alm.ponerMeta; let n = 0;
+    A.alm.ponerMeta = async p => { if (p && 'epocaAntes' in p && ++n === 2) return new Promise(() => {}); return pm.call(A.alm, p); };
+    await W.correr(() => A.n.abrir(), { paso: 500, max: 8 });
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar(); A.alm.ponerMeta = pm;
+    const r2 = await W.abrir(A2), ss = await A2.alm.sinSubir(), por = k => ss.find(e => e.a === 'boards' && e.k === k);
+    ok(r2 && r2.modo === 'turno' && por('r1') && mismo(por('r1').valor, { cap: NUEVO }) && por('r4') && por('r4').borrado === true && por('r5') && !A2.alm.enDiario('boards', 'r2') && A2.alm.enDiario('boards', 'r6'),
+      'JL18.1 cerrada antes de guardar las notas: lo más nuevo y el borrado de aquí, apartados; lo igual, sin nota; lo de solo aquí, en cola', { r2, ss: ss.map(e => [e.k, e.motivo]), d: (await A2.alm.diario({})).map(e => e.k) });
+    ok(A2.alm.metaYa().epocaAntes == null, 'JL18.2 y al acabar, nada guardado', A2.alm.metaYa().epocaAntes);
+  }
+  { // JL19: «traer» never leaves the epoch of before kept: one left over is dropped, and a refused cursor only forgets
+    const W = mundo(), A = W.nodo(DA); await W.abrir(A); A.alm.escribirLocal('boards', 'x', { n: 1 }); await W.vivir(12, A);
+    const B = W.nodo(DB); B.alm.sembrar({ registros: [['boards', 'y', { n: 2 }]], meta: { epocaAntes: { vers: [['boards\u0001y', 9, 1]], cola: [], notas: [] } } });
+    B.cli.fallos.push({ fn: 'mesa_bajar', modo: 'rechazo', codigo: 'cursor' });
+    const r = await W.correr(() => B.n.abrir({ traer: true }), { paso: 500, max: 60, tics: [A] });
+    ok(r && B.alm.metaYa().epocaAntes == null && B.cli.llamadas.some(l => l.fn === 'mesa_bajar' && l.resp && l.resp.ok === false), 'JL19.1 al traer, lo guardado de una época anterior se va, y un cursor rechazado no lo vuelve a poner', { r, g: B.alm.metaYa().epocaAntes });
+  }
+  { // JL20: the cursor refused (restored without a new epoch) and a slow epoch: the first page still gets its 4 s
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: null, cursor: 999 }); W.S.epoca = 'igual-que-antes'; A.alm.sembrar({ meta: { epoca: 'igual-que-antes' } });
+    const asv = A.alm.apuntarSinVersion; A.alm.apuntarSinVersion = async (...x) => { const v = await asv.apply(A.alm, x); W.reloj.t += PRIMERA + 1000; return v; };
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'lento', ms: 1000, saltar: 1 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'turno', 'JL20.1 con el cursor rechazado y la época lenta de preparar, la primera página tiene sus 4 s', { r, A: resumen(A) });
+  }
+  { // JL21: another epoch before the last one came down (a reload, then another restore): what it knew of the first still holds
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 1;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
+    await W.abrir(A);
+    W.S.epoca = 'epoca-tercera';
+    const A2 = W.nodo(DA, { alm: A.alm }); A.matar();
+    const r2 = await W.abrir(A2);
+    ok(r2 && r2.modo === 'turno' && A2.alm.metaYa().epoca === 'epoca-tercera', 'JL21.0 abre con la tercera época', { r2, m: A2.alm.metaYa() });
+    await mirarRestaurado(A2, 'JL21');
+  }
+});
 console.log('NS0 al final');
 ok(usoDate === 0 && usoTemporizador === 0, 'NS0.5 el núcleo no usa Date, setTimeout ni setInterval (todo con el reloj que recibe)', { usoDate, usoTemporizador });
 terminado = true;

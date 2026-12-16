@@ -15,7 +15,7 @@
 (function copiaBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.10';   // 1.10: the review's note no longer sends to «Revisar» (D-572). 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
+  const VERSION = '1.11';   // 1.11: «Exportar» warns of what's in «Quedó sin subir» and a copy that fails halfway says to import it again (D-706). 1.10: the review's note no longer sends to «Revisar» (D-572). 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
   const I = () => M._in, X = () => M._in.xfer;
   if (M.copia && M.copia._off) { try { M.copia._off(); } catch (e) { /* */ } }
   const FORMATO = 'mesa-copia', V = 1;
@@ -194,6 +194,7 @@
     const soltar = () => { if (!st.suelto) { st.suelto = true; X().acabar(); } };
     try {
       dibujar(st);
+      await avisoSinSubir(st);   // mesa-100 · lote 4 (D-706): after drawing, so the dialog opens at once (it is counted in a moment)
       await X().pendientes();
       if (st.parar) return { cancelled: true };
       const R = await instantanea();
@@ -352,6 +353,17 @@
     const quita = !falta && !can.hidden, foco = quita && document.activeElement === can;
     can.hidden = !falta;
     if (foco) { const x = st.dlg.querySelector('.card > .x'); if (x) x.focus(); }
+  }
+  // mesa-100 · lote 4 (D-706): what is in «Quedó sin subir» lives in the cloud's store, outside the copy: it says so, on top with the rest
+  async function avisoSinSubir(st) {
+    let n = 0;
+    try { const na = I().nubeAlmacen; n = na && na.cuantosSinSubir ? +(await na.cuantosSinSubir()) || 0 : 0; } catch (e) { return; }   // the copy goes out anyway
+    if (!n || !vivo(st)) return;
+    const t = `Tienes ${n === 1 ? '1 cambio' : n_(n) + ' cambios'} sin subir: no ${n === 1 ? 'va' : 'van'} en la copia. ${n === 1 ? 'Súbelo o descártalo' : 'Súbelos o descártalos'} en «Nube → Quedó sin subir» y vuelve a exportar si ${n === 1 ? 'lo quieres' : 'los quieres'}.`;
+    st.avisos.push(t);
+    let l = st.dlg.querySelector('#cp-exp-av');
+    if (!l) { l = document.createElement('div'); l.className = 'cp-avl'; l.id = 'cp-exp-av'; st.dlg.querySelector('#cp-exp-t').after(l); st.dlg.querySelector('.card').setAttribute('aria-describedby', 'cp-exp-av'); }
+    const p = document.createElement('p'); p.className = 'cp-avs'; p.textContent = t; l.append(p);
   }
   const vivo = st => !st.cerrado && st.dlg && st.dlg.isConnected && st.dlg.dataset.dlg === 'copia' && !!st.dlg.querySelector('.cp-l');
   function dibujar(st) {
@@ -592,11 +604,22 @@
       // 6. mesa.js merges it (its confirmation, its writing with «Cancelar», its notices). Until its confirmation, this
       // «Cancelar» keeps working: nothing is written yet (D-364)
       soltar();
-      return await M.importData(d, { ...opts, parar: { pedido: () => st.parar, antes: () => { st.cerrado = true; if (st.mo) st.mo.disconnect(); }, parada: () => parada(st) } });
+      return importaAMedias(st, await M.importData(d, { ...opts, parar: { pedido: () => st.parar, antes: () => { st.cerrado = true; if (st.mo) st.mo.disconnect(); }, parada: () => parada(st) } }));   // mesa-100 · lote 4 (D-706)
     } catch (err) {
       const q = err && (err.name === 'NotReadableError' || err.name === 'NotFoundError');
       return fallo(q ? 'No se pudo leer un archivo de la copia: ¿sigue donde estaba (el SSD conectado)?' : `No se pudo leer la copia: ${errTxt(err)}.`);
     } finally { soltar(); if (IMP === st) IMP = null; if (st.viva) { st.viva = false; VIVAS--; } }
+  }
+  // mesa-100 · lote 4 (D-706): un fallo después de la confirmación puede llegar con una parte ya guardada (los archivos van primero):
+  // el aviso dice que se vuelva a importar la misma copia, como «Importación parada». No los que dicen que no se importó nada.
+  function importaAMedias(st, r) {
+    if (!r || !r.error || !st.cerrado || /no se ha importado nada|no hay espacio en el navegador para la copia/i.test(r.error)) return r;
+    // «Libera espacio y vuelve a intentarlo» (the browser out of room while writing) says the same thing: one order, not two
+    const base = String(r.error).replace(/[.\s]*$/, '.'), sitio = / ?Libera espacio y vuelve a intentarlo\.$/;
+    const m = sitio.test(base) ? base.replace(sitio, ' Libera espacio y vuelve a importar la misma copia para terminar (lo ya guardado no se repite).')
+      : base + ' Vuelve a importar la misma copia para terminar (lo ya guardado no se repite).';
+    I().toast(m, { ms: 12000, key: r.error });
+    return { ...r, error: m };
   }
   const mayor = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] > b[i]) return true; if (a[i] < b[i]) return false; } return false; };
   // two files of different copies with the same record: a full photo over a reduced one (D-017), the newer `at` (as «Importar»),

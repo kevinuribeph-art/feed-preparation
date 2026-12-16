@@ -86,6 +86,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   `entrada real` pone también los límites de los códigos (D-278: uno cada 3 min por correo, 60 por hora, 10 por IP cada 5 min) y
   rechaza las contraseñas filtradas. `alta` da de alta una cuenta de cliente y le manda la bienvenida (D-273) con `tools/correo.mjs` (el correo, su logo `tools/correo-logo.png` y un SMTP mínimo, sin
   dependencias), desde el buzón de los códigos (`SMTP_*`); en pruebas nunca envía.
+  En el real, `borrar-cliente` pide `--si` y su nombre repetido (`--repite=`) y lo apunta en la actividad, y `mesa-version`, `--si` y nunca
+  más alta que la Mesa publicada (D-707); `quitar <p> <correo> [cliente]` le quita la web a una persona y cierra sus sesiones, y
+  `entrada` pone 90 días sin entrar antes de pedir el código otra vez (D-708; pide un plan de pago).
 - `servidor/funciones/zernio.ts`: función de Supabase que hace lo de `presign`, `schedule`, `posts` y `update` de
   `tools/zernio.mjs` con la clave como secreto del proyecto, solo para la sesión de Kevin (D-261), y además `subir` (la foto en el
   cuerpo, con su huella: la sube a Zernio desde Fráncfort y da su `publicUrl`), `cuentas`, `post` y `borrar` (D-487). Desde el
@@ -124,7 +127,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   lee con `leerCon` y la firma con `firmar`; las CSP llevan `media-src` (el proyecto) en los seis sitios.
 - Las copias (D-484): `tools/huellas.mjs <.tar>…` comprueba un «Exportar todo»; `tools/copia-fuera.mjs` (restic, cifrado aquí antes
   de salir) la copia fuera de casa, con lo que copia y adónde en `.claude/copia.json` (fuera de git) y su clave en `.env` (`COPIA_CLAVE`);
-  nunca `forget` ni `prune`.
+  nunca `forget` ni `prune`. Volver a trabajar (restaurar Supabase, un Mac nuevo, un Supabase nuevo), con sus tiempos:
+  `docs/volver-a-trabajar.md` (D-705: tras `mesa-epoca`, cada Mesa aparta lo suyo más nuevo antes de bajar, como al traerla).
 - `mesa.js` pesa unos 300 KB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.
 - El portal también en Fly.io (D-468), con su propia dirección (los fines de semana de partido bloquean las de Cloudflare): la app
@@ -154,7 +158,7 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   su `?v=` en `index.html` (y en `movil.html` si la carga; `movil.js`, solo allí). Sin esto el navegador sigue sirviendo la versión en caché.
 - Si un tablero empieza a guardar algo que el código anterior no conoce, sube también la versión de IndexedDB en `db()`: si no, una pestaña antigua lo pisa (D-060).
 - Si subes la versión de IndexedDB, tras comprobar con curl que Pages sirve la nueva, sube la mínima del servidor a esa versión
-  de la Mesa (`node tools/web.mjs mesa-version real <x.yy>`): una Mesa más vieja deja de bajar y subir y pide recargar (D-060
+  de la Mesa (`node tools/web.mjs mesa-version real <x.yy> --si`, con su OK): una Mesa más vieja deja de bajar y subir y pide recargar (D-060
   entre ordenadores, D-257).
 - Tras publicar, comprueba con `curl` que `mesa.uribevisuals.studio` sirve los archivos nuevos, sus cabeceras (`curl -sI`) y que no
   sirve `tools/`, `tests/`, `servidor/` ni los `.md`.
@@ -222,6 +226,8 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   con un almacén pequeño. Antes de cada PR que toque `servidor/esquema.sql`, `servidor/mesa.sql`, `servidor/funciones/videos.ts` o
   `firmar.ts`, `servidor/videos-*.sql` o esas órdenes, entera en verde, con `portal-aislamiento` y `mesa-servidor`.
 - Las copias, sin red: `node tests/huellas.mjs` y `node tests/copia-fuera.mjs` (un restic inventado).
+- Las órdenes de `tools/web.mjs` que tocan el real sin vuelta atrás (`borrar-cliente`, `mesa-version`, `quitar`, la inactividad de
+  `entrada`), sin red: `node tests/ordenes-real.mjs`. Antes de cada PR que toque `tools/web.mjs`, en verde.
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
   protegidas de macOS (Escritorio, Documentos).
 - Datos de prueba: una exportación de la mesa (clic derecho en el símbolo → «Exportar…») o un tablero de prueba nuevo.

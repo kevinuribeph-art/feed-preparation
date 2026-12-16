@@ -256,7 +256,7 @@
       if (!MOVIL && op.mirar && !traer && (r.tuyo || r.libre)) return abrirPausada(null);   // opened only to look (mesa.js nubeRelevo): never takes it
       if (MOVIL) { retenido = false; const x = await entrar(r.turno, 0); return x.hecho ? { modo: 'turno' } : abrirLocal({ message: x.error || 'sin conexión' }); }   // still its own (closed with it): up, and let go   // los registros vivos de arriba (esquema 4): el «de N» de la pantalla de carga (D-262)   // arriba no hay Mesa: se sube desde el primer ordenador (la mudanza)
       let otraEpoca = false;
-      if (st.epoca && r.epoca && r.epoca !== st.epoca) { await olvidar(); otraEpoca = true; }   // se restauró una copia del servidor
+      if (st.epoca && r.epoca && r.epoca !== st.epoca) { await epocaNueva(); otraEpoca = true; }   // se restauró una copia del servidor
       let orden = 0;
       if (r.tuyo) { st.turno = r.turno; }
       else if (r.libre) {
@@ -319,6 +319,44 @@
       return { modo: 'pausada', tiene: st.tiene };
     }
     async function olvidar() { await A.olvidar(); st.cursor = 0; st.epoca = null; }
+    // ---- mesa-100 · lote 4 (D-705): otra época, como «traer» ----
+    // Tras restaurar una copia del servidor (época nueva, o un cursor que el servidor ya no tiene) se baja todo otra vez. Antes,
+    // como al traer la Mesa a otro ordenador, todo lo de aquí lleva su nota: lo distinto no se pisa sin apartarlo. Lo que aquí era
+    // más nuevo que lo restaurado (una versión conocida mayor, o lo que estaba en cola) va a «Quedó sin subir»; lo que aquí iba
+    // atrasado se pone al día; lo que arriba no está sube como nuevo; y al acabar se quitan las notas de lo que arriba está igual
+    // (solo las puestas aquí: una nota cambiada después es un cambio de Kevin y sube). Las versiones de antes, en memoria: si la
+    // página se recarga a media bajada, lo que falta se aparta entero si difiere (nada se pisa) y lo igual vuelve a subir. El iPhone, como antes.
+    let EPOCA = null;
+    const epK = (a, k) => a + '\u0001' + String(k);
+    async function epNotas() {
+      const m = new Map();
+      for (let despues = null; ;) {
+        const pag = await A.diario({ despues, n: 500 }); if (!pag.length) break;
+        const u = pag[pag.length - 1]; despues = u.k == null ? [u.a] : [u.a, u.k];
+        for (const e of pag) if (e.k != null) m.set(epK(e.a, e.k), { a: e.a, k: e.k, v: e.v });
+      }
+      return m;
+    }
+    async function epocaNueva() {
+      if (MOVIL) return olvidar();
+      const vers = new Map();
+      for (const a of await almacenes()) { const c = (await A.conocidas(a)) || {}; for (const k of Object.keys(c)) vers.set(epK(a, k), c[k]); }
+      const cola = await epNotas();
+      await olvidar(); await A.apuntarSinVersion();
+      EPOCA = { vers, cola, notas: await epNotas() };
+    }
+    function epAtrasado(f) { if (!EPOCA) return false; const k = epK(f.almacen, f.clave), o = EPOCA.vers.get(k); return !EPOCA.cola.has(k) && !!o && +o.v < +f.version; }
+    function epBorradoAqui(f) { if (!EPOCA) return false; const o = EPOCA.vers.get(epK(f.almacen, f.clave)); return !!o && !!o.b && +o.v > +f.version; }
+    async function trasEpoca() {
+      const l = [...EPOCA.notas.values()], quitar = [];
+      for (let i = 0; i < l.length; i += 500) {
+        const t = l.slice(i, i + 500), L = await A.leerVarios(t.map(e => [e.a, e.k]));
+        t.forEach((e, j) => { const x = L[j] || {}; if (x.pendiente && x.pendiente.v === e.v && (x.valor === undefined || (x.conocida && !x.conocida.b))) quitar.push(e); });
+      }
+      for (let i = 0; i < quitar.length; i += 500) await A.confirmar({ versiones: [], quitar: quitar.slice(i, i + 500) });
+      EPOCA = null;
+      await contarSinSubir(); await contarCola();
+    }
     async function bajarTodo(ordenMin, t0, yaOlvidada, tope = TIEMPOS.primera, traer = false, quieto = false) {
       if (!quieto) fase('bajando');   // the phone's look every 10 s doesn't blink «Bajando…» (D-268)
       let desde = st.cursor, primera = true, otraEpoca = !!yaOlvidada, nuevos = 0, sig = null, hechos = 0;
@@ -331,10 +369,10 @@
         sig = null;
         const r = t0 != null && primera && !traer ? await conTope(p, tope - (R.ahora() - t0)) : await p;   // traer: sin tope (no hay Mesa de aquí que abrir)
         if (!r || r.ok !== true) {
-          if (r && r.error && r.error.codigo === 'cursor' && !otraEpoca) { await olvidar(); desde = 0; otraEpoca = true; continue; }
+          if (r && r.error && r.error.codigo === 'cursor' && !otraEpoca) { await epocaNueva(); desde = 0; otraEpoca = true; continue; }
           throw { rechazo: r };
         }
-        if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await olvidar(); desde = 0; otraEpoca = true; continue; }
+        if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await epocaNueva(); desde = 0; otraEpoca = true; continue; }
         const fin = !r.mas && (r.hasta >= (ordenMin || 0) || !(r.filas || []).length);
         if (!fin) sig = pedirPag(r.hasta, 500);   // la siguiente se pide mientras esta se escribe (el cursor solo avanza al escribirla)
         nuevos += await aplicarPagina(r.filas || [], r.hasta, r.epoca, traer);
@@ -343,6 +381,7 @@
         if (fin) break;
       }
       if (otraEpoca) await A.apuntarSinVersion();   // lo de aquí que no está arriba, para subirlo como nuevo
+      if (EPOCA && !traer) await trasEpoca();   // mesa-100 · lote 4 (D-705): las notas de lo que arriba está igual, fuera
       bajado = true;
       await contarSinSubir();
       return nuevos;
@@ -362,6 +401,8 @@
         if (pendiente && conocida && f.dispositivo === D && f.version === conocida.v + 1) { saltar.push(ver); return; }
         // una lápida sobre fotos que solo están aquí (hasta el lote 4, arriba no hay bytes): no se borran, se apartan para Kevin
         if (f.borrado && conBlob(local) && !traer) { aparte.push({ a: f.almacen, k: f.clave, valor: local, borrado: false, motivo: 'borrado_arriba', ficha: pendiente ? pendiente.v : null, ultima: f.version, de: f.dispositivo, turnoDe: f.turno }); saltar.push(ver); return; }
+        if (pendiente && !traer && epAtrasado(f)) { escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) }); return; }   // mesa-100 · lote 4 (D-705): otra época y aquí iba atrasado: se pone al día sin apartarlo
+        if (!pendiente && !traer && local === undefined && !f.borrado && epBorradoAqui(f)) aparte.push({ a: f.almacen, k: f.clave, valor: undefined, borrado: true, motivo: 'bajada', ficha: null, ultima: f.version, de: f.dispositivo, turnoDe: f.turno });   // … y aquí se borró después de la copia: el borrado, apartado
         if (pendiente) aparte.push({ a: f.almacen, k: f.clave, valor: local, borrado: local === undefined, motivo: traer ? 'antes' : 'bajada', ficha: pendiente.v, ultima: f.version, de: f.dispositivo, turnoDe: f.turno });
         escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) });
       });

@@ -1,0 +1,97 @@
+# Volver a trabajar
+
+Tres guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
+datos) y **un proyecto de Supabase nuevo**. Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
+necesita el OK de Kevin en ese momento. Los tiempos están calculados con un Mac de casa: no son una promesa. Sale de la revisión
+del 16/12/2026 (3.1, 3.6 y 3.9) y de D-705.
+
+Lo que hay que saber antes:
+- La Mesa del Mac abre siempre con lo suyo, aunque no haya servidor (D-255): se puede seguir trabajando mientras se arregla.
+- La copia diaria de Supabase (plan Pro: siete días, sin volver a una hora concreta) es **solo de la base**. Una foto o un vídeo
+  borrados de Storage no vuelven con ella. Las fotos se suben otra vez desde el Mac; los vídeos, desde el SSD o desde Edits.
+- Lo que solo vive en el servidor no tiene otra copia: lo que dicen los clientes en su web (aprobaciones, «Pedir cambios»,
+  comentarios), quién leyó qué, la actividad y el historial.
+
+## 1 · Restaurar una copia de Supabase
+
+Cuándo: el servidor real quedó mal (un esquema roto, datos borrados por error) y hay que volver a la copia de anoche.
+En total, unos 45 minutos.
+
+1. **Antes de tocar nada:** si la Mesa del Mac abre, «Exportar todo» al SSD (unos 20 min). Así lo de este Mac queda fuera
+   del navegador pase lo que pase.
+2. **Restaurar** en el panel de Supabase (Database → Backups) la copia que haga falta. 15 min, sobre todo de espera.
+3. **Época nueva, justo después y antes de abrir ninguna Mesa:** `node tools/web.mjs mesa-epoca real --si`. Si una Mesa que
+   iba por delante de la copia abre antes, el servidor le rechaza el cursor y hace lo mismo que con la época nueva; pero en
+   cuanto alguien escribe en la copia restaurada eso deja de ser seguro, así que no lo dejes para luego. Lo que nunca se hace es
+   poner la época nueva antes de restaurar.
+4. **Abre primero la Mesa del Mac que estaba al día** (la que tenía el turno). Al ver la época nueva, la Mesa baja todo otra vez
+   (D-705):
+   - lo que aquí era **más nuevo** que la copia restaurada (y lo que estaba en cola) va a «Quedó sin subir», con «al abrir llegó
+     otra versión del servidor». La Mesa enseña lo restaurado;
+   - lo que aquí iba atrasado se pone al día;
+   - lo que la copia no tiene (lo que se creó después de la copia) sube solo, como nuevo;
+   - lo que está igual no se toca.
+5. **Repasa «Quedó sin subir»** (clic en el estado de la nube): «Subir encima» en lo tuyo que es más nuevo; «Descartar» en lo
+   que no. 10–20 min, según lo que haya.
+6. **En los demás navegadores y en el iPhone**, ábrelos después. Uno que iba atrasado solo se pone al día. Si aun así aparece
+   algo en su «Quedó sin subir», es de antes: «Descartar», salvo que sepas que es más nuevo.
+7. **Las fotos y los vídeos:** en el Mac, la comprobación de las fotos de la nube (`MESA.nube.comprobar()`, la que da «Comprobar»
+   en verde) dice si falta alguna arriba, y `MESA.nube.subirTodo()` la sube otra vez. Un vídeo que falte, desde el SSD o Edits.
+8. **La web de los clientes:** «Web del cliente» → «Enviar todo» en cada cliente, porque su web volvió a lo de la copia.
+9. **Comprobar:** `node tools/web.mjs actividad real 1` (solo lee) y una publicación de prueba con la cuenta de ensayo
+   (`observador`, D-659).
+
+Se pierde, como mucho, un día de lo que solo estaba en el servidor (lo de los clientes y la actividad).
+
+## 2 · Un Mac nuevo, o un navegador que perdió sus datos
+
+En total, 1 a 2 horas; la Mesa se puede usar a los 5 minutos.
+
+Hace falta tenerlo antes, fuera del Mac viejo:
+- la contraseña de la Mesa y la app con su código de entrada (D-262). Sin las dos, `rescate` (`node tools/web.mjs rescate real`)
+  quita el código y cierra las sesiones;
+- `.env` (claves de Supabase, Zernio, el buzón de los códigos y las de los avisos, la guardia, los vídeos y las copias), por ejemplo
+  como nota segura en la app Contraseñas;
+- el SSD, con los originales de las fotos y el último «Exportar todo»;
+- el repositorio de las skills (`.claude/skill/`), que no está en GitHub.
+
+Pasos:
+1. **La Mesa** (5 min): instala la app de Claude, abre la Mesa en su navegador (ahí viven los originales de las fotos), entra con
+   la contraseña y el código y pulsa «Entrar y traer tu Mesa». Baja todo; las fotos, en 2560 px, cuando se ven (D-259). Si en
+   ese navegador había algo de antes, se aparta y no se sube.
+2. **Los originales** (unos 30 min): comprueba la copia con `node tools/huellas.mjs <los .tar>` (1–2 min) e impórtala (clic
+   derecho en el símbolo, «Importar…»; unos 10 min). Si la importación falla a medias, vuelve a importar la misma copia: termina
+   lo que faltaba. Sin copia, lo que no esté en el SSD se queda en 2560 px (basta para Instagram, que usa 1440 como mucho).
+3. **El repositorio** (unos 30 min): `git clone`, `.env` en su sitio con permisos 600 (`chmod 600 .env`), `gh auth login` y
+   `fly auth login`. Comprueba con `node tools/web.mjs estado real` (solo lee).
+4. **Las skills:** el repositorio de `.claude/skill/` en su sitio y, si cambió algo, sus `.skill` otra vez en claude.ai.
+5. **El iPhone** no cambia; si entra otra vez, «Recibir avisos aquí» en «Ajustes» → «Avisos».
+
+Se pierde lo que solo estaba en el Mac viejo: los originales que no estén en el SSD ni en un «Exportar todo», su «Quedó sin
+subir» y las notas de `.claude/` sin copia.
+
+## 3 · Un proyecto de Supabase nuevo
+
+Cuándo: el proyecto real desaparece (cuenta suspendida, proyecto borrado, región caída). El Mac y el iPhone siguen. En total,
+unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
+
+| # | Paso | Quién | Tiempo |
+|---|---|---|---|
+| 1 | Proyecto nuevo en Fráncfort, plan Pro (lo piden los vídeos de 500 MB), y esperar a que arranque | Kevin, en el panel | 10 min |
+| 2 | Claves nuevas (`sb_publishable_…`, `sb_secret_…`) y un token de gestión solo para ese proyecto, al final de `.env` | Kevin | 10 min |
+| 3 | `esquema real`, `entrada real`, `mesa real --si` y `funciones real` | Claude | 10 min |
+| 4 | `zernio real --si`, `avisos real --si`, `avisos-tarea real si --si` y `avisos-zernio real si --si` | Claude | 10 min |
+| 5 | `guardia real --si`, `guardia-tarea real si --si`, `caducidades real poner --si` (las fechas, de `.claude/guardia.json`), `videos real --si` y `videos-tarea real si --si` | Claude | 15 min |
+| 6 | La cuenta de Kevin: `dueno`, el código de su app (uno nuevo) y `codigo real si --si` | Kevin y Claude | 15 min |
+| 7 | La dirección y la clave pública nuevas donde se nombran (`portal/config.js`, `mesa/mesa.js`, `mesa/_headers`, `portal/_headers` y `fly/Caddyfile`), la versión, `node tests/mesa-carpeta.mjs` y `node tests/fly.mjs`; PR, fusionar, Pages y Fly | Claude, con el OK de Kevin | 45 min |
+| 8 | La Mesa del Mac contra el servidor vacío: «Usar aquí» y `MESA.nube.subirTodo()`, con las fotos desde los originales | sola, en segundo plano | 30–60 min |
+| 9 | «Web del cliente» → «Enviar todo» en cada cliente | Kevin | 20 min |
+| 10 | Las altas del portal otra vez, una por persona (`alta real … --si`): cada una recibe la bienvenida y entra con un código | Claude, con el OK de Kevin | 20 min |
+| 11 | El iPhone: entrar y «Recibir avisos aquí» (la suscripción vieja no vale con las claves de avisos nuevas) | Kevin | 5 min |
+| 12 | Comprobar: `cuentas real`, `actividad real` y una publicación de prueba con la cuenta de ensayo | Claude | 15 min |
+
+Sin probar contra un proyecto nuevo de verdad: que el Mac, con la época nueva, lo marque todo sin versión y lo suba (NS4.8 de
+`tests/nube-simulada.mjs`) y que un segundo aparato no lo tome (NS15.7).
+
+No vuelve lo que solo estaba en el servidor: lo que dijeron los clientes en su web, quién leyó qué, la actividad de 90 días, el
+historial de 30 días, los avisos ya enviados y lo que contó Zernio. Los vídeos de los reels, solo si se suben otra vez.

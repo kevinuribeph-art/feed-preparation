@@ -2,7 +2,8 @@
 -- mesa.sql ni al real: lo aplica `node tools/web.mjs zernio pruebas` antes de desplegar el simulado (zernio-falso.ts), y la orden
 -- con el real nunca lo lleva.
 --   mesa.zernio_falso_subidas   lo que recibió el simulado: cada `presign` con su tamaño, cada subida a su almacén (los bytes, su
---                               SHA-256, el Content-Type y si traía Authorization) y cada `DELETE /posts/<id>` (como `post/<id>`),
+--                               SHA-256, el Content-Type y si traía Authorization), cada `DELETE /posts/<id>` (como `post/<id>`)
+--                               y, en la v2, cada confirmación de una subida (como `completa/<nombre>`),
 --                               para que tests/zernio-servidor.mjs compruebe lo que mandó la función (las 2000 últimas filas)
 -- La función es solo para `service_role`: la llama el simulado con la clave secreta del proyecto, y la prueba también, con la de
 -- pruebas. Ni public, ni anon, ni authenticated. Se puede aplicar varias veces.
@@ -19,7 +20,7 @@ end $$;
 
 create table if not exists mesa.zernio_falso_subidas (
   id     bigint generated always as identity primary key,
-  que    text not null check (que in ('presign', 'subida', 'borrado')),
+  que    text not null check (que in ('presign', 'subida', 'borrado', 'completa')),
   nombre text not null check (char_length(nombre) between 1 and 200),
   n      bigint check (n is null or n between 0 and 100000000),
   sha256 text check (sha256 is null or sha256 ~ '^[0-9a-f]{64}$'),
@@ -31,6 +32,10 @@ create index if not exists zernio_falso_subidas_nombre on mesa.zernio_falso_subi
 revoke all on mesa.zernio_falso_subidas from public, anon, authenticated, service_role;
 revoke all on sequence mesa.zernio_falso_subidas_id_seq from public, anon, authenticated, service_role;
 alter table mesa.zernio_falso_subidas enable row level security;
+-- La v2 (lote 5 de «Mesa 10.0», D-717): también `completa`, la confirmación de una subida (`completa/<nombre>`); en una tabla de antes,
+-- su regla se cambia aquí.
+alter table mesa.zernio_falso_subidas drop constraint if exists zernio_falso_subidas_que_check;
+alter table mesa.zernio_falso_subidas add constraint zernio_falso_subidas_que_check check (que in ('presign', 'subida', 'borrado', 'completa'));
 
 create or replace function public.zernio_falso_subidas(op text, dato jsonb default '{}') returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$

@@ -12,6 +12,10 @@
 // si el cambio no trae otra, tiene margen.
 // La dirección de Zernio, del secreto `ZERNIO_BASE` (por omisión, la real); en el proyecto de pruebas apunta a `zernio-falso`.
 // La aplica `node tools/web.mjs zernio <pruebas|real> [--si]`.
+// Desde el lote 5 de «Mesa 10.0» (D-717), la API v2 de Zernio (`ZERNIO_BASE_V2`, por omisión https://api.zernio.com/v2), con las
+// mismas órdenes y las mismas respuestas: lo que la v2 contesta distinto lo adapta la función (`slim`, `aV2`, `posts2`). La v1 de
+// siempre (`ZERNIO_BASE`) queda de reserva: con el secreto `ZERNIO_VERSION=1` (`node tools/web.mjs zernio <p> --v1`) todo vuelve a
+// ella. `presign`, el camino de antes, va siempre por la v1: en la v2 una subida pide un tercer paso que ese camino no da (D-719).
 //   POST /functions/v1/zernio  { orden: 'presign', n }          → { ok: true, urls: [{ uploadUrl, publicUrl, expiresIn }] }
 //                              { orden: 'schedule', post }      → { ok: true, post }
 //                              { orden: 'posts', filtros? }     → { ok: true, posts }      filtros: account, status, platform, from, to
@@ -32,6 +36,9 @@ const nuevas = (n: string) => { try { const v = JSON.parse(Deno.env.get(n) ?? '{
 const PUBLICA = nuevas('SUPABASE_PUBLISHABLE_KEYS');
 const CLAVE = (Deno.env.get('ZERNIO_API_KEY') ?? '').trim();
 const BASE = ((Deno.env.get('ZERNIO_BASE') ?? '').trim() || 'https://zernio.com/api/v1').replace(/\/+$/, '');
+const BASE2 = ((Deno.env.get('ZERNIO_BASE_V2') ?? '').trim() || 'https://api.zernio.com/v2').replace(/\/+$/, '');
+const V1 = (Deno.env.get('ZERNIO_VERSION') ?? '').trim() === '1';   // la reserva (D-717): todo por la v1, como antes
+const INCLUYE = 'metadata,platformOptions';   // en la v2, sin `include` un post no trae ni la marca de la Mesa ni sus opciones
 const MARGEN_MS = 10 * 60 * 1000;   // un scheduledFor pasado lo publica Zernio en el acto: se deja margen (como tools/zernio.mjs)
 const MAX_CUERPO = 200_000;         // caracteres del pedido: un carrusel de 20 fotos con su caption cabe de sobra
 const MAX_PAGINAS = 50;             // `posts`: 5.000 como mucho; más, que se estrechen los filtros
@@ -40,6 +47,7 @@ const HUELLA = /^[0-9a-f]{64}$/;    // `subir`: el SHA-256 de la foto, en minús
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-](\d{2}):(\d{2}))$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;  // sin puntos ni barras: nunca otra ruta de Zernio
+const SUBIDA = /^[A-Za-z0-9_-]{1,128}$/;   // el id de una subida de la v2, sin puntos ni barras (D-717)
 
 // La clave (y su forma dentro de un JSON) no sale nunca. Con menos de 16 caracteres la función no arranca (`config`).
 const tapar = (t: string) => {
@@ -98,11 +106,11 @@ async function soloKevin(auth: string) {
 
 // Una llamada a Zernio. Lo que contesta se tapa antes de leerlo o recortarlo.
 // deno-lint-ignore no-explicit-any
-async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consulta?: Record<string, unknown>; cabeceras?: Record<string, string>; cualquiera?: boolean } = {}): Promise<any> {
+async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consulta?: Record<string, unknown>; cabeceras?: Record<string, string>; cualquiera?: boolean; v2?: boolean } = {}): Promise<any> {
   const qs = o.consulta ? '?' + new URLSearchParams(Object.entries(o.consulta).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])) : '';
   let r: Response;
   try {
-    r = await fetch(BASE + ruta + qs, {
+    r = await fetch((o.v2 ? BASE2 : BASE) + ruta + qs, {
       method: metodo,
       headers: { authorization: 'Bearer ' + CLAVE, ...(o.cuerpo !== undefined ? { 'content-type': 'application/json' } : {}), ...(o.cabeceras ?? {}) },
       body: o.cuerpo !== undefined ? JSON.stringify(o.cuerpo) : undefined,
@@ -116,8 +124,14 @@ async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consu
   if (!r.ok) {
     // Lo leído del JSON se tapa otra vez antes de recortarlo: Zernio podría escribir la clave con escapes (\uXXXX), que el texto
     // crudo no deja ver y JSON.parse sí deshace.
-    const dice = tapar(js && typeof (js.error || js.message) === 'string' ? js.error || js.message : tapar(js ? JSON.stringify(js) : texto).slice(0, 300));   // releído sin escapes: tapar ve la clave
-    const det = js && js.details !== undefined ? tapar(JSON.stringify(js.details)) : '';
+    // En la v2 el error es un objeto: {error: {code, message, details, …}} (D-717); se dice su mensaje y su código.
+    const e2 = js && objeto(js.error) ? js.error : null;
+    const dice = tapar(e2 && typeof e2.message === 'string' ? e2.message + (typeof e2.code === 'string' ? ` (${e2.code})` : '')
+      : js && typeof (js.error || js.message) === 'string' ? js.error || js.message : tapar(js ? JSON.stringify(js) : texto).slice(0, 300));   // releído sin escapes: tapar ve la clave
+    // sus detalles: `details` o, si no lo trae (sus 400 de validación), `param` e `issues` (comprobado en lo real)
+    const d2 = !e2 ? undefined : e2.details != null ? e2.details
+      : e2.issues !== undefined || e2.param != null ? { ...(e2.param != null ? { param: e2.param } : {}), ...(e2.issues !== undefined ? { issues: e2.issues } : {}) } : undefined;
+    const det = d2 !== undefined ? tapar(JSON.stringify(d2)) : js && js.details !== undefined ? tapar(JSON.stringify(js.details)) : '';
     const detalles = det && det.length <= 2000 ? { details: JSON.parse(det) } : {};
     throw new Rechazo('zernio', 502, `Zernio ${r.status}: ${dice}`.slice(0, 500), { zernio: r.status, ...detalles,
       ...(js && typeof js.existingPostId === 'string' ? { existingPostId: tapar(js.existingPostId).slice(0, 64) } : {}) });
@@ -213,14 +227,15 @@ function comprobarTiempos(b: Record<string, unknown>, nuevo: boolean) {
 }
 
 // Lo mismo que enseña tools/zernio.mjs de cada post.
+const errorDe = (e: unknown) => (typeof e === 'string' && e ? e : objeto(e) && typeof e.message === 'string' && e.message ? e.message : '');
 // deno-lint-ignore no-explicit-any
 const slim = (p: any) => p && ({
-  id: p._id, status: p.status, scheduledFor: p.scheduledFor, timezone: p.timezone,
+  id: p._id ?? p.id, status: p.status, scheduledFor: p.scheduledFor, timezone: p.timezone,   // en la v2, `id` (D-717)
   // deno-lint-ignore no-explicit-any
   content: p.content, media: (p.mediaItems || []).map((m: any) => m && m.url),
   // deno-lint-ignore no-explicit-any
   platforms: (p.platforms || []).map((x: any) => {
-    const d = (x && x.platformSpecificData) || {};
+    const d = (x && (x.platformOptions || x.platformSpecificData)) || {};   // en la v2, `platformOptions` (D-717)
     return {
       platform: x.platform, accountId: x.accountId && (x.accountId._id || x.accountId), status: x.status,
       ...(d.locationId ? { locationId: d.locationId } : {}),
@@ -228,6 +243,7 @@ const slim = (p: any) => p && ({
       ...(Array.isArray(d.userTags) && d.userTags.length ? { userTags: d.userTags.map((t: any) => (t && typeof t === 'object' ? `${t.username}${t.mediaIndex ? ' #' + t.mediaIndex : ''}` : String(t))) } : {}),
       ...(Array.isArray(d.collaborators) && d.collaborators.length ? { collaborators: d.collaborators } : {}),
       ...(x.platformPostUrl ? { url: x.platformPostUrl } : {}), ...(x.errorMessage ? { error: x.errorMessage } : {}),
+      ...(!x.errorMessage && errorDe(x.error) ? { error: errorDe(x.error) } : {}),   // en la v2, `error` (un texto o {message})
     };
   }),
   ...(p.metadata && typeof p.metadata === 'object' && Object.keys(p.metadata).length ? { metadata: p.metadata } : {}),
@@ -241,6 +257,62 @@ const idDe = (v: unknown) => {
   return v;
 };
 const https = (v: unknown): v is string => typeof v === 'string' && /^https:\/\/[^\s]+$/.test(v);
+
+// ---- La v2 (D-717) ----------------------------------------------------------------------------------------------------------
+// Un post o un cambio de las skills, como lo pide la v2: `platformSpecificData` se llama `platformOptions` (la v2 rechaza el nombre
+// de antes); lo demás, igual. Ya pasó la lista blanca y la guarda de las horas.
+// deno-lint-ignore no-explicit-any
+function aV2(b: Record<string, any>) {
+  if (!Array.isArray(b.platforms)) return { ...b };
+  // deno-lint-ignore no-explicit-any
+  return { ...b, platforms: b.platforms.map((p: Record<string, any>) => {
+    if (!objeto(p) || !('platformSpecificData' in p)) return p;
+    const { platformSpecificData, ...resto } = p;
+    return { ...resto, platformOptions: platformSpecificData };
+  }) };
+}
+// Un post de la v2 con su marca y sus opciones (sin `include` no las trae). Un id de trabajo (`job_post_<id>`, si la v2 contesta 202:
+// toca publicarlo ya, lo que las guardas no dejan) se lee como el post que nombra. Un post que vuelve sin su marca (la v2 puede no
+// dar `include` al crear o cambiar) se vuelve a leer con ella, para devolver lo mismo que la v1; si esa lectura falla, el post ya
+// está hecho: se devuelve lo que dio (D-717).
+const leer2 = (id: string) => zernio('GET', '/posts/' + encodeURIComponent(id), { v2: true, consulta: { include: INCLUYE } });
+// deno-lint-ignore no-explicit-any
+async function postDe2(r: any) {
+  if (objeto(r) && typeof r.id === 'string' && /^job_post_[A-Za-z0-9_-]{1,64}$/.test(r.id)) return await leer2(r.id.slice(9));
+  if (objeto(r) && !objeto(r.metadata) && typeof r.id === 'string' && ID.test(r.id)) { try { return await leer2(r.id); } catch { return r; } }
+  return r;
+}
+// `posts` por la v2, con los filtros de siempre (account, status, platform, from, to en días): la v2 pide fechas con hora, pagina
+// por cursor, no deja `status` con la cuenta sin una ventana de 31 días como mucho ni `platform` sin la cuenta: lo que no deja
+// filtrar a Zernio se filtra aquí, sobre lo que da. Con 5.000 o más (su `total`), `tope` sin pedir el resto.
+async function posts2(f: Record<string, string>) {
+  const q: Record<string, string> = { limit: '100', include: INCLUYE + ',total' };
+  // deno-lint-ignore no-explicit-any
+  const aqui: ((p: any) => boolean)[] = [];
+  if (f.accountId) q.accountId = f.accountId;
+  if (f.status) { if (f.accountId) aqui.push((p) => objeto(p) && p.status === f.status); else q.status = f.status; }
+  if (f.platform) {
+    // deno-lint-ignore no-explicit-any
+    if (f.accountId) q.platform = f.platform; else aqui.push((p) => objeto(p) && Array.isArray(p.platforms) && p.platforms.some((x: any) => objeto(x) && x.platform === f.platform));
+  }
+  if (f.dateFrom) q.fromDate = f.dateFrom + 'T00:00:00Z';   // el día entero, en UTC, como la v1 (comprobado en el real: los mismos)
+  if (f.dateTo) q.toDate = f.dateTo + 'T23:59:59Z';
+  const todos: unknown[] = [];
+  const tope = new Rechazo('tope', 413, `más de ${MAX_PAGINAS * 100} posts: estrecha los filtros (account, status, from, to)`);
+  let cursor = '';
+  for (let pagina = 1; ; pagina++) {
+    const r = await zernio('GET', '/posts', { v2: true, consulta: { ...q, ...(cursor ? { cursor } : {}) } });
+    // una respuesta sin su lista no es «ninguno»: la skill daría por no programado lo que sí lo está
+    if (!Array.isArray(r.data)) throw new Rechazo('zernio', 502, 'Zernio no dio la lista de posts');
+    const pg = objeto(r.pagination) ? r.pagination : {};
+    if (objeto(pg.total) && +pg.total.count > MAX_PAGINAS * 100) throw tope;   // en cuanto lo dice, sin pedir más páginas
+    todos.push(...r.data);
+    cursor = pg.hasMore === true && typeof pg.nextCursor === 'string' && pg.nextCursor ? pg.nextCursor : '';
+    if (!cursor) break;
+    if (pagina >= MAX_PAGINAS) throw tope;
+  }
+  return todos.filter((p) => aqui.every((x) => x(p)));
+}
 
 // Solo un post hecho desde la Mesa (con su marca: `metadata.mesaSlot` o `mesaStory`); uno que Kevin programó a mano, en zernio.com.
 // deno-lint-ignore no-explicit-any
@@ -304,8 +376,14 @@ async function subir(req: Request, q: URLSearchParams) {
   const foto = await leerFoto(req);
   if (foto.byteLength < 3 || foto[0] !== 0xff || foto[1] !== 0xd8 || foto[2] !== 0xff) throw forma('no es un JPEG');
   if (hex(await crypto.subtle.digest('SHA-256', foto)) !== huella) throw new Rechazo('huella', 400, 'la foto no llegó entera: su huella no es la que dice');
-  const r = await zernio('POST', '/media/presign', { cuerpo: { filename: `mesa-${Date.now()}-${huella.slice(0, 12)}.jpg`, contentType: 'image/jpeg', size: foto.byteLength } });
+  const nombre = `mesa-${Date.now()}-${huella.slice(0, 12)}.jpg`;
+  // En la v2 (D-717): `POST /media/uploads`, con su clave de idempotencia (nueva en cada subida: una repetida daría la URL de antes,
+  // quizá caducada), da `{id, uploadUrl, url}`; después del PUT, `POST /media/uploads/<id>/complete` la confirma y da su `url`.
+  const r = V1 ? await zernio('POST', '/media/presign', { cuerpo: { filename: nombre, contentType: 'image/jpeg', size: foto.byteLength } })
+    : await zernio('POST', '/media/uploads', { v2: true, cuerpo: { filename: nombre, contentType: 'image/jpeg', size: foto.byteLength }, cabeceras: { 'idempotency-key': crypto.randomUUID() } });
+  if (!V1 && objeto(r)) r.publicUrl = r.url;
   if (!https(r.uploadUrl) || !https(r.publicUrl)) throw new Rechazo('zernio', 502, 'Zernio no dio las URL de subida');
+  if (!V1 && !(typeof r.id === 'string' && SUBIDA.test(r.id))) throw new Rechazo('zernio', 502, 'Zernio no dio el id de la subida');
   let s: Response;
   try {
     s = await fetch(r.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: foto, redirect: 'manual', signal: AbortSignal.timeout(60000) });
@@ -318,7 +396,11 @@ async function subir(req: Request, q: URLSearchParams) {
     throw new Rechazo('subida', 502, `el almacén de Zernio contestó ${s.status}${cod ? ` (${cod[1]})` : ''}`, { almacen: s.status });
   }
   await s.body?.cancel().catch(() => {});
-  return { publicUrl: r.publicUrl, bytes: foto.byteLength, huella };
+  if (V1) return { publicUrl: r.publicUrl, bytes: foto.byteLength, huella };
+  const c = await zernio('POST', '/media/uploads/' + encodeURIComponent(r.id) + '/complete', { v2: true });
+  if (objeto(c) && (c.status === 'failed' || c.error)) throw new Rechazo('zernio', 502, 'Zernio no confirmó la subida');
+  const url = https(c.url) ? c.url : r.publicUrl;
+  return { publicUrl: url, bytes: foto.byteLength, huella };
 }
 
 const FILTROS: Record<string, [RegExp, string]> = {
@@ -327,6 +409,7 @@ const FILTROS: Record<string, [RegExp, string]> = {
 };
 
 const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unknown>) => Promise<Record<string, unknown>> }> = {
+  // El camino de antes (MESA.startZernio): siempre por la v1, también sin la reserva (D-719).
   presign: { campos: ['n'], async hacer(p) {
     const k = p.n === undefined ? 1 : p.n;
     if (typeof k !== 'number' || !Number.isInteger(k) || k < 1 || k > 20) throw forma('n: entre 1 y 20 (un carrusel de Instagram admite hasta 20)');
@@ -344,7 +427,9 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     POST(b, 'post');
     comprobarTiempos(b, true);
     // el mismo cuerpo, la misma clave: un reintento tras un corte devuelve el post ya creado en vez de uno segundo
-    const r = await zernio('POST', '/posts', { cuerpo: b, cabeceras: { 'idempotency-key': await sha256(JSON.stringify(b)) } });
+    const clave = await sha256(JSON.stringify(b));
+    if (!V1) return { post: slim(await postDe2(await zernio('POST', '/posts', { v2: true, cuerpo: aV2(b), cabeceras: { 'idempotency-key': clave } }))) };
+    const r = await zernio('POST', '/posts', { cuerpo: b, cabeceras: { 'idempotency-key': clave } });
     return { post: slim(r.post || r) };
   } },
   posts: { campos: ['filtros'], async hacer(p) {
@@ -357,6 +442,7 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
       if (typeof v !== 'string' || !FILTROS[k][0].test(v)) throw forma(`el filtro ${k} está mal escrito`);
       consulta[FILTROS[k][1]] = v;
     }
+    if (!V1) return { posts: (await posts2(consulta)).map(slim) };
     const todos: unknown[] = [];
     for (let page = 1; ; page++) {
       const r = await zernio('GET', '/posts', { consulta: { page, limit: 100, ...consulta } });
@@ -377,7 +463,7 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     comprobarTiempos(b, false);
     // Solo un post programado o en borrador; y uno que se queda con su hora (el cambio no trae otra ni lo deja en borrador),
     // solo si esa hora tiene margen: editar uno fallido, a punto de salir o ya pasado podría publicarlo en el acto.
-    const actual = await zernio('GET', '/posts/' + encodeURIComponent(p.id));
+    const actual = V1 ? await zernio('GET', '/posts/' + encodeURIComponent(p.id)) : await leer2(p.id);
     const ya = objeto(actual.post) ? actual.post : actual;
     const estado = typeof ya.status === 'string' ? ya.status : '';
     deLaMesa(ya);
@@ -387,11 +473,14 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
       const ms = typeof ya.scheduledFor === 'string' ? Date.parse(ya.scheduledFor) : NaN;   // la de Zernio: su formato
       if (!(ms >= Date.now() + MARGEN_MS)) throw new Rechazo('margen', 400, `el post sale «${corto(ya.scheduledFor)}»: falta menos de ${MARGEN_MS / 60000} min o ya pasó; manda también un scheduledFor con margen`);
     }
+    // en la v2, PATCH (lo que no viene se queda como estaba, como el PUT de la v1)
+    if (!V1) return { post: slim(await postDe2(await zernio('PATCH', '/posts/' + encodeURIComponent(p.id), { v2: true, cuerpo: aV2(b) }))) };
     const r = await zernio('PUT', '/posts/' + encodeURIComponent(p.id), { cuerpo: b });
     return { post: slim(r.post || r) };
   } },
   // Solo leer: un post por su id, resumido como en `posts`.
   post: { campos: ['id'], async hacer(p) {
+    if (!V1) return { post: slim(await leer2(idDe(p.id))) };
     const r = await zernio('GET', '/posts/' + encodeURIComponent(idDe(p.id)));
     return { post: slim(r.post || r) };
   } },
@@ -399,7 +488,7 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
   // publicado (también a medias) no se toca desde aquí.
   borrar: { campos: ['id'], async hacer(p) {
     const id = idDe(p.id);
-    const actual = await zernio('GET', '/posts/' + encodeURIComponent(id));
+    const actual = V1 ? await zernio('GET', '/posts/' + encodeURIComponent(id)) : await leer2(id);
     const ya = objeto(actual.post) ? actual.post : actual;
     const estado = typeof ya.status === 'string' ? ya.status : '';
     deLaMesa(ya, 'bórralo en zernio.com');
@@ -416,13 +505,23 @@ const ORDENES: Record<string, { campos: string[]; hacer: (p: Record<string, unkn
     } else if (estado !== 'draft' && estado !== 'failed') {
       throw new Rechazo('estado', 409, `el post está «${corto(estado || '?')}»: solo se borra uno en borrador, fallido o programado con margen`);
     }
-    await zernio('DELETE', '/posts/' + encodeURIComponent(id), { cualquiera: true });
+    await zernio('DELETE', '/posts/' + encodeURIComponent(id), { cualquiera: true, v2: !V1 });
     return { borrado: true, id };
   } },
   // Solo leer: las cuentas conectadas, con lo que enseña tools/zernio.mjs accounts y nada más (ni sus tokens, ni su perfil, ni sus
   // metadatos).
   cuentas: { campos: [], async hacer() {
-    const r = await zernio('GET', '/accounts');
+    // en la v2, {data, pagination} por cursor (D-717): como mucho 10 páginas, de las que da Zernio
+    // deno-lint-ignore no-explicit-any
+    const r: any = V1 ? await zernio('GET', '/accounts') : { accounts: [] };
+    for (let pagina = 1, cursor = ''; !V1 && pagina <= 10; pagina++) {
+      const l = await zernio('GET', '/accounts', { v2: true, ...(cursor ? { consulta: { cursor } } : {}) });
+      if (!Array.isArray(l.data)) throw new Rechazo('zernio', 502, 'Zernio no dio la lista de cuentas');
+      r.accounts.push(...l.data);
+      const pg = objeto(l.pagination) ? l.pagination : {};
+      cursor = pg.hasMore === true && typeof pg.nextCursor === 'string' ? pg.nextCursor : '';
+      if (!cursor) break;
+    }
     if (!Array.isArray(r.accounts)) throw new Rechazo('zernio', 502, 'Zernio no dio la lista de cuentas');
     const simple = (v: unknown) => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null);
     // deno-lint-ignore no-explicit-any
@@ -480,7 +579,7 @@ Deno.serve(async (req) => {
     if (!URL_P || !PUBLICA.startsWith('sb_publishable_')) throw new Rechazo('config', 500, 'falta la clave publicable del proyecto en el servidor');
     await soloKevin(req.headers.get('authorization') ?? '');
     drenar = new URL(req.url).searchParams.get('orden') === 'subir';
-    if (CLAVE.length < 16 || !/^https:\/\/[^/]+/.test(BASE)) throw new Rechazo('config', 500, 'falta la clave o la dirección de Zernio en el servidor (node tools/web.mjs zernio …)');
+    if (CLAVE.length < 16 || !/^https:\/\/[^/]+/.test(BASE) || !/^https:\/\/[^/]+/.test(BASE2)) throw new Rechazo('config', 500, 'falta la clave o la dirección de Zernio en el servidor (node tools/web.mjs zernio …)');
     // `subir`, por la consulta (la foto va en el cuerpo); las demás, en JSON y sin consulta: así nadie mezcla las dos formas.
     const q = new URL(req.url).searchParams;
     if (q.get('orden') === 'subir') return responder({ ok: true, ...(await subir(req, q)) }, origen);

@@ -441,15 +441,21 @@ begin
     'ahora', now());
 end $$;
 
+-- Quien ve lo de un cliente: un miembro con su sesión abierta (D-699, como Kevin desde D-298): cerrada la sesión («Salir» o
+-- `quitar`), un pase copiado deja de valer al momento, no a la hora. Lo piden las políticas, `firmar` (que pregunta con la
+-- sesión de quien pide) y los disparadores de lo que escribe un cliente.
 create or replace function public.es_miembro(c text) returns boolean
   language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.miembros m where m.user_id = (select auth.uid()) and m.cliente_id = c);
+  select public.sesion_viva()
+     and exists (select 1 from public.miembros m where m.user_id = (select auth.uid()) and m.cliente_id = c);
 $$;
 
--- Quien decide por un cliente: un miembro que no solo mira (D-266). Aprobar, pedir cambios y comentar lo piden.
+-- Quien decide por un cliente: un miembro que no solo mira (D-266), con su sesión abierta (D-699). Aprobar, pedir cambios y
+-- comentar lo piden.
 create or replace function public.puede_decidir(c text) returns boolean
   language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.miembros m where m.user_id = (select auth.uid()) and m.cliente_id = c and not m.observa);
+  select public.sesion_viva()
+     and exists (select 1 from public.miembros m where m.user_id = (select auth.uid()) and m.cliente_id = c and not m.observa);
 $$;
 
 -- Una publicación que el cliente puede ver: suya y visible (Kevin, todas).

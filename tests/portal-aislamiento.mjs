@@ -528,6 +528,26 @@ async function main() {
   r = await cs(ke, { cliente_id: E.id, sesion: 'ses-e1', texto: 'otra' }); ok(es(r, 404), 'y ya no se comenta', r.text);
   r = await firmarFn(ke, 'fotos', [FE]); ok(r.ok && r.json.urls && !r.json.urls[FE], 'ni se firma su foto', r.text);
 
+  // ---- mesa-100 · lote 3 (D-699): cerrada la sesión, su pase deja de valer al momento, no a la hora ----
+  console.log('Sesión cerrada (D-699)');
+  {
+    const tk = await entrar(CORREO.a), yo = como(tk);
+    r = await yo(`publicaciones?select=pid&cliente_id=eq.${A.id}&pid=eq.${PA1}`); ok(r.ok && r.json.length === 1, 'JK10.1 con su sesión abierta, Ana ve su publicación', r.text);
+    const fuera = await pedir(`${P.url}/auth/v1/logout?scope=local`, { method: 'POST', headers: cab(P.publica, tk) });
+    ok(fuera.ok, 'JK10.2 «Salir» cierra esa sesión en el servidor', `${fuera.status} ${fuera.text}`);
+    r = await yo(`publicaciones?select=pid&cliente_id=eq.${A.id}`); ok(r.ok && r.json.length === 0, 'JK10.3 con el pase de antes ya no ve sus publicaciones', r.text);
+    r = await yo(`clientes?select=id&id=eq.${A.id}`); ok(r.ok && r.json.length === 0, 'JK10.4 ni su cliente', r.text);
+    r = await yo(`pagos?select=id&cliente_id=eq.${A.id}`); ok(r.ok && r.json.length === 0, 'JK10.5 ni sus pagos', r.text);
+    r = await yo(`sesiones?select=id&cliente_id=eq.${A.id}`); ok(r.ok && r.json.length === 0, 'JK10.6 ni sus sesiones', r.text);
+    r = await yo('comentarios', { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, texto: 'tras salir' } });
+    // y no con el 42501 de una columna sin permiso: la web lo tomaría por un esquema viejo y probaría otra vez sin id (D-695)
+    ok(es(r, 401, 403) && !/permission denied for table/.test(r.text), 'JK10.7 ni comenta', r.text);
+    r = await yo(`aprobaciones?select=${C_APR}`, { method: 'POST', body: { cliente_id: A.id, pid: PA1, version: VA1, decision: 'aprobada' } });
+    ok(es(r, 401, 403) && !/permission denied for table/.test(r.text), 'JK10.8 ni aprueba', r.text);
+    r = await firmarFn(tk, 'fotos', [FA]); ok(es(r, 401, 403) || (r.ok && r.json.urls && !r.json.urls[FA]), 'JK10.9 ni se le firma su foto', r.text);
+    r = await como(ka)(`publicaciones?select=pid&cliente_id=eq.${A.id}&pid=eq.${PA1}`); ok(r.ok && r.json.length === 1, 'JK10.10 su otra sesión, abierta, sigue viendo', r.text);
+  }
+
   console.log('Rastros de otro cliente en lo que recibe Ana');
   const todo = vistoComoA.join('\n');
   for (const s of [B.id, B.nombre, B.handle, PB1, VB1, 'Bea Sur', 'Rodaje Sur', 'Texto de Prueba Sur', 'co-b1', 'Comentario en la oculta', ub, uk,

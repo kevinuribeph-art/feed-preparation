@@ -52,13 +52,16 @@ async function call(method, path, { body, query, headers, v2 } = {}) {
     method,
     headers: { authorization: 'Bearer ' + key, ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(60000)
+    signal: AbortSignal.timeout(60000),
+    ...(v2 ? { redirect: 'manual' } : {})   // v2: a redirect is not followed (the key never goes to another address), as the server function
   });
   const text = (await r.text()).split(key).join('[clave]');   // the key never goes out, not even cut by the slice below (D-239)
   let js = null; try { js = text ? JSON.parse(text) : {}; } catch (e) { /* not json */ }
   // v2 errors are an object, {error: {code, message, details, …}} (D-718): its message and its code
   const e2 = js && js.error && typeof js.error === 'object' ? js.error : null;
-  if (!r.ok && e2) throw new Fail(`Zernio ${r.status}: ${e2.message || text.slice(0, 300)}${e2.code ? ` (${e2.code})` : ''}`, { http: r.status, ...(e2.details ? { details: e2.details } : {}) });
+  // its details: `details` or, when it has none (its validation 400s), `param` and `issues` (checked on the real API)
+  const d2 = e2 && (e2.details != null ? e2.details : e2.issues !== undefined || e2.param != null ? { ...(e2.param != null ? { param: e2.param } : {}), ...(e2.issues !== undefined ? { issues: e2.issues } : {}) } : undefined);
+  if (!r.ok && e2) throw new Fail(`Zernio ${r.status}: ${e2.message || text.slice(0, 300)}${e2.code ? ` (${e2.code})` : ''}`, { http: r.status, ...(d2 !== undefined ? { details: d2 } : {}) });
   if (!r.ok) throw new Fail(`Zernio ${r.status}: ${(js && (js.error || js.message)) || text.slice(0, 300)}`, { http: r.status, ...(js && js.details ? { details: js.details } : {}), ...(js && js.existingPostId ? { existingPostId: js.existingPostId } : {}) });
   return js;
 }
@@ -123,7 +126,8 @@ async function allV2(path, query) {
   const all = [], seen = new Set();
   for (let cursor = ''; ;) {
     const r = await call('GET', path, { v2: true, query: { ...query, ...(cursor ? { cursor } : {}) } });
-    all.push(...(Array.isArray(r.data) ? r.data : []));
+    if (!Array.isArray(r.data)) throw new Fail(`Zernio no dio la lista (${path})`);   // not «none»: it would hide what is there
+    all.push(...r.data);
     const pg = r.pagination || {};
     cursor = pg.hasMore === true && typeof pg.nextCursor === 'string' ? pg.nextCursor : '';
     if (!cursor || seen.has(cursor)) break;

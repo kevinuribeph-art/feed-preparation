@@ -128,7 +128,10 @@ async function zernio(metodo: string, ruta: string, o: { cuerpo?: unknown; consu
     const e2 = js && objeto(js.error) ? js.error : null;
     const dice = tapar(e2 && typeof e2.message === 'string' ? e2.message + (typeof e2.code === 'string' ? ` (${e2.code})` : '')
       : js && typeof (js.error || js.message) === 'string' ? js.error || js.message : tapar(js ? JSON.stringify(js) : texto).slice(0, 300));   // releído sin escapes: tapar ve la clave
-    const det = e2 && e2.details !== undefined ? tapar(JSON.stringify(e2.details)) : js && js.details !== undefined ? tapar(JSON.stringify(js.details)) : '';
+    // sus detalles: `details` o, si no lo trae (sus 400 de validación), `param` e `issues` (comprobado en lo real)
+    const d2 = !e2 ? undefined : e2.details != null ? e2.details
+      : e2.issues !== undefined || e2.param != null ? { ...(e2.param != null ? { param: e2.param } : {}), ...(e2.issues !== undefined ? { issues: e2.issues } : {}) } : undefined;
+    const det = d2 !== undefined ? tapar(JSON.stringify(d2)) : js && js.details !== undefined ? tapar(JSON.stringify(js.details)) : '';
     const detalles = det && det.length <= 2000 ? { details: JSON.parse(det) } : {};
     throw new Rechazo('zernio', 502, `Zernio ${r.status}: ${dice}`.slice(0, 500), { zernio: r.status, ...detalles,
       ...(js && typeof js.existingPostId === 'string' ? { existingPostId: tapar(js.existingPostId).slice(0, 64) } : {}) });
@@ -299,9 +302,11 @@ async function posts2(f: Record<string, string>) {
   let cursor = '';
   for (let pagina = 1; ; pagina++) {
     const r = await zernio('GET', '/posts', { v2: true, consulta: { ...q, ...(cursor ? { cursor } : {}) } });
+    // una respuesta sin su lista no es «ninguno»: la skill daría por no programado lo que sí lo está
+    if (!Array.isArray(r.data)) throw new Rechazo('zernio', 502, 'Zernio no dio la lista de posts');
     const pg = objeto(r.pagination) ? r.pagination : {};
     if (objeto(pg.total) && +pg.total.count > MAX_PAGINAS * 100) throw tope;   // en cuanto lo dice, sin pedir más páginas
-    todos.push(...(Array.isArray(r.data) ? r.data : []));
+    todos.push(...r.data);
     cursor = pg.hasMore === true && typeof pg.nextCursor === 'string' && pg.nextCursor ? pg.nextCursor : '';
     if (!cursor) break;
     if (pagina >= MAX_PAGINAS) throw tope;
@@ -393,6 +398,7 @@ async function subir(req: Request, q: URLSearchParams) {
   await s.body?.cancel().catch(() => {});
   if (V1) return { publicUrl: r.publicUrl, bytes: foto.byteLength, huella };
   const c = await zernio('POST', '/media/uploads/' + encodeURIComponent(r.id) + '/complete', { v2: true });
+  if (objeto(c) && (c.status === 'failed' || c.error)) throw new Rechazo('zernio', 502, 'Zernio no confirmó la subida');
   const url = https(c.url) ? c.url : r.publicUrl;
   return { publicUrl: url, bytes: foto.byteLength, huella };
 }

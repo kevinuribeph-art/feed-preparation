@@ -135,24 +135,29 @@ async function v2(req: Request, ruta: string, u: URL, auth: string, recibido: Re
       return err2(400, 'invalid_field_value', 'filename, contentType image/jpeg and size (1 to 8000000) are required');
     if (!URL_P) return json({ error: 'config' }, 500);
     if (!(await apuntar({ que: 'presign', nombre, n, tipo: cuerpo.contentType, auth: true }))) return FALTA_SQL();
-    return json({ id: 'upl_' + nombre.replace(/\.jpg$/, ''), uploadUrl: `${URL_P}/functions/v1/zernio-falso/subir/${encodeURIComponent(nombre)}`,
+    // una foto de 1.777 bytes: su confirmación dirá «failed»
+    return json({ id: (n === 1777 ? 'upl_falla-' : 'upl_') + nombre.replace(/\.jpg$/, ''), uploadUrl: `${URL_P}/functions/v1/zernio-falso/subir/${encodeURIComponent(nombre)}`,
       url: `https://falso.invalid/media/${encodeURIComponent(nombre)}`, expiresIn: 3600 }, 201);
   }
   const fin = ruta.match(/^\/v2\/media\/uploads\/(upl_[A-Za-z0-9._-]{1,120})\/complete$/);
   if (req.method === 'POST' && fin) {
+    if (fin[1].startsWith('upl_falla-')) return json({ id: fin[1], url: null, status: 'failed' });
     const nombre = fin[1].slice(4) + '.jpg';
     if (!(await apuntar({ que: 'completa', nombre: 'completa/' + nombre, auth: true }))) return FALTA_SQL();
     return json({ id: fin[1], url: `https://falso.invalid/media/${encodeURIComponent(nombre)}`, status: 'completed' });
   }
   if (req.method === 'GET' && ruta === '/v2/accounts') {
     if (u.searchParams.has('page')) return err2(400, 'unknown_field', 'Unknown field "page".', { param: 'page' });
-    return json({ data: CUENTAS2, pagination: { nextCursor: null, hasMore: false }, meta: {} });
+    const i = u.searchParams.get('cursor') === 'a2' ? 1 : 0;   // una cuenta por página: hay que seguir el cursor
+    return json({ data: [CUENTAS2[i]], pagination: { nextCursor: i ? null : 'a2', hasMore: !i }, meta: {} });
   }
   if (req.method === 'POST' && ruta === '/v2/posts') {
     if (!recibido.idempotencia) return err2(400, 'missing_required_field', 'Idempotency-Key header is required', { param: 'idempotency-key' });
     if (conOpciones(cuerpo)) return err2(400, 'unknown_field', 'platformSpecificData is refused: use platformOptions', { param: 'platforms[0].platformSpecificData' });
     // «trabajo»: como si tocara publicarlo ya, un trabajo (202) en vez del post; su id nombra el post
     if (contenido.includes('trabajo')) return json({ id: 'job_post_' + id24(), status: 'queued' }, 202);
+    // «invalida-v2»: un 400 de validación como los de la v2 de verdad, con param e issues y sin details
+    if (contenido.includes('invalida-v2')) return err2(400, 'validation_error', 'Invalid request', { param: 'platforms', issues: [{ path: 'platforms.0.accountId', code: 'invalid_field_value', message: 'Required' }] });
     // «sin-meta»: el post creado, sin su marca ni sus opciones (como si la v2 no las diera al crear)
     if (contenido.includes('sin-meta')) return json(post(id24(), cuerpo), 201);
     return json(post(id24(), cuerpo, { meta: true, opc: true }), 201);
@@ -165,6 +170,7 @@ async function v2(req: Request, ruta: string, u: URL, auth: string, recibido: Re
     const ventana = q.has('fromDate') && q.has('toDate') && Date.parse(q.get('toDate') ?? '') - Date.parse(q.get('fromDate') ?? '') <= 31 * 864e5;
     if (q.has('status') && q.has('accountId') && !ventana) return err2(400, 'unsupported_filter_combination', 'status with accountId and no window of at most 31 days is not supported.', { param: 'status' });
     if (q.has('platform') && !q.has('accountId')) return err2(400, 'unsupported_filter_combination', 'platform needs accountId.', { param: 'accountId' });
+    if (q.get('accountId') === 'sindata') return json({ posts: [] });   // una respuesta sin su lista
     if (q.get('accountId') === 'muchas') return json({ data: [post(id24(), {}, { meta: inc.has('metadata') })], pagination: { nextCursor: 'c-muchas', hasMore: true, ...(inc.has('total') ? { total: { count: 99900, precision: 'exact' } } : {}) } });
     const pag = q.get('cursor') === 'c2' ? 2 : 1;
     // cada post, con su estado y su plataforma: el primero programado en instagram, el segundo publicado en tiktok (para filtrar aquí)

@@ -36,7 +36,7 @@ const POSTS = ${JSON.stringify([
 globalThis.fetch = async (url, o) => {
   const u = new URL(url), q = Object.fromEntries(u.searchParams);
   const h = o.headers || {};
-  fs.appendFileSync(process.env.LOG_FALSO, JSON.stringify({ path: u.pathname, q, auth: h.authorization, method: o.method, body: o.body ? JSON.parse(o.body) : null, idem: h['idempotency-key'] || null }) + '\\n');
+  fs.appendFileSync(process.env.LOG_FALSO, JSON.stringify({ path: u.pathname, q, auth: h.authorization, method: o.method, body: o.body ? JSON.parse(o.body) : null, idem: h['idempotency-key'] || null, redirect: o.redirect || null }) + '\\n');
   const json = (st, b) => ({ ok: st < 400, status: st, text: async () => JSON.stringify(b) });
   // ---- mesa-100 · lote 5 ---- la v2 (D-718): los mismos datos, como los da la v2
   const V2 = u.pathname.startsWith('/v2/');
@@ -44,6 +44,7 @@ globalThis.fetch = async (url, o) => {
   const ACC = [{ id: '${CUENTA}', platform: 'instagram', username: 'cuenta_de_prueba', displayName: 'Cuenta de prueba', isActive: true }, { id: 'bbbbbbbbbbbbbbbbbbbbbbbb', platform: 'facebook', username: 'otra', displayName: 'Otra', isActive: false }];
   const pagina = (l, por) => { const i = q.cursor ? +q.cursor.slice(1) : 0; return { data: l.slice(i, i + por), pagination: { nextCursor: i + por < l.length ? 'c' + (i + por) : null, hasMore: i + por < l.length } }; };
   if (V2 && q.page) return err2(400, 'unknown_field', 'Unknown field "page".');
+  if (V2 && process.env.SIN_DATA) return json(200, { posts: [] });   // una respuesta sin su lista
   if (u.pathname === '/v2/accounts') return json(200, { ...pagina(ACC.map(a => ({ ...a, profileId: 'e'.repeat(24), status: 'connected', isEnabled: true, accessToken: 'token-falso' })), 1), meta: {} });
   if (u.pathname === '/api/v1/accounts') return json(200, { accounts: ACC.map(a => ({ ...a, id: undefined, _id: a.id, profileId: { _id: 'e'.repeat(24), name: 'perfil' }, accessToken: 'token-falso' })) });
   if (u.pathname === '/v2/metrics/accounts') {
@@ -103,6 +104,7 @@ globalThis.fetch = async (url, o) => {
     if (V2 && JSON.stringify(b).includes('platformSpecificData')) return err2(400, 'unknown_field', 'platformSpecificData');
     if (V2 && !h['idempotency-key']) return err2(400, 'missing_required_field', 'Idempotency-Key');
     if (V2 && String(b.content).includes('duplicado')) return err2(409, 'duplicate_content', 'The same content was sent in the last 24 hours');
+    if (V2 && String(b.content).includes('invalida-v2')) return json(400, { error: { code: 'validation_error', type: 'invalid_request_error', message: 'Invalid request', param: 'platforms', issues: [{ path: 'platforms.0.accountId', message: 'Required' }], requestId: 'r' } });
     if (!V2 && String(b.content).includes('duplicado')) return json(409, { error: 'A post with this content already exists', existingPostId: 'f'.repeat(24) });
     guarda('n1', b);
     const p = uno('n1', 'scheduled', CREADOS.get('n1'));
@@ -221,6 +223,7 @@ try {
     'JM9: un fallo de los seguidores por la v2: lo dice como la v1 y no tapa lo demás: ' + w4.out.slice(0, 300).replaceAll(CLAVE, '***'));
   // JM10: lo que pide a la v2: solo la v2, sin source ni page, un día más a cada lado y por cursor
   const mp = w.pet.filter(x => x.path === '/v2/metrics/posts'), ma = w.pet.filter(x => x.path === '/v2/metrics/accounts'), ac = w.pet.filter(x => x.path === '/v2/accounts');
+  ok(w.pet.every(x => x.redirect === 'manual') && r.pet.every(x => x.redirect === null), 'JM10: por la v2, sin seguir redirecciones (la clave nunca va a otra dirección); por la reserva, como antes: ' + JSON.stringify(w.pet.map(x => x.redirect)));
   ok(w.pet.length > 0 && mp.length + ma.length + ac.length === w.pet.length && w.pet.every(x => x.method === 'GET'), 'JM10: pide algo que no es de la v2 o no solo lee: ' + JSON.stringify(w.pet.map(x => x.method + ' ' + x.path)));
   ok(mp.length >= 4 && mp.every(x => x.q.accountId === CUENTA && x.q.include === 'post' && !x.q.source && !x.q.page) && mp.some(x => x.q.cursor)
     && mp.some(x => x.q.fromDate === '2026-09-30' && x.q.toDate === '2026-11-01') && mp.some(x => x.q.fromDate === '2026-08-31' && x.q.toDate === '2026-10-01'),
@@ -283,6 +286,14 @@ try {
   writeFileSync(join(dir, 'duplicado.json'), JSON.stringify({ ...nuevo, content: 'duplicado' }));
   x = v2(['schedule', join(dir, 'duplicado.json')]);
   ok(x.code === 1 && x.js && /^Zernio 409: .*\(duplicate_content\)$/.test(x.js.error) && x.js.http === 409, 'JM13: un 409 de la v2: su mensaje y su código (la v2 no da existingPostId): ' + x.out.slice(0, 200));
+  writeFileSync(join(dir, 'invalida.json'), JSON.stringify({ ...nuevo, content: 'invalida-v2' }));
+  x = v2(['schedule', join(dir, 'invalida.json')]);
+  ok(x.code === 1 && x.js && x.js.http === 400 && JSON.stringify(x.js.details) === JSON.stringify({ param: 'platforms', issues: [{ path: 'platforms.0.accountId', message: 'Required' }] }),
+    'JM13: un 400 de validación de la v2 (param e issues, sin details): llegan como details: ' + x.out.slice(0, 300));
+  for (const args of [['posts'], ['resumen', CUENTA, '--from', '2026-10-01', '--to', '2026-10-31'], ['accounts']]) {
+    x = v2(args, { SIN_DATA: '1' });
+    ok(x.code === 1 && x.js && /no dio la lista/.test(x.js.error), `JM13: ${args[0]} con una respuesta de la v2 sin su lista: un error, no «ninguno»: ` + x.out.slice(0, 200));
+  }
   x = v1(['schedule', join(dir, 'duplicado.json')]);
   ok(x.code === 1 && x.js && x.js.existingPostId === 'f'.repeat(24) && x.pet[0].path === '/api/v1/posts', 'JM13: y por la reserva, el de la v1 con su existingPostId: ' + x.out.slice(0, 200));
 } finally { rmSync(dir, { recursive: true, force: true }); }

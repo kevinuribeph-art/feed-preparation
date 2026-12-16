@@ -3675,6 +3675,7 @@
     el.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lb && !E.busy) onInput(t); else if (E && !E.busy && t.matches && t.matches('.lb-panel .dz-in, .lb-panel .dz-velor')) entradaDzEd(t); });   // the «Diseño» layer's fields (D-193)
     { const r = el.querySelector('.lb-foot .ttam input'); let raton = false;   // let go with the mouse, it gives the keys back to the editor
       r.addEventListener('pointerdown', () => { raton = true; }); r.addEventListener('keydown', () => { raton = false; });
+      r._teclas = () => { raton = false; };   // onKey stops the keydown before it reaches the bar's own listener: it tells it (lot 1 of «Mesa 10.0», D-669)
       r.addEventListener('input', () => tamCambiar(r)); r.addEventListener('change', () => { if (raton) { raton = false; r.blur(); } });
       r.addEventListener('dblclick', () => { tamCambiar(r, 50); r.blur(); }); }
     el.querySelector('.lb-list').addEventListener('pointerdown', arrastrar);
@@ -3719,6 +3720,7 @@
   }
   function onKey(e) {
     if (!E) { window.removeEventListener('keydown', onKey, true); return; }
+    if (e.target && e.target._teclas) e.target._teclas();   // the size bar moved with the keys keeps the focus (D-669)
     e.stopImmediatePropagation();
     if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyP' || String(e.key).toLowerCase() === 'p')) e.preventDefault();   // with the editor open ⌘P never prints
     if (E.busy) { if (!e.metaKey) e.preventDefault(); return; }

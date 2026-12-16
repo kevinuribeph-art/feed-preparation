@@ -44431,6 +44431,42 @@
     igual(M._test.setDate('r2', M.madridISO('2026-11-21', '12:00')), true, 'MESA._test.setDate dejó de funcionar');
     M._test.setType('r2', 'Foto'); igual(slot('r2').type, 'Foto', 'MESA._test.setType dejó de funcionar');
   });
+  prueba('JI6', 'En el editor, la barra de tamaño de la bandeja pinchada sigue con el foco tras cada flecha (la segunda pasaba de diapositiva o movía la capa); movida con el ratón, lo suelta como siempre (D-669, D-091)', async () => {
+    await tablero([pub(1, 'Carrusel')]);
+    await poner('r1', [await foto('ji6a.jpg'), await foto('ji6b.jpg')]);
+    const E = await abrirEditor('r1'), r = await hasta(() => E.el.querySelector('.lb-foot .ttam input'), 3000, 'la barra de tamaño');
+    const v0 = +r.value, i0 = ed().i;
+    const flecha = () => {   // la tecla, donde está el foco; en la barra, lo que hace el navegador con ella (una tecla sintética no la mueve)
+      const t = D.activeElement || D.body, ev = new W.KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true });
+      t.dispatchEvent(ev);
+      if (t === r && !ev.defaultPrevented) { r.value = String(+r.value + 1); r.dispatchEvent(new W.Event('input', { bubbles: true })); r.dispatchEvent(new W.Event('change', { bubbles: true })); }
+    };
+    r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.focus(); ok(D.activeElement === r, 'la barra sin el foco');
+    flecha(); ok(D.activeElement === r, 'tras la primera flecha, la barra soltó el foco');
+    flecha(); ok(D.activeElement === r, 'tras la segunda flecha, la barra soltó el foco');
+    igual([+r.value, ed().i], [v0 + 2, i0], 'el valor de la barra o la diapositiva');
+    r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.value = String(+r.value - 1); r.dispatchEvent(new W.Event('input', { bubbles: true })); r.dispatchEvent(new W.Event('change', { bubbles: true }));
+    ok(D.activeElement !== r, 'movida con el ratón, la barra no soltó el foco (D-091)');
+  });
+  prueba('JI7', 'Un mes exportado con los restos de Notion (notionAt del tablero, uploaded de cada publicación) y vuelto a importar queda igual, sin ellos, al guardar; notionName, notionDate y notionType siguen; crearMes no escribe notionAt (D-670)', async () => {
+    await tablero([pub(1), pub(2, 'Carrusel')]);
+    const key = `${CLIENTE}-${MES}`;
+    await poner('r1', [await foto('ji7a.jpg')]); await poner('r2', [await foto('ji7b.jpg'), await foto('ji7c.jpg')]);
+    M._test.setNote('r1', 'Contexto JI7'); await M.flush();
+    const corte = b => ({ key: b.key, month: b.month, span: b.span || 1, crops: b.crops || {}, slots: b.slots.map(x => ({ id: x.id, name: x.name, type: x.type, date: x.date, notionName: x.notionName, notionDate: x.notionDate, notionType: x.notionType, photos: x.photos, note: x.note || '' })) });
+    const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()), b0 = d.boards.find(b => b.key === key), antes = corte(b0);
+    b0.notionAt = '2026-10-20T10:00:00.000Z'; b0.slots.forEach(x => { x.uploaded = { fileIds: (x.photos || []).slice(), note: '', crop: '[]', at: '2026-10-20T10:00:00.000Z' }; });
+    await sinMes(key);
+    const r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar falló: ' + json(r));
+    await M.open(key); await M.flush();
+    const g = await M._in.idbGet('boards', key);
+    ok(!('notionAt' in g), 'el tablero sigue con notionAt');
+    ok(g.slots.every(x => !('uploaded' in x)), 'una publicación sigue con uploaded');
+    igual(corte(g), antes, 'el mes importado no quedó igual');
+    ok(g.slots.every(x => x.notionName && x.notionDate && x.notionType), 'se perdieron notionName, notionDate o notionType');
+    const c = await M.crearMes(CLIENTE, JI_DIC, [{ nombre: 'Foto 1.1', tipo: 'Foto', fecha: `${JI_DIC}-03T12:00` }]); ok(c && c.ok, json(c));
+    await M.flush(); ok(!('notionAt' in (await M._in.idbGet('boards', c.clave))), 'crearMes escribió notionAt');
+  });
   // ---- /mesa-100 · lote 1 ----
 
 

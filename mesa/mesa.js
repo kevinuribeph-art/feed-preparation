@@ -1844,7 +1844,13 @@
   const ESCRITO = new Map();   // board key → its body (no stamps), tray and folders as last written or read
   let PEND_ESCRITA = null;      // the board a hidden tab copied to mesa-pending, until a write of it ends
   const cuerpoNube = B => boardBody({ ...B, tray: undefined }) + '|' + JSON.stringify(B.tray || []) + '|' + JSON.stringify(B.carpetas || []);
+  // ---- mesa-100 · lote 1 ----
+  // what only Notion used (D-670): the board's notionAt and each post's uploaded go when it is saved (never all at once). notionName,
+  // notionDate and notionType stay: they are the names, dates and types as made, the base of the renaming (renumber, init's merge)
+  function sinNotion(B) { if (!B) return; if ('notionAt' in B) delete B.notionAt; for (const s of B.slots || []) if ('uploaded' in s) delete s.uploaded; }
+  // ---- /mesa-100 · lote 1 ----
   function guardar(B) {
+    sinNotion(B);
     const { tray: _t, carpetas: _c, ...cuerpo } = B, b = JSON.parse(JSON.stringify(cuerpo)), c = B.client || boardClient(B), fuera = {};
     const firma = NUBE.activa ? cuerpoNube(B) : null;   // lo que se escribe, antes del await (un cambio en vuelo no cuenta como escrito)
     const yaEscrito = () => {
@@ -10402,7 +10408,7 @@ ${TK_FUENTES}
     const won = [], wonIds = new Set();
     const merge = n => {
       const o = oldById[n.id] || {};
-      const r = { id: n.id, name: n.name, type: n.type, notionType: n.type, date: n.date, notionDate: n.date, notionName: n.name, photos: o.photos || [], note: o.note || '', uploaded: o.uploaded || null };
+      const r = { id: n.id, name: n.name, type: n.type, notionType: n.type, date: n.date, notionDate: n.date, notionName: n.name, photos: o.photos || [], note: o.note || '' };   // no `uploaded` (what went to Notion): nothing uses it since D-361 (lot 1 of «Mesa 10.0», D-670)
       const ont = o.notionType ?? o.type, tw = !!o.type && o.type !== ont && n.type !== ont && n.type !== o.type;   // Notion changed a type changed here too: Notion wins
       if (o.type && o.type !== ont && n.type === ont) r.type = o.type;   // a type changed here stays pending until Notion has it
       if (o.fmt) r.fmt = o.fmt;
@@ -10444,8 +10450,7 @@ ${TK_FUENTES}
       ...pasosIniciales(rec, old, month, span),   // each month's step (D-084, D-119)
       ...(old.esperaDesde ? { esperaDesde: old.esperaDesde } : {}),   // since when its posts' waits are known (D-180)
       ...(provDe(old, monthsOf(month, span)) ? { provisional: provDe(old, monthsOf(month, span)) } : {}),   // its provisional months still in its range (D-358)
-      // when the board last had Notion's data (loaded from Notion here, or an upload confirmed by markSynced): the calendar's «Notion a fecha de»
-      ...(!cfg.reopen ? { notionAt: new Date().toISOString() } : old.notionAt ? { notionAt: old.notionAt } : {}),
+      // no `notionAt` (when it last had Notion's data): nothing reads it since D-361 (D-670)
       savedAt: old.savedAt || null, editedAt: old.editedAt || old.savedAt || null
     };
     if (!MIRA) { holdOrphans(wonIds, B); renumber(B, idx); }   // a rename whose date change is already in Notion stays pending (not the posts Notion won)

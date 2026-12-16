@@ -463,8 +463,9 @@ $$;
 -- Errores (revisión del lote 1): 403 igual para todo lo ajeno, exista o no; PT404, PT409, PT422 y PT429 salen tal cual
 -- (un 40001 hacía que PostgREST reintentara 2 minutos y acabara en 504).
 
--- Lo que escribe un cliente lleva su id, su nombre y la hora del servidor, diga lo que diga la petición (lección 89),
--- con un tope por minuto y autor: 20 comentarios o 10 aprobaciones.
+-- Lo que escribe un cliente lleva su nombre y la hora del servidor, diga lo que diga la petición (lección 89), con un tope
+-- por minuto y autor: 20 comentarios o 10 aprobaciones. El id, el que pone su web (D-695: así un reintento no la guarda dos
+-- veces, la clave no se repite) o, sin él (un portal de antes), uno nuevo.
 create or replace function public.firmar() returns trigger
   language plpgsql security definer set search_path = '' as $$
 declare

@@ -192,18 +192,35 @@
   const rechazo = (status, message) => Object.assign(new Error(message), { status, message });
   // Cada escritura lleva su id desde aquí (D-695): si el servidor la guarda y la respuesta no llega («Sin conexión»), al volver a
   // tocar va con el mismo id y no se guarda dos veces: el servidor contesta que ya está (23505, o el 409 de una decisión que ya
-  // cambió el estado) y se lee la guardada. El id es de lo escrito tal cual: otro texto, otra escritura.
-  const PEND = new Map();
+  // cambió el estado) y se lee la guardada. El id es de lo escrito tal cual en esa cosa (su publicación o su sesión) hasta que
+  // algo sale bien en ella: otro texto u otra decisión, otro id. Vive en la pestaña (sessionStorage, un día, de esa cuenta), así
+  // que sigue tras una recarga; solo su huella, nunca el texto. Con un servidor que aún no deja poner el id, como antes, sin él.
+  const PEND_K = 'portal-pend', PEND_MS = 864e5;
+  const pendLeer = () => { try { const o = JSON.parse(sessionStorage.getItem(PEND_K) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+  const pendPoner = o => { try { if (Object.keys(o).length) sessionStorage.setItem(PEND_K, JSON.stringify(o)); else sessionStorage.removeItem(PEND_K); } catch (e) { /* sin almacenamiento: solo en esta carga */ } };
+  const huella = t => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0'); };
   const idNuevo = () => { if (crypto.randomUUID) return crypto.randomUUID(); const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const x = [...b].map(v => v.toString(16).padStart(2, '0')).join(''); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`; };
+  let sinId = false;
   async function insertarUna(tabla, cols, fila) {
-    const k = tabla + '|' + JSON.stringify(fila), otra = PEND.has(k), id = PEND.get(k) || idNuevo(); PEND.set(k, id);
-    try { const r = await S.insertar(`${tabla}?select=${cols}`, [{ id, ...fila }], { devolver: true }); PEND.delete(k); return r; }
+    const cosa = [st.uid, tabla, fila.cliente_id, fila.pid || fila.sesion].join('|'), clave = huella(JSON.stringify(fila)), P = pendLeer(), ant = P[cosa];
+    const otra = !!(ant && ant.clave === clave && Date.now() - ant.en < PEND_MS && /^[0-9a-f-]{36}$/.test(ant.id)), id = otra ? ant.id : idNuevo();
+    P[cosa] = { clave, id, en: otra ? ant.en : Date.now() }; pendPoner(P);
+    const fuera = () => { const Q = pendLeer(); if (Q[cosa] && Q[cosa].id === id) { delete Q[cosa]; pendPoner(Q); } };
+    const mismo = () => !!(S.usuario() && S.usuario().id === st.uid && !st.ensayo.has(fila.cliente_id));   // la segunda petición, con la misma cuenta (otra pestaña pudo entrar con otra)
+    try { const r = await S.insertar(`${tabla}?select=${cols}`, [sinId ? fila : { id, ...fila }], { devolver: true }); fuera(); return r; }
     catch (e) {
-      if (e && (e.codigo === '23505' || (otra && e.status === 409))) {   // ¿llegó la de antes? si leerla falla, el id sigue para el siguiente intento
-        const l = await S.leer(`${tabla}?select=${cols}&id=eq.${encodeURIComponent(id)}`);
-        if (l && l.length) { PEND.delete(k); return l; }
+      if (e && e.codigo === '42501' && !sinId && mismo()) {   // un esquema sin D-695 no deja poner el id: sin él, como antes (otro 42501 vuelve a fallar igual)
+        const r = await S.insertar(`${tabla}?select=${cols}`, [fila], { devolver: true }).catch(x => { if (!(x && x.codigo === 'red')) fuera(); throw x; });
+        sinId = true; fuera(); return r;
       }
-      if (!(e && e.codigo === 'red')) PEND.delete(k);
+      if (e && !sinId && (e.codigo === '23505' || (otra && e.status === 409))) {   // ¿llegó la de antes? si leerla falla, el id sigue para el siguiente intento
+        const l = mismo() ? await S.leer(`${tabla}?select=${cols}&id=eq.${encodeURIComponent(id)}`) : null;
+        if (l && l.length) { fuera(); return l; }
+        if (e.codigo === '23505') { fuera(); throw Object.assign(new Error('No se pudo guardar: vuelve a intentarlo.'), { name: 'SupaError', status: 0, codigo: 'clave' }); }   // la clave de otra: el siguiente, con otro id
+      }
+      if (!(e && e.codigo === 'red')) fuera();
       throw e;
     }
   }
@@ -264,6 +281,7 @@
     return null;
   }
   function pintarEntrada(paso, correo, error, tecleado) {
+    pendPoner({});   // sin sesión (salir, caducar, otra pestaña que sale): lo pendiente de la cuenta de antes, fuera
     vaciarEnsayo(); st.uid = null; st.cli = null; st.d = null; st.urls.clear(); st.pvDe = ''; limpiarFeed(); cerrar(true);
     document.querySelectorAll('.dlg,.velo,.toast').forEach(x => x.remove());
     const err = error ? h('p', { class: 'err', id: 'ent-err', role: 'alert' }, ico('alert'), error) : null;   // se anuncia: la página ya no es una región viva (D-696)

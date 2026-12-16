@@ -92,6 +92,9 @@ DECISIONES.md en el mismo PR, choque o no con algo.
   lote 7 de «Mesa 6.0» las skills programan por ella desde la Mesa: `MESA.zernio.{subir, programar, posts, post, cambiar, borrar,
   cuentas}` (en `mesa.js`, con `funcion()` de `portal/supa.js`, D-488); `MESA.startZernio` y `tools/zernio.mjs`, de reserva.
   `zernio-falso.ts`, su Zernio simulado, y `servidor/zernio-pruebas.sql`, lo que guarda de lo subido, solo en el proyecto de pruebas.
+  Desde el lote 5 de «Mesa 10.0» (D-717 a D-719) la función y `tools/zernio.mjs` hablan con la v2 de Zernio (`api.zernio.com/v2`),
+  con las mismas órdenes y salidas, y la v1 queda de reserva: `node tools/web.mjs zernio <p> --v1` (secreto `ZERNIO_VERSION=1`) y
+  `ZERNIO_VERSION=1` para `tools/zernio.mjs`. `presign` y el aviso «Publicado» (el webhook) siguen en la v1.
 - Los avisos del iPhone (D-471, D-472, esquema `mesa` 7; por lo que son, D-645 a D-648, esquema `mesa` 11: «Falta programar» lo pone la Mesa en su lista; «Publicado», `post.published` de Zernio, lo avisa la pasada): la lista que sube la Mesa (`mesa_avisos_poner`, con el turno), los aparatos
   (`mesa_avisos_aparato`, `mesa_avisos_clave`, `mesa_avisos_probar`) y lo que dijo Zernio (`mesa_zernio_eventos`), todo por RPC.
   `servidor/funciones/avisos.ts` (sin JWT: `tic`, con su llave propia `AVISOS_TIC`, y `zernio`, con su firma) manda el Web Push

@@ -44341,7 +44341,7 @@
   // importación de una copia que falla después de guardar sus archivos dice que se vuelva a importar la misma copia.
   prueba('JL7', '«Exportar» avisa de los cambios sin subir («Tienes N cambios sin subir: no van en la copia…», con dónde decidir: «Nube → Quedó sin subir»), dentro de su ventana; en singular con uno; sin ninguno, nada (D-706)', async () => {
     await cpSembrar();
-    const NA = M._in.nubeAlmacen, abrirExp = async () => { const p = M.copia.exportar(), d = await hasta(() => fxDlg(), 4000, 'la ventana de Exportar'); return { p, avs: [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent) }; };
+    const NA = M._in.nubeAlmacen, abrirExp = async () => { const p = M.copia.exportar(), d = await hasta(() => fxDlg(), 4000, 'la ventana de Exportar'); await p; return { p, avs: [...d.querySelectorAll('.cp-avl > .cp-avs')].map(x => x.textContent) }; };   // the notice comes a moment after it opens: read once it is made
     const cerrar = async p => { const r = await p; ok(r && r.ok, 'no se preparó: ' + json(r)); M._in.closeDetail(); await espera(60); };
     const ss = NA.sinSubir; let leidas = 0; NA.sinSubir = (...x) => { leidas++; return ss.apply(NA, x); };   // to count, it does not read them (with their photos)
     try {
@@ -44373,7 +44373,7 @@
       M.copia._propio = pr;
       igual(r && r.error, 'No se pudo importar: fallo inventado al guardar los registros. Vuelve a importar la misma copia para terminar (lo ya guardado no se repite).', 'el fallo no dice qué hacer: ' + JSON.stringify(r).slice(0, 400));
       const ts = qa('.toasts > *').map(t => t.textContent);
-      ok(ts.some(t => /Vuelve a importar la copia para terminar/.test(t)) && !ts.some(t => /^No se pudo importar: fallo inventado al guardar los registros$/.test(t.trim())), 'el aviso de abajo no lo dice, o salen los dos: ' + json(ts));
+      ok(ts.some(t => /Vuelve a importar la misma copia para terminar/.test(t)) && !ts.some(t => /^No se pudo importar: fallo inventado al guardar los registros$/.test(t.trim())), 'el aviso de abajo no lo dice, o salen los dos: ' + json(ts));
       const n = await M._in.xfer.tx('files', 'readonly', st => st.count());
       ok(n > 0, 'no había entrado ningún archivo: así no se prueba lo de a medias');
       igual((await M._in.idbAll('boards')).length, 0, 'entraron los meses: el fallo no fue a medias');

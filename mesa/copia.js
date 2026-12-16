@@ -190,12 +190,11 @@
     if (X().edPendiente && X().edPendiente()) avisos.push('El editor tiene cambios sin aplicar: no van en la copia. Aplícalos y vuelve a exportar si los quieres.');
     // lot 4 (D-259): in a computer that only has working copies (or not even them), this copy can't carry those originals: it says so
     if (I().NUBE && I().NUBE.activa) { try { const l = await I().idbAll('files'), n = l.filter(v => v && (v.copia || (I().esRefNube && I().esRefNube(v.blob)))).length; if (n) { sinOrig = n; avisos.push(`En este ordenador ${n === 1 ? 'una foto solo tiene' : n.toLocaleString('es-ES') + ' fotos solo tienen'} su copia de 2560 px o aún no ha${n === 1 ? '' : 'n'} llegado: esta copia no lleva ${n === 1 ? 'su original' : 'sus originales'}. La copia completa se hace en el Mac que los tiene.`); } } catch (e) { /* */ } }
-    // mesa-100 · lote 4 (D-706): lo de «Quedó sin subir» no va en la copia (vive en el almacén de la nube): lo dice antes de exportar
-    try { const na = I().nubeAlmacen, n = na && na.cuantosSinSubir ? +(await na.cuantosSinSubir()) || 0 : 0; if (n) avisos.push(`Tienes ${n === 1 ? '1 cambio' : n_(n) + ' cambios'} sin subir: no ${n === 1 ? 'va' : 'van'} en la copia. ${n === 1 ? 'Súbelo o descártalo' : 'Súbelos o descártalos'} en «Nube → Quedó sin subir» y vuelve a exportar si ${n === 1 ? 'lo quieres' : 'los quieres'}.`); } catch (e) { /* the copy goes out anyway */ }
     const st = EXP = { parar: false, urls: [], copia: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)), at: new Date(), suelto: false, cache: new WeakMap(), actual: null, avisos, sinOrig };
     const soltar = () => { if (!st.suelto) { st.suelto = true; X().acabar(); } };
     try {
       dibujar(st);
+      await avisoSinSubir(st);   // mesa-100 · lote 4 (D-706): after drawing, so the dialog opens at once (it is counted in a moment)
       await X().pendientes();
       if (st.parar) return { cancelled: true };
       const R = await instantanea();
@@ -354,6 +353,17 @@
     const quita = !falta && !can.hidden, foco = quita && document.activeElement === can;
     can.hidden = !falta;
     if (foco) { const x = st.dlg.querySelector('.card > .x'); if (x) x.focus(); }
+  }
+  // mesa-100 · lote 4 (D-706): what is in «Quedó sin subir» lives in the cloud's store, outside the copy: it says so, on top with the rest
+  async function avisoSinSubir(st) {
+    let n = 0;
+    try { const na = I().nubeAlmacen; n = na && na.cuantosSinSubir ? +(await na.cuantosSinSubir()) || 0 : 0; } catch (e) { return; }   // the copy goes out anyway
+    if (!n || !vivo(st)) return;
+    const t = `Tienes ${n === 1 ? '1 cambio' : n_(n) + ' cambios'} sin subir: no ${n === 1 ? 'va' : 'van'} en la copia. ${n === 1 ? 'Súbelo o descártalo' : 'Súbelos o descártalos'} en «Nube → Quedó sin subir» y vuelve a exportar si ${n === 1 ? 'lo quieres' : 'los quieres'}.`;
+    st.avisos.push(t);
+    let l = st.dlg.querySelector('#cp-exp-av');
+    if (!l) { l = document.createElement('div'); l.className = 'cp-avl'; l.id = 'cp-exp-av'; st.dlg.querySelector('#cp-exp-t').after(l); st.dlg.querySelector('.card').setAttribute('aria-describedby', 'cp-exp-av'); }
+    const p = document.createElement('p'); p.className = 'cp-avs'; p.textContent = t; l.append(p);
   }
   const vivo = st => !st.cerrado && st.dlg && st.dlg.isConnected && st.dlg.dataset.dlg === 'copia' && !!st.dlg.querySelector('.cp-l');
   function dibujar(st) {

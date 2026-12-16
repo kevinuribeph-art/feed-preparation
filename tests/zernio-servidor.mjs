@@ -18,6 +18,9 @@
 //      fallo del almacén, sin su URL firmada). Kevin sin el código de su app, también rechazado: para eso enciende un momento el
 //      interruptor `exigir_codigo` y lo deja como estaba. Lo que recibe el simulado lo lee de `mesa.zernio_falso_subidas`
 //      (servidor/zernio-pruebas.sql, que aplica `zernio pruebas`) con la clave secreta de pruebas.
+//   5. Lo del lote 5 de «Mesa 10.0» (D-717 a D-719; pruebas JM): todo lo anterior por la v2 de Zernio (lo que recibe el simulado,
+//      con sus rutas, nombres y filtros; lo que la v2 no deja filtrar, aquí; el cursor; un trabajo 202; la subida confirmada) y,
+//      al final, la reserva: con `zernio pruebas --v1` todo vuelve a la v1 de siempre; después, `zernio pruebas` la deja en la v2.
 // Al final, también si algo falla o con Ctrl-C, borra sus usuarios, su clienta y su fila de dueño, lo suyo de
 // `mesa.zernio_falso_subidas`, devuelve el interruptor del código como estaba y quita las funciones y los secretos de Zernio que no
 // estaban antes de empezar (si estaban, quedan con esta pasada: una clave inventada y el simulado).
@@ -26,8 +29,10 @@
 // del portal aplicado en pruebas (`node tools/web.mjs esquema pruebas`). No usa ZERNIO_API_KEY (solo `tapar()` la conoce, para taparla).
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { proyecto, rest, cab, pedir, gestion, tapar, clave, usuarioPorCorreo, Fallo } from '../tools/web.mjs';
 import { conCodigo } from './codigo-app.mjs';   // Kevin entra con el código de su app (D-262)
 
@@ -47,7 +52,7 @@ const CLI = { id: 'prueba-zernio', nombre: 'Cliente Prueba Zernio' };
 const CORREO = { k: 'kevin@zernio-pruebas.test', a: 'ana@zernio-pruebas.test', n: 'nadie@zernio-pruebas.test' };
 const CLAVE = 'Pr-' + randomBytes(16).toString('hex');            // solo para estos usuarios inventados; no se imprime
 const CUENTA = 'a'.repeat(24), OTRO = 'b'.repeat(24);             // ids de Zernio inventados
-const SLUGS = ['zernio', 'zernio-falso'], SECRETOS = ['ZERNIO_API_KEY', 'ZERNIO_BASE', 'ZERNIO_CORS_LOCAL'];
+const SLUGS = ['zernio', 'zernio-falso'], SECRETOS = ['ZERNIO_API_KEY', 'ZERNIO_BASE', 'ZERNIO_BASE_V2', 'ZERNIO_VERSION', 'ZERNIO_CORS_LOCAL'];
 
 let fallos = 0, n = 0;
 const ver = t => tapar(String(t)).split(CZ).join('[clave]');
@@ -59,6 +64,11 @@ const igual = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const PUBLICA_YA = /^(publish|post|send)[_-]?(now|immediately|immediate)$/i;
 const llevaPublicarYa = v => Array.isArray(v) ? v.some(llevaPublicarYa) : v && typeof v === 'object' ? Object.entries(v).some(([k, x]) => PUBLICA_YA.test(k) || llevaPublicarYa(x)) : false;
 const enMin = m => new Date(Date.now() + m * 60000).toISOString();
+// ---- mesa-100 · lote 5 ---- Un post como lo pide la v2 (D-717): `platformSpecificData` pasa a llamarse `platformOptions`.
+const aV2 = b => !Array.isArray(b.platforms) ? b : { ...b, platforms: b.platforms.map(p => {
+  if (!p || typeof p !== 'object' || !('platformSpecificData' in p)) return p;
+  const { platformSpecificData, ...x } = p; return { ...x, platformOptions: platformSpecificData }; }) };
+const deLista = r => (bien(r) && r.json.posts.map(p => (p.metadata && p.metadata.falso) || {})) || [];   // lo que recibió el simulado, post a post
 const todas = [], ajeno = [];   // todo lo recibido de la función (para buscar la clave) y lo que reciben los demás (para buscar datos)
 const MESA = 'https://mesa.uribevisuals.studio';
 const MAX_FOTO = 8_000_000;
@@ -124,6 +134,14 @@ function pruebaOrdenSinRed() {
   const vb = sec && Array.isArray(sec.cuerpo) && (sec.cuerpo.find(x => x.name === 'ZERNIO_BASE') || {}).value;
   ok(o.codigo === 0 && sec && vk !== CEN && /^falsa-[0-9a-f]{32}$/.test(vk || ''), 'pruebas: pone una clave inventada nueva, nunca ZERNIO_API_KEY', o.out);
   ok(vb === `https://${FREF.pruebas}.supabase.co/functions/v1/zernio-falso`, 'pruebas: ZERNIO_BASE apunta al Zernio simulado de ese proyecto', vb);
+  const vb2 = sec && Array.isArray(sec.cuerpo) && (sec.cuerpo.find(x => x.name === 'ZERNIO_BASE_V2') || {}).value;
+  const vv = sec && Array.isArray(sec.cuerpo) && (sec.cuerpo.find(x => x.name === 'ZERNIO_VERSION') || {}).value;
+  ok(vb2 === `https://${FREF.pruebas}.supabase.co/functions/v1/zernio-falso/v2` && vv === '2', 'JM8 pruebas: ZERNIO_BASE_V2 apunta a la v2 del simulado y ZERNIO_VERSION es 2', `${vb2} ${vv}`);
+  let o1 = ordenSinRed(['pruebas', '--v1'], { ZERNIO_API_KEY: CEN });
+  const s1 = (o1.reg || []).find(e => /\/secrets$/.test(e.url));
+  ok(o1.codigo === 0 && s1 && (s1.cuerpo.find(x => x.name === 'ZERNIO_VERSION') || {}).value === '1' && /"ZERNIO_VERSION": "1"/.test(o1.out), 'JM8 pruebas --v1: ZERNIO_VERSION 1 (la reserva)', o1.out);
+  o1 = ordenSinRed(['pruebas', '--v3'], { ZERNIO_API_KEY: CEN });
+  ok(o1.codigo !== 0 && /--v1/.test(o1.out) && o1.reg && o1.reg.length === 0, 'JM8 una opción desconocida se rechaza sin pedir nada', o1.out);
   const vl = sec && Array.isArray(sec.cuerpo) && (sec.cuerpo.find(x => x.name === 'ZERNIO_CORS_LOCAL') || {}).value;
   ok(vl === '1', 'pruebas: ZERNIO_CORS_LOCAL 1 (una copia en 127.0.0.1 o localhost puede llamarla)', vl);
   ok(dep.join() === 'zernio-falso:false,zernio:true', 'pruebas: despliega el simulado (sin JWT) y la función (con JWT), después de los secretos', dep.join());
@@ -145,8 +163,8 @@ function pruebaOrdenSinRed() {
   o = ordenSinRed(['real', '--si'], { ZERNIO_API_KEY: CEN });
   sec = (o.reg || []).find(e => /\/secrets$/.test(e.url));
   dep = (o.reg || []).filter(e => /functions\/deploy/.test(e.url)).map(e => `${e.meta.name}:${e.meta.verify_jwt}`);
-  ok(o.codigo === 0 && sec && igual(sec.cuerpo, [{ name: 'ZERNIO_API_KEY', value: CEN }, { name: 'ZERNIO_BASE', value: 'https://zernio.com/api/v1' }, { name: 'ZERNIO_CORS_LOCAL', value: '0' }]) && sec.url.includes(FREF.real),
-    'real con --si: la clave de ZERNIO_API_KEY, la dirección real de Zernio y sin CORS para 127.0.0.1 ni localhost', o.out);
+  ok(o.codigo === 0 && sec && igual(sec.cuerpo, [{ name: 'ZERNIO_API_KEY', value: CEN }, { name: 'ZERNIO_BASE', value: 'https://zernio.com/api/v1' }, { name: 'ZERNIO_BASE_V2', value: 'https://api.zernio.com/v2' }, { name: 'ZERNIO_VERSION', value: '2' }, { name: 'ZERNIO_CORS_LOCAL', value: '0' }]) && sec.url.includes(FREF.real),
+    'real con --si: la clave de ZERNIO_API_KEY, las direcciones reales de Zernio (la v1 y la v2, JM8), la v2 encendida y sin CORS para 127.0.0.1 ni localhost', o.out);
   ok(dep.join() === 'zernio:true', 'real: solo la función, nunca el simulado', dep.join());
   ok(conSql(o.reg) < 0, 'real: nunca servidor/zernio-pruebas.sql');
   ok(!o.out.includes(CEN), 'real: no enseña la clave');
@@ -278,8 +296,43 @@ function web(args, env = {}) {   // la orden de verdad, contra pruebas; su salid
   catch (e) { return { ok: false, out: String(e.stdout || '') + String(e.stderr || e.message) }; }
 }
 
+// La función, sin red (mesa-100 · lote 5): cargada en Node con su `Deno` y su `fetch` simulados, para lo que el proyecto de pruebas no
+// deja hacer (50 llamadas seguidas de una función a otra del mismo proyecto: a las pocas, la red las corta).
+async function pruebaFuncionSinRed() {
+  console.log('\nLa función, sin red');
+  if (!process.features.typescript) { console.log('  —    sin Node con tipos (23.6 o más): no se prueba aquí'); return; }
+  const dir = mkdtempSync(join(tmpdir(), 'zernio-fn-')), mts = join(dir, 'zernio.mts');
+  copyFileSync(fileURLToPath(new URL('../servidor/funciones/zernio.ts', import.meta.url)), mts);
+  const ENV = { SUPABASE_URL: 'https://inventado.supabase.co', SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: 'sb_publishable_inventada' }),
+    ZERNIO_API_KEY: 'k-' + randomBytes(16).toString('hex'), ZERNIO_BASE: 'https://z.inventado/api/v1', ZERNIO_BASE_V2: 'https://z.inventado/v2' };
+  let atiende = null, pedidas = 0, sinFin = true;
+  const antes = { Deno: globalThis.Deno, fetch: globalThis.fetch };
+  globalThis.Deno = { env: { get: (k) => ENV[k] }, serve: (f) => { atiende = f; } };
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url));
+    if (u.pathname === '/rest/v1/rpc/mesa_yo') return Response.json({ dueno: true, valido: true });
+    if (u.host === 'z.inventado' && u.pathname === '/v2/posts') {
+      pedidas++;
+      // sin `total` y siempre con otra página, o la última a la 3.ª
+      const mas = sinFin || pedidas < 3;
+      return Response.json({ data: [{ id: randomBytes(12).toString('hex'), status: 'scheduled' }], pagination: { nextCursor: mas ? 'c' + pedidas : null, hasMore: mas } });
+    }
+    return new Response('no', { status: 599 });
+  };
+  try {
+    await import(pathToFileURL(mts).href);
+    const pide = async () => (await atiende(new Request('https://f.inventado/zernio', { method: 'POST', headers: { authorization: 'Bearer abc', 'content-type': 'application/json' },
+      body: JSON.stringify({ orden: 'posts', filtros: { account: 'a1' } }) }))).json();
+    let j = await pide();
+    ok(j.ok === false && j.error.codigo === 'tope' && pedidas === 50, 'JM3 sin el total de la v2 y siempre con otra página: «tope» a las 50 páginas, ni una más (nunca un bucle)', `${pedidas} · ${JSON.stringify(j)}`);
+    pedidas = 0; sinFin = false; j = await pide();
+    ok(j.ok === true && j.posts.length === 3 && pedidas === 3, 'JM3 y con tres páginas, las tres, hasta que no hay más', `${pedidas} · ${JSON.stringify(j).slice(0, 200)}`);
+  } finally { globalThis.Deno = antes.Deno; globalThis.fetch = antes.fetch; rmSync(dir, { recursive: true, force: true }); }
+}
+
 async function main() {
   pruebaOrdenSinRed();
+  await pruebaFuncionSinRed();
 
   console.log(`\nLa orden contra el proyecto de pruebas ${P.ref}`);
   ANTES = await nombres();
@@ -336,12 +389,12 @@ async function main() {
   const pl = bien(r) && r.json.post.platforms[0];
   ok(pl && pl.accountId === CUENTA && pl.locationId === '123456' && igual(pl.userTags, ['prueba.uno']) && igual(pl.collaborators, ['prueba.dos']) && igual(r.json.post.media, ['https://falso.invalid/media/a.jpg']),
     'lo devuelve resumido como tools/zernio.mjs (cuenta, ubicación, etiquetas, colaboradores, fotos)', r.text);
-  ok(f.metodo === 'POST' && f.ruta === '/posts' && f.clave === true, 'Zernio recibió POST /posts con la clave inventada', JSON.stringify(f));
-  ok(igual(f.cuerpo, post) && !llevaPublicarYa(f.cuerpo), 'y el post tal cual, sin publishNow ni nada que publique ya', JSON.stringify(f.cuerpo));
+  ok(f.metodo === 'POST' && f.ruta === '/v2/posts' && f.clave === true, 'Zernio recibió POST /v2/posts con la clave inventada (JM2)', JSON.stringify(f));
+  ok(igual(f.cuerpo, aV2(post)) && !JSON.stringify(f.cuerpo).includes('platformSpecificData') && !llevaPublicarYa(f.cuerpo), 'y el post como lo pide la v2 (platformOptions en vez de platformSpecificData), sin publishNow ni nada que publique ya (JM2)', JSON.stringify(f.cuerpo));
   ok(f.idempotencia === sha(JSON.stringify(post)), 'con la clave de idempotencia de tools/zernio.mjs (sha256 del post)', String(f.idempotencia));
   const conHora = { ...post, scheduledFor: new Date(Date.now() + 90 * 60000 + 3600000).toISOString().replace('Z', '+01:00'), platforms: [{ ...post.platforms[0], scheduledFor: enMin(120) }] };
   r = await K({ orden: 'schedule', post: conHora });
-  ok(bien(r) && igual(falso(r).cuerpo, conHora), 'con la diferencia horaria (+01:00) y una hora por plataforma, también', r.text);
+  ok(bien(r) && igual(falso(r).cuerpo, aV2(conHora)), 'con la diferencia horaria (+01:00) y una hora por plataforma, también', r.text);
   r = await K({ orden: 'schedule', post: { content: 'borrador ' + RUN, isDraft: true, platforms: post.platforms } });
   ok(bien(r) && falso(r).cuerpo.isDraft === true && !('scheduledFor' in falso(r).cuerpo), 'un borrador (isDraft: true) sin fecha, como tools/zernio.mjs', r.text);
 
@@ -389,21 +442,32 @@ async function main() {
   const historia = { mediaItems: [{ type: 'image', url: 'https://falso.invalid/media/h.jpg' }], scheduledFor: enMin(90), timezone: 'Europe/Madrid',
     platforms: [{ platform: 'instagram', accountId: CUENTA, platformSpecificData: { contentType: 'story' } }], metadata: { mesaStory: 'h-' + RUN, mesaClient: CLI.id } };
   r = await K({ orden: 'schedule', post: historia });
-  ok(bien(r) && igual(falso(r).cuerpo, historia), 'una historia como la manda diseno-historias (contentType story, sin content, con metadata): pasa tal cual', r.text);
+  ok(bien(r) && igual(falso(r).cuerpo, aV2(historia)), 'una historia como la manda diseno-historias (contentType story, sin content, con metadata): pasa tal cual', r.text);
   const conMarca = { ...post, metadata: { mesaSlot: 's-' + RUN, mesaClient: CLI.id } };
   r = await K({ orden: 'schedule', post: conMarca });
-  ok(bien(r) && igual(falso(r).cuerpo, conMarca), 'un post con metadata.mesaSlot, como lo manda feed-preparation: pasa tal cual', r.text);
+  ok(bien(r) && igual(falso(r).cuerpo, aV2(conMarca)), 'un post con metadata.mesaSlot, como lo manda feed-preparation: pasa tal cual', r.text);
   r = await K({ orden: 'schedule', post: [post] });
   ok(rech(r, 'forma', 400), 'un post que no es un objeto: rechazo «forma»', r.text);
 
   console.log('Kevin: posts');
   r = await K({ orden: 'posts', filtros: { account: CUENTA, status: 'scheduled', platform: 'instagram', from: '2026-11-01', to: '2026-12-31' } });
-  f = bien(r) && r.json.posts[0] && r.json.posts[0].metadata && r.json.posts[0].metadata.falso || {};
-  ok(bien(r) && r.json.posts.length === 2 && r.json.posts.map(p => p.id.slice(-1)).join() === '1,2', 'posts junta todas las páginas (dos en el simulado)', r.text);
-  ok(f.metodo === 'GET' && f.ruta === '/posts' && f.clave === true && igual(f.consulta, { page: '1', limit: '100', accountId: CUENTA, status: 'scheduled', platform: 'instagram', dateFrom: '2026-11-01', dateTo: '2026-12-31' }),
-    'Zernio recibió GET /posts con los filtros con los nombres de tools/zernio.mjs, de 100 en 100', JSON.stringify(f));
+  let fs = deLista(r); f = fs[0] || {};
+  ok(bien(r) && r.json.posts.length === 1 && r.json.posts[0].id.slice(-1) === '1' && r.json.posts[0].status === 'scheduled',
+    'JM3 posts con la cuenta y el estado: el estado lo filtra la función (la v2 no lo deja con la cuenta y más de 31 días); el publicado de la otra página no sale', r.text);
+  ok(f.metodo === 'GET' && f.ruta === '/v2/posts' && f.clave === true && igual(f.consulta, { limit: '100', include: 'metadata,platformOptions,total', accountId: CUENTA, platform: 'instagram', fromDate: '2026-11-01T00:00:00Z', toDate: '2026-12-31T23:59:59Z' }),
+    'JM3 Zernio recibió GET /v2/posts con la cuenta, la plataforma y los días enteros con hora (fromDate, toDate), de 100 en 100, sin status ni page', JSON.stringify(f));
   r = await K({ orden: 'posts' });
-  ok(bien(r) && r.json.posts.length === 2, 'posts sin filtros, también', r.text);
+  fs = deLista(r);
+  ok(bien(r) && r.json.posts.length === 2 && r.json.posts.map(p => p.id.slice(-1)).join() === '1,2', 'posts sin filtros junta todas las páginas (dos en el simulado)', r.text);
+  ok(fs.length === 2 && !('cursor' in fs[0].consulta) && fs[1].consulta.cursor === 'c2' && !('page' in fs[1].consulta), 'JM3 la segunda página, con el cursor que dio la primera', JSON.stringify(fs));
+  r = await K({ orden: 'posts', filtros: { platform: 'tiktok' } });
+  fs = deLista(r);
+  ok(bien(r) && r.json.posts.length === 1 && r.json.posts[0].platforms[0].platform === 'tiktok' && fs.length === 1 && !('platform' in fs[0].consulta),
+    'JM3 posts con la plataforma y sin la cuenta: la filtra la función (la v2 la pide con la cuenta)', r.text);
+  r = await K({ orden: 'posts', filtros: { status: 'published', from: '2026-12-01' } });
+  fs = deLista(r);
+  ok(bien(r) && fs.length === 2 && fs.every(x => x.consulta.status === 'published' && x.consulta.fromDate === '2026-12-01T00:00:00Z' && !('toDate' in x.consulta)),
+    'JM3 posts con el estado y sin la cuenta: se lo pide a Zernio (y un día de inicio solo, con su hora)', r.text);
   for (const [txt, filtros] of [['una fecha mal escrita', { from: 'ayer' }], ['un filtro desconocido', { desconocido: 'x' }], ['un nombre del prototipo', { constructor: 'x' }],
     ['una cuenta con barras', { account: '../x' }], ['filtros que no son un objeto', ['x']]]) {
     r = await K({ orden: 'posts', filtros }); ok(rech(r, 'forma', 400), `posts con ${txt}: rechazo «forma»`, r.text);
@@ -414,7 +478,14 @@ async function main() {
   r = await K({ orden: 'update', id: OTRO, patch });
   f = falso(r);
   ok(bien(r) && r.json.post.id === OTRO && r.json.post.scheduledFor === patch.scheduledFor, 'update con margen: devuelve el post cambiado', r.text);
-  ok(f.metodo === 'PUT' && f.ruta === '/posts/' + OTRO && f.clave === true && igual(f.cuerpo, patch) && !llevaPublicarYa(f.cuerpo), 'Zernio recibió PUT /posts/<id> con el cambio tal cual y la clave', JSON.stringify(f));
+  ok(f.metodo === 'PATCH' && f.ruta === '/v2/posts/' + OTRO && f.clave === true && igual(f.cuerpo, aV2(patch)) && !llevaPublicarYa(f.cuerpo), 'JM4 Zernio recibió PATCH /v2/posts/<id> con el cambio tal cual y la clave', JSON.stringify(f));
+  const conOpc = { platforms: [{ platform: 'instagram', accountId: CUENTA, platformSpecificData: { locationId: '654321' } }] };
+  r = await K({ orden: 'update', id: OTRO, patch: conOpc });
+  ok(bien(r) && igual(falso(r).cuerpo, aV2(conOpc)) && r.json.post.platforms[0].locationId === '654321', 'JM4 un cambio con platformSpecificData llega como platformOptions y vuelve resumido como antes', r.text);
+  r = await K({ orden: 'update', id: OTRO, patch: { content: 'trabajo ' + RUN } });
+  f = falso(r);
+  ok(bien(r) && r.json.post.id === OTRO && f.metodo === 'GET' && f.ruta === '/v2/posts/' + OTRO && f.consulta.include === 'metadata,platformOptions',
+    'JM4 si la v2 contesta con un trabajo (202), la función lee el post que nombra y lo devuelve como siempre', r.text);
   r = await K({ orden: 'update', id: OTRO, patch: { content: 'solo el texto ' + RUN } });
   ok(bien(r) && igual(falso(r).cuerpo, { content: 'solo el texto ' + RUN }), 'update sin fecha (solo el texto), como tools/zernio.mjs', r.text);
   for (const [codigo, txt, pedido] of [
@@ -437,7 +508,7 @@ async function main() {
   r = await K({ orden: 'update', id: 'pronto1', patch: { content: 'x ' + RUN } });
   ok(rech(r, 'margen', 400), 'update sin fecha de un post que sale en 5 minutos: rechazo «margen»', r.text);
   r = await K({ orden: 'update', id: 'pronto1', patch: { content: 'x ' + RUN, scheduledFor: enMin(60) } });
-  ok(bien(r) && falso(r).metodo === 'PUT', 'el mismo con una hora nueva con margen: pasa', r.text);
+  ok(bien(r) && falso(r).metodo === 'PATCH', 'el mismo con una hora nueva con margen: pasa', r.text);
   r = await K({ orden: 'update', id: 'pronto1', patch: { isDraft: true } });
   ok(bien(r) && igual(falso(r).cuerpo, { isDraft: true }), 'o pasándolo a borrador: pasa', r.text);
   r = await K({ orden: 'update', id: OTRO, patch: { metadata: { mesaSlot: 'otra-' + RUN } } });
@@ -445,12 +516,19 @@ async function main() {
   r = await K({ orden: 'update', id: 'ajeno-upd-' + RUN, patch: { content: 'x ' + RUN } });
   ok(rech(r, 'ajeno', 409), 'update de uno que no se hizo desde la Mesa: rechazo «ajeno»', r.text);
   r = await K({ orden: 'update', id: 'borrador1', patch: { content: 'x ' + RUN } });
-  ok(bien(r) && falso(r).metodo === 'PUT', 'update del texto de un borrador sin hora: pasa (sigue en borrador)', r.text);
+  ok(bien(r) && falso(r).metodo === 'PATCH', 'update del texto de un borrador sin hora: pasa (sigue en borrador)', r.text);
 
   console.log('Kevin: errores de Zernio y la clave');
   r = await K({ orden: 'schedule', post: { ...post, content: 'duplicado ' + RUN } });
-  ok(rech(r, 'zernio', 502) && r.json.error.zernio === 409 && r.json.error.existingPostId === 'f'.repeat(24) && /^Zernio 409: /.test(r.json.error.mensaje),
-    'un error de Zernio llega como «zernio» con su código y existingPostId', r.text);
+  ok(rech(r, 'zernio', 502) && r.json.error.zernio === 409 && /^Zernio 409: The same content .*\(duplicate_content\)$/.test(r.json.error.mensaje) && !('existingPostId' in r.json.error),
+    'JM5 un error de la v2 (un objeto) llega como «zernio» con su código, su mensaje y su código de Zernio (la v2 no da existingPostId)', r.text);
+  r = await K({ orden: 'schedule', post: { ...post, content: 'trabajo ' + RUN } });
+  f = falso(r);
+  ok(bien(r) && /^[0-9a-f]{24}$/.test(r.json.post.id) && f.metodo === 'GET' && /^\/v2\/posts\/[0-9a-f]{24}$/.test(f.ruta), 'JM2 un post nuevo que la v2 contesta con un trabajo (202): la función lee el post que nombra', r.text);
+  r = await K({ orden: 'schedule', post: { ...post, content: 'sin-meta ' + RUN } });
+  f = falso(r);
+  ok(bien(r) && /^[0-9a-f]{24}$/.test(r.json.post.id) && f.metodo === 'GET' && f.ruta === '/v2/posts/' + r.json.post.id && f.consulta.include === 'metadata,platformOptions',
+    'JM2 un post nuevo que vuelve sin su marca: la función lo vuelve a leer con ella (devuelve lo mismo que la v1)', r.text);
   r = await K({ orden: 'schedule', post: { ...post, content: 'repite-clave ' + RUN } });
   ok(rech(r, 'zernio', 502) && r.json.error.zernio === 400 && r.json.error.mensaje.includes('[clave]'), 'un error de Zernio que repite la clave llega tapado', r.text);
   ok(!fugaDe(r.text), 'tapada antes de recortar: ni entera ni cortada a mitad (lección 121)');
@@ -462,6 +540,11 @@ async function main() {
   ok(rech(r, 'zernio', 502) && !r.json.post, 'una redirección de Zernio no se sigue (la clave no va a otra dirección): rechazo «zernio»', r.text);
   r = await K({ orden: 'posts', filtros: { account: 'muchas' } });
   ok(rech(r, 'tope', 413), 'posts con más de 50 páginas: rechazo «tope»', r.text);
+  r = await K({ orden: 'posts', filtros: { account: 'sindata' } });
+  ok(rech(r, 'zernio', 502) && !r.json.posts, 'JM3 una respuesta de la v2 sin su lista: «zernio», no una lista vacía (la skill daría por no programado lo que sí lo está)', r.text);
+  r = await K({ orden: 'schedule', post: { ...post, content: 'invalida-v2 ' + RUN } });
+  ok(rech(r, 'zernio', 502) && r.json.error.zernio === 400 && igual(r.json.error.details, { param: 'platforms', issues: [{ path: 'platforms.0.accountId', code: 'invalid_field_value', message: 'Required' }] }),
+    'JM5 un 400 de validación de la v2 (param e issues, sin details): llegan como details, como los de la v1', r.text);
 
   console.log('Kevin: pedidos mal hechos');
   for (const [codigo, txt, cuerpo] of [['cuerpo', 'un cuerpo que no es JSON', 'hola'], ['cuerpo', 'una lista', '[1]'], ['orden', 'sin orden', {}], ['orden', 'una orden desconocida', { orden: 'delete', id: OTRO }],
@@ -489,7 +572,13 @@ async function main() {
   r = await K({ orden: 'post', id: OTRO });
   f = falso(r);
   ok(bien(r) && r.json.post.id === OTRO && r.json.post.status === 'scheduled' && typeof r.json.post.scheduledFor === 'string', 'post: el post por su id, resumido como en posts', r.text);
-  ok(f.metodo === 'GET' && f.ruta === '/posts/' + OTRO && f.clave === true && f.cuerpo === null, 'Zernio recibió GET /posts/<id> con la clave', JSON.stringify(f));
+  ok(f.metodo === 'GET' && f.ruta === '/v2/posts/' + OTRO && f.clave === true && f.cuerpo === null && igual(f.consulta, { include: 'metadata,platformOptions' }), 'JM6 Zernio recibió GET /v2/posts/<id> con la clave, con su marca y sus opciones (include)', JSON.stringify(f));
+  r = await K({ orden: 'post', id: 'conplat-' + RUN });
+  const cp = bien(r) && r.json.post.platforms[0];
+  ok(cp && cp.locationId === '123456' && igual(cp.userTags, ['prueba.uno #1']) && igual(cp.collaborators, ['prueba.dos']) && cp.error === 'error-del-simulado' && r.json.post.id === 'conplat-' + RUN,
+    'JM6 lo de la v2 se resume como antes: el id (id), las opciones (platformOptions) y el error de la plataforma (error.message)', r.text);
+  r = await K({ orden: 'post', id: 'noexiste-' + RUN });
+  ok(rech(r, 'zernio', 502) && r.json.error.zernio === 404 && /\(post_not_found\)/.test(r.json.error.mensaje), 'JM6 uno que no existe: «zernio» 404 con su código', r.text);
   r = await K({ orden: 'post', id: 'publicado1' });
   ok(bien(r) && r.json.post.status === 'published', 'post de uno publicado: lo da tal cual (solo leer)', r.text);
   for (const [txt, pedido] of [['sin id', {}], ['un id con «..»', { id: '..' }], ['un id con barras', { id: OTRO + '/retry' }], ['un id que no es texto', { id: 7 }]]) {
@@ -541,6 +630,10 @@ async function main() {
   ok(sub1.length === 1 && sub1[0].n === 2048 && sub1[0].sha256 === h1 && sub1[0].tipo === 'image/jpeg' && sub1[0].auth === false,
     'y el almacén, los mismos bytes (n y sha256 iguales), con Content-Type image/jpeg y sin Authorization (sin la clave)', JSON.stringify(d));
   ok(!fugaDe(r.text), 'la respuesta de subir no lleva la clave');
+  const com1 = n1 ? await subidas({ nombre: 'completa/' + n1 }) : [];
+  ok(com1.length === 1 && com1[0].auth === true, 'JM1 y la v2 recibió después la confirmación de la subida (POST /v2/media/uploads/<id>/complete, con la clave)', JSON.stringify(com1));
+  r = await F(foto(1777, 'nocompleta'));
+  ok(rech(r, 'zernio', 502) && !r.json.publicUrl && /no confirmó/.test(r.json.error.mensaje), 'JM1 si la v2 no confirma la subida («failed»): «zernio», sin URL', r.text);
   const f8 = foto(MAX_FOTO, 'tope'), h8 = sha(f8);
   r = await F(f8);
   d = bien(r) ? (await subidas({ nombre: nombreDe(r.json.publicUrl) })).filter(x => x.que === 'subida') : [];
@@ -637,6 +730,44 @@ async function main() {
   const juntos = ajeno.join('\n');
   for (const v of ['falso.invalid', 'mesa-', CUENTA, OTRO, 'metadata', '[clave]', RUN, 'Zernio', 'cuenta.inventada', 'publicUrl', 'borrado'])
     ok(!juntos.includes(v), `en lo que reciben los demás, nada de «${v.length > 20 ? v.slice(0, 8) + '…' : v}»`);
+
+  // ---- mesa-100 · lote 5 ---- La reserva (D-717): con `zernio pruebas --v1`, todo vuelve a la v1 de siempre; sin él, a la v2.
+  console.log('JM7 La reserva: zernio pruebas --v1');
+  let w1 = web(['pruebas', '--v1'], { ZERNIO_PRUEBAS_CLAVE: CZ });
+  todas.push(w1.out);
+  ok(w1.ok && /"ZERNIO_VERSION": "1"/.test(w1.out) && !fugaDe(w1.out), 'JM7 zernio pruebas --v1 despliega la función con ZERNIO_VERSION 1', w1.out);
+  const rutaDe = async () => { const x = await K({ orden: 'post', id: OTRO }); return bien(x) ? falso(x).ruta : ''; };
+  // Tres seguidas por la misma: mientras se despliega puede contestar una copia de antes.
+  const hasta = async quiere => { let seguidas = 0, rv = ''; for (let i = 0; i < 60 && seguidas < 3; i++) { rv = await rutaDe(); seguidas = rv === quiere ? seguidas + 1 : 0; if (seguidas < 3) await espera(1500); } return seguidas >= 3 ? quiere : rv; };
+  let rv = await hasta('/posts/' + OTRO);
+  ok(rv === '/posts/' + OTRO, 'JM7 la función ya va por la reserva: GET /posts/<id> de la v1', rv);
+  const pv1 = { ...post, content: 'reserva ' + RUN };
+  r = await K({ orden: 'schedule', post: pv1 });
+  f = falso(r);
+  ok(bien(r) && f.metodo === 'POST' && f.ruta === '/posts' && igual(f.cuerpo, pv1) && f.idempotencia === sha(JSON.stringify(pv1)), 'JM7 schedule por la v1: POST /posts, con platformSpecificData y la misma clave de idempotencia, como antes', r.text);
+  r = await K({ orden: 'posts', filtros: { account: CUENTA, status: 'scheduled', from: '2026-11-01', to: '2026-12-31' } });
+  f = deLista(r)[0] || {};
+  ok(bien(r) && r.json.posts.length === 2 && f.ruta === '/posts' && igual(f.consulta, { page: '1', limit: '100', accountId: CUENTA, status: 'scheduled', dateFrom: '2026-11-01', dateTo: '2026-12-31' }),
+    'JM7 posts por la v1: page, status y dateFrom, como antes', r.text);
+  r = await K({ orden: 'update', id: OTRO, patch: { content: 'reserva ' + RUN } });
+  ok(bien(r) && falso(r).metodo === 'PUT' && falso(r).ruta === '/posts/' + OTRO, 'JM7 update por la v1: PUT /posts/<id>', r.text);
+  r = await K({ orden: 'cuentas' });
+  ok(bien(r) && igual(r.json.cuentas, CUENTAS), 'JM7 cuentas por la v1: las mismas que por la v2', r.text);
+  r = await K({ orden: 'schedule', post: { ...post, content: 'duplicado ' + RUN } });
+  ok(rech(r, 'zernio', 502) && r.json.error.zernio === 409 && r.json.error.existingPostId === 'f'.repeat(24), 'JM7 y el 409 de la v1, con su existingPostId', r.text);
+  const idv1 = 'borrador-v1-' + RUN;
+  r = await K({ orden: 'borrar', id: idv1 });
+  ok(bien(r) && (await borrado(idv1)).length === 1, 'JM7 borrar por la v1: Zernio recibió su DELETE', r.text);
+  const fv = foto(1500, 'reserva'), hv = sha(fv);
+  r = await F(fv);
+  d = bien(r) ? await subidas({ partes: [hv.slice(0, 12)] }) : [];
+  ok(bien(r) && d.some(x => x.que === 'presign') && d.some(x => x.que === 'subida' && x.sha256 === hv) && !d.some(x => x.que === 'completa'),
+    'JM7 subir por la v1: presign y la subida, sin el tercer paso de la v2', JSON.stringify(d));
+  console.log('JM7 Y otra vez la v2: zernio pruebas');
+  w1 = web(['pruebas'], { ZERNIO_PRUEBAS_CLAVE: CZ });
+  todas.push(w1.out);
+  rv = await hasta('/v2/posts/' + OTRO);
+  ok(w1.ok && /"ZERNIO_VERSION": "2"/.test(w1.out) && rv === '/v2/posts/' + OTRO, 'JM7 sin --v1, la función vuelve a la v2', rv);
 
   console.log('La clave');
   ok(todas.length > 70 && !todas.some(fugaDe), `ninguna de las ${todas.length} respuestas lleva la clave inventada, ni entera ni a trozos`);

@@ -61,6 +61,9 @@
 //                                                     En pruebas NUNCA la clave real: una inventada (ZERNIO_PRUEBAS_CLAVE, que empieza
 //                                                     por «falsa-», o una nueva) y el Zernio simulado servidor/funciones/zernio-falso.ts,
 //                                                     que solo se despliega ahí, con su tabla de lo subido (servidor/zernio-pruebas.sql)
+//                                                     Desde D-717 la función habla con la v2 de Zernio (ZERNIO_BASE_V2) y la v1
+//                                                     (ZERNIO_BASE) queda de reserva: con --v1, ZERNIO_VERSION=1 y todo vuelve a la v1;
+//                                                     sin él, ZERNIO_VERSION=2. Los avisos automáticos (avisos-zernio) siguen en la v1.
 //   node tools/web.mjs avisos <pruebas|real> [--base=<url>] [--si]   los avisos del iPhone (lote 5 de «Mesa 6.0»): despliega
 //                                                     servidor/funciones/avisos.ts (sin JWT: la llaman la tarea con su llave y Zernio
 //                                                     con su firma), pone sus secretos (AVISOS_VAPID_PUBLICA, AVISOS_VAPID_PRIVADA,
@@ -246,6 +249,7 @@ async function desplegar(P, slug, verifyJwt) {
 
 // Zernio desde el servidor (traspaso C, lote 6).
 const ZERNIO_REAL = 'https://zernio.com/api/v1';           // la de tools/zernio.mjs
+const ZERNIO_REAL_V2 = 'https://api.zernio.com/v2';        // la v2 (D-717), la de tools/zernio.mjs desde el lote 5 de «Mesa 10.0»
 const CLAVE_FALSA = /^falsa-[A-Za-z0-9_-]{16,}$/;          // la única forma de clave que va al proyecto de pruebas
 
 // ---- mesa-100 · lote 4 (D-707) ----
@@ -705,7 +709,9 @@ const ORDENES = {
   // imprime nunca: ni aquí ni en un error (tapar() la conoce, y la inventada se quita a mano de lo que conteste la API).
   async zernio(cual, ...op) {
     const P = proyecto(cual);
+    if (op.some(x => x !== '--si' && x !== '--v1')) throw new Fallo('di «--si», «--v1» o nada');
     if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real solo con --si (y con el OK de Kevin)');
+    const version = op.includes('--v1') ? '1' : '2';   // D-717: la v2; con --v1, la reserva
     let k, base;
     if (cual === 'real') {
       if (P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: la clave de Zernio no va ahí');
@@ -721,9 +727,11 @@ const ORDENES = {
       k = dada || 'falsa-' + randomBytes(16).toString('hex');
       base = `${P.url}/functions/v1/zernio-falso`;
     }
+    const base2 = cual === 'real' ? ZERNIO_REAL_V2 : `${base}/v2`;   // en pruebas, la v2 del simulado (lo que empieza por /v2/)
     const sin = t => tapar(t).split(k).join('[clave]');
     // ZERNIO_CORS_LOCAL: una copia en 127.0.0.1 / localhost puede llamarla solo en pruebas.
     const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: [{ name: 'ZERNIO_API_KEY', value: k }, { name: 'ZERNIO_BASE', value: base },
+      { name: 'ZERNIO_BASE_V2', value: base2 }, { name: 'ZERNIO_VERSION', value: version },
       { name: 'ZERNIO_CORS_LOCAL', value: cual === 'pruebas' ? '1' : '0' }] });
     if (!s.ok) throw new Fallo(sin(`los secretos no entraron (${s.status}): ${s.text}`));
     if (cual === 'pruebas') {   // el simulado, solo aquí: lo llama la función por su secreto; antes, su tabla de lo subido (lote 7, D-487)
@@ -741,7 +749,7 @@ const ORDENES = {
     }
     const rechazada = r && (r.status === 401 || (r.json && r.json.error && r.json.error.codigo === 'sesion'));
     return { proyecto: P.ref, funcion: 'zernio desplegada', ...(cual === 'pruebas' ? { simulado: 'zernio-falso desplegada' } : {}),
-      secretos: { ZERNIO_API_KEY: cual === 'real' ? 'la de .env (no se enseña)' : 'inventada (no se enseña)', ZERNIO_BASE: base },
+      secretos: { ZERNIO_API_KEY: cual === 'real' ? 'la de .env (no se enseña)' : 'inventada (no se enseña)', ZERNIO_BASE: base, ZERNIO_BASE_V2: base2, ZERNIO_VERSION: version },
       sin_sesion: rechazada ? 'rechazada' : `contestó ${r && r.status}: mírala` };
   },
   // Los avisos del iPhone (lote 5): la función `avisos`, sus secretos y la clave pública en el servidor. Los secretos van antes que la

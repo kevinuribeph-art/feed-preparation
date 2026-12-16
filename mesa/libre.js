@@ -107,7 +107,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.70';   // 1.70: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.69: a new photo on a slide of the kit goes over its «Diseño» (not under its veil and texts) and under free layers above it (sitioFoto, D-407). 1.68: «Aplicar» on a post that became a Publicada writes nothing and says so; redibujar leaves it (D-370); the images it makes are given with whose they are (D-369). 1.67: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.66: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded and measured at its real size, never enlarged; a big zoom on it says so once (D-259). 1.65: «Capas» with a handle, Lucide's eye, lock and link, seen on hover, chosen or with the focus, and the order in each row's right click; Lucide's lock on the canvas (D-215). 1.64: the «1 / 2» questions with their key drawn (D-199); an open section with a double click folds 0.2 s after a mouse click (D-200); the right-click menus only with what does something (D-201). 1.63: the «1 / 2» question's answer in terracotta (D-194); «Capas» within the panel (D-195); the design's actions in the right-click and «⋯» (D-196); the «Diseño» panel's titles alone, a double click puts them back, the engine's warnings in the title of «Texto» (D-197); <br> as line breaks (D-198). 1.62: a designed post opens in layers, «Diseño» is a layer of the slide, «Soltar del kit» / «Volver al diseño», applying keeps the design (D-193).   // 1.61: the veil and the texture are layers of «Capas»: chosen, moved (▲ ▼, ⌘] ⌘[, dragged, as every layer, which can be dragged now), hidden and deleted; what was saved before stays where it is (D-185). 1.60: «Barra de progreso», Visto and Aspa in «+ Forma» (D-179). 1.59: the second click of the double click that opened the editor is not the editor's; ▲ ▼ of «Capas» and × of «Plantillas» as Lucide icons (D-175); «Medidas exactas» like «Girar» and no message when a ⌘Z undoes a type change's drawing (D-176); «Elegir foto» without its grey explanation (D-177); «Desliza →», Comillas and «Número en círculo» in «+ Forma» (D-178). 1.57: «Girar»'s field and title say the real angle and a double click chooses it; no message when a ⌘Z pressed while a drop was drawn undid it (D-166). 1.56: without the floating bar (its actions in an element's right-click menu), «+ Forma», «⋯» with «Vista previa» and «Guías», the bars' double click, the state pill in the foot (D-163 to D-165). 1.55: an element's panel in folding sections, one open at a time, the last one opened remembered by kind (D-149); the tray's tab in use in the accent, no path in text, its row as wide as there is room (D-151). 1.54: «+ Diapositiva», header with the name alone, section titles alone at 21 px, no «Ajustar» (D-139–D-141, D-145), «Libres» (D-146)
+  const VERSION = '1.71';   // 1.71: the size bar of the tray keeps the focus while moved with the keys (D-669); «Aplicar» marks the board just before applying, so what others changed meanwhile keeps its own step of ⌘Z (D-667); M.libre.slot() (D-665). 1.70: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.69: a new photo on a slide of the kit goes over its «Diseño» (not under its veil and texts) and under free layers above it (sitioFoto, D-407). 1.68: «Aplicar» on a post that became a Publicada writes nothing and says so; redibujar leaves it (D-370); the images it makes are given with whose they are (D-369). 1.67: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.66: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded and measured at its real size, never enlarged; a big zoom on it says so once (D-259). 1.65: «Capas» with a handle, Lucide's eye, lock and link, seen on hover, chosen or with the focus, and the order in each row's right click; Lucide's lock on the canvas (D-215). 1.64: the «1 / 2» questions with their key drawn (D-199); an open section with a double click folds 0.2 s after a mouse click (D-200); the right-click menus only with what does something (D-201). 1.63: the «1 / 2» question's answer in terracotta (D-194); «Capas» within the panel (D-195); the design's actions in the right-click and «⋯» (D-196); the «Diseño» panel's titles alone, a double click puts them back, the engine's warnings in the title of «Texto» (D-197); <br> as line breaks (D-198). 1.62: a designed post opens in layers, «Diseño» is a layer of the slide, «Soltar del kit» / «Volver al diseño», applying keeps the design (D-193).   // 1.61: the veil and the texture are layers of «Capas»: chosen, moved (▲ ▼, ⌘] ⌘[, dragged, as every layer, which can be dragged now), hidden and deleted; what was saved before stays where it is (D-185). 1.60: «Barra de progreso», Visto and Aspa in «+ Forma» (D-179). 1.59: the second click of the double click that opened the editor is not the editor's; ▲ ▼ of «Capas» and × of «Plantillas» as Lucide icons (D-175); «Medidas exactas» like «Girar» and no message when a ⌘Z undoes a type change's drawing (D-176); «Elegir foto» without its grey explanation (D-177); «Desliza →», Comillas and «Número en círculo» in «+ Forma» (D-178). 1.57: «Girar»'s field and title say the real angle and a double click chooses it; no message when a ⌘Z pressed while a drop was drawn undid it (D-166). 1.56: without the floating bar (its actions in an element's right-click menu), «+ Forma», «⋯» with «Vista previa» and «Guías», the bars' double click, the state pill in the foot (D-163 to D-165). 1.55: an element's panel in folding sections, one open at a time, the last one opened remembered by kind (D-149); the tray's tab in use in the accent, no path in text, its row as wide as there is room (D-151). 1.54: «+ Diapositiva», header with the name alone, section titles alone at 21 px, no «Ajustar» (D-139–D-141, D-145), «Libres» (D-146)
   const OUT_W = 1440;                          // width of a rendered slide (the most Instagram keeps; the app shows 1080)
   const PX = 1080 / OUT_W;                     // the panel speaks in pixels of a 1080-wide slide
   const VIEW_LONG = 2560;                      // a photo's working size in the editor (long side); the original only with a strong zoom (D-116)
@@ -3675,6 +3675,7 @@
     el.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lb && !E.busy) onInput(t); else if (E && !E.busy && t.matches && t.matches('.lb-panel .dz-in, .lb-panel .dz-velor')) entradaDzEd(t); });   // the «Diseño» layer's fields (D-193)
     { const r = el.querySelector('.lb-foot .ttam input'); let raton = false;   // let go with the mouse, it gives the keys back to the editor
       r.addEventListener('pointerdown', () => { raton = true; }); r.addEventListener('keydown', () => { raton = false; });
+      r._teclas = () => { raton = false; };   // onKey stops the keydown before it reaches the bar's own listener: it tells it (lot 1 of «Mesa 10.0», D-669)
       r.addEventListener('input', () => tamCambiar(r)); r.addEventListener('change', () => { if (raton) { raton = false; r.blur(); } });
       r.addEventListener('dblclick', () => { tamCambiar(r, 50); r.blur(); }); }
     el.querySelector('.lb-list').addEventListener('pointerdown', arrastrar);
@@ -3719,6 +3720,7 @@
   }
   function onKey(e) {
     if (!E) { window.removeEventListener('keydown', onKey, true); return; }
+    if (e.target && e.target._teclas && /^(Arrow|Page)|^(Home|End)$/.test(e.key)) e.target._teclas();   // the size bar moved with its keys keeps the focus (D-669); another key in a drag, no
     e.stopImmediatePropagation();
     if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyP' || String(e.key).toLowerCase() === 'p')) e.preventDefault();   // with the editor open ⌘P never prints
     if (E.busy) { if (!e.metaKey) e.preventDefault(); return; }
@@ -3748,6 +3750,7 @@
       e.preventDefault();
       if (cerrarMenus(null)) return;
       if (typing && t.blur) { t.blur(); E.el.focus({ preventScroll: true }); return; }
+      if (t && t._teclas && t.blur) { t.blur(); E.el.focus({ preventScroll: true }); return; }   // the size bar with the focus: Escape gives the keys back to the editor, as a field does (D-669)
       if (E.trSel.length || (E.trCar || []).length) { E.trSel = []; E.trCar = []; bandeja(); return; }
       if (E.pick) { E.pick = null; panel(); } else if (E.crop) { E.crop = null; panel(); pedir(); } else if (!E.allEl.hidden) verTodas(false); else if (E.sel) { soltar(); panel(); pedir(); } else pedirCerrar();
       return;
@@ -4235,6 +4238,7 @@
         await borrarSueltas(made);
         throw new LbError('La mesa cambió mientras se aplicaba: vuelve a intentarlo.');
       }
+      const antes = I().histMarca ? I().histMarca() : null;   // the board just before applying: what others changed meanwhile keeps its own step of ⌘Z (D-667)
       const before = refsDe(S, E.historia), lib = {};
       for (const [k, c] of Object.entries(entries(s))) if (!E.photos0.includes(k)) lib[k] = c;   // images of this post that are elsewhere now keep their composition
       E.sl.forEach((x, i) => { if (!isRaw(x)) lib[outs[i]] = x.comp; });
@@ -4256,7 +4260,7 @@
       const viejas = perdidas(S, before, E.historia);   // photos the post no longer uses go back to the tray (never a logo nor a drawn image)
       E.applied = true;
       I().changed();
-      if (I().histJuntar && E.marca) I().histJuntar(E.marca);
+      if (I().histJuntar && E.marca) I().histJuntar(E.marca, antes);
       const i0 = E.i, slotId = E.slotId, fijo = !!E.dz, reel = E.reel, historia = E.historia;
       E.busy = false; APL--; counted = false;
       cerrar(true);
@@ -4279,6 +4283,7 @@
   async function aplicarCapas(s, S, owner) {
     E.busy = true; APL++; head();
     let r;
+    const antes = I().histMarca ? I().histMarca() : null;   // as aplicar (D-667)
     try {
       if (I().setBusy) I().setBusy('dz', `Aplicando el diseño de ${s.name}…`);
       r = await DZ().guardar(s.id, cambiosDz());
@@ -4286,7 +4291,7 @@
     finally { APL--; if (I().setBusy) I().setBusy('dz', null); if (E === owner) { E.busy = false; head(); } }
     if (E !== owner) return;
     E.applied = true;
-    if (I().histJuntar && E.marca) I().histJuntar(E.marca);
+    if (I().histJuntar && E.marca) I().histJuntar(E.marca, antes);
     const i0 = E.i, slotId = E.slotId, reel = E.reel;
     cerrar(true);
     if (I().S === S && I().openDetail) I().openDetail(slotId, Math.min(i0, Math.max(0, s.photos.length - 1)));
@@ -4524,7 +4529,7 @@
   // the photos the open session has or can bring back with its ⌘Z, applied or not: deleting a tray's folder leaves them (D-070)
   const fotosSesion = () => { if (!E) return []; const out = new Set(); for (const m of [JSON.stringify(E.sl), ...E.hist.undo, ...E.hist.redo, ...E.previas.values()].join('').matchAll(/"(?:src|key)":"([^"]+)"/g)) out.add(m[1]); return [...out]; };
   const trayLote = () => (E ? { files: E.trSel.slice(), carpetas: (E.trCar || []).slice() } : { files: [], carpetas: [] });
-  M.libre = { version: VERSION, abrir, miniLlego: id => { const m = E && E.bmMini.get(id); if (m) { if (m.im && m.im.close) m.im.close(); E.bmMini.delete(id); pedir(); } }, fotosHistoria: id => enHistoria(((I().S && I().S.historias) || []).find(h => h.id === id)), fondosKit, fotosSesion, trayLote, cerrar: () => cerrar(), sync, abierto: () => !!E, pendiente: () => pendiente(), aplicando: () => APL > 0, aplicar: () => aplicar(), casilla, redibujar, migrar, _ed: () => E, bandeja: () => { if (E) bandeja(); },
+  M.libre = { version: VERSION, abrir, miniLlego: id => { const m = E && E.bmMini.get(id); if (m) { if (m.im && m.im.close) m.im.close(); E.bmMini.delete(id); pedir(); } }, fotosHistoria: id => enHistoria(((I().S && I().S.historias) || []).find(h => h.id === id)), fondosKit, fotosSesion, trayLote, cerrar: () => cerrar(), sync, abierto: () => !!E, pendiente: () => pendiente(), slot: () => (E ? E.slotId : null), aplicando: () => APL > 0, aplicar: () => aplicar(), casilla, redibujar, migrar, _ed: () => E, bandeja: () => { if (E) bandeja(); },
     rev: { medida, numTxt, numAMano, NUM_RE },   // «Revisar» (revisar.js)
     hist: { pintar: pintarHistoria, altoDe, OUT_W },   // a story designed from outside (historias.js, D-062)
     pieza: (comp, W, H) => dibujar(comp, W, H),   // a slide drawn at any size, as a JPEG Blob: «Descargar» (descargar.js, D-083)

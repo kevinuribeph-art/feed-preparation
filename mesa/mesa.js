@@ -753,6 +753,13 @@
   // the free editor's session lives only in memory until «Aplicar» (D-099): the pauses say so, and a reload or closing the tab asks
   // first (not in a paused tab, whose notice already said it)
   function edPendiente() { try { return !!(M.libre && M.libre.abierto && M.libre.abierto() && M.libre.pendiente && M.libre.pendiente()); } catch (e) { return false; } }
+  // ---- mesa-100 · lote 1 ----
+  // what the editor has open, for MESA.status().editor: null, or {slot, pendiente} (D-665)
+  function edEstado() { try { return M.libre && M.libre.abierto && M.libre.abierto() ? { slot: M.libre.slot ? M.libre.slot() : null, pendiente: !!(M.libre.pendiente && M.libre.pendiente()) } : null; } catch (e) { return null; } }
+  // opening or making another month from outside with the editor's changes not applied would close it and lose them: refused (D-665)
+  const ED_ANTES = 'Cierra el editor antes de abrir o crear otro mes: tiene cambios sin aplicar (aplícalos o sal sin aplicar).';
+  const edNiega = () => !!S && !mira && !locked && !MOVIL && edPendiente();
+  // ---- /mesa-100 · lote 1 ----
   window.addEventListener('beforeunload', e => { if (locked || !edPendiente()) return; e.preventDefault(); e.returnValue = ''; });
   // ---------- the journal of changes (D-250) ----------
   // Every write in IndexedDB goes through tx(): a transaction that writes has the journal ('diario') in its scope and each store it
@@ -10752,6 +10759,7 @@ ${TK_FUENTES}
     // another month of the open client (pieza 3a): it doesn't open again nor make .main again; it becomes the active one (activar) and
     // the feed goes to it. With a window, a menu, a field or the editor open (activar says no), as before: opened again (M.init)
     let VE = veDe(o);                  // «mira» and the interface asked (D-553)
+    if (!MIRA && !VE && !mira && !locked && S && S.key === key && !o.mes && !o[UI] && shellReady() && M.libre && M.libre.abierto && M.libre.abierto()) return M.status();   // the board already open, with the editor open: not opened again, which would close it (lot 1 of «Mesa 10.0», D-666)
     if (!MIRA && !VE && mira) { await claim(); if (!MOVIL && mira) VE = true; }   // from outside (a skill), or what changes: it takes the turn before anything writes (migrateLegacy); still looking (the Mesa on another device, lot 5): it opens to look
     if (!MIRA && S && S.key !== key && (VE || !locked) && shellReady() && MB.some(b => b.key === key) && boardClient(S) === curClient) {
       if (!VE) await claim();
@@ -11806,6 +11814,7 @@ ${TK_FUENTES}
   M.crearMes = async (cliente, mes, publicaciones, opts = {}) => {
     if (locked) return { error: 'locked: la mesa está abierta en otra pestaña o aparato; pulsa «Usar aquí»' };
     if (MOVIL) return { error: 'los meses se crean en el ordenador' };
+    if (edNiega()) return { error: ED_ANTES };   // D-665
     await loadClients();
     const c = CL.find(x => x.id === String(cliente || '')); if (!c) return { error: `cliente desconocido «${cliente}» (los ids, en MESA.clients())` };
     if (servicioDe(c) === 'contenido') return { error: 'un cliente de solo contenido no tiene meses (D-312)' };
@@ -12791,7 +12800,8 @@ ${TK_FUENTES}
     busy: M.busyText || null, locked, savedAt: S.savedAt,
     prevLock: S.prevUnlocked ? 'desbloqueado' : prevOnce ? 'solo esta vez' : 'bloqueado',
     prevHidden: (S.prev || []).filter(p => p.hidden).length, prevEdited: (S.prev || []).filter(p => p.own).length,
-    linked: S.slots.filter(s => sharedWith(s).length).length
+    linked: S.slots.filter(s => sharedWith(s).length).length,
+    editor: edEstado()   // the free editor: null, or {slot, pendiente} (D-665)
   }) : { version: M.version, client: curClient, board: null, locked, ...(contCli() ? { servicio: 'contenido', sinMeses: true } : {}) };   // its page without months (D-312)
   M.board = () => S && JSON.parse(JSON.stringify(S));
   M.purge = async key => {
@@ -13123,6 +13133,15 @@ ${TK_FUENTES}
     if (importEscribe) { const m = 'Espera: se está importando la mesa.'; toast(m); return k === 'init' ? Promise.reject(new Error(m)) : { error: m }; }   // what is in memory would overwrite what the import writes (D-249)
     if (!MOVIL && locking && !vvOcupada()) await new Promise(r => VV.fin.push(r));   // a new one asked while the turn goes: after it (lot 4, review 1), as from «mira»; one inside an opening in flight goes on with it
     switching++; try { await fueraQ.catch(() => null); return await f(...a); } finally { switching--; } }; }   // a copy of another month still being written goes in first (pieza 9, D-337; as activar)
+  // ---- mesa-100 · lote 1 ----
+  // from outside (a skill), with the editor's changes not applied: refused before anything (D-665). Not the interface's own navigation,
+  // an opening inside another (MESA.open → init, openClient → open), nor MESA.open of the board already open (D-666: nothing reopened)
+  { let dentro = 0;
+    for (const k of ['openClient', 'open', 'init']) { const f = M[k]; M[k] = async (...a) => {
+      const o = k === 'init' ? a[0] : a[1];
+      if (!dentro && !(o && o[UI]) && edNiega() && !(k === 'open' && a[0] === S.key && !(o && o.mes))) return k === 'init' ? Promise.reject(new Error(ED_ANTES)) : { error: ED_ANTES };   // init refuses as it does while importing
+      dentro++; try { return await f(...a); } finally { dentro--; } }; } }
+  // ---- /mesa-100 · lote 1 ----
   // internal bridge for the designer (diseno.js): the open board and the mesa's own helpers (getters for what changes)
   // ---------- the vista cliente's structure (D-230) ----------
   // Besides the feed and the calendar, the vista cliente has tabs over the calendar («Calendario» and the parts of 'pestana')

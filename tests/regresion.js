@@ -44337,6 +44337,7 @@
   // ---- /mesa-90 · lote 3 ----
 
   // ---- mesa-100 · lote 1 ----
+  const JI_DIC = '2026-12';
   prueba('JI1', 'crearMes no une por error: un id que ya es de otro cliente se rechaza si su tipo o su fecha no son los suyos (el error los dice) y no crea nada; una collab de verdad (mismo id, tipo y fecha) queda unida y su foto va a los dos (D-663)', async () => {
     await limpiar();
     const col = { id: 'ji1-col', name: 'Foto 1.1', type: 'Foto', date: `${MES}-10T12:00:00.000+01:00` }, k2 = `${CLIENTE2}-${MES}`;
@@ -44374,6 +44375,31 @@
     await M.flush();
     await hasta(async () => ((await M._in.idbGet('boards', k2)).slots.find(s => s.id === 'ji2-col') || {}).note === 'Contexto JI2', 4000, 'la copia del otro cliente en el guardado siguiente');
     igual(q('.save').textContent, 'Guardado', 'tras escribir la copia');
+  });
+  prueba('JI3', 'Con cambios sin aplicar en el editor, abrir o crear otro mes desde fuera (MESA.open, crearMes, init, openClient) se niega con «Cierra el editor antes…» y el editor sigue con lo suyo; MESA.status().editor lo dice; MESA.open del mes abierto no lo vuelve a abrir (D-665, D-666)', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2)]);
+    const kNov = `${CLIENTE}-${MES}`, r0 = await M.crearMes(CLIENTE, JI_DIC, [{ nombre: 'Foto 1.1', tipo: 'Foto', fecha: `${JI_DIC}-03T12:00` }]); ok(r0 && r0.ok, json(r0));
+    const kDic = r0.clave;
+    igual((await M.open(kNov)).key, kNov, 'de vuelta a noviembre');
+    await poner('r1', [await foto('ji3a.jpg'), await foto('ji3b.jpg')]);
+    igual(M.status().editor, null, 'sin editor, MESA.status().editor');
+    await abrirEditor('r1');
+    igual(M.status().editor, { slot: 'r1', pendiente: false }, 'el editor abierto sin cambios');
+    const S0 = M._in.S, E0 = ed(), sigue = () => M._in.S === S0 && ed() === E0 && M.libre.abierto() && M.status().key === kNov;
+    igual((await M.open(kNov)).key, kNov, 'MESA.open del mes abierto'); ok(sigue(), 'MESA.open del mes abierto lo volvió a abrir y cerró el editor');
+    accion('fmt', { v: 'q11' }); await espera(30); ok(M.libre.pendiente(), 'el editor sin cambios sin aplicar');
+    igual(M.status().editor, { slot: 'r1', pendiente: true }, 'el editor con cambios');
+    for (const [que, fn] of [['open', () => M.open(kDic)], ['crearMes', () => M.crearMes(CLIENTE, JI_DIC, [{ nombre: 'Foto 1.2', tipo: 'Foto', fecha: `${JI_DIC}-04T12:00` }])],
+      ['init', () => M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, slots: [pub(1, 'Carrusel'), pub(2)], past: [] })], ['openClient', () => M.openClient(CLIENTE2)]]) {
+      let r; try { r = await fn(); if (que === 'init') r = { error: 'no lanzó: ' + json(r) }; } catch (e) { r = { error: (que === 'init' ? '' : 'lanzó: ') + String((e && e.message) || e) }; }   // init se niega lanzando, como al importar
+      ok(r && /^Cierra el editor antes/.test(r.error || ''), `${que} no se negó: ` + json(r));
+      ok(sigue() && M.libre.pendiente(), `${que}: cambió el mes o el editor`);
+    }
+    igual((await M._in.idbGet('boards', kDic)).slots.length, 1, 'crearMes creó algo con el editor con cambios');
+    igual((await M.open(kNov)).key, kNov, 'MESA.open del mes abierto con cambios en el editor'); ok(sigue() && M.libre.pendiente(), 'con cambios, MESA.open del mes abierto cerró el editor');
+    M.libre.cerrar(); await espera(30);
+    igual(M.status().editor, null, 'cerrado el editor');
+    igual((await M.open(kDic)).key, kDic, 'cerrado el editor, MESA.open no abre el otro mes');
   });
   // ---- /mesa-100 · lote 1 ----
 

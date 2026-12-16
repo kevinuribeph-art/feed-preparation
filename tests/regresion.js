@@ -44650,9 +44650,12 @@
       // another client opened meanwhile: its month comes back from disk, without the change; said, and the disk stays as it was
       W.IDBObjectStore.prototype.put = lleno;
       await M.open(key1); M._test.setNote('r1', 'Nota JJ7 perdida'); await hasta(() => M._test.saveMal(), 4000, 'que el tercer guardado falle');
-      W.IDBObjectStore.prototype.put = p0;
+      W.IDBObjectStore.prototype.put = function (v, ...a) { if (this.name === 'boards' && v && v.key === key1) throw new W.DOMException('cupo lleno (simulado)', 'QuotaExceededError'); return p0.call(this, v, ...a); };   // its save on leaving fails too (M.init goes on)
       await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [{ id: 'r9', name: 'Foto 9.1', type: 'Foto', date: `${MES}-11T12:30:00.000+01:00` }], past: [], force: true });
-      const d1 = await disco(key1); await M.open(key1); await M._test.saveReintentar();
+      W.IDBObjectStore.prototype.put = p0;
+      igual(M.board().client, CLIENTE2, 'no se abrió el otro cliente');
+      const d1 = await disco(key1); ok(notaDe(d1, 'r1') !== 'Nota JJ7 perdida', 'el cambio llegó al disco: la prueba no mira lo que debe');
+      await M.open(key1); await M._test.saveReintentar();
       ok(!M._test.saveMal(), 'sigue esperando un cambio que ya no está');
       igual(notaDe(M.board(), 'r1'), notaDe(d1, 'r1'), 'no se abrió lo del disco');
       igual(notaDe(await disco(key1), 'r1'), notaDe(d1, 'r1'), 'escribió encima del disco');

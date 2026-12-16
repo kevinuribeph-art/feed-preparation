@@ -191,7 +191,7 @@
     // lot 4 (D-259): in a computer that only has working copies (or not even them), this copy can't carry those originals: it says so
     if (I().NUBE && I().NUBE.activa) { try { const l = await I().idbAll('files'), n = l.filter(v => v && (v.copia || (I().esRefNube && I().esRefNube(v.blob)))).length; if (n) { sinOrig = n; avisos.push(`En este ordenador ${n === 1 ? 'una foto solo tiene' : n.toLocaleString('es-ES') + ' fotos solo tienen'} su copia de 2560 px o aún no ha${n === 1 ? '' : 'n'} llegado: esta copia no lleva ${n === 1 ? 'su original' : 'sus originales'}. La copia completa se hace en el Mac que los tiene.`); } } catch (e) { /* */ } }
     // mesa-100 · lote 4 (D-706): lo de «Quedó sin subir» no va en la copia (vive en el almacén de la nube): lo dice antes de exportar
-    try { const ss = I().nubeAlmacen && I().nubeAlmacen.sinSubir ? await I().nubeAlmacen.sinSubir() : [], n = (ss || []).length; if (n) avisos.push(`Tienes ${n === 1 ? '1 cambio' : n_(n) + ' cambios'} sin subir: decide antes, en «Quedó sin subir» (en el estado de la nube). La copia no ${n === 1 ? 'lo lleva' : 'los lleva'}.`); } catch (e) { /* the copy goes out anyway */ }
+    try { const ss = I().nubeAlmacen && I().nubeAlmacen.sinSubir ? await I().nubeAlmacen.sinSubir() : [], n = (ss || []).length; if (n) avisos.push(`Tienes ${n === 1 ? '1 cambio' : n_(n) + ' cambios'} sin subir: no ${n === 1 ? 'va' : 'van'} en la copia. ${n === 1 ? 'Súbelo o descártalo' : 'Súbelos o descártalos'} en «Nube → Quedó sin subir» y vuelve a exportar si ${n === 1 ? 'lo quieres' : 'los quieres'}.`); } catch (e) { /* the copy goes out anyway */ }
     const st = EXP = { parar: false, urls: [], copia: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)), at: new Date(), suelto: false, cache: new WeakMap(), actual: null, avisos, sinOrig };
     const soltar = () => { if (!st.suelto) { st.suelto = true; X().acabar(); } };
     try {
@@ -604,7 +604,10 @@
   // el aviso dice que se vuelva a importar la misma copia, como «Importación parada». No los que dicen que no se importó nada.
   function importaAMedias(st, r) {
     if (!r || !r.error || !st.cerrado || /no se ha importado nada|no hay espacio en el navegador para la copia/i.test(r.error)) return r;
-    const m = String(r.error).replace(/[.\s]*$/, '.') + ' Vuelve a importar la copia para terminar (lo ya guardado no se repite).';
+    // «Libera espacio y vuelve a intentarlo» (the browser out of room while writing) says the same thing: one order, not two
+    const base = String(r.error).replace(/[.\s]*$/, '.'), sitio = / ?Libera espacio y vuelve a intentarlo\.$/;
+    const m = sitio.test(base) ? base.replace(sitio, ' Libera espacio y vuelve a importar la misma copia para terminar (lo ya guardado no se repite).')
+      : base + ' Vuelve a importar la misma copia para terminar (lo ya guardado no se repite).';
     I().toast(m, { ms: 12000, key: r.error });
     return { ...r, error: m };
   }

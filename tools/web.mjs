@@ -264,7 +264,7 @@ async function mesaPublicada(cual) {
   const vs = [];
   for (const pag of ['/', '/movil.html']) {
     let r;
-    try { r = await fetch(MESA_PUBLICADA + pag, { headers: { 'Cache-Control': 'no-cache' } }); } catch (e) { r = null; }
+    try { r = await fetch(MESA_PUBLICADA + pag, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(15000) }); } catch (e) { r = null; }   // a LaLiga block does not leave it hanging
     const t = r && r.ok ? await r.text() : '', m = t.match(/mesa\.js\?v=([0-9]{1,4}\.[0-9]{1,4})/);
     if (!m) throw new Fallo(`no pude leer la versión publicada en ${MESA_PUBLICADA}${pag} (${r ? r.status : 'sin conexión'}): no se ha cambiado nada; vuelve a probar (un fin de semana de partido, otro día)`);
     vs.push(m[1]);
@@ -1203,8 +1203,13 @@ const ORDENES = {
       if (!igual(rep, fc ? fc.nombre : id)) throw new Fallo(`ese no es el nombre de «${id}» en el servidor: no se ha borrado nada`);
     }
     const [hayAct] = await sqlDe(P, `select to_regprocedure('mesa.apuntar(text,text,jsonb)') is not null as hay`);
-    const apuntar = async det => { if (hayAct && hayAct.hay) await sqlDe(P, `select mesa.apuntar('cliente_borrado', null, '${JSON.stringify({ cliente: id, ...det }).replace(/'/g, "''")}'::jsonb)`).catch(() => {}); };
-    let n = 0, hecho = false;
+    // what it says: whether it stayed in the activity (the deletion goes on anyway)
+    const apuntar = async det => {
+      if (!(hayAct && hayAct.hay)) return 'sin apuntar: este proyecto no tiene mesa.apuntar';
+      try { await sqlDe(P, `select mesa.apuntar('cliente_borrado', null, '${JSON.stringify({ cliente: id, ...det }).replace(/'/g, "''")}'::jsonb)`); return 'apuntado'; }
+      catch (e) { return 'sin apuntar: ' + String((e && e.message) || e).slice(0, 200); }
+    };
+    let n = 0, hecho = false, empezado = false;   // empezado: something was already being deleted (only then is a failure «a medias»)
     try {
     const listar = async (b, prefijo) => {
       const l = await pedir(`${P.url}/storage/v1/object/list/${b}`, { method: 'POST', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefix: prefijo, limit: 1000, offset: 0 } });
@@ -1212,6 +1217,7 @@ const ORDENES = {
       return (l.json || []).filter(x => x && x.name);
     };
     const borrar = async (b, rutas) => {
+      empezado = true;
       const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(P.secreta), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
       if (!d.ok) throw new Fallo(`no se pudieron borrar archivos de ${b} (${d.status}): ${d.text}`);
       n += rutas.length;
@@ -1237,17 +1243,19 @@ const ORDENES = {
       for (let i = 0; i < rutas.length; i += 100) await borrar('videos', rutas.slice(i, i + 100));
     }
     if (hv && hv.registro) {
+      empezado = true;
       const reg = await rest(P, `videos?cliente_id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
       if (!reg.ok) throw new Fallo(`no se pudo borrar su registro de vídeos (${reg.status}): ${reg.text}`);
     }
+    empezado = true;
     const lap = await rest(P, 'clientes_borrados?on_conflict=id', { method: 'POST', apikey: P.secreta, body: { id }, prefer: 'resolution=ignore-duplicates' });
     if (!lap.ok) throw new Fallo(`no se pudo apuntar el id (${lap.status}): ${lap.text}`);
     const r = await rest(P, `clientes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', apikey: P.secreta });
     if (!r.ok) throw new Fallo(`no se pudo borrar el cliente (${r.status}): ${r.text}`);
     hecho = true;
-    await apuntar({ archivos: n, ...(collab ? { videos_collab: collab } : {}) });
-    return { proyecto: P.ref, cliente: id, ...(fc ? { nombre: fc.nombre } : {}), archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true };
-    } finally { if (!hecho) await apuntar({ archivos: n, a_medias: true }); }   // a half-done one is also written down
+    const actividad = await apuntar({ archivos: n, ...(collab ? { videos_collab: collab } : {}) });
+    return { proyecto: P.ref, cliente: id, ...(fc ? { nombre: fc.nombre } : {}), archivos_borrados: n, ...(collab ? { videos_de_collab_que_se_quedan: collab } : {}), id_reservado: true, actividad };
+    } finally { if (!hecho && empezado) await apuntar({ archivos: n, a_medias: true }); }   // a half-done one is also written down (a failure before deleting anything is not one)
   },
   // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo del almacén `mesa` quepa en el
   // global del proyecto (el global no se cambia desde aquí).

@@ -24,14 +24,15 @@ En total, unos 45 minutos.
    iba por delante de la copia abre antes, el servidor le rechaza el cursor y hace lo mismo que con la época nueva; pero en
    cuanto alguien escribe en la copia restaurada eso deja de ser seguro, así que no lo dejes para luego. Lo que nunca se hace es
    poner la época nueva antes de restaurar.
-4. **Abre primero la Mesa del Mac que estaba al día** (la que tenía el turno). Al ver la época nueva, la Mesa baja todo otra vez
-   (D-705):
+4. **Abre primero la Mesa del Mac que estaba al día** (la que tenía el turno), sin cambiar nada antes en el iPhone ni en otro
+   aparato: un cambio de otro aparato antes de que el Mac abra no se distingue de lo restaurado. Al ver la época nueva, la Mesa
+   baja todo otra vez (D-705; si se corta o recargas a medias, sigue igual al volver):
    - lo que aquí era **más nuevo** que la copia restaurada (y lo que estaba en cola) va a «Quedó sin subir», con «al abrir llegó
      otra versión del servidor». La Mesa enseña lo restaurado;
    - lo que aquí iba atrasado se pone al día;
    - lo que la copia no tiene (lo que se creó después de la copia) sube solo, como nuevo;
    - lo que está igual no se toca.
-5. **Repasa «Quedó sin subir»** (clic en el estado de la nube): «Subir encima» en lo tuyo que es más nuevo; «Descartar» en lo
+5. **Repasa «Nube → Quedó sin subir»** (la pastilla «N sin subir» de arriba): «Subir encima» en lo tuyo que es más nuevo; «Descartar» en lo
    que no. 10–20 min, según lo que haya.
 6. **En los demás navegadores y en el iPhone**, ábrelos después. Uno que iba atrasado solo se pone al día. Si aun así aparece
    algo en su «Quedó sin subir», es de antes: «Descartar», salvo que sepas que es más nuevo.

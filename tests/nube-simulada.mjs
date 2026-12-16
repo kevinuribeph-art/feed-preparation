@@ -337,6 +337,7 @@ function servidorSimulado(reloj) {
           let fallo = null; const i = c.fallos.findIndex(f => f.fn === fn);
           if (i >= 0) { if (c.fallos[i].saltar > 0) c.fallos[i].saltar--; else fallo = c.fallos.splice(i, 1)[0]; }
           if (fallo && fallo.modo === 'red') lanzar(0, 'red', 'sin conexión (simulado)');
+          if (fallo && fallo.modo === 'lento') await reloj.esperar(fallo.ms || 1000);   // mesa-100 · lote 4: a reply that takes its time
           if (fallo && fallo.modo === '5xx') lanzar(503, '57014', 'fallo del servidor (simulado)');
           const malo = textoMalo(args);
           if (malo) lanzar(400, malo, 'texto que jsonb no admite (simulado)');
@@ -416,8 +417,8 @@ function almacenSimulado(reloj) {
     async sinSubir() { return [...sinSubir.values()].map(x => ({ ...x, valor: copia(x.valor) })); },
     async quitarSinSubir(claves = []) { for (const [a, k] of claves) sinSubir.delete(KD(a, k)); },
     async reponer(a, k, valor) { if (valor === undefined) de(a).delete(k); else de(a).set(k, copia(valor)); nota(a, k); queueMicrotask(avisar); },
-    async olvidar() { meta = { ...meta, cursor: 0 }; vers.clear(); },
-    async apuntarSinVersion() { for (const [a, m] of regs) for (const k of m.keys()) if (!vers.has(KD(a, k)) && !diario.has(KD(a, k))) nota(a, k); },
+    async olvidar() { meta = { ...meta, cursor: 0, epoca: null }; vers.clear(); },   // as mesa.js (mesa-100 · lote 4: the epoch too)
+    async apuntarSinVersion() { for (const [a, m] of regs) for (const k of m.keys()) if (!vers.has(KD(a, k))) nota(a, k); },   // as mesa.js: a note already there gets a new one (mesa-100 · lote 4)
     async avisos() { return avisos.map(x => ({ ...x })); },
     async ponerAvisos(filas = []) { for (const f of filas) { const i = avisos.findIndex(x => x.id === f.id); if (i >= 0) avisos[i] = { ...f }; else avisos.push({ ...f }); } },
     async quitarAviso(id) { avisos = avisos.filter(x => x.id !== id); },
@@ -1737,6 +1738,10 @@ await grupo('JL1 otra época: lo de aquí más nuevo que la copia restaurada, ap
     const r2 = await W.abrir(A2), ss = await A2.alm.sinSubir(), por = k => ss.find(e => e.a === 'boards' && e.k === k);
     ok(r2 && r2.modo === 'turno' && por('r1') && mismo(por('r1').valor, { cap: NUEVO }) && por('r5') && A2.alm.enDiario('boards', 'r6'),
       'JL4.1 recargada a media bajada: nada se pisa sin apartarlo (lo distinto, a «Quedó sin subir»; lo de solo aquí, en cola)', { r2, ss: ss.map(e => e.k), A: resumen(A2) });
+    // the rows after the reload (r2 to r5) still know the epoch before (second round of the lot: it lives in the cloud's state)
+    ok(por('r4') && por('r4').borrado === true && !por('r3') && mismo(A2.alm.ver('boards', 'r3'), { cap: 'restaurado' }) && !A2.alm.enDiario('boards', 'r2') && !por('r2'),
+      'JL4.2 tras recargar, lo de después de la recarga como sin ella: el borrado de aquí, apartado; lo atrasado, al día sin apartarlo; lo igual, sin nota (no vuelve a subir)', { ss: ss.map(e => [e.k, e.motivo, e.borrado]), r3: A2.alm.ver('boards', 'r3'), d: await A2.alm.diario({}) });
+    ok(A2.alm.metaYa().epocaAntes == null, 'JL4.3 acabada la bajada, lo guardado de la época de antes se va', A2.alm.metaYa().epocaAntes);
   }
   { const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 2;
     A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
@@ -1754,6 +1759,34 @@ await grupo('JL1 otra época: lo de aquí más nuevo que la copia restaurada, ap
     await W.abrir(M); await W.correr(() => M.n.mirar(), { max: 30 });
     const d = await M.alm.diario({});
     ok(!d.some(e => e.k === 'r2' || e.k === 'r3' || e.k === 'r1'), 'JL6.1 el iPhone, como antes: con otra época no pone notas en su diario', d);
+  }
+  { // JL14 (second round, point 1): the Mac with its own turn, the new epoch, the second page lost: it opens with what is here. Kevin
+    // changes offline a record that came behind and had not come down yet: when the network is back, his change goes aside
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9, turno: 7 });
+    W.S.turno.numero = 7; W.S.turno.dispositivo = DA; W.S.turno.latido = W.reloj.t; W.S.filasPorPagina = 2;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 1 });
+    const r = await W.abrir(A);
+    A.alm.escribirLocal('boards', 'r3', { cap: 'Kevin cambia r3 sin conexión' });
+    await W.hasta(async () => (await A.n.estado()).fase !== 'sin_conexion', { tics: [A], max: 400 });
+    await W.vivir(20, A);
+    const ss = await A.alm.sinSubir(), e = ss.find(x => x.a === 'boards' && x.k === 'r3');
+    ok(r && r.modo === 'local' && e && e.motivo === 'bajada' && mismo(e.valor, { cap: 'Kevin cambia r3 sin conexión' }),
+      'JL14.1 lo que Kevin cambia sin conexión a media bajada, aunque aquí fuera atrasado, va a «Quedó sin subir» (no se pisa)', { r, ss: ss.map(x => [x.k, x.motivo, x.valor]), r3: A.alm.ver('boards', 'r3') });
+  }
+  { // JL15 (second round, point 3): getting the new epoch ready takes long (a big Mesa); the claim and the first page still get their 4 s
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 });
+    const asv = A.alm.apuntarSinVersion; A.alm.apuntarSinVersion = async (...x) => { const v = await asv.apply(A.alm, x); W.reloj.t += PRIMERA + 1000; return v; };
+    A.cli.fallos.push({ fn: 'mesa_turno_reclamar', modo: 'lento', ms: 1000 });
+    const r = await W.abrir(A);
+    ok(r && r.modo === 'turno', 'JL15.0 con la época nueva lenta de preparar, abre igual con el turno (el tope cuenta después)', { r, A: resumen(A) });
+    await mirarRestaurado(A, 'JL15');
+  }
+  { // JL16: what it keeps of the epoch before is in the cloud's state while it comes down, and goes when it finishes
+    const W = mundo(), A = W.nodo(DA); restaurado(W, A, { epoca: 'epoca-de-antes', cursor: 9 }); W.S.filasPorPagina = 1;
+    A.cli.fallos.push({ fn: 'mesa_bajar', modo: 'red', saltar: 2 });
+    await W.abrir(A);
+    const g = A.alm.metaYa().epocaAntes;
+    ok(g && Array.isArray(g.vers) && g.vers.length === 6 && g.notas.length === 5 && g.cola.length === 1, 'JL16.1 a medias, el estado de la nube guarda las versiones, las notas y la cola de antes', g);
   }
 });
 console.log('NS0 al final');

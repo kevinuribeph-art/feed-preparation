@@ -23,7 +23,7 @@ const STUB = `
     const H = (t, s = 200) => new Response(t, { status: s }), J = (v, s = 200) => new Response(JSON.stringify(v), { status: s });
     if (/^https:\\/\\/mesa\\.uribevisuals\\.studio\\//.test(url)) {
       const pag = url.endsWith('/movil.html') ? 'movil' : 'index';
-      reg.push({ url, metodo: 'GET', pagina: pag });
+      reg.push({ url, metodo: 'GET', pagina: pag, tope: !!o.signal });
       const v = (R.pub || {})[pag];
       return v ? H('<!DOCTYPE html><script src="mesa.js?v=' + v + '"></script>') : H('caído', 503);
     }
@@ -38,7 +38,7 @@ const STUB = `
       e.q = q.slice(0, 300);
       if (q.includes('from public.clientes where id')) return J(R.nombre ? [{ nombre: R.nombre }] : []);
       if (q.includes("to_regprocedure('mesa.apuntar")) return J([{ hay: true }]);
-      if (q.includes('mesa.apuntar(')) return J([{}]);
+      if (q.includes('mesa.apuntar(')) return R.falla === 'apuntar' ? J({ message: 'fallo inventado' }, 500) : J([{}]);
       if (q.includes('storage.buckets')) return J([{ almacen: false, columna: false, registro: false }]);
       if (q.includes('update mesa.ajustes set version_minima')) return J([{ antes: '5.08', ahora: (q.match(/version_minima = '([0-9.]+)'/) || [])[1] }]);
       return J([]);
@@ -48,7 +48,7 @@ const STUB = `
         ? J({ message: 'This feature requires a paid plan', error: { code: 'entitlement_required' } }, 402) : J({});
       return J({ sessions_inactivity_timeout: R.ina ?? null, mfa_totp_enroll_enabled: true, mfa_totp_verify_enabled: true, password_min_length: 20 });
     }
-    if (/\\/storage\\/v1\\/object\\/list\\//.test(url)) return J([]);
+    if (/\\/storage\\/v1\\/object\\/list\\//.test(url)) return R.falla === 'listar' ? J({ message: 'fallo inventado' }, 500) : J([]);
     if (/\\/rest\\/v1\\/clientes\\?id=eq\\./.test(url) && e.metodo === 'DELETE') return R.falla === 'clientes' ? J({ message: 'fallo inventado' }, 500) : J([], 200);
     return J([], 201);
   };
@@ -104,6 +104,12 @@ try {
   ok(o.codigo === 0 && borra(o).length >= 1 && apuntes(o).length === 1, 'JL9.9 en pruebas, como antes (sin --si ni nombre) y también se apunta', o.out);
   o = orden(['borrar-cliente', 'real', 'cli-prueba', '--si', '--repite=' + NOM, '--otra'], { nombre: NOM });
   ok(o.codigo !== 0 && (o.reg || []).length === 0, 'JL9.10 una opción que no conoce, se niega sin pedir nada', o.out);
+  o = orden(['borrar-cliente', 'real', 'cli-prueba', '--si', '--repite=' + NOM], { nombre: NOM, falla: 'apuntar' });
+  ok(o.codigo === 0 && /"actividad": "sin apuntar: /.test(o.out), 'JL9.11 si no queda en la actividad, el resultado lo dice (y lo borrado, borrado)', o.out);
+  o = orden(['borrar-cliente', 'real', 'cli-prueba', '--si', '--repite=' + NOM], { nombre: NOM });
+  ok(o.codigo === 0 && /"actividad": "apuntado"/.test(o.out), 'JL9.12 y si queda, también lo dice', o.out);
+  o = orden(['borrar-cliente', 'real', 'cli-prueba', '--si', '--repite=' + NOM], { nombre: NOM, falla: 'listar' });
+  ok(o.codigo !== 0 && !borra(o).length && !apuntes(o).length, 'JL9.13 un fallo al leer, antes de borrar nada, no se apunta como «a medias»', o.out + ' · ' + JSON.stringify(apuntes(o)));
 
   console.log('JL10 · mesa-version');
   o = orden(['mesa-version', 'real', '5.10'], { pub: { index: '5.10', movil: '5.10' } });
@@ -112,6 +118,7 @@ try {
   ok(o.codigo !== 0 && /más alta que la Mesa publicada \(5\.10\)/.test(o.out) && !cambiaMinima(o), 'JL10.2 «5.90» con la 5.10 publicada se niega y no cambia nada', o.out);
   o = orden(['mesa-version', 'real', '5.10', '--si'], { pub: { index: '5.10', movil: '5.10' } });
   ok(o.codigo === 0 && cambiaMinima(o) && /"ahora": "5\.10"/.test(o.out), 'JL10.3 la misma que la publicada, sí', o.out);
+  ok((o.reg || []).filter(e => e.pagina).length === 2 && (o.reg || []).filter(e => e.pagina).every(e => e.tope), 'JL10.10 leer la Mesa publicada lleva tope de tiempo (un bloqueo no la deja colgada)', JSON.stringify((o.reg || []).filter(e => e.pagina)));
   o = orden(['mesa-version', 'real', '5.9', '--si'], { pub: { index: '5.10', movil: '5.10' } });
   ok(o.codigo === 0 && cambiaMinima(o), 'JL10.4 4.9 < 4.10: «5.9» es más baja que la 5.10', o.out);
   o = orden(['mesa-version', 'real', '5.10', '--si'], { pub: { index: '5.10', movil: '5.09' } });

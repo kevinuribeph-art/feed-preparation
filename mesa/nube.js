@@ -243,7 +243,8 @@
       const traer = !!op.traer && !op.mirar; traerPend = traer;   // opening only to look never brings it (review 2 of lot 5, A)
       fase('abriendo');
       if (traer) { await A.olvidar(); await A.apuntarSinVersion(); }   // todo lo de aquí, con su nota: nada se pisa sin apartarlo
-      const t0 = R.ahora(), m = await A.meta();
+      let t0 = R.ahora(); const m = await A.meta();
+      EPOCA = !MOVIL && !traer ? epDe(m.epocaAntes) : null; if (traer && m.epocaAntes) await A.ponerMeta({ epocaAntes: null });   // mesa-100 · lote 4 (D-705): the epoch of before left halfway (a reload); «traer» drops it
       st.cursor = m.cursor || 0; st.epoca = m.epoca || null; await contarSinSubir(); await contarCola();
       let r;
       try { r = await conTope(llamar('mesa_turno_ver', { dispositivo: D }), TIEMPOS.primera); }
@@ -256,7 +257,7 @@
       if (!MOVIL && op.mirar && !traer && (r.tuyo || r.libre)) return abrirPausada(null);   // opened only to look (mesa.js nubeRelevo): never takes it
       if (MOVIL) { retenido = false; const x = await entrar(r.turno, 0); return x.hecho ? { modo: 'turno' } : abrirLocal({ message: x.error || 'sin conexión' }); }   // still its own (closed with it): up, and let go   // los registros vivos de arriba (esquema 4): el «de N» de la pantalla de carga (D-262)   // arriba no hay Mesa: se sube desde el primer ordenador (la mudanza)
       let otraEpoca = false;
-      if (st.epoca && r.epoca && r.epoca !== st.epoca) { await epocaNueva(); otraEpoca = true; }   // se restauró una copia del servidor
+      if (st.epoca && r.epoca && r.epoca !== st.epoca) { await epocaNueva(); otraEpoca = true; t0 = R.ahora(); }   // se restauró una copia del servidor   // mesa-100 · lote 4 (D-705): its work, outside the cap
       let orden = 0;
       if (r.tuyo) { st.turno = r.turno; }
       else if (r.libre) {
@@ -337,15 +338,30 @@
       }
       return m;
     }
+    // second round: what it knew of the epoch before also goes in the cloud's state (`epocaAntes`), so a reload halfway down
+    // still sets nothing over without putting it aside; abrir takes it from there, and trasEpoca clears it
+    const epGuardar = () => A.ponerMeta({ epocaAntes: EPOCA ? { vers: [...EPOCA.vers].map(([k, o]) => [k, +o.v, o.b ? 1 : 0]), cola: [...EPOCA.cola], notas: [...EPOCA.notas.values()].map(e => [e.a, e.k, e.v]) } : null });
+    function epDe(x) {
+      if (!x || !Array.isArray(x.vers) || !Array.isArray(x.cola) || !Array.isArray(x.notas)) return null;
+      return { vers: new Map(x.vers.map(([k, v, b]) => [k, { v, b: !!b }])), cola: new Set(x.cola), notas: new Map(x.notas.map(([a, k, v]) => [epK(a, k), { a, k, v }])) };
+    }
     async function epocaNueva() {
       if (MOVIL) return olvidar();
-      const vers = new Map();
-      for (const a of await almacenes()) { const c = (await A.conocidas(a)) || {}; for (const k of Object.keys(c)) vers.set(epK(a, k), c[k]); }
-      const cola = await epNotas();
+      const antes = await epNotas();
+      let vers, cola;
+      if (EPOCA) {   // the one before had not finished: its versions still hold (these were forgotten); what changed here since, as in the queue
+        vers = EPOCA.vers; cola = new Set(EPOCA.cola);
+        for (const [k, e] of antes) { const n = EPOCA.notas.get(k); if (!n || n.v !== e.v) cola.add(k); }
+      } else {
+        vers = new Map(); cola = new Set(antes.keys());
+        for (const a of await almacenes()) { const c = (await A.conocidas(a)) || {}; for (const k of Object.keys(c)) vers.set(epK(a, k), c[k]); }
+      }
       await olvidar(); await A.apuntarSinVersion();
       EPOCA = { vers, cola, notas: await epNotas() };
+      await epGuardar();
     }
-    function epAtrasado(f) { if (!EPOCA) return false; const k = epK(f.almacen, f.clave), o = EPOCA.vers.get(k); return !EPOCA.cola.has(k) && !!o && +o.v < +f.version; }
+    // behind here only if its note is still the one the new epoch wrote: one changed afterwards (offline, halfway down) is Kevin's
+    function epAtrasado(f, pendiente) { if (!EPOCA || !pendiente) return false; const k = epK(f.almacen, f.clave), o = EPOCA.vers.get(k), n = EPOCA.notas.get(k); return !EPOCA.cola.has(k) && !!o && +o.v < +f.version && !!n && n.v === pendiente.v; }
     function epBorradoAqui(f) { if (!EPOCA) return false; const o = EPOCA.vers.get(epK(f.almacen, f.clave)); return !!o && !!o.b && +o.v > +f.version; }
     async function trasEpoca() {
       const l = [...EPOCA.notas.values()], quitar = [];
@@ -354,7 +370,7 @@
         t.forEach((e, j) => { const x = L[j] || {}; if (x.pendiente && x.pendiente.v === e.v && (x.valor === undefined || (x.conocida && !x.conocida.b))) quitar.push(e); });
       }
       for (let i = 0; i < quitar.length; i += 500) await A.confirmar({ versiones: [], quitar: quitar.slice(i, i + 500) });
-      EPOCA = null;
+      EPOCA = null; await epGuardar();
       await contarSinSubir(); await contarCola();
     }
     async function bajarTodo(ordenMin, t0, yaOlvidada, tope = TIEMPOS.primera, traer = false, quieto = false) {
@@ -369,10 +385,10 @@
         sig = null;
         const r = t0 != null && primera && !traer ? await conTope(p, tope - (R.ahora() - t0)) : await p;   // traer: sin tope (no hay Mesa de aquí que abrir)
         if (!r || r.ok !== true) {
-          if (r && r.error && r.error.codigo === 'cursor' && !otraEpoca) { await epocaNueva(); desde = 0; otraEpoca = true; continue; }
+          if (r && r.error && r.error.codigo === 'cursor' && !otraEpoca) { await (traer ? olvidar() : epocaNueva()); if (t0 != null) t0 = R.ahora(); desde = 0; otraEpoca = true; continue; }   // mesa-100 · lote 4 (D-705)
           throw { rechazo: r };
         }
-        if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await epocaNueva(); desde = 0; otraEpoca = true; continue; }
+        if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await (traer ? olvidar() : epocaNueva()); if (t0 != null) t0 = R.ahora(); desde = 0; otraEpoca = true; continue; }   // mesa-100 · lote 4 (D-705)
         const fin = !r.mas && (r.hasta >= (ordenMin || 0) || !(r.filas || []).length);
         if (!fin) sig = pedirPag(r.hasta, 500);   // la siguiente se pide mientras esta se escribe (el cursor solo avanza al escribirla)
         nuevos += await aplicarPagina(r.filas || [], r.hasta, r.epoca, traer);
@@ -401,7 +417,7 @@
         if (pendiente && conocida && f.dispositivo === D && f.version === conocida.v + 1) { saltar.push(ver); return; }
         // una lápida sobre fotos que solo están aquí (hasta el lote 4, arriba no hay bytes): no se borran, se apartan para Kevin
         if (f.borrado && conBlob(local) && !traer) { aparte.push({ a: f.almacen, k: f.clave, valor: local, borrado: false, motivo: 'borrado_arriba', ficha: pendiente ? pendiente.v : null, ultima: f.version, de: f.dispositivo, turnoDe: f.turno }); saltar.push(ver); return; }
-        if (pendiente && !traer && epAtrasado(f)) { escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) }); return; }   // mesa-100 · lote 4 (D-705): otra época y aquí iba atrasado: se pone al día sin apartarlo
+        if (pendiente && !traer && epAtrasado(f, pendiente)) { escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) }); return; }   // mesa-100 · lote 4 (D-705): otra época y aquí iba atrasado: se pone al día sin apartarlo
         if (!pendiente && !traer && local === undefined && !f.borrado && epBorradoAqui(f)) aparte.push({ a: f.almacen, k: f.clave, valor: undefined, borrado: true, motivo: 'bajada', ficha: null, ultima: f.version, de: f.dispositivo, turnoDe: f.turno });   // … y aquí se borró después de la copia: el borrado, apartado
         if (pendiente) aparte.push({ a: f.almacen, k: f.clave, valor: local, borrado: local === undefined, motivo: traer ? 'antes' : 'bajada', ficha: pendiente.v, ultima: f.version, de: f.dispositivo, turnoDe: f.turno });
         escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) });

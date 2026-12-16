@@ -1047,6 +1047,8 @@
   // ---------- el estado de la nube, siempre a la vista (D-255, D-268) ----------
   const ST = { fase: 'apagada', vistoA: null, sinSubir: 0, opsN: 0, red: navigator.onLine !== false };
   const sinRed = () => !ST.red || ST.fase === 'sin_conexion';
+  // what's off says why, as the chip (D-683): no network on the iPhone, or the server that doesn't answer
+  const noRed = () => X().caida('cambiar', '', ST.red), noCrear = () => X().caida('crear', '', ST.red);
   // lo que dice el aviso de la nube (su texto, su icono y su acción): el aviso de arriba y la fila «Sincronización» de «Ajustes» salen
   // de aquí (D-520); con todo bien, nada (D-271, punto 8): ni «Al día» ni «Guardado» (basta el aviso breve al guardar); lo que baja o
   // se guarda lo enseña el monograma (punto 10)
@@ -1303,7 +1305,7 @@
   const lineasDe = (cli, enMarcha) => L.lin[cli + (enMarcha ? '|m' : '')] || [];
   // una sesión entera (D-275): la vista sale de sesiones.js. Su lectura, aparte: {v} (null si ya no está) o {error}; la usa también
   // su fila deslizada, que lee antes de abrir su hoja (D-501)
-  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_RED = 'Sin conexión: no se puede cambiar.', NO_MES = 'No se pudo abrir este mes.';
+  const SES_FALTA = ['Esta sesión ya no está', 'Se quitó en otro aparato.'], NO_MES = 'No se pudo abrir este mes.';
   async function sesLee(id) {
     if (!(M.sesiones && M.sesiones.movil)) return { error: 'No se pudo leer la sesión: recarga la Mesa.' };
     try { return { v: (await M.sesiones.movil.vista(id)) || null }; } catch (e) { return { error: 'No se pudo leer la sesión.' }; }
@@ -1926,7 +1928,7 @@
       <button type="button" class="campo" data-a="estado"${offline || eop ? ' disabled' : ''}${eop ? ' aria-busy="true"' : ''}><span class="k">Estado</span><span class="v">${est(eVer)}</span>${eop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
       ${vdFila(v, p, !!offline)}
     </div>`;
-    if (offline) html += `<p class="solo-mac">${NO_RED} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
+    if (offline) html += `<p class="solo-mac">${noRed()} Lo que ves es de las ${esc(ST.vistoA ? horaDe(ST.vistoA) : '')}.</p>`;
     const c = p.captions, cop = c && enCurso(v.key, p.id, 'capElegir'), kPick = cop ? cop.valor : c && c.pick, k0 = c && kPick != null ? c.opciones.find(o => o.k === kPick) : null, top0 = k0 && enCurso(v.key, p.id, 'capTexto', k0.k), k = top0 ? { ...k0, texto: top0.valor.texto, editada: true } : k0;
     html += `<div class="cap"><div class="cap-h"><h2>Caption${cop || top0 ? ' ' + GIRA : ''}</h2>${c ? `<button type="button" class="lnk" data-ir="cap/${esc(v.key)}/${esc(p.id)}">${c.opciones.length} opciones</button>` : ''}</div>`
       + (k ? `<div class="cap-b"><div class="cap-t">${esc(k.texto)}</div><span class="tono">Tono <b>${esc(k.tono)}</b>${k.editada ? ' · retocado' : ''}</span></div>`   // entero, sin plegar (D-271, punto 4)
@@ -2104,7 +2106,7 @@
     const cop = c && enCurso(v.key, p.id, 'capElegir'), pick = cop ? cop.valor : c && c.pick;
     if (c) html += c.opciones.map(o => { const on = o.k === pick; return `<div class="op${on ? ' on' : ''}"><div class="op-h"><b>${esc(o.tono)}</b>${on ? `<span class="elegido">${cop ? GIRA : ic('check', 2.25)}Elegido</span>` : ''}</div><p>${o.texto ? esc(o.texto) : '<span class="vacia">Vacío</span>'}</p>${o.editada ? '<p class="solo-mac" style="margin:8px 0 0">Retocado</p>' : ''}
       <div class="op-a">${on ? `<button type="button" class="btn sua" data-ir="ret/${esc(v.key)}/${esc(p.id)}/${o.k}"${off ? ' disabled' : ''}>Retocar</button>` : `<button type="button" class="btn sua" data-a="elegir" data-k="${o.k}"${off ? ' disabled' : ''}>Elegir esta</button>`}</div></div>`; }).join('');
-    if (off) html += `<p class="solo-mac">Sin conexión: no se puede cambiar.</p>`;
+    if (off) html += `<p class="solo-mac">${noRed()}</p>`;
     html += `<div class="llave" style="margin:16px var(--pad) 0">${ic('chispa')}<span>¿Otras? Pídeselas a Claude: «genera los captions de ${esc(nombreCli(v.client))}».</span></div>`;
     return html + '</main>';
   }
@@ -2208,8 +2210,8 @@
     // la del día, al final de su página: sus tipos, siempre a la vista encima del campo, y su campana, un botón en él: con el teclado abierto
     // (iOS deja a la vista el campo) o bajo las pestañas, nada suyo queda debajo del campo
     const phd = fijo && /^\d{4}-\d\d-\d\d$/.test(o.dia) ? NB_PHD[tipo] + ' ' + diaMin(o.dia) : NB_PH[tipo];
-    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? 'Sin conexión: no se puede crear' : esc(phd)}" aria-label="${esc(phd)}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() && !M.avisos.paso(o.dia) ? nbCampana(st, true) : ''}</div></div>`;
-    let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? 'Sin conexión: no se puede crear' : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
+    if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? noCrear() : esc(phd)}" aria-label="${esc(phd)}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() && !M.avisos.paso(o.dia) ? nbCampana(st, true) : ''}</div></div>`;
+    let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? noCrear() : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
       + (tipo === 'nota' ? '' : ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha)) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente) + '</div>';
     h += seg(st.abierta || !nbVacia(st) ? '' : ' hidden');   // sus tipos salen al tocarla (data-nb-pl)
     const chips = [];
@@ -2711,7 +2713,7 @@
         <span class="lbl mv-subh"><span>Subtareas</span>${vivas.length ? `<span class="num">${h}/${vivas.length}</span>` : ''}</span>${vivas.length ? `<div class="mv-barra" aria-hidden="true"><i style="width:${(h / vivas.length * 100).toFixed(1)}%"></i></div>` : ''}
         <div class="mv-subs">${vivas.map(y => `<div class="mv-sub${y.hecha ? ' hecha' : ''}"><button type="button" class="casilla" data-ed-ck="${esc(y.sid)}" role="checkbox" aria-checked="${y.hecha}" aria-label="${esc((y.hecha ? 'Hecha: ' : 'Marcar como hecha: ') + y.txt)}"${off ? ' disabled' : ''}>${ic('check', 2.5)}</button><textarea rows="1" data-ed-st="${esc(y.sid)}" aria-label="Subtarea" enterkeyhint="next"${off ? ' disabled' : ''}>${esc(y.txt)}</textarea><button type="button" class="ib mv-subx" data-ed-x="${esc(y.sid)}" aria-label="${esc('Quitar: ' + y.txt)}"${off ? ' disabled' : ''}>${ic('x')}</button></div>`).join('')}</div>
         <button type="button" class="lnk" data-ed-mas${off ? ' disabled' : ''}>${ic('mas')}Subtarea</button>`}
-        ${tira}${err ? `<p class="resp-err" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? '<p class="ex" style="margin-top:12px">Sin conexión: no se puede cambiar.</p>' : ''}
+        ${tira}${err ? `<p class="resp-err" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? `<p class="ex" style="margin-top:12px">${noRed()}</p>` : ''}
         <div class="pie"><div class="botones"><button type="button" class="btn sua" data-ed-a="cancelar">Cancelar</button><button type="button" class="btn pri" data-ed-a="guardar"${off ? ' disabled' : ''}>Guardar</button></div></div>`;
     };
     const firmaEd = e => JSON.stringify([e.txt.trim(), e.fecha, e.fin, e.cliente, e.detalles.trim(), e.subs.filter(y => !(y.nueva && !y.txt.trim())).map(y => [y.sid, y.txt.trim(), !!y.hecha, !!y.quitada])]), f1 = firmaEd(o1);
@@ -2875,7 +2877,7 @@
         <button type="button" class="campo" data-a="sesfecha"${dis || (iop ? ' disabled' : '')}${iop ? ' aria-busy="true"' : ''}><span class="k">Fecha y hora</span><span class="v num dos">${esc(cuando)}${fin}</span>${iop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
         ${filaAviso({ ref: 'tar|' + v.id, tipo: 'ses', como: v.clase === 'Reunión' ? 'Como las reuniones' : 'Como las sesiones', nombre, fecha: ini.fecha ? (ini.hora ? X().madridISO(ini.fecha, ini.hora) : ini.fecha) : '', fechaTxt: ini.fecha ? minus1(campoFecha({ dia: ini.fecha, hora: ini.hora || '' })) : '' })}
         <button type="button" class="campo" data-a="sesclis"${dis || (cop ? ' disabled' : '')}${cop ? ' aria-busy="true"' : ''}><span class="k">${clis.filter(conocido).length > 1 ? 'Clientes' : 'Cliente'}</span><span class="v mv-scl">${clis.filter(conocido).length ? `<span class="mv-avs">${clis.filter(conocido).slice(0, 3).map(c => av(c)).join('')}</span><span class="nm">${clis.filter(conocido).map(c => esc(nombreCli(c))).join('\u00a0· ')}</span>` : 'Sin cliente'}</span>${cop ? GIRA : `<span class="chev">${ic('der')}</span>`}</button>
-      </div>${off ? `<p class="solo-mac">${NO_RED}</p>` : ''}
+      </div>${off ? `<p class="solo-mac">${noRed()}</p>` : ''}
       ${v.apartados.map(apHTML).join('')}
       ${v.fotos.length ? `<section class="mv-sap${SES.abiertos.has('__fotos') ? ' abierto' : ''}"><div class="mv-sap-h"><button type="button" class="mv-sap-b" data-a="sesap" data-ap="__fotos" aria-expanded="${SES.abiertos.has('__fotos')}"><h2>Fotos de la sesión</h2><span class="n num">${v.fotos.length}</span><span class="chev">${ic('abajo')}</span></button></div>${SES.abiertos.has('__fotos') ? `<div class="mv-srej">${v.fotos.map(f => fotoSes(f.id, 130, 1)).join('')}</div>` : ''}</section>` : ''}
       <div class="grupo mv-selim-g"><button type="button" class="campo mv-selim" data-a="seselim"${dis}>${v.clase === 'Reunión' ? 'Eliminar reunión' : 'Eliminar sesión'}</button></div>
@@ -2984,7 +2986,7 @@
       : k === 'acc' ? `${area('txt', 'Ej.: Bono de 10 por 8', '', 200)}<span class="lbl">Estado</span>${chips('estado', est())}${inp('cuando', 'Ej.: en la preventa', 'Cuándo', { max: 40 })}`
       : k === 'cre' ? `${inp('quien', '@ o nombre público', '', { max: 60 })}<p class="ex" style="margin:6px 0 0">Solo su @ o su nombre público: ni correo ni teléfono.</p>${inp('entrega', 'Ej.: 6 historias', 'Entrega', { max: 120 })}${inp('recibe', 'Ej.: un mes gratis', 'Recibe', { max: 120 })}<div class="grupo mv-cxg"><button type="button" class="campo" data-cx-sw role="switch" aria-checked="${!!ed.derechos}"${dis}><span class="k mv-cxk">Firmó los derechos de uso</span><span class="mv-sw" aria-hidden="true" aria-checked="${!!ed.derechos}"><i></i></span></button></div><span class="lbl">Estado</span>${chips('estado', est())}`
       : `${inp('nombre', 'Nombre · ej.: Torneo', '', { max: 60 })}${fecha()}`;
-    const pinta = () => `<h2>${esc(T)}</h2><p class="ex">${esc(v.nombre)}</p>${cuerpo()}${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? '<p class="ex" style="margin-top:12px">Sin conexión: no se puede cambiar.</p>' : ''}${it && !ancla ? `<button type="button" class="lnk mv-cxdel" data-cx-a="del"${dis}>Eliminar</button>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-cx-a="no">Cancelar</button><button type="button" class="btn pri" data-cx-a="si"${dis}>${it ? 'Guardar' : 'Añadir'}</button></div></div>`;   // «Eliminar» by a button too: for what doesn't slide (D-423, revisión en frío)
+    const pinta = () => `<h2>${esc(T)}</h2><p class="ex">${esc(v.nombre)}</p>${cuerpo()}${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}${off ? `<p class="ex" style="margin-top:12px">${noRed()}</p>` : ''}${it && !ancla ? `<button type="button" class="lnk mv-cxdel" data-cx-a="del"${dis}>Eliminar</button>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-cx-a="no">Cancelar</button><button type="button" class="btn pri" data-cx-a="si"${dis}>${it ? 'Guardar' : 'Añadir'}</button></div></div>`;   // «Eliminar» by a button too: for what doesn't slide (D-423, revisión en frío)
     const h = hoja(pinta(), { etiqueta: T, grande: k === 'ent' || k === 'cre', cambios: () => JSON.stringify(ed) !== JSON.stringify(o1) || !!(avC && avC.cambia()) });
     const repinta = foco => { const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); if (avC) avEdArmar(avC.st, h); h.scrollTop = y; const f = foco && h.querySelector(foco); if (f) f.focus({ preventScroll: true }); };
     h.addEventListener('input', e => { const t = e.target; if (avC) avEdInput(e, avC.st, h, avFecha()); if (t.dataset && t.dataset.cx) ed[t.dataset.cx] = t.value; });
@@ -3196,7 +3198,7 @@
       if (b.dataset.a2 === 'guardar' && !v) return cerrarHojas();   // nothing chosen (it had no date): nothing to save
       if (v === (o.dia || '')) return cerrarHojas();
       const mal = o.mal ? o.mal(v) : ''; if (mal) return aviso(errorTexto(mal), { error: true });
-      cerrarHojas(true); if (sinRed()) return aviso(NO_RED, { error: true });
+      cerrarHojas(true); if (sinRed()) return aviso(noRed(), { error: true });
       o.alGuardar(v);
     });
     return h;
@@ -3208,7 +3210,7 @@
     const r = await MV().valor({ slot, campo }).catch(() => ({ error: 'no se pudo leer' }));
     if (sigue && !sigue()) return null;
     if (!r || r.error) { aviso(errorTexto(r && r.error), { error: true }); if (r && r.error === 'no existe') releer(); return null; }
-    if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+    if (sinRed()) { aviso(noRed(), { error: true }); return null; }
     return r.v;
   }
   // a delivery: «Fecha» (its deadline, «Fecha límite» on the Mac) and «Eliminar» (its tombstone, as «Borrar entrega»), with «Deshacer»
@@ -3232,7 +3234,7 @@
       aviso('Eliminada · ' + que, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ slot: r.id, campo: 'entDevolver', valor: { rec }, visto: { existe: false }, nombre, etq: que }) });
   }
   C.dzentfecha = b => dzAbre(b, async sigue => { const r = entDe(b.dataset.id); if (!r) { if (sigue()) aviso(ERR['no existe']); return releer(); } return entFechaHoja(r, sigue); });
-  C.dzentelim = b => { const r = entDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); } return entEliminar(r, w); };
+  C.dzentelim = b => { const r = entDe(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!r) { dzCerrar(true); return; } if (sinRed()) { dzCerrar(true); return aviso(noRed(), { error: true }); } return entEliminar(r, w); };
   // tapped without sliding, on its client's page: its sheet with the same buttons (D-509); the rest of it, on the desktop
   C.enthoja = b => {
     const r = entDe(b.dataset.id); if (!r) return;
@@ -3284,7 +3286,7 @@
   C.dzcenthecho = async b => {
     const w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return;
     const x = L.hoy && (L.hoy.items || []).find(y => y.tipo === 'centrega' && y.c.id === b.dataset.c && y.e.id === b.dataset.id); if (!x) { dzCerrar(true); return; }
-    if (sinRed()) { dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    if (sinRed()) { dzCerrar(true); return aviso(noRed(), { error: true }); }
     await dzSalir(w);
     const nombre = x.c.nombre || 'Campaña', etq = x.e.nombre || 'Entregable', op = v => ({ slot: x.c.id, campo: 'campEnt', valor: { ent: x.e.id, hecho: v }, visto: { hecho: !v }, nombre, etq });
     if (await guardar(op(true), { estricto: true })) aviso('Hecho · ' + etq, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(op(false)) });
@@ -3784,7 +3786,7 @@
     return r;
   }
   const ERR = { publicada: 'Ya está publicada: no se mueve.', 'fuera de la mesa': 'Esa fecha cae fuera de este mes.', 'no existe': 'Ya no está: se quitó en otro aparato.', 'fecha no válida': 'Esa fecha no vale.', 'sin captions': 'Sin captions todavía.', 'una tarea necesita un texto': 'Una tarea necesita un texto.', 'una nota necesita un texto': 'Una nota necesita un texto.', 'una subtarea necesita un texto': 'Una subtarea necesita un texto.', 'cliente no válido': 'Ese cliente ya no está.', 'una sesión necesita un nombre': 'Una sesión necesita un nombre.', perdida: 'La Mesa se soltó antes de subir: sigue en «sin subir».', sin_conexion: 'Sin conexión: sube en cuanto vuelva la red.', no_subio: 'Aún no ha subido: lo intenta otra vez solo.' };
-  const errorTexto = e => (e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
+  const errorTexto = e => (e === 'sin_conexion' ? X().caida('sube', '', ST.red) : e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
   async function releerTodo() {
     // in Hoy, what is seen stays until it is read again, as releer() does (D-506): emptied, Hoy drew «Leyendo…» and went to the top
     const enHoy = RUTA.p === 'hoy';
@@ -3915,7 +3917,7 @@
     const cambio = b && b.base && (b.base.at !== p.captions.at || b.base.texto !== o.texto);   // cambió en la Mesa desde que empezaste
     return top({ atras: 'Captions', destino: `cap/${v.key}/${p.id}`, t: 'Retocar', r: `<button type="button" class="back" style="padding:0 12px;font-weight:600" data-a="listo"${sinRed() ? ' disabled' : ''}>Listo</button>` }) + `<main class="main sin-tabs" id="contenido">
       <div class="editor"><textarea data-ret aria-label="Caption ${k + 1}, tono ${esc(o.tono)}" maxlength="2200">${esc(txt)}</textarea>
-      <div class="cuenta"><span>Tono ${esc(o.tono)}${o.editada || txt !== o.original ? ' · retocado' : ''}${borr != null && borr !== o.texto ? ' · borrador sin guardar' : ''}</span><span class="num${txt.length > 2200 ? ' sobra' : ''}" data-cuenta>${miles(txt.length)} / 2.200</span></div></div>${cambio ? '<p class="solo-mac">Este caption cambió en la Mesa desde que empezaste a retocarlo: si guardas tu retoque, verás los dos.</p>' : ''}${sinRed() ? '<p class="solo-mac">Sin conexión: no se puede guardar ahora (el borrador se queda).</p>' : ''}</main>`;
+      <div class="cuenta"><span>Tono ${esc(o.tono)}${o.editada || txt !== o.original ? ' · retocado' : ''}${borr != null && borr !== o.texto ? ' · borrador sin guardar' : ''}</span><span class="num${txt.length > 2200 ? ' sobra' : ''}" data-cuenta>${miles(txt.length)} / 2.200</span></div></div>${cambio ? '<p class="solo-mac">Este caption cambió en la Mesa desde que empezaste a retocarlo: si guardas tu retoque, verás los dos.</p>' : ''}${sinRed() ? `<p class="solo-mac">${X().caida('cola', '', ST.red)}: no se puede guardar ahora (el borrador se queda).</p>` : ''}</main>`;
   };
   C.alEscribir = e => {
     const t = e.target;
@@ -3976,7 +3978,7 @@
   // como en su página
   async function dzAbre(b, fn) {
     if (DZ.lee && performance.now() - DZ.lee < 5000) return;
-    if (sinRed()) { DZ.tragar = performance.now(); dzCerrar(true); return aviso(NO_RED, { error: true }); }
+    if (sinRed()) { DZ.tragar = performance.now(); dzCerrar(true); return aviso(noRed(), { error: true }); }
     const w = b.closest('.mv-dzw'), clave = w.dataset.dz, h0 = location.hash, t0 = DZ.lee = performance.now(), n0 = DZ.cierres;
     // su fila, por su clave (un repintado entretanto dibuja otro nodo para la misma fila) y sin haberse cerrado desde entonces
     const hay = () => !!capas.querySelector('.hoja'), suya = () => !!DZ.abierta && DZ.abierta.dataset.dz === clave && DZ.cierres === n0;
@@ -3997,14 +3999,14 @@
   }
   const dzDe = clave => raiz.querySelector(`.mv-dzw[data-dz="${CSS.escape(clave)}"]`);
   C.dzcliest = b => dzAbre(b, sigue => C.cliest(b, sigue));   // a client's card slid in «Clientes» (D-643)
-  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id, sigue); if (!v) return; if (sinRed()) return aviso(NO_RED, { error: true }); hojaSesFecha(v); });
+  C.dzsesfecha = b => dzAbre(b, async sigue => { const v = await sesLeida(b.dataset.id, sigue); if (!v) return; if (sinRed()) return aviso(noRed(), { error: true }); hojaSesFecha(v); });
   C.dzseselim = b => dzAbre(b, async sigue => {
     const id = b.dataset.id;
     // what its web has, read again as when its page opens (D-460), waiting for it a moment at most: late, the question fills it in
     const web = M.web && M.web.enSuWeb ? Promise.race([M.web.enSuWeb(id).then(l => { if (l) SES_WEB.set(id, l); }).catch(() => null), new Promise(r => setTimeout(r, 1500))]) : null;
     const v = await sesLeida(id, sigue); if (!v) return;
     await web; if (!sigue()) return;
-    if (sinRed()) return aviso(NO_RED, { error: true });   // the connection went while reading: said, as its page (its button is off there)
+    if (sinRed()) return aviso(noRed(), { error: true });   // the connection went while reading: said, as its page (its button is off there)
     hojaSesElim(v, async op => { await dzSalir(dzDe(id)); guardar(op); });   // the row goes and folds, as a task's (D-388); the list stays
   });
   // ---------- una publicación deslizada (D-502): «Fecha» abre la hoja de su página y «Cancelar», directa, su pregunta (D-461) ----------
@@ -4015,7 +4017,7 @@
     if (RUTA.p === 'hoy') {
       const v = await MV().mirar(b.dataset.k).catch(() => null);
       if (!sigue()) return null;
-      if (sinRed()) { aviso(NO_RED, { error: true }); return null; }
+      if (sinRed()) { aviso(noRed(), { error: true }); return null; }
       if (!v || v.error) { aviso(NO_MES, { error: true }); return null; }   // its board could not be read: said, and nothing opens
       const p = v.posts.find(y => y.id === b.dataset.id);
       if (!p) { aviso(ERR['no existe']); releer(); return null; }   // taken out on another device: said, and Hoy read again
@@ -4024,7 +4026,7 @@
     }
     const x = pubDe(b), B = x ? await aqui().catch(() => null) : null;
     if (!sigue()) return null;
-    if (sinRed()) { aviso(NO_RED, { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
+    if (sinRed()) { aviso(noRed(), { error: true }); return null; }   // the connection went while reading: said, as its page (its fields are off there)
     if (x && (!B || B.key !== x.v.key)) { aviso(NO_MES, { error: true }); return null; }
     if (!x || !B.slots.some(s => s.id === x.p.id)) { aviso(ERR['no existe']); releer(); return null; }   // it was taken out on another device and this list had not been read again
     return x;
@@ -4274,7 +4276,7 @@
     const el = o.elegir, guardado = el ? null : M.avisos.propio(c.ref), p0 = el ? (Array.isArray(el.valor) ? el.valor : null) : avPropioVer(c.ref).v, off = sinRed();
     let modo = p0 == null ? 'tipo' : 'propio';
     const st = avEd(p0 == null ? (AV_PH[c.tipo] ? [] : avTipoVer(c.tipo).cuando) : p0), firma = () => JSON.stringify([modo, modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
-    const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off, c.ref)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off, c.ref)}${modo === 'propio' ? avEdHTML(st, c.fecha, off) : ''}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Aviso', cambios: () => firma() !== f0, alCerrar: o.alCerrar });
     if (o.sobre && h._velo) { h.classList.add('mv-av-sobre'); h._velo.classList.add('mv-av-sobre'); }   // sobre las historias a pantalla completa
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
@@ -4361,7 +4363,7 @@
     if (!L.av) return html + (L.error.av ? mal(L.error.av) : '<div class="lugar">Leyendo…</div>') + '</main>';
     const off = sinRed(), dis = off ? ' disabled' : '', e = AP.estado;
     const sec = (t, cuerpo) => `<section class="sec mv-av-s">${t ? `<div class="sec-h"><h2>${esc(t)}</h2></div>` : ''}<div class="lista">${cuerpo}</div></section>`;
-    const pieOff = off ? '<p class="solo-mac">Sin conexión: no se puede cambiar.</p>' : '';
+    const pieOff = off ? `<p class="solo-mac">${noRed()}</p>` : '';
     if (G) {
       for (const [t, l] of G.s) html += sec(t, l.map(([k, n, sub]) => avCasilla(k, n, sub, dis)).join(''));
       return html + (G.pie ? `<p class="solo-mac">${esc(G.pie)}</p>` : '') + pieOff + '</main>';
@@ -4507,7 +4509,7 @@
   C.avcuando = b => {
     const k = b.dataset.k; if (!AV_TIPO[k]) return;
     const guardado = M.avisos.ajustes().tipos[k], l0 = avTipoVer(k).cuando, off = sinRed(), st = avEd(l0), f0 = JSON.stringify(avEdLista(st));
-    const pinta = () => `<h2>${esc(AV_TIPO[k])}</h2><p class="ex">${esc(AV_EX[k])}</p>${avEdHTML(st, '', off)}${off ? '<p class="ex mv-av-off">Sin conexión: no se puede cambiar.</p>' : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const pinta = () => `<h2>${esc(AV_TIPO[k])}</h2><p class="ex">${esc(AV_EX[k])}</p>${avEdHTML(st, '', off)}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Cuándo avisa: ' + AV_TIPO[k], cambios: () => JSON.stringify(avEdLista(st)) !== f0 });
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
     h.addEventListener('input', e => avEdInput(e, st, h, ''));

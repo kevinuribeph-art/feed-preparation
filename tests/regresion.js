@@ -44536,6 +44536,8 @@
           igual(avisoCara(), 'El servidor no contesta: tu cambio espera en «sin subir».', 'el aviso');
           jbNube('sin_conexion'); const arriba = () => mvTxt(W.document.querySelector('#movil header .nube .num') || W.document.createElement('i'));   // the cloud's phase when it notices (it looks every 10 s)
           await hasta(() => arriba() === 'Sin servidor', 4000, 'el aviso de arriba');
+          W.dispatchEvent(new W.Event('online'));   // repainted, as when the cloud notices: what's off says the same (D-683)
+          await hasta(() => (W.document.querySelector('#movil [data-nueva]') || {}).placeholder === 'Sin servidor: no se puede crear', 4000, 'el campo de crear dice: ' + (W.document.querySelector('#movil [data-nueva]') || {}).placeholder);
           M.movil._C.nube(); const h = await hojaCara('.ex', 'la hoja «La nube»');
           ok(/^El servidor no contesta\. Lo que ves es de las /.test(mvTxt(h.querySelector('.ex'))), 'la hoja: ' + mvTxt(h.querySelector('.ex')));
           clicCara('#movil .hoja [data-a="cerrarhoja"]');

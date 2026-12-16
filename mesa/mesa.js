@@ -1943,8 +1943,8 @@
   // what a failure to reach the server is (D-683): the network, if the device says it is offline; if not, the server, which doesn't
   // answer (with the wifi fine, «Sin conexión» sent Kevin to look at his wifi). Its words, for the iPhone (movil.js) and the Mac (nube.js)
   const CAIDA = {
-    red: { espera: 'Sin conexión: tu cambio espera en «sin subir».', chip: 'Sin conexión', chipCola: 'Sin red', cola: 'Sin conexión', hoja: 'Sin conexión. Lo que ves es de las {t}: al volver la red, baja lo nuevo.', pedir: 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.' },
-    servidor: { espera: 'El servidor no contesta: tu cambio espera en «sin subir».', chip: 'Sin servidor', chipCola: 'Sin servidor', cola: 'El servidor no contesta', hoja: 'El servidor no contesta. Lo que ves es de las {t}: en cuanto conteste, baja lo nuevo.', pedir: 'El servidor no contesta: no se ha podido pedir la Mesa. Vuelve a intentarlo.' }
+    red: { espera: 'Sin conexión: tu cambio espera en «sin subir».', chip: 'Sin conexión', chipCola: 'Sin red', cola: 'Sin conexión', hoja: 'Sin conexión. Lo que ves es de las {t}: al volver la red, baja lo nuevo.', pedir: 'Sin conexión: no se ha podido pedir la Mesa. Vuelve a intentarlo.', cambiar: 'Sin conexión: no se puede cambiar.', crear: 'Sin conexión: no se puede crear', sube: 'Sin conexión: sube en cuanto vuelva la red.' },
+    servidor: { espera: 'El servidor no contesta: tu cambio espera en «sin subir».', chip: 'Sin servidor', chipCola: 'Sin servidor', cola: 'El servidor no contesta', hoja: 'El servidor no contesta. Lo que ves es de las {t}: en cuanto conteste, baja lo nuevo.', pedir: 'El servidor no contesta: no se ha podido pedir la Mesa. Vuelve a intentarlo.', cambiar: 'El servidor no contesta: no se puede cambiar.', crear: 'Sin servidor: no se puede crear', sube: 'El servidor no contesta: sube en cuanto conteste.' }
   };
   // enLinea: what the face knows of its network (the iPhone's, from its online and offline events); false, the network
   const caida = (k, t = '', enLinea) => CAIDA[enLinea === false || navigator.onLine === false ? 'red' : 'servidor'][k].replace('{t}', t);

@@ -44430,6 +44430,10 @@
       ok(r.error && r.error.startsWith('falta el PDF de la factura W-1 en este navegador: vuelve a subirlo en «Cobros»') && !/espera a que baje/.test(r.error), 'sin su registro, lo que dice: ' + json(r));
       igual(sv.pedidos.slice(n1).filter(q => q.met !== 'GET' && !/es_dueno|object\/list/.test(q.ruta)).length, 0, 'sin su registro, se envió algo');
       await M._in.idbPut('cfacturas', ref('jk2-c1'), guardado['jk2-c1']);
+      // si leer falla (IndexedDB), no dice «vuelve a subirlo»: puede estar
+      const g0 = M._in.idbGet; M._in.idbGet = (a, k) => a === 'cfacturas' ? Promise.reject(new Error('lectura rota')) : g0(a, k);
+      try { r = await M.web.enviar(); } finally { M._in.idbGet = g0; }
+      ok(r.error && r.error.startsWith('no se pudo leer el PDF de la factura W-1 en este navegador: vuelve a enviar'), 'con la lectura rota, lo que dice: ' + json(r));
       r = await M.web.enviar(); ok(r.ok, 'con los PDF aquí no se envió: ' + json(r));
       igual(sv.db.publicaciones.length > 0 && pdfs().every(([, p]) => !!p), true, 'tras bajar, sus PDF');
     });
@@ -44543,6 +44547,22 @@
       igual(ms.length === 2 && ms[0].id !== ms[1].id, true, '«Pedir cambios» otra vez con el mismo motivo tras «Aprobar» se quedó en la de antes: ' + json(ms.map(a => a.id)));
       igual(T.aprobaciones[T.aprobaciones.length - 1].decision, 'cambios', 'lo último en el servidor no es la petición de cambios');
     });
+    // la pestaña no deja guardar (datos del sitio bloqueados), una pasarela da 503 con la fila guardada, y entre el intento y el
+    // reintento llega otra versión de la publicación: en los tres, el reintento va con el mismo id y queda una
+    const bloquea = V => Object.defineProperty(V, 'sessionStorage', { configurable: true, get() { throw new V.DOMException('bloqueado', 'SecurityError'); } });
+    for (const modo of ['bloqueado', '503', 'versión']) {
+      const t = 'Caso ' + modo; let cae = modo === '503' ? 'p503' : 'red';
+      const ins1 = srv.api.insertar; srv.api.insertar = async (ruta, filas) => { if (cae === 'p503') { cae = null; await ins0(ruta, filas); intentos.push([ruta.split('?')[0], filas[0].id, filas[0].texto]); throw fallo('Bad Gateway', 503); } return ins1(ruta, filas); };
+      try {
+        await jkPortal({ srv, ahora: JK_HOY, antes: modo === 'bloqueado' ? bloquea : null }, async (V, d) => {
+          const hoja = await jhAbrir(d, 'p1'), ta = hoja.querySelector('.escr textarea'), env = hoja.querySelector('.escr .env'), err = hoja.querySelector('.escr .err');
+          jhEscribe(V, ta, t); if (modo !== '503') pierde = 1; env.click(); await hasta(() => !err.hidden, 3000, 'el fallo (' + modo + ')');
+          if (modo === 'versión') V.PORTAL._st.abierta.version = 'v2';   // Kevin volvió a enviarla mientras tanto
+          env.click(); await hasta(() => !ta.value, 3000, 'el reintento (' + modo + ')'); await espera(200);
+          igual(T.comentarios.filter(c => c.texto === t).length, 1, `${modo}: el reintento la guardó otra vez`);
+        });
+      } finally { srv.api.insertar = ins1; }
+    }
     // guardado y sin respuesta, la pestaña se recarga: lo mismo otra vez va con el mismo id (una sola vez)
     jkSs(); pierde = 1;
     try {
@@ -44564,25 +44584,29 @@
       const hoja = await jhAbrir(d, 'p1'), ta = () => hoja.querySelector('.escr textarea'), env = () => hoja.querySelector('.escr .env');
       for (const t of ['Uno sin id', 'Otro sin id']) { jhEscribe(V, ta(), t); env().click(); await hasta(() => !ta().value, 3000, 'comentar ' + t); }
       igual(T.comentarios.map(c => c.texto).filter(t => /sin id$/.test(t)), ['Uno sin id', 'Otro sin id'], 'con un esquema de antes no se comenta');
-      igual(conId.length, 1, 'con un esquema de antes, cada escritura prueba con id');
+      igual(conId.length, 1, 'con un esquema de antes, la web siguió probando con id: ' + conId.length);
       srv.api.insertar = async () => { throw Object.assign(new Error('new row violates row-level security policy'), { name: 'SupaError', status: 403, codigo: '42501' }); };
       jhEscribe(V, ta(), 'No es mía'); env().click(); await hasta(() => !hoja.querySelector('.escr .err').hidden, 3000, 'el error'); igual(ta().value, 'No es mía', 'un 42501 de verdad se tragó el texto');
     });
-    // otra pestaña entra con la cuenta de Kevin entre la primera petición y la segunda: la segunda no sale
-    const T2 = jkFx(), srv2 = jhServidor(T2), ins2 = srv2.api.insertar, leer2 = srv2.api.leer, llamadas = [];
-    srv2.api.insertar = async (ruta, filas) => { llamadas.push(ruta); if (srv2.cambia) { srv2.yo = 'u-kevin'; srv2.cambia = false; throw Object.assign(new Error(srv2.err === '42501' ? 'permission denied' : 'duplicate key value violates unique constraint "comentarios_pkey"'), { name: 'SupaError', status: srv2.err === '42501' ? 403 : 409, codigo: srv2.err }); } return ins2(ruta, filas); };
-    srv2.api.leer = async ruta => { if (/id=eq\./.test(ruta)) { llamadas.push('leer ' + ruta.split('?')[0]); return []; } return leer2(ruta); };
-    await jkPortal({ srv: srv2, ahora: JK_HOY }, async (V, d) => {
-      const hoja = await jhAbrir(d, 'p1'), ta = () => hoja.querySelector('.escr textarea'), env = () => hoja.querySelector('.escr .env'), err = () => hoja.querySelector('.escr .err');
-      for (const c of ['42501', '23505']) {
-        srv2.yo = 'u-bruno'; srv2.err = c; srv2.cambia = true; llamadas.length = 0;
-        jhEscribe(V, ta(), 'Con otra cuenta ' + c); env().click(); await hasta(() => !err().hidden, 3000, 'el error (' + c + ')'); await espera(150);
+    // otra pestaña entra con la cuenta de Kevin entre la primera petición y la segunda (su aviso arranca esta con la suya): la segunda no sale
+    const fallo9 = c => Object.assign(new Error(c === '42501' ? 'permission denied for table comentarios' : 'duplicate key value violates unique constraint "comentarios_pkey"'), { name: 'SupaError', status: c === '42501' ? 403 : 409, codigo: c });
+    for (const c of ['42501', '23505']) {
+      const T2 = jkFx(), srv2 = jhServidor(T2), ins2 = srv2.api.insertar, leer2 = srv2.api.leer, llamadas = [];
+      srv2.api.insertar = async (ruta, filas) => { llamadas.push(ruta); if (llamadas.length === 1) { srv2.yo = 'u-kevin'; srv2.dueno = true; if (srv2.alCambiar) srv2.alCambiar({ id: 'u-kevin' }); await espera(80); throw fallo9(c); } return ins2(ruta, filas); };
+      srv2.api.leer = async ruta => { if (/id=eq\./.test(ruta)) { llamadas.push('leer ' + ruta.split('?')[0]); return []; } return leer2(ruta); };
+      await jkPortal({ srv: srv2, ahora: JK_HOY }, async (V, d) => {
+        const hoja = await jhAbrir(d, 'p1'), ta = hoja.querySelector('.escr textarea'), err = hoja.querySelector('.escr .err');
+        jhEscribe(V, ta, 'Con otra cuenta ' + c); hoja.querySelector('.escr .env').click(); await hasta(() => !err.hidden, 3000, 'el error (' + c + ')'); await espera(300);
         igual(llamadas.length, 1, `con otra cuenta en otra pestaña (${c}), la web hizo otra petición: ` + json(llamadas));
         ok(T2.comentarios.every(x => !/^Con otra cuenta/.test(x.texto)), 'se guardó con la cuenta de otra pestaña');
-      }
+      });
+    }
+    const T3 = jkFx(), srv3b = jhServidor(T3), ins3 = srv3b.api.insertar;
+    await jkPortal({ srv: srv3b, ahora: JK_HOY }, async (V, d) => {
+      const hoja = await jhAbrir(d, 'p1'), ta = () => hoja.querySelector('.escr textarea'), env = () => hoja.querySelector('.escr .env'), err = () => hoja.querySelector('.escr .err');
       // un 23505 cuya fila no es suya (no la ve): «No se pudo guardar», y lo siguiente con otro id
-      srv2.yo = 'u-bruno'; const ids = [];
-      srv2.api.insertar = async (ruta, filas) => { ids.push(filas[0].id); if (ids.length === 1) throw Object.assign(new Error('duplicate key value violates unique constraint "comentarios_pkey"'), { name: 'SupaError', status: 409, codigo: '23505' }); return ins2(ruta, filas); };
+      const ids = []; srv3b.api.leer0 = srv3b.api.leer; srv3b.api.leer = async ruta => /id=eq\./.test(ruta) ? [] : srv3b.api.leer0(ruta);
+      srv3b.api.insertar = async (ruta, filas) => { ids.push(filas[0].id); if (ids.length === 1) throw fallo9('23505'); return ins3(ruta, filas); };
       jhEscribe(V, ta(), 'Clave ajena'); env().click(); await hasta(() => !err().hidden && /guardar|duplicate/.test(jkTxt(err())), 3000, 'el error de la clave');
       igual(jkTxt(err()), 'No se pudo guardar: vuelve a intentarlo.', 'un 23505 ajeno, lo que dice');
       env().click(); await hasta(() => !ta().value, 3000, 'el siguiente intento');

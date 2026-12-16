@@ -822,10 +822,12 @@
       // store its file, while the indicator said «al día» (D-256: what hasn't come down counts as there)
       if (L.length) for (const p of L[0].P.pagos || []) {
         if (!p._pdf) continue;
-        const r = await X.idbGet('cfacturas', p._pdf).catch(() => null); if (r && r.blob instanceof Blob) continue;
-        // the cloud's placeholder comes down; with no record (an import without it, say) nothing will: upload it again
+        let leido = true; const r = await X.idbGet('cfacturas', p._pdf).catch(() => { leido = false; return null; }); if (r && r.blob instanceof Blob) continue;
+        // the cloud's placeholder comes down; with no record (an import without it, say) nothing will: upload it again; a failed read, again
         const rc = X.cob && X.cob.get ? X.cob.get(p.id) : null, baja = !!(r && r.blob && typeof r.blob === 'object' && typeof r.blob.__blob === 'string');
-        throw new Error(`falta el PDF de ${p.factura ? 'la factura ' + p.factura : 'la factura de ' + (rc && X.cob.nombreFrase ? X.cob.nombreFrase(rc) : 'un cobro')} en este navegador: ${baja ? 'espera a que baje y vuelve a enviar' : 'vuelve a subirlo en «Cobros» («Subir PDF») y envía otra vez'}`);
+        const que = p.factura ? 'la factura ' + p.factura : 'la factura de ' + (rc && X.cob.nombreFrase ? X.cob.nombreFrase(rc) : 'un cobro');
+        if (!leido) throw new Error(`no se pudo leer el PDF de ${que} en este navegador: vuelve a enviar`);
+        throw new Error(`falta el PDF de ${que} en este navegador: ${baja ? 'espera a que baje y vuelve a enviar' : 'vuelve a subirlo en «Cobros» («Subir PDF») y envía otra vez'}`);
       }
       st.enviando = { hechos: 0, total: L.reduce((t, e) => t + e.pubs.filter(p => p.fila.visible && (!serv.get(p.pid) || serv.get(p.pid).version !== p.version)).length, 0) }; X.renderBar();
       const sube = subidor(c, cli), antesOk = new Map(Ls.filter(e => e.h).map(e => [e, mesAlDia(e.B, e.h, c._url)]));

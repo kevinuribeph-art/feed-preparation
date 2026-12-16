@@ -25,8 +25,8 @@ Aquí, el mapa y las reglas.
   (`supa.js` y cinco archivos de `marca/`): `portal/` manda. Los nombres de esta sección y de «Publicar» son desde `mesa/`.
 - **Las dos páginas.** `index.html` (el Mac) y `movil.html` (el iPhone, D-267 a D-270; la misma CSP) llevan la CSP en un `<meta>`
   (D-252: ningún script en línea ni manejador `on…=`; todo script es un archivo). En el Mac van sin async `tema.js`, `vigia.js`,
-  `mesa.js`, `solomira.js` (justo detrás), `portal/supa.js`, `entrada.js`, `nube.js` y `arranque.js`, porque la nube baja antes de
-  dibujar (D-253); lo demás, en async, y la Mesa nunca lo espera. En el iPhone, todo sin async y `movil.js` el último. El orden
+  `mesa.js`, `solomira.js` (justo detrás), `portal/supa.js`, `entrada.js`, `nube.js` y `arranque.js` (`portal/supa.js` y `nube.js`,
+  porque la nube baja antes de dibujar, D-253); lo demás, en async, y la Mesa nunca lo espera. En el iPhone, todo sin async y `movil.js` el último. El orden
   exacto, en las páginas.
 - **Qué hay en cada archivo** (las reglas de todo viven en el núcleo, `mesa.js`; los módulos pintan):
 
@@ -79,7 +79,8 @@ Aquí, el mapa y las reglas.
 - **La caché larga (D-721):** `mesa/_headers` guarda un año en el navegador cada `.js` (`/*.js`, `immutable`: todos se piden con `?v=`); las dos
   páginas, el manifiesto, `kits/*.json`, `kits/fonts/` y `portal/marca/` siguen sin ella. Un archivo cambiado sin subir su `?v=` (el worker,
   `FOTOS_V`) se quedaría viejo hasta un año: `node tests/mesa-carpeta.mjs` (JN3) lo compara con `origin/main` (al día: `git fetch`) y falla.
-  Un `.js` nuevo, siempre con `?v=` (JN2). Tras publicar, `curl -sI` de un `.js` con `?v=` (la caché larga) y de `/`, `movil.html`, el
+  Un `.js` nuevo, siempre con `?v=` (JN2). Un `?v=` nunca baja ni se repite (JN3): para deshacer, un PR que sube versiones, nunca
+  «Rollback» de Pages; si un `.js` se queda viejo, se sube su `?v=` y se publica, sin borrar los datos del sitio. Tras publicar, `curl -sI` de un `.js` con `?v=` (la caché larga) y de `/`, `movil.html`, el
   manifiesto, un kit, una fuente y un icono (sin ella).
 - Si un tablero empieza a guardar algo que el código anterior no conoce, sube también la versión de IndexedDB en `db()`: si no, una pestaña antigua lo pisa (D-060).
 - Si subes la versión de IndexedDB, tras comprobar con curl que Pages sirve la nueva, sube la mínima del servidor a esa versión
@@ -185,4 +186,7 @@ Aquí, el mapa y las reglas.
 - Los nombres de la API `window.MESA` y `tools/zernio.mjs` (nombre, ruta y comandos): una skill
   externa depende de ellos.
 - `.env`, y la línea `.env` de `.gitignore`.
-- `.claude/`: excluido de git en `.git/info/exclude`; `.claude/skill/` es otro repo.
+- `.claude/`: excluido de git en `.git/info/exclude`; `.claude/skill/` es otro repo. `.claude/guardia.json` y `.claude/copia.json`, fuera de
+  git (el R2 de Zernio y las fechas no van al repo).
+- Las copias con restic: nunca `forget` ni `prune`. El DNS del portal se cambia con Kevin. `videos <p>` sube el tope global de archivos del
+  proyecto (hace falta el plan Pro).

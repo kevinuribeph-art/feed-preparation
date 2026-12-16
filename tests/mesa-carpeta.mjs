@@ -15,7 +15,8 @@
 // JN1 _headers da `Cache-Control: public, max-age=31536000, immutable` justo a lo que se pide con ?v= (los .js de las dos páginas y el
 //     worker de nube.js) y a nada más: las páginas, el manifiesto, los iconos, los kits y las fuentes siguen como los da Pages
 // JN2 nada pide un .js sin ?v= (un <script> de las páginas, el worker, importScripts o import())
-// JN3 un archivo que cambió frente a origin/main (o MESA_BASE) sube su ?v= en cada página que lo pide (el worker, FOTOS_V)
+// JN3 un archivo que la rama cambió frente a origin/main (o MESA_BASE) sube su ?v= en cada página que lo pide (el worker, FOTOS_V): sube,
+//     no basta con que cambie (un número ya usado puede estar guardado un año); lo que solo va por detrás de la base, no cuenta
 // JN4 cada fallo se ve: sin la regla, la caché larga para todo, un .js sin ?v=, un archivo cambiado sin subir su ?v= o FOTOS_V
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, cpSync, readdirSync, statSync, unlinkSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -120,21 +121,38 @@ function revisarCache(d) {
     for (const m of leer(d, f).matchAll(/(?:new (?:Shared)?Worker|importScripts|import)\(\s*(['"`])([^'"`]*)\1/g)) if (!m[2].includes('?v=')) mal.JN2.push(f + ' pide ' + m[2] + ' sin ?v=');
   return mal;
 }
+// ¿`b` es mayor que `a`? Por trozos numéricos (1.9 < 1.10); si alguno no es un número, basta con que cambie.
+export function sube(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  if (x.some(isNaN) || y.some(isNaN)) return a !== b;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (q !== p) return q > p; }
+  return false;
+}
 // JN3: lo que cambió frente a `base(f)` (el texto o los bytes de otro commit, o null si allí no estaba) sin subir su ?v= en algún sitio.
-function olvidados(d, base) {
+// `ancestro(f)`, lo mismo en el punto de partida de la rama: si el archivo sigue como allí, la rama no lo tocó y solo va por detrás.
+function olvidados(d, base, ancestro = base) {
   const ahora = versiones(f => existsSync(join(d, f)) ? leer(d, f) : null), antes = versiones(f => { const b = base(f); return b == null ? null : String(b); });
   const mal = [];
+  if (base('index.html') == null) return ['la base no tiene mesa/index.html'];
   for (const [f, sitios] of Object.entries(ahora)) {
-    const b = base(f);
-    if (b == null || !existsSync(join(d, f)) || readFileSync(join(d, f)).equals(Buffer.from(b))) continue;
-    for (const [s, ver] of Object.entries(sitios)) if ((antes[f] || {})[s] === ver) mal.push(f + ' cambió y su versión en ' + s + ' sigue en ' + ver);
+    const b = base(f), a = ancestro(f);
+    if (b == null || !existsSync(join(d, f))) continue;
+    const cur = readFileSync(join(d, f));
+    if (cur.equals(Buffer.from(b)) || (a != null && cur.equals(Buffer.from(a)))) continue;
+    for (const [s, ver] of Object.entries(sitios)) {
+      const v0 = (antes[f] || {})[s];
+      if (v0 === ver) mal.push(f + ' cambió y su versión en ' + s + ' sigue en ' + ver);
+      else if (v0 != null && !sube(v0, ver)) mal.push(f + ' cambió y su versión en ' + s + ' baja de ' + v0 + ' a ' + ver);
+    }
   }
   return mal;
 }
 const BASE = process.env.MESA_BASE || 'origin/main';
+const lectorGit = ref => f => { try { return execFileSync('git', ['-C', RAIZ, 'show', ref + ':mesa/' + f], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { return null; } };
 function baseGit() {
   try { execFileSync('git', ['-C', RAIZ, 'rev-parse', '--verify', '--quiet', BASE + '^{commit}'], { stdio: 'pipe' }); } catch { return null; }
-  return f => { try { return execFileSync('git', ['-C', RAIZ, 'show', BASE + ':mesa/' + f], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { return null; } };
+  let mb = null; try { mb = String(execFileSync('git', ['-C', RAIZ, 'merge-base', 'HEAD', BASE], { stdio: ['ignore', 'pipe', 'ignore'] })).trim(); } catch {}
+  return { base: lectorGit(BASE), ancestro: mb ? lectorGit(mb) : lectorGit(BASE) };
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'mesa-carpeta-'));
@@ -180,7 +198,7 @@ try {
   ok(!c.JN1.length, 'JN1 la caché larga (un año, immutable) justo para lo que se pide con ?v=; las páginas, el manifiesto, los iconos, los kits y las fuentes, sin ella', c.JN1.slice(0, 4).join(', '));
   ok(!c.JN2.length && Object.keys(versiones(f => existsSync(join(MESA, f)) ? leer(MESA, f) : null)).length >= 30, 'JN2 todo .js se pide con ?v= (las páginas, el worker, importScripts, import())', c.JN2.join(', '));
   if (!base) ok(false, 'JN3 no hay ' + BASE + ' con el que comparar', 'haz git fetch o pon MESA_BASE=<commit>');
-  else { const o = olvidados(MESA, base); ok(!o.length, 'JN3 lo que cambió frente a ' + BASE + ' sube su ?v= en cada página que lo pide (y FOTOS_V el worker)', o.join(', ')); }
+  else { const o = olvidados(MESA, base.base, base.ancestro); ok(!o.length, 'JN3 lo que la rama cambió frente a ' + BASE + ' sube su ?v= en cada página que lo pide (y FOTOS_V el worker)', o.join(', ')); }
   // JN4 cada fallo se ve, sobre copias de mesa/ (la base de JN3, la carpeta de ahora)
   const disco = f => existsSync(join(MESA, f)) ? readFileSync(join(MESA, f)) : null;
   d = copia('sin-larga'); writeFileSync(join(d, '_headers'), leer(d, '_headers').replace(/^\/\*\.js\n(\s+.*\n?)+/m, ''));
@@ -209,6 +227,18 @@ try {
   writeFileSync(join(d, 'nube.js'), leer(d, 'nube.js').replace(/\bFOTOS_V = '([^']+)'/, (_, x) => "FOTOS_V = '" + x + ".1'"));
   j = olvidados(d, disco);
   ok(!j.some(x => x.startsWith('nube-fotos.js')) && j.some(x => x.startsWith('nube.js cambió y su versión en index.html')), 'JN4 con FOTOS_V subido, JN3 pide subir el ?v= de nube.js (FOTOS_V está dentro)', j.join(', '));
+  d = copia('baja'); writeFileSync(join(d, 'vigia.js'), leer(d, 'vigia.js') + '\n// cambio\n');
+  const vb = vv.replace(/(\d+)$/, x => String(Math.max(0, +x - 1)));
+  for (const p of ['index.html', 'movil.html']) writeFileSync(join(d, p), leer(d, p).replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vb + '"'));
+  j = olvidados(d, disco);
+  ok(vb !== vv && j.includes('vigia.js cambió y su versión en index.html baja de ' + vv + ' a ' + vb), 'JN4 un .js cambiado con su ?v= a un número más bajo (un revert), JN3 lo dice', j.join(', '));
+  ok(sube('1.9', '1.10') && !sube('1.10', '1.9') && !sube('5.13', '5.13') && sube('1.0', '1.0.1') && sube('a', 'b'), 'JN4 sube() compara por trozos numéricos (1.9 < 1.10)');
+  const adelante = copia('adelante'); writeFileSync(join(adelante, 'vigia.js'), leer(adelante, 'vigia.js') + '\n// de main\n');
+  for (const p of ['index.html', 'movil.html']) writeFileSync(join(adelante, p), leer(adelante, p).replace('vigia.js?v=' + vv + '"', 'vigia.js?v=' + vn + '"'));
+  const deMain = f => existsSync(join(adelante, f)) ? readFileSync(join(adelante, f)) : null;
+  ok(!olvidados(MESA, deMain, disco).length, 'JN4 una rama que va por detrás de la base en un archivo que no tocó, JN3 no dice nada', olvidados(MESA, deMain, disco).join(', '));
+  ok(olvidados(MESA, deMain, deMain).some(x => x.startsWith('vigia.js cambió')), 'JN4 y si la rama lo cambió (su punto de partida es la base), JN3 sí lo dice');
+  ok(olvidados(MESA, () => null)[0] === 'la base no tiene mesa/index.html', 'JN4 una base sin mesa/ (anterior a D-276), JN3 falla en vez de no comparar nada');
 } catch (e) { ok(false, 'la prueba se cortó', (e && (e.stderr ? String(e.stderr) : e.stack)) || e); }
 finally { rmSync(tmp, { recursive: true, force: true }); }
 console.log(fallos ? `${fallos} fallos de ${n}` : `todo bien (${n})`);

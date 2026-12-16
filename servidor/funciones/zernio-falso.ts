@@ -25,6 +25,14 @@
 // `POST /webhooks/settings` da uno de alta ({name, url, events, secret}) y `DELETE /webhooks/settings?webhookId=…` lo quita (como Zernio; también el `id` anticuado). Se
 // guardan en `mesa.zernio_falso_webhooks` (servidor/avisos-pruebas.sql, solo en pruebas) por `zernio_falso_webhooks`, con la
 // clave secreta nueva del proyecto; sin ese archivo aplicado, 500.
+// La v2 (lote 5 de «Mesa 10.0», D-717): lo que empieza por `/v2/` contesta como la v2 de Zernio, con la forma que dio el real al
+// leerlo el 16/12/2026 (con el OK de Kevin) y sus mismos rechazos: `{error: {code, type, message, param, …}}`; `idempotency-key`
+// obligatoria al crear un post o una subida; `platformSpecificData` rechazado (en v2 es `platformOptions`); en `GET /v2/posts`,
+// `page` rechazado, fechas solo con hora ISO, `status` con la cuenta solo en una ventana de 31 días como mucho y `platform` solo con
+// la cuenta; los posts con `id`, la cuenta como texto, y `metadata` y `platformOptions` solo con `include`; listas `{data,
+// pagination: {nextCursor, hasMore, total?}}`; `PATCH` en vez de `PUT`; `DELETE` da `{id, deleted}`; la subida en tres pasos
+// (`POST /v2/media/uploads` → `PUT` al almacén → `POST /v2/media/uploads/<id>/complete`, que queda apuntada como `completa/<nombre>`).
+// La v1 sigue igual, para la reserva (`ZERNIO_VERSION=1`) y para los avisos automáticos, que siguen en la v1 (D-719).
 
 const CLAVE = (Deno.env.get('ZERNIO_API_KEY') ?? '').trim();
 const INVENTADA = /^falsa-[A-Za-z0-9_-]{16,}$/.test(CLAVE);
@@ -82,6 +90,126 @@ const CUENTAS = [
     accessToken: 'token-del-simulado-' + 'y'.repeat(16), profileId: 'f'.repeat(24) },
 ];
 
+// ---- La v2 (D-717) ----------------------------------------------------------------------------------------------------------
+const err2 = (s: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
+  json({ error: { code, type: s === 401 ? 'authentication_error' : 'invalid_request_error', message, param: null, ...extra, requestId: crypto.randomUUID(), retryable: false } }, s);
+const CUENTAS2 = [
+  { id: 'c'.repeat(24), platform: 'instagram', profileId: 'e'.repeat(24), username: 'cuenta.inventada', displayName: 'Cuenta Inventada', status: 'connected',
+    isActive: true, isEnabled: true, profileUrl: 'https://falso.invalid/perfil', accessToken: 'token-del-simulado-' + 'x'.repeat(16), metadata: { nota: 'metadatos-del-simulado' } },
+  { id: 'd'.repeat(24), platform: 'tiktok', profileId: 'f'.repeat(24), username: 'otra.inventada', displayName: 'Otra Inventada', status: 'disconnected',
+    isActive: false, isEnabled: true, accessToken: 'token-del-simulado-' + 'y'.repeat(16) },
+];
+const ISO2 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+// deno-lint-ignore no-explicit-any
+const conOpciones = (b: any) => Array.isArray(b?.platforms) && b.platforms.some((p: any) => p && typeof p === 'object' && 'platformSpecificData' in p);
+async function v2(req: Request, ruta: string, u: URL, auth: string, recibido: Record<string, unknown>): Promise<Response> {
+  // deno-lint-ignore no-explicit-any
+  const cuerpo: any = recibido.cuerpo;
+  const inc = new Set((u.searchParams.get('include') ?? '').split(',').filter(Boolean));
+  const contenido = cuerpo && typeof cuerpo.content === 'string' ? cuerpo.content : '';
+  if (contenido.includes('repite-clave')) return err2(400, 'invalid_field_value', 'x'.repeat(290) + ' ' + auth + ' ' + 'y'.repeat(200));
+  if (contenido.includes('clave-escapada')) {
+    const esc = [...auth].map((c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+    return new Response(`{"error":{"code":"invalid_field_value","message":"${'x'.repeat(460)} ${esc} ${'y'.repeat(100)}"}}`, { status: 400, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (contenido.includes('redirige')) return new Response(null, { status: 302, headers: { Location: '?redirigido=1' } });
+  if (contenido.includes('duplicado')) return err2(409, 'duplicate_content', 'The same content and media were sent to this account in the last 24 hours');
+  if (contenido.includes('eco-clave')) recibido.auth = auth;
+  // deno-lint-ignore no-explicit-any
+  const post = (id: string, b: any, o: { meta?: boolean; opc?: boolean } = {}) => ({
+    id, status: 'scheduled', title: '', content: b?.content ?? '', profileId: null, scheduledFor: b?.scheduledFor ?? null, timezone: b?.timezone ?? 'UTC',
+    // deno-lint-ignore no-explicit-any
+    mediaItems: (Array.isArray(b?.mediaItems) ? b.mediaItems : []).map((m: any) => ({ id: id24(), type: m?.type ?? 'image', url: m?.url ?? null, filename: null })),
+    // deno-lint-ignore no-explicit-any
+    platforms: (Array.isArray(b?.platforms) ? b.platforms : []).map((p: any) => ({
+      id: id24(), platform: p?.platform, accountId: p?.accountId, profileId: 'e'.repeat(24), status: 'pending', scheduledFor: p?.scheduledFor ?? b?.scheduledFor ?? null,
+      publishedAt: null, platformPostId: null, platformPostUrl: null, error: null, ...(o.opc ? { platformOptions: p?.platformOptions ?? null } : {}),
+    })),
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    ...(o.meta ? { metadata: { ...(b?.metadata ?? {}), falso: recibido } } : {}),
+  });
+  if (req.method === 'POST' && ruta === '/v2/media/uploads') {
+    if (!recibido.idempotencia) return err2(400, 'missing_required_field', 'Idempotency-Key header is required', { param: 'idempotency-key' });
+    const n = cuerpo?.size, nombre = String(cuerpo?.filename ?? '');
+    if (!/^[A-Za-z0-9._-]{1,120}$/.test(nombre) || cuerpo?.contentType !== 'image/jpeg' || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 8_000_000)
+      return err2(400, 'invalid_field_value', 'filename, contentType image/jpeg and size (1 to 8000000) are required');
+    if (!URL_P) return json({ error: 'config' }, 500);
+    if (!(await apuntar({ que: 'presign', nombre, n, tipo: cuerpo.contentType, auth: true }))) return FALTA_SQL();
+    // una foto de 1.777 bytes: su confirmación dirá «failed»
+    return json({ id: (n === 1777 ? 'upl_falla-' : 'upl_') + nombre.replace(/\.jpg$/, ''), uploadUrl: `${URL_P}/functions/v1/zernio-falso/subir/${encodeURIComponent(nombre)}`,
+      url: `https://falso.invalid/media/${encodeURIComponent(nombre)}`, expiresIn: 3600 }, 201);
+  }
+  const fin = ruta.match(/^\/v2\/media\/uploads\/(upl_[A-Za-z0-9._-]{1,120})\/complete$/);
+  if (req.method === 'POST' && fin) {
+    if (fin[1].startsWith('upl_falla-')) return json({ id: fin[1], url: null, status: 'failed' });
+    const nombre = fin[1].slice(4) + '.jpg';
+    if (!(await apuntar({ que: 'completa', nombre: 'completa/' + nombre, auth: true }))) return FALTA_SQL();
+    return json({ id: fin[1], url: `https://falso.invalid/media/${encodeURIComponent(nombre)}`, status: 'completed' });
+  }
+  if (req.method === 'GET' && ruta === '/v2/accounts') {
+    if (u.searchParams.has('page')) return err2(400, 'unknown_field', 'Unknown field "page".', { param: 'page' });
+    const i = u.searchParams.get('cursor') === 'a2' ? 1 : 0;   // una cuenta por página: hay que seguir el cursor
+    return json({ data: [CUENTAS2[i]], pagination: { nextCursor: i ? null : 'a2', hasMore: !i }, meta: {} });
+  }
+  if (req.method === 'POST' && ruta === '/v2/posts') {
+    if (!recibido.idempotencia) return err2(400, 'missing_required_field', 'Idempotency-Key header is required', { param: 'idempotency-key' });
+    if (conOpciones(cuerpo)) return err2(400, 'unknown_field', 'platformSpecificData is refused: use platformOptions', { param: 'platforms[0].platformSpecificData' });
+    // «trabajo»: como si tocara publicarlo ya, un trabajo (202) en vez del post; su id nombra el post
+    if (contenido.includes('trabajo')) return json({ id: 'job_post_' + id24(), status: 'queued' }, 202);
+    // «invalida-v2»: un 400 de validación como los de la v2 de verdad, con param e issues y sin details
+    if (contenido.includes('invalida-v2')) return err2(400, 'validation_error', 'Invalid request', { param: 'platforms', issues: [{ path: 'platforms.0.accountId', code: 'invalid_field_value', message: 'Required' }] });
+    // «sin-meta»: el post creado, sin su marca ni sus opciones (como si la v2 no las diera al crear)
+    if (contenido.includes('sin-meta')) return json(post(id24(), cuerpo), 201);
+    return json(post(id24(), cuerpo, { meta: true, opc: true }), 201);
+  }
+  if (req.method === 'GET' && ruta === '/v2/posts') {   // dos páginas por cursor, un post en cada una; la cuenta «muchas», 99.900
+    const q = u.searchParams;
+    for (const k of q.keys()) if (!['limit', 'cursor', 'status', 'profileId', 'accountId', 'fromDate', 'toDate', 'externalId', 'platform', 'sort', 'include'].includes(k))
+      return err2(400, 'unknown_field', `Unknown field "${k}".`, { param: k });
+    for (const k of ['fromDate', 'toDate']) if (q.has(k) && !ISO2.test(q.get(k) ?? '')) return err2(400, 'invalid_field_value', 'Invalid ISO datetime', { param: k });
+    const ventana = q.has('fromDate') && q.has('toDate') && Date.parse(q.get('toDate') ?? '') - Date.parse(q.get('fromDate') ?? '') <= 31 * 864e5;
+    if (q.has('status') && q.has('accountId') && !ventana) return err2(400, 'unsupported_filter_combination', 'status with accountId and no window of at most 31 days is not supported.', { param: 'status' });
+    if (q.has('platform') && !q.has('accountId')) return err2(400, 'unsupported_filter_combination', 'platform needs accountId.', { param: 'accountId' });
+    if (q.get('accountId') === 'sindata') return json({ posts: [] });   // una respuesta sin su lista
+    if (q.get('accountId') === 'muchas') return json({ data: [post(id24(), {}, { meta: inc.has('metadata') })], pagination: { nextCursor: 'c-muchas', hasMore: true, ...(inc.has('total') ? { total: { count: 99900, precision: 'exact' } } : {}) } });
+    const pag = q.get('cursor') === 'c2' ? 2 : 1;
+    // cada post, con su estado y su plataforma: el primero programado en instagram, el segundo publicado en tiktok (para filtrar aquí)
+    const b = pag === 1 ? { content: 'falso 1', platforms: [{ platform: 'instagram', accountId: 'a'.repeat(24) }] } : { content: 'falso 2', platforms: [{ platform: 'tiktok', accountId: 'b'.repeat(24) }] };
+    const p = { ...post('0'.repeat(23) + pag, b, { meta: inc.has('metadata'), opc: inc.has('platformOptions') }), status: pag === 1 ? 'scheduled' : 'published' };
+    return json({ data: [p], pagination: { nextCursor: pag === 1 ? 'c2' : null, hasMore: pag === 1, ...(inc.has('total') ? { total: { count: 2, precision: 'exact' } } : {}) } });
+  }
+  const m = ruta.match(/^\/v2\/posts\/([^/]+)$/);
+  if (req.method === 'GET' && m) {   // como en la v1: el estado y la hora por el principio del id
+    const id = decodeURIComponent(m[1]);
+    if (id.startsWith('noexiste')) return err2(404, 'post_not_found', 'Post not found', { param: 'postId' });
+    const meta = inc.has('metadata'), b = post(id, {}, { meta });
+    const marca = (x: Record<string, unknown>) => (meta ? { ...x, metadata: { ...(x.metadata as Record<string, unknown>), mesaSlot: 'falso' } } : x);
+    if (id.startsWith('horaplat')) return json(marca({ ...b, scheduledFor: new Date(Date.now() + 24 * 3600000).toISOString(),
+      platforms: [{ id: id24(), platform: 'instagram', accountId: 'a'.repeat(24), status: 'pending', scheduledFor: new Date(Date.now() + 5 * 60000).toISOString(), platformPostUrl: null }] }));
+    if (id.startsWith('mixto')) return json(marca({ ...b, scheduledFor: new Date(Date.now() + 24 * 3600000).toISOString(),
+      platforms: [{ id: id24(), platform: 'instagram', accountId: 'a'.repeat(24), status: 'published', platformPostUrl: null }] }));
+    const [status, cuando] = id.startsWith('publicado') ? ['published', -60] : id.startsWith('publicando') ? ['publishing', -1]
+      : id.startsWith('parcial') ? ['partial', -60] : id.startsWith('fallido') ? ['failed', -60]
+      : id.startsWith('pronto') ? ['scheduled', 5] : id.startsWith('borrador') ? ['draft', null] : ['scheduled', 24 * 60];
+    const conPlat = id.startsWith('conplat')   // con su plataforma, sus opciones y su enlace (para ver lo que resume la función)
+      ? { platforms: [{ id: id24(), platform: 'instagram', accountId: 'a'.repeat(24), status: 'pending', platformPostUrl: null, error: { message: 'error-del-simulado' },
+        ...(inc.has('platformOptions') ? { platformOptions: { locationId: '123456', userTags: [{ username: 'prueba.uno', x: 0.5, y: 0.5, mediaIndex: 1 }], collaborators: ['prueba.dos'] } } : {}) }] } : {};
+    const sale = { ...b, ...conPlat, status, scheduledFor: cuando === null ? null : new Date(Date.now() + cuando * 60000).toISOString() };
+    return json(id.startsWith('ajeno') ? sale : marca(sale));
+  }
+  if (req.method === 'PATCH' && m) {
+    if (conOpciones(cuerpo)) return err2(400, 'unknown_field', 'platformSpecificData is refused: use platformOptions', { param: 'platforms[0].platformSpecificData' });
+    if (contenido.includes('trabajo')) return json({ id: 'job_post_' + decodeURIComponent(m[1]), status: 'queued' }, 202);
+    return json(post(decodeURIComponent(m[1]), cuerpo, { meta: true, opc: true }));
+  }
+  if (req.method === 'PUT' && m) return err2(405, 'method_not_allowed', 'Use PATCH /v2/posts/{postId}');
+  if (req.method === 'DELETE' && m) {
+    if (!(await apuntar({ que: 'borrado', nombre: 'post/' + decodeURIComponent(m[1]), auth: true }))) return FALTA_SQL();
+    return json({ id: decodeURIComponent(m[1]), deleted: true });
+  }
+  return err2(404, 'not_found', 'Not found');
+}
+
 Deno.serve(async (req) => {
   if (!INVENTADA) return json({ error: 'este Zernio simulado solo funciona con una clave inventada' }, 500);
   const u = new URL(req.url);
@@ -89,13 +217,15 @@ Deno.serve(async (req) => {
   const sube = ruta.match(/^\/subir\/([^/]+)$/);
   if (sube) return await almacen(req, decodeURIComponent(sube[1]));   // antes de mirar la clave: la subida no la lleva
   const auth = req.headers.get('authorization') ?? '';
-  if (auth !== 'Bearer ' + CLAVE) return json({ error: 'Unauthorized' }, 401);
+  const esV2 = ruta.startsWith('/v2/');
+  if (auth !== 'Bearer ' + CLAVE) return esV2 ? err2(401, 'unauthorized', 'Unauthorized') : json({ error: 'Unauthorized' }, 401);
   // deno-lint-ignore no-explicit-any
   let cuerpo: any = null;
   const t = await req.text();
-  if (t) { try { cuerpo = JSON.parse(t); } catch { return json({ error: 'Invalid JSON' }, 400); } }
+  if (t) { try { cuerpo = JSON.parse(t); } catch { return esV2 ? err2(400, 'invalid_json_body', 'Invalid JSON') : json({ error: 'Invalid JSON' }, 400); } }
   const recibido: Record<string, unknown> = { metodo: req.method, ruta, consulta: Object.fromEntries(u.searchParams), cuerpo, clave: true,
     idempotencia: req.headers.get('idempotency-key') };
+  if (esV2) return await v2(req, ruta, u, auth, recibido);
   const contenido = cuerpo && typeof cuerpo.content === 'string' ? cuerpo.content : '';
   if (contenido.includes('repite-clave')) return json({ error: 'x'.repeat(290) + ' ' + auth + ' ' + 'y'.repeat(200) }, 400);
   // la clave escrita con escapes \uXXXX (el texto crudo no la deja ver; JSON.parse sí), justo donde el recorte de 500 la partiría

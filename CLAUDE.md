@@ -55,11 +55,13 @@ Aquí, el mapa y las reglas.
   cuentas, avisos, guardia, vídeos; lo del real sin vuelta atrás pide `--si`, D-707, D-708), `tools/zernio.mjs` (la API de Zernio,
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
   y `docs/volver-a-trabajar.md` (D-484, D-705).
-- **El portal también en Fly.io** (D-468; `fly/`, `.github/workflows/fly.yml`): `clientes.` sigue apuntando a Pages hasta el cambio de DNS.
+- **El portal también en Fly.io** (D-468; `fly/`, `.github/workflows/fly.yml`): desde el 20/12/2026 `clientes.` apunta a Fly (A `137.66.35.111`, TTL 300; sin AAAA hasta probarlo desde una red con IPv6). Vuelta atrás: CNAME
+  `clientes` → `uribevisuals-clientes.pages.dev`.
 - Una función nueva grande va en su propio archivo, como `libre.js`.
 
 ## Publicar
-- Cloudflare Pages publica desde `main` la carpeta `mesa/` en `mesa.uribevisuals.studio` y `portal/` en `clientes.uribevisuals.studio`.
+- Cloudflare Pages publica desde `main` la carpeta `mesa/` en `mesa.uribevisuals.studio` y `portal/` en `uribevisuals-clientes.pages.dev`
+  (era `clientes.` hasta el 20/12/2026; hoy lo sirve Fly, y Pages queda de vuelta atrás).
   Cada cambio va en una rama y entra por PR.
 - Un archivo nuevo de la Mesa va dentro de `mesa/`. `tests/mesa-carpeta.mjs` falla si una de las dos páginas, el manifiesto o
   `nube.js` piden algo que no está en `mesa/`, si entra algo ajeno o si la CSP de `movil.html` no es la de `index.html`.
@@ -123,8 +125,8 @@ Aquí, el mapa y las reglas.
   `?v=`; con otra base, `MESA_BASE=<commit>`). Antes de cada PR que toque `mesa/`, con `origin/main` al día.
 - El portal en Fly.io (D-468), sin red: `node tests/fly.mjs` (el `Caddyfile` frente a `portal/_headers`, la imagen, `.dockerignore`, la
   Action y `fly.toml`). Con red, `node tests/fly.mjs --sirve <url> [--host clientes.uribevisuals.studio]`: cada respuesta es la que daría
-  Pages con estos archivos (contra `https://clientes.uribevisuals.studio` tiene que pasar también: así se sabe que el modelo es el de
-  Pages). Para probar el `Caddyfile` en el Mac, Caddy 2.11.9 (con su huella) sirviendo una copia de `portal/` sin `_headers` y con
+  Pages con estos archivos (contra `https://clientes.uribevisuals.studio`, que desde el 20/12/2026 sirve Fly, tiene que pasar también; cuando lo servía Pages, así
+  se supo que el modelo es el de Pages). Para probar el `Caddyfile` en el Mac, Caddy 2.11.9 (con su huella) sirviendo una copia de `portal/` sin `_headers` y con
   sus `.etag`, con `RAIZ` y `PUERTO`. Antes de cada PR que toque `portal/`, `fly/`, `.dockerignore` o la Action; la Action lo pasa
   también, con la imagen construida, en todos los PR.
 - El aislamiento del portal tiene su prueba contra el proyecto de pruebas de Supabase, nunca el real:

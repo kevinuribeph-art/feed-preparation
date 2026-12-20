@@ -16,6 +16,8 @@
 // FL8 cada fallo se ve: una cabecera de menos, otro valor, sin juntar /fuentes/*, FROM sin huella, un COPY de más, una
 //     excepción de más en .dockerignore, una acción por etiqueta, el token en la prueba de los PR, depuración, otra región
 // FL9 la comparación descomprime gzip, br y zstd (el proxy de Fly comprime por su cuenta), también sin el zstd de Node
+// ---- mesa-100 · lote 0 ----
+// JO1 ninguna página del portal sale con un hueco sin rellenar («[NIF]», «[30 días]»; D-727), y un hueco se ve
 // Con red: --sirve URL [--host NOMBRE] [--sitio portal|mesa]: cada respuesta del sitio es la que daría Cloudflare Pages con
 // estos archivos (código, Location, tipo, bytes también descomprimidos, cabeceras). Se valida contra el propio Pages.
 import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -90,8 +92,10 @@ function dentro(lineas, ruta) {
   return !fuera;
 }
 
+// mesa-100 · lote 0 (D-727): lo que se lee de una página entre corchetes es un hueco sin rellenar (los selectores de un script no se leen)
+const huecos = t => t.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->|<[^>]+>/g, ' ').match(/\[[^\]\n]{1,80}\]/g) || [];
 export function revisar(f) {
-  const mal = { FL1: [], FL2: [], FL3: [], FL4: [], FL5: [], FL6: [], FL7: [] };
+  const mal = { FL1: [], FL2: [], FL3: [], FL4: [], FL5: [], FL6: [], FL7: [], JO1: [] };
   // FL1
   const rs = reglas(f.headers), cc = caddyCabeceras(f.caddy);
   if (!cc) mal.FL1.push('sin (cabeceras-portal)');
@@ -166,6 +170,7 @@ export function revisar(f) {
     if (!TIPOS[e]) mal.FL7.push('sin tipo: ' + r);
     else if (!new RegExp(`path \\*\\${e}\\n\\s*header @\\S+ Content-Type "?${TIPOS[e].replace(/[.+?^${}()|[\]\\]/g, '\\$&')}"?\\n`).test(f.caddy)) mal.FL7.push('el Caddyfile no fija el tipo de ' + e);
     if (e === '.html' && /<style|\sstyle=|\son[a-z]+=/i.test(f.archivo(r))) mal.FL7.push('estilo o manejador en línea: ' + r);
+    if (e === '.html') for (const h of huecos(f.archivo(r))) mal.JO1.push(r + ' ' + h);   // mesa-100 · lote 0 (D-727)
   }
   return mal;
 }
@@ -184,6 +189,7 @@ function sinRed() {
   ok(!m.FL5.length, 'FL5 fly.toml: cdg, una máquina siempre y otra de reserva, https, bluegreen con check y su Host', m.FL5.join(', '));
   ok(!m.FL6.length, 'FL6 el Caddyfile: sin admin, sin HTTPS propio, sin registros, ETag por contenido, otros nombres a clientes.', m.FL6.join(', '));
   ok(!m.FL7.length, 'FL7 el portal: los .html en la raíz, cada extensión con su tipo y nada en línea', m.FL7.join(', '));
+  ok(!m.JO1.length, 'JO1 ninguna página del portal tiene un hueco sin rellenar', m.JO1.join(', '));   // mesa-100 · lote 0 (D-727)
   // FL8 cada fallo se ve
   const con = (k, a, b) => { const x = { ...base }; x[k] = typeof b === 'function' ? b(base[k]) : base[k].replace(a, b); if (x[k] === base[k]) throw new Error('FL8: la mutación no cambió ' + k + ' (' + a + ')'); return revisar(x); };
   const casos = [
@@ -218,6 +224,7 @@ function sinRed() {
     ['FL6', 'registros de acceso', con('caddy', '\tauto_https off\n', '\tauto_https off\n\tlog\n')],
     ['FL6', 'sin ETag por contenido', con('caddy', /\t\tetag_file_extensions \.etag\n/, '')],
     ['FL7', 'un estilo en línea en una página', (() => { const x = { ...base, archivo: r => r === 'portal/privacidad.html' ? leer(r).replace('<body', '<body style="color:red"') : leer(r) }; return revisar(x); })()],
+    ['JO1', 'un hueco en el aviso legal', (() => { const x = { ...base, archivo: r => r === 'portal/aviso-legal.html' ? leer(r).replace('</h1>', '</h1><p>NIF: [NIF].</p>') : leer(r) }; return revisar(x); })()],   // mesa-100 · lote 0
   ];
   for (const [k, t, m] of casos) ok(m[k].length > 0, 'FL8 ' + t + ', ' + k + ' lo dice', JSON.stringify(m));
 

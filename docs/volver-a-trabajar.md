@@ -88,7 +88,7 @@ unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
 | 4 | `zernio real --si`, `avisos real --si`, `avisos-tarea real si --si` y `avisos-zernio real si --si` | Claude | 10 min |
 | 5 | `guardia real --si`, `guardia-tarea real si --si`, `caducidades real poner --si` (las fechas, de `.claude/guardia.json`), `videos real --si` y `videos-tarea real si --si` | Claude | 15 min |
 | 6 | La cuenta de Kevin: `dueno`, el código de su app (uno nuevo) y `codigo real si --si` | Kevin y Claude | 15 min |
-| 7 | Finanzas y Personal, si ya está publicada: sus esquemas y su función, con las órdenes de su repositorio (`finanzas-personal`), siempre después de `esquema real` y `mesa real`, porque usa `public.es_dueno()`; la dirección y la clave pública nuevas en su app; y sus datos, como diga su repositorio (D-729) | Claude, con el OK de Kevin | sin medir |
+| 7 | Finanzas y Personal, si ya está publicada: sus esquemas, funciones, secretos y tareas, con las órdenes de su repositorio (`finanzas-personal`), siempre después de `esquema real` y `mesa real`, porque usa `public.es_dueno()`; la dirección y la clave pública nuevas en su app; y sus datos, como diga su repositorio (D-729) | Claude, con el OK de Kevin | sin medir |
 | 8 | La dirección y la clave pública nuevas donde se nombran (`portal/config.js`, `mesa/mesa.js`, `mesa/_headers`, `portal/_headers` y `fly/Caddyfile`), la versión, `node tests/mesa-carpeta.mjs` y `node tests/fly.mjs`; PR, fusionar, Pages y Fly | Claude, con el OK de Kevin | 45 min |
 | 9 | La Mesa del Mac contra el servidor vacío: «Usar aquí» y `MESA.nube.subirTodo()`, con las fotos desde los originales | sola, en segundo plano | 30–60 min |
 | 10 | «Web del cliente» → «Enviar todo» en cada cliente | Kevin | 20 min |

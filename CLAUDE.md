@@ -55,6 +55,9 @@ Aquí, el mapa y las reglas.
   cuentas, avisos, guardia, vídeos; lo del real sin vuelta atrás pide `--si`, D-707, D-708), `tools/zernio.mjs` (la API de Zernio,
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
   y `docs/volver-a-trabajar.md` (D-484, D-705).
+- **Finanzas y Personal comparte los dos proyectos de Supabase** (otro repo, `finanzas-personal`; D-730): son suyos los esquemas `nucleo`, `finanzas` y
+  `personal`, `public.fp_*`, el almacén `finanzas` (políticas `finanzas_…`) y las funciones, tareas y secretos `fp-…` y `FP_…` (en pruebas desde su lote F1; en el
+  real desde el F10). No se tocan desde aquí, y `public.es_dueno()` no cambia de nombre ni de sentido sin mirar allí.
 - **El portal también en Fly.io** (D-468; `fly/`, `.github/workflows/fly.yml`): desde el 20/12/2026 `clientes.` apunta a Fly (A `137.66.35.111`, TTL 300; sin AAAA hasta probarlo desde una red con IPv6). Vuelta atrás: CNAME
   `clientes` → `uribevisuals-clientes.pages.dev`.
 - Una función nueva grande va en su propio archivo, como `libre.js`.
@@ -132,7 +135,7 @@ Aquí, el mapa y las reglas.
 - El aislamiento del portal tiene su prueba contra el proyecto de pruebas de Supabase, nunca el real:
   `node tests/portal-aislamiento.mjs`. Antes de cada PR que toque el servidor, el portal o lo que la Mesa envía, entera en verde.
 - El servidor de la Mesa (esquema `mesa`, D-251), igual, contra el proyecto de pruebas y nunca el real: `node tests/mesa-servidor.mjs`
-  (necesita `node tools/web.mjs mesa pruebas` aplicado). Antes de cada PR que toque `servidor/mesa.sql`, entera en verde.
+  (necesita `node tools/web.mjs mesa pruebas` aplicado; sin red, `--sin-red`: las políticas del almacén, JP1). Antes de cada PR que toque `servidor/mesa.sql`, entera en verde.
 - La entrada de la Mesa en el servidor (D-262: el código de la app, el interruptor `exigir_codigo`, «¿Olvidaste?» y el rescate),
   contra el proyecto de pruebas y nunca el real: `node tests/entrada-servidor.mjs` (deja el interruptor como estaba). Los Kevin
   inventados de las pruebas del servidor entran con el código de su app (`tests/codigo-app.mjs`). Antes de cada PR que toque

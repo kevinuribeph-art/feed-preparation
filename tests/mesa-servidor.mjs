@@ -9,7 +9,8 @@
 // nadie más que Kevin usa las funciones, el esquema `mesa` ni el almacén `mesa`. Al final, también si algo falla o con Ctrl-C,
 // borra sus filas, archivos, usuarios y su fila de dueño, y deja el turno (sin bajar nunca su número), la mínima y la época
 // como estaban.
-//   node tests/mesa-servidor.mjs
+//   node tests/mesa-servidor.mjs [--sin-red]
+// Con `--sin-red`, solo la JP1 (qué políticas del almacén se admiten, con listas inventadas): sin claves y sin salir a la red.
 // Necesita en .env: SUPABASE_ACCESS_TOKEN, SUPABASE_PRUEBAS_REF, SUPABASE_PRUEBAS_PUBLICA y SUPABASE_PRUEBAS_SECRETA, y el
 // esquema del portal aplicado (`node tools/web.mjs esquema pruebas`). Aplica él mismo `node tools/web.mjs mesa pruebas`.
 // Un rechazo de una función `mesa_*` llega con HTTP 200 y `{ok: false, error: {codigo, http, mensaje}}` (así su fila de
@@ -21,7 +22,44 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { proyecto, rest, cab, pedir, gestion, tapar, clave, usuarioPorCorreo, Fallo } from '../tools/web.mjs';
 import { conCodigo, verificar } from './codigo-app.mjs';   // Kevin entra con el código de su app (D-262)
 
-if (process.argv.slice(2).some(a => a !== 'pruebas')) { console.error('esta prueba solo corre contra el proyecto de pruebas'); process.exit(1); }
+const ARGS = process.argv.slice(2);
+if (ARGS.some(a => !['pruebas', '--sin-red'].includes(a))) { console.error('esta prueba solo corre contra el proyecto de pruebas (o --sin-red)'); process.exit(1); }
+
+let fallos = 0, n = 0;
+const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra ? ' · ' + tapar(extra).slice(0, 240) : '')); } };
+
+// ---- Mesa y Finanzas · lote M1 ----
+// Las políticas del almacén (`pg_policies` del esquema `storage`): qué sobra y qué falta; vacío, todo en orden. Solo las del
+// portal (`archivos_`), la Mesa (`mesa_`), los vídeos (`videos_`, D-595) y Finanzas y Personal (`finanzas_`, otra app en el mismo
+// proyecto, D-728): una con otro nombre no debería estar. En `mesa` nadie borra, y las dos restrictivas tienen que seguir.
+function politicasMal(pols) {
+  const mal = pols.filter(y => !/^(archivos|mesa|videos|finanzas)_/.test(y.policyname) || y.policyname === 'mesa_borrar').map(y => 'sobra ' + y.policyname);
+  for (const x of ['mesa_solo_dueno', 'videos_solo_dueno'])
+    if (!pols.some(y => y.policyname === x && y.permissive === 'RESTRICTIVE')) mal.push(`falta ${x} (restrictiva)`);
+  return mal;
+}
+// JP1, sin red: la misma función con listas inventadas.
+function jp1() {
+  console.log('JP1 · Las políticas del almacén, sin red (D-728)');
+  const pol = (policyname, permissive = 'PERMISSIVE') => ({ policyname, permissive });
+  const hoy = [...['archivos_ver', 'archivos_kevin_subir', 'archivos_kevin_cambiar', 'archivos_kevin_borrar', 'mesa_ver', 'mesa_subir', 'videos_ver', 'videos_subir'].map(x => pol(x)),
+    pol('mesa_solo_dueno', 'RESTRICTIVE'), pol('videos_solo_dueno', 'RESTRICTIVE')];
+  const da = (txt, lista, espera = '') => { const r = politicasMal(lista).join(' · '); ok(r === espera, `JP1 ${txt}` + (r === espera ? '' : ` (dice «${r}»)`)); };
+  da('las de hoy, en orden', hoy);
+  da('con las de Finanzas (finanzas_ver, finanzas_subir y su restrictiva), en orden', [...hoy, pol('finanzas_ver'), pol('finanzas_subir'), pol('finanzas_solo_dueno', 'RESTRICTIVE')]);
+  for (const x of ['otra_ver', 'finanzas', 'finanzasver', 'mis_finanzas_ver', 'Finanzas_ver', ' finanzas_ver', 'Enable read access for all users']) da(`«${x}» sobra`, [...hoy, pol(x)], 'sobra ' + x);
+  da('mesa_borrar sobra', [...hoy, pol('mesa_borrar')], 'sobra mesa_borrar');
+  for (const x of ['mesa_solo_dueno', 'videos_solo_dueno']) {
+    da(`sin ${x}, falta`, hoy.filter(y => y.policyname !== x), `falta ${x} (restrictiva)`);
+    da(`${x} que ya no restringe, falta`, hoy.map(y => y.policyname === x ? pol(x) : y), `falta ${x} (restrictiva)`);
+  }
+  da('la restrictiva de Finanzas no vale por la de la Mesa', [...hoy.filter(y => y.policyname !== 'mesa_solo_dueno'), pol('finanzas_solo_dueno', 'RESTRICTIVE')], 'falta mesa_solo_dueno (restrictiva)');
+}
+jp1();
+const final = () => { console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`); process.exit(fallos ? 1 : 0); };
+if (ARGS.includes('--sin-red')) final();
+// ---- fin del lote M1 ----
+
 const P = proyecto('pruebas');
 if (!P.publica || !P.secreta) { console.error('faltan las claves pública y secreta del proyecto de pruebas en .env'); process.exit(1); }
 if (clave('SUPABASE_REF') === P.ref) { console.error('el proyecto de pruebas es el real: esta prueba no corre ahí'); process.exit(1); }
@@ -44,8 +82,6 @@ const RUTA = `${ALM}/${sha(JPG)}.jpg`;                 // por huella, como la Me
 const NOHAY = `${ALM}/${sha('no-hay' + RUN)}.jpg`;     // una ruta que no existe
 const SECRETO = 'secreto-' + RUN;                      // un valor de Kevin que nadie más debe ver
 
-let fallos = 0, n = 0;
-const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra ? ' · ' + tapar(extra).slice(0, 240) : '')); } };
 const es = (r, ...codigos) => codigos.includes(r.status);
 const bien = r => r.ok && r.json && r.json.ok === true;
 const rech = (r, codigo, http) => r.ok && r.json && r.json.ok === false && r.json.error && r.json.error.codigo === codigo && r.json.error.http === http;
@@ -764,9 +800,8 @@ async function main() {
       where t.relkind = 'S' and has_sequence_privilege(r.rol, t.oid, p.p)`);
   ok(!usos.length, 'ningún rol de la API usa el esquema mesa ni tiene permisos en sus tablas', JSON.stringify(usos));
   const pols = await sql(`select policyname, permissive from pg_policies where schemaname = 'storage'`);
-  ok(pols.every(y => /^(archivos|mesa|videos)_/.test(y.policyname)) && !pols.some(y => y.policyname === 'mesa_borrar')
-    && pols.some(y => y.policyname === 'mesa_solo_dueno' && y.permissive === 'RESTRICTIVE') && pols.some(y => y.policyname === 'videos_solo_dueno' && y.permissive === 'RESTRICTIVE'),
-    'en storage solo políticas archivos_*, mesa_* y videos_* (D-595), sin borrar en mesa y con sus dos restrictivas', JSON.stringify(pols));
+  const malPol = politicasMal(pols);
+  ok(!malPol.length, 'en storage solo políticas archivos_*, mesa_*, videos_* (D-595) y finanzas_* (D-728), sin borrar en mesa y con sus dos restrictivas', malPol.join(' · '));
   ok(!(await sql(`select 1 from pg_publication_tables where schemaname = 'mesa'`)).length, 'nada de mesa en las publicaciones de Realtime');
 
   console.log('Almacén mesa');
@@ -880,6 +915,5 @@ async function main() {
 main().catch(e => { fallos++; console.error(tapar(e instanceof Fallo ? e.message : (e.stack || e))); })
   .finally(async () => {
     await cerrar();
-    console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`);
-    process.exit(fallos ? 1 : 0);
+    final();
   });

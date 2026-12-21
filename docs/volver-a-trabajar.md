@@ -24,7 +24,11 @@ En total, unos 45 minutos.
    iba por delante de la copia abre antes, el servidor le rechaza el cursor y hace lo mismo que con la época nueva; pero en
    cuanto alguien escribe en la copia restaurada eso deja de ser seguro, así que no lo dejes para luego. Lo que nunca se hace es
    poner la época nueva antes de restaurar.
-4. **Abre primero la Mesa del Mac que estaba al día** (la que tenía el turno), sin cambiar nada antes en el iPhone ni en otro
+4. **Finanzas y Personal, igual.** Hasta que esa app se publique, este paso no aplica. La copia devuelve atrás la base entera,
+   también sus esquemas (`nucleo`, `finanzas` y `personal`): época nueva también para ella, antes de abrirla en ningún aparato, y
+   después abre primero el aparato que estaba al día. La orden la crea su repositorio (`finanzas-personal`); todavía no existe y se
+   pone aquí al publicarla (D-729). `mesa-epoca` solo cambia la de la Mesa.
+5. **Abre primero la Mesa del Mac que estaba al día** (la que tenía el turno), sin cambiar nada antes en el iPhone ni en otro
    aparato: un cambio de otro aparato antes de que el Mac abra no se distingue de lo restaurado. Al ver la época nueva, la Mesa
    baja todo otra vez (D-705; si se corta o recargas a medias, sigue igual al volver):
    - lo que aquí era **más nuevo** que la copia restaurada (y lo que estaba en cola) va a «Quedó sin subir», con «al abrir llegó
@@ -32,14 +36,14 @@ En total, unos 45 minutos.
    - lo que aquí iba atrasado se pone al día;
    - lo que la copia no tiene (lo que se creó después de la copia) sube solo, como nuevo;
    - lo que está igual no se toca.
-5. **Repasa «Nube → Quedó sin subir»** (la pastilla «N sin subir» de arriba): «Subir encima» en lo tuyo que es más nuevo; «Descartar» en lo
+6. **Repasa «Nube → Quedó sin subir»** (la pastilla «N sin subir» de arriba): «Subir encima» en lo tuyo que es más nuevo; «Descartar» en lo
    que no. 10–20 min, según lo que haya.
-6. **En los demás navegadores y en el iPhone**, ábrelos después. Uno que iba atrasado solo se pone al día. Si aun así aparece
+7. **En los demás navegadores y en el iPhone**, ábrelos después. Uno que iba atrasado solo se pone al día. Si aun así aparece
    algo en su «Quedó sin subir», es de antes: «Descartar», salvo que sepas que es más nuevo.
-7. **Las fotos y los vídeos:** en el Mac, la comprobación de las fotos de la nube (`MESA.nube.comprobar()`, la que da «Comprobar»
+8. **Las fotos y los vídeos:** en el Mac, la comprobación de las fotos de la nube (`MESA.nube.comprobar()`, la que da «Comprobar»
    en verde) dice si falta alguna arriba, y `MESA.nube.subirTodo()` la sube otra vez. Un vídeo que falte, desde el SSD o Edits.
-8. **La web de los clientes:** «Web del cliente» → «Enviar todo» en cada cliente, porque su web volvió a lo de la copia.
-9. **Comprobar:** `node tools/web.mjs actividad real 1` (solo lee) y una publicación de prueba con la cuenta de ensayo
+9. **La web de los clientes:** «Web del cliente» → «Enviar todo» en cada cliente, porque su web volvió a lo de la copia.
+10. **Comprobar:** `node tools/web.mjs actividad real 1` (solo lee) y una publicación de prueba con la cuenta de ensayo
    (`observador`, D-659).
 
 Se pierde, como mucho, un día de lo que solo estaba en el servidor (lo de los clientes y la actividad).
@@ -84,12 +88,13 @@ unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
 | 4 | `zernio real --si`, `avisos real --si`, `avisos-tarea real si --si` y `avisos-zernio real si --si` | Claude | 10 min |
 | 5 | `guardia real --si`, `guardia-tarea real si --si`, `caducidades real poner --si` (las fechas, de `.claude/guardia.json`), `videos real --si` y `videos-tarea real si --si` | Claude | 15 min |
 | 6 | La cuenta de Kevin: `dueno`, el código de su app (uno nuevo) y `codigo real si --si` | Kevin y Claude | 15 min |
-| 7 | La dirección y la clave pública nuevas donde se nombran (`portal/config.js`, `mesa/mesa.js`, `mesa/_headers`, `portal/_headers` y `fly/Caddyfile`), la versión, `node tests/mesa-carpeta.mjs` y `node tests/fly.mjs`; PR, fusionar, Pages y Fly | Claude, con el OK de Kevin | 45 min |
-| 8 | La Mesa del Mac contra el servidor vacío: «Usar aquí» y `MESA.nube.subirTodo()`, con las fotos desde los originales | sola, en segundo plano | 30–60 min |
-| 9 | «Web del cliente» → «Enviar todo» en cada cliente | Kevin | 20 min |
-| 10 | Las altas del portal otra vez, una por persona (`alta real … --si`): cada una recibe la bienvenida y entra con un código | Claude, con el OK de Kevin | 20 min |
-| 11 | El iPhone: entrar y «Recibir avisos aquí» (la suscripción vieja no vale con las claves de avisos nuevas) | Kevin | 5 min |
-| 12 | Comprobar: `cuentas real`, `actividad real` y una publicación de prueba con la cuenta de ensayo | Claude | 15 min |
+| 7 | Finanzas y Personal, si ya está publicada: sus esquemas, funciones, secretos y tareas, con las órdenes de su repositorio (`finanzas-personal`), siempre después de `esquema real` y `mesa real`, porque usa `public.es_dueno()`; la dirección y la clave pública nuevas en su app; y sus datos, como diga su repositorio (D-729) | Claude, con el OK de Kevin | sin medir |
+| 8 | La dirección y la clave pública nuevas donde se nombran (`portal/config.js`, `mesa/mesa.js`, `mesa/_headers`, `portal/_headers` y `fly/Caddyfile`), la versión, `node tests/mesa-carpeta.mjs` y `node tests/fly.mjs`; PR, fusionar, Pages y Fly | Claude, con el OK de Kevin | 45 min |
+| 9 | La Mesa del Mac contra el servidor vacío: «Usar aquí» y `MESA.nube.subirTodo()`, con las fotos desde los originales | sola, en segundo plano | 30–60 min |
+| 10 | «Web del cliente» → «Enviar todo» en cada cliente | Kevin | 20 min |
+| 11 | Las altas del portal otra vez, una por persona (`alta real … --si`): cada una recibe la bienvenida y entra con un código | Claude, con el OK de Kevin | 20 min |
+| 12 | El iPhone: entrar y «Recibir avisos aquí» (la suscripción vieja no vale con las claves de avisos nuevas) | Kevin | 5 min |
+| 13 | Comprobar: `cuentas real`, `actividad real` y una publicación de prueba con la cuenta de ensayo | Claude | 15 min |
 
 Sin probar contra un proyecto nuevo de verdad: que el Mac, con la época nueva, lo marque todo sin versión y lo suba (NS4.8 de
 `tests/nube-simulada.mjs`) y que un segundo aparato no lo tome (NS15.7).

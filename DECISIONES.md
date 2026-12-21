@@ -631,6 +631,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-724 · 16/12 · «Stack» de `CLAUDE.md`, un mapa corto: `CLAUDE.md`, que se carga en cada conversación, lleva en…
 - D-727 · 20/12 · La privacidad y el aviso legal del portal, sin huecos y según lo que hace el portal: al terminar se quita el acceso y, en 30 días, la cuenta y lo escrito; «Salir» deja el correo en el navegador; Claude (Anthropic), en un párrafo aparte: sin contrato de encargo (plan Max) y sin entrenar con ellos
 - D-728 · 22/12 · En el almacén de Supabase, solo políticas `archivos_`, `mesa_`, `videos_` y `finanzas_` (Finanzas y Personal, otra app en el mismo proyecto); una con otro nombre hace fallar `tests/mesa-servidor.mjs`
+- D-729 · 22/12 · Tras restaurar una copia de Supabase, época nueva también para Finanzas y Personal, antes de abrirla (cuando esté publicada); en un proyecto nuevo, va después de la Mesa (`docs/volver-a-trabajar.md`)
 
 ## Sustituidas
 

@@ -220,7 +220,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-166 · 09/11 · Cinco fallos de la 4.10, comprobados con ratón y teclado reales: Bandeja: el título de una foto…
 - D-167 · 09/11 · Fuera `M.showOut` y `M.diseno._sustituir`, que no usaba nada: antes de quitarlos se comprobó en…
 - D-176 · 10/11 · Ajustes de la revisión estética, parte A del encargo: Icono de la página: `index.html` lleva `<link… → D-265
-- D-180 · 11/11 · La página personal: Entrada: el logo de la cabecera es un botón que abre la página personal, el… → D-181, D-182, D-212, D-219, D-225, D-300, D-371, D-377, D-381, D-411, D-625, D-758, D-760
+- D-180 · 11/11 · La página personal: Entrada: el logo de la cabecera es un botón que abre la página personal, el… → D-181, D-182, D-212, D-219, D-225, D-300, D-371, D-377, D-381, D-411, D-625, D-758, D-760, D-768, D-770, D-771
 - D-181 · 11/11 · Los reels en «Falta programar» de la página personal: los reels del periodo (Reel, Collab Reel y…
 - D-182 · 11/11 · Notas y tareas en grande: un clic en una tarea o una nota de la página personal (Lista, Semana, Mes… → D-204, D-205, D-209, D-385, D-760
 - D-183 · 11/11 · Detalles y subtareas de una tarea: en pequeño, una tarea sigue diciendo su título; si tiene… → D-380
@@ -264,7 +264,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-232 · 17/11 · Cobros: datos y estados: cada factura es un registro del almacén `cobros`: `{id, cliente, periodo… → D-288, D-304
 - D-233 · 17/11 · «Editar cliente» con «Datos · Cobros»: el diálogo guarda en el cliente que abre, no en el del… → D-533
 - D-234 · 17/11 · Cobros de un esporádico: en su ficha, «Cobros» con la misma tabla sin cuota: un cobro por sesión y… → D-377
-- D-235 · 17/11 · Ingresos en la página personal: cada bloque de cliente, mensual o esporádico, lleva debajo una… → D-288, D-304, D-577, D-611
+- D-235 · 17/11 · Ingresos en la página personal: cada bloque de cliente, mensual o esporádico, lleva debajo una… → D-288, D-304, D-577, D-611, D-768
 - D-236 · 17/11 · Una factura retrasada en Avisos: «Se ha pasado» lleva también cada factura retrasada como una línea…
 - D-237 · 17/11 · «Tus pagos» en la «Vista cliente»: arriba de la columna derecha: «Tus pagos · <cuota> al mes»; si… → D-288, D-308, D-376
 - D-238 · 17/11 · El porqué y cómo fue de cada mes, datos: un almacén nuevo, `meses` (IndexedDB 21, archivo v19), con… → D-379
@@ -414,7 +414,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-383 · 28/11 · Preguntas con respuesta en una sesión o reunión: el apartado «Preguntas» deja de ser texto libre… → D-464
 - D-384 · 28/11 · La hora de una tarea: al crearla y en su tarjeta, el calendario de su fecha lleva una fila al pie…
 - D-385 · 28/11 · Notas «Hechas» y eliminar con «Deshacer»: una nota «Hecha» no se borra: baja plegada a «Hechas · N»… → D-760
-- D-386 · 28/11 · Los esporádicos en el iPhone: en «Clientes» del iPhone, el mismo selector que en el Mac, «Mensuales…
+- D-386 · 28/11 · Los esporádicos en el iPhone: en «Clientes» del iPhone, el mismo selector que en el Mac, «Mensuales… → D-772
 - D-387 · 28/11 · «Tareas · Notas» en la pestaña Tareas del iPhone: en la pestaña Tareas, un selector de dos vistas…
 - D-388 · 28/11 · Deslizar una fila en el iPhone: en la pestaña Tareas (sus dos vistas) y en la página de un… → D-427, D-501
 - D-389 · 28/11 · Con una hoja abierta, la página de detrás del iPhone no se mueve: Era propio de Safari: un gesto…
@@ -442,7 +442,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-420 · 29/11 · El ojo, con un aviso y «Deshacer»: abrir o cerrar un ojo que cambia lo que viaja a su web (de un…
 - D-421 · 30/11 · Las líneas entre filas, también en oscuro: en oscuro, `--line2` pasa de #2F2822 (el mismo color que…
 - D-423 · 30/11 · La campaña en el iPhone: desde el iPhone se añaden, cambian y borran (deslizando, con «Deshacer»)… → D-462, D-463
-- D-424 · 30/11 · «Clientes» en el iPhone: bajo cada cliente, su campaña en marcha y la línea de su factura más… → D-509
+- D-424 · 30/11 · «Clientes» en el iPhone: bajo cada cliente, su campaña en marcha y la línea de su factura más… → D-509, D-768, D-772
 - D-425 · 30/11 · Crear una sesión o una reunión desde el iPhone: «Nuevo» de un esporádico ofrece Tarea · Nota ·… → D-580
 - D-426 · 30/11 · Marcar una entrega entregada desde el iPhone: cada entrega lleva la casilla de una tarea; marcada… → D-509
 - D-427 · 30/11 · «Eliminar» al deslizar, en terracota: en el iPhone, el botón «Eliminar» de una fila deslizada va en…
@@ -583,7 +583,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-639 · 07/12 · Lo que el servidor cruza con Zernio sigue con todas las publicaciones de un cliente que ya no está…
 - D-640 · 07/12 · Ver y filtrar los clientes por su estado en el Mac: en «Clientes» de la página personal, junto a… → D-759
 - D-641 · 07/12 · Cambiar el estado de un cliente en el Mac: el bloque de un mensual en «Clientes» gana su clic…
-- D-642 · 07/12 · El estado de un cliente en el iPhone: en «Clientes», junto al título, la píldora «Activos 4 ⌄» con… → D-759
+- D-642 · 07/12 · El estado de un cliente en el iPhone: en «Clientes», junto al título, la píldora «Activos 4 ⌄» con… → D-759, D-772
 - D-643 · 07/12 · Dónde se cambia el estado de un mensual en el iPhone: en «Clientes», la tarjeta de un cliente se…
 - D-645 · 08/12 · Los avisos por lo que son: sus datos y «Falta programar»: el registro `ajustes` del almacén…
 - D-646 · 08/12 · «Avisos» del iPhone por lo que son: la página `#avisos` deja sus tres apartados por momento: una…
@@ -647,10 +647,16 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-735 · 22/12 · «Efectivo» en la hoja «Cobros» del iPhone, con su «Deshacer»
 - D-756 · 22/12 · En la hoja «Estado» del iPhone, el motivo de un estado que no se puede poner baja de línea y se lee entero; en las listas el estado sigue en una línea
 - D-757 · 22/12 · El diálogo de cobro de una campaña guarda solo lo que se cambia en él, sobre el cobro como está; `MESA.cobros.cargar` conserva su campaña; en el iPhone, un cobro que el Mac quitó y volvió a cobrar se pregunta
-- D-758 · 22/12 · Los clientes de la página personal, en filas de 1 y de 2: fuera el 5; quien lo tenía guardado ve 2
+- D-758 · 22/12 · Los clientes de la página personal, en filas de 1 y de 2: fuera el 5; quien lo tenía guardado ve 2 → D-771
 - D-759 · 22/12 · La píldora del estado («Activos N ⌄») sale siempre que haya alguien en la lista, en el Mac y en el iPhone; su menú lleva siempre «Activos» y «En pausa», en gris con 0
 - D-760 · 22/12 · Tareas del Mac, sin notas: ni botón, ni fila, ni «Notas» al arrastrar; los círculos, solo de quien tiene algo que se vea; la página de un esporádico no cambia
 - D-761 · 22/12 · Ninguna nota se pierde: las que quedan sin hacer y no son de un esporádico salen al final de «Sin fecha» y, arrastradas, pasan a tarea (`MESA.personal.notasSueltas()`)
+- D-768 · 22/12 · La tarjeta de un mensual, la misma en el PC y en el iPhone: «Siguiente», 14 días en verde o terracota, su frase, sus dos meses y su cobro; sin puntos, cabecera de días ni recuentos
+- D-769 · 22/12 · «Programada» en la tarjeta es lo mismo que en Avisos (los reels y lo que falló, también); la frase: «Nada programado», «Falta desde el…» o «Programado hasta el…»
+- D-770 · 22/12 · Lo urgente de cada cliente, un motivo y su grupo (Hoy, Pronto, Esperando al cliente, Al día), una vez en el núcleo; las tarjetas, por ese orden; las pestañas, en el suyo
+- D-771 · 22/12 · Las tarjetas en el PC: de 2 como en el iPhone (320 px cada una como poco), de 1 en una línea desde 900 px; «Semana · Mes» ya solo manda en Avisos
+- D-772 · 22/12 · En el iPhone, el título de «Clientes» dice la parte, sin línea debajo; bajo la tarjeta, su cobro y su campaña; un cobro pendiente, en latón
+- D-773 · 22/12 · Un mensual que no está activo no pide nada en su tarjeta: ni frase ni «Sin crear», sus días en gris; su cobro se queda
 
 ## Sustituidas
 

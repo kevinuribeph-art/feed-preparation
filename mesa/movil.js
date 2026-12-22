@@ -1268,7 +1268,10 @@
       for (const [k, v] of HOY_SALE) if (v.n < n0) HOY_SALE.delete(k);   // applied before this read started: it already sees it
     } catch (e) { if (n0 > HOY_OK) L.error.hoy = 'No se pudo leer Hoy.'; }   // an older read that fails doesn't hide a newer one
   }
+  let CLI_N = 0, CLI_OK = 0;   // numbered, as Hoy's (D-507): an older read never replaces a newer one
   async function leerClientes() {
+    const n0 = ++CLI_N;
+    leerFallos();   // as in Hoy: what Zernio said is in the cards too (D-769); if it brings something, they are read again (clientesAlDia)
     try {
       try { if (X().cob && X().cob.leer) await X().cob.leer(); } catch (e) { /* without its payments, no payment line nor what is urgent about them (D-770) */ }
       const R = await M.personal.datos({ modo: 'mes', desp: 0, avTareas: false }), boards = (await X().idbAll('boards')) || [];
@@ -1276,8 +1279,15 @@
       for (const c of X().CL || []) if (!KIT.has(c.id) && M.personal._p && M.personal._p.kitColor) { KIT.set(c.id, null); M.personal._p.kitColor(c.id, { boards }).then(v => { if (v) { KIT.set(c.id, v); if (RUTA.p === 'clientes') pintar(); } }, () => {}); }
       const esps = M.personal.esporadicos ? await M.personal.esporadicos() : [];   // the sporadic clients, with their next appointment (D-386)
       for (const id of [...R.filas.map(f => f.c.id), ...esps.map(e => e.id)]) await leerLineas(id, true);   // its campaign in progress, under it (D-424)
-      L.clientes = { R, boards, esps }; L.error.clientes = '';
-    } catch (e) { L.error.clientes = 'No se pudo leer los clientes.'; }
+      if (n0 < CLI_OK) return;
+      CLI_OK = n0; L.clientes = { R, boards, esps }; L.error.clientes = '';
+    } catch (e) { if (n0 > CLI_OK) L.error.clientes = 'No se pudo leer los clientes.'; }
+  }
+  // Clientes in sight, read again when its cards got old: the moment of a post passed (they say its hour, «Siguiente: foto, hoy 19:00») or
+  // Zernio said something. Each minute, on coming back to the app and on entering it; what is in use waits (pintarSiQuieto)
+  function clientesAlDia() {
+    const C = L.clientes; if (RUTA.p !== 'clientes' || !C || !(C.viejo || X().ahora() >= C.R.hasta)) return false;
+    leerClientes().then(pintarSiQuieto); return true;
   }
   async function leerTareas() {
     try { L.tareas = await M.personal.lista(); L.sueltas = await M.personal.notasSueltas(); L.hechasHoy = M.personal.hechasHoy ? await M.personal.hechasHoy() : []; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
@@ -1361,7 +1371,8 @@
   const estAhora = (id, est0) => { const o = enCurso(null, id, 'cliEstado'); return o && o.valor ? o.valor.estado : est0; };
   function cestLista() {   // the list of Clientes shown and its states
     const C = L.clientes, esp = CVISTA === 'esporadicos', Es = X().estado; if (!C) return null;
-    const filas = C.R.filas, E = C.esps || [], estF = f => estAhora(f.c.id, Es ? Es.de(f.c) : 'activo'), estE = e => estAhora(e.id, e.estado || 'activo');
+    // a card, with the state being saved too: one put on pause stops asking at once (D-773)
+    const estF = f => Es ? Es.de(f.c) : 'activo', filas = C.R.filas.map(f => { const e = estAhora(f.c.id, estF(f)); return e === estF(f) ? f : C.R.con(f, e); }), E = C.esps || [], estE = e => estAhora(e.id, e.estado || 'activo');
     const kind = esp ? 'esporadicos' : 'mensuales', ce = cestDe(kind, esp ? E.map(estE) : filas.map(estF));
     return { kind, ce, filas: ce.k ? filas.filter(f => estF(f) === ce.k) : filas, esps: ce.k ? E.filter(e => estE(e) === ce.k) : E };
   }
@@ -2383,6 +2394,7 @@
     const entraCmp = r.p === 'cmp' && (ULT_P !== 'cmp' || ULT_A !== r.a);   // a campaign, read again on entering (D-394): back from its meeting, with what was answered
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
+    const entraCl = r.p === 'clientes' && ULT_P !== 'clientes';   // drawn as it was read, and read again if it got old
     const entraAv = r.p === 'avisos' && ULT_P !== 'avisos';   // «Avisos» (D-474): lo encendido y este iPhone, leídos al entrar
     const entraAj = r.p === 'ajustes' && ULT_P !== 'ajustes';   // «Ajustes» (D-520): lo encendido, leído al entrar; el foco, en su título
     if ((r.p === 'pub' && (ULT_P !== 'pub' || ULT_A !== r.a || ULT_B !== r.b)) || (r.p === 'hoy' && ULT_P !== 'hoy')) leerFallos();   // lo que dijo Zernio, al entrar en una publicación o en Hoy (D-472)
@@ -2394,6 +2406,7 @@
       else if (entraConv) { relerConv(); if (r.p === 'mes' && L.vista.client) { const k = r.a; leerLineas(L.vista.client, true).then(() => { if (RUTA.p === 'mes' && RUTA.a === k) pintarSiQuieto(); }); } }   // back on its month (from its campaign): drawn at once, its line read and drawn again   // back on its month (from its campaign): its line, as it is now
     } else if (r.p === 'hoy' && !L.hoy && !L.error.hoy) { dibujar(pantHoy()); await leerHoy(); if (n !== pintando) return; }
     else if (r.p === 'clientes' && !L.clientes && !L.error.clientes) { dibujar(pantClientes()); await leerClientes(); if (n !== pintando) return; }
+    else if (r.p === 'clientes' && entraCl) clientesAlDia();
     else if (r.p === 'tareas' && !L.tareas && !L.error.tareas) { dibujar(pantTareas()); await leerTareas(); if (n !== pintando) return; }
     else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a, true); if (n !== pintando) return; }
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
@@ -3477,7 +3490,7 @@
   function alDia() {
     if (raiz.hidden || D.visibilityState === 'hidden' || ST.guardando) return false;   // un cambio a medias: al tic siguiente
     let d = ''; try { d = hoy(); } catch (e) { return false; }
-    if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return false; }
+    if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return clientesAlDia(); }
     DIA_LEIDO = d; releer(); return true;
   }
   W.setInterval(alDia, 60000); D.addEventListener('visibilitychange', alDia); W.addEventListener('pageshow', alDia);
@@ -4579,6 +4592,8 @@
   // cuando cambian los avisos (aquí, en otra pestaña o lo que dijo Zernio): la vista del tablero abierto y lo que se ve, como están ahora
   if (hayAv()) D.addEventListener('mesa-avisos', () => {
     try { if (L.vista) { const vv = MV().vista(); if (vv && vv.key === L.vista.key) L.vista = vv; } } catch (e) { /* la vista dice lo suyo */ }
+    if (L.clientes) L.clientes.viejo = true;   // its cards say what failed (D-769)
+    if (clientesAlDia()) return;
     if (RUTA.p === 'hoy' && L.hoy) leerHoy().then(pintarSiQuieto);   // una Programada que falló deja de «pasar sola»: Hoy la cuenta en «Se ha pasado»
     else pintarSiQuieto();
   });

@@ -223,7 +223,7 @@
   function cosas(D, Q, V, { t, hoy, tareas, todo }) {
     const X = I(), man = addD(hoy, 1), enV = d => d && d >= V.a0 && d <= V.a1, items = [];
     for (const o of Q.P) {
-      const { s, B, dia, hora, reel, ya, e } = o; if (o.e0 === 'cancelado' || !s.date || e === 'publicado' || !ve(o.clientes, 'pub')) continue;
+      const { s, B, dia, hora, reel, ya, e } = o; if (o.e0 === 'cancelado' || !dia || e === 'publicado' || !ve(o.clientes, 'pub')) continue;
       const base = { tipo: 'post', s, B, clientes: o.clientes, copias: o.copias, clase: o.k, e, dia, hora, reel, ts: o.ts };
       if (ya) { items.push({ ...base, cat: 'pasado', mano: reel && e === 'aprobado' }); continue; }
       if (dia === hoy || dia === man) { items.push({ ...base, cat: dia === hoy ? 'hoy' : 'man', mano: reel && e !== 'programado' }); continue; }   // today and tomorrow apart (D-212)
@@ -279,7 +279,8 @@
       for (const e of c.entregables || []) {
         const f = KC.fecha(c, e); if (!f || e.estado === 'hecho' || e.estado === 'aprobado') continue;
         const it = { tipo: 'centrega', c, e, clientes: [c.cliente], dia: f, ts: utc(f) };
-        if (e.estado === 'aprobar') { if (f <= V.a1) items.push({ ...it, cat: 'espera', pronto: enV(f), lleva: 0 }); continue; }
+        if (e.estado === 'aprobar' && f <= V.a1) { items.push({ ...it, cat: 'espera', pronto: enV(f), lleva: 0 }); continue; }
+        if (e.estado === 'aprobar' && !todo) continue;
         if (f < hoy) items.push({ ...it, cat: 'pasado' }); else if (todo) items.push({ ...it, cat: f === hoy ? 'hoy' : 'prox' });
       }
     }
@@ -294,7 +295,8 @@
   }
   function calcular(D) {
     const X = I(), t = X.ahora(), hoy = X.hoy(), man = addD(hoy, 1), V = ventana(), Q = prep(D);
-    for (const o of Q.P) estadoPub(o, t, hoy);
+    let hasta = Infinity;                      // the next moment a post of today or later passes: from then on, this reading is old
+    for (const o of Q.P) { estadoPub(o, t, hoy); if (!o.sinHora && o.ts > t && o.ts < hasta) hasta = o.ts; }
     const items = cosas(D, Q, V, { t, hoy, tareas: st.avTareas });
     // the last month's «Cómo fue» (D-362): from the 3rd (its last posts still add reach a couple of days), one notice in «Hoy»
     // with the monthly clients that published (or scheduled) that month and have no summary of it yet; it goes on its own once Claude loads
@@ -311,7 +313,8 @@
     const cuenta = c => items.filter(x => x.cat === c && !x.hecha).length;
     const filas = D.CL.map(c => fila(c, D, Q, hoy));   // in the tabs' order; the lists of Clientes, by `porUrgencia`
     let urg = null;                            // only where it is drawn (Clientes), once per reading
-    return { items, filas, V, hoy, man, urgencia: () => urg || (urg = urgencia(D, Q, filas, t, hoy)), cifras: { pasado: cuenta('pasado'), hoy: cuenta('hoy'), man: cuenta('man'), espera: cuenta('espera'), falta: cuenta('falta') } };
+    // con: a row as it would be with another state of its client (the one the iPhone is still saving, D-642)
+    return { items, filas, V, hoy, man, hasta, con: (f, estado) => fila({ ...f.c, estado }, D, Q, hoy), urgencia: () => urg || (urg = urgencia(D, Q, filas, t, hoy)), cifras: { pasado: cuenta('pasado'), hoy: cuenta('hoy'), man: cuenta('man'), espera: cuenta('espera'), falta: cuenta('falta') } };
   }
   // a notice's mark (D-190, D-222, D-300): what isn't scheduled or isn't done, today amber, tomorrow its band, gone past red; a
   // task as a post; a session only once it went past (one of today, as it is); the stories, none; an invoice, a delivery or an
@@ -343,6 +346,7 @@
   const elDia = (d, hoy) => (Math.abs(difD(hoy, d)) < 2 ? '' : 'el ') + diaCerca(d, hoy), delDia = (d, hoy) => (Math.abs(difD(hoy, d)) < 2 ? 'de ' : 'del ') + diaCerca(d, hoy);
   const fechaCorta = (d, hoy) => nb(corto(d) + conAno(d, hoy));
   const cuantos = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const haceD = (d, hoy) => { const n = difD(d, hoy); return n === 1 ? 'ayer' : nb(`hace ${n} días`); };   // of a day gone past (Tareas on the iPhone and what is urgent)
   const TIPO_K = { r: 'Reel', c: 'Carrusel', f: 'Foto' };
   // a client's month by its name; with a cycle that doesn't start on the 1st, its days («15 dic – 14 ene»): it isn't December's
   const mesNombre = (m, cd) => { if (cd === 1) { const n = MESL[+m.slice(5, 7) - 1]; return n[0].toUpperCase() + n.slice(1); }
@@ -351,8 +355,8 @@
   // `frase`, up to when it is scheduled. Of a client that doesn't see its posts (a lead, paused… D-638), only what there is: nothing
   // is missing, nothing is asked (D-773)
   function fila(c, D, Q, hoy) {
-    const X = I(), bs = D.boards.filter(b => b.client === c.id), cont = !!(X.esContenido && X.esContenido(c.id)) && !!X.ent, cd = cont ? 1 : +c.cycleDay || 1;
-    const m1 = X.cycleOfDay(hoy, cd) || hoy.slice(0, 7), pide = ve([c.id], cont ? 'entrega' : 'pub'), creado = m => bs.some(b => mesesDe(b).includes(m));
+    const X = I(), E = X.estado, bs = D.boards.filter(b => b.client === c.id), cont = !!(X.esContenido && X.esContenido(c.id)) && !!X.ent, cd = cont ? 1 : +c.cycleDay || 1;
+    const m1 = X.cycleOfDay(hoy, cd) || hoy.slice(0, 7), pide = !E || E.ve(E.de(c), cont ? 'entrega' : 'pub'), creado = m => bs.some(b => mesesDe(b).includes(m));
     const meses = [m1, X.addMonths(m1, 1)].map(m => {
       const B = bs.filter(b => mesesDe(b).includes(m)).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0] || null, p = B && !cont ? pasoDe(B, m) : null;
       return { m, B, paso: p, nombre: mesNombre(m, cd), txt: p ? (X.PASOS.find(x => x[0] === p) || X.PASOS[0])[1] : 'Sin crear', k: p ? (p === 'programado' || p === 'publicado' ? 'ok' : '') : pide ? 'falta' : 'mudo' };
@@ -369,10 +373,10 @@
       const tarde = pend.some(r => r.fecha < hoy), una = pend.length === 1 && pend[0].cuanto.trim();
       if (pend.length && pide) frase = { k: tarde ? 'tarde' : '', txt: una ? `${una} por entregar` : cuantos(pend.length, 'entrega pendiente', 'entregas pendientes') };
     } else {
-      const l = (Q.porCli.get(c.id) || []).filter(o => o.e0 !== 'cancelado' && o.s.date).sort((a, b) => a.dia.localeCompare(b.dia) || a.ts - b.ts);
+      const l = (Q.porCli.get(c.id) || []).filter(o => o.e0 !== 'cancelado' && o.dia).sort((a, b) => a.dia.localeCompare(b.dia) || a.ts - b.ts);
       for (const o of l) { const x = at.get(o.dia); if (x) x.l.push(o); }
-      for (const x of dias) if (x.l.length) { const f = x.l.filter(faltaPub), ya = f.length && f.every(o => o.ya), y = f.length < x.l.length ? f.length + ' ' : '';
-        x.k = !f.length ? 'ok' : pide ? 'falta' : 'mudo'; x.txt = cuantos(x.l.length, 'publicación', 'publicaciones') + ', ' + (f.length ? y + (ya ? 'sin publicar' : 'sin programar') : x.l.length === 1 ? 'programada' : 'programadas'); }
+      for (const x of dias) if (x.l.length) { const f = x.l.filter(faltaPub), ya = f.length && f.every(o => o.ya), y = f.length < x.l.length ? f.length + ' ' : '', p = x.l.filter(o => o.e === 'publicado').length, r = x.l.length - p, una = x.l.length === 1;
+        x.k = !f.length ? 'ok' : pide ? 'falta' : 'mudo'; x.txt = cuantos(x.l.length, 'publicación', 'publicaciones') + ', ' + (f.length ? y + (ya ? 'sin publicar' : 'sin programar') : [p && (una ? 'publicada' : (r ? p + ' ' : '') + (p === 1 ? 'publicada' : 'publicadas')), r && (una ? 'programada' : (p ? r + ' ' : '') + (r === 1 ? 'programada' : 'programadas'))].filter(Boolean).join(' y ')); }
       const s = l.find(o => !o.ya && o.e !== 'publicado'), esta = o => !o.ya && o.e === 'programado', f1 = l.find(faltaPub);
       if (s) sig = { k: !faltaPub(s) ? 'ok' : pide ? 'falta' : '', txt: `Siguiente: ${TIPO_K[s.k].toLowerCase()}, ${diaCerca(s.dia, hoy)}${s.hora ? nb(' ' + s.hora) : ''}` };
       if (pide) {
@@ -396,7 +400,7 @@
   function urgencia(D, Q, filas, t, hoy) {
     const X = I(), C = X.cob, ids = [...D.CL.map(c => c.id), ...esps().map(e => e.id)], de = new Map(ids.map(id => [id, []])), prox = new Map();
     const pone = (id, g, n, k, txt, ts, cola) => { const l = de.get(id); if (l) l.push({ g, n, k, txt, ts, ...(cola ? { cola } : {}) }); };
-    const tarde = n => `${cuantos(n, 'día', 'días')} tarde`, hace = d => { const n = difD(d, hoy); return n === 1 ? 'ayer' : nb(`hace ${n} días`); };
+    const tarde = n => `${cuantos(n, 'día', 'días')} tarde`, hace = d => haceD(d, hoy);
     const falta = new Map(), falta1 = (id, d, ts) => { const f = falta.get(id); if (!f || d < f.d) falta.set(id, { d, ts }); };
     const FUENTE = { post: 'pub', historias: 'pub', tarea: 'tarea', sesion: 'tarea', cobro: 'cobro', entrega: 'entrega', centrega: 'campana', acuerdo: 'acuerdo' };
     for (const x of cosas(D, Q, { a0: hoy, a1: addD(hoy, 6) }, { t, hoy, tareas: true, todo: true })) {
@@ -432,10 +436,11 @@
     for (const [id, f] of falta) pone(id, 1, 11, 'pub', `Sin programar desde ${elDia(f.d, hoy)}`, f.ts);
     // a month without a board, of who had one: the month in course is today's; the next one, from 14 days before it starts
     for (const f of filas) {
-      if (f.cont || !f.pide || !D.boards.some(b => b.client === f.c.id)) continue;
+      if (f.cont || !f.pide) continue;
+      const tuvo = m => D.boards.some(b => b.client === f.c.id && b.month < m);   // one before it: who starts next month misses nothing in this one
       const cd = String(+f.c.cycleDay || 1).padStart(2, '0'), [a, b] = f.meses, ini = `${b.m}-${cd}`;
-      if (!a.B) pone(f.c.id, 0, 4, 'mes', `${a.nombre} sin crear`, utc(`${a.m}-${cd}`));
-      if (!b.B && difD(hoy, ini) <= 14) pone(f.c.id, 1, 12, 'mes', `${b.nombre} sin crear`, utc(ini));
+      if (!a.B && tuvo(a.m)) pone(f.c.id, 0, 4, 'mes', `${a.nombre} sin crear`, utc(`${a.m}-${cd}`));
+      if (!b.B && tuvo(b.m) && difD(hoy, ini) <= 14) pone(f.c.id, 1, 12, 'mes', `${b.nombre} sin crear`, utc(ini));
     }
     const l = ids.map((id, i) => {
       const m = de.get(id).sort((a, b) => a.n - b.n || a.ts - b.ts), a = m[0], p = prox.get(id);
@@ -1103,7 +1108,7 @@ ${r} .tj-m b.ok{color:var(--ok)}${r} .tj-m b.falta{color:var(--acc-ink)}${r} .tj
   const fechaDe = (parte, hoy) => parte === 'hoy' ? hoy : parte === 'semana' ? addD(hoy, 1) : '';
   // l: rows as itemMovil gives them (the phone puts what is being saved on top); hechas: those of «Hechas hoy», the latest first
   function repartir(l, hechas, hoy) {
-    const nb = x => x.replace(/ /g, '\u00a0'), diaT = d => `${DS[dow(d)]} ${+d.slice(8, 10)}`, S7 = addD(hoy, 7), S1 = addD(hoy, 1);
+    const diaT = d => `${DS[dow(d)]} ${+d.slice(8, 10)}`, S7 = addD(hoy, 7), S1 = addD(hoy, 1);
     const g = { pasado: [], hoy: [], dias: new Map(), luego: [], sinfecha: [] };
     for (const x0 of l) {
       const f = x0.fecha || '', fin = x0.fin && x0.fin > f ? x0.fin : f, varios = fin > f;
@@ -1111,7 +1116,7 @@ ${r} .tj-m b.ok{color:var(--ok)}${r} .tj-m b.falta{color:var(--acc-ink)}${r} .tj
       const h = f < hoy ? '' : x.hora || '';   // the hour is its first day's: from the second one on, it isn't today's
       x.orden = h;
       if (!f) g.sinfecha.push(x);
-      else if (fin < hoy) { const n = difD(fin, hoy); x.dcha = nb(n === 1 ? 'ayer' : `hace ${n} días`); x.roja = true; g.pasado.push(x); }
+      else if (fin < hoy) { x.dcha = haceD(fin, hoy); x.roja = true; g.pasado.push(x); }
       else if (f <= hoy) { x.dcha = h; g.hoy.push(x); }
       else if (f <= S7) { x.dcha = h; if (!g.dias.has(f)) g.dias.set(f, []); g.dias.get(f).push(x); }
       else { x.dcha = nb(DS[dow(f)] + ' ' + corto(f) + (difD(hoy, f) > 330 ? ' ' + f.slice(0, 4) : '')) + (h ? ', ' + h : ''); g.luego.push(x); }   // its year, only when that day could be taken for the one just gone

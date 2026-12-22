@@ -14139,7 +14139,7 @@
     } finally { fr.style.height = h0; await cnFin(); }
   });
 
-  prueba('CN10', 'La línea de tiempo de una campaña (D-392) con sesiones antes de su primer hito: caben en la línea, cada una en su día, sin pisarse en su borde; y su línea bajo el bloque de la página personal deja su hueco en los otros bloques, como la de un cobro (D-235)', async () => {
+  prueba('CN10', 'La línea de tiempo de una campaña (D-392) con sesiones antes de su primer hito: caben en la línea, cada una en su día, sin pisarse en su borde; y su línea bajo la tarjeta de la página personal, solo en la suya, sin dejar un hueco en las otras (D-768; antes lo dejaba, D-235)', async () => {
     await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
     try {
       await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
@@ -14155,11 +14155,7 @@
       await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2027-01', slots: [pub(1, 'Foto', 5, '2027-01')], past: [], force: true }); await M.flush();
       await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
       const b1 = await hasta(() => q(`.pp-bw[data-c="${CLIENTE}"]`), 3000, 'su bloque'), b2 = await hasta(() => q(`.pp-bw[data-c="${CLIENTE2}"]`), 3000, 'el bloque del otro cliente');
-      const l = b1.querySelector('.cmp-bl[data-cmp]'), v = b2.querySelector('.cmp-bl.vacia');
-      ok(l && !b1.querySelector('.cmp-bl.vacia'), 'su línea');
-      ok(v && !b2.querySelector('.cmp-bl[data-cmp]'), 'el otro bloque, sin su hueco');
-      igual(W.getComputedStyle(v).visibility, 'hidden', 'el hueco se ve');
-      igual(Math.round(v.getBoundingClientRect().height), Math.round(l.getBoundingClientRect().height), 'el hueco, de otra altura');
+      igual([b1.querySelectorAll('.cmp-bl').length, b1.querySelectorAll('.cmp-bl[data-cmp]').length, b2.querySelectorAll('.cmp-bl').length], [1, 1, 0], 'su línea, o un hueco en la otra');   // al día a propósito (D-768)
       if (Math.round(b1.getBoundingClientRect().top) === Math.round(b2.getBoundingClientRect().top)) igual(Math.round(b2.getBoundingClientRect().height), Math.round(b1.getBoundingClientRect().height), 'en la misma fila, de otra altura');
     } finally { await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); }
   });
@@ -15531,7 +15527,7 @@
       igual(ppLineas('pasado'), [pas.id], '«Se ha pasado»');
       const rp = q(`.pp-av[data-tid="${pas.id}"] [data-pp="reprog"]`); ok(rp && q(`.pp-av[data-tid="${pas.id}"] .pp-ck`), 'sin casilla o «Reprogramar»');
       igual([ppCifras().pasado, ppCifras().hoy, ppCifras().man], [1, 1, 1], 'las cifras no cuentan las sesiones');   // «Hoy» y «Mañana» aparte desde D-212
-      ok(/1 tarea/.test(q(`.pp-blq[data-c="${CLIENTE}"] .pp-cuentas`) ? q(`.pp-blq[data-c="${CLIENTE}"] .pp-cuentas`).textContent : '') === false, 'el bloque del cliente cuenta la sesión como tarea');
+      { const tj = q(`.pp-bw.tj[data-c="${CLIENTE}"]`); ok(tj && !/tarea|sesi[oó]n/i.test(tj.textContent), 'la tarjeta del cliente cuenta sus tareas o sesiones: ' + (tj && tj.textContent)); }   // al día a propósito: sin recuentos (D-768)
       // Reprogramar: el calendario de la Mesa; un paso de ⌘Z
       rp.click(); await espera(80); const a = M.controles.abierto(); ok(a, 'Reprogramar no abre el calendario');
       a.de.value = '2026-10-05'; a.de.dispatchEvent(new W.Event('change', { bubbles: true })); M.controles.cerrar(); await espera(150);
@@ -15568,7 +15564,7 @@
       // archivo de antes de pasarlo
       const viejo = await M.exportAll({ returnBlob: true });
       await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-      ok(!qa('.pp-blq[data-pp="cliente"]').some(b => b.dataset.c === e.id), 'el esporádico sale entre los mensuales');
+      { const l = qa('.pp-bw.tj[data-c]').map(b => b.dataset.c); ok(l.includes(CLIENTE) && !l.includes(e.id), 'el esporádico sale entre los mensuales: ' + json(l)); }   // al día a propósito: la tarjeta (D-768)
       q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
       const bl = q(`[data-pp="esp"][data-id="${e.id}"]`); ok(bl && /1 sesión/.test(bl.textContent) && /1 tarea · 1 nota/.test(bl.textContent) && /Suya/.test(bl.textContent), 'el bloque del esporádico: ' + (bl && bl.textContent));
       ok(!M._in.CL.some(c => c.id === e.id) && !qa('.tabs [data-act="client"]').some(x => x.dataset.id === e.id), 'el esporádico entra en los clientes de la Mesa');
@@ -17830,7 +17826,7 @@
       T.salirEsp(false); T.st.cvista = 'mensuales';   // its page leaves «Esporádicos» on (D-377)
       // the sums to their own line when they don't fit with «1 · 2 · 5»; the line of a block with air
       await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-      const blq = q(`.pp-bw[data-c="${CLIENTE}"] .pp-blq`), lin = q(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`);
+      const blq = q(`.pp-bw[data-c="${CLIENTE}"] .tj-b`), lin = q(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`);   // al día a propósito: el bloque es la tarjeta (D-768)
       ok(lin && lin.querySelector('svg').getBoundingClientRect().top >= blq.getBoundingClientRect().bottom, 'la línea se mete bajo el bloque: ' + (lin && lin.querySelector('svg').getBoundingClientRect().top) + ' ' + blq.getBoundingClientRect().bottom);
       fr.style.width = '1100px'; await espera(300); await M.personal.render(); await espera(60);
       const hr = q('.pp-clientes > .pp-phr'), ing = hr.querySelector('.pp-ing'), fila = hr.querySelector('.pp-pfn'), phl = hr.querySelector('.pp-phl');
@@ -31653,7 +31649,8 @@
       ok(!cd.matches('.pp-card.nota .pp-cn') && /inset/.test((regla('#mesa .pp-card.ed .pp-cd:focus') || { style: {} }).style.boxShadow), '«Detalles» pierde su línea fina al escribir');
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // el nombre de un cliente, «.pp-cn» también: en una línea y cortado
-      const cl = q('.pp-quien .pp-cn'); if (cl) ok(!cl.matches('.pp-card.nota > .pp-cn') && W.getComputedStyle(cl).overflow === 'hidden' && W.getComputedStyle(cl).textOverflow === 'ellipsis', 'el nombre de un cliente cambia con la nota');
+      await M.personal._p.hacer([{ id: 'ya6esp', despues: { id: 'ya6esp', tipo: 'esporadico', txt: 'Esporádico YA6', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: true } }); M.personal._p.cvistaPoner('esporadicos'); await M.personal.render();   // al día a propósito: el de un mensual es de su tarjeta (D-768)
+      const cl = await hasta(() => q('.pp-quien .pp-cn'), 3000, 'el nombre de un esporádico'); ok(!cl.matches('.pp-card.nota > .pp-cn') && W.getComputedStyle(cl).overflow === 'hidden' && W.getComputedStyle(cl).textOverflow === 'ellipsis', 'el nombre de un cliente cambia con la nota');
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -46062,22 +46059,30 @@
       await tablero([jwP(1, 'Foto', 2)]); await jwAntes({ r1: 'programado' }); x = await jwLee(); igual([x.sig, x.frase], [null, ['falta', 'Nada programado']], 'todo publicado');
       await tablero([jwP(1, 'Carrusel', 10, ''), jwP(2, 'Foto', 20), jwP(3, 'Foto', 25)]); x = await jwLee(); igual(x.sig, ['falta', 'Siguiente: carrusel, hoy'], 'una de hoy sin hora');
       await jwPon({ r1: 'publicado', r3: 'programado' }); x = await jwLee(); igual(x.frase, ['falta', 'Falta desde el vie 20'], 'la primera que falta, lejos, y ninguna programada antes');
+      // el mismo día, una que ya salió y otra que sale luego; y hasta cuándo vale lo leído: la hora de la siguiente
+      await tablero([jwP(1, 'Foto', 10, '09:00'), jwP(2, 'Foto', 10, '19:00')]); await jwAntes({ r1: 'programado', r2: 'programado' });
+      x = await jwLee(); igual([sp(x.f.dias[0].txt), x.R.hasta], ['hoy: 2 publicaciones, 1 publicada y 1 programada', Date.parse('2026-11-10T19:00:00+01:00')], 'publicada y programada');
+      relojEn('2026-11-10T19:00:00+01:00'); x = await jwLee(); igual([sp(x.f.dias[0].txt), x.sig, x.R.hasta], ['hoy: 2 publicaciones, publicadas', null, Infinity], 'a su hora, ya salió');
     } finally { await jwFin(); }
   });
 
-  prueba('JW2', 'Los meses de la tarjeta (D-768): sin crear, punteados sus días; el cambio de año; un ciclo del 15, con sus fechas y no «Noviembre»; un cliente sin ningún mes', async () => {
+  prueba('JW2', 'Los meses de la tarjeta (D-768): sin crear, punteados sus días; el cambio de año; un ciclo del 15, con sus fechas y no «Noviembre»; un cliente sin ningún mes, y uno que empieza el que viene, sin «[Mes] sin crear» en lo urgente', async () => {
     try {
       relojEn('2026-12-22T10:00:00+01:00'); await sinTareas(); await tablero([jwP(1, 'Foto', 23, '19:00', '2026-12')], { mes: '2026-12' }); await jwPon({ 'r1-2026-12': 'programado' });
       let x = await jwLee(); igual([x.meses, x.dias, x.f.dias.map(d => d.n)], [[['Diciembre', 'Programado', 'ok'], ['Enero', 'Sin crear', 'falta']], '-o--------ssss', [22, 23, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4]], 'el cambio de año');
       igual([sp(x.f.dias[10].txt), x.f.meses[1].m, sp(x.frase[1])], ['vie 1 ene: mes sin crear', '2027-01', 'Programado hasta el 23 dic'], 'enero sin crear');
       // el ciclo del 15: su mes va del 15 al 14, y el siguiente empieza el 15 de enero
-      relojEn('2026-11-20T10:00:00+01:00'); await tablero([jwP(1, 'Foto', 24)]); await M.updateClient(CLIENTE, { cycleDay: 15 });
+      relojEn('2026-11-20T10:00:00+01:00'); await M.updateClient(CLIENTE, { cycleDay: 15 }); await tablero([jwP(1, 'Foto', 24)]); igual(((await M._in.idbAll('boards')).find(b => b.client === CLIENTE) || {}).cycleDay, 15, 'el tablero no es del ciclo del 15');
       x = await jwLee(); igual([x.meses.map(m => m[0]), x.meses[1][1], x.f.meses.map(m => m.m)], [['15 nov – 14 dic', '15 dic – 14 ene'], 'Sin crear', ['2026-11', '2026-12']], 'el ciclo del 15');
       igual(x.dias, '----f---------', 'del 1 al 3 de diciembre son de su mes: nada punteado');
       relojEn('2026-11-10T10:00:00+01:00'); x = await jwLee(); igual([x.meses.map(m => [m[0], m[1]]), x.dias], [[['15 oct – 14 nov', 'Sin crear'], ['15 nov – 14 dic', 'Por empezar']], 'sssss---------'], 'antes del 15, el mes en curso es el anterior');
       await M.updateClient(CLIENTE, { cycleDay: 1 });
       // sin ningún mes: solo su nombre y lo que falta por crear; ningún aviso (nunca tuvo uno)
       await jwCli('jw-nuevo', 'Finca JW2'); x = await jwLee('jw-nuevo'); igual([x.sig, x.frase, x.meses.map(m => m[1]), x.dias, x.mot], [null, ['falta', 'Nada programado'], ['Sin crear', 'Sin crear'], 'ssssssssssssss', ['aldia', null]], 'un cliente sin meses');
+      // uno que empieza el mes que viene: a este no le falta nada; con uno de antes, sí
+      const nuevo = month => M.init({ client: 'jw-nuevo', clientName: 'Finca JW2', month, slots: [jwP(1, 'Foto', 12, '19:00', month)], past: [], force: true });
+      relojEn('2026-11-20T10:00:00+01:00'); await nuevo('2026-12'); x = await jwLee('jw-nuevo'); igual([x.meses.map(m => m[1]), x.mot && x.mot[1]], [['Sin crear', 'Por empezar'], 'pub'], 'empieza en diciembre');
+      await nuevo('2026-10'); x = await jwLee('jw-nuevo'); ok([x.u.motivo.k, ...x.u.otros].includes('mes'), 'con uno de octubre, noviembre no sale sin crear: ' + json(x.u));
     } finally { try { await M.updateClient(CLIENTE, { cycleDay: 1 }); await M.removeClient('jw-nuevo'); } catch (e) { /* */ } await jwFin(); }
   });
 
@@ -46131,7 +46136,7 @@
       await jwPon({ r1: 'programado' });
       // tareas, sesiones y cobros: las tareas, siempre
       const t = await T({ fecha: '2026-11-08' }); x = await mira(['hoy', 'tarea', 'Mandar el guion JW5 | hace 2 días'], 'una tarea pasada'); ok(!x.R.items.some(i => i.tipo === 'tarea'), 'el interruptor «Tareas» estaba puesto');
-      igual((await M.personal.datos({ modo: 'mes', desp: 3, avTareas: true })).urgencia().find(u => u.id === C), x.u, 'el periodo o el interruptor lo cambian');
+      await paginaAbierta(); await M.personal.set({ avTareas: true, modo: 'mes', desp: 3 }); try { const y = await jwLee(); ok(y.R.items.some(i => i.tipo === 'tarea') && y.R.V.a0 > '2026-12-31', 'el periodo o el interruptor no cambiaron'); igual(y.u, x.u, 'el periodo o el interruptor lo cambian'); } finally { await M.personal.set({ avTareas: false, modo: 'semana', desp: 0 }); paginaCerrada(); }
       await jwRamo(C, { vence: '2026-11-03' }); x = await mira(['hoy', 'cobro', '600 €, 7 días tarde'], 'la factura, antes que la tarea'); igual(x.otros, ['tarea'], 'los demás');
       const s = await M.sesiones._test.crear({ txt: 'Reunión JW5', clase: 'reunion', fecha: '2026-11-10', hora: '17:30', cliente: C }); x = await mira(['hoy', 'reunion', 'Reunión, 17:30'], 'una reunión de hoy'); igual(x.otros, ['cobro', 'tarea'], 'los demás, en su orden');
       await jwPon({ r1: 'aprobado' }); x = await jwLee(); igual(x.otros, ['cobro', 'tarea', 'pub'], 'tres como mucho'); ok(s && t, 'sin crear');
@@ -46151,6 +46156,9 @@
       const R = await M.personal.datos({}), mios = new Set([...ids, CLIENTE, 'jw6esp']), U = R.urgencia().filter(x => mios.has(x.id));
       igual(U.map(x => [x.id, x.grupo]), [['jw6esp', 'hoy'], ['jw-b', 'hoy'], ['jw-c', 'hoy'], ['jw-d', 'aldia'], [CLIENTE, 'aldia'], ['jw-a', 'aldia']], 'el orden'); igual([U[5].motivo, U[5].dcha], [null, ''], 'quien no tiene nada');
       igual(R.filas.map(f => f.c.id), (M._in.CL || []).map(c => c.id), 'las filas ya no van en el orden de las pestañas');
+      // un entregable por aprobar a más de 7 días es lo próximo de su cliente, no nada; en 7, espera al cliente; en Avisos, como estaba
+      await M.campanas.cargar([{ cliente: 'jw-a', nombre: 'Campaña JW6', ancla: { fecha: '2026-11-30', aprox: false }, hitos: [{ nombre: 'Apertura', d: 0, ancla: true }], entregables: [{ nombre: 'Anuncio', tipo: 'Anuncio', d: -5, estado: 'aprobar' }] }]);
+      { const mira = async () => { const r = await M.personal.datos({}), u = r.urgencia().find(z => z.id === 'jw-a'); return [u.grupo, u.motivo && u.motivo.txt, sp(u.dcha), r.items.some(i => i.tipo === 'centrega')]; }; igual(await mira(), ['aldia', 'Entrega', 'mié 25', false], 'por aprobar, a 15 días'); relojEn('2026-11-20T10:00:00+01:00'); igual(await mira(), ['espera', 'Su visto bueno', '', true], 'por aprobar, a 5 días'); relojEn('2026-11-10T10:00:00+01:00'); await M._test.campBorrarTodo(); }
       await paginaAbierta(); await taAbrir({ cvista: 'mensuales', plg: { tareas: true, clientes: false, avisos: false } }); const pag = qa('.pp-clientes .tj[data-c]').map(x => x.dataset.c); igual(pag, T.porUrgencia(R.filas, R).map(f => f.c.id), 'la página, en otro orden'); igual(pag.filter(x => mios.has(x)), ['jw-b', 'jw-c', 'jw-d', CLIENTE, 'jw-a'], 'la página');
     } finally { for (const id of ids) try { await M.removeClient(id); } catch (e) { /* */ } await jwFin(); }
   });
@@ -46163,6 +46171,7 @@
       await jwCli('jw-largo', 'Restaurante y Terraza del Mirador de Santa Eulalia del Río JW7'); await jwRamo('jw-largo', { importe: 14883, base: 12300, iva: 21, vence: '2026-11-03' }); await jwRamo(CLIENTE, { vence: '2026-11-20' }); await jwRamo(CLIENTE2, { vence: '2026-11-05', cobrada: '2026-11-04' });
       await paginaAbierta(); await taAbrir({ cvista: 'mensuales', plg: { tareas: true, clientes: false, avisos: true } });
       const pc = qa('.pp-clientes .tj[data-c]').map(n => [n.dataset.c, jwTarjeta(n), sp((n.querySelector('.pp-cob') || {}).textContent)]); ok(pc.length >= 3, 'el PC no dibuja las tarjetas'); paginaCerrada();
+      W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');   // whatever the one before left chosen
       await enMovilPagina(async () => {
         const S = s => [...W.document.querySelectorAll(s)]; W.MESA._test.reloj(Date.parse('2026-11-10T10:00:00+01:00')); (await hasta(() => W.document.querySelector('#movil .tab[data-ir="clientes"]'), 6000, 'Clientes')).click(); await hasta(() => S('#movil .clis .tj-b').length >= 3, 6000, 'las tarjetas');
         const nv = S('#movil .clis>*').map(n => [(n.querySelector('[data-c]') || n).dataset.c, jwTarjeta(n), sp((n.querySelector('.mv-clo') || {}).textContent)]);
@@ -46198,6 +46207,33 @@
       q(S1 + ' .tj-b').click(); await hasta(() => !M.personal.abierta() && M.board() && M.board().key === `${CLIENTE}-${MES}`, 5000, 'su mes');
     } finally { fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); try { await M.removeClient('jw-largo'); } catch (e) { /* */ } await jwFin(); }
   });
+  prueba('JW9', 'La tarjeta del iPhone, al día sin salir de Clientes (D-769, D-773): pasa la hora de una publicación y deja de ser la siguiente; Zernio dice que otra falló y su día lo dice; uno que se está pasando a «En pausa» deja de pedir antes de guardarse; una lectura vieja nunca pisa a otra más nueva', async () => {
+    relojEn('2026-11-10T10:00:00+01:00');
+    try {
+      await sinTareas(); await tablero([jwP(1, 'Foto', 10, '11:00'), jwP(2, 'Foto', 12), jwP(3, 'Foto', 16)]); await jwPon({ r1: 'programado', r2: 'programado' });
+      W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+      await enMovilPagina(async () => {
+        const reloj = s => W.MESA._test.reloj(Date.parse(s)), tj = () => W.document.querySelector(`#movil .tj-b[data-ir^="mes/${CLIENTE}-"]`), ve = () => { const n = tj(); return n ? jwTarjeta(n) : { sig: '', frase: '', dias: [''], meses: [] }; };
+        reloj('2026-11-10T10:00:00+01:00'); await M.movil.releer(); (await hasta(() => W.document.querySelector('#movil .tab[data-ir="clientes"]'), 6000, 'Clientes')).click(); await hasta(tj, 6000, 'su tarjeta');
+        igual([ve().sig, ve().frase], ['Siguiente: foto, hoy 11:00', 'Falta desde el lun 16'], 'a las 10:00'); ok(M.movil._t.alDia() === false, 'releyó sin nada nuevo');
+        // un minuto después de su hora, sin tocar nada
+        reloj('2026-11-10T11:01:00+01:00'); ok(M.movil._t.alDia() === true, 'pasó su hora y no se vuelve a leer'); await hasta(() => ve().sig === 'Siguiente: foto, jue 12 19:00', 4000, 'sigue con la de las 11:00: ' + ve().sig);
+        ok(/^ok\|/.test(ve().dias[0]) && M.movil._t.alDia() === false, 'su día, o lee cada minuto');
+        // Zernio dijo que la de las 11:00 falló
+        W.MESA._test.zfPoner([{ mesa: `${CLIENTE}-${MES}|r1`, evento: 'post.failed', categoria: 'auth_expired', programada: '2026-11-10T10:00:00.000Z', hora: '2026-11-10T10:00:40.000Z' }]); W.document.dispatchEvent(new W.Event('mesa-avisos'));
+        await hasta(() => ve().frase === 'Falta desde hoy', 4000, 'el fallo no llega a la tarjeta: ' + ve().frase); ok(/sin publicar/.test(ve().dias[0]), 'su día: ' + ve().dias[0]);
+        // dicho mientras se mira otra pantalla: al volver a Clientes
+        W.document.querySelector('#movil .tab[data-ir="tareas"]').click(); await espera(300); W.MESA._test.zfPoner([]); W.document.dispatchEvent(new W.Event('mesa-avisos')); await espera(200); W.document.querySelector('#movil .tab[data-ir="clientes"]').click();
+        await hasta(() => ve().frase === 'Falta desde el lun 16', 4000, 'al volver, lo de antes: ' + ve().frase);
+        // guardándose «En pausa» (sin aplicar aún): en su lista ya no pide nada
+        W.localStorage.setItem('mesa-movil-ops10', JSON.stringify([{ id: 'opjw9', at: Date.now(), estado: 'nueva', slot: CLIENTE, campo: 'cliEstado', valor: { estado: 'pausa' }, visto: { estado: 'activo' }, nombre: 'JW9' }]));
+        M.movil.pintar(); await hasta(() => !tj(), 3000, 'sigue en «Activos»'); clicCara('#movil [data-a="cest"]'); await hojaCara('[data-cest="pausa"]', 'los estados'); clicCara('#movil .hoja [data-cest="pausa"]'); await hasta(tj, 3000, 'no está en «En pausa»');
+        igual([ve().sig, ve().frase, ve().dias.some(d => /^(falta|sin)/.test(d)), ve().meses.some(m => /Sin crear/.test(m))], ['Siguiente: foto, jue 12 19:00', '', false, false], 'en pausa, aún pide');
+        W.localStorage.removeItem('mesa-movil-ops10');
+      });
+    } finally { try { W.localStorage.removeItem('mesa-movil-ops10'); W.sessionStorage.removeItem('mesa-movil-cest'); } catch (e) { /* */ } await jwFin(); }
+  });
+
   // ---- /Clientes y Tareas · lote 3 ----
 
 

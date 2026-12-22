@@ -414,7 +414,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-383 · 28/11 · Preguntas con respuesta en una sesión o reunión: el apartado «Preguntas» deja de ser texto libre… → D-464
 - D-384 · 28/11 · La hora de una tarea: al crearla y en su tarjeta, el calendario de su fecha lleva una fila al pie…
 - D-385 · 28/11 · Notas «Hechas» y eliminar con «Deshacer»: una nota «Hecha» no se borra: baja plegada a «Hechas · N»… → D-760, D-766
-- D-386 · 28/11 · Los esporádicos en el iPhone: en «Clientes» del iPhone, el mismo selector que en el Mac, «Mensuales… → D-772
+- D-386 · 28/11 · Los esporádicos en el iPhone: en «Clientes» del iPhone, el mismo selector que en el Mac, «Mensuales… → D-772, D-776
 - D-387 · 28/11 · «Tareas · Notas» en la pestaña Tareas del iPhone: en la pestaña Tareas, un selector de dos vistas… → D-762, D-766
 - D-388 · 28/11 · Deslizar una fila en el iPhone: en la pestaña Tareas (sus dos vistas) y en la página de un… → D-427, D-501
 - D-389 · 28/11 · Con una hoja abierta, la página de detrás del iPhone no se mueve: Era propio de Safari: un gesto…
@@ -663,6 +663,12 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-771 · 22/12 · Las tarjetas en el PC: de 2 como en el iPhone (320 px cada una como poco), de 1 en una línea desde 900 px; «Semana · Mes» ya solo manda en Avisos
 - D-772 · 22/12 · En el iPhone, el título de «Clientes» dice la parte, sin línea debajo; bajo la tarjeta, su cobro y su campaña; un cobro pendiente, en latón
 - D-773 · 22/12 · Un mensual que no está activo no pide nada en su tarjeta: ni frase ni «Sin crear», sus días en gris; su cobro se queda
+- D-776 · 23/12 · «Inicio», la primera parte de Clientes en el iPhone: cada cliente en una fila, en «Hoy», «Pronto», «Esperando al cliente» y «Al día»; se abre la primera vez; en el PC no hay
+- D-777 · 23/12 · Quién sale en «Inicio»: mensuales activos y leads, siempre; un esporádico activo, si tiene algo; en pausa, terminado o cancelado, solo si debe algo, con su etiqueta. Lo dice el núcleo
+- D-778 · 23/12 · La fila de «Inicio»: su nombre y su motivo con icono, en rojo si llega tarde, terracota si toca o falta y neutro lo demás; a la derecha, sus otros iconos o su día
+- D-779 · 23/12 · Tocar en «Inicio» abre lo mismo que su tarjeta; quien nunca tuvo un mes, nada; «Atrás» vuelve a Clientes a la misma altura, en sus tres partes
+- D-780 · 23/12 · El selector de Clientes en el iPhone, con tres partes y sus números, que no se mueven al elegir; con «Inicio» el título es «Clientes», sin píldora ni línea debajo
+- D-781 · 23/12 · «Inicio» dice lo que no pudo leer (también solo los cobros), y si no se puede preparar, «Mensuales» y «Esporádicos» siguen
 
 ## Sustituidas
 

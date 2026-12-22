@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.8';   // 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.9';   // 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
@@ -778,10 +778,20 @@
       const t = val(f, '#co-i').replace(/\s|€/g, '').replace(/\./g, '').replace(',', '.'), imp = t === '' ? 0 : +t; if (!(imp >= 0)) return 'El importe, en euros.';
       const v = val(f, '#co-v'), ok = f.querySelector('#co-ok').checked;
       // what's typed is its base and its IVA the client's (D-374): «Sin IVA», 0
-      const iva = x ? (x.iva != null ? +x.iva : cli.iva) : cli.iva, imps = imp > 0 ? { base: imp, iva, importe: C.ivaTotal ? C.ivaTotal(imp, iva) : imp } : { importe: 0, iva };
+      const impDe = iva => (imp > 0 ? { base: imp, iva, importe: C.ivaTotal ? C.ivaTotal(imp, iva) : imp } : { importe: 0, iva });
       try {
-        if (x) { const { base, ...y } = x; await C.guardar({ ...y, concepto: con, ...imps, vence: v, cobrada: ok ? x.cobrada || hoy() : '' }); }
-        else { await C.guardar({ id: C.nuevoId(), cliente: c.cliente, periodo: '', concepto: con, ...imps, factura: '', emitida: '', vence: v, cobrada: ok ? hoy() : '', pdf: '', creada: hoy(), campana: cid }); if (inc) await cambiar(cid, r => { r.numeros = { ...(r.numeros || {}), incluida: false }; return r; }); }
+        // only what was changed here, over the payment as it is now: what another device did meanwhile stays (D-757). Paid there too, its
+        // day and how it was paid stay; without an amount, no base; one of before without its IVA, its total as it's written (D-374, as the
+        // table «Cobros»); deleted there, it doesn't come back
+        if (x) {
+          const cI = imp !== +(x.base != null ? x.base : x.importe || 0), cC = con !== (String(x.concepto || '').trim() || c.nombre), cV = v !== (x.vence || ''), cO = ok !== !!x.cobrada;
+          if ((cI || cC || cV || cO) && !(await C.parche(x.id, r => {
+            if (cC) r.concepto = con; if (cV) r.vence = v; if (cO) r.cobrada = ok ? r.cobrada || hoy() : '';
+            if (cI) { if (r.iva == null) r.importe = imp; else { delete r.base; Object.assign(r, impDe(+r.iva)); } }
+            return r;
+          }))) return 'Este cobro ya no está: se eliminó mientras tanto.';
+        }
+        else { await C.guardar({ id: C.nuevoId(), cliente: c.cliente, periodo: '', concepto: con, ...impDe(cli.iva), factura: '', emitida: '', vence: v, cobrada: ok ? hoy() : '', pdf: '', creada: hoy(), campana: cid }); if (inc) await cambiar(cid, r => { r.numeros = { ...(r.numeros || {}), incluida: false }; return r; }); }
       } catch (e) { return 'No se pudo guardar: ' + ((e && e.message) || e); }
       P().pintar(); return null;
     }, x ? async () => { let a = null; try { a = await C.borrar(x.id); } catch (e) { toast('No se pudo eliminar el cobro.'); return; } P().pintar(); if (a) toast('Cobro eliminado.', { action: 'Deshacer', ms: 6000, onAction: async () => { try { await C.devolver(a); } catch (e) { toast('No se pudo devolver el cobro.'); } P().pintar(); } }); } : null);   // «Deshacer» puts back what cobBorrar gave: its record and its PDF

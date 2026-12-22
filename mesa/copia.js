@@ -15,7 +15,7 @@
 (function copiaBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.11';   // 1.11: «Exportar» warns of what's in «Quedó sin subir» and a copy that fails halfway says to import it again (D-706). 1.10: the review's note no longer sends to «Revisar» (D-572). 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
+  const VERSION = '1.12';   // 1.11: «Exportar» warns of what's in «Quedó sin subir» and a copy that fails halfway says to import it again (D-706). 1.10: the review's note no longer sends to «Revisar» (D-572). 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
   const I = () => M._in, X = () => M._in.xfer;
   if (M.copia && M.copia._off) { try { M.copia._off(); } catch (e) { /* */ } }
   const FORMATO = 'mesa-copia', V = 1;
@@ -661,7 +661,7 @@
 #mesa .cp-f{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 #mesa .cp-f:last-child{border-bottom:1px solid var(--line)}
 #mesa .cp-q{flex:1;min-width:0}
-#mesa .cp-n{display:flex;gap:4px;min-width:0;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+#mesa .cp-n{display:flex;gap:4px;min-width:0;font-size:13px;font-weight:400;color:var(--ink);white-space:nowrap}
 #mesa .cp-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #mesa .cp-pt{flex:none;font-weight:400;color:var(--mute)}
 #mesa .cp-s{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -675,14 +675,14 @@
 #mesa .cp-avl{display:flex;flex-direction:column;gap:6px;margin:2px 0 12px}   /* what has to be read, on top of the dialog (D-395) */
 #mesa .card .cp-avl>p.cp-avs{margin:0;padding:9px 12px;border-radius:var(--r-md);background:var(--chg-soft);font-size:13px;line-height:1.45;color:var(--ink)}
 #mesa .cp-top{display:flex;align-items:center;gap:12px;min-height:36px;margin-bottom:4px}#mesa .cp-top>.btn2{flex:none}#mesa .cp-top>[hidden]{display:none}
-#mesa .card .cp-top>p.cp-estado{flex:1;min-width:0;display:flex;margin:0;font-size:13px;font-weight:600;color:var(--ink);white-space:pre}
+#mesa .card .cp-top>p.cp-estado{flex:1;min-width:0;display:flex;margin:0;font-size:13px;font-weight:400;color:var(--ink);white-space:pre}
 #mesa .cp-que{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .cp-cuantos{flex:none}
 #mesa .cp-barra{height:4px;border-radius:var(--r-pill);background:var(--line);overflow:hidden}
 #mesa .cp-barra>i{display:block;height:100%;border-radius:inherit;background:var(--acc);transform-origin:left center;transform:scaleX(0);transition:transform var(--d2) ease-out}
 #mesa .cp-rev{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--ink-2)}#mesa .cp-rev[hidden]{display:none}
-#mesa .cp-rev h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
-#mesa .cp-rl{list-style:none;margin:0 0 10px;padding:0;max-height:min(22vh,180px);overflow:auto}#mesa .cp-rl>li{margin:0 0 4px}#mesa .cp-rl b{font-weight:600;color:var(--ink)}
-#mesa .cp-rl ul{list-style:none;margin:1px 0 0;padding:0 0 0 10px}#mesa .cp-rl span{color:var(--mute)}#mesa .cp-rl li.cp-bl{color:var(--red)}#mesa .cp-rl i{font-style:normal;font-weight:600}
+#mesa .cp-rev h4{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+#mesa .cp-rl{list-style:none;margin:0 0 10px;padding:0;max-height:min(22vh,180px);overflow:auto}#mesa .cp-rl>li{margin:0 0 4px}#mesa .cp-rl b{font-weight:400;color:var(--ink)}
+#mesa .cp-rl ul{list-style:none;margin:1px 0 0;padding:0 0 0 10px}#mesa .cp-rl span{color:var(--mute)}#mesa .cp-rl li.cp-bl{color:var(--red)}#mesa .cp-rl i{font-style:normal;font-weight:400}
 #mesa .card .cp-rev>p.cp-rvpie{margin:0;font-size:12px;color:var(--mute)}
 #mesa .cp-f .cp-s:empty{display:none}
 #mesa .card>p.cp-pie{margin:0;font-size:12px;color:var(--mute)}#mesa .card>p.cp-pie:empty{display:none}

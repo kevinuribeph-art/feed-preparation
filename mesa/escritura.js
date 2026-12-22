@@ -13,7 +13,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.7';   // 1.7: «Reunión», a command more (the field of Tareas, D-587). 1.6: at the end, an empty list line («2.») isn't drawn when read (D-451); rehacer(el), the box WebKit paints the marks in (D-453). 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
+  const VERSION = '1.8';   // 1.7: «Reunión», a command more (the field of Tareas, D-587). 1.6: at the end, an empty list line («2.») isn't drawn when read (D-451); rehacer(el), the box WebKit paints the marks in (D-453). 1.5: the separator, one rule: being on it (⌫ or Supr next to it take the caret there, on it they take it away; marked, the caret drawn at its right, D-401); «---» typed alone makes it (D-402). 1.4: a mark's box is its first box with some width: WebKit gives first an empty box at the end of the line above when a range starts right after a «\n» (the marks of a saved note opened again were drawn there, D-286). 1.3: a mark measured from the start of its own line also when the text is in one node per line, as iOS leaves it (the bullets and the separator were drawn at the end of the line above, D-286). 1.2: in the iPhone the «/» menu goes in its face and stays over its keyboard, within what the visual viewport shows (D-286). 1.1: bullets and numbers in terracotta (the number in 600 when read), «/.» a list and «/-» a separator «⸻», Tab 4 spaces and a level against the line above, the numbers written again with Tab, ⇧Tab and Intro (D-283)
   if (M.escritura && M.escritura._off) { try { M.escritura._off(); } catch (e) { /* */ } }
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -788,7 +788,7 @@
 #mesa .pp-smi svg{width:16px;height:16px;stroke-width:var(--i-trazo)}
 #mesa .pp-smi svg path,#mesa .pp-smi svg rect,#mesa .pp-smi svg circle{vector-effect:non-scaling-stroke}
 #mesa .pp-smt{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.3}
-#mesa .pp-smt b{font-size:13px;font-weight:600;color:var(--ink)}
+#mesa .pp-smt b{font-size:13px;font-weight:400;color:var(--ink)}
 #mesa .pp-smm{font-weight:400;color:var(--mute)}
 #mesa .pp-smt > span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .pp-smp{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0 0;padding:6px 8px 2px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--mute)}

@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.42';   // 1.42: «Efectivo» in the sheet «Cobros», with its «Deshacer» of both fields, in its own queue (cobEfectivo, mesa-movil-ops12, D-735). 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.43';   // 1.42: «Efectivo» in the sheet «Cobros», with its «Deshacer» of both fields, in its own queue (cobEfectivo, mesa-movil-ops12, D-735). 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -106,10 +106,13 @@
   -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;font-kerning:normal;}
 :where(#movil) button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #movil b,#movil strong{font-weight:600}
+/* D-743: in dark, the small terracotta text on a card or a tinted background, under 4.5:1 with the new tone, keeps the one it had; in light both are the same */
+#movil :is(.lista,.cal,.grupo,.cap-b,.cli,.op,.nueva,.vacio,.selcal,.estado-op,.mv-ficha,.mv-ced,.mv-cest,.mv-subs,.mv-tot>div,.mv-clw,.mv-cbf,.mv-cl,.pp-sm,.paso.ahora .ic,.mk-hoy,.mk-pasado){--acc-ink:var(--acc-ink-p)}
+#movil :is(.fila,.campo,.op,.cli,.tarea):active{--mute:var(--mute-p)}
 #movil .top{position:sticky;top:0;z-index:20;padding-top:var(--sa-t);background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border-bottom:1px solid transparent}
 #movil .top.linea{border-bottom-color:var(--line2)}
 #movil .top-in{height:48px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 8px}
-#movil .top-t{font-weight:600;font-size:17px;letter-spacing:-.01em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+#movil .top-t{font-weight:800;font-size:17px;letter-spacing:-.02em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
 #movil .top-l{justify-self:start;display:flex;align-items:center}
 #movil .top-r{justify-self:end;display:flex;align-items:center;gap:4px}
 #movil .back{display:flex;align-items:center;gap:2px;height:var(--tap);padding:0 8px 0 2px;color:var(--acc-ink);font-size:17px}
@@ -126,13 +129,13 @@
 #movil .titulo{padding:6px var(--pad) 2px}
 #movil .titulo h1{margin:0;font-weight:800;font-size:32px;line-height:1.08;letter-spacing:-.025em}
 #movil .titulo p{margin:6px 0 0;color:var(--mute);font-size:15px}
-#movil .titulo p .acc{color:var(--acc-ink);font-weight:600}#movil .titulo p .roja{color:var(--red);font-weight:600}
+#movil .titulo p .acc{color:var(--acc-ink);font-weight:400}#movil .titulo p .roja{color:var(--red);font-weight:400}
 #movil .sec{margin:26px 0 0}
 #movil .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 var(--pad) 10px}
-#movil .sec-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.015em}
+#movil .sec-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
 #movil .sec-h .n{color:var(--mute);font-weight:500;margin-left:6px}
-#movil .mv-escli{padding:0 var(--pad);margin-top:14px}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center;padding:0}
-#movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:500;min-height:var(--tap);display:flex;align-items:center}
+#movil .mv-escli{padding:0 var(--pad);margin-top:14px}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:400;min-height:var(--tap);display:flex;align-items:center;padding:0}
+#movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:400;min-height:var(--tap);display:flex;align-items:center}
 #movil .sec-h.roja h2{color:var(--red)}
 #movil .sec-h.mv-alch{align-items:center}
 #movil .seg.mv-alc{margin:-4px 0;padding:2px;border-radius:10px;grid-auto-columns:auto}
@@ -141,9 +144,9 @@
 #movil .seg.mv-alc button:focus-visible{outline-offset:-2px;border-radius:8px}
 #movil .cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px var(--pad) 0}
 #movil .cifra{position:relative;text-align:left;min-height:84px;padding:12px 14px 12px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
-#movil .cifra .v{display:block;font-weight:800;font-size:30px;line-height:1;letter-spacing:-.03em}
+#movil .cifra .v{display:block;font-weight:800;font-size:30px;line-height:1;letter-spacing:-.04em}
 #movil .cifra .k{display:block;margin-top:8px;font-size:14px;line-height:1.25;color:var(--ink-2)}
-#movil .cifra.roja .v{color:var(--red)}
+#movil .cifra:not(.on) .v{color:var(--dato)}#movil .cifra.roja .v{color:var(--red)}
 #movil .cifra.on{background:var(--ink);color:var(--on-ink);box-shadow:none}
 #movil .cifra.on .k{color:color-mix(in srgb,var(--on-ink) 78%,transparent)}
 #movil .cifra.on.roja .v{color:var(--rojo-tinta)}
@@ -154,19 +157,19 @@
 #movil .fila .ft{flex:none;width:60px;height:60px;border-radius:10px;overflow:hidden;position:relative;background:var(--cell-ph)}
 #movil .fila .ft.r{height:60px;width:60px}
 #movil .fila .tx{flex:1;min-width:0}
-#movil .fila .t1{display:block;font-weight:600;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movil .fila .t1{display:block;font-weight:400;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .fila .t2{margin-top:3px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .fila.mv-acu .t2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}#movil .fila .tz{white-space:nowrap}
-#movil .fila .t2 .acc{color:var(--acc-ink);font-weight:600}
-#movil .fila .t2 .roja{color:var(--red);font-weight:600}
+#movil .fila .t2 .acc{color:var(--acc-ink);font-weight:400}
+#movil .fila .t2 .roja{color:var(--red);font-weight:400}
 #movil .fila .chev{flex:none;width:20px;height:20px;color:var(--faint)}
-#movil .fila .hr{flex:none;font-size:15px;font-weight:600;color:var(--ink-2);text-align:right;min-width:44px}
+#movil .fila .hr{flex:none;font-size:15px;font-weight:400;color:var(--ink-2);text-align:right;min-width:44px}
 #movil .fila.mk-hoy,#movil .tarea.mk-hoy{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg)}#movil .fila:is(.mk-hoy,.mk-man) .hr{color:var(--chg)}#movil :is(.fila,.tarea).mk-man{box-shadow:inset 3px 0 0 var(--chg)}
 #movil .fila.mk-pasado,#movil .tarea.mk-pasado{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}#movil .fila:is(.mk-hoy,.mk-pasado) .ft.ico{background:transparent}
 #movil .fila.hecha .t1{text-decoration:line-through;color:var(--mute);font-weight:400}   /* D-300: the Mac's marks, from the core; a task done, struck out */
 #movil .av{flex:none;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
 #movil .av.g{width:40px;height:40px;font-size:17px}
-#movil .ty{display:inline-flex;align-items:center;vertical-align:2px;margin-left:4px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;flex:none}
+#movil .ty{display:inline-flex;align-items:center;vertical-align:2px;margin-left:4px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:400;flex:none}
 #movil .ty.foto{background:var(--ty-foto);color:var(--ty-foto-ink)}
 #movil .ty.carr{background:var(--ty-carr);color:var(--ty-carr-ink)}
 #movil .ty.reel{background:var(--ty-reel);color:var(--ty-reel-ink)}
@@ -188,7 +191,7 @@
 #movil .clis{display:grid;gap:10px;padding:0 var(--pad)}
 #movil .cli-h{display:flex;align-items:center;gap:12px}
 #movil .cli-h .nm{flex:1;min-width:0}
-#movil .cli-h .nm b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
+#movil .cli-h .nm b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em}
 #movil .cli-h .nm span{display:block;font-size:14px;color:var(--mute)}
 #movil .cli-h .chev{width:20px;height:20px;color:var(--faint)}
 #movil .tramos{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:14px 0 8px}
@@ -196,11 +199,11 @@
 #movil .tramos i.h{background:var(--ink-2)}
 #movil .tramos i.a{background:var(--acc)}
 #movil .cli-p{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
-#movil .cli-p b{color:var(--ink);font-weight:600}
-#movil .cli-p .acc{color:var(--acc-ink);font-weight:600}
+#movil .cli-p b{color:var(--ink);font-weight:400}
+#movil .cli-p .acc{color:var(--acc-ink);font-weight:400}
 #movil .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:14px var(--pad) 0;padding:3px;border-radius:12px;background:var(--bg-2)}
-#movil .seg button{height:36px;border-radius:9px;font-size:15px;font-weight:500;color:var(--ink-2)}
-#movil .seg button.on{background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
+#movil .seg button{height:36px;border-radius:9px;font-size:15px;font-weight:400;color:var(--ink-2)}
+#movil .seg button.on{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm)}
 :root[data-theme="dark"] #movil .seg button.on,#movil[data-theme="dark"] .seg button.on{background:color-mix(in srgb,var(--panel-2) 86%,var(--ink))}
 #movil .mesnav{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 0 var(--pad)}
 #movil .mesnav h1{margin:0;font-weight:800;font-size:32px;line-height:1.08;letter-spacing:-.025em}
@@ -208,7 +211,7 @@
 #movil .pasos{margin:12px var(--pad) 0}
 #movil .pasos .tramos{margin:0 0 8px}
 #movil .pasos p{margin:0;font-size:14px;color:var(--mute)}
-#movil .pasos p .acc{color:var(--acc-ink);font-weight:600}
+#movil .pasos p .acc{color:var(--acc-ink);font-weight:400}
 #movil .dia{padding:20px var(--pad) 8px;display:flex;align-items:baseline;gap:8px}
 #movil .dia b{font-size:16px;font-weight:800}
 #movil .dia span{font-size:14px;color:var(--mute)}
@@ -216,9 +219,9 @@
 #movil .dia .hs{margin-left:auto;font-size:14px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
 #movil .dia .hs i{width:8px;height:8px;border-radius:50%;background:var(--story)}
 #movil .cal{margin:14px var(--pad) 0;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);padding:8px 6px 10px}
-#movil .cal-s{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;font-weight:600;color:var(--mute);padding:4px 0 6px}
+#movil .cal-s{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;font-weight:400;color:var(--mute);padding:4px 0 6px}
 #movil .cal-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
-#movil .cd{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding-top:6px;border-radius:12px;font-size:15px;font-weight:500}
+#movil .cd{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding-top:6px;border-radius:12px;font-size:15px;font-weight:600}
 #movil .cd.otro{color:var(--faint)}
 #movil .cd.hoy .n{background:var(--acc);color:var(--on-acc);font-weight:800}
 #movil .cd.sel{background:var(--bg-2)}
@@ -252,12 +255,12 @@
 #movil .pub-h .sub{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mute);font-size:15px}
 #movil .mkweb{display:inline-block;width:10px;height:10px;margin-left:6px;vertical-align:-1px;flex:none}#movil .mkweb svg,#movil svg.mkweb{display:block;width:10px;height:10px}
 #movil .mkweb circle:nth-child(1),#movil svg.mkweb circle:nth-child(1){fill:#FFCF1F}#movil .mkweb circle:nth-child(2),#movil svg.mkweb circle:nth-child(2){fill:#1F5FD6}#movil .mkweb circle:nth-child(3),#movil svg.mkweb circle:nth-child(3){fill:#E3262B}
-#movil .pub-web{margin:8px 0 0;font-size:15px;line-height:1.4;color:var(--mute)}#movil .pub-web b{font-weight:600;color:var(--ink)}#movil .pub-web svg.mkweb{display:inline-block;margin:0 4px 0 0}
+#movil .pub-web{margin:8px 0 0;font-size:15px;line-height:1.4;color:var(--mute)}#movil .pub-web b{font-weight:400;color:var(--ink)}#movil .pub-web svg.mkweb{display:inline-block;margin:0 4px 0 0}
 #movil .grupo{margin:18px var(--pad) 0;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
 #movil .campo{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 12px 0 14px;text-align:left}
 #movil .campo+.campo::before{content:'';position:absolute;left:14px;right:0;top:0;height:1px;background:var(--sep)}
 #movil .campo .k{flex:none;width:104px;color:var(--mute);font-size:15px}
-#movil .campo .v{flex:1;min-width:0;font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#movil .campo .v{flex:1;min-width:0;font-size:16px;font-weight:400;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .campo .chev{flex:none;width:20px;height:20px;color:var(--faint)}
 #movil .campo.solo .v{color:var(--ink-2);font-weight:400}
 #movil .aviso{display:flex;gap:10px;margin:12px var(--pad) 0;padding:12px 14px;border-radius:14px;background:var(--chg-soft);color:var(--chg);font-size:14px;line-height:1.4}
@@ -265,11 +268,11 @@
 #movil .aviso.rojo{background:var(--red-soft);color:var(--red)}
 #movil .cap{margin:18px var(--pad) 0}
 #movil .cap-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-#movil .cap-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.015em}
-#movil .cap-h .lnk{color:var(--acc-ink);font-weight:500;min-height:var(--tap);display:flex;align-items:center}
+#movil .cap-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
+#movil .cap-h .lnk{color:var(--acc-ink);font-weight:400;min-height:var(--tap);display:flex;align-items:center}
 #movil .cap-b{padding:14px 16px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:16px;line-height:1.5;white-space:pre-line}
 #movil .cap-b .tono{display:block;margin-top:12px;font-size:14px;color:var(--mute)}
-#movil .cap-b .tono b{color:var(--acc-ink)}
+#movil .cap-b .tono b{color:var(--acc-ink);font-weight:400}
 #movil .hilo{display:grid;gap:10px;margin:0 var(--pad)}
 #movil .msg{max-width:88%;padding:10px 14px 11px;border-radius:18px;font-size:15px;line-height:1.42}
 #movil .msg .q{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
@@ -298,14 +301,14 @@
 #movil .paso .ic svg{width:16px;height:16px}
 #movil .paso.hecho .ic{background:var(--ok);color:#fff}
 #movil .paso.ahora .ic{background:var(--acc-soft);color:var(--acc-ink)}
-#movil .paso.ahora{font-weight:600}
+#movil .paso.ahora{font-weight:400}
 #movil .paso .t{flex:1}
 #movil .paso .s{color:var(--mute);font-size:14px}
 #movil .gira{animation:mv-gira 1s linear infinite}
 @keyframes mv-gira{to{transform:rotate(360deg)}}
 #movil .estados{display:grid;gap:8px}
-#movil .estado-op{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:16px;font-weight:500;text-align:left;width:100%}
-#movil .estado-op .es{font-size:16px;color:var(--ink);font-weight:500;flex:1}
+#movil .estado-op{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:16px;font-weight:400;text-align:left;width:100%}
+#movil .estado-op .es{font-size:16px;color:var(--ink);font-weight:400;flex:1}
 #movil .estado-op .es>.edot{width:11px;height:11px;margin:0 3px}#movil .estado-op .es>.eico{width:17px;justify-content:center}#movil .estado-op .es>.eico svg{width:14px}#movil .estado-op .es>.eico.e-publicado svg{width:17px}#movil .estado-op .es>.eico.e-cancelado svg{width:12px}   /* en la hoja, cada marca en una caja de 17 px: el texto de las opciones, alineado */
 #movil .estado-op.on{box-shadow:inset 0 0 0 2px var(--ink)}
 #movil .estado-op .ck{width:22px;height:22px;color:var(--ink)}
@@ -313,8 +316,8 @@
 #movil .op{margin:12px var(--pad) 0;padding:14px 16px 12px;border-radius:18px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .op.on{box-shadow:inset 0 0 0 2px var(--acc)}
 #movil .op-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-#movil .op-h b{font-size:15px}
-#movil .op-h .elegido{display:inline-flex;align-items:center;gap:6px;color:var(--acc-ink);font-size:14px;font-weight:600}
+#movil .op-h b{font-size:15px;font-weight:800;letter-spacing:-.02em}
+#movil .op-h .elegido{display:inline-flex;align-items:center;gap:6px;color:var(--acc-ink);font-size:14px;font-weight:400}
 #movil .op-h .elegido svg{width:18px;height:18px}
 #movil .op p{margin:0;font-size:16px;line-height:1.5;white-space:pre-line}
 #movil .op-a{display:flex;gap:8px;margin-top:12px}
@@ -336,7 +339,7 @@
 #movil .filtro.fi:has(:focus-visible){-webkit-mask-image:none;mask-image:none}
 #movil .filtro::-webkit-scrollbar{display:none}
 #movil .chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 10px;border-radius:999px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;font-weight:500;white-space:nowrap}
-#movil .chip.on{background:var(--ink);color:var(--on-ink);box-shadow:none}
+#movil .chip.on{background:var(--ink);color:var(--on-ink);box-shadow:none;font-weight:var(--w-on);letter-spacing:-.02em}
 #movil .chip.solo{padding:0 14px}
 #movil .tarea{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:56px;padding:13px 14px 12px;text-align:left;position:relative}
 #movil .tarea+.tarea::before{content:'';position:absolute;left:52px;right:0;top:0;height:1px;background:var(--sep)}
@@ -346,20 +349,20 @@
 #movil .tarea.hecha .casilla svg{opacity:1}
 #movil .tarea.hecha .tt{text-decoration:line-through;color:var(--faint)}
 #movil .mv-pq .casilla.on{background:var(--ink);box-shadow:none;color:var(--on-ink)}#movil .mv-pq .casilla.on svg{opacity:1}
-#movil .mv-pqg h3{color:var(--mute)}#movil .mv-pqb{flex:1;min-width:0;display:block;text-align:left}#movil .tarea .mv-pqb .tt{font-weight:600}#movil .tarea .mv-pqb .tm{display:block;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}#movil .tarea .mv-pqb .tm.vac{color:var(--mute)}
+#movil .mv-pqg h3{color:var(--mute)}#movil .mv-pqb{flex:1;min-width:0;display:block;text-align:left}#movil .tarea .mv-pqb .tt{font-weight:400}#movil .tarea .mv-pqb .tm{display:block;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}#movil .tarea .mv-pqb .tm.vac{color:var(--mute)}
 #movil .tarea .tx{flex:1;min-width:0}
 #movil .tarea .tt{font-size:16px;line-height:1.35}
 #movil .tarea .tm{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:14px;color:var(--mute)}
-#movil .tarea .tm .roja{color:var(--red);font-weight:600}
-#movil .tarea .tm .acc{color:var(--acc-ink);font-weight:600}
+#movil .tarea .tm .roja{color:var(--red);font-weight:400}
+#movil .tarea .tm .acc{color:var(--acc-ink);font-weight:400}
 #movil .tarea .tm svg{width:15px;height:15px}
 #movil .nota-ic{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--brass);margin-top:-2px}
 #movil .nota-ic svg{width:22px;height:22px}
 #movil .tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;padding-bottom:var(--sa-b);background:color-mix(in srgb,var(--panel) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line2)}
 #movil .tabs-in{height:56px;display:grid;grid-template-columns:repeat(3,1fr)}
-#movil .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--mute)}
+#movil .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:400;color:var(--mute)}
 #movil .tab svg{width:25px;height:25px}
-#movil .tab.on{color:var(--ink);font-weight:600}
+#movil .tab.on{color:var(--ink);font-weight:var(--w-on)}
 #movil .tab .badge{position:absolute;margin:-18px 0 0 22px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
 #movil .tab{position:relative}
 #movil .entrar{flex:1;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--sa-t) + 24px) 24px calc(var(--sa-b) + 24px)}
@@ -367,7 +370,7 @@
 #movil .entrar h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.025em}
 #movil .entrar .ex{margin:8px 0 26px;color:var(--mute);font-size:16px}
 #movil .fld{display:block;margin:0 0 12px}
-#movil .fld span{display:block;font-size:14px;font-weight:500;color:var(--ink-2);margin:0 0 6px}
+#movil .fld span{display:block;font-size:14px;font-weight:400;color:var(--ink-2);margin:0 0 6px}
 #movil .fld input{width:100%;height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:16px var(--font);outline:none}
 #movil .fld input:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--ring)}
 #movil .llave{display:flex;align-items:center;gap:10px;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--bg-2);font-size:14px;color:var(--ink-2)}
@@ -387,9 +390,9 @@
 #movil .selcal-h span{display:flex}
 #movil .selcal .cal-s{padding:0 0 2px}
 #movil .selcal-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
-#movil .sd{height:40px;display:grid;place-items:center;font-size:17px;font-weight:500;border-radius:50%;width:40px;margin:0 auto}
+#movil .sd{height:40px;display:grid;place-items:center;font-size:17px;font-weight:600;border-radius:50%;width:40px;margin:0 auto}
 #movil .sd.otro{color:var(--faint)}
-#movil .sd.sel{background:var(--acc);color:var(--on-acc);font-weight:800}
+#movil .sd.sel{background:var(--acc);color:var(--on-acc);font-weight:var(--w-on)}
 #movil .ruedas{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin-top:10px;height:170px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
 #movil .ruedas .banda{position:absolute;left:12px;right:12px;top:50%;height:38px;margin-top:-19px;border-radius:10px;background:var(--bg-2)}
 #movil .rueda{position:relative;display:flex;flex-direction:column;align-items:center;width:84px}
@@ -401,7 +404,7 @@
 #movil .cifras.c5 .cifra{grid-column:span 2;min-height:78px;padding:11px 12px}
 #movil .cifras.c5 .cifra:nth-child(n+4){grid-column:span 3}
 #movil .cifras.c5 .cifra .v{font-size:28px}
-#movil .sub-h{padding:14px var(--pad) 8px;font-size:16px;font-weight:600;color:var(--ink-2)}
+#movil .sub-h{padding:14px var(--pad) 8px;font-size:16px;font-weight:800;color:var(--ink-2);letter-spacing:-.02em}
 #movil .sub-h .num{color:var(--mute);font-weight:500;margin-left:4px}
 #movil .top-l,#movil .top-r{display:grid;align-items:center}
 #movil .top-l>*,#movil .top-r>*{grid-area:1/1}
@@ -445,7 +448,7 @@
 #movil .mv-pubs .r{margin-left:auto;color:var(--mute);font-size:14px}
 #movil .mv-pubs .chev{flex:none;width:20px;height:20px;color:var(--faint);transition:transform var(--d2) var(--ease)}
 #movil .mv-pubs[aria-expanded="true"] .chev{transform:rotate(180deg)}
-#movil .hoja .mv-ttxt{font-size:17px;font-weight:600;line-height:1.35}
+#movil .hoja .mv-ttxt{font-size:17px;font-weight:400;line-height:1.35}
 #movil .mv-desp{padding:4px 6px 10px}
 #movil .mv-desp.estados{padding:8px 8px 10px}
 #movil .mv-desp .lbl{margin:8px 4px 2px}
@@ -476,29 +479,29 @@
 #movil .hoja textarea.mv-conf-mt::placeholder{color:var(--mute)}
 #movil main .mv-cacc .mv-ca .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #movil .mv-cacc .mv-cg{padding-top:14px}
-#movil .mv-cmas.mv-che{gap:17px;padding-left:19px;color:var(--mute);font-weight:600}#movil .mv-cmas.mv-che .chev{display:inline-flex;color:var(--mute)}#movil .mv-cmas.mv-che .chev svg{width:16px;height:16px}
+#movil .mv-cmas.mv-che{gap:17px;padding-left:19px;color:var(--mute);font-weight:400}#movil .mv-cmas.mv-che .chev{display:inline-flex;color:var(--mute)}#movil .mv-cmas.mv-che .chev svg{width:16px;height:16px}
 #movil .campo.mv-selim:active:not(:disabled),#movil .hoja .mv-bfg:active,#movil .mv-cmas.mv-che:active{background:var(--bg-2)}
 #movil .hoja .mv-bfg{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--tap);margin-top:6px;padding:0 2px 0 19px;text-align:left;font-size:15px;color:var(--mute)}#movil .hoja .mv-bfg .chev{margin-right:9px}
-#movil .hoja .mv-bfg b{color:var(--ink);font-weight:600;min-width:0;overflow-wrap:anywhere}
+#movil .hoja .mv-bfg b{color:var(--ink);font-weight:400;min-width:0;overflow-wrap:anywhere}
 #movil .hoja .mv-bfg .chev{display:inline-flex;flex:none;color:var(--mute)}#movil .hoja .mv-bfg .chev svg{width:16px;height:16px}
 #movil .hoja .mv-pq.mv-bq .mv-pqb .tm:not(.vac){color:var(--ink-2)}
 #movil .hoja .lista.mv-bfp{margin-top:14px}
 #movil .hoja .mv-conf-z{margin:12px 2px 0;color:var(--acc-ink);font-size:15px;line-height:1.35}
-#movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:500;flex:none}
+#movil .mv-ses-h .lnk,#movil .mv-sap-h .lnk{min-height:var(--tap);padding:0 10px;color:var(--acc-ink);font-weight:400;flex:none}
 #movil .mv-ses-sub{display:flex;align-items:center;gap:8px;padding:8px var(--pad) 0;color:var(--mute);font-size:15px}
 #movil .mv-ses-sub .ty svg{width:14px;height:14px;margin-right:4px}
 #movil .mv-avs{flex:none;display:inline-flex}#movil .mv-avs .av+.av{margin-left:-6px}#movil .mv-avs .av{box-shadow:0 0 0 2px var(--panel-2)}   /* «Clientes», en una línea: hasta tres avatares, uno sobre otro (D-452) */
 #movil .mv-sap{margin:18px 0 0;border-top:1px solid var(--line2)}
 #movil .mv-sap-h{display:flex;align-items:center;gap:4px;padding:0 6px 0 var(--pad)}
 #movil .mv-sap-b{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:52px;text-align:left}
-#movil .mv-sap-b h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.015em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#movil .mv-sap-b h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #movil .mv-sap-b .n{color:var(--mute);font-weight:500;font-size:16px}
 #movil .mv-sap-b .oj{display:inline-grid;color:var(--faint)}#movil .mv-sap-b .oj svg{width:17px;height:17px}
 #movil .mv-sap-b .chev{margin-left:auto;flex:none;width:20px;height:20px;color:var(--faint);transition:transform var(--d2) var(--ease)}
 #movil .mv-sap.abierto .mv-sap-b .chev{transform:rotate(180deg)}
 #movil .mv-stx{margin:0 var(--pad) 6px}
 #movil .mv-spl{margin:6px var(--pad) 10px}
-#movil .mv-spl h3,#movil .mv-mat h3{margin:10px 0 8px;font-size:16px;font-weight:600}#movil .mv-spl h3 .num,#movil .mv-mat h3 .num{color:var(--mute);font-weight:500}
+#movil .mv-spl h3,#movil .mv-mat h3{margin:10px 0 8px;font-size:16px;font-weight:800;letter-spacing:-.02em}#movil .mv-spl h3 .num,#movil .mv-mat h3 .num{color:var(--mute);font-weight:500}
 #movil .mv-spl .lista{margin:0}
 #movil .mv-spl .tarea .casilla{margin-top:-2px}
 #movil .mv-sref{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
@@ -547,7 +550,7 @@
 #movil .top-r{min-width:0}
 #movil .nube{max-width:min(44vw,240px);min-width:0;overflow:hidden}#movil .nube .num{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#movil .nube .q{white-space:nowrap}#movil .nube svg{flex:none}
 #movil .nube.err{color:var(--red);background:var(--red-soft)}
-#movil .nube .q{color:var(--red);font-weight:600}
+#movil .nube .q{color:var(--red);font-weight:400}
 #movil button.nube{cursor:pointer}
 #movil .ft img,#movil .hc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #movil .ft.ico{display:grid;place-items:center;color:var(--mute);background:var(--bg-2)}
@@ -575,7 +578,7 @@
 #movil :not(.dz-on)>.fila.mk-hoy:not(.inf):active{background:color-mix(in srgb,var(--chg-soft) 90%,var(--chg))}
 #movil :not(.dz-on)>.fila.mk-pasado:not(.inf):active{background:color-mix(in srgb,var(--red-soft) 90%,var(--red))}
 #movil :not(.dz-on)>.fila.mk-hoy:not(.inf):active .hr{color:color-mix(in srgb,var(--chg) 85%,var(--ink))}
-#movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active .t2{color:color-mix(in srgb,var(--mute) 85%,var(--ink))}
+#movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active .t2{color:color-mix(in srgb,var(--mute-p) 85%,var(--ink))}
 #movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active .t2 .acc{color:color-mix(in srgb,var(--acc-ink) 85%,var(--ink))}
 #movil :not(.dz-on)>.fila:is(.mk-hoy,.mk-pasado):not(.inf):active :is(.t2 .roja,.hr.roja){color:color-mix(in srgb,var(--red) 85%,var(--ink))}
 /* dark: a plain row, a choice of a sheet and an Ajustes row lighten towards the ink, like a marked one does, instead of --bg-2, which there
@@ -592,7 +595,7 @@
 #movil .t1 .ty{vertical-align:1px}
 #movil .mv-pt{display:flex;align-items:center;min-width:0}#movil .mv-pn{display:flex;flex-wrap:wrap;min-width:0;height:20px;overflow:hidden}#movil .mv-pnom{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-pmes{flex:none;white-space:pre}#movil .mv-pt>.ty{margin-left:8px}   /* a post's row (D-415): its month goes first, whole (to a hidden second line; the screen says the month), then its name is cut; never its type */
 #movil .vacio{margin:18px var(--pad) 0;padding:22px 18px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);color:var(--mute);font-size:15px;text-align:center}
-#movil .vacio b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+#movil .vacio b{display:block;color:var(--ink);font-size:16px;font-weight:400;margin-bottom:4px}
 #movil .mal{margin:18px var(--pad) 0;padding:16px;border-radius:16px;background:var(--red-soft);color:var(--red);font-size:15px;display:flex;align-items:center;gap:12px}
 #movil .mal span{flex:1}#movil .mal svg{flex:none;width:20px;height:20px}   /* cada mal() (resto 21, D-618): su icono iba sin tamaño */
 #movil .mal button{flex:none;height:var(--tap);padding:0 14px;border-radius:12px;background:var(--panel-2);color:var(--ink);font-weight:600}
@@ -600,7 +603,7 @@
 #movil .cifra:disabled .v,#movil .cifra:disabled .k{color:var(--faint)}
 #movil .cifra:active:not(:disabled){transform:scale(.97)}
 #movil .cifra{transition:transform var(--d1) var(--ease),background var(--d1) var(--ease)}
-#movil .mas{display:block;width:100%;min-height:var(--tap);color:var(--acc-ink);font-weight:500;font-size:15px}
+#movil .mas{display:block;width:100%;min-height:var(--tap);color:var(--acc-ink);font-weight:400;font-size:15px}
 #movil .cli:disabled{opacity:.6}
 #movil .av{background:var(--ink-2);color:var(--bg);overflow:hidden}
 #movil .av[style]{color:#fff}
@@ -635,7 +638,7 @@
 #movil .cap-b.vacia{color:var(--mute);font-size:15px}
 #movil .cap-b .marcas b{color:var(--ink)}
 #movil .aviso.gris{background:var(--bg-2);color:var(--ink-2)}
-#movil .sec-h .n.acc{color:var(--acc-ink);font-weight:600}
+#movil .sec-h .n.acc{color:var(--acc-ink);font-weight:400}
 #movil .decision{margin:0 var(--pad) 10px;font-size:15px;color:var(--ink-2)}
 #movil .decision b{color:var(--ink)}
 #movil .resp .enviar:disabled{opacity:.45}
@@ -652,7 +655,7 @@
 #movil .nueva .ib{position:relative}#movil .nueva .ib::after{content:'';position:absolute;inset:-2px}
 #movil .tarea .tx{cursor:pointer}
 #movil .tarea .tm .av{width:20px;height:20px;font-size:10px}
-#movil .tarea.nota .tt{font-weight:500}
+#movil .tarea.nota .tt{font-weight:400}
 #movil .nueva .ib.puesta{color:var(--acc-ink)}
 #movil .nueva-meta{display:flex;flex-wrap:wrap;gap:8px;margin:8px var(--pad) 0}
 #movil .mv-nb[data-nb="t"] .nueva-meta{margin-bottom:6px}   /* lo de la tarea que se crea, aparte de los filtros de debajo */
@@ -676,7 +679,7 @@
 #movil .hoja .pie .botones{margin-top:0}
 #movil .hoja textarea,#movil .hoja input[type=text]{width:100%;min-height:52px;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:16px/1.4 var(--font);outline:none;resize:none}
 #movil .hoja textarea:focus,#movil .hoja input:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--ring)}
-#movil .hoja .lbl{display:block;font-size:14px;font-weight:500;color:var(--ink-2);margin:14px 0 6px}
+#movil .hoja .lbl{display:block;font-size:14px;font-weight:400;color:var(--ink-2);margin:14px 0 6px}
 #movil .hoja .txt{font-size:16px;line-height:1.5;white-space:pre-line;color:var(--ink)}
 #movil .hoja .txt .marca-x{color:var(--mute);text-decoration:line-through}
 #movil .btn:disabled{opacity:.5}
@@ -727,7 +730,7 @@
 #movil .sd:disabled{color:var(--line-strong);cursor:default}
 #movil .sd.otro{visibility:visible;color:var(--faint)}
 #movil .cd .p i.f,#movil .leyenda i.f{background:#D9876F}#movil .cd .p i.c,#movil .leyenda i.c{background:#9A7BAA}#movil .cd .p i.r,#movil .leyenda i.r{background:#6E9A76}#movil .cd .p i.co,#movil .leyenda i.co{background:#3F7A4C}#movil .cd .p i.h,#movil .leyenda i.h{background:var(--story)}   /* los colores de la v3 por tipo */
-#movil .hoja .lnk{min-height:var(--tap);padding:0 12px;display:inline-flex;align-items:center;color:var(--acc-ink);font-weight:500}
+#movil .hoja .lnk{min-height:var(--tap);padding:0 12px;display:inline-flex;align-items:center;color:var(--acc-ink);font-weight:400}
 @media (max-height:700px){#movil .sd{height:36px;width:36px}#movil .ruedas,#movil .rueda{height:130px}#movil .rueda-in{padding:52px 0}#movil .rueda-in span{height:26px;font-size:19px}#movil .rueda-in span.sel{font-size:21px}#movil .ruedas .banda{height:30px;margin-top:-15px}}
 #movil .hoja{bottom:var(--kb,0px);max-height:calc(100dvh - var(--kb,0px) - var(--sa-t) - 8px)}
 #movil .hoja:has(.pie){scroll-padding-bottom:110px}
@@ -737,8 +740,8 @@
 #movil .sd.hoyd:not(.sel){box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 #movil .selcal-pie{display:flex;justify-content:space-between;padding:4px 6px 0}
 #movil .estado-op .av{flex:none}
-#movil .cuenta .sobra{color:var(--red);font-weight:600}
-#movil .estado-op.on .es{font-weight:600}
+#movil .cuenta .sobra{color:var(--red);font-weight:400}
+#movil .estado-op.on,#movil .estado-op.on .es{font-weight:var(--w-on)}
 /* revisiones del lote B */
 #movil .top.sin-t .top-in{grid-template-columns:auto 1fr auto}#movil .top.sin-t .nube{max-width:none}
 #movil .top:has(.back) .nube:has(.q) :is(.num,.qp){display:none}#movil .top:has(.back) .nube{gap:4px;min-width:44px;justify-content:center}
@@ -762,9 +765,9 @@
 #movil .mv-mat h3{margin:20px 0 8px}#movil .mv-mat h3:first-of-type{margin-top:12px}
 #movil .mv-ficha .hj svg{width:15px;height:15px}
 #movil .hoja [data-ed-abre="cliente"] .v>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#movil .mv-pubs b{font-weight:600;color:var(--ink-2)}
+#movil .mv-pubs b{font-weight:400;color:var(--ink-2)}
 #movil .mv-desp .selcal{background:none;box-shadow:none;padding:0 2px 6px}
-#movil .hoja .pie .mv-desc-t{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--ink);text-align:center}
+#movil .hoja .pie .mv-desc-t{margin:0 0 10px;font-size:15px;font-weight:400;color:var(--ink);text-align:center}
 #movil .btn.mv-desc{background:var(--red-soft);color:var(--red)}
 @media (prefers-reduced-motion:reduce){#movil .mono-w .mono-ll{transition:none}#movil .mv-gira{animation:none;border-color:var(--acc)}#movil .mv-sw i,#movil .mv-sw i::after{transition:none}#movil .hoja,#movil .velo,#movil .toast,#movil .mi,#movil .puntos i,#movil .campo .chev{transition:opacity .2s linear}#movil .hoja{transform:none;opacity:0}#movil .hoja.on{opacity:1}#movil .gira{animation:none}}
 #movil .car .lam{aspect-ratio:var(--r,.8)}
@@ -833,7 +836,7 @@
 #movil .pp-smo.act .pp-smi{background:var(--panel)}
 #movil .pp-smi svg{width:18px;height:18px;stroke-width:1.75}
 #movil .pp-smt{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-#movil .pp-smt b{font-size:16px;font-weight:600;color:var(--ink)}
+#movil .pp-smt b{font-size:16px;font-weight:400;color:var(--ink)}
 #movil .pp-smm{font-weight:400;color:var(--mute)}
 #movil .pp-smt>span{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .pp-smp{display:none}
@@ -841,47 +844,47 @@
 /* a sporadic client's page (D-386): its title with «+ Nuevo», the groups of its agenda, «Hechas · N», its totals and invoices */
 #movil .titulo.mv-et{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}#movil .titulo.mv-et .mv-nuevo{margin-top:-4px}
 #movil .titulo.mv-et>div{min-width:0}#movil .titulo.mv-et h1{overflow-wrap:anywhere}
-#movil .mv-nuevo{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 2px;color:var(--acc-ink);font-size:16px;font-weight:600}
+#movil .mv-nuevo{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 2px;color:var(--acc-ink);font-size:16px;font-weight:400}
 #movil .mv-nuevo svg{width:18px;height:18px}#movil .mv-nuevo:disabled{color:var(--mute)}
-#movil .mv-esg{margin:14px var(--pad) 8px;font-size:14px;font-weight:600;color:var(--mute)}#movil .sec-h+.mv-esg{margin-top:0}
+#movil .mv-esg{margin:14px var(--pad) 8px;font-size:14px;font-weight:800;color:var(--mute);letter-spacing:-.02em}#movil .sec-h+.mv-esg{margin-top:0}
 #movil .mv-esg .num{font-weight:400;margin-left:4px}
-#movil .mv-hechas{display:flex;align-items:center;gap:6px;min-height:var(--tap);margin:10px var(--pad) 0;padding:0 2px;font-size:15px;font-weight:600;color:var(--mute)}
+#movil .mv-hechas{display:flex;align-items:center;gap:6px;min-height:var(--tap);margin:10px var(--pad) 0;padding:0 2px;font-size:15px;font-weight:400;color:var(--mute)}
 #movil .mv-hechas svg{width:16px;height:16px}#movil .mv-hechas .num{font-weight:400}#movil .mv-hechas+.lista{margin-top:4px}
 #movil .mv-tot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 var(--pad) 10px}
 #movil .mv-tot>div{padding:12px 14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
-#movil .mv-tot span{display:block;font-size:13px;color:var(--mute)}#movil .mv-tot b{display:block;margin-top:2px;font-size:19px;font-weight:800;letter-spacing:-.01em}
+#movil .mv-tot span{display:block;font-size:13px;color:var(--mute)}#movil .mv-tot b{display:block;margin-top:2px;font-size:19px;font-weight:800;letter-spacing:-.02em}
 #movil .mv-tot .pend b{color:var(--acc-ink)}
 #movil .fila.mv-fac{min-height:56px;padding:10px 14px}#movil .lista .fila.mv-fac+.fila.mv-fac::before{left:14px}
 /* una campaña (D-394): su línea, sus fechas, sus entregables, su brief, sus acciones y creadores, sus números */
 #movil .mv-cl{margin:18px var(--pad) 0}#movil .mv-cl .ft.ico{background:var(--acc-soft);color:var(--acc-ink)}#movil .mv-cl .ft.ico span{width:22px;height:22px}
 #movil .mv-csh h2{display:flex;align-items:baseline;gap:0}#movil .mv-csh .oj{display:inline-grid;align-self:center;margin-left:8px;color:var(--mute)}#movil .mv-csh .oj svg{width:17px;height:17px}
-#movil .mv-cf-hoy{display:flex;align-items:center;gap:8px;padding:12px 14px 6px;font-size:13px;color:var(--acc-ink)}#movil .mv-cf-hoy b{font-weight:600}#movil .mv-cf-hoy i{flex:1;border-top:1px dashed currentColor;opacity:.55}
+#movil .mv-cf-hoy{display:flex;align-items:center;gap:8px;padding:12px 14px 6px;font-size:13px;color:var(--acc-ink)}#movil .mv-cf-hoy b{font-weight:400}#movil .mv-cf-hoy i{flex:1;border-top:1px dashed currentColor;opacity:.55}
 #movil .mv-cf-r{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 12px 4px 14px;text-align:left;font-size:16px}
 #movil .mv-cf-r+.mv-cf-r::before{content:'';position:absolute;left:14px;right:0;top:0;height:1px;background:var(--sep)}
 #movil .mv-cf-d{flex:none;width:84px;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media (max-width:389px){#movil .mv-cf-d{width:76px}#movil .mv-cf-r{gap:8px}}#movil .mv-cn .mv-barra{background:var(--line)}
 #movil .mv-cf-i{flex:none;width:18px;height:18px;color:var(--mute)}#movil .mv-cf-r.h .mv-cf-i{color:var(--acc-ink)}#movil .mv-cf-i svg{width:18px;height:18px;display:block}
-#movil .mv-cf-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px}#movil .mv-cf-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#movil .mv-cf-t b{font-weight:600}#movil .mv-cf-s{flex:none;color:var(--mute);font-size:14px;white-space:nowrap}
+#movil .mv-cf-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px}#movil .mv-cf-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#movil .mv-cf-t b{font-weight:400}#movil .mv-cf-s{flex:none;color:var(--mute);font-size:14px;white-space:nowrap}
 #movil .mv-cf-r .chev{flex:none;width:18px;height:18px;color:var(--faint)}
-#movil .mv-cmas{position:relative;display:flex;align-items:center;width:100%;min-height:var(--tap);padding:0 14px;text-align:left;color:var(--acc-ink);font-size:15px;font-weight:600}
+#movil .mv-cmas{position:relative;display:flex;align-items:center;width:100%;min-height:var(--tap);padding:0 14px;text-align:left;color:var(--acc-ink);font-size:15px;font-weight:400}
 #movil .lista>*+.mv-cmas::before,#movil .lista>*+.mv-ci::before{content:'';position:absolute;left:14px;right:0;top:0;height:1px;background:var(--sep)}
 #movil .mv-ci{position:relative;margin:0;padding:12px 14px;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
-#movil .mv-cg{position:relative;margin:0;padding:12px 14px 0;font-size:14px;color:var(--mute)}#movil .mv-cg b{color:var(--ink);font-weight:600}
+#movil .mv-cg{position:relative;margin:0;padding:12px 14px 0;font-size:14px;color:var(--mute)}#movil .mv-cg b{color:var(--ink);font-weight:400}
 #movil .mv-cg+.tarea::before{display:none}#movil .tarea+.mv-cg::before{content:'';position:absolute;left:14px;right:0;top:0;height:1px;background:var(--sep)}
 #movil .casilla.mv-cc{border-radius:50%}#movil .tarea .casilla.mv-cc.on{background:var(--ink);box-shadow:none;color:var(--on-ink)}#movil .tarea .casilla.mv-cc.on svg{opacity:1}
 #movil .mv-ce.hecha .tt{color:var(--mute)}#movil button.mv-ce{color:inherit}
 #movil .mv-ctb{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--mute);margin-top:-2px}#movil .mv-ctb svg{width:18px;height:18px}
-#movil .mv-cp{flex:none;align-self:center;padding:3px 8px;border-radius:7px;background:var(--chg-soft);color:var(--chg);font-size:12px;font-weight:600;white-space:nowrap}#movil .mv-cp.no{background:var(--red-soft);color:var(--red)}
+#movil .mv-cp{flex:none;align-self:center;padding:3px 8px;border-radius:7px;background:var(--chg-soft);color:var(--chg);font-size:12px;font-weight:400;white-space:nowrap}#movil .mv-cp.no{background:var(--red-soft);color:var(--red)}
 #movil .mv-cfeed{margin-top:10px}
 #movil .hoja[data-cmp-mas] .lista,#movil .hoja[data-cmp-mas] .mv-esg{margin-left:0;margin-right:0}   /* in its sheet, the list goes to the sheet's edge */
 #movil .mv-pq.mv-cq .mv-pqb .tm{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #movil .mv-ck{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--ok);margin-top:-2px}#movil .mv-ck svg{width:18px;height:18px}#movil .mv-ca.hecha .mv-ck{color:var(--mute)}#movil .mv-ca.hecha .tt{color:var(--mute);text-decoration:line-through}
-#movil .mv-ck2{padding-left:14px}#movil .tarea.mv-ck2+.tarea.mv-ck2::before{left:14px}#movil .mv-ck2 .tt{font-weight:600}
+#movil .mv-ck2{padding-left:14px}#movil .tarea.mv-ck2+.tarea.mv-ck2::before{left:14px}#movil .mv-ck2 .tt{font-weight:400}
 #movil .mv-cn{position:relative;padding:14px 14px 12px}#movil .lista>*+.mv-cn::before,#movil .lista>*+.mv-cna::before{content:'';position:absolute;left:14px;right:0;top:0;height:1px;background:var(--sep)}
-#movil .mv-cnv{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;margin:0 0 8px;font-size:15px;color:var(--mute)}#movil .mv-cnv b{font-size:26px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}#movil .mv-cnv b.acc{color:var(--acc-ink)}
+#movil .mv-cnv{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;margin:0 0 8px;font-size:15px;color:var(--mute)}#movil .mv-cnv b{font-size:26px;font-weight:800;letter-spacing:-.04em;color:var(--dato)}#movil .mv-cnv b.acc{color:var(--acc-ink)}
 #movil .mv-cnv .oj,#movil .mv-cna .oj{display:inline-grid;align-self:center;color:var(--mute)}#movil .mv-cnv .oj svg,#movil .mv-cna .oj svg{width:16px;height:16px}
 #movil .mv-barra.ink i{background:var(--ink)}
 #movil .mv-cna{position:relative;display:flex;align-items:center;gap:6px;margin:0;padding:12px 14px;font-size:14px;color:var(--mute)}
-#movil .mv-cnp{margin:2px 0 0;font-size:14px;color:var(--mute)}#movil .mv-cnp .acc{color:var(--acc-ink);font-weight:600}#movil .mv-cnp .pend{color:var(--chg);font-weight:600}#movil .mv-cnp .roja{color:var(--red);font-weight:600}
+#movil .mv-cnp{margin:2px 0 0;font-size:14px;color:var(--mute)}#movil .mv-cnp .acc{color:var(--acc-ink);font-weight:400}#movil .mv-cnp .pend{color:var(--chg);font-weight:400}#movil .mv-cnp .roja{color:var(--red);font-weight:400}
 /* lo que se cambia desde el iPhone (D-423 a D-426): el «+» y el ojo de cada apartado, las filas que se tocan y se deslizan, sus hojas,
    los bloques de «Clientes» con su campaña y su cobro, los cobros por cobrar y la casilla de una entrega */
 #movil .mv-csh{align-items:center}#movil .mv-csb{flex:none;display:flex;align-items:center;gap:8px;margin:-10px -10px -10px 0}
@@ -898,15 +901,15 @@
 #movil .mv-cxch{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
 #movil .hoja .grupo.mv-cxg{margin:14px 0 0}   /* a sheet's group goes without margin (.hoja .grupo): this one, under its field */
 #movil .seg.mv-cxseg{margin:4px 0 10px}
-#movil .mv-cxn{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 0 4px}#movil .mv-cxn b{min-width:96px;text-align:center;font-size:22px;font-weight:800;letter-spacing:-.01em}
+#movil .mv-cxn{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 0 4px}#movil .mv-cxn b{min-width:96px;text-align:center;font-size:22px;font-weight:800;letter-spacing:-.04em;color:var(--dato)}
 #movil .mv-cxn .ib,#movil .mv-cxn2 .ib,#movil .mv-cxl .ib{border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink)}#movil .mv-cxn2 .ib:disabled,#movil .mv-cxl .ib:disabled{color:var(--mute);opacity:.5}
 #movil .mv-cxn .ib svg,#movil .mv-cxn2 .ib svg,#movil .mv-cxl .ib svg{width:20px;height:20px}#movil .hoja .mv-cxl .ib{background:var(--panel-2)}   /* on the sheet, not its colour */
 #movil .mv-cxn2{flex:none;display:flex;gap:6px;margin-left:auto}#movil .campo .v+.mv-cxn2{margin-left:8px}
 #movil .campo .k.mv-cxk{width:auto;flex:1;color:var(--ink)}
 #movil .mv-cxl{display:flex;align-items:center;justify-content:center;gap:16px;margin:10px 0 6px}
-#movil .hoja .mv-cxl input[type=text]{width:150px;text-align:center;font-size:40px;font-weight:800;letter-spacing:-.02em;min-height:64px}
+#movil .hoja .mv-cxl input[type=text]{width:150px;text-align:center;font-size:40px;font-weight:800;letter-spacing:-.04em;min-height:64px;color:var(--dato)}
 #movil .mv-cxld{text-align:center}
-#movil .hoja .lnk.mv-cxdel{display:flex;margin:14px auto 0;padding:0 12px;color:var(--acc-ink);font-weight:600}#movil .hoja .lnk.mv-cxdel:disabled{color:var(--mute)}
+#movil .hoja .lnk.mv-cxdel{display:flex;margin:14px auto 0;padding:0 12px;color:var(--acc-ink);font-weight:400}#movil .hoja .lnk.mv-cxdel:disabled{color:var(--mute)}
 #movil .mv-clw{border-radius:18px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
 /* a client's card in «Clientes» slides (D-643): its button in the card's corners; open, the card meets it square */
 #movil .mv-dzw.mv-dzc{border-radius:18px}#movil .mv-dzc>.cli:focus-visible{outline-offset:-2px}#movil .clis>.mv-dzw.mv-dzc::before{display:none}
@@ -922,15 +925,15 @@
 #movil .mv-clc>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-clo>span{min-width:0;padding:11px 0;line-height:1.3;text-wrap:pretty}   /* its amount is the datum: two lines before cutting it */
 #movil .mv-clc{color:var(--ink)}#movil .mv-clc svg{color:var(--acc-ink)}#movil .mv-clc .m{color:var(--mute)}
 #movil .mv-clo.tarde{color:var(--red)}#movil .mv-clo.pend{color:var(--acc-ink)}
-#movil .mv-clq{display:block;margin-top:10px;font-size:14px;color:var(--mute)}#movil .mv-clq b{color:var(--ink);font-weight:600}
+#movil .mv-clq{display:block;margin-top:10px;font-size:14px;color:var(--mute)}#movil .mv-clq b{color:var(--ink);font-weight:400}
 #movil .mv-cbf{display:grid;gap:2px;margin-top:10px;padding:14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .mv-cbf .t1{font-size:16px;color:var(--ink)}#movil .mv-cbf .t2{font-size:14px;color:var(--mute)}#movil .mv-cbf .roja{color:var(--red)}#movil .mv-cbf .acc{color:var(--acc-ink)}
-#movil .hoja .lnk.mv-cbm{padding:0;font-weight:600}#movil .mv-cbl{display:flex;flex-wrap:wrap;column-gap:24px;justify-self:start}#movil .mv-cbl.tres{gap:8px 14px}
+#movil .hoja .lnk.mv-cbm{padding:0;font-weight:400}#movil .mv-cbl{display:flex;flex-wrap:wrap;column-gap:24px;justify-self:start}#movil .mv-cbl.tres{gap:8px 14px}
 #movil .botones.cobro{grid-template-columns:auto auto 1fr}#movil .botones.cobro .btn{padding:0 10px;white-space:nowrap}   /* «Cerrar», «Efectivo» and «Marcar cobrada», the widest (D-735) */
-@media (max-width:359px){#movil .botones.cobro{grid-template-columns:1fr 1fr}#movil .botones.cobro .btn.pri{grid-column:1/-1;order:-1}}#movil .mv-cbm{justify-self:start;min-height:var(--tap);margin-bottom:-8px;color:var(--acc-ink);font-size:15px;font-weight:600}#movil .mv-cbm:disabled{color:var(--mute)}
+@media (max-width:359px){#movil .botones.cobro{grid-template-columns:1fr 1fr}#movil .botones.cobro .btn.pri{grid-column:1/-1;order:-1}}#movil .mv-cbm{justify-self:start;min-height:var(--tap);margin-bottom:-8px;color:var(--acc-ink);font-size:15px;font-weight:400}#movil .mv-cbm:disabled{color:var(--mute)}
 #movil .tarea.mv-enr.hecha .tt{color:var(--mute)}
 #movil .mv-enf{flex:none;align-self:center;margin:-10px -10px -10px 0;color:var(--mute)}#movil .mv-enf svg{width:18px;height:18px;display:block}
-#movil .fila.mv-fac .t2 .roja{color:var(--red);font-weight:600}#movil .fila.mv-fac .t2 .acc{color:var(--acc-ink);font-weight:600}
+#movil .fila.mv-fac .t2 .roja{color:var(--red);font-weight:400}#movil .fila.mv-fac .t2 .acc{color:var(--acc-ink);font-weight:400}
 /* a row that slides to the left (D-388): it follows the finger; its buttons, only in the width it uncovers */
 #movil .mv-dzw{position:relative;overflow:hidden;touch-action:pan-y}
 #movil .mv-dzw>.tarea{transform:translateX(var(--dx,0px));transition:transform var(--d-m) var(--ease-m)}

@@ -7,7 +7,7 @@
 (function cobrosBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.17';   // 1.17: an invoice paid in cash: «Efectivo» next to «Cobrada» in its row, «cobrada el 3 dic · efectivo», and how it was paid, to correct it, beside its date (D-733). 1.16: «Próxima factura, en unos días» only up to 10 days after its day, as in the client's web (D-690). 1.15: what a month's payment says goes to the tab «Pagos» of the calendar (D-630; delMes, the same). 1.14: delMes says which payment of a month isn't its own month's (otro, D-611). 1.13: what a month's payment says, for the month bar (delMes, D-577). 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
+  const VERSION = '1.18';   // 1.17: an invoice paid in cash: «Efectivo» next to «Cobrada» in its row, «cobrada el 3 dic · efectivo», and how it was paid, to correct it, beside its date (D-733). 1.16: «Próxima factura, en unos días» only up to 10 days after its day, as in the client's web (D-690). 1.15: what a month's payment says goes to the tab «Pagos» of the calendar (D-630; delMes, the same). 1.14: delMes says which payment of a month isn't its own month's (otro, D-611). 1.13: what a month's payment says, for the month bar (delMes, D-577). 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
   const I = () => M._in, C = () => M._in.cob, P = () => (M.personal && M.personal._p) || null;
   if (M.cobrosUI && M.cobrosUI._off) { try { M.cobrosUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -856,18 +856,18 @@
   const ESTILO = `
 #mesa .ectabs{display:flex;gap:4px;margin:4px 0 16px}
 #mesa .ectab{border:0;background:none;font:inherit;font-size:14px;padding:6px 12px;border-radius:var(--r-pill);color:var(--mute);cursor:pointer;transition:background var(--d1) ease-out,color var(--d1) ease-out,transform var(--d1) ease-out}
-#mesa .ectab:hover:not(.on){background:var(--co-hov,var(--bg-2));color:var(--ink)}#mesa .ectab.on{background:var(--ink);color:var(--on-ink);font-weight:600;cursor:default}
+#mesa .ectab:hover:not(.on){background:var(--co-hov,var(--bg-2));color:var(--ink)}#mesa .ectab.on{background:var(--ink);color:var(--on-ink);font-weight:var(--w-on);cursor:default}
 #mesa .ectab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}#mesa .ectab:active:not(.on){transform:scale(.97)}
 #mesa .co{container-type:inline-size;font-size:13px;color:var(--ink)}
 #mesa .card.ec2{--co-sep:var(--line2);--co-hov:var(--bg-2)}:root[data-theme="dark"] #mesa .card.ec2,#mesa[data-theme="dark"] .card.ec2{--co-sep:var(--line);--co-hov:var(--bg)}
 #mesa .co svg,#mesa .co-pagos svg,#mesa .co-mf svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}
 #mesa .co svg *,#mesa .co-pagos svg *{vector-effect:non-scaling-stroke}
 #mesa .co-cuota{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
-#mesa .co-acu-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 10px}#mesa .co-acu-t h4{margin:0;font-size:15px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}#mesa .co-acu-t>span{font-size:12.5px;color:var(--mute)}
+#mesa .co-acu-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 10px}#mesa .co-acu-t h4{margin:0;font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}#mesa .co-acu-t>span{font-size:12.5px;color:var(--mute)}
 #mesa .co-cuota.co-acu{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 8px}
 #mesa .co-acu-n{margin:0 0 18px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
 #mesa .co-acu .mx-sel,#mesa .co-acu .mx-f{display:flex;width:100%;border-radius:var(--r-md)}#mesa .co-acu .mx-f .mx-in{flex:1;min-width:0}   /* the Mesa's dropdowns and date as wide as the fields beside them */
-#mesa .co-cuota label{display:block;margin:0 0 6px;font-size:12.5px;font-weight:600}
+#mesa .co-cuota label{display:block;margin:0 0 6px;font-size:12.5px;font-weight:400}
 #mesa .co-q{width:100%;box-sizing:border-box;height:32px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);padding:0 12px;font:13px var(--font);color:var(--ink);transition:border-color var(--d1) ease-out,box-shadow var(--d1) ease-out}
 #mesa .co-q:hover{border-color:var(--line-strong)}#mesa .co-q:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
 #mesa .co-q::placeholder,#mesa .co-in::placeholder{color:var(--mute)}
@@ -884,7 +884,7 @@
 #mesa .co-conw>textarea.co-con,#mesa .co-conw::after{grid-area:1/1;box-sizing:border-box;min-width:0;padding:4px 6px;border:1px solid transparent;font:inherit;line-height:18px}   /* as heavy as its column: a month's name, or the title of a stacked row */
 #mesa .co-conw>textarea.co-con{width:100%;height:auto;min-height:28px;margin:0;resize:none;overflow:hidden}#mesa .co-in.co-imp{width:70px;margin:0 -7px 0 0;text-align:right}
 #mesa .co-in:hover{border-color:var(--line)}#mesa .co-in:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring);background:var(--panel-2)}
-#mesa .co-e{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r-xs);font-size:12.5px;font-weight:600;line-height:18px}
+#mesa .co-e{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r-xs);font-size:12.5px;font-weight:400;line-height:18px}
 #mesa .co-e.ok{background:var(--ok-soft);color:var(--ok)}#mesa .co-e.pend{background:var(--chg-soft);color:var(--chg)}#mesa .co-e.tarde{background:var(--red-soft);color:var(--red)}#mesa .co-e.sin{background:var(--bg-2);color:var(--mute)}
 #mesa .co-fe{display:inline-flex;align-items:center;min-height:28px;max-width:132px;margin-left:-6px;padding:4px 6px;white-space:normal;text-align:left;line-height:1.3;border:0;border-radius:var(--r-sm);background:none;font:inherit;color:var(--mute);cursor:pointer;transition:background var(--d1) ease-out,color var(--d1) ease-out,transform var(--d1) ease-out}
 #mesa .co-fv{white-space:nowrap}   /* «cobrada el / 18 sep · efectivo»: the dot never left at the end of a line (D-733) */
@@ -904,11 +904,11 @@
 #mesa tr.co-f.co-drop td{background:var(--co-hov,var(--bg-2))}
 #mesa .co-det td{border-top:0;padding:0 0 10px}
 #mesa .co-fs{display:flex;flex-wrap:wrap;gap:10px 18px;padding:10px 12px;border-radius:var(--r-md);background:var(--bg)}
-#mesa .co-fl{display:flex;align-items:center;gap:8px;margin:0;font-size:12.5px;font-weight:600}
+#mesa .co-fl{display:flex;align-items:center;gap:8px;margin:0;font-size:12.5px;font-weight:400}
 #mesa .co-fs-v{column-gap:14px}#mesa .co-fg{display:flex;align-items:center;gap:8px}#mesa .co-via + .mx-sel{flex:none;width:auto}   /* its day and how it was paid, together (D-733) */
 #mesa .co-vacio{margin:4px 0 0;color:var(--mute)}
 #mesa .co-pie{display:flex;margin:10px 0 0}
-#mesa .co-mas{display:inline-flex;align-items:center;gap:6px;padding:6px 4px;margin-left:-4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;color:var(--acc-ink);cursor:pointer}
+#mesa .co-mas{display:inline-flex;align-items:center;gap:6px;padding:6px 4px;margin-left:-4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer}
 #mesa .co-mas:disabled{color:var(--faint);cursor:default}#mesa .co-mas:hover:not(:disabled){background:var(--co-hov,var(--bg-2))}
 #mesa .co-mf{font-weight:400;color:var(--mute)}
 #mesa .co-esp .co-pie{margin:0}#mesa .co-esp .co-vacio{margin:0}#mesa .co-esp .co-t tr.co-f:first-child{padding-top:4px}
@@ -919,7 +919,7 @@
   #mesa .co-t tr.co-f:first-child{border-top:0}
   #mesa .co-t tr.co-f td{display:block;padding:0;border:0}
   #mesa .co-t .co-conw{width:auto;min-width:7em;margin-right:-7px}#mesa .co-t .co-conw::after{content:attr(data-cv);padding-right:7px}#mesa .co-t .co-conw>textarea.co-con{width:0;min-width:100%}   /* as wide as its text, as a month's name: its padding sits in the gaps, and no space after it (one pixel to spare) (D-525) */
-  #mesa .co-t .co-m{grid-area:m;max-width:none;font-weight:600}#mesa .co-t .co-s{grid-area:s;justify-self:end}#mesa .co-t .co-n{grid-area:n}#mesa .co-t .co-i{grid-area:i;text-align:right}
+  #mesa .co-t .co-m{grid-area:m;max-width:none;font-weight:400}#mesa .co-t .co-s{grid-area:s;justify-self:end}#mesa .co-t .co-n{grid-area:n}#mesa .co-t .co-i{grid-area:i;text-align:right}
   #mesa .co-t .co-fc{grid-area:f}#mesa .co-t .co-p{grid-area:p}#mesa .co-t .co-a{grid-area:a}
   #mesa .co-t .co-fe.co-ef{max-width:none}#mesa .co-t .co-fv{white-space:normal}
   #mesa .co-t .co-acs{flex-flow:row-reverse wrap;gap:6px 8px}   /* «Cobrada» at the right, where it was */
@@ -932,24 +932,24 @@
 }
 #mesa .co-pagos{color:var(--ink);container-type:inline-size}
 @container (max-width:420px){#mesa .co-vl .co-pt{display:none}#mesa .co-vl .n .co-nw{display:block}}
-#mesa .co-vh{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 12px;font-size:17px;font-weight:800;letter-spacing:-.01em}
+#mesa .co-vh{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 12px;font-size:17px;font-weight:800;letter-spacing:-.02em}
 #mesa .co-vh span{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
-#mesa .co-vcubre{margin:-6px 0 12px;font-size:13.5px;color:var(--ink-2)}#mesa .co-vcubre b{font-weight:600;color:var(--ink)}
+#mesa .co-vcubre{margin:-6px 0 12px;font-size:13.5px;color:var(--ink-2)}#mesa .co-vcubre b{font-weight:400;color:var(--ink)}
 #mesa .co-tph{display:flex;align-items:baseline;gap:10px;margin:0 0 12px}#mesa .co-tph .co-vh.co-tp{flex-wrap:nowrap;min-width:0;margin:0}#mesa .co-vh .co-tpn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:400;letter-spacing:-.01em;color:var(--ink-2)}
-#mesa .co-tpp{margin:-6px 0 12px;font-size:13.5px;color:var(--ink-2)}#mesa .co-tph .co-vh.co-tp{white-space:nowrap}#mesa .co-tpb{margin:-6px -2px -6px auto;flex:none;align-self:center;display:inline-flex;align-items:center;gap:2px;min-height:32px;padding:0 2px 0 8px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;letter-spacing:0;color:var(--acc-ink);cursor:pointer}
+#mesa .co-tpp{margin:-6px 0 12px;font-size:13.5px;color:var(--ink-2)}#mesa .co-tph .co-vh.co-tp{white-space:nowrap}#mesa .co-tpb{margin:-6px -2px -6px auto;flex:none;align-self:center;display:inline-flex;align-items:center;gap:2px;min-height:32px;padding:0 2px 0 8px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;letter-spacing:0;color:var(--acc-ink);cursor:pointer}
 #mesa .co-pagos .co-tpb svg{width:15px;height:15px}#mesa .co-pll li svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}#mesa .co-tpb:hover{background:var(--co-hov,var(--bg-2))}#mesa .co-tpb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .detail[data-dlg="plan"] .card.dlg{max-width:480px;width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow-y:auto;padding:20px}
-#mesa .card>p.co-plp{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2)}#mesa .co-plg h4{margin:16px 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
+#mesa .card>p.co-plp{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2)}#mesa .co-plg h4{margin:16px 0 6px;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
 #mesa .co-pll{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}#mesa .co-pll li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.45;color:var(--ink-2)}
 #mesa .co-pll li svg{margin-top:2px}#mesa .co-pll li svg *{vector-effect:non-scaling-stroke}#mesa .co-pll.no li svg{color:var(--mute)}#mesa .co-pll.c li::before{content:"";width:5px;height:5px;margin:8px 0 0 6px;border-radius:50%;background:var(--mute)}
 #mesa .co-vinc{margin:-6px 0 12px;font-size:13px;line-height:1.45;color:var(--mute)}
 #mesa .co-vp{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:-4px 0 12px;font-size:13.5px;color:var(--ink-2)}
-#mesa .co-vp b{font-size:18px;font-weight:800;color:var(--ink)}#mesa .co-vp .rojo{color:var(--red);font-weight:600}
+#mesa .co-vp b{font-size:18px;font-weight:800;color:var(--ink);letter-spacing:-.02em}#mesa .co-vp .rojo{color:var(--red);font-weight:400}
 #mesa .co-vl{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
 #mesa .co-vl li{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;align-items:center;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line2)}
 #mesa .co-vl li:first-child{border-top:0;padding-top:0}
-#mesa .co-vl .m{font-size:14px;font-weight:600}#mesa .co-vl .co-nw{white-space:nowrap}#mesa .co-vl .n{grid-column:1;font-size:12.5px;line-height:1.4;color:var(--mute)}
-#mesa .co-ce{grid-row:1 / span 2;grid-column:2;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--r-pill);font-size:12.5px;font-weight:600;white-space:nowrap}
+#mesa .co-vl .m{font-size:14px;font-weight:400}#mesa .co-vl .co-nw{white-space:nowrap}#mesa .co-vl .n{grid-column:1;font-size:12.5px;line-height:1.4;color:var(--mute)}
+#mesa .co-ce{grid-row:1 / span 2;grid-column:2;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--r-pill);font-size:12.5px;font-weight:400;white-space:nowrap}
 #mesa .co-ce svg{width:14px;height:14px}
 #mesa .co-ce.ok{background:var(--ok-soft);color:var(--ok)}#mesa .co-ce.pend{background:var(--chg-soft);color:var(--chg)}#mesa .co-ce.rojo{background:var(--red-soft);color:var(--red)}
 #mesa .co-dw,#mesa .co-dw0{grid-row:1 / span 2;grid-column:3;width:32px;height:32px}
@@ -963,12 +963,12 @@
 #mesa .co-ac.pleg,#mesa .co-ac.co-ac-sin{background:none}
 #mesa .co-ac-h{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border:0;border-radius:var(--r-md);background:none;font:inherit;font-size:13px;color:var(--ink);text-align:left}
 #mesa button.co-ac-h{cursor:pointer;transition:background var(--d1) ease-out}#mesa button.co-ac-h:hover{background:var(--co-hov,var(--bg-2))}
-#mesa .co-ac-h b{flex:0 1 auto;min-width:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}   /* narrow (280–340 px): it goes on below, never cut; its chip stays on the right (D-314) */
+#mesa .co-ac-h b{flex:0 1 auto;min-width:0;font-size:14px;font-weight:800;overflow-wrap:anywhere;letter-spacing:-.02em}   /* narrow (280–340 px): it goes on below, never cut; its chip stays on the right (D-314) */
 #mesa .co-ac-h .co-ach{align-self:center}
 @container (max-width:560px){#mesa .co-ac-h{flex-wrap:wrap}#mesa .co-ac-h b{flex:1 1 0}#mesa .co-ac-h .co-sp{display:none}#mesa .co-ac-h .co-acs{order:9;flex:1 1 100%;padding-left:24px;white-space:normal}}   /* folded, its summary below the title, whole (D-314) */
 #mesa .co-ac-h svg{flex:none;width:16px;height:16px;color:var(--mute);transition:transform var(--d-m) var(--ease-m)}#mesa .co-ac-h[aria-expanded="true"] svg{transform:rotate(90deg)}
 #mesa .co-acs{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--mute)}
-#mesa .co-ach{flex:none;padding:2px 8px;border-radius:var(--r-xs);font-size:12.5px;font-weight:600;line-height:18px}
+#mesa .co-ach{flex:none;padding:2px 8px;border-radius:var(--r-xs);font-size:12.5px;font-weight:400;line-height:18px}
 #mesa .co-ach.ok{background:var(--ok-soft);color:var(--ok)}#mesa .co-ach.fin{background:var(--bg-2);color:var(--mute)}#mesa .co-ach.prox{background:var(--bg-2);color:var(--ink-2)}
 #mesa .co-acu .co-q:not(select){padding:0 10px;font-size:12.5px}
 :root[data-theme="dark"] #mesa button.co-ac-h:hover,#mesa[data-theme="dark"] button.co-ac-h:hover{background:var(--bg-3)}
@@ -976,31 +976,31 @@
 #mesa .co-inc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0;list-style:none}
 #mesa .co-inc li{display:inline-flex;align-items:center;gap:2px;min-height:24px;box-sizing:border-box;padding:0 3px 0 10px;border-radius:var(--r-pill);background:var(--bg-2);font-size:12.5px;color:var(--ink-2)}
 #mesa .co-inc.ro li{padding:0 10px}
-#mesa .co-inc-t{display:block;margin:0 0 6px;font-size:12.5px;font-weight:600}#mesa .co-acu-inc{margin:0 0 8px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+#mesa .co-inc-t{display:block;margin:0 0 6px;font-size:12.5px;font-weight:400}#mesa .co-acu-inc{margin:0 0 8px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
 #mesa .co-ix{display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--mute);cursor:pointer;transition:background var(--d1) ease-out,color var(--d1) ease-out}
 #mesa .co-ix:hover{background:var(--line2);color:var(--ink)}#mesa .co-ix svg{width:12px;height:12px}
 #mesa .co-inc li.co-inc-mas{padding:0;background:none}
 #mesa .co-inc-in{box-sizing:border-box;width:150px;height:24px;padding:0 10px;border:1px dashed var(--line-strong);border-radius:var(--r-pill);background:none;font:12.5px var(--font);color:var(--ink)}
 #mesa .co-inc-in::placeholder{color:var(--mute)}#mesa .co-inc-in:focus{outline:0;border-style:solid;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
-#mesa .co-volver{display:inline-flex;align-items:center;gap:2px;margin:0 0 10px -6px;padding:4px 6px 4px 2px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;color:var(--acc-ink);cursor:pointer}
+#mesa .co-volver{display:inline-flex;align-items:center;gap:2px;margin:0 0 10px -6px;padding:4px 6px 4px 2px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer}
 #mesa .co-volver svg{width:16px;height:16px}#mesa .co-volver:hover{background:var(--co-hov,var(--bg-2))}
 #mesa .co-paq{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2)}
 #mesa .co-paq-h{display:flex;align-items:center;gap:12px;margin:0 0 10px}#mesa .co-paq .co-inc{margin:0}
-#mesa .co-pq-n{flex:1;min-width:0;font-weight:600}
+#mesa .co-pq-n{flex:1;min-width:0;font-weight:400}
 #mesa .co-pq-p{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;font-size:12.5px;font-weight:400;color:var(--mute)}#mesa .co-pq-p .co-q{width:110px;text-align:right}
 #mesa .co-nota{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--mute)}
 #mesa .co-impw{position:relative}#mesa .co-impw .co-sfx{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12.5px;color:var(--mute);pointer-events:none;white-space:nowrap}
 ${Array.from({ length: 10 }, (x, i) => `#mesa .co-impw.sx${i + 7} .co-q{padding-right:${Math.round(18 + (i + 7) * 6.4)}px}`).join('')}
-#mesa .co-dif{margin:5px 0 0;font-size:12px;line-height:1.4;color:var(--mute)}#mesa .co-dif b{font-weight:600;color:var(--ink-2)}
-#mesa .co-lnk{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--acc-ink);cursor:pointer}#mesa .co-lnk:hover{text-decoration:underline}
+#mesa .co-dif{margin:5px 0 0;font-size:12px;line-height:1.4;color:var(--mute)}#mesa .co-dif b{font-weight:400;color:var(--ink-2)}
+#mesa .co-lnk{padding:0;border:0;background:none;font:inherit;font-weight:400;color:var(--acc-ink);cursor:pointer}#mesa .co-lnk:hover{text-decoration:underline}
 #mesa .co-lnk:focus-visible,#mesa .co-civb:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
 #mesa .co-sepb{display:block;margin-top:5px;font-size:12px}
-#mesa .co-acu-inc b{font-weight:600}#mesa .co-difl{color:var(--mute)}#mesa .co-acu-cam{margin:0 0 10px;font-size:12.5px}
+#mesa .co-acu-inc b{font-weight:400;color:var(--ink)}#mesa .co-difl{color:var(--mute)}#mesa .co-acu-cam{margin:0 0 10px;font-size:12.5px}
 #mesa .co-sep{margin:4px 0 14px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2)}
-#mesa .co-sep-t{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
+#mesa .co-sep-t{margin:0 0 10px;font-size:14px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
 #mesa .co-sep-ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #mesa .co-sep-op{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);cursor:pointer;font-weight:400;transition:background var(--d1) ease-out,border-color var(--d1) ease-out}#mesa .co-sep .co-sep-op.on{border-color:var(--acc);background:var(--acc-soft)}#mesa .co-sep-op input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#mesa .co-sep-op b{display:block;font-size:13.5px;font-weight:600;color:var(--ink)}
+#mesa .co-sep-op b{display:block;font-size:13.5px;font-weight:400;color:var(--ink)}
 #mesa .co-sep-op span span{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}
 #mesa .co-sep-pie{display:flex;align-items:center;gap:16px;margin-top:12px}#mesa .co-sep-no{font-weight:400;color:var(--ink-2)}#mesa .co-sep .co-nota{margin:10px 0 0}
 #mesa .co-ivw{display:inline-flex;align-items:center;gap:8px;margin-left:12px;white-space:nowrap}#mesa .co-ivl{font-size:12.5px;color:var(--mute)}#mesa .co-acu-t .co-ivs + .mx-sel{width:auto;min-width:104px}

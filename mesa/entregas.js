@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.8';   // 1.8: a new delivery from a day of its calendar (nueva(dia), D-584). 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.9';   // 1.8: a new delivery from a day of its calendar (nueva(dia), D-584). 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -283,8 +283,8 @@
 #mesa .cont .en-h span{font-size:13px;font-weight:400;color:var(--mute)}#mesa .cont .en-h2{margin-top:26px}
 #mesa .cont .en-lista{display:flex;flex-direction:column}
 #mesa .cont .en-vacio{margin:10px 0 4px;font-size:13px;color:var(--mute)}
-#mesa .cont .en-sub{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--ink-2)}#mesa .cont .en-sub span{font-weight:400;color:var(--mute)}
-#mesa .cont .en-mh{margin:16px 0 4px;font-size:13px;font-weight:600;color:var(--ink-2)}#mesa .cont .en-h + .en-mh{margin-top:4px}
+#mesa .cont .en-sub{margin:14px 0 2px;font-size:13px;font-weight:800;color:var(--ink-2);letter-spacing:-.02em}#mesa .cont .en-sub span{font-weight:400;color:var(--mute);letter-spacing:0}
+#mesa .cont .en-mh{margin:16px 0 4px;font-size:13px;font-weight:800;color:var(--ink-2);letter-spacing:-.02em}#mesa .cont .en-h + .en-mh{margin-top:4px}
 #mesa .en-mases{display:flex;flex-wrap:wrap;gap:4px 16px}
 #mesa .en-f{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line-2,var(--line))}
 #mesa .en-ck{justify-self:center}
@@ -295,29 +295,29 @@
 #mesa .en-q:hover,#mesa .en-s:hover,#mesa .en-p:hover{background:var(--bg-2);transition:background-color var(--d1) var(--ease)}   /* it appears in --d1, goes at once: no trail down a list (A49-10) */
 #mesa .en-q:focus-visible,#mesa .en-s:focus-visible,#mesa .en-p:focus-visible,#mesa .en-acu:focus-visible,#mesa .en-mas:focus-visible,#mesa .en-l:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .en-d{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
-#mesa .en-f.pasada .en-d{color:var(--red);font-weight:600}
+#mesa .en-f.pasada .en-d{color:var(--red);font-weight:400}
 #mesa .en-t{display:flex;flex-direction:column;gap:1px;min-width:0}
 #mesa .en-vf{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;padding:8px 0;border-top:1px solid var(--line-2,var(--line))}
 #mesa .en-vf:first-child{border-top:0}#mesa .en-vf:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
-#mesa .en-cam{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:var(--r-pill);background:var(--bg-2);color:var(--ink-2);white-space:nowrap}
-#mesa .en-vf .en-l{font-weight:600}
-#mesa .en-t b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mesa .en-cam{font-size:12.5px;font-weight:400;padding:3px 10px;border-radius:var(--r-pill);background:var(--bg-2);color:var(--ink-2);white-space:nowrap}
+#mesa .en-vf .en-l{font-weight:400}
+#mesa .en-t b{font-size:13.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .en-t span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .en-f.pasada .en-t span{color:var(--red)}
 #mesa .en-l{display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border-radius:var(--r-sm);font-size:12.5px;color:var(--acc-ink);text-decoration:none;white-space:nowrap}
 #mesa .en-l:hover{background:var(--acc-soft)}#mesa .en-l svg{width:14px;height:14px}
 #mesa .en-sin{font-size:12px;color:var(--mute);white-space:nowrap;padding:0 6px}
 #mesa .en-ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px 12px;margin:0 0 10px 32px;padding:12px;border-radius:var(--r-md);background:var(--bg-2)}
-#mesa .en-ed .en-w{grid-column:span 1}#mesa .en-ed .mx-f{display:flex;width:100%}#mesa .en-ed .mx-f .mx-in{flex:1;min-width:0}#mesa .en-ed label{display:block;margin:0 0 5px;font-size:12px;font-weight:600;color:var(--ink-2)}
+#mesa .en-ed .en-w{grid-column:span 1}#mesa .en-ed .mx-f{display:flex;width:100%}#mesa .en-ed .mx-f .mx-in{flex:1;min-width:0}#mesa .en-ed label{display:block;margin:0 0 5px;font-size:12px;font-weight:400;color:var(--ink-2)}
 #mesa .en-acc{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:8px}
-#mesa .en-mas{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:6px 8px 6px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;color:var(--acc-ink);cursor:pointer}
+#mesa .en-mas{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:6px 8px 6px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer}
 #mesa .en-mas:hover{background:var(--acc-soft)}#mesa .en-mas svg{width:16px;height:16px}
 #mesa .en-acu{display:block;width:100%;margin:2px 0 10px;padding:4px 0;border:0;background:none;font:inherit;font-size:13px;line-height:1.45;text-align:left;color:var(--ink-2);cursor:pointer}
 #mesa .en-acu:hover{color:var(--ink)}
-#mesa .en-e{font-size:12.5px;font-weight:600;white-space:nowrap}#mesa .en-e.ok{color:var(--ok)}#mesa .en-e.tarde{color:var(--red)}#mesa .en-e.pend{color:var(--chg)}#mesa .en-e.sin{color:var(--mute);font-weight:400}
+#mesa .en-e{font-size:12.5px;font-weight:400;white-space:nowrap}#mesa .en-e.ok{color:var(--ok)}#mesa .en-e.tarde{color:var(--red)}#mesa .en-e.pend{color:var(--chg)}#mesa .en-e.sin{color:var(--mute);font-weight:400}
 #mesa .en-q svg,#mesa .en-mas svg,#mesa .en-l svg,#mesa .en-s svg{fill:none;stroke:currentColor;stroke-width:1.33;stroke-linecap:round;stroke-linejoin:round}
 #mesa .en-q svg :is(path,circle),#mesa .en-mas svg path,#mesa .en-l svg path,#mesa .en-s svg :is(path,circle){vector-effect:non-scaling-stroke}
-#mesa .en-f .en-t span.en-cad{display:inline;color:var(--chg);font-weight:600}#mesa .en-f .en-t span.en-sc{white-space:normal}   /* its line goes on below: «caduca», the last, is never the one lost (second round) */   /* a WeTransfer link expires: only Kevin sees it (D-312) */
+#mesa .en-f .en-t span.en-cad{display:inline;color:var(--chg);font-weight:400}#mesa .en-f .en-t span.en-sc{white-space:normal}   /* its line goes on below: «caduca», the last, is never the one lost (second round) */   /* a WeTransfer link expires: only Kevin sees it (D-312) */
 #mesa .cont>.cont-der .en-t b,#mesa .cont>.cont-der .en-t span{white-space:normal;overflow:visible;text-overflow:clip}   /* the agreement's column, 280–340 px: its lines go on below, never cut (D-312) */
 @media (prefers-reduced-motion:reduce){#mesa .en-q:hover,#mesa .en-s:hover,#mesa .en-p:hover{transition:none}}
 `;

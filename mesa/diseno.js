@@ -18,7 +18,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
   const ENG = () => window.DisenoMotor;
-  const VERSION = '1.31';   // 1.31: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.30: a Publicada is not loaded, applied, opened, reformatted, applied again nor retyped (D-370); the images it makes are given with whose they are (D-369). 1.29: the notice of a changed type no longer speaks of Notion (D-367). 1.28: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.27: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded at its real size, never enlarged, and the small-photo warning counts its real pixels; the final photo fixed from it is what it is, without the mark (D-259). 1.26: an open section with a double click folds 0.2 s after a mouse click (D-200). 1.25: the «Diseño» panel's titles without a datum, a double click on a title puts it back (D-197); <br> as line breaks in its fields (D-198); a section's inside never wider than the panel (D-195). 1.24: the editor's «Diseño» layer (D-193): a slide's free layers and one let go from the kit, drawn here; the panel shared with the editor; a design is no longer opened by «Editar …» to add a photo.   // 1.23: the panel folds as the editor's, one section open at a time and the last one remembered, with no grey explanations (D-177). 1.21: without _sustituir, which nothing used (D-167). 1.20: «+ Diapositiva» on one line at every width (D-166). 1.19: the panel's double clicks, without «Auto» and «Centrar»; the post view's reference after an apply (D-159, D-164, D-165)
+  const VERSION = '1.32';   // 1.31: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.30: a Publicada is not loaded, applied, opened, reformatted, applied again nor retyped (D-370); the images it makes are given with whose they are (D-369). 1.29: the notice of a changed type no longer speaks of Notion (D-367). 1.28: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.27: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded at its real size, never enlarged, and the small-photo warning counts its real pixels; the final photo fixed from it is what it is, without the mark (D-259). 1.26: an open section with a double click folds 0.2 s after a mouse click (D-200). 1.25: the «Diseño» panel's titles without a datum, a double click on a title puts it back (D-197); <br> as line breaks in its fields (D-198); a section's inside never wider than the panel (D-195). 1.24: the editor's «Diseño» layer (D-193): a slide's free layers and one let go from the kit, drawn here; the panel shared with the editor; a design is no longer opened by «Editar …» to add a photo.   // 1.23: the panel folds as the editor's, one section open at a time and the last one remembered, with no grey explanations (D-177). 1.21: without _sustituir, which nothing used (D-167). 1.20: «+ Diapositiva» on one line at every width (D-166). 1.19: the panel's double clicks, without «Auto» and «Centrar»; the post view's reference after an apply (D-159, D-164, D-165)
   const FMTS = { v45: '4:5', v34: '3:4', h: 'Horizontal' };
   const TIPOS_CAR = ['portada', 'ficha', 'final'];
   const TIPO_LABEL = { portada: 'Portada', ficha: 'Ficha', final: 'Final', reel: 'Portada de reel' };
@@ -766,7 +766,7 @@
 #mesa .dz-serie .dz-in{width:190px}
 #mesa .dz-in:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
 #mesa textarea.dz-in{resize:vertical;min-height:60px}
-#mesa .dz-state{font-size:11.5px;font-weight:600;border-radius:var(--r-pill);padding:3px 10px;background:var(--bg-2);color:var(--mute);white-space:nowrap}
+#mesa .dz-state{font-size:11.5px;font-weight:400;border-radius:var(--r-pill);padding:3px 10px;background:var(--bg-2);color:var(--mute);white-space:nowrap}
 #mesa .dz-state.chg{background:var(--chg-soft);color:var(--chg)}#mesa .dz-state.ok{background:var(--ok-soft);color:var(--ok)}
 #mesa .dz-head .btn:disabled{opacity:.4;cursor:default}
 #mesa .dz .seg button{padding:0 10px}
@@ -793,7 +793,7 @@
 #mesa .dz-panel{overflow-y:auto;padding:0 18px 24px;background:var(--panel);border-left:1px solid var(--line2)}
 #mesa .dz-sec{padding:14px 0 16px;border-bottom:1px solid var(--line2)}#mesa .dz-sec:last-child{border-bottom:0}
 #mesa .dz-l span{font-weight:400;color:var(--mute);font-size:12px}
-#mesa .dz-l{display:block;font-size:12.5px;font-weight:600;margin:12px 0 5px}#mesa .dz-acc-c>.dz-l:first-child{margin-top:0}
+#mesa .dz-l{display:block;font-size:12.5px;font-weight:400;margin:12px 0 5px}#mesa .dz-acc-c>.dz-l:first-child{margin-top:0}
 #mesa .dz-sec.dz-acc{padding:0}#mesa .dz-acc-t{margin:0}
 #mesa .dz-acc-h{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin:0;padding:14px 2px 14px 0;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:800 21px/1.2 var(--font);letter-spacing:-.02em;text-align:left;cursor:pointer}
 #mesa .dz-acc-n{flex:none;transition:color var(--d1) ease-out}
@@ -816,10 +816,10 @@
 #mesa .dz-ph:hover::before{box-shadow:inset 0 0 0 2px var(--line-strong)}
 #mesa .dz-ph.on::before{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 4px var(--panel)}
 #mesa .dz-ph img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-#mesa .dz-ph i{position:absolute;z-index:2;top:5px;left:5px;font-style:normal;font-size:9.5px;font-weight:700;color:var(--on-photo);background:var(--photo-chip);border-radius:var(--r-xs);padding:0 5px;line-height:15px;pointer-events:none}
+#mesa .dz-ph i{position:absolute;z-index:2;top:5px;left:5px;font-style:normal;font-size:9.5px;font-weight:800;color:var(--on-photo);background:var(--photo-chip);border-radius:var(--r-xs);padding:0 5px;line-height:15px;pointer-events:none}
 #mesa .dz-fin{display:flex;gap:10px;align-items:center;margin-bottom:6px}
 #mesa .dz-fin img{flex:none;width:54px;height:68px;object-fit:cover;border-radius:var(--r-sm);display:block;background:var(--cell-ph)}
-#mesa .dz-fin b{display:block;font-size:12.5px}#mesa .dz-fin span{display:block;font-size:11.5px;color:var(--mute);overflow-wrap:anywhere}
+#mesa .dz-fin b{display:block;font-size:12.5px;font-weight:400}#mesa .dz-fin span{display:block;font-size:11.5px;color:var(--mute);overflow-wrap:anywhere}
 #mesa .dz-drop{border:1.5px dashed var(--line-strong);border-radius:var(--r-md);padding:14px 10px;text-align:center;color:var(--mute);font-size:12.5px;background:var(--bg);cursor:pointer;margin-top:8px;transition:border-color var(--d1) ease-out,background var(--d1) ease-out}
 #mesa .dz-drop:hover{border-color:var(--mute)}
 #mesa .dz-drop.over{border-color:var(--acc);background:var(--acc-soft);color:var(--ink)}
@@ -831,7 +831,7 @@
 #mesa .dz-sw{width:26px;height:26px;border-radius:50%;border:1px solid var(--swatch-ring);padding:0;transition:box-shadow var(--d1) ease-out}
 #mesa .dz-sw:hover{box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--line-strong)}
 #mesa .dz-sw.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acc)}
-#mesa .dz-posr{display:flex;align-items:center;gap:8px;margin:6px 0}#mesa .dz-posn{flex:1;min-width:0;font-size:12.5px;font-weight:600}#mesa .dz-posn i{display:block;font-style:normal;font-weight:400;font-size:11px;color:var(--mute)}
+#mesa .dz-posr{display:flex;align-items:center;gap:8px;margin:6px 0}#mesa .dz-posn{flex:1;min-width:0;font-size:12.5px;font-weight:400}#mesa .dz-posn i{display:block;font-style:normal;font-weight:400;font-size:11px;color:var(--mute)}
 #mesa .dz-posr label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}#mesa .dz-posr .dz-pos{width:66px;padding:5px 6px;min-height:30px}
 #mesa .dz-it.over canvas{outline-color:var(--acc)}#mesa .dz-cvw.over{outline:3px solid var(--acc);outline-offset:2px}#mesa .dz-sec.over{background:var(--acc-soft)}
 #mesa .dz-ask{position:absolute;inset:0;z-index:30;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}

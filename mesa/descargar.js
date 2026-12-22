@@ -16,7 +16,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.13';   // 1.13: the weight of what is downloaded with pesoTxt, base 1 000 000 (D-617). 1.12: ⌘+click chooses in a window that only looks too (varias ventanas, lote 3, D-553). 1.11: its choices can't be selected in Safari either (-webkit-user-select, D-456). 1.10: what is chosen with ⌘+click belongs to the client, kept across the months of the feed continuo; each photo cut with its own board (D-318). 1.9: the photos chosen with ⌘+click in the mesa's tray (and the chosen folders' with their subfolders') go out as they are: one, its own file; two or more, a ZIP with the folders inside; a working copy of 2560 asks first (D-281). 1.8: «Original» of a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) says so in a line and goes on with the copy or stops; never enlarged, never «the very file» (D-259). 1.7: Esc that closes a session's sheet over the board keeps the choice (D-219). 1.5: «Con textos / Solo la foto» only with a ticked piece with texts; no «Cancelar» nor help texts (D-155, D-156, D-162)
+  const VERSION = '1.14';   // 1.13: the weight of what is downloaded with pesoTxt, base 1 000 000 (D-617). 1.12: ⌘+click chooses in a window that only looks too (varias ventanas, lote 3, D-553). 1.11: its choices can't be selected in Safari either (-webkit-user-select, D-456). 1.10: what is chosen with ⌘+click belongs to the client, kept across the months of the feed continuo; each photo cut with its own board (D-318). 1.9: the photos chosen with ⌘+click in the mesa's tray (and the chosen folders' with their subfolders') go out as they are: one, its own file; two or more, a ZIP with the folders inside; a working copy of 2560 asks first (D-281). 1.8: «Original» of a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) says so in a line and goes on with the copy or stops; never enlarged, never «the very file» (D-259). 1.7: Esc that closes a session's sheet over the board keeps the choice (D-219). 1.5: «Con textos / Solo la foto» only with a ticked piece with texts; no «Cancelar» nor help texts (D-155, D-156, D-162)
   if (M.descargar && M.descargar._off) { try { M.descargar._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const { esc, cssq, nOf } = M._in;   // the mesa's own helpers
   const MAX_PX = 36e6;                         // «Original» never goes over 36 MP (a canvas that big still draws everywhere)
@@ -359,12 +359,12 @@
 #mesa .dl-ch span{display:inline-flex;align-items:center;min-height:30px;padding:0 13px;border:1px solid var(--line);margin-left:-1px;background:var(--panel-2);color:var(--ink);font-size:12.5px;font-weight:400;cursor:pointer;user-select:none;-webkit-user-select:none;transition:background var(--d1) ease-out,border-color var(--d1) ease-out}
 #mesa .dl-ch span:hover{background:var(--bg)}
 #mesa .dl-ch:first-of-type span{border-radius:var(--r-pill) 0 0 var(--r-pill);margin-left:0;padding-left:15px}#mesa .dl-ch:last-of-type span{border-radius:0 var(--r-pill) var(--r-pill) 0;padding-right:15px}
-#mesa .dl-ch input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--on-ink);font-weight:600;position:relative;z-index:1}
+#mesa .dl-ch input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--on-ink);font-weight:var(--w-on);position:relative;z-index:1}
 #mesa .dl-ch input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .dl-u{margin-left:8px;font-size:12px;color:var(--mute)}
 #mesa .dl-list{max-height:min(52vh,460px);overflow:auto;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 #mesa .dl-post{padding:10px 0;border-top:1px solid var(--line2)}#mesa .dl-post:first-child{border-top:0}
-#mesa .dl-ph{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}#mesa .dl-ph span{color:var(--mute);font-size:12px}
+#mesa .dl-ph{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}#mesa .dl-ph b{font-weight:400}#mesa .dl-ph span{color:var(--mute);font-size:12px}
 #mesa .dl-ph .lnk{margin-left:auto;padding:2px 4px}
 #mesa .dl-pzs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px}
 #mesa .dl-pz{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}

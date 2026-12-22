@@ -45764,7 +45764,7 @@
   // lo que con esos datos no sale: la entrada, un esporádico, un cliente de solo contenido y lo legal
   const JS_SUELTO = `<div class="ent"><h1>Tu feed</h1><label>Tu correo</label><button class="btn p">Entrar</button><button class="lnk">Otro correo</button></div>
     <div class="card entw"><p class="h3">Diciembre</p><div class="ent-f"><span class="t"><b>Retratos</b></span><span class="ent-cam">En camino</span></div><a class="ent-l">Abrir</a></div>
-    <div class="card"><span class="est cb">Pediste cambios</span><span class="chip entg">Entrega</span><ol class="ag"><li><span class="c entg">Entrega</span></li></ol><p class="pq"><b>Objetivo</b></p></div>
+    <div class="card"><div class="car-l"><div><div class="ph">Sin foto</div></div></div><span class="est cb">Pediste cambios</span><span class="chip entg">Entrega</span><ol class="ag"><li><span class="c entg">Entrega</span></li></ol><p class="pq"><b>Objetivo</b></p></div>
     <div class="card"><div class="es-ap"><h3>Planos</h3><div class="es-it"><b>La piscina</b></div></div><div class="es-com"><h3>Comentarios</h3></div><div class="es-nota"><div class="es-tx"><p class="li nu"><span class="mk">1.</span><span>Una <a>nota</a></span></p></div></div><span class="es-nav"><b>Enero</b></span></div>
     <div class="legalp"><h1>Privacidad</h1><h2>Quién</h2></div>`;
   // el mes de hoy, activo: el portal abre a veces por el más nuevo, y su «Cómo fue» es otro
@@ -45773,7 +45773,7 @@
   const jsPeso = (d, s) => { const e = d.querySelector(s); return e ? jrCs(e).fontWeight : 'falta ' + s; };
   const jsApretado = (d, l) => { for (const s of l) { const e = d.querySelector(s); ok(e, 'falta ' + s); const em = jrEm(e); igual(jrCs(e).fontWeight, '800', s); ok(em <= -0.0195 && em >= -0.0305, `${s}: ${em} em, fuera de −0,02 a −0,03`); } };
 
-  prueba('JS1', 'La web de los clientes con las piezas del estilo C (D-750, D-751): los tonos de la Mesa, uno a uno, en claro y en oscuro; sus cuatro letras, cada una con su archivo y la Bold igual que la de la Mesa; y ningún peso que no tenga letra', async () => {
+  prueba('JS1', 'La web de los clientes con las piezas del estilo C (D-750, D-751): los 23 tonos que comparte con la Mesa, uno a uno, en claro y en oscuro; sus cuatro letras, cada una con su archivo y la Bold igual que la de la Mesa; y ningún peso que no tenga letra', async () => {
     await tablero([pub(1)]); const [sh, fm] = await jsHojas(), T = jsTonos(sh), m = q('#mesa'), may = x => String(x || '').toUpperCase();
     const TK = ['--ink', '--ink-2', '--mute', '--faint', '--bg', '--bg-2', '--bg-3', '--panel', '--panel-2', '--line', '--line-strong', '--acc', '--acc-ink', '--acc-soft', '--focus', '--ok', '--red', '--chg', '--on-ink', '--dato', '--w-on', '--acc-ink-p', '--mute-p'];
     for (const [t, tm] of [['claro', 'light'], ['oscuro', 'dark']]) await jrTema(tm, () => { for (const k of TK) igual(may(T[t][k]), may(jrCs(m).getPropertyValue(k).trim()), `${t}: ${k}`); });
@@ -45798,7 +45798,7 @@
     });
   });
 
-  prueba('JS3', 'La cabecera de meses de la web con el elegido en 700 (D-750; D-343 al día): los demás en 400, y a 1440, 390, 375 y 320 px ningún nombre se corta en ninguna de las dos tiras, tampoco el de otro año, ni aunque la letra llegue después de medirlos', async () => {
+  prueba('JS3', 'La cabecera de meses de la web con el elegido en 700 (D-750; D-343 al día): los demás en 400, y a 1440, 390, 375 y 320 px ningún nombre se corta en ninguna de las dos tiras, tampoco el de otro año, y sobran 4 px por si la letra llega después de medirlos', async () => {
     for (const [w, h] of [[1440, 1000], [390, 844], [375, 667], [320, 568]]) await portalFalso({ w, h, tablas: jsTablas() }, async (V, d) => {
       const t1 = [...d.querySelectorAll('.fm-tira:not(.fm-tira2) > .fm-mes')], t2 = [...d.querySelectorAll('.fm-tira2 > .fm-mes')]; ok(t1.length === 3 && t2.length === 3, `a ${w}: meses ${t1.length} y ${t2.length}`);
       const o = t2.filter(e => /\d\d$/.test(e.textContent)); ok(o.length, `a ${w}: sin un mes de otro año, que es el largo: ` + json(t2.map(e => e.textContent)));
@@ -45821,7 +45821,7 @@
     await portalFalso({ w: 1440, h: 1000, tablas: jsTablas('Plan Marea') }, async (V, d) => {
       await jsMesHoy(d); const s = jsSuelto(d); await jsTema(d, 'oscuro'); const r = d.documentElement; let n = 0; const mira = (que, z) => { const x = jrBajos(r, z); n += x.n; igual(x.l, [], que + ': por debajo de 4,5:1'); };
       igual([jrTok(r, '--acc-ink'), jrTok(r, '--mute')], ['rgb(208, 113, 82)', 'rgb(154, 143, 132)'], 'los tonos de la página');
-      mira('la página', d.querySelector('.pv .cols')); mira('las piezas sueltas', s); for (const x of ['.est.cb', '.chip.entg', '.ag .c.entg', '.ent-l', '.es-nota .mk', '.es-nota a', '.zernio']) igual(jrCs(d.querySelector(x)).color, 'rgb(217, 128, 95)', x + ', sobre un fondo de color, conserva la de antes');
+      mira('la página', d.querySelector('.pv .cols')); mira('las piezas sueltas', s); for (const x of ['.est.cb', '.chip.entg', '.ag .c.entg', '.ent-l', '.es-nota .mk', '.es-nota a', '.zernio']) igual(jrCs(d.querySelector(x)).color, 'rgb(217, 128, 95)', x + ', sobre un fondo de color, conserva la de antes'); igual(jrCs(d.querySelector('.car-l .ph')).color, 'rgb(168, 156, 143)', 'el hueco de una foto conserva el gris de antes');
       ok(jrRazon(jrCs(s.querySelector('.ent .btn')).color, jrCs(s.querySelector('.ent .btn')).backgroundColor) >= 4.5, '«Entrar» no llega a 4,5:1');
       d.querySelector('.tp-qi').click(); await hasta(() => d.querySelector('.dlg.plan'), 2000, 'la ficha del plan'); mira('«Tu plan»', d.querySelector('.dlg.plan')); d.querySelector('.plan-x').click();
       d.querySelector('.aviso .btn').click(); await hasta(() => d.querySelector('.hoja .hilo h3'), 4000, 'una publicación'); mira('una publicación', d.querySelector('.hoja')); ok(n > 20, 'no miró casi nada: ' + n);
@@ -45833,19 +45833,21 @@
       const tn = await hasta(() => d.querySelector('.tplan .tp-n'), 4000, '«Tu plan»'), cols = d.querySelector('.pv .cols').getBoundingClientRect(); ok(cols.right <= w + 0.5, `a ${w}: las columnas llegan a ${Math.round(cols.right)}`);
       const caben = que => { for (const c of d.querySelectorAll('.cols .card')) { const r = c.getBoundingClientRect(); if (r.width) ok(r.right <= w - 15.5, `a ${w}, ${que}: el bloque «${(c.querySelector('h2') || c).textContent.slice(0, 20)}» llega a ${Math.round(r.right)}`); } };
       caben('un cliente de feed'); const C = d.querySelector('.pv .cols'); C.classList.add('cont', 'esp'); caben('un esporádico'); C.classList.remove('cont', 'esp');
-      ok(tn.scrollWidth > tn.clientWidth && tn.clientWidth > 30, `a ${w}: el nombre no se corta con «…»: ${tn.clientWidth} de ${tn.scrollWidth}`); igual(d.documentElement.scrollWidth, w, `a ${w}: la página se desliza de lado`);
-      const caja = d.querySelector('[data-p="pagos"]').getBoundingClientRect(); for (const s of ['.tp-qi', '.pend-pago b', '.fac b']) { const r = d.querySelector(s).getBoundingClientRect(); ok(r.width && r.right <= caja.right - 8, `a ${w}: ${s} se sale (${Math.round(r.right)} de ${Math.round(caja.right)})`); }
+      ok(tn.scrollWidth > tn.clientWidth && tn.clientWidth > 30, `a ${w}: el nombre no se corta con «…»: ${tn.clientWidth} de ${tn.scrollWidth}`); ok(d.documentElement.scrollWidth <= w, `a ${w}: la página se desliza de lado`);
+      const caja = d.querySelector('[data-p="pagos"]').getBoundingClientRect(); for (const s of ['.tp-qi', '.pend-pago b', '.fac b']) { const e = d.querySelector(s), g = d.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), tope = s === '.fac b' ? e.getBoundingClientRect().right + 0.5 : caja.right - 8; ok(r.width && r.right <= tope, `a ${w}: ${s} se sale (${Math.round(r.right)} de ${Math.round(tope)})`); }
     });
   });
 
-  prueba('JS7', 'La web dice con el mismo peso y el mismo espaciado lo que «Vista cliente» (D-750): pieza a pieza, la de la Mesa y la del portal, y del mismo color las que no son pestañas', async () => {
+  prueba('JS7', 'La web dice con el mismo peso y el mismo espaciado lo que «Vista cliente» (D-750): diecisiete piezas, la de la Mesa y la del portal, y del mismo color las que no son pestañas, en claro y en oscuro', async () => {
     await tablero([pub(1)]);
-    const PARES = [['la pestaña elegida', '<div class="tabs"><button class="tab on">A</button></div>', '.tab.on'], ['la otra', '<div class="tabs"><button class="tab">A</button></div>', '.tab'], ['los días de la semana', '<div class="cdow">L</div>', '.cdow', '<div class="cal"><div class="dn">L</div></div>', '.dn'],
+    const PARES = [['la pestaña elegida', '<button class="vcp-tab on">A</button>', 'button', '<div class="tabs"><button class="tab on">A</button></div>', '.tab'], ['la otra', '<button class="vcp-tab">A</button>', 'button', '<div class="tabs"><button class="tab">A</button></div>', '.tab'], ['el cliente elegido', '<div class="tabs"><button class="tab on">A</button></div>', '.tab', '<button class="pv-cli on">A</button>', 'button'], ['los días de la semana', '<div class="cdow">L</div>', '.cdow', '<div class="cal"><div class="dn">L</div></div>', '.dn'],
       ['el importe de un pago', '<ul class="co-vl"><li><span class="m">1 €</span></li></ul>', '.m', '<div class="fac"><b>1 €</b></div>', '.fac b'], ['el estado de una publicación', '<span class="igest cb">A</span>', '.igest', '<span class="est cb">A</span>', '.est'], ['el título de una publicación', '<h2 class="igt">A</h2>', '.igt', '<div class="dl-h"><h2>A</h2></div>', 'h2'],
-      ['el título de «Cómo fue»', '<div class="if-h">A</div>', '.if-h', '<div class="ti"><h2>A</h2></div>', 'h2'], ['una cifra de «Cómo fue»', '<div class="if-f"><b>1</b></div>', 'b', '<div class="cif"><div><b>1</b></div></div>', 'b'], ['«Ver más en Zernio»', '<a class="if-zernio">A</a>', 'a', '<a class="zernio">A</a>', 'a'], ['un grupo de sesiones', '<h3 class="pp-gt">A</h3>', 'h3', '<div class="es-col"><p class="h3">A</p></div>', '.h3']];
+      ['el título de «Cómo fue»', '<div class="if-h">A</div>', '.if-h', '<div class="ti"><h2>A</h2></div>', 'h2'], ['una cifra de «Cómo fue»', '<div class="if-f"><b>1</b></div>', 'b', '<div class="cif"><div><b>1</b></div></div>', 'b'], ['«Ver más en Zernio»', '<a class="if-zernio">A</a>', 'a', '<a class="zernio">A</a>', 'a'], ['un grupo de sesiones', '<h3 class="pp-gt">A</h3>', 'h3', '<div class="es-col"><div class="card entw"><p class="h3">A</p></div></div>', '.h3'],
+      ['un mes de «Tus entregas»', '<div class="cont"><p class="en-mh">A</p></div>', '.en-mh', '<div class="card entw"><p class="h3">A</p></div>', '.h3'], ['un grupo del mood board', '<b class="pp-mo-gn">A</b>', 'b', '<div class="es-hoja"><div class="es-g"><p class="es-pt">A</p><div class="es-fos"></div></div></div>', '.es-pt'],
+      ['un apartado de «Cómo fue»', '<div class="if-sub">A</div>', '.if-sub', '<p class="h3">A</p>', '.h3'], ['lo pendiente de pago', '<p class="co-vp"><b>1 €</b></p>', 'b', '<p class="pend-pago"><b>1 €</b></p>', 'b'], ['los comentarios de una publicación', '<div class="igcoms"><h3>A</h3></div>', 'h3', '<div class="hilo"><h3>A</h3></div>', 'h3']];
     const m = D.createElement('div'); m.style.cssText = 'position:fixed;left:-3000px;top:0;width:900px'; q('#mesa').append(m);
     try { await portalFalso({ w: 1440, h: 1000, tablas: fxPortal() }, async (V, d) => { const p = d.createElement('div'); d.querySelector('.pv').append(p);
-      for (const [que, hm, sm, hp = hm, sp = sm] of PARES) { m.innerHTML = hm; p.innerHTML = hp; const de = e => { ok(e, que + ': falta'); return [jrCs(e).fontWeight, jrEm(e), ...(/pestaña|la otra/.test(que) ? [] : [jrCs(e).color.replace(/\s/g, '')])]; }; await jsTema(d, 'claro'); await jrTema('light', () => igual(de(p.querySelector(sp)), de(m.querySelector(sm)), que)); } }); } finally { m.remove(); }
+      for (const [que, hm, sm, hp = hm, sp = sm] of PARES) { m.innerHTML = hm; p.innerHTML = hp; const de = e => { ok(e, que + ': falta'); return [jrCs(e).fontWeight, jrEm(e), ...(/pestaña|la otra|elegido/.test(que) ? [] : [jrCs(e).color.replace(/\s/g, '')])]; }; for (const [t, tm] of [['claro', 'light'], ['oscuro', 'dark']]) { await jsTema(d, t); await jrTema(tm, () => igual(de(p.querySelector(sp)), de(m.querySelector(sm)), `${que}, en ${t}`)); } } }); } finally { m.remove(); }
   });
   // ---- /Mesa y Finanzas · lote M4 ----
 

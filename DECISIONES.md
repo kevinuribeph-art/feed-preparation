@@ -646,6 +646,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-734 · 22/12 · El cliente nunca ve si un cobro fue en efectivo
 - D-735 · 22/12 · «Efectivo» en la hoja «Cobros» del iPhone, con su «Deshacer»
 - D-756 · 22/12 · En la hoja «Estado» del iPhone, el motivo de un estado que no se puede poner baja de línea y se lee entero; en las listas el estado sigue en una línea
+- D-757 · 22/12 · El diálogo de cobro de una campaña guarda solo lo que se cambia en él, sobre el cobro como está; `MESA.cobros.cargar` conserva su campaña; en el iPhone, un cobro que el Mac quitó y volvió a cobrar se pregunta
 
 ## Sustituidas
 

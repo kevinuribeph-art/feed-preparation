@@ -45875,6 +45875,88 @@
   });
   // ---- /La hoja «Estado» del iPhone ----
 
+  // ---- Tres fallos de cobros ---- (D-757; JT2 a JT4)
+  prueba('JT2', 'El diálogo de cobro de una campaña guarda solo lo que se cambia en él (D-757): lo que otro aparato cambió mientras estaba abierto (cobrada en efectivo, vencimiento, número de factura) se queda; «Cobrada» sobre uno ya cobrado conserva su día y cómo se pagó; sin tocar nada no escribe; un importe vacío quita su base; uno eliminado mientras no vuelve, y lo dice', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(), co = CB().nuevoId(), base = { id: co, cliente: CLIENTE, periodo: '', concepto: 'Al firmar', base: 1000, importe: 1210, iva: 21, factura: '', emitida: '', vence: '2027-01-20', cobrada: '', pdf: '', creada: '2027-01-01', campana: id };
+      await CB().guardar(base); await cnAbre(id);
+      const abre = async () => { await M.personal.render(); (await hasta(() => q(`[data-pp="cmp-cobro"][data-id="${co}"]`), 3000, 'su cobro')).click(); return hasta(() => q('.detail[data-dlg="cmp-cob"] form.cmp-dlg'), 3000, 'su diálogo'); };
+      const guarda = async f => { f.requestSubmit(); await hasta(() => !dialogo(), 3000, 'el diálogo sigue abierto'); };
+      // el concepto aquí; mientras, en otro aparato, cobrada en efectivo, otro vencimiento y su factura
+      let f = await abre(); await CB().parche(co, { cobrada: '2027-01-09', efectivo: true, vence: '2027-02-01', factura: 'JT-2' });
+      f.querySelector('#co-c').value = 'A la firma'; await guarda(f);
+      let r = await jqRec(co); igual([r.concepto, r.cobrada, r.efectivo, r.vence, r.factura, r.base, r.importe, r.campana], ['A la firma', '2027-01-09', true, '2027-02-01', 'JT-2', 1000, 1210, id], 'cambiar el concepto pisa lo del otro aparato');
+      // sin tocar nada: ni una escritura
+      f = await abre(); const at0 = (await jqRec(co)).at; await guarda(f); igual((await jqRec(co)).at, at0, 'guardar sin tocar nada escribe');
+      // «Cobrada» aquí y, mientras, también en el otro aparato: se queda la suya
+      await CB().parche(co, { cobrada: '' }); f = await abre(); await CB().parche(co, { cobrada: '2027-01-08', efectivo: true });
+      f.querySelector('#co-ok').checked = true; await guarda(f); igual(jqVia(await jqRec(co)), ['2027-01-08', true, true], '«Cobrada» pisa el día y el efectivo del otro aparato');
+      // el importe aquí, el vencimiento allí
+      f = await abre(); await CB().parche(co, { vence: '2027-03-01' }); f.querySelector('#co-i').value = '1.500,50'; await guarda(f);
+      r = await jqRec(co); igual([r.base, r.iva, r.importe, r.vence, r.cobrada, r.efectivo], [1500.5, 21, 1815.61, '2027-03-01', '2027-01-08', true], 'cambiar el importe pisa el vencimiento');
+      f = await abre(); f.querySelector('#co-i').value = ''; await guarda(f); r = await jqRec(co); igual([r.importe, 'base' in r, r.iva], [0, false, 21], 'el importe vacío deja su base');
+      // el IVA cambiado allí mientras aquí cambia el importe: el de ahora
+      f = await abre(); await CB().parche(co, { iva: 0 }); f.querySelector('#co-i').value = '800'; await guarda(f); r = await jqRec(co); igual([r.base, r.iva, r.importe], [800, 0, 800], 'el importe sale con el IVA de antes');
+      // quitar «Cobrada» sigue quitándola, con su efectivo
+      f = await abre(); f.querySelector('#co-ok').checked = false; await guarda(f); igual(jqVia(await jqRec(co)), ['', false, false], 'sin «Cobrada»');
+      // uno de antes, sin su IVA y sin concepto: lo escrito es su total, y su concepto vacío no cuenta como cambiado
+      await CB().parche(co, r0 => { const { base: _b, iva: _i, ...n } = r0; return { ...n, concepto: '', importe: 1210 }; });
+      f = await abre(); const at1 = (await jqRec(co)).at; await guarda(f); igual((await jqRec(co)).at, at1, 'el concepto vacío cuenta como cambiado');
+      f = await abre(); f.querySelector('#co-i').value = '1300'; await guarda(f); r = await jqRec(co); igual([r.importe, 'base' in r, 'iva' in r, r.concepto], [1300, false, false, ''], 'a uno sin IVA separado se le suma el IVA');
+      // eliminado mientras: no vuelve, y lo dice
+      f = await abre(); await CB().borrar(co); f.querySelector('#co-c').value = 'Otra cosa'; f.requestSubmit();
+      await hasta(() => /ya no está/.test(cnTxt(f)), 3000, 'no dice que ya no está'); igual((await jqRec(co)).borrado, true, 'el eliminado vuelve');
+    } finally { await cnFin(); }
+  });
+
+  prueba('JT3', '`MESA.cobros.cargar` no suelta un cobro de su campaña (D-757): cargado otra vez por su id sigue en ella y en su total, con lo nuevo puesto; pasado a la factura de un mes, o eliminado y vuelto a cargar, sin campaña', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(), it = { id: 'jt3-a', cliente: CLIENTE, periodo: '', importe: 1210, base: 1000, iva: 21, vence: '2027-01-20' };
+      await CB().guardar({ ...it, concepto: 'Al firmar', factura: '', emitida: '', cobrada: '', pdf: '', creada: '2027-01-01', campana: id });
+      await jqCargar({ ...it, cobrada: '2027-01-09' }); let r = await jqRec('jt3-a');
+      igual([r.campana, r.cobrada, r.concepto, r.creada], [id, '2027-01-09', 'Al firmar', '2027-01-01'], 'cargarlo lo saca de su campaña');
+      await cnAbre(id); ok(/1\.?210 € de 1\.?210 € cobrados/.test(cnTxt(q('[data-ap="numeros"] [data-ln="cobro"] .cmp-v'))), 'no cuenta en su campaña: ' + cnTxt(q('[data-ap="numeros"]')));
+      await jqCargar({ ...it, periodo: '2026-12' }); r = await jqRec('jt3-a'); igual([r.periodo, 'campana' in r], ['2026-12', false], 'la factura de un mes, con campaña');
+      await CB().borrar('jt3-a'); await jqCargar(it); r = await jqRec('jt3-a'); igual([!!r.borrado, r.importe, 'campana' in r], [false, 1210, false], 'uno eliminado y vuelto a cargar');
+    } finally { await cnFin(); }
+  });
+
+  prueba('JT4', 'Un cobro que el iPhone marcó, el Mac quitó y volvió a cobrar el mismo día (D-757): «Efectivo» en el iPhone pregunta en vez de pisarlo, lo haya leído ya con la hoja abierta o no; «Marcar cobrada» es lo mismo que hay y no pregunta', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar(['a', 'b', 'c'].map((k, i) => ({ id: 'jt4-' + k, cliente: CLIENTE, periodo: '2026-1' + i, importe: 605, base: 500, iva: 21, factura: 'JT-4' + k, emitida: `2026-1${i}-01`, vence: `2026-1${i}-20`, cobrada: '' })));
+      jqMens(); await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        // el Mac escribe; con `baja`, el iPhone lo lee
+        const mac = async (id, o, baja) => { const n = { ...await jqRec(id), ...o, at: new W.Date().toISOString() }; if (!n.efectivo) delete n.efectivo; C.sv.escribirMac('cobros', id, n); if (baja) { const m = await C.n.mirar(); ok(m && m.nuevos >= 1, 'no bajó lo del Mac: ' + json(m)); await hasta(() => CB().get(id).cobrada === (o.cobrada || ''), 4000, 'el iPhone no leyó lo del Mac'); } };
+        const listo = async () => { await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(300); sinAviso(); };
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          for (const id of ['jt4-a', 'jt4-b', 'jt4-c']) {
+            let h = await jqHoja(); (h.querySelector(`.mv-cbf [data-cb="${id}"]`) || h.querySelector(`[data-cb="${id}"]`)).click();
+            await hasta(async () => (await jqRec(id)).cobrada === '2027-01-10', 15000, 'no quedó cobrada'); await listo();
+            relojEn('2027-01-10T10:05:00+01:00'); await mac(id, { cobrada: '' }, true); await listo();
+            h = await jqHoja('la hoja, otra vez por cobrar'); relojEn('2027-01-10T10:10:00+01:00'); await mac(id, { cobrada: '2027-01-10' }, id === 'jt4-c');   // vuelta a cobrar en el Mac: el iPhone no lo ha leído (a y b) o lo lee con la hoja abierta (c)
+            if (id !== 'jt4-b') {
+              h.querySelector(`[data-cb-e="${id}"]`).click(); const ch = await hojaCara('[data-r="mio"]', 'la pregunta'), tx = ch.innerText.replace(/\u00a0/g, ' ');
+              ok(/Lo tuyo\s*Cobrada el 10 ene · efectivo/.test(tx) && /En la Mesa\s*Cobrada el 10 ene · transferencia/.test(tx), 'la pregunta: ' + tx);
+              await espera(420); ch.querySelector('[data-r="mesa"]').click(); await listo(); igual(jqVia(await jqRec(id)), ['2027-01-10', false, false], '«Dejar lo de la Mesa»');
+            } else {
+              h.querySelector(`[data-cb="${id}"]`).click(); await espera(200); await listo(); ok(!W.document.querySelector('#movil .hoja [data-r="mio"]'), 'pregunta por lo mismo'); igual(jqVia(await jqRec(id)), ['2027-01-10', false, false], 'lo mismo');
+            }
+          }
+          igual([jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4'), M.movil._ST.opsN], [[], [], 0], 'quedó algo en cola');
+        } finally { await C.fin(); }
+      });
+    } finally { try { W.localStorage.removeItem('mesa-movil-ops12'); } catch (e) { /* */ } await cnFin(); }
+  });
+  // ---- /Tres fallos de cobros ----
+
+
 
 
   window.pasarBateria = pasar;

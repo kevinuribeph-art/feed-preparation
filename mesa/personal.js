@@ -467,8 +467,8 @@
       const f = F.get(x.id) || null, c = f ? f.c : P.get(x.id); if (!c) continue;
       const est = (EST_YA && EST_YA.get(x.id)) || (E ? E.de(c) : 'activo'); let m = x.motivo;
       if (est !== 'activo' && est !== 'lead') {
-        const r = !m && C ? C.vivos().find(r => r.cliente === x.id && C.estado(r, hoy).k === 'pendiente') : null;   // owed, with no day to be paid by
-        if (r) m = { k: 'cobro', txt: `Pendiente, ${nb(C.eur(r.importe))}` }; if (!m) continue;
+        const l = !m && C ? C.vivos().filter(r => r.cliente === x.id && C.estado(r, hoy).k === 'pendiente') : [];   // owed, with no day to be paid by
+        if (l.length) m = { k: 'cobro', txt: `Pendiente, ${nb(C.eur(Math.round(l.reduce((n, r) => n + (+r.importe || 0), 0) * 100) / 100))}` }; if (!m) continue;
       } else if (est === 'activo' && !f && !m) continue;
       const otros = x.otros.map(k => ({ k, tarde: x.tardes.includes(k) })), dichos = otros.map(o => OTRO_T[o.k] + (o.tarde ? ' tarde' : ''));
       G.find(g => g.k === x.grupo).l.push({ id: x.id, nombre: String(c.name || c.txt || ''), tag: est === 'activo' ? '' : E.nombre(est), motivo: m, tono: !m || x.grupo === 'espera' || x.grupo === 'aldia' ? '' : m.tarde ? 'tarde' : 'pide', dcha: x.dcha, otros, otrosTxt: dichos.length ? 'También: ' + dichos.join(', ').replace(/, ([^,]+)$/, ' y $1') : '', f });

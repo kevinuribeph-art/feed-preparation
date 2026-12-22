@@ -932,12 +932,14 @@
 /* «Inicio» (D-778): a row per client, what asks for it under its name; at the right its other reasons or, up to date, its day */
 #movil .seg+.mv-in,#movil .mv-inco+.mv-in{margin-top:18px}
 #movil .fila.mv-inf{gap:10px;min-height:56px;padding:9px 10px 9px 12px}#movil .fila.mv-inf+.fila.mv-inf::before{left:54px}
+#movil .mv-inf:disabled{pointer-events:none}   /* it opens nothing: it doesn't light up either */
+#movil .fila.mv-inf:focus-visible{outline-offset:-3px}   /* inside: the list cuts what sticks out */
 #movil .mv-inf .av{width:32px;height:32px;font-size:13px}#movil .mv-int{flex:1;min-width:0}
 #movil .mv-inh{display:flex;align-items:flex-start;gap:7px}
 #movil .mv-inn{min-width:0;font-size:16px;font-weight:800;line-height:1.25;letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
 #movil .mv-intg{flex:none;margin-top:1px;padding:1px 7px;border-radius:6px;background:var(--bg-3);font-size:12px;font-weight:600;line-height:1.35;color:var(--ink-2);white-space:nowrap}
 #movil .mv-inm{display:flex;align-items:flex-start;gap:6px;margin-top:1px;font-size:13.5px;line-height:1.35;color:var(--ink-2)}
-#movil .mv-inm.pide{color:var(--acc-ink)}#movil .mv-inm.tarde{color:var(--red)}
+#movil .mv-inm.pide{color:var(--acc-ink)}#movil .mv-inm.tarde{color:var(--red)}#movil .mv-inf:active .mv-inm.pide{color:color-mix(in srgb,var(--acc-ink) 70%,var(--ink))}
 #movil .mv-inm>svg{flex:none;width:15px;height:15px;margin-top:1.5px}#movil .mv-inm>span{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
 #movil .mv-inm>.mv-inx{display:flex}#movil .mv-inz{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-inc{flex:none;white-space:pre}   /* a long title is cut, never how long ago; without it, two lines */
 #movil .mv-inm>.mv-inl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -1247,16 +1249,16 @@
   // solo si la entrada anterior es X; si no, va a X sin apilar: así el botón y el gesto de Safari hacen lo mismo.
   const rutaAhora = () => decodeURIComponent((location.hash || '#hoy').slice(1));
   const prevDe = () => (history.state && typeof history.state.prev === 'string' ? history.state.prev : null);
-  let Y_CLI = null;   // Clientes, donde se dejó: {v: su parte, y}. «Atrás» vuelve a esa altura aunque haya que leer otra vez (D-779)
+  let Y_CLI = null, Y_VA = null;   // Clientes, donde se dejó: {v: su parte, y}. «Atrás» vuelve a esa altura aunque haya que leer otra vez (D-779): Y_VA, al dibujarse
   const ir = (h, modo) => {   // modo: nada = apilar; 'sustituir' = la misma entrada con su prev; 'raiz' = la misma entrada, sin prev
     const u = '#' + h.split('/').map(encodeURIComponent).join('/');
-    if (!modo) Y_CLI = RUTA.p === 'clientes' ? { v: CVISTA, y: W.scrollY } : Y_CLI; else if (modo === 'raiz') Y_CLI = null;
+    Y_VA = null; if (!modo) Y_CLI = RUTA.p === 'clientes' ? { v: CVISTA, y: W.scrollY } : Y_CLI; else if (modo === 'raiz') Y_CLI = null;
     if (modo === 'sustituir') history.replaceState({ prev: prevDe() }, '', u); else if (modo === 'raiz') history.replaceState({ prev: null }, '', u); else history.pushState({ prev: rutaAhora() }, '', u);
     RUTA = leerRuta(); W.scrollTo(0, 0); pintar();
   };
   W.addEventListener('popstate', () => {
-    cerrarHojas(true); RUTA = leerRuta(); const l = RUTA.p === 'clientes' && Y_CLI && Y_CLI.v === CVISTA ? Y_CLI : null, p = pintar();
-    if (l) { Y_CLI = null; p.then(() => { if (RUTA.p === 'clientes' && CVISTA === l.v) W.scrollTo(0, l.y); }); }
+    cerrarHojas(true); RUTA = leerRuta(); Y_VA = RUTA.p === 'clientes' && Y_CLI && Y_CLI.v === CVISTA ? Y_CLI : null; if (Y_VA) Y_CLI = null;
+    pintar();
   });
   const atras = dest => { dest = dest || 'hoy'; if (prevDe() === dest) history.back(); else ir(dest, 'raiz'); };
   const avanzar = h => ir(h);
@@ -1301,13 +1303,13 @@
       const esps = M.personal.esporadicos ? await M.personal.esporadicos() : [];   // the sporadic clients, with their next appointment (D-386)
       for (const id of [...R.filas.map(f => f.c.id), ...esps.map(e => e.id)]) await leerLineas(id, true);   // its campaign in progress, under it (D-424)
       if (n0 < CLI_OK) return;
-      CLI_OK = n0; L.clientes = { R, boards, esps }; L.error.clientes = '';
+      CLI_OK = n0; L.clientes = { R, boards, esps, sinCob: !!(X().cob && X().cob.mal && X().cob.mal()) }; L.error.clientes = '';   // sinCob: made without its payments (D-781)
     } catch (e) { if (n0 > CLI_OK) L.error.clientes = 'No se pudo leer los clientes.'; }
   }
   // Clientes in sight, read again when its cards got old: the moment of a post passed (they say its hour, «Siguiente: foto, hoy 19:00») or
-  // Zernio said something. Each minute, on coming back to the app and on entering it; what is in use waits (pintarSiQuieto)
+  // Zernio said something, or its payments couldn't be read. Each minute, on coming back to the app and on entering it; what is in use waits (pintarSiQuieto)
   function clientesAlDia() {
-    const C = L.clientes; if (RUTA.p !== 'clientes' || !C || !(C.viejo || X().ahora() >= C.R.hasta)) return false;
+    const C = L.clientes; if (RUTA.p !== 'clientes' || !C || !(C.viejo || C.sinCob || X().ahora() >= C.R.hasta)) return false;
     leerClientes().then(pintarSiQuieto); return true;
   }
   async function leerTareas() {
@@ -1617,9 +1619,9 @@
   // «Inicio» (D-776 to D-778): who is in each group and its words, the core's (R.inicio); here, only its row. The icons, those each thing already has in Hoy
   const INI_ICO = { pub: 'foto', historias: 'historias', mes: 'cal', entrega: 'paquete', centrega: 'bandera', sesion: 'claqueta', reunion: 'gente', cobro: 'euro', acuerdo: 'reloj', tarea: 'tareas', espera: 'msg' };
   function inicioHTML(G) {
-    const C0 = X().cob, sinCob = !!(C0 && C0.mal && C0.mal());   // unread payments aren't «nobody owes anything» (D-781)
-    if (!(X().CL || []).length && !G.length) return vacio('Sin clientes todavía', 'Se dan de alta en el escritorio.');
-    return (sinCob ? `<div class="mv-inco" role="status">${ic('alerta')}<span>No se pudieron leer los cobros.</span></div>` : '')
+    if (!L.clientes.R.filas.length && !(L.clientes.esps || []).length) return vacio('Sin clientes todavía', 'Se dan de alta en el escritorio.');
+    return (L.clientes.sinCob ?   // unread payments aren't «nobody owes anything» (D-781)
+       `<div class="mv-inco" role="status">${ic('alerta')}<span>No se pudieron leer los cobros.</span></div>` : '')
       + G.map(g => `<section class="sec mv-in" data-sec="${g.k}" aria-labelledby="mv-in-${g.k}"><div class="sec-h"><h2 id="mv-in-${g.k}">${esc(g.t)} <span class="n num">${g.l.length}</span></h2></div><div class="lista">${g.l.map(iniFila).join('')}</div></section>`).join('');
   }
   function iniFila(x) {
@@ -1627,7 +1629,7 @@
     return `<button type="button" class="fila mv-inf" data-c="${esc(x.id)}" ${abre}>${av(x.id)}<span class="mv-int"><span class="mv-inh"><b class="mv-inn">${esc(x.nombre)}</b>${x.tag ? ` <span class="mv-intg">${esc(x.tag)}</span>` : ''}</span>`
       + (m ? ` <span class="mv-inm ${x.tono}">${ic(INI_ICO[m.k] || 'reloj')}<span class="${m.cola ? 'mv-inx' : m.k === 'tarea' ? 'mv-inl' : ''}">${m.cola ? `<span class="mv-inz">${esc(m.txt)}</span><span class="mv-inc"> · ${esc(m.cola)}</span>` : esc(m.txt)}</span></span>` : '') + '</span>'
       + (x.otros.length ? ` <span class="mv-ino" role="img" aria-label="${esc(x.otrosTxt)}">${x.otros.map(o => `<span data-k="${o.k}"${o.tarde ? ' class="tarde"' : ''}>${ic(INI_ICO[o.k] || 'reloj')}</span>`).join('')}</span>` : '')
-      + (x.dcha ? ` <span class="mv-ind">${esc(x.dcha)}</span>` : '') + (abre === 'disabled' ? '' : `<span class="chev">${ic('der')}</span>`) + '</button>';
+      + (x.dcha ? ` <span class="mv-ind">${esc(x.dcha)}</span>` : '') + `<span class="chev">${abre === 'disabled' ? '' : ic('der')}</span></button>`;   // with nowhere to go, its place empty: the days stay in their column
   }
 
   // under a client in «Clientes» (D-424): its campaign in progress and its payment line, the Mac's (the core's); each its own button,
@@ -2463,6 +2465,7 @@
     else if (r.p === 'esp' && (entraEsp || !L.esp || L.esp.id !== r.a)) { if (entraEsp && !deCita) { ESP_H = false; ESP_HH = false; } dibujar(pantEsp()); await leerEsp(r.a); if (n !== pintando) return; }   // a sporadic client's page, read again on entering (D-386)
     if (r.p === 'ret') { if (C.pantRetocar) return dibujar(C.pantRetocar()); }
     dibujar((PANT[r.p] || pantHoy)());
+    if (Y_VA) { const a = Y_VA; Y_VA = null; if (r.p === 'clientes' && CVISTA === a.v) W.scrollTo(0, a.y); }
   }
   // lo mismo que ya se ve no se toca (las fotos, el carrusel y su inercia siguen); otro dibujo de la misma pantalla conserva la foto
   // del carrusel en la que estaba (D-271, punto 5)
@@ -2568,7 +2571,7 @@
     if (L.vista && (!vv || vv.key !== L.vista.key)) { const v = await MV().mirar(L.vista.key).catch(() => null); vv = v && !v.error ? v : null; if (!vv) L.vista = null; }   // gone: read again on entering it   // the core opened another board (one read from Hoy, D-504): the month seen, read again (D-507)
     if (L.vista && vv && vv.key === L.vista.key) { L.vista = vv; if (['mes', 'pub', 'cap', 'his'].includes(r.p) && r.a === vv.key) leerConv(vv.key); }   // el tablero abierto, aunque no se vea
     if (r.p !== 'hoy') { L.hoy = null; L.error.hoy = ''; }
-    if (r.p !== 'clientes') { L.clientes = null; L.error.clientes = ''; }
+    if (r.p !== 'clientes') { if (RUTA.p === 'clientes') await leerClientes(); else { L.clientes = null; L.error.clientes = ''; } }   // back in Clientes meanwhile: read again without emptying it, which went to the top (D-779)
     pintarSiQuieto();
   }
 
@@ -3563,7 +3566,7 @@
     try { DIA_LEIDO = hoy(); } catch (e) { /* el día de lo pintado (D-678) */ }
     (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'ok';
   }
-  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz), alDia } };
+  M.movil = { version: VERSION, pintar, releer, ir, _L: L, _ST: ST, _C: C, _t: { decidirArrastre, cierraArrastre, armarDz: () => armarDz(raiz), alDia, releerTodo } };
 
   // ===== lote 4: cambiar (D-267, D-268, D-270) =====
   // Cada cambio es una operación {key, slot, campo, valor, visto}: se apunta (localStorage, sobrevive a que iOS cierre la app), se
@@ -3877,9 +3880,10 @@
   const errorTexto = e => (e === 'sin_conexion' ? X().caida('sube', '', ST.red) : e ? ERR[e] || cap1(String(e)) + (/[.!?…]$/.test(String(e)) ? '' : '.') : 'No se pudo.');   // the core's rules already end in their stop (D-423)
   async function releerTodo() {
     // in Hoy, what is seen stays until it is read again, as releer() does (D-506): emptied, Hoy drew «Leyendo…» and went to the top
-    const enHoy = RUTA.p === 'hoy';
+    const enHoy = RUTA.p === 'hoy', enCli = RUTA.p === 'clientes' && !!L.clientes;   // and in Clientes the same (D-779)
     if (!enHoy) L.hoy = null;
-    L.clientes = null; L.error = {};
+    if (!enCli) L.clientes = null;
+    L.error = {};
     if (hayAv()) await M.avisos.leer().catch(() => null);   // D-474
     if (L.vista) { const v = await MV().mirar(L.vista.key).catch(() => null); L.vista = v && !v.error ? v : null; if (L.vista) await leerLineas(L.vista.client, true); }
     await leerTareas();
@@ -3891,6 +3895,8 @@
     // stays out (HOY_SALE). A failed read says so, never the old one as if read
     if (enHoy && RUTA.p === 'hoy') leerHoy().then(() => { if (L.error.hoy) L.hoy = null; if (RUTA.p === 'hoy') pintarSiQuieto(); });
     if (RUTA.p !== 'hoy') L.hoy = null;   // left meanwhile: read again on coming back
+    if (enCli && RUTA.p !== 'clientes') L.clientes = null;
+    else if (enCli) { leerClientes().then(() => { if (L.error.clientes) L.clientes = null; if (RUTA.p === 'clientes') pintarSiQuieto(); }); return; }   // drawn once, when it comes: the old one would show for a moment what was just changed as it was
     // a row on its way out isn't drawn again halfway (D-503), nor one open or under the finger (D-507): closing it draws what waits
     if (DZ.sale > 0 || DZ.gesto || DZ.abierta) PEND_PINTAR = true; else pintar();
   }

@@ -1626,7 +1626,8 @@
   }
   function iniFila(x) {
     const m = x.motivo, abre = x.f ? abreCli(x.f) : `data-ir="esp/${esc(x.id)}"`;
-    return `<button type="button" class="fila mv-inf" data-c="${esc(x.id)}" ${abre}>${av(x.id)}<span class="mv-int"><span class="mv-inh"><b class="mv-inn">${esc(x.nombre)}</b>${x.tag ? ` <span class="mv-intg">${esc(x.tag)}</span>` : ''}</span>`
+    const voz = [x.nombre, x.tag, m ? m.txt + (m.cola ? ', ' + m.cola : '') : '', x.dcha, x.otrosTxt].filter(Boolean).join('. ');   // said whole: Safari joins the pieces of a flex row («Café NubeFoto»), with a space between them too
+    return `<button type="button" class="fila mv-inf" data-c="${esc(x.id)}" aria-label="${esc(voz)}" ${abre}>${av(x.id)}<span class="mv-int"><span class="mv-inh"><b class="mv-inn">${esc(x.nombre)}</b>${x.tag ? ` <span class="mv-intg">${esc(x.tag)}</span>` : ''}</span>`
       + (m ? ` <span class="mv-inm ${x.tono}">${ic(INI_ICO[m.k] || 'reloj')}<span class="${m.cola ? 'mv-inx' : m.k === 'tarea' ? 'mv-inl' : ''}">${m.cola ? `<span class="mv-inz">${esc(m.txt)}</span><span class="mv-inc"> · ${esc(m.cola)}</span>` : esc(m.txt)}</span></span>` : '') + '</span>'
       + (x.otros.length ? ` <span class="mv-ino" role="img" aria-label="${esc(x.otrosTxt)}">${x.otros.map(o => `<span data-k="${o.k}"${o.tarde ? ' class="tarde"' : ''}>${ic(INI_ICO[o.k] || 'reloj')}</span>`).join('')}</span>` : '')
       + (x.dcha ? ` <span class="mv-ind">${esc(x.dcha)}</span>` : '') + `<span class="chev">${abre === 'disabled' ? '' : ic('der')}</span></button>`;   // with nowhere to go, its place empty: the days stay in their column

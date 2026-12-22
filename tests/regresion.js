@@ -46601,6 +46601,8 @@
           W.scrollTo(0, 99999); await espera(80); const u = jxS('.mv-inf').pop().getBoundingClientRect(), t = W.document.querySelector('#movil .tabs').getBoundingClientRect(); ok(u.bottom <= t.top, `a ${w} px, lo último queda bajo la barra`); W.scrollTo(0, 0);
         }
         const t = sp(W.document.querySelector(`#movil .mv-inf[data-c="${CLIENTE}"]`).textContent); ok(t.includes(NOMBRE + ' Foto de las 19:00, sin programar'), 'sus textos, pegados: ' + t); igual(W.document.querySelector(`#movil .mv-inf[data-c="${CLIENTE}"] .mv-ino`).getAttribute('aria-label'), 'También: cobro tarde y tarea tarde', 'los demás, dichos');
+        // Safari pega los trozos de una fila («Café NubeFoto»): la fila lleva su frase entera
+        const voz = id => sp(W.document.querySelector(`#movil .mv-inf[data-c="${id}"]`).getAttribute('aria-label')); igual([voz(CLIENTE), voz(ids[0]), voz(ids[3])], [NOMBRE + '. Foto de las 19:00, sin programar. También: cobro tarde y tarea tarde', LARGO + '. En pausa. 14.883 €, 7 días tarde', 'Cliente ' + ids[3]], 'lo que oye un lector de pantalla'); ok(/^Cliente con tarea\. Un <b>título.*, hace 2 días$/.test(voz(ids[1])), 'el título, entero: ' + voz(ids[1]));
         fr$().style.width = '375px'; await espera(100); { const dd = jxS('.mv-ind').map(d => Math.round(d.getBoundingClientRect().right)); ok(dd.length > 1 && new Set(dd).size === 1, 'los días, sin alinear: ' + dd); }
         igual(jxS('.mv-in').map(s => s.querySelector('h2') && s.getAttribute('aria-labelledby') === s.querySelector('h2').id), jxS('.mv-in').map(() => true), 'cada grupo, con su nombre');
       }, { w: 375, h: 667 });

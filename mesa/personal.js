@@ -972,6 +972,8 @@
   }
   // «Hechas hoy · N» of the iPhone's Tareas (D-411): the tasks and sessions done today, the latest first
   const hechasHoyMovil = () => { const hoy = I().hoy(); return hechasHoy(hoy).map(k => itemMovil(k, hoy)); };
+  // the notes with their client, and those done apart, the newest first (D-385); the iPhone no longer draws them (D-766)
+  const notasMovil = () => { const hoy = I().hoy(); return { notas: notas().map(k => itemMovil(k, hoy)), hechas: notasHechas().map(k => itemMovil(k, hoy)) }; };
   // ---------- the iPhone's Tareas in three parts (D-762 to D-766): Hoy · Esta semana · Sin fecha ----------
   // One rule for everything: where a day lives (parteDe), the day something is born with in each part (fechaDe), and what each part
   // draws (repartir): its groups in order, its rows in order, its count (without what is done) and, on the right of each row, its when.
@@ -2441,6 +2443,7 @@
     lista: async () => { await cargarTK(); return listaMovil(); },
     hechasHoy: async () => { await cargarTK(); return hechasHoyMovil(); },   // D-411
     alcances: { opciones: ALC.map(a => ({ a, corto: RANGO[a][1], largo: RANGO[a][0] })), leer: alcLeer },   // the scopes of the Lista (D-625)
+    notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
     partes: { l: PARTES.map(([k, t, titulo]) => ({ k, t, titulo })), de: fecha => parteDe(fecha || '', I().hoy()), fecha: k => fechaDe(k, I().hoy()), repartir: (l, hechas) => repartir(l, hechas, I().hoy()) },   // the iPhone's Tareas in three parts (D-762 to D-766)
     arrastre: { zonas, vale: zonaVale, soltar: soltarZona },   // dragging in the Lista (calendario.js, D-412)
     esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)

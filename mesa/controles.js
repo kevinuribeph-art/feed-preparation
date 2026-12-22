@@ -710,22 +710,22 @@
 #mesa .mx-list{max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;max-width:min(440px,calc(100vw - 16px))}
 #mesa .mx-o{position:relative;display:block;min-height:32px;line-height:32px;padding:0 32px 0 5px;border-radius:var(--r-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:var(--ink);transition:background-color 60ms linear}
 #mesa .mx-o.act{background:var(--bg-2)}
-#mesa .mx-o[aria-selected="true"]{font-weight:600}
+#mesa .mx-o[aria-selected="true"]{font-weight:var(--w-on)}
 #mesa .mx-o[aria-selected="true"]::before{content:'';position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--acc-ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
 #mesa .mx-o[aria-disabled="true"]{color:var(--faint);cursor:default;background:none}
-#mesa .mx-o.mx-acc{margin-top:5px;padding-left:27px;color:var(--acc-ink);font-weight:600;overflow:visible}
+#mesa .mx-o.mx-acc{margin-top:5px;padding-left:27px;color:var(--acc-ink);font-weight:400;overflow:visible}
 #mesa .mx-o.mx-acc::before{content:'';position:absolute;left:7px;top:50%;width:14px;height:14px;margin-top:-7px;background:currentColor;-webkit-mask:var(--i-plus) center/contain no-repeat;mask:var(--i-plus) center/contain no-repeat}
 #mesa .mx-o.mx-acc.mx-sin{padding-left:7px}#mesa .mx-o.mx-acc.mx-sin::before{display:none}
 #mesa .mx-o.mx-acc::after{content:'';position:absolute;left:-2px;right:-2px;top:-3px;height:1px;background:var(--line2)}
 #mesa .mx-precio{margin-left:6px;font-weight:400;color:var(--mute)}#mesa .mx-n{margin-left:5px;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}#mesa .mx-cuentas .mx-o{display:flex;align-items:center}#mesa .mx-cuentas .mx-precio{margin-left:auto;padding-left:18px;font-variant-numeric:tabular-nums}#mesa .mx-dest{margin-left:8px;font-weight:400;color:var(--mute)}#mesa .mx-dest svg{width:12px;height:12px;margin-right:3px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#mesa .mx-gl{padding:8px 12px 4px 5px;font-size:11px;font-weight:600;color:var(--mute)}#mesa [role="group"]+[role="group"] .mx-gl{margin-top:4px;border-top:1px solid var(--line2);padding-top:10px}
+#mesa .mx-gl{padding:8px 12px 4px 5px;font-size:11px;font-weight:400;color:var(--mute)}#mesa [role="group"]+[role="group"] .mx-gl{margin-top:4px;border-top:1px solid var(--line2);padding-top:10px}
 #mesa .mx-tlist{max-height:288px}#mesa .mx-tlist .mx-o{font-variant-numeric:tabular-nums}
 #mesa .mx-calpop{width:280px;padding:12px 12px 8px}
-#mesa .mx-ch{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}#mesa .mx-ch b{font-size:var(--cx-tit-fs,14px);font-weight:var(--cx-tit-fw,800);letter-spacing:var(--cx-tit-ls,-.015em)}
+#mesa .mx-ch{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}#mesa .mx-ch b{font-size:var(--cx-tit-fs,14px);font-weight:var(--cx-tit-fw,800);letter-spacing:var(--cx-tit-ls,-.02em)}
 #mesa .mx-nav{position:relative;width:var(--cx-nav,30px);height:var(--cx-nav,30px);padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);cursor:pointer;transition:background-color var(--d1) ease-out}
 #mesa .mx-nav::before{content:'';position:absolute;inset:0;margin:auto;width:16px;height:16px;background:currentColor;-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat;transform:rotate(90deg)}#mesa .mx-nav.sig::before{transform:rotate(-90deg)}
 #mesa .mx-nav:hover:not(:disabled){background:var(--cx-hov,var(--bg-2))}#mesa .mx-nav:disabled{color:var(--faint);cursor:default}
-#mesa .mx-wk,#mesa .mx-row{display:grid;grid-template-columns:repeat(7,1fr)}#mesa .mx-wk{margin:0 0 2px;font-size:11px;font-weight:600;color:var(--cx-wk-c,var(--mute));text-align:center;line-height:24px}
+#mesa .mx-wk,#mesa .mx-row{display:grid;grid-template-columns:repeat(7,1fr)}#mesa .mx-wk{margin:0 0 2px;font-size:11px;font-weight:400;color:var(--cx-wk-c,var(--mute));text-align:center;line-height:24px}
 #mesa .mx-days{display:grid;gap:var(--cx-gap,2px)}
 #mesa .mx-days.mx-de{animation:mx-de var(--d-m) var(--ease-m)}#mesa .mx-days.mx-iz{animation:mx-iz var(--d-m) var(--ease-m)}
 @keyframes mx-de{from{opacity:0;transform:translateX(14px)}}@keyframes mx-iz{from{opacity:0;transform:translateX(-14px)}}
@@ -733,7 +733,7 @@
 #mesa .mx-d.otro{color:var(--cx-otro,var(--faint))}#mesa .mx-d:hover:not(:disabled){background:var(--cx-hov,var(--bg-2))}
 #mesa .mx-d.hoy{box-shadow:var(--cx-hoy,inset 0 0 0 1px var(--line-strong))}
 #mesa .mx-d.marca{box-shadow:inset 0 0 0 1.5px var(--acc)}
-#mesa .mx-d[aria-selected="true"]:not(#mx){background:var(--acc);color:var(--on-acc);font-weight:600}
+#mesa .mx-d[aria-selected="true"]:not(#mx){background:var(--acc);color:var(--on-acc);font-weight:var(--w-on)}
 #mesa .mx-d:disabled{color:var(--line-strong);cursor:default}#mesa .mx-d.otro:disabled{color:var(--line)}
 #mesa .mx-d:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 #mesa .mx-cf{display:flex;justify-content:flex-end;margin:8px -4px 0;padding:6px 0 0;border-top:1px solid var(--line2)}
@@ -745,7 +745,7 @@
 #mesa .mx-hin::placeholder{color:var(--mute)}#mesa .mx-hin:not(#mx):focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
 #mesa .mx-hsp{flex:1}#mesa .mx-hoy.mx-sinh:not(:disabled){color:var(--ink-2)}
 #mesa .mx-cf.mx-cf2{justify-content:space-between}#mesa .mx-hoy.mx-sinf:not(:disabled){color:var(--ink-2)}
-#mesa .mx-hoy{margin:0;padding:6px 10px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;transition:background-color var(--d1) ease-out}#mesa .mx-hoy:hover:not(:disabled){background:var(--bg-2)}#mesa .mx-hoy:disabled{color:var(--faint);cursor:default}
+#mesa .mx-hoy{margin:0;padding:6px 10px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:400 12.5px var(--font);cursor:pointer;transition:background-color var(--d1) ease-out}#mesa .mx-hoy:hover:not(:disabled){background:var(--bg-2)}#mesa .mx-hoy:disabled{color:var(--faint);cursor:default}
 #mesa .mx-nav:focus-visible,#mesa .mx-hoy:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .mx-month .mx-in:not(#mx){width:8.6ch}
 #mesa .mx-meses{gap:4px}#mesa .mx-row.mx-mrow{grid-template-columns:repeat(3,1fr);gap:4px}#mesa .mx-d.mx-m{height:38px}

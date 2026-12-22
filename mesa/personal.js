@@ -2464,17 +2464,17 @@
 #mesa .pp-top{grid-area:top;display:flex;align-items:center;gap:24px;background:var(--bg-2);border-radius:var(--r-lg);padding:6px}
 #mesa .pp-cifras{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 #mesa .pp-cifra{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:0;background:none;border-radius:var(--r-md);padding:12px 14px 13px;color:var(--ink);text-align:left;cursor:pointer;font:inherit;transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease),transform var(--d1) var(--ease)}
-#mesa .pp-cifra b{font-size:26px;font-weight:800;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#mesa .pp-cifra b{font-size:26px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--dato)}
 #mesa .pp-cifra span{font-size:12.5px;line-height:1.25;color:var(--mute)}
 #mesa .pp-cifra.rojo b{color:var(--red)}
 #mesa .pp-cifra:hover:not(:disabled){background:var(--bg-3)}
 #mesa .pp-cifra.on,#mesa .pp-cifra.on:hover{background:var(--panel-2);box-shadow:var(--shadow-sm)}
-#mesa .pp-cifra.on span{color:var(--ink);font-weight:600}
+#mesa .pp-cifra.on span{color:var(--ink);font-weight:var(--w-on)}
 #mesa .pp-cifra:active:not(:disabled){transform:scale(.97)}
 #mesa .pp-cifra:disabled{cursor:default}#mesa .pp-cifra:disabled :is(b,span){color:var(--faint)}
 #mesa .pp-periodo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-right:10px}
 #mesa .pp-nav{display:inline-flex;align-items:center;gap:2px}
-#mesa .pp-rango{min-width:104px;text-align:center;font-size:13px;font-weight:600;color:var(--ink);user-select:none;-webkit-user-select:none;cursor:default}
+#mesa .pp-rango{min-width:104px;text-align:center;font-size:13px;font-weight:400;color:var(--ink);user-select:none;-webkit-user-select:none;cursor:default}
 /* the columns and the folding panels (as the tray and the calendar, D-148) */
 #mesa .pp-izq{grid-area:izq;display:flex;flex-direction:column;gap:16px;min-width:0;align-self:start}
 #mesa .pp-rail{grid-area:rail;min-width:0;align-self:start}
@@ -2501,8 +2501,8 @@
 #mesa .pp-in.solo-rail .pp-grupo{break-inside:avoid;margin:0 0 18px}
 /* the notices (V2: the post's photo, its type over it) */
 #mesa .pp-grupo + .pp-grupo{margin-top:18px}
-#mesa .pp-gt{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:600;color:var(--ink);padding:0 10px 6px}
-#mesa .pp-gt span{font-weight:400;color:var(--mute)}
+#mesa .pp-gt{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:800;color:var(--ink);padding:0 10px 6px;letter-spacing:-.02em}
+#mesa .pp-gt span{font-weight:400;color:var(--mute);letter-spacing:0}
 #mesa .pp-sub{font-size:12px;color:var(--mute);padding:8px 10px 2px}#mesa .pp-sub span{margin-left:4px}
 #mesa .pp-nada{margin:0;font-size:12.5px;color:var(--mute);padding:6px 10px 18px}
 #mesa .pp-lista{display:flex;flex-direction:column;gap:1px}
@@ -2514,30 +2514,30 @@
 #mesa .pp-av.tarea{cursor:default}
 #mesa .pp-av.pp-avinf{cursor:default}#mesa .pp-av.pp-avinf:active{transform:none}   /* the «Cómo fue» notice: a reminder, nothing opens (D-362) */
 #mesa button.pp-av:hover{background:var(--bg-2)}
-#mesa .pp-grupo[data-cat="hoy"] .pp-av.sinprog{box-shadow:inset 3px 0 0 var(--chg)}#mesa .pp-grupo[data-cat="hoy"] .pp-av.sinprog .pp-cu{color:var(--chg);font-weight:600}
+#mesa .pp-grupo[data-cat="hoy"] .pp-av.sinprog{box-shadow:inset 3px 0 0 var(--chg)}#mesa .pp-grupo[data-cat="hoy"] .pp-av.sinprog .pp-cu{color:var(--chg);font-weight:400}
 #mesa .pp-grupo[data-cat="hoy"] .pp-av.pp-avhoy{background:var(--chg-soft)}#mesa .pp-grupo[data-cat="hoy"] button.pp-av.pp-avhoy:hover{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}   /* D-300: at hover the row keeps its tint (4.87:1 light, 7.26:1 dark) and a thin ring of its colour */
-#mesa .pp-grupo[data-cat="hoy"] .pp-av.pp-avhoy :is(.pp-est,.pp-mano){color:var(--chg);font-weight:600}
+#mesa .pp-grupo[data-cat="hoy"] .pp-av.pp-avhoy :is(.pp-est,.pp-mano){color:var(--chg);font-weight:400}
 #mesa .pp-grupo[data-cat="pasado"] .pp-av.sinprog{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}#mesa .pp-grupo[data-cat="pasado"] button.pp-av.sinprog:hover{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}   /* D-300: the red no longer darkens (it fell to 3.96:1) */
-#mesa .pp-grupo[data-cat="pasado"] .pp-av.sinprog .pp-est,#mesa .pp-grupo[data-cat="pasado"] .pp-av.sinprog .pp-mano{color:var(--red);font-weight:600}
+#mesa .pp-grupo[data-cat="pasado"] .pp-av.sinprog .pp-est,#mesa .pp-grupo[data-cat="pasado"] .pp-av.sinprog .pp-mano{color:var(--red);font-weight:400}
 #mesa .pp-grupo[data-cat="hoy"] .pp-av.tarea.pp-avhoy:hover{box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}#mesa .pp-grupo[data-cat="pasado"] .pp-av.tarea.sinprog:hover{box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}   /* D-300: a task or a session, as a post */
 #mesa .pp-avs{display:inline-flex;align-items:center}
 #mesa .pp-avs .pp-ava:first-child{position:relative;z-index:1;box-shadow:0 0 0 2px var(--panel)}#mesa .pp-avs .pp-ava + .pp-ava{margin-left:-7px}
 #mesa .pp-av .pp-nm .pp-tses{margin-right:6px;vertical-align:-2px}#mesa .pp-av.ses:not(.hecha) .pp-tses{color:var(--ty-ses-ink)}   /* a session's icon before its name, as in Tareas (D-371) */
-#mesa .pp-cu{font-size:12.5px;color:var(--mute);white-space:nowrap}#mesa .pp-cu.rojo{color:var(--red);font-weight:600}
+#mesa .pp-cu{font-size:12.5px;color:var(--mute);white-space:nowrap}#mesa .pp-cu.rojo{color:var(--red);font-weight:400}
 #mesa .pp-afoto{position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:40px;border-radius:var(--r-xs);overflow:hidden;background:var(--bg-2);color:var(--mute)}
 #mesa .pp-afoto img{width:100%;height:100%;object-fit:cover;display:block}
 #mesa .pp-afoto svg{width:16px;height:16px}
 #mesa .pp-afoto.vacia{background:none}
 #mesa .pp-afoto i{position:absolute;top:3px;right:3px;display:inline-flex;color:var(--on-photo);filter:drop-shadow(0 0 1.5px var(--photo-shade))}#mesa .pp-afoto i svg{width:11px;height:11px}
 #mesa .pp-nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mesa .pp-nm b{font-weight:600}#mesa .pp-nm i{font-style:normal;color:var(--mute);margin-left:4px}
+#mesa .pp-nm b{font-weight:400}#mesa .pp-nm i{font-style:normal;color:var(--mute);margin-left:4px}
 #mesa .pp-est{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);white-space:nowrap;min-width:0;overflow:hidden}
 #mesa .pp-av[data-acu] .pp-est{display:block;white-space:normal;line-height:1.4}#mesa .pp-tz{white-space:nowrap}
 #mesa .pp-est .pp-por{color:var(--ink-2)}
-#mesa .pp-est .pp-web{color:var(--acc-ink);font-weight:600}
-#mesa .pp-mano{color:var(--ink-2);font-weight:600}#mesa .pp-zer{color:var(--red)}
+#mesa .pp-est .pp-web{color:var(--acc-ink);font-weight:400}
+#mesa .pp-mano{color:var(--ink-2);font-weight:400}#mesa .pp-zer{color:var(--red)}
 #mesa .pp-av.hecha .pp-nm b,#mesa .pp-tk.hecha .pp-tt,#mesa .pp-fi.hecha .pp-tt{text-decoration:line-through;color:var(--mute);font-weight:400}
-#mesa .pp-mas{align-self:flex-start;border:0;background:none;border-radius:var(--r-pill);font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:4px 10px;margin:2px 0 0 112px;cursor:pointer}
+#mesa .pp-mas{align-self:flex-start;border:0;background:none;border-radius:var(--r-pill);font:inherit;font-size:12.5px;font-weight:400;color:var(--ink-2);padding:4px 10px;margin:2px 0 0 112px;cursor:pointer}
 #mesa .pp-mas:hover{background:var(--bg-2);color:var(--ink)}
 #mesa .pp-orden{font-size:13px;color:var(--mute);padding:6px 10px}
 /* the avatar: its photo, or its initial in its kit's colour */
@@ -2554,7 +2554,7 @@
 #mesa .pp-blq:hover{background:var(--bg-2)}
 #mesa .pp-l1{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
 #mesa .pp-quien{display:flex;align-items:center;gap:10px;min-width:0}
-#mesa .pp-cn{min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mesa .pp-cn{min-width:0;font-size:14px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .pp-cuentas{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;line-height:1.45;color:var(--mute);white-space:nowrap}
 #mesa .pp-l2{display:flex;gap:18px;flex-wrap:nowrap;min-width:0}
 #mesa .pp-blq > .pp-tira{margin-top:auto}
@@ -2567,7 +2567,7 @@
 #mesa .pp-mes{font-size:11.5px;color:var(--mute);width:24px;flex:none}
 #mesa .pp-sin{font-size:12px;color:var(--mute)}
 #mesa .pp-lc{display:flex;flex-direction:column;gap:6px;min-width:0}
-#mesa .pp-ll{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;line-height:1.15;color:var(--pp-tx);white-space:nowrap}
+#mesa .pp-ll{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:400;line-height:1.15;color:var(--pp-tx);white-space:nowrap}
 #mesa .pp-bar{display:inline-flex;gap:3px}
 #mesa .pp-bar i{display:block;width:17px;height:4px;border-radius:var(--r-pill);background:var(--bg-3)}
 #mesa .pp-bar i.on{background:var(--pp-st)}
@@ -2585,7 +2585,7 @@
 #mesa .pp-dot.f{background:var(--pp-f)}#mesa .pp-dot.c{background:var(--pp-c)}#mesa .pp-dot.r{background:var(--pp-r)}
 #mesa .pp-dot.h{box-shadow:inset 0 0 0 1.5px var(--story)}#mesa .pp-dot.e{border-radius:1.5px;background:var(--acc)}#mesa .pp-dot.t{border-radius:1.5px;background:var(--mute)}
 #mesa .pp-cab span{display:flex;flex-direction:column;align-items:center;font-size:10.5px;line-height:1.2;color:var(--mute)}
-#mesa .pp-cab b{font-weight:400}#mesa .pp-cab .hoy{color:var(--ink);font-weight:600}#mesa .pp-cab .hoy b{font-weight:600}
+#mesa .pp-cab b{font-weight:400}#mesa .pp-cab .hoy{color:var(--ink);font-weight:400}#mesa .pp-cab .hoy b{font-weight:600}
 #mesa .pp-tira.mes.pp-cab span{font-size:9.5px}
 #mesa .pp-pfn button{min-width:32px;padding:0 10px}
 /* the tasks */
@@ -2603,10 +2603,10 @@
 #mesa .pp-nueva.pp-ntab:focus-within{outline:2px solid var(--focus);outline-offset:-1px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
 #mesa .pp-tcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #mesa .pp-tc{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0;border:0;border-radius:var(--r-pill);background:none;font:inherit;cursor:pointer;transition:box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
-#mesa .pp-tc.todos{padding:0 12px;font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--bg-3)}
+#mesa .pp-tc.todos{padding:0 12px;font-size:12.5px;font-weight:400;color:var(--ink-2);background:var(--bg-3)}
 #mesa .pp-tc.todos:hover{color:var(--ink)}
 #mesa .pp-tc.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acc)}
-#mesa .pp-tc.todos.on{background:var(--panel-2);color:var(--ink)}
+#mesa .pp-tc.todos.on{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on)}
 #mesa .pp-tc:not(.on):hover .pp-ava{box-shadow:0 0 0 2px var(--line-strong)}
 #mesa .pp-tc:active{transform:scale(.97)}
 #mesa .pp-tfila{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:2px 0 10px}
@@ -2625,11 +2625,11 @@
 #mesa .pp-tg .pp-tf{font-size:12.5px;line-height:1.25}#mesa .pp-tck{display:inline-flex;justify-content:center}
 #mesa .pp-tx{display:flex;align-items:center;gap:8px;min-width:0}#mesa .pp-tx > .pp-tt,#mesa .pp-tx > .pp-col{flex:1;min-width:0}
 #mesa .pp-tgr + .pp-tgr{margin-top:14px}#mesa .pp-tgr .pp-gt{padding:4px 10px 4px}
-#mesa .pp-tk.pp-mk-hoy{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg)}#mesa .pp-tk.pp-mk-hoy .pp-tf{color:var(--chg);font-weight:600}#mesa .pp-tk.pp-mk-man{box-shadow:inset 3px 0 0 var(--chg)}
+#mesa .pp-tk.pp-mk-hoy{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg)}#mesa .pp-tk.pp-mk-hoy .pp-tf{color:var(--chg);font-weight:400}#mesa .pp-tk.pp-mk-man{box-shadow:inset 3px 0 0 var(--chg)}
 #mesa .pp-tk.pp-mk-pasado{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}   /* D-300: a task not done, as a post not scheduled */
 #mesa .pp-tk.pp-mk-hoy:hover{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}#mesa .pp-tk.pp-mk-pasado:hover{background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}
 #mesa .pp-tt{flex:1;min-width:0}
-#mesa .pp-tf{font-size:12px;color:var(--mute);white-space:nowrap}#mesa .pp-tf.rojo{color:var(--red);font-weight:600}
+#mesa .pp-tf{font-size:12px;color:var(--mute);white-space:nowrap}#mesa .pp-tf.rojo{color:var(--red);font-weight:400}
 #mesa .pp-tf.pp-tfr,#mesa .pp-cu.pp-cur{white-space:normal}   /* a task of several days: «4 – 6 dic» breaks after «–», «28 nov – 3 dic» before it (D-591) */
 #mesa .pp-ck{appearance:none;-webkit-appearance:none;flex:none;width:15px;height:15px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mute);background:none;cursor:pointer;position:relative;transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease)}
 #mesa .pp-ck:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -2646,11 +2646,11 @@
 #mesa .pp-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 #mesa .pp-sd{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:120px;padding:6px;border-radius:var(--r-sm);background:var(--cx-casilla)}
 #mesa .pp-sd.hoy{box-shadow:var(--cx-hoy)}#mesa .pp-sd.pas{background:none}
-#mesa .pp-sh{margin:0 0 2px;font-size:10.5px;color:var(--mute)}#mesa .pp-sh b{font-weight:400}#mesa .pp-sd.hoy .pp-sh{color:var(--ink);font-weight:600}#mesa .pp-sd.hoy .pp-sh b{font-weight:600}
+#mesa .pp-sh{margin:0 0 2px;font-size:10.5px;color:var(--mute)}#mesa .pp-sh b{font-weight:400}#mesa .pp-sd.hoy .pp-sh{color:var(--ink);font-weight:400}#mesa .pp-sd.hoy .pp-sh b{font-weight:600}
 #mesa .pp-fi{display:flex;align-items:flex-start;gap:6px;padding:6px;border-radius:var(--r-xs);background:var(--panel-2);box-shadow:var(--shadow-xs);font-size:12px;line-height:1.3}
 #mesa .pp-fi.sigue-i,#mesa .pp-mt.sigue-i{border-top-left-radius:0;border-bottom-left-radius:0}#mesa .pp-fi.sigue-d,#mesa .pp-mt.sigue-d{border-top-right-radius:0;border-bottom-right-radius:0}
 #mesa .pp-fi .pp-tt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-wrap-style:pretty}
-#mesa .pp-fi .pp-tt i{font-style:normal;color:var(--red);font-weight:600}
+#mesa .pp-fi .pp-tt i{font-style:normal;color:var(--red);font-weight:400}
 #mesa .pp-fi .pp-ck{margin-top:1px;width:13px;height:13px}#mesa .pp-fi .pp-ava.xs{width:16px;height:16px;font-size:9.5px;margin-left:auto}#mesa .pp-fi .pp-avn{margin-left:auto}#mesa .pp-fi .pp-avn .pp-ava.xs{margin-left:0}
 #mesa .pp-fi:hover,#mesa .pp-mt:hover{box-shadow:0 0 0 2px var(--ink)}#mesa .pp-tareas .pp-sd.pp-dropd,#mesa .pp-tareas .pp-md.pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}   /* a publication's ring; where it lands (D-373) */
 /* dragging in the Lista (D-412): each group where it goes, as a day of Semana; the empty ones drawn while it lasts, a dashed place */
@@ -2697,7 +2697,7 @@
 #mesa .pp-ptx{flex:1;margin:0;min-width:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
 #mesa .pp-ptx .pp-el{display:block}
 #mesa .pp-pt{cursor:pointer;transition:box-shadow var(--d1) var(--ease)}#mesa .pp-pt:hover{box-shadow:var(--shadow-xs),0 0 0 1px var(--postit-3)}
-#mesa .pp-nhb{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease)}
+#mesa .pp-nhb{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:400;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease)}
 #mesa .pp-nhb:hover{background:var(--bg-2);color:var(--ink-2)}#mesa .pp-nhb span{font-weight:400}
 #mesa .pp-nhb svg{width:14px;height:14px;transform:rotate(-90deg);transition:transform var(--d-m) var(--ease-m)}#mesa .pp-nhb[aria-expanded="true"] svg{transform:none}
 /* «Hechas hoy · N» (D-411): its count beside «Lista · Semana · Mes», and what was done today in a small window under it */
@@ -2710,7 +2710,7 @@
 #mesa .pp-hh{position:fixed;top:0;left:0;z-index:6;width:min(300px,calc(100vw - 16px));max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
 @keyframes pp-hh-in{from{opacity:0;transform:scale(.97)}}
 @media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}#mesa .pp-hhb{transition:none}#mesa .pp-hhb:active{transform:none}}
-#mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute)}
+#mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:800;color:var(--ink);letter-spacing:-.02em}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute);letter-spacing:0}
 #mesa .pp-hhl{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px}
 #mesa .pp-hhf{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(22px,max-content) 38px;align-items:center;column-gap:8px;min-height:34px;padding:3px 8px;border-radius:var(--r-sm);font-size:13px}
 #mesa .pp-hhf:hover{background:var(--cx-hov)}
@@ -2738,11 +2738,11 @@
 /* the sporadic clients (E2, D-207): «Mensuales · Esporádicos» next to the title, their blocks, «+ Esporádico» */
 #mesa .pp-phl{display:inline-flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
 #mesa .pp-tcv button span{font-weight:400;color:var(--mute);margin-left:3px}#mesa .pp-tcv button.on span{color:var(--ink-2)}
-#mesa .cpmenu .pp-mest{display:inline-flex;align-items:center;gap:2px}#mesa .cpmenu .pp-mest svg{width:14px;height:14px;margin-right:-4px}#mesa .cpmenu.pp-mests button{padding-right:32px;position:relative}#mesa .cpmenu.pp-mests button[aria-checked="true"]{font-weight:600}#mesa .cpmenu.pp-mests button[aria-checked="true"] .pp-mck{position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--acc-ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}#mesa .cpmenu.pp-estq{width:292px;min-width:0;padding:14px;gap:10px}#mesa .pp-estq-t{margin:0;font-size:13px;font-weight:600;color:var(--ink)}#mesa .pp-estq-p{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-2)}#mesa .pp-estq-m{width:100%;box-sizing:border-box;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);font:400 13px var(--font);color:var(--ink)}#mesa .pp-estq-m:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}#mesa .pp-estq-b{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}#mesa .cpmenu.pp-estq .pp-estq-b button{justify-content:center;min-height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 14px}#mesa .cpmenu.pp-estq .pp-estq-b .btn{background:var(--acc);color:var(--on-acc)}#mesa .cpmenu.pp-estq .pp-estq-b .btn:hover{background:var(--acc-hover)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2{border:1px solid var(--line);background:var(--panel-2)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2:hover{border-color:var(--line-strong);background:var(--bg)}#mesa .pp-cest{display:inline-flex;margin-left:8px;vertical-align:middle}#mesa .pp-cest .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--bg-2);border-color:transparent}   /* the segmented controls' track beside it */
+#mesa .cpmenu .pp-mest{display:inline-flex;align-items:center;gap:2px}#mesa .cpmenu .pp-mest svg{width:14px;height:14px;margin-right:-4px}#mesa .cpmenu.pp-mests button{padding-right:32px;position:relative}#mesa .cpmenu.pp-mests button[aria-checked="true"]{font-weight:var(--w-on)}#mesa .cpmenu.pp-mests button[aria-checked="true"] .pp-mck{position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--acc-ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}#mesa .cpmenu.pp-estq{width:292px;min-width:0;padding:14px;gap:10px}#mesa .pp-estq-t{margin:0;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.02em}#mesa .pp-estq-p{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-2)}#mesa .pp-estq-m{width:100%;box-sizing:border-box;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);font:400 13px var(--font);color:var(--ink)}#mesa .pp-estq-m:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}#mesa .pp-estq-b{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}#mesa .cpmenu.pp-estq .pp-estq-b button{justify-content:center;min-height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 14px}#mesa .cpmenu.pp-estq .pp-estq-b .btn{background:var(--acc);color:var(--on-acc)}#mesa .cpmenu.pp-estq .pp-estq-b .btn:hover{background:var(--acc-hover)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2{border:1px solid var(--line);background:var(--panel-2)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2:hover{border-color:var(--line-strong);background:var(--bg)}#mesa .pp-cest{display:inline-flex;margin-left:8px;vertical-align:middle}#mesa .pp-cest .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--bg-2);border-color:transparent}   /* the segmented controls' track beside it */
 #mesa .pp-esb{gap:10px}
 #mesa .pp-esf{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-radius:var(--r-sm);background:var(--bg-2);font-size:12.5px}
 #mesa .pp-esf svg{flex:none;width:14px;height:14px;color:var(--mute)}
-#mesa .pp-esf b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mesa .pp-esf b{flex:1;min-width:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .pp-esf span{flex:none;color:var(--mute);white-space:nowrap}
 #mesa .pp-esb:hover .pp-esf{background:var(--bg-3)}
 #mesa .pp-esn{margin:6px 0 2px 8px}
@@ -2751,7 +2751,7 @@
 #mesa .pp-bw > .pp-blq{flex:1 1 auto}
 #mesa .pp-cob{display:flex;align-items:center;gap:6px;align-self:flex-start;max-width:calc(100% - 16px);min-height:26px;margin:-2px 0 6px 8px;padding:2px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:12.5px;line-height:1.35;text-align:left;color:var(--mute);cursor:pointer}
 #mesa .pp-cob span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pp-cob svg{flex:none;width:14px;height:14px}
-#mesa .pp-cob.tarde{color:var(--red);font-weight:600}#mesa .pp-cob.pend{color:var(--chg)}
+#mesa .pp-cob.tarde{color:var(--red);font-weight:400}#mesa .pp-cob.pend{color:var(--chg)}
 #mesa .pp-cob:hover{background:var(--bg-2)}
 #mesa .pp-cob:focus-visible{outline:2px solid var(--focus);outline-offset:1px}#mesa .pp-cob:active{transform:scale(.97)}#mesa .pp-cob{transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-cob.vacia{visibility:hidden;pointer-events:none}
@@ -2769,18 +2769,18 @@
 #mesa .pp-card{position:relative;width:min(560px,100%);max-height:calc(100% - 32px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:22px 24px 20px;outline:none}
 #mesa .pp-ch{display:flex;align-items:flex-start;gap:12px}
 #mesa .pp-ch .pp-ck{margin-top:6px;width:17px;height:17px}
-#mesa .pp-ct{flex:1;min-width:0;margin:-2px 0 -2px -6px;padding:3px 6px;border-radius:var(--r-sm);font-size:20px;font-weight:800;line-height:1.3;text-wrap:pretty;overflow-wrap:anywhere;outline:none}
+#mesa .pp-ct{flex:1;min-width:0;margin:-2px 0 -2px -6px;padding:3px 6px;border-radius:var(--r-sm);font-size:20px;font-weight:800;line-height:1.3;text-wrap:pretty;overflow-wrap:anywhere;outline:none;letter-spacing:-.02em}
 #mesa .pp-card.hecha .pp-ct{text-decoration:line-through;color:var(--mute)}
 #mesa .pp-cm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;min-height:28px;margin:10px 0 0 29px;font-size:12.5px;color:var(--ink-2)}
 #mesa .pp-cm > span{display:inline-flex;align-items:center;gap:6px}#mesa .pp-cm svg{flex:none;width:14px;height:14px;color:var(--mute)}
-#mesa .pp-cm .rojo{color:var(--red);font-weight:600}#mesa .pp-cm .rojo svg{color:var(--red)}
+#mesa .pp-cm .rojo{color:var(--red);font-weight:400}#mesa .pp-cm .rojo svg{color:var(--red)}
 #mesa .pp-cmf :is(.mx-sel,.mx-f){min-height:28px;height:28px;border-color:transparent;background:var(--bg-2);border-radius:var(--r-pill)}
 #mesa .pp-cmf :is(.mx-sel,.mx-f):hover{border-color:var(--line-strong)}
 /* the end's piece (finHTML, D-218, D-590): here, where it is drawn for a session's sheet and a task's card */
 #mesa .pp-hj-clx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;padding:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
 #mesa .pp-hj-clx svg{width:13px;height:13px}#mesa .pp-hj-clx:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hj-clx:active{transform:scale(.97)}
 #mesa .pp-hj-clx:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-#mesa .pp-hj-fin{flex:none;opacity:0;pointer-events:none;margin:0 0 0 -2px;padding:0 9px;min-height:26px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--acc-ink);white-space:nowrap;cursor:pointer;transition:opacity var(--d1) var(--ease),background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pp-hj-fin{flex:none;opacity:0;pointer-events:none;margin:0 0 0 -2px;padding:0 9px;min-height:26px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:12.5px;font-weight:400;color:var(--acc-ink);white-space:nowrap;cursor:pointer;transition:opacity var(--d1) var(--ease),background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-hj-fin:hover{background:var(--acc-soft)}#mesa .pp-hj-fin:active{transform:scale(.97)}#mesa .pp-hj-fin:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .pp-hj-gu{flex:none;color:var(--mute);margin:0 -1px}
 #mesa .pp-hj-ff{display:inline-flex;min-width:0}
@@ -2818,7 +2818,7 @@
 #mesa .pp-cst{flex:1;min-width:0;height:28px;border:0;border-radius:var(--r-xs);padding:0 8px;margin-left:-8px;font:inherit;font-size:13.5px;color:var(--ink);background:none;outline:none}
 #mesa .pp-csx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;padding:0;background:none;border-radius:var(--r-xs);color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease)}
 #mesa .pp-csx:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-csx svg{width:14px;height:14px}
-#mesa .pp-cmas{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0 -4px;padding:5px 8px;border:0;background:none;border-radius:var(--r-pill);font:inherit;font-size:12.5px;font-weight:600;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pp-cmas{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0 -4px;padding:5px 8px;border:0;background:none;border-radius:var(--r-pill);font:inherit;font-size:12.5px;font-weight:400;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-cmas svg{width:14px;height:14px}#mesa .pp-cmas:hover{background:var(--acc-soft)}#mesa .pp-cmas:active{transform:scale(.97)}
 #mesa :is(.pp-cmas,.pp-csx):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp-card.nota{width:min(440px,100%);min-height:280px;display:flex;background:var(--postit-2);color:var(--postit-ink);border-radius:var(--r-sm);padding:0;overflow:hidden;overflow:clip}

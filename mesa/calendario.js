@@ -862,14 +862,14 @@
 #mesa .cnav button{position:relative;border:0;background:none;width:var(--cx-nav);height:var(--cx-nav);padding:0;border-radius:var(--r-pill);font-size:0;color:var(--ink);cursor:pointer;transition:background var(--d1) ease-out}
 #mesa .cnav button::before{content:'';position:absolute;inset:0;margin:auto;width:16px;height:16px;background:currentColor;-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat;transform:rotate(90deg)}#mesa .cnav button[data-cal="next"]::before{transform:rotate(-90deg)}
 #mesa .cnav button:hover:not(:disabled){background:var(--cx-hov)}#mesa .cnav button:disabled{color:var(--faint);cursor:default}
-#mesa .cprov{margin:0 6px 0 -2px;padding:2px 8px;border-radius:var(--r-pill);background:var(--bg-2);color:var(--ink-2);font-size:12px;font-weight:600;white-space:nowrap;cursor:default;-webkit-user-select:none;user-select:none}
+#mesa .cprov{margin:0 6px 0 -2px;padding:2px 8px;border-radius:var(--r-pill);background:var(--bg-2);color:var(--ink-2);font-size:12px;font-weight:400;white-space:nowrap;cursor:default;-webkit-user-select:none;user-select:none}
 #mesa .cmes{min-width:124px;text-align:center;font-size:var(--cx-tit-fs);font-weight:var(--cx-tit-fw);letter-spacing:var(--cx-tit-ls);-webkit-user-select:none;user-select:none}
 #mesa .cleg{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:3px 2px;padding:0 10px 6px;font-size:10.5px;color:var(--mute)}
 #mesa .cleg span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 #mesa .cpaso{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border:1px solid transparent;border-radius:999px;padding:1px 7px;background:none;font:inherit;font-size:10.5px;line-height:15px;color:var(--ink)}
 #mesa button.cpaso{cursor:pointer;transition:background var(--d1) ease-out,border-color var(--d1) ease-out}#mesa button.cpaso:hover{background:var(--bg-2)}
 #mesa button.cpaso:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#mesa .cpaso.act{background:var(--ink);border-color:var(--ink);color:var(--on-ink);font-weight:600}
+#mesa .cpaso.act{background:var(--ink);border-color:var(--ink);color:var(--on-ink);font-weight:400}
 #mesa .cpaso.act .e-programado,#mesa .cpaso.act .e-publicado{color:var(--ok-on-ink)}
 #mesa .cpaso.sig{border-color:var(--faint)}#mesa .cpaso.sig:hover{background:var(--bg);border-color:var(--line-strong);color:var(--ink)}
 #mesa .cpaso.fut{color:var(--faint)}#mesa .cpaso.fut .edot,#mesa .cpaso.fut .eico{opacity:.5}
@@ -880,16 +880,16 @@
 #mesa .cvenc .cdot{width:6px;height:6px;border-radius:50%;background:currentColor}
 @media (prefers-reduced-motion:reduce){#mesa .cvenc:hover{transition:none}}
 #mesa .avlist{margin-top:6px;max-height:min(64vh,560px);overflow:auto}#mesa .avsec + .avsec{margin-top:16px}
-#mesa .avsec h4{display:flex;align-items:center;gap:8px;margin:0 0 2px;font-size:12px;font-weight:600}#mesa .avsec h4 > :not(.avtag){margin-left:auto}
-#mesa .avtag{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600}#mesa .avtag::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}#mesa .avtag.rojo{color:var(--red)}#mesa .avtag.ambar{color:var(--chg)}   /* a dot of colour and the text, as the indicator's: never mistaken for a button (Kevin, 26/11/2026) */
+#mesa .avsec h4{display:flex;align-items:center;gap:8px;margin:0 0 2px;font-size:12px;font-weight:800}#mesa .avsec h4 > :not(.avtag){margin-left:auto}
+#mesa .avtag{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800}#mesa .avtag::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}#mesa .avtag.rojo{color:var(--red)}#mesa .avtag.ambar{color:var(--chg)}   /* a dot of colour and the text, as the indicator's: never mistaken for a button (Kevin, 26/11/2026) */
 #mesa .avsec .vlist{max-height:none;overflow:visible;margin-top:2px}#mesa .avsec .cpnota{margin:6px 0 0}
 #mesa .avl li:has(> .avtx){display:flex;align-items:center;justify-content:space-between;gap:10px}#mesa .avl li > .btn2{flex:none;font-size:12px;min-height:28px;padding:0 12px}
-#mesa .avmes + .avmes,#mesa .avl + .avmes,#mesa .avmes + .avl{margin-top:2px}#mesa .avpie + .avl,#mesa .avpie + .avmes{margin-top:14px}#mesa .avmh{display:flex;align-items:baseline;gap:5px;margin:0;padding:6px 0 2px;font-size:12px;font-weight:600;color:var(--ink)}#mesa .avmh span{font-weight:400;color:var(--mute)}   /* its web by month (D-418) */
+#mesa .avmes + .avmes,#mesa .avl + .avmes,#mesa .avmes + .avl{margin-top:2px}#mesa .avpie + .avl,#mesa .avpie + .avmes{margin-top:14px}#mesa .avmh{display:flex;align-items:baseline;gap:5px;margin:0;padding:6px 0 2px;font-size:12px;font-weight:800;color:var(--ink)}#mesa .avmh span{font-weight:400;color:var(--mute)}   /* its web by month (D-418) */
 #mesa .avpie{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--mute)}   /* «Enviar» and its progress, under its rows (D-372) */
 #mesa .chip.venc{box-shadow:inset 0 0 0 1.5px var(--red)}#mesa .chip.venc .ct{color:var(--red);font-weight:600}
 #mesa .vlist{list-style:none;margin:8px 0 0;padding:0;max-height:min(60vh,520px);overflow:auto}
 #mesa .vlist li,#mesa .avl li{padding:10px 0;border-top:1px solid var(--line2)}#mesa .avl{list-style:none;margin:2px 0 0;padding:0}
-#mesa :is(.vlist,.avl) .vnom{border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer}#mesa :is(.vlist,.avl) .vnom:hover b{text-decoration:underline}
+#mesa :is(.vlist,.avl) .vnom{border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer}#mesa :is(.vlist,.avl) .vnom:hover b{text-decoration:underline}#mesa :is(.vlist,.avl) :is(.vnom b,li>b),#mesa .avl .avtx b{font-weight:400}#mesa .avl .avtx b{color:var(--ink)}
 #mesa :is(.vlist,.avl) .vque{font-size:12px;color:var(--mute)}#mesa .vlist .vzer{display:block;margin-top:2px;font-size:12px;color:var(--red)}#mesa .vlist .votro{color:var(--ink)}
 #mesa .vacc,#mesa .vform{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}#mesa .vacc button,#mesa .vform button{font-size:12px;min-height:28px;padding:0 12px}#mesa .vform button{min-height:32px}
 #mesa .vacc button[disabled]{opacity:.4;cursor:default}
@@ -905,7 +905,7 @@
    (its own height given back with its margin) nor clicks, and goes at the end. Sticky to the body's visible bottom edge */
 #mesa .calbody::after{content:'';display:block;position:sticky;bottom:-10px;height:22px;margin:-22px 0 0;border-radius:0 0 3px 3px;background:linear-gradient(to bottom,transparent,var(--panel));pointer-events:none;opacity:0;transition:opacity var(--d2) var(--ease)}#mesa .calbody.cb-sigue::after{opacity:1}
 #mesa .cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--cx-gap);min-height:100%}
-#mesa .cdow{padding:3px 6px;font-size:10.5px;font-weight:600;color:var(--cx-wk-c)}
+#mesa .cdow{padding:3px 6px;font-size:10.5px;font-weight:400;color:var(--cx-wk-c)}
 #mesa .cday{position:relative;min-width:0;display:flex;flex-direction:column;gap:2px;padding:2px 3px 4px;border-radius:var(--cx-r);background:var(--cx-casilla)}
 #mesa .cday.off,#mesa .cday.prevc,#mesa .cday.otromes{background:none}
 #mesa .cday.out .dn,#mesa .cday.off .dn,#mesa .cday.prevc .dn,#mesa .cday.otromes .dn{color:var(--cx-otro)}
@@ -961,7 +961,7 @@
 #mesa .dv.on{opacity:1;transform:none}
 #mesa .dv.tras{visibility:hidden}
 #mesa .dv-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px 8px}
-#mesa .dv-cab h3{margin:0;font-size:14px;line-height:1.3;font-weight:600;color:var(--ink)}
+#mesa .dv-cab h3{margin:0;font-size:14px;line-height:1.3;font-weight:800;color:var(--ink);letter-spacing:-.02em}
 #mesa .dv-cab span{flex:none;font-size:12px;color:var(--mute)}
 #mesa .dv-l{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:2px 6px 8px}
 #mesa .dv-f{flex:none;padding:3px;border-radius:var(--r-sm);outline:none;cursor:pointer}
@@ -978,7 +978,7 @@
 #mesa .dv-in::placeholder{color:var(--mute)}#mesa .dv-in:hover{border-color:var(--line-strong)}#mesa .dv-in:focus,#mesa .dv-in:focus-visible{border-color:var(--pp-escr,var(--ink));box-shadow:none;outline:0}   /* as the field of Tareas: its thin line while written (D-213) */
 #mesa .dv-in.dv-tab:focus{outline:2px solid var(--focus);outline-offset:-1px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
 #mesa .dv-bs{display:flex;flex-wrap:wrap;gap:2px;margin:0 -5px}
-#mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:600 12.5px var(--font);cursor:pointer;white-space:nowrap}
+#mesa .dv-b{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px 4px 5px;border:0;border-radius:var(--r-sm);background:none;color:var(--acc-ink);font:400 12.5px var(--font);cursor:pointer;white-space:nowrap}
 #mesa .dv-b svg{width:15px;height:15px;flex:none;stroke-width:var(--i-trazo,1.33)}#mesa .dv-b svg path{vector-effect:non-scaling-stroke}#mesa .dv-b:hover{background:var(--acc-soft)}#mesa .dv-b:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 #mesa .dv-b:disabled{color:var(--faint);cursor:default;background:none}
 @media (prefers-reduced-motion:reduce){#mesa .dv{transition:none;transform:none}}
@@ -987,7 +987,7 @@
 #mesa .cal.vctabs .calhead{flex-wrap:wrap;padding:12px 14px 4px;gap:6px}
 #mesa .vcp-tabs{display:flex;gap:4px;min-width:0;flex-wrap:wrap}
 #mesa .vcp-tab{border:0;background:none;font:inherit;font-size:14px;padding:7px 12px;border-radius:var(--r-pill);color:var(--mute);cursor:pointer;transition:background var(--d1) ease-out,color var(--d1) ease-out}
-#mesa .vcp-tab:hover:not(.on){background:var(--cx-hov);color:var(--ink)}#mesa .vcp-tab.on{background:var(--ink);color:var(--on-ink);font-weight:600;cursor:default}
+#mesa .vcp-tab:hover:not(.on){background:var(--cx-hov);color:var(--ink)}#mesa .vcp-tab.on{background:var(--ink);color:var(--on-ink);font-weight:var(--w-on);cursor:default}
 #mesa .vcp-tab:focus-visible,#mesa .vcp-panel:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .vcp-tab:active:not(.on){transform:scale(.97)}
 #mesa .vcp-tab.vcp-ir{display:inline-flex;align-items:center;gap:4px;padding-right:8px}#mesa .vcp-ir svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}#mesa .vcp-ir svg path{vector-effect:non-scaling-stroke}   /* its campaign: a tab that opens its page (D-393) */
@@ -1000,7 +1000,7 @@
 #mesa .calhead .kvt{display:inline-flex;align-items:center;gap:6px;padding:4px 11px}
 #mesa .kvt-d{width:7px;height:7px;flex:none;border-radius:50%}
 #mesa .kvt.on .kvt-d{box-shadow:0 0 0 1.5px currentColor}   /* on the chosen one's pill (cream in dark) the dot keeps its edge */
-#mesa .kvt-t{display:inline-flex;flex-direction:column}#mesa .kvt-t::after{content:attr(data-l);height:0;overflow:hidden;visibility:hidden;font-weight:600;pointer-events:none}   /* the bold one's width kept: nothing moves when choosing */
+#mesa .kvt-t{display:inline-flex;flex-direction:column}#mesa .kvt-t::after{content:attr(data-l);height:0;overflow:hidden;visibility:hidden;font-weight:var(--w-on);pointer-events:none}   /* the bold one's width kept: nothing moves when choosing */
 #mesa .calhead.kvh>.kv-tabs{margin-right:8px}   /* its web's «● 7» apart from «Pagos ●» */
 #mesa .side>.cal.fold .kvt.on{background:none;color:var(--mute);font-weight:400;cursor:pointer}#mesa .side>.cal.fold .kvt.on:hover{background:var(--cx-hov);color:var(--ink)}#mesa .side>.cal.fold .kvt.on .kvt-d{box-shadow:none}   /* folded, none shows chosen: each opens it */
 #mesa .kvt-pend{background:var(--chg)}

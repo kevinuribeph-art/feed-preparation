@@ -180,7 +180,7 @@
 #mesa .av-fila.av-elige{color:var(--acc-ink)}#mesa .av-fila.av-elige .av-ic{color:currentColor}#mesa .av-fila.av-elige.av-de-tipo{color:var(--mute)}   /* a bell of something not made yet: its own, in accent; its kind's, in grey (D-588, as the iPhone's, D-581) */#mesa .pp-cm+.pp-cm:has(>.av-fila){margin-top:4px}`   /* the text in line with its column (revisión estética, B1) */ + `
 #mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}
 #mesa .av-pop.on{opacity:1}
-#mesa .av-pop .av-h{margin:0 0 8px;font-size:15px;font-weight:800;letter-spacing:-.01em}
+#mesa .av-pop .av-h{margin:0 0 8px;font-size:15px;font-weight:800;letter-spacing:-.02em}
 #mesa .av-pop .av-g{border:1px solid var(--line2);border-radius:var(--r-sm);overflow:hidden;margin-bottom:8px}
 #mesa .av-pop :is(.av-rd,.av-op){display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:6px 10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 #mesa .av-pop :is(.av-rd,.av-op)+:is(.av-rd,.av-op){border-top:1px solid var(--line2)}

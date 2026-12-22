@@ -1162,9 +1162,9 @@
 #mesa .cmp-linea:hover{background:var(--bg-3)}
 #mesa .cmp-linea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .cmp-linea>*{flex:none;white-space:nowrap}
-#mesa .cmp-linea b{font-size:15px;font-weight:800;letter-spacing:-.015em;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#mesa .cmp-linea b{font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 #mesa .cmp-linea .cmp-cu{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-#mesa .cmp-linea .cmp-dato{color:var(--acc-ink);font-weight:600}
+#mesa .cmp-linea .cmp-dato{color:var(--acc-ink);font-weight:400}
 #mesa .cmp-linea .cmp-chv{margin-left:auto;display:flex;color:var(--mute)}
 #mesa .cmp-linea.terminada b{color:var(--ink-2)}
 #mesa .cmp-av{width:32px;height:32px;border-radius:50%;background:var(--acc-soft);color:var(--acc-ink);display:flex;align-items:center;justify-content:center;flex:none}
@@ -1185,16 +1185,16 @@
 #mesa .pp-ep.cmp button.ibtn:hover:not(:disabled){background:var(--bg-2);color:var(--ink)}
 #mesa .pp-ep.cmp button.ibtn:disabled{color:var(--line-strong);cursor:default}
 #mesa .pp-ep.cmp button:focus-visible,#mesa .pp-ep.cmp [tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:var(--r-sm)}
-#mesa .pp-ep.cmp .pp-ep-vol{display:inline-flex;align-items:center;gap:2px;min-height:32px;margin:0 2px 0 -6px;padding:0 8px 0 2px;border-radius:var(--r-pill);font-size:13px;font-weight:600;color:var(--acc-ink)}
+#mesa .pp-ep.cmp .pp-ep-vol{display:inline-flex;align-items:center;gap:2px;min-height:32px;margin:0 2px 0 -6px;padding:0 8px 0 2px;border-radius:var(--r-pill);font-size:13px;font-weight:400;color:var(--acc-ink)}
 #mesa .pp-ep.cmp .pp-ep-vol:hover{background:var(--bg-2)}
 #mesa .cmp-cab{flex:none;display:flex;align-items:center;gap:10px 14px;padding:6px 0 10px;min-width:0}
 #mesa .cmp-cab .cmp-av{width:40px;height:40px}
 #mesa .cmp-cab .cmp-av svg{width:19px;height:19px}
 #mesa .cmp-t{min-width:0;flex:0 1 auto}
-#mesa .pp-ep.cmp h1.cmp-nom{margin:0 0 0 -6px;padding:1px 6px;border-radius:var(--r-sm);font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.01em;cursor:text;overflow-wrap:anywhere}
+#mesa .pp-ep.cmp h1.cmp-nom{margin:0 0 0 -6px;padding:1px 6px;border-radius:var(--r-sm);font-size:22px;font-weight:800;line-height:1.2;letter-spacing:-.02em;cursor:text;overflow-wrap:anywhere}
 #mesa .cmp-nom:hover:not(.cmp-escr),#mesa .cmp-obj:hover:not(.cmp-escr){background:var(--bg-2)}
 #mesa .cmp-t p{margin:1px 0 0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mesa .cmp-t p b{font-weight:600;color:var(--ink-2)}
+#mesa .cmp-t p b{font-weight:400;color:var(--ink-2)}
 #mesa .cmp-t p b.cmp-dato{color:var(--acc-ink)}
 #mesa .cmp-obj{border-radius:var(--r-xs);padding:0 3px;margin:0 -3px;cursor:text}
 #mesa .cmp-obj.cmp-vac{color:var(--mute);font-style:italic}
@@ -1208,7 +1208,7 @@
 #mesa .cmp-vz{position:fixed;z-index:4;width:244px;background:var(--panel-2);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);border:1px solid var(--line2);padding:12px 12px 10px;opacity:0;transform:translateY(4px) scale(.98);transform-origin:left bottom;transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease)}   /* «Ver el feed» (P1, D-393) */
 #mesa .cmp-vz.on{opacity:1;transform:none}
 #mesa .cmp-vzh{display:flex;flex-direction:column;gap:1px;margin:0 2px 9px}
-#mesa .cmp-vzh b{font-size:15px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+#mesa .cmp-vzh b{font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
 #mesa .cmp-vzh span{font-size:12.5px;color:var(--mute)}
 #mesa .cmp-vzg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;max-height:min(420px,60vh);overflow:auto;overscroll-behavior:contain}
 #mesa .cmp-vzm{position:relative;display:block;aspect-ratio:4/5;border:0;padding:0;border-radius:3px;overflow:hidden;background:var(--bg-2);cursor:pointer;font:inherit}
@@ -1226,7 +1226,7 @@
 #mesa .cmp-tl button.cmp-h,#mesa .cmp-tl button.cmp-s{text-align:center}
 #mesa .cmp-tl button.cmp-h:hover,#mesa .cmp-tl button.cmp-s:hover{background:var(--bg-2)}
 #mesa .cmp-tl .cmp-h{top:4px}#mesa .cmp-tl .cmp-s{top:78px}
-#mesa .cmp-tl .cmp-h b,#mesa .cmp-tl .cmp-s b{display:block;color:var(--ink);font-weight:600;font-size:12.5px}
+#mesa .cmp-tl .cmp-h b,#mesa .cmp-tl .cmp-s b{display:block;color:var(--ink);font-weight:400;font-size:12.5px}
 #mesa .cmp-tl .cmp-sub{display:block}
 #mesa .cmp-tl .cmp-corta .cmp-sub{display:none}#mesa .cmp-tl .cmp-sin{visibility:hidden}
 #mesa .pp-ep.cmp .cmp-tl .cmp-izq{transform:none;text-align:left!important}#mesa .pp-ep.cmp .cmp-tl .cmp-der{transform:translateX(-100%);text-align:right!important}
@@ -1249,7 +1249,7 @@
 #mesa .cmp-kh{flex:none;display:flex;align-items:center;gap:8px;margin:0 0 6px;min-width:0}
 #mesa .pp-ep.cmp .cmp-kh h2,#mesa .pp-ep.cmp .cmp-ch h2{margin:0 0 0 -6px;padding:0 6px;border-radius:var(--r-sm);font-size:17px;font-weight:800;letter-spacing:-.025em;color:var(--ink);cursor:default;white-space:nowrap}
 #mesa .cmp-kh .cmp-n{font-size:13px;color:var(--mute)}
-#mesa .pp-ep.cmp .cmp-lk{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--acc-ink);display:inline-flex;align-items:center;gap:2px;white-space:nowrap;border-radius:var(--r-sm);padding:2px 4px}
+#mesa .pp-ep.cmp .cmp-lk{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--acc-ink);display:inline-flex;align-items:center;gap:2px;white-space:nowrap;border-radius:var(--r-sm);padding:2px 4px}
 #mesa .pp-ep.cmp .cmp-lk:hover{background:var(--bg-2)}
 #mesa .pp-ep.cmp .cmp-lk svg{width:14px;height:14px}
 #mesa .pp-ep.cmp .cmp-oc{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:var(--mute);opacity:0;transition:opacity var(--d1) ease-out}
@@ -1273,7 +1273,7 @@
 #mesa .cmp-r .cmp-kx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 #mesa .cmp-r .cmp-sub2{color:var(--mute)}
 #mesa .cmp-r .cmp-f{font-size:12.5px;color:var(--mute);white-space:nowrap;flex:none}
-#mesa .cmp-r .cmp-f.cmp-prox{color:var(--ink);font-weight:600}
+#mesa .cmp-r .cmp-f.cmp-prox{color:var(--ink);font-weight:400}
 #mesa .pp-ep.cmp .cmp-ck{color:var(--line-strong);display:flex;flex:none;border-radius:50%}
 #mesa .pp-ep.cmp .cmp-ck svg{width:17px;height:17px}
 #mesa .pp-ep.cmp .cmp-ck:hover{color:var(--mute)}
@@ -1285,13 +1285,13 @@
 #mesa .cmp-ra .cmp-kx:hover:not(.cmp-escr),#mesa .cmp-ra .cmp-f:hover:not(.cmp-escr){background:var(--bg-2)}
 #mesa .cmp-ra .cmp-f:empty{min-width:36px;min-height:18px}
 #mesa .cmp-g{flex:none;display:flex;align-items:center;gap:6px;margin:8px 0 1px;font-size:12.5px;color:var(--mute)}
-#mesa .cmp-g b{font-weight:600;color:var(--ink)}
+#mesa .cmp-g b{font-weight:400;color:var(--ink)}
 #mesa .cmp-l>.cmp-g:first-child{margin-top:0}
 #mesa .pp-ep.cmp .cmp-glk{display:inline-flex;color:var(--mute);margin-left:auto;transform:rotate(180deg)}
 #mesa .pp-ep.cmp .cmp-glk svg{width:14px;height:14px}
 #mesa .pp-ep.cmp .cmp-pl{flex:none;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 2px;border-bottom:1px solid var(--line2);font-size:13px;color:var(--mute);width:100%;min-width:0}
 #mesa .pp-ep.cmp .cmp-pl:hover{background:var(--bg-2)}
-#mesa .cmp-pl b{font-weight:600;color:var(--ink-2);white-space:nowrap}
+#mesa .cmp-pl b{font-weight:400;color:var(--ink-2);white-space:nowrap}
 #mesa .cmp-pl .cmp-ok{color:var(--ok);display:flex}
 #mesa .cmp-pl .cmp-ideas{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa .cmp-pl .cmp-chv{margin-left:auto;color:var(--mute);display:flex;transition:transform var(--d1) var(--ease)}
@@ -1299,18 +1299,18 @@
 #mesa .pp-ep.cmp .cmp-pl .cmp-chv svg{width:14px;height:14px}
 #mesa .cmp-ty{flex:none;font-size:11.5px;line-height:18px;border-radius:var(--r-xs);padding:0 7px;white-space:nowrap;background:var(--bg-3);color:var(--ink-2)}
 #mesa .cmp-ty.cmp-Reel{background:var(--ty-reel);color:var(--ty-reel-ink)}#mesa .cmp-ty.cmp-Foto{background:var(--ty-foto);color:var(--ty-foto-ink)}#mesa .cmp-ty.cmp-Carrusel{background:var(--ty-carr);color:var(--ty-carr-ink)}
-#mesa .cmp-es{flex:none;font-size:12px;font-weight:600;line-height:18px;border-radius:var(--r-xs);padding:0 7px;white-space:nowrap}
+#mesa .cmp-es{flex:none;font-size:12px;font-weight:400;line-height:18px;border-radius:var(--r-xs);padding:0 7px;white-space:nowrap}
 #mesa .cmp-es.cmp-aprobar{background:var(--chg-soft);color:var(--chg)}
 #mesa .cmp-es.cmp-no{background:var(--red-soft);color:var(--red)}
 #mesa .cmp-es.cmp-ok{background:var(--ok-soft);color:var(--ok)}
 #mesa .cmp-es.cmp-conf{background:var(--ty-ses);color:var(--ty-ses-ink)}
 #mesa .cmp-es.cmp-mute{background:var(--bg-2);color:var(--mute);font-weight:400}
 #mesa .pp-ep.cmp [data-cmp-oc]{display:none!important}   /* what doesn't fit: out, over its own display (A55-35) */
-#mesa .pp-ep.cmp .cmp-mas{flex:none;font-size:12.5px;font-weight:600;color:var(--acc-ink);padding:6px 2px 0;align-self:flex-start;border-radius:var(--r-xs)}
+#mesa .pp-ep.cmp .cmp-mas{flex:none;font-size:12.5px;font-weight:400;color:var(--acc-ink);padding:6px 2px 0;align-self:flex-start;border-radius:var(--r-xs)}
 #mesa .pp-ep.cmp .cmp-mas:hover{text-decoration:underline}
 #mesa .cmp-feed{flex:none;border-top:1px solid var(--line2);margin-top:auto;padding-top:9px}
 #mesa .cmp-fh{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
-#mesa .cmp-fh b{font-weight:600;color:var(--ink)}
+#mesa .cmp-fh b{font-weight:400;color:var(--ink)}
 #mesa .cmp-tira{display:flex;gap:4px;margin-top:7px;overflow:hidden}
 #mesa .pp-ep.cmp .cmp-mi{width:38px;height:48px;border-radius:4px;flex:none;overflow:hidden;background:var(--bg-3)}
 #mesa .cmp-mi img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1353,7 +1353,7 @@
 #mesa .cmp-ce.cmp-Foto{background:var(--ty-foto);color:var(--ty-foto-ink)}#mesa .cmp-ce.cmp-Carrusel{background:var(--ty-carr);color:var(--ty-carr-ink)}#mesa .cmp-ce.cmp-Reel{background:var(--ty-reel);color:var(--ty-reel-ink)}
 #mesa .cmp-ce.cmp-ses{background:var(--ty-ses);color:var(--ty-ses-ink)}#mesa .cmp-ce.cmp-apr{background:var(--chg-soft);color:var(--chg)}
 #mesa .cmp-met{flex:none}
-#mesa .cmp-met .cmp-v{font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.2;display:flex;align-items:baseline;gap:6px;color:var(--ink)}
+#mesa .cmp-met .cmp-v{font-size:21px;font-weight:800;letter-spacing:-.04em;line-height:1.2;display:flex;align-items:baseline;gap:6px;color:var(--dato)}
 #mesa .cmp-met .cmp-v small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
 #mesa .cmp-met .cmp-v.cmp-acc{color:var(--acc-ink)}
 #mesa .cmp-met .cmp-v .cmp-oc{align-self:center;margin-left:auto}
@@ -1370,7 +1370,7 @@
 #mesa .cmp-sep{flex:none;height:1px;background:var(--line2);margin:10px 0}
 #mesa .cmp-numeros .cmp-l{margin-top:6px}
 #mesa .pp-ep.cmp .cmp-vacio{margin:2px 0 0;font-size:13px;color:var(--mute)}
-#mesa .cmp-vacio b{font-weight:600;color:var(--acc-ink)}
+#mesa .cmp-vacio b{font-weight:400;color:var(--acc-ink)}
 /* the board's pill and its way back; the line under a client's block */
 #mesa .cmp-campa{display:inline-flex;align-items:center;margin-right:10px;flex:none;min-width:0}
 #mesa .cmp-pill,#mesa .cmp-vuelta{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 13px 0 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel-2);color:var(--ink);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;max-width:340px;min-width:0;transition:background var(--d1) ease-out}
@@ -1387,8 +1387,8 @@
 #mesa .pp-bw .cmp-bl:hover{background:var(--bg-3)}
 #mesa .pp-bw .cmp-bl.vacia{visibility:hidden;pointer-events:none}
 #mesa .pp-bw .cmp-bl>svg:first-child{color:var(--acc-ink)}
-#mesa .pp-bw .cmp-bl b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 0 auto;max-width:55%}
-#mesa .pp-bw .cmp-bl .cmp-dato{color:var(--acc-ink);font-weight:600;white-space:nowrap;flex:none}
+#mesa .pp-bw .cmp-bl b{font-weight:400;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 0 auto;max-width:55%}
+#mesa .pp-bw .cmp-bl .cmp-dato{color:var(--acc-ink);font-weight:400;white-space:nowrap;flex:none}
 #mesa .pp-bw .cmp-bl .cmp-bc{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa .pp-bw .cmp-bl .cmp-chv{margin-left:auto;display:flex;flex:none}
 /* its dialogs */
@@ -1402,7 +1402,7 @@
 #mesa .cmp-dlg .cmp-seg2 label{margin:0;display:inline-flex;cursor:pointer}
 #mesa .cmp-dlg .cmp-seg2 input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 #mesa .cmp-dlg .cmp-seg2 span{padding:4px 12px;border-radius:var(--r-pill);font-size:12.5px;font-weight:400;color:var(--ink-2)}
-#mesa .cmp-dlg .cmp-seg2 input:checked+span{background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
+#mesa .cmp-dlg .cmp-seg2 input:checked+span{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm)}
 #mesa .cmp-dlg .cmp-seg2 input:focus-visible+span{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .cmp-dlg .cmp-ayuda{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 #mesa .cmp-dlg .cmp-chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin-top:12px;color:var(--ink-2);cursor:pointer}

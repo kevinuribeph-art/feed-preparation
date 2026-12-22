@@ -661,7 +661,7 @@
 #mesa .cp-f{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 #mesa .cp-f:last-child{border-bottom:1px solid var(--line)}
 #mesa .cp-q{flex:1;min-width:0}
-#mesa .cp-n{display:flex;gap:4px;min-width:0;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+#mesa .cp-n{display:flex;gap:4px;min-width:0;font-size:13px;font-weight:400;color:var(--ink);white-space:nowrap}
 #mesa .cp-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #mesa .cp-pt{flex:none;font-weight:400;color:var(--mute)}
 #mesa .cp-s{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -675,14 +675,14 @@
 #mesa .cp-avl{display:flex;flex-direction:column;gap:6px;margin:2px 0 12px}   /* what has to be read, on top of the dialog (D-395) */
 #mesa .card .cp-avl>p.cp-avs{margin:0;padding:9px 12px;border-radius:var(--r-md);background:var(--chg-soft);font-size:13px;line-height:1.45;color:var(--ink)}
 #mesa .cp-top{display:flex;align-items:center;gap:12px;min-height:36px;margin-bottom:4px}#mesa .cp-top>.btn2{flex:none}#mesa .cp-top>[hidden]{display:none}
-#mesa .card .cp-top>p.cp-estado{flex:1;min-width:0;display:flex;margin:0;font-size:13px;font-weight:600;color:var(--ink);white-space:pre}
+#mesa .card .cp-top>p.cp-estado{flex:1;min-width:0;display:flex;margin:0;font-size:13px;font-weight:400;color:var(--ink);white-space:pre}
 #mesa .cp-que{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .cp-cuantos{flex:none}
 #mesa .cp-barra{height:4px;border-radius:var(--r-pill);background:var(--line);overflow:hidden}
 #mesa .cp-barra>i{display:block;height:100%;border-radius:inherit;background:var(--acc);transform-origin:left center;transform:scaleX(0);transition:transform var(--d2) ease-out}
 #mesa .cp-rev{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--ink-2)}#mesa .cp-rev[hidden]{display:none}
-#mesa .cp-rev h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
-#mesa .cp-rl{list-style:none;margin:0 0 10px;padding:0;max-height:min(22vh,180px);overflow:auto}#mesa .cp-rl>li{margin:0 0 4px}#mesa .cp-rl b{font-weight:600;color:var(--ink)}
-#mesa .cp-rl ul{list-style:none;margin:1px 0 0;padding:0 0 0 10px}#mesa .cp-rl span{color:var(--mute)}#mesa .cp-rl li.cp-bl{color:var(--red)}#mesa .cp-rl i{font-style:normal;font-weight:600}
+#mesa .cp-rev h4{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+#mesa .cp-rl{list-style:none;margin:0 0 10px;padding:0;max-height:min(22vh,180px);overflow:auto}#mesa .cp-rl>li{margin:0 0 4px}#mesa .cp-rl b{font-weight:400;color:var(--ink)}
+#mesa .cp-rl ul{list-style:none;margin:1px 0 0;padding:0 0 0 10px}#mesa .cp-rl span{color:var(--mute)}#mesa .cp-rl li.cp-bl{color:var(--red)}#mesa .cp-rl i{font-style:normal;font-weight:400}
 #mesa .card .cp-rev>p.cp-rvpie{margin:0;font-size:12px;color:var(--mute)}
 #mesa .cp-f .cp-s:empty{display:none}
 #mesa .card>p.cp-pie{margin:0;font-size:12px;color:var(--mute)}#mesa .card>p.cp-pie:empty{display:none}

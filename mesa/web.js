@@ -1474,17 +1474,17 @@
 #mesa .webdel.weblinea,#mesa .webdel.webespera{background:none;padding:0;border-radius:0;flex-direction:row}
 #mesa .webdel.webnada{display:none}
 #mesa .webdel .ferr{margin:0}
-#mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:600;min-height:32px;padding:4px 6px;margin:-4px -6px}
+#mesa .webdel .webabrir{white-space:nowrap;font-size:13px;font-weight:400;min-height:32px;padding:4px 6px;margin:-4px -6px}
 #mesa .webdel.webespera{visibility:hidden}
 #mesa .pp-hj-del .webabrir{white-space:normal;text-align:left;padding:4px 8px;margin:-4px -8px;border-radius:var(--r-pill);transition:background var(--d1) var(--ease)}#mesa .pp-hj-del .webabrir:hover{text-decoration:none;background:var(--acc-soft)}
-#mesa .webh{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+#mesa .webh{margin:0;font-size:13px;font-weight:800;display:flex;align-items:center;gap:8px;letter-spacing:-.02em}
 #mesa .webn{font-size:11px;font-weight:600;background:var(--acc);color:var(--on-acc);border-radius:999px;padding:1px 7px}
 #mesa .webdel .webp{margin:0}#mesa .webdel .webp b{color:var(--ink)}
 #mesa .webdel .webl{list-style:none;margin:0;padding:0 4px 0 0;display:flex;flex-direction:column;gap:10px;max-height:260px;overflow:auto;overscroll-behavior:contain}
 #mesa .webcm{display:flex;flex-direction:column;gap:2px}
 #mesa .webcm.kv{padding-left:10px;border-left:2px solid var(--line-strong)}
 #mesa .webcm.res p{color:var(--mute)}
-#mesa .webq{font-size:12px;color:var(--mute)}#mesa .webq b{color:var(--ink);font-weight:600}
+#mesa .webq{font-size:12px;color:var(--mute)}#mesa .webq b{color:var(--ink);font-weight:400}
 #mesa .webcm p{margin:0;font-size:13px;line-height:1.45;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 #mesa .websl{align-self:flex-start;font-size:11px;background:var(--bg-2);border-radius:999px;padding:1px 8px;color:var(--ink-2)}
 #mesa .webres{align-self:flex-start;font-size:12px;padding:4px 0}

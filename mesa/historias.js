@@ -585,12 +585,12 @@
 #mesa .main > section.hv{flex:1 1 0;min-width:0;overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding:14px 18px 24px;box-sizing:border-box}
 #mesa.hv-on .side{flex:0 0 min(420px,38vw)}#mesa.hv-on .tcount{white-space:nowrap}
 #mesa .hvsw{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;background:var(--bg-2,transparent)}
-#mesa .hvsw button{border:0;background:none;border-radius:999px;color:var(--mute);font:inherit;font-size:12.5px;min-height:28px;padding:0 12px;cursor:pointer;transition:background .12s ease-out,color .12s ease-out}#mesa .hvsw button:hover{color:var(--ink)}#mesa .hvsw button.on{background:var(--panel-2,var(--panel));color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm,none)}
+#mesa .hvsw button{border:0;background:none;border-radius:999px;color:var(--mute);font:inherit;font-size:12.5px;min-height:28px;padding:0 12px;cursor:pointer;transition:background .12s ease-out,color .12s ease-out}#mesa .hvsw button:hover{color:var(--ink)}#mesa .hvsw button.on{background:var(--panel-2,var(--panel));color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm,none)}
 #mesa .hvsw i{font-style:normal;font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
 #mesa .hv-res{margin:2px 0 12px;color:var(--mute);font-size:13px}
 #mesa .hv-rail{display:grid;grid-template-columns:62px auto 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
 #mesa .hv-rail.vacio{padding:4px 0;align-items:center}#mesa .hv-rail.hoy .hv-dia b{color:var(--acc)}
-#mesa .hv-dia{font-size:12px;color:var(--mute);line-height:1.25}#mesa .hv-dia b{font-variant-numeric:tabular-nums;font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}#mesa .hv-dia span{display:block}
+#mesa .hv-dia{font-size:12px;color:var(--mute);line-height:1.25}#mesa .hv-dia b{font-variant-numeric:tabular-nums;font-size:20px;font-weight:800;letter-spacing:-.04em;color:var(--dato)}#mesa .hv-dia span{display:block}
 #mesa .hv-rail.vacio .hv-dia span{display:none}
 #mesa .hv-posts{display:flex;gap:6px}#mesa .hv-post{display:block;width:60px;padding:0;border:0;background:none;font:inherit;font-size:11.5px;color:var(--mute);text-align:center;cursor:pointer;border-radius:var(--r-xs)}
 #mesa .hv-post:focus-visible{outline:2px solid var(--focus);outline-offset:2px}#mesa .hv-pim{position:relative;display:block;margin-bottom:3px}
@@ -602,7 +602,7 @@
 #mesa .hv-card:hover .hv-img{box-shadow:var(--shadow-md)}
 #mesa .hv-img img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 #mesa .hv-img p{margin:0;padding:6px;font-size:10.5px;line-height:1.3;color:var(--mute);height:100%;overflow:hidden;box-sizing:border-box;overflow-wrap:anywhere}
-#mesa .hv-pie{display:flex;justify-content:space-between;font-size:12px;margin-top:4px}#mesa .hv-lk{color:var(--acc-ink);font-weight:600}
+#mesa .hv-pie{display:flex;justify-content:space-between;font-size:12px;margin-top:4px}#mesa .hv-lk{color:var(--acc-ink);font-weight:400}
 #mesa .hv-est{font-size:11px;color:var(--mute)}#mesa .hv-card.e-programada .hv-est{color:var(--ok)}
 #mesa .hv-card.mal .hv-img{border:2px solid var(--red)}#mesa .hv-card.mal .hv-est{color:var(--red)}
 #mesa .hv-card.e-cancelada{opacity:.55}#mesa .hv-src{opacity:.35}
@@ -634,8 +634,8 @@
 #mesa .hv-acc button{border:0;background:none;color:var(--mute);font:inherit;font-size:12px;padding:3px 8px;border-radius:var(--r-pill);cursor:pointer;line-height:1.3;transition:background var(--d1) ease-out,color var(--d1) ease-out}
 #mesa .hv-acc button:hover{color:var(--ink);background:var(--bg-2)}#mesa .hv-tr{display:inline-flex}#mesa .hv-tr svg{width:15px;height:15px}
 #mesa .hv-cf{margin:0;text-align:center;font-size:13px}
-#mesa .hv-dn{flex:none;align-self:center;margin:0;padding:3px 12px;border-radius:var(--r-pill);font-size:13px;font-weight:600;color:var(--ink);background:var(--bg-2)}#mesa .hv-dn.cruce{background:var(--acc);color:var(--on-acc)}
-#mesa .hv-vis .nav.otro{background:var(--ink);color:var(--on-ink);border-color:var(--ink);overflow:visible}#mesa .hv-nd{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;font-size:11px;font-weight:600;line-height:1.2;color:var(--ink);white-space:nowrap}#mesa .hv-vis .nav.prev .hv-nd{left:0;transform:none}#mesa .hv-vis .nav.next .hv-nd{left:auto;right:0;transform:none}
+#mesa .hv-dn{flex:none;align-self:center;margin:0;padding:3px 12px;border-radius:var(--r-pill);font-size:13px;font-weight:400;color:var(--ink);background:var(--bg-2)}#mesa .hv-dn.cruce{background:var(--acc);color:var(--on-acc)}
+#mesa .hv-vis .nav.otro{background:var(--ink);color:var(--on-ink);border-color:var(--ink);overflow:visible}#mesa .hv-nd{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;font-size:11px;font-weight:400;line-height:1.2;color:var(--ink);white-space:nowrap}#mesa .hv-vis .nav.prev .hv-nd{left:0;transform:none}#mesa .hv-vis .nav.next .hv-nd{left:auto;right:0;transform:none}
 #mesa .hv-big{position:relative}#mesa .hv-cruce{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--cruce-veil);color:var(--on-photo);pointer-events:none;animation:hvCruce 1.1s ease-in forwards}#mesa .hv-cruce b{font-size:26px;font-weight:800;letter-spacing:-.03em}#mesa .hv-cruce span{font-size:14px}
 @keyframes hvCruce{0%,70%{opacity:1}100%{opacity:0}}@media (prefers-reduced-motion:reduce){#mesa .hv-cruce{display:none}}
 #mesa .hv-e{margin:0 0 9px;font-size:13px}#mesa .hv-mal{margin:0 0 9px;font-size:13px;color:var(--red)}

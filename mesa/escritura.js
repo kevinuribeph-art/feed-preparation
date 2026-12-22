@@ -788,7 +788,7 @@
 #mesa .pp-smi svg{width:16px;height:16px;stroke-width:var(--i-trazo)}
 #mesa .pp-smi svg path,#mesa .pp-smi svg rect,#mesa .pp-smi svg circle{vector-effect:non-scaling-stroke}
 #mesa .pp-smt{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.3}
-#mesa .pp-smt b{font-size:13px;font-weight:600;color:var(--ink)}
+#mesa .pp-smt b{font-size:13px;font-weight:400;color:var(--ink)}
 #mesa .pp-smm{font-weight:400;color:var(--mute)}
 #mesa .pp-smt > span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .pp-smp{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0 0;padding:6px 8px 2px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--mute)}

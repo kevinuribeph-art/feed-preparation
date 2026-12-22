@@ -109,7 +109,7 @@
 #mesa .est-sec{border-top:1px solid var(--line2)}#mesa .est-sec:last-of-type{border-bottom:1px solid var(--line2)}
 #mesa .est-h{all:unset;box-sizing:border-box;display:flex;align-items:baseline;gap:12px;width:100%;padding:12px 2px;cursor:pointer}
 #mesa .est-h:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-xs)}
-#mesa .est-h b{font-size:15px;font-weight:800;letter-spacing:-.01em;min-width:170px}
+#mesa .est-h b{font-size:15px;font-weight:800;letter-spacing:-.02em;min-width:170px}
 #mesa .est-h span{flex:1;min-width:0;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mesa .est-h i{width:16px;height:16px;flex:none;align-self:center;background:currentColor;color:var(--ink-2);-webkit-mask:var(--chev) center/16px no-repeat;mask:var(--chev) center/16px no-repeat;transition:transform var(--d1) ease-out}
 #mesa .est-sec.on .est-h i{transform:rotate(180deg)}
@@ -117,7 +117,7 @@
 #mesa .est-tonos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #mesa .est-tonos li{display:grid;grid-template-columns:22px 170px minmax(0,1fr);gap:10px;align-items:start}
 #mesa .est-tonos .n{font-weight:600;color:var(--acc-ink);padding-top:9px;text-align:center;font-variant-numeric:tabular-nums}
-#mesa .est-g{display:grid;gap:12px}#mesa .est-g label{display:block;font-size:12.5px;font-weight:600;color:var(--ink);margin:0}
+#mesa .est-g{display:grid;gap:12px}#mesa .est-g label{display:block;font-size:12.5px;font-weight:400;color:var(--ink);margin:0}
 #mesa .est-g textarea{margin-top:4px}
 #mesa .est textarea,#mesa .est input[type=text]{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel-2);color:var(--ink);font:13px/1.45 var(--font)}
 #mesa .est textarea{resize:vertical;padding:8px 11px;min-height:58px}#mesa .est input[type=text]{height:34px;padding:0 11px}

@@ -187,7 +187,7 @@
       + `<td class="co-n" data-l="Factura"><input type="text" class="co-in" data-co="num" maxlength="40" autocomplete="off" value="${esc(r.factura || '')}" placeholder="Nº" aria-label="Número de la factura de ${quien}"></td>`
       + `<td class="co-i" data-l="Importe"><input type="text" class="co-in co-imp" data-co="imp" inputmode="decimal" autocomplete="off" value="${esc(impVal(r))}" placeholder="Importe" aria-label="Importe de ${quien}">${ivaFila(r, s, quien)}</td>`
       + `<td class="co-s"><span class="co-e ${s.cls}">${esc(s.t)}</span></td>`
-      + `<td class="co-fc"><button type="button" class="co-fe${s.k === 'cobrada' && r.efectivo === true ? ' co-ef' : ''}" data-co="fechas" aria-expanded="${abierta}" aria-controls="co-d-${id}" title="Fechas de emisión, vencimiento y cobro">${esc(nbF(s.f)).replace(/([^ ]+ · efectivo)$/, '<span class="co-fv">$1</span>')}</button></td>`
+      + `<td class="co-fc"><button type="button" class="co-fe${s.k === 'cobrada' && r.efectivo === true ? ' co-ef' : ''}" data-co="fechas" aria-expanded="${abierta}" aria-controls="co-d-${id}" title="Fechas de emisión, vencimiento y cobro">${s.k === 'cobrada' && r.efectivo === true ? `<span>${esc(nbF(s.f)).replace(/[^ ]+ · efectivo$/, '<span class="co-fv">$&</span>')}</span>` : esc(nbF(s.f))}</button></td>`
       + `<td class="co-p">${pdf}</td><td class="co-a">${acc}</td></tr>`;
     const fecha = (k, t) => `<label class="co-fl"><span>${t}</span><input type="date" data-co="fecha" data-k="${k}" data-sin-fecha value="${esc(r[k] || '')}" aria-label="${t} · ${quien}"></label>`;
     const via = s.k === 'cobrada' ? `<select class="co-q co-via" data-co="via" aria-label="Cómo se cobró · ${quien}"><option value="">Transferencia</option><option value="efectivo"${r.efectivo === true ? ' selected' : ''}>Efectivo</option></select>` : '';   // to correct it (D-733)
@@ -923,6 +923,7 @@
   #mesa .co-t .co-fc{grid-area:f}#mesa .co-t .co-p{grid-area:p}#mesa .co-t .co-a{grid-area:a}
   #mesa .co-t .co-fe.co-ef{max-width:none}#mesa .co-t .co-fv{white-space:normal}
   #mesa .co-t .co-acs{flex-flow:row-reverse wrap;gap:6px 8px}   /* «Cobrada» at the right, where it was */
+  #mesa .co-t .co-a:has(.co-acs){grid-column:1/-1;justify-self:end;max-width:calc(100% - 116px)}#mesa .co-t tr.co-f:has(.co-acs) .co-p{grid-column:1/-1;margin-right:192px}   /* across the row: in the third column they would widen it and split the date in three lines (D-733) */
   #mesa .co-t .co-n,#mesa .co-t .co-i{display:flex;align-items:center;gap:8px}#mesa .co-t .co-i{justify-content:flex-end}
   #mesa .co-t .co-n::before,#mesa .co-t .co-i::before{content:attr(data-l);font-size:12.5px;color:var(--mute)}
   #mesa .co-n .co-in{margin-left:0}#mesa .co-pdf{width:auto;max-width:100%;grid-template-columns:auto 28px}

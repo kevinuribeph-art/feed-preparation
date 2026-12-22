@@ -45399,7 +45399,7 @@
     try {
       await epListo(); const { e } = await epCliente('jq6esp', 'Taller JQ6', { sinCobro: true }); paginaCerrada();
       const sola = CB().solaId(CLIENTE, '2026-11'); await CB().guardar({ ...jqCob(sola, { periodo: '2026-11', emitida: '2026-11-05', vence: '2026-11-15', factura: '' }), concepto: '', pdf: '' });
-      await jqCargar(jqCob('jq6-a', { cobrada: '2026-12-01', efectivo: true }), { id: 'jq6-e', cliente: e.id, periodo: '', concepto: 'Copias para el equipo entero JQ6', importe: 1210, base: 1000, iva: 21, factura: 'JQ-2026-0046', emitida: '2026-11-01', vence: '2026-11-20' });
+      await jqCargar(jqCob('jq6-a', { cobrada: '2026-12-01', efectivo: true }), jqCob('jq6-v', { periodo: '2025-10', emitida: '2025-10-05', vence: '2025-10-20', cobrada: '2025-10-14', efectivo: true, factura: 'JQ-2025-0031' }), { id: 'jq6-e', cliente: e.id, periodo: '', concepto: 'Copias para el equipo entero JQ6', importe: 1210, base: 1000, iva: 21, factura: 'JQ-2026-0046', emitida: '2026-11-01', vence: '2026-11-20' }, { id: 'jq6-f', cliente: e.id, periodo: '', concepto: 'Retratos del equipo', importe: 1210, base: 1000, iva: 21, factura: 'JQ-2026-0047', emitida: '2026-11-02', vence: '2026-11-21' });
       const mide = (id, caja, w) => {
         const f = coFila(id), C = caja.getBoundingClientRect(), bs = [...f.querySelectorAll('.co-mini')], rs = bs.map(b => b.getBoundingClientRect());
         ok(bs.some(b => /Efectivo/.test(b.textContent)) && bs.some(b => /Cobrada/.test(b.textContent)), w + ': sin los dos botones');
@@ -45418,11 +45418,17 @@
         const fs = q('tr.co-det[data-id="jq6-a"] .co-fs').getBoundingClientRect(); for (const el of qa('tr.co-det[data-id="jq6-a"] :is(.mx-f,.mx-sel)')) { const r = el.getBoundingClientRect(); ok(r.width > 40 && r.left >= fs.left && r.right <= fs.right + 1, `${w}: un campo de las fechas se sale`); }
         { const c = q('tr.co-det[data-id="jq6-a"] input[data-k="cobrada"]').closest('.co-fl').getBoundingClientRect(), v = jqDet('jq6-a', 'via').nextElementSibling.getBoundingClientRect(); ok(Math.abs(c.top - v.top) <= 2 && v.left > c.right, w + ': cómo se cobró no va junto a su fecha'); const em = q('tr.co-det[data-id="jq6-a"] input[data-k="emitida"]').closest('.co-fl').getBoundingClientRect(); if (w > 720) ok(Math.abs(em.top - c.top) <= 2, w + ': las tres fechas no caben en una línea'); }
         { const g = W.document.createRange(); g.selectNodeContents(jqB('jq6-a', 'fechas').querySelector('.co-fv')); ok(new Set([...g.getClientRects()].map(x => Math.round(x.top))).size === 1, w + ': «· efectivo» se parte por el punto'); }
+        for (const id of ['jq6-a', 'jq6-v']) { const b = jqB(id, 'fechas'), p = b.closest('tr').querySelector('.co-pc > *, [data-co="subir"], [data-co="ver-pdf"]').getBoundingClientRect(), B = b.getBoundingClientRect(), g = W.document.createRange(); g.selectNodeContents(b);   // su texto, dentro de su botón y sin pisar el PDF; seguido, no en dos columnas
+          const R = [...g.getClientRects()].filter(x => x.width > 1); ok(R.every(x => x.left >= B.left - 0.5 && x.right <= B.right + 0.5), `${w}: «${jqTxt(b)}» se sale de su sitio`); ok(R.every(x => x.right <= p.left || x.left >= p.right || x.bottom <= p.top || x.top >= p.bottom), `${w}: «${jqTxt(b)}» pisa el PDF`); ok(b.childNodes.length === 1, `${w}: «${jqTxt(b)}» va en dos piezas`); }
         M._in.closeDetail(); await espera(60);
       }
       fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha');
       await M.personal.abrir(); M.personal._p.abrirEsp(e.id); await hasta(() => coFila('jq6-e'), 6000, 'su cobro'); await espera(250);
-      const p = mide('jq6-e', q('.pp-ep-cob'), 'esporádico'); ok(Math.abs(p.r('cobrada').right - p.f.getBoundingClientRect().right) <= 1 && p.r('efectivo').right <= p.r('cobrada').left, 'esporádico: «Cobrada» no sigue a la derecha');
+      const lineasF = id => { const g = W.document.createRange(); g.selectNodeContents(jqB(id, 'fechas')); return new Set([...g.getClientRects()].filter(x => x.width > 1).map(x => Math.round(x.top))).size; };
+      ok(lineasF('jq6-f') <= 2, 'panel estrecho: la fecha en ' + lineasF('jq6-f') + ' líneas: los dos botones le quitan sitio');   // como con un solo botón
+      igual((await M.cobros.adjuntar('jq6-f', pdfDe('jq6'), 'x.pdf')).error || '', '', 'su PDF'); await hasta(() => coFila('jq6-f').querySelector('.co-pdf'), 3000, 'el PDF en su fila'); await espera(150);
+      { const P = coFila('jq6-f').querySelector('.co-pdf').getBoundingClientRect(), A = jqB('jq6-f', 'efectivo').getBoundingClientRect(); ok(P.right <= A.left && P.width > 60, 'panel estrecho: el PDF y «Efectivo» se pisan: ' + Math.round(P.right) + ' y ' + Math.round(A.left)); ok(lineasF('jq6-f') <= 2, 'panel estrecho, con PDF: la fecha en ' + lineasF('jq6-f') + ' líneas'); }
+      const p = mide('jq6-f', q('.pp-ep-cob'), 'esporádico'); ok(Math.abs(p.r('cobrada').right - p.f.getBoundingClientRect().right) <= 1 && p.r('efectivo').right <= p.r('cobrada').left, 'esporádico: «Cobrada» no sigue a la derecha');
     } finally { fr.style.width = w0; await epFin().catch(() => null); await jcFin(); }
   });
 
@@ -45525,6 +45531,9 @@
             const l = [...f.querySelectorAll('.mv-cbl button')], r = l.map(b => b.getBoundingClientRect()); igual(l.map(mvTxt), ['Cambiar fecha', 'Marcar cobrada', 'Efectivo'], 'los de cada factura');
             ok(r.every(x => Math.abs(x.top - r[0].top) < 1 && x.height >= 44 && x.right <= f.getBoundingClientRect().right) && r[1].left - r[0].right >= 12 && r[2].left - r[1].right >= 12, 'no caben en una línea o van pegados: ' + r.map(x => Math.round(x.left) + '–' + Math.round(x.right)).join(' '));
           }
+          { const fr = fr$(); fr.style.width = '320px'; await hasta(() => W.innerWidth === 320, 3000, '320 px'); await espera(120);
+            for (const f of h.querySelectorAll('.mv-cbf')) { const F = f.getBoundingClientRect(), r = [...f.querySelectorAll('.mv-cbl button')].map(b => b.getBoundingClientRect()); ok(r.length === 3 && r.every(x => x.left >= F.left && x.right <= F.right && x.height >= 44) && r.every((x, i) => r.every((y, j) => i === j || x.right <= y.left || y.right <= x.left || x.bottom <= y.top + 1 || y.bottom <= x.top + 1)), 'a 320 px se cortan o se pisan: ' + r.map(x => Math.round(x.left) + '–' + Math.round(x.right)).join(' ')); }
+            fr.style.width = '375px'; await hasta(() => W.innerWidth === 375, 3000, '375 px'); }
           igual([...h.querySelectorAll('.pie button')].map(mvTxt), ['Cerrar'], 'el pie con varias');
           C.corte.demora = 200; h.querySelector('[data-cb-e="jq11-a"]').click(); await espera(500);
           M.movil._C.cobros({ dataset: { c: CLIENTE } }); h = await hojaCara('[data-cb-a]', 'la hoja mientras se guarda'); ok(h.querySelector('[data-cb-e="jq11-b"]') && !h.querySelector('[data-cb-e="jq11-b"]').disabled, 'la otra, apagada'); { const x = h.querySelector('[data-cb-e="jq11-a"]'); ok(!x || x.disabled, 'la que se guarda se puede tocar otra vez'); }
@@ -45541,6 +45550,29 @@
         } finally { await C.fin(); }
       }, { w: 375, h: 812 });
     } finally { await cnFin(); }
+  });
+
+  prueba('JQ14', 'Al revés y con prisa (D-735): si el Mac la cobró en efectivo, «Marcar cobrada» del iPhone pregunta, «Usar lo mío» la pasa a transferencia y «Deshacer» devuelve el efectivo con su día; «Marcar cobrada» y «Efectivo» tocados seguidos en la misma factura la cobran una sola vez, sin nada en cola', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar(['a', 'b'].map((k, i) => ({ id: 'jq14-' + k, cliente: CLIENTE, periodo: '2026-1' + (i + 1), importe: 605, base: 500, iva: 21, factura: 'JQ-14' + k, emitida: `2026-1${i + 1}-01`, vence: `2026-1${i + 1}-20`, cobrada: '' })));
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          let h = await jqHoja(); const ra = await jqRec('jq14-a'); C.sv.escribirMac('cobros', 'jq14-a', { ...ra, cobrada: '2027-01-08', efectivo: true, at: new W.Date().toISOString() });
+          h.querySelector('[data-cb="jq14-a"]').click(); const ch = await hojaCara('[data-r="mio"]', 'la pregunta'), tx = ch.innerText.replace(/\u00a0/g, ' ');
+          ok(/Lo tuyo\s*Cobrada el 10 ene · transferencia/.test(tx) && /En la Mesa\s*Cobrada el 8 ene · efectivo/.test(tx), 'no se distinguen: ' + tx);
+          await espera(420); sinAviso(); ch.querySelector('[data-r="mio"]').click(); await hasta(async () => (await jqRec('jq14-a')).cobrada === '2027-01-10', 15000, '«Usar lo mío»'); igual(jqVia(await jqRec('jq14-a')), ['2027-01-10', false, false], 'no pasa a transferencia');
+          const t = await hasta(() => /cobrada/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su «Deshacer»'); t.click();
+          await hasta(async () => jqVia(await jqRec('jq14-a'))[1], 15000, '«Deshacer»'); igual(jqVia(await jqRec('jq14-a')), ['2027-01-08', true, true], '«Deshacer» no devuelve el efectivo con su día');
+          // dos toques seguidos en la misma: una sola vez
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(300); sinAviso(); h = await jqHoja('con la que queda'); C.corte.demora = 250;
+          h.querySelector('[data-cb="jq14-b"]').click(); h.querySelector('[data-cb-e="jq14-b"]').click(); await espera(900); C.corte.demora = 0; await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(300);
+          igual([jqVia(await jqRec('jq14-b')), jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4'), M.movil._ST.opsN], [['2027-01-10', false, false], [], [], 0], 'dos toques seguidos: vale el primero y no queda nada en cola');
+        } finally { await C.fin(); }
+      });
+    } finally { try { W.localStorage.removeItem('mesa-movil-ops12'); } catch (e) { /* */ } await cnFin(); }
   });
 
   prueba('JQ12', 'Un cobro en efectivo sin red (D-735): espera en «sin subir» en su cola y dice lo que es; «Marcar cobrada» de la misma lo sustituye (nunca dos a la vez) y al revés; «Deshacer» sin red también espera; al volver la red se aplica, y en Hoy la factura sale mientras se guarda', async () => {

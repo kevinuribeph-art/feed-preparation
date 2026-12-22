@@ -925,7 +925,7 @@
 #movil .mv-clq{display:block;margin-top:10px;font-size:14px;color:var(--mute)}#movil .mv-clq b{color:var(--ink);font-weight:600}
 #movil .mv-cbf{display:grid;gap:2px;margin-top:10px;padding:14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .mv-cbf .t1{font-size:16px;color:var(--ink)}#movil .mv-cbf .t2{font-size:14px;color:var(--mute)}#movil .mv-cbf .roja{color:var(--red)}#movil .mv-cbf .acc{color:var(--acc-ink)}
-#movil .hoja .lnk.mv-cbm{padding:0;font-weight:600}#movil .mv-cbl{display:flex;flex-wrap:wrap;column-gap:24px;justify-self:start}#movil .mv-cbl.tres{column-gap:14px}
+#movil .hoja .lnk.mv-cbm{padding:0;font-weight:600}#movil .mv-cbl{display:flex;flex-wrap:wrap;column-gap:24px;justify-self:start}#movil .mv-cbl.tres{gap:8px 14px}
 #movil .botones.cobro{grid-template-columns:auto auto 1fr}#movil .botones.cobro .btn{padding:0 10px;white-space:nowrap}   /* «Cerrar», «Efectivo» and «Marcar cobrada», the widest (D-735) */
 @media (max-width:359px){#movil .botones.cobro{grid-template-columns:1fr 1fr}#movil .botones.cobro .btn.pri{grid-column:1/-1;order:-1}}#movil .mv-cbm{justify-self:start;min-height:var(--tap);margin-bottom:-8px;color:var(--acc-ink);font-size:15px;font-weight:600}#movil .mv-cbm:disabled{color:var(--mute)}
 #movil .tarea.mv-enr.hecha .tt{color:var(--mute)}

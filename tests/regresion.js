@@ -9923,7 +9923,7 @@
       ok(/Tema/.test(g.querySelector('.cp-tema-t').textContent) && g.getAttribute('aria-labelledby') === g.querySelector('.cp-tema-t').id, 'sin su título «Tema»');
       const cs = b => W.getComputedStyle(b), on = bs[1], off = bs[0];
       igual(bs.map(b => b.getAttribute('aria-checked')), ['false', 'true', 'false'], 'no marca el elegido');
-      ok(cs(on).boxShadow !== 'none' && cs(off).boxShadow === 'none' && cs(on).backgroundColor !== cs(off).backgroundColor && cs(on).fontWeight === '600' && cs(off).fontWeight === '400', 'el elegido no se marca también sin color: ' + json([cs(on).boxShadow, cs(on).fontWeight, cs(off).fontWeight]));
+      ok(cs(on).boxShadow !== 'none' && cs(off).boxShadow === 'none' && cs(on).backgroundColor !== cs(off).backgroundColor && cs(on).fontWeight === '700' && cs(off).fontWeight === '400', 'el elegido no se marca también sin color: ' + json([cs(on).boxShadow, cs(on).fontWeight, cs(off).fontWeight]));   // al día a propósito (D-740): el elegido, en 700
       const r = bs.map(b => b.getBoundingClientRect()); ok(Math.abs(r[0].top - r[2].top) < 1 && r[1].left > r[0].right - 1 && r[2].left > r[1].right - 1, 'no van juntos en una fila');
       ok(m.getBoundingClientRect().right <= W.innerWidth, 'el menú se sale de la ventana');
       // con el teclado
@@ -13841,7 +13841,7 @@
       igual([v.length, v[0].nombre, v[0].ancla, v[0].hitos[0].nombre, v[0].hitos[0].ancla], [1, 'Apertura del local', { fecha: '2027-01-20', aprox: true }, 'Apertura', true], 'la campaña creada');
       ok(/Apertura del local/.test(l.textContent) && /20 ene/.test(l.textContent) && /faltan 62 días/.test(l.textContent), 'su línea: ' + l.textContent);
       igual(qa(`.pp-ep[data-esp="${e.id}"] .cmp-linea`).length, 1, 'sale también la de otro cliente');
-      ok(l.querySelector('.cmp-dato') && W.getComputedStyle(l.querySelector('.cmp-dato')).fontWeight === '600', 'lo que falta no va acentuado');
+      { const d = l.querySelector('.cmp-dato'), t = D.createElement('i'); t.style.color = 'var(--acc-ink)'; l.append(t); const ac = W.getComputedStyle(t).color; t.remove(); ok(d && W.getComputedStyle(d).color === ac && ac !== W.getComputedStyle(l).color, 'lo que falta no va acentuado'); }   // al día a propósito (D-740): el acento lo da la terracota, no el peso
     } finally { relojVuelve(); await M._test.campBorrarTodo(); await epFin(); }
   });
 
@@ -16882,7 +16882,7 @@
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('AV1', 'Hoy, más marcado (D-222): en Avisos, cada fila de hoy que no está Programada ni Publicada (reels también) va tintada en --chg-soft con su franja de 3 px y la hora y el estado en --chg a 600; al pasar conserva su tinte sin bajar de 4,5:1, en claro y en oscuro (D-300); «Mañana» y lo programado, como estaban (D-190); una tarea de hoy sin hacer, como una publicación (D-300)', async () => {
+  prueba('AV1', 'Hoy, más marcado (D-222): en Avisos, cada fila de hoy que no está Programada ni Publicada (reels también) va tintada en --chg-soft con su franja de 3 px y la hora y el estado en --chg (en 400 desde D-740); al pasar conserva su tinte sin bajar de 4,5:1, en claro y en oscuro (D-300); «Mañana» y lo programado, como estaban (D-190); una tarea de hoy sin hacer, como una publicación (D-300)', async () => {
     relojEn('2026-11-01T10:00:00+01:00');
     try {
       await tablero([{ ...pub(1, 'Foto', 10), date: '2026-11-10T18:00:00.000+01:00' }, pub(2, 'Foto', 11), { ...pub(3, 'Reel', 10), date: '2026-11-10T19:00:00.000+01:00' }, { ...pub(4, 'Foto', 10), date: '2026-11-10T20:00:00.000+01:00' }]);
@@ -16900,7 +16900,7 @@
         igual(rgbDe(cs(a).backgroundColor), soft, `${t}: la fila no va en --chg-soft`);
         const sh = cs(a).boxShadow, shc = (sh.match(/^(?:rgba?|color|oklab|oklch)\([^)]*\)/) || [''])[0];
         ok(/inset/.test(sh) && /\) 3px 0px 0px/.test(sh) && rgbDe(shc).join() === chg.join(), `${t}: la franja de 3 px en --chg: ${sh}`);
-        igual([rgbDe(cs(cu).color), cs(cu).fontWeight, rgbDe(cs(est).color), cs(est).fontWeight], [chg, '600', chg, '600'], `${t}: hora y estado en --chg a 600`);
+        igual([rgbDe(cs(cu).color), cs(cu).fontWeight, rgbDe(cs(est).color), cs(est).fontWeight], [chg, '400', chg, '400'], `${t}: hora y estado en --chg a 400`);   // al día a propósito (D-740): el color los distingue, ya sin negrita
         const reel = fila('r3').querySelector('.pp-mano'); ok(reel && rgbDe(cs(reel).color).join() === chg.join(), `${t}: «publicar a mano» del reel de hoy no va en --chg`);
         ok(contraste(cs(cu).color, cs(a).backgroundColor) >= 4.5, `${t}: la hora sobre la fila no llega a 4,5:1`);
         const hov = deRegla(/button\.pp-av\.pp-avhoy:hover/, 'background-color', a.parentNode) || deRegla(/button\.pp-av\.pp-avhoy:hover/, 'background', a.parentNode);
@@ -18060,7 +18060,7 @@
         if (tema === 'oscuro') D.documentElement.dataset.theme = 'dark'; else delete D.documentElement.dataset.theme;
         await espera(250); const c = ifCf();   // past the columns' transition (--d1)
         igual(W.getComputedStyle(c.querySelector('.if-c:not(.top) i')).backgroundColor, tema === 'claro' ? 'rgb(153, 143, 133)' : 'rgb(114, 105, 96)', 'el gris de las columnas en ' + tema);
-        igual(W.getComputedStyle(c.querySelector('.if-c.top i')).backgroundColor, tema === 'claro' ? 'rgb(178, 80, 58)' : 'rgb(217, 128, 95)', 'la mejor no va en el acento (--acc, en oscuro --acc-ink) en ' + tema);
+        igual(W.getComputedStyle(c.querySelector('.if-c.top i')).backgroundColor, tema === 'claro' ? 'rgb(178, 80, 58)' : 'rgb(208, 113, 82)', 'la mejor no va en el acento (--acc, en oscuro --acc-ink) en ' + tema);   // al día a propósito (D-743): la terracota de oscuro
         for (const s of ['.if-h', '.if-h span', '.if-f span', '.if-f b', '.if-f i.sube', '.if-f i.baja', '.if-f i.sin', '.if-f i.igual', '.if-fr0', '.if-sub', '.if-ch .if-v', '.if-ch .if-d', '.if-tp span', '.if-tp em', '.if-frase']) {
           const e = c.querySelector(s); ok(e, 'no está ' + s); if (e) { const k = contraste(W.getComputedStyle(e).color, fondo(/if-v|if-d/.test(s) ? c.querySelector('.if-ch') : e)); if (k < 4.5) malos.push([tema, s, +k.toFixed(2)]); }   // the best's figure and the dates hang from their column but are drawn over the chart's ground
         }
@@ -29224,7 +29224,7 @@
         const ro = await hasta(() => q(`.pp-ov .pp-hj-com[data-web-ses="${s1.id}"]`), 3000, 'sus comentarios como lo ve el cliente');
         await hasta(() => /COMENTARIO-EV3/.test(ro.textContent) && /RESPUESTA-EV3/.test(ro.textContent), 3000, 'la conversación');
         ok(!ro.querySelector('textarea, .webres'), 'como lo ve el cliente se escribe o se resuelve');
-        igual([W.getComputedStyle(ro).borderTopStyle, W.getComputedStyle(ro.querySelector('ol')).listStyleType, W.getComputedStyle(ro.querySelector('h3')).fontWeight], ['solid', 'none', '600'], 'sus comentarios sin su estilo (como los de una publicación)');
+        igual([W.getComputedStyle(ro).borderTopStyle, W.getComputedStyle(ro.querySelector('ol')).listStyleType, W.getComputedStyle(ro.querySelector('h3')).fontWeight], ['solid', 'none', '800'], 'sus comentarios sin su estilo (como los de una publicación)');   // al día a propósito (D-740): la cabecera de un bloque, en 800
         M.personal._p.cerrarCard(true);
       });
     } finally { await epFin(); }
@@ -34623,7 +34623,7 @@
         const v = jbFila('cuenta').querySelector('.mv-aj-val'), cs = W.getComputedStyle(v);
         ok(cs.textOverflow === 'ellipsis' && v.scrollWidth > v.clientWidth && jbFila('cuenta').getBoundingClientRect().right <= W.innerWidth + 0.5, 'el correo largo no se corta con «…» o se sale');
         const sal = jbFila('salir'); igual(mvTxt(sal), 'Cerrar sesión', 'su texto');
-        igual(W.getComputedStyle(sal.querySelector('.mv-aj-t')).color, W.getComputedStyle(W.document.querySelector('#movil header .back')).color, '«Cerrar sesión» no va en terracota');
+        igual(W.getComputedStyle(sal.querySelector('.mv-aj-t')).color, jrTok(sal, '--acc-ink'), '«Cerrar sesión» no va en terracota');   // al día a propósito (D-743): en oscuro, la terracota de una tarjeta es la de antes
         sal.click(); let h = await hojaCara('.mv-conf', 'la pregunta');
         igual(mvTxt(h.querySelector('.mv-conf-t')), '¿Cerrar sesión en este iPhone?', 'la pregunta');
         ok(!h.querySelector('.mv-conf-x'), 'sin nada sin subir dice algo más: ' + mvTxt(h));
@@ -38344,7 +38344,7 @@
       ok(sec && sec.classList.contains('weblinea') && b && b.textContent === 'Escribir al cliente', 'sin la línea sola: ' + (sec ? sec.outerHTML.slice(0, 300) : 'sin sección'));
       ok(!/Aún no ha dicho nada|Del cliente/.test(sec.textContent) && !sec.querySelector('.webh, .webta'), 'la caja vacía sigue: ' + sec.textContent);
       igual(W.getComputedStyle(sec).backgroundColor, 'rgba(0, 0, 0, 0)', 'la línea, con el fondo de la caja');
-      const st = W.getComputedStyle(b); igual([st.fontWeight, st.fontSize, st.paddingLeft, st.marginLeft], ['600', '13px', '6px', '-6px'], 'la letra de la línea (13 px, como las etiquetas de su columna) y el aire de su anillo');
+      const st = W.getComputedStyle(b); igual([st.fontWeight, st.fontSize, st.paddingLeft, st.marginLeft], ['400', '13px', '6px', '-6px'], 'la letra de la línea (13 px, como las etiquetas de su columna) y el aire de su anillo');   // al día a propósito (D-740): un enlace, en 400
       b.click(); await espera(40);
       const ta = gbSec().querySelector('.webta'); ok(ta && D.activeElement === ta, 'no abrió el campo con el foco');
       ok(!gbSec().classList.contains('weblinea') && /Del cliente/.test(gbSec().textContent), 'abierta sigue como línea');
@@ -38638,7 +38638,7 @@
       });
     } finally { await epFin(); }
   });
-  prueba('GB12', 'iPhone: la línea «Escribir al cliente» con el peso de los enlaces de su página (500) y a la altura de un título de sección (14 px encima)', async () => {
+  prueba('GB12', 'iPhone: la línea «Escribir al cliente» con el peso de los enlaces de su página (400 desde D-742) y a la altura de un título de sección (14 px encima)', async () => {
     const key = await tableroMovil();
     await enMovilPagina(async () => {
       const C = await nubeCara(key);
@@ -38648,7 +38648,7 @@
         W.localStorage.removeItem('mesa-movil-resp:p-gb12');
         await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); W.location.hash = `#pub/${key}/r2`;
         const b = await hasta(() => W.document.querySelector('#movil [data-a="escribircli"]'), 6000, 'la línea');
-        igual([W.getComputedStyle(b).fontWeight, W.getComputedStyle(b.closest('.mv-escli')).marginTop], ['500', '14px'], 'su peso y su sitio');
+        igual([W.getComputedStyle(b).fontWeight, W.getComputedStyle(b.closest('.mv-escli')).marginTop], ['400', '14px'], 'su peso y su sitio');   // al día a propósito (D-742): los enlaces del iPhone, de 500 a 400
       } finally { await C.fin(); }
     });
   });
@@ -38835,7 +38835,7 @@
       ok(!q('.main .side > .cal .calbody') && !q('.main .side > .cal .cleg') && !q('.main .side > .cal .ctot'), 'con «Por qué», el cuerpo del calendario');
       const g = await gcAbre('pagos');
       igual([...g.querySelectorAll('.ifp-pg > span')].map(x => x.textContent), ['sep', 'Cobrada · 3 sep', '500 €', 'oct', 'Cobrada · 5 oct', '500 €', 'nov', 'Pendiente · vence el 16 nov', '500 €'], 'los pagos');
-      const hoyE = g.querySelector('.ifp-e.ifp-hoy'); ok(hoyE && /Pendiente/.test(hoyE.textContent) && W.getComputedStyle(hoyE).fontWeight === '600', 'el pago de ahora, en negrita');
+      const hoyE = g.querySelector('.ifp-e.ifp-hoy'); { const im = g.querySelector('.ifp-i.ifp-hoy'); ok(hoyE && /Pendiente/.test(hoyE.textContent) && im && W.getComputedStyle(im).fontWeight === '600' && W.getComputedStyle(im).color === W.getComputedStyle(hoyE).color, 'el importe de ahora, en negrita, y su estado en tinta'); }   // al día a propósito (D-740): solo la cifra va en negrita
       igual(n.total, 0, 'mirar escribe: ' + n.de.join(', '));
       // without its porqué
       await M.informe.cargar(CLIENTE, MES, { porque: null }); await gcAbre('porque');
@@ -45618,6 +45618,130 @@
     } finally { vaOff(); vaSinAviso(); await jcFin(); }
   });
   // ---- /Mesa y Finanzas · lote M2 ----
+
+  // ---- Mesa y Finanzas · lote M3 ---- el estilo C: pesos, titulares, latón y oscuro (D-740 en adelante; JR1 a JR8)
+  const jrCs = (e, p) => (e.ownerDocument.defaultView || W).getComputedStyle(e, p);
+  const jrRgb = c => { const m = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?/.exec(c); if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] == null ? 1 : +m[4]]; const n = (String(c).match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); return [n[0], n[1], n[2], n[3] == null ? 1 : n[3]]; };
+  const jrRazon = (a, b) => { const x = lumi(jrRgb(a).slice(0, 3)), y = lumi(jrRgb(b).slice(0, 3)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const jrFondo = e => { for (let x = e; x; x = x.parentElement) { const f = jrCs(x).backgroundColor; if (jrRgb(f)[3] > 0.9) return f; } return 'rgb(255,255,255)'; };
+  const jrTok = (raiz, k) => { const i = raiz.ownerDocument.createElement('i'); i.style.color = `var(${k})`; raiz.append(i); const c = jrCs(i).color; i.remove(); return c; };
+  const jrEm = e => { const c = jrCs(e); return Math.round(parseFloat(c.letterSpacing || 0) / parseFloat(c.fontSize) * 1000) / 1000 || 0; };
+  // the visible texts of `raiz` painted in terracotta or gray (the new tone or the one kept) under 4.5:1
+  const jrBajos = (raiz, zona = raiz) => { const T = ['--acc-ink', '--acc-ink-p', '--mute', '--mute-p'].map(k => jrTok(raiz, k)), l = []; let n = 0;
+    for (const e of zona.querySelectorAll('*')) { if (e.closest('svg,canvas,:disabled,[aria-disabled="true"]') || ![...e.childNodes].some(x => x.nodeType === 3 && x.nodeValue.trim())) continue;
+      const c = jrCs(e), b = e.getBoundingClientRect(); if (!b.width || !b.height || c.visibility === 'hidden' || +c.opacity < 1 || !T.includes(c.color)) continue;
+      n++; const r = jrRazon(c.color, jrFondo(e)); if (r < 4.5) l.push([e.className || e.tagName, e.textContent.trim().slice(0, 24), r.toFixed(2)]); }
+    return { n, l }; };
+  const jrTema = async (t, fn) => { const r = W.document.documentElement, antes = r.dataset.theme; r.dataset.theme = t; try { await espera(60); return await fn(); } finally { if (antes == null) delete r.dataset.theme; else r.dataset.theme = antes; } };
+
+  prueba('JR1', 'El estilo C, sus piezas (D-740, D-743): el latón de las cifras (#85592A y #B8813F), el 700 de lo elegido con su archivo (Schibsted Bold) y, en oscuro, el gris #9A8F84, la tinta segunda #C4B8AC y la terracota #D07152; el Mac no pide ningún 500', async () => {
+    await tablero([pub(1)]); const m = q('#mesa'), tok = k => jrCs(m).getPropertyValue(k).trim().toUpperCase();
+    igual(['--dato', '--w-on', '--acc-ink', '--acc-ink-p', '--mute', '--mute-p'].map(tok), ['#85592A', '700', '#A0472F', '#A0472F', '#6E635A', '#6E635A'], 'en claro');
+    await jrTema('dark', () => igual(['--dato', '--w-on', '--ink-2', '--mute', '--acc-ink', '--acc2', '--focus', '--acc-ink-p', '--mute-p'].map(tok), ['#B8813F', '700', '#C4B8AC', '#9A8F84', '#D07152', '#D07152', '#D07152', '#D9805F', '#A89C8F'], 'en oscuro'));
+    const caras = [], quinientos = [];
+    for (const h of D.styleSheets) { let rs; try { rs = h.cssRules; } catch (e) { continue; }
+      const ir = l => { for (const r of l) { if (r instanceof W.CSSFontFaceRule) { if (/Mesa Grotesk/.test(r.style.getPropertyValue('font-family'))) caras.push([r.style.getPropertyValue('font-weight'), (/Schibsted\w+-(\w+)/.exec(r.style.getPropertyValue('src')) || [])[1]]); } else if (r.cssRules && !r.selectorText) ir(r.cssRules); else if (r.style && r.style.fontWeight === '500' && /#mesa(?!-)/.test(r.selectorText)) quinientos.push(r.selectorText); } }; ir(rs); }
+    for (const c of [['400', 'Regular'], ['600', 'SemiBold'], ['700', 'Bold'], ['800', 'ExtraBold']]) ok(caras.some(x => json(x) === json(c)), 'sin su letra: ' + json(c) + ' en ' + json(caras));
+    igual(quinientos, [], 'un 500, que en el Mac no existe y se pinta en 400');
+  });
+
+  prueba('JR2', 'El Mac, por piezas (D-740, D-741): los titulares y las cabeceras en 800 con −0,02 a −0,03 em, el texto y los enlaces en 400, las cifras de las filas en 600, lo elegido en 700, y los botones, los rótulos de las fotos y las sesiones siguen en 600', async () => {
+    await tablero([pub(1)]); const caja = D.createElement('div'); caja.style.cssText = 'position:fixed;left:-3000px;top:0;width:900px'; q('#mesa').append(caja);
+    try {
+      caja.innerHTML = `<div class="tabs"><button class="tab">Uno</button><button class="tab on">Dos</button></div><div class="seg"><button>Uno</button><button class="on">Dos</button></div>
+        <div class="card"><h3>Título</h3><button class="lnk">Enlace</button></div><div class="trayhead"><b>Bandeja</b></div><h3 class="pp-gt">Hoy</h3><button class="btn">Botón</button><button class="btn2">Botón</button><div class="lab"><b>Foto 1.1</b></div>
+        <div class="dl-ch"><label><input type="checkbox" checked><span>Con textos</span></label></div><div class="pp-tk ses"><span class="pp-tt">Sesión</span></div><button class="co-mas">Cobro</button><button class="dv-b">Sesión</button>
+        <ul class="vlist"><li><button class="vnom"><b>Foto 1.1</b></button></li></ul><div class="dl-ph"><b>Foto 1.1</b></div><button class="mpill">Dic</button><div class="ifp-pg"><span class="ifp-i ifp-hoy">650 €</span></div><button class="cvenc rojo">1</button>
+        <ul class="rv"><li><b>Reel 1.2</b></li></ul>`;
+      const w = s => { const e = caja.querySelector(s); return e ? jrCs(e).fontWeight : 'falta ' + s; };
+      igual(['.tab:not(.on)', '.seg button:not(.on)', '.lnk', '.co-mas', '.dv-b', '.vnom b', '.dl-ph b'].map(w), Array(7).fill('400'), 'el texto y los enlaces');
+      igual(['.tab.on', '.seg .on', '.dl-ch input:checked + span'].map(w), ['700', '700', '700'], 'lo elegido'); igual(['.ifp-hoy', '.cvenc'].map(w), ['600', '600'], 'las cifras de una fila');
+      igual(['.btn', '.btn2', '.lab b', '.pp-tk.ses .pp-tt', '.mpill'].map(w), Array(5).fill('600'), 'lo que se queda en 600');
+      for (const s of ['.card h3', '.trayhead b', '.pp-gt', '.rv > li > b']) { const e = caja.querySelector(s); igual(jrCs(e).fontWeight, '800', s); const em = jrEm(e); ok(em <= -0.0195 && em >= -0.0305, `${s}: ${em} em, fuera de −0,02 a −0,03`); }
+    } finally { caja.remove(); }
+  });
+
+  prueba('JR3', 'La barra del mes con el elegido en 700 (D-740; corrige «Ene …»): los demás en 400, el de la píldora en 700, y ningún nombre se corta en ninguna de las dos tiras', async () => {
+    await fgSeis();
+    try {
+      await espera(200); const t1 = fgHuecos(), t2 = qa('.bar .mescab .mescab-tira2 > .mescab-mes:not(.sin)');
+      ok(t1.some(h => /27/.test(h.textContent)), 'sin un mes de otro año, que es el que se cortaba: ' + json(t1.map(h => h.textContent)));
+      igual([...new Set(t1.map(h => jrCs(h).fontWeight))], ['400'], 'los meses de la barra'); igual([...new Set(t2.map(h => jrCs(h).fontWeight))], ['700'], 'el elegido');
+      for (const h of [...t1, ...t2]) { const g = D.createRange(); g.selectNodeContents(h); const c = jrCs(h), hay = h.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), pide = g.getBoundingClientRect().width; ok(pide <= hay + 0.01, `«${h.textContent}» se corta: pide ${pide.toFixed(1)} y hay ${hay}`); }
+    } finally { await limpiar(); }
+  });
+
+  prueba('JR4', 'Las cifras grandes en latón (D-740; D-131 al día): las de la página personal y las de «Cómo fue», en 800 y #85592A con −0,04 em, y #B8813F en oscuro; la que avisa conserva su rojo, y ninguna mide menos de 20 px', async () => {
+    await epListo(); await tablero([pub(1), pub(2), pub(3), pub(9)]); relojEn('2026-11-04T10:00:00+01:00');
+    try {
+      await M.personal.abrir(); await M.personal.render();
+      const l = await hasta(() => { const x = qa('.pp-cifra:not(:disabled) > b'); return x.length > 1 ? x : null; }, 3000, 'las cifras');
+      for (const [t, dato] of [['light', 'rgb(133, 89, 42)'], ['dark', 'rgb(184, 129, 63)']]) await jrTema(t, () => {
+        const red = jrTok(q('#mesa'), '--red'), c = l.map(e => jrCs(e).color);
+        igual([...new Set(l.map(e => jrCs(e).fontWeight + '/' + jrEm(e)))], ['800/-0.04'], t + ': su peso y su espaciado'); ok(l.every(e => parseFloat(jrCs(e).fontSize) >= 20), 'una cifra en latón de menos de 20 px');
+        ok(c.includes(red) && c.includes(dato) && c.every(x => x === red || x === dato), t + ': ni latón ni rojo: ' + json(c));
+        for (const e of l) ok(jrRazon(jrCs(e).color, jrFondo(e)) >= 3, t + ': la cifra no llega a 3:1'); });
+      const c = D.createElement('div'); c.innerHTML = '<div class="if-f"><b>18,3 mil</b></div>'; q('#mesa').append(c);   // one of «Cómo fue», on its own
+      try { await jrTema('light', () => { const e = c.querySelector('b'); igual([jrCs(e).fontWeight, jrEm(e), jrCs(e).color, parseFloat(jrCs(e).fontSize) >= 20], ['800', -0.04, 'rgb(133, 89, 42)', true], 'una cifra de «Cómo fue»'); }); } finally { c.remove(); }
+    } finally { relojVuelve(); await sinTareas(); paginaCerrada(); }
+  });
+
+  prueba('JR5', 'El oscuro del Mac (D-743): la terracota y el gris del texto pequeño llegan a 4,5:1 en una publicación, «Editar cliente» (Datos, Cobros y Estilo), el menú del logo y la página personal; en las ventanas, la terracota conserva su tono de antes', async () => {
+    await epListo(); await tablero([pub(1)]);
+    try {
+      await jrTema('dark', async () => {
+        const mesa = q('#mesa'); igual(jrCs(mesa).getPropertyValue('--acc-ink').trim().toUpperCase(), '#D07152', 'la terracota de la página'); let n = 0;
+        const mira = (que, z) => { const r = jrBajos(mesa, z || mesa); n += r.n; igual(r.l, [], que + ': por debajo de 4,5:1'); };
+        mira('el tablero'); M._in.openDetail('r1'); await espera(200); mira('una publicación', q('.detail')); M._in.closeDetail();
+        for (const p of ['datos', 'cobros', 'estilo']) { await CB().dlgCliente(CLIENTE, p); await hasta(() => q('.detail:not([hidden]) .card'), 3000, p); await espera(150);
+          igual(jrCs(q('.detail .card')).getPropertyValue('--acc-ink').trim().toUpperCase(), '#D9805F', 'la terracota sobre una ventana'); mira('Editar cliente, ' + p, q('.detail')); M._in.closeDetail(); }
+        const m = mcAbrir(); ok(m, 'sin el menú del logo'); mira('el menú del logo', m); M._in.menuCerrar();
+        await M.personal.tarea({ txt: 'Tarea JR5', fecha: '2020-01-02', cliente: CLIENTE }); await M.personal.abrir(); await espera(150); mira('la página personal', q('.pp') || mesa);
+        ok(n > 20, 'no miró casi nada: ' + n);
+      });
+    } finally { M._in.closeDetail(); await sinTareas(); paginaCerrada(); }
+  });
+
+  prueba('JR6', 'El iPhone, el estilo C (D-740, D-742, D-743): el titular de la barra y los de sección en 800, los nombres y los enlaces en 400, lo elegido en 700 (la pestaña, «Lista», el filtro, que no se ensancha al elegirlo, y la apariencia), las cifras de «Hoy» en latón, y en oscuro nada de terracota ni de gris por debajo de 4,5:1', async () => {
+    const key = await tableroMovil();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key), d = W.document, uno = s => d.querySelector('#movil ' + s), w = s => { const e = uno(s); return e ? jrCs(e).fontWeight : 'falta ' + s; };
+      try {
+        await irMovil('#hoy', '#movil .cifras'); const dato = jrTok(d.getElementById('movil'), '--dato'), red = jrTok(d.getElementById('movil'), '--red');
+        for (const e of d.querySelectorAll('#movil .cifra:not(.on):not(:disabled) .v')) { const c = jrCs(e); igual([c.fontWeight, jrEm(e)], ['800', -0.04], 'una cifra de «Hoy»'); igual(c.color, e.closest('.cifra').classList.contains('roja') ? red : dato, 'su color'); }
+        igual([w('.tab.on'), w('.tab:not(.on)'), w('.sec-h h2')], ['700', '400', '800'], 'las pestañas y una sección');
+        await jrTema('dark', () => igual(jrBajos(d.getElementById('movil')).l, [], '«Hoy» en oscuro'));
+        await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); await hasta(() => uno('.fila .t1'), 4000, 'una fila');
+        igual([w('.top-t'), jrEm(uno('.top-t')), w('.fila .t1'), w('.seg button.on'), w('.seg button:not(.on)'), w('header .back')], ['800', -0.02, '400', '700', '400', '400'], 'el mes');
+        await jrTema('dark', () => igual(jrBajos(d.getElementById('movil')).l, [], 'el mes en oscuro'));
+        const f = d.createElement('div'); f.className = 'filtro'; f.innerHTML = '<button class="chip solo">Todos</button><button class="chip"><i class="av">H</i>Hotel del Puerto</button>'; uno('.main').append(f);
+        for (const c of f.children) { const a = c.getBoundingClientRect().width; c.classList.add('on'); igual(jrCs(c).fontWeight, '700', 'el filtro elegido'); cerca(c.getBoundingClientRect().width, a, 1, 'el filtro se ensancha al elegirlo'); } f.remove();
+        await irMovil('#clientes', '#movil .cli'); await jrTema('dark', () => { const r = jrBajos(d.getElementById('movil')); igual(r.l, [], '«Clientes» en oscuro'); igual(jrTok(uno('.cli'), '--acc-ink'), 'rgb(217, 128, 95)', 'la terracota de una tarjeta, la de antes'); igual(jrTok(d.getElementById('movil'), '--acc-ink'), 'rgb(208, 113, 82)', 'la de la página'); });
+        await irMovil('#ajustes', '#movil .campo'); [...d.querySelectorAll('#movil .campo')].find(x => /Apariencia/.test(x.textContent)).click();
+        const on = await hasta(() => d.querySelector('#movil .hoja .estado-op.on'), 3000, 'la hoja «Apariencia»'); igual([jrCs(on).fontWeight, jrCs(on.querySelector('.mv-tt')).fontWeight, jrCs(d.querySelector('#movil .hoja .estado-op:not(.on)')).fontWeight, w('.hoja .btn')], ['700', '700', '400', '600'], 'lo elegido en una hoja, y su botón');
+      } finally { await C.fin(); }
+    });
+  });
+
+  prueba('JR7', 'La entrada con el estilo C (D-740): el titular en 800, las etiquetas, el dato y los enlaces en 400, «Entrar» en 600, y en oscuro los mismos tonos que la Mesa', async () => {
+    const E = M.entrada; await tablero([pub(1)]);
+    try {
+      const c = E._test.pantalla('entrar', { correo: 'k@ejemplo.test' }), w = s => { const e = c.querySelector(s); return e ? jrCs(e).fontWeight : 'falta ' + s; };
+      igual([w('h1'), w('label'), w('.lnk'), w('.btn')], ['800', '400', '400', '600'], 'sus pesos');
+      await jrTema('dark', () => { const a = k => jrCs(c).getPropertyValue(k).trim().toUpperCase(), b = k => jrCs(q('#mesa')).getPropertyValue(k).trim().toUpperCase(); igual(['--ink', '--ink-2', '--mute', '--acc-ink'].map(a), ['--ink', '--ink-2', '--mute', '--acc-ink'].map(b), 'no son los tonos de la Mesa'); });
+    } finally { E._test.quitar(); }
+  });
+
+  prueba('JR8', '«Vista cliente» con el estilo C (D-740, elegido por Kevin el 22/12): el título de «Tus pagos» en 800 y la pestaña elegida en 700, con la otra en 400', async () => {
+    await jcBase(); const V = M._in.vc;
+    try {
+      await jqCargar(jqCob('jr8-a')); await vistaCliente(true); V.poner('pestana', { id: 'jr8p', titulo: 'Otra', orden: 10, html: () => '<p>Texto</p>' }); await espera(150);
+      const t = k => q(`.side > .cal .vcp-tab:not(.kvt)[data-t="${k}"]`), w = () => ['cal', 'jr8p'].map(k => jrCs(t(k)).fontWeight); ok(t('cal') && t('jr8p'), 'sin sus pestañas');
+      igual(w(), ['700', '400'], 'la elegida y la otra'); t('jr8p').click(); await espera(60); igual(w(), ['400', '700'], 'al cambiar'); t('cal').click(); await espera(60);
+      const h = await hasta(() => qa('.main > .vc-lado h2, .main > .vc-lado h3').find(e => /^Tus pagos/.test(e.textContent.trim())), 3000, '«Tus pagos»'); igual(jrCs(h).fontWeight, '800', 'el título del bloque');
+    } finally { V.quitar('pestana', 'jr8p'); await vistaCliente(false); await jcFin(); }
+  });
+  // ---- /Mesa y Finanzas · lote M3 ----
 
 
 

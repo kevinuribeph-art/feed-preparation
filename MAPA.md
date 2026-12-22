@@ -51,8 +51,8 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   de una factura y la fecha de renegociar de un acuerdo (D-508: `entFecha`, `entEliminar`, `entDevolver`, `cobVence`, `acuRenegociar`, con su
   regla en el núcleo), en `mesa-movil-ops7`, y el fin de una tarea de varios días (D-592: «Hasta» en su hoja, `tareaFin`), en
   `mesa-movil-ops8`, y el vídeo de un reel (D-605: `videoPoner`, la referencia que deja la subida o `null`), en `mesa-movil-ops9`, y el estado de un
-  cliente (D-642: `cliEstado`, `{estado, motivo}`, con su regla en el núcleo; en «Clientes», deslizando su tarjeta, «Estado», D-643), en `mesa-movil-ops10`, y cada casilla de «Avisos», que va por cosas con una página cada una (D-645, D-646: `avAjuste`, su clave y `{on}`; el «cuándo» de un tipo sigue en la sexta), en `mesa-movil-ops11`: cada una, una cola que una Mesa anterior
-  no lee (la siguiente, `-ops12`). El
+  cliente (D-642: `cliEstado`, `{estado, motivo}`, con su regla en el núcleo; en «Clientes», deslizando su tarjeta, «Estado», D-643), en `mesa-movil-ops10`, y cada casilla de «Avisos», que va por cosas con una página cada una (D-645, D-646: `avAjuste`, su clave y `{on}`; el «cuándo» de un tipo sigue en la sexta), en `mesa-movil-ops11`, y una factura cobrada en efectivo (D-735: `cobEfectivo`, su fecha y el efectivo a la vez, con su regla en el núcleo; el mismo campo que `cobCobrada`), en `mesa-movil-ops12`: cada una, una cola que una Mesa anterior
+  no lee (la siguiente, `-ops13`). El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la
   dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo.

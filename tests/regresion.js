@@ -21365,7 +21365,7 @@
     igual(r.modo, 'mirando', 'la nube de la cara no abrió mirando');
     sv.cederAlPedir(o.ceder !== false);
     await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
-    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); W.localStorage.removeItem('mesa-movil-ops8'); W.localStorage.removeItem('mesa-movil-ops9'); W.localStorage.removeItem('mesa-movil-ops10'); W.localStorage.removeItem('mesa-movil-ops11'); } catch (e) { /* */ } } } };
+    return { sv, n, corte, fin: async (guardarCola = false) => { try { M.nube._soltar(); } catch (e) { /* */ } M._in.NUBE.activa = false; await cero().catch(() => null); if (!guardarCola) { try { W.localStorage.removeItem('mesa-movil-ops'); W.localStorage.removeItem('mesa-movil-ops4'); W.localStorage.removeItem('mesa-movil-ops5'); W.localStorage.removeItem('mesa-movil-ops7'); W.localStorage.removeItem('mesa-movil-ops8'); W.localStorage.removeItem('mesa-movil-ops9'); W.localStorage.removeItem('mesa-movil-ops10'); W.localStorage.removeItem('mesa-movil-ops11'); W.localStorage.removeItem('mesa-movil-ops12'); } catch (e) { /* */ } } } };
   }
   const avisoCara = () => { const t = W.document.querySelector('#movil .toast.on'); return t ? t.textContent : ''; };
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
@@ -32270,7 +32270,7 @@
   });
 
   // ---------- Mesa 6.0 · lote 5: los avisos en la cara del iPhone (YE10–YE22; D-474, D-475) ----------
-  const YE_COLAS = ['mesa-movil-ops', 'mesa-movil-ops2', 'mesa-movil-ops3', 'mesa-movil-ops4', 'mesa-movil-ops5', 'mesa-movil-ops6', 'mesa-movil-ops11'];   // la undécima, la de las casillas (D-646)
+  const YE_COLAS = ['mesa-movil-ops', 'mesa-movil-ops2', 'mesa-movil-ops3', 'mesa-movil-ops4', 'mesa-movil-ops5', 'mesa-movil-ops6', 'mesa-movil-ops11', 'mesa-movil-ops12'];   // la undécima, la de las casillas (D-646); la duodécima, la del cobro en efectivo (D-735)
   const yeColas = () => Object.fromEntries(YE_COLAS.map(k => [k, JSON.parse(W.localStorage.getItem(k) || '[]').map(o => o.campo)]));
   const yeVacias = extra => Object.fromEntries(YE_COLAS.map(k => [k, (extra || {})[k] || []]));
   const yeOps6 = () => JSON.parse(W.localStorage.getItem('mesa-movil-ops6') || '[]');
@@ -45452,6 +45452,124 @@
       await guarda(false); igual(jqVia(await jqRec(co)), ['', false, false], 'sin «Cobrada»');
       await guarda(true); igual(jqVia(await jqRec(co)), ['2027-01-10', false, false], 'marcada otra vez');
     } finally { await cnFin(); }
+  });
+
+  prueba('JQ9', '`cobEfectivo` en el núcleo (D-735): la fecha y el efectivo a la vez, con lo visto; ya en efectivo aunque sea otro día es «ya»; por transferencia en otro aparato es un choque que se pregunta, y al revés también; devolver deja los dos campos; uno borrado no vuelve; lo que no es válido no se escribe', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar([{ id: 'jq9-a', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'JQ-9', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }, { id: 'jq9-x', cliente: CLIENTE, periodo: '2026-12', importe: 605, base: 500, iva: 21, emitida: '2026-12-01', vence: '2026-12-20', cobrada: '' }]);
+      await CB().borrar('jq9-x');
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer();
+          const op = (valor, visto, o = {}) => xfAplica({ slot: 'jq9-a', campo: 'cobEfectivo', valor, ...(visto ? { visto } : {}), ...o }), E = d => ({ cobrada: d, efectivo: true }), T = d => ({ cobrada: d }), ve = async c => (await M._in.movil.valor({ slot: 'jq9-a', campo: c })).v;
+          igual([await ve('cobEfectivo'), await ve('cobCobrada')], [T(''), T('')], 'lo visto, sin cobrar');
+          ok((await op(E('2027-01-10'), T(''))).ok, 'cobrarla en efectivo'); igual(jqVia(await jqRec('jq9-a')), ['2027-01-10', true, true], 'lo escrito');
+          igual([await ve('cobEfectivo'), await ve('cobCobrada')], [E('2027-01-10'), E('2027-01-10')], 'lo visto, en efectivo');
+          let r = await op(E('2027-01-11'), T('')); ok(r.ok && r.ya && !r.choque, 'ya en efectivo otro día: ' + json(r)); igual((await jqRec('jq9-a')).cobrada, '2027-01-10', 'pisó el día');
+          // en efectivo allí y por transferencia aquí: se pregunta
+          r = await xfAplica({ slot: 'jq9-a', campo: 'cobCobrada', valor: T('2027-01-10'), visto: T('') }); igual(r.choque && r.choque.ahora, E('2027-01-10'), 'transferencia sobre efectivo, sin preguntar: ' + json(r));
+          r = await xfAplica({ slot: 'jq9-a', campo: 'cobCobrada', valor: T('2027-01-10'), visto: T(''), forzar: true }); ok(r.ok, json(r)); igual(jqVia(await jqRec('jq9-a')), ['2027-01-10', false, false], '«Usar lo mío» por transferencia deja el efectivo');
+          // y al revés
+          r = await op(E('2027-01-10'), T('')); igual(r.choque && r.choque.ahora, T('2027-01-10'), 'efectivo sobre transferencia, sin preguntar: ' + json(r)); igual(jqVia(await jqRec('jq9-a')), ['2027-01-10', false, false], 'el choque escribió');
+          ok((await op(E('2027-01-12'), T(''), { forzar: true })).ok, 'lo mío'); igual(jqVia(await jqRec('jq9-a')), ['2027-01-12', true, true], '«Usar lo mío»');
+          ok((await op(T('2027-01-10'), E('2027-01-12'))).ok, 'devolverla a transferencia'); igual(jqVia(await jqRec('jq9-a')), ['2027-01-10', false, false], 'los dos campos como estaban');
+          ok((await op(E('2027-01-10'), T('2027-01-10'))).ok && (await op(T(''), E('2027-01-10'))).ok, 'devolverla a sin cobrar'); igual(jqVia(await jqRec('jq9-a')), ['', false, false], 'sin cobrar');
+          for (const v of [E('ayer'), E(''), { cobrada: '2027-01-10', efectivo: 'sí' }, {}]) { r = await op(v, T('')); ok(r && r.error, 'entra ' + json(v) + ': ' + json(r)); } igual(jqVia(await jqRec('jq9-a')), ['', false, false], 'lo no válido escribió');
+          igual((await op(E('2027-01-10'))).error, 'sin lo visto', 'sin lo visto');
+          r = await xfAplica({ slot: 'jq9-x', campo: 'cobEfectivo', valor: E('2027-01-10'), visto: T('') }); igual([r.error, (await jqRec('jq9-x')).borrado, 'cobrada' in (await jqRec('jq9-x'))], ['no existe', true, false], 'una borrada vuelve');
+        } finally { await C.fin(); }
+      });
+    } finally { await cnFin(); }
+  });
+
+  // la hoja «Cobros» del iPhone con sus facturas ya sembradas
+  const jqHoja = async (que = 'la hoja «Cobros»') => { await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 4000, 'otra hoja abierta').catch(() => null); M.movil._C.cobros({ dataset: { c: CLIENTE } }); const h = await hojaCara('[data-cb-a]', que); await espera(420); return h; };
+  const jqOps = k => JSON.parse(W.localStorage.getItem(k) || '[]').map(o => o.campo);
+
+  prueba('JQ10', '«Efectivo» en la hoja «Cobros» del iPhone con una factura (D-735): «Cerrar», «Efectivo» y «Marcar cobrada», la principal, enteros a 375 px y de 44 px o más; la cobra en efectivo, «Factura de … cobrada en efectivo.», y «Deshacer» deja los dos campos; en su propia cola, que una 5.14 no lee; abrirla no escribe', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar([{ id: 'jq10-a', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'JQ-10', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          const esc = contarEscrituras(); let h = await jqHoja(); igual(esc.total, 0, 'abrirla escribe: ' + esc.de.join(', '));
+          const bs = [...h.querySelectorAll('.pie .botones button')]; igual(bs.map(mvTxt), ['Cerrar', 'Efectivo', 'Marcar cobrada'], 'sus botones');
+          igual(bs.map(b => b.classList.contains('pri')), [false, false, true], 'la principal');
+          bs.forEach(b => { const r = b.getBoundingClientRect(); ok(r.height >= 44 && r.width >= 44 && b.scrollWidth <= b.clientWidth && r.left >= b.parentNode.getBoundingClientRect().left - 0.5 && r.right <= b.parentNode.getBoundingClientRect().right + 0.5, `«${mvTxt(b)}» fuera del margen, cortado o pequeño: ${Math.round(r.width)}×${Math.round(r.height)}`); const g = W.document.createRange(); g.selectNodeContents(b); ok(g.getClientRects().length === 1, `«${mvTxt(b)}» en dos líneas`); });
+          { const fr = fr$(); fr.style.width = '320px'; await hasta(() => W.innerWidth === 320, 3000, '320 px'); await espera(120); const P = bs[0].parentNode.getBoundingClientRect(), R = bs.map(b => b.getBoundingClientRect()); ok(R.every((r, i) => r.left >= P.left - 0.5 && r.right <= P.right + 0.5 && bs[i].scrollWidth <= bs[i].clientWidth) && R[2].bottom <= R[0].top, 'a 320 px se cortan o «Marcar cobrada» no va arriba'); fr.style.width = '375px'; await hasta(() => W.innerWidth === 375, 3000, '375 px'); }
+          C.corte.demora = 250; bs[1].click(); await espera(60);
+          igual([jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4')], [['cobEfectivo'], []], 'su cola');
+          C.corte.demora = 0; await hasta(async () => jqVia(await jqRec('jq10-a'))[1], 15000, 'no quedó en efectivo'); igual(jqVia(await jqRec('jq10-a')), ['2027-01-10', true, true], 'lo escrito');
+          const t = await hasta(() => /cobrada en efectivo/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su aviso'); ok(/^Factura de .+ cobrada en efectivo\./.test(avisoCara()), 'el aviso: ' + avisoCara());
+          t.click(); await hasta(async () => (await jqRec('jq10-a')).cobrada === '', 15000, '«Deshacer»'); igual(jqVia(await jqRec('jq10-a')), ['', false, false], 'tras «Deshacer»');
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); igual(jqOps('mesa-movil-ops12'), [], 'la cola no se vació');
+        } finally { await C.fin(); }
+      }, { w: 375, h: 667 });
+    } finally { await cnFin(); }
+  });
+
+  prueba('JQ11', '«Efectivo» en la hoja «Cobros» con varias (D-735): en cada una, junto a «Marcar cobrada», que no se mueve de su sitio, en una línea a 375 px; dos marcadas seguidas quedan las dos; si el Mac la cobró por transferencia mientras, pregunta diciendo cada cosa, «Usar lo mío» la pasa a efectivo y «Deshacer» devuelve lo del Mac con su día', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar(['a', 'b', 'c'].map((k, i) => ({ id: 'jq11-' + k, cliente: CLIENTE, periodo: '2026-1' + i, importe: 605, base: 500, iva: 21, factura: 'JQ-11' + k, emitida: `2026-1${i}-01`, vence: `2026-1${i}-20`, cobrada: '' })));
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          let h = await jqHoja();
+          for (const f of h.querySelectorAll('.mv-cbf')) {
+            const l = [...f.querySelectorAll('.mv-cbl button')], r = l.map(b => b.getBoundingClientRect()); igual(l.map(mvTxt), ['Cambiar fecha', 'Marcar cobrada', 'Efectivo'], 'los de cada factura');
+            ok(r.every(x => Math.abs(x.top - r[0].top) < 1 && x.height >= 44 && x.right <= f.getBoundingClientRect().right) && r[1].left - r[0].right >= 12 && r[2].left - r[1].right >= 12, 'no caben en una línea o van pegados: ' + r.map(x => Math.round(x.left) + '–' + Math.round(x.right)).join(' '));
+          }
+          igual([...h.querySelectorAll('.pie button')].map(mvTxt), ['Cerrar'], 'el pie con varias');
+          C.corte.demora = 200; h.querySelector('[data-cb-e="jq11-a"]').click(); await espera(500);
+          M.movil._C.cobros({ dataset: { c: CLIENTE } }); h = await hojaCara('[data-cb-a]', 'la hoja mientras se guarda'); ok(h.querySelector('[data-cb-e="jq11-b"]') && !h.querySelector('[data-cb-e="jq11-b"]').disabled, 'la otra, apagada'); { const x = h.querySelector('[data-cb-e="jq11-a"]'); ok(!x || x.disabled, 'la que se guarda se puede tocar otra vez'); }
+          await espera(420); h.querySelector('[data-cb-e="jq11-b"]').click(); C.corte.demora = 0;
+          await hasta(async () => jqVia(await jqRec('jq11-a'))[1] && jqVia(await jqRec('jq11-b'))[1], 15000, 'las dos seguidas'); igual([jqVia(await jqRec('jq11-a')), jqVia(await jqRec('jq11-b')), jqVia(await jqRec('jq11-c'))], [['2027-01-10', true, true], ['2027-01-10', true, true], ['', false, false]], 'las tres');
+          // el Mac la cobra por transferencia con la hoja abierta
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(300); sinAviso(); h = await jqHoja('con la que queda');
+          const rc = await jqRec('jq11-c'); C.sv.escribirMac('cobros', 'jq11-c', { ...rc, cobrada: '2027-01-08', at: new W.Date().toISOString() });
+          h.querySelector('[data-cb-e="jq11-c"]').click(); const ch = await hojaCara('[data-r="mio"]', 'la pregunta');
+          ok(/Lo tuyo\s*Cobrada el 10 ene · efectivo/.test(ch.innerText.replace(/\u00a0/g, ' ')) && /En la Mesa\s*Cobrada el 8 ene · transferencia/.test(ch.innerText.replace(/\u00a0/g, ' ')), 'no se distinguen: ' + ch.innerText);
+          await espera(420); ch.querySelector('[data-r="mio"]').click(); await hasta(async () => jqVia(await jqRec('jq11-c'))[1], 15000, '«Usar lo mío»');
+          const t = await hasta(() => /en efectivo/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, 'su «Deshacer»'); t.click();
+          await hasta(async () => !jqVia(await jqRec('jq11-c'))[1], 15000, '«Deshacer»'); igual(jqVia(await jqRec('jq11-c')), ['2027-01-08', false, false], '«Deshacer» no deja lo del Mac con su día');
+        } finally { await C.fin(); }
+      }, { w: 375, h: 812 });
+    } finally { await cnFin(); }
+  });
+
+  prueba('JQ12', 'Un cobro en efectivo sin red (D-735): espera en «sin subir» en su cola y dice lo que es; «Marcar cobrada» de la misma lo sustituye (nunca dos a la vez) y al revés; «Deshacer» sin red también espera; al volver la red se aplica, y en Hoy la factura sale mientras se guarda', async () => {
+    try {
+      const { key } = await mvCmp();
+      await M.cobros.cargar(['a', 'b'].map((k, i) => ({ id: 'jq12-' + k, cliente: CLIENTE, periodo: '2026-1' + (i + 1), importe: 605, base: 500, iva: 21, factura: 'JQ-12' + k, emitida: `2026-1${i + 1}-01`, vence: `2026-1${i + 1}-20`, cobrada: '' })));
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          const toca = async (sel, k) => { const h = await jqHoja(); sinAviso(); h.querySelector(sel).click(); await hasta(() => /sin subir/.test(avisoCara()), 15000, k); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); };
+          C.corte.red = false;
+          await toca('[data-cb-e="jq12-a"]', 'en efectivo sin red'); igual([jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4'), M.movil._ST.opsN], [['cobEfectivo'], [], 1], 'espera en su cola y cuenta en «sin subir»');
+          await toca('[data-cb="jq12-a"]', 'por transferencia sin red'); igual([jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4')], [[], ['cobCobrada']], '«Marcar cobrada» no la sustituye');
+          await toca('[data-cb-e="jq12-a"]', 'otra vez en efectivo'); igual([jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4')], [['cobEfectivo'], []], '«Efectivo» no la sustituye');
+          C.corte.red = true; await irMovil('#tareas', '#movil [data-a="sinsubir"]'); clicCara('#movil [data-a="sinsubir"]'); let h = await hojaCara('[data-sub]', '«Sin subir»'); ok(/Cobrada el 10 ene · efectivo/.test(h.innerText.replace(/\u00a0/g, ' ')), 'lo que espera no dice «efectivo»: ' + h.innerText);
+          await espera(420); h.querySelector('[data-sub]').click(); await hasta(async () => jqVia(await jqRec('jq12-a'))[1], 15000, 'al volver la red'); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+          // «Deshacer» sin red: espera; no lo da por hecho
+          h = await jqHoja(); sinAviso(); (h.querySelector('[data-cb-e="jq12-b"]')).click(); const t = await hasta(() => /en efectivo/.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 15000, 'su «Deshacer»'); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando');
+          C.corte.red = false; t.click(); await hasta(() => /sin subir/.test(avisoCara()), 15000, '«Deshacer» sin red'); igual([jqOps('mesa-movil-ops12'), jqVia(await jqRec('jq12-b'))], [['cobEfectivo'], ['2027-01-10', true, true]], '«Deshacer» sin red');
+          C.corte.red = true; await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await hasta(() => W.document.querySelector('#movil [data-a="sinsubir"]'), 6000, '«sin subir»'); clicCara('#movil [data-a="sinsubir"]'); h = await hojaCara('[data-sub]', '«Sin subir» otra vez'); ok(/Sin cobrar/.test(h.innerText), 'lo que deshace: ' + h.innerText); await espera(420); h.querySelector('[data-sub]').click();
+          await hasta(async () => (await jqRec('jq12-b')).cobrada === '', 15000, '«Deshacer» al volver la red'); igual(jqVia(await jqRec('jq12-b')), ['', false, false], 'los dos campos');
+          // en Hoy, mientras se guarda, ya no está
+          await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(300); await irMovil('#hoy', '#movil .mv-dzw[data-dz="cob:jq12-b"]');
+          h = await jqHoja(); C.corte.demora = 400; h.querySelector('[data-cb-e="jq12-b"], [data-cb-e]').click(); await espera(300); ok(!W.document.querySelector('#movil .mv-dzw[data-dz="cob:jq12-b"]'), 'mientras se guarda sigue en Hoy');
+          C.corte.demora = 0; await hasta(async () => jqVia(await jqRec('jq12-b'))[1], 15000, 'la de Hoy');
+        } finally { await C.fin(); }
+      });
+    } finally { try { W.localStorage.removeItem('mesa-movil-ops12'); } catch (e) { /* */ } await cnFin(); }
   });
 
   prueba('JQ13', 'La ventana que solo mira y el efectivo (D-542, D-733): «Efectivo» y el desplegable de las fechas cuentan como cambiar: no escriben nada y sale el aviso', async () => {

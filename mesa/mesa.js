@@ -11174,15 +11174,18 @@ ${TK_FUENTES}
     return { ok: true, avisos: [] };
   }
   // an invoice paid, or back to unpaid (D-424): the one thing of money on the iPhone; only a real record (a stretch with no invoice
-  // is issued on the Mac)
+  // is issued on the Mac). Two operations over the same two fields (D-735): cobCobrada, by transfer, and cobEfectivo (mesa-movil-ops12,
+  // which a Mesa before can't read), whose value is the whole of it, {cobrada, efectivo: true} or, given back, {cobrada}. What Kevin
+  // saw is the same in both: `efectivo` goes only when it is so, as in the record
   async function cobCobradaVisto(op) {
     try { await cobLeer(true); } catch (e) { return { error: 'no se pudo leer' }; }
     if (cobMal) return { error: 'no se pudo leer' };
-    const r = COB && COB.get(op.slot); return r && !r.borrado ? { v: { cobrada: cobDia(r.cobrada) || '' } } : { error: 'no existe' };
+    const r = COB && COB.get(op.slot); return r && !r.borrado ? { v: { cobrada: cobDia(r.cobrada) || '', ...(r.efectivo === true ? { efectivo: true } : {}) } } : { error: 'no existe' };
   }
   async function cobCobradaOperar(op) {
-    const v = op.valor && op.valor.cobrada; if (!(v === '' || cobDia(v))) return { error: 'fecha no válida' };
-    try { const n = await cobParche(op.slot, { cobrada: v }); return n ? { ok: true, avisos: [] } : { error: 'no existe' }; }
+    const v = op.valor && op.valor.cobrada, e = op.campo === 'cobEfectivo' ? op.valor && op.valor.efectivo : false; if (!(v === '' || cobDia(v))) return { error: 'fecha no válida' };
+    if (e != null && typeof e !== 'boolean' || (e === true && !v)) return { error: 'cobro no válido' };   // in cash only with its day (D-731)
+    try { const n = await cobParche(op.slot, { cobrada: v, efectivo: e === true }); return n ? { ok: true, avisos: [] } : { error: 'no existe' }; }
     catch (e) { return { error: locked ? 'sin turno' : 'no se pudo guardar' }; }
   }
   // a delivery of a client of «Solo contenido» delivered, or back (D-426)
@@ -11314,7 +11317,7 @@ ${TK_FUENTES}
     return { ok: true, ...(res.igual ? { ya: true } : {}), avisos: res.programadas ? [res.programadas === 1 ? 'Tiene 1 publicación «Programado»: sigue en Zernio.' : `Tiene ${res.programadas} publicaciones «Programado»: siguen en Zernio.`] : [] };
   }
   const cliEstadoFinal = op => { const o = op.valor || {}; return { estado: o.estado, motivo: o.estado === 'cancelado' ? String(o.motivo || '').trim().slice(0, CLI_MOTIVO_MAX) : '' }; };
-  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar], avisoTipo: [avisoVisto, avisoOperar], avisoAuto: [avisoVisto, avisoOperar], avisoCosa: [avisoVisto, avisoOperar],   // D-474: the avisos
+  const NUEVAS6 = { cmpItem: [cmpItemVisto, cmpItemOperar], cmpDato: [cmpDatoVisto, cmpDatoOperar], cobCobrada: [cobCobradaVisto, cobCobradaOperar], cobEfectivo: [cobCobradaVisto, cobCobradaOperar], entHecha: [entHechaVisto, entHechaOperar], citaEliminar: [citaEliminarVisto, citaEliminarOperar], avisoTipo: [avisoVisto, avisoOperar], avisoAuto: [avisoVisto, avisoOperar], avisoCosa: [avisoVisto, avisoOperar],   // D-474: the avisos
     avAjuste: [avAjusteVisto, avAjusteOperar],   // D-646: a box of «Avisos», mesa-movil-ops11
     entFecha: [entFechaVisto, entFechaOperar], entEliminar: [entEliminarVisto, entEliminarOperar], entDevolver: [entDevolverVisto, entDevolverOperar], cobVence: [cobVenceVisto, cobVenceOperar], acuRenegociar: [acuRenegociarVisto, acuRenegociarOperar], cliEstado: [cliEstadoVisto, cliEstadoOperar] };   // cliEstado: D-642, mesa-movil-ops10   // D-508
   async function valorAsync(op) {
@@ -11487,7 +11490,10 @@ ${TK_FUENTES}
     if (op.campo === 'campEnt') return { hecho: !!(op.valor && op.valor.hecho) };   // D-394
     if (op.campo === 'cmpItem') { const o = op.valor || {}; return o.accion === 'borrar' ? null : o.accion === 'devolver' ? { existe: true } : o.accion === 'cambiar' && a && a.v ? cmpPick(o.k, cmpCon(o.k, { id: 'x' }, o.v), Object.keys(o.v || {})) : undefined; }   // D-423
     if (op.campo === 'cmpDato') return cmpDatoFinal(op.valor || {});
-    if (op.campo === 'cobCobrada') return (op.valor && op.valor.cobrada) && a && a.v && a.v.cobrada ? a.v : { cobrada: (op.valor && op.valor.cobrada) || '' };   // D-424: paid on the Mac another day, already done
+    if (op.campo === 'cobCobrada' || op.campo === 'cobEfectivo') {   // D-424: paid on the Mac another day, already done; but by the other way it's another thing, and it's asked (D-735)
+      const v = op.valor || {}, e = op.campo === 'cobEfectivo' && v.efectivo === true, h = a && a.v;
+      return v.cobrada && h && h.cobrada && (h.efectivo === true) === e ? h : { cobrada: v.cobrada || '', ...(e ? { efectivo: true } : {}) };
+    }
     if (op.campo === 'entHecha') return (op.valor && op.valor.entregada) && a && a.v && a.v.entregada ? a.v : { entregada: (op.valor && op.valor.entregada) || '' };   // D-426
     if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar' || op.campo === 'entEliminar') return null;   // gone already: done (D-388, D-460, D-508)
     if (op.campo === 'entDevolver') return { existe: true };   // given back on the Mac too (D-508)

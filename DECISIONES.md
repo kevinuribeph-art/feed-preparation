@@ -637,6 +637,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-732 · 22/12 · Con un cobro en efectivo, IndexedDB 41 y archivo de «Exportar» v36
 - D-733 · 22/12 · «Efectivo» junto a «Cobrada» en la tabla de «Cobros» del Mac
 - D-734 · 22/12 · El cliente nunca ve si un cobro fue en efectivo
+- D-735 · 22/12 · «Efectivo» en la hoja «Cobros» del iPhone, con su «Deshacer»
 
 ## Sustituidas
 

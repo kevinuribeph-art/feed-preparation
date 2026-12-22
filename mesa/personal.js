@@ -586,9 +586,9 @@
   // What isn't there takes no room; of a client not at work, only what there is (D-773)
   function tarjetaHTML(f, o) {
     const mm = f.meses.filter(m => f.pide || m.B || (m.ent && m.ent.n)), ico = { ok: o.hecho, falta: o.reloj };
-    return `<span class="tj-h">${o.av(f.c.id)}<span class="tj-q"><b class="tj-n">${esc(f.c.name)}</b>${f.sig ? `<span class="tj-s ${f.sig.k}">${ico[f.sig.k] || ''}<span>${esc(f.sig.txt)}</span></span>` : ''}</span><span class="tj-v" aria-hidden="true">${o.der}</span></span>`
-      + (f.pide || f.hay ? `<span class="tj-d"><span class="tj-t" role="img" aria-label="${esc(f.diasTxt)}">${f.dias.map(x => `<span class="tj-x ${x.k}" title="${esc(x.txt)}"><i></i>${x.n || ''}</span>`).join('')}</span>${f.frase ? `<span class="tj-f ${f.frase.k}">${esc(f.frase.txt)}</span>` : ''}</span>` : '')
-      + (mm.length ? `<span class="tj-m">${mm.map(m => `<span><span class="tj-mn">${esc(m.nombre)}</span><b class="${m.k}">${esc(m.txt)}</b></span>`).join('')}</span>` : '');
+    return `<span class="tj-h">${o.av(f.c.id)}<span class="tj-q"><b class="tj-n">${esc(f.c.name)}</b>${f.sig ? ` <span class="tj-s ${f.sig.k}">${ico[f.sig.k] || ''}<span>${esc(f.sig.txt)}</span></span>` : ''}</span><span class="tj-v" aria-hidden="true">${o.der}</span></span> `
+      + (f.pide || f.hay ? `<span class="tj-d"><span class="tj-t" role="img" aria-label="${esc(f.diasTxt)}">${f.dias.map(x => `<span class="tj-x ${x.k}" title="${esc(x.txt)}"><i></i>${x.n || ''}</span>`).join('')}</span>${f.frase ? ` <span class="tj-f ${f.frase.k}">${esc(f.frase.txt)}</span>` : ''}</span> ` : '')
+      + (mm.length ? `<span class="tj-m">${mm.map(m => `<span><span class="tj-mn">${esc(m.nombre)}</span> <b class="${m.k}">${esc(m.txt)}</b></span>`).join(' ')}</span>` : '');   // a space between its pieces: Safari reads a button's texts one after another, without it
   }
   // its look, the same in both; `r`, the root of each. A day that misses something has a ring besides its colour, one of a month not
   // made yet, dashes: the colour is never the only sign

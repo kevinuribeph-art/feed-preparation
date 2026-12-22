@@ -46177,6 +46177,8 @@
         const nv = S('#movil .clis>*').map(n => [(n.querySelector('[data-c]') || n).dataset.c, jwTarjeta(n), sp((n.querySelector('.mv-clo') || {}).textContent)]);
         igual(nv.map(x => x.slice(1)), pc.map(x => x.slice(1)), 'no son iguales');
         igual([S('#movil .titulo h1').map(x => x.textContent), S('#movil .titulo p').length], [['Mensuales'], 0], 'el título');
+        // lo que lee un lector de pantalla: sus textos separados (Safari los une tal cual: «Café NubeSiguiente»)
+        { const t = sp(S(`#movil .tj-b[data-ir^="mes/${CLIENTE}-"]`)[0].textContent); ok(t.includes(NOMBRE + ' Siguiente: ') && /\d (Falta|Nada|Programado)/.test(t) && /Noviembre \S.* Diciembre \S/.test(t), 'sus textos, pegados: ' + t); }
         for (const w of [375, 393, 852]) { fr$().style.width = w + 'px'; await espera(150); ok(S('#movil .clis .tj-b, #movil .clis .tj-b *, #movil .mv-clo span').every(n => { const r = n.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= w + .5); }), `a ${w} px algo se sale`); ok(W.document.documentElement.scrollWidth <= w, `a ${w} px se desliza de lado`); }
         fr$().style.width = '390px'; S('#movil .seg [data-v="esporadicos"]')[0].click(); await espera(200); igual(S('#movil .titulo h1').map(x => x.textContent), ['Esporádicos'], 'el título de la otra parte'); S('#movil .seg [data-v="mensuales"]')[0].click(); await espera(200);
         const cob = S(`#movil .mv-clo[data-c="${CLIENTE}"]`)[0]; ok(cob && cob.previousElementSibling === null, 'su cobro no va lo primero debajo'); cob.click(); await hasta(() => S('#movil .hoja.on').length, 3000, 'sus cobros'); W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(500);

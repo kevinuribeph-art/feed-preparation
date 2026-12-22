@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.47';   // 1.47: Tareas in three parts, «Hoy», «Esta semana» and «Sin fecha», without notes or 1S · 1M · 3M; what is made is born with its part's day (D-762 to D-767). 1.46: the state's pill always there, and «Activos» and «En pausa» always in its sheet (D-759). 1.45: an invoice this iPhone paid, the Mac undid and paid again, is a conflict and it's asked (D-757). 1.44: the reason of a state that can't be set wraps inside its option in the sheet «Estado» (D-756). 1.42: «Efectivo» in the sheet «Cobros», with its «Deshacer» of both fields, in its own queue (cobEfectivo, mesa-movil-ops12, D-735). 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.48';   // 1.48: the monthly clients' cards, those of the core, by what is urgent; the title says the part (D-768, D-770, D-772). 1.47: Tareas in three parts, «Hoy», «Esta semana» and «Sin fecha», without notes or 1S · 1M · 3M; what is made is born with its part's day (D-762 to D-767). 1.46: the state's pill always there, and «Activos» and «En pausa» always in its sheet (D-759). 1.45: an invoice this iPhone paid, the Mac undid and paid again, is a conflict and it's asked (D-757). 1.44: the reason of a state that can't be set wraps inside its option in the sheet «Estado» (D-756). 1.42: «Efectivo» in the sheet «Cobros», with its «Deshacer» of both fields, in its own queue (cobEfectivo, mesa-movil-ops12, D-735). 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -193,9 +193,6 @@
 #movil .tramos i{height:6px;border-radius:3px;background:var(--bg-3)}
 #movil .tramos i.h{background:var(--ink-2)}
 #movil .tramos i.a{background:var(--acc)}
-#movil .cli-p{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
-#movil .cli-p b{color:var(--ink);font-weight:400}
-#movil .cli-p .acc{color:var(--acc-ink);font-weight:400}
 #movil .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:14px var(--pad) 0;padding:3px;border-radius:12px;background:var(--bg-2)}
 #movil .seg button{height:36px;border-radius:9px;font-size:15px;font-weight:400;color:var(--ink-2)}
 #movil .seg button.on{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm)}
@@ -930,7 +927,11 @@
 #movil .mv-clc svg,#movil .mv-clo svg{flex:none;width:16px;height:16px}
 #movil .mv-clc>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-clo>span{min-width:0;padding:11px 0;line-height:1.3;text-wrap:pretty}   /* its amount is the datum: two lines before cutting it */
 #movil .mv-clc{color:var(--ink)}#movil .mv-clc svg{color:var(--acc-ink)}#movil .mv-clc .m{color:var(--mute)}
-#movil .mv-clo.tarde{color:var(--red)}#movil .mv-clo.pend{color:var(--acc-ink)}
+#movil .mv-clo.tarde{color:var(--red)}#movil .mv-clo.pend{color:var(--chg)}   /* brass, as in the Mac: what is owed isn't something to do here (D-768) */
+/* a monthly client's card (D-768): its pieces and their look, the core's (tarjetaCSS) */
+#movil .clis .tj-b{padding:12px 12px 13px}#movil .mv-clw .tj-b{padding-bottom:11px}#movil .mv-clw .mv-clx.tj-x2{margin:0 12px}
+#movil .tj-h .av{width:32px;height:32px;font-size:13px}
+#movil .tj-x2 .mv-clo:is(.tarde,.pend,.sin){font-weight:600}#movil .tj-x2 .mv-clo.ok svg{color:var(--ok)}#movil .tj-x2 .mv-clo+.mv-clc{border-top:1px solid var(--sep)}
 #movil .mv-clq{display:block;margin-top:10px;font-size:14px;color:var(--mute)}#movil .mv-clq b{color:var(--ink);font-weight:400}
 #movil .mv-cbf{display:grid;gap:2px;margin-top:10px;padding:14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .mv-cbf .t1{font-size:16px;color:var(--ink)}#movil .mv-cbf .t2{font-size:14px;color:var(--mute)}#movil .mv-cbf .roja{color:var(--red)}#movil .mv-cbf .acc{color:var(--acc-ink)}
@@ -1020,7 +1021,7 @@
 #movil .ver .vpie .mv-av-hb svg{flex:none;width:18px;height:18px}#movil .ver .vpie .mv-av-hb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .ver .vpie .mv-av-hb:disabled{opacity:.6}
 `;
   const estilo = (id, css) => { let s = D.getElementById(id); if (!s) { s = D.createElement('style'); s.id = id; D.head.appendChild(s); } s.textContent = css; };
-  estilo('movil-css', MV().tokens('#movil') + '\n' + CSS_V3 + CSS_MAS);
+  estilo('movil-css', MV().tokens('#movil') + '\n' + CSS_V3 + (M.personal && M.personal._p && M.personal._p.tarjetaCSS ? M.personal._p.tarjetaCSS('#movil') : '') + CSS_MAS);
 
   // ---------- la raíz ----------
   const raiz = D.createElement('div'); raiz.id = 'movil'; raiz.hidden = true; raiz.setAttribute('aria-live', 'off');
@@ -1219,7 +1220,6 @@
   }
   const nombreCli = cid => { const c = (X().CL || []).find(x => x.id === cid) || (M.personal && M.personal._p && M.personal._p.cliDe(cid)); return c ? c.name || c.txt || cid : cid; };
   const tramos = k => { const L = X().PASOS, i = Math.max(0, L.findIndex(x => x[0] === k)); return `<div class="tramos" role="img" aria-label="${esc((L[i] || [k, k])[1])}">${L.map((_, j) => `<i class="${j < i ? 'h' : j === i ? 'a' : ''}"></i>`).join('')}</div>`; };
-  const pasoTxt = k => (X().PASOS.find(x => x[0] === k) || [k, k])[1];
   const vacio = (t, s) => `<div class="vacio"><b>${esc(t)}</b>${s ? esc(s) : ''}</div>`;
   const mal = (t, a) => `<div class="mal" role="alert">${ic('alerta')}<span>${esc(t)}</span><button type="button" data-a="${a || 'reintentar'}">Reintentar</button></div>`;
 
@@ -1268,16 +1268,26 @@
       for (const [k, v] of HOY_SALE) if (v.n < n0) HOY_SALE.delete(k);   // applied before this read started: it already sees it
     } catch (e) { if (n0 > HOY_OK) L.error.hoy = 'No se pudo leer Hoy.'; }   // an older read that fails doesn't hide a newer one
   }
+  let CLI_N = 0, CLI_OK = 0;   // numbered, as Hoy's (D-507): an older read never replaces a newer one
   async function leerClientes() {
+    const n0 = ++CLI_N;
+    leerFallos();   // as in Hoy: what Zernio said is in the cards too (D-769); if it brings something, they are read again (clientesAlDia)
     try {
+      try { if (X().cob && X().cob.leer) await X().cob.leer(); } catch (e) { /* without its payments, no payment line nor what is urgent about them (D-770) */ }
       const R = await M.personal.datos({ modo: 'mes', desp: 0, avTareas: false }), boards = (await X().idbAll('boards')) || [];
       await cargarMinis((X().CL || []).map(c => c.foto));
       for (const c of X().CL || []) if (!KIT.has(c.id) && M.personal._p && M.personal._p.kitColor) { KIT.set(c.id, null); M.personal._p.kitColor(c.id, { boards }).then(v => { if (v) { KIT.set(c.id, v); if (RUTA.p === 'clientes') pintar(); } }, () => {}); }
       const esps = M.personal.esporadicos ? await M.personal.esporadicos() : [];   // the sporadic clients, with their next appointment (D-386)
-      try { if (X().cob && X().cob.leer) await X().cob.leer(); } catch (e) { /* without its payments, no payment line */ }
       for (const id of [...R.filas.map(f => f.c.id), ...esps.map(e => e.id)]) await leerLineas(id, true);   // its campaign in progress, under it (D-424)
-      L.clientes = { R, boards, esps }; L.error.clientes = '';
-    } catch (e) { L.error.clientes = 'No se pudo leer los clientes.'; }
+      if (n0 < CLI_OK) return;
+      CLI_OK = n0; L.clientes = { R, boards, esps }; L.error.clientes = '';
+    } catch (e) { if (n0 > CLI_OK) L.error.clientes = 'No se pudo leer los clientes.'; }
+  }
+  // Clientes in sight, read again when its cards got old: the moment of a post passed (they say its hour, «Siguiente: foto, hoy 19:00») or
+  // Zernio said something. Each minute, on coming back to the app and on entering it; what is in use waits (pintarSiQuieto)
+  function clientesAlDia() {
+    const C = L.clientes; if (RUTA.p !== 'clientes' || !C || !(C.viejo || X().ahora() >= C.R.hasta)) return false;
+    leerClientes().then(pintarSiQuieto); return true;
   }
   async function leerTareas() {
     try { L.tareas = await M.personal.lista(); L.sueltas = await M.personal.notasSueltas(); L.hechasHoy = M.personal.hechasHoy ? await M.personal.hechasHoy() : []; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
@@ -1361,7 +1371,8 @@
   const estAhora = (id, est0) => { const o = enCurso(null, id, 'cliEstado'); return o && o.valor ? o.valor.estado : est0; };
   function cestLista() {   // the list of Clientes shown and its states
     const C = L.clientes, esp = CVISTA === 'esporadicos', Es = X().estado; if (!C) return null;
-    const filas = C.R.filas, E = C.esps || [], estF = f => estAhora(f.c.id, Es ? Es.de(f.c) : 'activo'), estE = e => estAhora(e.id, e.estado || 'activo');
+    // a card, with the state being saved too: one put on pause stops asking at once (D-773)
+    const estF = f => Es ? Es.de(f.c) : 'activo', filas = C.R.filas.map(f => { const e = estAhora(f.c.id, estF(f)); return e === estF(f) ? f : C.R.con(f, e); }), E = C.esps || [], estE = e => estAhora(e.id, e.estado || 'activo');
     const kind = esp ? 'esporadicos' : 'mensuales', ce = cestDe(kind, esp ? E.map(estE) : filas.map(estF));
     return { kind, ce, filas: ce.k ? filas.filter(f => estF(f) === ce.k) : filas, esps: ce.k ? E.filter(e => estE(e) === ce.k) : E };
   }
@@ -1554,34 +1565,34 @@
   function pantClientes() {
     const C = L.clientes;
     let html = top() + `<main class="main" id="contenido">`;
-    if (!C) return html + `<div class="titulo"><h1>Clientes</h1></div>` + (L.error.clientes ? mal(L.error.clientes) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('clientes');
-    const m0 = C.R.V.w0.slice(0, 7), esp = CVISTA === 'esporadicos', Q = cestLista(), filas = Q.filas, E = Q.esps;   // only the state chosen (D-640)
+    // the part in the title (D-772): the bar below already says «Clientes»
+    const esp = CVISTA === 'esporadicos', tit = esp ? 'Esporádicos' : 'Mensuales';
+    if (!C) return html + `<div class="titulo"><h1>${tit}</h1></div>` + (L.error.clientes ? mal(L.error.clientes) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('clientes');
+    const Q = cestLista(), filas = Q.filas, E = Q.esps;   // only the state chosen (D-640)
     const n0 = (Q.ce.l.find(x => x.k === Q.ce.k) || {}).n || 0, pill = Q.ce.ver ? `<button type="button" class="mv-cest" data-a="cest" aria-haspopup="dialog" aria-label="${esc(`${X().estado.plural(Q.ce.k)}: ${n0}. Cambiar el estado que se ve`)}">${esc(X().estado.plural(Q.ce.k))} <span class="num">${n0}</span>${ic('abajo')}</button>` : '';
-    html += `<div class="titulo"><div class="mv-cest-h"><h1>Clientes</h1>${pill}</div><p>${esp ? esc(plural(E.filter(e => e.proxima).length, 'con cita próxima', 'con cita próxima')) : esc(cap1(MES()[+m0.slice(5, 7) - 1]))}</p></div>`;
+    html += `<div class="titulo"><div class="mv-cest-h"><h1>${tit}</h1>${pill}</div></div>`;
     // «Mensuales · Esporádicos», the Mac's piece (D-207): this tab remembers it, without a step back (D-386)
     html += `<div class="seg" role="tablist" aria-label="Clientes">${[['mensuales', 'Mensuales', C.R.filas.length], ['esporadicos', 'Esporádicos', (C.esps || []).length]].map(([k, t, n]) => `<button type="button" role="tab" class="${CVISTA === k ? 'on' : ''}" aria-selected="${CVISTA === k}" data-a="cvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
     if (esp) return html + (E.length ? `<div class="clis" style="margin-top:18px">${E.map(espFila).join('')}</div>` : vacio('Sin esporádicos', 'Se dan de alta en el escritorio.')) + '</main>' + tabs('clientes');
     if (!filas.length) return html + vacio('Sin clientes todavía', 'Se dan de alta en el escritorio.') + '</main>' + tabs('clientes');
-    html += `<div class="clis" style="margin-top:18px">${filas.map(f => {
-      const m = f.meses[0], B = m && m.B, key = B ? B.key : ((C.boards.filter(b => b.client === f.c.id).sort((a, b) => String(b.month).localeCompare(String(a.month)))[0]) || {}).key;
-      return dzCli(f.c.id, f.c.name, conLineas(f.c.id, `<button type="button" class="cli"${f.cont ? ` data-ir="cli/${esc(f.c.id)}"` : key ? ` data-ir="mes/${esc(key)}/lista/${esc(m && B ? m.m : '')}"` : ' disabled'}>
-      ${f.cont ? cliCont(f, m, B) : `<span class="cli-h" style="display:flex">${av(f.c.id, true)}<span class="nm"><b>${esc(f.c.name)}</b><span>${esc(plural(f.pubs, 'publicación', 'publicaciones'))} · ${esc(plural(f.hs, 'historia', 'historias'))}</span></span><span class="chev">${ic('der')}</span></span>
-      ${B ? tramos(m.paso) : `<div class="tramos" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`}
-      <span class="cli-p" style="display:flex"><span>${B ? `<b>${esc(pasoTxt(m.paso))}</b>` : 'Sin tablero este mes'}</span>${f.pubSin ? `<span class="acc num">${esc(plural(f.pubSin, 'sin programar', 'sin programar'))}</span>` : B ? '<span>Todo programado</span>' : ''}</span>`}
-    </button>`)); }).join('')}</div>`;
+    // the card, its order and its words, the core's, as in the Mac (D-768 to D-771); it opens its month
+    const P = M.personal._p, o = { av: id => av(id, true), hecho: ic('check'), reloj: ic('reloj'), der: ic('der') };
+    html += `<div class="clis" style="margin-top:18px">${P.porUrgencia(filas, C.R).map(f => {
+      const m = f.meses[0], B = m.B, key = B ? B.key : ((C.boards.filter(b => b.client === f.c.id).sort((a, b) => String(b.month).localeCompare(String(a.month)))[0]) || {}).key;
+      return dzCli(f.c.id, f.c.name, conLineas(f.c.id, `<button type="button" class="cli tj-b"${f.cont ? ` data-ir="cli/${esc(f.c.id)}"` : key ? ` data-ir="mes/${esc(key)}/lista/${esc(B ? m.m : '')}"` : ' disabled'}>${P.tarjetaHTML(f, o)}</button>`, true)); }).join('')}</div>`;
     return html + '</main>' + tabs('clientes');
   }
 
   // under a client in «Clientes» (D-424): its campaign in progress and its payment line, the Mac's (the core's); each its own button,
-  // never one inside the other: the campaign opens it, the payment its unpaid invoices
-  function conLineas(cid, b) {
+  // never one inside the other: the campaign opens it, the payment its unpaid invoices. In a card (D-768), its payment first, as in the Mac
+  function conLineas(cid, b, tj) {
     const l = lineasDe(cid, true), C0 = X().cob, mal = !!(C0 && C0.mal && C0.mal()), c = !mal && C0 && C0.linea ? C0.linea(cid) : null;
     if (!l.length && !c && !mal) return b;
     const cmp = l.map(x => `<button type="button" class="mv-clc" data-ir="cmp/${esc(x.id)}">${ic('bandera')}<span>${esc(x.nombre)}${x.faltaTxt ? ` <span class="m">· ${esc(x.faltaTxt)}</span>` : ''}</span></button>`).join('');
     // the core's line as it is, its amounts never split («73,50 € IVA» on one line: a hard space before «€» and «IVA»)
     const ctx = c ? esc(c.txt).replace(/ (€|IVA)(?= |$)/g, '\u00a0$1') : '';
     const cob = mal ? `<div class="mv-clo">${ic('alerta')}<span>No se pudieron leer sus cobros.</span></div>` : !c ? '' : c.k === 'ok' ? `<div class="mv-clo ok">${ic('check')}<span>${ctx}</span></div>` : `<button type="button" class="mv-clo ${c.k}" data-a="cobros" data-c="${esc(cid)}">${ic({ tarde: 'alerta', pend: 'reloj', sin: 'euro' }[c.k])}<span>${ctx}</span></button>`;   // all paid: nothing to open
-    return `<div class="mv-clw">${b}<div class="mv-clx">${cmp}${cob}</div></div>`;
+    return `<div class="mv-clw">${b}<div class="mv-clx${tj ? ' tj-x2' : ''}">${tj ? cob + cmp : cmp + cob}</div></div>`;
   }
   // its sessions, open tasks and notes, as its Mac block counts them (personal.js)
   const cuentasTxt = q => { if (!q) return ''; const c = (n, a, b) => n ? `<b class="num">${+n}</b> ${n === 1 ? a : b}` : ''; return [c(q.ses, 'sesión', 'sesiones'), c(q.tareas, 'tarea', 'tareas'), c(q.notas, 'nota', 'notas')].filter(Boolean).join(' · ') || 'Sin sesiones, tareas ni notas'; };   // its figures in ink (the drawing)
@@ -1617,13 +1628,6 @@
     const tot = `<div class="mv-tot"><div><span>Cobrado</span><b class="num">${esc(cb.cobrado)}</b></div><div${cb.hayPendiente ? ' class="pend"' : ''}><span>Pendiente</span><b class="num">${esc(cb.pendiente)}</b></div></div>`;
     html += sec('Cobros', cb.n, cb.mal ? mal('No se pudieron leer los cobros.') : cb.n ? tot + `<div class="lista">${cb.facturas.map(fac).join('')}</div>` : vacio('Sin cobros', 'Se apuntan en el escritorio.'));
     return html + '</main>' + tabs('clientes');
-  }
-
-  // un cliente de solo contenido (D-290): sus entregas en lugar de publicaciones, historias y pasos (lo cuenta personal.js)
-  function cliCont(f, m, B) {
-    const e = (m && m.ent) || { n: 0, h: 0 };
-    return `<span class="cli-h" style="display:flex">${av(f.c.id, true)}<span class="nm"><b>${esc(f.c.name)}</b><span>${esc(plural(f.ents || 0, 'entrega', 'entregas'))} · solo contenido</span></span><span class="chev">${ic('der')}</span></span>
-      <span class="cli-p" style="display:flex"><span><b>${e.n ? esc(`${e.h} de ${e.n} ${e.n === 1 ? 'entregada' : 'entregadas'}`) : 'Sin entregas este mes'}</b></span>${f.entSin ? `<span class="acc num">${esc(plural(f.entSin, 'sin entregar', 'sin entregar'))}</span>` : ''}</span>`;
   }
 
   // ---------- un cliente de solo contenido (D-312): su página, sin meses ----------
@@ -2390,6 +2394,7 @@
     const entraCmp = r.p === 'cmp' && (ULT_P !== 'cmp' || ULT_A !== r.a);   // a campaign, read again on entering (D-394): back from its meeting, with what was answered
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
+    const entraCl = r.p === 'clientes' && ULT_P !== 'clientes';   // drawn as it was read, and read again if it got old
     const entraAv = r.p === 'avisos' && ULT_P !== 'avisos';   // «Avisos» (D-474): lo encendido y este iPhone, leídos al entrar
     const entraAj = r.p === 'ajustes' && ULT_P !== 'ajustes';   // «Ajustes» (D-520): lo encendido, leído al entrar; el foco, en su título
     if ((r.p === 'pub' && (ULT_P !== 'pub' || ULT_A !== r.a || ULT_B !== r.b)) || (r.p === 'hoy' && ULT_P !== 'hoy')) leerFallos();   // lo que dijo Zernio, al entrar en una publicación o en Hoy (D-472)
@@ -2401,6 +2406,7 @@
       else if (entraConv) { relerConv(); if (r.p === 'mes' && L.vista.client) { const k = r.a; leerLineas(L.vista.client, true).then(() => { if (RUTA.p === 'mes' && RUTA.a === k) pintarSiQuieto(); }); } }   // back on its month (from its campaign): drawn at once, its line read and drawn again   // back on its month (from its campaign): its line, as it is now
     } else if (r.p === 'hoy' && !L.hoy && !L.error.hoy) { dibujar(pantHoy()); await leerHoy(); if (n !== pintando) return; }
     else if (r.p === 'clientes' && !L.clientes && !L.error.clientes) { dibujar(pantClientes()); await leerClientes(); if (n !== pintando) return; }
+    else if (r.p === 'clientes' && entraCl) clientesAlDia();
     else if (r.p === 'tareas' && !L.tareas && !L.error.tareas) { dibujar(pantTareas()); await leerTareas(); if (n !== pintando) return; }
     else if (r.p === 'ses' && (entra || !L.ses || L.ses.id !== r.a)) { dibujar(C.pantSes()); await leerSes(r.a, true); if (n !== pintando) return; }
     else if (r.p === 'cli' && (entraCli || !L.cli || L.cli.client !== r.a)) { dibujar(pantCli()); await leerCli(r.a); if (n !== pintando) return; }
@@ -3484,7 +3490,7 @@
   function alDia() {
     if (raiz.hidden || D.visibilityState === 'hidden' || ST.guardando) return false;   // un cambio a medias: al tic siguiente
     let d = ''; try { d = hoy(); } catch (e) { return false; }
-    if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return false; }
+    if (!DIA_LEIDO || d === DIA_LEIDO) { DIA_LEIDO = d; return clientesAlDia(); }
     DIA_LEIDO = d; releer(); return true;
   }
   W.setInterval(alDia, 60000); D.addEventListener('visibilitychange', alDia); W.addEventListener('pageshow', alDia);
@@ -4586,6 +4592,8 @@
   // cuando cambian los avisos (aquí, en otra pestaña o lo que dijo Zernio): la vista del tablero abierto y lo que se ve, como están ahora
   if (hayAv()) D.addEventListener('mesa-avisos', () => {
     try { if (L.vista) { const vv = MV().vista(); if (vv && vv.key === L.vista.key) L.vista = vv; } } catch (e) { /* la vista dice lo suyo */ }
+    if (L.clientes) L.clientes.viejo = true;   // its cards say what failed (D-769)
+    if (clientesAlDia()) return;
     if (RUTA.p === 'hoy' && L.hoy) leerHoy().then(pintarSiQuieto);   // una Programada que falló deja de «pasar sola»: Hoy la cuenta en «Se ha pasado»
     else pintarSiQuieto();
   });

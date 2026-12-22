@@ -20838,7 +20838,6 @@
   // un tablero con lo que el Mac haría solo al abrirlo: una Programada cuya hora pasó, un diseño vacío sin aplicar (D-090), una
   // Aprobada con una foto horizontal sin recorte guardado (su firma depende de las medidas) y una con su caption elegido
   async function tableroMovil() {
-    W.localStorage.setItem('mesa-movil-alcance', '3m');   // al día a propósito (D-625): su reloj es el 1 oct y sus tareas, de noviembre: «Más adelante» hasta 3M (HC7 y HC8 eligen el suyo)
     await tablero([pub(1), pub(2, 'Carrusel'), pub(3), pub(4, 'Reel')]);
     await poner('r1', [await foto('mv-h.jpg', 1600, 1000, '#7a4a3c')]);
     await poner('r3', [await foto('mv-v.jpg', 1200, 1500, '#3c6a7a')]);
@@ -21503,9 +21502,9 @@
     });
   });
 
-  prueba('MV28', 'Tareas desde el móvil (D-267): una tarea nueva con Intro se crea una vez aunque se pulse dos; una nota (su tipo en la barra, D-580); marcarla hecha; cada cambio coge y suelta la Mesa', async () => {
+  prueba('MV28', 'Tareas desde el móvil (D-267): una tarea nueva con Intro se crea una vez aunque se pulse dos; la barra no ofrece Nota (D-765); marcarla hecha; cada cambio coge y suelta la Mesa', async () => {
     const key = await tableroMovil(); await sinTareas();
-    const TXT = 'Llamar a la imprenta por las tarjetas de la sesión de diciembre', NOTA = 'La clienta prefiere tonos cálidos en las portadas de enero';
+    const TXT = 'Llamar a la imprenta por las tarjetas de la sesión de diciembre';
     await enMovilPagina(async () => {
       const C = await nubeCara(key);
       try {
@@ -21515,9 +21514,7 @@
         intro(); intro();
         await hasta(async () => (await tareaDe(TXT)).length && !M.nube.conTurno() && /Guardado/.test(avisoCara()), 15000, 'la tarea nueva');
         igual((await tareaDe(TXT)).length, 1, 'la tarea se creó dos veces');
-        sinAviso(); escribe(NOTA); W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.FocusEvent('focusin', { bubbles: true }));
-        { const b = W.document.querySelector('#movil [data-ntipo="nota"]'); ok(b && !b.closest('[hidden]') && b.getClientRects().length, 'al tocar la barra no se ve «Nota»'); b.click(); } W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));   // la nota: su tipo en la barra (D-580; antes, su botón)
-        await hasta(async () => (await tareaDe(NOTA)).some(t => t.tipo === 'nota') && /Guardado/.test(avisoCara()), 15000, 'la nota');
+        W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(!W.document.querySelector('#movil [data-ntipo="nota"]'), 'la barra sigue ofreciendo Nota');   // al día a propósito (D-765): en Tareas ya no se crean notas
         const id = (await tareaDe(TXT))[0].id;
         await hasta(() => W.document.querySelector(`#movil [data-a="hecha"][data-id="${id}"]`), 4000, 'la casilla de la tarea');
         sinAviso(); clicCara(`#movil [data-a="hecha"][data-id="${id}"]`);
@@ -22768,7 +22765,7 @@
         const arriba = C.sv.reg.get('tareas|' + id); ok(arriba && arriba.valor.cliente === cli && arriba.valor.subtareas.length === 4, 'no subió');
         ok(!W.localStorage.getItem('mesa-movil-ops2') && !W.localStorage.getItem('mesa-movil-ops'), 'quedó algo en la cola');
         // una nota: solo su texto; vacía no se guarda
-        await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`); sinAviso();   // al día a propósito: las notas, en su vista (D-387)
+        await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`); sinAviso();   // al día a propósito: una nota sin sitio, al final de «Sin fecha» (D-766)
         clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); h = await hojaCara('[data-ed="txt"]', 'la hoja de la nota');
         ok(!h.querySelector('[data-ed-abre]') && !h.querySelector('[data-ed="detalles"]'), 'la nota ofrece más que su texto');
         pon('[data-ed="txt"]', '   '); clicCara('#movil .hoja [data-ed-a="guardar"]'); await espera(80);
@@ -22962,14 +22959,16 @@
   const a43Contraste = (a, b) => { const x = a43Lum(a), y = a43Lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const a43Fondo = el => { for (let x = el; x; x = x.parentElement) { const c = W.getComputedStyle(x).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return 'rgb(255, 255, 255)'; };
 
-  prueba('MV64', '«Tareas N · Notas N» en la pestaña Tareas del iPhone (D-387): dos vistas, no dos listas; se entra en Tareas; Notas es #tareas/notas sin apilar; las notas con su cliente y «Hechas · N» plegado al final; el filtro de cliente vale en las dos; en Notas, Intro crea una nota', async () => {
+  prueba('MV64', 'Las notas ya no salen en Tareas (D-766, cambia D-387): una sin sitio (ni de un esporádico ni hecha), al final de «Sin fecha», con su cliente y sin contar en el número; el filtro vale; se abre, se cambia y se elimina; deslizarla solo ofrece «Eliminar»; sin ninguna, no hay grupo', async () => {
     const key = await tableroMovil(); await sinTareas();
-    const ahora = new W.Date().toISOString(), hoyD = M._in.hoy();
+    const ahora = new W.Date().toISOString(), hoyD = M._in.hoy(), esp = 'esmv64espora01';
     const R = [
+      { id: esp, tipo: 'esporadico', txt: 'Esporádico MV64', creada: ahora, at: ahora },
       { id: 'tkmv64hoy000001', tipo: 'tarea', txt: 'Tarea de hoy MV64', fecha: hoyD, creada: ahora, at: ahora },
       { id: 'tkmv64sinfecha1', tipo: 'tarea', txt: 'Tarea sin fecha MV64', creada: ahora, at: ahora },
       { id: 'ntmv64concli001', tipo: 'nota', txt: 'Nota con cliente MV64\nsegunda', cliente: CLIENTE, creada: ahora, at: ahora },
       { id: 'ntmv64sincli001', tipo: 'nota', txt: 'Nota sin cliente MV64', creada: '2026-09-01T09:00:00.000Z', at: ahora },
+      { id: 'ntmv64espor0001', tipo: 'nota', txt: 'Nota de un esporádico MV64', cliente: esp, creada: ahora, at: ahora },
       { id: 'ntmv64hecha0001', tipo: 'nota', txt: 'Nota hecha MV64', cliente: CLIENTE, hecha: ahora, creada: ahora, at: ahora }
     ];
     await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
@@ -22977,30 +22976,19 @@
       const C = await nubeCara(key);
       try {
         await M.movil.releer(); await irMovil('#tareas', '#movil [data-a="tvista"]');
-        const seg = () => [...W.document.querySelectorAll('#movil [data-a="tvista"]')], txt = b => b.textContent.replace(/\s+/g, ' ').trim();
-        igual(seg().map(txt), ['Tareas 2', 'Notas 2'], 'el selector');
-        ok(seg()[0].getAttribute('aria-selected') === 'true', 'no se entra en Tareas');
-        const ids = () => [...W.document.querySelectorAll('#movil .tarea [data-a="tver"]')].map(x => x.dataset.id);
-        ok(ids().includes('tkmv64hoy000001') && !ids().some(x => /^ntmv64/.test(x)), 'Tareas lleva notas o le faltan tareas: ' + ids().join(','));
-        const h0 = W.history.length;
-        clicCara('#movil [data-a="tvista"][data-v="notas"]');
-        await hasta(() => W.location.hash === '#tareas/notas' && W.document.querySelector('#movil [data-a="tvista"][data-v="notas"][aria-selected="true"]'), 3000, 'la vista de Notas');
-        igual(W.history.length, h0, 'el selector apiló historial');
-        igual(ids(), ['ntmv64sincli001', 'ntmv64concli001'], 'las notas (la más antigua primero, las hechas plegadas)');
-        ok(/Nota · 2 líneas/.test(W.document.querySelector('#movil [data-id="ntmv64concli001"]').textContent) && W.document.querySelector('#movil [data-id="ntmv64concli001"] .cn'), 'la nota sin su cliente');
-        ok(W.document.querySelector('#movil [data-nueva][data-nota]') && !W.document.querySelector('#movil [data-a="nfecha"]'), 'el campo de Notas no es el de una nota');
-        const hb = W.document.querySelector('#movil [data-a="nothechas"]'); ok(hb && /Hechas\s*1/.test(hb.textContent) && hb.getAttribute('aria-expanded') === 'false', '«Hechas · 1» plegado');
-        hb.click(); await hasta(() => ids().includes('ntmv64hecha0001'), 2000, '«Hechas» no se abre');
-        // el filtro de cliente, también en Notas
-        clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await hasta(() => !ids().includes('ntmv64sincli001'), 2000, 'el filtro no vale en Notas');
-        ok(ids().includes('ntmv64concli001') && ids().includes('ntmv64hecha0001'), 'el filtro quitó sus notas');
+        const ids = () => [...W.document.querySelectorAll('#movil .tarea [data-a="tver"]')].map(x => x.dataset.id), n = () => [...W.document.querySelectorAll('#movil [data-a="tvista"] span')].map(x => +x.textContent);
+        igual([ids(), n()], [['tkmv64hoy000001'], [1, 0, 1]], 'Hoy lleva notas, o cuentan');
+        clicCara('#movil [data-a="tvista"][data-v="sinfecha"]'); await hasta(() => W.location.hash === '#tareas/sinfecha' && ids().includes('ntmv64sincli001'), 3000, 'Sin fecha');
+        igual(ids(), ['tkmv64sinfecha1', 'ntmv64sincli001', 'ntmv64concli001'], 'lo de Sin fecha y, al final, las notas (la más antigua primero)');
+        const g = [...W.document.querySelectorAll('#movil main .mv-tks')].pop(); igual(mvTxt(g.querySelector('h2')).replace(/\s/g, ''), 'Notas2', 'su grupo');
+        ok(/Nota · 2 líneas/.test(W.document.querySelector('#movil [data-id="ntmv64concli001"]').textContent) && W.document.querySelector('#movil [data-id="ntmv64concli001"] .cn') && !g.querySelector('.casilla'), 'la nota sin su cliente, o con casilla');
+        igual([...W.document.querySelectorAll('#movil .mv-dzw[data-dz="ntmv64sincli001"] .mv-dzb')].map(b => b.textContent.trim()), ['Eliminar'], 'deslizar una nota sin sitio ofrece «Hecha»');
+        clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await hasta(() => !ids().includes('ntmv64sincli001'), 2000, 'el filtro no vale'); igual(ids(), ['ntmv64concli001'], 'el filtro');
         clicCara('#movil [data-a="tcli"][data-c=""]'); await espera(60);
-        // Intro en Notas crea una nota
-        const i = W.document.querySelector('#movil [data-nueva]'); i.value = 'Nota nueva MV64'; i.dispatchEvent(new W.Event('input', { bubbles: true }));
-        i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-        await hasta(async () => (await tareaDe('Nota nueva MV64')).some(t => t.tipo === 'nota') && /Guardado/.test(avisoCara()), 15000, 'la nota nueva');
-        // la pestaña Tareas vuelve a Tareas
-        clicCara('#movil .tabs [data-ir="tareas"]'); await hasta(() => W.location.hash === '#tareas' && W.document.querySelector('#movil [data-a="tvista"][data-v=""][aria-selected="true"]'), 3000, 'la pestaña no vuelve a Tareas');
+        // se cambia y se elimina, y con la última se va el grupo
+        clicCara('#movil [data-a="tver"][data-id="ntmv64sincli001"]'); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); W.document.querySelector('#movil .hoja [data-ed-a="cancelar"]').click(); await espera(450);
+        for (const id of ['ntmv64sincli001', 'ntmv64concli001']) { sinAviso(); W.document.querySelector(`#movil .mv-dzw[data-dz="${id}"] [data-a="dzelim"]`).click(); await hasta(async () => !(await M._in.idbGet('tareas', id)) && !ids().includes(id), 15000, 'eliminar ' + id); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(400); }
+        igual([W.document.querySelectorAll('#movil main .mv-tks').length, !!(await M._in.idbGet('tareas', 'ntmv64hecha0001')), !!(await M._in.idbGet('tareas', 'ntmv64espor0001'))], [1, true, true], 'sin notas queda su grupo, o se tocó otra');
       } finally { await C.fin(); }
     });
     await sinTareas();
@@ -23010,14 +22998,15 @@
     const ahora = new W.Date().toISOString(), hoyD = M._in.hoy();
     const R = [
       { id: 'tkmv65tarea0001', tipo: 'tarea', txt: 'Tarea que se elimina MV65', fecha: hoyD, detalles: 'con sus detalles', creada: ahora, at: ahora },
-      { id: 'ntmv65nota00001', tipo: 'nota', txt: 'Nota que se da por hecha MV65', creada: '2026-09-01T09:00:00.000Z', at: ahora },
-      { id: 'ntmv65nota00002', tipo: 'nota', txt: 'Otra nota MV65', creada: '2026-09-02T09:00:00.000Z', at: ahora }
+      { id: 'esmv65espora01', tipo: 'esporadico', txt: 'Esporádico MV65', creada: ahora, at: ahora },
+      { id: 'ntmv65nota00001', cliente: 'esmv65espora01', tipo: 'nota', txt: 'Nota que se da por hecha MV65', creada: '2026-09-01T09:00:00.000Z', at: ahora },
+      { id: 'ntmv65nota00002', cliente: 'esmv65espora01', tipo: 'nota', txt: 'Otra nota MV65', creada: '2026-09-02T09:00:00.000Z', at: ahora }
     ];
     await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
     await enMovilPagina(async () => {
       const C = await nubeCara(key);
       try {
-        await M.movil.releer(); await irMovil('#tareas/notas', '#movil .mv-dzw[data-dz="ntmv65nota00001"]');
+        await M.movil.releer(); await irMovil('#esp/esmv65espora01', '#movil .mv-dzw[data-dz="ntmv65nota00001"]');   // al día a propósito (D-766): las notas que se dan por hechas viven en la página de su esporádico
         const w = id => W.document.querySelector(`#movil .mv-dzw[data-dz="${id}"]`), dx = id => parseFloat(w(id).style.getPropertyValue('--dx')) || 0;
         const botones = id => [...w(id).querySelectorAll('.mv-dzb')].map(b => b.textContent.trim());
         const desliza = (id, ddx, ddy = 0, x0) => { const f = w(id).querySelector('.tarea'), r = f.getBoundingClientRect(), x = x0 != null ? x0 : r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); let pre = null; for (let k = 1; k <= 4; k++) { const e = toqueMv(f, 'touchmove', x + ddx * k / 4, y + ddy * k / 4); if (pre === null) pre = e.defaultPrevented; } toqueMv(f, 'touchend', x + ddx, y + ddy); return pre; };
@@ -23057,7 +23046,7 @@
         desliza('ntmv65nota00001', -150); await espera(60); sinAviso();
         w('ntmv65nota00001').querySelector('[data-a="dzhecha"]').click();
         await hasta(async () => !!(await M._in.idbGet('tareas', 'ntmv65nota00001')).hecha && /Guardado/.test(avisoCara()), 15000, '«Hecha»');
-        await hasta(() => W.document.querySelector('#movil [data-a="nothechas"]'), 4000, '«Hechas»'); clicCara('#movil [data-a="nothechas"]');
+        await hasta(() => W.document.querySelector('#movil [data-a="esphechas"]'), 4000, '«Hechas»'); clicCara('#movil [data-a="esphechas"]');
         await hasta(() => w('ntmv65nota00001'), 3000, 'la nota en «Hechas»');
         igual(botones('ntmv65nota00001'), ['Volver a notas', 'Eliminar'], 'los botones de una nota hecha');
         desliza('ntmv65nota00001', -150); await espera(60); sinAviso(); w('ntmv65nota00001').querySelector('[data-a="dzvolver"]').click();
@@ -23108,7 +23097,7 @@
         rm.scrollTop = 0; await espera(30); igual(mueve(rm.firstElementChild || rm, 0, 40), [true, true, true], 'la rueda arriba del todo deja pasar el gesto a la página');
         W.document.getElementById('movil').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(450);
         // una hoja larga: la de una nota de 60 líneas, sin teclado; se desplaza ella hasta su final, y luego nada
-        await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`); clicCara(`#movil [data-a="tver"][data-id="${nt}"]`);
+        await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`); clicCara(`#movil [data-a="tver"][data-id="${nt}"]`);
         const hl = await hojaCara('[data-ed="txt"]', 'la hoja de la nota larga'); await espera(400);
         const desl = [hl, ...hl.querySelectorAll('*')].find(n => { const cs = W.getComputedStyle(n); return /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1; });
         ok(desl, 'en la hoja de la nota larga no hay nada que se desplace');
@@ -23817,7 +23806,7 @@
     await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put({ id: nt, tipo: 'nota', txt: TX, creada: ahora, at: ahora }, nt); });
     try {
       await enMovilPagina(async () => {
-        await M.movil.releer(); await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`);
+        await M.movil.releer(); await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`);
         clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); await espera(400);
         const md = W.document.getElementById('movil'), cn = W.document.querySelector('#movil .hoja.on [data-ed="txt"]');
         ok(cn && cn._esc, 'escritura.js no está encendido en la nota');
@@ -24103,7 +24092,7 @@
       await enMovilPagina(async () => {
         const T = tecladoFalso(), hoja = () => W.document.querySelector('#movil .hoja.on'), caja = () => hoja().getBoundingClientRect(), pie = () => hoja().querySelector('.pie').getBoundingClientRect(), preg = () => !!(hoja() && hoja().querySelector('.mv-desc-t'));
         try {
-          await M.movil.releer(); await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nc}"]`);   // al día a propósito: las notas, en su vista (D-387)
+          await M.movil.releer(); await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nc}"]`);   // al día a propósito: una nota sin sitio, al final de «Sin fecha» (D-766)
           // una nota corta: con el teclado, la hoja va de arriba a encima del teclado
           clicCara(`#movil [data-a="tver"][data-id="${nc}"]`); await hojaCara('[data-ed="txt"]', 'la hoja de la nota corta'); await espera(400);   // la hoja ya subida
           hoja().querySelector('[data-ed="txt"]').focus(); await T.abrir(336);
@@ -24169,7 +24158,7 @@
         const guardado = async que => { await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, que); sinAviso(); };
         try {
           for (const x of [N0, T0, S0]) C.sv.escribirMac('tareas', x.id, x);
-          await M.movil.releer(); await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`);   // al día a propósito: las notas, en su vista (D-387)
+          await M.movil.releer(); await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`);   // al día a propósito: una nota sin sitio, al final de «Sin fecha» (D-766)
           // la nota: el campo del ordenador, con sus marcas dibujadas
           clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la hoja de la nota');
           const cn = hoja().querySelector('[data-ed="txt"]');
@@ -24234,7 +24223,7 @@
           // sin red: la nota se lee con sus marcas, sin escribir (revisión del lote B)
           W.dispatchEvent(new W.Event('offline')); await espera(150);
           try {
-            await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`); clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la nota sin red');   // al día a propósito: las notas, en su vista (D-387)
+            await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`); clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la nota sin red');   // al día a propósito: una nota sin sitio, al final de «Sin fecha» (D-766)
             const off = hoja().querySelector('[data-ed="txt"]'); ok(!off.isContentEditable && off.querySelector('.pp-em.vi') && off.querySelector('.pp-el.se'), 'sin red, la nota sale en crudo o se puede escribir');
             clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(450);
           } finally { W.dispatchEvent(new W.Event('online')); await espera(100); }
@@ -24250,7 +24239,7 @@
     await M._in.diario.sinDiario('tareas', 'readwrite', st => { st.put({ id: nt, tipo: 'nota', txt: LN.join('\n'), creada: ahora, at: ahora }, nt); });
     try {
       await enMovilPagina(async () => {
-        await M.movil.releer(); await irMovil('#tareas/notas', `#movil [data-a="tver"][data-id="${nt}"]`);   // al día a propósito: las notas, en su vista (D-387)
+        await M.movil.releer(); await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`);   // al día a propósito: una nota sin sitio, al final de «Sin fecha» (D-766)
         clicCara(`#movil [data-a="tver"][data-id="${nt}"]`); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); await espera(400);
         const h = W.document.querySelector('#movil .hoja.on'), cn = h.querySelector('[data-ed="txt"]'), capa = cn.parentNode.querySelector('.pp-ecapa');
         // como mide Safari: un rango que empieza justo tras un «\n» (en el mismo trozo o al final del de arriba) da antes una caja vacía al final
@@ -25453,7 +25442,7 @@
     } finally { if (M.personal) await M.personal.set({ vista: 'lista', ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('AN2', 'En el iPhone, las marcas del Mac, sacadas del núcleo (D-300, D-287): en Hoy, con «Tareas», una tarea de hoy sin hacer va tintada en amarillo con su franja, una pasada en rojo, una hecha tachada, sobre el tinte la baldosa sin fondo; en Tareas, cada tarea con su marca (mañana, la franja) y «N se han pasado» en rojo', async () => {
+  prueba('AN2', 'En el iPhone, las marcas del Mac, sacadas del núcleo (D-300, D-287): en Hoy, con «Tareas», una tarea de hoy sin hacer va tintada en amarillo con su franja, una pasada en rojo, una hecha tachada, sobre el tinte la baldosa sin fondo; en Tareas, cada tarea con su marca (mañana, la franja) y «Se ha pasado» en rojo', async () => {
     await tableroMovil();
     const h = M._in.hoy(), d = n => new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + n)).toISOString().slice(0, 10);
     const t = async (txt, fecha) => (await M.personal.tarea({ txt, fecha, cliente: CLIENTE })).id;
@@ -25483,10 +25472,11 @@
         ok(reglasDe(/\.fila:is\(\.mk-hoy,\s*\.mk-man\) \.hr/).some(r => /--chg/.test(r.style.color)), 'la hora de mañana no va en --chg, como en el Mac');
         const P = M.personal._p, h0 = M._in.hoy(); igual(P && P.marcaT ? [d(0), d(1), d(-2)].map(f => P.marcaT({ tipo: 'tarea', fecha: f }, h0)) : null, ['hoy', 'man', 'pasado'], 'el iPhone no tiene la marca del núcleo para una fecha cambiada a medio guardar');
         await irMovil('#tareas', '#movil .tarea');
-        clicCara('#movil [data-a="hhoy"]'); await hasta(() => fila('#movil .tarea', 'AN2 hecha'), 2000, '«Hechas hoy» no se abre');   // al día a propósito (D-411): la hecha, en «Hechas hoy»
-        igual(['AN2 de hoy', 'AN2 de mañana', 'AN2 pasada', 'AN2 hecha'].map(x => mk(fila('#movil .tarea', x))), ['mk-hoy', 'mk-man', 'mk-pasado', 'hecha'], 'las marcas de Tareas');
-        const r = W.document.querySelector('#movil .titulo p .roja');
-        ok(r && /se ha(n)? pasado/.test(r.textContent) && rgbDe(cs(r).color).join() === rgbDe(tok('--red')).join(), '«N se han pasado» no va en rojo: ' + (r ? r.outerHTML : W.document.querySelector('#movil .titulo').innerHTML));
+        // al día a propósito (D-762, D-763): lo de mañana va en «Esta semana»; lo hecho hoy, abierto; y lo pasado lo dice su grupo, en rojo, sin línea bajo el título
+        igual(['AN2 de hoy', 'AN2 pasada', 'AN2 hecha'].map(x => mk(fila('#movil .tarea', x))), ['mk-hoy', 'mk-pasado', 'hecha'], 'las marcas de Tareas');
+        const r = W.document.querySelector('#movil main .sec-h.roja h2');
+        ok(r && /Se ha pasado/.test(r.textContent) && rgbDe(cs(r).color).join() === rgbDe(tok('--red')).join() && rgbDe(cs(r.querySelector('.n')).color).join() === rgbDe(tok('--red')).join() && !W.document.querySelector('#movil .titulo p'), '«Se ha pasado» y su número no van en rojo: ' + (r ? r.outerHTML : W.document.querySelector('#movil main').innerHTML.slice(0, 400)));
+        await irMovil('#tareas/semana', '#movil .tarea'); igual(mk(fila('#movil .tarea', 'AN2 de mañana')), 'mk-man', 'la marca de mañana');
       });
     } finally { await sinTareas(); }
   });
@@ -30035,7 +30025,7 @@
     } finally { await epFin(); }
   });
 
-  prueba('XC4', 'Tareas · «Hechas hoy · N» en el iPhone (D-411): plegada al final de la lista de Tareas, sacada del núcleo; abierta enseña las de hoy; el filtro de cliente vale; en Notas no sale', async () => {
+  prueba('XC4', 'Tareas · «Hechas hoy · N» en el iPhone (D-411): al final de Hoy, abierta (D-763), sacada del núcleo; el filtro de cliente vale; en las otras partes no sale', async () => {
     const key = await tableroMovil(); await sinTareas();
     const ahora = new W.Date().toISOString(), hoyD = M._in.hoy();
     const R = [
@@ -30049,14 +30039,13 @@
       try {
         await M.movil.releer(); await irMovil('#tareas', '#movil [data-a="tvista"]');
         const ids = () => [...W.document.querySelectorAll('#movil .tarea [data-a="tver"]')].map(x => x.dataset.id);
-        ok(ids().includes('tkxc4pend00001') && !ids().some(x => /hecha/.test(x)), 'la lista enseña las hechas de hoy: ' + ids().join());
-        const hb = W.document.querySelector('#movil [data-a="hhoy"]');
-        ok(hb && /Hechas hoy\s*2/.test(hb.textContent) && hb.getAttribute('aria-expanded') === 'false', '«Hechas hoy · 2» plegada: ' + (hb && hb.textContent));
-        ok(hb.compareDocumentPosition(W.document.querySelector('#movil [data-id="tkxc4pend00001"]')) & 2, 'no va al final de la lista');
-        hb.click(); await hasta(() => ids().includes('tkxc4hecha0001') && ids().includes('tkxc4hecha0002'), 2000, '«Hechas hoy» no se abre');
+        // al día a propósito (D-763): en la pestaña sale abierta, sin botón, y al final
+        const g = [...W.document.querySelectorAll('#movil main .mv-tks')].pop();
+        ok(/Hechas hoy\s*2/.test(g.querySelector('h2').textContent) && !W.document.querySelector('#movil [data-a="hhoy"]'), '«Hechas hoy» no sale abierta: ' + g.textContent);
+        igual([ids()[0], ids().slice(1).sort(), g.querySelectorAll('.tarea.hecha').length], ['tkxc4pend00001', ['tkxc4hecha0001', 'tkxc4hecha0002'], 2], 'no van al final de la lista, tachadas');
         clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await hasta(() => !ids().includes('tkxc4hecha0002'), 2000, 'el filtro no vale en «Hechas hoy»');
-        clicCara('#movil [data-a="tvista"][data-v="notas"]'); await hasta(() => W.location.hash === '#tareas/notas', 3000, 'Notas');
-        ok(!W.document.querySelector('#movil [data-a="hhoy"]'), 'en Notas sale «Hechas hoy»');
+        for (const v of ['semana', 'sinfecha']) { clicCara(`#movil [data-a="tvista"][data-v="${v}"]`); await hasta(() => W.location.hash === '#tareas/' + v, 3000, v); await espera(60); ok(!ids().some(x => /hecha/.test(x)), 'en ' + v + ' sale «Hechas hoy»'); }
+        clicCara('#movil [data-a="tcli"][data-c=""]'); await espera(60);
       } finally { await C.fin(); }
     });
   });
@@ -33342,11 +33331,11 @@
         const C = await nubeCara(key);
         try {
           relojEn('2026-11-02T10:00:00+01:00'); await M.movil.releer();
-          await irMovil('#tareas', '#movil .mv-dzw[data-dz="ss-za7a"]');
+          await irMovil('#tareas/semana', '#movil .mv-dzw[data-dz="ss-za7a"]');   // al día a propósito (D-764): las dos, en «Más adelante», de Esta semana
           const SM = M.sesiones.movil, vista0 = SM.vista, nHojas = () => W.document.querySelectorAll('#movil .hoja').length;
           // una sesión hecha hoy, en «Hechas hoy · N»: también se desliza (D-501)
-          clicCara('#movil [data-a="hhoy"]'); await hasta(() => zaW('ss-za7c'), 3000, 'la sesión hecha hoy, en «Hechas hoy»');
-          igual(zaBotones('ss-za7c'), zaDos, 'los botones de una sesión hecha hoy');
+          await irMovil('#tareas', '#movil .mv-dzw[data-dz="ss-za7c"]');
+          igual(zaBotones('ss-za7c'), zaDos, 'los botones de una sesión hecha hoy'); await irMovil('#tareas/semana', '#movil .mv-dzw[data-dz="ss-za7a"]');
           let nV = 0;
           try {
             // no se pudo leer
@@ -33361,7 +33350,7 @@
               igual([zaDx('ss-za7a'), bL.getAttribute('aria-busy'), nHojas()], [-176, 'true', 0], 'mientras lee, su fila se cerró o su botón no dice que está ocupado (el toque parece perdido)'); }
             await irMovil('#clientes', '#movil .titulo'); await espera(500);
             igual(nHojas(), 0, 'abrió su hoja en otra pantalla');
-            await irMovil('#tareas', '#movil .mv-dzw[data-dz="ss-za7a"]');
+            await irMovil('#tareas/semana', '#movil .mv-dzw[data-dz="ss-za7a"]');
             // cerrar la fila mientras lee (tocar fuera es «no»): nada, y su botón no se queda ocupado
             await zaAbre('ss-za7a'); zaToque(zaW('ss-za7a').querySelector('[data-a="dzsesfecha"]')); await espera(40);
             zaToque(W.document.querySelector('#movil .titulo h1')); await espera(700);
@@ -39039,36 +39028,33 @@
     } finally { await sinTareas(); await yeFin(); }
   }
 
-  prueba('GD1', 'La barra de Tareas crea los cuatro (D-580): sin «+ Nuevo» ni el botón de nota; al tocarla salen Tarea · Nota · Sesión · Reunión (Tarea elegida; en Notas, Nota), de 44 px, que caben a 375 px; elegir uno no escribe nada y deja el teclado en el campo; vacía, tocar fuera los pliega; una nota y una tarea de texto largo se crean con Intro', async () => {
+  prueba('GD1', 'La barra de Tareas crea los cuatro (D-580): sin «+ Nuevo» ni el botón de nota; al tocarla salen Tarea · Sesión · Reunión (sin Nota, D-765; Tarea elegida), de 44 px, que caben a 375 px; elegir uno no escribe nada y deja el teclado en el campo; vacía, tocar fuera los pliega; una tarea de texto largo se crea con Intro', async () => {
     await gdEnCara(async () => {
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
       ok(!W.document.querySelector('#movil [data-a="tnuevo"]') && !W.document.querySelector('#movil [data-a="nnota"]'), 'siguen «+ Nuevo» o el botón de nota');
       ok(!gdVe(), 'los tipos se ven sin tocar la barra');
       gdFoco(); ok(gdVe(), 'al tocarla no salen los tipos');
-      igual(gdTipos(), ['tarea*', 'nota', 'sesion', 'reunion'], 'los tipos de Tareas');
+      igual(gdTipos(), ['tarea*', 'sesion', 'reunion'], 'los tipos de Tareas');   // al día a propósito (D-765): sin Nota
       const malos = [...gdNb().querySelectorAll('[data-ntipo]')].filter(b => { const d = diana(b); return d.w < 43.5 || d.h < 43.5 || b.scrollWidth > b.clientWidth + 1; }).map(b => b.dataset.ntipo);
       ok(!malos.length, 'un tipo de menos de 44 px o cortado a 375: ' + malos.join(', '));
       ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
-      const NOTA = 'Nota GD1: la clienta prefiere los tonos cálidos';
-      gdEscribe(NOTA);
+      const MEDIAS = 'GD1: la clienta prefiere los tonos cálidos';
+      gdEscribe(MEDIAS);
       const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage), in0 = gdIn(), cont0 = in0.parentNode;
       // Safari cierra el teclado si el campo con el foco se cambia o se mueve, o si un toque en otro botón se lo quita
       const md = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true });
-      gdNb().querySelector('[data-ntipo="nota"]').dispatchEvent(md);
+      gdNb().querySelector('[data-ntipo="sesion"]').dispatchEvent(md);
       ok(md.defaultPrevented, 'tocar un tipo con el teclado abierto le quita el foco al campo (mousedown)');
       const md2 = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true });
       W.document.querySelector('#movil main').dispatchEvent(md2);
       ok(!md2.defaultPrevented, 'un toque fuera de los tipos no deja quitar el foco');
-      gdTipo('nota'); await espera(30);
-      igual(gdTipos(), ['tarea', 'nota*', 'sesion', 'reunion'], 'Nota no quedó elegida');
+      gdTipo('sesion'); await espera(30);
+      igual(gdTipos(), ['tarea', 'sesion*', 'reunion'], 'Sesión no quedó elegida');
       ok(gdIn() === in0 && in0.parentNode === cont0 && in0.isConnected, 'elegir un tipo cambió o movió el campo (Safari cierra el teclado)');
-      ok(gdIn().hasAttribute('data-nota') && gdIn().value === NOTA && !gdNb().querySelector('[data-a="nfecha"]'), 'el campo de una nota (sin fecha) o perdió el texto');
+      ok(gdIn().value === MEDIAS && gdNb().querySelector('[data-a="nfecha"]'), 'el campo perdió el texto o su fecha');
       igual(W.document.activeElement, gdIn(), 'elegir un tipo quitó el teclado del campo');
       igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir un tipo escribió');
-      gdIntro(); await hasta(async () => (await tareaDe(NOTA)).length && /Guardado/.test(avisoCara()), 15000, 'la nota');
-      ok(/Guardado en Notas\./.test(avisoCara()), 'una nota creada en Tareas no dice dónde está: ' + avisoCara());
-      const n = (await tareaDe(NOTA))[0]; igual([n.tipo, n.fecha || '', n.cliente || ''], ['nota', '', ''], 'la nota creada');
-      igual([gdIn().value, gdTipos()[0]], ['', 'tarea*'], 'la barra no se vació o no volvió a Tarea');
+      gdEscribe(''); gdTipo('tarea'); await espera(30);
       // vacía, un toque fuera la pliega, después del toque (si no, lo de debajo sube y el clic cae en otra cosa); con texto, no
       const fuera = () => W.document.querySelector('#movil main'), pd = () => fuera().dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true }));
       gdFoco(); pd(); await espera(30);
@@ -39077,14 +39063,14 @@
       ok(!gdVe(), 'vacía, tocar fuera no plegó los tipos');
       gdFoco(); pd(); await espera(950); ok(!gdVe(), 'sin clic (al deslizar), no se plegaron');
       gdFoco(); pd(); gdNb().querySelector('[data-ntipo="sesion"]').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); gdTipo('sesion'); await espera(950);
-      igual([gdVe(), gdTipos()[2]], [true, 'sesion*'], 'tocar la barra tras deslizar: se plegó o volvió a Tarea'); gdTipo('tarea'); await espera(30);
+      igual([gdVe(), gdTipos()[1]], [true, 'sesion*'], 'tocar la barra tras deslizar: se plegó o volvió a Tarea'); gdTipo('tarea'); await espera(30);
       gdFoco(); gdEscribe('a'); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
       ok(gdVe(), 'con texto, tocar fuera plegó los tipos');
       // elegir el tipo de su sitio no lo deja «elegido»: vacía, se pliega; y con otro elegido, al plegarse vuelve al de su sitio
-      gdEscribe(''); gdTipo('nota'); gdTipo('tarea'); await espera(30); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
-      ok(!gdVe(), 'tras elegir Nota y Tarea, vacía, no se plegó');
+      gdEscribe(''); gdTipo('reunion'); gdTipo('tarea'); await espera(30); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
+      ok(!gdVe(), 'tras elegir Reunión y Tarea, vacía, no se plegó');
       gdFoco(); gdTipo('sesion'); await espera(30); pd(); fuera().dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await espera(30);
-      ok(!gdVe(), 'vacía con Sesión, no se plegó'); gdFoco(); igual([gdTipos()[0], gdIn().placeholder], ['tarea*', 'Nueva tarea'], 'al plegarse no volvió a Tarea');
+      ok(!gdVe(), 'vacía con Sesión, no se plegó'); gdFoco(); igual([gdTipos()[0], gdIn().placeholder], ['tarea*', 'Nueva tarea para hoy'], 'al plegarse no volvió a Tarea');
       // con VoiceOver (sin teclado), el foco sigue en el tipo elegido
       { const tb = gdNb().querySelector('[data-ntipo="reunion"]'), tt = gdNb().querySelector('[data-ntipo="tarea"]'); tb.focus(); tb.click(); await espera(30);
         ok(gdNb().querySelector('[data-ntipo="reunion"]') === tb && gdNb().querySelector('[data-ntipo="tarea"]') === tt && tb.isConnected, 'elegir el tipo cambió sus botones (VoiceOver pierde su cursor)');
@@ -39095,17 +39081,13 @@
       ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'el texto largo saca la página de lado');
       gdIntro(); await hasta(async () => (await tareaDe(LARGO.trim())).length && /Guardado/.test(avisoCara()), 15000, 'la tarea larga');
       igual((await tareaDe(LARGO.trim()))[0].tipo, 'tarea', 'la tarea larga');
-      // con algo escrito, cambiar de pestaña no cambia el tipo que se ve; vacía, vuelve al de su sitio
-      gdEscribe('Texto GD1');
-      await irMovil('#tareas/notas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60);
-      gdFoco(); igual([gdTipos()[0], gdIn().value, gdIn().hasAttribute('data-nota')], ['tarea*', 'Texto GD1', false], 'con texto, en Notas cambió a Nota');
+      // con algo escrito, cambiar de parte no cambia el tipo que se ve ni lo pierde; vacía, vuelve a Tarea (D-765)
+      gdEscribe('Texto GD1'); gdTipo('reunion'); await espera(30);
+      await irMovil('#tareas/semana', '#movil .mv-nb[data-parte="semana"] [data-nueva]'); await espera(60);
+      gdFoco(); igual([gdTipos()[2], gdIn().value], ['reunion*', 'Texto GD1'], 'con texto, en otra parte cambió');
       gdEscribe(''); gdTipo('sesion'); await espera(30);
-      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]:not([data-nota])'); await espera(60);
-      gdFoco(); igual(gdTipos()[0], 'tarea*', 'vacía, el tipo elegido siguió en otra pestaña');
-      // en Notas, Nota viene elegida
-      await irMovil('#tareas/notas', '#movil .mv-nb[data-nb="t"] [data-nueva][data-nota]');
-      gdFoco(); igual(gdTipos(), ['tarea', 'nota*', 'sesion', 'reunion'], 'en Notas no viene Nota');
-      ok(!W.document.querySelector('#movil [data-a="nfecha"]'), 'en Notas, la barra con fecha');
+      await irMovil('#tareas', '#movil .mv-nb[data-parte="hoy"] [data-nueva]'); await espera(60);
+      gdFoco(); igual(gdTipos()[0], 'tarea*', 'vacía, el tipo elegido siguió en otra parte');
     });
   });
 
@@ -39113,13 +39095,13 @@
     await gdEnCara(async C => {
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
       gdEscribe('Sesión GD2'); await gdFecha('2026-11-12');
-      gdTipo('sesion'); await espera(30); igual(gdIn().placeholder, 'Nueva sesión', 'el campo no dice «Nueva sesión»');
+      gdTipo('sesion'); await espera(30); igual(gdIn().placeholder, 'Nueva sesión', 'el campo no dice «Nueva sesión»');   // con otro día elegido, sin «para hoy»: lo dice su botón (D-765)
       clicCara('#movil .mv-nb[data-nb="t"] [data-a="nfecha"]'); { const hf = await hojaCara('[data-dia="2026-11-12"]', 'la hoja de la fecha de la sesión'); igual(mvTxt(hf.querySelector('h2')), 'Fecha de la sesión', 'la hoja de la fecha'); }
       clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(80);
       gdIntro(); let h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
       igual([mvTxt(h.querySelector('h2')), h.querySelector('[data-ct="txt"]').value, mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), mvTxt(h.querySelector('.ex'))], ['Nueva sesión', 'Sesión GD2', 'Jue 12 nov', 'Elige su cliente'], 'lo que trae de la barra');
       h.querySelector('[data-ct-a="no"]').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, '«Cancelar» sin cambios no la cerró'); await espera(60);
-      igual([gdIn().value, gdTipos()[2]], ['Sesión GD2', 'sesion*'], '«Cancelar» vació la barra');
+      igual([gdIn().value, gdTipos()[1]], ['Sesión GD2', 'sesion*'], '«Cancelar» vació la barra');
       gdIntro(); h = await hojaCara('[data-ct="txt"]', 'la hoja otra vez');
       h.querySelector('[data-ct-a="si"]').click(); await espera(60);
       igual(mvTxt(W.document.querySelector('#movil .hoja .resp-err')), 'Elige su cliente.', 'sin cliente');
@@ -39134,7 +39116,7 @@
       sinAviso(); const LARGO = 'Reunión GD2 ' + 'x'.repeat(200);
       gdEscribe(LARGO); await gdCliente(CLIENTE); gdTipo('reunion'); await espera(30);
       gdIntro(); h = await hojaCara('[data-ct="txt"]', 'la hoja de la reunión');
-      igual([mvTxt(h.querySelector('h2')), mvTxt(h.querySelector('.ex')), h.querySelector('[data-ct="txt"]').value.length, mvTxt(h.querySelector('[data-ct-abre="fecha"] .v'))], ['Nueva reunión', NOMBRE, 120, 'Sin fecha'], 'la reunión con lo de la barra');
+      igual([mvTxt(h.querySelector('h2')), mvTxt(h.querySelector('.ex')), h.querySelector('[data-ct="txt"]').value.length, mvTxt(h.querySelector('[data-ct-abre="fecha"] .v'))], ['Nueva reunión', NOMBRE, 120, 'Jue 5 nov'], 'la reunión con lo de la barra');   // al día a propósito (D-765): nace con el día de su parte
       h.querySelector('[data-ct-a="si"]').click(); await xfGuardado('crear la reunión');
       const r = (await M._in.idbAll('tareas')).find(t => t.tipo === 'sesion' && t.sesion.clase === 'reunion');
       ok(r && r.txt === LARGO.slice(0, 120) && r.sesion.visible === false && (r.clientes || [r.cliente]).includes(CLIENTE), 'la reunión creada: ' + json(r && { txt: r.txt.length, visible: r.sesion.visible }));
@@ -39143,7 +39125,7 @@
 
   prueba('GD3', 'La campana de la barra (D-581): solo con fecha y en una tarea; sin elegir, «Sin aviso» en --mute; su hoja es la de la fila «Aviso» y elegir no escribe nada; quitar la fecha quita lo elegido; al crear, la tarea y después su aviso (avisoCosa, atado a ella), aplicados en ese orden, y arriba los dos', async () => {
     await gdEnCara(async C => {
-      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      await irMovil('#tareas/sinfecha', '#movil .mv-nb[data-nb="t"] [data-nueva]');   // al día a propósito (D-765): sin fecha de serie, en su parte
       const TXT = 'Tarea GD3 con aviso'; gdEscribe(TXT);
       ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'sin fecha hay campana');
       await gdFecha('2026-11-04'); ok(/4 nov/.test(mvTxt(gdNb().querySelector('.nueva-meta [data-a="nfecha"]'))), 'no se pudo poner una fecha pasada');
@@ -39152,7 +39134,7 @@
       let b = W.document.querySelector('#movil [data-a="naviso"]'); ok(b, 'con fecha no sale la campana');
       igual([mvTxt(b), b.classList.contains('mv-nb-avno'), W.getComputedStyle(b).color, b.getAttribute('aria-label')], ['Sin aviso', true, gdCol('--mute'), 'Aviso: Como las tareas\u00a0· apagado'], 'la campana sin elegir');
       const d = diana(b); ok(d.h >= 43.5, 'la campana de ' + Math.round(d.h) + ' px de alto');
-      gdTipo('nota'); await espera(30); ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'una nota con campana'); gdTipo('tarea'); await espera(30);
+      gdTipo('sesion'); await espera(30); ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'una sesión con campana (la lleva su hoja)'); gdTipo('tarea'); await espera(30);
       const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage);
       await gdCampana();
       igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir el aviso escribió');
@@ -39234,7 +39216,7 @@
 
   prueba('GD5', 'La hoja de una sesión o una reunión nueva lleva su «Aviso» (D-581): solo con fecha, bajo «Hora»; «Como las sesiones» (o «las reuniones»); quitar la fecha lo devuelve a eso; al crear, la sesión y después su aviso, atado a ella', async () => {
     await gdEnCara(async C => {
-      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      await irMovil('#tareas/sinfecha', '#movil .mv-nb[data-nb="t"] [data-nueva]');   // al día a propósito (D-765): sin fecha de serie, en su parte
       gdEscribe('Sesión GD5'); await gdCliente(CLIENTE); gdTipo('sesion'); await espera(30);
       gdIntro(); let h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
       const filas = () => [...W.document.querySelectorAll('#movil .hoja .grupo [data-ct-abre]')].map(x => x.dataset.ctAbre);
@@ -42086,7 +42068,7 @@
       try { igual(await socio(), [], 'el tablero abierto, sin guardar, no cuenta como está'); } finally { M._in.S.slots = sl0; }
     } finally { P.getAll = ga0; }
   });
-  prueba('HC6', 'El alcance de la Lista del Mac, 1S · 1M · 3M (D-625): sin «2M»; un «2m» guardado abre en 3M sin escribir nada; la regla es una, la que lee también el iPhone', async () => {
+  prueba('HC6', 'El alcance de la Lista del Mac, 1S · 1M · 3M (D-625): sin «2M»; un «2m» guardado abre en 3M sin escribir nada', async () => {
     await M.flush();
     W.localStorage.setItem('mesa-pp-alcance', '2m');
     try {
@@ -42101,129 +42083,42 @@
       igual(W.localStorage.getItem('mesa-pp-alcance'), '2m', 'abrir escribió el alcance');
     } finally { W.localStorage.removeItem('mesa-pp-alcance'); paginaCerrada(); }
   });
-  prueba('HC7', '«Más adelante» del iPhone, hasta 1S · 1M · 3M (D-625): el segmentado en su cabecera, pequeño y a 44 px de toque; empieza en 1M; solo recorta «Más adelante» (lo vencido, hoy, mañana, lo de varios días que dura y «Sin fecha», siempre), tareas, sesiones y reuniones por igual, con la regla del Mac; lo recuerda su aparato (no el del Mac); vacío por el recorte, su cabecera se queda; Notas no lo lleva', async () => {
+  prueba('HC7', '«Más adelante» del iPhone, sin 1S · 1M · 3M (D-764, cambia D-625 solo en el iPhone): al final de «Esta semana», todo lo que pasa de siete días, también a cuatro meses, por orden y con su día a la derecha; lo que recordaba el aparato ni se lee ni se cambia; el alcance del Mac sigue igual', async () => {
     const key = await tableroMovil(); await sinTareas(); await seListo();
     const ahora = '2026-11-01T09:00:00.000Z', t = (id, txt, fecha, mas = {}) => ({ id, tipo: 'tarea', txt, ...(fecha ? { fecha } : {}), creada: ahora, at: ahora, ...mas });
-    const R = [t('tkhc7pasad01', 'HC7 vencida', '2026-11-01'), t('tkhc7hoy0001', 'HC7 hoy', '2026-11-05'), t('tkhc7man0001', 'HC7 mañana', '2026-11-06'),
-      t('tkhc7dura001', 'HC7 dura', '2026-11-03', { fin: { fecha: '2026-11-09' } }), t('tkhc7d4s0001', 'HC7 en una semana', '2026-11-09'), t('tkhc7d20m001', 'HC7 en un mes', '2026-11-25'),
-      t('tkhc7d120001', 'HC7 en cuatro meses', '2027-03-05'), t('tkhc7sinf001', 'HC7 sin fecha', ''), { id: 'nthc7nota001', tipo: 'nota', txt: 'HC7 nota', creada: ahora, at: ahora }];
+    const R = [t('tkhc7man0001', 'HC7 mañana', '2026-11-06'), t('tkhc7dura001', 'HC7 dura', '2026-11-03', { fin: { fecha: '2026-11-09' } }), t('tkhc7d4s0001', 'HC7 en cuatro días', '2026-11-09'), t('tkhc7d7s0001', 'HC7 en siete días', '2026-11-12'), t('tkhc7d8s0001', 'HC7 en ocho días', '2026-11-13'), t('tkhc7d120001', 'HC7 en cuatro meses', '2027-03-05')];
     await M._in.diario.sinDiario('tareas', 'readwrite', st => R.forEach(r => st.put(r, r.id)));
-    const s1 = await M.sesiones._test.crear({ txt: 'HC7 sesión en dos meses', clase: 'foto', fecha: '2026-12-25', hora: '10:00', cliente: CLIENTE });
-    const s2 = await M.sesiones._test.crear({ txt: 'HC7 reunión en tres meses', clase: 'reunion', fecha: '2027-01-24', hora: '17:00', cliente: CLIENTE, visible: false });
-    ok(s1 && s2, 'sin las sesiones');
-    W.localStorage.removeItem('mesa-movil-alcance'); W.localStorage.setItem('mesa-pp-alcance', '3m');
+    const s1 = await M.sesiones._test.crear({ txt: 'HC7 sesión en dos meses', clase: 'foto', fecha: '2026-12-25', hora: '10:00', cliente: CLIENTE }); ok(s1, 'sin la sesión');
+    W.localStorage.setItem('mesa-movil-alcance', 'sem'); W.localStorage.setItem('mesa-pp-alcance', '3m');
     try {
-      // la regla, la del Mac: lo que su Lista enseña en «Más adelante» con cada alcance, el mismo día (sin «Todas»)
-      relojEn('2026-11-05T09:00:00+01:00');
-      const mac = {};
-      await paginaAbierta();
-      try {
-        for (const a of ['sem', '1m', '3m']) {
-          await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'lista', alcance: a, tcli: null, ttodas: false }); await M.personal.render();
-          mac[a] = qa('section[data-tg="despues"] .pp-tt').map(x => x.textContent.trim()).filter(x => /^HC7/.test(x));
-        }
-      } finally { paginaCerrada(); relojVuelve(); }
-      igual(mac.sem, ['HC7 en una semana'], 'la Lista del Mac con 1S');
       await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
-          relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
-          await irMovil('#tareas', '#movil [data-a="tvista"]');
-          const sec = g => W.document.querySelector(`#movil main .sec${g === 'despues' ? '[data-sec="despues"]' : ''}`);
-          const filas = () => [...W.document.querySelectorAll('#movil main .sec .tarea .tt')].map(x => x.textContent.trim()).filter(x => /^HC7/.test(x));
-          const enDesp = () => [...W.document.querySelectorAll('#movil main .sec[data-sec="despues"] .tarea .tt')].map(x => x.textContent.trim());
-          const siempre = ['HC7 vencida', 'HC7 hoy', 'HC7 dura', 'HC7 mañana', 'HC7 sin fecha'];
-          const seg = () => [...W.document.querySelectorAll('#movil [data-a="talc"]')];
-          ok(sec('despues') && sec('despues').querySelector('.sec-h .seg.mv-alc'), 'sin el segmentado en la cabecera de «Más adelante»');
-          igual(seg().map(b => [b.textContent, b.getAttribute('aria-pressed')]), [['1S', 'false'], ['1M', 'true'], ['3M', 'false']], 'empieza en 1M');
-          ok(seg().every(b => (b.getAttribute('aria-label') || b.textContent).startsWith(b.textContent)), 'su nombre accesible no empieza por lo que se ve: ' + seg().map(b => b.getAttribute('aria-label')).join(', '));
-          const malos = seg().filter(b => { const d = diana(b); return d.h < 43.5 || d.w < 43.5 || b.getBoundingClientRect().height > 34 || b.scrollWidth > b.clientWidth + 1; }).map(b => `${b.textContent} ${Math.round(diana(b).h)}/${Math.round(b.getBoundingClientRect().height)}/${b.scrollWidth}>${b.clientWidth}`);
-          ok(!malos.length, 'un botón sin sus 44 px de toque, grande o cortado: ' + malos.join(', '));
-          ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
-          { const alto = el => el.getBoundingClientRect().height, hs = [...W.document.querySelectorAll('#movil main .sec > .sec-h')];
-            const otra = hs.find(h => !h.classList.contains('mv-alch')), suya = sec('despues').querySelector('.sec-h');
-            ok(otra && Math.abs(alto(suya) - alto(otra)) <= 1, `la cabecera de «Más adelante» más alta que las demás: ${alto(suya)} frente a ${otra && alto(otra)}`); }
-          igual(enDesp(), ['HC7 en una semana', 'HC7 en un mes'], '«Más adelante» con 1M');
-          igual(enDesp(), mac['1m'], 'con 1M, no lo de la Lista del Mac');
-          ok(siempre.every(x => filas().includes(x)), 'con 1M falta lo que sale siempre: ' + filas().join(', '));
-          const esc = contarEscrituras();
-          clicCara('#movil [data-a="talc"][data-r="sem"]'); await espera(80);
-          igual(enDesp(), ['HC7 en una semana'], '«Más adelante» con 1S');
-          igual(enDesp(), mac.sem, 'con 1S, no lo de la Lista del Mac');
-          ok(siempre.every(x => filas().includes(x)), 'con 1S falta lo que sale siempre: ' + filas().join(', '));
-          igual([W.localStorage.getItem('mesa-movil-alcance'), W.localStorage.getItem('mesa-pp-alcance')], ['sem', '3m'], 'lo recuerda su aparato (no el del Mac)');
-          igual(esc.total, 0, 'elegir escribió en la Mesa');
-          ok(W.document.activeElement && W.document.activeElement.matches('[data-a="talc"][data-r="sem"]'), 'el foco no sigue en lo elegido');
-          clicCara('#movil [data-a="talc"][data-r="3m"]'); await espera(80);
-          igual(enDesp(), ['HC7 en una semana', 'HC7 en un mes', 'HC7 sesión en dos meses', 'HC7 reunión en tres meses'], '«Más adelante» con 3M');
-          igual(enDesp(), mac['3m'], 'con 3M, no lo de la Lista del Mac');
-          // sin poder guardarlo en el aparato, elegir sigue funcionando en la página
-          const si0 = W.Storage.prototype.setItem; W.Storage.prototype.setItem = function (k, v) { if (k === 'mesa-movil-alcance') throw new W.DOMException('lleno', 'QuotaExceededError'); return si0.call(this, k, v); };
-          try {
-            clicCara('#movil [data-a="talc"][data-r="sem"]'); await espera(80);
-            igual([enDesp(), seg().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.r)], [['HC7 en una semana'], ['sem']], 'sin poder guardarlo, tocar 1S no hace nada');
-          } finally { W.Storage.prototype.setItem = si0; }
-          clicCara('#movil [data-a="talc"][data-r="1m"]'); await espera(80);
-          igual([W.localStorage.getItem('mesa-movil-alcance'), enDesp()], ['1m', ['HC7 en una semana', 'HC7 en un mes']], 'pudiendo guardarlo otra vez, 1M no se guarda o no se ve');
-          clicCara('#movil [data-a="talc"][data-r="3m"]'); await espera(80);
-          // recargando, lo elegido sigue
-          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="talc"]');
-          igual(seg().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.r), ['3m'], 'tras volver, lo elegido no sigue');
-          // todo lo de «Más adelante» fuera del recorte: su cabecera se queda, sin nada debajo
-          await M._in.diario.sinDiario('tareas', 'readwrite', st => ['tkhc7d4s0001', 'tkhc7d20m001'].forEach(id => st.delete(id)));
-          W.localStorage.setItem('mesa-movil-alcance', 'sem'); await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
-          ok(sec('despues') && sec('despues').querySelector('[data-a="talc"]') && !sec('despues').querySelector('.lista'), '«Más adelante» vacío por el recorte: sin su cabecera o con lista');
-          // solo queda lo que va más allá de 3M: con ningún alcance se ve, así que no hay grupo
-          await M._in.diario.sinDiario('tareas', 'readwrite', st => [s1.id, s2.id].forEach(id => st.delete(id)));
-          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
-          ok(!sec('despues') && !W.document.querySelector('#movil [data-a="talc"]'), 'solo con algo más allá de 3M, sale «Más adelante» (vacío en todo alcance)');
-          await M._in.diario.sinDiario('tareas', 'readwrite', st => ['tkhc7pasad01', 'tkhc7hoy0001', 'tkhc7man0001', 'tkhc7dura001', 'tkhc7sinf001'].forEach(id => st.delete(id)));
-          await M.movil.releer(); await irMovil('#hoy', '#movil main'); await irMovil('#tareas', '#movil [data-a="tvista"]');
-          ok(/Nada en los próximos 3 meses.*se verá con 3M cuando falten 3 meses/.test(W.document.querySelector('#movil main').textContent) && !/Nada en tareas/.test(W.document.querySelector('#movil main').textContent), 'solo con lo de más allá de 3M dice «Nada en tareas»');
-          // Notas, sin el segmentado
-          clicCara('#movil [data-a="tvista"][data-v="notas"]'); await hasta(() => W.location.hash === '#tareas/notas', 3000, 'Notas');
-          await espera(80); ok(!W.document.querySelector('#movil [data-a="talc"]'), 'Notas lleva el segmentado');
+          relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer(); await irMovil('#tareas/semana', '#movil main .mv-tks');
+          const g = [...W.document.querySelectorAll('#movil main .mv-tks')].map(s => [s.querySelector('h2').firstChild.textContent, [...s.querySelectorAll('.tarea')].map(f => mvTxt(f.querySelector('.tt')) + ' · ' + mvTxt(f.querySelector('.mv-td')))]);
+          igual(JSON.parse(JSON.stringify(g).replace(/\u00a0/g, ' ')), [['Mañana, vie 6', ['HC7 mañana · ']], ['Lun 9', ['HC7 en cuatro días · ']], ['Jue 12', ['HC7 en siete días · ']], ['Más adelante', ['HC7 en ocho días · vie 13 nov', 'HC7 sesión en dos meses · vie 25 dic, 10:00', 'HC7 en cuatro meses · vie 5 mar']]], 'Esta semana');
+          ok(!W.document.querySelector('#movil [data-a="talc"]') && !W.document.querySelector('#movil .mv-alc'), 'sigue 1S · 1M · 3M');
+          igual([W.localStorage.getItem('mesa-movil-alcance'), W.localStorage.getItem('mesa-pp-alcance')], ['sem', '3m'], 'tocó lo que recordaba el aparato o el Mac');
         } finally { await C.fin(); }
       }, { w: 375, h: 812 });
     } finally { W.localStorage.removeItem('mesa-movil-alcance'); W.localStorage.removeItem('mesa-pp-alcance'); await sinTareas(); }
   });
-  prueba('HC8', 'Lo que se crea desde la barra de Tareas del iPhone más allá del alcance de «Más adelante» lo dice al crearlo (D-625, D-580): con 1S, una tarea a dos semanas avisa con su día y cómo verla y no sale; dentro del alcance, sin ese aviso, y sale; una sesión desde su hoja, igual', async () => {
-    try {
-      await gdEnCara(async () => {
-        W.localStorage.setItem('mesa-movil-alcance', 'sem');
-        await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
-        const enDesp = () => [...W.document.querySelectorAll('#movil main .sec[data-sec="despues"] .tarea .tt')].map(x => x.textContent.trim());
-        gdEscribe('HC8 lejos'); await gdFecha('2026-11-20'); gdIntro();
-        await hasta(async () => (await tareaDe('HC8 lejos')).length && /Para verlo/.test(avisoCara()), 15000, 'el aviso de lo que va más allá');
-        ok(avisoCara().includes('Guardado para el vie 20 nov. Para verlo, elige 1M en «Más adelante».'), 'el aviso: ' + avisoCara());
-        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(80);
-        gdEscribe('HC8 cerca'); await gdFecha('2026-11-10'); gdIntro();
-        await hasta(async () => (await tareaDe('HC8 cerca')).length && !M.movil._ST.guardando, 15000, 'la tarea cerca'); await espera(120);
-        ok(avisoCara().includes('Guardado.') && !/Para verlo|Se verá/.test(avisoCara()), 'dentro del alcance, el aviso no es «Guardado.»: ' + avisoCara());
-        ok(enDesp().includes('HC8 cerca'), 'lo de dentro del alcance no sale: ' + enDesp().join(', '));
-        ok(!enDesp().includes('HC8 lejos'), 'con 1S sale lo de dentro de dos semanas');
-        // una sesión, desde su hoja (el cliente de la barra)
-        gdEscribe('HC8 sesión lejos'); await gdFecha('2026-11-24'); await gdCliente(CLIENTE); gdTipo('sesion'); await espera(30); gdIntro();
-        const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
-        h.querySelector('[data-ct-a="si"]').click();
-        await hasta(async () => (await tareaDe('HC8 sesión lejos')).length && /Para verlo/.test(avisoCara()), 15000, 'el aviso de la sesión');
-        ok(avisoCara().includes('Guardado para el mar 24 nov. Para verlo, elige 1M en «Más adelante».'), 'el aviso de la sesión: ' + avisoCara());
-        // más allá de lo que enseña cualquier alcance: cuándo saldrá
-        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(80);
-        const ve0 = M.personal.alcances.ve; M.personal.alcances.ve = () => false;
-        try {
-          gdEscribe('HC8 muy lejos'); await gdFecha('2026-11-27'); gdIntro();
-          await hasta(async () => (await tareaDe('HC8 muy lejos')).length && /Se verá con 3M/.test(avisoCara()), 15000, 'el aviso de lo que no sale con ningún alcance');
-          ok(avisoCara().includes('Guardado para el vie 27 nov. Se verá con 3M en «Más adelante» cuando falten 3 meses.'), 'el aviso sin alcance: ' + avisoCara());
-        } finally { M.personal.alcances.ve = ve0; }
-        // desde Notas, una tarea: dónde queda y cómo verla
-        await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(80);
-        clicCara('#movil [data-a="tvista"][data-v="notas"]'); await hasta(() => W.location.hash === '#tareas/notas', 3000, 'Notas'); await espera(80);
-        gdFoco(); gdTipo('tarea'); await espera(30); gdEscribe('HC8 desde Notas'); await gdFecha('2026-11-21'); gdIntro();
-        await hasta(async () => (await tareaDe('HC8 desde Notas')).length && /Guardado en Tareas/.test(avisoCara()), 15000, 'el aviso desde Notas');
-        ok(avisoCara().includes('Guardado en Tareas. Para verlo, elige 1M en «Más adelante».'), 'el aviso desde Notas: ' + avisoCara());
-      });
-    } finally { W.localStorage.removeItem('mesa-movil-alcance'); }
+  prueba('HC8', 'Lo que se crea en la barra de Tareas del iPhone y acaba en otra parte lo dice al crearlo (D-765, cambia D-580): con otro día, en qué parte y para cuándo; en la misma parte, «Guardado.» y sale; una sesión desde su hoja, igual; con otro cliente elegido, que no sale con ese filtro; ya no nombra 1S · 1M · 3M', async () => {
+    await gdEnCara(async () => {
+      await irMovil('#tareas/semana', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      const guardada = async (txt, re) => { await hasta(async () => (await tareaDe(txt)).length && re.test(avisoCara()), 15000, txt + ': ' + avisoCara()); const a = avisoCara().replace(/\u00a0/g, ' '); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(120); return a; };
+      const ve = txt => [...W.document.querySelectorAll('#movil main .tarea .tt')].some(x => mvTxt(x) === txt);
+      sinAviso(); gdEscribe('HC8 lejos'); await gdFecha('2027-02-20'); gdIntro();
+      ok(/^Guardado\./.test(await guardada('HC8 lejos', /Guardado/)) && ve('HC8 lejos'), 'a tres meses, en la misma parte, no sale o el aviso dice de más: ' + avisoCara());
+      sinAviso(); gdEscribe('HC8 hoy'); await gdFecha('2026-11-05'); gdIntro(); { const a = await guardada('HC8 hoy', /Guardado/); ok(a.includes('Guardado en «Tareas de hoy», para el jue 5 nov.') && !ve('HC8 hoy'), 'para hoy, desde Esta semana: ' + a); }
+      // una sesión, desde su hoja, sin fecha
+      sinAviso(); gdEscribe('HC8 sesión'); await gdCliente(CLIENTE); gdTipo('sesion'); await espera(30); gdIntro(); const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión');
+      h.querySelector('[data-ct-abre="fecha"]').click(); await espera(40); W.document.querySelector('#movil .hoja [data-ct-dia=""]').click(); await espera(40); W.document.querySelector('#movil .hoja [data-ct-a="si"]').click();
+      { const a = await guardada('HC8 sesión', /Guardado/); ok(a.includes('Guardado en «Tareas sin fecha».'), 'la sesión sin fecha: ' + a); }
+      // con el filtro de un cliente, una sin él
+      clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await espera(80); sinAviso(); gdEscribe('HC8 sin cliente'); gdIntro();
+      { const a = await guardada('HC8 sin cliente', /Guardado/); ok(a.includes('no sale con el filtro de ' + NOMBRE) && !/1S|1M|3M/.test(a), 'con el filtro: ' + a); } clicCara('#movil [data-a="tcli"][data-c=""]'); await espera(60);
+    });
   });
   // ---- /mesa-80 · lote 3 ----
   // ---- mesa-80 · lote 4 ----
@@ -43552,7 +43447,7 @@
   const jfQuitar = async () => { for (const c of jfClis) if ((await M.clients()).some(x => x.id === c)) { for (const b of await M.boards()) if (b.client === c) await M.purge(b.key); await M._test.borrarBandeja(c).catch(() => {}); await M.removeClient(c).catch(() => {}); } };
 
   prueba('JF1', 'La tira de clientes de Tareas del iPhone, solo de lado (D-649): con los clientes dentro no desborda en vertical (era 54 frente a 52: iOS la dejaba moverse y rebotar), y ninguna tira horizontal del iPhone desborda; lo que se ve no se mueve; tocar un cliente lo lleva al centro (sin pasarse de los topes) y «Todos», al principio; sus bordes se desvanecen solo donde quedan clientes por ver; filtra como antes y la barra de crear conserva el foco y lo escrito', async () => {
-    await tableroMovil(); const h = M._in.hoy(), alc0 = W.localStorage.getItem('mesa-movil-alcance');
+    await tableroMovil(); const h = M._in.hoy();
     try {
       for (const [i, c] of jfClis.entries()) { await M.addClient({ id: c, name: 'Cliente ' + c.slice(3) + ' de prueba' }); if (i < 2) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c }); }
       const tira = () => W.document.querySelector('#movil .filtro'), v = n => tira().style.getPropertyValue(n).trim() || '0px';
@@ -43564,7 +43459,7 @@
         if (tira().querySelectorAll('.chip').length <= 3) ok(!tira().classList.contains('fi'), 'con tres, desvanecida: ' + chips());
       });
       for (const c of jfClis.slice(2)) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c });   // fuera: la página del iPhone no escribe
-      for (const c of [jfClis[3], jfClis[4]]) await M.personal.tarea({ txt: 'JF1 más adelante de ' + c, fecha: new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + 3)).toISOString().slice(0, 10), cliente: c });   // «Más adelante» y su 1S · 1M · 3M en los que se eligen: un redibujo de verdad
+      for (const c of [jfClis[3], jfClis[4]]) await M.personal.tarea({ txt: 'JF1 más adelante de ' + c, fecha: new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + 3)).toISOString().slice(0, 10), cliente: c });   // también en «Esta semana»: al cambiar de parte, un redibujo de verdad
       await enMovilPagina(async () => {
         await M.movil.releer(); await irMovil('#tareas', '#movil .filtro');
         try { await hasta(() => jfClis.every(chip), 4000, 'los ocho'); } catch (e) { throw new Error(e.message + ' · ' + chips()); }
@@ -43584,13 +43479,13 @@
         await hasta(() => centrado() <= 2, 3000, 'el elegido al centro (va a ' + Math.round(centrado()) + ' px)');
         await hasta(() => v('--fi') === '24px' && v('--fd') === '24px', 1500, 'en medio, a los dos lados');
         // redibujar deja la tira donde está (pasado su viaje); tocar otra vez el elegido lo vuelve a centrar; el foco sigue en el elegido
-        const otro = () => [...W.document.querySelectorAll('#movil [data-a="talc"]')].find(b => b.getAttribute('aria-pressed') !== 'true');   // cambia el HTML: dibujar no se salta el redibujo
-        await espera(800); tira().scrollLeft = 0; ok(otro(), 'sin «1S · 1M · 3M» en Tareas');
+        const otro = () => W.document.querySelector(`#movil [data-a="tvista"][data-v="${/semana/.test(W.location.hash) ? 'hoy' : 'semana'}"]`);   // la otra parte: cambia el HTML, dibujar no se salta el redibujo (al día a propósito, D-764: ya no hay 1S · 1M · 3M)
+        await espera(800); tira().scrollLeft = 0; ok(otro(), 'sin las partes de Tareas');
         { const t4 = tira(); otro().click(); await hasta(() => tira() !== t4, 3000, 'el redibujo'); igual(Math.round(tira().scrollLeft), 0, 'al redibujar, la tira se movió sola'); }
         chip(jfClis[4]).click(); await hasta(() => centrado() <= 2, 3000, 'tocar otra vez el elegido no lo centra (va a ' + Math.round(centrado()) + ' px)');
         chip(jfClis[3]).focus(); chip(jfClis[3]).click(); await hasta(() => chip(jfClis[3]) && chip(jfClis[3]).classList.contains('on'), 3000, 'el cuarto');
         ok(W.document.activeElement === chip(jfClis[3]), 'el foco no vuelve al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
-        { const c3 = chip(jfClis[3]); W.localStorage.setItem('mesa-movil-alcance', M.personal.alcances.leer(otro().dataset.r)); await M.movil.pintar(); await hasta(() => tira() && chip(jfClis[3]) !== c3, 3000, 'el redibujo con el foco en la tira');   // otro alcance guardado: cambia el HTML sin tocar el foco (el segmentado se lo lleva)
+        { const c3 = chip(jfClis[3]); M.movil._L.tareas = M.movil._L.tareas.map(x => ({ ...x, txt: x.txt + ' ·' })); await M.movil.pintar(); await hasta(() => tira() && chip(jfClis[3]) !== c3, 3000, 'el redibujo con el foco en la tira');   // otro texto: cambia el HTML sin tocar el foco (el selector se lo lleva)
           ok(W.document.activeElement === chip(jfClis[3]), 'un redibujo después quita el foco al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80))); }
         chip(jfClis[3]).blur(); await espera(800);
         // un redibujo a mitad del viaje al centro lo sigue hasta allí
@@ -43621,7 +43516,7 @@
         ok(i1 === i0 && W.document.activeElement === i0 && i0.value === 'JF1 a medias', 'la barra de crear perdió el foco o lo escrito');
         i0.value = ''; i0.dispatchEvent(new W.Event('input', { bubbles: true })); i0.blur();
       });
-    } finally { if (alc0 == null) W.localStorage.removeItem('mesa-movil-alcance'); else W.localStorage.setItem('mesa-movil-alcance', alc0); await sinTareas(); await jfQuitar(); }
+    } finally { await sinTareas(); await jfQuitar(); }
   });
 
   prueba('JF2', 'Las ruedas de la hora, cada una en su mitad (D-650): lo que se desliza ocupa su mitad hasta el borde de la caja (era solo lo que miden los números): a 20 px del borde izquierdo el dedo cae en las horas y del derecho en los minutos; los números, los dos puntos y la banda no se mueven; un toque en el lado vacío no cambia la hora; el aro del foco sigue rodeando la columna de los números', async () => {
@@ -45957,6 +45852,165 @@
   // ---- /Tres fallos de cobros ----
 
 
+  // ---- clientes-tareas · lote 2 ----
+  // Tareas del iPhone en tres partes: Hoy · Esta semana · Sin fecha (D-762 a D-767)
+  const jvPon = async l => { const at = '2026-11-01T09:00:00.000Z'; await M._in.diario.sinDiario('tareas', 'readwrite', st => l.forEach(r => st.put({ tipo: 'tarea', creada: at, at, ...r }, r.id))); await M.movil.releer(); await espera(80); };
+  const jvSel = () => [...W.document.querySelectorAll('#movil .main .seg [data-a="tvista"]')];
+  const jvN = () => jvSel().map(b => +b.querySelector('span').textContent);
+  const jvGr = () => [...W.document.querySelectorAll('#movil main .mv-tks')].map(s => [s.querySelector('h2') ? s.querySelector('h2').firstChild.textContent.replace(/\u00a0/g, ' ') : '', [...s.querySelectorAll('.tarea .tt')].map(mvTxt)]);
+  const jvFila = id => W.document.querySelector(`#movil main .tarea [data-a="tver"][data-id="${id}"]`);
+  const jvParte = async v => { clicCara(`#movil [data-a="tvista"][data-v="${v}"]`); await hasta(() => W.document.querySelector(`#movil [data-a="tvista"][data-v="${v}"].on`), 3000, 'la parte ' + v); await espera(60); };
+  const jvH1 = () => mvTxt(W.document.querySelector('#movil .titulo h1'));
+  const jvListo = async () => { await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(120); };
+  const jvEn = fn => gdEnCara(async (C, key) => { await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); try { await fn(C, key); } finally { const t = W.document.querySelector('#movil [data-a="tcli"][data-c=""]'); if (t) t.click(); } });
+
+  prueba('JV1', 'El reparto de Tareas del iPhone, una vez y en el núcleo (D-763, D-764): fin de año y domingo; lo pasado, lo más viejo primero y contado desde su último día; hoy, primero con hora; lo de varios días, una sola vez y en Hoy mientras dura; siete días y «Más adelante» con su día; los números, sin lo hecho', async () => {
+    await tablero([pub(1)]); await hasta(() => M.personal && M.personal.partes, 15000, 'M.personal.partes');
+    const t = (id, fecha, mas = {}) => ({ id, tipo: 'tarea', txt: id, fecha: fecha || null, fin: fecha || null, hora: '', clientes: [], hecha: null, creada: '2026-01-01', ...mas });
+    const ve = (l, h = []) => { const R = M.personal.partes.repartir(l, h); return Object.fromEntries(Object.entries(R).map(([k, p]) => [k, [p.n, ...p.grupos.map(g => [g.t, g.n, ...g.filas.map(x => x.id + (x.dcha ? ' · ' + x.dcha : ''))])]])); };
+    const lim = o => JSON.parse(JSON.stringify(o).replace(/\u00a0/g, ' '));
+    try {
+      relojEn('2026-12-31T09:00:00+01:00');   // jueves, fin de año
+      igual(lim(ve([t('ayer', '2026-12-30'), t('varios', '2026-12-26', { fin: '2026-12-30' }), t('viejo', '2026-12-21'), t('hoy', '2026-12-31'), t('tarde', '2026-12-31', { hora: '17:00' }), t('pronto', '2026-12-31', { hora: '09:30' }),
+        t('dura', '2026-12-30', { fin: '2027-01-02', hora: '10:00', creada: '2026-01-02' }), t('man', '2027-01-01'), t('tres', '2027-01-03', { fin: '2027-01-05' }), t('siete', '2027-01-07'), t('ocho', '2027-01-08', { hora: '10:00' }), t('lejos', '2027-12-20'), t('nada')], [t('ya', '2026-12-31', { hecha: '2026-12-31T08:00:00Z' })])), {
+        hoy: [7, ['Se ha pasado', 3, 'viejo · hace 10 días', 'varios · ayer', 'ayer · ayer'], ['Hoy', 4, 'pronto · 09:30', 'tarde · 17:00', 'hoy', 'dura'], ['Hechas hoy', 1, 'ya']],
+        semana: [5, ['Mañana, vie 1', 1, 'man'], ['Dom 3', 1, 'tres'], ['Jue 7', 1, 'siete'], ['Más adelante', 2, 'ocho · vie 8 ene, 10:00', 'lejos · lun 20 dic 2027']],
+        sinfecha: [1, ['', 1, 'nada']]
+      }, 'en fin de año');
+      const d = M.personal.partes.repartir([t('dura', '2026-12-30', { fin: '2027-01-02' })], []).hoy.grupos[0].filas[0]; ok(/30.*2 ene/.test(d.dias), 'lo de varios días no dice cuáles: ' + d.dias);
+      igual(['hoy', 'semana', 'sinfecha'].map(k => M.personal.partes.fecha(k)), ['2026-12-31', '2027-01-01', ''], 'el día con que nace cada una');
+      igual(['2026-12-01', '2026-12-31', '2027-01-01', ''].map(f => M.personal.partes.de(f)), ['hoy', 'hoy', 'semana', 'sinfecha'], 'en qué parte vive un día');
+      relojEn('2026-12-27T09:00:00+01:00');   // domingo
+      igual(lim(ve([t('lun', '2026-12-28'), t('dom', '2027-01-03'), t('lun2', '2027-01-04')])).semana, [3, ['Mañana, lun 28', 1, 'lun'], ['Dom 3', 1, 'dom'], ['Más adelante', 1, 'lun2 · lun 4 ene']], 'en domingo');
+      igual(ve([]), { hoy: [0], semana: [0], sinfecha: [0] }, 'sin nada, ningún grupo');
+      // marcada mientras se guarda: sigue en su sitio, tachada, y ya no cuenta
+      igual(lim(ve([t('x', '2026-12-28', { hecha: '2026-12-27T08:00:00Z' })])).semana, [0, ['Mañana, lun 28', 0, 'x']], 'la que se está marcando');
+    } finally { relojVuelve(); }
+  });
+
+  prueba('JV2', 'Tareas del iPhone, tres partes (D-762): «Hoy», «Esta semana» y «Sin fecha», cada una con su número detrás de su nombre (así las lee la app); su título, sin línea debajo; #tareas, #tareas/semana y #tareas/sinfecha sin apilar; #tareas/notas lleva a Hoy; la pestaña lleva siempre a Hoy; de una sesión se vuelve a la parte de la que se salió; el cliente elegido sigue al cambiar', async () => {
+    await jvEn(async () => {
+      await jvPon([{ id: 'tkjv2hoy00001', txt: 'JV2 hoy', fecha: '2026-11-05', cliente: CLIENTE }, { id: 'tkjv2pasada01', txt: 'JV2 pasada', fecha: '2026-11-02' }, { id: 'tkjv2man00001', txt: 'JV2 mañana', fecha: '2026-11-06', cliente: CLIENTE }, { id: 'tkjv2sinf0001', txt: 'JV2 sin fecha' }]);
+      const s = await M.sesiones._test.crear({ txt: 'JV2 sesión', clase: 'foto', fecha: '2026-11-10', hora: '10:00', cliente: CLIENTE }); await M.movil.releer(); await espera(80);
+      igual(jvSel().map(b => [b.dataset.v, b.firstChild.nodeType, b.firstChild.textContent.trim(), b.children.length, b.lastElementChild.tagName, b.lastElementChild.textContent]), [['hoy', 3, 'Hoy', 1, 'SPAN', '2'], ['semana', 3, 'Esta semana', 1, 'SPAN', '2'], ['sinfecha', 3, 'Sin fecha', 1, 'SPAN', '1']], 'la forma de los botones (la app los lee así)');
+      igual(jvSel().filter(b => b.classList.contains('on')).map(b => b.dataset.v), ['hoy'], 'no se entra en Hoy');
+      const malos = jvSel().filter(b => { const d = diana(b); return d.h < 43.5 || d.w < 43.5 || b.scrollWidth > b.clientWidth + 1; }).map(mvTxt); ok(!malos.length, 'cortado o de menos de 44 px a 375: ' + malos.join(', '));
+      igual([jvH1(), W.document.querySelectorAll('#movil .titulo p').length], ['Tareas de hoy', 0], 'el título de Hoy'); igual([jvGr(), [...W.document.querySelectorAll('#movil .mv-tks h2 .n')].map(mvTxt)], [[['Se ha pasado', ['JV2 pasada']], ['Hoy', ['JV2 hoy']]], ['1', '1']], 'los grupos de Hoy');
+      const h0 = W.history.length, sitio = () => jvSel().map(b => Math.round(b.getBoundingClientRect().left)), s0 = sitio();
+      await jvParte('semana'); igual(sitio(), s0, 'al elegir otra parte, los botones se mueven'); igual([W.location.hash, jvH1(), jvGr().map(g => g[1])], ['#tareas/semana', 'Tareas de la semana', [['JV2 mañana'], ['JV2 sesión']]], 'Esta semana');
+      await jvParte('sinfecha'); igual([W.location.hash, jvH1(), jvGr().map(g => g[1])], ['#tareas/sinfecha', 'Tareas sin fecha', [['JV2 sin fecha']]], 'Sin fecha');
+      igual(W.history.length, h0, 'el selector apiló historial');
+      ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
+      // la pestaña, siempre a Hoy; lo de antes, también
+      clicCara('#movil .tabs [data-ir="tareas"]'); await hasta(() => W.location.hash === '#tareas' && jvH1() === 'Tareas de hoy', 3000, 'la pestaña no lleva a Hoy');
+      for (const h of ['#tareas/notas', '#tareas/loquesea']) { W.location.hash = h; await hasta(() => W.location.hash === '#tareas' && jvH1() === 'Tareas de hoy', 3000, h + ' no lleva a Hoy'); }
+      // de una sesión, a la parte de la que se salió
+      await jvParte('semana'); clicCara(`#movil [data-a="tver"][data-id="${s.id}"]`); await hasta(() => W.document.querySelector('#movil .mv-ses-h h1'), 6000, 'la sesión');
+      igual(mvTxt(W.document.querySelector('#movil .top [data-a="atras"]')), 'Tareas', 'el «‹ Tareas»'); clicCara('#movil .top [data-a="atras"]');
+      await hasta(() => W.location.hash === '#tareas/semana' && jvH1() === 'Tareas de la semana', 4000, 'volver de la sesión no lleva a Esta semana'); await espera(80);
+      // el cliente elegido sigue, y los números son los suyos
+      clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await espera(80); igual(jvN(), [1, 2, 0], 'los números con el cliente elegido');
+      await jvParte('hoy'); igual([W.document.querySelector('#movil .filtro .chip.on').dataset.c, jvGr().map(g => g[1])], [CLIENTE, [['JV2 hoy']]], 'el cliente elegido no sigue al cambiar de parte');
+      await jvParte('sinfecha'); igual([jvGr().length, !!W.document.querySelector('#movil .filtro .chip.on[data-c="' + CLIENTE + '"]')], [0, true], 'un cliente sin tareas en esta parte');
+    });
+  });
+
+  prueba('JV3', 'Lo que se crea nace con el día de su parte (D-765): hoy, mañana o sin fecha, contado al guardar y no al dibujar (a las 23:59 y pasada la medianoche); el campo lo dice; se puede elegir otro día o ninguno; si acaba en otra parte, el aviso dice en cuál; sin Nota; una sesión lleva a su hoja el día de su parte', async () => {
+    await jvEn(async () => {
+      const crea = async txt => { sinAviso(); gdEscribe(txt); gdIntro(); await hasta(async () => (await tareaDe(txt)).length && /Guardado/.test(avisoCara()), 15000, txt); await jvListo(); return (await tareaDe(txt))[0].fecha || ''; };
+      gdFoco(); igual(gdTipos(), ['tarea*', 'sesion', 'reunion'], 'lo que ofrece la barra');
+      const ph = {}; for (const v of ['hoy', 'semana', 'sinfecha']) { await jvParte(v); ph[v] = [gdIn().placeholder, gdIn().getAttribute('aria-label')]; }
+      igual(ph, { hoy: ['Nueva tarea para hoy', 'Nueva tarea para hoy'], semana: ['Nueva tarea para mañana', 'Nueva tarea para mañana'], sinfecha: ['Nueva tarea sin fecha', 'Nueva tarea sin fecha'] }, 'el texto del campo');
+      igual(await crea('JV3 sin fecha'), '', 'en Sin fecha'); ok(mvTxt(W.document.querySelector('#movil .toast.on')) === 'Guardado.', 'donde se ve, el aviso no es «Guardado.»: ' + avisoCara());
+      await jvParte('hoy'); igual(await crea('JV3 hoy'), '2026-11-05', 'en Hoy');
+      await jvParte('semana'); igual(await crea('JV3 mañana'), '2026-11-06', 'en Esta semana'); ok(jvGr().some(g => /^Mañana, vie 6/.test(g[0]) && g[1].includes('JV3 mañana')), 'no sale en mañana: ' + json(jvGr()));
+      // medianoche: dibujado a las 23:59, guardado a las 00:01
+      await jvParte('hoy'); relojEn('2026-11-05T23:59:00+01:00'); igual(await crea('JV3 a las 23:59'), '2026-11-05', 'a las 23:59');
+      gdEscribe('JV3 medianoche'); relojEn('2026-11-06T00:01:00+01:00'); sinAviso(); gdIntro(); await hasta(async () => (await tareaDe('JV3 medianoche')).length, 15000, 'la de medianoche'); await jvListo();
+      igual((await tareaDe('JV3 medianoche'))[0].fecha, '2026-11-06', 'pasada la medianoche nació con el día de antes');
+      relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer(); await espera(80);
+      // otra parte: el aviso dice cuál
+      const otra = async (txt, pon, dice) => { gdFoco(); gdEscribe(txt); await pon(); sinAviso(); gdIntro(); await hasta(async () => (await tareaDe(txt)).length && /Guardado/.test(avisoCara()), 15000, txt); const a = avisoCara().replace(/\u00a0/g, ' '); await jvListo(); ok(a.includes(dice), `${txt}: ${a}`); return (await tareaDe(txt))[0].fecha || ''; };
+      const sin = async () => { clicCara('#movil .mv-nb[data-nb="t"] [data-a="nfecha"]'); await hojaCara('[data-a2="sin"]', 'la hoja de la fecha'); clicCara('#movil .hoja [data-a2="sin"]'); await espera(120); };
+      igual(await otra('JV3 a dos semanas', () => gdFecha('2026-11-20'), 'Guardado en «Tareas de la semana», para el vie 20 nov.'), '2026-11-20', 'desde Hoy, otro día');
+      igual(await otra('JV3 ninguno', async () => { await sin(); ok(/Sin fecha/.test(mvTxt(gdNb().querySelector('.nueva-meta'))), 'elegido «Sin fecha», no se ve'); }, 'Guardado en «Tareas sin fecha».'), '', 'desde Hoy, sin fecha');
+      await jvParte('sinfecha'); igual(await otra('JV3 para hoy', () => gdFecha('2026-11-05'), 'Guardado en «Tareas de hoy», para el jue 5 nov.'), '2026-11-05', 'desde Sin fecha, hoy');
+      // con texto escrito, cambiar de parte no lo pierde y nace donde se ve
+      await jvParte('hoy'); gdEscribe('JV3 a medias'); await jvParte('semana'); igual([gdIn().value, gdIn().placeholder], ['JV3 a medias', 'Nueva tarea para mañana'], 'lo escrito al cambiar de parte'); igual(await crea('JV3 a medias'), '2026-11-06', 'nació con el día de la parte de antes');
+      // una sesión: su hoja, con el día de la parte
+      gdFoco(); gdEscribe('JV3 sesión'); gdTipo('sesion'); await espera(30); gdIntro(); const h = await hojaCara('[data-ct="txt"]', 'la hoja de la sesión'); igual(mvTxt(h.querySelector('[data-ct-abre="fecha"] .v')), 'Vie 6 nov', 'la sesión no lleva el día de su parte');
+      h.querySelector('[data-ct-a="no"]').click(); await espera(450); gdEscribe(''); gdTipo('tarea'); await espera(60);
+    });
+  });
+
+  prueba('JV4', 'Marcar una en «Esta semana» y devolverla (D-763): al marcarla sale de su día y de su número y pasa a «Hechas hoy», al final de Hoy, abierto, tachada y con su hora; al desmarcarla allí vuelve a su día', async () => {
+    await jvEn(async () => {
+      await jvPon([{ id: 'tkjv4man00001', txt: 'JV4 mañana', fecha: '2026-11-06' }, { id: 'tkjv4hoy00001', txt: 'JV4 hoy', fecha: '2026-11-05' }]);
+      await jvParte('semana'); igual(jvN(), [1, 1, 0], 'los números al empezar');
+      clicCara('#movil [data-a="hecha"][data-id="tkjv4man00001"]'); await hasta(async () => !!(await M._in.idbGet('tareas', 'tkjv4man00001')).hecha, 15000, 'marcarla'); await jvListo();
+      igual([jvN(), jvGr()], [[1, 0, 0], []], 'sigue en Esta semana o en su número');
+      await jvParte('hoy'); const g = [...W.document.querySelectorAll('#movil main .mv-tks')].pop(); ok(/^Hechas hoy/.test(mvTxt(g.querySelector('h2'))) && g.querySelector('.tarea.hecha') && !W.document.querySelector('#movil [data-a="hhoy"]'), '«Hechas hoy» no sale abierto y al final');
+      igual(mvTxt(g.querySelector('.tm')), 'Hecha a las 9:00', 'cuándo se hizo'); ok(/line-through/.test(W.getComputedStyle(g.querySelector('.tt')).textDecorationLine), 'sin tachar');
+      clicCara('#movil [data-a="hecha"][data-id="tkjv4man00001"]'); await hasta(async () => !(await M._in.idbGet('tareas', 'tkjv4man00001')).hecha, 15000, 'desmarcarla'); await jvListo();
+      igual(jvN(), [1, 1, 0], 'los números al devolverla'); await jvParte('semana'); igual(jvGr().map(x => x[1]), [['JV4 mañana']], 'no volvió a su día');
+    });
+  });
+
+  prueba('JV5', 'Vacío no es leyendo ni es un error (D-762): sin tareas, solo el campo, sin ningún aviso ni grupo; con un cliente elegido sin nada, los clientes siguen; mientras lee, «Leyendo…»; si no se pudo leer, su error con «Reintentar»; mirar las tres partes no escribe nada', async () => {
+    await jvEn(async () => {
+      await M.movil.releer(); await espera(80); const esc = contarEscrituras(), main = () => W.document.querySelector('#movil main');
+      for (const v of ['semana', 'sinfecha', 'hoy']) { await jvParte(v); igual([jvGr().length, !!gdIn(), main().querySelectorAll('.lugar,.mal,.vacio,.titulo p').length, /[Nn]ada|0 tareas/.test(main().textContent)], [0, true, 0, false], 'vacío en ' + v); }
+      igual([jvN(), esc.total], [[0, 0, 0], 0], 'los números, o mirar escribió');
+      const L = M.movil._L, lista0 = M.personal.lista, t0 = L.tareas;
+      try {
+        L.tareas = null; let suelta; M.personal.lista = () => new W.Promise((r, no) => { suelta = no; }); W.location.hash = '#hoy'; await espera(150); W.location.hash = '#tareas'; await hasta(() => /Leyendo…/.test(mvTxt(main())), 3000, '«Leyendo…»'); igual(jvGr().length, 0, 'leyendo, con grupos');
+        suelta(new W.Error('JV5')); await hasta(() => W.document.querySelector('#movil main .mal [data-a="reintentar"]'), 4000, 'el error con «Reintentar»'); ok(!gdIn(), 'con error, sale como vacío');
+      } finally { M.personal.lista = lista0; L.tareas = t0; }
+      clicCara('#movil main .mal [data-a="reintentar"]'); await hasta(() => gdIn(), 4000, '«Reintentar» no vuelve a leer');
+    });
+  });
+
+  prueba('JV6', 'Crear sin conexión en cada parte (D-765, D-268): cada una espera en «sin subir» con el día de su parte, y al volver la red sube con él', async () => {
+    await jvEn(async C => {
+      for (const [v, fecha] of [['hoy', '2026-11-05'], ['semana', '2026-11-06'], ['sinfecha', undefined]]) {
+        await jvParte(v); const txt = 'JV6 en ' + v; sinAviso(); gdEscribe(txt); C.corte.red = false; gdIntro(); await hasta(() => /sin subir|espera/.test(avisoCara()), 15000, 'el aviso sin conexión en ' + v); await jvListo();
+        igual(gdCola('mesa-movil-ops').map(o => [o.campo, o.valor.txt, o.valor.fecha]), [['tareaNueva', txt, fecha].map(x => x === undefined ? null : x)].map(x => x.map(y => y === null ? undefined : y)), 'la que espera en ' + v);
+        C.corte.red = true; clicCara('#movil [data-a="sinsubir"]'); const h = await hojaCara('[data-sub]', 'la hoja «Sin subir»'); sinAviso(); h.querySelector('[data-sub]').click(); await hasta(async () => (await tareaDe(txt)).length, 15000, 'subirla en ' + v); await jvListo();
+        igual((await tareaDe(txt))[0].fecha, fecha, 'el día con que subió en ' + v); ok(jvGr().some(g => g[1].includes(txt)), 'no sale en su parte: ' + v);
+      }
+      // sin red del todo, el campo lo dice y no deja crear
+      W.dispatchEvent(new W.Event('offline')); await espera(150); try { ok(gdIn().disabled, 'sin red, el campo se puede usar'); } finally { W.dispatchEvent(new W.Event('online')); await espera(100); }
+    });
+  });
+
+  prueba('JV7', 'La fila (D-767): el título a la izquierda y su cuándo a la derecha, alineados; debajo, a todo el ancho, si es sesión o reunión, su cliente y sus subtareas; sin nada debajo, sin hueco; un nombre larguísimo no se sale; lo pasado, en rojo; el aviso de una tarea de hoy abre Tareas y ahí está', async () => {
+    await jvEn(async () => {
+      const LARGO = 'JV7 ' + 'nombre larguísimo '.repeat(9) + 'X'.repeat(60);
+      await jvPon([{ id: 'tkjv7larga001', txt: LARGO, fecha: '2026-10-20', cliente: CLIENTE, subtareas: [{ id: 's1', txt: 'uno', hecha: true }, { id: 's2', txt: 'dos', hecha: false }] }, { id: 'tkjv7corta001', txt: 'JV7 corta', fecha: '2026-11-05', hora: '18:00' }, { id: 'tkjv7sola0001', txt: 'JV7 sola', fecha: '2026-11-05' }, { id: 'tkjv7dura0001', txt: 'JV7 dura', fecha: '2026-11-04', fin: { fecha: '2026-11-07' } }]);
+      const f = jvFila('tkjv7larga001'), caja = f.closest('.tarea').getBoundingClientRect(), tt = f.querySelector('.tt').getBoundingClientRect(), td = f.querySelector('.mv-td').getBoundingClientRect(), tm = f.querySelector('.tm').getBoundingClientRect();
+      igual(mvTxt(f.querySelector('.mv-td')), 'hace 16 días', 'cuánto hace'); ok(tt.right <= td.left && td.right <= caja.right && Math.abs(td.top - tt.top) < 6 && tm.top >= tt.bottom - 1 && tm.width > tt.width, 'la fila larga, montada o salida: ' + json([tt, td, tm, caja]));
+      igual(rgbDe(W.getComputedStyle(f.querySelector('.mv-td')).color).join(), rgbDe(gdCol('--red')).join(), 'lo pasado no va en rojo'); ok(/1\/2/.test(mvTxt(f.querySelector('.tm'))) && f.querySelector('.tm').textContent.includes(NOMBRE), 'debajo falta su cliente o sus subtareas: ' + mvTxt(f.querySelector('.tm')));
+      ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
+      const c = jvFila('tkjv7corta001'), s = jvFila('tkjv7sola0001'); igual([mvTxt(c.querySelector('.mv-td')), !!c.querySelector('.tm'), !!s.querySelector('.tm'), !!s.querySelector('.mv-td')], ['18:00', false, false, false], 'sin nada debajo queda un hueco');
+      { const r = s.closest('.tarea').getBoundingClientRect(), x = s.querySelector('.tt').getBoundingClientRect(), k = s.closest('.tarea').querySelector('.casilla').getBoundingClientRect(); ok(r.height >= 44 && Math.abs((r.top + r.bottom) / 2 - (x.top + x.bottom) / 2) <= 3 && Math.abs((k.top + k.bottom) / 2 - (x.top + x.bottom) / 2) <= 3, 'la de una línea, descentrada: ' + json([r, x, k])); }
+      ok(/4.*7 nov/.test(mvTxt(jvFila('tkjv7dura0001').querySelector('.tm'))), 'lo de varios días no dice cuáles');
+      // el aviso de una tarea abre «tareas»
+      await irMovil('#hoy', '#movil main'); W.location.hash = '#tareas'; await hasta(() => jvFila('tkjv7corta001'), 4000, 'abrir su aviso no la enseña');
+    });
+  });
+
+  prueba('JV8', 'La que se está creando y la que se está cambiando salen ya en su sitio (D-763, D-271): con un servidor lento, la nueva sale en el grupo del día con que nace y cuenta; una fecha cambiada la lleva a su parte antes de guardarse; y las tres partes en oscuro y en horizontal no se salen', async () => {
+    await jvEn(async C => {
+      await jvPon([{ id: 'tkjv8mueve001', txt: 'JV8 se mueve', fecha: '2026-11-05' }]); await jvParte('semana');
+      C.corte.demora = 500; gdEscribe('JV8 nueva'); gdIntro(); await hasta(() => W.document.querySelector('#movil main .mv-nueva'), 2000, 'la que se está creando');
+      igual([jvGr(), jvN()], [[[jvGr()[0][0], ['JV8 nueva']]], [1, 1, 0]], 'mientras se guarda'); ok(/^Mañana, vie 6/.test(jvGr()[0][0]), 'no en su día: ' + jvGr()[0][0]);
+      C.corte.demora = 0; await hasta(async () => (await tareaDe('JV8 nueva')).length, 15000, 'crearla'); await jvListo(); ok(!W.document.querySelector('#movil main .mv-nueva') && jvN()[1] === 1, 'guardada, sale dos veces');
+      await jvParte('hoy'); clicCara('#movil [data-a="tver"][data-id="tkjv8mueve001"]'); const h = await hojaCara('[data-ed="txt"]', 'la hoja'); h.querySelector('[data-ed-abre="fecha"]').click(); await espera(60);
+      { const b = W.document.querySelector('#movil .hoja [data-dia="2026-11-06"]'); ok(b, 'sin el día 6'); b.click(); await espera(60); } C.corte.demora = 500; clicCara('#movil .hoja [data-ed-a="guardar"]'); await hasta(() => jvN()[0] === 0 && jvN()[1] === 2, 2500, 'cambiar su fecha no la lleva ya a su parte: ' + json(jvN())); C.corte.demora = 0; await jvListo();
+      igual((await M._in.idbGet('tareas', 'tkjv8mueve001')).fecha, '2026-11-06', 'su fecha');
+    });
+  });
+  // ---- /clientes-tareas · lote 2 ----
 
 
   window.pasarBateria = pasar;

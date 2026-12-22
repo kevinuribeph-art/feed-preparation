@@ -6,7 +6,7 @@
 // Mesa cogida un momento (lote 4, más abajo).
 (function () {
   'use strict';
-  const VERSION = '1.45';   // 1.45: an invoice this iPhone paid, the Mac undid and paid again, is a conflict and it's asked (D-757). 1.44: the reason of a state that can't be set wraps inside its option in the sheet «Estado» (D-756). 1.42: «Efectivo» in the sheet «Cobros», with its «Deshacer» of both fields, in its own queue (cobEfectivo, mesa-movil-ops12, D-735). 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
+  const VERSION = '1.47';   // 1.47: Tareas in three parts, «Hoy», «Esta semana» and «Sin fecha», without notes or 1S · 1M · 3M; what is made is born with its part's day (D-762 to D-767). 1.45: an invoice this iPhone paid, the Mac undid and paid again, is a conflict and it's asked (D-757). 1.44: the reason of a state that can't be set wraps inside its option in the sheet «Estado» (D-756). 1.42: «Efectivo» in the sheet «Cobros», with its «Deshacer» of both fields, in its own queue (cobEfectivo, mesa-movil-ops12, D-735). 1.41: on returning to the app and every minute, a new day of Madrid repaints (D-678); a «Deshacer» keeps its photos in memory while queued (D-682); the server that doesn't answer, said so (D-683). 1.40: the client strip of Tareas only sideways (its touch zones no longer make it overflow up and down), its edges fading where clients are left, the one tapped going to the centre and staying put when the screen is drawn again (D-649); each wheel of the hour takes its half, what slides as wide as it (D-650); a touched row darkens its tint or fills, without the outline and hiding its line and the next one's (D-651). 1.39: «Avisos» by what they are — one row per thing with its summary and its page (#avisos/<cosa>), «Este iPhone» below, each box by avAjuste in its new queue mesa-movil-ops11, a post's or a story's «Aviso» row saying what would reach that one (D-646). 1.38: a client's state — the pill «Activos N ⌄» of «Clientes» and its sheet, remembered by this tab; the row «Estado» on a «Solo contenido» client's page and a sporadic client's, its sheet and question, its own operation cliEstado in its new queue mesa-movil-ops10 (D-640, D-642). 1.37: «Más adelante» of Tareas, up to 1S · 1M · 3M (its segmented control in its head, remembered in this device; D-625); 1.36: Enter in the bar of Tareas keeps the field and the keyboard; the dark segmented control a shade lighter; «Hasta» with its switch by its label and «Hasta el …» in a session; mal() with its icon sized (D-618); the row «Vídeo» never disabled while preparing, retouched in its place, «Esperando a la red» and its «Reintentar», two clashing videos with their size and upload time (D-619); weights with pesoTxt (D-617). 1.35: a reel's video uploaded from its page (the row «Vídeo» and its sheet: «Subir vídeo», «Cambiar vídeo», «Quitar vídeo»), the same upload as the Mac (video.js) and its own operation videoPoner in its new queue mesa-movil-ops9 (D-605). 1.34: a reel's video in its post's page, its ▶ in its cover's place; a redraw doesn't stop it (video.js, D-601). 1.33: «Hasta» in a task's sheet, its own operation tareaFin in its new queue mesa-movil-ops8; Hoy and Tareas say a task's days (D-592). 1.32: Tareas' bar shows Tarea · Nota · Sesión · Reunión when touched (no «+ Nuevo», no note button); a session or a meeting opens its sheet with the bar's name, date and client; a task with a date has its bell, and a new session's sheet its «Aviso» row, whose operation goes bound to its own (tras); a client's calendar day has its own bar (D-580 to D-582). 1.31: a post's «Del cliente» only with something to read (`caja` from web.js), else the line «Escribir al cliente» that opens its field (D-574); 1.30 went in the ?v= only. 1.29: «Factura de …» says a concept as written, from the core (cob.nombreFrase, D-526); the cobro line of «Clientes» never splits an amount and wraps without leaving a word alone where the browser can (text-wrap: pretty). 1.28: «Ajustes» (#ajustes): Apariencia, Avisos, Sincronización (only with something to say, from the cloud notice), Versión with «Buscar versión nueva» and Cuenta with «Cerrar sesión»; Hoy's header keeps only the gear (the bell and the pill go); «Avisos» goes back to «‹ Ajustes»; «los Ajustes del iPhone» in the texts (D-520 to D-523). 1.27: a delivery («Fecha», «Hecha», «Eliminar», three of 72 px), a late invoice («Fecha», «Cobrado»), an agreement («Fecha», «Hecho») and a campaign's late deliverable («Hecho») slide in Hoy, and a «Solo contenido» client's deliveries on its page («Fecha», «Eliminar»); one date sheet without hours; tapping an agreement or a delivery's text opens its sheet, and «Cobros» gives «Cambiar fecha»; the new operations in the seventh queue, mesa-movil-ops7 (D-508, D-509). 1.26: in Hoy a task slides («Hecha», «Eliminar»), and so do a session or a meeting («Fecha», «Eliminar»), a post («Fecha», «Cancelar»), a delivery («Hecha») and a late invoice («Cobrado»), with their page's functions; what leaves is already out of its list and its figure, and saving reads Hoy again before drawing (D-504 to D-506). 1.25: a session or a meeting slides in Tareas, a sporadic client's page and a «Solo contenido» one's («Fecha», «Eliminar»), and a post in the month's list and the calendar's day («Fecha», «Cancelar»): the sheet and the question of their page, read before opening; the engine moves rows made with fila(), a sheet closes the open row, and what is being saved is already seen in its row (D-500 to D-502). 1.24: what «Bloqueo de LaLiga» and «Algo caduca» are, under their boxes: the server's guard and the month's copy (D-481, D-482). 1.23: the avisos on the iPhone — the bell in Hoy, «Avisos» (#avisos), the «Aviso» row and sheet, what Zernio said, queue mesa-movil-ops6 (D-474, D-475). 1.22: a session or a meeting eliminated from its page, with its question, in its own queue (mesa-movil-ops5, D-460); cancelling a post asks in the step of its reason (D-461); the campaign's brief in its sheet «Brief» by groups (D-462) and its actions one row each (D-463); an empty question opens ready to write (D-464); drawing the page never takes the sheets out of the document. 1.21: «Editar» beside the arrow (D-451); «Clientes» in one line and a value with its note under it (D-452). 1.20: lot 6 — a campaign changed from the iPhone (D-423), «Clientes» with its lines and «Marcar cobrada» (D-424), a session or meeting made here (D-425), a delivery's box (D-426), «Eliminar» in terracotta (D-427), «Nuevo» icons (D-428); its fourth queue. 1.19: «Hechas hoy · N» folded at the end of Tareas and of a sporadic client's tasks, from the core (D-411). 1.18: a post's row cuts its name, never its type (D-415). 1.17: the separator marked with its drawn caret (D-401). 1.16: a campaign's page in one column (#cmp/<id>), its line on top of a sporadic client's page, a «Solo contenido» one's and a month, a deliverable marked done (campEnt, its own queue) and its brief answered (D-394); a campaign's deliverable in Hoy (D-392). 1.15: the sporadic clients and their page (D-386); «Tareas · Notas» (D-387); swiping a row (D-388); a short sheet holds the page behind (D-389). 1.14: a meeting's questions in its sheet, marked and answered (sesPregunta, D-383); a task's hour in Tareas (D-384). 1.13: a meeting's icon in Tareas, from the core (D-382). 1.12: an invoice's amount with its IVA (D-374). 1.11: a thumbnail that doesn't load is drawn again once from the photo kept (D-369). 1.10: «Del cliente» is read again on opening a post and on coming back to the month, never showing another client's thread; the month arrows come computed by the core (D-365). 1.9: el aviso del «Cómo fue» del mes pasado, como lo da el núcleo, sin verse pulsado (D-362). 1.8: la marca de cambios del Mac desde el último envío a la web, junto al estado de cada publicación y bajo su título (D-355; D-287 la dejó para este encargo). 1.7: la página de un cliente de solo contenido en #cli/<cliente>; una ruta vieja de su mes lleva a ella (D-312). 1.6: las marcas del Mac en Hoy y en Tareas, leídas del núcleo (D-300); el aviso en terracota, el error con su triángulo rojo en un disco blanco (D-303). 1.5: «Acuerdos» en Hoy, el aviso de renegociar (D-288); un cliente de solo contenido cuenta y lista sus entregas, y una pasada sale en Hoy (D-290). 1.4: «Cancelar · Guardar» tapa las marcas dibujadas al deslizar la hoja (D-286, probado en el iPhone). 1.3: la hoja sigue al teclado (resize y scroll del visualViewport), el campo del ordenador en notas, «Detalles» y textos de una sesión (D-286) y las marcas de estado del Mac (D-287). 1.2: las listas se leen como en el Mac: viñeta y número en terracota y el separador «⸻» como una línea (D-283). 1.1: los ajustes tras probarla en el iPhone (D-271), editar tareas (D-272) y la sesión entera (D-275)
   const M = window.MESA, D = document, W = window;
   const fallo = t => { (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'fallo'; const p = D.getElementById('arranque'); if (p) p.textContent = t; };
   if (!M || !M._in || !M._in.movil || !M._in.movil.activo) { fallo('No se pudo cargar la Mesa. Cierra la app y vuelve a abrirla.'); return; }
@@ -137,11 +137,6 @@
 #movil .mv-escli{padding:0 var(--pad);margin-top:14px}#movil .mv-escli .lnk{color:var(--acc-ink);font-size:15px;font-weight:400;min-height:var(--tap);display:flex;align-items:center;padding:0}
 #movil .sec-h .lnk{color:var(--acc-ink);font-size:15px;font-weight:400;min-height:var(--tap);display:flex;align-items:center}
 #movil .sec-h.roja h2{color:var(--red)}
-#movil .sec-h.mv-alch{align-items:center}
-#movil .seg.mv-alc{margin:-4px 0;padding:2px;border-radius:10px;grid-auto-columns:auto}
-#movil .seg.mv-alc button{position:relative;height:30px;min-height:30px;min-width:44px;padding:0 11px;border-radius:8px;font-size:13px}
-#movil .seg.mv-alc button::after{content:'';position:absolute;inset:-7px 0}
-#movil .seg.mv-alc button:focus-visible{outline-offset:-2px;border-radius:8px}
 #movil .cifras{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px var(--pad) 0}
 #movil .cifra{position:relative;text-align:left;min-height:84px;padding:12px 14px 12px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .cifra .v{display:block;font-weight:800;font-size:30px;line-height:1;letter-spacing:-.04em}
@@ -666,6 +661,17 @@
 #movil .mv-nb [data-nb-pl][hidden]{display:none}
 #movil .nueva-meta .chip.mv-nb-avno{color:var(--mute)}
 #movil .chip .av{width:20px;height:20px;font-size:10px}
+/* Tareas en tres partes (D-762, D-767): a la derecha de cada fila, su hora, su día o «hace N días»; debajo, a todo el ancho, lo demás */
+#movil .seg.mv-tkp{grid-auto-columns:auto}#movil .seg.mv-tkp button{padding:0 6px;white-space:nowrap}
+#movil .seg.mv-tkp button::after{content:attr(data-t);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:var(--w-on)}   /* lo que mide elegida: al cambiar de parte ninguna se mueve */
+#movil .mv-nb+.mv-tks,#movil .filtro+.mv-tks{margin-top:18px}
+#movil .mv-tks .sec-h.roja .n{color:var(--red)}
+#movil .mv-tx{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline}
+#movil .mv-tx .tt{min-width:0;overflow-wrap:anywhere}#movil .mv-tx .tm{grid-column:1/-1}
+#movil .mv-td{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}#movil .mv-td.roja{color:var(--red)}
+#movil .tarea.hecha .mv-tx .tt{color:var(--mute)}
+#movil .tarea .tm .mv-tkt{display:inline-flex;align-items:center;gap:6px}
+#movil .tarea.mv-1{min-height:52px;padding:15px 14px 13px}
 #movil .tabs .tab{min-height:56px}
 #movil .tabs .tab:active svg{transform:scale(.92)}
 #movil .tabs .tab svg{transition:transform var(--d1) var(--ease)}
@@ -1274,7 +1280,7 @@
     } catch (e) { L.error.clientes = 'No se pudo leer los clientes.'; }
   }
   async function leerTareas() {
-    try { L.tareas = await M.personal.lista(); L.notasM = M.personal.notasMovil ? await M.personal.notasMovil() : null; L.hechasHoy = M.personal.hechasHoy ? await M.personal.hechasHoy() : []; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
+    try { L.tareas = await M.personal.lista(); L.sueltas = M.personal.notasSueltas ? await M.personal.notasSueltas() : []; L.hechasHoy = M.personal.hechasHoy ? await M.personal.hechasHoy() : []; TAREAS_PASADO = L.tareas.filter(x => x.grupo === 'pasado' && !x.hecha).length; L.error.tareas = ''; }
     catch (e) { L.error.tareas = 'No se pudo leer las tareas.'; }
   }
   async function leerMes(key) {
@@ -1894,7 +1900,7 @@
     const l = deDia(sel);
     h += diaFila(v, sel) + (l.length ? `<div class="lista">${l.map(p => filaPost(v, p, ops)).join('')}</div>` : `<p class="solo-mac" style="margin-top:0">Nada ese día.</p>`);
     if (NUEVA_D.de !== v.client) { nbVaciar('d'); NUEVA_D.de = v.client; }   // la barra de otro cliente no sigue escrita aquí (otro mes del mismo, sí)
-    return h + nuevaHTML({ k: 'd', def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: sel, cliente: v.client });   // crear ese día, de ese cliente (D-582)
+    return h + nuevaHTML({ k: 'd', dia: sel, cliente: v.client });   // crear ese día, de ese cliente (D-582)
   }
   function histMes(v, m) {
     const l = v.historias.filter(h => h.fecha.dia && h.fecha.dia.slice(0, 7) === m).sort((a, b) => String(a.fecha.dia + a.fecha.hora).localeCompare(String(b.fecha.dia + b.fecha.hora)));
@@ -2120,46 +2126,43 @@
 
   // ---------- Tareas ----------
   let FILTRO_T = '', TIRA_IR = false, TIRA_T = 0;   // TIRA_IR: a client was just tapped; its strip slides it to the centre after drawing (D-649)
-  // «Más adelante» hasta 1S · 1M · 3M (D-625): lo recuerda este aparato (empieza en 1M); qué entra con cada uno, del núcleo (`alc`)
-  // (ALC_M: the one chosen in this page when this browser couldn't keep it; while it keeps it, what it keeps)
-  let ALC_M = '';
-  const K_ALC = 'mesa-movil-alcance', alcT = () => (M.personal.alcances ? M.personal.alcances.leer(ALC_M || lsG(K_ALC)) : null);
-  const segAlc = a => `<div class="seg mv-alc" role="group" aria-label="Hasta dónde">${M.personal.alcances.opciones.map(o => `<button type="button" class="${o.a === a ? 'on' : ''}" data-a="talc" data-r="${esc(o.a)}" aria-pressed="${o.a === a}" aria-label="${esc(o.corto + ', ' + o.largo)}">${esc(o.corto)}</button>`).join('')}</div>`;   // its name starts with what is seen (Voice Control: «1S»)
-  // «Tareas N · Notas N» (D-387): dos vistas de la misma pestaña, como «Mensuales · Esporádicos»; se entra en Tareas (#tareas) y
-  // Notas es #tareas/notas, sin apilar. Las notas, con su cliente, y al final «Hechas · N» plegado (D-385). Lo cuenta el núcleo
-  let NOT_H = false, HH_T = false;   // «Hechas · N» de Notas y «Hechas hoy · N» de Tareas (D-411): plegados al entrar
+  // Hoy · Esta semana · Sin fecha (D-762): tres partes de la misma pestaña, sin apilar: #tareas es Hoy; #tareas/semana y #tareas/sinfecha, las
+  // otras. Qué va en cada una, en qué grupo y orden, su número y lo de la derecha de cada fila lo da el núcleo (M.personal.partes); aquí, los
+  // clientes elegidos y lo que se está guardando, ya en su sitio. Las notas no salen (D-766), salvo una sin sitio, al final de «Sin fecha»
+  const TK_PARTES = () => (M.personal && M.personal.partes ? M.personal.partes.l : []), parteTk = () => (TK_PARTES().some(p => p.k === RUTA.a) ? RUTA.a : 'hoy'), rutaTk = k => (k === 'hoy' ? 'tareas' : 'tareas/' + k);
+  // una fila con lo que se está guardando de ella que la cambia de sitio (otra fecha, otro día de fin, hecha): lo demás lo pone tareaHTML
+  function tkEnCola(x) {
+    const hop = enCurso(null, x.id, 'tarea'); if (hop) x = { ...x, hecha: hop.valor.hecha ? x.hecha || new Date().toISOString() : null };
+    if (x.tipo === 'sesion') { const i = sesIni(x); return i.op ? { ...x, fecha: i.fecha || null, fin: finTras({ fecha: x.fecha, fin: x.fin }, i.fecha) || i.fecha || null, hora: i.fecha ? i.hora : '' } : x; }
+    const f = enCurso(null, x.id, 'tareaFecha'), h = enCurso(null, x.id, 'tareaFin'); if (!f && !h) return x;
+    const fecha = f ? f.valor || null : x.fecha, fin = h ? h.valor || '' : finTras({ fecha: x.fecha, fin: x.fin }, fecha);
+    return { ...x, fecha, fin: fecha ? fin || fecha : null, hora: fecha ? x.hora : '' };
+  }
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
-    const l0 = L.tareas, nv = RUTA.a === 'notas';
-    if (!l0) return html + `<div class="titulo"><h1>Tareas</h1></div>` + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
-    const NM = L.notasM || { notas: l0.filter(x => x.tipo === 'nota'), hechas: [] }, tk = l0.filter(x => x.tipo !== 'nota');
-    const conF = x => (!FILTRO_T || x.clientes.includes(FILTRO_T)) && dzFuera(x), l = tk.filter(conF), nHoy = l.filter(x => x.grupo === 'hoy' && !x.hecha).length, nPas = l.filter(x => x.grupo === 'pasado').length;
-    html += `<div class="titulo mv-et"><div><h1>Tareas</h1><p>${esc(plural(nHoy, 'para hoy', 'para hoy'))}${nPas ? ` · <span class="roja">${esc(plural(nPas, 'se ha pasado', 'se han pasado'))}</span>` : ''}</p></div></div>`;   // without «+ Nuevo»: a session or a meeting is made from the bar (D-580)
-    const nT = tk.filter(x => conF(x) && !x.hecha).length, nN = NM.notas.filter(conF).length;
-    html += `<div class="seg" role="tablist" aria-label="Tareas y notas">${[['', 'Tareas', nT], ['notas', 'Notas', nN]].map(([k, t, n]) => `<button type="button" role="tab" class="${(k === 'notas') === nv ? 'on' : ''}" aria-selected="${(k === 'notas') === nv}" data-a="tvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
-    html += nuevaHTML({ k: 't', def: nv ? 'nota' : 'tarea' });
-    const nuevas = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'tareaNueva' && (o.valor.tipo === 'nota') === nv);   // las que se están creando, ya a la vista
-    if (nuevas.length) html += `<div class="lista" style="margin-top:14px">${nuevas.map(o => `<div class="tarea mv-nueva">${GIRA}<span class="tx"><span class="tt">${esc(String(o.valor.txt).split('\n')[0])}</span><span class="tm">${o.valor.tipo === 'nota' ? 'Nota' : 'Tarea'} · guardando</span></span></div>`).join('')}</div>`;
-    const HH = L.hechasHoy || [], clis = [...new Set([...l0, ...NM.hechas, ...HH].flatMap(x => x.clientes))];
+    const l0 = L.tareas, k = parteTk(), P = TK_PARTES().find(p => p.k === k);
+    if (!l0 || !P) return html + `<div class="titulo"><h1>${esc(P ? P.titulo : 'Tareas')}</h1></div>` + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
+    const tk = l0.filter(x => x.tipo !== 'nota'), HH = L.hechasHoy || [], NS = L.sueltas || [], conF = x => (!FILTRO_T || x.clientes.includes(FILTRO_T)) && dzFuera(x);
+    // las que se están creando, ya a la vista, en la parte y el día en que nacen
+    const nuevas = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'tareaNueva' && o.valor.tipo !== 'nota' && !tk.some(x => x.id === o.valor.id)).map(o => ({ id: o.valor.id, tipo: 'tarea', txt: String(o.valor.txt || ''), fecha: o.valor.fecha || null, fin: o.valor.fecha || null, hora: '', clientes: o.valor.cliente ? [o.valor.cliente] : [], hecha: null, creada: '9', nueva: true }));
+    const R = M.personal.partes.repartir([...tk, ...nuevas].filter(conF).map(tkEnCola), HH.filter(conF).map(tkEnCola)), G = R[k].grupos;
+    html += `<div class="titulo"><h1>${esc(P.titulo)}</h1></div>`;
+    html += `<div class="seg mv-tkp" role="tablist" aria-label="Tareas">${TK_PARTES().map(p => `<button type="button" role="tab" class="${p.k === k ? 'on' : ''}" aria-selected="${p.k === k}" data-a="tvista" data-v="${p.k}" data-t="${esc(p.t)} ${R[p.k].n}">${esc(p.t)} <span class="num">${R[p.k].n}</span></button>`).join('')}</div>`;   // su nombre, suelto, y su número en un span: así los lee la app (contrato entre lotes)
+    html += nuevaHTML({ k: 't', parte: k });
+    const clis = [...new Set([...l0.filter(x => x.tipo !== 'nota'), ...HH, ...NS].flatMap(x => x.clientes).concat(FILTRO_T || []))];   // el elegido, aunque ya no tenga nada: si no, no habría cómo quitarlo
     if (clis.length) html += `<div class="filtro" role="group" aria-label="Ver las tareas de"><button type="button" class="chip solo${FILTRO_T ? '' : ' on'}" data-a="tcli" data-c="" aria-pressed="${!FILTRO_T}">Todos</button>${clis.map(c => `<button type="button" class="chip${FILTRO_T === c ? ' on' : ''}" data-a="tcli" data-c="${esc(c)}" aria-pressed="${FILTRO_T === c}">${av(c)}${esc(String(nombreCli(c)).split(' ')[0])}</button>`).join('')}</div>`;
-    if (nv) {
-      const [ns, nh] = notasConOps(NM.notas.filter(conF), NM.hechas.filter(conF));
-      html += ns.length ? `<section class="sec" style="margin-top:18px"><div class="lista">${ns.map(tareaHTML).join('')}</div></section>` : vacio('Sin notas', FILTRO_T ? 'Este cliente no tiene notas.' : 'Escribe una arriba.');
-      if (nh.length) html += `<button type="button" class="mv-hechas" data-a="nothechas" aria-expanded="${NOT_H}">${ic(NOT_H ? 'abajo' : 'der')}Hechas <span class="num">${nh.length}</span></button>${NOT_H ? `<div class="lista">${nh.map(tareaHTML).join('')}</div>` : ''}`;
-      return html + '</main>' + tabs('tareas');
-    }
-    const G = [['pasado', 'Se ha pasado'], ['hoy', 'Hoy'], ['man', 'Mañana'], ['despues', 'Más adelante'], ['sinfecha', 'Sin fecha']];
-    let alguno = false;
-    const aT = alcT();   // «Más adelante», recortado; vacío por el recorte, su cabecera se queda para poder ampliar; sin nada que entre en ningún alcance, no hay grupo (D-625)
-    G.forEach(([k, t], i) => { const g0 = l.filter(x => x.grupo === k); if (!g0.length || (k === 'despues' && aT && !g0.some(x => !x.alc || Object.values(x.alc).some(Boolean)))) return; alguno = true; const corta = k === 'despues' && aT, g = corta ? g0.filter(x => !x.alc || x.alc[aT]) : g0;
-      html += `<section class="sec"${i === 0 || !alguno ? ' style="margin-top:18px"' : ''}${corta ? ' data-sec="despues"' : ''}><div class="sec-h${k === 'pasado' ? ' roja' : ''}${corta ? ' mv-alch' : ''}"><h2>${t}</h2>${corta ? segAlc(aT) : ''}</div>${g.length ? `<div class="lista">${g.map(tareaHTML).join('')}</div>` : ''}</section>`; });
-    if (!alguno) html += l.some(x => x.grupo === 'despues') ? vacio('Nada en los próximos 3 meses', 'Lo que hay va más allá: se verá con 3M cuando falten 3 meses.') : vacio('Nada en tareas', FILTRO_T ? 'Este cliente no tiene tareas.' : 'Escribe una arriba.');   // only beyond 3M: it isn't nothing (D-625)
-    html += hhoyHTML(HH.filter(conF), HH_T, 'hhoy', tareaHTML);
+    const sec = (g, cuerpo) => `<section class="sec mv-tks" data-sec="${esc(g.k)}"${g.t ? '' : ` aria-label="${esc(P.t)}"`}>${g.t ? `<div class="sec-h${g.roja ? ' roja' : ''}"><h2>${esc(g.t)}${g.n ? `<span class="n num">${g.n}</span>` : ''}</h2></div>` : ''}<div class="lista">${cuerpo}</div></section>`;
+    html += G.map(g => sec(g, g.filas.map(x => tareaHTML(x, { parte: true })).join(''))).join('');
+    const ns = k === 'sinfecha' ? NS.filter(conF) : [];
+    if (ns.length) html += sec({ k: 'notas', t: 'Notas', n: ns.length }, ns.map(x => tareaHTML(x, { parte: true })).join(''));
     return html + '</main>' + tabs('tareas');
   }
-  // o: en la página de un esporádico (D-386), sin su propio nombre (sin) y con la fecha de cada tarea (no hay grupos que la digan)
+  // o: en la página de un esporádico (D-386), sin su propio nombre (sin) y con la fecha de cada tarea (no hay grupos que la digan); en la
+  // pestaña Tareas (parte), su hora, su día o «hace N días» a la derecha (dcha, del núcleo) y debajo, lo demás (D-767)
   function tareaHTML(x, o) {
     o = o && typeof o === 'object' ? o : {};
+    const dcha = o.parte && x.dcha ? `<span class="mv-td num${x.roja ? ' roja' : ''}">${esc(x.dcha)}</span>` : '';
+    if (x.nueva) return `<div class="tarea mv-nueva">${GIRA}<span class="tx mv-tx"><span class="tt">${esc(x.txt.split('\n')[0])}</span>${dcha}<span class="tm">Tarea · guardando</span></span></div>`;   // la que se está creando
     const hop = enCurso(null, x.id, 'tarea'); if (hop) x = { ...x, hecha: hop.valor.hecha ? x.hecha || new Date().toISOString() : null };   // marcada, mientras se guarda (D-271, punto 9)
     const tex = enCurso(null, x.id, 'tareaTexto'), fop = enCurso(null, x.id, 'tareaFecha'), edita = !!(tex || fop || opsLeer().some(o => o.estado === 'nueva' && o.slot === x.id && (NUEVOS.test(o.campo) || NUEVOS8.test(o.campo))));
     const f0 = x.fecha, fin0 = x.fin;   // lo leído (fin: su último día, en texto)
@@ -2172,30 +2175,36 @@
     if ((((fop || hop) && x.tipo === 'tarea') || iop) && M.personal._p && M.personal._p.marcaT) x = { ...x, marca: M.personal._p.marcaT(x.tipo === 'tarea' ? { ...x, fin: x.fin && x.fin > (x.fecha || '') ? { fecha: x.fin } : null } : x, hoy()) };   // una tarea, con su fin como lo lee el núcleo   // mientras se guarda (otra fecha, hecha o desmarcada), su marca del núcleo (D-300)
     const meta = [];
     if (nota) meta.push(`Nota · ${esc(plural(String(x.txt).split('\n').length, 'línea', 'líneas'))}`);
-    if (x.hecha && !nota) meta.push(`Hecha a las ${esc(X().localTime(x.hecha))}`);
+    if (x.hecha && !nota) meta.push(`Hecha a las ${esc(o.parte ? X().localTime(x.hecha).replace(/^0(?=\d)/, '') : X().localTime(x.hecha))}`);
+    else if (o.parte) { if (x.dias) meta.push(esc(x.dias)); if (ses) meta.push(`<span class="mv-tkt">${ic(x.reunion ? 'gente' : 'claqueta')}<span>${x.reunion ? 'Reunión' : 'Sesión'}</span></span>`); }
     else if (x.rango && !iop) meta.push((finV !== null ? x.marca === 'pasado' : x.grupo === 'pasado') ? `<span class="roja">${esc(x.rango)}</span>` : esc(x.rango));   // a task of several days, its days, in every group (D-592); with a new date being saved, the new ones
     else if (x.grupo === 'pasado' && x.fecha && !iop) meta.push(`<span class="roja">${esc(corto(x.fecha))}</span>`);
     else if ((x.grupo === 'despues' || o.fecha || iop) && x.fecha) meta.push(esc(cap1(DS[dow(x.fecha)]) + ' ' + corto(x.fecha)));
-    if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
+    if (o.parte) { /* lo suyo, a la derecha */ }
+    else if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
     else if (!nota && x.hora && !x.hecha && x.fecha) meta.push(`<span class="num">${esc(x.hora)}</span>`);   // a task's hour, from the core (D-384)
     if (!x.hecha || nota) x.clientes.filter(c => c !== o.sin).slice(0, 2).forEach(c => meta.push(`<span class="cn">${av(c)}<span>${esc(nombreCli(c))}</span></span>`));
     if (x.subtareas) meta.push(`${x.subtareas.hechas}/${x.subtareas.n}`);
     const titulo = nota ? String(x.txt).split('\n')[0] : x.txt;
     const casilla = nota ? `<span class="nota-ic">${ic('nota')}</span>` : `<button type="button" class="casilla" data-a="hecha" data-id="${esc(x.id)}" role="checkbox" aria-checked="${!!x.hecha}" aria-label="${esc(x.hecha ? 'Hecha: ' + titulo : 'Marcar como hecha: ' + titulo)}"${sinRed() || hop ? ' disabled' : ''}${hop ? ' aria-busy="true"' : ''}>${ic('check', 2.5)}</button>`;
-    const fila = `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span><span class="tm">${meta.join('')}</span></span></div>`;
-    return iop ? fila : dzFila(x, nota, titulo, fila);   // una tarea o una nota se desliza (D-388); una sesión o una reunión, también (D-501), salvo mientras se guarda su fecha (D-503)
+    const una = o.parte && !meta.length;   // sin nada debajo, la fila es de una línea
+    const fila = `<div class="tarea${x.hecha && !nota ? ' hecha' : ''}${nota ? ' nota' : ''}${una ? ' mv-1' : ''}${!x.hecha && x.marca ? ' mk-' + x.marca : ''}">${casilla}<span class="tx${o.parte ? ' mv-tx' : ''}" data-a="tver" data-id="${esc(x.id)}" role="button" tabindex="0"><span class="tt">${esc(titulo)}${edita ? ' ' + GIRA : ''}</span>${x.hecha ? '' : dcha}${una ? '' : `<span class="tm">${meta.join('')}</span>`}</span></div>`;
+    return iop ? fila : dzFila(x, nota, titulo, fila, o.parte);   // una tarea o una nota se desliza (D-388); una sesión o una reunión, también (D-501), salvo mientras se guarda su fecha (D-503)
   }
   // ---------- crear (D-580 a D-582): una barra para todo ----------
-  // La de Tareas ('t') crea una tarea, una nota, una sesión o una reunión; la del día del calendario de un cliente ('d'), una tarea, una
+  // La de Tareas ('t') crea una tarea, una sesión o una reunión (D-765: sin nota); la del día del calendario de un cliente ('d'), una tarea, una
   // sesión o una reunión de ese día y ese cliente. En la de Tareas, al tocarla salen sus tipos (sin redibujar el campo) y, vacía, tocar
   // fuera los quita; la del día los lleva siempre encima del campo.
-  // Una tarea o una nota se crean en línea (tareaNueva); una sesión o una reunión abren su hoja de siempre con lo de la barra ya puesto
+  // Lo que se crea en Tareas nace con el día de su parte (hoy, mañana o ninguno, del núcleo), calculado al guardar y no al dibujar: a las
+  // 23:59 y a las 00:01 no es el mismo. fecha: '' es ese día; 'no', sin fecha elegida a propósito; si no, la elegida
+  // Una tarea se crea en línea (tareaNueva); una sesión o una reunión abren su hoja de siempre con lo de la barra ya puesto
   // (hojaCita, citaNueva). Con fecha, una tarea lleva su campana: lo elegido (aviso: undefined o null, como las tareas; una lista, el suyo)
-  // se guarda al crearla, con su operación (avisoCosa) detrás de la suya. tipo '': el de su sitio (Tarea; en Notas, Nota)
+  // se guarda al crearla, con su operación (avisoCosa) detrás de la suya. tipo '': Tarea
   const NUEVA = { txt: '', fecha: '', cliente: '', tipo: '', aviso: undefined, abierta: false };
   const NUEVA_D = { txt: '', tipo: '', aviso: undefined, abierta: false, de: '' };   // de: el cliente de su día (otro cliente, otra barra)
-  const NB_T = { tarea: 'Tarea', nota: 'Nota', sesion: 'Sesión', reunion: 'Reunión' }, NB_PH = { tarea: 'Nueva tarea', nota: 'Nueva nota', sesion: 'Nueva sesión', reunion: 'Nueva reunión' };
-  const NB_DE = { tarea: 'la tarea', nota: 'la nota', sesion: 'la sesión', reunion: 'la reunión' };
+  const NB_T = { tarea: 'Tarea', sesion: 'Sesión', reunion: 'Reunión' }, NB_TT = Object.keys(NB_T), NB_PH = { tarea: 'Nueva tarea', sesion: 'Nueva sesión', reunion: 'Nueva reunión' };
+  const NB_PHP = { hoy: ' para hoy', semana: ' para mañana', sinfecha: ' sin fecha' };   // el día con que nace, en el texto del campo
+  const NB_DE = { tarea: 'la tarea', sesion: 'la sesión', reunion: 'la reunión' };
   const NB_PHD = { tarea: 'Tarea para el', sesion: 'Sesión el', reunion: 'Reunión el' }, diaMin = d => `${DS[dow(d)]} ${+d.slice(8, 10)}`;   // la del día: «Tarea para el mié 9»
   const nbDe = k => (k === 'd' ? NUEVA_D : NUEVA);
   const nbSinNada = st => !String(st.txt).trim() && !st.fecha && !st.cliente && st.aviso == null, nbVacia = st => nbSinNada(st) && !st.tipo;
@@ -2203,29 +2212,32 @@
   // lo que crea cada barra, leído de la que se ve (su día y su cliente, los que se pintaron)
   function nbCtx(k) {
     const b = raiz.querySelector(`.mv-nb[data-nb="${k}"]`), d = b ? b.dataset : {};
-    return k === 'd' ? { k, fijo: true, def: 'tarea', dia: d.dia || '', cliente: d.cli || '' } : { k, fijo: false, def: d.def || 'tarea' };
+    return k === 'd' ? { k, fijo: true, dia: d.dia || '', cliente: d.cli || '' } : { k, fijo: false, parte: d.parte || 'hoy' };
   }
-  // o: { k, def, tipos, dia, cliente } (dia y cliente, solo en la del día: fijos)
+  const nbFecha = (st, x) => (x.fijo ? x.dia : st.fecha === 'no' ? '' : st.fecha || M.personal.partes.fecha(x.parte));   // el día con que nacería ahora mismo
+  // o: { k, parte } en Tareas; { k, dia, cliente } en la del día (fijos)
   function nuevaHTML(o) {
     const st = nbDe(o.k), fijo = o.k === 'd';
-    // la de Tareas en otra pestaña (Tareas ↔ Notas): vacía, vuelve al tipo de su sitio; con algo escrito, el tipo que se veía se queda
-    if (!fijo && st.en !== o.def) { if (nbSinNada(st)) st.tipo = ''; else if (!st.tipo && st.en) st.tipo = st.en; st.en = o.def; }
-    const off = sinRed(), tipo = st.tipo || o.def, tipos = o.tipos || ['tarea', 'nota', 'sesion', 'reunion'];
-    const fecha = tipo === 'nota' ? '' : st.fecha;   // una nota no tiene fecha (la elegida se queda por si vuelve a Tarea)
+    const fecha = nbFecha(st, { fijo, ...o });
+    // la de Tareas en otra parte: lo escrito se queda; vacía, vuelve a Tarea; sin fecha no hay cuándo avisar, y lo elegido se va (D-581)
+    if (!fijo && st.en !== o.parte) { if (!fecha) st.aviso = undefined; if (nbSinNada(st)) st.tipo = ''; st.en = o.parte; }
+    const off = sinRed(), tipo = st.tipo || 'tarea', tipos = NB_TT;
     const ib = (a, i, que, puesta) => `<button type="button" class="ib${puesta ? ' puesta' : ''}" data-a="${a}" aria-label="${esc(que)}"${off ? ' disabled' : ''}>${ic(i)}</button>`;
     const seg = pl => `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear"${pl === null ? '' : ' data-nb-pl' + pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;
     // la del día, al final de su página: sus tipos, siempre a la vista encima del campo, y su campana, un botón en él: con el teclado abierto
     // (iOS deja a la vista el campo) o bajo las pestañas, nada suyo queda debajo del campo
     const phd = fijo && /^\d{4}-\d\d-\d\d$/.test(o.dia) ? NB_PHD[tipo] + ' ' + diaMin(o.dia) : NB_PH[tipo];
     if (fijo) return `<div class="mv-nb" data-nb="d" data-dia="${esc(o.dia)}" data-cli="${esc(o.cliente)}">${seg(null)}<div class="nueva"><input type="text" data-nueva placeholder="${off ? noCrear() : esc(phd)}" aria-label="${esc(phd)}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>${tipo === 'tarea' && hayAv() && !M.avisos.paso(o.dia) ? nbCampana(st, true) : ''}</div></div>`;
-    let h = `<div class="mv-nb" data-nb="${o.k}" data-def="${o.def}"><div class="nueva"><input type="text" data-nueva${tipo === 'nota' ? ' data-nota' : ''} placeholder="${off ? noCrear() : NB_PH[tipo]}" aria-label="${NB_PH[tipo]}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
-      + (tipo === 'nota' ? '' : ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha)) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente) + '</div>';
-    h += seg(st.abierta || !nbVacia(st) ? '' : ' hidden');   // sus tipos salen al tocarla (data-nb-pl)
+    const ph = NB_PH[tipo] + (st.fecha ? '' : NB_PHP[o.parte]);   // «Nueva tarea para hoy»; con otra fecha elegida, la dice su botón de debajo
+    let h = `<div class="mv-nb" data-nb="${o.k}" data-parte="${esc(o.parte)}"><div class="nueva"><input type="text" data-nueva placeholder="${off ? noCrear() : ph}" aria-label="${ph}" enterkeyhint="done" autocomplete="off" value="${esc(st.txt)}"${off ? ' disabled' : ''}>`
+      + ib('nfecha', 'cal', 'Fecha de ' + NB_DE[tipo], st.fecha) + ib('ncliente', 'cliente', 'Cliente de ' + NB_DE[tipo], st.cliente) + '</div>';
+    const abre = st.abierta || !nbVacia(st) ? '' : ' hidden';
+    h += seg(abre);   // sus tipos salen al tocarla (data-nb-pl)
     const chips = [];
-    if (fecha) chips.push(`<button type="button" class="chip" data-a="nfecha">${ic('cal')}${esc(cap1(DS[dow(fecha)]) + ' ' + corto(fecha))}</button>`);
+    if (st.fecha) chips.push(`<button type="button" class="chip" data-a="nfecha">${ic('cal')}${fecha ? esc(cap1(DS[dow(fecha)]) + ' ' + corto(fecha)) : 'Sin fecha'}</button>`);
     if (tipo === 'tarea' && fecha && hayAv() && !M.avisos.paso(fecha)) chips.push(nbCampana(st));
     if (st.cliente) chips.push(`<button type="button" class="chip" data-a="ncliente">${av(st.cliente)}${esc(nombreCli(st.cliente))}</button>`);
-    return h + (chips.length ? `<div class="nueva-meta">${chips.join('')}</div>` : '') + '</div>';
+    return h + (chips.length ? `<div class="nueva-meta"${st.fecha || st.cliente ? '' : ' data-nb-pl' + abre}>${chips.join('')}</div>` : '') + '</div>';   // solo la campana (el día de su parte): con sus tipos
   }
   // la campana (D-581): lo que llegará, corto; sin elegir, lo de las tareas («Sin aviso» si está apagado), en --mute. En la barra del día, un
   // botón en el campo (D-582), en acento si lleva su propio aviso, con lo entero en su nombre
@@ -2246,9 +2258,9 @@
   // «mv-dzf» (su línea de separación va donde la de una .fila). La clave (data-dz) es única en cada pantalla
   const dzB = (a, cls, i, t, titulo, datos) => `<button type="button" class="mv-dzb ${cls}" data-a="${a}" ${datos} aria-label="${esc(t + ': ' + titulo)}">${ic(i, 2)}<span>${t}</span></button>`;
   const dzEnv = (clave, fila, bs, deFila) => `<div class="mv-dzw${deFila ? ' mv-dzf' : ''}" data-dz="${esc(clave)}">${fila}<div class="mv-dza" aria-hidden="true">${bs}</div></div>`;
-  function dzFila(x, nota, titulo, fila) {
+  function dzFila(x, nota, titulo, fila, suelta) {   // suelta: una nota sin sitio, en «Sin fecha» (D-766): sin «Hecha», que la dejaría sin ninguna pantalla
     const b = (a, cls, i, t) => dzB(a, cls, i, t, titulo, `data-id="${esc(x.id)}"`);
-    const bs = x.tipo === 'sesion' ? dzSesB(x.id, titulo) : nota ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar') : b('dzelim', 'elim', 'basura', 'Eliminar');
+    const bs = x.tipo === 'sesion' ? dzSesB(x.id, titulo) : nota && !suelta ? (x.hecha ? b('dzvolver', 'gris', 'volver', 'Volver a notas') : b('dzhecha', 'gris', 'check', 'Hecha')) + b('dzelim', 'elim', 'basura', 'Eliminar') : b('dzelim', 'elim', 'basura', 'Eliminar');
     return dzEnv(x.id, fila, bs);
   }
   // una sesión o una reunión deslizada (D-501): «Fecha» y «Eliminar», los de su página. En Tareas su fila es una .tarea (dzFila); en
@@ -2368,11 +2380,12 @@
   function pintarSiQuieto() { if (enUso()) { PEND_PINTAR = true; return; } pintar(); }   // un campo en uso no se rehace desde fuera (D-112)
   let ULT_P = '', ULT_A = '', ULT_B = '';
   async function pintar() {
+    if (RUTA.p === 'tareas' && RUTA.a && parteTk() === 'hoy') return ir('tareas', 'sustituir');   // #tareas/notas (de antes) y cualquier otra: a Hoy, sin dejar entrada (D-762)
     const n = ++pintando, r = RUTA;
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba
     const entra = r.p === 'ses' && (ULT_P !== 'ses' || ULT_A !== r.a);   // una sesión, al entrar en ella: plegada y leída otra vez (D-275)
     const entraCli = r.p === 'cli' && (ULT_P !== 'cli' || ULT_A !== r.a);
-    if (r.p === 'tareas' && ULT_P !== 'tareas') { NOT_H = false; HH_T = false; NUEVA.abierta = false; }   // y los tipos de la barra, plegados si está vacía (D-580)   // «Hechas» de Notas, plegado al entrar en la pestaña (D-387)
+    if (r.p === 'tareas' && ULT_P !== 'tareas') NUEVA.abierta = false;   // los tipos de la barra, plegados si está vacía (D-580)
     const entraCmp = r.p === 'cmp' && (ULT_P !== 'cmp' || ULT_A !== r.a);   // a campaign, read again on entering (D-394): back from its meeting, with what was answered
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
@@ -2441,7 +2454,7 @@
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     if (location.hash === ULT_H && vdSolo(html)) return;   // solo cambió la fila «Vídeo» de un reel: en su sitio (D-619)
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
-    const f0 = location.hash === ULT_H && raiz.querySelector('.filtro'), fx = f0 ? f0.scrollLeft : null;   // the client strip, where it was (D-649)
+    const enT = h => /^#tareas(\/|$)/.test(h || ''), f0 = (location.hash === ULT_H || (enT(location.hash) && enT(ULT_H))) && raiz.querySelector('.filtro'), fx = f0 ? f0.scrollLeft : null;   // the client strip, where it was (D-649), also from one part of Tareas to another (D-762)
     const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
     const fc = fa && raiz.contains(fa) && fa.matches && fa.matches('.filtro [data-a="tcli"]') ? (fa.dataset.c || '') : null;   // and a client of the strip (D-649)
@@ -2647,8 +2660,8 @@
   MV().alVersion = () => { ST.fase = 'vieja'; pintarChip(); hojaVersion(); };
   MV().alPestana = () => hoja(`<h2>La Mesa está abierta en otra pestaña</h2><p class="ex">Esta se ha parado para no pisar cambios.</p><div class="botones"><button type="button" class="btn pri ancho" data-a="recargar">Usar aquí</button></div>`, { fija: true, permanente: true, etiqueta: 'La Mesa está abierta en otra pestaña' });
   const hojaVersion = () => hoja(`<h2>Hay una versión nueva de la Mesa</h2><p class="ex">Esta se ha pausado para no pisar los datos. Lo guardado no se pierde.</p><div class="botones"><button type="button" class="btn pri ancho" data-a="recargar" data-foco>Recargar</button></div>`, { fija: true, permanente: true, etiqueta: 'Hay una versión nueva de la Mesa' });
-  // una tarea o una nota de lo que se ve: la lista de Tareas, sus notas hechas o la página de un esporádico (D-386)
-  const itemDe = id => [L.tareas, L.notasM && L.notasM.hechas, L.hechasHoy, L.esp && L.esp.tareas, L.esp && L.esp.notas, L.esp && L.esp.hechas, L.esp && L.esp.hechasHoy].reduce((x, l) => x || (l || []).find(t => t.id === id), null);
+  // una tarea o una nota de lo que se ve: la lista de Tareas, sus notas sin sitio o la página de un esporádico (D-386)
+  const itemDe = id => [L.tareas, L.sueltas, L.hechasHoy, L.esp && L.esp.tareas, L.esp && L.esp.notas, L.esp && L.esp.hechas, L.esp && L.esp.hechasHoy].reduce((x, l) => x || (l || []).find(t => t.id === id), null);
   async function verTarea(id) {
     const x = itemDe(id); if (!x) return;
     const r0 = RUTA, rec = x.fotos ? await M.personal.valor(id).catch(() => null) : null, fotos = (rec && rec.fotos) || [];   // sus fotos se ven (D-271, punto 1)
@@ -2844,7 +2857,7 @@
   // a la vez, como pidió Kevin); se cambian la fecha y la hora de inicio, los clientes, el material, el nombre y el texto de cada apartado
   const SES = { abiertos: new Set() };
   const E_HTML = t => (M.escritura && M.escritura.html ? M.escritura.html(t, { leer: true }) : esc(t));
-  const volverSes = () => { const pv = prevDe(); return pv === 'hoy' ? { atras: 'Hoy', destino: 'hoy' } : pv && /^(cli|esp)\//.test(pv) ? { atras: nombreCli(pv.slice(4)), destino: pv } : pv && /^cmp\//.test(pv) ? { atras: cmpNombre(pv), destino: pv } : { atras: 'Tareas', destino: 'tareas' }; };   // de una campaña, a ella (D-394)   // de la página de un esporádico, a ella (D-386)   // de la página de un cliente, a ella (D-312)
+  const volverSes = () => { const pv = prevDe(); return pv === 'hoy' ? { atras: 'Hoy', destino: 'hoy' } : pv && /^(cli|esp)\//.test(pv) ? { atras: nombreCli(pv.slice(4)), destino: pv } : pv && /^cmp\//.test(pv) ? { atras: cmpNombre(pv), destino: pv } : { atras: 'Tareas', destino: /^tareas\//.test(pv || '') ? pv : 'tareas' }; };   // a la parte de Tareas de la que se salió (D-762)   // de una campaña, a ella (D-394)   // de la página de un esporádico, a ella (D-386)   // de la página de un cliente, a ella (D-312)
   const sesCurso = (campo, f) => opsLeer().filter(o => o.estado === 'nueva' && o.slot === (L.ses || {}).id && o.campo === campo && (!f || f(o.valor || {}))).pop();
   const conocido = c => !!((X().CL || []).find(x => x.id === c) || (M.personal && M.personal._p && M.personal._p.cliDe(c)));
   const fotoSes = (fid, px, q) => `<span class="mv-sf" style="--r:${(q || 1).toFixed(4)}">${fotoArch('tfotos', fid, 'el valor.blob', px)}</span>`;
@@ -3359,12 +3372,9 @@
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
       case 'tcli': { const c = b.dataset.c || '', f = raiz.querySelector('.filtro'); TIRA_IR = true; if (c === FILTRO_T) return tiraCli(f ? f.scrollLeft : null); FILTRO_T = c; return pintar(); }   // the focus, kept by dibujar   // the chosen one then goes to the centre, also tapped again (D-649)
-      case 'talc': { const v = alcT() && M.personal.alcances.leer(b.dataset.r); if (!v || v === alcT()) return; lsS(K_ALC, v); ALC_M = lsG(K_ALC) === v ? '' : v; pintar(); const t = raiz.querySelector(`[data-a="talc"][data-r="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'cvista': { const v = b.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
-      case 'tvista': { const v = b.dataset.v === 'notas' ? 'tareas/notas' : 'tareas'; if (rutaAhora() === v) return; ir(v, 'sustituir'); return; }   // sin apilar (D-387)
-      case 'nothechas': NOT_H = !NOT_H; pintar(); { const t = raiz.querySelector('[data-a="nothechas"]'); if (t) t.focus({ preventScroll: true }); } return;
+      case 'tvista': { const v = b.dataset.v, h = rutaTk(v), f = D.activeElement === b; if (rutaAhora() === h) return; ir(h, 'sustituir'); if (f) { const t = raiz.querySelector(`[data-a="tvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); } return; }   // sin apilar (D-387, D-762)
       case 'esphechas': ESP_H = !ESP_H; pintar(); { const t = raiz.querySelector('[data-a="esphechas"]'); if (t) t.focus({ preventScroll: true }); } return;
-      case 'hhoy': HH_T = !HH_T; pintar(); { const t = raiz.querySelector('[data-a="hhoy"]'); if (t) t.focus({ preventScroll: true }); } return;   // D-411
       case 'esphhoy': ESP_HH = !ESP_HH; pintar(); { const t = raiz.querySelector('[data-a="esphhoy"]'); if (t) t.focus({ preventScroll: true }); } return;
       case 'tver': {   // una sesión abre su pantalla (D-275); una tarea o una nota, su hoja
         const id = b.dataset.id, x = itemDe(id), hi = L.hoy && (L.hoy.items || []).find(i => i.k && i.k.id === id);
@@ -4080,28 +4090,24 @@
     if (await guardar(opTarea(x, true), { estricto: true })) aviso('Tarea hecha.', { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(opTarea(x, false)) });
   };
   // crear desde una barra (D-580 a D-582). Una sesión o una reunión: su hoja con lo de la barra; la barra se vacía al crearla
-  // lo que no se verá donde estás (desde el día de un cliente, una nota desde Tareas o al revés, una sesión desde Notas, o fuera del filtro de
-  // un cliente): su aviso al guardarla dice dónde está (D-580, D-582)
+  // lo que no se verá donde estás (desde el día de un cliente, en otra parte de Tareas o fuera del filtro de un cliente): su aviso al
+  // guardarla dice dónde está (D-580, D-582, D-765)
   function nbDonde(x, tipo, fecha, cliente) {
-    const en = tipo === 'nota' ? 'nota' : 'tarea', A = M.personal.alcances, a = en === 'tarea' && alcT();
-    // beyond «Más adelante»'s scope here (D-625): which one shows it, or none yet
-    const z = a && fecha && A.ve && !A.ve(fecha, a) ? A.opciones.find(o => A.ve(fecha, o.a)) || 'no' : null;
-    const mas = !z ? '' : z === 'no' ? ' Se verá con 3M en «Más adelante» cuando falten 3 meses.' : ` Para verlo, elige ${z.corto} en «Más adelante».`;
-    if (x.fijo) return (fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.') + mas;
-    if (en !== x.def) return en === 'nota' ? 'Guardado en Notas.' : 'Guardado en Tareas.' + mas;
-    if (FILTRO_T && cliente !== FILTRO_T) return `Guardado: no sale con el filtro de ${nombreCli(FILTRO_T)}.`;
-    return mas ? `Guardado para el ${DS[dow(fecha)]} ${corto(fecha)}.` + mas : '';
+    if (x.fijo) return fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.';
+    const p = TK_PARTES().find(q => q.k === M.personal.partes.de(fecha)), filtro = FILTRO_T && cliente !== FILTRO_T ? `no sale con el filtro de ${nombreCli(FILTRO_T)}.` : '';
+    if (p.k !== x.parte) return `Guardado en «${p.titulo}»${fecha ? `, para el ${DS[dow(fecha)]} ${corto(fecha)}` : ''}` + (filtro ? '; ' + filtro : '.');
+    return filtro ? 'Guardado: ' + filtro : '';
   }
   async function crearTarea(k) {
-    const st = nbDe(k), x = nbCtx(k), tipo = st.tipo || x.def, fecha = x.fijo ? x.dia : st.fecha, cliente = x.fijo ? x.cliente : st.cliente;
+    const st = nbDe(k), x = nbCtx(k), tipo = st.tipo || 'tarea', fecha = nbFecha(st, x), cliente = x.fijo ? x.cliente : st.cliente;
     if (tipo === 'sesion' || tipo === 'reunion') return hojaCita(tipo === 'reunion', cliente || (x.fijo ? '' : FILTRO_T || ''), x.fijo, { txt: st.txt.replace(/\s*\n\s*/g, ' ').trim(), fecha, alCrear: () => nbVaciar(k), donde: (f, c) => nbDonde(x, tipo, f, c) });
     const txt = st.txt.trim(); if (!txt) { const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (i) i.focus(); return; }
     const id = M.personal.nuevoId(tipo), opT = nuevoOp();
     const donde = nbDonde(x, tipo, fecha, cliente);
-    const ops = [{ id: opT, campo: 'tareaNueva', valor: { id, txt, tipo, ...(tipo === 'tarea' && fecha ? { fecha } : {}), ...(cliente ? { cliente } : {}) }, nombre: txt, ...(donde ? { okTexto: donde } : {}) }];
+    const ops = [{ id: opT, campo: 'tareaNueva', valor: { id, txt, tipo, ...(fecha ? { fecha } : {}), ...(cliente ? { cliente } : {}) }, nombre: txt, ...(donde ? { okTexto: donde } : {}) }];
     // su aviso, detrás de la tarea (la cola las aplica en orden) y atado a ella: si la tarea no entra, él tampoco (tras); en lo que ya pasó,
     // nada (no llegaría: su campana ni se ve)
-    if (tipo === 'tarea' && fecha && Array.isArray(st.aviso) && !M.avisos.paso(fecha)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando: st.aviso }, visto: { cuando: null }, nombre: txt, tras: opT });
+    if (fecha && Array.isArray(st.aviso) && !M.avisos.paso(fecha)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando: st.aviso }, visto: { cuando: null }, nombre: txt, tras: opT });
     const g = guardar(ops);   // ya apuntada: la barra se vacía al momento y se guarda de fondo
     const i0 = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`), sigue = !!i0 && D.activeElement === i0;
     nbVaciar(k); if (sigue) nbDe(k).abierta = true;   // su campo conserva el foco (y el teclado): sus tipos se quedan, para la siguiente (D-618)
@@ -4131,11 +4137,10 @@
   // teclado y se perdía lo escrito sin su input
   function nbRetocar(nb) {   // la barra con lo que dice su estado, sin tocar su campo; false si no se puede (entonces, pintar)
     const k = nb.dataset.nb, x = nbCtx(k), i = nb.querySelector('[data-nueva]');
-    const tpl = D.createElement('template'); tpl.innerHTML = nuevaHTML(k === 'd' ? { k, def: 'tarea', tipos: ['tarea', 'sesion', 'reunion'], dia: x.dia, cliente: x.cliente } : { k, def: x.def });
+    const tpl = D.createElement('template'); tpl.innerHTML = nuevaHTML(k === 'd' ? { k, dia: x.dia, cliente: x.cliente } : { k, parte: x.parte });
     const nv = tpl.content.firstElementChild, ni = nv.querySelector('[data-nueva]'), oc = i && i.parentNode, nc = ni && ni.parentNode;
     if (!i || !ni || !oc.classList.contains('nueva')) return false;
     for (const a of ['placeholder', 'aria-label']) i.setAttribute(a, ni.getAttribute(a));
-    i.toggleAttribute('data-nota', ni.hasAttribute('data-nota'));
     // el campo, su caja y los botones de tipo no se mueven (sacar del documento, aunque sea un momento, lo que tiene el foco lo desenfoca y
     // VoiceOver pierde su cursor): cambia lo que tienen alrededor, y los tipos, en su sitio. quedan: lo nuevo → lo de antes que se queda
     const sv = [...nb.children].find(n => n.matches('.seg.mv-nb-tipos')), sn = [...nv.children].find(n => n.matches('.seg.mv-nb-tipos')), q = new Map([[nc, oc]]);
@@ -4148,20 +4153,19 @@
     return true;
   }
   C.ntipo = b => {
-    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), x = nbCtx(k), i = nb.querySelector('[data-nueva]');
+    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), i = nb.querySelector('[data-nueva]');
     if (i) st.txt = i.value;
-    const t = b.dataset.ntipo, enBoton = D.activeElement === b; st.tipo = t === x.def ? '' : t; st.abierta = true;
+    const t = b.dataset.ntipo, enBoton = D.activeElement === b; st.tipo = t === 'tarea' ? '' : t; st.abierta = true;
     if (!nbRetocar(nb)) return pintar();
     if (enBoton) { const b2 = nb.querySelector(`[data-ntipo="${t}"]`); if (b2) b2.focus({ preventScroll: true }); }   // el botón tocado ya no está: el foco, al nuevo (VoiceOver)
   };
   // la campana (D-581): la hoja de la fila «Aviso», que aquí devuelve lo elegido sin escribir (la tarea aún no existe)
   C.naviso = b => {
-    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), x = nbCtx(k), fecha = x.fijo ? x.dia : st.fecha; if (!fecha) return;
+    const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), fecha = nbFecha(st, nbCtx(k)); if (!fecha) return;
     hojaAviso({ ref: '', tipo: 'tar', nombre: st.txt.trim() || 'Nueva tarea', fecha, fechaTxt: cap1(DS[dow(fecha)]) + ' ' + corto(fecha) }, { elegir: { valor: st.aviso, alListo: v => { st.aviso = v; pintar(); } } });
   };
   C.nfecha = () => {
-    let mes = (NUEVA.fecha || hoy()).slice(0, 7), sel = NUEVA.fecha || '';
-    const de = NB_DE[NUEVA.tipo || nbCtx('t').def] || 'la tarea';
+    const sel = nbFecha(NUEVA, nbCtx('t')), de = NB_DE[NUEVA.tipo] || 'la tarea'; let mes = (sel || hoy()).slice(0, 7);
     const pinta = () => `<h2>Fecha de ${de}</h2>${calendarioHTML(sel, mes, null, { pie: `<button type="button" class="lnk" data-a2="sin"${sel ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-a2="hoy">Hoy</button>` })}<div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Fecha de ' + de });
     h.addEventListener('click', e => { if (!h.isConnected) return;
@@ -4169,12 +4173,12 @@
       if (d && !d.disabled) { NUEVA.fecha = d.dataset.dia; cerrarHojas(); return pintar(); }
       if (c && !c.disabled) { mes = c.dataset.cal; h.innerHTML = `<div class="asa" aria-hidden="true"></div>` + pinta(); arrastrable(h); return; }
       if (!b) return;
-      if (b.dataset.a2 === 'sin') { NUEVA.fecha = ''; NUEVA.aviso = undefined; } else if (b.dataset.a2 === 'hoy') NUEVA.fecha = hoy();   // sin fecha no hay cuándo avisar: lo elegido se va (D-581)
+      if (b.dataset.a2 === 'sin') { NUEVA.fecha = nbCtx('t').parte === 'sinfecha' ? '' : 'no'; NUEVA.aviso = undefined; } else if (b.dataset.a2 === 'hoy') NUEVA.fecha = hoy();   // sin fecha no hay cuándo avisar: lo elegido se va (D-581)
       cerrarHojas(); pintar();
     });
   };
   C.ncliente = () => {
-    const l = (X().CL || []), de = NB_DE[NUEVA.tipo || nbCtx('t').def] || 'la tarea';
+    const l = (X().CL || []), de = NB_DE[NUEVA.tipo] || 'la tarea';
     const h = hoja(`<h2>Cliente de ${esc(de)}</h2><div class="estados"><button type="button" class="estado-op${NUEVA.cliente ? '' : ' on'}" data-c=""${NUEVA.cliente ? '' : ' aria-current="true"'}><span style="flex:1">Sin cliente</span>${NUEVA.cliente ? '' : `<span class="ck">${ic('check', 2.25)}</span>`}</button>${l.map(c => `<button type="button" class="estado-op${NUEVA.cliente === c.id ? ' on' : ''}" data-c="${esc(c.id)}"${NUEVA.cliente === c.id ? ' aria-current="true"' : ''}>${av(c.id)}<span style="flex:1">${esc(c.name)}</span>${NUEVA.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`).join('')}</div><div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`, { etiqueta: 'Cliente de ' + de });
     h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-c]'); if (b) { NUEVA.cliente = b.dataset.c; cerrarHojas(); pintar(); } else if (e.target.closest('[data-a2]')) cerrarHojas(); });
   };

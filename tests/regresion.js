@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 35, V_IDB = 40;   // IndexedDB 40 y v35 desde la 5.08 (seis claves más en los avisos, D-645); IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 36, V_IDB = 41;   // IndexedDB 41 y v36 desde la 5.15 (un cobro en efectivo, D-732); IndexedDB 40 y v35 desde la 5.08 (seis claves más en los avisos, D-645); IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -16559,7 +16559,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [40, 40, 35], 'las versiones');   // 40 y v35 desde la 5.08 (D-645), a propósito; 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [41, 41, 36], 'las versiones');   // 41 y v36 desde la 5.15 (D-732), a propósito; 40 y v35 desde la 5.08 (D-645), a propósito; 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -30438,7 +30438,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [35, 40], 'las versiones');   // al día a propósito: v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [36, 41], 'las versiones');   // al día a propósito: v36 e IndexedDB 41 desde la 5.15 (D-732); v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -45272,6 +45272,97 @@
     } finally { M.copia._propio = pr; await cpFin(); }
   });
   // ---- /mesa-100 · lote 4 ----
+
+  // ---- Mesa y Finanzas · lote M2 ---- cobros en efectivo (D-731 en adelante; JQ1 a JQ13)
+  const jqCs = el => W.getComputedStyle(el);
+  const jqRec = id => M._in.idbGet('cobros', id);
+  const jqVia = r => [r && r.cobrada, r && r.efectivo === true, !!r && 'efectivo' in r];   // su día, si es en efectivo y si el campo está
+  const jqCob = (id, o = {}) => ({ id, cliente: CLIENTE, periodo: '2026-12', importe: 605, base: 500, iva: 21, factura: 'JQ-' + id, emitida: '2026-12-01', vence: '2026-12-20', cobrada: '', ...o });
+  const jqCargar = async (...l) => { const r = await M.cobros.cargar(l); ok(r && r.ok, 'cargar: ' + json(r)); return r; };
+  const jqFila = async id => { await CB().dlgCliente(CLIENTE, 'cobros'); return hasta(() => coFila(id), 3000, 'la fila de ' + id); };
+  const jqTxt = el => String(el ? el.textContent : '').replace(/\u00a0/g, ' ');
+  const jqB = (id, k) => q(`tr.co-f[data-id="${id}"] [data-co="${k}"]`);
+  const jqDet = (id, k) => q(`tr.co-det[data-id="${id}"] [data-co="${k}"]`);
+
+  prueba('JQ1', 'Cobros en efectivo, el dato (D-731): `efectivo: true` solo con `cobrada` puesta; sin él, transferencia; al quitar la fecha se va también, al volver a cobrar nace por transferencia y nunca queda un `false` ni un campo vacío; uno huérfano de una Mesa anterior se lee sin él y mirar no escribe; dos cobros seguidos quedan los dos; igual en uno puntual y en el de un esporádico', async () => {
+    await jcBase();
+    try {
+      await epListo(); const { e } = await epCliente('jq1esp', 'Taller JQ1', { sinCobro: true }); paginaCerrada();
+      await jqCargar(jqCob('jq1-a'), jqCob('jq1-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20' }), jqCob('jq1-v', { periodo: '2026-10', cobrada: '2026-10-14' }), { id: 'jq1-p', cliente: CLIENTE, periodo: '', concepto: 'Edición extra JQ1', importe: 121, base: 100, iva: 21, emitida: '2026-12-01', vence: '2026-12-10' }, { id: 'jq1-e', cliente: e.id, periodo: '', concepto: 'Copias JQ1', importe: 60.5, base: 50, iva: 21, emitida: '2026-12-01', vence: '2026-12-10' });
+      igual(jqVia(await jqRec('jq1-v')), ['2026-10-14', false, false], 'una cobrada de antes gana el campo');
+      for (const id of ['jq1-a', 'jq1-p', 'jq1-e']) {
+        await CB().parche(id, { cobrada: '2026-12-02', efectivo: true }); igual(jqVia(await jqRec(id)), ['2026-12-02', true, true], id + ': cobrado en efectivo');
+        igual(M.cobros.ver().find(r => r.id === id).efectivo, true, id + ': MESA.cobros.ver no lo dice');
+        await CB().parche(id, { vence: '2026-12-21' }); igual(jqVia(await jqRec(id)), ['2026-12-02', true, true], id + ': cambiar otra fecha lo pierde');
+        await CB().parche(id, { cobrada: '' }); igual(jqVia(await jqRec(id)), ['', false, false], id + ': sin la fecha, sigue en efectivo');
+        await CB().parche(id, { cobrada: '2026-12-02' }); igual(jqVia(await jqRec(id)), ['2026-12-02', false, false], id + ': al volver a cobrarlo hereda el efectivo');
+        await CB().parche(id, { efectivo: true }); igual(jqVia(await jqRec(id)), ['2026-12-02', true, true], id + ': corregirlo a efectivo');
+        await CB().parche(id, { efectivo: false }); igual(jqVia(await jqRec(id)), ['2026-12-02', false, false], id + ': corregirlo a transferencia deja un «false»');
+      }
+      await CB().parche('jq1-b', { efectivo: true }); igual(jqVia(await jqRec('jq1-b')), ['', false, false], 'sin cobrar, en efectivo');
+      await CB().guardar({ ...(await jqRec('jq1-b')), efectivo: 'sí', cobrada: '2026-12-02' }); igual(jqVia(await jqRec('jq1-b')), ['2026-12-02', false, false], 'algo que no es true cuenta como efectivo');
+      await CB().parche('jq1-a', { cobrada: '' }); await CB().parche('jq1-b', { cobrada: '' });
+      await Promise.all([CB().parche('jq1-a', { cobrada: '2026-12-02', efectivo: true }), CB().parche('jq1-b', { cobrada: '2026-12-02', efectivo: true }), CB().parche('jq1-a', { factura: 'JQ-1' })]);
+      igual([jqVia(await jqRec('jq1-a')), (await jqRec('jq1-a')).factura, jqVia(await jqRec('jq1-b'))], [['2026-12-02', true, true], 'JQ-1', ['2026-12-02', true, true]], 'dos seguidos se pisan');
+      // un huérfano que dejó una Mesa anterior: se lee sin él y no se escribe por mirar
+      const h = { ...(await jqRec('jq1-v')), cobrada: '', efectivo: true }; await M._in.idbPut('cobros', 'jq1-v', h);
+      const esc = contarEscrituras(); await CB().leer(true);
+      igual([CB().get('jq1-v').cobrada, 'efectivo' in CB().get('jq1-v'), esc.total], ['', false, 0], 'el huérfano, leído');
+      await CB().parche('jq1-v', { cobrada: '2026-12-02' }); igual(jqVia(await jqRec('jq1-v')), ['2026-12-02', false, false], 'el huérfano vuelve al cobrarlo por transferencia');
+    } finally { await epFin().catch(() => null); await jcFin(); }
+  });
+
+  prueba('JQ2', 'MESA.cobros.cargar y `efectivo` (D-731): lo acepta con su fecha, lo conserva si no viene (como el PDF), `false` lo quita; sin fecha de cobro o con otra cosa, dice qué pasa y no carga nada', async () => {
+    await jcBase();
+    try {
+      const T = n => new Date(Date.now() + n * 1000).toISOString();
+      await jqCargar(jqCob('jq2-a', { cobrada: '2026-12-02', efectivo: true }), jqCob('jq2-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20', cobrada: '2026-11-10', efectivo: false }));
+      igual([jqVia(await jqRec('jq2-a')), jqVia(await jqRec('jq2-b'))], [['2026-12-02', true, true], ['2026-11-10', false, false]], 'cargados');
+      await jqCargar(jqCob('jq2-a', { cobrada: '2026-12-02', factura: 'JQ-2', at: T(60) })); igual([jqVia(await jqRec('jq2-a')), (await jqRec('jq2-a')).factura], [['2026-12-02', true, true], 'JQ-2'], 'volver a cargarlo sin el campo lo pierde');
+      const v = M.cobros.ver(CLIENTE).find(r => r.id === 'jq2-a'); await jqCargar({ ...v, at: T(120) }); igual(jqVia(await jqRec('jq2-a')), ['2026-12-02', true, true], 'lo que da ver, cargado');
+      await jqCargar(jqCob('jq2-a', { cobrada: '2026-12-02', efectivo: false, at: T(180) })); igual(jqVia(await jqRec('jq2-a')), ['2026-12-02', false, false], '`false` no lo pasa a transferencia');
+      await jqCargar(jqCob('jq2-a', { cobrada: '2026-12-02', efectivo: true, at: T(240) })); await jqCargar(jqCob('jq2-a', { cobrada: '', at: T(300) })); igual(jqVia(await jqRec('jq2-a')), ['', false, false], 'cargado sin cobrar, sigue en efectivo');
+      for (const [o, re] of [[{ efectivo: 'sí', cobrada: '2026-12-02' }, /efectivo/], [{ efectivo: true, cobrada: '' }, /efectivo.*cobrada/]]) {
+        const r = await M.cobros.cargar([jqCob('jq2-c', { periodo: '2026-10', ...o })]); ok(r.error && r.problemas && re.test(r.problemas[0].error) && !(await jqRec('jq2-c')), 'entra o no dice qué pasa: ' + json([o, r]));
+      }
+    } finally { await jcFin(); }
+  });
+
+  prueba('JQ3', '«Exportar» v36 e IndexedDB 41 (D-732, criterio de D-060): exportar, borrar e importar devuelve el efectivo; un archivo de antes entra y sus cobradas son transferencias; un `efectivo` que no es sí o no se rechaza entero, y uno sin su fecha entra sin él; una Mesa anterior no abre esta base', async () => {
+    await jcBase();
+    try {
+      await jqCargar(jqCob('jq3-a', { cobrada: '2026-12-02', efectivo: true }), jqCob('jq3-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20', cobrada: '2026-11-10' }));
+      const antes = [await jqRec('jq3-a'), await jqRec('jq3-b')];
+      const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
+      igual([d.v, M._in.xfer.IDB], [36, 41], 'las versiones'); igual(d.cobros.find(r => r.id === 'jq3-a').efectivo, true, 'el archivo no lo lleva');
+      await M._test.cobBorrarTodo(); let r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); await CB().leer(true);
+      igual([await jqRec('jq3-a'), await jqRec('jq3-b')], antes, 'la vuelta no es la ida');
+      // uno de la Mesa de antes: v35, sin el campo
+      const v35 = JSON.parse(json(d)); v35.v = 35; v35.cobros.forEach(x => { delete x.efectivo; });
+      await M._test.cobBorrarTodo(); r = await M.importData(v35, { confirm: false }); ok(r && !r.error, 'un v35 no entra: ' + json(r)); igual(jqVia(await jqRec('jq3-a')), ['2026-12-02', false, false], 'el de antes');
+      // más nuevo en el archivo: gana entero, su efectivo también
+      const n = JSON.parse(json(d)); n.cobros.find(x => x.id === 'jq3-a').at = new Date(Date.now() + 60000).toISOString(); r = await M.importData(n, { confirm: false }); ok(r && !r.error, json(r)); igual(jqVia(await jqRec('jq3-a')), ['2026-12-02', true, true], 'el más nuevo del archivo');
+      const malo = JSON.parse(json(d)); malo.cobros[0].efectivo = 'sí'; r = await M.importData(malo, { confirm: false }); ok(r && r.error && /dañado/.test(r.error), 'uno mal entra: ' + json(r));
+      const hu = JSON.parse(json(d)); { const x = hu.cobros.find(y => y.id === 'jq3-a'); x.cobrada = ''; x.at = new Date(Date.now() + 120000).toISOString(); } r = await M.importData(hu, { confirm: false }); ok(r && !r.error, 'un huérfano rompe la importación: ' + json(r)); igual(jqVia(await jqRec('jq3-a')), ['', false, false], 'el huérfano del archivo');
+      const v = await new Promise(res => { const o = W.indexedDB.open('mesa-feed', 40); o.onsuccess = () => { o.result.close(); res('abrió'); }; o.onerror = () => res(o.error && o.error.name); }); igual(v, 'VersionError', 'una Mesa con IndexedDB 40 abre esta base');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JQ8', 'Un cobro en efectivo desde su campaña (D-731): guardar su diálogo sin tocar nada lo conserva; quitarle «Cobrada» se lleva el efectivo y volver a marcarla es transferencia', async () => {
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
+      const id = await cnCamp(), co = CB().nuevoId();
+      await CB().guardar({ id: co, cliente: CLIENTE, periodo: '', concepto: 'Al firmar', base: 1000, importe: 1210, iva: 21, factura: '', emitida: '', vence: '2027-01-20', cobrada: '2027-01-08', efectivo: true, pdf: '', creada: '2027-01-01', campana: id });
+      await cnAbre(id);
+      const guarda = async on => { (await hasta(() => q(`[data-pp="cmp-cobro"][data-id="${co}"]`), 3000, 'su cobro')).click(); const f = await hasta(() => q('.detail[data-dlg="cmp-cob"] form.cmp-dlg'), 3000, 'su diálogo'); if (on != null) f.querySelector('#co-ok').checked = on; f.requestSubmit(); await hasta(() => !dialogo(), 3000, 'el diálogo sigue abierto'); await M.personal.render(); };
+      await guarda(null); igual(jqVia(await jqRec(co)), ['2027-01-08', true, true], 'guardar sin tocar nada');
+      await guarda(false); igual(jqVia(await jqRec(co)), ['', false, false], 'sin «Cobrada»');
+      await guarda(true); igual(jqVia(await jqRec(co)), ['2027-01-10', false, false], 'marcada otra vez');
+    } finally { await cnFin(); }
+  });
+
+  // ---- /Mesa y Finanzas · lote M2 ----
 
 
 

@@ -644,6 +644,8 @@
   // ---------- IndexedDB ----------
   // the stores of the mesa's data: all of them travel in «Exportar todo» (copia.js, D-249); and the journal of changes, which is
   // this browser's (D-250)
+  // IndexedDB 41 (5.15, D-732): no new store; an invoice paid may say it was in cash (`efectivo`), which a Mesa before would write
+  // back over an unpaid one or drop on a load, and show as a transfer: a tab of the 5.14 or before stops here (D-060).
   // IndexedDB 40 (5.08, D-645): no new store; the avisos' record `ajustes` carries six more in `auto` (pfalta, ppub, hfalta, hpub,
   // hfallo, reneg): a Mesa before would put up its list with the rules of before («N antes» of every post, no «Falta programar») over
   // the good one (the list is «the last one wins»): a tab of the 5.07 or before stops here (D-060).
@@ -654,7 +656,7 @@
   // before would drop them from a copy or the cloud: it stops here (D-060). IndexedDB 35 (4.73, D-430): no new store; a month's summary may carry the account's followers, which a Mesa before doesn't
   // know (its checks refuse them): a tab of the 4.72 or before stops here (D-060). IndexedDB 34 (4.68, D-415): a post's name may end in
   // its month («… 1.1 ENE»), which a Mesa before can't renumber
-  const IDB_V = 40, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
+  const IDB_V = 41, ALMACENES = ['files', 'boards', 'clients', 'bandejas', 'ubicaciones', 'tareas', 'tfotos', 'cobros', 'cfacturas', 'meses', 'entregas', 'acuerdos', 'paquetes', 'estilos', 'enviados', 'campanas', 'avisos'], DIARIO = 'diario', NUBE_ST = 'nube';
   let dbp = null, dbConn = null;
   function db() {
     if (!dbp) dbp = new Promise((res, rej) => {
@@ -8047,7 +8049,8 @@ ${TK_FUENTES}
   // keep its fee: `cuota` {importe, dia (1-28, the day it's issued), plazo (days until it's due)} with its `cuotaAt`. Since the
   // 4.47 it keeps its agreement instead (D-288): `acuerdo` {pago, importe, dia, plazo, desde, meses, renueva, renegociar} with its
   // `acuerdoAt`; a fee of before is read as a monthly agreement. An invoice may cover a stretch: `periodo` its first month and
-  // `hasta` its last (AAAA-MM; none, one month).
+  // `hasta` its last (AAAA-MM; none, one month). One paid in cash carries `efectivo: true` (D-731), only next to its `cobrada`;
+  // without it, a transfer: never `false` nor alone (cobVia, wherever a record comes in).
   // Read once per tab and then with each change, here or in another tab ('mesa-cobros'); a change during a reading reads again.
   let COB = null, cobGen = 0, cobLee = null;
   const COB_PDF_MAX = 10 * 1024 * 1024;
@@ -8065,7 +8068,7 @@ ${TK_FUENTES}
           cobOtra = false; const g = cobGen; let l;
           try { l = (await idbAll('cobros')) || []; } catch (e) { cobFallo = true; if (!COB) { COB = new Map(); cobMal = true; } await acuLeer(true).catch(() => {}); return COB; }   // a failed reading keeps what was read; the agreements are read all the same
           if (g !== cobGen || cobOtra) continue;        // a change while reading: read again (lesson 75)
-          COB = new Map(l.filter(r => r && r.id).map(r => [r.id, r])); cobMal = false; cobFallo = false;
+          COB = new Map(l.filter(r => r && r.id).map(r => [r.id, cobVia(r)])); cobMal = false; cobFallo = false;
           await loadClients().catch(() => {});          // a fee changed in another tab
           await acuLeer(true).catch(() => {});           // the agreements and the packages, with them (D-305)
           return COB;
@@ -8506,7 +8509,12 @@ ${TK_FUENTES}
     if (prev && prev.pdf && prev.pdf !== n.pdf) await cobPdfLibre(prev.pdf);
     cobAvisar(true); return n;
   }
-  function cobPoner(rec) { cobNoLocked(); const prev = COB.get(rec.id), n = { ...rec, at: cobAt(prev && prev.at) }; cobGen++; COB.set(n.id, n); return [n, prev]; }
+  // how it was paid (D-731): `efectivo` stays only as true and with the day it was paid; anything else is a transfer, without the field
+  function cobVia(r) {
+    if (!r || !('efectivo' in r) || (r.efectivo === true && !r.borrado && cobDia(r.cobrada))) return r;
+    const { efectivo, ...n } = r; return n;
+  }
+  function cobPoner(rec) { cobNoLocked(); const prev = COB.get(rec.id), n = { ...cobVia(rec), at: cobAt(prev && prev.at) }; cobGen++; COB.set(n.id, n); return [n, prev]; }
   async function cobGuardar(rec) { await cobLeer(); const [n, prev] = cobPoner(rec); return cobEscribir(n, prev); }
   // a change of some fields of an invoice, over its record as it is when it's written (never over an older copy)
   async function cobParche(id, cambio) {
@@ -8874,8 +8882,9 @@ ${TK_FUENTES}
   // the sporadic clients and the sessions, for the checks (from 'tareas')
   async function cobTareas() { return ((await idbAll('tareas').catch(() => [])) || []).filter(t => t && t.id); }
   // ---------- invoices: Claude's API (D-232) ----------
-  // cargar([{id?, cliente, periodo, hasta?, concepto?, importe, factura?, emitida?, vence?, cobrada?, at?}]) (hasta, the last month
-  // an invoice of a stretch covers, D-288): checks the shape and
+  // cargar([{id?, cliente, periodo, hasta?, concepto?, importe, factura?, emitida?, vence?, cobrada?, efectivo?, at?}]) (hasta, the
+  // last month an invoice of a stretch covers, D-288; efectivo, true paid in cash, only with its `cobrada`, false a transfer; without
+  // it, as it was, D-731): checks the shape and
   // joins by id and at (the newest wins; one newer here stays). A sporadic client's invoice is of one of its sessions, one per
   // session and client. All or nothing. ver(cliente?): its invoices (all without a client), newest first, each with its
   // state today. adjuntar(id, blob | base64, nombre?): its PDF (only PDF, up to 10 MB), as «Subir PDF».
@@ -8969,6 +8978,8 @@ ${TK_FUENTES}
         const sep = it.base != null || it.iva != null ? { base: cobImporte(it.base), iva: it.iva } : null;   // D-374: what Kevin charges and its IVA
         if (sep && !ivaValido({ ...sep, importe })) return mal('base e iva: los dos (iva 21 o 0), y el importe su base más su IVA');
         const f = {}; for (const k of ['emitida', 'vence', 'cobrada']) { const v = it[k] == null ? '' : String(it[k]); if (v && !cobDia(v)) return mal(`${k} no es una fecha AAAA-MM-DD`); f[k] = v; }
+        if (it.efectivo != null && typeof it.efectivo !== 'boolean') return mal('efectivo: true (en la mano) o false (transferencia)');   // D-731
+        if (it.efectivo === true && !f.cobrada) return mal('efectivo: solo con la fecha en que se cobró (cobrada)');
         if (f.emitida && f.vence && f.vence < f.emitida) return mal('vence antes de emitirse');
         if (hasta && (!COB_MES.test(per) || !COB_MES.test(hasta) || hasta < per || mesesEntre(per, hasta) > 119)) return mal('hasta: el último mes que cubre (AAAA-MM), de su periodo en adelante, solo en una factura de un mes');   // D-288
         const factura = it.factura == null ? '' : String(it.factura).trim(); if (factura.length > 40) return mal('el número de factura pasa de 40 caracteres');
@@ -8983,7 +8994,8 @@ ${TK_FUENTES}
         const prev = COB.get(id);
         const concepto = it.concepto != null ? String(it.concepto).slice(0, 120) : prev && !prev.borrado ? prev.concepto || '' : ses.has(per) ? String(ses.get(per).txt || '') : '';
         const creada = per === '' ? (cobDia(it.creada) ? String(it.creada) : prev && !prev.borrado && prev.creada) || madParts(ahora()).day : '';   // a free one, ordered by its issue or its making (D-377)
-        plan.push({ id, cliente: cli, periodo: per, ...(hasta && hasta !== per ? { hasta } : {}), concepto, importe, ...(creada ? { creada } : {}), ...(sep ? sep : {}), factura, ...f, pdf: prev && !prev.borrado ? prev.pdf || '' : '', at });
+        const enMano = it.efectivo != null ? it.efectivo : !!prev && prev.efectivo === true && !!f.cobrada;   // not said: as it was, like its PDF (D-731)
+        plan.push({ id, cliente: cli, periodo: per, ...(hasta && hasta !== per ? { hasta } : {}), concepto, importe, ...(creada ? { creada } : {}), ...(sep ? sep : {}), factura, ...f, ...(enMano ? { efectivo: true } : {}), pdf: prev && !prev.borrado ? prev.pdf || '' : '', at });
       });
       if (problemas.length) return { error: 'no se ha cargado nada: hay facturas con problemas', problemas };
       const r = { ok: true, nuevos: 0, actualizados: 0, masRecientesAqui: 0, ids: plan.map(p => p.id) };
@@ -12109,7 +12121,7 @@ ${TK_FUENTES}
       }
       const avisos = ((await idbAll('avisos')) || []).filter(r => r && typeof r.id === 'string');   // D-471: the avisos, never per client
       // each client's style and what went to its web (D-356, D-355)   // the agreements and the packages, their tombstones too (D-305, D-307)
-      const parts = ['{"format":"mesa-feed","v":35,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v35: six more in the avisos' `ajustes` (D-645); v34: a client's state (D-637); v33: a reel's video reference (D-599); v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
+      const parts = ['{"format":"mesa-feed","v":36,"app":' + JSON.stringify(M.version) + ',"exportedAt":' + JSON.stringify(now.toISOString())   // v36: an invoice paid in cash (D-732); v35: six more in the avisos' `ajustes` (D-645); v34: a client's state (D-637); v33: a reel's video reference (D-599); v32: a task's end (D-590); v31: the avisos (D-471); v30: a month's summary may carry the account's followers (D-430); v29: a post's name with its month (D-415); v24: an amount's base and IVA (agreements, invoices), a client's «Sin IVA» and a package's price without IVA, permanence, what it doesn't include and its conditions (D-374, D-375); v23: the print of the rest of a client's web goes in «enviados» (D-372); v22: + estilos and enviados (D-356, D-355) and a board's provisional months (D-358); v21: + acuerdos and paquetes (with their tombstones), an agreement's «Termina en» and package (D-305 to D-307); v20: + entregas (with their tombstones) and a client's agreement, service, day of deliveries and link of metrics, an invoice's stretch (D-288 to D-292); v19: + meses, each client's month's why and summary (D-238); v18: + cobros (with their tombstones) and cfacturas, their PDFs in base64 (D-232); v3: + bandejas (D-041); v4: the boards may hold stories (D-054), whose images a mesa before 3.53 wouldn't bring; v5: «No aprobado» and the reason of a cancellation (D-082); v6: the month's step of each board (D-084); v7: a post put back by hand (D-085); v8: one step per month of a board (D-119; a file before it has the board's step, which goes to its first month); v9: a Programada keeps the date it was scheduled for (D-120); v10: + ubicaciones, the locations' catalog; the clients carry their lists and the posts the one chosen (D-124); v11: the clients carry their lists of people and the posts their tags and collaborators (D-130); v12: the editor's slides may hold a progress bar, a check or an x (D-179); v13: + tareas, the personal page's tasks and notes with their photos, and since when a post waits for the client (D-180); v14: a task's details and subtasks (D-183); v15: a designed slide's free layers of the editor and slides let go from the kit (D-193); v16: sessions, sporadic clients and the list of material (D-206, D-207); v17: a session's clients, end and template of material, several templates of material (D-217, D-218, D-220)
         + ',"clients":' + JSON.stringify(clients) + ',"ubicaciones":' + JSON.stringify(ubicaciones) + ',"tareas":' + JSON.stringify(tareas) + ',"cobros":' + JSON.stringify(cobros) + ',"cfacturas":' + JSON.stringify(cfacturas) + ',"meses":' + JSON.stringify(meses) + ',"entregas":' + JSON.stringify(entregas) + ',"acuerdos":' + JSON.stringify(acuerdos) + ',"paquetes":' + JSON.stringify(paquetes) + ',"estilos":' + JSON.stringify(estilos) + ',"enviados":' + JSON.stringify(enviados) + ',"campanas":' + JSON.stringify(campanas) + ',"avisos":' + JSON.stringify(avisos) + ',"bandejas":' + JSON.stringify(bandejas) + ',"boards":' + JSON.stringify(boards) + ',"files":{'];
       let sep = '', n = 0, photos = 0, skipped = 0;
       for (const id of ids) {
@@ -12188,7 +12200,7 @@ ${TK_FUENTES}
   }
   function xferCheck(d) {
     if (!d || typeof d !== 'object' || d.format !== 'mesa-feed') return 'Este archivo no es una exportación de la Mesa de trabajo.';
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35].includes(d.v)) return +d.v > 35 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36].includes(d.v)) return +d.v > 36 ? 'Este archivo viene de una versión más nueva de la mesa: actualízala antes de importarlo.' : 'Versión de archivo desconocida: no se puede importar.';
     const bad = 'El archivo está dañado o incompleto: no se puede importar.';
     if (!Array.isArray(d.clients) || !Array.isArray(d.boards) || !d.files || typeof d.files !== 'object' || (d.past != null && typeof d.past !== 'object')) return bad;
     if (d.clients.some(c => !c || typeof c.id !== 'string' || !c.id)) return bad;
@@ -12208,7 +12220,7 @@ ${TK_FUENTES}
     const dOk = v => v == null || v === '' || !!cobDia(v);
     if (d.cobros != null && (!Array.isArray(d.cobros) || d.cobros.some(r => !r || typeof r.id !== 'string' || !r.id || typeof r.cliente !== 'string' || !r.cliente || typeof r.at !== 'string' || isNaN(Date.parse(r.at)) || (/^\d{4}-\d{2}$/.test(r.periodo || '') && !COB_MES.test(r.periodo))
       || (!r.borrado && (typeof r.periodo !== 'string' || (!r.periodo && (typeof r.concepto !== 'string' || (r.creada != null && !dOk(r.creada)))) || !(typeof r.importe === 'number' && isFinite(r.importe) && r.importe >= 0) || !dOk(r.emitida) || !dOk(r.vence) || !dOk(r.cobrada)
-        || (r.factura != null && typeof r.factura !== 'string') || (r.pdf != null && typeof r.pdf !== 'string') || (r.concepto != null && typeof r.concepto !== 'string') || !ivaValido(r)))))) return bad;   // v24: its base and IVA (D-374)
+        || (r.factura != null && typeof r.factura !== 'string') || (r.pdf != null && typeof r.pdf !== 'string') || (r.concepto != null && typeof r.concepto !== 'string') || (r.efectivo != null && typeof r.efectivo !== 'boolean') || !ivaValido(r)))))) return bad;   // v24: its base and IVA (D-374); v36: paid in cash (D-732)
     if (d.cfacturas != null && (!Array.isArray(d.cfacturas) || d.cfacturas.some(f => !f || typeof f.id !== 'string' || !f.id || typeof f.data !== 'string' || !f.data))) return bad;
     const qn = (v, a, b) => v == null || v === '' || (typeof v === 'number' && isFinite(v) && v >= a && v <= b && (b === 1e9 || Number.isInteger(v)));
     if (d.clients.some(c => c.cuota != null && (typeof c.cuota !== 'object' || !qn(c.cuota.importe, 0, 1e9) || !qn(c.cuota.dia, 1, 28) || !qn(c.cuota.plazo, 0, 365)))) return bad;
@@ -12299,7 +12311,7 @@ ${TK_FUENTES}
     // the PDFs they name that aren't here yet
     const cobAqui = Object.fromEntries(((await idbAll('cobros')) || []).filter(r => r && r.id).map(r => [r.id, r]));
     const isoAt = r => ({ ...r, at: new Date(Date.parse(r.at)).toISOString() });   // compared as text: ISO always
-    P.cobPut = (d.cobros || []).map(isoAt).filter(r => !cobAqui[r.id] || String(r.at || '') > String(cobAqui[r.id].at || ''));
+    P.cobPut = (d.cobros || []).map(r => cobVia(isoAt(r))).filter(r => !cobAqui[r.id] || String(r.at || '') > String(cobAqui[r.id].at || ''));
     const pdfAqui = P.pdfAqui = new Set(((await allKeys('cfacturas').catch(() => [])) || []));
     P.cobAqui = cobAqui;
     const pon = new Set(P.cobPut.filter(r => !r.borrado).map(r => r.id)), nombrados = new Set([...P.cobPut.filter(r => !r.borrado && r.pdf).map(r => r.pdf), ...Object.values(cobAqui).filter(r => !r.borrado && r.pdf && !pon.has(r.id)).map(r => r.pdf)]);

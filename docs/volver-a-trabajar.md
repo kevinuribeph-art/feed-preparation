@@ -11,6 +11,8 @@ Lo que hay que saber antes:
   borrados de Storage no vuelven con ella. Las fotos se suben otra vez desde el Mac; los vídeos, desde el SSD o desde Edits.
 - Lo que solo vive en el servidor no tiene otra copia: lo que dicen los clientes en su web (aprobaciones, «Pedir cambios»,
   comentarios), quién leyó qué, la actividad y el historial.
+- Finanzas y Personal comparte la base: sus gastos vuelven con la copia, pero no las fotos de sus tiques. Su propia copia (Ajustes ›
+  «Descargar copia», con contraseña) sí las lleva.
 
 ## 1 · Restaurar una copia de Supabase
 
@@ -24,10 +26,14 @@ En total, unos 45 minutos.
    iba por delante de la copia abre antes, el servidor le rechaza el cursor y hace lo mismo que con la época nueva; pero en
    cuanto alguien escribe en la copia restaurada eso deja de ser seguro, así que no lo dejes para luego. Lo que nunca se hace es
    poner la época nueva antes de restaurar.
-4. **Finanzas y Personal, igual.** Hasta que esa app se publique, este paso no aplica. La copia devuelve atrás la base entera,
-   también sus esquemas (`nucleo`, `finanzas` y `personal`): época nueva también para ella, antes de abrirla en ningún aparato, y
-   después abre primero el aparato que estaba al día. La orden la crea su repositorio (`finanzas-personal`); todavía no existe y se
-   pone aquí al publicarla (D-729). `mesa-epoca` solo cambia la de la Mesa.
+4. **Finanzas y Personal, igual.** La copia devuelve atrás la base entera, también sus esquemas (`nucleo`, `finanzas` y `personal`), y
+   `mesa-epoca` solo cambia la de la Mesa. Antes de abrirla en ningún aparato, desde `finanzas-personal`:
+   `node tools/servidor.mjs epoca real --si` (D-729). Después abre primero el aparato que estaba al día y espera a «Al día». Luego:
+   - en Ajustes › Llaves, anula las que ya habías anulado: una de antes de la copia vuelve a valer;
+   - si cambiaste la clave de Finanzas después de la copia, vale otra vez la de antes. Si la cambiaste porque alguien la sabía, quítala:
+     `node tools/servidor.mjs clave real --si`, en la app Terminal del Mac;
+   - si volviste a una copia de antes del 23/12/2026, no están ni sus esquemas: primero `node tools/servidor.mjs aplicar real --si` y
+     `node tools/servidor.mjs funcion real fp-anotar --si`.
 5. **Abre primero la Mesa del Mac que estaba al día** (la que tenía el turno), sin cambiar nada antes en el iPhone ni en otro
    aparato: un cambio de otro aparato antes de que el Mac abra no se distingue de lo restaurado. Al ver la época nueva, la Mesa
    baja todo otra vez (D-705; si se corta o recargas a medias, sigue igual al volver):
@@ -88,7 +94,7 @@ unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
 | 4 | `zernio real --si`, `avisos real --si`, `avisos-tarea real si --si` y `avisos-zernio real si --si` | Claude | 10 min |
 | 5 | `guardia real --si`, `guardia-tarea real si --si`, `caducidades real poner --si` (las fechas, de `.claude/guardia.json`), `videos real --si` y `videos-tarea real si --si` | Claude | 15 min |
 | 6 | La cuenta de Kevin: `dueno`, el código de su app (uno nuevo) y `codigo real si --si` | Kevin y Claude | 15 min |
-| 7 | Finanzas y Personal, si ya está publicada: sus esquemas, funciones, secretos y tareas, con las órdenes de su repositorio (`finanzas-personal`), siempre después de `esquema real` y `mesa real`, porque usa `public.es_dueno()`; la dirección y la clave pública nuevas en su app; y sus datos, como diga su repositorio (D-729) | Claude, con el OK de Kevin | sin medir |
+| 7 | Finanzas y Personal, desde `finanzas-personal` y siempre después de `esquema real` y `mesa real`, porque usa `public.es_dueno()`: la dirección y la clave pública nuevas en `app/nucleo.js` y `app/_headers`; su token (`node tools/servidor.mjs token`, en la app Terminal); `aplicar real --si`, `funcion real fp-anotar --si` y `clave real --si` (en la app Terminal); publicar; entrar, poner tu clave y «Restaurar copia» con la última que descargaste; y una llave y unos atajos nuevos para el iPhone (D-729) | Claude, con el OK de Kevin, y Kevin lo de la app Terminal | sin medir |
 | 8 | La dirección y la clave pública nuevas donde se nombran (`portal/config.js`, `mesa/mesa.js`, `mesa/_headers`, `portal/_headers` y `fly/Caddyfile`), la versión, `node tests/mesa-carpeta.mjs` y `node tests/fly.mjs`; PR, fusionar, Pages y Fly | Claude, con el OK de Kevin | 45 min |
 | 9 | La Mesa del Mac contra el servidor vacío: «Usar aquí» y `MESA.nube.subirTodo()`, con las fotos desde los originales | sola, en segundo plano | 30–60 min |
 | 10 | «Web del cliente» → «Enviar todo» en cada cliente | Kevin | 20 min |

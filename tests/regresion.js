@@ -46186,8 +46186,8 @@
       C.corte.demora = 500; gdEscribe('JV8 nueva'); gdIntro(); await hasta(() => W.document.querySelector('#movil main .mv-nueva'), 2000, 'la que se está creando');
       igual([jvGr(), jvN()], [[[jvGr()[0][0], ['JV8 nueva']]], [1, 1, 0]], 'mientras se guarda'); ok(/^Mañana, vie 6/.test(jvGr()[0][0]), 'no en su día: ' + jvGr()[0][0]);
       C.corte.demora = 0; await hasta(async () => (await tareaDe('JV8 nueva')).length, 15000, 'crearla'); await jvListo(); ok(!W.document.querySelector('#movil main .mv-nueva') && jvN()[1] === 1, 'guardada, sale dos veces');
-      await jvParte('hoy'); clicCara('#movil [data-a="tver"][data-id="tkjv8mueve001"]'); const h = await hojaCara('[data-ed="txt"]', 'la hoja'); h.querySelector('[data-ed-abre="fecha"]').click(); await espera(60);
-      { const b = W.document.querySelector('#movil .hoja [data-dia="2026-11-06"]'); ok(b, 'sin el día 6'); b.click(); await espera(60); } C.corte.demora = 500; clicCara('#movil .hoja [data-ed-a="guardar"]'); await hasta(() => jvN()[0] === 0 && jvN()[1] === 2, 2500, 'cambiar su fecha no la lleva ya a su parte: ' + json(jvN())); C.corte.demora = 0; await jvListo();
+      await jvParte('hoy'); clicCara('#movil [data-a="tver"][data-id="tkjv8mueve001"]'); const h = await hojaCara('[data-ed="txt"]', 'la hoja'); h.querySelector('[data-ed-abre="fecha"]').click();
+      { const b = await hasta(() => W.document.querySelector('#movil .hoja [data-dia="2026-11-06"]'), 3000, 'sin el día 6 en su calendario'); await espera(60); b.click(); await espera(60); } C.corte.demora = 500; clicCara('#movil .hoja [data-ed-a="guardar"]'); await hasta(() => jvN()[0] === 0 && jvN()[1] === 2, 2500, 'cambiar su fecha no la lleva ya a su parte: ' + json(jvN())); C.corte.demora = 0; await jvListo();
       igual((await M._in.idbGet('tareas', 'tkjv8mueve001')).fecha, '2026-11-06', 'su fecha');
     });
   });

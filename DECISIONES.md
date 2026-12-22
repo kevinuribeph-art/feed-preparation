@@ -154,7 +154,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-743 · 22/12 · El oscuro del estilo C: #C4B8AC, #9A8F84 y #D07152; donde bajarían de 4,5:1 (ventanas, tarjetas del iPhone, fondos teñidos) sigue el tono de antes (`--acc-ink-p`, `--mute-p`)
 - D-750 · 22/12 · El estilo C en la web de los clientes: las reglas de D-740 (texto 400, titulares 800, cifras de «Cómo fue» en latón, lo elegido 700) con la letra Bold en `portal/fuentes/`; los huecos de los meses, medidos con 10 px y pintados con 4
 - D-751 · 22/12 · El oscuro de la web de los clientes: los tonos de D-743; sobre `--acc-soft` y `--panel-2`, la terracota de antes (`--acc-ink-p`)
-- D-752 · 22/12 · «Tu plan» con un nombre de paquete largo se corta con «…» y no ensancha la página en el teléfono
+- D-752 · 22/12 · «Tu plan» con un nombre de paquete largo se corta con «…» y no ensancha la página en el teléfono; con menos de 375 px, el estado de un pago va debajo de su importe
 
 ## Mesa
 

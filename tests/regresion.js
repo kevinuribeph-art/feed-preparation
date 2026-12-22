@@ -45756,7 +45756,7 @@
     const T = fxPortal(), mes = fxDia(0).slice(0, 7), ant = jsMas(mes, -1), otro = `${+mes.slice(0, 4) + 1}-01`, p = T.publicaciones[0], de = (m, i) => ({ ...p, pid: 'js' + i, mes: m, fecha: m + '-15T10:00:00Z', estado: 'publicada' });
     T.publicaciones[0].estado = 'por_aprobar'; Object.assign(T.clientes[0], { paquete, incluye: ['8 fotos al mes', '4 reels'], no_incluye: ['Publicidad pagada'], condiciones: ['Dos rondas de cambios'], pago: 'mensual', pago_cent: 78650, plan_mes_cent: 65000, iva: 21, metricas: 'https://ejemplo.test/metricas' });
     T.publicaciones.push(de(ant, 2), de(otro, 3));
-    T.pagos = [{ cliente_id: 'c1', id: 'co1', periodo: ant, concepto: null, importe_cent: 123456789, factura: '2026-1', emitida: ant + '-01', vence: ant + '-10', cobrada: null, hasta: null, pdf: null }];
+    T.pagos = [{ cliente_id: 'c1', id: 'co1', periodo: ant, concepto: null, importe_cent: 1234567, factura: '2026-1', emitida: ant + '-01', vence: ant + '-10', cobrada: null, hasta: null, pdf: null }];
     const v = (valor, anterior) => ({ valor, anterior });
     T.meses = [{ cliente_id: 'c1', mes, porque: { partes: [{ t: 'Objetivo', x: 'Preparar la temporada.' }] }, resumen: null }, { cliente_id: 'c1', mes: ant, porque: null, resumen: { cifras: { alcance: v(18292, 15914), interacciones: v(1171, 1061), guardados: v(201, 165), publicaciones: v(8, 9), seguidores: v(3184, 3092) }, posts: [{ nombre: 'Reel 1.1', tipo: 'Reel', fecha: ant + '-05', alcance: 3600 }, { nombre: 'Foto 1.2', tipo: 'Foto', fecha: ant + '-09', alcance: 1200 }], tipos: [{ tipo: 'Reel', alcance: 3600 }, { tipo: 'Foto', alcance: 1200 }], frase: 'Un buen mes.' } }];
     return T;
@@ -45828,13 +45828,13 @@
     });
   });
 
-  prueba('JS6', '«Tu plan» con un nombre muy largo no ensancha la página (D-752): a 375, 390 y 320 px cada bloque mide lo que la pantalla deja, el nombre se corta con «…», «Qué incluye» queda dentro y un importe grande cabe', async () => {
+  prueba('JS6', '«Tu plan» con un nombre muy largo no ensancha la página (D-752): a 375, 390 y 320 px cada bloque mide lo que la pantalla deja, el nombre se corta con «…», «Qué incluye» queda dentro y un importe grande cabe sin pisar su estado, que a menos de 375 px va debajo', async () => {
     for (const w of [375, 390, 320]) await portalFalso({ w, h: 700, tablas: jsTablas(JS_LARGO) }, async (V, d) => {
       const tn = await hasta(() => d.querySelector('.tplan .tp-n'), 4000, '«Tu plan»'), cols = d.querySelector('.pv .cols').getBoundingClientRect(); ok(cols.right <= w + 0.5, `a ${w}: las columnas llegan a ${Math.round(cols.right)}`);
       const caben = que => { for (const c of d.querySelectorAll('.cols .card')) { const r = c.getBoundingClientRect(); if (r.width) ok(r.right <= w - 15.5, `a ${w}, ${que}: el bloque «${(c.querySelector('h2') || c).textContent.slice(0, 20)}» llega a ${Math.round(r.right)}`); } };
       caben('un cliente de feed'); const C = d.querySelector('.pv .cols'); C.classList.add('cont', 'esp'); caben('un esporádico'); C.classList.remove('cont', 'esp');
       ok(tn.scrollWidth > tn.clientWidth && tn.clientWidth > 30, `a ${w}: el nombre no se corta con «…»: ${tn.clientWidth} de ${tn.scrollWidth}`); ok(d.documentElement.scrollWidth <= w, `a ${w}: la página se desliza de lado`);
-      const caja = d.querySelector('[data-p="pagos"]').getBoundingClientRect(); for (const s of ['.tp-qi', '.pend-pago b', '.fac b']) { const e = d.querySelector(s), g = d.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), tope = s === '.fac b' ? e.getBoundingClientRect().right + 0.5 : caja.right - 8; ok(r.width && r.right <= tope, `a ${w}: ${s} se sale (${Math.round(r.right)} de ${Math.round(tope)})`); }
+      const caja = d.querySelector('[data-p="pagos"]').getBoundingClientRect(); for (const s of ['.tp-qi', '.pend-pago b', '.fac b']) { const e = d.querySelector(s), g = d.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), p = d.querySelector('.fac .est').getBoundingClientRect(), junto = s === '.fac b' && p.top < r.bottom, tope = junto ? p.left - 4 : caja.right - 8; if (s === '.fac b') igual(junto, w >= 375, `a ${w}: el estado de un pago, al lado desde 375 px y debajo si no`); ok(r.width && r.right <= tope, `a ${w}: ${s} se sale (${Math.round(r.right)} de ${Math.round(tope)})`); }
     });
   });
 

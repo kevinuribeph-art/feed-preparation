@@ -150,6 +150,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .fac .m2{display:block;font-size:12.5px;color:var(--mute);padding-left:0;line-height:1.4}
 .fac .m:has(svg)+.m2{padding-left:22px}
 .fac[disabled]{cursor:default}
+@container app (max-width: 374px){.fac{grid-template-columns:minmax(0,1fr);row-gap:6px}.fac .est{justify-self:start}}   /* en un teléfono muy estrecho, el estado debajo: el importe, que no se parte (D-526), se metía bajo él (D-752) */
 .est{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--r-pill);font-size:13px;font-weight:400}
 .est svg{width:14px;height:14px;stroke-width:2}
 .est.ok{background:var(--ok-soft);color:var(--ok)}.est.ven{background:var(--red-soft);color:var(--red)}.est.pen{background:var(--chg-soft);color:var(--chg)}.est.sin{background:var(--bg-2);color:var(--ink-2)}

@@ -198,9 +198,6 @@
 #movil .tramos i{height:6px;border-radius:3px;background:var(--bg-3)}
 #movil .tramos i.h{background:var(--ink-2)}
 #movil .tramos i.a{background:var(--acc)}
-#movil .cli-p{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
-#movil .cli-p b{color:var(--ink);font-weight:400}
-#movil .cli-p .acc{color:var(--acc-ink);font-weight:400}
 #movil .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:14px var(--pad) 0;padding:3px;border-radius:12px;background:var(--bg-2)}
 #movil .seg button{height:36px;border-radius:9px;font-size:15px;font-weight:400;color:var(--ink-2)}
 #movil .seg button.on{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm)}
@@ -924,7 +921,11 @@
 #movil .mv-clc svg,#movil .mv-clo svg{flex:none;width:16px;height:16px}
 #movil .mv-clc>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .mv-clo>span{min-width:0;padding:11px 0;line-height:1.3;text-wrap:pretty}   /* its amount is the datum: two lines before cutting it */
 #movil .mv-clc{color:var(--ink)}#movil .mv-clc svg{color:var(--acc-ink)}#movil .mv-clc .m{color:var(--mute)}
-#movil .mv-clo.tarde{color:var(--red)}#movil .mv-clo.pend{color:var(--acc-ink)}
+#movil .mv-clo.tarde{color:var(--red)}#movil .mv-clo.pend{color:var(--chg)}   /* brass, as in the Mac: what is owed isn't something to do here (D-768) */
+/* a monthly client's card (D-768): its pieces and their look, the core's (tarjetaCSS) */
+#movil .clis .tj-b{padding:12px 12px 13px}#movil .mv-clw .tj-b{padding-bottom:11px}#movil .mv-clw .mv-clx.tj-x2{margin:0 12px}
+#movil .tj-h .av{width:32px;height:32px;font-size:13px}
+#movil .tj-x2 .mv-clo:is(.tarde,.pend,.sin){font-weight:600}#movil .tj-x2 .mv-clo.ok svg{color:var(--ok)}#movil .tj-x2 .mv-clo+.mv-clc{border-top:1px solid var(--sep)}
 #movil .mv-clq{display:block;margin-top:10px;font-size:14px;color:var(--mute)}#movil .mv-clq b{color:var(--ink);font-weight:400}
 #movil .mv-cbf{display:grid;gap:2px;margin-top:10px;padding:14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .mv-cbf .t1{font-size:16px;color:var(--ink)}#movil .mv-cbf .t2{font-size:14px;color:var(--mute)}#movil .mv-cbf .roja{color:var(--red)}#movil .mv-cbf .acc{color:var(--acc-ink)}
@@ -1014,7 +1015,7 @@
 #movil .ver .vpie .mv-av-hb svg{flex:none;width:18px;height:18px}#movil .ver .vpie .mv-av-hb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#movil .ver .vpie .mv-av-hb:disabled{opacity:.6}
 `;
   const estilo = (id, css) => { let s = D.getElementById(id); if (!s) { s = D.createElement('style'); s.id = id; D.head.appendChild(s); } s.textContent = css; };
-  estilo('movil-css', MV().tokens('#movil') + '\n' + CSS_V3 + CSS_MAS);
+  estilo('movil-css', MV().tokens('#movil') + '\n' + CSS_V3 + (M.personal && M.personal._p && M.personal._p.tarjetaCSS ? M.personal._p.tarjetaCSS('#movil') : '') + CSS_MAS);
 
   // ---------- la raíz ----------
   const raiz = D.createElement('div'); raiz.id = 'movil'; raiz.hidden = true; raiz.setAttribute('aria-live', 'off');
@@ -1213,7 +1214,6 @@
   }
   const nombreCli = cid => { const c = (X().CL || []).find(x => x.id === cid) || (M.personal && M.personal._p && M.personal._p.cliDe(cid)); return c ? c.name || c.txt || cid : cid; };
   const tramos = k => { const L = X().PASOS, i = Math.max(0, L.findIndex(x => x[0] === k)); return `<div class="tramos" role="img" aria-label="${esc((L[i] || [k, k])[1])}">${L.map((_, j) => `<i class="${j < i ? 'h' : j === i ? 'a' : ''}"></i>`).join('')}</div>`; };
-  const pasoTxt = k => (X().PASOS.find(x => x[0] === k) || [k, k])[1];
   const vacio = (t, s) => `<div class="vacio"><b>${esc(t)}</b>${s ? esc(s) : ''}</div>`;
   const mal = (t, a) => `<div class="mal" role="alert">${ic('alerta')}<span>${esc(t)}</span><button type="button" data-a="${a || 'reintentar'}">Reintentar</button></div>`;
 
@@ -1548,34 +1548,34 @@
   function pantClientes() {
     const C = L.clientes;
     let html = top() + `<main class="main" id="contenido">`;
-    if (!C) return html + `<div class="titulo"><h1>Clientes</h1></div>` + (L.error.clientes ? mal(L.error.clientes) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('clientes');
-    const m0 = C.R.V.w0.slice(0, 7), esp = CVISTA === 'esporadicos', Q = cestLista(), filas = Q.filas, E = Q.esps;   // only the state chosen (D-640)
+    // the part in the title (D-772): the bar below already says «Clientes»
+    const esp = CVISTA === 'esporadicos', tit = esp ? 'Esporádicos' : 'Mensuales';
+    if (!C) return html + `<div class="titulo"><h1>${tit}</h1></div>` + (L.error.clientes ? mal(L.error.clientes) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('clientes');
+    const Q = cestLista(), filas = Q.filas, E = Q.esps;   // only the state chosen (D-640)
     const n0 = (Q.ce.l.find(x => x.k === Q.ce.k) || {}).n || 0, pill = Q.ce.ver ? `<button type="button" class="mv-cest" data-a="cest" aria-haspopup="dialog" aria-label="${esc(`${X().estado.plural(Q.ce.k)}: ${n0}. Cambiar el estado que se ve`)}">${esc(X().estado.plural(Q.ce.k))} <span class="num">${n0}</span>${ic('abajo')}</button>` : '';
-    html += `<div class="titulo"><div class="mv-cest-h"><h1>Clientes</h1>${pill}</div><p>${esp ? esc(plural(E.filter(e => e.proxima).length, 'con cita próxima', 'con cita próxima')) : esc(cap1(MES()[+m0.slice(5, 7) - 1]))}</p></div>`;
+    html += `<div class="titulo"><div class="mv-cest-h"><h1>${tit}</h1>${pill}</div></div>`;
     // «Mensuales · Esporádicos», the Mac's piece (D-207): this tab remembers it, without a step back (D-386)
     html += `<div class="seg" role="tablist" aria-label="Clientes">${[['mensuales', 'Mensuales', C.R.filas.length], ['esporadicos', 'Esporádicos', (C.esps || []).length]].map(([k, t, n]) => `<button type="button" role="tab" class="${CVISTA === k ? 'on' : ''}" aria-selected="${CVISTA === k}" data-a="cvista" data-v="${k}">${t} <span class="num">${n}</span></button>`).join('')}</div>`;
     if (esp) return html + (E.length ? `<div class="clis" style="margin-top:18px">${E.map(espFila).join('')}</div>` : vacio('Sin esporádicos', 'Se dan de alta en el escritorio.')) + '</main>' + tabs('clientes');
     if (!filas.length) return html + vacio('Sin clientes todavía', 'Se dan de alta en el escritorio.') + '</main>' + tabs('clientes');
-    html += `<div class="clis" style="margin-top:18px">${filas.map(f => {
-      const m = f.meses[0], B = m && m.B, key = B ? B.key : ((C.boards.filter(b => b.client === f.c.id).sort((a, b) => String(b.month).localeCompare(String(a.month)))[0]) || {}).key;
-      return dzCli(f.c.id, f.c.name, conLineas(f.c.id, `<button type="button" class="cli"${f.cont ? ` data-ir="cli/${esc(f.c.id)}"` : key ? ` data-ir="mes/${esc(key)}/lista/${esc(m && B ? m.m : '')}"` : ' disabled'}>
-      ${f.cont ? cliCont(f, m, B) : `<span class="cli-h" style="display:flex">${av(f.c.id, true)}<span class="nm"><b>${esc(f.c.name)}</b><span>${esc(plural(f.pubs, 'publicación', 'publicaciones'))} · ${esc(plural(f.hs, 'historia', 'historias'))}</span></span><span class="chev">${ic('der')}</span></span>
-      ${B ? tramos(m.paso) : `<div class="tramos" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`}
-      <span class="cli-p" style="display:flex"><span>${B ? `<b>${esc(pasoTxt(m.paso))}</b>` : 'Sin tablero este mes'}</span>${f.pubSin ? `<span class="acc num">${esc(plural(f.pubSin, 'sin programar', 'sin programar'))}</span>` : B ? '<span>Todo programado</span>' : ''}</span>`}
-    </button>`)); }).join('')}</div>`;
+    // the card, its order and its words, the core's, as in the Mac (D-768 to D-771); it opens its month
+    const P = M.personal._p, o = { av: id => av(id, true), hecho: ic('check'), reloj: ic('reloj'), der: ic('der') };
+    html += `<div class="clis" style="margin-top:18px">${P.porUrgencia(filas, C.R).map(f => {
+      const m = f.meses[0], B = m.B, key = B ? B.key : ((C.boards.filter(b => b.client === f.c.id).sort((a, b) => String(b.month).localeCompare(String(a.month)))[0]) || {}).key;
+      return dzCli(f.c.id, f.c.name, conLineas(f.c.id, `<button type="button" class="cli tj-b"${f.cont ? ` data-ir="cli/${esc(f.c.id)}"` : key ? ` data-ir="mes/${esc(key)}/lista/${esc(B ? m.m : '')}"` : ' disabled'}>${P.tarjetaHTML(f, o)}</button>`, true)); }).join('')}</div>`;
     return html + '</main>' + tabs('clientes');
   }
 
   // under a client in «Clientes» (D-424): its campaign in progress and its payment line, the Mac's (the core's); each its own button,
-  // never one inside the other: the campaign opens it, the payment its unpaid invoices
-  function conLineas(cid, b) {
+  // never one inside the other: the campaign opens it, the payment its unpaid invoices. In a card (D-768), its payment first, as in the Mac
+  function conLineas(cid, b, tj) {
     const l = lineasDe(cid, true), C0 = X().cob, mal = !!(C0 && C0.mal && C0.mal()), c = !mal && C0 && C0.linea ? C0.linea(cid) : null;
     if (!l.length && !c && !mal) return b;
     const cmp = l.map(x => `<button type="button" class="mv-clc" data-ir="cmp/${esc(x.id)}">${ic('bandera')}<span>${esc(x.nombre)}${x.faltaTxt ? ` <span class="m">· ${esc(x.faltaTxt)}</span>` : ''}</span></button>`).join('');
     // the core's line as it is, its amounts never split («73,50 € IVA» on one line: a hard space before «€» and «IVA»)
     const ctx = c ? esc(c.txt).replace(/ (€|IVA)(?= |$)/g, '\u00a0$1') : '';
     const cob = mal ? `<div class="mv-clo">${ic('alerta')}<span>No se pudieron leer sus cobros.</span></div>` : !c ? '' : c.k === 'ok' ? `<div class="mv-clo ok">${ic('check')}<span>${ctx}</span></div>` : `<button type="button" class="mv-clo ${c.k}" data-a="cobros" data-c="${esc(cid)}">${ic({ tarde: 'alerta', pend: 'reloj', sin: 'euro' }[c.k])}<span>${ctx}</span></button>`;   // all paid: nothing to open
-    return `<div class="mv-clw">${b}<div class="mv-clx">${cmp}${cob}</div></div>`;
+    return `<div class="mv-clw">${b}<div class="mv-clx${tj ? ' tj-x2' : ''}">${tj ? cob + cmp : cmp + cob}</div></div>`;
   }
   // its sessions, open tasks and notes, as its Mac block counts them (personal.js)
   const cuentasTxt = q => { if (!q) return ''; const c = (n, a, b) => n ? `<b class="num">${+n}</b> ${n === 1 ? a : b}` : ''; return [c(q.ses, 'sesión', 'sesiones'), c(q.tareas, 'tarea', 'tareas'), c(q.notas, 'nota', 'notas')].filter(Boolean).join(' · ') || 'Sin sesiones, tareas ni notas'; };   // its figures in ink (the drawing)
@@ -1611,13 +1611,6 @@
     const tot = `<div class="mv-tot"><div><span>Cobrado</span><b class="num">${esc(cb.cobrado)}</b></div><div${cb.hayPendiente ? ' class="pend"' : ''}><span>Pendiente</span><b class="num">${esc(cb.pendiente)}</b></div></div>`;
     html += sec('Cobros', cb.n, cb.mal ? mal('No se pudieron leer los cobros.') : cb.n ? tot + `<div class="lista">${cb.facturas.map(fac).join('')}</div>` : vacio('Sin cobros', 'Se apuntan en el escritorio.'));
     return html + '</main>' + tabs('clientes');
-  }
-
-  // un cliente de solo contenido (D-290): sus entregas en lugar de publicaciones, historias y pasos (lo cuenta personal.js)
-  function cliCont(f, m, B) {
-    const e = (m && m.ent) || { n: 0, h: 0 };
-    return `<span class="cli-h" style="display:flex">${av(f.c.id, true)}<span class="nm"><b>${esc(f.c.name)}</b><span>${esc(plural(f.ents || 0, 'entrega', 'entregas'))} · solo contenido</span></span><span class="chev">${ic('der')}</span></span>
-      <span class="cli-p" style="display:flex"><span><b>${e.n ? esc(`${e.h} de ${e.n} ${e.n === 1 ? 'entregada' : 'entregadas'}`) : 'Sin entregas este mes'}</b></span>${f.entSin ? `<span class="acc num">${esc(plural(f.entSin, 'sin entregar', 'sin entregar'))}</span>` : ''}</span>`;
   }
 
   // ---------- un cliente de solo contenido (D-312): su página, sin meses ----------

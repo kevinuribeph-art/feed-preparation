@@ -4131,7 +4131,7 @@ ${TK_FUENTES}
 #mesa b,#mesa strong{font-weight:600}
 /* D-743: in dark, the small text that would fall under 4.5:1 keeps the tone it had (in light both are the same): terracotta on a tall panel or a tinted background, gray on --bg-3 */
 #mesa :is(.card,.say,.cpmenu,.expop,.esmot,.av-pop,.mx-pop,.dv,.co-q,.co-mini,.co-ac,.co-paq,.co-sep,.lb-tray,.lb-askc,.lb-menu,.lb-help,.lb-atajos,.pp-nueva,.pp-hh,.pp-ma-c,.pp-ep-vn,.pp-ns-t,.cmp-pill,.cmp-vuelta,.cmp-vz,.cmp-av,.cmp-pt,.chip.ty-ent,.igest.cb,.if-zernio,.pp-hj-vc.on,.mchip.webbtn.hay,.pp-mk-hoy,.pp-mk-pasado,.pp-avhoy,.sinprog){--acc-ink:var(--acc-ink-p)}
-#mesa .cmp-seg2,#mesa .pp-hhb[aria-expanded="true"],#mesa :is(.pp-cifra,.pp-tk,.pp-dia,.pp-hhb,.cmp-linea,.cmp-dd,.cmp-bl,.tcarpeta,.pp-hj-chip,.pp-esb,.co-ac-h):hover{--acc-ink:var(--acc-ink-p);--mute:var(--mute-p)}
+#mesa .cmp-seg2,#mesa .pp-hhb[aria-expanded="true"],#mesa :is(.pp-cifra,.pp-tk,.pp-hhb,.cmp-linea,.cmp-dd,.cmp-bl,.tcarpeta,.pp-hj-chip,.pp-esb,.co-ac-h):hover{--acc-ink:var(--acc-ink-p);--mute:var(--mute-p)}
 #mesa :is(.dv-b,.en-l,.en-mas,.pp-cmas,.pp-hj-fin,.pp-hj-clmas,.pp-pq-ma,.webabrir):hover{--acc-ink:var(--acc-ink-p)}
 #mesa ::selection{background:var(--acc-soft);color:var(--ink)}
 #mesa button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}

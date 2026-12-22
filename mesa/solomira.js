@@ -68,7 +68,7 @@
     ['data-dl', { ver: '*' }], ['data-dlb', { ver: '*' }],
     ['data-co', {
       ver: 'tab dl plan ver-ant fechas ver-pdf acu-pleg paq-volver sep-no listas-ok',
-      cambiar: 'sep-abrir sep-op sep-ok listas-cambiar inc-quitar inc-nuevo tarifa-imp tarifa-meses lista-tarifa acu-nuevo paq-nuevo paq-neto paq-nombre paq-precio paq-perm nueva nuevo-ses cobrada subir quitar iva-fac cuota cuota-otro con num imp fecha iva-cli'
+      cambiar: 'sep-abrir sep-op sep-ok listas-cambiar inc-quitar inc-nuevo tarifa-imp tarifa-meses lista-tarifa acu-nuevo paq-nuevo paq-neto paq-nombre paq-precio paq-perm nueva nuevo-ses cobrada efectivo via subir quitar iva-fac cuota cuota-otro con num imp fecha iva-cli'
     }],
     ['data-est', { cambiar: '*' }],
     ['data-en', { ver: 'sesion', cambiar: 'ck abrir cerrar borrar nueva nueva-sesion nueva-reunion cobros campo' }],
@@ -513,7 +513,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.10',   // 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
+    version: '1.11',   // 1.11: an invoice paid in cash: «Efectivo» and how it was paid, «cambiar» (D-733). 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

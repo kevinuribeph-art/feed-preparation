@@ -45348,6 +45348,98 @@
     } finally { await jcFin(); }
   });
 
+  prueba('JQ4', '«Efectivo» junto a «Cobrada» en la tabla del Mac (D-733): solo en lo que no está cobrado, con su icono y el mismo aspecto; al pulsarlo, cobrada hoy en efectivo, «cobrada el 2 dic · efectivo», sin aviso y con el foco en sus fechas, como «Cobrada»; un doble clic cobra una vez y nunca la de al lado; «Cobrada» sigue siendo transferencia y dice lo de siempre', async () => {
+    await jcBase();
+    try {
+      await jqCargar(jqCob('jq4-a'), jqCob('jq4-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20' }), jqCob('jq4-c', { periodo: '2026-10', emitida: '2026-10-01', vence: '2026-10-20', cobrada: '2026-10-14' }));
+      await jqFila('jq4-a');
+      ok(jqB('jq4-a', 'efectivo') && jqB('jq4-b', 'efectivo') && !jqB('jq4-c', 'efectivo') && !jqB('jq4-c', 'cobrada'), 'dónde sale «Efectivo»');
+      const e = jqB('jq4-a', 'efectivo'), c = jqB('jq4-a', 'cobrada');
+      igual([jqTxt(e), e.className, e.querySelectorAll('svg').length, !!e.title], ['Efectivo', c.className, 1, true], 'su aspecto');
+      ok(e.querySelector('svg').innerHTML !== c.querySelector('svg').innerHTML, 'el mismo icono en los dos');
+      igual(['height', 'fontSize', 'borderRadius', 'borderTopColor', 'color', 'backgroundColor'].map(k => jqCs(e)[k]), ['height', 'fontSize', 'borderRadius', 'borderTopColor', 'color', 'backgroundColor'].map(k => jqCs(c)[k]), 'no se ven igual');
+      const esc = contarEscrituras(); await CB().leer(true); igual(esc.total, 0, 'mirar escribe');
+      qa('.toasts .toast').forEach(t => t.remove());
+      e.dispatchEvent(new W.MouseEvent('click', { bubbles: true, detail: 1 })); e.dispatchEvent(new W.MouseEvent('click', { bubbles: true, detail: 2 }));
+      await hasta(() => !jqB('jq4-a', 'efectivo'), 2000, '«Efectivo» sigue en la fila');
+      igual([jqVia(await jqRec('jq4-a')), jqVia(await jqRec('jq4-b'))], [['2026-12-02', true, true], ['', false, false]], 'lo cobrado');
+      igual(jqTxt(jqB('jq4-a', 'fechas')), 'cobrada el 2 dic · efectivo', 'lo que dice su fila'); igual(jqTxt(coFila('jq4-a').querySelector('.co-e')), 'Cobrada', 'su estado');
+      await hasta(() => D.activeElement === jqB('jq4-a', 'fechas'), 2000, 'el foco en sus fechas');
+      ok(!qa('.toasts .toast').length, 'saca un aviso que «Cobrada» no saca');
+      igual(jqTxt(jqB('jq4-c', 'fechas')), 'cobrada el 14 oct', 'una por transferencia dice otra cosa');
+      jqB('jq4-b', 'cobrada').click(); await hasta(() => !jqB('jq4-b', 'cobrada'), 2000, '«Cobrada»');
+      igual([jqVia(await jqRec('jq4-b')), jqTxt(jqB('jq4-b', 'fechas'))], [['2026-12-02', false, false], 'cobrada el 2 dic'], '«Cobrada»');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JQ5', 'Corregir cómo se cobró, en sus fechas (D-733): «Transferencia» o «Efectivo» solo si está cobrada; cambiarlo lo guarda y la fila lo dice; cambiar el día no lo pierde; quitar la fecha se lleva el efectivo y el desplegable; poner la fecha a mano es transferencia; abrir y cerrar no escribe', async () => {
+    await jcBase();
+    try {
+      await jqCargar(jqCob('jq5-a', { cobrada: '2026-12-01', efectivo: true }), jqCob('jq5-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20' }));
+      await jqFila('jq5-a'); await hasta(() => M.controles, 4000, 'controles.js');
+      const esc = contarEscrituras();
+      jqB('jq5-b', 'fechas').click(); await hasta(() => jqDet('jq5-b', 'fecha'), 2000, 'las fechas de la pendiente'); ok(!jqDet('jq5-b', 'via'), 'una sin cobrar pregunta cómo se cobró');
+      jqB('jq5-a', 'fechas').click(); const s = await hasta(() => jqDet('jq5-a', 'via'), 2000, 'cómo se cobró');
+      igual([[...s.options].map(o => o.textContent), s.selectedOptions[0].textContent, /cobr/i.test(s.getAttribute('aria-label') || '')], [['Transferencia', 'Efectivo'], 'Efectivo', true], 'el desplegable'); await espera(100);
+      igual(esc.total, 0, 'abrirlas escribe: ' + esc.de.join(', '));
+      const pon = async (t, que) => { const x = jqDet('jq5-a', 'via'); x.selectedIndex = [...x.options].findIndex(o => o.textContent === t); x.dispatchEvent(new W.Event('change', { bubbles: true })); await hasta(async () => jqVia(await jqRec('jq5-a'))[1] === (t === 'Efectivo'), 2000, que); await espera(60); };
+      await pon('Transferencia', 'a transferencia'); igual([jqVia(await jqRec('jq5-a')), jqTxt(jqB('jq5-a', 'fechas'))], [['2026-12-01', false, false], 'cobrada el 1 dic'], 'a transferencia');
+      igual(jqDet('jq5-a', 'via').selectedOptions[0].textContent, 'Transferencia', 'el desplegable no se pone al día');
+      await pon('Efectivo', 'a efectivo'); igual([jqVia(await jqRec('jq5-a')), jqTxt(jqB('jq5-a', 'fechas'))], [['2026-12-01', true, true], 'cobrada el 1 dic · efectivo'], 'a efectivo');
+      const fc = () => jqDet('jq5-a', 'fecha') && q('tr.co-det[data-id="jq5-a"] input[data-k="cobrada"]');
+      coCambiar(fc(), '2026-12-02'); await hasta(() => /2 dic · efectivo/.test(jqTxt(jqB('jq5-a', 'fechas'))), 2000, 'cambiar el día pierde el efectivo'); igual(jqVia(await jqRec('jq5-a')), ['2026-12-02', true, true], 'el día cambiado');
+      coCambiar(fc(), ''); await hasta(() => jqB('jq5-a', 'efectivo'), 2000, 'sin fecha, vuelven los dos botones'); igual([jqVia(await jqRec('jq5-a')), !!jqDet('jq5-a', 'via')], [['', false, false], false], 'sin fecha');
+      coCambiar(fc(), '2026-12-02'); await hasta(() => jqDet('jq5-a', 'via'), 2000, 'cobrada a mano'); igual([jqVia(await jqRec('jq5-a')), jqDet('jq5-a', 'via').selectedOptions[0].textContent], [['2026-12-02', false, false], 'Transferencia'], 'la fecha a mano no es transferencia');
+    } finally { await jcFin(); }
+  });
+
+  prueba('JQ6', 'La fila de «Cobros» con los dos botones (D-733, D-314): a 1440, 980 y 720 px y en el panel estrecho de un esporádico, con «Falta el PDF» y «Retrasada» a la vez, nada se corta, se monta ni empuja la tabla; «Cobrada» sigue pegada a la derecha en las filas apiladas; cada botón, de 24 px o más; las fechas de una cobrada en efectivo, en su caja', async () => {
+    const fr = fr$(), w0 = fr.style.width;
+    await jcBase();
+    try {
+      await epListo(); const { e } = await epCliente('jq6esp', 'Taller JQ6', { sinCobro: true }); paginaCerrada();
+      const sola = CB().solaId(CLIENTE, '2026-11'); await CB().guardar({ ...jqCob(sola, { periodo: '2026-11', emitida: '2026-11-05', vence: '2026-11-15', factura: '' }), concepto: '', pdf: '' });
+      await jqCargar(jqCob('jq6-a', { cobrada: '2026-12-01', efectivo: true }), { id: 'jq6-e', cliente: e.id, periodo: '', concepto: 'Copias para el equipo entero JQ6', importe: 1210, base: 1000, iva: 21, factura: 'JQ-2026-0046', emitida: '2026-11-01', vence: '2026-11-20' });
+      const mide = (id, caja, w) => {
+        const f = coFila(id), C = caja.getBoundingClientRect(), bs = [...f.querySelectorAll('.co-mini')], rs = bs.map(b => b.getBoundingClientRect());
+        ok(bs.some(b => /Efectivo/.test(b.textContent)) && bs.some(b => /Cobrada/.test(b.textContent)), w + ': sin los dos botones');
+        rs.forEach((r, i) => { ok(r.left >= C.left - 1 && r.right <= C.right + 1, `${w}: «${jqTxt(bs[i])}» se sale: ${Math.round(r.left)}–${Math.round(r.right)} de ${Math.round(C.left)}–${Math.round(C.right)}`); ok(r.height >= 24 && bs[i].scrollWidth <= bs[i].clientWidth + 1, `${w}: «${jqTxt(bs[i])}» cortado o pequeño`); rs.forEach((z, j) => { if (j > i) ok(r.right <= z.left + 1 || z.right <= r.left + 1 || r.bottom <= z.top + 1 || z.bottom <= r.top + 1, `${w}: «${jqTxt(bs[i])}» y «${jqTxt(bs[j])}» se montan`); }); });
+        const t = f.closest('.co-t'); ok(t.scrollWidth <= Math.ceil(t.getBoundingClientRect().width) + 8, w + ': la tabla se corta: ' + t.scrollWidth + ' de ' + Math.round(t.getBoundingClientRect().width));
+        const cel = [...f.children].map(x => x.getBoundingClientRect()); cel.forEach(r => ok(r.right <= C.right + 1, w + ': una celda se sale'));
+        return { f, C, r: k => f.querySelector(`[data-co="${k}"]`).getBoundingClientRect() };
+      };
+      for (const w of [1440, 980, 720]) {
+        fr.style.width = w + 'px'; await hasta(() => W.innerWidth === w, 3000, 'la ventana de ' + w);
+        await jqFila(sola); await espera(250); const x = mide(sola, coFila(sola).closest('.co-pane'), w);
+        ok(/Falta el PDF/.test(jqTxt(x.f)) && /Retrasada/.test(jqTxt(x.f)), w + ': la fila no es la más llena: ' + jqTxt(x.f));
+        if (jqCs(x.f).display === 'grid') ok(Math.abs(x.r('cobrada').right - x.f.getBoundingClientRect().right) <= 1 && x.r('efectivo').right <= x.r('cobrada').left && Math.abs(x.r('efectivo').top - x.r('cobrada').top) <= 1, w + ': en la fila apilada, «Cobrada» no sigue a la derecha con «Efectivo» a su lado');
+        else ok(x.r('efectivo').top >= x.r('cobrada').bottom && Math.abs(x.r('efectivo').width - x.r('cobrada').width) <= 1, w + ': en la tabla, no van uno debajo del otro, del mismo ancho');
+        if (!jqDet('jq6-a', 'via')) jqB('jq6-a', 'fechas').click(); await hasta(() => jqDet('jq6-a', 'via') && jqDet('jq6-a', 'via').nextElementSibling, 2000, 'sus fechas'); await espera(200);
+        const fs = q('tr.co-det[data-id="jq6-a"] .co-fs').getBoundingClientRect(); for (const el of qa('tr.co-det[data-id="jq6-a"] :is(.mx-f,.mx-sel)')) { const r = el.getBoundingClientRect(); ok(r.width > 40 && r.left >= fs.left && r.right <= fs.right + 1, `${w}: un campo de las fechas se sale`); }
+        { const c = q('tr.co-det[data-id="jq6-a"] input[data-k="cobrada"]').closest('.co-fl').getBoundingClientRect(), v = jqDet('jq6-a', 'via').nextElementSibling.getBoundingClientRect(); ok(Math.abs(c.top - v.top) <= 2 && v.left > c.right, w + ': cómo se cobró no va junto a su fecha'); const em = q('tr.co-det[data-id="jq6-a"] input[data-k="emitida"]').closest('.co-fl').getBoundingClientRect(); if (w > 720) ok(Math.abs(em.top - c.top) <= 2, w + ': las tres fechas no caben en una línea'); }
+        { const g = W.document.createRange(); g.selectNodeContents(jqB('jq6-a', 'fechas').querySelector('.co-fv')); ok(new Set([...g.getClientRects()].map(x => Math.round(x.top))).size === 1, w + ': «· efectivo» se parte por el punto'); }
+        M._in.closeDetail(); await espera(60);
+      }
+      fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha');
+      await M.personal.abrir(); M.personal._p.abrirEsp(e.id); await hasta(() => coFila('jq6-e'), 6000, 'su cobro'); await espera(250);
+      const p = mide('jq6-e', q('.pp-ep-cob'), 'esporádico'); ok(Math.abs(p.r('cobrada').right - p.f.getBoundingClientRect().right) <= 1 && p.r('efectivo').right <= p.r('cobrada').left, 'esporádico: «Cobrada» no sigue a la derecha');
+    } finally { fr.style.width = w0; await epFin().catch(() => null); await jcFin(); }
+  });
+
+  prueba('JQ7', 'Lo que no cambia con un cobro en efectivo (D-734): lo que se envía a la web del cliente es idéntico byte a byte con y sin él, corregirlo no deja nada por enviar, y «Tus pagos», «Pagos», la línea de cobro, lo cobrado y lo pendiente dicen lo mismo', async () => {
+    await jcBase();
+    try {
+      await jqCargar(jqCob('jq7-a', { cobrada: '2026-12-01' }), jqCob('jq7-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20' }));
+      await hasta(() => M.web && M.web.paquete, 8000, 'web.js');
+      const foto = async () => { await CB().leer(true); relojEn('2026-12-02T10:00:00+01:00'); const p = await M.web.paquete(M._in.S); ok(!p.error, 'el paquete: ' + json(p.error)); await vistaCliente(true); M._in.render(); const t = await hasta(() => q('.main > .vc-lado [data-vc="pagos"]'), 3000, '«Tus pagos»'); const h = t.innerHTML; await vistaCliente(false); M._in.render(); return [json(p), h, json(CB().totales()), json(CB().linea(CLIENTE)), json(M.cobros.ver(CLIENTE).map(r => [r.id, r.estado]))]; };
+      const a = await foto(); ok(/"cobrada":"2026-12-01"/.test(a[0]), 'su pago no va en lo que se envía');
+      await CB().parche('jq7-a', { efectivo: true }); const b = await foto();
+      ['lo que se envía', '«Tus pagos»', 'los totales', 'la línea de cobro', 'los estados'].forEach((n, i) => igual(b[i], a[i], n + ' cambia con el efectivo')); ok(!/efectivo/i.test(b[0] + b[1]), 'el cliente ve «efectivo»');
+      // cobrar en efectivo y cobrar por transferencia: lo mismo para el cliente
+      await CB().parche('jq7-b', { cobrada: '2026-12-02', efectivo: true }); const e = await foto(); await CB().parche('jq7-b', { efectivo: false }); igual(await foto(), e, 'cobrar en efectivo no es, para el cliente, como cobrar por transferencia');
+    } finally { await jcFin(); }
+  });
+
   prueba('JQ8', 'Un cobro en efectivo desde su campaña (D-731): guardar su diálogo sin tocar nada lo conserva; quitarle «Cobrada» se lleva el efectivo y volver a marcarla es transferencia', async () => {
     await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
     try {
@@ -45362,6 +45454,18 @@
     } finally { await cnFin(); }
   });
 
+  prueba('JQ13', 'La ventana que solo mira y el efectivo (D-542, D-733): «Efectivo» y el desplegable de las fechas cuentan como cambiar: no escriben nada y sale el aviso', async () => {
+    await jcBase();
+    try {
+      await jqCargar(jqCob('jq13-a'), jqCob('jq13-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20', cobrada: '2026-11-10' }));
+      await jqFila('jq13-a'); jqB('jq13-b', 'fechas').click(); await hasta(() => jqDet('jq13-b', 'via'), 2000, 'sus fechas');
+      const SM = await hasta(() => vaSM(), 4000, 'solomira.js'), via = jqDet('jq13-b', 'via'), boton = via.nextElementSibling && via.nextElementSibling.matches('button') ? via.nextElementSibling : via;
+      igual([jqB('jq13-a', 'efectivo'), jqB('jq13-a', 'cobrada'), via, jqB('jq13-a', 'fechas')].map(x => SM.clasificar(x)), ['cambiar', 'cambiar', 'campo', 'ver'], 'su clase');   // un desplegable es un campo, y mirando se frena como lo que cambia
+      vaOn(); vaSinAviso();
+      const n = await vaEscrituras(async () => { vaClic(jqB('jq13-a', 'efectivo')); await espera(80); ok(vaAviso(), '«Efectivo» sin el aviso'); vaSinAviso(); vaClic(boton); await espera(120); });
+      igual([n.idb, n.fuera, n.diario, jqVia(await jqRec('jq13-a')), qa('.mx-list,.mx-pop').filter(vaVisible).length], [[], [], 0, ['', false, false], 0], 'mirando, escribe o abre su lista');
+    } finally { vaOff(); vaSinAviso(); await jcFin(); }
+  });
   // ---- /Mesa y Finanzas · lote M2 ----
 
 

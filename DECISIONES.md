@@ -635,6 +635,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-730 · 22/12 · Lo de Finanzas y Personal en Supabase (`nucleo`, `finanzas`, `personal`, `public.fp_*`, `fp-…`, `FP_…`) no se toca desde aquí, y `public.es_dueno()` no cambia de nombre ni de sentido sin mirar en su repositorio
 - D-731 · 22/12 · Un cobro puede ser en efectivo: el dato
 - D-732 · 22/12 · Con un cobro en efectivo, IndexedDB 41 y archivo de «Exportar» v36
+- D-733 · 22/12 · «Efectivo» junto a «Cobrada» en la tabla de «Cobros» del Mac
+- D-734 · 22/12 · El cliente nunca ve si un cobro fue en efectivo
 
 ## Sustituidas
 

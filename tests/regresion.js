@@ -45492,13 +45492,14 @@
 
   // la hoja «Cobros» del iPhone con sus facturas ya sembradas
   const jqHoja = async (que = 'la hoja «Cobros»') => { await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 4000, 'otra hoja abierta').catch(() => null); M.movil._C.cobros({ dataset: { c: CLIENTE } }); const h = await hojaCara('[data-cb-a]', que); await espera(420); return h; };
+  const jqMens = () => { W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales'); W.sessionStorage.removeItem('mesa-movil-cest'); };   // «Clientes» recuerda su pestaña y su estado en la sesión: otra prueba pudo dejarla en «Esporádicos»
   const jqOps = k => JSON.parse(W.localStorage.getItem(k) || '[]').map(o => o.campo);
 
   prueba('JQ10', '«Efectivo» en la hoja «Cobros» del iPhone con una factura (D-735): «Cerrar», «Efectivo» y «Marcar cobrada», la principal, enteros a 375 px y de 44 px o más; la cobra en efectivo, «Factura de … cobrada en efectivo.», y «Deshacer» deja los dos campos; en su propia cola, que una 5.14 no lee; abrirla no escribe', async () => {
     try {
       const { key } = await mvCmp();
       await M.cobros.cargar([{ id: 'jq10-a', cliente: CLIENTE, periodo: '2027-01', importe: 605, base: 500, iva: 21, factura: 'JQ-10', emitida: '2026-12-20', vence: '2027-01-05', cobrada: '' }]);
-      await enMovilPagina(async () => {
+      jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
           relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
@@ -45522,7 +45523,7 @@
     try {
       const { key } = await mvCmp();
       await M.cobros.cargar(['a', 'b', 'c'].map((k, i) => ({ id: 'jq11-' + k, cliente: CLIENTE, periodo: '2026-1' + i, importe: 605, base: 500, iva: 21, factura: 'JQ-11' + k, emitida: `2026-1${i}-01`, vence: `2026-1${i}-20`, cobrada: '' })));
-      await enMovilPagina(async () => {
+      jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
           relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
@@ -45556,7 +45557,7 @@
     try {
       const { key } = await mvCmp();
       await M.cobros.cargar(['a', 'b'].map((k, i) => ({ id: 'jq14-' + k, cliente: CLIENTE, periodo: '2026-1' + (i + 1), importe: 605, base: 500, iva: 21, factura: 'JQ-14' + k, emitida: `2026-1${i + 1}-01`, vence: `2026-1${i + 1}-20`, cobrada: '' })));
-      await enMovilPagina(async () => {
+      jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
           relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
@@ -45579,7 +45580,7 @@
     try {
       const { key } = await mvCmp();
       await M.cobros.cargar(['a', 'b'].map((k, i) => ({ id: 'jq12-' + k, cliente: CLIENTE, periodo: '2026-1' + (i + 1), importe: 605, base: 500, iva: 21, factura: 'JQ-12' + k, emitida: `2026-1${i + 1}-01`, vence: `2026-1${i + 1}-20`, cobrada: '' })));
-      await enMovilPagina(async () => {
+      jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
           relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');

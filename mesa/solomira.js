@@ -53,7 +53,7 @@
     }],
     ['data-pp', {
       ver: 'logo filtro modo desp rango mas plegar fila tvista alcance tnav trango tcli ttodas avtareas cvista cest hhoy nhechas tver foto fnav ampliar cerrar esp cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nota-campo nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva ep-est cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
+      cambiar: 'esp-nuevo entrega cobro reprog ck tn-ojo nueva nfecha naviso ncli ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva ep-est cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {
@@ -150,7 +150,7 @@
   // pestañas de la bandeja— no están): con el modo encendido no empieza ninguno.
   var ARRASTRA = '.titem[data-file], .tcarpeta[data-id], .cell.full[data-slot], .cell.past[data-prev], .pit[data-memo], .detail .card.post .strip .th[data-act="pick"], '
     + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-tk], .hv-card[data-h], '
-    + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-tareas .pp-tk.pp-tg[data-tid], .pp-pt[data-nid], .pp-fi, .pp-mt';
+    + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-tareas .pp-tk.pp-tg[data-tid], .pp-tareas .pp-tk.pp-tg[data-nid], .pp-fi, .pp-mt';
   // Un clic derecho que cambia sin pasar por un menú
   var MENU_DIRECTO = '[data-pp="cmp-grupo"]';
   // Atajos que cambian: [combinación, selector que tiene que estar a la vista en #mesa (vacío = siempre)]. «mod» es ⌘ o Ctrl.
@@ -513,7 +513,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.11',   // 1.11: an invoice paid in cash: «Efectivo» and how it was paid, «cambiar» (D-733). 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
+    version: '1.12',   // 1.12: Tareas without its note button; a note left in «Sin fecha» isn't dragged while watching (D-760, D-761). 1.11: an invoice paid in cash: «Efectivo» and how it was paid, «cambiar» (D-733). 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

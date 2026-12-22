@@ -45743,6 +45743,112 @@
   });
   // ---- /Mesa y Finanzas · lote M3 ----
 
+  // ---- Mesa y Finanzas · lote M4: el estilo C en la web de los clientes ---- (D-750 a D-752; JS1 a JS7)
+  // sus hojas, leídas; los tonos de un tema puestos a mano (la web sigue al aparato, y el Mac se pone oscuro de noche)
+  const jsHojas = async () => Promise.all(['portal.css', 'feed-mov.css'].map(async f => { const sh = new CSSStyleSheet(); sh.replaceSync(await (await fetch('../portal/' + f, { cache: 'no-store' })).text()); return sh; }));
+  const jsTonos = sh => { const de = rs => Object.assign({}, ...[...rs].filter(r => r.selectorText === ':root').map(r => Object.fromEntries([...r.style].filter(k => k.startsWith('--')).map(k => [k, r.style.getPropertyValue(k).trim()]))));
+    const claro = de(sh.cssRules), m = [...sh.cssRules].find(r => r instanceof CSSMediaRule && /prefers-color-scheme:\s*dark/.test(r.conditionText)); return { claro, oscuro: { ...claro, ...de(m.cssRules) } }; };
+  const jsTema = async (d, t) => { const T = jsTonos((await jsHojas())[0])[t]; for (const k in T) if (!/^--sa-/.test(k)) d.documentElement.style.setProperty(k, T[k]); await espera(260); };
+  const jsMas = (mes, n) => { let [y, m] = mes.split('-').map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; };
+  const JS_LARGO = 'Contenido completo con campañas, historias y sesiones en temporada alta';
+  // un cliente con plan, un mes de otro año, un pago vencido de importe grande y su «Cómo fue»
+  const jsTablas = (paquete = 'Personalizado') => {
+    const T = fxPortal(), mes = fxDia(0).slice(0, 7), ant = jsMas(mes, -1), otro = `${+mes.slice(0, 4) + 1}-01`, p = T.publicaciones[0], de = (m, i) => ({ ...p, pid: 'js' + i, mes: m, fecha: m + '-15T10:00:00Z', estado: 'publicada' });
+    T.publicaciones[0].estado = 'por_aprobar'; Object.assign(T.clientes[0], { paquete, incluye: ['8 fotos al mes', '4 reels'], no_incluye: ['Publicidad pagada'], condiciones: ['Dos rondas de cambios'], pago: 'mensual', pago_cent: 78650, plan_mes_cent: 65000, iva: 21, metricas: 'https://ejemplo.test/metricas' });
+    T.publicaciones.push(de(ant, 2), de(otro, 3));
+    T.pagos = [{ cliente_id: 'c1', id: 'co1', periodo: ant, concepto: null, importe_cent: 123456789, factura: '2026-1', emitida: ant + '-01', vence: ant + '-10', cobrada: null, hasta: null, pdf: null }];
+    const v = (valor, anterior) => ({ valor, anterior });
+    T.meses = [{ cliente_id: 'c1', mes, porque: { partes: [{ t: 'Objetivo', x: 'Preparar la temporada.' }] }, resumen: null }, { cliente_id: 'c1', mes: ant, porque: null, resumen: { cifras: { alcance: v(18292, 15914), interacciones: v(1171, 1061), guardados: v(201, 165), publicaciones: v(8, 9), seguidores: v(3184, 3092) }, posts: [{ nombre: 'Reel 1.1', tipo: 'Reel', fecha: ant + '-05', alcance: 3600 }, { nombre: 'Foto 1.2', tipo: 'Foto', fecha: ant + '-09', alcance: 1200 }], tipos: [{ tipo: 'Reel', alcance: 3600 }, { tipo: 'Foto', alcance: 1200 }], frase: 'Un buen mes.' } }];
+    return T;
+  };
+  // lo que con esos datos no sale: la entrada, un esporádico, un cliente de solo contenido y lo legal
+  const JS_SUELTO = `<div class="ent"><h1>Tu feed</h1><label>Tu correo</label><button class="btn p">Entrar</button><button class="lnk">Otro correo</button></div>
+    <div class="card entw"><p class="h3">Diciembre</p><div class="ent-f"><span class="t"><b>Retratos</b></span><span class="ent-cam">En camino</span></div><a class="ent-l">Abrir</a></div>
+    <div class="card"><span class="est cb">Pediste cambios</span><span class="chip entg">Entrega</span><ol class="ag"><li><span class="c entg">Entrega</span></li></ol><p class="pq"><b>Objetivo</b></p></div>
+    <div class="card"><div class="es-ap"><h3>Planos</h3><div class="es-it"><b>La piscina</b></div></div><div class="es-com"><h3>Comentarios</h3></div><div class="es-nota"><div class="es-tx"><p class="li nu"><span class="mk">1.</span><span>Una <a>nota</a></span></p></div></div><span class="es-nav"><b>Enero</b></span></div>
+    <div class="legalp"><h1>Privacidad</h1><h2>Quién</h2></div>`;
+  // el mes de hoy, activo: el portal abre a veces por el más nuevo, y su «Cómo fue» es otro
+  const jsMesHoy = async d => { const m = fxDia(0).slice(0, 7), b = await hasta(() => d.querySelector(`.fm-mes[data-mes="${m}"]`), 4000, 'el mes de hoy'); if (b.getAttribute('aria-current') !== 'true') b.click(); await hasta(() => b.getAttribute('aria-current') === 'true' && d.querySelectorAll('.cif b').length === 4, 4000, '«Cómo fue» con sus cuatro cifras'); };
+  const jsSuelto = d => { const c = d.createElement('div'); c.id = 'js-suelto'; c.innerHTML = JS_SUELTO; d.querySelector('.pv').append(c); return c; };
+  const jsPeso = (d, s) => { const e = d.querySelector(s); return e ? jrCs(e).fontWeight : 'falta ' + s; };
+  const jsApretado = (d, l) => { for (const s of l) { const e = d.querySelector(s); ok(e, 'falta ' + s); const em = jrEm(e); igual(jrCs(e).fontWeight, '800', s); ok(em <= -0.0195 && em >= -0.0305, `${s}: ${em} em, fuera de −0,02 a −0,03`); } };
+
+  prueba('JS1', 'La web de los clientes con las piezas del estilo C (D-750, D-751): los tonos de la Mesa, uno a uno, en claro y en oscuro; sus cuatro letras, cada una con su archivo y la Bold igual que la de la Mesa; y ningún peso que no tenga letra', async () => {
+    await tablero([pub(1)]); const [sh, fm] = await jsHojas(), T = jsTonos(sh), m = q('#mesa'), may = x => String(x || '').toUpperCase();
+    const TK = ['--ink', '--ink-2', '--mute', '--faint', '--bg', '--bg-2', '--bg-3', '--panel', '--panel-2', '--line', '--line-strong', '--acc', '--acc-ink', '--acc-soft', '--focus', '--ok', '--red', '--chg', '--on-ink', '--dato', '--w-on', '--acc-ink-p', '--mute-p'];
+    for (const [t, tm] of [['claro', 'light'], ['oscuro', 'dark']]) await jrTema(tm, () => { for (const k of TK) igual(may(T[t][k]), may(jrCs(m).getPropertyValue(k).trim()), `${t}: ${k}`); });
+    const caras = [...sh.cssRules].filter(r => r instanceof CSSFontFaceRule).map(r => [r.style.getPropertyValue('font-weight'), /fuentes\/([\w-]+\.woff2)/.exec(r.style.getPropertyValue('src'))[1]]);
+    igual(caras, [['400', 'SchibstedGrotesk-Regular.woff2'], ['600', 'SchibstedGrotesk-SemiBold.woff2'], ['700', 'SchibstedGrotesk-Bold.woff2'], ['800', 'SchibstedGrotesk-ExtraBold.woff2']], 'sus letras');
+    const bytes = async u => { const r = await fetch(u, { cache: 'no-store' }); ok(r.ok, 'no está ' + u); return [...new Uint8Array(await r.arrayBuffer())].join(); };
+    ok(await bytes('../portal/fuentes/SchibstedGrotesk-Bold.woff2') === await bytes('../mesa/kits/fonts/SchibstedGrotesk-Bold.woff2'), 'la Bold no es la de la Mesa');
+    const pesos = new Set(), ir = rs => { for (const r of rs) { if (r.style && !(r instanceof CSSFontFaceRule)) { const w = r.style.getPropertyValue('font-weight'); if (w) pesos.add(w); } if (r.cssRules) ir(r.cssRules); } }; ir(sh.cssRules); ir(fm.cssRules);
+    igual([...pesos].filter(w => !['400', '600', '800', 'inherit', 'var(--w-on)'].includes(w)), [], 'un peso suelto (el 700, solo con --w-on)');
+  });
+
+  prueba('JS2', 'La web de los clientes por piezas (D-750): titulares y cabeceras en 800 con −0,02 a −0,03 em; texto, enlaces y estados en 400; lo elegido en 700; los botones con fondo y los rótulos de una foto siguen en 600', async () => {
+    await portalFalso({ w: 1440, h: 1000, tablas: jsTablas() }, async (V, d) => {
+      await jsMesHoy(d); jsSuelto(d); const w = l => l.map(s => jsPeso(d, s));
+      jsApretado(d, ['[data-p="pagos"] .ti h2', '[data-p="comofue"] .ti h2', '.cal-h', '.aviso b', '.h3', '.ent h1', '.entw .h3', '.es-ap h3', '.es-com h3', '.es-nav b', '.legalp h1', '.legalp h2']);
+      igual(w(['.tab.on', '.pv-cli.on']), ['700', '700'], 'lo elegido');
+      const t = ['.tab:not(.on)', '.cal .dn', '.dia:not(.hoy) .n', '.fac b', '.pend-pago em', '.tp-qi', '.barras .lb', '.est', '.ent label', '.ent .lnk', '.ent-f .t b', '.ent-cam', '.pq b', '.es-it b']; igual(w(t), t.map(() => '400'), 'el texto, los enlaces y los estados: ' + json(t));
+      const b = ['.aviso .btn', '.mes-et', '.ent .btn', '.ent-l', '.zernio', '.es-tx .mk']; igual(w(b), b.map(() => '600'), 'lo que se queda en 600: ' + json(b));
+      d.querySelector('.tp-qi').click(); await hasta(() => d.querySelector('.dlg.plan'), 2000, 'la ficha del plan'); jsApretado(d, ['.dlg.plan h2', '.dlg.plan .plan-g h3']); igual(jsPeso(d, '.dlg.plan .plan-l li'), '400', 'lo que incluye'); d.querySelector('.plan-x').click();
+      d.querySelector('.aviso .btn').click(); await hasta(() => d.querySelector('.hoja .dl-h h2'), 4000, 'una publicación');
+      jsApretado(d, ['.hoja .dl-h h2', '.hoja .hilo h3']); igual(w(['.hoja .est', '.hoja .ig-h', '.hoja .cap b', '.hoja .acc .btn']), ['400', '600', '600', '600'], 'la publicación');
+    });
+  });
+
+  prueba('JS3', 'La cabecera de meses de la web con el elegido en 700 (D-750; D-343 al día): los demás en 400, y a 1440, 390, 375 y 320 px ningún nombre se corta en ninguna de las dos tiras, tampoco el de otro año, ni aunque la letra llegue después de medirlos', async () => {
+    for (const [w, h] of [[1440, 1000], [390, 844], [375, 667], [320, 568]]) await portalFalso({ w, h, tablas: jsTablas() }, async (V, d) => {
+      const t1 = [...d.querySelectorAll('.fm-tira:not(.fm-tira2) > .fm-mes')], t2 = [...d.querySelectorAll('.fm-tira2 > .fm-mes')]; ok(t1.length === 3 && t2.length === 3, `a ${w}: meses ${t1.length} y ${t2.length}`);
+      const o = t2.filter(e => /\d\d$/.test(e.textContent)); ok(o.length, `a ${w}: sin un mes de otro año, que es el largo: ` + json(t2.map(e => e.textContent)));
+      igual([[...new Set(t1.map(e => jrCs(e).fontWeight))], [...new Set(t2.map(e => jrCs(e).fontWeight))]], [['400'], ['700']], `a ${w}: los pesos`);
+      await d.fonts.load('700 13px "Mesa Grotesk"'); await espera(60);
+      for (const e of [...t1, ...t2]) { const g = d.createRange(); g.selectNodeContents(e); const c = jrCs(e), hay = e.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), pide = g.getBoundingClientRect().width; ok(pide <= hay - 4, `a ${w}, «${e.textContent}» va justo o se corta: pide ${pide.toFixed(1)} y hay ${hay.toFixed(1)}`); }   // 4 px de sobra: su hueco se mide antes de llegar la letra
+    });
+  });
+
+  prueba('JS4', 'Las cifras de «Cómo fue» en la web, en latón (D-750): 800, −0,04 em y 20 px o más, #85592A en claro y #B8813F en oscuro, a 4,5:1 o más; lo pendiente de pago sigue en tinta y lo vencido, en rojo', async () => {
+    await portalFalso({ w: 375, h: 667, tablas: jsTablas() }, async (V, d) => {
+      await jsMesHoy(d);
+      for (const [t, dato] of [['claro', 'rgb(133, 89, 42)'], ['oscuro', 'rgb(184, 129, 63)']]) { await jsTema(d, t);
+        for (const e of d.querySelectorAll('.cif b')) { const c = jrCs(e); igual([c.fontWeight, jrEm(e), c.color, parseFloat(c.fontSize) >= 20], ['800', -0.04, dato, true], t + ': una cifra'); ok(jrRazon(c.color, jrFondo(e)) >= 4.5, t + ': no llega a 4,5:1'); }
+        const r = d.documentElement; igual([jrCs(d.querySelector('.pend-pago b')).color, jrCs(d.querySelector('.pend-pago em')).color], [jrTok(r, '--ink'), jrTok(r, '--red')], t + ': lo pendiente y lo vencido'); }
+    });
+  });
+
+  prueba('JS5', 'La web en oscuro (D-751): la terracota y el gris del texto pequeño llegan a 4,5:1 en la página, en «Tu plan», en una publicación, en la entrada y en las piezas de un esporádico y de un cliente de solo contenido', async () => {
+    await portalFalso({ w: 1440, h: 1000, tablas: jsTablas('Plan Marea') }, async (V, d) => {
+      await jsMesHoy(d); const s = jsSuelto(d); await jsTema(d, 'oscuro'); const r = d.documentElement; let n = 0; const mira = (que, z) => { const x = jrBajos(r, z); n += x.n; igual(x.l, [], que + ': por debajo de 4,5:1'); };
+      igual([jrTok(r, '--acc-ink'), jrTok(r, '--mute')], ['rgb(208, 113, 82)', 'rgb(154, 143, 132)'], 'los tonos de la página');
+      mira('la página', d.querySelector('.pv .cols')); mira('las piezas sueltas', s); for (const x of ['.est.cb', '.chip.entg', '.ag .c.entg', '.ent-l', '.es-nota .mk', '.es-nota a', '.zernio']) igual(jrCs(d.querySelector(x)).color, 'rgb(217, 128, 95)', x + ', sobre un fondo de color, conserva la de antes');
+      ok(jrRazon(jrCs(s.querySelector('.ent .btn')).color, jrCs(s.querySelector('.ent .btn')).backgroundColor) >= 4.5, '«Entrar» no llega a 4,5:1');
+      d.querySelector('.tp-qi').click(); await hasta(() => d.querySelector('.dlg.plan'), 2000, 'la ficha del plan'); mira('«Tu plan»', d.querySelector('.dlg.plan')); d.querySelector('.plan-x').click();
+      d.querySelector('.aviso .btn').click(); await hasta(() => d.querySelector('.hoja .hilo h3'), 4000, 'una publicación'); mira('una publicación', d.querySelector('.hoja')); ok(n > 20, 'no miró casi nada: ' + n);
+    });
+  });
+
+  prueba('JS6', '«Tu plan» con un nombre muy largo no ensancha la página (D-752): a 375, 390 y 320 px cada bloque mide lo que la pantalla deja, el nombre se corta con «…», «Qué incluye» queda dentro y un importe grande cabe', async () => {
+    for (const w of [375, 390, 320]) await portalFalso({ w, h: 700, tablas: jsTablas(JS_LARGO) }, async (V, d) => {
+      const tn = await hasta(() => d.querySelector('.tplan .tp-n'), 4000, '«Tu plan»'), cols = d.querySelector('.pv .cols').getBoundingClientRect(); ok(cols.right <= w + 0.5, `a ${w}: las columnas llegan a ${Math.round(cols.right)}`);
+      const caben = que => { for (const c of d.querySelectorAll('.cols .card')) { const r = c.getBoundingClientRect(); if (r.width) ok(r.right <= w - 15.5, `a ${w}, ${que}: el bloque «${(c.querySelector('h2') || c).textContent.slice(0, 20)}» llega a ${Math.round(r.right)}`); } };
+      caben('un cliente de feed'); const C = d.querySelector('.pv .cols'); C.classList.add('cont', 'esp'); caben('un esporádico'); C.classList.remove('cont', 'esp');
+      ok(tn.scrollWidth > tn.clientWidth && tn.clientWidth > 30, `a ${w}: el nombre no se corta con «…»: ${tn.clientWidth} de ${tn.scrollWidth}`); igual(d.documentElement.scrollWidth, w, `a ${w}: la página se desliza de lado`);
+      const caja = d.querySelector('[data-p="pagos"]').getBoundingClientRect(); for (const s of ['.tp-qi', '.pend-pago b', '.fac b']) { const r = d.querySelector(s).getBoundingClientRect(); ok(r.width && r.right <= caja.right - 8, `a ${w}: ${s} se sale (${Math.round(r.right)} de ${Math.round(caja.right)})`); }
+    });
+  });
+
+  prueba('JS7', 'La web dice con el mismo peso y el mismo espaciado lo que «Vista cliente» (D-750): pieza a pieza, la de la Mesa y la del portal, y del mismo color las que no son pestañas', async () => {
+    await tablero([pub(1)]);
+    const PARES = [['la pestaña elegida', '<div class="tabs"><button class="tab on">A</button></div>', '.tab.on'], ['la otra', '<div class="tabs"><button class="tab">A</button></div>', '.tab'], ['los días de la semana', '<div class="cdow">L</div>', '.cdow', '<div class="cal"><div class="dn">L</div></div>', '.dn'],
+      ['el importe de un pago', '<ul class="co-vl"><li><span class="m">1 €</span></li></ul>', '.m', '<div class="fac"><b>1 €</b></div>', '.fac b'], ['el estado de una publicación', '<span class="igest cb">A</span>', '.igest', '<span class="est cb">A</span>', '.est'], ['el título de una publicación', '<h2 class="igt">A</h2>', '.igt', '<div class="dl-h"><h2>A</h2></div>', 'h2'],
+      ['el título de «Cómo fue»', '<div class="if-h">A</div>', '.if-h', '<div class="ti"><h2>A</h2></div>', 'h2'], ['una cifra de «Cómo fue»', '<div class="if-f"><b>1</b></div>', 'b', '<div class="cif"><div><b>1</b></div></div>', 'b'], ['«Ver más en Zernio»', '<a class="if-zernio">A</a>', 'a', '<a class="zernio">A</a>', 'a'], ['un grupo de sesiones', '<h3 class="pp-gt">A</h3>', 'h3', '<div class="es-col"><p class="h3">A</p></div>', '.h3']];
+    const m = D.createElement('div'); m.style.cssText = 'position:fixed;left:-3000px;top:0;width:900px'; q('#mesa').append(m);
+    try { await portalFalso({ w: 1440, h: 1000, tablas: fxPortal() }, async (V, d) => { const p = d.createElement('div'); d.querySelector('.pv').append(p);
+      for (const [que, hm, sm, hp = hm, sp = sm] of PARES) { m.innerHTML = hm; p.innerHTML = hp; const de = e => { ok(e, que + ': falta'); return [jrCs(e).fontWeight, jrEm(e), ...(/pestaña|la otra/.test(que) ? [] : [jrCs(e).color.replace(/\s/g, '')])]; }; await jsTema(d, 'claro'); await jrTema('light', () => igual(de(p.querySelector(sp)), de(m.querySelector(sm)), que)); } }); } finally { m.remove(); }
+  });
+  // ---- /Mesa y Finanzas · lote M4 ----
+
   // ---- La hoja «Estado» del iPhone ---- (D-756; JT1)
   prueba('JT1', 'La hoja «Estado» del iPhone no se sale por la derecha (D-756): a 320, 375, 390 y 440 px cada opción cabe en la hoja y su motivo, por largo que sea, baja de línea y se lee entero dentro de su opción, con aire arriba y abajo; en la lista del mes el estado sigue en una línea', async () => {
     const key = await tableroMovil();

@@ -21,12 +21,15 @@
 /* un nombre que entra o sale por el borde de la ventana se funde con el fondo (los de los lados, en reposo, enteros) */
 .fm-vent::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--fm-fondo) 0,transparent 12%,transparent 88%,var(--fm-fondo) 100%)}
 .fm-vent.fmes::after{display:none}
-.fm-cab .fm-mes{flex:none;display:block;width:var(--fm-w,auto);height:100%;padding:0 10px;box-sizing:border-box;line-height:30px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.fm-cab .fm-mes{flex:none;display:block;width:var(--fm-w,auto);height:100%;padding:0 10px;box-sizing:border-box;line-height:30px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-weight:400;color:var(--ink-2)}
 @media (hover:hover){.fm-cab button.fm-mes:hover{color:var(--acc-ink);transition:color var(--d1) ease-out}}
 .fm-cab button.fm-mes:focus-visible{outline:2px solid var(--focus);outline-offset:-3px;border-radius:var(--r-pill)}
 .fm-pild{position:absolute;left:var(--fm-w,64px);top:-1px;bottom:-1px;width:var(--fm-w,64px);border-radius:var(--r-pill);background:var(--ink);overflow:hidden;pointer-events:none}
 .fm-pild>.fm-tira{top:1px;height:calc(100% - 2px)}
-.fm-cab .fm-tira2>.fm-mes{color:var(--on-ink)}
+/* medido su hueco (--fm-w ya puesto en .fm-cab), menos relleno: se midió en 400 y a veces antes de llegar la letra, y así ni el elegido en
+   700 ni «Ene 27» se cortan (D-750); centrado, se ve igual */
+.fm-cab[style*="--fm-w"] .fm-mes{padding:0 4px}
+.fm-cab .fm-tira2>.fm-mes{color:var(--on-ink);font-weight:var(--w-on)}   /* el elegido */
 .fm-vent.fpild>.fm-pild{outline:2px solid var(--acc);outline-offset:-2px}   /* el aro de la píldora en --acc: ≥ 3:1 contra la píldora en claro (negra) y en oscuro (clara); --focus en oscuro daba 2,46:1 (D-P8) */
 /* como la barra de la Mesa a 720 */
 @media (max-width:720px){.fm-cab .fm-fl{height:30px}.fm-vent{height:28px}.fm-cab .fm-mes{line-height:28px;font-size:12px}}

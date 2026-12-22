@@ -45743,6 +45743,30 @@
   });
   // ---- /Mesa y Finanzas · lote M3 ----
 
+  // ---- La hoja «Estado» del iPhone ---- (D-756; JT1)
+  prueba('JT1', 'La hoja «Estado» del iPhone no se sale por la derecha (D-756): a 320, 375, 390 y 440 px cada opción cabe en la hoja y su motivo, por largo que sea, baja de línea y se lee entero dentro de su opción, con aire arriba y abajo; en la lista del mes el estado sigue en una línea', async () => {
+    const key = await tableroMovil();
+    await enMovilPagina(async () => {
+      const C = await nubeCara(key), d = W.document, fr = fr$();
+      try {
+        for (const w of [320, 375, 390, 440]) {
+          fr.style.width = w + 'px'; await hasta(() => W.innerWidth === w, 3000, w + ' px');
+          await irMovil(`#pub/${key}/r2`, '#movil [data-a="estado"]'); clicCara('#movil [data-a="estado"]'); const h = await hojaCara('.estado-op .porque', 'la hoja con un motivo'); await espera(400);
+          const H = h.getBoundingClientRect(), ops = [...h.querySelectorAll('.estado-op')]; ok(ops.length >= 5, 'faltan opciones: ' + ops.length);
+          ok(ops.some(b => /Para marcarla como no aprobada le falta elegir el caption/.test(b.textContent)), 'sin el motivo largo');
+          igual([h.scrollWidth, Math.round(H.right)], [h.clientWidth, w], `a ${w} px, la hoja se desliza de lado`);
+          for (const b of ops) {
+            const B = b.getBoundingClientRect(), que = `a ${w} px, «${b.textContent.slice(0, 40)}»`; ok(B.right <= H.right - 8 && B.left >= H.left + 8, `${que}: la opción se sale (${Math.round(B.right)})`);
+            const r = d.createRange(); r.selectNodeContents(b.querySelector('.es > span')); for (const x of r.getClientRects()) ok(x.right <= B.right - 8 && x.top >= B.top + 4 && x.bottom <= B.bottom - 4, `${que}: el texto no cabe en su opción (${[x.right, x.top, x.bottom].map(Math.round)} en ${[B.right, B.top, B.bottom].map(Math.round)})`);
+          }
+          clicCara('#movil .hoja [data-a2="cancelar"]'); await hasta(() => !d.querySelector('#movil .hoja'), 3000, 'la hoja cerrada');
+        }
+        await irMovil(`#mes/${key}/lista`, '#movil .fila .es'); igual(W.getComputedStyle(d.querySelector('#movil .fila .es')).whiteSpace, 'nowrap', 'el estado de una fila');
+      } finally { await C.fin(); }
+    });
+  });
+  // ---- /La hoja «Estado» del iPhone ----
+
 
 
   window.pasarBateria = pasar;

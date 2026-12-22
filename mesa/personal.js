@@ -20,7 +20,7 @@
   const INI = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const LS_FILA = 'mesa-pp-fila', LS_ALC = 'mesa-pp-alcance', LS_VISTA = 'mesa-pp-vista';   // remembered in this browser
   // the scope of the Lista, 1S · 1M · 3M (D-625; «2M» went): a «2m» saved before reads as 3M (nothing seen before hides); anything
-  // else, as 1M. The iPhone's has its own key (mesa-movil-alcance) and reads it with this one
+  // else, as 1M. Only the Mac's: the iPhone's Tareas no longer has it (D-764)
   const ALC = ['sem', '1m', '3m'], alcLeer = v => (v === '2m' ? '3m' : ALC.includes(v) ? v : '1m');
   const SS_CLI = 'mesa-pp-cliente';            // this tab left the page for a client: a reload stays there
   const SS_CV = 'mesa-pp-cvista', SS_ESP = 'mesa-pp-esp', SS_CAMP = 'mesa-pp-camp', SS_CEST = 'mesa-pp-cest';   // «Mensuales · Esporádicos» as this tab left it, and a sporadic client's page open in it (lote 5 de la 4.55, D-377)

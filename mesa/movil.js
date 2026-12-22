@@ -2218,6 +2218,7 @@
   // o: { k, parte } en Tareas; { k, dia, cliente } en la del día (fijos)
   function nuevaHTML(o) {
     const st = nbDe(o.k), fijo = o.k === 'd';
+    if (o.parte === 'sinfecha' && st.fecha === 'no') st.fecha = '';   // «Sin fecha» elegida en otra parte: aquí ya es la de serie
     const fecha = nbFecha(st, { fijo, ...o });
     // la de Tareas en otra parte: lo escrito se queda; vacía, vuelve a Tarea; sin fecha no hay cuándo avisar, y lo elegido se va (D-581)
     if (!fijo && st.en !== o.parte) { if (!fecha) st.aviso = undefined; if (nbSinNada(st)) st.tipo = ''; st.en = o.parte; }
@@ -4082,7 +4083,11 @@
     });
   });
   const opTarea = (x, v) => ({ slot: x.id, campo: 'tarea', valor: { hecha: v }, visto: { hecha: !v }, nombre: String(x.txt).split('\n')[0] });   // done or back: the same operation for its box and its row
-  C.hecha = b => { const x = itemDe(b.dataset.id); if (!x) return; guardar(opTarea(x, !x.hecha)); };
+  // en «Esta semana» y «Sin fecha», lo que se marca se va de la pantalla («Hechas hoy» está en Hoy): su aviso lleva «Deshacer» (D-763), como al deslizarla en Hoy
+  C.hecha = async b => {
+    const x = itemDe(b.dataset.id); if (!x) return; if (x.hecha || RUTA.p !== 'tareas' || parteTk() === 'hoy') { guardar(opTarea(x, !x.hecha)); return; }
+    if (await guardar(opTarea(x, true), { estricto: true })) aviso(`${x.reunion ? 'Reunión' : x.tipo === 'sesion' ? 'Sesión' : 'Tarea'} hecha.`, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar(opTarea(x, false)) });
+  };
   // «Hecha» of a task slid in Hoy (D-504), where it has no box: it goes and folds, and «Deshacer» brings it back
   C.dzthecha = async b => {
     const x = hoyK(b.dataset.id), w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; if (!x || x.tipo !== 'tarea' || x.hecha) { dzCerrar(true); return; }
@@ -4092,7 +4097,7 @@
   // crear desde una barra (D-580 a D-582). Una sesión o una reunión: su hoja con lo de la barra; la barra se vacía al crearla
   // lo que no se verá donde estás (desde el día de un cliente, en otra parte de Tareas o fuera del filtro de un cliente): su aviso al
   // guardarla dice dónde está (D-580, D-582, D-765)
-  function nbDonde(x, tipo, fecha, cliente) {
+  function nbDonde(x, fecha, cliente) {
     if (x.fijo) return fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.';
     const p = TK_PARTES().find(q => q.k === M.personal.partes.de(fecha)), filtro = FILTRO_T && cliente !== FILTRO_T ? `no sale con el filtro de ${nombreCli(FILTRO_T)}.` : '';
     if (p.k !== x.parte) return `Guardado en «${p.titulo}»${fecha ? `, para el ${DS[dow(fecha)]} ${corto(fecha)}` : ''}` + (filtro ? '; ' + filtro : '.');
@@ -4100,10 +4105,10 @@
   }
   async function crearTarea(k) {
     const st = nbDe(k), x = nbCtx(k), tipo = st.tipo || 'tarea', fecha = nbFecha(st, x), cliente = x.fijo ? x.cliente : st.cliente;
-    if (tipo === 'sesion' || tipo === 'reunion') return hojaCita(tipo === 'reunion', cliente || (x.fijo ? '' : FILTRO_T || ''), x.fijo, { txt: st.txt.replace(/\s*\n\s*/g, ' ').trim(), fecha, alCrear: () => nbVaciar(k), donde: (f, c) => nbDonde(x, tipo, f, c) });
+    if (tipo === 'sesion' || tipo === 'reunion') return hojaCita(tipo === 'reunion', cliente || (x.fijo ? '' : FILTRO_T || ''), x.fijo, { txt: st.txt.replace(/\s*\n\s*/g, ' ').trim(), fecha, alCrear: () => nbVaciar(k), donde: (f, c) => nbDonde(x, f, c) });
     const txt = st.txt.trim(); if (!txt) { const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (i) i.focus(); return; }
     const id = M.personal.nuevoId(tipo), opT = nuevoOp();
-    const donde = nbDonde(x, tipo, fecha, cliente);
+    const donde = nbDonde(x, fecha, cliente);
     const ops = [{ id: opT, campo: 'tareaNueva', valor: { id, txt, tipo, ...(fecha ? { fecha } : {}), ...(cliente ? { cliente } : {}) }, nombre: txt, ...(donde ? { okTexto: donde } : {}) }];
     // su aviso, detrás de la tarea (la cola las aplica en orden) y atado a ella: si la tarea no entra, él tampoco (tras); en lo que ya pasó,
     // nada (no llegaría: su campana ni se ve)

@@ -237,7 +237,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-204 · 16/11 · El menú «/» y lo que se usa leyendo: al escribir «/» al principio de una línea (o en el campo… → D-283
 - D-205 · 16/11 · Ampliar una tarea o una nota: la tarjeta grande de una tarea y de una nota lleva arriba a la… → D-209
 - D-206 · 16/11 · Páginas de sesión: Crear: «/sesión» (en una nota, «Detalles» o «Nueva tarea»; nunca dentro de una… → D-209, D-211, D-217, D-218, D-219, D-220, D-221, D-226, D-228, D-383
-- D-207 · 16/11 · Clientes esporádicos: un esporádico es un registro `tipo: 'esporadico'` del almacén `tareas` (viaja… → D-209, D-217, D-234, D-377
+- D-207 · 16/11 · Clientes esporádicos: un esporádico es un registro `tipo: 'esporadico'` del almacén `tareas` (viaja… → D-209, D-217, D-234, D-377, D-786
 - D-208 · 16/11 · Material de una sesión: Barra del total, «Antes de salir» arriba y el equipo por familias con su… → D-220
 - D-209 · 17/11 · Un clic abre y el siguiente escribe: en la página personal, un clic en una tarea, una nota, una… → D-231
 - D-210 · 17/11 · Ampliar la hoja de una sesión: la hoja de una sesión lleva el mismo «Ampliar» que una tarea o una…
@@ -414,7 +414,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-383 · 28/11 · Preguntas con respuesta en una sesión o reunión: el apartado «Preguntas» deja de ser texto libre… → D-464
 - D-384 · 28/11 · La hora de una tarea: al crearla y en su tarjeta, el calendario de su fecha lleva una fila al pie…
 - D-385 · 28/11 · Notas «Hechas» y eliminar con «Deshacer»: una nota «Hecha» no se borra: baja plegada a «Hechas · N»… → D-760, D-766
-- D-386 · 28/11 · Los esporádicos en el iPhone: en «Clientes» del iPhone, el mismo selector que en el Mac, «Mensuales… → D-772, D-776
+- D-386 · 28/11 · Los esporádicos en el iPhone: en «Clientes» del iPhone, el mismo selector que en el Mac, «Mensuales… → D-772, D-776, D-786
 - D-387 · 28/11 · «Tareas · Notas» en la pestaña Tareas del iPhone: en la pestaña Tareas, un selector de dos vistas… → D-762, D-766
 - D-388 · 28/11 · Deslizar una fila en el iPhone: en la pestaña Tareas (sus dos vistas) y en la página de un… → D-427, D-501
 - D-389 · 28/11 · Con una hoja abierta, la página de detrás del iPhone no se mueve: Era propio de Safari: un gesto…
@@ -442,7 +442,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-420 · 29/11 · El ojo, con un aviso y «Deshacer»: abrir o cerrar un ojo que cambia lo que viaja a su web (de un…
 - D-421 · 30/11 · Las líneas entre filas, también en oscuro: en oscuro, `--line2` pasa de #2F2822 (el mismo color que…
 - D-423 · 30/11 · La campaña en el iPhone: desde el iPhone se añaden, cambian y borran (deslizando, con «Deshacer»)… → D-462, D-463
-- D-424 · 30/11 · «Clientes» en el iPhone: bajo cada cliente, su campaña en marcha y la línea de su factura más… → D-509, D-768, D-772
+- D-424 · 30/11 · «Clientes» en el iPhone: bajo cada cliente, su campaña en marcha y la línea de su factura más… → D-509, D-768, D-772, D-786
 - D-425 · 30/11 · Crear una sesión o una reunión desde el iPhone: «Nuevo» de un esporádico ofrece Tarea · Nota ·… → D-580
 - D-426 · 30/11 · Marcar una entrega entregada desde el iPhone: cada entrega lleva la casilla de una tarea; marcada… → D-509
 - D-427 · 30/11 · «Eliminar» al deslizar, en terracota: en el iPhone, el botón «Eliminar» de una fila deslizada va en…
@@ -669,6 +669,14 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-779 · 23/12 · Tocar en «Inicio» abre lo mismo que su tarjeta; quien nunca tuvo un mes, nada; «Atrás» vuelve a Clientes a la misma altura, en sus tres partes
 - D-780 · 23/12 · El selector de Clientes en el iPhone, con tres partes y sus números, que no se mueven al elegir; con «Inicio» el título es «Clientes», sin píldora ni línea debajo
 - D-781 · 23/12 · «Inicio» dice lo que no pudo leer (también solo los cobros), y si no se puede preparar, «Mensuales» y «Esporádicos» siguen
+- D-782 · 23/12 · La entrega de una sesión de un esporádico: el día en que se entregó y hasta cuándo; marcarla la da por hecha; las de antes del 23/12/2026, entregadas. Nunca de una reunión ni de un mensual
+- D-783 · 23/12 · IndexedDB 42 y archivo v37: la entrega, en el registro de la sesión (`entrega`)
+- D-784 · 23/12 · «Entregar antes del…» y «Entregado», en la ventana de la sesión en el PC y en su página del iPhone; nunca antes de la sesión
+- D-785 · 23/12 · La entrega desde el iPhone: `trabEntregado` y `trabLimite`, en la cola `mesa-movil-ops13`
+- D-786 · 23/12 · Los esporádicos, en «Por cerrar», «Con cita», «Cerrados» y «Sin cita», con la misma tarjeta en el PC y en el iPhone; sin contar sesiones, tareas ni notas
+- D-787 · 23/12 · «Entregar» y «Cobrar» se marcan en la tarjeta, con «Deshacer»; el importe abre sus cobros; se queda un segundo en su sitio
+- D-789 · 23/12 · Una entrega de sesión pasada de fecha sale en «Se ha pasado» de Avisos y Hoy, y en «Inicio»
+- D-790 · 23/12 · Cada tarjeta de cliente lleva su frase entera para un lector de pantalla
 
 ## Sustituidas
 

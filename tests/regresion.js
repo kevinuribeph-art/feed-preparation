@@ -35835,7 +35835,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
           await hasta(() => zaW(ka) && /hace 158 días/.test(mvTxt(zaW(ka))), 6000, 'vencida en Hoy');
           ok(/^Se ha pasado/.test(zaW(ka).closest('section').querySelector('h2').textContent.trim()), 'vencida, no en «Se ha pasado»');
           sinAviso(); await zaAbre(ka); zaToque(zaW(ka).querySelector('[data-a="dzacuhecho"]'));
-          let salio = 0; for (const t0 = Date.now(); Date.now() - t0 < 900;) { const w = zaW(ka); if (!w || w.classList.contains('dz-sale')) salio++; await espera(25); }   // never folded, not even a moment
+          let salio = 0; for (const t0 = Date.now(); Date.now() - t0 < 900;) { const f = W.document.querySelector(`#movil .mv-acu[data-id="${id}"]`); if (!f || f.closest('.dz-sale')) salio++; await espera(5); }   // never folded, not even a moment. The row itself (al día a propósito, lote 6 de «Clientes y Tareas»): while it saves it has its ring and no box to slide, some 6 to 25 ms, and looking for that box it fell by chance
           await hasta(async () => (await M._in.idbGet('acuerdos', id)).renegociar === '2027-11-30', 15000, 'no pasó al 30 nov');
           igual(salio, 0, 'la fila salió de Hoy con su fecha nueva a 25 días');
           await hasta(() => !M.movil._ST.guardando && zaW(ka) && /se cumple su semestre 30 nov/.test(mvTxt(zaW(ka))), 15000, 'la fila sin su fecha nueva');

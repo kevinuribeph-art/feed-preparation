@@ -45,7 +45,7 @@ Aquí, el mapa y las reglas.
   | `movil.js` | la cara del iPhone: ninguna regla de la Mesa aquí, todo sale del núcleo |
   | `kits/<marca>.json` + `kits/fonts/` | los kits de marca del diseñador y del editor |
 - **El iPhone** aplica cada cambio como una operación en una cola que una Mesa anterior no lee: lo nuevo de cada lote, en su propia
-  cola (hoy hasta `mesa-movil-ops12`; la siguiente, `-ops13`). `MESA._in.movil` mira sin escribir.
+  cola (hoy hasta `mesa-movil-ops13`; la siguiente, `-ops14`). `MESA._in.movil` mira sin escribir.
 - **Los datos** viven en IndexedDB del navegador donde se abre (aislados por origen); cada escritura se apunta en `diario` (D-250) y
   avisa a las otras pestañas por piezas (D-546). El único servidor (Supabase, Fráncfort) guarda lo que ve cada cliente
   (`servidor/esquema.sql`, D-241) y, en su esquema `mesa`, la Mesa (`servidor/mesa.sql`, D-251; contrato en

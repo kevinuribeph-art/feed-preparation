@@ -384,7 +384,7 @@
   function entregaHTML(r) {
     if (!P.senVale(r)) return '';
     const h = I().hoy(), d = P.senDe(r, h), tarde = !d.v && d.fecha && d.fecha < h ? P.difD(d.fecha, h) : 0;
-    const ck = d.v || P.senPuede(r, h) ? `<input type="checkbox" class="pp-ck pp-hj-enk" data-hj="ent-hecha"${d.v ? ' checked' : ''} aria-label="Entregado">` : svgI('entrega');
+    const ck = d.v || P.senPuede(r, h) ? `<input type="checkbox" class="pp-ck pp-hj-enk" data-hj="ent-hecha" data-e="${P.esc(d.v)}"${d.v ? ' checked' : ''} aria-label="Entregado">` : svgI('entrega');
     if (d.v) return `<label class="pp-hj-chip pp-hj-ent on">${ck}<span>Entregado${/^\d/.test(d.v) ? ' ' + P.esc(P.corto(d.v)) + (d.v.slice(0, 4) !== h.slice(0, 4) ? ' ' + d.v.slice(0, 4) : '') : ''}</span></label>`;
     return `<span class="pp-hj-chip pp-hj-ent${tarde ? ' tarde' : ''}">${ck}<span>Entregar antes del</span><input type="date" data-hj="ent-fecha" data-sin-fecha value="${P.esc(d.fecha)}"${r.fecha ? ` min="${P.esc(P.ultDia(r))}"` : ''} aria-label="Entregar antes del">${tarde ? `<b>${tarde} ${tarde === 1 ? 'día' : 'días'} tarde</b>` : ''}</span>`;
   }
@@ -598,7 +598,7 @@
     if (k === 'mat-nueva' && !S.vista) { comoNueva(apId); return true; }
     if (k === 'mat-en' && !S.vista) { guardarEn(apId); return true; }
     if (k === 'cli-x' && !S.vista) { quitarCli(a.dataset.c); return true; }
-    if (k === 'fin' && !S.vista) { cambiar(x => { if (!x.fecha || x.fin) return false; x.fin = P.finNuevo(x); }).then(() => { const i = P.ov && (P.ov.querySelector('[data-hj="fin-hora"]') || P.ov.querySelector('[data-hj="fin-fecha"]')), g = i && M.controles && M.controles.gemelo && M.controles.gemelo(i); if (g) (g.firstChild || g).focus({ preventScroll: true }); }); return true; }
+    if (k === 'fin' && !S.vista) { cambiar(x => { if (!x.fecha || x.fin) return false; x.fin = P.finNuevo(x); P.senAjusta(x, 0); }).then(() => { const i = P.ov && (P.ov.querySelector('[data-hj="fin-hora"]') || P.ov.querySelector('[data-hj="fin-fecha"]')), g = i && M.controles && M.controles.gemelo && M.controles.gemelo(i); if (g) (g.firstChild || g).focus({ preventScroll: true }); }); return true; }
     if (k === 'fin-x' && !S.vista) { cambiar(x => { if (!x.fin) return false; delete x.fin; }).then(() => { const b = P.ov && P.ov.querySelector('[data-hj="fin"]'); if (b) b.focus({ preventScroll: true }); }); return true; }
     if (k === 'tira') { S.tira = !S.tira; pintarYa(); return true; }
     if (k === 'vista' && !P.CARD.vc) { if (P.CARD.ed) P.editar(false); S.vista = !S.vista; pintarYa(); const b = P.ov.querySelector('[data-hj="vista"]'); if (b) b.focus({ preventScroll: true }); return true; }
@@ -661,7 +661,7 @@
       if (!P.finOk(r, f)) { I().toast('El fin no puede ser antes del inicio.', { key: 'fin-antes' }); S.firma = ''; pintarYa(); return true; }   // not taken: back to the one before
       cambiar(x => { if (JSON.stringify(x.fin) === JSON.stringify(f)) return false; x.fin = f; P.senAjusta(x, 0); }); return true; }   // its date to deliver, never before its last day (D-782)
     // its delivery (D-784): until when, and delivered or not, as its card does it
-    if (k === 'ent-hecha') { const r = rec(); if (r) P.entregaMarcar(r.id).then(ok => { if (!ok) { S.firma = ''; pintarYa(); } }); return true; }
+    if (k === 'ent-hecha') { const r = rec(); if (r) P.entregaMarcar(r.id, null, t.dataset.e).then(ok => { if (!ok) { S.firma = ''; pintarYa(); } }); return true; }
     if (k === 'ent-fecha') { const r = rec(), v = /^\d{4}-\d{2}-\d{2}$/.test(t.value) ? t.value : ''; if (r) P.entregar(r.id, { fecha: v }).then(x => { if (x.error) I().toast(x.error === P.SEN_ANTES ? x.error : 'No se pudo guardar la fecha de entrega.', { key: 'ent-antes' }); S.firma = ''; pintarYa(); }); return true; }
     if (k === 'mat-plsel') { const v = t.value, apId = t.closest('[data-ap]').dataset.ap; if (v && matRec(v)) elegirPl(apId, v); return true; }
     if (k === 'cli-mas') { const v = t.value; t.value = ''; if (v === '__nuevo') { pedirEsp(e2 => anadirCli(e2.id)); return true; } if (v && P.cliDe(v)) anadirCli(v); return true; }   // one more client (D-217): a step of ⌘Z

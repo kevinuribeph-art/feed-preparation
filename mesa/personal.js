@@ -976,7 +976,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const espDesde = e => { const d = e && e.creada ? I().localDay(e.creada) : ''; return /^\d{4}-\d{2}/.test(d) ? `${MESL[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : ''; };
   // a sporadic client's next appointment: its card and its page, here and in the iPhone (D-386), one rule
   const espProxima = (id, hoy, l) => (l || sesiones().filter(k => conCli(k, id))).filter(k => k.fecha && ultDia(k) >= hoy && !k.hecha).sort((a, b) => (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1)[0];
-  // ---------- the sporadic clients by how their work stands (D-786 to D-788), one rule for the Mac and the iPhone ----------
+  // ---------- the sporadic clients by how their work stands (D-786, D-787), one rule for the Mac and the iPhone ----------
   // «Por cerrar», a session gone past not delivered or without its invoice, or any invoice of its not paid; «Con cita», nothing to close
   // and an appointment to come; «Cerrados», delivered and paid, with nothing ahead; «Sin cita», the rest. A client's state counts as
   // everywhere (D-638): one paused, finished or cancelled only owes; a lead, nothing
@@ -995,7 +995,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const citaCuando = (k, hoy) => ultDia(k) > k.fecha ? tramo(k) : (Math.abs(difD(hoy, k.fecha)) < 2 ? diaCerca(k.fecha, hoy) : diaSem(k.fecha, hoy)) + (k.hora ? ', ' + k.hora : '');
   // One client's card. ov, what the iPhone is still saving: {ent: Map(session → its `entregada`), cob: Map(invoice → {cobrada, efectivo})}
   //   {id, nombre, grupo, orden, ses (the session it shows), ico, sub, ent, cob}
-  //   ent: {id, on, t, s, tono} · cob: {id (its box marks that invoice; '': it opens its payments), on, t, s, tono, de (the invoices it speaks of)}
+  //   ent: {id, v (what its box shows, the `v` of senDe), on, t, s, tono} · cob: {id (its box marks that invoice; '': it opens its payments), on, t, s, tono, de (the invoices it speaks of)}
   function espFicha(e, hoy, ov) {
     const id = e.id, C = I().cob, mal = !C || !!(C.mal && C.mal()), eur = l => nb(C.eur(Math.round(l.reduce((n, x) => n + (+x.r.importe || 0), 0) * 100) / 100));
     const pideE = ve([id], 'entrega'), pideC = ve([id], 'cobro'), tarde = n => `${cuantos(n, 'día', 'días')} tarde`;
@@ -1005,7 +1005,9 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const suyo = k => x => x.r.periodo === k.id || (!!k.campana && x.r.campana === k.campana);
     const pas = ses.filter(k => !esReunion(k) && senPasada(k, hoy)), pend = pideC ? vv.filter(x => x.s.k !== 'cobrada') : [], pag = vv.filter(x => x.s.k === 'cobrada').sort((a, b) => String(b.r.cobrada).localeCompare(String(a.r.cobrada)));
     const sinEnt = pideE ? pas.filter(k => !senDe(k, hoy).v) : [], sinFac = pideE && !mal ? pas.filter(k => !senVieja(k, hoy) && !vv.some(suyo(k))) : [];
-    const abiertas = ses.filter(k => sinEnt.includes(k) || sinFac.includes(k) || (!esReunion(k) && pend.some(suyo(k)))).sort((a, b) => senDia(a).localeCompare(senDia(b)) || String(a.creada || '').localeCompare(String(b.creada || '')));
+    // the one it speaks of: its latest delivery to come late, so that the card says why it goes first; then the oldest; one without a date, the last
+    const tardeE = k => { const l = sinEnt.includes(k) && senDe(k, hoy).fecha; return l && l < hoy ? difD(l, hoy) : 0; };
+    const abiertas = ses.filter(k => sinEnt.includes(k) || sinFac.includes(k) || (!esReunion(k) && pend.some(suyo(k)))).sort((a, b) => tardeE(b) - tardeE(a) || (senDia(a) || '9').localeCompare(senDia(b) || '9') || String(a.creada || '').localeCompare(String(b.creada || '')));
     const prox = espProxima(id, hoy, ses), sinF = ses.find(k => !k.fecha && !k.hecha), q = ESQ.get(id), qs = q && q.ses ? ses.find(k => k.id === q.ses) : null;
     const ult = pas.slice().sort((a, b) => senDia(b).localeCompare(senDia(a)))[0] || null;
     const grupo = q ? q.g : abiertas.length || pend.length ? 'cerrar' : prox ? 'cita' : !mal && !sinF && (ult || pag.length) && pas.every(k => senDe(k, hoy).v) ? 'cerrados' : 'sincita';
@@ -1022,10 +1024,10 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     let nE = 0, nC = 0, cierreD = '';
     if (k && pas.includes(k)) {
       const d = senDe(k, hoy), n = !d.v && d.fecha ? difD(d.fecha, hoy) : 0;
-      if (d.v || pideE) f.ent = { id: k.id, on: !!d.v, t: d.v ? 'Entregado' : 'Entregar', s: d.v ? (esDia(d.v) ? fechaCorta(d.v, hoy) : '') : !d.fecha ? '' : n > 0 ? tarde(n) : n === 0 ? 'hoy' : 'antes del ' + fechaCorta(d.fecha, hoy), tono: n > 0 ? 'tarde' : !d.v && d.fecha === hoy ? 'falta' : '' };
+      if (d.v || pideE) f.ent = { id: k.id, v: d.v, on: !!d.v, t: d.v ? 'Entregado' : 'Entregar', s: d.v ? (esDia(d.v) ? fechaCorta(d.v, hoy) : '') : !d.fecha ? '' : n > 0 ? tarde(n) : n === 0 ? 'hoy' : 'antes del ' + fechaCorta(d.fecha, hoy), tono: n > 0 ? 'tarde' : !d.v && d.fecha === hoy ? 'falta' : '' };
       cierreD = esDia(d.v) ? d.v : senDia(k);
     }
-    for (const x of sinEnt) { const l = senDe(x, hoy).fecha; if (l && l < hoy) nE = Math.max(nE, difD(l, hoy)); }
+    for (const x of sinEnt) nE = Math.max(nE, tardeE(x));
     if (cierre && !mal) {
       nC = Math.max(0, ...pend.map(x => x.s.dias || 0));
       const nF = sinFac.length, sf = nF ? `${cuantos(nF, 'sesión', 'sesiones')} sin factura` : '', uno = pend.length === 1 ? pend[0] : null;
@@ -1035,7 +1037,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       } else if (pend.length) f.cob = { id: '', de: pend.map(x => x.r.id), on: false, t: 'Cobrar', s: [nb(`${pend.length} facturas`), eur(pend), nC ? tarde(nC) : '', sf].filter(Boolean).join(' · '), tono: nC ? 'tarde' : 'pend' };
       else if (nF) f.cob = { id: '', de: [], on: false, t: 'Cobrar', s: nF === 1 ? 'sin factura' : sf, tono: 'falta' };
       else {
-        const su = k ? pag.filter(suyo(k)) : [], l = su.length ? su : pag.slice(0, 1);
+        const su = k ? pag.filter(suyo(k)) : [], l = su.length ? su : pag.filter(x => !k || (!x.r.periodo && !x.r.campana)).slice(0, 1);   // without its own, a payment of no session: never another session's
         if (l.length) { f.cob = { id: '', de: l.map(x => x.r.id), on: true, t: 'Cobrado', s: [+l.reduce((n, x) => n + (+x.r.importe || 0), 0) > 0 ? eur(l) : '', fechaCorta(l[0].r.cobrada, hoy)].filter(Boolean).join(' · '), tono: '' }; if (l[0].r.cobrada > cierreD) cierreD = l[0].r.cobrada; }
       }
     }
@@ -1062,7 +1064,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
         : `<div class="tje-c${c.on ? ' on' : ''}"><button type="button" class="tje-b" ${o.at('cobs', f)} aria-label="${esc([c.t, c.s, ve].filter(Boolean).join(', '))}">${casilla}${tx(c, 'cob')}</button></div>`) + `</div>`;
   }
   const ESJ = { ...TJ, sesion: ICO.sesion, reunion: ICO.reunion, check: ICO.hecho,
-    at: (k, f) => k === 'ent' ? `data-pp="es-ent" data-id="${esc(f.ent.id)}" data-c="${esc(f.id)}"` : k === 'cob' ? `data-pp="es-cob" data-id="${esc(f.cob.id)}" data-c="${esc(f.id)}"` : `data-pp="cobro" data-c="${esc(f.id)}"` };
+    at: (k, f) => k === 'ent' ? `data-pp="es-ent" data-id="${esc(f.ent.id)}" data-c="${esc(f.id)}" data-e="${esc(f.ent.v)}"` : k === 'cob' ? `data-pp="es-cob" data-id="${esc(f.cob.id)}" data-c="${esc(f.id)}"` : `data-pp="cobro" data-c="${esc(f.id)}"` };
   function espHTML() {
     const G = espGrupos(enCest('esporadicos', esps())), C = I().cob, mal = !!(C && C.mal && C.mal());   // the state chosen (D-640)
     const tj = f => `<div class="pp-bw tj tje" data-c="${esc(f.id)}"><div class="tj-l"><button type="button" class="tj-b" data-pp="esp" data-id="${esc(f.id)}" aria-label="${esc(espVoz(f))}">${espCabHTML(f, ESJ)}</button>${espCajasHTML(f, ESJ)}</div></div>`;
@@ -1072,9 +1074,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // «Deshacer», and its card stays a moment where it was
   const espIrse = () => { if (!st.on || !page) return; if (ocupada()) pendiente = true; else pintar(); };
   const espAhora = id => { const e = TK.get(id); return e ? espFicha(e, I().hoy()) : null; };
-  async function entregaMarcar(id, cli) {
+  // visto, the delivery its box was showing: if it isn't that any more (another device's, not drawn yet), it only shows what there is
+  async function entregaMarcar(id, cli, visto) {
     const X = I(), r = TK.get(id), hoy = X.hoy(); if (!r || !senVale(r) || !puede()) return false;
-    const antes = senDe(r, hoy).v, f = cli && espAhora(cli); if (f) espQueda(f, espIrse);
+    const antes = senDe(r, hoy).v; if (visto != null && visto !== antes) { pintar(); if (CARD && CARD.id === id) pintarCard(true); return false; }
+    const f = cli && espAhora(cli); if (f) espQueda(f, espIrse);
     const x = await entregar(id, { entregada: antes ? '' : hoy }); if (x.error) { X.toast(x.error === SEN_ANTES ? x.error : 'No se pudo guardar la entrega.'); pintar(); return false; }
     const paso = H.u[H.u.length - 1]; pintar(); if (CARD && CARD.id === id) pintarCard(true);
     X.toast(`${antes ? 'Sin entregar' : 'Entregada'} · ${r.txt || 'Sesión'}`, { action: 'Deshacer', ms: 6000, key: 'pp-sen', onAction: async () => { if (H.u[H.u.length - 1] === paso) { await deshacer(false); if (st.on) pintar(); if (CARD && CARD.id === id) pintarCard(true); } } });
@@ -2242,7 +2246,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (k === 'tcli') { st.tcli = a.dataset.c || null; pintar(); return; }
     if (k === 'cvista') { st.cvista = a.dataset.v === 'esporadicos' ? 'esporadicos' : 'mensuales'; ssSet(SS_CV, st.cvista); pintar(); return; }   // E2 (D-207); this tab remembers it (D-377)
     if (k === 'esp') { abrirCard(a.dataset.id, { de: `[data-pp="esp"][data-id="${CSS.escape(a.dataset.id)}"]` }); return; }
-    if (k === 'es-ent') { if (!ESQ.has(a.dataset.c)) entregaMarcar(a.dataset.id, a.dataset.c); return; }   // its card is still closing: a second click does nothing (D-787)
+    if (k === 'es-ent') { if (!ESQ.has(a.dataset.c)) entregaMarcar(a.dataset.id, a.dataset.c, a.dataset.e); return; }   // its card is still closing: a second click does nothing (D-787)
     if (k === 'es-cob') { if (!ESQ.has(a.dataset.c)) espCobrar(a.dataset.id, a.dataset.c); return; }
     if (k === 'sentrega') { abrirCard(a.dataset.id, { de: `[data-pp="sentrega"][data-id="${CSS.escape(a.dataset.id)}"]` }); return; }   // D-789
     if (k === 'esp-nuevo') { if (EXT.ficha && EXT.ficha.nuevo) EXT.ficha.nuevo(); return; }

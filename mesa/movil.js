@@ -1668,7 +1668,7 @@
   function espFila(f, P, ov) {
     const enV = k => (k === 'ent' ? !!f.ent && ov.ent.has(f.ent.id) : !!f.cob && f.cob.de.some(x => ov.cob.has(x))), dis = k => (sinRed() || enV(k) ? ' disabled' : '') + (enV(k) ? ' aria-busy="true"' : '');
     const o = { av: id => av(id, true), der: ic('der'), sesion: ic('claqueta'), reunion: ic('gente'), check: ic('check', 3), gira: k => (enV(k) ? ' ' + GIRA : ''),
-      at: k => k === 'ent' ? `data-a="esent" data-id="${esc(f.ent.id)}" data-c="${esc(f.id)}"${dis('ent')}` : k === 'cob' ? `data-a="escob" data-id="${esc(f.cob.id)}" data-c="${esc(f.id)}"${dis('cob')}` : `data-a="cobros" data-c="${esc(f.id)}"` };
+      at: k => k === 'ent' ? `data-a="esent" data-id="${esc(f.ent.id)}" data-c="${esc(f.id)}" data-e="${esc(f.ent.v)}"${dis('ent')}` : k === 'cob' ? `data-a="escob" data-id="${esc(f.cob.id)}" data-c="${esc(f.id)}"${dis('cob')}` : `data-a="cobros" data-c="${esc(f.id)}"` };
     const caj = P.espCajasHTML(f, o), cmp = cmpLineas(lineasDe(f.id, true)), b = `<button type="button" class="cli tj-b" data-ir="esp/${esc(f.id)}" aria-label="${esc(P.espVoz(f))}">${P.espCabHTML(f, o)}</button>`;
     return dzCli(f.id, f.nombre, caj || cmp ? `<div class="mv-clw tje">${b}${caj}${cmp ? `<div class="mv-clx tj-x2">${cmp}</div>` : ''}</div>` : b);
   }
@@ -3427,9 +3427,11 @@
   }
   const espsDeSes = k => { const P = M.personal._p; return P.clis(k).filter(c => P.espDe(c)).map(nombreCli).join(' · '); };
   // delivered today, or back, with «Deshacer»: marked, the session is done too (the core's rule), and undoing it leaves both as they were
-  async function senMarcar(id) {
+  // antes0, the delivery its box was showing (none, in Hoy): what this iPhone has may be newer than what it draws (a row slid isn't drawn again)
+  async function senMarcar(id, antes0) {
     const P = M.personal._p, k = P.TK.get(id); if (!k) { aviso(ERR['no existe']); return releer(); }
-    const antes0 = P.senDe(k, hoy()).v, ahora = antes0 ? '' : hoy(), nueva = !k.hecha, de = { slot: id, campo: 'trabEntregado', nombre: espsDeSes(k), etq: k.txt || 'Sesión' }, op = nuevoOp();
+    if (antes0 && !P.senDe(k, hoy()).v) return releer();   // taken back on the Mac: nothing to do
+    const ahora = antes0 ? '' : hoy(), nueva = !k.hecha, de = { slot: id, campo: 'trabEntregado', nombre: espsDeSes(k), etq: k.txt || 'Sesión' }, op = nuevoOp();
     if (await guardar({ ...de, id: op, valor: { entregada: ahora }, visto: { entregada: antes0 } }, { estricto: true })) {
       const antes = (ANTES.get(op) || { entregada: antes0 }).entregada;
       aviso((ahora ? 'Entregada · ' : 'Sin entregar · ') + de.etq, { ok: true, ms: 6000, accion: 'Deshacer', alAccion: () => guardar({ ...de, valor: { entregada: antes, ...(ahora && nueva ? { deshecha: true } : {}) }, visto: { entregada: ahora } }) });
@@ -3441,13 +3443,13 @@
     const nombre = espsDeSes(k), etq = k.txt || 'Sesión';
     hojaDia({ titulo: 'Entregar antes del', voz: 'Fecha para entregar la sesión', ex: deQuien(etq, nombre), dia: v.fecha, sinFecha: true, mal: d => (d && k.fecha && d < P.ultDia(k) ? P.SEN_ANTES : ''), alGuardar: d => guardar({ slot: id, campo: 'trabLimite', valor: { fecha: d }, visto: { fecha: v.fecha }, nombre, etq }) });
   }
-  C.senhecha = () => { if (L.ses && !L.ses.falta) return senMarcar(L.ses.id); };
+  C.senhecha = () => { if (L.ses && !L.ses.falta) return senMarcar(L.ses.id, (L.ses.entrega || {}).v || ''); };
   C.senlimite = () => { if (L.ses && !L.ses.falta) return senLimite(L.ses.id, sigueAqui()); };
   C.dzsenfecha = b => dzAbre(b, sigue => senLimite(b.dataset.id, sigue));
-  C.dzsenhecha = async b => { const w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; await dzSalir(w); return senMarcar(b.dataset.id); };
+  C.dzsenhecha = async b => { const w = b.closest('.mv-dzw'); if (w && w.classList.contains('dz-sale')) return; await dzSalir(w); return senMarcar(b.dataset.id, ''); };
   // from its card: it stays a moment where it was, so that a second tap doesn't fall on the next one (D-787)
   const espToca = (b, fn) => { const P = M.personal._p, id = b.dataset.c, e = ((L.clientes || {}).esps || []).find(x => x.id === id); if (!e || P.espQuieta(id)) return; P.espQueda(P.espFicha(e, hoy(), espOv()), () => { if (RUTA.p === 'clientes') pintarSiQuieto(); }); return fn(e); };
-  C.esent = b => espToca(b, () => senMarcar(b.dataset.id));
+  C.esent = b => espToca(b, () => senMarcar(b.dataset.id, b.dataset.e || ''));
   C.escob = b => espToca(b, e => { const r = X().cob.get(b.dataset.id); if (!r || r.borrado) { aviso(ERR['no existe']); return releer(); } return cobMarcar({ id: r.id, nombre: X().cob.nombre(r, hoy()) }, e.nombre); });
   function hojaSesFecha(v) {
     if (!v || v.falta) return;

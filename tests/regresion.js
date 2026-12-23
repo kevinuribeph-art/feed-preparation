@@ -31591,7 +31591,7 @@
     await sinTareas();
   });
 
-  prueba('YA6', 'Una nota en grande, escribiendo, se ve como leyendo (D-453): lo que se desliza es su texto (también leyendo: una nota larga se lee entera), con sus botones siempre a la vista; sin la caja de la línea fina (D-213 sigue en «Detalles»); el mismo sitio y el mismo ancho; pulsar para escribir no la mueve; sus marcas nunca salen de la tarjeta; el nombre de un cliente («.pp-cn» también) no cambia; «rehacer» no quita el foco ni el desplazamiento', async () => {
+  prueba('YA6', 'Una nota en grande, escribiendo, se ve como leyendo (D-453): lo que se desliza es su texto (también leyendo: una nota larga se lee entera), con sus botones siempre a la vista; sin la caja de la línea fina (D-213 sigue en «Detalles»); el mismo sitio y el mismo ancho; pulsar para escribir no la mueve; sus marcas nunca salen de la tarjeta; el nombre de un cliente (sin su clase) no cambia; «rehacer» no quita el foco ni el desplazamiento', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await ppClic('.pp-tabs [data-p="tareas"]');
@@ -31652,9 +31652,9 @@
       const cd = ppCard().querySelector('.pp-cd[contenteditable]'); ok(cd, '«Detalles» no se pone a escribir');
       ok(!cd.matches('.pp-card.nota .pp-cn') && /inset/.test((regla('#mesa .pp-card.ed .pp-cd:focus') || { style: {} }).style.boxShadow), '«Detalles» pierde su línea fina al escribir');
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
-      // el nombre de un cliente, «.pp-cn» también: en una línea y cortado
+      // el nombre de un cliente ya no lleva «.pp-cn», que es solo de la nota
       await M.personal._p.hacer([{ id: 'ya6esp', despues: { id: 'ya6esp', tipo: 'esporadico', txt: 'Esporádico YA6', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: true } }); M.personal._p.cvistaPoner('esporadicos'); await M.personal.render();   // al día a propósito: el de un mensual es de su tarjeta (D-768)
-      const cl = await hasta(() => q('.pp-quien .pp-cn'), 3000, 'el nombre de un esporádico'); ok(!cl.matches('.pp-card.nota > .pp-cn') && W.getComputedStyle(cl).overflow === 'hidden' && W.getComputedStyle(cl).textOverflow === 'ellipsis', 'el nombre de un cliente cambia con la nota');
+await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .pp-cn').length, 0, 'el nombre de un cliente lleva la clase de la nota');   // al día a propósito: desde D-786 el de un esporádico es de su tarjeta (.tj-n)
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -46678,10 +46678,10 @@
     } finally { await jyFin(); }
   });
 
-  prueba('JY2', 'Los grupos (D-786): Por cerrar, Con cita, Cerrados y Sin cita, con su orden, lo que dice cada tarjeta y sus dos casillas: sin entregar, tarde, de varios días, sin factura, con IVA, retrasada, varias, a cero, de su campaña, un pago libre, sin fecha, en pausa y lo de antes; lo que se está guardando ya cuenta', async () => {
+  prueba('JY2', 'Los grupos (D-786): Por cerrar, Con cita, Cerrados y Sin cita, con su orden, lo que dice cada tarjeta y sus dos casillas: sin entregar, tarde, de varios días, sin factura, con IVA, retrasada, varias, a cero, de su campaña, un pago libre, sin fecha, en pausa y lo de antes; habla de la entrega que más tarde va y nunca del cobro de otra sesión; lo que se está guardando ya cuenta', async () => {
     await jyListo();
     try {
-      const E = { a: 'Sin factura', b: 'Tarde', c: 'Factura retrasada', d: 'Dos sesiones', e: 'Con sesión', f: 'Con reunión hoy', g: 'Todo hecho', h: 'De antes', i: 'Nueva', j: 'Sin día', k: 'Dos facturas', l: 'Pago libre', m: 'En pausa', n: 'De hoy a mañana', o: 'De tres días', p: 'A cero', r: 'De campaña', s: 'Cerrado antes', t: 'Sin día y debe', u: 'Pausa sin deber' };
+      const E = { a: 'Sin factura', b: 'Tarde', c: 'Factura retrasada', d: 'Dos sesiones', e: 'Con sesión', f: 'Con reunión hoy', g: 'Todo hecho', h: 'De antes', i: 'Nueva', j: 'Sin día', k: 'Dos facturas', l: 'Pago libre', m: 'En pausa', n: 'De hoy a mañana', o: 'De tres días', p: 'A cero', r: 'De campaña', s: 'Cerrado antes', t: 'Sin día y debe', u: 'Pausa sin deber', v: 'Sin día y otra tarde', w: 'La nueva, tarde', x: 'Pagada la otra' };
       for (const [k, n] of Object.entries(E)) await jxEsp('jy2' + k, n, k === 'm' || k === 'u' ? { estado: 'pausa' } : {});
       const S = (k, f, o) => jySes('jy2s' + k, 'jy2' + k[0], f, o), C = (k, per, imp, v, co, o) => jyCob('jy2c' + k, 'jy2' + k[0], per, imp, v, co, o), H = d => ({ entrega: { entregada: d }, hecha: d + 'T18:00:00.000Z' });
       await S('a', '2027-01-10'); await S('b', '2027-01-05', { entrega: { entregada: '', fecha: '2027-01-10' } }); await C('b', 'jy2sb', 350, '2027-01-17');
@@ -46696,10 +46696,16 @@
       await S('p', '2027-01-05', H('2027-01-06')); await C('p', 'jy2sp', 0, '2027-01-26');
       await S('r', '2027-01-05', { campana: 'cp1', ...H('2027-01-06') }); await C('r', '2027-01', 900, '2027-01-26', '', { campana: 'cp1' });
       await S('t', ''); await C('t', 'jy2st', 50, '2027-01-26');
+      // la que habla: la entrega que más tarde va, aunque haya otra sin fecha o más antigua; y el cobro de otra sesión no es el suyo
+      await S('v1', ''); await C('v1', 'jy2sv1', 80, '2027-01-26'); await S('v2', '2027-01-05', { entrega: { entregada: '', fecha: '2027-01-10' } });
+      await S('w1', '2027-01-02'); await S('w2', '2027-01-06', { entrega: { entregada: '', fecha: '2027-01-11' } });
+      await S('x1', '2026-12-15'); await S('x2', '2026-11-05'); await C('x2', 'jy2sx2', 300, '2026-11-20', '2026-11-10');
       igual(jyG(), [
         ['Por cerrar',
           ['Factura retrasada', 'Sesión del lun 4 ene', ['Entregado ✓', '8 ene', ''], ['Cobrar', '580,80 € · 4 días tarde', 'tarde']],
+          ['Sin día y otra tarde', 'Sesión del mar 5 ene y 1 más', ['Entregar', '2 días tarde', 'tarde'], ['Cobrar', '80 € · vence 26 ene · 1 sesión sin factura', 'pend']],
           ['Tarde', 'Sesión del mar 5 ene', ['Entregar', '2 días tarde', 'tarde'], ['Cobrar', '350 € · vence 17 ene', 'pend']],
+          ['La nueva, tarde', 'Sesión del mié 6 ene y 1 más', ['Entregar', '1 día tarde', 'tarde'], ['Cobrar', '2 sesiones sin factura', 'falta']],
           ['Sin día y debe', 'Sesión sin fecha', null, ['Cobrar', '50 € · vence 26 ene', 'pend']],
           ['Dos sesiones', 'Sesión del dom 3 ene y 1 más', ['Entregar', '', ''], ['Cobrado ✓', '90 € · 8 ene', '']],
           ['A cero', 'Sesión del mar 5 ene', ['Entregado ✓', '6 ene', ''], ['Cobrar', 'vence 26 ene', 'pend']],
@@ -46710,14 +46716,14 @@
           ['Sin factura', 'Sesión del dom 10 ene', ['Entregar', '', ''], ['Cobrar', 'sin factura', 'falta']],
           ['De tres días', 'Sesión del sáb 9 al lun 11 ene', ['Entregar', '', ''], ['Cobrar', 'sin factura', 'falta']]],
         ['Con cita', ['De hoy a mañana', 'Sesión · mar 12 ene – mié 13 ene', null, null], ['Con reunión hoy', 'Reunión · hoy, 18:00', null, null], ['Con sesión', 'Sesión · sáb 23 ene, 16:30', null, null]],
-        ['Cerrados', ['Todo hecho', 'Sesión del mié 6 ene', ['Entregado ✓', '9 ene', ''], ['Cobrado ✓', '220 € · 7 ene', '']], ['Cerrado antes', 'Sesión del sáb 2 ene', ['Entregado ✓', '5 ene', ''], ['Cobrado ✓', '640 € · 4 ene', '']], ['De antes', 'Sesión del dom 20 dic', ['Entregado ✓', '', ''], null]],
+        ['Cerrados', ['Todo hecho', 'Sesión del mié 6 ene', ['Entregado ✓', '9 ene', ''], ['Cobrado ✓', '220 € · 7 ene', '']], ['Cerrado antes', 'Sesión del sáb 2 ene', ['Entregado ✓', '5 ene', ''], ['Cobrado ✓', '640 € · 4 ene', '']], ['De antes', 'Sesión del dom 20 dic', ['Entregado ✓', '', ''], null], ['Pagada la otra', 'Sesión del mar 15 dic', ['Entregado ✓', '', ''], null]],
         ['Sin cita', ['Nueva', 'Sin sesiones todavía', null, null], ['Pausa sin deber', 'Última sesión, 8 ene', null, null], ['Sin día', 'Sesión sin fecha', null, null]]
       ], 'los grupos');
       // la casilla «Cobrar» solo marca con una factura con importe y nada más por facturar
       const F = Object.fromEntries(jyP().espGrupos(jyP().esps()).flatMap(g => g.l.map(f => [f.id.slice(3), f.cob ? f.cob.id : null]))); igual([F.b, F.c, F.k, F.p, F.l, F.a, F.g, F.r], ['jy2cb', 'jy2cc', '', '', '', '', '', 'jy2cr'], 'qué marca');
       // lo que el iPhone está guardando: entregada, cobrada y en pausa, ya cuentan; lo de siempre no cambia
       const ov = { ent: new W.Map([['jy2sb', '2027-01-12'], ['jy2sg', '']]), cob: new W.Map([['jy2cb', { cobrada: '2027-01-12' }]]), ests: new W.Map([['jy2a', 'pausa']]) }, g = jyG(ov), de = n => g.find(x => x.slice(1).some(y => y[0] === n))[0];
-      igual([de('Tarde'), de('Todo hecho'), de('Sin factura')], ['Cerrados', 'Por cerrar', 'Sin cita'], 'lo que se guarda'); igual(jyG().map(x => x.length), [12, 4, 4, 4], 'mirarlo cambió lo de siempre');
+      igual([de('Tarde'), de('Todo hecho'), de('Sin factura')], ['Cerrados', 'Por cerrar', 'Sin cita'], 'lo que se guarda'); igual(jyG().map(x => x.length), [14, 4, 5, 4], 'mirarlo cambió lo de siempre');
     } finally { await jyFin(); }
   });
 
@@ -46735,7 +46741,7 @@
     } finally { await jyFin(); }
   });
 
-  prueba('JY4', 'Las tarjetas en el PC (D-786 a D-788): los grupos con su número; «Entregar» y «Cobrar» se marcan ahí, con «Deshacer» y ⌘Z; la tarjeta se queda un momento en su sitio y un segundo clic no marca otra cosa; el importe abre sus cobros; sin cobros leídos, lo dice y nadie sale cerrado', async () => {
+  prueba('JY4', 'Las tarjetas en el PC (D-786 y D-787): los grupos con su número; «Entregar» y «Cobrar» se marcan ahí, con «Deshacer» y ⌘Z; la tarjeta se queda un momento en su sitio y un segundo clic no marca otra cosa; entregada en otro aparato, no se quita; el importe abre sus cobros; sin cobros leídos, lo dice y nadie sale cerrado', async () => {
     await jyListo();
     try {
       await jxEsp('jy4e', 'Taller JY4'); await jxEsp('jy4f', 'Barco JY4'); await jySes('jy4a', 'jy4e', '2027-01-05', { entrega: { entregada: '', fecha: '2027-01-10' } }); await jySes('jy4b', 'jy4f', '2027-01-07', { entrega: { entregada: '2027-01-08' }, hecha: '2027-01-08T10:00:00.000Z' });
@@ -46747,6 +46753,8 @@
       const t = await jyToast(/Entregada · Sesión jy4a/); [...t.querySelectorAll('button')].find(x => /Deshacer/.test(x.textContent)).click(); await hasta(async () => (await jyRec('jy4a')).entrega.entregada === '', 4000, '«Deshacer»'); igual(await jyEnt('jy4a'), [{ entregada: '', fecha: '2027-01-10' }, false], 'como estaba'); await hasta(() => !jyP().espQuieta('jy4e'), 3000, 'el momento'); await espera(40); igual(jyVe(cli()), [['Por cerrar 2', T0, B0]], 'tras «Deshacer»');
       // y ⌘Z, el de siempre
       jyB('es-ent', 'jy4a').click(); await hasta(async () => (await jyRec('jy4a')).entrega.entregada === '2027-01-12', 4000, 'entregarla otra vez'); await jyP().deshacer(false); igual(await jyEnt('jy4a'), [{ entregada: '', fecha: '2027-01-10' }, false], '⌘Z'); await hasta(() => !jyP().espQuieta('jy4e'), 3000, 'el momento');
+      // entregada ya en otro aparato y sin dibujar aún: el clic no la quita, y sale como está
+      await M.personal.render(); { const T = jyP(), x = T.copia(T.TK.get('jy4a')); x.entrega = { ...x.entrega, entregada: '2027-01-11' }; b = jyB('es-ent', 'jy4a'); T.TK.set('jy4a', x); const esc = contarEscrituras(); b.click(); await espera(150); igual([esc.total, jyB('es-ent', 'jy4a').getAttribute('aria-checked'), T.TK.get('jy4a').entrega.entregada], [0, 'true', '2027-01-11'], 'la quita'); await T.cargarTK(); await M.personal.render(); }
       // cobrar: por transferencia, hoy; pasa a «Cerrados» y «Deshacer» la devuelve
       await M.personal.render(); jyB('es-cob', 'jy4d').click(); await hasta(() => M._in.cob.get('jy4d').cobrada === '2027-01-12', 4000, 'cobrarla'); ok(!M._in.cob.get('jy4d').efectivo, 'en efectivo'); await hasta(() => (jyVe(cli())[1] || [])[0] === 'Cerrados 1', 3000, 'a «Cerrados»'); igual(jyVe(cli())[1], ['Cerrados 1', ['Barco JY4', 'Sesión del jue 7 ene', 'Entregado 8 ene ✓', 'Cobrado 200 € · 12 ene ✓']], 'cerrada');
       const c = await jyToast(/Factura de Barco JY4 cobrada/); [...c.querySelectorAll('button')].find(x => /Deshacer/.test(x.textContent)).click(); await hasta(() => M._in.cob.get('jy4d').cobrada === '', 4000, '«Deshacer» del cobro'); await hasta(() => jyVe(cli()).length === 1, 3000, 'de vuelta');
@@ -46758,10 +46766,10 @@
     } finally { await jyFin(); }
   });
 
-  prueba('JY5', 'La ventana de la sesión en el PC (D-784): «Entregar antes del…» con su fecha y su casilla; una fecha antes de la sesión no entra y lo dice; marcada, «Entregado» con su día; antes de la sesión, sin casilla; en una reunión, en la de un mensual y en la vista del cliente, nada', async () => {
+  prueba('JY5', 'La ventana de la sesión en el PC (D-784): «Entregar antes del…» con su fecha y su casilla; una fecha antes de la sesión no entra y lo dice, y al darle un fin corre con él; marcada, «Entregado» con su día; antes de la sesión, sin casilla; en una reunión, en la de un mensual y en la vista del cliente, nada', async () => {
     await jyListo(); const abre = async id => { jyP().abrirCard(id); await hasta(() => q('.pp-ov:not(.sale) .pp-hj-meta'), 4000, 'la ventana de ' + id); await espera(60); }, pz = () => q('.pp-ov:not(.sale) .pp-hj-ent'), cierra = async () => { jyP().cerrarCard(true); await espera(80); };
     try {
-      await jxEsp('jy5e', 'Taller JY5'); await jySes('jy5a', 'jy5e', '2027-01-10', { hora: '10:00' }); await jySes('jy5b', 'jy5e', '2027-01-20'); await jySes('jy5r', 'jy5e', '2027-01-10', { clase: 'reunion' }); await jySes('jy5m', CLIENTE, '2027-01-10'); await jyPC();
+      await jxEsp('jy5e', 'Taller JY5'); await jySes('jy5a', 'jy5e', '2027-01-10', { hora: '10:00' }); await jySes('jy5b', 'jy5e', '2027-01-20'); await jySes('jy5r', 'jy5e', '2027-01-10', { clase: 'reunion' }); await jySes('jy5m', CLIENTE, '2027-01-10'); await jySes('jy5f', 'jy5e', '2027-01-10', { entrega: { entregada: '', fecha: '2027-01-10' } }); await jyPC();
       await abre('jy5a'); ok(/Entregar antes del/.test(pz().textContent), 'su pieza: ' + pz().textContent); const f = () => pz().querySelector('[data-hj="ent-fecha"]'); igual([f().value, f().min], ['', '2027-01-10'], 'su fecha');
       const pon = async v => { const i = f(); i.value = v; i.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(150); };
       await pon('2027-01-15'); igual((await jyRec('jy5a')).entrega, { entregada: '', fecha: '2027-01-15' }, 'su fecha escrita'); await pon('2027-01-08'); igual((await jyRec('jy5a')).entrega.fecha, '2027-01-15', 'una antes de la sesión entra'); await jyToast(/no puede ser antes de la sesión/); igual(f().value, '2027-01-15', 'la pieza no vuelve a lo que hay');
@@ -46769,6 +46777,7 @@
       pz().querySelector('[data-hj="ent-hecha"]').click(); await hasta(() => pz() && /^Entregado 12 ene$/.test(sp(pz().textContent).trim()), 4000, '«Entregado»'); igual(await jyEnt('jy5a'), [{ entregada: '2027-01-12', fecha: '2027-01-11' }, true], 'lo escrito'); ok(q('.pp-ov .pp-hj-cab .pp-ck').checked, 'su casilla de hecha no se marca'); ok(!f(), 'entregada, sigue pidiendo fecha');
       pz().querySelector('[data-hj="ent-hecha"]').click(); await hasta(() => f(), 4000, 'desmarcarla'); igual(await jyEnt('jy5a'), [{ entregada: '', fecha: '2027-01-11' }, true], 'desmarcada'); await cierra();
       await abre('jy5b'); ok(f() && !pz().querySelector('[data-hj="ent-hecha"]'), 'se puede entregar antes de hacerla'); await cierra(); for (const id of ['jy5r', 'jy5m']) { await abre(id); ok(!pz(), id + ' la lleva'); await cierra(); }
+      await abre('jy5f'); q('.pp-ov:not(.sale) [data-hj="fin"]').click(); await hasta(async () => (await jyRec('jy5f')).fin, 4000, 'su fin'); { const x = await jyRec('jy5f'); igual([x.fin.fecha, x.entrega.fecha], ['2027-01-11', '2027-01-11'], 'con «– Fin», la entrega queda antes de su último día'); } await cierra();
       await abre('jy5a'); q('.pp-ov [data-hj="vista"]').click(); await espera(150); ok(!pz() && !/Entrega/.test(q('.pp-ov .pp-hj-meta') ? q('.pp-ov .pp-hj-meta').textContent : ''), 'la vista del cliente la enseña'); await cierra();
     } finally { await jyFin(); }
   });
@@ -46777,7 +46786,7 @@
   const jyM = () => jyVe(W.document.getElementById('movil')), jyLibre = () => hasta(() => !M.movil._ST.guardando && !M.movil._ST.opsN, 15000, 'guardando'), jyBm = (a, id) => W.document.querySelector(`#movil .tje [data-a="${a}"][data-id="${id}"]`), jyDesh = async re => { const b = await hasta(() => re.test(avisoCara()) && W.document.querySelector('#movil .toast.on .mv-tacc'), 8000, '«Deshacer» de ' + re); b.click(); };
   const jyDos = async () => { await jxEsp('jye1', 'Taller JY'); await jxEsp('jye2', 'Barco JY'); await jySes('jyea', 'jye1', '2027-01-05', { hora: '10:00', entrega: { entregada: '', fecha: '2027-01-10' } }); await jySes('jyeb', 'jye2', '2027-01-07', { entrega: { entregada: '2027-01-08' }, hecha: '2027-01-08T10:00:00.000Z' }); await jyCob('jyec', 'jye1', 'jyea', 350, '2027-01-17'); await jyCob('jyed', 'jye2', 'jyeb', 200, '2027-01-19'); };
 
-  prueba('JY6', 'Las mismas tarjetas en el iPhone (D-785 a D-788): los grupos y las palabras del PC; mirar no escribe; «Entregar» y «Cobrar» se guardan, cada una en su cola, con «Deshacer», que deja la sesión sin hacer; un segundo toque no marca otra cosa; el importe abre sus cobros', async () => {
+  prueba('JY6', 'Las mismas tarjetas en el iPhone (D-785 a D-787): los grupos y las palabras del PC; mirar no escribe; «Entregar» y «Cobrar» se guardan, cada una en su cola, con «Deshacer», que deja la sesión sin hacer; un segundo toque no marca otra cosa; el importe abre sus cobros', async () => {
     await jyListo();
     try {
       await jyDos(); await jxEsp('jye3', 'Nuevo JY'); await jySes('jyeh', 'jye3', '2027-01-20', { hora: '09:30' }); await jyPC(); const pc = jyVe(q('.pp-clientes')); ok(pc.length === 2, 'el PC no dibuja sus grupos: ' + json(pc)); paginaCerrada();
@@ -46793,7 +46802,7 @@
     } finally { await jyFin(); }
   });
 
-  prueba('JY7', 'La entrega desde el iPhone, en el núcleo (D-785): con lo visto; ya entregada otro día es «ya»; sin entregar allí lo que aquí se quita, se pregunta; su fecha, igual; una hecha antes del corte vuelve a como estaba; una borrada, una reunión, un valor que no vale o sin lo visto no escriben; las dos en la cola nueva, que una 5.22 no lee', async () => {
+  prueba('JY7', 'La entrega desde el iPhone, en el núcleo (D-785): con lo visto; ya entregada otro día es «ya»; sin entregar allí lo que aquí se quita, se pregunta; su fecha, igual; una hecha antes del corte vuelve a como estaba; una borrada, una reunión, un valor que no vale o sin lo visto no escriben', async () => {
     await jyListo();
     try {
       await jyDos(); await jySes('jyer', 'jye1', '2027-01-05', { clase: 'reunion' }); await jySes('jyeo', 'jye1', '2026-12-10');
@@ -46821,7 +46830,7 @@
         await mac({ entregada: '2027-01-11' }, 2); jyBm('esent', 'jyea').click(); await hasta(async () => (await jyRec('jyea')).entrega.entregada, 15000, 'la del Mac'); await jyLibre(); igual((await jyRec('jyea')).entrega.entregada, '2027-01-11', 'pisó el día del Mac'); ok(!W.document.querySelector('#movil .hoja.on [data-r="mio"]'), 'pregunta algo que ya está');
         // la fecha límite, cambiada en los dos sitios
         await mac({ entregada: '' }, 3); await C.n.mirar(); await hasta(async () => (await jyRec('jyea')).entrega.entregada === '', 6000, 'otra vez sin entregar'); await irMovil('#ses/jyea', '#movil [data-a="senlimite"]'); clicCara('#movil [data-a="senlimite"]'); await hojaCara('[data-dia]', 'su calendario'); await mac({ fecha: '2027-01-25' }, 4);
-        clicCara('#movil .hoja [data-dia="2027-01-15"]'); await espera(80); clicCara('#movil .hoja [data-a2="guardar"]'); const ch = await hojaCara('[data-r="mio"]', 'la pregunta'), tx = sp(ch.innerText); ok(/Lo tuyo\s*Antes del 15 ene/.test(tx) && /En la Mesa\s*Antes del 25 ene/.test(tx), 'no se distinguen: ' + tx);
+        clicCara('#movil .hoja [data-dia="2027-01-15"]'); await espera(80); clicCara('#movil .hoja [data-a2="guardar"]'); const ch = await hojaCara('[data-r="mio"]', 'la pregunta'), tx = sp(ch.innerText); igual([jqOps('mesa-movil-ops13'), jqOps('mesa-movil-ops12')], [['trabLimite'], []], 'la fecha, en su cola'); ok(/Lo tuyo\s*Antes del 15 ene/.test(tx) && /En la Mesa\s*Antes del 25 ene/.test(tx), 'no se distinguen: ' + tx);
         await espera(420); ch.querySelector('[data-r="mio"]').click(); await hasta(async () => (await jyRec('jyea')).entrega.fecha === '2027-01-15', 15000, '«Usar lo mío»'); await jyLibre();
       });
     } finally { await jyFin(); }
@@ -46842,17 +46851,21 @@
     } finally { await jyFin(); }
   });
 
-  prueba('JY10', 'Una entrega pasada de fecha (D-789): en «Se ha pasado» de Avisos y de Hoy y en Inicio, «Entrega, 2 días tarde»; hoy o mañana no avisa; entregada, sin fecha o de un mensual, tampoco; desde Hoy se desliza a «Fecha» y «Entregada», y entonces se va; un clic abre la sesión', async () => {
+  prueba('JY10', 'Una entrega pasada de fecha (D-789): en «Se ha pasado» de Avisos y de Hoy y en Inicio, «Entrega, 2 días tarde»; hoy o mañana no avisa; entregada, sin fecha o de un mensual, tampoco; desde Hoy se desliza a «Fecha» y «Entregada», y entonces se va; si el Mac ya la entregó, no se quita; un clic abre la sesión', async () => {
     await jyListo();
     try {
       await jyDos(); await jySes('jyeg', 'jye2', '2027-01-06', { entrega: { entregada: '', fecha: '2027-01-12' } }); await jySes('jyei', 'jye2', '2027-01-06', { entrega: { entregada: '' } }); await jySes('jyem', CLIENTE, '2027-01-05', { entrega: { entregada: '', fecha: '2027-01-08' } });
-      await jyPC(); const av = () => qa('.pp [data-pp="sentrega"]').map(n => [n.dataset.id, sp(n.textContent).replace(/\s+/g, ' ')]); const a = av().find(x => x[0] === 'jyea'); ok(a && /Sesión jyea/.test(a[1]) && /[Ss]in entregar/.test(a[1]), 'Avisos no la lleva: ' + json(av())); ok(!av().some(x => ['jyei', 'jyem', 'jyeb'].includes(x[0])), 'avisa de lo que no debe: ' + json(av()));
-      { const g = q('[data-pp="sentrega"][data-id="jyea"]').closest('[data-cat], .pp-grupo, section') || q('.pp-avisos'); ok(/Se ha pasado/.test((g.textContent || '') + q('.pp').textContent), 'no va en «Se ha pasado»'); } const U = (await jxLee(null, new Set(['jye1', 'jye2']))).flatMap(g => g.slice(1)); ok(U.some(x => /Taller JY/.test(x[0]) && /Entrega, 2 días tarde/.test(x[1]) && x[2] === 'tarde'), 'Inicio: ' + json(U));
+      await jyPC(); const av = () => qa('.pp [data-pp="sentrega"]').map(n => [n.dataset.id, sp(n.textContent).replace(/\s+/g, ' ')]); const a = av().find(x => x[0] === 'jyea'); ok(a && /Sesión jyea/.test(a[1]) && /[Ss]in entregar/.test(a[1]), 'Avisos no la lleva: ' + json(av())); ok(!av().some(x => ['jyeg', 'jyei', 'jyem', 'jyeb'].includes(x[0])), 'avisa de lo que no debe: ' + json(av()));
+      igual(q('[data-pp="sentrega"][data-id="jyea"]').closest('.pp-grupo').dataset.cat, 'pasado', 'no va en «Se ha pasado»'); const U = (await jxLee(null, new Set(['jye1', 'jye2']))).flatMap(g => g.slice(1)); ok(U.some(x => /Taller JY/.test(x[0]) && /Entrega, 2 días tarde/.test(x[1]) && x[2] === 'tarde') && U.some(x => /Barco JY/.test(x[0]) && /Entrega, hoy/.test(x[1])), 'Inicio: ' + json(U));
       q('[data-pp="sentrega"][data-id="jyea"]').click(); await hasta(() => q('.pp-ov:not(.sale) .pp-hj-ent'), 4000, 'un clic no abre la sesión'); jyP().cerrarCard(true); await espera(80); paginaCerrada();
-      await jyMovil(async () => {
-        await irMovil('#hoy', '#movil [data-dz="sen:jyea"]'); const w = zaW('sen:jyea'); ok(/Sesión jyea/.test(w.textContent) && /sin entregar · 10 ene/.test(sp(w.textContent)), 'su fila: ' + sp(w.textContent)); igual(zaBotones('sen:jyea').map(b => b[0]), ['Fecha', 'Entregada'], 'sus botones'); ok(!W.document.querySelector('#movil :is([data-dz="sen:jyei"],[data-dz="sen:jyem"])'), 'otra que no toca');
+      await jyMovil(async C => {
+        await irMovil('#hoy', '#movil [data-dz="sen:jyea"]'); const w = zaW('sen:jyea'); ok(/Sesión jyea/.test(w.textContent) && /sin entregar · 10 ene/.test(sp(w.textContent)), 'su fila: ' + sp(w.textContent)); igual(zaBotones('sen:jyea').map(b => b[0]), ['Fecha', 'Entregada'], 'sus botones'); ok(!W.document.querySelector('#movil :is([data-dz="sen:jyeg"],[data-dz="sen:jyei"],[data-dz="sen:jyem"])'), 'otra que no toca');
         sinAviso(); await zaAbre('sen:jyea'); await espera(420); zaToque(zaW('sen:jyea').querySelector('[data-a="dzsenhecha"]')); await hasta(async () => (await jyRec('jyea')).entrega.entregada === '2027-01-12', 15000, 'entregarla desde Hoy'); await jyLibre(); await hasta(() => !zaW('sen:jyea'), 4000, 'sigue en Hoy');
         await jyDesh(/^Entregada/); await hasta(() => zaW('sen:jyea'), 15000, '«Deshacer» no la devuelve'); await jyLibre();
+        // con la fila deslizada, el Mac la entrega y este iPhone ya lo sabe, sin dibujarlo aún: «Entregada» no la quita
+        const mac = async (e, seg) => { const x = await jyRec('jyea'); C.sv.escribirMac('tareas', 'jyea', { ...x, entrega: { ...x.entrega, ...e }, at: new Date(M._in.ahora() + seg * 1000).toISOString() }); await C.n.mirar(); await hasta(() => (jyP().TK.get('jyea').entrega || {}).entregada === e.entregada, 6000, 'lo del Mac'); };
+        await espera(420); await zaAbre('sen:jyea'); await espera(420); await mac({ entregada: '2027-01-11' }, 1); ok(zaW('sen:jyea'), 'se redibujó con la fila abierta: esta prueba no prueba nada'); sinAviso(); zaToque(zaW('sen:jyea').querySelector('[data-a="dzsenhecha"]')); await espera(700); await jyLibre(); igual((await jyRec('jyea')).entrega.entregada, '2027-01-11', 'quitó la entrega del Mac'); ok(!/Sin entregar/.test(avisoCara()), 'dice «Sin entregar»');
+        await mac({ entregada: '' }, 2); await hasta(() => zaW('sen:jyea'), 6000, 'de vuelta en Hoy'); await espera(420);
         zaW('sen:jyea').firstElementChild.click(); await hasta(() => /^#ses\/jyea/.test(W.location.hash), 4000, 'tocarla no abre la sesión');
       });
     } finally { await jyFin(); }
@@ -46881,14 +46894,16 @@
   prueba('JY13', 'La ventana que solo mira (D-542) y los cambios de cliente (D-782): mirando, las casillas y su fecha no escriben y sale el aviso; al pasar un esporádico a mensual, su entrega se guarda, no se ve y no avisa; borrar un esporádico no deja nada suyo en los grupos', async () => {
     await jyListo();
     try {
-      await jyDos(); await jyPC(); const SM = await hasta(() => vaSM(), 4000, 'solomira.js'); igual([jyB('es-ent', 'jyea'), jyB('es-cob', 'jyec'), q('.pp-clientes .tje-c.dos [data-pp="cobro"]'), q('.pp [data-pp="sentrega"]')].map(x => SM.clasificar(x)), ['cambiar', 'cambiar', SM.clasificar(q('.pp-clientes [data-pp="cobro"]')), 'ver'], 'su clase');
+      await jyDos(); await jyPC(); const SM = await hasta(() => vaSM(), 4000, 'solomira.js'); igual([jyB('es-ent', 'jyea'), jyB('es-cob', 'jyec'), q('.pp-clientes .tje-c.dos [data-pp="cobro"]'), q('.pp [data-pp="sentrega"]')].map(x => SM.clasificar(x)), ['cambiar', 'cambiar', 'cambiar', 'ver'], 'su clase');
       vaOn(); vaSinAviso(); let n = await vaEscrituras(async () => { for (const [k, id] of [['es-ent', 'jyea'], ['es-cob', 'jyec']]) { vaSinAviso(); vaClic(jyB(k, id)); await espera(100); ok(vaAviso(), k + ' sin el aviso'); } }); vaNada(n, 'las casillas, mirando'); igual([(await jyRec('jyea')).entrega.entregada, (await jqRec('jyec')).cobrada], ['', ''], 'mirando, cambió');
       jyP().abrirCard('jyea'); await hasta(() => q('.pp-ov:not(.sale) .pp-hj-ent'), 4000, 'su ventana'); n = await vaEscrituras(async () => { vaSinAviso(); vaClic(q('.pp-ov .pp-hj-ent [data-hj="ent-hecha"]')); await espera(100); ok(vaAviso(), 'la casilla de la ventana, sin el aviso'); }); vaNada(n, 'la ventana, mirando'); vaOff(); vaSinAviso(); jyP().cerrarCard(true); await espera(80);
-      // a mensual: el registro la conserva; ni tarjeta, ni aviso, ni pieza
-      await M.addClient({ id: 'jymens', name: 'Mensual JY' }); { const T = jyP(), x = T.copia(T.TK.get('jyea')); x.clientes = ['jymens']; delete x.cliente; await T.hacer([{ id: 'jyea', despues: x }]); } await M.personal.render(); igual((await jyRec('jyea')).entrega, { entregada: '', fecha: '2027-01-10' }, 'se pierde'); ok(!q('.pp [data-pp="sentrega"][data-id="jyea"]') && !jyB('es-ent', 'jyea'), 'sigue a la vista'); ok((await M.personal.entrega.poner('jyea', { entregada: '2027-01-12' })).error, 'y se puede marcar');
-      // borrar el esporádico que se queda sin nada
-      await jyP().hacer([{ id: 'jye1', despues: null }]); await M.personal.render(); ok(!jyVe(q('.pp-clientes')).flatMap(g => g.slice(1)).some(x => x[0] === 'Taller JY'), 'sigue en los grupos');
-    } finally { vaOff(); vaSinAviso(); try { await M.removeClient('jymens'); } catch (e) { /* */ } await jyFin(); }
+      // «Pasar a mensual», el de verdad (en su «⋯»): el registro la conserva; ni tarjeta, ni aviso, ni pieza
+      const mas = async (id, a) => { q(`.pp-clientes .tje[data-c="${id}"] .tj-b`).click(); await hasta(() => q(`.pp-ep[data-esp="${id}"]`), 4000, 'su página'); q('[data-pp="ep-mas"]').click(); (await hasta(() => q(`.pp-menu button[data-a="${a}"]:not(:disabled)`), 3000, 'su menú')).click(); };
+      await mas('jye1', 'pasar'); (await hasta(() => q('[data-pp-pasar]'), 3000, 'su pregunta')).click(); await hasta(() => M._in.CL.some(c => c.id === 'jye1'), 4000, 'el mensual'); await hasta(() => !q('.pp-ep'), 4000, 'que se cierre'); await espera(200);
+      const y = await jyRec('jyea'); igual([y.entrega, jyP().clis(y)], [{ entregada: '', fecha: '2027-01-10' }, ['jye1']], 'se pierde'); await jyPC(); ok(!q('.pp [data-pp="sentrega"][data-id="jyea"]') && !jyB('es-ent', 'jyea') && !q('.pp-clientes .tje[data-c="jye1"]'), 'sigue a la vista'); ok((await M.personal.entrega.poner('jyea', { entregada: '2027-01-12' })).error, 'y se puede marcar');
+      // borrar uno, que solo se puede si no tiene nada
+      await jxEsp('jye7', 'Vacío JY'); await jyPC(); ok(jyVe(q('.pp-clientes')).flatMap(g => g.slice(1)).some(x => x[0] === 'Vacío JY'), 'no sale'); await mas('jye7', 'borrar'); await hasta(() => !jyP().TK.has('jye7'), 4000, 'borrarlo'); await jyPC(); ok(!jyVe(q('.pp-clientes')).flatMap(g => g.slice(1)).some(x => x[0] === 'Vacío JY'), 'sigue en los grupos');
+    } finally { vaOff(); vaSinAviso(); try { await M.removeClient('jye1'); } catch (e) { /* */ } await jyFin(); }
   });
   // ---- /clientes-tareas · lote 6 ----
 

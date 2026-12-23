@@ -2911,7 +2911,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .tj .pp-ava:not(.kit){background:var(--line)}
 /* a sporadic client's card and its groups (D-786) */
 #mesa .tje .tj-b{flex:none}#mesa .tje-g+.tje-g{margin-top:22px}#mesa .tje-g>.pp-gt{margin:0;padding:0 2px 8px;font-size:14px}
-#mesa .tje-b,#mesa .tje-m{min-height:44px;transition:background var(--d1) var(--ease)}#mesa :is(.tje-b,.tje-m):hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}#mesa :is(.tje-b,.tje-m):hover .tje-k{box-shadow:inset 0 0 0 1.6px var(--ink)}#mesa .tje-c.on .tje-b:hover .tje-k{box-shadow:none}
+#mesa .tje-b,#mesa .tje-m{min-height:44px;transition:background var(--d1) var(--ease)}#mesa :is(.tje-b,.tje-m):hover{background:color-mix(in srgb,var(--panel) 55%,transparent)}#mesa :is(.tje-b,.tje-m):hover .tje-k{box-shadow:inset 0 0 0 1.6px var(--ink)}#mesa .tje-c.on .tje-b:hover .tje-k{box-shadow:none}
 #mesa .tje-m+.tje-b{border-top-left-radius:0;border-bottom-left-radius:0}#mesa .tje-m{border-top-right-radius:0;border-bottom-right-radius:0}
 #mesa :is(.tje-b,.tje-m):active{opacity:.7}#mesa :is(.tje-b,.tje-m):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 #mesa .tje-pie{margin-top:18px;padding-top:8px;border-top:1px solid var(--line2)}

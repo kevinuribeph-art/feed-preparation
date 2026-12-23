@@ -952,7 +952,7 @@
 #movil .tj-x2 .mv-clo:is(.tarde,.pend,.sin){font-weight:600}#movil .tj-x2 .mv-clo.ok svg{color:var(--ok)}#movil .tj-x2 .mv-clo+.mv-clc{border-top:1px solid var(--sep)}
 /* a sporadic client's card (D-786): its two boxes, the core's (tarjetaCSS) */
 #movil .tje-g{margin-top:22px}#movil .tje .tj-b{padding-bottom:12px}#movil .tje-b,#movil .tje-m{min-height:52px}#movil .tje-m{padding-left:11px;padding-right:11px}#movil .tje-k{width:22px;height:22px}#movil .tje-k svg{width:15px;height:15px}
-#movil .tje-x>b{font-size:15px}#movil .tje-s{font-size:13px}#movil :is(.tje-b,.tje-m):active:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent)}#movil :is(.tje-b,.tje-m):disabled:not([aria-busy]){opacity:.55}
+#movil .tje-x>b{font-size:15px}#movil .tje-s{font-size:13px}#movil :is(.tje-b,.tje-m):active:not(:disabled){background:color-mix(in srgb,var(--panel) 60%,transparent)}#movil :is(.tje-b,.tje-m):disabled:not([aria-busy]){opacity:.55}
 #movil .tje .mv-clx.tj-x2:first-child{border-top:0}
 #movil .mv-sen .casilla{margin:0 -2px 0 0}#movil .mv-sen .casilla.on{background:var(--ok);box-shadow:none;color:var(--panel-2)}#movil .mv-sen .casilla.on svg{opacity:1}#movil .campo .por.roja{color:var(--red)}
 #movil .mv-cbf{display:grid;gap:2px;margin-top:10px;padding:14px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}

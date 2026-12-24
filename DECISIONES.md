@@ -148,10 +148,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-174 · 10/11 · Menos trazo y mejores saltos de línea: «N vencidas» de la cabecera del calendario va sin subrayar y…
 - D-175 · 10/11 · Ajustes de la revisión estética, parte A del encargo: Pestañas de cliente: con la letra a 13 px… → D-215
 - D-177 · 10/11 · El panel del diseñador, plegable como el del editor: sus secciones (Diseño, Foto, Texto, Tamaño del… → D-197
-- D-740 · 22/12 · El estilo C (solo CSS): texto 400, titulares y cabeceras 800 (−0,02 a −0,03 em), cifras de fila 600, las de 20 px o más en 800 y latón (`--dato`), lo elegido 700 (`--w-on`); en el Mac, el iPhone, la entrada y «Vista cliente»
+- D-740 · 22/12 · El estilo C (solo CSS): texto 400, titulares y cabeceras 800 (−0,02 a −0,03 em), cifras de fila 600, las de 20 px o más en 800 y latón (`--dato`), lo elegido 700 (`--w-on`); en el Mac, el iPhone, la entrada y «Vista cliente» → D-798
 - D-741 · 22/12 · Lo que el estilo C no cambia: fondos, líneas, tamaños, iconos y colores de estado; siguen en 600 los botones, los rótulos sobre fotos y las sesiones
 - D-742 · 22/12 · El estilo C en el iPhone: enlaces y valores en 400, días de calendario en 600; el 500, solo en contadores, filtros sin elegir, nube y ruedas
 - D-743 · 22/12 · El oscuro del estilo C: #C4B8AC, #9A8F84 y #D07152; donde bajarían de 4,5:1 (ventanas, tarjetas del iPhone, fondos teñidos) sigue el tono de antes (`--acc-ink-p`, `--mute-p`)
+- D-798 · 24/12 · En el iPhone, las cinco cifras de «Hoy» en tinta y no en latón; la de lo que se ha pasado sigue en rojo y una a cero, en gris
 - D-750 · 22/12 · El estilo C en la web de los clientes: las reglas de D-740 (texto 400, titulares 800, cifras de «Cómo fue» en latón, lo elegido 700) con la letra Bold en `portal/fuentes/`; los huecos de los meses, medidos con 10 px y pintados con 4
 - D-751 · 22/12 · El oscuro de la web de los clientes: los tonos de D-743; sobre `--acc-soft` y `--panel-2`, la terracota de antes (`--acc-ink-p`)
 - D-752 · 22/12 · «Tu plan» con un nombre de paquete largo se corta con «…» y no ensancha la página en el teléfono; con menos de 375 px, el estado de un pago va debajo de su importe

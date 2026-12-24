@@ -45589,13 +45589,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { M._in.closeDetail(); await sinTareas(); paginaCerrada(); }
   });
 
-  prueba('JR6', 'El iPhone, el estilo C (D-740, D-742, D-743): el titular de la barra y los de sección en 800, los nombres y los enlaces en 400, lo elegido en 700 (la pestaña, «Lista», el filtro, que no se ensancha al elegirlo, y la apariencia), las cifras de «Hoy» en latón, y en oscuro nada de terracota ni de gris por debajo de 4,5:1', async () => {
+  prueba('JR6', 'El iPhone, el estilo C (D-740, D-742, D-743): el titular de la barra y los de sección en 800, los nombres y los enlaces en 400, lo elegido en 700 (la pestaña, «Lista», el filtro, que no se ensancha al elegirlo, y la apariencia), las cifras de «Hoy» en tinta (D-798), y en oscuro nada de terracota ni de gris por debajo de 4,5:1', async () => {
     const key = await tableroMovil();
     await enMovilPagina(async () => {
       const C = await nubeCara(key), d = W.document, uno = s => d.querySelector('#movil ' + s), w = s => { const e = uno(s); return e ? jrCs(e).fontWeight : 'falta ' + s; };
       try {
-        await irMovil('#hoy', '#movil .cifras'); const dato = jrTok(d.getElementById('movil'), '--dato'), red = jrTok(d.getElementById('movil'), '--red');
-        for (const e of d.querySelectorAll('#movil .cifra:not(.on):not(:disabled) .v')) { const c = jrCs(e); igual([c.fontWeight, jrEm(e)], ['800', -0.04], 'una cifra de «Hoy»'); igual(c.color, e.closest('.cifra').classList.contains('roja') ? red : dato, 'su color'); }
+        await irMovil('#hoy', '#movil .cifras'); const tinta = jrTok(d.getElementById('movil'), '--ink'), red = jrTok(d.getElementById('movil'), '--red');
+        for (const e of d.querySelectorAll('#movil .cifra:not(.on):not(:disabled) .v')) { const c = jrCs(e); igual([c.fontWeight, jrEm(e)], ['800', -0.04], 'una cifra de «Hoy»'); igual(c.color, e.closest('.cifra').classList.contains('roja') ? red : tinta, 'su color'); }
         igual([w('.tab.on'), w('.tab:not(.on)'), w('.sec-h h2')], ['700', '400', '800'], 'las pestañas y una sección');
         await jrTema('dark', () => igual(jrBajos(d.getElementById('movil')).l, [], '«Hoy» en oscuro'));
         await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); await hasta(() => uno('.fila .t1'), 4000, 'una fila');

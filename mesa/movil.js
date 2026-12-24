@@ -142,7 +142,7 @@
 #movil .cifra{position:relative;text-align:left;min-height:84px;padding:12px 14px 12px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2)}
 #movil .cifra .v{display:block;font-weight:800;font-size:30px;line-height:1;letter-spacing:-.04em}
 #movil .cifra .k{display:block;margin-top:8px;font-size:14px;line-height:1.25;color:var(--ink-2)}
-#movil .cifra:not(.on) .v{color:var(--dato)}#movil .cifra.roja .v{color:var(--red)}
+#movil .cifra:not(.on) .v{color:var(--ink)}#movil .cifra.roja .v{color:var(--red)}
 #movil .cifra.on{background:var(--ink);color:var(--on-ink);box-shadow:none}
 #movil .cifra.on .k{color:color-mix(in srgb,var(--on-ink) 78%,transparent)}
 #movil .cifra.on.roja .v{color:var(--rojo-tinta)}

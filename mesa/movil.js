@@ -728,6 +728,20 @@
 #movil .ruedas .rueda:focus-visible::after{content:'';position:absolute;top:0;bottom:0;width:88px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--focus);pointer-events:none}
 #movil .ruedas .rueda[data-rueda="h"]:focus-visible::after{right:2px}
 #movil .ruedas .rueda[data-rueda="m"]:focus-visible::after{left:2px}
+/* D-800: el cliente, en una rueda (rueda.js, la pieza de Finanzas, que manda): aquí, solo su caja, su banda, sus colores y sus medidas. Sin difuminar: la
+   pieza ya apaga lo que se aleja. --tope lo pone ella en cada nombre que no cabe: se encoge hasta --suelo y, si aún no cabe, va en dos líneas */
+#movil .mv-rcd{padding:8px 8px 10px}
+#movil .mv-rcli{--fila:40px;--ve:206px;--esq:12px;--tam:20px;--tam-sel:23px;--suelo:15.5px;position:relative;width:100%;max-width:560px;height:var(--ve);margin:0 auto;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
+#movil .mv-rcli-b{position:absolute;left:12px;right:12px;top:50%;height:calc(var(--fila) + 4px);margin-top:calc(var(--fila)/-2 - 2px);border-radius:var(--esq);background:var(--bg-2);pointer-events:none}
+#movil .mv-rcli .rcol{position:relative;height:100%;padding:calc((var(--ve) - var(--fila))/2) 0;overflow:hidden scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior:contain;-webkit-user-select:none;user-select:none;outline:none}
+#movil .mv-rcli .rcol::-webkit-scrollbar{display:none}
+#movil .mv-rcli .rcol:focus-visible{border-radius:16px;box-shadow:inset 0 0 0 2px var(--focus)}
+#movil .mv-rcli .rcol>div{height:var(--fila);display:flex;align-items:center;justify-content:center;padding:0 20px;scroll-snap-align:center;font-size:min(var(--tam),var(--tope,100px));font-weight:500;line-height:1.2;color:var(--ink);will-change:transform}
+#movil .mv-rcli .rcol .sel{font-size:min(var(--tam-sel),var(--tope,100px));font-weight:600}
+#movil .mv-rcli .r-antes{flex:none;display:flex;margin-right:6px;font-style:normal}
+#movil .mv-rcli [role="option"]>span{min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#movil .mv-rcli .r-dos>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
+@media (max-height:560px){#movil .mv-rcli{--fila:34px;--ve:176px;--esq:10px;--tam:18px;--tam-sel:21px;--suelo:14px}}
 #movil .sd{touch-action:manipulation;position:relative}
 #movil .sd::after{content:'';position:absolute;inset:-2px}
 #movil .sd:disabled{color:var(--line-strong);cursor:default}
@@ -2696,7 +2710,7 @@
     if (h._arrastre) return; h._arrastre = true;
     let g = null;   // el gesto: {y0, x0, cab, ctl, arriba, tira: null|true|false, dy, m: [[t, y]]}
     const viva = () => h.isConnected && h.classList.contains('on');
-    const empezar = (x, y, t, el) => { const c = el.closest && el.closest('h2,.ex'); g = { x0: x, y0: y, cab: !!(el.closest && el.closest('.asa')) || !!(c && c.parentNode === h), ctl: !!(el.closest && el.closest('.ruedas,textarea,input,select,[contenteditable],.pp-ecapa')), arriba: h.scrollTop <= 0, tira: null, dy: 0, m: [[t, y]] }; };
+    const empezar = (x, y, t, el) => { const c = el.closest && el.closest('h2,.ex'); g = { x0: x, y0: y, cab: !!(el.closest && el.closest('.asa')) || !!(c && c.parentNode === h), ctl: !!(el.closest && el.closest('.ruedas,.mv-rcli,textarea,input,select,[contenteditable],.pp-ecapa')), arriba: h.scrollTop <= 0, tira: null, dy: 0, m: [[t, y]] }; };
     const seguir = (x, y, t) => {
       if (!g || g.tira === false) return false;
       const dx = x - g.x0, dy = y - g.y0;
@@ -2785,6 +2799,33 @@
     vivos.forEach(v => { apagarCampos(v); v.remove(); });   // un campo que ya no está (o cambió de sitio: se dibuja el nuevo)
   }
 
+  // ---------- el cliente, en una rueda (D-800): la misma en la hoja de una tarea, en una sesión o una reunión nueva y en la barra de crear ----------
+  // La pieza (rueda.js) gira y dice lo que se ve; aquí, sus clientes. Lo que se ve es lo que se guarda: quien la usa la lee (leer) al empezar cada toque y
+  // antes de redibujar o cerrar, aunque siga en marcha. Una rueda quitada no se lee nunca: fuera de la página daría la primera opción. Y el valor puesto
+  // entra siempre en ella, aunque su cliente ya no esté en la lista: si no, abrirla lo cambiaría por la primera opción sin que nadie eligiera nada
+  function ruedaCli({ primera, esp = [], alMover = () => {} }) {
+    const vistos = new Map(); let c = null, mira = null;
+    const nombre = id => { if (!id) return primera; if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || 'Cliente que ya no está'; };
+    const opciones = v => {
+      const l = [...(X().CL || []).map(x => [x.id, x.name]), ...esp.map(x => [x.id, x.txt])]; if (v && !l.some(o => o[0] === v)) l.push([v, nombre(v)]);
+      return [{ v: '', txt: primera }, ...l.map(([id, txt]) => ({ v: id, txt, antes: av(id) }))];
+    };
+    const soltar = () => { if (mira) mira.disconnect(); mira = null; c = null; };
+    return {
+      nombre, fila: id => (id ? `${av(id)}<span>${esc(nombre(id))}</span>` : esc(primera)),
+      html: '<div class="mv-rcli"><span class="mv-rcli-b" aria-hidden="true"></span></div>',
+      leer: () => (c && c.el.isConnected ? c.valor() : null),
+      armar(h, v) {
+        soltar(); const caja = h.querySelector('.mv-rcli'); if (!caja) return;
+        const r = W.RuedaComun.columna({ nombre: 'Cliente', opciones: opciones(v), valor: v, alMover: () => alMover(r.visto()), quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
+        c = r; caja.appendChild(r.el); r.colocar(v);
+        mira = new ResizeObserver(() => { if (c !== r) return; if (r.el.isConnected) r.medir(); else soltar(); }); mira.observe(caja);   // al girar el iPhone cambian el alto de la fila y el ancho
+        if (D.fonts && D.fonts.status === 'loading') D.fonts.ready.then(() => r.medir());   // los nombres se miden con su letra, no con la de mientras
+        caja.addEventListener('keydown', e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!d) return; e.preventDefault(); r.mover(d); });
+      },
+    };
+  }
+
   // ---------- editar una tarea o una nota ya creada (D-272): como Recordatorios, con «Guardar» abajo ----------
   // Cada campo cambiado es su operación (cada subtarea, la suya); una nota, solo su texto. La fecha y el cliente se despliegan dentro de
   // la misma hoja (nunca una hoja encima de otra). Sus fotos se ven (D-271, punto 1), no se añaden ni se quitan aquí.
@@ -2802,6 +2843,8 @@
     const esp = !nota && M.personal._p && M.personal._p.esps ? M.personal._p.esps() : [];   // ya leídos con la tarea (sin leer todos los tableros)
     // su aviso (D-475), dentro de la misma hoja: «Como las tareas» o el suyo; se guarda con «Guardar», como su propia operación
     const avT = !nota && hayAv() ? avDentro({ ref: 'tar|' + x.id, tipo: 'tar' }) : null, avFecha = () => (ed.fecha ? (r.hora && /^\d{2}:\d{2}$/.test(r.hora) ? X().madridISO(ed.fecha, r.hora) : ed.fecha) : '');
+    const RC = ruedaCli({ primera: 'Sin cliente', esp, alMover: v => { if (v === ed.cliente) return; ed.cliente = v; const q = h.querySelector('[data-ed-abre="cliente"] .v'); if (q) q.innerHTML = RC.fila(v); } });
+    const leerCli = () => { const v = RC.leer(); if (v != null) ed.cliente = v; };   // lo que se ve, aunque siga en marcha (D-800)
     const tira = fotos.length ? `<span class="lbl">Fotos</span><div class="mv-tira" role="list">${fotos.map((f, i) => { const q = f.w > 0 && f.h > 0 ? f.w / f.h : 4 / 5; return `<span class="mv-tf" role="listitem" aria-label="Foto ${i + 1} de ${fotos.length}" style="--r:${q.toFixed(4)}">${fotoArch('tareas', x.id, `el valor.fotos[${i}].blob`, 140 * q)}</span>`; }).join('')}</div>` : '';
     // «Hasta» (D-592): apagada de serie; al encenderla, el día siguiente y su calendario abierto (desde el día siguiente al de inicio);
     // su fecha abre el calendario; apagarla quita el fin. Mover la fecha mueve el fin con ella (la regla del núcleo, moverInicio)
@@ -2809,12 +2852,10 @@
       + (abre === 'hasta' && ed.fin ? `<div class="mv-desp">${calendarioHTML(ed.fin, mesH || ed.fin.slice(0, 7), { desde: addD(ed.fecha, 1), hasta: '9999-12-31' }, { pie: `<button type="button" class="lnk" data-ed-sinfin>Sin fin</button>` })}</div>` : '');
     const pinta = () => {
       const vivas = ed.subs.filter(y => !y.quitada), h = vivas.filter(y => y.hecha).length;
-      const cliTxt = ed.cliente ? `${av(ed.cliente)}<span>${esc(nombreCli(ed.cliente))}</span>` : 'Sin cliente';
       const fila = (k, t, v) => `<button type="button" class="campo" data-ed-abre="${k}" aria-expanded="${abre === k}"${off ? ' disabled' : ''}><span class="k">${t}</span><span class="v">${v}</span><span class="chev">${ic(abre === k ? 'arriba' : 'abajo')}</span></button>`;
-      const cli = c => `<button type="button" class="estado-op${ed.cliente === c.id ? ' on' : ''}" data-ed-cli="${esc(c.id)}"${ed.cliente === c.id ? ' aria-current="true"' : ''}>${c.id ? av(c.id) : ''}<span style="flex:1">${esc(c.name)}</span>${ed.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`;
       return `<h2>${nota ? 'Nota' : 'Tarea'}</h2>
         ${nota ? campoEd('txt', ed.txt, 'Texto de la nota', '', off) : `<textarea class="mv-ttxt" data-ed="txt" rows="2" aria-label="Texto de la tarea"${off ? ' disabled' : ''}>${esc(ed.txt)}</textarea>`}
-        ${nota ? '' : `<div class="grupo" style="margin-top:12px">${fila('fecha', 'Fecha', esc(ed.fecha ? cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha) : 'Sin fecha'))}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ed-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ed-dia="${hoy()}">Hoy</button>` })}</div>` : ''}${ed.fecha ? hastaHTML() : ''}${avT ? `<button type="button" class="campo" data-ed-abre="aviso" aria-expanded="${abre === 'aviso'}"${off ? ' disabled' : ''}><span class="k">Aviso</span><span class="v dos">${avT.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avT.html(avFecha(), off) : ''}` : ''}${fila('cliente', 'Cliente', cliTxt)}${abre === 'cliente' ? `<div class="mv-desp estados">${cli({ id: '', name: 'Sin cliente' })}${(X().CL || []).map(cli).join('')}${esp.length ? `<span class="lbl">Esporádicos</span>${esp.map(e => cli({ id: e.id, name: e.txt })).join('')}` : ''}</div>` : ''}</div>
+        ${nota ? '' : `<div class="grupo" style="margin-top:12px">${fila('fecha', 'Fecha', esc(ed.fecha ? cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha) : 'Sin fecha'))}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ed-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ed-dia="${hoy()}">Hoy</button>` })}</div>` : ''}${ed.fecha ? hastaHTML() : ''}${avT ? `<button type="button" class="campo" data-ed-abre="aviso" aria-expanded="${abre === 'aviso'}"${off ? ' disabled' : ''}><span class="k">Aviso</span><span class="v dos">${avT.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avT.html(avFecha(), off) : ''}` : ''}${fila('cliente', 'Cliente', RC.fila(ed.cliente))}${abre === 'cliente' ? `<div class="mv-desp mv-rcd">${RC.html}</div>` : ''}</div>
         <span class="lbl">Detalles</span>${campoEd('detalles', ed.detalles, 'Detalles', 'Detalles', off)}
         <span class="lbl mv-subh"><span>Subtareas</span>${vivas.length ? `<span class="num">${h}/${vivas.length}</span>` : ''}</span>${vivas.length ? `<div class="mv-barra" aria-hidden="true"><i style="width:${(h / vivas.length * 100).toFixed(1)}%"></i></div>` : ''}
         <div class="mv-subs">${vivas.map(y => `<div class="mv-sub${y.hecha ? ' hecha' : ''}"><button type="button" class="casilla" data-ed-ck="${esc(y.sid)}" role="checkbox" aria-checked="${y.hecha}" aria-label="${esc((y.hecha ? 'Hecha: ' : 'Marcar como hecha: ') + y.txt)}"${off ? ' disabled' : ''}>${ic('check', 2.5)}</button><textarea rows="1" data-ed-st="${esc(y.sid)}" aria-label="Subtarea" enterkeyhint="next"${off ? ' disabled' : ''}>${esc(y.txt)}</textarea><button type="button" class="ib mv-subx" data-ed-x="${esc(y.sid)}" aria-label="${esc('Quitar: ' + y.txt)}"${off ? ' disabled' : ''}>${ic('x')}</button></div>`).join('')}</div>
@@ -2823,7 +2864,7 @@
         <div class="pie"><div class="botones"><button type="button" class="btn sua" data-ed-a="cancelar">Cancelar</button><button type="button" class="btn pri" data-ed-a="guardar"${off ? ' disabled' : ''}>Guardar</button></div></div>`;
     };
     const firmaEd = e => JSON.stringify([e.txt.trim(), e.fecha, e.fin, e.cliente, e.detalles.trim(), e.subs.filter(y => !(y.nueva && !y.txt.trim())).map(y => [y.sid, y.txt.trim(), !!y.hecha, !!y.quitada])]), f1 = firmaEd(o1);
-    const h = hoja(pinta(), { etiqueta: nota ? 'Nota' : 'Tarea', cambios: () => firmaEd(ed) !== f1 || !!(avT && avT.cambia()), grande: true });
+    const h = hoja(pinta(), { etiqueta: nota ? 'Nota' : 'Tarea', cambios: () => { leerCli(); return firmaEd(ed) !== f1 || !!(avT && avT.cambia()); }, grande: true });
     vigilarFotos(capas);
     const crece = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };   // las subtareas ocupan las líneas que necesiten
     const CRECE = nota ? 'textarea[data-ed-st]' : 'textarea[data-ed-st],textarea[data-ed="txt"]';   // el título de una tarea también (el texto de una nota y «Detalles» crecen solos)
@@ -2837,7 +2878,7 @@
         alCasilla: o => { if (!h.isConnected) return; const sid = nuevaSub(o.txt, o.hecha); repinta(`[data-ed-st="${sid}"]`); },
         alPegarCasillas: l => { if (!h.isConnected) return; for (const y of l) if (String(y.txt).trim()) nuevaSub(y.txt, y.hecha); repinta(); } });
     };
-    const repinta = foco => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); encender(); crecer(); if (avT) avEdArmar(avT.st, h); h.scrollTop = y; vigilarFotos(capas); if (foco) { const f = h.querySelector(foco); if (f) { f.focus({ preventScroll: true }); if (f.setSelectionRange) f.setSelectionRange(f.value.length, f.value.length); } } };
+    const repinta = foco => { leerCli(); const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); encender(); crecer(); if (avT) avEdArmar(avT.st, h); RC.armar(h, ed.cliente); h.scrollTop = y; vigilarFotos(capas); if (foco) { const f = h.querySelector(foco); if (f) { f.focus({ preventScroll: true }); if (f.setSelectionRange) f.setSelectionRange(f.value.length, f.value.length); } } };
     encender();
     requestAnimationFrame(crecer);
     h.addEventListener('input', e => { if (avT) avEdInput(e, avT.st, h, avFecha()); const t = e.target; if (t.matches(CRECE)) crece(t); if (t.dataset.ed) ed[t.dataset.ed] = t.isContentEditable ? t.textContent : t.value; else if (t.dataset.edSt) { const y = ed.subs.find(z => z.sid === t.dataset.edSt); if (y) y.txt = t.value.replace(/\n/g, ' '); } });
@@ -2846,7 +2887,7 @@
     const ponFecha = f => { ed.fin = finTras(ed, f); ed.fecha = f; };   // el fin se mueve con la fecha; sin fecha, sin fin
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return;
-      const t = e.target;
+      const t = e.target; leerCli();
       if (avT && abre === 'aviso' && avT.clic(t, h)) return repinta();   // su aviso, desplegado (D-475)
       const ab = t.closest('[data-ed-abre]'); if (ab && !ab.disabled) { abre = abre === ab.dataset.edAbre ? '' : ab.dataset.edAbre; if (abre === 'hasta') mesH = ed.fin.slice(0, 7); return repinta(); }
       const sw = t.closest('[data-ed-hasta]'); if (sw && !sw.disabled) { if (ed.fin) { ed.fin = ''; if (abre === 'hasta') abre = ''; } else if (ed.fecha) { ed.fin = addD(ed.fecha, 1); abre = 'hasta'; mesH = ed.fin.slice(0, 7); } return repinta('[data-ed-hasta]'); }
@@ -2854,7 +2895,6 @@
       const d = t.closest('[data-dia]'); if (d && !d.disabled) { if (abre === 'hasta') ed.fin = d.dataset.dia; else ponFecha(d.dataset.dia); abre = ''; return repinta(); }
       const dd = t.closest('[data-ed-dia]'); if (dd && !dd.disabled) { ponFecha(dd.dataset.edDia); abre = ''; return repinta(); }
       const c = t.closest('[data-cal]'); if (c && !c.disabled) { if (abre === 'hasta') mesH = c.dataset.cal; else mes = c.dataset.cal; return repinta(); }
-      const cl = t.closest('[data-ed-cli]'); if (cl) { ed.cliente = cl.dataset.edCli; abre = ''; return repinta(); }
       const ck = t.closest('[data-ed-ck]'); if (ck && !ck.disabled) { const y = ed.subs.find(z => z.sid === ck.dataset.edCk); if (y) { y.hecha = !y.hecha; repinta(); } return; }
       const qx = t.closest('[data-ed-x]'); if (qx && !qx.disabled) { const y = ed.subs.find(z => z.sid === qx.dataset.edX); if (y) { if (y.nueva) ed.subs = ed.subs.filter(z => z !== y); else y.quitada = true; repinta(); } return; }
       if (t.closest('[data-ed-mas]')) return masSub();
@@ -3205,22 +3245,26 @@
     const T = reu ? 'Nueva reunión' : 'Nueva sesión', esp = M.personal._p && M.personal._p.esps ? M.personal._p.esps() : [];
     let abre = '', mes = (ed.fecha || hoy()).slice(0, 7), hh = '10', mm = '00', err = '';
     const fila = (k, t, val) => `<button type="button" class="campo" data-ct-abre="${k}" aria-expanded="${abre === k}"><span class="k">${t}</span><span class="v">${val}</span><span class="chev">${ic(abre === k ? 'arriba' : 'abajo')}</span></button>`;
-    const cli = c => `<button type="button" class="estado-op${ed.cliente === c.id ? ' on' : ''}" data-ct-cli="${esc(c.id)}"${ed.cliente === c.id ? ' aria-current="true"' : ''}>${av(c.id)}<span style="flex:1">${esc(c.name)}</span>${ed.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`;
-    const pinta = () => `<h2>${T}</h2><p class="ex">${esc(ed.cliente ? nombreCli(ed.cliente) : 'Elige su cliente')}</p>`
+    const RC = ruedaCli({ primera: 'Elige', esp, alMover: v => { if (v === ed.cliente) return; ed.cliente = v; const q = h.querySelector('[data-ct-abre="cliente"] .v'), x = h.querySelector('.ex'); if (q) q.innerHTML = RC.fila(v); if (x) x.textContent = bajoT(); } });
+    const bajoT = () => (ed.cliente ? RC.nombre(ed.cliente) : 'Elige su cliente'), leerCli = () => { const v = RC.leer(); if (v != null) ed.cliente = v; };   // lo que se ve, aunque siga en marcha (D-800)
+    const pinta = () => `<h2>${T}</h2><p class="ex">${esc(bajoT())}</p>`
       + `<input type="text" data-ct="txt" value="${esc(ed.txt)}" placeholder="${reu ? 'Nombre · ej.: Reunión de arranque' : 'Nombre · ej.: Sesión de pistas'}" aria-label="Nombre" maxlength="120" enterkeyhint="done" autocomplete="off">`
       + (reu ? '' : `<span class="lbl">Tipo</span><div class="mv-cxch" role="group" aria-label="Tipo">${clases.map(c => `<button type="button" class="chip solo${ed.clase === c.k ? ' on' : ''}" data-ct-clase="${c.k}" aria-pressed="${ed.clase === c.k}">${esc(c.t)}</button>`).join('')}</div>`)
       + `<div class="grupo mv-cxg">${fila('fecha', 'Fecha', ed.fecha ? esc(cap1(DS[dow(ed.fecha)]) + ' ' + corto(ed.fecha)) : 'Sin fecha')}${abre === 'fecha' ? `<div class="mv-desp">${calendarioHTML(ed.fecha, mes, null, { pie: `<button type="button" class="lnk" data-ct-dia=""${ed.fecha ? '' : ' disabled'}>Sin fecha</button><button type="button" class="lnk" data-ct-dia="${hoy()}">Hoy</button>` })}</div>` : ''}`
       + (ed.fecha ? fila('hora', 'Hora', ed.hora ? `<span class="num">${esc(ed.hora)}</span>` : 'Sin hora') + (abre === 'hora' ? `<div class="mv-desp"><div class="ruedas"><span class="banda"></span>${ruedaHTML('h', HORAS, hh)}<b class="dos">:</b>${ruedaHTML('m', MINS, mm)}</div><button type="button" class="lnk" data-ct-sinhora style="margin:4px auto 0;display:flex">Sin hora</button></div>` : '') : '')
       + (ed.fecha && avC && !M.avisos.paso(avFecha()) ? `<button type="button" class="campo" data-ct-abre="aviso" aria-expanded="${abre === 'aviso'}"><span class="k">Aviso</span><span class="v dos">${avC.dos()}</span><span class="chev">${ic(abre === 'aviso' ? 'arriba' : 'abajo')}</span></button>${abre === 'aviso' ? avC.html(avFecha(), sinRed()) : ''}` : '')
-      + (fijo ? '' : fila('cliente', 'Cliente', ed.cliente ? `${av(ed.cliente)}<span>${esc(nombreCli(ed.cliente))}</span>` : 'Elige') + (abre === 'cliente' ? `<div class="mv-desp estados">${(X().CL || []).map(cli).join('')}${esp.length ? `<span class="lbl">Esporádicos</span>${esp.map(x => cli({ id: x.id, name: x.txt })).join('')}` : ''}</div>` : ''))
+      + (fijo ? '' : fila('cliente', 'Cliente', RC.fila(ed.cliente)) + (abre === 'cliente' ? `<div class="mv-desp mv-rcd">${RC.html}</div>` : ''))
       + `</div>${err ? `<p class="resp-err" role="alert" style="margin:10px 0 0">${esc(err)}</p>` : ''}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-ct-a="no">Cancelar</button><button type="button" class="btn pri" data-ct-a="si">Crear</button></div></div>`;
-    const h = hoja(pinta(), { etiqueta: T, cambios: () => JSON.stringify(ed) !== e0 || !!(avC && avC.cambia()) });
-    const armar = () => { h.querySelectorAll('.mv-desp .ruedas [data-rueda]').forEach(rr => { if (rr.closest('.mv-av-in')) return; armarRueda(rr, x => { if (rr.dataset.rueda === 'h') hh = x; else mm = x; ed.hora = `${hh}:${mm}`; const q = h.querySelector('[data-ct-abre="hora"] .v'); if (q) q.innerHTML = `<span class="num">${esc(ed.hora)}</span>`; }); }); if (avC) avEdArmar(avC.st, h); };
-    const repinta = () => { const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); armar(); h.scrollTop = y; };
+    const h = hoja(pinta(), { etiqueta: T, cambios: () => { leerCli(); return JSON.stringify(ed) !== e0 || !!(avC && avC.cambia()); } });
+    const armar = () => { h.querySelectorAll('.mv-desp .ruedas [data-rueda]').forEach(rr => { if (rr.closest('.mv-av-in')) return; armarRueda(rr, x => { if (rr.dataset.rueda === 'h') hh = x; else mm = x; ed.hora = `${hh}:${mm}`; const q = h.querySelector('[data-ct-abre="hora"] .v'); if (q) q.innerHTML = `<span class="num">${esc(ed.hora)}</span>`; }); }); if (avC) avEdArmar(avC.st, h); RC.armar(h, ed.cliente); };
+    // la hora que se ve, aunque la rueda siga en marcha: al empezar cada toque y nunca al redibujar («Sin hora» la vacía con las ruedas aún puestas, D-799)
+    const leerHora = () => { if (abre !== 'hora') return; const [rh, rm] = ['h', 'm'].map(k => h.querySelector(`.mv-desp .ruedas [data-rueda="${k}"]`)); if (rh && rm) { hh = rh.getAttribute('aria-valuetext'); mm = rm.getAttribute('aria-valuetext'); ed.hora = `${hh}:${mm}`; } };
+    const repinta = () => { leerCli(); const y = h.scrollTop; h.innerHTML = '<div class="asa" aria-hidden="true"></div>' + pinta(); armar(); h.scrollTop = y; };
     h.addEventListener('input', e => { if (avC) avEdInput(e, avC.st, h, avFecha()); if (e.target.dataset && e.target.dataset.ct) ed.txt = e.target.value; });
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return;
       const t = e.target, q = sel => { const b = t.closest(sel); return b && !b.disabled ? b : null; };
+      leerHora(); leerCli();
       if (avC && abre === 'aviso' && avC.clic(t, h)) return repinta();   // su aviso, desplegado (D-581)
       const ab = q('[data-ct-abre]'); if (ab) { const k = ab.dataset.ctAbre; abre = abre === k ? '' : k; if (k === 'hora' && abre && !ed.hora) ed.hora = `${hh}:${mm}`; return repinta(); }
       const d = q('[data-dia]'); if (d) { ed.fecha = d.dataset.dia; abre = ''; return repinta(); }
@@ -3228,7 +3272,6 @@
       const c = q('[data-cal]'); if (c) { mes = c.dataset.cal; return repinta(); }
       if (q('[data-ct-sinhora]')) { ed.hora = ''; abre = ''; return repinta(); }
       const cl = q('[data-ct-clase]'); if (cl) { ed.clase = cl.dataset.ctClase; return repinta(); }
-      const cc = q('[data-ct-cli]'); if (cc) { ed.cliente = cc.dataset.ctCli; abre = ''; return repinta(); }
       const a = q('[data-ct-a]'); if (!a) return;
       if (a.dataset.ctA === 'no') return pedirCerrar(h);
       if (!ed.cliente) { err = 'Elige su cliente.'; abre = 'cliente'; return repinta(); }
@@ -4311,10 +4354,11 @@
       cerrarHojas(); pintar();
     });
   };
-  C.ncliente = () => {
-    const l = (X().CL || []), de = NB_DE[NUEVA.tipo] || 'la tarea';
-    const h = hoja(`<h2>Cliente de ${esc(de)}</h2><div class="estados"><button type="button" class="estado-op${NUEVA.cliente ? '' : ' on'}" data-c=""${NUEVA.cliente ? '' : ' aria-current="true"'}><span style="flex:1">Sin cliente</span>${NUEVA.cliente ? '' : `<span class="ck">${ic('check', 2.25)}</span>`}</button>${l.map(c => `<button type="button" class="estado-op${NUEVA.cliente === c.id ? ' on' : ''}" data-c="${esc(c.id)}"${NUEVA.cliente === c.id ? ' aria-current="true"' : ''}>${av(c.id)}<span style="flex:1">${esc(c.name)}</span>${NUEVA.cliente === c.id ? `<span class="ck">${ic('check', 2.25)}</span>` : ''}</button>`).join('')}</div><div class="pie"><div class="botones"><button type="button" class="btn sua ancho" data-a2="cancelar">Cerrar</button></div></div>`, { etiqueta: 'Cliente de ' + de });
-    h.addEventListener('click', e => { if (!h.isConnected) return; const b = e.target.closest('[data-c]'); if (b) { NUEVA.cliente = b.dataset.c; cerrarHojas(); pintar(); } else if (e.target.closest('[data-a2]')) cerrarHojas(); });
+  C.ncliente = () => {   // la rueda y «Listo»: girarla no cambia nada (D-800)
+    const de = NB_DE[NUEVA.tipo] || 'la tarea', RC = ruedaCli({ primera: 'Sin cliente' });
+    const h = hoja(`<h2>Cliente de ${esc(de)}</h2>${RC.html}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>`, { etiqueta: 'Cliente de ' + de });
+    RC.armar(h, NUEVA.cliente || '');
+    h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas(); const v = RC.leer(); if (v != null) NUEVA.cliente = v; cerrarHojas(); pintar(); });
   };
 
   // ---------- los avisos (D-474, D-475): la pantalla «Avisos» (desde «Ajustes», D-520), la fila «Aviso» de cada cosa y lo que dijo Zernio ----------

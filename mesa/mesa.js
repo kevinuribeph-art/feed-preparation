@@ -9581,7 +9581,7 @@ ${TK_FUENTES}
       return ts;
     };
     const poner = (ref, tipo, fecha, titulo, cuerpo, abrir, salta) => {
-      for (const t of avMomentos(fecha, avEfectivo(ref, tipo))) if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); if (salta && salta.includes(iso)) continue; out.push({ k: ref + '|' + iso, t: iso, tipo, titulo: avCorte(titulo(t), 120), cuerpo: avCorte(cuerpo, 160), abrir }); }
+      for (const t of avMomentos(fecha, avEfectivo(ref, tipo))) if (t > t0 && t <= max) { const iso = new Date(t).toISOString(); if (salta && salta.includes(iso)) continue; out.push({ k: ref + '|' + iso, t: iso, tipo, titulo: avCorte(titulo(t), 120), cuerpo: avCorte(cuerpo, 160), abrir: typeof abrir === 'function' ? abrir(t) : abrir }); }
     };
     const boards = ((await idbAll('boards')) || []).map(b => (S && b && b.key === S.key ? S : b))   // the open one as it is now, saved or not
       .filter(b => b && b.key && b.client && !esContenido(b.client) && String(b.month || '') >= addMonths(hoy.slice(0, 7), -2));
@@ -9616,7 +9616,7 @@ ${TK_FUENTES}
       if (!ve([].concat(r.clientes || [], r.cliente || []), 'tarea')) continue;
       const fecha = avHora(r.hora) ? madridISO(r.fecha, r.hora) : r.fecha, clis = [...new Set([].concat(r.clientes || [], r.cliente || []))].filter(Boolean).map(nomCli).join(' · ');
       const txt = String(r.txt || (r.tipo === 'sesion' ? 'Sesión' : 'Tarea')).split('\n')[0];
-      poner('tar|' + r.id, r.tipo === 'sesion' ? 'ses' : 'tar', fecha, t => `${avCuando(t, fecha)} · ${txt}`, clis, r.tipo === 'sesion' ? `ses/${r.id}` : 'tareas');
+      poner('tar|' + r.id, r.tipo === 'sesion' ? 'ses' : 'tar', fecha, t => `${avCuando(t, fecha)} · ${txt}`, clis, r.tipo === 'sesion' ? `ses/${r.id}` : t => (madParts(t).day < r.fecha ? `tareas/semana/${r.fecha}` : 'tareas'));   // a task's, days before: «Esta semana», where it is then, with its day (opened when it has come, the iPhone goes to Hoy, D-796)
     }
     for (const r of (ENT ? ENT.values() : [])) if (r && !r.borrado && cobDia(r.fecha) && !cobDia(r.entregada) && ve([r.cliente], 'entrega')) poner('ent|' + r.id, 'ent', r.fecha, t => `${avCuando(t, r.fecha)} · Entrega${r.que ? ': ' + r.que : ''}`, nomCli(r.cliente), `cli/${r.cliente}`);
     for (const c of (CAMP ? CAMP.values() : [])) {

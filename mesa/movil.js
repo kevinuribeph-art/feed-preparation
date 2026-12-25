@@ -2208,6 +2208,7 @@
   // otras. Qué va en cada una, en qué grupo y orden, su número y lo de la derecha de cada fila lo da el núcleo (M.personal.partes); aquí, los
   // clientes elegidos y lo que se está guardando, ya en su sitio. Las notas no salen (D-766), salvo una sin sitio, al final de «Sin fecha»
   const TK_PARTES = () => (M.personal && M.personal.partes ? M.personal.partes.l : []), parteTk = () => (TK_PARTES().some(p => p.k === RUTA.a) ? RUTA.a : 'hoy'), rutaTk = k => (k === 'hoy' ? 'tareas' : 'tareas/' + k);
+  const tkDia = d => (/^\d{4}-\d\d-\d\d$/.test(d) && TK_PARTES().length ? M.personal.partes.de(d) : '');   // en qué parte cae hoy un día
   // una fila con lo que se está guardando de ella que la cambia de sitio (otra fecha, otro día de fin, hecha): lo demás lo pone tareaHTML
   function tkEnCola(x) {
     const hop = enCurso(null, x.id, 'tarea'); if (hop) x = { ...x, hecha: hop.valor.hecha ? x.hecha || new Date().toISOString() : null };
@@ -2462,7 +2463,7 @@
   let ULT_P = '', ULT_A = '', ULT_B = '';
   async function pintar() {
     if (raiz.hidden) return;   // la Mesa aún se está abriendo: sin los clientes leídos, las tareas salían sin el suyo y no se corregían. arrancar() pinta al acabar (D-794)
-    if (RUTA.p === 'tareas' && RUTA.a && parteTk() === 'hoy') return ir('tareas', 'sustituir');   // #tareas/notas (de antes) y cualquier otra: a Hoy, sin dejar entrada (D-762)
+    if (RUTA.p === 'tareas' && RUTA.a && (RUTA.b || parteTk() === 'hoy')) return ir(rutaTk(tkDia(RUTA.b) || parteTk()), 'sustituir');   // #tareas/semana/<día>, la de un aviso: la parte donde está hoy ese día (D-796); #tareas/notas (de antes) y cualquier otra: a Hoy, sin dejar entrada (D-762)
     const n = ++pintando, r = RUTA;
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba
     const entra = r.p === 'ses' && (ULT_P !== 'ses' || ULT_A !== r.a);   // una sesión, al entrar en ella: plegada y leída otra vez (D-275)

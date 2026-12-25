@@ -46984,6 +46984,46 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await abre(); W.document.querySelector('#movil .titulo h1').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await hasta(() => !jzTipos(), 2000, 'tocar fuera ya no los pliega');
     });
   });
+
+  prueba('JZ4', 'Adónde lleva el aviso de una tarea (D-796): el que llega antes de su día, a «Esta semana», con su día; el de su día, a Hoy; unas horas antes que cruzan la medianoche, también; con su día de Madrid; ni su texto, ni su hora, ni su clave cambian; una sesión, a su página', async () => {
+    relojEn('2026-11-05T09:00:00+01:00');
+    try {
+      await sinTareas(); await tablero([pub(1)]);
+      await jzPone([{ id: 'tkjz4a', txt: 'JZ4 con hora', fecha: '2026-11-20', hora: '08:00', cliente: CLIENTE }, { id: 'tkjz4b', txt: 'JZ4 sin hora', fecha: '2026-11-21' }, { id: 'tkjz4c', txt: 'JZ4 de varios días', fecha: '2026-11-24', fin: { fecha: '2026-11-27' } }, { id: 'tkjz4d', txt: 'JZ4 de madrugada', fecha: '2026-11-28', hora: '00:30' }]);
+      await taSes('ss-jz4', { txt: 'JZ4 sesión', fecha: '2026-11-22', hora: '10:00', clientes: [CLIENTE] });
+      for (const [ref, c] of [['tkjz4a', ['1h', '1d', '1s', { n: 12, u: 'h' }]], ['tkjz4b', ['1h', '1d', { n: 10, u: 'h' }]], ['tkjz4c', ['1d', '1h']], ['tkjz4d', [{ n: 10, u: 'm' }, '1h']], ['ss-jz4', ['1d', '1h']]]) ok((await M.avisos.cosa('tar|' + ref, c)).ok, 'sin su aviso: ' + ref);
+      const L = (await M.avisos.lista()).avisos, de = id => L.filter(a => a.k.startsWith(`tar|${id}|`)).map(a => [a.t, a.abrir]);
+      igual(de('tkjz4a'), [['2026-11-13T07:00:00.000Z', 'tareas/semana/2026-11-20'], ['2026-11-19T07:00:00.000Z', 'tareas/semana/2026-11-20'], ['2026-11-19T19:00:00.000Z', 'tareas/semana/2026-11-20'], ['2026-11-20T06:00:00.000Z', 'tareas']], 'con hora: 1 semana, 1 día, 12 h y 1 h antes');
+      igual(de('tkjz4b'), [['2026-11-20T08:00:00.000Z', 'tareas/semana/2026-11-21'], ['2026-11-20T22:00:00.000Z', 'tareas/semana/2026-11-21'], ['2026-11-21T07:00:00.000Z', 'tareas']], 'sin hora: 1 día, 10 h y 1 h antes');
+      igual(de('tkjz4c'), [['2026-11-23T08:00:00.000Z', 'tareas/semana/2026-11-24'], ['2026-11-24T07:00:00.000Z', 'tareas']], 'de varios días: por el primero');
+      igual(de('tkjz4d'), [['2026-11-27T22:30:00.000Z', 'tareas/semana/2026-11-28'], ['2026-11-27T23:20:00.000Z', 'tareas']], 'de madrugada: el día es el de Madrid, no el de UTC');
+      igual(de('ss-jz4').map(x => x[1]), ['ses/ss-jz4', 'ses/ss-jz4'], 'una sesión');
+      const a = L.find(x => x.k === 'tar|tkjz4a|2026-11-19T07:00:00.000Z'); igual([a.tipo, a.titulo, a.cuerpo], ['tar', 'Mañana 08:00 · JZ4 con hora', NOMBRE], 'su texto');
+      ok(L.every(x => /^[A-Za-z0-9][A-Za-z0-9/_.~:|%-]*$/.test(x.abrir) && x.abrir.length <= 300), 'un destino que el servidor no admite');
+    } finally { relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+
+  prueba('JZ5', 'Tocar el aviso de una tarea la enseña (D-796): la víspera, en «Esta semana»; ese día o después, en Hoy; con la app abierta o de cero; la dirección queda limpia y no deja entrada en «atrás»; un día que no es un día, a su parte', async () => {
+    try {
+      await sinTareas(); await tablero([pub(1)]); await M.flush();
+      await jzPone([{ id: 'tkjz5a', txt: 'JZ5 la del aviso', fecha: '2026-11-06', cliente: CLIENTE }, { id: 'tkjz5b', txt: 'JZ5 lejos', fecha: '2026-12-15' }]);
+      const aHoy = () => irMovil('#hoy', '#movil .cifras');
+      // «atrás» vuelve a Hoy de una vez (history.length no sirve: se queda en 50, y en la batería entera ya lo está)
+      const va = async (h, sale, id, h1) => { W.location.hash = '#' + h; await hasta(() => W.location.hash === '#' + sale, 3000, `#${h} no acaba en #${sale}`); await espera(80); if (id) ok(jvFila(id), `#${h}: su tarea no está`); if (h1) igual(jvH1(), h1, '#' + h);
+        W.history.back(); await hasta(() => W.location.hash !== '#' + sale, 3000, `#${h}: «atrás» no se mueve`); await espera(120); igual(W.location.hash, '#hoy', `#${h} dejó otra entrada`); ok(W.document.querySelector('#movil .cifras'), `#${h}: «atrás» no pinta Hoy`); };
+      await enMovilPagina(async () => {
+        W.MESA._test.reloj(Date.parse('2026-11-05T09:00:00+01:00')); await M.movil.releer(); await aHoy();
+        await va('tareas/semana/2026-11-06', 'tareas/semana', 'tkjz5a', 'Tareas de la semana');
+        await va('tareas/semana/2026-12-15', 'tareas/semana', 'tkjz5b');
+        await va('tareas/semana/loquesea', 'tareas/semana'); await va('tareas/sinfecha/x', 'tareas/sinfecha');
+        // el aviso de ayer, tocado hoy; y dos días después (se ha pasado)
+        for (const d of ['06', '08']) { W.MESA._test.reloj(Date.parse(`2026-11-${d}T00:05:00+01:00`)); await M.movil.releer(); await va('tareas/semana/2026-11-06', 'tareas', 'tkjz5a', 'Tareas de hoy'); }
+        // de cero
+        await jzDeCero('tareas/semana/2026-11-06', { iso: '2026-11-05T09:00:00+01:00' }); igual([W.location.hash, jzClis()], ['#tareas/semana', { tkjz5a: NOMBRE, tkjz5b: '' }], 'de cero, la víspera');
+        await jzDeCero('tareas/semana/2026-11-06', { iso: '2026-11-06T09:00:00+01:00' }); igual([W.location.hash, jzClis()], ['#tareas', { tkjz5a: NOMBRE }], 'de cero, ese día');
+      }, { w: 375, h: 667 });
+    } finally { await sinTareas(); }
+  });
   // ---- /clientes-tareas · lote 7 ----
 
 

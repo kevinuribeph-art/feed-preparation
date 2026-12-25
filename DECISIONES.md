@@ -678,6 +678,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-787 · 23/12 · «Entregar» y «Cobrar» se marcan en la tarjeta, con «Deshacer»; el importe abre sus cobros; se queda un segundo en su sitio
 - D-789 · 23/12 · Una entrega de sesión pasada de fecha sale en «Se ha pasado» de Avisos y Hoy, y en «Inicio»
 - D-790 · 23/12 · Cada tarjeta de cliente lleva su frase entera para un lector de pantalla
+- D-794 · 25/12 · El iPhone no pinta ni lee nada hasta que la Mesa ha abierto: abierta de cero en Tareas, cada tarea sale con su cliente y sus filtros
 
 ## Sustituidas
 

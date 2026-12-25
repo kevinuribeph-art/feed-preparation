@@ -2459,6 +2459,7 @@
   function pintarSiQuieto() { if (enUso()) { PEND_PINTAR = true; return; } pintar(); }   // un campo en uso no se rehace desde fuera (D-112)
   let ULT_P = '', ULT_A = '', ULT_B = '';
   async function pintar() {
+    if (raiz.hidden) return;   // la Mesa aún se está abriendo: sin los clientes leídos, las tareas salían sin el suyo y no se corregían. arrancar() pinta al acabar (D-794)
     if (RUTA.p === 'tareas' && RUTA.a && parteTk() === 'hoy') return ir('tareas', 'sustituir');   // #tareas/notas (de antes) y cualquier otra: a Hoy, sin dejar entrada (D-762)
     const n = ++pintando, r = RUTA;
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba

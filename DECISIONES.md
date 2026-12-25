@@ -302,7 +302,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-269 · 20/11 · La cara de la Mesa en el iPhone y su entrada: `movil.html` (`<html data-movil>`) con la misma CSP… → D-271, D-276
 - D-270 · 20/11 · Cambiar desde el iPhone: cada cambio es una operación que se apunta primero en el iPhone… → D-271
 - D-271 · 20/11 · Ajustes de la Mesa en el iPhone tras probarla: 1 → D-522, D-740
-- D-272 · 20/11 · Editar una tarea o una nota ya creada desde el iPhone: Tocar una tarea abre su hoja ya lista para… → D-286, D-740
+- D-272 · 20/11 · Editar una tarea o una nota ya creada desde el iPhone: Tocar una tarea abre su hoja ya lista para… → D-286, D-740, D-800
 - D-273 · 20/11 · Alta de clientes en el portal con correo de bienvenida: Orden: `node tools/web.mjs alta…
 - D-274 · 20/11 · Las cuentas de los clientes solo entran en el portal, nunca en la Mesa
 - D-275 · 20/11 · Una sesión entera en el iPhone: Tocar una sesión en Hoy o en Tareas abre su pantalla (antes, una…
@@ -444,7 +444,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-421 · 30/11 · Las líneas entre filas, también en oscuro: en oscuro, `--line2` pasa de #2F2822 (el mismo color que…
 - D-423 · 30/11 · La campaña en el iPhone: desde el iPhone se añaden, cambian y borran (deslizando, con «Deshacer»)… → D-462, D-463
 - D-424 · 30/11 · «Clientes» en el iPhone: bajo cada cliente, su campaña en marcha y la línea de su factura más… → D-509, D-768, D-772, D-786
-- D-425 · 30/11 · Crear una sesión o una reunión desde el iPhone: «Nuevo» de un esporádico ofrece Tarea · Nota ·… → D-580
+- D-425 · 30/11 · Crear una sesión o una reunión desde el iPhone: «Nuevo» de un esporádico ofrece Tarea · Nota ·… → D-580, D-800
 - D-426 · 30/11 · Marcar una entrega entregada desde el iPhone: cada entrega lleva la casilla de una tarea; marcada… → D-509
 - D-427 · 30/11 · «Eliminar» al deslizar, en terracota: en el iPhone, el botón «Eliminar» de una fila deslizada va en…
 - D-428 · 30/11 · Los iconos de «Nuevo» de un esporádico en el iPhone, a su tamaño: la hoja «Nuevo» de la página de…
@@ -537,8 +537,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-574 · 03/12 · «Del cliente» solo cuando hay algo que leer: en la ventana de una publicación del Mac, la caja «Del…
 - D-575 · 03/12 · Una collab puede nombrar a su socio: el socio de una collab es el otro cliente que tiene la misma…
 - D-577 · 03/12 · Qué pago es de qué mes, lo que sigue tras D-627 y D-630: la regla del núcleo (`M._in.cob.pagosMes`, `delMes`) → D-627, D-630
-- D-580 · 03/12 · La barra de Tareas crea los cuatro: en Tareas del iPhone, la barra de arriba crea una tarea, una… → D-765, D-766
-- D-581 · 03/12 · La campana de una tarea nueva y el aviso de una sesión nueva: en la barra, una tarea con fecha…
+- D-580 · 03/12 · La barra de Tareas crea los cuatro: en Tareas del iPhone, la barra de arriba crea una tarea, una… → D-765, D-766, D-800
+- D-581 · 03/12 · La campana de una tarea nueva y el aviso de una sesión nueva: en la barra, una tarea con fecha… → D-800
 - D-582 · 03/12 · Crear en el día del calendario de un cliente: en el calendario del mes de un cliente en el iPhone…
 - D-584 · 05/12 · La ventana del día crea: en todos los calendarios del Mac (el del tablero, el de «Solo contenido»…
 - D-585 · 05/12 · El clic derecho de un día, el de su ventana: en Semana y Mes de Tareas y en el calendario de una… → D-613
@@ -681,6 +681,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-794 · 25/12 · El iPhone no pinta ni lee nada hasta que la Mesa ha abierto: abierta de cero en Tareas, cada tarea sale con su cliente y sus filtros
 - D-795 · 25/12 · La barra de crear de Tareas del iPhone, vacía, se pliega al cambiar de parte, también desde el botón de la app; con algo escrito o con su campo en uso, se queda
 - D-796 · 25/12 · El aviso de una tarea que llega antes de su día abre «Esta semana» del iPhone; el de su día, o el de ayer tocado hoy, Hoy
+- D-799 · 25/12 · La hora del iPhone, más grande: filas de 40, la elegida a 25, bordes difuminados; con 700 px de alto o menos, como antes; al girar o crear en marcha vale la hora que se ve
+- D-800 · 25/12 · El cliente se elige en una rueda en el iPhone: en una tarea, en una sesión o reunión nueva y en la barra de crear (con «Listo»); lo que se ve es lo que se guarda; uno que ya no está sigue puesto
+- D-801 · 25/12 · `mesa/rueda.js` es la pieza de Finanzas y Personal byte a byte: manda la de allí y aquí no se toca a mano
 
 ## Sustituidas
 

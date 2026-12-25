@@ -18,7 +18,11 @@
 // JN3 un archivo que la rama cambió frente a origin/main (o MESA_BASE) sube su ?v= en cada página que lo pide (el worker, FOTOS_V): sube,
 //     no basta con que cambie (un número ya usado puede estar guardado un año); lo que solo va por detrás de la base, no cuenta
 // JN4 cada fallo se ve: sin la regla, la caché larga para todo, un .js sin ?v=, un archivo cambiado sin subir su ?v= o FOTOS_V
+// ---- ruedas · lote 2 ---- rueda.js, la pieza de Finanzas y Personal (D-801)
+// RU14 su primera línea lleva el sha256 de todo lo que va debajo: nadie la ha tocado a mano
+// RU15 es igual, byte a byte, que la de Finanzas (origin/main), si su repo está al lado del nuestro; si no está, lo dice y sigue
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, existsSync, rmSync, cpSync, readdirSync, statSync, unlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -245,6 +249,13 @@ try {
   ok(!olvidados(MESA, deMain, disco).length, 'JN4 una rama que va por detrás de la base en un archivo que no tocó, JN3 no dice nada', olvidados(MESA, deMain, disco).join(', '));
   ok(olvidados(MESA, deMain, deMain).some(x => x.startsWith('vigia.js cambió')), 'JN4 y si la rama lo cambió (su punto de partida es la base), JN3 sí lo dice');
   ok(olvidados(MESA, () => null)[0] === 'la base no tiene mesa/index.html', 'JN4 una base sin mesa/ (anterior a D-276), JN3 falla en vez de no comparar nada');
+  // RU14 y RU15
+  const huellaMal = b => { const t = b.toString('utf8'), k = t.indexOf('\n'), m = /^\/\/ v\d+ · ([0-9a-f]{64})$/.exec(t.slice(0, k)); return !m || m[1] !== createHash('sha256').update(t.slice(k + 1)).digest('hex'); };
+  const pieza = readFileSync(join(MESA, 'rueda.js'));
+  ok(!huellaMal(pieza), 'RU14 rueda.js lleva la huella de lo que trae: no se toca a mano, manda la de Finanzas');
+  ok(huellaMal(Buffer.from(pieza.toString('utf8').replace('OPACIDAD = [1,', 'OPACIDAD = [.9,'))) && huellaMal(Buffer.from('(function () {})();\n')), 'RU14 y con un cambio dentro, o sin su huella, lo dice');
+  let otra = null; try { const g = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(); otra = execFileSync('git', ['-C', join(dirname(g), '..', 'finanzas-personal'), 'show', 'origin/main:app/rueda.js'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { /* no está al lado (la Action) */ }
+  if (otra) ok(otra.equals(pieza), 'RU15 rueda.js es la de Finanzas, byte a byte'); else console.log('  --    RU15 sin comparar: el repo de Finanzas no está al lado');
 } catch (e) { ok(false, 'la prueba se cortó', (e && (e.stderr ? String(e.stderr) : e.stack)) || e); }
 finally { rmSync(tmp, { recursive: true, force: true }); }
 console.log(fallos ? `${fallos} fallos de ${n}` : `todo bien (${n})`);

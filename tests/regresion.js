@@ -46963,6 +46963,27 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       }, { w: 375, h: 667 });
     } finally { await sinTareas(); }
   });
+
+  prueba('JZ3', 'La barra de crear, vacía, se pliega al cambiar de parte aunque no la toque un dedo (D-795): la app pulsa con click(), sin pointerdown; con el tipo ya cambiado vuelve a Tarea; con texto a medias sigue con su tipo; con el campo en uso, sus tipos se quedan; con el dedo, como siempre', async () => {
+    await jvEn(async () => {
+      const abre = async () => { const i = jzCampo(); i.focus(); if (!W.document.hasFocus()) i.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); await espera(60); ok(jzTipos(), 'al tocar el campo no salen sus tipos'); }, cierraTeclado = async () => { jzCampo().blur(); await espera(60); ok(jzTipos(), 'control: soltar el campo ya los plegaba'); };
+      const tipo = () => W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-ntipo].on').dataset.ntipo;
+      for (const v of ['semana', 'sinfecha', 'hoy']) { await abre(); await cierraTeclado(); await jvParte(v); ok(!jzTipos(), 'siguen abiertos en ' + v); }
+      // la pestaña, pulsada igual, desde otra parte
+      await jvParte('semana'); await abre(); await cierraTeclado(); clicCara('#movil .tabs [data-ir="tareas"]'); await hasta(() => W.location.hash === '#tareas', 3000, 'la pestaña'); await espera(60); ok(!jzTipos(), 'siguen abiertos con la pestaña');
+      // con el tipo ya cambiado y nada escrito
+      await abre(); clicCara('#movil .mv-nb[data-nb="t"] [data-ntipo="sesion"]'); await espera(60); await cierraTeclado(); await jvParte('semana'); igual([jzTipos(), tipo()], [false, 'tarea'], 'el tipo cambiado');
+      // con algo escrito, se queda como estaba
+      await abre(); clicCara('#movil .mv-nb[data-nb="t"] [data-ntipo="reunion"]'); await espera(60); jzCampo().value = 'JZ3 a medias'; jzCampo().dispatchEvent(new W.Event('input', { bubbles: true })); jzCampo().blur(); await espera(60);
+      await jvParte('sinfecha'); igual([jzTipos(), tipo(), jzCampo().value], [true, 'reunion', 'JZ3 a medias'], 'lo escrito a medias');
+      jzCampo().value = ''; jzCampo().dispatchEvent(new W.Event('input', { bubbles: true })); await jvParte('hoy'); igual([jzTipos(), tipo()], [false, 'tarea'], 'vacía otra vez');
+      // con el campo en uso (un teclado de verdad conectado): sigue siendo el mismo, con sus tipos
+      await abre(); const i = jzCampo(); await jvParte('semana'); igual([W.document.activeElement === i, i.isConnected, jzTipos()], [true, true, true], 'el campo en uso'); i.blur();
+      // con el dedo
+      await abre(); jzCampo().blur(); const b = W.document.querySelector('#movil [data-a="tvista"][data-v="hoy"]'); b.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); b.click(); ok(!jzTipos(), 'el dedo ya no los pliega en su mismo toque, antes de pintar la otra parte'); await hasta(() => W.location.hash === '#tareas', 3000, 'el dedo no cambia de parte'); await espera(80); ok(!jzTipos(), 'con el dedo');
+      await abre(); W.document.querySelector('#movil .titulo h1').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await hasta(() => !jzTipos(), 2000, 'tocar fuera ya no los pliega');
+    });
+  });
   // ---- /clientes-tareas · lote 7 ----
 
 

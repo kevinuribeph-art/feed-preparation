@@ -2286,6 +2286,7 @@
   const NB_PHD = { tarea: 'Tarea para el', sesion: 'Sesión el', reunion: 'Reunión el' }, diaMin = d => `${DS[dow(d)]} ${+d.slice(8, 10)}`;   // la del día: «Tarea para el mié 9»
   const nbDe = k => (k === 'd' ? NUEVA_D : NUEVA);
   const nbSinNada = st => !String(st.txt).trim() && !st.fecha && !st.cliente && st.aviso == null, nbVacia = st => nbSinNada(st) && !st.tipo;
+  const nbEnUso = () => { const a = D.activeElement; return !!(a && raiz.contains(a) && a.matches('.mv-nb[data-nb="t"] [data-nueva]')); };   // se está escribiendo en la de Tareas
   const nbVaciar = k => { const st = nbDe(k); st.txt = ''; st.tipo = ''; st.aviso = undefined; st.abierta = false; if (k !== 'd') { st.fecha = ''; st.cliente = ''; } const i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (i) i.value = ''; };   // también su campo: si se pintó vacía, el dibujo es el mismo y dibujar() no lo rehace
   // lo que crea cada barra, leído de la que se ve (su día y su cliente, los que se pintaron)
   function nbCtx(k) {
@@ -2298,8 +2299,9 @@
     const st = nbDe(o.k), fijo = o.k === 'd';
     if (o.parte === 'sinfecha' && st.fecha === 'no') st.fecha = '';   // «Sin fecha» elegida en otra parte: aquí ya es la de serie
     const fecha = nbFecha(st, { fijo, ...o });
-    // la de Tareas en otra parte: lo escrito se queda; vacía, vuelve a Tarea; sin fecha no hay cuándo avisar, y lo elegido se va (D-581)
-    if (!fijo && st.en !== o.parte) { if (!fecha) st.aviso = undefined; if (nbSinNada(st)) st.tipo = ''; st.en = o.parte; }
+    // la de Tareas en otra parte: lo escrito se queda; vacía, vuelve a Tarea y se pliega aunque no la haya cambiado un dedo (la app pulsa con
+    // click(), sin el pointerdown que la pliega; con su campo en uso, sus tipos siguen, D-795); sin fecha no hay cuándo avisar, y lo elegido se va (D-581)
+    if (!fijo && st.en !== o.parte) { if (!fecha) st.aviso = undefined; if (nbSinNada(st)) { st.tipo = ''; if (!nbEnUso()) st.abierta = false; } st.en = o.parte; }
     const off = sinRed(), tipo = st.tipo || 'tarea', tipos = NB_TT;
     const ib = (a, i, que, puesta) => `<button type="button" class="ib${puesta ? ' puesta' : ''}" data-a="${a}" aria-label="${esc(que)}"${off ? ' disabled' : ''}>${ic(i)}</button>`;
     const seg = pl => `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear"${pl === null ? '' : ' data-nb-pl' + pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;

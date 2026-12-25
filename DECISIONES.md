@@ -679,6 +679,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-789 · 23/12 · Una entrega de sesión pasada de fecha sale en «Se ha pasado» de Avisos y Hoy, y en «Inicio»
 - D-790 · 23/12 · Cada tarjeta de cliente lleva su frase entera para un lector de pantalla
 - D-794 · 25/12 · El iPhone no pinta ni lee nada hasta que la Mesa ha abierto: abierta de cero en Tareas, cada tarea sale con su cliente y sus filtros
+- D-795 · 25/12 · La barra de crear de Tareas del iPhone, vacía, se pliega al cambiar de parte, también desde el botón de la app; con algo escrito o con su campo en uso, se queda
 
 ## Sustituidas
 

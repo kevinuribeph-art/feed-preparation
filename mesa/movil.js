@@ -387,11 +387,9 @@
 #movil .sd.otro{color:var(--faint)}
 #movil .sd.sel{background:var(--acc);color:var(--on-acc);font-weight:var(--w-on)}
 #movil .ruedas{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin-top:10px;height:170px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);overflow:hidden}
-#movil .ruedas .banda{position:absolute;left:12px;right:12px;top:50%;height:38px;margin-top:-19px;border-radius:10px;background:var(--bg-2)}
+#movil .ruedas .banda{position:absolute;left:12px;right:12px;top:50%;height:44px;margin-top:-22px;border-radius:12px;background:var(--bg-2)}
 #movil .rueda{position:relative;display:flex;flex-direction:column;align-items:center;width:84px}
-#movil .rueda span{height:32px;display:grid;place-items:center;font-size:21px;font-weight:500;color:var(--ink);opacity:calc(1 - var(--d) * .32);transform:scale(calc(1 - var(--d) * .08))}
-#movil .rueda span.sel{font-weight:800;font-size:23px}
-#movil .ruedas .dos{position:relative;font-size:23px;font-weight:800}
+#movil .ruedas .dos{position:relative;font-size:25px;font-weight:800}
 #movil .hoja{max-height:calc(100dvh - var(--sa-t) - 8px);overflow-y:auto;overscroll-behavior:contain}
 #movil .cifras.c5{grid-template-columns:repeat(6,1fr)}
 #movil .cifras.c5 .cifra{grid-column:span 2;min-height:78px;padding:11px 12px}
@@ -711,10 +709,11 @@
 #movil .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #movil .rueda{height:170px;width:84px;overflow:hidden;position:relative;outline:none}
 #movil .rueda:focus-visible{box-shadow:0 0 0 2px var(--focus);border-radius:10px}
-#movil .rueda-in{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:69px 0;overscroll-behavior:contain}
+/* D-799: la hora, con filas de 40: tres horas enteras y las de los bordes difuminadas (solo lo que gira: ni la banda ni el aro del foco) */
+#movil .rueda-in{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:65px 0;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 26%,#000 74%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 26%,#000 74%,transparent)}
 #movil .rueda-in::-webkit-scrollbar{display:none}
-#movil .rueda-in span{height:32px;display:grid;place-items:center;font-size:21px;font-weight:500;color:var(--ink);scroll-snap-align:center;opacity:calc(1 - var(--d,0) * .32);transform:scale(calc(1 - var(--d,0) * .08));font-variant-numeric:tabular-nums}
-#movil .rueda-in span.sel{font-weight:800;font-size:23px}
+#movil .rueda-in span{height:40px;display:grid;place-items:center;font-size:22px;font-weight:500;color:var(--ink);scroll-snap-align:center;opacity:calc(1 - var(--d,0) * .32);transform:scale(calc(1 - var(--d,0) * .08));font-variant-numeric:tabular-nums}
+#movil .rueda-in span.sel{font-weight:800;font-size:25px}
 #movil .ruedas .banda{pointer-events:none}
 /* D-650: each wheel takes its half, up to the box's edge: what slides (.rueda-in) is as wide as its half, so a finger anywhere on the
    left moves the hours and on the right the minutes (it was only as wide as the digits, 29 px). The numbers stay where they were: each
@@ -735,7 +734,7 @@
 #movil .sd.otro{visibility:visible;color:var(--faint)}
 #movil .cd .p i.f,#movil .leyenda i.f{background:#D9876F}#movil .cd .p i.c,#movil .leyenda i.c{background:#9A7BAA}#movil .cd .p i.r,#movil .leyenda i.r{background:#6E9A76}#movil .cd .p i.co,#movil .leyenda i.co{background:#3F7A4C}#movil .cd .p i.h,#movil .leyenda i.h{background:var(--story)}   /* los colores de la v3 por tipo */
 #movil .hoja .lnk{min-height:var(--tap);padding:0 12px;display:inline-flex;align-items:center;color:var(--acc-ink);font-weight:400}
-@media (max-height:700px){#movil .sd{height:36px;width:36px}#movil .ruedas,#movil .rueda{height:130px}#movil .rueda-in{padding:52px 0}#movil .rueda-in span{height:26px;font-size:19px}#movil .rueda-in span.sel{font-size:21px}#movil .ruedas .banda{height:30px;margin-top:-15px}}
+@media (max-height:700px){#movil .sd{height:36px;width:36px}#movil .ruedas,#movil .rueda{height:130px}#movil .rueda-in{padding:52px 0;-webkit-mask-image:none;mask-image:none}#movil .rueda-in span{height:26px;font-size:19px}#movil .rueda-in span.sel{font-size:21px}#movil .ruedas .banda{height:30px;margin-top:-15px;border-radius:10px}#movil .ruedas .dos{font-size:23px}}
 #movil .hoja{bottom:var(--kb,0px);max-height:calc(100dvh - var(--kb,0px) - var(--sa-t) - 8px)}
 #movil .hoja:has(.pie){scroll-padding-bottom:110px}
 #movil.teclado .hoja{padding-bottom:16px}#movil.teclado .hoja .pie{bottom:-16px;margin-bottom:-16px;padding-bottom:16px}
@@ -3986,11 +3985,14 @@
     return `<div class="rueda" role="spinbutton" tabindex="0" data-rueda="${nombre}" aria-label="${nombre === 'h' ? 'Hora' : 'Minutos'}" aria-valuenow="${+sel}" aria-valuetext="${esc(sel)}" aria-valuemin="${+vals[0]}" aria-valuemax="${+vals[vals.length - 1]}"><div class="rueda-in">${vals.map(v => `<span data-v="${v}"${v === sel ? ' class="sel"' : ''}>${v}</span>`).join('')}</div></div>`;
   }
   function armarRueda(el, alCambiar) {
-    const inn = el.querySelector('.rueda-in'), items = [...inn.children], H = items[0] ? items[0].getBoundingClientRect().height || 32 : 32;
+    const inn = el.querySelector('.rueda-in'), items = [...inn.children], alto = () => (items[0] ? items[0].offsetHeight : 0);
+    let H = alto() || 40, en = Math.max(0, items.findIndex(s => s.classList.contains('sel')));   // en: la opción en la que está
     const idx = () => Math.max(0, Math.min(items.length - 1, Math.round(inn.scrollTop / H)));
-    const marcar = () => { const i = idx(); items.forEach((s, j) => { const d = Math.abs(j - i); s.style.setProperty('--d', Math.min(d, 3)); s.classList.toggle('sel', j === i); }); const v = items[i].dataset.v; el.setAttribute('aria-valuenow', +v); el.setAttribute('aria-valuetext', v); return v; };
+    // al girar el iPhone cambia el alto de la fila: se mide otra vez y sigue en la misma hora (D-799)
+    const marcar = () => { const n = alto(); if (n && n !== H) { H = n; ir(en); } const i = en = idx(); items.forEach((s, j) => { const d = Math.abs(j - i); s.style.setProperty('--d', Math.min(d, 3)); s.classList.toggle('sel', j === i); }); const v = items[i].dataset.v; el.setAttribute('aria-valuenow', +v); el.setAttribute('aria-valuetext', v); return v; };
     const ir = (i, suave) => { inn.scrollTo({ top: i * H, behavior: suave && !POCO.matches ? 'smooth' : 'auto' }); };
-    const i0 = Math.max(0, items.findIndex(s => s.classList.contains('sel'))); requestAnimationFrame(() => { ir(i0); marcar(); });
+    requestAnimationFrame(() => { ir(en); marcar(); });
+    const mira = new ResizeObserver(() => { if (!el.isConnected) mira.disconnect(); else if (alto() !== H) marcar(); }); if (items[0]) mira.observe(items[0]);
     let raf = 0, t = 0;
     inn.addEventListener('scroll', () => { if (!el.isConnected) return; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (el.isConnected) marcar(); }); clearTimeout(t); t = setTimeout(() => { if (el.isConnected) alCambiar(marcar()); }, 140); }, { passive: true });   // una rueda ya quitada (la hoja se redibujó) no cambia nada
     el.addEventListener('keydown', e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!d) return; e.preventDefault(); ir(Math.max(0, Math.min(items.length - 1, idx() + d)), true); });

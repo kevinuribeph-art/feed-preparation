@@ -46907,6 +46907,125 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /clientes-tareas · lote 6 ----
 
+  // ---- clientes-tareas · lote 7 ----
+  // Tareas del iPhone abierta de cero, su barra al cambiar de parte y adónde lleva el aviso de una tarea (D-794 a D-796)
+  // movil.html abierto de cero en `ruta`, con la Mesa tardando en abrir: esta página retiene el almacén de los clientes (lo que abrir lee
+  // antes de pintar) hasta que `mientras` acaba. El reloj, puesto antes de que pinte nada
+  async function jzDeCero(ruta, { iso = '2026-11-05T10:00:00+01:00', mientras = null } = {}) {
+    const db = await new Promise((r, j) => { const x = indexedDB.open('mesa-feed'); x.onsuccess = () => r(x.result); x.onerror = () => j(x.error); });
+    let reten = true; const st = db.transaction('clients', 'readwrite').objectStore('clients'), gira = () => { if (reten) st.count().onsuccess = gira; }; gira();
+    try {
+      await new Promise(r => { fr$().onload = r; fr$().src = `../mesa/movil.html?regresion=${Date.now()}#${ruta}`; });
+      W = fr$().contentWindow; D = W.document; M = W.MESA; M._test.reloj(Date.parse(iso)); djGuarda();
+      const raiz = await hasta(() => W.document.getElementById('movil'), 5000, 'la cara');
+      ok(raiz.hidden && !M._in.CL.length, 'control: la Mesa ya había abierto');
+      W.document.dispatchEvent(new W.CustomEvent('mesa-avisos'));   // el que mesa.js da al cargar, a tiempo: a veces llega antes que movil.js (3 de 14)
+      await espera(400);
+      const visto = { hidden: raiz.hidden, pintado: !!raiz.querySelector('main'), leido: !!M.movil._L.tareas };
+      if (mientras) await mientras(raiz);
+      reten = false; await hasta(() => !raiz.hidden && raiz.querySelector('main .titulo') && M.movil._L.tareas, 10000, 'la cara abierta');
+      await espera(250); return visto;
+    } finally { reten = false; db.close(); }
+  }
+  const jzClis = () => Object.fromEntries([...W.document.querySelectorAll('#movil main .tarea')].map(t => [t.querySelector('[data-a="tver"]').dataset.id, mvTxt(t.querySelector('.cn span:last-child'))]));
+  const jzChips = () => [...W.document.querySelectorAll('#movil .filtro [data-a="tcli"]')].map(b => b.dataset.c);
+  const jzPone = l => M._in.diario.sinDiario('tareas', 'readwrite', st => l.forEach(r => st.put({ tipo: 'tarea', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z', ...r }, r.id)));
+  const jzTipos = () => { const x = W.document.querySelector('#movil .mv-nb[data-nb="t"] .mv-nb-tipos'); return !!x && !x.hidden && x.getBoundingClientRect().height > 0; };
+  const jzCampo = () => W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-nueva]');
+
+  prueba('JZ1', 'Abierta de cero en Tareas, cada tarea sale con su cliente (D-794): en «Hoy», «Esta semana» y «Sin fecha», con la Mesa tardando en abrir y con algo que pide pintar mientras (los avisos, la red, otra dirección); antes de abrir no se pinta ni se lee nada; sus filtros, también', async () => {
+    try {
+      await sinTareas(); await tablero([pub(1)]); await M.flush();
+      await jzPone([{ id: 'tkjz1hoy00001', txt: 'JZ1 hoy', fecha: '2026-11-05', cliente: CLIENTE }, { id: 'tkjz1man00001', txt: 'JZ1 mañana', fecha: '2026-11-06', cliente: CLIENTE }, { id: 'tkjz1sin00001', txt: 'JZ1 sin fecha', cliente: CLIENTE }]);
+      await enMovilPagina(async () => {
+        for (const [ruta, id] of [['tareas', 'tkjz1hoy00001'], ['tareas/semana', 'tkjz1man00001'], ['tareas/sinfecha', 'tkjz1sin00001']]) {
+          const v = await jzDeCero(ruta);
+          igual([jzClis(), jzChips()], [{ [id]: NOMBRE }, ['', CLIENTE]], `#${ruta}: su cliente y sus filtros`);
+          igual(v, { hidden: true, pintado: false, leido: false }, `#${ruta}: pintó o leyó antes de abrir`);
+        }
+        // la red que se va y vuelve, y otra dirección (el aviso que se toca), mientras abre
+        await jzDeCero('tareas', { mientras: async () => { W.dispatchEvent(new W.Event('offline')); await espera(120); } });
+        igual([jzClis(), jzCampo().disabled], [{ tkjz1hoy00001: NOMBRE }, true], 'sin conexión, con lo de este iPhone'); W.dispatchEvent(new W.Event('online')); await espera(120); ok(!jzCampo().disabled, 'al volver la red');
+        await jzDeCero('hoy', { mientras: async () => { W.location.hash = '#tareas/semana'; await espera(200); } });
+        igual([W.location.hash, jzClis()], ['#tareas/semana', { tkjz1man00001: NOMBRE }], 'otra dirección mientras abre');
+      }, { w: 375, h: 667 });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('JZ2', 'Hoy y Clientes, abiertas de cero con la Mesa tardando, como siempre (D-794; vigila lo que no cambia): sus cifras, su tarea de hoy y sus clientes; y la pestaña Tareas, después, con sus clientes', async () => {
+    try {
+      await sinTareas(); await tablero([pub(1)]); await M.flush();
+      await jzPone([{ id: 'tkjz2hoy00001', txt: 'JZ2 hoy', fecha: '2026-11-05', cliente: CLIENTE }]);
+      await enMovilPagina(async () => {
+        await jzDeCero('hoy'); await hasta(() => W.document.querySelector('#movil .cifras'), 4000, 'las cifras de Hoy'); await zbAvt(); ok(/JZ2 hoy/.test(mvTxt(W.document.querySelector('#movil main'))), 'Hoy sin su tarea');
+        clicCara('#movil .tabs [data-ir="tareas"]'); await hasta(() => jzCampo(), 4000, 'Tareas'); igual(jzClis(), { tkjz2hoy00001: NOMBRE }, 'Tareas, desde Hoy');
+        await jzDeCero('clientes'); await hasta(() => W.document.querySelector('#movil [data-a="cvista"]'), 4000, 'Clientes'); ok(mvTxt(W.document.querySelector('#movil main')).includes(NOMBRE), 'Clientes sin su cliente');
+      }, { w: 375, h: 667 });
+    } finally { await sinTareas(); }
+  });
+
+  prueba('JZ3', 'La barra de crear, vacía, se pliega al cambiar de parte aunque no la toque un dedo (D-795): la app pulsa con click(), sin pointerdown; con el tipo ya cambiado vuelve a Tarea; con texto a medias sigue con su tipo; con el campo en uso, sus tipos se quedan; con el dedo, como siempre', async () => {
+    await jvEn(async () => {
+      const abre = async () => { const i = jzCampo(); i.focus(); if (!W.document.hasFocus()) i.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); await espera(60); ok(jzTipos(), 'al tocar el campo no salen sus tipos'); }, cierraTeclado = async () => { jzCampo().blur(); await espera(60); ok(jzTipos(), 'control: soltar el campo ya los plegaba'); };
+      const tipo = () => W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-ntipo].on').dataset.ntipo;
+      for (const v of ['semana', 'sinfecha', 'hoy']) { await abre(); await cierraTeclado(); await jvParte(v); ok(!jzTipos(), 'siguen abiertos en ' + v); }
+      // la pestaña, pulsada igual, desde otra parte
+      await jvParte('semana'); await abre(); await cierraTeclado(); clicCara('#movil .tabs [data-ir="tareas"]'); await hasta(() => W.location.hash === '#tareas', 3000, 'la pestaña'); await espera(60); ok(!jzTipos(), 'siguen abiertos con la pestaña');
+      // con el tipo ya cambiado y nada escrito
+      await abre(); clicCara('#movil .mv-nb[data-nb="t"] [data-ntipo="sesion"]'); await espera(60); await cierraTeclado(); await jvParte('semana'); igual([jzTipos(), tipo()], [false, 'tarea'], 'el tipo cambiado');
+      // con algo escrito, se queda como estaba
+      await abre(); clicCara('#movil .mv-nb[data-nb="t"] [data-ntipo="reunion"]'); await espera(60); jzCampo().value = 'JZ3 a medias'; jzCampo().dispatchEvent(new W.Event('input', { bubbles: true })); jzCampo().blur(); await espera(60);
+      await jvParte('sinfecha'); igual([jzTipos(), tipo(), jzCampo().value], [true, 'reunion', 'JZ3 a medias'], 'lo escrito a medias');
+      jzCampo().value = ''; jzCampo().dispatchEvent(new W.Event('input', { bubbles: true })); await jvParte('hoy'); igual([jzTipos(), tipo()], [false, 'tarea'], 'vacía otra vez');
+      // con el campo en uso (un teclado de verdad conectado): sigue siendo el mismo, con sus tipos
+      await abre(); const i = jzCampo(); await jvParte('semana'); igual([W.document.activeElement === i, i.isConnected, jzTipos()], [true, true, true], 'el campo en uso'); i.blur();
+      // con el dedo
+      await abre(); jzCampo().blur(); const b = W.document.querySelector('#movil [data-a="tvista"][data-v="hoy"]'); b.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); b.click(); ok(!jzTipos(), 'el dedo ya no los pliega en su mismo toque, antes de pintar la otra parte'); await hasta(() => W.location.hash === '#tareas', 3000, 'el dedo no cambia de parte'); await espera(80); ok(!jzTipos(), 'con el dedo');
+      await abre(); W.document.querySelector('#movil .titulo h1').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); await hasta(() => !jzTipos(), 2000, 'tocar fuera ya no los pliega');
+    });
+  });
+
+  prueba('JZ4', 'Adónde lleva el aviso de una tarea (D-796): el que llega antes de su día, a «Esta semana», con su día; el de su día, a Hoy; unas horas antes que cruzan la medianoche, también; con su día de Madrid; ni su texto, ni su hora, ni su clave cambian; una sesión, a su página', async () => {
+    relojEn('2026-11-05T09:00:00+01:00');
+    try {
+      await sinTareas(); await tablero([pub(1)]);
+      await jzPone([{ id: 'tkjz4a', txt: 'JZ4 con hora', fecha: '2026-11-20', hora: '08:00', cliente: CLIENTE }, { id: 'tkjz4b', txt: 'JZ4 sin hora', fecha: '2026-11-21' }, { id: 'tkjz4c', txt: 'JZ4 de varios días', fecha: '2026-11-24', fin: { fecha: '2026-11-27' } }, { id: 'tkjz4d', txt: 'JZ4 de madrugada', fecha: '2026-11-28', hora: '00:30' }]);
+      await taSes('ss-jz4', { txt: 'JZ4 sesión', fecha: '2026-11-22', hora: '10:00', clientes: [CLIENTE] });
+      for (const [ref, c] of [['tkjz4a', ['1h', '1d', '1s', { n: 12, u: 'h' }]], ['tkjz4b', ['1h', '1d', { n: 10, u: 'h' }]], ['tkjz4c', ['1d', '1h']], ['tkjz4d', [{ n: 10, u: 'm' }, '1h']], ['ss-jz4', ['1d', '1h']]]) ok((await M.avisos.cosa('tar|' + ref, c)).ok, 'sin su aviso: ' + ref);
+      const L = (await M.avisos.lista()).avisos, de = id => L.filter(a => a.k.startsWith(`tar|${id}|`)).map(a => [a.t, a.abrir]);
+      igual(de('tkjz4a'), [['2026-11-13T07:00:00.000Z', 'tareas/semana/2026-11-20'], ['2026-11-19T07:00:00.000Z', 'tareas/semana/2026-11-20'], ['2026-11-19T19:00:00.000Z', 'tareas/semana/2026-11-20'], ['2026-11-20T06:00:00.000Z', 'tareas']], 'con hora: 1 semana, 1 día, 12 h y 1 h antes');
+      igual(de('tkjz4b'), [['2026-11-20T08:00:00.000Z', 'tareas/semana/2026-11-21'], ['2026-11-20T22:00:00.000Z', 'tareas/semana/2026-11-21'], ['2026-11-21T07:00:00.000Z', 'tareas']], 'sin hora: 1 día, 10 h y 1 h antes');
+      igual(de('tkjz4c'), [['2026-11-23T08:00:00.000Z', 'tareas/semana/2026-11-24'], ['2026-11-24T07:00:00.000Z', 'tareas']], 'de varios días: por el primero');
+      igual(de('tkjz4d'), [['2026-11-27T22:30:00.000Z', 'tareas/semana/2026-11-28'], ['2026-11-27T23:20:00.000Z', 'tareas']], 'de madrugada: el día es el de Madrid, no el de UTC');
+      igual(de('ss-jz4').map(x => x[1]), ['ses/ss-jz4', 'ses/ss-jz4'], 'una sesión');
+      const a = L.find(x => x.k === 'tar|tkjz4a|2026-11-19T07:00:00.000Z'); igual([a.tipo, a.titulo, a.cuerpo], ['tar', 'Mañana 08:00 · JZ4 con hora', NOMBRE], 'su texto');
+      ok(L.every(x => /^[A-Za-z0-9][A-Za-z0-9/_.~:|%-]*$/.test(x.abrir) && x.abrir.length <= 300), 'un destino que el servidor no admite');
+    } finally { relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+
+  prueba('JZ5', 'Tocar el aviso de una tarea la enseña (D-796): la víspera, en «Esta semana»; ese día o después, en Hoy; con la app abierta o de cero; la dirección queda limpia y no deja entrada en «atrás»; un día que no es un día, a su parte', async () => {
+    try {
+      await sinTareas(); await tablero([pub(1)]); await M.flush();
+      await jzPone([{ id: 'tkjz5a', txt: 'JZ5 la del aviso', fecha: '2026-11-06', cliente: CLIENTE }, { id: 'tkjz5b', txt: 'JZ5 lejos', fecha: '2026-12-15' }]);
+      const aHoy = () => irMovil('#hoy', '#movil .cifras');
+      // «atrás» vuelve a Hoy de una vez (history.length no sirve: se queda en 50, y en la batería entera ya lo está)
+      const va = async (h, sale, id, h1) => { W.location.hash = '#' + h; await hasta(() => W.location.hash === '#' + sale, 3000, `#${h} no acaba en #${sale}`); await espera(80); if (id) ok(jvFila(id), `#${h}: su tarea no está`); if (h1) igual(jvH1(), h1, '#' + h);
+        W.history.back(); await hasta(() => W.location.hash !== '#' + sale, 3000, `#${h}: «atrás» no se mueve`); await espera(120); igual(W.location.hash, '#hoy', `#${h} dejó otra entrada`); ok(W.document.querySelector('#movil .cifras'), `#${h}: «atrás» no pinta Hoy`); };
+      await enMovilPagina(async () => {
+        W.MESA._test.reloj(Date.parse('2026-11-05T09:00:00+01:00')); await M.movil.releer(); await aHoy();
+        await va('tareas/semana/2026-11-06', 'tareas/semana', 'tkjz5a', 'Tareas de la semana');
+        await va('tareas/semana/2026-12-15', 'tareas/semana', 'tkjz5b');
+        await va('tareas/semana/loquesea', 'tareas/semana'); await va('tareas/sinfecha/x', 'tareas/sinfecha');
+        // el aviso de ayer, tocado hoy; y dos días después (se ha pasado)
+        for (const d of ['06', '08']) { W.MESA._test.reloj(Date.parse(`2026-11-${d}T00:05:00+01:00`)); await M.movil.releer(); await va('tareas/semana/2026-11-06', 'tareas', 'tkjz5a', 'Tareas de hoy'); }
+        // de cero
+        await jzDeCero('tareas/semana/2026-11-06', { iso: '2026-11-05T09:00:00+01:00' }); igual([W.location.hash, jzClis()], ['#tareas/semana', { tkjz5a: NOMBRE, tkjz5b: '' }], 'de cero, la víspera');
+        await jzDeCero('tareas/semana/2026-11-06', { iso: '2026-11-06T09:00:00+01:00' }); igual([W.location.hash, jzClis()], ['#tareas', { tkjz5a: NOMBRE }], 'de cero, ese día');
+      }, { w: 375, h: 667 });
+    } finally { await sinTareas(); }
+  });
+  // ---- /clientes-tareas · lote 7 ----
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

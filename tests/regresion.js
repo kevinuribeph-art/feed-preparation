@@ -47196,6 +47196,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
           const g = W.document.createRange(); g.selectNodeContents(s); const der = Math.max(...[...g.getClientRects()].map(c => c.right)), izq = o.querySelector('.av').getBoundingClientRect().left; ok(Math.abs((izq + der) / 2 - (r.left + r.right) / 2) <= 5, `«${t}», corrido: ${Math.round(izq - r.left)} a la izquierda y ${Math.round(r.right - der)} a la derecha`); }
         ok(ruOps().some(o => o.classList.contains('r-dos')), 'ninguno en dos líneas');
         await ruGira('Cliente RU número 28'); igual(ruFila('ed'), 'Cliente RU número 28', 'el último');
+        const gira = async (t, tams) => { const i = ruOps().findIndex(o => ruTx(o) === t); for (const [w, h, f] of tams) { await ruTam(w, h); igual([ruVe(), ruFila('ed'), ruOps()[i].offsetHeight, Math.round(ruCol().scrollTop)], [t, t, f, i * f], `«${t}» a ${w}×${h}`); const o = ruOps()[i], s = o.lastElementChild, r = o.getBoundingClientRect(), g = W.document.createRange(); g.selectNodeContents(s); const der = Math.max(...[...g.getClientRects()].map(c => c.right)), izq = o.querySelector('.av').getBoundingClientRect().left; ok(Math.abs((izq + der) / 2 - (r.left + r.right) / 2) <= 5 && s.scrollWidth <= s.clientWidth + 1, `«${t}» a ${w}×${h}, corrido o cortado`); } };
+        await gira('Cliente RU número 28', [[812, 375, 34], [375, 812, 40], [874, 402, 34], [375, 667, 40]]);   // al final de la lista: sin volver a medir, saldría otro
+        await ruGira(largo); await gira(largo, [[812, 375, 34], [375, 667, 40]]);
         const fila = W.document.querySelector('#movil .hoja [data-ed-abre="cliente"]'); await ruGira(muylargo); ok(fila.scrollWidth <= fila.clientWidth + 1, 'la fila «Cliente» se sale con el nombre largo');
       } finally { L.splice(n0); }
     });
@@ -47222,6 +47225,44 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       } finally { L.splice(i, 0, g); }
       await ruTarea('tkru2'); await ruAbre('ed'); await ruGira(NOMBRE); C.corte.red = false; W.dispatchEvent(new W.Event('offline')); await espera(260); igual([!!ruHoja(), ruFila('ed'), ruVe()], [true, NOMBRE, NOMBRE], 'sin conexión');
       W.dispatchEvent(new W.Event('online')); C.corte.red = true; await espera(200); sinAviso(); clicCara('#movil .hoja [data-ed-a="guardar"]'); await xfGuardado('guardar al volver la conexión'); igual((await ruRec('tareas', t => t.id === 'tkru2')).cliente, CLIENTE, 'lo elegido');
+    });
+  });
+  prueba('RU16', 'La rueda del cliente, recién abierta, sale entera por encima de «Cancelar · Guardar» (D-800): en el iPhone pequeño, con la fila «Cliente» abajo, y tumbado; también cuando la abre «Elige su cliente.»', async () => {
+    const entera = async que => { await hasta(ruCol, 2500, 'la rueda'); await espera(650); const c = W.document.querySelector('#movil .hoja .mv-rcli').getBoundingClientRect(), p = ruHoja().querySelector('.pie').getBoundingClientRect(), h = ruHoja().getBoundingClientRect(); ok(c.bottom <= p.top + 1 && c.top >= h.top, `${que}: la rueda va de ${Math.round(c.top)} a ${Math.round(c.bottom)}, la hoja empieza en ${Math.round(h.top)} y el pie en ${Math.round(p.top)}`); };
+    await gdEnCara(async () => {
+      for (const [w, h] of [[375, 667], [874, 402]]) {
+        await ruTam(w, h); await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await ruCita('sesion', 'RU16'); ruHoja().scrollTop = 0; await ruAbre('ct'); await entera(`una sesión a ${w}×${h}`);
+        clicCara('#movil .hoja [data-ct-abre="cliente"]'); await espera(80); ruHoja().scrollTop = 0; clicCara('#movil .hoja [data-ct-a="si"]'); await entera(`«Elige su cliente.» a ${w}×${h}`);
+        clicCara('#movil .hoja [data-ct-a="no"]'); await ruCierra('«Cancelar»');
+      }
+    });
+    await ruCon(ruT(), async () => { await ruTam(874, 402); await ruTarea('tkru1'); ruHoja().scrollTop = 0; await ruAbre('ed'); await entera('una tarea, tumbado'); igual(ruVe(), NOMBRE, 'el cliente'); });
+  });
+
+  prueba('RU17', 'Tocar un nombre de la rueda lleva a él deslizándose, sin saltar (D-800), y se guarda; en la tarea, en la reunión nueva y en la barra', async () => {
+    const desliza = async que => {
+      const col = ruCol(), l = ruOps(), k = Math.min(l.length - 1, 4), fin = k * l[0].offsetHeight; ok(k >= 2 && Math.round(col.scrollTop) === 0, que + ': no empieza en la primera');
+      l[k].click(); ok(col.scrollTop < fin - 4, `${que}: ha saltado de golpe a ${Math.round(col.scrollTop)} de ${fin}`); await hasta(() => Math.round(col.scrollTop) === fin && ruVe() === ruTx(l[k]), 2500, que + ': no llega al nombre tocado'); await espera(200); return ruTx(l[k]);
+    };
+    const mas = async fn => { const L = M._in.CL, n0 = L.length; for (let k = 0; k < 6; k++) L.push({ id: 'ru-t' + k, name: 'Tocado RU ' + (k + 1) }); try { await fn(L); } finally { L.splice(n0); } };
+    await ruCon(ruT(), () => mas(async L => {
+      await ruTarea('tkru2'); await ruAbre('ed'); const t = await desliza('la tarea'); igual(ruFila('ed'), t, 'su fila'); clicCara('#movil .hoja [data-ed-a="cancelar"]'); await hasta(() => W.document.querySelector('#movil .hoja [data-desc="seguir"]'), 2000, 'la pregunta de descartar'); clicCara('#movil .hoja [data-desc="seguir"]'); await espera(80);
+      sinAviso(); clicCara('#movil .hoja [data-ed-a="guardar"]'); await xfGuardado('guardar'); igual((await ruRec('tareas', x => x.id === 'tkru2')).cliente, L.find(c => c.name === t).id, 'lo guardado');
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await ruCita('reunion', 'RU17'); await ruAbre('ct'); igual(await desliza('la reunión'), ruFila('ct'), 'su fila en la reunión');
+      const f = W.document.querySelector('#movil .hoja [data-ct-abre="cliente"] .v > span:last-child'); igual(W.getComputedStyle(f).textOverflow, 'ellipsis', 'un nombre largo, en la fila de la reunión');
+    }));
+    await gdEnCara(() => mas(async () => { await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); gdFoco(); await espera(40); clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(ruCol, 2500, 'la rueda de la barra'); await hasta(ruHoja, 1500, 'la hoja abierta'); await espera(60); await desliza('la barra'); }));
+  });
+
+  prueba('RU18', 'Si rueda.js no llega (D-801), la hoja del cliente lo dice y sus botones responden; en una tarea se guarda lo demás sin tocar su cliente', async () => {
+    await ruCon(ruT(), async () => {
+      const pieza = W.RuedaComun; W.RuedaComun = undefined;
+      try {
+        await ruTarea('tkru1'); clicCara('#movil .hoja [data-ed-abre="cliente"]'); await espera(120); ok(/Recarga la Mesa/.test(mvTxt(W.document.querySelector('#movil .hoja .mv-rcli'))), 'no lo dice'); clicCara('#movil .hoja [data-ed-ck="stru1"]'); await espera(80);
+        sinAviso(); clicCara('#movil .hoja [data-ed-a="guardar"]'); await xfGuardado('guardar'); const r = await ruRec('tareas', t => t.id === 'tkru1'); igual([r.cliente, r.subtareas[0].hecha], [CLIENTE, true], 'lo guardado');
+        await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); gdFoco(); await espera(40);
+        for (const q of ['cancelar', 'listo']) { clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(() => ruHoja() && ruHoja().querySelector('[data-a2="listo"]'), 2000, 'la hoja de la barra'); clicCara(`#movil .hoja [data-a2="${q}"]`); await ruCierra('«' + q + '»'); }
+      } finally { W.RuedaComun = pieza; }
     });
   });
   // ---- /ruedas · lote 2 ----

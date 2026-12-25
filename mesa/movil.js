@@ -781,7 +781,7 @@
 #movil .mv-scl .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #movil .mv-mat h3{margin:20px 0 8px}#movil .mv-mat h3:first-of-type{margin-top:12px}
 #movil .mv-ficha .hj svg{width:15px;height:15px}
-#movil .hoja [data-ed-abre="cliente"] .v>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#movil .hoja :is([data-ed-abre="cliente"],[data-ct-abre="cliente"]) .v>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #movil .mv-pubs b{font-weight:400;color:var(--ink-2)}
 #movil .mv-desp .selcal{background:none;box-shadow:none;padding:0 2px 6px}
 #movil .hoja .pie .mv-desc-t{margin:0 0 10px;font-size:15px;font-weight:400;color:var(--ink);text-align:center}
@@ -2817,6 +2817,7 @@
       leer: () => (c && c.el.isConnected ? c.valor() : null),
       armar(h, v) {
         soltar(); const caja = h.querySelector('.mv-rcli'); if (!caja) return;
+        if (!W.RuedaComun) { caja.innerHTML = '<p class="ex" style="margin:0;padding:16px">No se ha cargado la lista. Recarga la Mesa.</p>'; return; }   // rueda.js no llegó: lo demás de la hoja sigue
         const r = W.RuedaComun.columna({ nombre: 'Cliente', opciones: opciones(v), valor: v, alMover: () => alMover(r.visto()), quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
         // un nombre en dos líneas llenaría la fila y quedaría corrido a la izquierda: su caja, a la medida de su línea más larga (en la negrita de la elegida)
         const ajustar = () => r.el.querySelectorAll('[role="option"]>span').forEach(s => {
@@ -2828,6 +2829,11 @@
         mira = new ResizeObserver(() => { if (c !== r) return; if (r.el.isConnected) medir(); else soltar(); }); mira.observe(caja);   // al girar el iPhone cambian el alto de la fila y el ancho
         if (D.fonts && D.fonts.status === 'loading') D.fonts.ready.then(() => { if (r.el.isConnected) medir(); });   // los nombres se miden con su letra, no con la de mientras
         caja.addEventListener('keydown', e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!d) return; e.preventDefault(); r.mover(d); });
+      },
+      // recién abierta, entera por encima de «Cancelar · Guardar» (el pie va pegado abajo): lo justo, y nunca más arriba que su borde
+      traer(h) {
+        const caja = h.querySelector('.mv-rcli'), pie = h.querySelector('.pie'); if (!caja || !pie) return;
+        const a = caja.getBoundingClientRect(), falta = Math.min(a.bottom + 10 - pie.getBoundingClientRect().top, a.top - 8 - h.getBoundingClientRect().top); if (falta > 1) h.scrollTo({ top: h.scrollTop + falta, behavior: POCO.matches ? 'auto' : 'smooth' });
       },
     };
   }
@@ -2893,9 +2899,10 @@
     const ponFecha = f => { ed.fin = finTras(ed, f); ed.fecha = f; };   // el fin se mueve con la fecha; sin fecha, sin fin
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return;
-      const t = e.target; leerCli();
+      const t = e.target; if (t.closest('.mv-rcli')) return;   // un nombre tocado: la rueda va sola hasta él (leerla aquí la haría saltar)
+      leerCli();
       if (avT && abre === 'aviso' && avT.clic(t, h)) return repinta();   // su aviso, desplegado (D-475)
-      const ab = t.closest('[data-ed-abre]'); if (ab && !ab.disabled) { abre = abre === ab.dataset.edAbre ? '' : ab.dataset.edAbre; if (abre === 'hasta') mesH = ed.fin.slice(0, 7); return repinta(); }
+      const ab = t.closest('[data-ed-abre]'); if (ab && !ab.disabled) { abre = abre === ab.dataset.edAbre ? '' : ab.dataset.edAbre; if (abre === 'hasta') mesH = ed.fin.slice(0, 7); repinta(); if (abre === 'cliente') RC.traer(h); return; }
       const sw = t.closest('[data-ed-hasta]'); if (sw && !sw.disabled) { if (ed.fin) { ed.fin = ''; if (abre === 'hasta') abre = ''; } else if (ed.fecha) { ed.fin = addD(ed.fecha, 1); abre = 'hasta'; mesH = ed.fin.slice(0, 7); } return repinta('[data-ed-hasta]'); }
       if (t.closest('[data-ed-sinfin]')) { ed.fin = ''; abre = ''; return repinta('[data-ed-hasta]'); }
       const d = t.closest('[data-dia]'); if (d && !d.disabled) { if (abre === 'hasta') ed.fin = d.dataset.dia; else ponFecha(d.dataset.dia); abre = ''; return repinta(); }
@@ -3270,9 +3277,10 @@
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return;
       const t = e.target, q = sel => { const b = t.closest(sel); return b && !b.disabled ? b : null; };
+      if (t.closest('.mv-rcli')) return;   // un nombre tocado: la rueda va sola hasta él
       leerHora(); leerCli();
       if (avC && abre === 'aviso' && avC.clic(t, h)) return repinta();   // su aviso, desplegado (D-581)
-      const ab = q('[data-ct-abre]'); if (ab) { const k = ab.dataset.ctAbre; abre = abre === k ? '' : k; if (k === 'hora' && abre && !ed.hora) ed.hora = `${hh}:${mm}`; return repinta(); }
+      const ab = q('[data-ct-abre]'); if (ab) { const k = ab.dataset.ctAbre; abre = abre === k ? '' : k; if (k === 'hora' && abre && !ed.hora) ed.hora = `${hh}:${mm}`; repinta(); if (abre === 'cliente') RC.traer(h); return; }
       const d = q('[data-dia]'); if (d) { ed.fecha = d.dataset.dia; abre = ''; return repinta(); }
       const dd = t.closest('[data-ct-dia]'); if (dd && !dd.disabled) { ed.fecha = dd.dataset.ctDia; if (!ed.fecha) { ed.hora = ''; avC = avNueva(); } abre = ''; return repinta(); }   // sin fecha no hay cuándo avisar: lo elegido se va
       const c = q('[data-cal]'); if (c) { mes = c.dataset.cal; return repinta(); }
@@ -3280,7 +3288,7 @@
       const cl = q('[data-ct-clase]'); if (cl) { ed.clase = cl.dataset.ctClase; return repinta(); }
       const a = q('[data-ct-a]'); if (!a) return;
       if (a.dataset.ctA === 'no') return pedirCerrar(h);
-      if (!ed.cliente) { err = 'Elige su cliente.'; abre = 'cliente'; return repinta(); }
+      if (!ed.cliente) { err = 'Elige su cliente.'; abre = 'cliente'; repinta(); return RC.traer(h); }
       const avVivo = avC && ed.fecha && !M.avisos.paso(avFecha());   // en lo que ya pasó no hay fila «Aviso», ni lo que tuviera mal
       if (avVivo) { avEdRuedas(avC.st, h); const m = avC.mal(); if (m) { abre = 'aviso'; avC.st.err = m; return repinta(); } }
       const txt = ed.txt.replace(/\s*\n\s*/g, ' ').trim(), nombre = txt || (reu ? 'Reunión' : 'Sesión'), opC = nuevoOp();

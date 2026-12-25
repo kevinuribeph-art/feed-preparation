@@ -2818,9 +2818,15 @@
       armar(h, v) {
         soltar(); const caja = h.querySelector('.mv-rcli'); if (!caja) return;
         const r = W.RuedaComun.columna({ nombre: 'Cliente', opciones: opciones(v), valor: v, alMover: () => alMover(r.visto()), quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
-        c = r; caja.appendChild(r.el); r.colocar(v);
-        mira = new ResizeObserver(() => { if (c !== r) return; if (r.el.isConnected) r.medir(); else soltar(); }); mira.observe(caja);   // al girar el iPhone cambian el alto de la fila y el ancho
-        if (D.fonts && D.fonts.status === 'loading') D.fonts.ready.then(() => r.medir());   // los nombres se miden con su letra, no con la de mientras
+        // un nombre en dos líneas llenaría la fila y quedaría corrido a la izquierda: su caja, a la medida de su línea más larga (en la negrita de la elegida)
+        const ajustar = () => r.el.querySelectorAll('[role="option"]>span').forEach(s => {
+          s.style.width = ''; if (!s.parentNode.classList.contains('r-dos')) return;
+          s.style.fontWeight = 600; const g = D.createRange(); g.selectNodeContents(s); const k = s.getBoundingClientRect().width / s.offsetWidth || 1; s.style.width = Math.ceil(Math.max(...[...g.getClientRects()].map(q => q.width)) / k) + 9 + 'px'; s.style.fontWeight = '';
+        });
+        const medir = () => { r.medir(); ajustar(); };
+        c = r; caja.appendChild(r.el); r.colocar(v); ajustar();
+        mira = new ResizeObserver(() => { if (c !== r) return; if (r.el.isConnected) medir(); else soltar(); }); mira.observe(caja);   // al girar el iPhone cambian el alto de la fila y el ancho
+        if (D.fonts && D.fonts.status === 'loading') D.fonts.ready.then(() => { if (r.el.isConnected) medir(); });   // los nombres se miden con su letra, no con la de mientras
         caja.addEventListener('keydown', e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!d) return; e.preventDefault(); r.mover(d); });
       },
     };

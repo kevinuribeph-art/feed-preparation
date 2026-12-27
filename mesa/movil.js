@@ -4395,12 +4395,12 @@
     const quien = `<h2>¿Para quién?</h2>${DE.html()}<div class="pie"><div class="botones"><button type="button" class="btn pri ancho" data-de="listo">Listo</button></div></div>`;
     const h = hoja(nbDe(k).trabajo ? quien : `<h2>¿Personal o trabajo?</h2><div class="mv-dosb"><button type="button" data-de="personal">${ic('cliente')}<span>Personal</span></button><button type="button" data-de="trabajo">${ic('maletin')}<span>Trabajo</span></button></div>`, { etiqueta: nbDe(k).trabajo ? '¿Para quién?' : '¿Personal o trabajo?', alCerrar: () => { PREG = null; } });
     if (!h.isConnected) return;   // la Mesa está parada, con su aviso delante
-    PREG = h; DE.armar(h);
+    PREG = h; DE.armar(h); DE.traer(h);   // tumbado, la rueda entera por encima de «Listo»
     h.addEventListener('click', e => { if (performance.now() - ya < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-de]'); if (!b) return;
       if (b.dataset.de !== 'trabajo') return nacer(k, x, b.dataset.de === 'personal' ? PERS : DE.alListo() || '', h);
-      ya = performance.now(); rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + quien); h.setAttribute('aria-label', '¿Para quién?'); DE.armar(h);
+      ya = performance.now(); rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + quien); h.setAttribute('aria-label', '¿Para quién?'); DE.armar(h); DE.traer(h);
       const t = h.querySelector('h2'); t.tabIndex = -1; t.focus({ preventScroll: true });
     });
   }
@@ -4478,10 +4478,10 @@
     const cita = !!NUEVA.tipo, de = NB_DE[NUEVA.tipo] || 'la tarea', era = nbCita(NUEVA), pie = '<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>';
     const RC = cita ? ruedaCli({ primera: 'Sin cliente' }) : null, DE = cita ? null : deQuienes({ q: nbQuien(NUEVA, nbCtx('t')) });
     const pinta = () => `<h2>Cliente de ${esc(de)}</h2>${cita ? RC.html : DE.html()}${pie}`, h = hoja(pinta(), { etiqueta: 'Cliente de ' + de });
-    if (cita) RC.armar(h, era); else DE.armar(h);
+    if (cita) RC.armar(h, era); else { DE.armar(h); DE.traer(h); }
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return; const dq = DE ? DE.clic(e.target) : '';
-      if (dq) { rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); DE.armar(h); const f = h.querySelector(dq); if (f) f.focus({ preventScroll: true }); return; }
+      if (dq) { rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); DE.armar(h); DE.traer(h); const f = h.querySelector(dq); if (f) f.focus({ preventScroll: true }); return; }
       const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas();
       const v = cita ? RC.leer() : DE.alListo(); if (v != null && (!cita || v !== era)) NUEVA.cliente = cita ? v || null : v;   // en una sesión, lo que no se toca sigue como estaba
       cerrarHojas(); pintar();

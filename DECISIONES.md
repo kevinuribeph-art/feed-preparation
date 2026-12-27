@@ -688,6 +688,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-811 · 27/12 · Ningún `matchMedia` por ancho en `mesa/` (se usa `MESA._in.anchura.mira()`), y cada `@media` por ancho, `(min|max-width:Npx)` unidas con «and»; libres, `movil.js` y la entrada, que van sin barra
 - D-813 · 27/12 · La Mesa ocupa su hueco: `#mesa` empieza donde acaba la barra y cada `vw` la resta, siempre `(100vw - var(--md-barra, 0px))`; el código mide con `MESA._in.anchura.util()`, no con `innerWidth`; en el papel, sin barra
 - D-814 · 27/12 · Los menús y lo que se coloca contra la ventana tienen de tope izquierdo la barra más su margen (`MESA._in.anchura.barra()`); los fantasmas de arrastre no la suman: van con el cursor
+- D-816 · 27/12 · Finanzas y Personal va dentro de la Mesa, en un marco: solo en el Mac (`index.html`) y solo si el servidor dice que la cuenta es la de Kevin
+- D-817 · 27/12 · La barra la pinta Finanzas y la Mesa se aparta lo que mida, deslizándose a la vez (200 ms), con una sola vuelta del diseño por pliegue; el nombre del icono plegado lo pinta la Mesa
+- D-818 · 27/12 · Con Finanzas delante, la Mesa se esconde entera con `visibility`, avisos incluidos, y sigue viva; al volver está como estaba
+- D-819 · 27/12 · Tras cada toque en la barra que deja la Mesa delante, el foco vuelve a donde estaba (⌘Z va); con algo cogido, la barra deja pasar el ratón y nada se mueve hasta soltarlo
+- D-820 · 27/12 · Con una «Vista cliente» puesta (la del tablero, la de un esporádico o la de una campaña) no hay barra ni forma de ir a Finanzas
+- D-821 · 27/12 · Si a Finanzas le queda algo sin subir, cerrar la ventana pregunta antes; las recargas de la propia Mesa no preguntan
+- D-822 · 27/12 · Si Finanzas no contesta, la Mesa queda como siempre, a todo el ancho; si se recarga y no vuelve a decir nada en 6 s, la Mesa vuelve delante
 
 ## Sustituidas
 

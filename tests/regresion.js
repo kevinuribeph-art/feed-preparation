@@ -47514,7 +47514,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   }));
   // ---- /mesa-dentro · lote 4 ----
 
-  // ---- mesa-dentro · lote 5 ---- Finanzas, en su marco dentro de la Mesa (finanzas.js; D-816 a D-823)
+  // ---- mesa-dentro · lote 5 ---- Finanzas, en su marco dentro de la Mesa (finanzas.js; D-816 a D-822)
   // La Finanzas de mentira (tests/finanzas-falsa.js) en un «blob:» de este mismo origen: habla con postMessage de verdad
   const FN = () => M._in.finanzas.estado(), fnMarco = () => D.getElementById('fin-marco'), fnFalsa = () => fnMarco().contentWindow.FALSA, fnBarra = () => M._in.anchura.barra();
   const fnDi = async m => { fnFalsa().di({ fp: 1, ...m }); await espera(30); };

@@ -1,4 +1,4 @@
-// finanzas.js · 1.0 · Finanzas y Personal dentro de la Mesa (encargo «Mesa dentro», lote 5: D-816 a D-823). Solo en el Mac
+// finanzas.js · 1.0 · Finanzas y Personal dentro de la Mesa (encargo «Mesa dentro», lote 5: D-816 a D-822). Solo en el Mac
 // (index.html) y solo para Kevin: el servidor tiene que decir que esta cuenta es la suya. Un empleado, ni marco ni petición.
 // Se carga en async y empieza cuando la Mesa ha terminado de abrir: la Mesa nunca lo espera.
 //

@@ -87,7 +87,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   function aLaMesa() {
     const m = st.marco; clearTimeout(vacia); if (!m || (D.activeElement !== m && D.activeElement !== D.body && D.activeElement)) return;
     const deAlli = D.activeElement === m, f = st.foco, activa = D.hasFocus(); if (!deAlli && !f) return; st.foco = null;
-    if (deAlli) m.blur(); if (activa) window.focus();   // nunca trae al frente una ventana que está detrás
+    if (activa) window.focus(); if (deAlli) m.blur();   // en este orden: al revés, en Safari el foco se queda en el marco. Nunca trae al frente una ventana que está detrás
     const tapa = raiz() && raiz().querySelector('.lock');   // una pausa puesta mientras tanto: lo que se teclee no va a un campo tapado
     if (f && f.isConnected && f.getClientRects().length && (!tapa || tapa.contains(f))) f.focus({ preventScroll: true });
   }

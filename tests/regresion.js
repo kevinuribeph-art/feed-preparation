@@ -47545,7 +47545,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         // a Kevin también le dice que no si le falta el código de los 30 días: al ponerlo la sesión cambia, y vale
         di = () => Promise.resolve(new W.Response('true', { status: 200, headers: { 'content-type': 'application/json' } })); wbSesion(); await hasta(() => marcos() === 1, 4000, 'el marco tras poner el código que faltaba');
         M.web._sb()._sesion(null); M.web._test.sinDueno(); di = () => Promise.reject(new TypeError('Failed to fetch')); wbSesion(); await empieza(); igual([marcos(), await M.web.dueno()], [0, null], 'sin red no es «no»');
-        di = () => Promise.resolve(new W.Response('true', { status: 200, headers: { 'content-type': 'application/json' } })); W.dispatchEvent(new W.Event('online')); await hasta(() => marcos() === 1, 4000, 'el marco al volver la red');
+        di = () => Promise.resolve(new W.Response('true', { status: 200, headers: { 'content-type': 'application/json' } })); W.dispatchEvent(new W.Event('online')); await hasta(() => marcos() === 1, 1500, 'el marco al volver la red, sin esperar al reintento');
         const m = fnMarco(); igual([m.title, m.hasAttribute('sandbox'), m.allow, m.nextElementSibling === M._in.root()], ['Finanzas y Personal', false, 'clipboard-write; web-share; publickey-credentials-get; publickey-credentials-create', true], 'el marco');
         igual([W.getComputedStyle(m).visibility, fnBarra(), M._in.root().getBoundingClientRect().left], ['hidden', 0, 0], 'hasta que contesta, la Mesa no se mueve');
         await hasta(() => fnFalsa(), 4000, 'su página'); await fnDi({ que: 'lista', ancho: MD_B }); igual(fnBarra(), MD_B, 'la barra');

@@ -768,7 +768,7 @@
 #movil .mv-dq .seg svg{flex:none;width:18px;height:18px}
 #movil .mv-burb{display:flex;align-items:center;gap:6px;height:48px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
 #movil .mv-burb::-webkit-scrollbar{display:none}
-#movil .mv-bu{flex:none;display:inline-flex;align-items:center;gap:7px;max-width:72%;height:32px;padding:0 12px 0 5px;border-radius:999px;background:var(--bg-2);font-size:14.5px;font-weight:600;color:var(--ink)}
+#movil .mv-bu{flex:none;display:inline-flex;align-items:center;gap:7px;max-width:72%;height:32px;padding:0 12px 0 5px;border-radius:999px;background:var(--bg-2);box-shadow:inset 0 0 0 1px var(--line);font-size:14.5px;font-weight:600;color:var(--ink)}
 #movil .mv-bu>span:last-child,#movil .nueva-meta .chip>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #movil .mv-bu0{font-size:14px;color:var(--mute)}
 #movil .nueva-meta .chip{max-width:100%}

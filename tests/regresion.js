@@ -22732,7 +22732,7 @@
         const pon = (sel, v) => { const i = h.querySelector(sel); if (i.isContentEditable) i.textContent = v; else i.value = v; i.dispatchEvent(new W.Event('input', { bubbles: true })); };   // el texto de una nota y «Detalles», el campo del ordenador (D-286)
         pon('[data-ed="txt"]', 'Preparar la lista de planos y el moodboard de diciembre');
         clicCara('#movil .hoja [data-ed-abre="fecha"]'); await hojaCara('.selcal', 'el calendario de la tarea'); clicCara('#movil .hoja [data-dia="2026-11-20"]'); await espera(60);
-        await ruAbre('ed'); await ruGira((M._in.CL.find(x => x.id === cli) || {}).name); await espera(60);   // en rueda (D-800)
+        await ruAbre('ed'); await ruSolo((M._in.CL.find(x => x.id === cli) || {}).name); await espera(60);   // en rueda (D-800); al día a propósito (D-864): tocándolo
         h = W.document.querySelector('#movil .hoja');
         pon('[data-ed="detalles"]', 'Mirar las referencias que mandó por WhatsApp');
         pon('[data-ed-st="stmv60a"]', 'Pedir las referencias de la carta nueva');

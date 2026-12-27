@@ -537,6 +537,7 @@
     if (!btn.isConnected) return;   // drawn again while it read: the click is over
     const ss = sesSinCobro(cid);
     const crear = async (k, foco) => {
+      const ya = k && C().vivos(cid).find(r => r.periodo === k.id); if (ya) return enfocar(`tr.co-f[data-id="${ya.id}"] [data-co="${foco}"]`);   // made from Finanzas with this menu open: never two of a session (D-234, D-878)
       const id = C().nuevoId(), iva = esp ? ivaEsp(cid) : C().ivaCliente ? C().ivaCliente(cid) : 21;
       const rec = k ? { periodo: k.id, concepto: String(k.txt || 'Sesión') } : { periodo: '', concepto: '', creada: hoy() };
       try { await C().guardar({ id, cliente: cid, ...rec, importe: 0, ...(C().ivaTotal ? { iva } : {}), factura: '', emitida: '', vence: '', cobrada: '', pdf: '' }); } catch (e) { fallo(e); return; }   // what's typed is its base (D-374)

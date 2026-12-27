@@ -712,6 +712,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-857 · 27/12 · Qué «cuándo» ofrece cada cosa lo dice el núcleo (`M.avisos.opciones`); `avisoCosa` admite `'0'`, también desde Finanzas; seis como mucho, también en el globo del Mac
 - D-858 · 27/12 · IndexedDB 44 y archivo v39: una Mesa anterior no entiende un aviso «a su hora»; la mínima del servidor, la 5.34
 - D-859 · 27/12 · Varios avisos a medida en una cosa: en el globo del Mac, el primero en «Personalizado» y cada uno de los demás en su fila; ninguno se pierde al cambiar otra cosa
+- D-878 · 27/12 · Finanzas crea un cobro suelto (con su concepto) o el de una sesión sin cobro (`cobNuevo`, Mesa 5.36): igual que «+ Cobro» del Mac, sin emitir salvo que lleve fechas; nunca de una reunión ni de un acuerdo
+- D-879 · 27/12 · Finanzas cambia el importe (`cobCantidad`): la base si el cobro lleva su IVA aparte y el total si no, como en el Mac; se compara el importe con su base y su IVA, y nunca por el orden de las claves
+- D-880 · 27/12 · Finanzas emite un cobro o le quita las fechas (`cobFechas`: «Emitida» y «Vence» juntas, cada una un día o vacía); `cobVence` sigue sin poder vaciarse
+- D-881 · 27/12 · Finanzas borra un cobro (`cobEliminar`) con su PDF, como el Mac; si mientras tanto se cobró, se emitió, se numeró o cambió de importe, no; la respuesta trae el cobro entero
+- D-882 · 27/12 · Finanzas devuelve el cobro que borró (`cobDevolver`): solo sobre su lápida, como era y sin su PDF, y lo dice; no si su sesión o su mes ya tienen otro
 
 ## Sustituidas
 

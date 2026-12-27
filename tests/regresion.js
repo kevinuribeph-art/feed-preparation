@@ -48279,6 +48279,206 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /sin-frontera · lote 6 ----
 
+  // ---- sin-frontera · lote 10 ----
+  // Los cobros que Finanzas crea, cambia y borra (D-878 a D-882): por el buzón, en el Mac y en el iPhone, y directos en el núcleo. Lo que va
+  // y vuelve pasa por un jsonb, como en el servidor: con las claves en otro orden (las cortas primero)
+  const siJb = v => Array.isArray(v) ? v.map(siJb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map(k => [k, siJb(v[k])])) : v;
+  const siRec = id => M._in.idbGet('cobros', id), siQue = (r, fuera = ['id', 'at']) => { const x = { ...r }; fuera.forEach(k => { delete x[k]; }); return json(siJb(x)); };
+  const siCobro = (id, o = {}) => ({ id, cliente: CLIENTE, periodo: '', concepto: 'Edición ' + id, creada: '2026-11-02', importe: 605, base: 500, iva: 21, factura: '', emitida: '', vence: '', cobrada: '', pdf: '', ...o });
+  const siEl = (importe, cobrada = '', o = {}) => ({ importe, cobrada, emitida: '', factura: '', ...o });   // lo que Kevin vio al borrarlo
+  const siTodo = async () => json([await M._in.idbAll('cobros'), (await M._in.idbAll('cfacturas')).map(f => f.id)]);
+  // la Mesa del Mac de los lotes 2 y 4, con su acuerdo de cada mes, un esporádico con IVA, otro sin él, dos sesiones y una reunión
+  const siMac = async fn => {
+    await hasta(() => M.cobrosUI && M.controles && M.web && M.web.paquete, 8000, 'cobros.js y web.js'); await M._test.cobBorrarTodo();
+    try {
+      await shMac(async C => {
+        const a = await M.cobros.acuerdo(CLIENTE, { pago: 'mensual', importe: 605, base: 500, iva: 21, dia: 5, plazo: 15, desde: '2026-10', renueva: true }); ok(a && a.ok, 'el acuerdo: ' + json(a));
+        await sgEsp('es-sfcon', 'Esporádico SF'); const e = await sgEsp('es-sfsin', 'Esporádico sin IVA'); await M.personal._p.hacer([{ id: e.id, despues: { ...e, sinIva: true } }]);
+        const ses = (txt, clase, o = {}) => M.sesiones._test.crear({ cliente: CLIENTE, txt, clase, fecha: '2026-11-20', hora: '10:00', ...o }), sv = await ses('Sesión de vídeo SF', 'video'), sf = await ses('Sesión de fotos SF', 'foto'), re = await ses('Reunión SF', 'reunion'), sz = await ses('Sesión de otro SF', 'foto', { cliente: 'sf-zeta' });
+        const pide = (campo, slot, valor, visto, o) => C.pide(campo, slot, siJb(valor), visto === undefined ? undefined : siJb(visto), o);
+        const arriba = slot => { const x = C.sv.reg.get('cobros|' + slot); return x ? siQue(x.valor, []) : null; };
+        const si = async (que, ...x) => { const r = await pide(...x); igual([r.estado, !!(r.respuesta || {}).ya], ['hecha', false], `${que}: ${json(r.respuesta || r.ronda)}`); const rec = await siRec(x[1]); igual(arriba(x[1]), siQue(rec, []), que + ', arriba'); igual(siQue(CB().get(x[1]), []), siQue(rec, []), que + ', en lo que pinta la Mesa'); return { rec, res: r.respuesta }; };
+        const ya = async (que, ...x) => { const t = await siTodo(), r = await pide(...x); igual([r.estado, (r.respuesta || {}).ya], ['hecha', true], `${que}: ${json(r.respuesta)}`); igual(await siTodo(), t, que + ' escribe'); return r.respuesta; };
+        const no = async (que, motivo, frase, ahora, ...x) => { const t = await siTodo(); let r = await pide(...x); if (/ya tiene/.test(frase.source)) { igual(r.estado, 'espera', que + ', la primera vez'); igual(await siTodo(), t, que + ' escribe'); await C.n.buzon(); r = C.B.de(r.id); } igual([r.estado, (r.respuesta || {}).motivo], ['rechazada', motivo], `${que}: ${json(r.respuesta)}`); ok(frase.test(r.respuesta.error) && /^[A-ZÁÉÍÓÚÑ¿].*[.!?]$/.test(r.respuesta.error), `${que}, su frase: ${r.respuesta.error}`); if (ahora !== undefined) igual(siQue(r.respuesta.ahora, []), siQue(ahora, []), que + ', lo que hay'); igual(await siTodo(), t, que + ' escribe'); };
+        const av = shAvisos(), sin = () => ok(!av.nuevos(), 'avisa de algo: ' + av.dice()); if (await fn({ ...C, pide, si, ya, no, arriba, sin, ses: { sv, sf, re, sz } }) !== 'ya mirado') sin();
+      });
+    } finally { M._in.closeDetail(); await M._test.cobBorrarTodo(); }
+  };
+  const siPagos = async () => { const p = await M.web.paquete(M._in.S); ok(!p.error, 'el paquete: ' + json(p.error)); return p.pagos; };
+  const siTabla = async cli => { await CB().dlgCliente(cli || CLIENTE, 'cobros'); return hasta(jcCob, 3000, '«Cobros puntuales»'); }, siCasilla = (id, k) => q(`tr.co-f[data-id="${id}"] [data-co="${k}"]`);
+
+  prueba('SF200', 'Un cobro suelto que crea Finanzas (D-878) queda igual, campo a campo, que el que Kevin hace en «Cobros» del Mac: lo escrito es la base y su IVA es el del cliente, también en un esporádico y en uno «Sin IVA»; nace sin emitir, o con sus fechas si las lleva; pedido otra vez no hace otro, y uno ya borrado no vuelve', async () => {
+    await siMac(async ({ si, ya, B }) => {
+      await siTabla(); const antes = new Set(CB().vivos(CLIENTE).map(r => r.id)); (await jcMenu()).find(b => b.dataset.a === '__libre' || /Otro concepto/.test(b.textContent)).click();
+      const mano = await hasta(() => CB().vivos(CLIENTE).find(r => !antes.has(r.id)), 3000, 'el hecho a mano'); await hasta(() => siCasilla(mano.id, 'con'), 3000, 'su fila'); coCambiar(siCasilla(mano.id, 'con'), 'Edición  extra SF200 '); await hasta(() => CB().get(mano.id).concepto === 'Edición extra SF200', 3000, 'su concepto'); coCambiar(siCasilla(mano.id, 'imp'), '1.250,50'); await hasta(() => CB().get(mano.id).base === 1250.5, 3000, 'su importe'); M._in.closeDetail();
+      const v = { id: 'co-sf200uno', cliente: CLIENTE, concepto: 'Edición  extra SF200 ', importe: '1.250,50' }, { rec, res } = await si('uno suelto', 'cobNuevo', v.id, v); igual(res, {}, 'su respuesta');
+      igual(siQue(rec), siQue(await siRec(mano.id)), 'el de Finanzas y el hecho a mano'); igual([rec.importe, rec.base, rec.iva, rec.periodo, rec.creada, CB().estado(rec).k], [1513.11, 1250.5, 21, '', '2026-11-05', 'sinemitir'], 'lo que guarda');
+      await ya('el mismo otra vez', 'cobNuevo', v.id, v); for (const o of [{ importe: '10' }, { importe: '' }, { cliente: 'ya-no-esta' }]) await ya('el mismo con ' + json(o), 'cobNuevo', v.id, { ...v, ...o });
+      for (const [id, cliente, importe, sale] of [['co-sf200esp', 'es-sfcon', 100, [121, 100, 21]], ['co-sf200sin', 'es-sfsin', '100', [100, 100, 0]]]) { const { rec: r } = await si('de ' + cliente, 'cobNuevo', id, { id, cliente, concepto: 'Montaje', importe }); igual([r.importe, r.base, r.iva, r.cliente], [...sale, cliente], 'de ' + cliente); }
+      { const x = await M.cobros.sinIva('sf-zeta', true); ok(x.ok, json(x)); const { rec: r } = await si('de un mensual sin IVA', 'cobNuevo', 'co-sf200zeta', { id: 'co-sf200zeta', cliente: 'sf-zeta', concepto: 'Montaje', importe: '80,5' }); igual([r.importe, r.base, r.iva], [80.5, 80.5, 0], 'de un mensual sin IVA'); await M.cobros.sinIva('sf-zeta', false); }
+      { const { rec: r } = await si('ya emitido', 'cobNuevo', 'co-sf200emi', { id: 'co-sf200emi', cliente: CLIENTE, concepto: 'Con fechas', importe: 50, emitida: '2026-11-05', vence: '2026-11-20' }); igual([r.emitida, r.vence, CB().estado(r).k], ['2026-11-05', '2026-11-20', 'pendiente'], 'ya emitido'); }
+      igual((await si('un concepto largo', 'cobNuevo', 'co-sf200lar', { id: 'co-sf200lar', cliente: CLIENTE, concepto: 'Largo '.repeat(40), importe: 5 })).rec.concepto, 'Largo '.repeat(20).trim(), 'hasta 120, como el Mac');
+      await CB().borrar(v.id); await ya('uno que en la Mesa ya se borró', 'cobNuevo', v.id, v); ok((await siRec(v.id)).borrado, 'volvió'); igual(B.l.filter(p => p.estado === 'espera').length, 0, 'algo se quedó esperando');
+    });
+  });
+
+  prueba('SF201', 'El cobro de una sesión (D-878): lleva su nombre y su sesión, igual que en el Mac; nunca dos de la misma, ni de una reunión, ni de una sesión de otro cliente o que ya no está; y uno suelto sin concepto, sin importe, con una fecha que no existe, de un cliente que no está o con algo que la Mesa no conoce, se rechaza entero y no escribe', async () => {
+    await siMac(async ({ si, no, ses }) => {
+      await siTabla(); (await jcMenu()).find(b => b.dataset.a === ses.sf.id || b.textContent.includes('Sesión de fotos SF')).click(); const mano = await hasta(() => CB().vivos(CLIENTE).find(r => r.periodo === ses.sf.id), 3000, 'el de la sesión, a mano'); await hasta(() => siCasilla(mano.id, 'imp'), 3000, 'su fila'); coCambiar(siCasilla(mano.id, 'imp'), '350'); await hasta(() => CB().get(mano.id).base === 350, 3000, 'su importe'); M._in.closeDetail();
+      const v = { id: 'co-sf201ses', cliente: CLIENTE, sesion: ses.sv.id, importe: 350 }, { rec } = await si('el de una sesión', 'cobNuevo', v.id, v);
+      igual(siQue(rec, ['id', 'at', 'periodo', 'concepto']), siQue(await siRec(mano.id), ['id', 'at', 'periodo', 'concepto']), 'el de Finanzas y el hecho a mano'); igual([rec.periodo, rec.concepto, 'creada' in rec], [ses.sv.id, 'Sesión de vídeo SF', false], 'su sesión');
+      const x = (id, o) => { const y = { id, cliente: CLIENTE, concepto: 'SF201', importe: 10, ...o }; for (const k in y) if (y[k] === undefined) delete y[k]; return ['cobNuevo', id, y]; }, s = (id, sesion, o) => x(id, { concepto: undefined, sesion, ...o });
+      await no('otro de la misma sesión', 'no', /ya tiene su cobro/, undefined, ...s('co-sf201b', ses.sv.id)); await no('el de una hecha a mano', 'no', /ya tiene su cobro/, undefined, ...s('co-sf201c', ses.sf.id)); await no('de una reunión', 'no', /reunión no tiene cobro/, undefined, ...s('co-sf201d', ses.re.id));
+      await no('de la sesión de otro', 'no', /no es de ese cliente/, undefined, ...s('co-sf201e', ses.sz.id)); await no('de una sesión que no está', 'no', /sesión ya no está/, undefined, ...s('co-sf201f', 'ses-no-esta')); await no('de una tarea', 'no', /sesión ya no está/, undefined, ...s('co-sf201g', (await sgTres()).u.id)); await no('de una sesión, con otro concepto', 'no', /nombre de la sesión/, undefined, ...s('co-sf201h', ses.sz.id, { cliente: 'sf-zeta', concepto: 'Otro' }));
+      await no('sin concepto', 'no', /necesita su concepto/, undefined, ...x('co-sf201i', { concepto: '  ' })); await no('de un cliente que no está', 'no', /Ese cliente ya no está/, undefined, ...x('co-sf201j', { cliente: 'no-esta' })); await no('de una sesión como cliente', 'no', /Ese cliente ya no está/, undefined, ...x('co-sf201k', { cliente: ses.sv.id }));
+      for (const importe of ['', 0, '0', 'mucho', '-5', -5, null, '1e3', undefined, 2e9]) await no('un importe ' + json(importe), 'no', /importe/i, undefined, ...x('co-sf201l', { importe }));
+      for (const f of ['2026-02-31', '2026-13-01', '05/11/2026', '1926-11-05', 5]) for (const k of ['emitida', 'vence']) await no(`${k} ${f}`, 'no', /fecha/i, undefined, ...x('co-sf201m', { [k]: f }));
+      await no('vence antes de emitirse', 'no', /antes de emitirse/, undefined, ...x('co-sf201n', { emitida: '2026-11-10', vence: '2026-11-09' })); await no('algo que no conoce', 'no', /no conoce/, undefined, ...x('co-sf201o', { cobrada: '2026-11-05' }));
+      await no('sin decir bien cuál es', 'no', /cuál es/, undefined, 'cobNuevo', 'co-sf201p', { id: 'co-sf201otro', cliente: CLIENTE, concepto: 'x', importe: 1 }); await no('con un id que no es de un cobro', 'no', /cuál es/, undefined, ...x(CLIENTE + '-2026-11')); await no('sin nada', 'no', /cuál es/, undefined, 'cobNuevo', 'co-sf201q', null);
+    });
+  });
+
+  prueba('SF202', 'Cambiar el importe desde Finanzas (D-879) hace lo que escribirlo en la tabla del Mac: la base si lleva su IVA aparte (al 21 % o sin él), el total si es de los de antes, y vacío lo deja sin importe; lo demás del cobro no se toca (campaña, efectivo, PDF, número, fechas), tampoco emitido o ya cobrado; lo mismo otra vez es «ya»', async () => {
+    await siMac(async ({ si, ya, no }) => {
+      const tipos = { base: { importe: 605, base: 500, iva: 21 }, sin: { importe: 300, base: 300, iva: 0 }, antes: { importe: 380, base: undefined, iva: undefined }, vacio: { importe: 0, base: undefined, iva: 21 }, vacio0: { importe: 0, base: undefined, iva: 0 }, nada: { importe: 0, base: undefined, iva: undefined } };
+      const lleno = { factura: 'SF-202', emitida: '2026-11-01', vence: '2026-11-15', cobrada: '2026-11-04', efectivo: true, campana: 'cmpsf202', pdf: 'cf-sf202' }, ve = r => ({ iva: r.iva === 21 || r.iva === 0 ? r.iva : null, base: r.base > 0 ? r.base : null, importe: r.importe });
+      for (const [t, o] of Object.entries(tipos)) for (const [n, w] of [['mano', 'm'], ['fin', 'f']]) { const r = siCobro(`co-sf202${t}${w}`, { ...lleno, concepto: 'Edición ' + t, ...o }); for (const k in r) if (r[k] === undefined) delete r[k]; await CB().guardar(r); }
+      await siTabla(); const esc = { base: ['640', '1.470,5'], sin: ['310,10', ''], antes: ['400', '1.000'], vacio: ['250'], vacio0: ['250'], nada: ['90,90'] };
+      for (const [t, l] of Object.entries(esc)) for (const txt of l) {
+        const a = `co-sf202${t}m`, b = `co-sf202${t}f`, at = CB().get(a).at, visto = ve(CB().get(b)); await hasta(() => siCasilla(a, 'imp'), 3000, 'la casilla de ' + t); coCambiar(siCasilla(a, 'imp'), txt); await hasta(() => CB().get(a).at !== at, 3000, `«${txt}» a mano en ${t}`);
+        const { rec } = await si(`«${txt}» en ${t}`, 'cobCantidad', b, { importe: txt }, visto); igual(siQue(rec), siQue(await siRec(a)), `«${txt}» en ${t}: Finanzas y a mano`); igual([rec.campana, rec.efectivo, rec.pdf, rec.factura, rec.cobrada, rec.emitida], ['cmpsf202', true, 'cf-sf202', 'SF-202', '2026-11-04', '2026-11-01'], `lo demás de ${t}`);
+        await ya(`«${txt}» otra vez en ${t}`, 'cobCantidad', b, { importe: txt }, visto); await ya(`lo que ya hay en ${t}`, 'cobCantidad', b, { importe: txt }, ve(CB().get(b)));
+      }
+      M._in.closeDetail(); igual((({ importe, base, iva }) => [importe, base, iva])(await siRec('co-sf202basef')), [1779.31, 1470.5, 21], 'la base, con su IVA');
+      igual([(await si('como número', 'cobCantidad', 'co-sf202antesf', { importe: 12.5 }, ve(CB().get('co-sf202antesf')))).rec.importe], [12.5], 'como número');
+      const v = ve(CB().get('co-sf202basef')); for (const importe of ['mucho', -1, '-1', null, undefined, NaN, 2e9, {}]) await no('un importe ' + json(importe), 'no', /importe/i, undefined, 'cobCantidad', 'co-sf202basef', { importe }, v); await no('uno que no está', 'no_existe', /Ya no está/, undefined, 'cobCantidad', 'co-sf202noesta', { importe: 5 }, v);
+    });
+  });
+
+  prueba('SF203', 'Un importe se cambia sobre lo que Kevin vio (D-879): si en la Mesa ha cambiado se queda lo de la Mesa y se dice lo que hay; también si solo se separó su IVA con el mismo total (lo escrito pasaría de total a base); da igual en qué orden vuelvan las claves, y sin decir lo que vio no se cambia nada', async () => {
+    await siMac(async ({ si, ya, no }) => {
+      await CB().guardar(siCobro('co-sf203a')); await CB().guardar(siCobro('co-sf203b', { base: undefined, iva: undefined })); const v = { importe: 605, base: 500, iva: 21 }, total = { importe: 605, base: null, iva: null };
+      await CB().parche('co-sf203a', { base: 700, importe: 847 }); await no('cambiado en la Mesa', 'cambio', /ha cambiado en la Mesa/, { importe: 847, base: 700, iva: 21 }, 'cobCantidad', 'co-sf203a', { importe: 600 }, v); await ya('el Mac puso lo mismo', 'cobCantidad', 'co-sf203a', { importe: '700' }, v);
+      const r = await M.cobros.separar(CLIENTE, 'co-sf203b', 'incluido'); ok(r.ok, 'separar: ' + json(r)); igual(CB().get('co-sf203b').importe, 605, 'el mismo total'); await no('separado mientras tanto', 'cambio', /ha cambiado/, v, 'cobCantidad', 'co-sf203b', { importe: 650 }, total);
+      for (const mal of [undefined, null, 605, {}, { importe: 605 }, { importe: 605, base: 500 }]) await no('visto ' + json(mal), 'no', /Falta saber qué había/, undefined, 'cobCantidad', 'co-sf203b', { importe: 650 }, mal);
+      igual((await si('con lo que hay', 'cobCantidad', 'co-sf203b', { importe: 650 }, v)).rec.importe, 786.5, 'con lo que hay');
+    });
+  });
+
+  prueba('SF204', 'Emitir un cobro desde Finanzas, o quitarle las fechas (D-880): «Emitida» y «Vence» van juntas, cada una un día que existe o vacía, y nunca vence antes de emitirse; lo demás no se toca; lo cambiado en la Mesa no se pisa; «Vence» sola sigue sin poder vaciarse', async () => {
+    await siMac(async ({ si, ya, no }) => {
+      const id = 'co-sf204', nada = { emitida: '', vence: '' }, dos = { emitida: '2026-11-05', vence: '2026-11-20' }; await CB().guardar(siCobro(id, { campana: 'cmpsf204', factura: 'SF-204' })); const r0 = siQue(await siRec(id), ['at', 'emitida', 'vence']);
+      let r = (await si('emitirlo', 'cobFechas', id, dos, nada)).rec; igual([r.emitida, r.vence, CB().estado(r).k], ['2026-11-05', '2026-11-20', 'pendiente'], 'emitido'); igual(siQue(r, ['at', 'emitida', 'vence']), r0, 'lo demás'); await ya('otra vez', 'cobFechas', id, dos, nada);
+      r = (await si('las dos más tarde', 'cobFechas', id, { emitida: '2026-12-01', vence: '2026-12-16' }, dos)).rec; igual(CB().estado(r).k, 'sinemitir', 'una emisión por llegar'); r = (await si('sin fechas otra vez', 'cobFechas', id, nada, { emitida: '2026-12-01', vence: '2026-12-16' })).rec; igual([r.emitida, r.vence, CB().estado(r).k], ['', '', 'sinemitir'], 'sin fechas');
+      r = (await si('solo «Emitida»', 'cobFechas', id, { emitida: '2026-11-05', vence: '' }, nada)).rec; igual(CB().estado(r).k, 'pendiente', 'solo «Emitida»'); const v = { emitida: '2026-11-05', vence: '' };
+      await no('vence antes', 'no', /Vence antes de emitirse/, undefined, 'cobFechas', id, { emitida: '2026-11-05', vence: '2026-11-04' }, v); for (const f of ['2026-02-31', '2026-13-01', 'mañana', null, undefined, 5, '1926-11-05']) { await no('emitida ' + json(f), 'no', /fecha/i, undefined, 'cobFechas', id, { emitida: f, vence: '' }, v); await no('vence ' + json(f), 'no', /fecha/i, undefined, 'cobFechas', id, { emitida: '', vence: f }, v); }
+      await CB().parche(id, { vence: '2026-11-30' }); await no('cambiado en la Mesa', 'cambio', /ha cambiado/, { emitida: '2026-11-05', vence: '2026-11-30' }, 'cobFechas', id, dos, v); for (const mal of [undefined, {}, { emitida: '2026-11-05' }]) await no('visto ' + json(mal), 'no', /Falta saber/, undefined, 'cobFechas', id, dos, mal);
+      await no('«Vence» sola, vacía', 'no', /fecha/i, undefined, 'cobVence', id, { vence: '' }, { vence: '2026-11-30' }); await no('uno que no está', 'no_existe', /Ya no está/, undefined, 'cobFechas', 'co-sf204noesta', dos, nada);
+    });
+  });
+
+  prueba('SF205', 'Borrar un cobro desde Finanzas y devolverlo (D-881, D-882): se va con su PDF, como en el Mac, y la respuesta trae el cobro entero; al devolverlo vuelve con su campaña, su número, sus fechas y su efectivo, sin el PDF, y lo dice; dos veces cada cosa es «ya»', async () => {
+    await siMac(async ({ si, ya, no, arriba, ses }) => {
+      const id = 'co-sf205', lleno = siCobro(id, { factura: 'SF-205', emitida: '2026-11-01', vence: '2026-11-15', cobrada: '2026-11-04', efectivo: true, campana: 'cmpsf205' }); await CB().guardar(lleno); const p = await M.cobros.adjuntar(id, pdfDe('sf205'), 'sf205.pdf'); ok(p.ok, 'su PDF: ' + json(p)); const antes = await siRec(id), v = siEl(605, '2026-11-04', { emitida: '2026-11-01', factura: 'SF-205' });
+      const { rec: lap, res } = await si('borrarlo', 'cobEliminar', id, true, v); igual([lap.borrado, lap.cliente, await M._in.idbGet('cfacturas', p.pdf)], [true, CLIENTE, undefined], 'la lápida y su PDF'); igual(siQue(res.rec, []), siQue(antes, []), 'lo que trae la respuesta'); ok(json(res).length < 2000, 'la respuesta lleva de más: ' + json(res).length);
+      igual((await ya('borrarlo otra vez', 'cobEliminar', id, true, v)).rec, undefined, 'otra vez, sin nada que devolver'); await ya('uno que nunca estuvo', 'cobEliminar', 'co-sf205nunca', true, v);
+      const { rec, res: r2 } = await si('devolverlo', 'cobDevolver', id, { rec: siJb(res.rec) }, { existe: false }); igual(siQue(rec, ['at']), siQue({ ...antes, pdf: '' }, ['at']), 'vuelve como era'); ok(rec.at > lap.at, 'más viejo que su lápida'); igual(r2.avisos, ['El cobro ha vuelto sin su PDF: se borró al eliminarlo.'], 'lo dice');
+      await ya('devolverlo otra vez', 'cobDevolver', id, { rec: res.rec }, { existe: false }); await CB().guardar(siCobro('co-sf205b')); const b = await si('uno sin PDF', 'cobEliminar', 'co-sf205b', true, siEl(605, '')); igual((await si('su vuelta', 'cobDevolver', 'co-sf205b', { rec: b.res.rec }, { existe: false })).res, {}, 'sin PDF no dice nada');
+      // el de una sesión: si mientras tanto se le hizo otro, no vuelve; ni el de un cliente que ya no está, ni lo que no es ese cobro
+      await CB().guardar(siCobro('co-sf205s', { periodo: ses.sv.id, creada: undefined })); const s = (await si('el de una sesión', 'cobEliminar', 'co-sf205s', true, siEl(605, ''))).res.rec; await CB().guardar(siCobro('co-sf205t', { periodo: ses.sv.id })); await no('con otro en su sesión', 'no', /ya tiene otro cobro/, undefined, 'cobDevolver', 'co-sf205s', { rec: s }, { existe: false }); await CB().borrar('co-sf205t'); await si('sin el otro', 'cobDevolver', 'co-sf205s', { rec: s }, { existe: false });
+      await CB().borrar('co-sf205b'); for (const mal of [null, {}, { ...lleno }, { ...b.res.rec, cliente: 'sf-zeta' }, { ...b.res.rec, importe: 'mucho' }, { ...b.res.rec, base: 900 }, { ...b.res.rec, emitida: '2026-02-31' }, { ...b.res.rec, borrado: true }, { ...b.res.rec, periodo: 5 }, { ...b.res.rec, periodo: '2026-13' }, { ...b.res.rec, hasta: '2026-12' }, { ...b.res.rec, periodo: '2026-11', hasta: '2026-10' }]) await no('devolver ' + json(mal), 'no', /Nada que devolver/, undefined, 'cobDevolver', 'co-sf205b', { rec: mal }, { existe: false });
+      await no('uno que nunca estuvo', 'no_existe', /Ya no está/, undefined, 'cobDevolver', 'co-sf205nunca', { rec: { ...lleno, id: 'co-sf205nunca' } }, { existe: false }); ok((await siRec('co-sf205b')).borrado && !arriba('co-sf205nunca'), 'volvió algo');
+      { await CB().guardar(siCobro('co-sf205e', { cliente: 'es-sfcon' })); const e = (await si('el de un esporádico', 'cobEliminar', 'co-sf205e', true, siEl(605, ''))).res.rec; await M.personal._p.hacer([{ id: 'es-sfcon', despues: null }]); await no('de un cliente que ya no está', 'no', /Ese cliente ya no está/, undefined, 'cobDevolver', 'co-sf205e', { rec: e }, { existe: false }); }
+    });
+  });
+
+  prueba('SF206', 'Borrar desde Finanzas (D-881): si mientras tanto se cobró, se emitió, se le puso su número o cambió su importe, no se borra y se dice lo que hay; la factura de un mes de un acuerdo mensual, borrada, no la vuelve a hacer la Mesa (D-533), y no vuelve si su mes ya tiene otra (D-882)', async () => {
+    await siMac(async ({ si, no }) => {
+      const id = 'co-sf206', v = siEl(605, ''); await CB().guardar(siCobro(id)); await CB().parche(id, { cobrada: '2026-11-05' }); await no('cobrado mientras tanto', 'cambio', /ha cambiado/, siEl(605, '2026-11-05'), 'cobEliminar', id, true, v); await CB().parche(id, { cobrada: '', base: 100, importe: 121 }); await no('con otro importe', 'cambio', /ha cambiado/, siEl(121, ''), 'cobEliminar', id, true, v); await CB().parche(id, { emitida: '2026-11-05' }); await no('emitido mientras tanto', 'cambio', /ha cambiado/, siEl(121, '', { emitida: '2026-11-05' }), 'cobEliminar', id, true, siEl(121)); await CB().parche(id, { emitida: '', factura: 'SF-206' }); await no('con número mientras tanto', 'cambio', /ha cambiado/, siEl(121, '', { factura: 'SF-206' }), 'cobEliminar', id, true, siEl(121)); ok(!(await siRec(id)).borrado, 'se borró');
+      for (const mal of [undefined, {}, { importe: 121 }, { importe: 121, cobrada: '' }, true]) await no('visto ' + json(mal), 'no', /Falta saber/, undefined, 'cobEliminar', id, true, mal);
+      const mes = () => CB().solasDe().filter(r => r.cliente === CLIENTE).map(r => r.periodo); await CB().guardar(siCobro('co-sf206o', { periodo: '2026-10', concepto: '', creada: undefined })); ok(mes().includes('2026-11'), 'la Mesa no haría la de noviembre: ' + json(mes())); await CB().guardar(siCobro('co-sf206n', { periodo: '2026-11', concepto: '', creada: undefined })); igual(mes().includes('2026-11'), false, 'con la de noviembre'); const n = (await si('la de un mes', 'cobEliminar', 'co-sf206n', true, v)).res.rec; igual(mes().includes('2026-11'), false, 'borrada, la Mesa la haría otra vez');
+      for (const o of [{ periodo: '2026-11' }, { periodo: '2026-09', hasta: '2026-12' }]) { await CB().guardar(siCobro('co-sf206z', { concepto: '', creada: undefined, ...o })); await no('con otra en su mes, ' + json(o), 'no', /ya tiene otra factura/, undefined, 'cobDevolver', 'co-sf206n', { rec: n }, { existe: false }); await CB().borrar('co-sf206z'); }
+      await si('sin la otra', 'cobDevolver', 'co-sf206n', { rec: n }, { existe: false });
+    });
+  });
+
+  prueba('SF207', 'Una lectura que falla nunca es «ya no está» (D-878 a D-882): con los cobros, los clientes o las tareas sin poder leerse, la petición espera y entra cuando se puede; igual si no se puede escribir, y nada queda a medias', async () => {
+    await siMac(async ({ B, n, ses }) => {
+      const id = 'co-sf207', v3 = { importe: 605, base: 500, iva: 21 }; await CB().guardar(siCobro(id)); await CB().guardar(siCobro('co-sf207d')); const dv = (await CB().borrar('co-sf207d')).rec;
+      const l = [['cobNuevo', 'co-sf207n', { id: 'co-sf207n', cliente: CLIENTE, concepto: 'x', importe: 5 }], ['cobNuevo', 'co-sf207s', { id: 'co-sf207s', cliente: CLIENTE, sesion: ses.sv.id, importe: 5 }], ['cobNuevo', 'co-sf207e', { id: 'co-sf207e', cliente: 'es-sfcon', concepto: 'x', importe: 5 }], ['cobCantidad', id, { importe: 600 }, v3], ['cobFechas', id, { emitida: '2026-11-05', vence: '' }, { emitida: '', vence: '' }], ['cobEliminar', id, true, siEl(605, '')], ['cobDevolver', 'co-sf207d', { rec: dv }, { existe: false }]];
+      for (const alm of ['cobros', 'acuerdos', 'clients', 'tareas', 'escribir']) for (const [campo, slot, valor, visto] of l) {
+        if (alm === 'tareas' && !/s$|e$/.test(slot)) continue; if (alm === 'clients' && !/^cob(Nuevo|Devolver)$/.test(campo)) continue; if (alm === 'acuerdos' && campo !== 'cobEliminar') continue; const t = await siTodo();
+        const vuelve = alm === 'escribir' ? (() => { const P = W.IDBDatabase.prototype, g = P.transaction; P.transaction = function (a, m, ...z) { if (m === 'readwrite' && [].concat(a).includes('cobros')) throw new W.DOMException('falla de prueba', 'QuotaExceededError'); return g.call(this, a, m, ...z); }; return () => { P.transaction = g; }; })() : alm === 'tareas' ? (() => { const g = W.IDBObjectStore.prototype.get; W.IDBObjectStore.prototype.get = function (...z) { if (this.name === 'tareas') throw new W.DOMException('falla de prueba', 'UnknownError'); return g.apply(this, z); }; return () => { W.IDBObjectStore.prototype.get = g; }; })() : zcFalla(alm); let r; try { r = await M._in.movil.buzon({ id: 'x', op: siJb({ campo, slot, valor, ...(visto ? { visto } : {}) }) }); } finally { vuelve(); }
+        await CB().leer(true); await M._in.loadClients(); igual([r.espera, r.motivo], [true, 'fallo'], `${campo} de ${slot} con «${alm}» fallando: ${json(r)}`); igual(await siTodo(), t, `${campo} con «${alm}» fallando escribe`); igual(CB().vivos().map(x => x.id).sort(), [id], `${campo} con «${alm}» fallando: lo que pinta la Mesa`);
+      }
+      for (const [campo, slot, valor, visto] of l.slice(0, 5).concat([l[6]])) { const p = shId(); B.dejar(p, siJb({ campo, slot, valor, ...(visto ? { visto } : {}) })); await n.buzon(); igual(B.estado(p), 'hecha', `${campo} de ${slot}, cuando ya se puede: ${json(B.de(p).respuesta)}`); }
+    });
+  });
+
+  prueba('SF208', 'Lo que ve el cliente en su web de un cobro tocado desde Finanzas (D-878 a D-882) es lo mismo que si se hiciera en el Mac, dato a dato: nada mientras está sin emitir, sus datos al emitirse, el importe nuevo al cambiarlo, y fuera al borrarlo; el efectivo, nunca', async () => {
+    await siMac(async ({ si }) => {
+      const A = 'co-sf208m', Z = 'co-sf208f', ve = async que => { const l = (await siPagos()).filter(p => [A, Z].includes(p.id)), [a, z] = [A, Z].map(i => l.filter(p => p.id === i).map(({ id, ...p }) => p)); igual(json(z), json(a), que + ': Finanzas y a mano'); return z[0]; }, mano = o => CB().parche(A, o);
+      await CB().guardar(siCobro(A, { concepto: 'Edición SF208', creada: '2026-11-05', importe: 121, base: 100 })); await si('crearlo', 'cobNuevo', Z, { id: Z, cliente: CLIENTE, concepto: 'Edición SF208', importe: 100 }); igual(await ve('sin emitir'), undefined, 'sin emitir'); await mano({ emitida: '2026-11-05', vence: '2026-11-20' }); await si('emitirlo', 'cobFechas', Z, { emitida: '2026-11-05', vence: '2026-11-20' }, { emitida: '', vence: '' });
+      let p = await ve('emitido'); igual([p.concepto, p.importe_cent, p.emitida, p.vence, p.periodo], ['Edición SF208', 12100, '2026-11-05', '2026-11-20', null], 'emitido'); await mano({ base: 150, importe: 181.5 }); await si('otro importe', 'cobCantidad', Z, { importe: 150 }, { importe: 121, base: 100, iva: 21 }); igual((await ve('con otro importe')).importe_cent, 18150, 'otro importe');
+      await mano({ cobrada: '2026-11-05', efectivo: true }); await si('cobrado', 'cobEfectivo', Z, { cobrada: '2026-11-05', efectivo: true }, { cobrada: '' }); p = await ve('cobrado en efectivo'); ok(p.cobrada === '2026-11-05' && !/efectivo/i.test(json(p)), 'cobrado en efectivo: ' + json(p));
+      await CB().borrar(A); const r = await si('borrarlo', 'cobEliminar', Z, true, siEl(181.5, '2026-11-05', { emitida: '2026-11-05' })); igual(await ve('borrado'), undefined, 'borrado'); await si('devolverlo', 'cobDevolver', Z, { rec: r.res.rec }, { existe: false }); igual((await siPagos()).filter(x => x.id === Z).map(({ id, ...x }) => json(x)), [json(p)], 'devuelto');
+    });
+  });
+
+  prueba('SF209', 'Con la casilla de ese cobro en uso en el Mac, lo que pide Finanzas de él espera y lo escrito sigue ahí (D-847), y lo de otro cobro y lo de una tarea entran; al soltarla, entra; y la tabla abierta enseña el que se crea y quita el que se borra', async () => {
+    await siMac(async ({ B, n, si, u }) => {
+      const id = 'co-sf209'; await CB().guardar(siCobro(id)); await siTabla(); const i = await hasta(() => siCasilla(id, 'con'), 3000, 'su fila'); i.focus(); i.value = 'A medio escribir'; const v3 = { importe: 605, base: 500, iva: 21 };
+      for (const [campo, valor, visto] of [['cobCantidad', { importe: 600 }, v3], ['cobFechas', { emitida: '2026-11-05', vence: '' }, { emitida: '', vence: '' }], ['cobEliminar', true, siEl(605, '')]]) { const p = shId(); B.dejar(p, siJb({ campo, slot: id, valor, visto })); const ro = await n.buzon(); igual(ro.error, undefined, campo + ' rompe la ronda'); igual([B.estado(p), siCasilla(id, 'con').value, CB().get(id).importe], ['espera', 'A medio escribir', 605], campo + ' con su casilla en uso'); B.l.splice(B.l.findIndex(x => x.id === p), 1); }
+      { const p = [shId(), shId(), shId()]; await CB().guardar(siCobro('co-sf209o')); i.value = 'A medio escribir'; i.focus(); ok(D.activeElement === i, 'la casilla perdió el foco'); B.dejar(p[0], siJb({ campo: 'cobCantidad', slot: id, valor: { importe: 600 }, visto: v3 })); B.dejar(p[1], siJb({ campo: 'cobCantidad', slot: 'co-sf209o', valor: { importe: 700 }, visto: v3 })); B.dejar(p[2], { campo: 'tareaTexto', slot: u.id, valor: 'Con otra casilla en uso', visto: 'SG de uno' }); await n.buzon(); igual(p.map(x => B.estado(x)), ['espera', 'hecha', 'hecha'], 'lo demás, con esa casilla en uso'); B.l.splice(B.l.findIndex(x => x.id === p[0]), 1); }
+      i.value = CB().get(id).concepto; i.blur(); await si('al soltarla', 'cobCantidad', id, { importe: 600 }, v3); await hasta(() => siCasilla(id, 'imp') && /^600/.test(siCasilla(id, 'imp').value), 3000, 'la tabla con el importe nuevo');
+      await si('uno nuevo', 'cobNuevo', 'co-sf209n', { id: 'co-sf209n', cliente: CLIENTE, concepto: 'Nuevo SF209', importe: 5 }); await hasta(() => siCasilla('co-sf209n', 'con') && siCasilla('co-sf209n', 'con').value === 'Nuevo SF209', 3000, 'el nuevo en la tabla'); await si('y borrado', 'cobEliminar', 'co-sf209n', true, siEl(6.05, '')); await hasta(() => !siCasilla('co-sf209n', 'con'), 3000, 'que se vaya de la tabla');
+    });
+  });
+
+  prueba('SF210', 'En el iPhone, con la Mesa libre, lo que Finanzas pide de un cobro entra solo (D-848, D-878 a D-882): crear, cambiar, emitir, borrar y devolver, en su orden, sin preguntar; y directas en el núcleo, las mismas reglas; un campo que la Mesa no conoce se rechaza', async () => {
+    await shCara([], async (C, B) => {
+      const id = 'co-sf210uno', pide = (campo, valor, visto, slot = id) => { const p = shId(); B.dejar(p, siJb({ campo, slot, valor, ...(visto === undefined ? {} : { visto }) })); return p; }, r = siCobro(id, { concepto: 'Desde Finanzas SF210', creada: '2026-11-05', importe: 242, base: 200, emitida: '2026-11-04', vence: '2026-11-19', cobrada: '2026-11-05' });
+      const l = [pide('cobNuevo', { id, cliente: CLIENTE, concepto: 'Desde Finanzas SF210', importe: '100' }), pide('cobCantidad', { importe: '200' }, { importe: 121, base: 100, iva: 21 }), pide('cobFechas', { emitida: '2026-11-04', vence: '2026-11-19' }, { emitida: '', vence: '' }), pide('cobCobrada', { cobrada: '2026-11-05' }, { cobrada: '' }), pide('cobEliminar', true, siEl(242, '', { emitida: '2026-11-04' })), pide('cobEliminar', true, siEl(242, '2026-11-05', { emitida: '2026-11-04' })), pide('cobDevolver', { rec: r }, { existe: false }), pide('cobInventada', 1, 1, 'co-sf210inv')], de = k => B.de(l[k]).respuesta;
+      C.sv.soltarMac(); await shMira(C); igual(l.map(p => B.estado(p)), ['hecha', 'hecha', 'hecha', 'hecha', 'rechazada', 'hecha', 'hecha', 'rechazada'], 'en su orden: ' + json(l.map(p => B.de(p).respuesta))); igual([de(4).motivo, siQue(de(5).rec, ['at']), de(7).motivo], ['cambio', siQue(r, []), 'campo'], 'lo que contesta'); igual(siQue(await siRec(id), ['at']), siQue(r, []), 'lo que queda'); igual(siQue(C.sv.reg.get('cobros|' + id).valor, []), siQue(await siRec(id), []), 'arriba');
+      igual([shChip(), avisoCara(), !!W.document.querySelector('#movil .hoja')], ['', '', false], 'avisa o pregunta'); await hasta(async () => { await C.n.tic(); return !C.sv.mac() && M._in.locked; }, 6000, 'que la suelte');
+      // directas, en el núcleo del iPhone
+      let x = await xfAplica({ slot: id, campo: 'cobCantidad', valor: { importe: 300 }, visto: { iva: 21, base: 200, importe: 242 } }); ok(x.ok && !x.ya, 'directa: ' + json(x)); x = await xfAplica({ slot: id, campo: 'cobCantidad', valor: { importe: 400 }, visto: { iva: 21, base: 200, importe: 242 } }); igual(x.choque && siQue(x.choque.ahora, []), siQue({ importe: 363, base: 300, iva: 21 }, []), 'directa, un choque: ' + json(x));
+      x = await xfAplica({ slot: id, campo: 'cobFechas', valor: { emitida: '', vence: '' }, visto: { vence: '2026-11-19', emitida: '2026-11-04' } }); ok(x.ok, 'directa, las fechas: ' + json(x)); x = await xfAplica({ slot: id, campo: 'cobEliminar', valor: true, visto: siEl(363, '2026-11-05') }); ok(x.ok && x.rec && x.rec.id === id, 'directa, borrar: ' + json(x)); const rec = x.rec; x = await xfAplica({ slot: id, campo: 'cobDevolver', valor: { rec }, visto: { existe: false } }); ok(x.ok && !x.ya, 'directa, devolver: ' + json(x));
+      x = await xfAplica({ slot: 'co-sf210b', campo: 'cobNuevo', valor: { id: 'co-sf210b', cliente: CLIENTE, concepto: 'Directo', importe: 1 } }); ok(x.ok && !x.ya, 'directa, crear: ' + json(x)); x = await xfAplica({ slot: 'co-sf210b', campo: 'cobNuevo', valor: { id: 'co-sf210b', cliente: CLIENTE, concepto: 'Directo', importe: 1 } }); ok(x.ok && x.ya, 'directa, crear otra vez: ' + json(x));
+      x = await xfAplica({ slot: id, campo: 'cobInventada', valor: 1, visto: 1 }); ok(!x.ok, 'una que no conoce: ' + json(x));
+    });
+    await M._test.cobBorrarTodo();
+  });
+
+  prueba('SF211', 'Un cobro de campaña cambiado desde Finanzas sigue en su campaña (D-757, D-879), y con el diálogo de su campaña abierto en el Mac, guardar sin tocar el importe no pisa el que puso Finanzas; borrado desde Finanzas, el diálogo dice que ya no está', async () => {
+    await siMac(async ({ si }) => {
+      await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js'); const cid = await cnCamp(), id = 'co-sf211', v3 = { importe: 605, base: 500, iva: 21 }; await CB().guardar(siCobro(id, { campana: cid }));
+      const abre = async () => { await cnAbre(cid); (await hasta(() => q(`[data-pp="cmp-cobro"][data-id="${id}"]`), 3000, 'su cobro en la campaña')).click(); return hasta(() => q('.detail[data-dlg="cmp-cob"] form.cmp-dlg'), 3000, 'su diálogo'); };
+      let f = await abre(); await si('otro importe', 'cobCantidad', id, { importe: 800 }, v3); f.querySelector('#co-c').value = 'Otro concepto SF211'; f.requestSubmit(); await hasta(() => !dialogo(), 3000, 'el diálogo sigue abierto'); let r = await siRec(id); igual([r.concepto, r.base, r.importe, r.campana], ['Otro concepto SF211', 800, 968, cid], 'los dos cambios');
+      await M.personal.render(); f = await abre(); await si('borrarlo', 'cobEliminar', id, true, siEl(968, '')); f.querySelector('#co-c').value = 'Tarde'; f.requestSubmit(); await hasta(() => /ya no está/.test(sp(f.innerText)), 3000, 'que lo diga'); ok((await siRec(id)).borrado, 'volvió'); M._in.closeDetail(); await M._test.campBorrarTodo().catch(() => {});
+    });
+    await M._test.campBorrarTodo();
+  });
+
+  prueba('SF212', 'Crear el cobro de una sesión, deshacerlo y crearlo otra vez, dejado todo a la vez (D-846, D-878): el servidor da lo primero de cada cobro, así que el segundo se encuentra al primero; espera a la vuelta siguiente y entra, y la sesión acaba con uno; con el menú de «+ Cobro» abierto de antes, el Mac no hace otro (D-234)', async () => {
+    await siMac(async ({ B, n, si, ses }) => {
+      const deja = (campo, slot, valor, visto) => { const p = shId(); B.dejar(p, siJb({ campo, slot, valor, ...(visto === undefined ? {} : { visto }) })); return p; }, nuevo = (id, s) => deja('cobNuevo', id, { id, cliente: CLIENTE, sesion: s, importe: 100 }), de = s => CB().vivos(CLIENTE).filter(r => r.periodo === s).map(r => r.id);
+      const l = [nuevo('co-sf212a', ses.sv.id), deja('cobEliminar', 'co-sf212a', true, siEl(121)), nuevo('co-sf212b', ses.sv.id)]; await n.buzon(); igual(l.map(p => B.estado(p)), ['hecha', 'hecha', 'espera'], 'la primera vuelta'); await n.buzon(); igual([B.estado(l[2]), de(ses.sv.id)], ['hecha', ['co-sf212b']], 'la siguiente: ' + json(B.de(l[2]).respuesta));
+      await siTabla(); const op = (await jcMenu()).find(b => b.dataset.a === ses.sf.id); ok(op, 'la sesión no sale en el menú'); await si('con el menú abierto', 'cobNuevo', 'co-sf212c', { id: 'co-sf212c', cliente: CLIENTE, sesion: ses.sf.id, importe: 50 }); op.click(); await hasta(() => D.activeElement && D.activeElement === siCasilla('co-sf212c', 'imp'), 3000, 'el foco en el que ya está'); igual(de(ses.sf.id), ['co-sf212c'], 'los de esa sesión');
+    });
+  });
+
+  prueba('SF213', 'Lo que Finanzas crea, cambia, emite, borra y devuelve viaja en «Exportar todo» y vuelve igual (D-878 a D-882)', async () => {
+    await siMac(async ({ si, sin, ses }) => {
+      const v3 = { importe: 121, base: 100, iva: 21 }, dos = { emitida: '2026-11-05', vence: '2026-11-20' }, uno = (id, o) => si(id, 'cobNuevo', id, { id, cliente: CLIENTE, importe: 100, ...o });
+      await uno('co-sf213a', { concepto: 'Uno' }); await si('importe', 'cobCantidad', 'co-sf213a', { importe: '' }, v3); await uno('co-sf213b', { sesion: ses.sv.id }); await si('fechas', 'cobFechas', 'co-sf213b', dos, { emitida: '', vence: '' }); await uno('co-sf213c', { concepto: 'Tres' }); const r = (await si('borrar', 'cobEliminar', 'co-sf213c', true, siEl(121))).res.rec; await si('devolver', 'cobDevolver', 'co-sf213c', { rec: r }, { existe: false }); await uno('co-sf213d', { concepto: 'Cuatro' }); await si('borrar otro', 'cobEliminar', 'co-sf213d', true, siEl(121));
+      const ids = ['a', 'b', 'c', 'd'].map(x => 'co-sf213' + x), lee = async () => { const o = []; for (const i of ids) o.push(siQue(await siRec(i), [])); return o; }, t = await lee(), d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()); sin(); M._in.NUBE.activa = false;
+      try { await M._test.cobBorrarTodo(); const x = await M.importData(d, { confirm: false }); ok(x && x.ok, 'importar: ' + json(x)); igual(await lee(), t, 'lo que vuelve'); } finally { M._in.NUBE.activa = true; }
+      return 'ya mirado';   // importar sí avisa
+    });
+  });
+  // ---- /sin-frontera · lote 10 ----
+
   prueba('JT5', 'Varios avisos a medida en una cosa (los hace el iPhone), en el globo del Mac (D-859): el primero en «Personalizado» y los demás cada uno en su fila, con su momento; cambiar otra cosa no pierde ninguno; se quita solo el que se desmarca; abrir y cerrar no escribe; cuentan para los seis; con uno solo, como siempre', async () => {
     await hasta(() => M.avisosUI, 8000, 'avisos.js');
     await siCon(async () => {

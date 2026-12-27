@@ -47528,7 +47528,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     await hasta(() => M.web && M._in.finanzas, 8000, 'finanzas.js'); const d0 = M.web.dueno, f = $('mesa'), w0 = f.style.width; let u = null;
     try {
       M.web.dueno = async () => true; W.localStorage.setItem('mesa-finanzas', location.origin); u = fnSrc();
-      await M._test.finanzas.empezar({ src: u, espera: o.espera || 6000 }); await hasta(() => fnMarco() && fnFalsa(), 4000, 'el marco');
+      await M._test.finanzas.empezar({ src: u, espera: o.espera || 6000, safari: o.safari }); await hasta(() => fnMarco() && fnFalsa(), 4000, 'el marco');
       if (o.ancho !== null) { await fnDi({ que: 'lista', ancho: o.ancho || MD_B }); await hasta(() => fnBarra() === (o.ancho || MD_B), 1000, 'la barra'); await mdQuieta(); }
       await fn();
     } finally { M._test.finanzas.quitar(); M.web.dueno = d0; W.localStorage.removeItem('mesa-finanzas'); if (u) W.URL.revokeObjectURL(u); M._test.barra(0); f.style.width = w0; }
@@ -47563,7 +47563,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     const r = M._in.root(), izq = () => Math.round(r.getBoundingClientRect().left); let n = 0; const cuenta = () => { n++; }; W.addEventListener('resize', cuenta);
     try {
       igual([izq(), fnBarra(), Math.round(r.getBoundingClientRect().right)], [MD_B, MD_B, W.innerWidth], 'al contestar'); igual(fnFalsa().oido, [{ mesa: 1, que: 'delante', quien: 'mesa' }], 'lo que contesta la Mesa');
-      for (const [a, b] of [[64, 64], [MD_B, MD_B], [0, 0], [64, 64]]) { n = 0; await fnDi({ que: 'ancho', ancho: a }); await mdQuieta(); igual([izq(), fnBarra(), n], [b, b, 1], 'con la barra a ' + a); }
+      await mdMarco(700); for (const [a, b] of [[64, 64], [MD_B, MD_B], [0, 0], [64, 64]]) { n = 0; await fnDi({ que: 'ancho', ancho: a }); await mdQuieta(); igual([izq(), fnBarra(), n], [b, b, 1], 'con la barra a ' + a); }
       n = 0; await fnDi({ que: 'ancho', ancho: 64 }); igual(n, 0, 'el mismo ancho otra vez'); await fnDi({ que: 'lista', ancho: MD_B }); await mdQuieta(); igual([izq(), fnFalsa().oido.length], [MD_B, 2], 'el marco se recarga: contesta otra vez');
       // lo de otro: ni otro origen, ni otra ventana, ni otra forma
       const m = fnMarco().contentWindow, d = { fp: 1, que: 'ancho', ancho: 64 }, llega = (data, o) => W.dispatchEvent(new W.MessageEvent('message', { data, origin: location.origin, source: m, ...o }));
@@ -47636,7 +47636,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
 
   prueba('MD48', 'Sin sitio para la barra (ancho 0) la Mesa se pone delante, a todo el ancho, y lo dice; si Finanzas contesta que sigue ella, por algo abierto, se le hace caso (D-817)', FN_CON(async () => {
-    const r = M._in.root(), DICE = [{ mesa: 1, que: 'delante', quien: 'mesa' }]; await fnDelante('finanzas'); fnFalsa().oido.length = 0; await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante, fnVe(r), fnFalsa().oido], [0, 'mesa', true, DICE], 'sin barra');
+    const r = M._in.root(), DICE = [{ mesa: 1, que: 'delante', quien: 'mesa' }]; await mdMarco(700); await fnDelante('finanzas'); fnFalsa().oido.length = 0; await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante, fnVe(r), fnFalsa().oido], [0, 'mesa', true, DICE], 'sin barra');
     await espera(300); fnFalsa().oido.length = 0; await fnDelante('finanzas'); igual([FN().delante, fnVe(r), fnFalsa().oido], ['mesa', true, DICE], '«atrás» sin sitio para la barra enseña Finanzas, sin forma de volver');
     await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('finanzas'); fnFalsa().di({ fp: 1, que: 'ancho', ancho: 0 }); await fnDelante('finanzas'); igual([FN().delante, fnVe(r), W.getComputedStyle(fnMarco()).visibility], ['finanzas', false, 'visible'], 'con algo abierto en Finanzas'); await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('mesa'); await mdQuieta(); igual([fnBarra(), fnVe(r)], [MD_B, true], 'la ventana, ancha otra vez');
   }));
@@ -47659,6 +47659,28 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); }
   }));
   // ---- /mesa-dentro · lote 5 ----
+
+  // ---- mesa-dentro · lote 6 ----
+  prueba('MD80', 'En Safari, «atrás» dentro de Finanzas avisa de otra carga sin haber cargado nada: la barra se queda y sigue delante quien iba; si de verdad se carga otra página y no dice nada, la Mesa vuelve delante; en los demás navegadores, toda carga cuenta (D-826)', async () => {
+    const carga = () => fnMarco().dispatchEvent(new W.Event('load')), es = () => [fnBarra(), FN().delante, FN().lista], calla = async () => { fnMarco().contentWindow.location.reload(); await espera(20); await hasta(() => fnFalsa() && !fnFalsa().oido.length, 4000, 'su recarga'); };
+    await FN_CON(async () => {
+      for (const quien of ['mesa', 'finanzas']) { await fnDelante(quien); carga(); await espera(60); carga(); await espera(500); igual(es(), [MD_B, quien, true], 'tras una carga que no lo es, con ' + quien + ' delante'); }
+      await calla(); igual(es(), [MD_B, 'finanzas', true], 'mientras se recarga de verdad'); await espera(500); igual(es(), [0, 'mesa', false], 'otra página, y no dice nada');
+      await fnDi({ que: 'lista', ancho: MD_B }); await fnDelante('finanzas'); carga(); await espera(500); igual(es(), [MD_B, 'finanzas', true], 'la que saluda es otra: con ella, igual'); await calla(); await fnDi({ que: 'lista', ancho: MD_B }); await espera(500); igual(es(), [MD_B, 'finanzas', true], 'se recarga y saluda');
+    }, { espera: 300, safari: true })();
+    await FN_CON(async () => { await fnDelante('finanzas'); carga(); await espera(500); igual(es(), [0, 'mesa', false], 'en los demás navegadores, una carga que no dice nada'); }, { espera: 300, safari: false })();
+    // y con un «atrás» y un «adelante» de verdad, en el navegador que pasa la batería
+    await FN_CON(async () => { const w = fnMarco().contentWindow; await fnDelante('finanzas'); w.location.hash = 'fijos'; await espera(60); w.history.back(); await hasta(() => w.location.hash === '', 2000, '«atrás»'); await espera(500); igual(es(), [MD_B, 'finanzas', true], '«atrás» de verdad'); w.history.forward(); await hasta(() => w.location.hash === '#fijos', 2000, '«adelante»'); await espera(500); igual(es(), [MD_B, 'finanzas', true], '«adelante» de verdad'); w.history.back(); await hasta(() => w.location.hash === '', 2000, 'dejarlo como estaba'); }, { espera: 300 })();
+  });
+
+  prueba('MD81', 'Un ancho de 0 con la ventana ancha no se cree: en Safari lo dice Finanzas al imprimir desde el menú del navegador, por la hoja estrecha, y sacaba de ella; con el marco a 760 px o menos, sí (D-827)', FN_CON(async () => {
+    const es = () => [fnBarra(), FN().delante, fnFalsa().oido.length]; let n = 0; const cuenta = () => { n++; }; await mdMarco(1280); W.addEventListener('resize', cuenta);
+    try {
+      for (const quien of ['mesa', 'finanzas']) { await fnDelante(quien); fnFalsa().oido.length = n = 0; await fnDi({ que: 'ancho', ancho: 0 }); igual(es(), [MD_B, quien, 0], 'el 0 de la hoja, con ' + quien + ' delante'); await fnDi({ que: 'ancho', ancho: MD_B }); igual([...es(), n], [MD_B, quien, 0, 0], 'y el de verdad detrás'); }
+    } finally { W.removeEventListener('resize', cuenta); }
+    await mdMarco(761); await fnDi({ que: 'ancho', ancho: 0 }); igual(es(), [MD_B, 'finanzas', 0], 'a 761'); await mdMarco(760); await fnDi({ que: 'ancho', ancho: 0 }); igual(es(), [0, 'mesa', 1], 'a 760, de verdad no hay barra');
+  }));
+  // ---- /mesa-dentro · lote 6 ----
 
 
   window.pasarBateria = pasar;

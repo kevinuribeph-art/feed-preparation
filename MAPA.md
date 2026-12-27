@@ -132,7 +132,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   acción al día una vez al mes. `tools/comparar-sitio.mjs`: la tabla de cómo sirve un sitio, comparar dos y las huellas de lo
   servido. Hasta el cambio de DNS (con Kevin), `clientes.` sigue apuntando a Pages; Pages sigue publicando el portal siempre.
 
-## Finanzas dentro (D-816 a D-822)
+## Finanzas dentro (D-816 a D-822, D-826, D-827)
 - **`finanzas.js`** (async, el último de `index.html`; nunca en `movil.html`): el marco `#fin-marco`, debajo de `#mesa`, con
   `https://personal.uribevisuals.studio/?dentro=1`. Empieza con `mesa-abierta` (lo lanza `arranque.js`, que deja `window.MESA_ABIERTA`) y
   pregunta a `MESA.web.dueno()` (`true`, `false` o `null`, que es «aún no se sabe»). Su estilo va en `#mesa-fin-css`; en `<html>` pone `fin-barra`
@@ -142,7 +142,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   | De | Mensaje | Qué quiere decir |
   |---|---|---|
   | Finanzas | `{fp: 1, que: 'lista', ancho}` | está puesta; la Mesa se aparta y contesta `delante` |
-  | Finanzas | `{fp: 1, que: 'ancho', ancho}` | la barra mide ahora 236, 64 o 0 (0, con la ventana a 760 px o menos) |
+  | Finanzas | `{fp: 1, que: 'ancho', ancho}` | la barra mide ahora 236, 64 o 0 (0, con la ventana a 760 px o menos; con más, la Mesa no se lo cree, D-827) |
   | Finanzas | `{fp: 1, que: 'delante', quien}` | `'mesa'` o `'finanzas'`: quién va delante |
   | Finanzas | `{fp: 1, que: 'nombre', texto, y}` | el nombre del icono bajo el ratón, con la barra plegada; vacío, fuera |
   | Finanzas | `{fp: 1, que: 'sin-subir', hay}` | le queda algo sin subir (la Mesa pregunta antes de cerrarse) |
@@ -152,6 +152,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   `MESA._in.recargar()` y `MESA._in.recargando` (D-821). `personal.js` llama a `MESA._in.finanzas.mirar()` al acabar de pintar, para las «Vista cliente» de un
   esporádico y de una campaña. `nube.js` recarga dentro de `MESA._in.finanzas.alVolver(f)`: con Finanzas delante, `f` espera a que vuelva la Mesa.
   `MESA._in.finanzas.estado()` dice cómo está todo.
+- **El `load` del marco:** en Safari llega también con cada «atrás» y «adelante» de dentro, sin haber cargado nada; se descarta si la página es la que ya dijo `lista` (`saludo`, D-826).
 - **En una copia de 127.0.0.1:** `localStorage['mesa-finanzas']` en la Mesa y `localStorage['fp-mesa']` en Finanzas, cada una con el origen de la otra, y
   un servidor que cambie `frame-src` y `frame-ancestors`. En la batería, una Finanzas de mentira (`tests/finanzas-falsa.js`) en un `blob:`:
-  `MESA._test.finanzas.empezar({src, espera})`, `.quitar()`, `.marco()` y `.foco()`.
+  `MESA._test.finanzas.empezar({src, espera, safari})`, `.quitar()`, `.marco()` y `.foco()`.

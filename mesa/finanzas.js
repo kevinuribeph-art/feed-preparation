@@ -1,4 +1,4 @@
-// finanzas.js · 1.0 · Finanzas y Personal dentro de la Mesa (encargo «Mesa dentro», lote 5: D-816 a D-822). Solo en el Mac
+// finanzas.js · 1.1 · Finanzas y Personal dentro de la Mesa (encargo «Mesa dentro», lotes 5 y 6: D-816 a D-822, D-826 y D-827). Solo en el Mac
 // (index.html) y solo para Kevin: el servidor tiene que decir que esta cuenta es la suya. Un empleado, ni marco ni petición.
 // Se carga en async y empieza cuando la Mesa ha terminado de abrir: la Mesa nunca lo espera.
 //
@@ -10,7 +10,7 @@
 // Si Finanzas no contesta, la Mesa queda como siempre, a todo el ancho, y se intenta la próxima vez que se abra.
 (function () {
   'use strict';
-  const VERSION = '1.0';
+  const VERSION = '1.1';
   const M = window.MESA, D = document, R = D.documentElement;
   if (!M || R.hasAttribute('data-movil')) return;
   const I = () => M._in || {}, raiz = () => (I().root ? I().root() : null);
@@ -148,12 +148,13 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   function oir(e) {
     const m = st.marco, d = e.data; if (!m || e.source !== m.contentWindow || e.origin !== st.de || !d || d.fp !== 1) return;
     if (d.que === 'lista') {
-      if (falta) { falta = false; clearTimeout(tl); } else oida = true;
+      if (falta) { falta = false; clearTimeout(tl); } else oida = true; saludo = suya();
       const vuelve = st.lista; st.lista = true; st.ancho = px(d.ancho); st.sinSubir = false; nombre('');
       if (!st.ancho) st.delante = 'mesa';
       di(st.delante); if (vuelve) poner(); if (enFinanzas() || !vuelve) cambiar(st.delante);
     } else if (d.que === 'ancho') {
-      st.ancho = px(d.ancho); nombre('');
+      // Sin barra solo se queda con el marco a 760 px o menos. Al imprimir la página desde el menú del navegador, en Safari Finanzas se mide en la hoja, dice 0 y en el acto lo de antes (D-827)
+      const a = px(d.ancho); if (!a && st.marco.clientWidth > 760) return; st.ancho = a; nombre('');
       if (!st.ancho && st.delante === 'finanzas') { di('mesa'); cambiar('mesa'); ultNo = performance.now(); return; }   // sin barra no hay cómo volver: se pone la Mesa delante. Con algo abierto, Finanzas contesta que sigue ella
       poner(); if (!enFinanzas()) aLaMesa();
     } else if (d.que === 'delante' && (d.quien === 'mesa' || d.quien === 'finanzas')) {
@@ -171,8 +172,11 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
 
   // El marco se recarga solo (al bloquearse, con una versión nueva) y la barra se queda. Si después de cargar no dice nada, algo ha ido
   // mal: la Mesa vuelve a todo el ancho y delante. `oida`: la «lista» llegó antes que el «load» de su carga; `falta`, al revés
-  let oida = false, falta = false, tl = 0, ESPERA = 6000;
-  function cargado() { if (oida) { oida = false; return; } falta = true; clearTimeout(tl); tl = setTimeout(sinBarra, ESPERA); }
+  // En Safari, «atrás» y «adelante» dentro del marco lanzan otro «load» sin haber cargado nada (D-826). `saludo` es el `postMessage` de la página
+  // que dijo «lista»: allí es el mismo mientras no se cargue otra, y entonces no falta nada. En Chrome no cambia nunca, y ese «load» no lo lanza
+  const SAFARI = 'GestureEvent' in window, suya = () => { try { return st.marco.contentWindow.postMessage; } catch (e) { return null; } };
+  let oida = false, falta = false, tl = 0, ESPERA = 6000, saludo = null, safari = SAFARI;
+  function cargado() { if (oida) { oida = false; return; } if (safari && st.lista && saludo && suya() === saludo) return; falta = true; clearTimeout(tl); tl = setTimeout(sinBarra, ESPERA); }
   function sinBarra() { if (!st.lista) return; st.lista = st.sinSubir = false; st.delante = 'mesa'; nombre(''); poner(); aLaMesa(); }
 
   // ---------- poner el marco y quitarlo ----------
@@ -188,7 +192,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   function quitar() {
     n++; clearTimeout(t); clearTimeout(tl); clearTimeout(vacia); ojos.disconnect(); const m = st.marco; if (!m) return;
     const era = D.activeElement === m; Object.assign(st, { lista: false, ancho: 0, delante: 'mesa', sinSubir: false }); nombre(''); boton = arrastra = false; poner();
-    m.remove(); Object.assign(st, { marco: null, de: null, quien: null, vc: false, foco: null }); oida = falta = false; if (era) window.focus();
+    m.remove(); Object.assign(st, { marco: null, de: null, quien: null, vc: false, foco: null }); oida = falta = false; saludo = null; if (era) window.focus();
   }
 
   // Solo Kevin: lo dice el servidor. Sin red o sin sesión todavía no se sabe, y «no lo sé» no es «no»: se vuelve a preguntar. `no`, la
@@ -214,6 +218,6 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   if (window.MESA_ABIERTA) alAbrir(); else D.addEventListener('mesa-abierta', alAbrir, { once: true });
 
   if (M._in) M._in.finanzas = { version: VERSION, mirar, alVolver, estado: () => ({ marco: !!st.marco, lista: st.lista, ancho: st.ancho, delante: st.delante, vista: st.vc, sinSubir: st.sinSubir }) };
-  if (M._test) M._test.finanzas = { empezar: o => { src = (o && o.src) || null; if (o && o.espera) ESPERA = o.espera; no = null; veces = 0; abierta = true; return empezar(); }, quitar: () => { quitar(); src = null; ESPERA = 6000; no = null; }, marco: () => st.marco, foco: () => st.foco };
+  if (M._test) M._test.finanzas = { empezar: o => { src = (o && o.src) || null; if (o && o.espera) ESPERA = o.espera; safari = o && typeof o.safari === 'boolean' ? o.safari : SAFARI; no = null; veces = 0; abierta = true; return empezar(); }, quitar: () => { quitar(); src = null; ESPERA = 6000; safari = SAFARI; no = null; }, marco: () => st.marco, foco: () => st.foco };
   (window.MESA_CARGA = window.MESA_CARGA || {}).finanzas = 'ok';   // D-115
 })();

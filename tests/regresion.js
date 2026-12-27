@@ -32374,7 +32374,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       });
     } finally { await yeFin(); }
   });
-  prueba('YE13', 'El «cuándo» de un tipo (D-474; con las tareas, en su página, desde D-645 y D-646): su flecha abre las seis, varias a la vez, con las de ahora marcadas; sin ninguna, o con «Personalizado» sin número, lo dice y no apunta nada; «Personalizado» con su número y su unidad (con días, su hora); «Listo» es su operación y la fila dice lo nuevo, sin encenderlo', async () => {
+  prueba('YE13', 'El «cuándo» de un tipo (D-474; con las tareas, en su página, desde D-645 y D-646): su flecha abre las suyas, varias a la vez, con las de ahora marcadas; sin ninguna, o con «Personalizado» sin número, lo dice y no apunta nada; «Personalizado» con su número y su unidad (con días, su hora); «Listo» es su operación y la fila dice lo nuevo, sin encenderlo', async () => {
     const key = await tableroMovil(); await M._test.avBorrarTodo();
     try {
       await enMovilPagina(async () => {
@@ -48181,13 +48181,26 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual(siOps(q('.av-pop')).filter(x => x[1] === 'true').map(x => x[0]), ['A su hora ' + q('.av-pop [data-av-op="0"] .av-cu').textContent], 'solo ella'); ok(/24 nov · 09:30/.test(q('.av-pop [data-av-op="0"] .av-cu').textContent), 'su momento: ' + q('.av-pop [data-av-op="0"] .av-cu').textContent);
       await listo(); await hasta(() => json(M.avisos.propio('tar|' + con.id)) === '["0"]', 3000, 'no se guardó: ' + json(M.avisos.propio('tar|' + con.id))); await hasta(() => chip(con.id) && /A su hora/.test(mvTxt(chip(con.id))), 3000, 'la fila: ' + mvTxt(chip(con.id))); igual(chip(con.id).title, 'Aviso: A su hora', 'su título');
       chip(con.id).click(); await hasta(() => q('.av-pop'), 2000, 'el globo otra vez'); for (const k of ['1h', '3h', '1d', '1s', '1m']) marca(k); const ops = siOps(q('.av-pop'));
-      igual([ops.filter(x => x[1] === 'true').length, ops[6].slice(1), mvTxt(q('.av-pop .av-max'))], [6, ['false', true], 'Como mucho 6.'], 'con seis'); marca('pz'); igual(siOps(q('.av-pop'))[6][1], 'false', 'la séptima se marca');
+      igual([ops.filter(x => x[1] === 'true').length, ops[6].slice(1), mvTxt(q('.av-pop .av-max'))], [6, ['false', true], 'Como mucho 6.'], 'con seis'); marca('pz'); igual(siOps(q('.av-pop'))[6][1], 'false', 'la séptima se marca'); q('.av-pop [data-av-op="pz"] .av-ot').dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true })); igual(siOps(q('.av-pop'))[6][1], 'false', 'la séptima se marca pulsando su texto (Safari)');
       marca('1m'); igual([siOps(q('.av-pop')).some(x => x[2]), !!q('.av-pop .av-max')], [false, false], 'con cinco'); marca('pz'); igual([siOps(q('.av-pop'))[5].slice(1), siOps(q('.av-pop'))[6].slice(1)], [['false', true], ['true', false]], 'con «Personalizado» de sexta');
       await listo(); await hasta(() => (M.avisos.propio('tar|' + con.id) || []).length === 6, 3000, 'las seis no se guardaron: ' + json(M.avisos.propio('tar|' + con.id))); igual(M.avisos.propio('tar|' + con.id).slice(0, 5), ['0', '1h', '3h', '1d', '1s'], 'su orden');
       M.personal._p.cerrarCard(true); await abre(sin.id); igual(siOps(q('.av-pop'))[0][0].slice(0, 7), 'Ese día', 'sin hora'); solo('0'); ok(/25 nov · 09:00/.test(q('.av-pop [data-av-op="0"] .av-cu').textContent), 'sin hora, su momento'); await listo();
       await hasta(() => json(M.avisos.propio('tar|' + sin.id)) === '["0"]', 3000, 'sin hora no se guardó: ' + json(M.avisos.propio('tar|' + sin.id))); await hasta(() => chip(sin.id) && /Ese día/.test(mvTxt(chip(sin.id))), 3000, 'la fila sin hora: ' + mvTxt(chip(sin.id))); M.personal._p.cerrarCard(true);
       // lo demás, como siempre
       const b = W.document.createElement('div'); q('.side').append(b); try { for (const [ref, tipo] of [['tar|ss-sf112', 'ses'], [`pub|${M._in.S.key}|r1`, 'pub'], ['ent|sf112', 'ent'], ['cob|sf112', 'cob']]) { b.innerHTML = M.avisosUI.fila(ref, tipo, '2026-11-20'); b.firstChild.click(); await hasta(() => q('.av-pop'), 2000, 'el globo de ' + tipo); q('.av-pop [data-av-modo="propio"]').click(); igual([siOps(q('.av-pop')).length, !!q('.av-pop [data-av-op="0"]')], [6, false], tipo + ' la ofrece'); M.avisosUI.cerrar(); await espera(60); } } finally { b.remove(); }
+    });
+  });
+
+  prueba('SF119', 'En la tarjeta de una tarea del Mac, escribiendo (D-856): al ponerle hora, su aviso pasa de «Ese día» a «A su hora», con su momento en el globo, y al quitársela vuelve; al moverla de día, el momento es el nuevo', async () => {
+    await hasta(() => M.avisosUI, 8000, 'avisos.js');
+    await siCon(async () => {
+      const t = await M.personal.tarea({ txt: 'SF119', fecha: '2026-11-24' }), rec = async () => (await M.personal.tareas()).find(k => k.id === t.id); ok((await M.avisos.cosa('tar|' + t.id, ['0'])).ok, 'su aviso');
+      await M.personal._p.cargarTK(); M.personal._p.abrirCard(t.id); const chip = () => q(`.pp-card .av-fila[data-av-ref="tar|${t.id}"]`), nat = () => q('.pp-card .pp-cfecha'); await hasta(chip, 3000, 'su chip'); igual(mvTxt(chip()), 'Ese día', 'antes');
+      M.personal._p.editar(true); await hasta(nat, 3000, 'la tarjeta escribiendo');
+      const momento_ = async () => { chip().click(); await hasta(() => q('.av-pop [data-av-op="0"] .av-cu'), 2000, 'el globo'); const x = mvTxt(q('.av-pop [data-av-op="0"]')); M.avisosUI.cerrar(); await espera(60); return x; };
+      let pop = await hrCal(nat()); hrTecla(hrEscribe(pop, '17:30'), 'Enter'); await hasta(async () => (await rec()).hora === '17:30', 3000, 'la hora'); await hasta(() => mvTxt(chip()) === 'A su hora', 2000, 'con hora: ' + mvTxt(chip())); igual([chip().title, chip().getAttribute('aria-label'), !!nat()], ['Aviso: A su hora', 'Aviso: A su hora', true], 'su título, y sigue escribiendo'); ok(/^A su hora .*24 nov · 17:30$/.test(await momento_()), 'su momento');
+      const f = nat(); f.value = '2026-11-25'; f.dispatchEvent(new W.Event('change', { bubbles: true })); await hasta(async () => (await rec()).fecha === '2026-11-25', 3000, 'el día'); await espera(80); { const x = await momento_(); ok(/25 nov · 17:30$/.test(x), 'al moverla: ' + x); }
+      pop = await hrCal(nat()); pop.querySelector('.mx-sinh').click(); await hasta(async () => !('hora' in (await rec())), 3000, 'sin hora'); await hasta(() => mvTxt(chip()) === 'Ese día', 2000, 'al quitarla: ' + mvTxt(chip())); { const x = await momento_(); ok(/^Ese día .*25 nov · 09:00$/.test(x), 'sin hora: ' + x); } M.personal._p.cerrarCard(true);
     });
   });
 
@@ -48218,8 +48231,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { await yeFin(); }
   });
 
-  prueba('SF115', 'En la hoja de una tarea del iPhone (D-856, D-857): sin hora ofrece «Ese día», con su momento a las 09:00, y con hora «A su hora»; se guarda y la fila lo dice; con seis marcadas, las demás se apagan; una sesión no la ofrece', async () => {
-    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo(); await jzPone([{ id: 'tksf115a', txt: 'SF115 sin hora', fecha: '2026-11-12' }, { id: 'tksf115b', txt: 'SF115 con hora', fecha: '2026-11-12', hora: '18:45' }]); await taSes('ss-sf115', { txt: 'SF115 sesión', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
+  prueba('SF115', 'En la hoja de una tarea del iPhone (D-856, D-857): sin hora ofrece «Ese día», con su momento a las 09:00, y con hora «A su hora»; se guarda y la fila lo dice; con seis marcadas, las demás se apagan; sin fecha, también «Ese día»; un cambio que no llegó lo dice igual; una sesión no la ofrece', async () => {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo(); await jzPone([{ id: 'tksf115a', txt: 'SF115 sin hora', fecha: '2026-11-12' }, { id: 'tksf115b', txt: 'SF115 con hora', fecha: '2026-11-12', hora: '18:45' }, { id: 'tksf115c', txt: 'SF115 sin fecha' }]); await taSes('ss-sf115', { txt: 'SF115 sesión', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
     try {
       await enMovilPagina(async () => {
         const C = await nubeCara(key);
@@ -48231,6 +48244,10 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
             sinAviso(); h.querySelector('[data-ed-a="guardar"]').click(); await yeGuardado('«Guardado»'); igual(M.avisos.propio('tar|' + id), ['0'], 'lo guardado de ' + id); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre');
           }
           const h = await abre('tksf115a'); igual(mvTxt(h.querySelector('[data-ed-abre="aviso"] .v')), 'Ese día Su propio aviso', 'la fila al volver'); for (const f of ['1h', '3h', '1d', '1s', '1m']) { h.querySelector(`[data-av-f="${f}"]`).click(); await espera(30); } igual([siFilas(h).filter(x => x[1] === 'true').length, siFilas(h)[6].slice(0, 3), mvTxt(h.querySelector('.mv-av-max'))], [6, ['Personalizado', 'false', true], 'Como mucho 6.'], 'con seis'); ruEsc(); await espera(400); { const no = W.document.querySelector('#movil .hoja.on [data-r="si"], #movil .hoja.on [data-r="descartar"]'); if (no) { no.click(); await espera(400); } }
+          // sin fecha tampoco tiene hora: «Ese día», también antes de elegirla
+          await irMovil('#tareas/sinfecha', '#movil [data-a="tver"][data-id="tksf115c"]'); clicCara('#movil [data-a="tver"][data-id="tksf115c"]'); { const h = await hojaCara('[data-ed-abre="aviso"]', 'la hoja sin fecha'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); h.querySelector('[data-ed-abre="aviso"]').click(); await espera(60); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso'); igual(siFilas(h)[0][0], 'Ese día', 'la primera de una sin fecha'); ruEsc(); await espera(400); const no = W.document.querySelector('#movil .hoja.on [data-r="si"], #movil .hoja.on [data-r="descartar"]'); if (no) { no.click(); await espera(400); } }
+          // lo que dice un cambio que no llegó: como en su hoja
+          W.localStorage.setItem('mesa-movil-ops6', JSON.stringify(['a', 'b'].map((k, i) => ({ id: 'opsf115' + k, at: Date.now() + i, estado: 'quedo', slot: 'tar|tksf115' + k, campo: 'avisoCosa', valor: { cuando: ['0', '1d'] }, visto: { cuando: ['0'] }, nombre: 'SF115' + k })))); await M.movil._C.sinsubir(); { const h = await hojaCara('[data-des]', 'la hoja sin subir'); igual([...h.querySelectorAll('.grupo .por')].map(mvTxt), ['Ese día · 1 día antes', 'A su hora · 1 día antes'], 'lo que dice sin subir'); } W.localStorage.removeItem('mesa-movil-ops6'); await hasta(() => W.document.querySelector('#movil .hoja.on'), 1500, 'abierta'); W.document.querySelector('#movil .hoja.on [data-a2="cancelar"]').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre');
           await irMovil('#ses/ss-sf115', '#movil [data-a="avcosa"]'); clicCara('#movil [data-a="avcosa"]'); const s = await hojaCara('[data-av-m="propio"]', 'la hoja de la sesión'); await hasta(() => s.classList.contains('on'), 1500, 'abierta'); s.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(s).length, 1500, 'el suyo'); ok(!s.querySelector('[data-av-f="0"]') && siFilas(s)[0][0] === '1 h antes', 'una sesión la ofrece');
         } finally { await C.fin(); }
       });

@@ -3759,6 +3759,8 @@
   const campoDe = op => [op.key, op.slot, campoBase(op.campo), op.campo === 'capTexto' ? (op.valor || {}).k : op.campo === 'subtarea' ? (op.valor || {}).sid + ':' + (op.valor || {}).accion : op.campo === 'sesMaterial' ? (op.valor || {}).ap + ':' + (op.valor || {}).m : op.campo === 'sesTexto' ? (op.valor || {}).ap : op.campo === 'sesPregunta' ? (op.valor || {}).ap + ':' + (op.valor || {}).q : op.campo === 'campEnt' ? (op.valor || {}).ent : cmpClave(op)].join('|');   // the key of a field in ESCRITOS
   // un fallo pasajero deja la operación en «sin subir»; uno definitivo (publicada, fuera del mes, ya no está…) la quita y lo dice
   const pasajero = e => /^(sin turno|sin decidir|otro tablero|sin tareas|sin sesiones)$/.test(String(e)) || /^no se pudo/.test(String(e));
+  // el aviso de una tarea sin hora es «Ese día» (D-856): '' si no la tiene (una nueva del iPhone nunca la tiene: va atada a la suya)
+  const opAvDia = op => { if (!/^tar\|/.test(op.slot || '')) return null; const r = M.personal._p.TK.get(op.slot.slice(4)); return r ? (/^\d{2}:\d{2}$/.test(r.hora || '') ? null : '') : op.tras ? '' : null; };
   // lo que dice una operación, para la hoja del choque y la de «sin subir»
   function opTexto(op, v) {
     if (op.campo === 'fecha') { const iso = v && typeof v === 'object' ? (v.hora ? X().madridISO(v.dia, v.hora) : v.dia) : v; return iso ? campoFecha({ dia: X().localDay(iso), hora: X().dOnly(iso) ? '' : X().localTime(iso) }) : 'Sin fecha'; }
@@ -3784,7 +3786,7 @@
     if (op.campo === 'tareaEliminar' || op.campo === 'citaEliminar') return 'Eliminar';   // D-388, D-460
     if (op.campo === 'avisoAuto' || op.campo === 'avAjuste') return v && v.on ? 'Encendido' : 'Apagado';   // D-474, D-646
     if (op.campo === 'avisoTipo') return 'on' in (op.valor || {}) ? (v && v.on ? 'Encendido' : 'Apagado') : hayAv() ? M.avisos.texto((v && v.cuando) || []) : '';
-    if (op.campo === 'avisoCosa') return !v || v.cuando == null ? 'Como su tipo' : hayAv() ? M.avisos.texto(v.cuando) : '';   // D-475
+    if (op.campo === 'avisoCosa') return !v || v.cuando == null ? 'Como su tipo' : hayAv() ? M.avisos.texto(v.cuando, opAvDia(op)) : '';   // D-475
     if (op.campo === 'tareaDevolver') return 'Devolverla';
     if (op.campo === 'tareaNueva') return (v && v.tipo === 'nota' ? 'Nota: ' : 'Tarea: ') + ((v && v.txt) || '');
     if (op.campo === 'tareaTexto' || op.campo === 'tareaDetalles') return String(v || '').slice(0, 140) || 'Vacío';
@@ -4733,11 +4735,11 @@
   };
   // cada casilla es su operación: lo visto, lo guardado (el núcleo lo compara: cambiado en el Mac, un choque)
   C.avaj = b => { const k = b.dataset.k, v = avOnVer(k); if (v.pend || !AV_CASILLAS.includes(k)) return; const A = M.avisos.ajustes(), g = M.avisos.AJ_TIPOS.includes(k) ? !!(A.tipos[k] || {}).on : A.auto[k] === true; guardar({ slot: k, campo: 'avAjuste', valor: { on: !v.on }, visto: { on: g }, nombre: AV_NOM[k] || k }); };
-  // el «cuándo» de un tipo: las seis, varias a la vez; «Listo», su operación (avisoTipo)
+  // el «cuándo» de un tipo: las suyas (las de una tarea, con «A su hora»), varias a la vez; «Listo», su operación (avisoTipo)
   C.avcuando = b => {
     const k = b.dataset.k; if (!AV_TIPO[k]) return;
     const guardado = M.avisos.ajustes().tipos[k], l0 = avTipoVer(k).cuando, off = sinRed(), st = avEd(l0), f0 = JSON.stringify(avEdLista(st));
-    const pinta = () => `<h2>${esc(AV_TIPO[k])}</h2><p class="ex">${esc(AV_EX[k])}</p>${avEdHTML(st, '', off, k)}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const pinta = () => `<h2>${esc(AV_TIPO[k])}</h2><p class="ex">${esc(AV_EX[k])}</p>${avEdHTML(st, null, off, k)}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
     const h = hoja(pinta(), { etiqueta: 'Cuándo avisa: ' + AV_TIPO[k], cambios: () => JSON.stringify(avEdLista(st)) !== f0 });
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
     h.addEventListener('input', e => avEdInput(e, st, h, ''));

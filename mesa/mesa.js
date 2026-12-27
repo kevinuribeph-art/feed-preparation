@@ -9589,8 +9589,8 @@ ${TK_FUENTES}
   const avEfectivo = (ref, tipo) => { const p = avPropio(ref); if (p) return p; if (tipo === 'pub' || tipo === 'his') return []; const t = avAjustes().tipos[tipo]; return t && t.on ? t.cuando : []; };
   const AV_TXT = { '1h': '1 h antes', '3h': '3 h antes', '1d': '1 día antes', '1s': '1 semana antes', '1m': '1 mes antes' };
   const AV_U = { m: ['minuto', 'min'], h: ['h', 'h'], d: ['día', 'días'], s: ['semana', 'semanas'] };
-  // fecha: the thing's (an ISO with its hour, or only its day); without one (a kind), «A su hora»
-  const avTexto1 = (c, fecha) => c === AV_SUYA ? (fecha && dOnly(fecha) ? 'Ese día' : 'A su hora') : typeof c === 'string' ? AV_TXT[c] || '' : c.n === 1 && c.u === 'd' && c.h ? `El día antes, a las ${c.h}` : `${c.n} ${AV_U[c.u][c.n === 1 ? 0 : 1]} antes${c.h ? `, a las ${c.h}` : ''}`;
+  // fecha: the thing's (an ISO with its hour, or only its day; '', a task without a date: it has no hour either); null or nothing, a kind's: «A su hora»
+  const avTexto1 = (c, fecha) => c === AV_SUYA ? (fecha != null && dOnly(fecha) ? 'Ese día' : 'A su hora') : typeof c === 'string' ? AV_TXT[c] || '' : c.n === 1 && c.u === 'd' && c.h ? `El día antes, a las ${c.h}` : `${c.n} ${AV_U[c.u][c.n === 1 ? 0 : 1]} antes${c.h ? `, a las ${c.h}` : ''}`;
   const avTexto = (l, fecha) => !l || !l.length ? 'Ninguno' : l.map(c => avTexto1(c, fecha)).join(' · ');
   // short, for a row or a chip (revisión estética, M2, M3): the first one, without «a las», and how many more («El día antes, 18:00 +1»)
   const avCorto = (l, fecha) => !l || !l.length ? 'Ninguno' : avTexto1(l[0], fecha).replace(', a las ', ', ') + (l.length > 1 ? ` +${l.length - 1}` : '');

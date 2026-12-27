@@ -709,7 +709,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-847 · 27/12 · La Mesa con el turno aplica lo pedido como una operación más: sin ⌘Z, sin preguntas (lo que choca se rechaza), sin mover lo que Kevin tiene entre manos, y «hecha» solo cuando ya ha subido
 - D-848 · 27/12 · El iPhone, con la Mesa libre, la coge solo para lo de Finanzas y la suelta; en otro aparato que no contesta, dice «N de Finanzas» donde los cambios sin subir
 - D-856 · 27/12 · Una tarea puede avisar «a su hora» («Ese día», a las 09:00, si no tiene hora): la primera opción de su «cuándo», en el Mac y en el iPhone; solo en las tareas
-- D-857 · 27/12 · Qué «cuándo» ofrece cada cosa lo dice el núcleo (`M.avisos.opciones`), también para lo que pide Finanzas; seis como mucho, también en el globo del Mac
+- D-857 · 27/12 · Qué «cuándo» ofrece cada cosa lo dice el núcleo (`M.avisos.opciones`); `avisoCosa` admite `'0'`, también desde Finanzas; seis como mucho, también en el globo del Mac
 - D-858 · 27/12 · IndexedDB 44 y archivo v39: una Mesa anterior no entiende un aviso «a su hora»; la mínima del servidor, la 5.34
 
 ## Sustituidas

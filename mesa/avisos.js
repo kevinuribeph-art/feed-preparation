@@ -141,6 +141,7 @@
     const r = e.target.closest('[data-av-modo]'), o = e.target.closest('[data-av-op]'), ok = e.target.closest('[data-av-listo]');
     if (r) { g.propio = r.dataset.avModo === 'propio'; dibujar(); const n = g.pop.querySelector(`[data-av-modo="${r.dataset.avModo}"]`); if (n) n.focus(); return; }
     if (o) {
+      if (o.disabled) return;   // Safari gives the click of what is inside a button that is off (D-857)
       const k = o.dataset.avOp;
       if (k === 'pz') g.pz = g.pz ? null : { n: 2, u: 'd', h: '18:00' };
       else g.l = g.l.includes(k) ? g.l.filter(x => x !== k) : [...g.l, k];

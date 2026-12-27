@@ -308,7 +308,7 @@ function servidorSimulado(reloj) {
     },
     // esquema 12 (D-846): lo que Finanzas pide a la Mesa. Da la primera de cada cosa, en orden, y solo las que entiende esa versión
     mesa_buzon_ver() {
-      const e = S.buzon.filter(p => p.estado === 'espera'), versiones = {}; for (const p of e) versiones[p.desde] = (versiones[p.desde] || 0) + 1;
+      const e = S.buzon.filter(p => p.estado === 'espera'), versiones = {}, vistas = new Set(); for (const p of e) if (!vistas.has(p.op.slot)) { vistas.add(p.op.slot); versiones[p.desde] = (versiones[p.desde] || 0) + 1; }   // de cada cosa, su primera
       return { ok: true, cuantas: e.length, hace: e.length ? hace(e[0].t) : null, versiones, epoca: S.epoca, hora: iso(ahora()) };
     },
     mesa_buzon_tomar({ dispositivo: d, turno, app }) {
@@ -433,7 +433,7 @@ function almacenSimulado(reloj) {
       }
     },
     async sinSubir() { return [...sinSubir.values()].map(x => ({ ...x, valor: copia(x.valor) })); },
-    async yaApartado(a, k) { return sinSubir.has(KD(a, k)); },
+    async yaApartado(a, k) { const x = sinSubir.get(KD(a, k)); return x ? String(x.t) : ''; },
     async quitarSinSubir(claves = []) { for (const [a, k] of claves) sinSubir.delete(KD(a, k)); },
     async reponer(a, k, valor) { if (valor === undefined) de(a).delete(k); else de(a).set(k, copia(valor)); nota(a, k); queueMicrotask(avisar); },
     async olvidar() { meta = { ...meta, cursor: 0, epoca: null }; vers.clear(); },   // as mesa.js (mesa-100 · lote 4: the epoch too)
@@ -1868,6 +1868,7 @@ function mesaInventada() {
     if (m.falla.has(p.id)) return { espera: true, motivo: 'fallo' };
     if (campo === 'tareaCrear') { if (r) return { hecha: true, toca, respuesta: { ya: true } }; m.aplicadas.push(p.id); m.alm.escribirLocal('tareas', slot, { txt: valor.txt }); return { hecha: true, toca, respuesta: {} }; }
     if (!r) return { no: true, respuesta: { motivo: 'no_existe', error: 'Ya no está en la Mesa.' } };
+    if (campo === 'tareaEliminar') { m.aplicadas.push(p.id); m.alm.borrarLocal('tareas', slot); return { hecha: true, toca, respuesta: {} }; }
     if (r.txt === valor) return { hecha: true, toca, respuesta: { ya: true } };
     if (r.txt !== visto) return { no: true, respuesta: { motivo: 'cambio', ahora: r.txt } };
     m.aplicadas.push(p.id); m.alm.escribirLocal('tareas', slot, { ...r, txt: valor }); return { hecha: true, toca, respuesta: {} };
@@ -1964,6 +1965,13 @@ await grupo('SF83 el buzón: lo que Kevin tiene entre manos espera, y nada se at
   await W.vivir(400, A); ok(estadoDe(sv, 'pide-0003') === 'rechazada' && sv.pedida('pide-0003').respuesta.error && estadoDe(sv, 'pide-0004') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'uno C', 'SF83.4 … y si nunca puede, se rechaza y lo que iba detrás entra', sv.S.buzon.slice(-10).map(p => [p.id, p.estado]));
 });
 
+await grupo('SF83b el buzón: borrar una tarea que aún está subiendo', async () => {
+  const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A); const real = A.alm.enDiario; let sube = true; A.alm.enDiario = async (a, k) => (sube && k === 'tk1' ? true : real(a, k));   // una foto que aún sube
+  sv.dejar('pide-0001', { campo: 'tareaEliminar', slot: 'tk1', valor: true, visto: { existe: true } }); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos')); await W.vivir(70, A);
+  ok(estadoDe(sv, 'pide-0001') === 'espera' && !m.aplicadas.includes('pide-0001') && estadoDe(sv, 'pide-0002') === 'hecha', 'SF83.5 borrar espera a que la tarea esté arriba entera, sin parar a las demás', { a: m.aplicadas, b: sv.S.buzon.map(p => [p.id, p.estado]) });
+  sube = false; await W.vivir(70, A); ok(m.aplicadas.filter(x => x === 'pide-0001').length === 1 && estadoDe(sv, 'pide-0001') !== 'espera', 'SF83.6 … y en cuanto lo está, entra', sv.pedida('pide-0001'));
+});
+
 await grupo('SF84 el buzón: solo con el turno, y al cambiar de manos', async () => {
   { // otro se la quita con el cambio escrito y sin subir: no se da por hecha, y quien la tiene ahora la hace
     const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A);
@@ -1997,7 +2005,12 @@ await grupo('SF84 el buzón: solo con el turno, y al cambiar de manos', async ()
   }
   { // el servidor no quiso el cambio (otro aparato escribió antes): no se da por hecha
     const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A); sv.sembrar('tareas', 'tk1', { txt: 'de otro' }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'));
-    await W.vivir(20, A); ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') !== 'hecha' && sv.valor('tareas', 'tk1').txt === 'de otro', 'SF84.5 lo que el servidor apartó no se da por hecho', { p: sv.pedida('pide-0001'), v: sv.valor('tareas', 'tk1') });
+    await W.vivir(200, A); ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') === 'rechazada' && sv.pedida('pide-0001').respuesta.motivo === 'fallo' && sv.valor('tareas', 'tk1').txt === 'de otro', 'SF84.5 lo que el servidor apartó no se da por hecho, tampoco minutos después', { p: sv.pedida('pide-0001'), v: sv.valor('tareas', 'tk1'), a: m.aplicadas });
+  }
+  { // … con algo de esa tarea ya apartado de antes, y sin poder decirlo a la primera
+    const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A); await A.alm.apartar([{ a: 'tareas', k: 'tk1', v: null, motivo: 'tope' }]); await W.vivir(2, A);
+    sv.sembrar('tareas', 'tk1', { txt: 'de otro' }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos')); A.cli.fallos.push({ fn: 'mesa_buzon_hecho', modo: 'red' });
+    await W.vivir(200, A); ok(estadoDe(sv, 'pide-0001') === 'rechazada' && estadoDe(sv, 'pide-0002') === 'hecha' && sv.valor('tareas', 'tk2').txt === 'dos B', 'SF84.7 … ni con otra cosa suya aparte de antes, ni si decirlo falló la primera vez', { b: sv.S.buzon.map(p => [p.id, p.estado, p.respuesta]) });
   }
 });
 
@@ -2032,7 +2045,19 @@ await grupo('SF85 el buzón en el iPhone: con la Mesa libre la coge solo; en otr
   }
   { // la primera pide una Mesa más nueva y tapa a otra: no la coge una y otra vez para nada
     const { W, A: M1, sv, S } = await conBuzon({ movil: true }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'), '9.99'); await mira(W, M1); ok(!reclamos(M1).length && M1.n.estado().buzon.nueva, 'SF85.13 si solo hay de una Mesa más nueva, no la coge', M1.n.estado().buzon);
-    sv.dejar('pide-0002', titulo('tk1', 'uno C', 'uno B')); for (let i = 0; i < 5; i++) { await mira(W, M1); await W.vivir(10, M1); } ok(reclamos(M1).length <= 1 && !S.turno.dispositivo, 'SF85.14 … ni la coge y suelta cada pocos segundos', reclamos(M1).length); }
+    sv.dejar('pide-0002', titulo('tk1', 'uno C', 'uno B')); for (let i = 0; i < 5; i++) { await mira(W, M1); await W.vivir(10, M1); } for (let i = 0; i < 30; i++) { await mira(W, M1); await W.vivir(10, M1); }
+    ok(!reclamos(M1).length && !S.turno.dispositivo && M1.n.estado().buzon.nueva && M1.n.estado().buzon.n === 2, 'SF85.14 … ni con otra detrás que sí entiende, en minutos: no la coge para nada y lo sigue diciendo', { n: reclamos(M1).length, b: M1.n.estado().buzon }); }
+  { // con una ronda en marcha, Kevin guarda algo y otro aparato fuerza la Mesa: guardar no dice «hecho»
+    const { W, A: M1, m, sv, S } = await conBuzon({ movil: true }); m.tarda = 4000; sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'));
+    const r = await W.correr(async () => { const pb = M1.n.buzonMirar(await M1.n.mirar()); for (let i = 0; i < 60 && !llamadasDe(M1, 'mesa_buzon_tomar').length; i++) await W.reloj.esperar(100);
+      await M1.n.tomar(); M1.alm.escribirLocal('tareas', 'tk2', { txt: 'de Kevin' }); S.turno.dispositivo = DB; S.turno.numero++; S.turno.latido = W.reloj.t; const f = await M1.n.soltar(); await pb; return f; }, { tics: [M1], paso: 500, max: 80 });
+    ok(r.valor && r.valor.error === 'perdida' && r.valor.cola >= 1 && sv.valor('tareas', 'tk2').txt === 'dos', 'SF85.18 si pierde la Mesa a mitad, lo de Kevin no se da por guardado', r); }
+  { // una respuesta del buzón que llega tarde, de un turno que ya no es el suyo: no aparta lo que Kevin acaba de guardar
+    const { W, A: M1, sv, S } = await conBuzon({ movil: true }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); M1.cli.fallos.push({ fn: 'mesa_buzon_tomar', modo: 'lento', ms: 40000 });
+    const r = await W.correr(async () => { const pb = M1.n.buzonMirar(await M1.n.mirar()); for (let i = 0; i < 60 && !llamadasDe(M1, 'mesa_buzon_tomar').length; i++) await W.reloj.esperar(100);
+      await M1.n.soltar(); const n1 = S.turno.numero; const t = await M1.n.tomar(); M1.alm.escribirLocal('tareas', 'tk2', { txt: 'de Kevin' }); await pb; const mia = S.turno.dispositivo === DM && M1.n.estado().fase; const f = await M1.n.soltar(); return { otro: S.turno.numero !== n1, t, mia, f }; }, { tics: [], paso: 500, max: 120 });
+    ok(r.valor && r.valor.otro && r.valor.t.hecho && r.valor.f.hecho && sv.valor('tareas', 'tk2').txt === 'de Kevin' && !(await M1.alm.sinSubir()).length, 'SF85.19 una respuesta tardía de otro turno no le quita la Mesa', r); }
+
   { // una ronda más larga que el pulso: no la suelta a medias
     const { W, A: M1, m, S, sv } = await conBuzon({ movil: true }); m.tarda = 2500; sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos')); sv.dejar('pide-0003', titulo('tk1', 'uno C', 'uno B'));
     const r = await mira(W, M1); await W.vivir(3, M1); ok(r.valor && r.valor.hechas === 3 && reclamos(M1).length === 1 && !S.turno.dispositivo, 'SF85.17 una ronda larga entera de una vez, y entonces la suelta', { r: r.valor, n: reclamos(M1).length, t: S.turno.dispositivo }); }

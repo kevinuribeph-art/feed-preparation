@@ -804,8 +804,8 @@ async function main() {
     ok(!(await sql(`select 1 from mesa.buzon where id like '${id('m')}%' or id like '${id('t')}%' or id like '${id('g')}%'`)).length, 'y de nada de eso queda nada');
 
     r = await ver({ ids: [id('b1'), id('nadie-la-dejo')] });
-    ok(bien(r) && mias(r.json.esperan).map(x => x.id).join() === ['a1', 'b1', 'a2', 'a3'].map(id).join() && +r.json.cuantas === N0 + 4 && +r.json.hace >= 0 && +r.json.versiones[V] >= 4 && r.json.pedidas.length === 1 && r.json.pedidas[0].id === id('b1') && !mias(r.json.rechazadas).length,
-      'otro aparato las ve todas, en orden, con su hora; de las pedidas por id, solo la que existe', r.text);
+    ok(bien(r) && mias(r.json.esperan).map(x => x.id).join() === ['a1', 'b1', 'a2', 'a3'].map(id).join() && +r.json.cuantas === N0 + 4 && +r.json.hace >= 0 && +r.json.versiones[V] - (+antes.json.versiones[V] || 0) === 2 && r.json.pedidas.length === 1 && r.json.pedidas[0].id === id('b1') && !mias(r.json.rechazadas).length,
+      'otro aparato las ve todas, en orden, con su hora, y cuántas cosas pide cada versión (de cada una, su primera); de las pedidas por id, solo la que existe', r.text);
     r = await ver({ ids: Array.from({ length: 501 }, () => 'x') }); ok(rech(r, 'tope', 413), 'más de 500 ids: «tope»', r.text);
 
     let TB = await coger(DB), TV = TB;
@@ -841,6 +841,7 @@ async function main() {
     r = await dejar(pet('c1', { campo: 'tareaRara', slot: TK('c'), valor: 1 }, '9.10'), pet('c2', { campo: 'tareaTexto', slot: TK('c'), valor: 'detrás' }), pet('d1', { campo: 'tareaTexto', slot: TK('d'), valor: 'libre' }));
     r = await tomar(DB, TB);
     ok(bien(r) && mias(r.json.peticiones).map(x => x.id).join() === [id('a2'), id('d1')].join() && +r.json.no_entiende >= 1, 'una que pide una Mesa más nueva no se la lleva, ni la de detrás; las demás, sí', r.text);
+    r = await ver({ breve: true }); ok(bien(r) && Object.values(r.json.versiones).reduce((t, x) => t + +x, 0) < +r.json.cuantas && Object.keys(r.json.versiones).some(v => v !== V), '`versiones` cuenta la que tapa y no la que va detrás: con solo esa, nadie coge la Mesa para nada', r.text);
     r = await tomar(DB, TB, '9.9'); ok(bien(r) && !de(r.json.peticiones, 'c1'), '9.9 es más vieja que 9.10 (no se comparan como texto)', r.text);
     r = await tomar(DB, TB, '9.10'); ok(bien(r) && de(r.json.peticiones, 'c1') && !de(r.json.peticiones, 'c2'), 'y la Mesa que la entiende la toma, en su orden', r.text);
 

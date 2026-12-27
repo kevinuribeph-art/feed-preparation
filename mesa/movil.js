@@ -4794,7 +4794,7 @@
     const fila2 = (t, s, d) => `<div class="campo" style="cursor:default;align-items:flex-start;padding-top:12px;padding-bottom:12px"><span class="v" style="display:block;white-space:normal"><b>${esc(t)}</b><span class="por">${esc(s)}</span></span></div><div class="botones" style="margin:0 0 12px;padding:0 12px">${d}</div>`;
     const fin = deFinanzas(), bz = ST.buzon || {}, quien = bz.de ? corto2(bz.de) : '', suyos = ops.length + nube.length, uno = fin === 1;   // what waits from Finanzas (D-848)
     const titulo = suyos || !fin ? 'Sin subir' : 'De Finanzas';
-    const finTxt = bz.nueva ? `${uno ? 'Pide' : 'Piden'} una Mesa más nueva que esta: búscala en «Ajustes».` : `La Mesa está en ${quien}${bz.callado ? ', que no contesta' : ''}. ${uno ? 'Entra' : 'Entran'} cuando la abras allí, o ahora desde este iPhone.`;
+    const finTxt = bz.nueva ? `${uno ? 'Pide' : 'Piden'} una Mesa más nueva que esta: búscala en «Ajustes».` : bz.callado ? `La Mesa está en ${quien}, que no contesta. ${uno ? 'Entra' : 'Entran'} cuando la abras allí, o ahora desde este iPhone.` : `La Mesa está abierta en ${quien}. Si no ${uno ? 'entra solo' : 'entran solos'}, recárgala allí o ${uno ? 'apúntalo' : 'apúntalos'} ahora desde este iPhone.`;
     const h = hoja(`<h2>${titulo}</h2>${suyos || !fin ? `<p class="ex">${esc(plural(suyos, 'cambio no llegó', 'cambios no llegaron'))} a la Mesa.</p>` : ''}`
       + (ops.length ? `<div class="grupo">${ops.map(op => fila2(opQue(op) + (op.nombre ? ' · ' + op.nombre : ''), opTexto(op, op.valor), `<button type="button" class="btn sua" data-des="${esc(op.id)}">Descartar</button><button type="button" class="btn pri" data-sub="${esc(op.id)}">Subir encima</button>`)).join('')}</div>` : '')
       + (nube.length ? `<div class="grupo" style="margin-top:12px">${nube.map((x, i) => fila2(`${ALM[x.a] || x.a}`, x.mensaje || x.motivo || '', `<button type="button" class="btn sua" data-ndes="${i}">Descartar</button><button type="button" class="btn pri" data-nsub="${i}">Subir encima</button>`)).join('')}</div>` : '')
@@ -4807,7 +4807,7 @@
       if (b.dataset.sub) { cerrarHojas(true); if (RUN) return aviso('Espera: se está guardando.'); return guardar([], { solo: [b.dataset.sub, ...opsHijos(b.dataset.sub)] }); }
       if (b.dataset.fin != null) {
         cerrarHojas(true); const r = await conLaMesa(() => M.nube.buzon());
-        if (r) aviso(r.error ? errorTexto(r.error) : r.dichas > r.hechas ? 'Hecho. Lo que no pudo entrar te lo dice Finanzas.' : ST.buzon ? 'Aún queda algo de Finanzas por entrar.' : 'Lo de Finanzas ya está en la Mesa.', { ok: !r.error, error: !!r.error });
+        if (r) aviso(r.error ? (r.error === 'sin_conexion' ? errorTexto(r.error) : 'No se pudo: lo de Finanzas sigue esperando.') : r.dichas > r.hechas ? 'Hecho. Lo que no pudo entrar te lo dice Finanzas.' : ST.buzon ? 'Aún queda algo de Finanzas por entrar.' : 'Lo de Finanzas ya está en la Mesa.', { ok: !r.error, error: !!r.error });
         return;
       }
       const i = b.dataset.nsub ?? b.dataset.ndes; if (i == null) return;

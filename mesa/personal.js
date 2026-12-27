@@ -1375,7 +1375,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const H = { u: [], r: [] };                  // steps: [{id, antes, despues}]
   const hondo = o => JSON.parse(JSON.stringify(o));   // a session's part and the list of material: plain data, copied whole (D-206)
   const copia = r => r ? { ...r, ...(r.fotos ? { fotos: r.fotos.slice() } : {}), ...(r.subtareas ? { subtareas: r.subtareas.map(x => ({ ...x })) } : {}), ...(r.sesion ? { sesion: hondo(r.sesion) } : {}), ...(r.lista ? { lista: hondo(r.lista) } : {}), ...(Array.isArray(r.clientes) ? { clientes: r.clientes.slice() } : {}), ...(r.fin ? { fin: { ...r.fin } } : {}), ...(r.entrega ? { entrega: { ...r.entrega } } : {}) } : null;
-  async function escribir(cambios) {           // [{id, despues|null}]; a delivery's move (alm 'entregas', D-373): {fecha}; a campaign (alm 'campanas', D-392): the whole record
+  async function escribir(cambios, callado) {           // [{id, despues|null}]; a delivery's move (alm 'entregas', D-373): {fecha}; a campaign (alm 'campanas', D-392): the whole record
     const X = I(), ents = cambios.filter(c => c.alm === 'entregas'), cps = cambios.filter(c => c.alm === 'campanas'), acs = cambios.filter(c => c.alm === 'acuerdos'); cambios = cambios.filter(c => c.alm !== 'entregas' && c.alm !== 'campanas' && c.alm !== 'acuerdos');
     let acBien = true;   // an agreement's date to renegotiate (its «Hecho», D-537): {cliente, renegociar}
     for (const c of acs) { try { await X.cob.acuCambiar(c.cliente, c.id, { renegociar: c.despues.renegociar }); } catch (e) { acBien = false; X.toast('No se pudo guardar el acuerdo: ' + ((e && e.message) || e)); } }
@@ -1398,7 +1398,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       });
       const cupo = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)));
       if (!cupo) console.warn('[tareas] no se pudo guardar', e);
-      X.toast(cupo ? 'No se pudo guardar el cambio: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar el cambio: vuelve a como estaba.');
+      if (!callado) X.toast(cupo ? 'No se pudo guardar el cambio: el navegador no tiene espacio. Quita fotos que ya no uses o termina y sube un mes.' : 'No se pudo guardar el cambio: vuelve a como estaba.');
     }
     finally { for (const c of cambios) if (PEND.get(c.id) === (c.despues || null)) PEND.delete(c.id); }
     if (bien) for (const c of cambios) if (!c.despues) soltarFotos(antes.get(c.id));   // its photos' minis go once it is gone
@@ -1426,9 +1426,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // left with nothing of its own goes. A record made, deleted or given back by it: its old steps go (undoing them would write over it)
   const FH = r => { if (!r.fecha) { delete r.hora; delete r.fin; } else if (r.fin && !(r.fin.fecha > r.fecha)) delete r.fin; return r; };   // no hour nor end without its date, no end before it
   const igualJ = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const DE_Q = ['cliente', 'clientes', 'personal', 'visible'];   // whose it is, with its eye: one thing in four fields (D-834, D-838), so the four or none
   function pasarA(p, a, d) {                   // a → d, what the request changed, into p (another moment of the same record)
+    const deQ = DE_Q.slice(0, 3).some(k => !igualJ(a[k], d[k])); if (deQ) for (const k of DE_Q) if (d[k] === undefined) delete p[k]; else p[k] = hondo(d[k]);
     for (const k of new Set([...Object.keys(a), ...Object.keys(d)])) {
-      if (k === 'at' || k === 'fotos' || k === 'subtareas' || igualJ(a[k], d[k])) continue;
+      if ((deQ && DE_Q.includes(k)) || k === 'at' || k === 'fotos' || k === 'subtareas' || igualJ(a[k], d[k])) continue;
       if (d[k] === undefined) delete p[k]; else p[k] = hondo(d[k]);
     }
     const sa = new Map((a.subtareas || []).map(y => [y.id, y])), sd = new Map((d.subtareas || []).map(y => [y.id, y]));
@@ -1453,7 +1455,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   async function hacerFuera(cambios) {
     if (!puede() || !cambios.length) return false;
     const antes = cambios.map(c => copia(TK.get(c.id) || null));
-    if (!(await escribir(cambios.map(c => ({ id: c.id, despues: c.despues }))))) return false;
+    if (!(await escribir(cambios.map(c => ({ id: c.id, despues: c.despues })), true))) return false;   // not kept: nothing is said here (Kevin did nothing), the request waits
     cambios.forEach((c, i) => ajustarH(c.id, antes[i], c.despues));
     if (st.on && page) { if (ocupada()) pendiente = true; else pintar(); }
     if (CARD && cambios.some(c => c.id === CARD.id)) pintarCard();

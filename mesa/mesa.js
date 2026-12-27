@@ -13613,7 +13613,7 @@ ${TK_FUENTES}
     // ['r', store, key, path] → {sha256}: the original's hash up there in that place of that record (from the last download)
     refsArriba: async a => { const out = new Map(); await txSinDiario(NUBE_ST, 'readonly', s => { const r = s.openCursor(nubeTodas('r', a)); r.onsuccess = () => { const c = r.result; if (!c) return; const k = c.key[2]; if (!out.has(k)) out.set(k, {}); out.get(k)[c.key[3]] = c.value.sha256; c.continue(); }; }); return out; },
     enDiario: async (a, k) => !!(await txSinDiario(DIARIO, 'readonly', s => s.get([a, k]))),
-    yaApartado: async (a, k) => !!(await txSinDiario(NUBE_ST, 'readonly', s => s.get(NX(a, k)))),
+    yaApartado: async (a, k) => { const x = await txSinDiario(NUBE_ST, 'readonly', s => s.get(NX(a, k))); return x ? String(x.t || 1) : ''; },   // cuándo se apartó, o ''
     ponerSubido: (sha, x) => txSinDiario(NUBE_ST, 'readwrite', s => s.put(x, ['s', sha])),
     // A file that came down: in its place in the record, if the record still has the same reference there (no journal: it is
     // already up). marca: a working copy's mark {w, h} (only a files record's photo). Gives the record written, or null.

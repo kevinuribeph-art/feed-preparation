@@ -537,13 +537,17 @@
       return enBuzon;
     }
     async function bzLlamar(fn, args) {   // {r} o {fin}: por qué se deja por ahora
-      let r;
-      try { r = await llamar(fn, { dispositivo: D, turno: st.turno, app: APP, ...args }); }
+      const con = st.turno; let r;
+      try { r = await llamar(fn, { dispositivo: D, turno: con, app: APP, ...args }); }
       catch (e) { bzPausa(sinFuncionE(e) ? TIEMPOS.buzonSin : TIEMPOS.buzonPausa); if (sinSesionE(e)) sinRed(e); return { fin: { error: sinFuncionE(e) ? 'sin_buzon' : 'sin_conexion' } }; }   // un servidor de antes no lo tiene: como siempre
       if (r && r.ok === true) return { r };
       const c = r && r.error && r.error.codigo; bzPausa(TIEMPOS.buzonPausa);
-      if (/^(turno|permiso|verificacion|sesion)$/.test(c || '')) await trasRechazo(r);   // lo demás es del buzón: la nube sigue
+      if (/^(permiso|verificacion|sesion)$/.test(c || '') || (c === 'turno' && con === st.turno)) await trasRechazo(r);   // de un turno que ya no es este (soltada y vuelta a coger mientras contestaba), nada; lo demás es del buzón: la nube sigue
       return { fin: { error: c || 'sin respuesta' } };
+    }
+    async function bzArriba(hay) {   // que suba lo que `hay` dice que falta: true si ya no falta. Una subida que ya estaba en marcha puede no llevarlo: otra
+      for (let i = 0; i < 5; i++) { if (!(await hay())) return true; if (!conTurno || parado) return false; const s = await subir({}); if (s && s.parar) break; }
+      return !(await hay());
     }
     async function buzonYa(cuenta) {
       if (!bzLeido) { const m = await A.meta(); for (const [k, v] of Array.isArray(m.buzon) ? m.buzon : []) if (!BZ.has(k) && v && v.turno === st.turno) BZ.set(k, v); bzLeido = true; }   // solo lo de este turno: con otro en medio, el núcleo lo vuelve a mirar
@@ -557,28 +561,25 @@
           if (dejadas.has(p.id)) continue;
           let x = BZ.get(p.id); if (x && x.turno !== st.turno) x = null;
           if (!x) {
-            if (p.op && p.op.campo === 'tareaEliminar' && await A.enDiario('tareas', p.op.slot)) await subir();   // la tarea como está, arriba antes de borrarla: es lo que se devuelve
-            x = await E.buzon(p);
+            if (p.op && p.op.campo === 'tareaEliminar' && !(await bzArriba(() => A.enDiario('tareas', p.op.slot)))) x = { espera: true, motivo: 'fallo' };   // la tarea como está, arriba antes de borrarla: es lo que se devuelve (una foto aún subiendo: espera)
+            else x = await E.buzon(p);
             if (!x || x.espera) {
               if (!x || x.motivo === 'fallo') { mal = true; const n = (BZ_MAL.get(p.id) || 0) + 1; BZ_MAL.set(p.id, n); if (n >= 5) x = { no: true, respuesta: { motivo: 'fallo', error: 'La Mesa no ha podido hacerlo.' } }; }   // nunca a vueltas con la misma
               if (!x || x.espera) { dejadas.add(p.id); continue; }
             }
-            if (x.hecha) { x.turno = st.turno; x.aparte = !!(x.toca && await A.yaApartado(x.toca[0], x.toca[1])); BZ.set(p.id, x); nuevas = true; }
+            if (x.hecha) { x.turno = st.turno; x.aparte = x.toca ? await A.yaApartado(x.toca[0], x.toca[1]) : ''; BZ.set(p.id, x); nuevas = true; }
           }
           listas.push([p, x]);
         }
         if (nuevas) await bzApuntar();
         const queda = async x => !!(x.hecha && x.toca && await A.enDiario(x.toca[0], x.toca[1]));
-        for (let i = 0; i < 5 && conTurno && !parado; i++) {   // una subida que ya estaba en marcha puede no llevarlo: otra
-          let hay = false; for (const [, x] of listas) if (await queda(x)) { hay = true; break; }
-          if (!hay) break;
-          const s = await subir({}); if (s.parar) break;
-        }
+        await bzArriba(async () => { for (const [, x] of listas) if (await queda(x)) return true; return false; });
         const van = [];
         for (const [p, x] of listas) {
           if (await queda(x)) { mal = true; dejadas.add(p.id); continue; }   // aún no ha subido: ni hecha ni otra vez; en la siguiente vuelta
-          if (x.hecha && x.toca && !x.aparte && await A.yaApartado(x.toca[0], x.toca[1])) { BZ.delete(p.id); dejadas.add(p.id); nuevas = true; mal = true; continue; }   // el servidor no lo quiso (otro aparato, a la vez): se mira otra vez
-          van.push({ id: p.id, ok: !!x.hecha, respuesta: x.respuesta || {} });
+          let y = x;
+          if (x.hecha && x.toca && (await A.yaApartado(x.toca[0], x.toca[1])) !== x.aparte) { y = { no: true, turno: x.turno, respuesta: { motivo: 'fallo', error: 'La Mesa no ha podido subirlo.' } }; BZ.set(p.id, y); await bzApuntar(); }   // el servidor no lo quiso y quedó aparte: nunca «hecha», tampoco en la vuelta siguiente (aquí el valor ya está puesto)
+          van.push({ id: p.id, ok: !!y.hecha, respuesta: y.respuesta || {} });
         }
         if (van.length) {
           if (!conTurno || parado) return {};
@@ -983,8 +984,9 @@
       soltando = (async () => {
         if (!auto) retenido = false;
         const otraVez = () => auto && retenido;
-        if (enBuzon) { try { await conTope(enBuzon, 15000); } catch (e) { /* lo que quede sigue esperando en el servidor */ } if (!conTurno) return { hecho: true }; }   // D-847
+        if (enBuzon) { try { await conTope(enBuzon, 15000); } catch (e) { /* lo que quede sigue esperando en el servidor */ } }   // D-847
         const perdidaSi = async () => { const c = await A.contarDiario().catch(() => 0), p = perdidaCon; if (!auto) perdidaCon = 0; return c || p ? { error: 'perdida', cola: c || p } : { hecho: true }; };   // lost meanwhile: what it wrote is in the journal or aside
+        if (!conTurno) return perdidaSi();   // la perdió mientras acababa esa ronda
         if (E.antesDeSoltar) { try { await E.antesDeSoltar(); } catch (e) { /* */ } }
         if (otraVez()) return { cancelado: true };
         const subirCola = async corta => {   // the journal up; null once empty, or what to answer

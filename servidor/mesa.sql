@@ -2679,7 +2679,7 @@ begin
 end $$;
 
 -- Ver el buzón, desde cualquier aparato de Kevin y sin turno. Siempre: `cuantas` esperan, `hace` cuánto la primera (segundos) y
--- cuántas de cada versión (`versiones`: {"5.33": 2}). Con `breve`, nada más (lo que mira el iPhone cada 10 s). Si no: `esperan` (las 500
+-- cuántas cosas piden cada versión (`versiones`: {"5.33": 2}; de cada cosa, su primera, que es la que se puede tomar). Con `breve`, nada más (lo que mira el iPhone cada 10 s). Si no: `esperan` (las 500
 -- primeras, en orden), `rechazadas` (las que Kevin aún no ha visto, las 200 primeras) y `pedidas` (las de `ids`, estén como estén).
 -- `vistas`: ids de rechazadas que ya ha visto; se apuntan antes de contestar.
 create or replace function public.mesa_buzon_ver(ids text[] default null, vistas text[] default null, breve boolean default false) returns jsonb
@@ -2699,9 +2699,10 @@ begin
   if coalesce(cardinality(v_vistas), 0) > 0 then
     update mesa.buzon x set vista = now() where x.id = any (v_vistas) and x.estado <> 'espera' and x.vista is null;
   end if;
-  select jsonb_build_object('ok', true, 'cuantas', coalesce(sum(y.c), 0), 'hace', mesa.hace(min(y.d)), 'versiones', coalesce(jsonb_object_agg(y.desde, y.c), '{}'::jsonb),
+  select jsonb_build_object('ok', true, 'cuantas', coalesce(sum(y.c), 0), 'hace', mesa.hace(min(y.d)), 'versiones', coalesce(jsonb_object_agg(y.desde, y.p) filter (where y.p > 0), '{}'::jsonb),
       'hora', now(), 'epoca', mesa.epoca()) into v_r
-    from (select x.desde, count(*) as c, min(x.dejada) as d from mesa.buzon x where x.estado = 'espera' group by x.desde) y;
+    from (select z.desde, count(*) as c, count(*) filter (where z.n = z.primera) as p, min(z.dejada) as d
+      from (select x.desde, x.dejada, x.n, min(x.n) over (partition by x.clave) as primera from mesa.buzon x where x.estado = 'espera') z group by z.desde) y;
   if coalesce(mesa_buzon_ver.breve, false) then return v_r; end if;
   return v_r || jsonb_build_object(
     'esperan', coalesce((select jsonb_agg(mesa.buzon_json(z) order by z.n) from (select * from mesa.buzon x where x.estado = 'espera' order by x.n limit 500) z), '[]'::jsonb),

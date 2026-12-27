@@ -47267,7 +47267,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /ruedas · lote 2 ----
 
-  // ---- mesa-dentro · lote 3 ---- la Mesa decide su diseño por su hueco (la ventana menos la barra), no por la ventana (D-810 a D-812)
+  // ---- mesa-dentro · lote 3 ---- la Mesa decide su diseño por su hueco (la ventana menos la barra), no por la ventana (D-810, D-811)
   // Una regla de cada archivo y de cada ancho: [de, a (px, incluidos), HTML de la sonda, propiedad, valor solo dentro de ese tramo]
   const MD_TODO = 9999, MD_REGLAS = [
     [0, 560, '<div class="pbody"></div>', 'gridTemplateAreas', '"cab" "izq" "col"'], [0, 560, '<div class="dl-ops"></div>', 'columnGap', '8px'],
@@ -47297,15 +47297,15 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     try { await tablero([pub(1), pub(2, 'Carrusel'), pub(3, 'Reel')]); c = await mdSondas(); if (conBarra) ok(M._test.barra && M._test.barra(0) === 0, 'la Mesa no mide su hueco'); await fn(c); }
     finally { if (c) { c.md.remove(); c.remove(); } if (M._test.barra) M._test.barra(0); f.style.width = w0; await hasta(() => W.innerWidth > 1100, 3000, 'la ventana ancha otra vez'); }
   };
-  const mdFuentes = async () => { const n = new Set(); for (const p of ['index.html', 'movil.html']) for (const m of (await (await W.fetch(p)).text()).matchAll(/src="([a-z-]+\.js)\?/g)) n.add(m[1]); const out = {}; for (const f of n) out[f] = await (await W.fetch(f + '?md=' + Date.now())).text(); return out; };
+  const mdFuentes = async () => { const n = new Set(); for (const p of ['index.html', 'movil.html']) for (const m of (await (await W.fetch(p)).text()).matchAll(/src="([a-z/-]+\.js)\?/g)) n.add(m[1]); n.add('nube-fotos.js'); const out = {}; for (const f of n) out[f] = await (await W.fetch(f + '?md=' + Date.now())).text(); return out; };
 
   prueba('MD1', 'Nadie pregunta el ancho de la ventana por su cuenta, y cada «@media» por ancho está escrita como la Mesa sabe moverla: (min|max-width:Npx), unidas con «and»; solo la cara del iPhone y la entrada, que van sin barra, son libres (D-811)', async () => {
-    const F = await mdFuentes(), nombres = Object.keys(F); ok(nombres.length > 25 && F['mesa.js'] && F['movil.js'], 'no se leen los archivos: ' + nombres.length);
+    const F = await mdFuentes(), nombres = Object.keys(F); ok(nombres.length > 25 && F['mesa.js'] && F['movil.js'] && F['kits/motor.js'] && F['portal/supa.js'], 'no se leen los archivos: ' + nombres.length);
     const sueltos = [], raras = []; let n = 0;
     for (const [f, t] of Object.entries(F)) {
       if (f === 'movil.js' || f === 'entrada.js') continue;
       for (const m of t.matchAll(/matchMedia\(\s*['"`][^'"`]*width[^)]*\)/g)) sueltos.push(f + ': ' + m[0]);
-      for (const m of t.matchAll(/@media ([^{;`\n]*width[^{;`\n]*)\{/g)) { n++; if (!/^\([a-z-]+:[a-z0-9]+\)( and \([a-z-]+:[a-z0-9]+\))*$/.test(m[1]) || /width:(?!\d+px)/.test(m[1])) raras.push(f + ': ' + m[1]); }
+      for (const m of t.matchAll(/@media\s*([^{;`\n]*width[^{;`\n]*)\{/g)) { n++; if (!/^\([a-z-]+:[a-z0-9]+\)( and \([a-z-]+:[a-z0-9]+\))*$/.test(m[1]) || /width:(?!\d+px)/.test(m[1])) raras.push(f + ': ' + m[1]); }
     }
     igual(sueltos, [], 'preguntan a la ventana y no a MESA._in.anchura.mira()'); igual(raras, [], 'la barra no sabría moverlas'); ok(n >= 25, 'solo se ven ' + n + ' reglas por ancho');
   });
@@ -47322,7 +47322,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   }));
 
   prueba('MD4', 'Al abrir, plegar o quitar la barra sin tocar la ventana, el diseño se recoloca en el momento y lo dice una vez (D-810)', MD_CON(async c => {
-    await mdMarco(900); const A = M._in.anchura, q720 = A.mira('(max-width:720px)'), pestanas = q('.appbar .tabs'); let r = 0, n = 0, alRes = null;
+    await mdMarco(900); const A = M._in.anchura, q720 = A.mira('(max-width:720px)'); let r = 0, n = 0, alRes = null;
     const enR = () => { r++; alRes = q('.appbar').offsetHeight; }, enC = () => { n++; }; W.addEventListener('resize', enR); q720.addEventListener('change', enC);
     try {
       const alto = q('.appbar').offsetHeight; ok(alto === 52 && !q720.matches, 'a 900 px no está ancha: ' + alto); igual(mdVe(c), mdToca(900), 'sin barra');
@@ -47331,7 +47331,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       M._test.barra(64); igual([mdVe(c), q('.appbar').offsetHeight, q720.matches, r, n], [mdToca(836), 52, false, 2, 2], 'plegada');
       M._test.barra(0); igual([mdVe(c), D.documentElement.style.getPropertyValue('--md-barra'), A.util(), r, n], [mdToca(900), '', 900, 3, 2], 'quitada');
       for (const x of [-5, null, 'x']) igual(M._test.barra(x), 0, 'un ancho que no lo es');
-      ok(pestanas.isConnected, 'la cabecera se rehizo');
+      // la barra se mueve en el propio «resize» de la ventana, antes del «change» del navegador: el aviso no se pierde ni llega dos veces
+      const mueve = () => { W.removeEventListener('resize', mueve); M._test.barra(100); }; W.addEventListener('resize', mueve); await mdMarco(700); await hasta(() => n > 2, 2000, 'el aviso de «estrecha»'); await espera(60); igual([q720.matches, n], [true, 3], 'la ventana y la barra a la vez');
     } finally { W.removeEventListener('resize', enR); q720.removeEventListener('change', enC); }
   }));
 

@@ -152,7 +152,8 @@
       let c = caras.get(q);
       if (!c) {
         const cara = new EventTarget();
-        c = { cara, mq: pedir(q), alCambiar: () => cara.dispatchEvent(new Event('change')) };
+        c = { cara, mq: pedir(q), dicho: false, alCambiar: () => { if (c.mq.matches !== c.dicho) { c.dicho = c.mq.matches; cara.dispatchEvent(new Event('change')); } } };
+        c.dicho = c.mq.matches;            // what it last said: moving the bar on a «resize», before the browser's «change», loses none and says none twice
         Object.defineProperty(cara, 'matches', { get: () => c.mq.matches });
         caras.set(q, c); oir(c, true);
       }
@@ -181,10 +182,9 @@
     }
     function poner(px) {
       const n = MOVIL ? 0 : Math.max(0, +px || 0); if (n === barra) return barra;
-      const antes = [...caras.values()].map(c => [c, c.mq.matches]);
       aplicar(n);
       window.dispatchEvent(new Event('resize'));
-      for (const [c, m] of antes) if (c.mq.matches !== m) c.cara.dispatchEvent(new Event('change'));   // after the «resize», as the browser does
+      for (const c of [...caras.values()]) c.alCambiar();   // after the «resize», as the browser does
       return barra;
     }
     return { util: () => window.innerWidth - barra, mira, barra: () => barra, poner };

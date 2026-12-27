@@ -1622,7 +1622,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     }
     else if (campo === 'cliente') { if (v && !cliDe(v)) return { error: 'cliente no válido' }; f = x => (!v && esPersonal(x) ? x : ponerDe(x, v ? [v] : [])); }   // the only one it has from now on; another client: its eye closes (D-378)
     else if (campo === 'clientes') {   // none, one or several, in the order chosen (D-837); one the Mesa no longer knows stays if it was there, as a session's
-      const l = I().deQuien.lista(v), ya = clis(r); if (!Array.isArray(v) || l.some(c => !cliDe(c) && !ya.includes(c))) return { error: 'cliente no válido' };
+      const l = I().deQuien.lista(v), ya = clis(r); if (!I().deQuien.vale(v) || l.some(c => !cliDe(c) && !ya.includes(c))) return { error: 'cliente no válido' };
       f = x => ponerDe(x, l);
     }
     else if (campo === 'personal') { if (typeof v !== 'boolean') return { error: 'campo no válido' }; f = x => (v ? ponerDe(x, 'personal') : esPersonal(x) ? ponerDe(x, []) : x); }   // personal: without its clients; no longer personal: work without a client (D-837)
@@ -1685,7 +1685,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     // its end (D-590): writing, «– Fin» after its date and hour, the same piece as a session's (finHTML); read, «jue 4 dic – sáb 6 dic»
     const fecha = ed ? `<span class="pp-cmf pp-cfh"><input type="date" class="pp-cfecha" data-sin-fecha data-con-hora${hor ? ` data-hora="${esc(hor)}"` : ''} data-id="${esc(r.id)}" value="${esc(r.fecha || '')}" aria-label="Fecha de la tarea"><span class="pp-hsuf">${hor ? '· ' + esc(hor) : ''}</span><span class="pp-cfz">${finHTML(r, 'data-pp')}</span></span>`
       : r.fecha ? `<span class="pp-cml${venc ? ' rojo' : ''}" data-pp="lfecha">${ICO.fecha}${r.fin && r.fin.fecha > r.fecha ? esc(tramo({ fecha: r.fecha, hora: hor, fin: { fecha: r.fin.fecha } }, fechaLarga)) : esc(fechaLarga(r.fecha)) + (hor ? ' · ' + esc(hor) : '')}</span>` : `<span class="pp-cml vacio" data-pp="lfecha">${ICO.fecha}Fecha</span>`;   // read: a click writes and opens its control (D-209)
-    const cli = ed ? `<span class="pp-cmf">${ICO.cliente}<select class="pp-ccli" data-id="${esc(r.id)}" aria-label="Cliente de la tarea">${opcionesCli(cs.length > 1 ? VARIOS : clis(r)[0], (D && D.CL) || X.CL, cs)}</select></span>`
+    const cli = ed ? `<span class="pp-cmf">${ICO.cliente}<select class="pp-ccli" data-id="${esc(r.id)}" aria-label="Cliente de la tarea">${opcionesCli(cs.length > 1 ? VARIOS : cs[0], (D && D.CL) || X.CL, cs)}</select></span>`
       : cs.length ? `<span class="pp-cml" data-pp="lcli">${cs.slice(0, 2).map(c => avatar(c, 'xs')).join('')}${cs.map(nombreC).join(' · ')}</span>` : `<span class="pp-cml vacio" data-pp="lcli">${ICO.cliente}Cliente</span>`;
     const fotos = (r.fotos || []).length ? `<div class="pp-cfo">${r.fotos.map((f, i) => `<button type="button" class="pp-tfo" data-pp="foto" data-id="${esc(r.id)}" data-i="${i}" title="Ver la foto" aria-label="Ver la foto"><img src="${fotosURL(f)}" alt=""></button>`).join('')}</div>` : '';
     return `<div class="pp-card${ed ? ' ed' : ''}${r.hecha ? ' hecha' : ''}${amp}" role="dialog" aria-modal="true" aria-label="Tarea" tabindex="-1">`

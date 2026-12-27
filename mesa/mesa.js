@@ -9139,7 +9139,7 @@ ${TK_FUENTES}
   // (Finanzas, D-730). Personal: `personal: true` and never a client. A record that doesn't hold together (a Mesa before changed only
   // `cliente`) is read by its `cliente`. A session keeps its own `clientes`, any number (D-217); a note, one client.
   const DE_QUIEN = (() => {
-    const id = c => typeof c === 'string' && !!c, lista = l => [...new Set((Array.isArray(l) ? l : []).filter(id))];
+    const id = c => typeof c === 'string' && !!c, lista = l => [...new Set((Array.isArray(l) ? l : []).filter(id))], vale = l => Array.isArray(l) && l.every(id);   // vale: a list of keys and nothing else, what an operation may bring
     const clientes = r => {
       if (!r) return [];
       if (r.tipo === 'sesion' && Array.isArray(r.clientes)) return r.clientes.filter(id);
@@ -9161,7 +9161,7 @@ ${TK_FUENTES}
     };
     // a client in the place of another («Pasar a mensual»): the others stay, and so does its eye
     const cambiar = (r, a, b) => { const v = r.visible; poner(r, clientes(r).map(c => (c === a ? b : c))); if (v !== undefined) r.visible = v; return r; };
-    return { clientes, personal, quien, poner, cambiar, lista };
+    return { clientes, personal, quien, poner, cambiar, lista, vale };
   })();
   // the dropdown (Mac and iPhone, D-640): each state with someone, in its order, with its count; and the one chosen, or, if it
   // emptied, the first with someone
@@ -11516,6 +11516,8 @@ ${TK_FUENTES}
     if (o.fecha && !cobDia(o.fecha)) return { error: 'fecha no válida' };
     if (o.hora && !avHora(o.hora)) return { error: 'hora no válida' };
     if (o.hora && !o.fecha) return { error: 'sin fecha no hay hora' };
+    if (o.personal != null && typeof o.personal !== 'boolean') return { error: 'campo no válido' };
+    if (o.clientes != null && !DE_QUIEN.vale(o.clientes)) return { error: 'cliente no válido' };
     const pide = o.personal === true ? [] : DE_QUIEN.lista(o.clientes);
     const r = await M.personal.tarea({ txt: String(o.txt).replace(/\s*\n\s*/g, ' '), tipo: 'tarea', id: o.id, fecha: o.fecha || '', hora: o.hora || '', ...(o.personal === true ? { personal: true } : { clientes: pide }) });
     if (!r) return { error: locked ? 'sin turno' : 'no se pudo crear' };
@@ -11622,9 +11624,9 @@ ${TK_FUENTES}
   // aplicar(op): the whole of one operation, in the queue — the board opened again from what is stored, the field compared with what
   // Kevin saw and, if it is the same (or op.forzar), written as a patch. Another value now: {choque: {visto, ahora, valor}}; the same
   // value Kevin wants: done (nothing to write). Without what he saw, nothing (only forzar writes blind).
-  // only two dates compare as dates: to sameDate two texts (or two times) that are no date are the same one, and what the Mac had
-  // changed was written over without asking (D-840)
-  const ES_DIA = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
+  // only two dates, whole ones, compare as dates: to sameDate two texts (or two times, or two titles that begin with a day) that are no
+  // date are the same one, and what the Mac had changed was written over without asking (D-840)
+  const ES_DIA = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(v);
   const mismo = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (ES_DIA(a) && ES_DIA(b) && sameDate(a, b));
   function finalDe(op, a) {   // what the field would hold once applied, to tell «the Mac did the same»
     if (op.campo === 'tarea' || op.campo === 'notaHecha') return { hecha: !!(op.valor && op.valor.hecha) };

@@ -2794,13 +2794,13 @@
   // entra siempre en ella, aunque su cliente ya no esté en la lista: si no, abrirla lo cambiaría por la primera opción sin que nadie eligiera nada
   // solo: la del filtro de Tareas (D-830), con los que le dicen y no con todos, en el orden de siempre (los de la Mesa y, detrás, los esporádicos); voz: cómo se llama la lista
   const CLI_FUERA = 'Cliente que ya no está';
-  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', alMover = () => {} }) {
+  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', varios = [], alMover = () => {} }) {   // varios: los de una tarea de varios clientes, que siguen saliendo aunque se gire a otro (D-839)
     const vistos = new Map(); let c = null, mira = null;
     const uno = id => { if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || CLI_FUERA; };
     const nombre = id => (id ? id.split('|').map(uno).join(' · ') : primera), cara = id => av(id.split('|')[0]);   // varios (D-834): sus claves unidas con «|», una opción más; lleva la inicial del primero
     const opciones = v => {
       const CL = X().CL || [], P = M.personal && M.personal._p, todos = solo ? [...CL, ...(P && P.esps ? P.esps() : [])] : [], pos = id => { const i = todos.findIndex(x => x.id === id); return i < 0 ? todos.length : i; };
-      const l = solo ? [...solo].sort((a, b) => pos(a) - pos(b)).map(id => [id, nombre(id)]) : [...CL.map(x => [x.id, x.name]), ...esp.map(x => [x.id, x.txt])]; if (v && !l.some(o => o[0] === v)) l.push([v, nombre(v)]);
+      const l = solo ? [...solo].sort((a, b) => pos(a) - pos(b)).map(id => [id, nombre(id)]) : [...CL.map(x => [x.id, x.name]), ...esp.map(x => [x.id, x.txt])]; for (const q of [...varios, v]) if (q && !l.some(o => o[0] === q)) l.push([q, nombre(q)]);
       return [{ v: '', txt: primera }, ...l.map(([id, txt]) => ({ v: id, txt, antes: cara(id) }))];
     };
     const soltar = () => { if (mira) mira.disconnect(); mira = null; c = null; };
@@ -2849,7 +2849,7 @@
     const esp = !nota && M.personal._p && M.personal._p.esps ? M.personal._p.esps() : [];   // ya leídos con la tarea (sin leer todos los tableros)
     // su aviso (D-475), dentro de la misma hoja: «Como las tareas» o el suyo; se guarda con «Guardar», como su propia operación
     const avT = !nota && hayAv() ? avDentro({ ref: 'tar|' + x.id, tipo: 'tar' }) : null, avFecha = () => (ed.fecha ? (r.hora && /^\d{2}:\d{2}$/.test(r.hora) ? X().madridISO(ed.fecha, r.hora) : ed.fecha) : '');
-    const RC = ruedaCli({ primera: 'Sin cliente', esp, alMover: v => { if (v === ed.cliente) return; ed.cliente = v; const q = h.querySelector('[data-ed-abre="cliente"] .v'); if (q) q.innerHTML = RC.fila(v); } });
+    const RC = ruedaCli({ primera: 'Sin cliente', esp, varios: [o0.cliente, o1.cliente].filter(q => q.includes('|')), alMover: v => { if (v === ed.cliente) return; ed.cliente = v; const q = h.querySelector('[data-ed-abre="cliente"] .v'); if (q) q.innerHTML = RC.fila(v); } });
     const leerCli = () => { const v = RC.leer(); if (v != null) ed.cliente = v; };   // lo que se ve, aunque siga en marcha (D-800)
     const tira = fotos.length ? `<span class="lbl">Fotos</span><div class="mv-tira" role="list">${fotos.map((f, i) => { const q = f.w > 0 && f.h > 0 ? f.w / f.h : 4 / 5; return `<span class="mv-tf" role="listitem" aria-label="Foto ${i + 1} de ${fotos.length}" style="--r:${q.toFixed(4)}">${fotoArch('tareas', x.id, `el valor.fotos[${i}].blob`, 140 * q)}</span>`; }).join('')}</div>` : '';
     // «Hasta» (D-592): apagada de serie; al encenderla, el día siguiente y su calendario abierto (desde el día siguiente al de inicio);

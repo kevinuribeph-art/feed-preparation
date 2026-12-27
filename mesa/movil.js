@@ -2874,7 +2874,8 @@
       // recién abierta, entera por encima de «Cancelar · Guardar» (el pie va pegado abajo): lo justo, y nunca más arriba que su borde
       traer(h) {
         const caja = h.querySelector('.mv-rcli'), pie = h.querySelector('.pie'); if (!caja || !pie) return;
-        const a = { bottom: caja.getBoundingClientRect().bottom, top: (caja.closest('.mv-dq') || caja).getBoundingClientRect().top }, falta = Math.min(a.bottom + 10 - pie.getBoundingClientRect().top, a.top - 8 - h.getBoundingClientRect().top); if (falta > 1) h.scrollTo({ top: h.scrollTop + falta, behavior: POCO.matches ? 'auto' : 'smooth' });
+        const a = caja.getBoundingClientRect(), arriba = h.getBoundingClientRect().top, abajo = pie.getBoundingClientRect().top, dq = (caja.closest('.mv-dq') || caja).getBoundingClientRect().top;
+        const falta = Math.min(a.bottom + 10 - abajo, (a.bottom + 18 - dq <= abajo - arriba ? dq : a.top) - 8 - arriba);   // con «Personal | Trabajo» encima si caben los dos (tumbado, no: la rueda) if (falta > 1) h.scrollTo({ top: h.scrollTop + falta, behavior: POCO.matches ? 'auto' : 'smooth' });
       },
     };
   }

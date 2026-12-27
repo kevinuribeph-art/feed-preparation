@@ -1120,13 +1120,16 @@
     return `<div class="dv-cr"><input class="dv-in" type="text" placeholder="Nueva tarea" aria-label="Nueva tarea para este día" autocomplete="off" enterkeyhint="done">`
       + `<div class="dv-bs" role="group" aria-label="Crear en este día">${DV.cr.map((x, i) => `<button type="button" class="dv-b" data-dvc="${i}" aria-label="${esc(x.m || x.t)}"${x.off ? ' disabled' : ''}>${MAS}<span>${esc(x.t)}</span></button>`).join('')}</div></div>`;
   }
-  // Enter in its field: the task with that day and that client; the window stays, its field empty. Where that calendar doesn't draw
+  // Enter in its field: the task with that day and that client; the window stays, its field empty. A day of Tareas with no filter doesn't
+  // say whose: «¿Personal o trabajo?» under the field (D-875), and what it answers (q) makes it; closed without an answer, the text stays. Where that calendar doesn't draw
   // tasks (a campaign's, a day off the board), a line says where it went, as the iPhone's (D-582)
-  async function dvTarea() {
+  async function dvTarea(q) {
     const o = DV.o, w = DV.el, i = w && w.querySelector('.dv-in'), txt = i ? i.value.trim() : '', P = M.personal;
     if (!o || !o.crear || !txt || !P || !P.crearTarea || DV.creando) return;
+    const de = q || (o.crear.personal ? { personal: true } : o.crear.cliente ? { cliente: o.crear.cliente } : null);
+    if (!de && P.pregunta && P.pregunta.abrir({ ancla: () => (DV.el === w ? i : null), foco: () => (DV.el === w ? i : null), alElegir: x => { if (DV.el === w) dvTarea(x); } })) return;
     DV.creando = true; let r = null;
-    try { const cli = (o.crear.donde === 'tablero' || o.crear.donde === 'cont') && o.crear.ve !== false ? o.crear.cliente || null : null; r = await P.crearTarea({ txt, fecha: o.dia, cliente: o.crear.cliente || '', cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373): only one its calendar shows, with the client of when it opened (review of lot 5)
+    try { const cli = (o.crear.donde === 'tablero' || o.crear.donde === 'cont') && o.crear.ve !== false ? o.crear.cliente || null : null; r = await P.crearTarea({ txt, fecha: o.dia, ...de, cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373): only one its calendar shows, with the client of when it opened (review of lot 5)
     if (!r) return;
     if (i.isConnected && i.value.trim() === txt) i.value = '';
     if (o.crear.ve === false) { const X = I(); if (X && X.toast) X.toast(`Guardado en Tareas, para el ${DIAS_C[new Date(o.dia + 'T12:00:00Z').getUTCDay()]} ${+o.dia.slice(8)}.`); }
@@ -1157,8 +1160,9 @@
     return true;
   }
   function dvFoco(i) { if (!DV.el) return; const f = DV.el.querySelectorAll('.dv-f'); if (!f.length) return; const k = Math.max(0, Math.min(f.length - 1, i)); f.forEach((x, j) => x.classList.toggle('on', j === k)); f[k].focus({ preventScroll: false }); }
+  const dvPreg = () => { const P = M.personal; return P && P.pregunta && P.pregunta.abierta() ? P.pregunta : null; };   // its question, up (D-875)
   function dvCerrar(ya) {
-    clearInterval(DV.vigia); DV.vigia = 0;
+    clearInterval(DV.vigia); DV.vigia = 0; if (DV.el && !DV.tras && dvPreg()) dvPreg().cerrar();
     const w = DV.el, antes = DV.antes; DV.el = null; DV.o = null; DV.tras = false; DV.antes = null; if (!w) return;
     if (ya || matchMedia('(prefers-reduced-motion: reduce)').matches) w.remove(); else { w.classList.remove('on'); setTimeout(() => w.remove(), 200); }
     if (antes && antes.isConnected) { try { antes.focus({ preventScroll: true }); } catch (e) { /* */ } }
@@ -1205,11 +1209,13 @@
   const parar = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   function dvFuera(e) {
     if (!DV.el) return;
+    const pr = !DV.tras && dvPreg(); if (pr && pr.suya(e.target)) return;   // its question's own clicks (D-875)
     DV.el.querySelectorAll('.dv-tab').forEach(x => x.classList.remove('dv-tab'));   // the pointer, anywhere: its field's ring was only for the keyboard (D-614)
     if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { if (!DV.tras && !DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click (also ctrl + click): its menu, without the window over it; behind what it opened, it stays
     if (e.button > 0 || DV.el.contains(e.target)) return;
     if (!DV.tras && Date.now() - DV.t < 450 && DV.o && DV.o.ancla && DV.o.ancla.contains(e.target)) { parar(e); dvTrag = Date.now(); return; }   // the second click of a double click on its day
     if (DV.tras) { const ov = e.target.closest && e.target.closest('.pp-ov, #mesa > .detail'); DV.fueraT = ov && ov !== e.target ? 0 : Date.now(); return; }   // on its veil or beside it: outside
+    if (pr) { pr.cerrar(); dvTrag = Date.now(); parar(e); return; }   // outside both: only the question goes, what is written stays
     dvCerrar(); dvTrag = Date.now(); parar(e);
   }
   function dvClic(e) {
@@ -1236,7 +1242,7 @@
   // de, the day to go back to
   function menuDia(c, d, de) {
     const X = I(), P = M.personal, kb = `${+d.slice(8)} ${X.MONTHS[+d.slice(5, 7) - 1].slice(0, 3)}`, l = crearDe(c, d), e = x => ({ t: x.m, kb, off: x.off, hacer: x.hacer });
-    const m = [{ t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, de }) }, ...l.slice(0, 2).map(e)];
+    const m = [{ t: 'Nueva tarea', kb, off: !(P && P.nuevaTarea), hacer: () => P.nuevaTarea({ fecha: d, cliente: c.cliente, personal: c.personal, de }) }, ...l.slice(0, 2).map(e)];
     if (l.length > 2) m.push('-', ...l.slice(2).map(e));
     return m;
   }

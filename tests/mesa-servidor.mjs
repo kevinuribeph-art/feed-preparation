@@ -146,7 +146,8 @@ const borrarAct = cond => sql(`select set_config('mesa.poda', '1', true); delete
 async function limpiarDatos() {
   await sql(`delete from mesa.registros where clave like 'prueba-%'; delete from mesa.historial where clave like 'prueba-%';
     delete from mesa.dispositivos where dispositivo like 'prueba-%';
-    do $l$ begin if to_regclass('mesa.vistos') is not null then delete from mesa.vistos where dispositivo like 'prueba-%'; end if; end $l$;`);
+    do $l$ begin if to_regclass('mesa.vistos') is not null then delete from mesa.vistos where dispositivo like 'prueba-%'; end if;
+      if to_regclass('mesa.buzon') is not null then delete from mesa.buzon where id like 'prueba-%'; end if; end $l$;`);
   await borrarAct(`a.dispositivo like 'prueba-%' or a.detalle ->> 'clave' like 'prueba-%'`);
   for (;;) {
     const l = await pedir(`${P.url}/storage/v1/object/list/mesa`, { method: 'POST', headers: { ...cab(S), 'Content-Type': 'application/json' }, body: { prefix: ALM, limit: 1000, offset: 0 } });
@@ -765,7 +766,7 @@ async function main() {
   ok(g.ok && g.json && typeof g.json.db_schema === 'string' && !g.json.db_schema.split(',').map(v => v.trim()).includes('mesa') && g.json.jwt_secret === '[clave]',
     'el esquema mesa no está entre los de la API (y pedir tapa el jwt_secret de esa respuesta)', g.ok ? '' : String(g.status));
   for (const [quien, h, guardar] of [['la clienta', cab(P.publica, ka), true], ['la clave pública', cab(P.publica), true], ['la clave secreta', cab(S), false]])
-    for (const t of ['registros', 'historial', 'turno', 'ajustes', 'actividad', 'dispositivos']) {
+    for (const t of ['registros', 'historial', 'turno', 'ajustes', 'actividad', 'dispositivos', 'buzon']) {
       r = await pedir(`${P.url}/rest/v1/${t}?select=*`, { headers: { ...h, 'Accept-Profile': 'mesa' } }); if (guardar) ajeno.push(r.text);
       ok(!r.ok, `${quien}: ${t} con Accept-Profile: mesa, no`, `${r.status} ${r.text}`);
       r = await pedir(`${P.url}/rest/v1/${t}?select=*`, { headers: h }); if (guardar) ajeno.push(r.text);
@@ -773,6 +774,116 @@ async function main() {
     }
   r = await pedir(`${P.url}/rest/v1/actividad`, { method: 'POST', headers: { ...cab(P.publica, ka), 'Content-Profile': 'mesa', 'Content-Type': 'application/json' }, body: { tipo: 'intruso' } });
   ajeno.push(r.text); ok(!r.ok && !(await cuantasAct(`tipo = 'intruso'`)), 'la clienta no escribe en actividad', `${r.status} ${r.text}`);
+
+  // SF70 («Sin frontera», lote 4, D-846): el buzón. Finanzas deja y mira con la sesión de Kevin, sin aparato; toma y resuelve quien tiene la Mesa
+  console.log('El buzón: lo que Finanzas pide a la Mesa (esquema 12, D-846)');
+  {
+    const V = '5.33', id = c => `prueba-bz-${RUN}-${c}`, TK = c => `prueba-tk${RUN}${c}`;
+    const pet = (c, op, desde = V) => ({ id: id(c), desde, op });
+    const dejar = (...l) => K('mesa_buzon_dejar', { peticiones: l }), ver = a => K('mesa_buzon_ver', a || {});
+    const mias = l => (l || []).filter(x => x.id.startsWith(`prueba-bz-${RUN}-`)), de = (l, c) => (l || []).find(x => x.id === id(c));
+    const coger = async (d, app = V) => { const n = +(await sql('select numero from mesa.turno where id'))[0].numero; const y = await K('mesa_turno_reclamar', { dispositivo: d, visto: n, app, forzar: true }); if (!bien(y) || !y.json.tuyo) throw new Fallo('no se pudo coger la Mesa: ' + y.text); return +y.json.turno; };
+    const antes = await ver({ breve: true }), N0 = bien(antes) ? +antes.json.cuantas : NaN;
+    ok(bien(antes) && Number.isFinite(N0) && antes.json.epoca === (await sql('select epoca from mesa.ajustes where id'))[0].epoca && !('esperan' in antes.json), 'mirar en breve: cuántas esperan, la época y nada más', antes.text);
+
+    r = await dejar(pet('a1', { campo: 'tareaTexto', slot: TK('a'), valor: 'uno', visto: { v: 'cero' } }), pet('b1', { campo: 'tareaFecha', slot: TK('b'), valor: '2027-01-02' }), pet('a2', { campo: 'tareaTexto', slot: TK('a'), valor: 'dos' }));
+    ok(bien(r) && +r.json.nuevas === 3 && r.json.peticiones.map(x => x.estado).join() === 'espera,espera,espera' && r.json.peticiones.every((x, i, l) => !i || +x.n > +l[i - 1].n) && r.json.peticiones[0].op.visto.v === 'cero' && +r.json.peticiones[0].hace >= 0,
+      'Finanzas deja tres de una vez, sin decir aparato: esperan, en el orden de la lista y con su «op» tal cual', r.text);
+    r = await dejar(pet('a1', { campo: 'tareaTexto', slot: TK('a'), valor: 'uno', visto: { v: 'cero' } }), pet('a3', { campo: 'avisoCosa', slot: 'tar|' + TK('a'), valor: { cuando: [] } }));
+    ok(bien(r) && +r.json.nuevas === 1 && +(await sql(`select count(*) as n from mesa.buzon where id = '${id('a1')}'`))[0].n === 1, 'dejar otra vez una que ya estaba no la repite (entra solo la nueva)', r.text);
+    r = await dejar(pet('nada', { campo: 'tareaTexto', slot: TK('n'), valor: 'x' }), pet('a1', { campo: 'tareaTexto', slot: TK('a'), valor: 'otra cosa' }));
+    ok(rech(r, 'forma', 409) && !(await sql(`select 1 from mesa.buzon where id = '${id('nada')}'`)).length, 'el mismo id con otra cosa dentro: rechazo, y no entra ninguna de la lista', r.text);
+    const masDe = c => ({ id: id(c), desde: V, op: { campo: 'tareaTexto', slot: TK('m'), valor: 'x' } });
+    for (const [txt, l] of [['sin lista', null], ['un objeto', {}], ['la lista vacía', []], ['sin id', [{ desde: V, op: { campo: 'tarea', slot: 'x' } }]], ['un id corto', [{ ...masDe('m'), id: 'corto' }]], ['sin versión', [{ id: id('m'), op: masDe('m').op }]],
+      ['una versión rara', [{ ...masDe('m'), desde: 'última' }]], ['sin op', [{ id: id('m'), desde: V }]], ['op que es una lista', [{ ...masDe('m'), op: [] }]], ['sin campo', [{ ...masDe('m'), op: { slot: 'x', valor: 1 } }]], ['un campo con símbolos', [{ ...masDe('m'), op: { campo: "x';--", slot: 'x' } }]],
+      ['sin slot', [{ ...masDe('m'), op: { campo: 'tarea', valor: 1 } }]], ['un slot vacío', [{ ...masDe('m'), op: { campo: 'tarea', slot: '' } }]], ['un null en la lista', [null]], ['un id repetido en la lista', [masDe('m'), masDe('m')]]]) {
+      r = await K('mesa_buzon_dejar', { peticiones: l }); ok(rech(r, 'forma', 400), `dejar ${txt}: «forma»`, `${r.status} ${r.text}`);
+    }
+    r = await dejar(...Array.from({ length: 201 }, (_, i) => masDe('t' + i))); ok(rech(r, 'tope', 413), 'más de 200 de una vez: «tope»', r.text);
+    r = await dejar({ ...masDe('g'), op: { campo: 'tareaDetalles', slot: TK('m'), valor: 'x'.repeat(262200) } }); ok(rech(r, 'tope', 413), 'una de más de 256 KB: «tope»', r.text);
+    ok(!(await sql(`select 1 from mesa.buzon where id like '${id('m')}%' or id like '${id('t')}%' or id like '${id('g')}%'`)).length, 'y de nada de eso queda nada');
+
+    r = await ver({ ids: [id('b1'), id('nadie-la-dejo')] });
+    ok(bien(r) && mias(r.json.esperan).map(x => x.id).join() === ['a1', 'b1', 'a2', 'a3'].map(id).join() && +r.json.cuantas === N0 + 4 && +r.json.hace >= 0 && +r.json.versiones[V] - (+antes.json.versiones[V] || 0) === 2 && r.json.pedidas.length === 1 && r.json.pedidas[0].id === id('b1') && !mias(r.json.rechazadas).length,
+      'otro aparato las ve todas, en orden, con su hora, y cuántas cosas pide cada versión (de cada una, su primera); de las pedidas por id, solo la que existe', r.text);
+    r = await ver({ ids: Array.from({ length: 501 }, () => 'x') }); ok(rech(r, 'tope', 413), 'más de 500 ids: «tope»', r.text);
+
+    let TB = await coger(DB), TV = TB;
+    const tomar = (d, t, app = V, limite) => K('mesa_buzon_tomar', { dispositivo: d, turno: t, app, ...(limite ? { limite } : {}) }), hecho = (d, t, l, app = V) => K('mesa_buzon_hecho', { dispositivo: d, turno: t, app, hechas: l });
+    for (const [txt, d, t] of [['otro aparato', DA, TB], ['un turno de antes', DB, TB - 1]]) {
+      r = await tomar(d, t); ok(rech(r, 'turno', 423) && +r.json.error.turno === TB, `tomar con ${txt}: «turno»`, r.text);
+      r = await hecho(d, t, [{ id: id('a1'), ok: true }]); ok(rech(r, 'turno', 423) && de((await ver()).json.esperan, 'a1'), `y decir que está hecha, igual: sigue esperando`, r.text);
+    }
+    r = await tomar(DB, null); ok(rech(r, 'forma', 400), 'tomar sin turno: «forma»', r.text);
+    r = await tomar(DB, TB, 'x'); ok(rech(r, 'forma', 400), 'ni con una versión mal escrita', r.text);
+    r = await tomar(DB, TB);
+    ok(bien(r) && mias(r.json.peticiones).map(x => x.id).join() === [id('a1'), id('b1')].join() && +r.json.cuantas === N0 + 4,
+      'quien tiene la Mesa toma la primera de cada tarea; las de detrás de la misma (también su aviso) esperan', r.text);
+    const r2 = await tomar(DB, TB); ok(bien(r2) && JSON.stringify(mias(r2.json.peticiones).map(x => x.id)) === JSON.stringify(mias(r.json.peticiones).map(x => x.id)), 'tomarlas no cambia nada: tomadas otra vez, son las mismas');
+    r = await tomar(DB, TB, V, 1); ok(bien(r) && r.json.peticiones.length === 1, 'y de una en una, si se pide', r.text);
+    for (const [txt, l] of [['nada', []], ['algo que no es una lista', 5], ['sin decir si entró', [{ id: id('a1') }]], ['«ok» que no es sí o no', [{ id: id('a1'), ok: 'sí' }]], ['una respuesta que es un texto', [{ id: id('a1'), ok: true, respuesta: 'bien' }]], ['un null', [null]]]) {
+      r = await hecho(DB, TB, l); ok(rech(r, 'forma', 400), `decir cómo acabó con ${txt}: «forma»`, r.text);
+    }
+    r = await hecho(DB, TB, [{ id: id('a1'), ok: true, respuesta: { ok: true } }, { id: id('b1'), ok: false, respuesta: { error: 'Esa fecha no vale.' } }, { id: id('nadie-la-dejo'), ok: true }]);
+    ok(bien(r) && r.json.resultados.map(x => x.estado).join() === 'hecha,rechazada,no_existe' && +r.json.cuantas === N0 + 2, 'una hecha, una rechazada con su frase y una que no existe', r.text);
+    r = await hecho(DB, TB, [{ id: id('a1'), ok: false, respuesta: { error: 'tarde' } }]);
+    ok(bien(r) && r.json.resultados[0].estado === 'hecha' && r.json.resultados[0].ya === true, 'decirlo otra vez no cambia cómo acabó', r.text);
+    r = await ver({ ids: [id('a1'), id('b1')] });
+    ok(bien(r) && de(r.json.pedidas, 'a1').respuesta.ok === true && de(r.json.pedidas, 'a1').resuelta && de(r.json.pedidas, 'b1').respuesta.error === 'Esa fecha no vale.' && mias(r.json.rechazadas).map(x => x.id).join() === id('b1') && de(r.json.rechazadas, 'b1').vista === false,
+      'Finanzas ve cómo acabó cada una; la rechazada, sin ver', r.text);
+    r = await dejar(pet('a1', { campo: 'tareaTexto', slot: TK('a'), valor: 'uno', visto: { v: 'cero' } }));
+    ok(bien(r) && +r.json.nuevas === 0 && r.json.peticiones[0].estado === 'hecha', 'dejar otra vez una ya hecha dice que está hecha y no la repite', r.text);
+    r = await ver({ vistas: [id('b1'), id('a2')], ids: [id('b1')] });
+    ok(bien(r) && !mias(r.json.rechazadas).length && r.json.pedidas[0].vista === true && !(await sql(`select 1 from mesa.buzon where id = '${id('a2')}' and vista is not null`)).length, '«vista» una rechazada: ya no sale entre las que faltan por ver (una que espera no se marca)', r.text);
+    r = await tomar(DB, TB); ok(bien(r) && mias(r.json.peticiones).map(x => x.id).join() === id('a2'), 'hecha la primera, sale la segunda de esa tarea', r.text);
+
+    // una que pide una Mesa más nueva: ni ella ni las de detrás; lo demás sigue
+    r = await dejar(pet('c1', { campo: 'tareaRara', slot: TK('c'), valor: 1 }, '9.10'), pet('c2', { campo: 'tareaTexto', slot: TK('c'), valor: 'detrás' }), pet('d1', { campo: 'tareaTexto', slot: TK('d'), valor: 'libre' }));
+    r = await tomar(DB, TB);
+    ok(bien(r) && mias(r.json.peticiones).map(x => x.id).join() === [id('a2'), id('d1')].join() && +r.json.no_entiende >= 1, 'una que pide una Mesa más nueva no se la lleva, ni la de detrás; las demás, sí', r.text);
+    r = await ver({ breve: true }); ok(bien(r) && Object.values(r.json.versiones).reduce((t, x) => t + +x, 0) < +r.json.cuantas && Object.keys(r.json.versiones).some(v => v !== V), '`versiones` cuenta la que tapa y no la que va detrás: con solo esa, nadie coge la Mesa para nada', r.text);
+    r = await tomar(DB, TB, '9.9'); ok(bien(r) && !de(r.json.peticiones, 'c1'), '9.9 es más vieja que 9.10 (no se comparan como texto)', r.text);
+    r = await tomar(DB, TB, '9.10'); ok(bien(r) && de(r.json.peticiones, 'c1') && !de(r.json.peticiones, 'c2'), 'y la Mesa que la entiende la toma, en su orden', r.text);
+
+    // otra Mesa la quitó a medias: la de antes ya no resuelve; la nueva la vuelve a tomar
+    const TA = await coger(DA);
+    r = await hecho(DB, TV, [{ id: id('a2'), ok: true }]); ok(rech(r, 'turno', 423), 'la Mesa pasó a otro aparato a medias: el de antes ya no puede decir que está hecha', r.text);
+    r = await tomar(DA, TA); ok(bien(r) && de(r.json.peticiones, 'a2'), 'y el nuevo la vuelve a tomar', r.text);
+    const dos = await Promise.all([hecho(DA, TA, [{ id: id('a2'), ok: true }]), hecho(DA, TA, [{ id: id('a2'), ok: true }])]);
+    ok(dos.every(bien) && dos.filter(x => x.json.resultados[0].ya).length === 1, 'dicho dos veces a la vez, se resuelve una', dos.map(x => x.text).join(' '));
+    const iguales = await Promise.all(Array.from({ length: 6 }, () => dejar(pet('e1', { campo: 'tareaTexto', slot: TK('e'), valor: 'a la vez' }))));
+    ok(iguales.every(bien) && iguales.reduce((n, x) => n + +x.json.nuevas, 0) === 1, 'la misma, dejada seis veces a la vez: una sola', iguales.map(x => x.text.slice(0, 60)).join(' '));
+
+    // borrar una tarea: la respuesta lleva el registro entero, como estaba arriba
+    const rec = { id: TK('z'), txt: 'Para borrar', subs: [{ id: 'st1', txt: 'una' }], ficheros: [{ r: 'foto' }] };
+    r = await K('mesa_escribir', { dispositivo: DA, turno: TA, app: V, cambios: [{ almacen: 'tareas', clave: TK('z'), base: null, valor: rec }] });
+    const vz = bien(r) ? +r.json.resultados[0].version : null;
+    r = await K('mesa_escribir', { dispositivo: DA, turno: TA, app: V, cambios: [{ almacen: 'tareas', clave: TK('z'), base: vz, valor: null }] }); ok(bien(r) && r.json.resultados[0].estado === 'ok', 'la Mesa borra una tarea que Finanzas pidió borrar', r.text);
+    await dejar(pet('z1', { campo: 'tareaEliminar', slot: TK('z'), valor: null }), pet('z2', { campo: 'tareaEliminar', slot: TK('nohay'), valor: null }));
+    r = await hecho(DA, TA, [{ id: id('z1'), ok: true, respuesta: { ok: true } }, { id: id('z2'), ok: true }]);
+    r = await ver({ ids: [id('z1'), id('z2')] });
+    ok(bien(r) && JSON.stringify(de(r.json.pedidas, 'z1').respuesta.rec) === JSON.stringify((await sql(`select valor from mesa.historial where almacen = 'tareas' and clave = '${TK('z')}' order by id desc limit 1`))[0].valor)
+      && de(r.json.pedidas, 'z1').respuesta.rec.txt === 'Para borrar' && de(r.json.pedidas, 'z1').respuesta.ok === true && !('rec' in de(r.json.pedidas, 'z2').respuesta), 'al borrar, la respuesta trae la tarea entera para poder devolverla (y nada si nunca estuvo)', r.text);
+
+    // lo resuelto, 30 días; lo que espera, siempre
+    await sql(`update mesa.buzon set resuelta = now() - interval '31 days' where id = '${id('a1')}'; update mesa.buzon set dejada = now() - interval '90 days' where id = '${id('d1')}'`);
+    r = await dejar(pet('f1', { campo: 'tareaTexto', slot: TK('f'), valor: 'poda' }));
+    ok(bien(r) && !(await sql(`select 1 from mesa.buzon where id = '${id('a1')}'`)).length && (await sql(`select 1 from mesa.buzon where id = '${id('d1')}' and estado = 'espera'`)).length === 1, 'lo resuelto hace más de 30 días se quita al dejar otra; lo que espera, nunca', r.text);
+
+    // nadie más que Kevin
+    const n0 = +(await sql('select count(*) as n from mesa.buzon'))[0].n, foto0 = JSON.stringify(await sql(`select id, estado, vista is not null as v from mesa.buzon where id like 'prueba-bz-${RUN}-%' order by n`));
+    for (const [fn, args] of [['mesa_buzon_dejar', { peticiones: [pet('intrusa', { campo: 'tareaTexto', slot: TK('i'), valor: 'x' })] }], ['mesa_buzon_ver', { ids: [id('b1')], vistas: [id('b1')] }], ['mesa_buzon_tomar', { dispositivo: DA, turno: TA, app: V }], ['mesa_buzon_hecho', { dispositivo: DA, turno: TA, app: V, hechas: [{ id: id('d1'), ok: false }] }]]) {
+      r = await A(fn, args); ok(rech(r, 'permiso', 403) && Object.keys(r.json).length === 2 && Object.keys(r.json.error).length === 3, `la clienta: ${fn} da «permiso» (403) y nada más`, `${r.status} ${r.text}`);
+      r = await NAD(fn, args); ok(rech(r, 'permiso', 403), `quien no es de nadie: ${fn}, igual`, `${r.status} ${r.text}`);
+      r = await N(fn, args); ok(!r.ok && es(r, 401), `la clave pública: ${fn} no llega (401)`, `${r.status} ${r.text}`);
+    }
+    ok(+(await sql('select count(*) as n from mesa.buzon'))[0].n === n0 && JSON.stringify(await sql(`select id, estado, vista is not null as v from mesa.buzon where id like 'prueba-bz-${RUN}-%' order by n`)) === foto0, 'y el buzón sigue igual');
+    const exige = (await sql('select exigir_codigo as e from public.ajustes_entrada where id'))[0];
+    r = await rpcDe(await entrar(CORREO.k))('mesa_buzon_dejar', { peticiones: [pet('sincodigo', { campo: 'tareaTexto', slot: TK('i'), valor: 'x' })] });
+    ok(exige && exige.e ? rech(r, 'verificacion', 401) && !(await sql(`select 1 from mesa.buzon where id = '${id('sincodigo')}'`)).length : bien(r), `Kevin sin el código de su app: ${exige && exige.e ? 'no deja nada' : 'este servidor no lo pide y deja'} (la misma puerta que la Mesa)`, r.text);
+    await sql(`delete from mesa.buzon where id like 'prueba-bz-${RUN}-%'`);
+    TB = await coger(DA, APP);   // la Mesa, en A y con la versión de estas pruebas, como estaba
+  }
 
   console.log('Catálogo (solo lectura)');
   const fns = await sql(`select p.proname, p.prosecdef, coalesce(p.proconfig::text, '') as conf, coalesce(p.proacl::text, '') as acl, count(*) over (partition by p.proname) as firmas
@@ -783,9 +894,10 @@ async function main() {
   siete.push('mesa_turno_no_pedir');   // esquema 9 (varias ventanas, lote 5, D-566): «Cancelar» retira la petición
   // esquema 7 (los avisos del iPhone, lote 5 de «Mesa 6.0»): cinco de Kevin y tres solo de la función `avisos` (service_role)
   siete.push('mesa_avisos_aparato', 'mesa_avisos_poner', 'mesa_avisos_clave', 'mesa_avisos_probar', 'mesa_zernio_eventos');
+  siete.push('mesa_buzon_dejar', 'mesa_buzon_ver', 'mesa_buzon_tomar', 'mesa_buzon_hecho');   // esquema 12 («Sin frontera», lote 4, D-846): el buzón
   const deLaFuncion = ['mesa_avisos_tic', 'mesa_avisos_hecho', 'mesa_zernio_guardar', 'mesa_guardia_pasada', 'mesa_guardia_correos_hecho'];   // las dos de la guardia, desde el esquema 8 (D-481)
   deLaFuncion.push('mesa_videos_pendientes', 'mesa_videos_hecho');   // esquema 10 (lote 7 de «Mesa 7.0», D-597): el borrado de los vídeos, solo la función `videos`
-  ok(fns.length === 24 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 23 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
+  ok(fns.length === 28 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 27 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
   ok(fns.every(y => y.prosecdef && y.conf === '{"search_path=\\"\\""}'), "todas security definer con search_path=''", JSON.stringify(fns.map(y => y.conf)));
   const deKevin = fns.filter(y => !deLaFuncion.includes(y.proname)), soloFuncion = fns.filter(y => deLaFuncion.includes(y.proname));
   ok(deKevin.every(y => !/(^|[{,])(anon)?=X/.test(y.acl) && /authenticated=X/.test(y.acl)), 'ninguna ejecutable por anon ni por PUBLIC; sí por authenticated', JSON.stringify(deKevin.map(y => y.acl)));

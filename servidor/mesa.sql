@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 11;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648)
+  v_archivo constant integer := 12;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -2554,6 +2554,258 @@ end $$;
 -- Nada para nadie salvo la función (`service_role`, con la clave secreta), lección 258.
 revoke all on function public.mesa_videos_pendientes(jsonb), public.mesa_videos_hecho(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.mesa_videos_pendientes(jsonb), public.mesa_videos_hecho(jsonb) to service_role;
+
+-- ───────────────────────── El buzón: lo que Finanzas pide a la Mesa (esquema 12, «Sin frontera», lote 4, D-846) ─────────────────
+-- Finanzas y Personal no escribe en la Mesa: deja aquí una petición y la aplica la Mesa que tiene el turno, con sus reglas. El
+-- servidor solo guarda y ordena; no sabe qué es una tarea ni un cobro (qué campos vale pedir y si entran lo decide el núcleo de la Mesa).
+--   · Una petición: `{id, desde, op}`. `id` lo pone quien la deja (de 8 a 64 letras, cifras, - o _): dejarla dos veces es dejarla una.
+--     `desde`, la versión de la Mesa que la entiende. `op`, la operación del iPhone tal cual: `{campo, slot, valor, visto}`.
+--   · `clave`: la cosa que toca (su `slot`; el aviso de una tarea, `tar|tk…`, es de su tarea). Las de una misma cosa van en fila, en el
+--     orden en que se dejaron: `mesa_buzon_tomar` solo da la primera de cada una, y la siguiente no sale hasta que esa está resuelta.
+--     Así una petición repetida tras un corte se reconoce sola (lo que pedía ya está) y nunca se aplica encima de la que la seguía.
+--   · Acaba `hecha` o `rechazada`, con su `respuesta` (lo que diga la Mesa: su frase, lo que hay ahora…). Al borrar una tarea, la
+--     respuesta lleva además `rec`, el registro entero como estaba arriba, para poder devolverla (`tareaDevolver`).
+--   · Deja y mira Kevin con su sesión, desde cualquiera de las dos apps, sin decir aparato: la misma puerta que la Mesa (su cuenta y
+--     el código de su app; decidido por Kevin el 27/12/2026). Tomar y resolver, solo quien tiene la Mesa, con su turno.
+--   · Lo resuelto se quita a los 30 días (al dejar otra, como mucho 200 por llamada). Lo que espera no se quita nunca.
+create table if not exists mesa.buzon (
+  n           bigint generated always as identity primary key,   -- el orden en que se dejaron (se confirma en orden: bloqueo de `mesa_buzon_dejar`)
+  id          text not null unique check (id ~ '^[A-Za-z0-9_-]{8,64}$'),
+  op          jsonb not null check (jsonb_typeof(op) = 'object'),
+  clave       text not null check (char_length(clave) between 1 and 200),
+  desde       text not null check (desde ~ '^[0-9]{1,4}\.[0-9]{1,4}$'),
+  dejada      timestamptz not null default now(),
+  estado      text not null default 'espera' check (estado in ('espera', 'hecha', 'rechazada')),
+  resuelta    timestamptz,
+  respuesta   jsonb,
+  vista       timestamptz,                                        -- la rechazada que Kevin ya ha visto (`mesa_buzon_ver`, `vistas`)
+  dispositivo text,                                               -- quién la resolvió, con qué turno y qué versión
+  turno       bigint,
+  app         text,
+  check ((estado = 'espera') = (resuelta is null))
+);
+create index if not exists buzon_espera on mesa.buzon (clave, n) where estado = 'espera';
+create index if not exists buzon_resuelta on mesa.buzon (resuelta) where resuelta is not null;
+revoke all on mesa.buzon from public, anon, authenticated, service_role;
+revoke all on sequence mesa.buzon_n_seq from public, anon, authenticated, service_role;
+alter table mesa.buzon enable row level security;
+
+-- Lo que toca una petición: su `slot`; el de un aviso lleva delante de qué es (`tar|tk…`) y va con su cosa.
+create or replace function mesa.buzon_clave(p_slot text) returns text
+  language sql immutable set search_path = '' as $$
+  select coalesce(nullif(regexp_replace(p_slot, '^(pub|his|tar|ent|cmp|cob)\|', ''), ''), p_slot);
+$$;
+-- Una petición como la ven las dos apps. `hace`, en segundos según el servidor.
+create or replace function mesa.buzon_json(b mesa.buzon) returns jsonb
+  language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', b.id, 'n', b.n, 'op', b.op, 'desde', b.desde, 'estado', b.estado, 'dejada', b.dejada, 'hace', mesa.hace(b.dejada))
+    || case when b.estado = 'espera' then '{}'::jsonb else jsonb_build_object('resuelta', b.resuelta, 'respuesta', coalesce(b.respuesta, '{}'::jsonb), 'vista', b.vista is not null) end;
+$$;
+revoke all on function mesa.buzon_clave(text), mesa.buzon_json(mesa.buzon) from public, anon, authenticated, service_role;
+
+-- Dejar peticiones: de 1 a 200, en el orden de la lista. O entran todas o ninguna (rechazo `forma` o `tope`). Una que ya estaba,
+-- igual, se contesta como está (también si ya se resolvió); con el mismo `id` y otra cosa dentro, `forma`.
+create or replace function public.mesa_buzon_dejar(peticiones jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  c_cuantas constant integer := 200;       -- por llamada
+  c_op      constant integer := 262144;    -- 256 KB por petición
+  c_todas   constant integer := 2097152;   -- 2 MB la llamada
+  c_espera  constant integer := 5000;      -- esperando a la vez
+  v_fn constant text := 'mesa_buzon_dejar';
+  v_l jsonb := mesa_buzon_dejar.peticiones;
+  v_n integer;
+  v_tam bigint;
+  i integer := 0;
+  p jsonb;
+  b mesa.buzon;
+  v_nuevas integer := 0;
+  v_res jsonb[] := '{}';
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  if jsonb_typeof(v_l) is distinct from 'array' then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'peticiones: una lista'));
+  end if;
+  v_n := jsonb_array_length(v_l);
+  if v_n = 0 then return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'peticiones: la lista está vacía')); end if;
+  v_tam := octet_length(v_l::text);
+  if v_n > c_cuantas or v_tam > c_todas then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, format('como mucho %s peticiones y 2 MB por llamada', c_cuantas),
+      jsonb_build_object('tope', 'peticiones', 'maximo', c_cuantas, 'tiene', v_n)), jsonb_build_object('tope', 'peticiones', 'tiene', v_n));
+  end if;
+  for p in select e from jsonb_array_elements(v_l) e loop
+    i := i + 1;
+    if not coalesce(jsonb_typeof(p) = 'object' and jsonb_typeof(p -> 'id') = 'string' and (p ->> 'id') ~ '^[A-Za-z0-9_-]{8,64}$'
+         and jsonb_typeof(p -> 'desde') = 'string' and (p ->> 'desde') ~ '^[0-9]{1,4}\.[0-9]{1,4}$'
+         and jsonb_typeof(p -> 'op') = 'object'
+         and jsonb_typeof(p #> '{op,campo}') = 'string' and (p #>> '{op,campo}') ~ '^[A-Za-z]{2,40}$'
+         and jsonb_typeof(p #> '{op,slot}') = 'string' and char_length(p #>> '{op,slot}') between 1 and 200, false) then
+      return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400,
+        format('petición %s mal formada: {id (8–64), desde («5.33»), op: {campo, slot, valor, visto}}', i), jsonb_build_object('indice', i)), jsonb_build_object('indice', i));
+    end if;
+    v_tam := octet_length((p -> 'op')::text);
+    if v_tam > c_op then
+      return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, format('la petición %s pasa de 256 KB', i),
+        jsonb_build_object('tope', 'op', 'maximo', c_op, 'tiene', v_tam, 'indice', i)), jsonb_build_object('tope', 'op', 'tiene', v_tam));
+    end if;
+  end loop;
+  if (select count(distinct e ->> 'id') from jsonb_array_elements(v_l) e) <> v_n then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'peticiones: un id repetido en la lista'));
+  end if;
+  -- De una en una: quien mira «desde la primera que espera» nunca ve una de después sin haber podido ver la de antes.
+  perform pg_advisory_xact_lock(hashtextextended('mesa.buzon', 0));
+  for p in select e from jsonb_array_elements(v_l) e loop   -- antes de escribir nada, que ninguna diga otra cosa con un id usado
+    select * into b from mesa.buzon x where x.id = p ->> 'id';
+    if not found then v_nuevas := v_nuevas + 1;
+    elsif b.op <> p -> 'op' or b.desde <> p ->> 'desde' then
+      return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 409, 'ese id ya es de otra petición', jsonb_build_object('id', p ->> 'id')));
+    end if;
+  end loop;
+  if v_nuevas > 0 and (select count(*) from mesa.buzon x where x.estado = 'espera') + v_nuevas > c_espera then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, format('ya hay demasiadas esperando (como mucho %s)', c_espera),
+      jsonb_build_object('tope', 'espera', 'maximo', c_espera)), jsonb_build_object('tope', 'espera'));
+  end if;
+  for p in select e from jsonb_array_elements(v_l) e loop
+    select * into b from mesa.buzon x where x.id = p ->> 'id';
+    if not found then
+      insert into mesa.buzon (id, op, clave, desde) values (p ->> 'id', p -> 'op', mesa.buzon_clave(p #>> '{op,slot}'), p ->> 'desde') returning * into b;
+    end if;
+    v_res := v_res || mesa.buzon_json(b);
+  end loop;
+  delete from mesa.buzon where n in (select x.n from mesa.buzon x where x.resuelta < now() - interval '30 days' order by x.resuelta limit 200);
+  return jsonb_build_object('ok', true, 'peticiones', to_jsonb(v_res), 'nuevas', v_nuevas, 'hora', now(), 'epoca', mesa.epoca());
+end $$;
+
+-- Ver el buzón, desde cualquier aparato de Kevin y sin turno. Siempre: `cuantas` esperan, `hace` cuánto la primera (segundos) y
+-- cuántas cosas piden cada versión (`versiones`: {"5.33": 2}; de cada cosa, su primera, que es la que se puede tomar). Con `breve`, nada más (lo que mira el iPhone cada 10 s). Si no: `esperan` (las 500
+-- primeras, en orden), `rechazadas` (las que Kevin aún no ha visto, las 200 primeras) y `pedidas` (las de `ids`, estén como estén).
+-- `vistas`: ids de rechazadas que ya ha visto; se apuntan antes de contestar.
+create or replace function public.mesa_buzon_ver(ids text[] default null, vistas text[] default null, breve boolean default false) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_fn constant text := 'mesa_buzon_ver';
+  v_ids text[] := mesa_buzon_ver.ids;
+  v_vistas text[] := mesa_buzon_ver.vistas;
+  v_r jsonb;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  if coalesce(cardinality(v_ids), 0) > 500 or coalesce(cardinality(v_vistas), 0) > 500 then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, 'como mucho 500 ids', jsonb_build_object('tope', 'ids', 'maximo', 500)), jsonb_build_object('tope', 'ids'));
+  end if;
+  if coalesce(cardinality(v_vistas), 0) > 0 then
+    update mesa.buzon x set vista = now() where x.id = any (v_vistas) and x.estado <> 'espera' and x.vista is null;
+  end if;
+  select jsonb_build_object('ok', true, 'cuantas', coalesce(sum(y.c), 0), 'hace', mesa.hace(min(y.d)), 'versiones', coalesce(jsonb_object_agg(y.desde, y.p) filter (where y.p > 0), '{}'::jsonb),
+      'hora', now(), 'epoca', mesa.epoca()) into v_r
+    from (select z.desde, count(*) as c, count(*) filter (where z.n = z.primera) as p, min(z.dejada) as d
+      from (select x.desde, x.dejada, x.n, min(x.n) over (partition by x.clave) as primera from mesa.buzon x where x.estado = 'espera') z group by z.desde) y;
+  if coalesce(mesa_buzon_ver.breve, false) then return v_r; end if;
+  return v_r || jsonb_build_object(
+    'esperan', coalesce((select jsonb_agg(mesa.buzon_json(z) order by z.n) from (select * from mesa.buzon x where x.estado = 'espera' order by x.n limit 500) z), '[]'::jsonb),
+    'rechazadas', coalesce((select jsonb_agg(mesa.buzon_json(z) order by z.n) from (select * from mesa.buzon x where x.estado = 'rechazada' and x.vista is null order by x.n limit 200) z), '[]'::jsonb),
+    'pedidas', coalesce((select jsonb_agg(mesa.buzon_json(z) order by z.n) from (select * from mesa.buzon x where x.id = any (v_ids) order by x.n) z), '[]'::jsonb));
+end $$;
+
+-- Tomar lo que toca aplicar: solo quien tiene la Mesa, con su turno. De cada cosa, la primera que espera; si esa pide una Mesa más
+-- nueva que `app`, ni ella ni las de detrás (`no_entiende`, cuántas cosas están así). `cuantas`, todas las que esperan. No cambia
+-- nada: tomada dos veces (dos Mesas, un corte a medias) es la misma, y se resuelve una sola vez.
+create or replace function public.mesa_buzon_tomar(dispositivo text, turno bigint, app text, limite integer default 100) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_fn constant text := 'mesa_buzon_tomar';
+  v_yo text := mesa_buzon_tomar.dispositivo;
+  v_turno bigint := mesa_buzon_tomar.turno;
+  v_app text := mesa_buzon_tomar.app;
+  v_lim integer := least(greatest(coalesce(mesa_buzon_tomar.limite, 100), 1), 200);
+  v_det jsonb := jsonb_strip_nulls(jsonb_build_object('app', mesa.app_ok(mesa_buzon_tomar.app), 'turno', mesa_buzon_tomar.turno));
+  v_err jsonb;
+  t mesa.turno;
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.validar(v_yo, v_app);
+  if v_err is null and v_turno is null then v_err := mesa.rechazo('forma', 400, 'falta el turno'); end if;
+  if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err, v_det); end if;
+  select * into t from mesa.turno x where x.id;
+  if t.dispositivo is distinct from v_yo or t.numero <> v_turno then
+    return mesa.rechazar(v_fn, v_yo,
+      mesa.rechazo('turno', 423, format('la Mesa la tiene otro ordenador (turno %s)', t.numero), jsonb_build_object('turno', t.numero)), v_det);
+  end if;
+  return (with primeras as (select distinct on (x.clave) x.* from mesa.buzon x where x.estado = 'espera' order by x.clave, x.n),
+               pr as (select p.n, mesa.version_num(p.desde) <= mesa.version_num(v_app) as la_entiende from primeras p)
+    select jsonb_build_object('ok', true,
+      'peticiones', coalesce((select jsonb_agg(mesa.buzon_json(z) order by z.n) from (select b.* from mesa.buzon b join pr on pr.n = b.n where pr.la_entiende order by b.n limit v_lim) z), '[]'::jsonb),
+      'no_entiende', (select count(*) from pr where not pr.la_entiende),
+      'cuantas', (select count(*) from mesa.buzon x where x.estado = 'espera'), 'hora', now(), 'epoca', mesa.epoca()));
+end $$;
+
+-- Cómo acabó cada una: `hechas`, [{id, ok, respuesta}] (de 1 a 200; `ok` falso: rechazada). Solo quien tiene la Mesa, con el turno
+-- bloqueado, y después de subir su cambio. Una ya resuelta se queda como estaba (`ya`); una que no existe, `no_existe`.
+create or replace function public.mesa_buzon_hecho(dispositivo text, turno bigint, app text, hechas jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  c_resp constant integer := 262144;   -- 256 KB por respuesta
+  v_fn constant text := 'mesa_buzon_hecho';
+  v_yo text := mesa_buzon_hecho.dispositivo;
+  v_turno bigint := mesa_buzon_hecho.turno;
+  v_app text := mesa_buzon_hecho.app;
+  v_l jsonb := mesa_buzon_hecho.hechas;
+  v_det jsonb := jsonb_strip_nulls(jsonb_build_object('app', mesa.app_ok(mesa_buzon_hecho.app), 'turno', mesa_buzon_hecho.turno));
+  v_err jsonb;
+  t mesa.turno;
+  b mesa.buzon;
+  h jsonb;
+  v_resp jsonb;
+  v_rec jsonb;
+  v_res jsonb[] := '{}';
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.validar(v_yo, v_app);
+  if v_err is null and v_turno is null then v_err := mesa.rechazo('forma', 400, 'falta el turno'); end if;
+  if v_err is null and jsonb_typeof(v_l) is distinct from 'array' then v_err := mesa.rechazo('forma', 400, 'hechas: una lista'); end if;
+  if v_err is null and jsonb_array_length(v_l) not between 1 and 200 then v_err := mesa.rechazo('forma', 400, 'hechas: de 1 a 200'); end if;
+  if v_err is null and exists (select 1 from jsonb_array_elements(v_l) e
+       where not coalesce(jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'id') = 'string' and jsonb_typeof(e -> 'ok') = 'boolean'
+         and coalesce(jsonb_typeof(e -> 'respuesta'), 'object') in ('object', 'null') and octet_length(coalesce(e -> 'respuesta', '{}'::jsonb)::text) <= c_resp, false)) then
+    v_err := mesa.rechazo('forma', 400, 'cada una: {id, ok (sí o no), respuesta (un objeto de 256 KB como mucho)}');
+  end if;
+  if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err, v_det); end if;
+  select * into t from mesa.turno x where x.id for update;
+  if t.dispositivo is distinct from v_yo or t.numero <> v_turno then
+    return mesa.rechazar(v_fn, v_yo,
+      mesa.rechazo('turno', 423, format('la Mesa la tiene otro ordenador (turno %s)', t.numero), jsonb_build_object('turno', t.numero)), v_det);
+  end if;
+  for h in select e from jsonb_array_elements(v_l) e loop
+    select * into b from mesa.buzon x where x.id = h ->> 'id' for update;
+    if not found then v_res := v_res || jsonb_build_object('id', h ->> 'id', 'estado', 'no_existe'); continue; end if;
+    if b.estado <> 'espera' then v_res := v_res || jsonb_build_object('id', b.id, 'estado', b.estado, 'ya', true); continue; end if;
+    v_resp := case when jsonb_typeof(h -> 'respuesta') = 'object' then h -> 'respuesta' else '{}'::jsonb end;
+    if (h ->> 'ok')::boolean and b.op ->> 'campo' = 'tareaEliminar' then   -- la tarea como estaba arriba, con sus fotos por referencia: lo que pide `tareaDevolver`
+      select coalesce(r.valor, (select x.valor from mesa.historial x where x.almacen = r.almacen and x.clave = r.clave order by x.version desc, x.id desc limit 1))
+        into v_rec from mesa.registros r where r.almacen = 'tareas' and r.clave = b.op ->> 'slot';
+      if v_rec is not null then v_resp := v_resp || jsonb_build_object('rec', v_rec); end if;
+    end if;
+    update mesa.buzon x
+       set estado = case when (h ->> 'ok')::boolean then 'hecha' else 'rechazada' end, resuelta = now(), respuesta = v_resp,
+           dispositivo = v_yo, turno = v_turno, app = v_app
+     where x.n = b.n returning * into b;
+    v_res := v_res || jsonb_build_object('id', b.id, 'estado', b.estado);
+  end loop;
+  return jsonb_build_object('ok', true, 'resultados', to_jsonb(v_res),
+    'cuantas', (select count(*) from mesa.buzon x where x.estado = 'espera'), 'hora', now(), 'epoca', mesa.epoca());
+end $$;
+
+revoke all on function public.mesa_buzon_dejar(jsonb), public.mesa_buzon_ver(text[], text[], boolean),
+  public.mesa_buzon_tomar(text, bigint, text, integer), public.mesa_buzon_hecho(text, bigint, text, jsonb) from public, anon, service_role;
+grant execute on function public.mesa_buzon_dejar(jsonb), public.mesa_buzon_ver(text[], text[], boolean),
+  public.mesa_buzon_tomar(text, bigint, text, integer), public.mesa_buzon_hecho(text, bigint, text, jsonb) to authenticated;
 
 -- ───────────────────────── Archivos privados ─────────────────────────
 -- Almacén `mesa`: copias de trabajo de 2560 px, miniaturas, diseños, PDF de facturas y fotos de sesiones. Ruta por huella:

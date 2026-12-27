@@ -47641,8 +47641,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   const sfParte = async k => { await jvParte(k); await espera(40); };
   const sfVe = () => [...W.document.querySelectorAll('#movil main .mv-tks .tarea .tt')].map(mvTxt).sort();
 
-  prueba('SF1', 'El filtro de Tareas, en una rueda (D-830): la tira de clientes ya no está; una pastilla junto al título dice «Todos» y abre la rueda con «Todos» y los que tienen algo en Tareas (los mismos que salían en la tira, en el orden de la Mesa); en las tres partes filtra y cuenta igual que la tira, y sigue puesto al cambiar de parte', async () => {
-    await sfCon(sfTareas(), async () => {
+  prueba('SF1', 'El filtro de Tareas, en una rueda (D-830): la tira de clientes ya no está; una pastilla junto al título dice «Todos» y abre la rueda con «Todos» y los que tienen algo en Tareas (los mismos que salían en la tira, en el orden de la Mesa); en las tres partes filtra y cuenta igual que la tira, y sigue puesto al cambiar de parte; los esporádicos, detrás y por su nombre, sea cual sea el orden de sus tareas', async () => {
+    await sfCon(sfTareas(), async C => {
       ok(!W.document.querySelector('#movil .filtro, #movil [data-a="tcli"]'), 'sigue la tira');
       igual([sfDice(), sfPil().getAttribute('aria-haspopup'), sfPil().getAttribute('aria-label')], ['Todos', 'dialog', 'Ver las tareas de: Todos'], 'la pastilla');
       ok(sfPil().parentNode === W.document.querySelector('#movil .titulo'), 'la pastilla no está en la fila del título');
@@ -47656,6 +47656,10 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         await sfParte(['hoy', 'semana', 'sinfecha', 'hoy'][i]); await sfElige(quien);
         for (const k of ['hoy', 'semana', 'sinfecha']) { await sfParte(k); igual([sfDice(), jvN(), sfVe()], [quien, de[quien][0], de[quien][1][k]], `con «${quien}», ${k}`); }
       }
+      // dos esporádicos: la tarea del segundo, antes
+      await ruEsp(C, 'espsf-z', 'Zoe de prueba'); await ruEsp(C, 'espsf-b', 'Boda de prueba'); const te = [{ id: 'tksf-esp-z', txt: 'SF de Zoe', fecha: '2026-11-04', cliente: 'espsf-z' }, { id: 'tksf-esp-b', txt: 'SF de la boda', fecha: '2026-11-09', cliente: 'espsf-b' }];
+      await jzPone(te); for (const x of te) C.sv.escribirMac('tareas', x.id, { tipo: 'tarea', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z', ...x }); await M.movil.releer(); await sfParte('hoy');
+      await sfAbre(); igual(ruOps().map(ruTx), ['Todos', ...orden, 'Boda de prueba', 'Zoe de prueba'], 'la rueda, con esporádicos'); await ruGira('Zoe de prueba'); await sfListo(); igual([sfDice(), sfVe()], ['Zoe de prueba', ['SF de Zoe']], 'un esporádico'); await sfElige('Todos');
     });
   });
 
@@ -47665,11 +47669,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       for (const [que, fn] of [['Cancelar', () => clicCara('#movil .hoja [data-a2="cancelar"]')], ['Esc', ruEsc], ['fuera', () => clicCara('#movil .velo.on')]]) for (const gira of [false, true]) {
         sfPil().focus(); await sfAbre(); if (gira) await ruGira('Zeta Estudio'); fn(); await ruCierra(que);
         igual([sfDice(), sfVe(), foco()], ['Todos', antes, true], que + (gira ? ', girada' : '') + ': lo que dice, lo que se ve y el foco');
+        if (!gira) { W.document.activeElement.blur(); await sfAbre(); fn(); await ruCierra(que); ok(foco(), que + ', abierta con el dedo (Safari no enfoca el botón): el foco no vuelve a la pastilla'); }
       }
       sfPil().focus(); await sfAbre(); await sfListo(); igual([sfDice(), sfVe(), foco()], ['Todos', antes, true], '«Listo» sin girar');
       // en marcha: lo que se ve en ese momento
-      await sfAbre(); { const c = ruCol(), l = ruOps(); c.scrollTo({ top: (l.length - 1) * l[0].offsetHeight, behavior: 'smooth' }); await espera(50); const ve = ruVe(); clicCara('#movil .hoja [data-a2="listo"]'); igual(sfDice(), ve, '«Listo» en marcha'); await ruCierra('Listo en marcha'); igual(sfDice(), ve, 'al cerrarse, cambió'); }
+      await sfAbre(); { const c = ruCol(), l = ruOps(); c.scrollTo({ top: (l.length - 1) * l[0].offsetHeight, behavior: 'smooth' }); await espera(50); await hasta(() => ruVe() !== 'Todos', 2000, 'la rueda no se mueve'); const x0 = c.scrollTop, fin = c.scrollHeight - c.clientHeight, ve = ruVe(); ok(x0 < fin - 1, 'ya parada: no prueba nada'); clicCara('#movil .hoja [data-a2="listo"]'); igual(sfDice(), ve, '«Listo» en marcha'); await ruCierra('Listo en marcha'); igual(sfDice(), ve, 'al cerrarse, cambió'); }
       await sfAbre(); await ruGira('Zeta Estudio'); await sfListo(); igual([sfDice(), sfVe(), foco()], ['Zeta Estudio', ['SF hecha z', 'SF hoy z'], true], 'elegido: lo que dice, lo que se ve y el foco');
+      W.document.activeElement.blur(); await sfAbre(); await ruGira('Todos'); await sfListo(); igual([sfDice(), sfVe(), foco()], ['Todos', antes, true], 'elegido con el dedo: lo que dice, lo que se ve y el foco');
       igual(sfOps(), ops, 'mirar escribió algo');
     });
   });
@@ -47698,23 +47704,27 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
           }
         }
       } finally { d.adoptedStyleSheets = []; }
+      { const quita = jfToque(), p = sfPil(), f = () => W.getComputedStyle(p).backgroundColor, a = f(); try { p.classList.add('jf-act'); ok(f() !== a, 'la pastilla no responde al dedo'); } finally { p.classList.remove('jf-act'); quita(); } }
       ok(M.movil && ![...d.querySelectorAll('#movil main *')].some(e => /auto|scroll/.test(W.getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1), 'queda algo que se desliza de lado en Tareas');
     });
   });
 
   prueba('SF4', 'El cliente elegido y la barra de crear (D-830): el que ya no tiene nada sigue en la rueda, elegido, para poder quitarlo; el que ya no está sigue puesto con un nombre legible y «Listo» sin girar no lo cambia; lo escrito en la barra no se pierde al cambiar de cliente; un redibujo no quita el foco a la pastilla; sin nadie en Tareas, no hay pastilla y nada se mueve', async () => {
     await sfCon(sfTareas(), async () => {
-      const i = gdEscribe('SF4 a medias'); await sfElige('Zeta Estudio'); igual([gdIn().value, gdIn() === i], ['SF4 a medias', gdIn() === i], 'lo escrito'); gdEscribe(''); gdIn().blur(); await espera(60);
+      gdEscribe('SF4 a medias'); await sfElige('Zeta Estudio'); igual(gdIn().value, 'SF4 a medias', 'lo escrito'); gdEscribe(''); gdIn().blur(); await espera(60);
       { const p = sfPil(); p.focus(); M.movil._L.tareas = M.movil._L.tareas.map(x => ({ ...x, txt: x.txt + ' ·' })); await M.movil.pintar(); await hasta(() => sfPil() && sfPil() !== p, 3000, 'el redibujo'); ok(W.document.activeElement === sfPil(), 'un redibujo le quita el foco a la pastilla'); }
       const L = M.movil._L, guarda = [L.tareas, L.hechasHoy, L.sueltas], deja = async c => { [L.tareas, L.hechasHoy, L.sueltas] = guarda.map(l => (l || []).filter(x => c(x.clientes))); await M.movil.pintar(); await espera(60); };
       const sig = () => Math.round(W.document.querySelector('#movil .mv-tkp').getBoundingClientRect().top), y0 = sig();
       await deja(c => !c.includes('sf-zeta')); igual(sfDice(), 'Zeta Estudio', 'sin nada, se quitó solo'); await sfAbre(); ok(ruOps().map(ruTx).includes('Zeta Estudio') && ruVe() === 'Zeta Estudio', 'no está en la rueda'); await sfListo(); igual(sfDice(), 'Zeta Estudio', '«Listo» sin girar lo cambió');
+      await deja(c => !c.length); igual([sfDice(), sfVe()], ['Zeta Estudio', []], 'con el elegido y nadie en Tareas, sin pastilla no habría cómo quitarlo');
       // borrado en el Mac con el filtro puesto
       const CL = M._in.CL, n = CL.findIndex(c => c.id === 'sf-zeta'), z = CL[n]; CL.splice(n, 1);
       try { await deja(c => !c.includes('sf-zeta')); W.document.querySelector('#movil [data-a="tvista"][data-v="semana"]').click(); await hasta(() => jvH1() === 'Tareas de la semana', 3000, 'la parte'); igual(sfDice(), 'Cliente que ya no está', 'el que ya no está'); await sfAbre(); igual([ruVe(), ruTx(ruOps().pop())], ['Cliente que ya no está', 'Cliente que ya no está'], 'en la rueda'); await sfListo(); igual([sfDice(), sfVe()], ['Cliente que ya no está', []], '«Listo» sin girar lo cambió'); await sfElige('Todos'); }
       finally { CL.splice(n, 0, z); }
       await jvParte('hoy'); await deja(c => !c.length); igual([sfPil(), jvH1(), sfVe()], [null, 'Tareas de hoy', ['SF hoy sin nadie ·']], 'sin nadie en Tareas'); igual(sig(), y0, 'sin pastilla, lo de debajo se mueve');
-      [L.tareas, L.hechasHoy, L.sueltas] = guarda; await M.movil.pintar();
+      // y crear con ese filtro puesto lo dice con palabras, no con su clave
+      [L.tareas, L.hechasHoy, L.sueltas] = guarda; await M.movil.pintar(); await espera(60); await sfElige('Zeta Estudio'); const m = CL.findIndex(c => c.id === 'sf-zeta'); CL.splice(m, 1);
+      try { sinAviso(); gdEscribe('SF4 nueva'); gdIntro(); await hasta(() => /no sale con el filtro de Cliente que ya no está\./.test(avisoCara()), 8000, 'el aviso de crear: ' + avisoCara()); await jvListo(); } finally { CL.splice(m, 0, z); }
     });
   });
 

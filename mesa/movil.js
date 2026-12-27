@@ -659,6 +659,7 @@
 #movil .mv-tkt h1{flex:none;font-size:clamp(20px,6.4vw,28px);line-height:34px;white-space:nowrap}
 #movil .mv-tfil{position:relative;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px 0 9px;border-radius:999px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;font-weight:600;color:var(--ink)}
 #movil .mv-tfil::after{content:'';position:absolute;inset:-5px -2px}
+#movil .mv-tfil:active{background:var(--bg-2)}
 #movil .mv-tfil span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #movil .mv-tfil svg{flex:none;width:15px;height:15px;color:var(--mute)}
 #movil .mv-tks .sec-h.roja .n{color:var(--red)}
@@ -2232,7 +2233,8 @@
   }
   // De quién se ven las tareas (D-830): una pastilla junto al título, que abre la rueda (C.tfil). Los que tienen algo en Tareas y el elegido, aunque ya no tenga nada: si no, no habría cómo quitarlo
   const tkClis = () => [...new Set([...(L.tareas || []).filter(x => x.tipo !== 'nota'), ...(L.hechasHoy || []), ...(L.sueltas || [])].flatMap(x => x.clientes).concat(FILTRO_T || []))];
-  const tkTit = (t, fil) => { const q = !FILTRO_T ? 'Todos' : conocido(FILTRO_T) ? nombreCli(FILTRO_T) : CLI_FUERA; return `<div class="titulo mv-tkt"><h1>${esc(t)}</h1>${fil ? `<button type="button" class="mv-tfil" data-a="tfil" aria-haspopup="dialog" aria-label="${esc('Ver las tareas de: ' + q)}">${ic('abajo')}<span>${esc(q)}</span></button>` : ''}</div>`; };
+  const tkDe = () => (!FILTRO_T ? 'Todos' : conocido(FILTRO_T) ? nombreCli(FILTRO_T) : CLI_FUERA);   // nunca su clave
+  const tkTit = (t, fil) => { const q = tkDe(); return `<div class="titulo mv-tkt"><h1>${esc(t)}</h1>${fil ? `<button type="button" class="mv-tfil" data-a="tfil" aria-haspopup="dialog" aria-label="${esc('Ver las tareas de: ' + q)}">${ic('abajo')}<span>${esc(q)}</span></button>` : ''}</div>`; };
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
     const l0 = L.tareas, k = parteTk(), P = TK_PARTES().find(p => p.k === k);
@@ -2788,13 +2790,13 @@
   // La pieza (rueda.js) gira y dice lo que se ve; aquí, sus clientes. Lo que se ve es lo que se guarda: quien la usa la lee (leer) al empezar cada toque y
   // antes de redibujar o cerrar, aunque siga en marcha. Una rueda quitada no se lee nunca: fuera de la página daría la primera opción. Y el valor puesto
   // entra siempre en ella, aunque su cliente ya no esté en la lista: si no, abrirla lo cambiaría por la primera opción sin que nadie eligiera nada
-  // solo: la del filtro de Tareas (D-830), con los que le dicen y no con todos, en el orden de la Mesa; voz: cómo se llama la lista
+  // solo: la del filtro de Tareas (D-830), con los que le dicen y no con todos, en el orden de siempre (los de la Mesa y, detrás, los esporádicos); voz: cómo se llama la lista
   const CLI_FUERA = 'Cliente que ya no está';
   function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', alMover = () => {} }) {
     const vistos = new Map(); let c = null, mira = null;
     const nombre = id => { if (!id) return primera; if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || CLI_FUERA; };
     const opciones = v => {
-      const CL = X().CL || [], pos = id => { const i = CL.findIndex(x => x.id === id); return i < 0 ? CL.length : i; };
+      const CL = X().CL || [], P = M.personal && M.personal._p, todos = solo ? [...CL, ...(P && P.esps ? P.esps() : [])] : [], pos = id => { const i = todos.findIndex(x => x.id === id); return i < 0 ? todos.length : i; };
       const l = solo ? [...solo].sort((a, b) => pos(a) - pos(b)).map(id => [id, nombre(id)]) : [...CL.map(x => [x.id, x.name]), ...esp.map(x => [x.id, x.txt])]; if (v && !l.some(o => o[0] === v)) l.push([v, nombre(v)]);
       return [{ v: '', txt: primera }, ...l.map(([id, txt]) => ({ v: id, txt, antes: av(id) }))];
     };
@@ -4271,7 +4273,7 @@
   // guardarla dice dónde está (D-580, D-582, D-765)
   function nbDonde(x, fecha, cliente) {
     if (x.fijo) return fecha ? `Guardado en Tareas, para el ${diaMin(fecha)}.` : 'Guardado en Tareas.';
-    const p = TK_PARTES().find(q => q.k === M.personal.partes.de(fecha)), filtro = FILTRO_T && cliente !== FILTRO_T ? `no sale con el filtro de ${nombreCli(FILTRO_T)}.` : '';
+    const p = TK_PARTES().find(q => q.k === M.personal.partes.de(fecha)), filtro = FILTRO_T && cliente !== FILTRO_T ? `no sale con el filtro de ${tkDe()}.` : '';
     if (p.k !== x.parte) return `Guardado en «${p.titulo}»${fecha ? `, para el ${DS[dow(fecha)]} ${corto(fecha)}` : ''}` + (filtro ? '; ' + filtro : '.');
     return filtro ? 'Guardado: ' + filtro : '';
   }
@@ -4357,7 +4359,7 @@
   C.tfil = () => {   // de quién se ven las tareas (D-830): la rueda y «Listo», como la de la barra; girarla no cambia nada
     const voz = 'Ver las tareas de', RC = ruedaCli({ primera: 'Todos', solo: tkClis(), voz });
     const h = hoja(`<h2>Ver</h2>${RC.html}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>`, { etiqueta: voz });
-    RC.armar(h, FILTRO_T);
+    RC.armar(h, FILTRO_T); h._antes = h._antes || raiz.querySelector('[data-a="tfil"]');   // Safari no enfoca un botón al tocarlo: sin esto, cerrarla no devolvía el foco a ningún sitio
     h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas(); const v = RC.leer(); if (v != null) FILTRO_T = v; cerrarHojas(); pintar(); h._antes = raiz.querySelector('[data-a="tfil"]') || h._antes; });   // la pastilla se ha redibujado: el foco vuelve a la de ahora
   };
   C.ncliente = () => {   // la rueda y «Listo»: girarla no cambia nada (D-800)

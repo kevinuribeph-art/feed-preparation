@@ -695,6 +695,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-820 · 27/12 · Con una «Vista cliente» puesta (la del tablero, la de un esporádico o la de una campaña) no hay barra ni forma de ir a Finanzas
 - D-821 · 27/12 · Si a Finanzas le queda algo sin subir, cerrar la ventana pregunta antes; las recargas de la propia Mesa no preguntan
 - D-822 · 27/12 · Si Finanzas no contesta, la Mesa queda como siempre, a todo el ancho; si se recarga y no vuelve a decir nada en 6 s, la Mesa vuelve delante
+- D-826 · 27/12 · En Safari, «atrás» y «adelante» dentro de Finanzas no son una recarga: la barra se queda; solo cuenta la carga de otra página (en Chrome, toda carga)
+- D-827 · 27/12 · Finanzas solo se queda sin barra si de verdad no cabe (760 px o menos, o táctil y 500 o menos de alto): imprimir desde el menú de Safari ya no saca de ella
 
 ## Sustituidas
 

@@ -629,10 +629,10 @@
   // its keyboard (D-286; in the Mac, without zoom, it is the window)
   function colocarMenu(ctl) {
     const m = ctl.menu, r = ancla(ctl); if (!r) return;
-    const vv = window.visualViewport, v0 = vv ? Math.max(0, vv.offsetTop) : 0, e = m.el, vw = document.documentElement.clientWidth, vh = vv ? v0 + vv.height : innerHeight, g = 8;
+    const vv = window.visualViewport, v0 = vv ? Math.max(0, vv.offsetTop) : 0, e = m.el, izq = I().anchura.barra(), vw = document.documentElement.clientWidth, vh = vv ? v0 + vv.height : innerHeight, g = 8;
     e.style.left = '0px'; e.style.top = '0px';
     const w = e.offsetWidth, h = e.getBoundingClientRect().height, abajo = vh - r.bottom - 6 - g, arriba = r.top - v0 - 6 - g, sube = h > abajo && arriba > abajo;
-    e.style.left = Math.round(Math.max(g, Math.min(r.left - 10, vw - w - g))) + 'px';
+    e.style.left = Math.round(Math.max(izq + g, Math.min(r.left - 10, vw - w - g))) + 'px';
     e.style.top = Math.floor(Math.max(v0 + g, Math.min(sube ? r.top - 6 - h : r.bottom + 6, vh - h - g))) + 'px';   // always inside what is seen
     e.classList.toggle('arriba', sube);
   }
@@ -776,7 +776,7 @@
 #mesa .pp-card.nota .pp-ea,#mesa .pp-pt .pp-ea{color:var(--postit-ink)}
 #mesa .pp-card.nota,#mesa .pp-pt{--pp-tinta:var(--postit-ink);--pp-marca:var(--postit-marca);--pp-raya:color-mix(in oklab,var(--postit-ink) 35%,var(--postit-2))}
 /* the «/» menu (M2) */
-#mesa .pp-sm{position:fixed;z-index:72;width:288px;max-width:calc(100vw - 16px);padding:6px;animation:pp-smin var(--d2) var(--ease)}
+#mesa .pp-sm{position:fixed;z-index:72;width:288px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);padding:6px;animation:pp-smin var(--d2) var(--ease)}
 #mesa .pp-sm.arriba{animation-name:pp-smup}
 @keyframes pp-smin{from{opacity:0;transform:translateY(-3px)}}@keyframes pp-smup{from{opacity:0;transform:translateY(3px)}}
 #mesa .pp-sm[hidden]{display:none}

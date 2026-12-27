@@ -396,7 +396,7 @@
       }
     }
   }
-  const tresCols = () => innerWidth > 1180;
+  const tresCols = () => I().anchura.util() > 1180;
   // what doesn't fit in a block's list goes out and is counted: «y N más» opens the whole block (only in three columns)
   function encajar(root) {
     root.querySelectorAll('.cmp-mas').forEach(x => x.remove());
@@ -886,7 +886,7 @@
     const arriba = r.top - 10 - m, abajo = innerHeight - r.bottom - 10 - m;
     let h = el.offsetHeight, encima = h <= arriba || (h > abajo && arriba >= abajo);
     if (g && h > (encima ? arriba : abajo)) { g.style.maxHeight = Math.max(120, g.offsetHeight - (h - (encima ? arriba : abajo))) + 'px'; h = el.offsetHeight; }
-    const y = encima ? r.top - 10 - h : r.bottom + 10, x = Math.max(m, Math.min(innerWidth - w - m, r.left));
+    const y = encima ? r.top - 10 - h : r.bottom + 10, x = Math.max(I().anchura.barra() + m, Math.min(innerWidth - w - m, r.left));
     el.style.left = Math.round(x - o.left) + 'px'; el.style.top = Math.round(Math.max(m, y) - o.top) + 'px';
   }
   function vzCerrar(foco) {

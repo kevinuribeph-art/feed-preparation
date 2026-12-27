@@ -497,7 +497,7 @@
     });
     root.append(el);
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
+    el.style.left = `${Math.max(I().anchura.barra() + 8, Math.min(x, innerWidth - r.width - 8))}px`;
     el.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
     const m = menuAbierto = { el, fuera: e => { if (!el.contains(e.target)) cerrarMenu(); }, tecla: e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarMenu(); } } };
     document.addEventListener('pointerdown', m.fuera, true); document.addEventListener('keydown', m.tecla, true);

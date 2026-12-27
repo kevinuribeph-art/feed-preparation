@@ -1026,7 +1026,7 @@
 #mesa.client .cont>.cont-der,#mesa.client .cont>.cont-side{display:none}#mesa .cont>.vc-lado{min-height:0}#mesa.client .cont{grid-template-columns:minmax(0,1fr)}#mesa.client.vc-lado-on .cont{grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr)}   /* its vista cliente (D-312): the list and «Tus pagos», no calendar */
 @media (max-width:980px){#mesa .cont>.vc-lado{display:flex;flex-direction:column;overflow:visible}#mesa .cont>.vc-lado>.vc-parte{overflow:visible}}   /* one column: each part as tall as it is */   /* without its parts, the calendar widens, as the portal */   /* «Solo contenido» in the vista cliente: «Tus pagos» in place of the agreement (D-297) */
 #mesa.client .side>.cal{border-radius:inherit}   /* alone in its column (no tray): round on top too, as the drawing (D-240) */
-#mesa.client.vc-lado-on .feed{width:min(440px,32vw);margin:0}
+#mesa.client.vc-lado-on .feed{width:min(440px,(100vw - var(--md-barra, 0px)) * .32);margin:0}
 @media (prefers-reduced-motion:reduce){#mesa .vcp-tab{transition:none}#mesa .vcp-tab:active:not(.on){transform:none}}
 #mesa.client .edot,#mesa.client .eico,#mesa.client .cmk,#mesa.client .cleg,#mesa.client .dmany,#mesa.client .chip.cx{display:none}
 #mesa.client .chip{cursor:pointer}
@@ -1136,10 +1136,10 @@
     dvCerrar(true); x.hacer();
   }
   function dvColocar() {
-    const a = DV.o.ancla, w = DV.el; if (!w) return;
-    const r = a && a.isConnected ? a.getBoundingClientRect() : DV.r || { left: innerWidth / 2, right: innerWidth / 2, top: 120, bottom: 120 }; DV.r = r;
+    const a = DV.o.ancla, w = DV.el; if (!w) return; const A = I().anchura, izq = A.barra(), medio = izq + A.util() / 2;
+    const r = a && a.isConnected ? a.getBoundingClientRect() : DV.r || { left: medio, right: medio, top: 120, bottom: 120 }; DV.r = r;
     const W0 = w.offsetWidth, H0 = w.offsetHeight, m = 8;
-    let x = r.right + m; if (x + W0 > innerWidth - m) x = r.left - m - W0; if (x < m) x = Math.max(m, Math.min(innerWidth - m - W0, r.left));   // beside the day, inside the screen
+    let x = r.right + m; if (x + W0 > innerWidth - m) x = r.left - m - W0; if (x < izq + m) x = Math.max(izq + m, Math.min(innerWidth - m - W0, r.left));   // beside the day, inside the Mesa
     w.style.transformOrigin = x < r.left ? 'top right' : 'top left';   // it grows from the side of its day
     let y = r.top; if (y + H0 > innerHeight - m) y = innerHeight - m - H0; if (y < m) y = m;
     w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(y) + 'px';

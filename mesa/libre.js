@@ -1554,7 +1554,7 @@
 #mesa .lb-tph.elegida,#mesa .lb-tcarp.elegida{outline:3px solid var(--acc);outline-offset:-3px}#mesa .lb-tcarp.over,#mesa .lb-trv.over,#mesa .lb-tray .cptab.over{outline:2px dashed var(--acc);outline-offset:-2px}#mesa .lb-tray .cptab.on.over{outline:1.5px dashed var(--on-acc);outline-offset:-3.5px}
 #mesa .lb-ghostc{display:flex;align-items:center;justify-content:center;background:var(--panel-2);border:1px solid var(--line);color:var(--ink)}
 #mesa .lb-tph .hs{bottom:5px}
-#mesa .lb-ttl textarea.lb-guion{display:block;box-sizing:border-box;width:100%;max-width:min(60vw,720px);max-height:calc(3 * 1.3em + 4px);margin:2px 0 0 -5px;padding:1px 4px;border:1px solid transparent;border-radius:var(--r-xs);background:none;color:var(--mute);font:inherit;font-size:12.5px;line-height:1.3;resize:none;overflow-y:auto}
+#mesa .lb-ttl textarea.lb-guion{display:block;box-sizing:border-box;width:100%;max-width:min((100vw - var(--md-barra, 0px)) * .6,720px);max-height:calc(3 * 1.3em + 4px);margin:2px 0 0 -5px;padding:1px 4px;border:1px solid transparent;border-radius:var(--r-xs);background:none;color:var(--mute);font:inherit;font-size:12.5px;line-height:1.3;resize:none;overflow-y:auto}
 #mesa .lb-ttl textarea.lb-guion:hover{border-color:var(--line)}#mesa .lb-ttl textarea.lb-guion:focus{border-color:var(--ink);color:var(--ink);outline:0}
 #mesa .lb-tph .hb{position:absolute;top:5px;left:5px;font-size:9.5px;font-weight:800;color:var(--on-photo);background:var(--photo-chip);border-radius:var(--r-xs);padding:0 5px;line-height:15px;pointer-events:none}
 #mesa .lb-tph.uso::before{content:'';position:absolute;right:3px;bottom:3px;width:16px;height:16px;z-index:1;pointer-events:none;background:var(--uso-ck);-webkit-mask:var(--i-check) center/10px no-repeat;mask:var(--i-check) center/10px no-repeat}#mesa .lb-tph.u-p2::before{background:var(--uso-ck2)}
@@ -1661,7 +1661,7 @@
 #mesa .lb-allit.lb-dl::before,#mesa .lb-allit.lb-dr::after{content:'';position:absolute;top:0;bottom:0;width:3px;border-radius:2px;background:var(--acc)}#mesa .lb-allit.lb-dl::before{left:-10px}#mesa .lb-allit.lb-dr::after{right:-10px}
 #mesa .lb-pv{position:absolute;inset:0;z-index:25;background:var(--scrim-strong);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
 #mesa .lb-pv .igtop{align-self:stretch}#mesa .lb-pvt{flex:1;min-width:0;color:var(--on-photo-soft);font-size:12.5px}#mesa .lb-pvc{position:absolute;inset:0;width:100%;height:100%;display:block}
-#mesa .lb-fv{position:fixed;inset:0;z-index:60;background:var(--fv-bg);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#mesa .lb-fv img{display:block;width:100%;height:100%;object-fit:contain}#mesa .lb-fv canvas{display:block}
+#mesa .lb-fv{position:fixed;inset:0;left:var(--md-barra, 0px);z-index:60;background:var(--fv-bg);display:flex;align-items:center;justify-content:center;cursor:zoom-out}#mesa .lb-fv img{display:block;width:100%;height:100%;object-fit:contain}#mesa .lb-fv canvas{display:block}
 #mesa .lb-rng.lb-mix input{opacity:.4}#mesa .lb-rng.lb-mix output{font-style:italic}#mesa .lb-fan{display:flex;align-items:center;gap:8px}#mesa .lb-fan .lb-num{width:84px}
 #mesa .lb-fvt{position:absolute;left:16px;top:12px;right:16px;color:var(--on-photo-soft);font-size:12.5px;text-shadow:var(--text-on-photo);pointer-events:none}
 #mesa .lb-fmtw{display:inline-flex;align-items:center;gap:6px}#mesa .lb-fmtl{font-size:12.5px;color:var(--mute)}
@@ -1673,7 +1673,7 @@
 #mesa .lb-menu [aria-checked]::before{content:'';display:inline-block;width:18px}#mesa .lb-menu [aria-checked="true"]::before{content:'';width:14px;height:14px;margin-right:4px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
 #mesa .lb-help{position:absolute;right:12px;top:2px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);color:var(--mute);font-size:0;font-weight:600;padding:0}#mesa .lb-help::before{content:'';position:absolute;inset:0;margin:auto;width:16px;height:16px;background:currentColor;-webkit-mask:var(--i-keyboard) center/contain no-repeat;mask:var(--i-keyboard) center/contain no-repeat}
 #mesa .lb-help:hover{background:var(--bg);border-color:var(--line-strong);color:var(--ink)}#mesa .lb-help[aria-expanded="true"]{color:var(--ink);border-color:var(--ink)}
-#mesa .lb-atajos{position:absolute;right:12px;bottom:calc(100% + 6px);z-index:12;width:min(400px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;padding:14px 16px;background:var(--panel-2);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font-size:12.5px}
+#mesa .lb-atajos{position:absolute;right:12px;bottom:calc(100% + 6px);z-index:12;width:min(400px,(100vw - var(--md-barra, 0px)) - 32px);max-height:min(70vh,520px);overflow:auto;padding:14px 16px;background:var(--panel-2);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font-size:12.5px}
 #mesa .lb-atajos h4{margin:0 0 10px;font-size:14px;font-weight:800;letter-spacing:-.02em}#mesa .lb-atajos dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}
 #mesa .lb-atajos dt{font-weight:600;white-space:nowrap}#mesa .lb-atajos dd{margin:0;color:var(--mute)}#mesa .lb-atajos p{margin:10px 0 0;color:var(--mute)}
 #mesa .lb-cvw{position:relative}
@@ -2566,7 +2566,7 @@
     m.innerHTML = html; m.setAttribute('aria-label', etiqueta);
     m.hidden = false; E.cmOn = true; E.cmDe = de;
     const w = m.offsetWidth, h = m.offsetHeight, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    m.style.left = Math.max(4, Math.min(x, vw - w - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, vh - h - 4)) + 'px';
+    m.style.left = Math.max(I().anchura.barra() + 4, Math.min(x, vw - w - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, vh - h - 4)) + 'px';
     const b = m.querySelector('button:not(:disabled)'); if (b) b.focus({ preventScroll: true });
   }
   // a row of «Capas» (D-215): its right click (also the menu key and ⇧F10 on it) chooses its layer, as on the slide, and offers
@@ -3465,7 +3465,7 @@
     const dz = itemsDz(); if (dz) m.insertAdjacentHTML('afterbegin', (dz + SEP_CM).replace(/<(button|hr) /g, '<$1 class="lb-mdz" '));
     // inside the window: with «⋯» at the start of a second row (a narrow window), it opens to the right
     const r = m.getBoundingClientRect();
-    if (r.left < 8) { m.style.right = 'auto'; m.style.left = '0px'; const r2 = m.getBoundingClientRect(); if (r2.right > innerWidth - 8) m.style.left = Math.round(innerWidth - 8 - r2.right) + 'px'; }
+    if (r.left < I().anchura.barra() + 8) { m.style.right = 'auto'; m.style.left = '0px'; const r2 = m.getBoundingClientRect(); if (r2.right > innerWidth - 8) m.style.left = Math.round(innerWidth - 8 - r2.right) + 'px'; }
   }
   function atajos(on) { E.el.querySelector('.lb-atajos').hidden = !on; E.el.querySelector('[data-lb="atajos"]').setAttribute('aria-expanded', String(on)); }
   function cerrarMenus(t) {        // the «⋯» menu, the shortcuts and the right-click menu (or «+ Forma»'s) close with Esc or a click elsewhere

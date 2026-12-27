@@ -228,20 +228,20 @@
     return p;
   }
   function colocar(pop, g) {                   // under its control, or above if there is more room there; always in the window
-    const a = g.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sep = 6;
+    const a = g.getBoundingClientRect(), izq = I().anchura.barra(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sep = 6;
     pop.style.maxHeight = ''; pop.style.maxWidth = ''; pop.style.left = '0px'; pop.style.top = '0px';
     // its text where the field's starts (D-150): with no room beside the field for its longest name, narrower (at most to the
     // window's margin), the long ones cut with «…», rather than moved to the left; moved only with almost no room at all. A
     // calendar never narrows (D-301): its days are drawn at their size, and beside the edge it goes to the left, whole
-    const libre = vw - m - Math.max(m, a.left), cal = pop.classList.contains('mx-calpop');
+    const libre = vw - m - Math.max(izq + m, a.left), cal = pop.classList.contains('mx-calpop');
     if (!cal && libre >= 120) { pop.style.minWidth = Math.min(parseFloat(pop.style.minWidth) || 0, libre) + 'px'; pop.style.maxWidth = libre + 'px'; }
-    else pop.style.maxWidth = (vw - 2 * m) + 'px';
-    const w = Math.min(pop.offsetWidth, vw - 2 * m), h = pop.offsetHeight;
+    else pop.style.maxWidth = (vw - izq - 2 * m) + 'px';
+    const w = Math.min(pop.offsetWidth, vw - izq - 2 * m), h = pop.offsetHeight;
     const abajo = vh - a.bottom - sep - m, arriba = a.top - sep - m, sube = h > abajo && arriba > abajo;
     const alto = Math.min(h, Math.max(120, sube ? arriba : abajo));
     if (alto < h) pop.style.maxHeight = alto + 'px';
     const caja = cal && g.closest ? g.closest('.dlg') : null, cr = caja ? caja.getBoundingClientRect() : null;   // a calendar in a dialog stays in it: by the edge, its right on its field's (revisión del lote B)
-    const x = Math.round(Math.min(Math.max(m, cr && a.left + w > cr.right ? a.right - w : a.left), vw - m - w));
+    const x = Math.round(Math.min(Math.max(izq + m, cr && a.left + w > cr.right ? a.right - w : a.left), vw - m - w));
     pop.style.left = x + 'px';
     pop.style.transformOrigin = x < a.left - 1 ? `${Math.round(Math.min(w, a.left - x + a.width / 2))}px ${sube ? '100%' : '0'}` : '';   // moved to the left: it grows from its field (D-301)
     pop.style.top = Math.round(sube ? a.top - sep - alto : a.bottom + sep) + 'px';
@@ -707,7 +707,7 @@
 #mesa .mx-pop.arriba{transform:translateY(6px) scale(.98);transform-origin:bottom left}
 #mesa .mx-pop.on{opacity:1;transform:none;pointer-events:auto}
 #mesa .mx-pop.fuera{opacity:0;transition:opacity var(--d1) var(--ease),transform var(--d1) var(--ease);pointer-events:none}
-#mesa .mx-list{max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;max-width:min(440px,calc(100vw - 16px))}
+#mesa .mx-list{max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;max-width:min(440px,(100vw - var(--md-barra, 0px)) - 16px)}
 #mesa .mx-o{position:relative;display:block;min-height:32px;line-height:32px;padding:0 32px 0 5px;border-radius:var(--r-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:var(--ink);transition:background-color 60ms linear}
 #mesa .mx-o.act{background:var(--bg-2)}
 #mesa .mx-o[aria-selected="true"]{font-weight:var(--w-on)}

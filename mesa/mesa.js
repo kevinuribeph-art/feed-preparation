@@ -4185,7 +4185,8 @@
 :root[data-theme="dark"] #mesa,#mesa[data-theme="dark"]{${TK_OSCURO}}
 ${TK_FUENTES}
 /* ===== Base ===== */
-#mesa{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/1.4 var(--font);font-kerning:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;caret-color:var(--acc);scrollbar-color:var(--line-strong) transparent}
+@media print{html{--md-barra:0px!important}}   /* on paper there is no bar: the root and the useful width, the sheet's (D-813) */
+#mesa{position:fixed;inset:0;left:var(--md-barra, 0px);display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/1.4 var(--font);font-kerning:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;caret-color:var(--acc);scrollbar-color:var(--line-strong) transparent}
 #mesa *{box-sizing:border-box}
 #mesa b,#mesa strong{font-weight:600}
 /* D-743: in dark, the small text that would fall under 4.5:1 keeps the tone it had (in light both are the same): terracotta on a tall panel or a tinted background, gray on --bg-3 */
@@ -4256,7 +4257,7 @@ ${TK_FUENTES}
 #mesa .busy{flex:none;background:var(--ink);color:var(--on-ink);font-size:12.5px;padding:7px 20px}
 /* ===== Zona de trabajo: feed y lateral ===== */
 #mesa .main{flex:1;min-height:0;display:flex;gap:12px;padding:0 12px 12px}
-#mesa .feed{flex:0 0 auto;width:min(480px,58vw);overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding-top:10px}
+#mesa .feed{flex:0 0 auto;width:min(480px,(100vw - var(--md-barra, 0px)) * .58);overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding-top:10px}
 #mesa .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:0 auto}
 #mesa .cell{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--cell-ph);user-select:none;-webkit-user-select:none}
 #mesa .cell img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-drag:none}
@@ -4319,7 +4320,7 @@ ${TK_FUENTES}
 #mesa .amode button:hover,#mesa .lb-ask12 .lb-btns button:hover{border-color:var(--ink)}
 #mesa .amode button.elegido:not(#mx),#mesa .lb-ask12 .lb-btns button.elegido:not(#mx){background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 #mesa .amode button.elegido kbd,#mesa .lb-ask12 .lb-btns button.elegido kbd{background:transparent;border-color:color-mix(in oklab,var(--on-acc) 55%,transparent);color:var(--on-acc);transition:background-color var(--d1) var(--ease),border-color var(--d1) var(--ease),color var(--d1) var(--ease)}
-#mesa .detail[data-dlg="trayview"] .card.dlg{max-width:min(94vw,980px);width:auto;padding:12px 12px 10px}
+#mesa .detail[data-dlg="trayview"] .card.dlg{max-width:min((100vw - var(--md-barra, 0px)) * .94,980px);width:auto;padding:12px 12px 10px}
 #mesa .tvwrap{position:relative;display:flex;justify-content:center;background:var(--stage);border-radius:var(--r-md);overflow:hidden;margin-top:30px}
 #mesa .tvimg{display:block;max-width:100%;max-height:calc(100vh - 190px);object-fit:contain}
 #mesa .tvbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--mute)}
@@ -4582,7 +4583,7 @@ ${TK_FUENTES}
 #mesa .igtop{display:flex;align-items:center;gap:6px}
 #mesa .igedit{border:1px solid var(--photo-line);background:transparent;color:var(--on-photo) !important;border-radius:var(--r-pill);font-size:12.5px;font-weight:600;padding:4px 12px}#mesa .igedit:hover{background:var(--photo-glass)}
 #mesa .igx{border:0;background:none;color:var(--on-photo) !important;font-size:26px;line-height:1;width:32px;height:32px;padding:0}
-#mesa .igcard{display:flex;background:var(--ig-bg);color:var(--ig-ink);border-radius:4px;overflow:hidden;max-width:96vw;font:14px/18px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+#mesa .igcard{display:flex;background:var(--ig-bg);color:var(--ig-ink);border-radius:4px;overflow:hidden;max-width:calc((100vw - var(--md-barra, 0px)) * .96);font:14px/18px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 #mesa .igmedia{position:relative;flex:none;background:var(--ig-ink);overflow:hidden}
 #mesa .igmedia img.igimg{position:absolute;max-width:none;pointer-events:none}
 #mesa .igmedia img.igfit{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -4600,7 +4601,7 @@ ${TK_FUENTES}
 #mesa .igcap{display:flex;align-items:flex-start;gap:14px;padding:14px 16px}
 #mesa .igct{flex:1;min-width:0;padding-top:7px;white-space:pre-wrap;overflow-wrap:anywhere}#mesa .igct b{font-weight:600}
 #mesa .igtag{color:var(--ig-tag)}
-#mesa .detail[data-dlg="ig"] .igcard{background:var(--panel);color:var(--ink);border-radius:var(--r-xl);box-shadow:var(--shadow-lg);max-width:calc(100vw - 32px);font:inherit;font-size:14px;line-height:1.45}
+#mesa .detail[data-dlg="ig"] .igcard{background:var(--panel);color:var(--ink);border-radius:var(--r-xl);box-shadow:var(--shadow-lg);max-width:calc((100vw - var(--md-barra, 0px)) - 32px);font:inherit;font-size:14px;line-height:1.45}
 #mesa .detail[data-dlg="ig"] .igmw{flex:none;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
 #mesa .detail[data-dlg="ig"] .igmedia{background:#000}
 #mesa .detail[data-dlg="ig"] .igside{width:400px;flex:none;border-left:1px solid var(--line2)}
@@ -4697,7 +4698,7 @@ ${TK_FUENTES}
 #mesa .pempty{color:var(--faint);font-size:13px;text-align:center;padding:60px 12px}
 /* avisos */
 #mesa .toasts{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:9;pointer-events:none}
-#mesa .toast{pointer-events:none;background:var(--acc);color:var(--on-acc);font-size:13px;line-height:1.35;padding:10px 16px;border-radius:var(--r-md);max-width:90vw;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow-md)}
+#mesa .toast{pointer-events:none;background:var(--acc);color:var(--on-acc);font-size:13px;line-height:1.35;padding:10px 16px;border-radius:var(--r-md);max-width:calc((100vw - var(--md-barra, 0px)) * .9);display:flex;gap:14px;align-items:center;box-shadow:var(--shadow-md)}
 #mesa .toast button{pointer-events:auto;border:0;background:none;color:var(--on-acc);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;font-weight:600;font-size:13px;padding:4px 2px;white-space:nowrap}
 #mesa .toast button:hover{text-decoration-thickness:2px}#mesa .toast button:focus-visible{outline-color:var(--on-acc)}   /* D-303: the notices in the brand's terracotta, white on --acc 5.12:1 in both themes; its focus white (--focus on --acc, 1.19:1) */
 #mesa .lock{position:absolute;inset:0;z-index:20;background:var(--veil-bg);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -6925,8 +6926,8 @@ ${TK_FUENTES}
   }
   const igFecha = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); if (isNaN(d)) return ''; const y = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, year: 'numeric' }).format(d); return new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: 'numeric', month: 'long' }).format(d) + (y !== String(new Date().getFullYear()) ? ' de ' + y : ''); };
   function igTam(R) {                                 // the media box: as big as fits, keeping the post's proportion
-    const narrow = window.innerWidth < 720;
-    const maxW = narrow ? window.innerWidth * 0.94 : Math.min(window.innerWidth * 0.96, 1180) - 340, maxH = narrow ? window.innerHeight * 0.6 : window.innerHeight * 0.9;
+    const W = anchura.util(), narrow = W < 720;
+    const maxW = narrow ? W * 0.94 : Math.min(W * 0.96, 1180) - 340, maxH = narrow ? window.innerHeight * 0.6 : window.innerHeight * 0.9;
     let w = maxW, h = w / R; if (h > maxH) { h = maxH; w = h * R; }
     return { w: Math.max(160, Math.round(w)), h: Math.max(160, Math.round(h)) };
   }
@@ -6974,7 +6975,7 @@ ${TK_FUENTES}
     return (dia === hoy ? 'hoy' : dia === ay ? 'ayer' : `${+dia.slice(8, 10)} ${COB_MESES[+dia.slice(5, 7) - 1].slice(0, 3)}`) + `, ${t.hour}:${t.minute}`;
   }
   function igTamV(R) {                          // the window's sizes: {bw, bh} the media's box, {w, h} the media (its proportion) and the card
-    const W = window.innerWidth, H = window.innerHeight, alto = Math.min(H * 0.92, 880);
+    const W = anchura.util(), H = window.innerHeight, alto = Math.min(H * 0.92, 880);
     if (W <= 800) {                             // on top, at 46 % of the card, whole
       const cw = Math.max(280, Math.min(W - 32, 640)), bh = Math.round(alto * 0.46), w = Math.min(cw, bh * R), h = w / R;
       return { apilada: true, cw, ch: Math.round(alto), bw: cw, bh, w: Math.round(w), h: Math.round(h) };
@@ -12921,7 +12922,7 @@ ${TK_FUENTES}
     });
     root.append(el);
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
+    el.style.left = `${Math.max(anchura.barra() + 8, Math.min(x, innerWidth - r.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
     const c = ctxM = { el, foco: o.foco || null, cerrar: () => menuCerrar(false), fuera: e => { if (!el.contains(e.target)) menuCerrar(false); }, tecla: e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuCerrar(true); return; }
       if (e.key === 'Tab') { menuCerrar(true); return; }

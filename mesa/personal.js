@@ -1539,7 +1539,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (!zonaVale(id, dz)) return null;
     const r = TK.get(id), hoy = I().hoy();
     if (dz !== 'despues') return aplicarZona(id, dz, dz === 'hoy' ? hoy : dz === 'man' ? addD(hoy, 1) : '');
-    const z = page && page.querySelector('.pp-tareas [data-dz="despues"]'), r0 = pt ? { left: pt.x, top: pt.y, height: 18 } : z ? z.getBoundingClientRect() : { left: innerWidth / 2, top: 120, height: 18 };
+    const z = page && page.querySelector('.pp-tareas [data-dz="despues"]'), r0 = pt ? { left: pt.x, top: pt.y, height: 18 } : z ? z.getBoundingClientRect() : { left: I().anchura.barra() + I().anchura.util() / 2, top: 120, height: 18 };
     pedirFecha(r0, { valor: r.fecha && r.fecha > addD(hoy, 1) ? r.fecha : '' }, v => { if (v) aplicarZona(id, dz, v); });
     return true;
   }
@@ -2147,7 +2147,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     el.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return; const it = items.find(i => i[0] === b.dataset.a), f = menu && menu.foco; cerrarMenu(); if (it) it[2](); if (f && f.isConnected && (!document.activeElement || document.activeElement === document.body)) f.focus({ preventScroll: true }); });
     root.append(el);
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
+    el.style.left = `${Math.max(I().anchura.barra() + 8, Math.min(x, innerWidth - r.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
     const m = menu = { el, fuera: e => { if (!el.contains(e.target)) cerrarMenu(); }, tecla: e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const f = m.foco; cerrarMenu(); if (f && f.isConnected) f.focus({ preventScroll: true }); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); const bs = [...el.querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement); const n = bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }
@@ -2435,7 +2435,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (r.bottom < c.top || r.top > c.bottom) { st.hh = null; pintar(); return; }   // its count went out of sight: it closes (review of lot 3, round 2)
     w.style.maxHeight = ''; const W = w.offsetWidth, H = w.offsetHeight, abajo = innerHeight - m - (r.bottom + 6), arriba = r.top - 6 - m;
     const sube = H > abajo && arriba > abajo, alto = Math.max(120, Math.min(H, sube ? arriba : abajo));
-    w.style.maxHeight = alto + 'px'; w.style.left = Math.round(Math.max(m, Math.min(innerWidth - m - W, r.right - W))) + 'px';
+    w.style.maxHeight = alto + 'px'; w.style.left = Math.round(Math.max(I().anchura.barra() + m, Math.min(innerWidth - m - W, r.right - W))) + 'px';
     w.style.top = Math.round(sube ? r.top - 6 - alto : r.bottom + 6) + 'px'; w.style.transformOrigin = sube ? 'bottom right' : 'top right';
   }
   // checked in its row (the Lista, Avisos, a sporadic client's page): struck out a moment, then it goes, folding (at once with
@@ -2590,8 +2590,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       + (n ? `<p class="pp-estq-p">${pl}</p>` : '')
       + `<div class="pp-estq-b"><button type="button" class="btn2" data-q="no">No</button><button type="button" class="btn" data-q="si">Pasar a ${esc(E.nombre(est))}</button></div>`;
     root.append(el);
-    const rc = el.getBoundingClientRect(), x = o.x != null ? o.x : innerWidth / 2 - rc.width / 2, y = o.y != null ? o.y : innerHeight / 3;
-    el.style.left = `${Math.max(8, Math.min(x, innerWidth - rc.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - rc.height - 8))}px`;
+    const rc = el.getBoundingClientRect(), A = I().anchura, x = o.x != null ? o.x : A.barra() + A.util() / 2 - rc.width / 2, y = o.y != null ? o.y : innerHeight / 3;
+    el.style.left = `${Math.max(A.barra() + 8, Math.min(x, innerWidth - rc.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - rc.height - 8))}px`;
     let hecho = false;
     const fin = async si => {
       if (hecho) return; hecho = true;
@@ -3050,7 +3050,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-hhb:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hhb:active{transform:scale(.97)}#mesa .pp-hhb[aria-expanded="true"]{background:var(--bg-3);color:var(--ink)}
 #mesa .pp-hhb svg{width:14px;height:14px}
 #mesa .pp-hhb:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#mesa .pp-hh{position:fixed;top:0;left:0;z-index:6;width:min(300px,calc(100vw - 16px));max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
+#mesa .pp-hh{position:fixed;top:0;left:0;z-index:6;width:min(300px,(100vw - var(--md-barra, 0px)) - 16px);max-height:min(360px,60vh);display:flex;flex-direction:column;padding:10px 6px 6px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line2);box-shadow:var(--shadow-lg);text-align:left;animation:pp-hh-in var(--d2) var(--ease);transform-origin:top right}
 @keyframes pp-hh-in{from{opacity:0;transform:scale(.97)}}
 @media (prefers-reduced-motion:reduce){#mesa .pp-hh{animation:none}#mesa .pp-hhb{transition:none}#mesa .pp-hhb:active{transform:none}}
 #mesa .pp .pp-hhc{margin:0;padding:0 8px 6px;font-size:14px;line-height:1.3;font-weight:800;color:var(--ink);letter-spacing:-.02em}#mesa .pp-hhc span{margin-left:4px;font-weight:400;color:var(--mute);letter-spacing:0}
@@ -3196,7 +3196,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-card.amplia .pp-cn{font-size:16px}
 #mesa .pp-fpick{position:fixed;width:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}
 /* a task's photo, big */
-#mesa .detail[data-dlg="pp-foto"] .card.dlg{max-width:min(94vw,980px);width:auto;padding:12px 12px 10px}
+#mesa .detail[data-dlg="pp-foto"] .card.dlg{max-width:min((100vw - var(--md-barra, 0px)) * .94,980px);width:auto;padding:12px 12px 10px}
 @media (prefers-reduced-motion:reduce){#mesa .pp-bw,#mesa .pp-cob{transition:none}#mesa .pp-cob:active{transform:none}#mesa .pp-cml.vacio{transition:none}#mesa .pp-pc{animation:none}#mesa .pp-ov.entra .pp-card{animation-name:pp-ovin}#mesa .pp-ov.sale .pp-card{animation:none}#mesa .pp-cmas:active{transform:none}#mesa .pp :is(.pp-fold,.pp-cifra,.ibtn,.pp-tc,button.pp-av,.pp-mas,button.pp-tfo):active,#mesa .brand.pp-logo:active svg{transform:none}}
 @media (max-width:720px){
   #mesa .pp{padding:4px 12px 24px}

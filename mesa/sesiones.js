@@ -392,7 +392,7 @@
     const X = I(), ses = r.sesion, vc = S.vista, vis = ses.visible !== false, nf = (r.fotos || []).length;
     // as the client sees it, neither what is struck out (D-206) nor what is empty (D-228)
     const verAp = id => { const a = ap(r, id); return a && (!vc || (vis && a.visible !== false && !vacioAp(a, r))); };
-    const C = columnas(r), dos = innerWidth > 720 && (vc ? C.izq.some(verAp) && C.der.some(verAp) : C.izq.length && C.der.length);
+    const C = columnas(r), dos = I().anchura.util() > 720 && (vc ? C.izq.some(verAp) && C.der.some(verAp) : C.izq.length && C.der.length);
     const nada = vc && vis && !C.izq.some(verAp) && !C.der.some(verAp);
     const col = c => C[c].filter(verAp).map(id => apHTML(ap(r, id), r)).join('');
     const faltan = ORDEN.filter(id => !ap(r, id));
@@ -422,7 +422,7 @@
 
   // ---------- drawing the sheet ----------
   // what the sheet shows besides the record (each write leaves a new record object: compared as it is, never by its time)
-  function firma(r) { return [S.vista, S.tira, [...S.plg].join(), [...S.plgQ].join(), JSON.stringify(pqLista().length), JSON.stringify(S.tab), S.enl, S.cosa, JSON.stringify(plantillas().map(t => [t.id, t.txt, (t.lista || []).length])), P.CARD.ed, S.campo, P.lsGet(LS), innerWidth > 720, P.clis(r).map(c => (P.cliDe(c) || {}).name).join(',')].join('|'); }
+  function firma(r) { return [S.vista, S.tira, [...S.plg].join(), [...S.plgQ].join(), JSON.stringify(pqLista().length), JSON.stringify(S.tab), S.enl, S.cosa, JSON.stringify(plantillas().map(t => [t.id, t.txt, (t.lista || []).length])), P.CARD.ed, S.campo, P.lsGet(LS), I().anchura.util() > 720, P.clis(r).map(c => (P.cliDe(c) || {}).name).join(',')].join('|'); }
   let ctlCampo = null;
   function pintar(r, o = {}) {
     const ov = P.ov; if (!ov || !r) return;
@@ -724,7 +724,7 @@
     cambiar(x => { const y = ap(x, apId), p = y && (y.pestanas || []).find(q => q.id === pt), i = p && (p.items || []).find(q => q.id === it); if (!i) return false; (i.enlaces = i.enlaces || []).push(u); });
   }
   function menuAp(apId) {                      // a section's «⋯» and right click: move it (also from the keyboard) or take it away
-    const r = rec(), C = columnas(r), col = C.izq.includes(apId) ? 'izq' : 'der', L = C[col], i = L.indexOf(apId), dos = innerWidth > 720;
+    const r = rec(), C = columnas(r), col = C.izq.includes(apId) ? 'izq' : 'der', L = C[col], i = L.indexOf(apId), dos = I().anchura.util() > 720;
     const a = ap(r, apId), pq = a && tipoDe(a) === 'preguntas' ? [['pq-cargar', 'Cargar preguntas de descubrimiento', () => cargarPreguntas(apId), !pqLista().length], ['pq-lista', 'Editar la lista de preguntas', () => editarPreguntas()], '-'] : [];   // D-383
     return [...pq, ['otra', 'Mover a la otra columna', () => mover(apId, col === 'izq' ? 'der' : 'izq'), !dos],
       ['subir', 'Subir', () => mover(apId, col, L[i - 1]), i <= 0], ['bajar', 'Bajar', () => mover(apId, col, L[i + 2]), i >= L.length - 1], '-',

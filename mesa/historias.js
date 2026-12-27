@@ -583,7 +583,7 @@
 
   const CSS = `#mesa.hv-on .feed{display:none}#mesa.client .hv-card{cursor:pointer;touch-action:auto}
 #mesa .main > section.hv{flex:1 1 0;min-width:0;overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding:14px 18px 24px;box-sizing:border-box}
-#mesa.hv-on .side{flex:0 0 min(420px,38vw)}#mesa.hv-on .tcount{white-space:nowrap}
+#mesa.hv-on .side{flex:0 0 min(420px,(100vw - var(--md-barra, 0px)) * .38)}#mesa.hv-on .tcount{white-space:nowrap}
 #mesa .hvsw{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;background:var(--bg-2,transparent)}
 #mesa .hvsw button{border:0;background:none;border-radius:999px;color:var(--mute);font:inherit;font-size:12.5px;min-height:28px;padding:0 12px;cursor:pointer;transition:background .12s ease-out,color .12s ease-out}#mesa .hvsw button:hover{color:var(--ink)}#mesa .hvsw button.on{background:var(--panel-2,var(--panel));color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm,none)}
 #mesa .hvsw i{font-style:normal;font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}

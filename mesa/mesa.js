@@ -11390,10 +11390,10 @@ ${TK_FUENTES}
   const COB_ID = /^co-[a-z0-9]{6,40}$/, COB_IMP_MAX = 1e9, COB_IMP_MAL = 'El importe no es válido (450 o «1.470,50»).';
   const cobDiaReal = v => { const d = cobDia(v); return d && /^20/.test(d) && cobMasDias(d, 0) === d ? d : ''; };   // «31 de febrero» is no day, and Finanzas would take it for a record it can't read
   const cobCifra = v => { const n = typeof v === 'string' && !v.trim() ? 0 : cobImporte(v); return n <= COB_IMP_MAX ? n : NaN; };   // emptied, without an amount, as in the table
-  const COB_VE = {   // what each one looks at: how much it is and how it's told (its IVA apart, or the total of one of before), its dates, or how much and whether it was paid
+  const COB_VE = {   // what each one looks at: how much it is and how it's told (its IVA apart, or the total of one of before), its dates, or how much, its number and whether it was issued and paid
     cobCantidad: r => { const s = ivaSep(r); return { iva: ivaOk(r.iva) ? r.iva : null, base: s ? s.base : null, importe: r2(+r.importe || 0) }; },
     cobFechas: r => ({ vence: cobDia(r.vence) || '', emitida: cobDia(r.emitida) || '' }),
-    cobEliminar: r => ({ cobrada: cobDia(r.cobrada) || '', importe: r2(+r.importe || 0) })
+    cobEliminar: r => ({ cobrada: cobDia(r.cobrada) || '', emitida: cobDia(r.emitida) || '', factura: String(r.factura || ''), importe: r2(+r.importe || 0) })
   };
   const cobVisto = (campo, v) => v && typeof v === 'object' && Object.keys(COB_VE[campo]({})).every(k => k in v) ? COB_VE[campo](v) : null;   // null: it doesn't say it whole
   async function cobAhora() { try { await cobLeer(true); } catch (e) { return false; } return !cobMal && !cobFallo && !!COB; }
@@ -11449,7 +11449,7 @@ ${TK_FUENTES}
         const k = await idbGet('tareas', String(o.sesion)); if (!k || k.tipo !== 'sesion') return { error: 'Esa sesión ya no está en la Mesa.' };
         if (k.sesion && k.sesion.clase === 'reunion') return { error: 'Una reunión no tiene cobro.' };   // D-291
         if (!(Array.isArray(k.clientes) ? k.clientes : [k.cliente]).includes(o.cliente)) return { error: 'Esa sesión no es de ese cliente.' };
-        if (cobDeSesion(o.cliente, k.id)) return { error: 'Esa sesión ya tiene su cobro.' };
+        if (cobDeSesion(o.cliente, k.id)) return { error: 'Esa sesión ya tiene su cobro.', otro: true };
         de = { periodo: k.id, concepto: String(k.txt || 'Sesión') };
       } else if (!con) return { error: 'Un cobro suelto necesita su concepto.' };
       const r = await cobCrear({ id: o.id, cliente: o.cliente, ...de, ...cobConImporte(q, n), factura: '', emitida, vence, cobrada: '', pdf: '' });
@@ -11462,9 +11462,9 @@ ${TK_FUENTES}
     if (acuMal || acuFallo) return { error: 'no se pudo leer' };   // without its agreements it wouldn't know which months the Mesa must not bill again (D-533)
     try { const x = await cobBorrar(op.slot); return x ? { ok: true, rec: x.rec, avisos: [] } : { ok: true, ya: true, avisos: [] }; } catch (e) { return entNo(); }
   }
-  // its shape, the same an import asks for (D-374, D-731): its texts, its dates and an amount that adds up
+  // its shape, the same an import asks for (D-288, D-374, D-731): its texts, its months, its dates and an amount that adds up
   const cobRecMal = r => { const no = v => v != null && typeof v !== 'string', dNo = v => v != null && v !== '' && !cobDiaReal(v);
-    return typeof r.periodo !== 'string' || (!r.periodo && (typeof r.concepto !== 'string' || dNo(r.creada))) || !(typeof r.importe === 'number' && isFinite(r.importe) && r.importe >= 0) || [r.emitida, r.vence, r.cobrada].some(dNo) || [r.factura, r.pdf, r.concepto, r.campana, r.hasta].some(no) || (r.efectivo != null && typeof r.efectivo !== 'boolean') || !ivaValido(r); };
+    return typeof r.periodo !== 'string' || (/^\d{4}-\d{2}$/.test(r.periodo) && !COB_MES.test(r.periodo)) || (!!r.hasta && !(COB_MES.test(r.hasta) && COB_MES.test(r.periodo) && r.hasta >= r.periodo)) || (!r.periodo && (typeof r.concepto !== 'string' || dNo(r.creada))) || !(typeof r.importe === 'number' && isFinite(r.importe) && r.importe >= 0) || [r.emitida, r.vence, r.cobrada].some(dNo) || [r.factura, r.pdf, r.concepto, r.campana, r.hasta].some(no) || (r.efectivo != null && typeof r.efectivo !== 'boolean') || !ivaValido(r); };
   // given back (D-882): only over its tombstone, as it was but its PDF, whose bytes went with it (and it says so)
   async function cobDevolverVisto(op) { return (await cobAhora()) ? { v: { existe: !!cobHoy(op.slot) } } : { error: 'no se pudo leer' }; }
   async function cobDevolverOperar(op) {
@@ -11474,7 +11474,8 @@ ${TK_FUENTES}
       if (!r.borrado) return { ok: true, ya: true, avisos: [] };
       if (r.cliente !== rec.cliente) return no;
       if (!(await cobDeQuien(rec.cliente))) return { error: 'cliente no válido' };
-      if (rec.periodo && !COB_MES.test(rec.periodo) && cobDeSesion(rec.cliente, rec.periodo, rec.id)) return { error: 'Esa sesión ya tiene otro cobro.' };
+      if (COB_MES.test(rec.periodo) ? cobVivos(rec.cliente).some(x => COB_MES.test(x.periodo || '') && x.periodo <= cobHasta(rec) && rec.periodo <= cobHasta(x)) : rec.periodo && cobDeSesion(rec.cliente, rec.periodo, rec.id))
+        return { error: COB_MES.test(rec.periodo) ? 'Ese mes ya tiene otra factura.' : 'Esa sesión ya tiene otro cobro.', otro: true };
       await cobGuardar({ ...rec, pdf: '' });
       return { ok: true, avisos: rec.pdf ? ['El cobro ha vuelto sin su PDF: se borró al eliminarlo.'] : [] };
     } catch (e) { return entNo(); }
@@ -11609,8 +11610,9 @@ ${TK_FUENTES}
   const BZ_TXT = { 'no existe': 'Ya no está en la Mesa.', 'cliente no válido': 'Ese cliente ya no está en la Mesa.', 'sin lo visto': 'Falta saber qué había antes de cambiarlo.', 'solo una tarea o una nota': 'Eso no es una tarea.' };
   const bzTxt = e => { const t = BZ_TXT[e] || String(e || 'No se pudo hacer'); return t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? '' : '.'); };
   let BZ_AV = false;   // something changed in this round: its avisos, at the end
+  const BZ_OTRO = new Set();   // refused once because another payment holds its session or its month: that one's deletion may be waiting behind (the server gives the first of each payment, D-846), so the round after decides (D-878)
   function bzEnMano(op) {
-    if (/^cob/.test(op.campo)) { const f = document.activeElement, e = el => !!(el && el.closest && el.closest(`tr[data-id="${CSS.escape(op.slot)}"]`)); return !!(f && f.matches && f.matches('input:not([type="checkbox"]), textarea, select') && e(f)) || !!(M.controles && M.controles.abierto && M.controles.abierto() && e(M.controles.abierto().de)); }
+    if (/^cob/.test(op.campo)) { const f = document.activeElement, e = el => !!(el && el.closest && el.closest(`tr[data-id="${cssq(op.slot)}"]`)); return !!(f && f.matches && f.matches('input:not([type="checkbox"]), textarea, select') && e(f)) || !!(M.controles && M.controles.abierto && M.controles.abierto() && e(M.controles.abierto().de)); }
     const id = op.campo === 'avisoCosa' ? op.slot.replace(/^[a-z]{3}\|/, '') : op.slot;
     return !!(M.personal && M.personal.enMano && M.personal.enMano(id));
   }
@@ -11632,6 +11634,7 @@ ${TK_FUENTES}
     if (hay && r && r.ok && op.campo === 'tareaEliminar') { let q; try { q = await leeSuya(); } catch (e) { q = hay; } if (q) return { espera: true, motivo: 'fallo' }; }
     if (r && r.choque) return no('cambio', 'Eso ha cambiado en la Mesa mientras tanto: se queda lo de la Mesa.', { ahora: r.choque.ahora ?? null });
     if (r && r.ok) return { hecha: true, toca, respuesta: { ...(r.ya ? { ya: true } : {}), ...(r.rec ? { rec: r.rec } : {}), ...(r.avisos && r.avisos.length ? { avisos: r.avisos } : {}) } };   // rec: a payment deleted, whole (D-881); a task's, the server adds it
+    if (r && r.otro && p.id && !BZ_OTRO.has(p.id)) { BZ_OTRO.add(p.id); return { espera: true, motivo: 'orden' }; }
     const e = r && r.error;
     if (!e || /^(sin turno|sin tareas|no se pudo)/.test(e)) return { espera: true, motivo: locked || e === 'sin turno' ? 'turno' : 'fallo' };
     return no(e === 'no existe' ? 'no_existe' : 'no', bzTxt(e));

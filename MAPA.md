@@ -150,7 +150,8 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
 
 - **Lo que usa de los demás:** `MESA._in.anchura.poner` (el hueco, D-810), `MESA.avisosUI.colocar` y `MESA.libre.alAncho` (los que no oyen `resize`),
   `MESA._in.recargar()` y `MESA._in.recargando` (D-821). `personal.js` llama a `MESA._in.finanzas.mirar()` al acabar de pintar, para las «Vista cliente» de un
-  esporádico y de una campaña. `MESA._in.finanzas.estado()` dice cómo está todo.
+  esporádico y de una campaña. `nube.js` recarga dentro de `MESA._in.finanzas.alVolver(f)`: con Finanzas delante, `f` espera a que vuelva la Mesa.
+  `MESA._in.finanzas.estado()` dice cómo está todo.
 - **En una copia de 127.0.0.1:** `localStorage['mesa-finanzas']` en la Mesa y `localStorage['fp-mesa']` en Finanzas, cada una con el origen de la otra, y
   un servidor que cambie `frame-src` y `frame-ancestors`. En la batería, una Finanzas de mentira (`tests/finanzas-falsa.js`) en un `blob:`:
   `MESA._test.finanzas.empezar({src, espera})`, `.quitar()`, `.marco()` y `.foco()`.

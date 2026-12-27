@@ -49,7 +49,7 @@ Aquí, el mapa y las reglas.
 - **Finanzas dentro (D-816 a D-822):** la barra de la izquierda y todo lo que hay detrás son de Finanzas (`finanzas-personal`), en un marco
   debajo de `#mesa`; aquí solo está `finanzas.js`. Se hablan con `postMessage` y el origen exacto, sin un solo dato: el contrato, en `MAPA.md`.
   Lo nuevo de la Mesa que flote va dentro de `#mesa` (si no, se quedaría encima de Finanzas), una recarga propia pasa por `MESA._in.recargar()`
-  (D-821) y una «Vista cliente» nueva se suma a `vista()` de `finanzas.js` (D-820).
+  (D-821; si no se acaba de pulsar, dentro de `MESA._in.finanzas.alVolver`) y una «Vista cliente» nueva se suma a `vista()` de `finanzas.js` (D-820).
 - **El iPhone** aplica cada cambio como una operación en una cola que una Mesa anterior no lee: lo nuevo de cada lote, en su propia
   cola (hoy hasta `mesa-movil-ops13`; la siguiente, `-ops14`). `MESA._in.movil` mira sin escribir.
 - **Los datos** viven en IndexedDB del navegador donde se abre (aislados por origen); cada escritura se apunta en `diario` (D-250) y

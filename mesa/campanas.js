@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.10';   // 1.10: a client's line under its card leaves no empty one in the others (D-768). 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.11';   // 1.11: placed and measured inside the Mesa's own width (D-813, D-814). 1.10: a client's line under its card leaves no empty one in the others (D-768). 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
@@ -396,7 +396,7 @@
       }
     }
   }
-  const tresCols = () => innerWidth > 1180;
+  const tresCols = () => I().anchura.util() > 1180;
   // what doesn't fit in a block's list goes out and is counted: «y N más» opens the whole block (only in three columns)
   function encajar(root) {
     root.querySelectorAll('.cmp-mas').forEach(x => x.remove());
@@ -886,7 +886,7 @@
     const arriba = r.top - 10 - m, abajo = innerHeight - r.bottom - 10 - m;
     let h = el.offsetHeight, encima = h <= arriba || (h > abajo && arriba >= abajo);
     if (g && h > (encima ? arriba : abajo)) { g.style.maxHeight = Math.max(120, g.offsetHeight - (h - (encima ? arriba : abajo))) + 'px'; h = el.offsetHeight; }
-    const y = encima ? r.top - 10 - h : r.bottom + 10, x = Math.max(m, Math.min(innerWidth - w - m, r.left));
+    const y = encima ? r.top - 10 - h : r.bottom + 10, x = Math.max(I().anchura.barra() + m, Math.min(innerWidth - w - m, r.left));
     el.style.left = Math.round(x - o.left) + 'px'; el.style.top = Math.round(Math.max(m, y) - o.top) + 'px';
   }
   function vzCerrar(foco) {

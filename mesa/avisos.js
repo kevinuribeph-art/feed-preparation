@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.4';   // 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.5';   // 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'las facturas' };   // as the iPhone's pages (D-646)
   const OPC = [['1h', '1 h antes'], ['3h', '3 h antes'], ['1d', '1 día antes'], ['1s', '1 semana antes'], ['1m', '1 mes antes']];
@@ -106,10 +106,10 @@
     colocar();
   }
   function colocar() {
-    const g = G; if (!g) return; const a = g.de.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
+    const g = G; if (!g) return; const a = g.de.getBoundingClientRect(), izq = M._in.anchura.barra(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
     const w = g.pop.offsetWidth, h = g.pop.offsetHeight, abajo = vh - a.bottom - m;
     if (g.arriba == null) g.arriba = !(h <= abajo || a.top < h);   // its side, chosen when it opens and kept: what was pressed stays under the pointer (revisión estética, B2)
-    g.pop.style.left = Math.round(Math.min(Math.max(m, a.left), vw - m - w)) + 'px';
+    g.pop.style.left = Math.round(Math.min(Math.max(izq + m, a.left), vw - m - w)) + 'px';
     g.pop.style.top = Math.round(g.arriba ? Math.max(m, a.top - 6 - h) : Math.max(m, Math.min(a.bottom + 6, vh - m - h))) + 'px';
   }
   function abrir(b) {
@@ -178,7 +178,7 @@
 #mesa :where(.av-fila.av-chip){width:auto;max-width:260px;margin:0;align-items:center;gap:6px}#mesa .av-fila.av-chip .av-ic{flex:none;width:14px;height:14px;color:var(--mute)}
 #mesa .pp-cm :where(.av-chip){min-height:28px;margin-left:-8px;font-size:inherit}
 #mesa .av-fila.av-elige{color:var(--acc-ink)}#mesa .av-fila.av-elige .av-ic{color:currentColor}#mesa .av-fila.av-elige.av-de-tipo{color:var(--mute)}   /* a bell of something not made yet: its own, in accent; its kind's, in grey (D-588, as the iPhone's, D-581) */#mesa .pp-cm+.pp-cm:has(>.av-fila){margin-top:4px}`   /* the text in line with its column (revisión estética, B1) */ + `
-#mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}
+#mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}
 #mesa .av-pop.on{opacity:1}
 #mesa .av-pop .av-h{margin:0 0 8px;font-size:15px;font-weight:800;letter-spacing:-.02em}
 #mesa .av-pop .av-g{border:1px solid var(--line2);border-radius:var(--r-sm);overflow:hidden;margin-bottom:8px}

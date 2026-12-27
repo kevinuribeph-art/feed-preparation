@@ -686,6 +686,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-801 · 25/12 · `mesa/rueda.js` es la pieza de Finanzas y Personal byte a byte: manda la de allí y aquí no se toca a mano
 - D-810 · 27/12 · La Mesa decide su diseño por su hueco (la ventana menos la barra de la izquierda, hoy ninguna), no por la ventana: lo dice `MESA._in.anchura`; con barra, `poner(px)` mueve cada `@media` por ancho; en el papel no hay barra
 - D-811 · 27/12 · Ningún `matchMedia` por ancho en `mesa/` (se usa `MESA._in.anchura.mira()`), y cada `@media` por ancho, `(min|max-width:Npx)` unidas con «and»; libres, `movil.js` y la entrada, que van sin barra
+- D-813 · 27/12 · La Mesa ocupa su hueco: `#mesa` empieza donde acaba la barra y cada `vw` la resta, siempre `(100vw - var(--md-barra, 0px))`; el código mide con `MESA._in.anchura.util()`, no con `innerWidth`; en el papel, sin barra
+- D-814 · 27/12 · Los menús y lo que se coloca contra la ventana tienen de tope izquierdo la barra más su margen (`MESA._in.anchura.barra()`); los fantasmas de arrastre no la suman: van con el cursor
 
 ## Sustituidas
 

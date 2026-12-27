@@ -62,9 +62,11 @@ Aquí, el mapa y las reglas.
 - **El portal también en Fly.io** (D-468; `fly/`, `.github/workflows/fly.yml`): desde el 20/12/2026 `clientes.` apunta a Fly (A `137.66.35.111`, TTL 300; sin AAAA hasta probarlo desde una red con IPv6). Vuelta atrás: CNAME
   `clientes` → `uribevisuals-clientes.pages.dev`.
 - Una función nueva grande va en su propio archivo, como `libre.js`.
-- **Reglas por ancho (D-810, D-811):** la Mesa mira su hueco, la ventana menos la barra que lleve a la izquierda (hoy, ninguna). En el código, nunca
+- **Reglas por ancho (D-810, D-811, D-813, D-814):** la Mesa mira su hueco, la ventana menos la barra que lleve a la izquierda (hoy, ninguna). En el código, nunca
   `matchMedia` por ancho: `MESA._in.anchura.mira('(max-width:720px)')`, y el ancho útil, `MESA._in.anchura.util()`. En el CSS, `@media` como siempre, solo
-  `(min-width:Npx)` o `(max-width:Npx)` unidas con «and» (MD1). Libres, `movil.js` y `entrada.js`.
+  `(min-width:Npx)` o `(max-width:Npx)` unidas con «and» (MD1). Un ancho en `vw`, siempre
+  `(100vw - var(--md-barra, 0px))`, y nunca `innerWidth` para decidir un diseño (MD20). Un menú con coordenadas de ventana, con su tope izquierdo en
+  `MESA._in.anchura.barra()` más su margen; un fantasma de arrastre, sin sumarla. Libres, `movil.js` y `entrada.js`.
 
 ## Publicar
 - Cloudflare Pages publica desde `main` la carpeta `mesa/` en `mesa.uribevisuals.studio` y `portal/` en `uribevisuals-clientes.pages.dev`

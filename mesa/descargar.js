@@ -16,7 +16,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.14';   // 1.13: the weight of what is downloaded with pesoTxt, base 1 000 000 (D-617). 1.12: ⌘+click chooses in a window that only looks too (varias ventanas, lote 3, D-553). 1.11: its choices can't be selected in Safari either (-webkit-user-select, D-456). 1.10: what is chosen with ⌘+click belongs to the client, kept across the months of the feed continuo; each photo cut with its own board (D-318). 1.9: the photos chosen with ⌘+click in the mesa's tray (and the chosen folders' with their subfolders') go out as they are: one, its own file; two or more, a ZIP with the folders inside; a working copy of 2560 asks first (D-281). 1.8: «Original» of a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) says so in a line and goes on with the copy or stops; never enlarged, never «the very file» (D-259). 1.7: Esc that closes a session's sheet over the board keeps the choice (D-219). 1.5: «Con textos / Solo la foto» only with a ticked piece with texts; no «Cancelar» nor help texts (D-155, D-156, D-162)
+  const VERSION = '1.15';   // 1.15: placed and measured inside the Mesa's own width (D-813, D-814). 1.13: the weight of what is downloaded with pesoTxt, base 1 000 000 (D-617). 1.12: ⌘+click chooses in a window that only looks too (varias ventanas, lote 3, D-553). 1.11: its choices can't be selected in Safari either (-webkit-user-select, D-456). 1.10: what is chosen with ⌘+click belongs to the client, kept across the months of the feed continuo; each photo cut with its own board (D-318). 1.9: the photos chosen with ⌘+click in the mesa's tray (and the chosen folders' with their subfolders') go out as they are: one, its own file; two or more, a ZIP with the folders inside; a working copy of 2560 asks first (D-281). 1.8: «Original» of a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) says so in a line and goes on with the copy or stops; never enlarged, never «the very file» (D-259). 1.7: Esc that closes a session's sheet over the board keeps the choice (D-219). 1.5: «Con textos / Solo la foto» only with a ticked piece with texts; no «Cancelar» nor help texts (D-155, D-156, D-162)
   if (M.descargar && M.descargar._off) { try { M.descargar._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const { esc, cssq, nOf } = M._in;   // the mesa's own helpers
   const MAX_PX = 36e6;                         // «Original» never goes over 36 MP (a canvas that big still draws everywhere)
@@ -351,7 +351,7 @@
   const CSS = `
 #mesa .cell.dlsel::before{content:'';position:absolute;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 0 3px var(--acc),inset 0 0 0 5px var(--on-photo)}
 #mesa .mchip.dlbtn{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}#mesa .mchip.dlbtn:hover{background:var(--acc-hover);border-color:var(--acc-hover)}
-#mesa .detail[data-dlg="descargar"] .card.dlg{max-width:min(94vw,760px);width:min(94vw,760px)}
+#mesa .detail[data-dlg="descargar"] .card.dlg{max-width:min((100vw - var(--md-barra, 0px)) * .94,760px);width:min((100vw - var(--md-barra, 0px)) * .94,760px)}
 #mesa .dl-ops{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 12px}
 #mesa .dl-op{display:inline-flex;align-items:center;gap:0;flex-wrap:wrap}#mesa .dl-op[hidden]{display:none}
 #mesa .dl-ch{position:relative;display:inline-flex}

@@ -35,7 +35,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.25';   // 1.24: the bar's anchor without «Revisar» (D-572). 1.23: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a story's day and hour with its aviso (D-475). 1.21: the page of a «Solo contenido» client: no stories (D-312). 1.20: a client of «Solo contenido» has no stories: cargarHistorias refuses them (D-289). 1.19: without the notes' icon of the bar (D-282), the switch goes back next to «Descargar», «Revisar» or «Vista cliente». 1.18: the story's photo big through getBlob: in another computer it comes down if it hasn't yet (lot 4 of the traspaso, D-259). 1.17: in the vista cliente, no «Feed / Historias» in a month without a story it sees, and back to «Feed» (D-228). 1.16: the posts' hours without tabular figures (D-175). 1.14: no «N historias en este mes» when there are some (D-156)
+  const VERSION = '1.26';   // 1.26: placed and measured inside the Mesa's own width (D-813, D-814). 1.24: the bar's anchor without «Revisar» (D-572). 1.23: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a story's day and hour with its aviso (D-475). 1.21: the page of a «Solo contenido» client: no stories (D-312). 1.20: a client of «Solo contenido» has no stories: cargarHistorias refuses them (D-289). 1.19: without the notes' icon of the bar (D-282), the switch goes back next to «Descargar», «Revisar» or «Vista cliente». 1.18: the story's photo big through getBlob: in another computer it comes down if it hasn't yet (lot 4 of the traspaso, D-259). 1.17: in the vista cliente, no «Feed / Historias» in a month without a story it sees, and back to «Feed» (D-228). 1.16: the posts' hours without tabular figures (D-175). 1.14: no «N historias en este mes» when there are some (D-156)
   if (M.hs && M.hs._off) { try { M.hs._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const { esc, cssq, utc } = M._in;   // the mesa's own helpers
   const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -583,7 +583,7 @@
 
   const CSS = `#mesa.hv-on .feed{display:none}#mesa.client .hv-card{cursor:pointer;touch-action:auto}
 #mesa .main > section.hv{flex:1 1 0;min-width:0;overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding:14px 18px 24px;box-sizing:border-box}
-#mesa.hv-on .side{flex:0 0 min(420px,38vw)}#mesa.hv-on .tcount{white-space:nowrap}
+#mesa.hv-on .side{flex:0 0 min(420px,(100vw - var(--md-barra, 0px)) * .38)}#mesa.hv-on .tcount{white-space:nowrap}
 #mesa .hvsw{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;background:var(--bg-2,transparent)}
 #mesa .hvsw button{border:0;background:none;border-radius:999px;color:var(--mute);font:inherit;font-size:12.5px;min-height:28px;padding:0 12px;cursor:pointer;transition:background .12s ease-out,color .12s ease-out}#mesa .hvsw button:hover{color:var(--ink)}#mesa .hvsw button.on{background:var(--panel-2,var(--panel));color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm,none)}
 #mesa .hvsw i{font-style:normal;font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}

@@ -323,14 +323,6 @@
 #movil .nueva input::placeholder{color:var(--faint)}
 #movil .nueva .ib{width:40px;height:40px;color:var(--mute)}
 #movil .nueva .ib svg{width:21px;height:21px}
-#movil .filtro{display:flex;gap:8px;overflow-x:auto;padding:14px var(--pad) 2px;scrollbar-width:none}
-/* D-649: only sideways. Below, room for a chip's touch zone (::after, 4 px) and its focus ring, given back with a negative margin so
-   nothing moves: without it the strip overflowed 2 px and iOS let it move and bounce up and down. Its edges fade where clients are
-   left to see (--fi, --fd: 0 to 24 px, from tiraCli()); with a chip's focus ring in it, no fade (the ring is never cut) */
-#movil .filtro{overflow-y:hidden;overscroll-behavior-x:contain;padding-bottom:6px;margin-bottom:-4px}
-#movil .filtro.fi{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fi,0px),#000 calc(100% - var(--fd,0px)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fi,0px),#000 calc(100% - var(--fd,0px)),transparent 100%)}
-#movil .filtro.fi:has(:focus-visible){-webkit-mask-image:none;mask-image:none}
-#movil .filtro::-webkit-scrollbar{display:none}
 #movil .chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 10px;border-radius:999px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;font-weight:500;white-space:nowrap}
 #movil .chip.on{background:var(--ink);color:var(--on-ink);box-shadow:none;font-weight:var(--w-on);letter-spacing:-.02em}
 #movil .chip.solo{padding:0 14px}
@@ -660,7 +652,15 @@
 /* Tareas en tres partes (D-762, D-767), y el selector de Clientes, el mismo (D-780): a la derecha de cada fila, su hora, su día o «hace N días»; debajo, a todo el ancho, lo demás */
 #movil .seg.mv-tkp{grid-auto-columns:auto}#movil .seg.mv-tkp button{padding:0 6px;white-space:nowrap}
 #movil .seg.mv-tkp button::after{content:attr(data-t);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:var(--w-on)}   /* lo que mide elegida: al cambiar de parte ninguna se mueve */
-#movil .mv-nb+.mv-tks,#movil .filtro+.mv-tks{margin-top:18px}
+#movil .mv-nb+.mv-tks{margin-top:18px}
+/* el título de Tareas y su filtro, en una línea (D-831): el título nunca se corta ni baja de línea, del mismo tamaño en las tres partes (el más largo, «Tareas de la semana», deja sitio a la pastilla
+   a 375 px; tumbado, el de todos), y la pastilla se queda el hueco que sobra: un nombre largo acaba en «…». La fila mide lo mismo con ella y sin ella */
+#movil .mv-tkt{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#movil .mv-tkt h1{flex:none;font-size:clamp(20px,6.4vw,28px);line-height:34px;white-space:nowrap}
+#movil .mv-tfil{position:relative;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px 0 9px;border-radius:999px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:14px;font-weight:600;color:var(--ink)}
+#movil .mv-tfil::after{content:'';position:absolute;inset:-5px -2px}
+#movil .mv-tfil span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#movil .mv-tfil svg{flex:none;width:15px;height:15px;color:var(--mute)}
 #movil .mv-tks .sec-h.roja .n{color:var(--red)}
 #movil .mv-tx{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline}
 #movil .mv-tx .tt{min-width:0;overflow-wrap:anywhere}#movil .mv-tx .tm{grid-column:1/-1}
@@ -2216,7 +2216,7 @@
   }
 
   // ---------- Tareas ----------
-  let FILTRO_T = '', TIRA_IR = false, TIRA_T = 0;   // TIRA_IR: a client was just tapped; its strip slides it to the centre after drawing (D-649)
+  let FILTRO_T = '';   // el cliente elegido en Tareas; se conserva mientras la página está abierta, también de una parte a otra
   // Hoy · Esta semana · Sin fecha (D-762): tres partes de la misma pestaña, sin apilar: #tareas es Hoy; #tareas/semana y #tareas/sinfecha, las
   // otras. Qué va en cada una, en qué grupo y orden, su número y lo de la derecha de cada fila lo da el núcleo (M.personal.partes); aquí, los
   // clientes elegidos y lo que se está guardando, ya en su sitio. Las notas no salen (D-766), salvo una sin sitio, al final de «Sin fecha»
@@ -2230,19 +2230,20 @@
     const fecha = f ? f.valor || null : x.fecha, fin = h ? h.valor || '' : finTras({ fecha: x.fecha, fin: x.fin }, fecha);
     return { ...x, fecha, fin: fecha ? fin || fecha : null, hora: fecha ? x.hora : '' };
   }
+  // De quién se ven las tareas (D-830): una pastilla junto al título, que abre la rueda (C.tfil). Los que tienen algo en Tareas y el elegido, aunque ya no tenga nada: si no, no habría cómo quitarlo
+  const tkClis = () => [...new Set([...(L.tareas || []).filter(x => x.tipo !== 'nota'), ...(L.hechasHoy || []), ...(L.sueltas || [])].flatMap(x => x.clientes).concat(FILTRO_T || []))];
+  const tkTit = (t, fil) => { const q = !FILTRO_T ? 'Todos' : conocido(FILTRO_T) ? nombreCli(FILTRO_T) : CLI_FUERA; return `<div class="titulo mv-tkt"><h1>${esc(t)}</h1>${fil ? `<button type="button" class="mv-tfil" data-a="tfil" aria-haspopup="dialog" aria-label="${esc('Ver las tareas de: ' + q)}">${ic('abajo')}<span>${esc(q)}</span></button>` : ''}</div>`; };
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
     const l0 = L.tareas, k = parteTk(), P = TK_PARTES().find(p => p.k === k);
-    if (!l0 || !P) return html + `<div class="titulo"><h1>${esc(P ? P.titulo : 'Tareas')}</h1></div>` + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
+    if (!l0 || !P) return html + tkTit(P ? P.titulo : 'Tareas') + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
     const tk = l0.filter(x => x.tipo !== 'nota'), HH = L.hechasHoy || [], NS = L.sueltas || [], conF = x => (!FILTRO_T || x.clientes.includes(FILTRO_T)) && dzFuera(x);
     // las que se están creando, ya a la vista, en la parte y el día en que nacen
     const nuevas = opsLeer().filter(o => o.estado === 'nueva' && o.campo === 'tareaNueva' && o.valor.tipo !== 'nota' && !tk.some(x => x.id === o.valor.id)).map(o => ({ id: o.valor.id, tipo: 'tarea', txt: String(o.valor.txt || ''), fecha: o.valor.fecha || null, fin: o.valor.fecha || null, hora: '', clientes: o.valor.cliente ? [o.valor.cliente] : [], hecha: null, creada: '9', nueva: true }));
     const R = M.personal.partes.repartir([...tk, ...nuevas].filter(conF).map(tkEnCola), HH.filter(conF).map(tkEnCola)), G = R[k].grupos;
-    html += `<div class="titulo"><h1>${esc(P.titulo)}</h1></div>`;
+    html += tkTit(P.titulo, tkClis().length > 0);
     html += `<div class="seg mv-tkp" role="tablist" aria-label="Tareas">${TK_PARTES().map(p => `<button type="button" role="tab" class="${p.k === k ? 'on' : ''}" aria-selected="${p.k === k}" data-a="tvista" data-v="${p.k}" data-t="${esc(p.t)} ${R[p.k].n}">${esc(p.t)} <span class="num">${R[p.k].n}</span></button>`).join('')}</div>`;   // su nombre, suelto, y su número en un span: así los lee la app (contrato entre lotes)
     html += nuevaHTML({ k: 't', parte: k });
-    const clis = [...new Set([...l0.filter(x => x.tipo !== 'nota'), ...HH, ...NS].flatMap(x => x.clientes).concat(FILTRO_T || []))];   // el elegido, aunque ya no tenga nada: si no, no habría cómo quitarlo
-    if (clis.length) html += `<div class="filtro" role="group" aria-label="Ver las tareas de"><button type="button" class="chip solo${FILTRO_T ? '' : ' on'}" data-a="tcli" data-c="" aria-pressed="${!FILTRO_T}">Todos</button>${clis.map(c => `<button type="button" class="chip${FILTRO_T === c ? ' on' : ''}" data-a="tcli" data-c="${esc(c)}" aria-pressed="${FILTRO_T === c}">${av(c)}${esc(String(nombreCli(c)).split(' ')[0])}</button>`).join('')}</div>`;
     const sec = (g, cuerpo) => `<section class="sec mv-tks" data-sec="${esc(g.k)}"${g.t ? '' : ` aria-label="${esc(P.t)}"`}>${g.t ? `<div class="sec-h${g.roja ? ' roja' : ''}"><h2>${esc(g.t)}${g.n ? `<span class="n num">${g.n}</span>` : ''}</h2></div>` : ''}<div class="lista">${cuerpo}</div></section>`;
     html += G.map(g => sec(g, g.filas.map(x => tareaHTML(x, { parte: true })).join(''))).join('');
     const ns = k === 'sinfecha' ? NS.filter(conF) : [];
@@ -2553,10 +2554,9 @@
     if (html === ULT && location.hash === ULT_H && raiz.firstChild && !(DZ.sale === 0 && raiz.querySelector('.mv-dzw.dz-sale'))) return;
     if (location.hash === ULT_H && vdSolo(html)) return;   // solo cambió la fila «Vídeo» de un reel: en su sitio (D-619)
     const y = W.scrollY, t0 = location.hash === ULT_H && raiz.querySelector('[data-car]'), x0 = t0 ? t0.scrollLeft : 0;
-    const enT = h => /^#tareas(\/|$)/.test(h || ''), f0 = (location.hash === ULT_H || (enT(location.hash) && enT(ULT_H))) && raiz.querySelector('.filtro'), fx = f0 ? f0.scrollLeft : null;   // the client strip, where it was (D-649), also from one part of Tareas to another (D-762)
     const fa = D.activeElement, fk = fa && raiz.contains(fa) && fa.dataset && fa.dataset.aj;   // a row of «Ajustes» with the focus keeps it (D-520)
     const fv = !!(fa && raiz.contains(fa) && fa.classList && fa.classList.contains('mv-vd'));   // and a reel's «Vídeo» row (D-605: VoiceOver)
-    const fc = fa && raiz.contains(fa) && fa.matches && fa.matches('.filtro [data-a="tcli"]') ? (fa.dataset.c || '') : null;   // and a client of the strip (D-649)
+    const fc = !!(fa && raiz.contains(fa) && fa.dataset && fa.dataset.a === 'tfil');   // and the filter of Tareas (D-830)
     // the sheets never leave the document (D-462): taken out and put back, a sheet went to its top and its field lost the focus
     const t = D.createElement('template'); t.innerHTML = html;
     if (!(fa && raiz.contains(fa) && fa.matches && fa.matches('[data-nueva]') && alrededor(fa, t.content))) {
@@ -2564,28 +2564,13 @@
       if (capas.parentNode === raiz) raiz.insertBefore(t.content, capas); else { raiz.appendChild(t.content); raiz.appendChild(capas); }
     }
     ULT = html; ULT_H = location.hash;
-    ajSync(); if (fc != null) { const f = [...raiz.querySelectorAll('.filtro [data-a="tcli"]')].find(x => (x.dataset.c || '') === fc); if (f) f.focus({ preventScroll: true }); }
+    ajSync(); if (fc) { const f = raiz.querySelector('[data-a="tfil"]'); if (f) f.focus({ preventScroll: true }); }
     if (fk) { const f = raiz.querySelector(`[data-aj="${fk}"]`) || (RUTA.p === 'ajustes' ? raiz.querySelector('#contenido h1') : null); if (f) f.focus({ preventScroll: true }); }
     vigilarFotos(raiz); carrusel(); dzTrasDibujar(); pintarMono(); ajustarTitulo(); W.scrollTo(0, y);
     if (M.video && M.video.pintar) M.video.pintar(raiz);   // the video being watched stays where it was, playing (D-601)
     vdAlDia();   // a reel's upload: its row with what it is now (its html keeps what it was when its face changed, D-605)
     if (fv) { const n = raiz.querySelector('.campo.mv-vd'); if (n && !n.disabled) n.focus({ preventScroll: true }); }
     const t1 = x0 && raiz.querySelector('[data-car]'); if (t1) t1.scrollLeft = x0;
-    tiraCli(fx);
-  }
-  // la tira de clientes de Tareas (D-649): vuelve a donde estaba (redibujar la rehace); un cliente recién tocado se va al centro con
-  // suavidad (sin pasarse de los topes; «Todos», al principio; «reducir movimiento», sin animación); al llegar de otra pantalla ya está
-  // ahí. Sus bordes se desvanecen solo donde quedan clientes por ver, poco a poco (0 a 24 px), y antes del primer dibujo: no parpadea
-  function tiraCli(fx) {
-    const t = raiz.querySelector('.filtro'), ir = TIRA_IR || Date.now() - TIRA_T < 700; if (TIRA_IR) TIRA_T = Date.now(); TIRA_IR = false; if (!t) return;   // un redibujo a mitad del viaje lo sigue
-    const px = v => (v < 1 ? 0 : Math.round(Math.min(24, v))) + 'px';   // al final el desplazamiento puede quedarse a medio píxel: eso es el borde
-    const bordes = () => { const m = t.scrollWidth - t.clientWidth, x = t.scrollLeft; t.classList.toggle('fi', m > 0); t.style.setProperty('--fi', px(x)); t.style.setProperty('--fd', px(m - x)); };
-    const on = t.querySelector('.chip.on'), a = t.getBoundingClientRect(), r = on ? on.getBoundingClientRect() : null;
-    const fin = r ? Math.round(Math.max(0, Math.min(t.scrollWidth - t.clientWidth, r.left - a.left + t.scrollLeft + r.width / 2 - t.clientWidth / 2))) : 0;
-    t.scrollLeft = fx == null ? fin : fx; bordes(); t._bordes = bordes;
-    if (!t._fi) { t._fi = 1; let raf = 0; t.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (t.isConnected) bordes(); }); }, { passive: true });
-    for (const n of ['pointerdown', 'touchstart', 'wheel']) t.addEventListener(n, () => { TIRA_T = 0; }, { passive: true }); }   // moved by hand: a redraw leaves it there
-    if (ir && fx != null && fin !== t.scrollLeft) t.scrollTo({ left: fin, behavior: POCO.matches ? 'auto' : 'smooth' });
   }
   // el carrusel: deslizar con el dedo (desplazamiento nativo con imán, la inercia del iPhone), el contador y los puntos al día
   function carrusel() {
@@ -2803,11 +2788,14 @@
   // La pieza (rueda.js) gira y dice lo que se ve; aquí, sus clientes. Lo que se ve es lo que se guarda: quien la usa la lee (leer) al empezar cada toque y
   // antes de redibujar o cerrar, aunque siga en marcha. Una rueda quitada no se lee nunca: fuera de la página daría la primera opción. Y el valor puesto
   // entra siempre en ella, aunque su cliente ya no esté en la lista: si no, abrirla lo cambiaría por la primera opción sin que nadie eligiera nada
-  function ruedaCli({ primera, esp = [], alMover = () => {} }) {
+  // solo: la del filtro de Tareas (D-830), con los que le dicen y no con todos, en el orden de la Mesa; voz: cómo se llama la lista
+  const CLI_FUERA = 'Cliente que ya no está';
+  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', alMover = () => {} }) {
     const vistos = new Map(); let c = null, mira = null;
-    const nombre = id => { if (!id) return primera; if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || 'Cliente que ya no está'; };
+    const nombre = id => { if (!id) return primera; if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || CLI_FUERA; };
     const opciones = v => {
-      const l = [...(X().CL || []).map(x => [x.id, x.name]), ...esp.map(x => [x.id, x.txt])]; if (v && !l.some(o => o[0] === v)) l.push([v, nombre(v)]);
+      const CL = X().CL || [], pos = id => { const i = CL.findIndex(x => x.id === id); return i < 0 ? CL.length : i; };
+      const l = solo ? [...solo].sort((a, b) => pos(a) - pos(b)).map(id => [id, nombre(id)]) : [...CL.map(x => [x.id, x.name]), ...esp.map(x => [x.id, x.txt])]; if (v && !l.some(o => o[0] === v)) l.push([v, nombre(v)]);
       return [{ v: '', txt: primera }, ...l.map(([id, txt]) => ({ v: id, txt, antes: av(id) }))];
     };
     const soltar = () => { if (mira) mira.disconnect(); mira = null; c = null; };
@@ -2818,7 +2806,7 @@
       armar(h, v) {
         soltar(); const caja = h.querySelector('.mv-rcli'); if (!caja) return;
         if (!W.RuedaComun) { caja.innerHTML = '<p class="ex" style="margin:0;padding:16px">No se ha cargado la lista. Recarga la Mesa.</p>'; return; }   // rueda.js no llegó: lo demás de la hoja sigue
-        const r = W.RuedaComun.columna({ nombre: 'Cliente', opciones: opciones(v), valor: v, alMover: () => alMover(r.visto()), quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
+        const r = W.RuedaComun.columna({ nombre: voz, opciones: opciones(v), valor: v, alMover: () => alMover(r.visto()), quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
         // un nombre en dos líneas llenaría la fila y quedaría corrido a la izquierda: su caja, a la medida de su línea más larga (en la negrita de la elegida)
         const ajustar = () => r.el.querySelectorAll('[role="option"]>span').forEach(s => {
           s.style.width = ''; if (!s.parentNode.classList.contains('r-dos')) return;
@@ -3548,7 +3536,6 @@
       case 'dia': DIA_CAL = b.dataset.d; return pintar();
       case 'pubs': PUBS.abierta = !PUBS.abierta; return pintar();
       case 'plegar': ABIERTO[b.dataset.k] = !ABIERTO[b.dataset.k]; return pintar();
-      case 'tcli': { const c = b.dataset.c || '', f = raiz.querySelector('.filtro'); TIRA_IR = true; if (c === FILTRO_T) return tiraCli(f ? f.scrollLeft : null); FILTRO_T = c; return pintar(); }   // the focus, kept by dibujar   // the chosen one then goes to the centre, also tapped again (D-649)
       case 'cvista': { const v = cvDe(b.dataset.v); if (v === CVISTA) return; CVISTA = v; ssS(K_CV, v); pintar(); const t = raiz.querySelector(`[data-a="cvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); return; }
       case 'tvista': { const v = b.dataset.v, h = rutaTk(v), f = D.activeElement === b; if (rutaAhora() === h) return; ir(h, 'sustituir'); if (f) { const t = raiz.querySelector(`[data-a="tvista"][data-v="${v}"]`); if (t) t.focus({ preventScroll: true }); } return; }   // sin apilar (D-387, D-762)
       case 'esphechas': ESP_H = !ESP_H; pintar(); { const t = raiz.querySelector('[data-a="esphechas"]'); if (t) t.focus({ preventScroll: true }); } return;
@@ -3602,8 +3589,7 @@
 
   // ---------- el teclado del iPhone: lo que se escribe queda a la vista (visualViewport, como el portal) ----------
   if (D.fonts && D.fonts.ready) D.fonts.ready.then(() => ajustarTitulo(), () => {});   // con la letra cargada, el título se vuelve a medir
-  W.addEventListener('orientationchange', () => setTimeout(() => { ajustarTitulo(); const t = raiz.querySelector('.filtro'); if (t && t._bordes) t._bordes(); }, 120));
-  W.addEventListener('resize', () => { const t = raiz.querySelector('.filtro'); if (t && t._bordes) t._bordes(); }, { passive: true });   // al girar, la tira cabe o no (D-649)
+  W.addEventListener('orientationchange', () => setTimeout(ajustarTitulo, 120));
   // La hoja sigue al visualViewport cuando cambia de tamaño (sale o se va el teclado) y también cuando iOS lo desplaza sin cambiarlo (al
   // enfocar un campo: antes la hoja quedaba cortada y sus botones a media pantalla; D-286): --vvh su alto y --kb lo que tapa el teclado
   // (con lo desplazado). El cursor queda a la vista entre la cabecera de la hoja y su pie, sin animar (un desplazamiento suave en cada cambio lo
@@ -4367,6 +4353,12 @@
       if (b.dataset.a2 === 'sin') { NUEVA.fecha = nbCtx('t').parte === 'sinfecha' ? '' : 'no'; NUEVA.aviso = undefined; } else if (b.dataset.a2 === 'hoy') NUEVA.fecha = hoy();   // sin fecha no hay cuándo avisar: lo elegido se va (D-581)
       cerrarHojas(); pintar();
     });
+  };
+  C.tfil = () => {   // de quién se ven las tareas (D-830): la rueda y «Listo», como la de la barra; girarla no cambia nada
+    const voz = 'Ver las tareas de', RC = ruedaCli({ primera: 'Todos', solo: tkClis(), voz });
+    const h = hoja(`<h2>Ver</h2>${RC.html}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>`, { etiqueta: voz });
+    RC.armar(h, FILTRO_T);
+    h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas(); const v = RC.leer(); if (v != null) FILTRO_T = v; cerrarHojas(); pintar(); h._antes = raiz.querySelector('[data-a="tfil"]') || h._antes; });   // la pastilla se ha redibujado: el foco vuelve a la de ahora
   };
   C.ncliente = () => {   // la rueda y «Listo»: girarla no cambia nada (D-800)
     const de = NB_DE[NUEVA.tipo] || 'la tarea', RC = ruedaCli({ primera: 'Sin cliente' });

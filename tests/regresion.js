@@ -22984,8 +22984,8 @@
         const g = [...W.document.querySelectorAll('#movil main .mv-tks')].pop(); igual(mvTxt(g.querySelector('h2')).replace(/\s/g, ''), 'Notas2', 'su grupo');
         ok(/Nota · 2 líneas/.test(W.document.querySelector('#movil [data-id="ntmv64concli001"]').textContent) && W.document.querySelector('#movil [data-id="ntmv64concli001"] .cn') && !g.querySelector('.casilla'), 'la nota sin su cliente, o con casilla');
         igual([...W.document.querySelectorAll('#movil .mv-dzw[data-dz="ntmv64sincli001"] .mv-dzb')].map(b => b.textContent.trim()), ['Eliminar'], 'deslizar una nota sin sitio ofrece «Hecha»');
-        clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await hasta(() => !ids().includes('ntmv64sincli001'), 2000, 'el filtro no vale'); igual(ids(), ['ntmv64concli001'], 'el filtro');
-        clicCara('#movil [data-a="tcli"][data-c=""]'); await espera(60);
+        await sfElige(NOMBRE); await hasta(() => !ids().includes('ntmv64sincli001'), 2000, 'el filtro no vale'); igual(ids(), ['ntmv64concli001'], 'el filtro');
+        await sfElige('Todos');
         // se cambia y se elimina, y con la última se va el grupo
         clicCara('#movil [data-a="tver"][data-id="ntmv64sincli001"]'); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); { const i = W.document.querySelector('#movil .hoja [data-ed="txt"]'); if (i.isContentEditable) i.textContent = 'Nota MV64 cambiada'; else i.value = 'Nota MV64 cambiada'; i.dispatchEvent(new W.Event('input', { bubbles: true })); } sinAviso(); W.document.querySelector('#movil .hoja [data-ed-a="guardar"]').click();
         await hasta(async () => (await M._in.idbGet('tareas', 'ntmv64sincli001')).txt === 'Nota MV64 cambiada' && !M.movil._ST.guardando, 15000, 'cambiarla'); await espera(450); ok(/Nota MV64 cambiada/.test(W.document.querySelector('#movil main').textContent), 'cambiada, no se ve');
@@ -30045,9 +30045,9 @@
         const g = [...W.document.querySelectorAll('#movil main .mv-tks')].pop();
         ok(/Hechas hoy\s*2/.test(g.querySelector('h2').textContent) && !W.document.querySelector('#movil [data-a="hhoy"]'), '«Hechas hoy» no sale abierta: ' + g.textContent);
         igual([ids()[0], ids().slice(1), g.querySelectorAll('.tarea.hecha').length], ['tkxc4pend00001', ['tkxc4hecha0001', 'tkxc4hecha0002'], 2], 'no van al final de la lista, tachadas');
-        clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await hasta(() => !ids().includes('tkxc4hecha0002'), 2000, 'el filtro no vale en «Hechas hoy»');
+        await sfElige(NOMBRE); await hasta(() => !ids().includes('tkxc4hecha0002'), 2000, 'el filtro no vale en «Hechas hoy»');
         for (const v of ['semana', 'sinfecha']) { clicCara(`#movil [data-a="tvista"][data-v="${v}"]`); await hasta(() => W.location.hash === '#tareas/' + v, 3000, v); await espera(60); ok(!ids().some(x => /hecha/.test(x)), 'en ' + v + ' sale «Hechas hoy»'); }
-        clicCara('#movil [data-a="tcli"][data-c=""]'); await espera(60);
+        await sfElige('Todos');
       } finally { await C.fin(); }
     });
   });
@@ -42106,8 +42106,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       h.querySelector('[data-ct-abre="fecha"]').click(); await espera(40); W.document.querySelector('#movil .hoja [data-ct-dia=""]').click(); await espera(40); W.document.querySelector('#movil .hoja [data-ct-a="si"]').click();
       { const a = await guardada('HC8 sesión', /Guardado/); ok(a.includes('Guardado en «Tareas sin fecha».'), 'la sesión sin fecha: ' + a); }
       // con el filtro de un cliente, una sin él
-      clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await espera(80); sinAviso(); gdEscribe('HC8 sin cliente'); gdIntro();
-      { const a = await guardada('HC8 sin cliente', /Guardado/); ok(a.includes('no sale con el filtro de ' + NOMBRE) && !/1S|1M|3M/.test(a), 'con el filtro: ' + a); } clicCara('#movil [data-a="tcli"][data-c=""]'); await espera(60);
+      await sfElige(NOMBRE); sinAviso(); gdEscribe('HC8 sin cliente'); gdIntro();
+      { const a = await guardada('HC8 sin cliente', /Guardado/); ok(a.includes('no sale con el filtro de ' + NOMBRE) && !/1S|1M|3M/.test(a), 'con el filtro: ' + a); } await sfElige('Todos');
     });
   });
   // ---- /mesa-80 · lote 3 ----
@@ -43433,82 +43433,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } catch (e) { quitar(); throw e; }
     return quitar;
   }
-  const jfClis = ['jf-ana', 'jf-bea', 'jf-coro', 'jf-dalia', 'jf-elsa', 'jf-flor', 'jf-gala', 'jf-hebe'];
-  const jfQuitar = async () => { for (const c of jfClis) if ((await M.clients()).some(x => x.id === c)) { for (const b of await M.boards()) if (b.client === c) await M.purge(b.key); await M._test.borrarBandeja(c).catch(() => {}); await M.removeClient(c).catch(() => {}); } };
-
-  prueba('JF1', 'La tira de clientes de Tareas del iPhone, solo de lado (D-649): con los clientes dentro no desborda en vertical (era 54 frente a 52: iOS la dejaba moverse y rebotar), y ninguna tira horizontal del iPhone desborda; lo que se ve no se mueve; tocar un cliente lo lleva al centro (sin pasarse de los topes) y «Todos», al principio; sus bordes se desvanecen solo donde quedan clientes por ver; filtra como antes y la barra de crear conserva el foco y lo escrito', async () => {
-    await tableroMovil(); const h = M._in.hoy();
-    try {
-      for (const [i, c] of jfClis.entries()) { await M.addClient({ id: c, name: 'Cliente ' + c.slice(3) + ' de prueba' }); if (i < 2) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c }); }
-      const tira = () => W.document.querySelector('#movil .filtro'), v = n => tira().style.getPropertyValue(n).trim() || '0px';
-      const chip = c => tira() && tira().querySelector(`.chip[data-c="${c}"]`), chips = () => tira() ? [...tira().querySelectorAll('.chip')].map(b => b.dataset.c || 'Todos').join(',') : 'sin tira';
-      await enMovilPagina(async () => {   // pocos clientes: caben y no se desvanece (si lo que trae la batería ya no cabe, se desvanece: nunca uno sin el otro)
-        await M.movil.releer(); await irMovil('#tareas', '#movil .filtro');
-        ok(chip(jfClis[0]) && chip(jfClis[1]), 'sin los dos primeros: ' + chips());
-        ok((tira().scrollWidth > tira().clientWidth) === tira().classList.contains('fi'), 'cabe y se desvanece, o no cabe y no: ' + json({ sw: tira().scrollWidth, cw: tira().clientWidth, c: tira().className, chips: chips() }));
-        if (tira().querySelectorAll('.chip').length <= 3) ok(!tira().classList.contains('fi'), 'con tres, desvanecida: ' + chips());
-      });
-      for (const c of jfClis.slice(2)) await M.personal.tarea({ txt: 'JF1 de ' + c, fecha: h, cliente: c });   // fuera: la página del iPhone no escribe
-      for (const c of [jfClis[3], jfClis[4]]) await M.personal.tarea({ txt: 'JF1 más adelante de ' + c, fecha: new W.Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10) + 3)).toISOString().slice(0, 10), cliente: c });   // también en «Esta semana»: al cambiar de parte, un redibujo de verdad
-      await enMovilPagina(async () => {
-        await M.movil.releer(); await irMovil('#tareas', '#movil .filtro');
-        try { await hasta(() => jfClis.every(chip), 4000, 'los ocho'); } catch (e) { throw new Error(e.message + ' · ' + chips()); }
-        const t = tira();
-        igual([t.scrollHeight, t.clientHeight].map(Math.round), [Math.round(t.clientHeight), Math.round(t.clientHeight)], 'la tira desborda en vertical');
-        for (const e of W.document.querySelectorAll('#movil *')) { const cs = W.getComputedStyle(e); if (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth) ok(e.scrollHeight <= e.clientHeight, 'una tira horizontal desborda en vertical: ' + e.className + ' ' + e.scrollHeight + '/' + e.clientHeight); }
-        // lo que se ve, en su sitio: los clientes a 14 px por debajo de su borde de arriba y lo de abajo, a 2 + su margen de los clientes
-        const c0 = t.querySelector('.chip').getBoundingClientRect(), a = t.getBoundingClientRect(), sig = t.nextElementSibling.getBoundingClientRect();
-        igual([Math.round(c0.top - a.top), Math.round(a.bottom + parseFloat(W.getComputedStyle(t).marginBottom) - c0.bottom)], [14, 2], 'los clientes o lo de debajo se movieron');
-        ok(sig.top >= c0.bottom, 'lo de debajo se monta en los clientes');
-        // al principio: solo a la derecha
-        igual([t.classList.contains('fi'), v('--fi'), v('--fd')], [true, '0px', '24px'], 'al principio, el desvanecido');
-        // tocar el quinto: va al centro
-        chip(jfClis[4]).click();
-        await hasta(() => tira() && tira() !== t && tira().querySelector('.chip.on') && tira().querySelector('.chip.on').dataset.c === jfClis[4], 3000, 'el filtro del quinto');
-        const centrado = () => { const f = tira(), on = f.querySelector('.chip.on').getBoundingClientRect(), b = f.getBoundingClientRect(); return Math.abs(on.left + on.width / 2 - (b.left + b.width / 2)); };
-        await hasta(() => centrado() <= 2, 3000, 'el elegido al centro (va a ' + Math.round(centrado()) + ' px)');
-        await hasta(() => v('--fi') === '24px' && v('--fd') === '24px', 1500, 'en medio, a los dos lados');
-        // redibujar deja la tira donde está (pasado su viaje); tocar otra vez el elegido lo vuelve a centrar; el foco sigue en el elegido
-        const otro = () => W.document.querySelector(`#movil [data-a="tvista"][data-v="${/semana/.test(W.location.hash) ? 'hoy' : 'semana'}"]`);   // la otra parte: cambia el HTML, dibujar no se salta el redibujo (al día a propósito, D-764: ya no hay 1S · 1M · 3M)
-        await espera(800); tira().scrollLeft = 0; ok(otro(), 'sin las partes de Tareas');
-        { const t4 = tira(); otro().click(); await hasta(() => tira() !== t4, 3000, 'el redibujo'); igual(Math.round(tira().scrollLeft), 0, 'al redibujar, la tira se movió sola'); }
-        chip(jfClis[4]).click(); await hasta(() => centrado() <= 2, 3000, 'tocar otra vez el elegido no lo centra (va a ' + Math.round(centrado()) + ' px)');
-        chip(jfClis[3]).focus(); chip(jfClis[3]).click(); await hasta(() => chip(jfClis[3]) && chip(jfClis[3]).classList.contains('on'), 3000, 'el cuarto');
-        ok(W.document.activeElement === chip(jfClis[3]), 'el foco no vuelve al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80)));
-        { const c3 = chip(jfClis[3]); M.movil._L.tareas = M.movil._L.tareas.map(x => ({ ...x, txt: x.txt + ' ·' })); await M.movil.pintar(); await hasta(() => tira() && chip(jfClis[3]) !== c3, 3000, 'el redibujo con el foco en la tira');   // otro texto: cambia el HTML sin tocar el foco (el selector se lo lleva)
-          ok(W.document.activeElement === chip(jfClis[3]), 'un redibujo después quita el foco al cliente elegido: ' + (W.document.activeElement && W.document.activeElement.outerHTML.slice(0, 80))); }
-        chip(jfClis[3]).blur(); await espera(800);
-        // un redibujo a mitad del viaje al centro lo sigue hasta allí
-        chip(jfClis[4]).click(); await hasta(() => chip(jfClis[4]) && chip(jfClis[4]).classList.contains('on'), 3000, 'el quinto otra vez');
-        { const t4 = tira(); t4.scrollLeft = 0; otro().click(); await hasta(() => tira() !== t4, 3000, 'el redibujo');
-          await hasta(() => centrado() <= 2, 3000, 'un redibujo a mitad del viaje lo deja a medias (va a ' + Math.round(centrado()) + ' px)'); } await espera(800);
-        // movida a mano justo después de tocar: un redibujo la deja donde la puso el dedo
-        ok(tira().scrollLeft > 20, 'el quinto, centrado, sin desplazar la tira'); chip(jfClis[4]).click(); await espera(60);
-        { const t3 = tira(); t3.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); t3.scrollLeft = 0; otro().click(); await hasta(() => tira() !== t3, 3000, 'el redibujo');
-          await espera(900); igual(Math.round(tira().scrollLeft), 0, 'movida a mano, un redibujo la vuelve a centrar'); }
-        // al girar el iPhone (la tira cabe o deja de caber), los bordes al día
-        { const t2 = tira(); t2.style.width = '6000px'; W.dispatchEvent(new W.Event('resize'));
-          try { ok(!t2.classList.contains('fi'), 'al girar, la tira cabe y sigue desvanecida'); } finally { t2.style.width = ''; W.dispatchEvent(new W.Event('resize')); }
-          ok(t2.classList.contains('fi'), 'al volver, no se desvanece'); }
-        ok(![...W.document.querySelectorAll('#movil .tarea .tt, #movil .fila .t1')].some(e => /JF1 de jf-(ana|bea)/.test(e.textContent)), 'el filtro no filtra');
-        // el último: hasta el tope, sin pasarse
-        const ult = [...tira().querySelectorAll('.chip')].pop(), uc = ult.dataset.c; ult.click();
-        await hasta(() => tira().querySelector('.chip.on').dataset.c === uc && Math.abs(tira().scrollLeft - (tira().scrollWidth - tira().clientWidth)) <= 1, 3000, 'el último, al final');
-        try { await hasta(() => v('--fi') === '24px' && v('--fd') === '0px', 1500, 'al final, solo a la izquierda'); } catch (e) { throw new Error(e.message + ' · ' + json({ fi: v('--fi'), fd: v('--fd'), x: tira().scrollLeft, m: tira().scrollWidth - tira().clientWidth })); }   // el desvanecido sigue al último fotograma
-        // «Todos»: al principio
-        tira().querySelector('.chip.solo').click();
-        await hasta(() => !tira().querySelector('.chip.on').dataset.c && tira().scrollLeft === 0, 3000, '«Todos», al principio');
-        // la barra de crear: con algo escrito y el foco, cambiar de cliente no los pierde
-        const i0 = W.document.querySelector('#movil .mv-nb [data-nueva]'); ok(i0, 'sin la barra de crear');
-        i0.focus(); i0.value = 'JF1 a medias'; i0.dispatchEvent(new W.Event('input', { bubbles: true }));
-        chip(jfClis[2]).click(); await hasta(() => tira().querySelector('.chip.on').dataset.c === jfClis[2], 3000, 'el tercero');
-        const i1 = W.document.querySelector('#movil .mv-nb [data-nueva]');
-        ok(i1 === i0 && W.document.activeElement === i0 && i0.value === 'JF1 a medias', 'la barra de crear perdió el foco o lo escrito');
-        i0.value = ''; i0.dispatchEvent(new W.Event('input', { bubbles: true })); i0.blur();
-      });
-    } finally { await sinTareas(); await jfQuitar(); }
-  });
-
+  // JF1 era de la tira de clientes de Tareas (D-649), que ya no está: lo que filtra y la barra de crear, en SF1 y SF4 (D-830)
   prueba('JF2', 'Las ruedas de la hora, cada una en su mitad (D-650): lo que se desliza ocupa su mitad hasta el borde de la caja (era solo lo que miden los números): a 20 px del borde izquierdo el dedo cae en las horas y del derecho en los minutos; los números, los dos puntos y la banda no se mueven; un toque en el lado vacío no cambia la hora; el aro del foco sigue rodeando la columna de los números', async () => {
     const key = await tableroMovil();
     M._test.setSlot('r1', { date: '2026-11-03T19:35:00.000+01:00' }); await M.flush();
@@ -45601,7 +45526,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); await hasta(() => uno('.fila .t1'), 4000, 'una fila');
         igual([w('.top-t'), jrEm(uno('.top-t')), w('.fila .t1'), w('.seg button.on'), w('.seg button:not(.on)'), w('header .back')], ['800', -0.02, '400', '700', '400', '400'], 'el mes');
         await jrTema('dark', () => igual(jrBajos(d.getElementById('movil')).l, [], 'el mes en oscuro'));
-        const f = d.createElement('div'); f.className = 'filtro'; f.innerHTML = '<button class="chip solo">Todos</button><button class="chip"><i class="av">H</i>Hotel del Puerto</button>'; uno('.main').append(f);
+        const f = d.createElement('div'); f.className = 'mv-cxch'; f.innerHTML = '<button class="chip solo">Todos</button><button class="chip"><i class="av">H</i>Hotel del Puerto</button>'; uno('.main').append(f);
         for (const c of f.children) { const a = c.getBoundingClientRect().width; c.classList.add('on'); igual(jrCs(c).fontWeight, '700', 'el filtro elegido'); cerca(c.getBoundingClientRect().width, a, 1, 'el filtro se ensancha al elegirlo'); } f.remove();
         await irMensuales('#movil .cli'); await jrTema('dark', () => { const r = jrBajos(d.getElementById('movil')); igual(r.l, [], '«Clientes» en oscuro'); igual(jrTok(uno('.cli'), '--acc-ink'), 'rgb(217, 128, 95)', 'la terracota de una tarjeta, la de antes'); igual(jrTok(d.getElementById('movil'), '--acc-ink'), 'rgb(208, 113, 82)', 'la de la página'); });
         await irMovil('#ajustes', '#movil .campo'); [...d.querySelectorAll('#movil .campo')].find(x => /Apariencia/.test(x.textContent)).click();
@@ -46254,7 +46179,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   const jvParte = async v => { clicCara(`#movil [data-a="tvista"][data-v="${v}"]`); await hasta(() => W.document.querySelector(`#movil [data-a="tvista"][data-v="${v}"].on`), 3000, 'la parte ' + v); await espera(60); };
   const jvH1 = () => mvTxt(W.document.querySelector('#movil .titulo h1'));
   const jvListo = async () => { await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(120); };
-  const jvEn = fn => gdEnCara(async (C, key) => { await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); try { await fn(C, key); } finally { const t = W.document.querySelector('#movil [data-a="tcli"][data-c=""]'); if (t) t.click(); } });
+  const jvEn = fn => gdEnCara(async (C, key) => { await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); try { await fn(C, key); } finally { if (sfDice() && sfDice() !== 'Todos') await sfElige('Todos'); } });
 
   prueba('JV1', 'El reparto de Tareas del iPhone, una vez y en el núcleo (D-763, D-764): fin de año y domingo; lo pasado, lo más viejo primero y contado desde su último día; hoy, primero con hora; lo de varios días, una sola vez y en Hoy mientras dura; siete días y «Más adelante» con su día; los números, sin lo hecho', async () => {
     await tablero([pub(1)]); await hasta(() => M.personal && M.personal.partes, 15000, 'M.personal.partes');
@@ -46302,9 +46227,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await hasta(() => W.location.hash === '#tareas/semana' && jvH1() === 'Tareas de la semana', 4000, 'volver de la sesión no lleva a Esta semana'); await espera(80);
       clicCara(`#movil [data-a="tver"][data-id="${s.id}"]`); await hasta(() => W.document.querySelector('#movil .mv-ses-h h1'), 6000, 'la sesión otra vez'); W.history.back(); await hasta(() => W.location.hash === '#tareas/semana' && jvH1() === 'Tareas de la semana', 4000, 'el atrás del sistema no lleva a Esta semana'); await espera(80);
       // el cliente elegido sigue, y los números son los suyos
-      clicCara(`#movil [data-a="tcli"][data-c="${CLIENTE}"]`); await espera(80); igual(jvN(), [1, 2, 0], 'los números con el cliente elegido');
-      await jvParte('hoy'); igual([W.document.querySelector('#movil .filtro .chip.on').dataset.c, jvGr().map(g => g[1])], [CLIENTE, [['JV2 hoy']]], 'el cliente elegido no sigue al cambiar de parte');
-      await jvParte('sinfecha'); igual([jvGr().length, !!W.document.querySelector('#movil .filtro .chip.on[data-c="' + CLIENTE + '"]')], [0, true], 'un cliente sin tareas en esta parte');
+      await sfElige(NOMBRE); igual(jvN(), [1, 2, 0], 'los números con el cliente elegido');
+      await jvParte('hoy'); igual([sfDice(), jvGr().map(g => g[1])], [NOMBRE, [['JV2 hoy']]], 'el cliente elegido no sigue al cambiar de parte');
+      await jvParte('sinfecha'); igual([jvGr().length, sfDice()], [0, NOMBRE], 'un cliente sin tareas en esta parte');
       // al eliminarla desde su página, a la parte de la que se salió
       await jvParte('semana'); clicCara(`#movil [data-a="tver"][data-id="${s.id}"]`); await hasta(() => W.document.querySelector('#movil .mv-ses-h h1') && W.document.querySelector('#movil [data-a="seselim"]'), 6000, 'la sesión, para eliminarla');
       clicCara('#movil [data-a="seselim"]'); await hojaCara('[data-a2="si"]', 'su pregunta'); clicCara('#movil .hoja [data-a2="si"]'); await hasta(() => W.location.hash === '#tareas/semana' && jvH1() === 'Tareas de la semana' && !jvFila(s.id), 15000, 'al eliminarla no se vuelve a Esta semana'); await jvListo();
@@ -46928,7 +46853,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { reten = false; db.close(); }
   }
   const jzClis = () => Object.fromEntries([...W.document.querySelectorAll('#movil main .tarea')].map(t => [t.querySelector('[data-a="tver"]').dataset.id, mvTxt(t.querySelector('.cn span:last-child'))]));
-  const jzChips = () => [...W.document.querySelectorAll('#movil .filtro [data-a="tcli"]')].map(b => b.dataset.c);
+  const jzQuien = async () => { await sfAbre(); const l = ruOps().map(ruTx); clicCara('#movil .hoja [data-a2="cancelar"]'); await ruCierra('Cancelar'); return l; };   // lo que ofrece la rueda (al día a propósito, D-830: era la tira)
   const jzPone = l => M._in.diario.sinDiario('tareas', 'readwrite', st => l.forEach(r => st.put({ tipo: 'tarea', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z', ...r }, r.id)));
   const jzTipos = () => { const x = W.document.querySelector('#movil .mv-nb[data-nb="t"] .mv-nb-tipos'); return !!x && !x.hidden && x.getBoundingClientRect().height > 0; };
   const jzCampo = () => W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-nueva]');
@@ -46940,7 +46865,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await enMovilPagina(async () => {
         for (const [ruta, id] of [['tareas', 'tkjz1hoy00001'], ['tareas/semana', 'tkjz1man00001'], ['tareas/sinfecha', 'tkjz1sin00001']]) {
           const v = await jzDeCero(ruta);
-          igual([jzClis(), jzChips()], [{ [id]: NOMBRE }, ['', CLIENTE]], `#${ruta}: su cliente y sus filtros`);
+          igual([jzClis(), await jzQuien()], [{ [id]: NOMBRE }, ['Todos', NOMBRE]], `#${ruta}: su cliente y sus filtros`);
           igual(v, { hidden: true, pintado: false, leido: false }, `#${ruta}: pintó o leyó antes de abrir`);
         }
         // la red que se va y vuelve, y otra dirección (el aviso que se toca), mientras abre
@@ -47687,6 +47612,124 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { W.matchMedia = mm; m.style.height = ''; }
   }));
   // ---- /mesa-dentro · lote 6 ----
+
+
+  // ---- sin-frontera · lote 1 ----
+  // El filtro de Tareas del iPhone, en una rueda (D-830, D-831): una pastilla junto al título en vez de la tira de clientes
+  const sfPil = () => W.document.querySelector('#movil main [data-a="tfil"]');
+  const sfDice = () => (sfPil() ? mvTxt(sfPil().querySelector('span')) : null);
+  const sfAbre = async () => { clicCara('#movil main [data-a="tfil"]'); await hasta(ruHoja, 1500, 'la hoja del filtro'); await hasta(ruCol, 2500, 'la rueda del filtro'); await espera(60); };
+  const sfListo = async () => { clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('Listo'); };
+  const sfElige = async txt => { await sfAbre(); if (ruVe() !== txt) await ruGira(txt); await sfListo(); igual(sfDice(), txt, 'lo que dice la pastilla'); };
+  const SF_L = 'Fundación Artesanía del Mediterráneo', SF_C = [['sf-largo', SF_L], ['sf-zeta', 'Zeta Estudio'], ['sf-nada', 'Cliente sin tareas']];
+  const sfQuitar = async () => { for (const [c] of SF_C) if ((await M.clients()).some(x => x.id === c)) { await M._test.borrarBandeja(c).catch(() => {}); await M.removeClient(c).catch(() => {}); } };
+  const sfOps = () => JSON.stringify(Object.keys(W.localStorage).filter(k => /^mesa-movil-ops/.test(k)).sort().map(k => [k, W.localStorage.getItem(k)]));
+  // una de cada: pasada, de hoy, hecha hoy, de esta semana, sin fecha y una nota
+  const sfTareas = () => [{ id: 'tksf-hoy-a', txt: 'SF hoy a', fecha: '2026-11-05', cliente: CLIENTE }, { id: 'tksf-hoy-z', txt: 'SF hoy z', fecha: '2026-11-05', cliente: 'sf-zeta' }, { id: 'tksf-hoy-0', txt: 'SF hoy sin nadie', fecha: '2026-11-05' }, { id: 'tksf-pas-l', txt: 'SF pasada l', fecha: '2026-11-03', cliente: 'sf-largo' },
+    { id: 'tksf-hecha-z', txt: 'SF hecha z', fecha: '2026-11-05', cliente: 'sf-zeta', hecha: '2026-11-05T07:30:00.000Z' }, { id: 'tksf-sem-l', txt: 'SF semana l', fecha: '2026-11-07', cliente: 'sf-largo' }, { id: 'tksf-sem-a', txt: 'SF semana a', fecha: '2026-11-07', cliente: CLIENTE },
+    { id: 'tksf-sin-l', txt: 'SF sin fecha l', cliente: 'sf-largo' }, { id: 'tksf-nota-z', tipo: 'nota', txt: 'SF nota z', cliente: 'sf-zeta' }];
+  const sfCon = async (l, fn) => {
+    try {
+      for (const [id, name] of SF_C) await M.addClient({ id, name });
+      await gdEnCara(async (C, key) => {
+        await jzPone(l); for (const x of l) C.sv.escribirMac('tareas', x.id, { tipo: 'tarea', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z', ...x });
+        await M.movil.releer(); await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60);
+        try { await fn(C, key); } finally { if (ruHoja()) { ruEsc(); await espera(400); } if (sfPil() && sfDice() !== 'Todos') await sfElige('Todos'); }
+      });
+    } finally { await sinTareas(); await sfQuitar(); }
+  };
+  const sfParte = async k => { await jvParte(k); await espera(40); };
+  const sfVe = () => [...W.document.querySelectorAll('#movil main .mv-tks .tarea .tt')].map(mvTxt).sort();
+
+  prueba('SF1', 'El filtro de Tareas, en una rueda (D-830): la tira de clientes ya no está; una pastilla junto al título dice «Todos» y abre la rueda con «Todos» y los que tienen algo en Tareas (los mismos que salían en la tira, en el orden de la Mesa); en las tres partes filtra y cuenta igual que la tira, y sigue puesto al cambiar de parte', async () => {
+    await sfCon(sfTareas(), async () => {
+      ok(!W.document.querySelector('#movil .filtro, #movil [data-a="tcli"]'), 'sigue la tira');
+      igual([sfDice(), sfPil().getAttribute('aria-haspopup'), sfPil().getAttribute('aria-label')], ['Todos', 'dialog', 'Ver las tareas de: Todos'], 'la pastilla');
+      ok(sfPil().parentNode === W.document.querySelector('#movil .titulo'), 'la pastilla no está en la fila del título');
+      await sfAbre(); const CL = M._in.CL.map(c => c.id), orden = [CLIENTE, 'sf-largo', 'sf-zeta'].sort((a, b) => CL.indexOf(a) - CL.indexOf(b)).map(c => (c === CLIENTE ? NOMBRE : SF_C.find(x => x[0] === c)[1]));
+      igual([ruOps().map(ruTx), ruVe(), ruCol().getAttribute('aria-label'), ruHoja().getAttribute('aria-label')], [['Todos', ...orden], 'Todos', 'Ver las tareas de', 'Ver las tareas de'], 'la rueda');
+      igual(ruOps().map(o => !!o.querySelector('.av')), [false, true, true, true], 'la inicial de cada cliente'); clicCara('#movil .hoja [data-a2="cancelar"]'); await ruCierra('Cancelar');
+      const todo = { hoy: ['SF hecha z', 'SF hoy a', 'SF hoy sin nadie', 'SF hoy z', 'SF pasada l'], semana: ['SF semana a', 'SF semana l'], sinfecha: ['SF nota z', 'SF sin fecha l'] };
+      const de = { Todos: [[4, 2, 1], todo], [NOMBRE]: [[1, 1, 0], { hoy: ['SF hoy a'], semana: ['SF semana a'], sinfecha: [] }], 'Zeta Estudio': [[1, 0, 0], { hoy: ['SF hecha z', 'SF hoy z'], semana: [], sinfecha: ['SF nota z'] }], [SF_L]: [[1, 1, 1], { hoy: ['SF pasada l'], semana: ['SF semana l'], sinfecha: ['SF sin fecha l'] }] };
+      // elegido en una parte, se mira en las tres: cada una se queda con lo suyo
+      for (const [i, quien] of [NOMBRE, 'Zeta Estudio', SF_L, 'Todos'].entries()) {
+        await sfParte(['hoy', 'semana', 'sinfecha', 'hoy'][i]); await sfElige(quien);
+        for (const k of ['hoy', 'semana', 'sinfecha']) { await sfParte(k); igual([sfDice(), jvN(), sfVe()], [quien, de[quien][0], de[quien][1][k]], `con «${quien}», ${k}`); }
+      }
+    });
+  });
+
+  prueba('SF2', 'Abrir la rueda del filtro y no dar a «Listo» no cambia nada (D-830): Cancelar, Esc y tocar fuera, también girada; ni una operación; el foco vuelve a la pastilla. «Listo» a los 50 ms, con la rueda en marcha, vale lo que se ve', async () => {
+    await sfCon(sfTareas(), async () => {
+      const ops = sfOps(), antes = sfVe(), foco = () => W.document.activeElement === sfPil();
+      for (const [que, fn] of [['Cancelar', () => clicCara('#movil .hoja [data-a2="cancelar"]')], ['Esc', ruEsc], ['fuera', () => clicCara('#movil .velo.on')]]) for (const gira of [false, true]) {
+        sfPil().focus(); await sfAbre(); if (gira) await ruGira('Zeta Estudio'); fn(); await ruCierra(que);
+        igual([sfDice(), sfVe(), foco()], ['Todos', antes, true], que + (gira ? ', girada' : '') + ': lo que dice, lo que se ve y el foco');
+      }
+      sfPil().focus(); await sfAbre(); await sfListo(); igual([sfDice(), sfVe(), foco()], ['Todos', antes, true], '«Listo» sin girar');
+      // en marcha: lo que se ve en ese momento
+      await sfAbre(); { const c = ruCol(), l = ruOps(); c.scrollTo({ top: (l.length - 1) * l[0].offsetHeight, behavior: 'smooth' }); await espera(50); const ve = ruVe(); clicCara('#movil .hoja [data-a2="listo"]'); igual(sfDice(), ve, '«Listo» en marcha'); await ruCierra('Listo en marcha'); igual(sfDice(), ve, 'al cerrarse, cambió'); }
+      await sfAbre(); await ruGira('Zeta Estudio'); await sfListo(); igual([sfDice(), sfVe(), foco()], ['Zeta Estudio', ['SF hecha z', 'SF hoy z'], true], 'elegido: lo que dice, lo que se ve y el foco');
+      igual(sfOps(), ops, 'mirar escribió algo');
+    });
+  });
+
+  prueba('SF3', 'La pastilla del filtro no mueve ni corta nada (D-831): a 375, 402 y 440 px y tumbado, con «Todos» y con un nombre largo, el título de las tres partes sale entero, en una línea y siempre del mismo tamaño; la pastilla, a la derecha y centrada con él, recorta el nombre con «…», con 44 px para el dedo; y lo de debajo, en su sitio; también con la hoja de estilo de la app', async () => {
+    await sfCon(sfTareas(), async () => {
+      const d = W.document, mide = () => {
+        const t = d.querySelector('#movil .titulo'), h = t.querySelector('h1'), p = sfPil(), s = p.querySelector('span'), r = x => x.getBoundingClientRect(), g = d.createRange(); g.selectNodeContents(h); const cs = W.getComputedStyle(t), dn = diana(p);
+        return { t: r(t), h: r(h), tx: g.getBoundingClientRect(), p: r(p), fs: W.getComputedStyle(h).fontSize, lineas: new Set([...g.getClientRects()].map(q => Math.round(q.top))).size, der: r(t).right - parseFloat(cs.paddingRight), izq: r(t).left + parseFloat(cs.paddingLeft), corta: s.scrollWidth > s.clientWidth, puntos: W.getComputedStyle(s).textOverflow, ancho: s.clientWidth, dn, sig: Math.round(r(d.querySelector('#movil .mv-nb')).top - r(t).top) };
+      };
+      const hoja = new W.CSSStyleSheet(); hoja.replaceSync('#movil .tabs{display:none!important} #movil .main .seg:has([data-a="cvista"], [data-a="tvista"]){display:none!important}');   // lo que oculta la app del iPhone
+      try {
+        for (const app of [false, true]) {
+          d.adoptedStyleSheets = app ? [hoja] : [];
+          for (const [w, h, fs] of [[375, 812, 24], [375, 667, 24], [402, 874, 25.73], [440, 956, 28], [812, 375, 24]]) {
+            await ruTam(w, h); W.scrollTo(0, 0); const sig = new Set();
+            for (const quien of ['Todos', SF_L]) { await sfElige(quien); W.scrollTo(0, 0);
+              for (const k of ['hoy', 'semana', 'sinfecha']) {
+                d.querySelector(`#movil [data-a="tvista"][data-v="${k}"]`).click(); await hasta(() => d.querySelector(`#movil [data-a="tvista"][data-v="${k}"].on`), 3000, k); await espera(40); const m = mide(), en = `${app ? 'app, ' : ''}${w}×${h}, ${k}, «${quien}»: `;
+                ok(Math.abs(parseFloat(m.fs) - fs) < .1 && m.lineas === 1, en + `el título, a ${m.fs} y en ${m.lineas} líneas`); ok(Math.abs(m.h.left - m.izq) < 1 && m.tx.right <= m.h.right + 1 && m.tx.right <= m.p.left - 7, en + 'el título, movido o tapado ' + json([m.tx.right, m.p.left]));
+                ok(Math.abs(m.p.right - m.der) < 1, en + 'la pastilla no llega al margen derecho ' + json([m.p.right, m.der])); ok(Math.abs((m.p.top + m.p.bottom) / 2 - (m.h.top + m.h.bottom) / 2) <= 1, en + 'la pastilla no está centrada con el título');
+                ok(quien === 'Todos' ? !m.corta : m.puntos === 'ellipsis' && m.ancho >= 60, en + 'el nombre, cortado o sin sitio: ' + m.ancho); ok(m.dn.h >= 43.5 && m.dn.w >= 43.5, en + 'la diana, ' + json(m.dn)); sig.add(m.sig);
+                ok(d.documentElement.scrollWidth <= W.innerWidth, en + 'la página se sale de lado');
+              } }
+            igual(sig.size, 1, `${app ? 'app, ' : ''}${w}×${h}: al cambiar de parte o de cliente, lo de debajo se mueve ${[...sig]}`);
+          }
+        }
+      } finally { d.adoptedStyleSheets = []; }
+      ok(M.movil && ![...d.querySelectorAll('#movil main *')].some(e => /auto|scroll/.test(W.getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1), 'queda algo que se desliza de lado en Tareas');
+    });
+  });
+
+  prueba('SF4', 'El cliente elegido y la barra de crear (D-830): el que ya no tiene nada sigue en la rueda, elegido, para poder quitarlo; el que ya no está sigue puesto con un nombre legible y «Listo» sin girar no lo cambia; lo escrito en la barra no se pierde al cambiar de cliente; un redibujo no quita el foco a la pastilla; sin nadie en Tareas, no hay pastilla y nada se mueve', async () => {
+    await sfCon(sfTareas(), async () => {
+      const i = gdEscribe('SF4 a medias'); await sfElige('Zeta Estudio'); igual([gdIn().value, gdIn() === i], ['SF4 a medias', gdIn() === i], 'lo escrito'); gdEscribe(''); gdIn().blur(); await espera(60);
+      { const p = sfPil(); p.focus(); M.movil._L.tareas = M.movil._L.tareas.map(x => ({ ...x, txt: x.txt + ' ·' })); await M.movil.pintar(); await hasta(() => sfPil() && sfPil() !== p, 3000, 'el redibujo'); ok(W.document.activeElement === sfPil(), 'un redibujo le quita el foco a la pastilla'); }
+      const L = M.movil._L, guarda = [L.tareas, L.hechasHoy, L.sueltas], deja = async c => { [L.tareas, L.hechasHoy, L.sueltas] = guarda.map(l => (l || []).filter(x => c(x.clientes))); await M.movil.pintar(); await espera(60); };
+      const sig = () => Math.round(W.document.querySelector('#movil .mv-tkp').getBoundingClientRect().top), y0 = sig();
+      await deja(c => !c.includes('sf-zeta')); igual(sfDice(), 'Zeta Estudio', 'sin nada, se quitó solo'); await sfAbre(); ok(ruOps().map(ruTx).includes('Zeta Estudio') && ruVe() === 'Zeta Estudio', 'no está en la rueda'); await sfListo(); igual(sfDice(), 'Zeta Estudio', '«Listo» sin girar lo cambió');
+      // borrado en el Mac con el filtro puesto
+      const CL = M._in.CL, n = CL.findIndex(c => c.id === 'sf-zeta'), z = CL[n]; CL.splice(n, 1);
+      try { await deja(c => !c.includes('sf-zeta')); W.document.querySelector('#movil [data-a="tvista"][data-v="semana"]').click(); await hasta(() => jvH1() === 'Tareas de la semana', 3000, 'la parte'); igual(sfDice(), 'Cliente que ya no está', 'el que ya no está'); await sfAbre(); igual([ruVe(), ruTx(ruOps().pop())], ['Cliente que ya no está', 'Cliente que ya no está'], 'en la rueda'); await sfListo(); igual([sfDice(), sfVe()], ['Cliente que ya no está', []], '«Listo» sin girar lo cambió'); await sfElige('Todos'); }
+      finally { CL.splice(n, 0, z); }
+      await jvParte('hoy'); await deja(c => !c.length); igual([sfPil(), jvH1(), sfVe()], [null, 'Tareas de hoy', ['SF hoy sin nadie ·']], 'sin nadie en Tareas'); igual(sig(), y0, 'sin pastilla, lo de debajo se mueve');
+      [L.tareas, L.hechasHoy, L.sueltas] = guarda; await M.movil.pintar();
+    });
+  });
+
+  prueba('SF5', 'La misma rueda en sus otros tres sitios, igual que antes (D-830): en una tarea, en una reunión y en la barra de crear siguen saliendo todos los clientes, también los que no tienen nada, con su «Sin cliente» o «Elige» y su nombre «Cliente»', async () => {
+    await sfCon(sfTareas(), async () => {
+      const todos = M._in.CL.map(c => c.name), mira = que => igual([ruOps().map(ruTx).slice(0, 1 + todos.length), ruCol().getAttribute('aria-label')], [[que, ...todos], 'Cliente'], que);
+      ok(todos.includes('Cliente sin tareas'), 'sin el cliente sin tareas');
+      await ruTarea('tksf-hoy-0'); await ruAbre('ed'); mira('Sin cliente'); ruEsc(); await ruCierra('Esc');
+      gdFoco(); await espera(60); clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(ruCol, 2500, 'la rueda de la barra'); await espera(60); mira('Sin cliente'); clicCara('#movil .hoja [data-a2="cancelar"]'); await ruCierra('Cancelar');
+      await ruCita('reunion', 'SF5'); await ruAbre('ct'); mira('Elige');
+      sinAviso(); clicCara('#movil .hoja [data-ct-a="no"], #movil .hoja [data-a2="cancelar"]'); await espera(500); const si = W.document.querySelector('#movil .hoja [data-desc="si"]'); if (si) { si.click(); await espera(400); }
+      if (gdIn()) { gdEscribe(''); gdIn().blur(); }
+    });
+  });
+  // ---- /sin-frontera · lote 1 ----
 
 
   window.pasarBateria = pasar;

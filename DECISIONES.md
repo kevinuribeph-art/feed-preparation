@@ -587,7 +587,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-642 · 07/12 · El estado de un cliente en el iPhone: en «Clientes», junto al título, la píldora «Activos 4 ⌄» con… → D-759, D-772
 - D-643 · 07/12 · Dónde se cambia el estado de un mensual en el iPhone: en «Clientes», la tarjeta de un cliente se…
 - D-645 · 08/12 · Los avisos por lo que son: sus datos y «Falta programar»: el registro `ajustes` del almacén…
-- D-646 · 08/12 · «Avisos» del iPhone por lo que son: la página `#avisos` deja sus tres apartados por momento: una…
+- D-646 · 08/12 · «Avisos» del iPhone por lo que son: la página `#avisos` deja sus tres apartados por momento: una… → D-856
 - D-647 · 08/12 · La fila «Aviso» del escritorio con los avisos por lo que son: «Como las publicaciones» (y «Como las…
 - D-648 · 08/12 · «Publicado» lo confirma Zernio, y lo que avisa cada casilla, en el servidor
 - D-650 · 10/12 · Las ruedas de la hora del iPhone, cada una en su mitad (`flex:1`): el dedo mueve la rueda en cualquier punto de su mitad
@@ -708,6 +708,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-846 · 27/12 · El buzón (esquema `mesa` 12): lo que se cambia en Finanzas se deja en `mesa.buzon` con `mesa_buzon_dejar` y solo quien tiene la Mesa lo toma, en orden por cosa y una vez; la puerta, la de la Mesa
 - D-847 · 27/12 · La Mesa con el turno aplica lo pedido como una operación más: sin ⌘Z, sin preguntas (lo que choca se rechaza), sin mover lo que Kevin tiene entre manos, y «hecha» solo cuando ya ha subido
 - D-848 · 27/12 · El iPhone, con la Mesa libre, la coge solo para lo de Finanzas y la suelta; en otro aparato que no contesta, dice «N de Finanzas» donde los cambios sin subir
+- D-856 · 27/12 · Una tarea puede avisar «a su hora» («Ese día», a las 09:00, si no tiene hora): la primera opción de su «cuándo», en el Mac y en el iPhone; solo en las tareas
+- D-857 · 27/12 · Qué «cuándo» ofrece cada cosa lo dice el núcleo (`M.avisos.opciones`), también para lo que pide Finanzas; seis como mucho, también en el globo del Mac
+- D-858 · 27/12 · IndexedDB 44 y archivo v39: una Mesa anterior no entiende un aviso «a su hora»; la mínima del servidor, la 5.34
 
 ## Sustituidas
 

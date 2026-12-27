@@ -4489,7 +4489,8 @@
     if (cita) RC.armar(h, era); else { DE.armar(h); DE.traer(h); }
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return; const dq = DE ? DE.clic(e.target) : '';
-      if (dq) { rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); DE.armar(h); DE.traer(h); const f = h.querySelector(dq); if (f) f.focus({ preventScroll: true }); return; }
+      // sin la rueda, la hoja conserva su alto: si encogiera, los dos botones bajarían de debajo del dedo y un segundo toque caería fuera, que la cierra
+      if (dq) { const alto = h.querySelector('.mv-dq').offsetHeight; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); h.querySelector('.mv-dq').style.minHeight = alto + 'px'; DE.armar(h); DE.traer(h); const f = h.querySelector(dq); if (f) f.focus({ preventScroll: true }); return; }
       const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas();
       const v = cita ? RC.leer() : DE.alListo(); if (v != null && (!cita || v !== era)) NUEVA.cliente = cita ? v || null : v;   // en una sesión, lo que no se toca sigue como estaba
       cerrarHojas(); pintar();

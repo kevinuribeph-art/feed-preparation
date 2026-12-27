@@ -2281,14 +2281,12 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       + `<button type="button" class="btn pp-dqok" data-pp="lcli" data-dq="listo">Listo</button>`;
   }
   const dqLista = () => DQ && DQ.pop.querySelector('.pp-dql');
-  // what is chosen, marked: a name in its row and in a bubble over the list. When the bubbles take another line the list scrolls that much,
-  // so what was pressed stays under the pointer
+  // what is chosen, marked: a name in its row and in a bubble over the list
   function dqMarcas() {
     const g = DQ, L = dqLista(); if (!L) return;
-    const bs = g.pop.querySelector('.pp-dqbs'), l = g.l.filter(cliOk), h0 = bs.offsetHeight;
+    const bs = g.pop.querySelector('.pp-dqbs'), l = g.l.filter(cliOk);
     bs.innerHTML = l.length ? l.map(c => `<button type="button" class="pp-dqb" data-pp="lcli" data-dq="quita" data-c="${esc(c)}" title="Quitar ${nombreC(c)}" aria-label="Quitar ${nombreC(c)}"><span>${nombreC(c)}</span>${ICO.x}</button>`).join('') : '<span class="pp-dqv">Elige uno o varios</span>';
     L.querySelectorAll('.mx-o').forEach(o => o.setAttribute('aria-selected', String(o.dataset.c ? l.includes(o.dataset.c) : !l.length)));
-    if (g.pintada) L.scrollTop += bs.offsetHeight - h0;
     g.pop.querySelector('.pp-dqq').hidden = g.per;
     g.pop.querySelectorAll('[data-dq^="s-"]').forEach(b => { const on = (b.dataset.dq === 's-personal') === g.per; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   }
@@ -2300,8 +2298,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (centrar === true) L.scrollTop = t - (H - h) / 2; else if (centrar !== null) { if (t < L.scrollTop + 4) L.scrollTop = t - 4; else if (t + h > L.scrollTop + H - 4) L.scrollTop = t + h - H + 4; }
   }
   function dqDibuja() {
-    const g = DQ; g.pintada = false; g.pop.innerHTML = dqHTML(g); g.pop.setAttribute('aria-label', g.cara === 'pregunta' ? '¿Personal o trabajo?' : '¿Para quién?');
-    dqMarcas(); g.pintada = true; colocarDQ();
+    const g = DQ; g.pop.innerHTML = dqHTML(g); g.pop.setAttribute('aria-label', g.cara === 'pregunta' ? '¿Personal o trabajo?' : '¿Para quién?');
+    dqMarcas(); colocarDQ();
     const L = dqLista(); if (L) { const i = [...L.querySelectorAll('.mx-o')].findIndex(o => o.getAttribute('aria-selected') === 'true'); dqActiva(Math.max(0, i), i > 0 ? true : undefined); }
     dqFoco();
   }
@@ -2341,7 +2339,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   function dqMarca(i) {                        // a row: its client added or taken away; «Sin cliente», none
     const g = DQ, L = dqLista(), o = L && L.querySelector(`.mx-o[data-i="${i}"]`); if (!o) return;
     const c = o.dataset.c; g.toca = true; g.l = !c ? [] : g.l.includes(c) ? g.l.filter(x => x !== c) : [...g.l, c];
-    dqMarcas(); dqActiva(i, null); colocarDQ();
+    const y = o.getBoundingClientRect().top; dqMarcas(); dqActiva(i, null); colocarDQ();
+    L.scrollTop += o.getBoundingClientRect().top - y;   // the bubbles took another line, or left one: what was pressed stays under the pointer
   }
   function dqClic(e) {
     const g = DQ; if (!g || (e.detail > 0 && performance.now() - g.ya < 350)) return;   // the second click of a double click on «Trabajo»: never on what came under it
@@ -3381,7 +3380,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-dq2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mesa .pp-dqg{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--panel-2);font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pp-dqg svg{width:16px;height:16px}#mesa .pp-dqg:hover{background:var(--bg-2)}#mesa .pp-dqg:active{transform:scale(.98)}
 #mesa .pp-dqseg{flex:none;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}#mesa .pp-dqseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}#mesa .pp-dqseg svg{width:14px;height:14px}
-#mesa .pp-dqq{min-height:0;display:flex;flex-direction:column}#mesa .pp-dqq[hidden]{display:none}
+#mesa .pp-dqq{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}#mesa .pp-dqq[hidden]{display:none}
 #mesa .pp-dqbs{flex:none;display:flex;flex-wrap:wrap;gap:6px;min-height:28px;max-height:96px;overflow-y:auto;margin-bottom:8px;scrollbar-width:thin}
 #mesa .pp-dqb{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;height:28px;padding:0 9px 0 10px;border:0;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}#mesa .pp-dqb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pp-dqb svg{flex:none;width:11px;height:11px;opacity:.75}#mesa .pp-dqb:hover svg{opacity:1}
 #mesa .pp-dqv{align-self:center;color:var(--mute);font-size:12.5px}

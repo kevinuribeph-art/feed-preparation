@@ -1209,7 +1209,7 @@
   const parar = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   function dvFuera(e) {
     if (!DV.el) return;
-    const pr = !DV.tras && dvPreg(); if (pr && pr.suya(e.target)) return;   // its question's own clicks (D-875)
+    const pr = dvPreg(); if (pr && pr.suya(e.target)) return;   // its question's own clicks, and those of the clients of a card it opened (D-875)
     DV.el.querySelectorAll('.dv-tab').forEach(x => x.classList.remove('dv-tab'));   // the pointer, anywhere: its field's ring was only for the keyboard (D-614)
     if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { if (!DV.tras && !DV.el.contains(e.target)) dvCerrar(true); return; }   // a right click (also ctrl + click): its menu, without the window over it; behind what it opened, it stays
     if (e.button > 0 || DV.el.contains(e.target)) return;

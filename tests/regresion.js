@@ -13,7 +13,7 @@
   }
 
   const CLIENTE = 'prueba-regresion', NOMBRE = 'Cliente de prueba', MES = '2026-11';
-  const V_ARCHIVO = 38, V_IDB = 43;   // IndexedDB 43 y v38 desde la 5.32 (una tarea personal o de varios clientes, D-836); IndexedDB 42 y v37 desde la 5.23 (la entrega de una sesión, D-783); IndexedDB 41 y v36 desde la 5.15 (un cobro en efectivo, D-732); IndexedDB 40 y v35 desde la 5.08 (seis claves más en los avisos, D-645); IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
+  const V_ARCHIVO = 39, V_IDB = 44;   // IndexedDB 44 y v39 desde la 5.34 (un aviso «a su hora», D-858); IndexedDB 43 y v38 desde la 5.32 (una tarea personal o de varios clientes, D-836); IndexedDB 42 y v37 desde la 5.23 (la entrega de una sesión, D-783); IndexedDB 41 y v36 desde la 5.15 (un cobro en efectivo, D-732); IndexedDB 40 y v35 desde la 5.08 (seis claves más en los avisos, D-645); IndexedDB 39 y v34 desde la 5.07 (el estado de un cliente, D-637); IndexedDB 38 y v33 desde la 5.00 (el vídeo de un reel, D-599); IndexedDB 37 y v32 desde la 4.99 (el fin de una tarea de varios días, D-590); IndexedDB 36 y v31 desde la 4.77 (los avisos, D-471); IndexedDB 35 y v30 desde la 4.73 (los seguidores en «Cómo fue», D-430); IndexedDB 34 y v29 desde la 4.68 (el mes en el nombre, D-415); IndexedDB 33 y v28 desde la 4.65 (las campañas, D-391); IndexedDB 32 y v27 desde la 4.63 (las preguntas, la hora de una tarea y las notas hechas, D-383 a D-385); IndexedDB 31 y v26 desde la 4.61 (el ojo de las tareas y notas de un esporádico, D-378); 30 y v25 desde la 4.60 (el cobro libre de un esporádico, sin sesión, D-377); 29 y v24 desde la 4.59 (el IVA de acuerdos y facturas, «Sin IVA» del cliente y los paquetes con permanencia, lo que no incluyen y sus condiciones, D-374, D-375); 28 y v23 desde la 4.58 (la huella de lo demás de su web, en «enviados», D-372); 27 y v22 desde la 4.54 (los estilos, lo enviado a la web y los meses provisionales, D-355, D-356, D-358); 26 y v21 desde la 4.51 (los acuerdos y los paquetes, D-305 a D-307); 25 y v20 desde la 4.47 (el acuerdo, el servicio, las entregas y la reunión, D-288 a D-292); 24 desde la 4.33 (la marca «copia» de una foto que bajó como copia de trabajo, D-259); 23 desde la 4.32 (la nube, almacén 'nube', D-253); 22 desde la 4.31 (el diario de cambios, D-250); v19 y 21 desde la 4.27 (el porqué y cómo fue de cada mes, el almacén 'meses', D-238); v18 y 20 desde la 4.26 (cobros y sus facturas en PDF, la cuota de un cliente, D-232); v17 y 19 desde la 4.24 (varios clientes, fin y plantillas de material de una sesión, D-217 a D-220); v16 y 18 desde la 4.22 (sesiones, esporádicos, material y el almacén 'tfotos', D-206 a D-208); la versión del archivo de «⇅ Exportar» y la de IndexedDB: v8 y 10 desde la 3.91 (D-119); v9 y 11 desde la 3.92 (D-120); v10 y 12 desde la 3.95 (D-124); v11 y 13 desde la 4.01 (D-130); v12 y 14 desde la 4.15 (D-179); v13 y 15 desde la 4.16 (D-180); v14 y 16 desde la 4.17 (D-183); v15 y 17 desde la 4.19 (D-193)
   // la batería va con el reloj de la mesa parado antes de sus fechas (noviembre de 2026): nada vence ni pasa solo a Publicado
   // salvo en las pruebas que lo adelantan (D-120)
   const RELOJ_PRUEBAS = Date.parse('2026-10-01T10:00:00+02:00');
@@ -16554,7 +16554,7 @@
 
   prueba('IN7', 'Datos nuevos de su web (D-372): IndexedDB 28 y archivo v23; la huella viaja en «Exportar» y vuelve al importar; un archivo v22 se sigue importando', async () => {
     await tablero([pub(1)]);
-    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [43, 43, 38], 'las versiones');   // 43 y v38 desde la 5.32 (D-836), a propósito; 42 y v37 desde la 5.23 (D-783), a propósito; 41 y v36 desde la 5.15 (D-732), a propósito; 40 y v35 desde la 5.08 (D-645), a propósito; 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
+    igual([M._in.xfer.IDB, V_IDB, V_ARCHIVO], [44, 44, 39], 'las versiones');   // 44 y v39 desde la 5.34 (D-858), a propósito; 43 y v38 desde la 5.32 (D-836), a propósito; 42 y v37 desde la 5.23 (D-783), a propósito; 41 y v36 desde la 5.15 (D-732), a propósito; 40 y v35 desde la 5.08 (D-645), a propósito; 39 y v34 desde la 5.07 (D-637), a propósito; 38 y v33 desde la 5.00 (D-599), a propósito; 37 y v32 desde la 4.99 (D-590), a propósito; 36 y v31 desde la 4.77 (D-471), a propósito; 35 y v30 desde la 4.73 (D-430), a propósito; 34 y v29 desde la 4.68 (D-415), a propósito; 33 y v28 desde la 4.65 (D-391), a propósito; 31 y v26 desde la 4.61 (D-378); 30 y v25 desde la 4.60 (D-377); 29 y v24 desde la 4.59 (D-374, D-375), a propósito
     const k = '~huella:' + M._in.S.key;
     igual(await M._in.envPoner([{ cliente: CLIENTE, slot: k, huella: 'a'.repeat(64), url: 'https://in7.test', at: '2026-11-20T10:00:00.000Z' }]), 1, 'la huella no se guarda');
     ok(!M._in.xfer.envRecValido({ cliente: CLIENTE, slot: k, huella: 'no', url: '', at: '2026-11-20T10:00:00.000Z' }), 'entra una huella mal formada');
@@ -30413,7 +30413,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [38, 43], 'las versiones');   // al día a propósito: v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783); v36 e IndexedDB 41 desde la 5.15 (D-732); v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [39, 44], 'las versiones');   // al día a propósito: v39 e IndexedDB 44 desde la 5.34 (D-858); v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783); v36 e IndexedDB 41 desde la 5.15 (D-732); v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -32285,7 +32285,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         const PAG = [
           ['pub', 'Publicaciones Fotos, carruseles y reels', ['Mientras falte programarla', 'Cuando ya está programada', 'Reels, que publicas a mano', 'Resumen'], [['pfalta', 'Falta programar 2 días antes y 2 h antes'], ['ppub', 'Al publicarse Lo confirma Zernio'], ['fallo', 'Si no se publica o sale a medias Lo dice Zernio'], ['reel', 'A su hora «Reel para publicar»'], ['resumen', 'Lo publicado hoy A las 21:00']], [], 'Un reel cuenta como programado cuando lo marcas tú; hasta entonces recibe los mismos «Falta programar».'],
           ['his', 'Historias Las mismas reglas que las publicaciones', ['Mientras falte programarla', 'Cuando ya está programada'], [['hfalta', 'Falta programar 2 días antes y 2 h antes'], ['hpub', 'Al publicarse Lo confirma Zernio'], ['hfallo', 'Si no se publica o sale a medias Lo dice Zernio']], []],
-          ['tar', 'Tareas La que no tiene hora cuenta a las 09:00.', [], [['tar', 'Antes de su hora']], ['Antes de su hora 1 h antes']],
+          ['tar', 'Tareas La que no tiene hora cuenta a las 09:00.', [], [['tar', 'Antes o a su hora']], ['Antes o a su hora 1 h antes']],
           ['ses', 'Sesiones y reuniones', [], [['ses', 'Antes de que empiece']], ['Antes de que empiece El día antes, a las 18:00 · 30 min antes']],
           ['ent', 'Entregas Su día cuenta a las 09:00.', [], [['ent', 'Antes de su día']], ['Antes de su día 1 día antes']],
           ['cmp', 'Campañas Cada fecha cuenta a las 09:00.', [], [['cmp', 'Antes de cada fecha']], ['Antes de cada fecha 1 día antes']],
@@ -32384,7 +32384,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
           W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]').click();
           let h = await hojaCara('.mv-av-g1', 'la hoja del «cuándo»');
           igual(mvTxt(h.querySelector('h2')), 'Tareas', 'su título');
-          igual([...h.querySelectorAll('.mv-av-g1 [role="checkbox"]')].map(x => [mvTxt(x), x.getAttribute('aria-checked')]), [['1 h antes', 'true'], ['3 h antes', 'false'], ['1 día antes', 'false'], ['1 semana antes', 'false'], ['1 mes antes', 'false'], ['Personalizado', 'false']], 'las seis');
+          igual([...h.querySelectorAll('.mv-av-g1 [role="checkbox"]')].map(x => [mvTxt(x), x.getAttribute('aria-checked')]), [['A su hora', 'false'], ['1 h antes', 'true'], ['3 h antes', 'false'], ['1 día antes', 'false'], ['1 semana antes', 'false'], ['1 mes antes', 'false'], ['Personalizado', 'false']], 'las suyas');   // al día a propósito (D-856): en las tareas, también a su hora
           h.querySelector('[data-av-f="1h"]').click(); await espera(40);
           h.querySelector('[data-av-a="listo"]').click(); await espera(60);
           igual(mvTxt(W.document.querySelector('#movil .hoja .mv-av-err')), 'Marca al menos uno: para no recibir ninguno, quita su casilla en «Avisos».', 'sin ninguna');
@@ -32409,7 +32409,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
           const f = W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]'); ok(f.disabled && f.getAttribute('aria-busy') === 'true' && /3 h antes · 2 h antes/.test(mvTxt(f)), 'no se ve al momento: ' + mvTxt(f));
           C.corte.demora = 0; await yeGuardado('«Guardado»');
           igual(M.avisos.ajustes().tipos.tar, { on: false, cuando: ['3h', { n: 2, u: 'h' }] }, 'lo guardado');
-          await hasta(() => mvTxt(W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]')) === 'Antes de su hora 3 h antes · 2 h antes', 4000, 'la fila con lo nuevo');
+          await hasta(() => mvTxt(W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]')) === 'Antes o a su hora 3 h antes · 2 h antes', 4000, 'la fila con lo nuevo');
           igual(W.document.querySelector('#movil [data-a="avaj"][data-k="tar"]').getAttribute('aria-checked'), 'false', 'se encendió');
         } finally { await C.fin(); }
       });
@@ -43339,7 +43339,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         ok(/ \+1/.test(res) && !/ ·/.test(res) && (res.match(/·/g) || []).length === 2, 'el resumen de Tareas: tres, «+1» y «·» pegado a lo de antes: ' + JSON.stringify(res));
         await irMovil('#avisos/tar', '#movil .mv-av-tb[data-k="tar"]');
         const tb = W.document.querySelector('#movil .mv-av-tb[data-k="tar"]');
-        ok(tb.getAttribute('aria-label').startsWith(mvTxt(tb.querySelector('.v')).split(' ')[0] + ' ') && tb.getAttribute('aria-label').startsWith('Antes de su hora: '), 'el botón del «cuándo» sin el nombre que se ve: ' + tb.getAttribute('aria-label'));
+        ok(tb.getAttribute('aria-label').startsWith(mvTxt(tb.querySelector('.v')).split(' ')[0] + ' ') && tb.getAttribute('aria-label').startsWith('Antes o a su hora: '), 'el botón del «cuándo» sin el nombre que se ve: ' + tb.getAttribute('aria-label'));
         W.localStorage.setItem('mesa-movil-ops11', JSON.stringify([{ id: 'ophg10', at: Date.now(), estado: 'nueva', slot: 'tar', campo: 'avAjuste', valor: { on: false }, visto: { on: true }, nombre: 'Tareas' }]));
         M.movil.pintar(); await espera(60);
         ok(W.document.querySelector('#movil .mv-av-tb[data-k="tar"] .mv-gira'), 'guardando su sí o no, sin el aro en su «cuándo»');
@@ -45145,7 +45145,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await jqCargar(jqCob('jq3-a', { cobrada: '2026-12-02', efectivo: true }), jqCob('jq3-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20', cobrada: '2026-11-10' }));
       const antes = [await jqRec('jq3-a'), await jqRec('jq3-b')];
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual([d.v, M._in.xfer.IDB], [38, 43], 'las versiones');   // al día a propósito: v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783)
+      igual([d.v, M._in.xfer.IDB], [39, 44], 'las versiones');   // al día a propósito: v39 e IndexedDB 44 desde la 5.34 (D-858); v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783)
       igual(d.cobros.find(r => r.id === 'jq3-a').efectivo, true, 'el archivo no lo lleva');
       await M._test.cobBorrarTodo(); let r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); await CB().leer(true);
       igual([await jqRec('jq3-a'), await jqRec('jq3-b')], antes, 'la vuelta no es la ida');
@@ -46656,7 +46656,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     await jyListo();
     try {
       await jxEsp('jy3e', 'Taller JY3'); await jySes('jy3a', 'jy3e', '2027-01-05', { entrega: { entregada: '2027-01-08', fecha: '2027-01-10' }, hecha: '2027-01-08T10:00:00.000Z' }); await jySes('jy3b', 'jy3e', '2027-01-06', { entrega: { entregada: '', fecha: '2027-01-20' } });
-      const antes = [await jyRec('jy3a'), await jyRec('jy3b')], d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()); igual([d.v, M._in.xfer.IDB], [38, 43], 'las versiones'); /* al día a propósito (D-836) */ igual(d.tareas.find(t => t.id === 'jy3a').entrega, { entregada: '2027-01-08', fecha: '2027-01-10' }, 'el archivo no la lleva');
+      const antes = [await jyRec('jy3a'), await jyRec('jy3b')], d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()); igual([d.v, M._in.xfer.IDB], [39, 44], 'las versiones'); /* al día a propósito (D-858) */ igual(d.tareas.find(t => t.id === 'jy3a').entrega, { entregada: '2027-01-08', fecha: '2027-01-10' }, 'el archivo no la lleva');
       await sinTareas(); let r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); igual([await jyRec('jy3a'), await jyRec('jy3b')], antes, 'la vuelta no es la ida');
       const v36 = JSON.parse(json(d)); v36.v = 36; v36.tareas.forEach(t => { delete t.entrega; }); await sinTareas(); r = await M.importData(v36, { confirm: false }); ok(r && !r.error, 'un v36 no entra: ' + json(r)); igual((await jyRec('jy3a')).entrega, undefined, 'el de antes');
       const n = JSON.parse(json(d)); n.tareas.find(t => t.id === 'jy3a').at = new Date(M._in.ahora() + 60000).toISOString(); r = await M.importData(n, { confirm: false }); ok(r && !r.error, json(r)); igual((await jyRec('jy3a')).entrega, { entregada: '2027-01-08', fecha: '2027-01-10' }, 'el más nuevo del archivo');
@@ -47882,7 +47882,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
 
   prueba('SF27', '«Exportar» v38 e IndexedDB 43 (D-836, criterio de D-060): exportar, borrar e importar devuelve las tres iguales; un archivo v37 entra como siempre; una «personal» mal escrita se rechaza; una Mesa anterior no abre esta base; en «Exportar todo», la de dos va en el archivo de cada cliente y la personal solo en el general', async () => {
     await sgMac(async () => {
-      const { p, u, d } = await sgTres(), los = async () => [await sgT(p.id), await sgT(u.id), await sgT(d.id)], antes = await los(), D0 = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()); igual([D0.v, M._in.xfer.IDB], [38, 43], 'las versiones');
+      const { p, u, d } = await sgTres(), los = async () => [await sgT(p.id), await sgT(u.id), await sgT(d.id)], antes = await los(), D0 = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()); igual([D0.v, M._in.xfer.IDB], [39, 44], 'las versiones'); /* al día a propósito (D-858) */
       await sinTareas(); let r = await M.importData(D0, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); igual(await los(), antes, 'la vuelta no es la ida');
       const v37 = JSON.parse(json(D0)); v37.v = 37; v37.tareas = v37.tareas.filter(t => t.id === u.id); await sinTareas(); r = await M.importData(v37, { confirm: false }); ok(r && !r.error, 'un v37 no entra: ' + json(r)); igual(await sgT(u.id), antes[1], 'la de un v37');
       for (const [k, v] of [['personal', 'sí'], ['personal', 1], ['clientes', 'sf-zeta'], ['clientes', [CLIENTE, 7]]]) { const m = JSON.parse(json(D0)); m.tareas.find(t => t.id === d.id)[k] = v; r = await M.importData(m, { confirm: false }); ok(r && /dañado/.test(r.error || ''), `entra ${k}: ${json(v)}`); }
@@ -48136,6 +48136,131 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     igual(await M.nube.buzon(), { hechas: 0, dichas: 0 }, 'sin la nube encendida');
   }));
   // ---- /sin-frontera · lote 4 ----
+
+  // ---- sin-frontera · lote 6 ----
+  // El aviso «a su hora» (D-856 a D-858): '0' en el núcleo, el globo del Mac, las hojas del iPhone, el buzón y el archivo
+  const siHoy = '2026-11-05T09:00:00+01:00', siSeis = ['0', '1h', '3h', '1d', '1s', '1m'];
+  const siCon = async fn => { relojEn(siHoy); try { await sinTareas(); await tablero([pub(1, 'Foto', 20)]); await M._test.avBorrarTodo(); await fn(); } finally { if (M.avisosUI) M.avisosUI.cerrar(); relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); } };
+  const siOps = root => [...root.querySelectorAll('[data-av-op]')].map(b => [mvTxt(b.querySelector('.av-ot')), b.getAttribute('aria-checked'), b.disabled]);
+  const siFilas = h => [...h.querySelectorAll('.mv-av-g1 [role="checkbox"]')].map(b => [mvTxt(b), b.getAttribute('aria-checked'), b.disabled]);
+  const siMomentos = (f, l) => M.avisos.momentos(f, l).map(t => new Date(t).toISOString());
+
+  prueba('SF110', 'Una tarea avisa a su hora (D-856): el momento es su hora exacta, o las 09:00 de su día si no tiene, también al cambiar la hora de invierno; la lista del servidor lleva ese momento, dice «Hoy» y abre Tareas; se llama «A su hora», o «Ese día» sin hora; solo la ofrecen las tareas', async () => {
+    igual([siMomentos('2026-11-06T17:30:00+01:00', ['0']), siMomentos('2026-11-06', ['0']), siMomentos('2026-03-29', ['0']), siMomentos('2026-10-25T10:00:00+01:00', ['0', '1h'])], [['2026-11-06T16:30:00.000Z'], ['2026-11-06T08:00:00.000Z'], ['2026-03-29T07:00:00.000Z'], ['2026-10-25T09:00:00.000Z', '2026-10-25T08:00:00.000Z']], 'sus momentos');
+    igual([M.avisos.texto(['0']), M.avisos.texto(['0', '1h'], '2026-11-06'), M.avisos.texto(['0', '1d'], '2026-11-06T17:30:00+01:00'), M.avisos.corto(['0', '1d'], '2026-11-06'), M.avisos.corto(['0']), M.avisos.texto1('1h', '2026-11-06')], ['A su hora', 'Ese día · 1 h antes', 'A su hora · 1 día antes', 'Ese día +1', 'A su hora', '1 h antes'], 'su nombre');
+    igual(M.avisos.TIPOS.map(k => [k, M.avisos.opciones(k)[0]]), M.avisos.TIPOS.map(k => [k, k === 'tar' ? '0' : '1h']), 'quién la ofrece'); igual([M.avisos.opciones('tar'), M.avisos.opciones('ses', ['0'])], [siSeis, siSeis], 'su orden, y una que ya la tenía');
+    igual(M.avisos.FIJAS, ['1h', '3h', '1d', '1s', '1m'], 'las de siempre');
+    await siCon(async () => {
+      await jzPone([{ id: 'tksf110a', txt: 'SF110 con hora', fecha: '2026-11-06', hora: '17:30' }, { id: 'tksf110b', txt: 'SF110 sin hora', fecha: '2026-11-07' }, { id: 'tksf110c', txt: 'SF110 como las tareas', fecha: '2026-11-08', hora: '00:15' }]);
+      for (const [id, c] of [['tksf110a', ['0', '1d']], ['tksf110b', ['0']]]) ok((await M.avisos.cosa('tar|' + id, c)).ok, 'sin su aviso: ' + id);
+      ok((await M.avisos.tipo('tar', { on: true, cuando: ['0'] })).ok, 'el de las tareas');
+      const L = (await M.avisos.lista()).avisos.filter(a => a.tipo === 'tar').map(a => [a.k, a.t, a.titulo, a.abrir]).sort((a, b) => (a[1] < b[1] ? -1 : 1));
+      igual(L, [['tar|tksf110a|2026-11-05T16:30:00.000Z', '2026-11-05T16:30:00.000Z', 'Mañana 17:30 · SF110 con hora', 'tareas/semana/2026-11-06'], ['tar|tksf110a|2026-11-06T16:30:00.000Z', '2026-11-06T16:30:00.000Z', 'Hoy 17:30 · SF110 con hora', 'tareas'], ['tar|tksf110b|2026-11-07T08:00:00.000Z', '2026-11-07T08:00:00.000Z', 'Hoy · SF110 sin hora', 'tareas'], ['tar|tksf110c|2026-11-07T23:15:00.000Z', '2026-11-07T23:15:00.000Z', 'Hoy 00:15 · SF110 como las tareas', 'tareas']], 'la lista');
+    });
+  });
+
+  prueba('SF111', 'Lo guardado (D-856, D-857): «A su hora» se guarda, se lee otra vez y no se repite; con las seis marcadas, cabe; siete, no, ni un valor parecido, y lo que había sigue; el iPhone la aplica con lo que vio, y con otra cosa allí, pregunta', async () => {
+    await siCon(async () => {
+      const ref = 'tar|tksf111', pon = c => M.avisos.cosa(ref, c); await jzPone([{ id: 'tksf111', txt: 'SF111', fecha: '2026-11-09', hora: '10:00' }]);
+      ok((await pon(['0', '1h', '0'])).ok, 'no se guarda'); await M.avisos.leer(); igual([M.avisos.propio(ref), (await M._in.idbGet('avisos', 'c|' + ref)).cuando], [['0', '1h'], ['0', '1h']], 'lo guardado');
+      ok((await pon(siSeis)).ok, 'seis no caben'); for (const m of [[...siSeis, { n: 2, u: 'd' }], [0], ['00'], ['']]) ok((await pon(m)).error, 'entra ' + json(m)); igual(M.avisos.propio(ref), siSeis, 'lo que había');
+    });
+    await sfCon([{ id: 'tksf111', txt: 'SF111', fecha: '2026-11-09', hora: '10:00' }], async () => {
+      const ref = 'tar|tksf111', op = (valor, visto) => xfAplica({ slot: ref, campo: 'avisoCosa', valor: { cuando: valor }, visto: { cuando: visto } }); let r = await op(siSeis, null); ok(r.ok, 'las seis: ' + json(r)); r = await op([...siSeis, { n: 2, u: 'd' }], siSeis); ok(r.error, 'siete, desde el iPhone: ' + json(r)); r = await op(['0'], siSeis); ok(r.ok, 'el iPhone: ' + json(r)); igual(M.avisos.propio(ref), ['0'], 'lo del iPhone'); r = await op(['1h'], ['3h']); igual(r.choque && r.choque.ahora, { cuando: ['0'] }, 'sin preguntar: ' + json(r)); igual(M.avisos.propio(ref), ['0'], 'el choque escribió');
+      r = await xfAplica({ slot: 'tar', campo: 'avisoTipo', valor: { cuando: ['0', '1d'] }, visto: { on: false, cuando: ['1h'] } }); ok(r.ok, 'el de las tareas: ' + json(r)); igual(M.avisos.ajustes().tipos.tar, { on: false, cuando: ['0', '1d'] }, 'el de las tareas');
+    });
+  });
+
+  prueba('SF112', 'En el globo del Mac (D-856, D-857): una tarea con hora ofrece «A su hora» la primera, con su momento al marcarla, y una sin hora «Ese día»; se guarda y la fila lo dice; al llegar a seis, las demás se apagan y lo dice, y al quitar una vuelven; una sesión y una publicación, como siempre', async () => {
+    await hasta(() => M.avisosUI, 8000, 'avisos.js');
+    await siCon(async () => {
+      const con = await M.personal.tarea({ txt: 'SF112 con hora', fecha: '2026-11-24', hora: '09:30' }), sin = await M.personal.tarea({ txt: 'SF112 sin hora', fecha: '2026-11-25' });
+      const chip = id => q(`.pp-card .av-fila[data-av-ref="tar|${id}"]`), abre = async id => { await M.personal._p.cargarTK(); M.personal._p.abrirCard(id); await hasta(() => chip(id), 3000, 'su chip'); chip(id).click(); await hasta(() => q('.av-pop'), 2000, 'el globo'); q('.av-pop [data-av-modo="propio"]').click(); }, listo = async () => { q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre'); }, marca = k => q(`.av-pop [data-av-op="${k}"]`).click(), solo = k => { for (const b of qa('.av-pop [data-av-op][aria-checked="true"]').map(x => x.dataset.avOp)) if (b !== k) marca(b); if (q(`.av-pop [data-av-op="${k}"]`).getAttribute('aria-checked') !== 'true') marca(k); };
+      await abre(con.id); igual(siOps(q('.av-pop')).map(x => x[0].replace(/ (Mar|Lun).*/, '')), ['A su hora', '1 h antes', '3 h antes', '1 día antes', '1 semana antes', '1 mes antes', 'Personalizado'], 'las suyas');
+      solo('0');
+      igual(siOps(q('.av-pop')).filter(x => x[1] === 'true').map(x => x[0]), ['A su hora ' + q('.av-pop [data-av-op="0"] .av-cu').textContent], 'solo ella'); ok(/24 nov · 09:30/.test(q('.av-pop [data-av-op="0"] .av-cu').textContent), 'su momento: ' + q('.av-pop [data-av-op="0"] .av-cu').textContent);
+      await listo(); await hasta(() => json(M.avisos.propio('tar|' + con.id)) === '["0"]', 3000, 'no se guardó: ' + json(M.avisos.propio('tar|' + con.id))); await hasta(() => chip(con.id) && /A su hora/.test(mvTxt(chip(con.id))), 3000, 'la fila: ' + mvTxt(chip(con.id))); igual(chip(con.id).title, 'Aviso: A su hora', 'su título');
+      chip(con.id).click(); await hasta(() => q('.av-pop'), 2000, 'el globo otra vez'); for (const k of ['1h', '3h', '1d', '1s', '1m']) marca(k); const ops = siOps(q('.av-pop'));
+      igual([ops.filter(x => x[1] === 'true').length, ops[6].slice(1), mvTxt(q('.av-pop .av-max'))], [6, ['false', true], 'Como mucho 6.'], 'con seis'); marca('pz'); igual(siOps(q('.av-pop'))[6][1], 'false', 'la séptima se marca');
+      marca('1m'); igual([siOps(q('.av-pop')).some(x => x[2]), !!q('.av-pop .av-max')], [false, false], 'con cinco'); marca('pz'); igual([siOps(q('.av-pop'))[5].slice(1), siOps(q('.av-pop'))[6].slice(1)], [['false', true], ['true', false]], 'con «Personalizado» de sexta');
+      await listo(); await hasta(() => (M.avisos.propio('tar|' + con.id) || []).length === 6, 3000, 'las seis no se guardaron: ' + json(M.avisos.propio('tar|' + con.id))); igual(M.avisos.propio('tar|' + con.id).slice(0, 5), ['0', '1h', '3h', '1d', '1s'], 'su orden');
+      M.personal._p.cerrarCard(true); await abre(sin.id); igual(siOps(q('.av-pop'))[0][0].slice(0, 7), 'Ese día', 'sin hora'); solo('0'); ok(/25 nov · 09:00/.test(q('.av-pop [data-av-op="0"] .av-cu').textContent), 'sin hora, su momento'); await listo();
+      await hasta(() => json(M.avisos.propio('tar|' + sin.id)) === '["0"]', 3000, 'sin hora no se guardó: ' + json(M.avisos.propio('tar|' + sin.id))); await hasta(() => chip(sin.id) && /Ese día/.test(mvTxt(chip(sin.id))), 3000, 'la fila sin hora: ' + mvTxt(chip(sin.id))); M.personal._p.cerrarCard(true);
+      // lo demás, como siempre
+      const b = W.document.createElement('div'); q('.side').append(b); try { for (const [ref, tipo] of [['tar|ss-sf112', 'ses'], [`pub|${M._in.S.key}|r1`, 'pub'], ['ent|sf112', 'ent'], ['cob|sf112', 'cob']]) { b.innerHTML = M.avisosUI.fila(ref, tipo, '2026-11-20'); b.firstChild.click(); await hasta(() => q('.av-pop'), 2000, 'el globo de ' + tipo); q('.av-pop [data-av-modo="propio"]').click(); igual([siOps(q('.av-pop')).length, !!q('.av-pop [data-av-op="0"]')], [6, false], tipo + ' la ofrece'); M.avisosUI.cerrar(); await espera(60); } } finally { b.remove(); }
+    });
+  });
+
+  prueba('SF113', 'La campana de «Nueva tarea» del Mac (D-588, D-856): sin hora todavía, ofrece «Ese día»; al crearla, la tarea lleva su aviso', async () => {
+    await tablero([pub(1, 'Foto', 10)]); await sinTareas(); await M._test.avBorrarTodo(); relojEn(siHoy);
+    try {
+      await hasta(() => M.avisosUI, 8000, 'avisos.js'); await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('2026-11-25', ''); const cam = () => q('.pp-nueva [data-pp="naviso"]'); await hasta(cam, 2000, 'la campana');
+      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo'); q('.av-pop [data-av-modo="propio"]').click(); igual(siOps(q('.av-pop'))[0][0].slice(0, 7), 'Ese día', 'la primera'); if (siOps(q('.av-pop'))[0][1] !== 'true') q('.av-pop [data-av-op="0"]').click(); if (siOps(q('.av-pop'))[1][1] === 'true') q('.av-pop [data-av-op="1h"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      igual(mvTxt(cam()), 'Ese día', 'la campana'); const i = q('[data-pp="nueva"]'); i.focus(); i.value = 'Tarea SF113'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const t = await geTarea('Tarea SF113'); await hasta(() => json(M.avisos.propio('tar|' + t.id)) === '["0"]', 3000, 'su aviso: ' + json(M.avisos.propio('tar|' + t.id)));
+    } finally { if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', ''); paginaCerrada(); relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); }
+  });
+
+  prueba('SF114', 'En «Avisos» del iPhone (D-856): la casilla de Tareas dice «Antes o a su hora» y su «cuándo» empieza por «A su hora», que se guarda y se ve en la fila y en el resumen; las sesiones, las entregas, las campañas y las facturas no la ofrecen', async () => {
+    const key = await tableroMovil(); await M._test.avBorrarTodo();
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          for (const [pg, k] of [['ses', 'ses'], ['ent', 'ent'], ['cmp', 'cmp'], ['fac', 'cob']]) { await irMovil('#avisos/' + pg, `#movil [data-a="avcuando"][data-k="${k}"]`); clicCara(`#movil [data-a="avcuando"][data-k="${k}"]`); const h = await hojaCara('.mv-av-g1', 'la hoja de ' + k); igual([siFilas(h)[0][0], !!h.querySelector('[data-av-f="0"]')], ['1 h antes', false], k + ' la ofrece'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); ruEsc(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre'); }
+          await irMovil('#avisos/tar', '#movil [data-a="avcuando"][data-k="tar"]'); const fila = () => mvTxt(W.document.querySelector('#movil [data-a="avcuando"][data-k="tar"]')); igual(fila(), 'Antes o a su hora 1 h antes', 'su casilla');
+          clicCara('#movil [data-a="avcuando"][data-k="tar"]'); const h = await hojaCara('.mv-av-g1', 'la hoja'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); igual(mvTxt(h.querySelector('.ex')), 'Antes o a la hora de cada tarea; la que no tiene hora cuenta a las 09:00.', 'lo que dice'); igual(siFilas(h).map(x => x[0]), ['A su hora', '1 h antes', '3 h antes', '1 día antes', '1 semana antes', '1 mes antes', 'Personalizado'], 'las suyas');
+          ok(h.querySelector('[data-av-f="0"]').getBoundingClientRect().height >= 44, 'su fila, de menos de 44'); h.querySelector('[data-av-f="0"]').click(); await espera(40); h.querySelector('[data-av-f="1h"]').click(); await espera(40); sinAviso(); h.querySelector('[data-av-a="listo"]').click(); await yeGuardado('«Guardado»');
+          igual(M.avisos.ajustes().tipos.tar, { on: false, cuando: ['0'] }, 'lo guardado'); await hasta(() => fila() === 'Antes o a su hora A su hora', 4000, 'la fila: ' + fila()); sinAviso(); clicCara('#movil [data-a="avaj"][data-k="tar"]'); await yeGuardado('encenderlo');
+          await irMovil('#avisos', '#movil [data-ir="avisos/tar"]'); igual(mvTxt(W.document.querySelector('#movil [data-ir="avisos/tar"]')), 'Tareas A su hora', 'el resumen');
+        } finally { await C.fin(); }
+      });
+    } finally { await yeFin(); }
+  });
+
+  prueba('SF115', 'En la hoja de una tarea del iPhone (D-856, D-857): sin hora ofrece «Ese día», con su momento a las 09:00, y con hora «A su hora»; se guarda y la fila lo dice; con seis marcadas, las demás se apagan; una sesión no la ofrece', async () => {
+    const key = await tableroMovil(); await sinTareas(); await M._test.avBorrarTodo(); await jzPone([{ id: 'tksf115a', txt: 'SF115 sin hora', fecha: '2026-11-12' }, { id: 'tksf115b', txt: 'SF115 con hora', fecha: '2026-11-12', hora: '18:45' }]); await taSes('ss-sf115', { txt: 'SF115 sesión', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE], clase: 'foto' });
+    try {
+      await enMovilPagina(async () => {
+        const C = await nubeCara(key);
+        try {
+          relojEn(siHoy); await M.movil.releer();
+          const abre = async id => { await irMovil('#tareas', '#movil .titulo'); await irMovil('#tareas/semana', `#movil [data-a="tver"][data-id="${id}"]`); clicCara(`#movil [data-a="tver"][data-id="${id}"]`); const h = await hojaCara('[data-ed-abre="aviso"]', 'la hoja'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); h.querySelector('[data-ed-abre="aviso"]').click(); await espera(60); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'su propio aviso'); return h; };
+          for (const [id, nom, llega] of [['tksf115a', 'Ese día', 'Jue 12 nov · 09:00'], ['tksf115b', 'A su hora', 'Jue 12 nov · 18:45']]) {
+            const h = await abre(id); igual(siFilas(h)[0], [nom, 'false', false], 'la primera de ' + id); h.querySelector('[data-av-f="0"]').click(); await espera(40); h.querySelector('[data-av-f="1h"]').click(); await espera(40); igual([yeMarcadas(h), mvTxt(h.querySelector('[data-ed-abre="aviso"] .v'))], [[`${nom} ${llega}`], `${nom} Su propio aviso`], 'marcada en ' + id);
+            sinAviso(); h.querySelector('[data-ed-a="guardar"]').click(); await yeGuardado('«Guardado»'); igual(M.avisos.propio('tar|' + id), ['0'], 'lo guardado de ' + id); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'que se cierre');
+          }
+          const h = await abre('tksf115a'); igual(mvTxt(h.querySelector('[data-ed-abre="aviso"] .v')), 'Ese día Su propio aviso', 'la fila al volver'); for (const f of ['1h', '3h', '1d', '1s', '1m']) { h.querySelector(`[data-av-f="${f}"]`).click(); await espera(30); } igual([siFilas(h).filter(x => x[1] === 'true').length, siFilas(h)[6].slice(0, 3), mvTxt(h.querySelector('.mv-av-max'))], [6, ['Personalizado', 'false', true], 'Como mucho 6.'], 'con seis'); ruEsc(); await espera(400); { const no = W.document.querySelector('#movil .hoja.on [data-r="si"], #movil .hoja.on [data-r="descartar"]'); if (no) { no.click(); await espera(400); } }
+          await irMovil('#ses/ss-sf115', '#movil [data-a="avcosa"]'); clicCara('#movil [data-a="avcosa"]'); const s = await hojaCara('[data-av-m="propio"]', 'la hoja de la sesión'); await hasta(() => s.classList.contains('on'), 1500, 'abierta'); s.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(s).length, 1500, 'el suyo'); ok(!s.querySelector('[data-av-f="0"]') && siFilas(s)[0][0] === '1 h antes', 'una sesión la ofrece');
+        } finally { await C.fin(); }
+      });
+    } finally { relojVuelve(); await sinTareas(); await yeFin(); }
+  });
+
+  prueba('SF116', 'La campana de la barra de Tareas del iPhone (D-581, D-856): una tarea nueva, aún sin hora, ofrece «Ese día»; la campana lo dice y la tarea se crea con él', async () => {
+    await gdEnCara(async C => {
+      await irMovil('#tareas/sinfecha', '#movil .mv-nb[data-nb="t"] [data-nueva]'); gdEscribe('Tarea SF116'); await gdFecha('2026-11-12'); clicCara('#movil .mv-nb[data-nb="t"] [data-a="naviso"]'); const h = await hojaCara('[data-av-m="propio"]', 'la hoja de la campana'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); h.querySelector('[data-av-m="propio"]').click(); await hasta(() => yeMarcadas(h).length, 1500, 'dibujado');
+      igual(siFilas(h)[0][0], 'Ese día', 'la primera'); h.querySelector('[data-av-f="0"]').click(); await espera(40); h.querySelector('[data-av-f="1h"]').click(); await espera(40); h.querySelector('[data-av-a="listo"]').click(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, '«Listo»'); await espera(60);
+      const b = W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-a="naviso"]'); igual([mvTxt(b), b.getAttribute('aria-label')], ['Ese día', 'Aviso: Ese día'], 'la campana'); sinAviso(); gdIntro(); await hasta(async () => (await tareaDe('Tarea SF116')).length, 15000, 'crearla'); const t = (await tareaDe('Tarea SF116'))[0]; await hasta(() => json(M.avisos.propio('tar|' + t.id)) === '["0"]', 8000, 'su aviso: ' + json(M.avisos.propio('tar|' + t.id)));
+    });
+  });
+
+  prueba('SF117', 'Lo que pide Finanzas (D-847, D-857): un aviso «a su hora» entra por el buzón, queda guardado y arriba, otra vez es «ya», y con otra cosa en la Mesa no la pisa', async () => {
+    await shMac(async ({ u, sv, pide }) => {
+      const ref = 'tar|' + u.id, r = await pide('avisoCosa', ref, { cuando: ['0'] }, { cuando: null }); igual([r.estado, !!(r.respuesta || {}).ya], ['hecha', false], json(r.respuesta)); igual([M.avisos.propio(ref), ((sv.reg.get('avisos|c|' + ref) || {}).valor || {}).cuando], [['0'], ['0']], 'guardado y arriba');
+      const r2 = await pide('avisoCosa', ref, { cuando: ['0'] }, { cuando: null }); igual([r2.estado, r2.respuesta.ya], ['hecha', true], 'otra vez: ' + json(r2.respuesta)); const r3 = await pide('avisoCosa', ref, { cuando: ['1d'] }, { cuando: ['1h'] }); igual([r3.estado, r3.respuesta.motivo, r3.respuesta.ahora, M.avisos.propio(ref)], ['rechazada', 'cambio', { cuando: ['0'] }, ['0']], 'con otra cosa: ' + json(r3.respuesta));
+    });
+  });
+
+  prueba('SF118', '«Exportar» v39 e IndexedDB 44 (D-858, criterio de D-060): «A su hora» va y vuelve entera, la de una tarea y la del tipo; un archivo v38 entra como siempre; uno mal escrito se rechaza; una Mesa anterior no abre esta base', async () => {
+    await siCon(async () => {
+      await jzPone([{ id: 'tksf118', txt: 'SF118', fecha: '2026-11-09', hora: '10:00' }]); ok((await M.avisos.cosa('tar|tksf118', ['0', '1d'])).ok && (await M.avisos.tipo('tar', { on: true, cuando: ['0'] })).ok, 'los avisos'); const los = async () => { await M.avisos.leer(); return [M.avisos.propio('tar|tksf118'), M.avisos.ajustes().tipos.tar]; }, antes = await los(), D0 = JSON.parse(await (await M.exportAll({ returnBlob: true })).text()); igual([D0.v, M._in.xfer.IDB], [39, 44], 'las versiones'); igual(antes, [['0', '1d'], { on: true, cuando: ['0'] }], 'antes');
+      await M._test.avBorrarTodo(); let r = await M.importData(D0, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); igual(await los(), antes, 'la vuelta no es la ida');
+      const v38 = JSON.parse(json(D0)); v38.v = 38; v38.avisos = v38.avisos.map(a => (a.ref ? { ...a, cuando: ['1h'] } : { ...a, tipos: { ...a.tipos, tar: { on: true, cuando: ['3h'] } } })); await M._test.avBorrarTodo(); r = await M.importData(v38, { confirm: false }); ok(r && !r.error, 'un v38 no entra: ' + json(r)); igual(await los(), [['1h'], { on: true, cuando: ['3h'] }], 'el v38');
+      const mal = JSON.parse(json(D0)); mal.avisos.find(a => a.ref).cuando = ['00']; r = await M.importData(mal, { confirm: false }); ok(r && /dañado/.test(r.error || ''), 'entra uno mal escrito: ' + json(r)); igual((await new Promise(res => { const o = W.indexedDB.open('mesa-feed', 43); o.onsuccess = () => { o.result.close(); res('abrió'); }; o.onerror = () => res(o.error && o.error.name); })), 'VersionError', 'una Mesa con IndexedDB 43 abre esta base');
+    });
+  });
+  // ---- /sin-frontera · lote 6 ----
 
 
   window.pasarBateria = pasar;

@@ -2863,7 +2863,13 @@
           const pon = () => { const m = marcas(); [...r.el.children].forEach((f, i) => { const si = m.includes(r.opciones()[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-checked', String(si)); }); };
           const toca = i => { if (i < 0) return; alTocar(r.opciones()[i].v); pon(); if (!marcas().length) r.ir(0); };
           caja.classList.add('mv-vs'); r.el.setAttribute('aria-multiselectable', 'true'); pon();
-          r.el.addEventListener('click', e => { const f = e.target.closest('[data-i]'); if (f) toca(+f.dataset.i); });   // detrás del de rueda.js, que la lleva hasta el tocado
+          // detrás del de rueda.js, que la lleva hasta el tocado. Dos toques seguidos en nombres vecinos: Safari los junta en un doble toque y manda el segundo
+          // clic al primer nombre (lo quitaría): vale el que había debajo del dedo
+          let dedo = null; r.el.addEventListener('touchstart', e => { dedo = { f: e.target.closest('[data-i]'), t: performance.now() }; }, { passive: true });
+          r.el.addEventListener('click', e => {
+            let f = e.target.closest('[data-i]'); if (e.detail > 1 && dedo && dedo.f && dedo.f !== f && performance.now() - dedo.t < 1000) { f = dedo.f; r.ir(+f.dataset.i); }
+            if (f) toca(+f.dataset.i);
+          });
           r.el.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); toca(r.opciones().findIndex(x => x.v === r.valor())); });
         }
         c = r; caja.appendChild(r.el); r.colocar(v); ajustar();
@@ -4384,7 +4390,8 @@
     const i0 = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`), sigue = h ? st.abierta : !!i0 && D.activeElement === i0;
     nbVaciar(k); if (sigue) nbDe(k).abierta = true;   // su campo conserva el foco (y el teclado): sus tipos se quedan, para la siguiente (D-618)
     pintar();
-    if (h) h._antes = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`) || h._antes;   // se ha redibujado: al irse la pregunta, el foco vuelve al campo de ahora
+    // se ha redibujado: al irse la pregunta, el foco vuelve al campo de ahora; ya, dentro del toque: en Safari del iPhone, un foco puesto después no saca el teclado
+    if (h) { const c = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`); if (c) { h._antes = c; c.focus({ preventScroll: true }); } }
     await g;
   }
   // «¿Personal o trabajo?» (D-862): al crear una tarea sin decir para quién. «Personal» la guarda; «Trabajo» pasa, en la misma hoja, a «¿Para quién?». Cerrarla no

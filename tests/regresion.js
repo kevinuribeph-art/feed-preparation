@@ -48612,10 +48612,12 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('SF128', 'Tres tareas seguidas contestando la pregunta (D-862, D-618): cada una se guarda, y el foco vuelve cada vez al campo, vacío y con sus tipos a la vista', async () => {
+  prueba('SF128', 'Tres tareas seguidas contestando la pregunta (D-862, D-618): cada una se guarda, y el foco vuelve cada vez al campo, vacío y con sus tipos a la vista, y en el mismo toque: en Safari del iPhone, puesto un instante después no saca el teclado', async () => {
     await l8En(async () => {
       for (const [txt, ...de] of [['SH128 una', 'personal'], ['SH128 dos', 'trabajo', SG_Z], ['SH128 tres', 'trabajo']]) { gdEscribe(txt); await gdCrea(...de); await hasta(() => W.document.activeElement === gdIn(), 2000, txt + ': el foco no vuelve'); igual([gdIn().value, gdVe(), gdIn().isConnected], ['', true, true], txt); await l8Nace(txt); ok(W.document.activeElement === gdIn(), txt + ': al guardarse pierde el foco'); }
       igual(['SH128 una', 'SH128 dos', 'SH128 tres'].filter(t => sfVe().includes(t)).length, 3, 'no salen las tres');
+      gdEscribe('SH128 toque'); await l8Preg(); clicCara('#movil .hoja.on [data-de="personal"]'); ok(W.document.activeElement === gdIn(), '«Personal»: el foco no vuelve dentro del toque'); await l8Nace('SH128 toque'); await ruCierra('«Personal»');
+      gdEscribe('SH128 listo'); await l8Quien(); clicCara('#movil .hoja.on [data-de="listo"]'); ok(W.document.activeElement === gdIn(), '«Listo»: el foco no vuelve dentro del toque'); await l8Nace('SH128 listo'); await ruCierra('«Listo»');
     });
   });
 
@@ -48717,6 +48719,16 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         gdEscribe(txt); await l8Icono(); await pon(); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); igual(l8Chip(), dice, txt + ', en la barra'); gdIntro(); await espera(80); ok(!ruHoja(), txt + ': vuelve a preguntar'); igual(l8De(await l8Nace(txt)), es, txt); igual(l8Chip(), null, txt + ': la siguiente lo hereda');
       }
       gdEscribe('SH137 larga'); await l8Icono(); for (const t of [SF_L, NOMBRE, SG_Z, 'Cliente sin tareas']) await ruToca(t); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); await ruTam(320, 568); { const c = W.document.querySelector('#movil .nueva-meta [data-a="ncliente"]').getBoundingClientRect(), n = W.document.querySelector('#movil .mv-nb[data-nb="t"]').getBoundingClientRect(); ok(c.right <= n.right + 1 && W.document.documentElement.scrollWidth <= 320, 'cuatro nombres se salen de la barra: ' + json([c, n])); } await ruTam(375, 812); await l8Icono(); await ruToca('Sin cliente'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); gdIntro(); await l8Nace('SH137 larga');
+    });
+  });
+  prueba('SF138', 'Dos toques seguidos en nombres vecinos de la rueda (D-863): Safari del iPhone los junta en un doble toque y manda el segundo clic al primer nombre; vale el que había bajo el dedo, y la rueda va a él; un doble toque en el mismo nombre lo pone y lo quita, y un clic sin dedo (VoiceOver, ratón) va a lo suyo', async () => {
+    await l8En(async () => {
+      gdEscribe('SH138'); await l8Quien();
+      const op = t => ruOps().find(o => ruTx(o) === t), dedo = t => op(t).dispatchEvent(new W.Event('touchstart', { bubbles: true })), clic = (t, n) => op(t).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail: n }));
+      dedo(NOMBRE); clic(NOMBRE, 1); dedo(SG_Z); clic(NOMBRE, 2); await espera(60); igual([ruMarcas().sort(), l8Burb()], [[NOMBRE, SG_Z].sort(), [NOMBRE, SG_Z]], 'el segundo toque, al primero'); await hasta(() => ruVe() === SG_Z, 2500, 'la rueda no va al segundo');
+      dedo(SG_Z); clic(SG_Z, 1); dedo(SG_Z); clic(SG_Z, 2); await espera(60); igual(l8Burb(), [NOMBRE, SG_Z], 'el mismo nombre dos veces: quitado y puesto');
+      await espera(1100); clic(NOMBRE, 2); await espera(60); igual(l8Burb(), [SG_Z], 'un clic sin dedo no va a lo suyo');
+      await l8Lista(); igual(l8De(await l8Nace('SH138')), ['sf-zeta', 'sf-zeta', null, false], 'lo guardado');
     });
   });
   // ---- /sin-frontera · lote 8 ----

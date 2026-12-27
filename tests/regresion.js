@@ -48088,7 +48088,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
 
   // ---- el iPhone ----
   const shChip = () => { const b = W.document.querySelector('#movil .top [data-a="sinsubir"]'); return b ? sp(b.innerText).trim() : ''; }, shMira = async C => C.n.buzonMirar(await C.n.mirar());
-  const shCara = (l, fn) => sfCon(l, async (C, key) => { const B = shBuzon(C.sv); await fn(C, B, key); });
+  // a la vista pase lo que pase con la ventana de la batería (la de WebKit se cree escondida, y escondida no la coge)
+  const shCara = (l, fn) => sfCon(l, async (C, key) => { const B = shBuzon(C.sv); Object.defineProperty(W.document, 'visibilityState', { configurable: true, get: () => 'visible' }); try { await fn(C, B, key); } finally { delete W.document.visibilityState; } });
 
   prueba('SF96', 'En el iPhone, con la Mesa libre, lo de Finanzas entra solo (D-848): la coge un momento, lo aplica en orden, lo sube y la suelta, sin preguntar ni avisar, y la pantalla ya lo enseña; con el Mac, ni la pide ni se la quita', async () => {
     await shCara(sgT3(), async (C, B) => {
@@ -48098,6 +48099,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual([B.estado(a), B.estado(b), (await sgT('tksg0deuno')).txt, (await sgT('tksg0deuno')).hora], ['hecha', 'hecha', 'SG desde Finanzas', '18:20'], 'con la Mesa libre'); await hasta(async () => { await C.n.tic(); return !C.sv.mac() && M._in.locked; }, 6000, 'que la suelte');
       await hasta(() => /SG desde Finanzas/.test(W.document.querySelector('#movil main').innerText), 3000, 'que se vea'); igual([shChip(), avisoCara(), !!W.document.querySelector('#movil .hoja'), sfOps()], ['', '', false, sfOps()], 'avisa o pregunta'); igual(C.sv.llamadas.filter(f => f === 'mesa_turno_pedir').length, 0, 'la pidió');
       const k = C.sv.llamadas.length; await shMira(C); ok(!C.sv.llamadas.slice(k).some(f => /reclamar/.test(f)), 'sin nada pedido la coge');
+      Object.defineProperty(W.document, 'visibilityState', { configurable: true, get: () => 'hidden' }); const c = shId(); B.dejar(c, { campo: 'tareaHora', slot: 'tksg0deuno', valor: '19:00', visto: '18:20' }); await shMira(C); igual([B.estado(c), C.sv.llamadas.slice(k).some(f => /reclamar/.test(f))], ['espera', false], 'con la app escondida');
     });
   });
 
@@ -48112,7 +48114,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       C.sv.callar(false); B.de(a).hace = 75; await shMira(C); { const h1 = await abre(); ok(/La Mesa está abierta en .+\. Si no entran solos, recárgala allí o apúntalos ahora desde este iPhone\./.test(sp(h1.innerText).replace(/\s+/g, ' ')), 'con el Mac despierto: ' + sp(h1.innerText)); clicCara('#movil .hoja [data-a2="cancelar"]'); await espera(420); } C.sv.callar(true); await shMira(C);
       let h = await abre(), t = sp(h.innerText).replace(/\s+/g, ' '); ok(/^De Finanzas 2 cambios hechos en Finanzas La Mesa está en .+, que no contesta\. Entran cuando la abras allí, o ahora desde este iPhone\. Apuntarlos ahora Cerrar$/.test(t.trim()), 'su hoja: ' + t);
       h.querySelector('[data-fin]').click(); h = await hojaCara('[data-r="forzar"]', '«no contesta»'); await espera(420); h.querySelector('[data-r="no"]').click(); await hasta(() => !M.movil._ST.guardando && !W.document.querySelector('#movil .hoja.on'), 6000, '«Ahora no»'); igual([B.estado(a), C.sv.mac().slice(0, 3), shChip()], ['espera', 'mac', '2 de Finanzas'], 'tras «Ahora no»');
-      h = await abre(); h.querySelector('[data-fin]').click(); h = await hojaCara('[data-r="forzar"]', '«no contesta» otra vez'); await espera(420); h.querySelector('[data-r="forzar"]').click(); await hasta(() => /Lo de Finanzas ya está en la Mesa/.test(avisoCara()), 15000, 'que entren: ' + avisoCara());
+      h = await abre(); h.querySelector('[data-fin]').click(); h = await hojaCara('[data-r="forzar"]', '«no contesta» otra vez'); await espera(420); h.querySelector('[data-r="forzar"]').click(); const dicho = () => { const t = W.document.querySelector('#movil .toast'); return t ? t.textContent : ''; }; await hasta(() => /Lo de Finanzas ya está en la Mesa/.test(dicho()), 15000, 'que entren y lo diga');   // sin mirar su `on`: lo pone un fotograma, y una ventana escondida no los tiene
       igual([B.estado(a), B.estado(b), (await sgT('tksg0deuno')).txt, !!(await sgT('tksg0dedos')).hecha, C.sv.mac(), M._in.locked], ['hecha', 'hecha', 'SG desde Finanzas', true, null, true], '«Usarla aquí»'); await hasta(() => shChip() === '', 3000, 'que se vaya el aviso'); quita();
     });
   });

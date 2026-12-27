@@ -590,7 +590,6 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-646 · 08/12 · «Avisos» del iPhone por lo que son: la página `#avisos` deja sus tres apartados por momento: una…
 - D-647 · 08/12 · La fila «Aviso» del escritorio con los avisos por lo que son: «Como las publicaciones» (y «Como las…
 - D-648 · 08/12 · «Publicado» lo confirma Zernio, y lo que avisa cada casilla, en el servidor
-- D-649 · 10/12 · La tira de clientes de Tareas del iPhone, solo de lado: Era la zona de toque de cada cliente (su…
 - D-650 · 10/12 · Las ruedas de la hora del iPhone, cada una en su mitad (`flex:1`): el dedo mueve la rueda en cualquier punto de su mitad
 - D-651 · 10/12 · La fila tocada en el iPhone: con color, su tinte una décima más oscuro; sin color, `--bg-2` con su franja; sin contorno
 - D-652 · 10/12 · El play de un reel, a su medida: un círculo de 44 × 44 con un `svg` de 32 px y el triángulo redondeado, en el Mac, «Vista cliente» y el iPhone
@@ -652,7 +651,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-759 · 22/12 · La píldora del estado («Activos N ⌄») sale siempre que haya alguien en la lista, en el Mac y en el iPhone; su menú lleva siempre «Activos» y «En pausa», en gris con 0
 - D-760 · 22/12 · Tareas del Mac, sin notas: ni botón, ni fila, ni «Notas» al arrastrar; los círculos, solo de quien tiene algo que se vea; la página de un esporádico no cambia
 - D-761 · 22/12 · Ninguna nota se pierde: las que quedan sin hacer y no son de un esporádico salen al final de «Sin fecha» y, arrastradas, pasan a tarea (`MESA.personal.notasSueltas()`)
-- D-762 · 22/12 · Tareas del iPhone en tres partes, «Hoy», «Esta semana» y «Sin fecha», cada una con su número; la pestaña lleva siempre a Hoy; vacía, solo el campo y los clientes; el reparto, una vez y en el núcleo (`MESA.personal.partes`)
+- D-762 · 22/12 · Tareas del iPhone en tres partes, «Hoy», «Esta semana» y «Sin fecha», cada una con su número; la pestaña lleva siempre a Hoy; vacía, solo el campo y los clientes; el reparto, una vez y en el núcleo (`MESA.personal.partes`) → D-830, D-831
 - D-763 · 22/12 · «Hoy» del iPhone: «Se ha pasado» en rojo con «hace N días», «Hoy» (primero con hora) y «Hechas hoy», abierto; lo de varios días, aquí mientras dura; su número, sin lo hecho
 - D-764 · 22/12 · «Esta semana» del iPhone: de mañana a siete días, un grupo por día, y «Más adelante» con todo lo demás y su día; sin 1S · 1M · 3M (el Mac lo conserva)
 - D-765 · 22/12 · Lo que se crea en Tareas del iPhone nace con el día de su parte (hoy, mañana o ninguno), contado al guardar; sin Nota; si acaba en otra parte, el aviso dice en cuál
@@ -697,6 +696,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-822 · 27/12 · Si Finanzas no contesta, la Mesa queda como siempre, a todo el ancho; si se recarga y no vuelve a decir nada en 6 s, la Mesa vuelve delante
 - D-826 · 27/12 · En Safari, «atrás» y «adelante» dentro de Finanzas no son una recarga: la barra se queda; solo cuenta la carga de otra página (en Chrome, toda carga)
 - D-827 · 27/12 · Finanzas solo se queda sin barra si de verdad no cabe (760 px o menos, o táctil y 500 o menos de alto): imprimir desde el menú de Safari ya no saca de ella
+- D-830 · 27/12 · El filtro de Tareas del iPhone, en una rueda: una pastilla junto al título («Todos» o el cliente) la abre, con «Listo»; ya no hay tira de clientes
+- D-831 · 27/12 · El título de Tareas del iPhone, del mismo tamaño en las tres partes (24 a 28 px) y siempre entero; la pastilla del filtro se queda el hueco y acorta con «…»
 
 ## Sustituidas
 
@@ -715,5 +716,6 @@ Solo en el historial, con la que las sustituye:
 - D-557 → D-558
 - D-578 → D-629, D-630
 - D-579 → D-631
+- D-649 → D-830
 
 Las discrepancias contrastadas el 26/10/2026, al final del historial.

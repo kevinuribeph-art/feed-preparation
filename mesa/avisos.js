@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.5';   // 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.6';   // 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'las facturas' };   // as the iPhone's pages (D-646)
   const OPC = [['1h', '1 h antes'], ['3h', '3 h antes'], ['1d', '1 día antes'], ['1s', '1 semana antes'], ['1m', '1 mes antes']];
@@ -198,7 +198,7 @@
 #mesa .av-pop .av-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}#mesa .av-pop .av-sol{color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){#mesa .av-pop{transition:none}}`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  M.avisosUI = { version: VERSION, fila, valor, campana, alDia, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G };   // alDia: the core asks for it when a post changes under its row (revisión funcional, M3)
+  M.avisosUI = { version: VERSION, fila, valor, campana, alDia, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G, colocar: () => colocar() };   // alDia: the core asks for it when a post changes under its row (revisión funcional, M3)
   alDia();
   (window.MESA_CARGA = window.MESA_CARGA || {}).avisos = 'ok';   // D-115 (B2)
 })();

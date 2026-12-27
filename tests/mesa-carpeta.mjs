@@ -8,6 +8,7 @@
 // MC4 sus cabeceras: la CSP del <meta> de index.html con el servidor del proyecto real (el de portal/config.js) en vez de
 //     https://*.supabase.co, más frame-ancestors (D-277, S5); la de movil.html, la de index.html; las de seguridad para todo, con la
 //     misma Permissions-Policy que el portal (S6); y ni mesa/_headers ni portal/_headers dejan ir a cualquier proyecto de Supabase
+// MD51 el único marco que deja la CSP es el de Finanzas y sus «blob:» (D-816)
 // MC5 las copias de lo que comparte con el portal (supa.js y 5 de marca/) son iguales byte a byte a las de portal/
 // MC7 cada fallo se ve: falta el worker, un icono, algo de movil.html, entra algo ajeno, otra CSP en movil.html, una cabecera de
 //     menos, el comodín de Supabase en una de las dos, sin Permissions-Policy, una copia distinta
@@ -46,7 +47,7 @@ const linea = (t, n) => (new RegExp('^\\s*' + n + ': (.*)$', 'm').exec(t) || [])
 
 // Los problemas de una carpeta de la Mesa (d) frente a su portal (p): una lista vacía es que está bien.
 function revisar(d, p) {
-  const mal = { MC1: [], MC2: [], MC3: [], MC4: [], MC5: [] };
+  const mal = { MC1: [], MC2: [], MC3: [], MC4: [], MC5: [], MD51: [] };
   const html = leer(d, 'index.html');
   const iconos = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"?]+)/g)].map(m => m[1]);
   if (iconos.length !== 3) mal.MC1.push('index.html pide ' + iconos.length + ' iconos');
@@ -74,6 +75,7 @@ function revisar(d, p) {
   if (!pcab || pcab.includes('*.supabase.co') || !['img-src', 'connect-src'].every(k => new RegExp(k + " [^;]*" + (real || '-').replace(/\./g, '\\.')).test(linea(pcab, 'Content-Security-Policy') || ''))) mal.MC4.push('portal/_headers sin el servidor real en img-src y connect-src, o con el comodín');
   if (!linea(cab, 'Permissions-Policy') || linea(cab, 'Permissions-Policy') !== linea(pcab, 'Permissions-Policy')) mal.MC4.push('mesa/_headers sin la Permissions-Policy del portal');
   if (csp(mv) !== c) mal.MC4.push('la CSP de movil.html no es la de index.html');
+  if (((c || '').match(/frame-src[^;]*/g) || []).join('|') !== 'frame-src https://personal.uribevisuals.studio blob:' || /127\.0\.0\.1|localhost/.test(cab + html + mv)) mal.MD51.push('la Mesa solo enmarca Finanzas y sus «blob:», y ninguna dirección de pruebas');
   if (!/^\/\*$/m.test(cab)) mal.MC4.push('_headers sin /*');
   for (const h of SEGURIDAD) if (!cab.includes(h)) mal.MC4.push('_headers sin ' + h);
   for (const f of COMPARTIDOS) if (!existsSync(join(d, f)) || !existsSync(join(p, f)) || !readFileSync(join(d, f)).equals(readFileSync(join(p, f)))) mal.MC5.push('copia distinta: ' + f);
@@ -169,6 +171,7 @@ try {
   ok(!m.MC3.length, 'MC3 nada ajeno (herramientas, pruebas, servidor, notas, .env, el resto del portal, un .js que nadie pide)', m.MC3.slice(0, 5).join(', '));
   ok(!m.MC4.length, 'MC4 las cabeceras: la CSP del <meta> más frame-ancestors, la misma en movil.html y las de seguridad para todo', m.MC4.join(', '));
   ok(!m.MC5.length, 'MC5 las copias del portal (supa.js y 5 de marca/) son iguales byte a byte a las de portal/', m.MC5.join(', '));
+  ok(!m.MD51.length, 'MD51 la Mesa solo enmarca Finanzas y sus «blob:», y no lleva ninguna dirección de pruebas (D-816)', m.MD51.join(', '));
 
   // MC7 cada fallo se ve, sobre copias de mesa/ y de portal/
   const copia = nombre => { const d = join(tmp, nombre); cpSync(MESA, d, { recursive: true }); return d; };
@@ -197,6 +200,9 @@ try {
   for (const f of ['portal/supa.js', 'portal/marca/monograma.svg']) {
     d = copia('copia-' + f.replace(/\W/g, '-')); const x = readFileSync(join(d, f)); x[x.length - 1] ^= 1; writeFileSync(join(d, f), x);
     ok(revisar(d, POR).MC5.includes('copia distinta: ' + f), 'MC7 una copia del portal con un byte cambiado (' + f + '), MC5 lo dice');
+  }
+  for (const [que, a, b] of [['otra dirección en el marco', 'frame-src https://personal.uribevisuals.studio blob:', 'frame-src https: blob:'], ['sin su frame-src', 'frame-src https://personal.uribevisuals.studio blob:; ', '']]) {
+    const d = copia('marco-' + que.length); writeFileSync(join(d, 'index.html'), leer(d, 'index.html').replace(a, b)); ok(revisar(d, POR).MD51.length === 1, 'MD51 ' + que + ', lo dice');
   }
 
   // ---- mesa-100 · lote 7 ----

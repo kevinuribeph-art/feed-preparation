@@ -763,7 +763,7 @@
 #movil .mv-dosb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:16px 8px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);font-size:17px;font-weight:600;color:var(--ink);touch-action:manipulation;transition:transform var(--d1) var(--ease)}
 #movil .mv-dosb button:active{transform:scale(.97)}
 #movil .mv-dosb svg{width:24px;height:24px}
-#movil .mv-dq .seg{margin:0}
+#movil .mv-dq .seg{margin:0}#movil .mv-hueco{visibility:hidden}
 #movil .mv-dq .seg button{display:flex;align-items:center;justify-content:center;gap:7px}
 #movil .mv-dq .seg svg{flex:none;width:18px;height:18px}
 #movil .mv-burb{display:flex;align-items:center;gap:6px;height:48px;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
@@ -2359,7 +2359,7 @@
     const fecha = nbFecha(st, { fijo, ...o });
     // la de Tareas en otra parte: lo escrito se queda; vacía, vuelve a Tarea y se pliega aunque no la haya cambiado un dedo (la app pulsa con
     // click(), sin el pointerdown que la pliega; con su campo en uso, sus tipos siguen, D-795); sin fecha no hay cuándo avisar, y lo elegido se va (D-581)
-    if (!fijo && st.en !== o.parte) { if (!fecha) st.aviso = undefined; if (nbSinNada(st)) { st.tipo = ''; if (!nbEnUso()) { st.abierta = false; st.trabajo = false; } } st.en = o.parte; }
+    if (!fijo && st.en !== o.parte) { if (!fecha) st.aviso = undefined; if (nbSinNada(st)) { st.tipo = ''; if (!nbEnUso()) { st.abierta = false; st.trabajo = false; st.aviso = undefined; } } st.en = o.parte; }
     const off = sinRed(), tipo = st.tipo || 'tarea', tipos = NB_TT, cita = tipo !== 'tarea' ? nbCita(st) : '', q = tipo === 'tarea' && !fijo ? st.cliente : null, x = { fijo, cliente: o.cliente };
     const ib = (a, i, que, puesta) => `<button type="button" class="ib${puesta ? ' puesta' : ''}" data-a="${a}" aria-label="${esc(que)}"${off ? ' disabled' : ''}>${ic(i)}</button>`;
     const seg = pl => `<div class="seg mv-nb-tipos" role="radiogroup" aria-label="Qué crear"${pl === null ? '' : ' data-nb-pl' + pl}>${tipos.map(t => `<button type="button" role="radio" class="${t === tipo ? 'on' : ''}" aria-checked="${t === tipo}" data-a="ntipo" data-ntipo="${t}"${off ? ' disabled' : ''}>${NB_T[t]}</button>`).join('')}</div>`;
@@ -2526,7 +2526,7 @@
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba
     const entra = r.p === 'ses' && (ULT_P !== 'ses' || ULT_A !== r.a);   // una sesión, al entrar en ella: plegada y leída otra vez (D-275)
     const entraCli = r.p === 'cli' && (ULT_P !== 'cli' || ULT_A !== r.a);
-    if (r.p === 'tareas' && ULT_P !== 'tareas') NUEVA.abierta = false;   // los tipos de la barra, plegados si está vacía (D-580)
+    if (r.p === 'tareas' && ULT_P !== 'tareas') { NUEVA.abierta = false; if (nbSinNada(NUEVA)) { NUEVA.trabajo = false; NUEVA.aviso = undefined; } }   // los tipos de la barra, plegados si está vacía (D-580)
     const entraCmp = r.p === 'cmp' && (ULT_P !== 'cmp' || ULT_A !== r.a);   // a campaign, read again on entering (D-394): back from its meeting, with what was answered
     const entraEsp = r.p === 'esp' && (ULT_P !== 'esp' || ULT_A !== r.a), deCita = ULT_P === 'ses';   // read again on entering; back from one of its appointments, «Hechas» as it was   // la página de un cliente de solo contenido, leída otra vez al entrar (D-312)
     if (entra) SES.abiertos = new Set();
@@ -2851,7 +2851,7 @@
       armar(h, v) {
         soltar(); const caja = h.querySelector('.mv-rcli'); if (!caja) return;
         if (!W.RuedaComun) { caja.innerHTML = '<p class="ex" style="margin:0;padding:16px">No se ha cargado la lista. Recarga la Mesa.</p>'; return; }   // rueda.js no llegó: lo demás de la hoja sigue
-        const r = W.RuedaComun.columna({ nombre: voz, opciones: opciones(v), valor: v, alMover: () => alMover(r.visto()), quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
+        let pon = null; const r = W.RuedaComun.columna({ nombre: voz, opciones: opciones(v), valor: v, alMover: () => { if (pon) pon(); alMover(r.visto()); }, quieto: () => POCO.matches, suelo: () => parseFloat(getComputedStyle(caja).getPropertyValue('--suelo')) || 0 });
         // un nombre en dos líneas llenaría la fila y quedaría corrido a la izquierda: su caja, a la medida de su línea más larga (en la negrita de la elegida)
         const ajustar = () => r.el.querySelectorAll('[role="option"]>span').forEach(s => {
           s.style.width = ''; if (!s.parentNode.classList.contains('r-dos')) return;
@@ -2860,15 +2860,17 @@
         const medir = () => { r.medir(); ajustar(); };
         if (marcas) {
           // la marca, una clase: un nodo dentro de la opción descuadra lo que mide rueda.js. Sin nadie, a «Sin cliente»: lo del centro es lo que vale (D-863)
-          const pon = () => { const m = marcas(); [...r.el.children].forEach((f, i) => { const si = m.includes(r.opciones()[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-checked', String(si)); }); };
+          // «seleccionado», para VoiceOver, es estar marcado: rueda.js se lo pone al del centro, y aquí se corrige cada vez que cambia (alMover)
+          pon = () => { const m = marcas(); [...r.el.children].forEach((f, i) => { const si = m.includes(r.opciones()[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-selected', String(si)); }); };
           const toca = i => { if (i < 0) return; alTocar(r.opciones()[i].v); pon(); if (!marcas().length) r.ir(0); };
           caja.classList.add('mv-vs'); r.el.setAttribute('aria-multiselectable', 'true'); pon();
           // detrás del de rueda.js, que la lleva hasta el tocado. Dos toques seguidos en nombres vecinos: Safari los junta en un doble toque y manda el segundo
-          // clic al primer nombre (lo quitaría): vale el que había debajo del dedo
-          let dedo = null; r.el.addEventListener('touchstart', e => { dedo = { f: e.target.closest('[data-i]'), t: performance.now() }; }, { passive: true });
+          // clic al primer nombre (lo quitaría): vale el que había debajo del dedo. Los nombres encogen lejos del centro y dejan huecos entre ellos: ahí, el más cercano
+          const de = (t, y) => t.closest('[data-i]') || [...r.el.children].map(f => { const b = f.getBoundingClientRect(); return [Math.abs((b.top + b.bottom) / 2 - y), f]; }).filter(([d]) => d <= r.el.children[0].offsetHeight * .6).sort((a, b) => a[0] - b[0]).map(x => x[1])[0] || null;
+          let dedo = null; r.el.addEventListener('touchstart', e => { const q = e.touches && e.touches[0]; dedo = { f: de(e.target, q ? q.clientY : -1e4), t: performance.now() }; }, { passive: true });
           r.el.addEventListener('click', e => {
-            let f = e.target.closest('[data-i]'); if (e.detail > 1 && dedo && dedo.f && dedo.f !== f && performance.now() - dedo.t < 1000) { f = dedo.f; r.ir(+f.dataset.i); }
-            if (f) toca(+f.dataset.i);
+            const f = e.detail > 1 && dedo && dedo.f && performance.now() - dedo.t < 1000 ? dedo.f : de(e.target, e.clientY); if (!f) return;
+            if (f !== e.target.closest('[data-i]')) r.ir(+f.dataset.i); toca(+f.dataset.i);
           });
           r.el.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); toca(r.opciones().findIndex(x => x.v === r.valor())); });
         }
@@ -2890,7 +2892,7 @@
   // ---------- de quién es una tarea (D-862 a D-864): al crearla y en su ficha ----------
   // «Personal» | «Trabajo» (seg) y, en «Trabajo», los elegidos en burbujas y la rueda con sus marcas. Lo elegido en «Trabajo» no se pierde al pasar a «Personal» y volver
   const espsYa = () => (M.personal._p && M.personal._p.esps ? M.personal._p.esps() : []);   // los esporádicos, ya leídos con las tareas (sin leer todos los tableros)
-  function deQuienes({ q, seg = true, alCambiar = () => {} }) {
+  function deQuienes({ q, seg = true, fija = false, alCambiar = () => {} }) {   // fija: con «Personal», el sitio de la rueda se queda vacío: una hoja que crece o encoge se lleva los dos botones de debajo del dedo
     let per = q === PERS, trab = per ? '' : q || '', caja = null;
     const burb = () => deLista(trab).map(c => `<span class="mv-bu">${av(c)}<span>${esc(RC.nombre(c))}</span></span>`).join('') || '<span class="mv-bu0">Toca un nombre para añadirlo</span>';
     const RC = ruedaCli({ primera: 'Sin cliente', esp: espsYa(), marcas: () => deLista(trab), alTocar: id => {
@@ -2900,9 +2902,9 @@
     } });
     const valor = () => (per ? PERS : trab);
     return {
-      valor, fila: () => RC.fila(valor()), traer: RC.traer, leer: RC.leer,
+      valor, fila: () => RC.fila(valor()), traer: h => { if (!per) RC.traer(h); }, leer: RC.leer,
       alListo: () => (per ? PERS : trab || RC.leer()),   // al crear, sin marcar a nadie vale el del centro; null, si la rueda no llegó
-      html: off => `<div class="mv-dq">${seg ? `<div class="seg" role="radiogroup" aria-label="De quién es">${[['personal', 'cliente', 'Personal'], ['trabajo', 'maletin', 'Trabajo']].map(([v, i, t]) => { const si = (v === 'personal') === per; return `<button type="button" role="radio" class="${si ? 'on' : ''}" aria-checked="${si}" data-dq="${v}"${off ? ' disabled' : ''}>${ic(i, 2)}${t}</button>`; }).join('')}</div>` : ''}${per ? '' : `<div class="mv-burb" role="status">${burb()}</div>${RC.html}`}</div>`,
+      html: off => `<div class="mv-dq">${seg ? `<div class="seg" role="radiogroup" aria-label="De quién es">${[['personal', 'cliente', 'Personal'], ['trabajo', 'maletin', 'Trabajo']].map(([v, i, t]) => { const si = (v === 'personal') === per; return `<button type="button" role="radio" class="${si ? 'on' : ''}" aria-checked="${si}" data-dq="${v}"${off ? ' disabled' : ''}>${ic(i, 2)}${t}</button>`; }).join('')}</div>` : ''}${per ? (fija ? `<div class="mv-hueco" aria-hidden="true"><div class="mv-burb"></div>${RC.html}</div>` : '') : `<div class="mv-burb" role="status">${burb()}</div>${RC.html}`}</div>`,
       armar(h, medio) { caja = h.querySelector('.mv-dq'); if (caja && !per) RC.armar(h, medio != null ? medio : deLista(trab)[0] || ''); },   // medio: donde estaba la rueda antes de redibujar la hoja
       clic(t) { const b = t.closest('[data-dq]'); if (!b || b.disabled) return ''; per = b.dataset.dq === 'personal'; alCambiar(); return `[data-dq="${b.dataset.dq}"]`; },   // a quién devolver el foco tras redibujar; '' si el toque no era suyo
     };
@@ -2970,7 +2972,12 @@
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return;
       const t = e.target; if (t.closest('.mv-rcli')) return;   // un nombre tocado: lo pone o lo quita la rueda, que va sola hasta él
-      const dq = DE.clic(t); if (dq) { repinta(dq); return DE.traer(h); }
+      const dq = DE.clic(t);
+      if (dq) {   // sin la rueda, la ficha puede quedarse sin donde deslizarse y los dos botones saltarían de debajo del dedo: lo que falte, en blanco al final
+        const y = h.scrollTop; repinta(dq); const pie = h.querySelector('.pie'), falta = y - h.scrollTop;
+        if (falta > 1 && pie) { const n = D.createElement('div'); n.setAttribute('aria-hidden', 'true'); n.style.flex = 'none'; n.style.height = falta + (parseFloat(getComputedStyle(pie).marginTop) || 0) + 'px'; pie.before(n); h.scrollTop = y; }
+        return DE.traer(h);
+      }
       if (avT && abre === 'aviso' && avT.clic(t, h)) return repinta();   // su aviso, desplegado (D-475)
       const ab = t.closest('[data-ed-abre]'); if (ab && !ab.disabled) { abre = abre === ab.dataset.edAbre ? '' : ab.dataset.edAbre; if (abre === 'hasta') mesH = ed.fin.slice(0, 7); repinta(); if (abre === 'cliente') DE.traer(h); return; }
       const sw = t.closest('[data-ed-hasta]'); if (sw && !sw.disabled) { if (ed.fin) { ed.fin = ''; if (abre === 'hasta') abre = ''; } else if (ed.fecha) { ed.fin = addD(ed.fecha, 1); abre = 'hasta'; mesH = ed.fin.slice(0, 7); } return repinta('[data-ed-hasta]'); }
@@ -4401,7 +4408,7 @@
     if (PREG && PREG.isConnected) return;
     const DE = deQuienes({ q: '', seg: false }); let ya = -1e4;   // ya: cuándo cambió de cara; el segundo toque de un doble toque caería en «Listo» o en un nombre
     const quien = `<h2>¿Para quién?</h2>${DE.html()}<div class="pie"><div class="botones"><button type="button" class="btn pri ancho" data-de="listo">Listo</button></div></div>`;
-    const h = hoja(nbDe(k).trabajo ? quien : `<h2>¿Personal o trabajo?</h2><div class="mv-dosb"><button type="button" data-de="personal">${ic('cliente')}<span>Personal</span></button><button type="button" data-de="trabajo">${ic('maletin')}<span>Trabajo</span></button></div>`, { etiqueta: nbDe(k).trabajo ? '¿Para quién?' : '¿Personal o trabajo?', alCerrar: () => { PREG = null; } });
+    const h = hoja(nbDe(k).trabajo ? quien : `<h2>¿Personal o trabajo?</h2><div class="mv-dosb"><button type="button" data-de="personal">${ic('cliente')}<span>Personal</span></button><button type="button" data-de="trabajo">${ic('maletin')}<span>Trabajo</span></button></div>`, { etiqueta: nbDe(k).trabajo ? '¿Para quién?' : '¿Personal o trabajo?', alCerrar: () => { PREG = null; h._antes = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`) || h._antes; } });   // el campo de ahora: con la pregunta abierta, la página se ha podido redibujar
     if (!h.isConnected) return;   // la Mesa está parada, con su aviso delante
     PREG = h; DE.armar(h); DE.traer(h);   // tumbado, la rueda entera por encima de «Listo»
     h.addEventListener('click', e => { if (performance.now() - ya < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -4423,7 +4430,7 @@
   let nbPlT = 0;
   const nbPlegar = () => {
     if (!nbPlT) return; clearTimeout(nbPlT); nbPlT = 0; window.removeEventListener('click', nbPlegar);   // solo la de Tareas: la del día no se pliega (sus tipos siempre se ven) ni cambia de tipo
-    for (const k of ['t']) { const st = nbDe(k); if (!st.abierta || !nbSinNada(st)) continue; st.abierta = false; st.trabajo = false; const t0 = st.tipo, nb = raiz.querySelector(`.mv-nb[data-nb="${k}"]`); st.tipo = ''; if (t0 && nb && !nbRetocar(nb)) pintarSiQuieto(); raiz.querySelectorAll(`.mv-nb[data-nb="${k}"] [data-nb-pl]`).forEach(x => { x.hidden = true; }); }   // y vuelve a su tipo
+    for (const k of ['t']) { const st = nbDe(k); if (!st.abierta || !nbSinNada(st)) continue; st.abierta = false; st.trabajo = false; st.aviso = undefined; const t0 = st.tipo, nb = raiz.querySelector(`.mv-nb[data-nb="${k}"]`); st.tipo = ''; if (t0 && nb && !nbRetocar(nb)) pintarSiQuieto(); raiz.querySelectorAll(`.mv-nb[data-nb="${k}"] [data-nb-pl]`).forEach(x => { x.hidden = true; }); }   // y vuelve a su tipo
   };
   raiz.addEventListener('pointerdown', e => {
     nbSinBlur(e); const t = e.target;
@@ -4484,15 +4491,14 @@
   // el icono de la persona. Una tarea: «Personal» | «Trabajo» y la rueda con marcas, como en su ficha, y «Listo» (D-862); una sesión o una reunión lleva un cliente: la rueda sola (D-800). Hasta «Listo» no cambia nada
   C.ncliente = () => {
     const cita = !!NUEVA.tipo, de = NB_DE[NUEVA.tipo] || 'la tarea', era = nbCita(NUEVA), pie = '<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>';
-    const RC = cita ? ruedaCli({ primera: 'Sin cliente' }) : null, DE = cita ? null : deQuienes({ q: nbQuien(NUEVA, nbCtx('t')) });
+    const RC = cita ? ruedaCli({ primera: 'Sin cliente' }) : null, DE = cita ? null : deQuienes({ q: nbQuien(NUEVA, nbCtx('t')), fija: true });
     const pinta = () => `<h2>Cliente de ${esc(de)}</h2>${cita ? RC.html : DE.html()}${pie}`, h = hoja(pinta(), { etiqueta: 'Cliente de ' + de });
     if (cita) RC.armar(h, era); else { DE.armar(h); DE.traer(h); }
     h.addEventListener('click', e => {
       if (!h.isConnected || !h.classList.contains('on')) return; const dq = DE ? DE.clic(e.target) : '';
-      // sin la rueda, la hoja conserva su alto: si encogiera, los dos botones bajarían de debajo del dedo y un segundo toque caería fuera, que la cierra
-      if (dq) { const alto = h.querySelector('.mv-dq').offsetHeight; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); h.querySelector('.mv-dq').style.minHeight = alto + 'px'; DE.armar(h); DE.traer(h); const f = h.querySelector(dq); if (f) f.focus({ preventScroll: true }); return; }
+      if (dq) { rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); DE.armar(h); DE.traer(h); const f = h.querySelector(dq); if (f) f.focus({ preventScroll: true }); return; }
       const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas();
-      const v = cita ? RC.leer() : DE.alListo(); if (v != null && (!cita || v !== era)) NUEVA.cliente = cita ? v || null : v;   // en una sesión, lo que no se toca sigue como estaba
+      const v = cita ? RC.leer() : DE.alListo(); if (v != null && (!cita || v !== era)) NUEVA.cliente = cita ? v || null : v === filtroQ() || (!v && filtroQ() == null && !NUEVA.txt.trim()) ? null : v;   // en una sesión, lo que no se toca sigue como estaba. En una tarea, lo que ya valía sin elegir (el filtro) no se fija, ni «Trabajo» sin nadie con la barra vacía: así se vuelve a «sin decir»
       cerrarHojas(); pintar();
     });
   };
@@ -4633,7 +4639,7 @@
       const valor = modo === 'tipo' ? null : avEdLista(st), igual = JSON.stringify(valor) === JSON.stringify(p0);
       if (!igual) h._alCerrar = null;   // guardado de fondo: no vuelve a la hoja de antes (la de sus cobros), que lo enseñaría a medias
       cerrarHojas(true);
-      if (igual) return;   // nada cambió: nada que guardar
+      if (igual && !(el && valor == null)) return;   // nada cambió: nada que guardar. Al crear, «Como las tareas» dicho con «Listo» sí cuenta: una personal no nacería con él (D-865)
       if (el) return el.alListo(valor);
       guardar({ slot: c.ref, campo: 'avisoCosa', valor: { cuando: valor }, visto: { cuando: guardado }, nombre: c.nombre });
     });

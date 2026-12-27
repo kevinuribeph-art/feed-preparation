@@ -2347,6 +2347,7 @@
   // de quién nacería ahora mismo (null: hay que preguntarlo): lo elegido con el icono, que manda; si no, el filtro puesto (un cliente que ya no está no vale)
   const filtroQ = () => (FILTRO_T === PERS || (FILTRO_T && conocido(FILTRO_T)) ? FILTRO_T : null);
   const nbQuien = (st, x) => (x.fijo ? x.cliente : st.cliente != null ? st.cliente : st.trabajo && FILTRO_T === PERS ? null : filtroQ());
+  const nbDeLaApp = (st, i) => { if (i && i.dataset.nueva === 'trabajo') { st.trabajo = true; i.dataset.nueva = ''; } };   // vale para esa tarea: leído, se borra, o la siguiente también se saltaría la pregunta
   const nbCita = st => deLista(st.cliente)[0] || '';   // una sesión o una reunión lleva un cliente: el primero
   // el aviso con que nace una personal si no se elige otro (D-865): a su hora, el suyo y no el de las tareas; con las tareas apagadas en «Avisos», ninguno
   const AV_PERS = () => (avTipoVer('tar').on ? ['0'] : []);
@@ -4359,7 +4360,7 @@
   }
   async function crearTarea(k) {
     const st = nbDe(k), x = nbCtx(k), tipo = st.tipo || 'tarea', i = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`);
-    if (i && i.dataset.nueva === 'trabajo') st.trabajo = true;
+    nbDeLaApp(st, i);
     if (tipo === 'sesion' || tipo === 'reunion') return hojaCita(tipo === 'reunion', x.fijo ? x.cliente : nbCita(st) || deLista(filtroQ())[0] || '', x.fijo, { txt: st.txt.replace(/\s*\n\s*/g, ' ').trim(), fecha: nbFecha(st, x), alCrear: () => nbVaciar(k), donde: (f, c) => nbDonde(x, f, c) });
     if (!st.txt.trim()) { if (i) i.focus(); return; }
     const q = nbQuien(st, x); if (q == null) return preguntarDe(k, x);
@@ -4388,7 +4389,7 @@
   // guarda nada, y lo escrito sigue en su campo. Una a la vez (PREG): otro Intro no la abre dos veces
   let PREG = null;
   function preguntarDe(k, x) {
-    if (PREG) return;
+    if (PREG && PREG.isConnected) return;
     const DE = deQuienes({ q: '', seg: false }); let ya = -1e4;   // ya: cuándo cambió de cara; el segundo toque de un doble toque caería en «Listo» o en un nombre
     const quien = `<h2>¿Para quién?</h2>${DE.html()}<div class="pie"><div class="botones"><button type="button" class="btn pri ancho" data-de="listo">Listo</button></div></div>`;
     const h = hoja(nbDe(k).trabajo ? quien : `<h2>¿Personal o trabajo?</h2><div class="mv-dosb"><button type="button" data-de="personal">${ic('cliente')}<span>Personal</span></button><button type="button" data-de="trabajo">${ic('maletin')}<span>Trabajo</span></button></div>`, { etiqueta: nbDe(k).trabajo ? '¿Para quién?' : '¿Personal o trabajo?', alCerrar: () => { PREG = null; } });
@@ -4404,7 +4405,7 @@
   }
   raiz.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-nueva]')) { e.preventDefault(); const b = e.target.closest('[data-nb]'); crearTarea(b ? b.dataset.nb : 't'); } });
   // sus tipos: salen al tocar el campo, sin redibujarlo; vacía, tocar fuera (no una hoja) los quita
-  raiz.addEventListener('focusin', e => { const i = e.target; if (!i.matches || !i.matches('[data-nueva]')) return; const b = i.closest('[data-nb]'), st = nbDe(b.dataset.nb); st.abierta = true; if (i.dataset.nueva === 'trabajo') st.trabajo = true; b.querySelectorAll('[data-nb-pl]').forEach(x => { x.hidden = false; }); });
+  raiz.addEventListener('focusin', e => { const i = e.target; if (!i.matches || !i.matches('[data-nueva]')) return; const b = i.closest('[data-nb]'), st = nbDe(b.dataset.nb); st.abierta = true; nbDeLaApp(st, i); b.querySelectorAll('[data-nb-pl]').forEach(x => { x.hidden = false; }); });
   // elegir un tipo no baja el teclado: en Safari del iPhone lo que quita el foco es el mousedown que sigue al toque (pointerdown no lo frena)
   const nbSinBlur = e => { const t = e.target; if (t.closest && t.closest('[data-ntipo]') && D.activeElement && D.activeElement.matches && D.activeElement.matches('[data-nueva]')) e.preventDefault(); };
   raiz.addEventListener('mousedown', nbSinBlur);

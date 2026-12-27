@@ -1428,7 +1428,7 @@
     E.reMini = true; pedir(); head(); if (!quiet) { panel(); lista(); bandeja(); }
   }
   function todo() { lista(); panel(); head(); pedir(); bandeja(); }
-  function bandejaAbierta() { const v = lsLeer(LS_TR); return v ? v === '1' : !(window.matchMedia && matchMedia('(max-width:900px)').matches); }
+  function bandejaAbierta() { const v = lsLeer(LS_TR); return v ? v === '1' : !I().anchura.mira('(max-width:900px)').matches; }
 
   // ---------- «Cruzar diapositivas»: one photo across n slides in a row (carousels) ----------
   // Each slide holds a copy of the same frame, el.pan = {id, n, k}: k is the slide's place in the run (0 = first) and the
@@ -3844,7 +3844,7 @@
   // its middle is the size of always (72 px), its ends 36 and 144 px, still one row. Remembered apart from the mesa's
   const LS_TAM = 'mesa-lb-bandeja-tamano', TAM_MED = 72, TAM_ANCHO = 104;
   const tamPos = () => { const v = lsLeer(LS_TAM), n = v == null || v === '' ? 50 : Math.round(+v); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 50; };
-  const estrecha = () => !!(window.matchMedia && matchMedia('(max-width:720px)').matches);   // the mesa's strip: no slider
+  const estrecha = () => I().anchura.mira('(max-width:720px)').matches;   // the mesa's strip: no slider
   function tamBandeja() {
     if (!E || !E.el) return;
     const box = E.el.querySelector('.lb-tray'), w = E.el.querySelector('.lb-foot .ttam'), p = tamPos(), angosta = estrecha();

@@ -58,8 +58,7 @@
   const TYPE = { 'Reel': 'reel', 'Collab Reel': 'collab', 'Foto': 'foto', 'Carrusel': 'carr', 'Trial Reel': 'trial' };
   const { esc, cssq, lsGet, lsSet, addMonths, utc } = M._in;   // the mesa's own helpers
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-  const NARROW = window.matchMedia ? window.matchMedia('(max-width:720px)') : { matches: false };
-  const folded = () => { const v = lsGet(LS_FOLD); return v === '1' || (v == null && NARROW.matches); };   // a narrow pane starts folded
+  const folded = () => { const v = lsGet(LS_FOLD); return v === '1' || (v == null && I().anchura.mira('(max-width:720px)').matches); };   // a narrow pane starts folded
 
   // ---------- days ('YYYY-MM-DD', Madrid) and months ('YYYY-MM') ----------
   const dayAt = t => new Date(t).toISOString().slice(0, 10);

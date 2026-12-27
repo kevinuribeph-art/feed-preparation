@@ -134,6 +134,62 @@
   // on the iPhone nothing writes until it holds the Mesa (the cloud's turn, lot 2): paused from the start, whatever the cloud says
   let movilTurno = false, movilParada = false;   // parada: another tab of the phone took over, or a newer Mesa: never unlocked again here
   if (MOVIL) locked = true;
+  // ---- mesa-dentro · lote 3 (D-810) ---- the width the Mesa decides its layout with: the window less the bar at its left. Nobody puts a
+  // bar yet (0: the window, as always, and nothing of this does a thing); lot 5 will, with Finanzas in its frame. One place says it:
+  // · util(): the useful width, px · mira('(max-width:720px)'): matchMedia over it, live and with its «change» · barra(): the bar, px;
+  // · poner(px): the only one who moves the bar. The variable --md-barra, every @media by width of the Mesa's styles (its number plus the
+  //   bar: the CSS says the useful width and knows of no bar), those of mira() and, as folding a bar resizes no window, its «resize».
+  // On paper there is no bar: the sheet's width, as always. A style that arrives with the bar on is moved too (the modules put theirs when
+  // they open). The entry's stays with the window: it covers it whole. The iPhone has no bar: there poner() does nothing.
+  const anchura = (() => {
+    const de = document.documentElement, caras = new Map(), hojas = new Map();   // hojas: with a bar, each style sheet → its rules by width, [rule, what its file says]
+    const POR_ANCHO = /(width\s*:\s*)(\d+(?:\.\d+)?)px/g, conAncho = q => /width\s*:/.test(q);
+    let barra = 0;
+    const suma = q => (!barra ? q : q.split(',').map(p => `screen and ${p.trim().replace(POR_ANCHO, (_, a, n) => a + (+n + barra) + 'px')}, print and ${p.trim()}`).join(', '));
+    const pedir = q => (window.matchMedia ? window.matchMedia(suma(q)) : { matches: false });
+    const oir = (c, si) => { try { c.mq[si ? 'addEventListener' : 'removeEventListener']('change', c.alCambiar); } catch (e) { /* old engines */ } };
+    function mira(q) {
+      let c = caras.get(q);
+      if (!c) {
+        const cara = new EventTarget();
+        c = { cara, mq: pedir(q), alCambiar: () => cara.dispatchEvent(new Event('change')) };
+        Object.defineProperty(cara, 'matches', { get: () => c.mq.matches });
+        caras.set(q, c); oir(c, true);
+      }
+      return c.cara;
+    }
+    function porAncho(reglas, l) {
+      for (const r of reglas) { if (r.media && r.cssRules && conAncho(r.media.mediaText)) l.push([r, r.media.mediaText]); if (r.cssRules) porAncho(r.cssRules, l); }
+      return l;
+    }
+    function hojasNuevas() {               // the styles not seen yet; the ones replaced or taken away are forgotten
+      for (const h of hojas.keys()) if (!h.ownerNode) hojas.delete(h);
+      for (const h of document.styleSheets) {
+        if (hojas.has(h) || (h.ownerNode && h.ownerNode.id === 'mesa-entrada-css')) continue;
+        let l = []; try { l = porAncho(h.cssRules, []); } catch (e) { /* another origin's: not ours */ }
+        hojas.set(h, l); for (const [r, q] of l) r.media.mediaText = suma(q);
+      }
+    }
+    const llegan = window.MutationObserver ? new MutationObserver(ms => { if (ms.some(m => m.target.nodeName === 'STYLE' || [...m.addedNodes].some(x => x.nodeName === 'STYLE'))) hojasNuevas(); }) : null;
+    function aplicar(n) {
+      barra = n;
+      if (n) de.style.setProperty('--md-barra', n + 'px'); else de.style.removeProperty('--md-barra');
+      for (const l of hojas.values()) for (const [r, q] of l) r.media.mediaText = suma(q);
+      if (n) hojasNuevas(); else hojas.clear();
+      if (llegan) { llegan.disconnect(); if (n) { llegan.observe(document.head, { childList: true, subtree: true }); llegan.observe(document.body, { childList: true }); } }
+      for (const [q, c] of caras) { oir(c, false); c.mq = pedir(q); oir(c, true); }
+    }
+    function poner(px) {
+      const n = MOVIL ? 0 : Math.max(0, +px || 0); if (n === barra) return barra;
+      const antes = [...caras.values()].map(c => [c, c.mq.matches]);
+      aplicar(n);
+      window.dispatchEvent(new Event('resize'));
+      for (const [c, m] of antes) if (c.mq.matches !== m) c.cara.dispatchEvent(new Event('change'));   // after the «resize», as the browser does
+      return barra;
+    }
+    return { util: () => window.innerWidth - barra, mira, barra: () => barra, poner };
+  })();
+  // ---- /mesa-dentro · lote 3 ----
   // the cloud (nube.js, lot 3 of the traspaso, D-253): off unless activated in this browser; nube.js turns `activa` on at load.
   // While the server's data comes down (`bajando`), nothing that notes in the journal writes; `alDia` once it all came down in this
   // session (the automatic cleanups wait for it); `alApuntar`, its hook after each write that noted.
@@ -4773,7 +4829,7 @@ ${TK_FUENTES}
 
   // the bar has no client's name at any width (the active tab already shows it), so «⋯ Editar cliente» goes into that tab
   // (D-157: as at 720 px since the redesign)
-  const NARROW = window.matchMedia ? window.matchMedia('(max-width:720px)') : { matches: false };
+  const NARROW = anchura.mira('(max-width:720px)');
   function renderTabs() {
     const nav = root.querySelector('.tabs'), ed = true;
     // the active clients (D-638); any other only while it is open (on the personal page, not even then: .fuera)
@@ -7148,12 +7204,11 @@ ${TK_FUENTES}
   }
   // with a post's window open, the notices go up over the controls of its photo (the zoom's row and the buttons: they covered «Cambiar
   // portada», «Quitar»…), centred on that column; without it, where always; at 720 px or less they're at the top and nothing changes (D-616)
-  const ANCHO_TOAST = window.matchMedia ? window.matchMedia('(max-width:720px)') : null;
   function toastSitio() {
     if (!shellReady()) return;
     const box = root.querySelector('.toasts'), d = root.querySelector('.detail'); if (!box) return;
     let alto = '', izq = '', ancho = '';
-    if (d && !d.hidden && !(ANCHO_TOAST && ANCHO_TOAST.matches) && box.children.length) {
+    if (d && !d.hidden && !NARROW.matches && box.children.length) {
       const R = root.getBoundingClientRect(), pl = d.querySelector('.card.post .pleft');
       const tops = pl ? [...pl.querySelectorAll(':is(.ptools, .pacts, .pe-acts)')].map(e => e.getBoundingClientRect()).filter(r => r.height).map(r => r.top) : [];
       const top = tops.length ? Math.min(...tops) : null;
@@ -13472,6 +13527,7 @@ ${TK_FUENTES}
   };
   M._in = {
     movil: MOVIL_IN,   // the iPhone's core (D-267)
+    anchura,   // the useful width, its bar and its matchMedia (mesa-dentro, D-810)
     conMes, sinMes, sinMesMano, conMesTablero,   // the month in a post's name (D-415)
     AYUDA_LOGO, copias: { abrir: abrirCopias, cerrar: () => cerrarCopias(false) },
     tema: { elegir: elegirTema, elegido: temaElegido, poner: ponerTema },   // the theme of the logo's menu (D-381)
@@ -13608,6 +13664,7 @@ ${TK_FUENTES}
     capLoad: (id, options, basis) => { const s = S && S.slots.find(x => x.id === id); if (s) { capLoad(s, options, basis); changed(); } }
   };
   M._test.removeFile = removeFile;
+  M._test.barra = px => anchura.poner(px);   // the bar without its frame, for the tests (mesa-dentro, D-810)
   M._test.limiteArchivo = n => { LIMITE_ARCHIVO = n > 0 ? n : LIMITE_DE_SIEMPRE; return LIMITE_ARCHIVO; };   // D-279
   M._test.temaSistema = osc => { temaMQ = osc == null ? temaMQ0 : { matches: !!osc }; alSistema(); };   // the Mac going dark or light, for the tests (D-381); null: the real one again
   M._test.persistencia = pedir => revisarPersistencia(!!pedir);   // the notice of storage that isn't kept (D-249, D-263)

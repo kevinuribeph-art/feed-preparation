@@ -8,11 +8,11 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.7';   // 1.7: a task's «A su hora» («Ese día» without one), from the core with the rest of the options; six at most, as the iPhone (D-856, D-857). 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.8';   // 1.8: several «Personalizado» of one thing, each in its row, and none lost (D-859). 1.7: a task's «A su hora» («Ese día» without one), from the core with the rest of the options; six at most, as the iPhone (D-856, D-857). 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'las facturas' };   // as the iPhone's pages (D-646)
   const opc = g => A().opciones(g.tipo, g.l), MAX = 6;   // what its kind offers, and how many at once (the core refuses more: M.avisos.cosa)
-  const cuenta = g => g.l.length + (g.pz ? 1 : 0);
+  const cuenta = g => g.l.length + (g.pz ? 1 : 0) + g.otros.filter(o => o.on).length;
   const UNI = [['m', 'minutos'], ['h', 'horas'], ['d', 'días'], ['s', 'semanas']];
   const CAMPANA = '<svg class="av-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -88,6 +88,8 @@
     }
   };
   const pzDe = l => (l || []).find(c => typeof c === 'object') || null;
+  // more than one of its own (the iPhone makes them): the first in «Personalizado», the rest each in its row, as there; none is lost (D-859)
+  const otrosDe = l => (l || []).filter(c => typeof c === 'object').slice(1).map(c => ({ c, on: true }));
   function dibujar() {
     const g = G; if (!g) return;
     const t = A().ajustes().tipos[g.tipo], c = ph(g.tipo, g.ref), pz = g.pz, lleno = cuenta(g) >= MAX;
@@ -95,10 +97,11 @@
     const marca = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     const cuandoDe = c => { if (!g.fecha) return ''; const m = A().momentos(g.fecha, [c])[0]; return Number.isFinite(m) ? `<span class="av-cu">${esc(momento(m))}</span>` : ''; };
     const op = (k, txt) => { const on = g.l.includes(k); return `<button type="button" class="av-op" role="checkbox" aria-checked="${on}" data-av-op="${k}"${lleno && !on ? ' disabled' : ''}><span class="av-ck">${marca}</span><span class="av-ot">${esc(txt)}${on ? cuandoDe(k) : ''}</span></button>`; };
+    const otro = (o, i) => `<button type="button" class="av-op" role="checkbox" aria-checked="${o.on}" data-av-op="o${i}"${lleno && !o.on ? ' disabled' : ''}><span class="av-ck">${marca}</span><span class="av-ot">${esc(A().texto1(o.c, g.fecha))}${o.on ? cuandoDe(o.c) : ''}</span></button>`;
     g.pop.innerHTML = `<h3 class="av-h">Aviso</h3><div class="av-g" role="radiogroup" aria-label="Aviso">`
       + `<button type="button" role="radio" class="av-rd" aria-checked="${!g.propio}" data-av-modo="tipo"><span class="av-ot">Como ${esc(TIPO[g.tipo])}<span class="av-cu">${esc(tipoTxt)}</span></span><span class="av-mk">${marca}</span></button>`
       + `<button type="button" role="radio" class="av-rd" aria-checked="${g.propio}" data-av-modo="propio"><span class="av-ot">Su propio aviso</span><span class="av-mk">${marca}</span></button></div>`
-      + (g.propio ? `<div class="av-g">${opc(g).map(k => op(k, A().texto1(k, g.fecha))).join('')}`
+      + (g.propio ? `<div class="av-g">${opc(g).map(k => op(k, A().texto1(k, g.fecha))).join('')}${g.otros.map(otro).join('')}`
         + `<button type="button" class="av-op" role="checkbox" aria-checked="${!!pz}" data-av-op="pz"${lleno && !pz ? ' disabled' : ''}><span class="av-ck">${marca}</span><span class="av-ot">Personalizado${pz ? cuandoDe(pz) : ''}</span></button>`
         + (pz ? `<div class="av-pz"><input type="text" class="av-n" role="spinbutton" aria-valuemin="1" aria-valuemax="999" aria-valuenow="${pz.n}" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false" value="${pz.n}" aria-label="Cuántos" data-av-pz="n"><select aria-label="Unidad" data-av-pz="u">${UNI.map(([k, t]) => `<option value="${k}"${pz.u === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`
           + (pz.u === 'd' || pz.u === 's' ? `<span class="av-pzh"><span>antes, a las</span><input type="time" value="${esc(pz.h || '')}" aria-label="Hora" data-av-pz="h"></span>` : '<span>antes</span>') + '</div>' : '')
@@ -119,7 +122,7 @@
     const ref = b.dataset.avRef || null, tipo = b.dataset.avTipo, p = propioDe(b);
     const pop = document.createElement('div'); pop.className = 'av-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Aviso');
     raiz().append(pop);
-    G = { pop, de: b, ref, elige: elige(b), tipo, fecha: b.dataset.avFecha || '', propio: !!p, l: (p || []).filter(c => typeof c === 'string'), pz: pzDe(p), arriba: null };
+    G = { pop, de: b, ref, elige: elige(b), tipo, fecha: b.dataset.avFecha || '', propio: !!p, l: (p || []).filter(c => typeof c === 'string'), pz: pzDe(p), otros: otrosDe(p), arriba: null };
     G.l0 = JSON.stringify(lista(G));   // what it had: unchanged, nothing is written
     dibujar(); requestAnimationFrame(() => pop.classList.add('on'));
     document.addEventListener('pointerdown', fuera, true); document.addEventListener('keydown', tecla, true); document.addEventListener('focusin', foco, true);
@@ -144,6 +147,7 @@
       if (o.disabled) return;   // Safari gives the click of what is inside a button that is off (D-857)
       const k = o.dataset.avOp;
       if (k === 'pz') g.pz = g.pz ? null : { n: 2, u: 'd', h: '18:00' };
+      else if (/^o\d+$/.test(k)) { const x = g.otros[+k.slice(1)]; if (x) x.on = !x.on; }
       else g.l = g.l.includes(k) ? g.l.filter(x => x !== k) : [...g.l, k];
       dibujar(); const n = g.pop.querySelector(`[data-av-op="${k}"]`); if (n) n.focus(); return;
     }
@@ -158,7 +162,7 @@
   }
   // its «when» under «Personalizado» follows the number and the hour as they change (only that text: the focus stays where it is)
   function cuandoPz(g) { const cu = g.pop.querySelector('[data-av-op="pz"] .av-cu'); if (!cu || !g.fecha) return; const m = A().momentos(g.fecha, [g.pz])[0]; if (Number.isFinite(m)) cu.textContent = momento(m); }
-  const lista = g => g.propio ? [...opc(g).filter(k => g.l.includes(k)), ...(g.pz ? [g.pz] : [])] : null;
+  const lista = g => g.propio ? [...opc(g).filter(k => g.l.includes(k)), ...(g.pz ? [g.pz] : []), ...g.otros.filter(o => o.on).map(o => o.c)] : null;
   // «Listo» (volver: the focus back to its row) or outside it (already closed); unchanged, nothing is written
   async function guardar(g = G, volver = true) {
     if (!g) return;

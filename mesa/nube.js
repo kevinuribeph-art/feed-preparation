@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.20';   // 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.21';   // 1.21: its reloads are said first, so Finanzas doesn't ask (D-821). 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -1241,7 +1241,8 @@
   // the editor's changes not applied, said in the beat (lot 5, D-567: the device that asks for the Mesa asks Kevin first)
   const edAqui = () => !!(X().xfer && X().xfer.edPendiente && X().xfer.edPendiente());
   // reloading after taking the Mesa (D-254): the window that looked opens again where it was (lot 5, D-566)
-  const recargar = () => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } try { G.location.reload(); } catch (e) { /* */ } };
+  const recarga = () => { if (X() && X().recargar) X().recargar(); else G.location.reload(); };   // the Mesa's own, said first (D-821)
+  const recargar = () => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } try { recarga(); } catch (e) { /* */ } };
   function nucleo() {
     if (N) return N;
     const c = sb();
@@ -1909,7 +1910,7 @@
     if (X().NUBE.activa) return;
     lsS(TRAER, '1'); lsS(ACTIVA, '1');
     try { if (M.flush) await M.flush(); } catch (e) { /* */ }
-    G.location.reload();
+    recarga();
   }
 
   // ---------- clics ----------
@@ -1925,8 +1926,8 @@
     else if (a === 'esperar') usarAqui({ esperar: true });   // «Esperar más»: the 20 s, also with the other quiet (D-268)
     else if (a === 'forzar') forzar(b.dataset.visto);
     else if (a === 'cancelar') cancelar();
-    else if (a === 'recargar') G.location.reload();
-    else if (a === 'entrar') { if (entradaActiva()) G.location.reload(); else if (M.web && M.web.entrar) M.web.entrar(); }
+    else if (a === 'recargar') recarga();
+    else if (a === 'entrar') { if (entradaActiva()) recarga(); else if (M.web && M.web.entrar) M.web.entrar(); }
     else if (a === 'visto') visto(b.dataset.id);
     else if (a === 'mio') mio(b.dataset.id, b);
     else if (a === 'ajeno') ajeno(b.dataset.id);
@@ -1954,7 +1955,7 @@
         if (r && r.ok && r.orden > 0 && !(m.cursor > 0)) return { error: 'arriba ya hay una Mesa y este navegador nunca bajó nada: usa «Entrar y traer tu Mesa» (o activar({primero: true}) si de verdad es el ordenador de la mudanza)' };
       }
       lsS(ACTIVA, '1'); try { if (M.flush) await M.flush(); } catch (e) { /* */ }
-      setTimeout(() => G.location.reload(), 50);
+      setTimeout(() => recarga(), 50);
       return { ok: true, recargando: true, dispositivo: DISP0() };
     },
     // La apaga: sube lo que pueda, suelta el turno y deja de hacer nada; el diario sigue apuntando (D-250).

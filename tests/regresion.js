@@ -47357,7 +47357,10 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       const [f1] = await poner('r1', [await foto('md-a.jpg')]); await M.addFiles([await foto('md-b.jpg')]); await M.flush(); M._in.trayAbrir(null); M._in.renderTray(); await hasta(tam, 3000, 'la barra de tamaño de la bandeja');
       // el calendario del tablero, plegado de serie si es estrecha
       const plegado = () => { M._in.render(); return q('.side > .cal').classList.contains('fold'); }; aTam(barra(), 100); ok(tw(), 'las fotos de la bandeja no crecen'); igual([tam(), plegado()], [true, false], 'sin barra');
-      hueco(720); igual([tam(), tw(), plegado()], [false, '', true], 'con 720 de hueco: el tamaño de la bandeja y el calendario'); hueco(721); igual([tam(), !!tw(), plegado()], [true, true, false], 'con 721');
+      // lo mismo que una ventana de verdad de ese ancho: desde D-813 la bandeja mide el hueco entero, también en «vw»
+      const bandeja = async (w, b) => { M._test.barra(0); await mdMarco(w + b); M._test.barra(b); await espera(150); return [tam(), tw(), plegado()]; };
+      for (const w of [720, 721, 900, 1100, 1280]) { const real = await bandeja(w, 0); igual(await bandeja(w, MD_B), real, `con ${w} de hueco: el tamaño de la bandeja y el calendario`); igual(real[2], w === 720, 'el calendario plegado con ' + w); if (w === 1280) ok(real[0] && real[1], 'con 1280 la bandeja no enseña su tamaño'); }
+      M._test.barra(0); await mdMarco(1280);
       // la bandeja del editor nace cerrada hasta 900
       ok(f1, 'sin foto'); const ed = async n => { hueco(n); const r = await M.libre.abrir('r1'); ok(!r || !r.error, 'el editor no se abrió: ' + json(r)); await hasta(() => q('.lb-foot [data-lb="bandeja"]'), 4000, 'el pie del editor'); const v = q('.lb-foot [data-lb="bandeja"]').getAttribute('aria-expanded'); M.libre.cerrar(); await hasta(() => !M.libre.abierto(), 4000, 'el editor cerrado'); return v; };
       igual([await ed(900), await ed(901)], ['false', 'true'], 'la bandeja del editor con 900 y 901 de hueco');

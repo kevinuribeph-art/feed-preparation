@@ -141,6 +141,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   const ojos = new MutationObserver(mirar);
 
   // ---------- lo que dice Finanzas ----------
+  // ¿Pinta Finanzas su barra en este marco? No, con 760 px o menos, ni en una pantalla táctil de 500 o menos de alto: la misma regla que su `tema.js`
+  const cabe = () => { const m = st.marco; return m.clientWidth > 760 && !(m.clientHeight <= 500 && window.matchMedia('(pointer: coarse)').matches); };
   const px = a => (Number.isFinite(a) ? Math.max(0, Math.min(400, Math.round(a))) : 0);
   // Quiere ponerse delante y no puede: se le contesta que sigue la Mesa. Si insiste en el acto es que tiene algo abierto y no lo suelta
   let ultNo = -1e9;
@@ -153,8 +155,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
       if (!st.ancho) st.delante = 'mesa';
       di(st.delante); if (vuelve) poner(); if (enFinanzas() || !vuelve) cambiar(st.delante);
     } else if (d.que === 'ancho') {
-      // Sin barra solo se queda con el marco a 760 px o menos. Al imprimir la página desde el menú del navegador, en Safari Finanzas se mide en la hoja, dice 0 y en el acto lo de antes (D-827)
-      const a = px(d.ancho); if (!a && st.marco.clientWidth > 760) return; st.ancho = a; nombre('');
+      // Al imprimir la página desde el menú del navegador, en Safari Finanzas se mide en la hoja, dice 0 y en el acto lo de antes: si aquí cabe su barra, no se le hace caso (D-827)
+      const a = px(d.ancho); if (!a && cabe()) return; st.ancho = a; nombre('');
       if (!st.ancho && st.delante === 'finanzas') { di('mesa'); cambiar('mesa'); ultNo = performance.now(); return; }   // sin barra no hay cómo volver: se pone la Mesa delante. Con algo abierto, Finanzas contesta que sigue ella
       poner(); if (!enFinanzas()) aLaMesa();
     } else if (d.que === 'delante' && (d.quien === 'mesa' || d.quien === 'finanzas')) {

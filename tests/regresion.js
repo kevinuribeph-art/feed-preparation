@@ -47563,7 +47563,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     const r = M._in.root(), izq = () => Math.round(r.getBoundingClientRect().left); let n = 0; const cuenta = () => { n++; }; W.addEventListener('resize', cuenta);
     try {
       igual([izq(), fnBarra(), Math.round(r.getBoundingClientRect().right)], [MD_B, MD_B, W.innerWidth], 'al contestar'); igual(fnFalsa().oido, [{ mesa: 1, que: 'delante', quien: 'mesa' }], 'lo que contesta la Mesa');
-      await mdMarco(700); for (const [a, b] of [[64, 64], [MD_B, MD_B], [0, 0], [64, 64]]) { n = 0; await fnDi({ que: 'ancho', ancho: a }); await mdQuieta(); igual([izq(), fnBarra(), n], [b, b, 1], 'con la barra a ' + a); }
+      for (const [a, b] of [[64, 64], [MD_B, MD_B], [0, 0], [64, 64]]) { if (!a) await mdMarco(700); n = 0; await fnDi({ que: 'ancho', ancho: a }); await mdQuieta(); igual([izq(), fnBarra(), n], [b, b, 1], 'con la barra a ' + a); }
       n = 0; await fnDi({ que: 'ancho', ancho: 64 }); igual(n, 0, 'el mismo ancho otra vez'); await fnDi({ que: 'lista', ancho: MD_B }); await mdQuieta(); igual([izq(), fnFalsa().oido.length], [MD_B, 2], 'el marco se recarga: contesta otra vez');
       // lo de otro: ni otro origen, ni otra ventana, ni otra forma
       const m = fnMarco().contentWindow, d = { fp: 1, que: 'ancho', ancho: 64 }, llega = (data, o) => W.dispatchEvent(new W.MessageEvent('message', { data, origin: location.origin, source: m, ...o }));
@@ -47638,7 +47638,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   prueba('MD48', 'Sin sitio para la barra (ancho 0) la Mesa se pone delante, a todo el ancho, y lo dice; si Finanzas contesta que sigue ella, por algo abierto, se le hace caso (D-817)', FN_CON(async () => {
     const r = M._in.root(), DICE = [{ mesa: 1, que: 'delante', quien: 'mesa' }]; await mdMarco(700); await fnDelante('finanzas'); fnFalsa().oido.length = 0; await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante, fnVe(r), fnFalsa().oido], [0, 'mesa', true, DICE], 'sin barra');
     await espera(300); fnFalsa().oido.length = 0; await fnDelante('finanzas'); igual([FN().delante, fnVe(r), fnFalsa().oido], ['mesa', true, DICE], '«atrás» sin sitio para la barra enseña Finanzas, sin forma de volver');
-    await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('finanzas'); fnFalsa().di({ fp: 1, que: 'ancho', ancho: 0 }); await fnDelante('finanzas'); igual([FN().delante, fnVe(r), W.getComputedStyle(fnMarco()).visibility], ['finanzas', false, 'visible'], 'con algo abierto en Finanzas'); await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('mesa'); await mdQuieta(); igual([fnBarra(), fnVe(r)], [MD_B, true], 'la ventana, ancha otra vez');
+    await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('finanzas'); fnFalsa().di({ fp: 1, que: 'ancho', ancho: 0 }); await fnDelante('finanzas'); igual([FN().delante, fnVe(r), W.getComputedStyle(fnMarco()).visibility], ['finanzas', false, 'visible'], 'con algo abierto en Finanzas'); await mdMarco(1280); await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('mesa'); await mdQuieta(); igual([fnBarra(), fnVe(r)], [MD_B, true], 'la ventana, ancha otra vez');
   }));
 
   prueba('MD49', 'Si Finanzas tiene algo sin subir, la Mesa pregunta antes de cerrarse; no si ya subió, si el marco empieza de nuevo o en sus propias recargas (D-821)', FN_CON(async () => {
@@ -47679,6 +47679,12 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       for (const quien of ['mesa', 'finanzas']) { await fnDelante(quien); fnFalsa().oido.length = n = 0; await fnDi({ que: 'ancho', ancho: 0 }); igual(es(), [MD_B, quien, 0], 'el 0 de la hoja, con ' + quien + ' delante'); await fnDi({ que: 'ancho', ancho: MD_B }); igual([...es(), n], [MD_B, quien, 0, 0], 'y el de verdad detrás'); }
     } finally { W.removeEventListener('resize', cuenta); }
     await mdMarco(761); await fnDi({ que: 'ancho', ancho: 0 }); igual(es(), [MD_B, 'finanzas', 0], 'a 761'); await mdMarco(760); await fnDi({ que: 'ancho', ancho: 0 }); igual(es(), [0, 'mesa', 1], 'a 760, de verdad no hay barra');
+    // una pantalla táctil baja (un iPad con la ventana aplastada): Finanzas tampoco pinta barra, por ancha que sea
+    const mm = W.matchMedia, tactil = si => { W.matchMedia = q => (q === '(pointer: coarse)' ? { matches: si } : mm.call(W, q)); }, m = fnMarco(); await mdMarco(1280); await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('finanzas');
+    try {
+      m.style.height = '500px'; tactil(false); await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante], [MD_B, 'finanzas'], 'baja y con ratón'); m.style.height = '501px'; tactil(true); await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante], [MD_B, 'finanzas'], 'táctil y a 501 de alto');
+      m.style.height = '500px'; await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante], [0, 'mesa'], 'táctil y a 500 de alto');
+    } finally { W.matchMedia = mm; m.style.height = ''; }
   }));
   // ---- /mesa-dentro · lote 6 ----
 

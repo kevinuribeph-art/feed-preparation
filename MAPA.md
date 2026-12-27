@@ -142,7 +142,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   | De | Mensaje | Qué quiere decir |
   |---|---|---|
   | Finanzas | `{fp: 1, que: 'lista', ancho}` | está puesta; la Mesa se aparta y contesta `delante` |
-  | Finanzas | `{fp: 1, que: 'ancho', ancho}` | la barra mide ahora 236, 64 o 0 (0, con la ventana a 760 px o menos; con más, la Mesa no se lo cree, D-827) |
+  | Finanzas | `{fp: 1, que: 'ancho', ancho}` | la barra mide ahora 236, 64 o 0 (0, con la ventana a 760 px o menos, o táctil y a 500 o menos de alto; si cabe, la Mesa no se lo cree, D-827) |
   | Finanzas | `{fp: 1, que: 'delante', quien}` | `'mesa'` o `'finanzas'`: quién va delante |
   | Finanzas | `{fp: 1, que: 'nombre', texto, y}` | el nombre del icono bajo el ratón, con la barra plegada; vacío, fuera |
   | Finanzas | `{fp: 1, que: 'sin-subir', hay}` | le queda algo sin subir (la Mesa pregunta antes de cerrarse) |

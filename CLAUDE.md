@@ -51,7 +51,7 @@ Aquí, el mapa y las reglas.
   Lo nuevo de la Mesa que flote va dentro de `#mesa` (si no, se quedaría encima de Finanzas), una recarga propia pasa por `MESA._in.recargar()`
   (D-821; si no se acaba de pulsar, dentro de `MESA._in.finanzas.alVolver`) y una «Vista cliente» nueva se suma a `vista()` de `finanzas.js` (D-820).
 - **El iPhone** aplica cada cambio como una operación en una cola que una Mesa anterior no lee: lo nuevo de cada lote, en su propia
-  cola (hoy hasta `mesa-movil-ops13`; la siguiente, `-ops14`). `MESA._in.movil` mira sin escribir.
+  cola (hoy hasta `mesa-movil-ops14`; la siguiente, `-ops15`). `MESA._in.movil` mira sin escribir.
 - **Los datos** viven en IndexedDB del navegador donde se abre (aislados por origen); cada escritura se apunta en `diario` (D-250) y
   avisa a las otras pestañas por piezas (D-546). El único servidor (Supabase, Fráncfort) guarda lo que ve cada cliente
   (`servidor/esquema.sql`, D-241) y, en su esquema `mesa`, la Mesa (`servidor/mesa.sql`, D-251; contrato en

@@ -15,7 +15,7 @@
 (function copiaBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.12';   // 1.11: «Exportar» warns of what's in «Quedó sin subir» and a copy that fails halfway says to import it again (D-706). 1.10: the review's note no longer sends to «Revisar» (D-572). 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
+  const VERSION = '1.13';   // 1.13: a task of several clients in the file of each; a personal one, in the general one (D-836). 1.11: «Exportar» warns of what's in «Quedó sin subir» and a copy that fails halfway says to import it again (D-706). 1.10: the review's note no longer sends to «Revisar» (D-572). 1.9: the avisos, in the general file (D-471). 1.8: the export's notices fixed at the top of its own dialog, and «Listo» says how many originals are missing (D-395). 1.7: the campaigns and their deliverables' photos go with their client's .tar (a sporadic one's, with the general one, as its tasks) (D-391). 1.6: «Exportar» offers only the full copy; every click on an enabled button answers (the double-click brake is by time and shows); progress with its bar and a visible «Cancelar» that frees memory; the D-037 and D-040 notices inside the dialog; importing can be cancelled while nothing is half done (D-364). 1.5: el estilo de cada cliente y lo enviado a su web van en su archivo (D-356, D-355). 1.4: a client's agreements go with it, the packages in the general file (D-305, D-307). 1.3: the deliveries of a «Solo contenido» client go with it (D-290). 1.2: each file of a copy written with its own bytes, never a piece of the .tar; 200 MB a file at most (D-279)
   const I = () => M._in, X = () => M._in.xfer;
   if (M.copia && M.copia._off) { try { M.copia._off(); } catch (e) { /* */ } }
   const FORMATO = 'mesa-copia', V = 1;
@@ -132,8 +132,8 @@
     R.boards = R.boards.map(([k, b]) => [k, b && X().newest(String(k), b)]);
     return R;
   }
-  // a session has several clients (D-217); a task or a note, one (as personal.js)
-  const clis = k => !k ? [] : k.tipo === 'sesion' && Array.isArray(k.clientes) ? k.clientes.filter(c => typeof c === 'string' && c) : typeof k.cliente === 'string' && k.cliente ? [k.cliente] : [];
+  // whose a session, a task or a note is: the core's one rule (D-834). A personal task is nobody's: to the general file
+  const clis = k => I().deQuien.clientes(k);
   // each record to the monthly clients it belongs to; none: to the general file. A photo two clients use (a collab) goes in both
   function repartir(R) {
     const x = X(), CL = (I().CL || []);

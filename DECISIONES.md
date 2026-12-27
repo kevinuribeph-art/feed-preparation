@@ -698,6 +698,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-827 · 27/12 · Finanzas solo se queda sin barra si de verdad no cabe (760 px o menos, o táctil y 500 o menos de alto): imprimir desde el menú de Safari ya no saca de ella
 - D-830 · 27/12 · El filtro de Tareas del iPhone, en una rueda: una pastilla junto al título («Todos» o el cliente) la abre, con «Listo»; ya no hay tira de clientes
 - D-831 · 27/12 · El título de Tareas del iPhone, del mismo tamaño en las tres partes (24 a 28 px) y siempre entero; la pastilla del filtro se queda el hueco y acorta con «…»
+- D-834 · 27/12 · Una tarea puede ser personal (`personal: true`, sin cliente) o de varios clientes (`clientes`, con `cliente` el primero); de uno o de ninguno, como siempre; una personal nunca llega a un cliente
+- D-835 · 27/12 · De quién es una tarea se lee y se escribe solo con `MESA._in.deQuien`; un registro que no cuadra se lee por su `cliente`
+- D-836 · 27/12 · IndexedDB 43 y archivo v38: una tarea personal o de varios clientes; en «Exportar todo», la de varios va en el archivo de cada uno y la personal, en «General»
+- D-837 · 27/12 · `tareaHora`, `tareaClientes`, `tareaPersonal` y `tareaCrear`, en la cola `mesa-movil-ops14`; el id de `tareaCrear` (`tk` + 6 a 24 minúsculas o cifras) lo pone quien la pide y se crea una vez
+- D-838 · 27/12 · Una tarea de dos clientes sale en la fila de cada uno; con el ojo, ninguno ve el nombre del otro, y cambiar de quién es lo cierra; las personales, en «Hoy» y «Avisos», sin cliente
+- D-839 · 27/12 · Una tarea de varios clientes dice sus nombres con « · » donde hoy va uno; el desplegable y la rueda los llevan juntos en una opción
+- D-840 · 27/12 · Un cambio del iPhone sobre un texto que el Mac cambió mientras tanto se pregunta: solo dos fechas se comparan como fechas
 
 ## Sustituidas
 

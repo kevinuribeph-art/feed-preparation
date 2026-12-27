@@ -52,6 +52,7 @@
     fuera: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',   // Lucide external-link: abre fuera (D-312)
     cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
     cliente: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    maletin: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',   // Lucide briefcase, el de Finanzas: una tarea de trabajo (D-860)
     nota: '<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
     msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     claqueta: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
@@ -755,6 +756,7 @@
 #movil.teclado .hoja{padding-bottom:16px}#movil.teclado .hoja .pie{bottom:-16px;margin-bottom:-16px;padding-bottom:16px}
 #movil .tarea .tm .cn>span:last-child,#movil .campo .v.vista{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #movil .tarea .tm .cn{display:inline-flex}
+#movil .tarea .tm .mv-trab>svg{flex:none}
 #movil .sd.hoyd:not(.sel){box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 #movil .selcal-pie{display:flex;justify-content:space-between;padding:4px 6px 0}
 #movil .estado-op .av{flex:none}
@@ -2220,7 +2222,11 @@
   }
 
   // ---------- Tareas ----------
-  let FILTRO_T = '';   // el cliente elegido en Tareas; se conserva mientras la página está abierta, también de una parte a otra
+  let FILTRO_T = '';   // el cliente elegido en Tareas, o PERS; se conserva mientras la página está abierta, también de una parte a otra
+  // «Personal» donde se elige de quién es una tarea: en el filtro, al crear y en su ficha. Con «#», que no lleva la clave de ningún cliente (uno puede llamarse
+  // «Personal»). De quién es, en una sola cadena: PERS, '' (trabajo sin cliente) o las claves de sus clientes unidas con «|», en el orden elegido
+  const PERS = '#personal', deLista = q => (q && q !== PERS ? q.split('|') : []);
+  const esDe = (q, f) => (f === PERS ? q === PERS : deLista(q).includes(f)), quienX = x => (x.personal ? PERS : x.clientes.join('|'));   // si lo de q sale con el filtro f; de quién es una fila
   // Hoy · Esta semana · Sin fecha (D-762): tres partes de la misma pestaña, sin apilar: #tareas es Hoy; #tareas/semana y #tareas/sinfecha, las
   // otras. Qué va en cada una, en qué grupo y orden, su número y lo de la derecha de cada fila lo da el núcleo (M.personal.partes); aquí, los
   // clientes elegidos y lo que se está guardando, ya en su sitio. Las notas no salen (D-766), salvo una sin sitio, al final de «Sin fecha»
@@ -2235,16 +2241,16 @@
     return { ...x, fecha, fin: fecha ? fin || fecha : null, hora: fecha ? x.hora : '' };
   }
   // De quién se ven las tareas (D-830): una pastilla junto al título, que abre la rueda (C.tfil). Los que tienen algo en Tareas y el elegido, aunque ya no tenga nada: si no, no habría cómo quitarlo
-  const tkClis = () => [...new Set([...(L.tareas || []).filter(x => x.tipo !== 'nota'), ...(L.hechasHoy || []), ...(L.sueltas || [])].flatMap(x => x.clientes).concat(FILTRO_T || []))];
-  const tkDe = () => (!FILTRO_T ? 'Todos' : conocido(FILTRO_T) ? nombreCli(FILTRO_T) : CLI_FUERA);   // nunca su clave
+  const tkClis = () => [...new Set([...(L.tareas || []).filter(x => x.tipo !== 'nota'), ...(L.hechasHoy || []), ...(L.sueltas || [])].flatMap(x => (x.personal ? PERS : x.clientes)).concat(FILTRO_T || []))];   // «Personal» (D-861), como un cliente: si hay alguna o está elegido
+  const tkDe = () => (!FILTRO_T ? 'Todos' : FILTRO_T === PERS ? 'Personal' : conocido(FILTRO_T) ? nombreCli(FILTRO_T) : CLI_FUERA);   // nunca su clave
   const tkTit = (t, fil) => { const q = tkDe(); return `<div class="titulo mv-tkt"><h1>${esc(t)}</h1>${fil ? `<button type="button" class="mv-tfil" data-a="tfil" aria-haspopup="dialog" aria-label="${esc('Ver las tareas de: ' + q)}">${ic('abajo')}<span>${esc(q)}</span></button>` : ''}</div>`; };
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
     const l0 = L.tareas, k = parteTk(), P = TK_PARTES().find(p => p.k === k);
     if (!l0 || !P) return html + tkTit(P ? P.titulo : 'Tareas') + (L.error.tareas ? mal(L.error.tareas) : `<div class="lugar">Leyendo…</div>`) + '</main>' + tabs('tareas');
-    const tk = l0.filter(x => x.tipo !== 'nota'), HH = L.hechasHoy || [], NS = L.sueltas || [], conF = x => (!FILTRO_T || x.clientes.includes(FILTRO_T)) && dzFuera(x);
+    const tk = l0.filter(x => x.tipo !== 'nota'), HH = L.hechasHoy || [], NS = L.sueltas || [], conF = x => (!FILTRO_T || esDe(quienX(x), FILTRO_T)) && dzFuera(x);
     // las que se están creando, ya a la vista, en la parte y el día en que nacen
-    const nuevas = opsLeer().filter(o => o.estado === 'nueva' && /^tarea(Nueva|Crear)$/.test(o.campo) && o.valor.tipo !== 'nota' && !tk.some(x => x.id === o.valor.id)).map(o => ({ id: o.valor.id, tipo: 'tarea', txt: String(o.valor.txt || ''), fecha: o.valor.fecha || null, fin: o.valor.fecha || null, hora: o.campo === 'tareaCrear' && o.valor.fecha ? o.valor.hora || '' : '', clientes: o.campo === 'tareaCrear' ? (o.valor.personal ? [] : X().deQuien.lista(o.valor.clientes)) : o.valor.cliente ? [o.valor.cliente] : [], hecha: null, creada: '9', nueva: true }));
+    const nuevas = opsLeer().filter(o => o.estado === 'nueva' && /^tarea(Nueva|Crear)$/.test(o.campo) && o.valor.tipo !== 'nota' && !tk.some(x => x.id === o.valor.id)).map(o => ({ id: o.valor.id, tipo: 'tarea', txt: String(o.valor.txt || ''), fecha: o.valor.fecha || null, fin: o.valor.fecha || null, hora: o.campo === 'tareaCrear' && o.valor.fecha ? o.valor.hora || '' : '', clientes: o.campo === 'tareaCrear' ? (o.valor.personal ? [] : X().deQuien.lista(o.valor.clientes)) : o.valor.cliente ? [o.valor.cliente] : [], personal: o.campo === 'tareaCrear' && !!o.valor.personal, hecha: null, creada: '9', nueva: true }));
     const R = M.personal.partes.repartir([...tk, ...nuevas].filter(conF).map(tkEnCola), HH.filter(conF).map(tkEnCola)), G = R[k].grupos;
     html += tkTit(P.titulo, tkClis().length > 0);
     html += `<div class="seg mv-tkp" role="tablist" aria-label="Tareas">${TK_PARTES().map(p => `<button type="button" role="tab" class="${p.k === k ? 'on' : ''}" aria-selected="${p.k === k}" data-a="tvista" data-v="${p.k}" data-t="${esc(p.t)} ${R[p.k].n}">${esc(p.t)} <span class="num">${R[p.k].n}</span></button>`).join('')}</div>`;   // su nombre, suelto, y su número en un span: así los lee la app (contrato entre lotes)
@@ -2282,7 +2288,9 @@
     else if (ses) meta.push(`<span style="display:inline-flex">${ic(x.reunion ? 'gente' : 'claqueta')}</span>${x.hora ? `<span class="num">${esc(x.hora)}</span>` : ''}`);
     else if (!nota && x.hora && !x.hecha && x.fecha) meta.push(`<span class="num">${esc(x.hora)}</span>`);   // a task's hour, from the core (D-384)
     const cs = x.hecha && !nota ? [] : x.clientes.filter(c => c !== o.sin);
-    if (x.tipo === 'tarea' && cs.length > 1) meta.push(`<span class="cn">${av(cs[0])}<span>${cs.map(c => esc(nombreCli(c))).join(' · ')}</span></span>`);   // de varios clientes: sus nombres seguidos, donde va uno (D-834)
+    // en la pestaña Tareas (D-860): una personal, sin nada que lo diga; una de trabajo, el maletín y sus clientes («Trabajo» si no tiene)
+    if (o.parte && x.tipo === 'tarea') { if (!x.hecha && !x.personal) meta.push(`<span class="cn mv-trab">${ic('maletin', 2)}<span>${cs.map(c => esc(nombreCli(c))).join(' · ') || 'Trabajo'}</span></span>`); }
+    else if (x.tipo === 'tarea' && cs.length > 1) meta.push(`<span class="cn">${av(cs[0])}<span>${cs.map(c => esc(nombreCli(c))).join(' · ')}</span></span>`);   // de varios clientes: sus nombres seguidos, donde va uno (D-834)
     else cs.slice(0, 2).forEach(c => meta.push(`<span class="cn">${av(c)}<span>${esc(nombreCli(c))}</span></span>`));
     if (x.subtareas) meta.push(`${x.subtareas.hechas}/${x.subtareas.n}`);
     const titulo = nota ? String(x.txt).split('\n')[0] : x.txt;

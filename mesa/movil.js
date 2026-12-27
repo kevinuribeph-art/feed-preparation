@@ -2834,7 +2834,7 @@
   // entra siempre en ella, aunque su cliente ya no esté en la lista: si no, abrirla lo cambiaría por la primera opción sin que nadie eligiera nada
   // solo: la del filtro de Tareas (D-830), con los que le dicen y no con todos, en el orden de siempre (los de la Mesa y, detrás, los esporádicos); voz: cómo se llama la lista
   const CLI_FUERA = 'Cliente que ya no está';
-  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', marcas = null, alTocar = () => {}, alMover = () => {} }) {   // marcas: () => los elegidos (D-863): tocar un nombre lo pone o lo quita, y girar es mirar
+  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', marcas = null, centro = false, alTocar = () => {}, alMover = () => {} }) {   // marcas: () => los elegidos (D-863): tocar un nombre lo pone o lo quita, y girar es mirar
     const vistos = new Map(), puestos = new Set(); let c = null, mira = null;   // puestos: los que han estado elegidos, que siguen saliendo aunque se quiten o ya no estén en la Mesa
     const uno = id => { if (id === PERS) return 'Personal'; if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || CLI_FUERA; };
     const nombre = id => (id ? id.split('|').map(uno).join(' · ') : primera), cara = id => (id === PERS ? `<span class="mv-cper">${ic('cliente')}</span>` : av(id.split('|')[0]));   // de varios (D-834), sus nombres seguidos y la inicial del primero
@@ -2860,8 +2860,8 @@
         const medir = () => { r.medir(); ajustar(); };
         if (marcas) {
           // la marca, una clase: un nodo dentro de la opción descuadra lo que mide rueda.js. Sin nadie, a «Sin cliente»: lo del centro es lo que vale (D-863)
-          // «seleccionado», para VoiceOver, es estar marcado: rueda.js se lo pone al del centro, y aquí se corrige cada vez que cambia (alMover)
-          pon = () => { const m = marcas(); [...r.el.children].forEach((f, i) => { const si = m.includes(r.opciones()[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-selected', String(si)); }); };
+          // «seleccionado», para VoiceOver, es lo que vale: los marcados; sin ninguno, el del centro al crear (centro) y «Sin cliente» en la ficha. rueda.js se lo pone siempre al del centro, y aquí se corrige cada vez que cambia (alMover)
+          pon = () => { const m = marcas(), o = r.opciones(), solo = m.length ? null : centro ? r.visto() : o[0].v; [...r.el.children].forEach((f, i) => { const si = m.includes(o[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-checked', String(si)); f.setAttribute('aria-selected', String(si || (!m.length && o[i].v === solo))); }); };
           const toca = i => { if (i < 0) return; alTocar(r.opciones()[i].v); pon(); if (!marcas().length) r.ir(0); };
           caja.classList.add('mv-vs'); r.el.setAttribute('aria-multiselectable', 'true'); pon();
           // detrás del de rueda.js, que la lleva hasta el tocado. Dos toques seguidos en nombres vecinos: Safari los junta en un doble toque y manda el segundo
@@ -2895,7 +2895,7 @@
   function deQuienes({ q, seg = true, fija = false, alCambiar = () => {} }) {   // fija: con «Personal», el sitio de la rueda se queda vacío: una hoja que crece o encoge se lleva los dos botones de debajo del dedo
     let per = q === PERS, trab = per ? '' : q || '', caja = null;
     const burb = () => deLista(trab).map(c => `<span class="mv-bu">${av(c)}<span>${esc(RC.nombre(c))}</span></span>`).join('') || '<span class="mv-bu0">Toca un nombre para añadirlo</span>';
-    const RC = ruedaCli({ primera: 'Sin cliente', esp: espsYa(), marcas: () => deLista(trab), alTocar: id => {
+    const RC = ruedaCli({ primera: 'Sin cliente', esp: espsYa(), centro: fija || !seg, marcas: () => deLista(trab), alTocar: id => {
       const l = deLista(trab); trab = !id ? '' : (l.includes(id) ? l.filter(c => c !== id) : [...l, id]).join('|');
       const b = caja && caja.querySelector('.mv-burb'); if (b) { b.innerHTML = burb(); b.scrollLeft = b.scrollWidth; }   // la última, a la vista
       alCambiar();

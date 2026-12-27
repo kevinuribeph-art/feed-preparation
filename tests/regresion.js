@@ -47153,7 +47153,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual(ruOps().filter(o => o.getAttribute('aria-selected') === 'true').map(ruTx), ['Sin cliente'], 'la elegida'); ok(ruOps().slice(1).every(o => o.querySelector('.r-antes[aria-hidden="true"] .av')), 'un círculo que se lee o que falta');
       const it = ruOps()[1].querySelector('.r-antes .av'); igual(W.getComputedStyle(it).fontStyle, 'normal', 'la letra del círculo, en cursiva');
       tecla('ArrowUp'); await espera(320); igual(ruVe(), 'Sin cliente', 'arriba, en el primero'); tecla('ArrowDown'); await hasta(() => ruVe() === ruTx(ruOps()[1]), 2500, 'la flecha abajo no avanza'); await espera(220);
-      igual([c.getAttribute('aria-activedescendant'), ruFila('ed'), c.getAttribute('aria-multiselectable')], [ruOps()[1].id, 'Sin cliente', 'true'], 'tras la flecha');
+      igual([c.getAttribute('aria-activedescendant'), ruFila('ed'), c.getAttribute('aria-multiselectable')], [ruOps()[1].id, 'Sin cliente', 'true'], 'tras la flecha'); igual(ruOps().filter(o => o.getAttribute('aria-selected') === 'true').map(ruTx), ['Sin cliente'], 'girar no la elige: VoiceOver lo dice');
       const dicho = () => [ruFila('ed'), ruOps()[1].getAttribute('aria-checked')], uno = ruTx(ruOps()[1]); tecla('Enter'); await espera(260); igual(dicho(), [uno, 'true'], 'Intro no la pone'); tecla(' '); await hasta(() => ruVe() === 'Sin cliente', 2500, 'quitado el único, no va a «Sin cliente»'); await espera(220); igual(dicho(), ['Sin cliente', 'false'], 'Espacio no la quita');
       tecla('ArrowDown'); await hasta(() => ruVe() === uno, 2500, 'la flecha abajo, otra vez'); await espera(220); tecla('ArrowUp'); await hasta(() => ruVe() === 'Sin cliente', 2500, 'la flecha arriba no vuelve');
     });
@@ -48735,6 +48735,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     await l8En(async () => {
       gdEscribe('SH138'); await l8Quien();
       const op = t => ruOps().find(o => ruTx(o) === t), dedo = t => op(t).dispatchEvent(new W.Event('touchstart', { bubbles: true })), clic = (t, n) => op(t).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail: n }));
+      { const s = () => ruOps().filter(o => o.getAttribute('aria-selected') === 'true').map(ruTx); igual(s(), ['Sin cliente'], 'recién abierta, para VoiceOver'); await ruGira(NOMBRE); igual([s(), ruOps().filter(o => o.getAttribute('aria-checked') === 'true').length], [[NOMBRE], 0], 'al crear, sin marcar a nadie, vale el del centro'); await ruGira('Sin cliente'); }
       dedo(NOMBRE); clic(NOMBRE, 1); dedo(SG_Z); clic(NOMBRE, 2); await espera(60); igual([ruMarcas().sort(), l8Burb()], [[NOMBRE, SG_Z].sort(), [NOMBRE, SG_Z]], 'el segundo toque, al primero'); await hasta(() => ruVe() === SG_Z, 2500, 'la rueda no va al segundo');
       dedo(SG_Z); clic(SG_Z, 1); dedo(SG_Z); clic(SG_Z, 2); await espera(60); igual(l8Burb(), [NOMBRE, SG_Z], 'el mismo nombre dos veces: quitado y puesto');
       await espera(1100); clic(NOMBRE, 2); await espera(60); igual(l8Burb(), [SG_Z], 'un clic sin dedo no va a lo suyo');

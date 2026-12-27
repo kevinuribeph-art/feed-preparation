@@ -1242,7 +1242,8 @@
   const edAqui = () => !!(X().xfer && X().xfer.edPendiente && X().xfer.edPendiente());
   // reloading after taking the Mesa (D-254): the window that looked opens again where it was (lot 5, D-566)
   const recarga = () => { if (X() && X().recargar) X().recargar(); else G.location.reload(); };   // the Mesa's own, said first (D-821)
-  const recargar = () => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } try { recarga(); } catch (e) { /* */ } };
+  const alVolver = f => { const F = X() && X().finanzas; if (F && F.alVolver) F.alVolver(f); else f(); };   // with Finanzas in front, when the Mesa is back: what is being written there would be lost (D-821)
+  const recargar = () => alVolver(() => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } try { recarga(); } catch (e) { /* */ } });
   function nucleo() {
     if (N) return N;
     const c = sb();
@@ -2003,7 +2004,7 @@
     // solo para la batería: el estado pintado, los avisos releídos y un núcleo con un servidor de mentira (nunca la red)
     _estado: e => { ESTADO = { cola: 0, sinSubir: 0, ...e }; estilar(); pintar(); },
     _releerAvisos: async () => { AVS = await X().nubeAlmacen.avisos().catch(() => []); estilar(); return AVS.length; },
-    _con: (servidor, almacenamiento) => { N = null; ALM_TEST = almacenamiento || null; const c = { rpc: servidor.rpc }; N = G.NubeNucleo.crear({ servidor: c, almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) }, dispositivo: DISP0(), app: M.version, archivo: archivoHook, movil: MOVIL_G, mirando: () => !!X().mira, efectos: (MOVIL_G ? efectosMovil : x => x)({ pausar, ...(MOVIL_G ? {} : { editor: edAqui }), recargar: () => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } N._recargas = (N._recargas || 0) + 1; }, estado: e => { ESTADO = e; pintar(); }, sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } }) }); X().NUBE.alApuntar = () => N.cambio(); return N; },
+    _con: (servidor, almacenamiento) => { N = null; ALM_TEST = almacenamiento || null; const c = { rpc: servidor.rpc }; N = G.NubeNucleo.crear({ servidor: c, almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) }, dispositivo: DISP0(), app: M.version, archivo: archivoHook, movil: MOVIL_G, mirando: () => !!X().mira, efectos: (MOVIL_G ? efectosMovil : x => x)({ pausar, ...(MOVIL_G ? {} : { editor: edAqui }), recargar: () => alVolver(() => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } N._recargas = (N._recargas || 0) + 1; }), estado: e => { ESTADO = e; pintar(); }, sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } }) }); X().NUBE.alApuntar = () => N.cambio(); return N; },
     _soltar: () => { clearInterval(pulso); clearInterval(mirarT); clearInterval(mirarMacT); mirarMacT = 0; FOTOS_ARCH.clear(); unaFoto = Promise.resolve(); N = null; ALM_TEST = null; X().NUBE.alApuntar = null; ESTADO = { fase: 'apagada' }; COLA.clear(); FALLOS.clear(); HU.clear(); SUBIDOS.clear(); REG = null; pintar(); },
     _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(pulso); clearInterval(mirarMacT); mirarMacT = 0; }
   };

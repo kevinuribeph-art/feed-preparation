@@ -52,6 +52,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
     const r = raiz(), fin = enFinanzas(), barra = st.lista && !st.vc ? st.ancho : 0, A = I().anchura; if (!r || !A) return;
     const antes = r.getBoundingClientRect().left, seVe = !R.classList.contains('fin-delante') && !fin, cambia = A.barra() !== barra;
     R.classList.toggle('fin-barra', barra > 0); R.classList.toggle('fin-delante', fin);
+    if (!fin && luego) { setTimeout(luego); luego = null; }
     if (!cambia) return;
     if (anim) { anim.cancel(); anim = null; }
     A.poner(barra);
@@ -67,6 +68,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   // ---------- quién va delante ----------
   const callarVideos = () => { const r = raiz(); if (r) for (const v of r.querySelectorAll('video,audio')) if (!v.paused) v.pause(); };
   D.addEventListener('play', e => { if (enFinanzas() && e.target && e.target.pause) e.target.pause(); }, true);   // el que empezaba a cargar al irse
+  // Una recarga de la Mesa que no se acaba de pulsar («Usar aquí», cuando el otro aparato la suelta) espera a que vuelva: se llevaría lo que se escribe en Finanzas
+  let luego = null; const alVolver = f => { if (enFinanzas()) luego = f; else f(); };
   function cambiar(quien) {
     const era = enFinanzas(); st.delante = quien; nombre('');
     if (enFinanzas()) { if (!era) callarVideos(); const a = D.activeElement; if (a !== st.marco && a !== D.body) st.foco = a; poner(); if (a !== st.marco) st.marco.focus(); }   // solo si no lo tiene ya: si no, su campo lo pierde
@@ -85,7 +88,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
     const m = st.marco; clearTimeout(vacia); if (!m || (D.activeElement !== m && D.activeElement !== D.body && D.activeElement)) return;
     const deAlli = D.activeElement === m, f = st.foco, activa = D.hasFocus(); if (!deAlli && !f) return; st.foco = null;
     if (deAlli) m.blur(); if (activa) window.focus();   // nunca trae al frente una ventana que está detrás
-    if (f && f.isConnected && f.getClientRects().length) f.focus({ preventScroll: true });
+    const tapa = raiz() && raiz().querySelector('.lock');   // una pausa puesta mientras tanto: lo que se teclee no va a un campo tapado
+    if (f && f.isConnected && f.getClientRects().length && (!tapa || tapa.contains(f))) f.focus({ preventScroll: true });
   }
   D.addEventListener('focusin', e => { if (st.marco && e.target === st.marco) alMarco(); }, true);
   window.addEventListener('blur', () => {
@@ -103,7 +107,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   // Con un botón puesto en la Mesa, o algo cogido, el marco lo deja pasar: si no, se comería el soltar y el arrastre se quedaría pegado
   let boton = false, arrastra = false, debe = false;
   const pasa = () => { if (st.marco) st.marco.style.pointerEvents = boton || arrastra ? 'none' : ''; };
-  function soltar() { if (!boton && !arrastra) return; boton = arrastra = false; pasa(); if (debe) poner(); }
+  function soltar() { if (!boton && !arrastra) return; boton = arrastra = false; pasa(); if (debe) setTimeout(poner); }   // detrás de quien atiende el soltar: mira dónde ha caído con el dibujo de antes
   window.addEventListener('pointerdown', e => { if (!e.button && !e.ctrlKey) { boton = true; pasa(); } }, true);
   window.addEventListener('dragstart', () => { arrastra = true; pasa(); }, true);
   window.addEventListener('pointerup', soltar, true);
@@ -130,14 +134,17 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   }
   function mirar() {
     const v = vista(); if (v === st.vc || !st.marco) return; st.vc = v; nombre('');
-    if (v && st.delante === 'finanzas') { st.delante = 'mesa'; di('mesa'); }
+    if (v && st.delante === 'finanzas') st.delante = 'mesa';
+    if (st.lista) di(st.delante);   // también al quitarla: con dos «atrás» seguidos Finanzas podía creer que iba ella
     poner(); if (!enFinanzas()) aLaMesa();
   }
   const ojos = new MutationObserver(mirar);
 
   // ---------- lo que dice Finanzas ----------
   const px = a => (Number.isFinite(a) ? Math.max(0, Math.min(400, Math.round(a))) : 0);
+  // Quiere ponerse delante y no puede: se le contesta que sigue la Mesa. Si insiste en el acto es que tiene algo abierto y no lo suelta
   let ultNo = -1e9;
+  const sigueLaMesa = () => { if (performance.now() - ultNo < 250) return false; di('mesa'); ultNo = performance.now(); return true; };
   function oir(e) {
     const m = st.marco, d = e.data; if (!m || e.source !== m.contentWindow || e.origin !== st.de || !d || d.fp !== 1) return;
     if (d.que === 'lista') {
@@ -147,10 +154,11 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
       di(st.delante); if (vuelve) poner(); if (enFinanzas() || !vuelve) cambiar(st.delante);
     } else if (d.que === 'ancho') {
       st.ancho = px(d.ancho); nombre('');
-      if (!st.ancho && st.delante === 'finanzas') { di('mesa'); cambiar('mesa'); return; }   // sin barra no hay cómo volver: se pone la Mesa delante. Con algo abierto, Finanzas contesta que sigue ella
+      if (!st.ancho && st.delante === 'finanzas') { di('mesa'); cambiar('mesa'); ultNo = performance.now(); return; }   // sin barra no hay cómo volver: se pone la Mesa delante. Con algo abierto, Finanzas contesta que sigue ella
       poner(); if (!enFinanzas()) aLaMesa();
     } else if (d.que === 'delante' && (d.quien === 'mesa' || d.quien === 'finanzas')) {
-      if (st.vc && d.quien === 'finanzas') { if (performance.now() - ultNo > 500) { ultNo = performance.now(); di('mesa'); } return; }   // «atrás» con la «Vista cliente» puesta
+      // «atrás» con la «Vista cliente» puesta, o en una ventana sin sitio para la barra: saldría Finanzas sin forma de volver
+      if (d.quien === 'finanzas' && (st.vc || (st.lista && !st.ancho && st.delante === 'mesa')) && (sigueLaMesa() || st.vc)) return;
       cambiar(d.quien);
     } else if (d.que === 'nombre') nombre(d.texto, d.y);
     else if (d.que === 'sin-subir') st.sinSubir = d.hay === true;
@@ -183,7 +191,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
     m.remove(); Object.assign(st, { marco: null, de: null, quien: null, vc: false, foco: null }); oida = falta = false; if (era) window.focus();
   }
 
-  // Solo Kevin: lo dice el servidor. Sin red o sin sesión todavía no se sabe, y «no lo sé» no es «no»: se vuelve a preguntar
+  // Solo Kevin: lo dice el servidor. Sin red o sin sesión todavía no se sabe, y «no lo sé» no es «no»: se vuelve a preguntar. `no`, la
+  // cuenta que no es: vale hasta que la sesión cambie, porque a la suya también le dice que no si le falta el código de los 30 días
   let n = 0, t = 0, veces = 0, abierta = false, no = null;
   const sesion = () => { const c = I().supa ? I().supa() : null, u = c && c.usuario(); return u ? u.id : null; };
   async function empezar() {
@@ -199,12 +208,12 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   let oyendo = null;
   function oirSesion() {
     const c = I().supa ? I().supa() : null; if (!c || c === oyendo || !c.alCambiar) return; oyendo = c;
-    c.alCambiar(u => { if (c !== oyendo) return; const id = u ? u.id : null; if (st.marco && id === st.quien) return; if (st.marco) quitar(); if (id) { veces = 0; empezar(); } });
+    c.alCambiar(u => { if (c !== oyendo) return; const id = u ? u.id : null; if (st.marco && id === st.quien) return; if (st.marco) quitar(); no = null; if (id) { veces = 0; clearTimeout(t); t = setTimeout(empezar); } });   // detrás de web.js, que también oye esto y olvida lo que sabía de la cuenta
   }
   const alAbrir = () => { abierta = true; setTimeout(empezar, 0); };
   if (window.MESA_ABIERTA) alAbrir(); else D.addEventListener('mesa-abierta', alAbrir, { once: true });
 
-  if (M._in) M._in.finanzas = { version: VERSION, mirar, estado: () => ({ marco: !!st.marco, lista: st.lista, ancho: st.ancho, delante: st.delante, vista: st.vc, sinSubir: st.sinSubir }) };
+  if (M._in) M._in.finanzas = { version: VERSION, mirar, alVolver, estado: () => ({ marco: !!st.marco, lista: st.lista, ancho: st.ancho, delante: st.delante, vista: st.vc, sinSubir: st.sinSubir }) };
   if (M._test) M._test.finanzas = { empezar: o => { src = (o && o.src) || null; if (o && o.espera) ESPERA = o.espera; no = null; veces = 0; abierta = true; return empezar(); }, quitar: () => { quitar(); src = null; ESPERA = 6000; no = null; }, marco: () => st.marco, foco: () => st.foco };
   (window.MESA_CARGA = window.MESA_CARGA || {}).finanzas = 'ok';   // D-115
 })();

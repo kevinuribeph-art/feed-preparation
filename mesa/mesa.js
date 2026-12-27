@@ -628,7 +628,7 @@
     const h = o.querySelector('h3'); o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); if (h) { h.id = 'nubecapa-t'; o.setAttribute('aria-labelledby', 'nubecapa-t'); }
     o.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const c = o.querySelector('[data-nube="cancelar"]'); if (c) { e.preventDefault(); e.stopPropagation(); c.click(); } });   // Esc is «Cancelar» (review B10)
     const b = o.querySelector('[data-nube="cancelar"]') || o.querySelector('[data-nube="esperar"]') || o.querySelector('.btn');   // Enter never takes the Mesa from the other device by itself (review 2 of lot 5, 8)
-    if (b) b.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (b) b.focus({ preventScroll: true }); else if (root.contains(document.activeElement)) document.activeElement.blur();
   }
   // «Usar aquí» with the Mesa on another device (D-566, D-567): if its editor has changes not applied, asked first; then asked of the
   // cloud (pedir, the wait, «no contesta», forzar / «Esperar más»), and on taking it the page reloads and opens where it was
@@ -11696,7 +11696,7 @@ ${TK_FUENTES}
     root.querySelectorAll('.nubelock').forEach(x => x.remove());
     const o = document.createElement('div'); o.className = 'lock nubelock'; o.innerHTML = NUBE.pausaHtml; root.append(o);
     const b = o.querySelector('[data-nube="usar"]') || o.querySelector('.btn');
-    if (b) b.focus({ preventScroll: true }); else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // nada que pulsar: lo que se teclee no va a un campo tapado
+    if (b) b.focus({ preventScroll: true }); else if (root.contains(document.activeElement)) document.activeElement.blur();   // nada que pulsar: lo que se teclee no va a un campo tapado
   }
 
   // ---------- past posts from Notion (only when the previous month isn't in the mesa) ----------

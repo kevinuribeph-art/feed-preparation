@@ -47377,13 +47377,15 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /mesa-dentro · lote 3 ----
 
-  // ---- mesa-dentro · lote 4 ---- lo que se coloca contra la ventana cuenta la barra: la raíz, los anchos en «vw», los menús, y los fantasmas no (D-813 a D-815)
+  // ---- mesa-dentro · lote 4 ---- lo que se coloca contra la ventana cuenta la barra: la raíz, los anchos en «vw», los menús, y los fantasmas no (D-813 y D-814)
   const MD_B = 236, mdLibres = f => f === 'movil.js' || f === 'entrada.js';
   // lo que mide cada cosa a la vista, desde el borde izquierdo de la Mesa
   const mdMide = () => { const b = M._in.anchura.barra(), n = x => Math.round(x * 10) / 10; return [...M._in.root().querySelectorAll('*')].filter(e => !e.closest('svg, .md-sondas') && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.tagName + '.' + String(e.className).replace(/\s+/g, '.'), n(r.left - b), n(r.top), n(r.width), n(r.height)]; }); };
+  // las animaciones de entrada, acabadas (las que no acaban nunca no cuentan)
+  const mdQuieta = () => hasta(async () => { const n = () => D.getAnimations().filter(a => a.playState === 'running' && a.effect && Number.isFinite(a.effect.getComputedTiming().endTime)).length; if (n()) return false; await espera(60); return !n(); }, 4000, 'que acaben las animaciones');
   // la misma escena en w px sin barra y en w + 236 con la barra: tiene que medir lo mismo, elemento por elemento
   const mdIgual = async (que, w, abrir, cerrar) => {
-    const a = []; for (const b of [0, MD_B]) { M._test.barra(b); await mdMarco(w + b); await espera(60); await abrir(); await M.flush(); await espera(260); { const g = q('.save'); if (g) g.textContent = ''; } a.push(mdMide()); if (cerrar) { await cerrar(); await espera(30); } }   // «Guardado» se va solo a los 2 s
+    const a = []; for (const b of [0, MD_B]) { M._test.barra(b); await mdMarco(w + b); await espera(60); await abrir(); await M.flush(); await espera(120); await mdQuieta(); { const g = q('.save'); if (g) g.textContent = ''; } a.push(mdMide()); if (cerrar) { await cerrar(); await espera(30); } }   // «Guardado» se va solo a los 2 s
     const mal = a[0].map((x, i) => [x, a[1][i]]).filter(([x, y]) => !y || x[0] !== y[0] || x.some((v, i) => i && Math.abs(v - y[i]) > 0.3)); ok(a[0].length > 40, que + ': no hay nada que medir');
     ok(a[0].length === a[1].length && !mal.length, `${que}, con ${w} de hueco: sin barra ${a[0].length} cosas y con ella ${a[1].length}; ${mal.length} distintas: ${json(mal.slice(0, 3))}`);
   };
@@ -47392,7 +47394,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   const mdDerecho = (el, x) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: r.top + Math.min(6, r.height / 2), view: W })); };
   const mdBorde = (el, que, m = 8) => { const r = el.getBoundingClientRect(), b = M._in.anchura.barra(); ok(r.width > 60 && r.height > 20, que + ': no se ve'); ok(Math.abs(r.left - b - m) < 1.1, `${que}: empieza en ${r.left} y la Mesa en ${b}`); ok(r.right <= W.innerWidth, que + ': se sale por la derecha'); };
   // ninguna cosa de la Mesa en el sitio de la barra, y sí justo después
-  const mdNoPisa = que => { const en = x => [12, W.innerHeight >> 1, W.innerHeight - 12].map(y => { const e = D.elementFromPoint(x, y); return e && e.closest('#mesa') ? e.tagName + '.' + e.className : ''; }); for (const x of [1, 118, MD_B - 1]) igual(en(x), ['', '', ''], `${que}: pisa la barra en x=${x}`); ok(en(MD_B + 1).every(Boolean), que + ': no empieza donde acaba la barra'); };
+  const mdNoPisa = que => { for (const e of qa('#mesa .toast')) ok(e.getBoundingClientRect().left >= MD_B, que + ': un aviso pisa la barra'); const en = x => [12, W.innerHeight >> 1, W.innerHeight - 12].map(y => { const e = D.elementFromPoint(x, y); return e && e.closest('#mesa') ? e.tagName + '.' + e.className : ''; }); for (const x of [1, 118, MD_B - 1]) igual(en(x), ['', '', ''], `${que}: pisa la barra en x=${x}`); ok(en(MD_B + 1).every(Boolean), que + ': no empieza donde acaba la barra'); };
 
   prueba('MD20', 'Ningún ancho en «vw» cuenta la ventana entera: cada uno resta la barra, y con ella mide lo mismo que sin ella en su hueco; nadie decide con innerWidth, ni pega nada fijo a la izquierda de la ventana (D-813)', MD_CON(async () => {
     const F = await mdFuentes(), vw = [], ancho = [], fijo = [], vals = new Set();
@@ -47400,7 +47402,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       if (mdLibres(f)) continue;
       const s = t.replaceAll('(100vw - var(--md-barra, 0px))', '§'); for (const m of s.matchAll(/[^;{"'`]{0,60}\d(?:vw|vi|vmin|vmax|[sld]vw)\b/g)) vw.push(f + ': ' + m[0]);
       for (const m of s.matchAll(/(?:max-|min-)?width:([^;}]*§[^;}]*)/g)) vals.add(m[1].replaceAll('§', '(100vw - var(--md-barra, 0px))')); for (const m of s.matchAll(/flex:0 0 ([^;}]*§[^;}]*)/g)) vals.add(m[1].replaceAll('§', '(100vw - var(--md-barra, 0px))'));
-      for (const m of t.matchAll(/innerWidth\s*(?:[<>*\/]|===?)[^;]{0,40}|[<*\/]\s*(?:window\.)?innerWidth/g)) ancho.push(f + ': ' + m[0]);
+      const u = t.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/innerWidth - (?:m|8|w|r\.width|rc\.width)(?: - (?:m|8|W0?|r2\.right))?(?=[),;])/g, '').replace('util: () => window.innerWidth - barra', '').replace(/\bvw = document\.documentElement\.clientWidth\b/g, '');
+      for (const m of u.matchAll(/[^\n]{0,30}(?:innerWidth|documentElement\.clientWidth|screen\.(?:avail)?[wW]idth)[^\n]{0,30}/g)) ancho.push(f + ': ' + m[0].trim());   // solo queda libre un borde derecho («innerWidth - margen - ancho»)
       for (const m of t.matchAll(/([^{}\n]*)\{([^{}]*position:fixed[^{}]*)\}/g)) if (/(?:^|;)(?:inset|left):0/.test(m[2]) && !/left:var\(--md-barra, 0px\)/.test(m[2])) fijo.push(m[1].trim().split(/[\s,]+/).pop().replace(/.*(\.cghost)$/, '$1'));
     }
     igual(vw, [], 'un «vw» sin restar la barra'); igual(ancho, [], 'decide con la ventana y no con MESA._in.anchura.util()'); ok(vals.size >= 13, 'solo se ven ' + vals.size + ' anchos en «vw»');
@@ -47414,11 +47417,11 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     try {
       for (const w of [700, 1280]) await mdIgual('el tablero', w, async () => { M._in.render(); });
       await mdIgual('un aviso largo', 700, async () => { M._in.toast('Un aviso muy largo para que llegue a su ancho máximo, con todo lo que tiene que decir y un poco más todavía, hasta dos líneas'); }, async () => M._in.clearToasts());
-      // una publicación en su ventana de Instagram: su caja se calcula con el ancho (igTam), a los dos lados de 720
+      // una publicación en su ventana de Instagram: su caja se calcula con el ancho (igTamV), a los dos lados de 800; la de la «Preview» (igTam), en MD25
       q('.clientToggle').click(); await espera(60);
-      for (const w of [719, 720, 1000]) await mdIgual('una publicación en la «Vista cliente»', w, async () => { q('.feed .cell[data-slot="r2"]').click(); await hasta(() => q('.detail[data-dlg="ig"] .igcard'), 3000, 'su ventana'); }, vdCerrarIg);
+      for (const w of [719, 800, 801, 1000]) await mdIgual('una publicación en la «Vista cliente»', w, async () => { q('.feed .cell[data-slot="r2"]').click(); await hasta(() => q('.detail[data-dlg="ig"] .igcard'), 3000, 'su ventana'); }, vdCerrarIg);
       q('.clientToggle').click(); await espera(60);
-      M._test.barra(MD_B); await mdMarco(900 + MD_B); mdNoPisa('el tablero'); M._in.toast('Un aviso'); await espera(60); mdNoPisa('un aviso'); M._in.clearToasts(); M._in.openDetail('r1', 0); await hasta(() => dialogo(), 2000, 'su ventana'); mdNoPisa('una ventana'); M._in.closeDetail();
+      M._test.barra(MD_B); await mdMarco(900 + MD_B); mdNoPisa('el tablero'); M._in.toast('Un aviso muy largo para que llegue a su ancho máximo, con todo lo que tiene que decir y un poco más todavía, hasta dos líneas, o las que hagan falta en este hueco'); await espera(60); ok(q('#mesa .toast'), 'sin aviso'); mdNoPisa('un aviso'); M._in.clearToasts(); M._in.openDetail('r1', 0); await hasta(() => dialogo(), 2000, 'su ventana'); mdNoPisa('una ventana'); M._in.closeDetail();
       ok(M.cargarHistorias && M.hs, 'historias.js'); for (const w of [900, 1280]) await mdIgual('las historias', w, async () => { M.hs.ver(true); }, async () => M.hs.ver(false));
     } finally { M._in.closeDetail(); if (M.hs) M.hs.ver(false); if (M._in.root().classList.contains('client')) q('.clientToggle').click(); M._in.clearToasts(); ok(T, 'sin avisos'); }
   }));
@@ -47434,7 +47437,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       fr.style.height = '640px'; const mas = [];
       for (const w of [1180, 1181]) await mdIgual('una campaña', w, async () => { await paginaAbierta(); await cnAbre(id); await M.personal.render(); await espera(120); mas.push(!!q('[data-fit="entregables"] .cmp-mas')); }, async () => paginaCerrada());
       igual(mas, [false, false, true, true], '«y N más», solo con tres columnas en el hueco');
-    } finally { fr.style.height = h0; if (M._test.barra) M._test.barra(0); fr.style.width = w0; await cnFin(); }
+    } finally { fr.style.height = h0; if (M._test.barra) M._test.barra(0); fr.style.width = w0; await hasta(() => W.innerWidth > 1100, 3000, 'la ventana ancha otra vez'); await cnFin(); }
   });
 
   prueba('MD23', 'Con la barra puesta, los menús del tablero abiertos desde el borde de la Mesa se quedan dentro, a su margen: el del símbolo, el de una carpeta, un desplegable, un calendario, la ventana del día y el globo de un aviso (D-814)', MD_CON(async () => {
@@ -47445,6 +47448,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       mdDerecho(await hasta(() => q(`.tcarpeta[data-id="${cp}"]`), 2000, 'la carpeta'), x); mdBorde(q('.cpmenu'), 'el de una carpeta'); M.carpetasUI.cerrarMenu();
       // un desplegable y un calendario: también cuando casi no hay sitio a su derecha
       M._in.openDetail('r1', 0); const g = mdPegado(await hasta(() => gem(q('.detail .tysel')), 3000, 'el tipo')); g.click(); mdBorde(await hasta(() => q('.mx-pop.on'), 2000, 'el desplegable'), 'un desplegable'); tecla('Escape', { en: D.activeElement || D.body }); await espera(200); M._in.closeDetail();
+      const cf = D.createElement('div'); cf.style.cssText = 'position:absolute;left:20px;top:200px;width:160px'; cf.innerHTML = '<input type="date" value="2026-11-10">'; M._in.root().append(cf); M.controles.mejorar(cf); try { const gf = mdPegado(gem(cf.querySelector('input[type=date]'))); const i = gf.querySelector('input') || gf; i.focus(); i.click(); await hasta(() => q('.mx-calpop.on'), 3000, 'el calendario'); await mdQuieta(); mdBorde(q('.mx-calpop.on'), 'un calendario'); tecla('Escape', { en: D.activeElement || D.body }); await espera(250); } finally { cf.remove(); }
       // con muy poco hueco y nombres largos, entero dentro: pegado al borde y sin sitio a su derecha
       await mdMarco(300 + MD_B); const cj = D.createElement('div'); cj.style.cssText = 'position:absolute;left:20px;top:200px;width:120px'; cj.innerHTML = `<select>${[1, 2, 3].map(i => `<option>Un nombre larguísimo que no cabe en una ventana tan estrecha como esta, número ${i}</option>`).join('')}</select>`; M._in.root().append(cj); M.controles.mejorar(cj);
       try { const gs = gem(cj.querySelector('select')); for (const [l, a] of [[0, 'pegado al borde'], [230, 'junto al borde derecho']]) { gs.getBoundingClientRect = () => new W.DOMRect(MD_B + l, 200, 60, 32); gs.click(); const r = (await hasta(() => q('.mx-pop.on'), 2000, 'el desplegable')).getBoundingClientRect(); ok(r.left >= MD_B + 7.5 && r.right <= W.innerWidth - 7.5, `un desplegable largo, ${a}: de ${r.left} a ${r.right} en ${W.innerWidth}`); gs.click(); await hasta(() => !q('.mx-pop.on'), 2000, 'que se cierre'); await espera(200); } } finally { cj.remove(); }
@@ -47462,12 +47466,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       mdNoPisa('la página personal');
       const blq = await hasta(() => q(`.pp-clientes .tj-b[data-pp="cliente"][data-c="${CLIENTE}"]`), 3000, 'su tarjeta'); mdDerecho(blq, x); mdBorde(await hasta(() => q('.pp-menu'), 2000, 'su menú'), 'el clic derecho de un cliente');
       q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-cancelado"]').click(); mdBorde(await hasta(() => q('.pp-estq'), 3000, 'la pregunta'), 'la pregunta de su estado'); q('.pp-estq [data-q="no"]').click(); await espera(60);
+      M.personal._p.estadoPedir(CLIENTE, 'cancelado'); { const r = (await hasta(() => q('.pp-estq'), 3000, 'la pregunta sin su menú')).getBoundingClientRect(); ok(Math.abs(r.left + r.width / 2 - MD_B - 640) < 2, 'sin su menú, la pregunta no va en el centro de la Mesa: ' + (r.left + r.width / 2)); } q('.pp-estq [data-q="no"]').click(); await espera(60);
       // «Hechas hoy»: bajo su cuenta, alineada a su derecha
       const t = await M.personal.tarea({ txt: 'Hecha MD24', fecha: '2027-01-10' }); await xcHecha(t.id, '2027-01-10T08:00:00.000Z'); M.personal._test.olvidar(); await taAbrir(); (await hasta(() => xcCont(), 3000, 'su cuenta')).click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, '«Hechas hoy»'); mdPegado(q('.pp-tareas .pp-hhb')); W.dispatchEvent(new W.Event('resize')); await espera(400); mdBorde(q('.pp-tareas .pp-hh'), '«Hechas hoy»'); tecla('Escape'); await espera(60);
       // «/» en una nota, con su letra en el borde
       const borde = () => new W.DOMRect(MD_B, 200, 8, 18); RP.getClientRects = () => [borde()]; RP.getBoundingClientRect = borde; await naNota('/'); mdBorde(await hasta(() => q('.pp-sm:not([hidden])'), 2000, 'el menú «/»'), 'el menú «/»'); RP.getClientRects = gcr; RP.getBoundingClientRect = gbr; ppTecla('Escape'); ppTecla('Escape'); await espera(200); M.personal._p.cerrarCard(true);
       paginaCerrada(); await M.open(`${CLIENTE}-2027-01`); await espera(60); const id = await cnCamp(); await cnAbre(id, { t: 'tablero', key: `${CLIENTE}-2027-01`, cli: CLIENTE }); await cvVc(id); mdPegado(q('[data-pp="cmp-vistazo"]')).click(); mdBorde(await hasta(() => q('.cmp-vz'), 2000, 'el vistazo'), 'el vistazo del feed'); cvEsc(); await espera(80);
-    } finally { RP.getClientRects = gcr; RP.getBoundingClientRect = gbr; if (M._test.barra) M._test.barra(0); fr.style.width = w0; if (M._in.estado.de(M._in.CL.find(c => c.id === CLIENTE)) !== e0) await M.estadoCliente(CLIENTE, e0); await cnFin(); }
+    } finally { RP.getClientRects = gcr; RP.getBoundingClientRect = gbr; if (M._test.barra) M._test.barra(0); fr.style.width = w0; await hasta(() => W.innerWidth > 1100, 3000, 'la ventana ancha otra vez'); if (M._in.estado.de(M._in.CL.find(c => c.id === CLIENTE)) !== e0) await M.estadoCliente(CLIENTE, e0); await cnFin(); }
   });
 
   prueba('MD25', 'En el editor, con la barra puesta: mide lo mismo que en su hueco; el clic derecho de una capa y «⋯» no se meten bajo la barra; y una diapositiva en grande ocupa la Mesa, no la barra (D-813, D-814)', MD_CON(async () => {
@@ -47483,20 +47488,21 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { if (M.libre.abierto()) M.libre.cerrar(); }
   }));
 
-  prueba('MD26', 'Los fantasmas de los arrastres van con el cursor igual con la barra que sin ella: una foto de la bandeja, un chip del calendario, una historia y una foto en el editor (D-814)', MD_CON(async () => {
-    await sinTareas(); await poner('r1', [await foto('md26-a.jpg')]); const [f] = await M.addFiles([await foto('md26-b.jpg')]); await hasta(() => M.hs && M.calendario, 8000, 'los módulos');
-    await taSes('ss-md26', { txt: 'Sesión MD26', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE] }); D.dispatchEvent(new W.CustomEvent('mesa-tareas')); await espera(120); const h = M.hs.anadir(DIA(12), { time: '10:00' });
+  prueba('MD26', 'Los fantasmas de los arrastres van con el cursor igual con la barra que sin ella: una foto de la bandeja, un chip del calendario, una tarea, una historia y una foto en el editor (D-814)', MD_CON(async () => {
+    relojEn('2026-11-10T10:00:00+01:00'); await sinTareas(); await poner('r1', [await foto('md26-a.jpg')]); const [f] = await M.addFiles([await foto('md26-b.jpg')]); await hasta(() => M.hs && M.calendario, 8000, 'los módulos');
+    await taSes('ss-md26', { txt: 'Sesión MD26', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE] }); D.dispatchEvent(new W.CustomEvent('mesa-tareas')); await espera(120); const h = M.hs.anadir(DIA(12), { time: '10:00' }), tk = await M.personal.tarea({ txt: 'Tarea MD26', fecha: '2026-11-12' });
     // coge el centro de una cosa, la lleva 60 px abajo y a la derecha y dice dónde queda el fantasma respecto al cursor
     const lleva = async (sel, g, en) => { const el = await hasta(() => q(sel), 3000, sel); el.scrollIntoView({ block: 'nearest' }); await espera(40); const r = el.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2); puntero('pointerdown', el, x, y); puntero('pointermove', en || D, x + 9, y + 9); puntero('pointermove', en || D, x + 60, y + 60); await espera(40); const e = q(g); ok(e, g + ': no hay fantasma'); const c = e.getBoundingClientRect(), v = [Math.round(c.left - x - 60), Math.round(c.top - y - 60)]; tecla('Escape'); puntero('pointercancel', en || D, x + 60, y + 60); await espera(60); ok(c.left <= x + 60 + 12 && c.right >= x + 60 - 12, `${g}: lejos del cursor: ${json([c.left, c.right, x + 60])}`); return v; };
     const res = []; try {
       for (const b of [0, MD_B]) {
         M._test.barra(b); await mdMarco(1280 + b); M._in.render(); await caCal(); const l = [];
         l.push(await lleva(`.side > .tray .titem[data-file="${f}"]`, '.pdghost')); l.push(await lleva('.side > .cal .chip[data-ses="ss-md26"]', '.cghost'));
+        await taAbrir(); l.push(await lleva(`.pp-tareas .pp-tk[data-tid="${tk.id}"]`, '.pp-tk.cghost')); paginaCerrada();
         M.hs.ver(true); await espera(60); l.push(await lleva(`.hv-card[data-h="${h}"]`, '.hv-ghost')); M.hs.ver(false);
         await abrirEditor('r1'); if (!ed().trOpen) accion('bandeja'); await espera(80); l.push(await lleva('.lb-tray .lb-tph', '.lb-ghost')); await cerrarEd(); res.push(l);
       }
       igual(res[1], res[0], 'con la barra, el fantasma no va donde va sin ella');
-    } finally { if (M.libre.abierto()) M.libre.cerrar(); M.hs.ver(false); await sinTareas(); }
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M.hs.ver(false); paginaCerrada(); relojVuelve(); await sinTareas(); }
   }));
 
   prueba('MD27', 'En el papel no hay barra, aunque esté puesta en la pantalla (D-813)', MD_CON(async () => {

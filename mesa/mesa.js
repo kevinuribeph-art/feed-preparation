@@ -4185,7 +4185,7 @@
 :root[data-theme="dark"] #mesa,#mesa[data-theme="dark"]{${TK_OSCURO}}
 ${TK_FUENTES}
 /* ===== Base ===== */
-@media print{html{--md-barra:0px!important}}   /* on paper there is no bar: the root and the useful width, the sheet's (D-813) */
+@media print{html{--md-barra:0px!important}}   /* on paper there is no bar: the root and the widths in vw, the sheet's (D-813) */
 #mesa{position:fixed;inset:0;left:var(--md-barra, 0px);display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/1.4 var(--font);font-kerning:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;caret-color:var(--acc);scrollbar-color:var(--line-strong) transparent}
 #mesa *{box-sizing:border-box}
 #mesa b,#mesa strong{font-weight:600}

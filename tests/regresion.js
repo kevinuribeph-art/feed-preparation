@@ -48279,6 +48279,19 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /sin-frontera · lote 6 ----
 
+  prueba('JT5', 'Varios avisos a medida en una cosa (los hace el iPhone), en el globo del Mac (D-859): el primero en «Personalizado» y los demás cada uno en su fila, con su momento; cambiar otra cosa no pierde ninguno; se quita solo el que se desmarca; abrir y cerrar no escribe; cuentan para los seis; con uno solo, como siempre', async () => {
+    await hasta(() => M.avisosUI, 8000, 'avisos.js');
+    await siCon(async () => {
+      const A = { n: 2, u: 'd', h: '18:00' }, B = { n: 5, u: 'h' }, C = { n: 2, u: 's', h: '10:00' }, t = await M.personal.tarea({ txt: 'JT5', fecha: '2026-11-24', hora: '09:30' }), ref = 'tar|' + t.id; ok((await M.avisos.cosa(ref, ['1h', A, B, C])).ok, 'los cuatro');
+      const chip = () => q(`.pp-card .av-fila[data-av-ref="${ref}"]`), abre = async () => { chip().click(); await hasta(() => q('.av-pop'), 2000, 'el globo'); }, marca = k => q(`.av-pop [data-av-op="${k}"]`).click(), listo = async () => { q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre'); }, si = () => siOps(q('.av-pop')).filter(x => x[1] === 'true').map(x => x[0]), at = async () => (await M._in.idbGet('avisos', 'c|' + ref)).at;
+      await M.personal._p.cargarTK(); M.personal._p.abrirCard(t.id); await hasta(chip, 3000, 'su chip'); await abre(); igual(si(), ['1 h antes Mar 24 nov · 08:30', '5 h antes Mar 24 nov · 04:30', '2 semanas antes, a las 10:00 Mar 10 nov · 10:00', 'Personalizado Dom 22 nov · 18:00'], 'lo que enseña'); igual(q('.av-pop [data-av-pz="n"]').value, '2', 'el primero, para cambiarlo');
+      const a0 = await at(); await listo(); igual(await at(), a0, 'abrir y cerrar escribió');
+      await abre(); marca('3h'); await listo(); await hasta(() => (M.avisos.propio(ref) || []).includes('3h'), 3000, 'no se guardó'); igual(M.avisos.propio(ref), ['1h', '3h', A, B, C], 'al marcar otra se pierde alguno');
+      await abre(); marca('1d'); igual([siOps(q('.av-pop')).filter(x => x[1] === 'false').every(x => x[2]), mvTxt(q('.av-pop .av-max'))], [true, 'Como mucho 6.'], 'no cuentan para los seis'); marca('o0'); igual([q('.av-pop [data-av-op="o0"]').getAttribute('aria-checked'), W.document.activeElement === q('.av-pop [data-av-op="o0"]'), !!q('.av-pop .av-max')], ['false', true, false], 'al desmarcar, sigue ahí y con el foco'); await listo(); await hasta(() => (M.avisos.propio(ref) || []).includes('1d'), 3000, 'no se guardó'); igual(M.avisos.propio(ref), ['1h', '3h', '1d', A, C], 'se quita solo ese');
+      await abre(); marca('pz'); await listo(); await hasta(() => (M.avisos.propio(ref) || []).length === 4, 3000, 'no se guardó'); igual(M.avisos.propio(ref), ['1h', '3h', '1d', C], 'sin el primero, queda el otro'); await abre(); igual([!!q('.av-pop [data-av-op="o0"]'), q('.av-pop [data-av-op="pz"]').getAttribute('aria-checked'), siOps(q('.av-pop')).length], [false, 'true', 7], 'con uno solo, como siempre'); M.avisosUI.cerrar(); M.personal._p.cerrarCard(true);
+    });
+  });
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

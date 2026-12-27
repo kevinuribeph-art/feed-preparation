@@ -711,6 +711,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-856 · 27/12 · Una tarea puede avisar «a su hora» («Ese día», a las 09:00, si no tiene hora): la primera opción de su «cuándo», en el Mac y en el iPhone; solo en las tareas
 - D-857 · 27/12 · Qué «cuándo» ofrece cada cosa lo dice el núcleo (`M.avisos.opciones`); `avisoCosa` admite `'0'`, también desde Finanzas; seis como mucho, también en el globo del Mac
 - D-858 · 27/12 · IndexedDB 44 y archivo v39: una Mesa anterior no entiende un aviso «a su hora»; la mínima del servidor, la 5.34
+- D-859 · 27/12 · Varios avisos a medida en una cosa: en el globo del Mac, el primero en «Personalizado» y cada uno de los demás en su fila; ninguno se pierde al cambiar otra cosa
 
 ## Sustituidas
 

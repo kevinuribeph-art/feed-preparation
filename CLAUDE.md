@@ -61,6 +61,8 @@ Aquí, el mapa y las reglas.
   cuentas, avisos, guardia, vídeos; lo del real sin vuelta atrás pide `--si`, D-707, D-708), `tools/zernio.mjs` (la API de Zernio,
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
   y `docs/volver-a-trabajar.md` (D-484, D-705).
+- **El buzón (D-846 a D-848):** lo que se cambia en Finanzas lo aplica la Mesa que tiene el turno, con las operaciones del iPhone. Un campo nuevo que Finanzas pueda pedir entra en la lista
+  `BUZON` de `mesa.js`, y su petición dice en `desde` la primera versión de la Mesa que lo entiende; nada de eso es un paso de ⌘Z ni abre una pregunta.
 - **Finanzas y Personal comparte los dos proyectos de Supabase** (otro repo, `finanzas-personal`; D-730): son suyos los esquemas `nucleo`, `finanzas` y
   `personal`, `public.fp_*`, el almacén `finanzas` (políticas `finanzas_…`) y las funciones, tareas y secretos `fp-…` y `FP_…` (en pruebas desde su lote F1; en el
   real desde el F10). No se tocan desde aquí, y `public.es_dueno()` no cambia de nombre ni de sentido sin mirar allí.

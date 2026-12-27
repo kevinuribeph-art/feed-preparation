@@ -10,7 +10,7 @@
 // Si Finanzas no contesta, la Mesa queda como siempre, a todo el ancho, y se intenta la próxima vez que se abra.
 (function () {
   'use strict';
-  const VERSION = '1.1';
+  const VERSION = '1.2';
   const M = window.MESA, D = document, R = D.documentElement;
   if (!M || R.hasAttribute('data-movil')) return;
   const I = () => M._in || {}, raiz = () => (I().root ? I().root() : null);
@@ -73,7 +73,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   function cambiar(quien) {
     const era = enFinanzas(); st.delante = quien; nombre('');
     if (enFinanzas()) { if (!era) callarVideos(); const a = D.activeElement; if (a !== st.marco && a !== D.body) st.foco = a; poner(); if (a !== st.marco) st.marco.focus(); }   // solo si no lo tiene ya: si no, su campo lo pierde
-    else { poner(); aLaMesa(); }
+    else { poner(); aLaMesa(); if (era && M.nube && M.nube.buzon) M.nube.buzon().catch(() => {}); }   // lo que se haya cambiado allí entra ya (D-847)
   }
 
   // ---------- el foco ----------

@@ -68,6 +68,9 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   avisos se guardan en el servidor; `es_dueno()` pide además que la sesión siga abierta en `auth.sessions` (`sesion_viva()`). Desde
   el esquema 9 (D-566, D-567), el latido dice si el editor de quien tiene la Mesa tiene cambios sin aplicar (`mesa.turno.editor`,
   que da `mesa_turno_ver`) y `mesa_turno_no_pedir` retira una petición («Cancelar» de «no contesta»).
+  Lo que se cambia en Finanzas (D-846 a D-848, esquema 12) espera en `mesa.buzon`: `mesa_buzon_dejar` y `mesa_buzon_ver`, Kevin con su sesión; `mesa_buzon_tomar` y
+  `mesa_buzon_hecho`, quien tiene el turno. En la Mesa: `buzon()` y `buzonMirar()` en `nube.js`, `MESA._in.movil.buzon` (la lista cerrada `BUZON`) en `mesa.js`, el parámetro `fuera` de
+  `personal.js` (sin ⌘Z) y «N de Finanzas» en `movil.js`; en los turnos y los avisos, nada nuevo.
 - `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador. Su `resumen`
   (solo lectura) da las cifras de cada publicación y los seguidores de la cuenta (D-430), que «Cómo fue» enseña en vez de «Publicaciones».
 - `tools/web.mjs`: script Node 18+ sin dependencias para el servidor del portal (esquema, entrada, altas) y el de la Mesa (`mesa`,

@@ -298,7 +298,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-265 · 19/11 · El icono de Uribe Visuals en la Mesa y en el portal: la pestaña y el acceso del iPhone llevan el… → D-276
 - D-266 · 19/11 · Una cuenta del portal que solo mira: una cuenta del portal ve todos los clientes, como los ve cada… → D-450
 - D-267 · 20/11 · La Mesa en el móvil: el núcleo sin escritorio: la Mesa del iPhone es la misma Mesa, con otra cara… → D-271, D-460
-- D-268 · 20/11 · La nube del móvil: Mirar: el iPhone (`data-movil`, núcleo con `movil: true`) nunca coge la Mesa por… → D-271, D-565
+- D-268 · 20/11 · La nube del móvil: Mirar: el iPhone (`data-movil`, núcleo con `movil: true`) nunca coge la Mesa por… → D-271, D-565, D-848
 - D-269 · 20/11 · La cara de la Mesa en el iPhone y su entrada: `movil.html` (`<html data-movil>`) con la misma CSP… → D-271, D-276
 - D-270 · 20/11 · Cambiar desde el iPhone: cada cambio es una operación que se apunta primero en el iPhone… → D-271
 - D-271 · 20/11 · Ajustes de la Mesa en el iPhone tras probarla: 1 → D-522, D-740
@@ -705,6 +705,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-838 · 27/12 · Una tarea de dos clientes sale en la fila de cada uno; con el ojo, ninguno ve el nombre del otro, y cambiar de quién es lo cierra; las personales, en «Hoy» y «Avisos», sin cliente
 - D-839 · 27/12 · Una tarea de varios clientes dice sus nombres con « · » donde hoy va uno; el desplegable y la rueda los llevan juntos en una opción
 - D-840 · 27/12 · Un cambio del iPhone sobre un texto que el Mac cambió mientras tanto se pregunta: solo dos fechas se comparan como fechas
+- D-846 · 27/12 · El buzón (esquema `mesa` 12): lo que se cambia en Finanzas se deja en `mesa.buzon` con `mesa_buzon_dejar` y solo quien tiene la Mesa lo toma, en orden por cosa y una vez; la puerta, la de la Mesa
+- D-847 · 27/12 · La Mesa con el turno aplica lo pedido como una operación más: sin ⌘Z, sin preguntas (lo que choca se rechaza), sin mover lo que Kevin tiene entre manos, y «hecha» solo cuando ya ha subido
+- D-848 · 27/12 · El iPhone, con la Mesa libre, la coge solo para lo de Finanzas y la suelta; en otro aparato que no contesta, dice «N de Finanzas» donde los cambios sin subir
 
 ## Sustituidas
 

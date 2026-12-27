@@ -150,6 +150,7 @@ function servidorSimulado(reloj) {
     escribirRaro: 0,      // n respuestas `ok: false` con un código que el contrato no nombra
     vistos: new Map(), vistoN: 0, aparatos: new Map(),   // esquema 6 (D-298, D-299): «Visto» y «Es mío» en el servidor
     viejo: false,         // un servidor con el esquema 5: sin mesa_visto, mesa_aparato ni el parámetro `vistos`
+    buzon: [], sinBuzon: false,   // esquema 12 (D-846); sinBuzon: un servidor de antes, que no lo tiene
     sesionCerrada: false, // «No lo reconozco» cerró todas las sesiones: cualquier llamada de Kevin da `sesion` (D-298)
   };
   const ahora = () => reloj.t;
@@ -305,9 +306,25 @@ function servidorSimulado(reloj) {
       if (!a.es_mio) S.sesionCerrada = true;
       return { ok: true, vistos_hasta: S.vistoN, sesiones: a.es_mio ? undefined : 2, epoca: S.epoca };
     },
+    // esquema 12 (D-846): lo que Finanzas pide a la Mesa. Da la primera de cada cosa, en orden, y solo las que entiende esa versión
+    mesa_buzon_ver() {
+      const e = S.buzon.filter(p => p.estado === 'espera'), versiones = {}; for (const p of e) versiones[p.desde] = (versiones[p.desde] || 0) + 1;
+      return { ok: true, cuantas: e.length, hace: e.length ? hace(e[0].t) : null, versiones, epoca: S.epoca, hora: iso(ahora()) };
+    },
+    mesa_buzon_tomar({ dispositivo: d, turno, app }) {
+      const T = S.turno; if (T.dispositivo !== d || T.numero !== turno) return rech('mesa_buzon_tomar', d, 'turno', 423, 'la Mesa la tiene otro', { turno: T.numero });
+      const vistas = new Set(), pr = S.buzon.filter(p => p.estado === 'espera' && !vistas.has(p.op.slot) && vistas.add(p.op.slot)), si = pr.filter(p => !masVieja(app, p.desde));
+      return { ok: true, peticiones: si.slice(0, 100).map(p => ({ id: p.id, op: clon(p.op), desde: p.desde, dejada: iso(p.t) })), no_entiende: pr.length - si.length, cuantas: S.buzon.filter(p => p.estado === 'espera').length, epoca: S.epoca, hora: iso(ahora()) };
+    },
+    mesa_buzon_hecho({ dispositivo: d, turno, hechas }) {
+      const T = S.turno; if (T.dispositivo !== d || T.numero !== turno) return rech('mesa_buzon_hecho', d, 'turno', 423, 'la Mesa la tiene otro', { turno: T.numero });
+      const resultados = hechas.map(h => { const p = S.buzon.find(x => x.id === h.id); if (!p) return { id: h.id, no_existe: true }; if (p.estado !== 'espera') return { id: h.id, estado: p.estado, ya: true }; Object.assign(p, { estado: h.ok ? 'hecha' : 'rechazada', respuesta: h.respuesta, por: d, resuelta: ahora() }); return { id: h.id, estado: p.estado }; });
+      return { ok: true, resultados, cuantas: S.buzon.filter(p => p.estado === 'espera').length, epoca: S.epoca, hora: iso(ahora()) };
+    },
   };
   return {
     S, anotar, K,
+    dejar: (id, op, desde = APP) => { S.buzon.push({ id, op, desde, t: ahora(), estado: 'espera' }); }, pedida: id => S.buzon.find(p => p.id === id),
     reg: (a, k) => S.registros.get(K(a, k)) || null,
     valor: (a, k) => { const r = S.registros.get(K(a, k)); return r ? r.valor : undefined; },
     vivo: (a, k) => { const r = S.registros.get(K(a, k)); return !!r && r.valor !== null; },
@@ -348,6 +365,7 @@ function servidorSimulado(reloj) {
           else if (S.esquema === 8 && fn === 'mesa_turno_no_pedir') lanzar(404, 'PGRST202', 'función desconocida (esquema 8, simulado)');
           else if (S.esquema === 8 && fn === 'mesa_turno_latido' && reg.args.editor !== undefined) { S.latidoRaro = (S.latidoRaro || 0) + 1; lanzar(404, 'PGRST202', 'mesa_turno_latido no tiene «editor» (esquema 8, simulado)'); }
           else if (S.viejo && (fn === 'mesa_visto' || fn === 'mesa_aparato' || (fn === 'mesa_actividad' && reg.args.vistos !== undefined))) lanzar(404, 'PGRST202', 'función desconocida con esos parámetros (esquema 5, simulado)');
+          else if (S.sinBuzon && /^mesa_buzon_/.test(fn)) lanzar(404, 'PGRST202', 'función desconocida (esquema 11, simulado)');
           else if (S.sesionCerrada) r = rech(fn, reg.args.dispositivo, 'sesion', 401, 'la sesión se cerró: entra otra vez (simulado)');   // D-298
           else if (c.sinCodigo) r = rech(fn, reg.args.dispositivo, 'verificacion', 401, 'falta el código de tu app (simulado)');   // D-262
           else if (!F[fn]) lanzar(404, 'PGRST202', 'función desconocida: ' + fn);
@@ -415,6 +433,7 @@ function almacenSimulado(reloj) {
       }
     },
     async sinSubir() { return [...sinSubir.values()].map(x => ({ ...x, valor: copia(x.valor) })); },
+    async yaApartado(a, k) { return sinSubir.has(KD(a, k)); },
     async quitarSinSubir(claves = []) { for (const [a, k] of claves) sinSubir.delete(KD(a, k)); },
     async reponer(a, k, valor) { if (valor === undefined) de(a).delete(k); else de(a).set(k, copia(valor)); nota(a, k); queueMicrotask(avisar); },
     async olvidar() { meta = { ...meta, cursor: 0, epoca: null }; vers.clear(); },   // as mesa.js (mesa-100 · lote 4: the epoch too)
@@ -452,6 +471,7 @@ function efectosEspia(reloj, hooks) {
     async antesDeSoltar() { e.antes = (e.antes || 0) + 1; if (hooks.antesDeSoltar) await hooks.antesDeSoltar(); },
     async congelar() { e.congeladas = (e.congeladas || 0) + 1; if (hooks.congelar) await hooks.congelar(); },
     sesionCerrada() { e.cerradas = (e.cerradas || 0) + 1; } };   // D-298: la Mesa tiene que entrar otra vez
+  if (hooks.buzon) { e.buzon = hooks.buzon; e.buzonFin = async n => { e.fines = (e.fines || 0) + n; }; if (hooks.delante) e.delante = hooks.delante; }   // D-847
   return e;
 }
 
@@ -1837,6 +1857,193 @@ await grupo('JL1 otra época: lo de aquí más nuevo que la copia restaurada, ap
     await mirarRestaurado(A2, 'JL21');
   }
 });
+// ═════ El buzón: lo que Finanzas pide a la Mesa (D-846 a D-848) ═════
+// El núcleo de la Mesa, inventado: un título por tarea, con las reglas del de verdad (ya está → `ya`; no es lo que vio → choque)
+function mesaInventada() {
+  const m = { alm: null, aplicadas: [], mano: new Set(), falla: new Set(), tarda: 0, reloj: null };
+  m.buzon = async p => {
+    const { campo, slot, valor, visto } = p.op, r = m.alm.ver('tareas', slot), toca = ['tareas', slot];
+    if (m.tarda) await m.reloj.esperar(m.tarda);
+    if (m.mano.has(slot)) return { espera: true, motivo: 'mano' };
+    if (m.falla.has(p.id)) return { espera: true, motivo: 'fallo' };
+    if (campo === 'tareaCrear') { if (r) return { hecha: true, toca, respuesta: { ya: true } }; m.aplicadas.push(p.id); m.alm.escribirLocal('tareas', slot, { txt: valor.txt }); return { hecha: true, toca, respuesta: {} }; }
+    if (!r) return { no: true, respuesta: { motivo: 'no_existe', error: 'Ya no está en la Mesa.' } };
+    if (r.txt === valor) return { hecha: true, toca, respuesta: { ya: true } };
+    if (r.txt !== visto) return { no: true, respuesta: { motivo: 'cambio', ahora: r.txt } };
+    m.aplicadas.push(p.id); m.alm.escribirLocal('tareas', slot, { ...r, txt: valor }); return { hecha: true, toca, respuesta: {} };
+  };
+  return m;
+}
+const titulo = (slot, valor, visto) => ({ campo: 'tareaTexto', slot, valor, visto });
+const llamadasDe = (x, fn) => x.cli.llamadas.filter(l => l.fn === fn);
+async function conBuzon({ movil, registros = [['tareas', 'tk1', { txt: 'uno' }], ['tareas', 'tk2', { txt: 'dos' }]], W = mundo(), disp = movil ? DM : DA } = {}) {
+  const m = mesaInventada(); m.reloj = W.reloj;
+  if (!W.S.registros.size) for (const [a, k, v] of registros) W.srv.sembrar(a, k, v);
+  const nodo = alm => { const x = W.nodo(disp, { ...(alm ? { alm } : {}), movil, hooks: { buzon: m.buzon, delante: () => m.delante !== false } }); m.alm = x.alm; return x; };
+  const A = nodo(); const r = await W.abrir(A);
+  if (!movil && (!r || r.modo !== 'turno')) throw new Error('A no abrió con turno: ' + corto(r));
+  return { W, A, m, sv: W.srv, S: W.S, nodo };
+}
+const estadoDe = (sv, id) => (sv.pedida(id) || {}).estado;
+
+await grupo('SF80 el buzón: quien tiene la Mesa aplica, sube y lo dice, en ese orden', async () => {
+  const { W, A, m, sv, S } = await conBuzon(); await W.vivir(3, A);
+  sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'));
+  const t0 = W.reloj.t; await W.hasta(async () => estadoDe(sv, 'pide-0001') !== 'espera', { tics: [A], max: 15 });
+  ok(estadoDe(sv, 'pide-0001') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'uno B' && W.reloj.t - t0 <= 8000, 'SF80.1 entra sola en unos segundos y queda arriba', { p: sv.pedida('pide-0001'), ms: W.reloj.t - t0, ll: resumen(A) });
+  const ll = A.cli.llamadas, iE = ll.findIndex(l => l.fn === 'mesa_escribir'), iH = ll.findIndex(l => l.fn === 'mesa_buzon_hecho');
+  ok(iE > 0 && iH > iE && okResp(ll[iE]), 'SF80.2 primero sube el cambio y después dice que está hecha', resumen(A));
+  // dos seguidas sobre lo mismo y otra cosa a la vez: en orden, cada una sobre lo que dejó la anterior
+  sv.dejar('pide-0002', titulo('tk1', 'uno C', 'uno B')); sv.dejar('pide-0003', titulo('tk1', 'uno D', 'uno C')); sv.dejar('pide-0004', { campo: 'tareaCrear', slot: 'tk9', valor: { id: 'tk9', txt: 'nueva' } });
+  await W.hasta(async () => !S.buzon.some(p => p.estado === 'espera'), { tics: [A], max: 20 });
+  ok(m.aplicadas.join() === 'pide-0001,pide-0002,pide-0004,pide-0003' && sv.valor('tareas', 'tk1').txt === 'uno D' && sv.valor('tareas', 'tk9').txt === 'nueva' && S.buzon.every(p => p.estado === 'hecha'), 'SF80.3 dos seguidas sobre la misma tarea entran en orden', { a: m.aplicadas, b: S.buzon.map(p => [p.id, p.estado]) });
+  // una que choca se rechaza con lo que hay, y la siguiente sigue
+  sv.dejar('pide-0005', titulo('tk1', 'mal', 'otra cosa')); sv.dejar('pide-0006', titulo('tk1', 'uno E', 'uno D'));
+  await W.hasta(async () => !S.buzon.some(p => p.estado === 'espera'), { tics: [A], max: 20 });
+  ok(estadoDe(sv, 'pide-0005') === 'rechazada' && sv.pedida('pide-0005').respuesta.ahora === 'uno D' && estadoDe(sv, 'pide-0006') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'uno E', 'SF80.4 la que choca se rechaza con lo que hay ahora, y la siguiente entra', S.buzon.slice(-2));
+  ok((A.efectos.fines || 0) === 5 && !A.n.estado().buzon && !(A.alm.metaYa().buzon || []).length, 'SF80.5 los avisos se piden por lo hecho y no queda nada apuntado', { f: A.efectos.fines, b: A.n.estado().buzon, m: A.alm.metaYa().buzon });
+  const n0 = llamadasDe(A, 'mesa_buzon_tomar').length; await W.vivir(60, A);
+  const n1 = llamadasDe(A, 'mesa_buzon_tomar').length - n0; ok(n1 >= 8 && n1 <= 13, 'SF80.6 sin nada pendiente, una mirada cada 5 s y no más', n1);
+  m.delante = false; await W.vivir(6, A); const n2 = llamadasDe(A, 'mesa_buzon_tomar').length; await W.vivir(60, A);
+  const n3 = llamadasDe(A, 'mesa_buzon_tomar').length - n2; ok(n3 >= 2 && n3 <= 4, 'SF80.7 con la Mesa detrás, cada 20 s', n3);
+});
+
+await grupo('SF81 el buzón: un corte a medias no la aplica dos veces ni la pierde', async () => {
+  { // la respuesta de «hecha» se pierde: el servidor ya la tiene
+    const { W, A, m, sv } = await conBuzon(); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); A.cli.fallos.push({ fn: 'mesa_buzon_hecho', modo: 'perder' });
+    await W.vivir(90, A); ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') === 'hecha' && (await fase(A)) === 'guardado', 'SF81.1 la respuesta perdida: una sola vez y la nube sigue', { a: m.aplicadas, f: await fase(A) });
+  }
+  { // «hecha» no llega: sigue esperando, se dice en la siguiente sin aplicarla otra vez, aunque Kevin la haya vuelto a tocar
+    const { W, A, m, sv } = await conBuzon(); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); A.cli.fallos.push({ fn: 'mesa_buzon_hecho', modo: 'red' });
+    await W.hasta(async () => m.aplicadas.length === 1 && !A.alm.enDiario('tareas', 'tk1'), { tics: [A], max: 15 }); await W.vivir(3, A);
+    ok(estadoDe(sv, 'pide-0001') === 'espera', 'SF81.2 sin la respuesta, sigue esperando', sv.pedida('pide-0001'));
+    A.alm.escribirLocal('tareas', 'tk1', { txt: 'de Kevin' }); await W.vivir(90, A);
+    ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'de Kevin', 'SF81.3 … y se dice después, sin pisar lo que Kevin escribió encima', { a: m.aplicadas, p: sv.pedida('pide-0001'), v: sv.valor('tareas', 'tk1') });
+  }
+  { // la página se cierra con el cambio escrito y sin subir
+    const { W, A, m, sv, nodo } = await conBuzon(); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); A.cli.fallos.push({ fn: 'mesa_escribir', modo: '5xx' });
+    await W.hasta(async () => m.aplicadas.length === 1, { tics: [A], max: 15 }); A.matar();
+    const A2 = nodo(A.alm); await W.abrir(A2); await W.hasta(async () => estadoDe(sv, 'pide-0001') !== 'espera', { tics: [A2], max: 90 });
+    ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'uno B', 'SF81.4 cerrada a medias: al volver sube y se dice, una sola vez', { a: m.aplicadas, p: sv.pedida('pide-0001'), ll: resumen(A2) });
+  }
+  { // arriba pero sin decir, Kevin la vuelve a tocar y la página se recarga: se dice hecha, no «ha cambiado»
+    const { W, A, m, sv, nodo } = await conBuzon(); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); A.cli.fallos.push({ fn: 'mesa_buzon_hecho', modo: 'red' });
+    await W.hasta(async () => llamadasDe(A, 'mesa_buzon_hecho').length === 1, { tics: [A], max: 15 }); A.alm.escribirLocal('tareas', 'tk1', { txt: 'de Kevin' }); await W.vivir(6, A); A.matar();
+    const A2 = nodo(A.alm); await W.abrir(A2); await W.vivir(20, A2);
+    ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'de Kevin', 'SF81.7 recargada con una hecha y sin decir: se acuerda', { p: sv.pedida('pide-0001'), v: sv.valor('tareas', 'tk1'), ll: resumen(A2) });
+  }
+  { // con el cambio sin subir, no se dice que está hecha
+    const { W, A, m, sv } = await conBuzon(); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); for (let i = 0; i < 3; i++) A.cli.fallos.push({ fn: 'mesa_escribir', modo: '5xx' });
+    await W.hasta(async () => m.aplicadas.length === 1, { tics: [A], max: 15 }); await W.vivir(2, A);
+    ok(estadoDe(sv, 'pide-0001') === 'espera' && !llamadasDe(A, 'mesa_buzon_hecho').length, 'SF81.5 lo que no ha subido no se da por hecho', resumen(A));
+    await W.vivir(200, A); ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'uno B', 'SF81.6 … y en cuanto sube, sí', { p: sv.pedida('pide-0001'), ll: resumen(A) });
+  }
+});
+
+await grupo('SF82 el buzón: sin red, sin buzón y versiones', async () => {
+  { const { W, A, sv } = await conBuzon(); await W.vivir(3, A); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); A.cli.fallos.push({ fn: 'mesa_buzon_tomar', modo: 'red' });
+    await W.vivir(12, A); ok((await fase(A)) === 'guardado', 'SF82.1 un fallo del buzón no deja la nube «sin conexión»', { f: await fase(A), ll: resumen(A) });
+    A.alm.escribirLocal('boards', 'b1', { n: 1 }); await W.vivir(8, A); ok(sv.vivo('boards', 'b1'), 'SF82.2 … ni para lo que sube la Mesa', resumen(A));
+    await W.vivir(70, A); ok(estadoDe(sv, 'pide-0001') === 'hecha', 'SF82.3 … y al minuto entra', sv.pedida('pide-0001')); }
+  { const { W, A, S } = await conBuzon({ W: (() => { const w = mundo(); w.S.sinBuzon = true; return w; })() }); await W.vivir(300, A);
+    const n = llamadasDe(A, 'mesa_buzon_tomar').length; A.alm.escribirLocal('boards', 'b1', { n: 1 }); await W.vivir(8, A);
+    ok(n === 1 && (await fase(A)) === 'guardado' && W.srv.vivo('boards', 'b1') && !A.n.estado().error, 'SF82.4 un servidor sin buzón: la Mesa sigue igual y no insiste', { n, f: await fase(A), e: A.n.estado().error });
+    S.sinBuzon = false; W.srv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); await W.vivir(640, A); ok(estadoDe(W.srv, 'pide-0001') === 'hecha', 'SF82.5 … y cuando lo tiene, lo encuentra sola', W.srv.pedida('pide-0001')); }
+  { const { W, A, m, sv } = await conBuzon(); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'), '9.99'); sv.dejar('pide-0002', titulo('tk1', 'uno C', 'uno B')); sv.dejar('pide-0003', titulo('tk2', 'dos B', 'dos'));
+    await W.vivir(30, A); ok(m.aplicadas.join() === 'pide-0003' && estadoDe(sv, 'pide-0001') === 'espera' && estadoDe(sv, 'pide-0002') === 'espera' && (A.n.estado().buzon || {}).nueva === true && A.n.estado().buzon.n === 2, 'SF82.6 la que pide una Mesa más nueva espera, con lo que va detrás de ella; lo demás entra', { a: m.aplicadas, b: A.n.estado().buzon }); }
+});
+
+await grupo('SF83 el buzón: lo que Kevin tiene entre manos espera, y nada se atasca', async () => {
+  const { W, A, m, sv } = await conBuzon(); m.mano.add('tk1');
+  sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos')); await W.vivir(40, A);
+  ok(estadoDe(sv, 'pide-0001') === 'espera' && estadoDe(sv, 'pide-0002') === 'hecha' && A.n.estado().buzon && A.n.estado().buzon.n === 1, 'SF83.1 la que está editando espera (sin rechazarse) y las demás entran', { b: sv.S.buzon.map(p => [p.id, p.estado]), e: A.n.estado().buzon });
+  m.mano.clear(); await W.vivir(8, A); ok(estadoDe(sv, 'pide-0001') === 'hecha' && !A.n.estado().buzon, 'SF83.2 … y al soltarla entra', sv.pedida('pide-0001'));
+  // una que no se puede hacer nunca: unas cuantas veces, con calma, y se dice; las otras no esperan y las veces no se gastan de golpe
+  m.falla.add('pide-0003'); sv.dejar('pide-0003', titulo('tk1', 'x', 'uno B')); for (let i = 0; i < 8; i++) sv.dejar('pide-01' + String(i).padStart(2, '0'), titulo('tk2', 'dos ' + (i + 1), i ? 'dos ' + i : 'dos B')); sv.dejar('pide-0004', titulo('tk1', 'uno C', 'uno B'));
+  await W.vivir(30, A); ok(sv.valor('tareas', 'tk2').txt === 'dos 8' && estadoDe(sv, 'pide-0003') === 'espera', 'SF83.3 la que falla no para a las demás ni se da por perdida enseguida', sv.S.buzon.map(p => [p.id, p.estado]));
+  await W.vivir(400, A); ok(estadoDe(sv, 'pide-0003') === 'rechazada' && sv.pedida('pide-0003').respuesta.error && estadoDe(sv, 'pide-0004') === 'hecha' && sv.valor('tareas', 'tk1').txt === 'uno C', 'SF83.4 … y si nunca puede, se rechaza y lo que iba detrás entra', sv.S.buzon.slice(-10).map(p => [p.id, p.estado]));
+});
+
+await grupo('SF84 el buzón: solo con el turno, y al cambiar de manos', async () => {
+  { // otro se la quita con el cambio escrito y sin subir: no se da por hecha, y quien la tiene ahora la hace
+    const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A);
+    const mB = mesaInventada(); mB.reloj = W.reloj; const B = W.nodo(DB, { hooks: { buzon: mB.buzon } }); mB.alm = B.alm;
+    sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); A.cli.fallos.push({ fn: 'mesa_escribir', modo: '5xx' });
+    await W.hasta(async () => m.aplicadas.length === 1, { tics: [A], max: 15 }); A.congelar();
+    await W.correr(() => B.n.abrir(), { paso: 500, max: 40 }); const f = await W.correr(() => B.n.forzar(W.S.turno.numero), { max: 40 });
+    const B2 = W.nodo(DB, { alm: B.alm, hooks: { buzon: mB.buzon } }); B.matar(); await W.abrir(B2);
+    A.descongelar(); await W.vivir(40, A, B2);
+    ok(f.valor && f.valor.hecho && mB.aplicadas.length === 1 && sv.pedida('pide-0001').por === DB && sv.valor('tareas', 'tk1').txt === 'uno B', 'SF84.1 si se la quitan a medias, la hace quien la tiene, y una vez', { f: f.valor, p: sv.pedida('pide-0001'), a: mB.aplicadas });
+    const n = llamadasDe(A, 'mesa_buzon_tomar').length; await W.vivir(30, A, B2); ok(llamadasDe(A, 'mesa_buzon_tomar').length === n, 'SF84.2 sin la Mesa no mira el buzón', resumen(A));
+  }
+  { // se la piden con una ronda en marcha: acaba la que iba, la dice, y suelta; el resto lo hace el otro
+    const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A); m.tarda = 3000;
+    sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos'));
+    const mB = mesaInventada(); mB.reloj = W.reloj; const B = W.nodo(DB, { hooks: { buzon: mB.buzon } }); mB.alm = B.alm; await W.abrir(B);
+    await W.hasta(async () => llamadasDe(A, 'mesa_buzon_tomar').some(l => l.resp && l.resp.peticiones.length), { tics: [A], max: 15 });
+    const u = await W.correr(() => B.n.usarAqui(), { tics: [A], max: 40 }); const B2 = W.nodo(DB, { alm: B.alm, hooks: { buzon: mB.buzon } }); B.matar(); await W.abrir(B2); await W.vivir(30, A, B2);
+    ok(u.valor && u.valor.hecho && sv.S.buzon.every(p => p.estado === 'hecha') && m.aplicadas.length + mB.aplicadas.length === 2 && !(await A.alm.sinSubir()).length && !(await A.alm.contarDiario()), 'SF84.3 al ceder a mitad de una ronda no se pierde ni se repite nada', { u, a: m.aplicadas, b: mB.aplicadas, p: sv.S.buzon.map(p => [p.id, p.estado, p.por]) });
+  }
+  { // con muchas esperando y lentas, quien la pide no espera a que acaben todas
+    const { W, A, m, sv, S } = await conBuzon({ registros: Array.from({ length: 9 }, (_, i) => ['tareas', 'tk' + (i + 1), { txt: 't' }]) }); await W.vivir(2, A); m.tarda = 3000;
+    for (let i = 1; i <= 9; i++) sv.dejar('pide-000' + i, titulo('tk' + i, 'T', 't')); const B = W.nodo(DB); await W.abrir(B);
+    await W.hasta(async () => llamadasDe(A, 'mesa_buzon_tomar').some(l => l.resp && l.resp.peticiones.length), { tics: [A], max: 15 });
+    const u = await W.correr(() => B.n.usarAqui(), { tics: [A], max: 60 });
+    ok(u.valor && u.valor.hecho && u.ms <= 13000 && m.aplicadas.length < 6 && m.aplicadas.every(id => estadoDe(sv, id) === 'hecha') && S.buzon.filter(p => p.estado === 'espera').length === 9 - m.aplicadas.length, 'SF84.6 con una ronda larga, cede en cuanto acaba la que iba', { u, a: m.aplicadas.length });
+  }
+  { // una ronda lenta no para el latido
+    const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A); m.tarda = 14000; sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'));
+    await W.vivir(14, A); const h = (W.reloj.t - W.S.turno.latido) / 1000; ok(h <= 6 && m.aplicadas.length === 0, 'SF84.4 mientras aplica, sigue latiendo', { h });
+  }
+  { // el servidor no quiso el cambio (otro aparato escribió antes): no se da por hecha
+    const { W, A, m, sv } = await conBuzon(); await W.vivir(2, A); sv.sembrar('tareas', 'tk1', { txt: 'de otro' }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'));
+    await W.vivir(20, A); ok(m.aplicadas.length === 1 && estadoDe(sv, 'pide-0001') !== 'hecha' && sv.valor('tareas', 'tk1').txt === 'de otro', 'SF84.5 lo que el servidor apartó no se da por hecho', { p: sv.pedida('pide-0001'), v: sv.valor('tareas', 'tk1') });
+  }
+});
+
+await grupo('SF85 el buzón en el iPhone: con la Mesa libre la coge solo; en otro aparato, solo lo dice', async () => {
+  const mira = (W, M, tics = []) => W.correr(async () => M.n.buzonMirar(await M.n.mirar()), { tics: [M, ...tics], paso: 500, max: 60 });
+  { const { W, A: M1, m, sv, S } = await conBuzon({ movil: true });
+    await mira(W, M1); ok(!reclamos(M1).length && !M1.n.estado().buzon, 'SF85.1 sin nada pedido, mirar no coge la Mesa', resumen(M1));
+    sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk1', 'uno C', 'uno B'));
+    const r = await mira(W, M1); await W.vivir(4, M1);
+    ok(r.valor && r.valor.hechas === 2 && S.buzon.every(p => p.estado === 'hecha') && sv.valor('tareas', 'tk1').txt === 'uno C' && !S.turno.dispositivo && (await fase(M1)) === 'mirando' && !M1.n.estado().buzon, 'SF85.2 libre: la coge, aplica las dos en orden y la suelta', { r: r.valor, p: S.buzon.map(p => p.estado), t: S.turno.dispositivo, f: await fase(M1) });
+    ok(!llamadasDe(M1, 'mesa_turno_pedir').length && reclamos(M1).every(l => l.args.forzar === false) && M1.efectos.fines === 2, 'SF85.3 … sin pedirla ni quitársela a nadie', resumen(M1));
+    // alguien la está pidiendo: no se mete en medio
+    await W.vivir(6, M1);
+    sv.dejar('pide-0003', titulo('tk1', 'uno D', 'uno C')); S.turno.pide = DB; S.turno.pide_desde = S.turno.pide_ultima = W.reloj.t; const n = reclamos(M1).length;
+    await mira(W, M1); ok(reclamos(M1).length === n && M1.n.estado().buzon.n === 1, 'SF85.4 si otro la está pidiendo, no la coge', resumen(M1)); S.turno.pide = null;
+    m.delante = false; await mira(W, M1); ok(reclamos(M1).length === n, 'SF85.5 ni con la Mesa detrás', resumen(M1)); m.delante = true;
+    M1.cli.fallos.push({ fn: 'mesa_buzon_ver', modo: 'red' }); await mira(W, M1); ok(M1.n.estado().buzon && M1.n.estado().buzon.n === 1 && reclamos(M1).length === n, 'SF85.6 una mirada que falla no lo da por vacío', M1.n.estado().buzon);
+    // Kevin toca algo justo mientras la coge: espera y sigue siendo suya
+    M1.cli.fallos.push({ fn: 'mesa_turno_reclamar', modo: 'lento', ms: 2000 });
+    let t; const b = await W.correr(async () => { const mm = await M1.n.mirar(), pb = M1.n.buzonMirar(mm); for (let i = 0; i < 50 && !llamadasDe(M1, 'mesa_turno_reclamar').slice(n).length; i++) await tick(); t = await M1.n.tomar(); return pb; }, { tics: [M1], paso: 500, max: 60 });
+    ok(t && t.hecho && b.valor.hechas === 1 && S.turno.dispositivo === DM, 'SF85.7 tomar() mientras el buzón la coge: espera y entra, no «ocupado»', { t, b: b.valor, d: S.turno.dispositivo });
+    await W.vivir(6, M1); ok(S.turno.dispositivo === DM, 'SF85.8 … y no se la suelta mientras Kevin la tiene', S.turno.dispositivo); M1.n.retener(false); await W.vivir(3, M1); ok(!S.turno.dispositivo, 'SF85.9 … hasta que acaba', S.turno.dispositivo);
+  }
+  { // el Mac la tiene
+    const { W, A, sv, S } = await conBuzon(); A.efectos.buzon = async () => ({ espera: true, motivo: 'mano' });   // un Mac que no puede aplicarla aún
+    const { A: M1 } = await conBuzon({ movil: true, W }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); await W.vivir(3, A);
+    await mira(W, M1, [A]); const e = M1.n.estado().buzon;
+    ok(e && e.n === 1 && e.de === DA && !e.callado && S.turno.dispositivo === DA && !llamadasDe(M1, 'mesa_turno_pedir').length && !reclamos(M1).length, 'SF85.10 con el Mac, dice cuántas esperan y no se la pide', { e, ll: resumen(M1) });
+    A.congelar(); await W.vivir(25, M1); await mira(W, M1); const e2 = M1.n.estado().buzon; ok(e2 && e2.callado === true && e2.hace >= 25 && S.turno.dispositivo === DA && !reclamos(M1).length, 'SF85.11 con el Mac dormido, dice que calla y sigue sin quitársela', e2);
+    const f = await W.correr(() => M1.n.forzar(S.turno.numero), { tics: [M1], max: 40 }); await W.vivir(8, M1); M1.n.retener(false); await W.vivir(5, M1);
+    ok(f.valor && f.valor.hecho && estadoDe(sv, 'pide-0001') === 'hecha' && !S.turno.dispositivo && !M1.n.estado().buzon, 'SF85.12 «Usarla aquí»: entran y la suelta', { f: f.valor, p: sv.pedida('pide-0001'), t: S.turno.dispositivo, b: M1.n.estado().buzon });
+  }
+  { // la primera pide una Mesa más nueva y tapa a otra: no la coge una y otra vez para nada
+    const { W, A: M1, sv, S } = await conBuzon({ movil: true }); sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno'), '9.99'); await mira(W, M1); ok(!reclamos(M1).length && M1.n.estado().buzon.nueva, 'SF85.13 si solo hay de una Mesa más nueva, no la coge', M1.n.estado().buzon);
+    sv.dejar('pide-0002', titulo('tk1', 'uno C', 'uno B')); for (let i = 0; i < 5; i++) { await mira(W, M1); await W.vivir(10, M1); } ok(reclamos(M1).length <= 1 && !S.turno.dispositivo, 'SF85.14 … ni la coge y suelta cada pocos segundos', reclamos(M1).length); }
+  { // una ronda más larga que el pulso: no la suelta a medias
+    const { W, A: M1, m, S, sv } = await conBuzon({ movil: true }); m.tarda = 2500; sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos')); sv.dejar('pide-0003', titulo('tk1', 'uno C', 'uno B'));
+    const r = await mira(W, M1); await W.vivir(3, M1); ok(r.valor && r.valor.hechas === 3 && reclamos(M1).length === 1 && !S.turno.dispositivo, 'SF85.17 una ronda larga entera de una vez, y entonces la suelta', { r: r.valor, n: reclamos(M1).length, t: S.turno.dispositivo }); }
+  { // se va a segundo plano mientras aplica: la suelta
+    const { W, A: M1, m, sv, S } = await conBuzon({ movil: true }); m.tarda = 3000; sv.dejar('pide-0001', titulo('tk1', 'uno B', 'uno')); sv.dejar('pide-0002', titulo('tk2', 'dos B', 'dos'));
+    const b = await W.correr(async () => { const pb = M1.n.buzonMirar(await M1.n.mirar()); await W.reloj.esperar(4000); M1.n.pedirIrse(); return pb; }, { tics: [M1], paso: 500, max: 80 }); await W.vivir(5, M1);
+    ok(!b.colgado && !S.turno.dispositivo && !(await M1.alm.contarDiario()) && m.aplicadas.every(id => estadoDe(sv, id) === 'hecha') && m.aplicadas.length >= 1, 'SF85.15 al irse a mitad, acaba la que iba, la dice y suelta la Mesa', { b, a: m.aplicadas, p: S.buzon.map(p => p.estado), t: S.turno.dispositivo }); }
+  { const w = mundo(); w.S.sinBuzon = true; const { W, A: M1 } = await conBuzon({ movil: true, W: w }); for (let i = 0; i < 6; i++) { await mira(W, M1); await W.vivir(10, M1); }
+    ok(llamadasDe(M1, 'mesa_buzon_ver').length === 1 && !M1.n.estado().buzon && (await fase(M1)) === 'mirando', 'SF85.16 un servidor sin buzón: el iPhone sigue igual y no insiste', resumen(M1)); }
+});
+
 console.log('NS0 al final');
 ok(usoDate === 0 && usoTemporizador === 0, 'NS0.5 el núcleo no usa Date, setTimeout ni setInterval (todo con el reloj que recibe)', { usoDate, usoTemporizador });
 terminado = true;

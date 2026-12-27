@@ -47971,6 +47971,160 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /sin-frontera · lote 2 ----
 
+  // ---- sin-frontera · lote 4 ----
+  // El buzón (D-846 a D-848): una Finanzas inventada deja peticiones delante del servidor de la prueba, y la Mesa de verdad las aplica.
+  // Da la primera de cada cosa, en orden, y solo las que entiende esa versión, como el de verdad (tests/mesa-servidor.mjs, SF70)
+  const shBuzon = sv => {
+    const l = [], rpc0 = sv.rpc.bind(sv), no = (codigo, http) => ({ ok: false, error: { codigo, http }, epoca: 'e-mv' }), num = v => v.split('.').reduce((t, x) => t * 10000 + +x, 0), esperan = () => l.filter(p => p.estado === 'espera'), hace = p => (p.hace != null ? p.hace : Math.round((Date.now() - p.t) / 1000));
+    const b = { l, llamadas: [], falla: null, avisos: 0, dejar: (id, op, o = {}) => { l.push({ id, op: JSON.parse(json(op)), desde: o.desde || M.version, hace: o.hace, t: Date.now(), estado: 'espera' }); }, de: id => l.find(p => p.id === id), estado: id => (l.find(p => p.id === id) || {}).estado };
+    sv.rpc = async (fn, a) => {
+      if (/^mesa_avisos/.test(fn)) { b.avisos++; return { ok: true, epoca: 'e-mv', version_minima: '0.0', hora: new Date().toISOString() }; }
+      if (!/^mesa_buzon_/.test(fn)) return rpc0(fn, a);
+      b.llamadas.push(fn); if (b.falla) throw b.falla; const base = { ok: true, epoca: 'e-mv', hora: new Date().toISOString() }, mia = sv.mac() === a.dispositivo;
+      if (fn === 'mesa_buzon_ver') { const e = esperan(), versiones = {}; e.forEach(p => { versiones[p.desde] = (versiones[p.desde] || 0) + 1; }); return { ...base, cuantas: e.length, hace: e.length ? hace(e[0]) : null, versiones }; }
+      if (!mia) return no('turno', 423);
+      if (fn === 'mesa_buzon_tomar') { const v = new Set(), pr = esperan().filter(p => { const k = p.op.slot.replace(/^(pub|his|tar|ent|cmp|cob)\|/, ''); return !v.has(k) && v.add(k); }), si = pr.filter(p => num(p.desde) <= num(a.app)); return { ...base, peticiones: si.map(p => ({ id: p.id, op: JSON.parse(json(p.op)), desde: p.desde })), no_entiende: pr.length - si.length, cuantas: esperan().length }; }
+      a.hechas.forEach(h => { const p = b.de(h.id); if (p && p.estado === 'espera') Object.assign(p, { estado: h.ok ? 'hecha' : 'rechazada', respuesta: JSON.parse(json(h.respuesta)) }); }); return { ...base, resultados: [], cuantas: esperan().length };
+    };
+    return b;
+  };
+  let shN = 0; const shId = () => 'pide-sh' + String(++shN).padStart(4, '0');
+  // la Mesa del Mac con el turno, su nube contra ese servidor y tres tareas
+  const shMac = fn => sgMac(async () => {
+    const T = await sgTres(), sv = srvMovil('x'); sv.soltarMac(); const B = shBuzon(sv), ap0 = M._in.NUBE.avisosPoner;
+    try {
+      await nbLimpiar(); await M._in.diario.vaciar(); M._in.NUBE.activa = true; const n = M.nube._con(sv), r = await n.abrir(); igual(r.modo, 'turno', 'abrir con el turno'); M._in.NUBE.alDia = true; M._in.NUBE.modo = 'turno'; M._in.NUBE.avisosPoner = async () => { B.avisos++; return { ok: true }; };
+      const pide = async (campo, slot, valor, visto, o) => { const id = shId(); B.dejar(id, { campo, slot, valor, ...(visto === undefined ? {} : { visto }) }, o); const x = await n.buzon(); return { ...B.de(id), ronda: x }; };
+      await fn({ ...T, sv, B, n, pide });
+    } finally { M._in.NUBE.avisosPoner = ap0; await nbLimpiar(); }
+  });
+  const shAvisos = () => { const de = () => qa('#mesa .toast').map(x => x.textContent).join(' | '); const v0 = de(); return { nuevos: () => de() !== v0 && de() !== '', dice: () => de() }; };
+  const shPasos = () => [M.personal._p.H.u.length, M.personal._p.H.r.length];
+
+  prueba('SF71', 'Lo que Finanzas pide entra en la Mesa del Mac como una operación más (D-847): cada campo de una tarea, sus subtareas, su aviso, crear, borrar y devolver, y cobrar una factura; queda escrito y arriba antes de decir que está hecho; lo mismo otra vez es «ya»; los avisos suben una vez por ronda y no hay preguntas', async () => {
+    await shMac(async ({ p, u, d, sv, B, n, pide }) => {
+      const av0a = shAvisos(); const hecha = async (campo, slot, valor, visto, mira, que) => { const r = await pide(campo, slot, valor, visto); igual([r.estado, !!(r.respuesta || {}).ya], ['hecha', false], `${que}: ${json(r.respuesta)}`); const x = await sgT(slot); if (mira) ok(mira(x), `${que}: ${json(x)}`); if (x) { const a = sv.reg.get('tareas|' + slot); igual(a && a.valor && json(sgQ(a.valor)) + a.valor.txt, json(sgQ(x)) + x.txt, que + ', arriba'); } return r; };
+      await hecha('tareaTexto', u.id, 'Desde Finanzas', 'SG de uno', x => x.txt === 'Desde Finanzas', 'el título'); await hecha('tareaDetalles', u.id, 'Con detalles', '', x => x.detalles === 'Con detalles', 'los detalles');
+      await hecha('tareaFecha', u.id, '2026-11-09', '2026-11-05', x => x.fecha === '2026-11-09', 'la fecha'); await hecha('tareaHora', u.id, '17:30', '', x => x.hora === '17:30', 'la hora'); await hecha('tareaFin', u.id, '2026-11-12', '', x => x.fin.fecha === '2026-11-12', '«Hasta»');
+      await hecha('tareaClientes', u.id, [CLIENTE, 'sf-zeta'], [CLIENTE], x => json(x.clientes) === json([CLIENTE, 'sf-zeta']), 'dos clientes'); await hecha('tareaPersonal', u.id, true, [CLIENTE, 'sf-zeta'].sort(), x => x.personal && !x.cliente, 'personal'); await hecha('tareaClientes', u.id, [], 'personal', x => !x.personal && !x.cliente, 'de trabajo, sin cliente');
+      await hecha('subtarea', u.id, { accion: 'nueva', sid: 'stsf71', txt: 'Una parte' }, null, x => x.subtareas[0].id === 'stsf71' && x.subtareas[0].txt === 'Una parte', 'una subtarea'); await hecha('subtarea', u.id, { accion: 'texto', sid: 'stsf71', txt: 'Otra parte' }, { txt: 'Una parte' }, x => x.subtareas[0].txt === 'Otra parte', 'su texto'); await hecha('subtarea', u.id, { accion: 'hecha', sid: 'stsf71', hecha: true }, { hecha: false }, x => !!x.subtareas[0].hecha, 'marcarla');
+      await hecha('tarea', d.id, { hecha: true }, { hecha: false }, x => !!x.hecha, 'marcar'); await hecha('tarea', d.id, { hecha: false }, { hecha: true }, x => !x.hecha, 'desmarcar');
+      const nueva = 'tksf71nueva'; await hecha('tareaCrear', nueva, { id: nueva, txt: 'Nueva de Finanzas', fecha: '2026-11-06', hora: '09:00', personal: true }, undefined, x => x.personal && x.hora === '09:00', 'crear');
+      const v0 = (await M._in.movil.valor({ slot: 'tar|' + nueva, campo: 'avisoCosa' }).catch(() => null)) || {}; const av0 = B.avisos; let r = await pide('avisoCosa', 'tar|' + nueva, { cuando: ['1h'] }, v0.v || { cuando: null }); igual(r.estado, 'hecha', 'su aviso: ' + json(r.respuesta)); igual((await M._in.idbGet('avisos', 'c|tar|' + nueva)).cuando, ['1h'], 'el aviso, guardado'); igual(B.avisos - av0, 1, 'las veces que suben los avisos en una ronda');
+      const antes = await sgT(d.id); r = await hecha('tareaEliminar', d.id, true, { existe: true }, x => x === undefined, 'borrar'); ok(sv.reg.get('tareas|' + d.id).borrado, 'el borrado no subió'); await hecha('tareaDevolver', d.id, { rec: antes }, { existe: false }, x => x.txt === 'SG de dos' && json(x.clientes) === json(antes.clientes), 'devolverla');
+      for (const [c, s, v, vi] of [['tareaTexto', u.id, 'Desde  Finanzas '.replace('  ', ' '), 'SG de uno'], ['subtarea', u.id, { accion: 'nueva', sid: 'stsf71', txt: 'Otra parte' }, null], ['tareaCrear', nueva, { id: nueva, txt: 'Nueva de Finanzas', fecha: '2026-11-06', hora: '09:00', personal: true }], ['avisoCosa', 'tar|' + nueva, { cuando: ['1h'] }, { cuando: null }], ['tareaDevolver', d.id, { rec: antes }], ['tareaEliminar', 'tksf71noesta', true, { existe: true }]]) { const a = json(await sgT(u.id)); r = await pide(c, s, v, vi); igual([r.estado, r.respuesta.ya], ['hecha', true], `otra vez ${c}: ${json(r.respuesta)}`); igual(json(await sgT(u.id)), a, `otra vez ${c} escribe`); }
+      // una factura: cobrada, y con otro valor en la Mesa no la pisa
+      await M.cobros.cargar([{ id: 'sf71cob', cliente: CLIENTE, periodo: '2026-11', importe: 605, base: 500, iva: 21, factura: 'SF-71', emitida: '2026-11-01', vence: '2026-11-15', cobrada: '' }]);
+      r = await pide('cobCobrada', 'sf71cob', { cobrada: '2026-11-05' }, { cobrada: '' }); igual([r.estado, (await M._in.idbGet('cobros', 'sf71cob')).cobrada], ['hecha', '2026-11-05'], 'cobrada: ' + json(r.respuesta)); r = await pide('cobEfectivo', 'sf71cob', { cobrada: '2026-11-04', efectivo: true }, { cobrada: '' }); igual([r.estado, r.respuesta.motivo, r.respuesta.ahora.cobrada], ['rechazada', 'cambio', '2026-11-05'], 'otra forma encima: ' + json(r.respuesta));
+      ok(!dialogo() && !av0a.nuevos(), 'pregunta o avisa algo: ' + av0a.dice()); igual(await M._in.diario.contar(), 0, 'algo quedó sin subir');
+      for (const id of ['sf71cob']) await CB().borrar(id);
+    });
+  });
+
+  prueba('SF72', 'Lo que choca con la Mesa se rechaza y no escribe (D-847): dice qué hay ahora y con qué frase; nunca abre una pregunta ni obedece a un «forzar»; lo que ya no está, lo que no es de la lista (nada de un tablero) y lo que no vale, también; detrás, la siguiente de esa tarea sigue', async () => {
+    await shMac(async ({ p, u, B, n, pide }) => {
+      const av0 = shAvisos(); await M.personal.editar(u.id, 'txt', 'Lo de la Mesa'); const antes = json(await sgT(u.id)); const no = async (que, campo, slot, valor, visto, motivo, ahora) => { const r = await pide(campo, slot, valor, visto); igual([r.estado, r.respuesta.motivo], ['rechazada', motivo], `${que}: ${json(r.respuesta)}`); ok(/^[A-ZÁÉÍÓÚÑ¿].*[.!?]$/.test(r.respuesta.error), `${que}, su frase: ${r.respuesta.error}`); if (ahora !== undefined) igual(r.respuesta.ahora, ahora, que + ', lo que hay'); igual(json(await sgT(u.id)), antes, que + ' escribe'); return r; };
+      await no('otro título', 'tareaTexto', u.id, 'El de Finanzas', 'SG de uno', 'cambio', 'Lo de la Mesa'); await no('otra fecha', 'tareaFecha', u.id, '2026-11-20', '2026-11-19', 'cambio', '2026-11-05'); await no('sin decir qué vio', 'tareaClientes', u.id, ['sf-zeta'], undefined, 'no');
+      { const id = shId(); B.dejar(id, { campo: 'tareaTexto', slot: u.id, valor: 'A la fuerza', visto: 'SG de uno', forzar: true, fuera: false }); await n.buzon(); igual([B.estado(id), json(await sgT(u.id))], ['rechazada', antes], 'un «forzar» que llega'); }
+      await no('una que ya no está', 'tareaTexto', 'tksf72noesta', 'x', 'y', 'no_existe'); await no('una fecha que no vale', 'tareaFecha', u.id, '2026-13-40', '2026-11-05', 'no'); await no('una nota por tarea', 'tareaCrear', 'tksf72otra', { id: 'tksf72nueva', txt: 'x' }, undefined, 'campo');
+      const S0 = json(M._in.S.slots); await no('algo de un tablero', 'fecha', M._in.S.slots[0].id, '2026-11-20T10:00:00.000Z', null, 'campo'); await no('crear una publicación', 'crear', 'x', {}, undefined, 'campo'); await no('un ajuste', 'avAjuste', 'x', {}, undefined, 'campo'); igual(json(M._in.S.slots), S0, 'tocó el tablero');
+      ok(!dialogo() && !av0.nuevos(), 'abre una pregunta o avisa: ' + av0.dice());
+      // dos seguidas y una que choca en medio: las buenas entran en su orden
+      const a = shId(), b = shId(), c = shId(); B.dejar(a, { campo: 'tareaTexto', slot: p.id, valor: 'Uno', visto: 'SG personal' }); B.dejar(b, { campo: 'tareaTexto', slot: p.id, valor: 'Mal', visto: 'SG personal' }); B.dejar(c, { campo: 'tareaTexto', slot: p.id, valor: 'Dos', visto: 'Uno' }); const r = await n.buzon();
+      igual([B.estado(a), B.estado(b), B.de(b).respuesta.ahora, B.estado(c), (await sgT(p.id)).txt, r.hechas, r.dichas], ['hecha', 'rechazada', 'Uno', 'hecha', 'Dos', 2, 3], 'tres seguidas sobre la misma');
+    });
+  });
+
+  prueba('SF73', '⌘Z no toca lo que pidió Finanzas (D-847): aplicarlo no suma un paso; deshacer y rehacer lo de Kevin en esa misma tarea deja lo de Finanzas como está, con el mismo campo, con otro o en una subtarea; una tarea que Finanzas borró no vuelve con ⌘Z, y la que creó no se va', async () => {
+    await shMac(async ({ p, u, d, pide }) => {
+      const P = M.personal, si = async (...a) => { const r = await pide(...a); igual(r.estado, 'hecha', json(a) + ' ' + json(r.respuesta)); }; P._p.H.u.length = P._p.H.r.length = 0;
+      await P.editar(u.id, 'txt', 'De Kevin'); igual(shPasos(), [1, 0], 'su paso'); await si('tareaFecha', u.id, '2026-11-20', '2026-11-05'); await si('tareaTexto', d.id, 'De Finanzas', 'SG de dos'); igual(shPasos(), [1, 0], 'aplicar suma un paso');
+      await P.deshacer(); igual([(await sgT(u.id)).txt, (await sgT(u.id)).fecha, (await sgT(d.id)).txt], ['SG de uno', '2026-11-20', 'De Finanzas'], '⌘Z'); await si('tareaHora', u.id, '10:00', ''); igual(shPasos(), [0, 1], 'lo aplicado se lleva lo que se podía rehacer');
+      await P.rehacer(); igual([(await sgT(u.id)).txt, (await sgT(u.id)).fecha, (await sgT(u.id)).hora], ['De Kevin', '2026-11-20', '10:00'], '⇧⌘Z'); await P.deshacer(); igual([(await sgT(u.id)).txt, (await sgT(u.id)).hora], ['SG de uno', '10:00'], 'otra vez ⌘Z');
+      // el mismo campo que cambió Kevin: se queda lo de Finanzas, y su paso ya no hace nada
+      P._p.H.u.length = P._p.H.r.length = 0; await P.editar(p.id, 'txt', 'De Kevin'); await si('tareaTexto', p.id, 'De Finanzas', 'De Kevin'); await P.deshacer(); igual((await sgT(p.id)).txt, 'De Finanzas', '⌘Z pisa el mismo campo');
+      // subtareas: la de Kevin se deshace y la de Finanzas se queda
+      await P._p.hacer([{ id: p.id, despues: { ...(await sgT(p.id)), subtareas: [{ id: 'stkevin', txt: 'De Kevin' }] } }]); await si('subtarea', p.id, { accion: 'nueva', sid: 'stfinanz', txt: 'De Finanzas' }, null); await P.deshacer(); igual((await sgT(p.id)).subtareas.map(x => x.id), ['stfinanz'], '⌘Z con subtareas de los dos'); await P.rehacer(); igual((await sgT(p.id)).subtareas.map(x => x.id).sort(), ['stfinanz', 'stkevin'], '⇧⌘Z con subtareas de los dos');
+      // borrada por Finanzas: ⌘Z no la resucita; creada por Finanzas: ⌘Z no la quita
+      P._p.H.u.length = P._p.H.r.length = 0; await P.editar(d.id, 'txt', 'Antes de borrarla'); await P.editar(u.id, 'detalles', 'Los de Kevin'); await si('tareaEliminar', d.id, true, { existe: true }); igual(shPasos(), [1, 0], 'los pasos de la borrada'); await P.deshacer(); igual([await sgT(d.id), 'detalles' in (await sgT(u.id))], [undefined, false], '⌘Z tras borrarla Finanzas');
+      await si('tareaCrear', 'tksf73nueva', { id: 'tksf73nueva', txt: 'De Finanzas' }, undefined); await P.deshacer(); ok(await sgT('tksf73nueva'), '⌘Z quita la que creó Finanzas');
+    });
+  });
+
+  prueba('SF74', 'Lo que Kevin tiene entre manos no se le mueve (D-847): con la tarea abierta y escribiendo en ella, la petición espera sin rechazarse y lo que escribe sigue ahí; las demás entran; al soltarla, entra; abierta sin tocarla, entra y la hoja la enseña; una factura con su casilla en uso, igual', async () => {
+    await shMac(async ({ u, d, B, n }) => {
+      const P = M.personal._p, a = shId(), b = shId(); await P.abrirCard(u.id); await hasta(() => P.CARD && P.CARD.id === u.id && ppCard(), 3000, 'su hoja'); await espera(120);
+      P.CARD.ed = 'detalles'; B.dejar(a, { campo: 'tareaFecha', slot: u.id, valor: '2026-11-21', visto: '2026-11-05' }); B.dejar(b, { campo: 'tareaTexto', slot: d.id, valor: 'La otra', visto: 'SG de dos' }); await n.buzon();
+      igual([B.estado(a), B.estado(b), (await sgT(u.id)).fecha, P.CARD && P.CARD.ed], ['espera', 'hecha', '2026-11-05', 'detalles'], 'con su hoja en uso'); igual(n.estado().buzon && n.estado().buzon.n, 1, 'lo que queda');
+      P.CARD.ed = null; await n.buzon(); igual([B.estado(a), (await sgT(u.id)).fecha, !!P.CARD], ['hecha', '2026-11-21', true], 'al soltarla'); await espera(80); ok(/21 nov/i.test(ppCard().textContent), 'la hoja abierta no la enseña: ' + sp(ppCard().textContent).slice(0, 200)); P.cerrarCard(true);
+      await M.cobros.cargar([{ id: 'sf74cob', cliente: CLIENTE, periodo: '2026-11', importe: 605, base: 500, iva: 21, factura: 'SF-74', emitida: '2026-11-01', vence: '2026-11-15', cobrada: '' }]);
+      const tr = D.createElement('table'); tr.innerHTML = '<tr data-id="sf74cob"><td><input></td></tr>'; M._in.root().appendChild(tr); const c = shId(); B.dejar(c, { campo: 'cobCobrada', slot: 'sf74cob', valor: { cobrada: '2026-11-05' }, visto: { cobrada: '' } });
+      try { tr.querySelector('input').focus(); await n.buzon(); igual(B.estado(c), 'espera', 'con su casilla en uso'); tr.querySelector('input').blur(); } finally { tr.remove(); } await n.buzon(); igual(B.estado(c), 'hecha', 'al soltarla'); await CB().borrar('sf74cob');
+    });
+  });
+
+  prueba('SF75', 'Solo la Mesa que tiene el turno aplica (D-847, D-848): una ventana que mira o en pausa no toma nada; una petición de una versión más nueva espera, con la que va detrás de ella; un servidor sin buzón deja la Mesa igual, y un fallo suyo no se toma por «no hay nada»', async () => {
+    await shMac(async ({ u, d, sv, B, n }) => {
+      const a = shId(), b = shId(), c = shId(); B.dejar(a, { campo: 'tareaTexto', slot: u.id, valor: 'Uno', visto: 'SG de uno' });
+      const r = await M._in.movil.buzon({ id: 'x', op: { campo: 'tareaTexto', slot: u.id, valor: 'Uno', visto: 'SG de uno' } }).catch(e => ({ e: String(e) })); ok(r.hecha, 'el núcleo, con el turno: ' + json(r)); await M.personal.editar(u.id, 'txt', 'SG de uno');
+      sv.escribirMac('nada', 'x', {}); B.falla = Object.assign(new Error('sin red'), { status: 0, codigo: 'red' }); await n.buzon(); igual([B.estado(a), n.estado().fase === 'sin_conexion'], ['espera', false], 'sin red en el buzón');
+      B.falla = Object.assign(new Error('no existe'), { status: 404, codigo: 'PGRST202' }); const x = await n.buzon(); igual([x.error, n.estado().fase === 'sin_conexion', n.estado().error || null, B.estado(a)], ['sin_buzon', false, null, 'espera'], 'un servidor sin buzón'); B.falla = null;
+      B.dejar(b, { campo: 'tareaTexto', slot: d.id, valor: 'De una más nueva', visto: 'SG de dos' }, { desde: '99.1' }); B.dejar(c, { campo: 'tareaHora', slot: d.id, valor: '10:00', visto: '' }); await n.buzon(); igual([B.estado(a), B.estado(b), B.estado(c), (await sgT(d.id)).txt, n.estado().buzon], ['hecha', 'espera', 'espera', 'SG de dos', { n: 2, nueva: true }], 'versiones');
+      // en pausa: otro aparato la tiene
+      const e = shId(); B.l.length = 0; B.dejar(e, { campo: 'tareaHora', slot: u.id, valor: '10:00', visto: '' }); const L = B.llamadas.length, tenia = json(await sgT(u.id)); await M._in.pausaNube({ motivo: 'cede', dispositivo: 'otro' }); ok(M._in.locked, 'no quedó en pausa');
+      const z = await M._in.movil.buzon({ id: 'x', op: { campo: 'tareaHora', slot: u.id, valor: '10:00', visto: '' } }); igual([z.espera, z.motivo, json(await sgT(u.id))], [true, 'turno', tenia], 'en pausa aplica'); ok(B.llamadas.length === L || B.estado(e) === 'espera', 'en pausa toma');
+      await nbLimpiar(); M._in.NUBE.pausa = false; const bt = D.createElement('button'); bt.dataset.act = 'takeover'; bt.hidden = true; M._in.root().append(bt); bt.click(); bt.remove(); await hasta(() => !M._in.locked, 6000, 'que vuelva');
+    });
+  });
+
+  // ---- el iPhone ----
+  const shChip = () => { const b = W.document.querySelector('#movil .top [data-a="sinsubir"]'); return b ? sp(b.innerText).trim() : ''; }, shMira = async C => C.n.buzonMirar(await C.n.mirar());
+  const shCara = (l, fn) => sfCon(l, async (C, key) => { const B = shBuzon(C.sv); await fn(C, B, key); });
+
+  prueba('SF96', 'En el iPhone, con la Mesa libre, lo de Finanzas entra solo (D-848): la coge un momento, lo aplica en orden, lo sube y la suelta, sin preguntar ni avisar, y la pantalla ya lo enseña; con el Mac, ni la pide ni se la quita', async () => {
+    await shCara(sgT3(), async (C, B) => {
+      const a = shId(), b = shId(), rec = () => C.sv.llamadas.filter(f => /reclamar|pedir/.test(f)).length; C.sv.cederAlPedir(false);
+      B.dejar(a, { campo: 'tareaTexto', slot: 'tksg0deuno', valor: 'SG desde Finanzas', visto: 'SG de uno' }); B.dejar(b, { campo: 'tareaHora', slot: 'tksg0deuno', valor: '18:20', visto: '' }); const r0 = rec(); await shMira(C); await espera(80);
+      igual([B.estado(a), rec() - r0, M._in.locked, shChip(), !!C.sv.mac()], ['espera', 0, true, '', true], 'con el Mac abierto y recién pedido'); C.sv.soltarMac(); await shMira(C);
+      igual([B.estado(a), B.estado(b), (await sgT('tksg0deuno')).txt, (await sgT('tksg0deuno')).hora], ['hecha', 'hecha', 'SG desde Finanzas', '18:20'], 'con la Mesa libre'); await hasta(async () => { await C.n.tic(); return !C.sv.mac() && M._in.locked; }, 6000, 'que la suelte');
+      await hasta(() => /SG desde Finanzas/.test(W.document.querySelector('#movil main').innerText), 3000, 'que se vea'); igual([shChip(), avisoCara(), !!W.document.querySelector('#movil .hoja'), sfOps()], ['', '', false, sfOps()], 'avisa o pregunta'); igual(C.sv.llamadas.filter(f => f === 'mesa_turno_pedir').length, 0, 'la pidió');
+      const k = C.sv.llamadas.length; await shMira(C); ok(!C.sv.llamadas.slice(k).some(f => /reclamar/.test(f)), 'sin nada pedido la coge');
+    });
+  });
+
+  prueba('SF97', 'Con la Mesa en un Mac que no contesta, o tras un minuto esperando, el iPhone dice «N de Finanzas» donde salen los cambios sin subir (D-848); su hoja dice dónde está la Mesa; «Apuntarlos ahora» pregunta como siempre («no contesta», «Usarla aquí») y entran; «Ahora no» lo deja igual; a 375 y a 320 px, en claro y en oscuro, cabe', async () => {
+    await shCara(sgT3(), async (C, B) => {
+      const a = shId(), b = shId(), quita = () => W.document.documentElement.removeAttribute('data-tema'); C.sv.cederAlPedir(false); B.dejar(a, { campo: 'tareaTexto', slot: 'tksg0deuno', valor: 'SG desde Finanzas', visto: 'SG de uno' }, { hace: 30 }); B.dejar(b, { campo: 'tarea', slot: 'tksg0dedos', valor: { hecha: true }, visto: { hecha: false } });
+      await shMira(C); await espera(60); igual(shChip(), '', 'a los 30 s con el Mac despierto'); B.de(a).hace = 75; await shMira(C); await hasta(() => shChip() === '2 de Finanzas', 3000, 'pasado un minuto: ' + shChip()); B.de(a).hace = 30; await shMira(C); await hasta(() => shChip() === '', 3000, 'que se quite'); C.sv.callar(true); await shMira(C); await hasta(() => shChip() === '2 de Finanzas', 3000, 'con el Mac dormido: ' + shChip());
+      igual(W.document.querySelector('#movil .top [data-a="sinsubir"]').getAttribute('aria-label'), '2 cambios de Finanzas sin entrar en la Mesa', 'lo que lee VoiceOver');
+      const f = W.frameElement, w0 = f && f.style.width; for (const w of [375, 320]) { if (f) f.style.width = w + 'px'; await espera(120); for (const h of [...['#tareas', '#hoy', '#ajustes']]) { await irMovil(h, '#movil .top'); await espera(60); const c = W.document.querySelector('#movil .top [data-a="sinsubir"]'); ok(W.document.documentElement.scrollWidth <= W.innerWidth, `a ${w}, ${h} se sale`); if (c && c.getClientRects().length) { const n = c.querySelector('.num'), r = c.getBoundingClientRect(); ok(r.right <= W.innerWidth && r.left >= 0 && n.scrollWidth <= n.clientWidth + 1, `a ${w}, ${h}: el aviso no cabe`); } } } if (f) f.style.width = w0;
+      ok(/Sincronización\s*2 de Finanzas/.test(sp(W.document.querySelector('#movil main').innerText).replace(/\s+/g, ' ')), '«Ajustes» no lo dice: ' + sp(W.document.querySelector('#movil main').innerText).slice(0, 200)); await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]');
+      const abre = async () => { (await hasta(() => W.document.querySelector('#movil .top [data-a="sinsubir"]'), 3000, 'el aviso')).click(); const h = await hojaCara('[data-fin]', 'su hoja'); await espera(420); return h; };
+      let h = await abre(), t = sp(h.innerText).replace(/\s+/g, ' '); ok(/^De Finanzas 2 cambios hechos en Finanzas La Mesa está en .+, que no contesta\. Entran cuando la abras allí, o ahora desde este iPhone\. Apuntarlos ahora Cerrar$/.test(t.trim()), 'su hoja: ' + t);
+      h.querySelector('[data-fin]').click(); h = await hojaCara('[data-r="forzar"]', '«no contesta»'); await espera(420); h.querySelector('[data-r="no"]').click(); await hasta(() => !M.movil._ST.guardando && !W.document.querySelector('#movil .hoja.on'), 6000, '«Ahora no»'); igual([B.estado(a), C.sv.mac().slice(0, 3), shChip()], ['espera', 'mac', '2 de Finanzas'], 'tras «Ahora no»');
+      h = await abre(); h.querySelector('[data-fin]').click(); h = await hojaCara('[data-r="forzar"]', '«no contesta» otra vez'); await espera(420); h.querySelector('[data-r="forzar"]').click(); await hasta(() => /Lo de Finanzas ya está en la Mesa/.test(avisoCara()), 15000, 'que entren: ' + avisoCara());
+      igual([B.estado(a), B.estado(b), (await sgT('tksg0deuno')).txt, !!(await sgT('tksg0dedos')).hecha, C.sv.mac(), M._in.locked], ['hecha', 'hecha', 'SG desde Finanzas', true, null, true], '«Usarla aquí»'); await hasta(() => shChip() === '', 3000, 'que se vaya el aviso'); quita();
+    });
+  });
+
+  prueba('SF98', 'Con cambios sin subir de este iPhone, el aviso sigue siendo el suyo y su hoja enseña los dos, cada uno por su lado (D-848); si lo de Finanzas pide una Mesa más nueva, lo dice sin botón; una mirada sin red no borra lo que se sabía', async () => {
+    await shCara(sgT3(), async (C, B) => {
+      const a = shId(); C.sv.cederAlPedir(false); C.sv.callar(true); B.dejar(a, { campo: 'tareaTexto', slot: 'tksg0deuno', valor: 'SG desde Finanzas', visto: 'SG de uno' }, { hace: 90 }); await shMira(C); await hasta(() => shChip() === '1 de Finanzas', 3000, 'el aviso: ' + shChip());
+      B.falla = Object.assign(new Error('sin red'), { status: 0, codigo: 'red' }); await shMira(C); await espera(60); igual(shChip(), '1 de Finanzas', 'una mirada que falla'); B.falla = null;
+      W.localStorage.setItem('mesa-movil-ops14', JSON.stringify([{ id: 'opsf98a', slot: 'tksg0deuno', campo: 'tareaHora', valor: '08:15', visto: '', nombre: 'SG de uno', at: Date.now(), estado: 'quedo' }])); M.movil._ST.opsN = 1; await shMira(C); W.dispatchEvent(new W.Event('online')); await hasta(() => shChip() === '1 sin subir', 3000, 'los dos a la vez: ' + shChip());
+      W.document.querySelector('#movil .top [data-a="sinsubir"]').click(); const h = await hojaCara('[data-fin]', 'su hoja'), t = sp(h.innerText).replace(/\s+/g, ' ').trim(); ok(/^Sin subir 1 cambio no llegó a la Mesa\. .*Subir encima.* 1 cambio hecho en Finanzas .*Entra cuando la abras allí.*Apuntarlo ahora Cerrar$/.test(t), 'la hoja con los dos: ' + t); await espera(420); clicCara('#movil .hoja [data-a2="cancelar"]'); await espera(420);
+      W.localStorage.removeItem('mesa-movil-ops14'); M.movil._ST.opsN = 0; B.l.length = 0; B.dejar(shId(), { campo: 'tareaTexto', slot: 'tksg0deuno', valor: 'x', visto: 'y' }, { desde: '99.1' }); C.sv.soltarMac(); const k = C.sv.llamadas.length; await shMira(C); await hasta(() => shChip() === '1 de Finanzas', 3000, 'de una versión nueva: ' + shChip()); ok(!C.sv.llamadas.slice(k).some(f => /reclamar/.test(f)), 'la coge para nada');
+      W.document.querySelector('#movil .top [data-a="sinsubir"]').click(); const h2 = await hojaCara('[data-a2="cancelar"]', 'su hoja'); ok(/Pide una Mesa más nueva que esta/.test(h2.innerText) && !h2.querySelector('[data-fin]'), 'la de una más nueva: ' + sp(h2.innerText)); await espera(420); clicCara('#movil .hoja [data-a2="cancelar"]'); await espera(420);
+    });
+  });
+
+  prueba('SF99', 'Al volver de Finanzas a la Mesa del Mac, lo pedido se mira en el acto, una vez y sin decir nada por el marco (D-816, D-847)', FN_CON(async () => {
+    const b0 = M.nube.buzon, l = []; M.nube.buzon = () => { l.push(1); return Promise.resolve({}); };
+    try { await fnDelante('finanzas'); igual(l.length, 0, 'al irse'); fnFalsa().oido.length = 0; await fnDelante('mesa'); igual([l.length, fnFalsa().oido], [1, []], 'al volver'); await fnDelante('mesa'); igual(l.length, 1, 'sin moverse'); M.nube.buzon = () => Promise.reject(new Error('x')); await fnDelante('finanzas'); await fnDelante('mesa'); igual(FN().delante, 'mesa', 'con un fallo'); } finally { M.nube.buzon = b0; }
+    igual(await M.nube.buzon(), { hechas: 0, dichas: 0 }, 'sin la nube encendida');
+  }));
+  // ---- /sin-frontera · lote 4 ----
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

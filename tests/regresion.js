@@ -47407,10 +47407,10 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       for (const m of s.matchAll(/(?:max-|min-)?width:([^;}]*§[^;}]*)/g)) vals.add(m[1].replaceAll('§', '(100vw - var(--md-barra, 0px))')); for (const m of s.matchAll(/flex:0 0 ([^;}]*§[^;}]*)/g)) vals.add(m[1].replaceAll('§', '(100vw - var(--md-barra, 0px))'));
       const u = t.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/innerWidth - (?:m|8|w|r\.width|rc\.width)(?: - (?:m|8|W0?|r2\.right))?(?=[),;])/g, '').replace('util: () => window.innerWidth - barra', '').replace(/\bvw = document\.documentElement\.clientWidth\b/g, '');
       for (const m of u.matchAll(/[^\n]{0,30}(?:innerWidth|documentElement\.clientWidth|screen\.(?:avail)?[wW]idth)[^\n]{0,30}/g)) ancho.push(f + ': ' + m[0].trim());   // solo queda libre un borde derecho («innerWidth - margen - ancho»)
-      for (const m of t.matchAll(/([^{}\n]*)\{([^{}]*position:fixed[^{}]*)\}/g)) if (/(?:^|;)(?:inset|left):0/.test(m[2]) && !/left:var\(--md-barra, 0px\)/.test(m[2])) fijo.push(m[1].trim().split(/[\s,]+/).pop().replace(/.*(\.cghost)$/, '$1'));
+      for (const m of t.matchAll(/([^{}\n]*)\{([^{}]*position:fixed[^{}]*)\}/g)) if (/(?:^|;)(?:inset|left):0/.test(m[2]) && !/left:var\(--md-barra, 0px\)/.test(m[2])) fijo.push(m[1].trim().split(/[\s,]+/).pop().replace(/^`/, '').replace(/.*(\.cghost)$/, '$1'));
     }
     igual(vw, [], 'un «vw» sin restar la barra'); igual(ancho, [], 'decide con la ventana y no con MESA._in.anchura.util()'); ok(vals.size >= 13, 'solo se ven ' + vals.size + ' anchos en «vw»');
-    igual([...new Set(fijo)].sort(), ['.cghost', '.hv-ghost', '.pdghost', '.pp-hh'], 'fijo a la izquierda de la ventana: solo los fantasmas, que van con el cursor, y lo que se coloca al abrirse');
+    igual([...new Set(fijo)].sort(), ['#fin-marco', '.cghost', '.hv-ghost', '.pdghost', '.pp-hh'], 'fijo a la izquierda de la ventana: solo los fantasmas, que van con el cursor, lo que se coloca al abrirse y el marco de Finanzas, que lleva la barra (D-816)');
     const c = D.createElement('div'); c.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:3000px'; c.innerHTML = [...vals].map(v => `<div style="width:${/^(calc|min)\(/.test(v) ? v : `calc(${v})`}"></div>`).join(''); M._in.root().append(c);
     try { for (const w of [600, 900, 1280]) { const l = []; for (const b of [0, MD_B]) { M._test.barra(b); await mdMarco(w + b); l.push([...c.children].map(e => Math.round(e.getBoundingClientRect().width * 10) / 10)); } ok(l[0].every(x => x > 0 && x < 1300), 'un ancho no vale: ' + json(l[0])); igual(l[1], l[0], `con ${w} de hueco`); } } finally { c.remove(); }
   }));
@@ -47513,6 +47513,143 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     igual(v, [['0px', 'important']], 'la regla del papel'); M._test.barra(MD_B); igual([W.getComputedStyle(D.documentElement).getPropertyValue('--md-barra').trim(), W.getComputedStyle(M._in.root()).left], [MD_B + 'px', MD_B + 'px'], 'en la pantalla');
   }));
   // ---- /mesa-dentro · lote 4 ----
+
+  // ---- mesa-dentro · lote 5 ---- Finanzas, en su marco dentro de la Mesa (finanzas.js; D-816 a D-823)
+  // La Finanzas de mentira (tests/finanzas-falsa.js) en un «blob:» de este mismo origen: habla con postMessage de verdad
+  const FN = () => M._in.finanzas.estado(), fnMarco = () => D.getElementById('fin-marco'), fnFalsa = () => fnMarco().contentWindow.FALSA, fnBarra = () => M._in.anchura.barra();
+  const fnDi = async m => { fnFalsa().di({ fp: 1, ...m }); await espera(30); };
+  const fnDelante = quien => fnDi({ que: 'delante', quien });
+  const fnSrc = () => W.URL.createObjectURL(new W.Blob([`<!doctype html><meta charset="utf-8"><title>Finanzas de mentira</title><button id="b">Mesa de trabajo</button><input id="i"><script src="${location.origin}${location.pathname.replace(/[^/]+$/, '')}finanzas-falsa.js?${Date.now()}"></` + 'script>'], { type: 'text/html' }));
+  // pulsar la barra: el foco pasa al marco. Con la batería en una pestaña sin foco el navegador no lo avisa: se avisa aquí, en el orden de Chrome (focusout, blur de la ventana)
+  const fnPulsa = () => { const a = D.activeElement, v = []; const o = e => v.push(e.type); W.addEventListener('blur', o); if (a && a !== D.body && a !== fnMarco()) a.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true })); fnMarco().focus(); W.removeEventListener('blur', o); if (!v.length) W.dispatchEvent(new W.Event('blur')); ok(D.activeElement === fnMarco(), 'el marco no coge el foco'); };
+  const fnVe = e => { const c = W.getComputedStyle(e); return c.visibility === 'visible' && c.display !== 'none'; };
+  // abre el marco con la cuenta de Kevin de mentira y, si no se dice otra cosa, con la barra ya contestada
+  const FN_CON = (fn, o = {}) => async () => {
+    await hasta(() => M.web && M._in.finanzas, 8000, 'finanzas.js'); const d0 = M.web.dueno, f = $('mesa'), w0 = f.style.width; let u = null;
+    try {
+      M.web.dueno = async () => true; W.localStorage.setItem('mesa-finanzas', location.origin); u = fnSrc();
+      await M._test.finanzas.empezar({ src: u, espera: o.espera || 6000 }); await hasta(() => fnMarco() && fnFalsa(), 4000, 'el marco');
+      if (o.ancho !== null) { await fnDi({ que: 'lista', ancho: o.ancho || MD_B }); await hasta(() => fnBarra() === (o.ancho || MD_B), 1000, 'la barra'); await mdQuieta(); }
+      await fn();
+    } finally { M._test.finanzas.quitar(); M.web.dueno = d0; W.localStorage.removeItem('mesa-finanzas'); if (u) W.URL.revokeObjectURL(u); M._test.barra(0); f.style.width = w0; }
+  };
+
+  prueba('MD40', 'El marco de Finanzas, solo para Kevin y solo en el Mac: si el servidor dice que esta cuenta no es la suya no hay marco ni petición; si no contesta se vuelve a preguntar, y «no lo sé» no es «no»; en el iPhone, nunca (D-816)', async () => {
+    await hasta(() => M.web && M.web.dueno && M._in.finanzas, 8000, 'finanzas.js'); const marcos = () => D.querySelectorAll('iframe').length; igual(marcos(), 0, 'sin decirle con quién hablar, en una copia de pruebas no hay marco');
+    const g = W.fetch, pide = []; W.localStorage.setItem('mesa-finanzas', location.origin); const u = fnSrc(), empieza = () => M._test.finanzas.empezar({ src: u });
+    try {
+      await conWeb(async sv => {
+        const f1 = W.fetch; let di = () => Promise.resolve(new W.Response('false', { status: 200, headers: { 'content-type': 'application/json' } })); W.fetch = (x, op) => (/\/rpc\/es_dueno/.test(String(x)) ? (pide.push(1), di()) : f1(x, op));
+        await empieza(); igual([marcos(), await M.web.dueno()], [0, null], 'sin sesión: no se sabe y no hay marco');
+        wbSesion(); await empieza(); igual([marcos(), await M.web.dueno()], [0, false], 'otra cuenta: ni marco ni petición'); const k = pide.length; await empieza(); igual(pide.length, k, 'a un «no» no se le vuelve a preguntar');
+        M.web._sb()._sesion(null); M.web._test.sinDueno(); di = () => Promise.reject(new TypeError('Failed to fetch')); wbSesion(); await empieza(); igual([marcos(), await M.web.dueno()], [0, null], 'sin red no es «no»');
+        di = () => Promise.resolve(new W.Response('true', { status: 200, headers: { 'content-type': 'application/json' } })); W.dispatchEvent(new W.Event('online')); await hasta(() => marcos() === 1, 4000, 'el marco al volver la red');
+        const m = fnMarco(); igual([m.title, m.hasAttribute('sandbox'), m.allow, m.nextElementSibling === M._in.root()], ['Finanzas y Personal', false, 'clipboard-write; web-share; publickey-credentials-get; publickey-credentials-create', true], 'el marco');
+        igual([W.getComputedStyle(m).visibility, fnBarra(), M._in.root().getBoundingClientRect().left], ['hidden', 0, 0], 'hasta que contesta, la Mesa no se mueve');
+        await hasta(() => fnFalsa(), 4000, 'su página'); await fnDi({ que: 'lista', ancho: MD_B }); igual(fnBarra(), MD_B, 'la barra');
+        // la sesión se cierra: fuera el marco y el hueco; se renueva la misma, sigue
+        wbSesion(); igual(marcos(), 1, 'renovar la sesión se lleva el marco'); M.web._sb()._sesion(null); igual([marcos(), fnBarra(), D.documentElement.classList.contains('fin-barra')], [0, 0, false], 'al cerrar la sesión, fuera el marco y el hueco');
+        W.fetch = f1;
+      });
+    } finally { M._test.finanzas.quitar(); W.fetch = g; W.localStorage.removeItem('mesa-finanzas'); W.URL.revokeObjectURL(u); }
+    const mv = await (await W.fetch('movil.html')).text(), tx = await (await W.fetch('finanzas.js?md=' + Date.now())).text(); ok(!/finanzas\.js/.test(mv), 'el iPhone carga Finanzas');
+    igual([...tx.matchAll(/https:\/\/[a-z.]+/g)].map(m => m[0]), ['https://personal.uribevisuals.studio'], 'una dirección que no es la suya'); ok(!/console\./.test(tx), 'algo va a la consola'); ok(/if \(!LOCAL\.test\(location\.hostname\)\) return 'https:/.test(tx), 'fuera de este ordenador se puede cambiar la dirección');
+    for (const p of ['index.html', 'movil.html']) { const c = /Content-Security-Policy" content="([^"]+)"/.exec(await (await W.fetch(p)).text())[1]; igual((c.match(/frame-src [^;]+/g) || []), ['frame-src https://personal.uribevisuals.studio blob:'], 'la CSP de ' + p); }
+  });
+
+  prueba('MD41', 'La Mesa se aparta lo que mide la barra y la sigue al plegarse, abrirse o desaparecer, con una sola vuelta del diseño por pliegue; a cada «lista» contesta quién va delante; lo que no viene de Finanzas no hace nada (D-817)', FN_CON(async () => {
+    const r = M._in.root(), izq = () => Math.round(r.getBoundingClientRect().left); let n = 0; const cuenta = () => { n++; }; W.addEventListener('resize', cuenta);
+    try {
+      igual([izq(), fnBarra(), Math.round(r.getBoundingClientRect().right)], [MD_B, MD_B, W.innerWidth], 'al contestar'); igual(fnFalsa().oido, [{ mesa: 1, que: 'delante', quien: 'mesa' }], 'lo que contesta la Mesa');
+      for (const [a, b] of [[64, 64], [MD_B, MD_B], [0, 0], [64, 64]]) { n = 0; await fnDi({ que: 'ancho', ancho: a }); await mdQuieta(); igual([izq(), fnBarra(), n], [b, b, 1], 'con la barra a ' + a); }
+      n = 0; await fnDi({ que: 'ancho', ancho: 64 }); igual(n, 0, 'el mismo ancho otra vez'); await fnDi({ que: 'lista', ancho: MD_B }); await mdQuieta(); igual([izq(), fnFalsa().oido.length], [MD_B, 2], 'el marco se recarga: contesta otra vez');
+      // lo de otro: ni otro origen, ni otra ventana, ni otra forma
+      const m = fnMarco().contentWindow, d = { fp: 1, que: 'ancho', ancho: 64 }, llega = (data, o) => W.dispatchEvent(new W.MessageEvent('message', { data, origin: location.origin, source: m, ...o }));
+      llega(d, { origin: 'https://otro.prueba' }); llega(d, { origin: 'null' }); llega(d, { source: W }); llega(d, { source: null }); llega({ ...d, fp: 2 }); llega(null); llega('ancho'); llega({ fp: 1, que: 'nada' }); llega({ fp: 1, que: 'delante', quien: 'otro' }); await espera(30);
+      igual([izq(), fnBarra(), FN().delante], [MD_B, MD_B, 'mesa'], 'algo que no era de Finanzas movió la Mesa'); llega({ fp: 1, que: 'ancho', ancho: 'x' }); await mdQuieta(); igual(fnBarra(), 0, 'un ancho que no es un número, sin barra');
+    } finally { W.removeEventListener('resize', cuenta); }
+  }));
+
+  prueba('MD42', 'Con Finanzas delante no se ve nada de la Mesa, ni sus avisos, y sigue viva; al volver está como estaba: un texto a medio escribir, una ventana abierta y los desplazamientos; y un vídeo calla (D-818)', FN_CON(async () => {
+    await tablero([pub(1), pub(2, 'Carrusel'), pub(3, 'Reel')]); await poner('r1', [await foto('md42.jpg')]); M._in.openDetail('r1', 0); await hasta(() => dialogo(), 2000, 'su ventana'); const r = M._in.root();
+    const nota = await hasta(() => q('.detail textarea'), 2000, 'su nota'); nota.focus(); nota.value = 'a medias'; nota.dispatchEvent(new W.InputEvent('input', { bubbles: true })); nota.setSelectionRange(3, 5); await espera(200);
+    const v = D.createElement('video'); let sonando = true; Object.defineProperty(v, 'paused', { get: () => !sonando }); v.pause = () => { sonando = false; }; r.append(v); const alto = D.createElement('div'); alto.style.cssText = 'position:absolute;width:60px;height:60px;overflow:auto;top:0;left:0'; alto.innerHTML = '<div style="height:900px;visibility:visible"></div>'; r.append(alto); alto.scrollTop = 333;
+    try {
+      const mide = () => { const g = q('.save'); if (g) g.textContent = ''; return mdMide(); }; await M.flush(); await mdQuieta(); const antes = mide(); await fnDelante('finanzas'); igual([FN().delante, sonando, W.getComputedStyle(fnMarco()).visibility], ['finanzas', false, 'visible'], 'Finanzas delante');
+      M._in.toast('Un aviso con Finanzas delante', { fija: true }); const ven = [...r.querySelectorAll('*')].filter(fnVe).map(e => e.tagName + '.' + e.className); igual(ven, [], 'se ve algo de la Mesa sobre Finanzas'); ok(!fnVe(r), 'la Mesa sigue a la vista');
+      for (const x of [2, 120, MD_B + 5, W.innerWidth - 5]) for (const y of [5, W.innerHeight >> 1, W.innerHeight - 20]) ok(D.elementFromPoint(x, y) === fnMarco(), `en ${x},${y} no está Finanzas`);
+      sonando = true; v.dispatchEvent(new W.Event('play')); igual(sonando, false, 'un vídeo que empieza con Finanzas delante');
+      M._test.setMemo('r3', 'sigue viva'); await M.flush(); ok(!q('.save').textContent.includes('No se pudo'), 'no guarda con Finanzas delante'); await fnDi({ que: 'ancho', ancho: 64 }); await fnDi({ que: 'ancho', ancho: MD_B });
+      for (const t of qa('#mesa .toast')) t.remove(); await fnDelante('mesa'); await mdQuieta(); igual([FN().delante, W.getComputedStyle(r).visibility, dialogo() !== null, nota.isConnected && nota.value, nota.selectionStart, nota.selectionEnd, D.activeElement === nota, alto.scrollTop], ['mesa', 'visible', true, 'a medias', 3, 5, true, 333], 'no está como estaba'); const ahora = mide(), otros = antes.filter(x => x[3]).map((x, i) => [x, ahora.filter(y => y[3])[i]]).filter(([x, y]) => json(x) !== json(y)); igual(otros, [], 'algo cambió de sitio');
+    } finally { v.remove(); alto.remove(); M._in.clearToasts(); M._in.closeDetail(); }
+  }));
+
+  prueba('MD43', 'El foco: tras cada toque en la barra que deja la Mesa delante vuelve a donde estaba, y ⌘Z va; con Finanzas delante, lo tiene ella y ninguna tecla llega a la Mesa; y no se lo quita a quien ya lo tiene (D-819)', FN_CON(async () => {
+    await tablero([pub(1), pub(2)]); const c = D.createElement('input'); c.value = 'hola'; M._in.root().append(c); const dentro = () => fnMarco().contentDocument.getElementById('i'), en = () => (D.activeElement === fnMarco() ? 'marco' : D.activeElement === c ? 'campo' : D.activeElement === D.body ? 'página' : D.activeElement.tagName);
+    try {
+      c.focus(); c.setSelectionRange(2, 2); fnPulsa(); igual(en(), 'marco', 'pulsar la barra se lleva el foco'); await fnDi({ que: 'ancho', ancho: 64 }); igual([en(), c.selectionStart], ['campo', 2], 'al plegar'); fnPulsa(); await fnDelante('mesa'); igual(en(), 'campo', 'al pulsar «Mesa de trabajo» con ella delante');
+      fnPulsa(); await fnDelante('finanzas'); igual(en(), 'marco', 'Finanzas delante'); dentro().focus(); let pide = 0; const f0 = fnMarco().focus; fnMarco().focus = function () { pide++; return f0.call(this); }; await fnDelante('finanzas'); igual([pide, fnMarco().contentDocument.activeElement.id], [0, 'i'], 'se lo quitó a su campo'); delete fnMarco().focus;
+      let llega = 0; const oye = () => { llega++; }; D.addEventListener('keydown', oye); tecla('z', { meta: true }); D.removeEventListener('keydown', oye); igual(llega, 0, 'una tecla llega a la Mesa escondida'); await fnDelante('mesa'); igual(en(), 'campo', 'al volver');
+      // de una zona vacía de la página: al volver, a la página, no a un campo de antes; y si ya se está en otro sitio de la Mesa, ahí se queda
+      c.blur(); await espera(200); fnPulsa(); await fnDi({ que: 'ancho', ancho: MD_B }); igual(en(), 'página', 'no estaba en nada'); c.focus(); await fnDi({ que: 'ancho', ancho: 64 }); igual(en(), 'campo', 'un ancho que llega solo no toca el foco');
+      fnPulsa(); await fnDi({ que: 'ancho', ancho: MD_B }); D.addEventListener('keydown', oye); (D.activeElement || D.body).dispatchEvent(new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true })); D.removeEventListener('keydown', oye); igual([en(), llega], ['campo', 1], '⌘Z no llega a la Mesa tras plegar');
+    } finally { c.remove(); }
+  }));
+
+  prueba('MD44', 'Con un botón del ratón puesto en la Mesa, o algo cogido, la barra lo deja pasar y nada se mueve debajo del ratón hasta soltarlo (D-819)', FN_CON(async () => {
+    const pe = () => fnMarco().style.pointerEvents, r = M._in.root(); puntero('pointerdown', r, 400, 300); igual(pe(), 'none', 'al pulsar'); await fnDi({ que: 'ancho', ancho: 64 }); igual(fnBarra(), MD_B, 'se movió a medio arrastre'); puntero('pointerup', D.body, 100, 300); igual([pe(), fnBarra()], ['', 64], 'al soltar');
+    puntero('pointerdown', r, 400, 300); r.dispatchEvent(new W.DragEvent('dragstart', { bubbles: true })); puntero('pointercancel', r, 400, 300); igual(pe(), 'none', 'algo cogido (el navegador cancela el puntero)'); r.dispatchEvent(new W.DragEvent('dragend', { bubbles: true })); igual(pe(), '', 'al dejarlo');
+    puntero('pointerdown', r, 400, 300); D.body.dispatchEvent(new W.PointerEvent('pointermove', { bubbles: true, buttons: 0 })); igual(pe(), '', 'un soltar que no llegó'); r.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 2, buttons: 2 })); igual(pe(), '', 'el clic derecho no cuenta');
+  }));
+
+  prueba('MD45', 'Con la barra plegada, el nombre del icono lo pinta la Mesa a la derecha de la barra y a su altura, como texto; al irse, al plegar o con Finanzas delante, fuera (D-817)', FN_CON(async () => {
+    const n = () => q('#mesa .fin-nombre'); await fnDi({ que: 'nombre', texto: '<b>Ingresos</b>', y: 200 }); await espera(160); const e = n(); ok(e, 'sin nombre'); const c = e.getBoundingClientRect(); igual([e.textContent, e.childElementCount, Math.round(c.left), Math.round(c.top), c.height, W.getComputedStyle(e).opacity, W.getComputedStyle(e).pointerEvents], ['<b>Ingresos</b>', 0, 70, 183, 34, '1', 'none'], 'el nombre');
+    await fnDi({ que: 'nombre', texto: 'Cuentas', y: 240 }); igual(qa('#mesa .fin-nombre').map(x => x.textContent), ['Cuentas'], 'uno solo'); await fnDi({ que: 'nombre', texto: '', y: 0 }); igual(n(), null, 'al salir');
+    await fnDi({ que: 'nombre', texto: 'Cuentas', y: 240 }); await fnDi({ que: 'ancho', ancho: MD_B }); igual(n(), null, 'al abrir la barra'); await fnDi({ que: 'ancho', ancho: 64 }); await fnDi({ que: 'nombre', texto: 'Cuentas', y: 240 }); await fnDelante('finanzas'); igual(n(), null, 'con Finanzas delante'); await fnDi({ que: 'nombre', texto: 'Cuentas', y: 240 }); igual(n(), null, 'ni aunque llegue'); await fnDi({ que: 'nombre', texto: 5, y: 'x' }); igual(n(), null, 'algo que no es un nombre');
+  }, { ancho: 64 }));
+
+  prueba('MD46', 'Con una «Vista cliente» puesta, la del tablero, la de un esporádico o la de una campaña, no hay barra ni forma de ir a Finanzas; al quitarla, vuelve (D-820)', FN_CON(async () => {
+    const ve = () => [fnBarra(), W.getComputedStyle(fnMarco()).visibility, Math.round(M._in.root().getBoundingClientRect().left)], SI = [MD_B, 'visible', MD_B], NO = [0, 'hidden', 0];
+    try {
+      await tablero([pub(1), pub(2)]); igual(ve(), SI, 'antes'); q('.bar .clientToggle').click(); await espera(60); igual(ve(), NO, 'la del tablero'); const k = fnFalsa().oido.length; await fnDelante('finanzas'); igual([FN().delante, W.getComputedStyle(M._in.root()).visibility, fnFalsa().oido.slice(k)], ['mesa', 'visible', [{ mesa: 1, que: 'delante', quien: 'mesa' }]], '«atrás» con la «Vista cliente» puesta enseña Finanzas');
+      await fnDi({ que: 'ancho', ancho: 64 }); igual(ve(), NO, 'un ancho nuevo, a la espera'); await fnDi({ que: 'ancho', ancho: MD_B }); q('.bar .clientToggle').click(); await espera(60); await mdQuieta(); igual(ve(), SI, 'al quitarla');
+      await epListo(); igual(ve(), SI, 'la página personal'); { const { e } = await epCliente('md46', 'Esporádico MD46', { sinCobro: true }); await epAbre(e.id); igual(ve(), SI, 'la página de un esporádico'); q('.pp-ep-cab [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep.vc'), 3000, 'su «Vista cliente»'); igual(ve(), NO, 'la de un esporádico'); q('.pp-ep.vc [data-pp="ep-vc"]').click(); await hasta(() => q('.pp-ep:not(.vc)'), 3000, 'su página'); await mdQuieta(); igual(ve(), SI, 'al quitar la de un esporádico'); }
+      await cnTableros(); await epListo(); const c = await cnCamp(); await cnAbre(c); await cvVc(c); igual(ve(), NO, 'la de una campaña'); paginaCerrada(); await espera(60); await mdQuieta(); igual(ve(), SI, 'al salir de ella');
+    } finally { cvSinCliente(); await cnFin(); }
+  }));
+
+  prueba('MD47', 'Si Finanzas no contesta, la Mesa queda como siempre; si contesta tarde, se aparta entonces; y si se recarga y no vuelve a decir nada, la Mesa vuelve a todo el ancho y delante (D-822)', async () => {
+    await FN_CON(async () => {
+      const r = M._in.root(); await espera(400); igual([fnBarra(), r.getBoundingClientRect().left, W.getComputedStyle(fnMarco()).visibility, FN().lista], [0, 0, 'hidden', false], 'callada'); await fnDelante('finanzas'); igual([fnVe(r), fnBarra()], [true, 0], '«delante» sin barra esconde la Mesa'); await fnDelante('mesa');
+      await fnDi({ que: 'lista', ancho: MD_B }); igual(fnBarra(), MD_B, 'tarde'); await espera(500); igual(fnBarra(), MD_B, 'contestó: no se le espera más');
+      // se recarga y contesta: ni un momento sin barra; se recarga y calla: la Mesa delante, y si contesta luego, otra vez la barra
+      const recarga = async () => { fnMarco().contentWindow.location.reload(); await espera(20); await hasta(() => fnFalsa() && !fnFalsa().oido.length, 4000, 'su recarga'); }; await fnDelante('finanzas'); await recarga(); igual([fnBarra(), FN().delante], [MD_B, 'finanzas'], 'mientras se recarga'); await fnDi({ que: 'lista', ancho: MD_B }); igual(fnFalsa().oido, [{ mesa: 1, que: 'delante', quien: 'finanzas' }], 'tras recargarse sigue delante'); await espera(500); igual([fnBarra(), FN().delante], [MD_B, 'finanzas'], 'y ahí se queda');
+      await recarga(); await espera(500); igual([fnBarra(), FN().delante, fnVe(r), W.getComputedStyle(fnMarco()).visibility], [0, 'mesa', true, 'hidden'], 'se recargó y no dice nada'); await fnDi({ que: 'lista', ancho: 64 }); await mdQuieta(); igual([fnBarra(), FN().delante], [64, 'mesa'], 'contesta al fin');
+    }, { ancho: null, espera: 300 })();
+    // «delante» antes que «lista»: vale lo último que dijo
+    await FN_CON(async () => { await fnDelante('finanzas'); await fnDi({ que: 'lista', ancho: MD_B }); igual([FN().delante, fnVe(M._in.root()), fnFalsa().oido], ['finanzas', false, [{ mesa: 1, que: 'delante', quien: 'finanzas' }]], 'en el otro orden'); await fnDelante('mesa'); }, { ancho: null })();
+  });
+
+  prueba('MD48', 'Sin sitio para la barra (ancho 0) la Mesa se pone delante, a todo el ancho, y lo dice; si Finanzas contesta que sigue ella, por algo abierto, se le hace caso (D-817)', FN_CON(async () => {
+    const r = M._in.root(); await fnDelante('finanzas'); fnFalsa().oido.length = 0; await fnDi({ que: 'ancho', ancho: 0 }); igual([fnBarra(), FN().delante, fnVe(r), fnFalsa().oido], [0, 'mesa', true, [{ mesa: 1, que: 'delante', quien: 'mesa' }]], 'sin barra');
+    await fnDelante('finanzas'); igual([FN().delante, fnVe(r), W.getComputedStyle(fnMarco()).visibility], ['finanzas', false, 'visible'], 'con algo abierto en Finanzas'); await fnDi({ que: 'ancho', ancho: MD_B }); await fnDelante('mesa'); await mdQuieta(); igual([fnBarra(), fnVe(r)], [MD_B, true], 'la ventana, ancha otra vez');
+  }));
+
+  prueba('MD49', 'Si Finanzas tiene algo sin subir, la Mesa pregunta antes de cerrarse; no si ya subió, si el marco empieza de nuevo o en sus propias recargas (D-821)', FN_CON(async () => {
+    const pregunta = () => { const e = new W.Event('beforeunload', { cancelable: true }); W.dispatchEvent(e); return e.defaultPrevented; }; igual(pregunta(), false, 'sin nada'); await fnDi({ que: 'sin-subir', hay: true }); igual(pregunta(), true, 'con algo sin subir'); await fnDi({ que: 'sin-subir', hay: false }); igual(pregunta(), false, 'ya subió');
+    await fnDi({ que: 'sin-subir', hay: true }); await fnDi({ que: 'lista', ancho: MD_B }); igual(pregunta(), false, 'el marco empieza de nuevo'); await fnDi({ que: 'sin-subir', hay: 'sí' }); igual(pregunta(), false, 'algo que no es un sí'); await fnDi({ que: 'sin-subir', hay: true }); M._in.recargando = true; try { igual(pregunta(), false, 'en una recarga de la Mesa'); } finally { M._in.recargando = false; } igual(pregunta(), true, 'y después, sí');
+    M._test.finanzas.quitar(); igual(pregunta(), false, 'sin marco'); const F = await mdFuentes(), mal = []; for (const f of ['mesa.js', 'nube.js']) for (const l of F[f].split('\n')) if (/location\.reload\(\)/.test(l) && !/function recargar\(\)|const recarga = /.test(l)) mal.push(f + ': ' + l.trim().slice(0, 80)); igual(mal, [], 'una recarga de la Mesa que no se dice antes');
+  }));
+
+  prueba('MD50', 'Si la barra se pliega con algo abierto que no se recoloca solo: el globo de un aviso sigue junto a su fila, el clic derecho del editor se cierra y la «Vista previa» mide lo de su hueco (D-817)', FN_CON(async () => {
+    try {
+      await tablero([pub(1), pub(2)]); await poner('r2', [await foto('md50.jpg')]); M._in.openDetail('r2', 0); const fila = await hasta(() => q('.detail .av-fila'), 3000, 'la fila «Aviso»'); fila.click(); const pop = await hasta(() => q('.av-pop'), 2000, 'su globo'); await mdQuieta(); const lado = () => Math.round(pop.getBoundingClientRect().left - fila.getBoundingClientRect().left), l0 = lado();
+      await fnDi({ que: 'ancho', ancho: 64 }); await mdQuieta(); await espera(60); ok(pop.isConnected, 'el globo se cerró'); ok(Math.abs(lado() - l0) < 2, `el globo se queda a ${lado()} de su fila, y estaba a ${l0}`); M.avisosUI.cerrar(); M._in.closeDetail();
+      await abrirEditor('r2'); await dibujado(); const caja = () => { const b = q('.lb-pv .igmedia').getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; }; await mdMarco(760 + MD_B); accion('preview'); await hasta(() => q('.lb-pv .igcard'), 3000, 'la «Vista previa»'); const c1 = caja(); await fnDi({ que: 'ancho', ancho: MD_B }); await espera(120); const c2 = caja(); accion('preview'); await espera(40); accion('preview'); await hasta(() => q('.lb-pv .igcard'), 3000, 'otra vez'); await espera(60); igual(c2, caja(), 'la «Vista previa» no mide lo de su hueco'); ok(c1.join() !== c2.join(), 'el hueco no la cambia: la prueba no dice nada'); accion('preview');
+      const [gx, gy] = enGris(); raton('contextmenu', gris(), gx, gy, { button: 2 }); ok(!q('.lb-cm').hidden, 'el clic derecho del editor no se abrió'); await fnDi({ que: 'ancho', ancho: 64 }); ok(q('.lb-cm').hidden, 'el clic derecho del editor se queda donde estaba');
+    } finally { if (M.libre.abierto()) M.libre.cerrar(); M._in.closeDetail(); }
+  }));
+  // ---- /mesa-dentro · lote 5 ----
 
 
   window.pasarBateria = pasar;

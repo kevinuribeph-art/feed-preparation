@@ -773,8 +773,8 @@
 #movil .mv-bu0{font-size:14px;color:var(--mute)}
 #movil .nueva-meta .chip{max-width:100%}
 #movil .mv-cper{flex:none;display:inline-grid;place-items:center;width:22px;height:22px}#movil .mv-cper svg{width:19px;height:19px}
-#movil .mv-rcli.mv-vs .rcol>div{padding:0 46px}
-#movil .mv-rcli .mv-on::after{content:'';flex:none;width:22px;height:22px;margin:0 -26px 0 4px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/13px no-repeat}
+#movil .mv-rcli.mv-vs .rcol>div{padding:0 36px}
+#movil .mv-rcli .mv-on::after{content:'';flex:none;width:20px;height:20px;margin:0 -22px 0 2px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat}
 #movil .sd.hoyd:not(.sel){box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 #movil .selcal-pie{display:flex;justify-content:space-between;padding:4px 6px 0}
 #movil .estado-op .av{flex:none}
@@ -2875,7 +2875,8 @@
       traer(h) {
         const caja = h.querySelector('.mv-rcli'), pie = h.querySelector('.pie'); if (!caja || !pie) return;
         const a = caja.getBoundingClientRect(), arriba = h.getBoundingClientRect().top, abajo = pie.getBoundingClientRect().top, dq = (caja.closest('.mv-dq') || caja).getBoundingClientRect().top;
-        const falta = Math.min(a.bottom + 10 - abajo, (a.bottom + 18 - dq <= abajo - arriba ? dq : a.top) - 8 - arriba);   // con «Personal | Trabajo» encima si caben los dos (tumbado, no: la rueda) if (falta > 1) h.scrollTo({ top: h.scrollTop + falta, behavior: POCO.matches ? 'auto' : 'smooth' });
+        const falta = Math.min(a.bottom + 10 - abajo, (a.bottom + 18 - dq <= abajo - arriba ? dq : a.top) - 8 - arriba);   // con «Personal | Trabajo» encima si caben los dos (tumbado, no: la rueda)
+        if (falta > 1) h.scrollTo({ top: h.scrollTop + falta, behavior: POCO.matches ? 'auto' : 'smooth' });
       },
     };
   }

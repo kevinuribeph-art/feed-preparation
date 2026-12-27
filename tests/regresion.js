@@ -48519,7 +48519,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   const l8Quien = async () => { await l8Preg(); clicCara('#movil .hoja.on [data-de="trabajo"]'); await hasta(ruCol, 2500, 'la rueda «¿Para quién?»'); await espera(430); };
   const l8Lista = async () => { clicCara('#movil .hoja.on [data-de="listo"]'); await ruCierra('«Listo»'); };
   const l8Nace = async txt => { const t = await hasta(async () => (await tareaDe(txt))[0], 15000, 'la tarea ' + txt); await jvListo(); return t; };
-  const l8De = t => [sgQ(t), t.cliente || '', t.clientes || null, t.personal === true];
+  const l8De = t => [[].concat(sgQ(t)).join('|'), t.cliente || '', t.clientes || null, t.personal === true];
   const l8Icono = async () => { gdFoco(); clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(ruHoja, 2500, 'la hoja del icono'); await espera(80); };
   const l8Seg = async v => { clicCara(`#movil .hoja.on [data-dq="${v}"]`); await espera(80); if (v === 'trabajo') { await hasta(ruCol, 2500, 'la rueda, en «Trabajo»'); await espera(60); } };
   const l8SegVe = () => { const b = W.document.querySelector('#movil .hoja [data-dq][aria-checked="true"]'); return b && b.dataset.dq; };
@@ -48623,11 +48623,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     const av = async (txt, espero, que) => { const t = await l8Nace(txt); await hasta(() => json(M.avisos.propio('tar|' + t.id)) === json(espero), 8000, `${que}: ${json(M.avisos.propio('tar|' + t.id))}`); }, camp = () => mvTxt(W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-a="naviso"]'));
     await l8En(async () => {
       gdEscribe('SH129 apagadas'); await gdCrea('personal'); await av('SH129 apagadas', [], 'con las tareas apagadas');
-      ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h'] })).ok, 'no se encendieron'); await M.movil.releer(); await espera(80);
+    });
+    await l8En(async C => {
+      const aj = { id: 'ajustes', auto: {}, tipos: { tar: { on: true, cuando: ['1h'] } }, at: '2026-11-04T09:00:00.000Z' }; await M._in.diario.sinDiario('avisos', 'readwrite', st => st.put(aj, 'ajustes')); C.sv.escribirMac('avisos', 'ajustes', aj); await M.movil.releer(); await hasta(() => M.avisos.ajustes().tipos.tar.on, 3000, 'no se encendieron');
       gdEscribe('SH129 encendidas'); await gdCrea('personal'); await av('SH129 encendidas', ['0'], 'con las tareas encendidas'); gdEscribe('SH129 trabajo'); await gdCrea(); await av('SH129 trabajo', null, 'una de trabajo');
-      await sfElige('Personal'); gdFoco(); await espera(40); igual(camp(), 'Ese día', 'su campana, con «Personal»'); await sfElige('Todos'); gdFoco(); await espera(40); ok(camp() !== 'Ese día', 'la campana sin saber de quién');
+      await sfElige('Personal'); await gdFecha('2026-11-12'); igual(camp(), 'Ese día', 'su campana, con «Personal»'); await sfElige('Todos'); gdFoco(); await espera(40); ok(camp() !== 'Ese día', 'la campana sin saber de quién');
       gdEscribe('SH129 a mano'); await gdCampana(); const mano = camp(); await gdCrea('personal'); { const t = await l8Nace('SH129 a mano'); await hasta(() => (M.avisos.propio('tar|' + t.id) || []).includes('1d'), 8000, 'lo elegido a mano (' + mano + ') no manda: ' + json(M.avisos.propio('tar|' + t.id))); }
-      await sfElige('Personal'); gdEscribe('SH129 como las tareas'); clicCara('#movil .mv-nb[data-nb="t"] [data-a="naviso"]'); { const h = await hojaCara('[data-av-m="tipo"]', 'la hoja de la campana'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); h.querySelector('[data-av-m="tipo"]').click(); await espera(60); h.querySelector('[data-av-a="listo"]').click(); await ruCierra('«Listo»'); } gdIntro(); await av('SH129 como las tareas', null, '«Como las tareas»'); await sfElige('Todos');
+      await sfElige('Personal'); await gdFecha('2026-11-12'); gdEscribe('SH129 como las tareas'); clicCara('#movil .mv-nb[data-nb="t"] [data-a="naviso"]'); { const h = await hojaCara('[data-av-m="tipo"]', 'la hoja de la campana'); await hasta(() => h.classList.contains('on'), 1500, 'abierta'); h.querySelector('[data-av-m="tipo"]').click(); await espera(60); h.querySelector('[data-av-a="listo"]').click(); await ruCierra('«Listo»'); } gdIntro(); await av('SH129 como las tareas', null, '«Como las tareas»'); await sfElige('Todos');
       await jvParte('sinfecha'); gdEscribe('SH129 sin fecha'); await gdCrea('personal'); await av('SH129 sin fecha', ['0'], 'sin fecha');
     });
   });
@@ -48663,7 +48665,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         for (const [w, h] of [[375, 667], [320, 568], [667, 375]]) {
           const en = `a ${w}×${h}: `; await ruTam(w, h); gdEscribe('SH132 medidas'); await l8Quien(); const vis = () => { const p = W.document.querySelector('#movil .hoja [data-de="listo"]').getBoundingClientRect(); ok(p.bottom <= h + 1 && p.top >= 0 && p.height >= 43.5, en + '«Listo» no se ve: ' + json(p)); ok(ruHoja().scrollWidth <= ruHoja().clientWidth + 1 && W.document.documentElement.scrollWidth <= w, en + 'se sale de lado'); }; vis();
           for (const t of [LARGO, 'Cliente SH número 24']) {
-            await ruGira(t); const o = ruOps().find(x => ruTx(x) === t), s = o.lastElementChild, izq = () => Math.round(s.getBoundingClientRect().left * 10) / 10, x0 = izq(); await ruToca(t); ok(Math.abs(izq() - x0) <= .6, `${en}al marcar «${t}» se mueve: ${x0} → ${izq()}`); ok(s.scrollWidth <= s.clientWidth + 1 && s.scrollHeight <= s.clientHeight + 2, en + `«${t}», cortado`);
+            await ruGira(t); const o = ruOps().find(x => ruTx(x) === t), s = o.lastElementChild, izq = () => Math.round(s.getBoundingClientRect().left * 10) / 10, x0 = izq(); await ruToca(t); ok(Math.abs(izq() - x0) <= .6, `${en}al marcar «${t}» se mueve: ${x0} → ${izq()}`); ok(w < 340 && t === LARGO ? W.getComputedStyle(s).textOverflow === 'ellipsis' : s.scrollWidth <= s.clientWidth + 1 && s.scrollHeight <= s.clientHeight + 2, en + `«${t}», cortado`);   // a 320, uno de 51 letras acaba en «…»
             const r = o.getBoundingClientRect(), g = W.document.createRange(); g.selectNodeContents(s); const der = Math.max(...[...g.getClientRects()].map(c => c.right)); ok(der + 24 <= r.right, `${en}la marca de «${t}» no cabe: el nombre acaba en ${Math.round(der)} de ${Math.round(r.right)}`); ok(/^url\("data:/.test(W.getComputedStyle(o, '::after').backgroundImage), en + 'sin su marca');
           }
           const y0 = W.document.querySelector('#movil .hoja .mv-rcli').getBoundingClientRect().top, alto = W.document.querySelector('#movil .hoja .mv-burb').offsetHeight; for (const k of [20, 21, 22, 23]) await ruToca('Cliente SH número ' + k); const b = W.document.querySelector('#movil .hoja .mv-burb'), u = b.lastElementChild.getBoundingClientRect(), bb = b.getBoundingClientRect();

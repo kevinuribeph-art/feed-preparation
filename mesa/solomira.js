@@ -478,7 +478,7 @@
   }
   // con la nube encendida, «Mirando…» es la puerta del panel de la nube (lote 5): su estado se calla mientras todo va bien
   // (solo en una ventana que abrió la nube: en otra, su panel diría «Apagada»); a 760 px o menos el texto no se ve: tampoco se enfoca
-  var ESTRECHA = G.matchMedia ? G.matchMedia('(max-width:760px)') : null;
+  var ESTRECHA = X.anchura.mira('(max-width:760px)');
   function puerta(t) {
     var M = G.MESA, n = !!(X.NUBE && X.NUBE.activa && M && M.nube && M.nube._nucleo && M.nube._nucleo());
     if (!t) return;
@@ -490,8 +490,8 @@
         if (!t.__vvp) { t.__vvp = true; t.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && t.dataset.nube === 'panel') { e.preventDefault(); t.click(); } }); }
       } else { delete t.dataset.nube; t.setAttribute('role', 'status'); if (q) q.removeAttribute('role'); t.removeAttribute('tabindex'); t.removeAttribute('title'); }
     }
-    if (n) t.tabIndex = ESTRECHA && ESTRECHA.matches ? -1 : 0;
-    if (ESTRECHA && !ESTRECHA.__vvp) { ESTRECHA.__vvp = true; var f = function () { var r = X.root && X.root(), x = r && r.querySelector('.appbar .vv-est .vv-txt'); if (x) puerta(x); }; if (ESTRECHA.addEventListener) ESTRECHA.addEventListener('change', f); }
+    if (n) t.tabIndex = ESTRECHA.matches ? -1 : 0;
+    if (!ESTRECHA.__vvp) { ESTRECHA.__vvp = true; var f = function () { var r = X.root && X.root(), x = r && r.querySelector('.appbar .vv-est .vv-txt'); if (x) puerta(x); }; ESTRECHA.addEventListener('change', f); }
   }
   function descolgar() {
     var r = X.root && X.root(), e = r && r.querySelector('.appbar .vv-est'), s = D.getElementById('mesa-solomira-css'), a;
@@ -513,7 +513,7 @@
     return true;
   }
   var API = X.soloMira = {
-    version: '1.12',   // 1.12: Tareas without its note button; a note left in «Sin fecha» isn't dragged while watching (D-760, D-761). 1.11: an invoice paid in cash: «Efectivo» and how it was paid, «cambiar» (D-733). 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
+    version: '1.14',   // 1.14: the width, from MESA._in.anchura (D-811). 1.12: Tareas without its note button; a note left in «Sin fecha» isn't dragged while watching (D-760, D-761). 1.11: an invoice paid in cash: «Efectivo» and how it was paid, «cambiar» (D-733). 1.10: a client's state — the dropdown «Activos N ⌄», «ver»; changing it (a block's «Estado», its question, «Editar cliente» and a sporadic client's page), «cambiar» (D-640, D-641). 1.9: las pestañas de Kevin («Por qué», «Pagos») y su panel, «ver» (D-628). 1.8: el vídeo de un reel: ver, «ver»; subir, cambiar y quitar, «cambiar» (D-600, D-601). 1.7: el fin de una tarea (D-590). 1.6: lo que crea un día (el campo y los botones de su ventana, «Nueva entrega», «Nuevo entregable»), una tarea en un calendario y la campana de una tarea nueva (D-584 a D-588)
     poner: poner,
     activo: function () { return ON; },
     alUsarAqui: null,                                   // la pone mesa.js (lote 4): lo que hacen «Usar aquí» de la cabecera y el del aviso

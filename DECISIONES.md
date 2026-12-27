@@ -684,6 +684,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-799 · 25/12 · La hora del iPhone, más grande: filas de 40, la elegida a 25, bordes difuminados; con 700 px de alto o menos, como antes; al girar o crear en marcha vale la hora que se ve
 - D-800 · 25/12 · El cliente se elige en una rueda en el iPhone: en una tarea, en una sesión o reunión nueva y en la barra de crear (con «Listo»); lo que se ve es lo que se guarda; uno que ya no está sigue puesto
 - D-801 · 25/12 · `mesa/rueda.js` es la pieza de Finanzas y Personal byte a byte: manda la de allí y aquí no se toca a mano
+- D-810 · 27/12 · La Mesa decide su diseño por su hueco (la ventana menos la barra de la izquierda, hoy ninguna), no por la ventana: lo dice `MESA._in.anchura`; con barra, `poner(px)` mueve cada `@media` por ancho; en el papel no hay barra
+- D-811 · 27/12 · Ningún `matchMedia` por ancho en `mesa/` (se usa `MESA._in.anchura.mira()`), y cada `@media` por ancho, `(min|max-width:Npx)` unidas con «and»; libres, `movil.js` y la entrada, que van sin barra
 
 ## Sustituidas
 

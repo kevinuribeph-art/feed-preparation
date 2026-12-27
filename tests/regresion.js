@@ -47267,6 +47267,116 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /ruedas · lote 2 ----
 
+  // ---- mesa-dentro · lote 3 ---- la Mesa decide su diseño por su hueco (la ventana menos la barra), no por la ventana (D-810, D-811)
+  // Una regla de cada archivo y de cada ancho: [de, a (px, incluidos), HTML de la sonda, propiedad, valor solo dentro de ese tramo]
+  const MD_TODO = 9999, MD_REGLAS = [
+    [0, 560, '<div class="pbody"></div>', 'gridTemplateAreas', '"cab" "izq" "col"'], [0, 560, '<div class="dl-ops"></div>', 'columnGap', '8px'],
+    [0, 719, '<div class="igcard"></div>', 'flexDirection', 'column'],
+    [0, 720, '<div class="brand"><span></span></div>', 'display', 'none'], [0, 720, '<div class="vcp-panel"></div>', 'paddingBottom', '16px'], [0, 720, '<div class="cmp-cab"></div>', 'flexWrap', 'wrap'],
+    [0, 720, '<div class="pp-top"></div>', 'flexDirection', 'column'], [0, 720, '<div class="pp-ml-cab"></div>', 'display', 'none'], [0, 720, '<div class="main"><section class="hv"></section></div>', 'flexBasis', '0%'],
+    [721, 820, '<div class="calhead kvh"></div>', 'columnGap', '6px'],
+    [0, 760, '<button class="nubest" data-k="mal"><b class="nubest-t"></b></button>', 'display', 'none'],
+    [0, 900, '<div class="dz-mid"></div>', 'paddingTop', '10px'], [0, 900, '<div class="lb-scroll"></div>', 'paddingTop', '10px'], [901, MD_TODO, '<div class="lb-it"><i class="lb-ord"></i></div>', 'display', 'none'],
+    [0, 980, '<div class="cont"></div>', 'display', 'flex'], [0, 980, '<div class="cont"><div class="vc-lado"></div></div>', 'display', 'flex'], [0, 980, '<div class="pp-ep-ag"></div>', 'display', 'flex'],
+    [0, 1000, '<button class="webbtn"><i class="w2"></i></button>', 'display', 'none'],
+    [0, 1100, '<button class="nubest" data-k="mal"></button>', 'maxWidth', '200px'],
+    [0, 1180, '<button class="webbtn"><i class="w1"></i></button>', 'display', 'none'], [0, 1180, '<div class="cmp-tl"></div>', 'height', '120px'],
+    [981, 1240, '<div class="pp-ep-ag"></div>', 'gridRowStart', '1']];
+  const mdMarco = async px => { const f = $('mesa'); f.style.width = px + 'px'; if (W.innerWidth !== px) f.style.width = 2 * px - W.innerWidth + 'px'; ok(W.innerWidth === px, 'la ventana de prueba no llega a ' + px); await new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r))); };
+  // lo que se ve de cada regla ahora: la lista de las que se aplican (su número en MD_REGLAS)
+  const mdSondas = async () => {
+    // el editor, el diseñador y la nube ponen su estilo al abrirse: aquí, sus reglas por ancho tal como están escritas en su archivo
+    let css = ''; for (const f of ['nube.js', 'libre.js', 'diseno.js']) { const t = await (await W.fetch(f + '?md=' + Date.now())).text(); for (const m of t.matchAll(/@media [^{;`]*(?:min|max)-width[^{]*\{#mesa/g)) { let i = m.index, n = 0; do { if (t[i] === '{') n++; else if (t[i] === '}') n--; i++; } while (n || t[i - 1] !== '}'); css += t.slice(m.index, i) + '\n'; } }
+    const c = D.createElement('div'), st = D.createElement('style'); st.textContent = css; c.md = st; D.head.append(st); c.className = 'md-sondas'; c.style.cssText = 'position:absolute;visibility:hidden;width:0;height:0;overflow:hidden'; c.innerHTML = MD_REGLAS.map(r => `<div>${r[2]}</div>`).join(''); M._in.root().append(c); return c;
+  };
+  const mdVe = c => MD_REGLAS.map((r, i) => { let e = c.children[i].firstElementChild; while (e.firstElementChild) e = e.firstElementChild; return W.getComputedStyle(e)[r[3]] === r[4] ? i : -1; }).filter(i => i >= 0);
+  const mdToca = px => MD_REGLAS.map((r, i) => (px >= r[0] && px <= r[1] ? i : -1)).filter(i => i >= 0);
+  const MD_ANCHOS = [...new Set([560, 719, 720, 721, 760, 820, 900, 901, 980, 981, 1000, 1099, 1100, 1180, 1240].flatMap(n => [n - 1, n, n + 1]))].sort((a, b) => a - b);
+  const MD_CON = (fn, conBarra = true) => async () => {   // el marco y la barra, como estaban, pase lo que pase
+    const f = $('mesa'), w0 = f.style.width; let c = null;
+    try { await tablero([pub(1), pub(2, 'Carrusel'), pub(3, 'Reel')]); c = await mdSondas(); if (conBarra) ok(M._test.barra && M._test.barra(0) === 0, 'la Mesa no mide su hueco'); await fn(c); }
+    finally { if (c) { c.md.remove(); c.remove(); } if (M._test.barra) M._test.barra(0); f.style.width = w0; await hasta(() => W.innerWidth > 1100, 3000, 'la ventana ancha otra vez'); }
+  };
+  const mdFuentes = async () => { const n = new Set(); for (const p of ['index.html', 'movil.html']) for (const m of (await (await W.fetch(p)).text()).matchAll(/src="([a-z/-]+\.js)\?/g)) n.add(m[1]); n.add('nube-fotos.js'); const out = {}; for (const f of n) out[f] = await (await W.fetch(f + '?md=' + Date.now())).text(); return out; };
+
+  prueba('MD1', 'Nadie pregunta el ancho de la ventana por su cuenta, y cada «@media» por ancho está escrita como la Mesa sabe moverla: (min|max-width:Npx), unidas con «and»; solo la cara del iPhone y la entrada, que van sin barra, son libres (D-811)', async () => {
+    const F = await mdFuentes(), nombres = Object.keys(F); ok(nombres.length > 25 && F['mesa.js'] && F['movil.js'] && F['kits/motor.js'] && F['portal/supa.js'], 'no se leen los archivos: ' + nombres.length);
+    const sueltos = [], raras = []; let n = 0;
+    for (const [f, t] of Object.entries(F)) {
+      if (f === 'movil.js' || f === 'entrada.js') continue;
+      for (const m of t.matchAll(/matchMedia\(\s*['"`][^'"`]*width[^)]*\)/g)) sueltos.push(f + ': ' + m[0]);
+      for (const m of t.matchAll(/@media\s*([^{;`\n]*width[^{;`\n]*)\{/g)) { n++; if (!/^\([a-z-]+:[a-z0-9]+\)( and \([a-z-]+:[a-z0-9]+\))*$/.test(m[1]) || /width:(?!\d+px)/.test(m[1])) raras.push(f + ': ' + m[1]); }
+    }
+    igual(sueltos, [], 'preguntan a la ventana y no a MESA._in.anchura.mira()'); igual(raras, [], 'la barra no sabría moverlas'); ok(n >= 25, 'solo se ven ' + n + ' reglas por ancho');
+  });
+
+  prueba('MD2', 'Sin barra, cada regla por ancho se aplica hasta su píxel y ni uno más, como siempre (D-810)', MD_CON(async c => {
+    for (const w of MD_ANCHOS) { await mdMarco(w); igual(mdVe(c), mdToca(w), `a ${w} px`); }
+  }, false));
+
+  prueba('MD3', 'Con la barra abierta (236) y plegada (64), la Mesa aplica las reglas de su hueco, no las de la ventana, en cada umbral y a un píxel por cada lado (D-810)', MD_CON(async c => {
+    for (const b of [236, 64]) {
+      M._test.barra(b); igual([D.documentElement.style.getPropertyValue('--md-barra'), M._in.anchura.barra()], [b + 'px', b], 'la barra puesta');
+      for (const w of MD_ANCHOS) { await mdMarco(w + b); igual(mdVe(c), mdToca(w), `con ${b} de barra y ${w} de hueco`); igual(M._in.anchura.util(), w, 'el ancho útil'); }
+    }
+  }));
+
+  prueba('MD4', 'Al abrir, plegar o quitar la barra sin tocar la ventana, el diseño se recoloca en el momento y lo dice una vez (D-810)', MD_CON(async c => {
+    await mdMarco(900); const A = M._in.anchura, q720 = A.mira('(max-width:720px)'); let r = 0, n = 0, alRes = null;
+    const enR = () => { r++; alRes = q('.appbar').offsetHeight; }, enC = () => { n++; }; W.addEventListener('resize', enR); q720.addEventListener('change', enC);
+    try {
+      const alto = q('.appbar').offsetHeight; ok(alto === 52 && !q720.matches, 'a 900 px no está ancha: ' + alto); igual(mdVe(c), mdToca(900), 'sin barra');
+      igual(M._test.barra(236), 236, 'lo que contesta'); igual([mdVe(c), q('.appbar').offsetHeight, q720.matches, r, n, alRes], [mdToca(664), 44, true, 1, 1, 44], 'abierta: reglas, cabecera, «estrecha», avisos y lo que mide quien oye «resize»');
+      M._test.barra(236); igual([r, n], [1, 1], 'lo mismo otra vez no avisa');
+      M._test.barra(64); igual([mdVe(c), q('.appbar').offsetHeight, q720.matches, r, n], [mdToca(836), 52, false, 2, 2], 'plegada');
+      M._test.barra(0); igual([mdVe(c), D.documentElement.style.getPropertyValue('--md-barra'), A.util(), r, n], [mdToca(900), '', 900, 3, 2], 'quitada');
+      for (const x of [-5, null, 'x']) igual(M._test.barra(x), 0, 'un ancho que no lo es');
+      // la barra se mueve en el propio «resize» de la ventana, antes del «change» del navegador: el aviso no se pierde ni llega dos veces
+      const mueve = () => { W.removeEventListener('resize', mueve); M._test.barra(100); }; W.addEventListener('resize', mueve); await mdMarco(700); await hasta(() => n > 2, 2000, 'el aviso de «estrecha»'); await espera(60); igual([q720.matches, n], [true, 3], 'la ventana y la barra a la vez');
+    } finally { W.removeEventListener('resize', enR); q720.removeEventListener('change', enC); }
+  }));
+
+  prueba('MD5', 'Con la barra puesta se mueven todas las reglas por ancho, también las de un estilo que llega o cambia después; en el papel no hay barra; y al quitarla cada regla vuelve a decir lo de su archivo (D-810)', MD_CON(async () => {
+    const reglas = () => { const l = [], ve = (rs, h) => { for (const x of rs) { if (x.media && x.cssRules && /width/.test(x.media.mediaText)) l.push([h, x.media.mediaText]); if (x.cssRules) ve(x.cssRules, h); } }; for (const h of D.styleSheets) ve(h.cssRules, (h.ownerNode && h.ownerNode.id) || ''); return l; };
+    const mas = (q, b) => q.replace(/(width\s*:\s*)(\d+)px/g, (_, a, n) => a + (+n + b) + 'px'), con = (l, b) => l.map(([h, q]) => [h, h === 'mesa-entrada-css' ? q : `screen and ${mas(q, b)}, print and ${q}`]);
+    const l0 = reglas(); ok(l0.length >= 25, 'reglas por ancho a la vista: ' + l0.length);
+    M._test.barra(236); igual(reglas(), con(l0, 236), 'abierta'); M._test.barra(64); igual(reglas(), con(l0, 64), 'plegada: de la suya, no de la de antes');
+    const s = D.createElement('style'), c = D.createElement('div'); c.className = 'md-tarde'; M._in.root().append(c); const ve = () => W.getComputedStyle(c).order;
+    try {
+      await mdMarco(1064); s.textContent = '@media (max-width:1000px){#mesa .md-tarde{order:1}}'; D.head.append(s); await 0; igual(ve(), '1', 'un estilo nuevo, con 1000 de hueco');
+      s.textContent = '@supports (order:1){@media (hover:hover) and (min-width:1001px),(max-width:999px){#mesa .md-tarde{order:2}}}'; await 0; igual(ve(), '0', 'cambiado y dentro de otra regla, con 1000'); await mdMarco(1063); igual(ve(), '2', 'con 999');
+      M._test.barra(0); s.remove(); igual(reglas(), l0, 'al quitarla');
+      D.head.append(s); s.textContent = '@media (max-width:1063px){#mesa .md-tarde{order:3}}'; await 0; igual([ve(), reglas().length], ['3', l0.length + 1], 'sin barra nadie toca un estilo nuevo');
+    } finally { s.remove(); c.remove(); }
+  }));
+
+  prueba('MD6', 'Lo que decide cada módulo por el ancho (el tamaño de la bandeja, el calendario, la bandeja del editor, Semana y «Mirando») mira el hueco, y Semana se corta en el momento (D-811)', MD_CON(async () => {
+    const ls = W.localStorage, K = ['mesa-cal-plegado', 'mesa-lb-bandeja'], v0 = K.map(k => ls.getItem(k)), tam = () => visto(barra()), hueco = n => M._test.barra(n ? W.innerWidth - n : 0);
+    try {
+      K.forEach(k => ls.removeItem(k)); await mdMarco(1280); await sinTareas(); relojEn('2026-11-12T10:00:00+01:00');
+      const [f1] = await poner('r1', [await foto('md-a.jpg')]); await M.addFiles([await foto('md-b.jpg')]); await M.flush(); M._in.trayAbrir(null); M._in.renderTray(); await hasta(tam, 3000, 'la barra de tamaño de la bandeja');
+      // el calendario del tablero, plegado de serie si es estrecha
+      const plegado = () => { M._in.render(); return q('.side > .cal').classList.contains('fold'); }; aTam(barra(), 100); ok(tw(), 'las fotos de la bandeja no crecen'); igual([tam(), plegado()], [true, false], 'sin barra');
+      hueco(720); igual([tam(), tw(), plegado()], [false, '', true], 'con 720 de hueco: el tamaño de la bandeja y el calendario'); hueco(721); igual([tam(), !!tw(), plegado()], [true, true, false], 'con 721');
+      // la bandeja del editor nace cerrada hasta 900
+      ok(f1, 'sin foto'); const ed = async n => { hueco(n); const r = await M.libre.abrir('r1'); ok(!r || !r.error, 'el editor no se abrió: ' + json(r)); await hasta(() => q('.lb-foot [data-lb="bandeja"]'), 4000, 'el pie del editor'); const v = q('.lb-foot [data-lb="bandeja"]').getAttribute('aria-expanded'); M.libre.cerrar(); await hasta(() => !M.libre.abierto(), 4000, 'el editor cerrado'); return v; };
+      igual([await ed(900), await ed(901)], ['false', 'true'], 'la bandeja del editor con 900 y 901 de hueco');
+      // Semana: con 720 de hueco, cuatro días por fila y sus barras cortadas ahí, en el momento y no tras la espera del «resize»
+      hueco(0); const a = await heTarea('MD6 larga', '2026-11-10', '2026-11-13'); await taAbrir({ vista: 'semana', tsem: 0 }); const piezas = () => heDias(`.pp-fi[data-tid="${a.id}"]`).length; await hasta(() => piezas() === 1, 3000, 'una barra a lo ancho');
+      hueco(720); igual(piezas(), 2, 'con 720 de hueco la barra no se corta en dos filas'); hueco(0); igual(piezas(), 1, 'al quitarla no vuelve a ser una');
+      // «Mirando»: a 760 su texto no se ve
+      paginaCerrada(); M._test.soloMira(true, { quien: 'otra ventana' }); const txt = () => q('.appbar .vv-est .vv-txt').getBoundingClientRect().width > 2; igual(txt(), true, 'el texto de «Mirando»'); hueco(760); igual(txt(), false, 'con 760 de hueco'); hueco(761); igual(txt(), true, 'con 761');
+    } finally { try { M._test.soloMira(false); } catch (e) { /* */ } if (M.libre.abierto()) M.libre.cerrar(); K.forEach((k, i) => (v0[i] == null ? ls.removeItem(k) : ls.setItem(k, v0[i]))); hueco(0); sinTam(); paginaCerrada(); relojVuelve(); await sinTareas(); }
+  }));
+
+  prueba('MD7', 'En el iPhone no hay barra: ni variable, ni reglas movidas, y nadie la puede poner (D-810)', async () => {
+    await enMovilPagina(async () => {
+      const de = W.document.documentElement, A = W.MESA._in.anchura; ok(A, 'el núcleo no da el ancho útil');
+      igual([W.MESA._test.barra(236), A.barra(), de.style.getPropertyValue('--md-barra'), [...W.document.styleSheets].some(h => [...h.cssRules].some(x => x.media && /screen and \(m..-width/.test(x.media.mediaText))), A.util()], [0, 0, '', false, W.innerWidth], 'en el iPhone'); ok(A.mira('(max-width:720px)').matches, 'no dice que es estrecha');
+    });
+  });
+  // ---- /mesa-dentro · lote 3 ----
+
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

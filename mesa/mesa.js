@@ -7963,7 +7963,7 @@ ${TK_FUENTES}
         // the confirmation says why it can't be deleted
         const vj = esContenido(cid0) ? ((await idbAll('boards')) || []).filter(b => b.client === cid0 && !tableroLleno(b)) : [];
         const partes = [r.fotos ? `${nOf(r.fotos, 'foto', 'fotos')} de su bandeja${r.carpetas ? ` y ${nOf(r.carpetas, 'carpeta', 'carpetas')}` : ''} (${pesoTxt(r.bytes)})` : '', vj.length ? (vj.length === 1 ? 'su tablero viejo, vacío' : `sus ${vj.length} tableros viejos, vacíos`) : ''].filter(Boolean);
-        const tk = await tareasDeCli(cid0);   // and the tasks that lose it (D-889): nothing else of them changes
+        const tk = await tareasDeCli(cid0).catch(() => 'No he podido contar sus tareas');   // unreadable, it can still be deleted. And the tasks that lose it (D-889): nothing else of them changes
         if (a.isConnected) { a.dataset.viejos = vj.length ? '1' : ''; a.textContent = `Confirmar: eliminar${partes.length ? ` y borrar ${partes.join(' y ')}` : ''}${tk ? '. ' + tk : ''}`; }
         a.dataset.confirm = '1';
         } finally { a.dataset.mira = ''; }   // a failed reading leaves the button working (second round)
@@ -11718,7 +11718,8 @@ ${TK_FUENTES}
       if (op.campo === 'tareaCrear') return tareaCrearOperar(o, deFinanzas(op));
       if (o.id != null && !(typeof o.id === 'string' && /^(tk|nt)[a-z0-9]{6,24}$/.test(o.id))) return { error: 'id de tarea no válido' };
       const r = await M.personal.tarea({ txt: o.txt, tipo: o.tipo === 'nota' ? 'nota' : 'tarea', ...(o.id ? { id: o.id } : {}), ...(o.fecha ? { fecha: o.fecha } : {}), ...(o.cliente ? { cliente: o.cliente } : {}) });   // its id comes with the operation: done twice, it is made once
-      return r ? { ok: true, id: r.id, avisos: [] } : { error: locked ? 'sin turno' : String(o.txt || '').trim() ? 'no se pudo crear' : 'una tarea necesita un texto' };
+      const sin = r && r.tipo === 'tarea' && o.cliente ? DE_QUIEN.sin([o.cliente], r) : '';   // its only client deleted meanwhile: said, as with several (D-888)
+      return r ? { ok: true, id: r.id, avisos: sin ? [sin] : [] } : { error: locked ? 'sin turno' : String(o.txt || '').trim() ? 'no se pudo crear' : 'una tarea necesita un texto' };
     }
     // a video waiting long in «sin subir» (D-605): its record first, as the Mac's pending one (D-600): «quitado» comes back; deleted, said
     // only one its rules would let in (a rejected one doesn't revive its record); not seen (no network), it waits in «sin subir»

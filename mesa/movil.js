@@ -1290,16 +1290,18 @@
   // solo si la entrada anterior es X; si no, va a X sin apilar: así el botón y el gesto de Safari hacen lo mismo.
   const rutaAhora = () => decodeURIComponent((location.hash || '#hoy').slice(1));
   const prevDe = () => (history.state && typeof history.state.prev === 'string' ? history.state.prev : null);
+  const entrada = () => location.hash + JSON.stringify(history.state); let AQUI = '';   // la entrada de ahora: abrir otra vez su misma dirección la deja igual, marca incluida; «atrás» nunca (D-886)
   let Y_CLI = null, Y_VA = null;   // Clientes, donde se dejó: {v: su parte, y}. «Atrás» vuelve a esa altura aunque haya que leer otra vez (D-779): Y_VA, al dibujarse
   const ir = (h, modo) => {   // modo: nada = apilar; 'sustituir' = la misma entrada con su prev; 'raiz' = la misma entrada, sin prev
     const u = '#' + h.split('/').map(encodeURIComponent).join('/');
     Y_VA = null; if (!modo) Y_CLI = RUTA.p === 'clientes' ? { v: CVISTA, y: W.scrollY } : Y_CLI; else if (modo === 'raiz') Y_CLI = null;
     if (modo === 'sustituir') history.replaceState({ prev: prevDe() }, '', u); else if (modo === 'raiz') history.replaceState({ prev: null }, '', u); else history.pushState({ prev: rutaAhora() }, '', u);
-    RUTA = leerRuta(); W.scrollTo(0, 0); pintar();
+    AQUI = entrada(); RUTA = leerRuta(); W.scrollTo(0, 0); pintar();
   };
   W.addEventListener('popstate', () => {
     cerrarHojas(true); RUTA = leerRuta();
-    if (!history.state) { history.replaceState({ prev: null }, '', location.href); LLEGA = RUTA.p === 'tareas' ? { d: tkDia(RUTA.b) ? RUTA.b : '', p: parteTk(), t: performance.now() } : null; }   // sin nuestra marca: un enlace, el de un aviso
+    if (!history.state || entrada() === AQUI) { if (!history.state) history.replaceState({ prev: null }, '', location.href); LLEGA = RUTA.p === 'tareas' ? { d: tkDia(RUTA.b) ? RUTA.b : '', p: parteTk(), t: performance.now() } : null; }   // sin nuestra marca, o la misma entrada otra vez: un enlace, el de un aviso
+    AQUI = entrada();
     Y_VA = RUTA.p === 'clientes' && Y_CLI && Y_CLI.v === CVISTA ? Y_CLI : null; if (Y_VA) Y_CLI = null;
     pintar();
   });
@@ -3766,6 +3768,7 @@
     const p = D.getElementById('arranque'); if (p) p.remove();
     raiz.hidden = false;
     if (!history.state) history.replaceState({ prev: null }, '', location.hash || '#hoy');   // como las demás: sin marca solo llega un enlace (D-886)
+    AQUI = entrada();
     RUTA = leerRuta();
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, antes de pintar (D-474)
     leerTareas().then(() => { if (RUTA.p !== 'tareas') raiz.querySelectorAll('.tabs').forEach(n => { n.outerHTML = tabs(RUTA.p === 'mes' || RUTA.p === 'cli' ? 'clientes' : RUTA.p); }); });
@@ -3981,6 +3984,7 @@
   // (o en la siguiente): nunca se descarta. true si sus operaciones se aplicaron
   const nubeLista = () => !!(M.nube && M.nube.tomar) && ST.fase !== 'apagada', puedeGuardar = () => !sinRed() && nubeLista() && !/^(vieja|sin_sesion|sin_codigo|otra_cuenta)$/.test(ST.fase);   // what guardar needs to write now; those phases are known before tapping (D-507)
   async function guardar(ops, o = {}) {
+    LLEGA = null;   // ya está haciendo algo suyo: el filtro no se va solo (D-886)
     const red = !sinRed(), nube = nubeLista();
     const ids = apuntar(ops, red && nube ? 'nueva' : 'quedo');
     pintarSiQuieto();   // lo que se ve al tocar sale en el acto: el valor nuevo con su aro (D-271, punto 9)

@@ -27834,20 +27834,20 @@
       const desliza = async () => {
         await fjQuieto();
         const f = fjFeed(), n = fgCab(), mut = [], mo = new W.MutationObserver(l => mut.push(...l));
-        let lect = 0; const gbr = W.Element.prototype.getBoundingClientRect, gcs = W.getComputedStyle;
+        let lect = 0, suya = false; const mira = () => { lect++; if (/cabMover/.test(new W.Error().stack || '')) suya = true; }, gbr = W.Element.prototype.getBoundingClientRect, gcs = W.getComputedStyle;
         mo.observe(n, { subtree: true, childList: true, attributes: true, characterData: true });
-        W.Element.prototype.getBoundingClientRect = function () { lect++; return gbr.call(this); };
-        W.getComputedStyle = function (...a) { lect++; return gcs.apply(W, a); };
+        W.Element.prototype.getBoundingClientRect = function () { mira(); return gbr.call(this); };
+        W.getComputedStyle = function (...a) { mira(); return gcs.apply(W, a); };
         const x0 = fjX(); let pasos = 0;
         try { for (let y = 0; y <= max; y += 41) { fjGesto(); f.scrollTop = y; await new Promise(r => W.requestAnimationFrame(r)); pasos++; } await fjCuadro(); }
         finally { W.Element.prototype.getBoundingClientRect = gbr; W.getComputedStyle = gcs; mo.disconnect(); }
         ok(pasos > 15 && fjX() !== x0, 'la tira no se movió al deslizar');
         const otras = mut.filter(r => !(r.type === 'attributes' && r.attributeName === 'style' && r.target.classList.contains('mescab-tira')));
-        return [otras.map(r => r.type + ':' + (r.attributeName || '') + ':' + r.target.className), lect];
+        return [otras.map(r => r.type + ':' + (r.attributeName || '') + ':' + r.target.className), lect, suya];
       };
       // el refresco de cada minuto (los avisos, los cobros, la web) redibuja y mide: si cae en este segundo, sus lecturas no son de deslizar. Entonces se repite con
-      // los tableros hechos otra vez de cero: lo que hiciera la tira al deslizar, aunque fuera solo la primera vez, volvería a salir. Tres seguidas no pueden ser el minuto
-      let v = await desliza(); for (let i = 0; i < 2 && (v[0].length || v[1]); i++) { await limpiar(); await fjSeis({ '2027-01': 12 }); await fjA(max); v = await desliza(); }
+      // los tableros hechos otra vez de cero: lo que hiciera la tira al deslizar, aunque fuera solo la primera vez, volvería a salir. Tres seguidas no pueden ser el minuto. Lo que lea la propia tira al moverse (cabMover) no se repite: cae a la primera
+      let v = await desliza(); for (let i = 0; i < 2 && !v[2] && (v[0].length || v[1]); i++) { await limpiar(); await fjSeis({ '2027-01': 12 }); await fjA(max); v = await desliza(); }
       igual(v[0], [], 'al deslizar cambió algo más que el transform de la tira');
       igual(v[1], 0, 'lecturas de diseño (getBoundingClientRect / getComputedStyle) al deslizar');
       // el feed más corto que su ventana: la tira no se mueve
@@ -49117,7 +49117,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     await l8En(async C => {
       const pest = async () => { clicCara('#movil .tabs .tab[data-ir="hoy"]'); await espera(120); }, tareas = async () => { clicCara('#movil .tabs .tab[data-ir="tareas"]'); await hasta(sfPil, 3000, 'Tareas'); await espera(80); };
       await sfElige(NOMBRE); await pest(); await tuAviso('tareas', 'tareas'); igual([sfDice(), sfVe().includes('TU224 hoy z')], ['Todos', true], 'la de hoy, escondida');
-      await sfElige(SG_Z); await tuAviso('tareas', 'tareas'); igual([sfDice(), W.history.state && W.history.state.prev], [SG_Z, null], 'no esconde ninguna, estando ya ahí');
+      // estando ya en Tareas: el mismo enlace otra vez (la dirección no cambia)
+      const otra = async () => { const a = W.document.createElement('a'); a.href = '#tareas'; W.document.body.append(a); a.click(); a.remove(); await espera(150); igual(W.history.state && W.history.state.prev, null, 'sin sellar'); };
+      await sfElige(SG_Z); await otra(); igual(sfDice(), SG_Z, 'no esconde ninguna, estando ya ahí'); await sfElige(NOMBRE); await otra(); igual([sfDice(), sfVe().includes('TU224 hoy z')], ['Todos', true], 'la de hoy, escondida, estando ya ahí');
       await sfElige(SG_Z); await pest(); await tuAviso('tareas/semana/2026-11-06', 'tareas/semana'); igual([sfDice(), sfVe().includes('TU224 mañana a')], ['Todos', true], 'la de mañana, escondida');
       await sfElige(NOMBRE); await pest(); await tuAviso('tareas/semana/2026-11-06', 'tareas/semana'); igual(sfDice(), NOMBRE, 'esconde una de otro día, y otra ya hecha');
       await sfElige(SG_Z); await pest(); relojEn('2026-11-06T08:00:00+01:00'); await tuAviso('tareas/semana/2026-11-06', 'tareas'); igual([sfDice(), sfVe().includes('TU224 mañana a')], ['Todos', true], 'el de ayer, tocado hoy'); relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
@@ -49126,6 +49128,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       // la que acaba de hacerse en el Mac baja al abrir la app
       const L = M.movil._L, g = L.tareas; L.tareas = g.filter(x => x.id !== 'tktu224hoy'); await sfElige(NOMBRE); await pest(); await tuAviso('tareas', 'tareas'); igual(sfDice(), NOMBRE, 'aún no ha bajado'); await M.movil.releer(); await espera(80); igual([sfDice(), sfVe().includes('TU224 hoy z')], ['Todos', true], 'al bajar');
       L.tareas = L.tareas.filter(x => x.id !== 'tktu224hoy'); await sfElige(NOMBRE); await pest(); await tuAviso('tareas', 'tareas'); await sfElige(NOMBRE); await M.movil.releer(); await espera(80); igual(sfDice(), NOMBRE, 'elegido después de llegar, manda');
+      // y si llega sin esconder nada y crea algo para otro cliente, el filtro es suyo: no se va solo
+      await sfElige(SG_Z); await pest(); await tuAviso('tareas', 'tareas'); igual(sfDice(), SG_Z, 'no escondía nada'); await l8Icono(); await ruToca(NOMBRE); if (ruOps().find(x => ruTx(x) === SG_Z).getAttribute('aria-selected') === 'true') await ruToca(SG_Z); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»');
+      gdEscribe('TU224 otra a'); gdIntro(); igual(l8De(await l8Nace('TU224 otra a'))[1], CLIENTE, 'de quién es la creada'); await M.movil.releer(); await espera(80); igual([sfDice(), sfVe().includes('TU224 otra a')], [SG_Z, false], 'crear una de otro no quita el filtro');
     }, L4);
   });
 
@@ -49182,17 +49187,29 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   prueba('SF229', '«Eliminar cliente» dice las tareas que lo pierden (D-889): cuántas se quedan sin cliente y cuántas compartidas lo pierden, también las hechas, solo si hay alguna; una compartida solo con uno que ya no está se queda sin cliente; lo que se borra y cuándo no cambia, y las tareas siguen; el botón cabe', async () => {
     await sgMac(async () => {
       const ficha = async () => { M._in.closeDetail(); await coFicha('sf-nada', 'datos'); return hasta(() => q('.detail [data-act="delclient"]'), 3000, '«Eliminar cliente»'); }, dice = async () => { const b = await ficha(); igual(sqTxt(b), 'Eliminar cliente', 'antes de pulsar'); b.click(); await hasta(() => b.dataset.confirm === '1', 3000, 'la confirmación'); return [sqTxt(b), b]; }, t = o => M.personal.tarea({ txt: 'SF229', ...o });
-      igual((await dice())[0], 'Confirmar: eliminar', 'sin tareas'); const a = await t({ cliente: 'sf-nada' }); igual((await dice())[0], 'Confirmar: eliminar. 1 tarea se queda sin cliente', 'una');
+      igual((await dice())[0], 'Confirmar: eliminar', 'sin tareas');
+      { const x = await t({ clientes: [CLIENTE, 'sf-nada'] }), y = await t({ clientes: ['sf-nada', 'sf-zeta'] }); igual((await dice())[0], 'Confirmar: eliminar. 2 tareas compartidas lo pierden', 'solo compartidas'); await M.personal.borrar(y.id); igual((await dice())[0], 'Confirmar: eliminar. 1 tarea compartida lo pierde', 'solo una compartida'); await M.personal.borrar(x.id); }
+      { const P0 = W.IDBObjectStore.prototype.getAll; W.IDBObjectStore.prototype.getAll = function (...x) { if (this.name === 'tareas') throw new W.DOMException('falla de prueba', 'UnknownError'); return P0.apply(this, x); }; try { igual((await dice())[0], 'Confirmar: eliminar. No he podido contar sus tareas', 'con las tareas sin poder leerse'); } finally { W.IDBObjectStore.prototype.getAll = P0; } }
+      const a = await t({ cliente: 'sf-nada' }); igual((await dice())[0], 'Confirmar: eliminar. 1 tarea se queda sin cliente', 'una');
       const b = await t({ clientes: [CLIENTE, 'sf-nada'] }); igual((await dice())[0], 'Confirmar: eliminar. 1 tarea se queda sin cliente y 1 compartida lo pierde', 'una y una compartida');
       const c = await t({ cliente: 'sf-nada', fecha: '2026-11-05' }); await M.personal.hecha(c.id); await t({ clientes: ['sf-nada', 'sf-zeta'] }); await t({ cliente: CLIENTE }); await t({ personal: true }); await M.personal.tarea({ tipo: 'nota', txt: 'SF229 nota', cliente: 'sf-nada' }); igual((await dice())[0], 'Confirmar: eliminar. 2 tareas se quedan sin cliente y 2 compartidas lo pierden', 'también la hecha');
       await tuFuera('sf-zeta', async () => igual((await dice())[0], 'Confirmar: eliminar. 3 tareas se quedan sin cliente y 1 compartida lo pierde', 'compartida con uno que ya no está'));
-      const [, bt] = await dice(), f = bt.closest('form').getBoundingClientRect(), g = bt.closest('.row').querySelector('[type="submit"]').getBoundingClientRect(), z = bt.getBoundingClientRect(); ok(z.left >= f.left - 1 && z.right <= g.left && g.right <= f.right + 1 && bt.scrollWidth <= bt.clientWidth + 1 && bt.scrollHeight <= bt.clientHeight + 1, 'el botón no cabe: ' + json([z, g, f]));
+      let [, bt] = await dice(); const f = bt.closest('form').getBoundingClientRect(), g = bt.closest('.row').querySelector('[type="submit"]').getBoundingClientRect(), z = bt.getBoundingClientRect(); ok(z.left >= f.left - 1 && z.right <= g.left && g.right <= f.right + 1 && bt.scrollWidth <= bt.clientWidth + 1 && bt.scrollHeight <= bt.clientHeight + 1, 'el botón no cabe: ' + json([z, g, f]));
+      { await M._in.idbPut('bandejas', 'sf-nada', { client: 'sf-nada', tray: ['tu229-foto'], carpetas: [], at: '2026-11-05T08:00:00.000Z' }); const x = (await dice())[0]; ok(/^Confirmar: eliminar y borrar 1 foto de su bandeja \([^)]+\)\. 2 tareas se quedan sin cliente y 2 compartidas lo pierden$/.test(x), 'con una foto en su bandeja: ' + x); await M._in.idbDel('bandejas', 'sf-nada'); bt = (await dice())[1]; }
       { const antes = bt.textContent, h1 = z.height; bt.textContent = 'Confirmar: eliminar y borrar 12 fotos de su bandeja y 2 carpetas (34 MB). 12 tareas se quedan sin cliente y 3 compartidas lo pierden'; const r = D.createRange(); r.selectNodeContents(bt); const x = r.getBoundingClientRect(), y = bt.getBoundingClientRect(), g2 = bt.closest('.row').querySelector('[type="submit"]').getBoundingClientRect(); bt.textContent = antes;
         ok(h1 === 32 && x.height > 30 && x.top - y.top >= 5 && y.bottom - x.bottom >= 5 && x.left - y.left >= 12 && y.right <= g2.left && g2.right <= f.right + 1, 'en dos líneas, el texto pegado al borde o encima de «Guardar»: ' + json([h1, x, y, g2])); }
-      bt.click(); await hasta(() => !M._in.CL.find(x => x.id === 'sf-nada'), 4000, 'no se elimina'); igual((await geTareas()).filter(x => x.txt === 'SF229').length, 6, 'las tareas'); igual([(await sgT(a.id)).cliente, (await sgT(b.id)).clientes], ['sf-nada', [CLIENTE, 'sf-nada']], 'lo guardado cambia');
+      bt = (await dice())[1]; bt.click(); await hasta(() => !M._in.CL.find(x => x.id === 'sf-nada'), 4000, 'no se elimina'); igual((await geTareas()).filter(x => x.txt === 'SF229').length, 6, 'las tareas'); igual([(await sgT(a.id)).cliente, (await sgT(b.id)).clientes], ['sf-nada', [CLIENTE, 'sf-nada']], 'lo guardado cambia');
     });
   });
 
+  prueba('SF230', 'En el iPhone, una tarea cuyo único cliente se borró antes de guardarla nace sin él y lo dice, como la de varios (D-888): elegido con el icono y con el filtro puesto; si el cliente sigue, «Guardado.»', async () => {
+    await l8En(async () => {
+      const dicho = async txt => { await l8Nace(txt); await hasta(() => W.document.querySelector('#movil .toast.on') && avisoCara(), 6000, 'su aviso'); return mvTxt(W.document.querySelector('#movil .toast.on')); }, elige = async (...l) => { await l8Icono(); for (const x of l) await ruToca(x); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); };
+      await elige(SG_Z); gdEscribe('TU230 uno'); sinAviso(); await tuFuera('sf-zeta', async () => { gdIntro(); igual(await dicho('TU230 uno'), 'La tarea se ha creado sin su cliente: ya no está en la Mesa.', 'de uno'); }); igual(l8De((await tareaDe('TU230 uno'))[0])[1], '', 'la de uno');
+      await elige(NOMBRE, SG_Z); gdEscribe('TU230 dos'); sinAviso(); await tuFuera('sf-zeta', async () => { gdIntro(); igual(await dicho('TU230 dos'), 'La tarea se ha creado sin uno de sus clientes: ya no está en la Mesa.', 'de dos'); }); igual(l8De((await tareaDe('TU230 dos'))[0])[1], CLIENTE, 'la de dos');
+      await elige(SG_Z); gdEscribe('TU230 sigue'); sinAviso(); gdIntro(); igual(await dicho('TU230 sigue'), 'Guardado.', 'con su cliente'); igual(l8De((await tareaDe('TU230 sigue'))[0])[1], 'sf-zeta', 'la que lo conserva');
+    });
+  });
   // ---- /sin-frontera · lote 14 ----
 
   window.pasarBateria = pasar;

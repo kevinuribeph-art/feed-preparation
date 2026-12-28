@@ -537,7 +537,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-574 · 03/12 · «Del cliente» solo cuando hay algo que leer: en la ventana de una publicación del Mac, la caja «Del…
 - D-575 · 03/12 · Una collab puede nombrar a su socio: el socio de una collab es el otro cliente que tiene la misma…
 - D-577 · 03/12 · Qué pago es de qué mes, lo que sigue tras D-627 y D-630: la regla del núcleo (`M._in.cob.pagosMes`, `delMes`) → D-627, D-630
-- D-580 · 03/12 · La barra de Tareas crea los cuatro: en Tareas del iPhone, la barra de arriba crea una tarea, una… → D-765, D-766, D-800
+- D-580 · 03/12 · La barra de Tareas crea los cuatro: en Tareas del iPhone, la barra de arriba crea una tarea, una… → D-765, D-766, D-800, D-862
 - D-581 · 03/12 · La campana de una tarea nueva y el aviso de una sesión nueva: en la barra, una tarea con fecha… → D-800
 - D-582 · 03/12 · Crear en el día del calendario de un cliente: en el calendario del mes de un cliente en el iPhone…
 - D-584 · 05/12 · La ventana del día crea: en todos los calendarios del Mac (el del tablero, el de «Solo contenido»…
@@ -656,7 +656,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-764 · 22/12 · «Esta semana» del iPhone: de mañana a siete días, un grupo por día, y «Más adelante» con todo lo demás y su día; sin 1S · 1M · 3M (el Mac lo conserva)
 - D-765 · 22/12 · Lo que se crea en Tareas del iPhone nace con el día de su parte (hoy, mañana o ninguno), contado al guardar; sin Nota; si acaba en otra parte, el aviso dice en cuál
 - D-766 · 22/12 · Tareas del iPhone, sin notas; una sin sitio (`MESA.personal.notasSueltas()`), al final de «Sin fecha», sin «Hecha» al deslizar; en la página de un esporádico, igual que antes
-- D-767 · 22/12 · La fila de Tareas del iPhone: el título y, a la derecha, su hora, su día o «hace N días»; debajo, sus días, si es sesión o reunión, su cliente y sus subtareas
+- D-767 · 22/12 · La fila de Tareas del iPhone: el título y, a la derecha, su hora, su día o «hace N días»; debajo, sus días, si es sesión o reunión, su cliente y sus subtareas → D-860
 - D-768 · 22/12 · La tarjeta de un mensual, la misma en el PC y en el iPhone: «Siguiente», 14 días en verde o terracota, su frase, sus dos meses y su cobro; sin puntos, cabecera de días ni recuentos
 - D-769 · 22/12 · «Programada» en la tarjeta es lo mismo que en Avisos (los reels y lo que falló, también); la frase: «Nada programado», «Falta desde el…» o «Programado hasta el…»
 - D-770 · 22/12 · Lo urgente de cada cliente, un motivo y su grupo (Hoy, Pronto, Esperando al cliente, Al día), una vez en el núcleo; las tarjetas, por ese orden; las pestañas, en el suyo
@@ -681,7 +681,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-795 · 25/12 · La barra de crear de Tareas del iPhone, vacía, se pliega al cambiar de parte, también desde el botón de la app; con algo escrito o con su campo en uso, se queda
 - D-796 · 25/12 · El aviso de una tarea que llega antes de su día abre «Esta semana» del iPhone; el de su día, o el de ayer tocado hoy, Hoy
 - D-799 · 25/12 · La hora del iPhone, más grande: filas de 40, la elegida a 25, bordes difuminados; con 700 px de alto o menos, como antes; al girar o crear en marcha vale la hora que se ve
-- D-800 · 25/12 · El cliente se elige en una rueda en el iPhone: en una tarea, en una sesión o reunión nueva y en la barra de crear (con «Listo»); lo que se ve es lo que se guarda; uno que ya no está sigue puesto
+- D-800 · 25/12 · El cliente se elige en una rueda en el iPhone: en una tarea, en una sesión o reunión nueva y en la barra de crear (con «Listo»); lo que se ve es lo que se guarda; uno que ya no está sigue puesto → D-862, D-863, D-864
 - D-801 · 25/12 · `mesa/rueda.js` es la pieza de Finanzas y Personal byte a byte: manda la de allí y aquí no se toca a mano
 - D-810 · 27/12 · La Mesa decide su diseño por su hueco (la ventana menos la barra de la izquierda, hoy ninguna), no por la ventana: lo dice `MESA._in.anchura`; con barra, `poner(px)` mueve cada `@media` por ancho; en el papel no hay barra
 - D-811 · 27/12 · Ningún `matchMedia` por ancho en `mesa/` (se usa `MESA._in.anchura.mira()`), y cada `@media` por ancho, `(min|max-width:Npx)` unidas con «and»; libres, `movil.js` y la entrada, que van sin barra
@@ -703,7 +703,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-836 · 27/12 · IndexedDB 43 y archivo v38: una tarea personal o de varios clientes; en «Exportar todo», la de varios va en el archivo de cada uno y la personal, en «General»
 - D-837 · 27/12 · `tareaHora`, `tareaClientes`, `tareaPersonal` y `tareaCrear`, en la cola `mesa-movil-ops14`; el id de `tareaCrear` (`tk` + 6 a 24 minúsculas o cifras) lo pone quien la pide y se crea una vez
 - D-838 · 27/12 · Una tarea de dos clientes sale en la fila de cada uno; con el ojo, ninguno ve el nombre del otro, y cambiar de quién es lo cierra; las personales, en «Hoy» y «Avisos», sin cliente
-- D-839 · 27/12 · Una tarea de varios clientes dice sus nombres con « · » donde hoy va uno; el desplegable y la rueda los llevan juntos en una opción
+- D-839 · 27/12 · Una tarea de varios clientes dice sus nombres con « · » donde hoy va uno; el desplegable y la rueda los llevan juntos en una opción → D-860, D-863, D-864
 - D-840 · 27/12 · Un cambio del iPhone sobre un texto que el Mac cambió mientras tanto se pregunta: solo dos fechas se comparan como fechas
 - D-846 · 27/12 · El buzón (esquema `mesa` 12): lo que se cambia en Finanzas se deja en `mesa.buzon` con `mesa_buzon_dejar` y solo quien tiene la Mesa lo toma, en orden por cosa y una vez; la puerta, la de la Mesa
 - D-847 · 27/12 · La Mesa con el turno aplica lo pedido como una operación más: sin ⌘Z, sin preguntas (lo que choca se rechaza), sin mover lo que Kevin tiene entre manos, y «hecha» solo cuando ya ha subido
@@ -712,6 +712,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-857 · 27/12 · Qué «cuándo» ofrece cada cosa lo dice el núcleo (`M.avisos.opciones`); `avisoCosa` admite `'0'`, también desde Finanzas; seis como mucho, también en el globo del Mac
 - D-858 · 27/12 · IndexedDB 44 y archivo v39: una Mesa anterior no entiende un aviso «a su hora»; la mínima del servidor, la 5.34
 - D-859 · 27/12 · Varios avisos a medida en una cosa: en el globo del Mac, el primero en «Personalizado» y cada uno de los demás en su fila; ninguno se pierde al cambiar otra cosa
+- D-860 · 27/12 · La fila de Tareas del iPhone: una personal, sin nada que lo diga; una de trabajo, el maletín y su cliente («Trabajo» sin él), varios con « · »; en «Hoy», «Avisos» y esporádicos, como estaba
+- D-861 · 27/12 · «Personal», en la rueda del filtro de Tareas del iPhone, detrás de «Todos»; el de un cliente enseña también las que comparte
+- D-862 · 27/12 · La tarea nueva del iPhone, sin decir de quién: «¿Personal o trabajo?» y, si es de trabajo, «¿Para quién?»; no pregunta con un filtro puesto ni si ya se dijo con el icono, que manda
+- D-863 · 27/12 · «¿Para quién?»: en la rueda, tocar un nombre lo añade o lo quita, con su burbuja arriba y su marca al lado; «Listo» sin marcar vale el del centro; `rueda.js` no cambia
+- D-864 · 27/12 · En la ficha de una tarea del iPhone, «Personal» | «Trabajo» sobre la rueda; solo cuenta tocar, girar es mirar; nada cambia hasta «Guardar»
+- D-865 · 27/12 · Una personal hecha en el iPhone nace con su aviso «A su hora», o sin ninguno si las tareas están apagadas; lo elegido en su campana manda
+- D-866 · 27/12 · Con `data-nueva="trabajo"` en el campo de la barra, puesto por la app antes del foco, la siguiente tarea va derecha a «¿Para quién?»
 - D-878 · 27/12 · Finanzas crea un cobro suelto (con su concepto) o el de una sesión sin cobro (`cobNuevo`, Mesa 5.36): igual que «+ Cobro» del Mac, sin emitir salvo que lleve fechas; nunca de una reunión ni de un acuerdo
 - D-879 · 27/12 · Finanzas cambia el importe (`cobCantidad`): la base si el cobro lleva su IVA aparte y el total si no, como en el Mac; se compara el importe con su base y su IVA, y nunca por el orden de las claves
 - D-880 · 27/12 · Finanzas emite un cobro o le quita las fechas (`cobFechas`: «Emitida» y «Vence» juntas, cada una un día o vacía); `cobVence` sigue sin poder vaciarse

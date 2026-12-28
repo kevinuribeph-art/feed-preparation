@@ -13260,7 +13260,7 @@
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       const t = await M.personal.tarea({ txt: 'Preparar la sesión', fecha: '2026-10-03' }), t2 = await M.personal.tarea({ txt: 'Sin nada', fecha: '2026-10-03' }); await M.personal.render();
       const rec = async () => (await M.personal.tareas()).find(k => k.id === t.id);
-      ok(!q(`.pp-tk[data-tid="${t.id}"] .pp-col`) && !q(`.pp-tk[data-tid="${t2.id}"] .pp-col`), 'sin detalles ni subtareas la línea cambia');
+      ok([t, t2].every(k => { const f = q(`.pp-tk[data-tid="${k.id}"]`); return f && !f.querySelector('.pp-pg, .pp-tdet') && f.querySelector('.pp-tqn'); }), 'sin detalles ni subtareas la línea lleva algo más que de quién es (al día a propósito, D-877)');
       ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(30);
       ok(ppCard().querySelector('.pp-cd.vacio') && /Detalles/.test(ppCard().querySelector('.pp-cd').textContent) && ppCard().querySelector('[data-pp="cmas"]'), 'en grande no salen «Detalles» ni «+ Subtarea»');
       // «+ Subtarea» leyendo pasa a edición con la nueva escribiéndose
@@ -16033,7 +16033,7 @@
       const av = qa(`.pp-av[data-tid="${s.id}"]`); igual(av.length, 1, 'la sesión no sale una vez en Avisos');
       ok(av[0] && av[0].textContent.includes(nom + ' · Estudio Norte'), 'Avisos sin los dos nombres: ' + (av[0] && av[0].textContent));
       const li = qa(`.pp-tk[data-tid="${s.id}"]`); igual(li.length, 1, 'la sesión no sale una vez en la Lista');
-      ok(li[0] && li[0].querySelectorAll('.pp-avs .pp-ava').length === 2 && li[0].querySelector('.pp-avs').title.includes(nom + ' · Estudio Norte'), 'la Lista, como Avisos (D-371): los dos avatares y sus nombres en el título');
+      ok(li[0] && li[0].querySelector('.pp-tqn').textContent === nom + ' · Estudio Norte' && li[0].querySelector('.pp-tqn').title === nom + ' · Estudio Norte', 'la Lista: los dos nombres debajo (al día a propósito, D-877)');
       // el filtro: cada uno la ve; el bloque mensual sigue sin contarla
       ok(q(`.pp-tc[data-c="${CLIENTE}"]`) && q(`.pp-tc[data-c="${e.id}"]`), 'el filtro sin sus dos clientes');
       for (const c of [CLIENTE, e.id]) { await M.personal.set({ tcli: c }); await espera(40); igual(qa(`.pp-tk[data-tid="${s.id}"]`).length, 1, 'el filtro de ' + c + ' no la enseña'); }
@@ -16607,10 +16607,10 @@
       for (const id of [pas.id, hoyT.id, 'ss-ta1a', luego.id]) {
         const f = taFila(id), k = [...f.children];
         igual(cs(f).display, 'grid', id + ': la fila no es una rejilla');
-        igual(cs(f).gridTemplateColumns.split(' ').slice(0, 3), ['28px', '42px', '32px'], id + ': no son las columnas de Avisos');
-        ok(k.length === 4 && k[0].matches('.pp-avs') && k[1].matches('.pp-tf') && k[2].querySelector('.pp-ck') && k[3].querySelector('.pp-tt'), id + ': cliente · cuándo · casilla · texto: ' + k.map(x => x.className).join(' | '));
+        igual(cs(f).gridTemplateColumns.split(' ').slice(0, 2), ['42px', '32px'], id + ': no son las columnas de Avisos');   // al día a propósito (D-877): sin la de la inicial
+        ok(k.length === 3 && k[0].matches('.pp-tf') && k[1].querySelector('.pp-ck') && k[2].querySelector('.pp-tt'), id + ': cuándo · casilla · texto: ' + k.map(x => x.className).join(' | '));
       }
-      ok(taFila(pas.id).querySelector('.pp-avs .pp-ava') && !taFila(hoyT.id).querySelector('.pp-avs .pp-ava') && taFila(hoyT.id).querySelector('.pp-avs'), 'el cliente a la izquierda y, sin cliente, su hueco vacío');
+      igual([pas.id, hoyT.id, 'ss-ta1a'].map(id => taFila(id).querySelector('.pp-tqn').textContent), [NOMBRE, 'Trabajo', NOMBRE], 'de quién es, debajo de su texto (D-877)');
       const cu = id => taFila(id).querySelector('.pp-tf').textContent.trim();
       ok(cu(pas.id) && taFila(pas.id).querySelector('.pp-tf.rojo'), 'Se ha pasado lleva su fecha en rojo: ' + cu(pas.id));
       igual([cu(hoyT.id), cu(man.id), cu('ss-ta1a'), cu('ss-ta1b')], ['', '', '13:00', '12:00'], 'Hoy y Mañana: sin fecha; la sesión y la reunión, su hora');
@@ -47831,11 +47831,11 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('SF22', 'En Tareas del Mac (D-834): la de dos clientes, una sola fila con los dos avatares y sus nombres con « · », sale en el filtro de cada uno y se marca una vez; la personal, sin cliente, con «Todos» y con «Personal» (D-872); igual en la Lista, Semana, Mes y «Hechas hoy», y en «Avisos» con « · » entre los nombres', async () => {
+  prueba('SF22', 'En Tareas del Mac (D-834): la de dos clientes, una sola fila con sus nombres con « · » (al día a propósito, D-877: debajo de su texto, sin avatares), sale en el filtro de cada uno y se marca una vez; la personal, sin cliente, con «Todos» y con «Personal» (D-872); igual en la Lista, Semana, Mes y «Hechas hoy», y en «Avisos» con « · » entre los nombres', async () => {
     await sgMac(async () => {
       const { p, u, d } = await sgTres(), T = M.personal._p, filas = () => qa('.pp-tareas .pp-tk[data-tid]').map(x => x.dataset.tid).sort(), fila = id => q(`.pp-tareas .pp-tk[data-tid="${id}"]`), avs = e => [...e.querySelectorAll('.pp-ava')].map(x => x.textContent.trim());
       T.st.plg.tareas = false; T.st.vista = 'lista'; T.st.tcli = null; T.pintar(); await hasta(() => fila(d.id), 3000, 'su fila');
-      igual(filas(), sgIds([p, u, d]), 'una fila de cada'); igual([avs(fila(p.id)), avs(fila(u.id)).length, avs(fila(d.id)).length, fila(d.id).querySelector('.pp-avs').title, fila(p.id).querySelector('.pp-avs').title], [[], 1, 2, SG_DOS, ''], 'de quién dice cada fila');
+      igual(filas(), sgIds([p, u, d]), 'una fila de cada'); igual([p, u, d].map(k => { const n = fila(k.id).querySelector('.pp-tqn'); return [avs(fila(k.id)).length, n && n.textContent, n && n.title]; }), [[0, null, null], [0, NOMBRE, NOMBRE], [0, SG_DOS, SG_DOS]], 'de quién dice cada fila');
       igual(qa('.pp-tcl [data-pp="tcli"]').map(b => b.dataset.c).sort(), ['', '#personal', CLIENTE, 'sf-zeta'].sort(), 'el filtro: cada cliente de las suyas, y «Personal»');
       for (const [c, l] of [[CLIENTE, [u, d]], ['sf-zeta', [d]], ['#personal', [p]], ['', [p, u, d]]]) { q(`.pp-tcl [data-pp="tcli"][data-c="${c}"]`).click(); await espera(60); igual(filas(), sgIds(l), 'con «' + c + '»'); }
       for (const v of ['semana', 'mes']) { if (v === 'mes') await M.personal.editar(p.id, 'fecha', '2026-11-12'); T.st.vista = v; T.pintar(); await espera(60); const f = id => q(`.pp-tareas [data-tid="${id}"]`); ok(f(p.id) && f(d.id), 'faltan en ' + v); igual([!!f(p.id).querySelector('.pp-ava'), (f(d.id).querySelector('.pp-avn') || {}).title], [false, v === 'mes' ? undefined : SG_DOS], 'de quién dice en ' + v); }   // Mes nunca dice el cliente de una tarea de un día
@@ -48675,6 +48675,35 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       } finally { vaOff(); }
       await espera(60); sqIntro('Se cierra SF170'); await hasta(() => dqPop(), 2000, 'la pregunta'); paginaCerrada(); ok(!dqPop(), 'cerrar la página la deja'); await paginaAbierta(); await espera(60);
       M.personal._p.abrirCard(t.id, { ed: true }); await espera(60); ppCard().querySelector('.pp-ccli').click(); await hasta(() => dqPop(), 2000, 'sus clientes'); M.personal._p.cerrarCard(true); ok(!dqPop(), 'cerrar la tarjeta los deja'); igual((await geTareas()).length, n0, 'se creó algo');
+    });
+  });
+
+  prueba('SF171', 'La fila de la Lista (D-877): una de trabajo, debajo de su texto, el maletín y sus clientes con « · », o «Trabajo» sin ninguno; una personal, nada, y con subtareas solo su barra; una sesión, una reunión o una nota, sus clientes sin maletín; con subtareas, todo en una línea; marcarla no cambia su alto; ni un avatar en la Lista, y los de siempre en Semana y en «Avisos»; un nombre largo se corta con puntos dentro de su fila, también a 720 px', async () => {
+    await sqMac(async () => {
+      const T = M.personal._p, SUB = [{ txt: 'Uno', hecha: true }, { txt: 'Dos', hecha: false }], crea = o => M.personal.tarea({ fecha: '2026-11-05', ...o }), sub = async id => { await T.cambiar(id, x => { x.subtareas = SUB.map((z, i) => ({ id: 'st' + i + 'abc', ...z })); return x; }); };
+      const a = await crea({ txt: 'De uno SF171', cliente: CLIENTE }), b = await crea({ txt: 'De dos SF171', clientes: ['sf-zeta', CLIENTE] }), c = await crea({ txt: 'De nadie SF171' }), p = await crea({ txt: 'Personal SF171', personal: true }), ps = await crea({ txt: 'Personal con subtareas SF171', personal: true }), bs = await crea({ txt: 'De uno con subtareas SF171', fecha: '', cliente: 'sf-largo' }); await sub(ps.id); await sub(bs.id);
+      await taSes('ss-sf171', { txt: 'Sesión SF171', fecha: '2026-11-05', hora: '13:00', clientes: [CLIENTE, 'sf-zeta'] }); await taSes('ss-sf171b', { txt: 'Reunión SF171', fecha: '2026-11-05', hora: '18:00', clase: 'reunion' }); const n = await M.personal.tarea({ tipo: 'nota', txt: 'Nota SF171', cliente: 'sf-zeta' });
+      await M.personal.render(); await espera(60);
+      const lee = f => { const z = f.querySelector('.pp-tqn'); return [z && z.textContent, !!(z && z.querySelector('svg')), !!f.querySelector('.pp-pg')]; };
+      igual([a.id, b.id, c.id, p.id, ps.id, bs.id, 'ss-sf171', 'ss-sf171b'].map(id => lee(taFila(id))), [[NOMBRE, true, false], [SG_Z + ' · ' + NOMBRE, true, false], ['Trabajo', true, false], [null, false, false], [null, false, true], [SF_L, true, true], [SG_DOS, false, false], [null, false, false]], 'debajo de cada una');
+      igual(lee(q(`.pp-tareas .pp-tk[data-nid="${n.id}"]`)), [SG_Z, false, false], 'una nota sin sitio');
+      igual(qa('.pp-tareas .pp-tk.pp-tg .pp-ava, .pp-tareas .pp-tk.pp-tg .pp-avs').length, 0, 'queda una inicial en la Lista');
+      { const f = taFila(bs.id), x = f.querySelector('.pp-tqn').getBoundingClientRect(), y = f.querySelector('.pp-pg').getBoundingClientRect(); ok(y.left >= x.right && y.top < x.bottom && y.bottom > x.top, 'el cliente y sus subtareas no van en una línea'); }
+      { const t = taFila(a.id).querySelector('.pp-tt').getBoundingClientRect(), z = taFila(a.id).querySelector('.pp-tqn').getBoundingClientRect(); ok(Math.abs(t.left - z.left) < 0.6 && z.top >= t.bottom - 3, 'no va debajo de su texto, alineado: ' + json([t.left, z.left, t.bottom, z.top])); }
+      const h0 = taFila(a.id).offsetHeight; await M.personal.set({ ttodas: true }); await M.personal.hecha(a.id); await M.personal.render(); const fh = await hasta(() => { const f = taFila(a.id); return f && f.classList.contains('hecha') && f; }, 2000, 'marcada, con «Todas», sigue'); igual([fh.offsetHeight, lee(fh)[0]], [h0, NOMBRE], 'marcarla cambia su alto'); await M.personal.set({ ttodas: false });
+      T.st.vista = 'semana'; T.pintar(); await espera(60); igual([b.id, p.id].map(id => q(`.pp-sem [data-tid="${id}"]`).querySelectorAll('.pp-ava').length), [1, 0], 'en Semana'); ok(!q('.pp-sem .pp-tqn'), 'Semana cambia'); T.st.vista = 'lista'; T.pintar();
+      // un nombre de 80 letras, a lo ancho y a 720 px
+      await sgEsp('sq171', 'Restaurante con un nombre larguísimo de ochenta letras para ver que nada se sale'); const l = await crea({ txt: 'Larga SF171', fecha: '', clientes: ['sq171', 'sf-largo'] }), fr = $('mesa'), w0 = fr.style.width;
+      try { for (const w of ['', '720px']) { fr.style.width = w || w0; W.dispatchEvent(new W.Event('resize')); await espera(150); await M.personal.render(); await espera(60);
+        const f = taFila(l.id), z = f.querySelector('.pp-tqn'), s0 = z.querySelector('span'), R = f.getBoundingClientRect(); ok(z.getBoundingClientRect().right <= R.right + 0.5 && f.scrollWidth <= f.clientWidth + 1 && f.querySelector('.pp-ck').getBoundingClientRect().left >= R.left, 'se sale, ' + (w || 'a lo ancho')); if (w) igual(W.getComputedStyle(f).gridTemplateColumns.split(' ').slice(0, 2), ['42px', '32px'], 'a 720, con su columna del día'); else ok(s0.scrollWidth > s0.clientWidth && W.getComputedStyle(s0).textOverflow === 'ellipsis', 'no se corta con puntos'); ok(z.title.endsWith(SF_L), 'el nombre entero, en su título'); } } finally { fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); await espera(120); }
+    });
+  });
+
+  prueba('SF172', 'La página de un esporádico no cambia con la fila nueva (D-378, D-877): sus tareas, con su ojo y sus columnas, sin decir de quién son ni a los demás clientes, y su fila mide lo de siempre', async () => {
+    await sgMac(async () => {
+      await hasta(() => M.personal._p && M.personal._p.EXT.sesion, 8000, 'sesiones.js'); await sgEsp('sq172', 'Boda SQ172'); const d = await M.personal.tarea({ txt: 'Compartida SF172', fecha: '2026-11-12', clientes: ['sq172', 'sf-zeta'] }), s = await M.personal.tarea({ txt: 'Sin día SF172', cliente: 'sq172' });
+      await epAbre('sq172'); const f = id => q(`.pp-ep-tn .pp-tk[data-tid="${id}"]`); await hasta(() => f(d.id) && f(s.id), 3000, 'sus tareas');
+      igual([d.id, s.id].map(id => [f(id).querySelectorAll('.pp-tqn, .pp-ava').length, W.getComputedStyle(f(id)).gridTemplateColumns.split(' ').filter((x, i) => i !== 2), !!f(id).querySelector('[data-pp="tn-ojo"]'), f(id).offsetHeight]), [[0, ['42px', '32px', '28px'], true, 38], [0, ['42px', '32px', '28px'], true, 38]], 'su fila');
     });
   });
   // ---- /sin-frontera · lote 9 ----

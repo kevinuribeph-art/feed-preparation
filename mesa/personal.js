@@ -748,16 +748,21 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const ck = k => `<input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}"${k.hecha ? ' checked' : ''} aria-label="Hecha">`;
     const ver = k => `data-pp="tver" data-id="${esc(k.id)}" tabindex="0" role="button"`;   // a click or Enter opens it big (D-182)
     // its details, an icon; its subtasks, a thin bar with how many are done (D-183); without them the line doesn't change
-    const mas = (k, tt) => { const n = (k.subtareas || []).length, h = n ? k.subtareas.filter(x => x.hecha).length : 0, d = conTxt(k.detalles);
-      if (!n && !d) return tt;
-      return `<span class="pp-col"><span class="pp-tl">${tt}${d ? `<span class="pp-tdet" title="Con detalles">${ICO.texto}</span>` : ''}</span>${n ? `<span class="pp-pg${h === n ? ' todo' : ''}" title="${h} de ${n} subtareas hechas">${barraPg(h, n)}${h}/${n}</span>` : ''}</span>`; };
+    const mas = (k, tt, de = '') => { const n = (k.subtareas || []).length, h = n ? k.subtareas.filter(x => x.hecha).length : 0, d = conTxt(k.detalles);
+      if (!n && !d && !de) return tt;
+      const pr = n ? `<span class="pp-pg${h === n ? ' todo' : ''}" title="${h} de ${n} subtareas hechas">${barraPg(h, n)}${h}/${n}</span>` : '';
+      return `<span class="pp-col"><span class="pp-tl">${tt}${d ? `<span class="pp-tdet" title="Con detalles">${ICO.texto}</span>` : ''}</span>${de ? `<span class="pp-tqs">${de}${pr}</span>` : pr}</span>`; };
+    // whose it is, under its text in the Lista (D-877), as in the iPhone (D-860): a work task, the briefcase and its clients, «Trabajo» without one; a
+    // personal one, nothing. A session, a meeting or a note, its clients: its own icon already says what it is. A sporadic client's page doesn't say it
+    const deQ = (l, ico = '') => { const t = l.map(nombreC).join(' · '); return ico || t ? `<span class="pp-tqn"${t ? ` title="${t}"` : ''}>${ico}<span>${t || 'Trabajo'}</span></span>` : ''; };
+    const deT = k => pg || esPersonal(k) ? '' : deQ(clis(k).filter(cliOk), k.tipo === 'tarea' ? ICO.maletin : '');
     const av = k => st.tcli ? '' : avatarN(clis(k).filter(cliOk));
     const fotos = (k, cls = '') => (k.fotos || []).length ? `<button type="button" class="pp-tfo ${cls}" data-pp="foto" data-id="${esc(k.id)}" title="${k.fotos.length === 1 ? 'Ver la foto' : `Ver las ${k.fotos.length} fotos`}" aria-label="Ver la foto"><img src="${fotosURL(k.fotos[0])}" alt="">${k.fotos.length > 1 ? `<b>${k.fotos.length}</b>` : ''}</button>` : '';
     // a session: as a task, with the clapperboard and its time (never tabular figures, D-175)
     const ses = k => k.tipo === 'sesion' ? (esReunion(k) ? `<span class="pp-tses" title="Reunión">${ICO.reunion}</span>` : `<span class="pp-tses" title="Sesión">${ICO.sesion}</span>`) : '';
     const horaK = k => (k.tipo === 'sesion' || k.tipo === 'tarea') && /^\d{2}:\d{2}$/.test(k.hora || '') ? k.hora : '';   // a task's hour too (D-384)
     const hora = k => horaK(k) ? ` · ${esc(horaK(k))}` : '';
-    // a row of the Lista as a row of Avisos (D-371): the client (its gap, without one) · its date only in «Se ha pasado» and «Más
+    // a row of the Lista as a row of Avisos (D-371), without its column of initials (D-877): its date only in «Se ha pasado» and «Más
     // adelante», a session's or a meeting's time · the checkbox where the thumbnail goes · the text; «Sin fecha», without its date
     const cuandoT = (k, g) => {
       const h = esc(horaK(k)), rg = rangoT(k);
@@ -767,7 +772,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       return `<span class="pp-tf">${k.fecha === (g === 'man' ? addD(hoy, 1) : hoy) ? h : ''}</span>`;
     };
     const conOjo = !!(pg && pg.cli && espCli(pg.cli));   // its page: an eye in each row (D-378)
-    const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${conFin(k) && k.fin ? ` title="${esc(tramo(k))}"` : ''}><span class="pp-avs"${clis(k).filter(cliOk).length > 1 ? ` title="${clis(k).filter(cliOk).map(nombreC).join(' · ')}"` : ''}>${clis(k).filter(cliOk).slice(0, 2).map(c => avatar(c, 'xs')).join('')}</span>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
+    const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${conFin(k) && k.fin ? ` title="${esc(tramo(k))}"` : ''}>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`, deT(k))}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
     let celda = null;                          // the day being drawn (Semana): an overdue task from before says its date (its days)
     // the mark of one of its days in Semana, Mes and the day's window: a task of several days still going on, «hoy» only today
     // (and «mañana» only tomorrow); gone past, on all of them, as one of a day
@@ -822,8 +827,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       // the notes left without a place of their own (D-761), last: as a task's row, with the note's icon where its checkbox goes, its
       // first line (the title it would have as a task) and, with more text, its icon of details
       const nsV = nsT.filter(n => !tcli || n.cliente === tcli);
-      const lineaN = n => { const { t, mas: resto } = tituloN(n.txt), tt = `<span class="pp-tt" ${ver(n)} aria-label="Nota: ${esc(t)}">${esc(t)}</span>`;
-        return `<div class="pp-tk pp-tg" data-nid="${esc(n.id)}"><span class="pp-avs">${n.cliente && cliOk(n.cliente) ? avatar(n.cliente, 'xs') : ''}</span><span class="pp-tf pp-tfv"></span><span class="pp-tck"><span class="pp-tses" title="Nota">${ICO.nota}</span></span><span class="pp-tx">${resto ? `<span class="pp-col"><span class="pp-tl">${tt}<span class="pp-tdet" title="Con detalles">${ICO.texto}</span></span></span>` : tt}</span></div>`; };
+      const lineaN = n => { const { t, mas: resto } = tituloN(n.txt), tt = `<span class="pp-tt" ${ver(n)} aria-label="Nota: ${esc(t)}">${esc(t)}</span>`, de = n.cliente && cliOk(n.cliente) ? deQ([n.cliente]) : '';
+        return `<div class="pp-tk pp-tg" data-nid="${esc(n.id)}"><span class="pp-tf pp-tfv"></span><span class="pp-tck"><span class="pp-tses" title="Nota">${ICO.nota}</span></span><span class="pp-tx">${resto || de ? `<span class="pp-col"><span class="pp-tl">${tt}${resto ? `<span class="pp-tdet" title="Con detalles">${ICO.texto}</span>` : ''}</span>${de ? `<span class="pp-tqs">${de}</span>` : ''}</span>` : tt}</span></div>`; };
       if (sinV.length || nsV.length) der = `<div class="pp-sinf"${dz('sinfecha')}><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length + nsV.length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}${nsV.map(lineaN).join('')}</div></div>`;
       else if (arr) izq += `<div class="pp-dzs"${dz('sinfecha')}><p class="pp-sub">Sin fecha</p>${vacio}</div>`;   // no column of its own: last, so nothing above moves; its label as in its column
     } else {
@@ -3219,9 +3224,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-tv.dos{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:10px;align-items:start}
 #mesa .pp-tk{display:flex;align-items:center;gap:10px;min-height:32px;padding:4px 10px;border-radius:var(--r-sm);font-size:13px}
 #mesa .pp-tk:hover{background:var(--bg-3)}#mesa .pp-tareas .pp-tk:hover,#mesa .pp-ep-tn .pp-tk:hover{background:var(--bg-2)}
-#mesa .pp-tk.pp-tg{display:grid;grid-template-columns:28px 42px 32px minmax(0,1fr);align-items:center;column-gap:10px;min-height:36px;padding:3px 10px}   /* a row of Avisos (D-371) */
-#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:28px 32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:none}
-#mesa .pp-tk.pp-tg.con-ojo{grid-template-columns:28px 42px 32px minmax(0,1fr) 28px}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:28px 32px minmax(0,1fr) 28px}   /* its eye (D-378) */
+#mesa .pp-tk.pp-tg{display:grid;grid-template-columns:42px 32px minmax(0,1fr);align-items:center;column-gap:10px;min-height:36px;padding:3px 10px}   /* a row of Avisos (D-371), whose it is under its text (D-877) */
+#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:none}
+#mesa .pp-tk.pp-tg.con-ojo{grid-template-columns:42px 32px minmax(0,1fr) 28px}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:32px minmax(0,1fr) 28px}   /* its eye (D-378) */
+#mesa .pp-tqs{display:flex;align-items:center;gap:10px;min-width:0;margin-top:-2px}#mesa .pp-tqs .pp-pg{flex:none}   /* whose it is and its subtasks, one line (D-877) */
+#mesa .pp-tqn{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;line-height:1.35;color:var(--mute)}#mesa .pp-tqn svg{flex:none;width:12px;height:12px}#mesa .pp-tqn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa .pp-tn-ojo{width:28px;height:28px;color:var(--mute)}#mesa .pp-tk .pp-tn-ojo:hover{background:var(--bg-3)}#mesa .pp-tn-ojo[aria-pressed="true"]{color:var(--ink)}#mesa .pp-tn-ojo svg{width:16px;height:16px}
 #mesa .pp-pt .pp-tn-ojo{position:absolute;right:3px;bottom:3px;width:24px;height:24px;color:inherit;opacity:.55}#mesa .pp-pt .pp-tn-ojo[aria-pressed="true"]{opacity:.9}#mesa .pp-pt .pp-tn-ojo:hover{background:var(--postit-3)}#mesa .pp-pt:has(.pp-tn-ojo) .pp-ptx{padding-right:22px}
 #mesa .pp-tg .pp-tf{font-size:12.5px;line-height:1.25}#mesa .pp-tck{display:inline-flex;justify-content:center}
@@ -3478,7 +3485,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   #mesa .pp-in{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "izq" "rail"}
   #mesa .pp-top{flex-direction:column;align-items:stretch;gap:6px}#mesa .pp-periodo{padding:0 8px 6px}
   #mesa .pp-sem{grid-template-columns:repeat(4,minmax(0,1fr))}#mesa .pp-sd{min-height:84px}
-  #mesa .pp-tv.dos{grid-template-columns:minmax(0,1fr)}#mesa .pp-sinf{border-left:0;border-top:1px solid var(--line);padding:6px 0 0}#mesa .pp-tk.pp-tg{column-gap:8px}#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:28px 42px 32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:block}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:28px 42px 32px minmax(0,1fr) 28px}#mesa .pp-md{min-height:52px}#mesa .pp-mt{font-size:10.5px}
+  #mesa .pp-tv.dos{grid-template-columns:minmax(0,1fr)}#mesa .pp-sinf{border-left:0;border-top:1px solid var(--line);padding:6px 0 0}#mesa .pp-tk.pp-tg{column-gap:8px}#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:42px 32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:block}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:42px 32px minmax(0,1fr) 28px}#mesa .pp-md{min-height:52px}#mesa .pp-mt{font-size:10.5px}
   #mesa .pp-av{column-gap:8px}
   #mesa .pp-ov.amplia .pp-card{padding:28px 16px 32px}#mesa .pp-ov.amplia .pp-card.nota > .pp-cn{padding:56px 20px 32px}#mesa .pp-card.amplia .pp-ch{padding-right:68px}#mesa .pp-card.amplia .pp-ch:has(.pp-tn-ojo){padding-right:104px}#mesa .pp-card.amplia .pp-ch > .pp-cbs{top:30px;right:8px}
   #mesa .pp-card.amplia:not(.nota){grid-template-columns:minmax(0,1fr)}#mesa .pp-card.amplia > .pp-cs{grid-column:1;margin:14px 0 0 29px}

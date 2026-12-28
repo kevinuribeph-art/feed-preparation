@@ -2320,7 +2320,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     g.pop.style.top = Math.round(Math.max(m, g.arriba ? r.top - sep - h : Math.min(r.bottom + sep, vh - m - h))) + 'px';
   }
   const dqSuyo = t => !!(DQ && t && (DQ.pop.contains(t) || (DQ.o.guarda && DQ.o.ancla && (n => !!(n && n.contains(t)))(DQ.o.ancla()))));   // its own, or what opens and closes it
-  const dqFuera = e => { if (DQ && !dqSuyo(e.target) && performance.now() - DQ.ya > 350) salirDQ(); };   // (the second press of a double click on «Trabajo», if it went to the other side)
+  const dqDoble = () => performance.now() - DQ.ya < 350;
+  const dqFuera = e => { if (DQ && !dqSuyo(e.target) && !dqDoble()) salirDQ(); };
   const dqMueve = e => { if (DQ && !(e && e.target && e.target.nodeType === 1 && DQ.pop.contains(e.target))) colocarDQ(); };
   const dqBlur = () => setTimeout(() => { const a = document.activeElement; if (DQ && a && a.tagName === 'IFRAME') salirDQ(); }, 0);   // a click in Finanzas' frame: this page doesn't see it
   function abrirDQ(o) {
@@ -2330,13 +2331,14 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     root.append(pop);
     DQ = { pop, o, cara: o.cara, dos: !!o.dos, per: o.q === PERS, l: Array.isArray(o.q) ? o.q.slice() : [], act: 0, toca: false, arriba: null, t0: performance.now(), ya: -1e4, tec: '', tecT: 0 };
     dqDibuja(); pop.getBoundingClientRect(); pop.classList.add('on');
+    const n = o.ancla && o.ancla(), c = n && n.closest('.pp-card, .dv, .pp-nueva'); if (c && window.ResizeObserver) { DQ.ro = new ResizeObserver(() => colocarDQ()); DQ.ro.observe(c, { box: 'border-box' }); }   // the card, just turned to edit, finds its height a moment later: it follows it
     document.addEventListener('pointerdown', dqFuera, true); document.addEventListener('scroll', dqMueve, true); window.addEventListener('resize', dqMueve); window.addEventListener('blur', dqBlur);
     pop.addEventListener('click', dqClic);
     pop.addEventListener('pointermove', e => { const x = e.target.closest('.mx-o'); if (x && DQ && +x.dataset.i !== DQ.act) dqActiva(+x.dataset.i, null); });
     return true;
   }
   function cerrarDQ(volver) {
-    const g = DQ; if (!g) return; DQ = null; g.pop.remove();
+    const g = DQ; if (!g) return; DQ = null; g.pop.remove(); if (g.ro) g.ro.disconnect();
     document.removeEventListener('pointerdown', dqFuera, true); document.removeEventListener('scroll', dqMueve, true); window.removeEventListener('resize', dqMueve); window.removeEventListener('blur', dqBlur);
     const f = volver && g.o.foco && g.o.foco(); if (f && f.isConnected) f.focus({ preventScroll: true });
     retomar();
@@ -2350,7 +2352,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     L.scrollTop += o.getBoundingClientRect().top - y;   // the bubbles took another line, or left one: what was pressed stays under the pointer
   }
   function dqClic(e) {
-    const g = DQ; if (!g || (e.detail > 0 && performance.now() - g.ya < 350)) return;   // the second click of a double click on «Trabajo»: never on what came under it
+    const g = DQ; if (!g || (e.detail > 0 && dqDoble())) return;   // the second click of a double click on «Trabajo»: never on what came under it
     const o = e.target.closest('.mx-o'), b = e.target.closest('[data-dq]'), k = b && b.dataset.dq;
     if (o) { dqMarca(+o.dataset.i); dqFoco(); return; }
     if (k === 'personal') dqListo(PERS);
@@ -2468,6 +2470,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const X = I(); if (!X || !X.root) return;
     const root = X.root(); if (!root || !root.contains(e.target)) return;
     if (DQ && DQ.pop.contains(e.target)) return;   // its own clicks (dqClic)
+    if (DQ && e.detail > 0 && dqDoble()) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of a double one on «Trabajo», when it went to its other side (D-870): nothing under it opens
     if (M.calendario && M.calendario.movido && M.calendario.movido() && !e.target.closest('.pp-ck') && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md, .pp-tareas .pp-tk, .pp-tareas [data-dz], .pp-tareas .pp-tv')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373), also in the Lista (D-412); a checkbox's is never it (a move never starts on one)
     if (e.detail >= 2 && !CARD && Date.now() - cerradaT < DBL + 200) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of the double click that closed a card: never on what was under it (D-209)
     if (st.on && e.target.closest('.tabs [data-act="client"]')) { if (e.target.closest('[data-act="client"]') && e.target.closest('[data-act="client"]').dataset.id === X.curClient) cerrar(); return; }   // another client: its tab opens it (and M.openClient closes the page)

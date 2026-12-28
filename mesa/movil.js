@@ -1298,7 +1298,9 @@
     RUTA = leerRuta(); W.scrollTo(0, 0); pintar();
   };
   W.addEventListener('popstate', () => {
-    cerrarHojas(true); RUTA = leerRuta(); Y_VA = RUTA.p === 'clientes' && Y_CLI && Y_CLI.v === CVISTA ? Y_CLI : null; if (Y_VA) Y_CLI = null;
+    cerrarHojas(true); RUTA = leerRuta();
+    if (!history.state) { history.replaceState({ prev: null }, '', location.href); LLEGA = RUTA.p === 'tareas' ? { d: tkDia(RUTA.b) ? RUTA.b : '', p: parteTk(), t: performance.now() } : null; }   // sin nuestra marca: un enlace, el de un aviso
+    Y_VA = RUTA.p === 'clientes' && Y_CLI && Y_CLI.v === CVISTA ? Y_CLI : null; if (Y_VA) Y_CLI = null;
     pintar();
   });
   const atras = dest => { dest = dest || 'hoy'; if (prevDe() === dest) history.back(); else ir(dest, 'raiz'); };
@@ -2261,6 +2263,15 @@
   // De quién se ven las tareas (D-830): una pastilla junto al título, que abre la rueda (C.tfil). Los que tienen algo en Tareas y el elegido, aunque ya no tenga nada: si no, no habría cómo quitarlo
   const tkClis = () => [...new Set([...(L.tareas || []).filter(x => x.tipo !== 'nota'), ...(L.hechasHoy || []), ...(L.sueltas || [])].flatMap(x => (x.personal ? PERS : x.clientes)).concat(FILTRO_T || []))];   // «Personal» (D-861), como un cliente: si hay alguna o está elegido
   const tkDe = () => (!FILTRO_T ? 'Todos' : FILTRO_T === PERS ? 'Personal' : conocido(FILTRO_T) ? nombreCli(FILTRO_T) : CLI_FUERA);   // nunca su clave
+  // El aviso de una tarea trae a «tareas» o a «tareas/semana/<día>», sin decir cuál es: si el filtro esconde alguna de las que hay ahí por hacer (L.tareas), vuelve a
+  // «Todos» (D-886). Se mira al llegar y con lo que baje enseguida (una hecha en el Mac hace un momento), hasta que se toque el filtro o se vaya a otro sitio
+  let LLEGA = null;   // { d: su día, p: su parte si no lo dice, t }
+  const tkLlega = () => {
+    if (!LLEGA) return; if (!FILTRO_T || RUTA.p !== 'tareas' || performance.now() - LLEGA.t > 20000) { LLEGA = null; return; }
+    const { d, p } = LLEGA, k = (d && tkDia(d)) || p, l = (L.tareas || []).filter(x => x.tipo === 'tarea' && !esDe(quienX(x), FILTRO_T)).map(tkEnCola);
+    if (parteTk() !== k) { LLEGA = null; return; }
+    if (d ? l.some(x => x.fecha === d) : M.personal.partes.repartir(l, [])[k].n) { FILTRO_T = ''; LLEGA = null; }
+  };
   const tkTit = (t, fil) => { const q = tkDe(); return `<div class="titulo mv-tkt"><h1>${esc(t)}</h1>${fil ? `<button type="button" class="mv-tfil" data-a="tfil" aria-haspopup="dialog" aria-label="${esc('Ver las tareas de: ' + q)}">${ic('abajo')}<span>${esc(q)}</span></button>` : ''}</div>`; };
   function pantTareas() {
     let html = top() + `<main class="main" id="contenido">`;
@@ -2347,8 +2358,9 @@
   // de quién nacería ahora mismo (null: hay que preguntarlo): lo elegido con el icono, que manda; si no, el filtro puesto (un cliente que ya no está no vale)
   const filtroQ = () => (FILTRO_T === PERS || (FILTRO_T && conocido(FILTRO_T)) ? FILTRO_T : null);
   const nbQuien = (st, x) => (x.fijo ? x.cliente : st.cliente != null ? st.cliente : st.trabajo && FILTRO_T === PERS ? null : filtroQ());
-  const nbDeLaApp = (st, i) => { if (i && i.dataset.nueva === 'trabajo') { st.trabajo = true; i.dataset.nueva = ''; } };   // vale para esa tarea: leído, se borra, o la siguiente también se saltaría la pregunta
-  const nbCita = st => deLista(st.cliente)[0] || '';   // una sesión o una reunión lleva un cliente: el primero
+  // vale para esa tarea: leído, se borra, o la siguiente también se saltaría la pregunta. «Trabajo» es lo último que ha dicho: lo que quedó elegido con el icono, sin crear nada, se va (D-887)
+  const nbDeLaApp = (st, i) => { if (!i || i.dataset.nueva !== 'trabajo') return; st.trabajo = true; i.dataset.nueva = ''; if (st.cliente != null) { st.cliente = null; nbRetocar(i.closest('.mv-nb')); } };
+  const nbCita = st => deLista(st.cliente).filter(conocido)[0] || '';   // una sesión o una reunión lleva un cliente: el primero que siga en la Mesa
   // el aviso con que nace una personal si no se elige otro (D-865): a su hora, el suyo y no el de las tareas; con las tareas apagadas en «Avisos», ninguno
   const AV_PERS = () => (avTipoVer('tar').on ? ['0'] : []);
   const nbAviso = (st, x) => (st.aviso === undefined && nbQuien(st, x) === PERS ? AV_PERS() : st.aviso);
@@ -2522,6 +2534,7 @@
   async function pintar() {
     if (raiz.hidden) return;   // la Mesa aún se está abriendo: sin los clientes leídos, las tareas salían sin el suyo y no se corregían. arrancar() pinta al acabar (D-794)
     if (RUTA.p === 'tareas' && RUTA.a && (RUTA.b || parteTk() === 'hoy')) return ir(rutaTk(tkDia(RUTA.b) || parteTk()), 'sustituir');   // #tareas/semana/<día>, la de un aviso: la parte donde está hoy ese día (D-796); #tareas/notas (de antes) y cualquier otra: a Hoy, sin dejar entrada (D-762)
+    tkLlega();
     const n = ++pintando, r = RUTA;
     if (r.p === 'mes' && !['mes', 'pub', 'cap', 'ret', 'his'].includes(ULT_P)) PUBS.abierta = false;   // «Publicadas» se pliega al entrar en el mes; volver de una publicación la deja como estaba
     const entra = r.p === 'ses' && (ULT_P !== 'ses' || ULT_A !== r.a);   // una sesión, al entrar en ella: plegada y leída otra vez (D-275)
@@ -2834,7 +2847,7 @@
   // entra siempre en ella, aunque su cliente ya no esté en la lista: si no, abrirla lo cambiaría por la primera opción sin que nadie eligiera nada
   // solo: la del filtro de Tareas (D-830), con los que le dicen y no con todos, en el orden de siempre (los de la Mesa y, detrás, los esporádicos); voz: cómo se llama la lista
   const CLI_FUERA = 'Cliente que ya no está';
-  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', marcas = null, centro = false, alTocar = () => {}, alMover = () => {} }) {   // marcas: () => los elegidos (D-863): tocar un nombre lo pone o lo quita, y girar es mirar
+  function ruedaCli({ primera, esp = [], solo = null, voz = 'Cliente', marcas = null, alTocar = () => {}, alMover = () => {} }) {   // marcas: () => los elegidos (D-863): tocar un nombre lo pone o lo quita, y girar es mirar
     const vistos = new Map(), puestos = new Set(); let c = null, mira = null;   // puestos: los que han estado elegidos, que siguen saliendo aunque se quiten o ya no estén en la Mesa
     const uno = id => { if (id === PERS) return 'Personal'; if (conocido(id)) vistos.set(id, nombreCli(id)); return vistos.get(id) || CLI_FUERA; };
     const nombre = id => (id ? id.split('|').map(uno).join(' · ') : primera), cara = id => (id === PERS ? `<span class="mv-cper">${ic('cliente')}</span>` : av(id.split('|')[0]));   // de varios (D-834), sus nombres seguidos y la inicial del primero
@@ -2859,9 +2872,9 @@
         });
         const medir = () => { r.medir(); ajustar(); };
         if (marcas) {
-          // la marca, una clase: un nodo dentro de la opción descuadra lo que mide rueda.js. Sin nadie, a «Sin cliente»: lo del centro es lo que vale (D-863)
-          // «seleccionado», para VoiceOver, es lo que vale: los marcados; sin ninguno, el del centro al crear (centro) y «Sin cliente» en la ficha. rueda.js se lo pone siempre al del centro, y aquí se corrige cada vez que cambia (alMover)
-          pon = () => { const m = marcas(), o = r.opciones(), solo = m.length ? null : centro ? r.visto() : o[0].v; [...r.el.children].forEach((f, i) => { const si = m.includes(o[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-checked', String(si)); f.setAttribute('aria-selected', String(si || (!m.length && o[i].v === solo))); }); };
+          // la marca, una clase: un nodo dentro de la opción descuadra lo que mide rueda.js. Sin nadie, a «Sin cliente», que es lo que vale (D-884)
+          // «seleccionado», para VoiceOver, es lo que vale: los marcados; sin ninguno, «Sin cliente», al crear y en la ficha (D-884). rueda.js se lo pone siempre al del centro, y aquí se corrige cada vez que cambia (alMover)
+          pon = () => { const m = marcas(), o = r.opciones(); [...r.el.children].forEach((f, i) => { const si = m.includes(o[i].v); f.classList.toggle('mv-on', si); f.setAttribute('aria-checked', String(si)); f.setAttribute('aria-selected', String(si || (!m.length && !i))); }); };
           const toca = i => { if (i < 0) return; alTocar(r.opciones()[i].v); pon(); if (!marcas().length) r.ir(0); };
           caja.classList.add('mv-vs'); r.el.setAttribute('aria-multiselectable', 'true'); pon();
           // detrás del de rueda.js, que la lleva hasta el tocado. Dos toques seguidos en nombres vecinos: Safari los junta en un doble toque y manda el segundo
@@ -2895,7 +2908,7 @@
   function deQuienes({ q, seg = true, fija = false, alCambiar = () => {} }) {   // fija: con «Personal», el sitio de la rueda se queda vacío: una hoja que crece o encoge se lleva los dos botones de debajo del dedo
     let per = q === PERS, trab = per ? '' : q || '', caja = null;
     const burb = () => deLista(trab).map(c => `<span class="mv-bu">${av(c)}<span>${esc(RC.nombre(c))}</span></span>`).join('') || '<span class="mv-bu0">Toca un nombre para añadirlo</span>';
-    const RC = ruedaCli({ primera: 'Sin cliente', esp: espsYa(), centro: fija || !seg, marcas: () => deLista(trab), alTocar: id => {
+    const RC = ruedaCli({ primera: 'Sin cliente', esp: espsYa(), marcas: () => deLista(trab), alTocar: id => {
       const l = deLista(trab); trab = !id ? '' : (l.includes(id) ? l.filter(c => c !== id) : [...l, id]).join('|');
       const b = caja && caja.querySelector('.mv-burb'); if (b) { b.innerHTML = burb(); b.scrollLeft = b.scrollWidth; }   // la última, a la vista
       alCambiar();
@@ -2903,7 +2916,7 @@
     const valor = () => (per ? PERS : trab);
     return {
       valor, fila: () => RC.fila(valor()), traer: h => { if (!per) RC.traer(h); }, leer: RC.leer,
-      alListo: () => (per ? PERS : trab || RC.leer()),   // al crear, sin marcar a nadie vale el del centro; null, si la rueda no llegó
+      alListo: () => (per ? PERS : trab || (RC.leer() == null ? null : '')),   // al crear, girar es solo mirar: sin marcar a nadie, de trabajo y sin cliente (D-884); null, si la rueda no llegó
       html: off => `<div class="mv-dq">${seg ? `<div class="seg" role="radiogroup" aria-label="De quién es">${[['personal', 'cliente', 'Personal'], ['trabajo', 'maletin', 'Trabajo']].map(([v, i, t]) => { const si = (v === 'personal') === per; return `<button type="button" role="radio" class="${si ? 'on' : ''}" aria-checked="${si}" data-dq="${v}"${off ? ' disabled' : ''}>${ic(i, 2)}${t}</button>`; }).join('')}</div>` : ''}${per ? (fija ? `<div class="mv-hueco" aria-hidden="true"><div class="mv-burb"></div>${RC.html}</div>` : '') : `<div class="mv-burb" role="status">${burb()}</div>${RC.html}`}</div>`,
       armar(h, medio) { caja = h.querySelector('.mv-dq'); if (caja && !per) RC.armar(h, medio != null ? medio : deLista(trab)[0] || ''); },   // medio: donde estaba la rueda antes de redibujar la hoja
       clic(t) { const b = t.closest('[data-dq]'); if (!b || b.disabled) return ''; per = b.dataset.dq === 'personal'; alCambiar(); return `[data-dq="${b.dataset.dq}"]`; },   // a quién devolver el foco tras redibujar; '' si el toque no era suyo
@@ -3752,7 +3765,7 @@
     if (r && r.modo === 'vieja') hojaVersion();
     const p = D.getElementById('arranque'); if (p) p.remove();
     raiz.hidden = false;
-    if (!location.hash) history.replaceState(null, '', '#hoy');
+    if (!history.state) history.replaceState({ prev: null }, '', location.hash || '#hoy');   // como las demás: sin marca solo llega un enlace (D-886)
     RUTA = leerRuta();
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, antes de pintar (D-474)
     leerTareas().then(() => { if (RUTA.p !== 'tareas') raiz.querySelectorAll('.tabs').forEach(n => { n.outerHTML = tabs(RUTA.p === 'mes' || RUTA.p === 'cli' ? 'clientes' : RUTA.p); }); });
@@ -4390,9 +4403,10 @@
     const id = M.personal.nuevoId(per || l.length > 1 ? 'tk' : 'tarea'), dia = fecha ? { fecha } : {};
     const ops = [{ id: opT, ...(per || l.length > 1 ? { campo: 'tareaCrear', valor: { id, txt, ...dia, ...(per ? { personal: true } : { clientes: l }) } } : { campo: 'tareaNueva', valor: { id, txt, tipo: 'tarea', ...dia, ...(l.length ? { cliente: l[0] } : {}) } }), nombre: txt, ...(donde ? { okTexto: donde } : {}) }];
     // su aviso, detrás de la tarea (la cola las aplica en orden) y atado a ella: si la tarea no entra, él tampoco (tras); en lo que ya pasó, nada (no
-    // llegaría: su campana ni se ve). El de serie de una personal (D-865), siempre: también sin fecha, para cuando se la pongan
-    const deSerie = per && st.aviso === undefined && hayAv(), cuando = deSerie ? AV_PERS() : st.aviso;
-    if (Array.isArray(cuando) && (deSerie || (fecha && !M.avisos.paso(fecha)))) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando }, visto: { cuando: null }, nombre: txt, tras: opT });
+    // llegaría: su campana ni se ve, y lo elegido en ella para otro día se va, como en el Mac). El de serie de una personal (D-865), siempre: también sin
+    // fecha o con el día ya pasado, para cuando se la pongan o se cambie (D-885)
+    const elegido = hayAv() && fecha && !M.avisos.paso(fecha) ? st.aviso : undefined, cuando = per && elegido === undefined && hayAv() ? AV_PERS() : elegido;
+    if (Array.isArray(cuando)) ops.push({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando }, visto: { cuando: null }, nombre: txt, tras: opT });
     const g = guardar(ops);   // ya apuntada: la barra se vacía al momento y se guarda de fondo
     const i0 = raiz.querySelector(`.mv-nb[data-nb="${k}"] [data-nueva]`), sigue = h ? st.abierta : !!i0 && D.activeElement === i0;
     nbVaciar(k); if (sigue) nbDe(k).abierta = true;   // su campo conserva el foco (y el teclado): sus tipos se quedan, para la siguiente (D-618)
@@ -4486,10 +4500,11 @@
     const voz = 'Ver las tareas de', RC = ruedaCli({ primera: 'Todos', solo: tkClis(), voz });
     const h = hoja(`<h2>Ver</h2>${RC.html}<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>`, { etiqueta: voz });
     RC.armar(h, FILTRO_T); h._antes = h._antes || raiz.querySelector('[data-a="tfil"]');   // Safari no enfoca un botón al tocarlo: sin esto, cerrarla no devolvía el foco a ningún sitio
-    h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas(); const v = RC.leer(); if (v != null) FILTRO_T = v; cerrarHojas(); pintar(); h._antes = raiz.querySelector('[data-a="tfil"]') || h._antes; });   // la pastilla se ha redibujado: el foco vuelve a la de ahora
+    h.addEventListener('click', e => { if (!h.isConnected || !h.classList.contains('on')) return; const b = e.target.closest('[data-a2]'); if (!b) return; if (b.dataset.a2 !== 'listo') return cerrarHojas(); const v = RC.leer(); if (v != null) { FILTRO_T = v; LLEGA = null; } cerrarHojas(); pintar(); h._antes = raiz.querySelector('[data-a="tfil"]') || h._antes; });   // la pastilla se ha redibujado: el foco vuelve a la de ahora
   };
   // el icono de la persona. Una tarea: «Personal» | «Trabajo» y la rueda con marcas, como en su ficha, y «Listo» (D-862); una sesión o una reunión lleva un cliente: la rueda sola (D-800). Hasta «Listo» no cambia nada
   C.ncliente = () => {
+    nbDeLaApp(NUEVA, raiz.querySelector('.mv-nb[data-nb="t"] [data-nueva]'));   // lo que se elija aquí ya es posterior a lo que dijo la app
     const cita = !!NUEVA.tipo, de = NB_DE[NUEVA.tipo] || 'la tarea', era = nbCita(NUEVA), pie = '<div class="pie"><div class="botones"><button type="button" class="btn sua" data-a2="cancelar">Cancelar</button><button type="button" class="btn pri" data-a2="listo">Listo</button></div></div>';
     const RC = cita ? ruedaCli({ primera: 'Sin cliente' }) : null, DE = cita ? null : deQuienes({ q: nbQuien(NUEVA, nbCtx('t')), fija: true });
     const pinta = () => `<h2>Cliente de ${esc(de)}</h2>${cita ? RC.html : DE.html()}${pie}`, h = hoja(pinta(), { etiqueta: 'Cliente de ' + de });

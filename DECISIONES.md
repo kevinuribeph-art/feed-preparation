@@ -715,7 +715,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-860 · 27/12 · La fila de Tareas del iPhone: una personal, sin nada que lo diga; una de trabajo, el maletín y su cliente («Trabajo» sin él), varios con « · »; en «Hoy», «Avisos» y esporádicos, como estaba
 - D-861 · 27/12 · «Personal», en la rueda del filtro de Tareas del iPhone, detrás de «Todos»; el de un cliente enseña también las que comparte
 - D-862 · 27/12 · La tarea nueva del iPhone, sin decir de quién: «¿Personal o trabajo?» y, si es de trabajo, «¿Para quién?»; no pregunta con un filtro puesto ni si ya se dijo con el icono, que manda
-- D-863 · 27/12 · «¿Para quién?»: en la rueda, tocar un nombre lo añade o lo quita, con su burbuja arriba y su marca al lado; «Listo» sin marcar vale el del centro; `rueda.js` no cambia
+- D-863 · 27/12 · «¿Para quién?»: en la rueda, tocar un nombre lo añade o lo quita, con su burbuja arriba y su marca al lado; `rueda.js` no cambia → D-884
 - D-864 · 27/12 · En la ficha de una tarea del iPhone, «Personal» | «Trabajo» sobre la rueda; solo cuenta tocar, girar es mirar; nada cambia hasta «Guardar»
 - D-865 · 27/12 · Una personal hecha en el iPhone nace con su aviso «A su hora», o sin ninguno si las tareas están apagadas; lo elegido en su campana manda
 - D-866 · 27/12 · Con `data-nueva="trabajo"` en el campo de la barra, puesto por la app antes del foco, la siguiente tarea va derecha a «¿Para quién?»
@@ -732,6 +732,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-880 · 27/12 · Finanzas emite un cobro o le quita las fechas (`cobFechas`: «Emitida» y «Vence» juntas, cada una un día o vacía); `cobVence` sigue sin poder vaciarse
 - D-881 · 27/12 · Finanzas borra un cobro (`cobEliminar`) con su PDF, como el Mac; si mientras tanto se cobró, se emitió, se numeró o cambió de importe, no; la respuesta trae el cobro entero
 - D-882 · 27/12 · Finanzas devuelve el cobro que borró (`cobDevolver`): solo sobre su lápida, como era y sin su PDF, y lo dice; no si su sesión o su mes ya tienen otro
+- D-884 · 28/12 · Al crear una tarea en el iPhone, girar la rueda de clientes es solo mirar: «Listo» sin tocar a nadie la crea de trabajo y sin cliente; en una sesión o una reunión, lo que se ve es lo que vale
+- D-885 · 28/12 · Una personal creada sin hora y pasadas las 09:00 no suena, pero al ponerle una hora que no ha llegado o cambiarla de día, sí; no si nació con las tareas apagadas o tiene su campana en ninguno
+- D-886 · 28/12 · Un aviso que abre Tareas en el iPhone quita el filtro si esconde alguna tarea de ese sitio; las pestañas, las partes y «atrás» no lo quitan
+- D-887 · 28/12 · «Trabajo» en el + de la app manda sobre lo que quedó elegido en la barra con el icono sin crear nada: se va y pregunta «¿Para quién?»; lo que se elija después, vale
+- D-888 · 28/12 · Una tarea nueva cuyo cliente se borró antes de guardarla nace sin él y lo dice, también en el Mac; una sesión o una reunión del iPhone no arrastra a un cliente borrado
 
 ## Sustituidas
 

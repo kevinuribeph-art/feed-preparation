@@ -47105,7 +47105,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('RU8', 'El cliente de la barra de crear (D-800): girar no cambia nada hasta «Listo», también en marcha; «Cancelar» y Esc lo dejan como estaba; sin marcar a nadie vale el del centro, y con uno marcado hay que tocarlo para quitarlo (D-863); salen también los esporádicos', async () => {
+  prueba('RU8', 'El cliente de la barra de crear (D-800): girar no cambia nada hasta «Listo», también en marcha; «Cancelar» y Esc lo dejan como estaba; girar sin tocar a nadie no lo pone (D-884), y con uno marcado hay que tocarlo para quitarlo (D-863); salen también los esporádicos', async () => {
     await gdEnCara(async C => {
       await ruEsp(C, 'espru8', 'Esporádico RU8');
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); gdEscribe('Tarea RU8');
@@ -47114,7 +47114,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await abre(); igual([ruVe(), ruOps().some(o => /RU8/.test(ruTx(o))), mvTxt(ruHoja().querySelector('.pie'))], ['Sin cliente', true, 'Cancelar Listo'], 'la hoja');
       await ruGira(NOMBRE); ok(!chip(), 'girar ya lo pone'); clicCara('#movil .hoja [data-a2="cancelar"]'); await ruCierra('«Cancelar»'); ok(!chip(), '«Cancelar» lo pone');
       await abre(); igual(ruVe(), 'Sin cliente', 'al volver'); ruPon(NOMBRE); ruEsc(); await ruCierra('Esc'); ok(!chip(), 'Esc lo pone');
-      await abre(); ruPon(NOMBRE); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); ok(chip(), '«Listo» en marcha no lo pone'); igual(gdIn().value, 'Tarea RU8', 'lo escrito');
+      await abre(); ruPon(NOMBRE); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); ok(!chip(), '«Listo» en marcha pone el del centro');
+      await abre(); await ruToca(NOMBRE); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); ok(chip(), 'tocarlo y «Listo» no lo pone'); igual(gdIn().value, 'Tarea RU8', 'lo escrito');
       await abre(); igual([ruVe(), ruMarcas()], [NOMBRE, [NOMBRE]], 'abierta en el puesto'); await ruGira('Sin cliente'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); ok(chip(), 'girar a «Sin cliente» lo quita, con él marcado');
       await abre(); await ruToca('Sin cliente'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); ok(!chip(), 'tocar «Sin cliente» no lo quita');
       await gdCliente(CLIENTE); sinAviso(); gdIntro(); await xfGuardado('crear la tarea'); igual((await ruRec('tareas', t => t.txt === 'Tarea RU8')).cliente, CLIENTE, 'la tarea creada');
@@ -48852,14 +48853,14 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('SF123', '«Trabajo» y «¿Para quién?» (D-862, D-863): la misma hoja; tocar un nombre lo pone arriba y lo marca, otro se suma, y tocar uno marcado lo quita; se guardan en el orden en que se tocaron; de uno, como siempre; sin marcar a nadie vale el del centro, también en marcha; «Sin cliente» es la primera y los quita todos', async () => {
+  prueba('SF123', '«Trabajo» y «¿Para quién?» (D-862, D-863): la misma hoja; tocar un nombre lo pone arriba y lo marca, otro se suma, y tocar uno marcado lo quita; se guardan en el orden en que se tocaron; de uno, como siempre; sin marcar a nadie, sin cliente, esté quien esté en el centro (D-884); «Sin cliente» es la primera y los quita todos', async () => {
     await l8En(async () => {
       gdEscribe('SH123 dos'); await l8Preg(); const h = ruHoja(); clicCara('#movil .hoja.on [data-de="trabajo"]'); await hasta(ruCol, 2500, 'la rueda'); await espera(430);
       igual([ruHoja() === h, l8Hoja(), h.getAttribute('aria-label'), ruVe(), ruTx(ruOps()[0]), l8Burb(), ruMarcas(), mvTxt(h.querySelector('.pie'))], [true, '¿Para quién?', '¿Para quién?', 'Sin cliente', 'Sin cliente', [], [], 'Listo'], 'recién abierta'); ok(/Toca un nombre/.test(mvTxt(h.querySelector('.mv-burb'))), 'no dice qué hacer');
       await ruToca(SG_Z); igual([l8Burb(), ruMarcas()], [[SG_Z], [SG_Z]], 'uno'); await ruToca(NOMBRE); igual([l8Burb(), ruMarcas().sort()], [[SG_Z, NOMBRE], [NOMBRE, SG_Z].sort()], 'dos'); await ruToca(SF_L); await ruToca(SF_L); igual(l8Burb(), [SG_Z, NOMBRE], 'puesto y quitado');
       await ruGira('Cliente sin tareas'); igual(l8Burb(), [SG_Z, NOMBRE], 'girar pone o quita'); sinAviso(); await l8Lista(); { const t = await l8Nace('SH123 dos'); igual(l8De(t).slice(1), ['sf-zeta', ['sf-zeta', CLIENTE], false], 'la de dos'); igual(sgCn(t.id), [`${SG_Z} · ${NOMBRE}`], 'su fila'); }
       gdEscribe('SH123 uno'); await l8Quien(); await ruToca(SG_Z); await l8Lista(); igual(l8De(await l8Nace('SH123 uno')), ['sf-zeta', 'sf-zeta', null, false], 'la de uno');
-      gdEscribe('SH123 centro'); await l8Quien(); ruPon(NOMBRE); await l8Lista(); igual(l8De(await l8Nace('SH123 centro')).slice(1), [CLIENTE, null, false], 'sin marcar, el del centro, en marcha');
+      gdEscribe('SH123 centro'); await l8Quien(); ruPon(NOMBRE); await l8Lista(); igual(l8De(await l8Nace('SH123 centro')), ['', '', null, false], 'sin marcar, el del centro se ha guardado');
       gdEscribe('SH123 nadie'); await l8Quien(); await ruToca(NOMBRE); await ruToca('Sin cliente'); igual([l8Burb(), ruMarcas()], [[], []], '«Sin cliente» no los quita'); await l8Lista(); { const t = await l8Nace('SH123 nadie'); igual(l8De(t), ['', '', null, false], 'la de nadie'); igual(sgCn(t.id), ['Trabajo'], 'su fila'); }
       gdEscribe('SH123 quitado'); await l8Quien(); await ruToca(NOMBRE); await ruToca(NOMBRE); igual([l8Burb(), ruVe()], [[], 'Sin cliente'], 'quitado el único, la rueda se queda en él'); await l8Lista(); igual(l8De(await l8Nace('SH123 quitado')), ['', '', null, false], 'el quitado ha vuelto al guardar');
     });
@@ -49030,7 +49031,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     await l8En(async () => {
       gdEscribe('SH138'); await l8Quien();
       const op = t => ruOps().find(o => ruTx(o) === t), dedo = t => op(t).dispatchEvent(new W.Event('touchstart', { bubbles: true })), clic = (t, n) => op(t).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail: n }));
-      { const s = () => ruOps().filter(o => o.getAttribute('aria-selected') === 'true').map(ruTx); igual(s(), ['Sin cliente'], 'recién abierta, para VoiceOver'); await ruGira(NOMBRE); igual([s(), ruOps().filter(o => o.getAttribute('aria-checked') === 'true').length], [[NOMBRE], 0], 'al crear, sin marcar a nadie, vale el del centro'); await ruGira('Sin cliente'); }
+      { const s = () => ruOps().filter(o => o.getAttribute('aria-selected') === 'true').map(ruTx); igual(s(), ['Sin cliente'], 'recién abierta, para VoiceOver'); await ruGira(NOMBRE); igual([ruVe(), s(), ruOps().filter(o => o.getAttribute('aria-checked') === 'true').length], [NOMBRE, ['Sin cliente'], 0], 'al crear, sin marcar a nadie, VoiceOver dice que vale el del centro (D-884)'); await ruGira('Sin cliente'); }
       dedo(NOMBRE); clic(NOMBRE, 1); dedo(SG_Z); clic(NOMBRE, 2); await espera(60); igual([ruMarcas().sort(), l8Burb()], [[NOMBRE, SG_Z].sort(), [NOMBRE, SG_Z]], 'el segundo toque, al primero'); await hasta(() => ruVe() === SG_Z, 2500, 'la rueda no va al segundo');
       dedo(SG_Z); clic(SG_Z, 1); dedo(SG_Z); clic(SG_Z, 2); await espera(60); igual(l8Burb(), [NOMBRE, SG_Z], 'el mismo nombre dos veces: quitado y puesto');
       await espera(1100); clic(NOMBRE, 2); await espera(60); igual(l8Burb(), [SG_Z], 'un clic sin dedo no va a lo suyo');
@@ -49040,6 +49041,120 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
   // ---- /sin-frontera · lote 8 ----
+
+  // ---- sin-frontera · lote 14 ----
+  // Los arreglos pendientes (D-884 a D-893). En el iPhone: girar es solo mirar al crear, el aviso de una personal cuando se le pone hora o cambia de día, llegar desde un aviso con un filtro, un cliente que ya no está y la app
+  const tuFuera = async (id, fn) => { const CL = M._in.CL, i = CL.findIndex(c => c.id === id), z = CL[i]; ok(i >= 0, 'no está ' + id); CL.splice(i, 1); try { await fn(z); } finally { CL.splice(i, 0, z); } };
+  const tuApp = txt => { const i = W.document.querySelector('.main .mv-nb input[data-nueva]'); i.blur(); i.dataset.nueva = 'trabajo'; gdFoco(); if (txt != null) gdEscribe(txt); };
+  const tuSel = () => ruOps().filter(o => o.getAttribute('aria-selected') === 'true').map(ruTx);
+
+  prueba('SF220', 'Al crear una tarea en el iPhone, girar la rueda es solo mirar (D-884): sin marcar a nadie, «Listo» la crea de trabajo y sin cliente, con la rueda parada o en marcha, en otro nombre, tras tocar uno y quitarlo, y desde la app; tocar sigue marcando; lo que dice VoiceOver es eso mismo', async () => {
+    await l8En(async () => {
+      const nadie = async (txt, que) => { await l8Lista(); const t = await l8Nace(txt); igual([l8De(t), sgCn(t.id)], [['', '', null, false], ['Trabajo']], que); };
+      gdEscribe('TU220 girada'); await l8Quien(); await ruGira(NOMBRE); igual([ruVe(), ruMarcas(), tuSel(), l8Burb(), mvTxt(ruHoja().querySelector('.mv-burb'))], [NOMBRE, [], ['Sin cliente'], [], 'Toca un nombre para añadirlo'], 'girada, sin tocar'); await nadie('TU220 girada', 'girada y parada');
+      gdEscribe('TU220 en marcha'); await l8Quien(); ruPon(SG_Z); await nadie('TU220 en marcha', 'en marcha');
+      gdEscribe('TU220 quitado'); await l8Quien(); await ruToca(NOMBRE); await ruToca(NOMBRE); await ruGira(SG_Z); igual([ruMarcas(), tuSel()], [[], ['Sin cliente']], 'quitado y girada'); await nadie('TU220 quitado', 'tocado, quitado y girada');
+      tuApp('TU220 app'); gdIntro(); await hasta(ruCol, 3000, '«¿Para quién?»'); await espera(80); await ruGira(NOMBRE); await nadie('TU220 app', 'desde la app');
+      gdEscribe('TU220 tocada'); await l8Quien(); await ruToca(SG_Z); await ruGira(NOMBRE); igual(tuSel(), [SG_Z], 'tocada y girada, para VoiceOver'); await l8Lista(); igual(l8De(await l8Nace('TU220 tocada')).slice(1), ['sf-zeta', null, false], 'tocar ya no marca');
+    });
+  });
+
+  prueba('SF221', 'Con el icono de la persona, igual (D-884): girar sin tocar y «Listo» deja «Trabajo», sin cliente, y con la barra vacía nada; en una sesión, donde la rueda es de un solo cliente, lo que se ve es lo que vale (D-800)', async () => {
+    await l8En(async () => {
+      const listo = async () => { clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); };
+      await l8Icono(); await ruGira(NOMBRE); igual(tuSel(), ['Sin cliente'], 'para VoiceOver'); await listo(); igual(l8Chip(), null, 'con la barra vacía');
+      gdEscribe('TU221 icono'); await l8Icono(); await ruGira(NOMBRE); await listo(); igual(l8Chip(), 'Trabajo', 'girar elige'); gdIntro(); igual(l8De(await l8Nace('TU221 icono')), ['', '', null, false], 'la creada');
+      gdFoco(); gdTipo('sesion'); await espera(60); clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(ruCol, 2500, 'la rueda de una sesión'); await espera(80); await ruGira(NOMBRE); igual(tuSel(), [NOMBRE], 'una sesión, para VoiceOver'); await listo(); igual(l8Chip(), NOMBRE, 'una sesión, girando'); clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(ruCol, 2500, 'la rueda'); await espera(80); await ruGira('Sin cliente'); await listo(); gdTipo('tarea');
+    });
+  });
+
+  // el aviso de una personal que ya no podía sonar al nacer (creada hoy, pasadas las 09:00) o que ya sonó: con otro día o con hora, sí. Se mira la lista que sube al servidor
+  const tuAj = async (C, on) => { const aj = { id: 'ajustes', auto: {}, tipos: { tar: { on, cuando: ['1d'] } }, at: '2026-11-04T09:00:00.000Z' }; await M._in.diario.sinDiario('avisos', 'readwrite', st => st.put(aj, 'ajustes')); if (C) C.sv.escribirMac('avisos', 'ajustes', aj); await M.avisos.leer(true); if (C) await M.movil.releer(); await hasta(() => M.avisos.ajustes().tipos.tar.on === on, 3000, 'los ajustes de los avisos'); };
+  const tuSuena = async id => { const l = await M.avisos.lista(); return (l.avisos || l.lista || l).filter(x => x.k.startsWith(`tar|${id}|`)).map(x => [x.t, x.titulo.split(' · ')[0]]); };
+  const TU_H = '2026-11-05T17:00:00.000Z', TU_M = '2026-11-06T08:00:00.000Z';   // las 18:00 de ese día y las 09:00 del siguiente, en Madrid
+
+  const tuAv = id => json(M.avisos.propio('tar|' + id)), tuNace = async (t, espero, que) => { await hasta(() => tuAv(t.id) === json(espero), 8000, `${que}: ${tuAv(t.id)}`); return t; };
+  const tuDia = async (id, dia) => { await sfParte((await sgT(id)).fecha > '2026-11-05' ? 'semana' : 'hoy'); await ruTarea(id); clicCara('#movil .hoja [data-ed-abre="fecha"]'); await espera(60); clicCara(`#movil .hoja [data-dia="${dia}"]`); await espera(60); clicCara('#movil .hoja [data-ed-a="guardar"]'); await ruCierra('«Guardar»'); await hasta(async () => (await sgT(id)).fecha === dia, 15000, 'su día nuevo'); await jvListo(); };
+  const tuCampana = async (id, cuando, visto) => { const r = await xfAplica({ slot: 'tar|' + id, campo: 'avisoCosa', valor: { cuando }, visto: { cuando: visto } }); ok(r && r.ok, 'su campana: ' + json(r)); await tuNace({ id }, cuando, 'su campana'); };
+  const tuHora = async (id, h) => { const r = await xfAplica({ slot: id, campo: 'tareaHora', valor: h, visto: '' }); ok(r && r.ok, 'la hora: ' + json(r)); };
+
+  prueba('SF222', 'En el iPhone, una personal creada hoy sin hora, pasadas las 09:00, nace como siempre y no suena; pero si se le pone una hora que no ha llegado, avisa a su hora, y si pasa a otro día, ese día (D-885); lo mismo la de ayer que ya sonó; con las tareas apagadas en «Avisos» o con su campana en ninguno, no; lo que se eligió en la campana para otro día no se queda sin decirlo', async () => {
+    await l8En(async C => {
+      await tuAj(C, true); relojEn('2026-11-05T12:00:00+01:00'); await M.movil.releer(); const crea = async (txt, espero = ['0']) => { gdEscribe(txt); await gdCrea('personal'); return tuNace(await l8Nace(txt), espero, txt); };
+      const a = await crea('TU222 hora'); igual([a.fecha, a.hora || '', await tuSuena(a.id)], ['2026-11-05', '', []], 'al nacer'); await tuHora(a.id, '18:00'); igual((await tuSuena(a.id)).map(x => x[0]), [TU_H], 'con hora');
+      const b = await crea('TU222 día'); await tuDia(b.id, '2026-11-06'); igual((await tuSuena(b.id)).map(x => x[0]), [TU_M], 'a mañana, en su ficha'); await tuHora(b.id, '10:15'); igual((await tuSuena(b.id)).map(x => x[0]), ['2026-11-06T09:15:00.000Z'], 'mañana, con hora');
+      await tuCampana('tktu222ayer', ['0'], null); igual(await tuSuena('tktu222ayer'), [], 'la de ayer ya sonó'); await tuDia('tktu222ayer', '2026-11-06'); igual((await tuSuena('tktu222ayer')).map(x => x[0]), [TU_M], 'la de ayer, a mañana');
+      // elegido en la campana para mañana y vuelta a hoy: su campana ya no se ve, y nace con el suyo, no con el de las tareas («1 día antes»)
+      await gdFecha('2026-11-06'); gdEscribe('TU222 campana'); await gdCampana(); await gdFecha('2026-11-05'); ok(!W.document.querySelector('#movil .mv-nb[data-nb="t"] [data-a="naviso"]'), 'la campana se ve en lo que ya pasó'); const c = await crea('TU222 campana'); await tuHora(c.id, '18:00'); igual((await tuSuena(c.id)).map(x => x[0]), [TU_H], 'con lo elegido para otro día');
+      // la que apagó en su campana, y la que nació con las tareas apagadas
+      await tuCampana(b.id, [], ['0']); await tuDia(b.id, '2026-11-07'); igual(await tuSuena(b.id), [], 'apagada a mano, en otro día');
+      await tuAj(C, false); const d = await crea('TU222 apagadas', []); await tuDia(d.id, '2026-11-06'); await tuHora(d.id, '18:00'); igual(await tuSuena(d.id), [], 'con las tareas apagadas'); await tuAj(C, true); igual(await tuSuena(d.id), [], 'encendidas después: lo suyo manda');
+    }, [...sgT3(), { id: 'tktu222ayer', txt: 'TU222 de ayer', fecha: '2026-11-04', personal: true }]);
+  });
+
+  prueba('SF223', 'En el Mac, lo mismo (D-885), nazca en la barra, en la ventana de un día o en su ficha: sin hora y pasadas las 09:00 no suena; con una hora que no ha llegado, a su hora; en otro día (su ficha, o arrastrada a «Mañana»), ese día; la de ayer que ya sonó, también; con las tareas apagadas en «Avisos» o su aviso en ninguno, no', async () => {
+    await sqMac(async () => {
+      const T = M.personal._p, suena = async id => (await tuSuena(id)).map(x => x[0]); await tuAj(null, true); relojEn('2026-11-05T12:00:00+01:00');
+      const ficha = async (id, fn) => { T.abrirCard(id, { ed: true }); await espera(80); await fn(await hrCal(ppCard().querySelector('.pp-cfecha'))); await espera(80); T.cerrarCard(true); await espera(60); }, hora = async (id, h) => { await ficha(id, async pop => hrTecla(hrEscribe(pop, h), 'Enter')); await hasta(async () => (await sgT(id)).hora === h, 3000, 'la hora ' + h); }, dia = async (id, d) => { await ficha(id, async pop => pop.querySelector(`.mx-d[data-v="${d}"]`).click()); await hasta(async () => (await sgT(id)).fecha === d, 3000, 'el día ' + d); };
+      const barra = async (txt, espero = ['0']) => { await geNueva('2026-11-05', ''); await espera(60); sqIntro(txt); await dqPulsa('personal'); return tuNace(await geTarea(txt), espero, txt); };
+      const a = await barra('TU223 barra'); igual(await suena(a.id), [], 'al nacer'); await hora(a.id, '18:00'); igual(await suena(a.id), [TU_H], 'la barra, con hora');
+      const b = await barra('TU223 barra, a mañana'); await dia(b.id, '2026-11-06'); igual(await suena(b.id), [TU_M], 'la barra, a mañana');
+      const c = await barra('TU223 arrastrada'); ok(await M.personal.arrastre.soltar(c.id, 'man'), 'no se arrastra'); igual([(await sgT(c.id)).fecha, await suena(c.id)], ['2026-11-06', [TU_M]], 'arrastrada a «Mañana»');
+      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80); await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5')); await sqQuieto(M._in.root());
+      { const i = geIn(); i.focus(); i.value = 'TU223 ventana'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); naTecla(i, 'Enter'); await dqPulsa('personal'); } const v = await tuNace(await geTarea('TU223 ventana'), ['0'], 'la ventana del día'); M.diaVentana.cerrar(); await espera(300); igual(await suena(v.id), [], 'la ventana del día, al nacer'); await hora(v.id, '18:00'); igual(await suena(v.id), [TU_H], 'la ventana del día, con hora');
+      ok(await M.personal.nuevaTarea({ fecha: '2026-11-05' }), 'no se abre una ficha nueva'); await espera(80); { const i = ppCard().querySelector('[data-pp="ct"]'); i.focus(); i.textContent = 'TU223 ficha'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); } await dqPulsaMini('c-personal'); const f = await tuNace(await geTarea('TU223 ficha'), ['0'], 'la ficha'); T.cerrarCard(true); await espera(80); igual(await suena(f.id), [], 'la ficha, al nacer'); await dia(f.id, '2026-11-06'); igual(await suena(f.id), [TU_M], 'la ficha, a mañana');
+      await jzPone([{ id: 'tktu223ayer', txt: 'TU223 de ayer', fecha: '2026-11-04', personal: true }]); await M.personal.render(); ok((await M.avisos.cosa('tar|tktu223ayer', ['0'])).ok, 'su aviso'); igual(await suena('tktu223ayer'), [], 'la de ayer ya sonó'); await dia('tktu223ayer', '2026-11-06'); igual(await suena('tktu223ayer'), [TU_M], 'la de ayer, a mañana');
+      ok((await M.avisos.cosa('tar|' + b.id, [])).ok, 'en ninguno'); await hora(b.id, '10:00'); igual(await suena(b.id), [], 'con su aviso en ninguno');
+      await tuAj(null, false); const x = await barra('TU223 apagadas', []); await hora(x.id, '18:00'); igual(await suena(x.id), [], 'con las tareas apagadas'); await tuAj(null, true); igual(await suena(x.id), [], 'encendidas después: lo suyo manda');
+    });
+  });
+
+  // el aviso de una tarea: un enlace a su sitio, como lo abre iOS (sin la marca que la Mesa pone en cada entrada suya)
+  const tuAviso = async (h, sale) => { W.location.hash = '#' + h; await hasta(() => W.location.hash === '#' + sale, 3000, `#${h} no acaba en #${sale}`); await espera(120); };
+
+  prueba('SF224', 'Llegar desde un aviso con un filtro puesto (D-886): si esconde alguna tarea de las de ese sitio, vuelve a «Todos» y se ve; si no esconde ninguna, sigue; las de otro día o ya hechas no cuentan; ir por la pestaña, por sus partes o volver «atrás» no lo quita; la que baja un momento después, también se ve, salvo que ya se haya elegido filtro', async () => {
+    const L4 = [{ id: 'tktu224hoy', txt: 'TU224 hoy z', fecha: '2026-11-05', cliente: 'sf-zeta' }, { id: 'tktu224man', txt: 'TU224 mañana a', fecha: '2026-11-06', cliente: CLIENTE }, { id: 'tktu224lue', txt: 'TU224 el 9 z', fecha: '2026-11-09', cliente: 'sf-zeta' }, { id: 'tktu224hec', txt: 'TU224 hecha l', fecha: '2026-11-05', cliente: 'sf-largo', hecha: '2026-11-05T07:30:00.000Z' }, { id: 'tktu224he2', txt: 'TU224 hecha antes l', fecha: '2026-11-06', cliente: 'sf-largo', hecha: '2026-11-05T07:31:00.000Z' }];
+    await l8En(async C => {
+      const pest = async () => { clicCara('#movil .tabs .tab[data-ir="hoy"]'); await espera(120); }, tareas = async () => { clicCara('#movil .tabs .tab[data-ir="tareas"]'); await hasta(sfPil, 3000, 'Tareas'); await espera(80); };
+      await sfElige(NOMBRE); await pest(); await tuAviso('tareas', 'tareas'); igual([sfDice(), sfVe().includes('TU224 hoy z')], ['Todos', true], 'la de hoy, escondida');
+      await sfElige(SG_Z); await tuAviso('tareas', 'tareas'); igual([sfDice(), W.history.state && W.history.state.prev], [SG_Z, null], 'no esconde ninguna, estando ya ahí');
+      await sfElige(SG_Z); await pest(); await tuAviso('tareas/semana/2026-11-06', 'tareas/semana'); igual([sfDice(), sfVe().includes('TU224 mañana a')], ['Todos', true], 'la de mañana, escondida');
+      await sfElige(NOMBRE); await pest(); await tuAviso('tareas/semana/2026-11-06', 'tareas/semana'); igual(sfDice(), NOMBRE, 'esconde una de otro día, y otra ya hecha');
+      await sfElige(SG_Z); await pest(); relojEn('2026-11-06T08:00:00+01:00'); await tuAviso('tareas/semana/2026-11-06', 'tareas'); igual([sfDice(), sfVe().includes('TU224 mañana a')], ['Todos', true], 'el de ayer, tocado hoy'); relojEn('2026-11-05T09:00:00+01:00'); await M.movil.releer();
+      // lo de la Mesa no es un aviso: su pestaña, sus partes y «atrás»
+      await sfElige(NOMBRE); await pest(); await tareas(); igual(sfDice(), NOMBRE, 'por la pestaña'); await sfParte('semana'); await sfParte('hoy'); igual(sfDice(), NOMBRE, 'por sus partes'); M.movil.ir('ajustes'); await espera(120); W.history.back(); await hasta(sfPil, 3000, 'de vuelta'); await espera(80); igual(sfDice(), NOMBRE, '«atrás»');
+      // la que acaba de hacerse en el Mac baja al abrir la app
+      const L = M.movil._L, g = L.tareas; L.tareas = g.filter(x => x.id !== 'tktu224hoy'); await sfElige(NOMBRE); await pest(); await tuAviso('tareas', 'tareas'); igual(sfDice(), NOMBRE, 'aún no ha bajado'); await M.movil.releer(); await espera(80); igual([sfDice(), sfVe().includes('TU224 hoy z')], ['Todos', true], 'al bajar');
+      L.tareas = L.tareas.filter(x => x.id !== 'tktu224hoy'); await sfElige(NOMBRE); await pest(); await tuAviso('tareas', 'tareas'); await sfElige(NOMBRE); await M.movil.releer(); await espera(80); igual(sfDice(), NOMBRE, 'elegido después de llegar, manda');
+    }, L4);
+  });
+
+  prueba('SF225', 'Un cliente que ya no está no se cuela en una sesión ni en una reunión nueva (D-862), ni por el filtro ni por el icono: su hoja pide elegirlo; con dos elegidos y uno borrado, el que queda', async () => {
+    await l8En(async () => {
+      const cita = async (tipo, txt) => { await ruCita(tipo, txt); const f = ruFila('ct'); clicCara('#movil .hoja [data-ct-a="no"]'); await ruCierra('«Cancelar»'); return f; }, limpia = async () => { gdEscribe(''); gdTipo('tarea'); await espera(60); };
+      await sfElige(SG_Z); await tuFuera('sf-zeta', async () => { await M.movil.pintar(); for (const t of ['sesion', 'reunion']) { igual(await cita(t, 'TU225 ' + t), 'Elige', t + ', por el filtro'); await limpia(); } }); await M.movil.pintar(); await sfElige('Todos');
+      for (const [marca, sale] of [[[SG_Z], 'Elige'], [[SG_Z, NOMBRE], NOMBRE]]) { gdEscribe('TU225 icono'); await l8Icono(); for (const t of marca) await ruToca(t); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); await tuFuera('sf-zeta', async () => { igual(await cita('sesion', 'TU225 icono'), sale, 'por el icono: ' + marca.join(' y ')); }); await limpia(); await l8Icono(); await ruToca('Sin cliente'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); }
+    });
+  });
+
+  prueba('SF226', '+ › Tarea › Trabajo de la app manda sobre lo que quedó elegido con el icono sin crear nada (D-887): «Personal» o un cliente se van de la barra, sin perder el foco ni lo escrito, y pregunta «¿Para quién?»; lo que se elige con el icono después, vale; con el filtro de un cliente, nace suya', async () => {
+    await l8En(async () => {
+      const elige = async que => { await l8Icono(); if (que === 'Personal') await l8Seg('personal'); else await ruToca(que); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); igual(l8Chip(), que, 'lo elegido'); };
+      for (const que of ['Personal', NOMBRE]) {
+        await elige(que); { const i = W.document.querySelector('.main .mv-nb input[data-nueva]'); i.blur(); i.dataset.nueva = 'trabajo'; const f = gdFoco(); igual([f === i, W.document.activeElement === i, i.isConnected, l8Chip(), gdVe()], [true, true, true, null, true], que + ': al entrar en el campo'); }
+        gdEscribe('TU226 ' + que); gdIntro(); await hasta(ruCol, 3000, que + ': «¿Para quién?»'); await espera(80); igual([l8Hoja(), !!W.document.querySelector('#movil .hoja [data-de="personal"]')], ['¿Para quién?', false], que); await ruToca(SG_Z); await l8Lista(); igual(l8De(await l8Nace('TU226 ' + que)), ['sf-zeta', 'sf-zeta', null, false], que + ': la creada');
+      }
+      gdEscribe('TU226 escrito'); await elige('Personal'); tuApp(); igual([gdIn().value, l8Chip()], ['TU226 escrito', null], 'lo ya escrito'); await elige('Personal'); gdIntro(); await espera(80); ok(!ruHoja(), 'lo elegido después no vale'); igual(l8De(await l8Nace('TU226 escrito')), ['personal', '', null, true], 'lo elegido después');
+      // sin que salte el foco (ya estaba en el campo): al elegir con el icono, o al pulsar Intro
+      await elige('Personal'); gdEscribe('TU226 sin foco'); gdIn().dataset.nueva = 'trabajo'; clicCara('#movil .mv-nb[data-nb="t"] [data-a="ncliente"]'); await hasta(ruCol, 2500, 'el icono, en «Trabajo»'); await espera(80); igual([l8SegVe(), gdIn().dataset.nueva], ['trabajo', ''], 'sin foco, el icono se abre en lo que dijo la app');
+      await l8Seg('personal'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); gdIntro(); igual(sgQ(await l8Nace('TU226 sin foco')), 'personal', 'sin foco, el icono');
+      await elige('Personal'); gdEscribe('TU226 Intro'); gdIn().dataset.nueva = 'trabajo'; gdIntro(); await hasta(ruCol, 3000, 'sin foco, «¿Para quién?»'); await espera(80); await l8Lista(); igual(l8De(await l8Nace('TU226 Intro')), ['', '', null, false], 'sin foco, Intro');
+      await elige('Personal').catch(() => null); await l8Icono(); await l8Seg('trabajo'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»');
+      await sfElige(SG_Z); tuApp('TU226 filtro'); gdIntro(); igual(l8De(await l8Nace('TU226 filtro'))[1], 'sf-zeta', 'con el filtro de un cliente');
+    });
+  });
+
+  // ---- /sin-frontera · lote 14 ----
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

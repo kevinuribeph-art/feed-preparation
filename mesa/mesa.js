@@ -7962,7 +7962,8 @@ ${TK_FUENTES}
         // the confirmation says why it can't be deleted
         const vj = esContenido(cid0) ? ((await idbAll('boards')) || []).filter(b => b.client === cid0 && !tableroLleno(b)) : [];
         const partes = [r.fotos ? `${nOf(r.fotos, 'foto', 'fotos')} de su bandeja${r.carpetas ? ` y ${nOf(r.carpetas, 'carpeta', 'carpetas')}` : ''} (${pesoTxt(r.bytes)})` : '', vj.length ? (vj.length === 1 ? 'su tablero viejo, vacío' : `sus ${vj.length} tableros viejos, vacíos`) : ''].filter(Boolean);
-        if (a.isConnected) { a.dataset.viejos = vj.length ? '1' : ''; if (partes.length) a.textContent = `Confirmar: eliminar y borrar ${partes.join(' y ')}`; }
+        const tk = await tareasDeCli(cid0);   // and the tasks that lose it (D-889): nothing else of them changes
+        if (a.isConnected) { a.dataset.viejos = vj.length ? '1' : ''; a.textContent = `Confirmar: eliminar${partes.length ? ` y borrar ${partes.join(' y ')}` : ''}${tk ? '. ' + tk : ''}`; }
         a.dataset.confirm = '1';
         } finally { a.dataset.mira = ''; }   // a failed reading leaves the button working (second round)
         return;
@@ -9164,7 +9165,9 @@ ${TK_FUENTES}
     };
     // a client in the place of another («Pasar a mensual»): the others stay, and so does its eye
     const cambiar = (r, a, b) => { const v = r.visible; poner(r, clientes(r).map(c => (c === a ? b : c))); if (v !== undefined) r.visible = v; return r; };
-    return { clientes, personal, quien, poner, cambiar, lista, vale };
+    // a task just made without some of the clients asked for, because they are no longer in the Mesa: the line that says so, or '' (D-837, D-888)
+    const sin = (pide, r) => { const n = pide.length - clientes(r).length; return n > 0 ? `La tarea se ha creado sin ${pide.length === 1 ? 'su cliente: ya no está' : n === 1 ? 'uno de sus clientes: ya no está' : `${n} de sus clientes: ya no están`} en la Mesa.` : ''; };
+    return { clientes, personal, quien, poner, cambiar, lista, vale, sin };
   })();
   // the dropdown (Mac and iPhone, D-640): each state with someone, in its order, with its count; and the one chosen, or, if it
   // emptied, the first with someone
@@ -11675,8 +11678,8 @@ ${TK_FUENTES}
     const pide = o.personal === true ? [] : DE_QUIEN.lista(o.clientes);
     const r = await M.personal.tarea({ txt: String(o.txt).replace(/\s*\n\s*/g, ' '), tipo: 'tarea', id: o.id, fecha: o.fecha || '', hora: o.hora || '', ...(o.personal === true ? { personal: true } : { clientes: pide }), fuera });
     if (!r) return { error: locked ? 'sin turno' : 'no se pudo crear' };
-    const faltan = pide.length - DE_QUIEN.clientes(r).length;
-    return { ok: true, id: r.id, avisos: faltan > 0 ? [`La tarea se ha creado sin ${pide.length === 1 ? 'su cliente: ya no está' : faltan === 1 ? 'uno de sus clientes: ya no está' : `${faltan} de sus clientes: ya no están`} en la Mesa.`] : [] };
+    const sin = DE_QUIEN.sin(pide, r);
+    return { ok: true, id: r.id, avisos: sin ? [sin] : [] };
   }
   async function operarMovil0(op) {
     if (!MOVIL && !deFinanzas(op)) return { error: 'solo en el móvil' };
@@ -13301,6 +13304,14 @@ ${TK_FUENTES}
     }
     return n;
   };
+  // what deleting a client does to its tasks (D-889), or '' without any: the ones left without a client (theirs only, or shared with others already gone)
+  // and the shared ones that lose it. Also the done ones: they lose it all the same. A sporadic client with tasks can't be deleted
+  async function tareasDeCli(c) {
+    const l = (await idbAll('tareas')) || [], hay = new Set([...CL.map(x => x.id), ...l.filter(r => r && r.tipo === 'esporadico').map(r => r.id)]); hay.delete(c);
+    const suyas = l.filter(r => r && r.tipo === 'tarea' && DE_QUIEN.clientes(r).includes(c)), otras = suyas.filter(r => DE_QUIEN.clientes(r).some(x => hay.has(x))).length, solas = suyas.length - otras;
+    const a = solas ? `${nOf(solas, 'tarea se queda', 'tareas se quedan')} sin cliente` : '';
+    return otras ? `${a ? a + ' y ' : ''}${a ? nOf(otras, 'compartida lo pierde', 'compartidas lo pierden') : nOf(otras, 'tarea compartida lo pierde', 'tareas compartidas lo pierden')}` : a;
+  }
   async function resumenBandeja(c) {
     const r = (await idbGet('bandejas', c)) || {}, ids = [...new Set([...(r.tray || []), ...enCarpetas(r.carpetas)])].filter(f => !fijo(f));
     return { fotos: ids.length, carpetas: (r.carpetas || []).filter(x => !x.fija).length, bytes: await pesoDe(ids) };

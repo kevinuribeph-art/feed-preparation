@@ -49154,6 +49154,43 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
+  prueba('SF227', 'En el Mac, si el cliente elegido para una tarea nueva se borra antes de guardarla, nace sin él y lo dice, con las palabras de lo que trae Finanzas (D-888): desde la barra, con el icono o con la pregunta, de uno y de varios; desde la ventana de un día; si no falta nadie, si es personal o sin cliente, nada', async () => {
+    await sqMac(async () => {
+      const dice = () => (qa('.toasts .toast span').map(sqTxt).filter(x => /se ha creado sin/.test(x)).pop() || null), quita = () => qa('.toasts .toast').forEach(t => t.remove());
+      const crea = async (txt, fuera, sale, de, que) => { quita(); await tuFuera(fuera, async () => { sqIntro(txt); const t = await geTarea(txt); await espera(120); igual([dice(), await sqDe(t.id)], [sale, de], que); }); }, elige = async (...l) => { (q('.pp-nde') || q('.pp-nueva .pp-ib[data-pp="ncli"]')).click(); await dqMarca(...l); await dqPulsa('listo'); await espera(40); };
+      await geNueva('2026-11-20', ''); await espera(60); await elige('sf-zeta'); await crea('SF227 uno', 'sf-zeta', 'La tarea se ha creado sin su cliente: ya no está en la Mesa.', ['', null, false], 'de uno');
+      await elige(CLIENTE, 'sf-zeta'); await crea('SF227 dos', 'sf-zeta', 'La tarea se ha creado sin uno de sus clientes: ya no está en la Mesa.', [CLIENTE, null, false], 'de dos');
+      await elige(CLIENTE); await crea('SF227 nadie falta', 'sf-zeta', null, [CLIENTE, null, false], 'no falta ninguno'); quita(); sqIntro('SF227 personal'); await dqPulsa('personal'); await geTarea('SF227 personal'); await espera(120); igual(dice(), null, 'personal');
+      quita(); sqIntro('SF227 pregunta'); await dqPulsa('trabajo'); await dqMarca('sf-largo', 'sf-zeta', CLIENTE); await tuFuera('sf-largo', () => tuFuera('sf-zeta', async () => { await dqPulsa('listo'); const t = await geTarea('SF227 pregunta'); await espera(120); igual([dice(), await sqDe(t.id)], ['La tarea se ha creado sin 2 de sus clientes: ya no están en la Mesa.', [CLIENTE, null, false]], 'con la pregunta, de tres'); }));
+      quita(); sqIntro('SF227 sin cliente'); await dqPulsa('trabajo'); await dqPulsa('listo'); await geTarea('SF227 sin cliente'); await espera(120); igual(dice(), null, 'sin cliente');
+      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80); await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-06"]'), 2000, 'el día 6')); await sqQuieto(M._in.root()); { const i = geIn(); i.focus(); i.value = 'SF227 del día'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); naTecla(i, 'Enter'); }
+      await dqPulsa('trabajo'); await dqMarca('sf-zeta'); quita(); await tuFuera('sf-zeta', async () => { await dqPulsa('listo'); const t = await geTarea('SF227 del día'); await espera(150); igual([dice(), await sqDe(t.id)], ['La tarea se ha creado sin su cliente: ya no está en la Mesa.', ['', null, false]], 'en la ventana del día'); });
+      { const a = qa('.toasts .toast').pop(), b = a.getBoundingClientRect(); a.style.pointerEvents = 'auto'; const o = D.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); ok(o && o.closest('.toast'), 'el aviso queda debajo de la ventana del día'); }
+    });
+  });
+
+  prueba('SF228', 'Los iconos de los cobros miden lo mismo cargue antes el módulo que cargue (D-890): en la ficha de un cliente y en la página de un esporádico, con cada orden de los estilos, igual, y el de «Cobro», 16 px, lo que mide con su módulo solo', async () => {
+    await sgMac(async () => {
+      await hasta(() => M.cobrosUI && M.campanas !== undefined, 8000, 'los módulos'); await sgEsp('es-sf228', 'Esporádico SF228'); await epAbre('es-sf228'); await hasta(() => q('.co-esp .pp-cmas svg'), 4000, 'la página de un esporádico'); await sqQuieto(M._in.root());
+      const st = [...D.querySelectorAll('style')], de = re => st.find(x => re.test(x.textContent)), co = de(/#mesa \.co-cuota\{/), pp = de(/#mesa \.pp-cmas\{/); ok(co && pp && co !== pp, 'no encuentro los estilos de los dos módulos');
+      const mide = () => qa('.co svg, .co-pagos svg, .pp-mi svg').map(x => { const c = W.getComputedStyle(x); return [x.closest('button') ? sqTxt(x.closest('button')) || x.closest('button').getAttribute('aria-label') : '', c.width, c.height]; }), pa = pp.parentNode, sg = pp.nextSibling, orden = async () => { const l = []; for (const f of [() => co.after(pp), () => co.before(pp)]) { f(); l.push(mide()); } if (sg && sg !== pp) sg.before(pp); else pa.append(pp); return l; };
+      let [a, b] = await orden(); ok(a.length > 0, 'nada que medir'); igual(a, b, 'la página de un esporádico, con el otro orden'); igual(a.find(x => x[0] === 'Cobro'), ['Cobro', '16px', '16px'], 'el de «Cobro»');
+      M.personal.cerrar(); await coFicha(CLIENTE, 'cobros'); await hasta(() => q('.co-mas svg, .co [data-co="nuevo-ses"] svg'), 4000, 'los cobros de su ficha'); [a, b] = await orden(); ok(a.length > 0, 'nada que medir en su ficha'); igual(a, b, 'la ficha de un cliente, con el otro orden'); M._in.closeDetail();
+    });
+  });
+
+  prueba('SF229', '«Eliminar cliente» dice las tareas que lo pierden (D-889): cuántas se quedan sin cliente y cuántas compartidas lo pierden, también las hechas, solo si hay alguna; una compartida solo con uno que ya no está se queda sin cliente; lo que se borra y cuándo no cambia, y las tareas siguen; el botón cabe', async () => {
+    await sgMac(async () => {
+      const ficha = async () => { M._in.closeDetail(); await coFicha('sf-nada', 'datos'); return hasta(() => q('.detail [data-act="delclient"]'), 3000, '«Eliminar cliente»'); }, dice = async () => { const b = await ficha(); igual(sqTxt(b), 'Eliminar cliente', 'antes de pulsar'); b.click(); await hasta(() => b.dataset.confirm === '1', 3000, 'la confirmación'); return [sqTxt(b), b]; }, t = o => M.personal.tarea({ txt: 'SF229', ...o });
+      igual((await dice())[0], 'Confirmar: eliminar', 'sin tareas'); const a = await t({ cliente: 'sf-nada' }); igual((await dice())[0], 'Confirmar: eliminar. 1 tarea se queda sin cliente', 'una');
+      const b = await t({ clientes: [CLIENTE, 'sf-nada'] }); igual((await dice())[0], 'Confirmar: eliminar. 1 tarea se queda sin cliente y 1 compartida lo pierde', 'una y una compartida');
+      const c = await t({ cliente: 'sf-nada', fecha: '2026-11-05' }); await M.personal.hecha(c.id); await t({ clientes: ['sf-nada', 'sf-zeta'] }); await t({ cliente: CLIENTE }); await t({ personal: true }); await M.personal.tarea({ tipo: 'nota', txt: 'SF229 nota', cliente: 'sf-nada' }); igual((await dice())[0], 'Confirmar: eliminar. 2 tareas se quedan sin cliente y 2 compartidas lo pierden', 'también la hecha');
+      await tuFuera('sf-zeta', async () => igual((await dice())[0], 'Confirmar: eliminar. 3 tareas se quedan sin cliente y 1 compartida lo pierde', 'compartida con uno que ya no está'));
+      const [, bt] = await dice(), f = bt.closest('form').getBoundingClientRect(), g = bt.closest('.row').querySelector('[type="submit"]').getBoundingClientRect(), z = bt.getBoundingClientRect(); ok(z.left >= f.left - 1 && z.right <= g.left && g.right <= f.right + 1 && bt.scrollWidth <= bt.clientWidth + 1 && bt.scrollHeight <= bt.clientHeight + 1, 'el botón no cabe: ' + json([z, g, f]));
+      bt.click(); await hasta(() => !M._in.CL.find(x => x.id === 'sf-nada'), 4000, 'no se elimina'); igual((await geTareas()).filter(x => x.txt === 'SF229').length, 6, 'las tareas'); igual([(await sgT(a.id)).cliente, (await sgT(b.id)).clientes], ['sf-nada', [CLIENTE, 'sf-nada']], 'lo guardado cambia');
+    });
+  });
+
   // ---- /sin-frontera · lote 14 ----
 
   window.pasarBateria = pasar;

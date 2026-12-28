@@ -495,6 +495,7 @@
   // a client: one with a board (the mesa's) or a sporadic one (D-207), never in the tabs nor where the clients with a board are read
   const esps = () => [...TK.values()].filter(k => k.tipo === 'esporadico' && !k.pasado && !k._b).sort((a, b) => String(a.txt).localeCompare(String(b.txt), 'es'));
   const espDe = id => { const k = id && TK.get(id); return k && k.tipo === 'esporadico' && !k.pasado ? { id: k.id, name: k.txt, esporadico: true } : null; };
+  const hayCli = id => (I().CL || []).some(c => c.id === id) || !!espDe(id);   // in the Mesa now: the page's own reading may still have one just deleted (D-888)
   const cliDe = id => ((D && D.CL) || []).find(c => c.id === id) || (I().CL || []).find(c => c.id === id) || espDe(id);   // the page's reading may be older than a client made since (D-285: from the board)
   // whose a thing is: the core's one rule (DE_QUIEN, D-834). A session has several clients (D-217), a task none, one or several, or it
   // is personal, and a note one; one saved before the 4.24 still says `cliente`
@@ -1619,7 +1620,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (o.fecha && /^\d{4}-\d{2}-\d{2}$/.test(o.fecha) && tipo === 'tarea') { r.fecha = o.fecha; if (/^\d{2}:\d{2}$/.test(o.hora || '')) r.hora = o.hora; }   // its hour, only with a date (D-384)
     // whose: personal, or its clients (only those there are); `cliente`, as always, one (D-834)
     if (o.personal === true && tipo === 'tarea') ponerDe(r, 'personal');
-    else { const l = (Array.isArray(o.clientes) && tipo === 'tarea' ? o.clientes : [o.cliente]).filter(c => c && cliDe(c)); if (l.length) ponerDe(r, l); }
+    else { const l = (Array.isArray(o.clientes) && tipo === 'tarea' ? o.clientes : [o.cliente]).filter(c => c && hayCli(c)); if (l.length) ponerDe(r, l); }
     if (Array.isArray(o.fotos) && o.fotos.length && tipo === 'tarea') r.fotos = o.fotos.slice();
     return (await hacer([{ id: r.id, despues: r }], undefined, o.cli, o.fuera)) ? r : null;   // cli: made from a board's day, its ⌘Z reaches it (D-373, review of lot 5)
   }
@@ -2461,6 +2462,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (creandoCampo) return; creandoCampo = true;
     try { await crearDesdeCampo0(q); } finally { creandoCampo = false; }
   }
+  // the client chosen for a new task was deleted before saving it: it is made without them, and says so, as what Finanzas makes (D-888)
+  const decirSin = (pide, r) => { const t = r && I().deQuien.sin(I().deQuien.lista(pide), r); if (t) I().toast(t, { ms: 6000, key: 'pp-sincli' }); };
   async function crearDesdeCampo0(q) {
     const inp = campoN(), txt = inp ? inp.value.trim() : '', N = st.nueva, de = q !== undefined ? q : nuevaDe();
     if (!txt) return;
@@ -2470,6 +2473,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     // its aviso, once the task is made: a personal one's own (D-876), or the one chosen with the bell (D-588), but not for a day gone past meanwhile: it can't arrive
     const suyo = de === PERS && N.aviso === undefined ? avPers() : null, pasa = r.fecha && M.avisos && M.avisos.paso && M.avisos.paso(r.hora ? I().madridISO(r.fecha, r.hora) : r.fecha);
     if (suyo || (Array.isArray(N.aviso) && r.fecha && !pasa)) await avisoNueva(r.id, suyo || N.aviso);
+    if (de !== PERS) decirSin(de, r);
     st.nueva = nuevaVacia();
     if (inp && inp.value.trim() === txt) inp.value = '';   // what was typed meanwhile stays
     pintar();
@@ -3011,7 +3015,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     // a day's window (calendario.js, D-584): a task with a title, that day and that client, made at once; the record or null
     // «¿Personal o trabajo?» for who makes a task somewhere else (the day's window, D-875): {ancla, foco, alElegir({personal} or {clientes})}
     pregunta: { abrir: o => abrirDQ({ ancla: o.ancla, foco: o.foco, q: null, cara: 'pregunta', poner: q => o.alElegir(comoDe(q)) }), abierta: () => !!DQ, suya: t => !!(DQ && t && DQ.pop.contains(t)), cerrar: () => cerrarDQ(false) },
-    crearTarea: async (o = {}) => { if (!st.on) await cargarTK(); const r = await nuevaTarea({ txt: o.txt, fecha: o.fecha, hora: o.hora, cliente: o.cliente, clientes: o.clientes, personal: o.personal, cli: o.cli }); if (r && o.personal === true) await avisoNueva(r.id, avPers()); if (r && st.on && page) { if (ocupada()) pendiente = true; else pintar(); } return r; },   // the page open (Semana, Mes): drawn with it, and the window's list with it (ratón, lot 5)
+    crearTarea: async (o = {}) => { if (!st.on) await cargarTK(); const r = await nuevaTarea({ txt: o.txt, fecha: o.fecha, hora: o.hora, cliente: o.cliente, clientes: o.clientes, personal: o.personal, cli: o.cli }); if (r && o.personal === true) await avisoNueva(r.id, avPers()); else decirSin(Array.isArray(o.clientes) ? o.clientes : [o.cliente], r); if (r && st.on && page) { if (ocupada()) pendiente = true; else pintar(); } return r; },   // the page open (Semana, Mes): drawn with it, and the window's list with it (ratón, lot 5)
     // «Nuevo cliente · Esporádico» of the symbol's menu (D-289): made as always (D-207), then the page on «Esporádicos»
     nuevoEsporadico: async nombre => {
       const n = String(nombre || '').trim().slice(0, 60); if (!n) return { error: 'Escribe el nombre del cliente.' };

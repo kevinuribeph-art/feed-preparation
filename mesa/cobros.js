@@ -862,6 +862,7 @@
 #mesa .co{container-type:inline-size;font-size:13px;color:var(--ink)}
 #mesa .card.ec2{--co-sep:var(--line2);--co-hov:var(--bg-2)}:root[data-theme="dark"] #mesa .card.ec2,#mesa[data-theme="dark"] .card.ec2{--co-sep:var(--line);--co-hov:var(--bg)}
 #mesa .co svg,#mesa .co-pagos svg,#mesa .co-mf svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--i-trazo);stroke-linecap:round;stroke-linejoin:round}
+#mesa .co .pp-cmas svg{width:16px;height:16px}   /* «+ Cobro» on a sporadic client's page: personal.js gives that button 14 px with this same weight, and the size was that of whichever loaded last (D-890) */
 #mesa .co svg *,#mesa .co-pagos svg *{vector-effect:non-scaling-stroke}
 #mesa .co-cuota{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
 #mesa .co-acu-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 10px}#mesa .co-acu-t h4{margin:0;font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}#mesa .co-acu-t>span{font-size:12.5px;color:var(--mute)}

@@ -247,7 +247,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-213 · 17/11 · Lo que se escribe, una línea fina: lo que se escribe dentro de la página personal (las tarjetas de… → D-453, D-614
 - D-214 · 17/11 · Planos y Vídeos como títulos: las pestañas de «Planos» llevan la letra, el tamaño y el peso del… → D-231
 - D-216 · 17/11 · El asa del separador: con dos columnas, la columna derecha de la hoja va 20 px más adentro, para…
-- D-217 · 17/11 · Varios clientes en una sesión: una sesión puede ser de varios clientes: en la cabecera de la hoja y… → D-371
+- D-217 · 17/11 · Varios clientes en una sesión: una sesión puede ser de varios clientes: en la cabecera de la hoja y… → D-371, D-874
 - D-218 · 17/11 · Fecha de fin de una sesión: sin fin, la pieza de fecha y hora se ve como antes; al pasar el ratón o… → D-632
 - D-219 · 17/11 · La sesión en el calendario de las publicaciones: en el calendario del tablero de cada cliente… → D-229, D-373, D-632
 - D-220 · 17/11 · Plantillas de equipo: Varias plantillas de material con nombre, cada una un registro `tipo…
@@ -400,7 +400,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-368 · 26/11 · Tres fallos sueltos: el icono de reunión en «Esporádicos», sin «Inicio de ciclo» en uno de solo contenido y la factura con solo vencimiento
 - D-369 · 26/11 · Fotos y logos rotos en Safari por una dirección `blob:` ya soltada: arreglo de raíz al bajar las fotos y una red de seguridad
 - D-370 · 26/11 · Una Publicada tampoco cambia de encuadre ni de formato: ningún camino (botones de formato, zoom, reencuadre, cambiar el tipo…)
-- D-371 · 26/11 · Tareas con el formato de Avisos: la Lista de Tareas va en grupos, como Avisos: «Se ha pasado» (solo… → D-411
+- D-371 · 26/11 · Tareas con el formato de Avisos: la Lista de Tareas va en grupos, como Avisos: «Se ha pasado» (solo… → D-411, D-877
 - D-372 · 26/11 · Un solo indicador junto a «Calendario»: la pastilla: donde salía «N vencidas», un punto y un… → D-418
 - D-373 · 26/11 · Arrastrar sesiones, reuniones, tareas y entregas en los calendarios: Qué y dónde: como una… → D-412
 - D-374 · 26/11 · El importe es lo que cobra Kevin más el IVA: Qué se guarda: un acuerdo y una factura pueden llevar…
@@ -540,11 +540,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-580 · 03/12 · La barra de Tareas crea los cuatro: en Tareas del iPhone, la barra de arriba crea una tarea, una… → D-765, D-766, D-800, D-862
 - D-581 · 03/12 · La campana de una tarea nueva y el aviso de una sesión nueva: en la barra, una tarea con fecha… → D-800
 - D-582 · 03/12 · Crear en el día del calendario de un cliente: en el calendario del mes de un cliente en el iPhone…
-- D-584 · 05/12 · La ventana del día crea: en todos los calendarios del Mac (el del tablero, el de «Solo contenido»…
+- D-584 · 05/12 · La ventana del día crea: en todos los calendarios del Mac (el del tablero, el de «Solo contenido»… → D-875
 - D-585 · 05/12 · El clic derecho de un día, el de su ventana: en Semana y Mes de Tareas y en el calendario de una… → D-613
 - D-586 · 05/12 · Las tareas de un cliente en sus calendarios: en el calendario del tablero, en el de «Solo…
 - D-587 · 05/12 · «Reunión» en el «/» del campo de Tareas, con la fecha del campo: en el campo «Nueva tarea» de…
-- D-588 · 05/12 · La campana del campo «Nueva tarea» del Mac: en el campo «Nueva tarea» de Tareas, con una fecha que…
+- D-588 · 05/12 · La campana del campo «Nueva tarea» del Mac: en el campo «Nueva tarea» de Tareas, con una fecha que… → D-876
 - D-590 · 05/12 · El fin de una tarea, el dato: una tarea puede durar varios días: gana `fin` (`{ fecha }`, solo un…
 - D-591 · 05/12 · Una tarea de varios días en el Mac: en la Lista, una sola fila con sus días («4 – 6 dic», «28 nov –… → D-632
 - D-592 · 05/12 · El fin de una tarea desde el iPhone: en la hoja de una tarea con fecha, la fila «Hasta», apagada de…
@@ -703,7 +703,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-836 · 27/12 · IndexedDB 43 y archivo v38: una tarea personal o de varios clientes; en «Exportar todo», la de varios va en el archivo de cada uno y la personal, en «General»
 - D-837 · 27/12 · `tareaHora`, `tareaClientes`, `tareaPersonal` y `tareaCrear`, en la cola `mesa-movil-ops14`; el id de `tareaCrear` (`tk` + 6 a 24 minúsculas o cifras) lo pone quien la pide y se crea una vez
 - D-838 · 27/12 · Una tarea de dos clientes sale en la fila de cada uno; con el ojo, ninguno ve el nombre del otro, y cambiar de quién es lo cierra; las personales, en «Hoy» y «Avisos», sin cliente
-- D-839 · 27/12 · Una tarea de varios clientes dice sus nombres con « · » donde hoy va uno; el desplegable y la rueda los llevan juntos en una opción → D-860, D-863, D-864
+- D-839 · 27/12 · Una tarea de varios clientes dice sus nombres con « · » donde hoy va uno; el desplegable y la rueda los llevan juntos en una opción → D-860, D-863, D-864, D-871, D-877
 - D-840 · 27/12 · Un cambio del iPhone sobre un texto que el Mac cambió mientras tanto se pregunta: solo dos fechas se comparan como fechas
 - D-846 · 27/12 · El buzón (esquema `mesa` 12): lo que se cambia en Finanzas se deja en `mesa.buzon` con `mesa_buzon_dejar` y solo quien tiene la Mesa lo toma, en orden por cosa y una vez; la puerta, la de la Mesa
 - D-847 · 27/12 · La Mesa con el turno aplica lo pedido como una operación más: sin ⌘Z, sin preguntas (lo que choca se rechaza), sin mover lo que Kevin tiene entre manos, y «hecha» solo cuando ya ha subido
@@ -719,6 +719,14 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-864 · 27/12 · En la ficha de una tarea del iPhone, «Personal» | «Trabajo» sobre la rueda; solo cuenta tocar, girar es mirar; nada cambia hasta «Guardar»
 - D-865 · 27/12 · Una personal hecha en el iPhone nace con su aviso «A su hora», o sin ninguno si las tareas están apagadas; lo elegido en su campana manda
 - D-866 · 27/12 · Con `data-nueva="trabajo"` en el campo de la barra, puesto por la app antes del foco, la siguiente tarea va derecha a «¿Para quién?»
+- D-870 · 28/12 · En el Mac, Intro en «Nueva tarea» sin decir de quién es pregunta debajo «¿Personal o trabajo?»; no pregunta con un filtro puesto ni si ya se dijo; Esc o un clic fuera no guardan y lo escrito sigue
+- D-871 · 28/12 · Los clientes de una tarea, en el Mac, en una lista con marcas («Sin cliente» primero), burbujas arriba y «Listo»: tras «Trabajo», en el icono de la persona y en la ficha
+- D-872 · 28/12 · «Personal» en el filtro de Tareas del Mac, detrás de «Todos», si hay alguna; lo que se crea con él nace personal; un filtro que se queda sin nada vuelve a «Todos»
+- D-873 · 28/12 · Una tarea que nace en su ficha del Mac lleva «Personal» y «Trabajo» donde va el cliente; cerrada sin elegir, de trabajo sin cliente
+- D-874 · 28/12 · «/tarea» en una sesión lleva todos sus clientes, con un solo ojo para sus esporádicos
+- D-875 · 28/12 · La ventana de un día de Tareas, sin filtro, pregunta igual que la barra y sigue abierta; en el calendario de un cliente no pregunta
+- D-876 · 28/12 · Una personal hecha en el Mac nace con su aviso «A su hora», o sin ninguno si las tareas están apagadas; lo elegido en su campana manda
+- D-877 · 28/12 · En la Lista de Tareas del Mac, debajo del texto, el maletín y sus clientes («Trabajo» sin ninguno); una personal, nada; Semana, Mes y Avisos siguen igual
 - D-878 · 27/12 · Finanzas crea un cobro suelto (con su concepto) o el de una sesión sin cobro (`cobNuevo`, Mesa 5.36): igual que «+ Cobro» del Mac, sin emitir salvo que lleve fechas; nunca de una reunión ni de un acuerdo
 - D-879 · 27/12 · Finanzas cambia el importe (`cobCantidad`): la base si el cobro lleva su IVA aparte y el total si no, como en el Mac; se compara el importe con su base y su IVA, y nunca por el orden de las claves
 - D-880 · 27/12 · Finanzas emite un cobro o le quita las fechas (`cobFechas`: «Emitida» y «Vence» juntas, cada una un día o vacía); `cobVence` sigue sin poder vaciarse

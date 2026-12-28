@@ -12858,7 +12858,7 @@
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
       await paginaAbierta();
       await ppClic('.pp-tabs [data-p="tareas"]');
-      const inp = q('[data-pp="nueva"]'); inp.value = 'Llamar a la imprenta'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const inp = q('[data-pp="nueva"]'); inp.value = 'Llamar a la imprenta'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       await hasta(async () => (await M.personal.tareas()).some(t => t.txt === 'Llamar a la imprenta'), 3000, 'la tarea con Enter');
       const vieja = await M.personal.tarea({ txt: 'Vencida de octubre', fecha: '2026-10-01' }), hoyT = await M.personal.tarea({ txt: 'De hoy', fecha: '2026-11-10', cliente: CLIENTE });
       const lejos = await M.personal.tarea({ txt: 'De Navidad', fecha: '2026-12-25' }), ayer = await M.personal.tarea({ txt: 'Hecha hoy', fecha: '2026-11-09' });
@@ -12927,7 +12927,7 @@
       soltar(q('.pp-nueva')); await hasta(() => M.personal.estado().nueva.fotos === 1, 6000, 'la foto en «Nueva tarea»');
       soltar(q('.pp-cifras')); soltar(q('.appbar .tabs')); await espera(600);
       igual(bandeja(), b0, 'una foto llegó a la bandeja');
-      const inp = q('[data-pp="nueva"]'); inp.value = 'Nueva con foto'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const inp = q('[data-pp="nueva"]'); inp.value = 'Nueva con foto'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       await hasta(async () => (await M.personal.tareas()).some(k => k.txt === 'Nueva con foto' && k.fotos && k.fotos.length === 1), 3000, 'la tarea nueva con su foto');
       ok(q(`.pp-tk[data-tid="${t.id}"] .pp-tfo img`), 'la miniatura no sale');
     } finally { paginaCerrada(); await sinTareas(); }
@@ -12937,7 +12937,7 @@
     await tablero([pub(1)]); await sinTareas();
     try {
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
-      const inp = q('[data-pp="nueva"]'); inp.value = 'Idea general'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const inp = q('[data-pp="nueva"]'); inp.value = 'Idea general'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       const t = await hasta(async () => (await M.personal.tareas()).find(n => n.txt === 'Idea general'), 3000, 'lo escrito en el campo'); igual(t.tipo, 'tarea', 'el campo hace otra cosa');
       const g = await M.personal.tarea({ tipo: 'nota', txt: 'General' }), c = await M.personal.tarea({ tipo: 'nota', txt: 'Del cliente', cliente: CLIENTE }); await M.personal.render();
       const nids = () => qa('.pp-tareas [data-nid]').map(x => x.dataset.nid).sort(); igual(nids(), [g.id, c.id].sort(), 'con «Todos»');
@@ -13066,8 +13066,8 @@
       dia.click(); await espera(60);
       igual([M.personal.estado().nueva.fecha, q('[data-pp="nueva"]') === inp, inp.value], [v, true, 'Con fecha'], 'elegir el día redibujó la página o no quedó');
       q('[data-pp="ncli"]').click(); await espera(60);
-      ok(M.controles.abierto() && M.controles.abierto().tipo === 'sel', 'tras elegir el día, el icono de cliente no abre su desplegable');
-      M.controles.cerrar();
+      ok(dqPop() && dqPop().querySelector('.pp-dql') && !M.controles.abierto(), 'tras elegir el día, el icono de cliente no abre sus clientes');   // al día a propósito (D-871): su globo, no un desplegable
+      naTecla(D.activeElement, 'Escape'); ok(!dqPop(), 'Esc no lo cierra');
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -13092,12 +13092,12 @@
       await M.personal.render();
       ok(q('.pp-cifras') === marca, 'el repaso redibujó la página sin cambios');
       q('[data-pp="ncli"]').click(); await espera(60);
-      ok(M.controles.abierto(), 'no se abrió el desplegable');
+      ok(dqPop(), 'no se abrieron sus clientes');   // al día a propósito (D-871): su globo, no un desplegable
       await M.personal.tarea({ txt: 'Llega mientras se elige' });   // algo cambia
       await M.personal.render();
-      ok(M.controles.abierto() && M.controles.abierto().tipo === 'sel', 'el repaso cerró el desplegable');
-      M.controles.cerrar(); D.body.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true })); await espera(80);   // se cierra con un clic: sin esperar al repaso siguiente
-      ok(qa('.pp-tk .pp-tt').some(t => t.textContent === 'Llega mientras se elige'), 'lo dejado para después no se dibujó al cerrar el desplegable');
+      ok(dqPop(), 'el repaso cerró sus clientes');
+      D.body.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); D.body.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true })); await espera(80); ok(!dqPop(), 'un clic fuera no los cierra');   // se cierra con un clic: sin esperar al repaso siguiente
+      ok(qa('.pp-tk .pp-tt').some(t => t.textContent === 'Llega mientras se elige'), 'lo dejado para después no se dibujó al cerrarlos');
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -13179,6 +13179,13 @@
 
 
   const ppCard = () => q('.pp-ov:not(.sale) .pp-card');
+  // «¿Personal o trabajo?» y sus clientes (D-870, D-871): el globo, un botón suyo, una fila (por su clave; '', «Sin cliente») y contestar.
+  // Desde el lote 9 de «Sin frontera» (al día a propósito), Intro en «Nueva tarea» sin decir de quién es lo pregunta: donde una prueba de antes creaba así, contesta «Trabajo», sin cliente
+  const dqPop = () => q('#mesa > .pp-dq'), dqBoton = k => { const p = dqPop(); return p && p.querySelector(`[data-dq="${k}"]`); }, dqFila = c => { const p = dqPop(); return p && p.querySelector(`.mx-o[data-c="${c}"]`); };
+  const dqPulsa = async k => { const b = await hasta(() => dqBoton(k), 2000, 'en el globo, «' + k + '»'); b.click(); await espera(40); };
+  const dqMarca = async (...l) => { for (const c of l) { const f = await hasta(() => dqFila(c), 2000, 'en la lista, «' + c + '»'); f.click(); await espera(20); } };
+  const dqElegidos = () => { const p = dqPop(); return p && [...p.querySelectorAll('.pp-dqb')].map(b => b.dataset.c); };
+  const dqTrabajo = async (...l) => { await dqPulsa('trabajo'); await dqMarca(...l); await dqPulsa('listo'); };
   const ppTecla = (key, o = {}) => W.dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
   const ppRaton = (el, ty, detail, o = {}) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new W.MouseEvent(ty, { bubbles: true, cancelable: true, detail, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ...o })); };
   const ppLeer = () => M.personal._p.editar(false);   // back to reading without closing (since D-209 Esc closes, also writing)
@@ -13222,7 +13229,7 @@
       const f = ppCard().querySelector('.pp-cfecha'), c = ppCard().querySelector('.pp-ccli');
       ok(f && c, 'en edición no se cambian la fecha ni el cliente');
       f.value = '2026-10-08'; f.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
-      c.value = ''; c.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
+      c.click(); await dqMarca(''); await dqPulsa('listo'); await espera(80);   // al día a propósito (D-871): la lista de sus clientes
       let k = (await M.personal.tareas()).find(x => x.id === t.id);
       igual([k.fecha, k.cliente || null], ['2026-10-08', null], 'la fecha o el cliente no se guardan');
       ppRaton(q('.pp-ov:not(.sale)'), 'click', 1, { clientX: 5, clientY: 5 }); await espera(200);
@@ -13253,7 +13260,7 @@
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       const t = await M.personal.tarea({ txt: 'Preparar la sesión', fecha: '2026-10-03' }), t2 = await M.personal.tarea({ txt: 'Sin nada', fecha: '2026-10-03' }); await M.personal.render();
       const rec = async () => (await M.personal.tareas()).find(k => k.id === t.id);
-      ok(!q(`.pp-tk[data-tid="${t.id}"] .pp-col`) && !q(`.pp-tk[data-tid="${t2.id}"] .pp-col`), 'sin detalles ni subtareas la línea cambia');
+      ok([t, t2].every(k => { const f = q(`.pp-tk[data-tid="${k.id}"]`); return f && !f.querySelector('.pp-pg, .pp-tdet') && f.querySelector('.pp-tqn'); }), 'sin detalles ni subtareas la línea lleva algo más que de quién es (al día a propósito, D-877)');
       ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(30);
       ok(ppCard().querySelector('.pp-cd.vacio') && /Detalles/.test(ppCard().querySelector('.pp-cd').textContent) && ppCard().querySelector('[data-pp="cmas"]'), 'en grande no salen «Detalles» ni «+ Subtarea»');
       // «+ Subtarea» leyendo pasa a edición con la nueva escribiéndose
@@ -14489,7 +14496,7 @@
       ok(!q('.mx-calpop.on'), 'elegir el día no cierra el calendario');
       igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora], ['2026-10-05', '10:30'], 'la hora escrita antes del día');
       igual(q('.pp-ncampo[data-k="fecha"] .pp-hsuf').textContent, '· 10:30', 'la hora junto a la fecha');
-      const nin = q('[data-pp="nueva"]'); nin.value = 'Llamar al proveedor'; hrTecla(nin, 'Enter'); await espera(250);
+      const nin = q('[data-pp="nueva"]'); nin.value = 'Llamar al proveedor'; hrTecla(nin, 'Enter'); await dqTrabajo(); await espera(250);
       const t = (await M.personal.tareas()).find(k => k.txt === 'Llamar al proveedor');
       igual([t.fecha, t.hora], ['2026-10-05', '10:30'], 'la tarea nueva con su hora');
       igual([M.personal.estado().nueva.fecha, M.personal.estado().nueva.hora], ['', ''], 'la fila de «Nueva tarea» se queda con la hora');
@@ -15080,7 +15087,7 @@
       cn = ppCard().querySelector('[data-pp="cn"]'); ppRaton(cn, 'click', 2); ppRaton(cn, 'dblclick', 2); await espera(40);
       cn = ppCard().querySelector('[data-pp="cn"]'); cn.focus(); naFin(cn); await naEscribe(cn, '\n/tarea'); naTecla(cn, 'Enter'); await espera(260);
       ok(ppCard() && ppCard().getAttribute('aria-label') === 'Tarea' && ppCard().classList.contains('ed') && D.activeElement.dataset.pp === 'ct', 'no se abre la tarea nueva escribiendo su título');
-      ok(/Cliente de prueba/.test(ppCard().querySelector('.pp-ccli') && ppCard().querySelector('.pp-ccli').selectedOptions[0].textContent), 'la tarea nueva no lleva el cliente de la nota');
+      ok(/Cliente de prueba/.test((ppCard().querySelector('.pp-ccli') || {}).textContent), 'la tarea nueva no lleva el cliente de la nota');
       const n0 = (await M.personal.tareas()).length;
       naTecla(D.activeElement, 'z', { metaKey: true }); await espera(260);
       ok(ppCard() && ppCard().getAttribute('aria-label') === 'Nota' && ppCard().querySelector('[data-pp="cn"]').textContent === 'Ideas\n/tarea', '⌘Z no vuelve a la nota con «/tarea»');
@@ -15219,7 +15226,7 @@
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // Intro en «Nueva tarea» con el menú sin coincidencias
       const i = q('[data-pp="nueva"]'); i.focus(); i.value = '/'; i.setSelectionRange(1, 1); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); i.value = '/etc'; i.setSelectionRange(4, 4); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(30);
-      ppTecla('Enter', {}); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(150);
+      ppTecla('Enter', {}); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo(); await espera(150);   // al día a propósito (D-870): sin decir de quién es, pregunta
       ok((await M.personal.tareas()).some(k => k.txt === '/etc'), 'Intro con el menú vacío no crea la tarea');
       // doble clic en «Ampliar»
       ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(40);
@@ -15657,11 +15664,11 @@
       ok(ppCard() && ppCard().classList.contains('ed') && M.controles.abierto() && M.controles.abierto().tipo === 'fecha', 'un clic en la fecha no abre su calendario escribiendo');
       naTecla(D.activeElement, 'Escape'); await espera(60); ok(!M.controles.abierto() && ppCard() && ppCard().classList.contains('ed'), 'Esc no cierra antes el calendario');   // the key goes to the field with the focus, as a real one
       ppTecla('Escape'); await espera(200); ok(!ppCard(), 'el segundo Esc no la cierra');
-      // el cliente leyendo: su desplegable; el clic que lo cierra no cuenta; otro clic fuera la cierra
+      // el cliente leyendo: su lista (al día a propósito, D-871: un globo, no un desplegable); el clic que la cierra no cuenta; otro clic fuera cierra la tarjeta
       card = await abre(); ppRaton(card.querySelector('[data-pp="lcli"]'), 'click', 1); await espera(60);
-      ok(M.controles.abierto() && M.controles.abierto().tipo === 'sel', 'un clic en el cliente no abre su desplegable');
+      ok(dqPop() && dqPop().querySelector('.pp-dql') && ppCard().classList.contains('ed'), 'un clic en el cliente no abre su lista escribiendo');
       const fondo = q('.pp-ov:not(.sale)'); fondo.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); ppRaton(fondo, 'click', 1, { clientX: 5, clientY: 5 }); await espera(60);
-      ok(!M.controles.abierto() && ppCard(), 'el clic que cierra el desplegable cierra también la tarjeta');
+      ok(!dqPop() && ppCard(), 'el clic que cierra la lista cierra también la tarjeta');
       fondo.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); ppRaton(fondo, 'click', 1, { clientX: 5, clientY: 5 }); await espera(200);
       ok(!ppCard(), 'un clic fuera escribiendo no la cierra');
       // la ×
@@ -15992,7 +15999,7 @@
   // ---------- ajustes de la 4.22, lote B (D-217 a D-221) ----------
   const dsElige = async v => { const m = seQ('[data-hj="cli-mas"]'); m.value = v; m.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(150); };
   const dsTxt = sel => { const g = M.controles.gemelo(seQ(sel)); return g && g.querySelector('.mx-t') ? g.querySelector('.mx-t').textContent : ''; };
-  prueba('DS1', 'Varios clientes (D-217): en la hoja una ficha por cliente (avatar, nombre y ×) y «+ Cliente» con Mensuales, Esporádicos y «Nuevo esporádico»; sin clientes, «Sin cliente»; añadir y quitar, un paso de ⌘Z cada uno; la sesión sale una vez en Avisos y en la Lista, con los dos nombres y el avatar del primero con «+N», en el filtro de cada uno y en la ficha del esporádico; el bloque mensual sigue contando tareas; «Borrar esporádico» apagado con una sesión compartida; «/tarea» toma el primero; «Pasar a mensual» cambia solo su parte; un archivo v16 entra con su cliente en la lista', async () => {
+  prueba('DS1', 'Varios clientes (D-217): en la hoja una ficha por cliente (avatar, nombre y ×) y «+ Cliente» con Mensuales, Esporádicos y «Nuevo esporádico»; sin clientes, «Sin cliente»; añadir y quitar, un paso de ⌘Z cada uno; la sesión sale una vez en Avisos y en la Lista, con los dos nombres y el avatar del primero con «+N», en el filtro de cada uno y en la ficha del esporádico; el bloque mensual sigue contando tareas; «Borrar esporádico» apagado con una sesión compartida; «/tarea» toma los dos (al día a propósito, D-874); «Pasar a mensual» cambia solo su parte; un archivo v16 entra con su cliente en la lista', async () => {
     await tablero([pub(1)]); await sinTareas();
     let nuevo = null;
     try {
@@ -16017,16 +16024,16 @@
       await M.personal.rehacer(); await espera(120); igual((await seRec(s.id)).clientes, [CLIENTE, e.id], '⇧⌘Z no lo devuelve');
       seQ(`[data-hj="cli-x"][data-c="${e.id}"]`).click(); await espera(150); igual((await seRec(s.id)).clientes, [CLIENTE], 'la × no lo quita');
       await M.personal.deshacer(); await espera(120); igual((await seRec(s.id)).clientes, [CLIENTE, e.id], '⌘Z no devuelve al quitado');
-      // «/tarea» en un texto de la sesión: el primer cliente
+      // «/tarea» en un texto de la sesión: sus clientes, todos (al día a propósito, D-874: antes, el primero)
       P.comando('tarea', { texto: '', a: 0, b: 0, quitar: () => {} }, 'ap:orden'); await espera(80);
-      const bo = [...P.TK.values()].find(k => k._b); ok(bo && bo.cliente === CLIENTE && bo.fecha === hoy, '«/tarea» no toma el primer cliente: ' + json(bo && { c: bo.cliente, f: bo.fecha }));
+      const bo = [...P.TK.values()].find(k => k._b); ok(bo && bo.cliente === CLIENTE && json(bo.clientes) === json([CLIENTE, e.id]) && bo.fecha === hoy, '«/tarea» no toma sus dos clientes: ' + json(bo && { c: bo.cliente, l: bo.clientes, f: bo.fecha }));
       P.cerrarCard(true);
       // Avisos y Lista: una vez, con los dos nombres; el avatar del primero con «+1»
       await M.personal.set({ avTareas: true, vista: 'lista', plg: { tareas: false, clientes: false, avisos: false } }); await espera(80);
       const av = qa(`.pp-av[data-tid="${s.id}"]`); igual(av.length, 1, 'la sesión no sale una vez en Avisos');
       ok(av[0] && av[0].textContent.includes(nom + ' · Estudio Norte'), 'Avisos sin los dos nombres: ' + (av[0] && av[0].textContent));
       const li = qa(`.pp-tk[data-tid="${s.id}"]`); igual(li.length, 1, 'la sesión no sale una vez en la Lista');
-      ok(li[0] && li[0].querySelectorAll('.pp-avs .pp-ava').length === 2 && li[0].querySelector('.pp-avs').title.includes(nom + ' · Estudio Norte'), 'la Lista, como Avisos (D-371): los dos avatares y sus nombres en el título');
+      ok(li[0] && li[0].querySelector('.pp-tqn').textContent === nom + ' · Estudio Norte' && li[0].querySelector('.pp-tqn').title === nom + ' · Estudio Norte', 'la Lista: los dos nombres debajo (al día a propósito, D-877)');
       // el filtro: cada uno la ve; el bloque mensual sigue sin contarla
       ok(q(`.pp-tc[data-c="${CLIENTE}"]`) && q(`.pp-tc[data-c="${e.id}"]`), 'el filtro sin sus dos clientes');
       for (const c of [CLIENTE, e.id]) { await M.personal.set({ tcli: c }); await espera(40); igual(qa(`.pp-tk[data-tid="${s.id}"]`).length, 1, 'el filtro de ' + c + ' no la enseña'); }
@@ -16600,10 +16607,10 @@
       for (const id of [pas.id, hoyT.id, 'ss-ta1a', luego.id]) {
         const f = taFila(id), k = [...f.children];
         igual(cs(f).display, 'grid', id + ': la fila no es una rejilla');
-        igual(cs(f).gridTemplateColumns.split(' ').slice(0, 3), ['28px', '42px', '32px'], id + ': no son las columnas de Avisos');
-        ok(k.length === 4 && k[0].matches('.pp-avs') && k[1].matches('.pp-tf') && k[2].querySelector('.pp-ck') && k[3].querySelector('.pp-tt'), id + ': cliente · cuándo · casilla · texto: ' + k.map(x => x.className).join(' | '));
+        igual(cs(f).gridTemplateColumns.split(' ').slice(0, 2), ['42px', '32px'], id + ': no son las columnas de Avisos');   // al día a propósito (D-877): sin la de la inicial
+        ok(k.length === 3 && k[0].matches('.pp-tf') && k[1].querySelector('.pp-ck') && k[2].querySelector('.pp-tt'), id + ': cuándo · casilla · texto: ' + k.map(x => x.className).join(' | '));
       }
-      ok(taFila(pas.id).querySelector('.pp-avs .pp-ava') && !taFila(hoyT.id).querySelector('.pp-avs .pp-ava') && taFila(hoyT.id).querySelector('.pp-avs'), 'el cliente a la izquierda y, sin cliente, su hueco vacío');
+      igual([pas.id, hoyT.id, 'ss-ta1a'].map(id => taFila(id).querySelector('.pp-tqn').textContent), [NOMBRE, 'Trabajo', NOMBRE], 'de quién es, debajo de su texto (D-877)');
       const cu = id => taFila(id).querySelector('.pp-tf').textContent.trim();
       ok(cu(pas.id) && taFila(pas.id).querySelector('.pp-tf.rojo'), 'Se ha pasado lleva su fecha en rojo: ' + cu(pas.id));
       igual([cu(hoyT.id), cu(man.id), cu('ss-ta1a'), cu('ss-ta1b')], ['', '', '13:00', '12:00'], 'Hoy y Mañana: sin fecha; la sesión y la reunión, su hora');
@@ -39417,7 +39424,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await M.personal.set({ vista: 'semana', tsem: 0, tcli: null, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
       await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5 en Semana'), 'Semana no abre la ventana de un día vacío');
       igual(geBtns(), ['Sesión', 'Reunión'], 'los botones de Tareas');
-      await geEscribe('Tarea de la semana GE3');
+      await geEscribe('Tarea de la semana GE3'); await dqTrabajo();   // al día a propósito (D-875): sin filtro, pregunta
       const t = await geTarea('Tarea de la semana GE3'); igual([t.fecha, t.cliente || null], ['2026-11-05', null], 'la tarea de Semana');
       await hasta(() => (q('.pp-sd[data-day="2026-11-05"]') || {}).textContent.includes('Tarea de la semana GE3'), 2000, 'la tarea no sale en su día de Semana');   // la página se dibuja con ella (ratón, lote 5)
       await hasta(() => qa('.dv .dv-f').some(f => f.textContent.includes('Tarea de la semana GE3')), 2000, 'la tarea no sale en la lista de la ventana de Semana');
@@ -39610,13 +39617,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo otra vez');
       q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre otra vez');
       const i = q('[data-pp="nueva"]'); i.focus(); i.value = 'Tarea con aviso GE7'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
-      i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       const t = await geTarea('Tarea con aviso GE7'); igual(t.fecha, '2026-11-25', 'su fecha');
       await hasta(() => JSON.stringify(M.avisos.propio('tar|' + t.id)) === '["1d"]', 3000, 'su aviso no se guardó: ' + json(M.avisos.propio('tar|' + t.id)));
       // sin elegir: ninguno propio
       await geNueva('2026-11-26', ''); await espera(60);
       const i2 = q('[data-pp="nueva"]'); i2.focus(); i2.value = 'Tarea sin elegir GE7'; i2.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
-      i2.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      i2.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       const t2 = await geTarea('Tarea sin elegir GE7'); await espera(150); igual(M.avisos.propio('tar|' + t2.id), null, 'sin elegir se guardó uno propio');
       // si la tarea no se crea (sin texto), nada
       await geNueva('2026-11-27', ''); await espera(60);
@@ -39694,11 +39701,11 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       ok(!cam(), 'con una fecha pasada, la campana sigue');
       fi.value = '2026-11-25'; fi.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
       ok(cam() && cam().classList.contains('av-de-tipo'), 'lo elegido sigue tras una fecha pasada');
-      intro('Tras la fecha pasada GE9'); const t3 = await geTarea('Tras la fecha pasada GE9'); await espera(150);
+      intro('Tras la fecha pasada GE9'); await dqTrabajo(); const t3 = await geTarea('Tras la fecha pasada GE9'); await espera(150);
       igual(M.avisos.propio('tar|' + t3.id), null, 'se guardó el aviso elegido con la fecha pasada');
       // 4 · dos Intro seguidos: una tarea
       await geNueva('2026-11-26', ''); await espera(60);
-      intro('Doble Intro GE9', 2); await geTarea('Doble Intro GE9'); await espera(300);
+      intro('Doble Intro GE9', 2); await dqTrabajo(); await geTarea('Doble Intro GE9'); await espera(300);
       igual((await geTareas()).filter(x => x.txt === 'Doble Intro GE9').length, 1, 'dos Intro crean dos tareas');
       await geNueva('', ''); paginaCerrada();
       // 5 · la campaña: el clic derecho en una sesión de un día no da el menú del día
@@ -45894,7 +45901,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       const t = (await M.personal.tarea({ txt: 'Sin fecha JU6' })).id; await M.personal.render();
       igual(qa('.pp-tareas .pp-sinf .pp-lista > *').map(x => x.dataset.tid || x.dataset.nid), [t, a, b, d], 'van al final'); igual(q('.pp-tareas .pp-sinf .pp-sub span').textContent, '4', 'la cuenta con la tarea');
       const f = juSuelta(b), tx = f.querySelector('.pp-tt'); igual(tx.textContent, 'Del mensual JU6', 'su primera línea, sin su marca'); ok(f.querySelector('.pp-tdet') && !juSuelta(a).querySelector('.pp-tdet'), 'que hay más texto');
-      ok(!f.querySelector('.pp-ck') && f.querySelector('[title="Nota"] svg') && f.querySelector('.pp-ava') && !juSuelta(a).querySelector('.pp-ava'), 'su icono, sin casilla, y la inicial de su cliente');
+      ok(!f.querySelector('.pp-ck') && f.querySelector('[title="Nota"] svg') && f.querySelector('.pp-tqs') && f.querySelector('.pp-tqs').textContent.trim() === NOMBRE && !juSuelta(a).querySelector('.pp-tqs') && !juSuelta(d).querySelector('.pp-tqs'), 'su icono, sin casilla, y su cliente debajo');   // al día a propósito (D-877): antes, su inicial a la izquierda
       const x = s => Math.round(s.getBoundingClientRect().left); igual(x(tx), x(taFila(t).querySelector('.pp-tt')), 'el texto no va alineado con el de las tareas');
       igual(json((await M._in.idbAll('tareas')).filter(k => k.id !== t)), antes, 'mirar escribió');
       nhCtx(f); igual(nhMenu(), ['Eliminar'], 'su menú'); nhElige('Eliminar'); await espera(200); ok(!(await caRec(b)) || (await caRec(b))._b, 'no se elimina');
@@ -47824,13 +47831,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('SF22', 'En Tareas del Mac (D-834): la de dos clientes, una sola fila con los dos avatares y sus nombres con « · », sale en el filtro de cada uno y se marca una vez; la personal, sin cliente y solo con «Todas»; igual en la Lista, Semana, Mes y «Hechas hoy», y en «Avisos» con « · » entre los nombres', async () => {
+  prueba('SF22', 'En Tareas del Mac (D-834): la de dos clientes, una sola fila con sus nombres con « · » (al día a propósito, D-877: debajo de su texto, sin avatares), sale en el filtro de cada uno y se marca una vez; la personal, sin cliente, con «Todos» y con «Personal» (D-872); igual en la Lista, Semana, Mes y «Hechas hoy», y en «Avisos» con « · » entre los nombres', async () => {
     await sgMac(async () => {
       const { p, u, d } = await sgTres(), T = M.personal._p, filas = () => qa('.pp-tareas .pp-tk[data-tid]').map(x => x.dataset.tid).sort(), fila = id => q(`.pp-tareas .pp-tk[data-tid="${id}"]`), avs = e => [...e.querySelectorAll('.pp-ava')].map(x => x.textContent.trim());
       T.st.plg.tareas = false; T.st.vista = 'lista'; T.st.tcli = null; T.pintar(); await hasta(() => fila(d.id), 3000, 'su fila');
-      igual(filas(), sgIds([p, u, d]), 'una fila de cada'); igual([avs(fila(p.id)), avs(fila(u.id)).length, avs(fila(d.id)).length, fila(d.id).querySelector('.pp-avs').title, fila(p.id).querySelector('.pp-avs').title], [[], 1, 2, SG_DOS, ''], 'de quién dice cada fila');
-      igual(qa('.pp-tcl [data-pp="tcli"]').map(b => b.dataset.c).sort(), ['', CLIENTE, 'sf-zeta'].sort(), 'el filtro: cada cliente de las suyas');
-      for (const [c, l] of [[CLIENTE, [u, d]], ['sf-zeta', [d]], ['', [p, u, d]]]) { q(`.pp-tcl [data-pp="tcli"][data-c="${c}"]`).click(); await espera(60); igual(filas(), sgIds(l), 'con «' + c + '»'); }
+      igual(filas(), sgIds([p, u, d]), 'una fila de cada'); igual([p, u, d].map(k => { const n = fila(k.id).querySelector('.pp-tqn'); return [avs(fila(k.id)).length, n && n.textContent, n && n.title]; }), [[0, null, null], [0, NOMBRE, NOMBRE], [0, SG_DOS, SG_DOS]], 'de quién dice cada fila');
+      igual(qa('.pp-tcl [data-pp="tcli"]').map(b => b.dataset.c).sort(), ['', '#personal', CLIENTE, 'sf-zeta'].sort(), 'el filtro: cada cliente de las suyas, y «Personal»');
+      for (const [c, l] of [[CLIENTE, [u, d]], ['sf-zeta', [d]], ['#personal', [p]], ['', [p, u, d]]]) { q(`.pp-tcl [data-pp="tcli"][data-c="${c}"]`).click(); await espera(60); igual(filas(), sgIds(l), 'con «' + c + '»'); }
       for (const v of ['semana', 'mes']) { if (v === 'mes') await M.personal.editar(p.id, 'fecha', '2026-11-12'); T.st.vista = v; T.pintar(); await espera(60); const f = id => q(`.pp-tareas [data-tid="${id}"]`); ok(f(p.id) && f(d.id), 'faltan en ' + v); igual([!!f(p.id).querySelector('.pp-ava'), (f(d.id).querySelector('.pp-avn') || {}).title], [false, v === 'mes' ? undefined : SG_DOS], 'de quién dice en ' + v); }   // Mes nunca dice el cliente de una tarea de un día
       await M.personal.editar(p.id, 'fecha', '2026-11-05'); T.st.vista = 'lista'; T.st.avTareas = true; T.pintar(); await espera(80); const av = id => q(`.pp-av[data-tid="${id}"]`); ok(av(d.id) && av(p.id), 'faltan en «Avisos»');
       igual([av(d.id).querySelector('.pp-nm i').textContent, av(u.id).querySelector('.pp-nm i').textContent, av(p.id).querySelector('.pp-nm i')], [SG_DOS, NOMBRE, null], 'los nombres en «Avisos»');
@@ -47839,18 +47846,19 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('SF23', 'La tarjeta en grande de una tarea (D-834): leyendo, los nombres de sus clientes con « · »; escribiendo, el desplegable los lleva juntos en una primera opción, y elegir otro la deja solo con ese; la personal no dice cliente, «Sin cliente» no la cambia y elegir uno la pasa a trabajo; con nombres largos, nada se sale', async () => {
+  prueba('SF23', 'La tarjeta en grande de una tarea (D-834): leyendo, los nombres de sus clientes con « · »; escribiendo, también, en el botón que abre su lista, donde cada clic añade o quita (al día a propósito, D-871: antes, un desplegable de uno); la personal dice «Personal», «Listo» sin tocar nada no la cambia y «Trabajo» con uno la pasa a trabajo; con nombres largos, nada se sale', async () => {
     await sgMac(async () => {
       const { p, u, d } = await sgTres(), T = M.personal._p, abre = async (id, ed) => { T.cerrarCard(true); await espera(40); T.abrirCard(id, { ed }); await hasta(() => ppCard(), 3000, 'la tarjeta'); await espera(60); return ppCard(); };
-      const lee = c => { const e = c.querySelector('[data-pp="lcli"]'); return [e.textContent, e.querySelectorAll('.pp-ava').length, e.classList.contains('vacio')]; }, sel = () => ppCard().querySelector('.pp-ccli'), elige = async v => { const s = sel(); s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(150); };
-      igual(lee(await abre(d.id)).slice(1), [2, false], 'leyendo, sus avatares'); ok(lee(ppCard())[0].endsWith(SG_DOS), 'leyendo: ' + lee(ppCard())[0]); igual(lee(await abre(p.id)), ['Cliente', 0, true], 'una personal'); ok(lee(await abre(u.id))[0].endsWith(NOMBRE), 'la de uno');
-      await abre(d.id, true); igual([sel().selectedOptions[0].textContent, sel().options[0].textContent, sel().options[1].textContent], [SG_DOS, SG_DOS, 'Sin cliente'], 'escribiendo, juntos');
-      await elige(sel().options[0].value); igual((await sgT(d.id)).clientes, [CLIENTE, 'sf-zeta'], 'elegir los que ya tiene la cambia'); await elige('sf-largo'); igual([(await sgT(d.id)).cliente, (await sgT(d.id)).clientes], ['sf-largo', undefined], 'elegir otro');
+      const lee = c => { const e = c.querySelector('[data-pp="lcli"]'); return [e.textContent, e.querySelectorAll('.pp-ava').length, e.classList.contains('vacio')]; }, dice = () => ppCard().querySelector('.pp-ccli').textContent, abreQ = async () => { ppCard().querySelector('.pp-ccli').click(); await hasta(() => dqPop(), 2000, 'su lista'); }, listo = async () => { await dqPulsa('listo'); await espera(120); };
+      igual(lee(await abre(d.id)).slice(1), [2, false], 'leyendo, sus avatares'); ok(lee(ppCard())[0].endsWith(SG_DOS), 'leyendo: ' + lee(ppCard())[0]); igual(lee(await abre(p.id)), ['Personal', 0, false], 'una personal'); ok(lee(await abre(u.id))[0].endsWith(NOMBRE), 'la de uno');
+      await abre(d.id, true); igual(dice(), SG_DOS, 'escribiendo, juntos');
+      await abreQ(); igual(dqElegidos(), [CLIENTE, 'sf-zeta'], 'los que tiene, arriba'); await listo(); igual((await sgT(d.id)).clientes, [CLIENTE, 'sf-zeta'], '«Listo» sin tocar nada la cambia');
+      await abreQ(); await dqMarca('', 'sf-largo'); await listo(); igual([(await sgT(d.id)).cliente, (await sgT(d.id)).clientes], ['sf-largo', undefined], 'elegir otro');
       await T.deshacer(); igual((await sgT(d.id)).clientes, [CLIENTE, 'sf-zeta'], '⌘Z');
-      await abre(u.id, true); igual([sel().value, sel().options[0].textContent], [CLIENTE, 'Sin cliente'], 'la de uno, como siempre');
-      await abre(p.id, true); igual([sel().value, sel().options[0].textContent], ['', 'Sin cliente'], 'una personal, escribiendo'); await elige(''); igual((await sgT(p.id)).personal, true, '«Sin cliente» la cambia'); await elige('sf-zeta'); igual([(await sgT(p.id)).cliente, 'personal' in (await sgT(p.id))], ['sf-zeta', false], 'elegir uno');
+      await abre(u.id, true); igual(dice(), NOMBRE, 'la de uno, como siempre');
+      await abre(p.id, true); igual(dice(), 'Personal', 'una personal, escribiendo'); await abreQ(); await listo(); igual((await sgT(p.id)).personal, true, '«Listo» la cambia'); await abreQ(); await dqPulsa('s-trabajo'); await dqMarca('sf-zeta'); await listo(); igual([(await sgT(p.id)).cliente, 'personal' in (await sgT(p.id))], ['sf-zeta', false], 'elegir uno');
       // uno de los dos ya no está en la Mesa: leyendo y escribiendo se dice el que queda
-      const v = await M.personal.tarea({ txt: 'SG con uno que se va', fecha: '2026-11-05', clientes: ['sf-nada', 'sf-zeta'] }); await M._test.borrarBandeja('sf-nada').catch(() => {}); const no = await M.removeClient('sf-nada'); ok(!M._in.CL.some(c => c.id === 'sf-nada'), 'no se borra: ' + no); await M.personal.render(); igual([lee(await abre(v.id))[1], lee(ppCard())[0].endsWith(SG_Z), /sin tareas/.test(lee(ppCard())[0])], [1, true, false], 'leyendo, sin el que se fue'); await abre(v.id, true); igual([sel().value, sel().selectedOptions[0].textContent], ['sf-zeta', SG_Z], 'escribiendo, sin el que se fue'); await M.addClient({ id: 'sf-nada', name: 'Cliente sin tareas' });
+      const v = await M.personal.tarea({ txt: 'SG con uno que se va', fecha: '2026-11-05', clientes: ['sf-nada', 'sf-zeta'] }); await M._test.borrarBandeja('sf-nada').catch(() => {}); const no = await M.removeClient('sf-nada'); ok(!M._in.CL.some(c => c.id === 'sf-nada'), 'no se borra: ' + no); await M.personal.render(); igual([lee(await abre(v.id))[1], lee(ppCard())[0].endsWith(SG_Z), /sin tareas/.test(lee(ppCard())[0])], [1, true, false], 'leyendo, sin el que se fue'); await abre(v.id, true); igual(dice(), SG_Z, 'escribiendo, sin el que se fue'); await M.addClient({ id: 'sf-nada', name: 'Cliente sin tareas' });
       const l = await M.personal.tarea({ txt: 'SG larga', fecha: '2026-11-05', clientes: ['sf-largo', CLIENTE, 'sf-zeta', 'sf-nada'] });
       for (const ed of [false, true]) { const c = await abre(l.id, ed), r = c.getBoundingClientRect(), malos = [...c.querySelectorAll('.pp-cm, .pp-cm *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > r.right + 1; }); ok(!malos.length && c.scrollWidth <= c.clientWidth + 1, `se sale de la tarjeta (${ed ? 'escribiendo' : 'leyendo'}): ` + malos.map(e => e.className).join(' ')); }
     });
@@ -48228,7 +48236,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     try {
       await hasta(() => M.avisosUI, 8000, 'avisos.js'); await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('2026-11-25', ''); const cam = () => q('.pp-nueva [data-pp="naviso"]'); await hasta(cam, 2000, 'la campana');
       cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo'); q('.av-pop [data-av-modo="propio"]').click(); igual(siOps(q('.av-pop'))[0][0].slice(0, 7), 'Ese día', 'la primera'); if (siOps(q('.av-pop'))[0][1] !== 'true') q('.av-pop [data-av-op="0"]').click(); if (siOps(q('.av-pop'))[1][1] === 'true') q('.av-pop [data-av-op="1h"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
-      igual(mvTxt(cam()), 'Ese día', 'la campana'); const i = q('[data-pp="nueva"]'); i.focus(); i.value = 'Tarea SF113'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      igual(mvTxt(cam()), 'Ese día', 'la campana'); const i = q('[data-pp="nueva"]'); i.focus(); i.value = 'Tarea SF113'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       const t = await geTarea('Tarea SF113'); await hasta(() => json(M.avisos.propio('tar|' + t.id)) === '["0"]', 3000, 'su aviso: ' + json(M.avisos.propio('tar|' + t.id)));
     } finally { if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', ''); paginaCerrada(); relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); }
   });
@@ -48497,6 +48505,285 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
   // ---- /sin-frontera · lote 10 ----
+
+  // ---- sin-frontera · lote 9 ----
+  // En Tareas del Mac, de quién es cada tarea (D-870 a D-876): «¿Personal o trabajo?» al dar a Intro, sus clientes con marcas, el filtro
+  // «Personal», la ficha, «/tarea», la ventana del día y el aviso de una personal nueva. El globo, con dqPop y compañía (junto a ppCard)
+  const sqBarra = () => q('[data-pp="nueva"]'), sqTecla = (k, o) => naTecla(D.activeElement, k, o), sqTxt = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
+  const sqEscribe = txt => { const i = sqBarra(); i.focus(); i.value = txt; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); return i; };
+  const sqIntro = txt => { sqEscribe(txt); naTecla(sqBarra(), 'Enter'); };
+  const sqClic = el => { const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: W, clientX: r.left + 3, clientY: r.top + 3 }; el.dispatchEvent(new W.PointerEvent('pointerdown', o)); el.dispatchEvent(new W.PointerEvent('pointerup', o)); el.dispatchEvent(new W.MouseEvent('click', { ...o, detail: 1 })); };
+  const sqDe = async id => { const r = await sgT(id); return [r.cliente || '', r.clientes || null, !!r.personal]; };
+  const sqMac = fn => sgMac(async () => { await hasta(() => M.avisos && M.avisosUI && M.diaVentana, 8000, 'los avisos y la ventana del día'); await taAbrir(); await sqQuieto(M._in.root()); await fn(); });
+  const dqPulsaMini = async k => { const b = await hasta(() => q(`.pp-ov:not(.sale) .pp-cqb[data-dq="${k}"]`), 2000, 'en la tarjeta, «' + k + '»'); b.click(); await espera(60); };
+  const sqOlvida = async () => { const T = M.personal._p; T.st.nueva = { ...T.st.nueva, fecha: '', hora: '', cliente: '' }; await M.personal.tarea({ txt: 'Otra cosa', fecha: '2026-11-05' }); await M.personal.render(); };   // como lo deja una sesión creada desde el campo (sesiones.js), con la página dibujada de nuevo
+  const sqQuieto = async (e = dqPop()) => { await espera(20); await Promise.all(e.getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().endTime < 5000).map(a => a.finished.catch(() => {}))); };   // acabada su entrada, no a los N ms (MD-L24)
+  const sqPill = () => sqTxt(q('.pp-nueva .pp-nde'));
+
+  prueba('SF160', '«¿Personal o trabajo?» (D-870): Intro en «Nueva tarea» sin decir de quién es lo pregunta debajo del campo, con el foco en «Personal», y no crea nada; Esc o un clic fuera la cierran sin guardar y lo escrito sigue; un segundo Intro seguido no contesta; «Personal» la crea, con el campo vacío y el foco en él, en un paso de ⌘Z', async () => {
+    await sqMac(async () => {
+      const n0 = (await geTareas()).length, u0 = M.personal._test.H().u;
+      sqIntro('Dentista SF160'); const p = await hasta(() => dqPop(), 2000, 'la pregunta');
+      igual([sqTxt(p.querySelector('.pp-dqt')), [...p.querySelectorAll('button')].map(sqTxt), D.activeElement === dqBoton('personal')], ['¿Personal o trabajo?', ['Personal', 'Trabajo'], true], 'lo que pregunta');
+      await sqQuieto(); { const a = q('.pp-nueva').getBoundingClientRect(), b = p.getBoundingClientRect(); ok(Math.abs(b.left - a.left) < 1.5 && Math.abs(b.top - a.bottom - 6) < 1.5, 'no va pegada debajo del campo: ' + json([a.left, a.bottom, b.left, b.top])); }
+      sqTecla('Escape'); igual([!!dqPop(), sqBarra().value, D.activeElement === sqBarra()], [false, 'Dentista SF160', true], 'Esc');
+      naTecla(sqBarra(), 'Enter'); await hasta(() => dqPop(), 2000, 'otra vez'); sqClic(q('.pp-cifras')); await espera(60); igual([!!dqPop(), sqBarra().value], [false, 'Dentista SF160'], 'un clic fuera');
+      igual([(await geTareas()).length, M.personal._test.H().u], [n0, u0], 'sin contestar se creó algo');
+      naTecla(sqBarra(), 'Enter'); ok(dqPop(), 'Intro no pregunta'); igual([naTecla(D.activeElement, 'Enter'), naTecla(D.activeElement, 'Enter', { repeat: true })], [true, true], 'un segundo Intro llega al botón'); await espera(60); ok(dqPop() && (await geTareas()).length === n0, 'un segundo Intro contesta solo');
+      sqBarra().value = 'Dentista a las 9 SF160'; await dqPulsa('personal');   // lo escrito se lee al contestar
+      const t = await geTarea('Dentista a las 9 SF160'); igual(await sqDe(t.id), ['', null, true], 'de quién es'); await hasta(() => sqBarra().value === '', 2000, 'el campo no se vacía'); igual([D.activeElement === sqBarra(), !!taFila(t.id), M.personal._test.H().u], [true, true, u0 + 1], 'el foco, su fila y un paso');
+      await M.personal.deshacer(); igual(await sgT(t.id), undefined, '⌘Z');
+    });
+  });
+
+  prueba('SF161', '«Trabajo» sigue en la misma ventana con los clientes (D-870, D-871): «Sin cliente» el primero, Mensuales y Esporádicos; cada clic añade o quita, los elegidos en burbujas arriba en su orden; una burbuja quita el suyo y «Sin cliente», todos; no se cierra hasta «Listo»; una sola tarea con los dos, o de trabajo sin cliente; el segundo clic de un doble clic en «Trabajo» no marca a nadie', async () => {
+    await sqMac(async () => {
+      await sgEsp('sq161', 'Boda SQ161'); await M.personal.render(); const n0 = (await geTareas()).length;
+      sqIntro('Moodboard SF161'); await hasta(() => dqBoton('trabajo'), 2000, 'la pregunta'); const p = dqPop();
+      dqBoton('trabajo').click(); ok(dqPop() === p, 'es otra ventana'); const f0 = dqFila(CLIENTE), r0 = f0.getBoundingClientRect(); f0.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail: 2, clientX: r0.left + 4, clientY: r0.top + 4 })); igual(dqElegidos(), [], 'el segundo clic de un doble clic marca');
+      igual([sqTxt(p.querySelector('.pp-dqt')), p.querySelector('.mx-o').dataset.c, [...p.querySelectorAll('.mx-gl')].map(sqTxt)], ['¿Para quién?', '', ['Mensuales', 'Esporádicos']], 'la lista');
+      const marcadas = () => [...p.querySelectorAll('.mx-o[aria-selected="true"]')].map(o => o.dataset.c); igual(marcadas(), [''], 'sin elegir, «Sin cliente»');
+      await dqMarca('sf-zeta', 'sq161', CLIENTE); igual([dqElegidos(), marcadas().sort()], [['sf-zeta', 'sq161', CLIENTE], ['sf-zeta', 'sq161', CLIENTE].sort()], 'tres, en su orden');
+      p.querySelector('.pp-dqb[data-c="sq161"]').click(); igual(dqElegidos(), ['sf-zeta', CLIENTE], 'su burbuja'); await dqMarca('sf-zeta'); igual(dqElegidos(), [CLIENTE], 'otro clic lo quita'); await dqMarca(''); igual([dqElegidos(), marcadas()], [[], ['']], '«Sin cliente»');
+      await dqMarca('sf-zeta', CLIENTE); await espera(200); igual([!!dqPop(), (await geTareas()).length], [true, n0], 'se cerró o creó antes de «Listo»');
+      await dqPulsa('listo'); const t = await geTarea('Moodboard SF161'); igual([await sqDe(t.id), (await geTareas()).length], [['sf-zeta', ['sf-zeta', CLIENTE], false], n0 + 1], 'una, con los dos en el orden elegido');
+      sqIntro('Facturas SF161'); await dqTrabajo(); const s = await geTarea('Facturas SF161'); igual(await sqDe(s.id), ['', null, false], 'sin cliente');
+      sqIntro('De uno SF161'); await dqTrabajo('sq161'); igual(await sqDe((await geTarea('De uno SF161')).id), ['sq161', null, false], 'de uno solo');
+    });
+  });
+
+  prueba('SF162', 'El icono de la persona de «Nueva tarea» (D-871): abre los clientes con «Personal» y «Trabajo» encima; lo elegido se ve en la barra y Intro ya no pregunta; lo elegido en «Trabajo» no se pierde al pasar a «Personal» y volver; un clic fuera se queda con ello y Esc lo descarta; tras crear, la siguiente vuelve a preguntar; crear una sesión desde el campo también lo olvida', async () => {
+    await sqMac(async () => {
+      const ico = () => q('.pp-nueva .pp-ib[data-pp="ncli"]'), abre = async () => { (q('.pp-nde') || ico()).click(); await hasta(() => dqPop(), 2000, 'sus clientes'); await espera(20); }, on = () => [...dqPop().querySelectorAll('[data-dq^="s-"]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(sqTxt), ve = () => !dqPop().querySelector('.pp-dqq').hidden;
+      sqEscribe('Con icono SF162'); await abre(); igual([on(), ve(), dqElegidos()], [['Trabajo'], true, []], 'al abrir');
+      await dqMarca(CLIENTE, 'sf-zeta'); await dqPulsa('s-personal'); igual([on(), ve()], [['Personal'], false], '«Personal» no quita la lista'); await dqPulsa('s-trabajo'); igual([ve(), dqElegidos()], [true, [CLIENTE, 'sf-zeta']], 'lo elegido se perdió');
+      await dqPulsa('listo'); igual([sqPill(), W.getComputedStyle(ico()).display, sqBarra().value], [SG_DOS, 'none', 'Con icono SF162'], 'en la barra');
+      naTecla(sqBarra(), 'Enter'); await espera(40); ok(!dqPop(), 'pregunta lo que ya se dijo'); igual(await sqDe((await geTarea('Con icono SF162')).id), [CLIENTE, [CLIENTE, 'sf-zeta'], false], 'la tarea'); await hasta(() => !q('.pp-nde'), 2000, 'lo elegido sigue tras crear');
+      await abre(); await dqMarca(CLIENTE); sqTecla('Escape'); igual([!!dqPop(), sqPill()], [false, null], 'Esc no lo descarta'); await abre(); await dqMarca('sf-zeta'); sqClic(q('.pp-cifras')); await espera(60); igual([!!dqPop(), sqPill()], [false, SG_Z], 'un clic fuera no se queda con ello');
+      await abre(); await dqMarca(''); await dqPulsa('listo'); igual(sqPill(), 'Trabajo', 'de trabajo sin cliente'); await abre(); await dqPulsa('s-personal'); await dqPulsa('listo'); igual(sqPill(), 'Personal', 'personal');
+      sqIntro('Personal con icono SF162'); igual(await sqDe((await geTarea('Personal con icono SF162')).id), ['', null, true], 'personal'); await hasta(() => !q('.pp-nde'), 2000, 'sigue «Personal»'); sqIntro('La siguiente SF162'); ok(dqPop(), 'la siguiente no pregunta'); sqTecla('Escape'); sqBarra().value = '';
+      await abre(); sqClic(q('.pp-cifras')); await espera(60); igual([!!dqPop(), sqPill(), M.personal.estado().nueva.de], [false, null, null], 'abrirlo y cerrarlo sin tocar nada ya dice algo');
+      await abre(); const nodo = sqBarra(), y = await M.personal.crearTarea({ txt: 'De fuera SF162', fecha: '2026-11-05' }); await espera(60); igual([sqBarra() === nodo, !!taFila(y.id), !!dqPop()], [true, false, true], 'con el globo abierto se redibuja lo de detrás'); sqTecla('Escape'); await hasta(() => taFila(y.id), 2000, 'al cerrarlo no se pone al día');
+      await abre(); await dqMarca(CLIENTE, 'sf-zeta'); await dqPulsa('listo'); await sqOlvida(); igual([M.personal.estado().nueva.de, sqPill()], [null, null], 'como lo deja una sesión creada desde el campo');
+    });
+  });
+
+  prueba('SF163', 'El filtro «Personal» (D-872): solo si hay alguna personal, detrás de «Todos»; con él, solo las personales, en la Lista, en Semana y en Mes, «Nueva tarea personal», sin el icono, y lo escrito nace personal sin preguntar; con el de un cliente nace suya; borrada la última personal, vuelve «Todos»', async () => {
+    await sqMac(async () => {
+      const T = M.personal._p, filtros = () => qa('.pp-tcl [data-pp="tcli"]').map(b => b.dataset.c), filas = () => qa('.pp-tareas .pp-tk[data-tid]').map(x => x.dataset.tid).sort();
+      const u = await M.personal.tarea({ txt: 'De uno SF163', fecha: '2026-11-05', cliente: CLIENTE }), w = await M.personal.tarea({ txt: 'De nadie SF163', fecha: '2026-11-05' }); await M.personal.render(); igual(filtros(), ['', CLIENTE], 'sin personales');
+      const p = await M.personal.tarea({ txt: 'Personal SF163', fecha: '2026-11-05', personal: true }); await M.personal.render(); igual(filtros().slice(0, 2), ['', '#personal'], 'su sitio'); const b = () => q('.pp-tcl [data-c="#personal"]'); igual([sqTxt(b()), !!b().querySelector('svg')], ['Personal', true], 'su icono y su palabra');
+      const a0 = b().getBoundingClientRect().width; b().click(); await espera(60); igual([filas(), b().getAttribute('aria-pressed'), sqBarra().placeholder, !!q('.pp-nueva .pp-ib[data-pp="ncli"]')], [[p.id], 'true', 'Nueva tarea personal', false], 'con «Personal»'); ok(Math.abs(b().getBoundingClientRect().width - a0) < 0.6, 'al ponerlo cambia de ancho');
+      sqIntro('Gimnasio SF163'); await espera(40); ok(!dqPop(), 'pregunta con el filtro puesto'); const g = await geTarea('Gimnasio SF163'); igual(await sqDe(g.id), ['', null, true], 'nace personal'); await hasta(() => taFila(g.id), 2000, 'no sale con su filtro');
+      T.st.vista = 'semana'; T.pintar(); await espera(60); ok(q(`.pp-sd[data-day="2026-11-05"] [data-tid="${p.id}"]`) && !q(`.pp-sem [data-tid="${u.id}"]`) && !q(`.pp-sem [data-tid="${w.id}"]`), 'en Semana salen otras'); T.st.vista = 'mes'; T.pintar(); await espera(60); ok(q(`.pp-md[data-day="2026-11-05"] [data-tid="${p.id}"]`) && !q(`.pp-md [data-tid="${u.id}"]`) && !q(`.pp-md [data-tid="${w.id}"]`), 'en Mes salen otras'); T.st.vista = 'lista'; T.pintar(); await espera(40);
+      q(`.pp-tcl [data-c="${CLIENTE}"]`).click(); await espera(60); igual(filas(), [u.id], 'con un cliente'); sqIntro('Suya SF163'); await espera(40); ok(!dqPop(), 'pregunta con un cliente puesto'); igual(await sqDe((await geTarea('Suya SF163')).id), [CLIENTE, null, false], 'nace suya');
+      b().click(); await espera(60); await M.personal.borrar(p.id); await M.personal.borrar(g.id); await M.personal.render(); igual([M.personal.estado().tcli, !!b()], [null, false], 'sin personales sigue puesto'); ok(taFila(u.id) && taFila(w.id), 'no vuelve «Todos»'); q(`.pp-tcl [data-c="${CLIENTE}"]`).click(); await espera(60); for (const k of await geTareas()) if (k.cliente === CLIENTE) await M.personal.borrar(k.id); await M.personal.render(); ok(!M.personal.estado().tcli && taFila(w.id), 'borrada la última de un cliente, la lista se queda vacía');
+    });
+  });
+
+  prueba('SF164', 'El aviso de una personal nueva (D-876): desde la barra nace con «A su hora», y la campana lo dice antes; con «Tareas» apagado en «Avisos», con ninguno; elegido otro con la campana, ese; una de trabajo no guarda ninguno propio; una de trabajo que pasa a personal en su tarjeta no cambia el suyo', async () => {
+    await sqMac(async () => {
+      const av = t => json(M.avisos.propio('tar|' + t.id)), cam = () => q('.pp-nueva [data-pp="naviso"]'), pone = async q0 => { (q('.pp-nde') || q('.pp-nueva .pp-ib[data-pp="ncli"]')).click(); await dqPulsa(q0 === 'p' ? 's-personal' : 's-trabajo'); await dqPulsa('listo'); };
+      ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h'] })).ok, 'no se encendió');
+      await geNueva('2026-11-20', '09:30'); await hasta(cam, 2000, 'la campana'); igual(mvTxt(cam()), '1 h antes', 'sin decir de quién es'); await pone('p'); igual(mvTxt(cam()), 'A su hora', 'personal: la campana');
+      sqIntro('Dentista SF164'); const a = await geTarea('Dentista SF164'); await hasta(() => av(a) === '["0"]', 3000, 'su aviso: ' + av(a)); igual([a.fecha, a.hora, a.personal], ['2026-11-20', '09:30', true], 'su día y su hora');
+      sqIntro('Sin día SF164'); await dqPulsa('personal'); const b = await geTarea('Sin día SF164'); await hasta(() => av(b) === '["0"]', 3000, 'sin día: ' + av(b));
+      await geNueva('2026-11-21', ''); await pone('p'); cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo'); igual(siOps(q('.av-pop')).filter(x => x[1] === 'true').map(x => x[0].slice(0, 7)), ['Ese día'], 'lo que trae marcado'); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-op="0"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
+      sqIntro('Elegido SF164'); const c = await geTarea('Elegido SF164'); await hasta(() => av(c) === '["1d"]', 3000, 'el elegido: ' + av(c));
+      sqIntro('De trabajo SF164'); await dqTrabajo(CLIENTE); const w = await geTarea('De trabajo SF164'); await espera(200); igual(av(w), 'null', 'una de trabajo');
+      M.personal._p.abrirCard(w.id, { ed: true }); await espera(60); ppCard().querySelector('.pp-ccli').click(); await dqPulsa('s-personal'); await dqPulsa('listo'); await hasta(async () => (await sgT(w.id)).personal, 2000, 'no pasa a personal'); await espera(200); igual(av(w), 'null', 'una que ya estaba cambia su aviso'); M.personal._p.cerrarCard(true);
+      ok((await M.avisos.tipo('tar', { on: false })).ok, 'no se apagó'); sqIntro('Callada SF164'); await dqPulsa('personal'); const d = await geTarea('Callada SF164'); await hasta(() => av(d) === '[]', 3000, 'con «Tareas» apagado: ' + av(d));
+    });
+  });
+
+  prueba('SF165', 'Cambiar de quién es en su tarjeta (D-871): de uno a dos, de dos a «Personal» y de vuelta, un paso de ⌘Z cada cambio; abrir y «Listo», o los mismos en otro orden, ninguno; un clic fuera se queda con lo marcado y no cierra la tarjeta, Esc lo descarta sin cerrarla; cambiarlos cierra el ojo; lo que se estaba escribiendo sigue', async () => {
+    await sqMac(async () => {
+      await sgEsp('sq165', 'Boda SQ165'); const t = await M.personal.tarea({ txt: 'Cambia SF165', fecha: '2026-11-12', cliente: 'sq165' }), T = M.personal._p, pasos = () => M.personal._test.H().u; await T.cambiar(t.id, x => { x.visible = true; return x; }); await M.personal.render();
+      T.abrirCard(t.id); await espera(80); ppRaton(ppCard().querySelector('[data-pp="lcli"]'), 'click', 1); await hasta(() => dqPop(), 2000, 'su lista'); igual([ppCard().classList.contains('ed'), dqElegidos()], [true, ['sq165']], 'leyendo, un clic en el cliente');
+      { const o = D.elementFromPoint(dqPop().getBoundingClientRect().left + 20, dqPop().getBoundingClientRect().top + 20); ok(o && dqPop().contains(o), 'la tarjeta la tapa'); }
+      let u = pasos(); await dqPulsa('listo'); await espera(80); igual([pasos(), (await sgT(t.id)).visible], [u, true], 'abrir y «Listo»'); ok(D.activeElement && D.activeElement.matches('.pp-ccli'), 'el foco no vuelve');
+      const ti = ppCard().querySelector('[data-pp="ct"]'); ti.textContent = 'Cambia y escribe SF165'; ti.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
+      ppCard().querySelector('.pp-ccli').click(); await dqMarca('sf-zeta'); await dqPulsa('listo'); await hasta(async () => (await sgT(t.id)).clientes, 2000, 'dos'); await hasta(async () => (await sgT(t.id)).txt === 'Cambia y escribe SF165', 2000, 'lo escrito'); igual([await sqDe(t.id), 'visible' in (await sgT(t.id)), ppCard().querySelector('[data-pp="ct"]').textContent], [['sq165', ['sq165', 'sf-zeta'], false], false, 'Cambia y escribe SF165'], 'los dos, su ojo cerrado y lo escrito');
+      u = pasos(); ppCard().querySelector('.pp-ccli').click(); await dqMarca('sq165', 'sq165'); igual(dqElegidos(), ['sf-zeta', 'sq165'], 'en otro orden'); await dqPulsa('listo'); await espera(80); igual([pasos(), await sqDe(t.id)], [u, ['sq165', ['sq165', 'sf-zeta'], false]], 'los mismos en otro orden');
+      ppCard().querySelector('.pp-ccli').click(); await dqMarca(CLIENTE); sqTecla('Escape'); await espera(60); igual([!!dqPop(), !!ppCard(), (await sgT(t.id)).clientes.length], [false, true, 2], 'Esc'); 
+      ppCard().querySelector('.pp-ccli').click(); await dqPulsa('s-personal'); sqClic(q('.pp-ov:not(.sale)')); await hasta(async () => (await sgT(t.id)).personal, 2000, 'un clic fuera'); await espera(80); igual([!!dqPop(), !!ppCard(), pasos(), sqTxt(ppCard().querySelector('.pp-ccli'))], [false, true, u + 1, 'Personal'], 'personal, la tarjeta sigue');
+      D.activeElement.blur(); ppTecla('z', { metaKey: true }); await hasta(async () => (await sgT(t.id)).clientes, 2000, '⌘Z'); await espera(60); igual([await sqDe(t.id), sqTxt(ppCard().querySelector('.pp-cqz'))], [['sq165', ['sq165', 'sf-zeta'], false], 'Boda SQ165 · ' + SG_Z], 'la tarjeta, tras ⌘Z');
+    });
+  });
+
+  prueba('SF166', 'Una tarea que nace en su tarjeta (D-873, D-874): desde el clic derecho de un día sin filtro, los dos botones donde va el cliente; «Personal» la hace personal con su aviso, y si vuelve a «Trabajo» allí mismo se le quita; cerrada sin elegir, de trabajo sin cliente; con el filtro «Personal» nace personal; con «/tarea» en una sesión de dos clientes, de los dos, con un solo ojo para sus esporádicos', async () => {
+    await sqMac(async () => {
+      const T = M.personal._p, av = id => json(M.avisos.propio('tar|' + id)), titulo = async txt => { const c = ppCard().querySelector('[data-pp="ct"]'); c.focus(); c.textContent = txt; c.dispatchEvent(new W.InputEvent('input', { bubbles: true })); return geTarea(txt); }, desde = async () => { a43Ctx(await hasta(() => q('.pp-sd[data-day="2026-11-06"]'), 2000, 'el día 6')); a43Elige('Nueva tarea'); await hasta(() => ppCard(), 2000, 'la tarjeta'); await espera(40); }, minis = () => qa('.pp-ov:not(.sale) .pp-cqb').map(sqTxt), cierra = async () => { ppTecla('Escape'); await espera(200); };
+      ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h'] })).ok, 'los avisos'); await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80);
+      await desde(); igual([minis(), !!ppCard().querySelector('.pp-ccli')], [['Personal', 'Trabajo'], false], 'sus dos botones'); const a = await titulo('Desde el día SF166'); await dqPulsaMini('c-personal'); await hasta(async () => (await sgT(a.id)).personal, 2000, '«Personal»'); await hasta(() => av(a.id) === '["0"]', 3000, 'su aviso: ' + av(a.id)); igual([minis(), sqTxt(ppCard().querySelector('.pp-ccli')), a.fecha], [[], 'Personal', '2026-11-06'], 'ya dicho');
+      ppCard().querySelector('.pp-ccli').click(); await dqPulsa('s-trabajo'); await dqMarca(CLIENTE); await dqPulsa('listo'); await hasta(() => av(a.id) === 'null', 3000, 'de trabajo otra vez, su aviso sigue: ' + av(a.id)); igual(await sqDe(a.id), [CLIENTE, null, false], 'de trabajo'); await cierra();
+      await desde(); await dqPulsaMini('c-personal'); const b = await titulo('Dicho antes SF166'); igual(await sqDe(b.id), ['', null, true], 'dicho antes del título'); await hasta(() => av(b.id) === '["0"]', 3000, 'su aviso: ' + av(b.id)); await cierra();
+      await desde(); const c = await titulo('Sin elegir SF166'); await cierra(); igual([await sqDe(c.id), av(c.id)], [['', null, false], 'null'], 'cerrada sin elegir'); T.abrirCard(c.id, { ed: true }); await espera(60); igual([minis(), sqTxt(ppCard().querySelector('.pp-ccli'))], [[], 'Sin cliente'], 'al volver a abrirla pregunta'); await cierra();
+      await desde(); await dqPulsaMini('c-trabajo'); await dqMarca('sf-zeta', CLIENTE); await dqPulsa('listo'); igual(await sqDe((await titulo('De dos SF166')).id), ['sf-zeta', ['sf-zeta', CLIENTE], false], '«Trabajo» con dos'); await cierra();
+      await M.personal.set({ tcli: '#personal' }); await espera(60); igual(M.personal.estado().tcli, '#personal', 'el filtro'); await desde(); igual([minis(), sqTxt(ppCard().querySelector('.pp-ccli'))], [[], 'Personal'], 'con el filtro «Personal»'); await cierra(); await M.personal.set({ tcli: null, vista: 'lista' });
+      // «/tarea» en una sesión de dos esporádicos: los dos, y un ojo
+      await seListo(); await sgEsp('sq166a', 'Boda SQ166'); await sgEsp('sq166b', 'Taller SQ166'); const s = await M.sesiones._test.crear({ txt: 'Sesión SF166', clase: 'foto', fecha: '2026-11-07' }); await T.cambiar(s.id, x => { x.clientes = ['sq166a', 'sq166b']; return x; }); await seAbrir(s.id);
+      T.comando('tarea', { texto: '', a: 0, b: 0, quitar: () => {} }, 'ap:orden'); await espera(100); igual([minis(), sqTxt(ppCard().querySelector('.pp-ccli'))], [[], 'Boda SQ166 · Taller SQ166'], '«/tarea»'); const d = await titulo('De la sesión SF166'); igual([await sqDe(d.id), d.fecha], [['sq166a', ['sq166a', 'sq166b'], false], '2026-11-07'], 'de los dos, con su día'); await cierra();
+      await epAbre('sq166a'); igual(qa(`.pp-ep-tn .pp-tk[data-tid="${d.id}"] [data-pp="tn-ojo"]`).length, 1, 'un solo ojo');
+    });
+  });
+
+  prueba('SF167', 'La ventana de un día de Tareas (D-875): sin filtro, Intro pregunta debajo de su campo; Esc o un clic fuera de las dos cierran solo la pregunta y lo escrito sigue; al contestar, la tarea con ese día, la ventana sigue y el foco vuelve al campo; con «Personal» puesto nace personal sin preguntar, y con su aviso; en el calendario de un cliente no pregunta', async () => {
+    await sqMac(async () => {
+      const intro = txt => { const i = geIn(); i.focus(); i.value = txt; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); naTecla(i, 'Enter'); };
+      ok((await M.avisos.tipo('tar', { on: true })).ok, 'los avisos'); await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80); const n0 = (await geTareas()).length;
+      await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-06"]'), 2000, 'el día 6')); await sqQuieto(M._in.root()); intro('Del día SF167'); await hasta(() => dqBoton('personal'), 2000, 'no pregunta'); await sqQuieto(); { const a = geIn().getBoundingClientRect(), b = dqPop().getBoundingClientRect(); ok(Math.abs(b.left - a.left) < 1.5 && (Math.abs(b.top - a.bottom - 6) < 1.5 || b.bottom <= a.top), 'no va pegada a su campo'); }
+      sqTecla('Escape'); await espera(260); igual([!!dqPop(), !!geVentana(), geIn() && geIn().value, D.activeElement === geIn()], [false, true, 'Del día SF167', true], 'Esc');
+      naTecla(geIn(), 'Enter'); await hasta(() => dqPop(), 2000, 'otra vez'); sqClic(q('.pp-cifras')); await espera(260); igual([!!dqPop(), !!geVentana(), geIn() && geIn().value, (await geTareas()).length], [false, true, 'Del día SF167', n0], 'un clic fuera');
+      geIn().focus(); naTecla(geIn(), 'Enter'); await hasta(() => dqBoton('trabajo'), 2000, 'y otra'); sqClic(dqBoton('trabajo')); await espera(60); igual([!!dqFila(CLIENTE), !!geVentana()], [true, true], 'un clic en su globo cierra la ventana'); await dqMarca('sf-zeta', CLIENTE); await dqPulsa('listo'); const t = await geTarea('Del día SF167'); igual([await sqDe(t.id), t.fecha], [['sf-zeta', ['sf-zeta', CLIENTE], false], '2026-11-06'], 'la tarea'); await hasta(() => geIn() && geIn().value === '', 2000, 'el campo no se vacía'); igual([!!geVentana(), D.activeElement === geIn()], [true, true], 'la ventana y el foco');
+      intro('Cerrada con la ventana SF167'); await hasta(() => dqPop(), 2000, 'no pregunta'); M.diaVentana.cerrar(); await espera(60); ok(!dqPop(), 'la ventana se cierra y su pregunta se queda'); await espera(400); await geAbre(q('.pp-sd[data-day="2026-11-06"]'));
+      intro('Personal del día SF167'); await dqPulsa('personal'); const p = await geTarea('Personal del día SF167'); igual(await sqDe(p.id), ['', null, true], 'personal'); await hasta(() => json(M.avisos.propio('tar|' + p.id)) === '["0"]', 3000, 'su aviso');
+      M.diaVentana.cerrar(); await espera(460); await M.personal.set({ tcli: '#personal' }); await espera(60); await geAbre(q('.pp-sd[data-day="2026-11-07"]')); intro('Con el filtro SF167'); await espera(60); ok(!dqPop(), 'pregunta con «Personal» puesto'); const f = await geTarea('Con el filtro SF167'); igual(await sqDe(f.id), ['', null, true], 'nace personal'); M.diaVentana.cerrar(); await M.personal.set({ tcli: null, vista: 'lista' });
+      paginaCerrada(); await espera(460); await geAbre(await hasta(() => q('.side > .cal .cday[data-day="2026-11-12"]'), 3000, 'el día 12 del tablero')); intro('Del tablero SF167'); await espera(60); ok(!dqPop(), 'en el calendario de un cliente pregunta'); igual(await sqDe((await geTarea('Del tablero SF167')).id), [CLIENTE, null, false], 'la del cliente'); M.diaVentana.cerrar();
+    });
+  });
+
+  prueba('SF168', 'El globo de los clientes, con el teclado (D-870, D-871): ← y → entre los dos botones; Tab da la vuelta dentro; en la lista ↑ ↓, Inicio, Fin y las letras mueven sin marcar, Intro y Espacio marcan; ⌘Z no toca lo de detrás; ninguna tecla llega a lo de detrás', async () => {
+    await sqMac(async () => {
+      const t0 = await M.personal.tarea({ txt: 'De antes SF168', fecha: '2026-11-05', cliente: CLIENTE }), u0 = M.personal._test.H().u, k = (x, o) => sqTecla(x, o), act = () => { const L = dqPop().querySelector('.pp-dql'), o = L.querySelector('.mx-o.act'); igual(L.getAttribute('aria-activedescendant'), o.id, 'la que dice el lector'); return o.dataset.c; }; let oidas = 0; const oye = () => { oidas++; };
+      sqIntro('Con teclas SF168'); await espera(300); D.body.addEventListener('keydown', oye); k('ArrowRight'); ok(D.activeElement === dqBoton('trabajo'), '→'); k('ArrowLeft'); ok(D.activeElement === dqBoton('personal'), '←'); k('Tab'); ok(D.activeElement === dqBoton('trabajo'), 'Tab'); k('Tab'); ok(D.activeElement === dqBoton('personal'), 'Tab da la vuelta');
+      dqBoton('trabajo').click(); await espera(30); const L = dqPop().querySelector('.pp-dql'), ops = [...L.querySelectorAll('.mx-o')].map(o => o.dataset.c); ok(D.activeElement === L, 'el foco no va a la lista'); igual(act(), '', 'empieza en «Sin cliente»');
+      k('ArrowDown'); igual(act(), ops[1], '↓'); k('End'); igual(act(), ops[ops.length - 1], 'Fin'); k('Home'); igual(act(), '', 'Inicio'); k('z'); igual(act(), 'sf-zeta', 'la letra'); igual(dqElegidos(), [], 'mover marca'); k('Enter'); igual(dqElegidos(), ['sf-zeta'], 'Intro'); k(' '); igual(dqElegidos(), [], 'Espacio'); k(' ');
+      k('Tab', { shiftKey: true }); ok(D.activeElement.matches('.pp-dqb'), '⇧Tab, a su burbuja'); k('Tab'); k('Tab'); ok(D.activeElement === dqBoton('listo'), 'Tab, a «Listo»'); ok(k('z', { metaKey: true }), '⌘Z llega a lo de detrás'); await espera(80); igual([M.personal._test.H().u, !!(await sgT(t0.id)), !!dqPop()], [u0, true, true], '⌘Z deshace lo de detrás');
+      D.body.removeEventListener('keydown', oye); igual([oidas, sqBarra().value], [0, 'Con teclas SF168'], 'algo llegó a lo de detrás'); await dqPulsa('listo'); igual(await sqDe((await geTarea('Con teclas SF168')).id), ['sf-zeta', null, false], 'la tarea');
+    });
+  });
+
+  prueba('SF169', 'El globo cabe (D-810, D-870): dentro del hueco de la Mesa, con la barra de Finanzas y sin ella, también colgado del final de la barra, y por encima de una tarjeta; con un nombre de 80 letras elegido, nada se sale de él, de la barra ni de la tarjeta; si las burbujas cogen otra línea, la fila pulsada sigue bajo el puntero', async () => {
+    await sqMac(async () => {
+      const largo = 'Restaurante con un nombre larguísimo de ochenta letras para ver que nada se sale'; igual(largo.length, 80, 'las letras'); await sgEsp('sq169', largo); for (let i = 0; i < 8; i++) await sgEsp('sq169' + i, 'Esporádico número ' + i); await M.personal.render();
+      const dentro = que => { const r = dqPop().getBoundingClientRect(), b = M._in.anchura.barra(); ok(r.left >= b + 7.5 && r.right <= D.documentElement.clientWidth - 7.5 && r.top >= 7.5 && r.bottom <= W.innerHeight - 7.5, que + ': se sale: ' + json([b, r.left, r.top, r.right, r.bottom, W.innerWidth, W.innerHeight])); const malos = [...dqPop().querySelectorAll('*')].filter(e => { const x = e.getBoundingClientRect(); return x.width && (x.right > r.right + 1 || x.left < r.left - 1); }); ok(!malos.length, que + ': ' + malos.map(e => e.className).join(' ')); };
+      try {
+        for (const b of [0, 236]) {
+          M._test.barra(b); await M.personal.render(); await espera(60); sqIntro('Cabe SF169'); await sqQuieto(); dentro('la pregunta, barra ' + b); await dqPulsa('trabajo'); await dqMarca('sq169'); await espera(60); dentro('los clientes, barra ' + b); sqTecla('Escape'); sqBarra().value = '';
+          q('.pp-nueva .pp-ib[data-pp="ncli"]').click(); await sqQuieto(); dentro('desde el icono, barra ' + b); await dqMarca('sq169', CLIENTE); await dqPulsa('listo'); const n = q('.pp-nueva').getBoundingClientRect(), d = q('.pp-nde').getBoundingClientRect(); ok(d.right <= n.right + 0.5 && d.left >= n.left && sqBarra().getBoundingClientRect().width > 60, 'en la barra: ' + json([n.left, n.right, d.left, d.right, sqBarra().getBoundingClientRect().width])); await sqOlvida();
+        }
+      } finally { M._test.barra(0); }
+      const t = await M.personal.tarea({ txt: 'En su tarjeta SF169', fecha: '2026-11-05', clientes: ['sq169', CLIENTE] }); await M.personal.render(); M.personal._p.abrirCard(t.id, { ed: true }); await espera(200); const c = ppCard().getBoundingClientRect(), k = ppCard().querySelector('.pp-ccli').getBoundingClientRect(); ok(k.right <= c.right + 0.5 && k.width > 40, 'el botón se sale de la tarjeta: ' + json([c.right, k.right]));
+      ppCard().querySelector('.pp-ccli').click(); await sqQuieto(); dentro('desde su tarjeta'); await dqMarca('sf-zeta', 'sf-largo'); const L = dqPop().querySelector('.pp-dql'), bs = dqPop().querySelector('.pp-dqbs'); await dqMarca('sf-largo'); L.scrollTop = 60; await espera(30); const f = dqFila('sf-largo'), h0 = bs.offsetHeight, y0 = f.getBoundingClientRect().top; f.click(); await espera(30); ok(bs.offsetHeight > h0, 'las burbujas no cogen otra línea: la prueba no mira nada: ' + json([h0, bs.offsetHeight])); ok(dqElegidos().includes('sf-largo') && Math.abs(f.getBoundingClientRect().top - y0) < 1.5, 'la fila pulsada se mueve: ' + json([y0, f.getBoundingClientRect().top]));
+    });
+  });
+
+  prueba('SF170', 'Donde no se puede cambiar nada, el globo no se abre (D-541, D-870): en una ventana que solo mira, Intro, el icono y el cliente de una tarjeta dan el aviso de siempre y no escriben; cerrar la página personal o la tarjeta lo cierra', async () => {
+    await sqMac(async () => {
+      const t = await M.personal.tarea({ txt: 'Mirando SF170', fecha: '2026-11-05', cliente: CLIENTE }); await M.personal.render(); const n0 = (await geTareas()).length, antes = json(await sgT(t.id));
+      try {
+        vaOn(); await espera(60); vaSinAviso(); sqEscribe('Mirando, con Intro SF170'); naTecla(sqBarra(), 'Enter'); await espera(80); ok(!dqPop() && vaAviso(), 'Intro, mirando'); sqBarra().value = ''; vaSinAviso(); vaClic(q('.pp-nueva .pp-ib[data-pp="ncli"]')); await espera(80); ok(!dqPop() && vaAviso(), 'el icono, mirando'); vaSinAviso();
+        vaClic(taFila(t.id).querySelector('.pp-tt')); await hasta(() => ppCard(), 2000, 'mirar la tarjeta'); await espera(700); vaClic(ppCard().querySelector('[data-pp="lcli"]')); await espera(80); ok(!dqPop() && vaAviso(), 'el cliente de la tarjeta, mirando'); M.personal._p.cerrarCard(true); igual([(await geTareas()).length, json(await sgT(t.id))], [n0, antes], 'mirando se escribió');
+      } finally { vaOff(); }
+      await espera(60); sqIntro('Se cierra SF170'); await hasta(() => dqPop(), 2000, 'la pregunta'); paginaCerrada(); ok(!dqPop(), 'cerrar la página la deja'); await paginaAbierta(); await espera(60);
+      M.personal._p.abrirCard(t.id, { ed: true }); await espera(60); ppCard().querySelector('.pp-ccli').click(); await hasta(() => dqPop(), 2000, 'sus clientes'); M.personal._p.cerrarCard(true); ok(!dqPop(), 'cerrar la tarjeta los deja'); igual((await geTareas()).length, n0, 'se creó algo');
+    });
+  });
+
+  prueba('SF171', 'La fila de la Lista (D-877): una de trabajo, debajo de su texto, el maletín y sus clientes con « · », o «Trabajo» sin ninguno; una personal, nada, y con subtareas solo su barra; una sesión, una reunión o una nota, sus clientes sin maletín; con subtareas, todo en una línea; marcarla no cambia su alto; ni un avatar en la Lista, y los de siempre en Semana y en «Avisos»; un nombre largo se corta con puntos dentro de su fila, también a 720 px', async () => {
+    await sqMac(async () => {
+      const T = M.personal._p, SUB = [{ txt: 'Uno', hecha: true }, { txt: 'Dos', hecha: false }], crea = o => M.personal.tarea({ fecha: '2026-11-05', ...o }), sub = async id => { await T.cambiar(id, x => { x.subtareas = SUB.map((z, i) => ({ id: 'st' + i + 'abc', ...z })); return x; }); };
+      const a = await crea({ txt: 'De uno SF171', cliente: CLIENTE }), b = await crea({ txt: 'De dos SF171', clientes: ['sf-zeta', CLIENTE] }), c = await crea({ txt: 'De nadie SF171' }), p = await crea({ txt: 'Personal SF171', personal: true }), ps = await crea({ txt: 'Personal con subtareas SF171', personal: true }), bs = await crea({ txt: 'De uno con subtareas SF171', fecha: '', cliente: 'sf-largo' }); await sub(ps.id); await sub(bs.id);
+      await taSes('ss-sf171', { txt: 'Sesión SF171', fecha: '2026-11-05', hora: '13:00', clientes: [CLIENTE, 'sf-zeta'] }); await taSes('ss-sf171b', { txt: 'Reunión SF171', fecha: '2026-11-05', hora: '18:00', clase: 'reunion' }); const n = await M.personal.tarea({ tipo: 'nota', txt: 'Nota SF171', cliente: 'sf-zeta' });
+      await M.personal.render(); await espera(60);
+      const lee = f => { const z = f.querySelector('.pp-tqn'); return [z && z.textContent, !!(z && z.querySelector('svg')), !!f.querySelector('.pp-pg')]; };
+      igual([a.id, b.id, c.id, p.id, ps.id, bs.id, 'ss-sf171', 'ss-sf171b'].map(id => lee(taFila(id))), [[NOMBRE, true, false], [SG_Z + ' · ' + NOMBRE, true, false], ['Trabajo', true, false], [null, false, false], [null, false, true], [SF_L, true, true], [SG_DOS, false, false], [null, false, false]], 'debajo de cada una');
+      igual(lee(q(`.pp-tareas .pp-tk[data-nid="${n.id}"]`)), [SG_Z, false, false], 'una nota sin sitio');
+      igual(qa('.pp-tareas .pp-tk.pp-tg .pp-ava, .pp-tareas .pp-tk.pp-tg .pp-avs').length, 0, 'queda una inicial en la Lista');
+      { const f = taFila(bs.id), x = f.querySelector('.pp-tqn').getBoundingClientRect(), y = f.querySelector('.pp-pg').getBoundingClientRect(); ok(y.left >= x.right && y.top < x.bottom && y.bottom > x.top, 'el cliente y sus subtareas no van en una línea'); }
+      { const t = taFila(a.id).querySelector('.pp-tt').getBoundingClientRect(), z = taFila(a.id).querySelector('.pp-tqn').getBoundingClientRect(); ok(Math.abs(t.left - z.left) < 0.6 && z.top >= t.bottom - 3, 'no va debajo de su texto, alineado: ' + json([t.left, z.left, t.bottom, z.top])); }
+      const h0 = taFila(a.id).offsetHeight; await M.personal.set({ ttodas: true }); await M.personal.hecha(a.id); await M.personal.render(); const fh = await hasta(() => { const f = taFila(a.id); return f && f.classList.contains('hecha') && f; }, 2000, 'marcada, con «Todas», sigue'); igual([fh.offsetHeight, lee(fh)[0]], [h0, NOMBRE], 'marcarla cambia su alto'); await M.personal.set({ ttodas: false });
+      T.st.vista = 'semana'; T.pintar(); await espera(60); igual([b.id, p.id].map(id => q(`.pp-sem [data-tid="${id}"]`).querySelectorAll('.pp-ava').length), [1, 0], 'en Semana'); ok(!q('.pp-sem .pp-tqn'), 'Semana cambia'); T.st.vista = 'lista'; T.pintar();
+      // un nombre de 80 letras, a lo ancho y a 720 px
+      await sgEsp('sq171', 'Restaurante con un nombre larguísimo de ochenta letras para ver que nada se sale'); const l = await crea({ txt: 'Larga SF171', fecha: '', clientes: ['sq171', 'sf-largo'] }), fr = $('mesa'), w0 = fr.style.width;
+      try { for (const w of ['', '720px']) { fr.style.width = w || w0; W.dispatchEvent(new W.Event('resize')); await espera(150); await M.personal.render(); await espera(60);
+        const f = taFila(l.id), z = f.querySelector('.pp-tqn'), s0 = z.querySelector('span'), R = f.getBoundingClientRect(); ok(z.getBoundingClientRect().right <= R.right + 0.5 && f.scrollWidth <= f.clientWidth + 1 && f.querySelector('.pp-ck').getBoundingClientRect().left >= R.left, 'se sale, ' + (w || 'a lo ancho')); if (w) igual(W.getComputedStyle(f).gridTemplateColumns.split(' ').slice(0, 2), ['42px', '32px'], 'a 720, con su columna del día'); else ok(s0.scrollWidth > s0.clientWidth && W.getComputedStyle(s0).textOverflow === 'ellipsis', 'no se corta con puntos'); ok(z.title.endsWith(SF_L), 'el nombre entero, en su título'); } } finally { fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); await espera(120); }
+    });
+  });
+
+  prueba('SF172', 'La página de un esporádico no cambia con la fila nueva (D-378, D-877): sus tareas, con su ojo y sus columnas, sin decir de quién son ni a los demás clientes, y su fila mide lo de siempre', async () => {
+    await sgMac(async () => {
+      await hasta(() => M.personal._p && M.personal._p.EXT.sesion, 8000, 'sesiones.js'); await sgEsp('sq172', 'Boda SQ172'); const d = await M.personal.tarea({ txt: 'Compartida SF172', fecha: '2026-11-12', clientes: ['sq172', 'sf-zeta'] }), s = await M.personal.tarea({ txt: 'Sin día SF172', cliente: 'sq172' });
+      await epAbre('sq172'); const f = id => q(`.pp-ep-tn .pp-tk[data-tid="${id}"]`); await hasta(() => f(d.id) && f(s.id), 3000, 'sus tareas');
+      igual([d.id, s.id].map(id => [f(id).querySelectorAll('.pp-tqn, .pp-ava').length, W.getComputedStyle(f(id)).gridTemplateColumns.split(' ').filter((x, i) => i !== 2), !!f(id).querySelector('[data-pp="tn-ojo"]'), f(id).offsetHeight]), [[0, ['42px', '32px', '28px'], true, 38], [0, ['42px', '32px', '28px'], true, 38]], 'su fila');
+    });
+  });
+
+  prueba('SF173', 'El globo de los clientes en una ventana baja (D-870, D-871): con poco sitio debajo encoge su lista, que se desplaza, y nunca tapa el campo ni saca «Listo» de la ventana, tampoco al marcar varios; sin sitio debajo, se abre encima; y al pasar de la pregunta a los clientes, si ya no cabe, cambia de lado; en la ficha, la sigue si cambia de alto (al pasar a edición se recoloca)', async () => {
+    await sqMac(async () => {
+      const n = await hasta(() => q('#mesa .pp-nueva'), 2000, 'la barra'), caja = () => sqBarra().closest('.pp-nueva').getBoundingClientRect(), pon = hueco => { n.style.transform = ''; const b = caja().bottom; n.style.transform = `translateY(${W.innerHeight - hueco - b}px)`; };
+      const mira = (donde, arriba) => { const p = dqPop(), g = p.getBoundingClientRect(), a = (q('.pp-nin')).getBoundingClientRect(), o = dqBoton('listo') || dqBoton('trabajo'), l = o.getBoundingClientRect(), h = D.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2); igual([donde, arriba ? g.bottom <= a.top + 1 : g.top >= a.bottom - 1, g.top >= 7, g.bottom <= W.innerHeight - 7, !!h && (h === o || o.contains(h)), p.classList.contains('arriba')], [donde, true, true, true, true, arriba], 'el globo'); };
+      try {
+        for (let i = 1; i <= 9; i++) await sgEsp('sq173-' + i, 'Boda SQ173 ' + i); await M.personal.tarea({ txt: 'Debajo SF173', fecha: '2026-11-05' }); const fila = () => [...D.querySelectorAll('#mesa .pp-tareas .pp-tk .pp-tt')].find(x => /Debajo SF173/.test(x.textContent)); await M.personal.render(); await hasta(fila, 2000, 'su fila');
+        pon(330); sqIntro('Baja SF173'); await hasta(() => dqBoton('trabajo'), 2000, 'la pregunta'); await sqQuieto(); mira('la pregunta', false);
+        await dqPulsa('trabajo'); await sqQuieto(); mira('los clientes', false); const L = dqPop().querySelector('.pp-dql'); ok(L.scrollHeight > L.clientHeight + 40 && L.clientHeight >= 60, 'su lista no se desplaza: ' + [L.scrollHeight, L.clientHeight]); { const b = () => [L.classList.contains('antes'), L.classList.contains('sigue')]; igual(b(), [false, true], 'arriba del todo no se ve que hay más'); L.scrollTop = 30; await espera(60); igual(b(), [true, true], 'en medio'); sqTecla('End'); await espera(60); igual(b(), [true, false], 'al final'); sqTecla('Home'); await espera(60); igual(b(), [false, true], 'otra vez arriba'); ok(/gradient/.test(W.getComputedStyle(L).webkitMaskImage || ''), 'su borde no se difumina'); }
+        await dqMarca('sf-zeta', CLIENTE, 'sq173-1'); mira('con tres', false); ok(L.clientHeight >= 60, 'la lista, sin sitio: ' + L.clientHeight); sqTecla('Escape'); await espera(60);
+        pon(150); naTecla(sqBarra(), 'Enter'); await hasta(() => dqBoton('trabajo'), 2000, 'otra vez'); await sqQuieto(); mira('la pregunta con 150', false); dqBoton('trabajo').click(); sqClic(fila()); await espera(30); igual([!!dqFila(CLIENTE), !!ppCard()], [true, false], 'el segundo clic de un doble clic, cuando el globo ha cambiado de lado'); await sqQuieto(); mira('los clientes, encima', true); await dqMarca('sf-zeta', CLIENTE); mira('con dos, encima', true); sqTecla('Escape'); await espera(60);
+        pon(60); naTecla(sqBarra(), 'Enter'); await hasta(() => dqBoton('trabajo'), 2000, 'y otra'); await sqQuieto(); mira('la pregunta, encima', true); await dqPulsa('trabajo'); await sqQuieto(); mira('los clientes, también', true); sqTecla('Escape'); await espera(60); q('.pp-nueva .pp-ib[data-pp="ncli"]').click(); await sqQuieto(); const y0 = dqBoton('s-personal').getBoundingClientRect().top; await dqPulsa('s-personal'); await sqQuieto(); ok(Math.abs(dqBoton('s-personal').getBoundingClientRect().top - y0) < 1.5, 'encima, «Personal» se va de debajo del dedo'); dqBoton('s-trabajo').focus(); sqTecla('Tab'); ok(D.activeElement === dqBoton('listo'), 'Tab entra en la lista que no se ve'); sqTecla('Escape'); await espera(60); igual((await geTareas()).filter(k => k.txt === 'Baja SF173').length, 0, 'creó algo');
+      } finally { n.style.transform = ''; }
+      const t = await M.personal.tarea({ txt: 'Con la ficha SF173', fecha: '2026-11-05', cliente: CLIENTE }), pega = donde => { const a = ppCard().querySelector('.pp-cqz').getBoundingClientRect(), b = dqPop().getBoundingClientRect(); ok(Math.abs(b.top - a.bottom - 6) < 1.5 || Math.abs(a.top - b.bottom - 6) < 1.5, donde + ', el globo no va pegado a su cliente: ' + [a.top, a.bottom, b.top, b.bottom].map(Math.round)); return a.top; };
+      await M.personal._p.abrirCard(t.id); await sqQuieto(M._in.root()); (await hasta(() => ppCard() && ppCard().querySelector('[data-pp="lcli"]'), 2000, 'su cliente')).click(); await hasta(() => dqFila(CLIENTE), 2000, 'los clientes'); await sqQuieto(); const y = pega('al abrir'); ppCard().style.paddingBottom = '100px'; await espera(80); ok(Math.abs(pega('si la ficha cambia de alto') - y) > 20, 'la ficha no se ha movido'); sqTecla('Escape'); await espera(60); M.personal._p.cerrarCard(true);
+    });
+  });
+
+  prueba('SF174', 'La ficha de una tarea sobre el tablero de un cliente (D-219, D-586, D-871): desde la ventana de su día, el globo se abre por encima de ella y manda en el teclado; pasarla a dos la deja en el calendario; a «Personal», sale de él; y ⌘Z la devuelve', async () => {
+    await sqMac(async () => {
+      const t = await M.personal.tarea({ txt: 'Del tablero SF174', fecha: '2026-11-12', cliente: CLIENTE }), chip = () => [...D.querySelectorAll('.side > .cal .cday[data-day="2026-11-12"] *')].some(e => /Del tablero SF174/.test(e.textContent + (e.title || '')));
+      paginaCerrada(); await espera(460); await geAbre(await hasta(() => q('.side > .cal .cday[data-day="2026-11-12"]'), 3000, 'el día 12 del tablero')); const f = await hasta(() => [...D.querySelectorAll('.dv .dv-f')].find(x => /Del tablero SF174/.test(x.textContent)), 2000, 'su fila en la ventana'); f.click(); await hasta(() => ppCard(), 2000, 'su ficha');
+      await sqQuieto(M._in.root()); ppCard().querySelector('[data-pp="lcli"]').click(); await hasta(() => dqFila('sf-zeta'), 2000, 'sus clientes'); await sqQuieto(); { const g = dqPop().getBoundingClientRect(), o = D.elementFromPoint(g.left + 20, g.top + 20); ok(o && dqPop().contains(o), 'algo lo tapa'); ok(D.activeElement === dqPop().querySelector('.pp-dql'), 'sin el foco en la lista'); }
+      sqTecla('Escape'); await espera(60); igual([!!dqPop(), !!ppCard()], [false, true], 'Esc cierra también la ficha');
+      ppCard().querySelector('[data-pp="lcli"]').click(); await dqMarca('sf-zeta'); await dqPulsa('listo'); await hasta(async () => (await sgT(t.id)).clientes, 2000, 'dos'); igual(await sqDe(t.id), [CLIENTE, [CLIENTE, 'sf-zeta'], false], 'de los dos'); igual(sqTxt(ppCard().querySelector('.pp-cqz')).includes(SG_Z), true, 'la ficha no lo dice'); ok(chip(), 'ya no está en su día');
+      const u = M.personal._test.H().u; ppCard().querySelector('[data-pp="lcli"]').click(); await dqPulsa('s-personal'); await dqPulsa('listo'); await hasta(async () => (await sgT(t.id)).personal, 2000, 'personal'); await espera(200); igual([await sqDe(t.id), M.personal._test.H().u], [['', null, true], u + 1], 'personal, un paso'); ok(!chip(), 'una personal sigue en el calendario de un cliente');
+      M.personal._p.cerrarCard(true); if (M.diaVentana.abierta()) M.diaVentana.cerrar(); await espera(460); await M.personal.deshacer(); await espera(120); igual(await sqDe(t.id), [CLIENTE, [CLIENTE, 'sf-zeta'], false], '⌘Z'); await hasta(chip, 2000, 'otra vez en su día');
+    });
+  });
+
+  prueba('SF175', 'Lo elegido, entero y limpio (D-870, D-871): marcar un cliente en una tarea cuyo cliente ya no existe no deja al que falta el primero; «/sesión» en la barra lleva todos los clientes elegidos; y lo que se escribe mientras se guarda la anterior sigue en el campo', async () => {
+    await sqMac(async () => {
+      const t = await M.personal.tarea({ txt: 'De quien ya no está SF175', fecha: '2026-11-05' }); await M.personal._p.cambiar(t.id, x => { x.cliente = 'cliente-borrado'; return x; }); await M.personal._p.abrirCard(t.id, { ed: true }); await espera(60);
+      ppCard().querySelector('.pp-ccli').click(); await dqMarca(CLIENTE); await dqPulsa('listo'); await hasta(async () => (await sgT(t.id)).cliente !== 'cliente-borrado', 2000, 'sigue el que ya no está'); igual(await sqDe(t.id), [CLIENTE, null, false], 'solo el marcado'); M.personal._p.cerrarCard(true); await espera(60);
+      q('.pp-nueva .pp-ib[data-pp="ncli"]').click(); await dqPulsa('s-personal'); await dqPulsa('listo'); sqIntro('Primera SF175'); sqBarra().value = 'Segunda SF175'; await geTarea('Primera SF175'); await espera(200); igual(sqBarra().value, 'Segunda SF175', 'lo escrito mientras se guardaba'); sqBarra().value = '';
+      await seListo(); q('.pp-nueva .pp-ib[data-pp="ncli"]').click(); await dqMarca('sf-zeta', CLIENTE); await dqPulsa('listo'); await espera(40); const i = sqEscribe('/'); i.setSelectionRange(1, 1); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); await espera(40); naTecla(i, 'Enter'); await hasta(() => q('form.pp-ns'), 2000, '«Nueva sesión»');
+      igual(qa('form.pp-ns [data-ns="cli-x"]').map(b => b.dataset.c), ['sf-zeta', CLIENTE], 'en «Nueva sesión»'); q('form.pp-ns').dispatchEvent(new W.Event('submit', { bubbles: true, cancelable: true })); const s = await hasta(async () => (await M.personal.tareas()).find(k => k.tipo === 'sesion'), 3000, 'la sesión'); igual([(await sgT(s.id)).clientes, q('.pp-nde')], [['sf-zeta', CLIENTE], null], 'la sesión y la barra vacía'); M.personal._p.cerrarCard(true);
+    });
+  });
+
+  prueba('SF176', 'Al perder el turno (D-559, D-871): lo marcado en el globo de una ficha y lo escrito en ella entran los dos, y se cierran; la pregunta de la barra se cierra sin crear nada y lo escrito sigue en el campo', async () => {
+    await sqMac(async () => {
+      try {
+        await sgEsp('sq176', 'Boda SQ176'); const t = await M.personal.tarea({ txt: 'Se la llevan SF176', fecha: '2026-11-05', cliente: CLIENTE }); await M.personal._p.abrirCard(t.id, { ed: true }); await espera(60);
+        const c = ppCard().querySelector('[data-pp="ct"]'); c.focus(); c.textContent = 'Se la llevan, cambiada SF176'; c.dispatchEvent(new W.InputEvent('input', { bubbles: true })); ppCard().querySelector('.pp-ccli').click(); await dqMarca('sf-zeta', 'sq176'); await vvOtra('sf176-otra'); await espera(250);
+        const r = await sgT(t.id); igual([r.txt, r.cliente, r.clientes, !!dqPop(), !!ppCard()], ['Se la llevan, cambiada SF176', CLIENTE, [CLIENTE, 'sf-zeta', 'sq176'], false, false], 'la ficha'); await vvUsar(); await paginaAbierta(); await taAbrir(); await espera(60);
+        await M.personal._p.abrirCard(t.id, { ed: true }); await espera(60); ppCard().querySelector('.pp-ccli').click(); await dqMarca('sf-zeta'); M.personal._p.cerrarCard(); await espera(200); igual([(await sgT(t.id)).clientes, !!dqPop()], [[CLIENTE, 'sq176'], false], 'cerrada la ficha sin pulsar «Listo», lo marcado');
+        const n = (await geTareas()).length; sqIntro('A medias SF176'); await hasta(() => dqBoton('personal'), 2000, 'la pregunta'); await vvOtra('sf176-otra2'); await espera(250); igual([!!dqPop(), (await geTareas()).length, sqBarra() && sqBarra().value], [false, n, 'A medias SF176'], 'la pregunta de la barra');
+      } finally { await vvUsar(); }
+    });
+  });
+
+  prueba('SF177', 'Con el globo de la barra abierto, el clic en otro icono hace dos cosas (D-871): se queda con lo marcado y vale para ese icono, que no se mueve de debajo del puntero hasta soltarlo: el calendario y la campana se abren a la primera', async () => {
+    await sqMac(async () => {
+      const raton = (el, tipo) => { const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: W, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; el.dispatchEvent(new (tipo === 'click' ? W.MouseEvent : W.PointerEvent)(tipo, tipo === 'click' ? { ...o, detail: 1 } : o)); };
+      const pulsaEn = async (sel, que) => { const el = q(sel), x0 = el.getBoundingClientRect().left; raton(el, 'pointerdown'); await espera(60); ok(!dqPop(), que + ': el globo sigue'); igual([el.isConnected, q(sel) === el, Math.abs(el.getBoundingClientRect().left - x0) < 0.6], [true, true, true], que + ' se mueve al pulsarlo'); raton(el, 'pointerup'); raton(el, 'click'); await espera(80); };
+      const cal = '.pp-nueva .pp-ib[data-pp="nfecha"]', abre = async (...l) => { await espera(420); (q('.pp-nde') || q('.pp-nueva .pp-ib[data-pp="ncli"]')).click(); await hasta(() => dqPop(), 2000, 'el globo'); for (const f of l) await f(); };
+      ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h'] })).ok, 'los avisos'); await abre(() => dqMarca('sf-zeta', CLIENTE)); await pulsaEn(cal, 'el calendario'); await hasta(() => M.controles.abierto(), 2000, 'el calendario no se abre'); igual(sqTxt(q('.pp-nde')), `${SG_Z} · ${NOMBRE}`, 'lo marcado'); M.controles.cerrar(); await espera(60);
+      await geNueva('2026-11-20', '09:30'); await hasta(() => q('.pp-nueva [data-pp="naviso"]'), 2000, 'la campana'); await abre(() => dqPulsa('s-personal')); await pulsaEn('.pp-nueva [data-pp="naviso"]', 'la campana'); await hasta(() => q('.av-pop'), 2000, 'la campana no se abre'); igual([sqTxt(q('.pp-nde')), mvTxt(q('.pp-nueva [data-pp="naviso"]'))], ['Personal', 'A su hora'], 'personal'); q('.av-pop [data-av-listo]').click(); await espera(60);
+      // soltar fuera de donde se pulsó (sin clic): lo marcado entra igual
+      await geNueva('', ''); await abre(() => dqMarca(CLIENTE)); raton(q('.pp-tareas'), 'pointerdown'); raton(q('.pp-tareas'), 'pointerup'); await espera(80); igual([!!dqPop(), sqTxt(q('.pp-nde'))], [false, NOMBRE], 'sin clic');
+    });
+  });
+
+  prueba('SF178', 'La ficha donde nace una tarea, sin rarezas (D-873, D-876): «Personal» antes de escribir deja el foco en el título; «Trabajo» no vuelve a preguntarlo en el globo, y un clic fuera lo da por dicho; ⌘Z de «Personal» se lleva también su aviso, y ⇧⌘Z lo devuelve; si no se puede guardar, los dos botones siguen', async () => {
+    await sqMac(async () => {
+      const av = id => json(M.avisos.propio('tar|' + id)), ct = () => ppCard().querySelector('[data-pp="ct"]'), minis = () => qa('.pp-ov:not(.sale) .pp-cqb').map(sqTxt), titulo = async txt => { const c = ct(); c.focus(); c.textContent = txt; c.dispatchEvent(new W.InputEvent('input', { bubbles: true })); return geTarea(txt); }, desde = async () => { a43Ctx(await hasta(() => q('.pp-sd[data-day="2026-11-06"]'), 2000, 'el día 6')); a43Elige('Nueva tarea'); await hasta(() => ppCard(), 2000, 'la tarjeta'); await espera(40); }, cierra = async () => { ppTecla('Escape'); await espera(200); };
+      ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h'] })).ok, 'los avisos'); await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80);
+      await desde(); await dqPulsaMini('c-personal'); ok(D.activeElement === ct(), 'sin título, el foco va a ' + (D.activeElement.className || D.activeElement.tagName)); await cierra();
+      await desde(); const a = await titulo('Con aviso SF178'); await dqPulsaMini('c-personal'); await hasta(() => av(a.id) === '["0"]', 3000, 'su aviso: ' + av(a.id)); ok(D.activeElement === ppCard().querySelector('.pp-ccli'), 'con título, el foco'); await M.personal.deshacer(); await hasta(() => av(a.id) === 'null', 3000, '⌘Z deja su aviso: ' + av(a.id)); igual(await sqDe(a.id), ['', null, false], '⌘Z'); await M.personal.rehacer(); await hasta(() => av(a.id) === '["0"]', 3000, '⇧⌘Z sin su aviso: ' + av(a.id)); await cierra();
+      await desde(); const b = await titulo('De trabajo SF178'); await dqPulsaMini('c-trabajo'); await hasta(() => dqFila(CLIENTE), 2000, 'los clientes'); igual([!!dqBoton('s-trabajo'), sqTxt(dqPop().querySelector('.pp-dqt'))], [false, '¿Para quién?'], 'lo pregunta otra vez'); sqTecla('Escape'); await espera(40); igual(minis(), ['Personal', 'Trabajo'], 'Esc lo da por dicho'); await dqPulsaMini('c-trabajo'); await hasta(() => dqFila(CLIENTE), 2000, 'los clientes'); { const o = { bubbles: true, cancelable: true, view: W, clientX: 5, clientY: 5 }, c = ct(); c.dispatchEvent(new W.PointerEvent('pointerdown', o)); c.dispatchEvent(new W.PointerEvent('pointerup', o)); } await hasta(() => !minis().length, 2000, 'un clic fuera no lo da por dicho'); igual([sqTxt(ppCard().querySelector('.pp-ccli')), await sqDe(b.id)], ['Sin cliente', ['', null, false]], 'de trabajo'); await cierra();
+      await desde(); const c = await titulo('No se guarda SF178'); await espera(80); const P = W.IDBObjectStore.prototype, put0 = P.put; try { P.put = function (v, k) { if (this.name === 'tareas') throw new W.DOMException('SF178: lleno', 'QuotaExceededError'); return put0.call(this, v, k); }; await dqPulsaMini('c-personal'); await espera(250); } finally { P.put = put0; } igual([minis(), (await sqDe(c.id))[2]], [['Personal', 'Trabajo'], false], 'sin guardarse, ya no pregunta'); await dqPulsaMini('c-personal'); await hasta(async () => (await sgT(c.id)).personal, 2000, 'a la segunda'); igual(minis(), [], 'ya dicho'); await cierra(); M._in.clearToasts();
+    });
+  });
+  // ---- /sin-frontera · lote 9 ----
 
   prueba('JT5', 'Varios avisos a medida en una cosa (los hace el iPhone), en el globo del Mac (D-859): el primero en «Personalizado» y los demás cada uno en su fila, con su momento; cambiar otra cosa no pierde ninguno; se quita solo el que se desmarca; abrir y cerrar no escribe; cuentan para los seis; con uno solo, como siempre', async () => {
     await hasta(() => M.avisosUI, 8000, 'avisos.js');

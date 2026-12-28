@@ -738,11 +738,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const DIA_V = new Map();   // each day of Semana and Mes as drawn, whole (Mes shows two and «N más»): its window's things (D-390)
   function tareasHTML(R, pg) {
     const X = I(), hoy = R.hoy, todas = enLista().filter(k => !pg || k.tipo === 'tarea'), nsT = pg ? [] : sueltas(), fin = addD(hoy, 6);
-    const tcli = pg ? pg.cli : st.tcli, vista = pg ? 'lista' : st.vista, ttodas = pg ? false : st.ttodas;
+    const vista = pg ? 'lista' : st.vista, ttodas = pg ? false : st.ttodas;
     const conT = [...R.filas.map(f => f.c), ...esps().map(e => ({ id: e.id, name: e.txt }))].filter(c => todas.some(k => conCli(k, c.id) && !(k.hecha && X.localDay(k.hecha) < hoy)) || nsT.some(k => k.cliente === c.id));   // the clients with something to see (a sporadic one too, D-207): tasks, sessions or a note left in «Sin fecha», in the three views (D-760)
     const conP = !pg && todas.some(k => esPersonal(k) && !(k.hecha && X.localDay(k.hecha) < hoy));   // «Personal», as a client: with something to see (D-872)
     if (!pg && st.tcli && !(st.tcli === PERS ? conP : conT.some(c => c.id === st.tcli))) st.tcli = null;
-    const l = todas.filter(k => !tcli || conCli(k, tcli));
+    const tcli = pg ? pg.cli : st.tcli, l = todas.filter(k => !tcli || conCli(k, tcli));
     const venc = k => !k.hecha && k.fecha && ultDia(k) < hoy;   // a session, once its last day passed (D-218)
     const diaTxt = d => d === hoy ? 'hoy' : d > hoy && d <= fin ? `${DS[dow(d)]} ${+d.slice(8, 10)}` : corto(d);
     const ck = k => `<input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}"${k.hecha ? ' checked' : ''} aria-label="Hecha">`;

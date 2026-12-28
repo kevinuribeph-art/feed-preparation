@@ -2360,22 +2360,23 @@
     lsS(K_NB[k], !String(st.txt).trim() ? null : JSON.stringify({ txt: st.txt, tipo: st.tipo, aviso: st.aviso, ...(k === 'd' ? { de: st.de, dia: DIA_CAL || '' } : { fecha: st.fecha, cliente: app ? null : st.cliente, trabajo: st.trabajo || app }) }));
   }
   const nbElegido = k => { nbGuardar(k); return pintar(); };
-  const nbAlIrse = () => { for (const k of ['t', 'd']) if (String(nbDe(k).txt).trim()) nbGuardar(k); };   // nunca quita: antes de arrancar, las barras están vacías y lo guardado aún no ha vuelto
+  const nbLeer = k => { try { const o = JSON.parse(lsG(K_NB[k]) || 'null'); return o && typeof o.txt === 'string' && o.txt.trim() ? o : null; } catch (e) { return null; } };
+  const nbAlIrse = () => { for (const k of ['t', 'd']) { const o = nbLeer(k); if (o && o.txt === nbDe(k).txt) nbGuardar(k); } };   // solo pone al día el suyo: ni quita, ni guarda otra vez el que en otra ventana ya se creó, se borró o es más nuevo
   W.addEventListener('pagehide', nbAlIrse); D.addEventListener('visibilitychange', () => { if (D.visibilityState === 'hidden') nbAlIrse(); });
   // al arrancar, antes de pintar nada; true si algo volvió. Una fecha que ya pasó no vuelve, ni el aviso que se eligió para ella; el día del calendario, tampoco
   function nbVolver() {
-    const lee = k => { try { const o = JSON.parse(lsG(K_NB[k]) || 'null'); return o && typeof o.txt === 'string' && o.txt.trim() ? o : null; } catch (e) { return null; } };
-    const dia = v => (/^\d{4}-\d\d-\d\d$/.test(v || '') && v >= hoy() ? v : ''), t = lee('t'), d = lee('d');
+    const dia = v => (/^\d{4}-\d\d-\d\d$/.test(v || '') && v >= hoy() ? v : ''), t = nbLeer('t'), d = nbLeer('d');
     const comun = (st, o) => { st.txt = o.txt; st.tipo = o.tipo === 'sesion' || o.tipo === 'reunion' ? o.tipo : ''; st.aviso = o.aviso === null || X().xfer.avCuandoOk(o.aviso) ? o.aviso : undefined; };   // un aviso que no se entiende rompería el dibujo, y con él abrir la Mesa
     if (t) { comun(NUEVA, t); NUEVA.fecha = t.fecha === 'no' ? 'no' : dia(t.fecha); if (t.fecha && !NUEVA.fecha) NUEVA.aviso = undefined; NUEVA.cliente = typeof t.cliente === 'string' ? t.cliente : null; NUEVA.trabajo = t.trabajo === true; }
     if (d && typeof d.de === 'string') { comun(NUEVA_D, d); NUEVA_D.de = d.de; DIA_CAL = dia(d.dia) || null; if (d.dia && !DIA_CAL) NUEVA_D.aviso = undefined; }
     return !!(t || d);
   }
   // y con las tareas leídas (de ellas salen los esporádicos): un cliente que ya no está no vuelve. La barra del día de uno que no está no se vería en ningún sitio: se va
-  function nbClientes() {
-    if (L.error.tareas) return;   // sin poder leerlos, no se sabe quién falta
-    const l = deLista(NUEVA.cliente), hay = l.filter(conocido); if (hay.length < l.length) { NUEVA.cliente = hay.join('|') || null; nbGuardar('t'); }
-    if (NUEVA_D.txt && !conocido(NUEVA_D.de)) { nbVaciar('d'); NUEVA_D.de = ''; }
+  async function nbClientes() {
+    const falta = async c => { if (conocido(c)) return false; try { const t = await X().idbGet('tareas', c); return !(await X().idbGet('clients', c)) && !(t && t.tipo === 'esporadico' && !t.pasado); } catch (e) { return false; } };   // sin poder leerlo no se sabe si falta: se queda (una lista de tareas que no se lee llega vacía)
+    const l = deLista(NUEVA.cliente), hay = []; for (const c of l) if (!(await falta(c))) hay.push(c);
+    if (hay.length < l.length) { NUEVA.cliente = hay.join('|') || null; nbGuardar('t'); }
+    if (NUEVA_D.txt && await falta(NUEVA_D.de)) { nbVaciar('d'); NUEVA_D.de = ''; }
   }
   // lo que crea cada barra, leído de la que se ve (su día y su cliente, los que se pintaron)
   function nbCtx(k) {
@@ -3801,7 +3802,7 @@
     RUTA = leerRuta();
     if (hayAv()) await M.avisos.leer().catch(() => null);   // lo encendido y el aviso de cada cosa, antes de pintar (D-474)
     const tk = leerTareas(); tk.then(() => { if (RUTA.p !== 'tareas') raiz.querySelectorAll('.tabs').forEach(n => { n.outerHTML = tabs(RUTA.p === 'mes' || RUTA.p === 'cli' ? 'clientes' : RUTA.p); }); });
-    if (medias) { await tk.catch(() => null); nbClientes(); }
+    if (medias) { await tk.catch(() => null); await nbClientes(); }
     await pintar();
     try { DIA_LEIDO = hoy(); } catch (e) { /* el día de lo pintado (D-678) */ }
     (W.MESA_CARGA = W.MESA_CARGA || {}).movil = 'ok';

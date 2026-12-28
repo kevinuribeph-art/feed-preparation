@@ -739,6 +739,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-888 · 28/12 · Una tarea nueva cuyo cliente se borró antes de guardarla nace sin él y lo dice, también en el Mac; una sesión o una reunión del iPhone no arrastra a un cliente borrado
 - D-889 · 28/12 · El botón que confirma «Eliminar cliente» dice cuántas tareas se quedan sin cliente y cuántas compartidas lo pierden, si hay alguna
 - D-890 · 28/12 · El icono de «+ Cobro» de la página de un esporádico, siempre a 16 px
+- D-891 · 28/12 · En una rueda del iPhone, dos toques rápidos en nombres vecinos cuentan los dos, y dos en el mismo sitio son uno, como en Finanzas (`rueda.js` v2)
 
 ## Sustituidas
 

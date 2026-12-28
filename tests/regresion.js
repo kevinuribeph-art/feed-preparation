@@ -49210,6 +49210,31 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await elige(SG_Z); gdEscribe('TU230 sigue'); sinAviso(); gdIntro(); igual(await dicho('TU230 sigue'), 'Guardado.', 'con su cliente'); igual(l8De((await tareaDe('TU230 sigue'))[0])[1], 'sf-zeta', 'la que lo conserva');
     });
   });
+  // un toque como los da el iPhone: el dedo en (x, y) y su clic, que Safari puede mandar a otro (al primero de los dos nombres)
+  const tuToca = (x, y, detail = 1, aQuien) => {
+    const t = W.document.elementFromPoint(x, y), ev = (ty, l) => { const e = new W.Event(ty, { bubbles: true }); Object.defineProperty(e, 'touches', { value: l }); Object.defineProperty(e, 'changedTouches', { value: [{ clientX: x, clientY: y, identifier: 1 }] }); t.dispatchEvent(e); };
+    ev('touchstart', [{ clientX: x, clientY: y, identifier: 1, target: t }]); ev('touchend', []); (aQuien || t).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: x, clientY: y })); return t;
+  };
+  const tuCentro = o => { const b = o.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+  prueba('SF231', 'Dos toques seguidos en una rueda del iPhone (D-891): en dos nombres vecinos, aunque Safari mande los dos al primero, llega al segundo; dos en el mismo sitio son uno; pasado ese momento, el siguiente cuenta', async () => {
+    await l8En(async () => {
+      await sfAbre(); const op = txt => ruOps().find(o => ruTx(o) === txt), l = ruOps().map(ruTx); ok(l.length >= 4, 'pocos nombres: ' + json(l)); const [, a, b] = l;
+      await ruGira(l[0]); { const A = op(a), pa = tuCentro(A), pb = tuCentro(op(b)); tuToca(...pa); igual(ruTx(tuToca(...pb, 2, A).closest('[data-i]')), b, 'el dedo no cae en el segundo'); await hasta(() => ruVe() === b, 2500, 'dos vecinos: no llega al segundo, está en ' + ruVe()); await espera(250); igual(ruVe(), b, 'dos vecinos'); }
+      await ruGira(l[0]); await espera(400); { const p = tuCentro(op(a)); tuToca(...p); await espera(180); tuToca(...p, 2); await espera(700); igual(ruVe(), a, 'dos en el mismo sitio'); await espera(400); tuToca(...tuCentro(op(b))); await hasta(() => ruVe() === b, 2500, 'el siguiente toque no cuenta'); }
+      ruEsc(); await ruCierra('Esc');
+    });
+  });
+
+  prueba('SF232', 'Dos toques seguidos en «¿Para quién?» (D-891): en el mismo sitio marcan un solo nombre, no el que la rueda deja debajo al moverse; en dos vecinos, los dos; el siguiente toque, más tarde, lo quita', async () => {
+    await l8En(async () => {
+      gdEscribe('TU232 dos'); gdIntro(); await hasta(ruHoja, 3000, 'la pregunta'); await espera(80); if (!ruCol()) { clicCara('#movil .hoja [data-de="trabajo"]'); await hasta(ruCol, 3000, '«¿Para quién?»'); } await espera(400);
+      const op = txt => ruOps().find(o => ruTx(o) === txt), l = ruOps().map(ruTx), [, a, b] = l; igual(ruMarcas(), [], 'nadie marcado');
+      { const p = tuCentro(op(a)); tuToca(...p); await espera(180); tuToca(...p, 2); await espera(700); igual([ruMarcas(), ruVe()], [[a], a], 'dos en el mismo sitio'); }
+      await espera(400); tuToca(...tuCentro(op(a))); await espera(400); igual(ruMarcas(), [], 'más tarde, lo quita'); await ruGira(l[0]); await espera(400);
+      { const A = op(a), pa = tuCentro(A), pb = tuCentro(op(b)); tuToca(...pa); igual(ruTx(tuToca(...pb, 2, A).closest('[data-i]')), b, 'el dedo no cae en el segundo'); await espera(700); igual(ruMarcas().sort(), [a, b].sort(), 'dos vecinos'); }
+      ruEsc(); await espera(200);
+    });
+  });
   // ---- /sin-frontera · lote 14 ----
 
   window.pasarBateria = pasar;

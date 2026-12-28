@@ -1,4 +1,4 @@
-// v1 · 09dff5f2212e1f5f5c1256d1400cd51355d7462384827f3cacc041d395528177
+// v2 · 74b324925e402c6b2d5bc8f7200febfa6a21fc14b0ea9393d497b5eaa8d1e8a4
 // rueda.js · una columna que gira y se para en una opción: desplazamiento nativo con imán, así que la inercia es la del aparato. Solo la columna: la
 // hoja, la banda, los colores y las medidas son de quien la usa. No usa nada de la app: lo que necesita se le pasa.
 //
@@ -68,10 +68,20 @@
       clearTimeout(t); t = setTimeout(() => { destino = null; if (el.isConnected) marcar(); }, 140);
     }, { passive: true });
     ['touchstart', 'wheel'].forEach(n => el.addEventListener(n, () => { destino = null; }, { passive: true }));   // la mueve la mano: manda lo que se ve
-    el.addEventListener('click', e => { const s = e.target.closest('[data-i]'); if (s) c.ir(+s.dataset.i); });
+    // Dos toques seguidos en dos nombres vecinos: Safari los junta en uno doble y manda el segundo clic al primero. Vale el que había debajo del dedo o, en el hueco que
+    // dejan al encoger, el más cercano. Dos en el mismo sitio son uno: la rueda ya se ha movido, y lo de ahí debajo es otra opción
+    let dedo = null, doble = false; const mas = y => [...el.children].findIndex(f => { const b = f.getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - y) <= H / 2; });
+    el.addEventListener('touchstart', e => {
+      const p = (e.touches && e.touches[0]) || {}, s = e.target.closest('[data-i]'), ya = performance.now(); doble = !!(dedo && dedo.clic && ya - dedo.t < 350 && Math.hypot(p.clientX - dedo.x, p.clientY - dedo.y) < 14);
+      if (!doble) dedo = { i: s ? +s.dataset.i : mas(p.clientY), t: ya, x: p.clientX, y: p.clientY };
+    }, { passive: true });
+    el.addEventListener('click', e => {
+      const s = e.target.closest('[data-i]'), i = dedo && (doble || e.detail > 1) && performance.now() - dedo.t < 1000 ? dedo.i : s ? +s.dataset.i : -1;
+      if (dedo) dedo.clic = true; doble = false; if (i >= 0) c.ir(i);
+    });
     c.poner(opciones, valor);
     return c;
   }
 
-  window.RuedaComun = { version: 1, columna, opcion };
+  window.RuedaComun = { version: 2, columna, opcion };
 })();

@@ -39004,6 +39004,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   // El iPhone crea (D-580 a D-582): la barra de Tareas con sus cuatro tipos, su campana, la hoja de una sesión con su «Aviso» y la barra
   // del día en el calendario del mes de un cliente. Como un dedo: focus con su focusin (sin ventana, focus() no lo lanza), el texto con
   // su input e Intro en el campo que se ve (cada toque de tipo lo vuelve a dibujar)
+  const gdGuardado = () => JSON.stringify({ ...W.localStorage, 'mesa-movil-nueva': undefined, 'mesa-movil-nueva-dia': undefined });   // elegir no escribe nada, salvo lo que está a medio escribir en la barra (D-896)
   const gdNb = (k = 't') => W.document.querySelector(`#movil .mv-nb[data-nb="${k}"]`);
   const gdIn = (k = 't') => W.document.querySelector(`#movil .mv-nb[data-nb="${k}"] [data-nueva]`);
   const gdFoco = (k = 't') => { const i = gdIn(k); i.focus(); i.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); return i; };
@@ -39054,7 +39055,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
       const MEDIAS = 'GD1: la clienta prefiere los tonos cálidos';
       gdEscribe(MEDIAS);
-      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage), in0 = gdIn(), cont0 = in0.parentNode;
+      const esc = contarEscrituras(), ls0 = gdGuardado(), in0 = gdIn(), cont0 = in0.parentNode;
       // Safari cierra el teclado si el campo con el foco se cambia o se mueve, o si un toque en otro botón se lo quita
       const md = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true });
       gdNb().querySelector('[data-ntipo="sesion"]').dispatchEvent(md);
@@ -39067,7 +39068,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       ok(gdIn() === in0 && in0.parentNode === cont0 && in0.isConnected, 'elegir un tipo cambió o movió el campo (Safari cierra el teclado)');
       ok(gdIn().value === MEDIAS && gdNb().querySelector('[data-a="nfecha"]'), 'el campo perdió el texto o su fecha');
       igual(W.document.activeElement, gdIn(), 'elegir un tipo quitó el teclado del campo');
-      igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir un tipo escribió');
+      igual([esc.total, gdGuardado()], [0, ls0], 'elegir un tipo escribió');
       gdEscribe(''); gdTipo('tarea'); await espera(30);
       // vacía, un toque fuera la pliega, después del toque (si no, lo de debajo sube y el clic cae en otra cosa); con texto, no
       const fuera = () => W.document.querySelector('#movil main'), pd = () => fuera().dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true }));
@@ -39149,9 +39150,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual([mvTxt(b), b.classList.contains('mv-nb-avno'), W.getComputedStyle(b).color, b.getAttribute('aria-label')], ['Sin aviso', true, gdCol('--mute'), 'Aviso: Como las tareas\u00a0· apagado'], 'la campana sin elegir');
       const d = diana(b); ok(d.h >= 43.5, 'la campana de ' + Math.round(d.h) + ' px de alto');
       gdTipo('sesion'); await espera(30); ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'una sesión con campana (la lleva su hoja)'); gdTipo('tarea'); await espera(30);
-      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage);
+      const esc = contarEscrituras(), ls0 = gdGuardado();
       await gdCampana();
-      igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir el aviso escribió');
+      igual([esc.total, gdGuardado()], [0, ls0], 'elegir el aviso escribió');
       b = W.document.querySelector('#movil [data-a="naviso"]');
       igual([mvTxt(b), b.classList.contains('mv-nb-avno')], ['1 h antes +1', false], 'la campana con lo elegido');
       // quitar la fecha quita lo elegido
@@ -49239,7 +49240,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   // ---- /sin-frontera · lote 14 ----
 
   // ---- no-se-pierde (28/12/2026): el PDF de un cobro devuelto (D-894, D-895) y lo escrito sin crear en el iPhone (D-896) ----
-  const jtB = (campo, slot, valor, visto) => M._in.movil.buzon({ id: 'x', op: siJb({ campo, slot, valor, visto }) }), jtPdf = pid => M._in.idbGet('cfacturas', pid), jtBytes = async pid => (await (await jtPdf(pid)).blob.arrayBuffer()).byteLength;
+  const jtB = async (campo, slot, valor, visto) => { const x = await M._in.movil.buzon({ id: 'x', op: siJb({ campo, slot, valor, visto }) }); return { ok: !!x.hecha, espera: x.espera, motivo: x.motivo, ...(x.respuesta || {}) }; }, jtPdf = pid => M._in.idbGet('cfacturas', pid), jtBytes = async pid => (await (await jtPdf(pid)).blob.arrayBuffer()).byteLength;
   const jtUno = async (id, o = {}) => { await CB().guardar(siCobro(id, { factura: 'JT-' + id.slice(-3), ...o })); const p = await M.cobros.adjuntar(id, pdfDe(id), id + '.pdf'); ok(p.ok, 'su PDF: ' + json(p)); return p.pdf; };
   const jtQuita = async id => { const r = await siRec(id), x = await jtB('cobEliminar', id, true, siEl(r.importe, r.cobrada, { emitida: r.emitida, factura: r.factura })); ok(x.ok, 'borrarlo: ' + json(x)); return x.rec; };
   const JT_SIN = ['El cobro ha vuelto sin su PDF: se borró al eliminarlo.'];
@@ -49259,18 +49260,21 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       const a = await jtUno('co-jt7a'), ra = await jtQuita('co-jt7a'); await M._in.idbDel('cfacturas', a); const x = await si('sin su PDF', 'cobDevolver', 'co-jt7a', { rec: siJb(ra) }, { existe: false }); igual([x.rec.pdf, x.res.avisos], ['', JT_SIN], 'sin su PDF');
       const b = await jtUno('co-jt7b'), rb = await jtQuita('co-jt7b'), t = await siTodo(), G = W.IDBObjectStore.prototype.get; W.IDBObjectStore.prototype.get = function (...z) { if (this.name === 'cfacturas') throw new W.DOMException('falla de prueba', 'UnknownError'); return G.apply(this, z); };
       let r; try { r = await jtB('cobDevolver', 'co-jt7b', { rec: rb }, { existe: false }); } finally { W.IDBObjectStore.prototype.get = G; } igual([r.espera, r.motivo], [true, 'fallo'], 'sin poder leerlo: ' + json(r)); igual(await siTodo(), t, 'sin poder leerlo, escribe'); r = await jtB('cobDevolver', 'co-jt7b', { rec: rb }, { existe: false }); igual([r.ok, r.avisos, (await siRec('co-jt7b')).pdf], [true, undefined, b], 'cuando ya se puede: ' + json(r));
-      const c = await jtUno('co-jt7c'), rc = await jtQuita('co-jt7c'); r = await jtB('cobDevolver', 'co-jt7c', { rec: { ...rc, pdf: b } }, { existe: false }); igual([r.avisos, (await siRec('co-jt7c')).pdf, !!(await jtPdf(c))], [JT_SIN, '', true], 'con el PDF de otro');
+      const c = await jtUno('co-jt7c'), rc = await jtQuita('co-jt7c'); r = await jtB('cobDevolver', 'co-jt7c', { rec: { ...rc, pdf: b } }, { existe: false }); igual([r.avisos, (await siRec('co-jt7c')).pdf, !!(await jtPdf(c))], [JT_SIN, '', false], 'con el PDF de otro: vuelve sin ninguno, y el suyo no se queda suelto');
     });
   });
 
-  prueba('JT8', 'En el iPhone, igual (D-894): con el PDF aún por bajar, borrado y devuelto vuelve con él y sin aviso', async () => {
+  prueba('JT8', 'En el iPhone, igual (D-894): con el PDF aún por bajar, borrado y devuelto, vuelve con él y sin aviso', async () => {
     await shCara(sgT3(), async (C, B) => {
       const id = 'co-jt8', pid = 'cf-jt8', ref = { __blob: 'h'.repeat(64), type: 'application/pdf', size: 40 }, r0 = siCobro(id, { factura: 'JT-8', pdf: pid, at: '2026-11-02T09:00:00.000Z' });
       try {
-        await M._in.diario.sinDiario('cobros', 'readwrite', st => st.put(r0, id)); await M._in.diario.sinDiario('cfacturas', 'readwrite', st => st.put({ id: pid, nombre: 'jt8.pdf', tam: 40, tipo: 'application/pdf', blob: ref }, pid)); C.sv.escribirMac('cobros', id, r0); await M.cobros._in.leer(true); C.sv.soltarMac();
-        const a = shId(), b = shId(); B.dejar(a, siJb({ campo: 'cobEliminar', slot: id, valor: true, visto: siEl(605, '', { factura: 'JT-8' }) })); await shMira(C); igual([B.estado(a), (await siRec(id)).borrado, (await siRec(id)).pdf], ['hecha', true, pid], 'borrado: ' + json(B.de(a).respuesta));
-        B.dejar(b, siJb({ campo: 'cobDevolver', slot: id, valor: { rec: B.de(a).respuesta.rec }, visto: { existe: false } })); await shMira(C); igual([B.estado(b), B.de(b).respuesta.avisos, (await siRec(id)).pdf, (await jtPdf(pid)).blob], ['hecha', undefined, pid, ref], 'devuelto: ' + json(B.de(b).respuesta));
-      } finally { await M._test.cobBorrarTodo(); }
+        await M._in.diario.sinDiario('cobros', 'readwrite', st => st.put(r0, id)); await M._in.diario.sinDiario('cfacturas', 'readwrite', st => st.put({ id: pid, nombre: 'jt8.pdf', tam: 40, tipo: 'application/pdf', blob: ref }, pid)); C.sv.escribirMac('cobros', id, r0); await CB().leer(true); C.sv.soltarMac();
+        // Finanzas pide devolverlo en cuanto le contestan: la segunda entra en cuanto la primera está hecha, sin soltar la Mesa entre medias (si la suelta, el iPhone espera un minuto para volver a cogerla)
+        const a = shId(), b = shId(), rpc = C.sv.rpc; C.sv.rpc = async (fn, x) => { const r = await rpc(fn, x), p = B.de(a); if (p && p.estado === 'hecha' && !B.de(b)) B.dejar(b, siJb({ campo: 'cobDevolver', slot: id, valor: { rec: p.respuesta.rec }, visto: { existe: false } })); return r; };
+        const lap = []; B.dejar(a, siJb({ campo: 'cobEliminar', slot: id, valor: true, visto: siEl(605, '', { factura: 'JT-8' }) })); const P = W.IDBObjectStore.prototype.put; W.IDBObjectStore.prototype.put = function (v, ...z) { if (this.name === 'cobros' && v && v.borrado) lap.push(v.pdf); return P.call(this, v, ...z); };
+        try { await shMira(C); await hasta(async () => { if (B.estado(b) === 'hecha') return true; if (!M._in.locked) await C.n.buzon(); return B.estado(b) === 'hecha'; }, 8000, 'las dos'); } finally { W.IDBObjectStore.prototype.put = P; C.sv.rpc = rpc; }
+        igual([B.estado(a), lap[0], (B.de(b).respuesta || {}).avisos, (await siRec(id)).pdf, (await siRec(id)).borrado, (await jtPdf(pid)).blob], ['hecha', pid, undefined, pid, undefined, ref], 'borrado y devuelto: ' + json(B.de(b).respuesta));
+      } finally { for (const [a, k] of [['cobros', id], ['cfacturas', pid]]) await M._in.diario.sinDiario(a, 'readwrite', st => st.delete(k)); await CB().leer(true); }
     });
   });
 
@@ -49302,7 +49306,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     await jeBase({ acu: null }); jeOn(false);
     try {
       const v = await jtUno('co-jt11v'), a = await jtUno('co-jt11a'), rec = await jtQuita('co-jt11a'), blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text()); ok(!json(d.cobros || d).includes('"' + a + '":{'), 'la copia lleva su PDF');
-      await M._test.cobBorrarTodo(); const r = await M.importAll(new W.File([blob], 'jt11.json', { type: 'application/json' }), { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); await jeQuieto(); jeOn(false); await CB().leer(true);
+      await M._test.cobBorrarTodo(); const r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); await jeQuieto(); jeOn(false); await CB().leer(true);
       igual([(await siRec('co-jt11a')).borrado, !!(await jtPdf(a)), (await siRec('co-jt11v')).pdf, !!(await jtPdf(v))], [true, false, v, true], 'lo importado'); const x = await jtB('cobDevolver', 'co-jt11a', { rec }, { existe: false }); igual([x.ok, x.avisos], [true, JT_SIN], 'devuelto: ' + json(x));
     } finally { await jeFin(); }
   });
@@ -49310,16 +49314,18 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   // la recarga que hace la app del iPhone al volver a una Mesa vieja, y su pregunta (Secciones.swift de app-uribe): con «sí», recarga
   const JT_LS = ['mesa-movil-nueva', 'mesa-movil-nueva-dia'], jtLs = k => JSON.parse(W.localStorage.getItem(JT_LS[k === 'd' ? 1 : 0]) || 'null'), JT_HOY = '2031-03-05T09:00:00+01:00';   // un día por llegar: al arrancar la página manda el reloj de verdad
   const jtApp = () => { const R = W.document.getElementById('movil'), a = W.document.activeElement; if (R.hidden || !R.querySelector('.capas') || (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable))) return false; return ![...R.querySelectorAll('textarea')].some(t => t.value.trim()) && !R.querySelector('.hoja') && !M.movil._ST.guardando; };
-  const jtRecarga = async (reloj = JT_HOY, que = '.main .mv-nb [data-nueva]') => { W.__jt = 1; W.location.reload(); await hasta(() => !W.__jt && W.MESA && W.MESA.movil && (W.MESA_CARGA || {}).movil === 'ok' && W.document.querySelector('#movil ' + que), 20000, 'la cara otra vez'); M = W.MESA; M._test.reloj(Date.parse(reloj)); await M.movil.releer(); await espera(80); };
-  const jtTareas = async h => { relojEn(h || JT_HOY); await M.movil.releer(); await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60); }, jtFecha = () => { const b = gdNb().querySelector('[data-a="nfecha"]'); return b ? mvTxt(b) : null; };
+  const jtRecarga = async (reloj = JT_HOY, que = '.main .mv-nb [data-nueva]') => { W.__jt = 1; W.location.reload(); try { await hasta(() => !W.__jt && W.MESA && W.MESA.movil && (W.MESA_CARGA || {}).movil === 'ok' && W.document.querySelector('#movil ' + que), 20000, 'la cara otra vez'); } catch (e) { const R = W.document.getElementById('movil'); throw new Error(`${e.message} · con ${JT_LS.map(k => W.localStorage.getItem(k)).join(' y ')} en ${W.location.hash} · ${json([W.__jt, (W.MESA_CARGA || {}).movil, R && R.hidden, R && R.innerText.slice(0, 300)])}`); } finally { if (!W.__jt && W.MESA) M = W.MESA; } M._test.reloj(Date.parse(reloj)); await M.movil.releer(); await espera(80); };
+  const jtTareas = async h => { relojEn(h || JT_HOY); await M.movil.releer(); await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60); }, jtFecha = () => { const b = gdNb().querySelector('.nueva-meta [data-a="nfecha"]'); return b ? b.textContent.trim() : null; }, jtCampana = () => { const b = gdNb().querySelector('[data-a="naviso"]'); return b ? !b.classList.contains('mv-nb-avno') : null; };
+
+  const jtListo = async () => { clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); };
 
   prueba('JT12', 'Lo escrito en la barra de Tareas sin crear (D-896) vuelve tras recargarse la página con el teclado cerrado, que es cuando la app recarga: el texto, el tipo, la fecha, los clientes o «Personal» y el aviso; y creada entonces lleva todo eso', async () => {
     await l8En(async () => {
-      await jtTareas(); const i = gdEscribe('JT12 a medias'); await gdFecha('2031-03-12'); await gdCampana(); await l8Icono(); await l8Seg('trabajo'); await ruToca(SG_Z); await ruToca(NOMBRE); await l8Lista(); const antes = [gdIn().value, l8Chip(), jtFecha()], av = json(jtLs('t').aviso);
-      igual(jtApp(), false, 'con el teclado abierto, la app recarga'); (W.document.activeElement || i).blur(); await espera(60); igual(jtApp(), true, 'con él cerrado, la app no pregunta'); await jtRecarga();
-      gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtFecha()], antes, 'lo que vuelve'); ok(/12/.test(antes[2]) && antes[1] === `${SG_Z} · ${NOMBRE}`, 'lo de antes: ' + json(antes)); igual(json(jtLs('t').aviso), av, 'su aviso'); ok(gdNb().querySelector('[data-a="naviso"]').classList.contains('puesta'), 'la campana, sin marcar');
+      await jtTareas(); const i = gdEscribe('JT12 a medias'); await gdFecha('2031-03-12'); await gdCampana(); await l8Icono(); await l8Seg('trabajo'); await ruToca(SG_Z); await ruToca(NOMBRE); await jtListo(); const antes = [gdIn().value, l8Chip(), jtFecha()], av = json(jtLs('t').aviso);
+      igual(jtApp(), false, 'con el teclado abierto, la app recarga'); (W.document.activeElement || i).blur(); await hasta(jtApp, 2000, 'que, con él cerrado, la app recargue'); await jtRecarga();
+      gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtFecha()], antes, 'lo que vuelve'); ok(/12/.test(antes[2]) && antes[1] === `${SG_Z} · ${NOMBRE}`, 'lo de antes: ' + json(antes)); igual(json(jtLs('t').aviso), av, 'su aviso'); igual(jtCampana(), true, 'la campana, sin marcar');
       gdIntro(); const c = await hasta(() => gdCola('mesa-movil-ops14').concat(gdCola('mesa-movil-ops')).find(o => /JT12/.test(json(o.valor))), 4000, 'su operación'), v = c.valor; igual([v.txt, v.fecha, [].concat(v.clientes || v.cliente).sort()], ['JT12 a medias', '2031-03-12', [CLIENTE, 'sf-zeta'].sort()], 'la creada: ' + json(v)); igual(gdCola('mesa-movil-ops6').map(o => o.valor && !!o.valor.cuando), [true], 'su aviso, pedido'); igual([gdIn().value, jtLs('t')], ['', null], 'creada, sigue en la barra');
-      gdEscribe('JT12 personal'); await l8Icono(); await l8Seg('personal'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); gdIn().blur(); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip()], ['JT12 personal', 'Personal'], 'una personal');
+      gdEscribe('JT12 personal'); await l8Icono(); await l8Seg('personal'); await jtListo(); gdIn().blur(); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip()], ['JT12 personal', 'Personal'], 'una personal');
       gdTipo('sesion'); await espera(40); gdIn().blur(); await jtRecarga(); igual([gdIn().value, jtLs('t').tipo, !!gdNb().querySelector('[data-ntipo="sesion"].on')], ['JT12 personal', 'sesion', true], 'una sesión');
       tuApp('JT12 de la app'); gdIn().blur(); igual([jtLs('t').trabajo, jtLs('t').cliente], [true, null], '«Trabajo», dicho por la app (D-887)'); gdEscribe(''); igual(jtLs('t'), null, 'vaciar el campo no lo quita'); await jtRecarga(); igual(gdIn().value, '', 'vaciado, vuelve');
     });
@@ -49329,28 +49335,29 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     const mes = '2031-03'; await tablero([pub(1, 'Foto', 5, mes), pub(2, 'Foto', 9, mes)], { mes }); const key = M.status().key; ok(key.endsWith(mes), key);
     await enMovilPagina(async () => {
       relojEn(JT_HOY); await M.movil.releer(); await irMovil(`#mes/${key}/cal`, '#movil .cal'); const dia = async d => { clicCara(`#movil [data-a="dia"][data-d="${d}"]`); await hasta(() => gdNb('d') && gdNb('d').dataset.dia === d, 3000, 'la barra del ' + d); };
-      await dia(mes + '-12'); gdEscribe('JT13 del día', 'd'); gdTipo('reunion', 'd'); await espera(40); await dia(mes + '-13'); gdIn('d').blur(); await espera(40); igual(jtApp(), true, 'con el teclado cerrado, la app no pregunta'); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]');
+      await dia(mes + '-12'); gdEscribe('JT13 del día', 'd'); gdTipo('reunion', 'd'); await espera(40); await dia(mes + '-13'); gdIn('d').blur(); await hasta(jtApp, 2000, 'que, con el teclado cerrado, la app recargue'); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]');
       igual([gdIn('d').value, gdNb('d').dataset.dia, gdNb('d').dataset.cli, !!gdNb('d').querySelector('[data-ntipo="reunion"].on'), jtLs('t')], ['JT13 del día', mes + '-13', CLIENTE, true, null], 'lo que vuelve');
       await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); igual(gdIn().value, '', 'sale en la barra de Tareas'); await irMovil(`#mes/${key}/cal`, '#movil .cal');
-      W.localStorage.setItem(JT_LS[1], json({ ...jtLs('d'), dia: '2026-11-03' })); const g = W.localStorage.getItem(JT_LS[1]); W.__jt = 1; W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[1], g)); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]'); igual([gdIn('d').value, gdNb('d').dataset.dia], ['JT13 del día', mes + '-05'], 'un día que ya pasó');
+      const g = json({ ...jtLs('d'), dia: '2026-11-03' }); gdEscribe('', 'd'); W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[1], g)); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]'); igual([gdIn('d').value, gdNb('d').dataset.dia], ['JT13 del día', mes + '-05'], 'un día que ya pasó');
       gdEscribe('', 'd'); igual(jtLs('d'), null, 'vaciar el campo no lo quita');
     });
   });
 
   prueba('JT14', 'Una tarea creada no vuelve a la barra ni sale dos veces (D-896): recargando justo después, con conexión y sin ella, hay una tarea y ningún borrador; y una sesión, al guardar su hoja, no al cancelarla', async () => {
     await l8En(async (C, key) => {
-      await jtTareas(); C.corte.red = false; gdEscribe('JT14 sin red'); await l8Icono(); await l8Seg('personal'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); ok(jtLs('t'), 'no se guardó'); const n = () => ['', 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap(x => gdCola('mesa-movil-ops' + x)).filter(o => /JT14 sin red/.test(json(o))).length;
+      await jtTareas(); C.corte.red = false; gdEscribe('JT14 sin red'); await l8Icono(); await l8Seg('personal'); await jtListo(); ok(jtLs('t'), 'no se guardó'); const n = () => ['', 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap(x => gdCola('mesa-movil-ops' + x)).filter(o => o.valor && o.valor.txt === 'JT14 sin red').length;
       gdIntro(); igual([jtLs('t'), n()], [null, 1], 'en el mismo paso que se apunta'); await jtRecarga(); igual([gdIn().value, jtLs('t'), n(), (await tareaDe('JT14 sin red')).length], ['', null, 1, 0], 'sin red, recargando');
-      C.corte.red = true; const C2 = await nubeCara(key); relojEn(JT_HOY); await M.movil.releer(); gdEscribe('JT14 con red'); await l8Icono(); await l8Seg('personal'); clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); gdIntro(); await l8Nace('JT14 con red'); await C2.fin(true); await jtRecarga(); igual([gdIn().value, jtLs('t'), (await tareaDe('JT14 con red')).length], ['', null, 1], 'con red, recargando');
+      C.corte.red = true; const C2 = await nubeCara(key); relojEn(JT_HOY); await M.movil.releer(); gdEscribe('JT14 con red'); await l8Icono(); await l8Seg('personal'); await jtListo(); gdIntro(); await l8Nace('JT14 con red'); await C2.fin(true); await jtRecarga(); igual([gdIn().value, jtLs('t'), (await tareaDe('JT14 con red')).length], ['', null, 1], 'con red, recargando');
       gdEscribe('JT14 sesión'); gdTipo('sesion'); await espera(40); gdIntro(); await hojaCara('[data-ct="txt"]', 'su hoja'); clicCara('#movil .hoja [data-ct-a="no"]'); await ruCierra('«Cancelar»'); igual((jtLs('t') || {}).txt, 'JT14 sesión', 'cancelar su hoja lo borra');
     });
   });
 
   prueba('JT15', 'Lo que ya no vale no vuelve (D-896): una fecha que pasó se quita, con el aviso que se eligió para ella; un cliente que ya no está, también, y se vuelve a preguntar; el texto se queda; algo guardado que no se entiende no impide abrir', async () => {
     await l8En(async () => {
-      const pon = o => { const g = typeof o === 'string' ? o : json(o); gdEscribe(''); W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[0], g)); }, x = { txt: 'JT15', tipo: '', fecha: '2031-03-12', cliente: CLIENTE, aviso: [60], trabajo: false };
-      await jtTareas(); pon({ ...x, fecha: '2026-11-07' }); await jtRecarga(); igual([gdIn().value, l8Chip()], ['JT15', NOMBRE], 'con la fecha pasada'); ok(!gdNb().querySelector('[data-a="naviso"]').classList.contains('puesta') && !/7/.test(jtFecha() || ''), 'la fecha o su aviso siguen: ' + jtFecha());
-      pon({ ...x, cliente: 'ya-no-esta|' + CLIENTE }); await jtRecarga(); igual(l8Chip(), NOMBRE, 'uno de dos ya no está'); igual(jtLs('t').cliente, CLIENTE, 'lo guardado'); pon({ ...x, cliente: 'ya-no-esta' }); await jtRecarga(); igual([gdIn().value, l8Chip(), jtLs('t').cliente], ['JT15', null, null], 'su cliente ya no está');
+      const pon = o => { const g = typeof o === 'string' ? o : json(o); gdEscribe(''); W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[0], g)); }, x = { txt: 'JT15', tipo: '', fecha: '2031-03-12', cliente: CLIENTE, aviso: ['1d'], trabajo: false };
+      await jtTareas(); pon({ ...x, fecha: '2026-11-07' }); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip()], ['JT15', NOMBRE], 'con la fecha pasada'); ok(!jtCampana() && !/7/.test(jtFecha() || ''), 'la fecha o su aviso siguen: ' + jtFecha());
+      pon({ ...x, cliente: 'ya-no-esta|' + CLIENTE }); await jtRecarga(); gdFoco(); await espera(60); igual([l8Chip(), jtCampana()], [NOMBRE, true], 'uno de dos ya no está'); igual(jtLs('t').cliente, CLIENTE, 'lo guardado'); pon({ ...x, cliente: 'ya-no-esta' }); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtLs('t').cliente], ['JT15', null, null], 'su cliente ya no está');
+      for (const aviso of [[60], [{ n: 1 }], 'x', {}]) { pon({ ...x, aviso }); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtCampana()], ['JT15', NOMBRE, false], 'con un aviso que no se entiende: ' + json(aviso)); }
       for (const mal of ['{', '[]', 'null', '5', '{"txt":5}', '{"txt":"  "}']) { pon(mal); await jtRecarga(); igual(gdIn().value, '', 'con ' + mal); }
     });
   });

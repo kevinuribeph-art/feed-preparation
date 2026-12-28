@@ -2366,7 +2366,7 @@
   function nbVolver() {
     const lee = k => { try { const o = JSON.parse(lsG(K_NB[k]) || 'null'); return o && typeof o.txt === 'string' && o.txt.trim() ? o : null; } catch (e) { return null; } };
     const dia = v => (/^\d{4}-\d\d-\d\d$/.test(v || '') && v >= hoy() ? v : ''), t = lee('t'), d = lee('d');
-    const comun = (st, o) => { st.txt = o.txt; st.tipo = o.tipo === 'sesion' || o.tipo === 'reunion' ? o.tipo : ''; st.aviso = o.aviso === null || Array.isArray(o.aviso) ? o.aviso : undefined; };
+    const comun = (st, o) => { st.txt = o.txt; st.tipo = o.tipo === 'sesion' || o.tipo === 'reunion' ? o.tipo : ''; st.aviso = o.aviso === null || X().xfer.avCuandoOk(o.aviso) ? o.aviso : undefined; };   // un aviso que no se entiende rompería el dibujo, y con él abrir la Mesa
     if (t) { comun(NUEVA, t); NUEVA.fecha = t.fecha === 'no' ? 'no' : dia(t.fecha); if (t.fecha && !NUEVA.fecha) NUEVA.aviso = undefined; NUEVA.cliente = typeof t.cliente === 'string' ? t.cliente : null; NUEVA.trabajo = t.trabajo === true; }
     if (d && typeof d.de === 'string') { comun(NUEVA_D, d); NUEVA_D.de = d.de; DIA_CAL = dia(d.dia) || null; if (d.dia && !DIA_CAL) NUEVA_D.aviso = undefined; }
     return !!(t || d);

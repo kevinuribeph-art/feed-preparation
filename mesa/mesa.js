@@ -13809,7 +13809,7 @@ ${TK_FUENTES}
     },
     // «Exportar todo» and its import (copia.js, D-249): the stores, one read of all of them, and the lock of export / import
     xfer: {
-      IDB: IDB_V, ALMACENES, NO_VIAJAN: [DIARIO, NUBE_ST], estRecValido, envRecValido, tx, boardClient, refsTodo, kitRef, enCarpetas, carpetasBien, acuRecValido, paqRecValido, campValida, avValida, avLimpia,
+      IDB: IDB_V, ALMACENES, NO_VIAJAN: [DIARIO, NUBE_ST], estRecValido, envRecValido, tx, boardClient, refsTodo, kitRef, enCarpetas, carpetasBien, acuRecValido, paqRecValido, campValida, avValida, avCuandoOk, avLimpia,
       // a board as it is (a newer copy a reload left in localStorage, without the tray and folders, which live in 'bandejas')
       newest: (k, b) => { const n = newest(k, b); if (n === b) return b; const { tray, carpetas, ...c } = n; return JSON.parse(JSON.stringify(c)); },
       empezar: tipo => locked ? 'La mesa está abierta en otra pestaña: pulsa «Usar aquí» antes.' : xferRun ? 'Espera: ya se está exportando o importando la mesa.'

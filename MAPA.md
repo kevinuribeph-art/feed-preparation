@@ -71,7 +71,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   Lo que se cambia en Finanzas (D-846 a D-848, esquema 12) espera en `mesa.buzon`: `mesa_buzon_dejar` y `mesa_buzon_ver`, Kevin con su sesión; `mesa_buzon_tomar` y
   `mesa_buzon_hecho`, quien tiene el turno. En la Mesa: `buzon()` y `buzonMirar()` en `nube.js`, `MESA._in.movil.buzon` (la lista cerrada `BUZON`) en `mesa.js`, el parámetro `fuera` de
   `personal.js` (sin ⌘Z) y «N de Finanzas» en `movil.js`; en los turnos y los avisos, nada nuevo.
-  Solo por ahí, sin cola del iPhone (D-878 a D-882, desde la 5.36): `cobNuevo`, `cobCantidad`, `cobFechas`, `cobEliminar` y `cobDevolver`, junto a `cobVence` en `mesa.js`.
+  Solo por ahí, sin cola del iPhone (D-878 a D-882, desde la 5.36): `cobNuevo`, `cobCantidad`, `cobFechas`, `cobEliminar` y `cobDevolver`, junto a `cobVence` en `mesa.js`. El PDF de uno borrado así espera 30 días en `cfacturas`, con su nombre en la lápida (`pdf`, D-894 y D-895).
 - `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador. Su `resumen`
   (solo lectura) da las cifras de cada publicación y los seguidores de la cuenta (D-430), que «Cómo fue» enseña en vez de «Publicaciones».
 - `tools/web.mjs`: script Node 18+ sin dependencias para el servidor del portal (esquema, entrada, altas) y el de la Mesa (`mesa`,

@@ -730,8 +730,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-878 · 27/12 · Finanzas crea un cobro suelto (con su concepto) o el de una sesión sin cobro (`cobNuevo`, Mesa 5.36): igual que «+ Cobro» del Mac, sin emitir salvo que lleve fechas; nunca de una reunión ni de un acuerdo
 - D-879 · 27/12 · Finanzas cambia el importe (`cobCantidad`): la base si el cobro lleva su IVA aparte y el total si no, como en el Mac; se compara el importe con su base y su IVA, y nunca por el orden de las claves
 - D-880 · 27/12 · Finanzas emite un cobro o le quita las fechas (`cobFechas`: «Emitida» y «Vence» juntas, cada una un día o vacía); `cobVence` sigue sin poder vaciarse
-- D-881 · 27/12 · Finanzas borra un cobro (`cobEliminar`) con su PDF, como el Mac; si mientras tanto se cobró, se emitió, se numeró o cambió de importe, no; la respuesta trae el cobro entero
-- D-882 · 27/12 · Finanzas devuelve el cobro que borró (`cobDevolver`): solo sobre su lápida, como era y sin su PDF, y lo dice; no si su sesión o su mes ya tienen otro
+- D-881 · 27/12 · Finanzas borra un cobro (`cobEliminar`), también con PDF; si mientras tanto se cobró, se emitió, se numeró o cambió de importe, no; la respuesta trae el cobro entero → D-894
+- D-882 · 27/12 · Finanzas devuelve el cobro que borró (`cobDevolver`): solo sobre su lápida y como era; no si su sesión o su mes ya tienen otro → D-894
 - D-884 · 28/12 · Al crear una tarea en el iPhone, girar la rueda de clientes es solo mirar: «Listo» sin tocar a nadie la crea de trabajo y sin cliente; en una sesión o una reunión, lo que se ve es lo que vale
 - D-885 · 28/12 · Una personal creada sin hora y pasadas las 09:00 no suena, pero al ponerle una hora que no ha llegado o cambiarla de día, sí; no si nació con las tareas apagadas o tiene su campana en ninguno
 - D-886 · 28/12 · Un aviso que abre Tareas en el iPhone quita el filtro si esconde alguna tarea de ese sitio; las pestañas, las partes y «atrás» no lo quitan
@@ -740,6 +740,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-889 · 28/12 · El botón que confirma «Eliminar cliente» dice cuántas tareas se quedan sin cliente y cuántas compartidas lo pierden, si hay alguna
 - D-890 · 28/12 · El icono de «+ Cobro» de la página de un esporádico, siempre a 16 px
 - D-891 · 28/12 · En una rueda del iPhone, dos toques rápidos en nombres vecinos cuentan los dos, y dos en el mismo sitio son uno, como en Finanzas (`rueda.js` v2)
+- D-894 · 28/12 · Un cobro borrado desde Finanzas vuelve con su PDF: espera guardado y su lápida lo nombra; si ya no está, vuelve sin él y lo dice
+- D-895 · 28/12 · Ese PDF se va solo a los 30 días, por su nombre y con todo leído; nunca buscando «los que nadie nombra»
+- D-896 · 28/12 · Lo escrito sin crear en la barra de tareas del iPhone, con lo elegido, vuelve al abrir hasta que se crea o se borra
 
 ## Sustituidas
 

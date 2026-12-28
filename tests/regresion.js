@@ -21282,6 +21282,7 @@
       marco.style.width = w0; marco.style.height = h0;
       try { W.sessionStorage.removeItem('mesa-movil-cvista'); } catch (e) { /* */ }   // la parte de «Clientes» que dejó elegida no pasa a la siguiente prueba
       await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA.libre && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa de vuelta');
+      try { W.localStorage.removeItem('mesa-movil-nueva'); W.localStorage.removeItem('mesa-movil-nueva-dia'); } catch (e) { /* */ }   // lo escrito sin crear (D-896) se guarda al irse de la página: tampoco
       M.cfg.margenSubida = 0;
       await hasta(() => M.personal || (W.MESA_CARGA || {}).personal === 'fallo', 15000, 'personal.js').catch(() => null);
       if (M.personal) M.personal.cerrar();
@@ -39003,6 +39004,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   // El iPhone crea (D-580 a D-582): la barra de Tareas con sus cuatro tipos, su campana, la hoja de una sesión con su «Aviso» y la barra
   // del día en el calendario del mes de un cliente. Como un dedo: focus con su focusin (sin ventana, focus() no lo lanza), el texto con
   // su input e Intro en el campo que se ve (cada toque de tipo lo vuelve a dibujar)
+  const gdGuardado = () => JSON.stringify({ ...W.localStorage, 'mesa-movil-nueva': undefined, 'mesa-movil-nueva-dia': undefined });   // elegir no escribe nada, salvo lo que está a medio escribir en la barra (D-896)
   const gdNb = (k = 't') => W.document.querySelector(`#movil .mv-nb[data-nb="${k}"]`);
   const gdIn = (k = 't') => W.document.querySelector(`#movil .mv-nb[data-nb="${k}"] [data-nueva]`);
   const gdFoco = (k = 't') => { const i = gdIn(k); i.focus(); i.dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); return i; };
@@ -39053,7 +39055,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       ok(W.document.documentElement.scrollWidth <= W.innerWidth, 'la página se sale de lado');
       const MEDIAS = 'GD1: la clienta prefiere los tonos cálidos';
       gdEscribe(MEDIAS);
-      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage), in0 = gdIn(), cont0 = in0.parentNode;
+      const esc = contarEscrituras(), ls0 = gdGuardado(), in0 = gdIn(), cont0 = in0.parentNode;
       // Safari cierra el teclado si el campo con el foco se cambia o se mueve, o si un toque en otro botón se lo quita
       const md = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true });
       gdNb().querySelector('[data-ntipo="sesion"]').dispatchEvent(md);
@@ -39066,7 +39068,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       ok(gdIn() === in0 && in0.parentNode === cont0 && in0.isConnected, 'elegir un tipo cambió o movió el campo (Safari cierra el teclado)');
       ok(gdIn().value === MEDIAS && gdNb().querySelector('[data-a="nfecha"]'), 'el campo perdió el texto o su fecha');
       igual(W.document.activeElement, gdIn(), 'elegir un tipo quitó el teclado del campo');
-      igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir un tipo escribió');
+      igual([esc.total, gdGuardado()], [0, ls0], 'elegir un tipo escribió');
       gdEscribe(''); gdTipo('tarea'); await espera(30);
       // vacía, un toque fuera la pliega, después del toque (si no, lo de debajo sube y el clic cae en otra cosa); con texto, no
       const fuera = () => W.document.querySelector('#movil main'), pd = () => fuera().dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true }));
@@ -39148,9 +39150,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual([mvTxt(b), b.classList.contains('mv-nb-avno'), W.getComputedStyle(b).color, b.getAttribute('aria-label')], ['Sin aviso', true, gdCol('--mute'), 'Aviso: Como las tareas\u00a0· apagado'], 'la campana sin elegir');
       const d = diana(b); ok(d.h >= 43.5, 'la campana de ' + Math.round(d.h) + ' px de alto');
       gdTipo('sesion'); await espera(30); ok(!W.document.querySelector('#movil [data-a="naviso"]'), 'una sesión con campana (la lleva su hoja)'); gdTipo('tarea'); await espera(30);
-      const esc = contarEscrituras(), ls0 = JSON.stringify(W.localStorage);
+      const esc = contarEscrituras(), ls0 = gdGuardado();
       await gdCampana();
-      igual([esc.total, JSON.stringify(W.localStorage)], [0, ls0], 'elegir el aviso escribió');
+      igual([esc.total, gdGuardado()], [0, ls0], 'elegir el aviso escribió');
       b = W.document.querySelector('#movil [data-a="naviso"]');
       igual([mvTxt(b), b.classList.contains('mv-nb-avno')], ['1 h antes +1', false], 'la campana con lo elegido');
       // quitar la fecha quita lo elegido
@@ -48413,12 +48415,12 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
 
-  prueba('SF205', 'Borrar un cobro desde Finanzas y devolverlo (D-881, D-882): se va con su PDF, como en el Mac, y la respuesta trae el cobro entero; al devolverlo vuelve con su campaña, su número, sus fechas y su efectivo, sin el PDF, y lo dice; dos veces cada cosa es «ya»', async () => {
+  prueba('SF205', 'Borrar un cobro desde Finanzas y devolverlo (D-881, D-882): la respuesta trae el cobro entero; al devolverlo vuelve con su campaña, su número, sus fechas y su efectivo, y desde D-894 también con su PDF, que espera con su lápida (antes se borraba, y lo decía); dos veces cada cosa es «ya»', async () => {
     await siMac(async ({ si, ya, no, arriba, ses }) => {
       const id = 'co-sf205', lleno = siCobro(id, { factura: 'SF-205', emitida: '2026-11-01', vence: '2026-11-15', cobrada: '2026-11-04', efectivo: true, campana: 'cmpsf205' }); await CB().guardar(lleno); const p = await M.cobros.adjuntar(id, pdfDe('sf205'), 'sf205.pdf'); ok(p.ok, 'su PDF: ' + json(p)); const antes = await siRec(id), v = siEl(605, '2026-11-04', { emitida: '2026-11-01', factura: 'SF-205' });
-      const { rec: lap, res } = await si('borrarlo', 'cobEliminar', id, true, v); igual([lap.borrado, lap.cliente, await M._in.idbGet('cfacturas', p.pdf)], [true, CLIENTE, undefined], 'la lápida y su PDF'); igual(siQue(res.rec, []), siQue(antes, []), 'lo que trae la respuesta'); ok(json(res).length < 2000, 'la respuesta lleva de más: ' + json(res).length);
+      const { rec: lap, res } = await si('borrarlo', 'cobEliminar', id, true, v); igual([lap.borrado, lap.cliente, lap.pdf, !!(await M._in.idbGet('cfacturas', p.pdf))], [true, CLIENTE, p.pdf, true], 'la lápida y su PDF'); igual(siQue(res.rec, []), siQue(antes, []), 'lo que trae la respuesta'); ok(json(res).length < 2000, 'la respuesta lleva de más: ' + json(res).length);
       igual((await ya('borrarlo otra vez', 'cobEliminar', id, true, v)).rec, undefined, 'otra vez, sin nada que devolver'); await ya('uno que nunca estuvo', 'cobEliminar', 'co-sf205nunca', true, v);
-      const { rec, res: r2 } = await si('devolverlo', 'cobDevolver', id, { rec: siJb(res.rec) }, { existe: false }); igual(siQue(rec, ['at']), siQue({ ...antes, pdf: '' }, ['at']), 'vuelve como era'); ok(rec.at > lap.at, 'más viejo que su lápida'); igual(r2.avisos, ['El cobro ha vuelto sin su PDF: se borró al eliminarlo.'], 'lo dice');
+      const { rec, res: r2 } = await si('devolverlo', 'cobDevolver', id, { rec: siJb(res.rec) }, { existe: false }); igual(siQue(rec, ['at']), siQue(antes, ['at']), 'vuelve como era'); ok(rec.at > lap.at, 'más viejo que su lápida'); igual(r2, {}, 'con su PDF, avisa');
       await ya('devolverlo otra vez', 'cobDevolver', id, { rec: res.rec }, { existe: false }); await CB().guardar(siCobro('co-sf205b')); const b = await si('uno sin PDF', 'cobEliminar', 'co-sf205b', true, siEl(605, '')); igual((await si('su vuelta', 'cobDevolver', 'co-sf205b', { rec: b.res.rec }, { existe: false })).res, {}, 'sin PDF no dice nada');
       // el de una sesión: si mientras tanto se le hizo otro, no vuelve; ni el de un cliente que ya no está, ni lo que no es ese cobro
       await CB().guardar(siCobro('co-sf205s', { periodo: ses.sv.id, creada: undefined })); const s = (await si('el de una sesión', 'cobEliminar', 'co-sf205s', true, siEl(605, ''))).res.rec; await CB().guardar(siCobro('co-sf205t', { periodo: ses.sv.id })); await no('con otro en su sesión', 'no', /ya tiene otro cobro/, undefined, 'cobDevolver', 'co-sf205s', { rec: s }, { existe: false }); await CB().borrar('co-sf205t'); await si('sin el otro', 'cobDevolver', 'co-sf205s', { rec: s }, { existe: false });
@@ -49236,6 +49238,145 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     });
   });
   // ---- /sin-frontera · lote 14 ----
+
+  // ---- no-se-pierde (28/12/2026): el PDF de un cobro devuelto (D-894, D-895) y lo escrito sin crear en el iPhone (D-896) ----
+  const jtB = async (campo, slot, valor, visto) => { const x = await M._in.movil.buzon({ id: 'x', op: siJb({ campo, slot, valor, visto }) }); return { ok: !!x.hecha, espera: x.espera, motivo: x.motivo, ...(x.respuesta || {}) }; }, jtPdf = pid => M._in.idbGet('cfacturas', pid), jtBytes = async pid => (await (await jtPdf(pid)).blob.arrayBuffer()).byteLength;
+  const jtUno = async (id, o = {}) => { await CB().guardar(siCobro(id, { factura: 'JT-' + id.slice(-3), ...o })); const p = await M.cobros.adjuntar(id, pdfDe(id), id + '.pdf'); ok(p.ok, 'su PDF: ' + json(p)); return p.pdf; };
+  const jtQuita = async id => { const r = await siRec(id), x = await jtB('cobEliminar', id, true, siEl(r.importe, r.cobrada, { emitida: r.emitida, factura: r.factura })); ok(x.ok, 'borrarlo: ' + json(x)); return x.rec; };
+  const JT_SIN = ['El cobro ha vuelto sin su PDF: se borró al eliminarlo.'];
+  prueba('JT6', 'Un cobro con su PDF, borrado desde Finanzas y devuelto (D-894), vuelve con él y sin aviso: los mismos bytes, y se descarga; mientras está borrado no sale en ningún sitio; borrado en el Mac, el PDF se va como siempre', async () => {
+    await siMac(async ({ si, arriba }) => {
+      const id = 'co-jt6', pid = await jtUno(id, { emitida: '2026-11-01', vence: '2026-11-15' }), antes = await siRec(id), n = await jtBytes(pid);
+      const { rec: lap, res } = await si('borrarlo', 'cobEliminar', id, true, siEl(605, '', { emitida: '2026-11-01', factura: 'JT-jt6' })); igual(siQue(lap, ['at']), json(siJb({ id, cliente: CLIENTE, borrado: true, pdf: pid })), 'la lápida'); igual(arriba(id), siQue(lap, []), 'la lápida, arriba'); igual(await jtBytes(pid), n, 'su PDF, esperando');
+      igual([CB().vivos(CLIENTE).some(r => r.id === id), (await siPagos()).some(p => p.id === id)], [false, false], 'borrado, sigue saliendo');
+      const { rec, res: r2 } = await si('devolverlo', 'cobDevolver', id, { rec: siJb(res.rec) }, { existe: false }); igual(siQue(rec, ['at']), siQue(antes, ['at']), 'vuelve como era'); igual(r2, {}, 'avisa'); igual(await jtBytes(pid), n, 'su PDF');
+      const U = W.URL.createObjectURL, vistos = []; W.URL.createObjectURL = b => { vistos.push(b.size); return U.call(W.URL, b); }; try { await siTabla(); (await hasta(() => q(`tr.co-f[data-id="${id}"] [data-co="ver-pdf"]`), 3000, 'su PDF en la tabla')).click(); await hasta(() => vistos.length, 3000, 'al pulsar su PDF'); igual(vistos, [n], 'lo que se descarga'); } finally { W.URL.createObjectURL = U; M._in.closeDetail(); }
+      const x = await CB().borrar(id); igual([await jtPdf(pid), (await siRec(id)).pdf, !!x.pdf], [undefined, undefined, true], 'borrado en el Mac'); await CB().devolver(x); igual([(await siRec(id)).pdf, await jtBytes(pid)], [pid, n], 'su «Deshacer» en el Mac');
+    });
+  });
+
+  prueba('JT7', 'Ese PDF ya no está (D-894): el cobro vuelve sin él y lo dice, como antes; si lo que falla es leerlo, no se dice que no está: la petición espera; y uno que no es el de su lápida no se le pone', async () => {
+    await siMac(async ({ si }) => {
+      const a = await jtUno('co-jt7a'), ra = await jtQuita('co-jt7a'); await M._in.idbDel('cfacturas', a); const x = await si('sin su PDF', 'cobDevolver', 'co-jt7a', { rec: siJb(ra) }, { existe: false }); igual([x.rec.pdf, x.res.avisos], ['', JT_SIN], 'sin su PDF');
+      const b = await jtUno('co-jt7b'), rb = await jtQuita('co-jt7b'), t = await siTodo(), G = W.IDBObjectStore.prototype.get; W.IDBObjectStore.prototype.get = function (...z) { if (this.name === 'cfacturas') throw new W.DOMException('falla de prueba', 'UnknownError'); return G.apply(this, z); };
+      let r; try { r = await jtB('cobDevolver', 'co-jt7b', { rec: rb }, { existe: false }); } finally { W.IDBObjectStore.prototype.get = G; } igual([r.espera, r.motivo], [true, 'fallo'], 'sin poder leerlo: ' + json(r)); igual(await siTodo(), t, 'sin poder leerlo, escribe'); r = await jtB('cobDevolver', 'co-jt7b', { rec: rb }, { existe: false }); igual([r.ok, r.avisos, (await siRec('co-jt7b')).pdf], [true, undefined, b], 'cuando ya se puede: ' + json(r));
+      const c = await jtUno('co-jt7c'), rc = await jtQuita('co-jt7c'); r = await jtB('cobDevolver', 'co-jt7c', { rec: { ...rc, pdf: b } }, { existe: false }); igual([r.avisos, (await siRec('co-jt7c')).pdf, !!(await jtPdf(c))], [JT_SIN, '', false], 'con el PDF de otro: vuelve sin ninguno, y el suyo no se queda suelto');
+      const e = await jtUno('co-jt7e'); await jtQuita('co-jt7e'); r = await M.cobros.cargar([{ ...jeHecha('2026-09'), id: 'co-jt7e' }]); igual([r.ok, (await siRec('co-jt7e')).borrado, !!(await jtPdf(e))], [true, undefined, false], 'cargar otra sobre su lápida: ' + json(r));
+    });
+  });
+
+  prueba('JT8', 'En el iPhone, igual (D-894): con el PDF aún por bajar, borrado y devuelto, vuelve con él y sin aviso', async () => {
+    await shCara(sgT3(), async (C, B) => {
+      const id = 'co-jt8', pid = 'cf-jt8', ref = { __blob: 'h'.repeat(64), type: 'application/pdf', size: 40 }, r0 = siCobro(id, { factura: 'JT-8', pdf: pid, at: '2026-11-02T09:00:00.000Z' });
+      try {
+        await M._in.diario.sinDiario('cobros', 'readwrite', st => st.put(r0, id)); await M._in.diario.sinDiario('cfacturas', 'readwrite', st => st.put({ id: pid, nombre: 'jt8.pdf', tam: 40, tipo: 'application/pdf', blob: ref }, pid)); C.sv.escribirMac('cobros', id, r0); await CB().leer(true); C.sv.soltarMac();
+        // Finanzas pide devolverlo en cuanto le contestan: la segunda entra en cuanto la primera está hecha, sin soltar la Mesa entre medias (si la suelta, el iPhone espera un minuto para volver a cogerla)
+        const a = shId(), b = shId(), rpc = C.sv.rpc; C.sv.rpc = async (fn, x) => { const r = await rpc(fn, x), p = B.de(a); if (p && p.estado === 'hecha' && !B.de(b)) B.dejar(b, siJb({ campo: 'cobDevolver', slot: id, valor: { rec: p.respuesta.rec }, visto: { existe: false } })); return r; };
+        const lap = []; B.dejar(a, siJb({ campo: 'cobEliminar', slot: id, valor: true, visto: siEl(605, '', { factura: 'JT-8' }) })); const P = W.IDBObjectStore.prototype.put; W.IDBObjectStore.prototype.put = function (v, ...z) { if (this.name === 'cobros' && v && v.borrado) lap.push(v.pdf); return P.call(this, v, ...z); };
+        try { await shMira(C); await hasta(async () => { if (B.estado(b) === 'hecha') return true; if (!M._in.locked) await C.n.buzon(); return B.estado(b) === 'hecha'; }, 8000, 'las dos'); } finally { W.IDBObjectStore.prototype.put = P; C.sv.rpc = rpc; }
+        igual([B.estado(a), lap[0], (B.de(b).respuesta || {}).avisos, (await siRec(id)).pdf, (await siRec(id)).borrado, (await jtPdf(pid)).blob], ['hecha', pid, undefined, pid, undefined, ref], 'borrado y devuelto: ' + json(B.de(b).respuesta));
+      } finally { for (const [a, k] of [['cobros', id], ['cfacturas', pid]]) await M._in.diario.sinDiario(a, 'readwrite', st => st.delete(k)); await CB().leer(true); }
+    });
+  });
+
+  prueba('JT9', 'La factura de la Mesa que Kevin tiene por enviar porque lleva PDF (D-534), borrada desde Finanzas y devuelta, sigue por enviar (D-894): no sube sola a la web del cliente', async () => {
+    await jeBaseWeb(); try { await conWeb(async sv => {
+      await jeEnviada(sv); relojEn('2026-12-05T10:00:00+01:00'); const id = jeId('2026-12'); await CB().guardar(CB().deTramo(CLIENTE, CB().acuerdos(CLIENTE)[0], '2026-12', '', id)); const p = await M.cobros.adjuntar(id, pdfDe('jt9'), 'jt9.pdf'); ok(p.ok, json(p));
+      const mira = async que => { M.web._test.SOLAS.clear(); const n0 = sv.pedidos.length; igual(await M.web.solas(true), [], que); await espera(300); igual(jeEscribe(sv, n0), [], que + ': escribe en su web'); }; await mira('con su PDF');
+      const rec = await jtQuita(id); await mira('borrada'); const r = await jtB('cobDevolver', id, { rec }, { existe: false }); igual([r.ok, r.avisos, CB().get(id).pdf], [true, undefined, p.pdf], 'devuelta: ' + json(r)); await mira('devuelta'); ok(!sv.db.pagos.some(x => x.id === id), 'está en su web');
+    }); } finally { await jeFin(); }
+  });
+
+  prueba('JT10', 'El PDF de un cobro borrado desde Finanzas se va solo a los 30 días (D-895), y ninguno más: ni el de uno que otro cobro nombra, ni nada mientras falta algo por leer o por bajar; su lápida se queda, con su fecha', async () => {
+    await siMac(async () => {
+      const dia = n => new Date(Date.now() + n * 864e5).toISOString(), hay = async (...l) => Promise.all(l.map(async p => !!(await jtPdf(p)))), pasa = () => CB().solasPasar('jt10'), N = M._in.NUBE, bien = N.alDia;
+      const [a, b, c, v] = [await jtUno('co-jt10a'), await jtUno('co-jt10b'), await jtUno('co-jt10c'), await jtUno('co-jt10v')]; await M._in.idbPut('cfacturas', 'cf-jt10suelto', { id: 'cf-jt10suelto', nombre: 'x.pdf', tam: 3, tipo: 'application/pdf', blob: pdfDe('suelto') });
+      const ra = await jtQuita('co-jt10a'); await jtQuita('co-jt10b'); await jtQuita('co-jt10c'); await CB().guardar(siCobro('co-jt10d', { pdf: c })); const todos = [a, b, c, v, 'cf-jt10suelto'], la = await siRec('co-jt10a'); M._test.solas(true);
+      try {
+        relojEn(dia(29)); await pasa(); igual(await hay(...todos), [true, true, true, true, true], 'a los 29 días'); relojEn(dia(31));
+        N.alDia = false; await pasa(); N.alDia = bien; igual(await hay(...todos), [true, true, true, true, true], 'sin estar al día');
+        { const G = zcFalla('cobros'); try { await CB().leer(true).catch(() => null); await pasa().catch(() => null); } finally { G(); } igual(await hay(...todos), [true, true, true, true, true], 'sin poder leer los cobros'); await CB().leer(true); }
+        await CB().guardar({ ...siCobro('co-jt10b'), pdf: b });
+        await pasa(); igual(await hay(...todos), [false, true, true, true, true], 'a los 31 días: se va el suyo y ninguno más');
+        igual(siQue(await siRec('co-jt10a'), []), json(siJb({ id: 'co-jt10a', cliente: CLIENTE, borrado: true, at: la.at })), 'su lápida'); igual((await siRec('co-jt10c')).pdf, undefined, 'la del que otro nombra'); igual((await siRec('co-jt10v')).pdf, v, 'el vivo');
+        const n = contarEscrituras(); await pasa(); igual(n.total, 0, 'mirar otra vez escribe: ' + n.de.join(', ')); const r = await jtB('cobDevolver', 'co-jt10a', { rec: ra }, { existe: false }); igual([r.ok, r.avisos], [true, JT_SIN], 'devuelto después: ' + json(r));
+        { const e = await jtUno('co-jt10e'), f = await jtUno('co-jt10f'); await jtQuita('co-jt10e'); await jtQuita('co-jt10f'); relojEn(dia(62)); const P = W.IDBObjectStore.prototype, D0 = P.delete; P.delete = function (...z) { if (this.name === 'cfacturas') N.alDia = false; return D0.apply(this, z); }; try { await pasa(); } finally { P.delete = D0; N.alDia = bien; } igual((await hay(e, f)).filter(Boolean).length, 1, 'deja de estar al día a mitad: sigue borrando'); await pasa(); igual(await hay(e, f), [false, false], 'a la vuelta siguiente'); }
+      } finally { N.alDia = bien; M._test.solas(false); await M._in.idbDel('cfacturas', 'cf-jt10suelto'); relojEn('2026-11-05T09:00:00+01:00'); }
+    });
+  });
+
+  prueba('JT11', '«Exportar» e «Importar» con un cobro borrado desde Finanzas (D-894): la copia no lleva ese PDF, entra sin error, no toca el de los demás y el cobro sigue borrado; devuelto después, vuelve sin él y lo dice', async () => {
+    await jeBase({ acu: null }); jeOn(false);
+    try {
+      const v = await jtUno('co-jt11v'), a = await jtUno('co-jt11a'), rec = await jtQuita('co-jt11a'), blob = await M.exportAll({ returnBlob: true }), d = JSON.parse(await blob.text()); igual((d.cfacturas || []).map(f => f.id), [v], 'los PDF de la copia');
+      await M._test.cobBorrarTodo(); const r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); await jeQuieto(); jeOn(false); await CB().leer(true);
+      igual([(await siRec('co-jt11a')).borrado, !!(await jtPdf(a)), (await siRec('co-jt11v')).pdf, !!(await jtPdf(v))], [true, false, v, true], 'lo importado'); await M._in.idbPut('cfacturas', a, { id: a, nombre: 'x.pdf', tam: 3, tipo: 'application/pdf', blob: pdfDe('a') }); await M._in.diario.sinDiario('cobros', 'readwrite', st => st.delete('co-jt11v')); await CB().leer(true); const r2 = await M.importData(d, { confirm: false }); ok(r2 && !r2.error, 'importar otra vez: ' + json(r2)); await jeQuieto(); jeOn(false); await CB().leer(true); igual([!!(await jtPdf(a)), !!(await jtPdf(v))], [false, true], 'con el PDF aquí, importar lo suelta y deja el del vivo'); const x = await jtB('cobDevolver', 'co-jt11a', { rec }, { existe: false }); igual([x.ok, x.avisos], [true, JT_SIN], 'devuelto: ' + json(x));
+    } finally { await jeFin(); }
+  });
+
+  // la recarga que hace la app del iPhone al volver a una Mesa vieja, y su pregunta (Secciones.swift de app-uribe): con «sí», recarga
+  const JT_LS = ['mesa-movil-nueva', 'mesa-movil-nueva-dia'], jtLs = k => JSON.parse(W.localStorage.getItem(JT_LS[k === 'd' ? 1 : 0]) || 'null'), JT_HOY = '2031-03-05T09:00:00+01:00';   // un día por llegar: al arrancar la página manda el reloj de verdad
+  const jtApp = () => { const R = W.document.getElementById('movil'), a = W.document.activeElement; if (R.hidden || !R.querySelector('.capas') || (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable))) return false; return ![...R.querySelectorAll('textarea')].some(t => t.value.trim()) && !R.querySelector('.hoja') && !M.movil._ST.guardando; };
+  const jtRecarga = async (reloj = JT_HOY, que = '.main .mv-nb [data-nueva]', antes = null) => { W.__jt = 1; W.location.reload(); try { if (antes) { for (let i = 0; i < 4000 && W.__jt; i++) await espera(1); antes(); } await hasta(() => !W.__jt && W.MESA && W.MESA.movil && (W.MESA_CARGA || {}).movil === 'ok' && W.document.querySelector('#movil ' + que), 20000, 'la cara otra vez'); } catch (e) { const R = W.document.getElementById('movil'); throw new Error(`${e.message} · con ${JT_LS.map(k => W.localStorage.getItem(k)).join(' y ')} en ${W.location.hash} · ${json([W.__jt, (W.MESA_CARGA || {}).movil, R && R.hidden, R && R.innerText.slice(0, 300)])}`); } finally { if (!W.__jt && W.MESA) M = W.MESA; } M._test.reloj(Date.parse(reloj)); await M.movil.releer(); await espera(80); };
+  const jtTareas = async h => { relojEn(h || JT_HOY); await M.movil.releer(); await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60); }, jtFecha = () => { const b = gdNb().querySelector('.nueva-meta [data-a="nfecha"]'); return b ? b.textContent.trim() : null; }, jtCampana = () => { const b = gdNb().querySelector('[data-a="naviso"]'); return b ? !b.classList.contains('mv-nb-avno') : null; };
+
+  const jtListo = async () => { clicCara('#movil .hoja [data-a2="listo"]'); await ruCierra('«Listo»'); };
+
+  prueba('JT12', 'Lo escrito en la barra de Tareas sin crear (D-896) vuelve tras recargarse la página con el teclado cerrado, que es cuando la app recarga: el texto, el tipo, la fecha, los clientes o «Personal» y el aviso; y creada entonces lleva todo eso', async () => {
+    await l8En(async () => {
+      await jtTareas(); const i = gdEscribe('JT12 a medias'); await gdFecha('2031-03-12'); await gdCampana(); await l8Icono(); await l8Seg('trabajo'); await ruToca(SG_Z); await ruToca(NOMBRE); await jtListo(); const antes = [gdIn().value, l8Chip(), jtFecha()], av = json(jtLs('t').aviso);
+      igual(jtApp(), false, 'con el teclado abierto, la app recarga'); (W.document.activeElement || i).blur(); await hasta(jtApp, 2000, 'que, con él cerrado, la app recargue'); await jtRecarga();
+      gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtFecha()], antes, 'lo que vuelve'); ok(/12/.test(antes[2]) && antes[1] === `${SG_Z} · ${NOMBRE}`, 'lo de antes: ' + json(antes)); igual(json(jtLs('t').aviso), av, 'su aviso'); igual(jtCampana(), true, 'la campana, sin marcar');
+      gdIntro(); const c = await hasta(() => gdCola('mesa-movil-ops14').concat(gdCola('mesa-movil-ops')).find(o => /JT12/.test(json(o.valor))), 4000, 'su operación'), v = c.valor; igual([v.txt, v.fecha, [].concat(v.clientes || v.cliente).sort()], ['JT12 a medias', '2031-03-12', [CLIENTE, 'sf-zeta'].sort()], 'la creada: ' + json(v)); igual(gdCola('mesa-movil-ops6').map(o => o.valor && !!o.valor.cuando), [true], 'su aviso, pedido'); igual([gdIn().value, jtLs('t')], ['', null], 'creada, sigue en la barra');
+      gdEscribe('JT12 personal'); await l8Icono(); await l8Seg('personal'); await jtListo(); gdIn().blur(); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip()], ['JT12 personal', 'Personal'], 'una personal');
+      gdTipo('sesion'); await espera(40); igual(jtLs('t').tipo, 'sesion', 'el tipo, al tocarlo'); gdIn().blur(); await jtRecarga(); igual([gdIn().value, jtLs('t').tipo, !!gdNb().querySelector('[data-ntipo="sesion"].on')], ['JT12 personal', 'sesion', true], 'una sesión');
+      gdTipo('tarea'); await espera(40); gdFoco(); igual(jtLs('t').cliente, '#personal', 'antes de «Trabajo»'); { const i = gdIn(); i.dataset.nueva = 'trabajo'; i.value = 'JT12 ya escribiendo'; i.dispatchEvent(new W.Event('input', { bubbles: true })); } igual([jtLs('t').trabajo, jtLs('t').cliente], [true, null], '«Trabajo», dicho con el campo ya en uso');
+      tuApp('JT12 de la app'); gdIn().blur(); igual([jtLs('t').trabajo, jtLs('t').cliente], [true, null], '«Trabajo», dicho por la app (D-887)'); await jtRecarga(); gdFoco(); await espera(60); gdIntro(); await hasta(ruCol, 3000, '«¿Para quién?», tras recargar'); igual(!!W.document.querySelector('#movil .hoja [data-de="personal"]'), false, 'vuelve a preguntar «¿Personal o trabajo?»'); await espera(430); await l8Lista(); igual([gdIn().value, jtLs('t'), gdCola('mesa-movil-ops').map(o => o.valor.txt)], ['', null, ['JT12 de la app']], 'creada');
+      const parte = async p => { await irMovil('#tareas/' + p, '#movil .mv-nb[data-nb="t"] [data-nueva]'); await espera(60); gdFoco(); await espera(60); }; await parte('semana'); gdEscribe('JT12 sin aviso'); await espera(40); await gdCampana(); ok(jtLs('t').aviso && jtCampana(), 'no eligió aviso'); await parte('sinfecha'); await parte('semana'); igual([gdIn().value, jtCampana()], ['JT12 sin aviso', false], 'al pasar por «Sin fecha», el aviso se va (D-581)');
+      gdIn().blur(); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, jtCampana()], ['JT12 sin aviso', false], 'y no vuelve al recargar');
+      gdEscribe(''); igual(jtLs('t'), null, 'vaciar el campo no lo quita'); await jtRecarga(); igual(gdIn().value, '', 'vaciado, vuelve');
+    });
+  });
+
+  prueba('JT13', 'La barra del día de un cliente, igual (D-896): vuelve lo escrito, su tipo y el día elegido, solo en la de ese cliente; un día que ya pasó no vuelve', async () => {
+    const mes = '2031-03'; await tablero([pub(1, 'Foto', 5, mes), pub(2, 'Foto', 9, mes)], { mes }); const key = M.status().key; ok(key.endsWith(mes), key);
+    await enMovilPagina(async () => {
+      relojEn(JT_HOY); await M.movil.releer(); await irMovil(`#mes/${key}/cal`, '#movil .cal'); const dia = async d => { clicCara(`#movil [data-a="dia"][data-d="${d}"]`); await hasta(() => gdNb('d') && gdNb('d').dataset.dia === d, 3000, 'la barra del ' + d); };
+      await dia(mes + '-12'); gdEscribe('JT13 del día', 'd'); gdTipo('reunion', 'd'); await espera(40); await dia(mes + '-13'); gdIn('d').blur(); await hasta(jtApp, 2000, 'que, con el teclado cerrado, la app recargue'); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]');
+      igual([gdIn('d').value, gdNb('d').dataset.dia, gdNb('d').dataset.cli, !!gdNb('d').querySelector('[data-ntipo="reunion"].on'), jtLs('t')], ['JT13 del día', mes + '-13', CLIENTE, true, null], 'lo que vuelve');
+      await irMovil('#tareas', '#movil .mv-nb[data-nb="t"] [data-nueva]'); igual(gdIn().value, '', 'sale en la barra de Tareas'); await irMovil(`#mes/${key}/cal`, '#movil .cal');
+      const g = json({ ...jtLs('d'), dia: '2026-11-03' }); gdEscribe('', 'd'); W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[1], g)); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]'); igual([gdIn('d').value, gdNb('d').dataset.dia], ['JT13 del día', mes + '-05'], 'un día que ya pasó');
+      gdEscribe('', 'd'); igual(jtLs('d'), null, 'vaciar el campo no lo quita');
+      W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[1], json({ txt: 'JT13 de otro', tipo: '', de: 'ya-no-esta', dia: '' }))); await jtRecarga(JT_HOY, '.mv-nb[data-nb="d"] [data-nueva]'); igual([gdIn('d').value, jtLs('d')], ['', null], 'lo de la barra de un cliente que ya no está');
+    });
+  });
+
+  prueba('JT14', 'Una tarea creada no vuelve a la barra ni sale dos veces (D-896): recargando justo después, con conexión y sin ella, hay una tarea y ningún borrador; y una sesión, al guardar su hoja, no al cancelarla', async () => {
+    await l8En(async (C, key) => {
+      await jtTareas(); C.corte.red = false; gdEscribe('JT14 sin red'); await l8Icono(); await l8Seg('personal'); await jtListo(); ok(jtLs('t'), 'no se guardó'); const n = () => ['', 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap(x => gdCola('mesa-movil-ops' + x)).filter(o => o.valor && o.valor.txt === 'JT14 sin red').length;
+      gdIntro(); igual([jtLs('t'), n()], [null, 1], 'en el mismo paso que se apunta'); await jtRecarga(); igual([gdIn().value, jtLs('t'), n(), (await tareaDe('JT14 sin red')).length], ['', null, 1, 0], 'sin red, recargando');
+      C.corte.red = true; const C2 = await nubeCara(key); relojEn(JT_HOY); await M.movil.releer(); gdEscribe('JT14 con red'); await l8Icono(); await l8Seg('personal'); await jtListo(); gdIntro(); await l8Nace('JT14 con red'); await C2.fin(true); await jtRecarga(); igual([gdIn().value, jtLs('t'), (await tareaDe('JT14 con red')).length], ['', null, 1], 'con red, recargando');
+      gdEscribe('JT14 sesión'); gdTipo('sesion'); await espera(40); gdIntro(); await hojaCara('[data-ct="txt"]', 'su hoja'); clicCara('#movil .hoja [data-ct-a="no"]'); await ruCierra('«Cancelar»'); igual((jtLs('t') || {}).txt, 'JT14 sesión', 'cancelar su hoja lo borra');
+      await espera(400); await gdCliente(CLIENTE); await espera(30); gdIntro(); await hojaCara('[data-ct="txt"]', 'su hoja otra vez'); clicCara('#movil .hoja [data-ct-a="si"]'); await hasta(() => !jtLs('t'), 3000, 'que, creada, se vaya'); await jtRecarga(); igual([gdIn().value, jtLs('t'), gdCola('mesa-movil-ops4').filter(o => /JT14 sesión/.test(json(o.valor))).length + (await tareaDe('JT14 sesión')).length], ['', null, 1], 'la sesión creada, recargando');
+    });
+  });
+
+  prueba('JT15', 'Lo que ya no vale no vuelve (D-896): una fecha que pasó se quita, con el aviso que se eligió para ella; un cliente que ya no está, también, y se vuelve a preguntar; el texto se queda; algo guardado que no se entiende no impide abrir', async () => {
+    await l8En(async () => {
+      const pon = o => { const g = typeof o === 'string' ? o : json(o); gdEscribe(''); W.addEventListener('pagehide', () => W.localStorage.setItem(JT_LS[0], g)); }, x = { txt: 'JT15', tipo: '', fecha: '2031-03-12', cliente: CLIENTE, aviso: ['1d'], trabajo: false };
+      await jtTareas(); pon({ ...x, fecha: '2026-11-07' }); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip()], ['JT15', NOMBRE], 'con la fecha pasada'); ok(!/7/.test(jtFecha() || ''), 'la fecha sigue: ' + jtFecha()); await gdFecha('2031-03-12'); igual(jtCampana(), false, 'el aviso que se eligió para la fecha pasada, en la nueva');
+      pon({ ...x, cliente: 'ya-no-esta|' + CLIENTE }); await jtRecarga(); gdFoco(); await espera(60); igual([l8Chip(), jtCampana()], [NOMBRE, true], 'uno de dos ya no está'); igual(jtLs('t').cliente, CLIENTE, 'lo guardado'); pon({ ...x, cliente: 'ya-no-esta' }); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtLs('t').cliente], ['JT15', null, null], 'su cliente ya no está');
+      // un esporádico: vuelve; y si al arrancar no se pueden leer las tareas, no se da por borrado
+      await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put({ id: 'es-jt15', tipo: 'esporadico', txt: 'Esporádico JT', creada: '2026-11-01T09:00:00.000Z', at: '2026-11-01T09:00:00.000Z' }, 'es-jt15')); pon({ ...x, cliente: 'es-jt15' }); await jtRecarga(); gdFoco(); await espera(60); igual(l8Chip(), 'Esporádico JT', 'un esporádico');
+      { let fallos = 0; pon({ ...x, cliente: 'es-jt15' }); await jtRecarga(JT_HOY, '.main .mv-nb [data-nueva]', () => { const P = W.IDBObjectStore.prototype, G = P.getAll; P.getAll = function (...z) { if (this.name === 'tareas') { fallos++; throw new W.DOMException('falla de prueba', 'UnknownError'); } return G.apply(this, z); }; }); ok(fallos, 'las tareas sí se leyeron'); igual([gdIn().value, jtLs('t').cliente], ['JT15', 'es-jt15'], 'sin poder leer las tareas, lo da por borrado'); }
+      await jtRecarga();
+      // dos ventanas: lo que en la otra ya se creó, o es más nuevo, no se pisa al irse de esta
+      const otra = JSON.stringify({ ...x, txt: 'JT15 de otra ventana' }); gdEscribe('JT15 de esta'); for (const g of [null, otra]) { if (g) W.localStorage.setItem(JT_LS[0], g); else W.localStorage.removeItem(JT_LS[0]); W.dispatchEvent(new W.Event('pagehide')); igual(W.localStorage.getItem(JT_LS[0]), g, 'al irse pisa lo de la otra ventana'); }
+      for (const aviso of [[60], [{ n: 1 }], 'x', {}]) { pon({ ...x, aviso }); await jtRecarga(); gdFoco(); await espera(60); igual([gdIn().value, l8Chip(), jtCampana()], ['JT15', NOMBRE, false], 'con un aviso que no se entiende: ' + json(aviso)); }
+      for (const mal of ['{', '[]', 'null', '5', '{"txt":5}', '{"txt":"  "}']) { pon(mal); await jtRecarga(); igual(gdIn().value, '', 'con ' + mal); }
+    });
+  });
+  // ---- /no-se-pierde ----
 
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

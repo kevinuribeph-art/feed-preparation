@@ -48706,6 +48706,21 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual([d.id, s.id].map(id => [f(id).querySelectorAll('.pp-tqn, .pp-ava').length, W.getComputedStyle(f(id)).gridTemplateColumns.split(' ').filter((x, i) => i !== 2), !!f(id).querySelector('[data-pp="tn-ojo"]'), f(id).offsetHeight]), [[0, ['42px', '32px', '28px'], true, 38], [0, ['42px', '32px', '28px'], true, 38]], 'su fila');
     });
   });
+
+  prueba('SF173', 'El globo de los clientes en una ventana baja (D-870, D-871): con poco sitio debajo encoge su lista, que se desplaza, y nunca tapa el campo ni saca «Listo» de la ventana, tampoco al marcar varios; sin sitio debajo, se abre encima; y al pasar de la pregunta a los clientes, si ya no cabe, cambia de lado', async () => {
+    await sqMac(async () => {
+      const n = await hasta(() => q('#mesa .pp-nueva'), 2000, 'la barra'), caja = () => sqBarra().closest('.pp-nueva').getBoundingClientRect(), pon = hueco => { n.style.transform = ''; const b = caja().bottom; n.style.transform = `translateY(${W.innerHeight - hueco - b}px)`; };
+      const mira = (donde, arriba) => { const p = dqPop(), g = p.getBoundingClientRect(), a = (q('.pp-nin')).getBoundingClientRect(), o = dqBoton('listo') || dqBoton('trabajo'), l = o.getBoundingClientRect(), h = D.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2); igual([donde, arriba ? g.bottom <= a.top + 1 : g.top >= a.bottom - 1, g.top >= 7, g.bottom <= W.innerHeight - 7, !!h && (h === o || o.contains(h)), p.classList.contains('arriba')], [donde, true, true, true, true, arriba], 'el globo'); };
+      try {
+        for (let i = 1; i <= 9; i++) await sgEsp('sq173-' + i, 'Boda SQ173 ' + i);
+        pon(330); sqIntro('Baja SF173'); await hasta(() => dqBoton('trabajo'), 2000, 'la pregunta'); await sqQuieto(); mira('la pregunta', false);
+        await dqPulsa('trabajo'); await sqQuieto(); mira('los clientes', false); const L = dqPop().querySelector('.pp-dql'); ok(L.scrollHeight > L.clientHeight + 40 && L.clientHeight >= 60, 'su lista no se desplaza: ' + [L.scrollHeight, L.clientHeight]);
+        await dqMarca('sf-zeta', CLIENTE, 'sq173-1'); mira('con tres', false); ok(L.clientHeight >= 60, 'la lista, sin sitio: ' + L.clientHeight); sqTecla('Escape'); await espera(60);
+        pon(150); naTecla(sqBarra(), 'Enter'); await hasta(() => dqBoton('trabajo'), 2000, 'otra vez'); await sqQuieto(); mira('la pregunta con 150', false); await dqPulsa('trabajo'); await sqQuieto(); mira('los clientes, encima', true); await dqMarca('sf-zeta', CLIENTE); mira('con dos, encima', true); sqTecla('Escape'); await espera(60);
+        pon(60); naTecla(sqBarra(), 'Enter'); await hasta(() => dqBoton('trabajo'), 2000, 'y otra'); await sqQuieto(); mira('la pregunta, encima', true); await dqPulsa('trabajo'); await sqQuieto(); mira('los clientes, también', true); sqTecla('Escape'); await espera(60); igual((await geTareas()).filter(k => k.txt === 'Baja SF173').length, 0, 'creó algo');
+      } finally { n.style.transform = ''; }
+    });
+  });
   // ---- /sin-frontera · lote 9 ----
 
   prueba('JT5', 'Varios avisos a medida en una cosa (los hace el iPhone), en el globo del Mac (D-859): el primero en «Personalizado» y los demás cada uno en su fila, con su momento; cambiar otra cosa no pierde ninguno; se quita solo el que se desmarca; abrir y cerrar no escribe; cuentan para los seis; con uno solo, como siempre', async () => {

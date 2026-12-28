@@ -2309,16 +2309,18 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     dqFoco();
   }
   function dqFoco() { const g = DQ, f = g && g.pop.querySelector(g.cara === 'pregunta' ? '[data-dq="personal"]' : g.per ? '[data-dq="s-personal"]' : '.pp-dql'); if (f) f.focus({ preventScroll: true }); }
-  function colocarDQ() {                       // under what it hangs from, inside the Mesa's place (D-810); its side, chosen when it opens and kept
+  const DQ_MIN = 240;                          // the least it needs to be useful: its bubbles, two rows of the list and «Listo»
+  function colocarDQ() {                       // under what it hangs from, inside the Mesa's place (D-810); its side, chosen when it opens and kept (from the question to the clients, again if they don't fit). In a low window its list scrolls: it never covers what it hangs from
     const g = DQ; if (!g) return; const A = I().anchura, izq = A.barra(), m = 8, sep = 6, n = g.o.ancla && g.o.ancla();
     const r = n && n.isConnected && n.getClientRects().length ? n.getBoundingClientRect() : g.r || { left: izq + A.util() / 2 - 152, top: 120, bottom: 120 }; g.r = r;
-    const vw = document.documentElement.clientWidth, vh = window.innerHeight, w = g.pop.offsetWidth, h = g.pop.offsetHeight;
-    if (g.arriba == null) { g.arriba = h > vh - m - r.bottom - sep && h <= r.top - sep - m; g.pop.classList.toggle('arriba', g.arriba); }
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight, w = g.pop.offsetWidth, abajo = vh - m - r.bottom - sep, sobre = r.top - sep - m;
+    if (g.arriba == null || (g.elige && (g.arriba ? sobre : abajo) < DQ_MIN)) { const H = g.pop.offsetHeight; g.arriba = H > abajo && (H <= sobre || (abajo < DQ_MIN && sobre > abajo)); g.pop.classList.toggle('arriba', g.arriba); }
+    g.elige = false; const hay = g.arriba ? sobre : abajo; g.pop.style.maxHeight = hay >= DQ_MIN ? Math.floor(hay) + 'px' : ''; const h = g.pop.offsetHeight;
     g.pop.style.left = Math.round(Math.min(Math.max(izq + m, r.left), vw - m - w)) + 'px';
     g.pop.style.top = Math.round(Math.max(m, g.arriba ? r.top - sep - h : Math.min(r.bottom + sep, vh - m - h))) + 'px';
   }
   const dqSuyo = t => !!(DQ && t && (DQ.pop.contains(t) || (DQ.o.guarda && DQ.o.ancla && (n => !!(n && n.contains(t)))(DQ.o.ancla()))));   // its own, or what opens and closes it
-  const dqFuera = e => { if (DQ && !dqSuyo(e.target)) salirDQ(); };
+  const dqFuera = e => { if (DQ && !dqSuyo(e.target) && performance.now() - DQ.ya > 350) salirDQ(); };   // (the second press of a double click on «Trabajo», if it went to the other side)
   const dqMueve = e => { if (DQ && !(e && e.target && e.target.nodeType === 1 && DQ.pop.contains(e.target))) colocarDQ(); };
   const dqBlur = () => setTimeout(() => { const a = document.activeElement; if (DQ && a && a.tagName === 'IFRAME') salirDQ(); }, 0);   // a click in Finanzas' frame: this page doesn't see it
   function abrirDQ(o) {
@@ -2352,7 +2354,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const o = e.target.closest('.mx-o'), b = e.target.closest('[data-dq]'), k = b && b.dataset.dq;
     if (o) { dqMarca(+o.dataset.i); dqFoco(); return; }
     if (k === 'personal') dqListo(PERS);
-    else if (k === 'trabajo') { g.cara = 'quien'; g.ya = performance.now(); dqDibuja(); }
+    else if (k === 'trabajo') { g.cara = 'quien'; g.elige = true; g.ya = performance.now(); dqDibuja(); }
     else if (k === 's-personal' || k === 's-trabajo') { g.per = k === 's-personal'; g.toca = true; dqMarcas(); colocarDQ(); if (e.detail > 0 || !g.per) dqFoco(); }
     else if (k === 'quita') { const i = [...g.pop.querySelectorAll('.pp-dqb')].indexOf(b); g.toca = true; g.l = g.l.filter(x => x !== b.dataset.c); dqMarcas(); colocarDQ(); const bs = g.pop.querySelectorAll('.pp-dqb'); (e.detail > 0 || !bs.length ? dqLista() : bs[Math.min(i, bs.length - 1)]).focus({ preventScroll: true }); }
     else if (k === 'listo') dqListo(g.per ? PERS : g.l.slice());
@@ -2365,7 +2367,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (k === 'Escape') { para(); cerrarDQ(true); return; }
     if ((k === 'Enter' || k === ' ') && (e.repeat || performance.now() - g.t0 < 250)) { para(); return; }
     if (k === 'Tab') {
-      para(); const f = [...g.pop.querySelectorAll('button, .pp-dql')].filter(x => x.getClientRects().length), i = f.indexOf(a), n = f[(i < 0 ? (e.shiftKey ? f.length - 1 : 0) : i + (e.shiftKey ? -1 : 1) + f.length) % f.length];
+      para(); const f = [...g.pop.querySelectorAll('button, .pp-dql')].filter(x => x.getClientRects().length && !x.closest('[hidden]')), i = f.indexOf(a), n = f[(i < 0 ? (e.shiftKey ? f.length - 1 : 0) : i + (e.shiftKey ? -1 : 1) + f.length) % f.length];
       if (n) n.focus({ preventScroll: true }); return;
     }
     if (g.cara === 'pregunta' && /^Arrow/.test(k)) { para(); const bs = [...g.pop.querySelectorAll('.pp-dqg')], n = bs[a === bs[0] ? 1 : 0]; if (n) n.focus({ preventScroll: true }); return; }
@@ -3386,13 +3388,14 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-dqt{margin:0 0 10px;font-size:14.5px;font-weight:800;letter-spacing:-.01em}
 #mesa .pp-dq2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mesa .pp-dqg{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--panel-2);font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pp-dqg svg{width:16px;height:16px}#mesa .pp-dqg:hover{background:var(--bg-2)}#mesa .pp-dqg:active{transform:scale(.98)}
-#mesa .pp-dqseg{flex:none;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}#mesa .pp-dqseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}#mesa .pp-dqseg svg{width:14px;height:14px}
-#mesa .pp-dqq{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}#mesa .pp-dqq[hidden]{display:none}
+#mesa .seg.pp-dqseg{flex:none;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}#mesa .pp-dqseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}#mesa .pp-dqseg svg{width:14px;height:14px}
+#mesa .pp-dqq{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}#mesa .pp-dqq[hidden]{display:none}#mesa .pp-dq.arriba .pp-dqq[hidden]{display:flex;visibility:hidden}   /* over what it hangs from, it keeps its height: its two buttons stay under the pointer */
 #mesa .pp-dqbs{flex:none;display:flex;flex-wrap:wrap;gap:6px;min-height:28px;max-height:96px;overflow-y:auto;margin-bottom:8px;scrollbar-width:thin}
 #mesa .pp-dqb{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;height:28px;padding:0 9px 0 10px;border:0;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}#mesa .pp-dqb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pp-dqb svg{flex:none;width:11px;height:11px;opacity:.75}#mesa .pp-dqb:hover svg{opacity:1}
 #mesa .pp-dqv{align-self:center;color:var(--mute);font-size:12.5px}
-#mesa .pp-dql{position:relative;flex:1 1 auto;min-height:64px;max-height:290px;margin:0 -7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;outline:0}#mesa .pp-dql .mx-o{padding-left:8px}#mesa .pp-dql .mx-gl{padding-left:8px}
-#mesa .pp-dqok{flex:none;width:100%;min-height:36px;margin-top:10px;font-size:13.5px;font-weight:700}#mesa .pp-dqq[hidden]+.pp-dqok{margin-top:0}
+#mesa .pp-dql{position:relative;flex:1 1 auto;min-height:64px;max-height:290px;margin:0 -7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}#mesa .pp-dql:focus-visible{outline:none}#mesa .pp-dql:focus-visible .mx-o.act{box-shadow:inset 0 0 0 2px var(--focus)}   /* with the keyboard, the ring goes on the option it is on */
+#mesa .pp-dql .mx-o{padding-left:8px}#mesa .pp-dql .mx-gl{padding-left:8px}
+#mesa .pp-dqok{flex:none;width:100%;min-height:36px;margin-top:10px;font-size:13.5px;font-weight:700}#mesa .pp-dq:not(.arriba) .pp-dqq[hidden]+.pp-dqok{margin-top:0}
 /* the end's piece (finHTML, D-218, D-590): here, where it is drawn for a session's sheet and a task's card */
 #mesa .pp-hj-clx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;padding:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
 #mesa .pp-hj-clx svg{width:13px;height:13px}#mesa .pp-hj-clx:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hj-clx:active{transform:scale(.97)}

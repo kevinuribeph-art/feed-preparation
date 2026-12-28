@@ -1503,6 +1503,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     a.push(paso);
     if (!(await escribir(paso.map(p => ({ id: p.id, alm: p.alm, despues: p.alm ? p[re ? 'despues' : 'antes'] : copia(re ? p.despues : p.antes), ...(p.alm === 'campanas' ? { desde: p[re ? 'antes' : 'despues'] } : {}), ...(p.alm === 'acuerdos' ? { cliente: p.cliente } : {}) }))))) { a.pop(); de.push(paso); paso.n = n0; paso.ut = ut0; return false; }   // a campaign: only what the step changed (M3 of lot 4's review); not written, the step stays where it was (D-681)
     pintar(); if (!sinCard) pintarCard(true);
+    if (CARD && CARD.nace) avisoNace(CARD.id, CARD);   // «Personal» undone in the card where it was made: its aviso goes with it, and comes back with ⇧⌘Z (D-876)
     if (M.web && M.web.tocado) M.web.tocado();   // a session or a delivery back where it was: what its web shows is read again (D-373)
     return true;
   }
@@ -1850,7 +1851,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const enZ = z.contains(document.activeElement), w = document.createElement('div'); w.innerHTML = quienHTML(r, CARD.ed); z.replaceWith(w.firstChild);
     if (enZ) focoQuien();
   }
-  const focoQuien = () => { const b = ov && ov.querySelector('button.pp-ccli, .pp-cqb'); if (b) b.focus({ preventScroll: true }); else if (ov && ov.firstChild) ov.firstChild.focus({ preventScroll: true }); };
+  const focoQuien = () => { const t = CARD && CARD.nace && ov && ov.querySelector('[data-pp="ct"]'); if (t && !t.textContent.trim()) { t.focus({ preventScroll: true }); return; }   // said before its title: to write it
+    const b = ov && ov.querySelector('button.pp-ccli, .pp-cqb'); if (b) b.focus({ preventScroll: true }); else if (ov && ov.firstChild) ov.firstChild.focus({ preventScroll: true }); };
   // its «Aviso» while writing (D-856): the day and the hour it has now, for its name («Ese día», «A su hora») and its moments; the row itself, when the card is drawn
   function avisoCard(id) {
     if (!CARD || CARD.id !== id || !ov || CARD.ext || !M.avisosUI) return;
@@ -2052,7 +2054,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const sinTablero = () => { const X = I(), root = X && X.root && X.root(); if (!root) return; root.classList.remove('pp-card-on'); root.querySelectorAll(':scope > .appbar, :scope > .bar, :scope > .main').forEach(el => { el.inert = false; }); };
   function cerrarCard(ya) {
     if (!CARD) return;
-    cerrarDQ(false); clearTimeout(CARD.cierre);
+    if (ya) cerrarDQ(false); else salirDQ();    // what was marked there goes in too, as with a click outside
+    clearTimeout(CARD.cierre);
     if (CARD.ed && !ya) { guardarCard(); if (!CARD) return; }   // what was written goes in first (an empty note has gone with its card)
     apagarCampos(); if (CARD.ext && CARD.ext.cerrar) CARD.ext.cerrar();
     const o = ov, de = CARD.de, tab = CARD.tablero; CARD = null; ov = null; soltarBorrador(); cerradaT = Date.now(); sinTablero();
@@ -2300,7 +2303,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     g.act = Math.max(0, Math.min(ops.length - 1, i)); const o = ops[g.act];
     ops.forEach(x => x.classList.toggle('act', x === o)); L.setAttribute('aria-activedescendant', o.id);
     const t = o.offsetTop, h = o.offsetHeight, H = L.clientHeight;   // only its list scrolls
-    if (centrar === true) L.scrollTop = t - (H - h) / 2; else if (centrar !== null) { if (t < L.scrollTop + 4) L.scrollTop = t - 4; else if (t + h > L.scrollTop + H - 4) L.scrollTop = t + h - H + 4; }
+    if (centrar === true) L.scrollTop = t - (H - h) / 2; else if (centrar !== null) { if (t < L.scrollTop + 24) L.scrollTop = t - 24; else if (t + h > L.scrollTop + H - 24) L.scrollTop = t + h - H + 24; }   // 24: out of the faded edge
   }
   function dqDibuja() {
     const g = DQ; g.pop.innerHTML = dqHTML(g); g.pop.setAttribute('aria-label', g.cara === 'pregunta' ? '¿Personal o trabajo?' : '¿Para quién?');
@@ -2317,19 +2320,20 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (g.arriba == null || (g.elige && (g.arriba ? sobre : abajo) < DQ_MIN)) { const H = g.pop.offsetHeight; g.arriba = H > abajo && (H <= sobre || (abajo < DQ_MIN && sobre > abajo)); g.pop.classList.toggle('arriba', g.arriba); }
     g.elige = false; const hay = g.arriba ? sobre : abajo; g.pop.style.maxHeight = hay >= DQ_MIN ? Math.floor(hay) + 'px' : ''; const h = g.pop.offsetHeight;
     g.pop.style.left = Math.round(Math.min(Math.max(izq + m, r.left), vw - m - w)) + 'px';
-    g.pop.style.top = Math.round(Math.max(m, g.arriba ? r.top - sep - h : Math.min(r.bottom + sep, vh - m - h))) + 'px';
+    g.pop.style.top = Math.round(Math.max(m, g.arriba ? r.top - sep - h : Math.min(r.bottom + sep, vh - m - h))) + 'px'; dqBordes();
   }
   const dqSuyo = t => !!(DQ && t && (DQ.pop.contains(t) || (DQ.o.guarda && DQ.o.ancla && (n => !!(n && n.contains(t)))(DQ.o.ancla()))));   // its own, or what opens and closes it
   const dqDoble = () => performance.now() - DQ.ya < 350;
-  const dqFuera = e => { if (DQ && !dqSuyo(e.target) && !dqDoble()) salirDQ(); };
-  const dqMueve = e => { if (DQ && !(e && e.target && e.target.nodeType === 1 && DQ.pop.contains(e.target))) colocarDQ(); };
+  const dqFuera = e => { if (DQ && !dqSuyo(e.target) && !dqDoble()) salirDQ('raton'); };
+  const dqMueve = e => { if (!DQ) return; if (e && e.target && e.target.nodeType === 1 && DQ.pop.contains(e.target)) dqBordes(); else colocarDQ(); };
+  const dqBordes = () => { const L = dqLista(); if (!L) return; const y = L.scrollTop; L.classList.toggle('antes', y > 4); L.classList.toggle('sigue', L.scrollHeight - L.clientHeight - y > 4); };   // more names over or under: that edge fades
   const dqBlur = () => setTimeout(() => { const a = document.activeElement; if (DQ && a && a.tagName === 'IFRAME') salirDQ(); }, 0);   // a click in Finanzas' frame: this page doesn't see it
   function abrirDQ(o) {
     cerrarDQ(false); cerrarMenu();
     const X = I(), root = X && X.root && X.root(); if (!root || root.classList.contains('client') || !puede()) return false;
     const pop = document.createElement('div'); pop.className = 'pp-dq'; pop.setAttribute('role', 'dialog');
     root.append(pop);
-    DQ = { pop, o, cara: o.cara, dos: !!o.dos, per: o.q === PERS, l: Array.isArray(o.q) ? o.q.slice() : [], act: 0, toca: false, arriba: null, t0: performance.now(), ya: -1e4, tec: '', tecT: 0 };
+    DQ = { pop, o, cara: o.cara, dos: !!o.dos, per: o.q === PERS, l: Array.isArray(o.q) ? o.q.slice() : [], act: 0, toca: !!o.toca, arriba: null, t0: performance.now(), ya: -1e4, tec: '', tecT: 0 };
     dqDibuja(); pop.getBoundingClientRect(); pop.classList.add('on');
     const n = o.ancla && o.ancla(), c = n && n.closest('.pp-card, .dv, .pp-nueva'); if (c && window.ResizeObserver) { DQ.ro = new ResizeObserver(() => colocarDQ()); DQ.ro.observe(c, { box: 'border-box' }); }   // the card, just turned to edit, finds its height a moment later: it follows it
     document.addEventListener('pointerdown', dqFuera, true); document.addEventListener('scroll', dqMueve, true); window.addEventListener('resize', dqMueve); window.addEventListener('blur', dqBlur);
@@ -2343,11 +2347,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const f = volver && g.o.foco && g.o.foco(); if (f && f.isConnected) f.focus({ preventScroll: true });
     retomar();
   }
-  function salirDQ() { const g = DQ; if (!g) return; cerrarDQ(false); if (g.o.guarda && g.toca) g.o.poner(g.per ? PERS : g.l.slice(), true); }
+  function salirDQ(como = true) { const g = DQ; if (!g) return; cerrarDQ(false); if (g.o.guarda && g.toca) g.o.poner(g.per ? PERS : g.l.slice(), como); }   // como: 'raton', by a press whose click is still to come
   function dqListo(q) { const g = DQ; if (!g) return; cerrarDQ(true); g.o.poner(q, false); }
   function dqMarca(i) {                        // a row: its client added or taken away; «Sin cliente», none
     const g = DQ, L = dqLista(), o = L && L.querySelector(`.mx-o[data-i="${i}"]`); if (!o) return;
-    const c = o.dataset.c; g.toca = true; g.l = !c ? [] : g.l.includes(c) ? g.l.filter(x => x !== c) : [...g.l, c];
+    const c = o.dataset.c; g.toca = true; g.l = !c ? [] : g.l.includes(c) ? g.l.filter(x => x !== c) : [...g.l.filter(cliOk), c];   // (a client that is gone doesn't stay the first of the new ones)
     const y = o.getBoundingClientRect().top; dqMarcas(); dqActiva(i, null); colocarDQ();
     L.scrollTop += o.getBoundingClientRect().top - y;   // the bubbles took another line, or left one: what was pressed stays under the pointer
   }
@@ -2414,22 +2418,29 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (foco) setTimeout(() => { const n = page && page.querySelector('[data-pp="nueva"]'); if (n && !DQ && !(M.controles && M.controles.abierto && M.controles.abierto())) n.focus({ preventScroll: true }); }, 0);
   }
   const campoN = () => page && page.querySelector('[data-pp="nueva"]');
+  // a press outside is also the click on something of the bar: what it moves (the names in, the icon out) waits for that click, so what was
+  // pressed is still under the pointer. The calendar opens where it ends up; the bell, drawn again, after its own click
+  function trasPulsar(f) {
+    const G = window, una = () => { if (!f) return; const h = f; f = null; G.removeEventListener('click', clic, true); G.removeEventListener('pointerup', sube, true); G.removeEventListener('pointercancel', sube, true); h(); };
+    const sube = () => setTimeout(una, 0), clic = e => { if (e.target.closest && e.target.closest('.pp-navw')) sube(); else una(); };
+    G.addEventListener('click', clic, true); G.addEventListener('pointerup', sube, true); G.addEventListener('pointercancel', sube, true);
+  }
   function deCampo() {                         // «Para quién» of «Nueva tarea»: its icon, or what is chosen (D-871)
     if (DQ) { if (performance.now() - DQ.t0 > 400) salirDQ(); return; }   // pressed again, it closes keeping it; not the second click of a double click
     abrirDQ({ ancla: () => page && (page.querySelector('.pp-nde') || page.querySelector('.pp-ib[data-pp="ncli"]')), q: nuevaDicho(), cara: 'quien', dos: true, guarda: true, foco: campoN,
-      poner: (q, fuera) => { ponerNueva(q); if (st.on && page) camposNueva(!fuera); } });
+      poner: (q, fuera) => { ponerNueva(q); const v = () => { if (st.on && page) camposNueva(!fuera); }; if (fuera === 'raton') trasPulsar(v); else v(); } });
   }
   // whose a task is, changed in its card: a step of ⌘Z of its own; the same clients in another order is no change (D-837), and another
   // «whose» closes its eye (D-378)
   function decir(id, q) {
-    if (CARD && CARD.id === id) CARD.sinDecir = false;
-    const v = x => JSON.stringify(I().deQuien.quien(x)), C = CARD;
-    return cambiar(id, x => { const a = v(x), n = ponerDe(x, q === PERS ? 'personal' : q); return v(n) === a ? null : n; }).then(() => { pintar(); quienCard(id); return avisoNace(id, C); });
+    const v = x => JSON.stringify(I().deQuien.quien(x)), C = CARD && CARD.id === id ? CARD : null, s0 = !!(C && C.sinDecir); let igual = false; if (C) C.sinDecir = false;
+    return cambiar(id, x => { const a = v(x), n = ponerDe(x, q === PERS ? 'personal' : q); igual = v(n) === a; return igual ? null : n; }).then(bien => { if (C && !bien && !igual) C.sinDecir = s0; pintar(); quienCard(id); return avisoNace(id, C); });   // not written: it still has to be said
   }
   function deCard() {
     if (DQ) { if (performance.now() - DQ.t0 > 400) salirDQ(); return; }
     const id = CARD.id, r = TK.get(id); if (!r || CARD.ext) return;
-    abrirDQ({ ancla: () => ov && ov.querySelector('button.pp-ccli, .pp-cqz'), q: CARD.sinDecir ? null : esPersonal(r) ? PERS : clis(r), cara: 'quien', dos: true, guarda: true, foco: () => { focoQuien(); return null; }, poner: q => decir(id, q) });
+    const nueva = CARD.sinDecir;               // from its «Trabajo»: it is said, the clients are left (D-873)
+    abrirDQ({ ancla: () => ov && ov.querySelector('button.pp-ccli, .pp-cqz'), q: nueva ? null : esPersonal(r) ? PERS : clis(r), cara: 'quien', dos: !nueva, guarda: true, toca: nueva, foco: () => { focoQuien(); return null; }, poner: q => decir(id, q) });
   }
   // a personal task made in this card has its own aviso (avPers), unless it was given one there; work again there, it goes
   function avisoNace(id, C) {
@@ -2460,7 +2471,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const suyo = de === PERS && N.aviso === undefined ? avPers() : null, pasa = r.fecha && M.avisos && M.avisos.paso && M.avisos.paso(r.hora ? I().madridISO(r.fecha, r.hora) : r.fecha);
     if (suyo || (Array.isArray(N.aviso) && r.fecha && !pasa)) await avisoNueva(r.id, suyo || N.aviso);
     st.nueva = nuevaVacia();
-    if (inp) inp.value = '';
+    if (inp && inp.value.trim() === txt) inp.value = '';   // what was typed meanwhile stays
     pintar();
     const n = campoN(); if (n) n.focus();
   }
@@ -2973,7 +2984,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     ojoTN, verTN, espCli,   // D-378
     espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
-    EXT, TK, I, esc, ICO, st, tarjetaHTML, tarjetaCSS, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, corto, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
+    salirDQ, EXT, TK, I, esc, ICO, st, tarjetaHTML, tarjetaCSS, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, corto, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
     entregar, entregaMarcar, senVale, senDe, senAjusta, senPuede, SEN_ANTES, espGrupos, espFicha, espCabHTML, espCajasHTML, espVoz, espQueda, espQuieta: id => ESQ.has(id), tarjetaVoz,   // the delivery of a session (D-782) and the sporadic clients' cards (D-786)
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
@@ -3396,9 +3407,10 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-dqbs{flex:none;display:flex;flex-wrap:wrap;gap:6px;min-height:28px;max-height:96px;overflow-y:auto;margin-bottom:8px;scrollbar-width:thin}
 #mesa .pp-dqb{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;height:28px;padding:0 9px 0 10px;border:0;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}#mesa .pp-dqb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pp-dqb svg{flex:none;width:11px;height:11px;opacity:.75}#mesa .pp-dqb:hover svg{opacity:1}
 #mesa .pp-dqv{align-self:center;color:var(--mute);font-size:12.5px}
-#mesa .pp-dql{position:relative;flex:1 1 auto;min-height:64px;max-height:290px;margin:0 -7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}#mesa .pp-dql:focus-visible{outline:none}#mesa .pp-dql:focus-visible .mx-o.act{box-shadow:inset 0 0 0 2px var(--focus)}   /* with the keyboard, the ring goes on the option it is on */
+#mesa .pp-dql{position:relative;flex:1 1 auto;min-height:64px;max-height:290px;margin:0 -7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}#mesa .pp-dql.sigue{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}#mesa .pp-dql.antes{-webkit-mask-image:linear-gradient(transparent,#000 26px);mask-image:linear-gradient(transparent,#000 26px)}#mesa .pp-dql.antes.sigue{-webkit-mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+#mesa .pp-dql:focus-visible{outline:none}#mesa .pp-dql:focus-visible .mx-o.act{box-shadow:inset 0 0 0 2px var(--focus)}   /* with the keyboard, the ring goes on the option it is on */
 #mesa .pp-dql .mx-o{padding-left:8px}#mesa .pp-dql .mx-gl{padding-left:8px}
-#mesa .pp-dqok{flex:none;width:100%;min-height:36px;margin-top:10px;font-size:13.5px;font-weight:700}#mesa .pp-dq:not(.arriba) .pp-dqq[hidden]+.pp-dqok{margin-top:0}
+#mesa .pp-dqok{flex:none;width:100%;min-height:36px;margin-top:10px;font-size:13.5px}#mesa .pp-dq:not(.arriba) .pp-dqq[hidden]+.pp-dqok{margin-top:0}
 /* the end's piece (finHTML, D-218, D-590): here, where it is drawn for a session's sheet and a task's card */
 #mesa .pp-hj-clx{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;padding:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
 #mesa .pp-hj-clx svg{width:13px;height:13px}#mesa .pp-hj-clx:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hj-clx:active{transform:scale(.97)}

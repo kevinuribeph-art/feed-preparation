@@ -455,6 +455,7 @@
     if (!shellReady()) return ed;
     // a card being written: what is written goes in; a session's sheet stays open, a task or a note closes (as with a click outside)
     const P = M.personal && M.personal._p;
+    if (P && P.salirDQ) try { P.salirDQ(); } catch (e) { /* */ }   // «¿Personal o trabajo?» and its clients (D-870): as with a click outside
     if (P && P.CARD && P.CARD.ed) { try { if (P.CARD.ext) P.guardarCard(false); else P.cerrarCard(); } catch (e) { /* */ } }
     const apl = M.libre && M.libre.aplicando && M.libre.aplicando();   // its «Aplicar» in flight ends first (vvPerder waits for it)
     if (!apl && M.libre && M.libre.abierto && M.libre.abierto()) { ed = edPendiente(); try { M.libre.cerrar(); } catch (e) { /* */ } }   // its changes not applied are lost

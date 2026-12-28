@@ -55,7 +55,8 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   no lee (la siguiente, `-ops15`). El
   mismo núcleo, sin escritorio: `MESA._in.movil` mira sin escribir y aplica cada cambio como una operación; la nube del iPhone mira en
   pausa y coge la Mesa solo para cada cambio. `movil.webmanifest` es el icono de la pantalla de inicio; en un iPhone, `tema.js` lleva la
-  dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo.
+  dirección de siempre a `movil.html`. Ninguna regla de la Mesa en `movil.js`: todo sale del núcleo. Lo escrito sin crear en sus dos barras (D-896) se
+  guarda solo en ese iPhone, en `localStorage` (`mesa-movil-nueva` y `mesa-movil-nueva-dia`).
 - `kits/<marca>.json` + `kits/fonts/`: kits de marca para el diseñador y el editor.
 - Los datos de la Mesa viven en IndexedDB del navegador donde se abre (aislados por origen). El único servidor (Supabase,
   Fráncfort) guarda lo que ve cada cliente en su portal (D-241): esquema en `servidor/esquema.sql`. En el mismo proyecto, con su

@@ -2371,12 +2371,11 @@
     if (d && typeof d.de === 'string') { comun(NUEVA_D, d); NUEVA_D.de = d.de; DIA_CAL = dia(d.dia) || null; if (d.dia && !DIA_CAL) NUEVA_D.aviso = undefined; }
     return !!(t || d);
   }
-  // y con las tareas leídas (de ellas salen los esporádicos): un cliente que ya no está no vuelve. La barra del día de uno que no está no se vería en ningún sitio: se va
+  // y con las tareas leídas (de ellas salen los esporádicos): un cliente que ya no está no vuelve. La barra del día de uno que no está no se ve en ningún sitio, y se vacía al abrir el calendario de otro (D-582)
   async function nbClientes() {
     const falta = async c => { if (conocido(c)) return false; try { const t = await X().idbGet('tareas', c); return !(await X().idbGet('clients', c)) && !(t && t.tipo === 'esporadico' && !t.pasado); } catch (e) { return false; } };   // sin poder leerlo no se sabe si falta: se queda (una lista de tareas que no se lee llega vacía)
     const l = deLista(NUEVA.cliente), hay = []; for (const c of l) if (!(await falta(c))) hay.push(c);
     if (hay.length < l.length) { NUEVA.cliente = hay.join('|') || null; nbGuardar('t'); }
-    if (NUEVA_D.txt && await falta(NUEVA_D.de)) { nbVaciar('d'); NUEVA_D.de = ''; }
   }
   // lo que crea cada barra, leído de la que se ve (su día y su cliente, los que se pintaron)
   function nbCtx(k) {

@@ -4522,6 +4522,7 @@ ${TK_FUENTES}
 #mesa .form input[type=text]:focus,#mesa .form input[type=number]:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
 #mesa .form .row{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:20px}
 #mesa .form .row .left{margin-right:auto}
+#mesa .form .row [data-act="delclient"]{padding:6px 14px;line-height:1.35;border-radius:18px;text-wrap:balance}   /* what it takes may need two lines (D-889): on one, the same 32 px */
 #mesa .ferr{color:var(--red);font-size:12px;margin:8px 0 0}
 #mesa .muted{color:var(--mute);font-size:12px}
 #mesa .nlab{display:block;font-size:13px;font-weight:400;margin:0 0 6px}#mesa .nlab span{font-weight:400;color:var(--mute);font-size:12px}
@@ -13310,7 +13311,7 @@ ${TK_FUENTES}
     const l = (await idbAll('tareas')) || [], hay = new Set([...CL.map(x => x.id), ...l.filter(r => r && r.tipo === 'esporadico').map(r => r.id)]); hay.delete(c);
     const suyas = l.filter(r => r && r.tipo === 'tarea' && DE_QUIEN.clientes(r).includes(c)), otras = suyas.filter(r => DE_QUIEN.clientes(r).some(x => hay.has(x))).length, solas = suyas.length - otras;
     const a = solas ? `${nOf(solas, 'tarea se queda', 'tareas se quedan')} sin cliente` : '';
-    return otras ? `${a ? a + ' y ' : ''}${a ? nOf(otras, 'compartida lo pierde', 'compartidas lo pierden') : nOf(otras, 'tarea compartida lo pierde', 'tareas compartidas lo pierden')}` : a;
+    return otras ? `${a ? a + ' y ' : ''}${a ? nOf(otras, 'compartida lo pierde', 'compartidas lo pierden') : nOf(otras, 'tarea compartida lo pierde', 'tareas compartidas lo pierden')}`.replace(/(\d) /g, '$1\u00a0') : a.replace(/(\d) /g, '$1\u00a0');   // a number never ends a line
   }
   async function resumenBandeja(c) {
     const r = (await idbGet('bandejas', c)) || {}, ids = [...new Set([...(r.tray || []), ...enCarpetas(r.carpetas)])].filter(f => !fijo(f));

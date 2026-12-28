@@ -11834,6 +11834,7 @@
   prueba('ES4', 'Estados: desactivado en dos reglas (texto e iconos sueltos en --faint; con fondo o borde a .4); al pasar como «.btn2» y al pulsar todos encogen; foco con contorno de 2 px a 2 px (D-171)', async () => {
     await tablero([pub(1)]);
     await hasta(() => M.calendario && M.libre && q('.side > .cal .cnav button'), 4000, 'los módulos');
+    await abrirEditor('r1'); M.libre.cerrar(); await espera(60);   // el CSS del editor se pone al abrirlo la primera vez (como en ES5 y ES6)
     const raiz = q('#mesa'), caja = D.createElement('div'); caja.style.cssText = 'position:fixed;left:0;top:0'; raiz.append(caja);
     const faint = (() => { const x = D.createElement('i'); x.style.color = 'var(--faint)'; raiz.append(x); const c = W.getComputedStyle(x).color; x.remove(); return c; })();
     try {
@@ -11853,6 +11854,7 @@
   prueba('ES5', 'Tipo: tamaños en la escala (pestañas 13, títulos del editor 20, horas de los chips 10,5), solo pesos que la letra tiene (400, 600, 800), cifras tabulares en los números (en las horas no, desde D-175) y la pantalla de carga en Mesa Grotesk (D-172)', async () => {
     await tablero([pub(1)]);
     await hasta(() => M.calendario && M.libre, 4000, 'los módulos');
+    await abrirEditor('r1'); M.libre.cerrar(); await espera(60);   // el CSS del editor se pone al abrirlo la primera vez: sola, el título de prueba medía lo que un h3 cualquiera
     const raiz = q('#mesa'), caja = D.createElement('div'); caja.style.cssText = 'position:fixed;left:0;top:0'; raiz.append(caja);
     try {
       caja.innerHTML = '<button class="tab">a</button><div class="lb-ttl"><h3>b</h3></div><div class="chip"><span class="ct">13:00</span></div><div class="cday today"><span class="dn">20</span></div><div class="seg"><button>4:5</button></div>';
@@ -27829,19 +27831,25 @@
       for (const y of [0, P['2027-01'] / 2]) { await fjA(y); cerca(fjX(), fjXde(fjJ('2027-01')), 1, `antes del punto de enero (${y}): clavada`); }
       await fjA(max); cerca(fjX(), fjXde(fjJ('2026-06')), 1, 'al final, junio');
       // al deslizar de punta a punta: solo el transform de las dos capas y ninguna lectura de diseño
-      await fjQuieto();
-      const n = fgCab(), mut = [], mo = new W.MutationObserver(l => mut.push(...l));
-      let lect = 0; const gbr = W.Element.prototype.getBoundingClientRect, gcs = W.getComputedStyle;
-      mo.observe(n, { subtree: true, childList: true, attributes: true, characterData: true });
-      W.Element.prototype.getBoundingClientRect = function () { lect++; return gbr.call(this); };
-      W.getComputedStyle = function (...a) { lect++; return gcs.apply(W, a); };
-      const x0 = fjX(); let pasos = 0;
-      try { for (let y = 0; y <= max; y += 41) { fjGesto(); feed.scrollTop = y; await new Promise(r => W.requestAnimationFrame(r)); pasos++; } await fjCuadro(); }
-      finally { W.Element.prototype.getBoundingClientRect = gbr; W.getComputedStyle = gcs; mo.disconnect(); }
-      ok(pasos > 15 && fjX() !== x0, 'la tira no se movió al deslizar');
-      const otras = mut.filter(r => !(r.type === 'attributes' && r.attributeName === 'style' && r.target.classList.contains('mescab-tira')));
-      igual(otras.map(r => r.type + ':' + (r.attributeName || '') + ':' + r.target.className), [], 'al deslizar cambió algo más que el transform de la tira');
-      igual(lect, 0, 'lecturas de diseño (getBoundingClientRect / getComputedStyle) al deslizar');
+      const desliza = async () => {
+        await fjQuieto();
+        const f = fjFeed(), n = fgCab(), mut = [], mo = new W.MutationObserver(l => mut.push(...l));
+        let lect = 0; const gbr = W.Element.prototype.getBoundingClientRect, gcs = W.getComputedStyle;
+        mo.observe(n, { subtree: true, childList: true, attributes: true, characterData: true });
+        W.Element.prototype.getBoundingClientRect = function () { lect++; return gbr.call(this); };
+        W.getComputedStyle = function (...a) { lect++; return gcs.apply(W, a); };
+        const x0 = fjX(); let pasos = 0;
+        try { for (let y = 0; y <= max; y += 41) { fjGesto(); f.scrollTop = y; await new Promise(r => W.requestAnimationFrame(r)); pasos++; } await fjCuadro(); }
+        finally { W.Element.prototype.getBoundingClientRect = gbr; W.getComputedStyle = gcs; mo.disconnect(); }
+        ok(pasos > 15 && fjX() !== x0, 'la tira no se movió al deslizar');
+        const otras = mut.filter(r => !(r.type === 'attributes' && r.attributeName === 'style' && r.target.classList.contains('mescab-tira')));
+        return [otras.map(r => r.type + ':' + (r.attributeName || '') + ':' + r.target.className), lect];
+      };
+      // el refresco de cada minuto (los avisos, los cobros, la web) redibuja y mide: si cae en este segundo, sus lecturas no son de deslizar. Entonces se repite con
+      // los tableros hechos otra vez de cero: lo que hiciera la tira al deslizar, aunque fuera solo la primera vez, volvería a salir. Tres seguidas no pueden ser el minuto
+      let v = await desliza(); for (let i = 0; i < 2 && (v[0].length || v[1]); i++) { await limpiar(); await fjSeis({ '2027-01': 12 }); await fjA(max); v = await desliza(); }
+      igual(v[0], [], 'al deslizar cambió algo más que el transform de la tira');
+      igual(v[1], 0, 'lecturas de diseño (getBoundingClientRect / getComputedStyle) al deslizar');
       // el feed más corto que su ventana: la tira no se mueve
       await limpiar(); await M.init({ client: CLIENTE, clientName: NOMBRE, month: MES, cycleDay: 1, slots: [pub(1), pub(2)], past: [], force: true }); await M.flush();
       await hasta(() => fgCab() && fgHuecos().length, 3000, 'la cabecera'); await fjCuadro();
@@ -41227,8 +41235,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       tab(); W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'b', bubbles: true })); foco(inp); ok(!cont().classList.contains('pp-ntab'), 'una tecla entre el Tab y el foco pone el aro');
       paginaCerrada(); await espera(150);
       // la ventana del día: su Tab propio da la vuelta lista · campo · botones (D-584)
-      const dia = await hasta(() => q('.side > .cal .cday[data-day="2026-11-14"]'), 3000, 'el día 14'); await espera(450);
-      await geAbre(dia); const di = geIn();
+      const dia14 = () => q('.side > .cal .cday[data-day="2026-11-14"]'); await hasta(dia14, 3000, 'el día 14'); await espera(450);
+      await geAbre(dia14()); const di = geIn();   // el de ahora: si el refresco de cada minuto redibuja el calendario en esos 450 ms, el de antes ya no está y su clic no abre nada
       ok(W.document.activeElement === di && !di.classList.contains('dv-tab'), 'al abrir un día vacío, el foco en el campo ya con el aro');
       const tk = (key, o = {}) => W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
       tk('Tab'); ok(W.document.activeElement !== di && !di.classList.contains('dv-tab'), 'Tab no sale del campo');

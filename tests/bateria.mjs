@@ -2,18 +2,20 @@
 // entre familias), lo que se repite, cómo se junta, el servidor (solo su carpeta) y las órdenes mal dadas. Y con Chrome, la orden
 // entera contra una batería inventada en una carpeta temporal: en verde, un fallo de verdad, una que cae con carga y pasa al
 // repetirla, una prueba que falta, una ventana colgada y una lista que no es la del archivo. Sin Chrome, esa parte se salta y
-// se dice. Node 22+: node tests/bateria.mjs
+// se dice. Y qué Chrome usa (D-898): el pedido, el de pruebas más nuevo de la caché o Google Chrome; el que está en una carpeta
+// protegida de macOS no arranca, y `--cual` lo dice sin pasar nada. Node 22+: node tests/bateria.mjs
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { familia, juntar, listaDe, opciones, paraRepetir, repartir, servidor, tramos } from '../tools/bateria.mjs';
+import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, juntar, listaDe, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
 
 const BATERIA = fileURLToPath(new URL('../tools/bateria.mjs', import.meta.url));
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const GOOGLE = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = cualChrome(process.env.CHROME || null);   // el que usará la orden: el de pruebas si está (D-898)
 const DIR = realpathSync(mkdtempSync(join(tmpdir(), 'bateria-prueba-')));
 let n = 0, fallos = 0;
 const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra !== undefined ? ' · ' + String(extra).slice(0, 500) : '')); } };
@@ -21,9 +23,9 @@ const igual = (a, b, txt) => ok(JSON.stringify(a) === JSON.stringify(b), txt, JS
 const lanza = (fn) => { try { fn(); return ''; } catch (e) { return String(e.message || e); } };
 
 // La orden entera: su salida, su código y su resultado entero. Con su TMPDIR aparte, para ver que no deja nada.
-function orden(args, { tmp = null } = {}) {
+function orden(args, { tmp = null, env = {} } = {}) {
   const salida = join(DIR, `res-${n}-${Math.random().toString(36).slice(2, 8)}.json`);
-  const r = spawnSync(process.execPath, [BATERIA, ...args, '--salida', salida], { encoding: 'utf8', env: { ...process.env, ...(tmp ? { TMPDIR: tmp } : {}) }, timeout: 180000 });
+  const r = spawnSync(process.execPath, [BATERIA, ...args, '--salida', salida], { encoding: 'utf8', env: { ...process.env, ...(tmp ? { TMPDIR: tmp } : {}), ...env }, timeout: 180000 });
   let res = null;
   try { res = JSON.parse(readFileSync(salida, 'utf8')); } catch (e) { /* no llegó a escribirlo */ }
   return { code: r.status, out: (r.stdout || '') + (r.stderr || ''), res };
@@ -204,12 +206,66 @@ try {
   r = orden(['--ventanas']);
   ok(r.code === 2 && /pide un valor/.test(r.out), 'JT21 una opción sin su valor: sale con 2', r.out);
 
+  // ---- JT26: qué Chrome (D-898): el pedido; si no, el de pruebas más nuevo de la caché; si no, Google Chrome ----
+  const cache = join(DIR, 'cache'), pon = (ver, exe = 'chrome-headless-shell') => {
+    const d = join(cache, 'chrome-headless-shell', 'mac_arm-' + ver, 'chrome-headless-shell-mac-arm64');
+    mkdirSync(d, { recursive: true });
+    if (exe) writeFileSync(join(d, exe), '');
+    return join(d, exe || '');
+  };
+  igual(chromeDePruebas(join(DIR, 'no-hay-cache')), null, 'JT26 sin caché no hay Chrome de pruebas');
+  mkdirSync(join(cache, 'chrome-headless-shell'), { recursive: true });
+  igual(chromeDePruebas(cache), null, 'JT26 con la caché vacía, tampoco');
+  pon('158.0.99.1');
+  const v9 = pon('159.0.9.100');
+  igual(chromeDePruebas(cache), v9, 'JT26 de dos versiones, la más nueva');
+  const v10 = pon('159.0.10.3');
+  igual(chromeDePruebas(cache), v10, 'JT26 la más nueva por número, no por letra: 159.0.10 va después de 159.0.9');
+  pon('160.0.1.1', null);                                 // a medias: la carpeta, sin el programa
+  mkdirSync(join(cache, 'chrome-headless-shell', 'apuntes'), { recursive: true });
+  igual(chromeDePruebas(cache), v10, 'JT26 una versión a medias y una carpeta que no es una versión no cuentan');
+  igual([cualChrome('/el/pedido', cache), cualChrome(null, cache), cualChrome(null, join(DIR, 'no-hay-cache'))], ['/el/pedido', v10, GOOGLE],
+    'JT26 manda el pedido; si no, el de pruebas; si no, Google Chrome');
+  igual([opciones(['--chrome', '/el/pedido']).chrome, opciones(['--cual']).cual, opciones([]).cual], ['/el/pedido', true, false], 'JT26 --chrome y --cual entran en las opciones');
+  igual([saltaEnElDock(GOOGLE, 'darwin'), saltaEnElDock(v10, 'darwin'), saltaEnElDock(GOOGLE, 'linux')], [true, false, false], 'JT26 solo una app de macOS asoma en el Dock');
+  igual([versionDePruebas(v10), versionDePruebas(GOOGLE)], ['159.0.10.3', null], 'JT26 la versión del Chrome de pruebas sale de su carpeta');
+  igual([atrasado('159.0.1.2', '159.0.9.9'), atrasado('159.0.1.2', '160.0.0.1'), atrasado('161.0.0.0', '160.0.0.1'), atrasado(null, '160.0.0.1'), atrasado('159.0.1.2', null)],
+    [false, true, false, false, false], 'JT26 va atrasado solo cuando Google Chrome le saca una versión mayor');
+
+  // ---- JT27: un Chrome suelto dentro de Documentos, Escritorio o Descargas no arranca en macOS: se dice antes de lanzarlo ----
+  const casa = '/Users/alguien';
+  igual(['Documents', 'Desktop', 'Downloads'].map(c => enCarpetaProtegida(`${casa}/${c}/x/chrome-headless-shell`, casa, 'darwin')), ['Documents', 'Desktop', 'Downloads'],
+    'JT27 dentro de una carpeta protegida de macOS: dice cuál');
+  igual([`${casa}/.cache/puppeteer/chrome-headless-shell/mac_arm-1.2/x/chrome-headless-shell`, `${casa}/Documents/Google Chrome.app/Contents/MacOS/Google Chrome`,
+    `${casa}/Documentsx/chrome-headless-shell`, '/Users/otra/Documents/chrome-headless-shell'].map(f => enCarpetaProtegida(f, casa, 'darwin')), [null, null, null, null],
+    'JT27 fuera de ellas, una app o la carpeta de otra persona: no');
+  igual(enCarpetaProtegida(`${casa}/Documents/x/chrome-headless-shell`, casa, 'linux'), null, 'JT27 en otro sistema, tampoco');
+  if (process.platform !== 'darwin') console.log('  --   no es macOS: me salto la orden con un Chrome en Documentos (JT27)');
+  else {
+    const hogar = realpathSync(mkdtempSync(join(DIR, 'casa-'))), suelto = join(hogar, 'Documents', 'pruebas', 'chrome-headless-shell');
+    mkdirSync(join(hogar, 'Documents', 'pruebas'), { recursive: true });
+    writeFileSync(suelto, '');
+    r = orden(['--solo=M1', '--chrome', suelto], { env: { HOME: hogar } });
+    ok(r.code === 2 && /dentro de Documents/.test(r.out) && /\.cache\/puppeteer/.test(r.out) && !r.res, 'JT27 la orden con un Chrome suelto en Documentos: lo dice y sale con 2, sin lanzarlo', r.out);
+  }
+
+  // ---- JT28: --cual dice qué Chrome usaría y sale, sin pasar nada ----
+  r = orden(['--cual'], { env: { PUPPETEER_CACHE_DIR: cache, CHROME: '' } });
+  ok(r.code === 0 && r.out.trim() === v10 && !r.res, 'JT28 --cual: el de pruebas de la caché, y nada más', r.out);
+  r = orden(['--cual'], { env: { PUPPETEER_CACHE_DIR: cache, CHROME: v9 } });
+  ok(r.code === 0 && r.out.trim() === v9, 'JT28 --cual: la variable CHROME manda sobre la caché', r.out);
+  r = orden(['--cual', '--chrome', join(DIR, 'no-hay-chrome')], { env: { PUPPETEER_CACHE_DIR: cache } });
+  ok(r.code === 2 && /no encuentro Chrome/.test(r.out), 'JT28 --cual con un Chrome que no está: sale con 2', r.out);
+  r = orden(['--cual', '--raiz', join(DIR, 'no-hay')], { env: { PUPPETEER_CACHE_DIR: cache, CHROME: '' } });
+  ok(r.code === 0 && r.out.trim() === v10, 'JT28 --cual no pide el repo: vale desde cualquier carpeta', r.out);
+
   // ---- JT22 a JT25: la orden entera, con Chrome y una batería inventada ----
   if (!existsSync(CHROME)) console.log('  --   sin Chrome en ' + CHROME + ': me salto JT22 a JT25 (la orden entera)');
   else {
     const tmp = realpathSync(mkdtempSync(join(DIR, 'tmp-')));
     r = orden(['--raiz', falsa({ enOrden: true }), '--ventanas', '3'], { tmp });
     ok(r.code === 0 && /20 de 20 pasan\./.test(r.out) && /inventada 1 · 3 ventanas/.test(r.out), 'JT22 en verde, en tres ventanas: sale con 0 y lo dice', r.out);
+    ok(r.res && r.res.chrome === CHROME && /salta en el Dock/.test(r.out) === saltaEnElDock(CHROME), 'JT22 apunta con qué Chrome pasó, y lo del Dock solo lo dice con Google Chrome', r.out);
     ok(r.res && r.res.ok && r.res.ventanas.length === 3 && r.res.pruebas.map(t => t.id).join() === IDS.join() && r.res.pruebas.every(t => t.ok) && !r.res.repeticion,
       'JT22 cada prueba lleva delante la de su familia: ninguna cae por el reparto, y no se repite nada', r.out);
     igual(readdirSync(tmp), [], 'JT22 al acabar no deja ni la copia ni los perfiles de Chrome');

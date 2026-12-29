@@ -49401,6 +49401,41 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /no-se-pierde ----
 
+  // ---- calendario-safari (30/12/2026): el calendario que se abre desde un botón, un menú, «/fecha» o al soltar no se cierra solo (D-900) ----
+  // Vive en un hueco escondido de 1 px (`.pp-fpick`). Safari lo desplazaba para enseñar el campo que coge el foco, y ese desplazamiento
+  // cerraba el calendario a los 20 ms. Chrome no lo hace solo: aquí se le pide al hueco que se desplace, y no debe poder.
+  prueba('JT30', 'El calendario de «Reprogramar», el de «/fecha», el de soltar en «Más adelante» y el del día clave de una campaña siguen abiertos: su hueco no se puede desplazar, tampoco pegado al borde de la ventana (D-900); si la página se mueve, se cierra como siempre; en WebKit (wk2), «Reprogramar» y el día elegido, con el ratón de verdad', async () => {
+    const clic = async el => { if (!wkHay()) { el.click(); return; } const p = wkPunto(el); await wkPide('raton', { t: 'move', ...p }); await wkPide('raton', { t: 'down', ...p }); await espera(50); await wkPide('raton', { t: 'up', ...p }); };
+    const sigue = async que => {
+      const a = await hasta(() => M.controles.abierto(), 3000, que + ': el calendario no se abre o se cierra solo'), w = a.de.closest('.pp-fpick'); ok(w, que + ': su campo no está en el hueco escondido');
+      w.scrollLeft = 60; w.scrollTop = 60; igual([w.scrollLeft, w.scrollTop], [0, 0], que + ': el hueco se desplaza');
+      await espera(300); ok(M.controles.abierto() && a.pop.isConnected && a.pop.classList.contains('on'), que + ': el calendario se cierra solo');
+      const r = a.pop.getBoundingClientRect(); ok(r.left >= 0 && r.right <= W.innerWidth && r.top >= 0 && r.bottom <= W.innerHeight, que + ': se sale de la ventana'); return a;
+    };
+    const cierra = async que => { M.controles.cerrar(); await hasta(() => !q('.pp-fpick') && !q('.mx-calpop'), 3000, que + ': deja restos'); };
+    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    try {
+      await epListo(); await seListo(); await hasta(() => M.escritura && M.campanasUI && M.personal._p.EXT.camp, 8000, 'escritura.js y campanas.js');
+      const P = M.personal._p, id = await cnCamp();
+      const s = await M.sesiones._test.crear({ txt: 'Pasada JT30', clase: 'video', fecha: '2027-01-08', hora: '12:00' }), t = await M.personal.tarea({ txt: 'Adelante JT30', fecha: '2027-01-10' });
+      await M.personal.set({ avTareas: true, plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista' }); await M.personal.render();
+      const rp = () => hasta(() => q(`.pp-av[data-tid="${s.id}"] [data-pp="reprog"]`), 3000, '«Reprogramar»');
+      // «Reprogramar»: abierto; si la página se mueve, se cierra; y con un día elegido, la fecha cambia
+      (await rp()).scrollIntoView({ block: 'center' }); await espera(100); await clic(await rp()); await sigue('«Reprogramar»');
+      W.document.dispatchEvent(new W.Event('scroll')); ok(!M.controles.abierto(), 'la página se mueve y el calendario sigue'); await cierra('«Reprogramar»');
+      await clic(await rp()); const a = await sigue('«Reprogramar» otra vez'); await clic(await hasta(() => a.pop.querySelector('.mx-d[data-v="2027-01-20"]'), 3000, 'el día 20'));
+      await hasta(async () => (await seRec(s.id)).fecha === '2027-01-20', 3000, 'el día elegido no cambia la fecha'); ok(!M.controles.abierto(), 'elegido el día, sigue abierto'); await cierra('elegir un día');
+      // soltar en «Más adelante», y pegado a la esquina de la ventana
+      M.personal.arrastre.soltar(t.id, 'despues', { x: 200, y: 300 }); await sigue('«Más adelante»'); await cierra('«Más adelante»');
+      P.pedirFecha({ left: W.innerWidth - 4, top: W.innerHeight - 20, height: 18 }, { valor: '2027-01-12' }, () => {}); await sigue('en la esquina'); await cierra('en la esquina');
+      // «/fecha» en una nota
+      const cn = await naNota('Llamar el\n/fe'); naTecla(cn, 'Enter'); await sigue('«/fecha»'); await cierra('«/fecha»'); P.cerrarCard(true);
+      // el día clave de una campaña, desde su «⋯»
+      await cnAbre(id); (await hasta(() => q('[data-pp="cmp-mas"]'), 3000, 'el «⋯» de la campaña')).click(); await clic(await hasta(() => q('.pp-menu [data-a="ancla"]'), 3000, 'cambiar su día clave')); await sigue('el día clave de la campaña'); await cierra('el día clave');
+    } finally { M.controles.cerrar(); await cnFin(); }
+  });
+  // ---- /calendario-safari ----
+
   window.PRUEBAS = T.map(t => t.id);               // los ids, en su orden: tools/bateria.mjs comprueba que reparte estas y no otras (D-897)
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

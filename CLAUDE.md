@@ -124,6 +124,10 @@ Aquí, el mapa y las reglas.
   aparte). La Mesa queda en `/mesa/` y la batería en `/tests/regresion.html`. Vuelve a copiar tras cada cambio.
 - Batería de regresión: `tests/regresion.html` en esa copia, en un puerto sin otros datos (si los hay, se niega)
   («Pasar la batería», o `?auto`; `?solo=M3,E2` pasa solo esas). Antes de cada PR se pasa entera y tiene que pasar entera; la comprobación manual de la misma página también.
+- De una orden (D-897): `node tools/bateria.mjs` hace esa copia, la sirve y pasa la batería repartida en cuatro Chrome sin ventana
+  (unos 10 minutos; en una ventana, 38); `--solo=M3,E2`, solo esas; `--ventanas 1`, entera en una. Lo que cae lo repite sin carga y,
+  si pasa, lo dice. Sale con 0 solo si están todas y en verde. Su prueba, sin red: `node tests/bateria.mjs`, antes de cada PR que
+  toque `tools/bateria.mjs` o el corredor de `tests/regresion.js`.
 - Cada fallo corregido suma su prueba en `tests/regresion.js`.
 - Lo propio de Safari se prueba en WebKit con el arnés `wk2` (`.claude/rediseno/mesa-60/scripts/lote-2/`, fuera de git): un WKWebView con
   su propio almacén que pasa `tests/regresion.html?auto&solo=…`, con ratón de verdad y capturas (YB3). Safari solo lee

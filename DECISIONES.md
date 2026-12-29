@@ -743,6 +743,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-894 · 28/12 · Un cobro borrado desde Finanzas vuelve con su PDF: espera guardado y su lápida lo nombra; si ya no está, vuelve sin él y lo dice
 - D-895 · 28/12 · Ese PDF se va solo a los 30 días, por su nombre y con todo leído; nunca buscando «los que nadie nombra»
 - D-896 · 28/12 · Lo escrito sin crear en la barra de tareas del iPhone, con lo elegido, vuelve al abrir hasta que se crea o se borra
+- D-897 · 29/12 · La batería, de una orden: `node tools/bateria.mjs` la copia, la sirve y la reparte en cuatro Chrome sin ventana, en trozos seguidos cortados solo entre familias; nunca da verde si falta una prueba, y lo que cae y pasa al repetirlo sin carga se dice…
 
 ## Sustituidas
 

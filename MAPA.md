@@ -128,6 +128,12 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   de salir) la copia fuera de casa, con lo que copia y adónde en `.claude/copia.json` (fuera de git) y su clave en `.env` (`COPIA_CLAVE`);
   nunca `forget` ni `prune`. Volver a trabajar (restaurar Supabase, un Mac nuevo, un Supabase nuevo), con sus tiempos:
   `docs/volver-a-trabajar.md` (D-705: tras `mesa-epoca`, cada Mesa aparta lo suyo más nuevo antes de bajar, como al traerla).
+- La batería, de una orden (D-897): `tools/bateria.mjs` copia `mesa/`, `portal/` y `tests/` a una carpeta temporal, la sirve en
+  127.0.0.1 en un puerto libre (nunca la carpeta del repo) y la reparte en varios Chrome sin ventana, cada uno con su perfil (su
+  almacén): trozos seguidos, cortados solo entre familias, con lo que tardó cada prueba (`tests/bateria-tiempos.json`; se pone al
+  día con `--tiempos`). Comprueba que las pruebas de la página (`window.PRUEBAS`, de `tests/regresion.js`) son las repartidas y que
+  al juntar está cada una, una sola vez; lo que cae lo repite sin carga con las de su familia que van delante. Sale con 0, con 1
+  (algo falla) o con 2 (no se pudo pasar entera). Su prueba: `tests/bateria.mjs`.
 - `mesa.js` pesa unos 1,3 MB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.
 - El portal también en Fly.io (D-468), con su propia dirección (los fines de semana de partido bloquean las de Cloudflare): la app

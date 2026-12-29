@@ -27,12 +27,15 @@
 
   // ---------- utilidades ----------
   const espera = ms => new Promise(r => setTimeout(r, ms));
-  async function hasta(fn, ms = 6000, que = 'la condición') {
-    const t0 = Date.now();
+  // Una espera nunca se rinde antes de HASTA_MIN (D-899): con el Mac cargado lo esperado llega, pero tarde, y una espera de 1 a 3 s
+  // caía sin que nada estuviera roto. La prueba que pasa no tarda más: sale en cuanto se cumple. `justo`: el plazo es lo que se prueba.
+  const HASTA_MIN = 6000;
+  async function hasta(fn, ms = 6000, que = 'la condición', justo = false) {
+    const tope = justo ? ms : Math.max(ms, HASTA_MIN), t0 = Date.now();
     for (;;) {
       let v; try { v = await fn(); } catch (e) { v = null; }
       if (v) return v;
-      if (Date.now() - t0 > ms) throw new Error(`no se cumplió ${que} en ${ms} ms`);
+      if (Date.now() - t0 > tope) throw new Error(`no se cumplió ${que} en ${tope} ms`);
       await espera(50);
     }
   }
@@ -8800,7 +8803,7 @@
           // un clic: sigue abierta un momento y se pliega a los 0,2 s
           await abrir(k); clic(tit(k));
           ok(abierta(k), `${que}: ${k} se plegó en el momento`); await espera(120); ok(abierta(k), `${que}: ${k} se plegó antes de 0,2 s`);
-          await hasta(() => !abierta(k), 400, `${que}: que ${k} se pliegue`);
+          await hasta(() => !abierta(k), 400, `${que}: que ${k} se pliegue`, true);   // justo: el plazo del clic sencillo es lo que se prueba
           // abrir: en el momento
           clic(tit(k)); ok(abierta(k), `${que}: ${k} no se abrió en el momento`); await espera(350);
           // un doble clic (el segundo clic a 120 ms): nunca se pliega
@@ -10026,7 +10029,9 @@
     await espera(50);
     ok(compDe(0).els.some(e => e.id === t.id) && compDe(0).els.find(e => e.id === t.id).x === x0, 'una tecla con la fuente en foco movió o borró el texto');
     const o2 = [...nat.options].find(o => !o.selected && !o.disabled && o.value !== '-1');
-    teclaEn(g, 'ArrowDown'); await hasta(() => capa(), 1000, 'abrir');
+    // con el Mac cargado el panel se redibuja más tarde (el texto nuevo que termina de escribirse) y `g` ya no está: la tecla, al de ahora
+    const g2 = g.isConnected ? g : await hasta(() => gem(q('.lb-panel select[data-lb="font"]')), 3000, 'la fuente en el panel, redibujado'); if (g2 !== g) enfocar(g2);
+    teclaEn(g2, 'ArrowDown'); await hasta(() => capa(), 1000, 'abrir' + (g2 !== g ? ' (tras redibujarse el panel)' : ''));
     capa().querySelector(`[data-i="${o2.index}"]`).click();
     await hasta(() => compDe(0).els.find(e => e.id === t.id).font && compDe(0).els.find(e => e.id === t.id).font.n === o2.textContent, 2000, 'la fuente elegida');
   });
@@ -14024,16 +14029,16 @@
       igual(qa('.cmp-tabs .cmp-tab').map(t => t.dataset.k), ['acciones'], 'sin creadores, su pestaña');
       ok(/Ideas · 1/.test(cnTxt(q('[data-ap="acciones"] [data-k="a:ideas"]'))), 'sus ideas en una línea');
       // its leads in their place
-      const lr = q('[data-pp="cmp-leads"][data-k="real"]'); lr.click(); await espera(30);
-      ok(lr.isContentEditable, 'los leads no se escriben en su sitio');
+      const edita = async (el, que) => { el.click(); await hasta(() => el.isContentEditable, 3000, que); };   // con el Mac cargado tarda más de 30 ms
+      const lr = q('[data-pp="cmp-leads"][data-k="real"]'); await edita(lr, 'los leads no se escriben en su sitio');
       lr.textContent = '90'; lr.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       await hasta(async () => (await cnGet(id)).numeros.leads.real === 90, 3000, 'Enter no guarda los leads');
-      const lm = q('[data-pp="cmp-leads"][data-k="meta"]'); lm.click(); await espera(30);
+      const lm = q('[data-pp="cmp-leads"][data-k="meta"]'); await edita(lm, 'la meta de leads no se escribe en su sitio');
       lm.textContent = '999'; lm.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(80);
       igual((await cnGet(id)).numeros.leads.meta, 300, 'Esc guarda');
       ok(/6,67 € por lead/.test(cnTxt(q('[data-ap="numeros"] [data-pp="cmp-anuncio"]'))), 'el coste por lead: ' + cnTxt(q('[data-ap="numeros"] [data-pp="cmp-anuncio"]')));
       // an action written in its place
-      const at = q('[data-pp="cmp-atxt"][data-id="a-1"]'); at.click(); await espera(30); at.textContent = 'Torneo de apertura';
+      const at = q('[data-pp="cmp-atxt"][data-id="a-1"]'); await edita(at, 'la acción no se escribe en su sitio'); at.textContent = 'Torneo de apertura';
       at.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       await hasta(async () => (await cnGet(id)).acciones.find(a => a.id === 'a-1').txt === 'Torneo de apertura', 3000, 'la acción no se guarda');
       // a payment
@@ -14050,20 +14055,20 @@
   });
 
   prueba('CN6', 'El nombre de un apartado de una campaña (D-392, como las pestañas de una sesión, D-206): doble clic en su título, Enter guarda y Esc lo deja; vacío vuelve al de serie; el clic derecho «Cambiar el nombre» y «Volver a «…»»; nunca el nombre de otro cliente', async () => {
-    await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
+    await cnTableros(); await hfCli2(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');   // el otro cliente, cuyo nombre no se puede guardar: sola, sin él, caía siempre
     try {
       await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');
       const id = await cnCamp(); await cnAbre(id);
       const h = () => q('[data-pp="cmp-ap"][data-k="entregables"]');
-      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
-      ok(h().isContentEditable, 'el doble clic no lo escribe');
+      const dbl = async () => { h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await hasta(() => h().isContentEditable, 3000, 'el doble clic no lo escribe'); };   // con el Mac cargado tarda más de 30 ms
+      await dbl();
       h().textContent = 'Piezas'; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       await hasta(async () => (await cnGet(id)).nombres.entregables === 'Piezas', 3000, 'Enter no guarda');
       await hasta(() => cnTxt(h()) === 'Piezas', 2000, 'el título nuevo');
-      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      await dbl();
       h().textContent = 'Otra cosa'; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await espera(80);
       igual((await cnGet(id)).nombres.entregables, 'Piezas', 'Esc guarda');
-      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      await dbl();
       h().textContent = NOMBRE2; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(120);
       igual((await cnGet(id)).nombres.entregables, 'Piezas', 'guarda el nombre de otro cliente');
       const r = h().getBoundingClientRect();
@@ -14073,7 +14078,7 @@
       m.querySelector('[data-a="serie"]').click();
       await hasta(async () => !(await cnGet(id)).nombres.entregables, 3000, '«Volver a…» no vuelve');
       await hasta(() => cnTxt(h()) === 'Entregables', 2000, 'el de serie');
-      h().dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true, cancelable: true })); await espera(30);
+      await dbl();
       h().textContent = '  '; h().dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(120);
       ok(!(await cnGet(id)).nombres.entregables && cnTxt(h()) === 'Entregables', 'vacío no vuelve al de serie');
     } finally { await cnFin(); }
@@ -16921,9 +16926,11 @@
     const R = { nodos: 0, fotos: [], claves: [] }, sig = n => n.outerHTML.replace(/<(img|canvas)[^>]*>(<\/canvas>)?/g, '').replace(/ (style|data-k)="[^"]*"/g, '').replace(/ nitida/g, '');
     const SEL = '.pp-fo,[data-tid],[data-ap],[data-it],[data-g],[data-panel],[data-slot]', quitados = [];
     const mo = new W.MutationObserver(l => { for (const m of l) for (const n of m.removedNodes) if (n.nodeType === 1) { R.nodos += 1 + n.getElementsByTagName('*').length; quitados.push(...(n.matches(SEL) ? [n] : []), ...n.querySelectorAll(SEL)); } });
+    const entrando = () => D.getAnimations().filter(a => a.animationName === 'pp-dentro' && a.playState === 'running').length;
+    await hasta(() => !entrando(), 3000, 'una entrada de antes, sin acabar');   // con el Mac cargado, la de abrir la página sigue en marcha: no es de este cambio
     mo.observe(q('#mesa'), { childList: true, subtree: true });
     try { await fn(); await espera(30); } finally { mo.disconnect(); }
-    const anim = D.getAnimations().filter(a => a.animationName === 'pp-dentro' && a.playState === 'running').length;
+    const anim = entrando();
     for (const n of quitados) { const k = n.dataset.f || n.dataset.tid || n.dataset.ap || n.dataset.it || n.dataset.g || n.dataset.panel || n.dataset.slot; const nuevo = D.querySelector(`#mesa ${n.matches('.pp-fo') ? '.pp-fo' : '*'}[data-${n.dataset.f ? 'f' : n.dataset.tid ? 'tid' : n.dataset.ap ? 'ap' : n.dataset.it ? 'it' : n.dataset.g ? 'g' : n.dataset.panel ? 'panel' : 'slot'}="${W.CSS.escape(k)}"]`); if (nuevo && sig(nuevo) === sig(n)) (n.matches('.pp-fo') ? R.fotos : R.claves).push(k); }
     await espera(ms); return { ...R, anim };
   }
@@ -21522,7 +21529,8 @@
         const escribe = t => { const i = W.document.querySelector('#movil [data-nueva]'); i.value = t; i.dispatchEvent(new W.Event('input', { bubbles: true })); return i; };
         const i = escribe(TXT), intro = () => i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         intro(); intro(); await gdResponde();   // al día a propósito (D-862): sin cliente, pregunta; dos Intro, una pregunta
-        await hasta(async () => (await tareaDe(TXT)).length && !M.nube.conTurno() && /Guardado/.test(avisoCara()), 15000, 'la tarea nueva');
+        await hasta(async () => (await tareaDe(TXT)).length && !M.nube.conTurno() && /Guardado/.test(avisoCara()), 15000, 'la tarea nueva')
+          .catch(async e => { throw new Error(`${e.message} · ${json({ creadas: (await tareaDe(TXT)).length, conTurno: M.nube.conTurno(), aviso: avisoCara() })}`); });   // si cae, que diga qué faltó
         igual((await tareaDe(TXT)).length, 1, 'la tarea se creó dos veces');
         W.document.querySelector('#movil [data-nueva]').dispatchEvent(new W.FocusEvent('focusin', { bubbles: true })); ok(!W.document.querySelector('#movil [data-ntipo="nota"]'), 'la barra sigue ofreciendo Nota');   // al día a propósito (D-765): en Tareas ya no se crean notas
         sinAviso(); const i2 = escribe(TXT + ', otra'); i2.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await gdResponde();
@@ -23037,7 +23045,7 @@
         await despacio('ntmv65nota00001', 100); await espera(60); igual(dx('ntmv65nota00001'), 0, 'abierta, pasada la mitad a la derecha, no se cerró');
         ok(desliza('ntmv65nota00001', -150) === true, 'deslizar de lado no frenó la página'); await espera(60);
         igual(dx('ntmv65nota00001'), -176, 'no quedó abierta del ancho de sus botones');
-        await espera(400); ok(Math.round(w('ntmv65nota00001').querySelector('.mv-dza').getBoundingClientRect().width) === 176, 'sus botones no se ven del todo');
+        await hasta(() => Math.round(w('ntmv65nota00001').querySelector('.mv-dza').getBoundingClientRect().width) === 176, 3000, 'sus botones no se ven del todo');   // cuando acaban de salir: con el Mac cargado, más de 0,4 s
         // un repintado (la nube) espera con una fila abierta
         const nodo = w('ntmv65nota00001'); await M.movil.releer(); await espera(60);
         ok(w('ntmv65nota00001') === nodo && dx('ntmv65nota00001') === -176, 'el repintado cerró la fila');
@@ -23060,7 +23068,7 @@
         w('ntmv65nota00001').querySelector('[data-a="dzhecha"]').click();
         await hasta(async () => !!(await M._in.idbGet('tareas', 'ntmv65nota00001')).hecha && /Guardado/.test(avisoCara()), 15000, '«Hecha»');
         await hasta(() => W.document.querySelector('#movil [data-a="esphechas"]'), 4000, '«Hechas»'); clicCara('#movil [data-a="esphechas"]');
-        await hasta(() => w('ntmv65nota00001'), 3000, 'la nota en «Hechas»');
+        await hasta(() => w('ntmv65nota00001') && json(botones('ntmv65nota00001')) !== json(['Hecha', 'Eliminar']), 3000, 'la nota en «Hechas»');   // su fila de «Notas» sigue un momento a la vista, con «Hecha»
         igual(botones('ntmv65nota00001'), ['Volver a notas', 'Eliminar'], 'los botones de una nota hecha');
         desliza('ntmv65nota00001', -150); await espera(60); sinAviso(); w('ntmv65nota00001').querySelector('[data-a="dzvolver"]').click();
         await hasta(async () => !(await M._in.idbGet('tareas', 'ntmv65nota00001')).hecha && /Guardado/.test(avisoCara()), 15000, '«Volver a notas»');
@@ -27969,7 +27977,7 @@
       await fjSeis(); const feed = fjFeed(), P = fjPuntos();
       const salto = async (el, mes, key) => {
         const y0 = feed.scrollTop, mu = []; let sigue = true;
-        const rec = () => { mu.push([W.performance.now(), feed.scrollTop]); if (sigue) W.requestAnimationFrame(rec); };
+        const rec = ts => { mu.push([ts, feed.scrollTop]); if (sigue) W.requestAnimationFrame(rec); };   // la hora del fotograma: con ella anima la Mesa
         W.requestAnimationFrame(rec); await fjCuadro();
         el.click(); await hasta(() => !M._in.switching() && M._in.mesActivo.lee() === mes, 3000, 'el cambio de mes');
         const ya = [...fgActivo(), feed.scrollTop];
@@ -27978,9 +27986,14 @@
         igual(feed.scrollTop, P[mes], 'el feed no llegó al punto de ' + mes);
         const i0 = mu.findIndex(x => x[1] !== y0), i1 = mu.findIndex(x => Math.abs(x[1] - P[mes]) < .5);
         ok(i0 > 0 && i1 >= i0, 'no se animó: ' + json(mu.map(x => x[1])));
-        const tA = mu[Math.max(0, i0 - 2)][0], tB = mu[i0][0], dur = mu[i1][0] - mu[i0 - 1][0], E = M._in.mov.ease, d = P[mes] - y0;   // el salto empieza entre dos muestras quietas y la primera que se mueve (un fotograma de margen: su reloj es el del fotograma)
+        // El salto empieza entre dos muestras quietas y la primera que se mueve (un fotograma de margen: su reloj es el del fotograma). Una
+        // muestra enseña lo que la Mesa escribió en ese fotograma o en el anterior: con fotogramas seguidos da igual; si el Mac cargado se
+        // salta alguno, a la muestra no se le pide lo que nadie pudo pintar todavía (D-899).
+        const T = i => mu[Math.max(0, i)][0], tA = T(i0 - 2), E = M._in.mov.ease, d = P[mes] - y0;
+        const hueco = Math.max(...Array.from({ length: i1 - i0 + 2 }, (_, k) => T(i0 - 1 + k) - T(i0 - 2 + k)));   // el fotograma más largo del salto
+        const dur = { ms: T(i1) - T(i0 - 1), de: Math.max(0, hueco - 20) };   // de: lo que el Mac cargado se saltó, de margen (0 con fotogramas seguidos)
         for (let i = i0; i <= i1; i++) {
-          const e = (mu[i][1] - y0) / d, lo = E(Math.max(0, (mu[i][0] - tB) / 320)), hi = E(Math.min(1, (mu[i][0] - tA) / 320));
+          const e = (mu[i][1] - y0) / d, lo = E(Math.max(0, Math.min(T(i - 1) - T(i0 - 1), T(i) - T(i0)) / 320)), hi = E(Math.min(1, (T(i) - tA) / 320));
           ok(e >= lo - .03 && e <= hi + .03, `fuera de la curva en ${Math.round(mu[i][0] - tA)} ms: ${e.toFixed(3)} no está en [${lo.toFixed(3)}, ${hi.toFixed(3)}]`);
           ok(e <= 1.0001 && (i === i0 || e >= (mu[i - 1][1] - y0) / d - 1e-6), 'rebote o vuelta atrás: ' + json(mu.map(x => x[1])));
         }
@@ -27989,8 +28002,9 @@
       const lejos = await salto(fgHueco('Jun'), '2026-06', FJ_JN);
       igual(M._in.mov.tokens().dur, 320, 'la duración del salto (--d-m)'); igual(M._in.mov.tokens().curva, [.32, .72, 0, 1], 'la curva (--ease-m)');
       const cerca1 = await salto(fgHueco('Jul'), '2026-07', FJ_JL);
-      ok(lejos > 250 && lejos < 460 && cerca1 > 250 && cerca1 < 460, `duraciones: lejos ${Math.round(lejos)} ms, cerca ${Math.round(cerca1)} ms`);
-      ok(Math.abs(lejos - cerca1) < 70, `la duración depende de la distancia: lejos ${Math.round(lejos)} ms, cerca ${Math.round(cerca1)} ms`);
+      const cabe = x => x.ms > 250 - x.de && x.ms < 460 + x.de, dice = x => `${Math.round(x.ms)} ms${x.de ? ` (±${Math.round(x.de)} de fotogramas saltados)` : ''}`;
+      ok(cabe(lejos) && cabe(cerca1), `duraciones: lejos ${dice(lejos)}, cerca ${dice(cerca1)}`);
+      ok(Math.abs(lejos.ms - cerca1.ms) < 70 + lejos.de + cerca1.de, `la duración depende de la distancia: lejos ${dice(lejos)}, cerca ${dice(cerca1)}`);
       await salto(fgFl(1), '2026-09', FJ_SO);   // la flecha salta agosto
       // un clic tras otro: gana el último
       fgHueco('Ene 27').click(); await espera(20); fgHueco('Oct').click();
@@ -33000,7 +33014,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   const zaDesliza = (dz, ddx, ddy = 0, x0) => { const f = zaW(dz).firstElementChild, r = f.getBoundingClientRect(), x = x0 != null ? x0 : r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); let pre = null; for (let k = 1; k <= 4; k++) { const e = toqueMv(f, 'touchmove', x + ddx * k / 4, y + ddy * k / 4); if (pre === null) pre = e.defaultPrevented; } toqueMv(f, 'touchend', x + ddx, y + ddy); return pre; };
   const zaDespacio = async (dz, ddx) => { const f = zaW(dz).firstElementChild, r = f.getBoundingClientRect(), x = r.right - 30, y = r.top + r.height / 2; toqueMv(f, 'touchstart', x, y); for (let k = 1; k <= 4; k++) { await espera(40); toqueMv(f, 'touchmove', x + ddx * k / 4, y); } await espera(220); toqueMv(f, 'touchend', x + ddx, y); };
   const zaToque = el => { ok(el, 'falta lo que se toca'); el.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); const a = W.document.activeElement; if (a && a !== W.document.body && a !== el && a.blur) a.blur(); el.click(); };   // un toque de verdad: su pointerdown, el foco que se va y después su click (lección 287)
-  const zaAbre = async dz => { zaDesliza(dz, -150); await espera(60); ok(zaDx(dz) < 0, 'no se abrió la fila ' + dz); };
+  const zaAbre = async dz => { zaDesliza(dz, -150); await espera(60); await hasta(() => zaDx(dz) < 0, 3000, 'no se abrió la fila ' + dz); };   // con el Mac cargado llega más tarde de 60 ms
 
   prueba('ZA1', 'El motor de deslizar mueve también una fila hecha con fila() (D-500): sigue al dedo y se queda abierta del ancho de sus botones; de arriba abajo y desde el borde no se mueve; ni el toque que acaba un gesto ni el toque sobre la fila abierta abren su página, y sin deslizar la abre como antes; su línea de separación va a 84 px (la de una .fila), también entre una que se desliza y una que no; y una hoja que se abre cierra antes la fila abierta, para que su primer toque no se pierda', async () => {
     const key = await tableroMovil(); await sinTareas();
@@ -41555,7 +41569,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       M._in.openDetail('r1', 0); await hasta(() => vdFila(), 3000, 'la fila');
       const file = new W.File([mp4Hecho({ n: 4800 }).bytes], 'hb10.mp4', { type: 'video/mp4' });
       ok(await M.video.subir('r1', file), 'no empezó');
-      const f = await hasta(() => q('.detail .vd-fila[data-vd-estado="sube-trozo"]'), 4000, '«Esperando a la red» tras un trozo sin respuesta');
+      // el trozo colgado es el segundo: el primero, lento a propósito, también dice un momento «Esperando a la red», y un «Reintentar» pulsado
+      // ahí (con el Mac cargado) lo corta a él y deja colgado el siguiente, ya sin nadie que lo pulse
+      const f = await hasta(() => { const e = M.video.estado('r1'); return e && e.enviado > 0 && e.parada === 'trozo' && q('.detail .vd-fila[data-vd-estado="sube-trozo"]'); }, 4000, '«Esperando a la red» tras un trozo sin respuesta');
       ok(/^Esperando a la red · \d+ % · \S+ de \S+ MB$/.test(f.querySelector('.vd-dato').textContent) && f.querySelector('.vd-dato.vd-aviso'), 'lo que dice: ' + f.textContent);
       ok(f.querySelector('[data-vd="reintentar"]') && f.querySelector('[data-vd="cancelar"]'), 'sin «Reintentar» o «Cancelar»: ' + f.textContent);
       igual(M.video.estado('r1').parada, 'trozo', 'el estado');
@@ -41564,7 +41580,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       await hasta(() => !q('.detail [data-vd="reintentar"]'), 4000, '«Reintentar» no se fue');
       const ae = W.document.activeElement;
       ok(ae && !(ae.dataset && ae.dataset.vd === 'cancelar') && (!q('.detail .vd-fila') || q('.detail .vd-fila').contains(ae)), 'tras «Reintentar» el foco va a «Cancelar» (otro Intro cancelaría) o se sale de la fila: ' + (ae && ae.outerHTML.slice(0, 120)));
-      await hasta(() => slot('r1').video, 30000, 'no siguió tras «Reintentar»');   // con el servidor lento, unos segundos (más con la máquina cargada)
+      await hasta(() => slot('r1').video, 30000, 'no siguió tras «Reintentar»')   // con el servidor lento, unos segundos (más con la máquina cargada)
+        .catch(e => { throw new Error(`${e.message} · ${json(M.video.estado('r1'))}${q('.detail [data-vd="reintentar"]') ? ' · «Reintentar», otra vez a la vista' : ''}`); });
       ok(SF.S.reqs.filter(m => m === 'HEAD').length > heads, 'no preguntó por dónde iba');
       const esperado = new Uint8Array(await (await M.video.preparar(file)).blob.arrayBuffer()), subido = SF.subido();
       ok(subido.length === esperado.length && subido.every((x, i) => x === esperado[i]), 'lo subido no es el archivo entero');
@@ -41903,7 +41920,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         const ia0 = M._in.idbAll; let suelta; const freno = new Promise(r => { suelta = r; }); let n = 0;
         M._in.idbAll = async (...a) => { if (a[0] === 'tareas') { n++; await freno; } return ia0.apply(M._in, a); };
         try {
-          hcEscribe(gbSec(), T0); gbSec().querySelector('.webenv').click(); await hasta(() => n > 0, 2000, 'la comprobación');
+          hcEscribe(gbSec(), T0); await hasta(() => !gbSec().querySelector('.webenv').disabled, 3000, 'el botón, con algo escrito');   // el envío de antes aún se está cerrando (caja vacía y botón apagado): un clic ahí no hace nada
+          gbSec().querySelector('.webenv').click(); await hasta(() => n > 0, 2000, 'la comprobación');
           hcEscribe(gbSec(), T1);
           ok(gbSec().querySelector('.webenv').disabled, `«${T1}»: al escribir mientras comprueba, el botón se enciende`);
           gbSec().querySelector('.webenv').click();
@@ -43345,12 +43363,12 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     const key = await tableroMovil(); await M._test.avBorrarTodo();
     for (const k of ['pfalta', 'ppub', 'reel']) ok((await M.avisos.ajuste(k, true)).ok, 'no se encendió ' + k);
     ok((await M.avisos.tipo('tar', { on: true, cuando: ['1h', '3h', '1d', '1s'] })).ok, 'no se pusieron los cuatro');
-    try {
+    try {   // «Aviso» va apagado mientras se guarda lo suyo (D-899): se pulsa cuando se enciende, que un clic en un botón apagado no abre nada
       await enMovilPagina(async () => {
         relojEn('2026-11-01T10:00:00+01:00'); await M.movil.releer();
         await irMovil(`#pub/${key}/r4`, '#movil [data-a="avcosa"]'); await espera(150);
         igual(mvTxt(W.document.querySelector('#movil [data-a="avcosa"] .v')), 'Falta programar Como las publicaciones', 'sin marcar, corto');
-        W.document.querySelector('#movil [data-a="avcosa"]').click(); let h = await hojaCara('[data-av-m]', 'su hoja');
+        (await hasta(() => { const b = W.document.querySelector('#movil [data-a="avcosa"]'); return b && !b.disabled && b; }, 3000, '«Aviso», encendido')).click(); let h = await hojaCara('[data-av-m]', 'su hoja');
         igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las publicaciones Ahora: falta programar, 2 días y 2 h antes · a su hora', 'su hoja, sin marcar');
       });
       ok(!M.setEstado('r4', 'programado')[0].error, 'no se marcó'); await M.flush();
@@ -43358,7 +43376,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         relojEn('2026-11-01T10:00:00+01:00'); await M.movil.releer();
         await irMovil(`#pub/${key}/r4`, '#movil [data-a="avcosa"]'); await espera(150);
         igual(mvTxt(W.document.querySelector('#movil [data-a="avcosa"] .v')), 'A su hora Como las publicaciones', 'marcado, nunca «Al publicarse»');
-        W.document.querySelector('#movil [data-a="avcosa"]').click(); const h = await hojaCara('[data-av-m]', 'su hoja');
+        (await hasta(() => { const b = W.document.querySelector('#movil [data-a="avcosa"]'); return b && !b.disabled && b; }, 3000, '«Aviso», encendido')).click(); const h = await hojaCara('[data-av-m]', 'su hoja');
         igual(mvTxt(h.querySelector('[data-av-m="tipo"]')), 'Como las publicaciones Ahora: a su hora', 'su hoja, marcado');
         W.history.back(); await hasta(() => !W.document.querySelector('#movil .hoja.on'), 3000, 'la hoja cerrada');
         await irMovil('#avisos', '#movil [data-ir="avisos/tar"]');
@@ -44489,7 +44507,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         try {
           await M.movil.releer(); await irMovil('#tareas', '#movil .mv-dzw[data-dz="tkjj4tarea00001"]');
           sinAviso(); W.document.querySelector('#movil .mv-dzw[data-dz="tkjj4tarea00001"] [data-a="dzelim"]').click();
-          await hasta(async () => !(await M._in.idbGet('tareas', R.id)) && /Tarea eliminada/.test(avisoCara()), 15000, 'eliminar');
+          await hasta(async () => !(await M._in.idbGet('tareas', R.id)) && /Tarea eliminada/.test(avisoCara()), 15000, 'eliminar')
+            .catch(async e => { throw new Error(`${e.message} · ${json({ sigue: !!(await M._in.idbGet('tareas', R.id)), aviso: avisoCara() })}`); });   // si cae, que diga qué faltó
           const des = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, 'el «Deshacer»'); des.click();
           const r = await hasta(() => M._in.idbGet('tareas', R.id), 15000, '«Deshacer» no la devolvió');
           ok(r.fotos && r.fotos.length === 1 && r.fotos[0].blob instanceof W.Blob && r.fotos[0].mini instanceof W.Blob && r.fotos[0].blob.size === fotoT.blob.size, 'la foto volvió como: ' + json(r.fotos));
@@ -45548,6 +45567,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       try {
         await irMovil('#hoy', '#movil .cifras'); const tinta = jrTok(d.getElementById('movil'), '--ink'), red = jrTok(d.getElementById('movil'), '--red');
         for (const e of d.querySelectorAll('#movil .cifra:not(.on):not(:disabled) .v')) { const c = jrCs(e); igual([c.fontWeight, jrEm(e)], ['800', -0.04], 'una cifra de «Hoy»'); igual(c.color, e.closest('.cifra').classList.contains('roja') ? red : tinta, 'su color'); }
+        await hasta(() => uno('.sec-h h2'), 3000, 'una sección de «Hoy»');   // se pinta un momento después que las cifras
         igual([w('.tab.on'), w('.tab:not(.on)'), w('.sec-h h2')], ['700', '400', '800'], 'las pestañas y una sección');
         await jrTema('dark', () => igual(jrBajos(d.getElementById('movil')).l, [], '«Hoy» en oscuro'));
         await irMovil(`#mes/${key}/lista`, '#movil .mesnav'); await hasta(() => uno('.fila .t1'), 4000, 'una fila');
@@ -46169,7 +46189,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   prueba('JW9', 'La tarjeta del iPhone, al día sin salir de Clientes (D-769, D-773): pasa la hora de una publicación y deja de ser la siguiente; Zernio dice que otra falló y su día lo dice; uno que se está pasando a «En pausa» deja de pedir antes de guardarse; una lectura vieja nunca pisa a otra más nueva', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
-      await sinTareas(); await tablero([jwP(1, 'Foto', 10, '11:00'), jwP(2, 'Foto', 12), jwP(3, 'Foto', 16)]); await jwPon({ r1: 'programado', r2: 'programado' });
+      await sinTareas(); await tablero([jwP(1, 'Foto', 10, '11:00'), jwP(2, 'Foto', 12), jwP(3, 'Foto', 16)]); await jwPon({ r1: 'programado', r2: 'programado' }); await hfCli2();   // con otro cliente activo, como JW7 y JW8: sola caía siempre (lo dejaban ellas)
       W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
       await enMovilPagina(async () => {
         const reloj = s => W.MESA._test.reloj(Date.parse(s)), tj = () => W.document.querySelector(`#movil .tj-b[data-ir^="mes/${CLIENTE}-"]`), ve = () => { const n = tj(); return n ? jwTarjeta(n) : { sig: '', frase: '', dias: [''], meses: [] }; };
@@ -46987,10 +47007,11 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   const ruTx = o => (o ? o.lastElementChild.textContent.trim() : null);
   const ruVe = () => ruTx(ruOps().find(o => o.classList.contains('sel')));
   const ruPon = txt => { const l = ruOps(), i = l.findIndex(o => ruTx(o) === txt); ok(i >= 0, `«${txt}» no está en la rueda: ` + json(l.map(ruTx))); ruCol().scrollTop = i * l[0].offsetHeight; };
-  const ruGira = async txt => { ruPon(txt); await hasta(() => ruVe() === txt, 2500, `la rueda no llega a «${txt}»`); await espera(200); };
+  const ruDonde = e => { throw new Error(`${e.message} (está en «${ruVe()}», a ${Math.round(ruCol().scrollTop)} px)`); };
+  const ruGira = async txt => { ruPon(txt); await hasta(() => { if (ruVe() === txt) return true; ruPon(txt); return false; }, 2500, `la rueda no gira a «${txt}»`).catch(ruDonde); await espera(200); };   // girar es colocarla: si un deslizado de antes la movió, se coloca otra vez
   // tocar un nombre lo pone o lo quita (D-863); ruMarcas, los puestos; ruSolo, ese y ninguno más
   const ruMarcas = () => ruOps().filter(o => o.classList.contains('mv-on')).map(ruTx);
-  const ruToca = async txt => { const o = ruOps().find(x => ruTx(x) === txt); ok(o, `«${txt}» no está en la rueda: ` + json(ruOps().map(ruTx))); o.click(); await espera(20); const va = ruMarcas().length ? txt : 'Sin cliente'; await hasta(() => ruVe() === va, 2500, `la rueda no llega a «${va}»`); await espera(200); };
+  const ruToca = async txt => { const o = ruOps().find(x => ruTx(x) === txt); ok(o, `«${txt}» no está en la rueda: ` + json(ruOps().map(ruTx))); o.click(); await espera(20); const va = ruMarcas().length ? txt : 'Sin cliente'; await hasta(() => ruVe() === va, 2500, `la rueda no llega a «${va}»`).catch(ruDonde); await espera(200); };
   const ruSolo = async txt => { if (ruMarcas().length || txt === 'Sin cliente') await ruToca('Sin cliente'); if (txt !== 'Sin cliente') await ruToca(txt); };
   const ruAbre = async pre => { clicCara(`#movil .hoja [data-${pre}-abre="cliente"]`); await hasta(ruCol, 2500, 'la rueda del cliente'); await espera(60); };
   const ruFila = pre => mvTxt(W.document.querySelector(`#movil .hoja [data-${pre}-abre="cliente"] .v > span:last-child`) || W.document.querySelector(`#movil .hoja [data-${pre}-abre="cliente"] .v`));
@@ -47458,7 +47479,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     relojEn('2026-11-10T10:00:00+01:00'); await sinTareas(); await poner('r1', [await foto('md26-a.jpg')]); const [f] = await M.addFiles([await foto('md26-b.jpg')]); await hasta(() => M.hs && M.calendario, 8000, 'los módulos');
     await taSes('ss-md26', { txt: 'Sesión MD26', fecha: '2026-11-12', hora: '10:00', clientes: [CLIENTE] }); D.dispatchEvent(new W.CustomEvent('mesa-tareas')); await espera(120); const h = M.hs.anadir(DIA(12), { time: '10:00' }), tk = await M.personal.tarea({ txt: 'Tarea MD26', fecha: '2026-11-12' });
     // coge el centro de una cosa, la lleva 60 px abajo y a la derecha y dice dónde queda el fantasma respecto al cursor
-    const lleva = async (sel, g, en) => { const el = await hasta(() => q(sel), 3000, sel); el.scrollIntoView({ block: 'nearest' }); await espera(40); const r = el.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2); puntero('pointerdown', el, x, y); puntero('pointermove', en || D, x + 9, y + 9); puntero('pointermove', en || D, x + 60, y + 60); await espera(40); const e = q(g); ok(e, g + ': no hay fantasma'); const c = e.getBoundingClientRect(), v = [Math.round(c.left - x - 60), Math.round(c.top - y - 60)]; tecla('Escape'); puntero('pointercancel', en || D, x + 60, y + 60); await espera(60); ok(c.left <= x + 60 + 12 && c.right >= x + 60 - 12, `${g}: lejos del cursor: ${json([c.left, c.right, x + 60])}`); return v; };
+    const lleva = async (sel, g, en) => { const el = await hasta(() => q(sel), 3000, sel); el.scrollIntoView({ block: 'nearest' }); await espera(40); const r = el.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2); puntero('pointerdown', el, x, y); puntero('pointermove', en || D, x + 9, y + 9); puntero('pointermove', en || D, x + 60, y + 60); await espera(40); const e = await hasta(() => q(g), 3000, g + ': no hay fantasma'); const c = e.getBoundingClientRect(), v = [Math.round(c.left - x - 60), Math.round(c.top - y - 60)]; tecla('Escape'); puntero('pointercancel', en || D, x + 60, y + 60); await espera(60); ok(c.left <= x + 60 + 12 && c.right >= x + 60 - 12, `${g}: lejos del cursor: ${json([c.left, c.right, x + 60])}`); return v; };
     const res = []; try {
       for (const b of [0, MD_B]) {
         M._test.barra(b); await mdMarco(1280 + b); M._in.render(); await caCal(); const l = [];
@@ -47467,7 +47488,8 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
         M.hs.ver(true); await espera(60); l.push(await lleva(`.hv-card[data-h="${h}"]`, '.hv-ghost')); M.hs.ver(false);
         await abrirEditor('r1'); if (!ed().trOpen) accion('bandeja'); await espera(80); l.push(await lleva('.lb-tray .lb-tph', '.lb-ghost')); await cerrarEd(); res.push(l);
       }
-      igual(res[1], res[0], 'con la barra, el fantasma no va donde va sin ella');
+      // la barra mide decenas de píxeles: un píxel de redondeo (la página aún asentándose, con el Mac cargado) no es irse con ella
+      ok(res[1].length === res[0].length && res[1].every((v, i) => Math.abs(v[0] - res[0][i][0]) <= 1 && Math.abs(v[1] - res[0][i][1]) <= 1), `con la barra, el fantasma no va donde va sin ella\n  esperado: ${json(res[0])}\n  obtenido: ${json(res[1])}`);
     } finally { if (M.libre.abierto()) M.libre.cerrar(); M.hs.ver(false); paginaCerrada(); relojVuelve(); await sinTareas(); }
   }));
 
@@ -48978,7 +49000,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
           igual([l8Burb().length, b.offsetHeight, Math.round(W.document.querySelector('#movil .hoja .mv-rcli').getBoundingClientRect().top - y0)], [6, alto, 0], en + 'con seis elegidos'); ok(u.right <= bb.right + 1 && u.left >= bb.left - 1, en + 'la última burbuja no se ve'); vis(); ruEsc(); await ruCierra('Esc'); await espera(360);
         }
         await ruTam(375, 667); gdEscribe(''); await ruTarea('tksg0dedos'); await ruAbre('ed'); await espera(650); { const p = ruHoja().querySelector('.pie').getBoundingClientRect(), c = W.document.querySelector('#movil .hoja .mv-rcli').getBoundingClientRect(), q = W.document.querySelector('#movil .hoja .mv-dq').getBoundingClientRect(), hh = ruHoja().getBoundingClientRect(); ok(c.bottom <= p.top + 1 && q.top >= hh.top - 1, 'en la ficha, no se ve entera: ' + json([q, c, p])); const m = [...W.document.querySelectorAll('#movil .hoja [data-dq]')].map(x => diana(x)); ok(m.every(d => d.w >= 43.5 && d.h >= 43.5), '«Personal» o «Trabajo» de menos de 44 px: ' + json(m)); } ruEsc(); await ruCierra('Esc');
-        for (const [w, h] of [[375, 667], [320, 568], [667, 375]]) { await ruTam(w, h); await ruTarea('tksg0dedos'); await ruAbre('ed'); await espera(650); const y = () => Math.round(ruHoja().querySelector('[data-dq="personal"]').getBoundingClientRect().top), y0 = y(); for (const v of ['personal', 'trabajo', 'personal', 'trabajo']) { await l8Seg(v); ok(Math.abs(y() - y0) <= 1, `a ${w}×${h}, en la ficha, «${v}» se mueve bajo el dedo: ${y0} → ${y()}`); } ruEsc(); await ruCierra('Esc'); }
+        for (const [w, h] of [[375, 667], [320, 568], [667, 375]]) { await ruTam(w, h); await ruTarea('tksg0dedos'); await ruAbre('ed'); await espera(650); const y = () => Math.round(ruHoja().querySelector('[data-dq="personal"]').getBoundingClientRect().top); let y0; await hasta(async () => { y0 = y(); await espera(150); return y() === y0; }, 3000, `a ${w}×${h}, la ficha no se queda quieta`); for (const v of ['personal', 'trabajo', 'personal', 'trabajo']) { await l8Seg(v); ok(Math.abs(y() - y0) <= 1, `a ${w}×${h}, en la ficha, «${v}» se mueve bajo el dedo: ${y0} → ${y()}`); } ruEsc(); await ruCierra('Esc'); }
       } finally { L.splice(n0); await ruTam(375, 812); }
     });
   });

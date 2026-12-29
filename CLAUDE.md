@@ -133,6 +133,9 @@ Aquí, el mapa y las reglas.
   `node tools/bateria.mjs --cual`. Nunca dentro de Documentos, Escritorio o Descargas: macOS pregunta y sus páginas no arrancan. Cómo
   bajarlo (con el OK de Kevin) y ponerlo al día, en la cabecera de `tools/bateria.mjs`.
 - Cada fallo corregido suma su prueba en `tests/regresion.js`.
+- Las esperas de la batería (D-899): `hasta(fn, ms, qué)` nunca se rinde antes de 6 s, diga lo que diga `ms` (con el Mac cargado lo
+  esperado llega, pero tarde; la prueba que pasa no tarda más). Si el plazo es lo que se prueba, `hasta(fn, ms, qué, true)`. Nunca un
+  `espera(n)` corto con una afirmación detrás: `hasta` con lo que se espera. Una prueba prepara todo lo que necesita: tiene que pasar sola.
 - Lo propio de Safari se prueba en WebKit con el arnés `wk2` (`.claude/rediseno/mesa-60/scripts/lote-2/`, fuera de git): un WKWebView con
   su propio almacén que pasa `tests/regresion.html?auto&solo=…`, con ratón de verdad y capturas (YB3). Su ventana no se ve ni se pone
   delante y la página se cree con foco, como en el Safari de delante (para verla, `WK_VISIBLE=1`). Safari solo lee

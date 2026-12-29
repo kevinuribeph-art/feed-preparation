@@ -94,6 +94,26 @@ try {
   ok(iP > 0 && iA > iP, 'JT16 tests/regresion.js dice sus pruebas (window.PRUEBAS) antes de lanzarse sola');
   ok(LISTA.every(i => /^[A-Za-z]+[0-9]/.test(i)), 'JT16 cada prueba se llama familia y número', LISTA.filter(i => !/^[A-Za-z]+[0-9]/.test(i)).slice(0, 5));
 
+  // ---- JT29: una espera de la batería no se rinde antes de 6 s (D-899) ----
+  {
+    const a = fuente.indexOf('  const HASTA_MIN = '), b = fuente.indexOf('\n  function ok(', a);
+    ok(a > 0 && b > a, 'JT29 tests/regresion.js lleva su espera (`hasta`) con su mínimo');
+    let reloj = 0; const real = Date.now;   // la espera de verdad, con un reloj inventado: 50 ms por vuelta, sin esperar nada
+    const H = a > 0 && b > a ? new Function('espera', fuente.slice(a, b) + '\n  return { hasta, HASTA_MIN };')(ms => { reloj += ms; return Promise.resolve(); }) : null;
+    const cuando = async (llega, ...args) => { reloj = 0; Date.now = () => reloj; try { await H.hasta(() => reloj >= llega, ...args); return ['llega', reloj]; } catch (e) { return ['cae', reloj, e.message]; } finally { Date.now = real; } };
+    if (H) {
+      igual(H.HASTA_MIN, 6000, 'JT29 el mínimo: 6 s');
+      igual(await cuando(0, 1000, 'x'), ['llega', 0], 'JT29 lo que ya está: sale en el momento');
+      igual(await cuando(4000, 1000, 'x'), ['llega', 4000], 'JT29 lo que llega a los 4 s con una espera de 1 s: pasa, y sale en cuanto llega');
+      const c = await cuando(Infinity, 1000, 'la lista');
+      ok(c[0] === 'cae' && c[1] > 6000 && c[1] <= 6100 && c[2] === 'no se cumplió la lista en 6000 ms', 'JT29 lo que no llega nunca: cae pasados los 6 s, y lo dice', JSON.stringify(c));
+      const l = await cuando(Infinity, 15000, 'x');
+      ok(l[0] === 'cae' && l[1] > 15000 && l[1] <= 15100, 'JT29 una espera más larga que el mínimo se respeta', JSON.stringify(l));
+      const j = await cuando(Infinity, 400, 'x', true);
+      ok(j[0] === 'cae' && j[1] > 400 && j[1] <= 500 && / en 400 ms$/.test(j[2]), 'JT29 `justo`: el plazo es lo que se prueba, y se respeta', JSON.stringify(j));
+    }
+  }
+
   // ---- JT17: el reparto ----
   const MS = JSON.parse(readFileSync(join(RAIZ, 'tests', 'bateria-tiempos.json'), 'utf8'));
   const conTiempo = LISTA.filter(i => MS[i] > 0).length;

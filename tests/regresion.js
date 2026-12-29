@@ -3,6 +3,7 @@
 // editor (MESA.libre._ed()). Tablero sintético de un cliente de prueba, fotos hechas con canvas; al final lo borra todo.
 // Solo corre en 127.0.0.1 / localhost: en otro sitio (la web publicada) iría sobre los datos reales de ese navegador.
 // ?solo=M3,E2 pasa solo esas pruebas; ?auto la lanza al cargar. window.RESULTADO guarda el último resultado.
+// De una orden y repartida en varias ventanas: node tools/bateria.mjs (D-897), que lee window.PRUEBAS.
 (() => {
   'use strict';
   const LOCAL = ['127.0.0.1', 'localhost', '[::1]', '::1'];
@@ -49378,6 +49379,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /no-se-pierde ----
 
+  window.PRUEBAS = T.map(t => t.id);               // los ids, en su orden: tools/bateria.mjs comprueba que reparte estas y no otras (D-897)
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;
   $('resumen').textContent = `${T.length} pruebas listas.`;

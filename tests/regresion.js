@@ -12709,6 +12709,7 @@
     for (const t of (await M._in.idbAll('tareas').catch(() => [])) || []) await M._in.idbDel('tareas', t.id);
     for (const f of (await M._in.idbAll('tfotos').catch(() => [])) || []) await M._in.idbDel('tfotos', f.id);   // las fotos de las sesiones (D-206)
     try { W.localStorage.removeItem('mesa-pp-hoja'); } catch (e) { /* */ }
+    if (M.personal) M.personal._p.st.nueva = { fecha: '', hora: '', cliente: '', fotos: [] };   // «Nueva tarea» sin crear: la Mesa la guarda al cerrar la página y la heredaba la prueba siguiente (JT31)
     if (M.personal) { M.personal._test.olvidar(); if (M.personal.abierta()) await M.personal.render(); }
     W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));   // the posts' calendar reads its sessions again (D-219)
   }
@@ -49435,6 +49436,28 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     } finally { M.controles.cerrar(); await cnFin(); }
   });
   // ---- /calendario-safari ----
+
+  // ---- pa3-pp13 (30/12/2026): lo que una prueba deja a medias en «Nueva tarea» no le llega a la siguiente (D-899) ----
+  prueba('JT31', 'La limpieza de las pruebas (`sinTareas`) vacía «Nueva tarea»: la fecha, la hora, el cliente y las fotos puestas sin crearla, con la página abierta y tras cerrarla', async () => {
+    await tablero([pub(1)]); await sinTareas();
+    const VACIA = { fecha: '', hora: '', cliente: '', de: null, fotos: 0 };
+    const nueva = () => { const { fecha, hora, cliente, de, fotos } = M.personal.estado().nueva; return { fecha, hora, cliente, de, fotos }; };
+    const llena = async () => {                       // el día, con su icono, como PP13; lo demás, puesto
+      await hasta(() => M.controles, 8000, 'controles.js');
+      (await hasta(() => q('[data-pp="nfecha"]'), 3000, 'el icono de la fecha')).click();
+      const d = await hasta(() => q('.mx-calpop.on .mx-d:not(.otro):not(:disabled)'), 3000, 'un día en el calendario'), v = d.dataset.v; d.click();
+      await hasta(() => nueva().fecha === v, 3000, 'el día elegido');
+      const N = M.personal._p.st.nueva; N.hora = '10:30'; N.cliente = CLIENTE; N.fotos = ['f1']; await M.personal.render();
+      igual(nueva(), { fecha: v, hora: '10:30', cliente: CLIENTE, de: [CLIENTE], fotos: 1 }, 'la prueba no llena «Nueva tarea»');
+    };
+    try {
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await llena(); await sinTareas();
+      igual([nueva(), q('.pp-nfecha').value], [VACIA, ''], 'con la página abierta, algo se queda');
+      await llena(); paginaCerrada(); await sinTareas(); await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      igual([nueva(), q('.pp-nfecha').value], [VACIA, ''], 'tras cerrar la página, algo se queda');
+    } finally { M.controles.cerrar(); paginaCerrada(); await sinTareas(); }
+  });
+  // ---- /pa3-pp13 ----
 
   window.PRUEBAS = T.map(t => t.id);               // los ids, en su orden: tools/bateria.mjs comprueba que reparte estas y no otras (D-897)
   window.pasarBateria = pasar;
